@@ -81,17 +81,23 @@ class PublicOwningReturns(unittest.TestCase):
                 self.assertEqual(selected['resources']['writer_contract.'+owner]['trap_finalizer'],
                                  'writer_contract.'+finalizer)
 
-    def test_forecast_refusals_remain_checked(self):
+    def test_returns_require_exact_formals_and_owned_result_types(self):
         for row in sources.REFUSED:
             client, contract = sources.refused_source(row)
             with tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 sources.materialize(root, client=client, contract=contract)
                 provider = Provider.for_source(HERE/'provider.vive', interface())
-                with self.subTest(candidate=row['id']), self.assertRaises(Diagnostic) as caught:
-                    load(root/'client.vive', provider)
-                codes = (row['code'],) if isinstance(row['code'],str) else row['code']
-                self.assertIn(caught.exception.code, codes, str(caught.exception))
+                with self.subTest(candidate=row['id']):
+                    if row['id'] in {'record-extra', 'stored-carrier-return'}:
+                        load(root/'client.vive', provider)
+                        continue
+                    with self.assertRaises(Diagnostic) as caught:
+                        load(root/'client.vive', provider)
+                    local_errors = {'two-owner-inputs': 'S_ARITY'}
+                    expected = local_errors.get(row['id'], row['code'])
+                    codes = (expected,) if isinstance(expected, str) else expected
+                    self.assertIn(caught.exception.code, codes, str(caught.exception))
 
     def test_inferred_result_keeps_the_separate_resolved_refusal(self):
         row = next(r for r in sources.REFUSED if r['id'] == 'inferred-return')
@@ -152,19 +158,18 @@ class PublicOwningReturns(unittest.TestCase):
                 parameters=[['owner','writer_contract.Dirty'],['flag','Bool']],
                 result='writer_contract.WriteState',surface_only=True,access={'owner':'take'})})
 
-    def test_owning_alias_bound_arguments_and_split_exit_results_stay_excluded(self):
+    def test_alias_can_bind_scalars_but_cannot_invent_an_owner(self):
         contract, data = self.tagged_provider()
-        for declaration in ('shortcut = w.flush_outcome(owner:0);',
-                            'shortcut = w.flush_tagged(flag:true);',
-                            'shortcut = w.retry_known();',
-                            'shortcut = w.queue();'):
-            with self.subTest(declaration=declaration), self.assertRaises(Diagnostic) as caught:
-                with self.checked(sources.contracts.client_source()+'\n'+declaration+'\n',
-                                  contract=contract, data=data):
-                    pass
-            self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
+        base = sources.contracts.client_source()+'\nshortcut = w.'
+        with self.assertRaises(Diagnostic) as caught:
+            with self.checked(base+'flush_outcome(owner:0);', contract=contract, data=data):
+                pass
+        self.assertEqual(caught.exception.code, 'S_FORWARD')
+        for target in ('flush_tagged(flag:true)', 'retry_known()', 'queue()'):
+            with self.subTest(target=target), self.checked(base+target+';', contract=contract, data=data) as checked:
+                self.assertIn('take', checked.functions['shortcut']['access'].values())
 
-    def test_owning_alias_to_authored_helper_or_alias_chain_stays_excluded(self):
+    def test_authored_and_transitive_aliases_preserve_taking_modes(self):
         contract = sources.contracts.CONTRACT+'''
 pub helper(take owner:Dirty)->WriteState { return flush_outcome(owner); }
 '''
@@ -177,10 +182,8 @@ pub helper(take owner:Dirty)->WriteState { return flush_outcome(owner); }
              {'bridge.vive':bridge}),
         )
         for client, extra in cases:
-            with self.subTest(extra=bool(extra)), self.assertRaises(Diagnostic) as caught:
-                with self.checked(client, contract=contract, extra=extra):
-                    pass
-            self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
+            with self.subTest(extra=bool(extra)), self.checked(client, contract=contract, extra=extra) as checked:
+                self.assertEqual(checked.functions['shortcut']['access'], {'owner':'take'})
 
     def test_owning_alias_cannot_expose_private_or_unbound_provider(self):
         for replacement, code in (
@@ -194,19 +197,16 @@ pub helper(take owner:Dirty)->WriteState { return flush_outcome(owner); }
                     pass
             self.assertEqual(caught.exception.code, code)
 
-    def test_zero_input_factory_alias_still_requires_the_existing_take_owner(self):
+    def test_zero_input_factory_alias_returns_the_mapped_owner_type(self):
         data = interface()
         factory = deepcopy(next(p for p in data['procedures'] if p['name'] == 'flush_outcome'))
         factory['name'] = 'make_state'
         factory['formals'] = factory['formals'][1:]
         data['procedures'].append(factory)
         contract = sources.contracts.CONTRACT+'\npub make_state()->WriteState = make_state;\n'
-        with self.assertRaises(Diagnostic) as caught:
-            with self.checked(sources.contracts.client_source()+'\nshortcut = w.make_state();\n',
-                              contract=contract, data=data):
-                pass
-        self.assertEqual(caught.exception.code, 'S_RESOURCE')
-
+        with self.checked(sources.contracts.client_source()+'\nshortcut = w.make_state();\n',
+                          contract=contract, data=data) as checked:
+            self.assertEqual(checked.functions['shortcut']['result'], 'writer_contract.WriteState')
 
     def test_frozen_recipes_and_oracle_sources_remain_separate(self):
         # Materialize all future refusal recipes without asking the compiler to

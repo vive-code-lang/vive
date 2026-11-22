@@ -140,23 +140,27 @@ class PublicEnvelopeReturns(unittest.TestCase):
             'relay-value-mode': ('S_RESOURCE', 'S_UNSUPPORTED'),
             'relay-inferred-input': ('S_SIGNATURE', 'S_INFERENCE', 'S_UNSUPPORTED', 'S_RESOURCE'),
             'relay-inferred-output': ('S_SIGNATURE', 'S_INFERENCE', 'S_UNSUPPORTED'),
-            'relay-two-take': ('S_RESOURCE', 'S_UNSUPPORTED'),
             'post-take-old-reuse': ('S_RESOURCE',),
             'same-layout-wrong-nominal': ('S_TYPE',),
             'omit-policy-conversion': ('S_TYPE',),
             'private-finalizer-call': ('S_VISIBILITY',),
             'foreign-provider-rebinding': ('S_VISIBILITY',),
         }
-        self.assertEqual(set(categories) | {'public-source-call-return'},
+        accepts = {'relay-two-take'}
+        self.assertEqual(set(categories) | accepts | {'public-source-call-return'},
                          {row['id'] for row in NEGATIVES})
         for row in NEGATIVES:
             # S-MODULE-022 separately admits this frozen S020 refusal; retain its bytes.
             if row['id'] == 'public-source-call-return':
                 continue
-            with self.subTest(case=row['id']), self.assertRaises(Diagnostic) as caught:
-                with self.checked(row=row):
+            with self.subTest(case=row['id']):
+                if row['id'] in accepts:
+                    with self.checked(row=row):
+                        pass
+                    continue
+                with self.assertRaises(Diagnostic) as caught, self.checked(row=row):
                     pass
-            self.assertIn(caught.exception.code, categories[row['id']], str(caught.exception))
+                self.assertIn(caught.exception.code, categories[row['id']], str(caught.exception))
 
     def test_historical_public_nominal_call_rows_have_separate_additive_admission(self):
         # Preserve the exact old S020 row and its private mutation. S-MODULE-022

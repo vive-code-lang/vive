@@ -59,9 +59,9 @@ class OptionalOwningConsumers(unittest.TestCase):
                     self.assertEqual(caught.exception.code,'S_ENTRY')
                     export(checked,'receive',calls=mode)
 
-    def test_empty_possible_inputs_do_not_permit_copy_or_multiple_owners(self):
+    def test_empty_possible_inputs_do_not_permit_copy(self):
         original=sources.source(ROOT,'candidate')
-        positives={'single-move-positive','all-scalar-value-positive'}
+        positives={'single-move-positive','all-scalar-value-positive','carrier-plus-owner'}
         for row in json.loads((PACKET/'NEIGHBORS.json').read_text())['rows']:
             if row['id']=='native-helper-entry':continue
             source=original

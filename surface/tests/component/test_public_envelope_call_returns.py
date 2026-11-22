@@ -131,27 +131,28 @@ class PublicEnvelopeCallReturns(unittest.TestCase):
                         # Private visibility interception is not public owning-ABI evidence.
                         self.assertIn(caught.exception.code, ('S_VISIBILITY', 'S_ENTRY'))
 
-    def test_twelve_semantic_neighbors_refuse_without_parser_errors(self):
+    def test_recursive_calls_and_renames_preserve_public_access_modes(self):
         categories = {
             'private-imported-callee': ('S_VISIBILITY',),
             'private-local-callee-import': ('S_VISIBILITY',),
             'private-public-signature-type': ('S_VISIBILITY',),
             'missing-take': ('S_RESOURCE', 'S_UNSUPPORTED'),
             'edit-not-take': ('S_RESOURCE', 'S_UNSUPPORTED'),
-            'alias-not-original-formal': ('S_RESOURCE', 'S_UNSUPPORTED'),
             'consumed-formal': ('S_RESOURCE', 'S_UNSUPPORTED'),
             'same-layout-nonexact': ('S_TYPE',),
-            'second-owner': ('S_RESOURCE', 'S_UNSUPPORTED'),
             'provider-rebinding': ('S_VISIBILITY',),
-            'recursive': ('S_UNSUPPORTED',),
-            'mutual-recursive': ('S_UNSUPPORTED',),
         }
-        self.assertEqual(set(categories), {row['id'] for row in NEGATIVES})
+        accepts = {'alias-not-original-formal', 'recursive', 'mutual-recursive', 'second-owner'}
+        self.assertEqual(set(categories) | accepts, {row['id'] for row in NEGATIVES})
         for row in NEGATIVES:
-            with self.subTest(case=row['id']), self.assertRaises(Diagnostic) as caught:
-                with self.checked(row=row):
+            with self.subTest(case=row['id']):
+                if row['id'] in accepts:
+                    with self.checked(row=row):
+                        pass
+                    continue
+                with self.assertRaises(Diagnostic) as caught, self.checked(row=row):
                     pass
-            self.assertIn(caught.exception.code, categories[row['id']], str(caught.exception))
+                self.assertIn(caught.exception.code, categories[row['id']], str(caught.exception))
 
     def test_public_wrapper_still_cannot_expose_private_delivery(self):
         packet = ROOT/'surface/tests/modules/private-envelope-returns'

@@ -92,12 +92,12 @@ pub expose()->WriteState { return flush_outcome(0); }
 flush_outcome(take owner:w.Dirty)->w.WriteState;
 ''')
 
-    def test_two_owners_or_excess_scalar_fields_stay_refused(self):
+    def test_stored_owner_payloads_must_match_the_provider(self):
         worker = sources.worker_source()
         for before, after in [('Cleaned(Clean)', 'Cleaned(Clean,Dirty)'),
                               ('DirtyLeft(Dirty,Code)', 'DirtyLeft(Dirty,Code,Code)')]:
             with self.subTest(after=after):
-                self.refuse('S_UNSUPPORTED', worker=sources.replace_once(worker, before, after))
+                self.refuse('S_LIBRARY', worker=sources.replace_once(worker, before, after))
 
     def test_nested_sum_and_result_fields_stay_refused(self):
         worker = sources.worker_source()

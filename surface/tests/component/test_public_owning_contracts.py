@@ -181,13 +181,14 @@ steal(take owner:w.Clean)->Result[w.DoneValue,w.Code] { return w.drop_clean(owne
             with self.subTest(after=after):
                 self.refuse(codes, contract=sources.replace_once(sources.CONTRACT, before, after))
 
-    def test_nested_payloads_record_metadata_and_extra_owners_remain_excluded(self):
+    def test_provider_payload_fields_must_match_each_alternative(self):
         for payload in ('DirtyLeft(Dirty,Retry)', 'DirtyLeft(Dirty,Result[Code,Code])',
                         'DirtyLeft(Dirty,Clean)', 'DirtyLeft(Dirty,Code,Code)',
                         'DirtyLeft(Dirty,Metadata)'):
             with self.subTest(payload=payload):
                 contract=sources.replace_once(sources.CONTRACT, 'DirtyLeft(Dirty,Code)', payload)
-                self.refuse('S_UNSUPPORTED', contract=contract+'\npub record Metadata { code:Code; }\n')
+                code = 'S_LIBRARY' if payload in {'DirtyLeft(Dirty,Clean)', 'DirtyLeft(Dirty,Code,Code)'} else 'S_UNSUPPORTED'
+                self.refuse(code, contract=contract+'\npub record Metadata { code:Code; }\n')
 
     def test_same_physical_owner_from_another_policy_module_is_not_local_payload(self):
         data=interface()

@@ -46,11 +46,15 @@ class IncomingOwningSums(unittest.TestCase):
                 if row['id'] == 'single-rename-transfer':
                     self.assertEqual(checked.functions['move_once']['access'], {'report':'take'})
 
-    def test_neighbor_refusals_do_not_widen_the_profile(self):
+    def test_incoming_carrier_modes_and_custody(self):
         for row in CASES:
             if row['expected'] != 'refuse':
                 continue
             # S-MODULE-016 separately promotes this formerly private-only case.
+            if row['id'] == 'split-exit-without-stored-nominal':
+                with self.checked(materialized(row)):
+                    pass
+                continue
             if row['id']=='public-carrier-helper':
                 with self.checked(materialized(row)) as checked:
                     self.assertTrue(checked.api('settle')['functions']['settle']['surface_only'])

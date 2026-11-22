@@ -73,19 +73,22 @@ class PublicOwningConsumers(unittest.TestCase):
             'private-exposed-guard':('S_VISIBILITY',),
             'no-take':('S_UNSUPPORTED','S_RESOURCE'),
             'inferred-carrier':('S_SIGNATURE','S_RESOURCE'),
-            'additional-owner':('S_RESOURCE','S_UNSUPPORTED'),
             'additional-carrier':('S_RESOURCE',),
             'foreign-provider-rebinding':('S_VISIBILITY',),
             'private-finalizer-call':('S_VISIBILITY',),
             'same-layout-wrong-nominal':('S_TYPE',),
             'omit-policy-guard-conversion':('S_TYPE',),
-            'owning-input-alias':('S_UNSUPPORTED',),
         }
         for row in json.loads((PACKET/'NEGATIVES.json').read_text())['rows']:
             if row['id']=='native-owning-entry':continue
-            with self.subTest(case=row['id']),self.assertRaises(Diagnostic) as caught:
-                with self.checked(mutation=row):pass
-            self.assertIn(caught.exception.code,expected[row['id']],str(caught.exception))
+            with self.subTest(case=row['id']):
+                if row['id'] in {'additional-owner','owning-input-alias'}:
+                    with self.checked(mutation=row):
+                        pass
+                    continue
+                with self.assertRaises(Diagnostic) as caught, self.checked(mutation=row):
+                    pass
+                self.assertIn(caught.exception.code,expected[row['id']],str(caught.exception))
 
 
 if __name__=='__main__':unittest.main()

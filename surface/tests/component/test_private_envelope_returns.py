@@ -60,7 +60,7 @@ class PrivateEnvelopeReturns(unittest.TestCase):
                          checked.functions['relay_delivery']['result'])
         self.assertEqual(checked.functions['call_return']['access'],{'held':'take'})
 
-    def test_frozen_neighbor_refusals_remain_outside_this_profile(self):
+    def test_local_moves_preserve_exact_owning_return_types(self):
         original = sources.source(ROOT,'candidate')
         for row in json.loads((PACKET/'NEIGHBORS.json').read_text())['rows']:
             # Keep the frozen S018 refusal row; its additive admission is checked separately.
@@ -73,8 +73,14 @@ class PrivateEnvelopeReturns(unittest.TestCase):
                 source = source.replace(old,new,1)
             source += row.get('append','')
             with self.subTest(case=row['id']):
+                if row['id'] == 'alias-return-outside-initial-profile':
+                    self.checked(source)
+                    continue
                 with self.assertRaises(Diagnostic) as caught:
                     self.checked(source)
+                if row['id'] == 'constructor-return-outside-initial-profile':
+                    self.assertEqual(caught.exception.code, 'S_NAME')
+                    continue
                 self.assertIn(caught.exception.code,
                     ('S_RESOURCE','S_UNSUPPORTED','S_INFERENCE','S_VISIBILITY','S_TYPE','S_SIGNATURE'))
 

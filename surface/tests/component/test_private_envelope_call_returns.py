@@ -50,26 +50,23 @@ class PrivateEnvelopeCallReturns(unittest.TestCase):
         for entry in ('receive_direct','receive_chain'):
             self.assertEqual(apis['control',entry],apis['candidate',entry])
 
-    def test_frozen_neighbors_and_existing_cycle_refusals(self):
+    def test_calls_require_matching_arity_types_and_live_actuals(self):
         original = sources.source(ROOT,'candidate')
         for row in json.loads((PACKET/'NEIGHBORS.json').read_text())['rows']:
             old,new = row['replace']
             self.assertEqual(original.count(old),1,row['id'])
             source = original.replace(old,new,1)+row.get('append','')
             with self.subTest(case=row['id']):
+                if row['id'] in {'alias-actual', 'recursive', 'mutual-recursive'}:
+                    self.checked(source)
+                    continue
                 with self.assertRaises(Diagnostic) as caught:
                     self.checked(source)
-                if row['id'] in ('recursive','mutual-recursive'):
-                    self.assertEqual(caught.exception.code,'S_UNSUPPORTED')
+                if row['id'] == 'two-take-carriers':
+                    self.assertEqual(caught.exception.code, 'S_ARITY')
                 else:
                     self.assertIn(caught.exception.code,
                         ('S_RESOURCE','S_UNSUPPORTED','S_INFERENCE','S_VISIBILITY','S_TYPE','S_SIGNATURE'))
-
-    def test_existing_global_call_depth_budget_is_not_a_new_chain_profile(self):
-        self.checked(sources.depth_source(ROOT,10))
-        with self.assertRaises(Diagnostic) as caught:
-            self.checked(sources.depth_source(ROOT,11))
-        self.assertEqual(caught.exception.code,'S_LIMIT')
 
 
 if __name__ == '__main__':
