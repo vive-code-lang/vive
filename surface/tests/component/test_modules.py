@@ -171,42 +171,22 @@ refused:
             self.assertEqual(caught.exception.code,'S_IMPORT')
             self.assertIn('escapes',caught.exception.message)
 
-    def test_module_graph_budgets_are_aggregate(self):
+    def test_import_chain_and_direct_import_agree_on_shared_identity(self):
         with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory);entry=root/'entry.vive'
-            base='pub domain N=0..7; pub run(n:N)->N{return n;}'
-            for i in range(32):(root/f'm{i}.vive').write_text(f'module m{i}; pub domain N=0..7;')
-            imports=''.join(f'import m{i};' for i in range(31))
-            entry.write_text('module entry;'+imports+base)
-            self.assertEqual(len(Graph(entry, entry.read_bytes()).source_files()),32)
-            entry.write_text('module entry;'+imports+'import m31;'+base)
-            with self.assertRaises(Diagnostic) as caught:load(entry)
-            self.assertEqual(caught.exception.code,'S_LIMIT')
-            for i in range(17):
-                tail=f'import m{i+1};' if i<16 else ''
-                (root/f'm{i}.vive').write_text(f'module m{i};'+tail+'pub domain N=0..7;')
-            entry.write_text('module entry; import m0;'+base)
-            with self.assertRaises(Diagnostic) as caught:load(entry)
-            self.assertEqual(caught.exception.code,'S_LIMIT')
-            for i in range(6):
-                (root/f'm{i}.vive').write_text(f'module m{i};/*'+('x'*50000)+'*/pub domain N=0..7;')
-            entry.write_text('module entry;'+''.join(f'import m{i};' for i in range(6))+base)
-            with self.assertRaises(Diagnostic) as caught:load(entry)
-            self.assertEqual(caught.exception.code,'S_LIMIT')
-
-    def test_cached_dependency_cannot_hide_graph_depth(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory);entry=root/'entry.vive'
-            for i in range(17):
-                tail=f'import m{i+1};' if i<16 else ''
-                (root/f'm{i}.vive').write_text(f'module m{i};'+tail+'pub domain N=0..7;')
-            for imports in ('import m16; import m0;', 'import m0; import m16;'):
-                entry.write_text('module entry;'+imports+'pub domain N=0..7;pub run(n:N)->N{return n;}')
-                with self.subTest(imports=imports), self.assertRaises(Diagnostic) as caught:
-                    load(entry)
-                self.assertEqual(caught.exception.code,'S_LIMIT')
-            entry.write_text('module entry;import m16;import m1;pub domain N=0..7;pub run(n:N)->N{return n;}')
-            self.assertEqual(len(Graph(entry, entry.read_bytes()).source_files()),17)
+            root = Path(directory)
+            entry = root / 'entry.vive'
+            for count in (31, 32):
+                leaf = f'm{count-1}'
+                for i in range(count-1):
+                    (root/f'm{i}.vive').write_text(
+                        f'module m{i}; import m{i+1}; pub read = m{i+1}.read();' + ' ' * 10000)
+                (root/f'{leaf}.vive').write_text(
+                    f'module {leaf}; pub domain Digit=0..9; pub read()->Digit{{return 7;}}' + ' ' * 70000)
+                for imports in (f'import {leaf}; import m0;', f'import m0; import {leaf};'):
+                    entry.write_text(f'module entry; {imports} pub run()->{leaf}.Digit{{return m0.read();}}')
+                    self.assertEqual(len(Graph(entry, entry.read_bytes()).source_files()), count+1)
+                    result = request('run', path=str(entry), entry='run', inputs=[])
+                    self.assertEqual(result['observation']['value'], 7)
 
 
 if __name__=='__main__':unittest.main()

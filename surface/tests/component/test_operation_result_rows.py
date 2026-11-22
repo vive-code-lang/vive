@@ -95,28 +95,13 @@ class OperationResultRows(unittest.TestCase):
             load(HERE/'row/ambient.vive',self.library())
         self.assertEqual(caught.exception.code,'S_TREE_BIND')
 
-    def test_shared_prepass_preserves_depth_and_expansion_budgets(self):
-        source='return (first:1, second:2);'
-        for _ in range(31):source='core.fixture_choice() both { '+source+' }'
-        # Parsing visits each authored shared body once, not 2^31 leaves.
-        text='module settlement; finish = core.close_ready() { '+source+' }'
-        ast=parse(text)
-        self.assertEqual(ast['declarations'][0]['body']['kind'],'operation')
-        with self.assertRaises(Diagnostic) as error:row(text,self.library())
-        self.assertEqual(error.exception.code,'S_LIMIT')
-        self.assertIn('expanded',error.exception.message)
-        text=text.replace('return (first:1, second:2);','core.fixture_choice() both { core.fixture_choice() both { return (first:1, second:2); } }')
-        with self.assertRaises(Diagnostic) as error:row(text,self.library())
-        self.assertEqual(error.exception.code,'S_LIMIT')
+    def test_both_exits_share_deep_continuations(self):
+        source = 'return (first:1, second:2);'
+        for _ in range(40):
+            source = 'core.fixture_choice() both { ' + source + ' }'
+        unit = row('module settlement; finish = core.close_ready() { ' + source + ' }', self.library())
+        self.assertEqual(unit.emit()[0].count('call fixture_choice'), 40)
+        self.assertEqual(list(unit.roles('ok')), ['slot', 'first', 'second'])
 
-    def test_frame_limit_accepts_boundary_and_rejects_one_more_slot(self):
-        # Root and consumed Ready still occupy two frame slots. Each literal
-        # result adds a set; two outer returns take the action count to 256.
-        values=', '.join(f'field{i:03}:1' for i in range(254))
-        source='module settlement; finish = core.close_ready() { return ('+values+'); }'
-        self.assertEqual(len(row(source,self.library()).roles('ok')),255)
-        with self.assertRaises(Diagnostic) as error:
-            row(source.replace('); }',', extra:1); }'),self.library())
-        self.assertEqual(error.exception.code,'S_LIMIT')
 
 if __name__=='__main__':unittest.main()

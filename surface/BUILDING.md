@@ -61,19 +61,9 @@ core/.lake/build/bin/nativeC export /tmp/sum.vive surface_export vive_sum_to > /
 
 The scalar pointer ABI takes one `uint64_t` per parameter and a writable result pointer. True publishes the result; false is a trap and leaves it untouched. A successful Bool false returns true with result zero. The [direct export interface](CORE_INTERFACE.md#direct-runtime-scalar-export) defines outcome transport and caller obligations. `--export-name` selects the Core procedure name; the C symbol is chosen separately.
 
-`--calls inline` is the default. `--calls shared` emits reachable helpers as checked Core calls; `--calls auto` chooses between supported lowering strategies for admitted pure graphs. See [call sharing](CALL_SHARING.md) for budgets, failure behavior and measured native results. Neither mode promises native body sharing.
+The default `--calls inline` expands small calls and switches to shared frames for recursive or large call graphs. Use `--calls shared` to emit each reachable helper once. `--calls auto` can also expand single-use leaves in a large acyclic graph. All three strategies use the same checked signatures. See [call sharing](CALL_SHARING.md) for the selection rules and historical native measurements.
 
-An inline emission-budget refusal retains its original `S_LIMIT`, message and
-location. Its JSON diagnostic also carries `details.kind = "call-plan-limit"`,
-the budget name and limit, and `action = "try-shared"` with `calls = "shared"`.
-An agent can explicitly retry with `--calls shared`; the compiler does not retry
-or publish an artifact on its behalf. Shared lowering can still exceed a frame
-or program budget. Type errors and unrelated limits do not receive this advice.
-An unsupported auto profile instead reports `details.kind = "call-plan-profile"`
-with whole-program exclusion categories and `action = "select-explicit"`.
-Even an unused excluded declaration remains relevant; this grants no additional
-resource, view or provider capability. The request client preserves details in
-`Diagnostic.record()["details"]`.
+Imports resolve inside the entry directory. Loading visits a shared file once and checks its declared name on every incoming edge. Import cycles and paths that escape the entry directory are invalid. There is no file count, import depth or lexical size limit. A recursive call between functions is independent of the import-cycle rule.
 
 ## Build a callable Linux library
 

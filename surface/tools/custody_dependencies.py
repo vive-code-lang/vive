@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 
 from surface.tools import edit
+from surface.tools.custody_capsule import GRAPH_LIMITS
 from surface.tools.custody_selection import SelectionError, parse_selection
 
 
@@ -157,7 +158,7 @@ def expected_dependencies(inspection, request, *, producer, objects):
             files=provider_files, interface_blob=_git_object(objects.interface[1]),
             interface_bytes=len(interface)),
         query=query, selection=selection, source_profile=graph.profile,
-        source_graph_limits=inspection.graph.limits,
+        source_graph_limits=dict(GRAPH_LIMITS),
         limits=selected['limits'], anchor=str(graph.entry.parent),
         origins=dict(kind='internal-scope-origins/1', trace_authored_origins=True,
                      parse_source_name=root.path.name,

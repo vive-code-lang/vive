@@ -51,7 +51,6 @@ class Graph:
         proposed = original.decode('utf-8') if source is None else source
         snapshot = request('authoring-graph', path=str(self.requested_entry), source=proposed, **self.options)
         self.capture = snapshot['capture']
-        self.limits = snapshot['limits']
         self.root = Module.from_outline(self.entry, proposed, snapshot['root'])
         self.files, self._sources = {}, {}
         for row in snapshot['files']:

@@ -157,7 +157,7 @@ class LexicalModules(unittest.TestCase):
                 self.assertEqual(caught.exception.code, case['code'])
             path, _ = self.prepare(directory, self.source + '\n//' + 'x' * 65536)
             with self.assertRaises(Diagnostic) as caught: load(path, experimental_lexical=True)
-            self.assertEqual(caught.exception.code, 'S_LIMIT')
+            self.assertEqual(caught.exception.code, 'S_LIBRARY')
 
 
 if __name__ == '__main__':

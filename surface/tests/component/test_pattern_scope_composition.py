@@ -92,18 +92,6 @@ class PatternScopeComposition(unittest.TestCase):
                 self.source(case['source'])
             self.assertEqual(caught.exception.code, case['expected']['code'])
 
-    def test_cumulative_raw_pattern_budget(self):
-        with self.assertRaises(Diagnostic) as caught:
-            self.source('sources/budgets/raw-over/entry.vive')
-        self.assertEqual(caught.exception.code, 'S_LIMIT')
-        self.assertIn('pattern snapshots', caught.exception.message)
-
-    def test_private_normalized_helpers_still_pay_the_shared_scope_budget(self):
-        with self.assertRaises(Diagnostic) as caught:
-            self.source('sources/budgets/normalized-over/entry.vive')
-        self.assertEqual(caught.exception.code, 'S_LIMIT')
-        self.assertIn('failure-scope expansion', caught.exception.message)
-
     def test_unused_mixed_functions_outside_the_initial_placement_still_refuse(self):
         base = (HERE / 'sources/reader/keep.vive').read_text()
         pattern = 'Ok(v) := choose(flag) else { return Err(0); }'

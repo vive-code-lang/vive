@@ -134,28 +134,4 @@ class ReturnedMatch(unittest.TestCase):
             with self.subTest(body=body),self.assertRaises(Diagnostic) as caught:parse(source.replace('BODY',body))
             self.assertEqual(caught.exception.code,'S_SYNTAX')
 
-    def test_existing_block_expression_and_spawn_depth_budgets_remain_charged(self):
-        for levels,spawn,admit in [(30,False,True),(31,False,False),(29,True,True),(30,True,False)]:
-            value='spawn g { return n; }' if spawn else 'n'
-            for returned in (False,True):
-                branch=('return match r { V(n) => '+value+'; E => 0; };') if returned else (
-                    'match r { V(n) => return '+value+'; E => return 0; }')
-                source=('module m; domain N=0..1; sum R { V(N), E } f(r:R)->N { '
-                        +'if true { '*levels+branch+' }'*levels+' }')
-                with self.subTest(levels=levels,spawn=spawn,returned=returned):
-                    if admit:parse(source)
-                    else:
-                        with self.assertRaises(Diagnostic) as caught:parse(source)
-                        self.assertEqual(caught.exception.code,'S_LIMIT')
-        for depth,admit in [(48,True),(49,False)]:
-            value='('*depth+'n'+')'*depth
-            source=('module m; domain N=0..1; sum R { V(N), E } f(r:R)->N { '
-                    +'return match r { V(n) => '+value+'; E => 0; }; }')
-            with self.subTest(expression_depth=depth):
-                if admit:parse(source)
-                else:
-                    with self.assertRaises(Diagnostic) as caught:parse(source)
-                    self.assertEqual(caught.exception.code,'S_LIMIT')
-
-
 if __name__=='__main__':unittest.main()

@@ -5,7 +5,6 @@ import Vive.Surface.Effects
 import Vive.Surface.Concurrency.Admission
 import Vive.Surface.Ownership
 import Vive.Surface.Ownership.ProductShape
-import Vive.Surface.Ownership.ScopeBudget
 import Vive.Surface.Ownership.Signatures
 import Vive.Surface.Ownership.ProductBodies
 import Vive.Surface.Profiles
@@ -20,7 +19,6 @@ structure Pipeline where
   checked : CheckedModule
   providers : Provider.Plans
   ownership : Array Ownership.Plan
-  scopeCost : Nat := 0
   deriving Inhabited
 
 namespace Pipeline
@@ -55,8 +53,7 @@ def checkUnits (units : Array (String × ParsedModule)) (imports : TypeEnv := {}
       let sites := ownership.findSome? (fun plan => plan.functions[fn.decl.name.text]?.map (·.residents))
       let returns := ownership.findSome? (fun plan => plan.functions[fn.decl.name.text]?.map (fun checkedPlan => checkedPlan.residentReturns))
       {fn with residentSites := sites.getD {},residentReturns := returns.getD {}}}
-  let scopeCost ← Ownership.scopeCost units checked ownership
-  return {units, checked, providers, ownership, scopeCost}
+  return {units, checked, providers, ownership}
 
 /-- Share the admitted ownership decisions with both lowering routes. -/
 def operandTemps (p : Pipeline) (name : String) : SiteMap (Array (Option Ownership.OperandTemp)) := Id.run do

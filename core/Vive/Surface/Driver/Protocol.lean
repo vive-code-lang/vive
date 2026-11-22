@@ -21,7 +21,7 @@ private def errorRecord (input : Json) (e : IO.Error) : IO (UInt32 × Json) := d
     let source ← match supplied with
       | some text => pure text
       | none => do
-        let bytes ← Source.readRegularFile path 65537
+        let bytes ← Source.readRegularFile path
         let some text := String.fromUTF8? bytes | throw <| IO.userError "invalid UTF-8"
         pure text
     let line ← IO.ofExcept <| d.getObjValAs? Nat "line"

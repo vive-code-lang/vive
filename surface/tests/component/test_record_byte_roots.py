@@ -50,11 +50,10 @@ class RecordByteRoots(unittest.TestCase):
             with self.subTest(addition=addition):
                 self.reject(original+'\n'+addition, 'S_VIEW')
 
-    def test_view_fields_cycles_and_oversized_layouts_still_refuse(self):
+    def test_view_fields_and_cycles_still_refuse(self):
         original=self.path.read_text()
         self.reject(original+'\nrecord Bad {input:Bytes;}', 'S_TYPE')
         self.reject(original+'\nrecord Bad {child:Bad;}', 'S_TYPE')
-        self.reject(original+'\nrecord Bad {'+''.join('v'+str(i)+':Word;' for i in range(257))+'}', 'S_LIMIT')
 
     def test_readonly_roots_and_distinct_nominal_records_remain_checked(self):
         original=self.path.read_text()

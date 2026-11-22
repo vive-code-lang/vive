@@ -16,9 +16,7 @@ def graphJson (g : ModuleGraph) : Json := Id.run do
   let sources := Std.HashMap.ofList (g.modules.toList.map fun u => (u.path,u.source))
   let files := g.logicalFiles.map fun (logical,path) => Json.mkObj [
     ("logical",toJson logical),("path",toJson path),("source",toJson (sources.get! path))]
-  return Json.mkObj [("root",outline g.modules[0]!.parsed),("files",toJson files),("capture",toJson g.capture),
-    ("limits",Json.mkObj [("modules",toJson 32),("bytes",toJson (256*1024)),
-                         ("depth",toJson 16),("per_file_bytes",toJson 65536)])]
+  return Json.mkObj [("root",outline g.modules[0]!.parsed),("files",toJson files),("capture",toJson g.capture)]
 
 def parseRequest (op : String) (obj : Json) : IO Json := do
   let path ← Driver.stringField obj "path"

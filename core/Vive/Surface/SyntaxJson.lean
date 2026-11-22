@@ -114,6 +114,6 @@ def tree (m : ParsedModule) : Json :=
 
 def parseTree (path source : String) : Except String Json := tree <$> parseModule path source
 
-def lexed (path source : String) : Except String Json := tokens <$> lex path source 1 true
+def lexed (path source : String) : Except String Json := tokens <$> lex path source 1
 
 end Vive.Surface.SyntaxJson

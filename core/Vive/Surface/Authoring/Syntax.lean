@@ -23,6 +23,6 @@ def outline (m : ParsedModule) : Json := Json.mkObj [
 /-- An editor replacement must be exactly one syntactically complete body. -/
 def fragment (path source : String) : Except String Unit := do
   let p : Parse Unit := do discard block; expect "<eof>"
-  discard <| Pass.finish p {path, tokens := ← lex path source 1 true, moduleLimits := true}
+  discard <| Pass.finish p {path, tokens := ← lex path source 1, recordHeads := true}
 
 end Vive.Surface.Authoring

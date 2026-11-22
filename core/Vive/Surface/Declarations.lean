@@ -305,12 +305,12 @@ def parseModule (path source : String) (role : ModuleRole := .source) : Except S
         | _ => openBody.map (·,last)
       declarations := declarations.push {name := n,isPublic,value := decl,span := (c.tokens[start]!,last),bodySpan}
     return {name,imports,declarations,statementHeads := (← get).statementHeads}
-  let tokens ← match lex path source 1 true with
+  let tokens ← match lex path source 1 with
     | .ok ts => pure ts
     | .error e => do
-      let ts ← lexMixed path source 1 true
+      let ts ← lexMixed path source 1
       unless ts.any (·.text == "proc") do throw e
       pure ts
-  return (← Pass.finish parse {path,tokens,moduleLimits := true}).1
+  return (← Pass.finish parse {path,tokens,recordHeads := true}).1
 
 end Vive.Surface

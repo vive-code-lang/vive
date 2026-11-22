@@ -72,9 +72,7 @@ class LexicalReview(unittest.TestCase):
             graph = Graph(path, path.read_bytes(), source=override, experimental_lexical=True)
             graph.selection('finish', library)
             self.assertEqual(graph.source_files(), {'candidate.vive': override})
-            with self.assertRaises(Diagnostic) as caught:
-                load(path, library, source=override + '\n//' + 'x' * 65536)
-            self.assertEqual(caught.exception.code, 'S_LIMIT')
+            load(path, library, source=override + '\n//' + 'x' * 65536)
             path.write_text('module changed;')
             self.assertFalse(graph.unchanged())
 

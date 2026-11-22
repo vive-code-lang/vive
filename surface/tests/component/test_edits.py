@@ -41,24 +41,11 @@ class CheckedEdits(unittest.TestCase):
         self.assertNotEqual(result['revision'], self.revision)
         self.assertEqual(result['revision'], edit.inspect(self.path, 'inc')['revision'])
 
-    def test_updated_source_at_limit_remains_inspectable(self):
-        small = '{ return n; }'
-        updated = self.original.replace(b'{ return n + 1; }', small.encode())
-        body = small.replace('{', '{'+' '*(65536-len(updated)), 1)
+    def test_large_utf8_edit_remains_inspectable(self):
+        body = '{ /* ' + 'é' * 40000 + ' */ return n; }'
         result = self.apply(body)
-        self.assertEqual(self.path.stat().st_size, 65536)
+        self.assertIn(body, self.path.read_text())
         self.assertEqual(edit.inspect(self.path, 'inc')['revision'], result['revision'])
-
-    def test_oversized_complete_source_and_utf8_body_refuse_before_replace(self):
-        for body in ('{'+' '*65520+' return n; }', '{ /* '+'é'*32760+' */ return n; }'):
-            self.assertLessEqual(len(body), 65536)
-            with self.subTest(characters=len(body)), patch.object(edit.os, 'replace') as replace:
-                with self.assertRaises(Diagnostic) as error:
-                    self.apply(body)
-                self.assertEqual(error.exception.record()['code'], 'S_LIMIT')
-                replace.assert_not_called()
-                self.assertEqual(self.path.read_bytes(), self.original)
-                self.assertFalse(list(self.path.parent.glob('.*.edit-*')))
 
     def test_stale_source_is_untouched(self):
         self.path.write_text(SOURCE + '// another author\n')

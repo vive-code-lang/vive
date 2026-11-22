@@ -83,18 +83,15 @@ private def diagnostic (info : Declarations) (name code why : String) : Except S
 private def visible (info : Declarations) (ty : Ty) :=
   ty == .named "Bool" || !info.sites.contains ty.spelling || info.exported.contains ty.spelling
 
-/-- Compute checked widths bottom-up, before a use site can expand a record. A diamond
-    of repeated record types is bounded by the transport, even if it is never used. -/
+/-- Compute checked widths bottom-up, before a use site can expand a record. An unused
+    diamond of repeated record types needs only one width per declaration. -/
 private def recordWidths (env : TypeEnv) (info : Declarations) : Except String (Std.HashMap String Nat) := do
   let mut pending : Std.HashMap String Nat := {}
   let mut parents : Std.HashMap String (List String) := {}
   let mut widths : Std.HashMap String Nat := {}
   let mut ready := #[]
-  let mut total := 0
   let owns := fun t => (env.fields t).any (fun f => env.isResource f.2)
   for (n,fields) in env.records do
-    total := total + fields.size + 1
-    if total > 8192 then diagnostic info n "S_LIMIT" "record dependency graph exceeds the source node budget"
     if owns (.named n) then
       -- Its nominal Core place and metadata layout are checked by ownership admission.
       widths := widths.insert n 1
@@ -118,7 +115,6 @@ private def recordWidths (env : TypeEnv) (info : Declarations) : Except String (
   while next < ready.size do
     let n := ready[next]!
     let w := (env.fields (.named n)).foldl (fun w f => w + widths.getD f.2.spelling 1) 0
-    if w > 256 then diagnostic info n "S_LIMIT" "record layout exceeds the generated slot budget"
     widths := widths.insert n w
     for parent in parents.getD n [] do
       let remaining := pending[parent]! - 1
@@ -129,7 +125,7 @@ private def recordWidths (env : TypeEnv) (info : Declarations) : Except String (
     unless widths.contains n do diagnostic info n "S_TYPE" "cyclic by-value record fields have no finite layout"
   return widths
 
-private def validateOutcome (env : TypeEnv) (info : Declarations) (widths : Std.HashMap String Nat)
+private def validateOutcome (env : TypeEnv) (info : Declarations)
     (source : String) (exposed : Bool) (ty : Ty) : Except String Unit := do
   let cases := env.alternatives ty
   let withRecord := cases.any fun c => c.2.any env.isRecord
@@ -140,7 +136,6 @@ private def validateOutcome (env : TypeEnv) (info : Declarations) (widths : Std.
     if let .named n := ty then
       unless visible info (.named n) do diagnostic info source "S_VISIBILITY" "public signatures require a public outcome contract"
   for (_,fields) in cases do
-    let mut width := 1
     for f in fields do
       if withRecord && exposed && !visible info f then
         diagnostic info source "S_VISIBILITY" "public outcome payloads require public type contracts"
@@ -149,8 +144,6 @@ private def validateOutcome (env : TypeEnv) (info : Declarations) (widths : Std.
         if env.isOutcome f || (f matches .host ..) then
           diagnostic info source "S_UNSUPPORTED" "outcome payloads require copyable scalar or record arms"
         diagnostic info source "S_TYPE" s!"unknown type {f}"
-      width := width + widths.getD f.spelling 1
-    if width > 256 then diagnostic info source "S_LIMIT" "outcome layout exceeds the generated slot budget"
 
 /-- Validate all declared by-value layouts, including unused types. Linked declarations
     supply canonical names and retain their own visibility and module identities. -/
@@ -164,7 +157,7 @@ def validate (sources : Array (String × ParsedModule)) (env : TypeEnv) : Except
         unless visible info f do
           diagnostic info n "S_VISIBILITY" "public record fields must expose public type contracts"
   for (n,_) in env.sums do
-    validateOutcome env info widths n (info.exported.contains n) (.named n)
+    validateOutcome env info n (info.exported.contains n) (.named n)
   for (_,m) in sources do
     for decl in m.declarations do
       let .function fn := decl.value | continue
@@ -173,7 +166,7 @@ def validate (sources : Array (String × ParsedModule)) (env : TypeEnv) : Except
         let ty := env.resolve ref
         if decl.isPublic && env.isRecord ty && !visible info ty then
           diagnostic info decl.name.text "S_VISIBILITY" "public signatures cannot expose private records"
-        if env.isOutcome ty then validateOutcome env info widths decl.name.text decl.isPublic ty
+        if env.isOutcome ty then validateOutcome env info decl.name.text decl.isPublic ty
   return widths
 
 end Vive.Surface.Layout

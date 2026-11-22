@@ -86,13 +86,8 @@ class CountResourceViews(unittest.TestCase):
             if 'message_contains' in row:
                 self.assertIn(row['message_contains'], caught.exception.message)
 
-    def test_existing_edit_profile_and_call_depth_budget_remain(self):
-        self.checked(depth_source(10, False))  # Existing while route, depth12.
-        self.checked(depth_source(10, True))   # New view count route, same bound.
-        with self.assertRaises(Diagnostic) as caught:
-            self.checked(depth_source(11, True))
-        self.assertEqual(caught.exception.code, 'S_LIMIT')
-        self.assertIn('inline call depth exceeds 12', caught.exception.message)
+    def test_deep_counted_view_and_edit_helpers(self):
+        self.checked(depth_source(11, True))
         base = next(row['control'] for row in self.fences if row['id'] == 'view-to-edit')
         edit_control = base.replace('probe(view vec:', 'probe(edit vec:').replace(
             '  index:v.Count := 0;\n  while index<v.Count(1) {',

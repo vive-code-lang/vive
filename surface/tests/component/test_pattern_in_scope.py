@@ -348,32 +348,6 @@ pub run() -> Result[Byte,Code] {
                     tokens = request('lex', path=str(HERE / row['source']))
                     self.assertEqual(len(tokens) - 1, row['count']['lexer_without_eof'])
 
-    def test_first_over_budget_is_final_8193_not_a_parser_or_raw_snapshot_limit(self):
-        for row in self.budgets['cases']:
-            if row['expected']['admission'] != 'refused':
-                continue
-            path = HERE / row['source']
-            # The parser and lexer admit the complete text before scope checking.
-            tokens = request('lex', path=str(path))
-            self.assertEqual(len(tokens) - 1, row['count']['lexer_without_eof'])
-            self.assertTrue(parse(path.read_text())['declarations'])
-            for engine in ENGINES:
-                with self.subTest(case=row['id'], engine=engine):
-                    with self.assertRaises(Diagnostic) as caught:
-                        self.checked(row['source'], engine)
-                    self.assertEqual(caught.exception.code, row['expected']['code'])
-                    self.assertIn('failure-scope expansion', caught.exception.message)
-
-    def test_old_raw_and_normalized_budget_controls_select_distinct_causes(self):
-        for directory, cause in (('raw-over', 'pattern snapshots'),
-                                 ('normalized-over', 'failure-scope expansion')):
-            path = OLD / 'sources/budgets' / directory / 'entry.vive'
-            with self.subTest(directory=directory):
-                with self.assertRaises(Diagnostic) as caught:
-                    load(path, self.library())
-                self.assertEqual(caught.exception.code, 'S_LIMIT')
-                self.assertIn(cause, caught.exception.message)
-
     def flat_scope(self, count, policy='keep'):
         source = (HERE / ('sources/pattern/' + policy + '.vive')).read_text()
         marker = '  using ' + policy + ' h := open_reader();\n'
@@ -381,43 +355,13 @@ pub run() -> Result[Byte,Code] {
         prefix = ''.join('  p%d := read_reader(h)?;\n' % n for n in range(count))
         return source.replace(marker, marker + prefix, 1)
 
-    def test_flat_scope_refuses_generated_overflow_without_host_recursion(self):
-        # Both raw forms remain inside the independently recorded input caps.
-        for policy in ('keep', 'replace'):
-            for count, tokens, raw_nodes in ((984, 8067, 3967), (999, 8187, 4027)):
-                source = self.flat_scope(count, policy)
-                self.assertEqual(len(request('lex', path='candidate.vive', source=source)) - 1, tokens)
-                self.assertEqual(syntax_node_count(parse(source)), raw_nodes)
-                for engine in ENGINES:
-                    with self.subTest(policy=policy, count=count, engine=engine):
-                        with self.assertRaises(Diagnostic) as caught:
-                            self.checked_text(source, engine)
-                        self.assertEqual(caught.exception.code, 'S_LIMIT')
-                        self.assertEqual(caught.exception.message,
-                                         'failure-scope expansion exceeds 8192 syntax nodes')
-
-    def test_flat_scope_keeps_near_limit_admission_and_slot_refusal(self):
-        source = self.flat_scope(625)
+    def test_flat_scope_cost_is_descriptive(self):
         for engine in ENGINES:
-            with self.subTest(engine=engine):
-                checked = self.checked_text(source, engine)
-                self.assertEqual(checked.observation['failure_scope_report']['scope_cost'], 8184)
-                self.assert_json(checked.api(), self.api['full'])
-                for style in ('inline', 'shared'):
-                    with self.assertRaises(Diagnostic) as caught:
-                        export(checked, 'run', calls=style)
-                    self.assertEqual(caught.exception.code, 'S_LIMIT')
-                    self.assertIn('slot budget', caught.exception.message)
-
-    def test_flat_scope_preserves_existing_first_overflow_span(self):
-        for count, line, column in ((626, 646, 24), (900, 284, 3)):
-            for engine in ENGINES:
-                with self.subTest(count=count, engine=engine):
-                    with self.assertRaises(Diagnostic) as caught:
-                        self.checked_text(self.flat_scope(count), engine)
-                    self.assert_cause(caught.exception, dict(code='S_LIMIT', line=line, column=column), self.flat_scope(count))
-                    self.assertEqual(caught.exception.message,
-                                     'failure-scope expansion exceeds 8192 syntax nodes')
+            checked = self.checked_text(self.flat_scope(626), engine)
+            self.assertGreater(checked.observation['failure_scope_report']['scope_cost'], 8192)
+            core, mapping = export(checked, 'run')
+            self.assertIn('call close_reader', core)
+            self.assertTrue(mapping)
 
     def test_flat_scope_reports_ordinary_name_error_before_expansion(self):
         source = self.flat_scope(984)

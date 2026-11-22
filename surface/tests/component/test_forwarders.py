@@ -144,21 +144,6 @@ class Forwarders(unittest.TestCase):
             entry.write_text(entry.read_text().replace('as c;', 'as fresh;').replace('c.', 'fresh.'))
             self.assertEqual(load(entry).api(), load(HERE/'bindings.vive').api())
 
-    def test_unused_forwarders_still_spend_the_frozen_elaboration_budget(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            params = ','.join(f'p{i}:N' for i in range(1024))
-            (root/'target.vive').write_text('module target; pub domain N=0..7; '+
-                f'pub wide({params})->N{{return p0;}}')
-            entry = root/'entry.vive'
-            entry.write_text('module entry; import target; pub run(n:target.N)->target.N{return n;}\n'+
-                '\n'.join(f'unused{i} = target.wide();' for i in range(5)))
-            with self.assertRaises(Diagnostic) as caught:
-                load(entry)
-            self.assertEqual(caught.exception.code, 'S_LIMIT')
-            self.assertIn('forwarding elaboration', caught.exception.message)
-            self.assertEqual(caught.exception.token.source, 'entry.vive')
-
     def test_target_errors_keep_dependency_origin(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory); entry = fixture(root)

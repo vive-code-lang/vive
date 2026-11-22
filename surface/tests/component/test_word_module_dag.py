@@ -100,34 +100,5 @@ class WordModuleDAG(unittest.TestCase):
                 .replace('return left.pick(', 'return again.pick('))
             self.assertEqual(load(source).api('pick'), before)
 
-    def test_existing_module_and_reconstructed_depth_limits_remain(self):
-        for count in [17, 31, 32]:
-            with tempfile.TemporaryDirectory() as directory:
-                root = Path(directory)
-                for i in range(count):
-                    (root / f'leaf{i}.vive').write_text(f'module leaf{i}; pub domain N=0..1;')
-                source = root / 'source.vive'
-                source.write_text('module root; '+''.join(f'import leaf{i}; ' for i in range(count))+
-                    'pub domain I=0..18446744073709551615; '
-                    'helper(view input:Words)->I {return I(input.len);} '
-                    'pub run(view input:Words)->I {return helper(input[0..I(input.len)]);}')
-                if count == 32:
-                    with self.assertRaises(Diagnostic) as caught:
-                        load(source)
-                    self.assertEqual(caught.exception.code, 'S_LIMIT')
-                elif count == 31:
-                    load(source)
-                else:
-                    program = load(source)
-                    source.write_text(source.read_text().replace(
-                        ''.join(f'import leaf{i}; ' for i in range(count)), 'import leaf0; '))
-                    for i in range(count - 1):
-                        leaf = root / f'leaf{i}.vive'
-                        leaf.write_text(leaf.read_text().replace(';', f'; import leaf{i+1};', 1))
-                    with self.assertRaises(Diagnostic) as caught:
-                        program.api('run')
-                    self.assertEqual(caught.exception.code, 'S_LIMIT')
-
-
 if __name__ == '__main__':
     unittest.main()

@@ -85,24 +85,5 @@ pub repeated(view input:Bytes,first:N,last:N)->Bool{
         self.assertEqual(sum(c[1] == 'probe' for c in calls), 2)
         self.assertTrue(all(c[1] in {*declarations, 'probe'} for c in calls))
 
-    def test_oversized_shared_call_graph_reports_the_limit_without_truncated_output(self):
-        signature = '(view input:Bytes,first:N,last:N)'
-        def shared_program(count):
-            source = (HERE / 'source.vive').read_text()
-            for i in reversed(range(count)):
-                children = [child for child in (2*i+1, 2*i+2) if child < count]
-                calls = ''.join(f'x{child}:=helper{child}(input,first,last);' for child in children)
-                if not calls:
-                    calls = 'x:=probe(last,input[first..last],first);'
-                source += f'\nhelper{i}{signature}->Bool{{{calls}return true;}}'
-            return checked(source + f'\npub all{signature}->Bool{{return helper0(input,first,last);}}')
-        core, _ = export(shared_program(126), 'all', calls='shared')
-        self.assertIn('call probe ', core)
-        with self.assertRaises(Diagnostic) as error:
-            export(shared_program(128), 'all', calls='shared')
-        self.assertEqual(error.exception.code, 'S_LIMIT')
-        self.assertIn('procedure', error.exception.message)
-
-
 if __name__ == '__main__':
     unittest.main()

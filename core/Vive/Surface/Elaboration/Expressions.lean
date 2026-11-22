@@ -92,9 +92,6 @@ private def matchResultAnchor (keyword : Token) (inputTy : Ty)
     unannotated binding cannot acquire one retroactively from a later use. -/
 mutual
   partial def expression (e : Expr) (expected : Option Var := none) : Solve Var := do
-    let depth := (← get).depth
-    if depth > 64 then atSite e.site "S_LIMIT" "semantic expression depth exceeds 64"
-    modify fun q => {q with depth := depth+1}
     if let some v := expected then
       if let some ty ← typeOf v then
         if (← get).env.isOutcome ty && !(e matches .call .. | .name _ | .propagate .. | .matchValue ..) then
@@ -107,7 +104,6 @@ mutual
           if let some actual ← typeOf var then
             unless env.isOutcome actual do atSite e.site "S_RESULT" "expected an outcome constructor, local or helper call"
       unify e.site var context
-    modify fun q => {q with depth}
     return var
 
   private partial def indexValue (e : Expr) : Solve Unit := do
@@ -117,7 +113,6 @@ mutual
   private partial def place (e : Expr) : Solve Var := do
     let env := (← get).env
     if let some p ← hostPath e then
-      if (← get).depth + p.steps.size > 65 then atSite e.site "S_LIMIT" "host field path exceeds semantic expression depth 64"
       let base ← lookup p.root
       let mut last ← note p.root.toSite base.var
       let mut indexed := false

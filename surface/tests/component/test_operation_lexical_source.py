@@ -134,26 +134,5 @@ class LexicalSource(unittest.TestCase):
         self.assertNotEqual(baseline['resolved_calls'], swapped['resolved_calls'])
         # Native receiver must detect wrong values; this is not a type refusal.
 
-    def test_authored_depth_expanded_actions_and_extra_frame_limits(self):
-        deep = 'return on_late();'
-        for _ in range(34): deep = 'inspect() {' + deep + '} else {return on_late();}'
-        with self.assertRaises(Diagnostic) as caught:
-            self.compile(self.source.replace('return on_late();', deep))
-        self.assertEqual(caught.exception.code, 'S_LIMIT')
-        inputs = ','.join(f'extra{i}:late_ack.notice(slot)' for i in range(256))
-        with self.assertRaises(Diagnostic) as caught:
-            self.compile(self.source.replace('ack:late_ack.notice(slot)', inputs, 1))
-        self.assertEqual(caught.exception.code, 'S_LIMIT')
-        interface = deepcopy(self.interface)
-        inspect = deepcopy(next(p for p in interface['procedures'] if p['name'] == 'close_ready'))
-        inspect.update(name='inspect', formals=inspect['formals'][:1]); interface['procedures'].append(inspect)
-        wide = 'return on_late();'
-        for _ in range(6): wide = 'inspect() {' + wide + '} else {' + wide + '}'
-        text = self.source.replace('return on_late();', wide)
-        parse(text)  # Authored source fits; forwarding expansion still needs a bound.
-        with self.assertRaises(Diagnostic) as caught: self.compile(text, interface)
-        self.assertEqual(caught.exception.code, 'S_LIMIT')
-
-
 if __name__ == '__main__':
     unittest.main()

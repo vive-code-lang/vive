@@ -46,7 +46,6 @@ def checkModule (source : String) (m : ParsedModule) (provider : Option Provider
   let some catalog := provider | failAt source site.toSite "S_LIBRARY" "private operations require a checked --core-library provider"
   let mut units := #[]
   let mut profile := Form.literal.profile
-  let mut size := 0
   for d in m.declarations do
     let .function fn := d.value | failAt source d.name.toSite code "operation modules cannot declare local types"
     if d.isPublic then failAt source d.name.toSite code "operation declarations must be private"
@@ -60,8 +59,6 @@ def checkModule (source : String) (m : ParsedModule) (provider : Option Provider
         pure {name := d.name,target,literals := values,form := .literal}
       | _ => failAt source d.name.toSite code "operation modules contain only private provider forwardings"
     let unit ← elaborate source op (project catalog) catalog.procedures.contains
-    size := size + unit.lines.size
-    if size > 8192 then failAt source d.name.toSite "S_LIMIT" "operation module exceeds the generated instruction budget"
     let experimental := (op.form == .tree && options.nested) || (op.form == .lexical && options.lexical)
     profile := if !experimental then op.form.profile else if op.form == .tree then
       "experimental-private-nested-continuation" else "experimental-private-lexical-continuation"

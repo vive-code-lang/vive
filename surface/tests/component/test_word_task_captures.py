@@ -60,25 +60,3 @@ pub run(n:Words,m:Words)->Result[Words,Launch] !{spawn} {
         for expression in ('Value(input.len)', 'Value(input[0])'):
             self.checked(self.source.replace('Value(input[index])', expression))
 
-    def test_word_frames_count_against_shared_task_helper_budget(self):
-        # 127 legal Source functions: thirty word scopes followed by twelve
-        # scalar scopes. Generated frame procedures must not disappear from
-        # accounting when the later scalar workers are added.
-        source = ['module budget; pub domain N=0..3; pub domain L=0..0;']
-        for i in range(42):
-            view = 'view data:Words,' if i < 30 else ''
-            args = 'data,n' if i < 30 else 'n'
-            for arm in ('l', 'r'):
-                source.append(f'{arm}{i}({view}n:N)->N {{ return n; }}')
-            source.append(f'f{i:02}({view}n:N)->Result[N,L] !{{spawn}} {{ scope jobs {{ '
-                f'c := (spawn jobs {{ return r{i}({args}); }})?; '
-                f'a := l{i}({args}); b := await c; return Ok(a); }} }}')
-        source.append('pub main(view data:Words,n:N)->Result[N,L] !{spawn} {')
-        source.extend(f'x{i} := f{i:02}('+('data,n' if i < 30 else 'n')+')?;' for i in range(42))
-        source.append('return Ok(x41); }')
-        model = self.checked('\n'.join(source))
-        self.assertEqual(len(model.functions), 127)
-        with self.assertRaises(Diagnostic) as caught:
-            export(model, 'main', calls='shared')
-        self.assertEqual(caught.exception.code, 'S_LIMIT')
-        self.assertIn('procedure budget', caught.exception.message)

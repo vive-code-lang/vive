@@ -68,7 +68,6 @@ private def adapt (path : String) (p : Source.Procedure) (dest : Option String) 
 
 private structure LoweredFrame where
   index : Nat
-  pattern : Option CheckedFunction
   body : CompiledBody
 
 /-- A Core frame supplies the parameter/return contracts of a normal Surface
@@ -121,13 +120,10 @@ def lowerFramedBodies (path : String) (file : Option String) (decls : Array Sour
     if !fn.effects.isEmpty then Concurrency.validate {types := env,functions := #[fn]}
     if let some callee := fn.calls.find? uncallable.contains then
       failAt path fn.decl.name.toSite "S_SIGNATURE" s!"{callee}: this call needs a shared interface for its result frame"
-    let pattern := if fn.hasPattern then some fn else none
     let generated ← compileBody path env fn layout layouts
-    return (⟨i,pattern,generated⟩ : LoweredFrame)
+    return (⟨i,generated⟩ : LoweredFrame)
   let mut out := decls
-  let mut patternCost := 0
   for frame in results do
-    if let some fn := frame.pattern then patternCost ← Elaboration.chargePatterns env fn patternCost
     let lines := frame.body.lines
     out := out.modify frame.index fun orig => {orig with body := if file.isSome then lines else lines.map ({· with file})}
     out := out ++ frame.body.helpers

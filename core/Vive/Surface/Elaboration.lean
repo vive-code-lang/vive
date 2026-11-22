@@ -3,7 +3,6 @@ import Vive.Source.Targets
 import Vive.Surface.Elaboration.Constants
 import Vive.Surface.Elaboration.Environment
 import Vive.Surface.Elaboration.PrivateInputs
-import Vive.Surface.Elaboration.Patterns
 import Vive.Surface.Elaboration.Templates
 import Vive.Surface.Ownership.Signatures
 
@@ -209,15 +208,7 @@ def BodyChecker.check (c : BodyChecker) (path : String) (header : Decl) (stmts :
     finish row
   return (← Pass.finish body c.problem).1
 
-def chargePatterns (env : TypeEnv) (f : CheckedFunction) (used : Nat) : Except String Nat :=
-  match f.decl.value with
-  | .function {body := .statements body,..} => patternCharge f.path env f used body
-  | _ => pure used
-
-private def assemble (env : TypeEnv) (functions : Array CheckedFunction) : Except String CheckedModule := do
-  let mut patterns := 0
-  for f in functions do
-    if f.hasPattern then patterns ← chargePatterns env f patterns
+private def assemble (env : TypeEnv) (functions : Array CheckedFunction) : CheckedModule := Id.run do
   let mut types := env
   for f in functions do
     let .function fn := f.decl.value | continue
@@ -287,7 +278,7 @@ def checkPrepared (sources : Array (String × ParsedModule)) (env : TypeEnv) (ex
       functions := functions.push {f with templateOrigin := origins[f.decl.name.text]?}
     return (functions,Std.HashSet.ofList origins.keys)
   let ((functions,instances),_) ← Pass.finish run checker.problem
-  let checked ← assemble env functions
+  let checked := assemble env functions
   Templates.checkPure checked.types checked.functions instances
   Templates.checkPublicPure checked.types checked.functions templates publicNames
   let mut numericSchemes : Array NumericScheme := #[]

@@ -62,11 +62,9 @@ def read_source(path):
         with open_regular(path) as (stream, info):
             if info.st_nlink != 1:
                 raise EditError('E_FILE', message)
-            data = stream.read(65537)
+            data = stream.read()
     except NotRegularFile as error:
         raise EditError('E_FILE', message) from error
-    if len(data) > 65536:
-        raise EditError('E_LIMIT', 'source exceeds 64 KiB')
     return data, info
 
 
@@ -193,7 +191,7 @@ def main(argv=None):
             if not args.expect or not args.body_file:
                 raise EditError('E_ARGUMENT', 'apply requires --expect and --body-file')
             with args.body_file.open('rb') as stream:
-                body = stream.read(65537).decode('utf-8')
+                body = stream.read().decode('utf-8')
             result = apply(args.source, args.entry, args.expect, body)
         print(json.dumps(encode(result), separators=(',', ':')))
         return 0

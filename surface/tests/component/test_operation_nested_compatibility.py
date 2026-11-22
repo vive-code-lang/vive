@@ -56,15 +56,4 @@ class OperationNestedCompatibility(unittest.TestCase):
         self.assertEqual(first.emit(),second.emit())
         self.assertEqual(first.contract()['bound_literals'],second.contract()['bound_literals'])
 
-    def test_hidden_literals_remain_inside_the_complete_frame_budget(self):
-        def source(count):
-            names=['n'+str(i) for i in range(count)]
-            return ('module completion; finish = core.target_first(value:0) { '+
-                    ' '.join(n+' := 0;' for n in names)+' drop(data); return ('+','.join(names+['late'])+'); }')
-        unit=self.fixture.unit(source(250))
-        self.assertEqual(len(unit.roles('ok')),252)
-        with self.assertRaises(Diagnostic) as caught:self.fixture.unit(source(251))
-        self.assertEqual(caught.exception.code,'S_LIMIT')
-
-
 if __name__=='__main__':unittest.main()

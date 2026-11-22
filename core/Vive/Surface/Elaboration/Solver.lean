@@ -83,7 +83,6 @@ structure Problem where
   calls : Std.HashSet String := {}
   result : Ty := .named "Bool"
   inside : Nat := 0
-  depth : Nat := 0
   task : Bool := false
   hasPattern : Bool := false
   markedScope : Bool := false

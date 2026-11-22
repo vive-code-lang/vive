@@ -78,17 +78,6 @@ class ResourceEdits(unittest.TestCase):
             self.apply()
         self.assertEqual(caught.exception.code, 'E_STALE')
 
-    def test_oversized_resource_result_cannot_escape_inspection_budget(self):
-        body = '{'+' '*65510+' return Seed(3); }'
-        self.assertLess(len(body.encode()), 65536)
-        with patch.object(edit.os, 'replace') as replace:
-            with self.assertRaises(Diagnostic) as error:
-                self.apply(body)
-            self.assertEqual(error.exception.record()['code'], 'S_LIMIT')
-            replace.assert_not_called()
-        self.assertEqual(self.path.read_bytes(), self.original)
-        self.assertFalse(list(self.root.glob('.*.edit-*')))
-
     def test_same_interface_provider_body_change_refuses_stale_edit(self):
         for filename in ('provider.vive', 'number.vive', 'unused.vive'):
             target = self.root/filename; original = target.read_bytes()

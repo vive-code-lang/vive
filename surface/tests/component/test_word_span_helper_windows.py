@@ -167,7 +167,7 @@ class WordSpanHelperWindows(unittest.TestCase):
         self.assertNotEqual(frames[0], 'surface_span_frame_1')
         self.assertEqual(core.count('call ' + frames[0] + ' '), 2)
 
-    def test_window_export_respects_frame_and_aggregate_budgets(self):
+    def test_window_export_shares_a_large_graph_of_workers(self):
         # A call tree keeps each authored procedure short while exposing many
         # distinct window targets to one shared export.
         source = ['module many_frames;', 'pub domain N=0..65535;',
@@ -180,43 +180,8 @@ class WordSpanHelperWindows(unittest.TestCase):
         total = '+'.join(f'g{i}(words)' for i in range(16))
         source.append(f'pub run(view words:Words)->N {{return {total};}}')
         with self.checked({'source.vive': '\n'.join(source)}) as program:
-            with self.assertRaises(Diagnostic) as caught:
-                export(program, 'run', calls='shared')
-        self.assertEqual(caught.exception.code, 'S_LIMIT')
-        self.assertIn('128', caught.exception.message)
-
-    def test_wide_helper_window_cannot_overrun_the_slot_budget(self):
-        parameters = ','.join(f'x{i}:N' for i in range(253))
-        arguments = ','.join('0' for _ in range(253))
-        source = ('module wide; pub domain N=0..1; '
-                  f'helper(view words:Words,{parameters})->N {{return x0;}} '
-                  f'pub run(view words:Words)->N {{return helper(words[0..1],{arguments});}}')
-        with self.checked({'source.vive': source}, provider=False) as program:
-            with self.assertRaises(Diagnostic) as caught:
-                export(program, 'run', calls='shared')
-        self.assertEqual(caught.exception.code, 'S_LIMIT')
-        self.assertIn('slot', caught.exception.message)
-
-    def test_total_emitted_lines_include_window_helpers(self):
-        client = ['module client; import left; import right; import types;']
-        files = {'types.vive': 'module types; pub domain N=0..65535;'}
-        for name in ('left', 'right'):
-            library = [f'module {name}; import types;']
-            expression = 'n' + '+1' * 60
-            for i in range(28):
-                library.append(f'pub h{i}(view words:Words,n:types.N)->types.N {{return {expression};}}')
-            files[name + '.vive'] = '\n'.join(library)
-            for i in range(4):
-                calls = '+'.join(f'{name}.h{j}(words[0..1],0)' for j in range(i*7, (i+1)*7))
-                client.append(f'{name}{i}(view words:Words)->types.N {{return {calls};}}')
-        total = '+'.join(f'{name}{i}(words)' for name in ('left', 'right') for i in range(4))
-        client.append(f'pub run(view words:Words)->types.N {{return {total};}}')
-        files['source.vive'] = '\n'.join(client)
-        with self.checked(files, provider=False) as program:
-            with self.assertRaises(Diagnostic) as caught:
-                export(program, 'run', calls='shared')
-        self.assertEqual(caught.exception.code, 'S_LIMIT')
-        self.assertIn('8192', caught.exception.message)
+            core, _ = export(program, 'run')
+            self.assertEqual(core.count('span.open '), 128)
 
 
 if __name__ == '__main__':

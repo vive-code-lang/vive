@@ -31,12 +31,6 @@ class OperationNestedAdmissionReview(unittest.TestCase):
             with self.subTest(case=case['id']):
                 self.assertEqual(self.diagnostic(source, False), self.diagnostic(source, True))
 
-    def test_flat_action_overflow_keeps_its_existing_diagnostic(self):
-        source = ('module completion; finish = core.target_first(value:0) { w := 0; '
-                  + 'exchange(data,0,w) else {} ' * 254 + 'drop(data); return(w,late); }')
-        self.assertEqual(self.diagnostic(source, False), self.diagnostic(source, True))
-        self.assertEqual(self.diagnostic(source, True)[0], 'S_BODY_PLAN')
-
     def test_eighteen_frozen_module_refusals_keep_complete_diagnostics(self):
         corpus = json.loads((COMPOSITION / 'public-source.json').read_text())
         base = (COMPOSITION / corpus['base']).read_text()
@@ -80,35 +74,6 @@ class OperationNestedAdmissionReview(unittest.TestCase):
                 site = caught.exception.token
                 self.assertTrue(text.splitlines()[site.line-1][site.column-1:].startswith(spelling))
                 self.assertIn(message, caught.exception.message)
-
-    def test_generated_identity_return_counts_at_the_expanded_boundary(self):
-        pairs = ' '.join(f'n{i} := 0; drop(n{i});' for i in range(62))
-        prefix = 'module completion; finish = core.target_first(value:0) { '
-        # One call + two 127-action children + one generated identity return = 256.
-        allowed = prefix + 'fixture_choice() both { ' + pairs + 'w := 0; drop(data); return(w,late); } }'
-        self.assertEqual(operation_contract(self.checked(allowed),'finish')['identity_forwarded_exits'], ['err'])
-        # One prefix action + one call + two 127-action children + identity = 257.
-        refused = prefix + 'w := 0; fixture_choice() both { ' + pairs + 'drop(w); drop(data); return(late); } }'
-        self.assertEqual(self.diagnostic(refused, True)[0], 'S_LIMIT')
-
-    def test_depth_is_not_a_total_call_limit(self):
-        def branch(depth):
-            if not depth:
-                return 'return ();'
-            child = branch(depth - 1)
-            return 'fixture_choice() { ' + child + ' } else { ' + child + ' }'
-        # 63 calls, depth six, 128 total actions including the omitted outer err.
-        source = 'module completion; finish = core.fixture_choice() { ' + branch(6) + ' }'
-        self.assertEqual(operation_contract(self.checked(source),'finish')['ordinary_exits'],
-                         {'ok': ['slot'], 'err': ['slot']})
-        body = 'return ();'
-        for _ in range(32):
-            body = 'fixture_choice() { ' + body + ' } else { return (); }'
-        prefix = 'module completion; finish = core.fixture_choice() { '
-        self.checked(prefix + body + ' }')
-        self.assertEqual(self.diagnostic(prefix + 'fixture_choice() { ' + body +
-                                        ' } else { return (); } }', True)[0], 'S_LIMIT')
-
 
 if __name__ == '__main__':
     unittest.main()

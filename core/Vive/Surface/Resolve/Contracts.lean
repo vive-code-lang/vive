@@ -173,7 +173,6 @@ def checkContract (ds : Declarations) (s : Scope) (d : Decl) : Except String Uni
 structure ForwardState where
   resolved : Std.HashMap String FunctionDecl := {}
   active : Std.HashSet String := {}
-  work : Nat := 0
   deriving Inhabited
 
 structure Forwards where
@@ -214,8 +213,6 @@ partial def Forwards.resolve (ctx : Forwards) (name : String) : StateT ForwardSt
   for (formal,x) in bindings do
     unless formals.contains formal.text do s.problem formal "S_FORWARD" "unknown forwarding formal"
     bound := bound.insert formal.text x
-  let work := (← get).work + 2 * targetFn.params.size - bound.size
-  if work > 8192 then s.problem d.name "S_LIMIT" "forwarding elaboration budget exceeded"
   let mut params := #[]
   let mut args := #[]
   for p in targetFn.params do
@@ -237,7 +234,7 @@ partial def Forwards.resolve (ctx : Forwards) (name : String) : StateT ForwardSt
   let body := FunctionBody.statements #[.ret d.name.toSite (some (.call target args))]
   let fn := {f with params, result := targetFn.result, body}
   checkResultName ctx.declarations s d fn
-  modify fun st => {st with resolved := st.resolved.insert name fn, active := st.active.erase name, work}
+  modify fun st => {st with resolved := st.resolved.insert name fn, active := st.active.erase name}
   return fn
 
 end Vive.Surface.Resolve

@@ -140,22 +140,4 @@ pub held(a:w.Arm,b:w.Arm,x:w.Value,y:w.Value,flow:w.Flow)->Result[w.Total,w.Code
             self.assertEqual(caught.exception.code, 'S_STALE')
             if retarget: leaf.unlink()
 
-    def test_oversized_dependency_and_override_preserve_source_budget(self):
-        target=self.root/'worker.vive'; original=target.read_text()
-        target.write_text(original+' '*(65537-len(original.encode())))
-        self.refusal('S_LIMIT'); target.write_text(original)
-        self.refusal('S_LIMIT',source=fixtures.ENTRY+' ' * 65537)
-
-    def test_expansion_budget_is_shared_across_loaded_modules(self):
-        additions=[]
-        for i in range(12):
-            name='extra'+str(i); additions.append('import '+name+';')
-            text=fixtures.worker(name=name).replace('  using replace first',
-                ''.join('  n'+str(j)+':Code := 0;\n' for j in range(350))+'  using replace first',1)
-            (self.root/(name+'.vive')).write_text(text)
-        self.entry.write_text(fixtures.ENTRY.replace('module entry;', 'module entry;\n'+'\n'.join(additions)))
-        error=self.refusal('S_LIMIT')
-        self.assertIn('failure-scope expansion exceeds 8192 syntax nodes',error.message)
-
-
 if __name__ == '__main__': unittest.main()

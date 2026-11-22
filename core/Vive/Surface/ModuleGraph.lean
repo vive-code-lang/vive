@@ -42,9 +42,7 @@ private structure ReadState where
   byPath : Std.HashMap String Nat := {}
   byName : Std.HashSet String := {}
   active : Std.HashSet String := {}
-  depths : Std.HashMap String Nat := {}
   disk : Std.HashMap String String := {}
-  bytes : Nat := 0
   deriving Inhabited
 
 private structure Reader (m : Type → Type) where
@@ -53,10 +51,8 @@ private structure Reader (m : Type → Type) where
   standalone : Bool := false
 
 private def readDocument (path : FilePath) (label : String) (atFile : String) (site : Site) : IO String := do
-  let contents ← try Source.readRegularFile path 65537 catch err =>
+  let contents ← try Source.readRegularFile path catch err =>
     return ← IO.ofExcept (failAt atFile site "S_IMPORT" s!"cannot read module {label}: {err}")
-  if contents.size > 65536 then
-    return ← IO.ofExcept (failAt atFile site "S_LIMIT" "module source budget exceeded")
   let some text := String.fromUTF8? contents | IO.ofExcept (failAt atFile site "S_IMPORT" "module source must be UTF-8")
   return text
 
@@ -68,48 +64,51 @@ partial def overlayPath (path : FilePath) : IO FilePath := do
   if p == path then return path
   return (← overlayPath p) / n
 
-private partial def visit [Monad m] [MonadExceptOf String m] (input : Reader m)
-    (label fromFile : String) (site : Site) (expected : Option String)
-    (depth : Nat) (s : ReadState) : m (ReadState × Nat) := do
-  let bad := fun (code message : String) => throwThe String s!"{fromFile}:{site.line}:{site.column}: {code}: {message}"
-  let actual ← input.resolve fromFile site label
-  if s.active.contains actual then bad "S_IMPORT" "cyclic module imports are not supported"
-  let s := {s with fileNames := s.fileNames.push (label,actual)}
-  if let some i := s.byPath[actual]? then
-    if expected.any (· != s.units[i]!.parsed.name.text) then bad "S_IMPORT" "import path and declared module name disagree"
-    let height := s.depths.get! actual
-    if height+depth > 16 then bad "S_LIMIT" "module graph depth budget exceeded"
-    return (s,height)
-  if depth > 16 || s.units.size >= 32 then bad "S_LIMIT" "module graph budget exceeded"
-  let doc ← input.read fromFile site label actual
-  let bytes := s.bytes+doc.text.utf8ByteSize
-  if bytes > 256*1024 || doc.text.utf8ByteSize > 65536 then bad "S_LIMIT" "module source budget exceeded"
-  let parsed ← match parseModule label doc.text with
-    | .ok p => pure p
-    | .error msg => throwThe String msg
-  if input.standalone then
-    if let some dep := parsed.imports[0]? then
-      throwThe String s!"{label}:{dep.path.line}:{dep.path.column}: S_UNSUPPORTED: isolated checking requires a standalone source"
-  let name := parsed.name.text
-  if expected.any (· != name) then bad "S_IMPORT" "import path and declared module name disagree"
-  if s.byName.contains name then bad "S_IMPORT" "one module identity cannot name two source files"
-  let mut s := {s with bytes, units := s.units.push ⟨actual,label,doc.text,parsed⟩,
-                       byPath := s.byPath.insert actual s.units.size, byName := s.byName.insert name,
-                       active := s.active.insert actual, disk := doc.original.elim s.disk (s.disk.insert actual)}
-  let mut qualifiers : Std.HashSet String := {}
-  let mut height := 0
-  for dep in parsed.imports do
-    if qualifiers.contains dep.alias.text then
-      throwThe String s!"{label}:{dep.alias.line}:{dep.alias.column}: S_IMPORT: duplicate import qualifier"
-    qualifiers := qualifiers.insert dep.alias.text
-    let child := ((FilePath.mk (dep.path.text.replace "." "/")).withExtension "vive").toString
-    let (next,h) ← visit input child label dep.path.toSite (some dep.path.text) (depth+1) s
-    s := next
-    height := max height (h+1)
-  return ({s with active := s.active.erase actual, depths := s.depths.insert actual height},height)
+private inductive Step where
+  | openFile (label fromFile : String) (site : Site) (expected : Option String)
+  | closeFile (path : String)
+  deriving Inhabited
 
-private def collect [Monad m] [MonadExceptOf String m] (reader : Reader m) (entry : String) : m ModuleGraph := do
-  let (s,_) ← visit reader entry entry (Site.atPosition 1 1) none 0 {}
+/-- Walk the requested closure once in lexical order. Active paths distinguish
+    cycles from sharing. Every logical spelling is saved for stale-file checks. -/
+private partial def collect [Monad m] [MonadExceptOf String m] (input : Reader m) (entry : String) : m ModuleGraph := do
+  let mut s : ReadState := {}
+  let mut pending := [Step.openFile entry entry (Site.atPosition 1 1) none]
+  while !pending.isEmpty do
+    let step := pending.head!
+    pending := pending.tail!
+    match step with
+    | .closeFile path => s := {s with active := s.active.erase path}
+    | .openFile label fromFile site expected =>
+      let bad := fun (message : String) => throwThe String s!"{fromFile}:{site.line}:{site.column}: S_IMPORT: {message}"
+      let actual ← input.resolve fromFile site label
+      if s.active.contains actual then bad "cyclic module imports are not supported"
+      s := {s with fileNames := s.fileNames.push (label,actual)}
+      if let some i := s.byPath[actual]? then
+        if expected.any (· != s.units[i]!.parsed.name.text) then bad "import path and declared module name disagree"
+        continue
+      let doc ← input.read fromFile site label actual
+      let parsed ← match parseModule label doc.text with
+        | .ok p => pure p
+        | .error msg => throwThe String msg
+      if input.standalone then
+        if let some dep := parsed.imports[0]? then
+          throwThe String s!"{label}:{dep.path.line}:{dep.path.column}: S_UNSUPPORTED: isolated checking requires a standalone source"
+      let name := parsed.name.text
+      if expected.any (· != name) then bad "import path and declared module name disagree"
+      if s.byName.contains name then bad "one module identity cannot name two source files"
+      s := {s with units := s.units.push ⟨actual,label,doc.text,parsed⟩,
+                   byPath := s.byPath.insert actual s.units.size, byName := s.byName.insert name,
+                   active := s.active.insert actual, disk := doc.original.elim s.disk (s.disk.insert actual)}
+      let mut qualifiers : Std.HashSet String := {}
+      let mut children := []
+      for dep in parsed.imports do
+        if qualifiers.contains dep.alias.text then
+          throwThe String s!"{label}:{dep.alias.line}:{dep.alias.column}: S_IMPORT: duplicate import qualifier"
+        qualifiers := qualifiers.insert dep.alias.text
+        let child := ((FilePath.mk (dep.path.text.replace "." "/")).withExtension "vive").toString
+        children := Step.openFile child label dep.path.toSite (some dep.path.text) :: children
+      pending := children.reverse ++ Step.closeFile actual :: pending
   return {root := s.units[0]!.parsed.name.text, modules := s.units, logicalFiles := s.fileNames,disk := s.disk}
 
 /-- Load and parse a lexical import closure. An editor or another source loader may supply
@@ -164,7 +163,7 @@ def unchanged (g : ModuleGraph) : IO Bool := do
       let logical := if label == rootFile.label then g.requested.getD (dir/label) else dir/label
       unless (← IO.FS.realPath logical).toString == path do return false
       unless seen.contains path do
-        unless String.fromUTF8? (← Source.readRegularFile path 65537) == some original do return false
+        unless String.fromUTF8? (← Source.readRegularFile path) == some original do return false
         seen := seen.insert path
     return true
   catch _ => return false

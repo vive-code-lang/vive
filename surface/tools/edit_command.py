@@ -45,9 +45,7 @@ def main(argv=None):
             result = implementation.inspect(args.source, args.entry, **extra)
         else:
             with args.body_file.open('rb') as stream:
-                data = stream.read(65537)
-            if len(data) > 65536:
-                raise edit.EditError('E_LIMIT', 'replacement body exceeds 64 KiB')
+                data = stream.read()
             result = implementation.apply(args.source, args.entry, args.expect,
                                           data.decode('utf-8'), **extra)
         print(json.dumps(encode(result), separators=(',', ':'), ensure_ascii=False))

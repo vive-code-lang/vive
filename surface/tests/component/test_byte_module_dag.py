@@ -152,41 +152,12 @@ class ByteModuleDAG(unittest.TestCase):
             checked=load(entry)
             self.assertEqual(set(checked.api()['functions']),{'run'})
 
-    def test_existing_loader_module_budget_stays_in_force(self):
-        for count,accepted in [(31,True),(32,False)]:
-            with self.subTest(dependencies=count),tempfile.TemporaryDirectory() as directory:
-                root=Path(directory)
-                for i in range(count):(root/f'leaf{i}.vive').write_text(f'module leaf{i}; pub domain N=0..1;')
-                entry=root/'source.vive'
-                entry.write_text('module source; '+''.join(f'import leaf{i}; ' for i in range(count))+
-                    'pub domain Byte=0..255; pub run(edit input:Bytes)->Byte {return Byte(0);}')
-                if accepted:load(entry)
-                else:
-                    with self.assertRaises(Diagnostic) as error:load(entry)
-                    self.assertEqual(error.exception.code,'S_LIMIT')
-
     def test_alias_sharing_preserves_canonical_identity(self):
         with self.project() as (_,entry):
             before=load(entry).api('twice')
             text=entry.read_text().replace('import left;','import left; import left as again;')
             entry.write_text(text.replace('first:=left.bump(input)','first:=again.bump(input)'))
             self.assertEqual(load(entry).api('twice'),before)
-
-    def test_changing_shallow_imports_into_a_deep_chain_rechecks_depth(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root=Path(directory)
-            for i in range(17):
-                (root/f'leaf{i}.vive').write_text(f'module leaf{i}; pub domain N=0..1;')
-            entry=root/'source.vive'
-            run='pub domain Byte=0..255; pub run(edit input:Bytes)->Byte {return Byte(0);}'
-            entry.write_text('module source; '+''.join(f'import leaf{i}; ' for i in range(17))+run)
-            program=load(entry)
-            entry.write_text('module source; import leaf0; '+run)
-            for i in range(16):
-                (root/f'leaf{i}.vive').write_text(f'module leaf{i}; import leaf{i+1}; pub domain N=0..1;')
-            with self.assertRaises(Diagnostic) as caught:
-                program.api('run')
-            self.assertEqual(caught.exception.code,'S_LIMIT')
 
     def test_unimported_record_cannot_become_a_valid_dependency(self):
         with self.project() as (root,entry):

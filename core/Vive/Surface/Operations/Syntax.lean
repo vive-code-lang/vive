@@ -92,8 +92,7 @@ private def terminal : Action → Bool
   | .call .. | .forward .. | .finish .. => true
   | _ => false
 
-private partial def block (lexical : Bool) (depth : Nat) : Parse (Array Action) := do
-  if depth > 32 then parseError (← peek) "S_LIMIT" "nested call depth must not exceed 32"
+private partial def block (lexical nested : Bool) : Parse (Array Action) := do
   expect "{"
   let mut actions := #[]
   let mut locals : Std.HashSet String := {}
@@ -125,10 +124,10 @@ private partial def block (lexical : Bool) (depth : Nat) : Parse (Array Action) 
       if (← peek).text == "(" then
         let args ← bindings
         let both ← if !lexical && (← peek).text == "both" then some <$> take else pure none
-        let yes ← block lexical (depth+1)
+        let yes ← block lexical true
         let no ← if both.isNone then do
           unless ← accept "else" do parseError n (if lexical then "S_LEX_POLICY" else "S_BODY_POLICY") "a call requires both ordinary continuations"
-          some <$> block lexical (depth+1)
+          some <$> block lexical true
         else do
           if (← peek).text == "else" then parseError (← peek) "S_BODY_POLICY" "both already supplies each ordinary continuation"
           pure none
@@ -143,7 +142,7 @@ private partial def block (lexical : Bool) (depth : Nat) : Parse (Array Action) 
     if lexical && (← peek).text != "}" then parseError (← peek) "S_LEX_SCOPE" "calls and returns terminate their sequence"
   let closing ← take
   if lexical && actions.isEmpty then parseError closing "S_LEX_SCOPE" "a body needs a terminal call or return"
-  if !lexical && (depth > 0 || actions.any nestedAction) then
+  if !lexical && (nested || actions.any nestedAction) then
     for i in [1:actions.size] do
       if terminal actions[i-1]! then parseError actions[i]!.site "S_BODY_SCOPE" "returns and nested calls terminate the sequence"
     unless actions.back?.any terminal do parseError closing "S_BODY_SCOPE" "each continuation needs a terminal return or call"
@@ -172,8 +171,8 @@ def parse (path : String) (tokens : Array Token) : Except String Syntax := do
       unless [",",")"].contains (← peek).text do parseError (← peek) code "provider bindings require a single literal"
       return (formal,v.2)
     distinctBy lits Prod.fst "duplicate initial literal"
-    let yes ← if (← peek).text == "{" then some <$> block lexical 0 else pure none
-    let no ← if ← accept "else" then some <$> block lexical 0 else pure none
+    let yes ← if (← peek).text == "{" then some <$> block lexical false else pure none
+    let no ← if ← accept "else" then some <$> block lexical false else pure none
     if lexical && (yes.isNone || no.isNone) then parseError target "S_LEX_POLICY" "the initial operation requires both continuations"
     if yes.isNone && no.isNone then parseError name "S_BODY_SCOPE" "expected an operation continuation"
     expect "<eof>"

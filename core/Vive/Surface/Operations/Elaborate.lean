@@ -42,7 +42,6 @@ private structure Build where
   calls : Array Json := #[]
   callLocations : Array Json := #[]
   serial : Nat := 0
-  actions : Nat := 0
   deriving Inhabited
 
 private abbrev M := ReaderT Context (StateT Build (Except String))
@@ -55,7 +54,7 @@ private def diagnostic (form : Form) (part : String) := match form with
 
 private def problem (at_ : Token) (part why : String) : M α := do
   let c ← read
-  liftM <| failAt c.source at_.toSite (if part == "LIMIT" then "S_LIMIT" else diagnostic c.parsed.form part) why
+  liftM <| failAt c.source at_.toSite (diagnostic c.parsed.form part) why
 
 private def emit (at_ : Token) (text : String) : M PUnit :=
   modify fun b => {b with lines := b.lines.push (at_,.label text)}
@@ -76,7 +75,6 @@ private def declare (t : Token) (name ty : String) (anchor : Option String := no
     unless old.coreType == ty && old.anchor == anchor do
       problem t "BIND" s!"{name}: frame type or exact anchor differs"
   else
-    if frame.slots.size ≥ 256 then problem t "LIMIT" "at most 256 frame slots are supported"
     modify fun b => {b with frame := b.frame.add ⟨name,ty,anchor⟩}
 
 private def liveSlot (t : Token) (live : Live) (part : String) : M Slot := do
@@ -209,13 +207,14 @@ private def dependency (t : Token) (sig : Signature) (args : Array String) (befo
   modify fun b => {b with calls := b.calls.push data, callLocations := b.callLocations.push at_}
   pure ()
 
-private def beginCall (site : Token) (sig : Signature) (names : Array String) (initial : Bool) : M (String × String) := do
+private def beginCall (site : Token) (sig : Signature) (names : Array String) (initial : Bool) (both := false) : M (String × String) := do
   let c ← read
   let (yes,no) ← match c.parsed.form with
     | .literal => pure ("completed","refused")
     | .branch => pure ("branch_ok","branch_err")
     | _ => do let label ← fresh "tree_"; pure (label++"_ok",label++"_err")
   if initial && sig.target != c.initial.target then problem site "BIND" "initial operation differs from the declared provider"
+  let no := if both then yes else no
   instr site (([.text "call",.text sig.target] : List Operand) ++ names.toList.map Operand.slot ++ [.text "->",.text yes,.text no])
   return (yes,no)
 
@@ -224,14 +223,6 @@ private partial def sequence (acts : Array Action) (live : Live) (edge : Bool) (
   let mut live := live
   let mut terminated := false
   for (act,j) in acts.toList.zipIdx do
-    -- Forwarding expands to a call and two complete returns in the checked plan.
-    let weight := match act with
-      | .forward .. => 3
-      | .finish _ _ values => 1 + (values.filter (·.1.isSome)).size
-      | _ => 1
-    let actions := (← get).actions + weight
-    if actions > 256 then problem act.site (if c.parsed.form == .branch then "PLAN" else "LIMIT") "expected at most 256 expanded actions"
-    modify fun b => {b with actions}
     if terminated then problem act.site (if c.parsed.form == .branch then "BIND" else "SCOPE") "no action may follow a terminal return or call"
     let here := path.push (toJson j)
     match act with
@@ -262,9 +253,10 @@ private partial def sequence (acts : Array Action) (live : Live) (edge : Bool) (
       if let some policy := both then
         unless Live.same yes no do problem policy "POLICY" "both requires identical complete post-call frames"
       dependency t callee names live yes no here
-      let (okLabel,errLabel) ← beginCall t callee names false
+      let (okLabel,errLabel) ← beginCall t callee names false both.isSome
       emit t (okLabel++":"); sequence good yes edge (here.push (toJson "ok"))
-      emit t (errLabel++":"); sequence (bad.getD good) no edge (here.push (toJson "err"))
+      if let some actions := bad then
+        emit t (errLabel++":"); sequence actions no edge (here.push (toJson "err"))
       terminated := true
     | .forward t args =>
       let callee ← operation t; let names ← actuals t callee args live
@@ -324,9 +316,7 @@ def elaborate (source : String) (s : Syntax) (resolve : Resolve) (reserved : Str
   for n in named do
     if frame.indices.contains n then sourceError source s.form s.name "BIND" "result destination cannot shadow a provider role"
     frame := frame.add ⟨n,"word",none⟩
-  if frame.slots.size > 256 then failAt source s.name.toSite "S_LIMIT" "at most 256 frame slots"
-  let implicitReturns := if s.form == .branch || s.form == .tree then (if s.ok.isNone then 1 else 0) + (if s.err.isNone then 1 else 0) else 0
-  let initial_ : Build := {frame, actions := implicitReturns}
+  let initial_ : Build := {frame}
   let origin := if c.tree then s.target else s.name
   let run : M PUnit := do
     for f in initial.roles do

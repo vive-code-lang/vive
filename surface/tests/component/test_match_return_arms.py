@@ -68,23 +68,5 @@ class MatchReturnArms(unittest.TestCase):
             with self.subTest(body=body), self.assertRaises(Diagnostic):
                 check(source.replace('BODY',body))
 
-    def test_logical_arm_and_spawn_depth_match_braced_blocks(self):
-        # One logical arm scope is charged even when its braces are omitted.
-        for levels,spawn,accepted in ((30,False,True),(31,False,False),
-                                      (29,True,True),(30,True,False)):
-            value='spawn g { return n; }' if spawn else 'n'
-            for braced in (False,True):
-                body=f'return {value};'
-                if braced: body='{ '+body+' }'
-                source=('module m; domain N=0..1; sum R { V(N), E } f(r:R)->N { '
-                        +'if true { '*levels+'match r { V(n) => '+body
-                        +' E => { return 0; } }'+' }'*levels+' }')
-                with self.subTest(levels=levels,spawn=spawn,braced=braced):
-                    if accepted: parse(source)
-                    else:
-                        with self.assertRaises(Diagnostic) as caught: parse(source)
-                        self.assertEqual(caught.exception.code,'S_LIMIT')
-
-
 if __name__=='__main__':
     unittest.main()

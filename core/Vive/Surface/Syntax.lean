@@ -120,26 +120,26 @@ private partial def numberEnd (s : String) (hex : Bool) (i : Nat) : Nat :=
     else i
   else i
 
-private partial def scanTokens (source path : String) (moduleLimits physical : Bool)
+private partial def scanTokens (source path : String) (physical : Bool)
     (pos line column : Nat) (out : Array Token) : Except String (Array Token) :=
   let site := Site.atPosition line column
   if h : pos < source.utf8ByteSize then
     let b := source.getUtf8Byte pos h
     let next := pos+1
-    if b == ascii '\n' then scanTokens source path moduleLimits physical next (line+1) 1 out
-    else if b == ascii ' ' || b == ascii '\t' || b == ascii '\r' then scanTokens source path moduleLimits physical next line (column+1) out
+    if b == ascii '\n' then scanTokens source path physical next (line+1) 1 out
+    else if b == ascii ' ' || b == ascii '\t' || b == ascii '\r' then scanTokens source path physical next line (column+1) out
     else if (physical && b == ascii '#') || (b == ascii '/' && byteAt source next == ascii '/') then
       let rec skip (i col : Nat) : Nat × Nat :=
         if i < source.utf8ByteSize && byteAt source i != ascii '\n' then skip (source.next ⟨i⟩).byteIdx (col+1)
         else (i,col)
       let (i,col) := skip next (column+1)
-      scanTokens source path moduleLimits physical i line col out
+      scanTokens source path physical i line col out
     else if b == ascii '/' && byteAt source next == ascii '*' then
       let rec skipBlock (i l col : Nat) : Except String (Array Token) :=
         if h : i < source.utf8ByteSize then
           let c := source.getUtf8Byte i h
           if c == ascii '*' && byteAt source (i+1) == ascii '/' then
-            scanTokens source path moduleLimits physical (i+2) l (col+2) out
+            scanTokens source path physical (i+2) l (col+2) out
           else if c == ascii '\n' then skipBlock (i+1) (l+1) 1
           else skipBlock (source.next ⟨i⟩).byteIdx l (col+1)
         else failAt path site "S_SYNTAX" "unterminated block comment"
@@ -152,7 +152,7 @@ private partial def scanTokens (source path : String) (moduleLimits physical : B
         let after := (source.next ⟨i⟩).byteIdx
         if c == b && !escaped then
           let word := source.extract ⟨pos⟩ ⟨after⟩
-          scanTokens source path moduleLimits physical after line (col+1) (out.push (site.token word))
+          scanTokens source path physical after line (col+1) (out.push (site.token word))
         else quoted after (col+1) (!escaped && c == ascii '\\')
       quoted next (column+1) false
     else
@@ -172,17 +172,14 @@ private partial def scanTokens (source path : String) (moduleLimits physical : B
           | some (_,two) => (next+1,two)
           | none => (next,one)
       if spelling.isEmpty then failAt path site "S_SYNTAX" s!"unexpected character '{source.get ⟨pos⟩}'"
-      else if moduleLimits && out.size == 8192 then failAt path site "S_LIMIT" "token budget exceeded"
-      else scanTokens source path moduleLimits physical stop line (column+(stop-pos)) (out.push (site.token spelling))
+      else scanTokens source path physical stop line (column+(stop-pos)) (out.push (site.token spelling))
   else .ok (out.push (site.token "<eof>"))
 
-def lex (path source : String) (firstLine : Nat) (moduleLimits : Bool := false) : Except String (Array Token) := do
-  if moduleLimits && source.utf8ByteSize > 65536 then failAt path (Site.atPosition firstLine 1) "S_LIMIT" "source exceeds the 64 KiB development budget"
-  scanTokens source path moduleLimits false 0 firstLine 1 #[]
+def lex (path source : String) (firstLine : Nat) : Except String (Array Token) := do
+  scanTokens source path false 0 firstLine 1 #[]
 
-def lexMixed (path source : String) (firstLine : Nat) (moduleLimits := false) := do
-  if moduleLimits && source.utf8ByteSize > 65536 then failAt path (Site.atPosition firstLine 1) "S_LIMIT" "source exceeds the 64 KiB development budget"
-  scanTokens source path moduleLimits true 0 firstLine 1 #[]
+def lexMixed (path source : String) (firstLine : Nat) := do
+  scanTokens source path true 0 firstLine 1 #[]
 
 def lexFrame (path source : String) (firstLine : Nat) := lexMixed path source firstLine
 
@@ -192,13 +189,12 @@ structure Cursor where
   path : String
   tokens : Array Token
   pos : Nat := 0
-  moduleLimits : Bool := false
+  recordHeads : Bool := false
   statementHeads : StatementHeads := {}
   placeNames : Std.HashSet String := {}
   procedureNames : Std.HashSet String := {}
   collectedCalls : Option (List String) := none
   logicalFrame : Bool := false
-  blockDepth : Nat := 0
   deriving Inhabited
 
 def Cursor.hasPlace (c : Cursor) (name : String) :=
@@ -279,7 +275,6 @@ private def precedence (s : String) : Nat :=
     invalid tokens consumed by declarations still produce a located diagnostic. -/
 def number (t : Token) : Parse Nat := do
   let raw := t.text
-  if (← get).moduleLimits && raw.length > 64 then parseError t "S_LIMIT" "integer literal exceeds the development parsing budget"
   let hex := raw.startsWith "0x"
   let rec readDigits (i n : Nat) (needsDigit : Bool) : Option Nat :=
     if h : i < raw.utf8ByteSize then
@@ -326,9 +321,6 @@ private def closeBlock (opening : Token) : Parse Bool := do
     syntaxError t s!"expected '}}' before {where_} (block opened at {opening.line}:{opening.column})"
   accept "}"
 
-private def checkDepth (depth budget : Nat) (what : String) : Parse Unit := do
-  if (← get).moduleLimits && depth > budget then parseError (← peek) "S_LIMIT" (what ++ " nesting budget exceeded")
-
 /-- Angle brackets introduce call type arguments only when the balanced
     closing bracket is followed by an argument list. Otherwise < is comparison. -/
 private def applicationName (root : Token) : Parse Token := do
@@ -353,28 +345,27 @@ private def applicationName (root : Token) : Parse Token := do
   return root
 
 mutual
-  partial def expression (minimum : Nat := 1) (depth : Nat := 0) : Parse Expr := do
-    checkDepth depth 48 "expression"
+  partial def expression (minimum : Nat := 1) : Parse Expr := do
     let t ← peek
     let c ← get
     let spelling := if c.hasPlace t.text then "" else t.text
     if c.logicalFrame && ["edit","move","&"].contains spelling && (← peekAt 1).text != "(" then
       discard take
-      return .unary t (← expression 12 (depth+1))
+      return .unary t (← expression 12)
     let first : Expr ← match spelling with
       | "if" => do
         unless c.logicalFrame do syntaxError t "expected an expression"
         discard take
-        let test ← expression 1 (depth+1)
+        let test ← expression
         expect "then"
-        let yes ← expression 1 (depth+1)
+        let yes ← expression
         expect "else"
-        pure (.call {t with text := "if word"} #[test,yes,← expression 1 (depth+1)])
-      | "!" | "-" => do discard take; pure (.unary t (← expression 12 (depth+1)))
+        pure (.call {t with text := "if word"} #[test,yes,← expression])
+      | "!" | "-" => do discard take; pure (.unary t (← expression 12))
       | "match" => do
         if c.logicalFrame then parseError t "S_UNSUPPORTED" "scalar match values require ordinary Source expressions"
         discard take
-        let value ← expression 1 (depth+1)
+        let value ← expression
         let opening ← peek
         expect "{"
         let mut arms := #[]
@@ -383,19 +374,14 @@ mutual
           let names ← patternPayloads
           let arrow ← take
           unless arrow.text == "=>" do syntaxError arrow "expected '=>'"
-          let armDepth := c.blockDepth+1
-          checkDepth armDepth 32 "block"
-          let parent := (← get).blockDepth
-          modify fun state => {state with blockDepth := armDepth}
-          let arm ← expression 1 (depth+1)
+          let arm ← expression
           expect ";"
-          modify fun state => {state with blockDepth := parent}
           arms := arms.push (tag,names,arrow,arm)
         pure (.matchValue t value arms)
-      | "await" => do discard take; pure (.awaitTask t (← expression 12 (depth+1)))
-      | "spawn" => do discard take; let group ← identifier; pure (.spawn group (← block ((← get).blockDepth+1)))
+      | "await" => do discard take; pure (.awaitTask t (← expression 12))
+      | "spawn" => do discard take; let group ← identifier; pure (.spawn group (← block))
       | "true" | "false" => do discard take; pure (.boolean t.toSite (t.text == "true"))
-      | "(" => do discard take; let e ← expression 1 (depth+1); expect ")"; pure e
+      | "(" => do discard take; let e ← expression; expect ")"; pure e
       | _ => do
         if c.logicalFrame && t.text.startsWith "\"" then discard take; pure (.name t)
         else if t.text.front.isDigit then discard take; pure (.literal t.toSite (← number t))
@@ -412,7 +398,7 @@ mutual
               repeat
                 let arg ← if c.logicalFrame && (← peek).text == ".." then
                     pure (Expr.name (← take))
-                  else expression 1 (depth+1)
+                  else expression
                 args := args.push arg
                 unless ← accept "," do break
               expect ")"
@@ -424,9 +410,9 @@ mutual
       if next.text == "." then discard take; lhs := .field lhs (← identifier)
       else if next.text == "[" then
         discard take
-        let first ← expression 1 (depth+1)
+        let first ← expression
         if ← accept ".." then
-          lhs := .window lhs next.toSite first (← expression 1 (depth+1))
+          lhs := .window lhs next.toSite first (← expression)
           expect "]"
           break
         lhs := .index lhs next.toSite first
@@ -453,9 +439,9 @@ mutual
               expect ","
           lhs := .call {op with text := "in []"} args
         else
-          let low ← expression 5 (depth+1)
+          let low ← expression 5
           expect ".."
-          let high ← expression 5 (depth+1)
+          let high ← expression 5
           lhs := .call {op with text := "in .."} #[lhs,low,high]
         continue
       let power := precedence op.text
@@ -464,28 +450,24 @@ mutual
         if comparisons.contains power then syntaxError op "comparison operators require explicit grouping"
         comparisons := comparisons.push power
       discard take
-      lhs := .binary op lhs (← expression (power+1) (depth+1))
+      lhs := .binary op lhs (← expression (power+1))
     return lhs
 
-  partial def block (depth : Nat := 1) : Parse (Array Stmt) := do
+  partial def block : Parse (Array Stmt) := do
     let opening ← peek
-    checkDepth depth 32 "block"
     expect "{"
-    let parent := (← get).blockDepth
-    modify fun c => {c with blockDepth := depth}
     let mut stmts := #[]
-    while !(← closeBlock opening) do stmts := stmts.push (← statement depth)
-    modify fun c => {c with blockDepth := parent}
+    while !(← closeBlock opening) do stmts := stmts.push (← statement)
     return stmts
 
-  partial def statement (depth : Nat := 1) : Parse Stmt := do
+  partial def statement : Parse Stmt := do
     let t ← peek
-    let stmt ← statementFrom t depth
-    if (← get).moduleLimits then
+    let stmt ← statementFrom t
+    if (← get).recordHeads then
       modify fun c => {c with statementHeads := c.statementHeads.insert (stmt.site.line,stmt.site.column) t}
     return stmt
 
-  partial def statementFrom (t : Token) (depth : Nat) : Parse Stmt := do
+  partial def statementFrom (t : Token) : Parse Stmt := do
     match t.text with
     | "return" =>
       discard take
@@ -501,16 +483,11 @@ mutual
           let payload ← patternPayloads
           let arrow ← peek
           expect "=>"
-          -- Omitted arm braces retain the ordinary match's logical scope.
-          checkDepth (depth+1) 32 "block"
-          let parent := (← get).blockDepth
-          modify fun c => {c with blockDepth := depth+1}
           let result ← expression
           expect ";"
-          modify fun c => {c with blockDepth := parent}
           -- Custody facts are keyed by statement site. Each arm needs its own
           -- authored site rather than sharing the outer return marker.
-          if (← get).moduleLimits then
+          if (← get).recordHeads then
             modify fun c => {c with statementHeads := c.statementHeads.insert (arrow.line,arrow.column) arrow}
           arms := arms.push (tag,payload,#[.ret arrow.toSite (some result)])
         expect ";"
@@ -520,25 +497,24 @@ mutual
     | "if" =>
       discard take
       let cond ← expression
-      let yes ← block (depth+1)
+      let yes ← block
       let mut no := #[]
       if ← accept "else" then
         if (← peek).text == "if" then
-          checkDepth (depth+1) 32 "conditional"
-          no := #[← statement (depth+1)]
-        else no ← block (depth+1)
+          no := #[← statement]
+        else no ← block
       return .branch cond yes no
     | "while" =>
-      discard take; let e ← expression; return .loop e (← block (depth+1))
+      discard take; let e ← expression; return .loop e (← block)
     | "for" =>
       discard take; let n ← identifier; expect "in"; expect "0"; expect ".."
-      let bound ← expression; return .count n bound (← block (depth+1))
+      let bound ← expression; return .count n bound (← block)
     | "break" | "continue" => discard take; expect ";"; return .transfer t
     | "view" =>
       discard take; let n ← identifier; expect ":="
       let e ← expression; expect ";"; return .capture n e
     | "scope" =>
-      discard take; let n ← identifier; return .taskScope n (← block (depth+1))
+      discard take; let n ← identifier; return .taskScope n (← block)
     | "using" =>
       discard take; let policy ← take
       unless ["keep","replace"].contains policy.text do parseError policy "S_SCOPE" "failure scope requires an explicit keep or replace policy"
@@ -551,15 +527,11 @@ mutual
       let mut arms := #[]
       while !(← closeBlock opening) do
         let tag ← identifier; let payload ← patternPayloads; expect "=>"
-        let body ← if (← peek).text == "{" then block (depth+1) else do
+        let body ← if (← peek).text == "{" then block else do
           unless (← peek).text == "return" do
             syntaxError (← peek) "expected a block or explicit return after '=>'"
           -- The omitted braces still introduce the same logical arm scope.
-          checkDepth (depth+1) 32 "block"
-          let parent := (← get).blockDepth
-          modify fun c => {c with blockDepth := depth+1}
-          let terminal ← statement (depth+1)
-          modify fun c => {c with blockDepth := parent}
+          let terminal ← statement
           pure #[terminal]
         arms := arms.push (tag,payload,body)
       return .matchValue t e arms
@@ -584,7 +556,7 @@ mutual
         let e ← expression; expect ";"; return .assignField name field e
       if (← peek).text == "(" then
         let names ← patternPayloads; expect ":="; let e ← expression; expect "else"
-        return .patternBind name names e (← block (depth+1))
+        return .patternBind name names e (← block)
       let ty ← if ← accept ":" then do
         let first ← peek; let annotation ← typeRef; pure <| some {first with text := annotation.spelling}
         else pure none
@@ -593,7 +565,7 @@ mutual
         if ty.isSome then syntaxError name "type annotation requires a binding"
         expect "="
       let e ← expression
-      if binding && ty.isNone && (← accept "else") then return .patternBind name #[] e (← block (depth+1))
+      if binding && ty.isNone && (← accept "else") then return .patternBind name #[] e (← block)
       expect ";"; return if binding then .bind name ty e else .assign name e
 end
 

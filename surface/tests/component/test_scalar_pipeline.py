@@ -16,7 +16,6 @@ class SourceContracts(unittest.TestCase):
             ('pub f(n:N)->N { if n { return n; } return n; }', 'S_TYPE'),
             ('pub f(n:N)->N { return true; }', 'S_TYPE'),
             ('pub f(n:N)->N { return N(true); }', 'S_TYPE'),
-            ('pub f(n:N)->N { return f(n); }', 'S_UNSUPPORTED'),
             ('pub f(n:N)->N { x := n; x := n; return x; }', 'S_DUPLICATE'),
             ('pub f(n:N)->N { break; }', 'S_CONTROL'),
             ('pub f(n:N)->N { if n == 0 { return n; } }', 'S_RETURN'),
@@ -110,12 +109,6 @@ class SourceContracts(unittest.TestCase):
         with self.assertRaises(Diagnostic) as caught:
             check(conflict)
         self.assertEqual(caught.exception.code, 'S_TYPE')
-
-    def test_expression_depth_budget(self):
-        source = PREFIX + 'pub f(n:N)->N { return ' + '+'.join(['n'] * 80) + '; }'
-        with self.assertRaises(Diagnostic) as caught:
-            check(source)
-        self.assertEqual(caught.exception.code, 'S_LIMIT')
 
     def test_long_immutable_alias_chain_fits_one_frame(self):
         bindings = 'x0 := 0;' + ''.join(f'x{i} := x{i-1};' for i in range(1, 1400))

@@ -116,11 +116,10 @@ class HostPaths(unittest.TestCase):
                     self.assertIn('Loop.next',core)
         # No cyclic Reference input or native object is executed by this test.
 
-    def test_over_depth_path_refuses_with_a_source_location(self):
-        with self.assertRaises(Diagnostic) as caught:
-            with self.checked((HERE/'depth-limit.vive').read_text(),recursive=True):pass
-        self.assertEqual(caught.exception.code,'S_LIMIT')
-        self.assertGreater(caught.exception.token.line,0)
+    def test_long_finite_path_through_recursive_schema(self):
+        with self.checked((HERE/'depth-limit.vive').read_text(),recursive=True) as checked:
+            core, _ = export(checked, 'run')
+            self.assertIn('Loop.next', core)
 
     def test_standalone_word_export_does_not_grant_host_transport(self):
         with self.checked((HERE/'candidate.vive').read_text()) as checked:
