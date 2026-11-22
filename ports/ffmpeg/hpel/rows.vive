@@ -17,16 +17,32 @@ private fn pixel_quarter8 a b c d round -> pixels
   hi = quarter(lane.widen_hi(a,8),lane.widen_hi(b,8),lane.widen_hi(c,8),lane.widen_hi(d,8),bias)?
   return lane.pack(lo,hi,8)
 
-fn pixel_predict8 src:bytes at stride dx dy round -> pixels
+fn pixel_pair8 src next:bytes at below dx dy round -> pixels
   p = src.u64le[at]
   if dx
     q = src.u64le[at + 1]
     if dy
-      r = src.u64le[at + stride]
-      s = src.u64le[at + stride + 1]
+      r = next.u64le[below]
+      s = next.u64le[below + 1]
       return pixel_quarter8(p,q,r,s,round)?
     return pixel_avg8(p,q,round)?
   if dy
-    r = src.u64le[at + stride]
+    r = next.u64le[below]
     return pixel_avg8(p,r,round)?
   return p
+
+fn pixel_predict8 src:bytes at stride dx dy round -> pixels
+  return pixel_pair8(src,src,at,at+stride,dx,dy,round)?
+
+# Readable neighbours are part of the source plane. The destination
+# and the compared plane each require only the logical block width.
+fn pixel_rows src:bytes first stride width height y dx dy -> top:bytes@src, bottom:bytes@src
+  rows = height + dy
+  readable = width + dx
+  next = y + dy
+  bytes.window top src first readable stride rows y ?
+  bytes.window bottom src first readable stride rows next else failed
+  return top,bottom
+  failed:
+  drop(top)
+  fail

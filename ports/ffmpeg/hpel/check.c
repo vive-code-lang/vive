@@ -71,6 +71,16 @@ int main(void)
             }
         }
     }
+    /* A short second row must blend its first group exactly once. */
+    memset(source, 10, 32);
+    memset(first, 2, 32);
+    memset(second, 6, 24);
+    memset(second + 24, 2, 8);
+    if (vive_hpel_predict(source, 31, first, 32, 0, 0, 16, 16, 2, 0, 0, 1, 1) ||
+        memcmp(first, second, 32)) {
+        fprintf(stderr, "short source row changed the blended prefix\n");
+        return 1;
+    }
     printf("%u complete destination buffers matched across all 44 HpelDSP callbacks\n", total);
     return 0;
 }

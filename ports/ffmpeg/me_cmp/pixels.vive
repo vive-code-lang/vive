@@ -15,19 +15,29 @@ private fn median a b c -> mid
   z = c ^ 0x8000000000000000
   return min(max(x, y), max(min(x, y), z)) ^ 0x8000000000000000
 
+static for cols in [8,16]
+  private fn sad{cols} a b:bytes first_a first_b stride height mode -> score
+    sum = 0
+    static for (phase,h,v) in [(0,0,0),(1,1,0),(2,0,1),(3,1,1)]
+      if mode == phase
+        for y in 0..height
+          top,bottom = pixel_rows(b,first_b,stride,cols,height,y,h,v)?
+          let row:bytes
+          bytes.window row a first_a cols stride height y ?
+          for i in 0..(cols >> 3)
+            x = 8*i
+            q = pixel_pair8(top,bottom,x,x,h,v,1)?
+            sum += lane.reduce_add(lane.absdiff(row.u64le[x],q,8),8)
+          drop(row)
+          drop(bottom)
+          drop(top)
+    return sum
+
 fn me_sad a:bytes b:bytes first_a first_b stride width height mode -> score
-  if (width & 7) || mode > 3
-    return me_sad_scalar(..)?
-  x,y = first_a,first_b
-  sum = 0
-  for row in 0..height
-    for i in 0..(width >> 3)
-      p = a.u64le[x + i*8]
-      q = pixel_predict8(b,y+i*8,stride,mode&1,mode>>1,1)?
-      sum += lane.reduce_add(lane.absdiff(p,q,8),8)
-    x += stride
-    y += stride
-  return sum
+  if mode < 4
+    if width == 8 return sad8(..)?
+    if width == 16 return sad16(..)?
+  return me_sad_scalar(..)?
 
 private fn me_sad_scalar a:bytes b:bytes first_a first_b stride width height mode -> score
   ao = first_a
