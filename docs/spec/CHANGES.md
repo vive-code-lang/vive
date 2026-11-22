@@ -11,8 +11,10 @@ Two editions used Draft 340 / contract 352. This edition preserves the typed CPU
 S-LIBRARY-044 adds `std.search.lower`, `upper`, `find` and `bounds` over
 readonly word spans through private named-sum prototypes bound to the Core
 `lower_bound`, `upper_bound` and `binary_search` procedures (the std.utf8
-pattern). All three are single-exit total queries; find's Err carries the
-insertion index. BREAKING supply change: checking any std.search importer now
+pattern). lower and upper are single-exit total queries with unreachable Err arms;
+find returns the flat Search outcome whose reachable Err carries the
+insertion index (the Core binary_search publishes the position on both
+edges). BREAKING supply change: checking any std.search importer now
 requires the search provider, admitted through the S-MODULE-011
 provider-leaf extension. The
 [qualification](../../surface/tests/stdlib/search-provider/QUALIFIED.md)
