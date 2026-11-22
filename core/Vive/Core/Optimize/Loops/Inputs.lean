@@ -42,7 +42,12 @@ private theorem mergeWords_some {a b : Words} {i : Nat} {n : UInt64}
 
 private structure Call where
   target : String
-  actuals : Array (Option SSA.Value)
+  actuals : Array SSA.Binding
+  windows : List (CallRange SSA.Word)
+
+private def inputValue? : SSA.Binding → Option SSA.Value
+  | .value _ input .. => input
+  | .place _ => none
 
 private structure Names where
   aliases : Thunk SSA.Substitution
@@ -58,12 +63,9 @@ private def Body.prepare (p : CheckedProc) (retained : InputPlan) (wordCalls : W
   let mut calls := #[]
   for h : pc in [:p.graph.sites.size] do
     unless live[pc]! do continue
-    let .step (.call name types args _) .. := p.graph.sites[pc].instruction | continue
+    let .step (.call name types args windows) .. := p.graph.sites[pc].instruction | continue
     guard types.isEmpty
-    let actuals := args.toArray.map fun
-      | .value _ input .. => input
-      | .place _ => none
-    calls := calls.push ⟨name,actuals⟩
+    calls := calls.push ⟨name,args.toArray,windows⟩
   let hasAliases := !calls.isEmpty && !retained.isEmpty
   let aliases := Thunk.mk fun _ => if hasAliases then p.graph.retainedValues (retained.getD · []) else {}
   let params := Thunk.mk fun _ => p.graph.parameters.foldl (init := {}) fun ps param =>
@@ -147,8 +149,33 @@ private partial def Names.value (b : Names) (p : CheckedProc) (inputs : Words)
   modify (·.insert v result)
   return result
 
+/-- Only retained descriptors have a length that is valid throughout a worker.
+    A successful window preflight establishes its count even if the callee
+    later refuses. Different incoming counts share their shorter prefix. -/
+abbrev Extents := List (Nat × Nat)
+
+private def Call.extents (call : Call) (known : Extents) (retained : List Nat)
+    (eval : SSA.Value → StateM Cache (Option UInt64)) : StateM Cache Extents := do
+  if call.windows.isEmpty && known.isEmpty then return []
+  let mut out := []
+  for i in retained do
+    let n ← match call.windows.find? (·.position == i) with
+      | none => pure (known.lookup call.actuals[i]!.home)
+      | some w =>
+        match w.count with
+        | .literal n => pure (some n.toNat)
+        | .use v => (·.map UInt64.toNat) <$> eval v
+        | .load _ => pure none
+    if let some count := n then
+      if count > 0 then out := (i,count) :: out
+  return out
+
+private def meetExtents (a b : Extents) : Extents :=
+  a.filterMap fun (i,n) => (b.lookup i).map fun m => (i,min n m)
+
 structure Inputs where
   private workers : Std.HashMap String (Words × Names) := {}
+  extents : Std.HashMap String Extents := {}
   deriving Inhabited
 
 /-- All ordinary calls in one concrete, single-root export. The host root and
@@ -164,6 +191,7 @@ def Inputs.build (graph : Checked) (root : String) (retained? : Option InputPlan
   let mut queued := Std.HashSet.ofList seeds
   let mut rows : Std.HashMap String Words := Std.HashMap.ofList (seeds.map (·, #[]))
   let mut bodies : Std.HashMap String Body := {}
+  let mut extents : Std.HashMap String Extents := {}
   let retained := match retained? with | some kept => kept | none => InputPlan.analyze graph
   while true do
     let name :: rest := pending | break
@@ -182,14 +210,20 @@ def Inputs.build (graph : Checked) (root : String) (retained? : Option InputPlan
     for call in body.calls do
       if (graph.methods.lookup call.target).isSome then return {}
       let prior := rows[call.target]?
-      if prior.any (·.isEmpty) then continue
-      let eval := call.actuals.mapM fun actual =>
-        actual.elim (pure none) (body.toNames.value proc words)
+      let old := extents.getD call.target []
+      if prior.any (·.isEmpty) && old.isEmpty then continue
+      let value := body.toNames.value proc words
+      let eval := call.actuals.mapM fun actual => (inputValue? actual).elim (pure none) value
       let (incoming, next) := eval.run cache
       cache := next
       let joined := prior.elim incoming (mergeWords · incoming)
       let updated := if joined.any (·.isSome) then joined else #[]
-      if prior != some updated then
+      let infer := call.extents (extents.getD name []) (retained.getD call.target []) value
+      let (bounds,next) := infer.run cache
+      cache := next
+      let common := if prior.isNone then bounds else meetExtents old bounds
+      if prior != some updated || common != old then
+        if common != old then extents := extents.insert call.target common
         rows := rows.insert call.target updated
         unless queued.contains call.target do
           queued := queued.insert call.target
@@ -197,9 +231,9 @@ def Inputs.build (graph : Checked) (root : String) (retained? : Option InputPlan
   let workers := rows.fold (init := {}) fun known name words =>
     (bodies[name]?).elim known fun body =>
       let closedCall := fun (c : Call) =>
-        c.actuals.all (fun v => !v.any (· matches .input _)) && (wordCalls c.target).isSome
+        c.actuals.all (fun v => !(inputValue? v).any (· matches .input _)) && (wordCalls c.target).isSome
       if !words.isEmpty || body.calls.any closedCall then known.insert name (words,body.toNames) else known
-  return ⟨workers⟩
+  return ⟨workers,extents⟩
 
 /-- Scalar arguments common to every invocation in this concrete export.
     These facts apply to SSA inputs, independently of later writes to their homes. -/

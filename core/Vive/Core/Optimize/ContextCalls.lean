@@ -62,12 +62,12 @@ private def groups (g : Checked) (root : String) : Std.HashMap String (List Grou
       let site ← (Parallel.site p gate).toOption
       return ((pcs.insert site.leftPC).insert site.rightYes).insert site.rightNo
     for h : pc in [:p.code.size] do
-      let .step (.call name types args windows) .. := p.code[pc] | continue
+      let .step (.call name types args _) .. := p.code[pc] | continue
       if name == root then continue
       let some q := byName[name]? | continue
       unless q.decl.isPrivate && q.decl.nativeLeaf.isNone && !q.decl.cold && !parallel.contains name do continue
       let ordinary := arms.any (!·.contains pc)
-      let args := if ordinary && types.isEmpty && windows.isEmpty then formals p q pc args else []
+      let args := if ordinary && types.isEmpty then formals p q pc args else []
       let site := Site.mk p.decl.name pc
       let key := (name,args)
       let old := index[key]?

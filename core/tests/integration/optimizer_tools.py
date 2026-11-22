@@ -41,6 +41,35 @@ def partitioned_bounds(tmp):
     assert (selected['location'], selected['required'], selected['producer']) == (details['location'], details['required'], details['producer'])
 
 
+def window_calls(tmp):
+    source = tmp/'windows.vive'
+    source.write_text("""proc fields in data:mutbytes ok = err =
+  bytes.write data 0 u16le 513 ?
+  bytes.write data 2 u16le 1027 ?
+  return ok
+end
+proc forward in data:mutbytes ok = err =
+  call fields data ?
+  return ok
+end
+proc rows in data:mutbytes ok = err =
+  call forward data[0,4] ?
+  call forward data[4,3] ?
+  return ok
+end
+""")
+    def bounds(root):
+        report = json.loads(opt('inspect', source, root, '--proc', 'fields', '--json'))
+        return [a['proved'] for a in report['accesses']]
+
+    assert bounds('rows') == [True, False]
+    assert bounds('fields') == [False, False]
+    for n, prefix in [(6, [1,2,3,4]), (8, [1,2,3,4,1,2])]:
+        obs = json.loads(opt('probe', source, 'rows', '--', 'hex:'+'aa'*n))
+        assert obs['match'] and obs['native']['status'] == 'err'
+        assert obs['native']['mutableBytes'] == [prefix + [170]*(n-len(prefix))]
+
+
 def joined_word_guards(source):
     report = json.loads(opt('inspect', source, 'guarded_byte', '--through', 'guards',
                             '--at', ' 17', '--json'))['solver']
@@ -228,6 +257,7 @@ def main():
         assert any(x['proved'] for x in reduced['accesses'])
         joined_word_guards(CORE/'tests/integration/checked_optimizer/accesses.vive')
         partitioned_bounds(tmp)
+        window_calls(tmp)
         host_probes(tmp)
         native_faults(tmp)
     print('Optimizer stages, linked replay, editable blocks, invalid edges, C comparisons and reduction passed.')

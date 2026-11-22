@@ -28,7 +28,7 @@ inductive Body where
 
 /-- The first sufficient proof determines which worker bodies may omit the check. -/
 inductive BoundsAt where
-  | unknown | simplified | preflight | range | window | difference | entry | guardedRange | fullStore
+  | unknown | simplified | preflight | range | window | difference | entry | callWindow | guardedRange | fullStore
   deriving BEq, Inhabited
 
 def BoundsAt.admits : BoundsAt → Body → Bool
@@ -47,6 +47,7 @@ def BoundsAt.producer : BoundsAt → String
   | .window => "window bound"
   | .difference => "difference-bounds"
   | .entry => "loop entry"
+  | .callWindow => "incoming byte windows"
   | .guardedRange => "guarded worker range"
   | .fullStore => "full worker store"
 
@@ -88,7 +89,12 @@ private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String Check
   let arity := (!narrow.isEmpty || !cursors.isEmpty || !groups.isEmpty) && Reference.incomingArity graph p
   let window := Window.select p
   let ranged := fun hot pc (a : Access) => a.width == 1 && w.ranges.admits hot pc a.owner a.index
+  let storedWords := StoredWord.analyze p
+  let extents := if options.accesses then wordInputs.extents.getD p.decl.name [] else []
   let localProof := fun pc (a : Access) => Id.run do
+    if let some n := extents.lookup a.owner then
+      if a.kind == .bytes && (storedWords.upper? pc a.index).any (fun i => i + a.width ≤ n) then
+        return BoundsAt.callWindow
     if base[pc]?.getD false then return BoundsAt.simplified
     let grouped := a.kind == .bytes && arity && (match a.index with
       | .reg i => groups.any (·.admits pc a.owner i a.width)
@@ -107,7 +113,6 @@ private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String Check
     some (if p.decl.body.any (·.tailCall) then [] else WordInputs.select p) else none
   let joined := Parallel.hasGate p
   let low := if joined then [] else LowWord.select p
-  let storedWords := StoredWord.analyze p
   let storage := if joined then low else (WordDemand.analyze p storedWords).elim low fun c =>
     if low.all (WordDemand.narrow c.mask) then c.locals else low
   let bitDemand := demands.getD p.decl.name {}
@@ -199,6 +204,7 @@ def run (graph : Checked) (root : String) (freshBanks := true) (policy : Loops.P
     (⟨w,Loops.discover w.proc⟩ : Sigma fun w : CallBounds.Worker => Loops.Info w.proc)
   let wordInputs := if workers.any (fun w => !w.2.regions.isEmpty || w.1.proc.code.any (fun
     | .step (.byteLoad _ _ _ l) .. | .step (.octetLoad _ _ _ l) .. => l.bytes > 1
+    | .step (.call _ _ _ (_ :: _)) .. => options.accesses
     | _ => false))
     then Loops.Inputs.build called.graph root (some inputs) (Loops.Lanes.Helpers.wordOutputs? effects) else {}
   let demands := BitDemand.program called.graph root wordInputs.arguments
