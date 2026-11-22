@@ -215,6 +215,7 @@ def hasCall (name : String) : Compile Bool := do
     module. Preserve explicit type arguments and already qualified targets. -/
 def callTarget (name : String) : Compile String := do
   let st ← get
+  let name := st.calls.nominals.call name
   if name.contains '.' then
     let stem := (name.splitOn "<").head!
     let parts := stem.splitOn "."

@@ -121,6 +121,7 @@ def inferStorage (c : Callable) (evidence : Array (Source.Formal × String))
     let some declared := formal.type <|> c.frame.resultType formal.name | continue
     let .ok f := Core.parseTy c.typeParams (declared.splitOn "@").head! | continue
     let .ok a := Core.parseTy [] (actual.splitOn "@").head! | continue
+    let a := if (f matches .ref _) && !(a matches .ref _) then .ref a else a
     if let .ok bs := Core.Check.inferCallBinding "" bindings f a then bindings := bs
   if let some (member,_) := c.frame.member then
     if let some receiver := bindings.lookup "Self" then

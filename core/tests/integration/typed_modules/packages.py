@@ -1,0 +1,94 @@
+"""Compare source execution to an independently compiled, instrumented package."""
+import ctypes
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+CORE = HERE.parents[2]
+
+
+def packages(work):
+    provider, app = work / 'lib', work / 'app'
+    shutil.copytree(CORE / 'std', provider / 'std')
+    (provider / 'store.vive').write_text((HERE / 'store.vive').read_text().replace('../../../std/', 'std/'))
+    (provider / 'vive.toml').write_text('''[package]
+name="store"
+version="1"
+[[module]]
+name="store"
+surface=["store.vive"]
+''')
+    app.mkdir()
+    main = app / 'consumer.vive'
+    shutil.copy(HERE / main.name, main)
+    manifest = app / 'vive.toml'
+    manifest.write_text('''[package]
+name="app"
+version="1"
+[dependencies]
+store={path="../lib"}
+[[module]]
+name="consumer"
+surface=["consumer.vive"]
+[exports]
+"consumer.exercise"="vive_query"
+''')
+
+    def command(action, path, *args):
+        return [sys.executable, '-S', CORE.parent/'vive', 'package', action, path,
+                '--cache', work / 'cache', *args]
+
+    def run(*args):
+        return json.loads(subprocess.check_output(command(*args)))
+
+    assert run('run', app, '--entry', 'consumer.exercise', '--inputs', '2') == {'status':'ok','result':84}
+
+    # Intercept allocator calls in both separately compiled halves. Compare
+    # identical setup/teardown with zero, one and many borrowed lookups.
+    hooks = work / 'alloc.c'
+    hooks.write_text('''#include <stdlib.h>
+#include <stdint.h>
+extern _Bool vive_query(uint64_t, uint64_t *);
+_Bool exercise(uint64_t n, uint64_t *v) { return vive_query(n, v); }
+static size_t calls;
+void *vmalloc(size_t n) { ++calls; return malloc(n); }
+void *vcalloc(size_t n, size_t w) { ++calls; return calloc(n, w); }
+void *vrealloc(void *p, size_t n) { ++calls; return realloc(p, n); }
+size_t vive_calls(void) { size_t n = calls; calls = 0; return n; }
+''')
+    flags = [f'--cflag=-D{name}=v{name}' for name in ['malloc','calloc','realloc']]
+    obj = work / 'alloc.o'
+    subprocess.run([os.getenv('CC','cc'), '-fPIC', '-c', hooks, '-o', obj], check=True)
+    run('pack', provider, *flags, '--no-summaries', '-o', work / 'store.vpkg')
+    shutil.rmtree(provider)
+    manifest.write_text(manifest.read_text().replace('path="../lib"','artifact="../store.vpkg"'))
+    dylib = work / 'consumer.so'
+    archive = work / 'app.a'
+    run('build', app, *flags, '--kind', 'static', '-o', archive)
+    subprocess.run([os.getenv('CC','cc'), '-shared', obj, archive, '-o', dylib], check=True)
+    lib = ctypes.CDLL(str(dylib))
+    word = ctypes.c_uint64
+    lib.exercise.argtypes = [word, ctypes.POINTER(word)]
+    lib.exercise.restype = ctypes.c_bool
+    lib.vive_calls.restype = ctypes.c_size_t
+    attempts = []
+    for rounds in [0,1,64]:
+        value = word()
+        assert lib.exercise(rounds, ctypes.byref(value)) and value.value == rounds * 42
+        attempts.append(lib.vive_calls())
+    assert attempts[0] and len(set(attempts)) == 1, attempts
+
+    main.write_text(main.read_text().replace('ref.load(n,field,', 'invoke map_clear(map) either;\n    ref.load(n,field,'))
+    error = subprocess.run(command('check', app), capture_output=True, text=True)
+    assert error.returncode == 1 and 'live read' in error.stderr, error.stderr
+    print('Archived generic lookup passed. Allocation attempts for 0, 1, 64 queries:', attempts)
+
+
+if __name__ == '__main__':
+    with tempfile.TemporaryDirectory() as tmp:
+        packages(Path(tmp).resolve())

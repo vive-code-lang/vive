@@ -82,6 +82,8 @@ def framedSource (scope : Scope) (m : Interface) (layouts : Std.HashMap String A
       unless m.members[n]!.public do hidden := hidden.push symbol
     defs := defs.push (n,d.header.number)
     names := names.push symbol
+  let ctx : Names := ⟨scope,{m with imports := aliases},disk,{}⟩
+  declarations := declarations.map ctx.typeNames.declaration
   return ({unit with declarations},⟨disk,m.name,names.toList,hidden.toList,false,aliases⟩,
     defs.toList,imports.toList)
 

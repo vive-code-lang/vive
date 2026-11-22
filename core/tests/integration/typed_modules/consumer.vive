@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module consumer;
+import store as db;
+
+pub fn exercise(val rounds:word) -> answer:word {
+  let map:HashMap<PackedBytes,db.Item<owner>>, data:owner, item:db.Item<owner>;
+  invoke db.init<owner>(1,map)?;
+  invoke db.key_from("abc",key) else empty;
+  owner.from(data,40) else no_value;
+  item = db.Item(2,move data);
+  invoke db.replace(map,key,item) else no_room;
+  view = &map;
+  sum = 0;
+  while rounds {
+    invoke db.search(view,"abc",res) else empty;
+    let hit:db.Hit<owner>@view;
+    case(res,Found,hit) else missing;
+    invoke db.read_hit(view,hit,field,version) else empty;
+    let n:word;
+    ref.load(n,field,0) else empty;
+    sum = sum +% n +% version;
+    drop(version);
+    rounds = rounds -% 1;
+    continue;
+  missing:
+    drop(res);
+    goto empty;
+  }
+  answer = sum;
+  drop(map);
+  return;
+no_room:
+  drop(item);
+no_value:
+  drop(key);
+empty:
+  drop(map);
+  fail;
+}

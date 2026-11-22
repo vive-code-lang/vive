@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Callable
+import Vive.Surface.Frame.TypeNames
 import Vive.Source.Visibility
 
 namespace Vive.Surface.Frame
@@ -20,6 +21,7 @@ structure Callables where
   reachable : Option (Thunk (Std.HashSet String)) := none
   directImports : Std.HashSet String := {}
   hidden : Std.HashMap String Source.Line := {}
+  nominals : TypeNames := {}
   package : Option PackageResolver := none
   associated : Associations := {}
   deriving Inhabited
@@ -72,7 +74,8 @@ def privateReason? (s : Callables) (name : String) : Option String := do
 
 def lookup (s : Callables) (target : String) : Except String (Option Callable) := do
   if !target.contains '<' then return s.find? target
-  let (name,args) ← Core.typeApplication target
+  let name := (target.splitOn "<").head!
+  let (_,args) ← Core.typeApplication ("call" ++ target.drop name.length)
   (s.find? name).mapM fun c => c.specialize args
 
 def insert (s : Callables) (name : String) (c : Callable) :=

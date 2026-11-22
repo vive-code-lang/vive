@@ -1,0 +1,92 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Aliases
+import Vive.Source.Syntax
+
+namespace Vive.Surface.Frame
+
+/-- A lexical module's nominal names and the checked symbols they denote. -/
+abbrev TypeNames := Std.HashMap String String
+
+namespace TypeNames
+
+def declared? (d : Source.Declaration) : Option String := do
+  let (_,_,kind :: name :: _) := Source.recordModifiers d.header.words | none
+  guard (["type","record","variant","resource"].contains kind)
+  return (name.splitOn "<").head!
+
+def shadow (env : TypeNames) (name : String) : TypeNames := Id.run do
+  if env.isEmpty || !name.contains '<' then return env
+  let .ok fn := Core.declaredProc name | return env
+  return fn.params.foldl (fun e n => e.erase n) env
+
+/-- Substitute constructors, leaving place names after @ untouched. The
+    underlying type parser still checks applications in the resolved scope. -/
+def resolve (env : TypeNames) (ty : String) : String := Id.run do
+  if env.isEmpty then return ty
+  let mut first : String.Pos := 0
+  let mut pos : String.Pos := 0
+  let mut result := ""
+  while !ty.atEnd pos do
+    let c := ty.get pos
+    if c == '@' then break
+    if c == '<' || c == '>' || c == ',' then
+      let n := ty.extract first pos
+      result := (result ++ env.getD n.trim n).push c
+      first := ty.next pos
+    pos := ty.next pos
+  let n := ty.extract first pos
+  return result ++ env.getD n.trim n ++ ty.extract pos ty.endPos
+
+def call (env : TypeNames) (target : String) : String :=
+  if env.isEmpty || !target.contains '<' then target else
+  let name := (target.splitOn "<").head!
+  name ++ env.resolve (target.drop name.length)
+
+private def slot (env : TypeNames) (token : String) : String :=
+  match token.splitOn ":" with
+  | [key,ty] => key ++ ":" ++ env.resolve ty
+  | _ => token
+
+private def signature (env : TypeNames) (frame : Source.Signature) : Source.Signature :=
+  let entry := frame.entry.map fun
+    | .slot f => Source.Field.slot {f with type := f.type.map env.resolve}
+    | other => other
+  let exit := fun (edge : Source.Exit) => {edge with fields := edge.fields.map env.slot}
+  {frame with entry, ok := exit frame.ok, err := exit frame.err}
+
+/-- Resolve types before publishing a frame. Imported callers and the
+    implementation then specialize exactly the same nominal constructors. -/
+def declaration (env : TypeNames) (d : Source.Declaration) : Source.Declaration := Id.run do
+  if env.isEmpty then return d
+  let words := d.header.words
+  if let some p := d.procedure then
+    let types := env.shadow p.name
+    let (before,after) := words.span (· != "in")
+    let header := {d.header with content := .text (before ++ after.map types.slot)}
+    return {d with header,procedure := some {p with frame := types.signature p.frame}}
+  if let some name := declared? d then
+    let (_,_,kind :: raw :: tail) := Source.recordModifiers words | return d
+    let types := env.shadow raw
+    let newName := env.getD name name ++ raw.drop name.length
+    let rest := match kind, tail with
+      | "type",["=",rhs] => ["=",types.resolve rhs]
+      | _,"anchored" :: root :: fields => "anchored" :: types.resolve root :: fields.map types.slot
+      | _,fields => fields.map types.slot
+    let header := words.take (words.length-tail.length-1) ++ newName :: rest
+    return {d with header := {d.header with content := .text header}}
+  if let ["impl",name,receiver] := words then
+    let body := d.body.map fun l => match l.words with
+      | ["type",n,t] => {l with content := ["type",n,env.resolve t]}
+      | _ => l
+    return {d with header := {d.header with content := ["impl",name,env.resolve receiver]},body}
+  if let ["dynamic",name,receiver] := words then
+    let body := d.body.map fun l => match l.words with
+      | [tag,t] => {l with content := [tag,env.resolve t]}
+      | _ => l
+    return {d with header := {d.header with content := ["dynamic",env.call name,env.resolve receiver]},body}
+  if let ["bind",target,impl] := words then
+    return {d with header := {d.header with content := ["bind",env.call target,env.call impl]}}
+  return d
+
+end TypeNames
+end Vive.Surface.Frame

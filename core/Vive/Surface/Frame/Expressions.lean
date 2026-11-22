@@ -304,14 +304,15 @@ private def Place.borrowType (place : Place) (t : Token) : Compile String := do
 
 /-- A variant tag gets its family from the expected type. A named record
     constructor can supply its own type when binding a fresh local. -/
-private def constructorType? (shapes : RecordShapes) (name : String)
+private def constructorType? (shapes : RecordShapes) (types : TypeNames) (name : String)
     (expected : Option String) : Option (String × Option String) := do
   if let some ty := expected then
     if let .ok (record,_) := Core.typeApplication ((ty.splitOn "@").head!) then
       if let some shape := shapes[record]? then
         if shape.alternatives.contains name then return (ty,some name)
-        if shape.alternatives.isEmpty && shape.hostName.isNone && name == record then
+        if shape.alternatives.isEmpty && shape.hostName.isNone && types.resolve name == record then
           return (ty,none)
+  let name := types.resolve name
   let .ok (record,_) := Core.typeApplication name | none
   let shape ← shapes[record]?
   guard (shape.alternatives.isEmpty && shape.hostName.isNone)
@@ -338,7 +339,7 @@ def bindingType (e : Expr) : Compile String := do
   match e with
   | .propagate _ v => return ← bindingType v
   | .call t _ =>
-    if let some (ty,_) := constructorType? (← get).shapes t.text none then return ty
+    if let some (ty,_) := constructorType? (← get).shapes (← get).calls.nominals t.text none then return ty
   | .unary op arg =>
     if op.text == "&" then return ← (← resolvePlace op arg).borrowType op
     if op.text == "move" then return (← transfer op arg).2.2
@@ -431,7 +432,7 @@ private def construct? (evalField : Expr → Option String → Compile String)
     (t : Token) (args : Array Expr) (expected : Option String)
     (dest : Option String := none) : Compile (Option String) := do
   let shapes := (← get).shapes
-  let some (ty,tag) := constructorType? shapes t.text expected | return none
+  let some (ty,tag) := constructorType? shapes (← get).calls.nominals t.text expected | return none
   let fields ← liftM <| shapes.fields ty tag
   unless args.size == fields.length do problem t "wrong number of record fields"
   let mut operands := #[]

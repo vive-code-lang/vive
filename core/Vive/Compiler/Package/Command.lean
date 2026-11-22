@@ -94,11 +94,18 @@ private def loadSources (r : SourceRequest) (deps : List Unit) : IO (List Source
   let symbol := fun (path name : String) => (logical[path]?).elim name fun (_,ctx) => ctx.local name
   let files ← Source.loadRoots (roots.map fun s => root / System.FilePath.mk s) supplied choices prepared.frames
     (seed := ← IO.ofExcept (dependencyCalls deps)) (symbol := symbol)
+  let mut shapes : Surface.Frame.RecordShapes := {}
+  for dep in deps do
+    for file in dep.headers do
+      for d in file.declarations do shapes := shapes.add d.header.words
+  for (_,p) in prepared.frames do
+    for d in p.unit.declarations do shapes := shapes.add d.header.words
   let mut frameImports := files.frameImports
   for (path,_,ctx) in logical do
     if let some env := frameImports[path]? then
       let calls := prepared.frameScope ctx files.publicCalls env.calls
-      frameImports := frameImports.insert path {env with calls}
+      let visible := env.shapes.fold (fun all name shape => all.insert name shape) shapes
+      frameImports := frameImports.insert path {env with calls,shapes := visible}
   let files := {files with frameImports}
   paths := paths ++ files.sourcePaths
   for (path,src) in files.texts do

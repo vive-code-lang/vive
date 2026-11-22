@@ -86,6 +86,10 @@ def inputFiles (root : System.FilePath) (identity : String) (ordinary : List Str
           unless name == spec.name do throw <| IO.userError s!"{filename}: expected module {spec.name}, found {name}"
           let env ← IO.ofExcept (Source.FrameInterface.ofModule frame.unit true)
           m := (coreNames m filename env.calls).1
+          for d in frame.unit.declarations do
+            if let some n := Frame.TypeNames.declared? d then
+              let sym := if frame.ordinary then memberName identity name n else n
+              m := {m with nominals := m.nominals.insert n sym}
           units := units.push ⟨filename,spec.name,src,none,frame,[]⟩
         else if isSurface then
           let unit ← IO.ofExcept (parseModule filename src .implementation)
@@ -136,7 +140,7 @@ def Prepared.frameScope (p : Prepared) (ctx : Names) (peers calls : Frame.Callab
     signatures[target.text]? <|> peers.find? target.text
   let hidden := fun n => (ctx.hiddenProcedure? n).map fun (path,site) =>
     ({number := site.line,column := site.column,file := some path,content := .text []} : Source.Line)
-  calls.withResolver resolve hidden
+  {calls.withResolver resolve hidden with nominals := ctx.typeNames}
 
 private def claim (claims : Std.HashMap String String) (m : Interface) (n file : String) (line : Nat) :
     Result (Std.HashMap String String) := do

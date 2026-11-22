@@ -54,6 +54,7 @@ structure Interface where
   privateFinalizers : Array String := #[]
   core : Std.HashMap String String := {}
   imports : Std.HashMap String String := {}
+  nominals : Frame.TypeNames := {}
   carriers : Std.HashMap String String := {}
   deriving Inhabited
 
@@ -248,7 +249,8 @@ def Interface.fromApi (j : Json) : Result Interface := do
   let core ← pairs "core"
   let imports ← pairs "imports"
   let carriers ← if (j.getObjVal? "carriers").isOk then pairs "carriers" else pure {}
-  let mut m : Interface := {name,package := pkg,path := pkg ++ "/" ++ name,core,imports,carriers}
+  let nominals ← if (j.getObjVal? "nominals").isOk then pairs "nominals" else pure {}
+  let mut m : Interface := {name,package := pkg,path := pkg ++ "/" ++ name,core,imports,carriers,nominals}
   for (n,t) in (← jsonPairs (← j.getObjVal? "types")) do
     m := {m with types := m.types.insert n { name := textToken n,isPublic := exports.contains n,value := ← typeDeclFrom t }}
   for f in (← j.getObjValAs? (Array Json) "functions") do m ← m.insertMember (← memberFrom f)
@@ -294,6 +296,8 @@ def Interface.api (m : Interface) : Json := Id.run do
     ("sourceSchemes",toJson (names.map fun name => Json.mkObj [
       ("name",toJson name),("origin",toJson m.origin),("source",toJson m.schemes[name]!.source)]))])
   let api := if finalizers.isEmpty then api else api.mergeObj (Json.mkObj [("privateFinalizers",toJson (finalizers.map Member.api))])
+  let api := if m.nominals.isEmpty then api else api.mergeObj (Json.mkObj [
+    ("nominals",Json.mkObj (m.nominals.toList.map fun (n,t) => (n,toJson t)))])
   if m.carriers.isEmpty then return api
   return api.mergeObj (Json.mkObj [("carriers",Json.mkObj (m.carriers.toList.map fun (n,t) => (n,toJson t)))])
 

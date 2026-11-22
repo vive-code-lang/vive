@@ -39,6 +39,13 @@ def Names.local (ctx : Names) (name : String) : String := Id.run do
   if ctx.owner.types.contains name || ctx.owner.members.contains name || ctx.owner.schemes.contains name then return memberName ctx.owner.package ctx.owner.name name
   return ctx.owner.core.getD name name
 
+def Names.typeNames (ctx : Names) : Frame.TypeNames := Id.run do
+  let mut names := ctx.owner.nominals
+  for (alias,mod) in ctx.owner.imports do
+    if let .ok owner := ctx.scope.module? mod then
+      for (n,sym) in owner.nominals do names := names.insert (alias ++ "." ++ n) sym
+  return names
+
 private def Names.qualifiedModule (ctx : Names) (qualifier : String) (site : Site) : Result Interface := do
   if qualifier == ctx.owner.name then return ctx.owner
   let some key := ctx.owner.imports[qualifier]? | failAt ctx.file site "S_IMPORT" s!"module {qualifier} is not imported"

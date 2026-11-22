@@ -49,7 +49,10 @@ private def localPlaces : Compile Unit := do
     discard <| accept "?"
     if (← get).logical.isSome then
       while ![":",",",";","="].contains (← peek).text do names := names.push (← name)
-    let ty ← if ← accept ":" then some <$> wordsUntil [",",";","="] else pure none
+    let ty ← if ← accept ":" then do
+        let raw ← wordsUntil [",",";","="]
+        pure (some ((← get).calls.nominals.resolve raw))
+      else pure none
     let context := (← get).placeTypes
     for n in names do
       let annotation := ty <|> context.lookup n.text
@@ -518,7 +521,9 @@ end
 def lower (path : String) (file : Option String) (declaration : Source.Declaration)
     (tokens : Array Token) (logical : Option LogicalExits := none) (shapes : RecordShapes := {}) (calls : Callables := {})
     (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) : Except String Source.Declaration := do
-  let signature := declaration.procedure.get!.frame
+  let proc := declaration.procedure.get!
+  let calls := {calls with nominals := calls.nominals.shadow proc.name}
+  let signature := proc.frame
   let formals := signature.formals ++ groupFormals
   let scope := Std.HashSet.ofList (formals.map (·.name))
   let types := Std.HashMap.ofList (formals.filterMap fun f => f.type.map fun ty => (f.name,ty))
