@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import byte_copy.vive
+
+places: word
+places path left right:bytes
+namespace path
+
+# Ignore trailing separators and return the last component's byte range.
+# Parent is the prefix before first, or the working directory for first=0.
+fn split path -> first count
+  stop = path.len
+  while stop
+    index = stop -% 1
+    if path[index]? != 47 break
+    stop = index
+  if !stop return path.len, 0
+  start = stop
+  while start
+    index = start -% 1
+    if path[index]? == 47 break
+    start = index
+  return start, stop -% start
+
+# An absolute right operand replaces left. Do not collapse symlinks or '..'.
+fn join left right edit dst:mutbytes -> size
+  left_size, right_size = left.len, right.len
+  if !right_size
+    byte_copy left dst size ?
+    return
+  if !left_size
+    byte_copy right dst size ?
+    return
+  if right[0]? == 47
+    byte_copy right dst size ?
+    return
+  last = left_size -% 1
+  sep = 0
+  if left[last]? != 47
+    sep = 1
+  at = left_size + sep
+  total = at + right_size
+  guard total <= dst.len
+  invoke byte_copy_into left dst ?
+  if sep
+    dst[left_size] = 47
+  invoke byte_copy_into right dst[at,right_size] ?
+  return total

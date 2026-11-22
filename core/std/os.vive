@@ -1,0 +1,289 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import byte_buffer.vive
+import path.vive
+
+# The descriptor can move between workers. Only this module can name it.
+mobile resource Stream fd:word socket:word
+
+places: word
+places io:Stream
+places src path:bytes
+places dst:mutbytes
+
+namespace os
+
+extern c threadsafe noescape open_raw path flags -> fd ! error = vv_os_open
+extern c threadsafe dup_raw fd -> other ! error = vv_os_dup
+extern c threadsafe close_raw fd ! error = vv_os_close
+extern c threadsafe seek_raw fd offset origin -> pos ! error = vv_os_seek
+extern c threadsafe sync_raw fd ! error = vv_os_sync
+extern c threadsafe lock_raw fd ! error = vv_os_lock
+extern c threadsafe truncate_raw fd size ! error = vv_os_truncate
+
+fn open path flags -> io ! error
+  open_raw path flags fd error ?
+  socket = 0
+  pack io fd socket
+
+fn dup edit io -> other:Stream ! error
+  let fd socket
+  with edit io as ..
+    dup_raw fd other_fd error ?
+    copy = socket
+    pack other other_fd copy
+
+static for (name, stream) in [(stdin, 0), (stdout, 1), (stderr, 2)]
+  fn name() -> io ! error
+    dup_raw stream fd error ?
+    socket = 0
+    pack io fd socket
+
+fn close take io ! error
+  let fd socket
+  unpack io fd socket
+  close_raw fd error ?
+
+fn seek edit io offset origin -> pos ! error
+  let fd socket
+  with edit io as ..
+    seek_raw fd offset origin pos error ?
+
+fn sync edit io ! error
+  let fd socket
+  with edit io as ..
+    sync_raw fd error ?
+
+fn lock edit io ! error
+  let fd socket
+  with edit io as ..
+    lock_raw fd error ?
+
+fn truncate edit io size ! error
+  let fd socket
+  with edit io as ..
+    truncate_raw fd size error ?
+
+extern c threadsafe noescape read_raw fd edit dst -> size ! error = vv_os_read
+extern c threadsafe noescape write_raw fd socket src -> size ! error = vv_os_write
+
+fn read edit io edit dst -> size ! error
+  let fd socket
+  with edit io as ..
+    read_raw fd dst size error ?
+
+fn write edit io src -> size ! error
+  let fd socket
+  with edit io as ..
+    write_raw fd socket src size error ?
+
+fn read_full edit io edit dst -> size ! error
+  total = dst.len
+  copied = 0
+  while copied < total
+    let tail:mutbytes
+    remaining = total -% copied
+    bytes.window tail dst copied remaining else invalid
+    os_read io tail n error ?
+    if !n break
+    copied +%= n
+    drop n
+  size = copied
+  return
+  invalid:
+  error = 22
+  fail
+
+fn write_all edit io src ! error
+  total = src.len
+  copied = 0
+  while copied < total
+    let tail:bytes
+    remaining = total -% copied
+    bytes.window tail src copied remaining else invalid
+    os_write io tail n error ?
+    if !n
+      error = 5
+      fail
+    copied +%= n
+    drop n
+  return
+  invalid:
+  error = 22
+  fail
+
+static for (operation, reader) in [(read_at, os_read), (read_full_at, os_read_full)]
+  fn operation edit io edit dst first count -> size ! error
+    let part:mutbytes
+    bytes.window part dst first count else invalid
+    invoke reader io part size error ?
+    return
+    invalid:
+    error = 22
+    fail
+
+fn write_all_at edit io src first count ! error
+  let part:bytes
+  bytes.window part src first count else invalid
+  write_all io part error ?
+  return
+  invalid:
+  error = 22
+  fail
+
+fn sync_parent path ! error
+  let dir:Stream
+  path_split path first count else invalid
+  if first
+    let parent:bytes
+    bytes.window parent path 0 first else invalid
+    os_open parent 5 dir error ?
+  else
+    os_open "." 5 dir error ?
+  if try invoke os_sync(dir, error)
+    os_close dir error ?
+    return
+  invoke os_close dir ignored -> failed, failed
+  invalid:
+  error = 22
+  failed:
+  fail
+
+extern c threadsafe socket_raw address port server -> fd ! error = vv_os_socket
+extern c threadsafe port_raw fd -> port ! error = vv_os_port
+extern c threadsafe wait_raw fd millis accepting -> out ! error = vv_os_wait
+extern c threadsafe shutdown_raw fd ! error = vv_os_shutdown
+
+pub extern c threadsafe error_kind code -> kind = vv_os_error_kind
+pub extern c threadsafe noescape error_message code edit dst -> size ! error = vv_os_error_message
+pub extern c threadsafe monotonic() -> nanos ! error = vv_os_monotonic
+pub extern c threadsafe now() -> nanos ! error = vv_os_now
+pub extern c threadsafe sleep nanos ! error = vv_os_sleep
+pub extern c threadsafe argc() -> count = vv_os_argc
+pub extern c threadsafe arg_size index -> size ! error = vv_os_arg_size
+pub extern c threadsafe noescape arg_copy index edit dst ! error = vv_os_arg_copy
+pub extern c threadsafe pid() -> id = vv_os_pid
+
+fn timed_out code -> yes
+  kind = error_kind(code)?
+  return kind == 2
+
+static for (operation, mode) in [(listen, 1), (connect, 0)]
+  fn operation address port -> io ! error
+    socket_raw address port mode fd error ?
+    socket = 1
+    pack io fd socket
+
+fn port edit io -> port ! error
+  let fd socket
+  with edit io as ..
+    port_raw fd port error ?
+
+fn shutdown edit io ! error
+  let fd socket
+  with edit io as ..
+    shutdown_raw fd error ?
+
+# A nonblocking listener makes concurrent accept safe after poll reports ready.
+# Account for retries against the original monotonic budget.
+private fn await fd millis accepting -> out ! error
+  monotonic start error ?
+  remaining = millis
+  again:
+  if try invoke os_wait_raw(fd, remaining, accepting, out, reason)
+    return
+  timed_out reason timeout else refused
+  if !timeout goto refused
+  if millis != 0xffffffffffffffff
+    monotonic current error ?
+    elapsed = (current -% start) / 1000000
+    if elapsed >= millis
+      if accepting goto refused
+      return 0
+    remaining = millis -% elapsed
+    drop current
+  drop reason, timeout
+  goto again
+  refused:
+  error = reason
+  fail
+
+fn wait_readable edit io millis -> ready ! error
+  let fd socket
+  with edit io as ..
+    await fd millis 0 ready error ?
+
+fn accept_timeout edit io millis -> client:Stream ! error
+  let fd socket
+  with edit io as ..
+    await fd millis 1 next error ?
+    stream = 1
+    pack client next stream
+
+fn accept edit io -> client:Stream ! error
+  accept_timeout io 0xffffffffffffffff client error ?
+
+extern c threadsafe noescape change_path_raw path op ! error = vv_os_change_path
+pub extern c threadsafe noescape rename path target:bytes ! error = vv_os_rename
+pub extern c threadsafe noescape stat path -> kind size ! error = vv_os_stat
+
+static for (operation, mode) in [(mkdir, 0), (rmdir, 1), (unlink, 2)]
+  fn operation path ! error
+    change_path_raw path mode error ?
+
+mobile resource Process pid:word
+places child:Process
+
+extern c threadsafe noescape spawn_raw path args:bytes count -> pid ! error = vv_os_spawn
+extern c threadsafe wait_child_raw pid -> code signal ! error = vv_os_wait_child
+extern c threadsafe terminate_raw pid ! error = vv_os_terminate
+
+# Build a sequence of terminated arguments without shell quoting.
+fn argument edit dst at src -> next
+  length = src.len
+  stop = at + length
+  guard stop < dst.len
+  for byte in src
+    guard byte != 0
+  invoke byte_copy_into src dst[at,length] ?
+  dst[stop] = 0
+  return stop +% 1
+
+private fn argument_count args:bytes -> count
+  total, last = 0, 0
+  for byte in args
+    last = byte
+    if !byte
+      total +%= 1
+  guard last == 0
+  return total
+
+fn spawn path args:bytes -> child ! error
+  argument_count args count else invalid
+  spawn_raw path args count pid error ?
+  pack child pid
+  return
+  invalid:
+  error = 22
+  fail
+
+fn wait_child take child -> code signal ! error
+  let pid
+  unpack child pid
+  wait_child_raw pid code signal error ?
+
+fn terminate edit child ! error
+  let pid
+  with edit child as ..
+    terminate_raw pid error ?
+
+fn arg index -> data:buffer<u8> ! error
+  arg_size index size error ?
+  byte_buffer_zeroed size data else exhausted
+  invoke os_arg_copy index data error else failed
+  return
+  failed:
+  drop data
+  fail
+  exhausted:
+  error = 12
+  fail

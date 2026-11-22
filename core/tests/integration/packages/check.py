@@ -577,9 +577,18 @@ fn decimal()
     command("run", 43)
 
 
+def platform_programs(work):
+    app = work / "platform"
+    shutil.copytree(HERE / "platform", app)
+    path = work / "two words"
+    subprocess.run([ROOT / "vive", "test", app, "--cache", work / "cache", "--", path], check=True)
+    assert path.read_bytes() == b"data"
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-packages-") as directory:
         programs(Path(directory))
+        platform_programs(Path(directory))
         worker_recovery(Path(directory))
         published_scalar_expression(Path(directory))
         suite(Path(directory))

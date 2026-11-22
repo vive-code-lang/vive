@@ -1,0 +1,10 @@
+[package]
+name = "ostest"
+version = "1"
+[dependencies]
+std = { modules = ["os"] }
+[test]
+io = "test_io"
+process = "test_process"
+[native]
+trust = ["std@1/os.vive"]

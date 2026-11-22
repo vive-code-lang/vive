@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+places: word
+places io other:Stream
+places dst:mutbytes
+
+private fn locked path:bytes
+  let other
+  invoke os_open path 1 other err ?
+  if try invoke os_lock(other, err)
+    invoke os_close other err ?
+    fail
+  invoke os_close other ignored ?
+  kind = os_error_kind(err)?
+  guard kind == 6
+
+private fn test_file path:bytes edit dst
+  let io
+  invoke os_open path 3 io err ?
+  invoke os_lock io err else failed
+  locked path else failed
+  invoke os_sync_parent path err else failed
+  invoke os_write_all_at io "xdataextra" 1 9 err else failed
+  invoke os_truncate io 4 err else failed
+  invoke os_sync io err else failed
+  invoke os_seek io 0 0 pos err else failed
+  invoke os_read_full io dst size err else failed
+  guard size == 4 else failed
+  invoke bytes_at dst 0 "data" same else failed
+  guard same else failed
+  invoke os_close io err ?
+  return
+  failed:
+  invoke os_close io ignored -> done, done
+  done:
+  fail
+
+private fn listener edit io -> client:Stream
+  invoke os_wait_readable io 1 ready err ?
+  guard ready == 0
+  if try invoke os_accept_timeout(io, 0, client, err)
+    invoke os_close client ignored ?
+    fail
+  timeout = os_timed_out(err)?
+  guard timeout
+  drop err
+  invoke os_port io port err ?
+  invoke os_connect 0x7f000001 port client err ?
+
+private fn send edit io
+  invoke os_write_all io "one" err ?
+  invoke os_write_all io "two" err ?
+  invoke os_shutdown io err ?
+
+private fn receive edit io edit dst
+  let other
+  invoke os_accept io other err ?
+  invoke os_wait_readable other 0xffffffffffffffff ready err else failed
+  guard ready else failed
+  invoke os_read_full other dst size err else failed
+  invoke os_close other err ?
+  guard size == 6
+  invoke bytes_at dst 0 "onetwo" same ?
+  guard same
+  return
+  failed:
+  invoke os_close other ignored -> done, done
+  done:
+  fail
+
+private proc exchange in tx:Stream rx:Stream dst:mutbytes ok = err =
+  parallel send tx | receive rx dst -> done reject reject reject reject
+done:
+  return ok
+reject:
+  return err
+end
+
+private fn test_socket edit dst
+  let io other
+  invoke os_listen 0x7f000001 0 io err ?
+  invoke listener io other else failed
+  call exchange other io dst else reject
+  invoke os_close other err else failed
+  invoke os_close io err ?
+  return
+  reject:
+  invoke os_close other ignored_error -> failed, failed
+  failed:
+  invoke os_close io ignored -> refused, refused
+  refused:
+  fail
+
+fn test_process()
+  let child:Process
+  invoke os_spawn "sh" "-c\0exit 17\0" child err ?
+  invoke os_wait_child child status signal err ?
+  guard status == 17, signal == 0
+  invoke os_spawn "sleep" "60\0" child err ?
+  invoke os_terminate child err else failed
+  invoke os_wait_child child code term err ?
+  guard term != 0
+  return
+  failed:
+  invoke os_wait_child child code term ignored ?
+  fail
+
+fn test_io()
+  let path:buffer<u8>, data:buffer<u8>
+  invoke os_arg 1 path err ?
+  byte_buffer_zeroed 10 data else held
+  on fail goto failed
+  invoke test_file path data ?
+  invoke os_stat path kind size err ?
+  guard kind == 1, size == 4
+  invoke test_socket data ?
+  drop data, path
+  return
+  failed:
+  drop data
+  held:
+  drop path
+  fail
