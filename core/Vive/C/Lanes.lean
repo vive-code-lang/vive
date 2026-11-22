@@ -24,7 +24,7 @@ private def laneExpr (op : LaneOp) (bits : Nat) (vector : Bool) : String :=
   | .splat => s!"(uint{bits}_t)a"
   | .widenLo | .widenHi =>
     let start := if op == .widenLo then 0 else n/2
-    if vector then shuffle "(L)0" ((List.range (n/2)).flatMap fun i => [i+start,n])
+    if vector then shuffle "(L)0" ((List.range (n/2)).flatMap fun i => [i+start,n+i+start])
     else s!"(i & 1) ? 0 : a >> ((i/2 + {start}) * {bits})"
   | .pack =>
     if vector then shuffle "y" ((List.range n).map (2*·))
