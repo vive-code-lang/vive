@@ -14,6 +14,11 @@ LOOP_UNITS = ['+unit.' + p.stem for p in sorted((CORE / 'tests/unit').glob('Loop
 
 # Build targets include compile-time unit checks. Every integration runs fresh.
 SUITES = {
+    'core-differential': (['vive', 'nativeC', 'declarations'], [
+        'linked_calls.py', 'differential/check.py',
+        *((CORE / 'bench/foreign' / view / 'check.py', '--cc', os.getenv('CC', 'clang'))
+          for view in ('readonly-view', 'writable-view')),
+    ]),
     'core-tooling': (['nativeC', 'packageCore', 'viveLsp'], [
         'tooling/debug.py', 'tooling/package_debug.py', 'tooling/lsp.py', 'tooling/project_lsp.py',
     ]),
@@ -56,7 +61,7 @@ def run_client(client):
         command = ['lake', 'env', 'lean', '--run', path.relative_to(CORE), *args]
         cwd = CORE
     else:
-        command = [sys.executable, path]
+        command = [sys.executable, path, *args]
         cwd = ROOT
     start = time.monotonic()
     proc = subprocess.run(command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)

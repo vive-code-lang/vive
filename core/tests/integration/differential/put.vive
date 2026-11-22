@@ -1,0 +1,12 @@
+proc put in data:mutbytes index:word value:word next?:word ok = next err =
+  locals low:word
+  and low value 255
+  bytes.store data index low ?
+  and low value 15
+  eq low 13 -> refused ready
+refused:
+  return err
+ready:
+  add next value index
+  return ok
+end

@@ -1,0 +1,1 @@
+foreign trusted nounwind noescape proc put c vf_put in data:mutbytes index:word value:word next?:word ok = next err =
