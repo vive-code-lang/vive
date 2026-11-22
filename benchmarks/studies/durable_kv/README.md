@@ -20,6 +20,14 @@ python3 benchmarks/studies/durable_kv/run.py --out /tmp/kv-results --built /tmp/
 
 Choose `--data-dir` for either execution stage. By default, temporary journals live on the output filesystem. `--mode run` measures the selected services and verifies each timed workload. Run `check` as well for independent conformance and fault tests. `--arms vive clang rust` selects implementations. `--cc`, `--cxx`, `--rustc`, `--package`, `--workers`, `--blocks`, `--build-rounds`, `--workloads`, `--get`, `--put`, `--mixed`, `--keys`, `--bytes` and `--seed` control the experiment. The first fresh binaries are saved under `bin/`.
 
+To test separate compilation, remove the library sources before building the service.
+
+```sh
+python3 benchmarks/studies/durable_kv/run.py --mode check --arms vive --prebuilt-deps --out /tmp/kv-packed
+```
+
+The driver packs wire, index and journal without optional body summaries. It deletes each disposable source copy before building its consumer. The final link reads the three `.vpkg` files with an empty build cache. Packing is outside the build clock. `--mode check` builds each arm once when you omit `--built`.
+
 ## Comparable work
 
 All three services accept `JOURNAL PORT WORKERS` and print the selected loopback port. Port 0 requests a free port. Each worker handles one persistent connection at a time. The main thread counts as a worker. Idle and partially received requests allow shutdown. One mutex protects the index and journal commit. A successful update or deletion of a present key appends the complete record and syncs the file before acknowledgment. Each record contains the original header, its bitwise inverse, the key and value, and an IEEE CRC32 checksum. On startup the service takes an exclusive lock, syncs the file and its parent and replays the journal. The controls use standard-library hash maps with owned string keys and byte-vector values. Lookups borrow the request key and return the payload through reusable worker storage.

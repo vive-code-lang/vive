@@ -75,10 +75,25 @@ def observe_build(launcher, cmd, dest):
                 sampled_group_peak_bytes=max(samples, default=0), samples=len(samples))
 
 
+def pack_dependencies(project, cc, cache):
+    # In dependency order. Delete each source before admitting its consumers.
+    for name in ("wire", "index", "journal"):
+        source = project / name
+        subprocess.run([ROOT/"vive", "package", "pack", source, "--cc", cc,
+                        "--no-summaries", "--cache", cache, "-o", project/f"{name}.vpkg"],
+                       check=True, stdout=subprocess.DEVNULL)
+        shutil.rmtree(source)
+        for manifest in project.glob("*/vive.toml"):
+            manifest.write_text(manifest.read_text().replace(
+                f'path = "../{name}"', f'artifact = "../{name}.vpkg"'))
+
+
 def build_recipe(args, arm, scratch, dest):
     if arm == "vive":
         shutil.copytree(args.package.parent, scratch/"example", ignore=shutil.ignore_patterns(".vive-build"))
         package = scratch / "example" / args.package.name
+        if args.prebuilt_deps:
+            pack_dependencies(package.parent, args.cc, scratch/"pack-cache")
         cmd = [ROOT/"vive", "build", package, "--bin", "kv", "--cc", args.cc,
                "--cache", scratch/"cache", "-o", dest]
         return cmd, sorted(package.rglob("*.vive"))
@@ -109,14 +124,15 @@ def build(args, launcher):
     tools = {"vive": args.cc, "clang": args.cxx, "rust": args.rustc}
     versions = {arm: output(tools[arm], "--version") for arm in args.arms}
     rows = []
-    for block in range(args.build_rounds):
+    phases = ("fresh",) if args.mode == "check" else ("fresh", "unchanged", "edit")
+    for block in range(1 if args.mode == "check" else args.build_rounds):
         offset = block % len(args.arms)
         for arm in args.arms[offset:] + args.arms[:offset]:
             with TemporaryDirectory(dir=args.out) as temp:
                 work = Path(temp)
                 exe = work/"kv"
                 cmd, sources = build_recipe(args, arm, work, exe)
-                for phase in ("fresh", "unchanged", "edit"):
+                for phase in phases:
                     changed = edit_poll_interval(sources) if phase == "edit" else []
                     name = f"build-{arm}-{block}-{phase}"
                     row = observe_build(launcher, cmd, args.out/name)
@@ -131,7 +147,7 @@ def build(args, launcher):
                     print(f"{name}: {row['wall_ns']/1e9:.3f} s", flush=True)
     summary = []
     for arm in args.arms:
-        for phase in ("fresh", "unchanged", "edit"):
+        for phase in phases:
             trials = [r for r in rows if r["arm"] == arm and r["phase"] == phase]
             summary.append(dict(arm=arm, phase=phase, **{k:median(t[k] for t in trials)
                            for k in ("wall_ns", "peak_rss_bytes", "sampled_group_peak_bytes", "binary_bytes")}))
@@ -142,6 +158,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--out", required=True, type=Path, help="directory for receipts and first fresh binaries")
     p.add_argument("--mode", choices=["all", "build", "check", "run"], default="all")
+    p.add_argument("--prebuilt-deps", action="store_true", help="pack and remove the Vive library sources before building the server")
     p.add_argument("--built", type=Path, help="reuse the bin/ directory from a previous build")
     p.add_argument("--data-dir", type=Path, help="filesystem for temporary journals (defaults to --out)")
     p.add_argument("--package", type=Path, default=ROOT/"examples/durable-kv/service")
@@ -165,6 +182,8 @@ def main():
     args.package = args.package.resolve()
     args.data_dir = (args.data_dir or args.out).resolve()
     args.data_dir.mkdir(parents=True, exist_ok=True)
+    if args.prebuilt_deps and (args.built or "vive" not in args.arms):
+        p.error("--prebuilt-deps requires building the Vive arm")
     if args.mode == "build" and args.built:
         p.error("--mode build cannot reuse products")
     if args.keys < max(args.workers):
