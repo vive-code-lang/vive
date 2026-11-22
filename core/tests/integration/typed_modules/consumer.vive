@@ -13,18 +13,17 @@ pub fn exercise(val rounds:word) -> answer:word {
   sum = 0;
   while rounds {
     invoke db.search(view,"abc",res) else empty;
-    let hit:db.Hit<owner>@view;
-    case(res,Found,hit) else missing;
-    invoke db.read_hit(view,hit,field,version) else empty;
-    let n:word;
-    ref.load(n,field,0) else empty;
-    sum = sum +% n +% version;
-    drop(version);
+    match res {
+      Found(hit) => {
+        invoke db.read_hit(view,hit,field,version) else empty;
+        let n:word;
+        ref.load(n,field,0) else empty;
+        sum = sum +% n +% version;
+        drop(version);
+      }
+      Missing => { goto empty; }
+    }
     rounds = rounds -% 1;
-    continue;
-  missing:
-    drop(res);
-    goto empty;
   }
   answer = sum;
   drop(map);

@@ -61,7 +61,8 @@ private def localPlaces : Compile Unit := do
         let e ← syntaxP Surface.expression
         if ty.isNone && !(context.named.contains n.text) && (← get).logical.isSome then
           if ← bindCall? #[n] e true then continue
-        let dst ← declare n (annotation.getD "")
+        let ty ← if annotation.isNone && (← get).logical.isSome then bindingType e else pure (annotation.getD "")
+        let dst ← declare n ty
         expressionTo dst e
       else
         discard <| declare n (annotation.getD "")
@@ -393,6 +394,46 @@ private def compileBody (contents : Compile Unit) : Compile Unit := do
       emit start [st.failureLabel ++ ":"]
       for n in l.clearFailure do emit start ["clear",n]
       emit start ["return","err"]
+/-- Each arm binds fresh lexical names. One exhaustive Core match checks
+    the case set and transfers or lends the selected payload. -/
+private def variantMatch (site : Site) (subject ty : String) (shared : Bool)
+    (block : Compile Unit) : Compile Unit := do
+  let shapes := (← get).shapes
+  let done_ ← freshLabel
+  let at_ := (← get).lines.size
+  emit site ["match",subject]
+  expect "{"
+  let mut arms := #[]
+  while !(← accept "}") do
+    discard <| accept "case"
+    let tag ← name
+    let fields ← liftM <| shapes.fields ty (some tag.text)
+    let target ← freshLabel
+    emit tag.toSite [target ++ ":"]
+    let payload ← withScope do
+      let mut payload := #[]
+      if !fields.isEmpty then
+        expect "("
+        for ((_,field),i) in fields.zipIdx do
+          if i != 0 then expect ","
+          let binding ← name
+          let field := shapes.caseType ty shared field
+          let dst ← if binding.text == "_" then do
+              let temp ← freshSlot field
+              emit binding.toSite ["drop",temp]
+              pure temp
+            else declare binding field
+          payload := payload.push dst
+        expect ")"
+      expect "=>"
+      block
+      if ← fallsThrough then emit site ["jump",done_]
+      pure payload
+    arms := arms.push (tag.text :: payload.toList ++ ["->",target])
+    discard <| accept ","
+  let dispatch := ["match",subject] ++ List.intercalate ["|"] arms.toList
+  modify fun s => {s with lines := s.lines.modify at_ fun l => {l with content := .text dispatch}}
+  emit site [done_ ++ ":"]
 
 mutual
   private partial def statement : Compile Unit := do
@@ -418,7 +459,7 @@ mutual
       discard take; discard take
       let field ← name
       expect "="
-      let some dst := (← get).projections[t.text ++ "." ++ field.text]? | problem t "field assignment requires an open record"
+      let dst ← resolve (t.text ++ "." ++ field.text)
       expressionInto dst
       expect ";"
     else if next == "[" || (next == "." && ((← peekAt 3).text == "[" ||
@@ -443,8 +484,10 @@ mutual
       let source ← syntaxP Surface.expression
       if let .name n := source then
         let view ← resolve n.text
-        if (← placeType view).any (fun ty => ty == "bytes" || ty == "mutbytes") then
-          return ← byteMatch t.toSite view block
+        if let some ty ← placeType view then
+          if ty == "bytes" || ty == "mutbytes" then return ← byteMatch t.toSite view block
+          if let some (ty,shared) := (← get).shapes.variant? ty then
+            return ← variantMatch t.toSite view ty shared block
       let subject ← freshWord
       expressionTo subject source
       let done_ ← freshLabel

@@ -211,9 +211,17 @@ def declare (name : Token) (ty : String) : Compile String := do
   return n
 
 def resolve (name : String) : Compile String := do
-  let st ← get
-  let n := st.bindings.getD name name
-  unless st.outer.isEmpty do captureUse n .read
+  let s ← get
+  let n := Id.run do
+    if let some n := s.bindings[name]? then return n
+    if name.contains '.' then
+      if let root :: first :: rest := name.splitOn "." then
+        if let some n := s.projections[root ++ "." ++ first]? then
+          return String.intercalate "." (n :: rest)
+        if let some n := s.bindings[root]? then
+          return String.intercalate "." (n :: first :: rest)
+    return name
+  unless s.outer.isEmpty do captureUse ((n.splitOn ".").head!) .read
   return n
 
 def declarationSite (d : Source.Line) : Compile String := do
@@ -245,7 +253,13 @@ def bindLocal (n : Token) (ty : String) : Compile String := do
   return dst
 
 def placeType (name : String) : Compile (Option String) := do
-  return (← get).types[← resolve name]?
+  let name ← resolve name
+  let st ← get
+  if let some ty := st.types[name]? then return some ty
+  if name.contains '.' then
+    let path := name.splitOn "."
+    if let some ty := st.types[path.head!]? then return (st.shapes.project ty path.tail!).toOption
+  return none
 
 /-- A finite floating family is checked at both native precisions by Core. -/
 def isFloatType (ty : String) : Compile Bool := do

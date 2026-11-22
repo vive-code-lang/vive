@@ -401,7 +401,7 @@ private def layout (path : String) (tokens : Array Token) : Except String (Array
     while i < tokens.size - 1 && tokens[i]!.line == first.line do i := i+1
     let line := tokens.extract start i
     let arm := if line[1]?.any (·.text == "=>") then some 1
-      else if line[1]?.any (·.text == "|") then line.findIdx? (·.text == "=>") else none
+      else if line[1]?.any (fun t => t.text == "|" || t.text == "(") then line.findIdx? (·.text == "=>") else none
     let assigned := line[1]?.any (fun t => ["=",":="].contains t.text) || line[2]?.any (·.text == "=")
     let indented := i < tokens.size - 1 && tokens[i]!.column > first.column
     let pending := (!assigned && ["if","else","while","for","with","match","retry","repeat"].contains first.text && !(first.text == "match" && line[1]?.any (·.text == "(")) && line.back!.text != ":") || arm == some (line.size-1) ||

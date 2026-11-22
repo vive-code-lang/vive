@@ -77,7 +77,12 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
     if let some p ← d.procedure? then
       let (name,c) ← Surface.Frame.Callable.ofProcedure d.header p
       calls := calls.declare name c exportedOnly
-    if exportedOnly && (d.isPrivate || d.words.head? == some "resource") then continue
+    if exportedOnly && (d.isPrivate || d.words.head? == some "resource") then
+      if let "record" :: raw :: fields := d.words then
+        if (recordMembers fields).anchor.isSome then
+          let (name,parameters) ← Core.declaredName raw
+          shapes := shapes.insert name {parameters,fields := [],anchored := true}
+      continue
     shapes := Surface.Frame.RecordShapes.add shapes d.words
     if let ["table",n,_] := d.words then tables := tables.insert n none
   return {calls,shapes,tables}

@@ -321,13 +321,7 @@ private def resolvePlace (t : Token) (arg : Expr) : Compile Place := do
 
 private def Place.borrowType (place : Place) (t : Token) : Compile String := do
   let some ty ← placeType place.root | problem t "expected a typed place"
-  let element ← if place.fields.isEmpty then pure ty else do
-    let (kind,args) ← liftM <| Core.typeApplication ((ty.splitOn "@").head!)
-    let record := if kind == "ref" then args.head! else ty
-    place.fields.foldlM (init := record) fun record field => do
-      let fs ← liftM <| (← get).shapes.fields record
-      let some child := fs.lookup field | problem t s!"unknown field '{field}'"
-      pure child
+  let element ← liftM <| (← get).shapes.project ty place.fields
   return "ref<" ++ element ++ ">"
 
 /-- A variant tag gets its family from the expected type. A named record
@@ -366,12 +360,7 @@ private def transfer (op : Token) (arg : Expr) : Compile (String × String × St
     to appear in the nominal shape. -/
 private def fieldType? (e : Expr) : Compile (Option String) := do
   let some (base,fields) := placePath e | return none
-  let some ty ← placeType base.text | return none
-  let shapes := (← get).shapes
-  let ty := match Core.typeApplication ((ty.splitOn "@").head!) with
-    | .ok ("ref",[elem]) => elem
-    | _ => ty
-  return fields.foldlM (fun t f => do (← (shapes.fields t).toOption).lookup f) ty
+  placeType (String.intercalate "." (base.text :: fields))
 
 partial def bindingType (e : Expr) : Compile String := do
   if let some ty ← hostType? e then return ty
@@ -379,8 +368,7 @@ partial def bindingType (e : Expr) : Compile String := do
   | .propagate _ v => return ← bindingType v
   | .name n => if let some ty ← integerType? n.text then return ty
   | .field .. =>
-    if let some ty ← fieldType? e then
-      if ← isFixedInteger ty then return ty
+    if let some ty ← fieldType? e then return ty
   | .index base .. =>
     if let some ty ← fieldType? base then
       if let some (_,elem) := (← get).shapes.indexed? ty then return elem

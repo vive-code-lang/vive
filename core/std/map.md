@@ -92,8 +92,19 @@ pub variant Search<T> anchored table.Map<PackedBytes,Row<T>> {
 ```
 
 The declaring module constructs either case and opens the anchored record.
-Consumers can inspect a public anchored variant and pass its payload to a
-helper. That helper can return the field as `ref<T>@rows`. Packing requires
+A consumer can open a public anchored variant with an exhaustive match.
+Each arm gets a fresh lexical binding with the specialized payload type.
+Matching an owning variant transfers its selected fields. Matching a reference
+to a variant lends references to those fields.
+
+```vive
+match result {
+  Found(hit) => { invoke db.read_hit(view,hit,field,revision)?; }
+  Missing => { fail; }
+}
+```
+
+A consumer may pass the selected payload to a helper. That helper can return the field as `ref<T>@rows`. Packing requires
 every loan to derive from the declared view. Unpacking restores that
 dependency. A record with owning fields transfers them along with the loan.
 A stored owner cannot contain a loan with an untracked lifetime.

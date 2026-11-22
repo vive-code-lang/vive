@@ -41,7 +41,10 @@ pub fn round_trip(val x:word) -> answer:word {
   invoke edit_item(item,delta) else no_room;
   let event:Change<owner>;
   event = Set(move item);
-  case(event,Set,item) else no_change;
+  match event {
+    Set(replacement) => { item = move replacement; }
+    Delete => { goto no_value; }
+  }
   invoke replace(map,key,item) else no_room;
   view = &map;
   invoke payload(view,"abc",field) else empty;
@@ -54,15 +57,12 @@ pub fn round_trip(val x:word) -> answer:word {
   let check:word;
   ref.load(check,found,0) else empty;
   guard first == check, version == first +% delta else empty;
-  answer = first +% delta;
+  answer = version;
   drop(map);
   return;
 missing:
   drop(res);
   goto empty;
-no_change:
-  drop(event);
-  goto no_value;
 no_room:
   drop(item);
 no_value:
@@ -80,6 +80,7 @@ fn bump(edit revision:word) {
 fn edit_item(edit item:Item<owner>) -> revision:word {
   field = &item.payload;
   invoke bump(item.revision) either;
+  item.revision = item.revision +% 100;
   let original:word;
   ref.load(original,field,0)?;
   revision = item.revision -% original;

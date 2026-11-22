@@ -39,7 +39,7 @@ def ordinary(work):
     word = ctypes.c_uint64
     probe.argtypes = [word, ctypes.POINTER(word)]
     probe.restype = ctypes.c_bool
-    for x, expected in [(0,0), (41,42), (2**64-1,0)]:
+    for x, expected in [(0,100), (41,142), (2**64-1,100)]:
         observed = subprocess.check_output([BIN / 'vive', 'run', SOURCE, 'round_trip', str(x)])
         assert json.loads(observed) == {'status': 'ok', 'result': expected}, observed
         result = word(7)

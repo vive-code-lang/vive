@@ -12,6 +12,7 @@ structure RecordShape where
   hostName : Option String := none
   integerAlias : Bool := false
   indexed : Option (String × String) := none
+  anchored : Bool := false
   deriving Inhabited
 
 abbrev RecordShapes := Std.HashMap String RecordShape
@@ -79,17 +80,19 @@ def RecordShapes.add (shapes : RecordShapes) (words : List String) : RecordShape
   let kind :: type :: fields := words | return shapes
   unless ["record","resource","variant","host"].contains kind do return shapes
   let .ok (name,params) := Core.typeApplication type | return shapes
-  let tokens := (Source.recordMembers fields).fields
+  let members := Source.recordMembers fields
+  let tokens := members.fields
+  let anchored := members.anchor.isSome
   if kind == "variant" then
     let mut cases := {}
     for row in Core.Syntax.Variants.alternatives (if tokens.head? == some "=" then tokens.drop 1 else tokens) do
       let tag :: payload := row | return shapes
       let some fs := fieldList payload | return shapes
       cases := cases.insert tag fs
-    return shapes.insert name {parameters := params, fields := [], alternatives := cases}
+    return shapes.insert name {parameters := params, fields := [], alternatives := cases, anchored}
   let some fs := fieldList tokens | return shapes
   let hostName := if kind == "host" then some name else none
-  return shapes.insert name {parameters := params, fields := fs, hostName}
+  return shapes.insert name {parameters := params, fields := fs, hostName, anchored}
 
 /-- A host projection uses the nominal declaration even through a local type alias. -/
 def RecordShapes.hostName? (shapes : RecordShapes) (ty : String) : Option String :=
@@ -109,5 +112,35 @@ def RecordShapes.fields (shapes : RecordShapes) (ty : String) (tag : Option Stri
     | some n => shape.alternatives[n]?.elim (throw s!"unknown {name} alternative '{n}'") pure
     | none => pure shape.fields
   fields.mapM fun (field,t) => do return (field,← specializeType bindings t)
+
+/-- A projected place keeps its specialized field type through nested
+    records and a shared reference to the enclosing object. -/
+def RecordShapes.project (shapes : RecordShapes) (ty : String) (path : List String) :
+    Except String String := do
+  if path.isEmpty then return ty
+  let (kind,args) ← Core.typeApplication ((ty.splitOn "@").head!)
+  let record := if kind == "ref" then args.head! else ty
+  path.foldlM (init := record) fun parent field => do
+    let fs ← shapes.fields parent
+    let some child := fs.lookup field | throw s!"unknown field '{field}'"
+    pure child
+
+def RecordShapes.variant? (shapes : RecordShapes) (ty : String) : Option (String × Bool) := do
+  let (kind,args) ← (Core.typeApplication ((ty.splitOn "@").head!)).toOption
+  let shared := kind == "ref"
+  let value := if shared then args.head! else ty
+  let name ← if shared then Prod.fst <$> (Core.typeApplication value).toOption else pure kind
+  let shape ← shapes[name]?
+  guard (!shape.alternatives.isEmpty)
+  return (value,shared)
+
+/-- An opened nested position retains the same root as its enclosing case.
+    A plain reference instead gets its origin from the checked match edge. -/
+def RecordShapes.caseType (shapes : RecordShapes) (value : String) (shared : Bool) (field : String) : String := Id.run do
+  if shared then return "ref<" ++ field ++ ">"
+  if let [_,root] := value.splitOn "@" then
+    let key := (field.splitOn "<").head!
+    if shapes[key]?.any (·.anchored) then return field ++ "@" ++ root
+  return field
 
 end Vive.Surface.Frame
