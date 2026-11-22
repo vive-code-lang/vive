@@ -4261,5 +4261,14 @@
       "bytes": 29880368,
       "source_revision": "451d9f652deca892c712e3b9ecdf8dcef554b2b9"
     }
+  ],
+  "cpu-applications-20261122": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "vive-cpu-20261122.tar.gz",
+      "directory": "benchmarks/results/2026-11-22-cpu",
+      "bytes": 4805481,
+      "source_revision": "9de19a16cd7eaa270c5c686d121444636a43d8c3"
+    }
   ]
 }
