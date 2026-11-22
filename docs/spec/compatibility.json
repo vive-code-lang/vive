@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.337",
+  "edition": "0.1-draft.338",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 349,
+  "contract_revision": 350,
   "core_reviewed_commit": "4065280726577262dfea96208d6af766150d0e2b",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -15464,6 +15464,23 @@
         "focused_methods": 17,
         "reference_observations": 12,
         "native_observations": 36,
+        "independent_histories": 6
+      }
+    },
+    "bytes_comparison": {
+      "rule": "S-LIBRARY-042",
+      "status": "qualified",
+      "implementation_revision": "534a7da56300081349ee87c0108367e68c808c73",
+      "tools_source": "bc6e032646dafb6e61bd804437c233744cefbeb9",
+      "guide": "surface/tests/stdlib/bytes-comparison/QUALIFIED.md",
+      "cases": "surface/tests/stdlib/bytes-comparison/CASES.json",
+      "library": "surface/std/bytes.vive",
+      "core_library": "core/std/byte_order.vive",
+      "scope": "Provider-backed bytes comparison queries via private named-sum prototypes (utf8 pattern). equal reports identical contents as Bool; compare returns the unsigned lexicographic order code with unequal lengths never equal; both Core procedures are single-exit so the Err arms are unreachable. Checking any std.bytes importer now requires the byte-order provider (BREAKING supply change) admitted through the byteProviderLeafDAG profile.",
+      "checks": {
+        "focused_methods": 29,
+        "reference_observations": 12,
+        "native_observations": 24,
         "independent_histories": 6
       }
     },

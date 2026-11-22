@@ -3577,6 +3577,9 @@
       "path": "surface/tests/stdlib/deque-remainder/application.vive"
     },
     {
+      "path": "surface/tests/stdlib/bytes-comparison/application.vive"
+    },
+    {
       "path": "surface/tests/stdlib/hashmap/WordPropertyTransport.lean"
     }
   ],

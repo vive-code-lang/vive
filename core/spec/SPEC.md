@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.337 / contract 349.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `26bc66d0e2bf088e2d3f45f3f40d1370799579fe`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.338 / contract 350.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4065280726577262dfea96208d6af766150d0e2b`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2553,6 +2553,14 @@ separate. Complete checked graph admission remains required; neither Source plan
 metadata nor native callbacks alone prove general lifetime/native refinement.
 No Core operation/checker/IR, generic owning loan or public native Cell ABI is added.
 
+Surface [S-LIBRARY-042](../../surface/spec/SPEC.md#s-library-042) maps provider
+backed bytes comparison to existing `byte_equal` and `byte_compare` through
+private named-sum prototypes (the std.utf8 pattern). Both Core procedures are
+single-exit total queries over readonly byte views; the nullary facade Err
+arms are unreachable. The S-MODULE-010 provider-leaf extension admits the
+shared module in composed client graphs; loader replay, private binding
+locality and exact carrier matching remain enforced.
+
 Surface [S-LIBRARY-041](../../surface/spec/SPEC.md#s-library-041) maps checked
 deque remainder verbs to the existing `deque_rotate_left[word]`,
 `deque_rotate_right[word]`, `deque_make_contiguous[word]`,
@@ -4971,6 +4979,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/tests/stdlib/vector-edits/application.vive](../../surface/tests/stdlib/vector-edits/application.vive) |
 | [surface/tests/stdlib/deque-edits/application.vive](../../surface/tests/stdlib/deque-edits/application.vive) |
 | [surface/tests/stdlib/deque-remainder/application.vive](../../surface/tests/stdlib/deque-remainder/application.vive) |
+| [surface/tests/stdlib/bytes-comparison/application.vive](../../surface/tests/stdlib/bytes-comparison/application.vive) |
 | [surface/tests/stdlib/hashmap/WordPropertyTransport.lean](../../surface/tests/stdlib/hashmap/WordPropertyTransport.lean) |
 <!-- sources:end -->
 

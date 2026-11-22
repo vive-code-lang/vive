@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.337 / contract 349<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/26bc66d0e2bf088e2d3f45f3f40d1370799579fe">26bc66d</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.338 / contract 350<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/4065280726577262dfea96208d6af766150d0e2b">4065280</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -6669,6 +6669,18 @@ profile remains unchanged.
 The root MUST expose a public defined function with an explicit builtin Bytes
 view/edit input. Value/domain-only dependencies need no artificial byte API.
 The existing bound-Core and forwarding profiles retain their own topology/rules.</p>
+<p><strong>Provider-leaf extension (S-LIBRARY-042).</strong> A complete entry-rooted acyclic
+byte graph MAY additionally contain exactly one import-free provider-owning
+library whose external functions are private, explicitly typed, nongeneric
+readonly-byte prototypes; every other function in the graph MUST be an
+ordinary Source statement body. The library and the entry MUST each expose a
+public defined function with an incoming builtin Bytes view/edit root;
+records, resources, host carriers, Words carriers, projections, operations and
+static forwarding stay excluded graph-wide, including unused declarations.
+Module count is not a borrow capability: loader replay, private binding
+locality, exact carrier matching, readonly prototype mapping and both-exit
+descriptor retention remain enforced, and the legacy two-module and
+Source-only diagnostics survive for graphs that do not qualify.</p>
 <p>Original parsed groups and reconstructed Linked partitions MUST account for all
 current functions, types, records, visibility and aliases. Module names are
 unique; local aliases are unique and target loaded identities. The graph MUST
@@ -7255,6 +7267,26 @@ normal-tool follow-ups and old Words Core/API compatibility. The latter compares
 exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.</p>
+<p><a id="s-library-042"></a>
+<strong>S-LIBRARY-042 - Provider-backed bytes comparison.</strong> The ordinary bytes
+facade MAY bind private named-sum prototypes <code>byte_equal(view
+left:Bytes,view right:Bytes)-&gt;Comparison</code> and <code>byte_compare(view
+left:Bytes,view right:Bytes)-&gt;Ordering</code> to the checked <code>byte_equal</code> and
+<code>byte_compare</code> Core procedures (the std.utf8 prototype pattern), with public
+Source members composing over them. Mapping MUST retain both exact readonly
+byte views on the single reachable ordinary exit; the provider's fresh word
+publishes the query answer. equal reports identical contents as Bool;
+compare returns the unsigned lexicographic order code (0 less, 1 equal, 2
+greater); unequal lengths MUST NOT compare equal even over a shared prefix.
+Both Core procedures are single-exit total queries, so the nullary Err arms
+are unreachable for this checked provider, and neither query allocates.
+Checking any module that imports std.bytes MUST supply the byte-order
+provider, admitted through the S-MODULE-010 provider-leaf extension.</p>
+<p>The fill and reverse contracts remain unchanged. No public loan, new
+provider adapter shape or Core ABI change is introduced. See the
+<a href="../tests/stdlib/bytes-comparison/QUALIFIED.md">qualification</a> for the
+finite identical, differing-prefix, length-order, empty-pair and boundary
+evidence.</p>
 <p><a id="s-library-041"></a>
 <strong>S-LIBRARY-041 - Checked deque remainder verbs.</strong> The ordinary deque facade
 MAY bind <code>rotate_left(edit deq:Deque,count:Count)</code> and
@@ -9351,5 +9383,5 @@ owned-wrapper connector. The internal product generator remains experimental;
 <a href="../design/owned-wrappers.md">the SF-007 plan</a> separates representation, custody
 and the child's declared terminal policy.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 26bc66d0e2bf088e2d3f45f3f40d1370799579fe -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 4065280726577262dfea96208d6af766150d0e2b -->
 </body></html>

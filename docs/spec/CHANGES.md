@@ -1,5 +1,16 @@
 # Specification changes
 
+## Draft 338 / contract 350 - provider-backed bytes comparison
+
+S-LIBRARY-042 adds `std.bytes.equal` and `std.bytes.compare` through private
+named-sum prototypes bound to `byte_equal` and `byte_compare` (the std.utf8
+pattern). Both Core procedures are single-exit total queries; unequal lengths
+never compare equal. BREAKING supply change: checking any std.bytes importer
+now requires the byte-order provider, admitted through the byteProviderLeafDAG
+graph profile (S-MODULE-010 extension). The
+[qualification](../../surface/tests/stdlib/bytes-comparison/QUALIFIED.md)
+records the separate baseline and focused checks.
+
 ## Draft 337 / contract 349 - checked deque remainder verbs
 
 S-LIBRARY-041 adds `std.deque.rotate_left`, `rotate_right`,

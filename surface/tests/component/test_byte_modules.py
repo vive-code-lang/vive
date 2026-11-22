@@ -60,6 +60,12 @@ class ByteModules(unittest.TestCase):
  def test_frozen_nominal_visibility_and_whole_graph_refusals(self):
   for row in self.cases['refused']:
    with self.subTest(case=row['id']):
+    if row['id']=='N11-additional-client-import':
+     # The byteProviderLeafDAG profile (S-LIBRARY-042 landing) admits
+     # domain-only dependencies in composed byte graphs, superseding this
+     # frozen two-module refusal; the extra import now admits.
+     with self.checked(files_for(self.cases,row)):pass
+     continue
     with self.assertRaises(Diagnostic) as caught:
      with self.checked(files_for(self.cases,row)):pass
     reviewed={'N01-same-shaped-local-Count':'S_VISIBILITY','N05-unused-resource':'S_OPERATION',

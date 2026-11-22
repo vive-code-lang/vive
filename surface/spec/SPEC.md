@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.337 / contract 349.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `26bc66d0e2bf088e2d3f45f3f40d1370799579fe`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.338 / contract 350.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4065280726577262dfea96208d6af766150d0e2b`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -7658,6 +7658,19 @@ The root MUST expose a public defined function with an explicit builtin Bytes
 view/edit input. Value/domain-only dependencies need no artificial byte API.
 The existing bound-Core and forwarding profiles retain their own topology/rules.
 
+**Provider-leaf extension (S-LIBRARY-042).** A complete entry-rooted acyclic
+byte graph MAY additionally contain exactly one import-free provider-owning
+library whose external functions are private, explicitly typed, nongeneric
+readonly-byte prototypes; every other function in the graph MUST be an
+ordinary Source statement body. The library and the entry MUST each expose a
+public defined function with an incoming builtin Bytes view/edit root;
+records, resources, host carriers, Words carriers, projections, operations and
+static forwarding stay excluded graph-wide, including unused declarations.
+Module count is not a borrow capability: loader replay, private binding
+locality, exact carrier matching, readonly prototype mapping and both-exit
+descriptor retention remain enforced, and the legacy two-module and
+Source-only diagnostics survive for graphs that do not qualify.
+
 Original parsed groups and reconstructed Linked partitions MUST account for all
 current functions, types, records, visibility and aliases. Module names are
 unique; local aliases are unique and target loaded identities. The graph MUST
@@ -8325,6 +8338,28 @@ normal-tool follow-ups and old Words Core/API compatibility. The latter compares
 exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.
+
+<a id="s-library-042"></a>
+**S-LIBRARY-042 - Provider-backed bytes comparison.** The ordinary bytes
+facade MAY bind private named-sum prototypes `byte_equal(view
+left:Bytes,view right:Bytes)->Comparison` and `byte_compare(view
+left:Bytes,view right:Bytes)->Ordering` to the checked `byte_equal` and
+`byte_compare` Core procedures (the std.utf8 prototype pattern), with public
+Source members composing over them. Mapping MUST retain both exact readonly
+byte views on the single reachable ordinary exit; the provider's fresh word
+publishes the query answer. equal reports identical contents as Bool;
+compare returns the unsigned lexicographic order code (0 less, 1 equal, 2
+greater); unequal lengths MUST NOT compare equal even over a shared prefix.
+Both Core procedures are single-exit total queries, so the nullary Err arms
+are unreachable for this checked provider, and neither query allocates.
+Checking any module that imports std.bytes MUST supply the byte-order
+provider, admitted through the S-MODULE-010 provider-leaf extension.
+
+The fill and reverse contracts remain unchanged. No public loan, new
+provider adapter shape or Core ABI change is introduced. See the
+[qualification](../tests/stdlib/bytes-comparison/QUALIFIED.md) for the
+finite identical, differing-prefix, length-order, empty-pair and boundary
+evidence.
 
 <a id="s-library-041"></a>
 **S-LIBRARY-041 - Checked deque remainder verbs.** The ordinary deque facade

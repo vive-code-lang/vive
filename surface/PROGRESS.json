@@ -135,7 +135,8 @@
     "Checked deque capacity reservation reserve and reserve_exact rehash with the identical ring preserved on refusal (S-LIBRARY-038).",
     "Checked vector edit verbs swap, clear and truncate refuse out-of-range indices and retain the backing (S-LIBRARY-039).",
     "Checked deque edit verbs swap, remove and insert preserve ring order and retain the deque on refusal (S-LIBRARY-040).",
-    "Checked deque remainder verbs rotate, make_contiguous, swap_remove_front/back, truncate and clear complete the deque facade (S-LIBRARY-041)."
+    "Checked deque remainder verbs rotate, make_contiguous, swap_remove_front/back, truncate and clear complete the deque facade (S-LIBRARY-041).",
+    "Provider-backed bytes comparison queries equal and compare via the utf8 prototype pattern (S-LIBRARY-042)."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -150,7 +151,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "4065280726577262dfea96208d6af766150d0e2b",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "The bytes and search supply adoption is BLOCKED by a demonstrated module-graph narrowing: adding --core-library to the shared std.bytes module breaks the existing vendored three-module consumer (test_byte_module_dag.py's positive case exits 1 with S_VIEW count/Bytes two-module client/library authority, core/Vive/Surface/Profiles/Views.lean:83-85). Resolving provider-required modules in composed module graphs is a Core/binder question for Jeff's team. The validated comparison packet (six histories, byte-tape harness, 12 Reference + 24 native observations) and the adopted facade draft are preserved under the local evidence cache for revival once the graph question lands. Surface next: the facade frontier within the current supply profile is exhausted; remaining work is the Core-owner mechanism-slice coordination already recorded.",
+  "next_milestone": "The bytes facade supply adoption landed under the byteProviderLeafDAG profile (S-MODULE-010 extension). Remaining within Surface ownership: the search facade stays deferred by decision (its Words provider-graph profile needs separate review per the Sol ruling), and the owned_hash_map entry procedures need the outcome-shape decision posted on the board (named-sum Result payloads vs package migration) before the wordViews binder work can land. Both gates are with Jeff's team; no further unilateral surface slices are planned.",
   "milestones": [
     {
       "id": "S0",
@@ -308,8 +309,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.337",
-    "contract_revision": 349,
+    "edition": "0.1-draft.338",
+    "contract_revision": 350,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -854,7 +855,7 @@
     "guide": "surface/tests/resources/scalar-reference-residents/QUALIFIED.md",
     "receipt_directory": ".research-cache/evidence/scalar-reference-residents-linux-20261120-local",
     "next": [
-      "The bytes and search supply adoption is BLOCKED by a demonstrated module-graph narrowing: adding --core-library to the shared std.bytes module breaks the existing vendored three-module consumer (test_byte_module_dag.py's positive case exits 1 with S_VIEW count/Bytes two-module client/library authority, core/Vive/Surface/Profiles/Views.lean:83-85). Resolving provider-required modules in composed module graphs is a Core/binder question for Jeff's team. The validated comparison packet (six histories, byte-tape harness, 12 Reference + 24 native observations) and the adopted facade draft are preserved under the local evidence cache for revival once the graph question lands. Surface next: the facade frontier within the current supply profile is exhausted; remaining work is the Core-owner mechanism-slice coordination already recorded."
+      "The bytes facade supply adoption landed under the byteProviderLeafDAG profile (S-MODULE-010 extension). Remaining within Surface ownership: the search facade stays deferred by decision (its Words provider-graph profile needs separate review per the Sol ruling), and the owned_hash_map entry procedures need the outcome-shape decision posted on the board (named-sum Result payloads vs package migration) before the wordViews binder work can land. Both gates are with Jeff's team; no further unilateral surface slices are planned."
     ],
     "previous_checkpoint": {
       "guide": "surface/tests/stdlib/hashmap/QUALIFIED.md",
@@ -938,11 +939,20 @@
       "native_observations": 36
     },
     "bytes_supply_blocked": {
-      "status": "blocked-on-core-graph-authority",
+      "status": "resolved-adopted",
       "finding": "Adding --core-library to the shared std.bytes module breaks the vendored three-module consumer graph (S_VIEW two-module client/library authority).",
       "evidence": "surface/tests/component/test_byte_module_dag.py positive case exits 1 at the adopted facade; independently reproduced with the real byte-order provider.",
       "preserved": ".research-cache/evidence/surface-bytes-comparison-blocked-linux-20261121-local/ (validated packet, adopted facade draft, pre-adoption facade).",
-      "validated": "Six hand-derived histories matched by Reference (byte-tape harness) and native (24 observations, O0/O3, allocations zero)."
+      "validated": "Six hand-derived histories matched by Reference (byte-tape harness) and native (24 observations, O0/O3, allocations zero).",
+      "resolution": "byteProviderLeafDAG profile landed (1588fa3ff); facade adopted with BREAKING CHANGE supply requirement (534a7da56)"
+    },
+    "latest_bytes_comparison": {
+      "status": "qualified",
+      "implementation_revision": "534a7da56300081349ee87c0108367e68c808c73",
+      "guide": "surface/tests/stdlib/bytes-comparison/QUALIFIED.md",
+      "focused_methods": 29,
+      "reference_observations": 12,
+      "native_observations": 24
     }
   },
   "history": {
