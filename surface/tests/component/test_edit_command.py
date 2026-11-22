@@ -150,16 +150,20 @@ class BodyEditCommand(unittest.TestCase):
                     self.assertNotIn('line', result['diagnostic'])
         self.assertEqual(self.source.read_text(), SOURCE)
 
-    def test_body_transport_bounds_precede_decoding_and_application(self):
+    def test_complete_utf8_body_is_required_before_replacement(self):
         revision = edit.inspect(self.source, 'choose')['revision']
-        for data, status, label in ((b'a'*65536+b'\xc3', 2, 'rejected'), (b'\xff', 3, 'tool-error')):
-            self.body.write_bytes(data)
-            with self.subTest(size=len(data)), patch.object(edit, 'apply') as apply:
-                code, out, err = self.run_command('apply', self.source, '--entry', 'choose',
-                                                '--expect', revision, '--body-file', self.body)
-                self.assertEqual((code, out), (status, '')); self.assertEqual(json.loads(err)['status'], label)
-                apply.assert_not_called()
+        # The multibyte character straddles the former 64 KiB read boundary.
+        body = '{ /*' + 'a' * 65531 + '🍋*/ return 3; }'
+        args = ('apply', self.source, '--entry', 'choose', '--expect', revision, '--body-file', self.body)
+        self.body.write_bytes(body.encode('utf-8')[:65536])
+        code, out, err = self.run_command(*args)
+        self.assertEqual((code, out, json.loads(err)['status']), (3, '', 'tool-error'))
         self.assertEqual(self.source.read_text(), SOURCE)
+        self.body.write_text(body, encoding='utf-8')
+        code, out, err = self.run_command(*args)
+        self.assertEqual((code, err), (0, ''))
+        self.assertEqual(self.source.read_text(encoding='utf-8'), SOURCE.replace('{ return n; }', body))
+        self.assertEqual(json.loads(out)['revision'], edit.inspect(self.source, 'choose')['revision'])
 
     def test_inspection_can_report_semantic_failure_and_legacy_exit_stays(self):
         self.source.write_text(SOURCE.replace('return n;', 'return missing;'))
