@@ -1,0 +1,13 @@
+proc compute in x:word out?:word ok = out err =
+  locals low:word high:word
+  mul low x x
+  mulhi high x x
+  lt low high -> wide narrow
+wide:
+  set out 6
+  jump done
+narrow:
+  set out 7
+done:
+  return ok
+end

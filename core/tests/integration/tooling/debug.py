@@ -33,10 +33,10 @@ int main(void) {
 ''')
         source = work / "generated.c"
 
-        def build(name, mode, *flags):
+        def build(name, mode, *flags, file="entry.vive"):
             exe = work / name
             source.write_text(run(CORE / ".lake/build/bin/nativeC", "export",
-                                  HERE / "entry.vive", "compute", "vive_calc", mode))
+                                  HERE / file, "compute", "vive_calc", mode))
             run("clang", "-std=c11", "-g", "-fno-omit-frame-pointer", "-fno-optimize-sibling-calls",
                 *flags, "-I", CORE / "runtime", source, driver, "-o", exe)
             return exe
@@ -56,6 +56,15 @@ int main(void) {
                 assert "middle.vive:4" in trace and "entry.vive:4" in trace, trace
             if level == "-O2":
                 assert "inlined" in trace, trace
+
+        # A fused multiply or branch would erase one of these breakpoints.
+        exe = build("choose", "--debug", "-O0", file="decide.vive")
+        run(exe)
+        trace = run("lldb", "--no-lldbinit", "--batch",
+                    "-o", "breakpoint set -f decide.vive -l 4 --move-to-nearest-code false",
+                    "-o", "breakpoint set -f decide.vive -l 7 --move-to-nearest-code false",
+                    "-o", "breakpoint list -v", exe)
+        assert "decide.vive:4" in trace and "decide.vive:7" in trace, trace
 
         # Unsigned wrap is defined by +%. Instrument it deliberately to observe
         # the sanitizer's file and line without introducing undefined behavior.

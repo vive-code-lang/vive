@@ -28,6 +28,8 @@ The test builds with Clang at `-O0` and `-O2`, stops in LLDB at `arithmetic.vive
 
 For your own program, open the binary in LLDB or GDB and set a file and line breakpoint. In LLDB, use `breakpoint set --file arithmetic.vive --line 4`, `run`, `bt` and `frame variable`. A profiling tool that reads DWARF can resolve inlined workers from the same binary.
 
+To symbolize an address manually, run `llvm-symbolizer --obj=PATH --inlining ADDRESS`. Supply the address in the linked image after accounting for any relocation at load time. To see the call chain in a UBSan report, set `UBSAN_OPTIONS=print_stacktrace=1`. If the runtime cannot find `llvm-symbolizer`, append `:external_symbolizer_path=/absolute/path/to/llvm-symbolizer` to that value.
+
 ## Compile generated C directly
 
 Pass `--debug` or `--debug-info` to `nativeC` after the source and export arguments. These options control C generation. Supply debug and optimization flags to the C compiler too.

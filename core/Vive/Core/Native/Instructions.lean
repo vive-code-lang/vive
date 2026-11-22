@@ -223,6 +223,8 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       | .reg _ => (if side == .high then "vv_clz64(" else "vv_ctz64(") ++ a x ++ ")"
     return success (r i ++ " = " ++ expr ++ ";")
   | .bin f i x y =>
+    let scalar := fun () => success (r i ++ " = " ++ binExpr e.layout.namePrefix f (a x) (a y) ++ ";")
+    if e.debugInfo.any (·.stepping) then return scalar ()
     if let some pair := WordProducts.followedBy? e.proc f i x y yes then
       return "{ const vv_product_words product = vv_word_product(" ++ a x ++ ", " ++ a y ++ "); " ++
         r pair.high ++ " = product.hi; " ++ r pair.low ++ " = product.lo; " ++ go pair.finish ++ " }"
@@ -232,7 +234,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
           | .word32 n => "(uint32_t)(" ++ r j ++ ") >> " ++ toString n
           | .zero => "UINT64_C(0)"
         return success (r i ++ " = " ++ expr ++ ";")
-    let scalar := success (r i ++ " = " ++ binExpr e.layout.namePrefix f (a x) (a y) ++ ";")
+    let scalar := scalar ()
     if let some rotate := MaskedRotate.afterShift? e.proc f i x y yes then
       let fast := Statement.whenTarget
         "defined(__OPTIMIZE__) && (defined(__clang__) || (defined(__GNUC__) && !defined(__OPTIMIZE_SIZE__)))"
@@ -274,6 +276,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     if e.wordGuards && e.storedWords.isSome then
       if let some take := e.storedWords.comparison? pc f x y then return go (if take then yes else no)
     let test := C.compare f (a x) (a y)
+    if e.debugInfo.any (·.stepping) then return cond test yes no
     if let some choice := LiteralBranches.find? e.proc yes no then
       unless e.discardedDivResults.contains choice.onTrue.dst do
         let mask := LiteralBranches.mask choice.onTrue.value choice.onFalse.value
