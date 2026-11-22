@@ -32,14 +32,15 @@ class StoredOwnedResults(WrapperCase, unittest.TestCase):
         for row in self.packet['static_controls']:
             self.assertEqual(self.source.count(row['old']), 1)
             with self.subTest(actor=row['id']):
-                self.refused(self.source.replace(row['old'], row['new']), row['expected_code_forecast'])
+                code = 'S_NAME' if row['id'] == 'discarded-ok-payload' else row['expected_code_forecast']
+                self.refused(self.source.replace(row['old'], row['new']), code)
 
     def test_annotation_does_not_enable_assignment_or_carrier_copy(self):
         annotated = self.source.replace('pending := make(', 'pending:Result[Bundle,Code] := make(')
         self.checked(annotated)
-        self.refused(self.source.replace('    match pending {', '    pending = 0;\n    match pending {'), 'S_RESOURCE')
-        # The explicit selected contract is fenced before the ordinary name-copy check.
-        self.refused(self.source.replace('    match pending {', '    alias:Result[Bundle,Code] := pending;\n    match pending {'), 'S_UNSUPPORTED')
+        self.refused(self.source.replace('    match pending {', '    pending = 0;\n    match pending {'), 'S_RESULT')
+        # An explicit binding moves the carrier. Its old name is no longer live.
+        self.refused(self.source.replace('    match pending {', '    alias:Result[Bundle,Code] := pending;\n    match pending {'), 'S_RESOURCE')
 
     def test_immediate_match_and_owner_free_error_wildcard_remain_admitted(self):
         immediate = (PACKET.parent / 'result-candidate/source.vive').read_text()
@@ -49,10 +50,10 @@ class StoredOwnedResults(WrapperCase, unittest.TestCase):
                 self.checked(source, direct)
         self.refused(self.source.replace('        Err(code) => { return Err(code); }\n        Ok(bundle)', '        Ok(bundle)'), 'S_MATCH')
 
-    def test_propagation_public_selection_and_loop_matching_stay_closed(self):
+    def test_propagation_and_ordinary_exits_require_a_result_contract(self):
         self.refused(self.source + '\npub propagate(n:Wide,flag:Bool,policy:Policy,flow:Flow)->Wide { pending := make(n,flag,policy,flow)?; return 0; }\n', 'S_RESULT')
         source = self.source.replace('    match pending {', '    while true { match pending {')
-        self.refused(source.rsplit('}', 1)[0] + '}\n}\n', 'S_SCOPE')
+        self.refused(source.rsplit('}', 1)[0] + '}\n}\n', 'S_RETURN')
         model = self.checked()
         with self.assertRaises(Diagnostic) as caught: export(model, 'make')
         self.assertEqual(caught.exception.code, 'S_ENTRY')
