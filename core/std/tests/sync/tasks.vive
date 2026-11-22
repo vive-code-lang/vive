@@ -20,15 +20,22 @@ private fn secondary(take task:Sibling, edit token:Cancellation) -> value:word !
     fail 41
   return 19
 
-bind Task_run<Request,Request,Request> primary
-bind Task_run<Sibling,word,word> secondary
+impl Task for Request
+  type Value = Request
+  type Error = Request
+  run = primary
+
+impl Task for Sibling
+  type Value = word
+  type Error = word
+  run = secondary
 
 fn pair(success) -> count
   let left:Request, right:Sibling, n
   let a:TaskResult<Request,Request>, b:TaskResult<word,word>
   cancel_new token ?
   id = success
-  wait = 1 -% success
+  wait = success == 0
   pack left id
   pack right wait
   if try task_pair(token, left, right, a, b)

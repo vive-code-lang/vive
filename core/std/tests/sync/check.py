@@ -23,7 +23,10 @@ private fn local_only(take job:Local, edit token:Cancellation) -> n:word ! e:wor
   affinity() either
   drop(job)
   return 0
-bind Task_run<Local,word,word> local_only
+impl Task for Local
+  type Value = word
+  type Error = word
+  run = local_only
 """
     path.write_text(imports + body)
     subprocess.run([vive, "check", path], check=True)

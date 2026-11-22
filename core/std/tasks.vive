@@ -2,12 +2,16 @@
 import sync.vive
 
 # A task consumes its job and must return either a value or an error.
-method Task_run<J,A,E> in job:J token:Cancellation value?:A error?:E ok token value err token error
+interface Task
+  type Value
+  type Error
+  fn run(take job:Self, edit token:Cancellation) -> value:Value ! error:Error
+
 variant TaskResult<A,E> = Finished value:A | Failed error:E
 
 fn task_attempt<J,A,E>(take job:J, edit token:Cancellation) -> result:TaskResult<A,E>
   let value:A, error:E
-  if try invoke Task_run<J,A,E>(job, token, value, error)
+  if try Task.run(job, token, value, error)
     return Finished(move value)
   cancel_request token either
   return Failed(move error)

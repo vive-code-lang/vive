@@ -8,7 +8,9 @@ private fn add(edit change:Delta, edit cell:word)
     cell = cell +% change.n
     guard change.n < 10
 
-bind SharedEdit_apply<Delta,word> add
+impl SharedEdit for Delta
+  type Value = word
+  apply = add
 
 fn after_error(val n) -> result
   begin = 11

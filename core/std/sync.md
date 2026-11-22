@@ -22,13 +22,16 @@ Logical scalar inputs get separate snapshots. Shared incoming references and sli
 
 ## Return both typed results
 
-Import [tasks.vive](tasks.vive) for automatic cancellation on ordinary worker refusal. Bind `Task_run<Job,Value,Error>` to a procedure with this signature.
+Import [tasks.vive](tasks.vive) for automatic cancellation on ordinary worker refusal. Implement `Task` for the nominal job type. The associated types determine its two outcomes.
 
 ```vive
-fn submit(take job:Job, edit token:Cancellation) -> value:Value ! error:Error
+impl Task for Job
+  type Value = Receipt
+  type Error = Job
+  run = submit
 ```
 
-Call `task_pair(token, left, right, first, second)` with a token from `cancel_new`. Each job can use its own value and error types. Declare each destination as `TaskResult<Value,Error>`. Launch refusal preserves both jobs. Once launched, both jobs run and each result is either `Finished(value)` or `Failed(error)`. Both payloads can own resources. A worker returning an error requests cancellation before publishing its result. Its sibling may already have completed or may check its token and return a cancellation error. The pair retains the caller's token, so it can extend cancellation across nested scopes. [Example](tests/sync/tasks.vive)
+In this example, `submit` takes the job, edits the token and returns a receipt on success or the job on error. Call `task_pair(token, left, right, first, second)` with a token from `cancel_new`. Each job can use its own value and error types. Declare each destination as `TaskResult<Value,Error>`. Launch refusal preserves both jobs. Once launched, both jobs run and each result is either `Finished(value)` or `Failed(error)`. Both payloads can own resources. A worker returning an error requests cancellation before publishing its result. Its sibling may already have completed or may check its token and return a cancellation error. The pair retains the caller's token, so it can extend cancellation across nested scopes. [Example](tests/sync/tasks.vive)
 
 The compiler infers a worker-safety obligation for an open generic callback. Each concrete selection must satisfy it. An unrelated implementation using a thread-affine provider does not prevent the safe one from running.
 
@@ -46,7 +49,7 @@ Import [sync.vive](sync.vive). The root keeps responsibility for recovering the 
 | `shared_release(share)` | Consumes one handle. |
 | `shared_close(root, value)` | Recovers the payload and destroys the cell once every handle is released. Otherwise retains `root` and refuses. |
 
-For automatic unlock, bind `SharedEdit_apply<Context,T>` to a procedure taking `edit context:Context, edit value:T`. Then call `shared_with(edit share, edit context)`. Both ordinary exits restore the value, retain edits and unlock. The caller sees the same outcome as the callback. [Example](tests/sync/lock.vive)
+For automatic unlock, implement `SharedEdit` for a context type. Set `Value = T` and bind `apply` to a procedure taking `edit context:Context, edit value:T`. Then call `shared_with(edit share, edit context)`. Both ordinary exits restore the value, retain edits and unlock. The caller sees the same outcome as the callback. [Example](tests/sync/lock.vive)
 
 A guard stays on the thread that locked the mutex and counts as a handle until unlock. Lock and unlock allocate nothing. Settle each guard on both worker exits and release handles before closing the root. There is no reentrant lock, deadlock prevention or fairness guarantee.
 
@@ -60,6 +63,6 @@ A guard stays on the thread that locked the mutex and counts as a handle until u
 
 Writes before launch happen before the child starts. Each worker's writes happen before the parent continues after join. An unlock synchronizes with the next successful lock on the same cell. Successful root close observes all released handles. Public atomic and cancellation operations are sequentially consistent across cells. Concurrent unsynchronized access to the same mutable Vive storage is forbidden. There is no ordering between independent workers beyond these operations and any additional provider contract.
 
-For raw native exports, grant `--trust-foreign-module std/sync.vive` to the declaring module, compile [runtime/sync.c](../runtime/sync.c) and link with `-pthread`. The trusted provider manages counts and transports complete buffer descriptors. Vive owns and edits the elements. The reference interpreter can execute the joined control flow sequentially but cannot execute the foreign synchronization provider.
+In a package, list `sync` or `tasks` in the standard modules and grant `std@1/sync.vive` in `[native].trust`. For raw native exports, grant `--trust-foreign-module std/sync.vive` to the declaring module, compile [runtime/sync.c](../runtime/sync.c) and link with `-pthread`. The trusted provider manages counts and transports complete buffer descriptors. Vive owns and edits the elements. The reference interpreter can execute the joined control flow sequentially but cannot execute the foreign synchronization provider.
 
 From `core/`, run `python3 std/tests/sync/check.py` after building `vive` and `nativeC`. The [typed results](tests/sync/results.vive), [shared map](tests/sync/store.vive) and [cancellation](tests/sync/stop.vive) examples run with real pthreads and injected launch refusal.
