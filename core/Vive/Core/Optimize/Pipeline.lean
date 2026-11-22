@@ -69,7 +69,7 @@ structure Procedure extends CallBounds.Worker where
   bytePrefix : Option (BytePrefix.Entry proc)
   narrowWords : List Nat
   lowCandidates : List Nat
-  lowWords : List Nat
+  lowWords : Std.HashSet Nat
   storedWords : StoredWord.Plan proc
   loops : Loops.Plans proc storedWords
   cursors : CursorBounds.Plan proc
@@ -127,7 +127,7 @@ private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String Check
     toWorker := w, wordDecisions, wordGuards := options.wordGuards, deriveFolds := options.deriveFolds, loopLowering := options.loopLowering,
     inspection := if options.observeBounds == some p.decl.name then some ⟨gaps⟩ else none, caseDecisions := if options.variants then Variants.decisions graph.records p else #[], bitDemand,
     freshOwners := Initialization.select procedures p, bounds, checkedInputs, bytePrefix := BytePrefix.entry? p, narrowWords := if arity then narrow else [],
-    lowCandidates := low, lowWords := storage, storedWords,
+    lowCandidates := low, lowWords := .ofList storage, storedWords,
     loops,
     cursors := if arity then cursors else [], vacancies := CursorVacancy.select p}
 

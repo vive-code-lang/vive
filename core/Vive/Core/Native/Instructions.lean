@@ -216,7 +216,10 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     return success assign
   | .set i x =>
     if e.discardedDivResults.contains i then return go yes
-    return success (r i ++ " = " ++ a x ++ ";")
+    let src := match x with
+      | .lit v => if e.lowWords.contains i then .lit v.toUInt32.toUInt64 else x
+      | _ => x
+    return success (r i ++ " = " ++ a src ++ ";")
   | .countZeros side i x =>
     let expr := match x with
       | .lit v => a (.lit (side.count v))
@@ -272,6 +275,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     | .step code ok => return Statement.join " " (code.map Statement.text ++ [go (if ok then yes else no)])
   | .joinStart => e.joined (← Parallel.site e.proc pc)
   | .cmp f x y =>
+    if x == y then return go (if f.eval 0 0 then yes else no)
     if let some take := e.wordDecisions[pc]? then return go (if take then yes else no)
     if e.wordGuards && e.storedWords.isSome then
       if let some take := e.storedWords.comparison? pc f x y then return go (if take then yes else no)
