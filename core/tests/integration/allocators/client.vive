@@ -28,3 +28,15 @@ pub fn control(count:word) -> n:word {
 pub fn tree(depth:word) -> remaining:word {
   invoke p.chain(depth,remaining)?;
 }
+
+pub fn put(edit cells:slots<p.Cell<word>>, count index:word) -> size:word {
+  slots.reserve(cells,count)?;
+  let item:p.Cell<word>;
+  item = p.Cell(index);
+  slots.put(cells,index,item) else refused;
+  size = cells.len;
+  return;
+refused:
+  drop(item);
+  fail;
+}

@@ -29,4 +29,4 @@ python3 tests/integration/allocators/check.py
 
 For a package, list the declaring file under `[native]` as `trust=["pool@1/pool.vive"]`. The consumer must repeat that grant if a reachable precompiled worker uses the pool. Reference execution models allocation and refusal without loading the C implementation.
 
-The [producer](pool.vive) initializes one of three sparse positions with a partly filled row. The [consumer](client.vive) grows and releases the table. The [provider](arena.c) varies the available blocks to exercise allocation failure, refused relocation and recursive destruction. The test uses both a source export and a separate consumer of an archive without optimization summaries.
+The [producer](pool.vive) initializes one of three sparse positions with a partly filled row. The [consumer](client.vive) grows and releases the table. The [provider](arena.c) varies the available blocks to exercise allocation failure, refused relocation and recursive destruction. The table and recursive examples run directly and through an archive without optimization summaries. A separate unbanked C state entry keeps its selected destructor across calls.

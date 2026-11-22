@@ -28,21 +28,6 @@ theorem unlisted_frame (unknown : Range.writtenSlots true op = none) (apart : di
         cases h <;> simp_all [disjoint,Operation.foldOperands,Operation.traverse,HostView.Operation.destination]
       rw [changed]
       exact set_away _ away
-  case alloc d size =>
-    unfold Result.Ensures
-    intro out result
-    obtain ⟨_, _, h⟩ := Reference.alloc_frame result
-    have away : d ≠ i := by intro same; subst d; simp [disjoint,Operation.foldOperands,Operation.traverse] at apart
-    rcases h with ⟨_, same⟩ | ⟨_, _, same⟩
-    · rw [same]
-    · rw [same]; exact set_away _ away
-  case fromWords d items =>
-    unfold Result.Ensures
-    intro out result
-    have away : d ≠ i := by intro same; subst d; simp [disjoint,Operation.foldOperands,Operation.traverse] at apart
-    rcases Reference.from_words_frame result with same | ⟨_, same⟩
-    · rw [same]
-    · rw [same]; exact set_away _ away
   all_goals simp [disjoint,Operation.foldOperands,Operation.traverse] at apart
   all_goals simp only [runOp, Result.ensures_bind, Result.ensures_pure, Result.ensures_throw]
   all_goals

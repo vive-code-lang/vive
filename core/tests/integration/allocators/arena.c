@@ -4,6 +4,7 @@
 #include "vive_hidden.abi.h"
 #include "vive_plain.abi.h"
 #include "vive_chain.abi.h"
+#include "vive_put.abi.h"
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>
@@ -40,4 +41,11 @@ int main(void) {
     }
     assert(vive_chain(6, &n) && n == 2 && !live);
     assert(vive_hidden(7, &n) && n == 7 && !live);
+
+    vv_slot_state state = {0};
+    assert(vive_put(&state, 3, 1, &n) && n == 1);
+    assert(!vive_put(&state, 3, 1, &n) && n == 1);
+    assert(vive_put(&state, 9, 8, &n) && n == 2 && live == 1);
+    vv_slot_state_dispose(&state);
+    assert(!live);
 }

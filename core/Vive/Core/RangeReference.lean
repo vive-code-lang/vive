@@ -168,6 +168,12 @@ private theorem set_pair_other {s : Slots} (a b : Nat) (v w : Option Value) :
   simp only [List.mem_cons,List.mem_nil_iff,or_false,not_or] at outside
   rw [set_other b w j (by simpa using outside.2),set_other a v j (by simpa using outside.1)]
 
+private theorem ensured_slot {i : Nat} {s : Slots} {step : Result Reference.Effect} (ran : step = .ok out)
+    (stable : Result.Ensures (fun out : Reference.Effect => out.slots[i]? = s[i]?) step) :
+    out.slots[i]? = s[i]? := by
+  unfold Result.Ensures at stable
+  exact stable out ran
+
 /-- The listed writes cover the real reference update, including occupancy.
     On a modeled refusal, the list may be smaller than on success. -/
 theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
@@ -178,14 +184,22 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
     cases known
     intro i outside
     exact Reference.object_frame raw (by simpa using outside)
-  case exchange dst idx item =>
+  case alloc d size =>
+    cases known
+    obtain ⟨_,_,h⟩ := Reference.alloc_frame raw
+    rcases h with ⟨_,same⟩ | ⟨_,_,same⟩
+    · rw [same]; exact fun _ _ => rfl
+    · rw [same]; exact set_other d _
+  case fromWords d items =>
+    cases known
+    rcases Reference.from_words_frame raw with same | ⟨_,same⟩
+    · rw [same]; exact fun _ _ => rfl
+    · rw [same]; exact set_other d _
+  case exchange | reserve | shrinkTo | swap | sput | stake | smove | compactOpen | shas | openSpan | octetFind =>
     cases known
     intro i outside
     simp only [List.mem_cons,List.mem_nil_iff,or_false,not_or] at outside
-    suffices fit : Result.Ensures (fun out : Reference.Effect => out.slots[i]? = s[i]?)
-        (runOp policy s m (.exchange dst idx item)) by
-      unfold Result.Ensures at fit
-      exact fit out raw
+    apply ensured_slot raw
     simp only [runOp]
     repeat' first
       | intro _

@@ -8,14 +8,17 @@ def writtenSlots (ok : Bool) : Op → Option (List Nat)
   | .object op => some [op.destination]
   | .equalViews d .. | .set d _ | .countZeros _ d _ | .bin _ d .. | .select _ d .. | .len d _ | .sfind d .. | .smask d .. | .clear d | .drop d => some [d]
   | .scalar d _ | .load d .. | .store d .. | .copyWithin d .. | .extendWithin d .. | .reverseRange d .. | .copyFromSlice d .. | .appendSlice d .. | .smoveWithin d .. | .srotate d .. | .lookup d _ | .byteLoad d .. | .octetLoad d .. => some (if ok then [d] else [])
-  | .move src dst | .exchange src _ dst => some [src,dst]
+  | .alloc d _ | .fromWords d _ | .reserve d _ | .shrinkTo d _ | .swap d ..
+  | .openSpan d .. | .octetFind d .. => some [d]
+  | .move src dst | .exchange src _ dst | .sput src _ dst | .stake src _ dst
+  | .smove src _ dst _ | .compactOpen dst src _ => some [src,dst]
   | .lendOctets d _ | .returnOctets _ d _ => some [d]
   | .endLoans fields => some fields
   | .openWindow ⟨d,_,_,_,_⟩ => some (if ok then [d] else [])
   | .caseOf src _ fields borrowed => some (if ok then (if borrowed then fields else src :: fields) else [])
   | .pack dst fields | .unpack dst fields | .inject dst _ fields => some (dst :: fields)
   | .divmod q r .. => some (if ok then [q,r] else [])
-  | .cmp .. | .byteStore .. => some []
+  | .cmp .. | .byteStore .. | .shas .. => some []
   | .call _ _ args _ => some args
   | _ => none
 
