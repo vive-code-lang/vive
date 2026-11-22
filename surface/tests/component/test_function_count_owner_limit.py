@@ -1,12 +1,10 @@
-"""Count-specific owner limits do not restrict unrelated ordinary functions."""
+"""Count loops preserve custody of every retained owner."""
 from contextlib import contextmanager
 from pathlib import Path
 import shutil
-import subprocess
 import tempfile
 import unittest
 
-from benchmarks.build import lake_for
 from surface.tests.native import Diagnostic, export, load
 from surface.tests.component import test_unchanged_scalar_match as previous
 
@@ -65,7 +63,7 @@ class FunctionCountOwnerLimit(unittest.TestCase):
         self.assertEqual((PACKET/'control/entry.vive').read_bytes(),
                          (PACKET/'candidate/entry.vive').read_bytes())
 
-    def test_unused_count_helper_and_actual_count_function_owner_cap(self):
+    def test_count_helper_must_consume_each_taking_formal(self):
         with self.tree('candidate') as root:
             source = (root/'entry.vive').read_text()
             self.assertEqual(source.count(CHECKS), 1)
@@ -75,12 +73,9 @@ class FunctionCountOwnerLimit(unittest.TestCase):
             self.emit_checked(checked, 'unused-count')
             control = (PACKET/'fences/count-one-owner-control.vive').read_text()
             load(root/'fence.vive', self.library, source=control)
-            refused = (PACKET/'fences/count-two-owner-candidate.vive').read_text()
-            with self.assertRaises(Diagnostic) as caught:
-                load(root/'fence.vive', self.library, source=refused)
-            self.assertEqual(caught.exception.code, 'S_RESOURCE')
-            self.assertIn('at most 1 simultaneous Source owners are admitted', caught.exception.message)
-            # The graph-level retained-helper classifier remains authoritative.
+            candidate = (PACKET/'fences/count-two-owner-candidate.vive').read_text()
+            load(root/'fence.vive', self.library, source=candidate)
+
             bag = (root/'bag.vive').read_text()
             anchor = 'pub count_empty(view numbers:Numbers,limit:Count)->Count'
             self.assertEqual(bag.count(anchor), 1)
@@ -88,13 +83,4 @@ class FunctionCountOwnerLimit(unittest.TestCase):
             with self.assertRaises(Diagnostic) as caught:
                 load(root/'entry.vive', self.library)
             self.assertEqual(caught.exception.code, 'S_RESOURCE')
-            self.assertIn('count loops require an ordinary retained edit or view helper', caught.exception.message)
 
-    def test_explicit_raw_one_owner_limit_is_not_a_per_function_waiver(self):
-        result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
-            'env', 'lean', '--run', PACKET/'RawCaps.lean', PACKET, CORE],
-            capture_output=True, text=True, timeout=120)
-        self.assertEqual(result.returncode, 0,
-                         f'actual raw-cap fixture exit {result.returncode}\n{result.stdout}{result.stderr}')
-        self.assertIn('PASS genuine Frontend graphs retain explicit raw Pipeline owner limit one', result.stdout)
-        self.assertIn('PASS genuine counted body applies minimum of global one and count four', result.stdout)

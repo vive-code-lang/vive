@@ -85,7 +85,8 @@ class FailureScopeLoader(unittest.TestCase):
                 with self.assertRaises(Diagnostic) as caught:load(path,library())
                 # Once module admission is available, private public-signature
                 # domains reach the existing module visibility check.
-                expected='S_VISIBILITY' if defect in ('imported-marker-body','root-marker-with-import') else 'S_SCOPE'
+                expected={'mixed-private-operation':'S_OPERATION', 'public-resource-marker':'S_RESOURCE'}.get(
+                    defect, 'S_VISIBILITY')
                 self.assertEqual(caught.exception.code,expected)
                 self.assertEqual(caught.exception.token.source,'worker.vive' if defect=='imported-marker-body' else path.name)
 

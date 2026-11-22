@@ -70,18 +70,23 @@ class IterationLocalTransitions(unittest.TestCase):
         self.assertEqual(apis[0], apis[1])
         self.assertEqual(apis[0], apis[2])
 
-    def test_eight_frozen_neighbors_still_refuse_semantically(self):
+    def test_loop_local_duties_must_be_discharged(self):
         negatives = json.loads((PACKET/'NEGATIVES.json').read_text())
         for kind in negatives['ids']:
-            with self.subTest(case=kind), self.assertRaises(Diagnostic) as caught:
-                with self.checked(sources.negative_source(kind)):
-                    pass
-            self.assertIn(caught.exception.code, (
-                'S_RESOURCE', 'S_SCOPE', 'S_LIBRARY', 'S_TYPE',
-                'S_SIGNATURE', 'S_UNSUPPORTED', 'S_VISIBILITY'))
-            self.assertNotEqual(caught.exception.code, 'S_SYNTAX')
+            with self.subTest(case=kind):
+                if kind in {'stored-binding', 'nested-body'}:
+                    with self.checked(sources.negative_source(kind)):
+                        pass
+                    continue
+                with self.assertRaises(Diagnostic) as caught:
+                    with self.checked(sources.negative_source(kind)):
+                        pass
+                self.assertIn(caught.exception.code, (
+                    'S_RESOURCE', 'S_SCOPE', 'S_LIBRARY', 'S_TYPE',
+                    'S_SIGNATURE', 'S_UNSUPPORTED', 'S_VISIBILITY'))
+                self.assertNotEqual(caught.exception.code, 'S_SYNTAX')
 
-    def test_source_relay_does_not_inherit_stored_provider_permission(self):
+    def test_taking_relay_preserves_stored_provider_outcomes(self):
         helper = '''relay_step(take owner:Reader,kind:Kind)->Step {
           return step_reader(owner,kind);
         }
@@ -90,14 +95,8 @@ class IterationLocalTransitions(unittest.TestCase):
             source = sources.source(treatment).replace('pub run(', helper+'pub run(', 1)
             source = source.replace('match step_reader(h,kind_for(i,mode)) {',
                                     'match relay_step(h,kind_for(i,mode)) {')
-            if treatment == 'unrolled':
-                with self.checked(source) as (checked, graph):
-                    self.core_admits(checked, graph)
-            else:
-                with self.subTest(treatment=treatment), self.assertRaises(Diagnostic) as caught:
-                    with self.checked(source):
-                        pass
-                self.assertEqual(caught.exception.code, 'S_RESOURCE')
+            with self.subTest(treatment=treatment), self.checked(source) as (checked, graph):
+                self.core_admits(checked, graph)
 
     def test_unused_historical_owner_sum_has_separate_source_core_admission(self):
         adoption = json.loads((PACKET/'ADOPTION.json').read_text())

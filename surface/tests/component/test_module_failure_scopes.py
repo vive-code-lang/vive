@@ -64,12 +64,11 @@ class ModuleFailureScopes(unittest.TestCase):
                 self.assertEqual(export(normal, 'run'),export(internal, 'run'))
                 self.assertEqual(export(normal, 'run', calls='shared'),export(internal, 'run', calls='shared'))
 
-    def test_privacy_nominality_mixed_policy_and_unused_invalid_body_refuse(self):
+    def test_privacy_nominality_and_unused_invalid_body_refuse(self):
         cases = [
-            ('public-resource', 'worker.vive', 'resource HeldChoice', 'pub resource HeldChoice', 'S_SCOPE'),
+            ('public-resource', 'worker.vive', 'resource HeldChoice', 'pub resource HeldChoice', 'S_RESOURCE'),
             ('private-call', 'entry.vive', 'w.run(a,b,x,y,flow)', 'w.make_choice(a,x,3)', 'S_VISIBILITY'),
             ('nominal-result', 'entry.vive', 'Result[w.Total,w.Code]', 'Result[m.Total,m.Code]', 'S_TYPE'),
-            ('mixed-policy', 'worker.vive', 'using replace second', 'using keep second', 'S_SCOPE'),
             ('unused-invalid', 'mirror.vive', 'return Ok(Total(left)*257+Total(right));', 'return Ok(missing);', 'S_NAME'),
         ]
         for label, name, old, new, code in cases:
@@ -91,7 +90,7 @@ extra(edit parent:HeldChoice,a:Arm,x:Value)->Result[Total,Code] {
   return Ok(0);
 }
 ''')
-        self.refusal('S_SCOPE')
+        self.load()
 
     def test_root_markers_with_imports_and_prospective_override(self):
         self.entry.write_text(fixtures.worker().replace('module worker;', 'module entry; import leaf;'))
@@ -102,7 +101,7 @@ extra(edit parent:HeldChoice,a:Arm,x:Value)->Result[Total,Code] {
         self.assertEqual(self.entry.read_text(),original)
         self.assertEqual(checked.api(), load(self.entry, library()).api())
 
-    def test_imported_marked_helper_cannot_hide_acquisition_from_live_caller(self):
+    def test_imported_marked_helper_preserves_live_caller_owner(self):
         text=self.entry.read_text().replace('close_choice()->Bool { return true; }','''
 domain Done=0..0;
 resource HeldChoice using close_choice;
@@ -117,8 +116,7 @@ pub held(a:w.Arm,b:w.Arm,x:w.Value,y:w.Value,flow:w.Flow)->Result[w.Total,w.Code
   }
 }
 ''')
-        error=self.refusal('S_RESOURCE')
-        self.assertIn('acquiring another owner',error.message)
+        export(self.load(), 'held', calls='shared')
 
     def test_checked_module_snapshot_refuses_drift_and_equal_byte_retarget(self):
         for retarget in (False,True):

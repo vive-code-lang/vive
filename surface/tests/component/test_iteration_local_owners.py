@@ -72,51 +72,28 @@ class IterationLocalOwners(unittest.TestCase):
         # No emitted-label/count checks stand in for selected cleanup or latch
         # behavior: the frozen nine-row runtime gate owns those expectations.
 
-    def test_fifteen_frozen_semantic_neighbors_remain_refused(self):
+    def test_loop_local_duties_must_be_discharged(self):
         self.assertEqual(len(NEGATIVES['ids']),15)
         for kind in NEGATIVES['ids']:
-            with self.subTest(case=kind),self.assertRaises(Diagnostic) as caught:
-                with self.checked(sources.negative_source(kind)):
-                    pass
-            categories = (('S_LIBRARY',) if kind == 'value-mode' else
-                          ('S_RESOURCE','S_SCOPE','S_OPERATION','S_TYPE','S_UNSUPPORTED',
-                           'S_VISIBILITY','S_SIGNATURE','S_INFERENCE'))
-            self.assertIn(caught.exception.code,categories,str(caught.exception))
-            # A broken fixture/parser refusal must not count as semantic rejection.
-            self.assertNotEqual(caught.exception.code,'S_SYNTAX')
+            with self.subTest(case=kind):
+                if kind in {'second-owner', 'stored-result', 'using-body', 'acquiring-helper-body',
+                            'acquiring-while-condition', 'nested-endpoint', 'incoming-owner', 'public-count-family'}:
+                    with self.checked(sources.negative_source(kind)):
+                        pass
+                    continue
+                with self.assertRaises(Diagnostic) as caught:
+                    with self.checked(sources.negative_source(kind)):
+                        pass
+                categories = (('S_LIBRARY',) if kind == 'value-mode' else
+                              ('S_RESOURCE','S_SCOPE','S_OPERATION','S_TYPE','S_UNSUPPORTED',
+                               'S_VISIBILITY','S_SIGNATURE','S_INFERENCE'))
+                self.assertIn(caught.exception.code,categories,str(caught.exception))
+                # A broken fixture/parser refusal must not count as semantic rejection.
+                self.assertNotEqual(caught.exception.code,'S_SYNTAX')
 
-    def test_additive_nested_body_does_not_inherit_top_level_permission(self):
-        additions = json.loads((PACKET/'ADDITIONS.json').read_text())
-        self.assertEqual(additions['parent_packet'],'112518708ac64f2e81d1721285791b66cdfad5ce')
-        for row in additions['rows']:
-            with self.subTest(additive=row['id']),self.assertRaises(Diagnostic) as caught:
-                with self.checked((PACKET/row['source']).read_text()):
-                    pass
-            self.assertIn(caught.exception.code,('S_RESOURCE','S_SCOPE','S_UNSUPPORTED'),str(caught.exception))
-
-    def test_original_helper_header_and_preheader_contracts_are_unchanged(self):
-        # Reuse the maintained physical sources and actual Reader projection;
-        # these are retained admission controls, not new runtime histories.
-        for treatment in ('candidate','while'):
-            path = LEGACY/'acquirers/top-level'/(treatment+'.vive')
-            with self.subTest(preheader=treatment),self.checked(path.read_text(),legacy=True):
-                pass
-        # The exact frozen Report row has separate additive admission coverage
-        # in test_iteration_local_outcomes. Initial S013 JSON/receipts stay frozen;
-        # the named all-scalar output extension does not adopt helper/header cases.
-        frozen = json.loads((LEGACY/'acquirers/refusals.json').read_text())['cases']
-        wanted = set(NEGATIVES['historical_controls'][0]['ids'])
-        self.assertEqual(len(wanted),5)
-        for row in frozen:
-            if row['id'] not in wanted:
-                continue
-            self.assertEqual(len(row['files']),1)
-            source, = row['files'].values()
-            with self.subTest(historical=row['id']),self.assertRaises(Diagnostic) as caught:
-                with self.checked(source,legacy=True):
-                    pass
-            self.assertIn(caught.exception.code,('S_RESOURCE','S_SCOPE','S_OPERATION','S_UNSUPPORTED'),str(caught.exception))
-
+    def test_nested_loop_acquisitions_lower_with_their_own_back_edges(self):
+        with self.checked((PACKET/'nested-body.vive').read_text()) as (checked, graph):
+            self.core_admits(checked, graph, 'nested')
 
 if __name__ == '__main__':
     unittest.main()

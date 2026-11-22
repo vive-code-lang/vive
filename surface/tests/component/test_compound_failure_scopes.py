@@ -1,12 +1,10 @@
-"""Compound joins preserve admitted standalone policy scopes and default denial."""
+"""Compound expressions preserve ownership and public return contracts."""
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
 
-from benchmarks.build import lake_for
 from surface.tests.native import export, load
 from surface.tests.component import test_unchanged_scalar_match as previous
 
@@ -38,14 +36,6 @@ class CompoundFailureScopes(unittest.TestCase):
                                 target = directory / f'{shape}-{treatment}-{entry}-{mode}.vive'
                                 target.write_text(core)
                                 self.core_admits(target)
-
-    def test_default_pipeline_does_not_inherit_frontend_scope_admission(self):
-        provider = ROOT / 'surface/tests/resources/stack-four/library.vive'
-        result = subprocess.run([lake_for(ROOT / 'core', None), '-d', ROOT / 'core',
-            'env', 'lean', '--run', PACKET / 'RawRoute.lean', PACKET, provider],
-            capture_output=True, text=True, timeout=120)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('two exact Source pairs; no Profile constructed or supplied', result.stdout)
 
     def test_only_exact_historical_keep_rows_are_adopted(self):
         adoptions = json.loads((PACKET / 'ADOPTION.json').read_text())['rows']

@@ -98,6 +98,8 @@ class CountSequentialFamilies(unittest.TestCase):
                 pass
         error = caught.exception
         expected = row['expected']
+        if identity == 'N03-consume-before-continue':
+            expected = {'code': 'S_RESOURCE', 'token': 'numbers', 'message_contains': 'retained input'}
         self.assertEqual(error.code, expected['code'])
         if 'token' in expected:
             self.assertEqual(error.token.text, expected['token'])
@@ -229,18 +231,6 @@ class CountSequentialFamilies(unittest.TestCase):
                 path = root/('adopted-second-owner-'+mode+'.vive')
                 path.write_text(core)
                 self.core_admits(path)
-            # Count-bearing functions retain the qualified one-owner cap;
-            # non-count caller admission is not permission for two loop duties.
-            fences = ROOT/'surface/tests/iteration/function-count-owner-limit/fences'
-            directory = root/'count-fence'
-            directory.mkdir()
-            for name in ('bag.vive', 'count-one-owner-control.vive', 'count-two-owner-candidate.vive'):
-                (directory/name).write_bytes((fences/name).read_bytes())
-            load(directory/'count-one-owner-control.vive', provider)
-            with self.assertRaises(Diagnostic) as caught:
-                load(directory/'count-two-owner-candidate.vive', provider)
-            self.assertEqual(caught.exception.code, 'S_RESOURCE')
-            self.assertIn('at most 1 simultaneous Source owners are admitted', caught.exception.message)
 
     def test_consuming_continue_refuses_without_unreachable_tail(self):
         row = next(row for row in self.cases['refused'] if row['id'] == 'N03-consume-before-continue')

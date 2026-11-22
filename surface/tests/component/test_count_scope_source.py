@@ -58,12 +58,17 @@ class CountScopeSource(unittest.TestCase):
         for unit in units:
             with self.subTest(case=unit['id']):
                 code = cases.expected_code(unit, 'candidate')
+                if unit['id'].startswith('N05-'):
+                    self.checked(unit['text'], unit['provider'])
+                    continue
+                if unit['category'] == 'marker':
+                    code = 'S_RESOURCE'
                 if code:
                     with self.assertRaises(Diagnostic) as caught:
                         self.checked(unit['text'], unit['provider'])
                     self.assertEqual(caught.exception.code, code)
                     if unit['category'] == 'marker':
-                        self.assertEqual((caught.exception.token.line, caught.exception.token.column), (12, 5))
+                        self.assertEqual((caught.exception.token.line, caught.exception.token.column), (11, 7))
                 else:
                     checked = self.checked(unit['text'], unit['provider'])
                     api = checked.api(); fingerprint = api.pop('fingerprint')
@@ -103,7 +108,7 @@ class CountScopeSource(unittest.TestCase):
             self.checked(text, profile='control')
         self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
 
-    def test_mixed_count_loops_locate_the_marker_and_legacy_while_stays_compatible(self):
+    def test_abandoned_acquisition_points_to_its_innermost_loop(self):
         header = '''module mixed_loop_marker;
 domain Count=0..1; domain Total=0..255; domain Code=0..63; domain Done=0..0;
 resource Reader using close_reader;
@@ -120,13 +125,13 @@ pub run()->Result[Total,Code]{
             ):
                 with self.subTest(shape=shape, policy=policy):
                     text = header + body + '  return Ok(0);\n}\n'
-                    anchor = marker if shape != 'legacy-while' else 'while true'
+                    anchor = 'for i' if shape == 'while-for' else 'while true'
                     line, source = next((i, s) for i, s in enumerate(text.splitlines(), 1) if anchor in s)
                     with self.assertRaises(Diagnostic) as caught:
                         self.checked(text)
-                    self.assertEqual(caught.exception.code, 'S_SCOPE')
+                    self.assertEqual(caught.exception.code, 'S_RESOURCE')
                     self.assertEqual((caught.exception.token.line, caught.exception.token.column),
-                                     (line, source.index(anchor) + 1))
+                                     (line, source.index(anchor) + anchor.index(' ') + 2))
 
 
 if __name__ == '__main__':

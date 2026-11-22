@@ -77,11 +77,11 @@ class IterationLocalOutcomes(unittest.TestCase):
         # Three-word transport, publication and native trace expectations belong
         # to the independently frozen runtime packet, not emitted-code guesses.
 
-    def test_record_result_record_and_nested_outcome_do_not_gain_admission(self):
+    def test_copyable_record_result_preserves_loop_custody(self):
         self.assertEqual(NEGATIVES['new_output_recipes'],
                          ['record-payload','result-record','nested-outcome'])
         for kind in NEGATIVES['new_output_recipes']:
-            with self.subTest(output=kind), self.assertRaises(Diagnostic) as caught:
+            with self.subTest(output=kind):
                 source = sources.excluded_output_source(kind, repo=ROOT)
                 correction = json.loads((PACKET/'EXCLUSION-CORRECTIONS.json').read_text())
                 self.assertEqual(correction['parent_packet'], '60c8cdd4414224be45f11816b62b74755ee983fc')
@@ -89,11 +89,13 @@ class IterationLocalOutcomes(unittest.TestCase):
                     before, after = correction['replace']
                     self.assertEqual(source.count(before), 1)
                     source = source.replace(before, after, 1)
-                with self.checked(source):
-                    pass
-            self.assertIn(caught.exception.code,
-                          ('S_RESOURCE','S_SCOPE','S_UNSUPPORTED','S_TYPE','S_SIGNATURE'))
-            self.assertNotEqual(caught.exception.code, 'S_SYNTAX')
+                if kind == 'nested-outcome':
+                    with self.assertRaises(Diagnostic) as caught, self.checked(source):
+                        pass
+                    self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
+                else:
+                    with self.checked(source) as (checked, graph):
+                        self.core_admits(checked, graph, kind)
 
     def test_exact_historical_report_source_has_separate_additive_admission(self):
         adoption = NEGATIVES['additive_adoption']

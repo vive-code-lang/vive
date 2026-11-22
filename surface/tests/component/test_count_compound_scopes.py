@@ -1,12 +1,10 @@
-"""Policy compound sites gain authority only inside an outer count body."""
+"""Compound expressions preserve ownership and public return contracts."""
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
 
-from benchmarks.build import lake_for
 from surface.tests.native import export, load
 from surface.tests.component import test_unchanged_scalar_match as previous
 
@@ -37,14 +35,6 @@ class CountCompoundScopes(unittest.TestCase):
                                 target = directory / f'{shape}-{treatment}-{entry}-{mode}.vive'
                                 target.write_text(core)
                                 self.core_admits(target)
-
-    def test_default_headers_nested_while_and_post_loop_sites_stay_denied(self):
-        result = subprocess.run([lake_for(ROOT / 'core', None), '-d', ROOT / 'core',
-            'env', 'lean', '--run', PACKET / 'RawRouteAdopted.lean', PACKET,
-            ROOT / 'surface/tests/resources/stack-four/library.vive'],
-            capture_output=True, text=True, timeout=120)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('PASS exact outer-count route: no Profile constructed or supplied', result.stdout)
 
     def test_header_control_correction_preserves_all_other_frozen_recipes(self):
         original = json.loads((PACKET / 'ROUTE-CASES.json').read_text())

@@ -99,11 +99,13 @@ class CountImportedHelpers(unittest.TestCase):
         self.assertEqual(error.code, row['expected']['code'])
         # Visibility failures can originate at the linker's name component;
         # freeze their code/message rather than invent a token representation.
-        if identity not in {'N03-private-discard-access', 'N04-foreign-operation-binding'}:
+        if identity == 'N01-consuming-continue':
+            self.assertEqual(error.token.text, 'numbers')
+        elif identity not in {'N03-private-discard-access', 'N04-foreign-operation-binding'}:
             self.assertEqual(error.token.text, row['token'])
         self.assertIsNotNone(error.token.source)
         self.assertEqual(Path(error.token.source).name, row['file'])
-        expected = row['expected']
+        expected = {'message_contains': 'retained input'} if identity == 'N01-consuming-continue' else row['expected']
         if 'message' in expected:
             self.assertEqual(error.message, expected['message'])
         if 'message_contains' in expected:

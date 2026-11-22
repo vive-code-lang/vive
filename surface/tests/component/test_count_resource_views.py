@@ -76,15 +76,19 @@ class CountResourceViews(unittest.TestCase):
                 self.checked(row['candidate'])
             self.assertEqual(caught.exception.code, row['expected_code'])
 
-    def test_readonly_acquisition_owner_count_and_scope_fences_remain(self):
+    def test_readonly_formals_cannot_be_edited_or_consumed(self):
         for row in self.fences:
             if row['id'] in ('immutable-index', 'exact-index-nominal'): continue
             self.checked(row['control'])
-            with self.subTest(case=row['id']), self.assertRaises(Diagnostic) as caught:
-                self.checked(row['candidate'])
-            self.assertEqual(caught.exception.code, row['expected_code'])
-            if 'message_contains' in row:
-                self.assertIn(row['message_contains'], caught.exception.message)
+            with self.subTest(case=row['id']):
+                if row['id'] in {'active-loop-acquisition', 'two-resource-formals'}:
+                    self.checked(row['candidate'])
+                    continue
+                with self.assertRaises(Diagnostic) as caught:
+                    self.checked(row['candidate'])
+                self.assertEqual(caught.exception.code, row['expected_code'])
+                if 'message_contains' in row:
+                    self.assertIn(row['message_contains'], caught.exception.message)
 
     def test_deep_counted_view_and_edit_helpers(self):
         self.checked(depth_source(11, True))

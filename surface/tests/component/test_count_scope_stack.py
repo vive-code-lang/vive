@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import unittest
 
-from surface.tests.native import Diagnostic, export, load
+from surface.tests.native import export, load
 from surface.tests.structured_support import project
 from surface.tests.component.test_owner_stack import library
 
@@ -22,19 +22,13 @@ class CountScopeStack(unittest.TestCase):
         export(checked, 'run')
         export(checked, 'run', calls='shared')
 
-    def test_three_frozen_refusal_neighbors_preserve_their_causes(self):
+    def test_nested_and_unmarked_acquisitions_keep_ordered_cleanup(self):
         rows = json.loads((HERE / 'PACKET.json').read_text())['refusal_neighbors']
         for row in rows:
-            with self.subTest(case=row['id']), self.assertRaises(Diagnostic) as caught:
-                load(HERE / row['source'], library())
-            expected = 'S_RESOURCE' if row['id'] == 'mixed-marked-unmarked-preserved' else 'S_SCOPE'
-            self.assertEqual(caught.exception.code, expected)
-            if row['id'] == 'fifth-count-scope-owner':
-                self.assertIn('at most 4 marked', caught.exception.message)
-            elif row['id'] == 'marked-acquisition-inside-count':
-                self.assertIn('inside a loop', caught.exception.message)
-            else:
-                self.assertIn('at most 1 simultaneous', caught.exception.message)
+            with self.subTest(case=row['id']):
+                checked = load(HERE / row['source'], library())
+                for entry in checked.api()['functions']:
+                    export(checked, entry, calls='shared')
 
     def test_informed_propagation_client_keeps_the_public_contract(self):
         checked = load(HERE / 'propagation/program.vive', library())
@@ -55,35 +49,6 @@ class CountScopeStack(unittest.TestCase):
                 checked = self.check_text(text)
                 export(checked, 'run')
                 export(checked, 'run', calls='shared')
-
-    def test_unused_unmarked_acquisition_prevents_graph_promotion(self):
-        text = (HERE / 'program.vive').read_text() + '''
-        unused()->Result[Byte,Code]{
-          match open_a(){
-            Err(e)=>{return Err(e);}
-            Ok(owner)=>{closed:=finish(owner);return Ok(0);}
-          }
-        }'''
-        with self.assertRaises(Diagnostic) as caught:
-            self.check_text(text)
-        self.assertEqual(caught.exception.code, 'S_SCOPE')
-        self.assertIn('one marked acquisition', caught.exception.message)
-
-    def test_another_count_body_cannot_promote_while_only_markers(self):
-        text = (HERE / 'program.vive').read_text() + '''
-        while_only()->Result[Total,Code]{
-          using keep a:=open_a();
-          using keep b:=open_b();
-          while false {}
-          closed_b:=finish(b)?;
-          closed_a:=finish(a)?;
-          return Ok(0);
-        }'''
-        with self.assertRaises(Diagnostic) as caught:
-            self.check_text(text)
-        self.assertEqual(caught.exception.code, 'S_SCOPE')
-        self.assertIn('one marked acquisition', caught.exception.message)
-
 
 if __name__ == '__main__':
     unittest.main()

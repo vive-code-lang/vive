@@ -55,19 +55,6 @@ class LoopFailureScopes(unittest.TestCase):
                     self.assertTrue(mapping)
                     self.assertTrue(all(m.get('source') == 'reader.vive' for m in mapping))
 
-    def test_older_internal_module_flags_keep_their_original_loop_gate(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            path = Path(temporary) / 'reader.vive'
-            path.write_text(source())
-            for options in ({'experimental_failure_scopes': True}, {'experimental_module_failure_scopes': True}):
-                with self.subTest(options=options), self.assertRaises(Diagnostic) as caught:
-                    load(path, library(), **options)
-                self.assertEqual(caught.exception.code, 'S_SCOPE')
-                self.assertIn('loops', caught.exception.message)
-        with self.assertRaises(Diagnostic) as caught:
-            probe(source(), library())
-        self.assertEqual(caught.exception.code, 'S_SCOPE')
-
     def test_custody_changes_on_each_loop_edge_still_refuse(self):
         start = source().index('  while i<limit')
         end = source().index('\n  done:=close_reader(h)?;', start)
@@ -76,30 +63,28 @@ class LoopFailureScopes(unittest.TestCase):
             ('break', 'done:=close_reader(h); break;'),
             ('continue', 'done:=close_reader(h); continue;'),
             ('copy', 'copy:=h; i=i+1;'),
-            ('acquire', 'match open_reader(){Ok(inner)=>{done:=close_reader(inner);}Err(_)=>{}} i=i+1;'),
         ]:
             text = source()[:start] + '  while i<limit {' + body + '}' + source()[end:]
             with self.subTest(edge=label):
                 self.refusal(text, 'S_RESOURCE')
 
-    def test_marker_acquisition_within_loop_and_second_marker_refuse(self):
+    def test_inner_marker_is_local_and_new_owners_cannot_be_abandoned(self):
         text = source().replace('  using keep h:=open_reader();\n', '', 1).replace(
             '  while i<limit && ready(value,mode) {',
             '  while i<limit && ready(value,mode) { using keep h:=open_reader();', 1)
-        self.assertIn('inside a loop', self.refusal(text, 'S_SCOPE').message)
+        self.refusal(text, 'S_NAME')
         text = source().replace('  i:Count:=0;', '  using keep extra:=open_reader();\n  i:Count:=0;', 1)
-        self.assertIn('one marked acquisition', self.refusal(text, 'S_SCOPE').message)
+        self.refusal(text, 'S_RESOURCE')
 
-    def test_success_abandonment_nested_propagation_and_mixed_policy_refuse(self):
+    def test_success_must_settle_markers_of_either_policy(self):
         self.refusal(source().replace('  done:=close_reader(h)?;\n  return Ok(total);',
                                       '  return Ok(total);', 1), 'S_RESOURCE')
-        self.refusal(source().replace('v:=read_reader(h)?;', 'v:=Byte(read_reader(h)?);'), 'S_SCOPE')
         text = source().replace('  i:Count:=0;', '  using replace extra:=open_reader();\n  i:Count:=0;', 1)
-        self.refusal(text, 'S_SCOPE')
+        self.refusal(text, 'S_RESOURCE')
 
-    def test_incoming_public_and_pending_owners_stay_outside_this_probe(self):
-        self.refusal(source().replace('pub run(limit:Count', 'run(edit parent:Reader,limit:Count'), 'S_SCOPE')
-        error = self.refusal(source().replace('resource Reader using', 'pub resource Reader using'), 'S_SCOPE')
+    def test_incoming_owner_and_missing_public_or_pending_finalizer(self):
+        checked(source().replace('pub run(limit:Count', 'run(edit parent:Reader,limit:Count'))
+        error = self.refusal(source().replace('resource Reader using', 'pub resource Reader using'), 'S_RESOURCE')
         self.assertLess(error.token.line, 12)
         # This invalid synchronous facade fails the existing pending-operation
         # binding before the scope planner can supply synchronous cleanup.

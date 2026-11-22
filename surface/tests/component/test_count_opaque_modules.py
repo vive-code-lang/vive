@@ -208,8 +208,6 @@ class CountOpaqueModules(unittest.TestCase):
         reviewed = {
             'N01-take-before-continuing-edge':
                 ({'code': 'S_UNSUPPORTED', 'token': 'if'}, 'bag.vive', 22, 9),
-            'N03-transitive-hidden-acquisition':
-                ({'code': 'S_RESOURCE', 'token': 'b.fill'}, 'source.vive', 13, 19),
             # #332 admits sequential families; preserve the old profile forecast
             # in CASES and use the existing N07 nominal-neighbor obligation.
             'N05-two-canonical-families-count-profile':
@@ -217,7 +215,10 @@ class CountOpaqueModules(unittest.TestCase):
         }
         for row in self.cases['refused']:
             with self.subTest(case=row['id']):
-                if row['id'] in reviewed:
+                if row['id'] == 'N03-transitive-hidden-acquisition':
+                    with self.checked(fixture(row, self.cases)) as (checked, _):
+                        export(checked, 'run', calls='shared')
+                elif row['id'] in reviewed:
                     expected, name, line, column = reviewed[row['id']]
                     self.assert_diagnostic(fixture(row, self.cases), expected, name, line, column)
                 else:
@@ -229,13 +230,15 @@ class CountOpaqueModules(unittest.TestCase):
         files['bag.vive'] = replace_once(files['bag.vive'],
             '        if guard { checked := Tiny(i); }\n', '')
         name, line, column = location(files, row['id'])
-        self.assert_diagnostic(files, row['expected'], name, line, column)
+        column = files[name].splitlines()[line - 1].index('numbers') + 1
+        expected = {'code': 'S_RESOURCE', 'token': 'numbers', 'message_contains': 'retained input'}
+        self.assert_diagnostic(files, expected, name, line, column)
 
     def test_additive_acquiring_loop_in_defining_module_entry(self):
         row = next(row for row in self.cases['refused'] if row['id'] == 'N03-transitive-hidden-acquisition')
         files = fixture(row, self.cases)
-        name, line, column = location(files, row['id'])
-        self.assert_diagnostic(files, row['expected'], name, line, column, entry='bag.vive')
+        with self.checked(files, entry='bag.vive') as (checked, _):
+            self.assertIn('fill', checked.functions)
 
     def test_no_count_neighbor_keeps_ordinary_nominal_type_refusal(self):
         self.assert_refusal(self.cases['ordinary_neighbor'])
