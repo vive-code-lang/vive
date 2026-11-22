@@ -2,3 +2,7 @@
 name = "std"
 version = "1"
 sources = []
+
+[[module]]
+name = "std.map"
+surface = ["map.vive"]

@@ -116,9 +116,14 @@ def resolve(root, requested):
             if "revision" in item and revision(pkg) != item["revision"]:
                 raise ValueError(f"{pkg.identity} does not match the pinned Git revision {item['revision']}")
             parent.dependencies.append(pkg)
-    if standard_modules:
+    if STDLIB in by_path and by_path[STDLIB] is not first:
         std = by_path[STDLIB]
+        logical = {m["name"].removeprefix("std."): m for m in std.modules}
+        std.modules = []
         for name in sorted(standard_modules):
+            if name in logical:
+                std.modules.append(logical[name])
+                continue
             if not name.isidentifier() or not (STDLIB.parent / (name + ".vive")).is_file():
                 raise ValueError(f"unknown standard module {name!r}")
             std.sources.append(name + ".vive")

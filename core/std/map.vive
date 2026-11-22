@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module std.map;
+import "owned_hash_map.vive";
+import "utf8.vive";
+
+pub type Map<K,V> = HashMap<K,V>;
+
+pub fn init<K,V>(reserve:word) -> map:Map<K,V> {
+  invoke map_init(map,reserve)?;
+}
+
+pub fn len<K,V>(map:ref<Map<K,V>>) -> count:word {
+  invoke map_len(map,count)?;
+}
+
+pub fn insert<K,V>(edit map:Map<K,V>, take key:K, take value:V)
+    -> inserted:word ! key,value {
+  invoke map_insert(map,key,value,inserted)?;
+}
+
+pub fn put<K,V>(edit map:Map<K,V>, take key:K, take value:V) ! key,value {
+  invoke map_put(map,key,value)?;
+}
+
+pub fn borrow_get<K,V>(map:ref<Map<K,V>>, query:ref<K>) -> value:ref<V>@map {
+  invoke map_get(map,query,value)?;
+}
+
+pub fn get<K,V>(map:ref<Map<K,V>>, query:ref<K>) -> value:V {
+  invoke borrow_get(map,query,found)?;
+  dup(value,found);
+}
+
+pub fn take_key<K,V>(edit map:Map<K,V>, query:ref<K>) -> value:V {
+  invoke map_remove_ref(map,query,value)?;
+}
+
+pub fn next<K,V>(map:ref<Map<K,V>>, edit cursor:word)
+    -> key:ref<K>@map, value:ref<V>@map {
+  invoke map_scan_next(map,cursor,key,value)?;
+}
+
+pub fn disjoint<K,V>(take map:Map<K,V>, queries:slice<K>)
+    -> held:MapDisjoint<K,V>, values:slots<V> ! map {
+  invoke map_get_disjoint_mut(map,queries,held,values)?;
+}
+
+pub fn restore<K,V>(take held:MapDisjoint<K,V>, take values:slots<V>)
+    -> map:Map<K,V> ! held,values {
+  invoke map_disjoint_close(held,values,map)?;
+}
+
+// Copy the key only on write. Failure keeps the caller's value.
+pub fn put_bytes<V>(edit map:Map<PackedBytes,V>, key:bytes, take value:V) ! value {
+  size = key.len;
+  invoke packed_from(key,0,size,owned)?;
+  invoke map_put(map,owned,value) else refused;
+  return;
+refused:
+  drop(owned);
+  fail;
+}
+
+pub fn put_text<V>(edit map:Map<PackedBytes,V>, key:bytes, take value:V) ! value {
+  invoke utf8_validate(key,valid,error)?;
+  invoke put_bytes(map,key,value)?;
+}
+
+// The query can be released as soon as the call returns.
+pub fn borrow_bytes<V>(map:ref<Map<PackedBytes,V>>, query:bytes) -> value:ref<V>@map {
+  invoke map_get_bytes(map,query,value)?;
+}
+
+pub fn borrow_text<V>(map:ref<Map<PackedBytes,V>>, query:ref<Utf8String>)
+    -> value:ref<V>@map {
+  invoke utf8_string_as_bytes(query,bytes)?;
+  invoke borrow_bytes(map,bytes,value)?;
+}
+
+pub fn take_bytes<V>(edit map:Map<PackedBytes,V>, query:bytes) -> value:V {
+  invoke map_remove_bytes(map,query,value)?;
+}

@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module index;
+import std.map as table;
+
+pub record Row { data:owner; }
+
+pub fn run(val x:word) -> result:word {
+  let map:table.Map<PackedBytes,Row>, data:owner, row:Row;
+  invoke table.init(0,map)?;
+  owner.from(data,x) else empty;
+  row = Row(move data);
+  invoke table.put_text(map,"\xff",row) -> unexpected, retained;
+retained:
+  invoke table.put_text(map,"café",row) else invalid;
+  invoke utf8_string_from_bytes("café",query) else empty;
+  view = &map;
+  invoke table.borrow_text(view,query,found) else missing;
+  drop(query);
+  payload = &found.data;
+  ref.load(result,payload,0) else empty;
+  drop(map);
+  return;
+missing:
+  drop(query);
+  goto empty;
+invalid:
+  drop(row);
+empty:
+  drop(map);
+  fail;
+unexpected:
+  drop(map);
+  fail;
+}

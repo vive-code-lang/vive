@@ -46,6 +46,20 @@ surface=["consumer.vive"]
     def run(*args):
         return json.loads(subprocess.check_output(command(*args)))
 
+    index = work / 'index'
+    index.mkdir()
+    shutil.copy(HERE / 'std_map.vive', index / 'index.vive')
+    (index / 'vive.toml').write_text('''[package]
+name="index"
+version="1"
+[dependencies]
+std={modules=["map"]}
+[[module]]
+name="index"
+surface=["index.vive"]
+''')
+    assert run('run', index, '--entry', 'index.run', '--inputs', '83') == {'status':'ok','result':83}
+
     mixed = work / 'mixed'
     mixed.mkdir()
     source = mixed / 'mixed.vive'
