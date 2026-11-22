@@ -75,11 +75,37 @@ class PrivateCallGraph(unittest.TestCase):
                     result = self.check(path)
                     self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
 
-    def test_independent_refusal_sources_remain_refused(self):
+    def test_physical_input_grounds_mutual_recursion(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'countdown.vive'
+            path.write_text('''private fn lower(edit n)
+  if n
+    n -%= 1
+    again(edit n)?
+
+private fn again(edit n)
+  lower(edit n)?
+
+proc run in val n:word result?:word ok = result err =
+  locals value:word
+  set value n
+  call lower value -> done done
+done:
+  set result value
+  return ok
+end
+''')
+            result = subprocess.check_output([ROOT/'core/.lake/build/bin/vive', 'run', path, 'run', '37'])
+            self.assertEqual(json.loads(result), {'status': 'ok', 'result': 0})
+
+    def test_recursive_components_still_require_exact_input_types(self):
         packet = json.loads((PACKET/'REFUSALS.json').read_text())
         for row in packet['cases']:
             with self.subTest(case=row['id']):
                 result = self.check(PACKET/row['source'])
+                if row['id'] in {'self-cycle','mutual-cycle'}:
+                    self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+                    continue
                 self.assertNotEqual(result.returncode, 0, result.stdout+result.stderr)
                 if row.get('code'):
                     self.assertIn(row['code'], result.stdout+result.stderr)

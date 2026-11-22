@@ -206,7 +206,6 @@ private def graph (path source : String) (hs : Array Header)
     (byName : Std.HashMap String Nat) (byLine : Std.HashMap Nat Nat) :
     Except String (Std.HashSet Nat) := do
   let mut helper : Option Nat := none
-  let mut outgoing : Array (Array Nat) := Array.replicate hs.size #[]
   let mut adjacent : Array (Array Nat) := Array.replicate hs.size #[]
   for (text,index) in (source.splitOn "\n").zipIdx do
     let words := Source.tokens text
@@ -219,7 +218,6 @@ private def graph (path source : String) (hs : Array Header)
     for i in [:tokens.size-1] do
       let some callee := byName[Frame.symbolText tokens[i]!]? | continue
       if tokens[i+1]!.text == "(" || (i == 1 && tokens[0]!.text == "call") then
-        outgoing := outgoing.modify caller (·.push callee)
         adjacent := adjacent.modify caller (·.push callee)
         adjacent := adjacent.modify callee (·.push caller)
   let mut active : Std.HashSet Nat := {}
@@ -236,26 +234,6 @@ private def graph (path source : String) (hs : Array Header)
       unless active.contains next do
         active := active.insert next
         reachable := reachable.push next
-  -- Finite adjacency worklists visit each node/edge a constant number of times.
-  -- Their bounds are source declarations/call occurrences, not a new hard cap.
-  let mut degree : Array Nat := Array.replicate hs.size 0
-  for caller in reachable do
-    for callee in outgoing[caller]! do
-      degree := degree.modify callee (·+1)
-  let mut queue : Array Nat := #[]
-  for i in reachable do
-    if degree[i]! == 0 then queue := queue.push i
-  pos := 0
-  while pos < queue.size do
-    let caller := queue[pos]!
-    pos := pos+1
-    for callee in outgoing[caller]! do
-      degree := degree.modify callee (·-1)
-      if degree[callee]! == 0 then queue := queue.push callee
-  unless queue.size == active.size do
-    for i in [:hs.size] do
-      if active.contains i && degree[i]! != 0 then
-        failAt path hs[i]!.name.toSite "S_UNSUPPORTED" "inferred private call graphs must be acyclic"
   return active
 
 private def directCall (path : String) (tokens : Array Token) : Except String (Token × Array Token) := do
@@ -355,7 +333,7 @@ private def constraints (path source : String) (hs : Array Header) (names : Std.
 /-- Infer only missing private monomorphic word input types. The returned map is
     per original header line and contains only named entries, never a default.
     Apply it to both header passes; leave body defaults and source bytes intact.
-    Local acyclic direct helper calls unify exact formal cells; explicit typed
+    Local direct helper calls unify exact formal cells; explicit typed
     headers and physical callers supply grounds. Bodies never choose defaults.
     Imports/foreign declarations, inline bodies, nested/compound operations and
     parenthesized control heads require explicit private types in this profile. -/
