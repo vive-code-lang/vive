@@ -44,6 +44,15 @@ pub into_len(edit iter:IntoIter)->Result[Count,Refused] = deque_into_len[word];
 pub release_into(take iter:IntoIter)->Result[Done,Done] = deque_into_discard[word];
 pub release(take deq:Deque)->Result[Done,Done] = deque_drop[word];
 
+pub resource Iter;
+
+pub iter(view deq:Deque)->Result[Iter,Refused] = deque_iter[word];
+pub range(view deq:Deque,start:Count,stop:Count)->Result[Iter,Refused] = deque_range[word];
+
+pub iter_len(view deq:Deque,edit iter:Iter)->Result[Count,Refused] = deque_iter_len[word];
+pub iter_next(view deq:Deque,edit iter:Iter)->Result[Value,Empty] = deque_iter_next[word];
+pub iter_next_back(view deq:Deque,edit iter:Iter)->Result[Value,Empty] = deque_iter_next_back[word];
+
 resource DequeWord;
 deque_word(view deq:Deque,index:Count)->Result[DequeWord,Empty] = deque_get[word];
 
