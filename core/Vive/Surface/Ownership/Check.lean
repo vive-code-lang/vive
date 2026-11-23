@@ -19,6 +19,9 @@ private structure Walk where
   residentAcquire : Option (Prod Nat Nat) := none
   residents : List ResidentSite := []
   enclosingOwners : List Duty := []
+  /-- The one certified iterator argument that may flow through an operation
+      call without the ordinary resident-name rejection. -/
+  residentExempt : Option (Nat × Nat) := none
   deriving Inhabited
 
 @[noinline] private def expectedWalk (c : Walk) (expected : List Duty) : Walk :=
@@ -125,10 +128,79 @@ private def closure (incoming : Std.HashMap String (Array String)) (seeds : Std.
       if !marked.contains caller then marked := marked.insert caller; pending := caller :: pending
   return marked
 
+mutual
+/-- A registered resident operation consumes its certified iterator through the
+    ambient lexical resident site. Both arguments resolve through their checked
+    origin certificates, never their spelling. The parent stays an ordinary live
+    duty, neither argument transfers custody, and the call records a
+    ResidentCallSite for the anchored lowering. -/
+private partial def checkResidentOperation (c : Walk) (ls : Locals) (live : List Duty)
+    (t : Token) (args : Array Expr) (e : Expr) : Check (Option (List Duty)) := do
+  let types := c.model.types
+  let some op := types.residentOperations[t.text]? | return none
+  let some checked := c.checked
+    | problem c t.toSite "resident operation requires checked Source metadata" "S_UNSUPPORTED"
+  let some call := checked.exprs[e.site.key]?
+    | problem c t.toSite "resident operation call metadata is absent" "S_UNSUPPORTED"
+  let some sig := types.signatures[t.text]?
+    | problem c t.toSite "resident operation signature is absent"
+  unless call.call == some (.procedure t.text) && call.type == sig.result do
+    problem c t.toSite "resident operation metadata differs"
+  unless args.size == sig.params.size && args.size == 2 do
+    problem c t.toSite "resident operations require exactly one parent and one iterator"
+  let some parentArg := args[op.parentInput]?
+    | problem c t.toSite "resident operation parent argument is missing"
+  let some iterArg := args[op.residentInput]?
+    | problem c t.toSite "resident operation iterator argument is missing"
+  let .name parentName := parentArg
+    | problem c parentArg.site "resident operation parent must name its binding"
+  let .name iterName := iterArg
+    | problem c iterArg.site "resident operation iterator must name its binding"
+  let some parentOrigin := checked.origins[parentArg.site.key]?
+    | problem c parentArg.site "resident operation parent lacks its origin certificate" "S_UNSUPPORTED"
+  let some iterOrigin := checked.origins[iterArg.site.key]?
+    | problem c iterArg.site "resident operation iterator lacks its origin certificate" "S_UNSUPPORTED"
+  let some parentBinding := ls[parentName.text]?
+    | problem c parentArg.site "resident operation parent is unavailable"
+  let some iterBinding := ls[iterName.text]?
+    | problem c iterArg.site "resident operation iterator is unavailable"
+  unless parentBinding.token.toSite.key == parentOrigin.toSite.key do
+    problem c parentArg.site "resident operation parent must resolve through its origin"
+  unless iterBinding.token.toSite.key == iterOrigin.toSite.key do
+    problem c iterArg.site "resident operation iterator must resolve through its origin"
+  let some site := c.residents.find? (·.binder == iterOrigin.toSite.key)
+    | problem c iterArg.site "resident operation requires an active resident iterator"
+  let some registered := types.residents[op.role]?
+    | problem c t.toSite "resident operation role is unregistered"
+  unless site.role == op.role do
+    problem c iterArg.site "resident operation role differs from its iterator"
+  unless site.parent == parentOrigin.toSite.key do
+    problem c parentArg.site "resident operation parent differs from the iterator's resident"
+  unless iterBinding.type.spelling == op.role do
+    problem c iterArg.site "resident operation iterator type differs from its role"
+  let some parent := live.find? (fun d => d.identity == .inl site.parent)
+    | problem c parentArg.site "resident operation parent is unavailable"
+  unless parent.ty == registered.parent do
+    problem c parentArg.site "resident operation parent type differs from its role"
+  -- Membership in the role's registered producers, never a single-producer
+  -- spelling assumption: several producers may share one anchored role.
+  unless types.residentProducers[t.text]? == some op.role do
+    problem c t.toSite "resident operation is not a registered producer of its role"
+  -- Arguments evaluate in authored order. Only the certified iterator escapes
+  -- the ordinary resident-name rejection; its custody stays lexical.
+  let mut after := live
+  for (a,i) in args.zipIdx do
+    after ← eval {c with residentExempt := if i == op.residentInput then some iterArg.site.key else none} ls after a
+  if after.any (fun d => !d.retained && c.model.pending d.ty) && !c.terminals.contains t.text then
+    problem c t.toSite "only the checked terminal may be called while this duty is pending"
+  modify fun p => {p with residentCalls := p.residentCalls.insert e.site.key ⟨t.text,site⟩}
+  return some after
+
 private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) : Check (List Duty) := do
   match e with
   | .name t =>
     if let some v := ls[t.text]? then
+      if c.residentExempt == some t.toSite.key then return live
       if c.model.types.residents.contains v.type.spelling then
         problem c t.toSite "a resident may only be used by its lexical value projection"
       if c.model.linear v.type then
@@ -198,6 +270,9 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
     propagateExit c t.toSite after
     return after
   | .call t args =>
+    -- Registered resident operations bind before the ordinary owner-transfer
+    -- path; their iterator is not an ordinary value.
+    if let some after ← checkResidentOperation c ls live t args e then return after
     if c.model.types.residentProducers.contains t.text && c.residentAcquire != some t.toSite.key then
       problem c t.toSite "a resident producer requires a direct lexical match"
     let resolution := c.checked.bind fun f => f.exprs[e.site.key]?.bind (·.call)
@@ -249,6 +324,7 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
     unless live.isEmpty do problem c t.toSite "scalar task scope cannot retain a live owner"
     return live
   | _ => return live
+end
 
 private def join (c : Walk) (s : Site) (flows : Array (Option (List Duty))) : Check (Option (List Duty)) := do
   let continuing := flows.filterMap id
