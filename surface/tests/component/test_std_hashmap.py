@@ -233,12 +233,14 @@ class StandardHashmap(unittest.TestCase):
         with self.assertRaises(Diagnostic) as caught:
             export(module, 'is_empty')
         self.assertEqual(caught.exception.code, 'S_ENTRY')
-        cases = json.loads((MEMBERSHIP/'CASES.json').read_text())
+        historical = json.loads((MEMBERSHIP/'CASES.json').read_text())
+        fibonacci = json.loads((MEMBERSHIP/'FIBONACCI-CASES.json').read_text())
+        cases = historical + fibonacci
         arguments = [','.join(map(str, case['inputs']))+'/'+str(case['deny_allocation']) for case in cases]
         reference = ROOT/'surface/tests/collections/vector/Reference.lean'
         expected = [{'status':'returned', 'words':case['words'], 'allocation_attempts':attempt,
                      'elements_held':0, 'fault':None}
-                    for case, attempt in zip(cases, (1,1,1,1,1,2))]
+                    for case, attempt in zip(cases, (1,1,1,1,1,2) + (1,)*len(fibonacci), strict=True)]
         with tempfile.TemporaryDirectory(dir=self.directory) as temporary:
             root = Path(temporary)
             (root/'std').mkdir()
@@ -442,6 +444,34 @@ class StandardHashmap(unittest.TestCase):
                     self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
                     self.assertEqual([json.loads(row) for row in result.stdout.splitlines()], rows)
 
+
+    def test_current_collision_cases_reach_a_wrapped_probe_chain(self):
+        entries = {row['id']: row['inputs'] for row in json.loads((ENTRIES/'CASES.json').read_text())}
+        home_remove = entries['fibonacci-wrap-home-remove']
+        first, second, third = (home_remove[i] for i in (1, 3, 5))
+        displaced = entries['fibonacci-wrap-displaced-remove']
+        upserted = entries['fibonacci-wrap-upsert-in-place']
+        membership, = json.loads((MEMBERSHIP/'FIBONACCI-CASES.json').read_text())
+        self.assertEqual((displaced[1], displaced[3], displaced[5]), (first, second, third))
+        self.assertEqual((upserted[1], upserted[3]), (first, second))
+        self.assertEqual((membership['inputs'][4], membership['inputs'][1]), (first, second))
+        with tempfile.TemporaryDirectory(dir=self.directory) as temporary:
+            fixture = Path(temporary)/'std'
+            shutil.copytree(CORE.parent, fixture)
+            probe = fixture/CORE.name
+            probe.write_text(CORE.read_text() + '\n' + (ENTRIES/'placement.vive').read_text())
+            self.core_admits(probe)
+            reference = ROOT/'surface/tests/collections/vector/Reference.lean'
+            result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
+                'env', 'lean', '--run', reference, probe, f'{first},{second},{third}/-1', '12,17,27/-1'],
+                capture_output=True, text=True, timeout=120)
+            self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+            placed, historical = map(json.loads, result.stdout.splitlines())
+            self.assertEqual(placed, {
+                'status':'returned', 'words':[first,7,second,7,third,7],
+                'allocation_attempts':1, 'elements_held':0, 'fault':None,
+            })
+            self.assertEqual((historical['status'], historical['words']), ('trap', []))
 
     def test_take_mode_owner_with_a_reference_scalar_is_refused(self):
         # The adapter profile requires an edit owner: a take-mode owner whose

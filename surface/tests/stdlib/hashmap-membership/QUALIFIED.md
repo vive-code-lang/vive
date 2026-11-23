@@ -61,3 +61,9 @@ entry-procedure packet's new rows (`fibonacci-wrap-home-remove`,
 [../hashmap-remove-entry/CASES.json](../hashmap-remove-entry/CASES.json)),
 which use keys 8, 16 and 21 sharing home bucket 7 under the Fibonacci
 placement.
+
+The [Fibonacci case](FIBONACCI-CASES.json) inserts keys 8 and 16 in that
+order, then checks both hits and an absent key. The independent result is
+`[0, 2, 1, 0]` with one initial allocation attempt. The
+[current-provider probe](../hashmap-remove-entry/QUALIFIED.md#placement-correction-2026-11-23)
+verifies their wrap before the public facade's inline and shared replays.

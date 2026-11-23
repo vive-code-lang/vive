@@ -59,3 +59,19 @@ Placement was verified by computing the product home for each key and by the
 core IR of `hm_word_home` (`mulHi` over `mask + 1`); the Reference and both
 call-mode exports admit and match every frozen row, historical and new, at
 the working revision with nine histories.
+
+The [placement probe](placement.vive) observes the actual production
+provider's slots and cached-hash homes in a scratch copy of its declaring
+module. The added regression ties its inputs to the published entry,
+upsert and [wrapped membership](../hashmap-membership/FIBONACCI-CASES.json)
+histories. It requires the live key and home pairs `(8,7)`, `(16,7)` and
+`(21,7)` at slots 7, 0 and 1. The old keys 12, 17 and 27 must fail the same
+wrap witness. The probe reads a private implementation detail only in the
+test. Public map iteration order stays unspecified.
+
+`python3 -m unittest -v surface.tests.component.test_std_hashmap` exited 0
+at compiler/provider revision `ee243a230` with Lean 4.19.0. All 11 component
+checks passed, including the physical-slot probe and the entry and membership
+replays through both call modes.
+The collision, entry and membership checks also exited 0 after rebuilding at
+`90110e920` with `-k collision -k entry_procedures -k membership`.

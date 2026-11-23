@@ -1,0 +1,3 @@
+[
+  {"id":"fibonacci-wrapped-membership","inputs":[1,16,1,40,8,40],"deny_allocation":-1,"words":[0,2,1,0]}
+]
