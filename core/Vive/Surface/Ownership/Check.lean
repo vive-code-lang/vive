@@ -183,8 +183,10 @@ private partial def checkResidentOperation (c : Walk) (ls : Locals) (live : List
   unless parent.ty == registered.parent do
     problem c parentArg.site "resident operation parent type differs from its role"
   -- Membership in the role's registered producers, never a single-producer
-  -- spelling assumption: several producers may share one anchored role.
-  unless types.residentProducers[t.text]? == some op.role do
+  -- spelling assumption: several producers may share one anchored role. The
+  -- member is the active resident's issuing acquisition, never the operation
+  -- being called.
+  unless types.residentProducers[site.producer]? == some op.role do
     problem c t.toSite "resident operation is not a registered producer of its role"
   -- Arguments evaluate in authored order. Only the certified iterator escapes
   -- the ordinary resident-name rejection; its custody stays lexical.

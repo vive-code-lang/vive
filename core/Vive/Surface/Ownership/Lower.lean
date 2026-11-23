@@ -51,6 +51,13 @@ private def callFrame (s : Site) (p : Provider.CallPlan) (values : Array String)
         moveTo s dst src
         homes := homes.push dst
       else homes := homes.push src
+    else if p.resident.any (fun r => r.output == i) then
+      -- An anchored resident position names its exact issuing parent view;
+      -- word residents stay plain ref<word> slots.
+      let r := p.resident.get!
+      if (← read).types.residents[r.role]?.any (·.kind == .anchored) && r.reference < homes.size then
+        homes := homes.push (← vacant (f.ty.spelling ++ "@" ++ homes[r.reference]!))
+      else homes := homes.push (← vacant f.ty.spelling)
     else homes := homes.push (← vacant f.ty.spelling)
   if wordViews.isEmpty && copied.isNone then
     emitInvocation s p.callee homes.toList (.branch yes no)
@@ -232,7 +239,7 @@ private def transferArgs (sym : String) (values : Array Value) : Emit Unit := do
 private def materialized? (p : Provider.CallPlan) (formal : Provider.Formal) (index : Nat)
     (success : Bool) : Bool :=
   (!formal.entry && formal.ty == .word && (if success then formal.ok else formal.err)) ||
-    p.anchored.bind (·.copiedWord) == some index
+    (success && p.anchored.bind (·.copiedWord) == some index)
 
 /-- Two resident certificates name the same lexical fact. -/
 private def sameResident (a b : ResidentSite) : Bool :=

@@ -207,10 +207,15 @@ private def bindSignature (c : Catalog) (env : TypeEnv) (owners : Owners) (d : D
     else .words ok.size err.size
   bindCall c name types args shape
 
-/-- Establish private raw roles separately, never through ordinary ownerType. -/
+/-- Establish raw resident roles separately, never through ordinary ownerType.
+    Private word roles and public or private anchored roles both register here
+    through their checked acquisitions; ordinary public resources stay outside. -/
 private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedModule))
     (env : TypeEnv) (decls : Std.HashMap String Decl) : Except String (Prod TypeEnv Plans) := do
-  let candidates := sources.flatMap fun (_,m) => m.declarations.filter (Resident.candidateRole m.declarations)
+  -- candidateAnchoredRole is a superset of candidateRole: it drops only the
+  -- private-role and private-producer requirements. Collecting it admits the
+  -- public anchored roles whose acquisition Resolve/Contracts already gated.
+  let candidates := sources.flatMap fun (_,m) => m.declarations.filter (Resident.candidateAnchoredRole m.declarations)
   if candidates.isEmpty then return (env,{})
   let ordinary := {env with resources := env.resources.filter (fun _ finalizer => finalizer.isSome)}
   let owners <- (resourceTypes c ordinary decls).mapError fun why =>
@@ -226,9 +231,6 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
         if good != role.name.text then continue
         let fail := fun (why : String) => failAt (α := Unit) path d.name.toSite "S_LIBRARY" why
         let diagnostic := fun why => s!"{path}:{d.name.line}:{d.name.column}: S_LIBRARY: {why}"
-        unless !d.isPublic && !env.isScalar (.named good) && (fn.body matches .provider ..) &&
-            fn.typeParameters.isEmpty && fn.effects.isNone && sig.params.size == fn.params.size do
-          fail "resident producers require one private explicit provider prototype"
         let #[((_,parent),sourceIndex)] := sig.params.zipIdx.filter (fun ((_,ty),_) => env.isResource ty)
           | failAt path d.name.toSite "S_LIBRARY" "resident producer requires one ordinary Source parent"
         unless (env.resources[parent.spelling]?).any Option.isSome && sig.modes[sourceIndex]? == some .view do
@@ -238,23 +240,33 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
             unless env.isScalar ty && sig.modes[i]? == some .value do fail "resident extras require scalar values"
         let carrier <- (physical env owners parent).mapError diagnostic
         let _ <- (ownerType c carrier).mapError diagnostic
-        let anchored := match anchoredCarrier c carrier (.named good []) with
+        -- Probe the producer's checked output formal: the acquisition targets a
+        -- generic Core producer, so the Source role name carries no type
+        -- arguments while the selected Core procedure returns the instantiated
+        -- anchored nominal (for example DequeIter<word> for the Source role
+        -- Iter). anchoredCarrier substitutes the nominal's parameters at the
+        -- parent carrier. A failed selection falls through to the word path,
+        -- which surfaces the same selection diagnostic.
+        let (targetName,args) <- (target d fn.body).mapError diagnostic
+        let (callee,procedure) <- (c.select targetName args).mapError diagnostic
+        let fs := procedure.formals.toArray
+        let #[(item,itemAt)] := fs.zipIdx.filter (fun (f,_) => !f.entry)
+          | failAt path d.name.toSite "S_LIBRARY" "resident producer requires one fresh output"
+        let anchored := match anchoredCarrier c carrier item.ty with
           | .ok _ => true | .error _ => false
+        -- Only a checked anchored carrier registers a role. A public role
+        -- without one stays an unregistered public raw role and keeps its
+        -- ordinary refusal below; a private role falls through to the
+        -- word-resident path.
         if anchored then
-          let _ <- (anchoredCarrier c carrier (.named good [])).mapError diagnostic
-          let (targetName,args) <- (target d fn.body).mapError diagnostic
-          let (callee,procedure) <- (c.select targetName args).mapError diagnostic
+          let _ <- (anchoredCarrier c carrier item.ty).mapError diagnostic
           unless procedure.requirements.isEmpty do fail "anchored producers require no protocol authority"
-          let fs := procedure.formals.toArray
           unless fs.all (fun f => !f.entry || (f.ok && f.err && !hasLoan f)) do
             fail "anchored producer inputs must be retained and loan-free on both exits"
           let #[(reference,referenceAt)] := fs.zipIdx.filter (fun (f,_) => f.entry && f.ty == .ref carrier)
             | failAt path d.name.toSite "S_LIBRARY" "anchored producers require one exact incoming parent reference"
-          let #[(item,itemAt)] := fs.zipIdx.filter (fun (f,_) => !f.entry)
-            | failAt path d.name.toSite "S_LIBRARY" "anchored producers require one fresh output"
-          let .named outName _ := item.ty
-            | failAt path d.name.toSite "S_LIBRARY" "anchored producers require one anchored nominal output"
-          unless outName == good do fail "anchored producers must output the declared role nominal"
+          -- The registration key stays the Source role name; the carrier
+          -- records the Core nominal's exact instantiated spelling.
           unless item.ok && !item.err && item.loanFrom == some reference.name &&
               item.loanFromAny?.isNone && item.pairedFrom?.isNone do
             fail "anchored outputs require one fresh success-only nominal loaned by the parent"
@@ -272,14 +284,15 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
           let referenceInfo := ResidentPlan.mk good sourceIndex referenceAt itemAt
           plans := plans.insert d.name.text {callee,formals := fs,inputs := mapping,ownerViews := #[referenceAt],wordViews := #[],resident := some referenceInfo,ok := {outputs := #[itemAt]},err := {singleton := some refused}}
           continue
-        let (targetName,args) <- (target d fn.body).mapError diagnostic
-        let (callee,procedure) <- (c.select targetName args).mapError diagnostic
+        -- A public role whose acquisition is not an anchored carrier never
+        -- registers; keep the ordinary public raw-role refusal at the role.
+        if role.isPublic then continue
+        unless !d.isPublic && !env.isScalar (.named good) && (fn.body matches .provider ..) &&
+            fn.typeParameters.isEmpty && fn.effects.isNone && sig.params.size == fn.params.size do
+          fail "resident producers require one private explicit provider prototype"
         unless procedure.requirements.isEmpty do fail "resident producer requires no protocol authority"
-        let fs := procedure.formals.toArray
         let #[(reference,referenceAt)] := fs.zipIdx.filter (fun (f,_) => f.entry && f.ty == .ref carrier)
           | failAt path d.name.toSite "S_LIBRARY" "resident producer requires one exact incoming reference"
-        let #[(item,itemAt)] := fs.zipIdx.filter (fun (f,_) => !f.entry)
-          | failAt path d.name.toSite "S_LIBRARY" "resident producer requires one fresh output"
         unless item.ty == .ref .word && item.ok && !item.err && item.loanFrom == some reference.name &&
             item.loanFromAny?.isNone && item.pairedFrom?.isNone do
           fail "resident output requires one fresh success-only ref<word> of the exact parent"
@@ -306,6 +319,10 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
         let referenceInfo := ResidentPlan.mk good sourceIndex referenceAt itemAt
         plans := plans.insert d.name.text {callee,formals := fs,inputs := mapping,ownerViews := #[referenceAt],wordViews,resident := some referenceInfo,ok := {outputs := #[itemAt]},err := {singleton := some refused}}
     unless types.residents.contains role.name.text do
+      -- A public role that never registered keeps the ordinary public raw-role
+      -- refusal; a private candidate lacks its checked producer entirely.
+      if role.isPublic then
+        failAt sources[0]!.1 role.name.toSite "S_OPERATION" "view and duty declarations must be private"
       failAt sources[0]!.1 role.name.toSite "S_LIBRARY" "resident role lacks a checked producer"
   -- Anchored operations bind after every acquisition: one view of the parent
   -- plus one edit of the resident transports exactly one fresh value out.
@@ -322,8 +339,10 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
       if roleNames.isEmpty then continue
       let fail := fun (why : String) => failAt (α := Unit) path d.name.toSite "S_LIBRARY" why
       let diagnostic := fun why => s!"{path}:{d.name.line}:{d.name.column}: S_LIBRARY: {why}"
-      unless !d.isPublic && fn.typeParameters.isEmpty && fn.effects.isNone do
-        fail "anchored operations require one private explicit provider target"
+      -- Publicity is gated by Resolve/Contracts like every other provider
+      -- prototype over a resource; the anchored shape itself stays required.
+      unless fn.typeParameters.isEmpty && fn.effects.isNone do
+        fail "anchored operations require one explicit provider target"
       let #[roleName] := roleNames
         | failAt path d.name.toSite "S_LIBRARY" "anchored operations require exactly one anchored resident input"
       unless sig.params.size == 2 do
@@ -345,8 +364,11 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
       let fs := procedure.formals.toArray
       let #[(reference,referenceAt)] := fs.zipIdx.filter (fun (f,_) => f.entry && f.ty == .ref carrier)
         | failAt path d.name.toSite "S_LIBRARY" "anchored operations require one exact incoming parent reference"
+      -- The Core formal names the registered carrier nominal (for example
+      -- DequeIter), not the Source role spelling (Iter).
+      let carrierName := (role.carrier.splitOn "<").head!
       let #[(held,heldAt)] := fs.zipIdx.filter (fun (f,_) => f.entry &&
-          (match f.ty with | .named n _ => n == roleName | _ => false))
+          (match f.ty with | .named n _ => n == carrierName | _ => false))
         | failAt path d.name.toSite "S_LIBRARY" "anchored operations require one exact incoming resident"
       unless fs.all (fun f => !f.entry || (f.ok && f.err)) do
         fail "anchored operation inputs must be retained on both exits"
@@ -363,7 +385,9 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
         else if item.ty == .ref .word then do
           unless item.loanFrom == some reference.name && item.loanFromAny?.isNone && item.pairedFrom?.isNone do
             fail "anchored ref<word> outputs must depend only on the parent reference"
-          pure none
+          -- The parent-loaned element reference materializes its copied word
+          -- and closes before any Source continuation.
+          pure (some itemAt)
         else failAt path d.name.toSite "S_LIBRARY" "anchored operations require a loan-free word or a parent-loaned ref<word> output"
       let .result okPayload badPayload := sig.result
         | failAt path d.name.toSite "S_LIBRARY" "anchored operations require a Result outcome"
