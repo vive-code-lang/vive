@@ -40,6 +40,8 @@ class StandardVector(unittest.TestCase):
             'pub swap(edit vec:Vector,i:Count,j:Count)->Result[Done,Refused] = vector_swap[word];\n',
             'pub clear(edit vec:Vector)->Result[Done,Refused] = vector_clear[word];\n',
             'pub truncate(edit vec:Vector,length:Count)->Result[Done,Refused] = vector_truncate[word];\n',
+            'pub dedup(edit vec:Vector)->Result[Done,Refused] = vector_dedup[word];\n',
+            'pub resize(edit vec:Vector,target:Count,value:Value)->Result[Done,Refused] = vector_resize_words;\n',
             '\npub replace(edit vec:Vector,index:Count,item:Value)->Result[Value,Empty] = vector_replace_word;\n',
         ]
         production = LIBRARY.read_text()
@@ -55,7 +57,7 @@ class StandardVector(unittest.TestCase):
             provider = self.provider(ROOT / 'core/std/vector_transfer.vive', Path(temporary))
             api = load(LIBRARY, provider).api()
             self.assertEqual(set(api['functions']), {'init', 'push', 'pop', 'release',
-                'reserve', 'reserve_exact', 'shrink_to', 'shrink_to_fit', 'split_off', 'append', 'len', 'capacity', 'get', 'find', 'insert', 'remove', 'swap_remove', 'swap', 'clear', 'truncate', 'replace', 'contains', 'is_empty'})
+                'reserve', 'reserve_exact', 'shrink_to', 'shrink_to_fit', 'split_off', 'append', 'len', 'capacity', 'get', 'find', 'insert', 'remove', 'swap_remove', 'swap', 'clear', 'truncate', 'dedup', 'resize', 'replace', 'contains', 'is_empty'})
             for name in ('Count', 'Value'):
                 self.assertEqual(api['domains']['std.vector.' + name], [0, '18446744073709551615'])
             self.assertEqual(api['functions']['append']['access'], {'vec': 'edit', 'donor': 'edit'})
