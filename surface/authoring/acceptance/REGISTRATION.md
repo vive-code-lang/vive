@@ -56,6 +56,24 @@ Separate shared library implementation costs and API exposure consistently.
 Adapters may expose a contract, not precompute one treatment's task. Do not hide
 source/setup in an unlimited prelude or multiply independent small savings.
 
+### Metering readiness
+
+Two tool-free connectivity probes on 2026-11-23 returned the expected
+literal response and exited 0. Claude Code 2.1.331 reported
+`claude-opus-5-5` and the four provider usage fields audited by the
+[development pilot](../resource-pilot/provider.py). The `codex-glm` launcher
+reported Codex CLI 0.171.0, with `input_tokens`, `cached_input_tokens`,
+`cache_write_input_tokens`, `output_tokens` and `reasoning_output_tokens` in
+its completed turn. The GLM CLI receipt did not identify the resolved model.
+
+Before selecting the GLM configuration, capture the resolved model identity
+and verify the gateway's raw counter mapping against the CLI receipt for
+cold, cached and interrupted requests. Include generation and repair probes
+with nontrivial output outside the held-out roster. Confirm which counters are subsets
+and which are disjoint before computing an aggregate. Pin the model settings
+and exact model-visible context on both treatments. The probes establish
+connectivity and field presence only. No task or control was submitted.
+
 ## Grade before counting a success
 
 Record first parse, semantic/admission and independent behavior successes

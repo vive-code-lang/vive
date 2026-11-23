@@ -265,19 +265,34 @@ def evaluate(registration, records):
     return result
 
 
+def check_registration(registration):
+    tasks, models, _, repeats = registration_plan(registration)
+    return dict(scope='registration-structure', status='valid',
+                tasks_by_family={family: sum(task['family'] == family for task in tasks.values())
+                                 for family in FAMILIES},
+                model_configurations=len(models), repetitions=repeats,
+                planned_records=len(tasks) * len(models) * repeats * len(LANGUAGES),
+                language_acceptance_established=False)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('input', type=Path, help='JSON containing registration and records')
+    parser.add_argument('input', type=Path, help='JSON containing the registration and, for accounting, the records')
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--registration-only', action='store_true', help='validate the declared design before collecting records')
     args = parser.parse_args()
     if args.output.exists() or args.output.resolve() == args.input.resolve():
         parser.error('output must be a new path; preserve the original registration and receipts')
     code = 0
     try:
         data = json.loads(args.input.read_text())
-        result = evaluate(data['registration'], data['records'])
+        if args.registration_only:
+            result = check_registration(data['registration'])
+        else:
+            result = evaluate(data['registration'], data['records'])
     except (ValueError, KeyError, TypeError) as error:
-        result = dict(scope='accounting-only', status='invalid-evidence', error=str(error),
+        scope = 'registration-structure' if args.registration_only else 'accounting-only'
+        result = dict(scope=scope, status='invalid-evidence', error=str(error),
                       conditional_sample_gate=False, language_acceptance_established=False)
         code = 2
     try:

@@ -205,6 +205,32 @@ class AcceptanceAccounting(unittest.TestCase):
             self.assertEqual(subprocess.run(cmd, capture_output=True, timeout=10).returncode, 2)
             self.assertEqual(json.loads(output.read_text())['status'], 'invalid-evidence')
 
+    def test_registration_only_checks_structure_and_counts_before_any_attempts(self):
+        registration, _ = fixture()
+        registration['repetitions'] = 3
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root/'registration.json'
+            source.write_text(json.dumps(dict(registration=registration)))
+            valid, invalid = root/'valid.json', root/'invalid.json'
+            command = [sys.executable, accounting.__file__, str(source), '--registration-only', '--output']
+            result = subprocess.run([*command, valid], capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(valid.read_text()), {
+                'scope': 'registration-structure', 'status': 'valid',
+                'tasks_by_family': {'scalar': 4, 'collections': 4, 'resources': 4,
+                                    'concurrency': 4, 'foreign': 4, 'maintenance': 4},
+                'model_configurations': 2, 'repetitions': 3, 'planned_records': 288,
+                'language_acceptance_established': False,
+            })
+            registration['tasks'].pop()
+            source.write_text(json.dumps(dict(registration=registration)))
+            result = subprocess.run([*command, invalid], capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 2, result.stderr)
+            report = json.loads(invalid.read_text())
+            self.assertEqual((report['scope'], report['status']), ('registration-structure', 'invalid-evidence'))
+            self.assertIn('24 unique tasks', report['error'])
+
     def test_post_acceptance_attempt_is_retained_and_flags_protocol(self):
         registration, rows = fixture(); rows[0]['attempts'].append(deepcopy(rows[0]['attempts'][0]))
         model = self.report(rows, registration)['models'][0]

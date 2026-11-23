@@ -23,6 +23,20 @@ criteria and equivalent library access. Include generation and repair.
 An exact task roster, independent graders and complete controls are still
 required; this directory supplies no hidden acceptance corpus.
 
+Before collecting any model attempts, the roster owner can check the declared
+registration and count the planned records. Use the same JSON wrapper as the
+accountant with just the `registration` field.
+
+```sh
+.venv/bin/python surface/authoring/acceptance/accounting.py registration.json \
+  --registration-only --output /tmp/vive-registration-check.json
+```
+
+Exit 0 means the declared structure passed. The output lists the task counts
+by family and the number of records to collect across models, repetitions and
+treatments. Verify the actual Git pins, private task and grader revisions,
+model settings, and qualified controls through the registration protocol.
+
 Qualify every selected capability first. Surface's existing synchronous owner
 and byte connectors do not establish general concurrency, borrowing, host or
 asynchronous support. A scoped development run can proceed on delivered features;
