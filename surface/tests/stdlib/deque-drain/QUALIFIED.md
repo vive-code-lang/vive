@@ -52,3 +52,32 @@ arms, no prefix-move finish branch with its head shift (mode 0 executes the
 one-resident suffix move and modes 1, 3 and 4 the zero-count no-move branch),
 and no generic element type.
 They do not broaden provider authority or establish database parity.
+
+## Maintained native replay (2026-11-23)
+
+[check.py](check.py) retains a runnable check for the six original histories
+and adds the independently specified [partial-drain case](EARLY-RELEASE.json).
+The latter drains `[1,3)`, yields `22`, checks that `drain_finish_empty` refuses
+with one unread resident, then releases the returned drain. The outcome words
+are `[0,22,1,1]` (success tag, yielded value, unread length, release success).
+The native observer checks one 36-byte allocation request per row, one free
+of that same block after each successful initialization, no free on refused
+initialization, and zero live blocks at exit. The Reference observer checks
+exact outcomes, allocation attempts, held elements and fault state.
+
+From the repository root, use the pinned Lean toolchain and a fresh output
+path in registered task scratch.
+
+```sh
+(cd core && lake build surfaceCompiler declarations vive nativeC)
+python3 surface/tests/stdlib/deque-drain/check.py \
+  --output /tmp/vive-deque-drain-replay --cc clang-18
+```
+
+Validation used compiler/provider revisions `ee243a230` and `90110e920`, Lean
+4.19.0 (Lake 5.0.0-6caaee8), Clang 18.1.8 and the replay sources in this packet.
+On each revision the build and replay exited 0, all 37 recorded replay
+subprocesses exited 0, and all 14 Reference and 28 native observations matched.
+Native observations cover both inline/shared and O0/O2. The
+[earlier sanitizer run](NATIVE.md) covers the six original histories. These are
+finite word-deque histories.

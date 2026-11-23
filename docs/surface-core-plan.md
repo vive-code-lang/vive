@@ -33,6 +33,12 @@ initialization, and zero live blocks at exit. Identify refusal, early cleanup
 and ordinary exhaustion separately. The already-claimed deque consuming
 iterator qualifies with its own owner.
 
+The [word-map placement probe](../surface/tests/stdlib/hashmap-remove-entry/QUALIFIED.md#placement-correction-2026-11-23)
+checks live slots and homes in the production provider. The
+[maintained deque replay](../surface/tests/stdlib/deque-drain/QUALIFIED.md#maintained-native-replay-2026-11-23)
+adds a partial-drain finish refusal and verifies the release of the original
+backing in both native call modes.
+
 ## 2. Confirm the borrowed iterator boundary and select a pair transport
 
 Surface's active anchored-iterator work has landed transport declarations,

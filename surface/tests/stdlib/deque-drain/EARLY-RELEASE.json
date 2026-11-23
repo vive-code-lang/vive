@@ -1,0 +1,19 @@
+{
+  "entry": "run",
+  "reference": "surface/tests/collections/vector/Reference.lean",
+  "cases": [
+    {
+      "id": "partial-drain-finish-refusal-and-release",
+      "inputs": [0, 11, 22, 33, 44],
+      "deny_allocation": -1,
+      "words": [0, 22, 1, 1],
+      "reference_expected": {
+        "status": "returned",
+        "words": [0, 22, 1, 1],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      }
+    }
+  ]
+}

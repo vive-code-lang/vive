@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module deque_drain_early_release;
+import std.deque as d;
+pub sum Report { Closed(d.Value,d.Count,d.Count), Unexpected }
+
+pub run(mode:d.Count,first:d.Value,second:d.Value,third:d.Value,fourth:d.Value)->Report {
+  if mode!=0 { return Unexpected(); }
+  match d.init(4) {
+    Err(_) => { return Unexpected(); }
+    Ok(deq) => {
+      match d.push_back(deq,first) { Err(_) => { gone:=d.release(deq); return Unexpected(); } Ok(_) => {} }
+      match d.push_back(deq,second) { Err(_) => { gone:=d.release(deq); return Unexpected(); } Ok(_) => {} }
+      match d.push_back(deq,third) { Err(_) => { gone:=d.release(deq); return Unexpected(); } Ok(_) => {} }
+      match d.push_back(deq,fourth) { Err(_) => { gone:=d.release(deq); return Unexpected(); } Ok(_) => {} }
+      match d.drain(deq,1,3) {
+        Err(kept) => { gone:=d.release(kept); return Unexpected(); }
+        Ok(drain) => {
+          match d.drain_next(drain) {
+            Err(_) => { gone:=d.release_drain(drain); return Unexpected(); }
+            Ok(yielded) => {
+              match d.drain_finish_empty(drain) {
+                Ok(completed) => { gone:=d.release(completed); return Unexpected(); }
+                Err(retained) => {
+                  match d.drain_len(retained) {
+                    Err(_) => { gone:=d.release_drain(retained); return Unexpected(); }
+                    Ok(unread) => {
+                      match d.release_drain(retained) {
+                        Err(_) => { return Unexpected(); }
+                        Ok(_) => { return Closed(yielded,unread,1); }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
