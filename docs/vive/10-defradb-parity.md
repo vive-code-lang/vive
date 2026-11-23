@@ -13,6 +13,57 @@ Public commits inspected on 2026-10-24:
 
 The [pinned Rust manifest](https://github.com/sourcenetwork/defradb.rs/blob/53981f6b4b1b73bdcb5acfa793e49c1aeca01b14/Cargo.toml) requires Rust 1.98 and already includes size-sensitive dependency settings, LTO, stripping and overflow checks. The initial kernel research used rustc 1.87. The [application baseline follow-up](15-defra-baselines.md) installs/selects Rust 1.98 and Go 1.26.10, builds the pinned sources, and records exact file sizes and executed checks. Source requirements and locks remain intact. Compilation and smoke tests do not establish full feature parity.
 
+## Proposed first workflow for #25
+
+Use the existing [write and reopen history](../../ports/defradb/tests/upstream/storage_reopen.py)
+as the starting corpus for [the joint oracle decision](https://github.com/vive-code-lang/vive/issues/25).
+It creates `Entries { seq: Int, label: String }`, inserts `(1, before)` and
+creates an index on `label`. After closing and reopening, it updates that
+same document to `(1, after)` and inserts `(2, other)`. On the final reopen,
+`before` is absent, the `after` and `other` lookups return their respective
+IDs and values, and a read ordered by `seq` returns both rows in order.
+Record the creation IDs and verify their stability on update and reopen.
+Compare exact IDs across engines only if the approved schema and identity
+contract require that equality.
+
+Run the common logical history separately in clean stores with the agreed
+stock Go and Rust binaries. Capture each engine's selected `by_label` index
+and indexed work on positive lookups. Contrast the same predicate before index
+creation and check the missing old label after the update. Compare active
+postings through an engine-appropriate observer. The old posting must become
+inactive and the two current postings must resolve to the updated and inserted
+IDs. Record any retained versions or tombstones with the corresponding engine's
+storage rules. For each run, retain the exact source commit, executable digest,
+feature flags, clean shutdown and restart receipts, rows, and physical observations. If the two stock engines disagree,
+retain both results and ask the owners to resolve the expected behavior before
+using the history to grade a candidate.
+
+The existing Rust fixture cross-opens one Regolith store between the original
+and a [partially ported Rust CLI](../../ports/defradb/README.md) at pin
+`76e33a06a85d4e5108a59f2aac92070df70e51de`. It exercises collection ID 240,
+checks `indexFetches`, and compares rendered postings from `server-dump`.
+Keep that storage-format control. The first Go/Rust comparison uses separate
+stores until cross-engine file compatibility has its own agreed contract.
+The historical pins above and the Rust-port pin refer to different builds.
+
+The [bounded Vive document service](../../ports/defradb/natural_rest_server/README.md)
+provides a separate write/reopen control with checked schema, document
+operations and query projection behind a C HTTP and journal host. It has no
+public secondary-index route or indexed predicate. Use it to trace the
+available Surface, Core and host behavior while the baseline owners decide
+whether to extend it or use the indexed Rust-hosted port for the first slice.
+The selected common history, pins and corpus owner are pending joint approval.
+
+At Vive `6bc97b910`, the Lean 4.19.0 compiler build and the service build with
+Clang 18.1.8 exited 0. The [configured document example](../../ports/defradb/natural_rest_server/example.py),
+[batch example](../../ports/defradb/natural_rest_server/batch_example.py) and
+[registry group example](../../ports/defradb/natural_rest_server/registry_group_reopen.py)
+each exited 0 against that service. They observed a stable ID and updated
+value after reopen, no journal change after a refused batch, successful batch
+values after reopen, and rejection of duplicate physical collection ownership.
+The Go and Rust indexed comparison still needs the approved binaries and
+engine-specific observations.
+
 ## Feature-equivalence manifest
 
 | Area | Observable contract / fixture family | Required comparison |

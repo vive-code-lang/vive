@@ -41,13 +41,16 @@ backing in both native call modes.
 
 ## 2. Confirm the borrowed iterator boundary and select a pair transport
 
-Surface's active anchored-iterator work has landed transport declarations,
-provider binding and carrier routing. Continue the claimed lexical checks and
-lowering. Check that carrier routing preserves existing callers before the new
-ownership check is connected. Review the value-facade role against
-[typed `std.map`](../core/std/map.md) with Core before landing public syntax,
-resolution, cleanup and facade exposure. Name the concrete client requirement
-that justifies an additional public path.
+Surface has landed transport declarations, provider binding, carrier routing,
+lexical checks and copied-word lowering. Public role syntax defers admission
+at `90110e920`. The admission fix at `83d791f01` uses the selected producer's
+instantiated output and registers public anchored roles. The Surface team
+reported the component suite passing at that checkpoint. Joint review covers
+the public producer and carrier mapping, including the exact parent, carrier
+agreement across acquisitions, and loan origin. The
+[typed `std.map` control](../core/tests/integration/typed_modules/map_iteration.vive)
+already admitted borrowed key/value pairs and refused a wrong live anchor at
+`90110e920`. Name the concrete client requirement for an additional facade.
 
 Qualify normal iteration, early exit, exhaustion, parent access restoration and
 refusals for escape, conflicting access and an incorrect loan origin. Check
@@ -79,12 +82,17 @@ cost per accepted task and task success.
 
 The DefraDB leads jointly own [baseline and oracle agreement](https://github.com/vive-code-lang/vive/issues/25).
 Approve the maintained Go and Rust pins, parity corpus, expected behavior and
-artifact owners. Then choose one workflow, with write, reopen and indexed read
-as the first candidate. Trace the exercised Surface, Core and host paths and
+artifact owners. Then choose one workflow. The first candidate is the
+[write, reopen and indexed-read history](vive/10-defradb-parity.md#proposed-first-workflow-for-25). Trace the exercised Surface, Core and host paths and
 compare actual outcomes and persisted state against the agreed oracle. Use
 that workflow to select any pair-result, resource, concurrency or host
 connector work. Measure full deployment size and performance on matched
 capability bundles. FFmpeg retains its own qualification and performance lane.
+
+The [registration structure check](../surface/authoring/acceptance/README.md#before-a-real-cohort)
+can validate the planned roster before model attempts. The bounded Vive service
+has a fresh write/reopen receipt linked from the proposed DefraDB workflow.
+The independent roster and joint oracle decision still need their owners.
 
 ## Publication and handoff
 
