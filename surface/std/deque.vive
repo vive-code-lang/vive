@@ -26,6 +26,7 @@ pub rotate_right(edit deq:Deque,count:Count)->Result[Done,Refused] = deque_rotat
 pub make_contiguous(edit deq:Deque)->Result[Done,Refused] = deque_make_contiguous[word];
 pub truncate(edit deq:Deque,length:Count)->Result[Done,Refused] = deque_truncate[word];
 pub clear(edit deq:Deque)->Result[Done,Refused] = deque_clear[word];
+pub resize(edit deq:Deque,target:Count,value:Value)->Result[Done,Refused] = deque_resize_words;
 
 pub resource Drain using release_drain;
 pub drain(take deq:Deque,first:Count,stop:Count)->Result[Drain,Deque] = deque_drain[word];

@@ -68,11 +68,11 @@ class StandardDeque(unittest.TestCase):
         frozen = load(PACKET/'std/deque.vive', self.library)
         checked = load(LIBRARY, self.library)
         api = checked.api()
-        names = {'init', 'push_front', 'push_back', 'pop_front', 'pop_back', 'len', 'capacity', 'release', 'reserve', 'reserve_exact', 'swap', 'remove', 'insert', 'swap_remove_front', 'swap_remove_back', 'rotate_left', 'rotate_right', 'make_contiguous', 'truncate', 'clear', 'drain', 'drain_len', 'drain_next', 'drain_next_back', 'drain_finish_empty', 'release_drain'}
+        names = {'init', 'push_front', 'push_back', 'pop_front', 'pop_back', 'len', 'capacity', 'release', 'reserve', 'reserve_exact', 'swap', 'remove', 'insert', 'swap_remove_front', 'swap_remove_back', 'rotate_left', 'rotate_right', 'make_contiguous', 'truncate', 'clear', 'resize', 'drain', 'drain_len', 'drain_next', 'drain_next_back', 'drain_finish_empty', 'release_drain'}
         self.assertEqual(set(api['functions']), names | {'get'})
         # The frozen candidate packet predates the later members; their
         # shapes are pinned individually in their slice tests.
-        for name in names - {'reserve', 'reserve_exact', 'swap', 'remove', 'insert', 'swap_remove_front', 'swap_remove_back', 'rotate_left', 'rotate_right', 'make_contiguous', 'truncate', 'clear', 'drain', 'drain_len', 'drain_next', 'drain_next_back', 'drain_finish_empty', 'release_drain'}:
+        for name in names - {'reserve', 'reserve_exact', 'swap', 'remove', 'insert', 'swap_remove_front', 'swap_remove_back', 'rotate_left', 'rotate_right', 'make_contiguous', 'truncate', 'clear', 'resize', 'drain', 'drain_len', 'drain_next', 'drain_next_back', 'drain_finish_empty', 'release_drain'}:
             self.assertEqual(checked.api(name), frozen.api(name))
         self.assertEqual(set(api['resources']), {'std.deque.Deque', 'std.deque.Drain'})
         for name in ('Count', 'Value'):
@@ -80,7 +80,7 @@ class StandardDeque(unittest.TestCase):
         for name in ('Done', 'Refused', 'Empty'):
             self.assertEqual(api['domains']['std.deque.'+name], [0,0])
         bindings = checked.observation['providers']
-        for name in names - {'swap', 'remove', 'insert', 'swap_remove_front', 'swap_remove_back', 'rotate_left', 'rotate_right', 'make_contiguous', 'truncate', 'clear', 'drain', 'drain_len', 'drain_next', 'drain_next_back', 'drain_finish_empty', 'release_drain'}:
+        for name in names - {'swap', 'remove', 'insert', 'swap_remove_front', 'swap_remove_back', 'rotate_left', 'rotate_right', 'make_contiguous', 'truncate', 'clear', 'resize', 'drain', 'drain_len', 'drain_next', 'drain_next_back', 'drain_finish_empty', 'release_drain'}:
             fn = api['functions'][name]
             parameters = [['cap', 'std.deque.Count']] if name == 'init' else [['deq', 'std.deque.Deque']]
             if name.startswith('push_'): parameters.append(['item', 'std.deque.Value'])
