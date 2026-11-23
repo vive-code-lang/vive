@@ -373,6 +373,13 @@ pub order(view left:Bytes,view right:Bytes)->b.Count {return b.compare(left,righ
         with self.project(client=client,files={'aux.vive':aux}) as (_,entry,provider):
             checked=load(entry,provider)
             self.assertEqual(set(checked.api()['functions']),{'run'})
+            self.admits_both_routes(checked)
+
+        wrong_access = aux.replace('byte_compare(view left:Bytes',
+                                   'byte_compare(edit left:Bytes', 1)
+        diagnostic = self.refused('S_LIBRARY', "'left' requires bytes, got mutbytes",
+                                  client=client, files={'aux.vive':wrong_access})
+        self.assertEqual(Path(diagnostic.token.source).name, 'aux.vive')
 
     def test_editable_prototype_is_refused_by_the_readonly_provider(self):
         facade=self.ADOPTED_FACADE.replace('byte_equal(view left:Bytes','byte_equal(edit left:Bytes',1)
