@@ -33,11 +33,32 @@ pub run()->Report {
     Err(_) => { return InitRefused(); }
     Ok(map) => {
       report:=exercise(map);
-      gone:=h.release(map);
-      match report {
-        Ok(k,v,c) => { return Ok(k,v,c); }
-        InitRefused => { return Unexpected(); }
-        Unexpected => { return Unexpected(); }
+      // The into-iterator family consumes the map on success.
+      match h.into_iter(map) {
+        Err(rejected) => {
+          match report {
+            Ok(k,v,c) => {
+              back:=h.release(rejected);
+              return Ok(k,v,c);
+            }
+            InitRefused => { settled:=h.release(rejected); return Unexpected(); }
+            Unexpected => { settled:=h.release(rejected); return Unexpected(); }
+          }
+        }
+        Ok(into) => {
+          match h.into_len(into) {
+            Err(_) => { dropped:=h.release_into(into); return Unexpected(); }
+            Ok(c) => {
+              if c!=1 { dropped:=h.release_into(into); return Unexpected(); }
+              dropped:=h.release_into(into);
+              match report {
+                Ok(k,v,c2) => { return Ok(k,v,c2); }
+                InitRefused => { return Unexpected(); }
+                Unexpected => { return Unexpected(); }
+              }
+            }
+          }
+        }
       }
     }
   }
