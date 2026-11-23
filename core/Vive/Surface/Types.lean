@@ -16,12 +16,25 @@ structure FunctionType where
   effects : Array String := #[]
   deriving Inhabited, Repr
 
+inductive ResidentKind where
+  | word
+  | anchored
+  deriving Inhabited, BEq
+
+/-- One checked owner operation observed on a resident parent. -/
+structure ResidentOperation where
+  role : String
+  parentInput : Nat
+  residentInput : Nat
+  deriving Inhabited
+
 /-- Private resident roles have an exact Source parent and one checked producer.
     They are not ordinary owner/finalizer mappings. -/
 structure ResidentRole where
   parent : Ty
   producer : String
   parentInput : Nat
+  kind : ResidentKind := .word
   deriving Inhabited
 
 /-- Filled by the ownership walk, after resolving an actual live parent DutyId.
@@ -31,6 +44,12 @@ structure ResidentSite where
   role : String
   parent : Prod Nat Nat
   binder : Prod Nat Nat
+  deriving Inhabited
+
+/-- One resident-backed call site, tying a checked operation to its resident. -/
+structure ResidentCallSite where
+  operation : String
+  resident : ResidentSite
   deriving Inhabited
 
 /-- One copied return from an already certified lexical resident arm. -/
@@ -58,6 +77,7 @@ structure TypeEnv where
   privateCarriers : Std.HashMap String String := {}
   residents : Std.HashMap String ResidentRole := {}
   residentProducers : Std.HashMap String String := {}
+  residentOperations : Std.HashMap String ResidentOperation := {}
   contextualPositions : Bool := true
   hosts : Std.HashMap String (Array (String × Ty)) := {}
   signatures : Std.HashMap String FunctionType := {}
@@ -178,6 +198,7 @@ structure CheckedFunction where
   templateOrigin : Option TemplateOrigin := none
   residentSites : SiteMap ResidentSite := {}
   residentReturns : SiteMap ResidentReturnSite := {}
+  residentCalls : SiteMap ResidentCallSite := {}
   deriving Inhabited
 
 def CheckedFunction.info (f : CheckedFunction) (e : Expr) := f.exprs.get! e.site.key

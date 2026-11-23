@@ -252,7 +252,7 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
         let some refused := singleton env #[bad] | failAt path d.name.toSite "S_LIBRARY" "resident refusal requires a singleton"
         let mapping <- (matchInputs callee fs actuals).mapError diagnostic
         if types.residents.contains good then fail "a resident role requires exactly one producer"
-        let roleInfo := ResidentRole.mk parent d.name.text sourceIndex
+        let roleInfo := ResidentRole.mk parent d.name.text sourceIndex .word
         types := {types with residents := types.residents.insert good roleInfo, residentProducers := types.residentProducers.insert d.name.text good}
         let referenceInfo := ResidentPlan.mk good sourceIndex referenceAt itemAt
         plans := plans.insert d.name.text {callee,formals := fs,inputs := mapping,ownerViews := #[referenceAt],wordViews,resident := some referenceInfo,ok := {outputs := #[itemAt]},err := {singleton := some refused}}

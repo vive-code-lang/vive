@@ -71,6 +71,17 @@ structure ResidentPlan where
   output : Nat
   deriving Inhabited, Repr
 
+/-- One anchored-resident transport plan: which parent input, which resident
+    input slot, and which reference/output words carry the anchored value. -/
+structure AnchoredOperationPlan where
+  role : String
+  parentInput : Nat
+  residentInput : Nat
+  reference : Nat
+  resident : Nat
+  copiedWord : Option Nat := none
+  deriving Inhabited, Repr
+
 /-- Source arguments are indexed in authored order; Core actuals are in formal order.
     Each ordinary exit keeps its own occupancy, payload and possible custody changes. -/
 structure CallPlan where
@@ -79,9 +90,12 @@ structure CallPlan where
   inputs : Array Nat := #[]
   /-- Checked call-scoped references opened over the original Source owners. -/
   ownerViews : Array Nat := #[]
-  /-- Call-scoped readonly references to snapshots of typed scalar inputs. -/
+  /-- Call-scoped readonly references to snapshots of typed scalar inputs,
+      resident mappings, and checked owner-operation mappings. -/
   wordViews : Array Nat := #[]
   resident : Option ResidentPlan := none
+  /-- Anchored-resident transport, when this call consumes a resident anchor. -/
+  anchored : Option AnchoredOperationPlan := none
   ok : EdgePlan := {}
   err : EdgePlan := {}
   stored : Option StoredVariant := none
