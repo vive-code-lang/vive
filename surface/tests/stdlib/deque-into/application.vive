@@ -1,0 +1,209 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module deque_into_client;
+import std.deque as deque;
+
+pub domain Mode = 0..4;
+
+pub sum Report {
+  Complete(deque.Count,deque.Count,deque.Count),
+  InitRefused,
+  Unexpected
+}
+
+// Ring convention for every history: one four-slot deque pushed back three
+// times, popped from the front once, then pushed back twice more, so the
+// occupied slots are 1,2,3,0 with head 1 and the logical order is
+// [second+12, third+13, third+23, fourth+24]. The tuple payload is
+// (remaining iterator length, capacity, mode-local evidence mask); the
+// refusal history reports the surviving deque's length instead. Each history
+// takes its deque, so the deque is settled inside the history itself, in
+// every path: an ordinary return must consume the live owner, so every
+// unexpected branch binds the release of the deque or iterator it still holds
+// before reporting Unexpected. The into-iterator family consumes the deque in
+// into_iter, so an Err payload there rebinds the returned deque owner, and
+// every later unexpected branch on the iterator binds release_into first.
+
+// Mode 0: convert the wrapped ring into an IntoIter and read its front three
+// residents in logical order. into_next walks the head through slots 1,2,3
+// while into_len falls 4→3→2→1; the untouched resident fourth+24 stays in the
+// wrapped slot 0 when release_into destroys the iterator with one resident
+// still inside. Evidence bits: 1 deque length four, 2 capacity four, 4
+// into_len four, 8/32/128 the three front values in order, 16/64/256 into_len
+// three/two/one, 512 release_into Ok.
+wrapped_iter(take deq:deque.Deque,first:deque.Value,second:deque.Value,third:deque.Value,fourth:deque.Value)->Report {
+  evidence:deque.Count:=0;
+  match deque.push_back(deq,first+11) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,second+12) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,third+13) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.pop_front(deq) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(value) => { if value!=first+11 { settled:=deque.release(deq); return Unexpected(); } } }
+  match deque.push_back(deq,third+23) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,fourth+24) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.len(deq) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(count) => { if count!=4 { settled:=deque.release(deq); return Unexpected(); } evidence=evidence+1; } }
+  match deque.capacity(deq) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(count) => { if count!=4 { settled:=deque.release(deq); return Unexpected(); } evidence=evidence+2; } }
+  match deque.into_iter(deq) {
+    Err(restored) => {
+      settled:=deque.release(restored);
+      return Unexpected();
+    }
+    Ok(iter) => {
+      match deque.into_len(iter) { Err(_) => { settled:=deque.release_into(iter); return Unexpected(); } Ok(count) => { if count!=4 { settled:=deque.release_into(iter); return Unexpected(); } evidence=evidence+4; } }
+      match deque.into_next(iter) { Err(_) => { settled:=deque.release_into(iter); return Unexpected(); } Ok(value) => { if value!=second+12 { settled:=deque.release_into(iter); return Unexpected(); } evidence=evidence+8; } }
+      match deque.into_len(iter) { Err(_) => { settled:=deque.release_into(iter); return Unexpected(); } Ok(count) => { if count!=3 { settled:=deque.release_into(iter); return Unexpected(); } evidence=evidence+16; } }
+      match deque.into_next(iter) { Err(_) => { settled:=deque.release_into(iter); return Unexpected(); } Ok(value) => { if value!=third+13 { settled:=deque.release_into(iter); return Unexpected(); } evidence=evidence+32; } }
+      match deque.into_len(iter) { Err(_) => { settled:=deque.release_into(iter); return Unexpected(); } Ok(count) => { if count!=2 { settled:=deque.release_into(iter); return Unexpected(); } evidence=evidence+64; } }
+      match deque.into_next(iter) { Err(_) => { settled:=deque.release_into(iter); return Unexpected(); } Ok(value) => { if value!=third+23 { settled:=deque.release_into(iter); return Unexpected(); } evidence=evidence+128; } }
+      match deque.into_len(iter) { Err(_) => { settled:=deque.release_into(iter); return Unexpected(); } Ok(count) => { if count!=1 { settled:=deque.release_into(iter); return Unexpected(); } evidence=evidence+256; } }
+      match deque.release_into(iter) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+512; } }
+    }
+  }
+  return Complete(1,4,evidence);
+}
+
+// Mode 1: consume the whole wrapped ring through the front cursor. All four
+// residents leave in logical order and the wrapped slot 0 is read last, so
+// the fourth value is fourth+24; the fifth into_next refuses with Empty from
+// the emptied ring. into_len is checked at four and at zero, before
+// release_into destroys the empty iterator. Evidence bits: 1 into_len four,
+// 2/4/8/16 the four values in order, 32 refused next, 64 into_len zero,
+// 128 release_into Ok.
+full_consumption(take deq:deque.Deque,first:deque.Value,second:deque.Value,third:deque.Value,fourth:deque.Value)->Report {
+  evidence:deque.Count:=0;
+  match deque.push_back(deq,first+11) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,second+12) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,third+13) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.pop_front(deq) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(value) => { if value!=first+11 { settled:=deque.release(deq); return Unexpected(); } } }
+  match deque.push_back(deq,third+23) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,fourth+24) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.into_iter(deq) {
+    Err(restored) => {
+      settled:=deque.release(restored);
+      return Unexpected();
+    }
+    Ok(iter) => {
+      match deque.into_len(iter) { Err(_) => { settled:=deque.release_into(iter); return Unexpected(); } Ok(count) => { if count!=4 { settled:=deque.release_into(iter); return Unexpected(); } evidence=evidence+1; } }
+      match deque.into_next(iter) { Err(_) => { settled:=deque.release_into(iter); return Unexpected(); } Ok(value) => { if value!=second+12 { settled:=deque.release_into(iter); return Unexpected(); } evidence=evidence+2; } }
+      match deque.into_next(iter) { Err(_) => { settled:=deque.release_into(iter); return Unexpected(); } Ok(value) => { if value!=third+13 { settled:=deque.release_into(iter); return Unexpected(); } evidence=evidence+4; } }
+      match deque.into_next(iter) { Err(_) => { settled:=deque.release_into(iter); return Unexpected(); } Ok(value) => { if value!=third+23 { settled:=deque.release_into(iter); return Unexpected(); } evidence=evidence+8; } }
+      match deque.into_next(iter) { Err(_) => { settled:=deque.release_into(iter); return Unexpected(); } Ok(value) => { if value!=fourth+24 { settled:=deque.release_into(iter); return Unexpected(); } evidence=evidence+16; } }
+      match deque.into_next(iter) { Err(_) => { evidence=evidence+32; } Ok(_) => { settled:=deque.release_into(iter); return Unexpected(); } }
+      match deque.into_len(iter) { Err(_) => { settled:=deque.release_into(iter); return Unexpected(); } Ok(count) => { if count!=0 { settled:=deque.release_into(iter); return Unexpected(); } evidence=evidence+64; } }
+      match deque.release_into(iter) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+128; } }
+    }
+  }
+  return Complete(0,4,evidence);
+}
+
+// Mode 2: alternate the two cursors until they meet exactly once. The front
+// read takes slot 1, the back read takes the wrapped slot 0, the second front
+// read takes slot 2, and the second back read takes slot 3; after the fourth
+// take the cursors meet, so the following into_next and into_next_back both
+// refuse with Empty. Evidence bits: 1 into_len four, 2 next second+12, 4
+// next_back fourth+24 through the wrap, 8 next third+13, 16 next_back
+// third+23, 32 into_len zero, 64 refused next, 128 refused next_back, 256
+// release_into Ok.
+alternating_ends(take deq:deque.Deque,first:deque.Value,second:deque.Value,third:deque.Value,fourth:deque.Value)->Report {
+  evidence:deque.Count:=0;
+  match deque.push_back(deq,first+11) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,second+12) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,third+13) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.pop_front(deq) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(value) => { if value!=first+11 { settled:=deque.release(deq); return Unexpected(); } } }
+  match deque.push_back(deq,third+23) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,fourth+24) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.into_iter(deq) {
+    Err(restored) => {
+      settled:=deque.release(restored);
+      return Unexpected();
+    }
+    Ok(iter) => {
+      match deque.into_len(iter) { Err(_) => { settled:=deque.release_into(iter); return Unexpected(); } Ok(count) => { if count!=4 { settled:=deque.release_into(iter); return Unexpected(); } evidence=evidence+1; } }
+      match deque.into_next(iter) { Err(_) => { settled:=deque.release_into(iter); return Unexpected(); } Ok(value) => { if value!=second+12 { settled:=deque.release_into(iter); return Unexpected(); } evidence=evidence+2; } }
+      match deque.into_next_back(iter) { Err(_) => { settled:=deque.release_into(iter); return Unexpected(); } Ok(value) => { if value!=fourth+24 { settled:=deque.release_into(iter); return Unexpected(); } evidence=evidence+4; } }
+      match deque.into_next(iter) { Err(_) => { settled:=deque.release_into(iter); return Unexpected(); } Ok(value) => { if value!=third+13 { settled:=deque.release_into(iter); return Unexpected(); } evidence=evidence+8; } }
+      match deque.into_next_back(iter) { Err(_) => { settled:=deque.release_into(iter); return Unexpected(); } Ok(value) => { if value!=third+23 { settled:=deque.release_into(iter); return Unexpected(); } evidence=evidence+16; } }
+      match deque.into_len(iter) { Err(_) => { settled:=deque.release_into(iter); return Unexpected(); } Ok(count) => { if count!=0 { settled:=deque.release_into(iter); return Unexpected(); } evidence=evidence+32; } }
+      match deque.into_next(iter) { Err(_) => { evidence=evidence+64; } Ok(_) => { settled:=deque.release_into(iter); return Unexpected(); } }
+      match deque.into_next_back(iter) { Err(_) => { evidence=evidence+128; } Ok(_) => { settled:=deque.release_into(iter); return Unexpected(); } }
+      match deque.release_into(iter) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+256; } }
+    }
+  }
+  return Complete(0,4,evidence);
+}
+
+// Mode 3: the into_iter refusal history. The Err payload of into_iter is the
+// identical deque, so the refused arm rebinds the owner, rechecks length and
+// capacity, and releases it; the success arm instead checks the fresh
+// iterator's length and releases it untouched. The Refused payload is a
+// scalar, so the matching arm settles whichever owner the outcome returned.
+// Evidence bits on the refused arm: 4 into_iter refused, 8 length four, 16
+// capacity four, 32 release Ok. Evidence bits on the success arm: 1 into_len
+// four, 2 release_into Ok. The conversion's pack allocates nothing, so no
+// allocation denial can select the refused arm at run time; the frozen row
+// records the success arm with the denial probe inert.
+refused_arm(take deq:deque.Deque,first:deque.Value,second:deque.Value,third:deque.Value,fourth:deque.Value)->Report {
+  evidence:deque.Count:=0;
+  match deque.push_back(deq,first+11) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,second+12) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,third+13) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.pop_front(deq) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(value) => { if value!=first+11 { settled:=deque.release(deq); return Unexpected(); } } }
+  match deque.push_back(deq,third+23) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,fourth+24) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.into_iter(deq) {
+    Err(restored) => {
+      evidence=evidence+4;
+      match deque.len(restored) { Err(_) => { settled:=deque.release(restored); return Unexpected(); } Ok(count) => { if count!=4 { settled:=deque.release(restored); return Unexpected(); } evidence=evidence+8; } }
+      match deque.capacity(restored) { Err(_) => { settled:=deque.release(restored); return Unexpected(); } Ok(count) => { if count!=4 { settled:=deque.release(restored); return Unexpected(); } evidence=evidence+16; } }
+      settled:=deque.release(restored);
+      return Complete(4,4,evidence);
+    }
+    Ok(iter) => {
+      match deque.into_len(iter) { Err(_) => { settled:=deque.release_into(iter); return Unexpected(); } Ok(count) => { if count!=4 { settled:=deque.release_into(iter); return Unexpected(); } evidence=evidence+1; } }
+      match deque.release_into(iter) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+2; } }
+      return Complete(4,4,evidence);
+    }
+  }
+}
+
+pub run(mode:Mode,first:deque.Value,second:deque.Value,third:deque.Value,fourth:deque.Value)->Report {
+  if mode==0 {
+    match deque.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        return wrapped_iter(queue,first,second,third,fourth);
+      }
+    }
+  }
+  if mode==1 {
+    match deque.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        return full_consumption(queue,first,second,third,fourth);
+      }
+    }
+  }
+  if mode==2 {
+    match deque.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        return alternating_ends(queue,first,second,third,fourth);
+      }
+    }
+  }
+  if mode==3 {
+    match deque.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        return refused_arm(queue,first,second,third,fourth);
+      }
+    }
+  }
+  if mode==4 {
+    match deque.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        gone:=deque.release(queue);
+        return Unexpected();
+      }
+    }
+  }
+  return Unexpected();
+}
