@@ -38,7 +38,8 @@ def checkUnits (units : Array (String × ParsedModule)) (imports : TypeEnv := {}
     checked := {checked with functions := checked.functions.map fun fn =>
       let sites := ownership.findSome? (fun plan => plan.functions[fn.decl.name.text]?.map (·.residents))
       let returns := ownership.findSome? (fun plan => plan.functions[fn.decl.name.text]?.map (fun checkedPlan => checkedPlan.residentReturns))
-      {fn with residentSites := sites.getD {},residentReturns := returns.getD {}}}
+      let calls := ownership.findSome? (fun plan => plan.functions[fn.decl.name.text]?.map (·.residentCalls))
+      {fn with residentSites := sites.getD {},residentReturns := returns.getD {},residentCalls := calls.getD {}}}
   return {units, checked, providers, ownership}
 
 /-- Share the admitted ownership decisions with both lowering routes. -/

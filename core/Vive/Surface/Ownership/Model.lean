@@ -112,9 +112,12 @@ private def suggestedCoreType (env : TypeEnv) : Ty → Option String
   | _ => none
 
 /-- Resource and stored variant types use a checked provider identity. Other
-    linear carriers get a private identity chosen against the complete module. -/
+    linear carriers get a private identity chosen against the complete module.
+    Registered resident roles project the exact Core carrier recorded on the
+    role; a type merely containing a resident role acquires no generated
+    first-class storage. -/
 def coreType? (env : TypeEnv) (ty : Ty) : Option String :=
-  if env.residents.contains ty.spelling then some "ref<word>"
+  if let some role := env.residents[ty.spelling]? then some role.carrier
   else if env.hasResident ty then none
   else env.privateCarriers[ty.spelling]? <|> env.ownerTypes[ty.spelling]? <|> suggestedCoreType env ty
 
@@ -193,6 +196,7 @@ structure FunctionPlan where
   failures : SiteMap FailureExit := {}
   residents : SiteMap ResidentSite := {}
   residentReturns : SiteMap ResidentReturnSite := {}
+  residentCalls : SiteMap ResidentCallSite := {}
   profileViolation : Option Site := none
   deriving Inhabited
 

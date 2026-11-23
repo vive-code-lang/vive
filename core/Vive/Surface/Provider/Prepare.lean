@@ -267,7 +267,7 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
           if let some existing := types.residents[good]? then
             unless existing.kind == .anchored && existing.parent == parent && existing.parentInput == sourceIndex do
               fail "anchored role producers must share one parent view"
-          let roleInfo := ResidentRole.mk parent d.name.text sourceIndex .anchored
+          let roleInfo := ResidentRole.mk parent d.name.text sourceIndex item.ty.spelling .anchored
           types := {types with residents := types.residents.insert good roleInfo, residentProducers := types.residentProducers.insert d.name.text good}
           let referenceInfo := ResidentPlan.mk good sourceIndex referenceAt itemAt
           plans := plans.insert d.name.text {callee,formals := fs,inputs := mapping,ownerViews := #[referenceAt],wordViews := #[],resident := some referenceInfo,ok := {outputs := #[itemAt]},err := {singleton := some refused}}
@@ -301,7 +301,7 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
         let some refused := singleton env #[bad] | failAt path d.name.toSite "S_LIBRARY" "resident refusal requires a singleton"
         let mapping <- (matchInputs callee fs actuals).mapError diagnostic
         if types.residents.contains good then fail "a resident role requires exactly one producer"
-        let roleInfo := ResidentRole.mk parent d.name.text sourceIndex .word
+        let roleInfo := ResidentRole.mk parent d.name.text sourceIndex item.ty.spelling .word
         types := {types with residents := types.residents.insert good roleInfo, residentProducers := types.residentProducers.insert d.name.text good}
         let referenceInfo := ResidentPlan.mk good sourceIndex referenceAt itemAt
         plans := plans.insert d.name.text {callee,formals := fs,inputs := mapping,ownerViews := #[referenceAt],wordViews,resident := some referenceInfo,ok := {outputs := #[itemAt]},err := {singleton := some refused}}

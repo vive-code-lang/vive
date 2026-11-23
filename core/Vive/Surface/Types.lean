@@ -29,11 +29,14 @@ structure ResidentOperation where
   deriving Inhabited
 
 /-- Private resident roles have an exact Source parent and one checked producer.
-    They are not ordinary owner/finalizer mappings. -/
+    They are not ordinary owner/finalizer mappings. The carrier is the exact Core
+    spelling of the producer's fresh success output: a parent-loaned `ref<word>`
+    for word residents, the anchored nominal itself for anchored roles. -/
 structure ResidentRole where
   parent : Ty
   producer : String
   parentInput : Nat
+  carrier : String
   kind : ResidentKind := .word
   deriving Inhabited
 
