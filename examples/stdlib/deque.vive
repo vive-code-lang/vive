@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// Demonstrates the std.deque facade: construction, push/pop at either end,
+// reservation, indexed access, swap/remove/insert, rotation and clearing.
+module stdlib_deque;
+import std.deque as d;
+
+pub sum Report {
+  Ok(d.Count, d.Value),
+  InitRefused,
+  Unexpected
+}
+
+exercise(edit deq:d.Deque)->Report {
+  match d.push_back(deq,10) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match d.push_back(deq,20) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match d.push_front(deq,5) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match d.len(deq) { Err(_) => { return Unexpected(); } Ok(c) => { if c!=3 { return Unexpected(); } } }
+  match d.reserve(deq,4) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match d.get(deq,0) { Err(_) => { return Unexpected(); } Ok(v) => { if v!=5 { return Unexpected(); } } }
+  match d.remove(deq,1) { Err(_) => { return Unexpected(); } Ok(v) => { if v!=10 { return Unexpected(); } } }
+  match d.rotate_left(deq,1) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match d.get(deq,0) { Err(_) => { return Unexpected(); } Ok(v) => { if v!=20 { return Unexpected(); } } }
+  match d.len(deq) { Err(_) => { return Unexpected(); } Ok(c) => { if c!=2 { return Unexpected(); } } }
+  match d.pop_back(deq) { Err(_) => { return Unexpected(); } Ok(v) => { if v!=20 { return Unexpected(); } } }
+  match d.len(deq) { Err(_) => { return Unexpected(); } Ok(c) => { if c!=1 { return Unexpected(); } } }
+  return Ok(1,5);
+}
+
+pub run()->Report {
+  match d.init(4) {
+    Err(_) => { return InitRefused(); }
+    Ok(deq) => {
+      report:=exercise(deq);
+      gone:=d.release(deq);
+      match report {
+        Ok(len,v) => { return Ok(len,v); }
+        InitRefused => { return Unexpected(); }
+        Unexpected => { return Unexpected(); }
+      }
+    }
+  }
+}

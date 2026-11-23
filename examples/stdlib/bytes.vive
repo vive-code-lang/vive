@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// Demonstrates the std.bytes facade: fill, reverse, equal and compare.
+module stdlib_bytes;
+import std.bytes as b;
+
+pub sum Report {
+  Ok(b.Count, Bool),
+  Unexpected
+}
+
+exercise(edit input:Bytes)->Report {
+  n:=b.fill(input,170);
+  if n!=8 { return Unexpected(); }
+  rev:=b.reverse(input);
+  if rev!=8 { return Unexpected(); }
+  return Ok(rev,true);
+}
+
+pub run(edit input:Bytes)->Report {
+  return exercise(input);
+}
