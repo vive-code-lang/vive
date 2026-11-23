@@ -25,6 +25,8 @@ pub split_off(edit vec:Vector,at:Count)->Result[Vector,Refused] = vector_split_o
 pub swap(edit vec:Vector,i:Count,j:Count)->Result[Done,Refused] = vector_swap[word];
 pub clear(edit vec:Vector)->Result[Done,Refused] = vector_clear[word];
 pub truncate(edit vec:Vector,length:Count)->Result[Done,Refused] = vector_truncate[word];
+pub dedup(edit vec:Vector)->Result[Done,Refused] = vector_dedup[word];
+pub resize(edit vec:Vector,target:Count,value:Value)->Result[Done,Refused] = vector_resize_words;
 
 append_impl(edit vec:Vector,edit donor:Vector)->Result[Done,Refused] = vector_append[word];
 pub append(edit vec:Vector,edit donor:Vector)->Result[Done,Refused] {
