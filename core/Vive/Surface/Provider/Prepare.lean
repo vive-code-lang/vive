@@ -279,6 +279,8 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
           if let some existing := types.residents[good]? then
             unless existing.kind == .anchored && existing.parent == parent && existing.parentInput == sourceIndex do
               fail "anchored role producers must share one parent view"
+            unless existing.carrier == item.ty.spelling do
+              fail "anchored role producers must share one exact Core carrier"
           let roleInfo := ResidentRole.mk parent d.name.text sourceIndex item.ty.spelling .anchored
           types := {types with residents := types.residents.insert good roleInfo, residentProducers := types.residentProducers.insert d.name.text good}
           let referenceInfo := ResidentPlan.mk good sourceIndex referenceAt itemAt

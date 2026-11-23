@@ -153,7 +153,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "0301ce5e0b94323555785568e10065b6b0ae7911",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "The search facade supply adoption landed with checked per-call bindings (S-MODULE-011, S-LIBRARY-044). Every facade in surface/std is now either fully exposed or explicitly deferred with a recorded decision. Remaining Core-transport questions (nested named-sum Result payloads beyond the entry procedures, anchored iterators, drain resources) are recorded as Jeff's-team design work. Surface continues with reviews, cross-slice audits and coordination.",
+  "next_milestone": "Qualify the borrowed deque facade after the anchored carrier fix. Check exact parent identity, early scope exit, normal exhaustion, and provider mismatch through both call modes. The joint plan in docs/surface-core-plan.md also tracks the independent authoring freeze and DefraDB oracle approval.",
   "milestones": [
     {
       "id": "S0",
@@ -1602,7 +1602,7 @@
     "standalone_Core_products_byte_identical": true,
     "scope": "No repeated full/native gate claimed; inherited peer production-lift and boundary tests retain their own qualification."
   },
-  "updated_at": "2026-11-21",
+  "updated_at": "2026-11-23",
   "facade_dispositions": {
     "hashmap": "15 members exposed; complete",
     "deque": {

@@ -48,6 +48,10 @@ instantiated output and registers public anchored roles. The Surface team
 reported the component suite passing at that checkpoint. Joint review covers
 the public producer and carrier mapping, including the exact parent, carrier
 agreement across acquisitions, and loan origin. The
+[exact-carrier regression](../surface/tests/component/test_anchored_provider_carriers.py)
+checks two acquisitions with one parent and the same shape but distinct Core
+nominals. Either carrier admits on its own. Two acquisitions of one Surface
+role must agree on the full Core carrier. The
 [typed `std.map` control](../core/tests/integration/typed_modules/map_iteration.vive)
 already admitted borrowed key/value pairs and refused a wrong live anchor at
 `90110e920`. Name the concrete client requirement for an additional facade.
