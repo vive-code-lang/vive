@@ -25,3 +25,20 @@ native tuples check the initial allocation and final free, zero live blocks,
 and no further allocation during the successful histories. The first focused
 failure remains a separate local receipt. These finite tests do not broaden
 provider authority or establish database parity.
+
+## Placement correction (2026-11-23)
+
+The `wrapped-chain` row was frozen before `dc691c7e8` switched word keys to
+Fibonacci hashing (word digest `key *% 11400714819323198485`, home bucket =
+high log2(capacity) bits of the product). Its history still passes at the
+current revision, but its premise describes the old placement: keys 12, 17
+and 27 no longer share the last bucket of the eight-bucket table (they now
+land in distinct home buckets 3, 4 and 5), so the recorded chain does not
+wrap and the removal no longer backshifts across the mask boundary. The
+plain-removal control itself stays valid. Current-placement collision
+coverage lives in the entry-procedure packet's new rows
+(`fibonacci-wrap-home-remove`, `fibonacci-wrap-upsert-in-place`,
+`fibonacci-wrap-displaced-remove` in
+[../hashmap-remove-entry/CASES.json](../hashmap-remove-entry/CASES.json)),
+which use keys 8, 16 and 21 sharing home bucket 7 under the Fibonacci
+placement.

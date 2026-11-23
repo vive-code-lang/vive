@@ -34,3 +34,28 @@ profile refuses non-edit owners (pinned by the take-mode regression). An
 independent blind audit matched all six rows and the backshift arithmetic.
 These finite tests do not broaden provider authority or establish database
 parity.
+
+## Placement correction (2026-11-23)
+
+The collision-related rows (`remove-entry-present`, `mixed-entry-verbs`) were
+frozen before `dc691c7e8` switched word keys to Fibonacci hashing: the word
+digest is now `key *% 11400714819323198485` and the home bucket is the high
+log2(capacity) bits of that product (`hm_word_home` via `mulHi`), not the old
+low-bit fold. Their six histories still pass unchanged at the current
+revision, but their wrapped-chain and backshift claims describe the old
+placement: keys 12, 17 and 27 now land in distinct home buckets 3, 4 and 5
+of the eight-bucket initial table, so those rows no longer exercise a wrapped
+chain. The three rows added after this note
+(`fibonacci-wrap-home-remove`, `fibonacci-wrap-upsert-in-place`,
+`fibonacci-wrap-displaced-remove`, modes 6-8) restore current-placement
+collision coverage: keys 8, 16 and 21 share home bucket 7, so the second and
+third residents wrap into buckets 0 and 1; the histories remove the
+first-inserted home resident (stored pair returned, both wrapped survivors
+backshifted across the mask boundary and still reachable), remove a displaced
+resident (its survivor backshifts from bucket 1 into bucket 0), and upsert a
+wrapped resident in place (replacement visible through the wrapped probe,
+insert-only duplicate keeps the replaced value, seed intact, no growth).
+Placement was verified by computing the product home for each key and by the
+core IR of `hm_word_home` (`mulHi` over `mask + 1`); the Reference and both
+call-mode exports admit and match every frozen row, historical and new, at
+the working revision with nine histories.

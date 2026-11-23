@@ -4,5 +4,8 @@
   {"id":"take-entry-boundaries","inputs":[2,18446744073709551615,11,0,22,0],"deny_allocation":-1,"words":[0,18446744073709551615,11,0]},
   {"id":"remove-entry-reinsert","inputs":[3,12,10,27,40,99],"deny_allocation":-1,"words":[0,12,10,2]},
   {"id":"mixed-entry-verbs","inputs":[4,12,10,17,33,27],"deny_allocation":-1,"words":[0,17,33,1]},
-  {"id":"init-refused","inputs":[5,12,10,27,40,0],"deny_allocation":0,"words":[1,0,0,0]}
+  {"id":"init-refused","inputs":[5,12,10,27,40,0],"deny_allocation":0,"words":[1,0,0,0]},
+  {"id":"fibonacci-wrap-home-remove","inputs":[6,8,10,16,20,21],"deny_allocation":-1,"words":[0,8,10,2]},
+  {"id":"fibonacci-wrap-upsert-in-place","inputs":[7,8,10,16,20,50],"deny_allocation":-1,"words":[0,16,50,2]},
+  {"id":"fibonacci-wrap-displaced-remove","inputs":[8,8,10,16,20,21],"deny_allocation":-1,"words":[0,16,20,2]}
 ]

@@ -10,6 +10,15 @@ pub sum Report { Complete(h.Key,h.Value,h.Count), InitRefused, Unexpected }
 // mode 3 removed key, removed value, final length
 // mode 4 taken key, taken value, final length
 // mode 5 never completes; init is refused.
+// mode 6 removed home-resident key, removed value, final length
+// mode 7 upserted key, upserted value, final length
+// mode 8 removed displaced key, removed value, final length
+// The mode 6-8 histories use keys 8, 16 and 21, which share home bucket 7
+// under the current Fibonacci placement (dc691c7e8: word hash is
+// key *% 11400714819323198485, home is the high three bits of the product in
+// the eight-bucket initial table), so the second and third residents wrap
+// into buckets 0 and 1. Every survivor lookup and replacement is asserted in
+// code before the tuple is returned.
 // Every survivor lookup, boundary pair and reinserted value is asserted in
 // code before the tuple is returned.
 
@@ -169,6 +178,116 @@ mixed(edit map:h.Map,a:h.Key,b:h.Value,c:h.Key,d:h.Value,e:h.Key)->Report {
   }
 }
 
+// Current-placement wrapped chain (keys 8, 16 and 21 share home bucket 7):
+// removing the first-inserted home resident returns its stored pair and
+// backshifts both wrapped survivors across the mask boundary, and every
+// survivor is still reachable through ordinary probing.
+wrapped_remove(edit map:h.Map,a:h.Key,b:h.Value,c:h.Key,d:h.Value,e:h.Key)->Report {
+  match h.insert(map,a,b) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,c,d) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,e,b+d) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.remove_entry(map,a) {
+    Err(_) => { return Unexpected(); }
+    Ok(key,value) => {
+      if key!=a { return Unexpected(); }
+      if value!=b { return Unexpected(); }
+      match h.get(map,a) { Ok(_) => { return Unexpected(); } Err(_) => {} }
+      match h.get(map,c) {
+        Err(_) => { return Unexpected(); }
+        Ok(actual) => { if actual!=d { return Unexpected(); } }
+      }
+      match h.get(map,e) {
+        Err(_) => { return Unexpected(); }
+        Ok(actual) => { if actual!=b+d { return Unexpected(); } }
+      }
+      match h.len(map) {
+        Err(_) => { return Unexpected(); }
+        Ok(count) => {
+          if count!=2 { return Unexpected(); }
+          match h.capacity(map) {
+            Err(_) => { return Unexpected(); }
+            Ok(cap) => {
+              if cap!=6 { return Unexpected(); }
+              return Complete(key,value,count);
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// With key 16 wrapped into bucket 0 behind the home resident 8, an upsert
+// replaces the displaced resident's value in place through the wrapped
+// probe, an insert-only duplicate keeps the replaced value, and the seed
+// resident stays intact without growth.
+wrapped_upsert(edit map:h.Map,a:h.Key,b:h.Value,c:h.Key,d:h.Value,e:h.Value)->Report {
+  match h.insert(map,a,b) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,c,d) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.upsert(map,c,e) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.get(map,c) {
+    Err(_) => { return Unexpected(); }
+    Ok(actual) => { if actual!=e { return Unexpected(); } }
+  }
+  stored:h.Inserted:=1;
+  match h.insert(map,c,d) { Err(_) => { return Unexpected(); } Ok(n) => { stored=n; } }
+  if stored!=0 { return Unexpected(); }
+  match h.get(map,c) {
+    Err(_) => { return Unexpected(); }
+    Ok(actual) => { if actual!=e { return Unexpected(); } }
+  }
+  if !expect(map,a,b) { return Unexpected(); }
+  match h.len(map) {
+    Err(_) => { return Unexpected(); }
+    Ok(count) => {
+      if count!=2 { return Unexpected(); }
+      match h.capacity(map) {
+        Err(_) => { return Unexpected(); }
+        Ok(cap) => {
+          if cap!=6 { return Unexpected(); }
+          return Complete(c,e,count);
+        }
+      }
+    }
+  }
+}
+
+// The same wrapped chain removes a displaced resident: key 16 sits in
+// bucket 0 behind home resident 8, and removing it backshifts the second
+// wrapped survivor (key 21) from bucket 1 into bucket 0 while the home
+// resident stays put.
+displaced_remove(edit map:h.Map,a:h.Key,b:h.Value,c:h.Key,d:h.Value,e:h.Key)->Report {
+  match h.insert(map,a,b) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,c,d) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,e,b+d) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.remove_entry(map,c) {
+    Err(_) => { return Unexpected(); }
+    Ok(key,value) => {
+      if key!=c { return Unexpected(); }
+      if value!=d { return Unexpected(); }
+      match h.get(map,c) { Ok(_) => { return Unexpected(); } Err(_) => {} }
+      if !expect(map,a,b) { return Unexpected(); }
+      match h.get(map,e) {
+        Err(_) => { return Unexpected(); }
+        Ok(actual) => { if actual!=b+d { return Unexpected(); } }
+      }
+      match h.len(map) {
+        Err(_) => { return Unexpected(); }
+        Ok(count) => {
+          if count!=2 { return Unexpected(); }
+          match h.capacity(map) {
+            Err(_) => { return Unexpected(); }
+            Ok(cap) => {
+              if cap!=6 { return Unexpected(); }
+              return Complete(key,value,count);
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 pub run(mode:h.Count,a:h.Key,b:h.Value,c:h.Key,d:h.Value,e:h.Key)->Report {
   if mode==0 {
     match h.init(6) {
@@ -226,6 +345,36 @@ pub run(mode:h.Count,a:h.Key,b:h.Value,c:h.Key,d:h.Value,e:h.Key)->Report {
       Ok(map) => {
         gone:=h.release(map);
         return Unexpected();
+      }
+    }
+  }
+  if mode==6 {
+    match h.init(6) {
+      Err(_) => { return InitRefused(); }
+      Ok(map) => {
+        report:=wrapped_remove(map,a,b,c,d,e);
+        gone:=h.release(map);
+        return report;
+      }
+    }
+  }
+  if mode==7 {
+    match h.init(6) {
+      Err(_) => { return InitRefused(); }
+      Ok(map) => {
+        report:=wrapped_upsert(map,a,b,c,d,h.Value(e));
+        gone:=h.release(map);
+        return report;
+      }
+    }
+  }
+  if mode==8 {
+    match h.init(6) {
+      Err(_) => { return InitRefused(); }
+      Ok(map) => {
+        report:=displaced_remove(map,a,b,c,d,e);
+        gone:=h.release(map);
+        return report;
       }
     }
   }

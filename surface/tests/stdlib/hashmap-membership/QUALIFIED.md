@@ -42,3 +42,22 @@ and attempt count was performed without access to the frozen expectations and
 matched exactly, twice: once before the sixth history was added and once
 against the frozen set. These finite tests do not broaden provider authority or
 establish database parity.
+
+## Placement correction (2026-11-23)
+
+The collision-dependent rows were frozen before `dc691c7e8` switched word
+keys to Fibonacci hashing (word digest `key *% 11400714819323198485`, home
+bucket = high log2(capacity) bits of the product). Their histories still pass
+at the current revision, but the wrapped-chain and slot-adjacency claims
+describe the old placement: keys 12 and 27 no longer share home bucket 7
+(they now land in distinct buckets 3 and 5), so `wrapped-chain-membership` no
+longer probes a displaced resident, and the sixth history's "successor slot
+is vacant, so the successor probe hits by ordinary probing and no backshift
+move occurs" observation was derived from the old slot layout and may not
+describe the current one. Membership semantics are placement-independent and
+remain covered. Current-placement collision coverage lives in the
+entry-procedure packet's new rows (`fibonacci-wrap-home-remove`,
+`fibonacci-wrap-upsert-in-place`, `fibonacci-wrap-displaced-remove` in
+[../hashmap-remove-entry/CASES.json](../hashmap-remove-entry/CASES.json)),
+which use keys 8, 16 and 21 sharing home bucket 7 under the Fibonacci
+placement.

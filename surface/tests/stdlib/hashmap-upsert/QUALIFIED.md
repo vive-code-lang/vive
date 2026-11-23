@@ -34,3 +34,21 @@ on its failure edge. An intermediate strengthening of the growth-preservation
 guard used a key outside the filled range, failed both call modes, and is
 retained as a second separate local receipt. These finite tests do not broaden
 provider authority or establish database parity.
+
+## Placement correction (2026-11-23)
+
+The `wrapped-chain-replace` row and the mode 1 wrapped-probe narrative were
+frozen before `dc691c7e8` switched word keys to Fibonacci hashing (word
+digest `key *% 11400714819323198485`, home bucket = high log2(capacity) bits
+of the product). Their histories still pass at the current revision, but the
+wrapped-displacement claims describe the old placement: under the current
+Fibonacci home, seed key 12 lands in bucket 3 and key 27 in bucket 5 of the
+eight-bucket initial table, so the recorded upsert no longer replaces a
+displaced resident through a wrapped probe. The upsert-in-place semantics
+themselves are placement-independent and remain covered. Current-placement
+collision coverage lives in the entry-procedure packet's new rows
+(`fibonacci-wrap-home-remove`, `fibonacci-wrap-upsert-in-place`,
+`fibonacci-wrap-displaced-remove` in
+[../hashmap-remove-entry/CASES.json](../hashmap-remove-entry/CASES.json)),
+which use keys 8, 16 and 21 sharing home bucket 7; the upsert row replaces a
+wrapped resident in place through the wrapped probe with the seed intact.
