@@ -1,0 +1,86 @@
+{
+  "schema": "std-deque-iter-cases-1",
+  "provider": "core/std/deque_into_iter.vive",
+  "reference": "surface/tests/collections/vector/Reference.lean",
+  "entry": "run",
+  "cases": [
+    {
+      "id": "full-pass-iter",
+      "inputs": [0, 1, 2, 3, 4],
+      "deny_allocation": -1,
+      "words": [0, 4, 4, 1023],
+      "reference_expected": {
+        "status": "returned",
+        "words": [0, 4, 4, 1023],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "early-exit-close",
+      "inputs": [1, 1, 2, 3, 4],
+      "deny_allocation": -1,
+      "words": [0, 5, 8, 63],
+      "reference_expected": {
+        "status": "returned",
+        "words": [0, 5, 8, 63],
+        "allocation_attempts": 2,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "alternating-meet",
+      "inputs": [2, 1, 2, 3, 4],
+      "deny_allocation": -1,
+      "words": [0, 4, 4, 2047],
+      "reference_expected": {
+        "status": "returned",
+        "words": [0, 4, 4, 2047],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "window-range-wrap",
+      "inputs": [3, 1, 2, 3, 4],
+      "deny_allocation": -1,
+      "words": [0, 4, 4, 511],
+      "reference_expected": {
+        "status": "returned",
+        "words": [0, 4, 4, 511],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "exhaust-reuse",
+      "inputs": [4, 1, 2, 3, 4],
+      "deny_allocation": -1,
+      "words": [0, 4, 4, 4095],
+      "reference_expected": {
+        "status": "returned",
+        "words": [0, 4, 4, 4095],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "init-refused",
+      "inputs": [5, 1, 2, 3, 4],
+      "deny_allocation": 0,
+      "words": [1, 0, 0, 0],
+      "reference_expected": {
+        "status": "returned",
+        "words": [1, 0, 0, 0],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      }
+    }
+  ]
+}

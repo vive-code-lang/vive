@@ -1,0 +1,266 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module deque_iter_client;
+import std.deque as deque;
+
+pub domain Mode = 0..5;
+
+pub sum Report {
+  Complete(deque.Count,deque.Count,deque.Count),
+  InitRefused,
+  Unexpected
+}
+
+// Ring convention for every history: one four-slot deque pushed back three
+// times, popped from the front once, then pushed back twice more, so the
+// occupied slots are 1,2,3,0 with head 1 and the logical order is
+// [second+12, third+13, third+23, fourth+24]. The tuple payload is
+// (final length, capacity, mode-local evidence mask); the refusal history
+// reports the empty InitRefused sum. Each history takes its deque, and
+// because the anchored iterator family only borrows the parent, the deque is
+// never consumed: every history releases it on every path before reporting.
+// The acquisition arms cannot return while the parent is still owned, so a
+// defect recorded inside an arm is settled after the arm closes, where the
+// deque is editable again and the settled release binding is accepted.
+
+// Mode 0: iterate the whole wrapped ring through the front cursor. The
+// iterator reads slots 1,2,3,0 in logical order while iter_len falls
+// 4-3-2-1-0, the fifth state is the empty length after exhaustion, and the
+// parent keeps its four residents and capacity after the lexical close.
+// Evidence bits: 1 length four, 2 capacity four, 4 iter_len four, 8/16/32/64
+// the four values in order, 128 iter_len zero, 256/512 length and capacity
+// after close.
+full_pass(take deq:deque.Deque,first:deque.Value,second:deque.Value,third:deque.Value,fourth:deque.Value)->Report {
+  evidence:deque.Count:=0;
+  bad:deque.Count:=0;
+  match deque.push_back(deq,first+11) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,second+12) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,third+13) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.pop_front(deq) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(value) => { if value!=first+11 { settled:=deque.release(deq); return Unexpected(); } } }
+  match deque.push_back(deq,third+23) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,fourth+24) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.len(deq) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(count) => { if count!=4 { settled:=deque.release(deq); return Unexpected(); } evidence=evidence+1; } }
+  match deque.capacity(deq) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(count) => { if count!=4 { settled:=deque.release(deq); return Unexpected(); } evidence=evidence+2; } }
+  match deque.iter(deq) {
+    Err(_) => { bad=1; }
+    Ok(it) => {
+      match deque.iter_len(deq,it) { Err(_) => { bad=1; } Ok(count) => { if count!=4 { bad=1; } evidence=evidence+4; } }
+      match deque.iter_next(deq,it) { Err(_) => { bad=1; } Ok(value) => { if value!=second+12 { bad=1; } evidence=evidence+8; } }
+      match deque.iter_next(deq,it) { Err(_) => { bad=1; } Ok(value) => { if value!=third+13 { bad=1; } evidence=evidence+16; } }
+      match deque.iter_next(deq,it) { Err(_) => { bad=1; } Ok(value) => { if value!=third+23 { bad=1; } evidence=evidence+32; } }
+      match deque.iter_next(deq,it) { Err(_) => { bad=1; } Ok(value) => { if value!=fourth+24 { bad=1; } evidence=evidence+64; } }
+      match deque.iter_len(deq,it) { Err(_) => { bad=1; } Ok(count) => { if count!=0 { bad=1; } evidence=evidence+128; } }
+    }
+  }
+  if bad!=0 { settled:=deque.release(deq); return Unexpected(); }
+  match deque.len(deq) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(count) => { if count!=4 { settled:=deque.release(deq); return Unexpected(); } evidence=evidence+256; } }
+  match deque.capacity(deq) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(count) => { if count!=4 { settled:=deque.release(deq); return Unexpected(); } evidence=evidence+512; } }
+  settled:=deque.release(deq);
+  return Complete(4,4,evidence);
+}
+
+// Mode 1: close the iterator early, with two of four residents unvisited.
+// The acquisition arm reads iter_len four, then second+12 and third+13, and
+// ends without exhausting; the lexical close restores full parent access, so
+// the deque takes a fifth resident (growing the backing from four to eight
+// slots) and reports length five and capacity eight afterwards. Evidence
+// bits: 1 iter_len four, 2/4 the two stepped values, 8 push_back Ok, 16
+// length five, 32 capacity eight.
+early_exit(take deq:deque.Deque,first:deque.Value,second:deque.Value,third:deque.Value,fourth:deque.Value)->Report {
+  evidence:deque.Count:=0;
+  bad:deque.Count:=0;
+  match deque.push_back(deq,first+11) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,second+12) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,third+13) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.pop_front(deq) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(value) => { if value!=first+11 { settled:=deque.release(deq); return Unexpected(); } } }
+  match deque.push_back(deq,third+23) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,fourth+24) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.iter(deq) {
+    Err(_) => { bad=1; }
+    Ok(it) => {
+      match deque.iter_len(deq,it) { Err(_) => { bad=1; } Ok(count) => { if count!=4 { bad=1; } evidence=evidence+1; } }
+      match deque.iter_next(deq,it) { Err(_) => { bad=1; } Ok(value) => { if value!=second+12 { bad=1; } evidence=evidence+2; } }
+      match deque.iter_next(deq,it) { Err(_) => { bad=1; } Ok(value) => { if value!=third+13 { bad=1; } evidence=evidence+4; } }
+    }
+  }
+  if bad!=0 { settled:=deque.release(deq); return Unexpected(); }
+  match deque.push_back(deq,fourth+34) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => { evidence=evidence+8; } }
+  match deque.len(deq) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(count) => { if count!=5 { settled:=deque.release(deq); return Unexpected(); } evidence=evidence+16; } }
+  match deque.capacity(deq) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(count) => { if count!=8 { settled:=deque.release(deq); return Unexpected(); } evidence=evidence+32; } }
+  settled:=deque.release(deq);
+  return Complete(5,8,evidence);
+}
+
+// Mode 2: alternate the two cursors over an odd-length range so they meet on
+// the middle element. The window [0,3) owns the first three residents; the
+// front read takes slot 1, the back read takes slot 3, and the second front
+// read takes the middle slot 2, after which the following iter_next and
+// iter_next_back both refuse with Empty. The parent is untouched: length
+// four with both end residents readable after the close. Evidence bits: 1
+// length four, 2 iter_len three, 4 next second+12, 8 next_back third+23, 16
+// next third+13, 32 iter_len zero, 64 refused next, 128 refused next_back,
+// 256 length four after close, 512/1024 the end residents in order.
+alternating_meet(take deq:deque.Deque,first:deque.Value,second:deque.Value,third:deque.Value,fourth:deque.Value)->Report {
+  evidence:deque.Count:=0;
+  bad:deque.Count:=0;
+  match deque.push_back(deq,first+11) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,second+12) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,third+13) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.pop_front(deq) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(value) => { if value!=first+11 { settled:=deque.release(deq); return Unexpected(); } } }
+  match deque.push_back(deq,third+23) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,fourth+24) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.len(deq) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(count) => { if count!=4 { settled:=deque.release(deq); return Unexpected(); } evidence=evidence+1; } }
+  match deque.range(deq,0,3) {
+    Err(_) => { bad=1; }
+    Ok(it) => {
+      match deque.iter_len(deq,it) { Err(_) => { bad=1; } Ok(count) => { if count!=3 { bad=1; } evidence=evidence+2; } }
+      match deque.iter_next(deq,it) { Err(_) => { bad=1; } Ok(value) => { if value!=second+12 { bad=1; } evidence=evidence+4; } }
+      match deque.iter_next_back(deq,it) { Err(_) => { bad=1; } Ok(value) => { if value!=third+23 { bad=1; } evidence=evidence+8; } }
+      match deque.iter_next(deq,it) { Err(_) => { bad=1; } Ok(value) => { if value!=third+13 { bad=1; } evidence=evidence+16; } }
+      match deque.iter_len(deq,it) { Err(_) => { bad=1; } Ok(count) => { if count!=0 { bad=1; } evidence=evidence+32; } }
+      match deque.iter_next(deq,it) { Err(_) => { evidence=evidence+64; } Ok(_) => { bad=1; } }
+      match deque.iter_next_back(deq,it) { Err(_) => { evidence=evidence+128; } Ok(_) => { bad=1; } }
+    }
+  }
+  if bad!=0 { settled:=deque.release(deq); return Unexpected(); }
+  match deque.len(deq) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(count) => { if count!=4 { settled:=deque.release(deq); return Unexpected(); } evidence=evidence+256; } }
+  match deque.get(deq,0) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(value) => { if value!=second+12 { settled:=deque.release(deq); return Unexpected(); } evidence=evidence+512; } }
+  match deque.get(deq,3) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(value) => { if value!=fourth+24 { settled:=deque.release(deq); return Unexpected(); } evidence=evidence+1024; } }
+  settled:=deque.release(deq);
+  return Complete(4,4,evidence);
+}
+
+// Mode 3: acquire a partial window whose back end crosses the physical wrap.
+// The window [1,4) owns the last three residents, so the front cursor walks
+// slots 2,3 and then the wrapped slot 0, reading third+13, third+23 and
+// fourth+24 in window order while iter_len falls 3-2-1-0. The parent keeps
+// all four residents and its first resident readable after the close.
+// Evidence bits: 1 capacity four, 2 length four, 4 iter_len three, 8/16/32
+// the three window values in order, 64 iter_len zero, 128 length four after
+// close, 256 the untouched first resident.
+window_range(take deq:deque.Deque,first:deque.Value,second:deque.Value,third:deque.Value,fourth:deque.Value)->Report {
+  evidence:deque.Count:=0;
+  bad:deque.Count:=0;
+  match deque.push_back(deq,first+11) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,second+12) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,third+13) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.pop_front(deq) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(value) => { if value!=first+11 { settled:=deque.release(deq); return Unexpected(); } } }
+  match deque.push_back(deq,third+23) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,fourth+24) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.capacity(deq) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(count) => { if count!=4 { settled:=deque.release(deq); return Unexpected(); } evidence=evidence+1; } }
+  match deque.len(deq) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(count) => { if count!=4 { settled:=deque.release(deq); return Unexpected(); } evidence=evidence+2; } }
+  match deque.range(deq,1,4) {
+    Err(_) => { bad=1; }
+    Ok(it) => {
+      match deque.iter_len(deq,it) { Err(_) => { bad=1; } Ok(count) => { if count!=3 { bad=1; } evidence=evidence+4; } }
+      match deque.iter_next(deq,it) { Err(_) => { bad=1; } Ok(value) => { if value!=third+13 { bad=1; } evidence=evidence+8; } }
+      match deque.iter_next(deq,it) { Err(_) => { bad=1; } Ok(value) => { if value!=third+23 { bad=1; } evidence=evidence+16; } }
+      match deque.iter_next(deq,it) { Err(_) => { bad=1; } Ok(value) => { if value!=fourth+24 { bad=1; } evidence=evidence+32; } }
+      match deque.iter_len(deq,it) { Err(_) => { bad=1; } Ok(count) => { if count!=0 { bad=1; } evidence=evidence+64; } }
+    }
+  }
+  if bad!=0 { settled:=deque.release(deq); return Unexpected(); }
+  match deque.len(deq) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(count) => { if count!=4 { settled:=deque.release(deq); return Unexpected(); } evidence=evidence+128; } }
+  match deque.get(deq,0) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(value) => { if value!=second+12 { settled:=deque.release(deq); return Unexpected(); } evidence=evidence+256; } }
+  settled:=deque.release(deq);
+  return Complete(4,4,evidence);
+}
+
+// Mode 4: exhaust an iterator, close it, and acquire a fresh one on the same
+// deque. The first iterator reads all four residents in order, refuses the
+// fifth iter_next with Empty, and reports iter_len zero; the parent keeps its
+// four residents between the two acquisitions. The fresh iterator reports
+// iter_len four again and reads second+12 first, so exhaustion leaves no
+// residue in the deque or its ring descriptor. Evidence bits: 1 iter_len
+// four, 2/4/8/16 the four values in order, 32 refused next, 64 iter_len
+// zero, 128 length four between iterators, 256 fresh iter_len four, 512
+// fresh next second+12, 1024 length four after both closes, 2048 capacity
+// four after both closes.
+exhaust_reuse(take deq:deque.Deque,first:deque.Value,second:deque.Value,third:deque.Value,fourth:deque.Value)->Report {
+  evidence:deque.Count:=0;
+  bad:deque.Count:=0;
+  match deque.push_back(deq,first+11) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,second+12) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,third+13) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.pop_front(deq) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(value) => { if value!=first+11 { settled:=deque.release(deq); return Unexpected(); } } }
+  match deque.push_back(deq,third+23) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,fourth+24) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(_) => {} }
+  match deque.iter(deq) {
+    Err(_) => { bad=1; }
+    Ok(it) => {
+      match deque.iter_len(deq,it) { Err(_) => { bad=1; } Ok(count) => { if count!=4 { bad=1; } evidence=evidence+1; } }
+      match deque.iter_next(deq,it) { Err(_) => { bad=1; } Ok(value) => { if value!=second+12 { bad=1; } evidence=evidence+2; } }
+      match deque.iter_next(deq,it) { Err(_) => { bad=1; } Ok(value) => { if value!=third+13 { bad=1; } evidence=evidence+4; } }
+      match deque.iter_next(deq,it) { Err(_) => { bad=1; } Ok(value) => { if value!=third+23 { bad=1; } evidence=evidence+8; } }
+      match deque.iter_next(deq,it) { Err(_) => { bad=1; } Ok(value) => { if value!=fourth+24 { bad=1; } evidence=evidence+16; } }
+      match deque.iter_next(deq,it) { Err(_) => { evidence=evidence+32; } Ok(_) => { bad=1; } }
+      match deque.iter_len(deq,it) { Err(_) => { bad=1; } Ok(count) => { if count!=0 { bad=1; } evidence=evidence+64; } }
+    }
+  }
+  if bad!=0 { settled:=deque.release(deq); return Unexpected(); }
+  match deque.len(deq) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(count) => { if count!=4 { settled:=deque.release(deq); return Unexpected(); } evidence=evidence+128; } }
+  match deque.iter(deq) {
+    Err(_) => { bad=1; }
+    Ok(it) => {
+      match deque.iter_len(deq,it) { Err(_) => { bad=1; } Ok(count) => { if count!=4 { bad=1; } evidence=evidence+256; } }
+      match deque.iter_next(deq,it) { Err(_) => { bad=1; } Ok(value) => { if value!=second+12 { bad=1; } evidence=evidence+512; } }
+    }
+  }
+  if bad!=0 { settled:=deque.release(deq); return Unexpected(); }
+  match deque.len(deq) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(count) => { if count!=4 { settled:=deque.release(deq); return Unexpected(); } evidence=evidence+1024; } }
+  match deque.capacity(deq) { Err(_) => { settled:=deque.release(deq); return Unexpected(); } Ok(count) => { if count!=4 { settled:=deque.release(deq); return Unexpected(); } evidence=evidence+2048; } }
+  settled:=deque.release(deq);
+  return Complete(4,4,evidence);
+}
+
+pub run(mode:Mode,first:deque.Value,second:deque.Value,third:deque.Value,fourth:deque.Value)->Report {
+  if mode==0 {
+    match deque.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        return full_pass(queue,first,second,third,fourth);
+      }
+    }
+  }
+  if mode==1 {
+    match deque.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        return early_exit(queue,first,second,third,fourth);
+      }
+    }
+  }
+  if mode==2 {
+    match deque.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        return alternating_meet(queue,first,second,third,fourth);
+      }
+    }
+  }
+  if mode==3 {
+    match deque.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        return window_range(queue,first,second,third,fourth);
+      }
+    }
+  }
+  if mode==4 {
+    match deque.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        return exhaust_reuse(queue,first,second,third,fourth);
+      }
+    }
+  }
+  if mode==5 {
+    match deque.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        gone:=deque.release(queue);
+        return Unexpected();
+      }
+    }
+  }
+  return Unexpected();
+}
