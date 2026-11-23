@@ -28,13 +28,20 @@ native evidence):
 - **Vector dedup/resize**: exposed (51cceee8d) after vector_transfer's
   import closure gained dedup.vive + sequence_resize.vive.
 - **Deque resize**: exposed (a229f0285).
-- **Anchored-iterator transport (Sol-approved design, in progress)**:
-  foundational data structures and provider binding (52b2784c4, 96af1a342),
-  resident-carrier routing and FunctionPlan.residentCalls (1522e1136).
-  Steps 4 (lexical operation checks) and 6 (copied-word element lowering)
-  are in flight. Steps 7 (public syntax, resolution, cleanup, facade) wait
-  on the typed std.map comparison the joint plan requires before public
-  exposure.
+- **Anchored-iterator transport (Sol-approved design, complete)**: the
+  lexical Iter role is implemented end to end — data structures, provider
+  binding, carrier routing, lexical operation checks, copied-word element
+  lowering, public syntax, admission wiring (52b2784c4, 96af1a342,
+  1522e1136, ee243a230, 90110e920, 47f5e9cc1) — and the deque facade
+  exposes iter/range/iter_len/iter_next/iter_next_back (efea6f1fc). The
+  qualification packet freezes six histories with 12 Reference
+  observations (ba93a172c); the guide records the lexical protocol and
+  the static refusal diagnostics (escape, conflicting access, incorrect
+  loan origin, post-arm use, return inside the arm). The typed std.map
+  comparison (surface/design/pair-yield-transport.md) satisfies the joint
+  plan's review requirement: typed map serves the demonstrated pair need,
+  and the word-hashmap pair-yield transport is drafted for joint review.
+  The upstream carrier-consistency guard (337f68381) is verified.
 
 Facade count: hashmap 23, deque 33, vector 25, bytes 4, search 4, utf8 2,
 hashset 10 — 101 operations across seven libraries, plus example programs
