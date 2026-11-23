@@ -7,6 +7,39 @@ outside this publishable repository.
 
 ## Latest language delivery
 
+The facade frontier reopened and closed again at a larger surface: the joint
+delivery plan (docs/surface-core-plan.md) guides the current phase. New since
+S-LIBRARY-044 (all qualified with frozen Reference rows and, where noted,
+native evidence):
+
+- **Drain family (deque)**: qualified (02ac8e5d8), six histories, twelve
+  Reference observations, native replay at O0/O2 in both call modes with
+  clean ASan+UBSan (cc82ed483). The Core destructive closer
+  `deque_drain.discard` is the family's finalizer.
+- **Into-iterator family (deque)**: exposed (7c9ec2a67) and qualified
+  (18710c152), five histories, ten Reference observations, native replay
+  (cc82ed483). The provider pin moved to deque_into_iter.vive.
+- **Hashmap drain and into families**: exposed (b8d1e353b) over the landed
+  Core closers `map_drain_discard`/`map_into_discard` (c63083b4f). The
+  pair-yielding drain_next/into_next stay deferred pending the joint
+  pair-transport decision.
+- **std.hashset**: new ten-member facade over owned_hash_set (aee6faa2a)
+  with an example program (f6cde2486).
+- **Vector dedup/resize**: exposed (51cceee8d) after vector_transfer's
+  import closure gained dedup.vive + sequence_resize.vive.
+- **Deque resize**: exposed (a229f0285).
+- **Anchored-iterator transport (Sol-approved design, in progress)**:
+  foundational data structures and provider binding (52b2784c4, 96af1a342),
+  resident-carrier routing and FunctionPlan.residentCalls (1522e1136).
+  Steps 4 (lexical operation checks) and 6 (copied-word element lowering)
+  are in flight. Steps 7 (public syntax, resolution, cleanup, facade) wait
+  on the typed std.map comparison the joint plan requires before public
+  exposure.
+
+Facade count: hashmap 23, deque 33, vector 25, bytes 4, search 4, utf8 2,
+hashset 10 — 101 operations across seven libraries, plus example programs
+for six. Full component regression: 2,530 tests, OK.
+
 Provider-backed search queries (S-LIBRARY-044) are qualified at Source `9d75688d7`, paired D340/C352, through the wordProviderLeafDAG profile extending S-MODULE-011 (Sol-directed; search deferral lifted). The search facade gains lower, upper, find and bounds over readonly word spans through private named-sum prototypes; all three Core procedures are single-exit total queries and find's Err carries the insertion index. Forty-four focused methods, ninety-two word-span Reference observations and 184 native observations pass, with allocations zero and canary backing intact; all 46 rows reuse frozen indices (16 originals pinned c269f2a13 + 8 windows) with no new numerical holdouts. BREAKING supply change: checking any std.search importer requires the search provider. The hand-written Source binary search is retained at its frozen revision as the packet control; no sortedness proof, performance or parity claim follows. Every facade in surface/std is now either fully exposed or explicitly deferred with a recorded decision. See the [search qualification](tests/stdlib/search-provider/QUALIFIED.md).
 
 
