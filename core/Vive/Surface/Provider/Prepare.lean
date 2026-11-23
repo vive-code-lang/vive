@@ -50,6 +50,21 @@ private def ownerType (c : Catalog) (t : Core.Ty) : Except String Core.Ty := do
 
 private def ordinaryOwner (c : Catalog) (n : String) := ownerType c (.named n [])
 
+/-- An anchored role carrier is a closed ordinary Core nominal whose Source
+    anchor scopes the exact parent carrier through its reference view. Unlike
+    word residents, several producers may open one anchored role. -/
+private def anchoredCarrier (c : Catalog) (parent : Core.Ty) (t : Core.Ty) : Except String Unit := do
+  let .named name args := t | throw s!"'{t.spelling}' is not a closed anchored role"
+  let n ← c.findNominal name
+  unless !n.resource && !n.hostOwned && !n.constructible && n.pairedRoots?.isNone &&
+      n.alternatives.isEmpty && args.length == n.params.length && args.all (· == .word) do
+    throw s!"{name}: anchored roles require a closed ordinary Core nominal"
+  let bindings := n.params.zip args
+  let some root := n.anchor | throw s!"{name}: anchored roles require a Source anchor"
+  let some view := n.anchorView? | throw s!"{name}: anchored roles require a declared anchor view"
+  unless root.subst bindings == parent && view.subst bindings == .ref parent do
+    throw s!"{name}: anchored roles must scope the exact parent carrier"
+
 private def resourceTypes (c : Catalog) (env : TypeEnv) (decls : Std.HashMap String Decl) (seed : Owners := {}) :
     Except String Owners := do
   let mut owners := seed
@@ -223,6 +238,40 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
             unless env.isScalar ty && sig.modes[i]? == some .value do fail "resident extras require scalar values"
         let carrier <- (physical env owners parent).mapError diagnostic
         let _ <- (ownerType c carrier).mapError diagnostic
+        let anchored := match anchoredCarrier c carrier (.named good []) with
+          | .ok _ => true | .error _ => false
+        if anchored then
+          let _ <- (anchoredCarrier c carrier (.named good [])).mapError diagnostic
+          let (targetName,args) <- (target d fn.body).mapError diagnostic
+          let (callee,procedure) <- (c.select targetName args).mapError diagnostic
+          unless procedure.requirements.isEmpty do fail "anchored producers require no protocol authority"
+          let fs := procedure.formals.toArray
+          unless fs.all (fun f => !f.entry || (f.ok && f.err && !hasLoan f)) do
+            fail "anchored producer inputs must be retained and loan-free on both exits"
+          let #[(reference,referenceAt)] := fs.zipIdx.filter (fun (f,_) => f.entry && f.ty == .ref carrier)
+            | failAt path d.name.toSite "S_LIBRARY" "anchored producers require one exact incoming parent reference"
+          let #[(item,itemAt)] := fs.zipIdx.filter (fun (f,_) => !f.entry)
+            | failAt path d.name.toSite "S_LIBRARY" "anchored producers require one fresh output"
+          let .named outName _ := item.ty
+            | failAt path d.name.toSite "S_LIBRARY" "anchored producers require one anchored nominal output"
+          unless outName == good do fail "anchored producers must output the declared role nominal"
+          unless item.ok && !item.err && item.loanFrom == some reference.name &&
+              item.loanFromAny?.isNone && item.pairedFrom?.isNone do
+            fail "anchored outputs require one fresh success-only nominal loaned by the parent"
+          let some refused := singleton env #[bad] | failAt path d.name.toSite "S_LIBRARY" "resident refusal requires a singleton"
+          let mut actuals : Array (Prod String Core.Ty) := #[]
+          for ((name,_),i) in sig.params.zipIdx do
+            if i == sourceIndex then actuals := actuals.push (reference.name,.ref carrier)
+            else actuals := actuals.push (name,.word)
+          let mapping <- (matchInputs callee fs actuals).mapError diagnostic
+          if let some existing := types.residents[good]? then
+            unless existing.kind == .anchored && existing.parent == parent && existing.parentInput == sourceIndex do
+              fail "anchored role producers must share one parent view"
+          let roleInfo := ResidentRole.mk parent d.name.text sourceIndex .anchored
+          types := {types with residents := types.residents.insert good roleInfo, residentProducers := types.residentProducers.insert d.name.text good}
+          let referenceInfo := ResidentPlan.mk good sourceIndex referenceAt itemAt
+          plans := plans.insert d.name.text {callee,formals := fs,inputs := mapping,ownerViews := #[referenceAt],wordViews := #[],resident := some referenceInfo,ok := {outputs := #[itemAt]},err := {singleton := some refused}}
+          continue
         let (targetName,args) <- (target d fn.body).mapError diagnostic
         let (callee,procedure) <- (c.select targetName args).mapError diagnostic
         unless procedure.requirements.isEmpty do fail "resident producer requires no protocol authority"
@@ -258,6 +307,78 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
         plans := plans.insert d.name.text {callee,formals := fs,inputs := mapping,ownerViews := #[referenceAt],wordViews,resident := some referenceInfo,ok := {outputs := #[itemAt]},err := {singleton := some refused}}
     unless types.residents.contains role.name.text do
       failAt sources[0]!.1 role.name.toSite "S_LIBRARY" "resident role lacks a checked producer"
+  -- Anchored operations bind after every acquisition: one view of the parent
+  -- plus one edit of the resident transports exactly one fresh value out.
+  for (path,m) in sources do
+    for d in m.declarations do
+      let .function fn := d.value | continue
+      if plans.contains d.name.text then continue
+      unless fn.body matches .provider .. do continue
+      let some sig := types.signatures[d.name.text]? | continue
+      let roleNames := sig.params.zipIdx.filterMap fun ((_,t),_) =>
+        match t with
+        | .named n => if types.residents[n]?.any (·.kind == .anchored) then some n else none
+        | _ => none
+      if roleNames.isEmpty then continue
+      let fail := fun (why : String) => failAt (α := Unit) path d.name.toSite "S_LIBRARY" why
+      let diagnostic := fun why => s!"{path}:{d.name.line}:{d.name.column}: S_LIBRARY: {why}"
+      unless !d.isPublic && fn.typeParameters.isEmpty && fn.effects.isNone do
+        fail "anchored operations require one private explicit provider target"
+      let #[roleName] := roleNames
+        | failAt path d.name.toSite "S_LIBRARY" "anchored operations require exactly one anchored resident input"
+      unless sig.params.size == 2 do
+        fail "anchored operations require one parent view and one resident edit"
+      let #[residentInput] := sig.params.zipIdx.filterMap fun ((_,t),i) =>
+          match t with | .named n => if n == roleName then some i else none | _ => none
+        | failAt path d.name.toSite "S_LIBRARY" "anchored operations require one anchored resident input"
+      let #[parentInput] := sig.params.zipIdx.map (·.2) |>.filter (· != residentInput)
+        | failAt path d.name.toSite "S_LIBRARY" "anchored operations require one parent view and one resident edit"
+      let some (_,parentTy) := sig.params[parentInput]? | continue
+      let some role := types.residents[roleName]? | continue
+      unless parentTy == role.parent do fail "anchored operations require the role's exact parent view"
+      unless sig.modes[parentInput]? == some .view do fail "anchored operations require a view of the parent"
+      unless sig.modes[residentInput]? == some .edit do fail "anchored operations require edit access to the resident"
+      let carrier <- (physical env owners parentTy).mapError diagnostic
+      let (targetName,args) <- (target d fn.body).mapError diagnostic
+      let (callee,procedure) <- (c.select targetName args).mapError diagnostic
+      unless procedure.requirements.isEmpty do fail "anchored operations require no protocol authority"
+      let fs := procedure.formals.toArray
+      let #[(reference,referenceAt)] := fs.zipIdx.filter (fun (f,_) => f.entry && f.ty == .ref carrier)
+        | failAt path d.name.toSite "S_LIBRARY" "anchored operations require one exact incoming parent reference"
+      let #[(held,heldAt)] := fs.zipIdx.filter (fun (f,_) => f.entry &&
+          (match f.ty with | .named n _ => n == roleName | _ => false))
+        | failAt path d.name.toSite "S_LIBRARY" "anchored operations require one exact incoming resident"
+      unless fs.all (fun f => !f.entry || (f.ok && f.err)) do
+        fail "anchored operation inputs must be retained on both exits"
+      unless !hasLoan reference do fail "anchored operations must retain the parent reference loan-free"
+      unless held.loanFrom == some reference.name && held.loanFromAny?.isNone && held.pairedFrom?.isNone do
+        fail "anchored operations must retain the resident on the parent reference"
+      let #[(item,itemAt)] := fs.zipIdx.filter (fun (f,_) => !f.entry)
+        | failAt path d.name.toSite "S_LIBRARY" "anchored operations require one fresh output"
+      unless item.ok && !item.err do fail "anchored operations require one success-only output"
+      let copiedWord <-
+        if item.ty == .word then do
+          unless !hasLoan item do fail "anchored word outputs must be loan-free"
+          pure (some itemAt)
+        else if item.ty == .ref .word then do
+          unless item.loanFrom == some reference.name && item.loanFromAny?.isNone && item.pairedFrom?.isNone do
+            fail "anchored ref<word> outputs must depend only on the parent reference"
+          pure none
+        else failAt path d.name.toSite "S_LIBRARY" "anchored operations require a loan-free word or a parent-loaned ref<word> output"
+      let .result okPayload badPayload := sig.result
+        | failAt path d.name.toSite "S_LIBRARY" "anchored operations require a Result outcome"
+      unless env.isScalar okPayload do fail "anchored operations require one scalar value payload"
+      let some refused := singleton env #[badPayload] | failAt path d.name.toSite "S_LIBRARY" "resident refusal requires a singleton"
+      let mut actuals : Array (Prod String Core.Ty) := #[]
+      for ((_,_),i) in sig.params.zipIdx do
+        if i == parentInput then actuals := actuals.push (reference.name,.ref carrier)
+        else actuals := actuals.push (held.name,held.ty)
+      let mapping <- (matchInputs callee fs actuals).mapError diagnostic
+      let operation : ResidentOperation := {role := roleName,parentInput,residentInput}
+      types := {types with residentOperations := types.residentOperations.insert d.name.text operation}
+      let transport := AnchoredOperationPlan.mk roleName parentInput residentInput referenceAt heldAt copiedWord
+      let transportPlan : CallPlan := {callee,formals := fs,inputs := mapping,ownerViews := #[referenceAt],wordViews := #[],anchored := some transport,ok := {outputs := #[itemAt]},err := {singleton := some refused}}
+      plans := plans.insert d.name.text transportPlan
   let contains := fun (ty : Ty) => types.residents.contains ty.spelling ||
     (types.alternatives ty).any (fun (_,fields) => fields.any (fun f => types.residents.contains f.spelling))
   for (path,m) in sources do
@@ -271,7 +392,8 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
           failAt path d.name.toSite "S_RESOURCE" "resident roles cannot be stored in outcomes"
       | .function _ =>
         if let some sig := types.signatures[d.name.text]? then
-          if sig.params.any (fun (_,t) => contains t) || (contains sig.result && !plans.contains d.name.text) then
+          if !plans.contains d.name.text &&
+              (sig.params.any (fun (_,t) => contains t) || contains sig.result) then
             failAt path d.name.toSite "S_RESOURCE" "resident roles require a direct matched producer and cannot cross function boundaries"
       | _ => pure ()
   return (types,plans)
