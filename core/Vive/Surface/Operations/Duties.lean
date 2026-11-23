@@ -79,6 +79,9 @@ def prepareDuties (catalog : Option Provider.Catalog) (sources : Array (String Ã
   let mut duties : Duties := {}
   for (path,m) in sources do
     for d in m.declarations do
+      -- A registered resident already has a successfully checked acquisition
+      -- or operation plan; ordinary raw-role refusals do not apply to it.
+      if env.residents.contains d.name.text then continue
       if d.isPublic && (d.value matches .resource none) then
         failAt path d.name.toSite "S_OPERATION" "view and duty declarations must be private"
       let .function f := d.value | continue
@@ -90,6 +93,7 @@ def prepareDuties (catalog : Option Provider.Catalog) (sources : Array (String Ã
       | .ok next => duties := next
   for (path,m) in sources do
     for d in m.declarations do
+      if env.residents.contains d.name.text then continue
       if env.resources[d.name.text]? == some none && !duties.carriers.contains d.name.text then
         failAt path d.name.toSite "S_OPERATION" s!"{d.name.text}: every duty or view needs an exact checked terminal binding"
       let .function f := d.value | continue

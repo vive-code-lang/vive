@@ -62,6 +62,15 @@ private def closedParameters (ds : Declarations) (owner : Scope) (at_ : Token)
   for ref in leaves ty do
     unless parameters.any (·.text == ref.text) do closedLeaf ds owner at_ ref
 
+/-- Anchored-role deferral considers only declarations resolved from the same
+    module as the candidate role itself. -/
+private def sameModule (ds : Declarations) (s : Scope) : Array Decl := Id.run do
+  let mut found := #[]
+  for (_,a) in ds do
+    if a.owner.unit.parsed.name.text == s.unit.parsed.name.text then
+      found := found.push a.decl
+  return found
+
 private def resultTags (ds : Declarations) (r : Option TypeRef) : Array String := Id.run do
   match r with
   | some (.result ..) => return #["Ok","Err"]
@@ -113,7 +122,11 @@ private def checkFunction (ds : Declarations) (s : Scope) (d : Decl) (f : Functi
 def checkContract (ds : Declarations) (s : Scope) (d : Decl) : Except String Unit := do
   match d.value with
   | .resource none =>
-    if d.isPublic then s.problem d.name "S_OPERATION" "view and duty declarations must be private"
+    -- Only a same-module explicit provider acquisition of the anchored shape
+    -- defers the public no-finalizer refusal. Every other public unfinalized
+    -- resource stays rejected.
+    if d.isPublic && !Resident.candidateAnchoredRole (sameModule ds s) d then
+      s.problem d.name "S_OPERATION" "view and duty declarations must be private"
   | .resource (some fin) =>
     let provided := ds[fin.text]?.any fun a => a.decl.value matches .function {body := .provider .., ..}
     if d.isPublic && !provided then s.problem fin "S_RESOURCE" "public resource requires an explicit checked finalizer"
