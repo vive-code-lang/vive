@@ -54,12 +54,13 @@ class StandardHashmap(unittest.TestCase):
         module = load(LIBRARY, self.library)
         api = module.api()
         prior = {'init', 'len', 'capacity', 'release', 'insert'}
-        self.assertEqual(set(api['functions']), prior | {'get', 'remove', 'upsert', 'contains', 'is_empty', 'reserve', 'shrink_to', 'shrink_to_fit', 'clear', 'remove_entry', 'take_entry'})
+        self.assertEqual(set(api['functions']), prior | {'get', 'remove', 'upsert', 'contains', 'is_empty', 'reserve', 'shrink_to', 'shrink_to_fit', 'clear', 'remove_entry', 'take_entry',
+                                                         'drain', 'drain_len', 'drain_finish_empty', 'release_drain', 'into_iter', 'into_len', 'release_into'})
         for name in prior:
             self.assertEqual(module.api(name), frozen.api(name))
         # get, remove and upsert keep their individually pinned API shapes in
         # their own tests; the frozen candidate packet predates them.
-        self.assertEqual(api['resources'], ['std.hashmap.Map'])
+        self.assertEqual(api['resources'], ['std.hashmap.Drain', 'std.hashmap.Map', 'std.hashmap.MapInto'])
         self.assertEqual(api['domains']['std.hashmap.Inserted'], [0,1])
         for name in ('Count', 'Key', 'Value'):
             self.assertEqual(api['domains']['std.hashmap.'+name], [0,'18446744073709551615'])

@@ -37,3 +37,16 @@ pub get(view map:Map,key:Key)->Result[Value,Empty] {
     Ok(cell) => { return Ok(Value(cell.value)); }
   }
 }
+
+pub resource Drain using release_drain;
+pub drain(take map:Map)->Result[Drain,Map] = map_drain[word,word];
+pub drain_len(view drain:Drain)->Result[Count,Refused] = map_drain_len[word,word];
+// SKIP drain_next for now — pair-yielding, needs stored-variant transport
+pub drain_finish_empty(take drain:Drain)->Result[Map,Drain] = map_drain_finish_empty[word,word];
+pub release_drain(take drain:Drain)->Result[Done,Done] = map_drain_discard[word,word];
+
+pub resource MapInto using release_into;
+pub into_iter(take map:Map)->Result[MapInto,Map] = map_into_iter[word,word];
+pub into_len(edit iter:MapInto)->Result[Count,Refused] = map_into_len[word,word];
+// SKIP into_next for now — pair-yielding
+pub release_into(take iter:MapInto)->Result[Done,Done] = map_into_discard[word,word];
