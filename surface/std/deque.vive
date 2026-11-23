@@ -35,6 +35,13 @@ pub drain_next(edit drain:Drain)->Result[Value,Empty] = deque_drain_next[word];
 pub drain_next_back(edit drain:Drain)->Result[Value,Empty] = deque_drain_next_back[word];
 pub drain_finish_empty(take drain:Drain)->Result[Deque,Drain] = deque_drain_finish_empty[word];
 pub release_drain(take drain:Drain)->Result[Done,Done] = deque_drain_discard[word];
+
+pub resource IntoIter using release_into;
+pub into_iter(take deq:Deque)->Result[IntoIter,Deque] = deque_into_iter[word];
+pub into_next(edit iter:IntoIter)->Result[Value,Empty] = deque_into_next[word];
+pub into_next_back(edit iter:IntoIter)->Result[Value,Empty] = deque_into_next_back[word];
+pub into_len(edit iter:IntoIter)->Result[Count,Refused] = deque_into_len[word];
+pub release_into(take iter:IntoIter)->Result[Done,Done] = deque_into_discard[word];
 pub release(take deq:Deque)->Result[Done,Done] = deque_drop[word];
 
 resource DequeWord;

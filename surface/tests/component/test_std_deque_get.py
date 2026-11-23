@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT/'surface/tests/stdlib/deque-get'
 OLD = ROOT/'surface/tests/stdlib/deque'
 LIBRARY = ROOT/'surface/std/deque.vive'
-CORE = ROOT/'core/std/owned_deque.vive'
+CORE = ROOT/'core/std/deque_into_iter.vive'
 
 
 class StandardDequeGet(unittest.TestCase):
