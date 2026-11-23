@@ -931,3 +931,14 @@ fn search_result<T> data take scan:DequeSearch<T>@data -> pos found ! scan
   with move scan as base remaining ..
     if (remaining | back) != 0 fail
     pos = base -% start +% offset
+
+
+namespace deque_drain
+
+fn discard<T> take drain
+  let item, deq:Deque<T>
+  round:
+  while try deque_drain_next(..)
+    drop(item)
+  finish_empty .. else round
+  drop(deq)
