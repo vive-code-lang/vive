@@ -26,3 +26,12 @@ fn into_remaining<T> take iter -> deq:Deque<T> ! deq
 fn into_release_empty<T> take iter ! iter
   with move iter as deq
     invoke release_empty deq ?
+
+# A caller with mandatory elements explicitly settles each remaining original
+# before release. This convenience form uses the element's disposer.
+fn into_discard<T> take iter:DequeIntoIter<T>
+  let item:T
+  round:
+  while try deque_into_next(..)
+    drop item
+  into_release_empty .. else round

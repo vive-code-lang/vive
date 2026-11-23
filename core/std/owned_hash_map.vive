@@ -570,6 +570,15 @@ fn projection_release_empty<K,V,M>(take iter:HashMapIntoProjection<K,V,M>) ! ite
   with move iter as pairs
     invoke release_empty pairs ?
 
+# A caller with mandatory pairs settles each remaining one explicitly. This
+# convenience form uses the pair's disposers and then releases the backing.
+fn discard<K,V> take iter:HashMapIntoIter<K,V>
+  let key, value
+  round:
+  while try next(..)
+    drop key, value
+  release_empty .. else round
+
 # A drain owns the map until every key and value has been yielded or disposed.
 # Its backing can be returned intact, including after an early close.
 resource HashMapDrain<K,V> entries:HashMapIntoIter<K,V>
@@ -605,6 +614,16 @@ fn drain_close<K,V> take drain -> map ! drain
   while try drain_next(..)
     drop key, value
   drain_finish_empty .. ?
+
+# A caller with mandatory pairs settles each remaining one explicitly. This
+# convenience form uses the pair's disposers and then releases the table.
+fn drain_discard<K,V> take drain
+  let key, value, map:HashMap<K,V>
+  round:
+  while try drain_next(..)
+    drop key, value
+  drain_finish_empty .. else round
+  drop map
 
 # A filter owns the table until close. A visit owns its hole and resident key
 # while the caller exclusively holds the value, including any replacement.
