@@ -10,7 +10,7 @@ The modules below expose value-function contracts. `std.hashmap` specializes in 
 | [std.le](le.vive) | `Width`, `Word`, `Error`, explicit view/edit Bytes | Little-endian `read`, `write` |
 | [std.utf8](utf8.vive) | `Count`, `Step`, `Validation`, explicit view Bytes | Existing Core UTF-8 `validate`, `valid` |
 | [std.words](words.vive) | `Index`, `Value`, `Match`, explicit view Words | Checked `total`, equality `count`, first-match `find` |
-| [std.search](search.vive) | `Index`, `Value`, `Bounds`, explicit view Words | Sorted unsigned `lower`, `upper`, `bounds` |
+| [std.search](search.vive) | `Index`, `Value`, `Bounds`, `Search`, explicit view Words | Sorted unsigned `lower`, `upper`, `find`, `bounds` |
 | [std.be](be.vive) | `Width`, `Word`, `Error`, explicit view/edit Bytes | Big-endian `read`, `write` |
 | [std.order](order.vive) | Exact caller numeric T; intrinsic Bool predicates | `min`, `max`, `same`, `less`, inclusive `within` |
 | [std.vector](vector.vive) | Full-word `Count`/`Value`, opaque `Vector`, explicit outcomes | Owned word-vector construction, length/capacity queries, transfer and splitting, `swap`/`clear`/`truncate` edits with the backing retained |
