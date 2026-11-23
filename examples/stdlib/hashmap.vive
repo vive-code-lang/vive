@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// Demonstrates the std.hashmap facade: construction, upsert, entry
+// procedures, lookup, membership, capacity management and clearing.
+module stdlib_hashmap;
+import std.hashmap as h;
+
+pub sum Report {
+  Ok(h.Key, h.Value, h.Count),
+  InitRefused,
+  Unexpected
+}
+
+exercise(edit map:h.Map)->Report {
+  // Insert two residents.
+  match h.insert(map,12,10) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,17,20) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  // Upsert replaces in place.
+  match h.upsert(map,12,15) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  // Entry removal returns the stored pair.
+  match h.remove_entry(map,17) {
+    Err(_) => { return Unexpected(); }
+    Ok(stored,value) => { if stored!=17 || value!=20 { return Unexpected(); } }
+  }
+  // Membership and lookup.
+  match h.contains(map,12) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } } }
+  match h.get(map,12) { Err(_) => { return Unexpected(); } Ok(v) => { if v!=15 { return Unexpected(); } } }
+  match h.len(map) { Err(_) => { return Unexpected(); } Ok(c) => { if c!=1 { return Unexpected(); } } }
+  return Ok(17,15,1);
+}
+
+pub run()->Report {
+  match h.init(6) {
+    Err(_) => { return InitRefused(); }
+    Ok(map) => {
+      report:=exercise(map);
+      gone:=h.release(map);
+      match report {
+        Ok(k,v,c) => { return Ok(k,v,c); }
+        InitRefused => { return Unexpected(); }
+        Unexpected => { return Unexpected(); }
+      }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// Demonstrates the std.search facade: bounds, find and the insertion index.
+module stdlib_search;
+import std.search as s;
+
+pub sum Report {
+  Bounds(s.Index,s.Index),
+  Found(s.Index),
+  Inserted(s.Index),
+  Unexpected
+}
+
+pub run(view input:Words, key:s.Value)->Report {
+  // bounds returns Missing(lower,upper) when the key is absent,
+  // Found(lower,upper) when present (lower < upper).
+  match s.bounds(input,key) {
+    Missing(lo,up) => {
+      // find returns Err(insertion_index) for a missing key.
+      match s.find(input,key) {
+        Err(pos) => { return Inserted(pos); }
+        Ok(_) => { return Unexpected(); }
+      }
+    }
+    Found(lo,up) => {
+      return Bounds(lo,up);
+    }
+  }
+}
