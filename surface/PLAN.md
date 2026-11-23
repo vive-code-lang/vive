@@ -1,5 +1,8 @@
 # Surface development plan
 
+[Joint Surface and Core plan](../docs/surface-core-plan.md) tracks the current
+collection qualification, shared interface decisions and product gates.
+
 ## Latest language delivery
 
 Provider-backed search queries (S-LIBRARY-044) are qualified at Source `9d75688d7`, paired D340/C352, through the wordProviderLeafDAG profile extending S-MODULE-011 (Sol-directed; search deferral lifted). The search facade gains lower, upper, find and bounds over readonly word spans through private named-sum prototypes; all three Core procedures are single-exit total queries and find's Err carries the insertion index. Forty-four focused methods, ninety-two word-span Reference observations and 184 native observations pass, with allocations zero and canary backing intact; all 46 rows reuse frozen indices (16 originals pinned c269f2a13 + 8 windows) with no new numerical holdouts. BREAKING supply change: checking any std.search importer requires the search provider. The hand-written Source binary search is retained at its frozen revision as the packet control; no sortedness proof, performance or parity claim follows. Every facade in surface/std is now either fully exposed or explicitly deferred with a recorded decision. See the [search qualification](tests/stdlib/search-provider/QUALIFIED.md).

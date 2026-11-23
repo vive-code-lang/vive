@@ -1,5 +1,8 @@
 # Core execution plan
 
+[Joint Surface and Core plan](../docs/surface-core-plan.md) tracks the current
+collection qualification, shared interface decisions and product gates.
+
 Use this document for proposed Core work and acceptance evidence, not as a list of missing compiler features. The [compiler-scaling qualification](../benchmarks/results/2026-11-14-linear-compiler/README.md) already records delivered indexing, graph traversal, frame and package changes. Remaining scaling work concerns expanded generic instances, wide joins, package images and root-specific specialization; the original [scaling design](../docs/research/compiler-scaling-design.md) remains a dated proposal.
 
 This is the Core team's execution plan after the owner-approved [Bend 2 study](../docs/research/bend-2-source-study.md). Jeff's team owns Core implementation and its validation. [DESIGN.md](DESIGN.md) defines the existing design and trust boundary; [the Core spec](spec/SPEC.md) and the paired compatibility contracts remain authoritative. This plan does not adopt Bend's type theory, tagged-word ABI or runtime.
