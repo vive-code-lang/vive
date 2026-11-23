@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module std.hashset;
+pub domain Count = 0..18446744073709551615;
+pub domain Key = 0..18446744073709551615;
+pub domain Value = 0..18446744073709551615;
+pub domain Found = 0..1;
+pub domain Inserted = 0..1;
+pub domain Done = 0..0;
+pub domain Empty = 0..0;
+pub domain Refused = 0..0;
+pub resource Set using release;
+
+pub init(reserve:Count)->Result[Set,Refused] = set_init[word];
+pub len(view set:Set)->Result[Count,Refused] = set_len[word];
+pub capacity(view set:Set)->Result[Count,Refused] = set_capacity_ref[word];
+pub contains(edit set:Set,query:Key)->Result[Found,Refused] = set_contains[word];
+pub insert(edit set:Set,item:Key)->Result[Inserted,Refused] = set_insert[word];
+pub remove(edit set:Set,query:Key)->Result[Empty,Refused] = set_erase[word];
+pub take_item(edit set:Set,query:Key)->Result[Value,Refused] = set_take[word];
+pub clear(edit set:Set)->Result[Done,Refused] = set_clear[word];
+pub reserve(edit set:Set,additional:Count)->Result[Done,Refused] = set_reserve[word];
+pub release(take set:Set)->Result[Done,Done] = set_drop[word];
