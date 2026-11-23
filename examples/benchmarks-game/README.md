@@ -54,7 +54,7 @@ The [study runner](../../benchmarks/studies/benchmarks_game/run.py) builds in re
 
 ## Compare languages
 
-See the [M5 Max and Xeon results](../../benchmarks/results/2026-11-21-benchmarks-game/README.md) for all ten programs, memory use and experiments on the remaining performance gaps.
+See the [M5 Max and Xeon results](../../benchmarks/results/2026-11-22-word-and-record-loops/README.md) for all ten programs, [independent workloads](../../benchmarks/studies/benchmarks_game/holdout.py) and experiments that isolate remaining costs. The [earlier comparison](../../benchmarks/results/2026-11-21-benchmarks-game/README.md) covers owned storage and cross-module calls.
 
 ```sh
 ./benchmarks/bench study benchmarks-game -- --compare --bin k-nucleotide

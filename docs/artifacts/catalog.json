@@ -4279,5 +4279,14 @@
       "bytes": 43365,
       "source_revision": "0301ce5e0b94323555785568e10065b6b0ae7911"
     }
+  ],
+  "word-and-record-loops-20261122": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "word-and-record-loops-20261122.tar.gz",
+      "directory": "benchmarks/results/2026-11-22-word-and-record-loops",
+      "bytes": 179299,
+      "source_revision": "c7e96e67fac6158b12685f18f4c3bd3953529af3"
+    }
   ]
 }
