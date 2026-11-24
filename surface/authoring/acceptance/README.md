@@ -66,6 +66,29 @@ reported error flag and known token subtotal. Keep the original stdout with
 the run evidence. Claude accounts for uncached input, cache writes and cache
 reads in separate buckets. [Claude prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching#tracking-cache-performance)
 
+## Inspect a GLM gateway receipt
+
+Save the exact response body from one nonstreaming Chat Completions request and
+its observed process exit. An interrupted request without a response body uses
+an empty receipt. The inspector reads these files offline.
+
+```sh
+python3 -m surface.authoring.acceptance.glm_receipt response.json \
+  --process-exit 0 --output /tmp/vive-glm-receipt-check.json
+```
+
+Exit 0 means the gateway reported the expected model and one terminal choice,
+the prompt and completion counters add to the reported total, and each
+reported detail fits its respective parent. Exit 2 records missing or invalid
+evidence. An unavailable or disputed counter is `null`. The report includes the
+receipt digest and observed process exit. Determine request and task success
+separately from the counter checks.
+
+The gateway model field is a reported identity. Backend version attestation
+and the mapping to disjoint accountant categories remain separate readiness
+requirements. The report leaves counters in the gateway's vocabulary and
+keeps cache and reasoning details separate from the reported total.
+
 ## Accounting rules
 
 | Situation | Required disposition |

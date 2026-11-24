@@ -4,18 +4,8 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
+from surface.authoring.acceptance.receipt import decode
 from surface.authoring.resources.maintenance.meter import FIELDS, MODEL, NORMAL, audit, natural
-
-
-def unique_object(pairs):
-    obj = dict(pairs)
-    if len(obj) != len(pairs):
-        raise ValueError('duplicate JSON key')
-    return obj
-
-
-def invalid_constant(_):
-    raise ValueError('nonfinite JSON constant')
 
 
 def normalize(raw, process_exit):
@@ -24,7 +14,7 @@ def normalize(raw, process_exit):
     reasons = []
     result_is_error = None
     try:
-        provider = json.loads(raw, object_pairs_hook=unique_object, parse_constant=invalid_constant)
+        provider = decode(raw)
     except ValueError:
         reasons.append('missing-result' if not raw.strip() else 'invalid-json')
     else:

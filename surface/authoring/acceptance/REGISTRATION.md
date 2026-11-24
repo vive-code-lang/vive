@@ -107,6 +107,32 @@ value. Record that usage as unknown. The completed receipts still lack a
 resolved model identity, and the gateway's counters remain to be reconciled
 before assigning disjoint token buckets or registering this configuration.
 
+#### Direct gateway development probe, 2026-11-24
+
+The configured Chat Completions route reported `vllm/GLM-5.3-NVFP4` on
+all four complete tool-free requests. A literal smoke passed. A generation
+prompt with a fixed 760-record prefix requested a bare JSON array of 1 through
+128, then repeated the same prompt. The repair requested 1 through 129. The
+first generation matched exactly. The repeat and repair responses included
+extra content and failed the exact JSON-only check.
+
+| Request | Process exit | Inspector exit | Exact result | Prompt | Completion | Total | Cache read | Cache create | Reasoning |
+| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Literal | 0 | 0 | Pass | 21 | 57 | 78 | 0 | 0 | 50 |
+| Generate | 0 | 0 | Pass | 7,094 | 282 | 7,376 | 0 | 6,912 | 23 |
+| Repeat | 0 | 0 | Fail | 7,094 | 797 | 7,891 | 6,656 | 256 | 138 |
+| Repair | 0 | 0 | Fail | 7,108 | 827 | 7,935 | 6,656 | 256 | 231 |
+| Interrupt | 130 | 2 | Unobserved | Unknown | Unknown | Unknown | Unknown | Unknown | Unknown |
+
+The interrupt observer saw a streamed chunk without usage and sent SIGINT
+before consuming a final meter. The inspector received a zero-byte receipt.
+The request could still have consumed provider tokens. The [offline receipt
+inspector](README.md#inspect-a-glm-gateway-receipt) checked the four completed
+bodies and three separate read-only review replies. These probes establish
+which counters the gateway reports and demonstrate observed cache reuse.
+Backend version attestation, CLI reconciliation and a disjoint bucket mapping
+remain open for cohort registration.
+
 ## Grade before counting a success
 
 Record first parse, semantic/admission and independent behavior successes
