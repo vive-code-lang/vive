@@ -57,14 +57,14 @@ def posting_pairs(receipt):
 
 
 @contextmanager
-def server(binary, engine, store, output, processes, stage):
+def server(binary, engine, store, output, processes, stage, *, log_options=('--log-level', 'error')):
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]
     address = f'127.0.0.1:{port}'
     storage = ['--store', 'badger'] if engine == 'go' else ['--store', 'regolith', '--workers', '2']
     argv = [str(binary), 'start', '--rootdir', str(store), '--url', address, *storage,
-            '--no-p2p', '--no-keyring', '--no-telemetry', '--log-level', 'error']
+            '--no-p2p', '--no-keyring', '--no-telemetry', *log_options]
     log = output / f'{stage}.log'
     record = dict(stage=stage, argv=argv, log=log.name, pid=None, listening=False, signal=None, exit=None, forced=False)
     processes.append(record)
@@ -122,11 +122,11 @@ def replay(binary, engine, output, report, observer=None):
                 f'{name} returned invalid GraphQL rows')
         return rows
 
-    def command(name, args):
+    def command(name, args, *, timeout=35):
         argv = list(map(str, args))
         row = dict(name=name, argv=argv, exit=None)
         report['commands'].append(row)
-        result = subprocess.run(argv, cwd=output, text=True, capture_output=True, timeout=35)
+        result = subprocess.run(argv, cwd=output, text=True, capture_output=True, timeout=timeout)
         row.update(exit=result.returncode, stdout=result.stdout, stderr=result.stderr)
         require(result.returncode == 0, f'{name} exited {result.returncode}')
         return result.stdout
@@ -155,7 +155,7 @@ def replay(binary, engine, output, report, observer=None):
 
     def postings(stage, expected):
         if observer:
-            reply = json.loads(command(f'{stage}-postings', [observer, binary, store]))
+            reply = json.loads(command(f'{stage}-postings', [observer, binary, store], timeout=90))
             require(posting_pairs(reply) == sorted(expected), f'{stage} active postings differ')
             report['postings'].append(dict(stage=stage, observed=reply))
 
