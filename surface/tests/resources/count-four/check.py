@@ -136,7 +136,7 @@ def main():
         baseline='Original cap1 second-acquisition refusal retained at /tmp/vive-count-owner-baseline-409.json.',
         cohorts='12 new frozen manual counted histories; inline/shared24 Reference and O0/O2 native48 are repeated route checks, not new histories. Adoptions and admission neighbors are Source-only. Mutation reuses unchanged four-distinct-reads oracle.',
         shim='Authored caller contract and test-only entry4 forwarding; original408 model/observer/provider contracts remain pinned unchanged. Entry3 stub aborts and is never executed evidence.',
-        limits='Standalone implicit one-family counted grant only. No provider/native-owner ABI/default policy/runtime change, generalized streaming, performance/whole-agent or native theorem claim.')
+        limits='Runtime covers only the frozen standalone implicit one-family count histories. Quota and placement adoptions are Source-only; four custody violations remain refused. No provider/ABI/runtime change, generalized streaming, performance, whole-agent or native theorem claim.')
     if args.scopes:
         report.update(
             baseline='Original409 cap1 baseline remains /tmp/vive-count-owner-baseline-409.json; compact pre-promotion admission is a separate Root receipt, not supplied by this receiver.',
@@ -147,7 +147,7 @@ def main():
                 receiver_executed=False, verification_boundary='Separate Source-only component gate checks both policies against its recorded interface; no synthetic provider metadata or additional runtime history claimed here'),
             authored_source_counts=json.loads((scopes / 'COUNTS.json').read_text()),
             authored_count_boundary='Frozen complete-authored-source lexical counts only; this receiver does not rerun the scanner or measure model tokens, loaded context, runtime cost or whole-agent savings.',
-            limits='Selected standalone implicit same-policy marked-count composition only; mixed/unmarked, fifth marker and active-loop acquisitions remain refused. Existing full rechecks/custody and409 boundaries remain. No grammar/default-policy/provider/ABI/shim/runtime or general while-only grant, performance or whole-agent theorem.')
+            limits='Runtime covers only the frozen standalone implicit same-policy marked-count histories. Mixed marked/unmarked acquisition, the fifth marker and active-loop acquisition are Source-only adoptions; four custody violations remain refused. No grammar/default-policy/provider/ABI/shim/runtime or general while-only grant, performance or whole-agent theorem.')
     if args.propagation:
         report.update(
             cohorts='Informed propagation Source reruns the same12 reused409 histories and same1 primary410 additive Count3=>51 history:26 Reference/52 native. No new expected values or independent histories; routing mutation still uses unchanged original event oracle.',
@@ -346,9 +346,9 @@ def main():
     if args.propagation:
         print('PASS:informed propagation variant; same12 reused+1 additive histories,26 Reference/52 native observations; wrong routing detected')
     elif args.scopes:
-        print('PASS:12 reused+1 additive compact counted histories,26 Reference/52 native observations; preserved scope boundaries; wrong routing detected')
+        print('PASS:12 reused+1 additive compact counted histories,26 Reference/52 native observations; custody refusals and Source-only adoptions checked; wrong routing detected')
     else:
-        print('PASS:12 manual counted histories,24 Reference/48 native observations; preserved boundaries/adoptions; wrong routing detected')
+        print('PASS:12 manual counted histories,24 Reference/48 native observations; custody refusals and Source-only adoptions checked; wrong routing detected')
     return 0
 
 
