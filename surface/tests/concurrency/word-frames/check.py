@@ -13,6 +13,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tomllib
 
 HERE = Path(__file__).resolve().parent
 PREFIX, SUFFIX = [987654301, 987654302], [987654303, 987654304]
@@ -57,16 +58,17 @@ def main():
         head = git('rev-parse', 'HEAD'); require(head == git('rev-parse', args.revision), 'HEAD differs from authorized revision')
         helper_path = root/'surface/tests/resources/stack-four/check.py'
         reference = root/'surface/tests/libraries/word-spans/SpanReference.lean'
-        require(helper_path.read_bytes() == subprocess.check_output(['git','show','3bb5b8990:'+str(helper_path.relative_to(root))], cwd=root), 'frozen helper differs before loading guard functions')
+        require(helper_path.read_bytes() == subprocess.check_output(['git','show','ea5b0d87a:'+str(helper_path.relative_to(root))], cwd=root), 'frozen helper differs before loading guard functions')
         # Reuse only frozen pure guard functions, without importing the Surface frontend.
-        names = {'require','identity','stat_identity','guarded_identity','lean_imports','lean_project_closure'}
+        names = {'require','identity','stat_identity','guarded_identity','lean_imports','lean_project_closure',
+                 'source_io_package','lean_native_dependencies'}
         definitions = [n for n in ast.parse(helper_path.read_text()).body if isinstance(n, ast.FunctionDef) and n.name in names]
         require({n.name for n in definitions} == names, 'frozen guard helper functions changed')
-        namespace = dict(Path=Path, hashlib=hashlib, re=re, stat=stat, CORE=core, REFERENCE=reference)
+        namespace = dict(Path=Path, hashlib=hashlib, re=re, stat=stat, sys=sys, tomllib=tomllib, CORE=core, REFERENCE=reference)
         exec(compile(ast.Module(body=definitions, type_ignores=[]), str(helper_path), 'exec'), namespace)
         h = SimpleNamespace(**{name:namespace[name] for name in names})
         frozen = git('rev-parse', args.packet_revision)
-        pins = [(frozen, packet_root/name) for name in ['bridge.vive', 'CASES.json']] + [('3bb5b8990', helper_path)]
+        pins = [(frozen, packet_root/name) for name in ['bridge.vive', 'CASES.json']] + [('ea5b0d87a', helper_path), ('4f5029dc2', reference)]
         pins += [(head, HERE/name) for name in ['check.py', 'host.c']]
         for revision, path in pins:
             require(path.is_relative_to(root) and path.read_bytes() == subprocess.check_output(
@@ -78,8 +80,9 @@ def main():
             require(len(row['indices']) == 2 and len(row['root']) <= 64 and len(row['words']) == 3 and
                 all(type(n) is int and 0 <= n < 2**64 for n in [*row['root'], *row['indices'], *row['words']]), 'invalid packet word')
         lean_roots, modules, sdk = h.lean_project_closure(reader=reference, core=core)
-        paths = [p for _, p in pins] + [reference, root/'LICENSE', root/'NOTICE', core/'lean-toolchain']
-        paths += [v['source'] for v in modules.values()] + list((core/'runtime').glob('*.h'))
+        native_dependencies = h.lean_native_dependencies(modules, core=core)
+        paths = [p for _, p in pins] + [root/'LICENSE', root/'NOTICE', core/'lean-toolchain']
+        paths += [v['source'] for v in modules.values()] + list((core/'runtime').glob('*.h')) + native_dependencies
         paths += [actor/name for name in ['linux_launch_actor.c', 'linux_launch_actor.h', 'linux_thread_refusal.h']]
         require(not git('status', '--porcelain', '--untracked-files=no', '--', 'core', *paths), 'guarded sources must be committed and clean')
         inputs = {str(p): h.guarded_identity(p) for p in sorted(set(paths))}
@@ -93,7 +96,7 @@ def main():
             inputs=inputs, tools_before=tool_ids, lean_closure=dict(roots=lean_roots, modules={n: dict(source=str(v['source']), imports=v['imports']) for n,v in modules.items()}, artifacts_before=artifacts, sdk_boundaries=sdk),
             build_provenance='UNKNOWN prebuilt Core executable association; no receiver build/repair',
             freezes=[dict(revision=r, path=str(p.relative_to(root))) for r,p in pins],
-            guard_boundary='Lean closure is actual source-declared project imports and existing artifact hashes, not proof of artifact/source consistency; SDK boundary remains separate.')
+            guard_boundary='Lean closure records source-declared imports and existing artifact hashes; guarded inputs include local native dependencies. Neither establishes source/artifact consistency; SDK boundary remains separate.')
         def guard():
             require(git('rev-parse', 'HEAD') == head, 'HEAD changed')
             require(all(h.stat_identity(Path(p)) == v['stat'] for p,v in inputs.items()), 'input changed')
