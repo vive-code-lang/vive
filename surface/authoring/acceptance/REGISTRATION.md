@@ -71,8 +71,27 @@ and verify the gateway's raw counter mapping against the CLI receipt for
 cold, cached and interrupted requests. Include generation and repair probes
 with nontrivial output outside the held-out roster. Confirm which counters are subsets
 and which are disjoint before computing an aggregate. Pin the model settings
-and exact model-visible context on both treatments. The probes establish
-connectivity and field presence only. No task or control was submitted.
+and exact model-visible context on both treatments. The initial probes
+establish connectivity and field presence.
+
+An additional development check used three fresh CLI sessions with no tools.
+The first two prompts requested a JSON array of the integers 1 through 128.
+The third gave a rejection reason for the earlier length and requested 1
+through 129. The three arrays matched exactly. These prompts are outside the
+held-out roster.
+
+| Probe | Exit | Input | Cached input | Cache write | Output | Reasoning output |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Generate | 0 | 90,132 | 87,898 | 0 | 267 | 8 |
+| Repeat the same prompt | 0 | 90,132 | 90,132 | 0 | 286 | 27 |
+| Repair the requested length | 0 | 90,149 | 87,898 | 0 | 271 | 10 |
+
+The repeat reported fully cached input, and the first request already reported
+cache reuse. In a separate interruption probe the CLI emitted `turn.started`,
+received SIGINT, and exited 1 without `turn.completed` or an observed usage
+value. Record that usage as unknown. The completed receipts still lack a
+resolved model identity, and the gateway's counters remain to be reconciled
+before assigning disjoint token buckets or registering this configuration.
 
 ## Grade before counting a success
 
