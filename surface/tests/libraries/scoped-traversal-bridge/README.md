@@ -68,3 +68,22 @@ working link uses the same static archive placement as the maintained Core
 spawn-refusal check. A separate admitted native mutation passed logical
 index zero to the visitor at every slot. Its host-recorded indices still
 matched and its final bytes differed from the frozen short case.
+
+## Index observation for the public Plan selector
+
+The bridge tape records the index before the call, not what the visitor
+receives. The visitor uses `logical & 15`, so final bytes do not distinguish
+every wrong index either: passing 0 at slot 16 produces the same byte as
+passing 16. The retained holdout tapes match all 8,195 host visits and the
+launch counts in both call modes; that verifies the existing bridge observer,
+not the public selector's argument routing.
+
+For [#75](https://github.com/vive-code-lang/vive/issues/75), check the exact
+logical argument at the checked visitor boundary independently of the final
+bytes. Keep the original indices across the uneven split and both launch
+refusal paths; check once-per-slot visitation, boundary canaries and parent
+access after the join. Use a total visitor whose store does not depend on the
+index so an admitted zero-index mutation can keep the final bytes unchanged
+but must fail the argument check. Keep the existing fallible visitor and
+its refusal cases as separate bridge controls. This is a qualification plan,
+not a new admission or execution result.
