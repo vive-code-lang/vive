@@ -1,0 +1,47 @@
+{
+  "schema": "std-hashmap-drain-cases-1",
+  "provider": "core/std/owned_hash_map.vive",
+  "reference": "surface/tests/collections/vector/Reference.lean",
+  "entry": "run",
+  "cases": [
+    {
+      "id": "partial-drain-finish-refused",
+      "inputs": [0, 1, 2, 3, 4],
+      "deny_allocation": -1,
+      "words": [0, 4, 6, 63],
+      "reference_expected": {
+        "status": "returned",
+        "words": [0, 4, 6, 63],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "full-drain-emptied-map",
+      "inputs": [1, 1, 2, 3, 4],
+      "deny_allocation": -1,
+      "words": [0, 0, 6, 4095],
+      "reference_expected": {
+        "status": "returned",
+        "words": [0, 0, 6, 4095],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "init-refused",
+      "inputs": [2, 1, 2, 3, 4],
+      "deny_allocation": 0,
+      "words": [1, 0, 0, 0],
+      "reference_expected": {
+        "status": "returned",
+        "words": [1, 0, 0, 0],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      }
+    }
+  ]
+}

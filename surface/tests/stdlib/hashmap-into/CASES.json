@@ -1,0 +1,47 @@
+{
+  "schema": "std-hashmap-into-cases-1",
+  "provider": "core/std/owned_hash_map.vive",
+  "reference": "surface/tests/collections/vector/Reference.lean",
+  "entry": "run",
+  "cases": [
+    {
+      "id": "converted-and-released",
+      "inputs": [0, 1, 2, 3, 4],
+      "deny_allocation": -1,
+      "words": [0, 3, 6, 15],
+      "reference_expected": {
+        "status": "returned",
+        "words": [0, 3, 6, 15],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "emptied-then-released",
+      "inputs": [1, 1, 2, 3, 4],
+      "deny_allocation": -1,
+      "words": [0, 0, 6, 511],
+      "reference_expected": {
+        "status": "returned",
+        "words": [0, 0, 6, 511],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "init-refused",
+      "inputs": [2, 1, 2, 3, 4],
+      "deny_allocation": 0,
+      "words": [1, 0, 0, 0],
+      "reference_expected": {
+        "status": "returned",
+        "words": [1, 0, 0, 0],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      }
+    }
+  ]
+}

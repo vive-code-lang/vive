@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module hashmap_into_client;
+import std.hashmap as h;
+
+pub domain Mode = 0..2;
+
+pub sum Report {
+  Complete(h.Count,h.Count,h.Count),
+  InitRefused,
+  Unexpected
+}
+
+// Every history takes one owned map, so the map is settled inside the history
+// itself, in every path: an ordinary return must consume the live owner, and
+// into_iter takes the map, so every unexpected branch binds the release of
+// the map or iterator it still holds before reporting Unexpected. The tuple
+// payload is (into_len at conversion, live capacity, mode-local evidence
+// mask).
+//
+// The into_iter Err arm is admitted Source but runtime-unreachable for this
+// binding: map_into_iter unpacks and repacks the map without any allocation
+// or guard, so no denial can select it, and the arm only rebinds and releases
+// the returned map — the same finding the deque into-iterator packet froze.
+// The into_len Refused arm and the scalar Err arms of release_into are
+// likewise unreachable in these histories. into_next is not exposed on the
+// facade, so no history consumes entries out of an iterator; into_len reads
+// the retained backing's length, and release_into destroys the iterator with
+// every unread resident still inside. Because into_iter consumes the map,
+// nothing observable follows release_into: each history returns right after
+// settling the iterator, and no history reuses the consumed map.
+
+// Mode 0: convert a three-entry map and release the untouched iterator.
+// Evidence bits: 1 pre-conversion length three, 2 capacity six, 4 into_len
+// three, 8 release_into Ok.
+converted(take map:h.Map,first:h.Key,second:h.Key,third:h.Key,fourth:h.Key)->Report {
+  evidence:h.Count:=0;
+  match h.insert(map,first,h.Value(first+10)) { Err(_) => { settled:=h.release(map); return Unexpected(); } Ok(n) => { if n!=1 { settled:=h.release(map); return Unexpected(); } } }
+  match h.insert(map,second,h.Value(second+10)) { Err(_) => { settled:=h.release(map); return Unexpected(); } Ok(n) => { if n!=1 { settled:=h.release(map); return Unexpected(); } } }
+  match h.insert(map,third,h.Value(third+10)) { Err(_) => { settled:=h.release(map); return Unexpected(); } Ok(n) => { if n!=1 { settled:=h.release(map); return Unexpected(); } } }
+  match h.len(map) { Err(_) => { settled:=h.release(map); return Unexpected(); } Ok(count) => { if count!=3 { settled:=h.release(map); return Unexpected(); } evidence=evidence+1; } }
+  match h.capacity(map) { Err(_) => { settled:=h.release(map); return Unexpected(); } Ok(count) => { if count!=6 { settled:=h.release(map); return Unexpected(); } evidence=evidence+2; } }
+  match h.into_iter(map) {
+    Err(restored) => {
+      settled:=h.release(restored);
+      return Unexpected();
+    }
+    Ok(iter) => {
+      match h.into_len(iter) { Err(_) => { settled:=h.release_into(iter); return Unexpected(); } Ok(count) => { if count!=3 { settled:=h.release_into(iter); return Unexpected(); } evidence=evidence+4; } }
+      match h.release_into(iter) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+8; } }
+    }
+  }
+  return Complete(3,6,evidence);
+}
+
+// Mode 1: empty the map first, then convert it and read into_len twice —
+// into_len takes the iterator by edit, so repeated reads change nothing —
+// before release_into destroys the empty iterator. Nothing observable
+// follows: the map was consumed by the conversion, so the history returns
+// right after the release. Evidence bits: 1 length three after the inserts,
+// 2/4/8 the three removed values in order, 16 length zero after the removals,
+// 32 is_empty true, 64 first into_len zero, 128 second into_len zero, 256
+// release_into Ok.
+emptied_then_released(take map:h.Map,first:h.Key,second:h.Key,third:h.Key,fourth:h.Key)->Report {
+  evidence:h.Count:=0;
+  match h.insert(map,first,h.Value(first+10)) { Err(_) => { settled:=h.release(map); return Unexpected(); } Ok(n) => { if n!=1 { settled:=h.release(map); return Unexpected(); } } }
+  match h.insert(map,second,h.Value(second+10)) { Err(_) => { settled:=h.release(map); return Unexpected(); } Ok(n) => { if n!=1 { settled:=h.release(map); return Unexpected(); } } }
+  match h.insert(map,third,h.Value(third+10)) { Err(_) => { settled:=h.release(map); return Unexpected(); } Ok(n) => { if n!=1 { settled:=h.release(map); return Unexpected(); } } }
+  match h.len(map) { Err(_) => { settled:=h.release(map); return Unexpected(); } Ok(count) => { if count!=3 { settled:=h.release(map); return Unexpected(); } evidence=evidence+1; } }
+  match h.remove(map,first) { Err(_) => { settled:=h.release(map); return Unexpected(); } Ok(value) => { if value!=h.Value(first+10) { settled:=h.release(map); return Unexpected(); } evidence=evidence+2; } }
+  match h.remove(map,second) { Err(_) => { settled:=h.release(map); return Unexpected(); } Ok(value) => { if value!=h.Value(second+10) { settled:=h.release(map); return Unexpected(); } evidence=evidence+4; } }
+  match h.remove(map,third) { Err(_) => { settled:=h.release(map); return Unexpected(); } Ok(value) => { if value!=h.Value(third+10) { settled:=h.release(map); return Unexpected(); } evidence=evidence+8; } }
+  match h.len(map) { Err(_) => { settled:=h.release(map); return Unexpected(); } Ok(count) => { if count!=0 { settled:=h.release(map); return Unexpected(); } evidence=evidence+16; } }
+  match h.is_empty(map) { Err(_) => { settled:=h.release(map); return Unexpected(); } Ok(empty) => { if !empty { settled:=h.release(map); return Unexpected(); } evidence=evidence+32; } }
+  match h.into_iter(map) {
+    Err(restored) => {
+      settled:=h.release(restored);
+      return Unexpected();
+    }
+    Ok(iter) => {
+      match h.into_len(iter) { Err(_) => { settled:=h.release_into(iter); return Unexpected(); } Ok(count) => { if count!=0 { settled:=h.release_into(iter); return Unexpected(); } evidence=evidence+64; } }
+      match h.into_len(iter) { Err(_) => { settled:=h.release_into(iter); return Unexpected(); } Ok(count) => { if count!=0 { settled:=h.release_into(iter); return Unexpected(); } evidence=evidence+128; } }
+      match h.release_into(iter) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+256; } }
+    }
+  }
+  return Complete(0,6,evidence);
+}
+
+pub run(mode:Mode,first:h.Key,second:h.Key,third:h.Key,fourth:h.Key)->Report {
+  if mode==0 {
+    match h.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(map) => {
+        return converted(map,first,second,third,fourth);
+      }
+    }
+  }
+  if mode==1 {
+    match h.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(map) => {
+        return emptied_then_released(map,first,second,third,fourth);
+      }
+    }
+  }
+  if mode==2 {
+    match h.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(map) => {
+        gone:=h.release(map);
+        return Unexpected();
+      }
+    }
+  }
+  return Unexpected();
+}
