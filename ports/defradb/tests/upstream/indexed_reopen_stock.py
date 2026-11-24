@@ -57,12 +57,15 @@ def posting_pairs(receipt):
 
 
 @contextmanager
-def server(binary, engine, store, output, processes, stage, *, log_options=('--log-level', 'error')):
+def server(binary, engine, store, output, processes, stage, *,
+           workers=None, log_options=('--log-level', 'error')):
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]
     address = f'127.0.0.1:{port}'
-    storage = ['--store', 'badger'] if engine == 'go' else ['--store', 'regolith', '--workers', '2']
+    storage = ['--store', 'badger' if engine == 'go' else 'regolith']
+    if workers is not None:
+        storage.extend(['--workers', str(workers)])
     argv = [str(binary), 'start', '--rootdir', str(store), '--url', address, *storage,
             '--no-p2p', '--no-keyring', '--no-telemetry', *log_options]
     log = output / f'{stage}.log'
@@ -98,9 +101,12 @@ def server(binary, engine, store, output, processes, stage, *, log_options=('--l
             f'{stage} server did not shut down cleanly')
 
 
-def replay(binary, engine, output, report, observer=None):
+def replay(binary, engine, output, report, observer=None, *, workers=None):
     store = output / 'store'
     store.mkdir()
+
+    def lifetime(stage):
+        return server(binary, engine, store, output, report['processes'], stage, workers=workers)
 
     def call(name, endpoint, route, body=None, *, method='POST'):
         entry = dict(name=name, method=method, route=route, request=body)
@@ -159,7 +165,7 @@ def replay(binary, engine, output, report, observer=None):
             require(posting_pairs(reply) == sorted(expected), f'{stage} active postings differ')
             report['postings'].append(dict(stage=stage, observed=reply))
 
-    with server(binary, engine, store, output, report['processes'], 'create') as (endpoint, address):
+    with lifetime('create') as (endpoint, address):
         call('create-schema', endpoint, 'collections', 'type Entries { seq: Int label: String }')
         original = insert(endpoint, 1, 'before')
         lookup('pre-index', endpoint, 'before', [original], indexed=False)
@@ -175,7 +181,7 @@ def replay(binary, engine, output, report, observer=None):
         report['sole_index'] = sole_label_index(indexes, engine)
         lookup('post-index', endpoint, 'before', [original], indexed=True)
     postings('first-stop', [('before', original['_docID'])])
-    with server(binary, engine, store, output, report['processes'], 'update') as (endpoint, _):
+    with lifetime('update') as (endpoint, _):
         lookup('reopened-original', endpoint, 'before', [original], indexed=True)
         doc_id = json.dumps(original['_docID'])
         selector = f'docID: {doc_id}' if engine == 'go' else f'docIDs: [{doc_id}]'
@@ -185,7 +191,7 @@ def replay(binary, engine, output, report, observer=None):
         inserted = insert(endpoint, 2, 'other')
         require(inserted['_docID'] != original['_docID'], 'the two inserts reused one document ID')
     postings('second-stop', [('after', updated['_docID']), ('other', inserted['_docID'])])
-    with server(binary, engine, store, output, report['processes'], 'verify') as (endpoint, _):
+    with lifetime('verify') as (endpoint, _):
         require(query('old-label', endpoint, selection('before'), 'Entries') == [], 'the old label is still visible')
         lookup('new-label', endpoint, 'after', [updated], indexed=True)
         lookup('other-label', endpoint, 'other', [inserted], indexed=True)
@@ -205,11 +211,14 @@ def main():
     parser.add_argument('--source-revision', required=True, help='declared source Git commit')
     parser.add_argument('--source-state', choices=('clean', 'modified', 'unknown'), default='unknown')
     parser.add_argument('--build-flag', action='append', default=[])
+    parser.add_argument('--rust-workers', type=int, help='explicit worker count for Rust binaries that support it')
     parser.add_argument('--posting-observer', type=Path, help='program called as OBSERVER BINARY STORE after shutdown')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     if not re.fullmatch('[a-f0-9]{40}', args.source_revision):
         parser.error('source revision must be a full Git commit ID')
+    if args.rust_workers is not None and (args.engine != 'rust' or args.rust_workers < 1):
+        parser.error('--rust-workers requires the rust engine and a positive count')
     output, binary = args.output.resolve(), args.binary.resolve()
     output.mkdir(parents=True)
     observer = args.posting_observer.resolve() if args.posting_observer else None
@@ -220,7 +229,7 @@ def main():
                   plans=[], postings=[], commands=[])
     try:
         report['binary_sha256'] = sha256(binary)
-        replay(binary, args.engine, output, report, observer)
+        replay(binary, args.engine, output, report, observer, workers=args.rust_workers)
         require(sha256(binary) == report['binary_sha256'], 'binary changed during replay')
         complete = (report['indexed_work'] == report['active_postings'] == 'passed'
                     and report['index_identity'] != 'unqualified')

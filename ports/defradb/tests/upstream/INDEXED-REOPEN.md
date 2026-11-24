@@ -42,7 +42,9 @@ python3 ports/defradb/tests/upstream/indexed_reopen_stock.py "$go_binary" \
 ```
 
 Repeat with `--engine rust` and a separate output directory. The runner uses
-Badger for Go and Regolith for Rust. It records the binary digest, raw JSON
+Badger for Go and Regolith for Rust. For Rust releases that support the
+optional worker-count flag, pass `--rust-workers COUNT`. The runner records
+the binary digest, raw JSON
 responses, CLI outputs and server exits in `report.json`, with separate
 server logs for each lifetime. Source identity is declared by the caller.
 The planner counter supports the observation of indexed work. In a fresh
@@ -67,6 +69,15 @@ document ID from the resulting posting keys. The dump enumerates the
 current keyspace after opening the copy. Physical tombstones and retained
 versions are outside this method's visibility.
 
+For the Rust development fixture, pass
+`--posting-observer ports/defradb/tests/upstream/rust_index_postings.py`.
+The observer runs `server-dump` on a disposable copy of the closed Regolith
+data directory. It matches the rendered posting suffixes to the dump's
+reverse document keys. It checks the single-collection and index namespace,
+refuses missing or ambiguous reverse keys and retains the original dump text.
+The dump exposes the current keys through a lossy UTF-8 rendering. Both
+observers are scoped to the synthetic fixture.
+
 ## Development replay
 
 The local Go executable reported revision
@@ -79,9 +90,17 @@ with an invalid value-log size error. The snapshot observer supplied both
 posting sets, and the full development replay exited 0. The first dump had
 only the `before` posting. The second had only the `after` and `other`
 postings with the expected IDs. Both snapshot nodes and both dump commands
-exited 0. The Rust path was checked against source and awaits a binary run.
-The stock pins, posting-observer qualification and oracle remain proposed
-under issue #25.
+exited 0.
+
+The upstream [Rust v0.20.0 Linux amd64 release](https://github.com/sourcenetwork/defradb.rs/releases/tag/v0.20.0)
+resolves to commit `27342659b06960e3a3f86c2c8117aa86755e0198`.
+The asset matched its release SHA-256. The first probe exited 1 because
+this binary rejects `--workers`. With the flag omitted and the Regolith
+observer enabled, the full replay exited 0. All three server lifetimes and
+both dumps exited 0. The five fetch counters and both posting sets had the
+same logical observations as Go. Both engines kept their own document IDs.
+The approved stock pins, posting-observer qualification and oracle remain
+open under issue #25.
 
 [Rust cross-open fixture](storage_reopen.py) |
 [Index explain fixture](indexed_like.py) |
