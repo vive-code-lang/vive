@@ -53,6 +53,9 @@ public secondary-index route or indexed predicate. Use it to trace the
 available Surface, Core and host behavior while the baseline owners decide
 whether to extend it or use the indexed Rust-hosted port for the first slice.
 The selected common history, pins and corpus owner are pending joint approval.
+The [stock evidence map](../../ports/defradb/tests/upstream/INDEXED-REOPEN.md)
+maps the existing Rust cross-open assertions to the observations each stock
+engine needs to supply.
 
 At Vive `6bc97b910`, the Lean 4.19.0 compiler build and the service build with
 Clang 18.1.8 exited 0. The [configured document example](../../ports/defradb/natural_rest_server/example.py),
