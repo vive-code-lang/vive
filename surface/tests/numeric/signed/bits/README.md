@@ -23,4 +23,5 @@ five saved callers and three pointer headers byte for byte. GCC 14.2 compiled
 the retained exports at O0/O2 in both call modes: all 80 native observations
 matched the frozen packet and the AND-to-OR mutation still exited 1. This
 reuses historical generated C; it is not a current compiler replay. The
-separate live stack-helper pin must be reconciled before that replay can run.
+refreshed guard now passes the frozen pin checks and reaches Lean artifact
+resolution. Full replay still needs a matched Lake build.
