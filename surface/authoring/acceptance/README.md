@@ -42,6 +42,30 @@ and byte connectors do not establish general concurrency, borrowing, host or
 asynchronous support. A scoped development run can proceed on delivered features;
 it cannot silently become the broad S3 acceptance cohort by omitting a family.
 
+## Normalize a Claude Code receipt
+
+Save Claude Code's `--output-format json` stdout and record the process exit
+even when the request fails. From the repository root, run the adapter with
+that observed exit and a new output path.
+
+```sh
+python3 -m surface.authoring.acceptance.claude_usage claude.stdout.json \
+  --process-exit 0 --output /tmp/vive-claude-usage.json
+```
+
+The adapter matches each of the four usage categories between the aggregate
+and the sole exact `claude-opus-5-5` model row. A missing, malformed or
+disputed category becomes `null`. A missing or mixed model identity leaves
+all four categories unknown. The normalized `usage` object fits the
+accountant's attempt record. Use the independently determined attempt status
+and grader result when assembling that record.
+
+Exit 0 means all categories matched. Exit 2 marks incomplete or invalid
+evidence. The report includes the raw stdout SHA-256, observed process exit,
+reported error flag and known token subtotal. Keep the original stdout with
+the run evidence. Claude accounts for uncached input, cache writes and cache
+reads in separate buckets. [Claude prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching#tracking-cache-performance)
+
 ## Accounting rules
 
 | Situation | Required disposition |

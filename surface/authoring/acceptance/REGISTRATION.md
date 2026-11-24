@@ -66,6 +66,20 @@ reported Codex CLI 0.171.0, with `input_tokens`, `cached_input_tokens`,
 `cache_write_input_tokens`, `output_tokens` and `reasoning_output_tokens` in
 its completed turn. The GLM CLI receipt did not identify the resolved model.
 
+The [Claude receipt adapter](README.md#normalize-a-claude-code-receipt)
+matched every category in four retained E05 results at study revision
+`1d63a712d748744b04cb3ba3732c5b0ba9bd0a35`, using the verified
+`e05-supplied-study` release payload. Each original process and adapter
+invocation exited 0. The categories sum to 3,010 for Surface/full, 3,118 for
+Core/full, 3,157 for Core/focused and 3,575 for Surface/focused. The [study
+summary](../resources/maintenance/results/study-01.json) records the original
+counts and asset digest.
+
+Three new tool-free Claude Code 2.1.331 probes on 2026-11-24 ended with
+credit-balance errors (process exit 1). The adapter exited 2 on each saved
+receipt and all four categories remained unknown. The active Claude
+configuration still needs a successful live preflight before registration.
+
 Before selecting the GLM configuration, capture the resolved model identity
 and verify the gateway's raw counter mapping against the CLI receipt for
 cold, cached and interrupted requests. Include generation and repair probes
