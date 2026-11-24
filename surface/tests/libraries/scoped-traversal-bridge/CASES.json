@@ -1,0 +1,20 @@
+{
+  "schema": "surface-scoped-traversal-bridge-1",
+  "host_workers": 4,
+  "prefix": [161, 162],
+  "suffix": [177, 178],
+  "callback_contract": "Visit physical slot i once with logical index i. Add 1 + (i mod 16) to its original byte. Store overflow reports Err(7) and retains that byte. The host records each outcome and completes the traversal.",
+  "cases": [
+    {"id": "empty", "input": [], "budget": 0, "attempts": 0, "started": 0,
+     "after": [], "words": []},
+    {"id": "short", "input": [10, 20, 30, 40, 50], "budget": 0, "attempts": 0, "started": 0,
+     "after": [11, 22, 33, 44, 55], "words": [[0, 11], [0, 22], [0, 33], [0, 44], [0, 55]]},
+    {"id": "visitor-refusal-then-complete", "input": [255, 4, 9], "budget": 0, "attempts": 0, "started": 0,
+     "after": [255, 6, 12], "words": [[1, 7], [0, 6], [0, 12]]},
+    {"id": "uneven-parallel", "length": 8195, "budget": 3, "attempts": 3, "started": 3},
+    {"id": "root-launch-refused", "length": 8195, "budget": 0, "attempts": 1, "started": 0},
+    {"id": "one-start-then-refusal", "length": 8195, "budget": 1, "attempts": 3, "started": 1}
+  ],
+  "long_history": "Slot i starts at i mod 97. Each slot ends at (i mod 97) + (i mod 16) + 1 with Ok of that same value. With four workers the width is 2049 and the first cut is 4098, so both children can split once. Refused subtrees run serially.",
+  "static_controls": {"plan_readonly": "false", "rust_readonly": "E0308", "rust_overlap": "E0502", "rust_escape": "E0521"}
+}

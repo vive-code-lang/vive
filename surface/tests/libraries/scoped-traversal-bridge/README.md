@@ -1,0 +1,53 @@
+# Checked traversal with a Surface byte callback
+
+The [existing Core renderer](../../../../core/bench/defradb-slices/Emit.lean)
+generates the Rust traversal from a writable `Vive.ScopedTraversal.Plan`.
+The fixture's Rust host lends a single initialized byte to the admitted
+[Surface visitor](visitor.vive) through its exported C pointer ABI. The
+host records one visit, its original logical index, both result words and
+the final byte on each physical slot. Boundary canaries remain outside the
+traversed slice. A Surface caller that selects a checked Plan remains open
+under [issue #75](https://github.com/vive-code-lang/vive/issues/75).
+
+## Cases
+
+The independently specified [case packet](CASES.json) covers an empty slice,
+a short serial traversal, a callback store refusal, and an uneven traversal
+of 8,195 cells. The uneven slice runs with ordinary worker creation, root
+launch refusal and one successful worker creation followed by refusals.
+The existing Linux pthread wrapper observes actual create attempts and
+successes. Rust records each slot independently of scheduling order.
+
+The visitor's `Err(7)` retains the original byte at that slot. The host
+records the error and visits the remaining cells. The existing serial
+Surface [stop-on-error composition](../scoped-byte-traversal/README.md)
+has a separate completed-prefix contract. A future Plan binding that
+supports early termination needs its own callback outcome policy.
+
+## Replay
+
+Use the pinned Lean 4.19.0 toolchain, a Core checkout with built tools,
+Rust, Clang, and four available Linux CPUs.
+
+```sh
+python3 -B surface/tests/libraries/scoped-traversal-bridge/check.py \
+  --tools-core /path/to/prebuilt/core --lake /path/to/lake \
+  --output /tmp/vive-scoped-traversal-replay
+```
+
+The replay records the exact fixture and executable hashes. The observed
+run reused prebuilt compiler binaries from the checkout at `6efd7d1e1`.
+It checked the callback on Reference in both call modes and ran all six
+native histories in each mode with Clang 18.1.8 and rustc 1.87.0.
+The 16 Reference callback observations and 49,186 native callback
+observations passed. The Rust readonly, overlap and escape controls exited
+1 with their expected diagnostics. The readonly Core Plan query exited 0
+and returned false. The readonly Surface mutation exited 2 with
+`S_VIEW`. Reference here executes the compiled byte callback.
+
+An early native link attempt exited 1 because the worker wrapper was
+included after an object from libgcc that defines the same symbol. The
+working link uses the same static archive placement as the maintained Core
+spawn-refusal check. A separate admitted native mutation passed logical
+index zero to the visitor at every slot. Its host-recorded indices still
+matched and its final bytes differed from the frozen short case.

@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module scoped_traversal_bridge;
+domain Index = 0..18446744073709551615;
+domain Byte = 0..255;
+domain Value = 0..511;
+domain Code = 0..31;
+
+load_byte(edit input:Bytes,index:Index)->Result[Byte,Code];
+store_byte(edit input:Bytes,index:Index,value:Value)->Result[Byte,Code];
+
+pub visit(edit cell:Bytes,logical:Index)->Result[Byte,Code] {
+    prior := load_byte(cell,0)?;
+    return store_byte(cell,0,Value(prior)+Value(logical & 15)+1);
+}
