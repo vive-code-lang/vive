@@ -30,7 +30,11 @@ def expected(case):
     indices = range(case['length'])
     before = [i % 97 for i in indices]
     after = [(i % 97) + (i % 16) + 1 for i in indices]
-    return before, after, [[0, value] for value in after]
+    words = [[0, value] for value in after]
+    for row in case.get('overrides', []):
+        index = row['index']
+        before[index], after[index], words[index] = row['before'], row['after'], row['words']
+    return before, after, words
 
 
 def main():
@@ -58,14 +62,17 @@ def main():
 
     def reference_rows(case):
         before, after, words = expected(case)
-        for index, (old, new, pair) in enumerate(zip(before, after, words)):
+        indices = range(len(before)) if 'input' in case else [row['index'] for row in case['overrides']]
+        for index in indices:
             ident = f'{case["id"]}-{index}'
-            yield (dict(id=ident, bytes=[old], inputs=[index], mutable=True),
-                   dict(id=ident, bytes=[new], words=pair, ok=True, fault=None, elements_held=0))
+            yield (dict(id=ident, bytes=[before[index]], inputs=[index], mutable=True),
+                   dict(id=ident, bytes=[after[index]], words=words[index], ok=True, fault=None, elements_held=0))
 
     try:
         require(sys.platform.startswith('linux'), 'Linux launch observer required')
         packet = json.loads((HERE/'CASES.json').read_text())
+        holdout = json.loads((HERE/'HOLDOUT.json').read_text())
+        cases = [*packet['cases'], holdout]
         cpus = sorted(os.sched_getaffinity(0))[:packet['host_workers']]
         require(len(cpus) == packet['host_workers'], 'the frozen launch matrix needs four available CPUs')
         binaries = tools_core / '.lake/build/bin'
@@ -75,7 +82,7 @@ def main():
         emitter = CORE / 'bench/defradb-slices/Emit.lean'
         actor = CORE / 'bench/defradb-slices/spawn_refusal.c'
         reference = ROOT / 'surface/tests/libraries/byte-stores/Reference.lean'
-        inputs = [Path(__file__).resolve(), HERE/'visitor.vive', HERE/'CASES.json', HERE/'host.rs',
+        inputs = [Path(__file__).resolve(), HERE/'visitor.vive', HERE/'CASES.json', HERE/'HOLDOUT.json', HERE/'host.rs',
                   provider, emitter, actor, reference, CORE/'Vive/ScopedTraversal.lean', plan, lake,
                   *sorted((CORE/'runtime').glob('*.h')), *tools.values()]
         report['input_sha256'] = {str(path):digest(path) for path in inputs}
@@ -113,7 +120,7 @@ def main():
         code = json.loads(refused.stderr)['diagnostic']['code']
         require(code == 'S_VIEW', 'readonly Source diagnostic differs')
         report['controls']['source_readonly'] = code
-        direct = [row for case in packet['cases'] if 'input' in case for row in reference_rows(case)]
+        direct = [row for case in cases if 'input' in case or 'overrides' in case for row in reference_rows(case)]
         tape = out/'reference-input.json'
         tape.write_text(json.dumps([offered for offered, _ in direct]))
         for mode in ('inline', 'shared'):
@@ -138,7 +145,7 @@ def main():
             run(mode+'-rustc', ['rustc','--edition=2021','-O','host.rs','-o',bin_path,
                  f'-Lnative={out}','-lstatic:+whole-archive=refusal',f'-Clink-arg={obj}',
                  '-Clink-arg=-Wl,--wrap=pthread_create'], cwd=out)
-            for case in packet['cases']:
+            for case in cases:
                 before, after, words = expected(case)
                 offered = packet['prefix'] + before + packet['suffix']
                 result = run(mode+'-'+case['id'], ['taskset','-c',','.join(map(str,cpus)),bin_path,case['budget']],

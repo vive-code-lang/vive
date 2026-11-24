@@ -1,0 +1,15 @@
+{
+  "id": "one-start-then-visitor-and-launch-refusals",
+  "length": 8195,
+  "budget": 1,
+  "attempts": 3,
+  "started": 1,
+  "overrides": [
+    {"index": 4096, "before": 254, "after": 255, "words": [0, 255]},
+    {"index": 4097, "before": 254, "after": 254, "words": [1, 7]},
+    {"index": 4098, "before": 253, "after": 253, "words": [1, 7]},
+    {"index": 4099, "before": 251, "after": 255, "words": [0, 255]},
+    {"index": 8193, "before": 253, "after": 255, "words": [0, 255]},
+    {"index": 8194, "before": 253, "after": 253, "words": [1, 7]}
+  ]
+}

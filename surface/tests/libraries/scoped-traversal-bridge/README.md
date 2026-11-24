@@ -18,6 +18,12 @@ launch refusal and one successful worker creation followed by refusals.
 The existing Linux pthread wrapper observes actual create attempts and
 successes. Rust records each slot independently of scheduling order.
 
+The [additive holdout](HOLDOUT.json) combines a single successful launch
+followed by two launch refusals with three callback store refusals. At
+slots 4,097 and 4,098 on either side of the first split, and at slot 8,194,
+the visitor retains the original byte and returns `Err(7)`. Three
+neighboring stores reach 255 and succeed. Every slot is still visited once.
+
 The visitor's `Err(7)` retains the original byte at that slot. The host
 records the error and visits the remaining cells. The existing serial
 Surface [stop-on-error composition](../scoped-byte-traversal/README.md)
@@ -44,6 +50,11 @@ observations passed. The Rust readonly, overlap and escape controls exited
 1 with their expected diagnostics. The readonly Core Plan query exited 0
 and returned false. The readonly Surface mutation exited 2 with
 `S_VIEW`. Reference here executes the compiled byte callback.
+
+The replay with the holdout reused the same tools and exited 0. It observed
+28 Reference callbacks and 65,576 native visits across the 14 native runs.
+All 40 subprocesses returned their expected status. Both call modes
+observed three create attempts and one successful launch in the holdout.
 
 An early native link attempt exited 1 because the worker wrapper was
 included after an object from libgcc that defines the same symbol. The
