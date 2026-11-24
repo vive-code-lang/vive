@@ -55,6 +55,12 @@ The replay with the holdout reused the same tools and exited 0. It observed
 28 Reference callbacks and 65,576 native visits across the 14 native runs.
 All 40 subprocesses returned their expected status. Both call modes
 observed three create attempts and one successful launch in the holdout.
+The [retained holdout receipts](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/surface-traversal-holdout-20261124.tar.gz)
+preserve both full event tapes, Reference outputs and the exact tool hashes.
+
+```sh
+python3 scripts/artifacts.py restore surface-traversal-holdout --from release
+```
 
 An early native link attempt exited 1 because the worker wrapper was
 included after an object from libgcc that defines the same symbol. The

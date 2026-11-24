@@ -2773,6 +2773,17 @@
       "restore_format": "evidence-cache-v1"
     }
   ],
+  "surface-traversal-holdout": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-traversal-holdout-20261124.tar.gz",
+      "bytes": 332011,
+      "directory": ".research-cache/evidence/pattern-in-scope/surface-traversal-holdout-20261124",
+      "inventory": "docs/artifacts/inventories/surface-traversal-holdout-20261124.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "11061a7bf8c8f43bfa767faffdc5d1916fab7618"
+    }
+  ],
   "scoped-byte-traversal-linux": [
     {
       "tag": "evidence-2026-11-05",

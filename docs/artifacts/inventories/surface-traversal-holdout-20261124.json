@@ -1,0 +1,119 @@
+{
+  "format": "vive-evidence-cache-inventory/1",
+  "files": [
+    {
+      "path": "CASES.json",
+      "bytes": 1483,
+      "mode": "0644",
+      "sha256": "02efe09422e5c49be85b986f680558ef4acc5caf73a3e52cea4a01e880279b2b"
+    },
+    {
+      "path": "HOLDOUT.json",
+      "bytes": 552,
+      "mode": "0644",
+      "sha256": "be7cc79a991fc70c72099f5a445c1767c8a5aca8dd0f1834f8b24f764e13d795"
+    },
+    {
+      "path": "LICENSE",
+      "bytes": 12433,
+      "mode": "0644",
+      "sha256": "646598d318eadfb0e876f84230d1a653dc4ca4a16ea9656980ac4e9ed87cc355"
+    },
+    {
+      "path": "NOTICE",
+      "bytes": 859,
+      "mode": "0644",
+      "sha256": "843efcbeb2911b9b12bed8128f498160a6fcac7aaa9ca8020fc91634ace33bbb"
+    },
+    {
+      "path": "cc-version.stdout",
+      "bytes": 93,
+      "mode": "0644",
+      "sha256": "1e5fd6012ea57c9c5f77d6aa39dfd3e486c0173c700be062e3dae2e091d1f3bc"
+    },
+    {
+      "path": "inline-one-start-then-visitor-and-launch-refusals.stdout",
+      "bytes": 138741,
+      "mode": "0644",
+      "sha256": "1126a5dd0fcff7666c1bad3200b6c06d89d7524525657766ecc5cbd06f7b0ad4"
+    },
+    {
+      "path": "inline-reference.stdout",
+      "bytes": 2544,
+      "mode": "0644",
+      "sha256": "1206982ab357cd7686eabbab6f776e4850331d657383dbb969ddd11f62377e67"
+    },
+    {
+      "path": "lake-version.stdout",
+      "bytes": 49,
+      "mode": "0644",
+      "sha256": "dc1f8f58960933047871f7df82c5de73ea0f705617e101b7dd9413a418a2195d"
+    },
+    {
+      "path": "readonly-plan.stdout",
+      "bytes": 6,
+      "mode": "0644",
+      "sha256": "2ed27c1421e6928dbe13dbfdb5c59e1045b30341fe7ebe05700006bc5ac572c0"
+    },
+    {
+      "path": "readonly-source.stderr",
+      "bytes": 166,
+      "mode": "0644",
+      "sha256": "1f8912d96579eb5b76ad939100510640d1a29e5329e76d76cb450de0d29c0f47"
+    },
+    {
+      "path": "reference-input.json",
+      "bytes": 1259,
+      "mode": "0644",
+      "sha256": "1fd4b68bc9d1e5e87ebb4b6e0e3e0206ef40dfb386c98b54081a5c0ff61bd0db"
+    },
+    {
+      "path": "replay.exit",
+      "bytes": 2,
+      "mode": "0644",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "report.json",
+      "bytes": 21093,
+      "mode": "0644",
+      "sha256": "37f47e3dc7b33d844a71def28486b7d2e2b2421e34d0e85555993f284200d63a"
+    },
+    {
+      "path": "rust-escape.stderr",
+      "bytes": 4070,
+      "mode": "0644",
+      "sha256": "37098a07b973ff3a70ea8def7d1d9618f1f085ba47206862ec0f0fc6c2c4a884"
+    },
+    {
+      "path": "rust-overlap.stderr",
+      "bytes": 3661,
+      "mode": "0644",
+      "sha256": "6d480b610cdcce246fc721d8ddaff8a3e24a1b7140428c8f27b07b61e949ec26"
+    },
+    {
+      "path": "rust-readonly.stderr",
+      "bytes": 3679,
+      "mode": "0644",
+      "sha256": "e1cfc1d475d3c9d6a2912e6f0ce7c943a44ab1f41f9379b7baeb1bd754ec8da1"
+    },
+    {
+      "path": "rust-version.stdout",
+      "bytes": 36,
+      "mode": "0644",
+      "sha256": "5a28d9b402ee797534aa416ce195505daf43c62e8a837a54df498bb1a477a4f7"
+    },
+    {
+      "path": "shared-one-start-then-visitor-and-launch-refusals.stdout",
+      "bytes": 138741,
+      "mode": "0644",
+      "sha256": "1126a5dd0fcff7666c1bad3200b6c06d89d7524525657766ecc5cbd06f7b0ad4"
+    },
+    {
+      "path": "shared-reference.stdout",
+      "bytes": 2544,
+      "mode": "0644",
+      "sha256": "1206982ab357cd7686eabbab6f776e4850331d657383dbb969ddd11f62377e67"
+    }
+  ]
+}
