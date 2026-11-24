@@ -40,3 +40,31 @@ now verifies74 release members with292 original Git captures, exact download,
 isolated restore and optimized saved inspection exit0 without target reruns.
 Neither generalized streaming nor a native
 theorem, token/performance or whole-agent gain follows.
+
+## Replay with composed ownership
+
+The frozen packet describes the original admission boundary, not the current
+one. Composed ownership (`9122a659b`, `d9dfe115f`) admits the quota and placement
+neighbors. On current tools the replay checks them as Source-only adoptions
+and does not execute them against the runtime observer. The four loop-custody
+and innermost-owner violations still require `S_RESOURCE`. The historical
+forecasts, actors and runtime cases are unchanged.
+
+On compiler source `f6f0b72a8` (Core tree `8d2ba80403760982f4478de64ba894b6e933b0b9`),
+a fresh Lean 4.19.0 build of `vive`, `nativeC`, `declarations` and
+`surfaceCompiler` exited 0. The receiver at `9c8007be3` ran with Clang
+23.1.4 on Linux, using the original runtime packet. Exits below are actual;
+a command exit 2 is an expected Source refusal.
+
+| Mode | Receiver exit | Command exits 0 / 2 | Reference | Native |
+| --- | ---: | ---: | ---: | ---: |
+| Explicit | 0 | 155 / 4 | 24 | 48 |
+| `--scopes` | 0 | 165 / 4 | 26 | 52 |
+| `--scopes --propagation` | 0 | 165 / 4 | 26 | 52 |
+
+The initial guard-only run exited 1 in all three modes: the old
+`fifth-counted-owner` refusal unexpectedly admitted and blocked all target
+observations. The new receiver separates that admission from the frozen
+forecast. The same runtime histories were repeated, not new independent
+cases. This result does not change Core's modeled scope or qualify a wider
+foreign-provider ABI.
