@@ -48,6 +48,15 @@ PACKETS = {
         'emptied-then-released': MAP_RELEASED,
         'init-refused': MAP_INIT_REFUSED,
     }, ()),
+    'hashmap-pair': ('hashmap', {
+        'drain-complete-order-a': MAP_RELEASED,
+        'drain-complete-order-b': MAP_RELEASED,
+        'into-complete-order-a': MAP_RELEASED,
+        'into-complete-order-b': MAP_RELEASED,
+        'drain-release-early': MAP_RELEASED,
+        'into-release-early': MAP_RELEASED,
+        'init-refused': MAP_INIT_REFUSED,
+    }, ()),
     'hashset': ('hashset', SET_EVENTS, SET_DENIALS),
 }
 
@@ -57,4 +66,4 @@ if __name__ == '__main__':
     parser.add_argument('packet', choices=PACKETS)
     args = parser.parse_args()
     facade, events, denials = PACKETS[args.packet]
-    replay(args, args.packet, facade, events, denials)
+    replay(args, args.packet, facade, events, denials, append_to_facade=args.packet == 'hashmap-pair')

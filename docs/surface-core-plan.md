@@ -76,8 +76,11 @@ The [catalog walk](../surface/design/pair-yield-transport.md) identifies a
 paired key/value read served by typed `std.map`. The typed module control
 passes on Reference and native C at `f642ddc82`, including a wrong-anchor
 admission refusal. Use the application workflow selected below to determine
-whether it also needs the word hashmap. If it does, agree with Core on one
-result and ownership shape for `drain_next` and `into_next`.
+whether it also needs the word hashmap. The
+[private pair replay](../surface/tests/stdlib/hashmap-pair/QUALIFIED.md)
+qualifies a flat outcome for `drain_next` and `into_next` over the existing
+Core producers. If the workflow needs the word hashmap, review that exact
+outcome and retained edit-owner shape before adding it to the public facade.
 Test entry tickets, filter cursors and general
 owning sums through their own custody cases when a consumer needs them.
 

@@ -1,0 +1,211 @@
+{
+  "schema": "std-hashmap-pair-cases-1",
+  "provider": "core/std/owned_hash_map.vive",
+  "reference": "surface/tests/collections/vector/Reference.lean",
+  "entry": "run",
+  "cases": [
+    {
+      "id": "drain-complete-order-a",
+      "inputs": [
+        0,
+        18446744073709551615,
+        0,
+        9223372036854775815,
+        0
+      ],
+      "deny_allocation": -1,
+      "words": [
+        0,
+        3,
+        0,
+        7
+      ],
+      "reference_expected": {
+        "status": "returned",
+        "words": [
+          0,
+          3,
+          0,
+          7
+        ],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "drain-complete-order-b",
+      "inputs": [
+        0,
+        18446744073709551615,
+        0,
+        9223372036854775815,
+        1
+      ],
+      "deny_allocation": -1,
+      "words": [
+        0,
+        3,
+        0,
+        7
+      ],
+      "reference_expected": {
+        "status": "returned",
+        "words": [
+          0,
+          3,
+          0,
+          7
+        ],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "into-complete-order-a",
+      "inputs": [
+        1,
+        18446744073709551615,
+        0,
+        9223372036854775815,
+        0
+      ],
+      "deny_allocation": -1,
+      "words": [
+        0,
+        3,
+        0,
+        7
+      ],
+      "reference_expected": {
+        "status": "returned",
+        "words": [
+          0,
+          3,
+          0,
+          7
+        ],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "into-complete-order-b",
+      "inputs": [
+        1,
+        18446744073709551615,
+        0,
+        9223372036854775815,
+        1
+      ],
+      "deny_allocation": -1,
+      "words": [
+        0,
+        3,
+        0,
+        7
+      ],
+      "reference_expected": {
+        "status": "returned",
+        "words": [
+          0,
+          3,
+          0,
+          7
+        ],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "drain-release-early",
+      "inputs": [
+        2,
+        18446744073709551615,
+        0,
+        9223372036854775815,
+        1
+      ],
+      "deny_allocation": -1,
+      "words": [
+        0,
+        1,
+        2,
+        1
+      ],
+      "reference_expected": {
+        "status": "returned",
+        "words": [
+          0,
+          1,
+          2,
+          1
+        ],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "into-release-early",
+      "inputs": [
+        3,
+        18446744073709551615,
+        0,
+        9223372036854775815,
+        0
+      ],
+      "deny_allocation": -1,
+      "words": [
+        0,
+        1,
+        2,
+        1
+      ],
+      "reference_expected": {
+        "status": "returned",
+        "words": [
+          0,
+          1,
+          2,
+          1
+        ],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "init-refused",
+      "inputs": [
+        0,
+        18446744073709551615,
+        0,
+        9223372036854775815,
+        0
+      ],
+      "deny_allocation": 0,
+      "words": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "reference_expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      }
+    }
+  ]
+}

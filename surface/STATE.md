@@ -22,8 +22,12 @@ native evidence):
 - **Hashmap drain and into families**: exposed (b8d1e353b) over the landed
   Core closers `map_drain_discard`/`map_into_discard` (c63083b4f). Each
   frozen packet (334111859) passes its six Reference and eighteen native
-  observations, including both call modes and ASan+UBSan. The pair-yielding
-  drain_next/into_next stay deferred pending the joint pair-transport decision.
+  observations, including both call modes and ASan+UBSan. A
+  [private pair replay](tests/stdlib/hashmap-pair/QUALIFIED.md) passes 14
+  Reference and 42 native observations for drain_next and into_next. It
+  exercises each stored key/value pair across a wrapped collision chain,
+  repeated exhaustion, early release and allocation refusal. Public
+  exposure requires the application selection and joint contract review.
 - **std.hashset**: new ten-member facade over owned_hash_set (aee6faa2a)
   with an example program (f6cde2486). The [hash collection replay](tests/stdlib/HASH-NATIVE.md)
   verifies its frozen histories and allocation refusal ladder through twenty

@@ -76,7 +76,7 @@ def replay_parser(description):
     return parser
 
 
-def replay(args, name, facade, events, denials=()):
+def replay(args, name, facade, events, denials=(), *, append_to_facade=False):
     packet_dir = STDLIB / name
     symbol = 'vive_' + name.replace('-', '_')
     lake = Path(shutil.which(args.lake) or args.lake).absolute()
@@ -118,9 +118,14 @@ def replay(args, name, facade, events, denials=()):
         tape = ''.join(' '.join(map(str, [*row['inputs'], row['deny_allocation']])) + '\n' for row in cases)
         (output / 'native-input.txt').write_text(tape)
         source = output / 'application.vive'
-        (output / 'std').mkdir()
-        shutil.copyfile(packet_dir / source.name, source)
-        shutil.copyfile(ROOT / f'surface/std/{facade}.vive', output / f'std/{facade}.vive')
+        library = ROOT / f'surface/std/{facade}.vive'
+        if append_to_facade:
+            fixture = packet_dir / 'application.vive.inc'
+            source.write_bytes(library.read_bytes() + b'\n' + fixture.read_bytes())
+        else:
+            (output / 'std').mkdir()
+            shutil.copyfile(packet_dir / source.name, source)
+            shutil.copyfile(library, output / f'std/{facade}.vive')
         provider = ROOT / packet['provider']
         binaries = CORE / '.lake/build/bin'
         options = ['--core-library', provider, '--core-query', 'compiled', '--lake', lake]
