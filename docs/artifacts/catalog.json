@@ -125,6 +125,17 @@
       "source_revision": "e271d4dfe740fa8d1e8f69b334180666f5c2f911"
     }
   ],
+  "defradb-indexed-reopen-development": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "defradb-indexed-reopen-development-20261124.tar.gz",
+      "bytes": 201827,
+      "directory": ".research-cache/evidence/pattern-in-scope/defradb-indexed-reopen-development-20261124",
+      "inventory": "docs/artifacts/inventories/defradb-indexed-reopen-development-20261124.json",
+      "restore_format": "evidence-cache-v1",
+      "source_revision": "8da00dc575cd8f9b58e26c610fedf8bd8f3bf3cf"
+    }
+  ],
   "defradb-ordering-durability": [
     {
       "tag": "evidence-2026-11-05",

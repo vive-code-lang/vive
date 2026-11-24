@@ -102,6 +102,14 @@ same logical observations as Go. Both engines kept their own document IDs.
 The approved stock pins, posting-observer qualification and oracle remain
 open under issue #25.
 
+The [retained development receipts](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/defradb-indexed-reopen-development-20261124.tar.gz)
+include both successful runs, the failed startup and dump probes, the
+role-resolved comparison, and the release archive checksum. Restore them with:
+
+```sh
+python3 scripts/artifacts.py restore defradb-indexed-reopen-development --from release
+```
+
 [Rust cross-open fixture](storage_reopen.py) |
 [Index explain fixture](indexed_like.py) |
 [Bounded Vive service](../../natural_rest_server/README.md) |
