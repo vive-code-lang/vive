@@ -22,6 +22,7 @@ def inspect_receipt(raw, process_exit):
     details = {bucket: dict.fromkeys(fields) for bucket, fields in DETAIL_FIELDS.items()}
     reasons = []
     model_matches = None
+    reported_fingerprint_sha256 = None
     finish_reason = None
     try:
         response = decode(raw)
@@ -41,9 +42,14 @@ def inspect_receipt(raw, process_exit):
             if finish_reason is None:
                 reasons.append('unfinished-completion')
             if not reasons:
+                fingerprint = response.get('system_fingerprint')
+                if (type(fingerprint) is str and fingerprint.isascii()
+                        and fingerprint.isprintable() and fingerprint.strip()):
+                    reported_fingerprint_sha256 = sha256(fingerprint.encode('ascii')).hexdigest()
                 check_counters(response.get('usage'), totals, details, reasons)
     return dict(scope='glm-chat-metering-preflight', expected_model=MODEL,
                 gateway_model_matches=model_matches, finish_reason=finish_reason,
+                reported_fingerprint_sha256=reported_fingerprint_sha256,
                 process_exit=process_exit, receipt_sha256=sha256(raw).hexdigest(),
                 reported_totals=totals, reported_details=details,
                 counter_checks_passed=not reasons, audit_reasons=reasons)

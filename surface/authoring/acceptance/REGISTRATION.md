@@ -133,6 +133,13 @@ which counters the gateway reports and demonstrate observed cache reuse.
 Backend version attestation, CLI reconciliation and a disjoint bucket mapping
 remain open for cohort registration.
 
+An offline reread of the four saved completed bodies found one shared
+reported `system_fingerprint` digest:
+`786879f08487370a393d99f4be43ca62317c355993f929f593902dbf4c3da36a`.
+The interrupted receipt had no fingerprint or usage. This provides a
+comparison key for future matched probes, not an attestation of which
+backend handled the requests. No tokens were reassigned.
+
 ## Grade before counting a success
 
 Record first parse, semantic/admission and independent behavior successes

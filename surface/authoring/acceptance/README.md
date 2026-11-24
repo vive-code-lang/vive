@@ -84,10 +84,13 @@ evidence. An unavailable or disputed counter is `null`. The report includes the
 receipt digest and observed process exit. Determine request and task success
 separately from the counter checks.
 
-The gateway model field is a reported identity. Backend version attestation
-and the mapping to disjoint accountant categories remain separate readiness
-requirements. The report leaves counters in the gateway's vocabulary and
-keeps cache and reasoning details separate from the reported total.
+For the expected model and a terminal choice, the report records the SHA-256
+of a nonblank printable ASCII `system_fingerprint`. The digest lets readers
+compare receipts without copying arbitrary response text into the report.
+Missing or malformed fingerprints stay `null` and do not change the counter
+verdict. Neither the model label nor the fingerprint attests backend identity.
+The inspector keeps cache and reasoning details in the gateway's vocabulary;
+it does not assign disjoint accountant categories.
 
 ## Accounting rules
 

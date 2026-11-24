@@ -39,12 +39,30 @@ class AcceptanceGlmReceipt(unittest.TestCase):
         self.assertNotIn('usage', report)
         self.assertNotIn('private generated text', json.dumps(report))
 
+    def test_fingerprint_is_comparable_without_copying_provider_text(self):
+        first = 'vllm-dev+example-tp8-a'
+        response = completion() | {'system_fingerprint': first}
+        report = inspect(response)
+        digest = report['reported_fingerprint_sha256']
+        self.assertEqual(digest, sha256(first.encode()).hexdigest())
+        self.assertNotIn(first, json.dumps(report))
+        response['system_fingerprint'] = 'vllm-dev+example-tp8-b'
+        self.assertNotEqual(inspect(response)['reported_fingerprint_sha256'], digest)
+
+    def test_missing_or_malformed_fingerprint_does_not_invalidate_meter(self):
+        for value in (None, {}, '', ' ', 'build\nprivate', '\ud800'):
+            with self.subTest(value=value):
+                report = inspect(completion() | {'system_fingerprint': value})
+                self.assertIsNone(report['reported_fingerprint_sha256'])
+                self.assertTrue(report['counter_checks_passed'])
+
     def test_interruption_keeps_all_counts_unknown(self):
         report = glm_receipt.inspect_receipt(b'', 130)
         self.assertEqual(report['process_exit'], 130)
         self.assertEqual(report['audit_reasons'], ['missing-response'])
         self.assertEqual(list(report['reported_totals'].values()), [None, None, None])
         self.assertFalse(report['counter_checks_passed'])
+        self.assertIsNone(report['reported_fingerprint_sha256'])
 
     def test_completed_saved_meter_survives_process_failure(self):
         response = completion()
@@ -64,9 +82,10 @@ class AcceptanceGlmReceipt(unittest.TestCase):
             ({'error': {'message': 'provider failed'}}, 'invalid-completion'),
         ]:
             with self.subTest(change=change):
-                report = inspect(completion() | change)
+                report = inspect(completion() | {'system_fingerprint': 'vllm-unknown'} | change)
                 self.assertEqual(report['audit_reasons'], [reason])
                 self.assertIsNone(report['reported_totals']['total_tokens'])
+                self.assertIsNone(report['reported_fingerprint_sha256'])
 
     def test_inconsistent_or_invalid_totals_are_disputed(self):
         for value, reason in [(121, 'inconsistent-total'), (120.0, 'missing-or-invalid-totals'),
