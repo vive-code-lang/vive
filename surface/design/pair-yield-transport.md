@@ -54,3 +54,20 @@ no reference after the yield.
 Typed `std.map` satisfies the demonstrated workflow. The word-hashmap
 pair-yield transport above is drafted for the joint review with Core owners
 before any facade landing.
+
+## Disposition: hashmap projections are unsupported through this transport
+
+Sol's implementation audit (2026-11-24) confirmed the borrowed-iterator
+transport requires every carrier argument to be `.word`
+(`anchoredCarrier` in `Provider/Prepare.lean`), while the genuine
+`HashMapProjection<word,word,MapOnlyKeys>` / `MapOnlyValues` carriers
+carry a fixed mode nominal as their third argument. The
+`map_keys`/`map_values` acquisitions therefore refuse at admission and
+the role never registers.
+
+Disposition: the hashmap keys/values projections remain **unsupported**
+through the lexical-iterator transport until the binder either
+supports catalog-validated fixed-mode nominals (with complete carrier
+equality and separate key/value gates) or Core provides word-only
+projection wrappers. Do not claim they work through this path. The
+deque `range` acquisition is unaffected (plain word arguments).
