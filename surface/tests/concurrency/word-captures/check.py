@@ -42,9 +42,15 @@ def transport(text):
     def blocks(proc):
         result={}; current='entry'
         for line in proc['lines']:
-            if line.endswith(':'): current=line[:-1]
+            if line.endswith(':'):
+                current=line[:-1]
+                result[current]=[]
             else: result.setdefault(current,[]).append(line)
         return result
+    def fallthrough(blocks, label):
+        labels=list(blocks)
+        following=labels.index(label)+1
+        return labels[following] if following<len(labels) else None
     def spans(proc): return [n for n,_,kind in proc['formals'] if kind=='span']
     def retained(proc): return all(n in proc[e] for n in spans(proc) for e in ('ok','err'))
     dispatchers=[(n,p,line) for n,p in procs.items() for line in p['lines'] if line.startswith('parallel ')]
@@ -67,16 +73,30 @@ def transport(text):
     call_args,edges=call.split(' -> '); args=call_args.split()[2:]; children=[o[1] for o in opens]
     require(args==children+[n for n,_,kind in outer['formals'] if kind=='word'] and 'span.len '+opens[0][4]+' '+root in outer['lines'],'inner must receive distinct children and ordered word captures/results')
     require(all(n in outer['ok'] and n not in outer['err'] for n,o,_ in outer['formals'] if o),'outer outputs must be vacant on err')
-    ob=blocks(outer)
-    for edge,ret in zip(edges.split(),('ok','err')): require(ob[edge]==['drop '+children[1],'drop '+children[0],'return '+ret],'outer ordinary cleanup differs')
+    ob=blocks(outer); selected,failed=edges.split()
+    require(all(len(o)==7 and o[5]=='else' for o in opens),'span openings must have explicit refusal targets')
+    unopened,only_left=(o[6] for o in opens)
+    drop_right,drop_left=('drop '+children[1],'drop '+children[0])
+    require(ob[unopened]==['return err'] and ob[only_left]==[drop_left] and fallthrough(ob,only_left)==unopened,
+            'span opening refusal must clean up only acquired children')
+    require(ob[selected]==[drop_right,drop_left,'return ok'],'outer success cleanup differs')
+    shared_cleanup=ob[failed]==[drop_right] and fallthrough(ob,failed)==only_left
+    require(shared_cleanup or ob[failed]==[drop_right,drop_left,'return err'],'outer ordinary refusal cleanup differs')
     parent=procs['surface_export']; pb=blocks(parent); calls=[line for line in parent['lines'] if line.startswith('call '+outer_name+' ')]
     require(len(calls)==1 and retained(parent),'expected retained parent bridge call'); actuals,edges=calls[0].split(' -> '); actuals=actuals.split()[2:]; done,failed=edges.split()
     require(actuals[0] in spans(parent) and len(actuals)==6 and actuals[1]!=actuals[2],'parent root/scalar captures differ')
     status,left,right=actuals[3:]; gate=re.fullmatch(r'eq '+status+r' 0 -> (\w+) (\w+)',pb[done][0]); require(gate is not None,'status0 must gate Source values'); both,other=gate.groups()
-    gate4=re.fullmatch(r'eq '+status+r' 4 -> (\w+) (\w+)',pb[other][0]); require(gate4 is not None,'status4 must gate Launch0'); unstarted,trapped=gate4.groups()
-    require(pb[trapped][-1]==pb[failed][-1] and pb[trapped][-1].startswith('jump '),'nonzero failures must reach common outer trap')
-    result=[n for n,o,_ in parent['formals'] if o]; require(len(pb[unstarted])==3 and pb[unstarted][:2]==['set '+result[0]+' 1','set '+result[1]+' 0'] and pb[unstarted][-1].startswith('jump '),'status4 must publish only Launch0')
-    require(all(line.startswith(('set '+status+' 0','set '+left+' 0','set '+right+' 0','drop '+left,'drop '+right,'jump ')) for block in (failed,trapped) for line in pb[block]),'failure blocks must not interpret worker values')
+    gate4=re.fullmatch(r'eq '+status+r' 4 -> (\w+) (\w+)',pb[other][0])
+    result=[n for n,o,_ in parent['formals'] if o]; launch=['set '+result[0]+' 1','set '+result[1]+' 0']
+    if gate4:
+        unstarted,trapped=gate4.groups()
+        require(pb[trapped][-1]==pb[failed][-1] and pb[trapped][-1].startswith('jump '),'nonzero failures must reach common outer trap')
+        require(len(pb[unstarted])==3 and pb[unstarted][:2]==launch and pb[unstarted][-1].startswith('jump '),'status4 must publish only Launch0')
+        require(all(line.startswith(('set '+status+' 0','set '+left+' 0','set '+right+' 0','drop '+left,'drop '+right,'jump ')) for block in (failed,trapped) for line in pb[block]),'failure blocks must not interpret worker values')
+    else:
+        unstarted=fallthrough(pb,other)
+        require(pb[other]==['eq '+status+' 4 else '+failed] and pb[failed]==['return err'],'status4 must fall through and other failures must trap')
+        require(pb.get(unstarted)==launch+['return ok'],'status4 must publish only Launch0')
     return dict(dispatch_header=inner['header'],parallel=parallel,readers=readers,outer_header=outer['header'],opens=[' '.join(o) for o in opens],inner_call=call,parent_call=calls[0],status_zero=both,status_four=unstarted,classification='Emitted structural checks only; private values/drop/read counts unobserved')
 
 
