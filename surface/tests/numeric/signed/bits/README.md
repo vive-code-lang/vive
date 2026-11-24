@@ -16,3 +16,11 @@ API/oracle unchanged.106 expected statuses,runner/supervisor0. Eager RHS and
 nominal trap controls pass. All161 compiled imports unchanged; prebuilt Core
 provenance unknown.9 own ELF retired180,224 allocated bytes. [Verified108-member retention](../../../../../docs/research/results/signed-bits-linux.json);
 no native theorem, complete deployment/performance or whole-agent gain follows.
+
+The receiver now pins the standalone [C observer](../../../records/native/observer.py)
+instead of the frozen record receiver. The extracted factories reproduced all
+five saved callers and three pointer headers byte for byte. GCC 14.2 compiled
+the retained exports at O0/O2 in both call modes: all 80 native observations
+matched the frozen packet and the AND-to-OR mutation still exited 1. This
+reuses historical generated C; it is not a current compiler replay. The
+separate live stack-helper pin must be reconciled before that replay can run.

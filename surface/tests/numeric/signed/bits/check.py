@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[4]
 CORE = ROOT / 'core'
 STACK = ROOT / 'surface/tests/resources/stack-four/check.py'
-RECORD = ROOT / 'surface/tests/records/native/check.py'
+OBSERVER = ROOT / 'surface/tests/records/native/observer.py'
 
 
 def require(value, message):
@@ -42,10 +42,10 @@ def main():
     require(cc is not None and args.lake.is_absolute(), 'require compiler and absolute pinned Lake')
     cc = str(Path(cc).absolute())
     pins = [('b6e5fade5', HERE / n) for n in ('source.vive', 'CASES.json', 'NEGATIVES.json', 'CONTRACT.md')]
-    pins += [('948344a7d', RECORD), ('3bb5b8990', STACK)]
+    pins += [('557d232630', OBSERVER), ('3bb5b8990', STACK)]
     for revision, path in pins:
         require(path.read_bytes() == subprocess.check_output(['git', 'show', f'{revision}:{path.relative_to(ROOT)}'], cwd=ROOT), f'frozen input differs: {path}')
-    helper, reuse = load('signed_guard_helpers', STACK), load('signed_c_helpers', RECORD)
+    helper, reuse = load('signed_guard_helpers', STACK), load('signed_c_helpers', OBSERVER)
     identity, guarded_identity, stat_identity, word = helper.identity, helper.guarded_identity, helper.stat_identity, reuse.word
     roots, modules, sdk = helper.lean_project_closure()
     packet = json.loads((HERE / 'CASES.json').read_text()); cases = packet['cases']
