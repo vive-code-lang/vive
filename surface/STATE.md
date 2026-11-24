@@ -20,11 +20,14 @@ native evidence):
   (18710c152), five histories, ten Reference observations, native replay
   (cc82ed483). The provider pin moved to deque_into_iter.vive.
 - **Hashmap drain and into families**: exposed (b8d1e353b) over the landed
-  Core closers `map_drain_discard`/`map_into_discard` (c63083b4f). The
-  pair-yielding drain_next/into_next stay deferred pending the joint
-  pair-transport decision.
+  Core closers `map_drain_discard`/`map_into_discard` (c63083b4f). Each
+  frozen packet (334111859) passes its six Reference and eighteen native
+  observations, including both call modes and ASan+UBSan. The pair-yielding
+  drain_next/into_next stay deferred pending the joint pair-transport decision.
 - **std.hashset**: new ten-member facade over owned_hash_set (aee6faa2a)
-  with an example program (f6cde2486).
+  with an example program (f6cde2486). The [hash collection replay](tests/stdlib/HASH-NATIVE.md)
+  verifies its frozen histories and allocation refusal ladder through twenty
+  Reference and sixty native observations.
 - **Vector dedup/resize**: exposed (51cceee8d) after vector_transfer's
   import closure gained dedup.vive + sequence_resize.vive.
 - **Deque resize**: exposed (a229f0285).
@@ -45,6 +48,7 @@ native evidence):
   [native replay](tests/stdlib/deque-iter/NATIVE.md) adds both call modes at
   O0, O2 and O1 with ASan+UBSan. The same early-close history checks a moving
   resize and its refusal, with exact allocation and release observations.
+  The shared runner and four focused admission methods passed at `e415315d9`.
 
 Facade count: hashmap 23, deque 38, vector 25, bytes 4, search 4, utf8 2,
 hashset 10 - 106 operations across seven libraries, plus example programs

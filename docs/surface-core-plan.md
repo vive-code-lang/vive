@@ -39,6 +39,11 @@ checks live slots and homes in the production provider. The
 adds a partial-drain finish refusal and verifies the release of the original
 backing in both native call modes.
 
+The [hash collection replay](../surface/tests/stdlib/HASH-NATIVE.md) checks
+native release on the word-map drain and into-iterator paths. It also tracks
+the word-set cell and directory allocations through both growth stages and
+each reachable allocation denial.
+
 ## 2. Confirm the borrowed iterator boundary and select a pair transport
 
 Surface has landed transport declarations, provider binding, carrier routing,
