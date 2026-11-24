@@ -56,16 +56,24 @@ role must agree on the full Core carrier. The
 already admitted borrowed key/value pairs and refused a wrong live anchor at
 `90110e920`. Name the concrete client requirement for an additional facade.
 
-Qualify normal iteration, early exit, exhaustion, parent access restoration and
-refusals for escape, conflicting access and an incorrect loan origin. Check
-ownership and publication on both exits. Re-run the component suite at the
-integration revision. Include a provider mismatch rejection alongside valid
-composition after removal of the global leaf fence.
+The borrowed iterator now exposes five deque operations. Its
+[Reference packet](../surface/tests/stdlib/deque-iter/QUALIFIED.md) checks
+normal iteration, early exit, exhaustion, restored parent access, and static
+refusals for escape, conflicting access and an incorrect loan origin. The
+[native replay](../surface/tests/stdlib/deque-iter/NATIVE.md) checks both call
+modes, result publication, and exact closure and release after successful or
+refused growth. The [provider composition test](../surface/tests/component/test_byte_module_dag.py)
+includes mismatched authorities as well as valid composition after removal of
+the global leaf fence. The full component rerun at `f642ddc82` passed all
+2,533 tests with exit 0.
 
-Use the application workflow selected below to identify one need for both a
-stored key and value. Try typed `std.map` first. If the application needs the
-word hashmap, agree with Core on one result and ownership shape for
-`drain_next` and `into_next`. Test entry tickets, filter cursors and general
+The [catalog walk](../surface/design/pair-yield-transport.md) identifies a
+paired key/value read served by typed `std.map`. The typed module control
+passes on Reference and native C at `f642ddc82`, including a wrong-anchor
+admission refusal. Use the application workflow selected below to determine
+whether it also needs the word hashmap. If it does, agree with Core on one
+result and ownership shape for `drain_next` and `into_next`.
+Test entry tickets, filter cursors and general
 owning sums through their own custody cases when a consumer needs them.
 
 Core owns admission, native ABI and runtime changes. Joint review covers the

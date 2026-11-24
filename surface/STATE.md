@@ -41,11 +41,14 @@ native evidence):
   comparison (surface/design/pair-yield-transport.md) satisfies the joint
   plan's review requirement: typed map serves the demonstrated pair need,
   and the word-hashmap pair-yield transport is drafted for joint review.
-  The upstream carrier-consistency guard (337f68381) is verified.
+  The upstream carrier-consistency guard (337f68381) is verified. The
+  [native replay](tests/stdlib/deque-iter/NATIVE.md) adds both call modes at
+  O0, O2 and O1 with ASan+UBSan. The same early-close history checks a moving
+  resize and its refusal, with exact allocation and release observations.
 
-Facade count: hashmap 23, deque 33, vector 25, bytes 4, search 4, utf8 2,
-hashset 10 — 101 operations across seven libraries, plus example programs
-for six. Full component regression: 2,530 tests, OK.
+Facade count: hashmap 23, deque 38, vector 25, bytes 4, search 4, utf8 2,
+hashset 10 - 106 operations across seven libraries, plus example programs
+for six. Full component regression at `f642ddc82` passed 2,533 tests, exit 0.
 
 Provider-backed search queries (S-LIBRARY-044) are qualified at Source `9d75688d7`, paired D340/C352, through the wordProviderLeafDAG profile extending S-MODULE-011 (Sol-directed; search deferral lifted). The search facade gains lower, upper, find and bounds over readonly word spans through private named-sum prototypes; all three Core procedures are single-exit total queries and find's Err carries the insertion index. Forty-four focused methods, ninety-two word-span Reference observations and 184 native observations pass, with allocations zero and canary backing intact; all 46 rows reuse frozen indices (16 originals pinned c269f2a13 + 8 windows) with no new numerical holdouts. BREAKING supply change: checking any std.search importer requires the search provider. The hand-written Source binary search is retained at its frozen revision as the packet control; no sortedness proof, performance or parity claim follows. Every facade in surface/std is now either fully exposed or explicitly deferred with a recorded decision. See the [search qualification](tests/stdlib/search-provider/QUALIFIED.md).
 

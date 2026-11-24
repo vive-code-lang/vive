@@ -153,7 +153,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "0301ce5e0b94323555785568e10065b6b0ae7911",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Qualify the borrowed deque facade after the anchored carrier fix. Check exact parent identity, early scope exit, normal exhaustion, and provider mismatch through both call modes. The joint plan in docs/surface-core-plan.md also tracks the independent authoring freeze and DefraDB oracle approval.",
+  "next_milestone": "Freeze the independent authoring tasks and settle the DefraDB baseline and oracle with the Core owners. Borrowed deque iteration has a native replay in surface/tests/stdlib/deque-iter/NATIVE.md. Use the chosen application workflow to decide whether typed std.map needs a word-hashmap pair-yield counterpart, following docs/surface-core-plan.md.",
   "milestones": [
     {
       "id": "S0",
