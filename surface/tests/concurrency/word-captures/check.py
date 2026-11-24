@@ -104,7 +104,7 @@ def main():
         h = importlib.util.module_from_spec(spec); spec.loader.exec_module(h)
         identity, guarded, stat = h.identity,h.guarded_identity,h.stat_identity
         packet_revision = git('rev-parse',args.packet_revision)
-        pins = [(packet_revision,HERE/name) for name in ('source.vive','CASES.json')]+[('3bb5b8990',helper_path)]
+        pins = [(packet_revision,HERE/name) for name in ('source.vive','CASES.json')]+[('ea5b0d87a',helper_path)]
         for revision,path in pins:
             require(path.read_bytes()==subprocess.check_output(['git','show',revision+':'+str(path.relative_to(ROOT))],cwd=ROOT),'frozen input changed: '+str(path))
         packet = json.loads((HERE/'CASES.json').read_text()); cases = packet['cases']; denied = packet['native_only_controls']
@@ -117,9 +117,10 @@ def main():
         cases,denied=[normalized(c) for c in cases],[normalized(c) for c in denied]
         require(all(c['root']==c['expected']['native_root_after'] and len(c['inputs'])==3 and len(c['root'])<=64 for c in cases+denied), 'readonly word oracle changed')
         roots, modules, sdk = h.lean_project_closure(reader=REFERENCE,core=CORE)
+        native_dependencies = h.lean_native_dependencies(modules, core=CORE)
         paths = [ROOT/p for p in git('ls-files','surface/compiler','surface/tools').splitlines() if p.endswith('.py')]
         paths += [p for _,p in pins]+[HERE/'host.c',HERE/'check.py',REFERENCE,ROOT/'surface/vive',CORE/'lean-toolchain',ACTOR/'linux_launch_actor.c',ACTOR/'linux_launch_actor.h',ACTOR/'linux_thread_refusal.h']
-        paths += [v['source'] for v in modules.values()]+list((CORE/'runtime').glob('*.h'))
+        paths += [v['source'] for v in modules.values()]+list((CORE/'runtime').glob('*.h'))+native_dependencies
         require(not git('status','--porcelain','--untracked-files=no','--','core',*paths),'guarded sources must be clean')
         for path in (HERE/'host.c',HERE/'check.py'):
             require(path.read_bytes()==subprocess.check_output(['git','show',head+':'+str(path.relative_to(ROOT))],cwd=ROOT),'receiver must be committed before execution')
