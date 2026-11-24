@@ -366,11 +366,10 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
       let fs := procedure.formals.toArray
       let #[(reference,referenceAt)] := fs.zipIdx.filter (fun (f,_) => f.entry && f.ty == .ref carrier)
         | failAt path d.name.toSite "S_LIBRARY" "anchored operations require one exact incoming parent reference"
-      -- The Core formal names the registered carrier nominal (for example
-      -- DequeIter), not the Source role spelling (Iter).
-      let carrierName := (role.carrier.splitOn "<").head!
-      let #[(held,heldAt)] := fs.zipIdx.filter (fun (f,_) => f.entry &&
-          (match f.ty with | .named n _ => n == carrierName | _ => false))
+      -- The Core formal's complete instantiated carrier must match the
+      -- registered acquisition carrier exactly (for example
+      -- DequeIter<word,word>), not just its nominal name.
+      let #[(held,heldAt)] := fs.zipIdx.filter (fun (f,_) => f.entry && f.ty.spelling == role.carrier)
         | failAt path d.name.toSite "S_LIBRARY" "anchored operations require one exact incoming resident"
       unless fs.all (fun f => !f.entry || (f.ok && f.err)) do
         fail "anchored operation inputs must be retained on both exits"

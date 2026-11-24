@@ -117,7 +117,7 @@ private def residentFieldValue? (base : Expr) (field : Token) : Emit (Option Val
   let c <- read
   let residentBaseType <- typeOf? base
   let some baseTy := residentBaseType | return none
-  unless c.types.residents.contains baseTy.spelling && field.text == "value" do return none
+  unless c.types.residents[baseTy.spelling]?.any (·.kind == .word) && field.text == "value" do return none
   let .name token := base | problem field.toSite "S_RESOURCE" "resident projection requires its exact lexical binding"
   let some fn := c.fn | problem field.toSite "S_RESOURCE" "resident projection requires checked ownership"
   let some origin := fn.origins[token.toSite.key]? | problem field.toSite "S_RESOURCE" "resident binding lacks an origin"

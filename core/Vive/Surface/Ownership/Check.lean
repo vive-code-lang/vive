@@ -240,7 +240,9 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
     return entry
   | .field (.name token) field =>
     if let some binding := ls[token.text]? then
-      if c.model.types.residents.contains binding.type.spelling then
+      if let some role := c.model.types.residents[binding.type.spelling]? then
+        if field.text == "value" && role.kind != .word then
+          problem c field.toSite "anchored residents have no value projection"
         let some loan := c.residents.find? (·.binder == binding.token.toSite.key)
           | problem c field.toSite "resident projection is outside its lexical arm"
         unless field.text == "value" && loan.binder == binding.token.toSite.key &&
