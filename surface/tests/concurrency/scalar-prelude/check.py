@@ -38,24 +38,26 @@ def main():
         head = git('rev-parse','HEAD'); require(head==git('rev-parse',args.revision), 'HEAD differs from revision')
         cc = shutil.which(args.cc); require(cc and args.lake.is_absolute() and args.lake.is_file(), 'require cc and absolute Lake')
         helper_path = ROOT/'surface/tests/resources/stack-four/check.py'
+        packet_revision = git('rev-parse',args.packet_revision)
+        pins = [(packet_revision,HERE/name) for name in ('source.vive','CASES.json')]
+        pins.extend([('958ffc817', REFERENCE), ('ea5b0d87a', helper_path)])
+        for revision,path in pins:
+            require(path.read_bytes()==subprocess.check_output(['git','show',revision+':'+str(path.relative_to(ROOT))],cwd=ROOT),'frozen input changed: '+str(path))
         spec = importlib.util.spec_from_file_location('joined_control_guard',helper_path)
         h = importlib.util.module_from_spec(spec); spec.loader.exec_module(h)
         identity, guarded, stat = h.identity,h.guarded_identity,h.stat_identity
-        packet_revision = git('rev-parse',args.packet_revision)
-        pins = [(packet_revision,HERE/name) for name in ('source.vive','CASES.json')]+[('3bb5b8990',helper_path)]
-        for revision,path in pins:
-            require(path.read_bytes()==subprocess.check_output(['git','show',revision+':'+str(path.relative_to(ROOT))],cwd=ROOT),'frozen input changed: '+str(path))
         packet = json.loads((HERE/'CASES.json').read_text()); cases = packet['cases']; denied = packet['native_only_controls']
         require(len(cases)==6 and len(denied)==2 and packet['physical']['input_words']==6 and packet['physical']['result_words']==2, 'frozen cohort/arity changed')
-        roots, modules, sdk = h.lean_project_closure()
+        roots, modules, sdk = h.lean_project_closure(reader=REFERENCE, core=CORE)
+        native_dependencies = h.lean_native_dependencies(modules, core=CORE)
         paths = [ROOT/p for p in git('ls-files','surface/compiler','surface/tools').splitlines() if p.endswith('.py')]
-        paths += [p for _,p in pins]+[HERE/'host.c',HERE/'check.py',REFERENCE,ROOT/'surface/vive',CORE/'lean-toolchain',ACTOR/'linux_launch_actor.c',ACTOR/'linux_launch_actor.h',ACTOR/'linux_thread_refusal.h']
-        paths += [v['source'] for v in modules.values()]+list((CORE/'runtime').glob('*.h'))
+        paths += [p for _,p in pins]+[HERE/'host.c',HERE/'check.py',ROOT/'surface/vive',CORE/'lean-toolchain',ACTOR/'linux_launch_actor.c',ACTOR/'linux_launch_actor.h',ACTOR/'linux_thread_refusal.h']
+        paths += [v['source'] for v in modules.values()]+list((CORE/'runtime').glob('*.h'))+native_dependencies
         require(not git('status','--porcelain','--untracked-files=no','--','core',*paths),'guarded sources must be clean')
         for path in (HERE/'host.c',HERE/'check.py'):
             require(path.read_bytes()==subprocess.check_output(['git','show',head+':'+str(path.relative_to(ROOT))],cwd=ROOT),'receiver must be committed before execution')
         inputs = {str(p):guarded(p) for p in sorted(set(paths))}; artifacts = {n:guarded(v['artifact']) for n,v in modules.items()}
-        tools = {n:CORE/'.lake/build/bin'/n for n in ('vive','nativeC','declarations')}
+        tools = {n:CORE/'.lake/build/bin'/n for n in ('surfaceCompiler','vive','nativeC','declarations')}
         tools.update(lake=args.lake,lean=args.lake.parent/'lean',cc=Path(cc),python=Path(sys.executable).resolve())
         before = {n:dict(path=str(p),**guarded(p)) for n,p in tools.items()}
         report.update(revision=head,packet_revision=packet_revision,core_tree=git('rev-parse','HEAD:core'),packet=packet,inputs=inputs,tools_before=before,
