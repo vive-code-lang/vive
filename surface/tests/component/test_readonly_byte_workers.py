@@ -65,6 +65,33 @@ class ReadonlyByteWorkers(unittest.TestCase):
         self.assertIn(f'call {dispatch.split()[2]} ', loan_frame)
         self.assertEqual(loan_frame.count('span.open '), 2)
 
+    def test_task_workers_reject_distinct_readonly_roots(self):
+        source = self.source.replace('pub run(view input:Bytes,',
+                                     'pub run(view input:Bytes,view other:Bytes,')
+        second_arm = source.replace('read(input,m)', 'read(other,m)')
+        same_arm = source.replace('read(input,m)', 'read_both(input,other,m)') + '''
+read_both(view input:Bytes,view other:Bytes,index:Index)->Value {
+    return Value(input[index]) + Value(other[index]);
+}
+'''
+        mixed = same_arm.replace('other:Bytes', 'other:Words').replace('read(input,n)', 'read_both(input,other,n)')
+        for label, changed in (('one Bytes per arm', second_arm), ('two Bytes in one arm', same_arm),
+                               ('Bytes and Words in both arms', mixed)):
+            with self.subTest(label=label):
+                with self.assertRaises(Diagnostic) as caught:
+                    self.checked(changed)
+                self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
+                self.assertIn('task workers require one exact incoming readonly root', caught.exception.message)
+
+    def test_one_sided_bytes_capture_keeps_ordinary_dispatch(self):
+        source = self.source.replace('foreground := read(input,n);', 'foreground := scalar(n);')
+        source += '\nscalar(index:Index)->Value { return Value(index); }\n'
+        model = self.checked(source)
+        for calls in ('inline', 'shared'):
+            with self.subTest(calls=calls):
+                core, _ = export(model, 'run', calls=calls)
+                self.assertEqual(sum(line.strip().startswith('parallel ') for line in core.splitlines()), 1)
+
     def test_stored_view_is_not_admitted(self):
         source = self.source.replace('return Value(input[index]);',
             'saved := input; return Value(input[index]);')

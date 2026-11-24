@@ -86,26 +86,26 @@ private def sourceTarget (fn : CheckedFunction) (e : Expr) : Except String Strin
     failAt fn.path e.site "S_UNSUPPORTED" "a task worker must be an ordinary Source function"
   return name
 
-private def captureRoot (fn : CheckedFunction) (value : Expr) : Except String String := do
+private def captureRoot (fn : CheckedFunction) (value : Expr) : Except String Token := do
   let .name token := value |
     failAt fn.path value.site "S_UNSUPPORTED" "a task view must name an incoming readonly root"
   unless incoming fn token do
     failAt fn.path token.toSite "S_UNSUPPORTED" "a task view must be the incoming readonly formal"
-  return token.text
+  return token
 
-private def captures (types : TypeEnv) (fn : CheckedFunction) (expr : Expr) : Except String (Array String) := do
+private def captures (types : TypeEnv) (fn : CheckedFunction) (expr : Expr) : Except String (Array (Prod Ty Token)) := do
   let .call _ args := expr | failAt fn.path expr.site "S_UNSUPPORTED" "expected a Source worker call"
   unless copyable types (← typeAt fn expr) do
     failAt fn.path expr.site "S_UNSUPPORTED" "worker return requires a closed copyable value"
-  let mut spans := #[]
+  let mut views := #[]
   for arg in args do
     let ty ← typeAt fn arg
     if readonly ty then
-      let name ← captureRoot fn arg
-      if ty == .view .words then spans := spans.push name
+      let root <- captureRoot fn arg
+      views := views.push (ty, root)
     else unless copyable types ty do
       failAt fn.path arg.site "S_UNSUPPORTED" "worker capture is neither copyable nor an incoming readonly view"
-  return spans
+  return views
 
 private def partitionCaptures (types : TypeEnv) (fn : CheckedFunction) (expr : Expr) : Except String Unit := do
   let .call _ args := expr | failAt fn.path expr.site "S_UNSUPPORTED" "expected a Source worker call"
@@ -206,8 +206,14 @@ def validate (m : CheckedModule) : Except String Unit := do
       else
         let left <- captures m.types fn parsed.foreground
         let right <- captures m.types fn parsed.child
-        if (!left.isEmpty || !right.isEmpty) && (left.size != 1 || left != right) then
-          failAt fn.path group.toSite "S_UNSUPPORTED" "word readers require the same incoming Words root in both workers"
+        let views := right ++ left
+        if let some (ty, root) := views[0]? then
+          let mismatch := views.find? fun (kind, token) => kind != ty || origin fn token != origin fn root
+          if ty == .view .words && views.all (fun (kind, _) => kind == ty) then
+            unless left.size == 1 && right.size == 1 && mismatch.isNone do
+              failAt fn.path group.toSite "S_UNSUPPORTED" "word readers require the same incoming Words root in both workers"
+          else if let some (_, conflict) := mismatch then
+            failAt fn.path conflict.toSite "S_UNSUPPORTED" "task workers require one exact incoming readonly root"
         pureBlock m.types fn setup
         pureBlock m.types fn parsed.tail
       discard <| sourceTarget fn parsed.foreground
