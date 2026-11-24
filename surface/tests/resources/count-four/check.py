@@ -13,7 +13,26 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 CORE = ROOT / 'core'
 STACK = HERE.parent / 'stack-four'
+REFERENCE = ROOT / 'surface/tests/results/Reference.lean'
 PIN408 = '3bb5b8990'
+
+# The frozen packets describe earlier admission boundaries. Composed ownership
+# (9122a659b, d9dfe115f) admits these quota/placement neighbors as Source only.
+CURRENT_ADOPTIONS = {
+    'fifth-counted-owner': 'S_RESOURCE',
+    'acquire-in-active-loop': 'S_RESOURCE',
+    'explicit-instance-two-owners': 'S_RESOURCE',
+    'fifth-count-scope-owner': 'S_SCOPE',
+    'marked-acquisition-inside-count': 'S_SCOPE',
+    'mixed-marked-unmarked-preserved': 'S_RESOURCE',
+    'N02-second-acquisition-before-first-release': 'S_RESOURCE',
+}
+CUSTODY_REFUSALS = {
+    'consume-before-continue': 'loop control must preserve entry owner custody',
+    'consume-before-break': 'loop control must preserve entry owner custody',
+    'consume-before-backedge': 'loop back edge must preserve entry owner custody',
+    'outer-first-inside-count': 'consume the innermost live owner first',
+}
 
 
 def require(value, message):
@@ -53,7 +72,8 @@ def main():
     freezes = [('1b40c7981', HERE / name) for name in ('program.vive', 'CASES.json', 'CONTRACT.md')]
     freezes += [('d41bb48d9', HERE / name) for name in ('ADOPTION.json', 'NEGATIVES.json', 'PRESERVED-BOUNDARIES.json', 'adopted-count-two.vive', 'adopted-r1-count-two.vive', 'controls/explicit-reader-original.vive')]
     freezes += [('d41bb48d9', p) for p in sorted((HERE / 'negative').glob('*.vive'))]
-    freezes += [(PIN408, STACK / name) for name in ('check.py', 'model.py', 'observer.c', 'PROVIDERS.h', 'CALLER.h', 'library.vive', 'PROVIDER.json')]
+    freezes += [(PIN408, STACK / name) for name in ('model.py', 'observer.c', 'PROVIDERS.h', 'CALLER.h', 'library.vive', 'PROVIDER.json')]
+    freezes += [('ea5b0d87a', STACK / 'check.py'), ('624058c81', REFERENCE)]
     sequential = ROOT / 'surface/tests/collections/counted/sequential'
     r1 = ROOT / 'surface/tests/resources/count-iteration/rejections/cases.json'
     freezes += [(PIN408, sequential / name) for name in ('CASES.json', 'source.vive', 'alpha.vive', 'beta.vive')]
@@ -70,8 +90,11 @@ def main():
     helper = imported('count_four_stack_helpers', STACK / 'check.py')
     model = imported('count_four_provider_model', STACK / 'model.py')
     identity, guarded_identity, stat_identity = helper.identity, helper.guarded_identity, helper.stat_identity
-    reference_reader = helper.REFERENCE
-    lean_roots, lean_modules, sdk_imports = helper.lean_project_closure()
+    lean_roots, lean_modules, sdk_imports = helper.lean_project_closure(reader=REFERENCE, core=CORE)
+    native_dependencies = helper.lean_native_dependencies(lean_modules, core=CORE)
+    # Record native binaries without bundling them in captured source inputs.
+    native_artifacts = {str(p.relative_to(ROOT)): guarded_identity(p)
+                        for p in native_dependencies if '.lake' in p.relative_to(CORE).parts}
     negatives = json.loads((HERE / 'NEGATIVES.json').read_text())['cases']
     boundaries = json.loads((HERE / 'PRESERVED-BOUNDARIES.json').read_text())
     adoption = json.loads((HERE / 'ADOPTION.json').read_text())
@@ -95,11 +118,12 @@ def main():
     guarded = [ROOT / p for p in git('ls-files', 'surface/compiler', 'surface/tools').splitlines() if Path(p).suffix in ('.py', '.lean')]
     guarded += [p for _, p in freezes] + list(providers) + list((CORE / 'runtime').glob('*.h'))
     guarded += [row['source'] for row in lean_modules.values()]
-    guarded += [Path(__file__), HERE / 'shim.c', HERE / 'CALLER.h', reference_reader, CORE / 'lean-toolchain', ROOT / 'surface/vive', ROOT / 'LICENSE', ROOT / 'NOTICE']
+    guarded += [p for p in native_dependencies if str(p.relative_to(ROOT)) not in native_artifacts]
+    guarded += [Path(__file__), HERE / 'shim.c', HERE / 'CALLER.h', CORE / 'lean-toolchain', ROOT / 'surface/vive', ROOT / 'LICENSE', ROOT / 'NOTICE']
     identities = {str(p.relative_to(ROOT)): guarded_identity(p) for p in sorted(set(guarded))}
     require(not git('status', '--porcelain', '--', *identities), 'guarded sources must be committed and clean')
     lean_artifacts = {name: dict(path=str(row['artifact']), **guarded_identity(row['artifact'])) for name, row in lean_modules.items()}
-    tools = {n: CORE / '.lake/build/bin' / n for n in ('vive', 'nativeC', 'declarations')}
+    tools = {n: CORE / '.lake/build/bin' / n for n in ('surfaceCompiler', 'vive', 'nativeC', 'declarations')}
     tools.update(cc=Path(cc), lake=args.lake, lean=args.lake.parent / 'lean', python=Path(sys.executable).resolve())
     if readelf: tools['readelf'] = Path(readelf)
     tool_ids = {name: dict(path=str(path), **guarded_identity(path)) for name, path in tools.items()}
@@ -107,8 +131,8 @@ def main():
         main_source=str(source_path.relative_to(ROOT)), revision=head, inputs=identities, tools=tool_ids, commands=[], providers=[], provider_models=[], reference=[], native=[], admission=[], controls=[], retired_binaries=[],
         freezes=[dict(revision=r, path=str(p.relative_to(ROOT))) for r, p in freezes],
         core_tool_build_provenance='UNKNOWN: prebuilt executable hashes; no matching/fresh Core build claim',
-        lean_import_closure=dict(roots=lean_roots, modules={n: dict(source=str(v['source'].relative_to(ROOT)), imports=v['imports']) for n, v in lean_modules.items()}, artifacts_before=lean_artifacts, sdk_import_boundaries=sdk_imports,
-            limits='Pinned408 source-header import inventory, not artifact/source consistency attestation. Standard SDK is separate version/tool-hash boundary. No automatic rebuild or cache bundling.'),
+        lean_import_closure=dict(roots=lean_roots, modules={n: dict(source=str(v['source'].relative_to(ROOT)), imports=v['imports']) for n, v in lean_modules.items()}, artifacts_before=lean_artifacts, native_artifacts_before=native_artifacts, sdk_import_boundaries=sdk_imports,
+            limits='Selected reader source-header imports and local native inputs; no artifact/source consistency attestation. Standard SDK is a separate version/tool-hash boundary. No automatic rebuild or cache bundling.'),
         baseline='Original cap1 second-acquisition refusal retained at /tmp/vive-count-owner-baseline-409.json.',
         cohorts='12 new frozen manual counted histories; inline/shared24 Reference and O0/O2 native48 are repeated route checks, not new histories. Adoptions and admission neighbors are Source-only. Mutation reuses unchanged four-distinct-reads oracle.',
         shim='Authored caller contract and test-only entry4 forwarding; original408 model/observer/provider contracts remain pinned unchanged. Entry3 stub aborts and is never executed evidence.',
@@ -139,6 +163,7 @@ def main():
         require(all(stat_identity(ROOT / n) == v['stat'] for n, v in identities.items()), 'guarded input stat changed')
         require(all(stat_identity(tools[n]) == v['stat'] for n, v in tool_ids.items()), 'tool stat changed')
         require(all(stat_identity(lean_modules[n]['artifact']) == v['stat'] for n, v in lean_artifacts.items()), 'project Lean artifact stat changed')
+        require(all(stat_identity(ROOT / n) == v['stat'] for n, v in native_artifacts.items()), 'Lean native artifact stat changed')
     environment = dict(os.environ, PATH=str(args.lake.parent) + os.pathsep + os.environ.get('PATH', ''))
     def run(label, argv, expected=(0,)):
         guard(); argv = list(map(str, argv))
@@ -166,6 +191,12 @@ def main():
             if message: require(message in summary['diagnostic']['message'], 'wrong preserved profile boundary')
         else: require(summary['status'] == 'checked', 'missing checked Source summary')
         report['admission'].append(dict(id=label, exit=result.returncode, summary=summary, runtime=False)); save()
+    def adopt_source(label, actor, historical_code, source, provider):
+        require(CURRENT_ADOPTIONS.get(actor) == historical_code, 'unexpected historical Source admission boundary')
+        check_source(label, source, provider)
+        report['admission'][-1].update(historical_expected_diagnostic=historical_code,
+                                       classification='current Source-only adoption')
+        save()
     def emit(label, source, provider, calls, path):
         run(label + '-emit', [ROOT / 'surface/vive', 'emit-core-export', source, '--entry', 'run', '--export-name', 'count409_run', '--calls', calls,
             '--core-library', provider, '--core-query', 'compiled', '--lake', args.lake, '--output', path])
@@ -204,7 +235,7 @@ def main():
         if cache_key not in clients:
             path = model_cache[key].parent / (treatment + '-' + calls + '.vive')
             clients[cache_key] = emit('model-' + treatment + '-' + calls + '-' + case['id'], source, model_cache[key], calls, path)
-        observed = json.loads(run('reference-' + treatment + '-' + calls + '-' + case['id'], [args.lake, 'env', 'lean', '--run', reference_reader, clients[cache_key], 'count409_run', ','.join(map(str, case['inputs']))]).stdout)
+        observed = json.loads(run('reference-' + treatment + '-' + calls + '-' + case['id'], [args.lake, 'env', 'lean', '--run', REFERENCE, clients[cache_key], 'count409_run', ','.join(map(str, case['inputs']))]).stdout)
         expected = helper.expected_reference(case); require(observed == expected, 'Reference disagrees with frozen words/trap')
         return dict(id=case['id'], calls=calls, cohort=case['cohort'], observed=observed, expected=expected, client=str(clients[cache_key].relative_to(out)), client_file=identity(clients[cache_key]),
             **({'history_origin': 'additive-410' if case['id'] in additive_ids else 'reused-409'} if args.scopes else {}))
@@ -217,15 +248,21 @@ def main():
             run('provider-core-' + str(i), [tools['vive'], 'check', provider]); captured = snapshot('provider-capture-' + str(i), provider, True)
             if provider == STACK / 'library.vive': native_interface = captured.interface
         require(native_interface is not None, 'missing native provider authority')
-        for row in negatives: check_source(row['id'], HERE / row['source'], ROOT / row['provider'], row['expected_diagnostic'], row.get('message_contains'))
+        for row in negatives:
+            actor, expected = row['id'], row['expected_diagnostic']
+            source, provider = HERE / row['source'], ROOT / row['provider']
+            if actor in CURRENT_ADOPTIONS:
+                adopt_source(actor, actor, expected, source, provider)
+            else:
+                check_source(actor, source, provider, expected, CUSTODY_REFUSALS[actor])
         if args.scopes:
             packet = report['scopes_packet']
             expected_neighbors = {'fifth-count-scope-owner', 'marked-acquisition-inside-count', 'mixed-marked-unmarked-preserved'}
             require({row['id'] for row in packet['refusal_neighbors']} == expected_neighbors, 'compact scope neighbor ledger changed')
             for row in packet['refusal_neighbors']:
-                mixed = row['id'] == 'mixed-marked-unmarked-preserved'
-                check_source('scopes-' + row['id'], scopes / row['source'], STACK / 'library.vive',
-                    'S_RESOURCE' if mixed else 'S_SCOPE', 'at most 1 simultaneous' if mixed else None)
+                actor = row['id']
+                expected = 'S_RESOURCE' if actor == 'mixed-marked-unmarked-preserved' else 'S_SCOPE'
+                adopt_source('scopes-' + actor, actor, expected, scopes / row['source'], STACK / 'library.vive')
             check_source('scopes-explicit409-source-control', scopes / 'explicit-409.vive', STACK / 'library.vive')
         explicit = boundaries['explicit_control']; expected_explicit = explicit['origin_seed']['full_source']
         before, after = explicit['origin_control']['replace_once']; require(expected_explicit.count(before) == 1, 'explicit control recipe drift')
@@ -246,7 +283,8 @@ def main():
         source = project / recipe['file']; text = source.read_text()
         for before, after in recipe['replace_once']:
             require(text.count(before) == 1, 'N02 replacement must be exact'); text = text.replace(before, after, 1)
-        source.write_text(text); check_source('preserved-imported-N02', source, ROOT / opaque['provider'], recipe['expected']['code'])
+        source.write_text(text)
+        adopt_source('adopted-imported-N02', recipe['id'], recipe['expected']['code'], source, ROOT / opaque['provider'])
         report['controls'].append(dict(id=recipe['id'], source_recipe=recipe, checked_source_only=True, no_new_runtime_history=True)); save()
         for calls in ('inline', 'shared'):
             products = exports('native-' + calls, source_path, calls)
@@ -272,13 +310,14 @@ def main():
         report['controls'].append(dict(id='swap-first-two-read-routes', defined_in='receiver after manual packet freeze; no new independent holdout', admitted=True,
             original_expected=case['expected'], observed=observed, differing_fields=differences, reference=reference, public_words_unchanged=True, original_oracle_unchanged=True)); save()
         guard(); report.update(status='passed', reference_observations=2 * len(selected), native_observations=4 * len(selected),
-            source_negative_controls=10 if args.scopes else 7, source_positive_controls=2 if args.scopes else 1,
-            preserved_imported_source_refusal=1, source_only_adoptions=2, mutation_reference_observations=1, mutation_native_observations=1)
+            source_negative_controls=len(CUSTODY_REFUSALS), source_positive_controls=2 if args.scopes else 1,
+            source_only_adoptions=2 + sum('historical_expected_diagnostic' in row for row in report['admission']),
+            mutation_reference_observations=1, mutation_native_observations=1)
         if args.scopes:
             report.update(reused_histories=12, additive_histories=1, total_histories=13,
                 reused_reference_observations=24, additive_reference_observations=2,
                 reused_native_observations=48, additive_native_observations=4,
-                original409_negative_controls=7, scope_negative_controls=3, explicit409_source_control=1)
+                historical409_negative_controls=7, historical_scope_negative_controls=3, explicit409_source_control=1)
         else: report['manual_histories'] = 12
     except BaseException as error:
         report.update(status='failed', error=repr(error)); raise
@@ -289,6 +328,9 @@ def main():
             final_tools = {n: guarded_identity(p) for n, p in tools.items()}
             final_lean = {n: guarded_identity(row['artifact']) for n, row in lean_modules.items()}
             report['final_input_identities'] = final_inputs; report['final_tool_identities'] = final_tools; report['lean_import_closure']['artifacts_after'] = final_lean
+            final_native = {n: guarded_identity(ROOT / n) for n in native_artifacts}
+            report['lean_import_closure']['native_artifacts_after'] = final_native
+            require(final_native == native_artifacts, 'Lean native artifact bytes/stat changed')
             require(final_inputs == identities, 'input bytes/stat changed')
             require(all(v == {k: value for k, value in tool_ids[n].items() if k != 'path'} for n, v in final_tools.items()), 'tool bytes/stat changed')
             require(all(v == {k: value for k, value in lean_artifacts[n].items() if k != 'path'} for n, v in final_lean.items()), 'Lean artifact bytes/stat changed')
