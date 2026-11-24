@@ -2783,6 +2783,16 @@
       "restore_format": "evidence-cache-v1"
     }
   ],
+  "surface-replay-guard-migration": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-replay-guard-migration-20261124.tar.gz",
+      "bytes": 7345014,
+      "directory": ".research-cache/evidence/pattern-in-scope/surface-replay-guard-migration-20261124",
+      "inventory": "docs/artifacts/inventories/surface-replay-guard-migration-20261124.json",
+      "restore_format": "evidence-cache-v1"
+    }
+  ],
   "surface-traversal-holdout": [
     {
       "tag": "evidence-2026-11-05",

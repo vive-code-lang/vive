@@ -20,6 +20,9 @@ and both dependency failures are preserved in the
 python3 scripts/artifacts.py restore surface-joined-control-guards --from release
 ```
 
+See the [receiver migration checkpoint](../REPLAY-GUARDS.md) for the
+subsequent HostReference batch and separate word-frame replay.
+
 ## Original qualification
 
 The frozen eight post-join control contexts pass at `61a25ae6dfc8ebd1409a494bca1980ff239a84d2` (implementation `46b1b55f7`): **16 Reference and 36 native observations**, with all 52 captured commands exiting0. The receiver and its supervisor both saved actual exit 0. Inline/shared routes each exercise pointer exports and an actual generated value-root SDK at O2. The 36 native observations include 32 ordinary calls and four separately injected Linux pthread-create EAGAIN refusals; they are repeated observations, not 36 independent histories.
