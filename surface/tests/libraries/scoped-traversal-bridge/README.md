@@ -71,9 +71,9 @@ matched and its final bytes differed from the frozen short case.
 
 ## Index observation for the public Plan selector
 
-The bridge tape records the index before the call, not what the visitor
-receives. The visitor uses `logical & 15`, so final bytes do not distinguish
-every wrong index either: passing 0 at slot 16 produces the same byte as
+The bridge tape records the index supplied by the traversal host, not what
+the visitor receives. The visitor uses `logical & 15`, so final bytes do not
+distinguish every wrong index: passing 0 at slot 16 produces the same byte as
 passing 16. The retained holdout tapes match all 8,195 host visits and the
 launch counts in both call modes; that verifies the existing bridge observer,
 not the public selector's argument routing.
