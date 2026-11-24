@@ -21,3 +21,12 @@ passes download/restore/savedinspection; no native theorem or deployment/token g
 Unsigned emission controls remain exact. Root numeric-control old minimum
 receipts and Corestd wrapped quotient remain their own contracts. Signed bits,
 shifts and compound profiles retain their separate obligations.
+
+The current receiver pins the standalone [C observer](../../../records/native/observer.py),
+the live stack helper and the Reference reader. The observer reproduced
+five archived callers and three pointer headers byte for byte. GCC 14.2
+compiled the retained exports at O0/O2 in both call modes. All 120 native
+observations matched, and the wrong-remainder-sign consumer exited 1 as
+expected. The refreshed receiver passes the frozen pins and reaches Lean
+artifact resolution. This checks historical generated C, not a replay of
+the current compiler; that replay needs a matched Lean build.
