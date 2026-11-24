@@ -1,0 +1,73 @@
+{
+  "schema": "std-hashset-cases-1",
+  "provider": "core/std/owned_hash_set.vive",
+  "reference": "surface/tests/collections/vector/Reference.lean",
+  "entry": "run",
+  "cases": [
+    {
+      "id": "insert-membership",
+      "inputs": [0, 1, 2, 3, 4],
+      "deny_allocation": -1,
+      "words": [0, 3, 4, 1023],
+      "reference_expected": {
+        "status": "returned",
+        "words": [0, 3, 4, 1023],
+        "allocation_attempts": 2,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "take-and-remove",
+      "inputs": [1, 1, 2, 3, 4],
+      "deny_allocation": -1,
+      "words": [0, 1, 4, 16383],
+      "reference_expected": {
+        "status": "returned",
+        "words": [0, 1, 4, 16383],
+        "allocation_attempts": 2,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "clear-and-reuse",
+      "inputs": [2, 1, 2, 3, 4],
+      "deny_allocation": -1,
+      "words": [0, 1, 4, 4095],
+      "reference_expected": {
+        "status": "returned",
+        "words": [0, 1, 4, 4095],
+        "allocation_attempts": 2,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "reserve-growth",
+      "inputs": [3, 1, 2, 3, 4],
+      "deny_allocation": -1,
+      "words": [0, 9, 32, 134217727],
+      "reference_expected": {
+        "status": "returned",
+        "words": [0, 9, 32, 134217727],
+        "allocation_attempts": 6,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "init-refused",
+      "inputs": [4, 1, 2, 3, 4],
+      "deny_allocation": 0,
+      "words": [1, 0, 0, 0],
+      "reference_expected": {
+        "status": "returned",
+        "words": [1, 0, 0, 0],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      }
+    }
+  ]
+}

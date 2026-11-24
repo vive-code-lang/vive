@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module hashset_client;
+import std.hashset as s;
+
+pub domain Mode = 0..4;
+
+pub sum Report {
+  Complete(s.Count,s.Count,s.Count),
+  InitRefused,
+  Unexpected
+}
+
+// Every history takes one owned set, so the set is settled inside the history
+// itself, in every path: an ordinary return must consume the live owner, and
+// every unexpected branch binds the release of the set it still holds before
+// reporting Unexpected. The tuple payload is (final len, final capacity,
+// mode-local evidence mask).
+//
+// Unlike the open-addressing word map, the chained Core set reports its raw
+// dense slot count through capacity: init(4) reserves exactly four slots with
+// no slack, reserve grows to the smallest power-of-two floor-four capacity at
+// or above live plus additional, and an insertion into a full table doubles
+// the current capacity with a shift of two (4 -> 16, 8 -> 32). The set
+// reports 511/16383/4095/134217727 evidence masks below, one bit per
+// observed contract edge.
+
+// Mode 0: insert three residents and probe membership. contains finds each
+// resident, misses the absent fourth key, len reads three and capacity reads
+// four. Evidence bits: 1/2/4 the three inserts report inserted one, 8/16/32
+// contains finds each resident, 64 contains misses the fourth key, 128 len
+// three, 256 capacity four, 512 release Ok. Total 1023.
+membership(take set:s.Set,first:s.Key,second:s.Key,third:s.Key,fourth:s.Key)->Report {
+  evidence:s.Count:=0;
+  match s.insert(set,first) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(n) => { if n!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+1; } }
+  match s.insert(set,second) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(n) => { if n!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+2; } }
+  match s.insert(set,third) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(n) => { if n!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+4; } }
+  match s.contains(set,first) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(found) => { if found!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+8; } }
+  match s.contains(set,second) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(found) => { if found!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+16; } }
+  match s.contains(set,third) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(found) => { if found!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+32; } }
+  match s.contains(set,fourth) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(found) => { if found!=0 { settled:=s.release(set); return Unexpected(); } evidence=evidence+64; } }
+  match s.len(set) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(count) => { if count!=3 { settled:=s.release(set); return Unexpected(); } evidence=evidence+128; } }
+  match s.capacity(set) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(count) => { if count!=4 { settled:=s.release(set); return Unexpected(); } evidence=evidence+256; } }
+  match s.release(set) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+512; } }
+  return Complete(3,4,evidence);
+}
+
+// Mode 1: transfer one resident out through take_item (the stored value word
+// equals the inserted key), remove another, and probe the absent-key refusals
+// of both members. Evidence bits: 1/2/4 the three inserts, 8 len three, 16
+// take_item returns the stored word, 32 len two after the take, 64 contains
+// misses the taken key, 128 remove Ok, 256 len one, 512 contains misses the
+// removed key, 1024 contains still finds the third, 2048 take_item refuses
+// the absent fourth key, 4096 remove refuses the absent fourth key, 8192
+// release Ok. Total 16383.
+transfer(take set:s.Set,first:s.Key,second:s.Key,third:s.Key,fourth:s.Key)->Report {
+  evidence:s.Count:=0;
+  match s.insert(set,first) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(n) => { if n!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+1; } }
+  match s.insert(set,second) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(n) => { if n!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+2; } }
+  match s.insert(set,third) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(n) => { if n!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+4; } }
+  match s.len(set) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(count) => { if count!=3 { settled:=s.release(set); return Unexpected(); } evidence=evidence+8; } }
+  match s.take_item(set,first) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(v) => { if v!=s.Value(first) { settled:=s.release(set); return Unexpected(); } evidence=evidence+16; } }
+  match s.len(set) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(count) => { if count!=2 { settled:=s.release(set); return Unexpected(); } evidence=evidence+32; } }
+  match s.contains(set,first) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(found) => { if found!=0 { settled:=s.release(set); return Unexpected(); } evidence=evidence+64; } }
+  match s.remove(set,second) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(_) => { evidence=evidence+128; } }
+  match s.len(set) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(count) => { if count!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+256; } }
+  match s.contains(set,second) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(found) => { if found!=0 { settled:=s.release(set); return Unexpected(); } evidence=evidence+512; } }
+  match s.contains(set,third) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(found) => { if found!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+1024; } }
+  match s.take_item(set,fourth) { Ok(_) => { settled:=s.release(set); return Unexpected(); } Err(_) => { evidence=evidence+2048; } }
+  match s.remove(set,fourth) { Ok(_) => { settled:=s.release(set); return Unexpected(); } Err(_) => { evidence=evidence+4096; } }
+  match s.release(set) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+8192; } }
+  return Complete(1,4,evidence);
+}
+
+// Mode 2: clear a three-resident set, read the emptied length, reinsert a
+// fresh key into the retained backing and confirm the cleared keys are gone.
+// Evidence bits: 1/2/4 the three inserts, 8 len three, 16 clear Ok, 32 len
+// zero after the clear, 64 the reinsert reports inserted one, 128 len one,
+// 256 capacity four (the clear retains the backing), 512 contains finds the
+// reinserted key, 1024 contains misses a cleared key, 2048 release Ok.
+// Total 4095.
+clearing(take set:s.Set,first:s.Key,second:s.Key,third:s.Key,fourth:s.Key)->Report {
+  evidence:s.Count:=0;
+  match s.insert(set,first) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(n) => { if n!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+1; } }
+  match s.insert(set,second) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(n) => { if n!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+2; } }
+  match s.insert(set,third) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(n) => { if n!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+4; } }
+  match s.len(set) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(count) => { if count!=3 { settled:=s.release(set); return Unexpected(); } evidence=evidence+8; } }
+  match s.clear(set) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(_) => { evidence=evidence+16; } }
+  match s.len(set) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(count) => { if count!=0 { settled:=s.release(set); return Unexpected(); } evidence=evidence+32; } }
+  match s.insert(set,fourth) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(n) => { if n!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+64; } }
+  match s.len(set) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(count) => { if count!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+128; } }
+  match s.capacity(set) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(count) => { if count!=4 { settled:=s.release(set); return Unexpected(); } evidence=evidence+256; } }
+  match s.contains(set,fourth) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(found) => { if found!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+512; } }
+  match s.contains(set,first) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(found) => { if found!=0 { settled:=s.release(set); return Unexpected(); } evidence=evidence+1024; } }
+  match s.release(set) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+2048; } }
+  return Complete(1,4,evidence);
+}
+
+// Mode 3: grow the table twice. Four inserted residents fill the four-slot
+// init backing; reserve(+4) rehashes to eight slots; four more inserts fill
+// the eight-slot table; the ninth insert finds top at the capacity and
+// doubles it with the shift-two insertion growth to thirty-two. Every
+// resident survives both rehashes. Evidence bits: 1/2/4/8 the first four
+// inserts, 16 len four, 32 capacity four, 64 reserve Ok, 128 capacity eight,
+// 256/512/1024/2048 the next four inserts, 4096 len eight, 8192 capacity
+// eight, 16384 the ninth insert, 32768 len nine, 65536 capacity thirty-two,
+// 2^17 through 2^25 contains finds each of the nine residents, 2^26 release
+// Ok. Total 134217727.
+growing(take set:s.Set,first:s.Key,second:s.Key,third:s.Key,fourth:s.Key)->Report {
+  evidence:s.Count:=0;
+  match s.insert(set,first) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(n) => { if n!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+1; } }
+  match s.insert(set,second) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(n) => { if n!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+2; } }
+  match s.insert(set,third) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(n) => { if n!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+4; } }
+  match s.insert(set,fourth) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(n) => { if n!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+8; } }
+  match s.len(set) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(count) => { if count!=4 { settled:=s.release(set); return Unexpected(); } evidence=evidence+16; } }
+  match s.capacity(set) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(count) => { if count!=4 { settled:=s.release(set); return Unexpected(); } evidence=evidence+32; } }
+  match s.reserve(set,4) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(_) => { evidence=evidence+64; } }
+  match s.capacity(set) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(count) => { if count!=8 { settled:=s.release(set); return Unexpected(); } evidence=evidence+128; } }
+  match s.insert(set,first+10) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(n) => { if n!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+256; } }
+  match s.insert(set,first+20) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(n) => { if n!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+512; } }
+  match s.insert(set,first+30) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(n) => { if n!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+1024; } }
+  match s.insert(set,first+40) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(n) => { if n!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+2048; } }
+  match s.len(set) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(count) => { if count!=8 { settled:=s.release(set); return Unexpected(); } evidence=evidence+4096; } }
+  match s.capacity(set) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(count) => { if count!=8 { settled:=s.release(set); return Unexpected(); } evidence=evidence+8192; } }
+  match s.insert(set,first+50) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(n) => { if n!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+16384; } }
+  match s.len(set) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(count) => { if count!=9 { settled:=s.release(set); return Unexpected(); } evidence=evidence+32768; } }
+  match s.capacity(set) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(count) => { if count!=32 { settled:=s.release(set); return Unexpected(); } evidence=evidence+65536; } }
+  match s.contains(set,first) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(found) => { if found!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+131072; } }
+  match s.contains(set,second) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(found) => { if found!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+262144; } }
+  match s.contains(set,third) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(found) => { if found!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+524288; } }
+  match s.contains(set,fourth) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(found) => { if found!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+1048576; } }
+  match s.contains(set,first+10) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(found) => { if found!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+2097152; } }
+  match s.contains(set,first+20) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(found) => { if found!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+4194304; } }
+  match s.contains(set,first+30) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(found) => { if found!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+8388608; } }
+  match s.contains(set,first+40) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(found) => { if found!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+16777216; } }
+  match s.contains(set,first+50) { Err(_) => { settled:=s.release(set); return Unexpected(); } Ok(found) => { if found!=1 { settled:=s.release(set); return Unexpected(); } evidence=evidence+33554432; } }
+  match s.release(set) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+67108864; } }
+  return Complete(9,32,evidence);
+}
+
+pub run(mode:Mode,first:s.Key,second:s.Key,third:s.Key,fourth:s.Key)->Report {
+  if mode==0 {
+    match s.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(set) => {
+        return membership(set,first,second,third,fourth);
+      }
+    }
+  }
+  if mode==1 {
+    match s.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(set) => {
+        return transfer(set,first,second,third,fourth);
+      }
+    }
+  }
+  if mode==2 {
+    match s.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(set) => {
+        return clearing(set,first,second,third,fourth);
+      }
+    }
+  }
+  if mode==3 {
+    match s.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(set) => {
+        return growing(set,first,second,third,fourth);
+      }
+    }
+  }
+  if mode==4 {
+    match s.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(set) => {
+        gone:=s.release(set);
+        return Unexpected();
+      }
+    }
+  }
+  return Unexpected();
+}
