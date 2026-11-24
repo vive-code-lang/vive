@@ -1,0 +1,95 @@
+{
+  "format": "vive-evidence-cache-inventory/1",
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 12433,
+      "mode": "0644",
+      "sha256": "646598d318eadfb0e876f84230d1a653dc4ca4a16ea9656980ac4e9ed87cc355"
+    },
+    {
+      "path": "NOTICE",
+      "bytes": 859,
+      "mode": "0644",
+      "sha256": "843efcbeb2911b9b12bed8128f498160a6fcac7aaa9ca8020fc91634ace33bbb"
+    },
+    {
+      "path": "SUMMARY.json",
+      "bytes": 536,
+      "mode": "0644",
+      "sha256": "8cdd7207bbed494b99b88d636bf999a4bc6b3c916510a46e607a05efd22d434d"
+    },
+    {
+      "path": "historical-control/actual.exit",
+      "bytes": 2,
+      "mode": "0644",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "historical-control/report.json",
+      "bytes": 509363,
+      "mode": "0644",
+      "sha256": "961b8a68bc01c8d12ba2fda41f34539d5623543eb7a51f0713540a4db7db0497"
+    },
+    {
+      "path": "historical-supervisor.exit",
+      "bytes": 2,
+      "mode": "0644",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "missing-native-control/actual.exit",
+      "bytes": 2,
+      "mode": "0644",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": "missing-native-control/report.json",
+      "bytes": 678,
+      "mode": "0644",
+      "sha256": "92d81f03d97907fcb836b32f582f3476ef612136602d25e5ebbad8b10757e309"
+    },
+    {
+      "path": "missing-native-supervisor.exit",
+      "bytes": 2,
+      "mode": "0644",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": "patched-supervisor.exit",
+      "bytes": 2,
+      "mode": "0644",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": "patched/actual.exit",
+      "bytes": 2,
+      "mode": "0644",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": "patched/report.json",
+      "bytes": 667,
+      "mode": "0644",
+      "sha256": "1805a780211d1d273285f633a94a7cd121072529c17769a18d3a6ef195223bad"
+    },
+    {
+      "path": "prior-guard/actual.exit",
+      "bytes": 2,
+      "mode": "0644",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": "prior-guard/report.json",
+      "bytes": 618,
+      "mode": "0644",
+      "sha256": "119560a72271c27cc9859628c02c9e16150fd74b055405cc724f55680788a0bc"
+    },
+    {
+      "path": "surface/tests/concurrency/joined-control/check.py",
+      "bytes": 10854,
+      "mode": "0644",
+      "sha256": "d0371eb9b649fdaa5d7db20e2a67348912791c190e0c1caca0a87cd40fd93694"
+    }
+  ]
+}

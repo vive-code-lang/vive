@@ -2773,6 +2773,16 @@
       "restore_format": "evidence-cache-v1"
     }
   ],
+  "surface-joined-control-guards": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-joined-control-guards-20261124.tar.gz",
+      "bytes": 536022,
+      "directory": ".research-cache/evidence/pattern-in-scope/surface-joined-control-guards-20261124",
+      "inventory": "docs/artifacts/inventories/surface-joined-control-guards-20261124.json",
+      "restore_format": "evidence-cache-v1"
+    }
+  ],
   "surface-traversal-holdout": [
     {
       "tag": "evidence-2026-11-05",
