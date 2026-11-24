@@ -35,6 +35,11 @@ native evidence):
 - **Vector dedup/resize**: exposed (51cceee8d) after vector_transfer's
   import closure gained dedup.vive + sequence_resize.vive.
 - **Deque resize**: exposed (a229f0285).
+- **Readonly task capture admission**: checks both workers against one exact
+  incoming readonly formal. The
+  [replay](tests/concurrency/readonly-byte-workers/STATUS.md#readonly-root-admission-replay-2026-11-24)
+  exercises readonly Bytes, readonly Words and disjoint mutable Bytes
+  in both call modes with 48 Reference and 112 native observations.
 - **Anchored-iterator transport (Sol-approved design, complete)**: the
   lexical Iter role is implemented end to end — data structures, provider
   binding, carrier routing, lexical operation checks, copied-word element
