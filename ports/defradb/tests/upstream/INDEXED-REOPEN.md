@@ -28,9 +28,45 @@ schema creation, stable document IDs and reopened document reads. Its index
 comparison needs a secondary-index route and an indexed predicate, or the
 Rust-hosted port as the first application target.
 
-The stock pins, posting observers and oracle remain proposed under issue #25.
-The table maps maintained source and expected observations. Stock comparison
-execution is pending.
+## Run one engine
+
+Use [the replay runner](indexed_reopen_stock.py) with each candidate binary
+and a new output directory. Supply its full source commit, declared source
+state and any build flags. For example, with the Go binary and its revision
+already assigned to shell variables:
+
+```sh
+python3 ports/defradb/tests/upstream/indexed_reopen_stock.py "$go_binary" \
+  --engine go --source-revision "$go_revision" --source-state clean \
+  --output "$replay_dir/go"
+```
+
+Repeat with `--engine rust` and a separate output directory. The runner uses
+Badger for Go and Regolith for Rust. It records the binary digest, raw JSON
+responses, CLI outputs and server exits in `report.json`, with separate
+server logs for each lifetime. Source identity is declared by the caller.
+The planner counter supports the observation of indexed work. In a fresh
+collection, the index list identifies `by_label` as the only available index.
+
+An engine-specific `--posting-observer PROGRAM` receives the binary and
+store paths after each of the first two clean shutdowns. It must observe the
+actual store and emit a JSON object with `index` set to `by_label` and
+`active` as an array of objects with string `label` and `id` fields. Its
+stdout and stderr are retained. Exit 0 means all runner observations were
+present and matched, exit 2 means at least one observation is still
+unqualified, and exit 1 means the replay failed.
+
+## Development replay
+
+The local Go executable reported revision
+`e1f4d8d1809067e16cc4596fab61b59fbe43a253` with `vcs.modified=true`.
+The three server processes exited 0. The replay observed the expected
+document IDs and rows, 0 index fetches before creation, and 1 fetch for
+each of four indexed lookups across the three lifetimes. The runner exited
+2 because the active postings were unqualified. The offline Go
+`server-dump` probe exited 1 with an invalid value-log size error.
+The Rust path was checked against source and awaits a binary run. The
+stock pins, posting observers and oracle remain proposed under issue #25.
 
 [Rust cross-open fixture](storage_reopen.py) |
 [Index explain fixture](indexed_like.py) |
