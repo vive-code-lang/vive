@@ -74,12 +74,12 @@ def main():
         head = git('rev-parse', 'HEAD'); require(head == git('rev-parse', args.revision), 'HEAD differs from revision')
         cc = shutil.which(args.cc); require(cc and args.lake.is_absolute() and args.lake.is_file(), 'require cc and absolute Lake')
         helper_path = ROOT / 'surface/tests/resources/stack-four/check.py'; reference_path = ROOT / 'surface/tests/libraries/byte-stores/Reference.lean'
-        helper = load('traversal_guard', helper_path)
-        identity, guarded, stat = helper.identity, helper.guarded_identity, helper.stat_identity
         pins = [('e3bf545e5', HERE / name) for name in ('source.vive', 'CASES.json')]
-        pins += [('3bb5b8990', helper_path), ('5266a965c', reference_path), ('58854777f', ROOT / 'surface/tests/libraries/mutable-bytes/provider.vive')]
+        pins += [('ea5b0d87a', helper_path), ('5266a965c', reference_path), ('58854777f', ROOT / 'surface/tests/libraries/mutable-bytes/provider.vive')]
         for revision, path in pins:
             require(path.read_bytes() == subprocess.check_output(['git', 'show', f'{revision}:{path.relative_to(ROOT)}'], cwd=ROOT), 'frozen input differs: ' + str(path))
+        helper = load('traversal_guard', helper_path)
+        identity, guarded, stat = helper.identity, helper.guarded_identity, helper.stat_identity
         packet = json.loads((HERE / 'CASES.json').read_text()); cases = packet['cases']; fault = packet['prospective_fault']
         require(len(cases)==8 and len(packet['static_controls'])==3 and packet['physical']['scalar_input_words']==6, 'frozen counts/arity changed')
         # Literal forecasts reasoned from logical=0 before any mutation execution.
@@ -89,14 +89,15 @@ def main():
             (True,[1,7],[10,20,30]), (True,[1,7],[255,20])]
         reader = out / 'Reference.lean'; reader.write_bytes(reference_path.read_bytes())
         tape = out / 'inputs.json'; tape.write_text(json.dumps([dict(id=c['id'], bytes=c['bytes_before'], inputs=c['inputs'], mutable=True) for c in cases])+'\n')
-        roots, modules, sdk = helper.lean_project_closure()
+        roots, modules, sdk = helper.lean_project_closure(reader=reader, core=CORE)
+        native_dependencies = helper.lean_native_dependencies(modules, core=CORE)
         paths = [ROOT / p for p in git('ls-files', 'surface/compiler', 'surface/tools').splitlines() if Path(p).suffix in ('.py', '.lean')]
-        paths += [p for _, p in pins] + [HERE / 'check.py', reference_path, CORE / 'lean-toolchain', ROOT / 'surface/vive']
-        paths += [v['source'] for v in modules.values()] + list((CORE / 'runtime').glob('*.h'))
+        paths += [p for _, p in pins] + [HERE / 'check.py', CORE / 'lean-toolchain', ROOT / 'surface/vive']
+        paths += [v['source'] for v in modules.values()] + list((CORE / 'runtime').glob('*.h')) + native_dependencies
         require(not git('status', '--porcelain', '--untracked-files=no', '--', 'core', *paths), 'guarded sources must be clean')
         inputs = {str(p): guarded(p) for p in sorted(set(paths))}; inputs[str(reader)] = guarded(reader); inputs[str(tape)] = guarded(tape)
         artifacts = {n: guarded(v['artifact']) for n, v in modules.items()}
-        tools = {n: CORE / '.lake/build/bin' / n for n in ('vive', 'nativeC', 'declarations')}
+        tools = {n: CORE / '.lake/build/bin' / n for n in ('surfaceCompiler', 'vive', 'nativeC', 'declarations')}
         tools.update(lake=args.lake, lean=args.lake.parent / 'lean', cc=Path(cc), python=Path(sys.executable).resolve())
         before = {n: dict(path=str(p), **guarded(p)) for n, p in tools.items()}; snapshot = None
         report.update(revision=head, core_tree=git('rev-parse', 'HEAD:core'), inputs=inputs, tools_before=before, packet=packet, fault_contract=dict(selector=fault, table=fault_table, classification='Informed manual pre-execution whole-cohort forecasts; unchanged original oracle'), callback_counts='UNOBSERVED', freezes=[dict(revision=r, path=str(p.relative_to(ROOT))) for r, p in pins], build_provenance='UNKNOWN prebuilt executable association; no receiver build/repair', lean_closure=dict(roots=roots, modules={n: dict(source=str(v['source']), imports=v['imports']) for n, v in modules.items()}, artifacts_before=artifacts, sdk_boundaries=sdk))
@@ -123,18 +124,34 @@ def main():
         expected_fn = dict(parameters=[p[:2] for p in packet['parameters']], result=packet['result'], access={'input':'edit'})
         require(api['profile']=='scalar-0-mutable-bytes' and api['module']=='scoped_byte_traversal' and api['functions']=={'run':expected_fn} and api['domains']=={'Code':[0,31], 'Count':[0,63], 'Index':[0,63], 'Flow':[0,2], 'Guard':[0,15], 'Word':[0,65535]}, 'mutable public API changed')
         report['api'] = api
+
+        def observe_static(name, text, code, *, frozen_forecast=None):
+            path = out / (name + '.vive')
+            path.write_text(text)
+            inputs[str(path)] = guarded(path)
+            result = run('static-' + name, [ROOT / 'surface/vive', 'check', path, *options], 2)
+            diagnostic = json.loads(result.stderr)['diagnostic']
+            require(diagnostic['code'] == code and not result.stdout, name + ': static diagnostic differs')
+            report['controls'].append(dict(id=name, expected_code=code, frozen_forecast=frozen_forecast,
+                                           diagnostic=diagnostic, source=identity(path)))
+
         for actor in packet['static_controls']:
             text = original
             if 'old' in actor:
                 require(original.count(actor['old']) == 1, 'static selector changed')
                 text = original.replace(actor['old'], actor['new'], 1)
             text += actor.get('append', '')
-            path = out / (actor['id'] + '.vive'); path.write_text(text)
-            inputs[str(path)] = guarded(path)
-            result = run('static-' + actor['id'], [ROOT / 'surface/vive', 'check', path, *options], 2)
-            diagnostic = json.loads(result.stderr)['diagnostic']
-            require(diagnostic['code']==actor['expected_code_forecast'] and not result.stdout, 'static diagnostic differs')
-            report['controls'].append(dict(id=actor['id'], diagnostic=diagnostic, source=identity(path)))
+            name, forecast = actor['id'], actor['expected_code_forecast']
+            if name == 'callback-cannot-declare-two-edit-roots':
+                # The declaration gains a formal while its existing call keeps four actuals.
+                observe_static(name, text, 'S_ARITY', frozen_forecast=forecast)
+                actuals = 'input[logical..logical+1],logical,stop,refuse'
+                require(text.count(actuals) == 1, 'same-arity control selector changed')
+                duplicate = text.replace(actuals, 'input[logical..logical+1],' + actuals, 1)
+                observe_static('same-arity-overlapping-roots', duplicate, 'S_VIEW')
+            else:
+                observe_static(name, text, forecast, frozen_forecast=forecast)
+
         def wanted(informed=False):
             rows = []
             for i,c in enumerate(cases):

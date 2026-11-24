@@ -2793,6 +2793,16 @@
       "restore_format": "evidence-cache-v1"
     }
   ],
+  "surface-serial-traversal-replay": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-serial-traversal-replay-20261124.tar.gz",
+      "bytes": 574632,
+      "directory": ".research-cache/evidence/pattern-in-scope/surface-serial-traversal-replay-20261124",
+      "inventory": "docs/artifacts/inventories/surface-serial-traversal-replay-20261124.json",
+      "restore_format": "evidence-cache-v1"
+    }
+  ],
   "surface-traversal-holdout": [
     {
       "tag": "evidence-2026-11-05",

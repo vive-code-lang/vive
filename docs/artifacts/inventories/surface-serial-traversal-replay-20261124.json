@@ -1,0 +1,35 @@
+{
+  "format": "vive-evidence-cache-inventory/1",
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 12433,
+      "mode": "0644",
+      "sha256": "646598d318eadfb0e876f84230d1a653dc4ca4a16ea9656980ac4e9ed87cc355"
+    },
+    {
+      "path": "NOTICE",
+      "bytes": 859,
+      "mode": "0644",
+      "sha256": "843efcbeb2911b9b12bed8128f498160a6fcac7aaa9ca8020fc91634ace33bbb"
+    },
+    {
+      "path": "SUMMARY.json",
+      "bytes": 1113,
+      "mode": "0644",
+      "sha256": "b7922a9dfa6e21fe00f984ce2668dd95f57b3debdbe10f070aa317210449dce6"
+    },
+    {
+      "path": "actual.exit",
+      "bytes": 2,
+      "mode": "0644",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "report.json",
+      "bytes": 560225,
+      "mode": "0644",
+      "sha256": "192e04d608e0519496c2e93ec7a2fde0a957e564e19015fbed3b33c7b6140805"
+    }
+  ]
+}
