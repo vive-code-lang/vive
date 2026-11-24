@@ -1,8 +1,7 @@
 # Vive recovery checkpoint
 
-Written 2026-11-24 for the transfer to a new harness. This checkpoint covers
-the shared `main` source through `89b639fe8dc540cb09f65c1ba418629ced598349`
-and identifies the first task to resume.
+Written for the 2026-11-24 harness transfer. Use the current state and
+roadmap below; historical evidence retains its producing revision.
 
 ## 1. Project and workstream
 
@@ -44,17 +43,25 @@ and keep coordinating through the project board.
 
 | Workstream | Verified at handover | Remaining limit |
 | --- | --- | --- |
-| Git | Remote `main` confirmed at `89b639fe8` before this docs update. Original local `main` was clean at `6efd7d1e1`, 67 commits behind that base. | Fetch again at pickup and isolate tracked edits. |
+| Git | Count-four was published at `332665bed`; the first observer migration landed at `61ae4740a`. | Fetch canonical `main` again before developing in an isolated worktree. |
 | Authoring metering | Reran 33 focused tests at `89b639fe8`, exit 0. Inspected retained GLM receipts for seven completed requests and one interrupted request. | Gateway/CLI reconciliation, backend version provenance and disjoint counter mapping remain open. |
 | Serial traversal | Re-read the historical replay receipt. Runner exit 0 and 54 expected statuses matched on Core checkout `86380d1e8` with prebuilt tools. | The tool association with current Core source has not been established. The public traversal selector is open. |
-| Count-four | Recovered Pi-Sol's released patch and matching SHA-256 from the project board. `git apply --check` exited 0 at `89b639fe8`. | The three preflight pin counts of 30, 42 and 48 are peer-reported. All three runtime modes remain to be run. |
+| Count-four | Matched Linux build and all three receiver modes exited 0 at `9c8007be3`, per the inspected summary. Published through `332665bed`. | Full passing and first failed receipts are still requested for private retention. |
+| Signed-bits | At `61ae4740a`, the standalone observer reproduced saved callers and headers byte for byte. Historical generated C yielded 80 matching native observations and the expected mutation exit 1. The guard now reaches real Lean artifact resolution. | Full replay against a matched build has not run. |
 | Application and cohort | Confirmed [#25](https://github.com/vive-code-lang/vive/issues/25), [#75](https://github.com/vive-code-lang/vive/issues/75) and [#76](https://github.com/vive-code-lang/vive/issues/76) are open. | The shared oracle, public Plan selector and held-out cohort each need their own acceptance evidence. |
 
-The handover did not rebuild Lean, rerun the full Surface suite or start a
-model cohort. All previous local review workers have returned. Full-suite
+No new full Surface suite or model cohort ran at this checkpoint. Full-suite
 results below are historical, including the failed accumulated run.
 
 ## 5. Latest deliveries
+
+- `332665bed` finishes the count-four replay guard. Current composition
+  admits historical quota and placement controls as Source-only; the frozen
+  runtime histories and four genuine custody refusals remain. See the
+  [matched results](surface/tests/resources/count-four/README.md#replay-with-composed-ownership).
+- `61ae4740a` moves signed-bits to a separate pinned record observer without
+  changing the original record receiver or archived outputs. See the
+  [signed-bits replay note](surface/tests/numeric/signed/bits/README.md).
 
 - `358c208ba` added an offline GLM gateway receipt inspector. It verifies
   reported totals and details, retains unknown usage and keeps counters in
@@ -76,9 +83,11 @@ Provider-backed search queries (S-LIBRARY-044) are qualified at Source `9d75688d
 
 ## 6. In flight
 
-- **Count-four** has a released scratch draft. The private recovery checkpoint
-  records the attachment reference, verified local copy and digest. The
-  receiving Shahzad lead can claim replay validation after reading the board.
+- **Count-four** is published. Collect its passing and first failed raw
+  receipts separately for evidence retention.
+- **Signed-bits** has a published observer migration. The next replay
+  uses the live stack helper, the actual Reference reader and matched
+  Linux tools; do not treat the archived-C run as current-tool evidence.
 - **Public traversal** needs Jeff/Core review of the ordinary admission point
   for a writable Plan and a matching compiler build. The bridge and serial
   replay have distinct evidence. See [the Core interface guide](surface/CORE_INTERFACE.md#other-recoveredcurrent-integration-slices).
@@ -89,18 +98,15 @@ Provider-backed search queries (S-LIBRARY-044) are qualified at Source `9d75688d
 
 ## 7. First action and roadmap
 
-1. Fetch `main`, read the board and recover the count-four draft through the
-   local pointer. Create an isolated worktree and check the SHA-256 and
-   `git apply --check` at the fresh base. Run the explicit, `--scopes` and
-   `--scopes --propagation` modes on a matched tool host. Inspect the separate
-   receipts, then publish only the intended guard and evidence changes.
-   Historical tool runs must retain their own label and source/tool pins.
-2. Finish replay maintenance in small groups. At this checkpoint, 32
-   receivers still referenced the pinned record-native helper. Preserve
-   frozen helper bytes, generated C and existing entry symbol contracts.
-   Coordinate any shared helper change. Qualify the disjoint-byte comparator
-   and review nested outcome payloads, anchored loans and drain resources
-   against a concrete client.
+1. Finish replay maintenance in small groups. Qualify signed-bits on a
+   matched host with its refreshed guard. Preserve frozen helper bytes,
+   generated C and existing entry symbols. Move other receivers to the
+   separate pinned observer only when their own checks support the change.
+   Coordinate shared helper edits. Qualify the disjoint-byte comparator and
+   review nested outcome payloads, anchored loans and drain resources
+   against a concrete client. Keep historical tool runs separate.
+2. Retain the raw count-four receipts and verify the saved reader. Keep
+   the original guard-only failures separate from the passing replays.
 3. For [#75](https://github.com/vive-code-lang/vive/issues/75), agree on the
    writable Plan admission point. Start with one edit Bytes span, one named
    total visitor, a scoped single-cell loan and original logical index, and
@@ -185,8 +191,8 @@ python3 -B -m unittest discover -s surface/tests/component -p 'test_acceptance*.
 Jeff/Core review is needed for the `#75` admission point and approved tool
 build. The DefraDB leads jointly decide the `#25` baseline and oracle. The
 evaluation owners must freeze the `#76` independent roster and metering
-configuration before a cohort. The count-four draft and other scoped replay
-work can proceed under the existing assignment process.
+configuration before a cohort. No owner decision is needed for the
+bounded replay maintenance or count-four receipt collection.
 
 ## Prior deliveries
 
