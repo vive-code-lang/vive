@@ -9,6 +9,7 @@ guarantees and proposed work. The implementation plans remain with their layers.
 | Study | Scope and state |
 | --- | --- |
 | [AI-assisted proof and compiler research](ai-assisted-verification.md) | Three Astra reviews, primary-source scope and a staged Surface/Core plan for fixed proof obligations, refusal-preserving optimization and repair-first syntax; no implementation or benchmark claim |
+| [Math corpus coverage and Vive design experiments](math-corpus-coverage/README.md) | Source ledger for the pinned OpenAI and Google releases, correction and proof-scope notes, and proposed Surface/Core experiments with independent controls |
 | [Second Fable direction review](fable-second-review.md) | Resumed Fable 5.2 max consultation completed; corrected module/native recommendations preserve unread-source and estimated-claim limits |
 | [Lean binding derivation](lean-surface-contract-derivation.md) | Current-source follow-up: derive mechanical declarations while preserving explicit refinements and policy; second Fable run exhausted quota without a report |
 | [Mixing Surface and Core in one package](surface-core-interop.md) | Implemented bidirectional calls, stable declarations and separate compilation. The original UTF-8 code generation control and linked package tests distinguish proposal from qualification. |
