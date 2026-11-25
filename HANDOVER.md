@@ -47,7 +47,7 @@ and keep coordinating through the project board.
 | Authoring metering | Reran 33 focused tests at `89b639fe8`, exit 0. Inspected retained GLM receipts for seven completed requests and one interrupted request. | Gateway/CLI reconciliation, backend version provenance and disjoint counter mapping remain open. |
 | Serial traversal | Re-read the historical replay receipt. Runner exit 0 and 54 expected statuses matched on Core checkout `86380d1e8` with prebuilt tools. | The tool association with current Core source has not been established. The public traversal selector is open. |
 | Count-four | Matched Linux build and all three receiver modes exited 0 at `9c8007be3`, per the inspected summary. Published through `332665bed`. | Full passing and first failed receipts are still requested for private retention. |
-| Signed-bits | At `61ae4740a`, the standalone observer reproduced saved callers and headers byte for byte. Historical generated C yielded 80 matching native observations and the expected mutation exit 1. The guard now reaches real Lean artifact resolution. | Full replay against a matched build has not run. |
+| Signed numeric replay | All nine signed numeric receivers now pin the standalone observer and current Reference/tool guards. Archived generated C matched the frozen native observations. | Full replay against a matched build has not run. The scalar split was exercised only on a historical executable. |
 | Application and cohort | Confirmed [#25](https://github.com/vive-code-lang/vive/issues/25), [#75](https://github.com/vive-code-lang/vive/issues/75) and [#76](https://github.com/vive-code-lang/vive/issues/76) are open. | The shared oracle, public Plan selector and held-out cohort each need their own acceptance evidence. |
 
 No new full Surface suite or model cohort ran at this checkpoint. Full-suite
@@ -62,6 +62,12 @@ results below are historical, including the failed accumulated run.
 - `61ae4740a` moves signed-bits to a separate pinned record observer without
   changing the original record receiver or archived outputs. See the
   [signed-bits replay note](surface/tests/numeric/signed/bits/README.md).
+- `8c121458a`, `9f3c7456a3`, `e8a557ea3c`, `afef78de99` and `3903648d19`
+  extend the observer and guard updates to the other signed receivers. Replay
+  notes under [signed numeric tests](surface/tests/numeric/signed/README.md)
+  separate retained generated C from current compiler and Reference evidence.
+  The scalar receiver keeps four later Source-only adoptions separate from
+  two original static refusals and four wire refusals.
 
 - `358c208ba` added an offline GLM gateway receipt inspector. It verifies
   reported totals and details, retains unknown usage and keeps counters in
@@ -85,9 +91,12 @@ Provider-backed search queries (S-LIBRARY-044) are qualified at Source `9d75688d
 
 - **Count-four** is published. Collect its passing and first failed raw
   receipts separately for evidence retention.
-- **Signed-bits** has a published observer migration. The next replay
-  uses the live stack helper, the actual Reference reader and matched
-  Linux tools; do not treat the archived-C run as current-tool evidence.
+- **Signed numeric replay** is ready for one matching Lean 4.19.0 build with
+  `surfaceCompiler`, `vive`, `nativeC` and `Vive.Core.Declarations`. Use a clean
+  source checkout and the original frozen packets. For signed records, refresh
+  the declaration dependency before taking guard identities. The archived-C
+  checks did not qualify current tools. This WSL checkout lacked the necessary
+  artifacts and had less than 20 GiB free on the Windows backing volume.
 - **Public traversal** needs Jeff/Core review of the ordinary admission point
   for a writable Plan and a matching compiler build. The bridge and serial
   replay have distinct evidence. See [the Core interface guide](surface/CORE_INTERFACE.md#other-recoveredcurrent-integration-slices).
@@ -98,13 +107,13 @@ Provider-backed search queries (S-LIBRARY-044) are qualified at Source `9d75688d
 
 ## 7. First action and roadmap
 
-1. Finish replay maintenance in small groups. Qualify signed-bits on a
-   matched host with its refreshed guard. Preserve frozen helper bytes,
-   generated C and existing entry symbols. Move other receivers to the
-   separate pinned observer only when their own checks support the change.
-   Coordinate shared helper edits. Qualify the disjoint-byte comparator and
-   review nested outcome payloads, anchored loans and drain resources
-   against a concrete client. Keep historical tool runs separate.
+1. Qualify the signed numeric receivers on a matched host with their refreshed
+   guards. Run scalar controls first, then bits, divmod, shifts, scalar counts,
+   copyable counts, product, outcomes and records. Preserve the input/output
+   outcome cohorts, the portable product repeats and the mutation exits. Next
+   qualify the disjoint-byte comparator. Review nested outcome payloads,
+   anchored loans and drain resources against a concrete client. Keep
+   historical tool runs separate.
 2. Retain the raw count-four receipts and verify the saved reader. Keep
    the original guard-only failures separate from the passing replays.
 3. For [#75](https://github.com/vive-code-lang/vive/issues/75), agree on the
