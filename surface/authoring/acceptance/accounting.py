@@ -84,22 +84,24 @@ def evaluate(registration, records):
     """
     tasks, models, encodings, repeats = registration_plan(registration)
     require(type(records) is list and all(type(r) is dict for r in records), 'records must be an object list')
+    require(len(records) == len(models) * repeats * len(tasks) * len(LANGUAGES),
+            'record count does not match the registered plan')
+    # Matching count, in-plan keys and uniqueness imply exact coverage.
+    model_set = set(models)
     indexed = {}
     for row in records:
-        require(row['task'] in tasks and row['language'] in LANGUAGES,
-                'unregistered task or language')
+        require(row['model'] in model_set and row['task'] in tasks and row['language'] in LANGUAGES,
+                'unregistered task, model or language')
         require(row['registration_revision'] == registration['revision']
                 and row['task_revision'] == tasks[row['task']]['revision']
                 and row['grader_revision'] == registration['grader_revision']
                 and row['treatment_revision'] == registration['treatment_revisions'][row['language']],
                 'stale declared registration/task/grader/treatment revision')
-        require(type(row['repetition']) is int and row['repetition'] >= 0,
-                'repetition must be a nonnegative integer')
+        require(type(row['repetition']) is int and 0 <= row['repetition'] < repeats,
+                'repetition is outside the registered range')
         key = row['model'], row['repetition'], row['task'], row['language']
         require(key not in indexed, f'duplicate task record: {key}')
         indexed[key] = row
-    wanted = set(product(models, range(repeats), tasks, LANGUAGES))
-    require(set(indexed) == wanted, 'missing or unregistered task/model/repetition/language')
 
     strata = []
     for model in models:

@@ -119,11 +119,14 @@ class AcceptanceAccounting(unittest.TestCase):
         self.assertFalse(report['conditional_sample_gate'])
 
     def test_missing_duplicate_or_unregistered_rows_refuse(self):
-        for defect in ('missing', 'duplicate', 'language', 'negative', 'bool-usage', 'usage-list'):
+        for defect in ('missing', 'duplicate', 'model', 'language', 'repetition',
+                       'negative', 'bool-usage', 'usage-list'):
             registration, rows = fixture()
             if defect == 'missing': rows.pop()
-            elif defect == 'duplicate': rows.append(deepcopy(rows[0]))
+            elif defect == 'duplicate': rows[1] = deepcopy(rows[0])
+            elif defect == 'model': rows[0]['model'] = 'unregistered'
             elif defect == 'language': rows[0]['language'] = 'generated-core'
+            elif defect == 'repetition': rows[0]['repetition'] = registration['repetitions']
             elif defect == 'negative': rows[0]['attempts'][0]['usage']['input'] = -1
             elif defect == 'bool-usage': rows[0]['attempts'][0]['usage']['input'] = True
             else: rows[0]['attempts'][0]['usage'] = ['input', 'cache_create', 'cache_read', 'output']
@@ -204,6 +207,19 @@ class AcceptanceAccounting(unittest.TestCase):
             output.unlink(); source.write_text(json.dumps(dict(registration=registration, records=[])))
             self.assertEqual(subprocess.run(cmd, capture_output=True, timeout=10).returncode, 2)
             self.assertEqual(json.loads(output.read_text())['status'], 'invalid-evidence')
+
+    def test_cli_rejects_short_tape_for_very_large_plan(self):
+        registration, rows = fixture()
+        registration['repetitions'] = 1 << 80
+        with TemporaryDirectory() as directory:
+            source, output = Path(directory)/'cohort.json', Path(directory)/'account.json'
+            source.write_text(json.dumps(dict(registration=registration, records=rows)))
+            cmd = [sys.executable, accounting.__file__, str(source), '--output', str(output)]
+            run = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
+            self.assertEqual(run.returncode, 2, run.stderr)
+            report = json.loads(output.read_text())
+            self.assertEqual(report['status'], 'invalid-evidence')
+            self.assertFalse(report['conditional_sample_gate'])
 
     def test_registration_only_checks_structure_and_counts_before_any_attempts(self):
         registration, _ = fixture()
