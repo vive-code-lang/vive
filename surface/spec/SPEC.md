@@ -3038,11 +3038,42 @@ are unreachable for this checked provider, and neither query allocates.
 Checking any module that imports std.bytes MUST supply the byte-order
 provider through the ordinary checked import contract.
 
-The fill and reverse contracts remain unchanged. No public loan, new
-provider adapter shape or Core ABI change is introduced. See the
-[qualification](../tests/stdlib/bytes-comparison/QUALIFIED.md) for the
-finite identical, differing-prefix, length-order, empty-pair and boundary
-evidence.
+The other two public `std.bytes` operations are ordinary editable Source,
+not calls to the comparison provider. `fill(edit input:Bytes,value:Byte)->Count`
+replaces every selected byte. `reverse(edit input:Bytes)->Count` reverses the
+selected bytes in place. Each returns the selected length; empty input
+performs no stores, and reversing a singleton leaves it unchanged. With a
+call-local window, neither operation writes outside the selected extent.
+Invalid window geometry or an out-of-domain fill value prevents the call
+from writing; it does not undo prior caller writes.
+
+The [edit replay](../tests/stdlib/bytes/EVIDENCE.md) and
+[comparison replay](../tests/stdlib/bytes-comparison/QUALIFIED.md)
+qualify different operations. Neither binding exports a loan or changes
+the native ABI.
+
+#### UTF-8 validation of borrowed bytes
+
+[std.utf8](../std/utf8.vive) supplies
+`validate(view input:Bytes)->Validation` and `valid(view input:Bytes)->Bool`
+through the explicitly selected readonly Core provider. The `Validation`
+outcome is `Ok(Count)` or `Err(Count,Step)`, where `Count` is a full-word
+byte count and `Step` ranges from 0 through 3.
+
+Success returns the extent in bytes, not the number of Unicode scalars.
+An ordinary error returns the number of bytes occupied by complete scalar
+encodings before the invalid fragment, relative to the selected view.
+`Step=0` means truncation. `Step=1` denotes an invalid leading byte or first
+continuation, and `Step=2` and `Step=3` denote invalid later continuations.
+`valid` returns true exactly for `Ok`. Invalid geometry or malformed
+provider transport is a fault, not `Err` or false.
+
+The operation validates UTF-8 scalar encoding, rejecting overlong forms,
+surrogates and encodings above U+10FFFF. It does not normalize text, count
+graphemes, or acquire a string owner. The
+[qualification](../tests/libraries/utf8/README.md) separates standalone
+and ordinary module replays; the Boolean view reuses the validation
+histories.
 
 <a id="s-library-041"></a>
 **S-LIBRARY-041 - Checked deque remainder verbs.** The ordinary deque facade

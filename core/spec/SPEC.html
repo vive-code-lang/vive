@@ -1310,6 +1310,16 @@ private named-sum prototypes (the std.utf8 pattern). Both Core procedures are
 single-exit total queries over readonly byte views; the nullary facade Err
 arms are unreachable. S-MODULE-023 admits this shared module in composed client graphs. Loader replay, private binding
 locality and exact carrier matching remain enforced.</p>
+<p>The Surface edit operations <code>fill</code> and <code>reverse</code> lower to ordinary
+checked byte loads and stores, not to the comparison provider. The
+selected editable window fixes the extent of all those writes.</p>
+<p><a href="../../surface/spec/SPEC.html#utf-8-validation-of-borrowed-bytes">Surface UTF-8 validation</a>
+selects <code>utf8_validate</code> with a readonly byte view. The <code>valid</code> output
+counts bytes of complete scalar encodings on both ordinary exits. A
+refusal also publishes the <code>error</code> step; zero is truncation, not a
+fault or success. The Source binding projects both words in order.
+Neither this transport nor <code>std.utf8.valid</code> yields an owning string.
+<a href="../std/utf8.vive">Core validator</a></p>
 <p>Surface <a href="../../surface/spec/SPEC.html#s-library-041">S-LIBRARY-041</a> maps checked
 deque remainder verbs to the existing <code>deque_rotate_left[word]</code>,
 <code>deque_rotate_right[word]</code>, <code>deque_make_contiguous[word]</code>,

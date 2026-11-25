@@ -2624,11 +2624,37 @@ Both Core procedures are single-exit total queries, so the nullary Err arms
 are unreachable for this checked provider, and neither query allocates.
 Checking any module that imports std.bytes MUST supply the byte-order
 provider through the ordinary checked import contract.</p>
-<p>The fill and reverse contracts remain unchanged. No public loan, new
-provider adapter shape or Core ABI change is introduced. See the
-<a href="../tests/stdlib/bytes-comparison/QUALIFIED.md">qualification</a> for the
-finite identical, differing-prefix, length-order, empty-pair and boundary
-evidence.</p>
+<p>The other two public <code>std.bytes</code> operations are ordinary editable Source,
+not calls to the comparison provider. <code>fill(edit input:Bytes,value:Byte)-&gt;Count</code>
+replaces every selected byte. <code>reverse(edit input:Bytes)-&gt;Count</code> reverses the
+selected bytes in place. Each returns the selected length; empty input
+performs no stores, and reversing a singleton leaves it unchanged. With a
+call-local window, neither operation writes outside the selected extent.
+Invalid window geometry or an out-of-domain fill value prevents the call
+from writing; it does not undo prior caller writes.</p>
+<p>The <a href="../tests/stdlib/bytes/EVIDENCE.md">edit replay</a> and
+<a href="../tests/stdlib/bytes-comparison/QUALIFIED.md">comparison replay</a>
+qualify different operations. Neither binding exports a loan or changes
+the native ABI.</p>
+<h4 id="utf-8-validation-of-borrowed-bytes">UTF-8 validation of borrowed bytes</h4>
+<p><a href="../std/utf8.vive">std.utf8</a> supplies
+<code>validate(view input:Bytes)-&gt;Validation</code> and <code>valid(view input:Bytes)-&gt;Bool</code>
+through the explicitly selected readonly Core provider. The <code>Validation</code>
+outcome is <code>Ok(Count)</code> or <code>Err(Count,Step)</code>, where <code>Count</code> is a full-word
+byte count and <code>Step</code> ranges from 0 through 3.</p>
+<p>Success returns the extent in bytes, not the number of Unicode scalars.
+An ordinary error returns the number of bytes occupied by complete scalar
+encodings before the invalid fragment, relative to the selected view.
+<code>Step=0</code> means truncation. <code>Step=1</code> denotes an invalid leading byte or first
+continuation, and <code>Step=2</code> and <code>Step=3</code> denote invalid later continuations.
+<code>valid</code> returns true exactly for <code>Ok</code>. Invalid geometry or malformed
+provider transport is a fault, not <code>Err</code> or false.</p>
+<p>The operation validates UTF-8 scalar encoding, rejecting overlong forms,
+surrogates and encodings above U+10FFFF. It does not normalize text, count
+graphemes, or acquire a string owner. The
+<a href="../tests/libraries/utf8/README.md">qualification</a> separates standalone
+and ordinary module replays; the Boolean view reuses the validation
+histories.</p>
 <p><a id="s-library-041"></a>
 <strong>S-LIBRARY-041 - Checked deque remainder verbs.</strong> The ordinary deque facade
 MAY bind <code>rotate_left(edit deq:Deque,count:Count)</code> and

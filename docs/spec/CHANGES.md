@@ -41,6 +41,12 @@ and `std.deque.resize` are existing word bindings, not generic callback
 or owning-seed APIs. The paired text records adjacent-run semantics,
 reserve-before-fill and the separate Core-only resize replay.
 
+Editorial byte-facade clarification: document ordinary `std.bytes`
+fill/reverse separately from Core-backed comparisons, and specify the
+existing borrowed `std.utf8` length, prefix and step outcomes. Invalid
+encoding is not a geometry or provider transport fault. No ABI or
+admission change.
+
 ## Draft 340 / contract 352 - provider-backed search queries
 
 S-LIBRARY-044 adds `std.search.lower`, `upper`, `find` and `bounds` over

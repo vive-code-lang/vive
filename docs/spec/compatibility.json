@@ -13516,6 +13516,14 @@
         "independent_histories": 6
       }
     },
+    "borrowed_utf8_validation": {
+      "rule": "VC-007",
+      "status": "qualified",
+      "library": "surface/std/utf8.vive",
+      "core_library": "core/std/utf8.vive",
+      "guide": "surface/tests/libraries/utf8/README.md",
+      "scope": "Readonly borrowed UTF-8 validation retains byte length or completed byte prefix and continuation step; zero denotes ordinary truncation. Standalone and module packets are distinct; Boolean projection adds no independent decoder cases."
+    },
     "hashmap_remove_entry": {
       "rule": "S-LIBRARY-043",
       "status": "qualified",

@@ -1569,6 +1569,18 @@ single-exit total queries over readonly byte views; the nullary facade Err
 arms are unreachable. S-MODULE-023 admits this shared module in composed client graphs. Loader replay, private binding
 locality and exact carrier matching remain enforced.
 
+The Surface edit operations `fill` and `reverse` lower to ordinary
+checked byte loads and stores, not to the comparison provider. The
+selected editable window fixes the extent of all those writes.
+
+[Surface UTF-8 validation](../../surface/spec/SPEC.md#utf-8-validation-of-borrowed-bytes)
+selects `utf8_validate` with a readonly byte view. The `valid` output
+counts bytes of complete scalar encodings on both ordinary exits. A
+refusal also publishes the `error` step; zero is truncation, not a
+fault or success. The Source binding projects both words in order.
+Neither this transport nor `std.utf8.valid` yields an owning string.
+[Core validator](../std/utf8.vive)
+
 Surface [S-LIBRARY-041](../../surface/spec/SPEC.md#s-library-041) maps checked
 deque remainder verbs to the existing `deque_rotate_left[word]`,
 `deque_rotate_right[word]`, `deque_make_contiguous[word]`,
