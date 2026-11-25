@@ -2549,12 +2549,15 @@ lake exe nativeC bind-rust spec/examples/host.vive /tmp/vive-host read_point viv
 <p>Full database parity, a full Surface compiler, every platform/driver adapter and universal performance superiority are not consequences of Core admission. The <a href="../../surface/FEATURES.md">research evidence map</a> records current proofs, experiments, proposed features and their limits without merging these claims.</p>
 </section><section class="chapter"><h2 id="interface-source-appendix">Interface source appendix</h2>
 <p>Standalone Lean clients import <code>Vive.Compiler.Program</code> to load and check a Core program, <code>Vive.Source.Module</code> to read its source files, or <code>Vive.Core.SourceScope</code> for procedure lookup and diagnostics. <code>Vive.Core.ByteRanges.Guards</code> contains the host overlap rows and their coverage theorem. The full byte-range model is available from <code>Vive.Core.ByteRanges</code>.</p>
-<p>The following source inventory is generated from the review record. Its Git revision and paths identify the implementation reviewed for this edition. They do not replace behavioral conformance.</p>
+<p>The <a href="../../docs/spec/sources.lock.json">source lock</a> records paths reviewed at
+one Git revision. It does not establish behavioral conformance.</p>
 <!-- sources:start -->
+<p>The recorded review uses the <a href="https://github.com/vive-code-lang/vive/tree/0301ce5e0b94323555785568e10065b6b0ae7911/core">frozen Core tree at <code>0301ce5e0b94323555785568e10065b6b0ae7911</code></a>.
+Local links below open files from this checkout, which may have changed since that review.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
 <thead>
 <tr>
-<th>Reviewed interface source</th>
+<th>Path in the review record</th>
 </tr>
 </thead>
 <tbody>

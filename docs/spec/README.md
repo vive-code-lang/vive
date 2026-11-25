@@ -78,6 +78,11 @@ After reviewing interface changes, refresh the lock deliberately:
 
 Refresh records the current Git revision and review reason in the source inventory, manifest and Surface checkpoint. It does not compute source hashes, inspect uncommitted work, repair semantics or replace fixture review. Compare the intended Git revisions before recording a review, and keep the source-path inventory current. Compiler placement/optimization internals outside the public boundary may change without a spec rule change; relevant behavior still must conform.
 
+The Core reader links to the frozen Git tree from its source appendix.
+Individual paths open local files when available; those local files may have
+changed since the recorded review. The editorial check reports the locked
+revision, not a new review of the current checkout.
+
 The manifest's edition identifies the paired reference. `contract_revision` increases when shared observable contracts change. A breaking source/API/behavior change also advances the edition and includes migration notes. Editorial corrections with unchanged contracts may retain the revision. Stable IDs are retained; superseded IDs need a redirect/disposition rather than silent reuse.
 
 ## Conformance levels

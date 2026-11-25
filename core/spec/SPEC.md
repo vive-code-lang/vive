@@ -2907,10 +2907,14 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
-The following source inventory is generated from the review record. Its Git revision and paths identify the implementation reviewed for this edition. They do not replace behavioral conformance.
+The [source lock](../../docs/spec/sources.lock.json) records paths reviewed at
+one Git revision. It does not establish behavioral conformance.
 
 <!-- sources:start -->
-| Reviewed interface source |
+The recorded review uses the [frozen Core tree at `0301ce5e0b94323555785568e10065b6b0ae7911`](https://github.com/vive-code-lang/vive/tree/0301ce5e0b94323555785568e10065b6b0ae7911/core).
+Local links below open files from this checkout, which may have changed since that review.
+
+| Path in the review record |
 | --- |
 | [core/lean-toolchain](../lean-toolchain) |
 | [core/lakefile.toml](../lakefile.toml) |

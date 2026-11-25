@@ -81,7 +81,15 @@ def generated_markdown(layer):
             rows.append(f"| {feature['id']} - {cell(feature['feature'])} | {rules} | [{cell(feature['evidence_status'])}](../FEATURES.md) |")
         text = block(text, 'features', '\n'.join(rows))
     else:
-        rows = ['| Reviewed interface source |', '| --- |']
+        revision = lock['reviewed_commit']
+        tree = f"https://github.com/vive-code-lang/vive/tree/{revision}/core"
+        rows = [
+            f"The recorded review uses the [frozen Core tree at `{revision}`]({tree}).",
+            "Local links below open files from this checkout, which may have changed since that review.",
+            "",
+            "| Path in the review record |",
+            "| --- |",
+        ]
         for entry in lock['files']:
             path = entry['path']
             link = relative(ROOT / path, base) if (ROOT / path).exists() else (
@@ -505,7 +513,10 @@ def check():
             assert (ROOT / fixture['api']).is_file(), fixture['id']
         assert fixture['kind'] in ('positive', 'negative'), fixture['id']
         assert fixture.get('contracts') and set(fixture['contracts']) <= ids, fixture['id']
-    print(f'Paired specs pass: {len(ids)} contracts, {len(features)} retained features, 24 resource profiles, {len(lock["files"])} reviewed sources, {len(syntax)} candidate grammar examples.')
+    print(f'Paired specs pass: {len(ids)} contracts, {len(features)} retained features, '
+          f'24 resource profiles, {len(syntax)} candidate grammar examples.')
+    print(f'Source lock: {len(lock["files"])} paths at {lock["reviewed_commit"]}; '
+          'this check does not update the review or run conformance cases.')
     return {'contracts': len(ids), 'features': len(features), 'resource_profiles': 24, 'reviewed_sources': len(lock['files']), 'surface_syntax_probe': syntax, 'surface_semantics_and_lowering': manifest['automatic_surface_lowering']}
 
 
