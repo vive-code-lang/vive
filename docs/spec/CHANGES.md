@@ -12,6 +12,13 @@ outcomes and bytes from the separate O0 call-trace evidence. Structured
 parallel syntax and the public Plan connector remain pending. No rule,
 tool interface, edition, or reviewed source revision changes.
 
+Editorial S-LIBRARY-030 clarification: the public deque facade already
+provides a borrowed double-ended word iterator. The paired references now
+give its operations, range and exhaustion behavior, exact parent
+requirement and lexical close. The original deque module packet and the
+later Reference and native iterator replays retain separate scopes. No
+operation, admission rule or native interface changes.
+
 ## Draft 340 / contract 352 - provider-backed search queries
 
 S-LIBRARY-044 adds `std.search.lower`, `upper`, `find` and `bounds` over

@@ -13454,6 +13454,16 @@
         "independent_histories": 6
       }
     },
+    "deque_borrowed_iteration": {
+      "rule": "S-LIBRARY-030",
+      "status": "qualified",
+      "library": "surface/std/deque.vive",
+      "core_library": "core/std/owned_deque.vive",
+      "guide": "surface/tests/stdlib/deque-iter/QUALIFIED.md",
+      "native_replay": "surface/tests/stdlib/deque-iter/NATIVE.md",
+      "cases": "surface/tests/stdlib/deque-iter/CASES.json",
+      "scope": "Lexical word-deque iteration over the exact borrowed parent. Front and back share one logical interval and publish copied words. The matched Linux replay at f642ddc82 covers early close and restored parent access, not empty parents or invalid bounds."
+    },
     "bytes_comparison": {
       "rule": "S-LIBRARY-042",
       "status": "qualified",

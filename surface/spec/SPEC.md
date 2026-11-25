@@ -3283,8 +3283,7 @@ not promise that every representable Count is allocatable.
 
 Readonly len/capacity use S029's catalog-revalidated ordinary nominal carrier and
 S024/S026's exact retained-reference/scalar/drop rules. Public visibility grants
-no Source fields, owning host entry or additional resource authority. The module
-adds no clear, iterator, indexed/escaping reference or generic/owning-element API.
+no Source fields, owning host entry or additional resource authority.
 The [eight-history module qualification](../../surface/tests/stdlib/deque/QUALIFIED.md) uses one real imported
 candidate and independent literal expectations. Earlier direct-deque and nominal-
 view evidence retains separate pins. No compiler, Core library/checker/IR,
@@ -3301,6 +3300,40 @@ objects, including outputs: eight reused, zero new. Added first/last/end/MAX/emp
 checks and temporary front99 mutation/readback/restoration preserve saved copies
 and the original drain/allocation/refusal tuples. Earlier direct/module/query
 cohorts retain separate pins; no Core/lowerer/ABI or generic borrowed API changes.
+
+#### Borrowed word-deque iteration
+
+`std.deque.iter(view deq:Deque)` and `range(view deq:Deque,start:Count,stop:Count)`
+return `Result[Iter,Refused]`. `iter` covers the whole logical deque, and
+`range` covers `[start, stop)`. A range refuses if `start > stop` or if
+`stop` exceeds the live length. Acquiring the cursor does not allocate or
+consume the deque. Match the result directly: the `Ok` binder is a lexical
+cursor for that exact deque, not an independent owner.
+
+| Operation inside the acquisition arm | Result |
+| --- | --- |
+| `iter_len(view deq:Deque,edit iter:Iter)` | `Result[Count,Refused]`; inspect the unvisited count without advancing. |
+| `iter_next(view deq:Deque,edit iter:Iter)` | `Result[Value,Empty]`; copy the first unvisited word and advance the front. |
+| `iter_next_back(view deq:Deque,edit iter:Iter)` | `Result[Value,Empty]`; copy the last unvisited word and retreat the back. |
+
+Both step operations share one interval, including across ring wrap. When
+it is empty, either step returns `Err(Empty(0))` without changing the deque
+or cursor. No element reference escapes in the returned word.
+
+While the cursor is live, the caller may view the issuing deque, but must
+not edit or take it. Supplying another deque with the same type or contents
+does not satisfy the anchor. The cursor cannot be rebound, stored, returned,
+or used after its arm. It has no consuming finalizer or close operation;
+ordinary arm exit closes the loan and restores access, including when it
+ends before exhaustion. The caller still must settle the owner on ordinary
+return. This is distinct from the owning `drain` and `into_iter` families.
+
+The [frozen Source histories](../tests/stdlib/deque-iter/QUALIFIED.md) and
+[Linux native replay](../tests/stdlib/deque-iter/NATIVE.md) cover the wrapped
+word ring, mixed ends, exhaustion, reacquisition, and reuse of the parent
+after early close. The replay does not cover invalid ranges or an empty
+parent. The binding does not export generic element references or a
+freestanding native cursor.
 
 <a id="s-library-029"></a>
 **S-LIBRARY-029 - Immutable queries over ordinary nominal resources.** S024/S026's

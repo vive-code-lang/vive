@@ -1392,9 +1392,9 @@ Count transport is not a promise of full-range allocation.</p>
 <p>The <a href="../../surface/tests/stdlib/deque/QUALIFIED.md">module cohort</a> independently qualifies eight finite literal
 histories through one imported Source candidate. Its contents/order/allocation
 observations are distinct from earlier direct-deque and S029 query evidence.
-Readonly references still end before scalar guards/cleanup. No Core library,
-compiler/checker/IR, grammar, ABI or provider change, public native owner entry,
-clear/iterator/escaping/generic-owning API or performance/native theorem follows.</p>
+Readonly references still end before scalar guards and cleanup. This
+module cohort does not cover the later iterator bindings, a public native
+owner entry, or a general native theorem.</p>
 <p>The additive public <code>get(view deq:Deque,index:Count)-&gt;Result[Value,Empty]</code>
 returns a copied logical-index word or ordinary Empty(0) for an empty/out-of-live-
 range index. Private DequeWord/deque_word uses existing deque_get[word] and the
@@ -1406,6 +1406,15 @@ objects, including outputs: eight reused, zero new. Added first/last/end/MAX/emp
 checks and temporary front99 mutation/readback/restoration preserve saved copies
 and the original drain/allocation/refusal tuples. Earlier direct/module/query
 cohorts retain separate pins; no Core/lowerer/ABI or generic borrowed API changes.</p>
+<p>The <a href="../../surface/spec/SPEC.html#borrowed-word-deque-iteration">borrowed word-deque facade</a>
+binds <code>deque_iter</code>, <code>deque_range</code>, <code>deque_iter_len</code>, <code>deque_iter_next</code> and
+<code>deque_iter_next_back</code> at <code>word</code>. The Core <code>DequeIter&lt;word&gt;</code> carrier is anchored
+to the constructor's exact <code>deq</code> reference. The position tracks one unvisited
+interval in the original ring; it does not copy the deque or contain its
+own backing allocation. A successful step borrows a resident from that
+same <code>deq</code>. The Source adapter copies the word and closes the element borrow
+before publishing a result. The lexical cursor closes separately at arm
+exit. The owning iterators do not use this borrowed carrier.</p>
 <p>Surface <a href="../../surface/spec/SPEC.html#s-library-029">S-LIBRARY-029</a> extends the
 single-resource immutable adapter to existing ordinary opaque Core named carriers
 with exact all-word arguments/arity, no host ownership, construction, anchor or

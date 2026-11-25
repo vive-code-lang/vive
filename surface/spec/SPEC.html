@@ -2850,8 +2850,7 @@ existing deque policy. Arithmetic/allocator refusal remains explicit and does
 not promise that every representable Count is allocatable.</p>
 <p>Readonly len/capacity use S029's catalog-revalidated ordinary nominal carrier and
 S024/S026's exact retained-reference/scalar/drop rules. Public visibility grants
-no Source fields, owning host entry or additional resource authority. The module
-adds no clear, iterator, indexed/escaping reference or generic/owning-element API.
+no Source fields, owning host entry or additional resource authority.
 The <a href="../tests/stdlib/deque/QUALIFIED.md">eight-history module qualification</a> uses one real imported
 candidate and independent literal expectations. Earlier direct-deque and nominal-
 view evidence retains separate pins. No compiler, Core library/checker/IR,
@@ -2867,6 +2866,51 @@ objects, including outputs: eight reused, zero new. Added first/last/end/MAX/emp
 checks and temporary front99 mutation/readback/restoration preserve saved copies
 and the original drain/allocation/refusal tuples. Earlier direct/module/query
 cohorts retain separate pins; no Core/lowerer/ABI or generic borrowed API changes.</p>
+<h4 id="borrowed-word-deque-iteration">Borrowed word-deque iteration</h4>
+<p><code>std.deque.iter(view deq:Deque)</code> and <code>range(view deq:Deque,start:Count,stop:Count)</code>
+return <code>Result[Iter,Refused]</code>. <code>iter</code> covers the whole logical deque, and
+<code>range</code> covers <code>[start, stop)</code>. A range refuses if <code>start &gt; stop</code> or if
+<code>stop</code> exceeds the live length. Acquiring the cursor does not allocate or
+consume the deque. Match the result directly: the <code>Ok</code> binder is a lexical
+cursor for that exact deque, not an independent owner.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
+<thead>
+<tr>
+<th>Operation inside the acquisition arm</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>iter_len(view deq:Deque,edit iter:Iter)</code></td>
+<td><code>Result[Count,Refused]</code>; inspect the unvisited count without advancing.</td>
+</tr>
+<tr>
+<td><code>iter_next(view deq:Deque,edit iter:Iter)</code></td>
+<td><code>Result[Value,Empty]</code>; copy the first unvisited word and advance the front.</td>
+</tr>
+<tr>
+<td><code>iter_next_back(view deq:Deque,edit iter:Iter)</code></td>
+<td><code>Result[Value,Empty]</code>; copy the last unvisited word and retreat the back.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Both step operations share one interval, including across ring wrap. When
+it is empty, either step returns <code>Err(Empty(0))</code> without changing the deque
+or cursor. No element reference escapes in the returned word.</p>
+<p>While the cursor is live, the caller may view the issuing deque, but must
+not edit or take it. Supplying another deque with the same type or contents
+does not satisfy the anchor. The cursor cannot be rebound, stored, returned,
+or used after its arm. It has no consuming finalizer or close operation;
+ordinary arm exit closes the loan and restores access, including when it
+ends before exhaustion. The caller still must settle the owner on ordinary
+return. This is distinct from the owning <code>drain</code> and <code>into_iter</code> families.</p>
+<p>The <a href="../tests/stdlib/deque-iter/QUALIFIED.md">frozen Source histories</a> and
+<a href="../tests/stdlib/deque-iter/NATIVE.md">Linux native replay</a> cover the wrapped
+word ring, mixed ends, exhaustion, reacquisition, and reuse of the parent
+after early close. The replay does not cover invalid ranges or an empty
+parent. The binding does not export generic element references or a
+freestanding native cursor.</p>
 <p><a id="s-library-029"></a>
 <strong>S-LIBRARY-029 - Immutable queries over ordinary nominal resources.</strong> S024/S026's
 single-resource view adapter MAY also use a closed ordinary opaque Core named

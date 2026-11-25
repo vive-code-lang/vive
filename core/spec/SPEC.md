@@ -1663,9 +1663,9 @@ Count transport is not a promise of full-range allocation.
 The [module cohort](../../surface/tests/stdlib/deque/QUALIFIED.md) independently qualifies eight finite literal
 histories through one imported Source candidate. Its contents/order/allocation
 observations are distinct from earlier direct-deque and S029 query evidence.
-Readonly references still end before scalar guards/cleanup. No Core library,
-compiler/checker/IR, grammar, ABI or provider change, public native owner entry,
-clear/iterator/escaping/generic-owning API or performance/native theorem follows.
+Readonly references still end before scalar guards and cleanup. This
+module cohort does not cover the later iterator bindings, a public native
+owner entry, or a general native theorem.
 
 The additive public `get(view deq:Deque,index:Count)->Result[Value,Empty]`
 returns a copied logical-index word or ordinary Empty(0) for an empty/out-of-live-
@@ -1678,6 +1678,16 @@ objects, including outputs: eight reused, zero new. Added first/last/end/MAX/emp
 checks and temporary front99 mutation/readback/restoration preserve saved copies
 and the original drain/allocation/refusal tuples. Earlier direct/module/query
 cohorts retain separate pins; no Core/lowerer/ABI or generic borrowed API changes.
+
+The [borrowed word-deque facade](../../surface/spec/SPEC.md#borrowed-word-deque-iteration)
+binds `deque_iter`, `deque_range`, `deque_iter_len`, `deque_iter_next` and
+`deque_iter_next_back` at `word`. The Core `DequeIter<word>` carrier is anchored
+to the constructor's exact `deq` reference. The position tracks one unvisited
+interval in the original ring; it does not copy the deque or contain its
+own backing allocation. A successful step borrows a resident from that
+same `deq`. The Source adapter copies the word and closes the element borrow
+before publishing a result. The lexical cursor closes separately at arm
+exit. The owning iterators do not use this borrowed carrier.
 
 Surface [S-LIBRARY-029](../../surface/spec/SPEC.md#s-library-029) extends the
 single-resource immutable adapter to existing ordinary opaque Core named carriers
