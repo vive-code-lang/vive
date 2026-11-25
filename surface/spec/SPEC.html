@@ -563,6 +563,39 @@ indented-variant = [ &quot;private&quot; ], &quot;variant&quot;, place-name, [ a
 <p>Write <code>lane.OP(a,b,k)</code> or <code>lane.OP(a,k)</code> with static width <code>k</code>. In a value function the operands and result use one unsigned full-word domain. An imported module named <code>lane</code> keeps its ordinary name resolution. In logical word expressions <code>&lt;&lt;%</code> and <code>&gt;&gt;%</code> mask the shift count modulo 64. Ordinary shifts remain checked.</p>
 <p>A domain spanning the entire unsigned 64-bit word admits <code>+%</code>, <code>-%</code> and <code>*%</code>. Each returns the mathematical result modulo 2⁶⁴. These operators have the precedence of their checked counterparts. Other numeric domains retain their own overflow and range rules.</p>
 <p>A normal readonly <code>Bytes</code> parameter exposes unsigned packed readings at a byte offset. For example, <code>Word(data.u32be[at])</code> reads four bytes in big-endian order. The other widths are 16, 24, 48 and 64 bits, each with <code>le</code> or <code>be</code> byte order. <code>Word(data[at])</code> reads one byte. Both the access and the conversion to the named domain are checked.</p>
+<p><a id="ordinary-scalar-view-libraries"></a>
+<strong>Ordinary scalar and view libraries.</strong> These modules compose checked
+Source operations. They do not add Core instructions, native grants or
+implicit imports.</p>
+<ul>
+<li><a href="../std/be.vive">std.be</a> and <a href="../std/le.vive">std.le</a> read or write
+  unsigned 1-to-8-byte fields at offset zero of the selected view. Use a
+  call-local window to select an offset. <code>read(view input:Bytes,width:Width)</code>
+  returns <code>Result[Word,Error]</code>;
+  <code>write(edit output:Bytes,width:Width,value:Word)</code> returns
+  <code>Result[Width,Error]</code>. Each module's <code>Width</code>, <code>Word</code> and <code>Error</code> are
+  distinct nominals. A short view returns <code>Err(0)</code>; a writer checks length
+  before word fit, and returns <code>Err(1)</code> for a word that will not fit.
+  Both refusals leave bytes unchanged. Success writes exactly <code>width</code>
+  bytes in the named order, including zero padding. Invalid domain
+  input or window geometry faults rather than returning an error tag.
+  <a href="../tests/stdlib/be/CONTRACT.md">Big-endian cases</a> |
+  <a href="../tests/stdlib/le/CONTRACT.md">Little-endian cases</a></li>
+<li><a href="../std/words.vive">std.words</a> accepts an unsorted readonly <code>Words</code>
+  view. <code>total(view input:Words)</code> returns its checked unsigned sum;
+  overflow faults. <code>count(view input:Words,key:Value)</code> returns the
+  number of matches. Both yield zero on empty input.
+  <code>find(view input:Words,key:Value)</code> returns the first view-relative
+  <code>Found(Index)</code> or ordinary <code>Missing</code>, not a trap. It is distinct from
+  sorted <a href="#s-library-044"><code>std.search</code></a>.
+  <a href="../tests/stdlib/words/CONTRACT.md">Independent word-view cases</a></li>
+<li><a href="../std/order.vive">std.order</a> provides <code>min</code>, <code>max</code>, <code>same</code>, <code>less</code>
+  and <code>within</code> over one inferred numeric domain. It uses that domain's
+  comparison, including signed interpretation; it does not coerce
+  different nominals. <code>within</code> is inclusive at both endpoints and is
+  false for reversed bounds. These value functions add no comparator
+  callback or effect. <a href="../tests/stdlib/order/QUALIFIED.md">Order cases</a></li>
+</ul>
 <p>A value-returning procedure can use <code>return;</code> to take its ordinary failure exit. This exit produces no value. Pending owner duties follow the same cleanup obligations as other Surface failures. A full authored module uses its declared package or file entry contracts. A file-imported Core procedure can give its body in Surface and retain its physical frame and linker name. See <a href="../../core/spec/SPEC.html#file-authored-procedures">file-authored procedures</a>.</p>
 <p>Core typed-storage libraries can return both words of an unsigned 64-bit product. Surface multiplication continues to check its intermediate result in the declared bounded domain. <a href="../../core/spec/SPEC.html#vc-001">Core word arithmetic</a></p>
 <p>A value has a meaning, a contract restricting legal values, and a physical representation. Surface MUST keep these distinct. <code>domain Name = lo..hi;</code> declares a nominal bounded integer domain with inclusive bounds. Its bounds are compile-time integers and MUST satisfy <code>lo &lt;= hi</code>. This declaration does not select a machine width, wire format, signed transport or allocator.</p>

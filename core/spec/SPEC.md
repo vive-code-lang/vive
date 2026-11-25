@@ -436,6 +436,14 @@ A quoted byte literal can also supply the source view for `bytes.len`, `bytes.lo
 
 `bytes.write view offset layout value` writes one unsigned packed element through a `mutbytes` view, using any `byte-layout` listed in VC-007. Before any byte changes, the complete element must fit at the byte offset and the word must fit the selected unsigned width. All words fit a 64-bit layout. Either failure takes the ordinary failure edge with all slots and bytes unchanged. Alignment is not required. `bytes.store` remains the one-byte form. Earlier successful writes retain their existing visibility after a later refusal or fault.
 
+The [ordinary Surface scalar and view libraries](../../surface/spec/SPEC.md#ordinary-scalar-view-libraries)
+require no dedicated Core instructions, providers or representation contracts.
+Surface `std.be` and `std.le` use explicit byte arithmetic on the selected
+extent, with their own two ordinary error codes. They do not require a
+fixed-width Core packed-field layout for every supported width. The
+`std.words` scans use readonly spans and keep Surface's checked sum
+semantics. `std.order` uses the selected scalar domain's comparison.
+
 A `bytefields` declaration names an unsigned 64-bit extent in bytes and one or more unsigned fields. For example, `bytefields Header 8 kind:u8@0 length:u32be@1` gives `Header.extent` the word value 8. A read using `Header.kind` expands to offset 0 and layout `u8`. A write using `Header.length` expands to offset 1 and layout `u32be`. Across a source and its imports, each layout name is unique. Each field has a distinct name, and `extent` is reserved. Fields must fit within the declared extent and must be disjoint. Gaps and unaligned offsets are permitted.
 
 Each named access checks only the bytes it reads or writes. A one-byte view can supply `Header.kind`. If a procedure writes the kind first, a later refusal writing the length preserves that earlier write. The view supplies the access authority, and writes require `mutbytes`. The extent is a word constant and introduces no runtime object or custody. A library that requires a complete frame must explicitly check the view length. The library also defines which encoded values are valid for its protocol. [Executable field example](examples/named-byte-fields.vive)

@@ -634,6 +634,39 @@ A domain spanning the entire unsigned 64-bit word admits `+%`, `-%` and `*%`. Ea
 
 A normal readonly `Bytes` parameter exposes unsigned packed readings at a byte offset. For example, `Word(data.u32be[at])` reads four bytes in big-endian order. The other widths are 16, 24, 48 and 64 bits, each with `le` or `be` byte order. `Word(data[at])` reads one byte. Both the access and the conversion to the named domain are checked.
 
+<a id="ordinary-scalar-view-libraries"></a>
+**Ordinary scalar and view libraries.** These modules compose checked
+Source operations. They do not add Core instructions, native grants or
+implicit imports.
+
+- [std.be](../std/be.vive) and [std.le](../std/le.vive) read or write
+  unsigned 1-to-8-byte fields at offset zero of the selected view. Use a
+  call-local window to select an offset. `read(view input:Bytes,width:Width)`
+  returns `Result[Word,Error]`;
+  `write(edit output:Bytes,width:Width,value:Word)` returns
+  `Result[Width,Error]`. Each module's `Width`, `Word` and `Error` are
+  distinct nominals. A short view returns `Err(0)`; a writer checks length
+  before word fit, and returns `Err(1)` for a word that will not fit.
+  Both refusals leave bytes unchanged. Success writes exactly `width`
+  bytes in the named order, including zero padding. Invalid domain
+  input or window geometry faults rather than returning an error tag.
+  [Big-endian cases](../tests/stdlib/be/CONTRACT.md) |
+  [Little-endian cases](../tests/stdlib/le/CONTRACT.md)
+- [std.words](../std/words.vive) accepts an unsorted readonly `Words`
+  view. `total(view input:Words)` returns its checked unsigned sum;
+  overflow faults. `count(view input:Words,key:Value)` returns the
+  number of matches. Both yield zero on empty input.
+  `find(view input:Words,key:Value)` returns the first view-relative
+  `Found(Index)` or ordinary `Missing`, not a trap. It is distinct from
+  sorted [`std.search`](#s-library-044).
+  [Independent word-view cases](../tests/stdlib/words/CONTRACT.md)
+- [std.order](../std/order.vive) provides `min`, `max`, `same`, `less`
+  and `within` over one inferred numeric domain. It uses that domain's
+  comparison, including signed interpretation; it does not coerce
+  different nominals. `within` is inclusive at both endpoints and is
+  false for reversed bounds. These value functions add no comparator
+  callback or effect. [Order cases](../tests/stdlib/order/QUALIFIED.md)
+
 A value-returning procedure can use `return;` to take its ordinary failure exit. This exit produces no value. Pending owner duties follow the same cleanup obligations as other Surface failures. A full authored module uses its declared package or file entry contracts. A file-imported Core procedure can give its body in Surface and retain its physical frame and linker name. See [file-authored procedures](../../core/spec/SPEC.md#file-authored-procedures).
 
 Core typed-storage libraries can return both words of an unsigned 64-bit product. Surface multiplication continues to check its intermediate result in the declared bounded domain. [Core word arithmetic](../../core/spec/SPEC.md#vc-001)

@@ -47,6 +47,12 @@ existing borrowed `std.utf8` length, prefix and step outcomes. Invalid
 encoding is not a geometry or provider transport fault. No ABI or
 admission change.
 
+Editorial scalar/view clarification: `std.be` and `std.le` specify
+short-before-fit refusal and exact field extent; `std.words` distinguishes
+checked sum and first match from sorted search; `std.order` preserves the
+selected domain's comparison. These existing ordinary Source definitions
+add no Core or ABI interface.
+
 ## Draft 340 / contract 352 - provider-backed search queries
 
 S-LIBRARY-044 adds `std.search.lower`, `upper`, `find` and `bounds` over
