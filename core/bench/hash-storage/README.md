@@ -1,10 +1,10 @@
 # Hash-table capacity and clear
 
-A shared map reference reports the number of entries that fit before insertion grows the table. The map uses three quarters of its physical buckets. A shared set reference reports the dense key capacity, including slots reusable after removals. Clear disposes of all residents while retaining the backing. A set also resets its bucket heads, free list and high-water mark. It reuses its separate metadata allocation. A set that already has zero live keys skips the directory scan. The native allocator still supplies initial storage when the requested capacity is zero. [Map](../../std/owned_hash_map.vive) · [Set](../../std/owned_hash_set.vive) · [Sparse cleanup](../../std/sparse_clear.vive)
+A shared map reference reports the number of entries that fit before insertion grows the table. The map uses three quarters of its physical buckets. A shared set reference reports the dense key capacity, including slots reusable after removals. Clear disposes of all residents while retaining the backing. A set also resets its bucket heads, free list and high-water mark. It reuses its separate metadata allocation. A set that already has zero live keys skips the directory scan. [Map](../../std/owned_hash_map.vive) · [Set](../../std/owned_hash_set.vive) · [Sparse cleanup](../../std/sparse_clear.vive)
 
-Default construction and shrinking an empty table to fit leave zero capacity.
-The first insertion allocates one bucket store for a map or two stores for a
-set. If either allocation refuses, the caller recovers its original owners and
+A zero-reserve construction leaves capacity zero without calling the
+allocator. Shrinking an empty table to fit also leaves zero capacity. The
+first insertion allocates one bucket store for a map or two stores for a set. If either allocation refuses, the caller recovers its original owners and
 can retry. The address checks in `owners.py` cover direct map insertion, a vacant
 map entry, set insertion and replacement. The packed lookup checks also exercise
 misses and removals against a table with no directory.
