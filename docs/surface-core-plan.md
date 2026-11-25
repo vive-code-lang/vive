@@ -129,17 +129,27 @@ close the implementation or application plan. Keep each gate explicit:
 | Programme acceptance | [#25](https://github.com/vive-code-lang/vive/issues/25) requires the joint DefraDB oracle and run; [#76](https://github.com/vive-code-lang/vive/issues/76) requires registered metering, held-out tasks and both measured cost gates. Neither can be closed by a spec conformance report. |
 
 The D341/C353 paired check passed through `5097d87c5a`. The source lock
-still names `0301ce5e0b`. Compare those revisions with
-`git diff --name-status 0301ce5e0b 5097d87c5a -- core`: 31 changed paths
-are in the existing lock. Review them in groups rather than treating the
-passing reader as approval:
+still names `0301ce5e0b`. Intersect `git diff --name-only 0301ce5e0b
+725f6afbb` with the existing lock: 35 locked paths changed, 31 under
+`core/` and four under `surface/`. Review them in groups rather than treating
+the passing reader as approval:
 
 | Scope | Locked paths | Boundary and evidence to review |
 | --- | ---: | --- |
 | Core compiler and IEEE runtime | 10 | Closed nonfaulting calls must not acquire a fault-case loan requirement (VC-002/005). Review guarded loop and record transformations separately from native layout, strict square root, floating flags and host admission (VC-013). Use the maintained requirement, ordered-loop and IEEE checks. |
 | Surface compiler | 13 | Review exact anchored authority and parent identity (VC-005), one-root task capture (VC-008), and provider leaf composition (VC-012). The binder and deque `.value` probes for [#517](https://github.com/vive-code-lang/vive/issues/517) passed using Lean bytecode; the executable-backed component suites are still due. |
 | Standard libraries and their reference | 5 | Review deque drain/consume, map destruction and vector resize/dedup against the actual selected provider declarations. A shared carrier does not merge nominal ownership or finalizers. Keep the producing fixture revisions. |
-| Executable fixture sources | 3 | Keep independent expectations for object storage and typed lanes distinct from the implementations they exercise. |
+| Executable fixture sources | 3 | Review object storage and typed lanes against their independent expectations, including the unlocked files below. Distinguish behavior-preservation runs from proof that a native optimization was selected. |
+| Surface facade and client | 4 | Check `surface/std/{deque,hashmap,vector}.vive` and `surface/tests/stdlib/hashmap-remove-entry/application.vive` against exact provider custody, exits and the producing fixture revision. |
+
+The object-storage expectations live in `core/tests/integration/objects/`
+(`check.py` and `client.c`); the floating environment and `errno` expectations
+also use `core/tests/integration/typed_lanes/float_state.c`. These are required
+review material even though they are not in this lock. On refresh, record
+whether the inventory covers interface examples only or also includes their
+oracle files. A passing typed-lane check exercises both byte lanes and the
+VC-013 floating environment; report the actual C compiler, since only the
+Clang treatment can exercise the strict builtin path.
 
 The four new Core source files are separate from that intersection:
 `Optimize/Loops/Arithmetic.lean`, `Optimize/Loops/FieldRanges.lean`,
