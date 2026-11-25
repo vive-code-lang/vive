@@ -31,6 +31,11 @@ recovers the original capacity, nonempty finish returns the drain, and
 destructive finalizers free the backing. The private pair replay does
 not expose `drain_next` or `into_next` in public `std.hashmap`.
 
+Editorial VC-007 clarification: both references describe the existing
+`std.hashset` facade, including dense capacity, exact word-set outcomes,
+the discarded physical insert-refusal slot, and the two backing
+allocations. Generic Core set operations remain a separate interface.
+
 ## Draft 340 / contract 352 - provider-backed search queries
 
 S-LIBRARY-044 adds `std.search.lower`, `upper`, `find` and `bounds` over

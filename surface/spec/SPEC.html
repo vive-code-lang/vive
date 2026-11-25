@@ -1995,6 +1995,73 @@ cursor across calls.
 <p>An iterator that lends residents keeps its collection borrowed. A yielded reference retains its declared backing independently of the cursor. A consuming iterator transfers ownership of each extracted entry and remains responsible for the rest. <a href="../../core/std/borrowed-iteration.md">Borrowed iteration</a> · <a href="../../core/std/owned-collections.md">Owning collections</a> · <a href="../../core/std/map.md">Generic maps</a> · <a href="../../core/std/linked-list.md">Linked lists</a> · <a href="../../core/std/btree.md">B-trees</a></p>
 <p><code>interface</code> declares callable contracts; <code>impl</code> supplies one coherent implementation for an interface/type pair. There is no implicit global instance search, user-defined operator overloading, higher-kinded inference or polymorphic recursion in S0. A backend may share compatible bodies or specialize within a budget; it must preserve all ownership and semantic contracts.</p>
 <p>Interface calls use a qualified interface member and infer the coherent implementation from the closed argument/type context. Implementations preserve parameter modes, effects and outcomes. S0 has named functions and structured spawned bodies. The closure forms in VC-012 are supported. User macros, generators and reflective evaluation are outside this candidate grammar. They require explicit extensions rather than undocumented syntax.</p>
+<h4 id="word-hash-set-facade">Word hash-set facade</h4>
+<p>The <a href="../std/hashset.vive">std.hashset</a> Source module uses the explicitly
+supplied <a href="../../core/std/owned_hash_set.vive">checked word-set provider</a>.
+<code>Count</code>, <code>Key</code> and <code>Value</code> are distinct full-word domains; <code>Found</code> and
+<code>Inserted</code> each contain 0 and 1. <code>Done</code>, <code>Empty</code> and <code>Refused</code> are distinct
+zero singleton domains. <code>Set</code> is an opaque owner with <code>release</code> as its
+finalizer.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
+<thead>
+<tr>
+<th>Public operation</th>
+<th>Ordinary result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>init(reserve:Count)</code></td>
+<td><code>Result[Set,Refused]</code>; create a set only on success.</td>
+</tr>
+<tr>
+<td><code>len(view set:Set)</code></td>
+<td><code>Result[Count,Refused]</code>; report the number of resident keys.</td>
+</tr>
+<tr>
+<td><code>capacity(view set:Set)</code></td>
+<td><code>Result[Count,Refused]</code>; report usable dense slots, not map load capacity.</td>
+</tr>
+<tr>
+<td><code>contains(edit set:Set,query:Key)</code></td>
+<td><code>Result[Found,Refused]</code>; return 1 for a present key and 0 for an absent key.</td>
+</tr>
+<tr>
+<td><code>insert(edit set:Set,item:Key)</code></td>
+<td><code>Result[Inserted,Refused]</code>; return 1 for a new key or 0 for a duplicate, without replacing the resident.</td>
+</tr>
+<tr>
+<td><code>remove(edit set:Set,query:Key)</code></td>
+<td><code>Result[Empty,Refused]</code>; discard a matching resident and return <code>Ok(Empty(0))</code>, or refuse an absent key.</td>
+</tr>
+<tr>
+<td><code>take_item(edit set:Set,query:Key)</code></td>
+<td><code>Result[Value,Refused]</code>; remove and return the stored word, or refuse an absent key.</td>
+</tr>
+<tr>
+<td><code>clear(edit set:Set)</code></td>
+<td><code>Result[Done,Refused]</code>; remove all residents and retain storage for reuse.</td>
+</tr>
+<tr>
+<td><code>reserve(edit set:Set,additional:Count)</code></td>
+<td><code>Result[Done,Refused]</code>; reserve room for live length plus the additional count, or leave the set intact on refusal.</td>
+</tr>
+<tr>
+<td><code>release(take set:Set)</code></td>
+<td><code>Result[Done,Done]</code>; consume the set and release its backing.</td>
+</tr>
+</tbody>
+</table></div>
+<p>All edit calls retain the set on both ordinary exits. A refused insert
+does not publish the private Core item slot; the Source error payload is
+<code>Refused(0)</code> and the caller's key value is a reusable scalar. Clearing or
+removing residents does not shrink the dense storage. The word facade
+does not export the generic Core cursor, filter or set algebra.</p>
+<p>The <a href="../tests/stdlib/hashset/QUALIFIED.md">independent histories</a> cover
+membership, removal, clearing, reuse and growth. The
+<a href="../tests/stdlib/HASH-NATIVE.md#results">Linux replay</a> separately observes
+both backing allocations and denials during initialization, reservation
+and insertion growth. It does not observe every representable capacity.</p>
 </section><section class="chapter"><h2 id="tasks-observations-and-results">Tasks, observations and results</h2>
 <p><a id="vc-008"></a></p>
 <h3 id="vc-008-scopes-own-child-work"><a class="rule-id" href="#vc-008">VC-008</a>Scopes own child work</h3>

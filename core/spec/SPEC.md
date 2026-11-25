@@ -478,6 +478,16 @@ A list can be cleared when its elements have implicit disposers. It releases ori
 
 The default owned hash map and hash set have capacity zero after a zero reservation. Construction makes no allocator call. The first insertion can allocate and can take its ordinary refusal exit. Shrinking an empty collection to zero releases its backing. [Empty map and set](examples/empty-hash-capacity.vive)
 
+The [Source word hash-set facade](../../surface/spec/SPEC.md#word-hash-set-facade)
+binds the `HashSet<word>` provider. Dense cells store residents; separate
+directory/link storage supports lookup. Capacity counts dense cells.
+With ordinary refusal from `set_insert`, the Core frame returns the
+uninserted candidate in its input slot. The Source adapter passes a
+scalar snapshot into that slot and publishes only the singleton refusal;
+it does not expose a generic ownership transfer. Removal unlinks a
+resident without shrinking. Clearing retains both backing allocations
+and dropping the set releases them.
+
 A shared ordered map or set iterator reports its exact remaining length across reads from either end. A checked clone copies its position while both iterators borrow the same tree. Returned keys and pairs stay live after either iterator closes while the tree view remains live. A refused clone leaves its original position usable. [Bounded set clone](examples/ordered-iterator-clone.vive)
 
 An ordered map can lend separate key and value iterators. A client can read either end, retrieve the exact remaining length, and try to clone its position. Each item borrows the original map, independently of either cursor. Opening or cloning a nonempty traversal can refuse path storage. [Retained owning value](examples/projected-owned-value.vive)

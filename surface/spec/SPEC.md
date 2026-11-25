@@ -2345,6 +2345,40 @@ An iterator that lends residents keeps its collection borrowed. A yielded refere
 
 Interface calls use a qualified interface member and infer the coherent implementation from the closed argument/type context. Implementations preserve parameter modes, effects and outcomes. S0 has named functions and structured spawned bodies. The closure forms in VC-012 are supported. User macros, generators and reflective evaluation are outside this candidate grammar. They require explicit extensions rather than undocumented syntax.
 
+#### Word hash-set facade
+
+The [std.hashset](../std/hashset.vive) Source module uses the explicitly
+supplied [checked word-set provider](../../core/std/owned_hash_set.vive).
+`Count`, `Key` and `Value` are distinct full-word domains; `Found` and
+`Inserted` each contain 0 and 1. `Done`, `Empty` and `Refused` are distinct
+zero singleton domains. `Set` is an opaque owner with `release` as its
+finalizer.
+
+| Public operation | Ordinary result |
+| --- | --- |
+| `init(reserve:Count)` | `Result[Set,Refused]`; create a set only on success. |
+| `len(view set:Set)` | `Result[Count,Refused]`; report the number of resident keys. |
+| `capacity(view set:Set)` | `Result[Count,Refused]`; report usable dense slots, not map load capacity. |
+| `contains(edit set:Set,query:Key)` | `Result[Found,Refused]`; return 1 for a present key and 0 for an absent key. |
+| `insert(edit set:Set,item:Key)` | `Result[Inserted,Refused]`; return 1 for a new key or 0 for a duplicate, without replacing the resident. |
+| `remove(edit set:Set,query:Key)` | `Result[Empty,Refused]`; discard a matching resident and return `Ok(Empty(0))`, or refuse an absent key. |
+| `take_item(edit set:Set,query:Key)` | `Result[Value,Refused]`; remove and return the stored word, or refuse an absent key. |
+| `clear(edit set:Set)` | `Result[Done,Refused]`; remove all residents and retain storage for reuse. |
+| `reserve(edit set:Set,additional:Count)` | `Result[Done,Refused]`; reserve room for live length plus the additional count, or leave the set intact on refusal. |
+| `release(take set:Set)` | `Result[Done,Done]`; consume the set and release its backing. |
+
+All edit calls retain the set on both ordinary exits. A refused insert
+does not publish the private Core item slot; the Source error payload is
+`Refused(0)` and the caller's key value is a reusable scalar. Clearing or
+removing residents does not shrink the dense storage. The word facade
+does not export the generic Core cursor, filter or set algebra.
+
+The [independent histories](../tests/stdlib/hashset/QUALIFIED.md) cover
+membership, removal, clearing, reuse and growth. The
+[Linux replay](../tests/stdlib/HASH-NATIVE.md#results) separately observes
+both backing allocations and denials during initialization, reservation
+and insertion growth. It does not observe every representable capacity.
+
 ## Tasks, observations and results
 
 <a id="vc-008"></a>
