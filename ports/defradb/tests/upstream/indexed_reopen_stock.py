@@ -28,6 +28,8 @@ def sha256(path):
 
 
 def execution_fetches(response):
+    if not isinstance(response, dict) or response.get('errors'):
+        return None
     try:
         explain = response['data']['explain']
         operation, = explain['operationNode']

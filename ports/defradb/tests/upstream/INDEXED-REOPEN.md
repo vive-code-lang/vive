@@ -8,7 +8,7 @@ and both reopens. Each engine supplies its own literal IDs for the receipt.
 | Stage | Expected observation | Existing Rust cross-open fixture |
 | --- | --- | --- |
 | First start | Create `Entries { seq: Int, label: String }` and insert `(1, "before")`. Lookup finds `original` before any index exists. | Creates the collection and document. Add the pre-index lookup and plan capture to the stock comparison. |
-| Create `by_label` | The same lookup finds `original` and uses the index. | Checks positive `scanNode.indexFetches`. Capture the selected index identity as well as the counter. |
+| Create `by_label` | The same lookup finds `original` and uses the index. | Checks positive `scanNode.indexFetches`. Capture the index catalog and counter separately. |
 | First shutdown | One active posting for `before -> original`. | Observes a rendered Regolith key. The collection ID 240 and its key bytes belong to this storage-format fixture. |
 | First reopen | Read back `original`, update its label to `after`, then create `(2, "other")` with a distinct ID. | Checks the indexed read and full mutation rows. |
 | Second shutdown | Active postings are `after -> original` and `other -> inserted`. The old posting is inactive. | Compares the rendered key set before and after the update. A stock engine observer can report a removed key, inactive version or tombstone according to that engine's storage contract. |
@@ -47,8 +47,11 @@ optional worker-count flag, pass `--rust-workers COUNT`. The runner records
 the binary digest, raw JSON
 responses, CLI outputs and server exits in `report.json`, with separate
 server logs for each lifetime. Source identity is declared by the caller.
-The planner counter supports the observation of indexed work. In a fresh
-collection, the index list identifies `by_label` as the only available index.
+The planner counter supports the observation of indexed work only when the
+GraphQL envelope has no errors and the explain reports execution success.
+In a fresh collection, the index list identifies `by_label` as the sole
+candidate. That catalog observation is not a selected-index field from the
+execution plan.
 
 An engine-specific `--posting-observer PROGRAM` receives the binary and
 store paths after each of the first two clean shutdowns. It must observe the

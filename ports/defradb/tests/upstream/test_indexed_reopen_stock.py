@@ -15,6 +15,9 @@ class IndexedReopenEvidence(unittest.TestCase):
         scan['indexFetches'] = True
         self.assertIsNone(execution_fetches(response))
         scan['indexFetches'] = 1
+        response['errors'] = [{'message': 'partial EXPLAIN response'}]
+        self.assertIsNone(execution_fetches(response))
+        del response['errors']
         explain['executionSuccess'] = False
         self.assertIsNone(execution_fetches(response))
         self.assertIsNone(execution_fetches({'data': None}))
