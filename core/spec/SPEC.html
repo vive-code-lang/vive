@@ -1370,6 +1370,15 @@ trusted transport/admission boundary, not a theorem about arbitrary wire input.
 The <a href="../../surface/tests/stdlib/hashmap/QUALIFIED.md">subset cohort</a> keeps its five independent cases and original
 loss/refusal baselines separate. No Core machine/library/ABI change, lookup,
 resident-payload readback, general key family or performance/native proof follows.</p>
+<p>The <a href="../../surface/spec/SPEC.html#owning-word-map-resource-operations">owning word-map facade</a>
+binds <code>map_drain</code> and <code>map_into_iter</code> at <code>word,word</code>. <code>HashMapDrain</code> wraps
+the consuming <code>HashMapIntoIter</code>, which holds the original bucket storage
+and scan position. <code>map_drain_finish_empty</code> reconstructs an empty map
+without reallocating; if entries remain it returns the drain intact.
+<code>map_drain_discard</code> settles the entries and drops the reconstructed map;
+<code>map_into_discard</code> settles the entries and releases the empty backing.
+Core's pair-producing operations do not become public <code>std.hashmap</code>
+members through these bindings.</p>
 <p>Surface <a href="../../surface/spec/SPEC.html#s-library-031">S-LIBRARY-031</a> binds concrete
 vector_replace_word through ordinary std.vector.replace. The new Core library
 helper copies its scalar index/item into locals, uses existing checked buffer

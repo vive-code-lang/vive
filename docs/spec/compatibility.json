@@ -13386,6 +13386,15 @@
         "independent_histories": 5
       }
     },
+    "word_map_owning_traversal": {
+      "rule": "S-LIBRARY-032",
+      "status": "qualified",
+      "library": "surface/std/hashmap.vive",
+      "core_library": "core/std/owned_hash_map.vive",
+      "native_replay": "surface/tests/stdlib/HASH-NATIVE.md",
+      "private_pair_replay": "surface/tests/stdlib/hashmap-pair/QUALIFIED.md",
+      "scope": "Seven public whole-map owner operations. Empty drain finish recovers capacity; nonempty refusal returns the drain. Destructive finalizers release the backing. Pair steps are qualified privately but not public word-map operations."
+    },
     "deque_reserve": {
       "rule": "S-LIBRARY-038",
       "status": "qualified",

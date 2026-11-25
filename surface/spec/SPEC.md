@@ -3225,6 +3225,38 @@ iteration, generic keys, escaping references, full-range allocation and
 performance/size/token/native-proof claims remain outside this subset. The Core
 machine, standard library and ABI are unchanged.
 
+#### Owning word-map resource operations
+
+`std.hashmap.drain` and `std.hashmap.into_iter` take the whole map, not an
+index range. Both preserve its backing in the new owner without allocating.
+Their declared `Err` payload would return the map; the concrete constructors
+have no reachable ordinary refusal. The caller must settle the returned
+owner even if it never reads from it.
+
+| Public operation | Ordinary result |
+| --- | --- |
+| `drain(take map:Map)` | `Result[Drain,Map]`; transfer the map into a drain. |
+| `drain_len(view drain:Drain)` | `Result[Count,Refused]`; read the remaining entry count. |
+| `drain_finish_empty(take drain:Drain)` | `Result[Map,Drain]`; recover an empty map with the same capacity, or return the unchanged nonempty drain. |
+| `release_drain(take drain:Drain)` | `Result[Done,Done]`; consume the drain, dispose of its entries and release the backing. |
+| `into_iter(take map:Map)` | `Result[MapInto,Map]`; transfer the map into a consuming iterator. |
+| `into_len(edit iter:MapInto)` | `Result[Count,Refused]`; read the remaining entry count without advancing. |
+| `release_into(take iter:MapInto)` | `Result[Done,Done]`; consume the iterator, dispose of its entries and release the backing. |
+
+The public word facade exposes neither `drain_next` nor `into_next`.
+Without pair-yield access, a caller using only this facade must empty the
+map before acquisition to recover it through `drain_finish_empty`.
+`release_drain` and `release_into` are destructive finalizers, not routes
+back to a map.
+
+The [public allocator replay](../tests/stdlib/HASH-NATIVE.md#results)
+checks both resource families with the original word backing. The
+[private pair replay](../tests/stdlib/hashmap-pair/QUALIFIED.md)
+observes stored keys and values through isolated defining-module bindings;
+it does not add either operation to the public API. The separate
+[typed `std.map`](../../core/std/map.md) provides typed pair operations
+under its own checked contracts.
+
 <a id="s-library-031"></a>
 **S-LIBRARY-031 - Concrete word-vector replacement.** The ordinary std.vector
 module adds `replace(edit vec:Vector,index:Count,item:Value)->Result[Value,Empty]

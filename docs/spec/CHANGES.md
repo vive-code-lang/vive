@@ -25,6 +25,12 @@ range drain can return ordered survivors, and both destructive finalizers
 settle unread residents and free the backing. The paired readers link the
 distinct range-drain and consuming-iterator replays.
 
+Editorial S-LIBRARY-032 clarification: the existing word-map drain and
+consuming-iterator bindings transfer the whole map. Empty drain finish
+recovers the original capacity, nonempty finish returns the drain, and
+destructive finalizers free the backing. The private pair replay does
+not expose `drain_next` or `into_next` in public `std.hashmap`.
+
 ## Draft 340 / contract 352 - provider-backed search queries
 
 S-LIBRARY-044 adds `std.search.lower`, `upper`, `find` and `bounds` over

@@ -1638,6 +1638,16 @@ The [subset cohort](../../surface/tests/stdlib/hashmap/QUALIFIED.md) keeps its f
 loss/refusal baselines separate. No Core machine/library/ABI change, lookup,
 resident-payload readback, general key family or performance/native proof follows.
 
+The [owning word-map facade](../../surface/spec/SPEC.md#owning-word-map-resource-operations)
+binds `map_drain` and `map_into_iter` at `word,word`. `HashMapDrain` wraps
+the consuming `HashMapIntoIter`, which holds the original bucket storage
+and scan position. `map_drain_finish_empty` reconstructs an empty map
+without reallocating; if entries remain it returns the drain intact.
+`map_drain_discard` settles the entries and drops the reconstructed map;
+`map_into_discard` settles the entries and releases the empty backing.
+Core's pair-producing operations do not become public `std.hashmap`
+members through these bindings.
+
 Surface [S-LIBRARY-031](../../surface/spec/SPEC.md#s-library-031) binds concrete
 vector_replace_word through ordinary std.vector.replace. The new Core library
 helper copies its scalar index/item into locals, uses existing checked buffer

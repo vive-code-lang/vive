@@ -2763,6 +2763,62 @@ lookup it does not observe the resident payload after a duplicate; collision,
 iteration, generic keys, escaping references, full-range allocation and
 performance/size/token/native-proof claims remain outside this subset. The Core
 machine, standard library and ABI are unchanged.</p>
+<h4 id="owning-word-map-resource-operations">Owning word-map resource operations</h4>
+<p><code>std.hashmap.drain</code> and <code>std.hashmap.into_iter</code> take the whole map, not an
+index range. Both preserve its backing in the new owner without allocating.
+Their declared <code>Err</code> payload would return the map; the concrete constructors
+have no reachable ordinary refusal. The caller must settle the returned
+owner even if it never reads from it.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
+<thead>
+<tr>
+<th>Public operation</th>
+<th>Ordinary result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>drain(take map:Map)</code></td>
+<td><code>Result[Drain,Map]</code>; transfer the map into a drain.</td>
+</tr>
+<tr>
+<td><code>drain_len(view drain:Drain)</code></td>
+<td><code>Result[Count,Refused]</code>; read the remaining entry count.</td>
+</tr>
+<tr>
+<td><code>drain_finish_empty(take drain:Drain)</code></td>
+<td><code>Result[Map,Drain]</code>; recover an empty map with the same capacity, or return the unchanged nonempty drain.</td>
+</tr>
+<tr>
+<td><code>release_drain(take drain:Drain)</code></td>
+<td><code>Result[Done,Done]</code>; consume the drain, dispose of its entries and release the backing.</td>
+</tr>
+<tr>
+<td><code>into_iter(take map:Map)</code></td>
+<td><code>Result[MapInto,Map]</code>; transfer the map into a consuming iterator.</td>
+</tr>
+<tr>
+<td><code>into_len(edit iter:MapInto)</code></td>
+<td><code>Result[Count,Refused]</code>; read the remaining entry count without advancing.</td>
+</tr>
+<tr>
+<td><code>release_into(take iter:MapInto)</code></td>
+<td><code>Result[Done,Done]</code>; consume the iterator, dispose of its entries and release the backing.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The public word facade exposes neither <code>drain_next</code> nor <code>into_next</code>.
+Without pair-yield access, a caller using only this facade must empty the
+map before acquisition to recover it through <code>drain_finish_empty</code>.
+<code>release_drain</code> and <code>release_into</code> are destructive finalizers, not routes
+back to a map.</p>
+<p>The <a href="../tests/stdlib/HASH-NATIVE.md#results">public allocator replay</a>
+checks both resource families with the original word backing. The
+<a href="../tests/stdlib/hashmap-pair/QUALIFIED.md">private pair replay</a>
+observes stored keys and values through isolated defining-module bindings;
+it does not add either operation to the public API. The separate
+<a href="../../core/std/map.md">typed <code>std.map</code></a> provides typed pair operations
+under its own checked contracts.</p>
 <p><a id="s-library-031"></a>
 <strong>S-LIBRARY-031 - Concrete word-vector replacement.</strong> The ordinary std.vector
 module adds <code>replace(edit vec:Vector,index:Count,item:Value)-&gt;Result[Value,Empty]
