@@ -100,10 +100,12 @@ Provider-backed search queries (S-LIBRARY-044) are qualified at Source `9d75688d
 - **Public traversal** needs Jeff/Core review of the ordinary admission point
   for a writable Plan and a matching compiler build. The bridge and serial
   replay have distinct evidence. See [the Core interface guide](surface/CORE_INTERFACE.md#other-recoveredcurrent-integration-slices).
-- **Direct Core comparator** for disjoint byte workers has saved historical
-  scratch and a local replay receipt. Review it with matching tools before
-  publishing current-source qualification. The private pointer locates the
-  source, oracle and report.
+- **Direct Core comparator** for disjoint byte workers: retained generated C
+  reproduced 32 native rows at O0/O2, including four real Linux `EAGAIN` launch
+  refusals with no worker starts. The 14 saved Reference rows matched the
+  pinned oracle; Reference was not rerun. This checks the historical export,
+  not current compilation. The private checkpoint locates the original inputs
+  and receipt. Obtain the matched-tool raw report before current qualification.
 
 ## 7. First action and roadmap
 
