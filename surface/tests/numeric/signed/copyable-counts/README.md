@@ -21,3 +21,9 @@ bytes. Detached full component suite passes2,004methods330.530s exit0; the earli
 421interrupted attempt remains incomplete and separate. [Verified95-member retention](../../../../../docs/research/results/copyable-counts-linux.json)
 preserves the native pass, stable component pass and interrupted prior attempt separately.
 No Core/source/ABI/default or authority change, native theorem or cost gain follows.
+
+The maintained receiver pins the standalone C observer and guards the current
+Surface compiler, Reference inputs and local Lean native artifacts. A replay of
+retained generated C matched all 64 native observations at O0/O2 across both
+emitters and rejected the retained record-update mutation. That check did not
+rerun current Surface, Core or Reference; live replay needs a matching Lean build.

@@ -12,7 +12,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[4]
 CORE = ROOT / 'core'
 STACK = ROOT / 'surface/tests/resources/stack-four/check.py'
-RECORD = ROOT / 'surface/tests/records/native/check.py'
+OBSERVER = ROOT / 'surface/tests/records/native/observer.py'
+REFERENCE = ROOT / 'surface/tests/results/Reference.lean'
 
 
 def require(value, message):
@@ -42,12 +43,15 @@ def main():
     require(cc is not None and args.lake.is_absolute(), 'require compiler and absolute pinned Lake')
     cc = str(Path(cc).absolute())
     pins = [('3ff1552e8', HERE / n) for n in ('source.vive', 'CASES.json', 'CONTRACT.md', 'NEGATIVES.json')]
-    pins += [('948344a7d', RECORD), ('3bb5b8990', STACK)]
+    pins += [('557d232630', OBSERVER), ('ea5b0d87a', STACK), ('624058c81', REFERENCE)]
     for revision, path in pins:
         require(path.read_bytes() == subprocess.check_output(['git', 'show', f'{revision}:{path.relative_to(ROOT)}'], cwd=ROOT), f'frozen input differs: {path}')
-    helper, reuse = load('signed_guard_helpers', STACK), load('signed_c_helpers', RECORD)
+    helper, reuse = load('signed_guard_helpers', STACK), load('signed_c_helpers', OBSERVER)
     identity, guarded_identity, stat_identity, word = helper.identity, helper.guarded_identity, helper.stat_identity, reuse.word
-    roots, modules, sdk = helper.lean_project_closure()
+    roots, modules, sdk = helper.lean_project_closure(reader=REFERENCE, core=CORE)
+    native_dependencies = helper.lean_native_dependencies(modules, core=CORE)
+    native_artifacts = {str(p.relative_to(ROOT)): guarded_identity(p)
+                        for p in native_dependencies if '.lake' in p.relative_to(CORE).parts}
     packet = json.loads((HERE / 'CASES.json').read_text()); cases = packet['cases']
     refusals = json.loads((HERE / 'NEGATIVES.json').read_text())['cases']
     require(len(cases) == 8 and len(packet['entry_layouts']) == 4 and len(refusals) == 3, 'frozen packet counts changed')
@@ -60,19 +64,20 @@ def main():
     plans = {e: dict(inputs=layout['input_words'], outputs=layout['result_words'], output_formals=['v'+str(i) for i in range(layout['result_words'])]) for e, layout in packet['entry_layouts'].items()}
     guarded = [ROOT / p for p in git('ls-files', 'surface/compiler', 'surface/tools').splitlines() if Path(p).suffix in ('.py', '.lean')]
     guarded += [p for _, p in pins] + [v['source'] for v in modules.values()] + list((CORE / 'runtime').glob('*.h'))
-    guarded += [Path(__file__), helper.REFERENCE, CORE / 'lean-toolchain', ROOT / 'surface/vive', ROOT / 'LICENSE', ROOT / 'NOTICE']
+    guarded += [p for p in native_dependencies if str(p.relative_to(ROOT)) not in native_artifacts]
+    guarded += [Path(__file__), CORE / 'lean-toolchain', ROOT / 'surface/vive', ROOT / 'LICENSE', ROOT / 'NOTICE']
     identities = {str(p.relative_to(ROOT)): guarded_identity(p) for p in sorted(set(guarded))}
     require(not git('status', '--porcelain', '--', *identities), 'guarded sources must be committed and clean')
     artifacts = {n: dict(path=str(v['artifact']), **guarded_identity(v['artifact'])) for n, v in modules.items()}
-    tools = {n: CORE / '.lake/build/bin' / n for n in ('vive', 'nativeC')}
+    tools = {n: CORE / '.lake/build/bin' / n for n in ('surfaceCompiler', 'vive', 'nativeC')}
     tools.update(cc=Path(cc), lake=args.lake, lean=args.lake.parent / 'lean', python=Path(sys.executable).resolve())
     if readelf: tools['readelf'] = Path(readelf)
     tool_ids = {n: dict(path=str(p), **guarded_identity(p)) for n, p in tools.items()}
     report = dict(status='running', revision=head, commands=[], inputs=identities, tools=tool_ids, api={}, reference=[], pointer=[], value=[], controls=[], products=[], retired_binaries=[],
         freezes=[dict(revision=r, path=str(p.relative_to(ROOT))) for r, p in pins],
         core_tool_build_provenance='UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation',
-        lean_import_closure=dict(roots=roots, modules={n: dict(source=str(v['source'].relative_to(ROOT)), imports=v['imports']) for n, v in modules.items()}, artifacts_before=artifacts, sdk_import_boundaries=sdk,
-            limits='Actual project source-header closure, not source/artifact consistency attestation. SDK separately version/tool-hash bounded; no automatic builds or cache bundling.'),
+        lean_import_closure=dict(roots=roots, modules={n: dict(source=str(v['source'].relative_to(ROOT)), imports=v['imports']) for n, v in modules.items()}, artifacts_before=artifacts, native_artifacts_before=native_artifacts, sdk_import_boundaries=sdk,
+            limits='Selected reader source-header imports and local native inputs; no artifact/source consistency attestation. SDK separately version/tool-hash bounded. No automatic builds or cache bundling.'),
         cohorts='8 new independent copyable-count histories; inline/shared and O0/O2 repeat frozen physical words. Three static actors/four refusal commands and one admitted record-update fault are separate. Old Source-only adoptions are metadata, not new native histories.',
         limits='Existing uint64 transport only, with interpretation determined by Source domain. Pointer prototypes are authored tests; value carriers include actual generated headers. Leaf domains retain signed/unsigned/Bool meaning; Source Err0 and padding zeros are distinct from outer native false. No compound CLI JSON, record-bearing native-outcome grant, ownership/provider/host/view authority, u32 endpoint ceiling, application C struct, call-count/order proof, native loop theorem, timing, size or whole-agent claim.')
     def save():
@@ -82,6 +87,7 @@ def main():
         require(all(stat_identity(ROOT / n) == v['stat'] for n, v in identities.items()), 'input stat changed')
         require(all(stat_identity(tools[n]) == v['stat'] for n, v in tool_ids.items()), 'tool stat changed')
         require(all(stat_identity(modules[n]['artifact']) == v['stat'] for n, v in artifacts.items()), 'Lean artifact stat changed')
+        require(all(stat_identity(ROOT / n) == v['stat'] for n, v in native_artifacts.items()), 'Lean native artifact stat changed')
     environment = dict(os.environ, PATH=str(args.lake.parent) + os.pathsep + os.environ.get('PATH', ''))
     def run(label, argv, expected=(0,)):
         guard(); argv = list(map(str, argv))
@@ -139,7 +145,7 @@ def main():
             for case in cases:
                 inputs = list(map(word, case['physical_inputs'])); expected = case['expected']
                 wanted = dict(inputs=inputs, ok=expected['status'] == 'ok', words=list(map(word, expected['physical_words'])), fault=None)
-                observed = json.loads(run('reference-' + calls + '-' + case['id'], [args.lake, 'env', 'lean', '--run', helper.REFERENCE, directory / (case['entry'] + '.vive'), 'copycount422_' + case['entry'], ','.join(map(str, inputs)) if inputs else '-']).stdout)
+                observed = json.loads(run('reference-' + calls + '-' + case['id'], [args.lake, 'env', 'lean', '--run', REFERENCE, directory / (case['entry'] + '.vive'), 'copycount422_' + case['entry'], ','.join(map(str, inputs)) if inputs else '-']).stdout)
                 require(exact(observed) == exact(wanted), 'Reference differs from frozen physical words/trap')
                 report['reference'].append(dict(calls=calls, id=case['id'], observed=observed, expected=wanted)); save()
             for form in ('pointer', 'value'):
@@ -178,7 +184,7 @@ def main():
         header = products / 'pointer-contract.h'; header.write_text(reuse.pointer_header(selected).replace('vive_r411_', 'vive_cc422p_')); binary = out / 'wrong-update.bin'
         run('mutation-cc', [cc, '-std=c11', '-O2', '-Werror=incompatible-pointer-types', '-Werror=implicit-function-declaration', '-I', CORE / 'runtime', '-include', header, products / 'vive_cc422p_records.c', caller, '-o', binary])
         result = run('mutation-consumer', [binary], (1,)); rows = [json.loads(line) for line in result.stdout.splitlines()]
-        observed = json.loads(run('mutation-reference', [args.lake, 'env', 'lean', '--run', helper.REFERENCE, core, 'copycount422_records', ','.join(map(str, case['flat_inputs']))]).stdout)
+        observed = json.loads(run('mutation-reference', [args.lake, 'env', 'lean', '--run', REFERENCE, core, 'copycount422_records', ','.join(map(str, case['flat_inputs']))]).stdout)
         wanted = list(map(word, case['expected']['pointer_root']['words']))
         require(len(rows) == 1 and rows[0]['ok'] and rows[0]['words'] != wanted and observed['ok'] and observed['words'] != wanted, 'unchanged oracle failed to expose admitted record-update fault')
         report['controls'].append(dict(id='admitted-record-update-sign-fault', source=identity(mutated), unchanged_api=True, unchanged_oracle=case, native=rows, native_assertion_exit=result.returncode, reference=observed, binary=identity(binary), files={str(p.relative_to(out)): identity(p) for p in products.iterdir()})); save()
@@ -191,6 +197,9 @@ def main():
         try:
             final_inputs = {n: guarded_identity(ROOT / n) for n in identities}; final_tools = {n: guarded_identity(p) for n, p in tools.items()}; final_lean = {n: guarded_identity(v['artifact']) for n, v in modules.items()}
             report['final_inputs'] = final_inputs; report['final_tools'] = final_tools; report['lean_import_closure']['artifacts_after'] = final_lean
+            final_native = {n: guarded_identity(ROOT / n) for n in native_artifacts}
+            report['lean_import_closure']['native_artifacts_after'] = final_native
+            require(final_native == native_artifacts, 'Lean native artifact bytes/stat changed')
             require(final_inputs == identities, 'input bytes/stat changed')
             require(all(v == {k: w for k, w in tool_ids[n].items() if k != 'path'} for n, v in final_tools.items()), 'tool bytes/stat changed')
             require(all(v == {k: w for k, w in artifacts[n].items() if k != 'path'} for n, v in final_lean.items()), 'Lean artifact bytes/stat changed')
