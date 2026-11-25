@@ -2580,10 +2580,11 @@ operation. Its guards execute before launch; a setup trap MUST NOT become launch
 Err0 even when the host is armed to refuse a thread. The final scalar values
 are snapshotted at the existing dispatch boundary. The observation has no copied word representation.
 
-The normal readonly-byte profile MAY share its one exact incoming `view Bytes`
-root between both computations. Its original binding MUST itself have readonly
-Bytes type and explicit view access; converting an edit actual to a readonly
-formal MUST NOT grant task authority. Source reader helpers, setup and joined
+The normal readonly-byte profile MAY supply one exact incoming `view Bytes`
+root to either worker or share it between both. Every readonly capture must
+name that same formal. Its original binding MUST have readonly Bytes type
+and explicit view access; converting an edit actual to a readonly formal
+MUST NOT grant task authority. Source reader helpers, setup and joined
 tail MAY use explicit-domain length/indexed-byte projections. Typed byte reads
 retain existing bounds/domain guards. Pure transitive calls MUST remain closed
 Source bodies with the same exact access restrictions. No host capture, window task actual, stored/returned descriptor, edit root or
@@ -2592,9 +2593,11 @@ mutable-byte exception does not downgrade an edit root to readonly authority.
 The enclosing synchronous caller MUST keep backing valid and unmodified until
 join; this is the existing host lifetime obligation, not a new race theorem.
 
-The normal Words profile MAY similarly lend its same exact incoming readonly
-root to both computations, with explicit-domain word length/index projections.
-Both calls MUST name that root. Scalar guards retain their normal order; no
+When a task captures `Words`, each worker MUST capture the same exact
+incoming readonly Words formal once. A one-sided or repeated Words
+capture, a second readonly root, and mixing Bytes and Words are refused
+during Source checking. The workers MAY read explicit-domain word
+length and index projections. Scalar guards retain their normal order; no
 whole-array element-domain guard is inserted before launch. A full-width word
 narrows only when its selected read executes. Task windows, edits, stored views,
 multiple roots and mixed host/resource capabilities remain excluded.

@@ -64,6 +64,12 @@ Clang builtin when the checked plan excludes a domain error. The
 math-`errno` fallback and the host admission rules remain in force.
 Surface's existing floating-environment boundary is unchanged.
 
+Editorial S-TASK-001 / VC-008 clarification: the exact Bytes formal can
+serve either worker, but Words is captured once by each worker from the
+same incoming formal. Distinct roots and mixed Bytes/Words refuse during
+Source checking. The original qualification pins and the later
+exact-root replay remain separate. No task ABI or contract revision changes.
+
 ## Draft 340 / contract 352 - provider-backed search queries
 
 S-LIBRARY-044 adds `std.search.lower`, `upper`, `find` and `bounds` over

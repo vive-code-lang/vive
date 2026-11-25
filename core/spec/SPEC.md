@@ -1191,11 +1191,13 @@ At dispatch, a mobile value’s full custody belongs to its worker. Words, float
 
 A worker may borrow a live view parameter of the enclosing procedure until both workers join. This includes `span`, `bytes`, `mutbytes`, and a shared `ref<T>` or `slice<T>` when `T` is a Core scalar. For an incoming immutable `bytes` formal, a worker call may repeat the same name within one arm or across both arms. Each read gets its own logical capture of that incoming descriptor. An owned value or a writable `mutbytes` capture still needs an exclusive slot. [Shared read example](examples/worker-shared-bytes.vive) · [Rejected shared write](examples/worker-shared-write.vive) A word span is read-only. Two readers may overlap, including two word spans over one owner. Every mutable byte range must be disjoint from the other arm’s accesses. The host entry checks word spans in bytes when comparing their extents. The enclosing frame keeps the backing alive until the join. An ordinary call can check byte windows before dispatch or lend a mutable input to a read-only byte formal. It can also lend overlapping views of a local vector to a helper whose inputs remain live through the join. The checker keeps the backing borrowed and excludes direct local captures and typed views of resources. [Joined byte and word views](../bench/concurrency/joined-bytes/fill.vive) · [A vector slice and a reference to the same element](../bench/concurrency/joined-scalar-views/vector.vive)
 
-The bounded Surface S-TASK-001 connector also forwards one exact incoming readonly
-Bytes formal to both pure Source reader workers. It keeps separate scalar capture
-places and retains the descriptor on success/refusal edges until join. Surface
-also flattens each named known copyable record/outcome task capture into separate
-word snapshots per occurrence, retaining exact Source schema and tag/payload
+The bounded Surface S-TASK-001 connector forwards one exact incoming readonly
+Bytes formal to either worker or both. Multiple readonly capture occurrences
+must name that formal; it cannot be combined with a Words root. The connector
+keeps separate scalar capture places and retains the descriptor on both
+ordinary exits until join. Each named known copyable record/outcome task
+capture gets a separate word snapshot per occurrence, retaining exact
+Source schema and tag/payload
 checking before ordinary
 Core worker admission. Workers use private by-value copies; this introduces
 no public compound task ABI. Surface rejects an original edit binding even when an ordinary call could downgrade it
@@ -1212,7 +1214,8 @@ continuing paths retain the normal joined graph. Public spawn authority remains
 a whole-function bound rather than a promise that every execution launches.
 Existing Core branches, calls, exit contexts and entry guards are unchanged.
 
-The Words extension instead opens two distinct readonly child spans in an outer
+The Words extension admits one capture of the exact incoming Words formal
+in each worker. It opens two distinct readonly child spans in an outer
 frame and passes them by ordinary call into a separate parallel dispatcher.
 The dispatcher captures distinct incoming span formals; original local-span
 mobility and duplicate-actual rules remain unchanged. Its private normalized
@@ -1220,7 +1223,8 @@ status preserves all five outcomes; Source may read result values only for
 both-success. Both child loans settle before the Source continuation. This uses
 existing span.open/call/drop/parallel and word operations, without a Core source
 or ABI change. [Independent Core bridge](../../surface/tests/concurrency/word-frames/STATUS.md)
-· [Source candidate gate](../../surface/tests/concurrency/word-captures/README.md).
+| [Original Source Words gate](../../surface/tests/concurrency/word-captures/README.md)
+| [Later exact-root replay](../../surface/tests/concurrency/readonly-byte-workers/STATUS.md#readonly-root-admission-replay-2026-11-24).
 
 
 A generic worker helper can borrow incoming `ref<T>` and `slice<T>` parameters. Core infers that `T` must be a shared scalar element and propagates that requirement through ordinary calls, including mutually recursive calls. Every required shared-element binding that reaches the join must use a Core scalar. The join adds a scalar requirement only for an element parameter it uses. Moving an owned value and borrowing a view impose separate requirements. A mobile resource can move without qualifying as a shared scalar element. In the vector example, `T:key` supplies value equality. The join supplies the scalar requirement.
