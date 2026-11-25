@@ -13464,6 +13464,15 @@
       "cases": "surface/tests/stdlib/deque-iter/CASES.json",
       "scope": "Lexical word-deque iteration over the exact borrowed parent. Front and back share one logical interval and publish copied words. The matched Linux replay at f642ddc82 covers early close and restored parent access, not empty parents or invalid bounds."
     },
+    "deque_owning_traversal": {
+      "rule": "S-LIBRARY-030",
+      "status": "qualified",
+      "library": "surface/std/deque.vive",
+      "core_library": "core/std/deque_into_iter.vive",
+      "range_drain_evidence": "surface/tests/stdlib/deque-drain/QUALIFIED.md",
+      "consuming_iterator_evidence": "surface/tests/stdlib/deque-into/NATIVE.md",
+      "scope": "Separate word-deque ownership paths. Range drain can return the original deque on refused acquisition or ordered survivors on exhausted finish; a nonempty finish returns the drain. Consuming iterator owns the whole ring. Each destructive finalizer disposes of its backing."
+    },
     "bytes_comparison": {
       "rule": "S-LIBRARY-042",
       "status": "qualified",

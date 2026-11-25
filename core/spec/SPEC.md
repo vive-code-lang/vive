@@ -1689,6 +1689,18 @@ same `deq`. The Source adapter copies the word and closes the element borrow
 before publishing a result. The lexical cursor closes separately at arm
 exit. The owning iterators do not use this borrowed carrier.
 
+The [owning word-deque facade](../../surface/spec/SPEC.md#owning-word-deque-traversal)
+uses `DequeDrain<word>` and `DequeIntoIter<word>`, not the anchored position.
+`deque_drain` packs the original backing and two range cursors. Its
+bound refusal returns the same deque. `deque_drain_finish_empty` checks
+cursor equality before moving survivors and repacking the original
+backing; a nonempty refusal returns the same drain. `deque_drain_discard`
+settles unread words and disposes of the reconstructed deque. The
+`deque_into_iter` provider packs the entire deque; its steps remove
+residents through the existing deque pops. `deque_into_discard` disposes
+of the remainder and releases the allocation. These word bindings do
+not give Surface the separate generic Core settlement operations.
+
 Surface [S-LIBRARY-029](../../surface/spec/SPEC.md#s-library-029) extends the
 single-resource immutable adapter to existing ordinary opaque Core named carriers
 with exact all-word arguments/arity, no host ownership, construction, anchor or

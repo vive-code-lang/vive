@@ -19,6 +19,12 @@ requirement and lexical close. The original deque module packet and the
 later Reference and native iterator replays retain separate scopes. No
 operation, admission rule or native interface changes.
 
+The same S-LIBRARY-030 clarification records the already exposed owning
+deque families separately: refusal returns the declared owner, exhausted
+range drain can return ordered survivors, and both destructive finalizers
+settle unread residents and free the backing. The paired readers link the
+distinct range-drain and consuming-iterator replays.
+
 ## Draft 340 / contract 352 - provider-backed search queries
 
 S-LIBRARY-044 adds `std.search.lower`, `upper`, `find` and `bounds` over

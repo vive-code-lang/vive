@@ -3335,6 +3335,40 @@ after early close. The replay does not cover invalid ranges or an empty
 parent. The binding does not export generic element references or a
 freestanding native cursor.
 
+#### Owning word-deque traversal
+
+Both constructors take the deque. Success moves custody of its backing
+into a new owner; ordinary refusal returns the original deque as the
+`Err` payload. Rebind and settle whichever owner is returned. Neither
+constructor requests an allocation.
+
+| Operation | Ordinary result |
+| --- | --- |
+| `drain(take deq:Deque,first:Count,stop:Count)` | `Result[Drain,Deque]`; select `[first, stop)`, or return the unchanged deque if `first > stop` or `stop` exceeds the live length. |
+| `drain_len(view drain:Drain)` | `Result[Count,Refused]`; report unread words in the selected range. |
+| `drain_next(edit drain:Drain)` | `Result[Value,Empty]`; remove the first unread word. |
+| `drain_next_back(edit drain:Drain)` | `Result[Value,Empty]`; remove the last unread word. |
+| `drain_finish_empty(take drain:Drain)` | `Result[Deque,Drain]`; return the ordered survivors on the original backing when the selected range is exhausted, or return the drain unchanged while words remain. |
+| `release_drain(take drain:Drain)` | `Result[Done,Done]`; consume the drain and destroy the backing, including survivors outside the selected range. |
+| `into_iter(take deq:Deque)` | `Result[IntoIter,Deque]`; move the whole ring into the iterator. The current word provider packs it without an ordinary refusal path. |
+| `into_len(edit iter:IntoIter)` | `Result[Count,Refused]`; report the remaining length. |
+| `into_next(edit iter:IntoIter)` | `Result[Value,Empty]`; remove the first remaining word. |
+| `into_next_back(edit iter:IntoIter)` | `Result[Value,Empty]`; remove the last remaining word. |
+| `release_into(take iter:IntoIter)` | `Result[Done,Done]`; consume the iterator, discarding unread words and releasing the backing. |
+
+Front and back share one unread interval. They return `Err(Empty(0))`
+without advancing at exhaustion. Exhaustion does not settle either owner.
+`release_drain` and `release_into` are the respective finalizers; neither
+returns a deque. `drain_finish_empty` is the non-destructive path for the
+surviving deque, not a finalizer.
+
+The [range-drain replay](../tests/stdlib/deque-drain/QUALIFIED.md#maintained-native-replay-2026-11-23)
+includes partial-finish refusal followed by release. The separate
+[consuming-iterator replay](../tests/stdlib/deque-into/NATIVE.md) includes
+early release and an inert allocation denial at the nonallocating
+conversion. These are finite word-facade histories, not coverage of a
+generic element disposer.
+
 <a id="s-library-029"></a>
 **S-LIBRARY-029 - Immutable queries over ordinary nominal resources.** S024/S026's
 single-resource view adapter MAY also use a closed ordinary opaque Core named

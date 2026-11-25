@@ -2911,6 +2911,76 @@ word ring, mixed ends, exhaustion, reacquisition, and reuse of the parent
 after early close. The replay does not cover invalid ranges or an empty
 parent. The binding does not export generic element references or a
 freestanding native cursor.</p>
+<h4 id="owning-word-deque-traversal">Owning word-deque traversal</h4>
+<p>Both constructors take the deque. Success moves custody of its backing
+into a new owner; ordinary refusal returns the original deque as the
+<code>Err</code> payload. Rebind and settle whichever owner is returned. Neither
+constructor requests an allocation.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Ordinary result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>drain(take deq:Deque,first:Count,stop:Count)</code></td>
+<td><code>Result[Drain,Deque]</code>; select <code>[first, stop)</code>, or return the unchanged deque if <code>first &gt; stop</code> or <code>stop</code> exceeds the live length.</td>
+</tr>
+<tr>
+<td><code>drain_len(view drain:Drain)</code></td>
+<td><code>Result[Count,Refused]</code>; report unread words in the selected range.</td>
+</tr>
+<tr>
+<td><code>drain_next(edit drain:Drain)</code></td>
+<td><code>Result[Value,Empty]</code>; remove the first unread word.</td>
+</tr>
+<tr>
+<td><code>drain_next_back(edit drain:Drain)</code></td>
+<td><code>Result[Value,Empty]</code>; remove the last unread word.</td>
+</tr>
+<tr>
+<td><code>drain_finish_empty(take drain:Drain)</code></td>
+<td><code>Result[Deque,Drain]</code>; return the ordered survivors on the original backing when the selected range is exhausted, or return the drain unchanged while words remain.</td>
+</tr>
+<tr>
+<td><code>release_drain(take drain:Drain)</code></td>
+<td><code>Result[Done,Done]</code>; consume the drain and destroy the backing, including survivors outside the selected range.</td>
+</tr>
+<tr>
+<td><code>into_iter(take deq:Deque)</code></td>
+<td><code>Result[IntoIter,Deque]</code>; move the whole ring into the iterator. The current word provider packs it without an ordinary refusal path.</td>
+</tr>
+<tr>
+<td><code>into_len(edit iter:IntoIter)</code></td>
+<td><code>Result[Count,Refused]</code>; report the remaining length.</td>
+</tr>
+<tr>
+<td><code>into_next(edit iter:IntoIter)</code></td>
+<td><code>Result[Value,Empty]</code>; remove the first remaining word.</td>
+</tr>
+<tr>
+<td><code>into_next_back(edit iter:IntoIter)</code></td>
+<td><code>Result[Value,Empty]</code>; remove the last remaining word.</td>
+</tr>
+<tr>
+<td><code>release_into(take iter:IntoIter)</code></td>
+<td><code>Result[Done,Done]</code>; consume the iterator, discarding unread words and releasing the backing.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Front and back share one unread interval. They return <code>Err(Empty(0))</code>
+without advancing at exhaustion. Exhaustion does not settle either owner.
+<code>release_drain</code> and <code>release_into</code> are the respective finalizers; neither
+returns a deque. <code>drain_finish_empty</code> is the non-destructive path for the
+surviving deque, not a finalizer.</p>
+<p>The <a href="../tests/stdlib/deque-drain/QUALIFIED.md#maintained-native-replay-2026-11-23">range-drain replay</a>
+includes partial-finish refusal followed by release. The separate
+<a href="../tests/stdlib/deque-into/NATIVE.md">consuming-iterator replay</a> includes
+early release and an inert allocation denial at the nonallocating
+conversion. These are finite word-facade histories, not coverage of a
+generic element disposer.</p>
 <p><a id="s-library-029"></a>
 <strong>S-LIBRARY-029 - Immutable queries over ordinary nominal resources.</strong> S024/S026's
 single-resource view adapter MAY also use a closed ordinary opaque Core named
