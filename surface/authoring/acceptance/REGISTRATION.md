@@ -140,6 +140,16 @@ The interrupted receipt had no fingerprint or usage. This provides a
 comparison key for future matched probes, not an attestation of which
 backend handled the requests. No tokens were reassigned.
 
+The four saved Chat Completions bodies each contain a completion `id`; none
+contains a separate body `request_id`. The interrupted probe retained neither
+an identifier nor a final meter. These probes were separate from the CLI
+probes, so neither the completion IDs nor the shared fingerprint join the
+two sets. Before normalizing counters, capture both views of the *same*
+requests and record a gateway-confirmed correlation key and the exact CLI
+and gateway versions. Keep the raw keys and headers private, publish only
+the reconciliation result, and keep incomplete pairs out of approved
+normalization evidence without dropping their known usage.
+
 ## Grade before counting a success
 
 Record first parse, semantic/admission and independent behavior successes
