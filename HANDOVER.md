@@ -138,6 +138,13 @@ Provider-backed search queries (S-LIBRARY-044) are qualified at Source `9d75688d
    feature order and the [parity guide](docs/vive/10-defradb-parity.md) records
    the candidate application workflow.
 
+The [paired specification closeout](docs/surface-core-plan.md#4-close-the-paired-specification)
+records reader parity, deliberate source review, current-tool evidence and
+open interface decisions as separate gates. D341/C353 reader checks and
+facade reconciliation through `c68def35c7` passed; the reviewed source lock
+has not advanced. The retained count-four source comparison helps recover
+a matching build but does not authenticate an executable.
+
 The language effort finishes when the agreed public contracts admit and lower
 through current tools, their independent behavior and refusal cases pass,
 and the accepted application and authoring cohorts meet the documented gates.

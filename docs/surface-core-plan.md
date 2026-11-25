@@ -114,6 +114,32 @@ can validate the planned roster before model attempts. The bounded Vive service
 has a fresh write/reopen receipt linked from the proposed DefraDB workflow.
 The independent roster and joint oracle decision still need their owners.
 
+## 4. Close the paired specification
+
+The goal is a versioned reference whose supported claims are backed by
+reviewed source and observed behavior. An editorial pass alone does not
+close the implementation or application plan. Keep each gate explicit:
+
+| Gate | Evidence needed to close it |
+| --- | --- |
+| Reader parity | Run `python3 scripts/specs.py --write` after authored changes and retain both Markdown/HTML editions. Preserve VC/SF/RP IDs and the SSH example. Match advertised facade signatures and provider names to source. |
+| Reviewed interface | Compare the publishing revision with `docs/spec/sources.lock.json`; classify changes to authority, exits, interpretation, availability and native/host entry separately from implementation-only changes. Reconcile both texts and record the review before advancing the lock. |
+| Current executable evidence | Run the applicable Core and CPU suites from the [spec workflow](spec/README.md#normal-commands). Run the signed and comparator receivers in [handover order](../HANDOVER.md#7-first-action-and-roadmap) on matching tools. Keep expected refusals, actual status and output, source/tool identities, and native host and target with the report. |
+| Public mutable traversal | [#75](https://github.com/vive-code-lang/vive/issues/75) still needs a jointly selected admission point and executed positive and negative cases. Retain the serial composition, private bridge and Core Plan as distinct profiles until then. |
+| Programme acceptance | [#25](https://github.com/vive-code-lang/vive/issues/25) requires the joint DefraDB oracle and run; [#76](https://github.com/vive-code-lang/vive/issues/76) requires registered metering, held-out tasks and both measured cost gates. Neither can be closed by a spec conformance report. |
+
+The D341/C353 editorial reconciliation through `c68def35c7` passed the
+paired reader check. The source lock still names `0301ce5e0b`; 31 paths
+in its Core inventory changed by that comparison. The Linux count-four
+build source `9c8007be3` differs under `core/` only in the two specification
+reader files at `c68def35c7`, but this source comparison is not executable
+identity. Recover the full raw receipt and tool identity before reusing
+that build, or build the pinned Lean 4.19.0 tools on a matching host.
+Run the signed scalar receiver first and retain the status of each stage
+before moving to the next receiver. Do not advance the reviewed revision
+or credit a fresh conformance result merely because an earlier receipt
+used equivalent compiler source.
+
 ## Publication and handoff
 
 Each slice records source and tool revisions, exact commands and exit statuses,
