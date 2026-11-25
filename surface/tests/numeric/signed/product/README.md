@@ -20,3 +20,10 @@ agreement is supporting algebra evidence, not a target run.
 Signed multiplication checks carrier and nominal intermediate fit before later
 zeroing or cancellation. Unsigned emission controls remain byte-identical. Signed
 division/remainder/bits/shifts and compound profiles retain separate obligations.
+
+The maintained receiver binds the original refusal directly to the frozen
+[scalar refusal packet](../NEGATIVES.json), not to the historical scalar runner.
+It pins the standalone C observer and guards the current Surface compiler,
+Reference and Lean native artifacts. Retained generated C reproduced 88 normal
+and 22 portable-fallback observations; the retained multiply-to-add mutation
+exited 1 as expected. Live replay still needs a matching Lean build.
