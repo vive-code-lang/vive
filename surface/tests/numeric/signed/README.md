@@ -69,3 +69,11 @@ build provenance remains unknown. Twelve own ELF outputs were retired, recoverin
 262,144 allocated bytes. [Verified raw retention](../../../../docs/research/results/signed-scalar-linux.json)
 has225 members and passes download/restore/saved inspection. No timing/deployment,
 native theorem or whole-agent gain follows.
+
+The maintained receiver pins each of the four later Source-only adoptions to
+its original frozen refusal. It requires Core output for those four, keeps the
+two remaining static refusals and four wire refusals separate, and does not add
+numerical histories. A historical prebuilt Surface executable reproduced that
+partition, and retained generated C reproduced all 160 native observations.
+Neither check qualifies the current compiler; live replay needs a matching
+Lean build.
