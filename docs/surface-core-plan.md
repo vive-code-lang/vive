@@ -128,17 +128,33 @@ close the implementation or application plan. Keep each gate explicit:
 | Public mutable traversal | [#75](https://github.com/vive-code-lang/vive/issues/75) still needs a jointly selected admission point and executed positive and negative cases. Retain the serial composition, private bridge and Core Plan as distinct profiles until then. |
 | Programme acceptance | [#25](https://github.com/vive-code-lang/vive/issues/25) requires the joint DefraDB oracle and run; [#76](https://github.com/vive-code-lang/vive/issues/76) requires registered metering, held-out tasks and both measured cost gates. Neither can be closed by a spec conformance report. |
 
-The D341/C353 editorial reconciliation through `c68def35c7` passed the
-paired reader check. The source lock still names `0301ce5e0b`; 31 paths
-in its Core inventory changed by that comparison. The Linux count-four
-build source `9c8007be3` differs under `core/` only in the two specification
-reader files at `c68def35c7`, but this source comparison is not executable
-identity. Recover the full raw receipt and tool identity before reusing
-that build, or build the pinned Lean 4.19.0 tools on a matching host.
-Run the signed scalar receiver first and retain the status of each stage
-before moving to the next receiver. Do not advance the reviewed revision
-or credit a fresh conformance result merely because an earlier receipt
-used equivalent compiler source.
+The D341/C353 paired check passed through `5097d87c5a`. The source lock
+still names `0301ce5e0b`. Compare those revisions with
+`git diff --name-status 0301ce5e0b 5097d87c5a -- core`: 31 changed paths
+are in the existing lock. Review them in groups rather than treating the
+passing reader as approval:
+
+| Scope | Locked paths | Boundary and evidence to review |
+| --- | ---: | --- |
+| Core compiler and IEEE runtime | 10 | Closed nonfaulting calls must not acquire a fault-case loan requirement (VC-002/005). Review guarded loop and record transformations separately from native layout, strict square root, floating flags and host admission (VC-013). Use the maintained requirement, ordered-loop and IEEE checks. |
+| Surface compiler | 13 | Review exact anchored authority and parent identity (VC-005), one-root task capture (VC-008), and provider leaf composition (VC-012). The binder and deque `.value` probes for [#517](https://github.com/vive-code-lang/vive/issues/517) passed using Lean bytecode; the executable-backed component suites are still due. |
+| Standard libraries and their reference | 5 | Review deque drain/consume, map destruction and vector resize/dedup against the actual selected provider declarations. A shared carrier does not merge nominal ownership or finalizers. Keep the producing fixture revisions. |
+| Executable fixture sources | 3 | Keep independent expectations for object storage and typed lanes distinct from the implementations they exercise. |
+
+The four new Core source files are separate from that intersection:
+`Optimize/Loops/Arithmetic.lean`, `Optimize/Loops/FieldRanges.lean`,
+`Optimize/RecordFields/Exchange.lean` and `SSA/FloatFacts.lean` under
+`core/Vive/Core/`. Review their call sites and inventory inclusion before
+advancing the shared lock. The refresh command records a revision and
+reason; it does not discover files or perform review.
+
+Under `core/`, the Linux count-four build source `9c8007be3` differs from
+`5097d87c5a` only in the paired Core reader files and the Surface binder
+guard for #517. That comparison is neither executable identity nor a
+rerun. Recover raw receipts and executable identity for the pinned replay,
+and run current qualification on matching Lean 4.19.0 tools. Run the
+signed scalar receiver first; retain each stage's exit and output before
+continuing in handover order.
 
 ## Publication and handoff
 
