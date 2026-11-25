@@ -19,3 +19,8 @@ Seventeen owned ELF outputs retired, recovering 319,488 allocated bytes.
 [Verified110-member retention](../../../../../docs/research/results/signed-outcomes-linux.json)
 preserves exact captured inputs and raw observations. Core source/ABI/defaults stay unchanged;
 no general signed resource/count profile, native theorem or cost gain follows.
+
+The maintained receiver pins the standalone C observer and guards the current
+Surface compiler, Reference and local Lean native artifacts. Retained generated
+C reproduced 80 output-cohort and 32 input-cohort observations; the retained
+payload-sign mutation exited 1. Live replay still needs a matching Lean build.

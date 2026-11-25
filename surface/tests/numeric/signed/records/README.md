@@ -22,3 +22,10 @@ preserves raw observations and captured inputs.
 
 No application C struct, signed C ABI, standalone record JSON, general signed
 resource/outcome profile, native theorem or performance/token gain is asserted.
+
+The maintained receiver derives its import roots from both the Reference and
+declaration readers, and guards the current Surface compiler and local Lean
+native artifacts. Refresh the declaration dependency before running the receiver
+on a matching Lean build. Retained generated C reproduced 96 native observations;
+the retained nested-route mutation exited 1. No current declaration query,
+Surface compilation or Reference execution was run by that archived-C check.
