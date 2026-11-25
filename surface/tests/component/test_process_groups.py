@@ -4,9 +4,31 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 import unittest
 
 from surface.tests.cross_layer.processes import run_process
+
+
+def process_state(pid):
+    try:
+        # The parenthesized command name can contain spaces or parentheses.
+        fields = (Path('/proc') / str(pid) / 'stat').read_text().rsplit(')', 1)[1].split()
+    except FileNotFoundError:
+        return None
+    return fields[0], fields[19]  # state and start time (fields 3 and 22)
+
+
+def wait_for_exit(pid, start, timeout=5):
+    deadline = time.monotonic() + timeout
+    while True:
+        current = process_state(pid)
+        if current is None or current[1] != start or current[0] in ('Z', 'X'):
+            return True
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return False
+        time.sleep(min(0.01, remaining))
 
 
 @unittest.skipUnless(os.name == 'posix', 'test process groups require POSIX')
@@ -42,19 +64,32 @@ class ProcessGroups(unittest.TestCase):
             'exception': 'KeyboardInterrupt', 'args': [],
             'stdout': 'interrupt stdout\n', 'stderr': 'interrupt stderr\n'})
 
-    @unittest.skipUnless(Path('/proc').is_dir(), 'descendant state observation uses Linux procfs')
+    @unittest.skipUnless(Path('/proc/self/stat').is_file(), 'descendant state observation uses Linux procfs')
     def test_timeout_stops_inherited_child_group_and_preserves_partial_output(self):
-        script = ('import subprocess,sys,time;'
+        script = ('import pathlib,subprocess,sys,time;'
                   'child=subprocess.Popen([sys.executable,"-c","import time;time.sleep(60)"]);'
-                  'print(child.pid,flush=True);print("partial",file=sys.stderr,flush=True);time.sleep(60)')
+                  'stat=pathlib.Path(f"/proc/{child.pid}/stat").read_text();'
+                  'start=stat.rsplit(")",1)[1].split()[19];'
+                  'print(child.pid,start,flush=True);print("partial",file=sys.stderr,flush=True);time.sleep(60)')
         with self.assertRaises(subprocess.TimeoutExpired) as caught:
             run_process([sys.executable, '-c', script], timeout=0.5)
         self.assertEqual(caught.exception.stderr, 'partial\n')
-        child = int(caught.exception.stdout.strip())
-        status = Path('/proc') / str(child) / 'status'
-        if status.exists():
-            state = next(row for row in status.read_text().splitlines() if row.startswith('State:'))
-            self.assertIn('\tZ', state, 'timed-out descendant still executes')
+        pid, start = caught.exception.stdout.split()
+        # Reaping the leader and draining the child's pipes does not wait
+        # for the child to publish its final task state in procfs.
+        self.assertTrue(wait_for_exit(int(pid), start), 'timed-out descendant still executes')
+
+    @unittest.skipUnless(Path('/proc/self/stat').is_file(), 'descendant state observation uses Linux procfs')
+    def test_exit_observer_rejects_a_live_child(self):
+        child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])
+        try:
+            state = process_state(child.pid)
+            self.assertIsNotNone(state)
+            self.assertFalse(wait_for_exit(child.pid, state[1], timeout=0.05))
+        finally:
+            child.kill()
+            child.wait(timeout=5)
+        self.assertTrue(wait_for_exit(child.pid, state[1], timeout=0))
 
 
 if __name__ == '__main__':
