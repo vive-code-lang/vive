@@ -1984,6 +1984,40 @@ cursor across calls.
 <p>A Core provider can sort a borrowed mutable child by its declared element order or select a rank within that child. An owning payload moves with its resident. The provider can return an ordinary scalar through its supported Surface interface. <a href="../../core/std/slice_natural_order.vive">Core slice ordering</a></p>
 <p>A Core provider can also inspect a vector through a shared reference or deduplicate consecutive elements by a mutable predicate or projected key. Surface clients can observe a supported scalar result through an existing provider declaration. Core checks custody and the callback’s refusal exits inside that provider. <a href="../../core/bench/vector-dedup-by/README.md#direct-callbacks">Core vector operations</a></p>
 <p>For shared adjacent deduplication, a Core provider lends both current residents to its comparison policy and explicitly settles discarded owners. Core also supplies UTF-16 conversion and checked UTF-8 edits. Zero-reserve map/set construction leaves the backing empty. Reservation or insertion can later allocate or refuse, so concrete providers must requalify observable capacity, allocation and refusal histories. Each exposed Surface operation still needs a separately qualified provider binding. These Core additions do not admit new scalar-0 text, borrowed-result or callback connectors or change its host ABI. <a href="../../core/std/coverage/TEXT.md">Core text operations</a> · <a href="../../core/std/coverage/README.md">Core collection operations</a></p>
+<p>The word facades expose the following in-place sequence operations through
+their checked providers. They keep the edited owner on both ordinary
+exits and publish <code>Done(0)</code> or <code>Refused(0)</code>.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
+<thead>
+<tr>
+<th>Public operation</th>
+<th>Behavior on success</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>std.vector.dedup(edit vec:Vector)</code></td>
+<td>Keep the first word of each adjacent equal run, in order, without allocating. Equal words in separate runs are not merged.</td>
+</tr>
+<tr>
+<td><code>std.vector.resize(edit vec:Vector,target:Count,value:Value)</code></td>
+<td>Grow by appending copies of <code>value</code>, or truncate to <code>target</code> while preserving the prefix.</td>
+</tr>
+<tr>
+<td><code>std.deque.resize(edit deq:Deque,target:Count,value:Value)</code></td>
+<td>Grow by appending copies in logical ring order, or truncate the logical suffix.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Resize does nothing if <code>target</code> equals the live length. On growth the
+provider reserves the complete additional length before appending. A
+refused reservation leaves the original contents intact. Neither resize
+binds a user callback or transfers an owning seed; the fill value remains
+a reusable scalar. The growth and truncation paths retain their respective
+capacity policies.</p>
+<p>The <a href="../../core/bench/sequence-resize/README.md#component-cost">Core word-resize replay</a>
+exercises these word providers, including wrapped growth and allocation
+refusal. It is not an end-to-end replay of the Surface aliases.</p>
 <p>Core declaration queries expose the client methods required by a fixed nominal receiver. When an exact override can change those duties, the public query identifies a callable application for concrete Core admission. Private forwarding helpers can change without changing the client’s obligation. Surface’s provider profile determines which declarations it admits. <a href="../../core/design/checked-declarations.md">Checked declaration interface</a></p>
 <p>A Core <code>dispose</code> duty can include an <code>ifFault</code> application. Surface’s declaration readers preserve its procedure and type arguments. Core admission decides whether the selected callback can fault while a resident is live. The existing Surface execution profiles define which source uses are supported. <a href="../../core/bench/static-methods/conditional-duties.json">Expected public declarations</a></p>
 <p>A Core provider can use ordinary cached-key slice helpers with either disposable keys or explicit key settlement. It completes key disposal or settlement before moving residents and retains the original child order on projection, scratch-allocation or settlement refusal. These helpers add no Surface syntax or collection lowering. <a href="../../core/spec/SPEC.html#static-procedure-bindings">Core cached-key calls</a></p>

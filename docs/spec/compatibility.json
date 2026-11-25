@@ -13404,6 +13404,14 @@
       "native_replay": "surface/tests/stdlib/HASH-NATIVE.md",
       "scope": "Ten word-set bindings over dense resident slots and separate directory storage. Source insert refusal publishes a singleton, not Core's returned item slot. Native denial observations distinguish both initialization allocations and both growth stages."
     },
+    "word_sequence_edits": {
+      "rule": "VC-007",
+      "status": "shipped-bindings-core-provider-evidence",
+      "vector": "surface/std/vector.vive",
+      "deque": "surface/std/deque.vive",
+      "resize_replay": "core/bench/sequence-resize/README.md",
+      "scope": "Concrete vector dedup keeps one resident per adjacent equal run; vector and deque resize reserve before direct word fill. The resize evidence exercises Core providers, not the end-to-end Surface aliases."
+    },
     "deque_reserve": {
       "rule": "S-LIBRARY-038",
       "status": "qualified",

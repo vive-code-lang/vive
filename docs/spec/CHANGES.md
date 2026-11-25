@@ -36,6 +36,11 @@ Editorial VC-007 clarification: both references describe the existing
 the discarded physical insert-refusal slot, and the two backing
 allocations. Generic Core set operations remain a separate interface.
 
+Editorial VC-007 clarification: `std.vector.dedup`, `std.vector.resize`
+and `std.deque.resize` are existing word bindings, not generic callback
+or owning-seed APIs. The paired text records adjacent-run semantics,
+reserve-before-fill and the separate Core-only resize replay.
+
 ## Draft 340 / contract 352 - provider-backed search queries
 
 S-LIBRARY-044 adds `std.search.lower`, `upper`, `find` and `bounds` over

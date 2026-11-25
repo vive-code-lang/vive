@@ -2323,6 +2323,27 @@ A Core provider can also inspect a vector through a shared reference or deduplic
 
 For shared adjacent deduplication, a Core provider lends both current residents to its comparison policy and explicitly settles discarded owners. Core also supplies UTF-16 conversion and checked UTF-8 edits. Zero-reserve map/set construction leaves the backing empty. Reservation or insertion can later allocate or refuse, so concrete providers must requalify observable capacity, allocation and refusal histories. Each exposed Surface operation still needs a separately qualified provider binding. These Core additions do not admit new scalar-0 text, borrowed-result or callback connectors or change its host ABI. [Core text operations](../../core/std/coverage/TEXT.md) · [Core collection operations](../../core/std/coverage/README.md)
 
+The word facades expose the following in-place sequence operations through
+their checked providers. They keep the edited owner on both ordinary
+exits and publish `Done(0)` or `Refused(0)`.
+
+| Public operation | Behavior on success |
+| --- | --- |
+| `std.vector.dedup(edit vec:Vector)` | Keep the first word of each adjacent equal run, in order, without allocating. Equal words in separate runs are not merged. |
+| `std.vector.resize(edit vec:Vector,target:Count,value:Value)` | Grow by appending copies of `value`, or truncate to `target` while preserving the prefix. |
+| `std.deque.resize(edit deq:Deque,target:Count,value:Value)` | Grow by appending copies in logical ring order, or truncate the logical suffix. |
+
+Resize does nothing if `target` equals the live length. On growth the
+provider reserves the complete additional length before appending. A
+refused reservation leaves the original contents intact. Neither resize
+binds a user callback or transfers an owning seed; the fill value remains
+a reusable scalar. The growth and truncation paths retain their respective
+capacity policies.
+
+The [Core word-resize replay](../../core/bench/sequence-resize/README.md#component-cost)
+exercises these word providers, including wrapped growth and allocation
+refusal. It is not an end-to-end replay of the Surface aliases.
+
 Core declaration queries expose the client methods required by a fixed nominal receiver. When an exact override can change those duties, the public query identifies a callable application for concrete Core admission. Private forwarding helpers can change without changing the client’s obligation. Surface’s provider profile determines which declarations it admits. [Checked declaration interface](../../core/design/checked-declarations.md)
 
 A Core `dispose` duty can include an `ifFault` application. Surface’s declaration readers preserve its procedure and type arguments. Core admission decides whether the selected callback can fault while a resident is live. The existing Surface execution profiles define which source uses are supported. [Expected public declarations](../../core/bench/static-methods/conditional-duties.json)

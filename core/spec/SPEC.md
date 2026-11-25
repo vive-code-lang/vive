@@ -962,6 +962,15 @@ A shared vector reference can query emptiness or lend a slice of its entire init
 
 A shared adjacent predicate receives the later resident and the last survivor by reference. Its policy settles each duplicate with `settle_vector_dedup_value`. Comparing a distinct prefix leaves the residents in place. A refused comparison restores the current pair ahead of the unread suffix. A refused settlement has already consumed the duplicate. [Shared vector qualification](../bench/vector-dedup-by/README.md#direct-callbacks)
 
+The concrete Surface word facade selects `vector_dedup<word>`, whose
+comparison is word equality, not a user-selected callback. It preserves
+the first resident of each adjacent equal run and compacts on the
+original backing. `vector_resize_words` and `deque_resize_words` reserve
+before filling a larger live extent. Shrinking removes the suffix;
+the deque computes the new writes in logical order across any wrap.
+The [Core word replay](../bench/sequence-resize/README.md#component-cost)
+checks these resize providers separately from the Surface adapters.
+
 `compact.close vec cur` requires a live cursor and a vacant buffer output. It moves the original buffer to `vec` when the prefix meets the suffix or the suffix is empty. Element order and capacity are preserved. If a hole separates the prefix from an unread element, close refuses and leaves `cur` live and `vec` vacant.
 
 To migrate from `compact.finish`, import the [compaction library](../std/compaction.vive) and call `compact_finish<T> cur vec` with checked outcome edges. It first tries to close. On refusal, its loop carries the unread owners forward with `next` and `keep` and then closes the exhausted cursor. The procedure works for non-disposable elements and makes no allocation. The [model theorem](../Vive/Core/Compaction.lean) establishes that one iteration per unread element suffices to return the kept prefix followed by the unread suffix in order. The [migration example](examples/compaction-finish.vive) exercises a refused close and recovers the original capacity. The interpreter charges fuel for the individual instructions. Native descriptor handling and C rendering have separate [executable checks](../bench/vector-compact/README.md).
