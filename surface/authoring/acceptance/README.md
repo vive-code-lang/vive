@@ -171,9 +171,12 @@ Output must be a new path. A zero exit means the arithmetic record was valid;
 inspect the conditional checks separately. Malformed evidence exits 2, with an
 explicit invalid-evidence report where possible. No model call, compilation,
 network access or modification of the input occurs.
-The accountant checks the supplied row count, registration membership and
-unique row keys without allocating the full planned grid. Registration-only
-checks still report the planned count before any evidence is collected.
+The CLI rejects duplicate JSON keys and nonfinite constants instead of
+silently choosing a value. The accountant checks the supplied row count,
+registration membership and unique row keys without allocating the full
+planned grid. Registration-only checks still report the planned count
+before any evidence is collected.
+
 Fraction-based comparisons decide the conditions exactly. Displayed numeric
 ratios are approximate; `exact_rationals` retains each numerator/denominator by
 JSON-pointer path. A ratio too large for a floating display is `null` there but

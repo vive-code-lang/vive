@@ -221,6 +221,26 @@ class AcceptanceAccounting(unittest.TestCase):
             self.assertEqual(report['status'], 'invalid-evidence')
             self.assertFalse(report['conditional_sample_gate'])
 
+    def test_cli_rejects_ambiguous_evidence_before_accounting(self):
+        registration, rows = fixture()
+        tape = json.dumps(dict(registration=registration, records=rows))
+        duplicate_usage = tape.replace('"input": 3,', '"input": 300, "input": 3,', 1)
+        duplicate_plan = tape.replace('"repetitions": 1,', '"repetitions": 2, "repetitions": 1,', 1)
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            for mode, raw in (('accounting-only', duplicate_usage), ('registration-structure', duplicate_plan)):
+                with self.subTest(mode=mode):
+                    source, output = root/f'{mode}.json', root/f'{mode}-report.json'
+                    source.write_text(raw)
+                    cmd = [sys.executable, accounting.__file__, str(source), '--output', str(output)]
+                    if mode == 'registration-structure':
+                        cmd.append('--registration-only')
+                    run = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
+                    self.assertEqual(run.returncode, 2, run.stderr)
+                    report = json.loads(output.read_text())
+                    self.assertEqual((report['scope'], report['status']), (mode, 'invalid-evidence'))
+                    self.assertFalse(report['conditional_sample_gate'])
+
     def test_registration_only_checks_structure_and_counts_before_any_attempts(self):
         registration, _ = fixture()
         registration['repetitions'] = 3

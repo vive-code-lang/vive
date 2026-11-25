@@ -11,6 +11,11 @@ from pathlib import Path
 import re
 from statistics import median
 
+if __package__:
+    from .receipt import decode
+else:
+    from receipt import decode
+
 FAMILIES = ('scalar', 'collections', 'resources', 'concurrency', 'foreign', 'maintenance')
 LANGUAGES = ('surface', 'core')
 USAGE = ('input', 'cache_create', 'cache_read', 'output')
@@ -287,7 +292,7 @@ def main():
         parser.error('output must be a new path; preserve the original registration and receipts')
     code = 0
     try:
-        data = json.loads(args.input.read_text())
+        data = decode(args.input.read_text())
         if args.registration_only:
             result = check_registration(data['registration'])
         else:
