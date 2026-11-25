@@ -59,6 +59,11 @@ The old byte/word graph budgets describe their retained cohorts.
 S-MODULE-023 still requires the selected provider's exact call contract
 under current composition. No admission behavior changes.
 
+Editorial VC-013 correction: native square root may select the strict
+Clang builtin when the checked plan excludes a domain error. The
+math-`errno` fallback and the host admission rules remain in force.
+Surface's existing floating-environment boundary is unchanged.
+
 ## Draft 340 / contract 352 - provider-backed search queries
 
 S-LIBRARY-044 adds `std.search.lower`, `upper`, `find` and `bounds` over

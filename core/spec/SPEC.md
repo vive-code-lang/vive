@@ -2443,7 +2443,19 @@ consumers can package it in one C translation unit; no Core source/ABI change,
 constant-sharing guarantee or native proof follows from Surface group emission.
 The selected entry and host ABI determine which values can cross the native boundary.
 
-Reachable `fp.sqrt` uses this floating-control admission. The native C emitter selects `sqrtf` for binary32 and `sqrt` for binary64. It reserves both names against trusted foreign providers when a standalone or grouped translation unit includes the floating runtime. The owning Rust-host profile refuses reachable square-root arithmetic. The borrowed Rust-values profile rejects these floating locals under its current admission rules. [Owning export control](examples/sqrt-owning.vive)
+Reachable `fp.sqrt` uses this floating-control admission. On Clang
+targets with the strict elementwise square-root builtin, native C can
+use it when the checked plan excludes an ordered negative operand
+or math `errno` is disabled. When math `errno` is enabled and a
+domain error remains possible, the renderer keeps `sqrtf` for binary32
+or `sqrt` for binary64. Targets without the builtin also use those
+library calls. The selection preserves the required floating behavior;
+it does not change the admitted inputs. The renderer reserves both
+library names against trusted foreign providers when a standalone or
+grouped translation unit includes the floating runtime. The owning
+Rust-host profile refuses reachable square-root arithmetic. The
+borrowed Rust-values profile rejects these floating locals under its
+current admission rules. [Owning export control](examples/sqrt-owning.vive)
 
 Each byte view crosses as a pointer and byte length. Read-only views may overlap each other; a nonempty writable view must be disjoint from every other active view. Every result word must be disjoint from the other result words and all nonempty views. Signatures containing byte views or multiple results reject null nonempty ranges, address wrap, invalid result ranges and forbidden overlap before executing the body. Empty views need no backing storage and may share a result address. `ByteRanges.export_results_iff` relates these guards to compatible loans in the interval model. The host still supplies live allocations of the stated extent and aligned writable result storage: interval arithmetic does not establish provenance, lifetime or alignment.
 

@@ -2058,7 +2058,19 @@ module remains ordinary source requiring Core admission. Existing export-local
 consumers can package it in one C translation unit; no Core source/ABI change,
 constant-sharing guarantee or native proof follows from Surface group emission.
 The selected entry and host ABI determine which values can cross the native boundary.</p>
-<p>Reachable <code>fp.sqrt</code> uses this floating-control admission. The native C emitter selects <code>sqrtf</code> for binary32 and <code>sqrt</code> for binary64. It reserves both names against trusted foreign providers when a standalone or grouped translation unit includes the floating runtime. The owning Rust-host profile refuses reachable square-root arithmetic. The borrowed Rust-values profile rejects these floating locals under its current admission rules. <a href="examples/sqrt-owning.vive">Owning export control</a></p>
+<p>Reachable <code>fp.sqrt</code> uses this floating-control admission. On Clang
+targets with the strict elementwise square-root builtin, native C can
+use it when the checked plan excludes an ordered negative operand
+or math <code>errno</code> is disabled. When math <code>errno</code> is enabled and a
+domain error remains possible, the renderer keeps <code>sqrtf</code> for binary32
+or <code>sqrt</code> for binary64. Targets without the builtin also use those
+library calls. The selection preserves the required floating behavior;
+it does not change the admitted inputs. The renderer reserves both
+library names against trusted foreign providers when a standalone or
+grouped translation unit includes the floating runtime. The owning
+Rust-host profile refuses reachable square-root arithmetic. The
+borrowed Rust-values profile rejects these floating locals under its
+current admission rules. <a href="examples/sqrt-owning.vive">Owning export control</a></p>
 <p>Each byte view crosses as a pointer and byte length. Read-only views may overlap each other; a nonempty writable view must be disjoint from every other active view. Every result word must be disjoint from the other result words and all nonempty views. Signatures containing byte views or multiple results reject null nonempty ranges, address wrap, invalid result ranges and forbidden overlap before executing the body. Empty views need no backing storage and may share a result address. <code>ByteRanges.export_results_iff</code> relates these guards to compatible loans in the interval model. The host still supplies live allocations of the stated extent and aligned writable result storage: interval arithmetic does not establish provenance, lifetime or alignment.</p>
 <p>Call-scoped byte windows keep this public signature and its full-parent entry checks. Narrowing inside the body does not permit otherwise forbidden overlap at the host boundary. A failed window preflight has no callee effects; it is distinct from a later refusal after admitted writes.</p>
 <p>Entry refusal leaves supplied buffers and results unchanged. Admitted stores take effect in program order; a later refusal or explicit fault may leave earlier writes visible. <code>bytes.store</code> refuses an out-of-range index or a value above 255. All scalar results are published only after a successful return. Refusal or fault leaves every result pointer unchanged, including a result declared live on the error exit. The reference API exposes successful named results in <code>RunReport.outputs</code>; refusal and fault produce an empty list. The word-only CLI and <code>RunReport.word</code> retain their single-result interface. A single-result export without byte views retains its existing host obligations and does not acquire range checks by analogy. These views remain synchronous and never escape to asynchronous work.</p>
