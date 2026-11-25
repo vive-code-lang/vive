@@ -3461,6 +3461,10 @@ return `Result[Iter,Refused]`. `iter` covers the whole logical deque, and
 consume the deque. Match the result directly: the `Ok` binder is a lexical
 cursor for that exact deque, not an independent owner.
 
+Supply [the whole facade provider](../../core/std/deque_into_iter.vive)
+even when the caller uses only borrowed operations. It imports the ring
+primitives and provides the consuming bindings checked with the same module.
+
 | Operation inside the acquisition arm | Result |
 | --- | --- |
 | `iter_len(view deq:Deque,edit iter:Iter)` | `Result[Count,Refused]`; inspect the unvisited count without advancing. |

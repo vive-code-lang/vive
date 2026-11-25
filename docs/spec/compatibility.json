@@ -8586,9 +8586,9 @@
       "refusals": "surface/tests/libraries/byte-module-dag/REFUSALS.json",
       "freeze": "867033063b22f778bbb223a33f0f356e84ee69e4",
       "status": "final runtime exits0/passes;24Source methods normal/-O and81units pass",
-      "scope": "Source-defined rooted DAG, existing budgets, complete original/Linked/record partitions and aliases; exact modes/visibility, shared diamonds and value/domain leaves.",
+      "scope": "Historical Source-defined rooted DAG, then-current budgets, complete original/Linked/record partitions and aliases; exact modes/visibility, shared diamonds and value/domain leaves.",
       "companion_review": "Existing checked Core functions/frames/readonly adapters; no Core operation/grammar/word-view ABI change.",
-      "limits": "Bound-Core/forwarding profiles remain separate. No records/resources/host/Words/projections/operation or global package search, native theorem, performance/whole-agent grant.",
+      "limits": "Historical packet predates composed provider/forwarding calls. No records/resources/host/Words/projections/operation or global package search, native theorem, performance/whole-agent grant is established by this packet.",
       "guide": "surface/tests/libraries/byte-module-dag/README.md",
       "counts": {
         "manual_histories": 19,
@@ -8611,7 +8611,7 @@
       "freeze": "e69ef6263b7c1981a37948b5a0ba3f351fbff365",
       "status": "first actual runtime exit0/reportpassed;42focused normal/-O and81units pass",
       "companion_review": "Existing Core span frames/source/ABI/operations and review lock unchanged. Shared structural DAG validation; carrier/capability admission remains separate.",
-      "limits": "Source-only readonly single-root windows; counted composition separately requires S-ITER-003; no provider/forwarding graph widening, mutable/stored view, mixed carrier/resource/record/host, package search, native theorem or cost grant.",
+      "limits": "Historical Source-only readonly single-root windows; counted composition separately exercises S-ITER-003. This packet does not qualify provider/forwarding composition, mutable/stored views, mixed carriers, package search, native theorem or cost.",
       "guide": "surface/tests/libraries/word-spans/module-dag/README.md",
       "counts": {
         "manual_histories": 14,
@@ -13484,7 +13484,7 @@
       "rule": "S-LIBRARY-030",
       "status": "qualified",
       "library": "surface/std/deque.vive",
-      "core_library": "core/std/owned_deque.vive",
+      "core_library": "core/std/deque_into_iter.vive",
       "guide": "surface/tests/stdlib/deque-iter/QUALIFIED.md",
       "native_replay": "surface/tests/stdlib/deque-iter/NATIVE.md",
       "cases": "surface/tests/stdlib/deque-iter/CASES.json",
@@ -13508,7 +13508,7 @@
       "cases": "surface/tests/stdlib/bytes-comparison/CASES.json",
       "library": "surface/std/bytes.vive",
       "core_library": "core/std/byte_order.vive",
-      "scope": "Provider-backed bytes comparison queries via private named-sum prototypes (utf8 pattern). equal reports identical contents as Bool; compare returns the unsigned lexicographic order code with unequal lengths never equal; both Core procedures are single-exit so the Err arms are unreachable. Checking any std.bytes importer now requires the byte-order provider (BREAKING supply change) admitted through the byteProviderLeafDAG profile.",
+      "scope": "Provider-backed bytes queries through private named sums. The selected Core procedures are total; checking an importer still requires the byte-order provider. The original byteProviderLeafDAG packet predates the current S-MODULE-023 per-call composition rules.",
       "checks": {
         "focused_methods": 29,
         "reference_observations": 12,

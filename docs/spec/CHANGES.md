@@ -53,6 +53,12 @@ checked sum and first match from sorted search; `std.order` preserves the
 selected domain's comparison. These existing ordinary Source definitions
 add no Core or ABI interface.
 
+Source-review correction: the borrowed deque uses the complete
+`deque_into_iter.vive` provider root, not only the imported ring primitives.
+The old byte/word graph budgets describe their retained cohorts.
+S-MODULE-023 still requires the selected provider's exact call contract
+under current composition. No admission behavior changes.
+
 ## Draft 340 / contract 352 - provider-backed search queries
 
 S-LIBRARY-044 adds `std.search.lower`, `upper`, `find` and `bounds` over

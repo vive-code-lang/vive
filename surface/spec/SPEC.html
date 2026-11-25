@@ -3089,6 +3089,9 @@ return <code>Result[Iter,Refused]</code>. <code>iter</code> covers the whole log
 <code>stop</code> exceeds the live length. Acquiring the cursor does not allocate or
 consume the deque. Match the result directly: the <code>Ok</code> binder is a lexical
 cursor for that exact deque, not an independent owner.</p>
+<p>Supply <a href="../../core/std/deque_into_iter.vive">the whole facade provider</a>
+even when the caller uses only borrowed operations. It imports the ring
+primitives and provides the consuming bindings checked with the same module.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
 <thead>
 <tr>
