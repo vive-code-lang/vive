@@ -1594,7 +1594,22 @@ below requires an explicit <code>keep</code> or <code>replace</code> policy and 
 <a id="s-loan-005"></a>
 <a id="s-loan-006"></a>
 <a id="s-loan-007"></a>
-<strong>S-LOAN-001 through S-LOAN-007 - Lexical resident loans.</strong> A registered producer in a direct match lends a resident through the exact retained parent reference named by the provider result origin. The success binder refers to that lexical parent binding, even under shadowing. A numeric query can be supplied through its own call-scoped snapshot. A resident word such as <code>cell.value</code> is copied through an explicit checked domain conversion. The resident handle itself cannot be copied, stored or returned. A public copying wrapper may hide the private resident type and its provider.</p>
+<strong>S-LOAN-001 through S-LOAN-007 - Lexical resident loans.</strong> A registered
+producer in a direct match lends a resident through the exact retained parent
+reference named by the provider result origin. The success binder refers to
+that lexical parent binding, even under shadowing. A numeric query can be
+supplied through its own call-scoped snapshot. A private word resident such as
+<code>cell.value</code> is copied through an explicit checked domain conversion. A public
+copying wrapper may hide the private resident type and its provider.</p>
+<p>An anchored resident such as <a href="#s-library-030"><code>std.deque.Iter</code></a> has no <code>.value</code>
+projection. Each acquisition MUST name an explicit checked provider target
+whose success output is the exact instantiated anchored carrier loaned by
+the parent reference. All producers of the same Source role MUST agree on that
+carrier, including its type arguments, and on the Source parent type and
+parameter position. Shared physical layout does not identify two carriers.
+Registered operations use the same live parent binding and edit the local
+resident; published words are copies. Neither kind of resident handle can be
+copied, stored or returned.</p>
 <p>Other parents and existing owners can coexist. The borrowed parent cannot be edited or taken. While a resident is live, a pre-existing duty cannot be transferred and a new marked-ownership or task scope cannot begin. An arm may nest matches and loops. A break or continue ends the loans opened since entry to the target loop. Loans enclosing that loop remain live.</p>
 <p>On ordinary arm completion release the resident before the parent adapter. On producer refusal there is no resident to release. A return snapshots and guards its complete copyable result, closes active resident and adapter pairs in reverse order and publishes only that snapshot. Result propagation first closes residents, then applies the marked-owner policies. Unmarked duties cannot be abandoned. A trap unwinds the loans before enclosing cleanup. <a href="../tests/modules/composition/resident.vive">Resident calls and nested exits</a></p>
 <p><a href="https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-loan-001">Earlier loan rules and evidence</a></p>

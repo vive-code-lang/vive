@@ -240,13 +240,10 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
             unless env.isScalar ty && sig.modes[i]? == some .value do fail "resident extras require scalar values"
         let carrier <- (physical env owners parent).mapError diagnostic
         let _ <- (ownerType c carrier).mapError diagnostic
-        -- Probe the producer's checked output formal: the acquisition targets a
-        -- generic Core producer, so the Source role name carries no type
-        -- arguments while the selected Core procedure returns the instantiated
-        -- anchored nominal (for example DequeIter<word> for the Source role
-        -- Iter). anchoredCarrier substitutes the nominal's parameters at the
-        -- parent carrier. A failed selection falls through to the word path,
-        -- which surfaces the same selection diagnostic.
+        -- Probe the checked output formal before distinguishing anchored
+        -- acquisitions from private word residents. The Source role has no
+        -- type arguments; the selected Core output has the instantiated
+        -- nominal (for example DequeIter<word> for the Source role Iter).
         let (targetName,args) <- (target d fn.body).mapError diagnostic
         let (callee,procedure) <- (c.select targetName args).mapError diagnostic
         let fs := procedure.formals.toArray
@@ -259,6 +256,7 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
         -- ordinary refusal below; a private role falls through to the
         -- word-resident path.
         if anchored then
+          unless fn.body matches .provider .. do fail "anchored producers require an explicit provider target"
           let _ <- (anchoredCarrier c carrier item.ty).mapError diagnostic
           unless procedure.requirements.isEmpty do fail "anchored producers require no protocol authority"
           unless fs.all (fun f => !f.entry || (f.ok && f.err && !hasLoan f)) do

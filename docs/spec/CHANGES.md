@@ -70,6 +70,11 @@ same incoming formal. Distinct roots and mixed Bytes/Words refuse during
 Source checking. The original qualification pins and the later
 exact-root replay remain separate. No task ABI or contract revision changes.
 
+Surface S-LOAN-001 / S-LIBRARY-030 clarification: an anchored resident has
+no `.value` projection. Each acquisition must explicitly select a checked
+provider, even if another acquisition has already established the role.
+The exact carrier and parent remain required. VC-005 and Core ABI are unchanged.
+
 ## Draft 340 / contract 352 - provider-backed search queries
 
 S-LIBRARY-044 adds `std.search.lower`, `upper`, `find` and `bounds` over

@@ -317,23 +317,13 @@ class AnchoredIteratorGates(unittest.TestCase):
                               'ordinary owners cannot carry a loan dependency',
                               directory=finalized)
         self.assertEqual(caught.token.source, 'std/deque.vive')
-        # Gate 9: the anchored role has no value projection. The refusal is
-        # landing concurrently in the frontend; skip instead of failing while
-        # the running binary still admits the projection.
-        with self.subTest(gate='anchored-value-projection'):
-            try:
-                self.checked(CLIENT.format(
-                    arm=ARM.replace(
-                        '          match d.iter_len(deq,it)',
-                        '          total = it.value;\n          match d.iter_len(deq,it)'),
-                    pre='', after='', helper=''))
-            except Diagnostic as caught:
-                self.assertEqual(caught.code, 'S_RESOURCE')
-                self.assertIn('anchored residents have no value projection',
-                              caught.message)
-            else:
-                self.skipTest('the running frontend still admits it.value; '
-                              'the refusal is landing concurrently')
+        # Gate 9: the anchored role has no value projection.
+        self.refused('anchored-value-projection',
+                     CLIENT.format(arm=ARM.replace(
+                         '          match d.iter_len(deq,it)',
+                         '          total = it.value;\n          match d.iter_len(deq,it)'),
+                         pre='', after='', helper=''),
+                     'S_RESOURCE', 'anchored residents have no value projection')
         # Gate 10: a public raw role without an acquisition stays private.
         raw = self.variant('raw', ''.join(
             line for line in FACADE.read_text().splitlines(True)

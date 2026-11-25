@@ -1820,7 +1820,23 @@ below requires an explicit `keep` or `replace` policy and omits the acquisition
 <a id="s-loan-005"></a>
 <a id="s-loan-006"></a>
 <a id="s-loan-007"></a>
-**S-LOAN-001 through S-LOAN-007 - Lexical resident loans.** A registered producer in a direct match lends a resident through the exact retained parent reference named by the provider result origin. The success binder refers to that lexical parent binding, even under shadowing. A numeric query can be supplied through its own call-scoped snapshot. A resident word such as `cell.value` is copied through an explicit checked domain conversion. The resident handle itself cannot be copied, stored or returned. A public copying wrapper may hide the private resident type and its provider.
+**S-LOAN-001 through S-LOAN-007 - Lexical resident loans.** A registered
+producer in a direct match lends a resident through the exact retained parent
+reference named by the provider result origin. The success binder refers to
+that lexical parent binding, even under shadowing. A numeric query can be
+supplied through its own call-scoped snapshot. A private word resident such as
+`cell.value` is copied through an explicit checked domain conversion. A public
+copying wrapper may hide the private resident type and its provider.
+
+An anchored resident such as [`std.deque.Iter`](#s-library-030) has no `.value`
+projection. Each acquisition MUST name an explicit checked provider target
+whose success output is the exact instantiated anchored carrier loaned by
+the parent reference. All producers of the same Source role MUST agree on that
+carrier, including its type arguments, and on the Source parent type and
+parameter position. Shared physical layout does not identify two carriers.
+Registered operations use the same live parent binding and edit the local
+resident; published words are copies. Neither kind of resident handle can be
+copied, stored or returned.
 
 Other parents and existing owners can coexist. The borrowed parent cannot be edited or taken. While a resident is live, a pre-existing duty cannot be transferred and a new marked-ownership or task scope cannot begin. An arm may nest matches and loops. A break or continue ends the loans opened since entry to the target loop. Loans enclosing that loop remain live.
 
