@@ -1444,11 +1444,15 @@ All four owned ELF hosts retired: 106496 allocated bytes (93696 logical bytes) r
 
 ## Proposed next slice
 
-The surface/std facade survey is complete through S-LIBRARY-044 (D340/C352):
-every facade is now either fully exposed or explicitly deferred with a recorded
-decision, and no further unilateral surface library slices are planned.
-Surface continues with reviews, cross-slice audits and coordination, while the
-remaining Core-transport questions (nested named-sum Result payloads beyond the
-entry procedures, anchored iterators, drain resources) stay with Jeff's team as
-recorded design work. See [STATE](STATE.md) for the current checkpoint and
-[PROGRESS](PROGRESS.json) for the machine-readable fields.
+The current facades already include bounded deque drain, consuming iteration
+and lexical anchored iteration, plus word-hashmap drain and into-iterator owner
+lifecycles. Their public operation counts and qualification are in [STATE](STATE.md)
+and [PROGRESS](PROGRESS.json).
+
+Follow the [joint plan](../docs/surface-core-plan.md) for the next public slice:
+settle the DefraDB workflow and freeze the independent authoring controls.
+Typed `std.map` already supplies pairs for the demonstrated catalog walk.
+Review the privately qualified word-hashmap pair yield only if the selected
+workflow needs it. Nested named-sum results and wider ownership or iterator
+transport remain separate Core decisions. The public traversal Plan selector
+still needs joint admission review.

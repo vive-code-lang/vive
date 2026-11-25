@@ -279,12 +279,13 @@ reference creation/disposal names are now spelled separately.
 
 ## Next executable work
 
-The surface/std facade survey is complete: every facade is now either fully
-exposed or explicitly deferred with a recorded decision (S-LIBRARY-044).
-Surface continues with reviews, cross-slice audits and coordination. The
-remaining Core-transport questions (nested named-sum Result payloads beyond
-the entry procedures, anchored iterators, drain resources) are recorded as
-Jeff's-team design work and gate further surface slices.
+Use the [joint plan](../docs/surface-core-plan.md) to select the next public
+slice. The bounded deque drain and iterator families above are delivered.
+The privately qualified word-hashmap pair yield, nested named-sum results
+and broader ownership or iterator transport still require a concrete client
+and the corresponding Core review. The public traversal Plan selector needs
+its own joint admission decision. [Signed replay maintenance](../HANDOVER.md#7-first-action-and-roadmap)
+is ready for matched current tools; archived-C results do not replace that gate.
 
 Root owns tracked writes, builds and publication. Helpers remain scratch-only.
 Use focused behavior checks while implementing and broader regression only at
