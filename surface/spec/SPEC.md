@@ -4395,17 +4395,35 @@ That Core target adds checked Rust `Slot<T>` companions with explicit live/vacan
 <a id="vc-014"></a>
 ### VC-014 - Structured traversal preserves access and indices
 
-A separate [bounded serial composition](../tests/libraries/scoped-byte-traversal/QUALIFIED.json)
-uses existing Source count loops, private edit helpers and one-byte windows.
-Its eight histories check original logical indices, completed-prefix retention,
-write-before-error, parent re-edit and post-write traps through checked Core,
-Reference and native output. Native canaries are observed; callback event counts
-remain unobserved. This composition does not bind the generic traversal Plan or
-implement the proposed parallel form below. Core contracts and ABI are unchanged.
+An [ordinary serial composition](../tests/libraries/scoped-byte-traversal/source.vive)
+uses a count loop and a private edit helper. Each iteration computes the
+original buffer index, checks it against the input extent, and passes a
+call-scoped one-byte window plus that index. A bounds refusal before the call
+does not run the helper. It leaves earlier writes intact. If the helper writes
+and then refuses, that write is visible; when the call returns, the window
+closes and the caller can use the parent again. These are ordinary loop, call
+and loan rules, not whole-range preflight or rollback.
 
-`parallel for edit item, index in values { ... }` requests an admitted traversal of disjoint mutable elements. It preserves original logical indices, exact visitation under the plan's normal-completion assumptions and the callback's permitted access. The parent cannot use conflicting authority while children run. Captures must satisfy access and mobility contracts.
+The [eight-history replay](../tests/libraries/scoped-byte-traversal/QUALIFIED.json)
+checks outcomes, retained writes and native canaries. The separate
+[debugger receiver](../tests/libraries/scoped-byte-traversal/README.md#observe-callback-entries-and-returns)
+observes entry and return events on retained O0 builds; final bytes alone do
+not prove how many times the helper ran.
 
-A backend may select a serial threshold or fall back after a refused spawn only under the traversal contract, without skipping or duplicating completed work. Host panic, cancellation, allocation and spawn failures retain their stated boundaries. Core's `Vive.ScopedTraversal` Plan API is the current target; its ordinary source parser does not yet produce this plan.
+#### Candidate: structured parallel traversal
+
+`parallel for edit item, index in values { ... }` is a candidate, not an
+admitted Surface spelling. A connector would have to preserve original
+logical indices and exact visitation under the selected Plan's
+normal-completion conditions. Each child would get disjoint edit access;
+captures would have to meet access and mobility requirements and the parent
+could not use conflicting authority while the children run.
+
+A serial threshold or refused spawn must not skip or duplicate completed
+work. Allocation, cancellation and host panic retain their separate
+boundaries. The [Core Plan API](../../core/spec/SPEC.md#vc-014) is the target,
+not a frontend connector. The first proposed selector is tracked in
+[#75](https://github.com/vive-code-lang/vive/issues/75).
 
 ```vive
 module spec.traversal;
@@ -4547,7 +4565,7 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 | [VC-011](../../core/spec/SPEC.md#vc-011) - Libraries declare the protocol once | Provider and resource contracts | Nominal operations belong to their declaring module. Protocol grants remain explicit. | checked procedures |
 | [VC-012](../../core/spec/SPEC.md#vc-012) - Public contracts are closed | Modules, interfaces and closures | Specialization checks the selected implementation. Dynamic dispatch selects a closed alternative or calls through a trusted borrowed table. | checked procedures |
 | [VC-013](../../core/spec/SPEC.md#vc-013) - The selected host path must admit the values | Native values, layouts and borrowed views | Each selected ABI admits its own layouts, exits and grants. Foreign code and native compilers remain trusted. | selected native adapters |
-| [VC-014](../../core/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | Iteration and library traversal | The formal traversal Plan remains a separate API. Ordinary loops do not inherit its theorem. | separate Plan API |
+| [VC-014](../../core/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | Ordinary serial byte loops and call-scoped windows; structured parallel syntax is a candidate. | The formal traversal Plan remains a separate API. Ordinary loops do not inherit its theorem. | ordinary serial lowering; public Plan connector pending |
 | [VC-015](../../core/spec/SPEC.md#vc-015) - Surface must justify its translation | Source mapping and Core admission | A lowered procedure undergoes Core checking. Native agreement is tested for specific inputs. | checked procedures |
 | [VC-016](../../core/spec/SPEC.md#vc-016) - Profiles preserve semantics | Call planning and native optimization | Optimizations must preserve the checked behavior. The scheduler certificate covers only its modeled projection. | checked procedures |
 | [VC-017](../../core/spec/SPEC.md#vc-017) - Runtime roots are explicit | Libraries, programs and tests | The final host selects exports, providers and runtime dependencies. | selected native adapters |

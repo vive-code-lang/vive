@@ -3860,15 +3860,31 @@ own scalar admission rules.
 </section><section class="chapter"><h2 id="traversal-and-parallel-work">Traversal and parallel work</h2>
 <p><a id="vc-014"></a></p>
 <h3 id="vc-014-structured-traversal-preserves-access-and-indices"><a class="rule-id" href="#vc-014">VC-014</a>Structured traversal preserves access and indices</h3>
-<p>A separate <a href="../tests/libraries/scoped-byte-traversal/QUALIFIED.json">bounded serial composition</a>
-uses existing Source count loops, private edit helpers and one-byte windows.
-Its eight histories check original logical indices, completed-prefix retention,
-write-before-error, parent re-edit and post-write traps through checked Core,
-Reference and native output. Native canaries are observed; callback event counts
-remain unobserved. This composition does not bind the generic traversal Plan or
-implement the proposed parallel form below. Core contracts and ABI are unchanged.</p>
-<p><code>parallel for edit item, index in values { ... }</code> requests an admitted traversal of disjoint mutable elements. It preserves original logical indices, exact visitation under the plan's normal-completion assumptions and the callback's permitted access. The parent cannot use conflicting authority while children run. Captures must satisfy access and mobility contracts.</p>
-<p>A backend may select a serial threshold or fall back after a refused spawn only under the traversal contract, without skipping or duplicating completed work. Host panic, cancellation, allocation and spawn failures retain their stated boundaries. Core's <code>Vive.ScopedTraversal</code> Plan API is the current target; its ordinary source parser does not yet produce this plan.</p>
+<p>An <a href="../tests/libraries/scoped-byte-traversal/source.vive">ordinary serial composition</a>
+uses a count loop and a private edit helper. Each iteration computes the
+original buffer index, checks it against the input extent, and passes a
+call-scoped one-byte window plus that index. A bounds refusal before the call
+does not run the helper. It leaves earlier writes intact. If the helper writes
+and then refuses, that write is visible; when the call returns, the window
+closes and the caller can use the parent again. These are ordinary loop, call
+and loan rules, not whole-range preflight or rollback.</p>
+<p>The <a href="../tests/libraries/scoped-byte-traversal/QUALIFIED.json">eight-history replay</a>
+checks outcomes, retained writes and native canaries. The separate
+<a href="../tests/libraries/scoped-byte-traversal/README.md#observe-callback-entries-and-returns">debugger receiver</a>
+observes entry and return events on retained O0 builds; final bytes alone do
+not prove how many times the helper ran.</p>
+<h4 id="candidate-structured-parallel-traversal">Candidate: structured parallel traversal</h4>
+<p><code>parallel for edit item, index in values { ... }</code> is a candidate, not an
+admitted Surface spelling. A connector would have to preserve original
+logical indices and exact visitation under the selected Plan's
+normal-completion conditions. Each child would get disjoint edit access;
+captures would have to meet access and mobility requirements and the parent
+could not use conflicting authority while the children run.</p>
+<p>A serial threshold or refused spawn must not skip or duplicate completed
+work. Allocation, cancellation and host panic retain their separate
+boundaries. The <a href="../../core/spec/SPEC.html#vc-014">Core Plan API</a> is the target,
+not a frontend connector. The first proposed selector is tracked in
+<a href="https://github.com/vive-code-lang/vive/issues/75">#75</a>.</p>
 <pre><code class="language-vive">module spec.traversal;
 import std.slices;
 domain Value = 0..1000;
@@ -4034,9 +4050,9 @@ mode mismatch identifies the formal and the required argument form.
 </tr>
 <tr>
 <td><a href="../../core/spec/SPEC.html#vc-014">VC-014</a> - Structured traversal preserves access and indices</td>
-<td>Iteration and library traversal</td>
+<td>Ordinary serial byte loops and call-scoped windows; structured parallel syntax is a candidate.</td>
 <td>The formal traversal Plan remains a separate API. Ordinary loops do not inherit its theorem.</td>
-<td>separate Plan API</td>
+<td>ordinary serial lowering; public Plan connector pending</td>
 </tr>
 <tr>
 <td><a href="../../core/spec/SPEC.html#vc-015">VC-015</a> - Surface must justify its translation</td>

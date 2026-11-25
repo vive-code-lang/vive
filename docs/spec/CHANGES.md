@@ -6,6 +6,12 @@ VC-005 and VC-007 cover shared loans of `cell<T>`, consuming extraction, and dir
 
 Two editions used Draft 340 / contract 352. This edition preserves the typed CPU profiles and the search provider requirement. S-MODULE-011 checks calls and loans compositionally. The older search packet records its original graph restrictions. Those restrictions do not govern unrelated calls in the current compiler.
 
+Editorial VC-014 clarification: the serial byte example uses ordinary checked
+windows and calls, not an authored Plan. Both references separate recorded
+outcomes and bytes from the separate O0 call-trace evidence. Structured
+parallel syntax and the public Plan connector remain pending. No rule,
+tool interface, edition, or reviewed source revision changes.
+
 ## Draft 340 / contract 352 - provider-backed search queries
 
 S-LIBRARY-044 adds `std.search.lower`, `upper`, `find` and `bounds` over

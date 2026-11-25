@@ -3230,9 +3230,9 @@
     {
       "id": "VC-014",
       "title": "Structured traversal preserves access and indices",
-      "surface_status": "Iteration and library traversal",
+      "surface_status": "Ordinary serial byte loops and call-scoped windows; structured parallel syntax is a candidate.",
       "core_status": "The formal traversal Plan remains a separate API. Ordinary loops do not inherit its theorem.",
-      "connector_status": "separate Plan API",
+      "connector_status": "ordinary serial lowering; public Plan connector pending",
       "profiles": [
         "traversal",
         "storage"

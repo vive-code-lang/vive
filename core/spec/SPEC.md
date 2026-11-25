@@ -2511,11 +2511,13 @@ The [maintained build guide](../tools/host_owned/README.md) and [bounded compone
 
 The ordinary `.vive` parser does not produce this Plan. Surface's structured loop requires a connector preserving callback access, returned authority, captures, panic/failure policy and host boundaries. A serial threshold or refused spawn cannot justify skipped or duplicated completed work.
 
-Surface separately composes ordinary count loops, private edit calls and checked
-byte windows into a bounded serial traversal. Its [finite qualification](../../surface/tests/libraries/scoped-byte-traversal/QUALIFIED.json)
-observes status, result words, retained byte writes and native canaries, with
-callback counts unobserved. No Core rule or ABI changes are needed for this
-composition; it does not supply the missing generic Plan connector.
+Surface can lower a serial count loop with a checked byte window and a
+private edit call to ordinary Core. The call borrows one cell of the
+original buffer and receives its logical index as a separate value.
+Ordinary refusal closes the call-scoped loan without undoing writes made
+before refusal. No Plan is formed. [Surface serial composition](../../surface/spec/SPEC.md#vc-014)
+separates finite outcome and byte observations from a separate O0 call trace.
+Neither inherits the Plan theorem.
 
 Typed packed-byte maps are separate serial operations. Their optional `reverse` mode visits complete source elements from last to first while writing destination elements from first to last. Element byte order is still determined by each declared layout. The map's preflight and completed-prefix rules are specified under VC-016; this form does not implement the parallel traversal Plan.
 
@@ -2751,7 +2753,7 @@ A version match checks editorial alignment, not compiler refinement. The source-
 | [VC-011](../../surface/spec/SPEC.md#vc-011) - Libraries declare the protocol once | Provider and resource contracts | Nominal operations belong to their declaring module. Protocol grants remain explicit. | checked procedures |
 | [VC-012](../../surface/spec/SPEC.md#vc-012) - Public contracts are closed | Modules, interfaces and closures | Specialization checks the selected implementation. Dynamic dispatch selects a closed alternative or calls through a trusted borrowed table. | checked procedures |
 | [VC-013](../../surface/spec/SPEC.md#vc-013) - The selected host path must admit the values | Native values, layouts and borrowed views | Each selected ABI admits its own layouts, exits and grants. Foreign code and native compilers remain trusted. | selected native adapters |
-| [VC-014](../../surface/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | Iteration and library traversal | The formal traversal Plan remains a separate API. Ordinary loops do not inherit its theorem. | separate Plan API |
+| [VC-014](../../surface/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | Ordinary serial byte loops and call-scoped windows; structured parallel syntax is a candidate. | The formal traversal Plan remains a separate API. Ordinary loops do not inherit its theorem. | ordinary serial lowering; public Plan connector pending |
 | [VC-015](../../surface/spec/SPEC.md#vc-015) - Surface must justify its translation | Source mapping and Core admission | A lowered procedure undergoes Core checking. Native agreement is tested for specific inputs. | checked procedures |
 | [VC-016](../../surface/spec/SPEC.md#vc-016) - Profiles preserve semantics | Call planning and native optimization | Optimizations must preserve the checked behavior. The scheduler certificate covers only its modeled projection. | checked procedures |
 | [VC-017](../../surface/spec/SPEC.md#vc-017) - Runtime roots are explicit | Libraries, programs and tests | The final host selects exports, providers and runtime dependencies. | selected native adapters |

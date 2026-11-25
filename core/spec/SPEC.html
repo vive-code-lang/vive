@@ -2076,11 +2076,13 @@ builds accept the same option. <a href="../design/packages.md">Building the pack
 <h3 id="vc-014-structured-traversal-preserves-access-and-indices"><a class="rule-id" href="#vc-014">VC-014</a>Structured traversal preserves access and indices</h3>
 <p><code>Vive.ScopedTraversal</code> admits plans over chunks and indexed single-cell loans, connecting disjoint edits to the memory model. Under normal-completion conditions, traversal preserves original logical indices and exact visitation. The Rust adapter supplies scoped execution, a serial cutoff and spawn-refusal fallback under its contract.</p>
 <p>The ordinary <code>.vive</code> parser does not produce this Plan. Surface's structured loop requires a connector preserving callback access, returned authority, captures, panic/failure policy and host boundaries. A serial threshold or refused spawn cannot justify skipped or duplicated completed work.</p>
-<p>Surface separately composes ordinary count loops, private edit calls and checked
-byte windows into a bounded serial traversal. Its <a href="../../surface/tests/libraries/scoped-byte-traversal/QUALIFIED.json">finite qualification</a>
-observes status, result words, retained byte writes and native canaries, with
-callback counts unobserved. No Core rule or ABI changes are needed for this
-composition; it does not supply the missing generic Plan connector.</p>
+<p>Surface can lower a serial count loop with a checked byte window and a
+private edit call to ordinary Core. The call borrows one cell of the
+original buffer and receives its logical index as a separate value.
+Ordinary refusal closes the call-scoped loan without undoing writes made
+before refusal. No Plan is formed. <a href="../../surface/spec/SPEC.html#vc-014">Surface serial composition</a>
+separates finite outcome and byte observations from a separate O0 call trace.
+Neither inherits the Plan theorem.</p>
 <p>Typed packed-byte maps are separate serial operations. Their optional <code>reverse</code> mode visits complete source elements from last to first while writing destination elements from first to last. Element byte order is still determined by each declared layout. The map's preflight and completed-prefix rules are specified under VC-016; this form does not implement the parallel traversal Plan.</p>
 </section><section class="chapter"><h2 id="admission-and-modeled-execution">Admission and modeled execution</h2>
 <p><a id="vc-015"></a></p>
@@ -2303,9 +2305,9 @@ loan checking. <a href="../../surface/README.md">Signature query</a></p>
 </tr>
 <tr>
 <td><a href="../../surface/spec/SPEC.html#vc-014">VC-014</a> - Structured traversal preserves access and indices</td>
-<td>Iteration and library traversal</td>
+<td>Ordinary serial byte loops and call-scoped windows; structured parallel syntax is a candidate.</td>
 <td>The formal traversal Plan remains a separate API. Ordinary loops do not inherit its theorem.</td>
-<td>separate Plan API</td>
+<td>ordinary serial lowering; public Plan connector pending</td>
 </tr>
 <tr>
 <td><a href="../../surface/spec/SPEC.html#vc-015">VC-015</a> - Surface must justify its translation</td>
