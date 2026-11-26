@@ -3,6 +3,25 @@
 Written for the 2026-11-24 harness transfer. Use the current state and
 roadmap below; historical evidence retains its producing revision.
 
+## November 26, 2026 - maintenance consolidation
+
+- Canonical `main` incorporated Pi-Sol's process-group test fix `3ff0527ef`,
+  zero-reserve guide correction `4e54fe1fd`, and fixture-oracle inventory
+  `bc9f33699`. The validation drafts are superseded; do not replay them.
+  Four focused Linux process-group tests passed again on the consolidated
+  base. Pi-Sol's reader check is a separate receipt for D341/C353.
+- The signed replay/API candidate `5356533fb`, VC-013/spec candidate
+  `38365f34c`, one-join comparator `1eeeb9f09`, and traversal selector
+  `1a7745fa1` were recovered from checksum-verified bundles. The separate
+  stdlib placement-evidence patch was also preserved. None of those
+  candidates was integrated into `main` by the validation handoff. Keep
+  their receipts and owner decisions separate from the three landed fixes.
+- The [Core frontier and Surface owner-origin pilots](docs/research/math-corpus-coverage/experiments.md)
+  passed 19 focused Reference/native comparisons on the consolidated base.
+  They are opt-in reports only. The existing optimizer already proves the
+  positive bounds control. No new syntax, provider authority, guard-elision
+  rule, spec lock, or broader qualification follows.
+
 ## 1. Project and workstream
 
 Vive is a research-stage language with a checked Core and a Surface frontend.
