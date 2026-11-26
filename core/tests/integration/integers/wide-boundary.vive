@@ -1,0 +1,30 @@
+import ../../../std/word_product.vive
+
+proc full_product in a:word b:word hi?:word lo?:word ok = hi lo err =
+  call product a b hi lo ?
+  return ok
+end
+
+proc narrow_product in a:u64 b:u64 out?:u64 ok = out err =
+  int.mul out a b ?
+  return ok
+end
+
+proc from_full_product in a:word b:word out?:word ok = out err =
+  locals hi:word lo:word
+  call product a b hi lo ?
+  eq hi 0 -> fit refused
+fit:
+  set out lo
+  return ok
+refused:
+  return err
+end
+
+proc publish_product in source:bytes target:mutbytes b:word ok = err =
+  locals a?:word lo?:word
+  bytes.read a source 0 u64le ?
+  call from_full_product a b lo ?
+  bytes.write target 0 u64le lo ?
+  return ok
+end

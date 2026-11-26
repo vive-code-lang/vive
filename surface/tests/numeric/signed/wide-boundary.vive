@@ -1,0 +1,9 @@
+module wide_boundary;
+pub domain Small = -3..3;
+pub domain Wider = -8..8;
+pub domain Signed = -9223372036854775808..9223372036854775807;
+
+pub narrow_cancel(x:Small) -> Small { return (x+3)-3; }
+pub exact_cancel(x:Small) -> Small { return Small((Wider(x)+3)-3); }
+pub wider_step(x:Small) -> Wider { return Wider(x)+3; }
+pub minimum_cancel(x:Signed) -> Signed { return (x-1)+1; }
