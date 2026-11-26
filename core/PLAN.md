@@ -141,6 +141,25 @@ For layout, borrow, sharing, storage reuse and guard removal, retain exact ident
 
 Backend admission must state width, overflow, IEEE/bitcast/NaN, endianness and representation limits. The mathematical interpreter agreeing with a law does not certify a C representation or trusted adapter. Continue independent actual host-data/ABI tests.
 
+### Validate existing motion before expanding it
+
+Use the existing `Optimize/Loops/Motion.lean` and native ordered-loop
+rendering as the first subjects, not a new motion pass. Check two obligations
+independently: the available value equals the original SSA value at every
+replaced use, and earlier evaluation cannot change refusal, observable
+prefix, or termination. Include zero trips, an empty first lap, and exactly
+one recurrence update on each completing backedge. A fallible initializer
+before a guard must fail the placement check even when its value would match
+in every successful iteration. Compare actual selection and Reference/native
+behavior with the pass on and off at `-O0`/`-O2`; unknown or budget exhaustion
+uses the ordinary plan. Treat modeled preservation separately from C rendering.
+
+Next, coordinate one scalar signed-predicate lowering proof on actual Surface
+output. Only pursue a wider algebraic guard search if existing loop and SSA
+facts demonstrably miss a material case. The [joint research record](../docs/surface-core-plan.md#research-follow-ups-after-the-bounded-pilots)
+pins the controls and translator/host assumptions. The explicit-wide tests
+do not authorize early narrowing, trap removal, or default widening.
+
 ## One small translation-evidence pilot
 
 Coordinate one named Surface-to-Core rule, such as checked propagation or failure cleanup. Evidence should identify the intended source statement and both custody exits, not merely a well-typed target. Retain the C compiler, renderer and OS assumptions explicitly. Verify that proof-only edits preserve the selected native artifact without linking Lean, a solver or a proof interpreter into the target.

@@ -166,6 +166,89 @@ and run current qualification on matching Lean 4.19.0 tools. Run the
 signed scalar receiver first; retain each stage's exit and output before
 continuing in handover order.
 
+## Research follow-ups after the bounded pilots
+
+Keep the [decision receipt and explicit-wide results](research/math-corpus-coverage/experiments.md#revalidate-a-closed-decision-receipt)
+as regression controls. The receipt still checks the current graph and
+skips only deterministic evaluation. Equal mathematical outputs do not
+make narrow intermediates equivalent. The studies below have not run;
+they do not advance [#25](https://github.com/vive-code-lang/vive/issues/25),
+[#75](https://github.com/vive-code-lang/vive/issues/75) or
+[#76](https://github.com/vive-code-lang/vive/issues/76), refresh the paired
+lock, or change grammar, ABI, optimization defaults or the 2x authoring gate.
+
+### 1. Surface: refresh dependencies when a lookup stays empty
+
+[Incremental Type-Checking for Free](https://aronzwaan.github.io/assets/oopsla22.pdf)
+sections 4.1-4.3, figures 8-9: an edge can leave a query answer unchanged while
+changing what might invalidate it later. The technique does not handle
+shadowing as described in section 4.2. [Scope States](https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.ECOOP.2021.1)
+sections 3.2-3.3 explains why even a negative answer needs a complete search.
+Start at `core/Vive/Surface/Resolve/Names.lean` on a complete acyclic package.
+In one witness, `p.pick` stays missing when `p` is retargeted, then resolves
+when the new module declares it. Separately test missing -> private -> public
+returning `17` -> same-signature body returning `29` -> missing. Revalidate
+the ordered lookup, including local priority; never reuse a failed or
+unfinished load. Zero cold/warm mismatch in diagnostics, origins or executed
+outcomes is required. Measure complete read-only query CPU and peak RSS
+against cold, not time saved by skipping execution of a fixture. No change to
+the snapshot-checked writer.
+
+### 2. Core: validate placement separately from value equivalence
+
+[Tristan and Leroy's verified Lazy Code Motion validator](https://xavierleroy.org/publi/validation-LCM.pdf)
+sections 4.2-4.3 and 7.3 separates value availability from safe anticipation:
+moving a division across a branch, loop, or divergent call can introduce a
+new failure even if the values agree on paths reaching the original site.
+[Crellvm](https://sf.snu.ac.kr/publications/crellvm.pdf) section 1.1 motivates
+checking the actual selected transformation, not a parallel example. Begin
+with `core/tests/integration/loop_plans/motion.vive`: `observe_motion` at
+`mode=0, src=01fe, cursor=0, x=2, y=1` expects `(status,last,value)=(0,1,48)`;
+missing or doubling the recurrence update gives `31` or `65`. Keep the
+zero-trip `chase` and empty-first-lap `peeled` cases. Mutate an initializer to
+use checked division before the guard: the placement check must reject it.
+Compare ordinary Reference and selected native code with the pass on/off
+at Clang `-O0`/`-O2`. Unknown results must not justify a plan. Do not add a
+proof runtime or claim that a checked plan certifies the renderer or compiler.
+
+### 3. Joint: prove one actual signed predicate lowering
+
+[LeanMLIR](https://drops.dagstuhl.de/storage/00lipics/lipics-vol309-itp2024/LIPIcs.ITP.2024.9/LIPIcs.ITP.2024.9.pdf)
+sections 3-5 shows how to connect local denotation to an enclosing program.
+Do not import LLVM poison semantics. Start with a Surface signed `a > b`
+used both as a value and in a branch. Compare the source's signed predicate
+against the actual checked `emit-core-export` result, not hand-written
+surrogate Core. Run all 49 pairs from `[-3,3]`, separately test minimum,
+maximum and equality, and reject missing bias (`0,-1`), swapped operands
+and swapped branch destinations. Compare inline and shared native rendering
+at Clang `-O0`/`-O2`. Scope the modeled result to scalars, with effects,
+ownership, C compilation and adapters explicitly outside the theorem.
+[Alive-Infer](https://arxiv.org/html/1611.05980v3) sections 2-3 is a
+separate lead for proposing guards if existing facts miss a case; samples
+may guide search, never establish the precondition.
+
+### 4. Surface: measure typed drafts without adding executable holes
+
+[Hazelnut](https://arxiv.org/html/1607.04180v5) sections 3.3 and 4 lets an
+edit defer a type obligation while keeping the surrounding draft meaningful.
+Try one read-only scalar expression or result payload in
+[Surface editing](../surface/EDITING.md), against the same text-only repair
+context. Applying an edit still requires fresh checking; a preview grants no
+authority and is never an executable hole. Use the
+[OpenAI grader-audit methodology](https://openai.com/index/separating-signal-from-noise-coding-evaluations/):
+an independent grader must accept a behaviorally equivalent repair and
+reject wrong nominal/failure mutations before a held-out comparison. Include
+stale context, a valid later occurrence and a preserved trap. Count complete
+task cost, including retrieval, repair failures and validation. Only expand
+to custody if a separate pending-duty oracle is ready.
+
+[RealCake](https://drops.dagstuhl.de/storage/00lipics/lipics-vol222-ecoop2022/LIPIcs.ECOOP.2022.1/LIPIcs.ECOOP.2022.1.pdf)
+is a different contract: tolerance against real-valued results, not strict IEEE
+behavior. For example, splitting `(1+2^-27)*(1-2^-27)-1` at binary64
+round-to-nearest yields `+0` with inexact set; a fused operation gives the
+exact `-2^-54`. Do not introduce default contraction or fast math. Reopen
+only for a named workload, explicit error/flag policy and measured benefit.
+
 ## Publication and handoff
 
 Each slice records source and tool revisions, exact commands and exit statuses,

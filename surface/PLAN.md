@@ -569,6 +569,29 @@ Standalone modules, package members and framed procedures share the Lean elabora
 
 The compiler now schedules inference from changed dependencies, folds some single-use helpers and streams export publication. The [M5 qualification](../benchmarks/results/2026-11-14-linear-compiler/README.md) records faster large checks, nearly unchanged helper rebuilds and a 12.8% aggregate cold-export regression. Reproduce current stage costs before prioritizing wide joins, expanded generic instances, package images or per-call materialization; retain their budget/correctness controls while deferring speculative tuning. Preserve the incumbent planner's optimization coverage and the supported call semantics. Measure compile time, rebuild time, peak memory, expanded output, scratch I/O and native runtime separately. The [algorithm design](../docs/research/compiler-scaling-design.md) explains the outstanding source-linear memory bound.
 
+### Research candidates for S3 and S4
+
+1. **S4: revalidate an absent imported name across two edits.** Run one
+   qualified lookup over a complete acyclic package: retarget its alias to a
+   different module where the name is still absent, then introduce the name on
+   that new route. Retargeting must refresh dependencies even on an unchanged
+   answer. Preserve caller-local priority and distinguish absent, private,
+   and public declarations. Compare the current cold diagnostic, origin, and
+   checked executable behavior; do not substitute a validated name for a fresh
+   provider body. Keep `apply --expect` and loader failures conservative.
+2. **S3: compare a typed expression draft with text-only repair.** Reuse the
+   checked site and context for one scalar or result payload. A draft can
+   report an expected type and unfinished obligation, but cannot persist in
+   source, emit code, or grant a permission. Recheck the complete current
+   graph at application. Hold out a stale provider, wrong nominal, a later
+   valid occurrence, and a preserved intermediate trap. The independent grader
+   must accept an equivalent repair and reject a wrong-but-same-layout result
+   before registrations close. Retain the 2x whole-task floor and count failed
+   attempts. No grammar commitment.
+
+The [joint research record](../docs/surface-core-plan.md#research-follow-ups-after-the-bounded-pilots)
+names the primary sources, test order, and stop conditions.
+
 ## Value-use contracts and call transport
 
 Follow the [resolved research review](../docs/research/value-use-and-call-transport.md) and [Core staged plan](../core/design/value-transport-plan.md). Preserve Surface snapshot semantics, Core marked/`val` copies, ordinary formal write-back and occupancy. Separate semantic admission facts from optional optimization summaries. Compare candidate transports against retained controls before selecting a default; no native theorem or whole-agent gain follows from the review.

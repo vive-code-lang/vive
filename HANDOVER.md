@@ -3,6 +3,21 @@
 Written for the 2026-11-24 harness transfer. Use the current state and
 roadmap below; historical evidence retains its producing revision.
 
+## November 26, 2026 - decision receipts and explicit wide arithmetic
+
+- Reconciled from canonical `9f9c8a7f4`, not the older original checkout.
+  The maintenance consolidation and preceding pilots were already upstream.
+  No old transfer patch needed replay.
+- The [receipt and arithmetic pilots](docs/research/math-corpus-coverage/experiments.md#revalidate-a-closed-decision-receipt)
+  each exited 0 on pinned Lean 4.19.0. The receipt runner's checked raw-Core
+  locations use `path:line`, and the exit mask includes retained input
+  slots. Signed Surface wire inputs outside the JSON safe-integer range are
+  decimal strings. Native controls used Clang 18.1.8 on x86-64 Linux.
+- Next start with the [two-edit Surface lookup and Core placement validator](docs/surface-core-plan.md#research-follow-ups-after-the-bounded-pilots).
+  Keep signed lowering and typed drafts separate. These are unrun proposals,
+  not grammar or optimizer changes; existing authoring and paired-spec gates
+  remain in force.
+
 ## November 26, 2026 - refusal and publication experiments
 
 - Reconciled canonical base `d8cdd2042` in a separate checkout. The original
