@@ -2841,8 +2841,10 @@ and the map after either outcome.</p>
 unchanged. No public loan, new provider adapter or Core ABI change is
 introduced. See the
 <a href="../tests/stdlib/hashmap-membership/QUALIFIED.md">qualification</a> for the
-finite lifecycle, wrapped-chain, filled-capacity, boundary, refusal,
-growth-rehash evidence.</p>
+finite lifecycle, filled-capacity, boundary, refusal and growth-rehash
+evidence. Its <a href="../tests/stdlib/hashmap-membership/QUALIFIED.md#placement-correction-2026-11-23">placement correction</a>
+distinguishes the historical wrapped chain from the separate current-placement
+case.</p>
 <p><a id="s-library-034"></a>
 <strong>S-LIBRARY-034 - Copied word-map upsert.</strong> The ordinary std.hashmap facade
 MAY bind <code>upsert(edit map:Map,key:Key,value:Value)-&gt;Result[Done,Refused]</code> to the
@@ -2874,7 +2876,11 @@ and keeps the usable capacity. A miss preserves the contents and capacity.
 Neither outcome requests allocation. No public loan, new provider adapter or
 Core ABI change is introduced. See the
 <a href="../tests/stdlib/hashmap-remove/QUALIFIED.md">qualification</a> for the finite
-hit, miss, collision-chain, reinsertion, and allocation-refusal evidence.</p>
+hit, miss, reinsertion and allocation-refusal evidence. Its
+<a href="../tests/stdlib/hashmap-remove/QUALIFIED.md#placement-correction-2026-11-23">placement correction</a>
+limits the original collision-chain observation to the earlier provider.
+<a href="../tests/stdlib/hashmap-remove-entry/QUALIFIED.md#placement-correction-2026-11-23">Separate entry-procedure cases</a>
+exercise the current wrapped placement.</p>
 <p><a id="s-library-032"></a>
 <strong>S-LIBRARY-032 - Checked word hash-map subset and requirement transport.</strong>
 The ordinary std.hashmap Source module MAY bind the existing checked

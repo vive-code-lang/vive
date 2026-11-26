@@ -30,6 +30,10 @@ consuming-iterator bindings transfer the whole map. Empty drain finish
 recovers the original capacity, nonempty finish returns the drain, and
 destructive finalizers free the backing. The private pair replay does
 not expose `drain_next` or `into_next` in public `std.hashmap`.
+The earlier switch to Fibonacci placement changes physical buckets and can
+change scan order, which was already unspecified. The paired reference
+links the original placement-dependent histories separately from the
+current-provider wrapped-chain cases. This adds no ordering guarantee.
 
 Editorial VC-007 clarification: both references describe the existing
 `std.hashset` facade, including dense capacity, exact word-set outcomes,

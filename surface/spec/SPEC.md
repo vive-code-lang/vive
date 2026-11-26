@@ -3275,8 +3275,10 @@ The insert-only duplicate, upsert, lookup and removal contracts remain
 unchanged. No public loan, new provider adapter or Core ABI change is
 introduced. See the
 [qualification](../tests/stdlib/hashmap-membership/QUALIFIED.md) for the
-finite lifecycle, wrapped-chain, filled-capacity, boundary, refusal,
-growth-rehash evidence.
+finite lifecycle, filled-capacity, boundary, refusal and growth-rehash
+evidence. Its [placement correction](../tests/stdlib/hashmap-membership/QUALIFIED.md#placement-correction-2026-11-23)
+distinguishes the historical wrapped chain from the separate current-placement
+case.
 
 <a id="s-library-034"></a>
 **S-LIBRARY-034 - Copied word-map upsert.** The ordinary std.hashmap facade
@@ -3312,7 +3314,11 @@ and keeps the usable capacity. A miss preserves the contents and capacity.
 Neither outcome requests allocation. No public loan, new provider adapter or
 Core ABI change is introduced. See the
 [qualification](../tests/stdlib/hashmap-remove/QUALIFIED.md) for the finite
-hit, miss, collision-chain, reinsertion, and allocation-refusal evidence.
+hit, miss, reinsertion and allocation-refusal evidence. Its
+[placement correction](../tests/stdlib/hashmap-remove/QUALIFIED.md#placement-correction-2026-11-23)
+limits the original collision-chain observation to the earlier provider.
+[Separate entry-procedure cases](../tests/stdlib/hashmap-remove-entry/QUALIFIED.md#placement-correction-2026-11-23)
+exercise the current wrapped placement.
 
 <a id="s-library-032"></a>
 **S-LIBRARY-032 - Checked word hash-map subset and requirement transport.**
