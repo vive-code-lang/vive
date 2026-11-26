@@ -68,6 +68,13 @@ Clang builtin when the checked plan excludes a domain error. The
 math-`errno` fallback and the host admission rules remain in force.
 Surface's existing floating-environment boundary is unchanged.
 
+Source-review corrections for VC-007/013/014: distinguish nonfaulting
+ordinary-specialization forwarding from open callback duties; distinguish
+word-facing borrowed Rust entries with internal floating arithmetic from
+the owning rejection; name both reserved sparse helpers; and label the
+private traversal bridge's index tape as host-side evidence. No new
+public entry, traversal selector, edition or reviewed revision.
+
 Editorial S-TASK-001 / VC-008 clarification: the exact Bytes formal can
 serve either worker, but Words is captured once by each worker from the
 same incoming formal. Distinct roots and mixed Bytes/Words refuse during
