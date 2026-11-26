@@ -78,7 +78,7 @@ def main():
         core_tool_build_provenance='UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation',
         lean_import_closure=dict(roots=roots, modules={n: dict(source=str(v['source'].relative_to(ROOT)), imports=v['imports']) for n, v in modules.items()}, artifacts_before=artifacts, native_artifacts_before=native_artifacts, sdk_import_boundaries=sdk,
             limits='Selected reader source-header imports and local native inputs; no artifact/source consistency attestation. SDK separately version/tool-hash bounded. No automatic builds or cache bundling.'),
-        cohorts='8 independent signed scalar count histories; route/optimization repeats reuse frozen mathematical values and physical words. Three static controls include exact historical signed-sum/count refusal reuse; one accumulator fault reuses an original oracle. The historical full-word25 cohort is preserved, not rerun or counted here.',
+        cohorts='8 independent signed scalar count histories; route/optimization repeats reuse frozen mathematical values and physical words. Two refusals and one Source-only adoption are separate from native histories. One accumulator fault reuses an original oracle. The historical full-word25 cohort is preserved, not rerun or counted here.',
         limits='Existing uint64 transport only, with interpretation determined by Source domain. Pointer prototypes are authored tests; value carriers include actual generated headers. Exercised Count0..4 does not narrow existing zero-based u64 endpoint eligibility or restore a u32 ceiling. Signed/count graphs stay pure scalar; no record/outcome/owner/provider/host/view grant. No observed helper-call-count/temporal order, C signed ABI, native loop theorem, packaging requalification, timing, size or whole-agent claim.')
     def save():
         (out / 'report.tmp').write_text(json.dumps(report, indent=2) + '\n'); (out / 'report.tmp').replace(out / 'report.json')
@@ -104,6 +104,13 @@ def main():
         report['historical_full_word_control'] = dict(record=packet['historical_control'], execution='not replayed; inherited qualification, outside new8 histories'); save()
         for row in refusals:
             source = out / (row['id'] + '.vive'); source.write_text(row['source'] + '\n'); destination = out / (row['id'] + '.core.vive')
+            if row['id'] == 'signed-sum-count-stays-excluded':
+                require(row['expected_code'] == 'S_UNSUPPORTED', 'historical sum/count forecast changed')
+                result = run('adopt-source-' + row['id'], [ROOT / 'surface/vive', 'check', source])
+                require(json.loads(result.stdout)['status'] == 'checked' and not result.stderr, 'sum/count Source control not checked')
+                report['controls'].append(dict(id=row['id'], classification='#422 Source-only adoption',
+                    exit=result.returncode, expected=row, source=identity(source), runtime=False)); save()
+                continue
             result = run('refuse-source-' + row['id'], [ROOT / 'surface/vive', 'emit-core-export', source, '--entry', 'run', '--output', destination], (2,))
             require(json.loads(result.stderr)['diagnostic']['code'] == row['expected_code'] and not destination.exists() and not result.stdout, 'static refusal cause/output changed')
             report['controls'].append(dict(id=row['id'], classification='historical Source refusal reuse' if 'reused_from' in row else 'separate frozen Source refusal', exit=result.returncode, expected=row, source=identity(source))); save()
@@ -178,7 +185,7 @@ def main():
         require(len(rows) == 1 and rows[0]['ok'] and rows[0]['words'] != wanted and observed['ok'] and observed['words'] != wanted, 'unchanged oracle failed to expose admitted wrong accumulator update')
         report['controls'].append(dict(id='admitted-accumulator-sign-fault', source=identity(mutated), unchanged_api=True, unchanged_oracle=case, native=rows, native_assertion_exit=result.returncode, reference=observed, binary=identity(binary), files={str(p.relative_to(out)): identity(p) for p in products.iterdir()})); save()
         require(len(report['cli']) == 8 and len(report['reference']) == 16 and len(report['pointer']) == len(report['value']) == 32, 'incomplete signed count gate')
-        guard(); report.update(status='passed', original_histories=8, mathematical_cli=8, reference_observations=16, pointer_native=32, value_native=32, separate_source_refusals=3, admitted_accumulator_fault=1)
+        guard(); report.update(status='passed', original_histories=8, mathematical_cli=8, reference_observations=16, pointer_native=32, value_native=32, separate_source_refusals=2, current_source_only_adoptions=1, admitted_accumulator_fault=1)
     except BaseException as error:
         report.update(status='failed', error=repr(error)); raise
     finally:

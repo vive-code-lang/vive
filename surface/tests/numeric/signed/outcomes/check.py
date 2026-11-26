@@ -89,7 +89,7 @@ def main():
         core_tool_build_provenance='UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation',
         lean_import_closure=dict(roots=roots, modules={n: dict(source=str(v['source'].relative_to(ROOT)), imports=v['imports']) for n, v in modules.items()}, artifacts_before=artifacts, native_artifacts_before=native_artifacts, sdk_import_boundaries=sdk,
             limits='Selected reader source-header imports and local native inputs; no artifact/source consistency attestation. SDK separately version/tool-hash bounded. No automatic builds or cache bundling.'),
-        cohorts='10 original output/wrapper histories plus four separately frozen input histories; route/optimization repeats reuse frozen physical words. One admitted payload-route mutation and four static actors are separate, including both callable modes for the record-bearing outcome exclusion. No standalone outcome JSON or historical native replays.',
+        cohorts='10 original output/wrapper histories plus four separately frozen input histories; route/optimization repeats reuse frozen physical words. The admitted payload-route mutation, two refusals, one Source-only adoption and two producer-export commands are separate. No standalone outcome JSON or historical native replays.',
         limits='Existing uint64 transport only, with interpretation determined by Source domain. Pointer prototypes are authored tests; value carriers include actual generated headers. Outer native success is distinct from Source Ok/Err; Err0 is ordinary and inactive padding is physical zero. No standalone outcome/record JSON, record-bearing native outcome, application C struct, temporal-order/call-count, native theorem, timing, size or whole-agent claim.')
     def save():
         (out / 'report.tmp').write_text(json.dumps(report, indent=2) + '\n'); (out / 'report.tmp').replace(out / 'report.json')
@@ -116,8 +116,24 @@ def main():
             if 'source_path' in row: source = HERE / row['source_path']
             else:
                 source = out / (row['id'] + '.vive'); source.write_text(row['source'] + '\n')
+            if row['id'] == 'signed-outcome-count-mixture':
+                require(row['expected_code'] == 'S_UNSUPPORTED', 'historical outcome/count forecast changed')
+                result = run('adopt-source-' + row['id'], [ROOT / 'surface/vive', 'check', source])
+                require(json.loads(result.stdout)['status'] == 'checked' and not result.stderr, 'outcome/count Source control not checked')
+                report['controls'].append(dict(id=row['id'], classification='#422 Source-only adoption',
+                    exit=result.returncode, historical_expected_code=row['expected_code'], source=identity(source), runtime=False)); save()
+                continue
             for calls in ('inline', 'shared') if 'source_path' in row else ('inline',):
                 destination = out / (row['id'] + '-' + calls + '.core.vive')
+                if row['id'] == 'record-bearing-outcome-native-exclusion':
+                    require(row['expected_code'] == 'S_ENTRY', 'historical record producer forecast changed')
+                    result = run('adopt-producer-' + row['id'] + '-' + calls, [ROOT / 'surface/vive',
+                        'emit-core-export', source, '--entry', row['entry'], '--calls', calls, '--output', destination])
+                    require(destination.is_file() and not result.stderr, 'adopted record producer did not emit')
+                    report['controls'].append(dict(id=row['id'], classification='#425 producer export only',
+                        calls=calls, exit=result.returncode, historical_expected_code=row['expected_code'],
+                        source=identity(source), runtime=False)); save()
+                    continue
                 result = run('refuse-' + row['id'] + '-' + calls, [ROOT / 'surface/vive', 'emit-core-export', source, '--entry', row.get('entry', 'run'), '--calls', calls, '--output', destination], (2,))
                 require(json.loads(result.stderr)['diagnostic']['code'] == row['expected_code'] and not destination.exists() and not result.stdout, 'static refusal cause/output changed')
                 report['controls'].append(dict(id=row['id'], calls=calls, exit=result.returncode, diagnostic=row['expected_code'], source=identity(source), signed_resource_fence_exercised=False if row['id'] == 'signed-outcome-resource-mixture' else None)); save()
@@ -199,7 +215,7 @@ def main():
         report['controls'].append(dict(id='admitted-payload-sign-route', source=identity(mutated), unchanged_api=True, unchanged_oracle=case, native=rows, native_assertion_exit=result.returncode, reference=observed, binary=identity(binary), files={str(p.relative_to(out)): identity(p) for p in products.iterdir()})); save()
         for cohort, refs, natives in [('outputs', 20, 40), ('inputs', 8, 16)]:
             require(sum(r['cohort'] == cohort for r in report['reference']) == refs and all(sum(r['cohort'] == cohort for r in report[form]) == natives for form in ('pointer', 'value')), 'incomplete signed outcome cohort')
-        guard(); report.update(status='passed', original_output_histories=10, output_reference=20, output_pointer=40, output_value=40, separate_input_histories=4, input_reference=8, input_pointer=16, input_value=16, separate_static_actors=4, static_refusal_commands=5, admitted_payload_fault=1)
+        guard(); report.update(status='passed', original_output_histories=10, output_reference=20, output_pointer=40, output_value=40, separate_input_histories=4, input_reference=8, input_pointer=16, input_value=16, separate_static_actors=4, static_refusal_commands=2, source_only_adoptions=1, producer_adoption_commands=2, admitted_payload_fault=1)
     except BaseException as error:
         report.update(status='failed', error=repr(error)); raise
     finally:

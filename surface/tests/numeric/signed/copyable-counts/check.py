@@ -78,7 +78,7 @@ def main():
         core_tool_build_provenance='UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation',
         lean_import_closure=dict(roots=roots, modules={n: dict(source=str(v['source'].relative_to(ROOT)), imports=v['imports']) for n, v in modules.items()}, artifacts_before=artifacts, native_artifacts_before=native_artifacts, sdk_import_boundaries=sdk,
             limits='Selected reader source-header imports and local native inputs; no artifact/source consistency attestation. SDK separately version/tool-hash bounded. No automatic builds or cache bundling.'),
-        cohorts='8 new independent copyable-count histories; inline/shared and O0/O2 repeat frozen physical words. Three static actors/four refusal commands and one admitted record-update fault are separate. Old Source-only adoptions are metadata, not new native histories.',
+        cohorts='8 independent copyable-count histories; inline/shared and O0/O2 repeat frozen physical words. Two refusal and two producer-export commands across three static actors are separate, as is the admitted record-update fault. Neither producer export adds native histories.',
         limits='Existing uint64 transport only, with interpretation determined by Source domain. Pointer prototypes are authored tests; value carriers include actual generated headers. Leaf domains retain signed/unsigned/Bool meaning; Source Err0 and padding zeros are distinct from outer native false. No compound CLI JSON, record-bearing native-outcome grant, ownership/provider/host/view authority, u32 endpoint ceiling, application C struct, call-count/order proof, native loop theorem, timing, size or whole-agent claim.')
     def save():
         (out / 'report.tmp').write_text(json.dumps(report, indent=2) + '\n'); (out / 'report.tmp').replace(out / 'report.json')
@@ -108,6 +108,15 @@ def main():
                 source = out / (row['id'] + '.vive'); source.write_text(row['source'] + '\n')
             for calls in ('inline', 'shared') if 'source_path' in row else ('inline',):
                 destination = out / (row['id'] + '-' + calls + '.core.vive')
+                if row['id'] == 'record-bearing-outcome-native-still-excluded':
+                    require(row['expected_code'] == 'S_ENTRY', 'historical record producer forecast changed')
+                    result = run('adopt-producer-' + row['id'] + '-' + calls, [ROOT / 'surface/vive',
+                        'emit-core-export', source, '--entry', row['entry'], '--calls', calls, '--output', destination])
+                    require(destination.is_file() and not result.stderr, 'adopted record producer did not emit')
+                    report['controls'].append(dict(id=row['id'], classification='#425 producer export only',
+                        calls=calls, exit=result.returncode, historical_expected_code=row['expected_code'],
+                        source=identity(source), runtime=False)); save()
+                    continue
                 result = run('refuse-' + row['id'] + '-' + calls, [ROOT / 'surface/vive', 'emit-core-export', source, '--entry', row.get('entry', 'run'), '--calls', calls, '--output', destination], (2,))
                 require(json.loads(result.stderr)['diagnostic']['code'] == row['expected_code'] and not destination.exists() and not result.stdout, 'static refusal cause/output changed')
                 report['controls'].append(dict(id=row['id'], calls=calls, exit=result.returncode, diagnostic=row['expected_code'], source=identity(source))); save()
@@ -189,7 +198,7 @@ def main():
         require(len(rows) == 1 and rows[0]['ok'] and rows[0]['words'] != wanted and observed['ok'] and observed['words'] != wanted, 'unchanged oracle failed to expose admitted record-update fault')
         report['controls'].append(dict(id='admitted-record-update-sign-fault', source=identity(mutated), unchanged_api=True, unchanged_oracle=case, native=rows, native_assertion_exit=result.returncode, reference=observed, binary=identity(binary), files={str(p.relative_to(out)): identity(p) for p in products.iterdir()})); save()
         require(len(report['reference']) == 16 and len(report['pointer']) == len(report['value']) == 32, 'incomplete copyable-count gate')
-        guard(); report.update(status='passed', original_histories=8, reference_observations=16, pointer_native=32, value_native=32, static_actors=3, static_refusal_commands=4, admitted_update_fault=1)
+        guard(); report.update(status='passed', original_histories=8, reference_observations=16, pointer_native=32, value_native=32, static_actors=3, static_refusal_commands=2, producer_adoption_commands=2, admitted_update_fault=1)
     except BaseException as error:
         report.update(status='failed', error=repr(error)); raise
     finally:

@@ -111,7 +111,7 @@ def main():
         core_tool_build_provenance='UNKNOWN: exact prebuilt executable hashes; no matching/fresh Core build attestation',
         lean_import_closure=dict(roots=roots, modules={n: dict(source=str(v['source'].relative_to(ROOT)), imports=v['imports']) for n, v in modules.items()}, artifacts_before=artifacts, native_artifacts_before=native_artifacts, sdk_import_boundaries=sdk,
             limits='Reference and declaration reader source-header imports and local native inputs; no artifact/source consistency attestation. SDK separately version/tool-hash bounded. No receiver-initiated builds or cache bundling.'),
-        cohorts='12 independent signed record histories; route/optimization repeats reuse frozen physical words. One nested field-route mutation and four static controls are separate; the resource actor adopts its actual earlier S_LIBRARY diagnosis without exercising the signed-resource fence. No record CLI JSON grant or historical native replays.',
+        cohorts='12 independent signed record histories; route/optimization repeats reuse frozen physical words. One nested field-route mutation, two refusals and two Source-only adoptions are separate. The resource actor adopts its earlier S_LIBRARY diagnosis without exercising the signed-resource fence. No record CLI JSON grant or historical native replays.',
         limits='Existing uint64 transport only, with interpretation determined by Source domain. Pointer prototypes are authored tests; value carriers include actual generated headers. Leaf domains retain separate signed/unsigned/Bool meaning. No standalone record JSON, application C record/padding layout, first-guard ordering, native theorem, timing, size or whole-agent claim. Actual host negative uses the normal CLI mandatory declaration-dependency refresh; receiver performs no separate builds.')
     def save():
         (out / 'report.tmp').write_text(json.dumps(report, indent=2) + '\n'); (out / 'report.tmp').replace(out / 'report.json')
@@ -145,6 +145,13 @@ def main():
                 options = ['--core-library', ROOT / recipe['core_library'], '--lake', args.lake]
             else: text = row['source']
             source = out / (row['id'] + '.vive'); source.write_text(text + '\n'); destination = out / (row['id'] + '.core.vive')
+            if row['id'] in ('signed-sum-still-excluded', 'signed-host-still-excluded'):
+                require(row['expected_code'] == 'S_UNSUPPORTED', 'historical signed profile forecast changed')
+                result = run('adopt-source-' + row['id'], [ROOT / 'surface/vive', 'check', source, *options])
+                require(json.loads(result.stdout)['status'] == 'checked' and not result.stderr, 'adopted Source control not checked')
+                report['controls'].append(dict(id=row['id'], classification='current Source-only adoption',
+                    exit=result.returncode, original_forecast=row['expected_code'], source=identity(source), runtime=False)); save()
+                continue
             result = run('refuse-source-' + row['id'], [ROOT / 'surface/vive', 'emit-core-export', source, '--entry', entry, '--output', destination, *options], (2,))
             code = 'S_LIBRARY' if row['id'] == change['id'] else row['expected_code']
             require(json.loads(result.stderr)['diagnostic']['code'] == code and not destination.exists() and not result.stdout, 'static refusal cause/output changed')
@@ -215,7 +222,7 @@ def main():
         require(len(rows) == 1 and rows[0]['ok'] and rows[0]['words'] != wanted and observed['ok'] and observed['words'] != wanted, 'unchanged oracle failed to expose admitted nested-route fault')
         report['controls'].append(dict(id='admitted-nested-field-route', source=identity(mutated), unchanged_api=True, unchanged_oracle=case, native=rows, native_assertion_exit=result.returncode, reference=observed, binary=identity(binary), files={str(p.relative_to(out)): identity(p) for p in products.iterdir()})); save()
         require(len(report['reference']) == 24 and len(report['pointer']) == len(report['value']) == 48, 'incomplete signed record gate')
-        guard(); report.update(status='passed', original_histories=12, reference_observations=24, pointer_native=48, value_native=48, separate_source_controls=4, admitted_wrong_route=1)
+        guard(); report.update(status='passed', original_histories=12, reference_observations=24, pointer_native=48, value_native=48, separate_source_controls=4, static_refusal_commands=2, current_source_only_adoptions=2, admitted_wrong_route=1)
     except BaseException as error:
         report.update(status='failed', error=repr(error)); raise
     finally:
