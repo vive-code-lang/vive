@@ -68,3 +68,72 @@ The native checks used generated C and an independent expected result.
 
 These are finite behavioral checks. No new grammar, ABI, language admission,
 optimizer selection, native refinement theorem, or performance claim.
+
+## Expand a refusal diagnosis without choosing a repair
+
+The standalone `OwnerRefusal.lean` query opts in to evidence from the
+existing checker. It recognizes a direct checked provider call's ordinary
+scalar-error `Err` arm and a blocked one-owner transfer to the exact
+nominal finalizer. The compact reply names the authored use, expected
+formal, chosen owner, innermost held owner, and refusal edge. Expansion
+reports the complete live stack for this rejection (at most eight duties),
+in innermost-first order. Generated bindings and temporary duties are not
+silently discarded: they make this diagnosis unsupported.
+
+From `core/` with the pinned Lean and the imports built:
+
+```sh
+lake env lean --run -- tools/OwnerRefusal.lean SOURCE PROVIDER
+lake env lean --run -- tools/OwnerRefusal.lean SOURCE PROVIDER --expand RECEIPT
+lake env python3 ../docs/research/math-corpus-coverage/check_refusal_evidence.py \
+  "$(lake env which lean)"
+```
+
+Expansion rechecks instead of trusting the receipt. The address binds
+captured Source and provider closures, their selections, the normal
+profile, Lean version, schema, and the rederived diagnostic and evidence.
+It is not an attestation of the checker binary or an API-cache hit.
+The ordinary diagnostic, admission, and cleanup are unchanged.
+
+`check_refusal_evidence.py` exited 0 at base `d8cdd2042` plus this pilot.
+The authored control caught the first wrong actual and checked the two
+live duties and their exact `settle` formal. `Err(0)` remained ordinary
+refusal. The same ownership conflict in the success arm did not get a
+refusal explanation. Changing Source or private provider text invalidated
+expansion; reversing the two transfers admitted the fixture. The check
+did not test agent repair cost or returned-owner lineage. Keep the report
+opt-in; do not add repair syntax on this evidence.
+
+## Observe publication around a grouped scatter refusal
+
+The oracle runs the existing checked `scatter` root through the Reference
+machine and compiles both normal and `--without loop-lowering` C exports.
+It checks untouched binaries for ordinary return, final bytes, padding,
+and host canaries. A second copy records the fixture's destination stores
+and group authorization decisions. Store order is compared exactly on
+scalar paths and within each row; only rows of a fully authorized,
+disjoint group may be reordered in the comparison.
+
+```sh
+# From core/ with the pinned Lean, built imports, and Clang on PATH.
+lake env python3 ../docs/research/math-corpus-coverage/check_commit_prefix.py \
+  "$(lake env which lean)"
+```
+
+`check_commit_prefix.py` exited 0 at base `d8cdd2042` plus this pilot:
+five Reference controls, 20 untouched native endpoint checks and 20
+emitted-C trace checks with Lean 4.19.0 and Clang 18.1.8. The seven-byte
+loan refused without publishing. The eight-byte refusal kept the preceding
+big-endian store. With eight-row groups active at `-O2`, refusal in row 18
+(zero-based) discarded staging for the group starting at row 16; scalar
+replay completed rows 16 and 17 and preserved only the first field of row
+18. `-O0` uses the emitter's scalar fallback even with the pass enabled.
+At `-O2`, injecting an early publish/restore at byte 132 preserved the
+endpoint but failed the same store oracle; the injected grouped path was
+inactive at `-O0`.
+
+The C recorder covers the enumerated sites of this fixture. It is not a
+trace of the untouched machine code or a general host observation model.
+The pilot does not cover live-owner refusal or alternate providers, prove
+native refinement, measure speed, or change optimizer selection. Keep
+the check as a regression for the existing optimization boundary.

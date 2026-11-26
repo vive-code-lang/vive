@@ -3,6 +3,23 @@
 Written for the 2026-11-24 harness transfer. Use the current state and
 roadmap below; historical evidence retains its producing revision.
 
+## November 26, 2026 - refusal and publication experiments
+
+- Reconciled canonical base `d8cdd2042` in a separate checkout. The original
+  checkout was behind; it is not the current result. The maintenance
+  consolidation and the first two pilots below are already published work.
+- [Surface refusal expansion and Core scatter prefix](docs/research/math-corpus-coverage/experiments.md#expand-a-refusal-diagnosis-without-choosing-a-repair)
+  passed the two focused checks on pinned Lean 4.19.0. Core's check used
+  Clang 18.1.8: five Reference traces, 20 native endpoints and 20 emitted-C
+  traces. A publish/restore mutation passed endpoints but failed the store
+  oracle at `-O2`. Do not expect grouped execution when compiling at `-O0`.
+- Surface reports the selected ordinary provider `Err(0)` path and an exact
+  LIFO conflict, not returned-owner lineage or a proposed repair. Core's
+  recorder covers this one fixture, not untouched binary event order.
+  No change to syntax, admission, optimizer selection, or spec locks.
+- The next research choices are [negative-dependency receipt reuse and explicit wide arithmetic](docs/research/math-corpus-coverage/proposals.md#5-evidence-reuse-keyed-on-what-a-decision-actually-depended-on).
+  Retain cold replay and intermediate trap/refusal as independent controls.
+
 ## November 26, 2026 - maintenance consolidation
 
 - Canonical `main` incorporated Pi-Sol's process-group test fix `3ff0527ef`,
