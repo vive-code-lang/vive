@@ -25,6 +25,7 @@ structure Options where
   features : Lean.Json := .null
   providerOptions : Lean.Json := .null
   profile : Option String := none
+  refusalEvidence : Bool := false
 
 /-- File-backed and in-memory modules take the same path to a checked program.
     File I/O and decoding a checked Core provider are handled by the caller. -/
@@ -55,7 +56,7 @@ def admit (graph : ModuleGraph) (provider : Option Provider.Catalog := none) (op
     unless linked.origins.contains n do failAt entry.label entry.parsed.name.toSite "S_RESOURCE" s!"unknown single-owner function '{name}'"
     singleOwner := singleOwner.insert n
   let context : TypeEnv := {contextualPositions := mode == .normal && options.profile != some "scalar-0/internal-byte-views"}
-  let pipeline <- Pipeline.checkUnits linked.units context provider linked.publicDeclarations {} singleOwner
+  let pipeline <- Pipeline.checkUnits linked.units context provider linked.publicDeclarations {} singleOwner options.refusalEvidence
   let mut linked := linked
   for f in pipeline.checked.functions do
     if let some origin := f.templateOrigin then

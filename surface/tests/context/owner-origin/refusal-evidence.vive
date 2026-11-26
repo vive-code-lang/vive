@@ -1,0 +1,32 @@
+module refusal_evidence;
+domain Value = 0..255;
+domain Zero = 0..0;
+resource Box using settle;
+mint(seed:Value) -> Result[Box,Zero] = mint_box;
+settle(take box:Box) -> Result[Value,Zero] = settle_box;
+
+pub run(seed:Value) -> Result[Value,Zero] {
+  match mint(17) {
+    Err(code) => { return Err(code); }
+    Ok(outer) => {
+      match mint(23) {
+        Err(code) => { clear := settle(outer); return Err(code); }
+        Ok(inner) => {
+          match mint(seed) {
+            Err(code) => {
+              discarded := settle(outer);
+              closed := settle(inner);
+              later := settle(outer);
+              return Err(code);
+            }
+            Ok(last) => {
+              close_last := settle(last);
+              close_inner := settle(inner);
+              return settle(outer);
+            }
+          }
+        }
+      }
+    }
+  }
+}

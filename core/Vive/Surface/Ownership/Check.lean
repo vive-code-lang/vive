@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Ownership.Model
 import Vive.Surface.Ownership.Signatures
+import Vive.Surface.Ownership.RefusalEvidence
 
 namespace Vive.Surface.Ownership
 
@@ -17,6 +18,8 @@ private structure Walk where
   produces : Std.HashSet String := {}
   terminals : Std.HashSet String := {}
   residentAcquire : Option (Prod Nat Nat) := none
+  diagnosticProviders : Option (Std.HashMap String Provider.CallPlan) := none
+  refusal : Option RefusalSite := none
   residents : List ResidentSite := []
   enclosingOwners : List Duty := []
   /-- The one certified iterator argument that may flow through an operation
@@ -48,7 +51,8 @@ private def exprTy (c : Walk) (locals : Locals) (e : Expr) : Ty := Id.run do
   | .propagate _ x => if let .result ok _ := exprTy c locals x then return ok else return .named ""
   | _ => return .named ""
 
-private def takeDuty (c : Walk) (s : Site) (live : List Duty) (identity : DutyId) : Check (List Duty) := do
+private def takeDuty (c : Walk) (s : Site) (live : List Duty) (identity : DutyId)
+    (target : Option (Token × String × String) := none) : Check (List Duty) := do
   let some atName := live.find? (fun d => d.identity == identity)
     | problem c s "owner is unavailable or already consumed"
   if c.enclosingOwners.any (·.identity == identity) then
@@ -56,7 +60,20 @@ private def takeDuty (c : Walk) (s : Site) (live : List Duty) (identity : DutyId
   if atName.retained then problem c s "a retained input cannot be consumed"
   let some top := live.find? (!·.retained)
     | problem c s "owner is unavailable or already consumed"
-  if top.identity != identity then problem c s "consume the innermost live owner first"
+  if top.identity != identity then
+    let message := "consume the innermost live owner first"
+    let details := do
+      let refusal ← c.refusal
+      let (invocation,callee,formal) ← target
+      let checked ← c.checked
+      let binding ← checked.origins[s.key]?
+      guard (atName.identity == .inl binding.toSite.key)
+      let plan ← c.diagnosticProviders.bind (·[callee]?)
+      guard (c.model.finalizers[atName.ty.spelling]? == some callee)
+      RefusalEvidence.explain c.path checked.decl.name.text refusal s invocation formal plan c.model live atName top
+    if let some d := details then
+      liftM <| (failAt c.path s "S_RESOURCE" message : Except String Unit).mapError (Operations.Diagnostics.withDetails · d)
+    else problem c s message
   return live.filter (fun d => d.identity != atName.identity)
 
 private def takeNamed (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) : Check (List Duty) := do
@@ -91,7 +108,8 @@ private def operandTemp? (c : Walk) (outer : Token) (index : Nat) (formal : Ty)
 /-- All taking operands transfer together. The caller can remove a prefix
     from its cleanup stack in either formal order. -/
 private def transfer (c : Walk) (ls : Locals) (live : List Duty) (types : Array Ty)
-    (modes : Array ParamMode) (args : Array Expr) (operands : Array (Option OperandTemp)) :
+    (modes : Array ParamMode) (args : Array Expr) (operands : Array (Option OperandTemp))
+    (target : Option (Token × String × String) := none) :
     Check (List Duty) := do
   let mut seen : List DutyId := []
   let mut moved : List (DutyId × Site) := []
@@ -106,7 +124,7 @@ private def transfer (c : Walk) (ls : Locals) (live : List Duty) (types : Array 
   let mut after := live
   for d in live do
     if let some site := moved.lookup d.identity then
-      after ← takeDuty c site after d.identity
+      after ← takeDuty c site after d.identity target
   return after
 
 private def propagateExit (c : Walk) (s : Site) (live : List Duty) : Check Unit := do
@@ -314,7 +332,12 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
       if after.any (fun d => !d.retained && c.model.pending d.ty) && !c.terminals.contains t.text then
         problem c t.toSite "only the checked terminal may be called while this duty is pending"
       let helperWithLive := c.authored.contains t.text && !after.isEmpty
-      after ← transfer c ls after (sig.params.map (·.2)) sig.modes args operands
+      let target := do
+        let _ ← c.refusal
+        let .procedure name ← resolution | none
+        let #[(formal,_)] := sig.params | none
+        return (t,name,formal)
+      after ← transfer c ls after (sig.params.map (·.2)) sig.modes args operands target
       if c.produces.contains t.text && !c.model.types.residentProducers.contains t.text then
         remember c t.toSite after sig.result helperWithLive
     else if c.model.types.domains.contains t.text && live.any (fun d => !d.retained && c.model.pending d.ty) then
@@ -517,7 +540,10 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
           if n.text == "_" && c.model.linear p then problem c n.toSite "an owning payload cannot be discarded"
           let (ls',next) := extend c armLocals armLive n p
           armLocals := ls'; armLive := next
-        let exit ← block c armLocals armLive body
+        let scope := if c.diagnosticProviders.isSome then
+          {c with refusal := RefusalEvidence.select c.diagnosticProviders c.model.types c.checked ty e tag}
+          else c
+        let exit ← block scope armLocals armLive body
         if let some remaining := exit then
           if remaining.any (fun duty => ns.any fun n => duty.identity == .inl n.toSite.key) then
             problem c tag.toSite "owner must be consumed before leaving its acquisition arm"
@@ -582,7 +608,7 @@ private def prepare (units : Array (String × ParsedModule)) (types : TypeEnv)
   return {model,byName,authored,produces := closure incoming producers,terminals}
 
 private def checkModule (ctx : Context) (path : String) (m : ParsedModule)
-    (singleOwner : Std.HashSet String) : Except String Plan := do
+    (singleOwner : Std.HashSet String) (diagnosticProviders : Option (Std.HashMap String Provider.CallPlan)) : Except String Plan := do
   let model := ctx.model
   let types := model.types
   let mut funcs := {}
@@ -605,6 +631,7 @@ private def checkModule (ctx : Context) (path : String) (m : ParsedModule)
     let name := d.name.text
     let some sig := types.signatures[name]? | continue
     let walk : Walk := {path,model,fn,result := sig.result,checked := ctx.byName[name]?,
+                        diagnosticProviders,
                         selected := singleOwner.contains name,authored := ctx.authored,
                         produces := ctx.produces,terminals := ctx.terminals}
     funcs := funcs.insert name (← analyzeFunction walk sig body)
@@ -613,9 +640,10 @@ private def checkModule (ctx : Context) (path : String) (m : ParsedModule)
 /-- First complete ordinary custody for the entire graph. A later unrelated loss
     must take precedence over a restrictive profile violation in an earlier unit. -/
 def checkUnits (units : Array (String × ParsedModule)) (types : TypeEnv) (typed : Array CheckedFunction)
-    (singleOwner : Std.HashSet String := {}) : Except String (Array Plan) := do
+    (singleOwner : Std.HashSet String := {})
+    (diagnosticProviders : Option (Std.HashMap String Provider.CallPlan) := none) : Except String (Array Plan) := do
   let ctx := prepare units types typed (!singleOwner.isEmpty)
-  let plans ← units.mapM fun (path,m) => checkModule ctx path m singleOwner
+  let plans ← units.mapM fun (path,m) => checkModule ctx path m singleOwner diagnosticProviders
   if singleOwner.isEmpty then return plans
   let mut found : Std.HashSet String := {}
   for (path,m) in units, plan in plans do

@@ -24,7 +24,8 @@ namespace Pipeline
 
 def checkUnits (units : Array (String × ParsedModule)) (imports : TypeEnv := {})
     (provider : Option Provider.Catalog := none) (publicNames : Std.HashSet String := {})
-    (externals : Std.HashSet String := {}) (singleOwner : Std.HashSet String := {}) : Except String Pipeline := do
+    (externals : Std.HashSet String := {}) (singleOwner : Std.HashSet String := {})
+    (refusalEvidence := false) : Except String Pipeline := do
   let headers ← Elaboration.environment units imports
   if !headers.resources.isEmpty then
     Ownership.Signatures.admit headers units publicNames
@@ -35,6 +36,7 @@ def checkUnits (units : Array (String × ParsedModule)) (imports : TypeEnv := {}
   if !checked.types.resources.isEmpty then
     Ownership.Signatures.resolved checked
     ownership ← Ownership.checkUnits units checked.types checked.functions singleOwner
+      (if refusalEvidence then some providers else none)
     checked := {checked with functions := checked.functions.map fun fn =>
       let sites := ownership.findSome? (fun plan => plan.functions[fn.decl.name.text]?.map (·.residents))
       let returns := ownership.findSome? (fun plan => plan.functions[fn.decl.name.text]?.map (fun checkedPlan => checkedPlan.residentReturns))
