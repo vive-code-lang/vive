@@ -1,0 +1,6 @@
+import decision-provider.vive
+
+proc run in value:word out?:word ok = out err =
+  call choose value out ?
+  return ok
+end
