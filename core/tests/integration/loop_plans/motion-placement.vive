@@ -1,0 +1,22 @@
+# The divide returns the same word on the path that reaches the old position.
+# On the bypass, speculative placement introduces refusal instead.
+proc div_guarded in x:word y:word out?:word ok = out err =
+  locals rem:word
+  eq y 0 -> bypass divide
+divide:
+  divmod out rem x y ?
+  return ok
+bypass:
+  set out 19
+  return ok
+end
+
+proc div_early in x:word y:word out?:word ok = out err =
+  locals rem:word
+  divmod out rem x y ?
+  eq y 0 -> bypass done
+bypass:
+  set out 19
+done:
+  return ok
+end
