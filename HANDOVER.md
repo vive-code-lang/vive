@@ -12,10 +12,27 @@ roadmap below; historical evidence retains its producing revision.
   base. Pi-Sol's reader check is a separate receipt for D341/C353.
 - The signed replay/API candidate `5356533fb`, VC-013/spec candidate
   `38365f34c`, one-join comparator `1eeeb9f09`, and traversal selector
-  `1a7745fa1` were recovered from checksum-verified bundles. The separate
-  stdlib placement-evidence patch was also preserved. None of those
-  candidates was integrated into `main` by the validation handoff. Keep
-  their receipts and owner decisions separate from the three landed fixes.
+  `1a7745fa1` were recovered from checksum-verified bundles. The stdlib
+  placement-evidence patch was recovered separately. Consolidated the
+  reviewable portions once:
+  - `2fbf07c28` documents current hash placement and consuming collection
+    exits. Both paired editions reproduce byte-for-byte; all six added
+    reference targets resolve.
+  - `99e5db2bd` restores exact Surface `api` stdout, not request framing
+    or fingerprint input. All nine focused full-word component tests exit 0.
+  - `bf96babbf` rejects grouped ambient IEEE naming collisions before C
+    publication. Nine native-driver/Clang controls match expected exits.
+  - `2a00f5310` corrects borrowed host and traversal evidence statements.
+    Both paired editions reproduce byte-for-byte. The word-facing `root32`
+    C and Rust emission has the corresponding environment checks.
+  - `9fe9b772d` separates signed Source/producer adoptions from refusals.
+    All 16 bounded controls reproduce, with no new native histories.
+    Pi-Sol's complete nine-receiver matched results remain separate
+    evidence at the producing base/candidate.
+- The traversal design, comparator and selector stay preserved but not
+  adopted without syntax/profile approval for [#75](https://github.com/vive-code-lang/vive/issues/75).
+  The ordered-loop evidence is read-only for Core owners, not a queued
+  commit. No lock or publication of raw private evidence.
 - The [Core frontier and Surface owner-origin pilots](docs/research/math-corpus-coverage/experiments.md)
   passed 19 focused Reference/native comparisons on the consolidated base.
   They are opt-in reports only. The existing optimizer already proves the
@@ -32,13 +49,12 @@ parity remain future milestones.
 
 ## 2. Goal and governing instructions
 
-The owner asked to "continue autonomously to finish all language features to
-completion", then to "keep using vllm/GLM-5.3-NVFP4 model" with scoped
-subagents. The latest instruction is to save this checkpoint and continue in
-a new harness. Resume implementation in the receiving harness when the owner
-starts it. No shared Git hold applies. The receiving Shahzad lead owns tracked
-writes, builds and publication. Delegate independent review and scratch drafts,
-and keep coordinating through the project board.
+The owner asked to implement and verify both math-research pilots, preserve
+Pi-Sol's work ahead of machine maintenance, and publish the qualified
+changes separately on `main`. This checkpoint supersedes the historical
+receiving-harness pause. No shared Git hold applies. The Shahzad lead owns
+tracked writes, builds and publication. Keep coordination on the project
+board and preserve the explicit Core ownership and traversal approval gates.
 
 ## 3. Constraints
 
@@ -66,7 +82,7 @@ and keep coordinating through the project board.
 | Authoring metering | Reran 33 focused tests at `89b639fe8`, exit 0. Inspected retained GLM receipts for seven completed requests and one interrupted request. | Gateway/CLI reconciliation, backend version provenance and disjoint counter mapping remain open. |
 | Serial traversal | Re-read the historical replay receipt. Runner exit 0 and 54 expected statuses matched on Core checkout `86380d1e8` with prebuilt tools. | The tool association with current Core source has not been established. The public traversal selector is open. |
 | Count-four | Matched Linux build and all three receiver modes exited 0 at `9c8007be3`, per the inspected summary. Published through `332665bed`. | Full passing and first failed receipts are still requested for private retention. |
-| Signed numeric replay | All nine signed numeric receivers now pin the standalone observer and current Reference/tool guards. Archived generated C matched the frozen native observations. | Full replay against a matched build has not run. The scalar split was exercised only on a historical executable. |
+| Signed numeric replay | Pi-Sol qualified all nine receivers against a matched build at the producing base/candidate. The maintenance intake reproduced 16 static commands from the four adopted receiver updates against current sources. | Full matching executable/Reference replay of all histories was not rerun on the integration revision. |
 | Application and cohort | Confirmed [#25](https://github.com/vive-code-lang/vive/issues/25), [#75](https://github.com/vive-code-lang/vive/issues/75) and [#76](https://github.com/vive-code-lang/vive/issues/76) are open. | The shared oracle, public Plan selector and held-out cohort each need their own acceptance evidence. |
 
 No new full Surface suite or model cohort ran at this checkpoint. Full-suite
@@ -110,12 +126,11 @@ Provider-backed search queries (S-LIBRARY-044) are qualified at Source `9d75688d
 
 - **Count-four** is published. Collect its passing and first failed raw
   receipts separately for evidence retention.
-- **Signed numeric replay** is ready for one matching Lean 4.19.0 build with
-  `surfaceCompiler`, `vive`, `nativeC` and `Vive.Core.Declarations`. Use a clean
-  source checkout and the original frozen packets. For signed records, refresh
-  the declaration dependency before taking guard identities. The archived-C
-  checks did not qualify current tools. This WSL checkout lacked the necessary
-  artifacts and had less than 20 GiB free on the Windows backing volume.
+- **Signed numeric replay** controls are consolidated. Preserve the
+  complete producer receipts and original frozen packets when qualifying
+  another revision. This integration exercised the 16 affected commands
+  through the pinned Lean source replay, not all signed histories. A full
+  WSL build needs restored Windows-volume headroom or another host.
 - **Public traversal** needs Jeff/Core review of the ordinary admission point
   for a writable Plan and a matching compiler build. The bridge and serial
   replay have distinct evidence. See [the Core interface guide](surface/CORE_INTERFACE.md#other-recoveredcurrent-integration-slices).
