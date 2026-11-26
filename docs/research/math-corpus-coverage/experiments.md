@@ -209,3 +209,83 @@ lake env python3 -B ../docs/research/math-corpus-coverage/check_wide_arithmetic.
 The local replay rebuilt 514 Lean modules from matching sources and reused
 59 source-matched imports. The counts above describe the focused controls,
 not a full conformance run or a native refinement theorem.
+
+## Refresh a missing Surface lookup after retargeting
+
+`core/tools/LookupRefresh.lean ENTRY cold|warm` reads `query` lines and
+observes one authored `p.pick()` call in a complete acyclic Surface module
+graph. It compares the exact current alias target, physical paths, call
+site, local candidate, and target member's visibility and position before
+reusing one answer in process. It still loads and parses the graph, collects
+names, admits and lowers the current program, and runs Core Reference.
+Neither the cached name nor a prior body can authorize execution. Missing
+files and cyclic imports return the current diagnosis without a lookup
+receipt. Disk rechecks do not make the query an atomic workspace snapshot.
+
+`check_lookup_refresh.py` exited 0: 23 warm/cold comparisons against
+independent expected origins, diagnostics and results. After retargeting
+`p` from A to B, the member remained absent but the dependency became B.
+Adding it to A did not invalidate the current answer; adding it to B did.
+When both providers resolved, A and B returned `90` and `17` respectively.
+A same-position private declaration did not resolve; an unchanged public
+selection returned `29` after the body edit from `17`. Moving the declaration
+alone refreshed its source position. Missing-file and cycle refusals did
+not mask the later repaired graph. A separate resolver-only collision used
+a real mixed frontend projection: adding and removing the caller-local
+projection invalidated the receipt, and only its unchanged repeat reused
+it. The collision is not an admitted mixed program.
+
+Eight alternating fresh-process pairs, 32 identical queries per process,
+measured median total child CPU of 2.053 s warm and 2.134 s cold; median
+peak RSS was 855,668 and 853,900 KiB, respectively. This includes Lean
+startup, complete graph reload, and current execution in both treatments.
+The small difference is not evidence for a production cache or speedup.
+
+## Validate the selected Core motion plan
+
+`ValidateMotion.lean` audits the actual speed choices for `chase` and
+`peeled` in the pointer-root export of `observe_motion`. It derives cyclic
+membership and latch coverage independently from checked CFG edges,
+requires every replacement site to be visited, and compares original word
+expressions and cached words on every supported one-lap path. It checks
+availability and totality separately; no scratch update can publish a word
+at a different checked site. An OR substitution keeps its placement
+eligibility but fails the value check. Omitting or doubling the private
+update on any of the three backedges fails the recurrence check. A guarded
+divide is allowed at its original PC; moving it onto the bypass is rejected
+by the placement check. In the actual separate `div_guarded`/`div_early`
+controls the quotient is `4` in both, but moving the division introduces
+ordinary refusal for a zero divisor instead of returning `19`.
+
+`check_motion_placement.py` exited 0: 13 Reference motion histories, 52
+untouched native histories, and 13 native histories on a separate emitted-C
+copy instrumented for initialization and advances in each worker. The
+division control adds four Reference and eight native decisions. The speed
+body is present only with loop lowering enabled at Clang `-O2`; with it
+disabled, and at `-O0`, the original body remains. The zero-trip and
+peeled first-lap cases distinguish before-guard from first-backedge
+initialization. Both `chase` latches are exercised. Multi-lap histories
+observe three advances for `chase` and two after `peeled`'s first lap;
+refused histories retain the already-completed output prefix and canaries.
+
+The work covers two selected single-loop profiles, not effects, arbitrary
+control flow, general termination or the C compiler. The modeled checks
+are not a Lean refinement theorem; the trace is not a trace of untouched
+machine code. No new optimization or compiler fallback was installed.
+
+Reproduce from `core/` with the pinned Lean imports built on Linux and Clang
+on `PATH`:
+
+```sh
+lake env python3 -B ../docs/research/math-corpus-coverage/check_lookup_refresh.py "$(lake env which lean)"
+lake env python3 -B ../docs/research/math-corpus-coverage/check_motion_placement.py "$(lake env which lean)"
+```
+
+The final checks ran on base `bc0b2c186` plus these pilots, pinned Lean
+4.19.0 and Clang 18.1.8 on x86-64 Linux. The source-matched replay exited 0
+with 510 rebuilt modules and 58 unchanged historical imports. Independent
+Claude and Codex source reviews led to stronger visibility, shadow,
+coverage, symbol interpretation and checked-bypass controls. Earlier
+Codex attempts timed out; the focused Codex review returned findings.
+[The joint plan](../../surface-core-plan.md#research-follow-ups-after-the-bounded-pilots)
+keeps the signed-predicate lowering and typed-draft experiments separate.

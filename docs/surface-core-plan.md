@@ -171,11 +171,12 @@ continuing in handover order.
 Keep the [decision receipt and explicit-wide results](research/math-corpus-coverage/experiments.md#revalidate-a-closed-decision-receipt)
 as regression controls. The receipt still checks the current graph and
 skips only deterministic evaluation. Equal mathematical outputs do not
-make narrow intermediates equivalent. The studies below have not run;
-they do not advance [#25](https://github.com/vive-code-lang/vive/issues/25),
+make narrow intermediates equivalent. The first two studies now have bounded
+replays; signed lowering and typed drafts remain proposals. None advances
+[#25](https://github.com/vive-code-lang/vive/issues/25),
 [#75](https://github.com/vive-code-lang/vive/issues/75) or
-[#76](https://github.com/vive-code-lang/vive/issues/76), refresh the paired
-lock, or change grammar, ABI, optimization defaults or the 2x authoring gate.
+[#76](https://github.com/vive-code-lang/vive/issues/76), refreshes the paired
+lock, or changes grammar, ABI, optimization defaults or the 2x authoring gate.
 
 ### 1. Surface: refresh dependencies when a lookup stays empty
 
@@ -194,6 +195,11 @@ outcomes is required. Measure complete read-only query CPU and peak RSS
 against cold, not time saved by skipping execution of a fixture. No change to
 the snapshot-checked writer.
 
+The [lookup replay](research/math-corpus-coverage/experiments.md#refresh-a-missing-surface-lookup-after-retargeting)
+matched cold decisions and refreshed the dependency through both edits.
+Keep the test; only reopen deployment if whole-query costs improve when
+reusing actual checked work in a realistic package.
+
 ### 2. Core: validate placement separately from value equivalence
 
 [Tristan and Leroy's verified Lazy Code Motion validator](https://xavierleroy.org/publi/validation-LCM.pdf)
@@ -210,6 +216,12 @@ use checked division before the guard: the placement check must reject it.
 Compare ordinary Reference and selected native code with the pass on/off
 at Clang `-O0`/`-O2`. Unknown results must not justify a plan. Do not add a
 proof runtime or claim that a checked plan certifies the renderer or compiler.
+
+The [selected-motion replay](research/math-corpus-coverage/experiments.md#validate-the-selected-core-motion-plan)
+distinguished value and placement mutations, traced the actual speed
+bodies separately, and retained the unchanged native matrix. Continue
+with the signed-predicate pilot rather than generalizing motion from two
+loops.
 
 ### 3. Joint: prove one actual signed predicate lowering
 

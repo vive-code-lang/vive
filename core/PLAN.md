@@ -154,6 +154,13 @@ in every successful iteration. Compare actual selection and Reference/native
 behavior with the pass on and off at `-O0`/`-O2`; unknown or budget exhaustion
 uses the ordinary plan. Treat modeled preservation separately from C rendering.
 
+The [selected-motion validation replay](../docs/research/math-corpus-coverage/experiments.md#validate-the-selected-core-motion-plan)
+checked both existing speed bodies and independently found three completing
+edges. It rejected a wrong cached expression, a missed or doubled update
+on each edge, and speculation across a bypassing checked divide. This
+qualifies only the fixture-bounded modeled check and native observations.
+Keep it offline; no new optimizer permission or runtime cost.
+
 Next, coordinate one scalar signed-predicate lowering proof on actual Surface
 output. Only pursue a wider algebraic guard search if existing loop and SSA
 facts demonstrably miss a material case. The [joint research record](../docs/surface-core-plan.md#research-follow-ups-after-the-bounded-pilots)

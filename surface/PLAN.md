@@ -589,6 +589,14 @@ The compiler now schedules inference from changed dependencies, folds some singl
    before registrations close. Retain the 2x whole-task floor and count failed
    attempts. No grammar commitment.
 
+The [bounded S4 lookup replay](../docs/research/math-corpus-coverage/experiments.md#refresh-a-missing-surface-lookup-after-retargeting)
+matched cold behavior across both edits, isolated visibility and source
+position, and still observed a new body after reusing a name. The pilot
+rebuilds the graph; it did not establish a whole-query speedup. Keep this as
+a cache-design regression, not production incremental admission. Next for
+S4, time actual reuse of checked work in realistic packages before selecting
+any persistent representation.
+
 The [joint research record](../docs/surface-core-plan.md#research-follow-ups-after-the-bounded-pilots)
 names the primary sources, test order, and stop conditions.
 

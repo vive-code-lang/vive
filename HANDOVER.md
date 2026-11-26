@@ -3,6 +3,23 @@
 Written for the 2026-11-24 harness transfer. Use the current state and
 roadmap below; historical evidence retains its producing revision.
 
+## November 26, 2026 - Surface lookup and Core motion validation
+
+- Reconciled canonical `bc0b2c186` in isolation. The preceding two
+  experiments were already upstream; the original checkout did not have
+  those commits. No replay of historic patches was needed.
+- Both new [focused checks](docs/research/math-corpus-coverage/experiments.md#refresh-a-missing-surface-lookup-after-retargeting)
+  exited 0 with pinned Lean 4.19.0 and Clang 18.1.8 on x86-64 Linux.
+  Surface has 23 current cold/warm rows plus local-shadow invalidation in
+  a resolver-only collision; the microbenchmark does not justify enabling
+  a cache. Core checks the actual selected guarded and peeled speed bodies.
+  Passing `-O0` is scalar evidence, not evidence of selected motion.
+- Keep the studies opt-in. Next qualify the [actual signed predicate
+  lowering](docs/surface-core-plan.md#3-joint-prove-one-actual-signed-predicate-lowering);
+  separately freeze typed-draft repair expectations before model trials.
+  No grammar, paired lock, host ABI, optimizer default or authoring gate
+  changed.
+
 ## November 26, 2026 - decision receipts and explicit wide arithmetic
 
 - Reconciled from canonical `9f9c8a7f4`, not the older original checkout.
@@ -14,9 +31,8 @@ roadmap below; historical evidence retains its producing revision.
   slots. Signed Surface wire inputs outside the JSON safe-integer range are
   decimal strings. Native controls used Clang 18.1.8 on x86-64 Linux.
 - Next start with the [two-edit Surface lookup and Core placement validator](docs/surface-core-plan.md#research-follow-ups-after-the-bounded-pilots).
-  Keep signed lowering and typed drafts separate. These are unrun proposals,
-  not grammar or optimizer changes; existing authoring and paired-spec gates
-  remain in force.
+  At that checkpoint these were unrun proposals. Keep signed lowering and
+  typed drafts separate; existing authoring and paired-spec gates remain.
 
 ## November 26, 2026 - refusal and publication experiments
 
