@@ -3,6 +3,7 @@ from copy import deepcopy
 import hashlib
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -58,6 +59,13 @@ class FullWordDomains(unittest.TestCase):
         self.assertIsInstance(api['domains']['Word'][1],str)
         self.assertIs(type(api['domains']['Word'][0]),int)
         self.assertNotIn('Bridge',api['domains'])
+
+    def test_selected_api_cli_preserves_frozen_stdout_bytes(self):
+        result = subprocess.run([ROOT / 'surface/vive', 'api', HERE / 'candidate.vive',
+                                 '--entry', 'identity'], capture_output=True, check=True)
+        expected = json.dumps(self.cases['api_identity_literal'], sort_keys=True) + '\n'
+        self.assertEqual(result.stdout, expected.encode('ascii'))
+        self.assertEqual(result.stderr, b'')
 
     def test_emitter_transports_exact_u64_through_the_native_wire(self):
         for number in [4294967296,9007199254740991,9007199254740992,9007199254740993,9223372036854775808,U]:
