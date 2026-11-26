@@ -1,0 +1,64 @@
+# Both roots have the same two widths and possible offsets, in different pairings.
+proc crossed in data:bytes mode:word out?:word ok = out err =
+  locals selected:bytes n:word index:word
+  eq mode 0 -> wide narrow
+wide:
+  bytes.window selected data 0 8 ?
+  bytes.len n selected
+  le 7 n ?
+  sub index n 7
+  jump field
+narrow:
+  bytes.window selected data 8 5 ?
+  bytes.len n selected
+  le 4 n ?
+  sub index n 1
+field:
+  bytes.read out selected index u32le ?
+  return ok
+end
+
+proc matching in data:bytes mode:word out?:word ok = out err =
+  locals selected:bytes n:word index:word
+  eq mode 0 -> wide narrow
+wide:
+  bytes.window selected data 0 8 ?
+  bytes.len n selected
+  le 7 n ?
+  sub index n 4
+  jump field
+narrow:
+  bytes.window selected data 8 5 ?
+  bytes.len n selected
+  le 4 n ?
+  sub index n 4
+field:
+  bytes.read out selected index u32le ?
+  return ok
+end
+
+proc rebound in data:bytes mode:word out?:word ok = out err =
+  locals selected:bytes
+  bytes.window selected data 0 8 ?
+  eq mode 0 -> unchanged reopened
+unchanged:
+  jump field
+reopened:
+  bytes.window selected data 8 4 ?
+field:
+  bytes.read out selected 0 u64le ?
+  return ok
+end
+
+proc shared in data:bytes mode:word out?:word ok = out err =
+  locals selected:bytes
+  bytes.window selected data 0 8 ?
+  eq mode 0 -> left right
+left:
+  jump field
+right:
+  jump field
+field:
+  bytes.read out selected 1 u32le ?
+  return ok
+end

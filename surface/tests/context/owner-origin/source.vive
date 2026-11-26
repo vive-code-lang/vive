@@ -1,0 +1,27 @@
+module owner_origin;
+domain Value = 0..255;
+domain Mode = 0..2;
+domain Zero = 0..0;
+resource Box using settle;
+sum Delivery { Refused(Box), Unknown(Box) }
+mint(seed:Value) -> Result[Box,Zero] = mint_box;
+settle(take box:Box) -> Result[Value,Zero] = settle_box;
+deliver(take box:Box,mode:Mode) -> Delivery = deliver_box;
+
+pub run(a_seed:Value,b_seed:Value,mode:Mode) -> Result[Value,Zero] {
+  match mint(a_seed) {
+    Err(e) => { return Err(e); }
+    Ok(a) => {
+      match mint(b_seed) {
+        Err(e) => { done := settle(a); return Err(e); }
+        Ok(b) => {
+          state := deliver(b,mode);
+          match state {
+            Refused(b) => { answer := settle(b); done := settle(a); return answer; }
+            Unknown(pending) => { done := settle(pending); other := settle(a); return Ok(254); }
+          }
+        }
+      }
+    }
+  }
+}

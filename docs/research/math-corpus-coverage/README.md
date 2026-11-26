@@ -3,6 +3,7 @@
 Snapshot: November 25, 2026. This expands the [initial Vive research review](../ai-assisted-verification.md) from selected sources to an item-by-item reading record. The most useful changes are **better evidence for existing semantics**, not a new mathematical runtime. Start with a read-only Core report that preserves facts tied to a particular predecessor and descriptor, and a read-only Surface query that explains which argument supplied an outgoing owner. Test an optional `from` assertion only if the query exposes an actual repair gap.
 
 - [Surface and Core experiments](proposals.md): six candidates, rule IDs, counterexamples, controls and promotion gates.
+- [Implemented read-only pilots](experiments.md): replay the Core frontier and Surface owner-origin reports against independent controls.
 - [Corrections and formalization limits](evidence.md): source states that must survive any reuse.
 - [Related AI, verification and compiler work](related.md): the primary-source reading record for the earlier review's lab bibliography plus relevant follow-ups.
 - [Indexed manuscripts](manuscripts.tsv) and [companion resources](artifacts.tsv): searchable UTF-8 tab-separated ledgers, with one note and limitation per source.

@@ -1,6 +1,7 @@
 import Vive.Compiler.LoopReport
 import Vive.Core.SSA.Print
 import Vive.Compiler.Opt.Evidence
+import Vive.Compiler.Opt.Frontier
 
 namespace Vive.Compiler.Opt
 open Core Lean
@@ -33,7 +34,7 @@ structure Request extends ProbeInput where
   trusted : List String := []
   predicate : String := "kept"
 
-def stages := ["input","borrows","constants","accesses","calls","bounds","guards","loops","c"]
+def stages := ["input","borrows","constants","accesses","calls","bounds","guards","frontier","loops","c"]
 
 def parse (r : Request) : List String → Result Request
   | [] => pure r
@@ -156,7 +157,18 @@ def report (source : Checked) (r : Request) : Result Json := do
     let plan ← Optimizer.run graph r.root (ctx := ctx) (policy := r.policy) (options := {r.options with observeBounds := some resolved})
     let some w := plan.procedures.find? (·.proc.decl.name == resolved) | throw s!"unknown reachable worker '{resolved}'"
     let some t := w.inspection | throw "missing optimizer inspection"
-    if stage == "guards" then pure (w.proc,[],wordGuards w r) else
+    if stage == "guards" then pure (w.proc,[],wordGuards w r)
+    else if stage == "frontier" then do
+      let some sel := r.site | throw "frontier inspection requires --at PC|SOURCE"
+      let sites := w.proc.code.toList.zipIdx.filterMap fun (ins,pc) => do
+        guard (selectedSite w.proc pc (some sel))
+        let a ← Access.atInstr ins
+        guard (a.kind == .bytes)
+        return GapPlan.Demand.indexed pc a.owner a.index a.width
+      let [q] := sites | throw "frontier inspection requires exactly one typed byte access"
+      let frontier := (descriptorFrontier w.proc t.differences q).setObjVal! "ordinaryProved" (toJson (w.inBounds q.pc))
+      pure (w.proc,[],frontier)
+    else
       pure (w.proc,decisions w r.site,Json.mkObj [("certificates",toJson (t.differences.certificates.length + t.differences.replayCount)),
       ("projectedEdges",toJson t.differences.projectedEdges),("visits",toJson t.differences.visits)])
   let selected := (List.range p.code.size).filter fun pc => selectedSite p pc r.site
@@ -164,8 +176,10 @@ def report (source : Checked) (r : Request) : Result Json := do
   let ir := p.graph.format p.decl
   let ir := if r.site.isNone then ir else String.intercalate "\n" <|
     (ir.splitOn "\n").filter fun line => selected.any fun pc => line.startsWith s!"  [{pc}]"
-  return Json.mkObj [("stage",toJson stage),("worker",toJson resolved),("ssa",toJson ir),
-    ("accesses",toJson rows),("solver",stats),("instances",toJson instances)]
+  return Json.mkObj ([("stage",toJson stage),("worker",toJson resolved),("ssa",toJson ir),
+    ("accesses",toJson rows),("solver",if stage == "frontier" then Json.null else stats),
+    ("instances",toJson instances)] ++
+    (if stage == "frontier" then [("frontier",stats)] else []))
 
 def display (j : Json) (r : Request) : Result String := do
   if r.json then return j.pretty
@@ -173,6 +187,7 @@ def display (j : Json) (r : Request) : Result String := do
   let rows ← j.getObjValAs? (List Json) "accesses"
   let mut lines := #[ir]
   if r.stage == "guards" then lines := lines.push (← j.getObjVal? "solver").pretty
+  if r.stage == "frontier" then lines := lines.push (← j.getObjVal? "frontier").pretty
   if r.stage == "bounds" then
     lines := lines.push s!"solver {(← j.getObjVal? "solver").compress}"
     for row in rows do

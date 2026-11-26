@@ -38,6 +38,7 @@ A package can also publish a helper's exact field access. The description names 
 | `accesses` | SSA after access simplification and pruning |
 | `calls` | Graph after call planning and context specialization |
 | `bounds` | SSA and the ordinary, guarded and full worker decisions for each access |
+| `frontier` | Experimental predecessor, descriptor, SSA index and gap table at one typed byte access selected with `--at`; [controls and limits](../../docs/research/math-corpus-coverage/experiments.md) |
 | `loops` | The C export's loop offers, selections and reasons |
 | `c` | Complete C translation unit for the export `vive_probe` |
 

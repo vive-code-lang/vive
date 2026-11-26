@@ -1,0 +1,36 @@
+resource Box stamp:word
+sealed variant Delivery = Unknown pending:Box | Refused owner:Box
+
+proc mint_box in val seed:word box?:Box ok seed box err seed
+  locals stamp:word
+  eq seed 255 -> absent make
+make:
+  set stamp seed
+  pack box stamp
+  return ok
+absent:
+  return err
+end
+
+proc settle_box in box:Box value?:word ok value err -
+  unpack box value
+  return ok
+end
+
+proc deliver_box in val mode:word box:Box result?:Delivery ok mode result err mode
+  locals carried:Box discarded:word
+  eq mode 0 -> carry classify
+classify:
+  eq mode 1 -> uncertain lost
+carry:
+  move box carried
+  inject result Refused carried
+  return ok
+uncertain:
+  inject result Unknown box
+  return ok
+lost:
+  unpack box discarded
+  drop discarded
+  return err
+end
