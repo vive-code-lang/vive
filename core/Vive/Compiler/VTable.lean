@@ -81,7 +81,7 @@ private def render (files : Source.Files) (viewSpec receiverSpec symbol : String
     let u ← emit proc.name proc.name (.embedded true)
     declarations := (declarations.push u.code).push (bridge proc.name slots)
     methods := methods.push ("  .call_" ++ member ++ " = " ++ proc.name ++ "_bridge,")
-    names := names.push ⟨u.symbol,u.providers,u.fpEnvironment,none,u.providerObjects⟩
+    names := names.push ⟨u.symbol,u.providers,u.usesIeeeRuntime,none,u.providerObjects⟩
   let head ← header checked view receiver symbol
   let code := String.intercalate "\n" <| [← localHeader names.toList false,head] ++ declarations.toList ++
     ["const " ++ symbol ++ "_type " ++ symbol ++ " = {"] ++ methods.toList ++ ["};",""]

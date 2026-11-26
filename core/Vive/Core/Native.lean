@@ -26,6 +26,10 @@ private def usesGeneratedSymbol (frames : Frames) (w : Optimizer.Workers.Frame) 
   if symbol == base ++ "_checked" then return w.checkedInputs.isSome
   return symbol == base ++ "_range" && !w.ranges.guarded.isEmpty
 
+/-- Ambient workers use IEEE runtime names independently of ordinary entry admission. -/
+private def Lowering.usesIeeeRuntime (l : Lowering) : Bool :=
+  l.fpEnvironment || l.graph.procs.any (fun q => q.decl.nativeLeaf matches some (.ambient _))
+
 /-- Check names after reachable specialization has fixed the generated symbols.
     Reused foreign symbols may vary their ordinary occupancy summary, but their
     C argument shapes must agree. -/
@@ -45,12 +49,13 @@ def checkForeignSymbols (l : Lowering) (exported : String) : Result (List (Strin
         pure (Foreign.Param.callback fields :: (← proc.decl.args.tail!.mapM param))
     return some (symbol, Provider.call shape)
   let mut shapes : List (String × Provider) := []
+  let usesIeeeRuntime := Thunk.mk fun _ => l.usesIeeeRuntime
   for (symbol,shape) in calls ++ l.layout.storageProviders do
     if symbol.startsWith "pthread_" && p.procs.any (fun q => Parallel.hasGate q || q.decl.threadSafeForeign) then
       throw s!"foreign C symbol '{symbol}' conflicts with the concurrent POSIX runtime"
     if symbol == exported then
       throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
-    if (l.fpEnvironment || l.graph.procs.any (fun q => q.decl.nativeLeaf matches some (.ambient _))) && fpRuntimeSymbol symbol then
+    if fpRuntimeSymbol symbol && usesIeeeRuntime.get then
       throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
     if ["vv_clz64","vv_ctz64","vv_slots_find","vv_slots_mask"].contains symbol ||
         l.widths.any (fun width => C.signedShiftName namePrefix width == symbol) ||
@@ -142,7 +147,8 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
   let providerObjects ← Native.Object.providerObjects entry.lowering.graph entry.lowering.layout entry.providers
   return { providerObjects, toInterface := entry.wrapper.toInterface, symbol, unit, workers := describe entry.lowering,
            requiresUnsafe := !entry.lowering.layout.allocators.isEmpty || p.procs.any (·.decl.nativeLeaf.isSome),
-           providers := entry.providers, fpEnvironment := entry.lowering.fpEnvironment }
+           providers := entry.providers, fpEnvironment := entry.lowering.fpEnvironment,
+           usesIeeeRuntime := entry.lowering.usesIeeeRuntime }
 
 /-- Render one checked root with its own foreign grants. Embedded roots give their
     wrapper internal linkage and qualify all file-scope private identifiers. -/

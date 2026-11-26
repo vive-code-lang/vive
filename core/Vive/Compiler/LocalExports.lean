@@ -66,7 +66,7 @@ def localHeader (units : List ExportNames) (hostPrototypes : Bool) : Result Stri
   let symbols := units.map (·.symbol)
   unless (Std.HashSet.ofList symbols).size == symbols.length do throw "local export symbols must be distinct"
   let stems := symbols.map embeddedPrefix
-  let ieee := units.any (·.fpEnvironment)
+  let ieee := units.any (·.usesIeeeRuntime)
   let providers ← sharedProviders units fun name => do
     if symbols.contains name || (name.startsWith "vv_local_" && stems.any (name.startsWith ·)) then
       throw s!"foreign C symbol '{name}' conflicts with a local export or its private identifiers"

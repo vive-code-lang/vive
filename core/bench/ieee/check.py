@@ -35,6 +35,40 @@ def view(data):
     return ",".join(map(str, data))
 
 
+def check_runtime_names(work, native, run):
+    roots = HERE / "sqrt.vive"
+    ambient = work / "ambient-sqrt.vive"
+    ambient.write_text(
+        "places: word\nprivate ambient square_root f64.sqrt\nfn evaluate raw -> out\n"
+        "  let x y:f64\n  fp.from_bits x raw\n  invoke square_root x y ?\n  return y.bits\n")
+    ambient_args = ["export-local", ambient, "evaluate", "vive_ambient", "--trust-foreign-module", ambient]
+    ambient_code = run("ambient-root", [native, *ambient_args]).stdout
+    assert b'#include "ieee.h"' in ambient_code and b"vv_ieee_admitted()" not in ambient_code
+    for symbol in ("sqrt", "sqrtf", "fixture_sqrt"):
+        provider = work / f"provider-{symbol}.vive"
+        provider.write_text(
+            f"private foreign trusted nounwind proc raw c {symbol} in n:word ok = err =\n"
+            "proc scalar in n:word out?:word ok = out err =\n  call raw n ?\n  set out n\n  return ok\nend\n"
+            "proc mixed in n:word out?:word ok = out err =\n  locals x:f32\n  fp.from_bits x n ?\n"
+            "  fp.sqrt x x\n  call raw n ?\n  fp.bits out x\n  return ok\nend\n")
+        group = [native, *ambient_args, "--from", provider, "scalar", "vive_scalar",
+                 "--trust-foreign-module", provider]
+        if symbol == "fixture_sqrt":
+            control = work / "ambient-group-control.c"
+            control.write_bytes(run("unreserved-ambient-grouped", group).stdout)
+            run("unreserved-ambient-grouped-c", ["clang", "-std=c11", "-I", CORE / "runtime",
+                                                 "-fsyntax-only", control])
+            continue
+        for label, command in [
+            ("ambient-grouped", group),
+            ("single", [native, "export", provider, "mixed", "vive_mixed", "--trust-foreign-module", provider]),
+            ("grouped", [native, "export-local", roots, "root32", "vive_root", "--from",
+                         provider, "scalar", "vive_scalar", "--trust-foreign-module", provider]),
+        ]:
+            error = run(f"reserved-{symbol}-{label}", command, status=1)
+            assert not error.stdout and b"conflicts with the scalar runtime" in error.stderr
+
+
 def run_tests(work, lean):
     work.mkdir(parents=True, exist_ok=True)
     generated = work / "generated"
@@ -60,20 +94,7 @@ def run_tests(work, lean):
     (generated / "vive_point.c").write_bytes(run("point", [native, "export", POINT, "swr_point_float_one", "vive_point"]).stdout)
     roots = HERE / 'sqrt.vive'
     run("sqrt-export", [native, "export-many", roots, generated, "root32", "vive_root32", "root64", "vive_root64"])
-    for symbol in ("sqrt", "sqrtf"):
-        provider = work / f"provider-{symbol}.vive"
-        provider.write_text(
-            f"private foreign trusted nounwind proc raw c {symbol} in n:word ok = err =\n"
-            "proc scalar in n:word out?:word ok = out err =\n  call raw n ?\n  set out n\n  return ok\nend\n"
-            "proc mixed in n:word out?:word ok = out err =\n  locals x:f32\n  fp.from_bits x n ?\n"
-            "  fp.sqrt x x\n  call raw n ?\n  fp.bits out x\n  return ok\nend\n")
-        for label, args in [
-            ("single", ["export", provider, "mixed", "vive_mixed"]),
-            ("grouped", ["export-local", roots, "root32", "vive_root", "--from",
-                         provider, "scalar", "vive_scalar"]),
-        ]:
-            error = run(f"reserved-{symbol}-{label}", [native, *args, "--trust-foreign-module", provider], status=1)
-            assert not error.stdout and b"conflicts with the scalar runtime" in error.stderr
+    check_runtime_names(work, native, run)
 
     negative = {
         "sqrt-mixed": ("locals x:f32 y:f64\nfp.from_bits x 0 ?\nfp.sqrt y x", "expected f64"),

@@ -68,14 +68,14 @@ def ExportGroup.prepare (path : String) (selection : ExportSelection) (flags : L
 structure ExportNames where
   symbol : String
   providers : List (String × Core.Native.Provider)
-  fpEnvironment : Bool
+  usesIeeeRuntime : Bool
   metadata : Option Lean.Json
   providerObjects : List String := []
 
 open Lean (Json toJson) in
 def ExportGroup.describe (group : ExportGroup) (proc : String) (u : C.Export)
     (placement : C.Placement) (files : List String := []) : ExportNames := Id.run do
-  let names : ExportNames := ⟨u.symbol, u.providers, u.fpEnvironment, none, u.providerObjects⟩
+  let names : ExportNames := ⟨u.symbol, u.providers, u.usesIeeeRuntime, none, u.providerObjects⟩
   if !group.withInterface then return names
   let (mode, requested) := match placement with
     | .external => ("external", false)

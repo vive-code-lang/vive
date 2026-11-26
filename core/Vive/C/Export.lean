@@ -26,6 +26,8 @@ structure Export extends Core.Native.HostABI.Interface where
   providers : List (String × Core.Native.Provider)
   providerObjects : List String := []
   fpEnvironment : Bool
+  /-- A grouped unit needs IEEE runtime declarations independently of entry admission. -/
+  usesIeeeRuntime : Bool := false
   requiresUnsafe : Bool := false
 
 def Export.interfaceHeader (e : Export) : String :=
