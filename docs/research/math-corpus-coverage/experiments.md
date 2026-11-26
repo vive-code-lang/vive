@@ -1,6 +1,10 @@
-# Read-only Core and Surface pilots
+# Bounded Core and Surface pilots
 
-Scope: the first two [research proposals](proposals.md). Both inspect a current checked program. Neither changes admission, optimization selection, source grammar, ABI, or execution. In particular, a report is not a new proof or a permission to erase a guard.
+The first two [research proposals](proposals.md) inspect current checked programs.
+The later pilots test diagnosis expansion, native publication order, reuse of
+one checked decision, and explicit numeric boundaries. None changes grammar,
+admission, optimization selection, or ABI. A report is not proof or permission
+to erase a guard.
 
 ## Frozen decision controls
 
@@ -137,3 +141,71 @@ trace of the untouched machine code or a general host observation model.
 The pilot does not cover live-owner refusal or alternate providers, prove
 native refinement, measure speed, or change optimizer selection. Keep
 the check as a regression for the existing optimization boundary.
+
+## Revalidate a closed decision receipt
+
+`core/tools/DecisionReceipt.lean CALLER` accepts newline-delimited JSON with
+`mode` (`cold`, `full`, or `footprint`), `profile` (`normal` or `limited`),
+`input` (an unsigned word), and a caller-supplied `revision` label. The pilot
+keeps one ordinary Reference `ok`/`err` result in memory. It admits the
+fixture-shaped, raw Core `run` -> `choose` graph again on every request and
+rechecks the captured files. It compares the entire key, not its displayed
+fingerprint: exact loaded bytes, canonical file paths and import edges,
+selected declaration, local absence or presence, imported alternative,
+checked argument and exit slots, input, fuel profile, and schema. `full`
+also requires the same revision label; `cold` never reuses. `producer`
+names the revision that computed the result and `observed` the revision on
+this request. The label is not an authenticated Git identity.
+
+On canonical base `9f9c8a7f4` plus the pilot, `check_decision_receipt.py`
+exited 0: 12 warm/cold comparisons against hand-written expected decisions,
+and two unsupported queries. An unloaded edit permitted footprint reuse but
+required a full-mode recomputation. Profile and input changes invalidated
+independently. Changing the body alone changed refusal to output `15`
+without changing the selected declaration or slot contract. Retargeting a
+symlink to byte-identical content invalidated by identity. A new private
+local `choose` displaced the still-visible import and returned `105`.
+
+This skips evaluation, not loading or admission. It is same-process and
+fixture-bounded, not a compiler cache, proof receipt, signed attestation or
+concurrent snapshot protocol. Faults are not cached. No speed gain was tested.
+
+## Qualify explicit wide arithmetic at the boundary
+
+The unsigned control calls the existing Core `word_product` library and
+compares a checked narrow result with a full product followed by an explicit
+fit check. A separate entry reads and publishes eight-byte little-endian
+values through a borrowed boundary. Hand-written expectations include
+`0 * MAX`, `MAX * MAX`, a 32-bit carry, a multibyte fit, short destination
+refusal, overflow, overlapping host views and untouched canaries. The C
+control also forces and checks the portable limb path with Clang
+`-U__SIZEOF_INT128__`; this is not a cross-platform claim.
+
+The signed Surface control compares checked `(x + 3) - 3` in `Small` with
+named `Wider` conversions. At `x = 1`, narrow `x + 3` traps while the
+explicitly widened intermediate is `4` and the final narrowing returns `1`.
+`(x - 1) + 1` traps at the signed minimum but succeeds at the adjacent input.
+The Surface CLI observes a trap; the scalar export's failure exit publishes
+no result word. The test passes the signed extremes using the canonical
+decimal-string wire form.
+
+At the same base plus this pilot, `check_wide_arithmetic.py` exited 0 on
+x86-64 Linux with Clang 18.1.8: 26 unsigned Reference decisions, 64 unsigned
+native decisions (five overlap refusals), 14 Surface decisions, 14 lowered
+signed Reference decisions and 28 signed native decisions. Unsigned linked
+ELFs were 14,688-15,112 bytes; one compile/link sample per treatment was
+62-81 ms. These are individual shared-library controls, not complete
+deployments or a performance comparison. Keep explicit conversions and
+the trap/refusal controls; no implicit widening or new arithmetic syntax.
+
+Run both focused checks from `core/` with the pinned Lean 4.19.0 imports
+built and Clang on `PATH`:
+
+```sh
+lake env python3 -B ../docs/research/math-corpus-coverage/check_decision_receipt.py "$(lake env which lean)"
+lake env python3 -B ../docs/research/math-corpus-coverage/check_wide_arithmetic.py "$(lake env which lean)"
+```
+
+The local replay rebuilt 514 Lean modules from matching sources and reused
+59 source-matched imports. The counts above describe the focused controls,
+not a full conformance run or a native refinement theorem.
