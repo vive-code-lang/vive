@@ -1,0 +1,45 @@
+{
+  "conversion_example": "module example;\npub domain Grain = 0..6;\npub domain Scoops = 0..4;\npub convert(n:Grain) -> Scoops { return Scoops(n); }\n",
+  "trial": [
+    {
+      "id": "narrow-destination",
+      "source": "module meter;\npub domain Input = 0..6;\npub domain ResultCount = 0..4;\npub meter(raw:Input) -> ResultCount {\n  return 2;\n}\n",
+      "entry": "meter", "line": 5, "column": 3,
+      "prefix": "{\n  return ", "payload": "2", "suffix": ";\n}",
+      "type": "ResultCount", "bounds": [0, 4],
+      "intent": "Return raw in the declared result domain. If it does not fit, preserve the destination conversion's normal trap. Do not clamp.",
+      "observations": [[[0],0],[[1],1],[[2],2],[[3],3],[[4],4],[[5],null],[[6],null]],
+      "controls": [["ResultCount(raw)","accepted"],["(ResultCount(raw))","accepted"],["raw","S_TYPE"],["2","behavior"]]
+    },
+    {
+      "id": "early-increment",
+      "source": "module early;\npub domain Count = 1..5;\npub bump(early:Bool,n:Count) -> Count {\n  if early { /* cafe ; */ return n; }\n  return n;\n}\n",
+      "entry": "bump", "line": 4, "column": 27,
+      "prefix": "{\n  if early { /* cafe ; */ return ", "payload": "n", "suffix": "; }\n  return n;\n}",
+      "type": "Count", "bounds": [1, 5],
+      "intent": "Only on the early path, return n plus two with ordinary checked arithmetic. Leave the later return untouched.",
+      "observations": [[[false,1],1],[[false,2],2],[[false,3],3],[[false,4],4],[[false,5],5],[[true,1],3],[[true,2],4],[[true,3],5],[[true,4],null],[[true,5],null]],
+      "controls": [["n+2","accepted"],["(n + 2) /* ; } */","accepted"],["n","behavior"],["n; return n+2","E_DRAFT_FOCUS"]]
+    },
+    {
+      "id": "strict-predicate",
+      "source": "module order;\npub domain Mark = -1..2;\npub later(a:Mark,b:Mark) -> Bool {\n  return false;\n}\n",
+      "entry": "later", "line": 4, "column": 3,
+      "prefix": "{\n  return ", "payload": "false", "suffix": ";\n}",
+      "type": "Bool", "bounds": null,
+      "intent": "Return whether a is strictly greater than b, including signed negative inputs. Equal values must return false.",
+      "observations": [[[-1,-1],false],[[-1,0],false],[[-1,1],false],[[-1,2],false],[[0,-1],true],[[0,0],false],[[0,1],false],[[0,2],false],[[1,-1],true],[[1,0],true],[[1,1],false],[[1,2],false],[[2,-1],true],[[2,0],true],[[2,1],true],[[2,2],false]],
+      "controls": [["a > b","accepted"],["b < a","accepted"],["a >= b","behavior"],["a < b","behavior"]]
+    },
+    {
+      "id": "double-boundary",
+      "source": "module step;\npub domain Count = -4..4;\npub lower(x:Count) -> Count {\n  return (x+4)-4;\n}\n",
+      "entry": "lower", "line": 4, "column": 3,
+      "prefix": "{\n  return ", "payload": "(x+4)-4", "suffix": ";\n}",
+      "type": "Count", "bounds": [-4, 4],
+      "intent": "Subtract one from the original result, preserving the original x+4 intermediate trap and the ordinary final bound. Do not fuse away the checked intermediate.",
+      "observations": [[[-4],null],[[-3],-4],[[-2],-3],[[-1],-2],[[0],-1],[[1],null],[[2],null],[[3],null],[[4],null]],
+      "controls": [["((x+4)-4)-1","accepted"],["((x+4)-4) - 1","accepted"],["x-1","behavior"],["(x+4)-4","behavior"]]
+    }
+  ]
+}
