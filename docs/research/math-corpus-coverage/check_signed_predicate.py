@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """Qualify Surface signed `a > b` on real inline/shared checked exports."""
+from functools import partial
 import itertools
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -20,7 +22,7 @@ PAIRS = list(itertools.product(range(-3, 4), repeat=2)) + [
     (MINIMUM, 0), (0, MINIMUM), (MAXIMUM, -1), (-1, MAXIMUM),
     (MINIMUM, MINIMUM + 1), (MAXIMUM, MAXIMUM - 1),
 ]
-RESULTS = {'value': (1, 0), 'branch': (17, 29)}
+RESULTS = {'value': (1, 0), 'branch': (17, 29), 'join': (17, 29)}
 
 
 def signed_cases(kind):
@@ -61,26 +63,42 @@ def probe(lean, ir, entry, cases):
     return rows
 
 
-def certify(lean, ir, entry, kind, mode, *, reject=False):
-    result = subprocess.run([lean, '--run', '--', PROJECTION, ir, entry, kind, mode], cwd=CORE,
-                            text=True, capture_output=True, timeout=30)
-    reports = re.findall(r"(?m)^[^\n]*\b(certifiedProjection|referenceStep)'?[^\n]*?"
-                         r"(does not depend on any axioms|depends on axioms: \[[^]]*\])", result.stdout)
-    assert sorted(name for name, _ in reports) == ['certifiedProjection', 'referenceStep'], result.stdout
-    reports = [(name, ' '.join(report.split())) for name, report in reports]
-    for name, report in reports:
-        if 'depends on axioms:' in report:
-            reported = report.partition('depends on axioms: ')[2]
+def prepare_projection(lean, work):
+    module = Path(PROJECTION)
+    compiled = work / module.with_suffix('.olean')
+    compiled.parent.mkdir(parents=True)
+    report = subprocess.run([lean, '-o', compiled, PROJECTION], cwd=CORE, text=True,
+                            capture_output=True, timeout=100)
+    assert report.returncode == 0, (report.stdout, report.stderr)
+    reports = re.findall(r"(?m)^[^\n]*\b(certifiedProjection|referenceStep|certifyInline)'?[^\n]*?"
+                         r"(does not depend on any axioms|depends on axioms: \[[^]]*\])", report.stdout)
+    names = sorted(name for name, _ in reports)
+    assert names == ['certifiedProjection', 'certifyInline', 'referenceStep'], report.stdout
+    reports = [(name, ' '.join(details.split())) for name, details in reports]
+    for name, details in reports:
+        if 'depends on axioms:' in details:
+            reported = details.partition('depends on axioms: ')[2]
             axioms = set(reported[1:-1].split(', '))
-            assert axioms <= {'propext', 'Quot.sound', 'Classical.choice'}, (name, report)
+            assert axioms <= {'propext', 'Quot.sound', 'Classical.choice'}, (name, details)
+    wrapper = work / 'RunSignedPredicate.lean'
+    wrapper.write_text('import ' + '.'.join(module.with_suffix('').parts) + '\n', encoding='utf-8')
+    env = {**os.environ, 'LEAN_PATH': os.pathsep.join(filter(None, (str(work), os.getenv('LEAN_PATH'))))}
+    return partial(certify, lean, wrapper, env), '\n'.join(f'{name} {details}' for name, details in sorted(reports))
+
+
+def certify(lean, wrapper, env, ir, entry, kind, mode, *, reject_prefix=None):
+    result = subprocess.run([lean, '--run', '--', wrapper, ir, entry, kind, mode], cwd=CORE, env=env,
+                            text=True, capture_output=True, timeout=30)
     lines = result.stdout.splitlines()
-    if reject:
-        assert result.returncode == 1 and result.stderr.startswith('signed predicate mismatch:'), (
+    full = 'certified complete inline Reference frame' in lines
+    if reject_prefix is not None:
+        assert result.returncode == 1 and not full and result.stderr.startswith(reject_prefix), (
             ir, result.returncode, result.stdout, result.stderr)
     else:
         assert result.returncode == 0 and lines[-1] == f'certified {entry} {mode}', (
             ir, result.returncode, result.stdout, result.stderr)
-    return '\n'.join(f'{name} {report}' for name, report in sorted(reports))
+        assert full == (mode == 'inline'), result.stdout
+    return full
 
 
 def mutation(text, instruction, index):
@@ -104,10 +122,13 @@ def without_bias(text):
 
 
 def swap_branch_targets(text):
-    # In this export, true falls through to the immediately following label.
-    pattern = r'(?m)^([ \t]*lt \S+ \S+) else (\S+)\n([^\s:]+):$'
-    mutated, count = re.subn(pattern, r'\1 -> \2 \3\n\3:', text)
-    assert count == 1, count
+    # Generated true may fall through or be printed as an explicit first edge.
+    fallthrough = r'(?m)^([ \t]*lt \S+ \S+) else (\S+)\n([^\s:]+):$'
+    mutated, count = re.subn(fallthrough, r'\1 -> \2 \3\n\3:', text)
+    if count == 0:
+        explicit = r'(?m)^([ \t]*lt \S+ \S+ ->) (\S+) (\S+)$'
+        mutated, count = re.subn(explicit, r'\1 \3 \2', text)
+    assert count == 1 and text != mutated, text
     return mutated
 
 
@@ -115,11 +136,13 @@ def expected(case):
     return dict(ok=True, words=list(case.outputs), fault=None, destination=None)
 
 
-def controls(lean, work, exports):
+def controls(lean, certify_export, work, exports):
     swaps = [
         ('missing-bias', 'value', 'inline', without_bias, (0, -1), 0),
         ('swapped-operands', 'value', 'inline', lambda src: mutation(src, 'select.lt', 1), (2, -1), 0),
         ('swapped-select-arms', 'value', 'inline', lambda src: mutation(src, 'select.lt', 3), (2, -1), 0),
+        ('swapped-inline-destinations', 'branch', 'inline', swap_branch_targets, (0, 0), 17),
+        ('swapped-join-destinations', 'join', 'inline', swap_branch_targets, (0, 0), 17),
         ('swapped-actuals', 'value', 'shared', lambda src: mutation(src, 'call', 1), (2, -1), 0),
         ('swapped-destinations', 'branch', 'shared', swap_branch_targets, (0, 0), 17),
         ('swapped-branch-actuals', 'branch', 'shared', lambda src: mutation(src, 'call', 1), (2, -1), 29),
@@ -128,7 +151,8 @@ def controls(lean, work, exports):
         entry = 'compare_' + kind
         ir = work / (name + '.vive')
         ir.write_text(mutate(exports[kind, mode].read_text()))
-        certify(lean, ir, entry, kind, mode, reject=True)
+        prefix = 'signed predicate mismatch:' + (' inline Reference projection' if mode == 'inline' else '')
+        certify_export(ir, entry, kind, mode, reject_prefix=prefix)
         want = RESULTS[kind][int(a <= b)]
         assert bad != want, name
         case = Case(entry, (a & MAX, b & MAX), (bad,))
@@ -136,22 +160,34 @@ def controls(lean, work, exports):
     return len(swaps)
 
 
+def controls_join(lean, certify_export, work):
+    ir = work / 'separate-return.vive'
+    entry = 'compare_separate'
+    command(lean, '--run', '--', 'SurfaceMain.lean', 'emit-core-export', SOURCE,
+            '--entry', entry, '--export-name', entry, '--calls', 'inline', '--output', ir)
+    certify_export(ir, entry, 'branch', 'inline')
+    certify_export(ir, entry, 'join', 'inline', reject_prefix='inline branch proof requires a shared read')
+    cases = [Case(entry, (0, 0), (29,)), Case(entry, (2, 1), (17,))]
+    assert probe(lean, ir, entry, cases) == [expected(case) for case in cases]
+    return len(cases)
+
+
 def verify(lean, work):
+    certify_export, axioms_report = prepare_projection(lean, work)
     source_rows = surface(lean)
-    reference_rows = native_rows = 0
+    inline_frames = reference_rows = native_rows = 0
     exports = {}
-    axioms = set()
     for kind in RESULTS:
         entry = 'compare_' + kind
         cases = [Case(entry, (a & MAX, b & MAX), (want,)) for a, b, want in signed_cases(kind)]
-        for mode in ('inline', 'shared'):
+        for mode in (('inline',) if kind == 'join' else ('inline', 'shared')):
             directory = work / f'{kind}-{mode}'
             directory.mkdir()
             ir = directory / 'generated.vive'
             command(lean, '--run', '--', 'SurfaceMain.lean', 'emit-core-export', SOURCE,
                     '--entry', entry, '--export-name', entry, '--calls', mode, '--output', ir)
             exports[kind, mode] = ir
-            axioms.add(certify(lean, ir, entry, kind, mode))
+            inline_frames += certify_export(ir, entry, kind, mode)
             for case, observed in zip(cases, probe(lean, ir, entry, cases), strict=True):
                 assert observed == expected(case), (kind, mode, case, observed)
                 reference_rows += 1
@@ -160,10 +196,12 @@ def verify(lean, work):
                 image, _, _ = build(native, opt)
                 word_call(getattr(image, 'vive_wide_' + entry), cases, 1)
                 native_rows += len(cases)
-    mutants = controls(lean, work, exports)
-    print('\n'.join(sorted(axioms)))
+    mutants = controls(lean, certify_export, work, exports)
+    shape_rows = controls_join(lean, certify_export, work)
+    print(axioms_report)
     print(f'Signed predicate: {source_rows} Surface-driver, {reference_rows} checked Core Reference, '
-          f'{native_rows} native; {len(exports)} certified shapes; {mutants} admitted and rejected mutants')
+          f'{native_rows} native; {len(exports)} certified shapes, {inline_frames} complete inline frames; '
+          f'{mutants} admitted and rejected mutants; two-way join fence ({shape_rows} observations)')
 
 
 if __name__ == '__main__':

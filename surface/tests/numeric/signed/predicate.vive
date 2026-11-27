@@ -10,3 +10,14 @@ branch(a:I,b:I) -> I {
 
 pub compare_value(a:I,b:I) -> Bool { return value(a,b); }
 pub compare_branch(a:I,b:I) -> I { return branch(a,b); }
+
+pub compare_join(a:I,b:I) -> I {
+  chosen:I := 29;
+  if a > b { chosen = 17; }
+  return chosen;
+}
+
+pub compare_separate(a:I,b:I) -> I {
+  if a > b { return 17; }
+  return 29;
+}
