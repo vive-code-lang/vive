@@ -104,3 +104,46 @@ was composed but never written. Provider freshness used the same normal
 writer, and both preview and writer rejected the stale bound token.
 The original controls still pass. This run tested edit mechanics with
 known payloads; it is not a second model trial.
+
+## Fresh payload-only comparison
+
+The separate [frozen packet](payload-cases.json) covers narrowing, an early
+return, signed strict ordering and a preserved intermediate plus final
+overflow bound. Both model arms see the same actual source, authored
+coordinates, payload-only response instruction, and a verified nominal
+conversion example with different domains and bounds. Both submit to the
+same revision-bound splice and ordinary checked writer. Only the typed arm
+receives the checked focus and obligation. Order is balanced (two pairs
+start with each arm); this pilot does not isolate the effect of the example.
+
+```sh
+python3 -B surface/tests/editing/typed-draft/check_payloads.py --report /tmp/payload-controls.jsonl
+python3 -B surface/tests/editing/typed-draft/check_payloads.py --claude claude --report /tmp/payload-cohort.jsonl
+```
+
+Before any model call, alternate accepted spellings, incorrect behavior,
+type mismatch and a changed terminator challenge the real grader. Held-out
+input and output expectations cover each finite task domain and are never
+included in model feedback. The shared example is separately executed
+including both destination bounds. This is a new cohort; do not pool it
+with the earlier whole-body responses.
+
+### November 27, 2026 payload-only result
+
+Both arms first accepted two tasks and finally accepted three. Strict
+comparison and double-boundary preservation passed on the first attempt;
+narrowing passed on retry. Early increment failed twice in both arms:
+the models invented checked-add calls or applied `?` to a non-Result
+return. The fixed `n+2` control passed all ten inputs, including traps.
+
+| Arm | First / final | Submissions | Known tokens | Provider-estimated USD | Task seconds |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Text | 2/4 / 3/4 | 6 | 6,119 | 0.025299 | 14.742 |
+| Typed | 2/4 / 3/4 | 6 | 6,506 | 0.039540 | 16.613 |
+
+No missing provider usage, prices or task pairs. The controls accepted
+eight alternate repairs (84 Reference observations), rejected eight
+mutations, and checked seven outcomes of the shared conversion example.
+The executed cohort used Claude Code 2.1.331, `claude-sonnet-4-6`, low
+effort, with no tools. The matched sample does not justify default typed
+metadata, comparative billing predictions or a language syntax change.

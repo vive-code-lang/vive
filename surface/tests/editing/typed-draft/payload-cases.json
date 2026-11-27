@@ -1,5 +1,5 @@
 {
-  "conversion_example": "module example;\npub domain Grain = 0..6;\npub domain Scoops = 0..4;\npub convert(n:Grain) -> Scoops { return Scoops(n); }\n",
+  "conversion_example": "module example;\npub domain Grain = -2..4;\npub domain Scoops = 0..3;\npub convert(n:Grain) -> Scoops { return Scoops(n); }\n",
   "trial": [
     {
       "id": "narrow-destination",

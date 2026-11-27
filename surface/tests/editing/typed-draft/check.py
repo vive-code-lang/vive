@@ -198,10 +198,10 @@ def qualify(packet, directory, lake):
                 refused_repairs=rejected, provider_same_interface_staleness=True)
 
 
-def request_model(cli, prompt, directory):
+def request_model(cli, prompt, directory, *, system=SYSTEM):
     argv = [cli, '-p', '--model', MODEL, '--effort', 'low', '--tools', '', '--strict-mcp-config',
             '--mcp-config', '{"mcpServers":{}}', '--safe-mode', '--no-session-persistence', '--output-format',
-            'json', '--system-prompt', SYSTEM, '--max-budget-usd', '0.50', '--no-chrome']
+            'json', '--system-prompt', system, '--max-budget-usd', '0.50', '--no-chrome']
     started = monotonic()
     try:
         proc = subprocess.run(argv, cwd=directory, input=prompt, encoding='utf-8', capture_output=True, timeout=45)
@@ -226,7 +226,7 @@ def request_model(cli, prompt, directory):
                 reported_cost_usd=reply.get('total_cost_usd'), response=response)
 
 
-def cohort(cases, directory, cli, record):
+def cohort(cases, directory, cli, record, *, system=SYSTEM, submit=grade, language_example=None):
     isolated = directory / 'model-cwd'
     isolated.mkdir()
     summary = {arm: dict(tasks=0, accepted=0, accepted_first=0, incomplete=0, requests=0,
@@ -248,6 +248,8 @@ def cohort(cases, directory, cli, record):
                       f'Edit function {case["entry"]}, return at line {case["line"]}, column {case["column"]}.\n'
                       f'Use checked arithmetic; keep all bytes of the existing body outside that payload.\n'
                       f'Complete current source:\n{case["source"]}')
+            if language_example is not None:
+                prompt += '\nShared nominal conversion example (not a task):\n' + language_example
             if arm == 'typed':
                 metadata = preview(case, path, revision)
                 details = {key: metadata[key] for key in ('focus', 'obligation')}
@@ -257,7 +259,7 @@ def cohort(cases, directory, cli, record):
             verdicts = []
             totals = summary[arm]
             for attempt in range(1, 3):
-                row = request_model(cli, prompt, isolated)
+                row = request_model(cli, prompt, isolated, system=system)
                 record('response', **identity, attempt=attempt, prompt=prompt, **row)
                 totals['requests'] += 1
                 if row['usage'] is None:
@@ -275,7 +277,7 @@ def cohort(cases, directory, cli, record):
                     break
                 path.write_bytes(source)  # Restore the same captured bytes for the second attempt.
                 started = monotonic()
-                verdict = grade(path, case, revision, row['response'].strip())
+                verdict = submit(path, case, revision, row['response'].strip())
                 record('grade', **identity, attempt=attempt, validation_seconds=monotonic()-started, **verdict)
                 verdicts.append(verdict['result'])
                 if verdict['result'] == 'accepted':
