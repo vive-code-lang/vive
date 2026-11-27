@@ -3,6 +3,22 @@
 Written for the 2026-11-24 harness transfer. Use the current state and
 roadmap below; historical evidence retains its producing revision.
 
+## November 27, 2026 - read-only Surface return draft
+
+- Reconciled the canonical signed-predicate base `dfe720bb6` in isolation.
+  Earlier research and maintenance transfers were already upstream.
+- The [typed-draft study](docs/research/math-corpus-coverage/experiments.md#preview-a-scalar-surface-return-without-executable-holes)
+  exited 0: six previews, eight accepted control repairs, 223 Reference
+  observations, and seven independent refusals. The real writer accepted
+  a fresh provider-bound revision and rejected it after a private body edit
+  without a public interface change. The CLI accepted the exact coordinates
+  and rejected the adjacent ones without changing input bytes.
+- Three complete model pairs produced one typed-accepted result and none
+  for text. Keep it opt-in. The whole-body contract exposed formatting and
+  branch placement failures; [the next Surface studies](docs/surface-core-plan.md#5-surface-separate-recovery-evidence-from-a-repair-suggestion)
+  separate recovery, nominal examples, and repair mechanics before any
+  grammar or authoring decision.
+
 ## November 27, 2026 - checked signed predicate validation
 
 - Confirmed canonical base `74aa0006e` in isolation, with the earlier
@@ -16,10 +32,8 @@ roadmap below; historical evidence retains its producing revision.
 - Inlining inserts real temporary-slot clears; shared branch exports may
   express true as fall-through. The check models the former and mutates the
   latter into explicit swapped edges, not merely swapped result constants.
-- Next freeze and implement the [typed-draft preview and independent
-  repairs](docs/surface-core-plan.md#4-surface-measure-typed-drafts-without-adding-executable-holes).
-  The preview and model trials are unrun. Reuse the checked site and exact
-  snapshot, keep the existing writer, and do not add executable holes.
+- The next step at that checkpoint was the separate typed-draft experiment.
+  Its executed outcome is recorded above.
 
 ## November 26, 2026 - Surface lookup and Core motion validation
 

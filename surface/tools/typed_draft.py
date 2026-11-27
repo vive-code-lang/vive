@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+"""Internal scalar return-payload preview; no draft is parsed or published."""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+from surface.tools import edit, provider_snapshot, resource_edit
+from surface.tools.core_interface import CoreSourceRejected
+from surface.tools.native_frontend import Diagnostic, request
+
+
+def _payload_range(source, tokens, line, column, body_start, body_end):
+    # The caller already chose a checked return. Lex only that captured source;
+    # comments or a later identical spelling cannot change the token identity.
+    index = next((i for i, token in enumerate(tokens)
+                  if (token['line'], token['column'], token['text']) == (line, column, 'return')), None)
+    if index is None:
+        raise edit.EditError('E_DRAFT_FOCUS', 'select an authored return keyword')
+    stack = []
+    openings = {'(': ')', '[': ']'}
+    for finish in range(index + 1, len(tokens)):
+        token = tokens[finish]['text']
+        if token == ';' and not stack and finish > index + 1:
+            starts = edit.SourceLines(source).starts
+            first, last = tokens[index + 1], tokens[finish - 1]
+            start = starts[first['line'] - 1] + first['column'] - 1
+            end = starts[last['line'] - 1] + last['column'] - 1 + len(last['text'])
+            if body_start < start < end < body_end:
+                return start, end
+            break
+        if token in openings:
+            stack.append(openings[token])
+        elif token in (')', ']'):
+            if not stack or stack.pop() != token:
+                break
+        elif token in ('{', '}', ';', '<eof>'):
+            break
+    raise edit.EditError('E_DRAFT_FOCUS', 'select a scalar return payload without nested statement syntax')
+
+
+def preview(path, entry, line, column, *, provider=None, lake=None, expected=None):
+    """Observe one authored return on the original checked, revision-bound graph."""
+    graph, root, (body_start, body_end) = resource_edit._prepare_inspection(path, entry)
+    captured = provider_snapshot.capture(provider, lake=lake) if provider is not None else None
+    extras = (dict(provider=str(captured.entry), providerInterface=captured.interface)
+              if captured is not None else {})
+    if captured is None:
+        revision = edit.source_revision(graph, root)
+        scope = edit.revision_scope(root).get('revision_scope', 'entry-source')
+    else:
+        revision = resource_edit.bound_revision(graph, root, captured)
+        scope = 'surface-source-graph-and-core-provider-closure'
+    if expected is not None and revision != expected:
+        raise edit.EditError('E_STALE', 'source or provider changed; inspect again')
+
+    index = request('authoring-sites', path=str(graph.entry), entry=entry, capture=graph.capture,
+                    sourceName=root.path.name,
+                    files={str(graph.entry.parent / name): text for name, text in graph.sources().items()},
+                    **graph.options, **extras)
+    selected = [row for row in index['statements']
+                if row['function']['file'] == root.path.name and row['function']['name'] == entry
+                and row['kind'] == 'return'
+                and row['head_span'][:2] == [line, column]]
+    if len(selected) != 1:
+        raise edit.EditError('E_DRAFT_FOCUS', 'select an exact checked return in the requested root function')
+    site = selected[0]
+    nominal = site['return_contract']
+    bounds = site['domains'].get(nominal) if isinstance(nominal, str) else None
+    if nominal != 'Bool' and bounds is None:
+        raise edit.EditError('E_DRAFT_TYPE', 'preview supports only Bool and declared numeric results')
+    tokens = request('lex', path=str(graph.entry), source=root.text)
+    start, end = _payload_range(root.text, tokens, line, column, body_start, body_end)
+
+    if captured is not None:
+        captured.require_current(lake=lake)
+    if not graph.unchanged():
+        raise edit.EditError('E_STALE', 'Surface source changed during preview')
+    return dict(status='incomplete', entry=entry, revision=revision, revision_scope=scope,
+                focus=dict(head=[line, column], offsets=[start, end], units='unicode-codepoints',
+                           original=root.text[start:end]),
+                obligation=dict(kind='fill-scalar-return', nominal=nominal, bounds=bounds),
+                core_admission='not-run')
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('source', type=Path)
+    parser.add_argument('--entry', required=True)
+    parser.add_argument('--line', type=int, required=True, help='one-based return keyword line')
+    parser.add_argument('--column', type=int, required=True, help='one-based Unicode character column')
+    parser.add_argument('--expect', help='optional exact revision from the ordinary inspection route')
+    parser.add_argument('--core-library', type=Path)
+    parser.add_argument('--lake')
+    opts = parser.parse_args(argv)
+    try:
+        result = preview(opts.source, opts.entry, opts.line, opts.column,
+                         provider=opts.core_library, lake=opts.lake, expected=opts.expect)
+    except edit.EditError as error:
+        print(json.dumps(dict(status='rejected', code=error.code, message=str(error))), file=sys.stderr)
+        return 2
+    except (Diagnostic, CoreSourceRejected) as error:
+        print(json.dumps(dict(status='rejected', diagnostic=error.record())), file=sys.stderr)
+        return 2
+    except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
+        print(json.dumps(dict(status='tool-error', message=str(error))), file=sys.stderr)
+        return 3
+    print(json.dumps(result, ensure_ascii=False))
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

@@ -337,3 +337,32 @@ Reproduce from `core/` with the pinned Lean imports built and Clang on `PATH`:
 ```sh
 lake env python3 -B ../docs/research/math-corpus-coverage/check_signed_predicate.py "$(lake env which lean)"
 ```
+
+## Preview a scalar Surface return without executable holes
+
+The [read-only preview](../../../surface/tools/typed_draft.py) binds one
+checked authored `return` to the same source or source-plus-provider revision
+used by the writer. It returns a nominal obligation and an exact Unicode
+payload range, including identifiers longer than one character. It never
+reads an incomplete expression as executable. The ordinary writer has
+sole publication authority and rechecks the combined revision and candidate.
+
+The [independent packet and matched trial](../../../surface/tests/editing/typed-draft/README.md)
+exited 0 on `dfe720bb6` plus the frozen packet and preview candidate.
+The source replay used Lean 4.19.0: 503 rebuilt modules with 58 reused
+source-identical imports for Surface/Core loader; one additional rebuilt
+provider-declaration module. The scratch adapter ran the real Surface
+server and provider declaration worker. Two direct CLI controls returned
+the exact multi-character and Unicode ranges (exit 0), rejected the
+adjacent coordinates (exit 2), and left input bytes unchanged.
+
+The grader checked six preview rows, eight accepted repairs with 223
+runtime observations, seven refusals, and fresh/stale provider controls
+on an unchanged public interface. Two preliminary checks failed before
+model calls: a row-container mismatch in the harness and a preview
+extent that used the first character of the last token. The model
+comparison completed all three pairs: one accepted typed repair and no
+accepted text repairs. The only success preserved the intermediate trap.
+Both arms missed nominal syntax and branch-placement/byte preservation.
+Do not promote this opt-in observation to a syntax, performance, pricing,
+or whole-agent claim.

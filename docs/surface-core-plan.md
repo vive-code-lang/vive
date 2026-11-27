@@ -172,7 +172,8 @@ Keep the [decision receipt and explicit-wide results](research/math-corpus-cover
 as regression controls. The receipt still checks the current graph and
 skips only deterministic evaluation. Equal mathematical outputs do not
 make narrow intermediates equivalent. Lookup, loop placement and signed
-predicate lowering now have bounded replays; typed drafts remain a proposal.
+predicate lowering now have bounded replays. Scalar return drafts have a
+read-only preview and a three-pair development trial.
 None advances
 [#25](https://github.com/vive-code-lang/vive/issues/25),
 [#75](https://github.com/vive-code-lang/vive/issues/75) or
@@ -271,6 +272,55 @@ unchanged. Start with the outer scalar return payload, not inferred obligations
 inside arbitrary expressions. Give both trial arms the same task, writer,
 freshness gate and callable inspection options; put held-out behavior
 expectations outside their prompt. Keep invalid drafts out of the compiler.
+
+The [first paired trial](research/math-corpus-coverage/experiments.md#preview-a-scalar-surface-return-without-executable-holes)
+accepted one typed repair and no text-only repair. Both arms failed the
+nominal and branch tasks. Separate knowledge of legal nominal conversion
+from the mechanical burden of reproducing a whole body. Before another
+model trial, compare fixed payloads against a revision-checked exact
+splice. Exercise adjacent comments, overlapping returns, stale tokens,
+and type errors; the same writer must reject any candidate that does not
+produce the required checked program. Pair a later trial on fresh tasks,
+holding the language examples and output shape fixed between arms.
+
+### 5. Surface: separate recovery evidence from a repair suggestion
+
+[Total Type Error Localization and Recovery with Holes](https://hazel.org/papers/marking-popl24.pdf)
+sections 2 and 4 separates local error marks, unknown types and inconsistent
+nonlocal constraints. Test a read-only diagnostic on a parseable module with
+one wrong nominal and one independent unresolved name. Record which expected
+fact is known at each authored token and which facts depend on a blocked
+subexpression. Require that changing an unrelated healthy declaration does not
+relocate either diagnostic, that fixing one reveals or preserves the other
+appropriately, and that no result is inferred from a same-layout nominal.
+Compare against the current first-failure diagnostic and report the useful
+independent repair information, not the number of new messages.
+
+[Hazelnut Live](https://arxiv.org/html/1805.00155v3) section 3 additionally
+evaluates around holes and captures closures for resumption. That is outside
+this proposal: a diagnostic has no executable value or ownership context.
+Provider refresh failures and stale source must still stop the observation.
+
+### 6. Core: prove one projection step against the actual Reference machine
+
+[Verified Validation of Lazy Code Motion](https://xavierleroy.org/publi/validation-LCM.pdf)
+sections 4.3 and 6 separates matching an instruction from proving the
+successor path with its state and observations. Start from the actual checked
+frame, not the text spelling: prove local preservation for a resolved unsigned
+`lt` and `select.lt` using `Reference.Machine.advance`, exact operand lookup,
+the real chosen successor, and unchanged memory and stack. For selection,
+include aliasing with the destination and observe the chosen word as well as
+the unchanged non-destination slots. Instantiate the bridge at both signed
+predicate exports, with swapped edges and swapped selected results as controls.
+Keep the shared-call stack join and proof of the full projector separate from
+this first step. Do not turn a finite Reference replay into a compiler theorem.
+
+The same paper's checked anticipation condition gives a later loop control:
+differentiate a proved total hoist from one that merely encounters a later guard
+on a terminating path. A bypass, a cycle before the candidate operation, a call
+with unproved completion, or a redefinition of an operand must block the
+latter receipt. Reuse the loop-motion fixture and add a guarded divider
+counterexample only if the current checker cannot already explain the refusal.
 
 [RealCake](https://drops.dagstuhl.de/storage/00lipics/lipics-vol222-ecoop2022/LIPIcs.ECOOP.2022.1/LIPIcs.ECOOP.2022.1.pdf)
 is a different contract: tolerance against real-valued results, not strict IEEE
