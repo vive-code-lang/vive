@@ -81,3 +81,26 @@ comparison should hold candidate payloads constant and contrast generated
 whole bodies with a writer-side splice using the exact revision-bound range.
 These three paired cases do not establish a general improvement, speedup
 or cost reduction. See the [research record](../../../../docs/research/math-corpus-coverage/experiments.md#preview-a-scalar-surface-return-without-executable-holes).
+
+## Compose a payload without reproducing the function body
+
+With the revision returned by the preview, add
+`--expect REVISION --payload='-n'` (use `=` for a leading minus). The
+command rechecks the source/provider revision and lexes the complete
+proposed source to require that the original return terminator remains a
+token. It returns an unchecked candidate body; it never publishes it.
+Give that body and the same revision to the ordinary writer for real
+type and freshness validation.
+
+```sh
+python3 -B surface/tests/editing/typed-draft/check_splice.py --lake /path/to/lake
+```
+
+The fixed-payload controls exited 0: four accepted and published edits
+with 201 Reference observations, including the branch that defeated both
+model arms. A new statement, a hidden terminator, empty and comment-only
+payloads, and absent or stale revisions refused. A type-invalid candidate
+was composed but never written. Provider freshness used the same normal
+writer, and both preview and writer rejected the stale bound token.
+The original controls still pass. This run tested edit mechanics with
+known payloads; it is not a second model trial.

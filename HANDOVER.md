@@ -3,6 +3,17 @@
 Written for the 2026-11-24 harness transfer. Use the current state and
 roadmap below; historical evidence retains its producing revision.
 
+## November 27, 2026 - revision-bound scalar payload splice
+
+- The [fixed splice controls](docs/research/math-corpus-coverage/experiments.md#splice-a-fixed-payload-without-reprinting-its-context)
+  exited 0: four repairs accepted by the ordinary writer, 201 Reference
+  observations, exact byte preservation, delimiter and revision controls,
+  and a provider-bound fresh/stale handoff. Actual CLI exits were 0 for
+  composition and 2 without a revision. The original preview controls
+  still pass. This was not another model cohort.
+- Continue with independent diagnostic localization or a new matched
+  payload-only cohort, then qualify whole inline scalar frames in Core.
+
 ## November 27, 2026 - Core signed Reference bridge
 
 - The [local Reference theorem](docs/research/math-corpus-coverage/experiments.md#connect-checked-predicate-sites-to-reference-steps)

@@ -283,6 +283,13 @@ and type errors; the same writer must reject any candidate that does not
 produce the required checked program. Pair a later trial on fresh tasks,
 holding the language examples and output shape fixed between arms.
 
+The [fixed splice controls](research/math-corpus-coverage/experiments.md#splice-a-fixed-payload-without-reprinting-its-context)
+remove the need to reprint the branch and keep the normal writer
+authoritative. Next compare the two preview contexts on fresh,
+payload-only tasks; give both a verified nominal conversion example and
+hold back the input/output oracle. Compare complete tasks, not just the
+number of byte-preserving proposals.
+
 ### 5. Surface: separate recovery evidence from a repair suggestion
 
 [Total Type Error Localization and Recovery with Holes](https://hazel.org/papers/marking-popl24.pdf)

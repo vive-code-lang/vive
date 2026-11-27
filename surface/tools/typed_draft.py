@@ -28,7 +28,8 @@ def _payload_range(source, tokens, line, column, body_start, body_end):
             start = starts[first['line'] - 1] + first['column'] - 1
             end = starts[last['line'] - 1] + last['column'] - 1 + len(last['text'])
             if body_start < start < end < body_end:
-                return start, end
+                delimiter = tokens[finish]
+                return start, end, starts[delimiter['line'] - 1] + delimiter['column'] - 1
             break
         if token in openings:
             stack.append(openings[token])
@@ -40,8 +41,7 @@ def _payload_range(source, tokens, line, column, body_start, body_end):
     raise edit.EditError('E_DRAFT_FOCUS', 'select a scalar return payload without nested statement syntax')
 
 
-def preview(path, entry, line, column, *, provider=None, lake=None, expected=None):
-    """Observe one authored return on the original checked, revision-bound graph."""
+def _preview(path, entry, line, column, *, provider, lake, expected, payload=None):
     graph, root, (body_start, body_end) = resource_edit._prepare_inspection(path, entry)
     captured = provider_snapshot.capture(provider, lake=lake) if provider is not None else None
     extras = (dict(provider=str(captured.entry), providerInterface=captured.interface)
@@ -71,17 +71,42 @@ def preview(path, entry, line, column, *, provider=None, lake=None, expected=Non
     if nominal != 'Bool' and bounds is None:
         raise edit.EditError('E_DRAFT_TYPE', 'preview supports only Bool and declared numeric results')
     tokens = request('lex', path=str(graph.entry), source=root.text)
-    start, end = _payload_range(root.text, tokens, line, column, body_start, body_end)
+    start, end, delimiter = _payload_range(root.text, tokens, line, column, body_start, body_end)
+    candidate = None
+    if payload is not None:
+        source = root.text[:start] + payload + root.text[end:]
+        delta = len(payload) - (end - start)
+        tokens = request('lex', path=str(graph.entry), source=source)
+        first, last, stop = _payload_range(source, tokens, line, column, body_start, body_end + delta)
+        if not (start <= first < last <= start + len(payload)) or stop != delimiter + delta:
+            raise edit.EditError('E_DRAFT_FOCUS', 'payload must preserve the authored return terminator')
+        candidate = source[body_start:body_end + delta]
 
     if captured is not None:
         captured.require_current(lake=lake)
     if not graph.unchanged():
         raise edit.EditError('E_STALE', 'Surface source changed during preview')
-    return dict(status='incomplete', entry=entry, revision=revision, revision_scope=scope,
-                focus=dict(head=[line, column], offsets=[start, end], units='unicode-codepoints',
-                           original=root.text[start:end]),
-                obligation=dict(kind='fill-scalar-return', nominal=nominal, bounds=bounds),
-                core_admission='not-run')
+    result = dict(status='incomplete', entry=entry, revision=revision, revision_scope=scope,
+                  focus=dict(head=[line, column], offsets=[start, end], units='unicode-codepoints',
+                             original=root.text[start:end]),
+                  obligation=dict(kind='fill-scalar-return', nominal=nominal, bounds=bounds),
+                  core_admission='not-run')
+    if candidate is not None:
+        result.update(status='candidate', body=candidate)
+    return result
+
+
+def preview(path, entry, line, column, *, provider=None, lake=None, expected=None):
+    """Observe one authored return on the original checked, revision-bound graph."""
+    return _preview(path, entry, line, column, provider=provider, lake=lake, expected=expected)
+
+
+def splice(path, entry, line, column, payload, *, expected, provider=None, lake=None):
+    """Compose an unvalidated body for the ordinary writer without publishing it."""
+    if expected is None:
+        raise edit.EditError('E_DRAFT_REVISION', 'a payload candidate requires its preview revision')
+    return _preview(path, entry, line, column, provider=provider, lake=lake, expected=expected,
+                    payload=payload)
 
 
 def main(argv=None):
@@ -91,12 +116,15 @@ def main(argv=None):
     parser.add_argument('--line', type=int, required=True, help='one-based return keyword line')
     parser.add_argument('--column', type=int, required=True, help='one-based Unicode character column')
     parser.add_argument('--expect', help='optional exact revision from the ordinary inspection route')
+    parser.add_argument('--payload', help='compose an unchecked body at the selected site; requires --expect')
     parser.add_argument('--core-library', type=Path)
     parser.add_argument('--lake')
     opts = parser.parse_args(argv)
     try:
-        result = preview(opts.source, opts.entry, opts.line, opts.column,
-                         provider=opts.core_library, lake=opts.lake, expected=opts.expect)
+        options = dict(provider=opts.core_library, lake=opts.lake, expected=opts.expect)
+        location = (opts.source, opts.entry, opts.line, opts.column)
+        result = (preview(*location, **options) if opts.payload is None
+                  else splice(*location, opts.payload, **options))
     except edit.EditError as error:
         print(json.dumps(dict(status='rejected', code=error.code, message=str(error))), file=sys.stderr)
         return 2

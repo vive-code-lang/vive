@@ -387,3 +387,18 @@ accepted text repairs. The only success preserved the intermediate trap.
 Both arms missed nominal syntax and branch-placement/byte preservation.
 Do not promote this opt-in observation to a syntax, performance, pricing,
 or whole-agent claim.
+
+### Splice a fixed payload without reprinting its context
+
+The [mechanical follow-up](../../../surface/tests/editing/typed-draft/README.md#compose-a-payload-without-reproducing-the-function-body)
+provides a candidate-only `--payload` mode, requiring the same preview
+revision. It preserves the authored semicolon and all bytes outside the
+range. It does not grant new edit authority: the original checked writer
+must accept the body with the same revision.
+
+`check_splice.py` exited 0: four fixed payloads passed 201 Reference
+observations, a type-invalid candidate refused at the writer, and the
+provider-bound handoff refused after the provider changed.
+The real CLI composed the branch payload (exit 0) and refused a missing
+revision (exit 2) without writing. The original preview controls replayed
+with exit 0; the model comparison was not repeated.
