@@ -338,6 +338,27 @@ Reproduce from `core/` with the pinned Lean imports built and Clang on `PATH`:
 lake env python3 -B ../docs/research/math-corpus-coverage/check_signed_predicate.py "$(lake env which lean)"
 ```
 
+### Connect checked predicate sites to Reference steps
+
+The subsequent [site witness](../../../core/tests/integration/integers/SignedPredicate.lean)
+is taken from the actual instruction lookup in each exported entry or its
+shared callee. For any input words, if the old slots resolve the two biased
+operands, the theorem about `Reference.Machine.advance` gives the selected
+branch edge with the same slots or the success edge with exactly the
+selected word written. It preserves memory and the continuation stack.
+Only the chosen select arm must be readable, and it is read before writing
+the destination, including when they alias. The certificate still does not
+prove how the entire graph establishes these premises, restores a shared
+call's slots, or reaches the return, and it does not prove native behavior.
+
+The same command exited 0 for this extension on Lean 4.19.0 and Clang
+18.1.8: 118 Surface-driver, 236 explicit Core Reference and 472 native
+observations across all four shapes. Six admitted mutants still failed
+projection. Both printed theorem reports contain only `propext`,
+`Classical.choice`, and `Quot.sound`. Preliminary runs failed on a
+multiline axiom-report parser and a Lean witness binding; both were
+corrected before the complete replay.
+
 ## Preview a scalar Surface return without executable holes
 
 The [read-only preview](../../../surface/tools/typed_draft.py) binds one

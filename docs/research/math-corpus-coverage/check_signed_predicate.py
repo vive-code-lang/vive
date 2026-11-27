@@ -64,23 +64,23 @@ def probe(lean, ir, entry, cases):
 def certify(lean, ir, entry, kind, mode, *, reject=False):
     result = subprocess.run([lean, '--run', '--', PROJECTION, ir, entry, kind, mode], cwd=CORE,
                             text=True, capture_output=True, timeout=30)
-    assert 'certifiedProjection' in result.stdout and 'sorryAx' not in result.stdout, result.stdout
+    reports = re.findall(r"(?m)^[^\n]*\b(certifiedProjection|referenceStep)'?[^\n]*?"
+                         r"(does not depend on any axioms|depends on axioms: \[[^]]*\])", result.stdout)
+    assert sorted(name for name, _ in reports) == ['certifiedProjection', 'referenceStep'], result.stdout
+    reports = [(name, ' '.join(report.split())) for name, report in reports]
+    for name, report in reports:
+        if 'depends on axioms:' in report:
+            reported = report.partition('depends on axioms: ')[2]
+            axioms = set(reported[1:-1].split(', '))
+            assert axioms <= {'propext', 'Quot.sound', 'Classical.choice'}, (name, report)
     lines = result.stdout.splitlines()
-    reports = re.findall(r"(?m)^[^\n]*certifiedProjection[^\n]*?"
-                         r"(?:does not depend on any axioms|depends on axioms: \[[^]]*\])", result.stdout)
-    assert len(reports) == 1, result.stdout
-    axiom_report = ' '.join(reports[0].split())
-    if 'depends on axioms:' in axiom_report:
-        reported = axiom_report.partition('depends on axioms: ')[2]
-        axioms = set(reported[1:-1].split(', '))
-        assert axioms <= {'propext', 'Quot.sound', 'Classical.choice'}, axiom_report
     if reject:
         assert result.returncode == 1 and result.stderr.startswith('signed predicate mismatch:'), (
             ir, result.returncode, result.stdout, result.stderr)
     else:
         assert result.returncode == 0 and lines[-1] == f'certified {entry} {mode}', (
             ir, result.returncode, result.stdout, result.stderr)
-    return axiom_report
+    return '\n'.join(f'{name} {report}' for name, report in sorted(reports))
 
 
 def mutation(text, instruction, index):

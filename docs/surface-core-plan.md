@@ -315,6 +315,14 @@ predicate exports, with swapped edges and swapped selected results as controls.
 Keep the shared-call stack join and proof of the full projector separate from
 this first step. Do not turn a finite Reference replay into a compiler theorem.
 
+The [first bridge](research/math-corpus-coverage/experiments.md#connect-checked-predicate-sites-to-reference-steps)
+now carries the exact checked instruction witness in all four signed
+exports. It proves the `advance` successor conditional on the operand
+reads. Next prove agreement of the projected and real slot environments
+through `set`, `clear`, `xor`, and a branch merge in an inline export.
+Use the real successor and return stop, then consider shared call restore
+and scalar failure paths. Do not broaden an unproved projector's scope.
+
 The same paper's checked anticipation condition gives a later loop control:
 differentiate a proved total hoist from one that merely encounters a later guard
 on a terminating path. A bypass, a cycle before the candidate operation, a call

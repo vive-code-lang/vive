@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
+import Vive.Core.Reference.Machine
 import Init.Data.UInt.Bitwise
 
 open Vive.Core Vive.Core.IR
@@ -70,17 +71,64 @@ private theorem certifiedProjection (w : Word) (yes no : UInt64) (h : w = specif
 
 #print axioms certifiedProjection
 
+/-- A witness comes from an actual lookup in the checked export (or its
+    shared callee), not from looking for an opcode in rendered IR. -/
+private inductive PredicateSite where
+  | branch (proc : CheckedProc) (pc : Nat) (x y : Arg) (yes no : Nat)
+      (found : proc.code[pc]? = some (.step (.cmp .lt x y) yes no))
+  | select (proc : CheckedProc) (pc dst : Nat) (x y onTrue onFalse : Arg) (yes no : Nat)
+      (found : proc.code[pc]? = some (.step (.select .lt dst x y onTrue onFalse) yes no))
+
+private def PredicateSite.isBranch : PredicateSite → Bool
+  | .branch .. => true
+  | .select .. => false
+
+open Reference.Machine in
+/-- One witnessed predicate step, for every input word and machine context.
+    The operands must actually resolve to the projected biased values. A
+    select only requires the taken operand to be readable, in the old slots. -/
+private def PredicateSite.ReferenceStep (site : PredicateSite) : Prop :=
+  ∀ (p : Checked) (policy : RunPolicy) (stack : List Continuation) (mem : Reference.Memory)
+    (slots : Reference.Slots) (a b : UInt64),
+    match site with
+    | .branch q pc x y yes no _ =>
+      Reference.readArg slots x = .ok (Bin.eval .xor b bias) →
+      Reference.readArg slots y = .ok (Bin.eval .xor a bias) →
+      advance p policy ⟨q, pc, slots⟩ stack mem =
+        .ok (.next ⟨q, if signedWord b < signedWord a then yes else no, slots⟩ stack mem)
+    | .select q pc dst x y onTrue onFalse yes _ _ =>
+      Reference.readArg slots x = .ok (Bin.eval .xor b bias) →
+      Reference.readArg slots y = .ok (Bin.eval .xor a bias) →
+      ∀ value : UInt64,
+      Reference.readArg slots (if signedWord b < signedWord a then onTrue else onFalse) = .ok value →
+      advance p policy ⟨q, pc, slots⟩ stack mem =
+        .ok (.next ⟨q, yes, slots.set! dst (some (.word value))⟩ stack mem)
+
+open Reference.Machine in
+private theorem PredicateSite.referenceStep (site : PredicateSite) : site.ReferenceStep := by
+  cases site with
+  | branch q pc x y yes no found =>
+    intro p policy stack mem slots a b left right
+    simp [advance, found, Reference.runOp, left, right, bind, Except.bind, pure, Except.pure,
+      signedGreater]
+  | select q pc dst x y onTrue onFalse yes no found =>
+    intro p policy stack mem slots a b left right value taken
+    simp [advance, found, Reference.runOp, left, right, bind, Except.bind, pure, Except.pure,
+      signedGreater, taken]
+
+#print axioms PredicateSite.referenceStep
+
 private structure Frame where
   output : Word
-  selects : Nat := 0
-  branches : Nat := 0
+  sites : List PredicateSite := []
   calls : Nat := 0
-  deriving Repr
 
 private structure Certificate where
   expression : Word
   onTrue : UInt64
   onFalse : UInt64
+  site : PredicateSite
+  reference : site.ReferenceStep
   correct : ∀ a b, expression.eval a b = if signedWord b < signedWord a then onTrue else onFalse
 
 private abbrev Slots := Array (Option Word)
@@ -123,24 +171,24 @@ private def project (program : Checked) (proc : CheckedProc) (output pc fuel : N
   | 0 => throw "signed projection exhausted its finite frame bound"
   | fuel+1 =>
     let next := fun dst state => project program proc output dst fuel state
-    let some ins := proc.code[pc]? | throw s!"missing checked instruction at {pc}"
-    match ins with
-    | .ret true => return ⟨← slot s output,0,0,0⟩
-    | .jump dst => next dst s
-    | .step (.set dst x) yes _ => next yes (← writeSlot proc s dst (some (← arg s x)))
-    | .step (.clear dst) yes _ => next yes (← writeSlot proc s dst none)
-    | .step (.bin .xor dst x y) yes _ =>
+    let some located := proc.code[pc]?.attach | throw s!"missing checked instruction at {pc}"
+    match located with
+    | ⟨.ret true, _⟩ => return {output := ← slot s output}
+    | ⟨.jump dst, _⟩ => next dst s
+    | ⟨.step (.set dst x) yes _, _⟩ => next yes (← writeSlot proc s dst (some (← arg s x)))
+    | ⟨.step (.clear dst) yes _, _⟩ => next yes (← writeSlot proc s dst none)
+    | ⟨.step (.bin .xor dst x y) yes _, _⟩ =>
       next yes (← writeSlot proc s dst (some (.xor (← arg s x) (← arg s y))))
-    | .step (.select .lt dst x y a b) yes _ =>
+    | ⟨.step (.select .lt dst x y a b) yes no, found⟩ =>
       let selected := Word.choose (← arg s x) (← arg s y) (← arg s a) (← arg s b)
       let tail ← next yes (← writeSlot proc s dst (some selected))
-      return {tail with selects := tail.selects + 1}
-    | .step (.cmp .lt x y) yes no =>
+      return {tail with sites := .select proc pc dst x y a b yes no (Option.mem_def.mp found) :: tail.sites}
+    | ⟨.step (.cmp .lt x y) yes no, found⟩ =>
       let t ← next yes s
       let f ← next no s
       return ⟨.choose (← arg s x) (← arg s y) t.output f.output,
-        t.selects + f.selects, t.branches + f.branches + 1, t.calls + f.calls⟩
-    | .step (.call name [] actuals []) yes _ =>
+        .branch proc pc x y yes no (Option.mem_def.mp found) :: (t.sites ++ f.sites), t.calls + f.calls⟩
+    | ⟨.step (.call name [] actuals []) yes _, _⟩ =>
       let p ← program.procedure name
       let i ← wordFrame p
       let bindings ← callBindings s p.decl.args actuals
@@ -150,12 +198,11 @@ private def project (program : Checked) (proc : CheckedProc) (output pc fuel : N
         if !f.live then writeSlot proc state j (some callee.output)
         else if p.decl.liveOnExit true f then pure state else writeSlot proc state j none
       let tail ← next yes returned
-      unless callee.calls == 0 && callee.selects + callee.branches == 1 &&
+      unless callee.calls == 0 && callee.sites.length == 1 &&
           tail.output == callee.output do
         throw "shared comparison must supply the exported result"
-      return ⟨tail.output, callee.selects + tail.selects, callee.branches + tail.branches,
-        callee.calls + tail.calls + 1⟩
-    | _ => throw s!"unsupported checked instruction in {proc.decl.name} at {pc}: {repr ins}"
+      return ⟨tail.output, callee.sites ++ tail.sites, callee.calls + tail.calls + 1⟩
+    | ⟨ins, _⟩ => throw s!"unsupported checked instruction in {proc.decl.name} at {pc}: {repr ins}"
 termination_by fuel
 
 private def accept (program : Checked) (entry kind mode : String) : Result Certificate := do
@@ -170,12 +217,13 @@ private def accept (program : Checked) (entry kind mode : String) : Result Certi
     | "branch" => pure ((17 : UInt64),(29 : UInt64))
     | _ => throw "expected value or branch"
   let (yes,no) := expected
-  unless (frame.selects,frame.branches) == (if kind == "value" then (1,0) else (0,1)) do
+  let [site] := frame.sites | throw "expected one witnessed predicate site"
+  unless site.isBranch == (kind == "branch") do
     throw "expected the selected value/branch lowering route"
   unless (mode == "inline" && frame.calls == 0) || (mode == "shared" && frame.calls == 1) do
     throw s!"expected {mode} call shape, observed {frame.calls} calls"
   if h : frame.output = specification yes no then
-    return ⟨frame.output,yes,no,certifiedProjection frame.output yes no h⟩
+    return ⟨frame.output,yes,no,site,site.referenceStep,certifiedProjection frame.output yes no h⟩
   else throw s!"signed predicate mismatch: {repr frame.output}"
 
 end SignedPredicate

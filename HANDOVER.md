@@ -3,6 +3,18 @@
 Written for the 2026-11-24 harness transfer. Use the current state and
 roadmap below; historical evidence retains its producing revision.
 
+## November 27, 2026 - Core signed Reference bridge
+
+- The [local Reference theorem](docs/research/math-corpus-coverage/experiments.md#connect-checked-predicate-sites-to-reference-steps)
+  derives the actual `advance` successor at a witnessed site when both
+  operands read their biased words. It covers old-slot selection including
+  aliases, memory and stack preservation, not the full graph projection.
+- The focused replay exited 0: 118 Surface-driver, 236 explicit Reference
+  and 472 Clang observations, four witnessed shapes and six rejected
+  admitted mutants. Both theorem reports use only the standard three axioms.
+- Next prove slot-environment agreement through a whole inline frame before
+  extending to shared-call restore or using the projector for admission.
+
 ## November 27, 2026 - read-only Surface return draft
 
 - Reconciled the canonical signed-predicate base `dfe720bb6` in isolation.
