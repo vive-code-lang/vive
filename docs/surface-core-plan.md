@@ -285,10 +285,13 @@ holding the language examples and output shape fixed between arms.
 
 The [fixed splice controls](research/math-corpus-coverage/experiments.md#splice-a-fixed-payload-without-reprinting-its-context)
 remove the need to reprint the branch and keep the normal writer
-authoritative. Next compare the two preview contexts on fresh,
-payload-only tasks; give both a verified nominal conversion example and
-hold back the input/output oracle. Compare complete tasks, not just the
-number of byte-preserving proposals.
+authoritative. The [four fresh payload pairs](research/math-corpus-coverage/experiments.md#compare-fresh-payload-only-repairs)
+tied at 2/4 first-attempt and 3/4 final. Leave typed context opt-in.
+The repeated failure was an invented checked-add API. Next test a short,
+executed example of plain checked operators against diagnostics-only
+feedback; include checked intermediate failure and a wrapping operation
+as distinct controls. Keep the payload-only writer and task domains fixed
+between arms. Do not base a grammar change on this small cohort.
 
 ### 5. Surface: separate recovery evidence from a repair suggestion
 
@@ -308,6 +311,15 @@ evaluates around holes and captures closures for resumption. That is outside
 this proposal: a diagnostic has no executable value or ownership context.
 Provider refresh failures and stale source must still stop the observation.
 
+The [independent return observer](research/math-corpus-coverage/experiments.md#localize-independent-surface-return-failures)
+now reports one ordinary failure per closed return plus its blocked
+ancestor sites. It does not accept imports or dependent declarations.
+Next make dependency identity explicit before considering one callee:
+freeze an unresolved callee, a same-layout wrong return, a valid unrelated
+function, and a return using the blocked output. A shared failure should
+not be repeated as an independent caller error. Compare the report to
+ordinary checking after each individual correction and in both orders.
+
 ### 6. Core: prove one projection step against the actual Reference machine
 
 [Verified Validation of Lazy Code Motion](https://xavierleroy.org/publi/validation-LCM.pdf)
@@ -323,12 +335,20 @@ Keep the shared-call stack join and proof of the full projector separate from
 this first step. Do not turn a finite Reference replay into a compiler theorem.
 
 The [first bridge](research/math-corpus-coverage/experiments.md#connect-checked-predicate-sites-to-reference-steps)
-now carries the exact checked instruction witness in all four signed
-exports. It proves the `advance` successor conditional on the operand
-reads. Next prove agreement of the projected and real slot environments
-through `set`, `clear`, `xor`, and a branch merge in an inline export.
-Use the real successor and return stop, then consider shared call restore
-and scalar failure paths. Do not broaden an unproved projector's scope.
+proves local successors conditional on exact operand reads.
+The [complete inline frames](research/math-corpus-coverage/experiments.md#prove-complete-inline-signed-reference-frames)
+prove the selected path, physical exit slots, output read, and memory
+agreement for three checked exports. One requires a real shared register
+read after distinct branch updates.
+
+Next qualify one shared scalar call. Relate the checked callee frame
+to the exact caller actuals, preserve the untouched caller slots and
+continuation, then prove restoration via `Reference.restoreArgs` and
+the output write to a vacant destination. Start with a retained-input
+call; keep consumed inputs and failing calls separate until they have
+their own contracts. Independently admit swapped actuals and an
+observable pre-call value used in place of the returned value. Neither
+mutant should receive an output-agreement receipt.
 
 The same paper's checked anticipation condition gives a later loop control:
 differentiate a proved total hoist from one that merely encounters a later guard

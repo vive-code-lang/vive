@@ -3,6 +3,31 @@
 Written for the 2026-11-24 harness transfer. Use the current state and
 roadmap below; historical evidence retains its producing revision.
 
+## November 27, 2026 - payload trials, diagnostic islands, and inline proof
+
+- Canonical `main` was `3bc48fab2` at pickup; the historical local checkout
+  was 27 commits behind and retained only as a source-matched cache input.
+  The previous worktree and scratch were already gone. The RAM-only
+  compiler replay resumed after a memory guard; no disk-backed build ran.
+- In the [four new payload pairs](docs/research/math-corpus-coverage/experiments.md#compare-fresh-payload-only-repairs),
+  both arms accepted 2/4 initially and 3/4 finally. The eight accepted and
+  eight rejected controls, 84 control observations, seven shared-example
+  observations, and six model answers with 64 observations are distinct.
+  Keep typed metadata opt-in. Next compare an executed example of ordinary
+  checked arithmetic to diagnostics alone on fresh tasks.
+- The [independent diagnostic observer](docs/research/math-corpus-coverage/experiments.md#localize-independent-surface-return-failures)
+  located two real errors without changing source and preserved the original
+  whole-check result, exact coordinates and blocked-ancestor distinctions.
+  The actual CLI exited 0 and refused a stale revision with exit 2.
+  Cross-function dependence, providers and any executable recovery remain
+  outside the observer.
+- Three [complete inline Core frames](docs/research/math-corpus-coverage/experiments.md#prove-complete-inline-signed-reference-frames)
+  now prove actual Reference path, physical exit slots and unchanged memory.
+  The Lean/Clang matrix exited 0: 177 Surface, 295 Reference and 590 native
+  observations, plus eight rejected mutants and two separate-return controls.
+  The shared path still has its local theorem only. Next isolate the
+  retained-input call, exact actuals, restore, and vacant result destination.
+
 ## November 27, 2026 - revision-bound scalar payload splice
 
 - The [fixed splice controls](docs/research/math-corpus-coverage/experiments.md#splice-a-fixed-payload-without-reprinting-its-context)

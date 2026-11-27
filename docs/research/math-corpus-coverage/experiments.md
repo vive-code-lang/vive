@@ -359,6 +359,35 @@ projection. Both printed theorem reports contain only `propext`,
 multiline axiom-report parser and a Lean witness binding; both were
 corrected before the complete replay.
 
+### Prove complete inline signed Reference frames
+
+The checked inline `compare_value`, `compare_branch`, and `compare_join`
+exports now build a [proof-carrying path](../../../core/tests/integration/integers/SignedPredicate.lean)
+from `Reference.Machine.frame` through the exact checked instructions to
+`Reference.Machine.exec` termination. For every pair of input words and
+arbitrary initial memory, the chosen path agrees on every physical exit
+slot, the designated output read, and unchanged memory. The branch
+premises select the executed successor. The additional join fixture
+requires a common non-return `set` reading a register with different
+symbolic values on the two paths. Separate correct returns qualify as a
+branch but not as that join.
+
+The command above exited 0 on Lean 4.19.0 and Clang 18.1.8: 177 Surface
+observations, 295 Core Reference observations, and 590 native observations
+at `-O0` and `-O2`. There were five checked export shapes and three full
+inline frames. Eight mutants passed normal Core admission and were
+rejected by the certificate; each produced the independently expected
+wrong word. The two separate-return observations are additional. All
+three Lean reports list only `propext`, `Classical.choice`, and `Quot.sound`.
+One initial run failed elaboration; the next elaborated successfully but
+timed out re-elaborating at each export. The successful harness compiles
+and audits the unchanged module once, then runs the imported entry point.
+
+This is an acyclic bounded signed-predicate projector, not a general Core
+validator. The two shared exports retain the earlier local site theorem;
+shared restore, failure paths, effects, and the native backend are not
+proved by the inline receipt.
+
 ## Preview a scalar Surface return without executable holes
 
 The [read-only preview](../../../surface/tools/typed_draft.py) binds one
@@ -402,3 +431,51 @@ provider-bound handoff refused after the provider changed.
 The real CLI composed the branch payload (exit 0) and refused a missing
 revision (exit 2) without writing. The original preview controls replayed
 with exit 0; the model comparison was not repeated.
+
+### Compare fresh payload-only repairs
+
+The [four paired tasks](../../../surface/tests/editing/typed-draft/README.md#fresh-payload-only-comparison)
+held source, revision-bound splice, ordinary writer, nominal conversion
+example, answer shape, and oracle fixed. Only one arm received the checked
+range and obligation. `check_payloads.py --claude` exited 0 with eight
+accepted and eight rejected controls, 84 control observations and seven
+observations for the shared example. The four model pairs completed:
+2/4 first-attempt and 3/4 final in each arm, with no discordant success.
+The six accepted model answers passed 64 Reference observations in total.
+Both arms invented checked-add APIs on the same early-branch task,
+while the fixed ordinary `n+2` candidate passed its independent oracle.
+Do not pool this experiment with the older whole-body comparison. It
+gives no evidence for selecting typed preview by default.
+
+The compiler sources were those at `3bc48fab2`. The cohort ran over the
+packet checkpoint `206216fdd3` plus the final example and harness; the
+executed packet SHA-256 was
+`6b96d8d3fa82c1554ab3c461fb529b4eb77b055d394916b5c34a081d98ea2afe`.
+The pinned Lean 4.19.0 source replay reused 58 unchanged imports and
+built 510 from current source. The memory guard stopped the first replay
+exit 1; the resumed replay reused its 341 completed imports and exited 0
+after building the remaining 169. An adapter launched the original Surface
+server; it did not simulate its checker or Reference behavior.
+
+## Localize independent Surface return failures
+
+The [closed-return observer](../../../surface/tests/editing/diagnostic-islands/README.md)
+reports an authored return obligation and preserves actual native
+diagnostics from independent declarations in a single captured module.
+It runs the unmodified whole-module check separately, then checks each
+closed return in a whitespace-preserving overlay. It refuses declarations
+that may depend on masked siblings. A blocked ancestor is a structural
+dependency of the rejected expression, not an inferred type or another
+reported error.
+
+`check.py` exited 0: both nominal and missing-name failures were located
+on their original Unicode coordinates (same-line declarations, tabs and
+CRLF); four independent repair/stability variants behaved as expected.
+Five out-of-profile inputs, a parser duplicate, and a controlled stale
+capture refused. Two opposing on-disk/overlay rows established that the
+checker used the supplied snapshot. The actual CLI exited 0 for a report
+and 2 for a stale token, with source unchanged. An initial run exited 1
+because the fixture expected the research refusal instead of the earlier
+ordinary parser's `S_DUPLICATE`; the parser's diagnostic is retained.
+No provider graph, dependent function, executable hole, or program rewrite
+is admitted by this experiment.
