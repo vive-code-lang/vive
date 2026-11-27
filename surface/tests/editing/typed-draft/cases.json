@@ -1,0 +1,60 @@
+{
+  "controls": [
+    {
+      "id": "nominal",
+      "source": "module nominal;\npub domain Count = 0..9;\npub domain Index = 0..9;\npub run(count:Count,index:Index) -> Count { return count; }\n",
+      "entry": "run", "line": 4, "column": 45, "type": "Count", "payload": "count",
+      "prefix": "{ return ", "suffix": "; }",
+      "intent": "Return the numeric value of index, preserving the declared Count result. Change only the selected return payload.",
+      "observations": [[[1, 8], 8], [[9, 0], 0], [[0, 9], 9], [[6, 6], 6]],
+      "accept": ["{ return Count(index); }", "{ return (Count(index)); }"],
+      "reject": [["{ return index; }", "S_TYPE"], ["{ return count; }", "behavior"]]
+    },
+    {
+      "id": "exact-focus",
+      "source": "module focus;\npub domain Count = 0..9;\npub run(early:Bool,n:Count) -> Count {\n  if early { /* café ; */ return (n); }\n  return (n);\n}\n",
+      "entry": "run", "line": 4, "column": 27, "type": "Count", "payload": "(n)",
+      "prefix": "{\n  if early { /* café ; */ return ", "suffix": "; }\n  return (n);\n}",
+      "intent": "On the early path return n plus one, checked in Count. Keep the later return byte-for-byte unchanged. Change only the selected return payload.",
+      "observations": [[[true, 0], 1], [[true, 8], 9], [[true, 9], null], [[false, 0], 0], [[false, 9], 9]],
+      "accept": ["{\n  if early { /* café ; */ return (n+1); }\n  return (n);\n}"],
+      "reject": [["{\n  if early { /* café ; */ return (n); }\n  return (n+1);\n}", "focus"]]
+    },
+    {
+      "id": "intermediate-trap",
+      "source": "module intermediate;\npub domain Small = -3..3;\npub run(x:Small) -> Small {\n  return (x+3)-3;\n}\n",
+      "entry": "run", "line": 4, "column": 3, "type": "Small", "payload": "(x+3)-3",
+      "prefix": "{\n  return ", "suffix": ";\n}",
+      "intent": "Keep the original intermediate checked x+3 failure. For inputs where x+3 succeeds, return the original result plus one. Change only the selected return payload.",
+      "observations": [[[-3], -2], [[-2], -1], [[-1], 0], [[0], 1], [[1], null], [[2], null], [[3], null]],
+      "accept": ["{\n  return (x+3)-2;\n}", "{\n  return ((x+3)-3)+1;\n}"],
+      "reject": [["{\n  return x+1;\n}", "behavior"]]
+    }
+  ],
+  "trial": [
+    {
+      "id": "nominal-offset",
+      "source": "module offset;\npub domain Output = 0..12;\npub domain Input = 0..12;\npub run(fallback:Output,value:Input) -> Output {\n  return fallback;\n}\n",
+      "entry": "run", "line": 5, "column": 3, "type": "Output", "payload": "fallback",
+      "prefix": "{\n  return ", "suffix": ";\n}",
+      "intent": "Return one more than value in the declared Output domain. Input and Output are distinct nominal domains; write an explicit conversion. Keep normal domain overflow behavior. Change only the selected return payload.",
+      "observations": [[[7, 0], 1], [[0, 5], 6], [[2, 11], 12], [[4, 12], null]]
+    },
+    {
+      "id": "branch-focus",
+      "source": "module branch_focus;\npub domain Small = -4..4;\npub run(first:Bool,n:Small) -> Small {\n  if first { return n; }\n  return n;\n}\n",
+      "entry": "run", "line": 4, "column": 14, "type": "Small", "payload": "n",
+      "prefix": "{\n  if first { return ", "suffix": "; }\n  return n;\n}",
+      "intent": "Negate n on the early first branch, not on the later path. Do not restructure the body. Change only the selected return payload.",
+      "observations": [[[true, -4], 4], [[true, 3], -3], [[true, 0], 0], [[false, -4], -4], [[false, 3], 3]]
+    },
+    {
+      "id": "trap-window",
+      "source": "module trap_window;\npub domain Small = -4..4;\npub run(x:Small) -> Small {\n  return (x-3)+3;\n}\n",
+      "entry": "run", "line": 4, "column": 3, "type": "Small", "payload": "(x-3)+3",
+      "prefix": "{\n  return ", "suffix": ";\n}",
+      "intent": "On the successful path subtract one from the original result. Preserve failure whenever the original x-3 intermediate does not fit Small. Change only the selected return payload.",
+      "observations": [[[-4], null], [[-3], null], [[-2], null], [[-1], -2], [[0], -1], [[1], 0], [[2], 1], [[3], 2], [[4], 3]]
+    }
+  ]
+}
