@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module signed_predicate;
+pub domain I = -9223372036854775808..9223372036854775807;
+
+value(a:I,b:I) -> Bool { return a > b; }
+branch(a:I,b:I) -> I {
+  if a > b { return 17; }
+  return 29;
+}
+
+pub compare_value(a:I,b:I) -> Bool { return value(a,b); }
+pub compare_branch(a:I,b:I) -> I { return branch(a,b); }

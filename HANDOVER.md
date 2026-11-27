@@ -3,6 +3,24 @@
 Written for the 2026-11-24 harness transfer. Use the current state and
 roadmap below; historical evidence retains its producing revision.
 
+## November 27, 2026 - checked signed predicate validation
+
+- Confirmed canonical base `74aa0006e` in isolation, with the earlier
+  lookup and motion pilots already present. The original checkout was behind;
+  no maintenance transfer or historic patch required replay.
+- The [signed predicate pilot](docs/research/math-corpus-coverage/experiments.md#qualify-a-signed-predicate-against-its-checked-export)
+  exited 0: four current checked exports, 118 Surface-driver observations,
+  236 explicit Core Reference observations, 472 Clang observations and six
+  admitted mutants rejected by the projection. The theorem covers the scalar
+  projection, not the graph-to-projection bridge or native execution.
+- Inlining inserts real temporary-slot clears; shared branch exports may
+  express true as fall-through. The check models the former and mutates the
+  latter into explicit swapped edges, not merely swapped result constants.
+- Next freeze and implement the [typed-draft preview and independent
+  repairs](docs/surface-core-plan.md#4-surface-measure-typed-drafts-without-adding-executable-holes).
+  The preview and model trials are unrun. Reuse the checked site and exact
+  snapshot, keep the existing writer, and do not add executable holes.
+
 ## November 26, 2026 - Surface lookup and Core motion validation
 
 - Reconciled canonical `bc0b2c186` in isolation. The preceding two
@@ -14,9 +32,8 @@ roadmap below; historical evidence retains its producing revision.
   a resolver-only collision; the microbenchmark does not justify enabling
   a cache. Core checks the actual selected guarded and peeled speed bodies.
   Passing `-O0` is scalar evidence, not evidence of selected motion.
-- Keep the studies opt-in. Next qualify the [actual signed predicate
-  lowering](docs/surface-core-plan.md#3-joint-prove-one-actual-signed-predicate-lowering);
-  separately freeze typed-draft repair expectations before model trials.
+- The next studies at this checkpoint were signed predicate lowering and
+  a separate typed-draft repair comparison. Keep both opt-in.
   No grammar, paired lock, host ABI, optimizer default or authoring gate
   changed.
 

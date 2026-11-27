@@ -289,3 +289,51 @@ coverage, symbol interpretation and checked-bypass controls. Earlier
 Codex attempts timed out; the focused Codex review returned findings.
 [The joint plan](../../surface-core-plan.md#research-follow-ups-after-the-bounded-pilots)
 keeps the signed-predicate lowering and typed-draft experiments separate.
+
+## Qualify a signed predicate against its checked export
+
+[The Surface fixture](../../../surface/tests/numeric/signed/predicate.vive)
+uses `a > b` as a Boolean value and as a branch with distinct result words,
+17 and 29. The validator loads the actual `emit-core-export` product with
+Core's checker. It follows the resolved slot operands, both comparison
+successors and the explicit shared call's ordered actuals. It refuses
+unmodeled reachable instructions rather than treating them as no-ops.
+
+[The Lean proof](../../../core/tests/integration/integers/SignedPredicate.lean)
+shows that XOR with the sign bit shifts the mathematical signed key by
+`2^63`. For an accepted projection, Core's actual `Bin.eval` and `Cmp.eval`
+therefore induce the same selected result for all pairs of 64-bit words.
+The theorem is about that projected expression; neither projection from
+the checked graph nor Reference, optimization, C rendering, Clang, host
+transport, effects or ownership is proved here.
+
+The harness uses Python signed comparisons as its independent expected values.
+The Surface driver itself lowers `run` to Core Reference; it is not a second
+evaluator. The explicit export is checked for the expected value/branch and
+inline/shared shape, then replayed through Reference and both Clang `-O0` and
+`-O2`. Negative controls mutate real exports and require Core admission,
+projection rejection and the deliberately wrong Reference result.
+
+`check_signed_predicate.py` exited 0 on `74aa0006e` plus this pilot, using
+Lean 4.19.0 and Clang 18.1.8 on x86-64 Linux. The source-matched replay
+exited 0 with 510 rebuilt modules and 58 source-identical historical imports.
+The matrix uses 59 input pairs per shape: all 49 from `[-3,3]` and ten
+boundary pairs around signed minimum, maximum, equality and opposite signs.
+It passed 118 Surface-driver, 236 explicit Core Reference and 472 native
+observations across four checked shapes. Lean reported `propext`,
+`Classical.choice` and `Quot.sound`; no custom axiom or `sorryAx`.
+
+Six mutants were admitted by Core, produced the deliberately wrong
+Reference result and failed the projection: missing bias (`0,-1`), swapped
+select operands, swapped select result arms, swapped branch destinations at
+equality, and swapped shared call arguments for both forms.
+Claude and Codex source review led to controls on shared result provenance and
+exact boolean/word observations. The broader Codex attempt timed out; the
+focused review returned concrete findings. No syntax, ABI, optimizer
+selection or paired-specification change follows.
+
+Reproduce from `core/` with the pinned Lean imports built and Clang on `PATH`:
+
+```sh
+lake env python3 -B ../docs/research/math-corpus-coverage/check_signed_predicate.py "$(lake env which lean)"
+```

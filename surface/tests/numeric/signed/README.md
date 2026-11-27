@@ -52,6 +52,11 @@ expected values stay unchanged. Current qualification status is in
 [STATE](../../../STATE.md). A reduced-width overflow-algebra check is supporting
 review evidence, not a proof or a target run.
 
+The [signed predicate pilot](../../../../docs/research/math-corpus-coverage/experiments.md#qualify-a-signed-predicate-against-its-checked-export)
+adds an all-input theorem for the projection of `a > b` and finite
+checks of the actual inline and shared exports. It does not requalify
+other signed slices or prove native execution.
+
 Implementation `202f51d84` passes20 CLI development observations and30 Core
 admissions. The first broad suite found three negative-position admissions;
 `9f463f9d3` restores the original refusals and passes the full1,962-method suite.

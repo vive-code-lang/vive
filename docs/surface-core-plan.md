@@ -171,8 +171,9 @@ continuing in handover order.
 Keep the [decision receipt and explicit-wide results](research/math-corpus-coverage/experiments.md#revalidate-a-closed-decision-receipt)
 as regression controls. The receipt still checks the current graph and
 skips only deterministic evaluation. Equal mathematical outputs do not
-make narrow intermediates equivalent. The first two studies now have bounded
-replays; signed lowering and typed drafts remain proposals. None advances
+make narrow intermediates equivalent. Lookup, loop placement and signed
+predicate lowering now have bounded replays; typed drafts remain a proposal.
+None advances
 [#25](https://github.com/vive-code-lang/vive/issues/25),
 [#75](https://github.com/vive-code-lang/vive/issues/75) or
 [#76](https://github.com/vive-code-lang/vive/issues/76), refreshes the paired
@@ -235,6 +236,13 @@ maximum and equality, and reject missing bias (`0,-1`), swapped operands
 and swapped branch destinations. Compare inline and shared native rendering
 at Clang `-O0`/`-O2`. Scope the modeled result to scalars, with effects,
 ownership, C compilation and adapters explicitly outside the theorem.
+
+The [signed-predicate study](research/math-corpus-coverage/experiments.md#qualify-a-signed-predicate-against-its-checked-export)
+now checks the actual generated frames in all four forms. Keep it opt-in.
+The next Core proof step, if another real lowering needs the same machinery,
+is to prove the checked-graph-to-expression projection against Reference;
+do not make an unproved projector a compiler admission gate.
+
 [Alive-Infer](https://arxiv.org/html/1611.05980v3) sections 2-3 is a
 separate lead for proposing guards if existing facts miss a case; samples
 may guide search, never establish the precondition.
@@ -253,6 +261,16 @@ reject wrong nominal/failure mutations before a held-out comparison. Include
 stale context, a valid later occurrence and a preserved trap. Count complete
 task cost, including retrieval, repair failures and validation. Only expand
 to custody if a separate pending-duty oracle is ready.
+
+Use the existing checked `authoring-sites` index to identify an authored
+`return` in the selected entry. Its `return_contract` describes the nominal
+obligation; an exact expression range must come from that same captured source,
+not a text search for a similar expression. Bind provider cases to the
+existing provider-aware revision even when a private edit leaves the API
+unchanged. Start with the outer scalar return payload, not inferred obligations
+inside arbitrary expressions. Give both trial arms the same task, writer,
+freshness gate and callable inspection options; put held-out behavior
+expectations outside their prompt. Keep invalid drafts out of the compiler.
 
 [RealCake](https://drops.dagstuhl.de/storage/00lipics/lipics-vol222-ecoop2022/LIPIcs.ECOOP.2022.1/LIPIcs.ECOOP.2022.1.pdf)
 is a different contract: tolerance against real-valued results, not strict IEEE
