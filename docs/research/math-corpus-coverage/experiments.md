@@ -457,6 +457,44 @@ exit 1; the resumed replay reused its 341 completed imports and exited 0
 after building the remaining 169. An adapter launched the original Surface
 server; it did not simulate its checker or Reference behavior.
 
+The [private release asset](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/surface-payload-only-20261127.tar.gz)
+contains the original synthetic prompt and response rows. Restore it with
+`python3 scripts/artifacts.py restore surface-payload-repair-cohorts --from release`.
+The transcript SHA-256 is
+`46aad30b7b40b4991b032d8b0d05448d8d9d07a229bccac5366e8fbd340aafd2`.
+
+### Compare an executed checked-arithmetic example
+
+The [new matched packet](../../../surface/tests/editing/typed-draft/README.md#checked-arithmetic-example-comparison)
+compared the same revision-bound repair flow with and without an executed
+operator example. The ordinary writer, nominal conversion example,
+private behavior oracle and diagnostic policy were identical. The retained
+prompts confirm the operator example was the only first-attempt treatment
+difference, with two task pairs starting in each arm.
+
+`check_payloads.py --arithmetic --claude` and the receipt check exited 0
+at packet revision `6d85787f1e`. The current compiler runner was Lean
+4.19.0 replaying `69529680a0` compiler sources: 503 rebuilt imports and
+58 source-identical historical imports. The first replay stopped at the
+memory guard (exit 1); the resumed replay reused the 212 completed
+imports, rebuilt the remaining 291, and exited 0. The legacy no-model
+controls also passed. All four new pairs completed: diagnostics 2/4 first
+and final; arithmetic 3/4 first and 4/4 final. The diagnostic arm invented
+operators or methods on both misses. The arithmetic arm used fewer known
+tokens but had higher provider-estimated cost. This is four near-transfer
+tasks on one model, not a causal population estimate, a wrapping-model
+result, or grounds for a grammar change.
+
+The [private release asset](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/surface-arithmetic-example-20261128.tar.gz)
+restores through `surface-payload-repair-cohorts`. Packet SHA-256:
+`fd069093051775f5388a472dcf55817d3ac175ad9889549736a166ba5d66a2c1`;
+transcript SHA-256:
+`f7fa129f318157e16c97f0155640cfcccea5648f283f4629c6792003e8474a7f`.
+
+Four-arm follow-ups are unnecessary until a larger held-out cohort
+replicates the simple example effect. Keep the example out of spec
+defaults in the meantime.
+
 ## Localize independent Surface return failures
 
 The [closed-return observer](../../../surface/tests/editing/diagnostic-islands/README.md)
@@ -479,3 +517,17 @@ because the fixture expected the research refusal instead of the earlier
 ordinary parser's `S_DUPLICATE`; the parser's diagnostic is retained.
 No provider graph, dependent function, executable hole, or program rewrite
 is admitted by this experiment.
+
+### Distinguish one blocked local caller
+
+The [opt-in local-call profile](../../../surface/tests/editing/diagnostic-islands/README.md#one-local-scalar-call)
+admits one authored edge to a local scalar leaf. A failed leaf owns its
+one ordinary diagnostic; the caller is marked `not-run`, not successful.
+When the leaf passes, checking keeps both exact declarations in the
+overlay. The matched run exited 0: five dependency variants, latent caller
+name and nominal errors revealed only after repair, three Reference
+observations, seven shape refusals, and CLI exit 0. A same-length on-disk
+edit after the leaf returned still used the original captured caller
+overlay and refused the stale report. The default independent profile and
+its Unicode, overlay, parser and stale controls still pass. No provider
+graph, multi-hop dependency, repair, or compiler change was introduced.

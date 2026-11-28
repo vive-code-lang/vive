@@ -287,11 +287,12 @@ The [fixed splice controls](research/math-corpus-coverage/experiments.md#splice-
 remove the need to reprint the branch and keep the normal writer
 authoritative. The [four fresh payload pairs](research/math-corpus-coverage/experiments.md#compare-fresh-payload-only-repairs)
 tied at 2/4 first-attempt and 3/4 final. Leave typed context opt-in.
-The repeated failure was an invented checked-add API. Next test a short,
-executed example of plain checked operators against diagnostics-only
-feedback; include checked intermediate failure and a wrapping operation
-as distinct controls. Keep the payload-only writer and task domains fixed
-between arms. Do not base a grammar change on this small cohort.
+The [executed arithmetic example](research/math-corpus-coverage/experiments.md#compare-an-executed-checked-arithmetic-example)
+beat diagnostics alone on four new tasks (4/4 versus 2/4 final).
+Next preregister a larger held-out comparison with a length-matched
+control and report the outcome by model and by non-example-shaped task.
+Keep the writer, feedback, and hidden tests fixed. The pilot supports
+investigating guidance, not changing grammar or default preview.
 
 ### 5. Surface: separate recovery evidence from a repair suggestion
 
@@ -312,13 +313,13 @@ this proposal: a diagnostic has no executable value or ownership context.
 Provider refresh failures and stale source must still stop the observation.
 
 The [independent return observer](research/math-corpus-coverage/experiments.md#localize-independent-surface-return-failures)
-now reports one ordinary failure per closed return plus its blocked
-ancestor sites. It does not accept imports or dependent declarations.
-Next make dependency identity explicit before considering one callee:
-freeze an unresolved callee, a same-layout wrong return, a valid unrelated
-function, and a return using the blocked output. A shared failure should
-not be repeated as an independent caller error. Compare the report to
-ordinary checking after each individual correction and in both orders.
+reports one ordinary failure per closed return. The [local-call extension](research/math-corpus-coverage/experiments.md#distinguish-one-blocked-local-caller)
+preserves the actual leaf and records `not-run` for a blocked caller.
+Both edits and the caller's latent errors were checked in isolation and
+against the ordinary module. Next measure the repeated parse/check cost
+on a scaled module and preserve exact reports across a reused parsed
+snapshot before admitting more than one edge. Do not recover a value or
+add provider support on the strength of this single-edge pilot.
 
 ### 6. Core: prove one projection step against the actual Reference machine
 
@@ -341,14 +342,24 @@ prove the selected path, physical exit slots, output read, and memory
 agreement for three checked exports. One requires a real shared register
 read after distinct branch updates.
 
-Next qualify one shared scalar call. Relate the checked callee frame
-to the exact caller actuals, preserve the untouched caller slots and
-continuation, then prove restoration via `Reference.restoreArgs` and
-the output write to a vacant destination. Start with a retained-input
-call; keep consumed inputs and failing calls separate until they have
-their own contracts. Independently admit swapped actuals and an
-observable pre-call value used in place of the returned value. Neither
-mutant should receive an output-agreement receipt.
+Next specialize [`whole_argument_call_exec`](../core/Vive/Core/Reference/WorkerExecution.lean)
+to one generated shared scalar call. Derive its premises from the exact
+checked instruction, callee identity, caller actuals, and scalar callee
+frame. Prove the retained inputs, unchanged unrelated caller slots, and
+result restored from a returned formal into the caller's initially vacant
+actual. If the wrapper writes a distinct output after restoration, prove
+that explicit instruction separately. Do not re-prove call execution or
+assume a separate result write in `Reference.Machine.advance`.
+Keep consumed inputs and failing calls out of this pilot. Independently
+admit swapped actuals and an observable pre-call value used instead of
+the returned value; neither should receive an output-agreement receipt.
+
+The current `compare_value` export was checked with three Reference rows.
+It copies both live inputs into local actuals and passes its vacant
+output directly as the third actual. The callee writes that formal; no
+separate caller output write appears after the call. The next theorem
+must prove restoration to that exact caller slot, not assume the
+callee's slot numbering is the caller's.
 
 The same paper's checked anticipation condition gives a later loop control:
 differentiate a proved total hoist from one that merely encounters a later guard

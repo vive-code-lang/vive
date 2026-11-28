@@ -1,4 +1,10 @@
 # Archived generated evidence. scripts/artifacts.py uses these exact paths.
+# evidence-2026-11-05/surface-payload-only-20261127.tar.gz
+/surface-payload-repair-cohorts/payload-only.jsonl
+# end
+# evidence-2026-11-05/surface-arithmetic-example-20261128.tar.gz
+/surface-payload-repair-cohorts/arithmetic-example.jsonl
+# end
 # evidence-2026-11-05/research.tar.gz
 /borrowed-byte-calls/admission/candidate-runtime.json
 /borrowed-byte-calls/admission/closed-tools.json

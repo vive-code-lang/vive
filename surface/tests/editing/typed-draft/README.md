@@ -168,3 +168,21 @@ with earlier cohorts.
 python3 -B surface/tests/editing/typed-draft/check_payloads.py --arithmetic --report /tmp/arithmetic-controls.jsonl
 python3 -B surface/tests/editing/typed-draft/check_payloads.py --arithmetic --claude claude --report /tmp/arithmetic-cohort.jsonl
 ```
+
+### November 28, 2026 result
+
+| Arm | First / final | Submissions | Known tokens | Provider-estimated USD | Task seconds |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Diagnostics | 2/4 / 2/4 | 6 | 6,141 | 0.025821 | 12.484 |
+| Arithmetic | 3/4 / 4/4 | 5 | 5,708 | 0.034713 | 10.978 |
+
+Both arms solved both intermediate-bound cases on the first try. The
+arithmetic arm solved subtraction immediately and early addition on
+retry. The diagnostic-only arm invented `+?`, `+!`, and `checked_sub`;
+an example did not eliminate every first-attempt error.
+
+The current runner exited 0: 16 independent controls, 108 reference
+observations, seven common conversion observations, and 12 arithmetic
+example observations. The six accepted model answers passed 71 further
+reference observations. All 11 model responses and all four pairs were
+complete. Use a larger preregistered cohort before changing defaults.

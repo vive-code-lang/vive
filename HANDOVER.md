@@ -3,6 +3,28 @@
 Written for the 2026-11-24 harness transfer. Use the current state and
 roadmap below; historical evidence retains its producing revision.
 
+## November 28, 2026 - arithmetic guidance and one local diagnostic edge
+
+- Canonical pickup was `69529680a0`. The compiler source did not change
+  in this slice. An initial RAM replay exited 1 on the memory guard; the
+  resumed replay reused 212 builds, made 291 more and passed the focused
+  checks. Do not repeat the old disk-backed build. Windows host headroom
+  was only 2.4 GiB at pickup.
+- The [checked arithmetic comparison](docs/research/math-corpus-coverage/experiments.md#compare-an-executed-checked-arithmetic-example)
+  passed all qualification controls. Diagnostics alone solved 2/4
+  initially and finally; the example arm solved 3/4 initially and 4/4
+  finally. Keep this separate from the earlier typed-preview comparison.
+  Both original transcripts restore through `surface-payload-repair-cohorts`.
+- The [local-call observer](docs/research/math-corpus-coverage/experiments.md#distinguish-one-blocked-local-caller)
+  passed its current checker and CLI qualification. It distinguishes one
+  callee error from a caller whose body check did not run. Ordinary
+  checking, default independent observation, and revision gates remain.
+- Next use the [shared-call plan](docs/surface-core-plan.md#6-core-prove-one-projection-step-against-the-actual-reference-machine).
+  Current generated `compare_value` passes two live copies and its exact
+  vacant output slot. The generated Reference probe passed three rows.
+  Specialize the existing whole-argument execution theorem and prove
+  that slot restoration; no complete shared-frame proof is claimed yet.
+
 ## November 27, 2026 - payload trials, diagnostic islands, and inline proof
 
 - Canonical `main` was `3bc48fab2` at pickup; the historical local checkout

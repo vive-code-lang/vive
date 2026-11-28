@@ -1,4 +1,20 @@
 {
+  "surface-payload-repair-cohorts": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-payload-only-20261127.tar.gz",
+      "source_revision": "43bdcba7dfc48e440ed98ac95c39eba3165b8951",
+      "directory": "docs/research/results",
+      "bytes": 31711
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "surface-arithmetic-example-20261128.tar.gz",
+      "source_revision": "6d85787f1e81e0f6176ef28f7f3553f4cae5f270",
+      "directory": "docs/research/results",
+      "bytes": 29862
+    }
+  ],
   "benchmarks": [
     {
       "tag": "evidence-2026-11-05",
