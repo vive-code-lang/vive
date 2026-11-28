@@ -226,15 +226,17 @@ def request_model(cli, prompt, directory, *, system=SYSTEM):
                 reported_cost_usd=reply.get('total_cost_usd'), response=response)
 
 
-def cohort(cases, directory, cli, record, *, system=SYSTEM, submit=grade, language_example=None):
+def cohort(cases, directory, cli, record, *, system=SYSTEM, submit=grade, language_example=None,
+           arithmetic_example=None):
     isolated = directory / 'model-cwd'
     isolated.mkdir()
+    pair = ('text', 'typed') if arithmetic_example is None else ('diagnostics', 'arithmetic')
     summary = {arm: dict(tasks=0, accepted=0, accepted_first=0, incomplete=0, requests=0,
                          known_tokens=0, unknown_usage=0, known_cost_usd=0, unknown_cost=0,
-                         elapsed_seconds=0) for arm in ('text', 'typed')}
+                         elapsed_seconds=0) for arm in pair}
     incomplete_pairs = []
     for i, case in enumerate(cases):
-        arms = ('text', 'typed') if i % 2 == 0 else ('typed', 'text')
+        arms = pair if i % 2 == 0 else pair[::-1]
         complete_pair = True
         for arm in arms:
             path = Path(tempfile.mkdtemp(dir=directory)) / 'input.vive'
@@ -250,6 +252,8 @@ def cohort(cases, directory, cli, record, *, system=SYSTEM, submit=grade, langua
                       f'Complete current source:\n{case["source"]}')
             if language_example is not None:
                 prompt += '\nShared nominal conversion example (not a task):\n' + language_example
+            if arm == 'arithmetic':
+                prompt += '\nExecuted arithmetic example (not a task):\n' + arithmetic_example
             if arm == 'typed':
                 metadata = preview(case, path, revision)
                 details = {key: metadata[key] for key in ('focus', 'obligation')}

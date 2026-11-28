@@ -147,3 +147,24 @@ mutations, and checked seven outcomes of the shared conversion example.
 The executed cohort used Claude Code 2.1.331, `claude-sonnet-4-6`, low
 effort, with no tools. The matched sample does not justify default typed
 metadata, comparative billing predictions or a language syntax change.
+
+## Checked-arithmetic example comparison
+
+The [frozen arithmetic packet](arithmetic-cases.json) covers an early
+addition, signed subtraction, a low intermediate followed by a high
+final bound, and a checked multiplication followed by subtraction.
+The reviewer can exhaust each input domain without seeing model answers.
+Both arms get the same source, nominal conversion example, payload-only
+writer, and at most one retry with the same kind of feedback. Neither
+gets typed preview data. Only the arithmetic arm sees an example of
+plain addition, a trapping intermediate, and checked versus explicit
+wrapping addition on a full word. Execute those exact example bytes at
+the boundaries before either arm runs. The tasks measure near transfer
+from a syntax example, not general arithmetic learning. Wrapping is an
+example control, not a held-out model task. Do not pool these results
+with earlier cohorts.
+
+```sh
+python3 -B surface/tests/editing/typed-draft/check_payloads.py --arithmetic --report /tmp/arithmetic-controls.jsonl
+python3 -B surface/tests/editing/typed-draft/check_payloads.py --arithmetic --claude claude --report /tmp/arithmetic-cohort.jsonl
+```

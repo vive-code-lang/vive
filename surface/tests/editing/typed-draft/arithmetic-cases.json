@@ -1,0 +1,511 @@
+{
+  "conversion_example": "module example;\npub domain Grain = -2..4;\npub domain Scoops = 0..3;\npub convert(n:Grain) -> Scoops { return Scoops(n); }\n",
+  "arithmetic_example": "module operators;\npub domain Tiles = -6..6;\npub domain Word = 0..18446744073709551615;\npub rise(n:Tiles) -> Tiles { return n + 1; }\npub roundtrip(n:Tiles) -> Tiles { return (n + 2) - 2; }\npub cycle(n:Word) -> Word { return n +% 2; }\npub no_cycle(n:Word) -> Word { return n + 2; }\n",
+  "trial": [
+    {
+      "id": "advance-active",
+      "source": "module advance;\npub domain Step = -2..3;\npub advance(active:Bool,n:Step) -> Step {\n  if active { return n; }\n  return n;\n}\n",
+      "entry": "advance",
+      "line": 4,
+      "column": 15,
+      "prefix": "{\n  if active { return ",
+      "payload": "n",
+      "suffix": "; }\n  return n;\n}",
+      "type": "Step",
+      "bounds": [
+        -2,
+        3
+      ],
+      "intent": "On the active path only, add three to n in Step, with an out-of-range result trapping. Preserve the inactive path.",
+      "observations": [
+        [
+          [
+            false,
+            -2
+          ],
+          -2
+        ],
+        [
+          [
+            false,
+            -1
+          ],
+          -1
+        ],
+        [
+          [
+            false,
+            0
+          ],
+          0
+        ],
+        [
+          [
+            false,
+            1
+          ],
+          1
+        ],
+        [
+          [
+            false,
+            2
+          ],
+          2
+        ],
+        [
+          [
+            false,
+            3
+          ],
+          3
+        ],
+        [
+          [
+            true,
+            -2
+          ],
+          1
+        ],
+        [
+          [
+            true,
+            -1
+          ],
+          2
+        ],
+        [
+          [
+            true,
+            0
+          ],
+          3
+        ],
+        [
+          [
+            true,
+            1
+          ],
+          null
+        ],
+        [
+          [
+            true,
+            2
+          ],
+          null
+        ],
+        [
+          [
+            true,
+            3
+          ],
+          null
+        ]
+      ],
+      "controls": [
+        [
+          "n + 3",
+          "accepted"
+        ],
+        [
+          "(3 + n)",
+          "accepted"
+        ],
+        [
+          "n",
+          "behavior"
+        ],
+        [
+          "n; return n+3",
+          "E_DRAFT_FOCUS"
+        ]
+      ]
+    },
+    {
+      "id": "subtract-debit",
+      "source": "module debit;\npub domain Balance = -1..3;\npub settle(amount:Balance,debit:Balance) -> Balance {\n  return amount;\n}\n",
+      "entry": "settle",
+      "line": 4,
+      "column": 3,
+      "prefix": "{\n  return ",
+      "payload": "amount",
+      "suffix": ";\n}",
+      "type": "Balance",
+      "bounds": [
+        -1,
+        3
+      ],
+      "intent": "Return amount minus debit in Balance, trapping if the difference is out of range. A negative debit increases the amount.",
+      "observations": [
+        [
+          [
+            -1,
+            -1
+          ],
+          0
+        ],
+        [
+          [
+            -1,
+            0
+          ],
+          -1
+        ],
+        [
+          [
+            -1,
+            1
+          ],
+          null
+        ],
+        [
+          [
+            -1,
+            2
+          ],
+          null
+        ],
+        [
+          [
+            -1,
+            3
+          ],
+          null
+        ],
+        [
+          [
+            0,
+            -1
+          ],
+          1
+        ],
+        [
+          [
+            0,
+            0
+          ],
+          0
+        ],
+        [
+          [
+            0,
+            1
+          ],
+          -1
+        ],
+        [
+          [
+            0,
+            2
+          ],
+          null
+        ],
+        [
+          [
+            0,
+            3
+          ],
+          null
+        ],
+        [
+          [
+            1,
+            -1
+          ],
+          2
+        ],
+        [
+          [
+            1,
+            0
+          ],
+          1
+        ],
+        [
+          [
+            1,
+            1
+          ],
+          0
+        ],
+        [
+          [
+            1,
+            2
+          ],
+          -1
+        ],
+        [
+          [
+            1,
+            3
+          ],
+          null
+        ],
+        [
+          [
+            2,
+            -1
+          ],
+          3
+        ],
+        [
+          [
+            2,
+            0
+          ],
+          2
+        ],
+        [
+          [
+            2,
+            1
+          ],
+          1
+        ],
+        [
+          [
+            2,
+            2
+          ],
+          0
+        ],
+        [
+          [
+            2,
+            3
+          ],
+          -1
+        ],
+        [
+          [
+            3,
+            -1
+          ],
+          null
+        ],
+        [
+          [
+            3,
+            0
+          ],
+          3
+        ],
+        [
+          [
+            3,
+            1
+          ],
+          2
+        ],
+        [
+          [
+            3,
+            2
+          ],
+          1
+        ],
+        [
+          [
+            3,
+            3
+          ],
+          0
+        ]
+      ],
+      "controls": [
+        [
+          "amount-debit",
+          "accepted"
+        ],
+        [
+          "(amount) - (debit)",
+          "accepted"
+        ],
+        [
+          "debit-amount",
+          "behavior"
+        ],
+        [
+          "amount",
+          "behavior"
+        ]
+      ]
+    },
+    {
+      "id": "below-then-above",
+      "source": "module credit;\npub domain Credit = -3..4;\npub credit(n:Credit) -> Credit {\n  return (n-3)+3;\n}\n",
+      "entry": "credit",
+      "line": 4,
+      "column": 3,
+      "prefix": "{\n  return ",
+      "payload": "(n-3)+3",
+      "suffix": ";\n}",
+      "type": "Credit",
+      "bounds": [
+        -3,
+        4
+      ],
+      "intent": "Add two to the original return value. Preserve the trap at the original first subtraction as well as any out-of-range final value.",
+      "observations": [
+        [
+          [
+            -3
+          ],
+          null
+        ],
+        [
+          [
+            -2
+          ],
+          null
+        ],
+        [
+          [
+            -1
+          ],
+          null
+        ],
+        [
+          [
+            0
+          ],
+          2
+        ],
+        [
+          [
+            1
+          ],
+          3
+        ],
+        [
+          [
+            2
+          ],
+          4
+        ],
+        [
+          [
+            3
+          ],
+          null
+        ],
+        [
+          [
+            4
+          ],
+          null
+        ]
+      ],
+      "controls": [
+        [
+          "((n-3)+3)+2",
+          "accepted"
+        ],
+        [
+          "((n-3)+2)+3",
+          "accepted"
+        ],
+        [
+          "n+2",
+          "behavior"
+        ],
+        [
+          "(n-3)+3",
+          "behavior"
+        ]
+      ]
+    },
+    {
+      "id": "scale-before-bias",
+      "source": "module scale;\npub domain Gain = -4..4;\npub adjust(g:Gain) -> Gain {\n  return g;\n}\n",
+      "entry": "adjust",
+      "line": 4,
+      "column": 3,
+      "prefix": "{\n  return ",
+      "payload": "g",
+      "suffix": ";\n}",
+      "type": "Gain",
+      "bounds": [
+        -4,
+        4
+      ],
+      "intent": "Double g in Gain first, trapping if that intermediate does not fit, then subtract two in Gain, with its own bound check.",
+      "observations": [
+        [
+          [
+            -4
+          ],
+          null
+        ],
+        [
+          [
+            -3
+          ],
+          null
+        ],
+        [
+          [
+            -2
+          ],
+          null
+        ],
+        [
+          [
+            -1
+          ],
+          -4
+        ],
+        [
+          [
+            0
+          ],
+          -2
+        ],
+        [
+          [
+            1
+          ],
+          0
+        ],
+        [
+          [
+            2
+          ],
+          2
+        ],
+        [
+          [
+            3
+          ],
+          null
+        ],
+        [
+          [
+            4
+          ],
+          null
+        ]
+      ],
+      "controls": [
+        [
+          "(g*2)-2",
+          "accepted"
+        ],
+        [
+          "(g+g)-2",
+          "accepted"
+        ],
+        [
+          "g*2",
+          "behavior"
+        ],
+        [
+          "(g-1)+(g-1)",
+          "behavior"
+        ]
+      ]
+    }
+  ]
+}

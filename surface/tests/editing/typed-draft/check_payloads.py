@@ -15,6 +15,7 @@ SYSTEM = ('You are repairing a program in Vive Surface. No tools are available. 
           'terminating semicolon, braces, code fence, explanation or report of testing. '
           'The editor splices it into the specified site; do not reproduce the body.')
 PACKET = HERE / 'payload-cases.json'
+ARITHMETIC_PACKET = HERE / 'arithmetic-cases.json'
 
 
 def submit(path, case, revision, payload):
@@ -40,8 +41,29 @@ def example_check(directory, text):
     return 7
 
 
+def arithmetic_check(directory, source):
+    path = directory / 'arithmetic-example.vive'
+    path.write_text(source, encoding='utf-8')
+    rows = [
+        ('rise', -6, -5), ('rise', 5, 6), ('rise', 6, None),
+        ('roundtrip', -6, -6), ('roundtrip', 4, 4), ('roundtrip', 5, None),
+        # Wide words use canonical decimal strings, not unsafe JSON numbers.
+        ('cycle', 0, 2), ('cycle', '18446744073709551614', 0),
+        ('cycle', '18446744073709551615', 1),
+        ('cycle', 2, 4),
+        ('no_cycle', 0, 2), ('no_cycle', '18446744073709551615', None),
+    ]
+    for entry, n, expected in rows:
+        want = dict(status='trap') if expected is None else dict(status='ok', value=expected)
+        result = native_frontend.request('run', path=str(path), entry=entry, inputs=[n])
+        assert result['observation'] == want, (entry, n, result)
+    return len(rows)
+
+
 def qualify(packet, directory):
     example_rows = example_check(directory, packet['conversion_example'])
+    arithmetic_source = packet.get('arithmetic_example')
+    arithmetic_rows = arithmetic_check(directory, arithmetic_source) if arithmetic_source is not None else None
     accepted = rejected = observations = 0
     for case in packet['trial']:
         path = directory / (case['id'] + '.vive')
@@ -60,13 +82,17 @@ def qualify(packet, directory):
                 observations += verdict['observations']
             else:
                 rejected += 1
-    return dict(pairs=len(packet['trial']), accepted_controls=accepted, rejected_controls=rejected,
-                observations=observations, conversion_example_observations=example_rows)
+    summary = dict(pairs=len(packet['trial']), accepted_controls=accepted, rejected_controls=rejected,
+                   observations=observations, conversion_example_observations=example_rows)
+    if arithmetic_rows is not None:
+        summary['arithmetic_example_observations'] = arithmetic_rows
+    return summary
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--claude', help='explicitly run the balanced paid model comparison')
+    parser.add_argument('--arithmetic', action='store_true', help='compare diagnostics with an executed example')
     parser.add_argument('--surface-compiler', type=Path, help='override the exact Surface executable')
     parser.add_argument('--report', type=Path, required=True)
     options = parser.parse_args()
@@ -79,7 +105,11 @@ def main():
         parser.error('Claude executable not found')
     if cli:
         cli = str(Path(cli).absolute())
-    packet = json.loads(PACKET.read_bytes())
+    packet_path = ARITHMETIC_PACKET if options.arithmetic else PACKET
+    packet = json.loads(packet_path.read_bytes())
+    arithmetic_source = packet.get('arithmetic_example') if options.arithmetic else None
+    if options.arithmetic and not (isinstance(arithmetic_source, str) and arithmetic_source.strip()):
+        parser.error('arithmetic comparison requires a nonempty checked example')
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     version = subprocess.check_output([cli, '--version'], text=True, timeout=10).strip() if cli else None
     with options.report.open('x', encoding='utf-8') as log, tempfile.TemporaryDirectory(prefix='vive-payloads-') as temp:
@@ -87,18 +117,23 @@ def main():
             log.write(json.dumps(dict(event=event, **row), ensure_ascii=False) + '\n')
             log.flush()
 
-        record('start', study='scalar-payload-only', source_revision=revision,
-               packet_sha256=digest(PACKET), harness_sha256=digest(Path(__file__)),
+        study = 'checked-arithmetic-example' if options.arithmetic else 'scalar-payload-only'
+        record('start', study=study, source_revision=revision,
+               packet_sha256=digest(packet_path), harness_sha256=digest(Path(__file__)),
                grader_sha256=digest(HERE / 'check.py'), preview_sha256=digest(Path(typed_draft.__file__)),
                frontend_executable_sha256=digest(native_frontend.BINARY), system=SYSTEM,
                model=MODEL if cli else None, cli_version=version)
+        if options.arithmetic:
+            record('comparison', arms=['diagnostics', 'arithmetic'],
+                   order='diagnostics first on even packet indices, arithmetic first on odd indices')
         try:
             checked = qualify(packet, Path(temp))
             record('qualification', **checked)
             print('Payload-only controls:', json.dumps(checked, sort_keys=True), flush=True)
             if cli:
                 cohort(packet['trial'], Path(temp), cli, record, system=SYSTEM, submit=submit,
-                       language_example=packet['conversion_example'])
+                       language_example=packet['conversion_example'],
+                       arithmetic_example=arithmetic_source)
         except Exception as error:
             record('harness-error', error_type=type(error).__name__, message=str(error))
             raise
