@@ -1,11 +1,28 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-"""Opt-in read-only localization for independent, closed scalar return bodies."""
+"""Opt-in read-only localization for closed scalar returns and one local call."""
 import argparse
 import json
 from pathlib import Path
 import sys
+from typing import NamedTuple
 
 from surface.tools import edit, native_frontend
+
+
+class _Call(NamedTuple):
+    callee: str
+    at: tuple[int, int]
+
+
+class _Island(NamedTuple):
+    name: str
+    nominal: str
+    head: list[int]
+    sites: dict
+    call: _Call | None
+    arity: int
+    start: int
+    end: int
 
 
 def require(holds, message):
@@ -26,12 +43,25 @@ def children(expr):
     return ()
 
 
-def expression_sites(root, forbidden_names):
+def expression_sites(root, forbidden_names, allowed_callees, params):
     by_site = {}
+    call = None
     pending = [(root, ())]
     while pending:
         expr, parents = pending.pop()
         kind = expr['kind']
+        if kind == 'call':
+            name, args = expr['name']['text'], expr['args']
+            require(call is None and name in allowed_callees and len(args) == 1 and
+                    args[0]['kind'] == 'name' and args[0]['name']['text'] in params,
+                    'only one direct local scalar call with a parameter actual may be isolated')
+            point = tuple(site(expr['site']))
+            require(point == tuple(site(expr['name'])) and point not in by_site,
+                    'call identity is not at a distinct authored expression site')
+            call = _Call(name, point)
+            by_site[point] = parents
+            pending.append((args[0], (*parents, list(point))))
+            continue
         require(kind in ('literal', 'boolean', 'name') or
                 (kind == 'unary' and expr['op']['text'] in ('-', '!')) or
                 (kind == 'binary' and expr['op']['text'] in ('+', '-', '*')),
@@ -43,10 +73,10 @@ def expression_sites(root, forbidden_names):
         require(tuple(token) not in by_site, 'expression sites are not distinct')
         by_site[tuple(token)] = parents
         pending.extend((child, (*parents, token)) for child in children(expr))
-    return by_site
+    return by_site, call
 
 
-def profile(tree, source):
+def profile(tree, source, *, single_call=False):
     require('declarations' in tree and not tree['imports'], 'only a standalone, provider-free module may be isolated')
     decls = tree['declarations']
     names = {row['name']['text'] for row in decls}
@@ -90,9 +120,17 @@ def profile(tree, source):
         require(last['text'] == '}' and previous_end <= start < close and source[close] == '}' and
                 source.startswith(first['text'], start), 'invalid authored function extent')
         previous_end = close + 1
-        sites = expression_sites(statement['value'], function_names - set(params))
-        functions.append((name, nominal, site(statement['site']), sites, start, previous_end))
+        unshadowed = function_names - set(params)
+        callees = unshadowed - {name} if single_call else set()
+        sites, call = expression_sites(statement['value'], unshadowed, callees, params)
+        functions.append(_Island(name, nominal, site(statement['site']), sites, call,
+                                 len(params), start, previous_end))
     require(bool(functions), 'no closed scalar returns found')
+    if single_call:
+        callers = [target for target in functions if target.call is not None]
+        require(len(callers) == 1, 'local-call mode requires exactly one eligible authored call')
+        callee = next(target for target in functions if target.name == callers[0].call.callee)
+        require(callee.arity == 1, 'the called leaf must have one explicit scalar parameter')
     return functions
 
 
@@ -104,8 +142,21 @@ def ordinary(path, source):
     return None
 
 
-def inspect(path, *, expected=None):
-    """Report at most one actual body diagnostic per independent declaration."""
+def _isolated_failure(path, source, functions, target, callee):
+    parts = []
+    cursor = 0
+    for other in functions:
+        if other is target or other is callee:
+            continue
+        start, end = other.start, other.end
+        parts.extend((source[cursor:start], ''.join(c if c in '\r\n\t' else ' ' for c in source[start:end])))
+        cursor = end
+    parts.append(source[cursor:])
+    return ordinary(path, ''.join(parts))
+
+
+def inspect(path, *, expected=None, single_call=False):
+    """Report actual checker errors, not inferred types or errors from blocked callers."""
     path = Path(path).absolute()
     data, info = edit.read_source(path)
     canonical = path.resolve(strict=True)
@@ -116,32 +167,38 @@ def inspect(path, *, expected=None):
     outline = native_frontend.request('authoring-parse', path=str(canonical), source=source)
     require(not outline['imports'], 'imports and provider graphs are not independent return islands')
     tree = native_frontend.request('parse', path=str(canonical), source=source)
-    functions = profile(tree, source)
+    functions = profile(tree, source, single_call=single_call)
     first_failure = ordinary(canonical, source)
-    rows = []
-    # The syntactic profile has already excluded calls and unshadowed function
-    # names. Keep all domains, the module identity, and authored coordinates.
-    for target in functions:
-        name, nominal, head, sites, _, _ = target
-        parts = []
-        cursor = 0
-        for other in functions:
-            if other is target:
+    by_name = {target.name: target for target in functions}
+    findings = {}
+    # Check leaves before the one permitted caller, then restore authored order.
+    for target in sorted(functions, key=lambda row: row.call is not None):
+        row = dict(function=target.name, return_site=target.head, expected=target.nominal,
+                   diagnostic=None, blocked_ancestors=[])
+        callee = None
+        if target.call is not None:
+            callee_name, at = target.call
+            callee = by_name[callee_name]
+            blocked = findings[callee_name]['diagnostic'] is not None
+            row['dependency'] = dict(callee=callee_name, call_site=list(at), status='blocked' if blocked else 'checked')
+            if blocked:
+                row['check_status'] = 'not-run'
+                row['blocked_ancestors'] = list(target.sites[at])
+                findings[target.name] = row
                 continue
-            start, end = other[-2:]
-            parts.extend((source[cursor:start], ''.join(c if c in '\r\n\t' else ' ' for c in source[start:end])))
-            cursor = end
-        parts.append(source[cursor:])
-        error = ordinary(canonical, ''.join(parts))
-        blocked = []
+        # A healthy callee remains in the saved source overlay; no guessed signature or stub is substituted.
+        error = _isolated_failure(canonical, source, functions, target, callee)
+        if target.call is not None:
+            row['check_status'] = 'failed' if error is not None else 'passed'
         if error is not None:
             token = (error['line'], error['column'])
             require(error.get('source') == canonical.name and error['code'] in ('S_NAME', 'S_TYPE') and
-                    (token in sites or list(token) == head),
-                    'failure is outside the supported independent return body profile')
-            blocked = list(sites.get(token, ()))
-        rows.append(dict(function=name, return_site=head, expected=nominal, diagnostic=error,
-                         blocked_ancestors=blocked))
+                    (token in target.sites or list(token) == target.head),
+                    'failure is outside the supported scalar return body profile')
+            row['diagnostic'] = error
+            row['blocked_ancestors'] = list(target.sites.get(token, ()))
+        findings[target.name] = row
+    rows = [findings[target.name] for target in functions]
     require((first_failure is None and all(row['diagnostic'] is None for row in rows)) or
             (first_failure is not None and first_failure in (row['diagnostic'] for row in rows)),
             'ordinary module result does not match the isolated profile')
@@ -150,7 +207,8 @@ def inspect(path, *, expected=None):
             now.st_dev, now.st_ino, now.st_mtime_ns, now.st_ctime_ns) != (
             info.st_dev, info.st_ino, info.st_mtime_ns, info.st_ctime_ns):
         raise edit.EditError('E_STALE', 'source changed during inspection')
-    return dict(status='observed', revision=revision, profile='closed-scalar-return-islands',
+    return dict(status='observed', revision=revision,
+                profile='one-local-scalar-call' if single_call else 'closed-scalar-return-islands',
                 ordinary=first_failure, declarations=rows, core_admission='not-run')
 
 
@@ -158,9 +216,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path)
     parser.add_argument('--expect', help='optional exact source revision')
+    parser.add_argument('--single-call', action='store_true', help='require exactly one checked local scalar edge')
     options = parser.parse_args()
     try:
-        row = inspect(options.source, expected=options.expect)
+        row = inspect(options.source, expected=options.expect, single_call=options.single_call)
     except edit.EditError as error:
         print(json.dumps(dict(status='rejected', code=error.code, message=str(error))), file=sys.stderr)
         return 2

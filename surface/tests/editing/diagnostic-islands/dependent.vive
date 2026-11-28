@@ -1,0 +1,7 @@
+module dependent;
+pub domain Count = -3..6;
+pub domain Index = -3..6;
+pub consume(n:Count) -> Count { return n + (absent_leaf + 1); }
+pub caller(n:Count) -> Count { return consume(n) + n; }
+pub wrong(n:Index,fallback:Count) -> Count { return n; }
+pub healthy(n:Count) -> Count { return n; }
