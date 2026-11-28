@@ -342,31 +342,26 @@ prove the selected path, physical exit slots, output read, and memory
 agreement for three checked exports. One requires a real shared register
 read after distinct branch updates.
 
-Next specialize [`whole_argument_call_exec`](../core/Vive/Core/Reference/WorkerExecution.lean)
-to one generated shared scalar call. Derive its premises from the exact
-checked instruction, callee identity, caller actuals, and scalar callee
-frame. Prove the retained inputs, unchanged unrelated caller slots, and
-result restored from a returned formal into the caller's initially vacant
-actual. If the wrapper writes a distinct output after restoration, prove
-that explicit instruction separately. Do not re-prove call execution or
-assume a separate result write in `Reference.Machine.advance`.
-Keep consumed inputs and failing calls out of this pilot. Independently
-admit swapped actuals and an observable pre-call value used instead of
-the returned value; neither should receive an output-agreement receipt.
+The [complete shared value frame](research/math-corpus-coverage/experiments.md#prove-the-generated-shared-signed-reference-frame)
+instantiates [`whole_argument_call_exec`](../core/Vive/Core/Reference/WorkerExecution.lean)
+on the generated checked wrapper. It proves the ordered actuals, vacant
+result restoration, direct return, both retained arguments, all four
+unpassed caller slots, and unchanged memory. The seven-slot result includes
+two private value copies absent from emitted Core text. Independent controls
+distinguish a correct output with one corrupted copy from a correct full
+frame. The shared branch retains only the local site theorem. Consumed inputs,
+refusals, effects, and native correctness are outside this receipt.
 
-The current `compare_value` export was checked with three Reference rows.
-It copies both live inputs into local actuals and passes its vacant
-output directly as the third actual. The callee writes that formal; no
-separate caller output write appears after the call. The next theorem
-must prove restoration to that exact caller slot, not assume the
-callee's slot numbering is the caller's.
-
-The same paper's checked anticipation condition gives a later loop control:
-differentiate a proved total hoist from one that merely encounters a later guard
-on a terminating path. A bypass, a cycle before the candidate operation, a call
-with unproved completion, or a redefinition of an operand must block the
-latter receipt. Reuse the loop-motion fixture and add a guarded divider
-counterexample only if the current checker cannot already explain the refusal.
+Next test the paper's checked anticipation condition in the loop-motion
+validator. The [existing checker](../core/tests/integration/loop_plans/ValidateMotion.lean)
+already rejects the guarded divider's concrete bypass and all other moved
+fallible candidates. Keep that policy. Add separate evidence for an
+exit bypass, a source-avoiding cycle, an intervening call with unproved
+completion, and an operand with a different reaching definition. Test a
+positive bounded all-path reach witness separately from a total operation:
+reaching a fallible operation is not permission to reorder its refusal.
+Use the checked CFG and verify the diagnostic classes against independently
+constructed controls before considering any optimizer change.
 
 [RealCake](https://drops.dagstuhl.de/storage/00lipics/lipics-vol222-ecoop2022/LIPIcs.ECOOP.2022.1/LIPIcs.ECOOP.2022.1.pdf)
 is a different contract: tolerance against real-valued results, not strict IEEE

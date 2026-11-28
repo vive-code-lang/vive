@@ -388,6 +388,40 @@ validator. The two shared exports retain the earlier local site theorem;
 shared restore, failure paths, effects, and the native backend are not
 proved by the inline receipt.
 
+### Prove the generated shared signed Reference frame
+
+For generated `compare_value`, the [fixture certificate](../../../core/tests/integration/integers/SignedPredicate.lean)
+instantiates [`whole_argument_call_exec`](../../../core/Vive/Core/Reference/WorkerExecution.lean)
+on the admitted wrapper. Core admission inserts two private value copies
+before the two explicitly emitted copies. The checked call passes slots
+`[3,4,2]` in that order, including vacant slot 2. The checked callee's
+straight successful exit supplies both retained formals and the signed
+result. The caller restores these arguments and returns directly, without
+a separate write. For every pair of input words, execution policy, and
+initial memory, bounded Reference execution returns exactly
+`[a,b,result,a,b,a,b]` and leaves memory unchanged.
+
+The same command exited 0 with Lean 4.19.0 and Clang 18.1.8 against
+compiler sources at `49738cf8d4`: 177 Surface, 295 Core Reference, and
+590 native observations (`-O0` and `-O2`); five certified shapes, three
+complete inline frames, and one complete shared frame. Ten admitted
+wrong-result mutants, including swapped actuals, a stale caller write,
+and a wrong worker output, were rejected. Three additional Reference rows
+read all seven physical slots. Two admitted worker variants switch one
+`val` formal to a mutable word slot and overwrite it after computing the
+correct Boolean. Reference restores the changed value into exactly that
+caller's passed copy; both variants fail the corresponding retained
+formal check. Two separate-return join controls remain. All four axiom
+reports contain only `propext`, `Classical.choice`, and `Quot.sound`.
+
+Earlier proof attempts timed out elaborating repeated bounded machine
+unfolding. One-step lemmas avoid that expansion. The first elaborating
+version still refused the generated wrapper: it counted two locals from
+the emitted spelling and missed the additional checked value copies.
+The proof uses the actual admitted instructions and all seven slots.
+This receipt does not cover a complete shared branch, failing or
+consuming calls, effects, or correctness of native code generation.
+
 ## Preview a scalar Surface return without executable holes
 
 The [read-only preview](../../../surface/tools/typed_draft.py) binds one

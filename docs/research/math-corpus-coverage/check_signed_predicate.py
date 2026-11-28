@@ -70,10 +70,10 @@ def prepare_projection(lean, work):
     report = subprocess.run([lean, '-o', compiled, PROJECTION], cwd=CORE, text=True,
                             capture_output=True, timeout=100)
     assert report.returncode == 0, (report.stdout, report.stderr)
-    reports = re.findall(r"(?m)^[^\n]*\b(certifiedProjection|referenceStep|certifyInline)'?[^\n]*?"
+    reports = re.findall(r"(?m)^[^\n]*\b(certifiedProjection|referenceStep|certifyInline|certifyShared)'?[^\n]*?"
                          r"(does not depend on any axioms|depends on axioms: \[[^]]*\])", report.stdout)
     names = sorted(name for name, _ in reports)
-    assert names == ['certifiedProjection', 'certifyInline', 'referenceStep'], report.stdout
+    assert names == ['certifiedProjection', 'certifyInline', 'certifyShared', 'referenceStep'], report.stdout
     reports = [(name, ' '.join(details.split())) for name, details in reports]
     for name, details in reports:
         if 'depends on axioms:' in details:
@@ -83,7 +83,8 @@ def prepare_projection(lean, work):
     wrapper = work / 'RunSignedPredicate.lean'
     wrapper.write_text('import ' + '.'.join(module.with_suffix('').parts) + '\n', encoding='utf-8')
     env = {**os.environ, 'LEAN_PATH': os.pathsep.join(filter(None, (str(work), os.getenv('LEAN_PATH'))))}
-    return partial(certify, lean, wrapper, env), '\n'.join(f'{name} {details}' for name, details in sorted(reports))
+    return (partial(certify, lean, wrapper, env), partial(observe_slots, lean, wrapper, env),
+            '\n'.join(f'{name} {details}' for name, details in sorted(reports)))
 
 
 def certify(lean, wrapper, env, ir, entry, kind, mode, *, reject_prefix=None):
@@ -91,14 +92,24 @@ def certify(lean, wrapper, env, ir, entry, kind, mode, *, reject_prefix=None):
                             text=True, capture_output=True, timeout=30)
     lines = result.stdout.splitlines()
     full = 'certified complete inline Reference frame' in lines
+    shared = 'certified complete shared Reference frame' in lines
     if reject_prefix is not None:
-        assert result.returncode == 1 and not full and result.stderr.startswith(reject_prefix), (
+        assert result.returncode == 1 and not (full or shared) and result.stderr.startswith(reject_prefix), (
             ir, result.returncode, result.stdout, result.stderr)
     else:
         assert result.returncode == 0 and lines[-1] == f'certified {entry} {mode}', (
             ir, result.returncode, result.stdout, result.stderr)
         assert full == (mode == 'inline'), result.stdout
-    return full
+        assert shared == (mode == 'shared' and kind == 'value'), result.stdout
+    return full, shared
+
+
+def observe_slots(lean, wrapper, env, ir, a, b):
+    result = subprocess.run([lean, '--run', '--', wrapper, 'observe-shared-slots', ir, 'compare_value',
+                             str(a & MAX), str(b & MAX)], cwd=CORE, env=env, text=True,
+                            capture_output=True, timeout=30)
+    assert result.returncode == 0, (result.stdout, result.stderr)
+    return json.loads(result.stdout)
 
 
 def mutation(text, instruction, index):
@@ -136,6 +147,28 @@ def expected(case):
     return dict(ok=True, words=list(case.outputs), fault=None, destination=None)
 
 
+def overwrite_restored_output(text):
+    """Keep the actuals but replace the live result with an untouched caller input."""
+    wrapper, end, worker = text.partition('\nend\n')
+    assert end and wrapper.startswith('proc compare_value '), text
+    wrapper, count = re.subn(r'(?m)^([ \t]*call [^\n]+\n)([ \t]*)return ok$',
+                             r'\1\2set v0 v1\n\2return ok', wrapper)
+    assert count == 1, text
+    return wrapper + end + worker
+
+
+def change_worker_exit(text, replacement, *, mutable_formal=None):
+    wrapper, end, worker = text.partition('\nend\n')
+    assert end and worker.startswith('private proc '), text
+    if mutable_formal:
+        # A val formal writes its private copy, not the passed physical slot.
+        worker, count = re.subn(rf'(?m)^(private proc [^\n]*)\bval ({mutable_formal}:word\b)', r'\1\2', worker)
+        assert count == 1, text
+    worker, count = re.subn(r'(?m)^([ \t]*)set v0 _s2$', replacement, worker)
+    assert count == 1, text
+    return wrapper + end + worker
+
+
 def controls(lean, certify_export, work, exports):
     swaps = [
         ('missing-bias', 'value', 'inline', without_bias, (0, -1), 0),
@@ -144,6 +177,8 @@ def controls(lean, certify_export, work, exports):
         ('swapped-inline-destinations', 'branch', 'inline', swap_branch_targets, (0, 0), 17),
         ('swapped-join-destinations', 'join', 'inline', swap_branch_targets, (0, 0), 17),
         ('swapped-actuals', 'value', 'shared', lambda src: mutation(src, 'call', 1), (2, -1), 0),
+        ('overwrite-restored-output', 'value', 'shared', overwrite_restored_output, (1, 2), 1),
+        ('wrong-worker-result', 'value', 'shared', lambda src: change_worker_exit(src, r'\1set v0 v2'), (0, 1), 1),
         ('swapped-destinations', 'branch', 'shared', swap_branch_targets, (0, 0), 17),
         ('swapped-branch-actuals', 'branch', 'shared', lambda src: mutation(src, 'call', 1), (2, -1), 29),
     ]
@@ -152,12 +187,34 @@ def controls(lean, certify_export, work, exports):
         ir = work / (name + '.vive')
         ir.write_text(mutate(exports[kind, mode].read_text()))
         prefix = 'signed predicate mismatch:' + (' inline Reference projection' if mode == 'inline' else '')
+        if name == 'swapped-actuals':
+            prefix = 'shared frame requires ordered copied inputs'
+        elif name == 'overwrite-restored-output':
+            prefix = 'shared wrapper must return directly from the restored output'
+        elif name == 'wrong-worker-result':
+            prefix = 'shared signed worker does not preserve the retained formals and expected result'
         certify_export(ir, entry, kind, mode, reject_prefix=prefix)
         want = RESULTS[kind][int(a <= b)]
         assert bad != want, name
         case = Case(entry, (a & MAX, b & MAX), (bad,))
         assert probe(lean, ir, entry, [case]) == [expected(case)], name
     return len(swaps)
+
+
+def controls_retained(certify_export, observe, work, original):
+    pairs = [(0, 0), (2, -1), (MINIMUM, MAXIMUM)]
+    for a, b in pairs:
+        assert observe(original, a, b) == [a & MAX, b & MAX, int(a > b), a & MAX, b & MAX, a & MAX, b & MAX]
+    for formal, other, want in [('v1', 'v2', [2, 1, 1, 1, 1, 2, 1]), ('v2', 'v1', [2, 1, 1, 2, 2, 2, 1])]:
+        altered = work / f'clobbered-worker-{formal}.vive'
+        altered.write_text(change_worker_exit(original.read_text(), rf'\1set v0 _s2\n\1set {formal} {other}',
+                                             mutable_formal=formal))
+        certify_export(altered, 'compare_value', 'value', 'shared',
+                       reject_prefix='shared signed worker does not preserve the retained formals and expected result')
+        # The ordinary result and unrelated caller inputs stay correct. Only a
+        # restored copy changes, so output-only tests cannot detect either mutant.
+        assert observe(altered, 2, 1) == want
+    return len(pairs)
 
 
 def controls_join(lean, certify_export, work):
@@ -173,9 +230,9 @@ def controls_join(lean, certify_export, work):
 
 
 def verify(lean, work):
-    certify_export, axioms_report = prepare_projection(lean, work)
+    certify_export, observe, axioms_report = prepare_projection(lean, work)
     source_rows = surface(lean)
-    inline_frames = reference_rows = native_rows = 0
+    inline_frames = shared_frames = reference_rows = native_rows = 0
     exports = {}
     for kind in RESULTS:
         entry = 'compare_' + kind
@@ -187,7 +244,9 @@ def verify(lean, work):
             command(lean, '--run', '--', 'SurfaceMain.lean', 'emit-core-export', SOURCE,
                     '--entry', entry, '--export-name', entry, '--calls', mode, '--output', ir)
             exports[kind, mode] = ir
-            inline_frames += certify_export(ir, entry, kind, mode)
+            inline, shared = certify_export(ir, entry, kind, mode)
+            inline_frames += inline
+            shared_frames += shared
             for case, observed in zip(cases, probe(lean, ir, entry, cases), strict=True):
                 assert observed == expected(case), (kind, mode, case, observed)
                 reference_rows += 1
@@ -198,10 +257,13 @@ def verify(lean, work):
                 native_rows += len(cases)
     mutants = controls(lean, certify_export, work, exports)
     shape_rows = controls_join(lean, certify_export, work)
+    shared_rows = controls_retained(certify_export, observe, work, exports['value', 'shared'])
     print(axioms_report)
     print(f'Signed predicate: {source_rows} Surface-driver, {reference_rows} checked Core Reference, '
-          f'{native_rows} native; {len(exports)} certified shapes, {inline_frames} complete inline frames; '
-          f'{mutants} admitted and rejected mutants; two-way join fence ({shape_rows} observations)')
+          f'{native_rows} native; {len(exports)} certified shapes, {inline_frames} complete inline frames, '
+          f'{shared_frames} complete shared frame; '
+          f'{mutants} wrong-result mutants; two-way join fence ({shape_rows} observations); '
+          f'{shared_rows} full-slot positives and two retained-input mutants')
 
 
 if __name__ == '__main__':

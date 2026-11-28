@@ -3,6 +3,26 @@
 Written for the 2026-11-24 harness transfer. Use the current state and
 roadmap below; historical evidence retains its producing revision.
 
+## November 28, 2026 - complete shared signed Reference frame
+
+- Canonical pickup was `49738cf8d4`. The original local checkout was clean
+  but historical; no changes were taken from it. The source-matched,
+  RAM-only Lean import replay rebuilt 513 modules and reused 58.
+- The [complete shared-value receipt](docs/research/math-corpus-coverage/experiments.md#prove-the-generated-shared-signed-reference-frame)
+  proves the generated checked `compare_value` via actual whole-argument
+  execution and restoration. The wrapper has seven physical slots,
+  including two Core-inserted `val` copies. Both retained-formal mutants
+  preserve the Boolean but corrupt one restored caller slot and are refused.
+- Lean 4.19.0 and Clang 18.1.8 matrix exit 0: 177 Surface, 295 Reference,
+  590 native, and four bounded proof shapes with complete frames (three
+  inline, one shared). No compiler implementation or maintained spec change.
+  The shared branch, failure and consumed-input cases remain unproved.
+- Next run the [loop-motion anticipation experiment](docs/surface-core-plan.md#6-core-prove-one-projection-step-against-the-actual-reference-machine).
+  The existing guarded divider already covers the bypass refusal; distinguish
+  cycles, calls, and reaching definitions without permitting new fallible moves.
+  Windows backing-volume headroom at pickup was below 1 GiB; do not start
+  a disk-backed compiler rebuild.
+
 ## November 28, 2026 - arithmetic guidance and one local diagnostic edge
 
 - Canonical pickup was `69529680a0`. The compiler source did not change
