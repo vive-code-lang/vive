@@ -1,7 +1,283 @@
 # Vive recovery checkpoint
 
-Written for the 2026-11-24 harness transfer. Use the current state and
-roadmap below; historical evidence retains its producing revision.
+Refreshed 2026-12-01. Use sections 2-7 to pick up work. The dated logs
+after section 12 preserve evidence and decisions, not a second work queue.
+
+## 1. Project and workstream
+
+Vive is a research-stage language with a checked Core and a Surface frontend.
+The acceptance workload is feature-equivalent DefraDB, with measured deployment
+size and performance. The maintained work is bounded language integration,
+qualification and application controls. Production compilation and database
+parity remain future milestones.
+
+## 2. Goal and governing instructions
+
+The user asked for thorough research into published proofs and techniques,
+and to expand the plan for both Surface and Core. The latest implementation
+direction was "go ahead and implement the next Core experiment and verify it,
+continue autonomously and do not stop". The shared signed frame has landed.
+The current request is to document the handoff for a new session. At pickup,
+continue the next bounded Core experiment (section 7), not the completed
+shared frame or the earlier website redesign.
+
+Work autonomously, preserve the already recovered Pi-Sol history, publish
+qualified changes separately on `main`, and retire task-owned scratch. The
+Shahzad lead owns integration, tool builds and publication; optional delegates
+draft or review in isolation. No shared Git hold applies.
+
+## 3. Constraints
+
+- Fetch canonical `main` and use a separate worktree. Preserve the original
+  checkout and its historical tool cache; do not change either existing
+  checkout listed below. Check `git status` and upstream ancestry before
+  writing. Use small Conventional Commits on `main`, never a force push.
+- Keep the next Core experiment fixture-only. Contact Core owners before
+  changing shared paths, admission, optimizer policy, runtime or ABI.
+  Preserve independent expectations, historical failures, provider pins
+  and the SSH example. Read both specifications and the
+  [paired workflow](docs/spec/README.md) before a language change.
+- Treat the entire tree, including ignored paths, as publishable. Keep
+  credentials, transport settings, and private history outside it; read the
+  optional machine-local pointer without copying private state. Use ASCII
+  punctuation and follow [AGENTS.md](AGENTS.md).
+- No disk-backed compiler rebuild on this WSL host at the measured headroom.
+  Check `df -h / /mnt/c`; reserve 20 GiB on both backing volumes after
+  estimated growth. Use source-matched tools, a bounded RAM-only replay with
+  a measured memory budget and no disk-backed build output, or another host.
+  Track and retire exact owned scratch per the [artifact rules](docs/artifacts/README.md).
+
+## 4. Current state and provenance
+
+| Workstream | Current state | Provenance and boundary |
+| --- | --- | --- |
+| Canonical Git | Fetched `origin/main` at `d026ced44b066e337c1d69583003a58e4472602c` before this refresh. | **VERIFIED** by fetch. Refresh `origin/main` again; do not pin new work to this pre-refresh tip. |
+| Local checkouts | `/home/shahzad/~~/vive` at `c2e0c8910` was clean, 0 ahead and 36 behind that tip. `/home/shahzad/~~/vive-count-four` was clean and detached at `725f6afbb`. | **VERIFIED** by `git status`, `git worktree list --porcelain` and `git rev-list --left-right --count HEAD...origin/main`. Neither checkout is the new implementation base. |
+| Shared signed Core frame | Published for successful scalar shared `compare_value`. Checks actual Reference return, all physical caller slots and unchanged memory. Shared branch has only a local theorem. | **VERIFIED** publication and source. **CLAIMED** from the [producing receipt](docs/research/math-corpus-coverage/experiments.md#prove-the-generated-shared-signed-reference-frame), not rerun: exit 0, 177 Surface, 295 Reference and 590 native observations. No native theorem. |
+| Core loop motion | The guarded divider already rejects a concrete exit bypass; other moved fallible candidates are also refused. The next anticipation classifier is not in the fetched fixture. | **VERIFIED** by source inspection. Prior guard/peel replay is **CLAIMED** from the [receipt](docs/research/math-corpus-coverage/experiments.md#validate-the-selected-core-motion-plan), not rerun. |
+| Surface research | One blocked local-caller edge and a separate executed arithmetic-guidance trial landed at `26893e52b` and `49738cf8d4`. | **VERIFIED** publication. Cohort and executable outcomes are **CLAIMED** from the producing receipts. No broader recovery, default enablement or model-wide claim. |
+| Build capacity | Linux 614 GiB free; Windows `/mnt/c` 273 MiB free at pickup. No `lean` or `lake` on `PATH`. The earlier shared-proof scratch was absent. | **VERIFIED** by `df -h / /mnt/c`, `command -v`, and path checks. The historical `vive` binary was present, not matched to canonical source. |
+
+The isolated docs worktree was clean before editing. This refresh changes
+only `HANDOVER.md`; the receiving implementation worktree should start
+clean. No compiler, native suite or model cohort was rerun for this refresh.
+
+## 5. Latest deliveries
+
+- `d026ced44`: checked admission adds two private `val` copies. The shared
+  signed wrapper passes `[3,4,2]` and returns `[a,b,result,a,b,a,b]` without
+  a separate output write. Two mutants keep the correct Boolean but each
+  corrupts one restored passed slot; both are rejected. Do not redo this.
+- `ee186cd1f`: selected guarded and peeled loop bodies plus the guarded
+  division bypass. Reuse the division witness rather than duplicating it.
+- `26893e52b` and `49738cf8d4`: the local diagnostic stays read-only; the
+  separate arithmetic trial is bounded and does not change authoring defaults.
+
+Older deliveries below retain their producing pins.
+
+- `332665bed` finishes the count-four replay guard. Current composition
+  admits historical quota and placement controls as Source-only; the frozen
+  runtime histories and four genuine custody refusals remain. See the
+  [matched results](surface/tests/resources/count-four/README.md#replay-with-composed-ownership).
+- `61ae4740a` moves signed-bits to a separate pinned record observer without
+  changing the original record receiver or archived outputs. See the
+  [signed-bits replay note](surface/tests/numeric/signed/bits/README.md).
+- `8c121458a`, `9f3c7456a3`, `e8a557ea3c`, `afef78de99` and `3903648d19`
+  extend the observer and guard updates to the other signed receivers. Replay
+  notes under [signed numeric tests](surface/tests/numeric/signed/README.md)
+  separate retained generated C from current compiler and Reference evidence.
+  The scalar receiver keeps four later Source-only adoptions separate from
+  two original static refusals and four wire refusals.
+
+- `358c208ba` added an offline GLM gateway receipt inspector. It verifies
+  reported totals and details, retains unknown usage and keeps counters in
+  the gateway vocabulary. The repeat and repair probes failed the exact
+  JSON-only check. See the [probe record](surface/authoring/acceptance/REGISTRATION.md#direct-gateway-development-probe-2026-11-24).
+- `89b639fe8` refreshed serial byte traversal replay guards, preserved the
+  frozen forecast and added separate arity and overlapping-window cases.
+  The saved historical run recorded 16 Reference, 32 pointer and 32 value-root
+  observations, plus the separate wrong-index observations. The release
+  asset restores through the [replay guard checkpoint](surface/tests/concurrency/REPLAY-GUARDS.md).
+- `3fc0e824e` catalogued the preceding 12 HostReference receiver migrations
+  and word-frame replay. The locked reports remain linked from the same
+  [replay guard checkpoint](surface/tests/concurrency/REPLAY-GUARDS.md).
+
+### Earlier Surface library delivery
+
+Provider-backed search queries (S-LIBRARY-044) are qualified at Source `9d75688d7`, paired D340/C352, through the wordProviderLeafDAG profile extending S-MODULE-011 (Sol-directed; search deferral lifted). The search facade gains lower, upper, find and bounds over readonly word spans through private named-sum prototypes; all three Core procedures are single-exit total queries and find's Err carries the insertion index. Forty-four focused methods, ninety-two word-span Reference observations and 184 native observations pass, with allocations zero and canary backing intact; all 46 rows reuse frozen indices (16 originals pinned c269f2a13 + 8 windows) with no new numerical holdouts. BREAKING supply change: checking any std.search importer requires the search provider. The hand-written Source binary search is retained at its frozen revision as the packet control; no sortedness proof, performance or parity claim follows. Every facade in surface/std is now either fully exposed or explicitly deferred with a recorded decision. See the [search qualification](surface/tests/stdlib/search-provider/QUALIFIED.md).
+
+
+## 6. In flight
+
+No task-owned compiler, validation runner, agent, or service was observed
+active. The previous proof worktree and its scratch were absent. A read
+after the shared-frame board receipt returned no newer messages in that
+read; recheck current claims. Peer local state is not inferred from silence.
+The roadmap below is queued, not running. No old session handle is required.
+
+## 7. First action and roadmap
+
+**First: qualify bounded Core anticipation without moving any operations.**
+Fetch canonical `main`, check current overlap, and inspect `placementMove`
+and the guarded divide in
+[ValidateMotion.lean](core/tests/integration/loop_plans/ValidateMotion.lean).
+Reuse [`div_guarded`/`div_early`](core/tests/integration/loop_plans/motion-placement.vive)
+for the existing exit-bypass result.
+
+1. Freeze independent checked cases for an exit bypass, a cycle before the
+   original instruction, an intervening call with unproved completion, and
+   a changed operand reaching definition. Also include an acyclic all-path
+   reach positive and a separate total-operation case. Use `SSA.successors`
+   on the checked graph. A visited bit alone cannot tell convergence from
+   a source-avoiding cycle; unknown edges or exhausted bounds are unproved.
+2. Report evidence separately from permission: even all-path reach does not
+   authorize moving a fallible operation. Run the focused motion matrix
+   from section 10 on a matched host. Inspect its exact exit, independent
+   classifications, and existing selected-body/Reference/native controls.
+   Update the [receipt](docs/research/math-corpus-coverage/experiments.md)
+   and [Core research plan](docs/surface-core-plan.md#6-core-prove-one-projection-step-against-the-actual-reference-machine).
+   The slice is finished when the controls distinguish these reasons,
+   existing movement policy stays unchanged, and the tested result is
+   published. It is not a general termination or native refinement proof.
+3. Separately, [Surface](docs/surface-core-plan.md#5-surface-separate-recovery-evidence-from-a-repair-suggestion)
+   should measure repeated parse/check cost on a scaled module and require
+   identical diagnostics when reusing a parsed snapshot. Keep the one-edge
+   bound; no provider support or executable recovery in that study.
+
+**Longer queue: confirm status with the owning plan or issue first.**
+
+1. Requalify signed numeric receivers only if a new integration revision
+   needs a matched executable replay; do not redo Pi-Sol's producing run.
+   Replay scalar first, then bits, divmod, shifts, counts, product, outcomes
+   and records on a matched host. Preserve outcome cohorts, portable product
+   repeats and mutation exits. Then qualify the disjoint-byte comparator;
+   its prior generated-C replay and saved Reference rows are not a matched
+   current-tool run. Review nested payloads, anchored loans and drain
+   resources against a concrete client.
+2. Retain the raw count-four receipts and verify the saved reader. Keep
+   the original guard-only failures separate from the passing replays.
+3. For [#75](https://github.com/vive-code-lang/vive/issues/75), agree on the
+   writable Plan admission point. Start with one edit Bytes span, one named
+   total visitor, a scoped single-cell loan and original logical index, and
+   join before restoring the parent. Qualify Reference and native behavior
+   with refusal fallback, read-only, overlap and escape controls. A separate
+   outcome policy is needed for early stop.
+4. In parallel, continue [#76](https://github.com/vive-code-lang/vive/issues/76).
+   Establish disjoint usage counters and failure handling, then freeze the
+   independent tasks, graders, libraries, models and budgets before measuring.
+   Both matched median ratios must be at most 0.50. Retain failure-inclusive
+   cost and independent behavior and success checks.
+   Follow the [registration protocol](surface/authoring/acceptance/REGISTRATION.md).
+5. For [#25](https://github.com/vive-code-lang/vive/issues/25), obtain joint
+   approval of maintained Go and Rust baselines and the parity oracle. Run
+   the write/reopen/indexed-read workflow and use its actual gaps to select the
+   next resource, concurrency or host connector. Keep FFmpeg qualification
+   separate. The [Surface and Core plan](docs/surface-core-plan.md) records
+   feature order and the [parity guide](docs/vive/10-defradb-parity.md) records
+   the candidate application workflow.
+
+The [paired specification closeout](docs/surface-core-plan.md#4-close-the-paired-specification)
+records reader parity, deliberate source review, current-tool evidence and
+open interface decisions as separate gates. Earlier D341/C353 reader
+checks and the focused #517 probes retain their own pins; neither replaces
+matched executable-backed component suites.
+Use the recorded path groups for shared source review; an old count-four
+build is not current executable evidence.
+
+The language effort finishes when the agreed public contracts admit and lower
+through current tools, their independent behavior and refusal cases pass,
+and the accepted application and authoring cohorts meet the documented gates.
+Carry unresolved production compiler, proof and deployment claims separately
+until their own evidence exists.
+
+## 8. Sources and recovery material
+
+Set `ROOT=$(git rev-parse --show-toplevel)` in the worktree. `$ROOT` paths
+are absolute on any clone. The measured local path uses a literal `~~`.
+
+| Material | Location |
+| --- | --- |
+| Instructions and coordination | `$ROOT/AGENTS.md`, `$ROOT/docs/agent-coordination.md` |
+| Research corpus, plan and receipts | `$ROOT/docs/research/math-corpus-coverage/README.md`, `$ROOT/docs/surface-core-plan.md`, `$ROOT/docs/research/math-corpus-coverage/experiments.md` |
+| Next fixture | `$ROOT/core/tests/integration/loop_plans/ValidateMotion.lean`, `$ROOT/core/tests/integration/loop_plans/motion-placement.vive` |
+| Runners and pin | `$ROOT/docs/research/math-corpus-coverage/check_motion_placement.py`, `$ROOT/docs/research/math-corpus-coverage/check_signed_predicate.py`, `$ROOT/core/lean-toolchain` |
+| Owning state and contracts | `$ROOT/core/PLAN.md`, `$ROOT/surface/PLAN.md`, `$ROOT/surface/STATE.md`, `$ROOT/surface/PROGRESS.json`, `$ROOT/core/spec/SPEC.md`, `$ROOT/surface/spec/SPEC.md` |
+| Evidence and scratch rules | `$ROOT/docs/artifacts/README.md`; no live task logs to inherit. Record new disposable logs under a task-owned `/tmp` directory before growth. |
+| Optional machine context | `$ROOT/.local/LOCAL_AGENTS.md` if installed. A fresh clone need not have it; do not rely on private history or harness memory. |
+
+## 9. Working method
+
+Read before claiming. Freeze independent cases, select a bounded profile,
+implement in isolation, run the relevant admission, Reference and actual
+native checks, and inspect each exit and receipt. Review shared boundaries
+with their owners. Fetch before publication, verify each outgoing Conventional
+Commit subject, then send an attributed board update and read it back.
+
+## 10. Skills and tools
+
+Use `handover-pick` in the receiving skill catalog, or follow the state and
+steps directly from a shell. Read current workstream claims using the
+configured Discord connector. If unavailable, use the machine-local pointer
+or ask the owner to relay an overlap notice; use serial review without
+subagents. The following pickup commands do not change checked-out files:
+
+```sh
+root=$(git rev-parse --show-toplevel)
+git -C "$root" fetch origin main
+git -C "$root" status --porcelain=v1
+git -C "$root" rev-list --left-right --count HEAD...origin/main
+git -C "$root" show origin/main:HANDOVER.md
+git -C "$root" show origin/main:core/tests/integration/loop_plans/ValidateMotion.lean
+```
+
+On the fresh implementation worktree, use a source-matched Core import
+build, Lean 4.19.0 (see the pin), Python 3 with assertions enabled and
+Clang. Run the motion command for the next slice. The signed command is
+only for signed proof changes, not a gate for loop work. These runtime
+commands were not rerun in the docs refresh.
+
+```sh
+root=$(git rev-parse --show-toplevel)
+cd "$root/core"
+lean=$(lake env which lean)
+lake env python3 -B "$root/docs/research/math-corpus-coverage/check_motion_placement.py" "$lean"
+lake env python3 -B "$root/docs/research/math-corpus-coverage/check_signed_predicate.py" "$lean"
+```
+
+## 11. Gotchas
+
+- The original checkout is historical. A prebuilt binary hash identifies that
+  executable, with source association established separately.
+- The widened callback mutation adds a formal and leaves the call short by
+  one actual. It reports `S_ARITY` before the view checks. The same-arity
+  repeated-root control exercises `S_VIEW`. Preserve both controls and the
+  original forecast when reading old reports.
+- The configured GLM Chat Completions route returned the exact model label.
+  The `codex-glm` launcher's Responses preflight exited 1 at handover. Use the
+  private recovery note for the working route. Distinguish the reported model
+  from backend attestation and saved counters from task success.
+- Checked admission inserts two extra `val` copies. Inspect the admitted
+  instructions and slot numbers, not just emitted Core text. A write to a
+  `val` formal may touch only a private copy, not a returned physical slot.
+- Repeatedly unfolding bounded `exec` timed out during the shared proof.
+  Compose opaque one-step lemmas and use the existing whole-argument call
+  theorem instead. The prior RAM cache and service are already retired.
+
+## 12. Decisions requiring owners
+
+No owner decision is needed for the read-only Core experiment on a suitable
+host. Policy or interface changes require Core review. Recheck the issues:
+Jeff/Core owns writable Plan admission (`#75`); the DefraDB owners approve
+the baseline and parity oracle (`#25`); the evaluation owners freeze the
+cohort roster and metering (`#76`). Host maintenance remains an owner action.
+
+## Historical research checkpoints
+
+Statuses and proposed next actions in these dated notes apply only to
+their producing revisions. Section 7 supersedes them; run counts below
+are historical claims, not new qualification.
+The pre-refresh checkpoint, including its earlier state table, is retained
+as `HANDOVER.md` at `d026ced44`.
 
 ## November 28, 2026 - complete shared signed Reference frame
 
@@ -207,214 +483,6 @@ roadmap below; historical evidence retains its producing revision.
   They are opt-in reports only. The existing optimizer already proves the
   positive bounds control. No new syntax, provider authority, guard-elision
   rule, spec lock, or broader qualification follows.
-
-## 1. Project and workstream
-
-Vive is a research-stage language with a checked Core and a Surface frontend.
-The acceptance workload is feature-equivalent DefraDB, with measured deployment
-size and performance. The maintained work is bounded language integration,
-qualification and application controls. Production compilation and database
-parity remain future milestones.
-
-## 2. Goal and governing instructions
-
-The owner asked to implement and verify both math-research pilots, preserve
-Pi-Sol's work ahead of machine maintenance, and publish the qualified
-changes separately on `main`. This checkpoint supersedes the historical
-receiving-harness pause. No shared Git hold applies. The Shahzad lead owns
-tracked writes, builds and publication. Keep coordination on the project
-board and preserve the explicit Core ownership and traversal approval gates.
-
-## 3. Constraints
-
-- Work from fetched canonical `main` in a separate worktree. Keep the historical
-  checkout and its prebuilt tool cache available for provenance checks. Both teams
-  publish small Conventional Commits on `main`. Follow [AGENTS.md](AGENTS.md).
-- Coordinate shared contract, admission, runtime and ABI changes with Jeff's
-  Core team. Shahzad owns Surface work. Preserve independent oracle bytes,
-  historical failures, provider pins, proof boundaries and the SSH example.
-  Review the [paired specification workflow](docs/spec/README.md) before edits.
-- Keep credentials, private coordination and raw worker state outside the
-  repository. Read the non-secret `.local/LOCAL_AGENTS.md` pointer when present.
-  Use ASCII punctuation in contributions and coordination.
-- On WSL, check free space on Linux and the Windows backing volume. Reserve
-  20 GiB after estimated growth on each. The 2026-11-24 handover check found
-  about 619 GiB free on Linux and 19.1 GiB on Windows, so a substantial build
-  needs another host or restored headroom. Track and retire owned scratch.
-  Follow the [artifact and cleanup rules](docs/artifacts/README.md).
-
-## 4. Current state and provenance
-
-| Workstream | Verified at handover | Remaining limit |
-| --- | --- | --- |
-| Git | Count-four was published at `332665bed`; the first observer migration landed at `61ae4740a`. | Fetch canonical `main` again before developing in an isolated worktree. |
-| Authoring metering | Reran 33 focused tests at `89b639fe8`, exit 0. Inspected retained GLM receipts for seven completed requests and one interrupted request. | Gateway/CLI reconciliation, backend version provenance and disjoint counter mapping remain open. |
-| Serial traversal | Re-read the historical replay receipt. Runner exit 0 and 54 expected statuses matched on Core checkout `86380d1e8` with prebuilt tools. | The tool association with current Core source has not been established. The public traversal selector is open. |
-| Count-four | Matched Linux build and all three receiver modes exited 0 at `9c8007be3`, per the inspected summary. Published through `332665bed`. | Full passing and first failed receipts are still requested for private retention. |
-| Signed numeric replay | Pi-Sol qualified all nine receivers against a matched build at the producing base/candidate. The maintenance intake reproduced 16 static commands from the four adopted receiver updates against current sources. | Full matching executable/Reference replay of all histories was not rerun on the integration revision. |
-| Application and cohort | Confirmed [#25](https://github.com/vive-code-lang/vive/issues/25), [#75](https://github.com/vive-code-lang/vive/issues/75) and [#76](https://github.com/vive-code-lang/vive/issues/76) are open. | The shared oracle, public Plan selector and held-out cohort each need their own acceptance evidence. |
-
-No new full Surface suite or model cohort ran at this checkpoint. Full-suite
-results below are historical, including the failed accumulated run.
-
-## 5. Latest deliveries
-
-- `332665bed` finishes the count-four replay guard. Current composition
-  admits historical quota and placement controls as Source-only; the frozen
-  runtime histories and four genuine custody refusals remain. See the
-  [matched results](surface/tests/resources/count-four/README.md#replay-with-composed-ownership).
-- `61ae4740a` moves signed-bits to a separate pinned record observer without
-  changing the original record receiver or archived outputs. See the
-  [signed-bits replay note](surface/tests/numeric/signed/bits/README.md).
-- `8c121458a`, `9f3c7456a3`, `e8a557ea3c`, `afef78de99` and `3903648d19`
-  extend the observer and guard updates to the other signed receivers. Replay
-  notes under [signed numeric tests](surface/tests/numeric/signed/README.md)
-  separate retained generated C from current compiler and Reference evidence.
-  The scalar receiver keeps four later Source-only adoptions separate from
-  two original static refusals and four wire refusals.
-
-- `358c208ba` added an offline GLM gateway receipt inspector. It verifies
-  reported totals and details, retains unknown usage and keeps counters in
-  the gateway vocabulary. The repeat and repair probes failed the exact
-  JSON-only check. See the [probe record](surface/authoring/acceptance/REGISTRATION.md#direct-gateway-development-probe-2026-11-24).
-- `89b639fe8` refreshed serial byte traversal replay guards, preserved the
-  frozen forecast and added separate arity and overlapping-window cases.
-  The saved historical run recorded 16 Reference, 32 pointer and 32 value-root
-  observations, plus the separate wrong-index observations. The release
-  asset restores through the [replay guard checkpoint](surface/tests/concurrency/REPLAY-GUARDS.md).
-- `3fc0e824e` catalogued the preceding 12 HostReference receiver migrations
-  and word-frame replay. The locked reports remain linked from the same
-  [replay guard checkpoint](surface/tests/concurrency/REPLAY-GUARDS.md).
-
-### Latest language delivery
-
-Provider-backed search queries (S-LIBRARY-044) are qualified at Source `9d75688d7`, paired D340/C352, through the wordProviderLeafDAG profile extending S-MODULE-011 (Sol-directed; search deferral lifted). The search facade gains lower, upper, find and bounds over readonly word spans through private named-sum prototypes; all three Core procedures are single-exit total queries and find's Err carries the insertion index. Forty-four focused methods, ninety-two word-span Reference observations and 184 native observations pass, with allocations zero and canary backing intact; all 46 rows reuse frozen indices (16 originals pinned c269f2a13 + 8 windows) with no new numerical holdouts. BREAKING supply change: checking any std.search importer requires the search provider. The hand-written Source binary search is retained at its frozen revision as the packet control; no sortedness proof, performance or parity claim follows. Every facade in surface/std is now either fully exposed or explicitly deferred with a recorded decision. See the [search qualification](surface/tests/stdlib/search-provider/QUALIFIED.md).
-
-
-## 6. In flight
-
-- **Count-four** is published. Collect its passing and first failed raw
-  receipts separately for evidence retention.
-- **Signed numeric replay** controls are consolidated. Preserve the
-  complete producer receipts and original frozen packets when qualifying
-  another revision. This integration exercised the 16 affected commands
-  through the pinned Lean source replay, not all signed histories. A full
-  WSL build needs restored Windows-volume headroom or another host.
-- **Public traversal** needs Jeff/Core review of the ordinary admission point
-  for a writable Plan and a matching compiler build. The bridge and serial
-  replay have distinct evidence. See [the Core interface guide](surface/CORE_INTERFACE.md#other-recoveredcurrent-integration-slices).
-- **Direct Core comparator** for disjoint byte workers: retained generated C
-  reproduced 32 native rows at O0/O2, including four real Linux `EAGAIN` launch
-  refusals with no worker starts. The 14 saved Reference rows matched the
-  pinned oracle; Reference was not rerun. This checks the historical export,
-  not current compilation. The private checkpoint locates the original inputs
-  and receipt. Obtain the matched-tool raw report before current qualification.
-
-## 7. First action and roadmap
-
-1. Qualify the signed numeric receivers on a matched host with their refreshed
-   guards. Run scalar controls first, then bits, divmod, shifts, scalar counts,
-   copyable counts, product, outcomes and records. Preserve the input/output
-   outcome cohorts, the portable product repeats and the mutation exits. Next
-   qualify the disjoint-byte comparator. Review nested outcome payloads,
-   anchored loans and drain resources against a concrete client. Keep
-   historical tool runs separate.
-2. Retain the raw count-four receipts and verify the saved reader. Keep
-   the original guard-only failures separate from the passing replays.
-3. For [#75](https://github.com/vive-code-lang/vive/issues/75), agree on the
-   writable Plan admission point. Start with one edit Bytes span, one named
-   total visitor, a scoped single-cell loan and original logical index, and
-   join before restoring the parent. Qualify Reference and native behavior
-   with refusal fallback, read-only, overlap and escape controls. A separate
-   outcome policy is needed for early stop.
-4. In parallel, continue [#76](https://github.com/vive-code-lang/vive/issues/76).
-   Establish disjoint usage counters and failure handling, then freeze the
-   independent tasks, graders, libraries, models and budgets before measuring.
-   Both matched median ratios must be at most 0.50. Retain failure-inclusive
-   cost and independent behavior and success checks.
-   Follow the [registration protocol](surface/authoring/acceptance/REGISTRATION.md).
-5. For [#25](https://github.com/vive-code-lang/vive/issues/25), obtain joint
-   approval of maintained Go and Rust baselines and the parity oracle. Run
-   the write/reopen/indexed-read workflow and use its actual gaps to select the
-   next resource, concurrency or host connector. Keep FFmpeg qualification
-   separate. The [Surface and Core plan](docs/surface-core-plan.md) records
-   feature order and the [parity guide](docs/vive/10-defradb-parity.md) records
-   the candidate application workflow.
-
-The [paired specification closeout](docs/surface-core-plan.md#4-close-the-paired-specification)
-records reader parity, deliberate source review, current-tool evidence and
-open interface decisions as separate gates. D341/C353 reader checks pass
-through `5097d87c5a`. The reviewed lock is unchanged. The focused #517
-admission probes pass; the current executable-backed component suites
-remain separate. Use the recorded path groups to finish shared source
-review, and do not treat the old count-four build as a current executable.
-
-The language effort finishes when the agreed public contracts admit and lower
-through current tools, their independent behavior and refusal cases pass,
-and the accepted application and authoring cohorts meet the documented gates.
-Carry unresolved production compiler, proof and deployment claims separately
-until their own evidence exists.
-
-## 8. Sources and recovery material
-
-Resolve the checkout with `git rev-parse --show-toplevel`. Paths below are
-relative to that resolved root and links support any clone location. The
-machine-private checkpoint supplies the absolute local paths.
-
-| Material | Location |
-| --- | --- |
-| Instructions and board protocol | [AGENTS.md](AGENTS.md) and [coordination](docs/agent-coordination.md) |
-| Surface checkpoint | [State](surface/STATE.md), [plan](surface/PLAN.md), [progress ledger](surface/PROGRESS.json) |
-| Language contracts | [Surface](surface/spec/SPEC.md), [Core](core/spec/SPEC.md), [interface guide](surface/CORE_INTERFACE.md) |
-| Qualification and artifacts | [Replay guards](surface/tests/concurrency/REPLAY-GUARDS.md) and [artifact guide](docs/artifacts/README.md) |
-| Private recovery | `.local/LOCAL_AGENTS.md` when installed. It points outside the tree to the dated harness checkpoint and saved evidence. |
-
-## 9. Working method
-
-Read before claiming. Freeze independent cases, select a bounded profile,
-implement in isolation, run the relevant admission, Reference and actual
-native checks, and inspect each exit and receipt. Review shared boundaries
-with their owners. Fetch before publication, verify each outgoing Conventional
-Commit subject, then send an attributed board update and read it back.
-
-## 10. Skills and tools
-
-Use the `handover-pick` skill in the receiving harness, or read its
-`SKILL.md` from the available skill catalog. It revalidates checkpoints.
-The project board is available through the configured Discord connector.
-If the connector is missing, follow the local recovery pointer or ask the
-project owner to relay ownership updates. Run independent reviews serially
-when the receiving harness has no delegation mechanism.
-
-Run these from a verified, fresh checkout for quick state and authoring checks.
-
-```sh
-git fetch origin main
-git status --short --branch
-git log -5 --oneline origin/main
-python3 -B -m unittest discover -s surface/tests/component -p 'test_acceptance*.py' -v
-```
-
-## 11. Gotchas
-
-- The original checkout is historical. A prebuilt binary hash identifies that
-  executable, with source association established separately.
-- The widened callback mutation adds a formal and leaves the call short by
-  one actual. It reports `S_ARITY` before the view checks. The same-arity
-  repeated-root control exercises `S_VIEW`. Preserve both controls and the
-  original forecast when reading old reports.
-- The configured GLM Chat Completions route returned the exact model label.
-  The `codex-glm` launcher's Responses preflight exited 1 at handover. Use the
-  private recovery note for the working route. Distinguish the reported model
-  from backend attestation and saved counters from task success.
-
-## 12. Decisions requiring owners
-
-Jeff/Core review is needed for the `#75` admission point and approved tool
-build. The DefraDB leads jointly decide the `#25` baseline and oracle. The
-evaluation owners must freeze the `#76` independent roster and metering
-configuration before a cohort. No owner decision is needed for the
-bounded replay maintenance or count-four receipt collection.
 
 ## Prior deliveries
 
