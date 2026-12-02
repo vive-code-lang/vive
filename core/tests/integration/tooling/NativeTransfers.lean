@@ -2,6 +2,7 @@
 import Vive.Compiler.Load
 import Vive.Core.KeyLower
 import Vive.Core.Native.Transfers.Check
+import Vive.Core.Native.Bounds
 
 open Vive Core Reference
 
@@ -59,4 +60,12 @@ private def test : Result Unit := do
 
 def main : IO Unit := do
   IO.ofExcept test
-  IO.println "Nested refusal, window guard elision and descriptor transfer passed"
+  -- Both callers pass a shared vector through a capacity read and
+  -- later reuse the original descriptor to access owned elements.
+  for (file,name) in [("bench/boxed-slice/trace.vive","boxed_round_trip"),
+                       ("bench/vector-retain/probe.vive","vector_trace")] do
+    let graph ← IO.ofExcept ((← Compiler.load file).reachable name)
+    let c ← IO.ofExcept (Native.Transfers.certify graph name)
+    unless (Native.Bounds.inspect c.lowering).sourceTables do
+      throw (IO.userError s!"{name} lost an input needed by the native bounds proof")
+  IO.println "Nested refusal, window guard elision, vector retention and descriptor transfer passed"

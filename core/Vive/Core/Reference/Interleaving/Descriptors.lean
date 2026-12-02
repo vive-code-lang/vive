@@ -13,7 +13,7 @@ def descriptor (q : CheckedProc) (i : Nat) :=
 private def additional (i : Nat) : Op → Bool
   | .host h => h.destination != some i
   | .boolEq .. => true
-  | .openSlice d .. | .capacity d .. | .releaseEmpty d | .sinit d .. => d != i
+  | .openSlice d .. | .releaseEmpty d | .sinit d .. => d != i
   | .cellNew d s | .cellTake d s | .exchangeField d _ _ s
   | .compactClose d s | .compactNext d s | .compactNextBack d s | .compactKeep d s => d != i && s != i
   | _ => false

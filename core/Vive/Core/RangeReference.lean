@@ -225,7 +225,7 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
           if_true, if_false, List.mem_cons,List.mem_nil_iff,or_false,not_or,Array.set!_eq_setIfInBounds,
           Array.getElem?_setIfInBounds_ne]
       | split
-  case exchange | reserve | shrinkTo | swap | compactOpen | shas | openSpan | octetFind | scap | slen | compactLast =>
+  case exchange | reserve | shrinkTo | swap | compactOpen | shas | openSpan | octetFind | capacity | scap | slen | compactLast =>
     cases known
     intro i outside
     simp only [List.mem_cons,List.mem_nil_iff,or_false,not_or] at outside
