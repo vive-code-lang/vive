@@ -9,8 +9,10 @@ namespace Vive.Core.Reference.Provider
 abbrev Supply := Proc → Slots → Bool → Slots → Prop
 
 /-- The scheduler can deny an allocation before the value machine
-    consults its own policy, even for a zero-sized request. -/
+    consults its own policy or decline an individual worker launch. -/
 def allocation (op : Op) := op matches .alloc .. | .fromWords .. | .reserve ..
+
+def canRefuse (op : Op) := allocation op || (op matches .joinStart)
 
 /-- The intraprocedural projection also records returns of declared
     native leaves. The ordinary machine follows the empty supply. -/
@@ -23,7 +25,7 @@ inductive History (p : Checked) (policy : RunPolicy) (supplied : Supply) :
       (raw : runOp policy s m op = .ok out) :
       History p policy supplied proc start (if out.ok then yes else no) out.slots
   | denied (prior : History p policy supplied proc start pc s)
-      (site : proc.code[pc]? = some (.step op yes no)) (eligible : allocation op = true) :
+      (site : proc.code[pc]? = some (.step op yes no)) (eligible : canRefuse op = true) :
       History p policy supplied proc start no s
   | windowRefused (prior : History p policy supplied proc start pc s)
       (instr : proc.code[pc]? = some (.step (.call name types args (w :: ws)) yes no))

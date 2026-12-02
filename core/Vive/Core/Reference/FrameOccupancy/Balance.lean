@@ -1,0 +1,144 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Transfers
+import Vive.Core.Reference.FrameOccupancy.Moving
+import Vive.Core.Reference.FrameOccupancy.StorageBalance
+
+namespace Vive.Core.Reference.Ownership
+open FrameOccupancy.Composition
+
+private theorem projections (seen : Matches rs args row s) (guard : safeOp rs row op)
+    (raw : runOp policy s m op = .ok out) (known : projection rs row typed op = some edges) :
+    Step s m out := by
+  cases op <;> try contradiction
+  case scalar d op =>
+    simp only [projection] at known
+    split at known <;> try contradiction
+    obtain ⟨v,read,done⟩ := Result.bind_ok raw
+    cases v <;> cases done
+    · exact unchanged _ _
+    · cases seen.scalar ‹_› read <;> exact trivialWrite seen guard (by simp)
+  case borrow =>
+    obtain ⟨_,_,done⟩ := Result.bind_ok raw
+    cases done
+    exact trivialWrite seen guard (by simp)
+  case borrowCell =>
+    obtain ⟨_,_,next⟩ := Result.bind_ok raw
+    obtain ⟨_,_,done⟩ := Result.bind_ok next
+    dsimp only at done
+    split at done <;> try contradiction
+    all_goals
+      simp only [pure_bind] at done
+      split at done <;> cases done
+      · exact trivialWrite seen guard (by simp)
+      · exact unchanged _ _
+
+private theorem products (seen : Matches rs args row s) (guard : safeOp rs row op)
+    (raw : runOp policy s m op = .ok out) (known : aggregate rs row typed op = some edges) :
+    Step s m out := by
+  cases op <;> try contradiction
+  case pack dst ids | inject dst _ ids =>
+    obtain ⟨vs,read,done⟩ := Result.bind_ok raw
+    cases done
+    obtain ⟨uniq,clean⟩ := Bool.and_eq_true_iff.mp guard
+    exact preserved fun a => a.pack read (of_decide_eq_true uniq) (within seen clean)
+      (omitted a (seen.slot dst) clean) (by simp)
+  case unpack src ids =>
+    simp only [aggregate] at known
+    split at known <;> try contradiction
+    rename_i ts kind
+    split at known <;> try contradiction
+    obtain ⟨v,read,done⟩ := Result.bind_ok raw
+    cases seen.value (shape := .product ts) (.inr (by rw [kind];rfl)) read
+    cases done
+    obtain ⟨uniq,clean⟩ := Bool.and_eq_true_iff.mp guard
+    exact preserved fun a => a.unpack (source_slot read) (by simp) (of_decide_eq_true uniq) (by omega)
+      (fun i hit => ⟨within seen (List.all_eq_true.mp clean i hit),omitted a (seen.slot i) (List.all_eq_true.mp clean i hit)⟩)
+  case caseOf src tag ids borrowed =>
+    cases borrowed <;> try contradiction
+    simp only [aggregate] at known
+    split at known <;> try contradiction
+    rename_i tags kind
+    cases member : tags[tag]? <;> simp only [member,bind,Option.bind] at known
+    · contradiction
+    split at known <;> try contradiction
+    obtain ⟨_,read,done⟩ := Result.bind_ok raw
+    obtain ⟨_,held,rest⟩ := Result.bind_ok read
+    cases seen.value (shape := .choice tags) (.inr (by rw [kind];rfl)) held with
+    | choice alt body =>
+      cases rest
+      dsimp only at done
+      split at done <;> cases done
+      · exact unchanged _ _
+      rename_i same
+      have eq : _ = tag := beq_iff_eq.mp (by simpa using same)
+      rw [eq,member] at alt
+      cases alt
+      cases body
+      obtain ⟨uniq,clean⟩ := Bool.and_eq_true_iff.mp guard
+      exact preserved fun a => a.unpack (source_slot held) (by simp) (of_decide_eq_true uniq) (by omega)
+        (fun i hit => ⟨within seen (List.all_eq_true.mp clean i hit),omitted a (seen.slot i) (List.all_eq_true.mp clean i hit)⟩)
+
+private theorem return_octets (seen : Matches rs args row s)
+    (raw : runOp policy s m op = .ok out) (known : octets row op = some edges) :
+    Step s m out := by
+  cases op <;> try contradiction
+  case returnOctets loan src edit =>
+    simp only [octets] at known
+    split at known <;> try contradiction
+    rename_i will
+    obtain ⟨⟨v,mem⟩,read,done⟩ := Result.bind_ok raw
+    cases done
+    obtain ⟨view,_,more⟩ := Result.bind_ok read
+    obtain ⟨value,held,more⟩ := Result.bind_ok more
+    have encoded (a : Asset) (bytes : ByteArray) : weight a.value (bytes.data.map Value.octet).toList = 0 := by
+      apply weight.zero
+      intro x hit
+      obtain ⟨_,_,rfl⟩ := Array.mem_map.mp (Array.mem_toList.mp hit)
+      simp
+    cases edit
+    · simp only [Bool.not_false,↓reduceIte,pure_bind] at more
+      split at more
+      all_goals
+        first | obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok more; cases done | cases more
+        refine ⟨Nat.le_refl _,fun a => ?_⟩
+        simp only [a.replace (s := s) (i := src) (v := some v) (by rw [source_slot held])]
+        cases a <;> rfl
+    · have typed : row[src]! = .data (.buffer .octet) := by simpa using will
+      cases seen.value (shape := .buffer .octet) (.inr (by rw [typed]; rfl)) held with
+      | @buffer xs _ cap items =>
+        have plain (a : Asset) : weight a.value xs.toList = 0 := by
+          apply weight.zero
+          intro x hit
+          cases items x (Array.mem_toList.mp hit) <;> simp
+        simp only [Bool.not_true,Bool.false_eq_true,↓reduceIte,pure_bind] at more
+        split at more
+        all_goals
+          first | obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok more; cases done | cases more
+          refine ⟨Nat.le_refl _,fun a => ?_⟩
+          have update : a.frame (s.set! src (some (.buffer cap (m.regions[view.region]!.data.map Value.octet)))) = a.frame s := by
+            apply a.replace
+            simp only [source_slot held,Asset.some,Asset.buffer,plain,encoded]
+          simp only [update]
+          cases a <;> rfl
+
+/-- The certificate reader screens destinations and aliases. The proof
+    accounts for every asset against the actual interpreter transition. -/
+theorem primitive_balance (seen : Matches rs args row s) (guard : safeOp rs row op)
+    (funds : Asset.capacity.frame s ≤ m.held) (raw : runOp policy s m op = .ok out)
+    (known : primitive rs d row op = some edges) : Step s m out := by
+  rcases chose known with h | h
+  · exact simple_balance seen guard funds raw h
+  rcases chose h with h | h
+  · exact projections seen guard raw h
+  rcases chose h with h | h
+  · exact products seen guard raw h
+  rcases chose h with h | h
+  · exact storage_balance seen guard raw h
+  rcases chose h with h | h
+  · exact sparse_balance seen guard raw h
+  rcases chose h with h | h
+  · exact return_octets seen raw h
+  cases op <;> try contradiction
+  exact reserve_balance raw
+
+end Vive.Core.Reference.Ownership

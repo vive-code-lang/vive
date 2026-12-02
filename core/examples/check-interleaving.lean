@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
 import Vive.Core.Reference.Interleaving.Projected
+import Vive.Core.Reference.Interleaving.Closed
 
 open Vive.Core Vive.Core.Reference
 
@@ -49,9 +50,15 @@ private def run (p : Checked) (name : String) (args : Slots) (memory : Memory)
 
 private def word (x : UInt64) : Option Value := some (.word x)
 
+private def hosted (p : Checked) (name : String) : Result Unit :=
+  match Interleaving.Hosted.certify {records := p.records,procs := p.procs.map (·.decl)} p name with
+  | .error e => .error (reprStr e)
+  | .ok _ => .ok ()
+
 private def recursive : Result Unit := do
   let p ← Vive.Compiler.fromSource (include_str "recursive-workers.vive")
   whole p "write_pair"
+  hosted p "write_pair"
   -- Feed the independent reader a stale body whose middle call lost
   -- permission to edit. Recursion must not restore the original grant.
   let readonly := {p with procs := p.procs.map fun q =>
@@ -61,7 +68,7 @@ private def recursive : Result Unit := do
   let .error deny := Interleaving.Execution.certify readonly "write_pair"
     | throw "a nested reader reacquired a write grant"
   unless deny.procedure == "write_depth" && deny.pc.isSome do throw "missing recursive write site"
-  let m : Memory := {regions := #[⟨#[1,2,3,4]⟩]}
+  let m : Memory := {owners := 2,held := 2,regions := #[⟨#[1,2,3,4]⟩]}
   let view := fun start len => some (Value.byteView ⟨0,start,len⟩)
   for schedule in [some 0,some 1,none] do
     for (l,r,on,want) in [(2,2,true,3),(2,1,true,1),(1,2,true,2),(1,1,true,0),(2,2,false,4)] do
@@ -73,6 +80,20 @@ private def recursive : Result Unit := do
         (if on && r == 2 then #[0x33,0x44] else #[3,4])
       unless (← readArg slots (.reg 6)) == want.toUInt64 && a == #[0x1122] && b == #[0x3344] && after.regions[0]!.data == bytes do
         throw "recursive join changed an owner, sibling bytes or exit"
+  -- Decline only the left worker's recursive launch, after the pair
+  -- was admitted. The sibling must finish and publish its write.
+  let q ← p.procedure "write_pair"
+  let args := #[view 0 2,view 2 2,word 2,word 1,some (.owner 0 #[0x1122]),some (.owner 1 #[0x3344]),none]
+  let grants := Vive.Runtime.Service.Grants.ofEntry q.decl.capabilities.entry.model
+  let (banks,start) := Scheduler.privateBanks {protocols := grants.shared,memory := m}
+    (Vive.System.initial args.size).toArray q.decl.locals.length
+  let admit := fun (_ : Nat) (a : Scheduler.Activation) =>
+    a.frame.proc.decl.name != "write_depth" || (readArg a.frame.slots (.reg 1)).toOption != some 1
+  let (.returned (.returned true slots) ..,world,_) ← Interleaving.Hosted.run Interleaving.Hosted.closed p {} {}
+    (Interleaving.Execution.start q args banks) (start,()) (List.range 64) admit | throw "nested refusal lost its parent"
+  let some (.owner 0 _) := slots[4]! | throw "nested refusal lost its owner"
+  unless (← readArg slots (.reg 6)) == 2 && world.memory.regions[0]!.data == #[1,2,0x33,0x44] do
+    throw "nested refusal disturbed its sibling"
 
 private def exercise : Result Unit := do
   recursive
@@ -91,6 +112,7 @@ private def exercise : Result Unit := do
   let paint ← Vive.Compiler.fromSource (include_str "../bench/concurrency/joined-bytes/fill.vive")
   site paint "paint_halves"
   whole paint "read_shared"
+  hosted paint "paint_split"
   let some _ := Interleaving.Projected.certify? paint "paint_split"
     | throw "missing projected worker certificate"
   let readers ← Vive.Compiler.fromSource (include_str "../bench/owned-octets/joined-slice.vive")

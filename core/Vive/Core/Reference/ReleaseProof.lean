@@ -21,21 +21,21 @@ private theorem apply_followedBy (a b : Inventory) (m : Memory) :
     (a.followedBy b).apply m = b.apply (a.apply m) := by
   simp [Inventory.followedBy, Inventory.apply, Array.append_assoc, Nat.sub_sub]
 
-private def children : Value → List Value
+def children : Value → List Value
   | .record fields => fields
   | .buffer _ live => live.toList
   | .compact _ cursor => cursor.contents
   | .indexed _ cells => cells.toList.filterMap id
   | _ => []
 
-private def localInventory : Value → Inventory
+def localInventory : Value → Inventory
   | .owner id words => ⟨[id], [], words.size⟩
   | .opaque family token => ⟨[], [(family, token)], 0⟩
   | .buffer cap _ | .compact cap _ => ⟨[], [], cap⟩
   | .indexed _ cells => ⟨[], [], cells.size⟩
   | _ => {}
 
-private def collect (entries : List (Value × Inventory)) (own : Inventory) :=
+def collect (entries : List (Value × Inventory)) (own : Inventory) :=
   entries.foldr (fun e tail => tail.followedBy e.2) own
 
 /-- Each owning child contributes once, in reverse field or index order.

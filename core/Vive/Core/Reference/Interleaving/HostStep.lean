@@ -6,7 +6,7 @@ open Scheduler (Activation Task World)
 open FrameOccupancy
 
 private theorem allocation {d : Proc} (seen : Scheduler.allocation? d ins = some (i,n,issue)) :
-    ∃ op y, ins = .step op y n ∧ Provider.allocation op = true := by
+    ∃ op y, ins = .step op y n ∧ Provider.canRefuse op = true := by
   unfold Scheduler.allocation? at seen
   split at seen <;> try contradiction
   all_goals try split at seen
@@ -34,7 +34,7 @@ private theorem machine (past : Current p policy q args frame stack)
 private theorem ordinary_step {a : Activation} (input : Began source p names q args)
     (before : Current p policy q args a.frame a.stack) (site : a.frame.proc.code[a.frame.pc]? = some op)
     (ordinary : ordinary op = true) (ran : Scheduler.active p cfg policy a w = .ok (after,v)) :
-    Forest source p names policy q args after := by
+    Forest source p names policy q args after ∧ Action p policy w.memory (.active a) after v.memory := by
   unfold Scheduler.active at ran
   dsimp only at ran
   rw [hit site] at ran
@@ -49,7 +49,7 @@ private theorem ordinary_step {a : Activation} (input : Began source p names q a
     split at ran
     · cases ran
       obtain ⟨_,stack,history⟩ := before
-      exact .active input ⟨_,stack,.denied history site eligible⟩
+      exact ⟨.active input ⟨_,stack,.denied history site eligible⟩,.same rfl⟩
   all_goals
     obtain ⟨_,_,ran⟩ := Result.bind_ok ran
     obtain ⟨next,step,observe⟩ := Result.bind_ok ran
@@ -57,22 +57,22 @@ private theorem ordinary_step {a : Activation} (input : Began source p names q a
     cases next with
     | stop stop mem =>
       cases observe
-      cases stop <;> first | contradiction | exact .done input valid
+      cases stop <;> first | contradiction | exact ⟨.done input valid,.stop step⟩
     | next f stack mem =>
       simp only [bind,Except.bind,pure,Except.pure] at observe
-      repeat' first | cases observe; exact .active input valid | split at observe <;> try contradiction
+      repeat' first | cases observe; exact ⟨.active input valid,.advance step⟩ | split at observe <;> try contradiction
 
 private theorem fork_step {a : Activation} (input : Began source p names q args) (safe : Control p names)
     (before : Current p policy q args a.frame a.stack)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step .joinStart yes no))
     (conditional : a.frame.proc.decl.body[a.frame.pc]!.totalFork = false)
-    (ran : Scheduler.active p cfg policy a w = .ok (after,v)) : Forest source p names policy q args after := by
+    (ran : Scheduler.active p cfg policy a w = .ok (after,v)) : Forest source p names policy q args after ∧ Action p policy w.memory (.active a) after v.memory := by
   cases allowed : policy.admitParallel
   · simp [Scheduler.active,hit site,conditional,allowed,pure,Except.pure] at ran
-    obtain ⟨rfl,_⟩ := ran
+    obtain ⟨rfl,rfl⟩ := ran
     obtain ⟨start,parents,path⟩ := before
     have denied := Provider.History.op path site (m := {}) (out := ⟨policy.admitParallel,a.frame.slots,{}⟩) rfl
-    exact .active input ⟨start,parents,by simpa only [allowed,Bool.false_eq_true,if_false] using denied⟩
+    exact ⟨.active input ⟨start,parents,by simpa only [allowed,Bool.false_eq_true,if_false] using denied⟩,.same rfl⟩
   · simp only [Scheduler.active,hit site,conditional,allowed,Bool.not_true,Bool.false_and,Bool.false_eq_true,if_false] at ran
     obtain ⟨_,_,ran⟩ := Result.bind_ok ran
     obtain ⟨fork,ok,more⟩ := Result.bind_ok ran
@@ -84,7 +84,8 @@ private theorem fork_step {a : Activation} (input : Began source p names q args)
     obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok more
     cases done
     obtain ⟨l,r⟩ := input.dispatch safe before ok foundL foundR
-    exact .joining input before ok allowed foundL foundR (.active l ⟨_,.root,.entry⟩) (.active r ⟨_,.root,.entry⟩)
+    exact ⟨.joining input before ok allowed foundL foundR (.active l ⟨_,.root,.entry⟩) (.active r ⟨_,.root,.entry⟩),
+      .launch ok foundL foundR⟩
 
 private def request {a : Activation} (input : Began source p names q args) (safe : Control p names)
     (before : Current p policy q args a.frame a.stack)
@@ -107,7 +108,8 @@ theorem Activity.progress (acted : Activity driver p cfg policy a w host next v 
   obtain ⟨body,inside⟩ := input.current safe before
   cases acted with
   | ordinary ran =>
-    refine ⟨?_,.ordinary (tick := 0) ran⟩
+    have move : Scheduler.step p cfg policy 0 w (.active a) = .ok (next,v) := ran
+    apply And.imp_right (Event.ordinary (policy := policy) (admit := policy.admitParallel) move)
     have here := getElem?_pos a.frame.proc.code a.frame.pc inside
     rcases (body.instruction here).2.2 with plain|⟨_,_,gate,total⟩
     · exact ordinary_step input before here plain ran

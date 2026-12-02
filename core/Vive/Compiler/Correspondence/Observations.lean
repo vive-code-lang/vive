@@ -9,14 +9,14 @@ open Core Reference
     with its outcome, including a failed window preflight. -/
 inductive Event where
   | primitive (before : Memory) (out : Reference.Effect)
-  | denied (allocation : Op)
+  | denied (request : Op)
   | declined (call : Op)
   | returned (call : Op) (ok : Bool) (returned : Slots)
 
 inductive Performs (graph : Checked) (policy : RunPolicy) (s : Slots) : Op → Event → Bool → Slots → Prop where
   | primitive (result : runOp policy s m op = .ok out) :
       Performs graph policy s op (.primitive m out) out.ok out.slots
-  | denied (eligible : Provider.allocation op = true) : Performs graph policy s op (.denied op) false s
+  | denied (eligible : Provider.canRefuse op = true) : Performs graph policy s op (.denied op) false s
   | declined : Performs graph policy s (.call n ts args (first::ws)) (.declined (.call n ts args (first::ws))) false s
   | returned (allowed : ok = false → Alignment.refusal graph graph (.call n ts args ws) = true) :
       Performs graph policy s (.call n ts args ws) (.returned (.call n ts args ws) ok out)
@@ -35,7 +35,11 @@ theorem Performs.enabled (ran : Performs g policy s op sample ok t) (failed : ok
     Alignment.refusal g g op = true := by
   cases ran with
   | primitive raw => exact Alignment.refused raw failed
-  | denied eligible => unfold Provider.allocation at eligible; split at eligible <;> first | contradiction | rfl
+  | denied eligible =>
+    rcases Homes.denial eligible with allocation | rfl
+    · unfold Provider.allocation at allocation
+      split at allocation <;> first | contradiction | rfl
+    · rfl
   | declined => rfl
   | returned supplied => exact supplied failed
 

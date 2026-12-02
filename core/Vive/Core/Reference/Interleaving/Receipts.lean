@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.HostState
+import Vive.Core.Reference.FrameOccupancy.Inventory
 
 namespace Vive.Core.Reference.Interleaving.Hosted
 open Scheduler (Activation Task World)
@@ -53,11 +54,29 @@ theorem Receipt.exchange {j : Nat} {r : Request p a} (handled : Receipt driver r
   exact handled.contract.transport r.checked formal ty present r.prepared actual routed.1
     (r.bounds _ (List.mem_of_getElem? actual)) routed.2
 
+/-- Evidence for the instruction selected inside an ordinary scheduler
+    step. Allocation refusal leaves slot contents and memory intact. -/
+inductive Action (p : Checked) (policy : RunPolicy) (m : Memory) : Task → Task → Memory → Prop
+  | same (equal : contents t = contents next) : Action p policy m t next m
+  | advance (ran : Machine.advance p policy a.frame a.stack m = .ok (.next b.frame b.stack n)) :
+      Action p policy m (.active a) (.active b) n
+  | stop (ran : Machine.advance p policy a.frame a.stack m = .ok (.stop (.returned ok slots) n)) :
+      Action p policy m (.active a) (.returned (.returned ok slots) held banks) n
+  | launch (site : Parallel.site a.frame.proc a.frame.pc = .ok fork)
+      (left : Machine.findProc p fork.left.name = .ok lp) (right : Machine.findProc p fork.right.name = .ok rp) :
+      Action p policy m (.active a) (.joining (suspend a fork) fork cut
+        (.active {frame := Machine.frame lp (gather a.frame.slots fork.left),held := lh,banks := lb})
+        (.active {frame := Machine.frame rp (gather a.frame.slots fork.right),held := rh,banks := rb})) m
+  | joined (frame : b.frame.slots = restoreArgs (restoreArgs a.frame.slots fork.left.slots xs) fork.right.slots ys)
+      (stack : b.stack = a.stack) :
+      Action p policy m (.joining a fork cut (.returned (.returned l xs) lh lb) (.returned (.returned r ys) rh rb)) (.active b) m
+
 /-- Observations are nested at the selected worker's actual position.
     Waiting leaves every frame and the shared Reference world intact. -/
 inductive Event (driver : Driver σ) (p : Checked) (cfg : Runtime.Service.RunOptions) (policy : RunPolicy) :
     Task → World → σ → Task → World → σ → Prop
-  | ordinary (step : Scheduler.step p cfg policy tick w t = .ok (next,v)) :
+  | ordinary (step : Scheduler.step p cfg {policy with admitParallel := admit} tick w t = .ok (next,v))
+      (action : Action p policy w.memory t next v.memory) :
       Event driver p cfg policy t w host next v host
   | wait (r : Request p a) (waiting : driver r.callee.decl r.actual w.memory host = .ok (none,after)) :
       Event driver p cfg policy (.active a) w host (.active a) w after
@@ -92,5 +111,13 @@ theorem Trace.reachable (trace : Trace driver p cfg policy t w host u v next)
   induction trace with
   | empty => exact start
   | step first _ ih => exact ih (first.reachable law start)
+
+/-- At a transfer the external bank must debit what the worker
+    receives and credit what it gives up. Waiting has no custody effect. -/
+structure Accounted (driver : Driver σ) (p : Checked) (bond : σ → Ownership.Asset → Nat) : Prop where
+  wait : ∀ a (r : Request p a) m host after, driver r.callee.decl r.actual m host = .ok (none,after) →
+    bond host = bond after
+  call : ∀ a (r : Request p a) m host out after, Receipt driver r m host out after →
+    ∀ asset, bond host asset + asset.frame r.actual = bond after asset + asset.frame out.slots
 
 end Vive.Core.Reference.Interleaving.Hosted

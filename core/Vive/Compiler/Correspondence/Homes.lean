@@ -115,9 +115,16 @@ def known (q : CheckedProc) : Nat → Facts :=
   let result := infer q
   fun pc => (result.bind fun table => table[pc]?.join).getD []
 
+theorem denial (eligible : Provider.canRefuse op = true) :
+    Provider.allocation op = true ∨ op = .joinStart := by
+  rcases Bool.or_eq_true_iff.mp eligible with requested | joined
+  · exact .inl requested
+  · right
+    split at joined <;> first | rfl | contradiction
+
 inductive Edge (q : CheckedProc) (policy : RunPolicy) : Nat → Slots → Nat → Slots → Prop where
   | raw (edge : RawStep q policy pc s j t) : Edge q policy pc s j t
-  | denied (hit : q.code[pc]? = some (.step op y n)) (eligible : Provider.allocation op = true) :
+  | denied (hit : q.code[pc]? = some (.step op y n)) (eligible : Provider.canRefuse op = true) :
       Edge q policy pc s n s
 
 private theorem visitStep (valid : Valid q facts s) (step : Edge q policy pc s j t) :
@@ -127,8 +134,10 @@ private theorem visitStep (valid : Valid q facts s) (step : Edge q policy pc s j
   | denied hit eligible =>
     rename_i op y
     have same : update q.decl.slots.length op facts = keep op facts := by
-      unfold Provider.allocation at eligible
-      split at eligible <;> first | contradiction | rfl
+      rcases denial eligible with allocation | rfl
+      · unfold Provider.allocation at allocation
+        split at allocation <;> first | contradiction | rfl
+      · rfl
     exact ⟨keep op facts,by simp [transfer,hit,same],valid.1,kept valid.2 (fun _ _ => rfl)⟩
 
 theorem established (arity : start.size = q.decl.slots.length)
@@ -275,8 +284,10 @@ theorem same_effect (h : matchesOp facts a b = true) (holds : Holds facts s)
 theorem call_eq (h : matchesOp facts a (.call n ts args ws) = true) : a = .call n ts args ws := by
   simpa [matchesOp,matchesWord,matchesStorage] using h
 
-theorem same_request (h : matchesOp facts a b = true) (eligible : Provider.allocation b = true) : a = b := by
-  unfold Provider.allocation at eligible
-  split at eligible <;> first | contradiction | simpa [matchesOp,matchesWord,matchesStorage] using h
+theorem same_request (h : matchesOp facts a b = true) (eligible : Provider.canRefuse b = true) : a = b := by
+  rcases denial eligible with allocation | rfl
+  · unfold Provider.allocation at allocation
+    split at allocation <;> first | contradiction | simpa [matchesOp,matchesWord,matchesStorage] using h
+  · simpa [matchesOp,matchesWord,matchesStorage] using h
 
 end Vive.Compiler.Correspondence.Frame.Homes

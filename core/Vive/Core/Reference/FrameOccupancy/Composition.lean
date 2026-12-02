@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.FrameOccupancy.Operations
+import Vive.Core.Reference.FrameOccupancy.Guard
+import Vive.Core.Reference.FrameOccupancy.Moving
 import Vive.Core.Reference.Provider.Execution
 import Vive.Core.Reference.ParallelReturn
 import Vive.Analysis.Reachable
@@ -218,9 +220,13 @@ def result (records : List Record) (d : Proc) (ok : Bool) (i : Nat) (arg : Slot)
   if d.liveOnExit ok arg then occupied records arg i (arg.exactRoot?.bind fun name => (slotIndex d name).toOption)
   else .vacant
 
+private def localOutput (records : List Record) (s : Slot) : Fact :=
+  let optional := Fact.possible (layout records s.ty)
+  if (s.canForget || s.byteSource.isSome) && Ownership.disposable records optional then optional else .vacant
+
 def outputs (records : List Record) (d : Proc) (ok : Bool) : Facts :=
   Array.ofFn (fun i : Fin d.args.length => result records d ok i d.args[i]) ++
-    d.locals.toArray.map (fun s => if s.canForget || s.byteSource.isSome then .unknown else .vacant)
+    d.locals.toArray.map (localOutput records)
 
 def Outputs (records : List Record) (d : Proc) (args : Slots) (ok : Bool) (slots : Slots) :=
   Matches records args (outputs records d ok) slots
@@ -266,6 +272,20 @@ theorem Outputs.stored {i : Nat} (done : Outputs records d args ok slots) (found
   simp only [result,retained,if_true] at seen
   exact Fact.shaped seen (.inr (occupied_kind a i _))
 
+/-- No owning occurrence can be left in a returned local. -/
+theorem Outputs.free (done : Outputs records d args ok slots) (a : Ownership.Asset)
+    (past : d.args.length ≤ i) : a.slot slots[i]! = 0 := by
+  by_cases inside : i < slots.size
+  · apply Ownership.omitted a (done.slot i)
+    have here : i < (outputs records d ok).size := by rw [done.size]; exact inside
+    rw [getElem!_pos _ i here]
+    simp only [outputs,Array.getElem_append,Array.size_ofFn,dif_neg (Nat.not_lt_of_le past),Array.getElem_map]
+    simp only [localOutput]
+    split
+    · rename_i valid; exact (Bool.and_eq_true_iff.mp valid).2
+    · rfl
+  · rw [getElem!_neg slots i inside]; rfl
+
 theorem Outputs.returned (done : Outputs records d args ok slots) : Returned d args ok slots := by
   constructor
   · simpa [outputs,Proc.slots] using done.size.symm
@@ -277,7 +297,7 @@ theorem Outputs.returned (done : Outputs records d args ok slots) : Returned d a
     obtain ⟨inside,eq⟩ := List.getElem?_eq_some_iff.mp found
     have seen := done.slot (d.args.length + j)
     rw [getElem!_pos (outputs records d ok) _ (by simp [outputs,inside])] at seen
-    simpa [outputs,Nat.add_sub_cancel_left,eq,ordinary,literal,Fact.Holds,CallInventory.value_eq_join] using seen
+    simpa [outputs,localOutput,Nat.add_sub_cancel_left,eq,ordinary,literal,Fact.Holds,CallInventory.value_eq_join] using seen
   · intro i a t found refType noRoot live retained
     have seen := done.formal found
     simp only [result,occupied,refType,Slot.exactRoot?,noRoot,Option.bind_none,live,retained,if_true] at seen
@@ -309,6 +329,12 @@ private def Windowed (records : List Record) (d : Proc) (ws : List CallWindow) (
 private instance (records d ws actuals) : Decidable (Windowed records d ws actuals) := by
   unfold Windowed; infer_instance
 
+private def Aliases (rs : List Record) (d : Proc) (row : Facts) (ids : List Nat) : Prop :=
+  ids.zipIdx.Pairwise fun p q =>
+    p.1 ≠ q.1 ∨ Ownership.disposable rs row[p.1]! ∧ ∀ ok : Bool, Ownership.disposable rs (outputs rs d ok)[p.2]!
+
+private instance (rs d row ids) : Decidable (Aliases rs d row ids) := by unfold Aliases; infer_instance
+
 private inductive Step (program : Checked) (names : List String) (d : Proc) (a yes no : Facts) : Op → Prop where
   | op (computed : primitive program.records d a op = some edges) (success : Refines edges.yes yes)
       (refusal : ∀ b ∈ edges.no, Refines b no) : Step program names d a yes no op
@@ -316,6 +342,7 @@ private inductive Step (program : Checked) (names : List String) (d : Proc) (a y
       (inputs : Fits program.records callee.decl (gather a xs))
       (preflight : ws.isEmpty = false → Refines a no)
       (windows : Windowed program.records callee.decl ws (gather a xs))
+      (aliases : Aliases program.records callee.decl a xs)
       (restore : ∀ ok : Bool, (.ret ok ∈ callee.code ∨ callee.decl.nativeLeaf.isSome) →
         Refines (resume a xs (outputs program.records callee.decl ok)) (if ok then yes else no)) :
       Step program names d a yes no (.call name tys xs ws)
@@ -353,7 +380,8 @@ private structure Body (source : Program) (program : Checked) (names : List Stri
   site : ∀ pc instr, proc.code[pc]? = some instr →
     (state rows pc).size = (state rows 0).size →
     At program names proc.decl (factsAt program.records proc.decl rows) pc instr ∧
-      dispatchable program names proc (factsAt program.records proc.decl rows pc) pc instr
+      dispatchable program names proc (factsAt program.records proc.decl rows pc) pc instr ∧
+      Ownership.safeAt program.records proc.decl (factsAt program.records proc.decl rows pc) instr
 
 theorem frame_size (path : Provider.History p policy supplied proc start pc s) : s.size = start.size := by
   induction path with
@@ -402,10 +430,10 @@ private theorem Certificate.body (cert : Certificate source program entryName ho
   · simp only [Supplied,resolved,Option.any_some,Bool.and_eq_true] at leaf
     rcases ordinary with h | h | h | h <;> simp_all
 
-private theorem allocation_denied (eligible : Provider.allocation op)
+private theorem denied_edge (eligible : Provider.canRefuse op)
     (computed : primitive rs d a op = some edges) : edges.no = some a := by
   cases op <;> try contradiction
-  case alloc => cases computed; rfl
+  case alloc | joinStart => cases computed; rfl
   case reserve =>
     simp only [primitive,simple,projection,aggregate,storage,sparse,octets,growth] at computed
     split at computed <;> cases computed <;> rfl
@@ -436,17 +464,17 @@ private theorem walk (cert : Certificate source program root hosted)
     cases body.lookup entered prior before site with
     | call => cases eligible
     | op computed _ refusal =>
-      exact before.weaken (refusal _ (allocation_denied eligible computed))
+      exact before.weaken (refusal _ (denied_edge eligible computed))
   | windowRefused prior site _ ih =>
     have before := ih body entered
     cases body.lookup entered prior before site with
     | op computed => cases computed
-    | call _ _ _ preflight _ _ => exact before.weaken (preflight rfl)
+    | call _ _ _ preflight _ _ _ => exact before.weaken (preflight rfl)
   | @call _ _ _ _ _ _ _ _ _ _ _ _ target ret _ _ prior site prepared found call exit ih inner =>
     have before := ih body entered
     cases body.lookup entered prior before site with
     | op computed => cases computed
-    | call covered resolved fits _ windows restore =>
+    | call covered resolved fits _ windows _ restore =>
       rw [Checked.findProc?_eq,found] at resolved
       cases resolved
       obtain ⟨children,rfl,order,parents⟩ := prepare_views prepared
@@ -467,7 +495,7 @@ private theorem walk (cert : Certificate source program root hosted)
     have before := ih body entered
     cases body.lookup entered prior before site with
     | op computed => cases computed
-    | call _ resolved fits _ windows restore =>
+    | call _ resolved fits _ windows _ restore =>
       rw [Checked.findProc?_eq,found] at resolved
       cases resolved
       obtain ⟨children,rfl,order,parents⟩ := prepare_views prepared
@@ -500,7 +528,7 @@ private theorem savedEntry (cert : Certificate source program name)
     have seen := walk cert (Provider.History.lift prior) body entry
     cases body.lookup entry (Provider.History.lift prior) seen site with
     | op computed => cases computed
-    | call covered resolved fits _ windows _ =>
+    | call covered resolved fits _ windows aliases _ =>
       rw [Checked.findProc?_eq,found] at resolved
       cases resolved
       obtain ⟨children,rfl,order,_⟩ := prepare_views prepared
@@ -532,7 +560,7 @@ private theorem suppliedEntry (cert : Certificate source program name hosted)
     have seen := walk cert prior body entry
     cases body.lookup entry prior seen site with
     | op computed => cases computed
-    | call covered resolved fits _ windows _ =>
+    | call covered resolved fits _ windows aliases _ =>
       rw [Checked.findProc?_eq,found] at resolved
       cases resolved
       obtain ⟨children,rfl,order,_⟩ := prepare_views prepared
@@ -550,6 +578,19 @@ theorem suppliedCurrent (cert : Certificate source program name hosted)
   obtain ⟨_,_,body,start⟩ := suppliedEntry cert resolved inputs saved
   have seen := walk cert path body start
   exact ⟨_,body.flow,seen.realizes,_,seen⟩
+
+theorem Certificate.transfers {root : CheckedProc} (cert : Certificate source program name hosted)
+    (resolved : program.findProc? name = some root) (inputs : Inputs program.records root.decl args)
+    (current : Provider.Current program policy (Supply program.records) root (entrySlots root args) frame stack)
+    (site : frame.proc.code[frame.pc]? = some instr) :
+    ∃ rows values, Check.flowStates source frame.proc.decl frame.proc.code program.withoutErr = .ok rows ∧
+      Matches program.records values (factsAt program.records frame.proc.decl rows frame.pc) frame.slots ∧
+      Ownership.safeAt program.records frame.proc.decl (factsAt program.records frame.proc.decl rows frame.pc) instr := by
+  obtain ⟨_,saved,path⟩ := current
+  obtain ⟨_,_,body,entry⟩ := suppliedEntry cert resolved inputs saved
+  have seen := walk cert path body entry
+  exact ⟨_,_,body.flow,seen,(body.site _ _ site (seen.realizes.size_eq.trans
+    ((frame_size path).trans entry.realizes.size_eq.symm))).2.2⟩
 
 /-- Recover the specific primitive transfer checked at the current PC. -/
 theorem Certificate.operation {root : CheckedProc} (cert : Certificate source program name hosted)
@@ -577,23 +618,99 @@ theorem Certificate.unpacks {root : CheckedProc} (cert : Certificate source prog
   obtain ⟨_,_,_,_,_,seen,computed⟩ := cert.operation resolved inputs current site (by simp)
   exact Nat.le_of_eq (unpack_size seen computed held)
 
+end Vive.Core.Reference.FrameOccupancy.Composition
+
+namespace Vive.Core.Reference.Ownership
+open FrameOccupancy.Composition
+
+/-- Count nested owners once as a frame is suspended and restored. -/
+structure Capture (rs : List Record) (d : Proc) (s : Slots) (xs : List Nat)
+    (actual : Slots) (parents : List (Nat × ByteView)) : Prop where
+  typed : Inputs rs d actual
+  entered : ∀ a : Asset, a.frame actual + a.frame (moveArgs s xs) = a.frame s
+  returned : ∀ (a : Asset) {ok : Bool} {slots : Slots}, Outputs rs d actual ok slots →
+    a.frame (restoreArgs (moveArgs s xs) xs (restoreParents parents slots)) = a.frame (moveArgs s xs) + a.frame slots
+
+end Vive.Core.Reference.Ownership
+
+namespace Vive.Core.Reference.FrameOccupancy.Composition
+open Check
+
+theorem Certificate.called {root : CheckedProc} (cert : Certificate source program entryName hosted)
+    (resolved : program.findProc? entryName = some root) (inputs : Inputs program.records root.decl args)
+    (current : Provider.Current program policy (Supply program.records) root (entrySlots root args) f stack)
+    (site : f.proc.code[f.pc]? = some (.step (.call name types xs ws) yes no))
+    (found : Machine.findProc program name = .ok child)
+    (prepared : prepareCall f.slots xs ws = .ok (some (actual,parents))) :
+    Ownership.Capture program.records child.decl f.slots xs actual parents := by
+  obtain ⟨_,saved,path⟩ := current
+  obtain ⟨_,_,body,entry⟩ := suppliedEntry cert resolved inputs saved
+  have seen := walk cert path body entry
+  cases body.lookup entry path seen site with
+  | op computed => cases computed
+  | call _ resolved fits _ windows aliases _ =>
+    rw [Checked.findProc?_eq,Provider.resolved found] at resolved
+    cases resolved
+    have guard := (body.site _ _ site (seen.realizes.size_eq.trans
+      ((frame_size path).trans entry.realizes.size_eq.symm))).2.2
+    have inside : ∀ i ∈ xs, i < f.slots.size := by
+      simpa [Ownership.safeAt,Ownership.safeOp,seen.size,List.all_eq_true] using guard
+    have arity := prepare_size prepared
+    obtain ⟨children,rfl,order,kept⟩ := prepare_views prepared
+    have input := seen.gathered xs
+    have typed := (input.views children (fun i hit => (windows i (order ▸ hit)).1)).inputs fits
+    refine ⟨typed,fun a => ?_,fun a ok slots done => ?_⟩
+    · have before := a.views (gather f.slots xs) children (fun i hit =>
+        Ownership.omitted a (input.slot i) (by rw [(windows i (order ▸ hit)).1];rfl))
+      change a.frame (restoreParents children (gather f.slots xs)) + _ = _
+      rw [before.1,gather,Ownership.Asset.gathered,Nat.add_comm]
+      apply a.moveShared f.slots _ inside
+      have aliasFree : (xs.zipIdx.map Prod.fst).Pairwise (fun i j => i ≠ j ∨ a.slot f.slots[i]! = 0) := by
+        apply List.pairwise_map.mpr
+        apply List.Pairwise.imp _ aliases
+        intro p q h
+        exact h.imp_right (fun good => Ownership.omitted a (seen.slot p.1) good.1)
+      simpa using aliasFree
+    · have restored := a.views slots parents (fun i hit =>
+        Ownership.omitted a (done.slot i) (by rw [(windows i (List.mem_reverse.mp (kept ▸ hit))).2 ok]; rfl))
+      have distinct : xs.zipIdx.Pairwise (fun p q => p.1 ≠ q.1 ∨ a.slot (restoreParents parents slots)[p.2]! = 0) := by
+        apply List.Pairwise.imp _ aliases
+        intro p q h
+        exact h.imp_right (fun good => (restored.2 _).trans (Ownership.omitted a (done.slot p.2) (good.2 ok)))
+      rw [a.restoreShared f.slots xs _ distinct inside (fun i past => by
+        rw [restored.2 i]
+        exact done.free a (by rw [← typed.arity,gather,arity]; exact past)),restored.1]
+
 theorem Certificate.prepare {root : CheckedProc} (cert : Certificate source program entryName hosted)
     (resolved : program.findProc? entryName = some root) (inputs : Inputs program.records root.decl args)
     (current : Provider.Current program policy (Supply program.records) root (entrySlots root args) f stack)
     (site : f.proc.code[f.pc]? = some (.step (.call name types xs ws) yes no))
     (found : Machine.findProc program name = .ok child)
     (prepared : prepareCall f.slots xs ws = .ok (some (actual,parents))) :
-    Inputs program.records child.decl actual := by
+    Inputs program.records child.decl actual :=
+  (cert.called resolved inputs current site found prepared).typed
+
+private def Certificate.restrictRoot (cert : Certificate source program name hosted)
+    (member : target ∈ cert.names) (found : program.findProc? target = some child)
+    (ordinary : child.decl.nativeLeaf.isSome = false) : Certificate source program target hosted := by
+  refine ⟨cert.names,member,fun n hit => ?_⟩
+  rcases cert.bodies n hit with localBody | ⟨enabled,_,leaf⟩
+  · exact .inl localBody
+  · refine .inr ⟨enabled,?_,leaf⟩
+    rintro rfl
+    simp_all [Supplied]
+
+theorem Certificate.forChild {root : CheckedProc} (cert : Certificate source program entryName hosted)
+    (resolved : program.findProc? entryName = some root) (inputs : Inputs program.records root.decl args)
+    (current : Provider.Current program policy (Supply program.records) root (entrySlots root args) f stack)
+    (site : f.proc.code[f.pc]? = some (.step (.call name types xs ws) yes no))
+    (found : program.findProc? name = some child) (ordinary : child.decl.nativeLeaf.isSome = false) :
+    Nonempty (Certificate source program name hosted) := by
   obtain ⟨_,saved,path⟩ := current
   obtain ⟨_,_,body,entry⟩ := suppliedEntry cert resolved inputs saved
-  have seen := walk cert path body entry
-  cases body.lookup entry path seen site with
+  cases body.lookup entry path (walk cert path body entry) site with
   | op computed => cases computed
-  | call _ resolved fits _ windows _ =>
-    rw [Checked.findProc?_eq,Provider.resolved found] at resolved
-    cases resolved
-    obtain ⟨children,rfl,order,_⟩ := prepare_views prepared
-    exact ((seen.gathered _).views children (fun i hit => (windows i (order ▸ hit)).1)).inputs fits
+  | call member => exact ⟨cert.restrictRoot member found ordinary⟩
 
 private theorem Certificate.worker (cert : Certificate source program name hosted)
     (seen : Matches program.records args a slots) (arm : Parallel.Arm)
@@ -605,12 +722,8 @@ private theorem Certificate.worker (cert : Certificate source program name hoste
     simpa only [Checked.findProc?_eq] using Provider.resolved resolved
   simp only [ready,found,Option.any_some,Bool.and_eq_true,decide_eq_true_eq] at start
   obtain ⟨member,ordinary,fits⟩ := start
-  refine ⟨(seen.gathered _).inputs fits,⟨cert.names,member,fun n hit => ?_⟩,by simpa using ordinary⟩
-  rcases cert.bodies n hit with localBody | ⟨enabled,_,leaf⟩
-  · exact .inl localBody
-  · refine .inr ⟨enabled,?_,leaf⟩
-    rintro rfl
-    simp_all [Supplied]
+  have body : child.decl.nativeLeaf.isSome = false := by simpa using ordinary
+  exact ⟨(seen.gathered _).inputs fits,⟨cert.restrictRoot member found body⟩,body⟩
 
 theorem Certificate.dispatch {root : CheckedProc} (cert : Certificate source program name hosted)
     (resolved : program.findProc? name = some root) (inputs : Inputs program.records root.decl args)
@@ -628,7 +741,7 @@ theorem Certificate.dispatch {root : CheckedProc} (cert : Certificate source pro
   have seen := walk cert path body entry
   have atGate := (ParallelReturn.site_calls _ _ _ active).2.1
   have both := (body.site _ _ atGate (seen.realizes.size_eq.trans
-    ((frame_size path).trans entry.realizes.size_eq.symm))).2
+    ((frame_size path).trans entry.realizes.size_eq.symm))).2.1
   simp only [dispatchable,active,Bool.and_eq_true] at both
   obtain ⟨ls,lc,lo⟩ := cert.worker seen _ lf both.1
   obtain ⟨rs,rc,ro⟩ := cert.worker seen _ rf both.2
@@ -695,7 +808,9 @@ private def checkStep (program : Checked) (names : List String) (d : Proc) (a ye
             if windows : Windowed program.records callee.decl ws (gather a xs) then
               if restored : ∀ ok : Bool, returns callee ok = true →
                   Refines (resume a xs (outputs program.records callee.decl ok)) (if ok then yes else no) then
-                return ⟨.call member found fits preflight windows (fun ok hit => restored ok (can_return hit))⟩
+                if aliases : Aliases program.records callee.decl a xs then
+                  return ⟨.call member found fits preflight windows aliases (fun ok hit => restored ok (can_return hit))⟩
+                throw "repeated argument may carry an owner"
               throw s!"return from '{name}' does not establish the caller's frame"
             throw s!"window passed to '{name}' lacks a retained descriptor"
           throw s!"window refusal before '{name}' does not establish the caller's frame"
@@ -745,12 +860,15 @@ private def checkBody (source : Program) (program : Checked) (total : Std.HashSe
     if start : Refines (initial program.records proc.decl first) (facts 0) then
       let sites ← checkEach (List.finRange proc.code.size)
         (P := fun pc : Fin proc.code.size => (state rows pc).size = (state rows 0).size →
-          At program names proc.decl facts pc proc.code[pc] ∧ dispatchable program names proc (facts pc) pc proc.code[pc])
+          At program names proc.decl facts pc proc.code[pc] ∧ dispatchable program names proc (facts pc) pc proc.code[pc] ∧
+            Ownership.safeAt program.records proc.decl (facts pc) proc.code[pc])
         fun pc => do
           if reachable : (state rows pc).size = (state rows 0).size then
             let site ← (checkAt program names proc.decl facts pc proc.code[pc]).mapError (Failure.mk name (some pc))
             if arms : dispatchable program names proc (facts pc) pc proc.code[pc] then
-              return ⟨fun _ => ⟨site.down,arms⟩⟩
+              if safe : Ownership.safeAt program.records proc.decl (facts pc) proc.code[pc] then
+                return ⟨fun _ => ⟨site.down,arms,safe⟩⟩
+              throw (Failure.mk name (some pc) "unsupported ownership transfer")
             throw (Failure.mk name (some pc) "joined inputs do not match the worker frames")
           else return ⟨fun same => (reachable same).elim⟩
       return ⟨⟨proc,rows,found,admitted ▸ flow,declared,⟨first,init,start⟩,by

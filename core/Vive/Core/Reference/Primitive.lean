@@ -70,7 +70,7 @@ private def readWindowStart (slots : Slots) (origin : Arg) (extent width : UInt6
   return ByteRanges.RowWindows.offset? extent first width
     (← readArg slots series.pitch) (← readArg slots series.rows) (← readArg slots series.index)
 
-private def readBuffer (slots : Slots) (i : Nat) : Result (Nat × Array Value) := do
+def readBuffer (slots : Slots) (i : Nat) : Result (Nat × Array Value) := do
   match ← liveAt slots i with
   | .buffer cap live | .reference (.buffer cap live) => return (cap, live)
   | _ => throw "reference: expected buffer"
@@ -211,7 +211,7 @@ structure Effect where
   slots : Slots
   mem : Memory
 
-private def newOwner (policy : RunPolicy) (slots : Slots) (mem : Memory) (dst size : Nat)
+def newOwner (policy : RunPolicy) (slots : Slots) (mem : Memory) (dst size : Nat)
     (initial : Unit → Result (Array UInt64)) : Result Effect := do
   let (allowed, mem) := Reference.request policy mem size
   if !allowed then return ⟨false, slots, mem⟩
@@ -358,7 +358,7 @@ private def hostOp (slots : Slots) (mem : Memory) (op : HostView.Op) : Result Ef
 
 /-- Model values store octets in a typed vector. While borrowed, the byte
     region is authoritative. Native views point into that vector directly. -/
-private def lendOctets (slots : Slots) (mem : Memory) (root : Nat) : Result (ByteView × Memory) := do
+def lendOctets (slots : Slots) (mem : Memory) (root : Nat) : Result (ByteView × Memory) := do
   let cells ← match ← liveAt slots root with
     | .buffer _ xs | .reference (.buffer _ xs) => pure xs.toSubarray
     | .slice xs first stop => pure (xs.toSubarray first stop)
@@ -369,7 +369,7 @@ private def lendOctets (slots : Slots) (mem : Memory) (root : Nat) : Result (Byt
     data := data.push x
   return (⟨mem.regions.size, 0, data.size⟩,{mem with regions := mem.regions.push data})
 
-private def returnOctets (slots : Slots) (mem : Memory) (loan root : Nat) (edit : Bool) :
+def returnOctets (slots : Slots) (mem : Memory) (loan root : Nat) (edit : Bool) :
     Result (Value × Memory) := do
   let view ← readByteView slots loan
   let value ← liveAt slots root
@@ -1110,5 +1110,8 @@ theorem Reference.run_size (raw : runOp policy s mem op = .ok out) : out.slots.s
       all_goals try split
   all_goals try solve | simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw,size_set,clear_size,fields_size]
   all_goals exact fold_size (fun s a => by cases a; simp [Array.set!_eq_setIfInBounds]) _ _
+
+-- Generate scalar equations once for all the proofs that unfold this evaluator.
+attribute [local simp] Reference.scalarResult
 
 end Vive.Core

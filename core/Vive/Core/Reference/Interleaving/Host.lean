@@ -55,15 +55,27 @@ def advance (driver : Driver σ) (p : Checked) (cfg : Runtime.Service.RunOptions
     (a : Activation) (w : World × σ) : Result (Task × World × σ) :=
   (observe driver p cfg policy a w.1 w.2).map Subtype.val
 
-abbrev step (driver : Driver σ) (p : Checked) (cfg : Runtime.Service.RunOptions) (policy : RunPolicy) :=
-  Scheduler.visit (advance driver p cfg policy)
+/-- The caller may independently decline a conditional launch. Workers
+    already running and unconditional launches still use the ordinary step. -/
+def select (driver : Driver σ) (p : Checked) (cfg : Runtime.Service.RunOptions) (policy : RunPolicy)
+    (admit : Activation → Bool) (a : Activation) (state : World × σ) : Result (Task × World × σ) :=
+  if (a.frame.proc.code[a.frame.pc]? matches some (.step .joinStart ..)) &&
+      !a.frame.proc.decl.body[a.frame.pc]!.totalFork && !admit a then
+    (Scheduler.active p cfg {policy with admitParallel := false} a state.1).map fun (task,w) => (task,w,state.2)
+  else advance driver p cfg policy a state
+
+abbrev step (driver : Driver σ) (p : Checked) (cfg : Runtime.Service.RunOptions) (policy : RunPolicy)
+    (tick : Nat) (state : World × σ) (t : Task) (admit : Activation → Bool := fun _ => true) :=
+  Scheduler.visit (select driver p cfg policy admit) tick state t
 
 def run (driver : Driver σ) (p : Checked) (cfg : Runtime.Service.RunOptions) (policy : RunPolicy)
-    (t : Task) (w : World × σ) : List Nat → Result (Task × World × σ)
+    (t : Task) (w : World × σ) (ticks : List Nat) (admit : Nat → Activation → Bool := fun _ _ => true) :
+    Result (Task × World × σ) :=
+  match ticks with
   | [] => .ok (t,w)
   | tick :: rest => do
-    let (t,w) ← step driver p cfg policy tick w t
-    run driver p cfg policy t w rest
+    let (t,w) ← step driver p cfg policy tick w t (admit tick)
+    run driver p cfg policy t w rest admit
 
 /-- The obligation applies only to typed arguments, and to declarations
     that the worker graph actually names. No liveness is presumed. -/
