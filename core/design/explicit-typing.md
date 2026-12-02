@@ -44,8 +44,9 @@ contexts directly from the allocated instructions. Its main theorem is
   ∃ notes, Typing.Implicit graph entry plan notes
 ```
 
-`Implicit` requires the supplied preservation plan, a derivation of
-the frames from each body’s entry, and `WellTyped`. The quantifier
+`Implicit` requires well-founded nominal specialization, the supplied
+preservation plan, a derivation of the frames from each body’s entry,
+and `WellTyped`. The quantifier
 includes all finite assignments of structural permissions, shared
 inputs, fault effects and protocol grants. `certify_iff` specializes
 this result to the plan chosen by the compiler. The checker validates
@@ -88,16 +89,25 @@ satisfies the protocol rules whenever any map does.
 
 ## Termination and the compiler boundary
 
-With explicit structural, alias, fault and preservation contracts,
-[`Typing.infer`](../Vive/Core/Typing/Inference.lean) is a terminating
-decision procedure for existence of derived frame contexts and valid
-grants. Automatic contract inference uses the
-[finite reachability theorem](../Vive/Analysis/Reachable.lean) for
+The reader first checks the declared field types for growing cycles.
+[`Nominals.admits_iff`](../Vive/Core/Typing/Growth.lean) proves that
+every parameter edge which adds a type constructor has no return
+path. A field such as `slots<Tree<T>>` can occur inside `Tree<T>`.
+A field of type `slots<Tree<cell<T>>>` would generate ever larger
+instances and violates the rule.
+
+The [finiteness proof](../Vive/Core/Typing/Nominals.lean) assigns
+ranks to nominal parameters and bounds the possible substitutions
+using the original field and operand types. These sets are used only
+in the proof. The executable walks the actual
 [structural and alias obligations](../Vive/Core/Typing/Contracts.lean)
-and [fault propagation](../Vive/Core/Typing/Faults.lean). Every finite
-solution bounds those searches. The automatic reader has no termination
-proof for malformed recursive declarations that generate infinitely
-many distinct instantiated types.
+and [fault dependencies](../Vive/Core/Typing/Faults.lean).
+`contracts_terminate` proves these walks return even if no typing
+exists. Together with frame and grant inference this gives a
+terminating decision for `∃ notes, Implicit graph entry plan notes`.
+The selection of the preservation plan is a separate optimization.
+Clients with explicit structural, alias and fault contracts can also
+use [`Typing.infer`](../Vive/Core/Typing/Inference.lean).
 
 The ordinary compiler uses the proven [type formation](../Vive/Core/Typing/Type.lean)
 and [loan-origin](../Vive/Core/Loans.lean) decisions. The proof reader

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Inference
+import Vive.Core.Typing.Growth
 
 /-! Structural permissions follow nominal components. An aliased scalar
     or storage bank follows the formals to which it is forwarded. -/
@@ -13,6 +14,13 @@ variable {α : Type} [BEq α] [Hashable α] [LawfulBEq α]
 
 private def close (roots : List α) (next : α → List α) : Except Failure (Std.HashSet α) :=
   ((reachableFromRoots roots (fun x => .ok (next x))).mapError (Failure.mk "" none)).map Std.HashSet.ofList
+
+private theorem finishes {roots allowed : List α} {next : α → List α}
+    (seeds : roots ⊆ allowed) (closed : ∀ k ∈ allowed, next k ⊆ allowed) :
+    ∃ s, close roots next = .ok s := by
+  obtain ⟨xs,ran⟩ := (admits_iff_finite_solution (roots := roots) (callees := fun x => .ok (next x))).mpr
+    ⟨allowed,seeds,fun x h => ⟨_,rfl,closed x h⟩⟩
+  exact ⟨Std.HashSet.ofList xs,by rw [close,ran]; rfl⟩
 
 private def Contains (s : Std.HashSet α) (xs : List α) := ∀ x ∈ xs, x ∈ s
 private def Follows (s : Std.HashSet α) (next : α → List α) := ∀ x ∈ s, Contains s (next x)
@@ -174,11 +182,48 @@ def collect (p : Checked) (n : Notes) : Except Failure Notes := do
   let shared ← close (roots p n guarded repeatAt) (forwarded p.proceduresByName n.active)
   return {n with permissions,shared}
 
-theorem same_faults (ok : collect p n = .ok more) : more.faulty = n.faulty := by
-  unfold collect at ok
-  cases a : close (roots p n declaredUses needs) (children p.records) <;>
-    cases b : close (roots p n guarded repeatAt) (forwarded p.proceduresByName n.active) <;>
-    rw [a,b] at ok <;> cases ok; rfl
+private def actuals : Instr → List Input
+  | .step (.call n _ args _) .. => args.zipIdx.map fun a => (n,a.2)
+  | _ => []
+
+private theorem passed (hit : key ∈ forwards i ins) : key ∈ actuals ins := by
+  unfold forwards at hit
+  split at hit
+  · obtain ⟨⟨k,j⟩,mem,got⟩ := List.mem_filterMap.mp hit
+    dsimp at got
+    split at got
+    · cases Option.some.inj got; exact List.mem_map_of_mem mem
+    · contradiction
+  · contradiction
+
+private theorem bounded_inputs (p : Checked) (active : String → Nat → Bool) (x : Input) :
+    forwarded p.proceduresByName active x ⊆ p.procs.flatMap (fun q => q.code.toList.flatMap actuals) := by
+  intro y hy
+  obtain ⟨q,hq,inside⟩ := List.mem_flatMap.mp hy
+  obtain ⟨site,member,hit⟩ := List.mem_flatMap.mp inside
+  split at hit
+  · have here : p.findProc? x.1 = some q := by simpa [indexed] using hq
+    rw [Checked.findProc?_eq] at here
+    exact List.mem_flatMap.mpr ⟨q,List.mem_of_find?_eq_some here,
+      List.mem_flatMap.mpr ⟨site.1,List.fst_mem_of_mem_zipIdx member,passed hit⟩⟩
+  · contradiction
+
+/-- Both finite worklists finish even on a graph with missing permissions
+    or incompatible aliases. The final typing rules decide those errors. -/
+theorem terminates (ok : Nominals.Admitted p.records) (n : Notes) : ∃ more, collect p n = .ok more := by
+  obtain ⟨rank,limit,ranked,cap⟩ := ok.ranks
+  obtain ⟨allowed,seed,all⟩ := Nominals.finite ranked cap (roots p n declaredUses needs)
+  obtain ⟨uses,found⟩ := finishes (next := children p.records) seed (by
+    intro k hk u hu
+    obtain ⟨v,hv,rfl⟩ := List.mem_map.mp hu
+    exact all k hk v hv)
+  let inputs := roots p n guarded repeatAt
+  let links := p.procs.flatMap (fun q => q.code.toList.flatMap actuals)
+  obtain ⟨shared,linked⟩ := finishes (roots := inputs) (allowed := inputs ++ links)
+    (next := forwarded p.proceduresByName n.active) (fun _ h => List.mem_append_left _ h)
+    (fun _ _ _ h => List.mem_append_right _ (bounded_inputs p n.active _ h))
+  unfold inputs at linked
+  exact ⟨{n with permissions := uses,shared},by rw [collect,found,linked]; rfl⟩
 
 theorem complete (typed : WellTyped p root n) :
     ∃ ps sh, collect p {plan := n.plan, frames := n.frames, faulty := n.faulty} =

@@ -59,6 +59,13 @@ def collect (p : Checked) (n : Notes) : Except Failure Set :=
   let causes := Contracts.roots p n start site
   ((dependents (edges causes) (seeds causes)).mapError (Failure.mk "" none)).map Std.HashSet.ofList
 
+theorem terminates (p : Checked) (n : Notes) : ∃ s, collect p n = .ok s := by
+  let xs := Contracts.roots p n start site
+  let domain := seeds xs ++ (edges xs).map Prod.fst
+  obtain ⟨out,ok,_⟩ := dependents_least (edges := edges xs) (seeds := seeds xs) (allowed := domain)
+    (fun _ h => List.mem_append_left _ h) (fun _ _ e _ => List.mem_append_right _ (List.mem_map_of_mem e))
+  exact ⟨Std.HashSet.ofList out,by unfold xs at ok; simp only [collect,ok]; rfl⟩
+
 private theorem least (h : Closed p n n.faulty) :
     ∃ s, collect p n = .ok s ∧ Closed p n s ∧ Subset s n.faulty := by
   obtain ⟨sources,follows⟩ := implies_iff.mp h

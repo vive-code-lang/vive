@@ -129,3 +129,22 @@ private def changedMask : Bool := Id.run do
   return (Typing.check graph "scratch" n).isOk && !(Typing.certify graph "scratch").isOk
 
 #guard changedMask
+
+private def tree : String := "record Tree<T> branches:slots<Tree<T>> value:T
+proc retire<T> in a:Tree<T> ok - err -
+  drop a
+  return ok
+end"
+
+/-- The same recursive ownership cycle is finite when it forwards T
+    and unbounded when each traversal wraps T in another cell. -/
+private def recursivePermissions : Except String Bool := do
+  let graph ← Vive.Compiler.fromSource tree
+  let cert ← (Typing.certify graph "retire").mapError (·.reason)
+  let updated := graph.records.map fun r => {r with fields := r.fields.map fun f =>
+    if f.name == "branches" then {f with ty := .slots (.named "Tree" [.cell (.var "T")])} else f}
+  let altered := {graph with records := updated}
+  return cert.val.permissions.contains (.dispose,.var "T") &&
+    !(Typing.certify altered "retire").isOk
+
+#guard recursivePermissions.toOption == some true
