@@ -7,13 +7,13 @@ places: word
 
 namespace channel
 
-extern c threadsafe new_raw() -> id = vv_owned_channel_new
-extern c transfer send_raw<T> id take data:buffer<T> wait ! data = vv_owned_channel_send
-extern c transfer receive_raw<T> id ?data:buffer<T> wait -> data = vv_owned_channel_receive
-extern c threadsafe select_raw id right wait = vv_owned_channel_select
-extern c threadsafe offer_raw id ?right, wait -> right = vv_owned_channel_offer
-extern c threadsafe end_send_raw id = vv_owned_channel_end_send
-extern c threadsafe end_receive_raw id = vv_owned_channel_end_receive
+extern c threadsafe new_raw() -> id = vv_owned_channel_new effect channel.open@id
+extern c transfer send_raw<T> id take data:buffer<T> wait ! data = vv_owned_channel_send effect channel.send@id:wait
+extern c transfer receive_raw<T> id ?data:buffer<T> wait -> data = vv_owned_channel_receive effect channel.recv@id:wait
+extern c threadsafe select_raw id right wait = vv_owned_channel_select effect channel.select@id:wait
+extern c threadsafe offer_raw id ?right, wait -> right = vv_owned_channel_offer effect channel.offer@id:wait
+extern c threadsafe end_send_raw id = vv_owned_channel_end_send effect channel.end_send@id
+extern c threadsafe end_receive_raw id = vv_owned_channel_end_receive effect channel.end_recv@id
 
 places tx:BufferSender<T>
 

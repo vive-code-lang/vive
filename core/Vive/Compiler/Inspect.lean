@@ -57,7 +57,9 @@ def Effects.permissions (e : Effects) (q : CheckedProc) (types : List Ty) :
 def Effects.report (e : Effects) (q : CheckedProc) (types : List Ty) : Value :=
   let c := q.decl.capabilities
   object <| ((e.permissions q types).map fun (n,v) => (n,encode v)) ++
-    [("byteBankWrites",encode (e.byteBankWrites.getD q.decl.name [])),
+    [("deadlockFree",encode q.decl.deadlockFree),
+    ("providerEffect",encode (q.decl.providerEffect.map (·.effect))),
+    ("byteBankWrites",encode (e.byteBankWrites.getD q.decl.name [])),
     ("withoutRefusal", encode (q.decl.withoutRefusal q.code)),
     ("grants", object [("entry", encode (grants c.entry)), ("ok", encode (grants c.yes)),
                        ("err", encode (grants c.no))])]
@@ -121,6 +123,7 @@ private def callAt (p : Checked) (e : Effects) (q : CheckedProc) (pc : Nat) : Op
   let slots := (ValueInputs.bodyScope q.decl).slots.toArray
   return object <| callInfo p e target types (args.map fun i => slots[i]!.name) ++ [
     ("requiresIsolation",encode q.decl.body[pc]!.isolatedCall),
+    ("permits",encode (q.decl.body[pc]!.effectLimit.map (·.map Core.Effects.Permit.spelling))),
     ("ok",encode yes),("err",encode no),("preflight",if windows.isEmpty then .null else encode no)]
 
 private def select (q : CheckedProc) (selector : String) : Result (List Nat) := do

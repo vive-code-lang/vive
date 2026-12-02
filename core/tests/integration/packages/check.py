@@ -434,6 +434,71 @@ _Bool external_provider(uint64_t n, uint64_t *a, uint64_t *b) {
     assert "isolated call" in reason and "public_leaf" in reason, reason
 
 
+def policies(work):
+    """Invalidate a guarded or certified client after an opaque worker changes."""
+    provider, app = work/"effects", work/"checked"
+    provider.mkdir()
+    app.mkdir()
+    (provider/"vive.toml").write_text('[package]\nname="effects"\nversion="1"\n[native]\ntrust=["effects@1/lib.vive"]\n')
+    (app/"vive.toml").write_text('[package]\nname="checked"\nversion="1"\n[dependencies]\neffects={artifact="../effects.vpkg"}\n')
+    original = """record Pair fd:word peer:word
+extern c threadsafe flush(id:word) = external_flush effect sync@id
+extern c threadsafe acquire(id:word) = external_lock effect lock.acquire@id
+extern c threadsafe release(id:word) = external_unlock effect lock.release@id
+fn public_leaf(edit pair:Pair)
+  id = pair.fd
+  invoke flush(id)?
+fn protected(id:word)
+  invoke acquire(id)?
+  invoke release(id) either
+pub extern c threadsafe open() -> id:word = new_queue effect channel.open@id
+extern c threadsafe send(id:word) = put effect channel.select@id
+extern c threadsafe recv(id:word) = get effect channel.offer@id
+fn sender(tx:word,rx:word)
+  send tx ?
+  send tx ?
+  recv rx ?
+  recv rx ?
+fn peer(tx:word,rx:word)
+  recv rx ?
+  send tx ?
+  recv rx ?
+  send tx ?
+"""
+    (app/"lib.vive").write_text("""method action<T> in pair:Pair ok = err =
+record Local
+bind action<Local> public_leaf
+proc guard<T> in pair:Pair ok = err =
+  call.permit[sync@pair.fd] action<T> pair ?
+  return ok
+end
+fn barrier(edit pair:Pair)
+  invoke guard<Local>(pair)?
+fn lock(id:word)
+  invoke protected(id)?
+fn caller [deadlock_free](id:word)
+  invoke lock(id)?
+fn network [deadlock_free]()
+  invoke open(a)?
+  invoke open(b)?
+  parallel sender(a,b) | peer(b,a) either
+""")
+    cache = work/"resource-cache"
+    def pack(body):
+        (provider/"lib.vive").write_text(body)
+        invoke(provider, cache, "pack", "--no-summaries", "-o", work/"effects.vpkg")
+    pack(original)
+    invoke(app, cache, "check")
+    for alternative, reason in [
+        (original.replace("pair.fd","pair.peer"), "outside the permitted resources"),
+        (original.replace("  invoke release(id) either","  return"), "worker returns while holding a lock"),
+        (original[:original.index("fn peer")] + "fn peer(tx:word,rx:word)\n  sender tx rx ?\n", "circular wait"),
+    ]:
+        pack(alternative)
+        diagnostic = invoke(app, cache, "check", success=False)
+        assert reason in diagnostic, diagnostic
+
+
 def shared_banks(work):
     # Both versions need banks. Only the second writes to a shared
     # formal, so the already admitted window caller must be rechecked.
@@ -803,6 +868,7 @@ if __name__ == "__main__":
         logical_results(Path(directory))
         split_frames(Path(directory))
         host_grants(Path(directory))
+        policies(Path(directory))
         shared_banks(Path(directory))
         propagated_effect(Path(directory))
         saved_move(Path(directory))

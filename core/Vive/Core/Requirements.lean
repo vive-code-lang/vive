@@ -69,10 +69,11 @@ def prepare (ctx : Context) (choose : Instr → Nat → Option Site)
   let facts ← uses.mapM (reduce ctx q.decl.name)
   return ⟨facts.flatten,callbackCalls ctx q ++ sites.filterMap (Site.call q)⟩
 
-private def hasWorkers (p : Checked) := p.procs.any fun q => Parallel.hasGate q || q.decl.foreignMode == .transport || q.decl.body.any (·.isolatedCall)
+private def hasWorkers (p : Checked) := p.procs.any fun q => Parallel.hasGate q || q.decl.foreignMode == .transport || q.decl.deadlockFree ||
+  q.decl.body.any (fun line => line.isolatedCall || line.effectLimit.isSome)
 
 private def workerRestrictions (p : Checked) (instances : List ProcInstance) (seeds : List Fact) : Result (Option CallRestrictions) :=
-  if hasWorkers p || seeds.any (fun f => f.use.goal matches .workerSafe _ | .isolated _) then some <$> p.callRestrictions instances .concurrent else pure none
+  if hasWorkers p || seeds.any (fun f => f.use.goal matches .workerSafe _ | .isolated _ | .restricted ..) then some <$> p.callRestrictions instances .concurrent else pure none
 
 -- Intrinsic destinations require settlement even in a monomorphic program
 -- with no declared resources. Generic nominal arguments can own them too.

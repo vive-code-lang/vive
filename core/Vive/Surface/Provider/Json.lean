@@ -141,13 +141,19 @@ private def requirement (j : Json) : Except String Core.Requirements.Use := do
       unless validName name do throw "invalid checked Core requirement origin"
       pure (.call name)
     else pure (.direct description)
-  if ["selectedCall","workerSafe","isolated","sharedBank"].contains kind then
-    requirementFields j (["kind","procedure","types"] ++ if kind == "sharedBank" then ["position"] else [])
+  if ["selectedCall","workerSafe","isolated","sharedBank","permitted","deadlockFree"].contains kind then
+    let extra := if kind == "sharedBank" then ["position"] else if kind == "permitted" then ["permissions"] else []
+    requirementFields j (["kind","procedure","types"] ++ extra)
     let name : String <- field j "procedure"
     unless validName name do throw "invalid checked Core requirement procedure"
     let types <- requirementTypes j
     let application : Core.Requirements.Application := .mk name types
     if kind == "sharedBank" then return .mk (.sharedBank application (← field j "position")) location origin none
+    if kind == "deadlockFree" then return .mk (.restricted application .deadlockFree) location origin none
+    if kind == "permitted" then
+      let permissions : List String ← field j "permissions"
+      let limit ← permissions.mapM (Core.Effects.parsePermit [])
+      return .mk (.restricted application (.allows limit)) location origin none
     if kind == "isolated" then return .mk (.isolated application) location origin none
     if kind == "workerSafe" then return .mk (.workerSafe application) location origin none
     -- The wire intentionally hides this selected body's private goal. Keep
@@ -188,6 +194,7 @@ private def proc (j : Json) : Except String Procedure := do
     orderParams := ← field j "orderParams"
     formals
     requirements
+    deadlockFree := (← opt j "deadlockFree").getD false
     floatParam? := family }
 
 def nominalOfJson (j : Json) : Except String Nominal := do

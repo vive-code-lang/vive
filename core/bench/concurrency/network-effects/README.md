@@ -13,6 +13,12 @@ lake build Vive.Deadlock.Effects
 lake env lean --run bench/concurrency/network-effects/Cases.lean
 ```
 
+## Certification from source
+
+Framed procedures can opt in with `fn run [deadlock_free](...)` or `proc net deadlock_free in ...`. The replay also submits both generated clients under this promise. The checker infers channel identities through the session library, the workers and their join. It accepts the peer that alternates receives and replies and rejects the two blocked sends. Ordinary clients still compile in both orders.
+
+[Resource analysis](../../../Vive/Core/Effects/Flow.lean) projects the reachable control flow, including both exits and an unstarted join. [Progress, lock ordering and channel blocking](../../../Vive/Core/Effects/Progress.lean) prove properties of that projected machine. Source projection, linked facts and native providers remain trusted. This check provides no termination or scheduling guarantee.
+
 ## Native replay
 
 The replay lowers the command lists printed by Lean into two ordinary session clients. The root prepares four tagged, one-word messages before opening either capacity-one queue or launching a worker. The host supplies the two request words and the two reply bits at runtime. The bit lane uses the low bit of its input word. The checker rejects both a send with the wrong endpoint tag and a dispatch that exchanges a prepared number message with a reply. [Worker and root source](client.vive.in) · [Source generation and invocation](replay.py)

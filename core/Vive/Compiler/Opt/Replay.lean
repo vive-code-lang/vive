@@ -93,7 +93,9 @@ private def blockOf (p : CheckedProc) (n : Names) (pc : Nat) (ins : Instr) : Blo
     let words := raw p pc
     let words := match op, words with
       | .call callee _ _ _, _ :: _ :: args =>
-        [if p.decl.body[pc]!.isolatedCall then "call.isolated" else "call",callee] ++ args.map (fun w => n.print.getD w w)
+        let line := p.decl.body[pc]!
+        let op := line.effectLimit.elim (if line.isolatedCall then "call.isolated" else "call") Core.Effects.callSpelling
+        [op,callee] ++ args.map (fun w => n.print.getD w w)
       | _, head :: args => head :: args.map (fun w => n.print.getD w w)
       | _, [] => []
     return ⟨String.intercalate " " words,some yes,if op.mayFail then some no else none,loc,some pc⟩
@@ -128,6 +130,7 @@ private def Frame.declaration (f original : Frame) (p : CheckedProc) : Result Pr
     if let some template := prev then
       unless b.sourceLine == template.sourceLine do throw s!"{f.name} [{pc}]: template source line differs"
     let old := b.template.bind (p.decl.body[·]?)
+    let permission := b.instruction.startsWith "call.permit["
     let words ← if prev.any (·.instruction == b.instruction) && b.success.isSome && b.instruction != "jump" then do
       -- Internal tokens come only from the admitted instruction, never the file.
       let pc := b.template.get!
@@ -139,7 +142,11 @@ private def Frame.declaration (f original : Frame) (p : CheckedProc) : Result Pr
     else do
       match ← wordsOf b.instruction with
       | "call" :: callee :: args | "call.isolated" :: callee :: args => pure (["call",callee] ++ args.map fun w => n.read.getD w w)
-      | op :: args => pure (op :: args.map fun w => n.read.getD w w)
+      | op :: args =>
+        if permission then
+          let callee :: actuals := args | throw "restricted call requires a named target"
+          pure ("call" :: callee :: actuals.map fun w => n.read.getD w w)
+        else pure (op :: args.map fun w => n.read.getD w w)
       | [] => throw "missing instruction"
     if ["return","fault"].contains (words.headD "") && (b.success.isSome || b.refusal.isSome) then
       throw s!"{f.name} [{pc}]: terminal instruction has a successor"
@@ -156,7 +163,10 @@ private def Frame.declaration (f original : Frame) (p : CheckedProc) : Result Pr
       | none, some _ => throw "refusal requires a success edge"
     for op in ops do
       let isolatedCall := op.head? == some "call" && b.instruction.startsWith "call.isolated "
-      body := body.push {content := op, isolatedCall, location := (old.map (·.location)).getD s!"{f.name}:{pc}"}
+      let effectLimit ← if permission && op.head? == some "call" then
+          some <$> Core.Effects.parseLimit (b.instruction.splitOn " ").head! (words.drop 2)
+        else pure none
+      body := body.push {content := op, isolatedCall, effectLimit, location := (old.map (·.location)).getD s!"{f.name}:{pc}"}
   return {p.decl with body,labels := labels.reverse,valueInputs := [],stagedResults := []}
 
 private def FrameSlot.agrees (issued saved : FrameSlot) : Bool :=

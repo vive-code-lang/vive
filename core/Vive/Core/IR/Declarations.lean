@@ -4,6 +4,7 @@ import Vive.Core.IR.LoanOrigin
 import Vive.Core.IR.Assembly
 import Vive.HostView.IR
 import Vive.Core.IR.Integer
+import Vive.Core.IR.ResourceEffect
 import Vive.Core.IR.Grants
 import Vive.Core.IR.FieldIdentity
 import Vive.Core.IR.Interface
@@ -330,6 +331,7 @@ structure Line where
   literalTable : Option WordTable := none
   grantCut : Option IR.GrantCut := none
   isolatedCall : Bool := false
+  effectLimit : Option (List Effects.Permit) := none
   totalFork : Bool := false
   tailCall : Bool := false
   deriving Repr, Inhabited
@@ -484,6 +486,7 @@ structure LinkedWorker where
   parallel : Bool
   workerSafe : Bool
   isolated : Bool
+  resourceFlow : Option Effects.Flow
   grants : List String
   deriving Repr, Inhabited
 
@@ -531,6 +534,8 @@ structure Proc where
   stagedResults : List String := []
   nativeLeaf : Option NativeLeaf := none
   foreignMode : ForeignMode := .localCall
+  providerEffect : Option Effects.Provider := none
+  deadlockFree : Bool := false
   /-- Noescape providers may synchronously invoke this checked target. Slot zero is its context. -/
   callback : Option (String × List Ty) := none
   /-- Its sole type parameter ranges over the two IEEE precisions. -/

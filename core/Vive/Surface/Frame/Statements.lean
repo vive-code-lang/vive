@@ -474,6 +474,7 @@ mutual
       let dst ← resolve (t.text ++ "." ++ field.text)
       expressionInto dst
       expect ";"
+    else if t.text == "permit" && next == "[" && !(← get).cursor.hasPlace t.text then operation
     else if next == "[" || (next == "." && (← indexedStore)) then
       store
     else if logical.isSome && ["fail","return"].contains t.text then

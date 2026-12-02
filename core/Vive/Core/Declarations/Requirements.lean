@@ -42,7 +42,7 @@ private partial def RequirementView.expand (v : RequirementView) (root : Applica
     if let some params := kind.parameters v.records ty then
       return params.map fun n => {u with goal := .property kind (.var n)}
     return [u]
-  | .workerSafe _ | .isolated _ | .sharedBank .. => return [u]
+  | .workerSafe _ | .isolated _ | .restricted .. | .sharedBank .. => return [u]
   | .disposeOnFault app ty =>
     return (Requirements.guardedResidents v.records ty).map fun t => {u with goal := .disposeOnFault app t}
   | .binding name types =>
@@ -68,7 +68,7 @@ private def RequirementView.publish (v : RequirementView) (root : Application) (
     | none => match u.goal with
       | .property _ ty => v.visibleType ty
       | .binding name ts => v.visible ⟨name, ts⟩
-      | .workerSafe app | .isolated app | .sharedBank app _ => v.visible app
+      | .workerSafe app | .isolated app | .restricted app _ | .sharedBank app _ => v.visible app
       | .disposeOnFault app ty => v.visible app && v.visibleType ty
   if accessible then u else {u with selectedBody := some root}
 
@@ -83,7 +83,7 @@ def RequirementView.forProcedure (v : RequirementView) (name : String) (d : Proc
   -- These stronger requirements imply the absence of faults. Keep the
   -- disposal evidence in the solver but omit impossible duties from the API.
   let safe := Std.HashSet.ofList <| expanded.filterMap fun u => match u.selectedBody, u.goal with
-    | none, .workerSafe app | none, .isolated app => some app
+    | none, .workerSafe app | none, .isolated app | none, .restricted app _ => some app
     | _, _ => none
   let rows := expanded.filterMap fun u => match u.selectedBody, u.goal with
     | none, .disposeOnFault app t => if drops.contains t || safe.contains app then none else some (v.publish root u)

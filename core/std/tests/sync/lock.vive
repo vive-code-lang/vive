@@ -12,7 +12,7 @@ impl SharedEdit for Delta
   type Value = word
   apply = add
 
-fn after_error(val n) -> result
+fn after_error [deadlock_free](val n) -> result
   begin = 11
   shared_new begin root share ?
   let change:Delta

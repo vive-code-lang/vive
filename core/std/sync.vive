@@ -11,12 +11,12 @@ places value:T, cell:buffer<T>, root:SharedRoot<T>, share:Shared<T>, held:Shared
 
 namespace shared
 
-extern c transfer new_raw<T> take cell -> id ! cell = vv_shared_new
-extern c threadsafe acquire_raw id = vv_shared_acquire
-extern c threadsafe release_raw id = vv_shared_release
-extern c transfer lock_raw<T> id wait -> cell = vv_shared_lock
-extern c transfer unlock_raw<T> id take cell ! cell = vv_shared_unlock
-extern c transfer close_raw<T> id -> cell = vv_shared_close
+extern c transfer new_raw<T> take cell -> id ! cell = vv_shared_new effect lock.new@id
+extern c threadsafe acquire_raw id = vv_shared_acquire nowait shared.acquire@id
+extern c threadsafe release_raw id = vv_shared_release nowait shared.release@id
+extern c transfer lock_raw<T> id wait -> cell = vv_shared_lock effect lock.acquire@id:wait
+extern c transfer unlock_raw<T> id take cell ! cell = vv_shared_unlock effect lock.release@id
+extern c transfer close_raw<T> id -> cell = vv_shared_close nowait shared.close@id
 
 # The provider transports whole, one-element buffers. A guard alone
 # holds the empty buffer, so neither locking nor unlocking allocates.
@@ -84,12 +84,12 @@ mobile resource AtomicWord id:word
 places atom:AtomicWord
 namespace atomic
 
-extern c threadsafe new_raw initial -> id = vv_atomic_new
-extern c threadsafe clone_raw id = vv_atomic_clone
-extern c threadsafe release_raw id = vv_atomic_release
-extern c threadsafe load_raw id -> old ! old = vv_atomic_load
-extern c threadsafe store_raw id next = vv_atomic_store
-extern c threadsafe compare_raw id expected desired -> old ! old = vv_atomic_compare_exchange
+extern c threadsafe new_raw initial -> id = vv_atomic_new nowait atomic.new@id
+extern c threadsafe clone_raw id = vv_atomic_clone nowait atomic.clone@id
+extern c threadsafe release_raw id = vv_atomic_release nowait atomic.release@id
+extern c threadsafe load_raw id -> old ! old = vv_atomic_load nowait atomic.load@id
+extern c threadsafe store_raw id next = vv_atomic_store nowait atomic.store@id
+extern c threadsafe compare_raw id expected desired -> old ! old = vv_atomic_compare_exchange nowait atomic.compare_exchange@id
 
 fn new initial -> atom
   new_raw .. ?
@@ -114,7 +114,7 @@ fn store edit atom, next
     store_raw atom.id next either
 
 static for operation in [exchange, fetch_add, fetch_sub, fetch_and, fetch_or, fetch_xor]
-  extern c threadsafe {operation}_raw id operand -> old ! old = vv_atomic_{operation}
+  extern c threadsafe {operation}_raw id operand -> old ! old = vv_atomic_{operation} nowait atomic.{operation}@id
 
   fn operation edit atom, operand -> old
     with edit atom

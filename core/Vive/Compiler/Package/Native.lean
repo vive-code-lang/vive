@@ -201,7 +201,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
   let env := environment g
   let grants ← originGrants g
   let unsafeWorkers := (← g.callRestrictions [] .concurrent).blocked
-  let interacting := (← g.callRestrictions [] .isolated).blocked
+  let isolation ← g.callRestrictions [] .isolated
   -- A closed executable starts with empty banks. No separate object can
   -- introduce a saved value unless its ABI already advertises bank access.
   -- Open workers must accept saves and allocation identities from callers.
@@ -215,7 +215,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
     let flags := env.getD n 0
     (⟨n, input.getD n [], scalarPermissions g byName[n]!, faulty.contains n,
       banked n, bankWrites.getD n [], flags.testBit 1, flags.testBit 2,
-      !unsafeWorkers.contains n, !interacting.contains n, grants.getD n []⟩ : LinkedWorker)
+      !unsafeWorkers.contains n, !isolation.blocked.contains n, none, grants.getD n []⟩ : LinkedWorker)
   let residents := Std.HashMap.ofList g.residentEdits
   let dependencies := fun (q : CheckedProc) => calls q ++ (residents[q.decl.name]?).toList.map (·.target)
   let nodes := g.procs.map fun q =>

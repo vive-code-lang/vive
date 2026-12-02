@@ -179,7 +179,7 @@ private def reads (p : Checked) (members : List Member) :
       unless site.types.isEmpty do applications := applications.insert (site.name,site.types)
   return (names.toList, applications.toList, overrides.toList)
 
-private def describeMember (p : Checked) (dependencies : List Unit) :
+private def describeMember (p : Checked) (dependencies : List Unit) (names : List String) :
     Result (Proc → CheckedProc → Bool → List Requirements.Use → Member) := do
   -- Close concrete call paths through generic methods before publishing
   -- grants and worker permissions. An object-only caller cannot recover a
@@ -199,7 +199,9 @@ private def describeMember (p : Checked) (dependencies : List Unit) :
   let origins ← originGrants graph
   let faulty ← graph.callRestrictions [] .noFault
   let unsafeWorkers := (← graph.callRestrictions [] .concurrent).blocked
-  let interacting := (← graph.callRestrictions [] .isolated).blocked
+  let isolation ← graph.callRestrictions [] .isolated
+  let guarded := names.filter fun n => isolation.blocked.contains n && !unsafeWorkers.contains n
+  let effectsByResource := Core.Effects.published ⟨graph,byName,isolation⟩ guarded
   return fun source q withoutRefusal requirements => Id.run do
     let n := source.name
     let signature := {Admission.header source with location := source.location}
@@ -207,7 +209,7 @@ private def describeMember (p : Checked) (dependencies : List Unit) :
     let retained := inputs.getD n []
     let abi := ⟨workerSymbol p.records q ⟨n,[]⟩,retained,scalarPermissions graph byName[n]!,faulty.blocked.contains n,
       bits.testBit 0,bankWrites.getD n [],
-      bits.testBit 1,bits.testBit 2,!unsafeWorkers.contains n,!interacting.contains n,origins.getD n []⟩
+      bits.testBit 1,bits.testBit 2,!unsafeWorkers.contains n,!isolation.blocked.contains n,effectsByResource[n]?,origins.getD n []⟩
     return {signature,withoutRefusal,body := some (Body.pack q),abi,effects := some (effects.summary n),
             retained,requirements,calls := calls q,mayFault := abi.mayFault,workerSafe := abi.workerSafe}
 
@@ -226,7 +228,7 @@ def admit (identity : String) (modules : List Source.Module) (dependencies : Lis
     guard (old.key == logical key)
     return {CheckedProc.ofCode key.decl key.code old.unwind old.occupied calls with implicitForgets := old.forgets}}
   (← Core.checkPackage program deps memo fun p requirements rows slices => show Result Product from do
-    let describe ← describeMember p dependencies
+    let describe ← describeMember p dependencies (rows.map (·.member.signature.name))
     let members := rows.map fun row =>
       let m := row.member
       let entry := describe m.signature m.checked m.withoutRefusal (requirements.getD m.signature.name [])
@@ -264,7 +266,7 @@ def link (units : List Unit) : Result Checked := do
 def refresh (unit : Unit) (dependencies : List Unit) : Result Unit := do
   let p ← link (unit :: dependencies)
   let byName := p.proceduresByName
-  let describe ← describeMember p dependencies
+  let describe ← describeMember p dependencies (unit.members.map (·.signature.name))
   let members := unit.members.map fun m => describe m.signature byName[m.signature.name]! m.withoutRefusal m.requirements
   return {unit with members}
 

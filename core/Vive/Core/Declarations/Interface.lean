@@ -39,6 +39,7 @@ structure Procedure where
   requirements : List Requirements.Use := []
   defaultOverrides : List (List Ty) := []
   explainRequirements : Bool := false
+  deadlockFree : Bool := false
   deriving Repr
 
 structure ReadableField where

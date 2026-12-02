@@ -86,6 +86,8 @@ private def argumentStart (tokens : Array Token) : Nat := Id.run do
 def arithmeticHeader (path : String) (tokens : Array Token) :
     Except String (Array Token × Option WordArithmetic × Nat) := do
   let i := argumentStart tokens
+  let tokens := if tokens[i]?.any (·.text == "[") && tokens[i+1]?.any (·.text == "deadlock_free") &&
+      tokens[i+2]?.any (·.text == "]") then tokens.extract 0 i ++ tokens.extract (i+3) tokens.size else tokens
   let some marker := tokens[i]? | return (tokens, none, 0)
   unless marker.text == "[" do
     let last := tokens[i-1]!
@@ -237,10 +239,16 @@ def parseTokens (path : String) (file : Option String) (input : Array Token)
       failAt path site.toSite "S_SIGNATURE" "expected = followed by a C symbol"
     unless Identifier.valid tokens[binding+1]!.text do
       failAt path site.toSite "S_SIGNATURE" "expected = followed by a C symbol"
-    let callback ← if binding+3 == tokens.size then pure [] else do
-      let read := Surface.expect "via" *> parseWord ["<eof>"]
-      let (target,_) ← Pass.finish read {path,tokens,pos := binding+2}
-      pure ["via",target]
+    let suffix : Parse (List String) := do
+      let callback ← if ← Surface.accept "via" then
+          pure ["via",← parseWord ["effect","nowait","<eof>"]] else pure []
+      let mark ← Surface.peek
+      if ["effect","nowait"].contains mark.text then
+        discard Surface.take
+        return callback ++ [mark.text,← parseWord ["<eof>"]]
+      Surface.expect "<eof>"
+      return callback
+    let (callback,_) ← Pass.finish suffix {path,tokens,pos := binding+2}
     let mode := if Identifier.valid tokens[3]!.text then tokens[2]!.text else ""
     let (start, contract) := match mode with
       | "noescape" => (3, ["nounwind", mode])
@@ -253,6 +261,9 @@ def parseTokens (path : String) (file : Option String) (input : Array Token)
     provider := some (contract, tokens[binding+1]!.text, callback)
     tokens := #[site.toSite.token "fn"] ++
       tokens.extract start binding ++ #[tokens.back!]
+  let start := argumentStart tokens
+  let deadlockFree := provider.isNone && tokens[start]?.any (·.text == "[") &&
+    tokens[start+1]?.any (·.text == "deadlock_free")
   let (raw,mode,column) ← if provider.isNone then arithmeticHeader path tokens else pure (tokens,none,0)
   tokens := raw
   let i := if ["private","policy"].contains tokens[0]!.text then 3 else 2
@@ -265,7 +276,12 @@ def parseTokens (path : String) (file : Option String) (input : Array Token)
     tokens := tokens.set! (i-1) {name with text := qualifier ++ name.text}
   let h := (← Pass.finish (parseHeader file defaults) {path,tokens := signaturePlaces tokens}).1
   let some (contract, externalName, callback) := provider |
-    return {h with declaration := {h.declaration with wordArithmetic := mode, arithmeticColumn := column}}
+    let header := h.declaration.header
+    let i := header.words.idxOf "proc" + 2 + (if h.declaration.procedure.get!.cold then 1 else 0)
+    let header := if deadlockFree then
+      {header with content := .text (header.words.take i ++ ["deadlock_free"] ++ header.words.drop i)}
+      else header
+    return {h with declaration := {h.declaration with header, wordArithmetic := mode, arithmeticColumn := column}}
   let proc := h.declaration.procedure.get!
   if proc.cold || !h.expression.isEmpty then
     failAt path tokens[0]!.toSite "S_SIGNATURE" "foreign procedures take a signature and a C symbol"
@@ -365,7 +381,11 @@ private def placeCalls (tokens : Array Token) : Array Token := Id.run do
     let start := i
     i := i+1
     while i+1 < tokens.size && tokens[i]!.line == first.line do i := i+1
-    let head := if ["invoke","isolated"].contains first.text then start+1 else start
+    let mut head := if ["invoke","isolated"].contains first.text then start+1 else start
+    if first.text == "permit" && tokens[start+1]!.text == "[" then
+      while head < i && tokens[head]!.text != "]" do head := head+1
+      head := head+1
+      if head < i && tokens[head]!.text == "invoke" then head := head+1
     if head >= i || !Identifier.valid tokens[head]!.text then continue
     if head == start && ["let","if","else","while","for","with","guard","on","return","fail",
         "goto","static","expand","read","write","drop","clear","match","case","retry","repeat","until",

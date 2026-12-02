@@ -131,9 +131,16 @@ private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
 private def singleOperation (callArgs : Compile (List String)) (worker := false) : Compile (Site × List String) := do
   let start ← peek
   let isolated ← if !worker && Identifier.valid (← peekAt 1).text then accept "isolated" else pure false
+  let limit ← if !worker && start.text == "permit" && (← peekAt 1).text == "[" then do
+      discard take
+      expect "["
+      let items ← if (← peek).text == "]" then pure "" else wordsUntil ["]"]
+      expect "]"
+      pure (some ("call.permit[" ++ items ++ "]"))
+    else pure none
   let explicit ← accept "invoke"
   let op ← callTarget (← wordsUntil ["("])
-  let invoke := worker || isolated || explicit || ((← get).logical.isSome && (← hasCall (Source.Targets.name op)))
+  let invoke := worker || isolated || limit.isSome || explicit || ((← get).logical.isSome && (← hasCall (Source.Targets.name op)))
   let args ← if invoke && (← get).logical.isSome then callArgs else arguments
   if !invoke && (← get).logical.isSome then
     for dst in args.take (wordResults op) do
@@ -180,7 +187,11 @@ private def singleOperation (callArgs : Compile (List String)) (worker := false)
         pure (record :: names)
       else pure args
     else pure args
-  let words ← if invoke then pure ((if isolated then "call.isolated" else "call") :: op :: raw)
+  let words ← if invoke then do
+      let kind ← if let some limit := limit then
+          pure (Core.Effects.callSpelling (← liftM <| Core.Effects.parseLimit limit raw))
+        else pure (if isolated then "call.isolated" else "call")
+      pure (kind :: op :: raw)
     else if (← get).logical.any (!·.qualifier.isEmpty) then Source.Targets.mapM (op :: raw) callTarget
     else pure (op :: raw)
   let targets := Source.Targets.indices words

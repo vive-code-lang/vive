@@ -115,6 +115,14 @@ instance : FromJson Core.Slot where
     return {toField := s.toField, binding := s.binding, brand := s.brand, live := s.live, origins,
             byteSource := s.byteSource, derivedForget := s.derivedForget, placeHome := s.placeHome}
 
+deriving instance ToJson, FromJson for Core.Effects.Permit
+deriving instance ToJson, FromJson for Core.Effects.Policy
+deriving instance ToJson, FromJson for Core.Effects.Wait
+deriving instance ToJson, FromJson for Core.Effects.Provider
+deriving instance ToJson, FromJson for Core.Effects.Identity
+deriving instance ToJson, FromJson for Core.Effects.Event
+deriving instance ToJson, FromJson for Core.Effects.Node
+deriving instance ToJson, FromJson for Core.Effects.Flow
 deriving instance ToJson, FromJson for Core.WordTable
 instance : ToJson Core.Line where
   toJson x := Json.mkObj [("location",toJson x.location),
@@ -123,6 +131,7 @@ instance : ToJson Core.Line where
     ("literalTable",toJson x.literalTable),
     ("grantCut",toJson x.grantCut),
     ("isolatedCall",toJson x.isolatedCall),
+    ("effectLimit",toJson x.effectLimit),
     ("totalFork",toJson x.totalFork),
     ("tailCall",toJson x.tailCall)]
 
@@ -135,6 +144,7 @@ instance : FromJson Core.Line where
       literalTable := ← j.getObjValAs? _ "literalTable",
       grantCut := ← j.getObjValAs? _ "grantCut",
       isolatedCall := ← j.getObjValAs? _ "isolatedCall",
+      effectLimit := ← j.getObjValAs? _ "effectLimit",
       totalFork := ← j.getObjValAs? _ "totalFork",
       tailCall := ← j.getObjValAs? _ "tailCall"}
 deriving instance ToJson, FromJson for Core.TableSpec

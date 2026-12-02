@@ -2,6 +2,7 @@
 import Vive.Analysis.Reachable
 import Vive.Core.Requirements.Predicate
 import Vive.Core.Check.BankEffects
+import Vive.Core.Effects.Policy
 
 /-! Propagate each residual requirement to its callers under the call's type substitution.
     An explanation names the direct operation or forwarding call in that procedure. -/
@@ -33,6 +34,7 @@ def Use.rename (u : Use) (name : String → String) : Use := {u with
   goal := match u.goal with
     | .binding n ts => .binding (name n) ts
     | .isolated a => .isolated {a with name := name a.name}
+    | .restricted a policy => .restricted {a with name := name a.name} policy
     | .sharedBank a i => .sharedBank {a with name := name a.name} i
     | .workerSafe a => .workerSafe {a with name := name a.name}
     | .disposeOnFault a t => .disposeOnFault {a with name := name a.name} t
@@ -93,6 +95,17 @@ def reduce (ctx : Context) (procedure : String) (use : Use) : Result (List Fact)
       fun why => s!"{use.location}: {use.origin.describe} shares its auxiliary bank with {why}"
     return reached.filterMap fun key =>
       if pending key then some (fact (.sharedBank ⟨key.1.name,key.1.types⟩ key.2)) else none
+  | .restricted app policy =>
+    if !ctx.isConcrete procedure && !app.types.isEmpty then return [fact use.goal]
+    let some workers := ctx.workers | throw "missing worker effects"
+    let name := if policy == .deadlockFree then "deadlock_free" else "restricted call"
+    let explain := fun reason => s!"{use.location}: {name} '{app.name}': {reason}"
+    unless workers.callEffect app.name app.types == .safe && !workers.external app.types do
+      let detail ← workers.explain program .concurrent ⟨app.name,app.types⟩
+      throw (explain ("requires a worker-safe target" ++ detail))
+    let analysis : Effects.Context := ⟨program,ctx.procs,← ctx.isolation.get⟩
+    (Effects.check analysis ⟨app.name,app.types⟩ policy).mapError explain
+    return []
   | .isolated app | .workerSafe app =>
     let isolated := use.goal matches .isolated _
     let kind := if isolated then "isolated call" else "parallel worker"

@@ -101,6 +101,8 @@ def link (p : Program) (scope : ProcedureScope) (imported : MethodTable := []) :
       Requirements.checkArguments p.records m bindings
       unless sameFrame m bindings dest do
         throw s!"'{b.target}' does not match the types, occupancy or returned loans of '{b.method}'"
+      if m.deadlockFree && !dest.deadlockFree then
+        throw s!"'{b.target}' must satisfy the deadlock_free promise of '{b.method}'"
       let current := (table.lookup m.name).getD { hasDefault := !m.isMethod }
       if m.interfaceMember.isSome then
         if b.openArity != 0 then throw "an interface implementation must fix its associated types"

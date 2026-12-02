@@ -33,6 +33,8 @@ class DurableKV(unittest.TestCase):
         lock = 'invoke shared_lock(share,held,store) either;'
         unwrap = 'invoke codec.key_bytes(packet,key,query)?;'
         cases = [
+            ('service/server.vive', 'write@store.file,sync@store.file', 'write@store.file',
+             "effect 'sync' on store.file.fd"),
             (journal, 'db.put(table,packet,key,value)', 'db.put(table,packet,value,key)', 'found bytes'),
             ('index/kv.vive', unwrap, 'let fake:codec.Utf8Key@packet; pack(fake,packet); ' + unwrap,
              'private to its module'),

@@ -40,11 +40,20 @@ private def offer (m : Member) (logical : Option Json) : Json := Id.run do
     let pred := toJson u.goal
     needs := (u.selectedBody.elim pred (fun app => Json.mkObj [("goal",pred),("when",toJson app)])) :: needs
   let props := [("withoutRefusal",m.withoutRefusal),("faultFree",!m.mayFault),
-                ("workerSafe",m.workerSafe),("isolated",m.abi.isolated)]
+                ("workerSafe",m.workerSafe),("isolated",m.abi.isolated),("deadlockFree",d.deadlockFree)]
   let row := Json.mkObj [("frame",frame d logical),("requires",unique needs),
     ("ensures",toJson ((props.filter Prod.snd).map Prod.fst)),("readOnly",toJson m.abi.readOnly),
     ("bankWrites",toJson m.abi.byteBankWrites),("trust",toJson m.abi.grants)]
   if m.abi.isolated then return row.setObjVal! "effects" (.arr #[])
+  if let some flow := m.abi.resourceFlow then
+    -- Allocation sites are private. A public bound distinguishes any
+    -- newly created resource from the exact paths of borrowed inputs.
+    let external : Core.Effects.Identity → Core.Effects.Identity
+      | .fresh _ => .fresh []
+      | id => id
+    let events := flow.effects.map fun e =>
+      toJson {e with resource := external e.resource, mode := external e.mode}
+    return row.setObjVal! "effects" (unique events)
   return row
 
 def describe (u : Compiler.Package.Unit) (logical : Json) (names : Option (List String)) : Result Json := do

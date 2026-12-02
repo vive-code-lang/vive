@@ -90,6 +90,7 @@ inductive Predicate where
   | binding (method : String) (types : List Ty)
   | workerSafe (call : Application)
   | isolated (call : Application)
+  | restricted (call : Application) (policy : Effects.Policy)
   | sharedBank (call : Application) (position : Nat)
   | disposeOnFault (call : Application) (type : Ty)
   deriving DecidableEq, Inhabited, Repr, Hashable
@@ -104,6 +105,7 @@ def Predicate.subst (bindings : List (String × Ty)) : Predicate → Predicate
   | .binding name types => .binding name (types.map (·.subst bindings))
   | .workerSafe call => .workerSafe (call.subst bindings)
   | .isolated call => .isolated (call.subst bindings)
+  | .restricted call policy => .restricted (call.subst bindings) policy
   | .sharedBank call i => .sharedBank (call.subst bindings) i
   | .disposeOnFault call ty => .disposeOnFault (call.subst bindings) (ty.subst bindings)
 

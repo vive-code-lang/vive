@@ -81,6 +81,15 @@ def emit(case, actions, out):
     source = out / f"{case}.vive"
     source.write_text(text)
     bin_dir = CORE / ".lake/build/bin"
+    # The unannotated cycle still runs below as a native blocking witness.
+    # Certification must tell the two networks apart without executing either.
+    annotated = out / f"{case}-checked.vive"
+    annotated.write_text(text.replace("proc net in", "proc net deadlock_free in"))
+    checked = subprocess.run([bin_dir / "vive", "check", annotated], capture_output=True, text=True)
+    if case == "cycle":
+        assert checked.returncode == 1 and "circular wait" in checked.stderr, checked
+    else:
+        assert checked.returncode == 0, checked
     if case == "pipeline":
         wrong_tag = text.replace("call session_send<NumberTag,word,NumberTail>", "call session_send<BitTag,word,NumberTail>", 1)
         wrong_message = text.replace("br word0 word1 x y | server bt wr reply0 reply1", "br word0 reply1 x y | server bt wr reply0 word1", 1)

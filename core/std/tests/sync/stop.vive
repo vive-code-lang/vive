@@ -19,7 +19,7 @@ private fn work(edit token, edit count)
   cancel_check(edit token)?
   goto poll
 
-fn cancel_join() -> n
+fn cancel_join [deadlock_free]() -> n
   cancel_new token ?
   if try atomic_new(0, count)
     cancel_clone token child either

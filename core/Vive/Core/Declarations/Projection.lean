@@ -51,6 +51,11 @@ def requirement (explain : Bool) (use : Requirements.Use) : Value :=
     | none => match use.goal with
       | .property kind t => [("kind", encode kind.name), ("type", encode t)]
       | .binding name ts => [("kind", encode "binding"), ("method", encode name), ("types", encode ts)]
+      | .restricted app policy =>
+        let bound := match policy with
+          | .deadlockFree => [("kind", encode "deadlockFree")]
+          | .allows ps => [("kind", encode "permitted"),("permissions",encode (ps.map Effects.Permit.spelling))]
+        bound ++ [("procedure",encode app.name),("types",encode app.types)]
       | .isolated app => [("kind", encode "isolated"), ("procedure", encode app.name), ("types", encode app.types)]
       | .workerSafe app => [("kind", encode "workerSafe"), ("procedure", encode app.name), ("types", encode app.types)]
       | .sharedBank app i => [("kind", encode "sharedBank"), ("procedure", encode app.name),
@@ -66,6 +71,7 @@ instance : Encode Procedure := ⟨fun p => object <|
   [("name", encode p.name), ("params", encode p.params), ("keyParams", encode p.keyParams),
    ("orderParams", encode p.orderParams), ("formals", encode p.formals)] ++
   optional "finiteDomains" (p.floatParam?.map fun name => object [(name, encode (floatFamilyDomain.map (·.spelling)))]) ++
+  (if p.deadlockFree then [("deadlockFree",encode true)] else []) ++
   optional "methodBindings" p.methodBindings? ++
   optional "interface" (p.interfaceMember?.map fun m =>
     object [("name",encode m.protocol),("method",encode m.name),("associated",encode (p.params.drop 1))]) ++
@@ -122,6 +128,7 @@ def procedure (name : String) (d : Proc) (view : RequirementView) (explain : Boo
     | none, .property .order (.var n) => !keys.contains n
     | _, _ => true
   { name, params := d.params, keyParams := keys, orderParams := orders, requirements, explainRequirements := explain
+    deadlockFree := d.deadlockFree
     defaultOverrides := ((methods.lookup d.name).filter (·.hasDefault)).toList.flatMap (fun b => b.targets.reverse.map Prod.fst)
     floatParam? := if d.floatFamily then d.params.head? else none
     methodBindings? := if d.isMethod then (methods.lookup d.name).map fun b => b.targets.reverse.map (·.1) else none

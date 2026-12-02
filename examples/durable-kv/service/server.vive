@@ -40,7 +40,7 @@ fn exchange(edit client:Stream, edit share:Shared<log.Store>, edit stop:Cancella
   bytes.window(view,packet,0,size)?;
   invoke codec.request(view,req) else malformed;
   invoke shared_lock(share,held,store) either;
-  if try invoke log.execute(store,view,req,response,n) {
+  if try permit[write@store.file,sync@store.file] log.execute(store,view,req,response,n) {
     invoke shared_unlock(held,store,share) either;
     if n == 0 {
       invoke cancel_request(stop) either;

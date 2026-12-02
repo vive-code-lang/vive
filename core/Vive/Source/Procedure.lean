@@ -9,6 +9,7 @@ structure ForeignBinding where
   target : Core.NativeLeaf
   mode : Core.ForeignMode
   callback : Option String
+  effect : Option (Bool × String)
 
 /-- Bind the C symbol to the procedure frame used by ordinary callers. -/
 def Declaration.foreignBinding (d : Declaration) : Except String ForeignBinding := do
@@ -28,12 +29,16 @@ def Declaration.foreignBinding (d : Declaration) : Except String ForeignBinding 
   let (callback,sig) := match sig with
     | "via" :: target :: rest => (some target,rest)
     | rest => (none,rest)
+  let (effect,sig) := match sig with
+    | "effect" :: spec :: rest => (some (false,spec),rest)
+    | "nowait" :: spec :: rest => (some (true,spec),rest)
+    | rest => (none,rest)
   let procedure ← match d.procedure with
     | some p => pure p
     | none => do
       let frame ← (Signature.parse sig).mapError fun msg => s!"{d.header.location}: {name}: {msg}"
       pure ⟨name,frame,false⟩
-  return ⟨procedure,target,mode,callback⟩
+  return ⟨procedure,target,mode,callback,effect⟩
 
 /-- A provider's callback target belongs to its defining lexical scope. -/
 def Declaration.mapCallback (d : Declaration) (resolve : String → Except String String) : Except String Declaration := do
@@ -51,6 +56,7 @@ def Declaration.parseProcedure (d : Declaration) : Except String Procedure := do
   | "proc" :: name :: raw | "method" :: name :: raw | "asm" :: "proc" :: name :: raw =>
     let cold := raw.head? == some "cold"
     let signature := if cold then raw.drop 1 else raw
+    let signature := if signature.head? == some "deadlock_free" then signature.drop 1 else signature
     let frame ← (Signature.parse signature).mapError fun e => s!"{d.header.location}: {name}: {e}"
     return ⟨name, frame, cold⟩
   | _ => d.header.problem "expected a procedure declaration"
@@ -69,10 +75,13 @@ def Declaration.renameProcedure (d : Declaration) (name : String) : Declaration 
   {d with header := {d.header with content := .text words}, procedure := d.procedure.map fun p => {p with name}}
 
 def Declaration.frameWords (d : Declaration) : List String :=
-  match d.header.words.drop (d.header.words.idxOf "proc" + 2) with
+  let frame := match d.header.words.drop (d.header.words.idxOf "proc" + 2) with
   | "c" :: _ :: "via" :: _ :: frame => frame
   | "c" :: _ :: frame | "vtable" :: _ :: frame => frame
   | frame => frame
+  match frame with
+  | "effect" :: _ :: rest | "nowait" :: _ :: rest => rest
+  | _ => frame
 
 /-- Reconstruct the physical contract for a generated logical worker. The
     structured signature keeps logical modes and ordered results as well. -/

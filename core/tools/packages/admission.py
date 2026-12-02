@@ -29,6 +29,8 @@ def contracts(image):
     for m in image["members"]:
         if "isolated" not in m["abi"] or "byteBankWrites" not in m["abi"]:
             raise ValueError("package lacks worker isolation and bank permissions; rebuild it with the current compiler")
+        if "resourceFlow" not in m["abi"]:
+            raise ValueError("package lacks resource effects and wait information. Rebuild with the current compiler")
         if "requiredReadOnly" not in m["signature"]:
             raise ValueError("package lacks logical readonly admission metadata; rebuild it with the current compiler")
         s = dict(image.get("clientSignatures", {}).get(m["signature"]["name"], m["signature"]))
@@ -44,7 +46,8 @@ def contracts(image):
         # differs from the aggregate facts of the public generic.
         kind = "impl/" if s["isPrivate"] else "proc/"
         index[kind + s["name"]] = [s, m["withoutRefusal"], m["mayFault"], m["workerSafe"],
-                                     m["abi"]["readOnly"], obligations, m["abi"]["isolated"], m["abi"]["byteBankWrites"]]
+                                     m["abi"]["readOnly"], obligations, m["abi"]["isolated"], m["abi"]["byteBankWrites"],
+                                     m["abi"]["resourceFlow"], m["abi"]["grants"]]
     for r in image["records"]:
         index["type/" + r["name"]] = r
     index["vocabulary"] = vocabulary + image["slices"]

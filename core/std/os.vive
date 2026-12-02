@@ -16,7 +16,7 @@ extern c threadsafe noescape open_raw path flags -> fd ! error = vv_os_open
 extern c threadsafe dup_raw fd -> other ! error = vv_os_dup
 extern c threadsafe close_raw fd ! error = vv_os_close
 extern c threadsafe seek_raw fd offset origin -> pos ! error = vv_os_seek
-extern c threadsafe sync_raw fd ! error = vv_os_sync
+extern c threadsafe sync_raw fd ! error = vv_os_sync effect sync@fd
 extern c threadsafe lock_raw fd ! error = vv_os_lock
 extern c threadsafe truncate_raw fd size ! error = vv_os_truncate
 
@@ -64,7 +64,7 @@ fn truncate edit io size ! error
     truncate_raw fd size error ?
 
 extern c threadsafe noescape read_raw fd edit dst -> size ! error = vv_os_read
-extern c threadsafe noescape write_raw fd socket src -> size ! error = vv_os_write
+extern c threadsafe noescape write_raw fd socket src -> size ! error = vv_os_write effect write@fd
 
 fn read edit io edit dst -> size ! error
   let fd socket
@@ -171,7 +171,7 @@ fn sync_parent path ! error
 
 extern c threadsafe socket_raw address port server -> fd ! error = vv_os_socket
 extern c threadsafe port_raw fd -> port ! error = vv_os_port
-extern c threadsafe wait_raw fd millis accepting -> out ! error = vv_os_wait
+extern c threadsafe wait_raw fd millis accepting -> out ! error = vv_os_wait effect wait@fd
 extern c threadsafe shutdown_raw fd ! error = vv_os_shutdown
 
 pub extern c threadsafe error_kind code -> kind = vv_os_error_kind

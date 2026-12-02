@@ -12,7 +12,8 @@ def indices : List String → List Nat
   | "fork" :: _ | "bind" :: _ => [1,2]
   | "match" :: "call" :: _ => [2]
   | body@("parallel" :: _) => 1 :: (body.zipIdx.filterMap fun (t,i) => if t == "|" then some (i+1) else none)
-  | _ => []
+  | op :: _ => if op.startsWith "call.permit[" then [1] else []
+  | [] => []
 
 def names (words : List String) : List String :=
   let body := (statement words).2

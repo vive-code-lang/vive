@@ -68,6 +68,7 @@ import Vive.Core.Reference.FrameOccupancy.Composition
 import Vive.Core.Reference.DequeRead
 import Vive.Core.Reference.Interleaving.Transfers
 import Vive.Core.DestinationProof
+import Vive.Core.Effects.Progress
 
 /-! The full Core library builds these standalone proofs, and `Audit.lean`
 checks the axioms they use. -/

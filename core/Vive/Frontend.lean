@@ -274,7 +274,13 @@ private def appendStatement (resolve : Resolve) (records : List Record) (p : Pro
     let some n := count.toNat? | throw s!"expected a decimal table count, got '{count}'"
     return { p with tabulate := some { count := n, width, sourceName := p.name, location := ln.location } }
   | "locals" :: _ => throw "locals must precede instructions and labels"
-  | first :: _ =>
+  | first :: rest =>
+    if first.startsWith "call.permit[" then
+      let name :: args := rest | throw "restricted call requires a named target"
+      let before := args.takeWhile fun w => !["->","else","?"].contains w
+      let actuals := (Vive.Source.Call.parse before).operands.getD (p.args.map (·.name))
+      let limit ← Core.Effects.parseLimit first actuals
+      return ← appendInstruction resolve p {ln with content := "call" :: name :: args, effectLimit := some limit}
     if ["end", "import", "proc", "table", "map", "record", "resource"].contains first then throw s!"unexpected '{first}' in {p.name}"
     return ← appendInstruction resolve p ln
   | [] => return p
@@ -345,7 +351,7 @@ private def parseModule (module : Vive.Source.Module) : Result Source := do
       doc := {doc with procs := doc.procs.push {
         header := ln, name := binding.procedure.name, sig := [], frame := some binding.procedure.frame,
         isPrivate := decl.isPrivate, nativeLeaf := some binding.target, foreignMode := binding.mode,
-        callback := binding.callback }}
+        callback := binding.callback, effect := binding.effect }}
     | "method" :: name :: sig | "private" :: "method" :: name :: sig =>
       doc := {doc with procs := doc.procs.push {
         header := ln, name, sig, frame := decl.procedure.map (·.frame), isPrivate := decl.isPrivate, isMethod := true }}
@@ -359,6 +365,29 @@ private def parseModule (module : Vive.Source.Module) : Result Source := do
     | _ => throw s!"{loc}: {Syntax.expectedDeclaration}"
   return doc
 
+private def providerEffect (p : Proc) (nowait : Bool) (spec : String) : Result Core.Effects.Provider := do
+  if spec == "pure" then return ⟨"pure",none,.immediate,none⟩
+  let arg := fun (name : String) => do
+    let some i := p.args.findIdx? (·.name == name) | throw s!"unknown provider operand '{name}'"
+    return i
+  let [label,subject] := spec.splitOn "@" | throw "expected effect@input"
+  unless label != "pure" && (label.splitOn ".").all (Identifier.valid ·) do throw s!"invalid effect '{label}'"
+  let kind := Core.Effects.Wait.parse label
+  if nowait && kind != .unknown then throw "a protocol transition defines its own wait behavior"
+  let (slot,mode) ← match subject.splitOn ":" with
+    | [id] => pure (← arg id, none)
+    | [id,flag] => pure (← arg id, some (← arg flag))
+    | _ => throw "expected effect@slot or effect@slot:wait"
+  let target := p.args[slot]!
+  if kind == .newLock || kind == .open then
+    unless target.ty == .word && p.isFreshSuccessResult target do throw "creation requires a fresh word identity"
+  else if kind != .unknown then
+    unless target.live && target.ty == .word do throw "a protocol transition requires a live word identity"
+  if let some i := mode then
+    unless (kind == .lock || kind == .send || kind == .receive) && p.args[i]!.live && p.args[i]!.ty == .word do
+      throw "a wait mode requires a lock or channel operation and a live word"
+  return ⟨label, some slot, if nowait then .immediate else kind, mode⟩
+
 private def procedure (resolve : Resolve) (records : List Record) (fields : List ByteFields)
     (file : String) (imports : List Vive.Std.Library) (raw : RawProc) : Result Proc := do
   let loc := raw.header.location
@@ -368,7 +397,11 @@ private def procedure (resolve : Resolve) (records : List Record) (fields : List
     | some signature => pure signature
     | none => problemAt loc (Vive.Source.Signature.parse raw.sig)
   let mut p ← problemAt loc (header resolve imports loc file raw.name raw.isPrivate signature)
+  let kind := if raw.isMethod then "method" else "proc"
+  let modifiers := raw.header.words.drop (raw.header.words.idxOf kind + 2)
+  let deadlockFree := (modifiers.dropWhile (· == "cold")).head? == some "deadlock_free"
   p := {p with
+    deadlockFree,
     sourceName := raw.sourceName?.getD p.name, sourceSlots := raw.sourceSlots
     cold := raw.cold, policyDefault := raw.header.words.head? == some "policy"}
   if raw.isMethod then return {p with isMethod := true, interfaceMember := signature.member}
@@ -376,7 +409,8 @@ private def procedure (resolve : Resolve) (records : List Record) (fields : List
     let callback ← raw.callback.mapM fun spec => problemAt loc do
       let (name,args) ← nameArg spec
       return (name,← args.mapM (resolve p.params))
-    return {p with nativeLeaf := some leaf, foreignMode := raw.foreignMode, callback}
+    let effect ← raw.effect.mapM fun (instant,spec) => problemAt loc (providerEffect p instant spec)
+    return {p with nativeLeaf := some leaf, foreignMode := raw.foreignMode, callback, providerEffect := effect}
   let mut names := Std.HashSet.ofList (p.slots.map (·.name))
   let mut locals := p.locals.toArray
   let mut sourceLabels := {}
