@@ -4,7 +4,8 @@ import Vive.Core.Reference.FrameOccupancy.Inventory
 namespace Vive.Core.Reference.Ownership
 open FrameOccupancy.Composition
 
-/-- Transfers whose overwritten positions have no owning occurrences. -/
+/-- Side conditions on pure writes and transfers. The remaining operators
+    must establish custody in their own primitive proofs. -/
 def safeOp (rs : List Record) (row : Facts) : Op → Bool
   | .alloc d _ | .fromWords d _ | .init d _ | .sinit d _ | .clear d
   | .borrow d .. | .borrowCell d .. | .openWindow ⟨d,_,_,_,_⟩
@@ -16,15 +17,13 @@ def safeOp (rs : List Record) (row : Facts) : Op → Bool
   | .move src dst | .take src dst | .stake src _ dst =>
       src != dst && disposable rs row[dst]!
   | .endLoans ids => ids.all (fun i => disposable rs row[i]!)
-  | .drop _ | .store .. | .reserve .. | .returnOctets .. | .cmp .. | .boolEq .. | .shas .. | .joinStart
-  | .byteStore .. | .smove .. | .smoveWithin .. | .srotate .. => true
   | .releaseEmpty i => (row[i]! matches .data (.indexed _) | .data (.buffer _))
   | .sput i _ j | .put i j | .exchangeField i _ _ j => i != j
   | .pack dst fields | .inject dst _ fields => decide fields.Nodup && disposable rs row[dst]!
   | .unpack src fields | .caseOf src _ fields _ =>
       decide (src :: fields).Nodup && fields.all (fun i => disposable rs row[i]!)
   | .call _ _ ids _ => ids.all (· < row.size)
-  | _ => false
+  | _ => true
 
 def safeAt (rs : List Record) (_d : Proc) (row : Facts) : Instr → Bool
   | .step op .. => safeOp rs row op

@@ -435,7 +435,7 @@ private theorem denied_edge (eligible : Provider.canRefuse op)
   cases op <;> try contradiction
   case alloc | joinStart => cases computed; rfl
   case reserve =>
-    simp only [primitive,simple,projection,aggregate,storage,sparse,octets,growth] at computed
+    simp only [primitive,simple,projection,aggregate,storage,sparse,octets,growth,transfers,dense,slices,copies,variants] at computed
     split at computed <;> cases computed <;> rfl
 
 private theorem walk (cert : Certificate source program root hosted)
@@ -654,7 +654,9 @@ theorem Certificate.called {root : CheckedProc} (cert : Certificate source progr
     have guard := (body.site _ _ site (seen.realizes.size_eq.trans
       ((frame_size path).trans entry.realizes.size_eq.symm))).2.2
     have inside : ∀ i ∈ xs, i < f.slots.size := by
-      simpa [Ownership.safeAt,Ownership.safeOp,seen.size,List.all_eq_true] using guard
+      intro i hit
+      rw [← seen.size]
+      exact of_decide_eq_true (List.all_eq_true.mp guard i hit)
     have arity := prepare_size prepared
     obtain ⟨children,rfl,order,kept⟩ := prepare_views prepared
     have input := seen.gathered xs

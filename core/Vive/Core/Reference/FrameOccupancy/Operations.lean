@@ -3,6 +3,8 @@ import Vive.Core.Reference.FrameOccupancy.Sparse
 import Vive.Core.Reference.FrameOccupancy.Octets
 import Vive.Core.Reference.FrameOccupancy.Scalar
 import Vive.Core.Reference.FrameOccupancy.Growth
+import Vive.Core.Reference.FrameOccupancy.Copies
+import Vive.Core.Reference.FrameOccupancy.Variants
 
 /-! Reference values and physical slot facts across ordinary calls. -/
 namespace Vive.Core.Reference.FrameOccupancy.Composition
@@ -137,18 +139,32 @@ theorem simple_sound (seen : Matches records args a s)
     first | cases done; exact seen.put _ (Fact.stored .word) | obtain ⟨_,_⟩ := v; cases done; exact seen.put _ (Fact.stored .word)
 
 
+def transfers (rs : List Record) (a : Facts) (typed : Nat → Layout) (op : Op) : Option Edges :=
+  dense rs a typed op <|> slices rs a typed op <|> copies rs a op <|> variants rs a op
+
 def primitive (rs : List Record) (d : Proc) (a : Facts) (op : Op) : Option Edges :=
   let typed := fun i => layout rs (Check.slotAt d i).ty
-  simple a op <|> projection rs a typed op <|> aggregate rs a typed op <|> storage rs a typed op <|> sparse rs a op <|> octets a op <|> growth a op
+  simple a op <|> projection rs a typed op <|> aggregate rs a typed op <|> storage rs a typed op <|> sparse rs a op <|> octets a op <|> growth a op <|> transfers rs a typed op
 
 theorem chose {x y : Option Edges} (found : (x <|> y) = some item) :
     x = some item ∨ y = some item := by
   cases x <;> simp_all
 
+theorem transfers_sound (seen : Matches records args a s)
+    (ran : runOp policy s mem op = .ok out) (known : transfers records a typed op = some edges) :
+    Handled records args s mem out edges := by
+  rcases chose known with h | h
+  · exact dense_sound seen ran h
+  rcases chose h with h | h
+  · exact slices_sound seen ran h
+  rcases chose h with h | h
+  · exact copies_sound seen ran h
+  · exact variants_sound seen ran h
+
 theorem unpack_size (seen : Matches records args a s)
     (known : primitive records d a (.unpack src ids) = some edges)
     (held : liveAt s src = .ok (.record vs)) : ids.length = vs.length := by
-  simp only [primitive,simple,projection,aggregate,storage,sparse,octets,growth] at known
+  simp only [primitive,simple,projection,aggregate,storage,sparse,octets,growth,transfers,dense,slices,copies,variants] at known
   split at known <;> try contradiction
   rename_i ts ty
   split at known <;> try contradiction
@@ -171,6 +187,8 @@ theorem primitive_sound (seen : Matches records args a s)
   · exact sparse_sound seen ran h
   rcases chose h with h | h
   · exact octets_sound seen ran h
+  rcases chose h with h | h
   · exact growth_sound seen ran h
+  · exact (transfers_sound seen ran h).next
 
 end Vive.Core.Reference.FrameOccupancy.Composition

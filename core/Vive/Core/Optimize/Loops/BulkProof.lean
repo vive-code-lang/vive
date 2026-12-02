@@ -45,7 +45,7 @@ theorem puts (initial : cells.size ≤ cap) (items : List α) :
 theorem referenceAppend (root : liveAt slots buf = .ok (.buffer cap live))
     (view : liveAt slots src = .ok (.slice cells lo hi))
     (fits : live.size + (cells.toSubarray lo hi).size ≤ cap)
-    (completed : Batch.run (put cap) (cells.toSubarray lo hi).toArray.toList live = .again next) :
+    (completed : Batch.run (put cap) (IndexedBuffer.materialize (cells.toSubarray lo hi)).toList live = .again next) :
     runOp policy slots mem (.appendSlice buf src) =
       .ok ⟨true, slots.set! buf (some (.buffer cap next)), mem⟩ := by
   rw [puts (by omega)] at completed

@@ -853,7 +853,7 @@ theorem copyFromSlice_at (root : liveAt slots buf = .ok (.buffer cap live))
     runOp policy slots mem (.copyFromSlice buf first stop src) =
       if a.toNat ≤ b.toNat ∧ b.toNat ≤ live.size ∧ b.toNat - a.toNat = (cells.toSubarray lo hi).size then
         .ok ⟨true, slots.set! buf (some (.buffer cap (live.extract 0 a.toNat ++
-          (cells.toSubarray lo hi).toArray ++ live.extract b.toNat live.size))), mem⟩
+          (IndexedBuffer.materialize (cells.toSubarray lo hi)) ++ live.extract b.toNat live.size))), mem⟩
       else .ok ⟨false, slots, mem⟩ := by
   have dest : readBuffer slots buf = .ok (cap, live) := by
     simp [readBuffer, root, bind, Except.bind, pure, Except.pure]
@@ -895,7 +895,7 @@ theorem appendSlice_at (root : liveAt slots buf = .ok (.buffer cap live))
     (view : liveAt slots src = .ok (.slice cells lo hi)) :
     runOp policy slots mem (.appendSlice buf src) =
       if live.size + (cells.toSubarray lo hi).size ≤ cap then
-        .ok ⟨true, slots.set! buf (some (.buffer cap (live ++ (cells.toSubarray lo hi).toArray))), mem⟩
+        .ok ⟨true, slots.set! buf (some (.buffer cap (live ++ (IndexedBuffer.materialize (cells.toSubarray lo hi))))), mem⟩
       else .ok ⟨false, slots, mem⟩ := by
   have dest : readBuffer slots buf = .ok (cap, live) := by
     simp [readBuffer, root, bind, Except.bind, pure, Except.pure]

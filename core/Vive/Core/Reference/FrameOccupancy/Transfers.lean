@@ -48,8 +48,9 @@ private theorem release_empty (seen : Matches rs args row s) (plain : safeOp rs 
     intro x hx
     have none := occupiedCells.empty (xs := xs) (by simpa [count] using emptyCount) x (Array.mem_toList.mp hx)
     rw [none];rfl
-  · rename_i emptyCount
-    simp_all
+  · rename_i xs cap _ emptyCount
+    have empty : xs = #[] := Array.size_eq_zero_iff.mp (by simpa using emptyCount)
+    rw [Asset.buffer,empty];rfl
 
 private theorem ensured (raw : action = Except.ok out) (h : Result.Ensures (Step s m) action) : Step s m out := by
   unfold Result.Ensures at h

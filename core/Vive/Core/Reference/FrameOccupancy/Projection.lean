@@ -58,9 +58,9 @@ theorem Matches.selected (seen : Matches rs args a s) (valid : selected rs a[i]!
       cases chosen
       exact fields_sound item selection rest
 
-private def elements (t : Ty) : Layout → Bool
+def elements (t : Ty) : Layout → Bool
   | .product ts => ts.all (· == t)
-  | .buffer elem | .indexed elem | .cell elem | .slice elem => elem == t
+  | .buffer elem | .indexed elem | .cell elem | .slice elem | .cursor elem => elem == t
   | _ => false
 
 def residentOf (rs : List Record) (a : Fact) (t : Ty) : Bool :=

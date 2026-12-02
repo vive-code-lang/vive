@@ -1,0 +1,104 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Dense
+import Vive.Core.Reference.FrameOccupancy.Projection
+
+namespace Vive.Core.Reference.FrameOccupancy.Composition
+open Ownership
+
+def slices (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Option Edges
+  | .openSpan dst .. =>
+    if disposable rs a[dst]! then some ⟨a.set! dst (.data .span),some a⟩ else none
+  | .openSlice dst src .. => do
+    let .slice t := typed dst | none
+    if disposable rs a[dst]! ∧ residentOf rs a[src]! t then
+      return ⟨a.set! dst (.data (.slice t)),some a⟩
+    none
+  | _ => none
+
+private def backing : Value → Array Value
+  | .record xs => xs.toArray
+  | .buffer _ xs | .slice xs .. => xs
+  | .compact _ c => c.pending.toArray
+  | _ => #[]
+
+private theorem backed (shape : Shaped rs k v) (uniform : elements t k) (hit : x ∈ backing v) :
+    Shaped rs (layout rs t) x := by
+  cases shape <;> try contradiction
+  case product ts vs width items =>
+    have member : x ∈ vs := by simpa [backing] using hit
+    obtain ⟨i,vi,eq⟩ := List.mem_iff_getElem.mp member
+    have ti : i < ts.length := by omega
+    have same : ts[i] = t := beq_iff_eq.mp (List.all_eq_true.mp uniform _ (List.getElem_mem ti))
+    exact Shaped.field (.product width items) ((getElem?_pos ts i ti).trans (congrArg some same))
+      ((getElem?_pos vs i vi).trans (congrArg some eq))
+  case slice items | buffer items => cases beq_iff_eq.mp uniform; exact items _ hit
+  case cell item => cases beq_iff_eq.mp uniform; simp [backing] at hit; cases hit; exact item
+  case indexed => simp [backing] at hit
+  case cursor items =>
+    cases beq_iff_eq.mp uniform
+    apply items
+    exact List.mem_append_right _ (by simpa [backing] using hit)
+
+private def base : Value → Value | .reference v => v | x => x
+
+private theorem Matches.backed (seen : Matches rs args a slots) (valid : Composition.residentOf rs a[i]! t)
+    (read : liveAt slots i = .ok v) : ∀ x ∈ backing (base v), Shaped rs (layout rs t) x := by
+  unfold Composition.residentOf at valid
+  cases kind : a[i]!.kind <;> simp only [kind,Option.any_none,Option.any_some] at valid
+  · contradiction
+  have shape := seen.value (.inr kind) read
+  intro x hit
+  cases shape <;> try contradiction
+  case reference item => exact Composition.backed item valid hit
+  all_goals apply Composition.backed _ valid hit; constructor <;> assumption
+
+private theorem base_array (xs : Array Value) (lo hi : Nat) :
+    (xs.toSubarray lo hi).array = xs := by
+  unfold Array.toSubarray; split <;> split <;> rfl
+
+private theorem selected_array (project : Span.project src i n = some v) : v.array = src.array := by
+  unfold Span.project at project
+  split at project <;> cases project
+  rfl
+
+theorem slices_sound (seen : Matches rs args a s)
+    (raw : runOp policy s m op = .ok out) (check : slices rs a typed op = some e) :
+    Handled rs args s m out e := by
+  cases op <;> try contradiction
+  case openSpan d _ _ _ =>
+    simp only [slices] at check
+    split at check <;> cases check
+    rename_i clean
+    obtain ⟨_,_,next⟩ := Result.bind_ok raw
+    obtain ⟨_,_,next⟩ := Result.bind_ok next
+    obtain ⟨_,_,done⟩ := Result.bind_ok next
+    dsimp only at done
+    split at done <;> cases done
+    · exact ⟨seen.put d (Fact.stored .span),fun _ => preserved fun a =>
+        a.replace (by simp [omitted a (seen.slot d) clean])⟩
+    · exact .no seen
+  case openSlice dst src _ _ =>
+    simp only [slices] at check
+    split at check <;> try contradiction
+    rename_i t kind
+    split at check <;> cases check
+    rename_i valid
+    obtain ⟨v,held,next⟩ := Result.bind_ok raw
+    have data := seen.backed valid.2 held
+    dsimp only at next
+    split at next <;> try contradiction
+    all_goals
+      simp only [pure_bind] at next
+      obtain ⟨_,_,next⟩ := Result.bind_ok next
+      obtain ⟨_,_,done⟩ := Result.bind_ok next
+      split at done
+      · rename_i view project
+        cases done
+        have cells : ∀ v ∈ view.array, Shaped rs (layout rs t) v := by
+          rw [selected_array project,base_array]
+          exact data
+        exact ⟨seen.put dst (Fact.stored (.slice cells)),fun _ => preserved fun a =>
+          a.replace (by simp [omitted a (seen.slot dst) valid.1])⟩
+      · cases done; exact .no seen
+
+end Vive.Core.Reference.FrameOccupancy.Composition

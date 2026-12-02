@@ -1,25 +1,69 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.FrameOccupancy.Projection
+import Vive.Core.Reference.FrameOccupancy.Inventory
 
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 
-/-- A scalar instruction that can copy a value must read a scalar place. -/
-def scalarPlace (rs : List Record) (a : Facts) : ScalarInstr → Bool
-  | .copy i => decide (a[i]!.fits .scalar)
-  | .project i p => selected rs a[i]! p == some .scalar
-  | _ => true
+/-- Copies retain the source, so they must never carry owned storage.
+    A whole-slot copy also keeps its input origin. -/
+def scalarPlace (rs : List Record) (a : Facts) : ScalarInstr → Fact
+  | .copy i => a[i]!
+  | .project i p => ((selected rs a[i]! p).map Fact.store).getD .unknown
+  | _ => .data .scalar
 
-theorem Matches.scalar (seen : Matches rs args a slots) (valid : scalarPlace rs a op)
-    (ran : scalarResult slots op = .ok (some x)) : Shaped rs .scalar x := by
+def refuses : ScalarInstr → Bool
+  | .fromBits p (.lit n) => !(n.toNat < 2^p.width)
+  | .octetOfWord (.lit n) => !(n.toNat < 256)
+  | .fromBits p _ => p.width < 64
+  | .integer .. | .octetOfWord _ => true
+  | _ => false
+
+theorem scalar_refused (ran : scalarResult slots op = .ok none) : refuses op := by
+  cases op <;> try rfl
+  case fromBits p arg =>
+    obtain ⟨n,read,done⟩ := Result.bind_ok ran
+    split at done
+    · cases done
+    rename_i denied
+    cases arg with
+    | lit v => cases read; simp [refuses,denied]
+    | reg i =>
+      change decide (p.width < 64) = true
+      apply decide_eq_true
+      by_cases small : p.width < 64
+      · exact small
+      exact (denied (Nat.lt_of_lt_of_le n.toNat_lt (Nat.pow_le_pow_right (by decide) (by omega)))).elim
+  case octetOfWord arg =>
+    cases arg <;> try rfl
+    obtain ⟨_,read,done⟩ := Result.bind_ok ran
+    cases read
+    try dsimp only at done
+    split at done
+    · cases done
+    · rename_i denied; simp [refuses,denied]
+  case wordOfOctet =>
+    obtain ⟨x,_,bad⟩ := Result.bind_ok ran
+    cases x <;> cases bad
+  case boolSet => cases ran
+  all_goals
+    obtain ⟨_,_,done⟩ := Result.bind_ok ran
+    repeat' obtain ⟨_,_,done⟩ := Result.bind_ok done
+    cases done
+
+theorem Matches.scalar (seen : Matches rs args a slots) (valid : Ownership.disposable rs (scalarPlace rs a op))
+    (ran : scalarResult slots op = .ok (some x)) : (scalarPlace rs a op).Holds rs args (some x) := by
   cases op
-  case copy =>
+  case copy i =>
     obtain ⟨v,read,done⟩ := Result.bind_ok ran
     cases done
-    exact seen.value (of_decide_eq_true valid) read
-  case project =>
+    exact source_slot read ▸ seen.slot i
+  case project i path =>
     obtain ⟨v,read,done⟩ := Result.bind_ok ran
     cases done
-    exact seen.selected (beq_iff_eq.mp valid) read
+    cases kind : Composition.selected rs a[i]! path <;> simp only [scalarPlace,kind,Option.map_some,Option.getD_some] at valid ⊢
+    · contradiction
+    · exact Fact.stored (seen.selected kind read)
+  all_goals apply Fact.stored (shape := .scalar)
   case integer =>
     obtain ⟨_,_,next⟩ := Result.bind_ok ran
     obtain ⟨_,_,done⟩ := Result.bind_ok next
@@ -55,8 +99,8 @@ def projection (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → 
       return ⟨a.set! dst (a[src]!.borrow (.reference ty)),some a⟩
     none
   | .scalar dst op =>
-    if scalarPlace rs a op then
-      some ⟨a.set! dst (.data .scalar), if op matches .project .. | .copy _ | .wordOfOctet _ then none else some a⟩
+    if Ownership.disposable rs (scalarPlace rs a op) then
+      some ⟨a.set! dst (scalarPlace rs a op), if refuses op then some a else none⟩
     else none
   | _ => none
 
@@ -69,11 +113,8 @@ theorem projection_sound (seen : Matches records args a s)
     split at known <;> cases known
     obtain ⟨v,result,done⟩ := Result.bind_ok ran
     cases v <;> cases done
-    · cases fn <;> try exact ⟨_,rfl,seen⟩
-      all_goals
-        obtain ⟨x,_,bad⟩ := Result.bind_ok result
-        first | cases bad | cases x <;> cases bad
-    · exact seen.put dst (Fact.stored (seen.scalar ‹_› result))
+    · exact ⟨_,by simp only [scalar_refused result,if_true],seen⟩
+    · exact seen.put dst (seen.scalar ‹_› result)
   case borrow dst src path =>
     simp only [projection] at known
     split at known <;> try contradiction

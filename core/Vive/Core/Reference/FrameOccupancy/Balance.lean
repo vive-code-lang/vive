@@ -16,7 +16,7 @@ private theorem projections (seen : Matches rs args row s) (guard : safeOp rs ro
     obtain ⟨v,read,done⟩ := Result.bind_ok raw
     cases v <;> cases done
     · exact unchanged _ _
-    · cases seen.scalar ‹_› read <;> exact trivialWrite seen guard (by simp)
+    · exact trivialWrite seen guard (fun a => omitted a (seen.scalar ‹_› read) ‹_›)
   case borrow =>
     obtain ⟨_,_,done⟩ := Result.bind_ok raw
     cases done
@@ -138,7 +138,9 @@ theorem primitive_balance (seen : Matches rs args row s) (guard : safeOp rs row 
   · exact sparse_balance seen guard raw h
   rcases chose h with h | h
   · exact return_octets seen raw h
-  cases op <;> try contradiction
-  exact reserve_balance raw
+  rcases chose h with h | h
+  · cases op <;> try contradiction
+    exact reserve_balance raw
+  · exact (transfers_sound seen raw h).cost funds
 
 end Vive.Core.Reference.Ownership
