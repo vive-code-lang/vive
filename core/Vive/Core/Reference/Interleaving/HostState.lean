@@ -1,15 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Interleaving.HostControl
+import Vive.Core.Reference.Interleaving.HostLoans
 
 namespace Vive.Core.Reference.Interleaving.Hosted
 open Scheduler (Activation Task World)
 open FrameOccupancy
-
-abbrev Path (p : Checked) (policy : RunPolicy) :=
-  Provider.History p policy (Composition.Supply p.records)
-
-abbrev Current (p : Checked) (policy : RunPolicy) (q : CheckedProc) (args : Slots) :=
-  Provider.Current p policy (Composition.Supply p.records) q (entrySlots q args)
 
 def Returned (p : Checked) (policy : RunPolicy) (q : CheckedProc) (args slots : Slots) (ok : Bool) :=
   ∃ pc, Path p policy q (entrySlots q args) pc slots ∧ q.code[pc]? = some (.ret ok)
@@ -21,7 +15,7 @@ private theorem Returned.replay {arm : Parallel.Arm} (h : Returned p policy f (g
   obtain ⟨_,ran,stop⟩ := h
   exact .call prior site (prepare_empty _ _) (procedure found) ran stop
 
-theorem rejoined (site : Parallel.site q pc = .ok fork) (launch : policy.admitParallel = true)
+theorem rejoined (site : Parallel.site q pc = .ok fork)
     (past : Path p policy q start pc s)
     (lf : Machine.findProc p fork.left.name = .ok lp) (rf : Machine.findProc p fork.right.name = .ok rp)
     (left : Returned p policy lp (gather s fork.left) xs l)
@@ -30,8 +24,7 @@ theorem rejoined (site : Parallel.site q pc = .ok fork) (launch : policy.admitPa
       (restoreArgs (restoreArgs (moveArgs s (fork.left.slots ++ fork.right.slots)) fork.left.slots xs) fork.right.slots ys) := by
   refine replayJoin site ?_ (left.replay lf) (right.replay rf)
   intro _ _ gate
-  have take := Provider.History.op past gate (m := {}) (out := ⟨policy.admitParallel,s,{}⟩) rfl
-  simpa only [launch,↓reduceIte] using take
+  exact .scheduled past gate .gate
 
 structure Began (source : Program) (p : Checked) (names : List String) (q : CheckedProc) (args : Slots) : Prop where
   body : ∃ name ∈ names, p.findProc? name = some q ∧ Nonempty (Composition.Certificate source p name true)
@@ -54,14 +47,14 @@ theorem Began.prepare (input : Began source p names q args) (here : Current p po
     (prepared : prepareCall f.slots xs ws = .ok (some (actual,parents))) :
     Composition.Inputs p.records child.decl actual := by
   obtain ⟨_,_,resolved,⟨proof⟩⟩ := input.body
-  exact proof.prepare resolved input.valid here site target prepared
+  exact proof.prepare resolved input.valid here.typed site target prepared
 
 theorem Began.dispatch (input : Began source p names q args) (control : Control p names)
     (here : Current p policy q args f stack) (site : Parallel.site f.proc f.pc = .ok gate)
     (lf : Machine.findProc p gate.left.name = .ok left) (rf : Machine.findProc p gate.right.name = .ok right) :
     Began source p names left (gather f.slots gate.left) ∧ Began source p names right (gather f.slots gate.right) := by
   obtain ⟨_,_,resolved,⟨proof⟩⟩ := input.body
-  obtain ⟨ls,rs,lc,rc,lplain,rplain⟩ := proof.dispatch resolved input.valid here site lf rf
+  obtain ⟨ls,rs,lc,rc,lplain,rplain⟩ := proof.dispatch resolved input.valid here.typed site lf rf
   have body := (input.current control here).1
   obtain ⟨_,_,⟨_,l⟩,⟨_,r,_⟩⟩ := ParallelReturn.site_calls _ _ _ site
   exact ⟨⟨⟨_,(body.calls l (found lf)).1,found lf,lc⟩,lplain,ls⟩,
@@ -71,7 +64,7 @@ theorem Began.exit (input : Began source p names q args) (ret : Returned p polic
     Composition.Outputs p.records q.decl args ok slots := by
   obtain ⟨_,_,resolved,⟨proof⟩⟩ := input.body
   obtain ⟨_,path,site⟩ := ret
-  exact Composition.suppliedReturn proof resolved input.valid path site
+  exact Composition.suppliedReturn proof resolved input.valid path.typed site
 
 /-- Before either worker returns, both have already received their
     typed arguments. The waiting caller retains its own full history. -/
@@ -82,7 +75,7 @@ inductive Forest (source : Program) (p : Checked) (names : List String) (policy 
   | done (input : Began source p names q args) (exit : Returned p policy q args slots ok) :
       Forest source p names policy q args (.returned (.returned ok slots) held banks)
   | joining (input : Began source p names q args) (current : Current p policy q args a.frame a.stack)
-      (site : Parallel.site a.frame.proc a.frame.pc = .ok fork) (launch : policy.admitParallel = true)
+      (site : Parallel.site a.frame.proc a.frame.pc = .ok fork) (launch : launches policy a = true)
       (lf : Machine.findProc p fork.left.name = .ok lp) (rf : Machine.findProc p fork.right.name = .ok rp)
       (left : Forest source p names policy lp (gather a.frame.slots fork.left) l)
       (right : Forest source p names policy rp (gather a.frame.slots fork.right) r) :
@@ -112,7 +105,7 @@ def Suspended (source : Program) (p : Checked) (ks : List Machine.Continuation) 
   ∀ k ∈ ks, Parked source p k.caller k.args
 
 private theorem Began.saved (inputs : Began source p names q args)
-    (saved : Provider.SavedPath p policy (Composition.Supply p.records) q (entrySlots q args) proc start stack) :
+    (saved : Provider.SavedPath p policy (Supply p) q (entrySlots q args) proc start stack) :
     start.size = proc.decl.slots.length ∧ Suspended source p stack := by
   obtain ⟨_,_,resolved,⟨proof⟩⟩ := inputs.body
   induction saved with
@@ -123,7 +116,7 @@ private theorem Began.saved (inputs : Began source p names q args)
     have formals : Machine.findProc p name = .ok callee := by simp [Machine.findProc,found]
     have input := inputs.prepare here site formals prepared
     have now : Typed source p caller :=
-      ⟨(Composition.frame_size path).trans ih.1,Composition.suppliedCurrent proof resolved inputs.valid here⟩
+      ⟨(Provider.History.frame_size path).trans ih.1,Composition.suppliedCurrent proof resolved inputs.valid here.typed⟩
     refine ⟨by simp [entrySlots,Proc.slots,input.arity],fun k member => ?_⟩
     rcases List.mem_cons.mp member with rfl|member
     · exact now.park xs
@@ -132,9 +125,10 @@ private theorem Began.saved (inputs : Began source p names q args)
 theorem Began.frame (inputs : Began source p names q args) (now : Current p policy q args f ks) :
     Typed source p f ∧ Suspended source p ks := by
   obtain ⟨_,_,hit,⟨proof⟩⟩ := inputs.body
+  have checked := now.typed
   obtain ⟨_,saved,path⟩ := now
   obtain ⟨size,earlier⟩ := inputs.saved saved
-  exact ⟨⟨(Composition.frame_size path).trans size,Composition.suppliedCurrent proof hit inputs.valid ⟨_,saved,path⟩⟩,earlier⟩
+  exact ⟨⟨(Provider.History.frame_size path).trans size,Composition.suppliedCurrent proof hit inputs.valid checked⟩,earlier⟩
 
 /-- All live frames match their flow row. Suspended frames match the
     pre-transfer row with exactly the delegated slots vacated. Completed
@@ -157,5 +151,15 @@ theorem Forest.inventory (live : Forest source p names policy q args t) : Invent
   | joining input before _ _ _ _ _ _ left right =>
     obtain ⟨f,ks⟩ := input.frame before
     exact .joining (f.park _) ks left right
+
+/-- A worker's incoming memory-view descriptors survive every call,
+    narrowed window, provider response and rejoin on its history. -/
+theorem Forest.descriptor (live : Forest source p names policy q args (.returned (.returned tag slots) held banks))
+    (safe : Control p names) (known : views p names) (i : Fin q.decl.args.length)
+    (incoming : Schedule.descriptor q i.val) : slots[i.val]? = args[i.val]? := by
+  cases live with | done input exit =>
+    obtain ⟨_,path,_⟩ := exit
+    have bound : i.val < args.size := input.valid.arity.symm ▸ i.isLt
+    rw [path.descriptor safe known input.registered incoming,entrySlots,Array.getElem?_append_left bound]
 
 end Vive.Core.Reference.Interleaving.Hosted

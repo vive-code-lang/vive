@@ -83,6 +83,16 @@ private theorem Describes.at_step (h : Describes proc pc slot ok target delta)
   | jump atPC => rw [hit] at atPC; cases atPC
   | step atPC change => rw [hit] at atPC; cases atPC; exact ⟨rfl,change⟩
 
+private theorem Change.no_event (h : Change i op ok delta) (raw : Provider.Observed op s ok t) : False := by
+  cases h with
+  | update matched => cases raw <;> cases matched
+  | unchanged _ _ => cases raw <;> contradiction
+
+private theorem Change.deny_delta (h : Change i op ok delta) (why : MayDeny op) : delta = 0 := by
+  cases h with
+  | update matched => cases why <;> cases matched
+  | unchanged _ _ => rfl
+
 private theorem Change.call_delta (h : Change i (.call name tys args windows) ok delta) : delta = 0 := by
   cases h with
   | update matched => cases matched
@@ -112,6 +122,16 @@ theorem raw_edge (raw : Reference.RawStep proc policy pc s dst t) :
       exact Range.reference_writes exec known i apart
     obtain ⟨target,change⟩ := e.source.at_step atPC
     exact ⟨target,change.run_word read exec⟩
+  | @scheduled _ _ _ ok _ atPC event =>
+    refine ⟨ok,by cases ok <;> simp [targets,atPC],?_,fun _ e => ?_⟩
+    · intro i clear
+      obtain ⟨_,known,_⟩ := untouched_step atPC clear
+      cases event <;> contradiction
+    exact ((e.source.at_step atPC).2.no_event event).elim
+  | denied atPC why =>
+    refine ⟨false,by simp [targets,atPC],fun _ _ => rfl,fun read e => ?_⟩
+    obtain ⟨target,change⟩ := e.source.at_step atPC
+    exact ⟨target,by simpa [change.deny_delta why] using read⟩
   | windowRefused atPC =>
     refine ⟨false,by simp [targets,atPC],fun _ _ => rfl,fun read e => ?_⟩
     obtain ⟨target,change⟩ := e.source.at_step atPC
@@ -183,6 +203,7 @@ theorem header_step (atPC : proc.code[head]? = some (.step (.cmp .lt (.reg contr
     (nonempty : head+1 < finish) : dst = head+1 ∧ t = s ∧ x.toNat < y.toNat := by
   cases raw with
   | jump hit => rw [atPC] at hit; cases hit
+  | scheduled hit why | denied hit why => rw [atPC] at hit; cases hit; cases why
   | windowRefused hit => rw [atPC] at hit; cases hit
   | call hit _ _ => rw [atPC] at hit; cases hit
   | op hit ran =>

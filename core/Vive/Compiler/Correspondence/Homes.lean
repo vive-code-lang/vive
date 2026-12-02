@@ -95,12 +95,24 @@ private def transfer (q : CheckedProc) (pc : Nat) (facts : Facts) : List (Nat ×
 private def Valid (q : CheckedProc) (facts : Facts) (s : Slots) :=
   s.size = q.decl.slots.length ∧ Holds facts s
 
+theorem sameScheduled (step : Provider.Observed op s ok t)
+    (same : stable op i) : t[i]? = s[i]? := by
+  cases step <;> first | rfl | cases same
+
 private theorem transition (valid : Valid q facts s) (step : RawStep q policy pc s j t) :
     ∃ f, (j,f) ∈ transfer q pc facts ∧ Valid q f t := by
   cases step with
   | jump h => exact ⟨facts, by simp [transfer,h],valid⟩
   | op h ran =>
     exact ⟨_,by simp only [transfer,h,←valid.1]; split <;> simp, (run_size ran).trans valid.1,evolved valid.2 ran⟩
+  | denied hit allowed =>
+    rename_i op y
+    have same : update q.decl.slots.length op facts = keep op facts := by cases allowed <;> rfl
+    exact ⟨keep op facts,by simp [transfer,hit,same],valid.1,kept valid.2 (fun _ _ => rfl)⟩
+  | @scheduled op y n ok out hit event =>
+    have same : update q.decl.slots.length op facts = keep op facts := by cases event <;> rfl
+    exact ⟨keep op facts,by cases ok <;> simp [transfer,hit,same],event.size.trans valid.1,
+      kept valid.2 (fun _ held => sameScheduled event held)⟩
   | windowRefused h =>
     rename_i name types args w ws yes
     exact ⟨keep (.call name types args (w::ws)) facts,by simp [transfer,h,update],valid.1,kept valid.2 (fun _ _ => rfl)⟩
@@ -117,33 +129,8 @@ def known (q : CheckedProc) : Nat → Facts :=
   let result := infer q
   fun pc => (result.bind fun table => table[pc]?.join).getD []
 
-theorem denial (eligible : Provider.canRefuse op = true) :
-    Provider.allocation op = true ∨ op = .joinStart := by
-  rcases Bool.or_eq_true_iff.mp eligible with requested | joined
-  · exact .inl requested
-  · right
-    split at joined <;> first | rfl | contradiction
-
-inductive Edge (q : CheckedProc) (policy : RunPolicy) : Nat → Slots → Nat → Slots → Prop where
-  | raw (edge : RawStep q policy pc s j t) : Edge q policy pc s j t
-  | denied (hit : q.code[pc]? = some (.step op y n)) (eligible : Provider.canRefuse op = true) :
-      Edge q policy pc s n s
-
-private theorem visitStep (valid : Valid q facts s) (step : Edge q policy pc s j t) :
-    ∃ f, (j,f) ∈ transfer q pc facts ∧ Valid q f t := by
-  cases step with
-  | raw e => exact transition valid e
-  | denied hit eligible =>
-    rename_i op y
-    have same : update q.decl.slots.length op facts = keep op facts := by
-      rcases denial eligible with allocation | rfl
-      · unfold Provider.allocation at allocation
-        split at allocation <;> first | contradiction | rfl
-      · rfl
-    exact ⟨keep op facts,by simp [transfer,hit,same],valid.1,kept valid.2 (fun _ _ => rfl)⟩
-
-theorem established (arity : start.size = q.decl.slots.length)
-    (reach : Analysis.Visit (Edge q policy) start pc slots) :
+theorem knowledge (arity : start.size = q.decl.slots.length)
+    (reach : Analysis.Visit (RawStep q policy) start pc slots) :
     Holds (known q pc) slots := by
   unfold known
   cases result : infer q with
@@ -155,19 +142,11 @@ theorem established (arity : start.size = q.decl.slots.length)
       exact ⟨fits.1,fun eq h => fits.2 eq (List.contains_iff_mem.mp (List.mem_filter.mp h).2)⟩
     obtain ⟨fs,hit,_,valid⟩ := Analysis.closed_facts_on_visit (meaning := Valid q)
       (Analysis.forward_closed result) ⟨arity,by simp [Holds]⟩ (fun ok hold => merge ok hold)
-      (fun valid step => visitStep valid step) reach
+      (fun valid step => transition valid step) reach
     change table[pc]?.join = some fs at hit
     change Holds (table[pc]?.join.getD []) slots
     rw [hit]
     exact valid
-
-theorem knowledge (arity : start.size = q.decl.slots.length)
-    (reach : Analysis.Visit (RawStep q policy) start pc slots) :
-    Holds (known q pc) slots := by
-  apply established (policy := policy) arity
-  induction reach with
-  | entry => exact .entry
-  | next _ edge prior => exact .next prior (.raw edge)
 
 def alias (facts : Facts) (a b : Nat) := a == b || facts.contains (a,b) || facts.contains (b,a)
 
@@ -323,9 +302,9 @@ theorem same_call (h : matchesOp facts a (.call n ts args ws) = true) (held : Ho
     exact ⟨ws,h,rfl,rfl⟩
 
 theorem same_request (h : matchesOp facts a b = true) (eligible : Provider.canRefuse b = true) : a = b := by
-  rcases denial eligible with allocation | rfl
-  · unfold Provider.allocation at allocation
-    split at allocation <;> first | contradiction | simpa [matchesOp,matchesWord,matchesStorage] using h
-  · simpa [matchesOp,matchesWord,matchesStorage] using h
+  cases Provider.mayDeny eligible <;> simpa [matchesOp,matchesWord,matchesStorage] using h
+
+theorem same_scheduled (h : matchesOp facts a b = true) (event : Provider.Observed b s ok t) : a = b := by
+  cases event <;> simpa [matchesOp,matchesWord,matchesStorage] using h
 
 end Vive.Compiler.Correspondence.Frame.Homes

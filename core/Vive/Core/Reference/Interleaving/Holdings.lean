@@ -117,7 +117,7 @@ theorem Receipt.balance {r : Request p actor} (receipt : Receipt driver r m befo
     (atPC : Current p policy q args actor.frame actor.stack) (accounted : Accounted driver p bond) :
     Balance (total bond (.active actor) before) m (total bond (.active (r.resume out)) after) out.mem := by
   obtain ⟨_,_,foundRoot,⟨cert⟩⟩ := input.body
-  have capture := cert.called foundRoot input.valid atPC r.site r.found r.prepared
+  have capture := cert.called foundRoot input.valid atPC.typed r.site r.found r.prepared
   have links := (input.current safe atPC).1.calls r.site (found r.found)
   have native := Option.isSome_iff_exists.mpr ⟨_,r.native⟩
   have abi := ((safe.body ⟨_,links.1,found r.found⟩).1 native).1

@@ -22,6 +22,7 @@ def invocation (s : Slots) (name : String) (ts : List Ty) (args : List Nat) (ws 
 inductive Event where
   | primitive (before : Memory) (out : Reference.Effect)
   | denied (request : Op)
+  | scheduled (operation : Op) (ok : Bool) (after : Slots)
   | declined (call : Invocation)
   | returned (call : Invocation) (ok : Bool) (returned : Slots)
 
@@ -29,6 +30,8 @@ inductive Performs (graph : Checked) (policy : RunPolicy) (s : Slots) : Op → E
   | primitive (result : runOp policy s m op = .ok out) :
       Performs graph policy s op (.primitive m out) out.ok out.slots
   | denied (eligible : Provider.canRefuse op = true) : Performs graph policy s op (.denied op) false s
+  | scheduled (effect : Provider.Observed op s ok t) :
+      Performs graph policy s op (.scheduled op ok t) ok t
   | declined : Performs graph policy s (.call n ts args (first::ws)) (.declined (invocation s n ts args (first::ws))) false s
   | returned (allowed : ok = false → Alignment.refusal graph graph (.call n ts args ws) = true) :
       Performs graph policy s (.call n ts args ws) (.returned (invocation s n ts args ws) ok out)
@@ -40,6 +43,7 @@ private theorem Performs.rename (match_ : Homes.matchesOp facts a b = true)
   cases ran with
   | primitive raw => exact .primitive (Homes.same_effect match_ held raw)
   | denied eligible => rw [Homes.same_request match_ eligible]; exact .denied eligible
+  | scheduled event => rw [Homes.same_scheduled match_ event]; exact .scheduled event
   | @declined n ts args first ws =>
     obtain ⟨us,rfl,eq,prep⟩ := Homes.same_call match_ held
     cases us with
@@ -66,11 +70,8 @@ theorem Performs.enabled (ran : Performs g policy s op sample ok t) (failed : ok
     Alignment.refusal g g op = true := by
   cases ran with
   | primitive raw => exact Alignment.refused raw failed
-  | denied eligible =>
-    rcases Homes.denial eligible with allocation | rfl
-    · unfold Provider.allocation at allocation
-      split at allocation <;> first | contradiction | rfl
-    · rfl
+  | denied eligible => cases Provider.mayDeny eligible <;> rfl
+  | scheduled event => cases event <;> rfl
   | declined => rfl
   | returned supplied => exact supplied failed
 
@@ -93,17 +94,18 @@ abbrev Actual (g : Checked) (q : CheckedProc) := History g (q.code[·]?) (fun _ 
 abbrev Authored (s : Program) := History s.graph s.read (allowed s.script)
 
 theorem Actual.visit (ran : Actual g q policy start pc slots events) :
-    Analysis.Visit (Homes.Edge q policy) start pc slots := by
+    Analysis.Visit (RawStep q policy) start pc slots := by
   induction ran with
   | start => exact .entry
   | jump _ at_ prior =>
-    exact .next prior (.raw (.jump at_))
+    exact .next prior (.jump at_)
   | act _ at_ step prior =>
     cases step with
-    | primitive raw => exact .next prior (.raw (.op at_ raw))
-    | denied eligible => exact .next prior (.denied at_ eligible)
-    | declined => exact .next prior (.raw (.windowRefused at_))
-    | returned => exact .next prior (.raw (.call at_ _ _))
+    | primitive raw => exact .next prior (.op at_ raw)
+    | denied eligible => exact .next prior (.denied at_ (Provider.mayDeny eligible))
+    | scheduled event => exact .next prior (.scheduled at_ event)
+    | declined => exact .next prior (.windowRefused at_)
+    | returned => exact .next prior (.call at_ _ _)
   | localTransfer _ no => contradiction
 
 theorem traced (path : Provider.History g policy supplied q start pc slots) :
@@ -116,6 +118,9 @@ theorem traced (path : Provider.History g policy supplied q start pc slots) :
   | op _ at_ raw prior =>
     obtain ⟨_,trace⟩ := prior
     exact ⟨_,.act trace at_ (.primitive raw)⟩
+  | scheduled _ at_ observed prior =>
+    obtain ⟨_,trace⟩ := prior
+    exact ⟨_,.act trace at_ (.scheduled observed)⟩
   | denied _ at_ eligible prior =>
     obtain ⟨_,trace⟩ := prior
     exact ⟨_,.act trace at_ (.denied eligible)⟩
@@ -162,7 +167,7 @@ theorem Valid.prefix (valid : Valid s q) (size : start.size = q.decl.slots.lengt
     | action a b same permitted =>
       simp only [entry,Option.some.injEq,IR.Instruction.step.injEq] at b
       obtain ⟨rfl,rfl,rfl⟩ := b
-      have held := Homes.established size (Actual.visit history)
+      have held := Homes.knowledge size (Actual.visit history)
       have source := History.act prior a (Performs.rename same held effect)
       have next := edges _ (path_mem effect.enabled)
       refine ⟨_,?_,source⟩

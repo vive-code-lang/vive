@@ -10,6 +10,8 @@ def ordinary : Instr → Bool
     .step .choice .. | .step .joinStart .. => false
   | _ => true
 
+def special (x : Instr) := x matches .step .joinStart .. | .step .choice .. | .step (.protocol _) ..
+
 def Routed (d : Proc) (positions : List Nat) (windows : List CallWindow) : Prop :=
   positions.length = d.args.length ∧ ∀ i : Fin d.args.length,
     (d.args[i].ty matches .buf _) → positions.count positions[i.val]! = 1 ∧ ∀ w ∈ windows, w.position ≠ i.val
@@ -25,7 +27,7 @@ def Links (p : Checked) (names : List String) (caller : Proc) : Instr → Bool
 def supported (p : Checked) (names : List String) (q : CheckedProc) (pc : Nat) : Bool :=
   let ins := q.code[pc]!
   Schedule.bounds q.code.size ins && Links p names q.decl ins &&
-    (ordinary ins || ((ins matches .step .joinStart ..) && !q.decl.body[pc]!.totalFork))
+    (ordinary ins || special ins)
 
 def Admitted (p : Checked) (names : List String) (q : CheckedProc) : Prop :=
   (q.decl.nativeLeaf.isSome = true → Provider.direct q.decl = true ∧ q.decl.callback.isNone = true ∧
@@ -48,13 +50,9 @@ theorem Control.body (ok : Control p names) (seen : Registered p names q) : Admi
 
 theorem Admitted.instruction {i : Nat} (body : Admitted p names q) (seen : q.code[i]? = some x) :
     Schedule.bounds q.code.size x = true ∧ Links p names q.decl x = true ∧
-    (ordinary x = true ∨ (∃ y n, x = .step .joinStart y n ∧ q.decl.body[i]!.totalFork = false)) := by
+    (ordinary x = true ∨ special x = true) := by
   have valid := body.2.2 ⟨i,(Array.getElem?_eq_some_iff.mp seen).1⟩
-  simp only [supported,hit seen,Bool.and_eq_true,Bool.or_eq_true,Bool.not_eq_true'] at valid
-  refine ⟨valid.1.1,valid.1.2,?_⟩
-  rcases valid.2 with yes|⟨gate,total⟩
-  · exact .inl yes
-  · split at gate <;> first | contradiction | exact .inr ⟨_,_,rfl,total⟩
+  simpa only [supported,hit seen,Bool.and_eq_true,Bool.or_eq_true,and_assoc] using valid
 
 theorem Admitted.calls {i : Nat} (body : Admitted p names q)
     (site : q.code[i]? = some (.step (.call child ts xs ws) y n)) (found : p.findProc? child = some f) :
@@ -84,7 +82,7 @@ theorem currentPC (body : Admitted p names q) (entry : q.decl.nativeLeaf.isSome 
   | entry => exact body.2.1 entry
   | jump _ seen => simpa [Schedule.bounds] using (body.instruction seen).1
   | windowRefused _ seen _ | denied _ seen _ => exact of_decide_eq_true (Bool.and_eq_true_iff.mp (body.instruction seen).1).2
-  | op _ seen _ | call _ seen _ _ _ _ | native _ seen _ _ _ _ =>
+  | op _ seen _ | scheduled _ seen _ | call _ seen _ _ _ _ | native _ seen _ _ _ _ =>
     have both := (body.instruction seen).1
     simp only [Schedule.bounds,Bool.and_eq_true,decide_eq_true_eq] at both
     split <;> first | exact both.1 | exact both.2

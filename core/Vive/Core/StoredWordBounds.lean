@@ -288,6 +288,15 @@ private theorem edge_sound (valid : Valid facts s) (step : Reference.RawStep pro
     refine ⟨arrival pc (if out.ok then yes else no) _,?_,arrival_valid (transfer_sound valid
       (fun _ _ => learned_sound valid raw) (fun i => (Range.run_permits ⟨i,i,i⟩ raw).2.2.1))⟩
     cases e : out.ok <;> simp [edges,atPC,e]
+  | @scheduled instr yes no ok _ atPC event =>
+    refine ⟨arrival pc (if ok then yes else no) (transfer facts instr ok),by cases ok <;> simp [edges,atPC],
+      arrival_valid (transfer_sound valid ?_ ?_)⟩
+    · cases event <;> intro _ _ hit <;> contradiction
+    · cases event <;> intro _ hit <;> contradiction
+  | @denied instr yes _ atPC why =>
+    refine ⟨arrival pc dst (transfer facts instr false),by simp [edges,atPC],
+      arrival_valid (transfer_sound valid ?_ (fun _ _ => rfl))⟩
+    cases why <;> intro _ _ hit <;> contradiction
   | @windowRefused _ name types args w ws yes atPC =>
     exact ⟨arrival pc dst (transfer facts (.call name types args (w::ws)) false),by simp [edges,atPC],
       arrival_valid (call_valid valid (fun _ _ => rfl))⟩
@@ -354,19 +363,18 @@ private theorem join_valid (right : Valid r s) : Valid (join l r) s := by
   cases a <;> cases b <;> simp [decode] at *
   all_goals first | exact full _ | exact Nat.le_trans (right _ _ hr) (Nat.le_max_right ..)
 
-private theorem register_bound (plan : Plan proc) (reach : Reachable prog policy root args initial proc pc s)
+private theorem register_bound (plan : Plan proc) (trace : Analysis.Visit (RawStep proc policy) start pc s)
     (hit : plan.bound? pc j = some cap) (value : readArg s (.reg j) = .ok w) : w.toNat ≤ cap := by
   cases plan with
   | none => contradiction
   | some c =>
-    obtain ⟨start,trace⟩ := reach.history
     have initialOK : Valid (entry proc) start := by
       intro i code found
       simp [entry,Array.getElem?_replicate] at found
       rw [← found.2]
       exact full _
     obtain ⟨facts,found,correct⟩ := Analysis.facts_on_visit c.closed initialOK
-      (fun h ok => beq_iff_eq.mp h ▸ join_valid ok) edge_sound (Range.history_visit trace)
+      (fun h ok => beq_iff_eq.mp h ▸ join_valid ok) edge_sound trace
     change (c.table[pc]?).join = some facts at found
     change ((c.table[pc]?).join.bind fun fs => (fs[j]?).map decode) = some cap at hit
     rw [found] at hit
@@ -378,14 +386,19 @@ private theorem register_bound (plan : Plan proc) (reach : Reachable prog policy
 
 /-- A reachable word has the compiler's upper bound after any loop backedge,
     refused window or ordinary call return. -/
-theorem Plan.upper_bound (plan : Plan proc) (reach : Reachable prog policy root args initial proc pc s)
+theorem Plan.upper_on_visit (plan : Plan proc) (trace : Analysis.Visit (RawStep proc policy) start pc s)
     (hit : plan.upper? pc a = some cap) (value : readArg s a = .ok w) : w.toNat ≤ cap := by
   cases a with
   | lit k =>
     change Except.ok k = Except.ok w at value
     cases value
     exact Nat.le_of_eq (Option.some.inj hit)
-  | reg j => exact register_bound plan reach hit value
+  | reg j => exact register_bound plan trace hit value
+
+theorem Plan.upper_bound (plan : Plan proc) (reach : Reachable prog policy root args initial proc pc s)
+    (hit : plan.upper? pc a = some cap) (value : readArg s a = .ok w) : w.toNat ≤ cap := by
+  obtain ⟨_,trace⟩ := reach.history
+  exact plan.upper_on_visit trace.toRaw hit value
 
 private theorem minimum_le {s : Slots} (read : readArg s a = .ok w) : minimum a ≤ w := by
   cases a with
@@ -423,6 +436,6 @@ theorem Plan.value_fits (plan : Plan proc) (reach : Reachable prog policy root a
     | none => simp [Plan.admits,found] at hit
     | some cap =>
       simp [Plan.admits,found] at hit
-      exact UInt64.le_iff_toNat_le.mpr (Nat.le_trans (register_bound plan reach found value) hit)
+      exact UInt64.le_iff_toNat_le.mpr (Nat.le_trans (plan.upper_bound (a := .reg j) reach found value) hit)
 
 end Vive.Core.StoredWord

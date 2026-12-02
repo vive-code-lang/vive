@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Receipts
+import Vive.Core.Reference.Interleaving.Protocol
 
 namespace Vive.Core.Reference.Interleaving.Hosted
 open Scheduler (Activation Task World)
@@ -20,7 +21,7 @@ private theorem machine (past : Current p policy q args frame stack)
     | .stop (.returned tag s) _ => Returned p policy q args s tag
     | .stop (.fault _) _ => False := by
   have valid := Provider.Step.valid (oracle := Provider.closed (σ := Unit))
-    (supplied := Composition.Supply p.records) (by intros _ _ _ _ _ _ _ _ _ _ h; contradiction)
+    (supplied := Supply p) (by intros _ _ _ _ _ _ _ _ _ _ h; contradiction)
     past (.ordinary (host := ()) step)
   cases next with
   | next => exact valid
@@ -49,7 +50,7 @@ private theorem ordinary_step {a : Activation} (input : Began source p names q a
     split at ran
     · cases ran
       obtain ⟨_,stack,history⟩ := before
-      exact ⟨.active input ⟨_,stack,.denied history site eligible⟩,.same rfl⟩
+      exact ⟨.active input ⟨_,stack,.denied history site eligible⟩,.denied site eligible⟩
   all_goals
     obtain ⟨_,_,ran⟩ := Result.bind_ok ran
     obtain ⟨next,step,observe⟩ := Result.bind_ok ran
@@ -65,15 +66,18 @@ private theorem ordinary_step {a : Activation} (input : Began source p names q a
 private theorem fork_step {a : Activation} (input : Began source p names q args) (safe : Control p names)
     (before : Current p policy q args a.frame a.stack)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step .joinStart yes no))
-    (conditional : a.frame.proc.decl.body[a.frame.pc]!.totalFork = false)
     (ran : Scheduler.active p cfg policy a w = .ok (after,v)) : Forest source p names policy q args after ∧ Action p policy w.memory (.active a) after v.memory := by
-  cases allowed : policy.admitParallel
-  · simp [Scheduler.active,hit site,conditional,allowed,pure,Except.pure] at ran
+  by_cases allowed : launches policy a = true
+  rotate_left
+  · have deny : (!policy.admitParallel && !a.frame.proc.decl.body[a.frame.pc]!.totalFork) = true := by
+      simpa [launches,← Bool.not_or] using allowed
+    simp [Scheduler.active,hit site,deny,pure,Except.pure] at ran
     obtain ⟨rfl,rfl⟩ := ran
     obtain ⟨start,parents,path⟩ := before
-    have denied := Provider.History.op path site (m := {}) (out := ⟨policy.admitParallel,a.frame.slots,{}⟩) rfl
-    exact ⟨.active input ⟨start,parents,by simpa only [allowed,Bool.false_eq_true,if_false] using denied⟩,.same rfl⟩
-  · simp only [Scheduler.active,hit site,conditional,allowed,Bool.not_true,Bool.false_and,Bool.false_eq_true,if_false] at ran
+    exact ⟨.active input ⟨start,parents,.denied path site rfl⟩,.denied site rfl⟩
+  · have start : (!policy.admitParallel && !a.frame.proc.decl.body[a.frame.pc]!.totalFork) = false := by
+      simpa [launches,← Bool.not_or] using allowed
+    simp only [Scheduler.active,hit site,start,Bool.false_eq_true,if_false] at ran
     obtain ⟨_,_,ran⟩ := Result.bind_ok ran
     obtain ⟨fork,ok,more⟩ := Result.bind_ok ran
     obtain ⟨left,takeL,more⟩ := Result.bind_ok more
@@ -111,10 +115,24 @@ theorem Activity.progress (acted : Activity driver p cfg policy a w host next v 
     have move : Scheduler.step p cfg policy 0 w (.active a) = .ok (next,v) := ran
     apply And.imp_right (Event.ordinary (policy := policy) (admit := policy.admitParallel) move)
     have here := getElem?_pos a.frame.proc.code a.frame.pc inside
-    rcases (body.instruction here).2.2 with plain|⟨_,_,gate,total⟩
+    rcases (body.instruction here).2.2 with plain|special
     · exact ordinary_step input before here plain ran
-    · rw [gate] at here
-      exact fork_step input safe before here total ran
+    unfold Hosted.special at special
+    split at special <;> try contradiction
+    · rename_i eq; rw [eq] at here
+      exact fork_step input safe before here ran
+    · rename_i eq; rw [eq] at here
+      simp only [Scheduler.active,hit here,pure,Except.pure] at ran
+      cases ran
+      obtain ⟨_,saved,path⟩ := before
+      exact ⟨.active input ⟨_,saved,.scheduled path here .choice⟩,.scheduled here .choice⟩
+    · rename_i eq; rw [eq] at here
+      simp only [Scheduler.active,hit here] at ran
+      cases protocol_step ran with
+      | wait => exact ⟨.active input before,.same⟩
+      | advance action =>
+        obtain ⟨_,saved,path⟩ := before
+        exact ⟨.active input ⟨_,saved,.scheduled path here action⟩,.scheduled here action⟩
   | waiting site prepared target leaf paused =>
     exact ⟨.active input before,.wait (request input safe before site prepared target leaf) paused⟩
   | returned site prepared target leaf reply =>
@@ -125,6 +143,7 @@ theorem Activity.progress (acted : Activity driver p cfg policy a w host next v 
     have host := answers _ member _ (found target) native _ _ _ _ _ reply r.typed
     refine ⟨.active input ?_,.call (r := r) ⟨reply,host⟩⟩
     obtain ⟨_,saved,path⟩ := before
-    exact ⟨_,saved,.native path site prepared (procedure target) leaf (host.supply abi)⟩
+    obtain ⟨staged,_,issued⟩ := host.frame
+    exact ⟨_,saved,.native path site prepared (procedure target) leaf ⟨host.supply abi,staged,issued⟩⟩
 
 end Vive.Core.Reference.Interleaving.Hosted

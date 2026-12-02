@@ -74,18 +74,6 @@ def certify (s : Source) (input graph : Checked) (named : Selection.Names) (q : 
   let interpreted := withEntry graph t.proc
   return ⟨t, ←Alignment.certify interpreted graph q.decl.name, ←Alignment.certify graph interpreted q.decl.name⟩
 
-private theorem reachedSize (visit : Analysis.Visit (Homes.Edge q policy) start pc s) : s.size = start.size := by
-  induction visit with
-  | entry => rfl
-  | next _ edge prior =>
-    cases edge with
-    | denied => exact prior
-    | raw edge =>
-      cases edge with
-      | jump | windowRefused => exact prior
-      | op _ ran => exact (run_size ran).trans prior
-      | call => simpa [restoreArgs_size,moveArgs_size] using prior
-
 /-- The current slot of each operand still in use has a witness at
     its lexical evaluation point in this same history. -/
 theorem Expansion.operands (t : Expansion commands ctx graph q)
@@ -106,14 +94,14 @@ theorem Expansion.operands (t : Expansion commands ctx graph q)
     the value and success or failure successor have their source meaning. -/
 theorem Expansion.word (cert : Expansion commands ctx graph q)
     (member : u ∈ cert.script.calculations) (size : start.size = q.decl.slots.length)
-    (visit : Analysis.Visit (Homes.Edge q policy) start pc slots)
+    (visit : Analysis.Visit (RawStep q policy) start pc slots)
     (at_ : Order.Reached cert.source q u.start pc) (entered : Began cert.script q pc)
     (steps : Steps q policy (u.stop-u.start) pc slots m ok end_ out final) :
     ∃ j body, u.meaning slots.size = .ok body ∧ u.continuation ok = some j ∧
       Order.Reached cert.source q j end_ ∧
       Evaluation graph policy body.result body.actions #[slots] m ok (if ok then out[u.result]! else none) final := by
   have valid := cert.words u member
-  rw [←size,←reachedSize visit] at valid
+  rw [←size,←RawStep.size visit] at valid
   obtain ⟨body,authored,span⟩ := valid
   obtain ⟨j,matched,ran⟩ := steps.project cert.ordered member size visit at_ span (Nat.le_refl _) (.inr entered)
   obtain ⟨_,meaning,continuation,eval⟩ := WordUse.Valid.run ⟨body,authored,span⟩ ran

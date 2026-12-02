@@ -237,6 +237,17 @@ private theorem edge_valid (b : Slice) (valid : ∃ old, Valid (observe (b.atPC 
       (fun xs hw => Range.reference_writes ran hw) (operation_valid _ history ran)⟩
     simp only [propagate,Slice.project,Array.getElem?_mapIdx,atPC,Option.map_some,Option.getD_some]
     exact List.mem_map.mpr ⟨_,exit_mem b _ _ _ _,rfl⟩
+  | @scheduled instr yes no ok _ atPC event =>
+    refine ⟨(b.transfer pc _ instr ok).apply f,?_,step_valid b h ?_ ?_⟩
+    · simp only [propagate,Slice.project,Array.getElem?_mapIdx,atPC,Option.map_some,Option.getD_some]
+      exact List.mem_map.mpr ⟨_,exit_mem b _ yes no ok,rfl⟩
+    · intro _ writes; cases event <;> contradiction
+    · cases event <;> trivial
+  | @denied instr yes _ atPC why =>
+    refine ⟨(b.transfer pc dst instr false).apply f,?_,step_valid b h (by intro; simp) ?_⟩
+    · simp only [propagate,Slice.project,Array.getElem?_mapIdx,atPC,Option.map_some,Option.getD_some]
+      exact List.mem_map.mpr ⟨_,exit_mem b _ yes dst false,rfl⟩
+    · cases why <;> trivial
   | @windowRefused _ name types args w ws yes atPC =>
     refine ⟨(b.transfer pc dst (.call name types args (w :: ws)) false).apply f,?_,
       step_valid b h (by intro; simp) True.intro⟩
@@ -249,7 +260,7 @@ private theorem edge_valid (b : Slice) (valid : ∃ old, Valid (observe (b.atPC 
     simp only [propagate,Slice.project,Array.getElem?_mapIdx,atPC,Option.map_some,Option.getD_some]
     exact List.mem_map.mpr ⟨_,exit_mem b _ _ _ _,rfl⟩
 
-theorem Plan.gap_sound (plan : Plan p) (trace : History prog policy p start pc s)
+theorem Plan.gap_on_visit (plan : Plan p) (trace : Analysis.Visit (RawStep p policy) start pc s)
     (admit : plan.proveGap pc high low width = true) :
     values s low + width ≤ values s high := by
   obtain ⟨cert,conditions⟩ := plan.witness admit
@@ -259,7 +270,7 @@ theorem Plan.gap_sound (plan : Plan p) (trace : History prog policy p start pc s
   have init : holds 0 {} start := ⟨fun _ => 0,by constructor <;> simp⟩
   obtain ⟨f,atPC,old,valid⟩ := Analysis.closedBy_facts_at_visit (meaning := holds) cert.closed init
     (fun eq ⟨env,v⟩ => ⟨env,covered_valid rfl v eq⟩)
-    (fun h e => edge_valid cert.basis h e) (Range.history_visit trace)
+    (fun h e => edge_valid cert.basis h e) trace
   rw [cert.states.lookup atPC] at hf; cases hf
   obtain ⟨n,hn,fit⟩ := of_any hit
   have bound := bound_sound rfl valid hn
@@ -269,6 +280,11 @@ theorem Plan.gap_sound (plan : Plan p) (trace : History prog policy p start pc s
   rw [resolve _ lo, resolve _ hi] at bound
   have := of_decide_eq_true fit
   omega
+
+theorem Plan.gap_sound (plan : Plan p) (trace : History prog policy p start pc s)
+    (admit : plan.proveGap pc high low width = true) :
+    values s low + width ≤ values s high :=
+  plan.gap_on_visit trace.toRaw admit
 
 theorem Plan.byte_fits {layout : ByteLayout} (plan : Plan proc) (reach : Reachable prog policy root args initial proc pc s)
     (admit : plan.proves (.indexed pc owner index layout.bytes) = true)

@@ -132,7 +132,7 @@ theorem measured_le (raw : readLength s source = .ok n) : n.toUInt64.toNat ≤ e
     rw [← len]
     exact Nat.mod_le ..
 
-private theorem extent_words (words : readWords s i = .ok xs) : extent s i = xs.size := by
+theorem extent_words (words : readWords s i = .ok xs) : extent s i = xs.size := by
   cases found : liveAt s i with
   | error => simp [readWords,found,bind,Except.bind] at words
   | ok value =>
@@ -493,6 +493,12 @@ private theorem project_visit (r : Rule) (v : Analysis.Visit (RawStep proc polic
       refine ⟨r.writes [],?_,writes (fun _ _ => rfl)⟩
       simp [Rule.graph,atPC,Rule.edges]
     | op atPC executed => exact step_edge atPC (run_permits r executed)
+    | scheduled atPC obs =>
+      apply step_edge atPC
+      cases obs <;> exact cleared
+    | denied atPC why =>
+      apply step_edge (ok := false) atPC
+      cases why <;> first | exact writes (fun _ _ => rfl) | exact cleared
     | windowRefused atPC => exact step_edge (ok := false) atPC (writes (fun _ _ => rfl))
     | call atPC ok returned =>
       apply step_edge atPC

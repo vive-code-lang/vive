@@ -1,3 +1,4 @@
+import Vive.Core.Reference.Provider.Scheduled
 import Vive.Analysis.Flow
 import Vive.Core.Reference.InstructionStep
 
@@ -36,6 +37,11 @@ inductive RawStep (proc : CheckedProc) (policy : RunPolicy) : Nat → Slots → 
   | op (atPC : proc.code[pc]? = some (.step instr yes no))
       (executed : runOp policy s m instr = .ok out) :
       RawStep proc policy pc s (if out.ok then yes else no) out.slots
+  | scheduled {pc : Nat} {s : Slots} {instr : Op} {yes no : Nat} {ok : Bool} {t : Slots}
+      (atPC : proc.code[pc]? = some (.step instr yes no)) (observed : Provider.Observed instr s ok t) :
+      RawStep proc policy pc s (if ok then yes else no) t
+  | denied {pc : Nat} {s : Slots} {instr : Op} {yes no : Nat} (atPC : proc.code[pc]? = some (.step instr yes no)) (why : MayDeny instr) :
+      RawStep proc policy pc s no s
   | windowRefused (atPC : proc.code[pc]? = some (.step (.call name types args (w :: ws)) yes no)) :
       RawStep proc policy pc s no s
   | call (atPC : proc.code[pc]? = some (.step (.call name types args windows) yes no))
@@ -104,6 +110,13 @@ def Reference.Reachable (p : Checked) (policy : RunPolicy) (root : CheckedProc) 
     (initial : Memory) (proc : CheckedProc) (pc : Nat) (s : Slots) :=
   ∃ stack m, Prefix p policy root args initial ⟨proc,pc,s⟩ stack m
 
+theorem Reference.Reachable.calls (reach : Reachable p policy root args initial proc pc s) :
+    ∃ start stack, SavedPath p policy root (entrySlots root args) proc start stack ∧
+      History p policy proc start pc s := by
+  obtain ⟨stack,_,run⟩ := reach
+  obtain ⟨start,parents,body⟩ := run.current
+  exact ⟨start,stack,parents,body⟩
+
 theorem Reference.Reachable.history (reach : Reachable p policy root args initial proc pc s) :
     ∃ start, History p policy proc start pc s := by
   obtain ⟨_,_,reached⟩ := reach
@@ -136,12 +149,19 @@ theorem Reference.history_of_exec
     ∃ pc, History p policy proc (entrySlots proc args) pc slots ∧ proc.code[pc]? = some (.ret ok) :=
   exec_history fuel ⟨_,SavedPath.root,History.entry⟩ done
 
-theorem Reference.History.frame_size (path : History p policy proc start pc s) : s.size = start.size := by
+theorem Reference.RawStep.size (path : Analysis.Visit (RawStep proc policy) start pc s) :
+    s.size = start.size := by
   induction path with
   | entry => rfl
-  | jump _ _ prior | windowRefused _ _ _ prior => exact prior
-  | op _ _ raw prior => exact (run_size raw).trans prior
-  | call _ _ _ _ _ _ prior _ => simpa only [restoreArgs_size,moveArgs_size] using prior
+  | next _ edge prior =>
+    cases edge with
+    | jump | windowRefused | denied => exact prior
+    | op _ ran => exact (run_size ran).trans prior
+    | scheduled _ event => exact event.size.trans prior
+    | call => simpa [restoreArgs_size,moveArgs_size] using prior
+
+theorem Reference.History.frame_size (path : History p policy proc start pc s) : s.size = start.size :=
+  RawStep.size path.toRaw
 
 /-- Check the argument count of every ordinary call into a selected caller. -/
 def Reference.incomingArity (p : Checked) (target : CheckedProc) :=

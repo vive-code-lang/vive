@@ -374,7 +374,8 @@ private theorem run_permits (unique : c.slots.Nodup)
 
 private theorem raw_size (edge : Reference.RawStep proc policy pc s dst t) : t.size = s.size := by
   cases edge with
-  | jump _ | windowRefused _ => rfl
+  | scheduled _ event => exact event.size
+  | jump _ | denied _ _ | windowRefused _ => rfl
   | op _ raw => exact run_size raw
   | call _ _ _ => simp only [restoreArgs_size, moveArgs_size]
 
@@ -407,6 +408,12 @@ private theorem project_visit (unique : c.slots.Nodup)
       intro i member
       rw [visit_size prior]
       exact frame i member
+    | scheduled atPC event =>
+      apply step_edge atPC
+      cases event <;> exact True.intro
+    | denied atPC why =>
+      apply step_edge (ok := false) atPC
+      cases why <;> first | exact preserves (fun _ _ => rfl) | exact True.intro
     | windowRefused atPC =>
       apply step_edge (ok := false) atPC
       exact preserves (fun _ _ => rfl)

@@ -93,13 +93,6 @@ private theorem primitive (safe : preserves i (.step op y z) = true)
   · rename_i impossible
     exact (impossible _ _ _ rfl).elim
 
-private theorem frameSize (path : Provider.History p policy supplied proc start pc s) : s.size = start.size := by
-  induction path with
-  | entry => rfl
-  | jump _ _ ih | denied _ _ _ ih | windowRefused _ _ _ ih => exact ih
-  | op _ _ raw ih => exact (run_size raw).trans ih
-  | call _ _ _ _ _ _ ih _ | native _ _ _ _ _ _ ih => simpa only [restoreArgs_size,moveArgs_size] using ih
-
 private theorem caller (prepared : prepareCall s xs ws = .ok (some (actual,parents)))
     (room : actual.size ≤ returned.size) (held : ∀ j : Nat, (i,j) ∈ xs.zipIdx →
       (∀ w ∈ ws, w.position ≠ j) → returned[j]! = actual[j]!) :
@@ -127,6 +120,11 @@ theorem Retention.kept (c : Retention p seeds) (history : Provider.History p pol
   induction history with
   | entry => intros; rfl
   | jump _ _ ih | denied _ _ _ ih | windowRefused _ _ _ ih => exact @ih
+  | scheduled _ site raw ih =>
+    intro n i claim found
+    have safe := (c.accepted claim found).2.1
+    have checked := Array.all_eq_true'.mp safe _ (Array.mem_of_getElem? site)
+    cases raw <;> first | exact ih claim found | cases checked
   | op _ site raw ih =>
     intro n i claim found
     have safe := (c.accepted claim found).2.1
@@ -134,7 +132,7 @@ theorem Retention.kept (c : Retention p seeds) (history : Provider.History p pol
     exact (primitive checked raw).trans (ih claim found)
   | call _ site prepared hit before _ ih sub =>
     intro n i claim found
-    refine (caller prepared (by rw [frameSize before]; simp [entrySlots]) ?_).trans (ih claim found)
+    refine (caller prepared (by rw [before.frame_size]; simp [entrySlots]) ?_).trans (ih claim found)
     intro j pos plain
     have needed := c.called claim found site pos plain
     have kept := sub needed (by rwa [Checked.findProc?_eq])
@@ -154,7 +152,7 @@ theorem Retention.returned {returned : Slots} (c : Retention p seeds) (found : p
     (needed : ∀ j ∈ positions, j < args.size ∧ (name,j) ∈ c.claims)
     (path : Provider.History p policy c.supply q (entrySlots q args) pc returned) :
     Holds positions args returned := by
-  refine ⟨by rw [frameSize path]; simp [entrySlots],?_⟩
+  refine ⟨by rw [path.frame_size]; simp [entrySlots],?_⟩
   intro j h
   obtain ⟨inside,claim⟩ := needed j h
   exact input_eq inside (c.kept path claim found)

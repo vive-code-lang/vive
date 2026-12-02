@@ -61,7 +61,7 @@ def AtCall (graph : Checked) (policy : RunPolicy) (k : Machine.Continuation) :=
     k.caller.slots = moveArgs before k.args
 
 private theorem saved (inputs : Hosted.Began source p names q args)
-    (path : Provider.SavedPath p policy (Composition.Supply p.records) q (entrySlots q args) f start ks) :
+    (path : Provider.SavedPath p policy (Hosted.Supply p) q (entrySlots q args) f start ks) :
     start.size = f.decl.slots.length ∧ ∀ k ∈ ks, AtCall p policy k := by
   induction path with
   | root => exact ⟨by simp [entrySlots,Proc.slots,inputs.valid.arity],by simp⟩

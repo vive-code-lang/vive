@@ -45,7 +45,10 @@ theorem reference_header (fixedAt : fixed proc i = true)
   | next _ edge prior =>
     apply Eq.trans _ prior
     cases edge with
-    | jump | windowRefused => rfl
+    | scheduled site event =>
+      obtain ⟨_,known,_⟩ := fixed_writes fixedAt site true
+      cases event <;> contradiction
+    | jump | denied | windowRefused => rfl
     | op atPC raw =>
       obtain ⟨changed,know,outside⟩ := fixed_writes fixedAt atPC _
       exact reference_writes raw know i outside

@@ -33,7 +33,10 @@ theorem reference_kept (all : proc.code.all (keeps i) = true)
   | next _ edge prior =>
     apply Eq.trans _ prior
     cases edge with
-    | jump | windowRefused => rfl
+    | scheduled site event =>
+      have known := kept_at all site
+      cases event <;> contradiction
+    | jump | denied | windowRefused => rfl
     | op atPC raw =>
       obtain ⟨changed,known,outside⟩ := untouched_on_edge (kept_at all atPC) _
       exact Range.reference_writes raw known i outside

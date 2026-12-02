@@ -35,7 +35,7 @@ theorem selected (input : Began source p names q args) (safe : Control p names)
     rw [move] at ran
     cases ran
     obtain ⟨_,saved,path⟩ := before
-    exact ⟨.active input ⟨_,saved,.denied path site rfl⟩,.ordinary move (.same rfl)⟩
+    exact ⟨.active input ⟨_,saved,.denied path site rfl⟩,.ordinary move (.denied site rfl)⟩
   · exact stock ran
 
 /-- Each selected worker uses the same shared world. Its history may
@@ -48,7 +48,7 @@ theorem Forest.step (live : Forest source p names policy q args t) (safe : Contr
   induction live generalizing tick next v after with
   | done input path =>
     cases ran
-    exact ⟨.done input path,.ordinary (tick := tick) (admit := policy.admitParallel) rfl (.same rfl)⟩
+    exact ⟨.done input path,.ordinary (tick := tick) (admit := policy.admitParallel) rfl .same⟩
   | active input before => exact selected input safe answers before ran
   | joining input past site allow lf rf left right il ir =>
     rw [Hosted.step,Scheduler.visit.eq_def] at ran
@@ -63,7 +63,7 @@ theorem Forest.step (live : Forest source p names policy q args t) (safe : Contr
         cases right with
         | done _ right =>
           obtain ⟨_,parents,path⟩ := past
-          refine ⟨.active input ⟨_,parents,rejoined site allow path lf rf left right⟩,.ordinary (tick := tick) (admit := policy.admitParallel) ?_ (.joined rfl rfl)⟩
+          refine ⟨.active input ⟨_,parents,rejoined site path lf rf left right⟩,.ordinary (tick := tick) (admit := policy.admitParallel) ?_ .joined⟩
           simp [Scheduler.step,Scheduler.visit,joined,bind,Except.bind,pure,Except.pure]
     · split at ran
       all_goals try split at ran
@@ -98,8 +98,7 @@ structure Certificate (source : Program) (p : Checked) (name : String) where
 private def boundary (ins : Instr) : String :=
   match ins with
   | .step (.call name ..) .. => s!"call to '{name}' lacks a verified placement for its operands"
-  | .step .joinStart .. => "scheduler history requires a conditional launch"
-  | .step (.bank ..) .. | .step (.protocol ..) .. | .step .choice .. => "scheduler-only primitive"
+  | .step (.bank ..) .. => "bank-only primitive"
   | .fault => "explicit fault unwinding"
   | _ => "instruction can leave the procedure"
 

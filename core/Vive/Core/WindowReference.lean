@@ -111,6 +111,7 @@ private theorem project_visit {plan : Plan proc} {initial : Slots} (entry : init
       refine ⟨shape.trans (run_size executed).symm,.next visited ⟨_,?_,run_permits plan.config shape executed⟩⟩
       simp only [Config.graph, Array.getElem?_map, atPC, Option.map_some, Option.getD_some, Config.edges]
       split <;> simp_all [Config.edges]
+    | scheduled atPC why | denied atPC why => cases why <;> exact Bool.noConfusion (admittedAt atPC)
     | windowRefused atPC => exact Bool.noConfusion (admittedAt atPC)
     | call atPC _ _ => exact Bool.noConfusion (admittedAt atPC)
 

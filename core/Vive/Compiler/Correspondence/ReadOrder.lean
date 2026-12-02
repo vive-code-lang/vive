@@ -14,6 +14,7 @@ private theorem unchanged (run : Performs g policy s op sample ok t) (kept : Hom
   suffices t[i]? = s[i]? by simp only [liveAt,this]
   cases run with
   | primitive h => exact Homes.sameSlot h kept
+  | scheduled h => exact Homes.sameScheduled h kept
   | denied | declined => rfl
   | returned =>
     exact Range.call_other _ _ _ _ (by simpa [Homes.stable] using kept)
@@ -21,6 +22,7 @@ private theorem unchanged (run : Performs g policy s op sample ok t) (kept : Hom
 private theorem preservedSize (run : Performs g policy s op sample ok t) : t.size = s.size := by
   cases run with
   | primitive raw => exact run_size raw
+  | scheduled ok => exact ok.size
   | denied | declined => rfl
   | returned => simp [moveArgs_size,restoreArgs_size]
 
@@ -38,6 +40,7 @@ private theorem copied (h : Performs g policy s op sample ok t)
   all_goals
     cases h
     case denied eligible => cases eligible
+    case scheduled event => cases event
   all_goals
     rename_i ran
     obtain ⟨_,get,step⟩ := Result.bind_ok ran

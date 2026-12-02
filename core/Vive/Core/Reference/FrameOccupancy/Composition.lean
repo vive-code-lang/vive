@@ -383,14 +383,6 @@ private structure Body (source : Program) (program : Checked) (names : List Stri
       dispatchable program names proc (factsAt program.records proc.decl rows pc) pc instr ∧
       Ownership.safeAt program.records proc.decl (factsAt program.records proc.decl rows pc) instr
 
-theorem frame_size (path : Provider.History p policy supplied proc start pc s) : s.size = start.size := by
-  induction path with
-  | entry => rfl
-  | jump _ _ prior | denied _ _ _ prior | windowRefused _ _ _ prior => exact prior
-  | op _ _ raw prior => exact (run_size raw).trans prior
-  | call _ _ _ _ _ _ prior _ | native _ _ _ _ _ _ prior =>
-    simpa only [restoreArgs_size,moveArgs_size] using prior
-
 /-- The machine never changes activation size. An absent flow row cannot
     describe a reachable PC of a nonempty frame. -/
 private theorem Body.lookup {start : Slots} (body : Body source program names proc rows)
@@ -398,7 +390,7 @@ private theorem Body.lookup {start : Slots} (body : Body source program names pr
     (path : Provider.History program policy (Supply program.records) proc start pc slots)
     (here : Matches program.records args (factsAt program.records proc.decl rows pc) slots)
     (atPC : proc.code[pc]? = some instr) : At program names proc.decl (factsAt program.records proc.decl rows) pc instr :=
-  (body.site pc instr atPC (here.realizes.size_eq.trans ((frame_size path).trans entered.realizes.size_eq.symm))).1
+  (body.site pc instr atPC (here.realizes.size_eq.trans ((Provider.History.frame_size path).trans entered.realizes.size_eq.symm))).1
 
 private theorem Body.enter (body : Body source program names proc rows) (inputs : Inputs program.records proc.decl args) :
     Matches program.records args (factsAt program.records proc.decl rows 0) (entrySlots proc args) := by
@@ -438,6 +430,13 @@ private theorem denied_edge (eligible : Provider.canRefuse op)
     simp only [primitive,simple,projection,aggregate,storage,sparse,octets,growth,transfers,dense,slices,copies,variants] at computed
     split at computed <;> cases computed <;> rfl
 
+private theorem scheduled_edge (seen : Matches rs args a s) (observed : Provider.Observed op s ok next)
+    (known : primitive rs d a op = some edges) : edges.observed rs args ⟨ok,next,{}⟩ := by
+  cases observed <;> cases known
+  case received.refl => exact seen.put _ (Fact.stored .word)
+  case protocol.refl op other => cases op <;> first | contradiction | cases ok <;> first | exact seen | exact ⟨_,rfl,seen⟩
+  all_goals first | exact seen | exact ⟨_,rfl,seen⟩ | cases ok <;> first | exact seen | exact ⟨_,rfl,seen⟩
+
 private theorem walk (cert : Certificate source program root hosted)
     (path : Provider.History program policy (Supply program.records) proc start pc slots)
     (body : Body source program cert.names proc rows)
@@ -455,6 +454,17 @@ private theorem walk (cert : Certificate source program root hosted)
     | op computed success refusal =>
       have after := primitive_sound before ran computed
       unfold Edges.observed at after
+      split at after <;> rename_i ok
+      · simpa only [ok,if_true] using after.weaken success
+      · obtain ⟨b,edge,seen⟩ := after
+        simpa only [if_neg ok] using seen.weaken (refusal b edge)
+  | scheduled prior site observed ih =>
+    have before := ih body entered
+    cases body.lookup entered prior before site with
+    | call => cases observed
+    | op computed success refusal =>
+      have after := scheduled_edge before observed computed
+      simp only [Edges.observed] at after
       split at after <;> rename_i ok
       · simpa only [ok,if_true] using after.weaken success
       · obtain ⟨b,edge,seen⟩ := after
@@ -590,7 +600,7 @@ theorem Certificate.transfers {root : CheckedProc} (cert : Certificate source pr
   obtain ⟨_,_,body,entry⟩ := suppliedEntry cert resolved inputs saved
   have seen := walk cert path body entry
   exact ⟨_,_,body.flow,seen,(body.site _ _ site (seen.realizes.size_eq.trans
-    ((frame_size path).trans entry.realizes.size_eq.symm))).2.2⟩
+    ((Provider.History.frame_size path).trans entry.realizes.size_eq.symm))).2.2⟩
 
 /-- Recover the specific primitive transfer checked at the current PC. -/
 theorem Certificate.operation {root : CheckedProc} (cert : Certificate source program name hosted)
@@ -608,7 +618,7 @@ theorem Certificate.operation {root : CheckedProc} (cert : Certificate source pr
   cases body.lookup entry path seen site with
   | call => exact (localOp _ _ _ _ rfl).elim
   | op computed _ _ => exact ⟨_,_,_,body.flow,seen.realizes.size_eq.trans
-      ((frame_size path).trans entry.realizes.size_eq.symm),seen,computed⟩
+      ((Provider.History.frame_size path).trans entry.realizes.size_eq.symm),seen,computed⟩
 
 theorem Certificate.unpacks {root : CheckedProc} (cert : Certificate source program name hosted)
     (resolved : program.findProc? name = some root) (inputs : Inputs program.records root.decl args)
@@ -652,7 +662,7 @@ theorem Certificate.called {root : CheckedProc} (cert : Certificate source progr
     rw [Checked.findProc?_eq,Provider.resolved found] at resolved
     cases resolved
     have guard := (body.site _ _ site (seen.realizes.size_eq.trans
-      ((frame_size path).trans entry.realizes.size_eq.symm))).2.2
+      ((Provider.History.frame_size path).trans entry.realizes.size_eq.symm))).2.2
     have inside : ∀ i ∈ xs, i < f.slots.size := by
       intro i hit
       rw [← seen.size]
@@ -743,7 +753,7 @@ theorem Certificate.dispatch {root : CheckedProc} (cert : Certificate source pro
   have seen := walk cert path body entry
   have atGate := (ParallelReturn.site_calls _ _ _ active).2.1
   have both := (body.site _ _ atGate (seen.realizes.size_eq.trans
-    ((frame_size path).trans entry.realizes.size_eq.symm))).2.1
+    ((Provider.History.frame_size path).trans entry.realizes.size_eq.symm))).2.1
   simp only [dispatchable,active,Bool.and_eq_true] at both
   obtain ⟨ls,lc,lo⟩ := cert.worker seen _ lf both.1
   obtain ⟨rs,rc,ro⟩ := cert.worker seen _ rf both.2

@@ -89,7 +89,7 @@ def partition (cut : Standard.Cut) (held : Standard.Local) : Frontend.Result (St
 def rejoin (cut : Standard.Cut) (left right : Standard.Local) : Frontend.Result Standard.Local :=
   (runtime.join cut left right).elim (.error "reference: invalid capability join") pure
 
-private def runProtocol (cfg : Vive.Runtime.Service.RunOptions) (a : Activation) (world : World)
+def runProtocol (cfg : Vive.Runtime.Service.RunOptions) (a : Activation) (world : World)
     (op : Standard.Op) (yes no : Nat) : Frontend.Result (Task × World) := do
   let row := System.Row.empty 0
   let (operand, rows) ← match op with

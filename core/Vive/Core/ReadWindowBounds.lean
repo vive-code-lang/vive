@@ -29,7 +29,10 @@ theorem untouched_step (source : proc.code[pc]? = some (.step op yes no))
     (edge : Reference.RawStep proc policy pc before dst after) : after[slot]? = before[slot]? := by
   cases edge with
   | jump actual => simp [source] at actual
-  | windowRefused => rfl
+  | scheduled site event =>
+    rw [source] at site; cases site
+    cases event <;> contradiction
+  | denied | windowRefused => rfl
   | op actual executed =>
     rw [source] at actual
     cases actual

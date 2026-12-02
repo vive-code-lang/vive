@@ -18,7 +18,8 @@ def simple (a : Facts) : Op → Option Edges
   | .alloc dst _ | .store dst .. => some ⟨a.set! dst (.data .owner),some a⟩
   | .move src dst => some { yes := (a.set! src .vacant).set! dst a[src]! }
   | .drop i | .clear i => some { yes := a.set! i .vacant }
-  | .cmp .. | .boolEq .. | .shas .. | .joinStart | .byteStore .. => some ⟨a,some a⟩
+  | .cmp .. | .boolEq .. | .shas .. | .joinStart | .choice | .byteStore .. => some ⟨a,some a⟩
+  | .protocol op => some ⟨match op with | .recvWord _ i => a.set! i (.data .scalar) | _ => a,some a⟩
   | .load dst .. | .byteLoad dst .. => some ⟨a.set! dst (.data .scalar),some a⟩
   | .equalViews dst .. | .sfind dst .. | .smask dst .. | .countZeros _ dst _ | .set dst _ | .bin _ dst .. | .select _ dst .. | .len dst _ | .capacity dst _ | .slen dst _ | .scap dst _ =>
     some { yes := a.set! dst (.data .scalar) }
@@ -30,6 +31,7 @@ theorem simple_sound (seen : Matches records args a s)
     (ran : runOp policy s mem op = .ok out) (known : simple a op = some edges) :
     edges.observed records args out := by
   cases op <;> try cases known
+  case choice | protocol => cases ran
   case load | byteLoad =>
     obtain ⟨_,_,next⟩ := Result.bind_ok ran
     obtain ⟨_,_,done⟩ := Result.bind_ok next

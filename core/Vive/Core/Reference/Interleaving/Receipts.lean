@@ -57,7 +57,14 @@ theorem Receipt.exchange {j : Nat} {r : Request p a} (handled : Receipt driver r
 /-- Evidence for the instruction selected inside an ordinary scheduler
     step. Allocation refusal leaves slot contents and memory intact. -/
 inductive Action (p : Checked) (policy : RunPolicy) (m : Memory) : Task → Task → Memory → Prop
-  | same (equal : contents t = contents next) : Action p policy m t next m
+  | same : Action p policy m t t m
+  | denied (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n))
+      (eligible : Provider.canRefuse op = true) :
+      Action p policy m (.active a) (.active {a with frame := {a.frame with pc := n}}) m
+  | scheduled (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n))
+      (effect : Provider.Observed op a.frame.slots ok slots) :
+      Action p policy m (.active a)
+        (.active {a with frame := {a.frame with pc := if ok then y else n,slots},held}) m
   | advance (ran : Machine.advance p policy a.frame a.stack m = .ok (.next b.frame b.stack n)) :
       Action p policy m (.active a) (.active b) n
   | stop (ran : Machine.advance p policy a.frame a.stack m = .ok (.stop (.returned ok slots) n)) :
@@ -67,9 +74,9 @@ inductive Action (p : Checked) (policy : RunPolicy) (m : Memory) : Task → Task
       Action p policy m (.active a) (.joining (suspend a fork) fork cut
         (.active {frame := Machine.frame lp (gather a.frame.slots fork.left),held := lh,banks := lb})
         (.active {frame := Machine.frame rp (gather a.frame.slots fork.right),held := rh,banks := rb})) m
-  | joined (frame : b.frame.slots = restoreArgs (restoreArgs a.frame.slots fork.left.slots xs) fork.right.slots ys)
-      (stack : b.stack = a.stack) :
-      Action p policy m (.joining a fork cut (.returned (.returned l xs) lh lb) (.returned (.returned r ys) rh rb)) (.active b) m
+  | joined : Action p policy m (.joining a fork cut (.returned (.returned l xs) lh lb) (.returned (.returned r ys) rh rb))
+      (.active {a with frame := ⟨a.frame.proc,fork.continuation l r,
+        restoreArgs (restoreArgs a.frame.slots fork.left.slots xs) fork.right.slots ys⟩,held,banks}) m
 
 /-- Observations are nested at the selected worker's actual position.
     Waiting leaves every frame and the shared Reference world intact. -/

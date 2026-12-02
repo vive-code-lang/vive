@@ -18,7 +18,8 @@ private theorem lists_edge (edge : Reference.RawStep proc policy src s dst t) : 
   cases edge with
   | jump atPC => exact ⟨_,atPC,by simp [targets]⟩
   | @op _ _ out _ _ atPC raw => exact ⟨_,atPC,by cases out.ok <;> simp [targets]⟩
-  | windowRefused atPC => exact ⟨_,atPC,by simp [targets]⟩
+  | @scheduled _ _ _ ok _ atPC _ => exact ⟨_,atPC,by cases ok <;> simp [targets]⟩
+  | denied atPC _ | windowRefused atPC => exact ⟨_,atPC,by simp [targets]⟩
   | call atPC ok _ => exact ⟨_,atPC,by cases ok <;> simp [targets]⟩
 
 private theorem previous (nonentry : dst ≠ 0) (only : incoming proc dst = [src])
@@ -47,11 +48,11 @@ private def Link.rewriteOp {proc : CheckedProc} {dst : Nat} {op op' : Op}
     (link : Link proc dst op) (same : op = op') : Link proc dst op' :=
   ⟨link.pc,link.yes,link.no,by simpa only [same] using link.instruction,link.nonentry,link.only⟩
 
-private def isCall : Op → Bool
-  | .call .. => true
+private def externalStep : Op → Bool
+  | .call .. | .alloc .. | .fromWords .. | .reserve .. | .joinStart | .protocol _ | .choice => true
   | _ => false
 
-theorem Link.before {op : Op} (link : Link proc dst op) (ordinary : isCall op = false)
+theorem Link.before {op : Op} (link : Link proc dst op) (ordinary : externalStep op = false)
     (trace : Analysis.Visit (Reference.RawStep proc policy) start dst t) :
     ∃ s m out, Analysis.Visit (Reference.RawStep proc policy) start link.pc s ∧
       runOp policy s m op = .ok out ∧ out.slots = t ∧ (if out.ok then link.yes else link.no) = dst := by
@@ -62,6 +63,10 @@ theorem Link.before {op : Op} (link : Link proc dst op) (ordinary : isCall op = 
     rw [link.instruction] at atPC
     obtain ⟨instr,yes,no⟩ := Vive.Core.IR.Instruction.step.inj (Option.some.inj atPC)
     exact ⟨_,_,_,prior,instr.symm ▸ raw,rfl,by rw [yes,no]⟩
+  | scheduled atPC why | denied atPC why =>
+    rw [link.instruction] at atPC
+    rw [(Vive.Core.IR.Instruction.step.inj (Option.some.inj atPC)).1] at ordinary
+    cases why <;> contradiction
   | windowRefused atPC | call atPC _ _ =>
     rw [link.instruction] at atPC
     rw [(Vive.Core.IR.Instruction.step.inj (Option.some.inj atPC)).1] at ordinary

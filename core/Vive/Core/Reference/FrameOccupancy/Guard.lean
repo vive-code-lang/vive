@@ -13,6 +13,7 @@ def safeOp (rs : List Record) (row : Facts) : Op → Bool
   | .set d _ | .countZeros _ d _ | .bin _ d .. | .select _ d .. | .len d _ | .capacity d _
   | .scap d _ | .slen d _ | .sfind d .. | .smask d .. | .equalViews d .. | .lendOctets d _ =>
       disposable rs row[d]!
+  | .protocol (.recvWord _ d) => disposable rs row[d]!
   | .divmod q r .. => disposable rs row[q]! && disposable rs row[r]!
   | .move src dst | .take src dst | .stake src _ dst =>
       src != dst && disposable rs row[dst]!

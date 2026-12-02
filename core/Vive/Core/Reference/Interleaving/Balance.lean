@@ -17,13 +17,22 @@ private theorem Began.machine {a : Activation} (input : Began source p names q a
     Balance (held (.active a)) m (Ownership.remaining next) (Ownership.memory next) := by
   rw [held_active] at funds ⊢
   obtain ⟨_,_,resolved,⟨cert⟩⟩ := input.body
-  exact cert.balance resolved input.valid current funds Ownership.Accounted.closed (.ordinary (host := ()) ran)
+  exact cert.balance resolved input.valid current.typed funds Ownership.Accounted.closed (.ordinary (host := ()) ran)
 
 private theorem Action.balance (action : Action p policy m task next n) (safe : Control p names)
     (live : Forest source p names policy q args task) (funded : held task .capacity ≤ m.held) :
     Balance (held task) m (held next) n := by
   cases action with
-  | same eq => exact ⟨Nat.le_refl _, fun a => by simp only [held,eq]⟩
+  | same | denied => exact Ownership.same (fun _ => rfl)
+  | scheduled site change =>
+    cases live with | active input before =>
+      obtain ⟨_,_,foundRoot,⟨cert⟩⟩ := input.body
+      obtain ⟨_,_,_,seen,guard⟩ := cert.transfers foundRoot input.valid before.typed site
+      apply Ownership.same
+      intro a
+      cases change <;> try rfl
+      simp only [held,contents,heldSlots_weight]
+      rw [a.replace (v := some (.word _)) (by rw [Ownership.omitted a (seen.slot _) guard]; simp)]
   | @advance _ _ b run =>
     cases live with | active input before =>
       rw [held_active b]
@@ -37,12 +46,12 @@ private theorem Action.balance (action : Action p policy m task next n) (safe : 
       rw [joining,ready]
       simp only [held,contents,Machine.frame,heldSlots,Asset.entry]
       omega
-  | joined frame stack =>
+  | joined =>
     cases live with | joining input prior site _ lf rf left right =>
       refine ⟨Nat.le_refl _,fun a => ?_⟩
       have ready := joinedHoldings (banks := #[]) a _ _ (validArms input safe prior site lf rf) left right
       rw [joining]
-      simp only [held,contents,Interleaving.joined,suspend,frame,stack] at ready ⊢
+      simp only [held,contents,Interleaving.joined,suspend] at ready ⊢
       omega
 
 private theorem Event.balance (step : Event driver p cfg policy t w host u v next) (safe : Control p names)

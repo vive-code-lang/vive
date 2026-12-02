@@ -187,7 +187,7 @@ theorem advance_run (valid : Valid start s env) (accepted : advance? env op obse
 
 private theorem source_present (raw : Reference.RawStep proc policy pc s dst t) : pc < proc.code.size := by
   cases raw with
-  | jump hit | op hit _ | windowRefused hit | call hit _ _ => exact (Array.getElem?_eq_some_iff.mp hit).1
+  | jump hit | op hit _ | scheduled hit _ | denied hit _ | windowRefused hit | call hit _ _ => exact (Array.getElem?_eq_some_iff.mp hit).1
 
 theorem ordered_hit (boundary : ordered proc head finish = true) (raw : Reference.RawStep proc policy pc s dst t) :
     orderedEdge head finish pc dst = true := by
@@ -202,6 +202,7 @@ theorem next_valid (valid : Valid start s env) (accepted : next? proc pc env = s
     simp [next?,hit,forward] at accepted
     subst next
     exact valid
+  | scheduled hit why | denied hit why => cases why <;> simp [next?,hit,advance?] at accepted
   | windowRefused hit => simp [next?,hit,advance?] at accepted
   | call hit _ _ => simp [next?,hit,advance?] at accepted
   | @op m op out yes no hit executed =>
@@ -404,8 +405,8 @@ private theorem Valid.read (valid : Valid start s env) (known : env.arg a = some
 /-- Every accepted byte field is within the actual view on any Reference
     history from a normal frame. The source's own preflight supplies the
     complete-group and no-wrap facts. -/
-theorem Field.reference_bound {view index : Nat} (field : Field proc) (shape : start.size = proc.decl.slots.length)
-    (trace : History prog policy proc start pc s) (selected : field.admits pc view index width = true)
+theorem Field.bound_on_visit {view index : Nat} (field : Field proc) (shape : start.size = proc.decl.slots.length)
+    (trace : Analysis.Visit (RawStep proc policy) start pc s) (selected : field.admits pc view index width = true)
     (read : readArg s (.reg index) = .ok word) : word.toNat + width ≤ Range.extent s view := by
   obtain ⟨before,offset⟩ := Bool.and_eq_true_iff.mp selected
   obtain ⟨roles,interior⟩ := Bool.and_eq_true_iff.mp before
@@ -418,7 +419,7 @@ theorem Field.reference_bound {view index : Nat} (field : Field proc) (shape : s
     ⟨field.setup.source,field.setup.room.2,field.setup.counter,field.address,field.setup.stopFrame,field.viewFrame⟩
   obtain ⟨entry,valid,walk⟩ := entered_from_prefix field.setup.ordered
     ⟨field.setup.room.1,Nat.lt_trans (Nat.lt_succ_self _) field.setup.room.2⟩ shape field.setup.computed
-    (Range.history_visit trace) (Or.inr ⟨lower,upper⟩)
+    trace (Or.inr ⟨lower,upper⟩)
   obtain ⟨n,countAt,stopAt,controlFits⟩ := count_sound valid.tests field.setup.resolved
   obtain ⟨addressFits,storage⟩ := storage_sound valid.tests countAt stopAt controlFits field.room
   have framed := Range.extent_eq (valid.original field.original)
@@ -435,6 +436,11 @@ theorem Field.reference_bound {view index : Nat} (field : Field proc) (shape : s
   | some phase =>
     rw [ph] at offset
     exact loop.in_bounds initial controlFits addressFits walk (Nat.ne_of_gt lower) ph (of_decide_eq_true offset) read
+
+theorem Field.reference_bound {view index : Nat} (field : Field proc) (shape : start.size = proc.decl.slots.length)
+    (trace : History prog policy proc start pc s) (selected : field.admits pc view index width = true)
+    (read : readArg s (.reg index) = .ok word) : word.toNat + width ≤ Range.extent s view :=
+  field.bound_on_visit shape trace.toRaw selected read
 
 /-- The native worker's incoming-arity gate supplies the normal frame size.
     On a live byte view, its extent is precisely the descriptor length. -/

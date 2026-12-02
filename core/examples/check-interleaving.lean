@@ -97,6 +97,14 @@ private def recursive : Result Unit := do
 
 private def exercise : Result Unit := do
   recursive
+  let service := include_str "service.vive"
+  for src in [service,service.replace "  set packet 713" "  locals spare:owner\n  set packet 713"] do
+    let p ← Vive.Compiler.fromSource src
+    hosted p "main"
+    let (true,slots,m) ← run p "main" #[none,none,none] {} false none | throw "protocol workers did not rejoin"
+    unless (← readArg slots (.reg 1)) == 713 && m.held == 0 && m.released == #[0] && slots[2]!.isNone do
+      throw "channel receive or nested worker release failed"
+  hosted (← Vive.Compiler.fromSource (include_str "handoff.vive")) "main"
   let p ← Vive.Compiler.fromSource results
   for q in ["outcomes","sum_byte","sum_point"] do whole p q
   site p "outcomes"

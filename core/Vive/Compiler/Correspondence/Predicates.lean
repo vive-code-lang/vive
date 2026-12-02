@@ -106,7 +106,7 @@ theorem Valid.branch (predicate : Valid p s) (ordered : Order.Valid s q)
   | action a b same _ =>
     simp only [target,Option.some.injEq,IR.Instruction.step.injEq] at b
     obtain ⟨rfl,rfl,rfl⟩ := b
-    have source := Homes.same_effect same (Homes.established arity prior.visit) ran
+    have source := Homes.same_effect same (Homes.knowledge arity prior.visit) ran
     have next := edges _ (path_mem (Alignment.refused ran))
     refine ⟨_,?_,predicate.run a source⟩
     cases bit : out.ok <;> simpa [bit] using next

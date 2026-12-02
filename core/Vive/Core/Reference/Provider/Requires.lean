@@ -55,6 +55,7 @@ theorem reachable (closed : Denied p test cut)
     unfold rejected at bad
     split at bad <;> contradiction
   | denied _ site _ ih | windowRefused _ site _ ih => exact follow ih site false (by simp)
+  | scheduled _ site raw ih => apply follow ih site; cases raw <;> intro denied <;> contradiction
   | call _ site _ found _ ret ih body =>
     apply follow ih site
     intro bad

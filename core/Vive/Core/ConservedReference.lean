@@ -132,6 +132,14 @@ private theorem project_visit (p : Config) (distinct : p.slots.Nodup)
     | op atPC executed =>
       obtain ⟨t,chosen,observed⟩ := run_models p distinct described executed
       exact ⟨t,observed,.next visited (step_edge atPC chosen)⟩
+    | scheduled atPC observed =>
+      have model := fun op ok before after (run : Provider.Observed op before ok after) =>
+        (show Models (p.event ok op) p s after from by cases run <;> exact Models.forget)
+      obtain ⟨t,chosen,abstract_⟩ := model _ _ _ _ observed
+      exact ⟨t,abstract_,.next visited (step_edge atPC chosen)⟩
+    | denied atPC why =>
+      refine ⟨_,described,.next visited (step_edge (ok := false) atPC ?_)⟩
+      cases why <;> trivial
     | windowRefused atPC => exact refused_step atPC described visited
     | call atPC ok returned =>
       obtain ⟨t,chosen,observed⟩ := restored (ok := ok) p described _ returned
@@ -174,17 +182,23 @@ theorem Plan.input_guards {plan : Plan proc} {ranges : Range.Plan proc}
   · apply gate.2.2
     exact p.stillGuarded present (fun equal member => redundant ⟨equal,member⟩)
 
-theorem Plan.reference_store {plan : Plan proc} {ownerId : Nat} (gate : plan.config.guardsHold inputs start)
+theorem Plan.reference_bound {plan : Plan proc} (gate : plan.config.guardsHold inputs start)
     (trace : Analysis.Visit (Reference.RawStep proc policy) start pc slots) (hit : plan.admits pc owner idx = true)
-    (view : liveAt slots owner = .ok (.owner ownerId cells)) (index : readArg slots idx = .ok v)
-    (value : readArg slots arg = .ok w) :
-    runOp policy slots m (.store owner idx arg) = .ok ⟨true,slots.set! owner (some (.owner ownerId (cells.set! v.toNat w))),m⟩ := by
+    (index : readArg slots idx = .ok v) : v.toNat < Range.extent slots owner := by
   obtain ⟨s,rep,visited⟩ := project_visit plan.config plan.distinct trace
   have bound := plan.in_bounds (Config.entry_fit gate) visited hit
   have tags := Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp hit).1
   obtain ⟨rfl,rfl⟩ := And.intro (beq_iff_eq.mp tags.1) (as_reg tags.2)
   have out : s.out = v := rep.words (.cursor .out) v index
   rw [out,rep.length] at bound
+  exact bound
+
+theorem Plan.reference_store {plan : Plan proc} {ownerId : Nat} (gate : plan.config.guardsHold inputs start)
+    (trace : Analysis.Visit (Reference.RawStep proc policy) start pc slots) (hit : plan.admits pc owner idx = true)
+    (view : liveAt slots owner = .ok (.owner ownerId cells)) (index : readArg slots idx = .ok v)
+    (value : readArg slots arg = .ok w) :
+    runOp policy slots m (.store owner idx arg) = .ok ⟨true,slots.set! owner (some (.owner ownerId (cells.set! v.toNat w))),m⟩ := by
+  have bound := plan.reference_bound gate trace hit index
   simp [Range.extent,OwnerHeaders.header,OwnerHeaders.tag,view,bind,Except.bind,pure,Except.pure,Except.toOption,Array.toSubarray,Subarray.size] at bound
   simp [runOp,view,index,value,bound,bind,Except.bind,pure,Except.pure]
 
