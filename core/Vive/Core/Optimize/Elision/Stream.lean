@@ -74,6 +74,16 @@ def Equation.enters (g : Equation) (given : Guards) :=
 abbrev Table := Std.TreeMap Nat (List Equation)
 abbrev PCs := Std.HashSet Nat
 
+/-- A flag lives in the scalar worker. Any jump into its body from
+    outside must first refresh it at the header, even on a refusal. -/
+def singleEntry (p : CheckedProc) (head : Nat) (members : PCs) :=
+  let enters := fun pc => !members.contains pc || pc == head
+  enters 0 && p.code.toList.zipIdx.all fun (ins,pc) =>
+    members.contains pc || match ins with
+      | .jump dst => enters dst
+      | .step _ yes no => enters yes && enters no
+      | _ => true
+
 def closed (p : CheckedProc) (head : Nat) (members : PCs) (given : Guards)
     (table : Table) (views : List Nat) :=
   let slots := p.decl.slots.length

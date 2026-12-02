@@ -159,10 +159,10 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
   for o in choice.chosen do
     if o.entersFrom none then gates := gates.insert (label o.entry) (entryGate o.entry,o.entersFrom)
     match o.implementation with
-    | .ordered (.shared _ c) =>
-      let flag := LoopOrdered.spanFlag o.entry
+    | .ordered (.shared r c) =>
+      let flag := GuardedAccess.spanFlag r.header
       declarations := declarations.push (Statement.text s!"  bool {flag} = false;")
-      for access in c.spans.attach do spanSites := GuardedAccess.stream spanSites c access (flag := some flag)
+      for access in c.spans.attach do spanSites := GuardedAccess.shared spanSites c access
     | .version v =>
       versions := versions.push v
       gates := gates.insert (label v.header) (label (versionGate v e.proc.code.size),

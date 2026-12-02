@@ -172,8 +172,6 @@ private def countedGuard (e : Emitter) (c : Counted) (minimum : Nat) (needsCount
     (c.fit.separate.toList.map (spanGuard e)).eraseDups
   if conditions.isEmpty then "true" else String.intercalate " && " conditions
 
-def spanFlag (pc : Nat) := s!"span_fit_{pc}"
-
 private def preflight (e : Emitter) (c : Counted) (flag : String) (minimum : Nat) : Statement :=
   Statement.text ("{ uint64_t laps;\n" ++ flag ++ " = " ++ countedGuard e c minimum ++ ";\n}")
 
@@ -294,7 +292,7 @@ private def emitMotion (e : Emitter) (cleanup : List (List Nat)) (mode : Optimiz
 def render (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
     (plan : Ordered.Plan e.proc) (minimum := 0) : Result Statement :=
   match plan with
-  | .shared region c => pure (preflight e c (spanFlag region.header) minimum)
+  | .shared region c => pure (preflight e c (GuardedAccess.spanFlag region.header) minimum)
   | .motion region scratch => emitMotion e cleanup mode region scratch
   | .elements region m => emitElements e cleanup mode region m minimum
   | .counted region variants => do

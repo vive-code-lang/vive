@@ -137,30 +137,62 @@ def Window.protects (p : CheckedProc) (r : Region) (t : Trip) (s : Span) (w : Wi
 def Preflight.protects (fit : Preflight) (p : CheckedProc) (r : Region) (t : Trip) (s : Span) :=
   decide (s ∈ fit.separate.toList) || fit.windows.toList.any (Window.protects p r t s)
 
+/-- The bulk renderer moves the destination width on each lap. Both
+    addresses must belong to the preflight and traverse contiguous fields. -/
+def Bulk.coveredBy (spans : Array Span) (b : Bulk) : Bool :=
+  let covered := fun (s : Span) => decide (s ∈ spans.toList) && s.step.natAbs == b.destination.width &&
+    s.width == b.destination.width
+  (match b.destination with | .view d => covered d | .append _ => true) &&
+    (match b.transfer with | .copy src => covered src | .fill _ => true)
+
+private theorem Bulk.covered_backing (b : Bulk) :
+    (b.withBackings origins header).coveredBy spans = b.coveredBy spans := by
+  unfold withBackings
+  dsimp only [Id.run,bind,pure,Id.instMonad]
+  repeat' first | rfl | split
+
+def representable (s : Span) :=
+  s.scale.natAbs < UInt64.size && s.step.natAbs < UInt64.size && s.offset.natAbs < UInt64.size
+
+def Counted.parameters (c : Counted) :=
+  c.trip.step != 0 && c.trip.step.natAbs < UInt64.size && c.trip.phase.natAbs < UInt64.size &&
+    c.spans.toList.all representable
+
 structure Approved (p : CheckedProc) (r : Region) extends Counted where
   projection : Optimizer.Elision.Stream.Certified p r.header (members r) trip guards spans.toList
   coverage : spans.toList.all (fit.protects p r trip)
+  contiguous : bulk.all (Bulk.coveredBy spans)
+  literals : toCounted.parameters
 
 instance : CoeOut (Approved p r) Counted := ⟨Approved.toCounted⟩
 
 /-- A merged gate may depend on an entry constant. If that constant
     cannot be proved, test the actual stream endpoints instead. -/
 private def individual (p : CheckedProc) (r : Region) (c : Counted)
-    (ok : Optimizer.Elision.Stream.Certified p r.header (members r) c.trip c.guards c.spans.toList) : Approved p r :=
+    (ok : Optimizer.Elision.Stream.Certified p r.header (members r) c.trip c.guards c.spans.toList)
+    (contiguous : c.bulk.all (Bulk.coveredBy c.spans)) (literals : c.parameters) : Approved p r :=
   ⟨{c with fit := {separate := c.spans}},ok,by
     apply List.all_eq_true.mpr
     intro span member
-    exact Bool.or_eq_true_iff.mpr (.inl (decide_eq_true member))⟩
+    exact Bool.or_eq_true_iff.mpr (.inl (decide_eq_true member)),contiguous,literals⟩
 
 def Counted.approve? (p : CheckedProc) (r : Region) (c : Counted) : Option (Approved p r) := do
   let ok ← Optimizer.Elision.Stream.validate p r.header (members r) c.trip c.guards c.spans.toList
-  if covered : c.spans.toList.all (c.fit.protects p r c.trip) then return ⟨c,ok.down,covered⟩
-  return individual p r c ok.down
+  if valid : c.bulk.all (Bulk.coveredBy c.spans) ∧ c.parameters then
+    if covered : c.spans.toList.all (c.fit.protects p r c.trip) then return ⟨c,ok.down,covered,valid.1,valid.2⟩
+    return individual p r c ok.down valid.1 valid.2
+  none
+
+structure Shared (p : CheckedProc) (r : Region) extends Approved p r where
+  single : Optimizer.Elision.Stream.singleEntry p r.header (members r)
+  covered : spans.toList.all (fun s => (members r).contains s.pc)
+
+instance : CoeOut (Shared p r) (Approved p r) := ⟨Shared.toApproved⟩
 
 inductive Plan (p : CheckedProc) where
   | elements (region : Region) (map : Elements)
   | counted (region : Region) (variants : Array (Approved p region))
-  | shared (region : Region) (preflight : Approved p region)
+  | shared (region : Region) (preflight : Shared p region)
   | motion (region : Region) (scratch : Motion.Plan)
   deriving Inhabited
 
@@ -174,7 +206,7 @@ def Plan.validated? (plan : Plan p) (defs : Thunk (Definitions p)) : Option (Pla
     guard (!accepted.isEmpty)
     return .counted r accepted
   | .shared r c =>
-    guard (r.entries.all (·.target == r.header) && c.validates defs.get r)
+    guard (c.validates defs.get r)
     return plan
   | _ => return plan
 
@@ -189,7 +221,11 @@ def Plan.sharedSpan? (plan : Plan p) : Option (Plan p) := do
   guard (!c.spans.isEmpty && c.spans.all fun s =>
     s.scale == 1 && s.offset == 0 &&
       (Optimizer.Access.atInstr p.code[s.pc]!).any (·.index == s.base))
-  return .shared r (individual p r c.toCounted c.projection)
+  let inside := members r
+  if safe : Optimizer.Elision.Stream.singleEntry p r.header inside ∧
+      c.spans.toList.all (fun s => inside.contains s.pc) then
+    return .shared r ⟨individual p r c.toCounted c.projection c.contiguous c.literals,safe.1,safe.2⟩
+  none
 
 private def counted? (p : CheckedProc) (r : Region) (f : Facts p) (defs : Definitions p) (proved : Nat → Bool)
     (ranges : Thunk SSA.WordFacts.Context) : Option Counted := do
@@ -207,8 +243,7 @@ private def counted? (p : CheckedProc) (r : Region) (f : Facts p) (defs : Defini
   -- owner keeps its descriptor in the referent, outside these slot facts.
   let eligible := fun (s : Span) =>
     !(slots[s.view]!.ty matches .ref _) && occupied s.view && available s.base &&
-    f.effects.get.stableExtent s.view &&
-    s.scale.natAbs < UInt64.size && s.step.natAbs < UInt64.size && s.offset.natAbs < UInt64.size
+    f.effects.get.stableExtent s.view && representable s
   let spans := f.accesses.filter eligible
   let bulk := bulk? p r f trip spans
   -- A scalar version executes the original sites in order. Only unresolved,
@@ -277,7 +312,11 @@ def Plan.appendViews (plan : Plan p) (views : Array Nat) : Array Nat :=
 def Plan.withBacking (plan : Plan p) (origins : Backings p) : Plan p :=
   match plan with
   | .counted r variants => .counted r (variants.map fun c =>
-    {c with bulk := c.bulk.map (·.withBackings origins r.header)})
+    {c with bulk := c.bulk.map (·.withBackings origins r.header)
+            contiguous := by
+              cases picked : c.bulk with
+              | none => simp
+              | some _ => simpa [picked,Bulk.covered_backing] using c.contiguous})
   | _ => plan
 
 end Vive.Core.Loops.Ordered

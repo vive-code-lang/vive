@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Elision.StreamProof
+import Vive.Core.Optimize.Elision.SpanGuard
 import Vive.Core.Optimize.Loops.Ordered
 
 namespace Vive.Core.Loops.Ordered
@@ -48,7 +49,22 @@ theorem Window.fitted (w : Window) (verified : w.protects p r t span)
 def Preflight.passes (fit : Preflight) (init : Slots) (limit count : Nat) :=
   (∀ w ∈ fit.windows.toList, w.passes limit (Incoming.length init w.view)) ∧
   (∀ s ∈ fit.separate.toList, ∀ b, readArg init s.base = .ok b →
-    s.fits b.toNat count (Incoming.length init s.view))
+    Incoming.length init s.view < UInt64.size ∧ s.divided b.toNat count (Incoming.length init s.view))
+
+theorem Approved.endpoint (c : Approved p r) (member : span ∈ c.spans.toList)
+    (shape : p.decl.slots.length ≤ init.size) (start : Entered p r.header (members r) policy init)
+    (control : readArg init (.reg c.trip.counter) = .ok x) (stop : readArg init c.trip.limit = .ok z)
+    (base : readArg init span.base = .ok b)
+    (counted : c.trip.count? x.toNat z.toNat = some count) (gate : c.fit.passes init z.toNat count)
+    (visited : j < count) :
+    0 ≤ span.index b.toNat j ∧ span.index b.toNat j + span.width ≤ (Incoming.length init span.view : Int) := by
+  rcases Bool.or_eq_true_iff.mp (List.all_eq_true.mp c.coverage _ member) with own | merged
+  · obtain ⟨size,tests⟩ := gate.2 _ (of_decide_eq_true own) _ base
+    have params := List.all_eq_true.mp (Bool.and_eq_true_iff.mp c.literals).2 _ member
+    have offset := of_decide_eq_true (Bool.and_eq_true_iff.mp params).2
+    exact span.covers (span.division_guard offset size tests) visited
+  · obtain ⟨w,used,verified⟩ := List.any_eq_true.mp merged
+    exact w.fitted verified shape start control stop base (gate.1 _ used) counted visited
 
 theorem Approved.access (c : Approved p r) (member : span ∈ c.spans.toList)
     (code : p.code[span.pc]?.bind Access.atInstr = some a)
@@ -60,13 +76,65 @@ theorem Approved.access (c : Approved p r) (member : span ∈ c.spans.toList)
     (path : Stream.Path p policy (members r) r.header init j span.pc s) (index : readArg s a.index = .ok v) :
     j < count ∧ (v.toNat : Int) = span.index b.toNat j % 2^64 ∧ v.toNat + a.width ≤ extent s a.owner := by
   obtain ⟨width,visited,equal,addr⟩ := c.projection.address member code shape start passed control stop counted base path index
-  have room : 0 ≤ span.index b.toNat j ∧ span.index b.toNat j + span.width ≤ (Incoming.length init span.view : Int) := by
-    rcases Bool.or_eq_true_iff.mp (List.all_eq_true.mp c.coverage _ member) with own | merged
-    · exact span.covers (gate.2 _ (of_decide_eq_true own) _ base) visited
-    · obtain ⟨w,used,verified⟩ := List.any_eq_true.mp merged
-      exact w.fitted verified shape start control stop base (gate.1 _ used) counted visited
+  have room := c.endpoint member shape start control stop base counted gate visited
   have actual := length_le init span.view
   refine ⟨visited,addr,?_⟩
   omega
+
+
+/-- Without a separate span the renderer may omit the trip-count
+    computation. The merged guard already requires a strict unit trip. -/
+theorem Approved.distance (c : Approved p r) (member : s ∈ c.spans.toList)
+    (merged : c.fit.separate.isEmpty) (x y : UInt64) :
+    c.trip.count? x.toNat y.toNat = some (y.toNat - x.toNat) := by
+  rcases Bool.or_eq_true_iff.mp (List.all_eq_true.mp c.coverage _ member) with own | compact
+  · have hit := of_decide_eq_true own
+    simp [Array.isEmpty] at merged
+    simp [merged] at hit
+  · obtain ⟨w,_,verified⟩ := List.any_eq_true.mp compact
+    obtain ⟨post,phase,step_,rel,_⟩ := of_decide_eq_true (Bool.and_eq_true_iff.mp verified).1
+    exact c.trip.unit_count post phase step_ rel x.toNat_lt y.toNat_lt
+
+/-- The count may omit a last lap with a live scalar result. For a
+    descending span the C pointer starts at the low end of that prefix. -/
+def low (s : Span) (base count : Nat) := s.index base (if s.step < 0 then count-1 else 0)
+
+private theorem chunk (s : Span) (unit : s.step.natAbs = width) (element : s.width = width)
+    (a : 0 ≤ s.index base 0 ∧ s.index base 0 + s.width ≤ (size : Int))
+    (b : 0 ≤ s.index base n ∧ s.index base n + s.width ≤ (size : Int)) :
+    0 ≤ low s base (n+1) ∧ low s base (n+1) + ((n+1)*width : Nat) ≤ size := by
+  by_cases down : s.step < 0
+  · have move : s.step = -(width : Int) := by omega
+    simp only [low,if_pos down,Nat.add_sub_cancel]
+    simp only [Span.index,move,element,Int.neg_mul,Int.natCast_zero,Int.mul_zero,Nat.add_mul,Nat.one_mul,
+      Int.natCast_add,Int.natCast_mul,Int.mul_comm (n:Int)] at *
+    omega
+  · have move : s.step = width := by omega
+    simp only [low,if_neg down]
+    simp only [Span.index,move,element,Int.natCast_zero,Int.mul_zero,Nat.add_mul,Nat.one_mul,
+      Int.natCast_add,Int.natCast_mul,Int.mul_comm (n:Int)] at *
+    omega
+
+theorem Approved.bulk_bound (c : Approved p r) (chosen : c.bulk = some copy)
+    (selected : copy.transfer = .copy span ∨ copy.destination = .view span)
+    (shape : p.decl.slots.length ≤ init.size) (start : Entered p r.header (members r) policy init)
+    (control : readArg init (.reg c.trip.counter) = .ok x) (stop : readArg init c.trip.limit = .ok z)
+    (base : readArg init span.base = .ok b)
+    (counted : c.trip.count? x.toNat z.toNat = some count) (gate : c.fit.passes init z.toNat count)
+    (positive : 0 < copied) (within : copied ≤ count) :
+    0 ≤ low span b.toNat copied ∧
+      low span b.toNat copied + (copied * copy.destination.width : Nat) ≤ Incoming.length init span.view := by
+  have checked := c.contiguous
+  simp only [chosen,Option.all_some,Bulk.coveredBy,Bool.and_eq_true] at checked
+  have covered : (span ∈ c.spans.toList ∧ span.step.natAbs = copy.destination.width) ∧
+      span.width = copy.destination.width := by
+    rcases selected with src | dst
+    · simpa [src] using checked.2
+    · simpa [dst] using checked.1
+  cases copied with
+  | zero => omega
+  | succ n =>
+    apply chunk span covered.1.2 covered.2
+    all_goals exact c.endpoint covered.1.1 shape start control stop base counted gate (by omega)
 
 end Vive.Core.Loops.Ordered

@@ -105,6 +105,8 @@ private def guarded (g : Checked) : IO Unit := do
     check (!forged.validates defs r && (forged.approve? p r).isNone) "guarded access no longer matches the checked loop"
   let short := {candidate with fit := {windows := #[⟨s.view,0,1⟩]}}
   check (!short.validates defs r) "a one-byte window covered a four-byte field"
+  let packed := {candidate with bulk := some ⟨.copy s,.view s,[],true,false⟩}
+  check (packed.approve? p r).isNone "overlapping fields were treated as contiguous bytes"
   let some plan := (Loops.Affine.select g p info #[f] effects)[0]? | throw (IO.userError "no affine strip")
   let stage := plan.stages[0]!
   let reduced := {stage with accesses := stage.accesses.map (fun a => {a with width := 1})}
@@ -118,6 +120,23 @@ private def guarded (g : Checked) : IO Unit := do
   let .ok reordered := Loops.Affine.Plan.certify p {plan.toRegion with stages := #[moved]} .strip 8
     | throw (IO.userError "no reorderable strip")
   check reordered.approve?.isNone "an early increment exceeded the rectangle on its last lap"
+
+private def reentry : IO Unit := do
+  let g ← Vive.Compiler.load "tests/integration/ordered_loops/transfers.vive"
+  let pr ← IO.ofExcept (run g "shared_spans")
+  let some w := pr.procedures.find? (·.proc.decl.name == "shared_spans") | throw (IO.userError "missing loop")
+  for o in w.loops.offers do
+    let .ordered (.shared r c) := o.implementation | continue
+    -- Bypass the preflight on the next outer lap after resetting the cursor.
+    let code := w.proc.code.mapIdx fun pc ins => match ins with
+      | .step op yes no =>
+        if yes == r.header && !r.contains pc then .step op c.trip.body no else ins
+      | _ => ins
+    let q := w.proc.withCode code
+    let some valid := c.toCounted.approve? q r | throw (IO.userError "changed the inner recurrence")
+    check (Loops.Ordered.Plan.counted r #[valid]).sharedSpan?.isNone "retained a stale preflight flag"
+    return
+  throw (IO.userError "no shared span")
 
 private def provider : IO Unit := do
   let g ← IO.ofExcept (Vive.Compiler.fromSource "
@@ -160,6 +179,7 @@ private def specializedCall : IO Unit := do
   check (!(direct g).isEmpty && (direct linked).isEmpty) "trusted an absent body to preserve capacity"
 
 def main : IO Unit := do
+  reentry
   specializedCall
   provider
   let g ← IO.ofExcept (Vive.Compiler.fromSource source)
