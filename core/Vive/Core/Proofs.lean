@@ -66,6 +66,7 @@ import Vive.Core.Reference.FrameOccupancy.Certificate
 import Vive.Core.Reference.FrameOccupancy.Return
 import Vive.Core.Reference.FrameOccupancy.Composition
 import Vive.Core.Reference.DequeRead
+import Vive.Core.Reference.Interleaving.Transfers
 
 /-! The full Core library builds these standalone proofs, and `Audit.lean`
 checks the axioms they use. -/

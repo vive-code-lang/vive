@@ -11,32 +11,32 @@ open Machine (Frame Continuation)
 
 private instance : Inhabited System.Row := ⟨System.Row.empty 0⟩
 
-private structure Saved where
+structure Saved where
   cut : Standard.Cut
   held : Standard.Local
   banks : Array System.Row
   actuals : List Nat
   tail : Bool
 
-private structure Activation where
+structure Activation where
   frame : Frame
   stack : List Continuation := []
   held : Standard.Local
   banks : Array System.Row
   saved : List Saved := []
 
-private inductive Task where
+inductive Task where
   | active (a : Activation)
   | returned (stop : Machine.Stop) (held : Standard.Local) (banks : Array System.Row)
   | joining (caller : Activation) (site : Core.Parallel.Site) (cut : Standard.Cut) (left right : Task)
 
-private structure World where
+structure World where
   memory : Memory := {}
   protocols : Standard.Shared 3
   nextBank : Nat := 2^63
   allocations : Std.HashMap Nat (Nat × Nat) := {}
 
-private def privateBanks (world : World) (args : Array System.Row) (n : Nat) :=
+def privateBanks (world : World) (args : Array System.Row) (n : Nat) :=
   (args ++ ((List.range n).map (fun i => System.Row.empty (world.nextBank+i))).toArray,
    {world with nextBank := world.nextBank+n})
 
@@ -83,10 +83,10 @@ private def runBank (cfg : Vive.Runtime.Service.RunOptions) (a : Activation) (wo
 
 private abbrev runtime := Standard.runtime 1 Standard.ticket
 
-private def partition (cut : Standard.Cut) (held : Standard.Local) : Frontend.Result (Standard.Local × Standard.Local) :=
+def partition (cut : Standard.Cut) (held : Standard.Local) : Frontend.Result (Standard.Local × Standard.Local) :=
   (runtime.split cut held).elim (.error "reference: invalid capability partition") pure
 
-private def rejoin (cut : Standard.Cut) (left right : Standard.Local) : Frontend.Result Standard.Local :=
+def rejoin (cut : Standard.Cut) (left right : Standard.Local) : Frontend.Result Standard.Local :=
   (runtime.join cut left right).elim (.error "reference: invalid capability join") pure
 
 private def runProtocol (cfg : Vive.Runtime.Service.RunOptions) (a : Activation) (world : World)
@@ -112,7 +112,7 @@ private def runProtocol (cfg : Vive.Runtime.Service.RunOptions) (a : Activation)
     let frame := {a.frame with slots, pc := if ok then yes else no}
     return (.active {a with frame, held := (([],next.1.2),next.2)}, {world with protocols := shared})
 
-@[noinline] private def advanceFrame (graph : Core.Checked) (cfg : Vive.Runtime.Service.RunOptions) (policy : Core.RunPolicy) (a : Activation) (world : World) :
+@[noinline] def advanceFrame (graph : Core.Checked) (cfg : Vive.Runtime.Service.RunOptions) (policy : Core.RunPolicy) (a : Activation) (world : World) :
     Frontend.Result (Task × World) := do
   let f := a.frame
   let ins := f.proc.code[f.pc]!
@@ -158,7 +158,7 @@ private def runProtocol (cfg : Vive.Runtime.Service.RunOptions) (a : Activation)
                                  banks := restore caller.banks caller.actuals banks},world)
     | _ => return (.active next,world)
 
-private def active (graph : Core.Checked) (cfg : Vive.Runtime.Service.RunOptions) (policy : Core.RunPolicy) (a : Activation) (world : World) :
+def active (graph : Core.Checked) (cfg : Vive.Runtime.Service.RunOptions) (policy : Core.RunPolicy) (a : Activation) (world : World) :
     Frontend.Result (Task × World) := do
   let f := a.frame
   let ins := f.proc.code[f.pc]!
@@ -167,7 +167,9 @@ private def active (graph : Core.Checked) (cfg : Vive.Runtime.Service.RunOptions
   | .step (.protocol op) yes no => runProtocol cfg a world op.model yes no
   | .step .choice yes no =>
     return (.active {a with frame := {f with pc := if cfg.branch then yes else no}}, world)
-  | .step .joinStart _ _ =>
+  | .step .joinStart _ no =>
+    if !policy.admitParallel && !f.proc.decl.body[f.pc]!.totalFork then
+      return (.active {a with frame := {f with pc := no}}, world)
     let site ← Core.Parallel.site f.proc f.pc
     let child := fun (arm : Core.Parallel.Arm) => do
       let q ← Core.Reference.Machine.findProc graph arm.name
@@ -186,7 +188,7 @@ private def active (graph : Core.Checked) (cfg : Vive.Runtime.Service.RunOptions
 
 /-- The scheduler only selects an active child. Ordinary data operations and
     call custody run on the same checked machine as a standalone worker. -/
-private def step (graph : Core.Checked) (cfg : Vive.Runtime.Service.RunOptions) (policy : Core.RunPolicy) (tick : Nat) (world : World) :
+def step (graph : Core.Checked) (cfg : Vive.Runtime.Service.RunOptions) (policy : Core.RunPolicy) (tick : Nat) (world : World) :
     Task → Frontend.Result (Task × World)
   | .active a => active graph cfg policy a world
   | .returned stop held banks => pure (.returned stop held banks,world)

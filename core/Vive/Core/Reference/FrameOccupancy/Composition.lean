@@ -161,10 +161,10 @@ private structure Edges where
 
 private def primitive (a : Facts) : Op → Option Edges
   | .alloc dst _ => some ⟨a.set! dst .live,some a⟩
-  | .scalar dst op => some ⟨a.set! dst .live, if op matches .project .. then none else some a⟩
+  | .scalar dst op => some ⟨a.set! dst .live, if op matches .project .. | .copy _ | .wordOfOctet _ then none else some a⟩
   | .move src dst => some { yes := (a.set! src .vacant).set! dst a[src]! }
   | .drop i | .clear i => some { yes := a.set! i .vacant }
-  | .cmp .. => some ⟨a,some a⟩
+  | .cmp .. | .joinStart => some ⟨a,some a⟩
   | .set dst _ | .bin _ dst .. | .select _ dst .. | .len dst _ | .capacity dst _ | .slen dst _ | .scap dst _ =>
     some { yes := a.set! dst .live }
   | .pack dst fields => some { yes := (clear a fields).set! dst (.record fields.length) }
@@ -231,9 +231,16 @@ private theorem primitive_sound (seen : Matches args a s)
     obtain ⟨v,result,done⟩ := Result.bind_ok ran
     cases v <;> cases done
     · cases fn <;> try exact ⟨_,rfl,seen⟩
-      obtain ⟨_,_,bad⟩ := Result.bind_ok result
-      cases bad
+      all_goals
+        obtain ⟨x,_,bad⟩ := Result.bind_ok result
+        first | cases bad | cases x <;> cases bad
     · exact seen.put dst rfl
+  case joinStart =>
+    cases ran
+    unfold Edges.observed
+    split
+    · exact seen
+    · exact ⟨_,rfl,seen⟩
   case cmp =>
     obtain ⟨_,_,next⟩ := Result.bind_ok ran
     obtain ⟨_,_,done⟩ := Result.bind_ok next
@@ -412,7 +419,9 @@ private def observed (records : List Record) (d : Proc) (s : Live) : Facts :=
   Array.ofFn fun i : Fin s.size => match s[i].present with
     | none => .unknown
     | some false => .vacant
-    | some true => occupied records (slotAt d i) i s[i].origin?
+    -- Reference origins in this proof refer to *entry arguments*. A
+    -- temporary local still proves occupancy, without an invented input.
+    | some true => occupied records (slotAt d i) i (s[i].origin?.filter (· < d.args.length))
 
 private def result (records : List Record) (d : Proc) (ok : Bool) (i : Nat) (arg : Slot) : Fact :=
   if d.liveOnExit ok arg then occupied records arg i (arg.exactRoot?.bind fun name => (slotIndex d name).toOption)

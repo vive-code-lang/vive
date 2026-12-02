@@ -44,6 +44,12 @@ def check():
     assert "Vive.Model.Scheduler.executable_safe" in main["proofs"]["scheduler"]["theorems"]
     assert main["proofs"]["referenceFrame"]["firstUnsupported"]["pc"] is not None
 
+    jobs = {row["procedure"]: row["proofs"] for row in query("coverage", "std/tests/sync/results.vive")["exports"]}
+    for name in ("outcomes", "sum_byte", "sum_point"):
+        assert jobs[name]["referenceFrame"]["status"] == "proved", jobs[name]
+        assert jobs[name]["interleaving"]["status"] == "proved", jobs[name]
+    assert main["proofs"]["interleaving"]["status"] == "unsupported"
+
     fork = "std/tests/sync/fallback.vive"
     independent, = query("coverage", fork, "plain")["exports"]
     mixed, = query("coverage", fork, "dispatch")["exports"]

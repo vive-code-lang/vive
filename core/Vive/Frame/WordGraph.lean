@@ -45,6 +45,14 @@ private def operation (p : Proc) : Op → Option Standard.Op
 where system (op : System.Op) := some (.inl (.system op))
 
 private def instruction (p : CheckedProc) (lookup : String → Result (Nat × Proc)) (pc : Nat) : Result Instruction := do
+  -- Vacant, untouched locals have no row in the projected bank. Check
+  -- explicit slot operands and word indices before indexing the formal row.
+  if !p.decl.locals.isEmpty then
+    if let .step op .. := p.code[pc]! then
+      let localAt := fun (i : Nat) => if i < p.decl.args.length then none else some i
+      let used := op.foldOperands none (fun found _ i => found <|> localAt i)
+        (fun found arg => match arg with | .lit _ => found | .reg i => found <|> localAt i)
+      if let some i := used then throw s!"instruction uses local slot '{p.decl.slots[i]!.name}'"
   match p.code[pc]! with
   | .ret ok => pure (.ret ok)
   | .jump dst => pure (.jump dst)
@@ -80,7 +88,8 @@ partial def view (p : CheckedProc) (lookup : String → Result (Nat × Proc)) : 
   let failed := Failure.mk p.decl.name
   if p.decl.nativeLeaf.isSome then throw (failed none "native leaf has no scheduler body")
   if p.decl.isMethod then throw (failed none "method requires a selected implementation")
-  if let s :: _ := p.decl.locals then throw (failed none s!"procedure has a local slot '{s.name}'")
+  if let some s := p.decl.locals.find? (fun s => s.live || s.byteSource.isSome) then
+    throw (failed none s!"procedure has an initialized local slot '{s.name}'")
   let c := p.decl.capabilities
   let row := fun live grants => (boundary p.decl live grants).mapError (failed none)
   let entry ← row (·.live) c.entry

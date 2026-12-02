@@ -76,6 +76,7 @@ against unsaved sources and a project's selected implementations.
 ```sh
 ./dev coverage core/std/owned_deque.vive deque_front
 ./dev coverage core/examples/service.vive main
+./dev coverage core/std/tests/sync/results.vive outcomes
 ```
 
 Omit the procedure to report every public declaration in the root file.
@@ -92,6 +93,23 @@ callee and source site when available.
 
 - `scheduler` covers the projected machine for any finite schedule. A
   closed `main` can also earn the service receipt and settlement theorem.
+  Uninitialized locals that no reachable instruction uses do not affect
+  the projection.
+- `interleaving` lists each parallel dispatch in the reachable graph
+  and the PCs for its five outcomes. The [Reference proof](../Vive/Core/Reference/Interleaving/Transfers.lean)
+  starts at the dispatch. At any finite schedule prefix, every captured
+  owner or loan has one holder, including when a worker unpacks a
+  single-field resource. Aliased readers can share a target. Writers can
+  share a backing region if their byte ranges are disjoint. The join
+  preserves borrowed arguments and places both sets of outputs according
+  to the workers' exits. Launch refusal leaves the caller and memory intact.
+  The proof assumes well-formed, backed inputs and exclusive writable
+  ranges. It accepts loops and direct workers using the certified
+  [primitive rules](../Vive/Core/Reference/Interleaving/Primitive.lean).
+  Nested dispatch, ordinary calls inside a worker, protocol grants and
+  disposal are outside this certificate. It does not establish termination,
+  native address identity or C thread safety. Replay the examples in
+  `core/` with `lake env lean examples/check-interleaving.lean`.
 - `workerSafety` and `isolation` check the concrete call graph. For a
   permitted entry, `Checked.callPolicy_closed` proves that every callee is
   permitted and that no reached body has a local violation. A refusal names

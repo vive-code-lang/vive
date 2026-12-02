@@ -132,6 +132,25 @@ theorem worker_returns_commute (site : Parallel.Site) (caller left right : Slots
   intro p hp q hq
   exact (List.pairwise_append.mp site.separate).2.2 _ (update_origin p hp) _ (update_origin q hq)
 
+/-- Clearing both captures before launch and restoring them after the
+    join gives the same slots as two consecutive whole-frame calls. -/
+theorem joined_slots (site : Parallel.Site) (caller left right : Slots) :
+    let l := site.left.slots
+    let r := site.right.slots
+    restoreArgs (restoreArgs (moveArgs caller (l ++ r)) l left) r right =
+      restoreArgs (moveArgs (restoreArgs (moveArgs caller l) l left) r) r right := by
+  let save := site.right.slots.map (fun i => (i, (none : Option Value)))
+  let put := site.left.slots.zipIdx.map (fun (i,j) => (i,left[j]!))
+  have apart : ∀ x ∈ save, ∀ y ∈ put, x.1 ≠ y.1 := by
+    intro x hx y hy
+    have r := update_origin (returned := right) x (List.mem_append.mpr (.inl hx))
+    have l := update_origin (returned := left) y (List.mem_append.mpr (.inr hy))
+    exact Ne.symm ((List.pairwise_append.mp site.separate).2.2 _ l _ r)
+  have same := writes_commute (moveArgs caller site.left.slots) save put apart
+  dsimp only
+  apply congrArg (fun s => restoreArgs s site.right.slots right)
+  simpa [writes,save,put,moveArgs,restoreArgs,List.foldl_append,List.foldl_map] using same
+
 /-- Returning on either ordinary edge leaves the sibling's complete captures intact. -/
 theorem sibling_captures (site : Parallel.Site) (caller left right : Slots) :
     (∀ i ∈ site.right.slots, (restoreArgs (moveArgs caller site.left.slots) site.left.slots left)[i]? = caller[i]?) ∧

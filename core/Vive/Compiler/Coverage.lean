@@ -4,6 +4,7 @@ import Vive.Compiler.Scheduler
 import Vive.Core.KeyLower
 import Vive.Core.Reference.FrameOccupancy.Composition
 import Vive.Core.Reference.DequeRead
+import Vive.Core.Reference.Interleaving.Transfers
 
 /-! Each theorem is reported only after its certifier accepts this entry. -/
 namespace Vive.Compiler.Coverage
@@ -87,6 +88,38 @@ private def nativeLeaf (q : CheckedProc) : Option Value := do
     ("location",encode q.decl.location),("kind",encode kind),("symbol",encode symbol),
     ("callback",encode (q.decl.callback.map Prod.fst))] ++ obligations
 
+/-- A worker prefix starts at a dispatch, not at the export's first
+    instruction. Include the actual site, even in a specialized helper. -/
+private def interleavings (graph : Checked) : List (String × Value) := Id.run do
+  let mut sites := #[]
+  let mut gap := none
+  for q in graph.procs do
+    for pc in Parallel.gates q do
+      let here := [("procedure",encode q.decl.name),("pc",encode pc),("location",encode q.decl.body[pc]!.location)]
+      match Reference.Interleaving.certify graph q pc with
+      | .error e =>
+        let result := unsupported graph e.procedure e.pc e.reason
+        sites := sites.push (object (here ++ [("failure",result)]))
+        if gap.isNone then gap := some result
+      | .ok c =>
+        let s := c.site
+        sites := sites.push (object (here ++ [("left",encode s.left.name),("right",encode s.right.name),
+          ("both",encode s.both),("leftOnly",encode s.leftOnly),("rightOnly",encode s.rightOnly),
+          ("neither",encode s.neither),("unstarted",encode s.unstarted)]))
+  if sites.isEmpty then return []
+  let result := gap.getD (proved
+    ["Vive.Core.Reference.Interleaving.Inputs.ofCaller", "Vive.Core.Reference.Interleaving.prefixes",
+     "Vive.Core.Reference.Interleaving.Inventory.protected", "Vive.Core.Reference.Interleaving.Status.returns",
+     "Vive.Core.Reference.Interleaving.resume"]
+    ["At every listed dispatch each owner and loan stays in one worker slot, even during a product transfer",
+     "At any finite schedule prefix, byte backing stays valid and each step leaves sibling-readable bytes unchanged",
+     "Each joined outcome restores declared occupancy and borrowed values. Launch refusal retains the caller and memory",
+     "A conditional dispatch resumes the ordinary Reference frame history"]
+    ["Caller frame of declared size, typed worker inputs with declared occupancy, no protocol grants at the dispatch",
+     "Valid backing and exclusive caller byte writes. Read-only aliases and disjoint ranges in one region are allowed"])
+  let .object fields := result | unreachable!
+  return [("interleaving",object (("sites",encode sites) :: fields))]
+
 private def nativeTrust (graph : Checked) : Result Value := do
   let records := Std.HashMap.ofList (graph.records.map fun r => (r.name,r))
   let types ← Ty.storedTypes records (graph.procs.flatMap fun q => q.decl.slots.map (·.ty))
@@ -137,7 +170,7 @@ def report (p : Checked) (name? : Option String) (origin? : Option String := non
     let exact := if methods.isNone then dequeRead graph d.name else none
     let proofs := [("scheduler",schedule),("referenceFrame",referenceFrame graph d.name),
       ("workerSafety",← callPolicy graph d.name .concurrent), ("isolation",← callPolicy graph d.name .isolated)] ++
-      exact.toList.map ("dequeRead", ·)
+      exact.toList.map ("dequeRead", ·) ++ interleavings graph
     return object [("procedure",encode d.name),("sourceName",encode d.sourceName),("location",encode d.location),
       ("graph",encode (if concrete then "concrete" else "declaration")),("bodies",encode bodies),
       ("checked",encode checked),("proofs",object proofs),

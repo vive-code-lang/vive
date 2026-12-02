@@ -1,0 +1,149 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Interleaving.Memory
+import Vive.Core.Reference.FrameOccupancy.Composition
+
+namespace Vive.Core.Reference.Interleaving
+
+inductive Scalar where
+  | word | octet
+  deriving DecidableEq, Repr, Hashable, Inhabited
+
+def Scalar.accepts : Scalar → Value → Prop
+  | .word, .word _ | .octet, .octet _ => True
+  | _, _ => False
+
+/-- Shape of an immutable target along a selected path, outermost field first. -/
+def Scalar.shaped (k : Scalar) : List Nat → Value → Prop
+  | [], v => k.accepts v
+  | j :: rest, .record xs => ∃ x, xs[j]? = some x ∧ k.shaped rest x
+  | _ :: _, _ => False
+
+abbrev Fields := List (List Nat × Scalar)
+
+/-- Only free scalars can be forgotten. Each other live input carries its
+    formal index across moves and product opening, even for equal payloads. -/
+inductive Cell where
+  | empty
+  | scalar (kind : Scalar)
+  | reference (i : Nat) (fields : Fields)
+  | words (i : Nat)
+  | bytes (i : Nat) (write : Bool)
+  | owned (i : Nat)
+  | boxed (i : Nat)
+  | payload (i : Nat)
+  deriving DecidableEq, Hashable, Inhabited, Repr
+
+def Cell.token : Cell → Option Nat
+  | .reference i _ | .words i | .bytes i _ | .owned i | .boxed i | .payload i => some i
+  | _ => none
+
+def Cell.present (c : Cell) := c != .empty
+
+abbrev Row := Array Cell
+
+def tokens (a : Row) := a.toList.filterMap Cell.token
+
+private def scalar : Ty → Option Scalar
+  | .word | .boolean => some .word
+  | .octet => some .octet
+  | _ => none
+
+private def fieldKind (records : List Record) : Ty → List Nat → Option Scalar
+  | t, [] => scalar t
+  | .named n args, i :: rest => do
+    let r ← records.find? (·.name == n)
+    let field ← (r.fieldsAt args)[i]?
+    fieldKind records field.ty rest
+  | _, _ => none
+
+private def projected (q : CheckedProc) : List (List Nat) :=
+  (q.code.toList.filterMap fun
+    | .step (.scalar _ (.project _ ⟨true,fields⟩)) .. => some fields
+    | _ => none).eraseDups
+
+def kind (records : List Record) (paths : List (List Nat)) (ty : Ty) (i : Nat) : Cell :=
+  if let some t := scalar ty then .scalar t else
+  match ty with
+  | .bytes => .bytes i false
+  | .mutbytes => .bytes i true
+  | .span | .owner => .words i
+  | .ref t => .reference i (paths.filterMap fun path => (fieldKind records t path.reverse).map (path,·))
+  | _ => if FrameOccupancy.Composition.productSize records ty == some 1 then .boxed i else .owned i
+
+def inputs (p : Checked) (q : CheckedProc) : Row :=
+  let paths := projected q
+  q.decl.args.zipIdx.toArray.map fun (s,i) => if s.live then kind p.records paths s.ty i else .empty
+
+theorem inputs_borrowed (i : Fin q.decl.args.length) (borrowed : q.decl.args[i].ty.isBorrowed = true) :
+    (inputs p q)[i.val]! = .empty ∨ (inputs p q)[i.val]!.token = some i.val := by
+  rw [getElem!_pos _ _ (by simp [inputs,i.isLt])]
+  simp only [inputs, Array.getElem_map, List.getElem_toArray, List.getElem_zipIdx, Nat.zero_add]
+  split
+  · right
+    generalize q.decl.args[i].ty = ty at borrowed ⊢
+    cases ty <;> first | contradiction | rfl
+  · exact .inl rfl
+
+def initial (p : Checked) (q : CheckedProc) :=
+  inputs p q ++ Array.replicate q.decl.locals.length Cell.empty
+
+def Cell.holds (args : Slots) (value : Option Value) : Cell → Prop
+  | .empty => value = none
+  | .scalar k => ∃ x, value = some x ∧ k.accepts x
+  | .reference i fields => ∃ x, args[i]! = some (.reference x) ∧ value = args[i]! ∧
+      ∀ path k, fields.lookup path = some k → k.shaped path.reverse x
+  | .bytes i _ => ∃ v, args[i]! = some (.byteView v) ∧ value = args[i]!
+  | .words i => value = args[i]! ∧ ((∃ xs, value = some (.span xs)) ∨ (∃ id xs, value = some (.owner id xs)))
+  | .owned i => value = args[i]! ∧ value.isSome = true
+  | .boxed i => ∃ x, args[i]! = some (.record [x]) ∧ value = args[i]!
+  | .payload i => ∃ x, args[i]! = some (.record [x]) ∧ value = some x
+
+theorem Cell.occupation {cell : Cell} (h : cell.holds args v) : v.isSome = cell.present := by
+  cases cell <;> simp only [holds] at h <;> simp [present]
+  case empty => simp [h]
+  case scalar => obtain ⟨_,rfl,_⟩ := h; rfl
+  case reference => obtain ⟨_,hv,rfl,_⟩ := h; simp [hv]
+  case bytes => obtain ⟨_,hv,rfl⟩ := h; simp [hv]
+  case words => rcases h.2 with ⟨_,rfl⟩|⟨_,_,rfl⟩ <;> rfl
+  case owned => exact h.2
+  case boxed => obtain ⟨_,hv,rfl⟩ := h; simp [hv]
+  case payload => obtain ⟨_,_,rfl⟩ := h; rfl
+
+structure Realizes (args : Slots) (row : Row) (s : Slots) : Prop where
+  size : row.size = s.size
+  slot : ∀ i : Nat, row[i]!.holds args s[i]!
+
+theorem Realizes.put (h : Realizes args a s) (i : Nat) (value : cell.holds args v) :
+    Realizes args (a.set! i cell) (s.set! i v) := by
+  refine ⟨by simp [Array.set!_eq_setIfInBounds,h.size], fun j => ?_⟩
+  have old := h.slot j
+  simp only [Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,
+    Array.getElem?_setIfInBounds,h.size] at old ⊢
+  split <;> try exact old
+  split <;> first | exact value | rfl
+
+theorem Realizes.enter (prepared : Realizes args (inputs p q) args)
+    (vacant : q.decl.locals.all (·.byteSource.isNone) = true) :
+    Realizes args (initial p q) (entrySlots q args) := by
+  rw [entry_vacant_locals ⟨rfl, vacant⟩]
+  unfold initial
+  refine ⟨by simp [prepared.size], fun i => ?_⟩
+  simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Array.getElem?_append,prepared.size]
+  split
+  · simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] using prepared.slot i
+  · simp only [Array.getElem?_replicate]
+    split <;> rfl
+
+def reads (args : Slots) (r i : Nat) : Prop :=
+  ∃ (pos : Nat) (v : ByteView), args[pos]! = some (.byteView v) ∧ covers v r i
+
+def writes (row : Row) (args : Slots) (r i : Nat) : Prop :=
+  ∃ (pos : Nat) (v : ByteView), row[pos]! = .bytes pos true ∧ args[pos]! = some (.byteView v) ∧ covers v r i
+
+def Backed (args : Slots) (m : Memory) : Prop :=
+  ∀ (i : Nat) v, args[i]! = some (.byteView v) → valid m v
+
+theorem Backed.kept (held : Backed args m) (step : Confined allowed m n) : Backed args n :=
+  fun i v h => step.valid (held i v h)
+
+end Vive.Core.Reference.Interleaving
