@@ -41,7 +41,7 @@ def physicalArguments (callee : Callable) : Compile Bool := do
     if depth == 1 && ["(",","].contains ts[i-1]!.text && ["edit","move","&"].contains t &&
         !ts[i+1]?.any (fun n => n.text == ")" || n.text == ",") then mode := true
     if t == "," && depth == 1 then count := count+1
-    if !([",",".","[","]",")"].contains t || Identifier.valid t ||
+    if depth == 1 && !([",",".","[","]",")"].contains t || Identifier.valid t ||
         t.front.isDigit || t.startsWith "\"") then places := false
     if ["(","["].contains t then depth := depth+1
     if [")","]"].contains t then
@@ -128,13 +128,13 @@ private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
       evidence := evidence.push (f,ty)
   liftM ((← get).calls.inferStorage c evidence)
 
-private def singleOperation (worker := false) : Compile (Site × List String) := do
+private def singleOperation (callArgs : Compile (List String)) (worker := false) : Compile (Site × List String) := do
   let start ← peek
   let isolated ← if !worker && Identifier.valid (← peekAt 1).text then accept "isolated" else pure false
   let explicit ← accept "invoke"
   let op ← callTarget (← wordsUntil ["("])
   let invoke := worker || isolated || explicit || ((← get).logical.isSome && (← hasCall (Source.Targets.name op)))
-  let args ← arguments
+  let args ← if invoke && (← get).logical.isSome then callArgs else arguments
   if !invoke && (← get).logical.isSome then
     for dst in args.take (wordResults op) do
       if Identifier.valid dst && !(← get).cursor.hasPlace dst then
@@ -201,8 +201,8 @@ private def workerArgument (site : Site) (mode : CallMode) (x : String)
   emit site [if scalar == .word then "set" else "dup",tmp,x]
   return tmp
 
-private def workerCall : Compile (List String) := do
-  let (site,words) ← singleOperation true
+private def workerCall (callArgs : Compile (List String)) : Compile (List String) := do
+  let (site,words) ← singleOperation callArgs true
   let _ :: target :: args := words | return words.drop 1
   let some c ← lookupCall (site.token target) | return target :: args
   let fs := c.frame.formals
@@ -212,12 +212,12 @@ private def workerCall : Compile (List String) := do
   let hidden ← closure.actuals.mapM fun (x,mode) => workerArgument site mode x
   return closure.target :: actuals ++ hidden
 
-def operationHead : Compile (Site × List String) := do
-  if (← peek).text != "parallel" || (← peekAt 1).text == "(" then return ← singleOperation
+def operationHead (callArgs : Compile (List String) := arguments) : Compile (Site × List String) := do
+  if (← peek).text != "parallel" || (← peekAt 1).text == "(" then return ← singleOperation callArgs
   let site := (← take).toSite
-  let left ← workerCall
+  let left ← workerCall callArgs
   expect "|"
-  let right ← workerCall
+  let right ← workerCall callArgs
   return (site,"parallel" :: left ++ ["|"] ++ right)
 
 /-- The binary form groups joined refusals and untouched launch refusal.

@@ -867,6 +867,44 @@ def returnCall? (destinations : List String) (expr : Expr) : Compile Bool := do
 
 def expressionValue (e : Expr) := word e
 
+private def mayEdit : Expr → Bool
+  | .call .. => true
+  | .unary op e => op.text == "move" || mayEdit e
+  | .propagate _ e | .field e _ => mayEdit e
+  | .index a _ b | .binary _ a b => mayEdit a || mayEdit b
+  | _ => false
+
+/-- Evaluate window coordinates in order, without opening any borrow or
+    transferring custody until the call. Keep identical bounds in one place
+    so Core can prove adjacent mutable windows disjoint. -/
+def callOperands : Compile (List String) := do
+  let args ← syntaxP parseCallOperands
+  let mut edits := args.foldl (fun n arg => match arg with
+    | .window _ a b => n + (mayEdit a).toNat + (mayEdit b).toNat
+    | .place _ => n) 0
+  let mut saved : Std.HashMap String String := {}
+  let mut actuals := #[]
+  for arg in args do
+    match arg with
+    | .place name => actuals := actuals.push name
+    | .window root first count =>
+      let mut bounds := #[]
+      for e in [first,count] do
+        let src ← word e
+        if mayEdit e then
+          saved := {}
+          edits := edits - 1
+        let mut bound := src
+        if edits > 0 && src.toNat?.isNone then
+          if let some copy := saved[src]? then bound := copy
+          else
+            bound ← freshWord
+            emit e.site ["set",bound,src]
+            saved := saved.insert src bound
+        bounds := bounds.push bound
+      actuals := actuals.push (root ++ "[" ++ bounds[0]! ++ "," ++ bounds[1]! ++ "]")
+  return actuals.toList
+
 def expressionTo (dest : String) (e : Expr) : Compile Unit := do
   discard <| word e (some dest)
 
@@ -990,7 +1028,7 @@ def store : Compile Unit := do
 def condition (yes no : String) : Compile Unit := do
   if (← get).logical.isSome && (← peek).text == "try" && Identifier.valid (← peekAt 1).text then
     discard take
-    let (site,words) ← operationHead
+    let (site,words) ← operationHead callOperands
     emitBranch site words yes no
   else branch (← syntaxP Vive.Surface.expression) yes no
 

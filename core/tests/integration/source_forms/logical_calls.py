@@ -98,7 +98,39 @@ fn caller(x) -> value accepted input
         assert observe(fn, 4) == (5, 1, 4)
 
 
+def check_window_expressions(work):
+    fn = export(work, """places: word
+fn first(src:bytes) -> n = src[0]?
+fn advance(edit pos) -> width
+  pos +%= 1
+  return 1
+
+fn shifted [checked] (src:bytes, x) -> n
+  first(src[x + 1,1],n)?
+
+fn caller [wrapping] (src:bytes, val x) -> a b checked
+  pos = x + 1
+  if try invoke first(src[pos,advance(edit pos)],v)
+    result = v
+  else
+    result = 99
+  invoke first(src[0,pos -% (x + 1)],base)?
+  if try shifted(src,x,shift)
+    return result,base,shift
+  else
+    return result,base,0
+""", [BYTE, c.c_size_t, WORD])
+    packet = (c.c_uint8 * 3)(7, 8, 9)
+    # The count mutates pos after the offset is read. The second window
+    # uses that mutation. The last call uses the helper's checked addition.
+    for x, expected in [(0, (8, 7, 8)), (1, (9, 7, 9)),
+                        (2, (99, 7, 0)), (2**64 - 1, (7, 7, 0))]:
+        assert observe(fn, packet, len(packet), x) == expected
+
+
 def main():
+    with tempfile.TemporaryDirectory() as directory:
+        check_window_expressions(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         check_extraction(Path(directory))
         check_private_calls(Path(directory))

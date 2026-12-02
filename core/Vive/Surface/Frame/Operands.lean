@@ -43,18 +43,34 @@ def procedureName : Parse (String × Bool) := do
 
 /-- Parenthesized comma-separated operation operands. A group is one nested
     operand sequence in the underlying operation grammar. -/
-partial def parseArguments : Parse (List String) := do
+private partial def parseOperands [Inhabited α] (symbol : String → α) (arg : Parse α) : Parse (List α) := do
   Surface.expect "("
   let mut args := #[]
   if ← Surface.accept ")" then return []
   repeat
     if (← Surface.peek).text == "group" && (← Surface.peekAt 1).text == "(" then
       discard Surface.take
-      args := args.push "(" ++ (← parseArguments).toArray |>.push ")"
+      args := args.push (symbol "(") ++ (← parseOperands symbol arg).toArray |>.push (symbol ")")
     else
-      args := args.push (← parseWord [",",")"])
+      args := args.push (← arg)
     if ← Surface.accept ")" then break
     Surface.expect ","
   return args.toList
+
+def parseArguments := parseOperands id (parseWord [",",")"])
+
+inductive CallOperand where
+  | place (name : String)
+  | window (root : String) (offset count : Expr)
+  deriving Inhabited
+
+def parseCallOperands : Parse (List CallOperand) := parseOperands CallOperand.place do
+  let root ← parseWord ["[",",",")"]
+  unless ← Surface.accept "[" do return .place root
+  let offset ← Surface.expression
+  Surface.expect ","
+  let count ← Surface.expression
+  Surface.expect "]"
+  return .window root offset count
 
 end Vive.Surface.Frame

@@ -25,7 +25,7 @@ private def cleanupPlaces (site : Site) (op : String) (places : List String) : C
   for place in places do emit site [op,place]
 
 private def operation : Compile Unit := do
-  let (site,words) ← operationHead
+  let (site,words) ← operationHead callOperands
   if let op :: places := words then
     if ["drop","clear"].contains op && places.length > 1 && (← get).logical.isSome then
       return ← cleanupPlaces site op places
