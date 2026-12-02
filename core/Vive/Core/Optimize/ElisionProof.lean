@@ -221,7 +221,7 @@ theorem provider_bound (e : Evidence w) (used : (validate e claims).at pc body =
     (published : ReturnBounds.Issued e.graph e.summary.returned e.inputs)
     (kept : InputPlan.Held e.graph e.inputs (ReturnBounds.Supply e.inputs e.summary.returned))
     (rootLookup : e.graph.procs.find? (·.decl.name == e.extents.root) = some root)
-    (saved : Provider.SavedPath e.graph policy (ReturnBounds.Supply e.inputs e.summary.returned) root initial w.proc start stack)
+    (saved : Provider.Arrival e.graph policy (ReturnBounds.Supply e.inputs e.summary.returned) root initial w.proc start)
     (gate : dispatched w start body) (shape : start.size = w.proc.decl.slots.length)
     (path : Provider.History e.graph policy (ReturnBounds.Supply e.inputs e.summary.returned) w.proc start pc s)
     (index : readArg s a.index = .ok v) (storage : Storage s a.owner a.kind n) :

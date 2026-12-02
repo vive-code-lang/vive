@@ -58,12 +58,6 @@ private theorem During.advance (prior : During p policy q args base f ks log)
       refine ⟨_,_,_,outer,⟨.call (by assumption) ins prep got path site,.call (site := ins) (prepared := prep) (found := got) (ret := site) earlier seen⟩,?_⟩
       exact List.append_assoc ..
 
-def focus : List Bool → Task → Option Activation
-  | [],.active a => some a
-  | false :: path,.joining _ _ _ l _ => focus path l
-  | true :: path,.joining _ _ _ _ r => focus path r
-  | _,_ => none
-
 private theorem onActive (found : focus route (.active a) = some b) : route = [] ∧ a = b := by
   cases route <;> simp_all [focus]
 

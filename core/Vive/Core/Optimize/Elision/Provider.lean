@@ -6,18 +6,41 @@ import Vive.Core.ByteInputsProof
 
 namespace Vive.Core.Reference.Provider
 
-theorem SavedPath.member {root : CheckedProc} (h : SavedPath p policy grant root initial proc start stack) (member : root ∈ p.procs) :
+/-- Entry to an activation. Both arms of a fork see the same pre-launch
+    frame. In particular the right arm need not wait for a left result. -/
+inductive LaunchPC (q : CheckedProc) : Nat → Nat → Prop where
+  | current : LaunchPC q i i
+  | sibling (left : q.code[i]? = some (.step (.call n ts xs []) j no)) : LaunchPC q i j
+
+inductive Arrival (p : Checked) (policy : RunPolicy) (grant : Supply) (root : CheckedProc) (initial : Slots) :
+    CheckedProc → Slots → Prop where
+  | root : Arrival p policy grant root initial root initial
+  | called (outer : Arrival p policy grant root initial q start)
+      (path : History p policy grant q start pc slots) (launch : LaunchPC q pc i)
+      (site : q.code[i]? = some (.step (.call name ts xs ws) yes no))
+      (prepared : prepareCall slots xs ws = .ok (some (actual,parents)))
+      (found : p.procs.find? (·.decl.name == name) = some proc) :
+      Arrival p policy grant root initial proc (entrySlots proc actual)
+
+theorem Arrival.saved {root : CheckedProc} (outer : Arrival p policy grant parent entry root initial)
+    (stack : SavedPath p policy grant root initial proc start ks) :
+    Arrival p policy grant parent entry proc start := by
+  induction stack with
+  | root => exact outer
+  | push _ path site prepared found _ ih => exact .called ih path .current site prepared found
+
+theorem Arrival.member {root : CheckedProc} (h : Arrival p policy grant root initial proc start) (member : root ∈ p.procs) :
     proc ∈ p.procs := by
   cases h with
   | root => exact member
-  | push _ _ _ _ found _ => exact List.mem_of_find?_eq_some found
+  | called _ _ _ _ _ found => exact List.mem_of_find?_eq_some found
 
-theorem SavedPath.size {root : CheckedProc} (h : SavedPath p policy grant root initial proc start stack) (member : root ∈ p.procs)
+theorem Arrival.size {root : CheckedProc} (h : Arrival p policy grant root initial proc start) (member : root ∈ p.procs)
     (shape : initial.size = root.decl.slots.length) (arity : incomingArity p proc) :
     start.size = proc.decl.slots.length := by
   cases h with
   | root => exact shape
-  | push outer _ site prepared found _ =>
+  | called outer _ _ site prepared found =>
     obtain ⟨bound,code⟩ := Array.getElem?_eq_some_iff.mp site
     have checked := Array.all_eq_true.mp (List.all_eq_true.mp arity _ (outer.member member)) _ bound
     have match_ := List.find?_some found

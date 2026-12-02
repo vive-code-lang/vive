@@ -238,10 +238,36 @@ private theorem saved_valid (inputsOK : ReturnBounds.InputEvidence prog inputs)
     exact enter_call check (List.mem_of_find?_eq_some ih.1) (replay inputsOK path ih.1)
       path.toRaw previous site prepared found
 
-private theorem saved_provider (inputsOK : InputPlan.Held prog inputs grant)
+/-- Reusing the entry values as a call's abstract outputs leaves every
+    slot unchanged, even when several formals capture the same slot. -/
+private theorem repeatInputs (s : Slots) (xs : List Nat) :
+    restoreArgs (moveArgs s xs) xs ((xs.map (fun i => s[i]!)).toArray) = s := by
+  apply Array.ext (by simp [restoreArgs_size,moveArgs_size])
+  intro i h valid
+  have eq := ScalarInputs.restoreArgs_preserves_slot (i := i) s ((xs.map (fun i => s[i]!)).toArray) xs
+    (fun _ pair => ByteInputs.restores_input (prepare_empty s xs) pair rfl)
+  simpa only [Array.getElem?_eq_getElem h,Array.getElem?_eq_getElem valid,Option.some.injEq] using eq
+
+/-- The first arm's abstract call admits unchanged observations. This
+    proves the prefix used at the second arm with its real capture frame
+    even if that arm runs before its sibling has taken a single step. -/
+private theorem atLaunch (startPC : Provider.LaunchPC p pc atPC)
+    (path : Analysis.Visit (RawStep p policy) start pc s)
+    (proof : Analysis.Visit (Propagates p kept) start pc s) :
+    Analysis.Visit (RawStep p policy) start atPC s ∧
+      Analysis.Visit (Propagates p kept) start atPC s := by
+  cases startPC with
+  | current => exact ⟨path,proof⟩
+  | @sibling _ _ _ xs _ left =>
+    have step : RawStep p policy pc s atPC s := by
+      have call := RawStep.call (s := s) (policy := policy) left true ((xs.map (fun i => s[i]!)).toArray)
+      simpa [repeatInputs] using call
+    exact ⟨.next path step,.next proof (next_valid step (fun _ _ => rfl))⟩
+
+private theorem arrived (inputsOK : InputPlan.Held prog inputs grant)
     (rootLookup : prog.procs.find? (·.decl.name == root.decl.name) = some root)
     (check : closed prog root.decl.name inputs rows)
-    (saved : Provider.SavedPath prog policy grant root initial proc start stack) :
+    (saved : Provider.Arrival prog policy grant root initial proc start) :
     prog.procs.find? (·.decl.name == proc.decl.name) = some proc ∧
     Valid (inputs.getD proc.decl.name []) (rows.getD proc.decl.name []) start := by
   obtain ⟨empty,_⟩ := Bool.and_eq_true_iff.mp check
@@ -249,10 +275,11 @@ private theorem saved_provider (inputsOK : InputPlan.Held prog inputs grant)
   | root =>
     have none := List.all_eq_true.mp empty root.decl.name (by simp [roots])
     exact ⟨rootLookup,by simp [Valid,List.isEmpty_iff.mp none]⟩
-  | @push p start stack pc s name types args ws yes no values parents q outer path site prepared found _ ih =>
+  | called outer path launch site prepared found ih =>
     have member := List.mem_of_find?_eq_some ih.1
     have previous := valid_frame ih.2 (fun i keep => (inputsOK.source member path i keep).symm)
-    exact enter_call check member (replay_provider inputsOK path member) path.toRaw previous site prepared found
+    obtain ⟨raw,walk⟩ := atLaunch launch path.toRaw (replay_provider inputsOK path member)
+    exact enter_call check member walk raw previous site prepared found
 
 /-- A minimum used by a specialized helper is true on every interpreter
     prefix from this root, including recursive calls, aliases and refusals. -/
@@ -270,13 +297,13 @@ theorem valid_at (inputsOK : ReturnBounds.InputEvidence prog inputs)
 
 theorem valid_provider (inputsOK : InputPlan.Held prog inputs grant)
     (rootLookup : prog.procs.find? (·.decl.name == root.decl.name) = some root)
-    (saved : Provider.SavedPath prog policy grant root initial proc start stack)
+    (saved : Provider.Arrival prog policy grant root initial proc start)
     (path : Provider.History prog policy grant proc start pc s)
     (used : ((validateExtents prog root.decl.name inputs proposed).getD proc.decl.name []).lookup j = some n) :
     n ≤ length s j := by
   rcases validated_extents prog root.decl.name inputs proposed with empty | all
   · simp [empty] at used
-  obtain ⟨found,valid⟩ := saved_provider inputsOK rootLookup all saved
+  obtain ⟨found,valid⟩ := arrived inputsOK rootLookup all saved
   have current := valid_frame valid (fun i keep => (inputsOK.source (List.mem_of_find?_eq_some found) path i keep).symm)
   exact (current j n (lookup_mem used)).2
 

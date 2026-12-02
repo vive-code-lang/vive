@@ -73,7 +73,7 @@ import Vive.Core.Reference.Provider.Shared
 import Vive.Core.Reference.Provider.CallbackAssets
 import Vive.Core.Native.Transfers.Check
 import Vive.Core.Native.GuardedBounds
-import Vive.Core.Native.BoundsProof
+import Vive.Core.Native.ScheduledBounds
 import Vive.Core.DestinationProof
 import Vive.Core.Destination.Steps
 import Vive.Core.Typing

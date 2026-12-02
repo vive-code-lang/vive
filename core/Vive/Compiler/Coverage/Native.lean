@@ -70,8 +70,7 @@ private def providerFacts (contract : Native.Bounds.ProviderContract) : Value :=
   object [("procedure",encode contract.name),("symbol",encode contract.symbol),
     ("retained",encode contract.retained),("ok",encode (row contract.success)),("err",encode (row contract.refusal))]
 
-private def bounds (l : Native.Lowering) (root : String) : Value :=
-  let report := Native.Bounds.inspect l
+private def bounds (l : Native.Lowering) (root : String) (report : Native.Bounds.Report) : Value :=
   let extra := report.providers.filter (!·.byValue)
   let facts := [
     "Each omitted check authorized by a worker table fits the live descriptor at the actual access",
@@ -93,12 +92,31 @@ private def bounds (l : Native.Lowering) (root : String) : Value :=
   | .object entries => object (("providerFacts",encode (extra.map providerFacts)) :: entries)
   | _ => result
 
+/-- Specialization and scalar rewrites can change frame histories. Ask
+    the scheduler about the exact graph used to prepare these workers. -/
+private def scheduledBounds (l : Native.Lowering) (root : String) (report : Native.Bounds.Report) : Option Value := do
+  guard (l.graph.procs.any Parallel.hasGate)
+  if !report.providerTables then return unsupported l.graph root none "unproved worker input retention"
+  if let some q := report.providers.find? (!·.byValue) then
+    return unsupported l.graph q.name none "extra provider bounds are outside the modeled schedule"
+  match Reference.Interleaving.Hosted.certify (Inspect.declarations l.graph) l.graph root with
+  | .error e => return unsupported l.graph e.procedure e.pc e.reason
+  | .ok _ =>
+    return (if report.providers.isEmpty then proved else conditional)
+      ["Vive.Core.Native.Bounds.scheduled","Vive.Core.Native.Bounds.noExtraFacts"]
+      ["Every worker-table removal at any live activation fits the actual extent, including before either sibling returns"]
+      ["Typed inputs, successful scheduler steps, valid index and storage, and the selected specialization gate",
+       "Any providers obey their typed transport and byte-access obligations"]
+
 def nativeReports (graph : Checked) (root : String) (concrete : Bool) : List (String × Value) :=
   if !concrete then [] else
     match Native.Lowering.prepare graph root "" false (admittedByteLoans := true) with
     | .error why =>
       let gap := unsupported graph root none why
       [("nativeTransfers",gap),("nativeBounds",gap)]
-    | .ok l => [("nativeTransfers",transfers l root),("nativeBounds",bounds l root)]
+    | .ok l =>
+      let report := Native.Bounds.inspect l
+      [("nativeTransfers",transfers l root),("nativeBounds",bounds l root report)] ++
+        (scheduledBounds l root report).toList.map ("scheduledBounds", ·)
 
 end Vive.Compiler.Coverage

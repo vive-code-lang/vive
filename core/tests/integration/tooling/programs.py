@@ -37,7 +37,11 @@ def check(directory):
         else:
             for key in ('referenceFrame', 'sourceSafety', 'sourceOwnership'):
                 require(key, ('proved',))
-        require('nativeTransfers', ('proved', 'conditional'))
+        expected = ('conditional',) if workers['providers'] else ('proved',)
+        for key in ('nativeTransfers', 'nativeBounds', 'byteAuthority'):
+            require(key, expected)
+        if 'interleaving' in claims:
+            require('scheduledBounds', expected)
     print(f'{directory.name} — {len(rows)} source and link proofs, '
           f'{len(rows) - hosted} closed and {hosted} provider-dependent ownership proofs')
 

@@ -128,7 +128,7 @@ theorem retained_inputs (checked : InputPlan.retention prog inputs) : ReturnBoun
   simp only [beq_iff_eq] at named
   exact certified.source (List.mem_of_find?_eq_some found) (.lift path) i (by rwa [named])
 
-private theorem linked_at (ok : linked l) (member : q ∈ l.graph.procs) :
+theorem linked_at (ok : linked l) (member : q ∈ l.graph.procs) :
     (l.procedureIds[q.decl.name]?.bind (l.graph.procs.toArray[·]?)) = some q ∧
       (0 < q.code.size → q.decl.nativeLeaf = none) ∧ q.code.all (callFits l.graph.procs.toArray l.procedureIds) := by
   obtain ⟨i,hit⟩ := List.mem_iff_getElem?.mp member
@@ -222,7 +222,7 @@ theorem provider_frame
     (address : Access.ofOp op = some a)
     (rootLookup : l.graph.procs.find? (·.decl.name == entry) = some root)
     (arity : args.size = root.decl.args.length)
-    (saved : Provider.SavedPath l.graph exec (supply l) root (entrySlots root args) w.proc start stack)
+    (saved : Provider.Arrival l.graph exec (supply l) root (entrySlots root args) w.proc start)
     (path : Provider.History l.graph exec (supply l) w.proc start pc s)
     (gate : Elision.dispatched w.toWorker start body)
     (index : readArg s a.index = .ok v) (storage : Elision.Storage s a.owner a.kind n) :
@@ -240,7 +240,7 @@ theorem provider_frame
   rw [Procedure.inBounds,same] at used
   have effects' : e.summary = l.effects := effects_.trans source.effects.symm
   apply Elision.provider_bound e used match_ address (root := root) (policy := exec)
-    (stack := stack) (initial := entrySlots root args) _ _ _ _ gate shape _ index storage
+    (initial := entrySlots root args) _ _ _ _ gate shape _ index storage
   · rwa [inputs_,effects',graph_]
   · rwa [inputs_,effects',graph_]
   · rwa [root_,graph_]
@@ -262,21 +262,20 @@ theorem provider_prefix
     (index : readArg s a.index = .ok v) (storage : Elision.Storage s a.owner a.kind n) :
     v.toNat + a.width ≤ n := by
   obtain ⟨start,parents,path⟩ := reach.current contract_
-  exact provider_frame ran passed worker selected address rootLookup arity parents path trivial index storage
+  exact provider_frame ran passed worker selected address rootLookup arity (Provider.Arrival.root.saved parents) path trivial index storage
 
 
 /-- A non-callback provider with only by-value guarantees needs no
     extra promise about staged output values. The ABI establishes this
     contract even when the provider edits its mutable byte regions. -/
-theorem abi_supply (l : Lowering) (host : Provider.Contract payload d args mem out)
+theorem staged_supply (l : Lowering) {args : Slots}
     (shape : args.size = d.args.length)
     (verified : (contract d (InputPlan.analyze l.graph) l.effects.returned).byValue = true) :
-    supply l d args out.ok out.slots := by
+    supply l d args ok (Provider.commit d args staged ok) := by
   unfold contract at verified
   obtain ⟨previous,kept⟩ := Bool.and_eq_true_iff.mp verified
   obtain ⟨previous,no⟩ := Bool.and_eq_true_iff.mp previous
   obtain ⟨_,yes⟩ := Bool.and_eq_true_iff.mp previous
-  obtain ⟨staged,_,same⟩ := host.frame
   constructor
   · intro i member
     have hit := List.all_eq_true.mp kept i member
@@ -284,13 +283,20 @@ theorem abi_supply (l : Lowering) (host : Provider.Contract payload d args mem o
     | none => simp [slot] at hit
     | some a =>
       simp only [slot,Option.any_some,Bool.and_eq_true] at hit
-      have live : d.liveOnExit out.ok a := by cases out.ok <;> first | exact hit.1.2 | exact hit.2
+      have live : d.liveOnExit ok a := by cases ok <;> first | exact hit.1.2 | exact hit.2
       have len := (List.getElem?_eq_some_iff.mp slot).1
-      rw [same]
-      have inside : i < (Provider.commit d args staged out.ok).size := by simp [Provider.commit,len]
+      have inside : i < (Provider.commit d args staged ok).size := by simp [Provider.commit,len]
       have initial : i < args.size := by omega
-      rw [Array.getElem?_eq_getElem inside,← getElem!_pos (Provider.commit d args staged out.ok) i inside,Provider.commit_at slot]
+      rw [Array.getElem?_eq_getElem inside,← getElem!_pos (Provider.commit d args staged ok) i inside,Provider.commit_at slot]
       simp [live,hit.1.1,initial,getElem!_pos args i initial]
-  · cases out.ok <;> simp [ReturnBounds.Valid,List.isEmpty_iff.mp yes,List.isEmpty_iff.mp no]
+  · cases ok <;> simp [ReturnBounds.Valid,List.isEmpty_iff.mp yes,List.isEmpty_iff.mp no]
+
+theorem abi_supply (l : Lowering) (host : Provider.Contract payload d args mem out)
+    (shape : args.size = d.args.length)
+    (verified : (contract d (InputPlan.analyze l.graph) l.effects.returned).byValue = true) :
+    supply l d args out.ok out.slots := by
+  obtain ⟨stage,_,same⟩ := host.frame
+  rw [same]
+  exact staged_supply l shape verified
 
 end Vive.Core.Native.Bounds

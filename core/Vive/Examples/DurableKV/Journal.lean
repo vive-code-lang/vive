@@ -6,6 +6,7 @@ import Vive.Core.Reference.Provider.Requires.Scope
 namespace Vive.Examples.DurableKV
 open Core Reference Provider Requires
 open Interleaving
+open Hosted (focus)
 
 /-- Acknowledgement must use the store and receipt of an immediately
     successful commit. Every incoming edge is checked. -/

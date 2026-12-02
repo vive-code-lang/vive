@@ -5,6 +5,13 @@ namespace Vive.Core.Reference.Interleaving.Hosted
 open Scheduler (Activation Task World)
 open FrameOccupancy
 
+/-- Select a live activation by left/right choices through nested joins. -/
+def focus : List Bool → Task → Option Activation
+  | [],.active a => some a
+  | false :: path,.joining _ _ _ l _ => focus path l
+  | true :: path,.joining _ _ _ _ r => focus path r
+  | _,_ => none
+
 def Returned (p : Checked) (policy : RunPolicy) (q : CheckedProc) (args slots : Slots) (ok : Bool) :=
   ∃ pc, Path p policy q (entrySlots q args) pc slots ∧ q.code[pc]? = some (.ret ok)
 
