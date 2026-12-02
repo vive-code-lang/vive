@@ -44,7 +44,7 @@ def grants (p : Checked) (q : CheckedProc) : Op → Bool
 /-- Only issuing a fresh octet loan can create a descriptor that this
     frame may retire. A forwarded view has to come back unchanged. -/
 def accepts (p : Checked) (d : Proc) (temporary : List Nat) (i : Nat) : Instr → Bool
-  | .step (.lendOctets ..) .. | .step (.endLoans ..) .. => true
+  | .step (.lendOctets ..) .. | .step (.endLoans ..) .. | .step (.drop _) .. | .step (.clear _) .. => true
   | .step (.openWindow w) .. => w.dst != i || !temporary.contains i
   | .step (.object (.view dst ..)) .. => dst != i || !temporary.contains i
   | .step (.call name ts xs ws) y n => Schedule.preserves p d i (.step (.call name ts xs ws) y n) ||
@@ -130,6 +130,13 @@ theorem Stable.keeps {k : Watch rs} (same : Stable q s t) (before : k.keeps q s)
 
 def offers (rs : List Record) (q : CheckedProc) (s : Slots) (r pos : Nat) :=
   ∃ (i : Nat) (v : ByteView), editable q.decl i ∧ s[i]! = some (.byteView v) ∧ covers (Objects.scale v (width rs q.decl i)) r pos
+
+/-- Every initially backed region remains backed. Its only possible
+    edits are through mutable views of that same region at entry.
+    Newly allocated temporary byte regions may appear and disappear. -/
+def Protected (rs : List Record) (q : CheckedProc) (args : Slots) (m n : Memory) :=
+  ∀ v, valid m v → valid n v ∧ ∀ pos, ¬offers rs q args v.region pos →
+    n.regions[v.region]!.data[pos]? = m.regions[v.region]!.data[pos]?
 
 theorem Watch.entry {k : Watch rs} (ok : rights p q) (len : input.size = q.decl.args.length)
     (allowed : ∀ pos, offers rs q input k.view.region pos → k.writable pos) :

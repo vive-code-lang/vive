@@ -50,13 +50,6 @@ theorem Forest.protects {p : Checked} {k : Watch p.records} {w : World} (live : 
     obtain ⟨final,after⟩ := ih next held before.1 rest
     exact ⟨final,Watch.trans before after⟩
 
-/-- Every initially backed region remains backed. Its only possible
-    edits are through mutable views of that same region at entry.
-    Newly allocated temporary byte regions may appear and disappear. -/
-def Protected (rs : List Record) (q : CheckedProc) (args : Slots) (m n : Memory) :=
-  ∀ v, valid m v → valid n v ∧ ∀ pos, ¬offers rs q args v.region pos →
-    n.regions[v.region]!.data[pos]? = m.regions[v.region]!.data[pos]?
-
 theorem protectedBytes {c : Certificate source p name} (typed : Composition.Inputs p.records c.proc.decl args)
     (grants : permissions p c.frame.names) (answers : Respondent p c.frame.names driver)
     (ran : run driver p cfg policy (Execution.start c.proc args banks) (w,host) ticks admit = .ok (t,v,next)) :

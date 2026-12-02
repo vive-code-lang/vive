@@ -141,9 +141,22 @@ private def windows (paint : Checked) : Result Unit := do
   if decide (Interleaving.Hosted.Division paint.records split halves xs overlap halves xs overlap false) then
     throw "an overlapping pair acquired exclusive access"
 
+private def visitor : Result Unit := do
+  let source ← Vive.Compiler.fromSource (include_str "../bench/byte-windows/visitor.vive")
+  let (p,_) ← source.prepareRoots "paint_range"
+  hosted p "paint_range"
+  let m : Memory := {regions := #[⟨#[1,2,3,4]⟩]}
+  for stop in [0,1] do
+    let args := #[some (Value.byteView ⟨0,1,2⟩),word 0,word 2,word 8,word stop,none,none,none,none]
+    let (true,row,after) ← run p "paint_range" args m true none | throw "missing visitor outcome"
+    unless (← readArg row (.reg 6)) == (if stop == 0 then 2 else 19) &&
+        after.regions[0]!.data == (if stop == 0 then #[1,8,8,4] else #[1,8,3,4]) do
+      throw "dropping a visitor window lost a committed write or changed the parent"
+
 private def exercise : Result Unit := do
   recursive
   objects
+  visitor
   let copies := include_str "../bench/optimizer/copy/moved.vive"
   bankExample copies {branch := false} true [(4,3)] #[0,1]
   bankExample copies {deny := some (0,1)} false [] #[0,1]

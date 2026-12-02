@@ -88,6 +88,12 @@ private theorem Watch.window {p : Checked} {k : Watch p.records} (was : k.keeps 
     exact Watch.update was _ permitted (fun h => (privateView h).elim) j v live
   · exact was j v ((Ownership.set_other _ _ same).symm.trans live)
 
+private theorem Watch.release {k : Watch rs} (was : k.keeps q s) (ids : List Nat) :
+    k.keeps q (moveArgs s ids) := by
+  intro j v live
+  rw [Ownership.move_at] at live
+  split at live <;> first | contradiction | exact was j v live
+
 private theorem Watch.primitive {p : Checked} {k : Watch p.records} (was : k.keeps q s) (valid : Interleaving.valid m k.view)
     (rights : grants p q op) (allowed : ∀ i, tracked q i → accepts p q.decl (retires q) i (.step op y n))
     (raw : runOp policy s m op = .ok out) : k.keeps q out.slots := by
@@ -107,9 +113,15 @@ private theorem Watch.primitive {p : Checked} {k : Watch p.records} (was : k.kee
     exact Watch.update was _ (fun _ _ hit => (different hit.1).elim) (fun _ => different) j v live
   · rename_i ids _ _ ins
     cases ins; cases raw
-    change (moveArgs s ids)[j]! = _ at live
-    rw [Ownership.move_at] at live
-    split at live <;> first | contradiction | exact was j v live
+    exact Watch.release was ids j v live
+  · rename_i target _ _ ins
+    cases ins
+    obtain ⟨_,_,done⟩ := Result.bind_ok raw
+    cases done
+    exact Watch.release was [target] j v live
+  · rename_i target _ _ ins
+    cases ins; cases raw
+    exact Watch.release was [target] j v live
   · rename_i win _ _ ins
     cases ins
     rcases at_window raw with same | ⟨parent,child,seen,write,within⟩
@@ -135,35 +147,47 @@ theorem Watch.ordinary {p : Checked} {k : Watch p.records} {pc : Nat} (ok : perm
   exact ⟨Watch.effect before site grant typed valid raw,Watch.primitive before valid grant held raw,
     fun _ keep => Schedule.primitive_kept (site_kept (Bool.and_eq_true_iff.mp ok).1 here keep site) raw⟩
 
+theorem Watch.foreign {p : Checked} {k : Watch p.records} {pc : Nat}
+    (ok : permissions p names) (here : Registered p names q)
+    (site : q.code[pc]? = some (.step (.call name types xs ws) y n))
+    (resolved : Machine.findProc p name = .ok callee) (native : callee.decl.nativeLeaf = some leaf)
+    (prepared : prepareCall s xs ws = .ok (some (actual,parents)))
+    (kept : SameSlots callee actual ret) (edits : Protected p.records callee actual m after)
+    (prior : k.keeps q s) (input : valid m k.view) :
+    k.guards m after ∧ k.returns q s (restoreArgs (moveArgs s xs) xs (restoreParents parents ret)) := by
+  obtain ⟨valid,stable⟩ := edits k.view input
+  have permitted := Watch.delegated prior (callRights ok here site resolved) prepared
+  exact ⟨⟨valid,fun pos away => stable pos (fun hit => away (permitted pos hit))⟩,
+    Watch.receive ok here site resolved prepared prior kept (by simp [native])⟩
+
+theorem protectedCall (edits : Confined (Provider.writes q.decl args) m after) :
+    Protected rs q args m after := by
+  intro v backed
+  refine ⟨edits.valid backed,fun pos outside => edits.outside _ _ ?_⟩
+  rintro ⟨j,b,⟨slot,formal,edit,_,read⟩,hit⟩
+  have room := (List.getElem?_eq_some_iff.mp formal).1
+  have kind : q.decl.slots[j]? = some slot := by
+    simp only [Proc.slots,List.getElem?_append,if_pos room,formal]
+  have mutable : editable q.decl j := by simp [editable,kind,edit,Ty.isExclusiveView]
+  have byte : width rs q.decl j = 1 := by simp [width,kind,edit]
+  exact outside ⟨j,b,mutable,read,by rwa [byte,Objects.bytes]⟩
+
 theorem Watch.provider {p : Checked} {k : Watch p.records} {r : Request p a} (receipt : Receipt driver r m host out next)
     (control : Control p names) (ok : permissions p names) (here : Registered p names a.frame.proc)
     (prior : k.keeps a.frame.proc a.frame.slots) (input : valid m k.view) :
     k.guards m out.mem ∧ k.returns a.frame.proc a.frame.slots (r.resume out).frame.slots := by
   have member := ((control.body here).calls r.site (found r.found)).1
   have child : Registered p names r.callee := ⟨_,member,found r.found⟩
-  have authority := callRights ok here r.site r.found
-  refine ⟨⟨receipt.confined.valid input,fun pos outside => receipt.confined.outside _ _ ?_⟩,
-    Watch.receive ok here r.site r.found r.prepared prior ?_ (by simp [r.native])⟩
-  · rintro ⟨j,i,s,v,formal,edit,atPos,read,hit⟩
-    have room := (List.getElem?_eq_some_iff.mp formal).1
-    have kind : r.callee.decl.slots[j]? = some s := by
-      simp only [Proc.slots,List.getElem?_append,if_pos room,formal]
-    have mutable : editable r.callee.decl j := by simp [editable,kind,edit,Ty.isExclusiveView]
-    have byte : width p.records r.callee.decl j = 1 := by simp [width,kind,edit]
-    obtain ⟨grant,stride⟩ := authority (i,j) (List.mem_zipIdx_iff_getElem?.mpr atPos) mutable
-    dsimp only at stride
-    have valid := (prior i _ read).1 grant
-    rw [stride,byte,Objects.bytes] at valid
-    exact outside (valid pos hit)
-  · intro i keep
-    obtain ⟨bound,unchanged⟩ := at_native (Bool.and_eq_true_iff.mp ok).1 child r.native receipt.supplied keep
-    have received : i < r.actual.size := by
-      rw [r.typed.arity]
-      by_cases h : i < r.callee.decl.args.length
-      · exact h
-      simp [Schedule.descriptor,List.getElem?_eq_none (Nat.le_of_not_gt h)] at keep
-    rw [getElem!_pos out.slots i bound,getElem!_pos r.actual i received] at unchanged
-    simp [bound,received,unchanged]
+  refine Watch.foreign ok here r.site r.found r.native r.prepared ?_ (protectedCall receipt.contract.edits.confined) prior input
+  intro i keep
+  obtain ⟨bound,unchanged⟩ := at_native (Bool.and_eq_true_iff.mp ok).1 child r.native receipt.supplied keep
+  have received : i < r.actual.size := by
+    rw [r.typed.arity]
+    by_cases h : i < r.callee.decl.args.length
+    · exact h
+    simp [Schedule.descriptor,List.getElem?_eq_none (Nat.le_of_not_gt h)] at keep
+  rw [getElem!_pos out.slots i bound,getElem!_pos r.actual i received] at unchanged
+  simp [bound,received,unchanged]
 
 theorem SameSlots.entry (size : args.size = q.decl.args.length) : SameSlots q args (entrySlots q args) := by
   intro i known
