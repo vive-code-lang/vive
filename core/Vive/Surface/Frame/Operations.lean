@@ -128,6 +128,15 @@ private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
       evidence := evidence.push (f,ty)
   liftM ((← get).calls.inferStorage c evidence)
 
+/-- A field passed as a whole input has its own formal position. Strip
+    that actual's prefix before checking any deeper projection. -/
+private def permitActual (args : List String) (item : String) : Except String Core.Effects.Permit := do
+  if let [label,path] := item.splitOn "@" then
+    for (actual,i) in args.zipIdx do
+      if actual.contains '.' && (path == actual || path.startsWith (actual ++ ".")) then
+        return ← Core.Effects.parsePermit args (label ++ "@" ++ toString i ++ path.drop actual.length)
+  Core.Effects.parsePermit args item
+
 private def singleOperation (callArgs : Compile (List String)) (worker := false) : Compile (Site × List String) := do
   let start ← peek
   let isolated ← if !worker && Identifier.valid (← peekAt 1).text then accept "isolated" else pure false
@@ -136,7 +145,7 @@ private def singleOperation (callArgs : Compile (List String)) (worker := false)
       expect "["
       let items ← if (← peek).text == "]" then pure "" else wordsUntil ["]"]
       expect "]"
-      pure (some ("call.permit[" ++ items ++ "]"))
+      pure (some (if items.isEmpty then [] else items.splitOn ","))
     else pure none
   let explicit ← accept "invoke"
   let op ← callTarget (← wordsUntil ["("])
@@ -189,7 +198,10 @@ private def singleOperation (callArgs : Compile (List String)) (worker := false)
     else pure args
   let words ← if invoke then do
       let kind ← if let some limit := limit then
-          pure (Core.Effects.callSpelling (← liftM <| Core.Effects.parseLimit limit raw))
+          let permits ← match limit.mapM (permitActual raw) with
+            | .ok ps => pure ps
+            | .error why => problem start why
+          pure (Core.Effects.callSpelling permits)
         else pure (if isolated then "call.isolated" else "call")
       pure (kind :: op :: raw)
     else if (← get).logical.any (!·.qualifier.isEmpty) then Source.Targets.mapM (op :: raw) callTarget

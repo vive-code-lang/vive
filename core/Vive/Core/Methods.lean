@@ -101,8 +101,6 @@ def link (p : Program) (scope : ProcedureScope) (imported : MethodTable := []) :
       Requirements.checkArguments p.records m bindings
       unless sameFrame m bindings dest do
         throw s!"'{b.target}' does not match the types, occupancy or returned loans of '{b.method}'"
-      if m.deadlockFree && !dest.deadlockFree then
-        throw s!"'{b.target}' must satisfy the deadlock_free promise of '{b.method}'"
       let current := (table.lookup m.name).getD { hasDefault := !m.isMethod }
       if m.interfaceMember.isSome then
         if b.openArity != 0 then throw "an interface implementation must fix its associated types"
@@ -128,5 +126,23 @@ def link (p : Program) (scope : ProcedureScope) (imported : MethodTable := []) :
     table := (name, implementations) :: table.filter (fun row => row.1 != name)
   unless table.isEmpty do checkGroups scope table
   return table
+
+/-- A promised method applies to each implementation, including generated
+    closures and receivers that are specialized after the binding is linked. -/
+def inheritPromises (p : Checked) : Checked := Id.run do
+  if p.methods.isEmpty then return p
+  let mut todo := p.procs.filterMap fun q => if q.decl.deadlockFree then some q.decl.name else none
+  if todo.isEmpty then return p
+  let mut promised := Std.HashSet.ofList todo
+  repeat
+    let name :: rest := todo | break
+    todo := rest
+    let some b := p.methods.lookup name | continue
+    for target in b.targets.map Prod.snd ++ b.receivers.map Prod.snd ++ b.families.map (·.2.target) do
+      unless promised.contains target do
+        promised := promised.insert target
+        todo := target :: todo
+  return {p with procs := p.procs.map fun q =>
+    if promised.contains q.decl.name then {q with decl := {q.decl with deadlockFree := true}} else q}
 
 end Vive.Core.Methods

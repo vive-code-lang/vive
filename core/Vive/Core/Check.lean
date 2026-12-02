@@ -159,7 +159,7 @@ private def prepareBindings (p : Program) (rechecking : Bool)
     else
       let q ← admit decl code body
       procs := procs.push {q with excludesExplicitFault := excludedFaults.contains decl.name}
-  let checked := ByteLiterals.intern {
+  let checked := Methods.inheritPromises <| ByteLiterals.intern {
     records, procs := procs.toList ++ imports.members.map (·.checked),
     methods, residentEdits := residentEdits ++ imports.residents}
   let slices := if memo.isSome then (authored.map (·.interfaces scope)).getD [] else []

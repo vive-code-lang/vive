@@ -192,11 +192,16 @@ pub fn allowed(edit pair:Resource, data:bytes) -> n:word {
 }
 """
     check(callback)
+    check(callback.replace("  fd = ctx.fd;\n  invoke sync(fd)?;",
+                           "  with edit ctx { permit[sync@ctx.fd] sync(ctx.fd)?; }"))
     # The provider can invoke this callback again on a different handle.
     check(callback.replace("return part.len;", "ctx.fd = 99; return part.len;"), "unproven resource")
     check(callback.replace("effect sync", "effect lock.acquire"), "outside the permitted resources")
     check(callback.replace("effect pure", ""), "unknown provider effects")
     check(callback.replace("allowed(", "allowed [deadlock_free]("), "unknown wait behavior")
+    promised_callback = callback.replace("fn line(", "fn line [deadlock_free](")
+    check(promised_callback.replace("effect sync", "nowait sync"))
+    check(promised_callback, "unknown wait behavior")
 
     ordered = """extern c threadsafe make() -> id:word = fresh effect lock.new@id
 extern c threadsafe acquire(id:word) = acquire effect lock.acquire@id
@@ -215,6 +220,21 @@ fn root [deadlock_free]()
     check(ordered.replace("| use(x,y)", "| use(y,x)"), "circular wait")
     check(ordered[:ordered.index("fn root")].replace("use(", "use [deadlock_free]("), "locks that may alias")
     check(ordered.replace("    invoke release(b)", "    invoke release(a)"), "unlock does not match")
+    cancel = "extern c threadsafe poll(id:word) = poll nowait cancel@id\n"
+    check(cancel + ordered.replace("  invoke acquire(a)?", "  invoke acquire(a)?\n  invoke poll(a)?"),
+          "worker returns while holding a lock")
+
+    promised = """record Tag
+method task<T> deadlock_free in id:word ok = err =
+extern c threadsafe update(id:word) = store nowait store@id
+private fn work(id:word)
+  invoke update(id)?
+bind task<Tag> work
+fn main(id:word)
+  invoke task<Tag>(id)?
+"""
+    check(promised)
+    check(promised.replace("nowait", "effect"), "unknown wait behavior")
 
     imports = "import " + os.path.relpath(HERE.parents[1] / "sync.vive", work.resolve()) + "\n"
     joined = imports + """private fn edit_one(edit s:Shared<word>)

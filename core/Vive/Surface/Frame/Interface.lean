@@ -22,7 +22,7 @@ private def memberHeader (file : Option String) : Parse Source.Declaration := do
     discard Surface.take
   let c ← get
   let tokens := (c.tokens.extract first c.pos).push ((← Surface.peek).toSite.token "<eof>")
-  let (h,_) ← liftM <| Pass.finish (Logical.parseHeader file {}) {path := c.path,tokens}
+  let h ← liftM <| Logical.parseTokens c.path file tokens
   let name := h.declaration.procedure.get!.name
   unless Identifier.valid name && h.expression.isEmpty do
     Surface.syntaxError tokens[0]! "expected an interface method signature"
