@@ -175,7 +175,7 @@ structure HostOwnedBinding where
 
 /-- Uses that need no runtime method or destructor. Each can be exported independently. -/
 inductive ValueUse where
-  | duplicate | forget
+  | duplicate | forget | share
   deriving BEq, DecidableEq, Repr, Inhabited
 
 /-- A nominal resident selects both sides of its storage contract. -/

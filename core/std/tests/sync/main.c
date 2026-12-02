@@ -17,6 +17,7 @@ bool vive_settle(uint64_t seed, uint64_t *result);
 bool vive_sum_byte(uint64_t input, uint64_t *result);
 bool vive_grouped(uint64_t, uint64_t, uint64_t *);
 bool vive_pair(uint64_t success, uint64_t *result);
+bool vive_sum_point(uint64_t x, uint64_t y, uint64_t *result);
 bool vive_after_error(uint64_t n, uint64_t *result);
 
 bool vive_fork(uint64_t, uint64_t *, uint64_t *);
@@ -49,6 +50,7 @@ int main(int argc, char **argv) {
     assert(vive_grouped(4, 0, &n) && n == 285 && !start_one);
     n = 99;
     assert(!vive_store(1, 10, &n) && n == 99);
+    assert(!vive_sum_point(9, 12, &n) && n == 99);
     assert(vive_outcomes(0, 0, &n) && n == 10 - UINT64_C(29));
     assert(vive_cancel(&n) && n == 0);
     assert(vive_pair(1, &n) && n == 1);
@@ -60,6 +62,7 @@ int main(int argc, char **argv) {
     assert(vive_outcomes(1, 0, &n) && n == 290);
     assert(vive_outcomes(1, 1, &n) && n == 23);
     assert(vive_sum_byte(255, &n) && n == 512);
+    assert(vive_sum_point(9, 12, &n) && n == 42);
     assert(vive_cancel(&n) && n == 8);
     assert(vive_compute(10, &n) && n == 42);
     assert(vive_settle(13, &n) && n == 27);

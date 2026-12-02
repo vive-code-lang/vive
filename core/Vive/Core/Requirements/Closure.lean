@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Requirements
+import Vive.Core.Requirements.StructuralProof
 
 /-! Evidence from the actual requirement graph. Both source uses and every
     substitution of a propagated predicate must reduce successfully. -/
@@ -170,9 +171,13 @@ theorem closed_guard_site {ctx : Context} {s : Site} (closed : Closed ctx bodies
     (prepared_uses ready scanned).1 s atSite (s.guarded q app t) (local_guard guarded held)
   exact ⟨fs, reduced, fun f hf => closed.root b member f (atRoot f hf)⟩
 
-/-- A shared worker view can only expose a scalar element. -/
-theorem concrete_shared_element (ok : sharedElementParams t = some []) : t.isScalar = true := by
-  cases t <;> simp_all [sharedElementParams, Ty.isScalar]
+/-- Every represented field reached from a concrete shared element permits sharing. -/
+theorem concrete_shared_element
+    (ok : Property.sharedElement.parameters rs t = some [])
+    (path : Analysis.Reachable.Reach [t] (ParamStep.children (ThreadAccess.share.step rs)) u) :
+    (ThreadAccess.share.step rs u).isSome ∧ ParamStep.parameters (ThreadAccess.share.step rs) u = [] := by
+  obtain ⟨permitted,closed⟩ := Ty.collectParams_covers ok path
+  exact ⟨permitted, List.eq_nil_iff_forall_not_mem.mpr (by simpa using closed)⟩
 
 theorem forwarded_property {c : Call} {f : Fact} (required : f.use.goal = .property k (.var n))
     (bound : (n,t) ∈ c.bindings) (ok : c.forward p f = .ok next) (included : ∀ x ∈ next, x ∈ facts) :

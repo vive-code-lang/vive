@@ -140,6 +140,7 @@ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record :=
   let derives ← suffix.drop 1 |>.mapM fun
     | "copy" => pure ValueUse.duplicate
     | "forget" => pure ValueUse.forget
+    | "share" => pure ValueUse.share
     | n => throw s!"unknown derived use '{n}'"
   if !suffix.isEmpty && (derives.isEmpty || derives.eraseDups.length != derives.length) then
     throw "expected distinct operations after derive"

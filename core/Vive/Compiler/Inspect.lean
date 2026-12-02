@@ -97,7 +97,7 @@ private def frame (p : Program) (d : Proc) (states : Check.Live) : List Value :=
       ("type", encode slot.ty.spelling), ("state", encode state), ("access", encode access),
       ("origin", dependency), ("declaredOrigin", encode (declaredOrigin slot)),
       ("place", encode place), ("heldBy", encode held[i]!.reverse),
-      ("typePermissions", object ([.duplicate, .forget, .dispose, .mobile].map permission)),
+      ("typePermissions", object ([.duplicate, .forget, .dispose, .mobile, .sharedElement].map permission)),
       ("requiredLive", object [("ok", requiresLive true),("err", requiresLive false)])]
 
 private def callAt (p : Checked) (e : Effects) (q : CheckedProc) (pc : Nat) : Option Value := do

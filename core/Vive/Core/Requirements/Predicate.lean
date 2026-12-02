@@ -27,22 +27,6 @@ def Property.name : Property → String
   | .order => "ord"
   | .cObject => "cObject"
 
-def mobileParams (rs : List Record) (ty : Ty) : Option (List String) :=
-  ty.collectParams fun
-    | .boolean | .word | .octet | .integer _ | .fp _ | .owner => some (.done [])
-    | .var name => some (.done [name])
-    | .array _ t | .cell t | .buf t | .slots t => some (.element t)
-    | .named name args => do
-      let r ← rs.find? (·.name == name)
-      guard <| (r.mobile || (!r.isPrivate && !r.isResource)) && !r.isHostOwned &&
-        r.anchor.isNone && r.pairedFields.isNone
-      return .fields (r.fieldsAt args)
-    | _ => none
-
-def sharedElementParams : Ty → Option (List String)
-  | .var name => some [name]
-  | ty => if ty.isScalar then some [] else none
-
 private def keyParams (records : List Record) (ordered : Bool) (ty : Ty) : Option (List String) :=
   ty.collectParams fun
     | .word | .octet | .integer _ | .owner => some (.done [])
@@ -61,8 +45,8 @@ def Property.parameters (records : List Record) : Property → Ty → Option (Li
   | .duplicate => Ty.useParams records .duplicate
   | .forget => Ty.useParams records .forget
   | .dispose => Ty.dropParams records
-  | .mobile => mobileParams records
-  | .sharedElement => sharedElementParams
+  | .mobile => Ty.collectParams (ThreadAccess.transfer.step records)
+  | .sharedElement => Ty.useParams records .share
   | .key => keyParams records false
   | .order => keyParams records true
   | .cObject => fun t => (ObjectShape.ofType records t).toOption.map (·.parameters)
@@ -75,7 +59,7 @@ def Property.refusal (k : Property) (t : Ty) : String :=
   | .dispose => s!"'{name}' has no implicit disposer. Consume or transfer the resource first."
   | .mobile => s!"'{name}' is not mobile"
   | .cObject => s!"'{name}' has no C object representation"
-  | .sharedElement => s!"'{name}' is not a shared scalar element"
+  | .sharedElement => s!"'{name}' cannot be shared across workers"
   | .key => s!"'{name}' does not satisfy the key bound"
   | .order => s!"'{name}' does not satisfy the order bound"
 

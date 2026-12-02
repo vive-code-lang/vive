@@ -85,8 +85,13 @@ proc read_pair in left:slice<ELT> right:slice<ELT> ok = err =
 end
 """
     check('forwarded-scalar-views', joined_views.replace('ELT', 'word'))
-    check('mobile-owner-is-not-a-scalar-view', joined_views.replace('ELT', 'owner'),
-          "call 'relay': 'owner' is not a shared scalar element")
+    read_tags = joined_views.replace('ELT', 'Row<Tag>')
+    wrapped = "record Row<T> payload:T\n"
+    check('sealed-readers', "resource Tag id:word derive share\n" + wrapped + read_tags)
+    check('mobile-does-not-grant-sharing', "mobile resource Tag id:word\n" + wrapped + read_tags,
+          "cannot be shared across workers")
+    check('untyped-owner', joined_views.replace('ELT', 'owner'),
+          "call 'relay': 'owner' cannot be shared across workers")
     check('nongeneric-transfer', types + 'private foreign trusted transfer nounwind proc get c give in d?:buffer<Mobile> ok d err -\n')
     check('nongeneric-affine-transfer', types + 'private foreign trusted transfer nounwind proc get c give in d?:buffer<Affine> ok d err -\n', 'is not mobile')
     check('unmarked-generic-foreign', types + transport.replace('trusted transfer', 'trusted threadsafe'), 'non-generic declarations')

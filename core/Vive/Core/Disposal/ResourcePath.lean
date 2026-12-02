@@ -1,4 +1,4 @@
-import Vive.Core.Requirements.Structural
+import Vive.Core.Requirements.StructuralProof
 import Vive.Core.Disposal.Unwind
 
 namespace Vive.Core.Disposal
@@ -46,32 +46,15 @@ private theorem OwnsResource.reaches (owned : OwnsResource rs t)
     obtain ⟨cs,step,member⟩ := edge.expands
     exact ih (.step current step member)
 
-private theorem OwnsResource.scans (owned : OwnsResource rs t) :
-    (Ty.dropStep rs t).any (fun | .done _ => true | _ => false) = false := by
-  cases owned with
-  | here found mandatory => simp [Ty.dropStep,found,mandatory]
-  | next edge _ => cases edge with
-    | array | buffer | slots | cell | compact => rfl
-    | field found ordinary visible _ => simp [Ty.dropStep,found,ordinary,visible]
-
 theorem owned_resource_no_disposer (owned : OwnsResource rs t) : t.dropParams rs = none := by
   obtain ⟨u,reach,bad⟩ := owned.reaches (roots := [t]) (.root List.mem_cons_self)
-  have terminal := owned.scans
-  unfold Ty.dropParams Ty.collectParams
-  cases h : Ty.dropStep rs t with
+  cases h : t.dropParams rs with
   | none => rfl
-  | some step =>
-    cases step
-    case done => simp [h] at terminal
-    all_goals
-      cases ran : Analysis.Reachable.reachableFromRoots [t] (ParamStep.children (Ty.dropStep rs)) with
-      | error => rfl
-      | ok found =>
-        obtain ⟨_,members,closed⟩ := Analysis.Reachable.reachableFromRoots_exact ran
-        obtain ⟨_,good,_⟩ := closed u ((members u).2 reach)
-        change ParamStep.children (Ty.dropStep rs) u = .error "" at bad
-        rw [bad] at good
-        contradiction
+  | some _ =>
+    have valid := (Ty.collectParams_covers h reach).1
+    cases step : Ty.dropStep rs u with
+    | none => simp [step] at valid
+    | some x => cases x <;> simp [children,ParamStep.children,step] at bad
 
 theorem admitted_has_no_owned_resource (admitted : ∃ deps, t.dropParams rs = some deps) :
     ¬ OwnsResource rs t := by
@@ -89,59 +72,9 @@ private theorem OwnsParam.reaches (path : OwnsParam rs n t)
     obtain ⟨cs,step,member⟩ := edge.expands
     exact ih (.step current step member)
 
-private theorem keep_name {n : String} (xs seen : List String) (present : n ∈ xs ∨ n ∈ seen) :
-    n ∈ List.eraseDups.loop xs seen := by
-  induction xs generalizing seen with
-  | nil => simpa [List.eraseDups.loop] using present
-  | cons x xs ih =>
-    simp only [List.eraseDups.loop]
-    cases found : seen.elem x with
-    | true =>
-      have before : x ∈ seen := by simpa using found
-      apply ih
-      rcases present with first | prior
-      · rcases List.mem_cons.mp first with rfl | tail
-        · exact .inr before
-        · exact .inl tail
-      · exact .inr prior
-    | false =>
-      apply ih
-      rcases present with first | prior
-      · rcases List.mem_cons.mp first with rfl | tail
-        · exact .inr List.mem_cons_self
-        · exact .inl tail
-      · exact .inr (List.mem_cons_of_mem _ prior)
-
 theorem owned_parameter_in_summary (path : OwnsParam rs n t)
-    (admitted : t.dropParams rs = some deps) : n ∈ deps := by
-  cases path with
-  | here =>
-    have same : [n] = deps := Option.some.inj admitted
-    simp [← same]
-  | next edge path =>
-    obtain ⟨cs,step,member⟩ := edge.expands
-    have start : Analysis.Reachable.Reach [t] (children rs) t := .root List.mem_cons_self
-    have reach := path.reaches (.step start step member)
-    have scanned : (Ty.dropStep rs t).any (fun | .done _ => true | _ => false) = false := by
-      cases edge with
-      | array | buffer | slots | cell | compact => rfl
-      | field found ordinary visible _ => simp [Ty.dropStep,found,ordinary,visible]
-    unfold Ty.dropParams Ty.collectParams at admitted
-    cases h : Ty.dropStep rs t with
-    | none => simp [h] at admitted
-    | some value =>
-      cases value
-      case done => simp [h] at scanned
-      all_goals
-        cases ran : Analysis.Reachable.reachableFromRoots [t] (ParamStep.children (Ty.dropStep rs)) with
-        | error => simp [h,ran,Except.toOption] at admitted
-        | ok found =>
-          have seen := ((Analysis.Reachable.reachableFromRoots_exact ran).2.1 (.var n)).2 reach
-          have leaf : n ∈ ParamStep.parameters (Ty.dropStep rs) (.var n) := List.mem_cons_self
-          have all := List.mem_flatMap.mpr ⟨_,seen,leaf⟩
-          simp [h,ran,Except.toOption] at admitted
-          subst deps
-          exact keep_name _ _ (.inl all)
+    (admitted : t.dropParams rs = some deps) : n ∈ deps :=
+  (Ty.collectParams_covers admitted (path.reaches (.root List.mem_cons_self))).2 n List.mem_cons_self
 
 /-- An accepted explicit drop never consumes a nested mandatory resource. -/
 theorem checked_drop_no_owned_resource {p : Checked} {instances : List ProcInstance} {proc : CheckedProc}

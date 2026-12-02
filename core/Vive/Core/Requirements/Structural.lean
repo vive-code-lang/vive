@@ -30,7 +30,30 @@ def Ty.collectParams (step : Ty → Option ParamStep) (t : Ty) : Option (List St
   | _ => (Analysis.Reachable.reachableFromRoots [t] (ParamStep.children step)).toOption.map
       fun nodes => (nodes.flatMap (ParamStep.parameters step)).eraseDups
 
+/-- Transferring a value gives one worker custody. Sharing gives several
+    workers read access to the same reachable representation. -/
+inductive ThreadAccess where
+  | transfer | share
+  deriving BEq
+
+def ThreadAccess.step (access : ThreadAccess) (rs : List Record) : Ty → Option ParamStep
+  | .boolean | .word | .octet | .integer _ | .fp _ => some (.done [])
+  | .owner => if access == .transfer then some (.done []) else none
+  | .var name => some (.done [name])
+  | .array _ t | .cell t | .buf t | .slots t => some (.element t)
+  | .named name args => do
+    let r ← rs.find? (·.name == name)
+    let explicit := match access with
+      | .transfer => r.mobile
+      | .share => r.derives.contains .share
+    guard <| (explicit || (!r.isPrivate && !r.isResource)) &&
+      !r.isHostOwned && !r.isHostView && r.vtable.isEmpty &&
+      r.anchor.isNone && r.pairedFields.isNone && (access == .transfer || r.allocator.isNone)
+    return .fields (r.fieldsAt args)
+  | _ => none
+
 def Ty.useParams (records : List Record) (use : ValueUse) (t : Ty) : Option (List String) :=
+  if use == .share then t.collectParams (ThreadAccess.share.step records) else
   t.collectParams fun
     | .boolean | .word | .octet | .integer _ | .fp _ | .host _ => some (.done [])
     | .var n => some (.done [n])

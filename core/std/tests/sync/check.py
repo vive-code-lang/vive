@@ -131,6 +131,7 @@ def check(work):
     for file, entry, export in [
         ("results", "outcomes", "vive_outcomes"),
         ("results", "sum_byte", "vive_sum_byte"),
+        ("results", "sum_point", "vive_sum_point"),
         ("store", "run", "vive_store"),
         ("stop", "cancel_join", "vive_cancel"),
         ("tasks", "pair", "vive_pair"),
