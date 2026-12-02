@@ -113,15 +113,12 @@ theorem joinedHoldings (a : Asset) (site : Parallel.Site) (caller : Activation)
   omega
 
 theorem Receipt.balance {r : Request p actor} (receipt : Receipt driver r m before out after)
-    (input : Began source p names q args) (safe : Control p names)
+    (input : Began source p names q args)
     (atPC : Current p policy q args actor.frame actor.stack) (accounted : Accounted driver p bond) :
     Balance (total bond (.active actor) before) m (total bond (.active (r.resume out)) after) out.mem := by
   obtain ⟨_,_,foundRoot,⟨cert⟩⟩ := input.body
   have capture := cert.called foundRoot input.valid atPC.typed r.site r.found r.prepared
-  have links := (input.current safe atPC).1.calls r.site (found r.found)
-  have native := Option.isSome_iff_exists.mpr ⟨_,r.native⟩
-  have abi := ((safe.body ⟨_,links.1,found r.found⟩).1 native).1
-  have ret := receipt.contract.supply abi r.typed
+  have ret := receipt.supplied.1 r.typed
   have frame := receipt.confined.frame
   have heldEq (a : Asset) : a.held out.mem = a.held m := by rw [frame]; cases a <;> rfl
   have releases (a : Asset) : a.released out.mem = a.released m := by rw [frame]; cases a <;> rfl

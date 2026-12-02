@@ -65,7 +65,7 @@ private theorem Event.balance (step : Event driver p cfg policy t w host u v nex
   | wait r paused =>
     exact ⟨Nat.le_refl _,fun a => by simp only [total,accounted.wait _ r _ _ _ paused]⟩
   | call receipt =>
-    cases live with | active input here => exact receipt.balance input safe here accounted
+    cases live with | active input here => exact receipt.balance input here accounted
   | left _ ih =>
     cases live with | joining _ _ _ _ _ _ left _ =>
       exact extend_left (ih left (by simp only [total,joining] at *; omega))

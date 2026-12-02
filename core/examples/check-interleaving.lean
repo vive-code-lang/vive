@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
 import Vive.Core.Reference.Interleaving.Projected
-import Vive.Core.Reference.Interleaving.Closed
+import Vive.Core.Reference.Interleaving.Backing
 
 open Vive.Core Vive.Core.Reference
 
@@ -50,10 +50,9 @@ private def run (p : Checked) (name : String) (args : Slots) (memory : Memory)
 
 private def word (x : UInt64) : Option Value := some (.word x)
 
-private def hosted (p : Checked) (name : String) : Result Unit :=
-  match Interleaving.Hosted.certify {records := p.records,procs := p.procs.map (·.decl)} p name with
-  | .error e => .error (reprStr e)
-  | .ok _ => .ok ()
+private def hosted (p : Checked) (name : String) : Result Unit := do
+  let c ← (Interleaving.Hosted.certify {records := p.records,procs := p.procs.map (·.decl)} p name).mapError reprStr
+  discard ((Interleaving.Hosted.access c).mapError reprStr)
 
 private def recursive : Result Unit := do
   let p ← Vive.Compiler.fromSource (include_str "recursive-workers.vive")
@@ -68,6 +67,8 @@ private def recursive : Result Unit := do
   let .error deny := Interleaving.Execution.certify readonly "write_pair"
     | throw "a nested reader reacquired a write grant"
   unless deny.procedure == "write_depth" && deny.pc.isSome do throw "missing recursive write site"
+  if Interleaving.Hosted.permissions readonly (p.procs.map (·.decl.name)) then
+    throw "delegation of read-only bytes granted write authority"
   let m : Memory := {owners := 2,held := 2,regions := #[⟨#[1,2,3,4]⟩]}
   let view := fun start len => some (Value.byteView ⟨0,start,len⟩)
   for schedule in [some 0,some 1,none] do

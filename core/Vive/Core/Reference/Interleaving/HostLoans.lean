@@ -43,7 +43,7 @@ def views (p : Checked) (names : List String) : Bool :=
     q.code.all (Schedule.stable p q) && (q.decl.nativeLeaf.isNone || q.decl.args.all fun s =>
       !s.live || !s.ty.isMemoryView || (q.decl.liveOnExit true s && q.decl.liveOnExit false s))
 
-private theorem site_kept {q : CheckedProc} {pc : Nat}
+theorem site_kept {q : CheckedProc} {pc : Nat}
     (known : views p names) (here : Registered p names q)
     (held : Schedule.descriptor q i) (site : q.code[pc]? = some ins) :
     Schedule.preserves p i ins := by
@@ -53,7 +53,7 @@ private theorem site_kept {q : CheckedProc} {pc : Nat}
   obtain ⟨bound,rfl⟩ := Array.getElem?_eq_some_iff.mp site
   exact Schedule.preserved (Array.all_eq_true.mp proof.1 _ bound) held
 
-private theorem at_native (known : views p names) (here : Registered p names q)
+theorem at_native (known : views p names) (here : Registered p names q)
     (leaf : q.decl.nativeLeaf = some provider)
     (reply : Supply p q.decl args ok out) (retained : Schedule.descriptor q j) :
     j < out.size ∧ out[j]! = args[j]! := by
@@ -72,7 +72,7 @@ private theorem at_native (known : views p names) (here : Registered p names q)
     obtain ⟨_,staged,rfl⟩ := reply
     exact ⟨by simpa only [Provider.commit,Array.size_ofFn] using bound,by simp [Provider.commit_at slot,onExit,live]⟩
 
-private theorem rebind {s out : Slots} {i : Nat}
+theorem rebind {s out : Slots} {i : Nat}
     (enter : prepareCall s xs ws = .ok (some (actual,parents)))
     (passed : ∀ j, (i,j) ∈ xs.zipIdx → j < out.size ∧ out[j]! = actual[j]!) :
     (restoreArgs (moveArgs s xs) xs (restoreParents parents out))[i]? = s[i]? := by

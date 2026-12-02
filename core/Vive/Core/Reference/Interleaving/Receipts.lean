@@ -23,6 +23,7 @@ structure Request (p : Checked) (a : Activation) where
   parents : List (Nat × ByteView)
   prepared : prepareCall a.frame.slots xs ws = .ok (some (actual,parents))
   typed : Composition.Inputs p.records callee.decl actual
+  abi : Provider.direct callee.decl = true
   checked : Foreign.checkShape callee.decl p.records = .ok ()
   routed : Routed callee.decl xs ws
   bounds : ∀ i ∈ xs, i < a.frame.slots.size
@@ -34,6 +35,11 @@ structure Receipt (driver : Driver σ) (r : Request p a) (m : Memory) (before : 
     (out : Effect) (after : σ) : Prop where
   reply : driver r.callee.decl r.actual m before = .ok (some out,after)
   contract : Provider.Contract (Provider.stored p.records) r.callee.decl r.actual m out
+
+theorem Receipt.supplied {r : Request p a} (receipt : Receipt driver r m host out next) :
+    Supply p r.callee.decl r.actual out.ok out.slots := by
+  obtain ⟨_,_,issued⟩ := receipt.contract.frame
+  exact ⟨receipt.contract.supply r.abi,_,issued⟩
 
 theorem Receipt.confined {r : Request p a} (handled : Receipt driver r m before out after) :
     Confined (Provider.actualWrites r.callee.decl r.xs a.frame.slots) m out.mem :=

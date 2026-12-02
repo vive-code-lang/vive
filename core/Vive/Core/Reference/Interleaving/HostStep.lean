@@ -101,6 +101,7 @@ private def request {a : Activation} (input : Began source p names q args) (safe
   exact { name,types := ts,xs,ws,yes := y,no := n,site,callee := child,found := resolved,
           leaf := native,native := leaf,actual,parents,prepared,
           typed := input.prepare before site resolved prepared,
+          abi := valid.1
           checked := by cases h : Foreign.checkShape child.decl p.records <;> simp_all [Except.isOk,Except.toBool]
           routed := links.2.2 (by simp [leaf])
           bounds := by simpa only [(input.frame before).1.1] using links.2.1 }
@@ -139,11 +140,10 @@ theorem Activity.progress (acted : Activity driver p cfg policy a w host next v 
     let r := request input safe before site prepared target leaf
     have member := (body.calls site (found target)).1
     have native := Option.isSome_iff_exists.mpr ⟨_,leaf⟩
-    have abi := ((safe.body ⟨_,member,found target⟩).1 native).1
-    have host := answers _ member _ (found target) native _ _ _ _ _ reply r.typed
-    refine ⟨.active input ?_,.call (r := r) ⟨reply,host⟩⟩
+    have handled : Receipt driver r _ _ _ _ :=
+      ⟨reply,answers _ member _ (found target) native _ _ _ _ _ reply r.typed⟩
+    refine ⟨.active input ?_,.call handled⟩
     obtain ⟨_,saved,path⟩ := before
-    obtain ⟨staged,_,issued⟩ := host.frame
-    exact ⟨_,saved,.native path site prepared (procedure target) leaf ⟨host.supply abi,staged,issued⟩⟩
+    exact ⟨_,saved,.native path site prepared (procedure target) leaf handled.supplied⟩
 
 end Vive.Core.Reference.Interleaving.Hosted
