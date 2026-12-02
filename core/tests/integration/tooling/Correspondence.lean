@@ -318,6 +318,23 @@ end"
     if (Whole.certify (fileCatalog edited p) selected).isOk then
       throw (IO.userError "accepted a changed embedded body")
 
+/-- The first caller abbreviates an imported name in its own namespace.
+    The second calls a private implementation in the same logical module. -/
+private def testPackageNames : IO Unit := do
+  let search : Compiler.Package.SourceRequest := {
+    identity := "std@1", directory := "std", sources := ["word_byte_search.vive"]}
+  let packet : Compiler.Package.SourceRequest := {
+    identity := "packets@1", directory := "tests/integration/packages/mixed", sources := []
+    logicalModules := some [{
+      name := "packet",«interface» := some "interface.vive"
+      core := some ["reader.vive","client.vive"],surface := some ["policy.vive"]}]}
+  for (request,name) in [(search,"word_byte_window_find_pair"),(packet,"packet.valid")] do
+    let a ← Compiler.Package.admitSources request [] [] (some {})
+    let units := [a.product.image]
+    let p ← IO.ofExcept (Compiler.Package.link units)
+    let some q := p.procs.find? (·.decl.sourceName == name) | throw (IO.userError name)
+    allClaims p (reportPackage units [a] p) [q.decl.name]
+
 /-- Read the real KV packet format and its independently admitted standard
     library. The request decoder transfers a nested variant, and seal writes
     a header before borrowing the edited bytes to compute a checksum. -/
@@ -425,6 +442,7 @@ def main : IO Unit := do
   testLayout
   testProvider
   testEmbedded
+  testPackageNames
   testSlices
   testModes
   testFieldActual

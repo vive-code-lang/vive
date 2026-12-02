@@ -259,7 +259,7 @@ private def declaredProvider (layouts : Thunk (Result Layouts)) (names : Definit
 
 private def withProjection (names : Definitions) (index : Slices.Index) (q : CheckedProc)
     (read : String → (String → Option String) → Result (Option Authored)) : Result (Option Authored) := do
-  let some b := index[q.decl.name]? | read q.decl.name (names.resolve q.decl.origin)
+  let some b := index[q.decl.name]? | read q.decl.name (names.member q.decl)
   let some orig := b.original? | return some (.framed {
     signature := default,body := ⟨#[],none⟩,slice? := some b,params := b.worker.params})
   match ← read orig.name b.resolve with
@@ -312,13 +312,16 @@ private def vocabulary (units : List Package.Unit) :
   for u in units do
     for m in u.headers do
       let own ← Source.FrameInterface.ofModule m
-      files := files.insert (m.file.getD "") own
+      let calls := {own.calls with directImports := .ofList m.dependencies}
+      files := files.insert (m.file.getD "") {own with calls}
       shared := {environment shared own with calls := shared.calls.publish own.calls}
   return ({shared with calls := shared.calls.bindAliases}, files)
 
 private def packageSource (layouts : Thunk (Result Layouts)) (v : Source.FrameInterface × Std.HashMap String Source.FrameInterface)
     (a : Package.Admitted) (q : CheckedProc) (n : String) (resolve : String → Option String) : Result (Option Authored) := do
-  let env := environment v.1 (v.2.getD q.decl.origin {})
+  let own := v.2.getD q.decl.origin {}
+  let shared := {v.1 with calls := {v.1.calls with directImports := own.calls.directImports}}
+  let env := environment shared own
   if let some captured := a.sources.direct[q.decl.origin]? then
     return ← direct layouts env q.decl.origin n captured (resolve ∘ captured.names.symbol)
   let some index := a.sources.index? | return none

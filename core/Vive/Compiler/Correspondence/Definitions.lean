@@ -9,16 +9,27 @@ open Core
 structure Definitions where
   locals : Std.HashMap (String × String) String := {}
   publics : Std.HashMap String String := {}
+  members : Std.HashSet (String × String) := {}
 
 def Definitions.index (p : Checked) : Definitions :=
   p.procs.foldr (fun q names =>
     let d := q.decl
     let n := Source.Targets.name ((d.name.splitOn "@").head!)
-    {locals := names.locals.insert (d.origin,n) d.name,
+    let members := d.linkageOrigin.elim names.members fun owner => names.members.insert (owner,d.name)
+    {locals := names.locals.insert (d.origin,n) d.name, members,
      publics := if d.isPrivate then names.publics else names.publics.insert d.name d.name}) {}
 
 def Definitions.resolve (names : Definitions) (origin n : String) :=
   names.locals[(origin,n)]? <|> names.publics[n]?
+
+/-- Private interface members can be implemented in separate files of
+    one logical module. Only the module's exact linked spelling crosses
+    that file boundary. -/
+def Definitions.member (names : Definitions) (d : Proc) (key : String) :=
+  names.resolve d.origin key <|> do
+    let owner ← d.linkageOrigin
+    guard (names.members.contains (owner,key))
+    return key
 
 /-- Keep foreign leaves as external boundaries. Recover their worker
     identities and callback specializations from the defining source. -/
