@@ -71,8 +71,52 @@ fn dispatch(edit first:SharedGuard<word>, edit second:SharedGuard<word>)
         assert result.returncode == 1 and reason in result.stderr, result
 
 
+def shared_banks(work):
+    # Adjacent windows have distinct storage ranges but still carry the
+    # same bank address through the dispatcher into both pthreads.
+    path = work / "banks.vive"
+    for ty, actuals, operation, policy in [
+        ("mutbytes", "x[0,1] x[1,1]", "save view 7", "Shared"),
+        ("mutbytes", "x[0,1] x[1,1]", "save view 7", "Private"),
+        ("bytes", "x x", "restore scratch view ?", "Shared"),
+        ("bytes", "x x", "cleanup", "Shared"),
+    ]:
+        path.write_text(f"""record Shared
+record Private
+method worker<T> in view:{ty} ok = err =
+private proc local in view:{ty} ok = err =
+  locals scratch:word
+  save scratch 7
+  return ok
+end
+private proc shared in view:{ty} ok = err =
+  locals scratch:word
+  {operation}
+  return ok
+end
+bind worker<Shared> shared
+bind worker<Private> local
+private proc dispatch<T> in a:{ty} b:{ty} ok = err =
+  parallel worker<T> a | worker<T> b -> done done done done done
+done:
+  return ok
+end
+proc root in x:{ty} ok = err =
+  save x 19
+  call.isolated dispatch<{policy}> {actuals} ?
+  return ok
+end
+""")
+        result = subprocess.run([CORE / ".lake/build/bin/vive", "check", path], capture_output=True, text=True)
+        if policy == "Private":
+            assert result.returncode == 0, result.stderr
+        else:
+            assert result.returncode == 1 and "shares its auxiliary bank" in result.stderr, result
+
+
 def check(work):
     admission(work)
+    shared_banks(work)
     for left, right, value in [(0, 0, 39), (0, 1, 19), (1, 0, 290), (1, 1, 23)]:
         result = subprocess.check_output(
             [NATIVE, "reference", HERE / "results.vive", "outcomes", str(left), str(right)]

@@ -42,7 +42,7 @@ def contracts(image):
         # differs from the aggregate facts of the public generic.
         kind = "impl/" if s["isPrivate"] else "proc/"
         index[kind + s["name"]] = [s, m["withoutRefusal"], m["mayFault"], m["workerSafe"],
-                                     m["abi"]["readOnly"], obligations, m["abi"]["isolated"]]
+                                     m["abi"]["readOnly"], obligations, m["abi"]["isolated"], m["abi"]["byteBankWrites"]]
     for r in image["records"]:
         index["type/" + r["name"]] = r
     index["vocabulary"] = vocabulary + image["slices"]

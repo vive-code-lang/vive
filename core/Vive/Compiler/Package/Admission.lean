@@ -205,7 +205,8 @@ private def describeMember (p : Checked) (dependencies : List Unit) :
     let bits := env.getD n 0
     let retained := inputs.getD n []
     let abi := ⟨workerSymbol p.records q ⟨n,[]⟩,retained,scalarPermissions graph byName[n]!,faulty.blocked.contains n,
-      bits.testBit 0,bits.testBit 1,bits.testBit 2,!unsafeWorkers.contains n, !interacting.contains n,origins.getD n []⟩
+      bits.testBit 0,ScalarInputs.byteBankWrites graph byName[n]! (bits.testBit 0),
+      bits.testBit 1,bits.testBit 2,!unsafeWorkers.contains n,!interacting.contains n,origins.getD n []⟩
     return {signature,withoutRefusal,body := some (Body.pack q),abi,effects := some (effects.summary n),
             retained,requirements,calls := calls q,mayFault := abi.mayFault,workerSafe := abi.workerSafe}
 

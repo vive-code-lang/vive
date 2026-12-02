@@ -434,6 +434,39 @@ _Bool external_provider(uint64_t n, uint64_t *a, uint64_t *b) {
     assert "isolated call" in reason and "public_leaf" in reason, reason
 
 
+def shared_banks(work):
+    # Both versions need banks. Only the second writes to a shared
+    # formal, so the already admitted window caller must be rechecked.
+    provider, app = work/"banked", work/"windows"
+    provider.mkdir()
+    app.mkdir()
+    (provider/"vive.toml").write_text('[package]\nname="banked"\nversion="1"\n')
+    (app/"vive.toml").write_text('[package]\nname="windows"\nversion="1"\n[dependencies]\nbanked={artifact="../banked.vpkg"}\n')
+    (app/"lib.vive").write_text("""proc client in x:mutbytes scratch:bytes ok = err =
+  call split x[0,1] x[1,1] scratch ?
+  return ok
+end
+""")
+    cache = work/"bank-cache"
+    for home in ("scratch", "view"):
+        (provider/"lib.vive").write_text(f"""private proc store in view:mutbytes scratch:bytes ok = err =
+  save {home} 19
+  return ok
+end
+proc split in a:mutbytes b:mutbytes scratch:bytes ok = err =
+  call store b scratch ?
+  return ok
+end
+""")
+        invoke(provider, cache, "pack", "--no-summaries", "-o", work/"banked.vpkg")
+        if home == "scratch":
+            invoke(app, cache, "check")
+        else:
+            for store in (cache, work/"bank-fresh"):
+                reason = invoke(app, store, "check", success=False)
+                assert "shares its auxiliary bank" in reason and "split.b" in reason, reason
+
+
 def propagated_effect(work):
     leaf, client = work/"leaf", work/"forwarder"
     leaf.mkdir()
@@ -763,6 +796,7 @@ if __name__ == "__main__":
         logical_results(Path(directory))
         split_frames(Path(directory))
         host_grants(Path(directory))
+        shared_banks(Path(directory))
         propagated_effect(Path(directory))
         saved_move(Path(directory))
         loop_helpers(Path(directory))

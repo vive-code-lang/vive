@@ -467,6 +467,8 @@ structure LinkedWorker where
   readOnly : List Nat
   mayFault : Bool
   banks : Bool
+  /-- Byte formals whose auxiliary bank can change, independently of writes to the bytes. -/
+  byteBankWrites : List Nat
   fp : Bool
   parallel : Bool
   workerSafe : Bool

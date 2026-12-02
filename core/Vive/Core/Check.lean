@@ -179,10 +179,10 @@ private def checkBindings (p : Program) (rechecking : Bool)
   let checked := unit.checked
   let logicalInstances := checked.needsLogicalInstances
   let specialized := checked.methods.preparesInstances || logicalInstances
+  finiteNativeInstantiations checked
   unless specialized do
     ScalarInputs.checkCalls checked unit.sources
     ScalarInputs.checkRequiredReadOnly checked
-  finiteNativeInstantiations checked
   let instances ← checked.methodInstances (visitOrdinary := logicalInstances)
   let (safety, instances) ← if specialized then do
     Requirements.checkInstances checked instances

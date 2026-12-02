@@ -211,7 +211,10 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
   let freshBanks := selection.elim (closed && !g.procs.any saves) (·.freshBanks)
   let abi := fun n =>
     let flags := env.getD n 0
-    (⟨n, input.getD n [], scalarPermissions g byName[n]!, faulty.contains n, !freshBanks && flags.testBit 0, flags.testBit 1, flags.testBit 2, !unsafeWorkers.contains n, !interacting.contains n, grants.getD n []⟩ : LinkedWorker)
+    let banked := !freshBanks && flags.testBit 0
+    (⟨n, input.getD n [], scalarPermissions g byName[n]!, faulty.contains n,
+      banked, ScalarInputs.byteBankWrites g byName[n]! banked, flags.testBit 1, flags.testBit 2,
+      !unsafeWorkers.contains n, !interacting.contains n, grants.getD n []⟩ : LinkedWorker)
   let residents := Std.HashMap.ofList g.residentEdits
   let dependencies := fun (q : CheckedProc) => calls q ++ (residents[q.decl.name]?).toList.map (·.target)
   let nodes := g.procs.map fun q =>
