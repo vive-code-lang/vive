@@ -101,9 +101,13 @@ private proc dispatch<T> in a:{ty} b:{ty} ok = err =
 done:
   return ok
 end
+proc forward<T> in x:{ty} ok = err =
+  call.isolated dispatch<T> {actuals} ?
+  return ok
+end
 proc root in x:{ty} ok = err =
   save x 19
-  call.isolated dispatch<{policy}> {actuals} ?
+  call forward<{policy}> x ?
   return ok
 end
 """)

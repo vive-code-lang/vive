@@ -36,17 +36,34 @@ private def uses (proc : CheckedProc) : Uses := do
 def index (procs : Std.HashMap String CheckedProc) : Index :=
   procs.map fun _ proc => (proc, Thunk.mk fun _ => uses proc)
 
+/-- The requirements pass checks generic calls whose target or helpers
+    can still select a different body. -/
+def needsSelection (p : Checked) (caller : Proc) (types : List Ty) : Bool :=
+  !types.isEmpty && !caller.params.isEmpty && !p.methods.isEmpty
+
+def conditional (methods : MethodTable) (key : Formal) : Bool := Id.run do
+  let (inst,_) := key
+  let some choices := methods.lookup inst.name | return false
+  if (choices.targets.lookup inst.types).isSome then return false
+  return choices.mayOverride inst.types || (!choices.hasDefault &&
+    (choices.receiverTarget? inst.types).isNone && (choices.familyTarget? inst.types).isNone)
+
 /-- Select the implementation after substituting the caller's types. -/
-def forwarding (methods : MethodTable) (tables : Index) : Formal → Result (List Formal)
-  | (inst,i) => do
+private def forwarding (methods : MethodTable) (tables : Index) : Formal → Result (List Formal)
+  | (call,i) => do
+    let inst ← methods.select call
     let some (proc,table) := tables[inst.name]? | throw s!"unknown procedure '{inst.name}'"
     let rows ← table.get
     let children ← rows[i]!.mapError fun why => s!"'{inst.name}.{proc.decl.args[i]!.name}'. {why}"
     let bindings := proc.decl.params.zip inst.types
-    children.mapM fun (call,j) => do
-      let target ← (methods.select (ProcInstance.ofCall call.name call.types bindings)).mapError
-        fun e => s!"'{call.name}'. {e}"
-      return (target,j)
+    return children.map fun (child,j) => (ProcInstance.ofCall child.name child.types bindings,j)
+
+/-- Stop at previously checked formals or at choices awaiting substitution.
+    Any definite write along the remaining paths still refuses the call. -/
+def shared (methods : MethodTable) (tables : Index) (key : Formal) (stop : Formal → Bool) :
+    Result (List Formal) :=
+  Analysis.Reachable.reachableFromRoots [key] fun x =>
+    if stop x then .ok [] else forwarding methods tables x
 
 /-- Expand each demanded formal once. A write or unresolved target requires
     an exclusive bank at every caller position that forwards to it. -/
@@ -54,7 +71,7 @@ def byteBankWrites (p : Checked) (procs : Std.HashMap String CheckedProc) (banke
     Result (Std.HashMap String (List Nat)) := do
   let roots := p.procs.flatMap fun q =>
     if !banked q.decl.name then [] else q.decl.args.zipIdx.filterMap fun (s,i) =>
-      if s.ty.isByteView then some (ProcInstance.mk q.decl.name [],i) else none
+      if s.ty.isByteView then some (ProcInstance.mk q.decl.name (q.decl.params.map Ty.var),i) else none
   if roots.isEmpty then return {}
   let tables := index procs
   let mut pending := roots
@@ -66,6 +83,9 @@ def byteBankWrites (p : Checked) (procs : Std.HashMap String CheckedProc) (banke
     pending := pending.tail!
     if seen.contains key then continue
     seen := seen.insert key
+    if conditional p.methods key then
+      seeds := key :: seeds
+      continue
     match forwarding p.methods tables key with
     | .error _ => seeds := key :: seeds
     | .ok targets =>

@@ -442,14 +442,21 @@ def shared_banks(work):
     app.mkdir()
     (provider/"vive.toml").write_text('[package]\nname="banked"\nversion="1"\n')
     (app/"vive.toml").write_text('[package]\nname="windows"\nversion="1"\n[dependencies]\nbanked={artifact="../banked.vpkg"}\n')
-    (app/"lib.vive").write_text("""proc client in x:mutbytes scratch:bytes ok = err =
-  call split x[0,1] x[1,1] scratch ?
+    (app/"lib.vive").write_text("""record Choice
+bind deliver<Choice> split
+proc client in x:mutbytes scratch:bytes ok = err =
+  call windows<Choice> x scratch ?
   return ok
 end
 """)
     cache = work/"bank-cache"
     for home in ("scratch", "view"):
-        (provider/"lib.vive").write_text(f"""private proc store in view:mutbytes scratch:bytes ok = err =
+        (provider/"lib.vive").write_text(f"""method deliver<T> in a:mutbytes b:mutbytes scratch:bytes ok = err =
+proc windows<T> in x:mutbytes scratch:bytes ok = err =
+  call deliver<T> x[0,1] x[1,1] scratch ?
+  return ok
+end
+private proc store in view:mutbytes scratch:bytes ok = err =
   save {home} 19
   return ok
 end

@@ -61,6 +61,8 @@ state **before** that instruction.
   implementation still to be selected. `byteBankWrites` lists zero-based
   formals requiring separate saved-word stacks. For an open declaration the
   list includes potential writes by implementations the caller could select.
+  A `sharedBank` obligation names the target, type arguments and zero-based
+  `position` whose stack the selected implementation must leave untouched.
 
 Each `--try` replaces the whole authored line in memory, preserves indentation,
 and checks the captured program independently. `trials` lists admitted calls

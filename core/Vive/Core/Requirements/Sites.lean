@@ -76,6 +76,16 @@ def Site.dispose (q : CheckedProc) (s : Site) (t : Ty) : Use :=
 def Site.guarded (q : CheckedProc) (s : Site) (app : Application) (t : Ty) : Use :=
   ⟨.disposeOnFault app t, q.decl.body[s.pc]!.location, .direct "fault unwind", none⟩
 
+private def Site.sharedBanks (q : CheckedProc) (p : Checked) (s : Site) : List Use := Id.run do
+  let .step (.call name types args _) .. := s.instruction | return []
+  unless BankEffects.needsSelection p q.decl types && !args.Nodup do return []
+  let slots := q.decl.slots.toArray
+  return args.zipIdx.filterMap fun (i,j) =>
+    let slot := slots[i]!
+    if slot.ty.isByteView && args.count i > 1 then
+      some ⟨.sharedBank ⟨name,types⟩ j, q.decl.body[s.pc]!.location, .direct s!"repeated byte slot '{slot.name}'", none⟩
+    else none
+
 def Site.uses (q : CheckedProc) (p : Checked) (s : Site) : List Use :=
   let bulk : Option (List Use) := (do
     let .step op .. := s.instruction | none
@@ -84,6 +94,6 @@ def Site.uses (q : CheckedProc) (p : Checked) (s : Site) : List Use :=
     return uses.map fun k => ⟨.property k elem, q.decl.body[s.pc]!.location, .direct "buffer element copy", none⟩)
   let guarded := s.conditional.toList.flatMap fun (app, passed) =>
     (s.held q passed).map (s.guarded q app)
-  (s.operation? q p).toList ++ bulk.getD [] ++ guarded ++ (s.disposals q).map (s.dispose q)
+  (s.operation? q p).toList ++ s.sharedBanks q p ++ bulk.getD [] ++ guarded ++ (s.disposals q).map (s.dispose q)
 
 end Vive.Core.Requirements

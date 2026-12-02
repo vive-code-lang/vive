@@ -84,11 +84,10 @@ def checkCalls (program : Checked) (sources : List Proc) : Result Unit := do
       for (slot, position) in selected do
         let actual := slots[slot]!
         if actual.ty.isByteView then
+          if BankEffects.needsSelection program caller.decl inst.types then continue
           let key := (inst,position)
           if shared.contains key then continue
-          let known := shared
-          let trace := Analysis.Reachable.reachableFromRoots [key] fun x =>
-            if known.contains x then .ok [] else BankEffects.forwarding program.methods tables.get x
+          let trace := BankEffects.shared program.methods tables.get key shared.contains
           let reached ← problemAt location (trace.mapError fun why =>
             s!"repeated byte slot '{actual.name}' shares its auxiliary bank with {why}")
           for x in reached do shared := shared.insert x

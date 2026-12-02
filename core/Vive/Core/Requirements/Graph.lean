@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Analysis.Reachable
 import Vive.Core.Requirements.Predicate
-import Vive.Core.CallEffects
+import Vive.Core.Check.BankEffects
 
 /-! Propagate each residual requirement to its callers under the call's type substitution.
     An explanation names the direct operation or forwarding call in that procedure. -/
@@ -33,6 +33,7 @@ def Use.rename (u : Use) (name : String → String) : Use := {u with
   goal := match u.goal with
     | .binding n ts => .binding (name n) ts
     | .isolated a => .isolated {a with name := name a.name}
+    | .sharedBank a i => .sharedBank {a with name := name a.name} i
     | .workerSafe a => .workerSafe {a with name := name a.name}
     | .disposeOnFault a t => .disposeOnFault {a with name := name a.name} t
     | other => other
@@ -66,10 +67,13 @@ structure Context where
   isolation : Thunk (Result CallRestrictions)
   workers : Option CallRestrictions
   procs : Std.HashMap String CheckedProc
+  banks : Thunk BankEffects.Index
   objects? : Option (List Ty → Result (List Ty))
 
 def Context.ofProgram (p : Checked) (faults : CallRestrictions) (workers : Option CallRestrictions) : Context :=
-  ⟨p, faults, Thunk.mk (fun _ => p.callRestrictions (faults.instances.map Prod.fst) .isolated), workers, p.proceduresByName, ObjectShape.instances? p.records⟩
+  let procs := p.proceduresByName
+  ⟨p, faults, Thunk.mk (fun _ => p.callRestrictions (faults.instances.map Prod.fst) .isolated),
+    workers, procs, Thunk.mk (fun _ => BankEffects.index procs), ObjectShape.instances? p.records⟩
 
 def Context.isConcrete (ctx : Context) (name : String) : Bool :=
   ctx.procs[name]?.any (·.decl.params.isEmpty)
@@ -83,6 +87,12 @@ def reduce (ctx : Context) (procedure : String) (use : Use) : Result (List Fact)
     return ps.map fun n => fact (.property kind (.var n))
   match use.goal with
   | .property kind ty => properties kind ty
+  | .sharedBank app i =>
+    let pending := if ctx.isConcrete procedure then fun _ => false else BankEffects.conditional program.methods
+    let reached ← (BankEffects.shared program.methods ctx.banks.get (⟨app.name,app.types⟩,i) pending).mapError
+      fun why => s!"{use.location}: {use.origin.describe} shares its auxiliary bank with {why}"
+    return reached.filterMap fun key =>
+      if pending key then some (fact (.sharedBank ⟨key.1.name,key.1.types⟩ key.2)) else none
   | .isolated app | .workerSafe app =>
     let isolated := use.goal matches .isolated _
     let kind := if isolated then "isolated call" else "parallel worker"
