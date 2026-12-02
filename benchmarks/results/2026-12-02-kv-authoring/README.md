@@ -17,6 +17,8 @@ A second author cost about 24,000 more tokens in each comparison. Vive finished 
 
 ## Replay of identical submissions
 
+[Restore and grade the original patches without model calls](../2026-12-02-checked-composition/README.md#saved-inputs).
+
 Both original Vive failures were in journal code. Each live repair accounted for over 93% of the token gap versus the corresponding Rust trial. We also replayed all four *first* submissions on both compiler revisions with fresh build caches.
 
 | Vive submission | Original compiler | Updated compiler |

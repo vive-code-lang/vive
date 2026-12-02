@@ -1,4 +1,13 @@
 {
+  "checked-composition": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "checked-composition-20261202.tar.gz",
+      "source_revision": "38d3d4b066ec09f45e81ccc03e17afbfbe951963",
+      "directory": "benchmarks/results/2026-12-02-checked-composition",
+      "bytes": 41395
+    }
+  ],
   "surface-payload-repair-cohorts": [
     {
       "tag": "evidence-2026-11-05",

@@ -113,11 +113,16 @@ def version(*cmd):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--out", type=Path, required=True, help="new private receipt directory")
-    p.add_argument("--model", help="run a live Codex pilot after the controls")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--model", help="run a live Codex pilot after the controls")
+    mode.add_argument("--replay", choices=LANGUAGES, help="grade supplied patches without calling a model")
+    p.add_argument("patches", nargs="*", type=Path)
     p.add_argument("--effort", help="same reasoning effort for all authors and reviewers")
     p.add_argument("--tokens", type=int, help="aggregate scoring budget per condition, including review")
     p.add_argument("--seed", type=int, default=0, help="shuffle the four conditions")
     args = p.parse_args()
+    if bool(args.replay) != bool(args.patches):
+        p.error("supply --replay LANGUAGE and one or more patches together")
     if args.model and (not args.effort or not args.tokens or args.tokens < 0):
         p.error("--model requires --effort and a positive --tokens budget")
     out = args.out.resolve()
@@ -140,6 +145,21 @@ def main():
         scratch = Path(temp)
         probe = scratch/"sync.so"
         subprocess.run(["clang", "-shared", "-fPIC", KV/"sync_probe.c", "-o", probe], check=True)
+        if args.replay:
+            for i, patch in enumerate(args.patches):
+                work, cache = scratch / f"src{i}", scratch / f"cache{i}"
+                cache.mkdir()
+                seed(args.replay, work)
+                subprocess.run(["git", "apply", patch.resolve()], cwd=work, check=True)
+                result = grade(args.replay, work, cache, probe)
+                save(out/f"{i}-grade.json", result)
+                outcome = result.get("failure", "pass")
+                print(f"{patch.name}: {outcome}", flush=True)
+                report["trials"].append(dict(language=args.replay, patch=patch.name, outcome=outcome))
+                save(out/"report.json", report)
+            if any(row["outcome"] != "pass" for row in report["trials"]):
+                raise SystemExit(1)
+            return
         for lang in LANGUAGES:
             for name, expected, result in controls(lang, scratch, probe):
                 label = f"{lang}-{name}"
