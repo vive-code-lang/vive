@@ -27,6 +27,8 @@ def contracts(image):
             elif words[0] not in ("import", "record", "resource", "variant"):
                 vocabulary.append([module["file"], words, [line["words"] for line in d["body"]]])
     for m in image["members"]:
+        if "isolated" not in m["abi"] or "byteBankWrites" not in m["abi"]:
+            raise ValueError("package lacks worker isolation and bank permissions; rebuild it with the current compiler")
         if "requiredReadOnly" not in m["signature"]:
             raise ValueError("package lacks logical readonly admission metadata; rebuild it with the current compiler")
         s = dict(image.get("clientSignatures", {}).get(m["signature"]["name"], m["signature"]))

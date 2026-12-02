@@ -84,7 +84,7 @@ def main():
     assert occupancy(policy["read_resource"]["formals"][0]) == (True, True, True)
 
     with tempfile.TemporaryDirectory() as tmp:
-        directory = Path(tmp)
+        directory = Path(tmp).resolve()
         dep = directory / "library.vive"
         dep.write_text("""private record Outer<T> secret:T read id:word
 private record Position<T> anchored Outer<T> index:word
@@ -160,6 +160,17 @@ end
         assert (snapshot.returncode, snapshot.stderr, snapshot.stdout) == (65, refused.stderr, "")
         assert dict(query(client, "--sources")["sources"])[str(dep)] == dep.read_text()
         assert "'t' must be vacant" in refused.stderr, refused.stderr
+
+        # A conditional requirement on a private generic must be expressible
+        # from the client, even in a library with no method declarations.
+        gateway = directory / "gateway.vive"
+        gateway.write_text("""private fn apply<T>(edit item:T)
+  return
+fn forward<T>(edit item:T)
+  isolated apply<T>(item) ?
+""")
+        duty, = by_name(query(gateway)["procedures"])["forward"]["requirements"]
+        assert (duty["kind"], duty["procedure"]) == ("selectedCall", "forward")
 
         malformed = directory / "malformed.vive"
         malformed.write_text("not a declaration\n")

@@ -75,7 +75,7 @@ private def RequirementView.publish (v : RequirementView) (root : Application) (
 def RequirementView.forProcedure (v : RequirementView) (name : String) (d : Proc) : List Use := Id.run do
   let uses := (v.rows[d.name]?.getD []).reverse
   -- The inference graph has already reduced ordinary type properties.
-  if v.methods.isEmpty || uses.all (fun u => u.selectedBody.isNone && u.goal matches .property ..) then return uses
+  if uses.all (fun u => u.selectedBody.isNone && u.goal matches .property ..) then return uses
   let root := Application.mk name (d.params.map Ty.var)
   let expanded := ((uses.mapM (v.expand root [])).run' {}).flatten
   let drops := expanded.filterMap fun u => match u.selectedBody, u.goal with
