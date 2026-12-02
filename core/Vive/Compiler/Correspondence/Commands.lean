@@ -14,17 +14,56 @@ private def invocation (s : Source) (target : String) : Result (String × List T
   let types ← ts.mapM (scope.resolve s.params)
   return (callee,types.map (·.subst (s.params.zip s.inst)))
 
-private def appendCall (s : Source) (d : Proc) (line : Core.Line) (words : List String) : Result Proc := do
-  let target :: args := words | throw "missing framed target"
-  let (name,types) ← invocation s target
+/-- The lexical target remains the provider. A scheduler must first
+    activate ordinary code that forwards its complete frame and status. -/
+def Forwarding (origin : String) (leaf worker : CheckedProc) : Prop :=
+  leaf.decl.nativeLeaf.isSome ∧ worker.decl.origin = origin ∧ worker.decl.isPrivate ∧
+  worker.decl.sourceName.startsWith "(joined " ∧
+  worker.decl.nativeLeaf.isNone ∧ !worker.decl.isMethod ∧ worker.decl.locals.isEmpty ∧
+  worker.decl.params = leaf.decl.params ∧ Link.SameFrame worker.decl leaf.decl ∧
+  worker.code = #[.step (.call leaf.decl.name (leaf.decl.params.map Ty.var) (List.range leaf.decl.args.length) []) 1 2,
+    .ret true, .ret false]
+
+instance : Decidable (Forwarding origin leaf worker) := by unfold Forwarding; infer_instance
+
+/-- Search by checked frame and instruction sequence. Never infer the
+    worker's meaning from its generated symbol. -/
+def providerArm (input : Checked) (origin : String) (leaf : CheckedProc) :
+    Result {name // ∃ worker, input.findProc? name = some worker ∧ Forwarding origin leaf worker} := do
+  let some q := input.procs.find? (fun w => decide (Forwarding origin leaf w))
+    | throw s!"no worker forwards both exits of '{leaf.decl.name}'"
+  match hit : input.findProc? q.decl.name with
+  | some w =>
+    if ok : Forwarding origin leaf w then return ⟨_,w,hit,ok⟩
+    throw "ambiguous provider worker"
+  | none => throw "missing provider worker"
+
+def providerForwarder (input : Checked) (worker : CheckedProc) : Bool :=
+  match (worker.code[0]? : Option Instr) with
+  | some (.step (.call n ..) ..) => worker.decl.sourceName.startsWith "(joined " &&
+      (input.findProc? n).any (fun leaf => decide (Forwarding worker.decl.origin leaf worker))
+  | _ => false
+
+private def appendResolved (d : Proc) (line : Core.Line) (target : String × List Ty) (args : List String) : Result Proc := do
+  let (name,types) := target
   let content := Vive.Source.Instruction.ofWords ("call" :: name :: args)
   let binding := Vive.Source.Call.parse (args.takeWhile (!["->","else","?"].contains ·))
   let grants ← Vive.Std.Primitives.grantCut? d.imports binding.grants
   Syntax.appendCall d {line with content, resolvedCall := some types,grantCut := line.grantCut <|> grants} name args
 
+private def appendCall (s : Source) (d : Proc) (line : Core.Line) (words : List String) : Result Proc := do
+  let target :: args := words | throw "missing framed target"
+  appendResolved d line (← invocation s target) args
+
+private def arm (s : Source) (input : Checked) (origin target : String) : Result (String × List Ty) := do
+  let (n,ts) ← invocation s target
+  let leaf ← input.procedure n
+  if leaf.decl.nativeLeaf.isNone then return (n,ts)
+  return ((← providerArm input origin leaf).val,ts)
+
 /-- The continuation of the right worker depends on the left outcome.
     A launch refusal has a fifth destination and calls neither worker. -/
-private def parallel (s : Source) (d : Proc) (line : Core.Line) (words : List String) : Result Proc := do
+private def parallel (s : Source) (input : Checked) (d : Proc) (line : Core.Line) (words : List String) : Result Proc := do
   let (left,rest) ← Vive.Source.splitClause "|" words
   let (right,exits) ← Vive.Source.splitClause "->" rest
   let [yy,yn,ny,nn,unstarted] := exits | throw "missing join outcomes"
@@ -32,16 +71,16 @@ private def parallel (s : Source) (d : Proc) (line : Core.Line) (words : List St
   let r::ys := right | throw "missing right worker"
   let (d,a) := Vive.Frontend.parallelInputs d [] xs line
   let (d,b) := Vive.Frontend.parallelInputs d xs ys line
-  let left := l :: a
-  let right := r :: b
+  let left ← arm s input d.origin l
+  let right ← arm s input d.origin r
   let start := d.body.size
   let worker := fun (i : Nat) => s!"(worker {start+i})"
   let labels := (List.range' 1 3).map fun i => (worker i,start+i)
   let gate := {line with content := ["parallel dispatch","->",worker 1,unstarted]}
   let d := {d with labels := labels ++ d.labels, body := d.body.push gate}
-  let d ← appendCall s d line (left ++ ["->",worker 2,worker 3])
-  let d ← appendCall s d line (right ++ ["->",yy,yn])
-  appendCall s d line (right ++ ["->",ny,nn])
+  let d ← appendResolved d line left (a ++ ["->",worker 2,worker 3])
+  let d ← appendResolved d line right (b ++ ["->",yy,yn])
+  appendResolved d line right (b ++ ["->",ny,nn])
 
 private def appendLine (s : Source) (input : Checked) (d : Proc) (line : Vive.Source.Line) : Result Proc := do
   let line : Core.Line := {location := line.location,content := line.content}
@@ -56,7 +95,7 @@ private def appendLine (s : Source) (input : Checked) (d : Proc) (line : Vive.So
     let some count := size.toNat? | throw "invalid table extent"
     return {d with tabulate := some {width,count,sourceName := d.name,location := line.location}}
   | "match" :: value :: arms => Syntax.Variants.matchValue input.records d raw value arms
-  | "parallel" :: arms => parallel s d raw arms
+  | "parallel" :: arms => parallel s input d raw arms
   | "tail" :: args =>
     let yes := s!"(tail {d.body.size} ok)"
     let no := s!"(tail {d.body.size} err)"

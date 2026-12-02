@@ -254,6 +254,7 @@ def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
   let mixed := files.frames.map fun file _ => Thunk.mk fun _ => mixedSources files names file
   Catalog.ofProgram p fun proc => do
     if ← declaredProvider layouts names p proc then return none
+    if Frame.providerForwarder p proc then return none
     let origin := proc.decl.origin
     let scope := files.names.getD origin {}
     withProjection names (← children.get) proc fun n lookup => do
@@ -331,6 +332,7 @@ def packageCatalog (sources : List Package.Admitted) (p : Checked)
     let some (a,children) := packages.find? (fun unit =>
       unit.1.product.image.members.any (·.signature.name == q.decl.name)) | return none
     if ← declaredProvider layouts names p q then return none
+    if Frame.providerForwarder p q then return none
     withProjection names (← children.get) q (packageSource layouts (← vocab.get) a q)
 
 def packageSources (sources : List Package.Admitted) (p : Checked)

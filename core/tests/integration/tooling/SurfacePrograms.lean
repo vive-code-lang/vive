@@ -129,6 +129,28 @@ private def specialized : IO Unit := do
       if (Selection.validate (Selection.standalone p) p {g with procs} named entry).isOk then
         throw (IO.userError "accepted reversed field offsets")
 
+private def providerJoin := "module arms;
+extern c threadsafe noescape zero(edit dst:mutbytes) = ff_zero;
+pub fn joined(edit left:mutbytes,edit right:mutbytes) {
+  if try parallel zero(left) | zero(right) {} else { fail; }
+}"
+
+/-- The two frames agree on either exit, so reversing the adapter's
+    branches would pass an occupancy check and change the caller's status. -/
+private def forwarding : IO Unit := do
+  edits providerJoin [("joined","ff_zero","ff_other")]
+  let (files,p) ← unit providerJoin
+  let leaf ← IO.ofExcept (p.procedure "zero")
+  let arm ← IO.ofExcept (Frame.providerArm p leaf.decl.origin leaf)
+  let q ← IO.ofExcept (p.procedure arm.val)
+  let code := q.code.set! 1 (.ret false) |>.set! 2 (.ret true)
+  let bad := {q with graph := SSA.build q.decl code (SSA.signatures (p.procs.map (·.decl)))}
+  let changed := {p with procs := p.procs.map fun f => if f.decl.name == arm.val then bad else f}
+  let (g,n) ← IO.ofExcept (changed.prepareRoots "joined")
+  let v ← IO.ofExcept (Selection.validate (Selection.standalone changed) changed g n "joined")
+  if (Whole.certify (fileCatalog files changed) v).isOk then
+    throw (IO.userError "accepted reversed provider exits")
+
 private def packageValue := "module value;
 pub domain A = 0..15;
 pub domain B = 0..15;
@@ -161,4 +183,5 @@ def main : IO Unit := do
   edits scalars [("pair","x, y","y, x"),("agree","c = a","c = b"),("lookup","row.before","row.after")]
   specialized
   packages
+  forwarding
   IO.println "Mixed controls, scalar and host reads, windows, specialized layouts and numeric packages passed."
