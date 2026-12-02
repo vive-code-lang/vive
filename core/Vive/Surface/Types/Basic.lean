@@ -5,7 +5,7 @@ namespace Vive.Surface
 
 inductive ViewKind where
   | bytes | mutableBytes | words
-  deriving BEq, Hashable, Inhabited, Repr
+  deriving DecidableEq, Hashable, Inhabited, Repr
 
 /-- Numeric domains, records, sums and resources all refer to a declaration by its
     resolved name. Their representation belongs to the declaring environment. -/
@@ -15,7 +15,7 @@ inductive Ty where
   | host (name : String)
   | hostSlice (element : Ty) | text | rawWord
   | view (kind : ViewKind)
-  deriving BEq, Hashable, Inhabited, Repr
+  deriving DecidableEq, Hashable, Inhabited, Repr
 
 def Ty.spelling : Ty → String
   | .named n => n | .host n => "host " ++ n

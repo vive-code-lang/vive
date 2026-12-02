@@ -35,7 +35,7 @@ SUITES = {
     'core-byte-integration': (['nativeC', 'declarations', 'Vive.Core.Optimize.ElisionProof'], [
         'fixed_byte_reads.py', 'named_byte_fields.py', 'checked_optimizer/Elision.lean',
     ]),
-    'core-source-forms': (['vive', 'nativeC', 'surfaceCompiler', 'packageCore'], [
+    'core-source-forms': (['vive', 'nativeC', 'surfaceCompiler', 'packageCore', '+unit.SurfaceInference'], [
         'typed_modules/check.py', 'typed_modules/packages.py', 'callable/check.py', 'callable/packages.py',
         'integers/check.py', 'objects/check.py', 'object_views/check.py', 'object_providers/check.py',
         'foreign_callback/check.py', 'open_interface/check.py', 'allocators/check.py',

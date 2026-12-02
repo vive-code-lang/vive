@@ -1,15 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Elaboration.Numeric
+import Vive.Surface.Elaboration.Unification
 
 namespace Vive.Surface.Elaboration
-
-abbrev Var := Nat
-
-structure Variable where
-  parent : Var
-  rank : Nat := 0
-  type : Option Ty := none
-  deriving Inhabited
 
 structure Local where
   token : Token
@@ -59,6 +52,8 @@ inductive Constraint where
   | count (s : Site) (v : Var)
   deriving Inhabited
 
+abbrev Conversion := String × Site × Var × Ty
+
 structure Problem where
   env : TypeEnv
   /-- Only set during isolated package scheme admission. No abstract value
@@ -68,15 +63,14 @@ structure Problem where
   externalNames : Std.HashSet String := {}
   path : String := ""
   heads : StatementHeads := {}
-  parents : Array Variable := #[]
-  concrete : Std.HashMap Ty Var := {}
+  store : Unification.Store := {}
   signatures : Std.HashMap String Signature := {}
   templates : Std.HashMap String NumericTemplate := {}
   templateCalls : Array TemplateCall := #[]
   functionName : String := ""
   tags : Std.HashSet String := {}
   constraints : Array (String × Constraint) := #[]
-  defaults : Array (String × Site × Var × Ty) := #[]
+  defaults : Array Conversion := #[]
   locals : Std.HashMap String Local := {}
   scope : Std.HashSet String := {}
   exprs : SiteMap (Var × Option CallTarget) := {}
@@ -100,51 +94,32 @@ abbrev Solve := Pass Problem
 def atSite (s : Site) (code msg : String) : Solve α := do
   liftM <| failAt (← get).path s code msg
 
-/-- Ground types never change. All occurrences of the same ground type can share one
-    solver cell; lexical identities and constants remain attached to individual sites. -/
-def fresh (type : Option Ty := none) : Solve Var := do
-  if let some t := type then
-    if let some v := (← get).concrete[t]? then return v
-    let i := (← get).parents.size
-    modify fun q => {q with parents := q.parents.push ⟨i,0,type⟩,concrete := q.concrete.insert t i}
-    return i
-  let i := (← get).parents.size
-  modify fun q => {q with parents := q.parents.push ⟨i,0,none⟩}
-  return i
+def fresh (type : Option Ty := none) : Solve Var := modifyGet fun q =>
+  let (i,store) := q.store.fresh type
+  (i,{q with store})
 
-partial def root (v : Var) : Solve Var := do
-  let cell := (← get).parents[v]!
-  if cell.parent == v then return v
-  let r ← root cell.parent
-  if r != cell.parent then modify fun q => {q with parents := q.parents.modify v ({· with parent := r})}
-  return r
+def root (v : Var) : Solve Var := modifyGet fun q =>
+  let (i,store) := q.store.root v
+  (i,{q with store})
 
-def typeOf (v : Var) : Solve (Option Ty) := do
-  let i ← root v
-  return (← get).parents[i]!.type
+def typeOf (v : Var) : Solve (Option Ty) := modifyGet fun q =>
+  let (ty,store) := q.store.typeOf v
+  (ty,{q with store})
+
+private def incompatible (s : Site) (a b : Ty) : Solve α :=
+  atSite s "S_TYPE" s!"incompatible contracts {a} and {b}; use an explicit conversion"
 
 def combine (s : Site) (a b : Ty) : Solve Ty := do
-  if a != b then atSite s "S_TYPE" s!"incompatible contracts {a} and {b}; use an explicit conversion"
+  if a != b then incompatible s a b
   return a
 
-def specify (s : Site) (v : Var) (ty : Ty) : Solve Unit := do
-  let i ← root v
-  if let some old := (← get).parents[i]!.type then discard <| combine s old ty
-  else modify fun q => {q with parents := q.parents.modify i ({· with type := some ty})}
+def equate (s : Site) (e : Unification.Equation) : Solve Unit := fun q =>
+  match q.store.solve e with
+  | .ok store => .ok () {q with store}
+  | .error c => incompatible s c.left c.right {q with store := c.state}
 
-def unify (s : Site) (x y : Var) : Solve Unit := do
-  let a ← root x; let b ← root y
-  if a == b then return
-  let nodes := (← get).parents
-  let ca := nodes[a]!; let cb := nodes[b]!
-  match ca.type,cb.type with
-  | some l,some r => discard <| combine s l r; return
-  | some _,none => modify fun st => {st with parents := st.parents.set! b {cb with parent := a}}; return
-  | none,some _ => modify fun st => {st with parents := st.parents.set! a {ca with parent := b}}; return
-  | none,none => pure ()
-  let (p,q,cp,cq) := if ca.rank >= cb.rank then (a,b,ca,cb) else (b,a,cb,ca)
-  let pnode := {cp with type := cp.type <|> cq.type, rank := if cp.rank == cq.rank then cp.rank+1 else cp.rank}
-  modify fun st => {st with parents := st.parents.set! p pnode |>.set! q {cq with parent := p}}
+def specify (s : Site) (v : Var) (ty : Ty) : Solve Unit := equate s (.exact v ty)
+def unify (s : Site) (x y : Var) : Solve Unit := equate s (.equal x y)
 
 def known (s : Site) (v : Var) (message : String := "unresolved numeric contract; add an annotation") : Solve Ty := do
   let some ty ← typeOf v | atSite s "S_INFERENCE" message
@@ -237,34 +212,80 @@ def physical (e : Expr) (bound : Nat := UInt64.size-1) (overflow := "S_CONSTANT"
     if op.text == "-" && n != 0 then atSite op.toSite "S_UNSUPPORTED" "negative literal position or shift count"
   return false
 
-def checkConstraint (path : String) (c : Constraint) : Solve Unit := do
-  modify fun q => {q with path}
-  let q ← get
-  let env := q.env
-  match c with
-  | .numeric s v =>
-    let ty ← known s v
-    unless q.numeric ty do atSite s "S_TYPE" s!"numeric operation requires a numeric domain, found {ty}"
-  | .scalar s v =>
-    let ty ← known s v
-    unless env.isScalar ty || q.binder? == some ty do atSite s "S_TYPE" s!"expected a scalar value, found {ty}"
-  | .wrapping s v =>
-    let ty ← known s v
-    if q.binder? == some ty then return ← modify fun st => {st with needs := st.needs.fullWord}
-    unless (env.domain ty).any (fun d => d.lower == 0 && d.upper == (Int.ofNat (UInt64.size-1))) do
-      atSite s "S_TYPE" "wrapping arithmetic requires an unsigned full-word domain"
-  | .signed s v =>
-    let ty ← known s v
-    if q.binder? == some ty then return ← modify fun st => {st with needs := st.needs.signed}
-    unless (env.domain ty).any (·.lower < 0) do atSite s "S_UNSUPPORTED" "unary negation requires a negative-bearing domain"
-  | .bindable s v | .assignable s v =>
-    let ty ← known s v
-    if ty matches .view _ | .host _ | .hostSlice _ | .text then atSite s "S_VIEW" "an incoming view cannot be stored or rebound"
+def Constraint.subject : Constraint → Site × Var
+  | .numeric s i | .scalar s i | .signed s i | .wrapping s i
+  | .count s i | .assignable s i | .bindable s i => (s,i)
 
-  | .count s v =>
-    let ty ← known s v "unresolved count domain; add a nominal annotation or context"
-    if q.binder? == some ty then return ← modify fun st => {st with needs := st.needs.zeroBased}
-    unless (env.domain ty).any (fun d => d.lower == 0 && d.upper <= (Int.ofNat (UInt64.size-1))) do
-      atSite s "S_TYPE" "count iteration requires a zero-based numeric domain"
+/-- Closed uses check the actual type. Uses of a rigid numeric parameter
+    accumulate requirements for all its eventual instantiations. -/
+def Constraint.checkType (c : Constraint) (env : TypeEnv) (binder? : Option Ty)
+    (needs : NumericRequirements) (ty : Ty) : Except (String × String) NumericRequirements :=
+  let symbolic := binder? == some ty
+  match c with
+  | .numeric .. =>
+    if symbolic || (env.domain ty).isSome then .ok needs
+    else .error ("S_TYPE", s!"numeric operation requires a numeric domain, found {ty}")
+  | .scalar .. =>
+    if symbolic || env.isScalar ty then .ok needs
+    else .error ("S_TYPE", s!"expected a scalar value, found {ty}")
+  | .wrapping .. =>
+    if symbolic then .ok needs.fullWord
+    else if (env.domain ty).any (fun d => d.lower == 0 && d.upper == Int.ofNat (UInt64.size-1)) then .ok needs
+    else .error ("S_TYPE", "wrapping arithmetic requires an unsigned full-word domain")
+  | .signed .. =>
+    if symbolic then .ok needs.signed
+    else if (env.domain ty).any (·.lower < 0) then .ok needs
+    else .error ("S_UNSUPPORTED", "unary negation requires a negative-bearing domain")
+  | .bindable .. | .assignable .. =>
+    if ty matches .view _ | .host _ | .hostSlice _ | .text then
+      .error ("S_VIEW", "an incoming view cannot be stored or rebound")
+    else .ok needs
+  | .count .. =>
+    if symbolic then .ok needs.zeroBased
+    else if (env.domain ty).any (fun d => d.lower == 0 && d.upper <= Int.ofNat (UInt64.size-1)) then .ok needs
+    else .error ("S_TYPE", "count iteration requires a zero-based numeric domain")
+
+def checkConstraint (path : String) (c : Constraint) : Solve Unit := fun q =>
+  let (site,i) := c.subject
+  let (ty,store) := q.store.typeOf i
+  let q := {q with path, store}
+  match ty with
+  | none =>
+    let message := if c matches .count .. then "unresolved count domain; add a nominal annotation or context"
+      else "unresolved numeric contract; add an annotation"
+    atSite site "S_INFERENCE" message q
+  | some t =>
+    match c.checkType q.env q.binder? q.needs t with
+    | .error (code,message) => atSite site code message q
+    | .ok needs => .ok () {q with needs}
+
+def checkUses (uses : Array (String × Constraint)) : Solve Unit :=
+  uses.foldlM (fun _ (path,c) => checkConstraint path c) ()
+
+namespace Defaults
+open Unification
+
+/-- Choose hints only for classes that were undetermined before defaulting.
+    Installing a hint during this pass would hide later conflicting hints. -/
+def collect (state : Store × List Conversion) (hint : Conversion) : Store × List Conversion :=
+  let (ty,store) := state.1.typeOf hint.2.2.1
+  (store,if ty.isNone then hint :: state.2 else state.2)
+
+def apply (s : Store) (hint : Conversion) : Except String Store :=
+  let (path,site,v,ty) := hint
+  match s.solve (.exact v ty) with
+  | .ok store => .ok store
+  | .error _ => failAt path site "S_INFERENCE" "ambiguous conversion operand contract; add an annotation"
+
+def solve (s : Store) (ds : Array Conversion) : Except String Store :=
+  let (store,hints) := ds.foldl collect (s,[])
+  hints.reverse.foldlM apply store
+
+end Defaults
+
+def solveConstraints : Solve Unit := fun q =>
+  match Defaults.solve q.store q.defaults with
+  | .error reason => .error reason q
+  | .ok store => checkUses q.constraints {q with store}
 
 end Vive.Surface.Elaboration

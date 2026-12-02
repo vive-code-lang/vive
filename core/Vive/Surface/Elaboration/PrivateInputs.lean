@@ -13,7 +13,7 @@ private structure Snapshot where
   templates : Std.HashMap String NumericTemplate := {}
   types : TypeEnv
   locals : Std.HashMap String Var := {}
-  parents : Array Variable
+  forest : Unification.Forest
   observable : Array Bool
   dependencies : Array (Std.HashSet Nat)
   tags : Std.HashSet String
@@ -25,49 +25,45 @@ private structure Snapshot where
 private abbrev Discover := StateM Snapshot
 
 private def cell (ty : Option Ty := none) : Discover Var := do
-  let n := (← get).parents.size
-  modify fun q => {q with parents := q.parents.push ⟨n,0,ty⟩, observable := q.observable.push false,
+  let n := (← get).forest.nodes.size
+  modify fun q => {q with forest := q.forest.push ty, observable := q.observable.push false,
                           dependencies := q.dependencies.push {}}
   return n
 
-private partial def find (v : Var) : Discover Var := do
-  let p := (← get).parents[v]!.parent
-  if p == v then return v
-  let r ← find p
-  modify fun q => {q with parents := q.parents.modify v ({· with parent := r})}
-  return r
+private def find (v : Var) : Discover Var := modifyGet fun s =>
+  let result := s.forest.find v
+  (result.index,{s with forest := result.forest})
 
 private def observe (v : Var) : Discover (Option Ty) := do
   let r ← find v
   let q ← get
-  if q.parents[r]!.type.isNone && q.observable[r]! then
+  if q.forest.nodes[r]!.type.isNone && q.observable[r]! then
     modify fun q => {q with dependencies := q.dependencies.modify r (·.insert q.current)}
-  return q.parents[r]!.type
+  return q.forest.nodes[r]!.type
 
 private def wake (watch : Std.HashSet Nat) : Discover Unit := do
   for n in watch do
     unless (← get).scheduled[n]! do
       modify fun q => {q with todo := n :: q.todo, scheduled := q.scheduled.set! n true}
 
-private def learn (a b : Var) : Discover Unit := do
-  let i ← find a; let j ← find b
-  if i == j then return
-  let q ← get
-  let x := q.parents[i]!; let y := q.parents[j]!
+private def learn (a b : Var) : Discover Unit := fun q => Id.run do
+  let first := q.forest.find a
+  let second := first.forest.find b
+  let i := first.index
+  let j := second.index
+  let f := second.forest
+  if i == j then return ((), {q with forest := f})
+  let x := f.nodes[i]!; let y := f.nodes[j]!
   -- Ordinary checking reports incompatible uses at their actual source site. This
   -- pass only discovers a previously unknown nominal argument.
-  if x.type.isSome && y.type.isSome then return
+  if x.type.isSome && y.type.isSome then return ((), {q with forest := f})
   if let some ty := x.type <|> y.type then
     let root := if x.type.isSome then j else i
-    modify fun q => {q with parents := q.parents.modify root ({· with type := some ty})}
-    wake q.dependencies[root]!
+    return wake q.dependencies[root]! {q with forest := f.setType root ty}
   else
-    let (p,c) := if x.rank >= y.rank then (i,j) else (j,i)
-    let q ← get
-    let parents := (q.parents.modify c ({· with parent := p})).modify p fun n =>
-      {n with rank := if x.rank == y.rank then n.rank+1 else n.rank}
+    let (forest,p,c) := f.join i j (second.trace.same (.root first.fixed)).fixed second.fixed
     let deps := (q.dependencies.set! p (q.dependencies[c]!.fold (fun s i => s.insert i) q.dependencies[p]!)).set! c {}
-    set {q with parents,dependencies := deps,observable := q.observable.set! p (q.observable[c]! || q.observable[p]!)}
+    return ((), {q with forest,dependencies := deps,observable := q.observable.set! p (q.observable[c]! || q.observable[p]!)})
 
 private def attach (v : Var) (context : Option Var) : Discover Var := do
   if let some w := context then learn v w
@@ -211,7 +207,7 @@ private partial def scan (stmts : Array Stmt) (out : Var) : Discover Unit := do
 
 def privateInputs (decls : Array Decl) : Solve Unit := do
   let q ← get
-  unless q.parents.any (·.type.isNone) do return
+  unless q.store.forest.nodes.any (·.type.isNone) do return
   let mut resourceViews : Std.HashSet Nat := {}
   for d in decls do
     let .function fn := d.value | continue
@@ -229,14 +225,14 @@ def privateInputs (decls : Array Decl) : Solve Unit := do
       let some f := q.signatures[d.name.text]? | continue
       for (name,v,_) in f.params do modify fun st => {st with locals := st.locals.insert name.text v}
       scan body f.result
-  let start : Snapshot := {signatures := q.signatures,templates := q.templates,types := q.env,parents := q.parents,tags := q.tags,
-                           observable := Array.replicate q.parents.size true,dependencies := Array.replicate q.parents.size {},
+  let start : Snapshot := {signatures := q.signatures,templates := q.templates,types := q.env,forest := q.store.forest,tags := q.tags,
+                           observable := Array.replicate q.store.forest.nodes.size true,dependencies := Array.replicate q.store.forest.nodes.size {},
                            todo := List.range decls.size,scheduled := Array.replicate decls.size true}
   let (_,st) := run.run start
-  for (i,n) in q.parents.zipIdx do
+  for (i,n) in q.store.forest.nodes.zipIdx do
     if i.type.isNone then
       let (r,_) := (find n).run st
-      if let some t := st.parents[r]!.type then
+      if let some t := st.forest.nodes[r]!.type then
         let copyable := (Ownership.coreType? q.env t).isNone && !q.env.hasResident t
         if (copyable && (q.env.isRecord t || q.env.isOutcome t || q.env.isScalar t)) ||
             (resourceViews.contains n && Ownership.Signatures.inferredViewResource q.env t) then

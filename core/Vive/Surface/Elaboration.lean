@@ -125,16 +125,6 @@ private def infer (w : Work) : Solve Inferred := do
   let q ← get
   return ⟨w,q.exprs,q.bindings,q.origins,q.stored,q.synthetic,q.calls.toArray,q.task⟩
 
-private def solveDefaults : Solve Unit := do
-  let mut targets : Std.HashMap Nat Ty := {}
-  for (path,site,v,dest) in (← get).defaults do
-    let r ← root v
-    if (← typeOf r).isNone then
-      if let some old := targets[r]? then
-        if old != dest then liftM <| failAt path site "S_INFERENCE" "ambiguous conversion operand contract; add an annotation"
-      targets := targets.insert r dest
-  for (v,t) in targets do specify (Site.atPosition 1 1) v t
-
 private def finish (row : Inferred) : Solve CheckedFunction := do
   let w := row.work
   modify fun q => {q with path := w.path}
@@ -156,10 +146,6 @@ private def finish (row : Inferred) : Solve CheckedFunction := do
   if q.binder?.isSome then modify fun st => {st with needs := folded.needs}
   return {path := w.path,decl := w.decl,params := ps,result := ← known w.decl.name.toSite sig.result,exprs := folded.exprs,bindings,origins := row.origins,
           calls := row.calls,effects := if row.task then #["spawn"] else #[]}
-
-private def solveConstraints : Solve Unit := do
-  solveDefaults
-  for (path,c) in (← get).constraints do checkConstraint path c
 
 /-- A group of fully declared functions shares signatures, but its local inference
     variables and constraints belong to the body that introduces them. -/
