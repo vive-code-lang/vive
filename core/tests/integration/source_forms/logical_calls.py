@@ -111,12 +111,14 @@ fn caller(edit lane:mutbytes, val n) -> x y end
   rhs = pair_sum(n,tick(edit n)?)?
   if n == tick(edit n)?
     lane[n] = tick(edit n)?
+  i = n -% 3
+  lane[i] = move i
   return lhs,rhs,n
 """, [BYTE, c.c_size_t, WORD])
     data = (c.c_uint8 * 5)()
     result = observe(fn, data, len(data), 1)
     assert result == (2, 4, 5), result
-    assert list(data) == [0, 0, 0, 0, 4]
+    assert list(data) == [0, 0, 2, 0, 4]
 
 
 def check_window_expressions(work):

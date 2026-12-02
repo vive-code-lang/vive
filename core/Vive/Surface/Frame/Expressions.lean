@@ -538,6 +538,15 @@ private def snapshot (e : Expr) (src : String) (later : Bool) : Compile String :
 private def hold (e : Expr) (src : String) (later : Bool) : Compile String :=
   Observe.read src (snapshot e src later)
 
+/-- A move into a temporary vacates only its source. Keeping unrelated
+    indices in place preserves the connection between a load and an edit. -/
+private def holdBefore (e : Expr) (src : String) (next : Expr) : Compile String := do
+  if let .unary op item := next then
+    if op.text == "move" then
+      let (_,moved,_) ← transfer op item
+      return ← hold e src ((src.splitOn ".").head? == (moved.splitOn ".").head?)
+  hold e src (mayEdit next)
+
 mutual
   /-- Keep typed carriers when projecting or forwarding an argument. Convert a
       bool at the use that needs its zero-or-one word representation. -/
@@ -555,7 +564,7 @@ mutual
     word e
 
   private partial def pair (lhs rhs : Expr) (dest : Option String := none) : Compile (String × String) := Observe.group do
-    let l ← hold lhs (← intOperand lhs rhs dest) (mayEdit rhs)
+    let l ← holdBefore lhs (← intOperand lhs rhs dest) rhs
     return (l,← intOperand rhs lhs dest)
 
   private partial def operands (args : Array Expr) : Compile (Array String) := Observe.group do
@@ -613,7 +622,7 @@ mutual
         if (comparison? op.text).isSome then return ← materialize e dest
         if op.text == "^" then
           let (x,y) ← Observe.group do
-            let x ← hold lhs (← input lhs (some "bool")) (mayEdit rhs)
+            let x ← holdBefore lhs (← input lhs (some "bool")) rhs
             return (x,← input rhs (some "bool"))
           emit op.toSite ["bool-xor",dest.get!,x,y]
           return dest.get!
@@ -1059,7 +1068,7 @@ def store : Compile Unit := do
     expect "]"; discard <| accept "?"; expect "="
     let rhs ← syntaxP Surface.expression
     let (idx,tmp) ← Observe.group do
-      let idx ← hold index (← word index) (mayEdit rhs)
+      let idx ← holdBefore index (← word index) rhs
       let tmp ← freshSlot elem
       expressionTo tmp rhs
       return (idx,tmp)
@@ -1081,7 +1090,7 @@ def store : Compile Unit := do
   let rhs ← syntaxP Surface.expression
   let (endian,idx,v) ← Observe.group do
     let endian ← endian.mapM fun order => do hold order (← word order) (mayEdit index || mayEdit rhs)
-    let idx ← hold index (← word index) (mayEdit rhs)
+    let idx ← holdBefore index (← word index) rhs
     return (endian,idx,← word rhs)
   expect ";"
   match layout with
