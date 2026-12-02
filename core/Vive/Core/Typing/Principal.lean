@@ -1,145 +1,195 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Propagation
+import Vive.Core.Typing.Monotone
 
-namespace Vive.Core.Typing
+namespace Vive.Core.Typing.Flow
 
-private theorem cells_write (g : Env) (h : (Domain.arrays (Context.slots g)).le a b) (i : Nat) (x : SlotState) :
-    (Domain.arrays (Context.slots g)).le (a.setIfInBounds i x) (b.setIfInBounds i x) := by
-  obtain ⟨len,cmp⟩ := (Domain.arrays_iff _).mp h
-  refine (Domain.arrays_iff _).mpr ⟨by simp [len],?_⟩
-  intro j u v ha hb
-  simp only [Array.getElem?_setIfInBounds,len] at ha hb
-  split at ha
-  · rename_i same
-    simp [same] at ha hb
-    rw [← ha.2,← hb.2]
-    exact (Context.slots g j).refl _
-  · rename_i ne
-    simp [ne] at hb
-    exact cmp _ _ _ ha hb
+abbrev AtPC := Nat → Option Point
 
-private theorem write_all (g : Env) (xs : List (Nat × SlotState)) (h : (Domain.arrays (Context.slots g)).le a b) :
-    let write := fun (f : Frame) v => f.setIfInBounds v.1 v.2
-    (Domain.arrays (Context.slots g)).le (xs.foldl write a) (xs.foldl write b) := by
-  induction xs generalizing a b with
-  | nil => exact h
-  | cons val xs ih => exact ih (cells_write g h val.1 val.2)
+def lookup (table : Table) (pc : Nat) := (table[pc]?).join
 
-private theorem fact_weaker (h : y = none ∨ x = y) :
-    (VacantSuffix.effect y ok op plan).join = none ∨
-    (VacantSuffix.effect x ok op plan).join = (VacantSuffix.effect y ok op plan).join := by
-  rcases h with rfl | rfl
-  · unfold VacantSuffix.effect
-    split
-    · exact .inr rfl
-    · exact .inl rfl
-    · exact .inl rfl
-  · exact .inr rfl
+def Accepts (g : Env) (atPC : AtPC) (pc : Nat) (s : Point) :=
+  Found (atPC pc) (Weaker g s)
 
-private theorem refuses_weaker (h : Context.Below g a b) (can : refuses g pc a op) : refuses g pc b op := by
-  unfold refuses at *
-  split <;> simp_all
-  rcases h.2 with eq | eq <;> simp_all [VacantSuffix.put?]
+def Scoped (g : Env) (p : Point) :=
+  p.frame.size = g.slots.size ∧ ∀ x ∈ p.frame.toList, States.Bounded g.slots.size x
 
-private theorem advance_weaker (h : Context.Below g a b) (fixed : constantWrites g op) :
-    Context.Below g (advance g a op ok) (advance g b op ok) := by
-  refine ⟨?_,fact_weaker h.2⟩
-  simp only [advance,unchanged_retire fixed,result,same_updates fixed (Context.width h)]
-  exact write_all g _ h.1
+def Bounded (g : Env) (code : Array Instr) (atPC : AtPC) :=
+  ∀ pc ∈ List.range code.size, ∀ s ∈ (atPC pc).toList, Scoped g s
 
-private def regular (g : Env) : Instr → Bool
-  | .step op .. => constantWrites g op
-  | _ => true
+instance : Decidable (Bounded g code atPC) := by unfold Bounded Scoped States.Bounded; infer_instance
 
-private theorem weaker (edge : Next g pc a ins k s) (h : Context.Below g a b) (fix : regular g ins) :
-    ∃ t, Next g pc b ins k t ∧ Context.Below g s t := by
-  cases edge with
-  | jump => exact ⟨_,.jump,h⟩
-  | success => exact ⟨_,.success,advance_weaker h fix⟩
-  | refusal can => exact ⟨_,.refusal (refuses_weaker h can),advance_weaker h fix⟩
-  | preflight win => exact ⟨_,.preflight win,h⟩
+/-- Assignments need only satisfy the entry and edge constraints.
+    Parent lists may have any order. Dead sites need no annotation. -/
+structure Solution (g : Env) (code : Array Instr) (atPC : AtPC) : Prop where
+  scope : Bounded g code atPC
+  entry : 0 < code.size → Accepts g atPC 0 ⟨Typing.entry g,none⟩
+  next : ∀ pc s ins, atPC pc = some s → code[pc]? = some ins →
+    ∀ k out, Next g pc s ins k out → k < code.size ∧ Accepts g atPC k out
 
-namespace Flow
+def Finer (g : Env) (code : Array Instr) (a b : AtPC) :=
+  ∀ pc < code.size, ∀ s, a pc = some s → Accepts g b pc s
 
-/-- Outside of returned window retirement and opening a partition, an
-    instruction cannot read origins to decide which frame entries it writes. -/
-def independent (g : Env) (code : Array Instr) := code.all (regular g)
+def Principal (g : Env) (code : Array Instr) (t : Table) : Prop :=
+  Solution g code (lookup t) ∧ ∀ u, Solution g code u → Finer g code (lookup t) u
 
-/-- These constraints on a single table make no reference to derivation
-    rounds, a worklist, or a search order. -/
-def Solution (g : Env) (code : Array Instr) (t : Table) : Prop :=
-  (tables g).le (start g code) t ∧ ClosedInto g code t t
+private theorem indexed {i : Nat} : lookup t i = some s ↔ t[i]? = some (some s) := by
+  unfold lookup
+  cases t[i]? <;> simp
 
-private theorem Solution.includes {n : Notes} (h : Solution g code t) (table : n.frames[g.caller.name]? = some t)
-    (edge : Includes g t (k,out)) : k < code.size ∧ Flows g n k out := by
-  obtain ⟨len,all⟩ := (Domain.arrays_iff _).mp h.1
+private theorem fits (w : Weaker g a b) (scope : Scoped g b) : Scoped g a := by
+  refine ⟨w.1.1,?_⟩
+  intro x hx
+  obtain ⟨i,hi⟩ := List.mem_iff_getElem?.mp hx
+  rw [Array.getElem?_toList] at hi
+  have bound : i < b.frame.size := by rw [w.1.2.1,← w.1.1]; exact (Array.getElem?_eq_some_iff.mp hi).1
+  have cell := w.1.get i
+  simp only [hi,getElem?_pos b.frame i bound,Option.getD_some] at cell
+  exact fun k hk => scope.2 b.frame[i] (by simp) k (States.parents cell hk)
+
+private def canonical (g : Env) (s : Point) :=
+  {s with frame := s.frame.mapIdx fun i x => States.normalize (g.slot i) g.slots.size x}
+
+private theorem to_order (h : Weaker g a b) (scope : Scoped g b) : Context.Below g a (canonical g b) := by
+  refine ⟨(Domain.arrays_iff _).mpr ⟨by simp [canonical,h.1.1,h.1.2.1],?_⟩,h.2.imp_right Eq.symm⟩
+  intro i x y hx hy
+  simp only [canonical,Array.getElem?_mapIdx,Option.map_eq_some'] at hy
+  obtain ⟨u,hu,rfl⟩ := hy
+  have cell := h.1.get i
+  simp only [hx,hu,Option.getD_some] at cell
+  exact States.to_normal cell (scope.2 _ (by simpa using Array.mem_of_getElem? hu))
+
+private theorem from_order (h : Context.Below g a (canonical g b)) (scope : Scoped g b) : Weaker g a b := by
+  have size : (canonical g b).frame.size = g.slots.size := by simp [canonical,scope.1]
+  apply Weaker.trans (Context.fits h size)
+  refine ⟨⟨size,scope.1,?_⟩,.inr rfl⟩
+  intro i mem
+  have bound : i < b.frame.size := by simpa [scope.1] using mem
+  simp only [canonical,Array.getElem?_mapIdx,getElem?_pos b.frame i bound,Option.map_some,Option.getD_some]
+  exact States.from_normal (scope.2 _ (by simp))
+
+private def normalized (g : Env) (code : Array Instr) (atPC : AtPC) : Table :=
+  Array.ofFn fun i : Fin code.size => (atPC i).map (canonical g)
+
+private theorem target (hi : k < code.size) :
+    (normalized g code atPC)[k]? = some ((atPC k).map (canonical g)) := by
+  simp [normalized,hi]
+
+private theorem normalized_iff (scope : Bounded g code atPC) (hi : k < code.size) :
+    Includes g (normalized g code atPC) (k,t) ↔ Accepts g atPC k t := by
+  simp only [Includes,target hi,Option.some.injEq,exists_eq_left']
+  cases hit : atPC k with
+  | none => simp [Accepts,Found,hit,Context.optional]; intro h; contradiction
+  | some s =>
+    have bound := scope k (List.mem_range.mpr hi) s (by simp [hit])
+    simp only [Accepts,Found,hit,Option.some.injEq,exists_eq_left',Option.map_some]
+    exact ⟨fun h => from_order h bound,fun h => to_order h bound⟩
+
+private theorem start_below (s : Solution g code atPC) :
+    (tables g).le (start g code) (normalized g code atPC) := by
+  refine (Domain.arrays_iff _).mpr ⟨by simp [start,normalized],?_⟩
+  intro pc x y hx hy
+  have bound : pc < code.size := by simpa [start] using (Array.getElem?_eq_some_iff.mp hx).1
+  by_cases entryPC : pc = 0
+  · subst pc
+    obtain ⟨v,hv,fit⟩ := (normalized_iff s.scope bound).mpr (s.entry bound)
+    cases Option.some.inj (hv.symm.trans hy)
+    simp [start,bound] at hx
+    rw [← hx]; exact fit
+  have nil : (start g code)[pc]? = some none := by
+    simp [start,Array.getElem?_setIfInBounds,Ne.symm entryPC,bound]
+  cases Option.some.inj (nil.symm.trans hx)
+  rw [target bound] at hy
+  cases h : atPC pc with
+  | none => simp [h] at hy; cases hy; trivial
+  | some v =>
+    simp [h] at hy; cases hy
+    change (canonical g v).frame.size = g.slots.size
+    simp [canonical,(s.scope _ (List.mem_range.mpr bound) v (by simp [h])).1]
+
+private theorem narrower (s : Solution g code atPC) (le : (tables g).le a (normalized g code atPC)) :
+    Finer g code (lookup a) atPC := fun _ bound _ point =>
+  (normalized_iff s.scope bound).mp (at_index le (indexed.mp point))
+
+private theorem bounded_by (h : Finer g code a b) (ok : Bounded g code b) : Bounded g code a := by
+  intro i hi x hx
+  obtain ⟨y,hy,le⟩ := h i (List.mem_range.mp hi) x (by simpa using hx)
+  exact fits le (ok i hi y (by simp [hy]))
+
+/-- A solution bounds every layer, including intermediate arrivals that
+    carry additional projections, fewer loan parents or a vacancy fact. -/
+private theorem solved (s : Solution g code atPC) :
+    ∃ t, Inferred g code t ∧ Finer g code (lookup t) atPC := by
+  obtain ⟨t,path,le⟩ := within (code := code) (start_below s) (by
+    intro a le pc state ins hit fetched k out next
+    have hi := (Array.getElem?_eq_some_iff.mp fetched).1
+    obtain ⟨b,hb,weak⟩ := narrower s le pc hi state (indexed.mpr hit)
+    obtain ⟨v,edge,w⟩ := next.weaker weak
+    obtain ⟨bound,u,hu,final⟩ := s.next pc b ins hb fetched k v edge
+    exact (normalized_iff s.scope bound).mpr ⟨u,hu,w.trans final⟩)
+  exact ⟨t,path,narrower s le⟩
+
+private theorem accept (path : Inferred g code t) (scope : Bounded g code (lookup t))
+    (edge : Includes g t (k,out)) : k < code.size ∧ Accepts g (lookup t) k out := by
   obtain ⟨opt,hit,le⟩ := edge
   cases opt with
   | none => contradiction
-  | some next =>
-    have valid : k < (start g code).size := by rw [len]; exact (Array.getElem?_eq_some_iff.mp hit).1
-    have bound : k < code.size := by simpa [start] using valid
-    have w : next.frame.size = g.slots.size := by
-      have cmp := all k _ _ (getElem?_pos (start g code) k valid) hit
-      by_cases zero : k = 0
-      · subst k
-        simp [start,bound] at cmp
-        exact (Context.width cmp).symm.trans (by simp [entry])
-      have old : (start g code)[k]? = some none := by
-        simp [start,Array.getElem?_setIfInBounds,Ne.symm zero,bound]
-      exact all k _ _ old hit
-    exact ⟨bound,next,by simp [Notes.point,table,hit],Context.fits le w⟩
-
-/-- The solver itself establishes the edge conditions used by the explicit
-    checker, independently of checks for operand legality or exit obligations. -/
-theorem Solution.flows {n : Notes} (h : Solution g code t) (table : n.frames[g.caller.name]? = some t)
-    (nonempty : 0 < code.size) :
-    Flows g n 0 ⟨entry g,none⟩ ∧ ∀ pc s ins, n.point g.caller.name pc = some s → code[pc]? = some ins →
-      ∀ k out, Next g pc s ins k out → k < code.size ∧ Flows g n k out := by
-  constructor
-  · have first : Includes g (start g code) (0,⟨entry g,none⟩) :=
-      ⟨_,by simp [start,nonempty],(Context.optional g).refl _⟩
-    exact (h.includes table (includes_weaken h.1 first)).2
-  intro pc s ins point hit k out edge
-  have exists_ : t[pc]? = some (some s) := by
-    simp [Notes.point,table] at point
-    cases atPC : t[pc]? <;> simp_all
-  exact h.includes table (h.2 pc s ins exists_ hit k out edge)
-
-def Principal (g : Env) (code : Array Instr) (t : Table) : Prop :=
-  Solution g code t ∧ ∀ u, Solution g code u → (tables g).le t u
-
-private theorem monotone (fixed : independent g code) (closed : ClosedInto g code a a)
-    (le : (tables g).le b a) : ClosedInto g code b a := by
-  intro pc s ins point fetch k t next
-  obtain ⟨opt,hit,h⟩ := at_index le point
-  cases opt with
-  | none => contradiction
   | some v =>
-    have ok := Array.all_eq_true'.mp fixed ins (Array.mem_of_getElem? fetch)
-    obtain ⟨x,edge,weak⟩ := weaker next h ok
-    obtain ⟨u,atU,broader⟩ := closed pc v ins hit fetch k x edge
-    exact ⟨u,atU,(Context.optional g).trans (x := some t) (y := some x) weak broader⟩
+    have bound : k < code.size := by
+      have len := ((Domain.arrays_iff _).mp path.closed.1).1
+      simpa [← len,start] using (Array.getElem?_eq_some_iff.mp hit).1
+    have atK := indexed.mpr hit
+    have valid := scope _ (List.mem_range.mpr bound) v (by simp [atK])
+    exact ⟨bound,v,atK,Context.fits le valid.1⟩
 
-private theorem below_solution (fixed : independent g code) (candidate : Solution g code t) :
-    ∃ u, Inferred g code u ∧ (tables g).le u t :=
-  within candidate.1 (fun _ le => monotone fixed candidate.2 le)
+/-- Among all assignments satisfying the independent entry, scope and
+    successor constraints, inference computes the least. -/
+theorem principal (path : Inferred g code t) (scope : Bounded g code (lookup t)) : Principal g code t := by
+  refine ⟨⟨scope,?_,?_⟩,?_⟩
+  · intro nonempty
+    have first : Includes g (start g code) (0,⟨entry g,none⟩) :=
+      ⟨_,by simp [start,nonempty],(Context.optional g).refl _⟩
+    exact (accept path scope (includes_weaken path.closed.1 first)).2
+  · exact fun pc s ins point hit k out edge =>
+      accept path scope (path.closed.2 pc s ins (indexed.mp point) hit k out edge)
+  · intro u ok
+    obtain ⟨_,other,le⟩ := solved ok
+    rwa [← path.unique other] at le
 
-/-- The solver finds the least of *all* closed tables when the writes
-    are independent of incoming origins. -/
-theorem principal_iff (fixed : independent g code) : Inferred g code t ↔ Principal g code t := by
+theorem solution_iff :
+    (∃ t, Inferred g code t ∧ Bounded g code (lookup t)) ↔ ∃ u, Solution g code u := by
   constructor
-  · intro h
-    refine ⟨h.closed,fun u sol => ?_⟩
-    obtain ⟨_,other,le⟩ := below_solution fixed sol
-    rwa [← h.unique other] at le
-  · rintro ⟨sol,least⟩
-    obtain ⟨u,other,le⟩ := below_solution fixed sol
-    rwa [← (tables g).antisymm le (least u other.closed)]
+  · rintro ⟨t,path,scope⟩; exact ⟨lookup t,(principal path scope).1⟩
+  · rintro ⟨u,ok⟩
+    obtain ⟨t,path,le⟩ := solved ok
+    exact ⟨t,path,bounded_by le ok.scope⟩
 
-theorem solution_iff (fixed : independent g code) :
-    (∃ t, Inferred g code t) ↔ ∃ u, Solution g code u :=
-  ⟨fun ⟨t,h⟩ => ⟨t,h.closed⟩,fun ⟨_,h⟩ => (below_solution fixed h).imp fun _ q => q.1⟩
+/-- No table of guessed states or candidate solutions is needed. -/
+instance : Decidable (∃ a, Solution g code a) :=
+  match infer g code with
+  | .failed _ no => isFalse fun has => let ⟨t,path,_⟩ := solution_iff.mpr has; no t path
+  | .found t path =>
+    if ok : Bounded g code (lookup t) then isTrue (solution_iff.mp ⟨t,path,ok⟩)
+    else isFalse fun has => by
+      obtain ⟨u,other,ok'⟩ := solution_iff.mpr has
+      exact ok (other.unique path ▸ ok')
 
-end Flow
-end Vive.Core.Typing
+/-- Explicit annotations can include unreachable addresses and use
+    different parent orderings. Their checked part is always a solution. -/
+theorem explicit (ok : WellTyped p root n) (mem : q ∈ p.procs) (impl : body q) :
+    Solution (env p q.decl n.plan) q.code (n.point q.decl.name) := by
+  have h := (ok.atProc q mem).2
+  rw [if_pos impl] at h
+  refine ⟨?_,fun _ => h.2.1,?_⟩
+  · intro pc bound s hs
+    obtain ⟨_,width,_,_,marks⟩ := (h.2.2 pc (List.mem_range.mp bound) s (by simpa using hs)).1
+    refine ⟨width,?_⟩
+    intro x hx
+    obtain ⟨i,hi⟩ := List.mem_iff_getElem?.mp hx
+    exact width ▸ (marks (x,i) (List.mem_zipIdx_iff_getElem?.mpr hi)).1
+  intro pc s ins hs hit k out edge
+  obtain ⟨_,actual,found,_,_,valid⟩ := h.2.2 pc (Array.getElem?_eq_some_iff.mp hit).1 s hs
+  cases Option.some.inj (found.symm.trans hit)
+  exact valid _ _ edge
+
+end Vive.Core.Typing.Flow

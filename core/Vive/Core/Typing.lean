@@ -46,12 +46,17 @@ theorem certify_iff : (certify p root).isOk ↔ ∃ n, Implicit p root (CallFram
 theorem certified_procedure (ok : certify p root = .ok proof) (member : q ∈ p.procs) (impl : body q) :
     let g := env p q.decl proof.val.plan
     ∃ t, proof.val.frames[q.decl.name]? = some t ∧ Flow.Inferred g q.code t ∧
-      Flow.Solution g q.code t ∧ (Flow.independent g q.code → Flow.Principal g q.code t) := by
+      Flow.Principal g q.code t := by
   have data := checked_sound _ ok
   obtain ⟨_,_,fixed⟩ := data.supplied
   have same : proof.val.plan = CallFrame.infer p := congrArg Notes.plan fixed
   obtain ⟨t,atPC,path⟩ := data.derived.procedure proof.property.procedures member impl
+  have fits := Flow.explicit proof.property member impl
+  have table : proof.val.point q.decl.name = Flow.lookup t := by
+    funext pc
+    simp [Notes.point,atPC,Flow.lookup]
+  rw [table,same] at fits
   rw [same]
-  exact ⟨t,atPC,path,path.closed,fun h => (Flow.principal_iff h).mp path⟩
+  exact ⟨t,atPC,path,Flow.principal path fits.scope⟩
 
 end Vive.Core.Typing

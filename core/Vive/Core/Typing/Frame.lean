@@ -34,35 +34,40 @@ def reader : SlotState → Bool
 
 /-- Substitute expiring local descriptors out of returned window origins.
     Unresolved cycles remain protected and prevent the offending retirement. -/
-private def remaining (f : Frame) (ending : List Nat) : Nat → Nat → List Nat
+def remaining (f : Frame) (ending : List Nat) : Nat → Nat → List Nat
   | 0, i => [i]
   | n+1, i =>
     let parents := (f[i]?.getD .vacant).parents
     if ending.contains i && !parents.isEmpty then parents.flatMap (remaining f ending n) else [i]
 
-private def endingSlots : Op → List Nat
+def endingSlots : Op → List Nat
   | .endLoans ids => ids
   | .drop i => [i]
   | _ => []
 
-private def returnedWindows (g : Env) :=
-  g.caller.args.zipIdx.filterMap fun (s,i) => if s.ty.isWindow && s.origins.isSome then some i else none
+def returnedWindows (g : Env) :=
+  (List.range g.caller.args.length).filter fun i => (g.ty i).isWindow && (g.slot i).origins.isSome
+
+def promote (f : Frame) (ending : List Nat) (i : Nat) : SlotState :=
+  let held := f[i]?.getD .vacant
+  if held.parents.any ending.contains then
+    match (held.parents.flatMap (remaining f ending ending.length)).eraseDups with
+    | [] => held
+    | first :: rest => .fromOrigins first rest
+  else held
 
 def retire (g : Env) (f : Frame) (op : Op) : Frame :=
   let ending := endingSlots op
   if ending.isEmpty then f else
-    (returnedWindows g).foldl (fun next i =>
-      let ps := (f[i]?.getD .vacant).parents
-      if !ps.any ending.contains then next else
-        match (ps.flatMap (remaining f ending ending.length)).eraseDups with
-        | [] => next
-        | first :: rest => next.setIfInBounds i (.fromOrigins first rest)) f
+    (returnedWindows g).foldl (fun next i => next.setIfInBounds i (promote f ending i)) f
+
+def unprojected (s : SlotState) := s matches .borrowed _ none | .alternatives ..
 
 /-- A join can discard an exact projection or add parents. It cannot grant
     a new field projection, revive an owner or erase an affine obligation. -/
 def Weakens (slot : Slot) (a b : SlotState) : Prop :=
-  a = b ∨ (forgettable slot ∧ b = .maybeScalar) ∨
-    (reader a ∧ (b matches .borrowed _ none | .alternatives ..) ∧ ∀ i ∈ a.parents, i ∈ b.parents)
+  a = b ∨ (forgettable slot ∧ b = .maybeScalar ∧ a.parents = []) ∨
+    (reader a ∧ slot.ty.isLoan ∧ unprojected b ∧ a.parents ⊆ b.parents)
 
 instance : Decidable (Weakens slot a b) := by unfold Weakens; infer_instance
 
@@ -171,18 +176,18 @@ private def written (g : Env) (op : Op) (dst : Nat) : SlotState := Id.run do
 
 /-- An unpack takes just its record. Resource and scoped partitions
     continue to retain the original parents after that take. -/
-private def retainedPartition (g : Env) (op : Op) : Option Bool := do
+private def retainedPartition (g : Env) (op : Op) : Option (Nat × Bool) := do
   let .unpack a _ := op | none
   guard (partitioned g op)
   let .named n _ := g.ty a | none
   let r ← g.record n
   guard (r.isResource || r.isScoped)
-  return r.isResource
+  return (a,r.isResource)
 
-private def taken (g : Env) (f : Frame) (op : Op) (i : Nat) : SlotState :=
+private def taken (g : Env) (f : Frame) (op : Op) : SlotState :=
   match retainedPartition g op with
   | none => .vacant
-  | some resource => .partitioned ((List.range f.size).filter (f[i]?.getD .vacant).parents.contains) resource
+  | some (i,resource) => .partitioned ((List.range f.size).filter (f[i]?.getD .vacant).parents.contains) resource
 
 /-- The frame rule copies the incoming state outside explicit writes.
     Primitive refusal has no writes. Calls use both declared exits. -/
@@ -196,38 +201,47 @@ def updates (g : Env) (f : Frame) (op : Op) (ok : Bool) : List (Nat × SlotState
   | _ => if !ok then [] else (operands op).1.filterMap fun (role,i) =>
     match role with
     | .write => some (i,written g op i)
-    | .take => some (i,taken g f op i)
+    | .take => some (i,taken g f op)
     | .clear => some (i,.vacant)
     | _ => none
 
 def result (g : Env) (f : Frame) (op : Op) (ok : Bool) :=
   (updates g f op ok).foldl (fun a (i,v) => a.setIfInBounds i v) f
 
-/-- These operations write states determined by their operands and exits.
-    Retiring a returned window and opening a partition can instead rebind
-    a parent that was present in the incoming context. -/
-def constantWrites (g : Env) (op : Op) : Bool :=
-  ((endingSlots op).isEmpty || (returnedWindows g).isEmpty) &&
-    (retainedPartition g op).isNone
+private theorem partition_nominal (h : retainedPartition g op = some (i,r)) : (g.ty i).isLoan = false := by
+  unfold retainedPartition at h
+  split at h <;> try contradiction
+  rename_i a slots
+  cases t : g.ty a <;> simp [t,Option.bind_eq_some] at h
+  obtain ⟨_,_,_,_,eq,_⟩ := h
+  rw [← eq,t]; rfl
 
-theorem unchanged_retire (h : constantWrites g op) : retire g f op = f := by
-  simp only [constantWrites,Bool.and_eq_true,Bool.or_eq_true] at h
-  rcases h.1 with no | no
-  · simp [retire,no]
-  · simp [retire,List.isEmpty_iff.mp no]
+theorem Fits.get (fit : Fits g a b) (i : Nat) : Weakens (g.slot i) (a[i]?.getD .vacant) (b[i]?.getD .vacant) := by
+  by_cases valid : i < g.slots.size
+  · exact fit.2.2 _ (List.mem_range.mpr valid)
+  left; rw [getElem?_neg a i (by rw [fit.1]; exact valid),getElem?_neg b i (by rw [fit.2.1]; exact valid)]
 
-private theorem same_taken (h : constantWrites g op) (i : Nat) : taken g a op i = taken g b op i := by
-  have k : retainedPartition g op = none := Option.isNone_iff_eq_none.mp ((Bool.and_eq_true_iff.mp h).2)
-  simp [taken,k]
+private theorem taken_eq (fit : Fits g a b) : taken g a op = taken g b op := by
+  unfold taken
+  cases part : retainedPartition g op with
+  | none => rfl
+  | some x =>
+    obtain ⟨i,r⟩ := x
+    have fixed := partition_nominal part
+    have same : (a[i]?.getD .vacant).parents = (b[i]?.getD .vacant).parents := by
+      rcases fit.get i with eq | ⟨_,eq,no⟩ | ⟨_,loan,_⟩
+      · rw [eq]
+      · rw [no,eq]; rfl
+      · exact (Bool.noConfusion (fixed.symm.trans loan))
+    simp only [fit.1,fit.2.1,same]
 
-theorem same_updates (h : constantWrites g op) (w : a.size = b.size) :
-    updates g a op ok = updates g b op ok := by
+theorem Fits.writes (fit : Fits g a b) : updates g a op ok = updates g b op ok := by
   unfold updates
   split
   · rfl
   · rfl
-  · rw [w]
-  · simp only [same_taken (a := a) (b := b) h]
+  · rw [fit.1,fit.2.1]
+  · simp only [taken_eq fit]
 
 /-- Bind each nested position to its own field role, or to the declared
     projection through the wrapper's single parent. -/

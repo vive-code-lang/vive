@@ -112,3 +112,20 @@ private def incompatibleGrants : Bool := Id.run do
     !(Typing.certify {graph with procs := [broken]} "finish").isOk
 
 #guard incompatibleGrants
+
+/-- Explicit weakening cannot make the inferred table agree with an
+    altered mask when every path established a definite value. -/
+private def changedMask : Bool := Id.run do
+  let .ok p := Vive.Compiler.fromSource "proc scratch in v:word ok = err =\n  locals y:word\n  set y 7\n  return ok\nend" | return false
+  let some q := p.findProc? "scratch" | return false
+  let .ok cert := Typing.certify p "scratch" | return false
+  let pc := q.code.size - 1
+  let some states := cert.val.frames["scratch"]? | return false
+  let some old := cert.val.point "scratch" pc | return false
+  let weakened := states.set! pc (some {old with frame := old.frame.set! 1 .maybeScalar})
+  let n := {cert.val with frames := cert.val.frames.insert "scratch" weakened}
+  let altered := {q with occupancy := q.occupancy.modify pc (fun s => s.set 1 false)}
+  let graph := {p with procs := [altered]}
+  return (Typing.check graph "scratch" n).isOk && !(Typing.certify graph "scratch").isOk
+
+#guard changedMask

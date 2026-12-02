@@ -55,11 +55,38 @@ private theorem collect_eq (agree : ∀ i < n, i ∈ ps ↔ i ∈ qs) :
   unfold collect
   rw [eq]
 
-private theorem reader_parent (h : reader s) : ∃ i, i ∈ s.parents := by
+theorem reader_parent (h : reader s) : ∃ i, i ∈ s.parents := by
   cases s with
   | child k _ => exact ⟨k,by simp [SlotState.parents]⟩
   | loan o => cases o <;> simp [SlotState.parents,LoanOrigin.roots]
   | _ => contradiction
+
+theorem unprojected_reader (h : unprojected s) : reader s := by
+  unfold unprojected at h
+  split at h <;> first | rfl | contradiction
+
+theorem parents (h : Weakens slot a b) : a.parents ⊆ b.parents := by
+  rcases h with rfl | ⟨_,_,nil⟩ | ⟨_,_,_,sub⟩
+  · simp
+  · simp [nil]
+  · exact sub
+
+theorem empty (h : Weakens slot a b) : a.parents = [] ↔ b.parents = [] := by
+  rcases h with rfl | ⟨_,rfl,nil⟩ | ⟨r,_,p,_⟩
+  · rfl
+  · exact ⟨fun _ => rfl, fun _ => nil⟩
+  obtain ⟨_,here⟩ := reader_parent r
+  obtain ⟨_,there⟩ := reader_parent (unprojected_reader p)
+  constructor <;> intro e <;> simp_all
+
+theorem compose (h : Weakens slot a b) (k : Weakens slot b c) : Weakens slot a c := by
+  rcases k with rfl | ⟨f,eq,no⟩ | ⟨r,t,p,sub⟩
+  · exact h
+  · exact .inr (.inl ⟨f,eq,(empty h).mpr no⟩)
+  rcases h with rfl | ⟨_,rfl,_⟩ | ⟨s,_,_,sub'⟩
+  · exact .inr (.inr ⟨r,t,p,sub⟩)
+  · contradiction
+  exact .inr (.inr ⟨s,t,p,fun _ hi => sub (sub' hi)⟩)
 
 private theorem reader_collect (h : i ∈ (collect n ps).parents) : reader (collect n ps) := by
   rw [parents_collect] at h
@@ -84,13 +111,14 @@ private theorem plain_bound (p : Plain n s) (h : i ∈ s.parents) : i < n := by
 /-- The principal order refines the explicit rule by choosing one
     representation for a widened parent set. -/
 def Below (slot : Slot) (n : Nat) (a b : SlotState) : Prop :=
-  a = b ∨ (forgettable slot ∧ b = .maybeScalar) ∨ (reader a ∧ Plain n b ∧ a.parents ⊆ b.parents)
+  a = b ∨ (forgettable slot ∧ b = .maybeScalar ∧ a.parents = []) ∨
+    (reader a ∧ slot.ty.isLoan ∧ Plain n b ∧ a.parents ⊆ b.parents)
 
 theorem weakens (h : Below slot n a b) : Weakens slot a b := by
-  rcases h with eq | forget | ⟨read,p,sub⟩
+  rcases h with eq | forget | ⟨read,t,p,sub⟩
   · exact .inl eq
   · exact .inr (.inl forget)
-  refine .inr (.inr ⟨read,?_,sub⟩)
+  refine .inr (.inr ⟨read,t,?_,sub⟩)
   obtain ⟨i,hi⟩ := reader_parent p.1
   rw [p.2,parents_collect] at hi
   rw [p.2]
@@ -100,14 +128,51 @@ theorem weakens (h : Below slot n a b) : Weakens slot a b := by
   | nil => contradiction
   | cons x rest => cases rest <;> rfl
 
+/-- Represent an unordered set of read parents in slot order. This
+    normalization is confined to the comparison with arbitrary solutions. -/
+def normalize (slot : Slot) (n : Nat) (b : SlotState) : SlotState :=
+  if slot.ty.isLoan && unprojected b then collect n b.parents else b
+
+def Bounded (n : Nat) (b : SlotState) := ∀ i ∈ b.parents, i < n
+
+theorem to_normal (h : Weakens slot a b) (valid : Bounded n b) : Below slot n a (normalize slot n b) := by
+  unfold normalize
+  split
+  · rename_i both
+    obtain ⟨loan,read⟩ := Bool.and_eq_true_iff.mp both
+    obtain ⟨i,hi⟩ := reader_parent (unprojected_reader read)
+    have target := plain_collect (mem_collect.mpr ⟨valid i hi,hi⟩)
+    have r : reader a := by
+      rcases h with rfl | ⟨_,rfl,_⟩ | ⟨r,_⟩
+      · exact unprojected_reader read
+      · contradiction
+      · exact r
+    exact .inr (.inr ⟨r,loan,target,fun _ hit =>
+      mem_collect.mpr ⟨valid _ (parents h hit),parents h hit⟩⟩)
+  · rename_i no
+    rcases h with eq | f | ⟨_,r,p,_⟩
+    · exact .inl eq
+    · exact .inr (.inl f)
+    simp [r,p] at no
+
+theorem from_normal (valid : Bounded n b) : Weakens slot (normalize slot n b) b := by
+  unfold normalize
+  split
+  · rename_i both
+    obtain ⟨loan,read⟩ := Bool.and_eq_true_iff.mp both
+    obtain ⟨i,hi⟩ := reader_parent (unprojected_reader read)
+    exact .inr (.inr ⟨reader_collect (mem_collect.mpr ⟨valid i hi,hi⟩),loan,read,
+      fun _ hit => (mem_collect.mp hit).2⟩)
+  · exact .inl rfl
+
 private theorem trans (h : Below slot n a b) (k : Below slot n b c) : Below slot n a c := by
-  rcases k with rfl | forget | ⟨r,p,sub⟩
+  rcases k with rfl | ⟨f,e,no⟩ | ⟨r,t,p,sub⟩
   · exact h
-  · exact .inr (.inl forget)
-  rcases h with rfl | ⟨_,rfl⟩ | ⟨s,_,sub'⟩
-  · exact .inr (.inr ⟨r,p,sub⟩)
+  · exact .inr (.inl ⟨f,e,(empty (weakens h)).mpr no⟩)
+  rcases h with rfl | ⟨_,rfl,_⟩ | ⟨s,_,_,sub'⟩
+  · exact .inr (.inr ⟨r,t,p,sub⟩)
   · contradiction
-  exact .inr (.inr ⟨s,p,fun _ hi => sub (sub' hi)⟩)
+  exact .inr (.inr ⟨s,t,p,fun _ hi => sub (sub' hi)⟩)
 
 def missing (xs ps : List Nat) : Nat :=
   (xs.filter fun i => !ps.contains i).length
@@ -138,7 +203,7 @@ private theorem rank_bound (n : Nat) (a : SlotState) : rank n a ≤ n + 2 := by
   split <;> (try split) <;> omega
 
 private theorem growth (h : Below slot n a b) : a = b ∨ rank n b < rank n a := by
-  rcases h with eq | ⟨_,rfl⟩ | ⟨r,p,sub⟩
+  rcases h with eq | ⟨_,rfl,_⟩ | ⟨r,_,p,sub⟩
   · exact .inl eq
   · by_cases eq : a = .maybeScalar
     · exact .inl eq
@@ -163,47 +228,53 @@ private instance : Decidable (BoundedRead n a) := by unfold BoundedRead; infer_i
 
 private theorem read_target (p : Plain n b) (h : Below slot n a b) :
     BoundedRead n a ∧ a.parents ⊆ b.parents := by
-  rcases h with rfl | ⟨_,rfl⟩ | ⟨read,_,sub⟩
+  rcases h with rfl | ⟨_,rfl,_⟩ | ⟨read,_,_,sub⟩
   · exact ⟨⟨p.1,fun _ hi => plain_bound p hi⟩,fun _ hi => hi⟩
   · have := p.1; contradiction
   exact ⟨⟨read,fun _ hi => plain_bound p (sub hi)⟩,sub⟩
 
 private theorem upper (diff : a ≠ b) (left : Below slot n a u) (right : Below slot n b u) :
-    (forgettable slot ∧ u = .maybeScalar) ∨ Plain n u := by
-  rcases left with eq | forget | ⟨_,p,_⟩
-  · rcases right with eq' | forget | ⟨_,p,_⟩
+    (forgettable slot ∧ u = .maybeScalar ∧ a.parents = [] ∧ b.parents = []) ∨ (slot.ty.isLoan ∧ Plain n u) := by
+  have both (e : u = .maybeScalar) : a.parents = [] ∧ b.parents = [] :=
+    ⟨(empty (weakens left)).mpr (by rw [e]; rfl),(empty (weakens right)).mpr (by rw [e]; rfl)⟩
+  rcases left with eq | ⟨f,k,_⟩ | ⟨_,loan,p,_⟩
+  · rcases right with eq' | ⟨f,k,_⟩ | ⟨_,loan,p,_⟩
     · exact (diff (eq.trans eq'.symm)).elim
-    · exact .inl forget
-    · exact .inr p
-  · exact .inl forget
-  · exact .inr p
+    · exact .inl ⟨f,k,both k⟩
+    · exact .inr ⟨loan,p⟩
+  · exact .inl ⟨f,k,both k⟩
+  · exact .inr ⟨loan,p⟩
 
 private def merge (slot : Slot) (n : Nat) (a b : SlotState) : Merge (Below slot n) a b :=
   if eq : a = b then .ok a (.inl rfl) (.inl eq.symm) (fun _ h _ => h)
-  else if reads : BoundedRead n a ∧ BoundedRead n b then
+  else if reads : (BoundedRead n a ∧ BoundedRead n b) ∧ slot.ty.isLoan then
     let both := collect n (a.parents ++ b.parents)
     have left : a.parents ⊆ both.parents := fun _ hi =>
-      mem_collect.mpr ⟨reads.1.2 _ hi,List.mem_append_left _ hi⟩
+      mem_collect.mpr ⟨reads.1.1.2 _ hi,List.mem_append_left _ hi⟩
     have right : b.parents ⊆ both.parents := fun _ hi =>
-      mem_collect.mpr ⟨reads.2.2 _ hi,List.mem_append_right _ hi⟩
+      mem_collect.mpr ⟨reads.1.2.2 _ hi,List.mem_append_right _ hi⟩
     have p : Plain n both := by
-      obtain ⟨i,hi⟩ := reader_parent reads.1.1
+      obtain ⟨i,hi⟩ := reader_parent reads.1.1.1
       exact plain_collect (left hi)
-    .ok both (.inr (.inr ⟨reads.1.1,p,left⟩)) (.inr (.inr ⟨reads.2.1,p,right⟩)) (by
+    .ok both (.inr (.inr ⟨reads.1.1.1,reads.2,p,left⟩)) (.inr (.inr ⟨reads.1.2.1,reads.2,p,right⟩)) (by
       intro u l r
-      rcases upper eq l r with f | q
-      · exact .inr (.inl f)
-      refine .inr (.inr ⟨p.1,q,fun _ hi => ?_⟩)
+      rcases upper eq l r with ⟨_,_,bad,_⟩ | ⟨loan,q⟩
+      · obtain ⟨_,h⟩ := reader_parent reads.1.1.1
+        simp [bad] at h
+      refine .inr (.inr ⟨p.1,loan,q,fun _ hi => ?_⟩)
       exact (List.mem_append.mp (mem_collect.mp hi).2).elim
         (fun hit => (read_target q l).2 hit) (fun hit => (read_target q r).2 hit))
   else
-    have onlyForget : ∀ u, Below slot n a u → Below slot n b u → forgettable slot ∧ u = .maybeScalar := by
+    have onlyForget : ∀ u, Below slot n a u → Below slot n b u →
+        u = .maybeScalar ∧ forgettable slot ∧ a.parents = [] ∧ b.parents = [] := by
       intro u l r
-      exact (upper eq l r).resolve_right fun p => reads ⟨(read_target p l).1,(read_target p r).1⟩
-    if f : forgettable slot then
-      .ok .maybeScalar (.inr (.inl ⟨f,rfl⟩)) (.inr (.inl ⟨f,rfl⟩))
-        (fun u l r => .inl (onlyForget u l r).2.symm)
-    else .conflict fun u l r => f (onlyForget u l r).1
+      obtain ⟨f,k,rest⟩ := (upper eq l r).resolve_right fun ⟨ty,p⟩ =>
+        reads ⟨⟨(read_target p l).1,(read_target p r).1⟩,ty⟩
+      exact ⟨k,f,rest⟩
+    if f : forgettable slot ∧ a.parents = [] ∧ b.parents = [] then
+      .ok .maybeScalar (.inr (.inl ⟨f.1,rfl,f.2.1⟩)) (.inr (.inl ⟨f.1,rfl,f.2.2⟩))
+        (fun u l r => .inl (onlyForget u l r).1.symm)
+    else .conflict fun u l r => f (onlyForget u l r).2
 
 def domain (slot : Slot) (n : Nat) : Domain SlotState :=
   ⟨Below slot n,fun _ => .inl rfl,trans,rank n,growth,merge slot n⟩

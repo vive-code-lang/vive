@@ -54,7 +54,7 @@ that plan too. Completeness concerns that choice of plan.
 One [derivation round](../Vive/Core/Typing/Propagation.lean) takes the
 least extension of the current table that includes every outgoing
 `Next` edge. Different reads merge their possible parents in slot
-order. A forgettable value can lose definite occupancy. Other
+order. A forgettable value with no parents can lose definite occupancy. Other
 incompatible states have no join. A vacancy fact survives only if
 incoming paths agree. Losing it can enable another refusal edge.
 Every change consumes some of the table’s remaining precision.
@@ -62,15 +62,23 @@ Every change consumes some of the table’s remaining precision.
 worklist run until stable, with no iteration limit. It revisits only
 instructions whose context changed.
 
-`certified_procedure` identifies that fixed point in the actual
-certificate. [`Flow.Solution.flows`](../Vive/Core/Typing/Principal.lean)
-establishes the entry and continuation rules directly from the fixed
-point. When `Flow.independent` holds, the same file proves the result
-is the least of **all** closed tables, and one exists precisely when
-the solver succeeds. Retiring a returned window or opening a resource
-or scoped partition can rebind parents from the incoming frame.
-For those procedures the unconditional result is the unique fixed
-point justified by successive least extensions.
+`certified_procedure` identifies the [principal solution](../Vive/Core/Typing/Principal.lean)
+in the returned certificate. `Flow.Solution` specifies slot bounds,
+entry and successor constraints over any assignment of contexts.
+It allows different parent orderings and incomplete tables at dead
+instructions. `Flow.explicit` shows that every checked annotation
+satisfies these constraints. `Flow.solution_iff` decides whether
+any such solution exists. The inferred one is the most precise.
+[The transfer proof](../Vive/Core/Typing/Monotone.lean) covers every
+operation. It follows intermediate windows through a retiring group of
+descriptors and keeps the exact parents of a partitioned record.
+
+Local operand and exit rules and the recorded masks must also hold
+on the inferred table. This distinction matters if a caller supplies
+a damaged graph. For example, a single assignment to an unused word
+makes it live at the return. Falsifying the return's occupancy bit
+allows an explicit annotation with unknown occupancy. The inferred
+table instead identifies the mismatch with the actual assignment.
 
 [Grant inference](../Vive/Core/Typing/Authority.lean) handles both
 call exits, window preflight, all four worker outcomes and unstarted
