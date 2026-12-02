@@ -91,7 +91,9 @@ def clone (p : Checked) (named : List (ProcInstance Ã— String)) (nameAt : Nat â†
             else if rest.head?.map Prod.snd == some yes then ([raw], none)
             else ([raw, ["jump", blockName yes]], none))
     if let some fresh := extra then locals := locals ++ [fresh]
-    for words in words do body := body.push { line with content := .text words, resolvedCall := none }
+    for words in words do
+      let resolvedCall := if words.head? == some "call" then some [] else none
+      body := body.push {line with content := .text words, resolvedCall}
   return { d with
     name := ownName
     params := []

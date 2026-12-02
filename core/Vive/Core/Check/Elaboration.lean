@@ -50,10 +50,16 @@ private def call (p : Program) (scope : ProcedureScope) (methods : MethodTable) 
     (b : Builder) (line : Line) (pc : Nat) (invocation : Vive.Source.Invocation)
     (matchResults : Std.HashSet String) : Result Builder := do
   let ⟨spec,source,edge⟩ := invocation
-  let (name,spellings) ← nameArg spec
+  -- A concrete target can be a private symbol outside the source grammar.
+  -- Only unresolved source applications need their type arguments parsed.
+  let (name,spelled) ← match line.resolvedCall with
+    | some [] => pure (spec,[])
+    | some ts => pure (spec.takeWhile (· != '<'),ts)
+    | none => do
+      let (name,spellings) ← nameArg spec
+      pure (name,← spellings.mapM (parseTy d.params))
   let callee ← scope.resolve d.origin name
   let tokens ← source.bind name (ValueInputs.bindings d) callee.args.length
-  let spelled ← line.resolvedCall.elim (spellings.mapM (parseTy d.params)) pure
   let mut b := b
   let mut boundNames : Array (Option String) := #[]
   for (token,formal) in tokens.zip callee.args do

@@ -73,6 +73,13 @@ def check():
     assert mixed["proofs"]["workerSafety"]["status"] == "proved"
     assert mixed["proofs"]["isolation"]["firstUnsupported"]["sourceName"] == "read_value"
 
+    # The server's private recursive worker has an internal package name.
+    # Query it as a root, including the generic store clients it dispatches.
+    server = CORE.parent / "examples/durable-kv/service"
+    result = subprocess.check_output([VIVE.with_name("viveLsp"), "--coverage", server, "workers"])
+    workers, = json.loads(result)["exports"]
+    assert workers["proofs"]["typing"]["status"] == "proved", workers["proofs"]["typing"]
+
     library = {row["procedure"]: row for row in query("coverage", "std/owned_deque.vive")["exports"]}
     front = library["deque_front"]
     assert front["proofs"]["referenceFrame"]["status"] == "proved"
