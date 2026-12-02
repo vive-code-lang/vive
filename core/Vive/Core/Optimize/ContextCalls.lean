@@ -56,17 +56,13 @@ private def groups (g : Checked) (root : String) : Std.HashMap String (List Grou
   let mut index : Std.HashMap (String × Arguments) Group := {}
   let mut serial := 0
   for p in g.procs do
-    -- Both dispatch outcomes must keep the same right-hand worker. Its
-    -- ordinary callers can still select their own specialized workers.
-    let arms := (Parallel.gates p).foldlM (m := Option) (init := ({} : Std.HashSet Nat)) fun pcs gate => do
-      let site ← (Parallel.site p gate).toOption
-      return ((pcs.insert site.leftPC).insert site.rightYes).insert site.rightNo
+    let arms := if parallel.contains p.decl.name then Parallel.workerCalls p else {}
     for h : pc in [:p.code.size] do
       let .step (.call name types args _) .. := p.code[pc] | continue
       if name == root then continue
       let some q := byName[name]? | continue
       unless q.decl.isPrivate && q.decl.nativeLeaf.isNone && !q.decl.cold && !parallel.contains name do continue
-      let ordinary := arms.any (!·.contains pc)
+      let ordinary := !arms.contains pc
       let args := if ordinary && types.isEmpty then formals p q pc args else []
       let site := Site.mk p.decl.name pc
       let key := (name,args)

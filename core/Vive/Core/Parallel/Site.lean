@@ -61,4 +61,14 @@ def gates (q : CheckedProc) : List Nat := if !hasGate q then [] else
     | .step .joinStart .. => some pc
     | _ => none
 
+/-- In a checked graph the left call and both of its successors belong to
+    the dispatch. Ordinary call rewrites must leave these sites intact. -/
+def workerCalls (q : CheckedProc) : Std.HashSet Nat := Id.run do
+  let mut calls := {}
+  for ins in q.code do
+    if let .step .joinStart left _ := ins then
+      calls := calls.insert left
+      for right in q.code[left]!.successors do calls := calls.insert right
+  return calls
+
 end Vive.Core.Parallel

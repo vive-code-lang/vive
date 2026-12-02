@@ -151,11 +151,13 @@ def RewriteStage.parse? : String → Option RewriteStage
 private def lowerAccesses (q : CheckedProc) (inputs : InputPlan) (effects : EffectPlan) : CheckedProc := Id.run do
   let some flow := q.graph.flow.get.toOption | return q
   if flow.calls.isEmpty then return q
+  let arms := Thunk.mk fun _ => Parallel.workerCalls q
   let mut code := q.code
   let mut changed := false
   for h : pc in [:q.code.size] do
     let .step (.call name [] args []) yes no := q.code[pc] | continue
     let some r := effects.exactAccess? name | continue
+    if arms.get.contains pc then continue
     let some op := r.apply args | continue
     code := code.set! pc (.step op yes no)
     changed := true

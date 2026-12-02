@@ -76,6 +76,31 @@ end
         assert obs['native']['mutableBytes'] == [prefix + [170]*(n-len(prefix))]
 
 
+def joined_accesses(tmp):
+    source = tmp/'joined.vive'
+    source.write_text("""private proc put in data:mutbytes value:word ok = err =
+  bytes.store data 0 value ?
+  return ok
+end
+
+proc joined_writes in a:mutbytes b:mutbytes c:mutbytes x:word y:word ok = err =
+  parallel put a x | put b y -> joined failed failed failed failed
+joined:
+  call put c x ?
+  return ok
+failed:
+  return err
+end
+""")
+    # The same worker is called concurrently and once after the join.
+    report = json.loads(opt('inspect', source, 'joined_writes', '--through', 'accesses', '--json'))
+    assert report['ssa'].count('byteStore ') == 1
+    for b, status, written in [('00', 'ok', [[41], [73], [41]]), ('', 'err', [[41], [], [0]])]:
+        run = json.loads(opt('probe', source, 'joined_writes', '--', 'hex:00', 'hex:'+b, 'hex:00', '41', '73'))
+        assert run['match'] and run['native']['status'] == status
+        assert run['native']['mutableBytes'] == written
+
+
 def joined_word_guards(source):
     report = json.loads(opt('inspect', source, 'guarded_byte', '--through', 'guards',
                             '--at', ' 17', '--json'))['solver']
@@ -264,6 +289,7 @@ def main():
         joined_word_guards(CORE/'tests/integration/checked_optimizer/accesses.vive')
         partitioned_bounds(tmp)
         window_calls(tmp)
+        joined_accesses(tmp)
         host_probes(tmp)
         native_faults(tmp)
     print('Optimizer stages, linked replay, editable blocks, invalid edges, C comparisons and reduction passed.')
