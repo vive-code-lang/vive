@@ -95,7 +95,10 @@ proc structural_hash in a:word out?:word ok = out err =
   pack p
   ref.local policy p
   ref.local key a
-  call policy_hash policy key out ?
+  call policy_hash policy key out else refused
   drop p
   return ok
+refused:
+  drop p
+  return err
 end
