@@ -1,5 +1,16 @@
 # Specification changes
 
+## Draft 342 / contract 354 - composing checked procedures
+
+- VC-001, VC-003 and VC-012 cover per-procedure word arithmetic, ordered evaluation of call-window coordinates and grouped cleanup. Moving an inherited arithmetic mode with the [editor](../../surface/EDITING.md) pins it in the destination.
+- VC-005 and VC-007 carry the exact parent of a borrowed iterator through authored helpers. Name `@parent` when several views match. The [Reference proof](../../core/bench/resource/README.md) covers ordinary call frames and separately checks the deque read algorithm.
+- VC-008, VC-009, SF-013 and S-TASK-001/002 cover lexical observations, adjacent mutable windows, isolated callbacks, and independently scheduled jobs. Each started job returns its own outcome. The original pair studies remain historical measurements.
+- VC-012 and VC-013 separate public permission from optimizer facts and native trust. [Coverage and call inspection](../../core/design/checked-declarations.md) identify the scope of each check.
+
+Rebuild packages containing shared `view` parameters over finalized resources. In a handwritten Core implementation of such a member, replace the former full owner input with `ref<T>` and reuse that view. Surface caller syntax is unchanged. Package clients can now acquire an anchored resident and lend it to another package's helper.
+
+Rebuild precompiled packages together to carry the inferred isolation and per-argument bank permissions. `shared_with` callbacks that intentionally call native code or synchronize now need an explicit guard. Workers cannot use storage with an implicit native provider. A native total fork that can interact stops on launch failure. Use fallible `parallel` to recover its inputs. These effect summaries add no runtime checks to a permitted worker.
+
 ## Draft 341 / contract 353 - initialized cells and resident field exchange
 
 VC-005 and VC-007 cover shared loans of `cell<T>`, consuming extraction, and direct exchange of a field in exclusive sparse storage. Framed Surface procedures use the same operations and cleanup rules. The scalar frontend, scheduler model and public C object layouts are unchanged. `Box<T>` keeps its source API. Rebuild native package archives together because internal boxed and variant layouts have changed. The [object tests](../../core/tests/integration/objects/README.md) exercise deep destruction, moving out of a box and refusing a map update.
@@ -6266,3 +6277,5 @@ Interface review at `d0ec409937ffc2cfe3e7e001c408c73b30db6770`: Review provider-
 Interface review at `d0ec409937ffc2cfe3e7e001c408c73b30db6770`: Review provider-backed search queries via the Words leaf profile and the private prototype pattern
 
 Interface review at `0301ce5e0b94323555785568e10065b6b0ae7911`: Reviewed cell ownership, sparse field exchange, native layouts and provider-backed search against the typed CPU profiles.
+
+Interface review at `ce6a6cd91304f6c84bbbb3e537874b58e91cf561`: Reviewed typed worker groups, transitive isolation and bank effects, lexical and packaged loans, per-procedure arithmetic, tool permissions and scoped package admission.

@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.341 / contract 353.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `0301ce5e0b94323555785568e10065b6b0ae7911`.
+> **Paired edition 0.1-draft.342 / contract 354.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `ce6a6cd91304f6c84bbbb3e537874b58e91cf561`.
 <!-- edition:end -->
 
 Surface lets a caller describe which values a procedure reads, changes, takes and returns. The frontend resolves the declarations and lowers the body to Core. Core checks the resulting procedure graph before Reference or native execution.
@@ -258,6 +258,8 @@ A literal table can derive row boundaries for a logical caller. For example, `pr
 
 An explicit frame call can forward a contiguous run of same-named places. In `invoke send(header, .., written) ?`, the first and last operands are explicit. The caller supplies each intervening place under the corresponding formal name. Locals and scoped field bindings obey ordinary lexical lookup. `invoke send(..) ?` forwards the entire named frame.
 
+In a logical procedure, the offset and count in a frame call such as `invoke put(packet[16,keys],packet[at,values -% prefix],revision)?` are word expressions. The caller evaluates the coordinates once in source order under its own arithmetic mode. If a later coordinate edits an earlier input, the earlier value is preserved. A checked expression failure uses the caller's current failure continuation. Core checks the resulting windows before entering the callee. A bounds failure takes the call's refusal edge without transferring its arguments. The same rules apply when a visible callee lets the statement omit `invoke`. [Arithmetic and evaluation order](../../core/tests/integration/source_forms/logical_calls.py)
+
 A logical call in an expression can forward any one contiguous run of matching input names. In `next = read(.., width)?`, lookup binds the prefix to the caller's places in the callee's input order. The receiving logical signature supplies each forwarded place's edit or move mode. Explicit operands retain their own modes and evaluation order. The call still publishes its result and refusal payload through the enclosing expression. A standalone call with an explicit edit, move or borrow operand can use this input convention. Standalone `invoke`, `try` and explicit branch continuations forward the whole physical frame, including result places.
 
 In an indented logical procedure, a standalone operation can separate its places by whitespace. For example, `select.eq tag mode 0 cold hot` has the same operands as `select.eq(tag, mode, 0, cold, hot)`. The same rule applies to `invoke send header .. written ?`. A selector or byte window stays attached to its place. An explicit successor stays after the last operand. Parentheses group expression arguments and empty argument lists. Static rows apply this syntax to the authored operands before substituting their values.
@@ -275,6 +277,10 @@ An operation can supply the condition of an `if`, `while` or `until` with `try`.
 A logical match over a named byte view accepts exact quoted byte strings and a final default arm. Matching includes the length and every byte, including embedded zeroes. The first equal arm executes. Empty views match `""`. The view may be mutable. A guard can test several predicates in order, as in `guard start <= end, end <= src.len else short`. The first false predicate takes the named refusal edge. Effects from earlier predicates remain observable. A failure while evaluating a predicate follows its own continuation. Word and byte matches can give several literals the same arm. For example, `2 | 5 | 6 => 1` selects one result for three color-space identifiers, and `"Blob" | "Boolean" => 1` classifies either type name. The subject is evaluated once, the first matching arm runs once, and the default occupies its own arm.
 
 Logical procedures use checked word arithmetic by default. A file can select `arithmetic wrapping` or `arithmetic checked` for subsequent logical procedure bodies. The setting applies to unary minus, addition, subtraction, multiplication and shifts, including compound assignments. Wrapping operations use unsigned 64-bit results modulo 2⁶⁴ and take the shift count modulo 64. The explicit wrapping operator forms retain their meaning in either setting. Division by zero, byte bounds, call outcomes and ownership keep their existing checking rules. An imported procedure follows the setting in its own source file.
+
+A header can pin the body to `[checked]` or `[wrapping]` immediately after its name, type parameters and optional `cold`. For example, `fn next [wrapping] (n:word) -> r:word = n + 1` returns zero for the largest word. The override applies to that procedure, including its lexical closures, and leaves subsequent procedures alone. It has no ABI effect. The [batch editor](../EDITING.md) preserves the resolved mode when moving a procedure between files.
+
+In a logical body `drop(x, y)` and `drop x, y` perform the same ordered disposals. The same rule applies to `clear`. A parenthesized call to a declared procedure of that name retains its usual call meaning.
 
 A frame guard tests a word predicate. `guard i < limit;` takes the procedure’s error exit when the test fails. `guard i < limit else exhausted;` sends failure to a local label. `guard i < limit -> inside, exhausted;` names both successors. In all three forms the operands are evaluated once. Checked assignment publishes its destination after the right-hand side succeeds, including when the destination occurs in the expression.
 
@@ -434,7 +440,7 @@ lexical-call = [ "core", "." ], IDENT, "(", [ role-binding, { ",", role-binding 
 operation-action = IDENT, ":=", INT, ";" | "drop", "(", IDENT, ")", ";"
                  | "exchange", "(", IDENT, ",", INT, ",", IDENT, ")", "else", "{", "}" ;
 arguments = argument, { ",", argument } ;
-argument = [ mode ], IDENT, [ ":", type ] ;
+argument = [ mode ], IDENT, [ ":", type, [ "@", IDENT ] ] ;
 mode = "view" | "edit" | "take" ;
 effects = "!", "{", [ effect, { ",", effect } ], "}" ;
 effect = path | "spawn" | "unsafe" ;
@@ -491,7 +497,8 @@ frame-procedure = "proc", frame-word, [ "cold" ], "(", [ frame-formal, { ",", fr
 frame-formal = [ "val" ], frame-word ;
 frame-directive = frame-word, frame-arguments, ( ";" | "{", { frame-word, frame-arguments, ";" }, "}" ) ;
 frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
-frame-argument = [ "edit" | "move" | "take" | "&" ], frame-word | expression | ".." | "group", frame-arguments ;
+frame-argument = [ "edit" | "move" | "take" | "&" ], frame-word | expression | ".." | "group", frame-arguments
+               | frame-word, "[", expression, ",", expression, "]" ;
 frame-word = frame-part, { frame-part } ;
 frame-part = CORE-NAME | INT | STRING | FLOAT | ":" | "." | "?" | "=" | "@" | "%" | "|" | "-"
            | "->" | "+" | "*" | "/" | ".." | "&"
@@ -503,6 +510,7 @@ frame-statement = logical-statement | frame-local | frame-exit | frame-condition
                 | CORE-NAME, ":=", expression, ";" | frame-operation ;
 frame-guard = "guard", expression-list, [ "else", CORE-NAME | "->", CORE-NAME, ",", CORE-NAME ], ";" ;
 logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ],
+                    [ "[", ( "checked" | "wrapping" ), "]" ],
                     ( logical-signature | logical-frame-states | ":", CORE-NAME ),
                     ( "=", logical-value, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 logical-provider = [ "pub" ], "extern", "c", [ provider-mode ], frame-word,
@@ -521,14 +529,14 @@ expression-list = expression, { ",", expression } ;
 logical-value = expression ;
 logical-field-offset = "edit", CORE-NAME | expression ;
 logical-field-group = CORE-NAME, "(", expression-list, ")" ;
-logical-condition = expression | "try", ( [ "invoke" ], frame-word, frame-arguments | parallel-call ) ;
-logical-line = ( "let", logical-group, { ",", logical-group } | parallel-call, [ frame-successors | "either" ] | [ "invoke" ], frame-word, frame-word, { frame-word }, [ frame-successors ]
+logical-condition = expression | "try", ( [ "invoke" | "isolated" ], frame-word, frame-arguments | parallel-call ) ;
+logical-line = ( "let", logical-group, { ",", logical-group } | parallel-call, [ frame-successors | "either" ] | [ "invoke" | "isolated" ], frame-word, frame-word, { frame-word }, [ frame-successors ]
                  | "expand", CORE-NAME, "(", [ family-constant, { ",", family-constant } ], ")"
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
                  | place, { ",", place }, "=", ( expression-list | logical-value ), [ "or", "return", [ expression-list ] ]
                  | CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, expression
                  | place, binary-op, "=", expression
-                 | [ "invoke" ], frame-word, frame-arguments, [ frame-successors | "either" | "or", "retry" ]
+                 | [ "invoke" | "isolated" ], frame-word, frame-arguments, [ frame-successors | "either" | "or", "retry" ]
                  | "guard", expression-list, [ frame-successors ]
                  | "if", logical-condition, ( "return" | "fail" ), [ expression-list ]
                  | "return", [ expression-list ] | "fail", [ expression-list ]
@@ -549,7 +557,7 @@ frame-local-place = CORE-NAME, [ "?" ], [ ":", frame-word ], [ "=", expression ]
 frame-conditional = "if", logical-condition, frame-block, [ "else", ( frame-block | frame-conditional ) ] ;
 frame-exit = "return", ( "ok" | "err" ), [ "(", [ frame-output, { ",", frame-output } ], ")" ], ";" ;
 frame-output = [ CORE-NAME, "=" ], ( expression | "move", "(", CORE-NAME, ")" ) ;
-frame-operation = [ "invoke" ], frame-word, frame-arguments, [ frame-successors | "either" | "or", "retry" ], ";" ;
+frame-operation = [ "invoke" | "isolated" ], frame-word, frame-arguments, [ frame-successors | "either" | "or", "retry" ], ";" ;
 frame-successors = "?" | "else", CORE-NAME | "->", CORE-NAME, { ",", CORE-NAME } ;
 
 (* S-FRAME-002. Logical places, signatures and exits are shared by both
@@ -1838,9 +1846,13 @@ Registered operations use the same live parent binding and edit the local
 resident; published words are copies. Neither kind of resident handle can be
 copied, stored or returned.
 
-Other parents and existing owners can coexist. The borrowed parent cannot be edited or taken. While a resident is live, a pre-existing duty cannot be transferred and a new marked-ownership or task scope cannot begin. An arm may nest matches and loops. A break or continue ends the loans opened since entry to the target loop. Loans enclosing that loop remain live.
+An authored helper can borrow an anchored iterator along with a `view` of its parent. In `step(view q:d.Deque, edit it:d.Iter@q)`, the iterator belongs to `q`. The parent can appear before or after the iterator. The checker infers the origin when exactly one view parameter has the role's parent type. Otherwise the declaration must name the parent with `@q`. Every call checks the actual binding, even if the caller is another helper or two deques have the same type. An `edit` iterator can advance in place. A `view` iterator cannot be passed for edit. Both remain live on success and refusal. Multiple distinct iterators may share a parent. The resolved origins appear in the source API and contribute to its fingerprint. [Deque helper example](../tests/modules/composition/deque_helpers.vive)
 
-On ordinary arm completion release the resident before the parent adapter. On producer refusal there is no resident to release. A return snapshots and guards its complete copyable result, closes active resident and adapter pairs in reverse order and publishes only that snapshot. Result propagation first closes residents, then applies the marked-owner policies. Unmarked duties cannot be abandoned. A trap unwinds the loans before enclosing cleanup. [Resident calls and nested exits](../tests/modules/composition/resident.vive)
+A package publishes each public iterator's parent resource and the resolved parent of each iterator parameter. A separate `implements` body can rename its parameters. The dependency follows the corresponding positions. A public forwarding declaration inherits the origin. The same rules hold when the issuer and helper are in independently compiled packages. A client can acquire an iterator from a package in a lexical match and lend it to a helper from another package. A public iterator still cannot escape its arm as a value. [Source and archive cases](../../core/tests/integration/packages/mixed_oracle.py)
+
+A live resident prevents editing or taking its parent. Other owners follow the ordinary transfer and branch-join rules. An arm can take an unrelated owner, acquire a marked owner or return an independent owning value. A break or continue ends the loans opened since entry to the target loop. Loans enclosing that loop remain live.
+
+On arm exit, release the resident and any parent reference opened by the arm. A borrowed input or an outer arm keeps its own reference. Producer refusal creates no resident. A return evaluates its result, closes lexical loans in reverse order, then publishes the result. Copyable results are snapshotted and checked before the loans close. Propagation closes lexical loans before applying the marked-owner policies. Traps unwind the loans before settling the owners still live at the failing instruction. Unmarked duties cannot be abandoned. [Nested exits](../tests/modules/composition/resident.vive)
 
 [Earlier loan rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-loan-001)
 
@@ -2458,213 +2470,37 @@ and insertion growth. It does not observe every representable capacity.
 
 A generic launch requires that its selected worker cannot fault or reach a foreign provider without a concurrent-call contract. A declaration query can expose `workerSafe` and the procedure's type arguments, or an opaque `selectedCall` for a private selection. Each concrete instance discharges the duty. An unrelated method implementation cannot disqualify a safe selection. Shared reference and slice elements require `sharedElement`. Core scalars include booleans, octets, words, fixed or refined integers, `f32` and `f64`. Captured places undergo the same checks as explicit worker arguments. A closure environment can move to a worker when each capture is mobile.
 
+In a logical body, write `isolated f(inputs, outputs)?` or `if try isolated f(inputs, outputs)` to require isolation at a call.
+
+An isolated call requires a worker-safe callee with no protocol interaction, choice, external call, native assembly, ambient operation or opaque host storage. Core follows the selected implementations transitively, including recursion. Unsupported native storage includes custom allocators. An open call can publish an `isolated` requirement for a procedure and type tuple. The client that supplies the implementation must discharge it. Packages carry the result for opaque workers. A thread-safe provider can block, so its concurrent-call permission alone cannot discharge isolation.
+
+Byte windows separate access to payload bytes. Repeated uses of one descriptor still share its auxiliary stack of saved words. Every receiving formal and its selected callees must leave that stack untouched. This includes saving, restoring, moving and bulk cleanup. A generic call can leave a `sharedBank` requirement for each shared argument. Core checks the selected implementation at instantiation. A separately compiled worker publishes the argument positions whose stacks may change. A worker can still use its own private stack while sharing a caller's byte descriptor.
+
+`task_group` runs a buffer of mobile jobs implementing `IndependentTask`. Jobs consume their inputs and return typed success or error payloads. The run callback must be isolated. A worker claims a job from the end and publishes its result at that job's original index. A failed job requests cancellation. Cancellation prevents further claims once observed. A claim racing with the request can still run. At return all started jobs have joined. Construction refusal preserves the whole input. Successful construction returns the unstarted prefix in the original buffer and sparse results for the claimed suffix. Thread creation failure can reduce the number of workers.
+
+The callback of `shared_with` must also be isolated. Both ordinary exits release the lock and preserve edits. To synchronize with a host while holding a lock, use an explicit guard. Termination and a global order on explicit locks are outside these checks.
+
 The [task library](../../core/std/sync.md) consumes two jobs on launch and returns their independently typed `TaskResult<Value,Error>` outcomes after join. A worker returning an error requests cooperative cancellation. Its sibling can already have completed. Launch refusal retains both jobs.
 
 In logical bodies write `parallel f(args) | g(args) -> both, leftOnly, rightOnly, neither, unstarted`. A binary continuation, `if try`, `?`, `else` or `either` can group valid exits. Arguments follow physical frame order. Scalar reads and by-value inputs are independently captured. A lexical function can be a worker. The scalar value-function scope in S-TASK-001 retains its own syntax and admission rules.
 
-<a id="s-task-002"></a>
-**S-TASK-002 - Disjoint mutable byte-window tasks.** S-TASK-001's terminal
-one-child, foreground-call and immediate-await structure MAY use one original
-incoming explicit edit Bytes parent through exactly two complementary writable
-windows: the child takes input[split..extent] and the foreground takes
-input[0..split]. A canonical prelude MUST bind `extent:Index := Index(input.len)`
-from that same original parent. These identifiers are schematic; Index denotes
-the selected exact numeric domain. The extent MUST NOT be written or shadowed
-before dispatch. Both split occurrences MUST resolve to the same checked
-original binding and current snapshot, not merely equal names or numeric values.
-This is a bounded capture/worker-footprint exception, not a relaxation of the
-incumbent readonly Bytes/Words path or a general interval solver.
-Extra roots, host/resource captures, nested tasks, stored/escaping descriptors and
-observations, mixed wider borrowing and additional independent spawns remain out.
-
-The parent MUST have exactly one explicit edit Bytes formal; all other parent
-formals are value-mode closed copyables. Each mutable worker/callee has one
-explicit edit Bytes formal plus value-mode closed-copyable inputs and the
-existing copyable result boundary. Bodies do not create windows/descriptors or
-mix readonly and mutable roots. Parent setup may read the original root length
-and otherwise compute closed copyables; the joined tail may access the original
-edit root only after await. Explicit spawn authority, the parent result, source order and independent captures remain required.
-
-Every reachable writable worker operation MUST use only its admitted child
-through the checked Source call graph; a signature alone cannot establish that
-footprint. Mutable workers gain no provider/foreign, owning or other effect
-permission. Copyable captures keep their independent physical snapshots;
-writable descriptors MUST remain distinct checked children.
-
-All selected capture scalar/domain and window geometry checks MUST precede launch.
-The parent stays unavailable for conflicting access until the join. Opened child
-windows MUST end on every joined continuation before Source result publication,
-payload guards, returning parent authority or cleanup. Complete emitted Core MUST
-admit the exact window/call graph; the Surface structural classifier is not a
-native lifetime or aliasing proof. Existing Core disjoint-byte windows and five-
-outcome parallel dispatch suffice without a new Core primitive or native ABI.
-
-Ordinary Source Result Err remains initialized application data, including zero.
-Worker Core trap/refusal follows the existing joined-trap policy; launch refusal
-retains the existing unstarted/no-worker policy. Both workers MUST settle before
-tail observation/propagation. Writes already made by either worker remain visible:
-no rollback or automatic serial retry is introduced. Invalid prelaunch geometry
-must execute no worker. The [dedicated qualification](../../surface/tests/concurrency/disjoint-byte-workers/QUALIFIED.md) distinguishes
-eight independent main histories from a separate native launch-denial treatment;
-only actual saved byte/canary/join observations establish their finite scope.
-Earlier readonly-task and accumulated full pins stay separate. No global purity,
-foreign-alias, general race-freedom, fault-quiescence, performance/size/token or
-native-refinement theorem follows.
-
-The separate [module/post-join study](../../surface/tests/concurrency/disjoint-byte-modules/QUALIFIED.md) records already admitted
-public imported workers, exact public contract domains/private implementation
-visibility and parent read/store after await. It reuses the original eight input
-contexts with separately frozen post-join byte expectations; those are new
-composition observations, not eight new independent inputs. The original
-standalone packet retains its own pins and results. No new compiler permission,
-API schema, Core or ABI contract is introduced by this qualification.
-
 <a id="s-task-001"></a>
-**S-TASK-001 - One joined copyable child.** The development connector admits one
-terminal top-level `scope jobs` containing, in order: a fresh
-`child := (spawn jobs { return child_fn(args...); })?;`, a fresh foreground
-closed Source-call binding, one fresh `background := await child;`, and ordinary scalar
-control flow. After await, scalar bindings/assignment, if, while, count loops,
-break/continue and early returns use the ordinary lexical and loop rules. Every
-function path MUST return; no synthetic final return is required when both arms
-return. Tail bindings and transitive helpers remain closed scalars or the
-scalar-payload outcomes or direct scalar-leaf records described below. The enclosing result MUST have scalar success and
-an exact nominal error domain whose bounds are0..0. No error-type spelling is
-special. Spawn authority follows S-EFFECT-001, including inferred private calls.
+**S-TASK-001 - Scoped, copyable results.** A value function returning Result with copyable success and a singleton-zero launch error can put a scope in a block, a branch or a loop. The scope need not end the function. It starts with one or more bindings of the form `child := (spawn jobs { return worker(args); })?;` naming the enclosing group. A direct call binding immediately after the launches, independent of any await, selects the foreground worker. Without it the caller has no foreground work. The same capture and effect rules apply to every worker and its callees. All worker captures are snapshots or checked loans taken before the first launch. The public spawn capability and the exact nominal result of each worker are checked independently. Dispatch selects the worker specialization established for that call.
 
-Both computations MUST call closed, effect-free Source helpers with
-scalar or bare named known copyable record/outcome inputs, optionally one
-exact incoming `view input:Bytes` or `view input:Words` root, and scalar,
-direct scalar-leaf record or Source-defined copyable outcome outputs. Every
-payload field MUST be a numeric domain, Bool or known Source copyable record
-whose flattened leaves are scalar. This includes copyable Result payloads and named alternatives.
-Records retain exact nominal identity, recursive snapshots and declaration-order
-leaves inside their active alternative. Replacing the original record or local
-outcome after a saved copy MUST NOT alter the saved payload. Owning alternatives
-and Core-backed variant mappings remain excluded. A direct record result MUST be the known Source record schema
-with a nonempty flattened scalar-leaf layout. Nested records retain nominal identity and independent snapshots. Ordinary
-copyable construction, field projection/replacement and destructuring MAY compose
-inside workers and the post-join tail. Mutation of an earlier point/frame MUST NOT
-change a saved snapshot. No owning or Core-backed variant task actual is admitted. In S-TASK-001's original profile, the only view actuals admitted are the
-bare incoming normal readonly Bytes/Words parameters described below.
-S-TASK-002 separately admits exact complementary mutable byte-window captures. Empty variants
-are ordinary values, never launch failure or unavailable worker output. Named
-outcomes retain exact nominal identity, active-tag payload checks and zero padding
-for inactive words. Exhaustive post-join matching uses the ordinary Source rules. Application Ok/Err is an ordinary worker
-value: even Err0 does not mean launch refusal or Core trap. After await, exact
-Outcome locals and exhaustive matching MAY select parent policy. Pure transitive
-helpers may carry these copyable scalar outcomes under their existing contracts.
-Inside these pure worker/helper bodies, existing postfix `?` MAY forward an
-application error only when its nominal error contract exactly matches the
-worker/helper return contract. It returns an ordinary initialized Result; it
-does not become a Core trap or cancel the other computation. After immediate
-await, the parent tail MAY also use existing postfix? on a settled copyable
-Result, requiring the exact enclosing nominal error contract. The shared
-singleton Fault0 contract deliberately permits application and launch errors to
-have identical words; that is an explicit source policy, not an inferred phase
-identity. Both workers MUST join before any tail propagation. A worker trap
-therefore wins over an application error that the tail would otherwise forward.
-Earlier tail guards retain their ordinary evaluation order. The task observation
-MUST NOT be used as a Result. Before launch, ordinary pure setup MAY instead
-propagate an application error whose nominal contract exactly matches the parent
-Result error contract; this completes the parent before any child exists.
-Root public/private functions and imported functions have identical worker
-eligibility. Visibility MAY expose an ordinary Source API but MUST NOT replace
-loaded-body purity checking or grant effects/provider access. Every reachable
-body and declared/required effect remains checked; an API signature alone is
-insufficient. Existing module freshness and canonical nominal identities apply.
-Scalar names/literals and bare named known copyable record/outcome actuals are admitted;
-constructor/field expressions at the capture site remain unsupported. Purity is checked transitively;
-providers, owners, other views, host values, effectful declarations, nested spawning,
-observation storage/escape/repeated await and loops around the scope are excluded.
-Before the terminal scope, ordinary scalar or known copyable record/outcome
-bindings, construction, field replacement/destructuring, assignment, branches and
-loops MAY compute capture values. Exhaustive matching over known copyable Source
-outcomes MAY select those values, including ordinary Err0 as application data.
-Payload bindings remain arm-local; an explicitly assigned outer scalar or record
-retains its normal snapshot semantics. A continuing arm rejoins before the terminal
-scope. Ordinary early return and exact-error Result propagation MAY complete the
-parent during this pure setup. Such a path MUST NOT attempt launch or create an
-observation; an armed host refusal cannot replace its ordinary Ok/Err outcome.
-Public spawn authority remains required for the function, including when selected
-inputs take an early path: effects are capability bounds, not instruction counts.
-A checked setup trap remains a trap, distinct from application or launch Err0.
-Every path which actually launches work still MUST settle it through the selected
-immediate await. This setup MUST remain closed and pure, with
-no owner/host/provider access, other view capability, effectful helper or task
-operation. Its guards execute before launch; a setup trap MUST NOT become launch
-Err0 even when the host is armed to refuse a thread. The final scalar values
-are snapshotted at the existing dispatch boundary. The observation has no copied word representation.
+Each successful launch gives the scope an observation with that child's result type. `await child` consumes the observation and yields the result wherever an ordinary value of that type is expected. The rest of the scope can combine observations in any order, branch, use earlier results and update outer values. On every ordinary path each observation must be consumed exactly once. Continuing branches must leave the same observations. An outer observation cannot be consumed in a repeating loop or on just the optional side of a short circuit. A return, propagation, transfer out of the scope, new task scope or fallthrough out of the scope requires all observations to be consumed. A nested binding shadows the original number or observation by lexical identity. An observation cannot be copied, assigned, captured, passed to a helper or returned. Scope-local names expire at the closing brace. A new scope can reuse the same names.
 
-The normal readonly-byte profile MAY supply one exact incoming `view Bytes`
-root to either worker or share it between both. Every readonly capture must
-name that same formal. Its original binding MUST have readonly Bytes type
-and explicit view access; converting an edit actual to a readonly formal
-MUST NOT grant task authority. Source reader helpers, setup and joined
-tail MAY use explicit-domain length/indexed-byte projections. Typed byte reads
-retain existing bounds/domain guards. Pure transitive calls MUST remain closed
-Source bodies with the same exact access restrictions. No host capture, window task actual, stored/returned descriptor, edit root or
-escaping loan is admitted by this readonly profile. S-TASK-002's separate bounded
-mutable-byte exception does not downgrade an edit root to readonly authority.
-The enclosing synchronous caller MUST keep backing valid and unmodified until
-join; this is the existing host lifetime obligation, not a new race theorem.
+Launches run in source order. The parent starts the foreground only after the last launch succeeds. All started workers join before ordinary continuation statements execute. A failed launch skips work that has not started. If a started worker traps, the parent traps after joining. Otherwise launch refusal returns the represented error zero with canonical inactive padding, including for a wider parent result. A worker's own Result error is an ordinary value. A trap in the continuation can discard unobserved copyable results because every worker has already joined. This behavior provides structured parallelism with a join barrier, without an ABI for escaping handles, readiness polling or independently resuming a continuation.
 
-When a task captures `Words`, each worker MUST capture the same exact
-incoming readonly Words formal once. A one-sided or repeated Words
-capture, a second readonly root, and mixing Bytes and Words are refused
-during Source checking. The workers MAY read explicit-domain word
-length and index projections. Scalar guards retain their normal order; no
-whole-array element-domain guard is inserted before launch. A full-width word
-narrows only when its selected read executes. Task windows, edits, stored views,
-multiple roots and mixed host/resource capabilities remain excluded.
+Capture names and literals are checked against the selected worker's closed, effect-free body. Payloads can be scalars, records and outcomes with scalar leaves. Each capture is an independent snapshot, including the active tag and defined padding. An application error is a value, even if its representation equals the launch error. Postfix `?` forwards an error only with the exact enclosing error type. Source-level trapping guards inside a worker use the joined trap path. A trap before dispatch starts no worker. Each public caller that can launch needs spawn authority even if an early return skips the launch.
 
-Words lowering MUST create two distinct readonly child spans in an outer checked
-frame, call a dispatcher taking those spans as separate incoming formals, and
-settle the child loans after the joined call. It MUST NOT duplicate a bare span
-slot or admit direct local-span parallel captures. Both helpers retain incoming
-views on both ordinary exits. An internal five-way status preserves both-success,
-left-only, right-only, neither and unstarted outcomes. Only both-success exposes
-worker result cells as Source values; normalized unavailable words are never
-interpreted as results. Unstarted returns represented Launch0; worker or frame
-refusal propagates the enclosing trap. Frame failure restores the common word
-shape before that trap. Host
-backing MUST remain valid and unmodified until join. No new Core operation,
-span-mobility exception, public task ABI or native theorem is implied.
+A shared view must come from one original readonly Bytes or Words formal. A worker can reuse an incoming Bytes value. Words lowering creates a separate checked span per worker. Reading a word checks its selected element's domain at the point of use. The host retains the backing until join. This profile excludes provider calls, escaping observations, arbitrary borrowed roots, owning results and nested launches inside a worker. Use typed procedures for jobs or results with mandatory resources.
 
-Source capture checking is child-first; each scalar argument occurrence becomes a
-fresh physical Core slot, even for repeated names/literals. Every named record or outcome
-capture similarly receives a distinct complete flattened snapshot before dispatch,
-even when both computations name the same binding. Outcomes include their tag,
-active payload and canonical inactive padding under existing Source schemas.
-Source-known Result and named sum inputs may carry the already admitted scalar
-and scalar-leaf record payloads; Core-backed or owning variants remain excluded.
-Workers may replace their local outcomes or update local record copies under
-ordinary value rules; earlier saved copies, the other arm's input and the parent's
-original values MUST remain independent. Exact nominal identity, legal layouts and the selected worker purity checks apply.
-The readonly Bytes
-argument instead forwards the same incoming typed immutable descriptor without a
-word copy. Existing Core admission permits this particular overlapping read;
-it does not waive scalar snapshot or exclusive-custody rules. Both call modes emit
-real worker procedures with initially vacant result words. A scalar result has
-one cell; an outcome has a tag and its bounded payload cells. A scalar Result occupies two cells. A named outcome needs one tag and the maximum payload width.
-Each normal worker
-exit initializes its complete result, and Core refusal leaves every result cell
-vacant. Direct records have only their declaration-order flattened leaf cells, without
-a synthetic tag. Different worker result widths retain their separate complete cell lists. Core dispatch runs
-the right child on a pthread and foreground work in the caller. All ordinary
-worker outcomes join before selection. Both-success binds the exact foreground/
-background results; either guard refusal propagates the enclosing trap after
-restoring the common word frame across every result cell. Worker application
-Err remains an initialized result selected only on the both-success Core edge;
-it neither traps nor skips the other worker. A prelaunch parent-input trap starts
-no worker.
+<a id="s-task-002"></a>
+**S-TASK-002 - Disjoint mutable byte-window tasks.** In a mutable scope, the workers in launch order followed by the optional foreground partition one incoming edit Bytes root into adjacent windows, in increasing or decreasing address order. The first window by address starts at zero, every adjacent end and start name the same checked binding, and the last ends at the unchanged canonical extent. Window guards run before any launch. Empty windows are allowed. On later launch refusal, writes by workers already started remain visible. Full parent access resumes after the physical join. [Three typed results](../tests/concurrency/scopes/source.vive) · [Mutable windows](../tests/concurrency/scopes/partition.vive) · [Launch and join tests](../tests/component/test_scoped_tasks.py)
 
-Launch refusal leaves captures intact and returns represented Err0 immediately,
-before foreground execution. It MUST NOT run the child serially or pretend a job
-started. The public native failure/pointer-sentinel/value-root rules remain
-unchanged. Native join/cancellation-disable failures remain fail-stop host
-boundaries, not modeled recoverable Source errors. Two independently fallible
-Source spawns need two launch gates and are not part of this slice.
+Each mutable worker has one `edit Bytes` input and may write only through that window. A canonical binding such as `end := Index(data.len)` must refer to the original parent. A changed or shadowed extent earns no partition. An ordinary edit parameter passed to a readonly formal does not acquire sharing authority. Read and write footprints are checked through all loaded callees before issuing Core splits.
+
+**Earlier pair fixtures.** The [two-window study](../tests/concurrency/disjoint-byte-workers/QUALIFIED.md) and [module study](../tests/concurrency/disjoint-byte-modules/QUALIFIED.md) retain their original inputs and separate observations.
 
 The unchanged [eight-case packet](../tests/concurrency/scalar-pair/README.md) and
 separate [ordered holdout](../tests/concurrency/scalar-pair/ORDERED.md) have passed
@@ -2682,6 +2518,8 @@ The separate [Result-worker qualification](../tests/concurrency/result-workers/Q
 passes its eight original application-error/trap histories through both call modes
 and native interfaces. Its native refusal remains separate from Reference; the
 prior full2773 regression predates this extension.
+
+**Candidate extension for stored observations.** The following collection and tuple rules are a design proposal.
 
 `scope group { ... }` owns every child created by `spawn group { ... }`. The body determines capture requirements from known uses and callable contracts. Capture inference cannot invent shared mutation or transfer a non-mobile value. Spawn returns `Result[Observation[T], SpawnError]`: success registers the job with its scope and transfers the declared captures; refusal registers no job and retains the captures with the caller. A failed spawn cannot lose custody. A successful observation refers to the job; the scope retains responsibility for the actual work.
 
@@ -4806,7 +4644,7 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 | [VC-005](../../core/spec/SPEC.md#vc-005) - Loans refer to actual backing | Call windows, projected places and anchored loans | Borrowing follows the actual storage. Mutable access requires separation. | checked procedures |
 | [VC-006](../../core/spec/SPEC.md#vc-006) - Liveness is not validity | Typed places and host projections | Live storage can still hold an invalidated host view. Host preservation promises are trusted. | checked procedures |
 | [VC-007](../../core/spec/SPEC.md#vc-007) - Values compose their duties | Generic records, variants, arrays and containers | Fields determine storage, copying, disposal and mobility permissions. An initialized cell owns its resident. Sparse field exchange preserves occupancy. | checked procedures |
-| [VC-008](../../core/spec/SPEC.md#vc-008) - Scopes own child work | Joined workers and typed task results | Launch refusal retains the inputs. Every started worker rejoins with a checked outcome. | checked procedures |
+| [VC-008](../../core/spec/SPEC.md#vc-008) - Scopes own child work | Scoped observations, partitioned workers and independent task groups | Each launch accounts for both workers or retains their inputs. Isolated callbacks exclude interaction. Started work rejoins before the continuation. | checked procedures |
 | [VC-009](../../core/spec/SPEC.md#vc-009) - Cancellation is a protocol | Cooperative cancellation and shared owners | A request does not imply completion. The C11 and pthread provider is trusted. | selected native adapters |
 | [VC-010](../../core/spec/SPEC.md#vc-010) - Protocol safety and progress are distinct | Channels and synchronization | Ownership and endpoint protocols do not guarantee scheduling progress or freedom from deadlock. | checked procedures |
 | [VC-011](../../core/spec/SPEC.md#vc-011) - Libraries declare the protocol once | Provider and resource contracts | Nominal operations belong to their declaring module. Protocol grants remain explicit. | checked procedures |
@@ -4849,6 +4687,11 @@ The [release checks](../../docs/spec/CPU.md#release-checks) run these clients. T
 | [native-projects](../../core/tests/integration/packages/check.py) | [VC-012](#vc-012), [VC-013](#vc-013), [VC-015](#vc-015), [VC-016](#vc-016), [VC-017](#vc-017), [VC-019](#vc-019) |
 | [editor](../../core/tests/integration/tooling/project_lsp.py) | [VC-012](#vc-012), [VC-018](#vc-018), [VC-019](#vc-019) |
 | [native-debug](../../core/tests/integration/tooling/package_debug.py) | [VC-013](#vc-013), [VC-016](#vc-016), [VC-018](#vc-018) |
+| [resident-helpers](../tests/component/test_anchored_iterator_gates.py) | [VC-003](#vc-003), [VC-005](#vc-005), [VC-007](#vc-007), [VC-012](#vc-012) |
+| [scoped-groups](../tests/component/test_scoped_tasks.py) | [VC-003](#vc-003), [VC-005](#vc-005), [VC-008](#vc-008), [VC-009](#vc-009) |
+| [edit-groups](../../core/tests/integration/tooling/edits.py) | [VC-001](#vc-001), [VC-003](#vc-003), [VC-012](#vc-012) |
+| [proof-coverage](../../core/tests/integration/tooling/inspection.py) | [VC-004](#vc-004), [VC-005](#vc-005), [VC-008](#vc-008), [VC-012](#vc-012) |
+| [package-interop](../../core/tests/integration/packages/mixed_oracle.py) | [VC-003](#vc-003), [VC-005](#vc-005), [VC-012](#vc-012) |
 <!-- compatibility:end -->
 
 ## Resource coverage appendix
@@ -4902,8 +4745,8 @@ The following map preserves all 42 entries of the [feature ledger](../FEATURES.m
 | SF-009 - Applied, refused and unknown results carry different responsibility | [VC-003](#vc-003) | [core-model-and-subset-tests](../FEATURES.md) |
 | SF-010 - Numeric domains and arithmetic policy separate from representation | [VC-001](#vc-001) | [numeric-prototype](../FEATURES.md) |
 | SF-011 - Scoped child authority and disjoint editable captures | [VC-005](#vc-005), [VC-008](#vc-008) | [core-model-and-subset-tests](../FEATURES.md) |
-| SF-012 - Scope owns jobs; observations can live in ordinary scoped collections | [VC-008](#vc-008) | [recovered-ancestry](../FEATURES.md) |
-| SF-013 - Linear task results require explicit join or recovery | [VC-008](#vc-008) | [core-model-and-recovered-design](../FEATURES.md) |
+| SF-012 - Scope owns jobs; observations can live in ordinary scoped collections | [VC-008](#vc-008) | [lexical-groups-and-recovered-design](../FEATURES.md) |
+| SF-013 - Linear task results require explicit join or recovery | [VC-008](#vc-008) | [typed-jobs-and-core-model](../FEATURES.md) |
 | SF-014 - Cancellation request, acknowledgement and target quiescence are distinct | [VC-009](#vc-009) | [separate-model-proofs](../FEATURES.md) |
 | SF-015 - Publication needs matching release/acquire and valid generations | [VC-010](#vc-010) | [core-and-separate-model-proofs](../FEATURES.md) |
 | SF-016 - Actual backing identity differs from pointer or close-token identity | [VC-005](#vc-005) | [recovered-design-and-model-evidence](../FEATURES.md) |

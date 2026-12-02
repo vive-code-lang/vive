@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "0301ce5e0b94323555785568e10065b6b0ae7911",
+  "reviewed_commit": "ce6a6cd91304f6c84bbbb3e537874b58e91cf561",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -3839,7 +3839,91 @@
     },
     {
       "path": "core/tests/integration/objects/storage.vive"
+    },
+    {
+      "path": "core/Vive/Compiler/Coverage.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Inspect.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Opt/Replay.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Package/LoopBodies.lean"
+    },
+    {
+      "path": "core/Vive/Core/Check/BankEffects.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/DequeRead.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/FrameOccupancy/Composition.lean"
+    },
+    {
+      "path": "core/Vive/Editor/Edits.lean"
+    },
+    {
+      "path": "core/Vive/Editor/Inspect.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Authoring/Sites.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Concurrency/Dispatch.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Concurrency/Scope.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Ownership/RefusalEvidence.lean"
+    },
+    {
+      "path": "core/std/tests/sync/check.py"
+    },
+    {
+      "path": "core/std/tests/sync/fallback.vive"
+    },
+    {
+      "path": "core/std/tests/sync/main.c"
+    },
+    {
+      "path": "core/std/tests/sync/tasks.vive"
+    },
+    {
+      "path": "core/tests/integration/optimizer_tools.py"
+    },
+    {
+      "path": "core/tests/integration/packages/edit_plans.py"
+    },
+    {
+      "path": "core/tests/integration/packages/mixed_oracle.py"
+    },
+    {
+      "path": "core/tests/integration/packages/scoped_imports.py"
+    },
+    {
+      "path": "core/tests/integration/tooling/edits.py"
+    },
+    {
+      "path": "core/tests/integration/tooling/inspection.py"
+    },
+    {
+      "path": "core/tests/integration/tooling/lsp.py"
+    },
+    {
+      "path": "core/tests/integration/tooling/project_lsp.py"
+    },
+    {
+      "path": "core/tests/run.py"
+    },
+    {
+      "path": "core/tools/packages/dependencies.py"
+    },
+    {
+      "path": "core/tools/packages/planning.py"
     }
   ],
-  "review_reason": "Reviewed cell ownership, sparse field exchange, native layouts and provider-backed search against the typed CPU profiles."
+  "review_reason": "Reviewed typed worker groups, transitive isolation and bank effects, lexical and packaged loans, per-procedure arithmetic, tool permissions and scoped package admission."
 }

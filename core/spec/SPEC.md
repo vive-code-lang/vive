@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.341 / contract 353.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `0301ce5e0b94323555785568e10065b6b0ae7911`.
+> **Paired edition 0.1-draft.342 / contract 354.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `ce6a6cd91304f6c84bbbb3e537874b58e91cf561`.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -103,7 +103,7 @@ procedure = [ "private" ], "proc", NAME, [ "cold" ], "in", signature-list,
 line = [ NAME, ":" ], [ instruction ], NL ;
 instruction = primitive, [ edges ]
             | "jump", NAME | "branch", NAME, NAME | "return", ( "ok" | "err" )
-            | "call", NAME, [ "with", cut ], [ edges ] | "tail", NAME
+            | ( "call" | "call.isolated" ), NAME, [ "with", cut ], [ edges ] | "tail", NAME
             | "fork", NAME, NAME, "with", cut, [ edges ]
             | "dispatch", NAME, "in", NAME, { NAME }, "with", cut,
               "->", NAME, NAME, [ NAME ]
@@ -423,6 +423,8 @@ Core provides read-only word spans. `span.open view source start count` opens a 
 `bytes` and `mutbytes` borrow external storage for a synchronous call. Both support `bytes.len`, checked `bytes.load` and packed `bytes.read`; only `mutbytes` supports `bytes.store` and packed `bytes.write`. These are live parameters on both returns, cannot be moved/rebound/dropped, and cannot occur in stored fields, container element types or generic type arguments. Either view can fill a `bytes` parameter. A `mutbytes` actual is reborrowed through a read-only descriptor for that call, without copying the backing bytes. If several parameters receive the same whole view, all must be `bytes`. A mutable whole view may also share its parent with the literal empty window described below. Success and ordinary refusal restore the caller's original access. A fault has no caller continuation, and prior host-buffer writes can remain visible. This call admission does not introduce general subtyping, escaping views or a new host ABI. The typed C entry's separate interval admission is specified in VC-013.
 
 A typed call may narrow a byte-view actual with `view[offset,count]`, as in `call decode input[pos,n] output[0,n] written else refused`. Bounds are live word registers or unsigned 64-bit literals, read from the caller before any actual is transferred. Each window requires `offset <= parent.len` and `count <= parent.len - offset`. Every window is checked before the callee runs; a failure follows the ordinary refusal edge with the original arguments and no callee effects. An empty window at the end is valid, including on an empty null-backed parent. The callee sees only the window and may narrow it again; either normal return restores the caller's complete parent descriptor while retaining completed writes.
+
+A Surface logical caller can compute both window coordinates as expressions. It evaluates them before the Core call and supplies the resulting literals or word slots. Direct bounds can retain the same slot across adjacent windows, preserving Core's evidence for disjoint access.
 
 Multiple read-only byte formals may share one parent. If either formal writes, the caller can pass the whole parent and `view[offset,0]` in either argument order. The offset may equal the parent length. A larger offset refuses before the callee runs. A count held in a word does not supply this evidence even when its value is zero. The `empty_whole` procedure exercises both argument orders. [Core example](../bench/byte-windows/native.vive)
 
@@ -1077,105 +1079,23 @@ The heap stores residents in a dense buffer and ends read loans before swaps or 
 
 A generic launch requires that its selected worker cannot fault or reach a foreign provider without a concurrent-call contract. A declaration query can expose `workerSafe` and the procedure's type arguments, or an opaque `selectedCall` for a private selection. Each concrete instance discharges the duty. An unrelated method implementation cannot disqualify a safe selection. Shared reference and slice elements require `sharedElement`. Core scalars include booleans, octets, words, fixed or refined integers, `f32` and `f64`. Captured places undergo the same checks as explicit worker arguments. A closure environment can move to a worker when each capture is mobile.
 
+Write `call.isolated f actuals -> success refusal` to require isolation. Native total `fork` can use a serial fallback only when both workers are isolated. Otherwise a failed launch terminates before either worker starts. Fallible `parallel` always has a separate unstarted continuation.
+
+An isolated call requires a worker-safe callee with no protocol interaction, choice, external call, native assembly, ambient operation or opaque host storage. Core follows the selected implementations transitively, including recursion. Unsupported native storage includes custom allocators. An open call can publish an `isolated` requirement for a procedure and type tuple. The client that supplies the implementation must discharge it. Packages carry the result for opaque workers. A thread-safe provider can block, so its concurrent-call permission alone cannot discharge isolation.
+
+Byte windows separate access to payload bytes. Repeated uses of one descriptor still share its auxiliary stack of saved words. Every receiving formal and its selected callees must leave that stack untouched. This includes saving, restoring, moving and bulk cleanup. A generic call can leave a `sharedBank` requirement for each shared argument. Core checks the selected implementation at instantiation. A separately compiled worker publishes the argument positions whose stacks may change. A worker can still use its own private stack while sharing a caller's byte descriptor.
+
+`task_group` runs a buffer of mobile jobs implementing `IndependentTask`. Jobs consume their inputs and return typed success or error payloads. The run callback must be isolated. A worker claims a job from the end and publishes its result at that job's original index. A failed job requests cancellation. Cancellation prevents further claims once observed. A claim racing with the request can still run. At return all started jobs have joined. Construction refusal preserves the whole input. Successful construction returns the unstarted prefix in the original buffer and sparse results for the claimed suffix. Thread creation failure can reduce the number of workers.
+
+The callback of `shared_with` must also be isolated. Both ordinary exits release the lock and preserve edits. To synchronize with a host while holding a lock, use an explicit guard. Termination and a global order on explicit locks are outside these checks.
+
 The [task library](../std/sync.md) consumes two jobs on launch and returns their independently typed `TaskResult<Value,Error>` outcomes after join. A worker returning an error requests cooperative cancellation. Its sibling can already have completed. Launch refusal retains both jobs.
 
-Surface S-EFFECT-001 adds explicit spawn authority to Source API metadata and
-call checking. Source export bounds survive import/link visibility
-normalization; a generated private worker or helper does not erase its original
-public Source effect contract. This correction changes no Core certificate or
-physical ABI. This is not a Core concurrent-call certificate, host grant,
-physical ABI change. S-TASK-001 separately describes its bounded Source connector. Ordinary Core admission remains
-required before generated workers may dispatch. Core operations and native
-runtime are unchanged by the authority-only Source slice.
+Surface [S-TASK-001](../../surface/spec/SPEC.md#s-task-001) checks lexical groups under the function's public spawn authority. [S-TASK-002](../../surface/spec/SPEC.md#s-task-002) checks mutable byte partitions. Imported functions retain their authority and result contracts. Application errors are ordinary tagged data. They remain distinct from a worker trap or refusal to launch.
 
-Surface [S-TASK-002](../../surface/spec/SPEC.md#s-task-002) uses the existing
-checked disjoint mutable-byte-window and parallel-dispatch target for one incoming
-edit Bytes parent, child-right/foreground-left complementary windows and the
-incumbent immediate-await protocol. A checked unchanged/unshadowed canonical
-extent binding converts that same parent's length; both cuts use one split
-binding/current snapshot. Parent and worker extras remain value-copyable, each
-mutable worker has one explicit edit Bytes root, and no body window/extra-root
-mixing is admitted. Parent setup reads only root length alongside copyable work;
-the tail may access the original root after await. Exact binding origins, prelaunch geometry/domain checks,
-distinct capture places, worker write footprints and all-joined-outcome window
-settlement are Surface obligations; complete generated Core remains authoritative.
-The readonly task connector and its earlier evidence stay unchanged.
+Surface composes ordinary binary parallel calls. At each gate the right arm runs the next child. The left arm launches the remaining children, then runs the optional foreground. An inner helper publishes a status and copies of the joined result words. The outer gate preserves a nested launch refusal unless a started arm traps. Only complete success exposes worker results to the continuation. The status and result cells are vacant again at loop re-entry. Readonly spans use two checked loans at each split. Mutable windows split the remaining prefix or suffix between the child and the next dispatcher. The existing five-way gate, worker safety, custody and window separation rules apply at every level. When a left worker cannot refuse, lifetime elaboration preserves the two distinct right-worker entry points required by the binary dispatch.
 
-Existing five-way dispatch distinguishes both-worker success, joined worker
-trap/refusal and unstarted launch refusal. Source Result Err remains application
-data. Earlier worker writes persist; no rollback, early parent reuse or implicit
-serial retry is added. Child windows must end before parent authority, selected
-results or payload guards are exposed. The [finite cohort](../../surface/tests/concurrency/disjoint-byte-workers/QUALIFIED.md)
-keeps eight main histories and separate native launch denial distinct; final bytes
-alone do not prove join/event timing. No Core language/checker/IR, native worker
-runtime or ABI change, broader capture/resource/escaping/nested-task permission,
-performance or native-refinement theorem is introduced.
-
-The separate [module/post-join study](../../surface/tests/concurrency/disjoint-byte-modules/QUALIFIED.md) records already admitted
-public imported workers, exact public contract domains/private implementation
-visibility and parent read/store after await. It reuses the original eight input
-contexts with separately frozen post-join byte expectations; those are new
-composition observations, not eight new independent inputs. The original
-standalone packet retains its own pins and results. No new compiler permission,
-API schema, Core or ABI contract is introduced by this qualification.
-
-Surface S-TASK-001 now emits one ordinary checked dispatch with distinct scalar
-captures and two real private worker procedures. A worker result is vacant on
-entry and ordinary refusal. Both-success exposes its precise result cells;
-other joined outcomes propagate the Source trap, while unstarted reconstructs
-represented Source Err0. No new Core instruction, calling convention, checker
-rule or runtime implementation is introduced. The frontend must preserve all
-five edges and cannot reuse ordinary readonly aliases across the parallel site.
-After both workers join, Surface may use its ordinary scalar branches and loops
-with early returns. This emits existing Core control flow without another launch
-gate; no observation, owner or provider authority is added. Optional pure scalar
-setup before that terminal scope emits ordinary instructions before dispatch.
-A setup trap cannot reach pthread_create or be converted into represented launch
-Err0. Known Source record payloads may also occupy ordinary outcome result words,
-with flattened active leaves and existing inactive padding. Logical alternative
-arity remains distinct from word width; Result record payloads and named sums
-may require different complete output lists at one dispatch. Existing Source
-snapshots, guards and exhaustive matches determine the values; Core occupancy
-still covers every word on all joined exits. No owning/Core-backed representation
-or compound task input is admitted by this extension.
-Direct known scalar-leaf Source records also use ordinary vacant word outputs,
-flattened in declaration order without a tag. Existing Source snapshots and field
-updates emit ordinary word copies; all result cells retain the same joined
-occupancy and cleanup obligations. This does not admit owning records, borrowed
-record fields or compound task captures and changes no Core operation or ABI.
-Source-defined named outcomes with scalar payloads use existing ordinary word
-outputs for tag plus bounded payload, including zero inactive padding. Their
-Source constructors and exhaustive matches select active field contracts; Core-
-backed variants remain excluded from this Surface connector. Every output cell
-is live on ordinary success and absent on Core refusal. No new Core type, opcode,
-calling convention or source lock is introduced. Scalar-payload Result workers
-use two ordinary vacant word outputs
-(tag and payload), with both live on Core success and both absent on Core refusal.
-Application Err0 is a successful Core computation carrying a Source value,
-distinct from unstarted launch Err0. Joined trap cleanup covers all cells; mixed
-scalar/Result workers retain their individual widths.
-Source worker eligibility is independent of exported visibility: root-public
-and imported helpers still require their actual closed pure bodies. Generated
-Core worker procedures remain private and use the same checked signatures and
-capture/result slots; no public ABI or Core admission rule changes.
-Once both worker results are available, Source may forward a settled Result
-error through ordinary copies/returns under its exact error contract. Dispatch
-and join still precede that tail. A declared common Fault0 may deliberately
-produce the same Source error words after application refusal or failed launch,
-while the actual launch/join phases differ. No result words permit skipping a
-join or converting a joined trap into an application error.
-[Finite joined-tail evidence](../../surface/tests/concurrency/joined-propagation/QUALIFIED.json)
-keeps identical error words separate from observed native phase vectors.
-
-Pure Source helper propagation uses existing ordinary calls and Result-word
-copies. Forwarding an application error returns Core success with both words
-initialized; no extra launch gate, Core operation or native runtime is added. Core operations, native
-runtime and occupancy rules are unchanged.
-[Finite Result-worker qualification](../../surface/tests/concurrency/result-workers/QUALIFIED.json)
-observes the Source tag/payload and actual launch/join boundaries separately.
-
-Fixed Source/Reference/native qualification at9467424a4 passes; see
-[the finite Source replay](../../surface/tests/concurrency/scalar-pair/QUALIFIED.json). This does not grant general observation handles or a native theorem.
+The earlier finite fixtures cover [one child](../../surface/tests/concurrency/scalar-pair/QUALIFIED.json), [typed results](../../surface/tests/concurrency/result-workers/QUALIFIED.json), [joined propagation](../../surface/tests/concurrency/joined-propagation/QUALIFIED.json), [two writable windows](../../surface/tests/concurrency/disjoint-byte-workers/QUALIFIED.md) and [post-join reads](../../surface/tests/concurrency/disjoint-byte-modules/QUALIFIED.md). The [group tests](../../surface/tests/component/test_scoped_tasks.py) exercise multi-child dispatch separately.
 
 A worker can reach a scoped provider with the combined `threadsafe nounwind noescape` contract. Without `threadsafe` the restriction on concurrent use applies transitively. See [VC-013](#vc-013) for separate descriptor transfers.
 
@@ -1191,45 +1111,13 @@ At dispatch, a mobile value’s full custody belongs to its worker. Words, float
 
 A worker may borrow a live view parameter of the enclosing procedure until both workers join. This includes `span`, `bytes`, `mutbytes`, and a shared `ref<T>` or `slice<T>` when `T` is a Core scalar. For an incoming immutable `bytes` formal, a worker call may repeat the same name within one arm or across both arms. Each read gets its own logical capture of that incoming descriptor. An owned value or a writable `mutbytes` capture still needs an exclusive slot. [Shared read example](examples/worker-shared-bytes.vive) · [Rejected shared write](examples/worker-shared-write.vive) A word span is read-only. Two readers may overlap, including two word spans over one owner. Every mutable byte range must be disjoint from the other arm’s accesses. The host entry checks word spans in bytes when comparing their extents. The enclosing frame keeps the backing alive until the join. An ordinary call can check byte windows before dispatch or lend a mutable input to a read-only byte formal. It can also lend overlapping views of a local vector to a helper whose inputs remain live through the join. The checker keeps the backing borrowed and excludes direct local captures and typed views of resources. [Joined byte and word views](../bench/concurrency/joined-bytes/fill.vive) · [A vector slice and a reference to the same element](../bench/concurrency/joined-scalar-views/vector.vive)
 
-The bounded Surface S-TASK-001 connector forwards one exact incoming readonly
-Bytes formal to either worker or both. Multiple readonly capture occurrences
-must name that formal; it cannot be combined with a Words root. The connector
-keeps separate scalar capture places and retains the descriptor on both
-ordinary exits until join. Each named known copyable record/outcome task
-capture gets a separate word snapshot per occurrence, retaining exact
-Source schema and tag/payload
-checking before ordinary
-Core worker admission. Workers use private by-value copies; this introduces
-no public compound task ABI. Surface rejects an original edit binding even when an ordinary call could downgrade it
-to a readonly formal. This uses existing Core immutable-byte dispatch and entry
-transport; no Core implementation, ABI, source-review lock or native theorem is
-changed. [Surface rule](../../surface/spec/SPEC.md#s-task-001).
-Pure Source pre-scope exhaustive matching uses existing checked branches and
-word assignments before dispatch. Arm-local payloads do not gain capture lifetime;
-only ordinary outer values survive the match. Setup traps precede launch. This
-adds no Core operation, ABI, source lock or effect/purity exception.
-Ordinary pure Source setup may also complete through a checked return or exact-
-error Result propagation before reaching parallel. Those paths create no child;
-continuing paths retain the normal joined graph. Public spawn authority remains
-a whole-function bound rather than a promise that every execution launches.
-Existing Core branches, calls, exit contexts and entry guards are unchanged.
-
-The Words extension admits one capture of the exact incoming Words formal
-in each worker. It opens two distinct readonly child spans in an outer
-frame and passes them by ordinary call into a separate parallel dispatcher.
-The dispatcher captures distinct incoming span formals; original local-span
-mobility and duplicate-actual rules remain unchanged. Its private normalized
-status preserves all five outcomes; Source may read result values only for
-both-success. Both child loans settle before the Source continuation. This uses
-existing span.open/call/drop/parallel and word operations, without a Core source
-or ABI change. [Independent Core bridge](../../surface/tests/concurrency/word-frames/STATUS.md)
-| [Original Source Words gate](../../surface/tests/concurrency/word-captures/README.md)
-| [Later exact-root replay](../../surface/tests/concurrency/readonly-byte-workers/STATUS.md#readonly-root-admission-replay-2026-11-24).
-
+Each copyable capture gets an independent snapshot of its active value. A Surface task can share the same incoming readonly Bytes with its peers. For a Words input, Core opens a loan for each reader and retires the loans after the join. An ordinary edit binding cannot gain shared task authority by being passed as a readonly formal. The host must keep shared backing valid and unmodified during execution. [Word frame evidence](../../surface/tests/concurrency/word-frames/STATUS.md) · [Word captures](../../surface/tests/concurrency/word-captures/README.md) · [Exact-root checks](../../surface/tests/concurrency/readonly-byte-workers/STATUS.md#readonly-root-admission-replay-2026-11-24)
 
 A generic worker helper can borrow incoming `ref<T>` and `slice<T>` parameters. Core infers that `T` must be a shared scalar element and propagates that requirement through ordinary calls, including mutually recursive calls. Every required shared-element binding that reaches the join must use a Core scalar. The join adds a scalar requirement only for an element parameter it uses. Moving an owned value and borrowing a view impose separate requirements. A mobile resource can move without qualifying as a shared scalar element. In the vector example, `T:key` supplies value equality. The join supplies the scalar requirement.
 
 The same worklist propagates worker and other generic requirements. Lean proves that a successful result contains exactly the facts reachable from its seeds. It also proves that a finite closed set of successful transfers suffices for the worklist to finish. Each call substitutes actual types and checks the resulting predicate. A concrete shared element must be a Core scalar. [Worklist proofs](../Vive/Analysis/Reachable.lean) · [Requirement closure](../Vive/Core/Requirements/Closure.lean) · [Generic vector readers](../bench/concurrency/joined-scalar-views/vector.vive)
+
+For a resolved call graph, `Checked.callPolicy_closed` proves that each permitted procedure passes the local policy and each of its callees remains permitted. The proof takes the checked call sites and local effect rules as given. It can rely on a linked worker's declared effect summary. It does not establish termination, fairness or native race freedom.
 
 A worker may take either ordinary exit. A worker that can reach a fault or a foreign leaf lacking the concurrent-call contract is rejected. The reference machine can follow each worker in order or select the untouched launch-refusal edge with its dispatch policy. Native emission starts the right worker on a pthread, runs the left in the caller, joins the child and then selects the continuation. There is no author-visible job handle that can outlive this operation. [Worker outcomes and nested dispatch](../bench/concurrency/owned-channel/Reference.lean)
 
@@ -1331,6 +1219,8 @@ In the capacity-one Lean model, erasing ghost phase tags commutes with each queu
 
 <a id="vc-012"></a>
 ### VC-012 - Public contracts are closed
+
+[Inspect a call](../design/checked-declarations.md#inspect-a-call) to see live places, loan origins, granted effects, and the admission decision for a proposed line. `./dev coverage` reports a separate result for each proof with its hypotheses or the first unsupported instruction. The ordinary Reference frame certificate covers occupancy and the origin of references across calls. The [deque read theorem](../bench/resource/README.md) also establishes the exact element selected by a passed lookup shape. Neither certificate establishes the behavior of optimized native code.
 
 Header inference unfolds local and imported aliases with the same substitution rules as final type checking. A generic result can therefore name a public alias such as `Index<T>` for a map of records. Inference preserves the underlying nominal identities and origins. The caller of a lookup can release a temporary text query while the returned field still borrows the collection.
 
@@ -1741,6 +1631,10 @@ own backing allocation. A successful step borrows a resident from that
 same `deq`. The Source adapter copies the word and closes the element borrow
 before publishing a result. The lexical cursor closes separately at arm
 exit. The owning iterators do not use this borrowed carrier.
+
+An authored Surface helper taking an iterator receives the same `ref<Deque<word>>` view and `DequeIter<word>@view` place as the provider operation. Both inputs are live on both exits. A helper can forward the pair or open another iterator on that view. The Core call checker verifies the named origin. The caller that opened the reference releases it after the last lexical resident closes. No new Core operation or native host ABI is needed.
+
+In a shared package signature, a Surface `view` of a finalized resource uses a retained `ref<T>`. A published iterator acquisition has a fresh anchored output on success and no live output on refusal. The caller recovers the declared singleton refusal value. Both the producer and the consuming worker use the same parent reference. Core checks the named origin after substituting the implementation's local slot names. Archived interfaces preserve these dependencies even when the implementation bodies are omitted.
 
 The [owning word-deque facade](../../surface/spec/SPEC.md#owning-word-deque-traversal)
 uses `DequeDrain<word>` and `DequeIntoIter<word>`, not the anchored position.
@@ -2837,7 +2731,7 @@ A version match checks editorial alignment, not compiler refinement. The source-
 | [VC-005](../../surface/spec/SPEC.md#vc-005) - Loans refer to actual backing | Call windows, projected places and anchored loans | Borrowing follows the actual storage. Mutable access requires separation. | checked procedures |
 | [VC-006](../../surface/spec/SPEC.md#vc-006) - Liveness is not validity | Typed places and host projections | Live storage can still hold an invalidated host view. Host preservation promises are trusted. | checked procedures |
 | [VC-007](../../surface/spec/SPEC.md#vc-007) - Values compose their duties | Generic records, variants, arrays and containers | Fields determine storage, copying, disposal and mobility permissions. An initialized cell owns its resident. Sparse field exchange preserves occupancy. | checked procedures |
-| [VC-008](../../surface/spec/SPEC.md#vc-008) - Scopes own child work | Joined workers and typed task results | Launch refusal retains the inputs. Every started worker rejoins with a checked outcome. | checked procedures |
+| [VC-008](../../surface/spec/SPEC.md#vc-008) - Scopes own child work | Scoped observations, partitioned workers and independent task groups | Each launch accounts for both workers or retains their inputs. Isolated callbacks exclude interaction. Started work rejoins before the continuation. | checked procedures |
 | [VC-009](../../surface/spec/SPEC.md#vc-009) - Cancellation is a protocol | Cooperative cancellation and shared owners | A request does not imply completion. The C11 and pthread provider is trusted. | selected native adapters |
 | [VC-010](../../surface/spec/SPEC.md#vc-010) - Protocol safety and progress are distinct | Channels and synchronization | Ownership and endpoint protocols do not guarantee scheduling progress or freedom from deadlock. | checked procedures |
 | [VC-011](../../surface/spec/SPEC.md#vc-011) - Libraries declare the protocol once | Provider and resource contracts | Nominal operations belong to their declaring module. Protocol grants remain explicit. | checked procedures |
@@ -2880,6 +2774,11 @@ The [release checks](../../docs/spec/CPU.md#release-checks) run these clients. T
 | [native-projects](../tests/integration/packages/check.py) | [VC-012](#vc-012), [VC-013](#vc-013), [VC-015](#vc-015), [VC-016](#vc-016), [VC-017](#vc-017), [VC-019](#vc-019) |
 | [editor](../tests/integration/tooling/project_lsp.py) | [VC-012](#vc-012), [VC-018](#vc-018), [VC-019](#vc-019) |
 | [native-debug](../tests/integration/tooling/package_debug.py) | [VC-013](#vc-013), [VC-016](#vc-016), [VC-018](#vc-018) |
+| [resident-helpers](../../surface/tests/component/test_anchored_iterator_gates.py) | [VC-003](#vc-003), [VC-005](#vc-005), [VC-007](#vc-007), [VC-012](#vc-012) |
+| [scoped-groups](../../surface/tests/component/test_scoped_tasks.py) | [VC-003](#vc-003), [VC-005](#vc-005), [VC-008](#vc-008), [VC-009](#vc-009) |
+| [edit-groups](../tests/integration/tooling/edits.py) | [VC-001](#vc-001), [VC-003](#vc-003), [VC-012](#vc-012) |
+| [proof-coverage](../tests/integration/tooling/inspection.py) | [VC-004](#vc-004), [VC-005](#vc-005), [VC-008](#vc-008), [VC-012](#vc-012) |
+| [package-interop](../tests/integration/packages/mixed_oracle.py) | [VC-003](#vc-003), [VC-005](#vc-005), [VC-012](#vc-012) |
 <!-- compatibility:end -->
 
 ## Running the reference tools
@@ -2914,7 +2813,7 @@ The [source lock](../../docs/spec/sources.lock.json) records paths reviewed at
 one Git revision. It does not establish behavioral conformance.
 
 <!-- sources:start -->
-The recorded review uses the [frozen Core tree at `0301ce5e0b94323555785568e10065b6b0ae7911`](https://github.com/vive-code-lang/vive/tree/0301ce5e0b94323555785568e10065b6b0ae7911/core).
+The recorded review uses the [frozen Core tree at `ce6a6cd91304f6c84bbbb3e537874b58e91cf561`](https://github.com/vive-code-lang/vive/tree/ce6a6cd91304f6c84bbbb3e537874b58e91cf561/core).
 Local links below open files from this checkout, which may have changed since that review.
 
 | Path in the review record |
@@ -4198,6 +4097,34 @@ Local links below open files from this checkout, which may have changed since th
 | [vive](../../vive) |
 | [surface/tests/stdlib/search-provider/application.vive](../../surface/tests/stdlib/search-provider/application.vive) |
 | [core/tests/integration/objects/storage.vive](../tests/integration/objects/storage.vive) |
+| [core/Vive/Compiler/Coverage.lean](../Vive/Compiler/Coverage.lean) |
+| [core/Vive/Compiler/Inspect.lean](../Vive/Compiler/Inspect.lean) |
+| [core/Vive/Compiler/Opt/Replay.lean](../Vive/Compiler/Opt/Replay.lean) |
+| [core/Vive/Compiler/Package/LoopBodies.lean](../Vive/Compiler/Package/LoopBodies.lean) |
+| [core/Vive/Core/Check/BankEffects.lean](../Vive/Core/Check/BankEffects.lean) |
+| [core/Vive/Core/Reference/DequeRead.lean](../Vive/Core/Reference/DequeRead.lean) |
+| [core/Vive/Core/Reference/FrameOccupancy/Composition.lean](../Vive/Core/Reference/FrameOccupancy/Composition.lean) |
+| [core/Vive/Editor/Edits.lean](../Vive/Editor/Edits.lean) |
+| [core/Vive/Editor/Inspect.lean](../Vive/Editor/Inspect.lean) |
+| [core/Vive/Surface/Authoring/Sites.lean](../Vive/Surface/Authoring/Sites.lean) |
+| [core/Vive/Surface/Concurrency/Dispatch.lean](../Vive/Surface/Concurrency/Dispatch.lean) |
+| [core/Vive/Surface/Concurrency/Scope.lean](../Vive/Surface/Concurrency/Scope.lean) |
+| [core/Vive/Surface/Ownership/RefusalEvidence.lean](../Vive/Surface/Ownership/RefusalEvidence.lean) |
+| [core/std/tests/sync/check.py](../std/tests/sync/check.py) |
+| [core/std/tests/sync/fallback.vive](../std/tests/sync/fallback.vive) |
+| [core/std/tests/sync/main.c](../std/tests/sync/main.c) |
+| [core/std/tests/sync/tasks.vive](../std/tests/sync/tasks.vive) |
+| [core/tests/integration/optimizer_tools.py](../tests/integration/optimizer_tools.py) |
+| [core/tests/integration/packages/edit_plans.py](../tests/integration/packages/edit_plans.py) |
+| [core/tests/integration/packages/mixed_oracle.py](../tests/integration/packages/mixed_oracle.py) |
+| [core/tests/integration/packages/scoped_imports.py](../tests/integration/packages/scoped_imports.py) |
+| [core/tests/integration/tooling/edits.py](../tests/integration/tooling/edits.py) |
+| [core/tests/integration/tooling/inspection.py](../tests/integration/tooling/inspection.py) |
+| [core/tests/integration/tooling/lsp.py](../tests/integration/tooling/lsp.py) |
+| [core/tests/integration/tooling/project_lsp.py](../tests/integration/tooling/project_lsp.py) |
+| [core/tests/run.py](../tests/run.py) |
+| [core/tools/packages/dependencies.py](../tools/packages/dependencies.py) |
+| [core/tools/packages/planning.py](../tools/packages/planning.py) |
 <!-- sources:end -->
 
 ## Qualification notes

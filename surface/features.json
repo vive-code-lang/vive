@@ -8,8 +8,8 @@
     "initial_recovery_commit": "c5b161fcefa3ffee790d3c4041dd4a1d158bbad9",
     "initial_recovery_sha256": "52544b259dfe62303b2d66cb3d8d052e7af73c0da4d80fb4448b58be7cff43dc"
   },
-  "audit_scope": "Source/record review and Surface planning only; no new proof, native or agent study runs.",
-  "surface_implementation_status": "not-started",
+  "audit_scope": "The original recovery is a design inventory. Individual rows link implemented subsets and their evidence. See the paired specifications for current admission rules.",
+  "surface_implementation_status": "partial-checked-core-profiles",
   "features": [
     {
       "id": "SF-001",
@@ -295,8 +295,8 @@
       "feature": "Scope owns jobs; observations can live in ordinary scoped collections",
       "source_kind": "recovered",
       "source_section": "concurrency-and-cleanup",
-      "evidence_status": "recovered-ancestry",
-      "surface_status": "planned",
+      "evidence_status": "lexical-groups-and-recovered-design",
+      "surface_status": "partial-lexical-observations",
       "milestones": [
         "S1",
         "S5"
@@ -306,18 +306,19 @@
         "REQ-009"
       ],
       "evidence": [
-        "docs/vive/20-vive-2-design.md"
+        "docs/vive/20-vive-2-design.md",
+        "surface/tests/component/test_scoped_tasks.py"
       ],
       "acceptance": "Allow helper-created observations without dangling stack jobs; dropping an observation preserves scope responsibility.",
-      "limits": "Reported earlier compiler implementation was not rebuilt/imported; general observation collections are not exposed by current Core source."
+      "limits": "Lexical observations are single-use and cannot escape into collections. Every child joins before the continuation."
     },
     {
       "id": "SF-013",
       "feature": "Linear task results require explicit join or recovery",
       "source_kind": "recovered",
       "source_section": "concurrency-and-cleanup",
-      "evidence_status": "core-model-and-recovered-design",
-      "surface_status": "planned",
+      "evidence_status": "typed-jobs-and-core-model",
+      "surface_status": "partial-typed-jobs",
       "milestones": [
         "S1",
         "S5"
@@ -329,10 +330,12 @@
       ],
       "evidence": [
         "core/Vive/TaskProtocol.lean",
-        "core/Vive/Callback.lean"
+        "core/Vive/Callback.lean",
+        "core/std/tasks.vive",
+        "core/std/tests/sync/check.py"
       ],
       "acceptance": "Account for completed-but-unobserved results on cancellation and scope exit.",
-      "limits": "Different recovered lineage admission rules cannot be combined without a complete terminal policy."
+      "limits": "Typed procedures account for both outcomes and unstarted jobs. Value scopes admit copyable outcomes only."
     },
     {
       "id": "SF-014",

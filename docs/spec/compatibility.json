@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.341",
+  "edition": "0.1-draft.342",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 353,
-  "core_reviewed_commit": "0301ce5e0b94323555785568e10065b6b0ae7911",
+  "contract_revision": 354,
+  "core_reviewed_commit": "ce6a6cd91304f6c84bbbb3e537874b58e91cf561",
   "surface_implementation": "value-and-typed-procedures",
   "automatic_surface_lowering": "checked-core-profiles",
   "contracts": [
@@ -2206,8 +2206,8 @@
     {
       "id": "VC-008",
       "title": "Scopes own child work",
-      "surface_status": "Joined workers and typed task results",
-      "core_status": "Launch refusal retains the inputs. Every started worker rejoins with a checked outcome.",
+      "surface_status": "Scoped observations, partitioned workers and independent task groups",
+      "core_status": "Each launch accounts for both workers or retains their inputs. Isolated callbacks exclude interaction. Started work rejoins before the continuation.",
       "connector_status": "checked procedures",
       "profiles": [
         "system",
@@ -2233,7 +2233,7 @@
         "postjoin_tests": "surface/tests/component/test_scalar_task_control.py",
         "scalar_prelude_cases": "surface/tests/concurrency/scalar-prelude/CASES.json",
         "prelude_tests": "surface/tests/component/test_scalar_task_prelude.py",
-        "limits": "One child+foreground; copyable scalar/record/outcome values, optionally one exact incoming Bytes or Words root. Pure setup/workers, no owner/Core-variant/provider/edit/window/stored-view rights or wider spawning; pure exhaustive matching and ordinary setup completion admitted; every launched path must settle.",
+        "limits": "One or more launches, an optional foreground and a join barrier before the lexical continuation. Each child observation is consumed once. Workers return copyable scalars, records or outcomes. S-TASK-002 covers mutable partitions. Explicit owning jobs use typed procedures.",
         "result_worker_cases": "surface/tests/concurrency/result-workers/CASES.json",
         "result_worker_tests": "surface/tests/component/test_scalar_task_results.py",
         "worker_propagation_cases": "surface/tests/concurrency/result-propagation/CASES.json",
@@ -2252,7 +2252,7 @@
         "record_outcome_tests": "surface/tests/component/test_record_outcome_workers.py",
         "readonly_byte_cases": "surface/tests/concurrency/readonly-byte-workers/CASES.json",
         "readonly_byte_tests": "surface/tests/component/test_readonly_byte_workers.py",
-        "readonly_byte_scope": "One exact incoming readonly Bytes formal may be captured by either worker or both. Distinct roots and mixed Bytes/Words refuse at check time. No edit downgrade, windows, stored views, host or provider authority.",
+        "readonly_byte_scope": "One exact readonly Bytes formal may be captured by multiple workers. An edit root cannot acquire this permission.",
         "readonly_byte_runtime": "Finite gate fbaa8e022:16Reference/36native/all52commands0; backing/canaries unchanged, actual phase/transport records. Eight manual contexts; no general race/native proof.",
         "readonly_byte_qualification": "surface/tests/concurrency/readonly-byte-workers/QUALIFIED.json",
         "readonly_root_replay": "surface/tests/concurrency/readonly-byte-workers/STATUS.md",
@@ -2268,18 +2268,19 @@
         "outcome_capture_qualification": "surface/tests/concurrency/outcome-captures/QUALIFIED.json",
         "word_capture_cases": "surface/tests/concurrency/word-captures/CASES.json",
         "word_capture_tests": "surface/tests/component/test_word_task_captures.py",
-        "word_capture_scope": "The same exact readonly Words formal is captured once by each worker. The two private checked frames supply distinct incoming span views and preserve five-way outcomes; no one-sided capture, local-span mobility or duplicate-slot waiver.",
+        "word_capture_scope": "Each worker captures the same readonly Words formal once through checked span loans.",
         "word_capture_runtime": "Finite027c0d8eb:16Reference/40native,all56commands0,102Source methods normal/-O; eight manual histories plus two native-only EAGAIN controls, repeated across modes/ABIs. Reference backing poststate unobserved.",
         "word_capture_qualification": "surface/tests/concurrency/word-captures/QUALIFIED.json",
         "prelude_match_tests": "surface/tests/component/test_task_prelude_matching.py",
-        "prelude_match_scope": "Pure exhaustive matching over known copyable Source outcomes before the terminal scope; arm-local payloads stay local, outer snapshots survive, propagation/early return/provider/owner rights remain excluded.",
+        "prelude_match_scope": "Exhaustive matching preserves outer snapshots. Every continuing path agrees on outstanding observations.",
         "prelude_match_runtime": "Finitec3a569224:109focused normal/-O methods,12Reference/32native/all48commands0. Six manual histories plus two native-only controls, repeated across modes/ABIs; independent cases frozen after implementation work.",
         "prelude_match_qualification": "surface/tests/concurrency/prelude-matching/QUALIFIED.json",
         "setup_completion_cases": "surface/tests/concurrency/setup-completion/CASES.json",
         "setup_completion_tests": "surface/tests/component/test_task_setup_completion.py",
         "setup_completion_scope": "Ordinary pure parent return and exact-error Result propagation before any launch; effects stay whole-function bounds. Continuing paths retain immediate await; no wider owner/provider/host rights.",
         "setup_completion_runtime": "Finite885319776:113focused normal/-O methods,12Reference/32native/all48commands0; six manual contexts plus two native controls, repeated across call modes/ABIs. Twenty native zero-attempt and four actual EAGAIN observations.",
-        "setup_completion_qualification": "surface/tests/concurrency/setup-completion/QUALIFIED.json"
+        "setup_completion_qualification": "surface/tests/concurrency/setup-completion/QUALIFIED.json",
+        "group_tests": "surface/tests/component/test_scoped_tasks.py"
       }
     },
     {
@@ -9150,7 +9151,7 @@
       "cases": "surface/tests/concurrency/scalar-pair/CASES.json",
       "ordered": "surface/tests/concurrency/scalar-pair/ORDERED.json",
       "replay": "surface/tests/concurrency/scalar-pair/replay/check.py",
-      "limits": "One child+foreground; copyable scalar/record/outcome values, optionally one exact incoming Bytes or Words root. Pure setup/workers, no owner/Core-variant/provider/edit/window/stored-view rights or wider spawning; pure exhaustive matching and ordinary setup completion admitted; every launched path must settle.",
+      "limits": "One or more launches, an optional foreground and a join barrier before the lexical continuation. Each child observation is consumed once. Workers return copyable scalars, records or outcomes. S-TASK-002 covers mutable partitions. Explicit owning jobs use typed procedures.",
       "qualification": "surface/tests/concurrency/scalar-pair/QUALIFIED.json",
       "postjoin_cases": "surface/tests/concurrency/joined-control/CASES.json",
       "postjoin_tests": "surface/tests/component/test_scalar_task_control.py",
@@ -9174,7 +9175,7 @@
       "record_outcome_tests": "surface/tests/component/test_record_outcome_workers.py",
       "readonly_byte_cases": "surface/tests/concurrency/readonly-byte-workers/CASES.json",
       "readonly_byte_tests": "surface/tests/component/test_readonly_byte_workers.py",
-      "readonly_byte_scope": "One exact incoming readonly Bytes formal may be captured by either worker or both. Distinct roots and mixed Bytes/Words refuse at check time. No edit downgrade, windows, stored views, host or provider authority.",
+      "readonly_byte_scope": "One exact readonly Bytes formal may be captured by multiple workers. An edit root cannot acquire this permission.",
       "readonly_byte_runtime": "Finite gate fbaa8e022:16Reference/36native/all52commands0; backing/canaries unchanged, actual phase/transport records. Eight manual contexts; no general race/native proof.",
       "readonly_byte_qualification": "surface/tests/concurrency/readonly-byte-workers/QUALIFIED.json",
       "readonly_root_replay": "surface/tests/concurrency/readonly-byte-workers/STATUS.md",
@@ -9190,18 +9191,19 @@
       "outcome_capture_qualification": "surface/tests/concurrency/outcome-captures/QUALIFIED.json",
       "word_capture_cases": "surface/tests/concurrency/word-captures/CASES.json",
       "word_capture_tests": "surface/tests/component/test_word_task_captures.py",
-      "word_capture_scope": "The same exact readonly Words formal is captured once by each worker. The two private checked frames supply distinct incoming span views and preserve five-way outcomes; no one-sided capture, local-span mobility or duplicate-slot waiver.",
+      "word_capture_scope": "Each worker captures the same readonly Words formal once through checked span loans.",
       "word_capture_runtime": "Finite027c0d8eb:16Reference/40native,all56commands0,102Source methods normal/-O; eight manual histories plus two native-only EAGAIN controls, repeated across modes/ABIs. Reference backing poststate unobserved.",
       "word_capture_qualification": "surface/tests/concurrency/word-captures/QUALIFIED.json",
       "prelude_match_tests": "surface/tests/component/test_task_prelude_matching.py",
-      "prelude_match_scope": "Pure exhaustive matching over known copyable Source outcomes before the terminal scope; arm-local payloads stay local, outer snapshots survive, propagation/early return/provider/owner rights remain excluded.",
+      "prelude_match_scope": "Exhaustive matching preserves outer snapshots. Every continuing path agrees on outstanding observations.",
       "prelude_match_runtime": "Finitec3a569224:109focused normal/-O methods,12Reference/32native/all48commands0. Six manual histories plus two native-only controls, repeated across modes/ABIs; independent cases frozen after implementation work.",
       "prelude_match_qualification": "surface/tests/concurrency/prelude-matching/QUALIFIED.json",
       "setup_completion_cases": "surface/tests/concurrency/setup-completion/CASES.json",
       "setup_completion_tests": "surface/tests/component/test_task_setup_completion.py",
       "setup_completion_scope": "Ordinary pure parent return and exact-error Result propagation before any launch; effects stay whole-function bounds. Continuing paths retain immediate await; no wider owner/provider/host rights.",
       "setup_completion_runtime": "Finite885319776:113focused normal/-O methods,12Reference/32native/all48commands0; six manual contexts plus two native controls, repeated across call modes/ABIs. Twenty native zero-attempt and four actual EAGAIN observations.",
-      "setup_completion_qualification": "surface/tests/concurrency/setup-completion/QUALIFIED.json"
+      "setup_completion_qualification": "surface/tests/concurrency/setup-completion/QUALIFIED.json",
+      "group_tests": "surface/tests/component/test_scoped_tasks.py"
     },
     "buffered_writer": {
       "guide": "surface/tests/resources/buffered-writer/README.md",
@@ -13871,6 +13873,56 @@
         "VC-013",
         "VC-016",
         "VC-018"
+      ]
+    },
+    {
+      "id": "resident-helpers",
+      "path": "surface/tests/component/test_anchored_iterator_gates.py",
+      "contracts": [
+        "VC-003",
+        "VC-005",
+        "VC-007",
+        "VC-012"
+      ],
+      "unittest": true
+    },
+    {
+      "id": "scoped-groups",
+      "path": "surface/tests/component/test_scoped_tasks.py",
+      "contracts": [
+        "VC-003",
+        "VC-005",
+        "VC-008",
+        "VC-009"
+      ],
+      "unittest": true
+    },
+    {
+      "id": "edit-groups",
+      "path": "core/tests/integration/tooling/edits.py",
+      "contracts": [
+        "VC-001",
+        "VC-003",
+        "VC-012"
+      ]
+    },
+    {
+      "id": "proof-coverage",
+      "path": "core/tests/integration/tooling/inspection.py",
+      "contracts": [
+        "VC-004",
+        "VC-005",
+        "VC-008",
+        "VC-012"
+      ]
+    },
+    {
+      "id": "package-interop",
+      "path": "core/tests/integration/packages/mixed_oracle.py",
+      "contracts": [
+        "VC-003",
+        "VC-005",
+        "VC-012"
       ]
     }
   ]
