@@ -35,6 +35,26 @@ impl Task for Local
     path.write_text(imports + body)
     subprocess.run([vive, "check", path], check=True)
     for program, reason in [
+        (body.replace("extern c affinity", "extern c threadsafe affinity")
+             .replace("impl Task", "impl IndependentTask").replace(", edit token:Cancellation", "") + """
+fn batch(edit token:Cancellation, edit jobs:buffer<Local>) -> out:slots<TaskResult<word,word>>
+  invoke task_group<Local,word,word> token jobs 4 out ?
+""", "isolat"),
+        ("""
+record Ctx n:word
+private fn helper(edit value:word)
+  atomic_new 0 atom ?
+  atomic_load atom next either
+  value = next
+  atomic_release atom either
+private fn nested(edit context:Ctx, edit value:word)
+  helper(edit value)?
+impl SharedEdit for Ctx
+  type Value = word
+  apply = nested
+fn update(edit s:Shared<word>, edit context:Ctx)
+  shared_with(edit s, edit context)?
+""", "isolat"),
         (body + """
 fn launch(edit token:Cancellation, take l:Local, take r:Local) -> a:TaskResult<word,word>, b:TaskResult<word,word> ! l, r
   invoke task_pair(token,l,r,a,b)?
@@ -66,6 +86,8 @@ def check(work):
         ("store", "run", "vive_store"),
         ("stop", "cancel_join", "vive_cancel"),
         ("tasks", "pair", "vive_pair"),
+        ("tasks", "grouped", "vive_grouped"),
+        ("fallback", "dispatch", "vive_fork"),
         ("lock", "after_error", "vive_after_error"),
         ("closures", "compute", "vive_compute"),
         ("closures", "settle", "vive_settle"),
@@ -73,7 +95,8 @@ def check(work):
         unit = work / (export + ".c")
         with unit.open("w") as out:
             subprocess.run([NATIVE, "export", HERE / (file + ".vive"), entry, export,
-                            "--trust-foreign-module", HERE.parents[1] / "sync.vive"],
+                            "--trust-foreign-module", HERE / "fallback.vive" if file == "fallback"
+                            else HERE.parents[1] / "sync.vive"],
                            check=True, stdout=out)
         units.append(unit)
     binary = work / "sync"
@@ -81,6 +104,8 @@ def check(work):
         subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O2", "-pthread",
                         "-I", CORE / "runtime", *flags, *units, "-o", binary], check=True)
         subprocess.run([binary], check=True)
+        attempted = subprocess.run([binary, "foreign"])
+        assert attempted.returncode == (70 if flags else 0), attempted
     print("Joined typed outcomes, shared updates, cancellation and launch refusal passed")
 
 

@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# Two launches share one host entry. Only one can wait through a native leaf.
+extern c threadsafe read_value() -> value:word = may_wait
+
+fn first() -> a:word = 43
+fn plain(mode:word) -> b:word = mode +% 5
+fn external(mode:word) -> b:word
+  b = read_value()? or return 0
+
+proc dispatch in mode:word a?:word b?:word ok = a b err =
+  eq mode 0 -> simple host
+simple:
+  fork first plain with a -> done refused
+host:
+  fork first external with a -> done refused
+done:
+  return ok
+refused:
+  return err
+end

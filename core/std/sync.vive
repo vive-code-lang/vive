@@ -165,5 +165,5 @@ interface SharedEdit
 fn shared_with<C,T>(edit share:Shared<T>, edit context:C)
   shared_lock share held value either
   on fail shared_unlock(held, value, share) either
-  SharedEdit.apply(edit context, edit value)?
+  isolated SharedEdit.apply(context, value)?
   shared_unlock held value share either

@@ -1,6 +1,10 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 #include <assert.h>
 #include <errno.h>
+#ifdef REFUSE_LAUNCH
+#undef pthread_create
+#include <stdatomic.h>
+#endif
 #include <pthread.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -11,19 +15,39 @@ bool vive_cancel(uint64_t *result);
 bool vive_compute(uint64_t seed, uint64_t *result);
 bool vive_settle(uint64_t seed, uint64_t *result);
 bool vive_sum_byte(uint64_t input, uint64_t *result);
+bool vive_grouped(uint64_t, uint64_t, uint64_t *);
 bool vive_pair(uint64_t success, uint64_t *result);
 bool vive_after_error(uint64_t n, uint64_t *result);
 
+bool vive_fork(uint64_t, uint64_t *, uint64_t *);
+bool may_wait(uint64_t *result) { *result = 7; return true; }
+
 #ifdef REFUSE_LAUNCH
+static _Atomic bool start_one;
 int refuse_launch(pthread_t *thread, const pthread_attr_t *attr,
                   void *(*start)(void *), void *args) {
+    if (atomic_exchange(&start_one, false))
+        return pthread_create(thread, attr, start, args);
     return EAGAIN;
 }
 #endif
 
-int main(void) {
-    uint64_t n = 99;
+int main(int argc, char **argv) {
+    uint64_t n, right;
+    if (argc > 1) {
+        assert(vive_fork(1, &n, &right) && n == 43 && right == 7);
+        return 0;
+    }
+    assert(vive_fork(0, &n, &right) && n == 43 && right == 5);
+    assert(vive_grouped(0, 0, &n) && n == 1285);
+    assert(vive_grouped(4, 2, &n) && n == 394);
+    assert(vive_grouped(1, 1, &n) && n == 304);
+    assert(vive_grouped(4, 0, &n) && n == 285);
+    assert(vive_grouped(4, 1, &n) && n == 304);
 #ifdef REFUSE_LAUNCH
+    start_one = true;
+    assert(vive_grouped(4, 0, &n) && n == 285 && !start_one);
+    n = 99;
     assert(!vive_store(1, 10, &n) && n == 99);
     assert(vive_outcomes(0, 0, &n) && n == 10 - UINT64_C(29));
     assert(vive_cancel(&n) && n == 0);

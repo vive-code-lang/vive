@@ -4,12 +4,20 @@ import ../../tasks.vive
 mobile resource Request id:word
 places: word
 
-private fn primary(take job:Request, edit token:Cancellation) -> value:Request ! error:Request
+private fn perform(take job:Request) -> value:Request ! error:Request
   unpack job id
   if id == 0
     pack error id
     fail
   pack value id
+
+impl IndependentTask for Request
+  type Value = Request
+  type Error = Request
+  run = perform
+
+private fn primary(take job:Request, edit token:Cancellation) -> value:Request ! error:Request
+  perform job value error ?
 
 impl Task for Request
   type Value = Request
@@ -44,4 +52,45 @@ fn pair(success) -> count
     unpack left code
     drop(right)
     count = code
+  cancel_release token either
+
+# Claim the suffix. Every original Request must be accounted for even if
+# the last job fails and cancellation races with a sibling's claim.
+fn grouped(workers, reject) -> count
+  let jobs:buffer<Request>, item:Request
+  let results:slots<TaskResult<Request,Request>>, result:TaskResult<Request,Request>
+  cancel_new token ?
+  on fail cancel_release(token) either
+  buffer.init jobs 9 ?
+  for i in 0..9
+    id = i +% 1
+    if i == 8 && reject == 1
+      id = 0
+    pack item id
+    retry
+      buffer.put jobs item or retry
+  if reject == 2
+    cancel_request token either
+  count = 0
+  if try task_group<Request,Request,Request>(token,jobs,workers,results)
+    if reject == 2
+      count = jobs.len
+    for i in jobs.len..9
+      retry
+        slots.take results i result or retry
+      match(result, Finished, item, ->, got, |, Failed, item, ->, got)
+      got:
+      unpack item id
+      count +%= id *% (i +% 1)
+    retry
+      slots.release_empty results or retry
+  else
+    count = 1000
+  cancel_requested token stopped either
+  count +%= 100 *% stopped
+  while try buffer.take(jobs,item)
+    unpack item id
+    count +%= id *% (jobs.len +% 1)
+  retry
+    buffer.release_empty jobs or retry
   cancel_release token either

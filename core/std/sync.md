@@ -37,6 +37,45 @@ In this example, `submit` takes the job, edits the token and returns a receipt o
 
 The compiler infers a worker-safety obligation for an open generic callback. Each concrete selection must satisfy it. An unrelated implementation using a thread-affine provider does not prevent the safe one from running.
 
+## Schedule independent jobs
+
+Use `task_group` when the number of jobs is known at run time and none needs to wait for another. Each job implements `IndependentTask` and consumes only its own inputs. Here `Request` is a mobile resource that has to be settled on every path.
+
+```vive
+impl IndependentTask for Request
+  type Value = Request
+  type Error = Request
+  run = perform
+
+fn batch(edit token:Cancellation, edit jobs:buffer<Request>, workers:word) -> results:slots<TaskResult<Request,Request>>
+  invoke task_group<Request,Request,Request> token jobs workers results ?
+```
+
+Give the group a positive worker count. It claims jobs from the end of the buffer. The queue is locked only to claim work or publish results. Each thread runs many jobs. Splitting the workers into two subgroups keeps launch depth logarithmic. If a thread cannot start, the current thread runs that subgroup's lane. This policy affects the amount of parallelism, never the ownership contract.
+
+| Outcome | What the caller owns |
+|---|---|
+| Construction refused | The token and original jobs. No results or running work. |
+| Joined, including cancellation | The token, the unstarted prefix of `jobs` and one occupied result for each original index from `jobs.len` to the original length, exclusive. |
+
+A failed job requests cancellation. A claim that raced with cancellation may still run. The group checks the token before claiming work and never interrupts a job. Each claimed job publishes either `Finished` or `Failed` at its original index. No result exists for an unclaimed job. The caller can retry that prefix with a fresh token. See [a client that accounts for every payload](tests/sync/tasks.vive). The driver tests refusal at the first and a nested launch, pre-cancellation, and cancellation racing with a claim.
+
+## What isolation buys
+
+`isolated f(inputs, outputs)?` asks the Core checker for a stronger property than worker safety. A worker-safe provider can be called concurrently and may still wait. An isolated call must have no reachable fault, protocol interaction, unmodeled foreign effects or native storage provider. It can edit the places it receives, allocate ordinary Vive storage, make other isolated computations, and return a typed failure. Slot and loan checks still apply. The inference engine propagates unresolved requirements through generic calls. A package carries the inferred result, including for an opaque worker. Replacing that worker can invalidate isolation even when its C signature and thread-safety declaration stay the same.
+
+Two library policies use this difference. An independent job cannot poll a sibling, reacquire a mutex, or wait for a channel. It never receives the group's cancellation handle. The callback of `shared_with` must also be isolated, so it cannot acquire a second lock or call back into host synchronization while the first lock is held. If the application needs a protected effect such as journal synchronization, use an explicit guard and take responsibility for blocking and lock order. A total Core `fork` may run serially on launch failure only when both actual workers are independent. A fallible `parallel` always retains its unstarted continuation.
+
+The [effect solver](../Vive/Core/CallEffects.lean) starts at directly excluded operations and walks the reverse call graph. `unaffected_calls` proves that a vertex outside the resulting set has no direct exclusion and that all its callees remain outside. This proof applies to the supplied edges and exclusions. It does not prove their extraction, termination, queue fairness, system allocator behavior or the native implementation. Use [per-entry coverage](../design/checked-declarations.md) to see what else has a certificate.
+
+## Design sources
+
+- [Concurrent separation logic](https://www.sciencedirect.com/science/article/pii/S0304397506009248) separates the resources each branch may change. Vive represents that distinction with disjoint mutable places, shared reads and checked window splits.
+- [Scoped threads](https://doc.rust-lang.org/stable/std/thread/fn.scope.html) give children a bounded borrowing lifetime. Vive's Surface scope also requires each observation to be consumed exactly once. The join is a barrier before the continuation.
+- [Scheduling fully strict computations](https://doi.org/10.1145/324133.324234) motivates separating nested lifetimes from worker counts. This library uses a shared queue. It does not implement work stealing or inherit that paper's cost bounds.
+- [Ownership types and lock discipline](https://doi.org/10.1145/582419.582440) distinguish safe access from deadlock prevention. Vive uses the stronger local restriction of no nested synchronization in `shared_with`. Arbitrary explicit guard protocols can deadlock.
+- [Affine multiparty session types](https://mrg.cs.ox.ac.uk/publications/affine-rust-programming-with-multiparty-session-types/main.pdf) motivate accounting for failure at all peers. Vive supplies [typed two-party sessions](duplex_session.vive) and explicit cancellation outcomes. It has no general multiparty progress or cancellation-termination guarantee.
+
 ## Share one owner
 
 Import [sync.vive](sync.vive). The root keeps responsibility for recovering the current value. Each worker gets a separate handle. The payload may itself require explicit settlement.
@@ -51,9 +90,9 @@ Import [sync.vive](sync.vive). The root keeps responsibility for recovering the 
 | `shared_release(share)` | Consumes one handle. |
 | `shared_close(root, value)` | Recovers the payload and destroys the cell once every handle is released. Otherwise retains `root` and refuses. |
 
-For automatic unlock, implement `SharedEdit` for a context type. Set `Value = T` and bind `apply` to a procedure taking `edit context:Context, edit value:T`. Then call `shared_with(edit share, edit context)`. Both ordinary exits restore the value, retain edits and unlock. The caller sees the same outcome as the callback. [Example](tests/sync/lock.vive)
+For automatic unlock around an isolated callback, implement `SharedEdit` for a context type. Set `Value = T` and bind `apply` to a procedure taking `edit context:Context, edit value:T`. Then call `shared_with(edit share, edit context)`. Both ordinary exits restore the value, retain edits and unlock. The caller sees the same outcome as the callback. [Example](tests/sync/lock.vive)
 
-A guard stays on the thread that locked the mutex and counts as a handle until unlock. Lock and unlock allocate nothing. Settle each guard on both worker exits and release handles before closing the root. There is no reentrant lock, deadlock prevention or fairness guarantee.
+A guard stays on the thread that locked the mutex and counts as a handle until unlock. Lock and unlock allocate nothing. Settle each guard on both worker exits and release handles before closing the root. Explicit guards are non-reentrant and have no global lock order or fairness guarantee.
 
 ## Atomics and cancellation
 

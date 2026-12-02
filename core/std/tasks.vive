@@ -23,3 +23,78 @@ fn task_pair<L,A,E,R,B,F>(edit token:Cancellation, take left:L, take right:R) ->
   on fail cancel_release(child) either
   parallel task_attempt<L,A,E>(left, token, first) | task_attempt<R,B,F>(right, child, second) ?
   cancel_release child either
+
+# Scheduling an independent job needs no access to the group's token.
+# Only the scheduler decides whether to claim another job.
+interface IndependentTask
+  type Value
+  type Error
+  fn run(take job:Self) -> value:Value ! error:Error
+
+# Claimed jobs belong exclusively to the executing worker. The queue holds
+# the unclaimed prefix and one result slot per original job index.
+private mobile record TaskQueue<J,A,E> jobs:buffer<J> results:slots<TaskResult<A,E>>
+
+private fn claim<J,A,E>(edit queue:TaskQueue<J,A,E>) -> job:J, index:word
+  with edit queue as jobs results
+    buffer.take jobs job ?
+    index = jobs.len
+
+private fn publish<J,A,E>(edit queue:TaskQueue<J,A,E>, index:word, take result:TaskResult<A,E>)
+  with edit queue as jobs results
+    retry
+      slots.put results index result or retry
+
+private fn task_lane<J,A,E>(edit share:Shared<TaskQueue<J,A,E>>, edit token:Cancellation)
+  let job:J, index:word, value:A, error:E, result:TaskResult<A,E>
+  again:
+  shared_lock share held queue either
+  if try cancel_check(token)
+    if try claim<J,A,E>(queue,job,index)
+      shared_unlock held queue share either
+      if try isolated IndependentTask.run(job,value,error)
+        result = Finished(move value)
+      else
+        cancel_request token either
+        result = Failed(move error)
+      shared_lock share held queue either
+      publish<J,A,E> queue index result either
+      shared_unlock held queue share either
+      drop index
+      goto again
+  shared_unlock held queue share either
+
+# Isolation lets a subtree finish with fewer threads if launch refuses.
+private fn task_workers<J,A,E>(edit share:Shared<TaskQueue<J,A,E>>, edit token:Cancellation, count:word)
+  if count > 1
+    shared_clone share other either
+    cancel_clone token child either
+    left = count >> 1
+    right = count -% left
+    if try parallel task_workers<J,A,E>(share,token,left) | task_workers<J,A,E>(other,child,right)
+      cancel_release child either
+      shared_release other either
+      return
+    cancel_release child either
+    shared_release other either
+  task_lane<J,A,E> share token either
+
+fn task_group<J,A,E>(edit token:Cancellation, edit jobs:buffer<J>, workers:word) -> results:slots<TaskResult<A,E>>
+  guard workers
+  total = jobs.len
+  slots.init results total ?
+  if total == 0 return
+  let queue:TaskQueue<J,A,E>
+  pack queue jobs results
+  if try shared_new(queue,root,share)
+    count = min(total, workers)
+    task_workers<J,A,E> share token count either
+    shared_release share either
+    retry
+      invoke shared_close root queue or retry
+    unpack queue jobs results
+    return
+  unpack queue jobs results
+  retry
+    slots.release_empty results or retry
+  fail
