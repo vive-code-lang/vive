@@ -124,22 +124,40 @@ private def search (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : 
         if dst ≤ pc then headers := headers.insert dst
   return ⟨scope,hints,incoming,headers⟩
 
-/-- Revisiting an active header with a stronger demand cannot close this
-    induction. Try another rule. The final verifier is independent of DFS
-    order, predecessor lists, and the completeness of loop discovery. -/
+/-- Failed searches share an antichain by program counter and linear
+    part. If we could not establish an inequality, trying a stronger
+    offset on the same path cannot justify the weaker one. Keep only
+    the weakest missed offset. Positive evidence always takes priority. -/
+private abbrev Misses := Std.TreeMap (Nat × Terms) Int
+
 private partial def derive (c : Search) (active : List (Nat × List Variable)) (rows : Rows)
-    (pc : Nat) (goal : Form) : Option Rows := do
+    (pc : Nat) (goal : Form) : StateM Misses (Option Rows) := do
   let known := rows.getD pc []
-  if known.entails goal then return rows
-  let key := (pc,goal.terms.map Prod.fst)
-  if active.contains key then none else
-  if pc == c.scope.start && !c.scope.entry.entails goal then none else
-  let active := if c.headers.contains pc then key :: active else active
+  if known.entails goal then return some rows
+  if pc == c.scope.start && !c.scope.entry.entails goal then return none
+  let key := (pc,goal.terms)
+  if ((← get)[key]?).any (goal.offset ≤ ·) then return none
+  let mut active := active
+  if c.headers.contains pc then
+    let header := (pc,goal.terms.map Prod.fst)
+    if active.contains header then return none
+    active := header :: active
   let mut found := rows.insert pc (goal :: known)
   for (src,edge) in c.incoming[pc]! do
-    let choices := edge.alternatives goal (c.hints.getD src [])
-    found ← choices.findSome? fun needs => needs.foldlM (fun seen g => derive c active seen src g) found
-  return found
+    let mut result := none
+    for needs in edge.alternatives goal (c.hints.getD src []) do
+      let mut trial := some found
+      for g in needs do
+        let some prior := trial | break
+        trial ← derive c active prior src g
+      if trial.isSome then
+        result := trial
+        break
+    let some next := result | do
+      modify (·.insert key goal.offset)
+      return none
+    found := next
+  return some found
 
 def verify (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints)
     (rows : Rows) : Option (Certificate p inputs scope) :=
@@ -153,7 +171,7 @@ def establish (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : Hints
   let mut rows : Rows := {}
   for pc in pcs do
     if let some g := p.code[pc]?.bind goal then
-      if let some more := derive c [] rows pc g then rows := more
+      if let some more := (derive c [] rows pc g).run' {} then rows := more
   verify p inputs scope hints rows
 
 /-- Keep only the approved PCs in the executable plan. The derivation
@@ -194,7 +212,7 @@ private def entryRows (p : CheckedProc) (head : Nat) (inside : Std.HashSet Nat) 
     if inside.contains src then continue
     for g in facts do
       rows ← (e.alternatives g []).findSome? fun needs =>
-        needs.foldlM (fun found h => derive c [] found src h) rows
+        needs.foldlM (fun found h => (derive c [] found src h).run' {}) rows
   return rows
 
 def verifyEntry (p : CheckedProc) (head : Nat) (inside : Std.HashSet Nat) (facts : Row) :

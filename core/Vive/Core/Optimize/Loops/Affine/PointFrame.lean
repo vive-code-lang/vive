@@ -105,8 +105,21 @@ theorem Visited.keeps (past : Visited p policy es start t) (shape : p.decl.slots
     exact (values_eq (Range.set_other _ _ _ away)).trans ih
 
 
+@[simp] theorem Env.write_get (env : Env) (i j : Nat) (v : Option Index) :
+    (env.write i v).get j = if i = j then v else env.get j := by
+  by_cases h : i = j <;> simp [Env.get,Env.write,Std.HashMap.getElem?_insert,h]
+
+@[simp] theorem Env.clear_get (env : Env) (js : List Nat) (i : Nat) :
+    (env.clear js).get i = if i ∈ js then none else env.get i := by
+  induction js generalizing env with
+  | nil => simp [Env.clear]
+  | cons j js ih =>
+    change ((env.write j none).clear js).get i = _
+    rw [ih,Env.write_get]
+    by_cases hit : i ∈ js <;> simp [hit,eq_comm]
+
 def Env.Holds (env : Env) (coord origin : Nat → Nat) (s : Slots) :=
-  ∀ i v, env i = some v → (Range.word s i).toUInt64 = (v.eval coord origin).toUInt64
+  ∀ i v, env.get i = some v → (Range.word s i).toUInt64 = (v.eval coord origin).toUInt64
 
 theorem Env.Holds.operand (held : Env.Holds env coord origin s)
     (expr : env.read x = some idx) (raw : readArg s x = .ok w) :
@@ -123,10 +136,9 @@ theorem Visited.known (past : Visited p policy (events r) start t)
     (known : ∀ i w, r.constants.lookup i = some w → Range.word start i = w.toNat) :
     Env.Holds (initial r modified) coord (Range.word start) t := by
   intro i v hit
-  unfold initial at hit
-  split at hit <;> try contradiction
-  rename_i untouched
-  rw [word_same (past.keeps shape checked (x := .word i) (Bool.eq_false_iff.mpr untouched))]
+  simp [initial,Env.get] at hit
+  obtain ⟨untouched,hit⟩ := hit
+  rw [word_same (past.keeps shape checked (x := .word i) untouched)]
   cases c : r.constants.lookup i <;> simp [c] at hit <;> subst v
   · simp [Index.eval]
   · simp [Index.eval,known i _ c]
@@ -135,10 +147,10 @@ theorem Env.Holds.forget (held : Env.Holds env coord origin s)
     (past : Visited p policy es s t) (shape : p.decl.slots.length ≤ s.size)
     (checked : changed? p es = some modified) : Env.Holds (env.forget modified) coord origin t := by
   intro i v here
-  unfold Env.forget at here
+  rw [Env.forget,Env.clear_get] at here
   split at here <;> try contradiction
   rename_i fixed
-  rw [word_same (past.keeps shape checked (x := .word i) (Bool.eq_false_iff.mpr fixed))]
+  rw [word_same (past.keeps shape checked (x := .word i) (by simpa [Variable.slot,Std.HashSet.mem_iff_contains] using fixed))]
   exact held i v here
 
 private theorem word_set (fits : i < s.size) : (Range.word (assign s i v) i).toUInt64 = v := by
@@ -183,7 +195,7 @@ theorem Env.Holds.next (held : Env.Holds env coord origin s) (limit : ∀ i, coo
     (site : p.code[pc]? = some (.step op yes no)) (changes : writes? p (.site pc) = some ds) :
     Env.Holds (advance p env op ds) coord origin t := by
   intro i v hit
-  have kept (h : (if ds.contains i then none else env i) = some v) :
+  have kept (h : (if ds.contains i then none else env.get i) = some v) :
       (Range.word t i).toUInt64 = (v.eval coord origin).toUInt64 := by
     split at h <;> try contradiction
     rename_i away

@@ -54,21 +54,34 @@ def writes? (p : CheckedProc) : Event → Option (List Nat)
 def changed? (p : CheckedProc) (es : List Event) : Option (Std.HashSet Nat) :=
   (es.mapM (writes? p)).map fun ds => .ofList ds.flatten
 
-abbrev Env := Nat → Option Index
+/-- Read each assignment once, before replacing its destination. Untouched
+    parameters need no table entry. A recorded `none` hides an old value. -/
+structure Env where
+  parameter : Nat → Option Index
+  locals : Std.HashMap Nat (Option Index) := {}
 
-def initial (r : Region) (changed : Std.HashSet Nat) : Env := fun i =>
-  if changed.contains i then none else some <|
-    (r.constants.lookup i).elim {base := some i} (fun k => {offset := k.toNat})
+def initial (r : Region) (changed : Std.HashSet Nat) : Env :=
+  { parameter := fun i => if changed.contains i then none else some <|
+      (r.constants.lookup i).elim {base := some i} (fun k => {offset := k.toNat}) }
+
+def Env.get (env : Env) (i : Nat) : Option Index :=
+  match env.locals[i]? with
+  | some value => value
+  | none => env.parameter i
 
 def Env.read (env : Env) : Arg → Option Index
   | .lit w => some {offset := w.toNat}
-  | .reg i => env i
+  | .reg i => env.get i
 
-def Env.put (env : Env) (i : Nat) (value : Index) : Env := fun j =>
-  if i == j then some value else env j
+def Env.write (env : Env) (i : Nat) (value : Option Index) : Env :=
+  {env with locals := env.locals.insert i value}
 
-def Env.forget (env : Env) (changed : Std.HashSet Nat) : Env := fun i =>
-  if changed.contains i then none else env i
+def Env.put (env : Env) (i : Nat) (value : Index) : Env := env.write i (some value)
+
+def Env.clear (env : Env) (homes : List Nat) : Env :=
+  homes.foldl (fun e i => e.write i none) env
+
+def Env.forget (env : Env) (changed : Std.HashSet Nat) : Env := env.clear changed.toList
 
 def result? (env : Env) : Op → Option (Nat × Index)
   | .set d x => do return (d,← env.read x)
@@ -76,8 +89,9 @@ def result? (env : Env) : Op → Option (Nat × Index)
   | _ => none
 
 def advance (p : CheckedProc) (env : Env) (op : Op) (changed : List Nat) : Env :=
-  let next := fun i => if changed.contains i then none else env i
-  match result? env op with
+  let result := result? env op
+  let next := env.clear changed
+  match result with
   | some (d,idx) => if d < p.decl.slots.length then Env.put next d idx else next
   | none => next
 
