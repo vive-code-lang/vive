@@ -38,7 +38,7 @@ inductive RawStep (proc : CheckedProc) (policy : RunPolicy) : Nat → Slots → 
       (executed : runOp policy s m instr = .ok out) :
       RawStep proc policy pc s (if out.ok then yes else no) out.slots
   | scheduled {pc : Nat} {s : Slots} {instr : Op} {yes no : Nat} {ok : Bool} {t : Slots}
-      (atPC : proc.code[pc]? = some (.step instr yes no)) (observed : Provider.Observed instr s ok t) :
+      (atPC : proc.code[pc]? = some (.step instr yes no)) (observed : Provider.Observed proc.decl instr s ok t) :
       RawStep proc policy pc s (if ok then yes else no) t
   | denied {pc : Nat} {s : Slots} {instr : Op} {yes no : Nat} (atPC : proc.code[pc]? = some (.step instr yes no)) (why : MayDeny instr) :
       RawStep proc policy pc s no s

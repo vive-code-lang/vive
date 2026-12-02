@@ -11,7 +11,7 @@ def slices (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Opti
   | .openSlice dst src .. => do
     let .slice t := typed dst | none
     if disposable rs a[dst]! ∧ residentOf rs a[src]! t then
-      return ⟨a.set! dst (.data (.slice t)),some a⟩
+      return ⟨a.set! dst (a[src]!.borrow (.slice t)),some a⟩
     none
   | _ => none
 
@@ -97,8 +97,12 @@ theorem slices_sound (seen : Matches rs args a s)
         have cells : ∀ v ∈ view.array, Shaped rs (layout rs t) v := by
           rw [selected_array project,base_array]
           exact data
-        exact ⟨seen.put dst (Fact.stored (.slice cells ⟨view.start_le_stop,view.stop_le_array_size⟩)),fun _ => preserved fun a =>
-          a.replace (by simp [omitted a (seen.slot dst) valid.1])⟩
+        have source := source_slot held
+        have projected := Projection.slice (xs := view.array) (lo := view.start) (hi := view.stop) source raw rfl (by
+          simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,within seen valid.1])
+        exact ⟨seen.put dst (Fact.project (source ▸ seen.slot src) projected
+          (.slice cells ⟨view.start_le_stop,view.stop_le_array_size⟩)),fun _ => preserved fun a =>
+            a.replace (by simp [omitted a (seen.slot dst) valid.1])⟩
       · cases done; exact .no seen
 
 end Vive.Core.Reference.FrameOccupancy.Composition

@@ -390,7 +390,7 @@ def returnOctets (slots : Slots) (mem : Memory) (loan root : Nat) (edit : Bool) 
   return (restored,{mem with regions, vacantRegions := vacant})
 /-- Raw object windows share the byte region. Readers decode a fresh value
     and check every restricted field before publishing it. -/
-private partial def readObject (shape : ObjectShape) (data : ByteArray) (atByte : Nat) : Option Value := do
+def readObject (shape : ObjectShape) (data : ByteArray) (atByte : Nat) : Option Value := do
   match shape with
   | .scalar ty =>
     let mut bits : UInt64 := 0
@@ -408,18 +408,23 @@ private partial def readObject (shape : ObjectShape) (data : ByteArray) (atByte 
     let stride := e.layout.size
     return .record (← (List.range n).mapM fun i => readObject e data (atByte+i*stride))
   | .product _ fields =>
-    return .record (← (fields.zip shape.layout.offsets).mapM fun (f,off) => readObject f data (atByte+off))
+    return .record (← (fields.attach.zip shape.layout.offsets).mapM fun (f,off) => readObject f.val data (atByte+off))
+termination_by sizeOf shape
+decreasing_by
+  · simp; omega
+  · have := List.sizeOf_lt_of_mem f.property
+    simp; omega
 
 /-- Store only initialized members. Bytes in native padding remain untouched. -/
-private partial def writeObject (shape : ObjectShape) (data : ByteArray) (atByte : Nat)
+def writeObject (shape : ObjectShape) (data : ByteArray) (atByte : Nat)
     (value : Value) : ByteArray := Id.run do
   match shape, value with
   | .array _ e, .record items =>
     let stride := e.layout.size
     return items.zipIdx.foldl (fun bs (v,i) => writeObject e bs (atByte+i*stride) v) data
   | .product _ fields, .record items =>
-    return ((fields.zip shape.layout.offsets).zip items).foldl
-      (fun bs ((f,off),v) => writeObject f bs (atByte+off) v) data
+    return ((fields.attach.zip shape.layout.offsets).zip items).foldl
+      (fun bs ((f,off),v) => writeObject f.val bs (atByte+off) v) data
   | _, v =>
     let bits := match v with
       | .word w => w | .octet x => x.toUInt64 | .fp _ x => x.toNat.toUInt64 | _ => unreachable!
@@ -427,8 +432,13 @@ private partial def writeObject (shape : ObjectShape) (data : ByteArray) (atByte
     for i in [:shape.layout.size] do
       bytes := bytes.set! (atByte+i) (bits >>> (8*i).toUInt64).toUInt8
     return bytes
+termination_by sizeOf shape
+decreasing_by
+  · simp; omega
+  · have := List.sizeOf_lt_of_mem f.property
+    simp; omega
 
-private def objectOp (slots : Slots) (mem : Memory) (op : ObjectOp Nat Arg) : Result Effect := do
+def objectOp (slots : Slots) (mem : Memory) (op : ObjectOp Nat Arg) : Result Effect := do
   let refused : Effect := ⟨false,slots,mem⟩
   let publish := fun dst v => Effect.mk true (slots.set! dst (some v)) mem
   match op with

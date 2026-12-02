@@ -46,7 +46,7 @@ def views (p : Checked) (names : List String) : Bool :=
 theorem site_kept {q : CheckedProc} {pc : Nat}
     (known : views p names) (here : Registered p names q)
     (held : Schedule.descriptor q i) (site : q.code[pc]? = some ins) :
-    Schedule.preserves p i ins := by
+    Schedule.preserves p q.decl i ins := by
   obtain ⟨name,member,resolved⟩ := here
   have proof := List.all_eq_true.mp known name member
   simp only [resolved,Option.any_some,Bool.and_eq_true] at proof
@@ -107,10 +107,7 @@ theorem Path.descriptor (path : Path p policy q start pc slots) (safe : Control 
   | entry => rfl
   | jump _ _ prior | denied _ _ _ prior | windowRefused _ _ _ prior => exact prior here held
   | scheduled _ site raw prior =>
-    have keeps := site_kept known here held site
-    cases raw <;> try exact prior here held
-    rw [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne (bne_iff_ne.mp keeps)]
-    exact prior here held
+    exact (Schedule.scheduled_kept (site_kept known here held site) raw).trans (prior here held)
   | op _ site raw prior => exact (Schedule.primitive_kept (site_kept known here held site) raw).trans (prior here held)
   | native _ site prep resolved leaf given prior =>
     apply Eq.trans _ (prior here held)

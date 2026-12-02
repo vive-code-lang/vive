@@ -133,7 +133,7 @@ private theorem project_visit (p : Config) (distinct : p.slots.Nodup)
       obtain ⟨t,chosen,observed⟩ := run_models p distinct described executed
       exact ⟨t,observed,.next visited (step_edge atPC chosen)⟩
     | scheduled atPC observed =>
-      have model := fun op ok before after (run : Provider.Observed op before ok after) =>
+      have model := fun op ok before after (run : Provider.Observed proc.decl op before ok after) =>
         (show Models (p.event ok op) p s after from by cases run <;> exact Models.forget)
       obtain ⟨t,chosen,abstract_⟩ := model _ _ _ _ observed
       exact ⟨t,abstract_,.next visited (step_edge atPC chosen)⟩

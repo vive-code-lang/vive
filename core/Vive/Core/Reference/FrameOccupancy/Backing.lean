@@ -123,6 +123,42 @@ private theorem endLoan (raw : returnOctets slots m i src edit = .ok (updated,n)
       refine ⟨⟨by simpa [Array.set!_eq_setIfInBounds] using bound,by simpa only [same] using room,?_⟩,same⟩
       simpa [Std.HashSet.contains_insert,diff] using used
 
+private theorem extent_fold (xs : List α) (f : ByteArray → α → ByteArray)
+    (same : ∀ x data, (f data x).size = data.size) :
+    (xs.foldl f initial).size = initial.size := by
+  induction xs generalizing initial with
+  | nil => rfl
+  | cons x xs ih => rw [List.foldl_cons,ih,same]
+
+private theorem writes (is : List Nat) (data : ByteArray) (start : Nat) (b : Nat → UInt8) :
+    (forIn is data (fun i bytes => pure (.yield (bytes.set! (start + i) (b i)))) : Id ByteArray).size = data.size := by
+  induction is generalizing data with
+  | nil => rfl
+  | cons i is ih =>
+    rw [List.forIn_cons]
+    change (forIn is (data.set! (start+i) (b i)) _ : Id ByteArray).size = _
+    rw [ih]
+    simp [ByteArray.size,ByteArray.set!,Array.set!_eq_setIfInBounds]
+
+theorem object_extent (obj : ObjectShape) (data : ByteArray) (off : Nat) (item : Value) :
+    (writeObject obj data off item).size = data.size := by
+  rw [writeObject.eq_def]
+  split
+  · apply extent_fold
+    rintro ⟨v,i⟩ bs
+    exact object_extent _ _ _ _
+  · apply extent_fold
+    rintro ⟨⟨field,pos⟩,v⟩ bs
+    exact object_extent _ _ _ _
+  · dsimp only [Id.run,bind,pure]
+    rw [Std.Range.forIn_eq_forIn_range']
+    apply writes
+termination_by sizeOf obj
+decreasing_by
+  · simp_all; omega
+  · have := List.sizeOf_lt_of_mem field.property
+    simp_all; omega
+
 private def stable (m : Memory) (out : Effect) := out.mem.regions = m.regions ∧ out.mem.vacantRegions = m.vacantRegions
 
 private theorem ensured (raw : action = Except.ok out) (h : Result.Ensures (stable m) action) : stable m out := by
@@ -184,5 +220,47 @@ theorem kept (raw : runOp policy s m op = .ok out) (ordinary : ∀ obj, op ≠ .
     obtain ⟨_,_,confined⟩ := Interleaving.observed_store raw
     exact confined.valid before
   exact (unchanged raw ordinary (fun _ _ _ _ eq => edited ⟨_,_,_,_,eq⟩) safe before).valid
+
+private theorem changed {m : Memory} (before : valid m view) (r : Nat)
+    (same : data.size = m.regions[r]!.size) :
+    valid {m with regions := m.regions.set! r data} view := by
+  obtain ⟨bound,room,live⟩ := before
+  refine ⟨by simpa [Array.set!_eq_setIfInBounds] using bound,?_,live⟩
+  by_cases eq : r = view.region
+  · subst r
+    simpa [Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,bound,same] using room
+  · simpa [Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,eq] using room
+
+private theorem object (raw : runOp policy s m (.object op) = .ok out)
+    (before : valid m view) : valid out.mem view := by
+  cases op
+  case write =>
+    obtain ⟨parent,_,next⟩ := Result.bind_ok raw
+    obtain ⟨_,_,done⟩ := Result.bind_ok next
+    dsimp only at done
+    split at done
+    · cases done; exact before
+    simp only [pure_bind] at done
+    obtain ⟨_,_,finish⟩ := Result.bind_ok done
+    cases finish
+    exact changed before parent.region (object_extent _ _ _ _)
+  all_goals
+    suffices left : stable m out by simpa only [valid,left.1,left.2] using before
+    apply ensured raw
+    simp only [runOp,objectOp]
+    repeat' first
+      | intro _
+      | simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw]
+      | exact ⟨rfl,rfl⟩
+      | split
+
+/-- This also covers typed object writes. Byte contents can change;
+    the only operation that can retire a live region is its loan return. -/
+theorem persists (raw : runOp policy s m op = .ok out)
+    (safe : ∀ i src edit target, op = .returnOctets i src edit → readByteView s i = .ok target → target.region ≠ view.region)
+    (before : valid m view) : valid out.mem view := by
+  by_cases access : ∃ o, op = .object o
+  · obtain ⟨_,rfl⟩ := access; exact object raw before
+  exact kept raw (fun a eq => access ⟨a,eq⟩) safe before
 
 end Vive.Core.Reference.Backing

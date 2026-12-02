@@ -9,7 +9,7 @@ open Scheduler (Task World Activation)
     complete one operation. Only a successful receive changes a slot. -/
 inductive ProtocolStep (op : Op) (a : Activation) (w : World) (yes no : Nat) : Task → World → Prop
   | wait : ProtocolStep op a w yes no (.active a) w
-  | advance (observed : Provider.Observed op a.frame.slots ok slots) :
+  | advance (observed : Provider.Observed a.frame.proc.decl op a.frame.slots ok slots) :
       ProtocolStep op a w yes no
         (.active {a with frame := {a.frame with pc := if ok then yes else no,slots},held})
         {w with protocols}

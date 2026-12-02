@@ -55,7 +55,7 @@ def physical (slots : Slots) (banks : Array System.Row) : System.State :=
       {bank with val := .owner epoch cells}
     | _ => {bank with val := .vacant}
 
-private def runBank (cfg : Vive.Runtime.Service.RunOptions) (a : Activation) (world : World)
+def runBank (cfg : Vive.Runtime.Service.RunOptions) (a : Activation) (world : World)
     (op : IR.Bank) (yes no : Nat) : Frontend.Result (Task × World) := do
   let some (ok,rows) := System.exec op.model (physical a.frame.slots a.banks) cfg.branch
     | throw "reference: bank operation faulted"

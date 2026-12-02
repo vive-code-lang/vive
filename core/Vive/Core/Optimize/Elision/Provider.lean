@@ -6,26 +6,6 @@ import Vive.Core.ByteInputsProof
 
 namespace Vive.Core.Reference.Provider
 
-theorem History.raw (path : History p policy grant proc start pc slots) :
-    Analysis.Visit (RawStep proc policy) start pc slots := by
-  induction path with
-  | entry => exact .entry
-  | jump _ site prev => exact .next prev (.jump site)
-  | op _ site run prev => exact .next prev (.op site run)
-  | scheduled _ site obs prev => exact .next prev (.scheduled site obs)
-  | denied _ site why prev => exact .next prev (.denied site (mayDeny why))
-  | windowRefused _ site _ prev => exact .next prev (.windowRefused site)
-  | call _ site _ _ _ _ prev _ => exact .next prev (.call site _ _)
-  | native _ site _ _ _ _ prev => exact .next prev (.call site _ _)
-
-theorem History.size (h : History p policy grant proc start pc s) : s.size = start.size := by
-  induction h with
-  | entry => rfl
-  | jump _ _ ih | windowRefused _ _ _ ih | denied _ _ _ ih => exact ih
-  | scheduled _ _ event ih => exact event.size.trans ih
-  | op _ _ raw ih => exact (run_size raw).trans ih
-  | call _ _ _ _ _ _ ih _ | native _ _ _ _ _ _ ih => simpa only [restoreArgs_size,moveArgs_size] using ih
-
 theorem SavedPath.member {root : CheckedProc} (h : SavedPath p policy grant root initial proc start stack) (member : root ∈ p.procs) :
     proc ∈ p.procs := by
   cases h with
@@ -77,7 +57,7 @@ private theorem returns (prepared : prepareCall s args ws = .ok (some (actual,pa
 theorem retained_at (checked : retention p inputs) (grant : inputs.Agrees supplied) : Held p inputs supplied := by
   refine ⟨grant,?_⟩
   have atPC {q i} {pc : Nat} {ins} (member : q ∈ p.procs)
-      (used : i ∈ inputs.getD q.decl.name []) (site : q.code[pc]? = some ins) : retains inputs i ins := by
+      (used : i ∈ inputs.getD q.decl.name []) (site : q.code[pc]? = some ins) : retains inputs q.decl i ins := by
     have row := List.all_eq_true.mp (List.all_eq_true.mp checked q member) i used
     obtain ⟨bound,eq⟩ := Array.getElem?_eq_some_iff.mp site
     simpa [eq] using Array.all_eq_true.mp row pc bound
@@ -90,8 +70,8 @@ theorem retained_at (checked : retention p inputs) (grant : inputs.Agrees suppli
     apply Eq.trans _ (prior member i used)
     have test := atPC member used site
     cases step <;> try rfl
-    apply Range.set_other
-    simpa [retains,ne_comm] using test
+    case cleared => exact Range.moved_other _ _ i (by simpa [retains] using test)
+    all_goals apply Range.set_other; simpa [retains,ne_comm] using test
   | @op q start pc s op yes no m out _ site raw prior =>
     intro i used
     apply Eq.trans _ (prior member i used)

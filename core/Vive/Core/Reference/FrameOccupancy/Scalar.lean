@@ -15,11 +15,17 @@ def refuses : ScalarInstr → Bool
   | .fromBits p (.lit n) => !(n.toNat < 2^p.width)
   | .octetOfWord (.lit n) => !(n.toNat < 256)
   | .fromBits p _ => p.width < 64
-  | .integer .. | .octetOfWord _ => true
+  | .integer op .. => op.fn.checked
+  | .octetOfWord _ => true
   | _ => false
 
 theorem scalar_refused (ran : scalarResult slots op = .ok none) : refuses op := by
   cases op <;> try rfl
+  case integer op _ _ =>
+    obtain ⟨_,_,next⟩ := Result.bind_ok ran
+    obtain ⟨_,_,done⟩ := Result.bind_ok next
+    obtain ⟨fn,src,dst⟩ := op
+    cases fn <;> first | rfl | simp +decide [IntOp.eval,IntFn.checked,pure,Except.pure] at done
   case fromBits p arg =>
     obtain ⟨n,read,done⟩ := Result.bind_ok ran
     split at done

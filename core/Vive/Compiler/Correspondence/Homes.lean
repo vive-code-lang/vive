@@ -129,7 +129,7 @@ private def transfer (q : CheckedProc) (pc : Nat) (facts : Facts) : List (Nat ×
 private def Valid (q : CheckedProc) (facts : Facts) (s : Slots) :=
   s.size = q.decl.slots.length ∧ Holds facts s
 
-theorem sameScheduled (step : Provider.Observed op s ok t)
+theorem sameScheduled (step : Provider.Observed dec op s ok t)
     (same : stable op i) : t[i]? = s[i]? := by
   cases step <;> first | rfl | cases same
 
@@ -392,7 +392,7 @@ theorem same_request (h : matchesOp facts a b = true) (held : Holds facts s)
   all_goals simp [matchesOp,matchesWord,matchesStorage] at h
   all_goals rw [h]; exact ⟨eligible,rfl⟩
 
-theorem same_scheduled (h : matchesOp facts a b = true) (event : Provider.Observed b s ok t) : a = b := by
+theorem same_scheduled (h : matchesOp facts a b = true) (event : Provider.Observed dec b s ok t) : a = b := by
   cases event <;> simpa [matchesOp,matchesWord,matchesStorage] using h
 
 end Vive.Compiler.Correspondence.Frame.Homes

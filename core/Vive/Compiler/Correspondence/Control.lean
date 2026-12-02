@@ -79,9 +79,9 @@ def certify (s : Source) (input graph : Checked) (named : Selection.Names) (q : 
 theorem Expansion.operands (t : Expansion commands ctx graph q)
     (arity : start.size = q.decl.slots.length)
     (ran : Order.Actual graph q policy start pc slots events) :
-    ∃ i, Order.Reached t.source q i pc ∧ Order.Authored t.source policy start i slots events ∧
+    ∃ i, Order.Reached t.source q i pc ∧ Order.Authored t.source q.decl policy start i slots events ∧
       ∀ r ∈ t.script.reads, Order.during r i →
-        ∃ xs u, xs <+: events ∧ Order.Authored t.source policy start r.start u xs ∧
+        ∃ xs u, xs <+: events ∧ Order.Authored t.source q.decl policy start r.start u xs ∧
           liveAt slots r.saved = liveAt u r.place := by
   obtain ⟨i,reached,history⟩ := t.ordered.prefix arity ran
   refine ⟨i,reached,history,?_⟩

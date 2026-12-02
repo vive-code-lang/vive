@@ -53,7 +53,7 @@ private theorem Watch.update {k : Watch} (prior : k.keeps q s) (target : Nat)
   · exact prior j y ((Ownership.set_other _ _ (Ne.symm same)).symm.trans entered)
 
 private theorem Watch.primitive {k : Watch} (was : k.keeps q s) (valid : Interleaving.valid m k.view)
-    (rights : grants p q op) (allowed : ∀ i, tracked q i → accepts p (retires q) i (.step op y n))
+    (rights : grants p q op) (allowed : ∀ i, tracked q i → accepts p q.decl (retires q) i (.step op y n))
     (raw : runOp policy s m op = .ok out) : k.keeps q out.slots := by
   intro j v live
   by_cases sensitive : tracked q j
@@ -131,14 +131,14 @@ theorem SameSlots.entry (size : args.size = q.decl.args.length) : SameSlots q ar
   simp [Schedule.descriptor,List.getElem?_eq_none (Nat.le_of_not_gt valid)] at known
 
 theorem scheduled_kept {pc : Nat} (known : permissions p names) (here : Registered p names q)
-    (site : q.code[pc]? = some (.step op y n)) (effect : Provider.Observed op s tag next) :
+    (site : q.code[pc]? = some (.step op y n)) (effect : Provider.Observed q.decl op s tag next) :
     Stable q s next := by
   intro i sensitive
-  cases effect <;> try rfl
-  have apart : _ ≠ i := bne_iff_ne.mp (show (_ != i) = true from by
+  have held : Schedule.preserves p q.decl i (.step op y n) := by
     rcases Bool.or_eq_true_iff.mp sensitive with tracked|descriptor
-    · exact (allowed (has_rights known here) site).2 i tracked
-    · exact site_kept (Bool.and_eq_true_iff.mp known).1 here descriptor site)
-  simp only [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne apart]
+    · have ok := (allowed (has_rights known here) site).2 i tracked
+      cases effect <;> exact ok
+    · exact site_kept (Bool.and_eq_true_iff.mp known).1 here descriptor site
+  exact Schedule.scheduled_kept held effect
 
 end Vive.Core.Reference.Interleaving.Hosted

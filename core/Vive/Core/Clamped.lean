@@ -49,7 +49,7 @@ private def Link.rewriteOp {proc : CheckedProc} {dst : Nat} {op op' : Op}
   ⟨link.pc,link.yes,link.no,by simpa only [same] using link.instruction,link.nonentry,link.only⟩
 
 private def externalStep : Op → Bool
-  | .call .. | .alloc .. | .fromWords .. | .reserve .. | .joinStart | .protocol _ | .choice => true
+  | .call .. | .alloc .. | .fromWords .. | .reserve .. | .joinStart | .protocol _ | .choice | .bank .. => true
   | _ => false
 
 theorem Link.before {op : Op} (link : Link proc dst op) (ordinary : externalStep op = false)

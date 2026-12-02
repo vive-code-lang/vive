@@ -5,14 +5,15 @@ import Vive.Core.Reference.FrameOccupancy.Scalar
 import Vive.Core.Reference.FrameOccupancy.Growth
 import Vive.Core.Reference.FrameOccupancy.Copies
 import Vive.Core.Reference.FrameOccupancy.Compact
-import Vive.Core.Reference.FrameOccupancy.Host
+import Vive.Core.Reference.FrameOccupancy.Objects
+import Vive.Core.Reference.Provider.Scheduled
 import Vive.Core.Reference.FrameOccupancy.Variants
 
 /-! Reference values and physical slot facts across ordinary calls. -/
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Check
 
-def simple (a : Facts) : Op → Option Edges
+def simple (d : Proc) (a : Facts) : Op → Option Edges
   | .divmod q r _ d => some ⟨(a.set! q (.data .scalar)).set! r (.data .scalar),
       match d with | .lit n => if n == 0 then some a else none | _ => some a⟩
   | .releaseEmpty src => some ⟨a.set! src .vacant,some a⟩
@@ -21,6 +22,11 @@ def simple (a : Facts) : Op → Option Edges
   | .move src dst => some { yes := (a.set! src .vacant).set! dst a[src]! }
   | .drop i | .clear i => some { yes := a.set! i .vacant }
   | .cmp .. | .boolEq .. | .shas .. | .joinStart | .choice | .byteStore .. => some ⟨a,some a⟩
+  | .bank bank => some <| match bank with
+    | .save .. => ⟨a,none⟩
+    | .restore dst _ => ⟨a.set! dst (.data .scalar),some a⟩
+    | .views i _ | .copy i .. => ⟨a.set! i (.data .owner),some a⟩
+    | .cleanup => ⟨clear a (Provider.cleanup d),none⟩
   | .protocol op => some ⟨match op with | .recvWord _ i => a.set! i (.data .scalar) | _ => a,some a⟩
   | .load dst .. | .byteLoad dst .. | .octetLoad dst .. | .octetFind dst .. | .lookup dst _ => some ⟨a.set! dst (.data .scalar),some a⟩
   | .equalViews dst .. | .sfind dst .. | .smask dst .. | .countZeros _ dst _ | .set dst _ | .bin _ dst .. | .select _ dst .. | .len dst _ | .capacity dst _ | .slen dst _ | .scap dst _ =>
@@ -30,10 +36,10 @@ def simple (a : Facts) : Op → Option Edges
   | _ => none
 
 theorem simple_sound (seen : Matches records args a s)
-    (ran : runOp policy s mem op = .ok out) (known : simple a op = some edges) :
+    (ran : runOp policy s mem op = .ok out) (known : simple d a op = some edges) :
     edges.observed records args out := by
   cases op <;> try cases known
-  case choice | protocol => cases ran
+  case choice | protocol | bank => cases ran
   case fromWords dst xs =>
     change newOwner policy s mem dst xs.length (fun _ => xs.toArray.mapM (readArg s)) = .ok out at ran
     unfold newOwner at ran
@@ -179,11 +185,11 @@ theorem simple_sound (seen : Matches records args a s)
 
 
 def transfers (rs : List Record) (a : Facts) (typed : Nat → Layout) (op : Op) : Option Edges :=
-  dense rs a typed op <|> slices rs a typed op <|> copies rs a op <|> variants rs a op <|> compact rs a op <|> host rs a op
+  dense rs a typed op <|> slices rs a typed op <|> copies rs a op <|> variants rs a op <|> compact rs a op <|> host rs a op <|> objects rs a typed op
 
 def primitive (rs : List Record) (d : Proc) (a : Facts) (op : Op) : Option Edges :=
   let typed := fun i => layout rs (Check.slotAt d i).ty
-  simple a op <|> projection rs a typed op <|> aggregate rs a typed op <|> storage rs a typed op <|> sparse rs a op <|> octets a op <|> growth a op <|> transfers rs a typed op
+  simple d a op <|> projection rs a typed op <|> aggregate rs a typed op <|> storage rs a typed op <|> sparse rs a op <|> octets a op <|> growth a op <|> transfers rs a typed op
 
 theorem chose {x y : Option Edges} (found : (x <|> y) = some item) :
     x = some item ∨ y = some item := by
@@ -202,12 +208,14 @@ theorem transfers_sound (seen : Matches records args a s)
   · exact variants_sound seen ran h
   rcases chose h with h | h
   · exact compact_sound seen ran h
+  rcases chose h with h | h
   · exact host_sound seen ran h
+  · exact objects_sound seen ran h
 
 theorem unpack_size (seen : Matches records args a s)
     (known : primitive records d a (.unpack src ids) = some edges)
     (held : liveAt s src = .ok (.record vs)) : ids.length = vs.length := by
-  simp only [primitive,simple,projection,aggregate,storage,sparse,octets,growth,transfers,dense,slices,copies,variants,compact,host] at known
+  simp only [primitive,simple,projection,aggregate,storage,sparse,octets,growth,transfers,dense,slices,copies,variants,compact,host,objects] at known
   split at known <;> try contradiction
   rename_i ts ty
   split at known <;> try contradiction

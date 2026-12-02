@@ -54,6 +54,19 @@ private def hosted (p : Checked) (name : String) : Result Unit := do
   let c ← (Interleaving.Hosted.certify {records := p.records,procs := p.procs.map (·.decl)} p name).mapError reprStr
   discard ((Interleaving.Hosted.access c).mapError reprStr)
 
+private def bankExample (source : String) (cfg : Vive.Runtime.Service.RunOptions)
+    (ok : Bool) (expected : List (Nat × UInt64)) (released : Array Nat) : Result Unit := do
+  let p ← Vive.Compiler.fromSource source
+  hosted p "main"
+  let q ← p.procedure "main"
+  let grants := Vive.Runtime.Service.Grants.ofEntry q.decl.capabilities.entry.model
+  let result ← Scheduler.execute p q (Array.replicate q.decl.args.length none) grants cfg {} 1024 {}
+  let .returned actual row := result.stop | throw "bank operation faulted"
+  unless actual == ok && result.memory.released == released && result.memory.held == 0 do
+    throw "bank operation changed an exit or lost an owner"
+  for (i,value) in expected do
+    unless (← readArg row (.reg i)) == value do throw s!"wrong bank result in slot {i}"
+
 private def recursive : Result Unit := do
   let p ← Vive.Compiler.fromSource (include_str "recursive-workers.vive")
   whole p "write_pair"
@@ -98,6 +111,13 @@ private def recursive : Result Unit := do
 
 private def exercise : Result Unit := do
   recursive
+  let copies := include_str "../bench/optimizer/copy/moved.vive"
+  bankExample copies {branch := false} true [(4,3)] #[0,1]
+  bankExample copies {deny := some (0,1)} false [] #[0,1]
+  let views := include_str "../bench/native/views.vive"
+  bankExample views {} true [(2,5),(4,42)] #[0]
+  bankExample views {branch := false} true [(2,100),(5,0)] #[0]
+  bankExample (include_str "../bench/native/move.vive") {} true [(2,37),(3,9),(4,14)] #[0,2,1]
   let service := include_str "service.vive"
   for src in [service,service.replace "  set packet 713" "  locals spare:owner\n  set packet 713"] do
     let p ← Vive.Compiler.fromSource src

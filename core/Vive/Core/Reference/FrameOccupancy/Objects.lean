@@ -1,0 +1,182 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Host
+
+namespace Vive.Core.Reference.FrameOccupancy.Composition
+open Ownership
+
+/-- Match the concrete decoder layout to the complete nested value type.
+    An offset must exist for every product field. -/
+private def representation (rs : List Record) (obj : ObjectShape) (expected : Layout) : Bool :=
+  match obj,expected with
+  | .scalar _,.scalar => true
+  | .array n e,.product ts => n == ts.length && ts.all (fun t => representation rs e (layout rs t))
+  | .product _ fs,.product ts =>
+    fs.length == ts.length && fs.length ≤ obj.layout.offsets.length &&
+      (fs.attach.zip ts).all (fun (f,t) => representation rs f.val (layout rs t))
+  | _,_ => false
+termination_by sizeOf obj
+decreasing_by
+  · simp; omega
+  · have := List.sizeOf_lt_of_mem f.property
+    simp; omega
+
+private theorem collect {xs : List α} {f : α → Option Value} {ts : List Ty}
+    (width : xs.length = ts.length) (built : xs.mapM f = some vs)
+    (rule : ∀ (i : Nat) x t v, xs[i]? = some x → ts[i]? = some t → f x = some v → Shaped rs (layout rs t) v) :
+    Shaped rs (.product ts) (.record vs) := by
+  induction xs generalizing ts vs with
+  | nil =>
+    have nothing : ts = [] := by simpa using width.symm
+    cases nothing; cases built; exact .product rfl (by simp)
+  | cons x xs ih =>
+    cases ts with
+    | nil => simp at width
+    | cons t ts =>
+      rw [List.mapM_cons] at built
+      obtain ⟨v,read,rest⟩ := Option.bind_eq_some.mp built
+      obtain ⟨tail,more,done⟩ := Option.bind_eq_some.mp rest
+      cases done
+      have head := rule 0 x t v rfl rfl read
+      have body := ih (by simpa using width) more (fun i x t v hx ht hv => rule (i+1) x t v hx ht hv)
+      cases body with
+      | product width items =>
+        refine .product (by simp [width]) ?_
+        intro k y hit
+        rcases List.mem_cons.mp hit with eq | hit
+        · cases eq; exact head
+        · exact items k y hit
+
+private theorem scalar_read (ran : readObject (.scalar t) bytes offset = some v) : Shaped rs .scalar v := by
+  rw [readObject.eq_def] at ran
+  obtain ⟨bits,_,ran⟩ := Option.bind_eq_some.mp ran
+  dsimp only at ran
+  split at ran
+  · cases ran; exact .fp
+  · obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp ran
+    cases done; exact .word
+  · obtain ⟨_,_,next⟩ := Option.bind_eq_some.mp ran
+    obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp next
+    cases done
+    unfold integerValue
+    split <;> constructor
+
+private theorem read_shape (fit : representation rs obj k)
+    (read : readObject obj bytes offset = some v) : Shaped rs k v := by
+  rw [representation.eq_def] at fit
+  split at fit <;> try contradiction
+  · exact scalar_read read
+  · rename_i n element ts
+    obtain ⟨size,each⟩ := Bool.and_eq_true_iff.mp fit
+    rw [readObject.eq_def] at read
+    dsimp only at read
+    obtain ⟨vs,children,done⟩ := Option.bind_eq_some.mp read
+    cases done
+    exact collect (by simp [beq_iff_eq.mp size]) children (fun _ _ t _ _ ht value =>
+      read_shape (List.all_eq_true.mp each t (List.mem_of_getElem? ht)) value)
+  · rename_i align fs ts
+    simp only [Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq] at fit
+    rw [readObject.eq_def] at read
+    dsimp only at read
+    obtain ⟨vs,children,done⟩ := Option.bind_eq_some.mp read
+    cases done
+    apply collect (by simp [Nat.min_eq_left fit.1.2,←fit.1.1]) children
+    intro i pair t x fromObject fromType item
+    obtain ⟨f,pos⟩ := pair
+    have hit : (f,t) ∈ fs.attach.zip ts := by
+      obtain ⟨inside,both⟩ := List.getElem?_eq_some_iff.mp fromObject
+      obtain ⟨within,rfl⟩ := List.getElem?_eq_some_iff.mp fromType
+      rw [List.getElem_zip] at both
+      cases both
+      have placed := List.getElem_mem (l := fs.attach.zip ts) (show i < (fs.attach.zip ts).length by simp [fit.1.1,within])
+      rwa [List.getElem_zip] at placed
+    exact read_shape (List.all_eq_true.mp fit.2 _ hit) item
+termination_by sizeOf obj
+decreasing_by
+  · simp_all; omega
+  · have := List.sizeOf_lt_of_mem f.property
+    simp_all; omega
+
+def objects (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Option Edges
+  | .object (.fill dst src n) => do
+    let .product ts := typed dst | none
+    if disposable rs a[dst]! ∧ disposable rs a[src]! ∧ n = ts.length ∧
+        ∀ t ∈ ts, a[src]!.fits (layout rs t) then return {yes := a.set! dst (.data (.product ts))}
+    none
+  | .object (.view dst ..) =>
+    if disposable rs a[dst]! then some ⟨a.set! dst .bytes,some a⟩ else none
+  | .object (.read dst _ _ shape) =>
+    let target := typed dst
+    if disposable rs a[dst]! ∧ disposable rs (Fact.store target) ∧ representation rs shape target then
+      some ⟨a.set! dst (Fact.store target),some a⟩
+    else none
+  | .object (.write ..) => some ⟨a,some a⟩
+  | _ => none
+
+theorem objects_sound (seen : Matches rs args a s)
+    (raw : runOp policy s m op = .ok out) (check : objects rs a typed op = some e) :
+    Handled rs args s m out e := by
+  cases op <;> try contradiction
+  case object op =>
+    cases op <;> simp only [objects] at check
+    case fill dst src n =>
+      split at check <;> try contradiction
+      rename_i ts kind
+      split at check <;> cases check
+      rename_i valid
+      obtain ⟨v,held,done⟩ := Result.bind_ok raw
+      cases done
+      have product : Shaped rs (.product ts) (.record (List.replicate n v)) := by
+        refine .product (by simp [valid.2.2.1]) ?_
+        intro t x hit
+        obtain ⟨i,bound,eq⟩ := List.mem_iff_getElem.mp hit
+        rw [List.getElem_zip,List.getElem_replicate] at eq
+        cases eq
+        exact seen.value (valid.2.2.2 _ (List.getElem_mem _)) held
+      refine ⟨seen.put dst (Fact.stored product),fun _ => preserved fun key => key.replace ?_⟩
+      rw [omitted key (seen.slot dst) valid.1,Asset.some,Asset.record]
+      symm; apply weight.zero
+      intro x hx; rw [(List.mem_replicate.mp hx).2]
+      have plain := omitted key (seen.slot src) valid.2.1
+      simpa only [source_slot held,Asset.some] using plain
+    case view dst src off count shape =>
+      split at check <;> cases check
+      rename_i clean
+      obtain ⟨_,_,next⟩ := Result.bind_ok raw
+      obtain ⟨_,_,next⟩ := Result.bind_ok next
+      obtain ⟨_,_,done⟩ := Result.bind_ok next
+      dsimp only at done
+      split at done
+      · split at done <;> cases done
+        · exact .no seen
+        · exact ⟨seen.put dst ⟨_,rfl⟩,fun _ => preserved fun key =>
+            key.replace (by simp [omitted key (seen.slot dst) clean])⟩
+      · cases done; exact .no seen
+    case read dst src idx shape =>
+      split at check <;> cases check
+      rename_i valid
+      obtain ⟨_,_,next⟩ := Result.bind_ok raw
+      obtain ⟨_,_,done⟩ := Result.bind_ok next
+      dsimp only at done
+      split at done
+      · cases done; exact .no seen
+      simp only [pure_bind] at done
+      split at done
+      · rename_i v read
+        cases done
+        have content := Fact.stored (args := args) (read_shape valid.2.2 read)
+        exact ⟨seen.put dst content,fun _ => preserved fun key =>
+          key.replace ((omitted key (seen.slot dst) valid.1).trans (omitted key content valid.2.1).symm)⟩
+      · cases done; exact .no seen
+    case write =>
+      cases check
+      obtain ⟨_,_,next⟩ := Result.bind_ok raw
+      obtain ⟨_,_,done⟩ := Result.bind_ok next
+      dsimp only at done
+      split at done
+      · cases done; exact .no seen
+      simp only [pure_bind] at done
+      obtain ⟨_,_,stored⟩ := Result.bind_ok done
+      cases stored
+      exact ⟨seen,fun _ => ⟨Nat.le_refl _,fun key => by cases key <;> rfl⟩⟩
+
+end Vive.Core.Reference.FrameOccupancy.Composition

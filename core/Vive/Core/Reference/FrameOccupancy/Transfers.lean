@@ -74,7 +74,7 @@ private theorem mapped (xs : List α) (f : α → Result β) (h : xs.toArray.map
 
 theorem simple_balance (seen : Matches rs args row s) (guard : safeOp rs row op)
     (funds : Asset.capacity.frame s ≤ m.held) (raw : runOp policy s m op = .ok out)
-    (known : simple row op = some edges) : Step s m out := by
+    (known : simple d row op = some edges) : Step s m out := by
   cases op <;> try contradiction
   case fromWords d words =>
     exact new_owner (policy := policy) (initial := fun _ => words.toArray.mapM (readArg s)) seen guard (fun _ made => mapped words _ made) raw

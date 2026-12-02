@@ -19,20 +19,38 @@ private theorem Began.machine {a : Activation} (input : Began source p names q a
   obtain ⟨_,_,resolved,⟨cert⟩⟩ := input.body
   exact cert.balance resolved input.valid current.typed funds Ownership.Accounted.closed (.ordinary (host := ()) ran)
 
+private theorem Began.scheduled {a : Activation} (input : Began source p names q args)
+    (before : Current p policy q args a.frame a.stack) (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n))
+    (change : Provider.Observed a.frame.proc.decl op a.frame.slots ok slots)
+    (update : Update op a.frame.slots m slots after) (funded : held (.active a) .capacity ≤ m.held) :
+    Balance (fun x => x.frame a.frame.slots) m (fun x => x.frame slots) after := by
+  cases update with
+  | cleanup effects =>
+    apply effects.balance
+    simp only [held,contents,heldSlots_weight] at funded
+    omega
+  | same plain =>
+    obtain ⟨_,_,foundRoot,⟨cert⟩⟩ := input.body
+    obtain ⟨_,_,_,seen,guard⟩ := cert.transfers foundRoot input.valid before.typed site
+    apply Ownership.same
+    intro asset
+    cases change <;> try rfl
+    case cleared => contradiction
+    case viewed old extent | copied old extent =>
+      symm
+      apply asset.replace
+      simp [old,extent]
+    all_goals rw [asset.replace (v := some (.word _)) (by rw [Ownership.omitted asset (seen.slot _) guard]; simp)]
+
 private theorem Action.balance (action : Action p policy m task next n) (safe : Control p names)
     (live : Forest source p names policy q args task) (funded : held task .capacity ≤ m.held) :
     Balance (held task) m (held next) n := by
   cases action with
   | same | denied => exact Ownership.same (fun _ => rfl)
-  | scheduled site change =>
+  | @scheduled _ _ _ _ a _ _ _ _ site change update _ =>
     cases live with | active input before =>
-      obtain ⟨_,_,foundRoot,⟨cert⟩⟩ := input.body
-      obtain ⟨_,_,_,seen,guard⟩ := cert.transfers foundRoot input.valid before.typed site
-      apply Ownership.same
-      intro a
-      cases change <;> try rfl
-      simp only [held,contents,heldSlots_weight]
-      rw [a.replace (v := some (.word _)) (by rw [Ownership.omitted a (seen.slot _) guard]; simp)]
+      rw [held_active,held_active]
+      exact (input.scheduled before site change update funded).extend (fun x => weight (fun k => x.frame k.caller.slots) a.stack)
   | @advance _ _ b run =>
     cases live with | active input before =>
       rw [held_active b]

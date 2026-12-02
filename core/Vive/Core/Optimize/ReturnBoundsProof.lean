@@ -478,7 +478,7 @@ private theorem replay_provider (published : Issued prog calls inputs) (evidence
       intro promise hit
       have live : 0 < callee.code.size := by have := (Array.getElem?_eq_some_iff.mp exitAt).1; omega
       obtain ⟨inner,covered,proof,checked⟩ := published name callee found live ok promise (subset name ok promise hit)
-      exact return_sound proof history.raw (child inner covered) checked exitAt
+      exact return_sound proof history.toRaw (child inner covered) checked exitAt
 
   | @denied _ _ _ _ op _ _ _ site reason prior =>
       intro deps subset

@@ -30,7 +30,7 @@ theorem set_other {s : Slots} (d : Nat) (v : Option Value) :
   have ne : d ≠ j := Ne.symm (by simpa using h)
   simp [Array.set!_eq_setIfInBounds,ne]
 
-private theorem moved_other (slots : Slots) (args : List Nat) (j : Nat) (outside : j ∉ args) :
+theorem moved_other (slots : Slots) (args : List Nat) (j : Nat) (outside : j ∉ args) :
     (moveArgs slots args)[j]? = slots[j]? := by
   induction args generalizing slots with
   | nil => rfl

@@ -10,7 +10,7 @@ def ordinary : Instr → Bool
     .step .choice .. | .step .joinStart .. => false
   | _ => true
 
-def special (x : Instr) := x matches .step .joinStart .. | .step .choice .. | .step (.protocol _) ..
+def special (x : Instr) := x matches .step .joinStart .. | .step .choice .. | .step (.protocol _) .. | .step (.bank _) ..
 
 def Routed (d : Proc) (positions : List Nat) (windows : List CallWindow) : Prop :=
   positions.length = d.args.length ∧ ∀ i : Fin d.args.length,

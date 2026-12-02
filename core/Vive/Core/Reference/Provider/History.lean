@@ -23,7 +23,7 @@ inductive History (p : Checked) (policy : RunPolicy) (supplied : Supply) :
       (site : proc.code[pc]? = some (.step op yes no)) (eligible : canRefuse op = true) :
       History p policy supplied proc start no s
   | scheduled (prior : History p policy supplied proc start pc s)
-      (site : proc.code[pc]? = some (.step op yes no)) (raw : Observed op s ok next) :
+      (site : proc.code[pc]? = some (.step op yes no)) (raw : Observed proc.decl op s ok next) :
       History p policy supplied proc start (if ok then yes else no) next
   | windowRefused (prior : History p policy supplied proc start pc s)
       (instr : proc.code[pc]? = some (.step (.call name types args (w :: ws)) yes no))

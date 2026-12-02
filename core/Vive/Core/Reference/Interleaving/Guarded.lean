@@ -110,11 +110,14 @@ theorem Action.guards {k : Watch} (action : Action p policy m task next n) (safe
   cases action with
   | same => exact ⟨ready,Watch.refl valid⟩
   | denied => cases ready with | active now => exact ⟨.active now,Watch.refl valid⟩
-  | scheduled site change =>
+  | scheduled site change update _ =>
     cases live with | active input here =>
       cases ready with | active now =>
         have known := stays safe input.registered here.choose_spec.1
-        exact ⟨.active (now.stable (scheduled_kept grants known site change)),Watch.refl valid⟩
+        refine ⟨.active (now.stable (scheduled_kept grants known site change)),?_⟩
+        unfold Watch.guards Interleaving.valid
+        rw [update.backing.1,update.backing.2]
+        exact ⟨valid,fun _ _ => rfl⟩
   | advance run =>
     cases live with | active input here =>
       cases ready with | active now =>

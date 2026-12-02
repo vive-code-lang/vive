@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.HostState
+import Vive.Core.Reference.Interleaving.Bank
 import Vive.Core.Reference.FrameOccupancy.Inventory
 
 namespace Vive.Core.Reference.Interleaving.Hosted
@@ -68,9 +69,11 @@ inductive Action (p : Checked) (policy : RunPolicy) (m : Memory) : Task → Task
       (eligible : Provider.canRefuse op = true) :
       Action p policy m (.active a) (.active {a with frame := {a.frame with pc := n}}) m
   | scheduled (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n))
-      (effect : Provider.Observed op a.frame.slots ok slots) :
+      (effect : Provider.Observed a.frame.proc.decl op a.frame.slots ok slots)
+      (update : Update op a.frame.slots m slots after)
+      (permitted : ∀ bank, op = .bank bank → Scoped bank a.frame.slots ok) :
       Action p policy m (.active a)
-        (.active {a with frame := {a.frame with pc := if ok then y else n,slots},held}) m
+        (.active {a with frame := {a.frame with pc := if ok then y else n,slots},held,banks}) after
   | advance (ran : Machine.advance p policy a.frame a.stack m = .ok (.next b.frame b.stack n)) :
       Action p policy m (.active a) (.active b) n
   | stop (ran : Machine.advance p policy a.frame a.stack m = .ok (.stop (.returned ok slots) n)) :

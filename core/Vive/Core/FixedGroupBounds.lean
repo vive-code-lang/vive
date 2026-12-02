@@ -83,7 +83,7 @@ private theorem Describes.at_step (h : Describes proc pc slot ok target delta)
   | jump atPC => rw [hit] at atPC; cases atPC
   | step atPC change => rw [hit] at atPC; cases atPC; exact ⟨rfl,change⟩
 
-private theorem Change.no_event (h : Change i op ok delta) (raw : Provider.Observed op s ok t) : False := by
+private theorem Change.no_event (h : Change i op ok delta) (raw : Provider.Observed dec op s ok t) : False := by
   cases h with
   | update matched => cases raw <;> cases matched
   | unchanged _ _ => cases raw <;> contradiction

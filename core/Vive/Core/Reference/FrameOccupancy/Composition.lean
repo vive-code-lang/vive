@@ -10,10 +10,10 @@ import Vive.Analysis.Reachable
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Check
 
-private def gather {α : Type} [Inhabited α] (a : Array α) (xs : List Nat) : Array α :=
+def gather {α : Type} [Inhabited α] (a : Array α) (xs : List Nat) : Array α :=
   (xs.map (fun i => a[i]!)).toArray
 
-private theorem Matches.gathered (seen : Matches records args a s) (xs : List Nat) :
+theorem Matches.gathered (seen : Matches records args a s) (xs : List Nat) :
     Matches records args (gather a xs) (gather s xs) := by
   refine ⟨by simp [Composition.gather], fun j => ?_⟩
   simp only [Composition.gather,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,
@@ -22,7 +22,7 @@ private theorem Matches.gathered (seen : Matches records args a s) (xs : List Na
   | none => trivial
   | some i => simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] using seen.slot i
 
-private theorem Matches.views (seen : Matches records args a s) (views : List (Nat × ByteView))
+theorem Matches.views (seen : Matches records args a s) (views : List (Nat × ByteView))
     (typed : ∀ i ∈ views.map Prod.fst, a[i]! = Fact.bytes) :
     Matches records args a (restoreParents views s) := by
   induction views generalizing s with
@@ -58,11 +58,11 @@ private theorem Fact.subst_holds (seen : Matches records args actuals values)
 
 /-- Read every substituted origin from the pre-call frame. Apply physical
     return writes in declaration order, even if actual arguments repeat. -/
-private def resume (a : Facts) (xs : List Nat) (out : Facts) : Facts :=
+def resume (a : Facts) (xs : List Nat) (out : Facts) : Facts :=
   let input := gather a xs
   xs.zipIdx.foldl (fun f (i,j) => f.set! i (out[j]!.subst input)) (clear a xs)
 
-private theorem Matches.resume (seen : Matches records args a s) (xs : List Nat)
+theorem Matches.resume (seen : Matches records args a s) (xs : List Nat)
     (entered : Matches records args (gather a xs) values) (done : Matches records values out returned) :
     Matches records args (resume a xs out) (restoreArgs (moveArgs s xs) xs returned) := by
   have applyWrites {f : Facts} {slots : Slots} (writes : List (Nat × Nat)) (before : Matches records args f slots) :
@@ -75,8 +75,7 @@ private theorem Matches.resume (seen : Matches records args a s) (xs : List Nat)
       exact ih (before.put i (Fact.subst_holds entered (done.slot j)))
   exact applyWrites xs.zipIdx (seen.clear xs)
 
-/-- Unpacking zips fields with destinations. Only the outer arity of a
-    plain product is needed to prove that every destination is filled. -/
+/-- The plain product arity used by the worker capture analysis. -/
 def productSize (records : List Record) : Ty → Option Nat
   | .array n _ => some n
   | .named name _ => do
@@ -98,7 +97,7 @@ theorem Inputs.bytes (h : Inputs records d args) : ByteInputs d args := by
   rw [CallInventory.value_eq_join] at hv
   cases val : args[i]? <;> simp_all
 
-private def Fits (records : List Record) (d : Proc) (actuals : Facts) : Prop :=
+def Fits (records : List Record) (d : Proc) (actuals : Facts) : Prop :=
   actuals.size = d.args.length ∧ ∀ i : Fin d.args.length,
     actuals[i.val]!.present = some d.args[i].live ∧
     (d.args[i].live = true → d.args[i].ty.isByteView = true → actuals[i.val]! = .bytes) ∧
@@ -106,7 +105,7 @@ private def Fits (records : List Record) (d : Proc) (actuals : Facts) : Prop :=
 
 private instance (d : Proc) (a : Facts) : Decidable (Fits records d a) := by unfold Fits; infer_instance
 
-private theorem Matches.inputs (seen : Matches records args actuals values) (valid : Fits records d actuals) :
+theorem Matches.inputs (seen : Matches records args actuals values) (valid : Fits records d actuals) :
     Inputs records d values := by
   refine ⟨seen.size.symm.trans valid.1, ?_, ?_, ?_⟩
   · intro i slot atI
@@ -122,7 +121,7 @@ private theorem Matches.inputs (seen : Matches records args actuals values) (val
     obtain ⟨inside,rfl⟩ := List.getElem?_eq_some_iff.mp atI
     exact Fact.shaped (seen.slot i) ((valid.2 ⟨i,inside⟩).2.2 live)
 
-private def initial (records : List Record) (d : Proc) (s : Live) : Facts :=
+def initial (records : List Record) (d : Proc) (s : Live) : Facts :=
   Array.ofFn fun i : Fin s.size => match s[i].present with
     | none => .unknown
     | some false => .vacant
@@ -131,7 +130,7 @@ private def initial (records : List Record) (d : Proc) (s : Live) : Facts :=
         if d.args[i.val]!.ty matches .ref _ | .slice _ then .input i shape else Fact.store shape
       else .bytes
 
-private theorem Matches.initial (inputs : Inputs records proc.decl args) (entered : Realizes live (entrySlots proc args)) :
+theorem Matches.initial (inputs : Inputs records proc.decl args) (entered : Realizes live (entrySlots proc args)) :
     Matches records args (initial records proc.decl live) (entrySlots proc args) := by
   refine ⟨by simp [Composition.initial,entered.size_eq], fun i => ?_⟩
   by_cases inside : i < live.size
@@ -175,12 +174,11 @@ private theorem Matches.initial (inputs : Inputs records proc.decl args) (entere
 /-- An initially live unscoped reference is returned unchanged. An exact
     reference result denotes a projection from its declared entry argument. -/
 def occupied (records : List Record) (slot : Slot) (i : Nat) (root : Option Nat) : Fact :=
-  if slot.ty matches .ref _ then
+  if slot.ty matches .ref _ | .slice _ then
     match root with
     | some j => .loan j (layout records slot.ty)
     | none => if slot.live then .input i (layout records slot.ty) else Fact.store (layout records slot.ty)
   else if slot.ty.isByteView then .bytes
-  else if (slot.ty matches .slice _) && slot.live && slot.origins.isNone then .input i (layout records slot.ty)
   else Fact.store (layout records slot.ty)
 
 theorem occupied_kind (slot : Slot) (i : Nat) (root : Option Nat) :
@@ -212,8 +210,8 @@ private def observed (records : List Record) (d : Proc) (s : Live) : Facts :=
   Array.ofFn fun i : Fin s.size => match s[i].present with
     | none => if s[i] matches .partitioned .. then .vacant else .possible (layout records (slotAt d i).ty)
     | some false => .vacant
-    -- Reference origins in this proof refer to *entry arguments*. A
-    -- temporary local still proves occupancy, without an invented input.
+    -- A loan rooted in a temporary retains its shape without claiming
+    -- a projection from an immutable entry argument.
     | some true => occupied records (slotAt d i) i (s[i].origin?.bind (original d s s.size))
 
 def result (records : List Record) (d : Proc) (ok : Bool) (i : Nat) (arg : Slot) : Fact :=
@@ -272,6 +270,17 @@ theorem Outputs.stored {i : Nat} (done : Outputs records d args ok slots) (found
   simp only [result,retained,if_true] at seen
   exact Fact.shaped seen (.inr (occupied_kind a i _))
 
+theorem Outputs.sliceOrigin {i : Nat} (done : Outputs records d args ok slots)
+    (found : d.args[i]? = some a) (kind : a.ty = .slice t) (retained : d.liveOnExit ok a = true)
+    (named : a.exactRoot? = some name) (rootIndex : slotIndex d name = .ok j) :
+    ∃ parent xs lo hi, args[j]! = some parent ∧ slots[i]! = some (.slice xs lo hi) ∧
+      Projection parent (.slice xs lo hi) ∧ lo ≤ hi ∧ hi ≤ xs.size := by
+  have seen := done.formal found
+  simp only [result,occupied,kind,named,Option.bind,rootIndex,Except.toOption,retained,if_true] at seen
+  obtain ⟨parent,child,source,output,path,typed⟩ := seen
+  cases typed with
+  | slice _ bounds => exact ⟨parent,_,_,_,source,output,path,bounds⟩
+
 /-- No owning occurrence can be left in a returned local. -/
 theorem Outputs.free (done : Outputs records d args ok slots) (a : Ownership.Asset)
     (past : d.args.length ≤ i) : a.slot slots[i]! = 0 := by
@@ -304,17 +313,17 @@ theorem Outputs.returned (done : Outputs records d args ok slots) : Returned d a
     simpa only [CallInventory.value_eq_join] using seen.1
   · intro i a t found sliceType noRoot live retained
     have seen := done.formal found
-    simp only [result,occupied,sliceType,Ty.isByteView,noRoot,live,retained] at seen
+    simp only [result,occupied,sliceType,Slot.exactRoot?,noRoot,Option.bind_none,live,retained,if_true] at seen
     simpa only [CallInventory.value_eq_join] using seen.1
   · intro i a t name j found refType named rootIndex retained
     have seen := done.formal found
     simp only [result,occupied,refType,named,Option.bind,rootIndex,Except.toOption,retained,if_true] at seen
-    obtain ⟨root,child,source,output,path,_⟩ := seen
-    obtain ⟨v,rfl⟩ := path.reference
-    exact ⟨root,v,(CallInventory.value_eq_join args j).symm.trans source,
+    obtain ⟨root,child,source,output,path,typed⟩ := seen
+    cases typed
+    exact ⟨root,_,(CallInventory.value_eq_join args j).symm.trans source,
       (CallInventory.value_eq_join slots i).symm.trans output,path⟩
 
-private theorem Matches.realizes (seen : Matches records args (observed records d s) slots) : Realizes s slots := by
+theorem Matches.realizes (seen : Matches records args (observed records d s) slots) : Realizes s slots := by
   refine ⟨by simpa [observed] using seen.size, ?_⟩
   intro i state found b known
   obtain ⟨inside,rfl⟩ := Array.getElem?_eq_some_iff.mp found
@@ -323,19 +332,37 @@ private theorem Matches.realizes (seen : Matches records args (observed records 
   rw [getElem!_pos (observed records d s) i (by simp [observed,inside])]
   cases b <;> simp [observed, known, occupied_present]; rfl
 
-private def Windowed (records : List Record) (d : Proc) (ws : List CallWindow) (actuals : Facts) :=
+/-- An ambiguous occupancy can still describe a definite storage type.
+    This holds at internal PCs, not just when a procedure returns. -/
+theorem Matches.typedSlot {i : Nat} {value : Value} (seen : Matches records args (observed records d s) slots)
+    (held : slots[i]! = some value) : Shaped records (layout records (slotAt d i).ty) value := by
+  have inside : i < (observed records d s).size := seen.size ▸ Ownership.inFrame held
+  have room : i < s.size := by simpa [observed] using inside
+  have here := seen.slot i
+  rw [getElem!_pos (observed records d s) i inside,held] at here
+  simp only [observed,Array.getElem_ofFn,Fin.getElem_fin] at here
+  cases state : s[i].present <;> simp only [state] at here
+  · split at here <;> first | contradiction | exact here _ rfl
+  · rename_i b
+    cases b
+    · contradiction
+    · obtain ⟨x,eq,typed⟩ := Fact.shaped here (.inr (occupied_kind (slotAt d i) i _))
+      cases eq
+      exact typed
+
+def Windowed (records : List Record) (d : Proc) (ws : List CallWindow) (actuals : Facts) :=
   ∀ i ∈ ws.map (·.position), actuals[i]! = Fact.bytes ∧ ∀ ok : Bool, (outputs records d ok)[i]! = Fact.bytes
 
 private instance (records d ws actuals) : Decidable (Windowed records d ws actuals) := by
   unfold Windowed; infer_instance
 
-private def Aliases (rs : List Record) (d : Proc) (row : Facts) (ids : List Nat) : Prop :=
+def Aliases (rs : List Record) (d : Proc) (row : Facts) (ids : List Nat) : Prop :=
   ids.zipIdx.Pairwise fun p q =>
     p.1 ≠ q.1 ∨ Ownership.disposable rs row[p.1]! ∧ ∀ ok : Bool, Ownership.disposable rs (outputs rs d ok)[p.2]!
 
 private instance (rs d row ids) : Decidable (Aliases rs d row ids) := by unfold Aliases; infer_instance
 
-private inductive Step (program : Checked) (names : List String) (d : Proc) (a yes no : Facts) : Op → Prop where
+inductive Step (program : Checked) (names : List String) (d : Proc) (a yes no : Facts) : Op → Prop where
   | op (computed : primitive program.records d a op = some edges) (success : Refines edges.yes yes)
       (refusal : ∀ b ∈ edges.no, Refines b no) : Step program names d a yes no op
   | call (covered : name ∈ names) (resolved : program.findProc? name = some callee)
@@ -347,14 +374,14 @@ private inductive Step (program : Checked) (names : List String) (d : Proc) (a y
         Refines (resume a xs (outputs program.records callee.decl ok)) (if ok then yes else no)) :
       Step program names d a yes no (.call name tys xs ws)
 
-private def At (program : Checked) (names : List String) (d : Proc)
+def At (program : Checked) (names : List String) (d : Proc)
     (facts : Nat → Facts) (pc : Nat) : Instr → Prop
   | .jump dst => Refines (facts pc) (facts dst)
   | .step op yes no => Step program names d (facts pc) (facts yes) (facts no) op
   | .ret ok => Refines (facts pc) (outputs program.records d ok)
   | .fault => True
 
-private abbrev Rows := Array (Option Live)
+abbrev Rows := Array (Option Live)
 def state (rows : Rows) (i : Nat) : Live := rows[i]?.join.getD #[]
 def factsAt (records : List Record) (d : Proc) (rows : Rows) (i : Nat) := observed records d (state rows i)
 
@@ -422,20 +449,56 @@ private theorem Certificate.body (cert : Certificate source program entryName ho
   · simp only [Supplied,resolved,Option.any_some,Bool.and_eq_true] at leaf
     rcases ordinary with h | h | h | h <;> simp_all
 
-private theorem denied_edge (eligible : Provider.canRefuse op)
+theorem denied_edge (eligible : Provider.canRefuse op)
     (computed : primitive rs d a op = some edges) : edges.no = some a := by
   cases op <;> try contradiction
   case alloc | fromWords | joinStart => cases computed; rfl
   case reserve =>
-    simp only [primitive,simple,projection,aggregate,storage,sparse,octets,growth,transfers,dense,slices,copies,variants,compact,host] at computed
+    simp only [primitive,simple,projection,aggregate,storage,sparse,octets,growth,transfers,dense,slices,copies,variants,compact,host,objects] at computed
     split at computed <;> cases computed <;> rfl
 
-private theorem scheduled_edge (seen : Matches rs args a s) (observed : Provider.Observed op s ok next)
+theorem scheduled_edge (seen : Matches rs args a s) (observed : Provider.Observed d op s ok next)
     (known : primitive rs d a op = some edges) : edges.observed rs args ⟨ok,next,{}⟩ := by
   cases observed <;> cases known
-  case received.refl => exact seen.put _ (Fact.stored .word)
+  case received.refl | restored.refl => exact seen.put _ (Fact.stored .word)
+  case viewed.refl | copied.refl => exact seen.put _ (Fact.stored .owner)
+  case cleared.refl => exact seen.clear _
   case protocol.refl op other => cases op <;> first | contradiction | cases ok <;> first | exact seen | exact ⟨_,rfl,seen⟩
   all_goals first | exact seen | exact ⟨_,rfl,seen⟩ | cases ok <;> first | exact seen | exact ⟨_,rfl,seen⟩
+
+private theorem Step.enters (rule : Step p names d row yes no (.call name types xs ws))
+    (seen : Matches p.records args row slots)
+    (found : p.procs.find? (·.decl.name == name) = some child)
+    (prepared : prepareCall slots xs ws = .ok (some (actual,parents))) :
+    name ∈ names ∧ Inputs p.records child.decl actual := by
+  cases rule with
+  | op computed => cases computed
+  | call covered resolved fits _ windows _ _ =>
+    rw [Checked.findProc?_eq,found] at resolved
+    cases resolved
+    obtain ⟨children,rfl,order,_⟩ := prepare_views prepared
+    exact ⟨covered,((seen.gathered _).views children (fun i hit => (windows i (order ▸ hit)).1)).inputs fits⟩
+
+theorem Step.resumed (rule : Step p names d row yes no (.call name types xs ws))
+    (seen : Matches p.records args row slots)
+    (found : Machine.findProc p name = .ok child)
+    (prepared : prepareCall slots xs ws = .ok (some (actual,parents)))
+    (delivered : Outputs p.records child.decl actual ok resultSlots)
+    (returnable : .ret ok ∈ child.code ∨ child.decl.nativeLeaf.isSome) :
+    Matches p.records args (if ok then yes else no)
+      (restoreArgs (moveArgs slots xs) xs (restoreParents parents resultSlots)) := by
+  cases rule with
+  | op computed => cases computed
+  | call _ resolved _ _ windows _ restore =>
+    rw [Checked.findProc?_eq,Provider.resolved found] at resolved
+    cases resolved
+    obtain ⟨children,rfl,order,kept⟩ := prepare_views prepared
+    have actual := (seen.gathered _).views children (fun i hit => (windows i (order ▸ hit)).1)
+    have published := Matches.views delivered _ (fun i hit => (windows i (List.mem_reverse.mp (kept ▸ hit))).2 _)
+    exact (seen.resume _ actual published).weaken (restore _ returnable)
+
+private theorem fromList {p : Checked} (found : p.procs.find? (·.decl.name == name) = some child) :
+    Machine.findProc p name = .ok child := by simp [Machine.findProc,Checked.findProc?_eq,found]
 
 private theorem walk (cert : Certificate source program root hosted)
     (path : Provider.History program policy (Supply program.records) proc start pc slots)
@@ -482,38 +545,22 @@ private theorem walk (cert : Certificate source program root hosted)
     | call _ _ _ preflight _ _ _ => exact before.weaken (preflight rfl)
   | @call _ _ _ _ _ _ _ _ _ _ _ _ target ret _ _ prior site prepared found call exit ih inner =>
     have before := ih body entered
-    cases body.lookup entered prior before site with
-    | op computed => cases computed
-    | call covered resolved fits _ windows _ restore =>
-      rw [Checked.findProc?_eq,found] at resolved
-      cases resolved
-      obtain ⟨children,rfl,order,parents⟩ := prepare_views prepared
-      have has : target.code.isEmpty = false := by
-        have inside := (Array.getElem?_eq_some_iff.mp exit).1
-        change (target.code.size == 0) = false
-        exact beq_eq_false_iff_ne.mpr (by omega)
-      obtain ⟨_,callee⟩ := cert.body covered (by simpa using found) (.inr (.inr (.inl has)))
-      have actual := (before.gathered _).views children (fun i hit => (windows i (order ▸ hit)).1)
-      have initial := callee.enter (actual.inputs fits)
-      have after := inner callee initial
-      have result := after.weaken (callee.lookup initial call after exit)
-      have published := result.views _ (fun i hit => (windows i (List.mem_reverse.mp (parents ▸ hit))).2 _)
-      have resumed := (before.resume _ actual published).weaken (restore _ (.inl (Array.mem_of_getElem? exit)))
-      simpa only [apply_ite] using resumed
-
+    have rule := body.lookup entered prior before site
+    obtain ⟨covered,actual⟩ := Step.enters rule before found prepared
+    have has : target.code.isEmpty = false := by
+      have inside := (Array.getElem?_eq_some_iff.mp exit).1
+      change (target.code.size == 0) = false
+      exact beq_eq_false_iff_ne.mpr (by omega)
+    obtain ⟨_,callee⟩ := cert.body covered (by simpa using found) (.inr (.inr (.inl has)))
+    have initial := callee.enter actual
+    have after := inner callee initial
+    have result := after.weaken (callee.lookup initial call after exit)
+    simpa only [apply_ite] using Step.resumed rule before (fromList found) prepared result (.inl (Array.mem_of_getElem? exit))
   | native prior site prepared found leaf given ih =>
     have before := ih body entered
-    cases body.lookup entered prior before site with
-    | op computed => cases computed
-    | call _ resolved fits _ windows _ restore =>
-      rw [Checked.findProc?_eq,found] at resolved
-      cases resolved
-      obtain ⟨children,rfl,order,parents⟩ := prepare_views prepared
-      have actual := (before.gathered _).views children (fun i hit => (windows i (order ▸ hit)).1)
-      have result := given (actual.inputs fits)
-      have published := Matches.views result _ (fun i hit => (windows i (List.mem_reverse.mp (parents ▸ hit))).2 _)
-      have resumed := (before.resume _ actual published).weaken (restore _ (.inr (by simp [leaf])))
-      simpa only [apply_ite] using resumed
+    have rule := body.lookup entered prior before site
+    have typed := (Step.enters rule before found prepared).2
+    simpa only [apply_ite] using Step.resumed rule before (fromList found) prepared (given typed) (.inr (by simp [leaf]))
 
 /-- At every visited PC of the certified entry frame, including ordinary
     returns from nested calls, the physical slots realize the flow analysis. -/
@@ -536,15 +583,9 @@ private theorem savedEntry (cert : Certificate source program name)
   | push _ prior site prepared found ih =>
     obtain ⟨_,_,body,entry⟩ := ih
     have seen := walk cert (Provider.History.lift prior) body entry
-    cases body.lookup entry (Provider.History.lift prior) seen site with
-    | op computed => cases computed
-    | call covered resolved fits _ windows aliases _ =>
-      rw [Checked.findProc?_eq,found] at resolved
-      cases resolved
-      obtain ⟨children,rfl,order,_⟩ := prepare_views prepared
-      obtain ⟨_,callee⟩ := cert.body covered (by simpa using found) (.inl rfl)
-      have actual := (seen.gathered _).views children (fun i hit => (windows i (order ▸ hit)).1)
-      exact ⟨_,_,callee,callee.enter (actual.inputs fits)⟩
+    obtain ⟨member,typed⟩ := Step.enters (body.lookup entry (Provider.History.lift prior) seen site) seen found prepared
+    obtain ⟨_,callee⟩ := cert.body member (by simpa using found) (.inl rfl)
+    exact ⟨_,_,callee,callee.enter typed⟩
 
 /-- The current frame may belong to an ordinary helper. Its physical
     arguments are derived from the original caller and intervening calls. -/
@@ -568,15 +609,9 @@ private theorem suppliedEntry (cert : Certificate source program name hosted)
   | push _ prior site prepared found ordinary ih =>
     obtain ⟨_,_,body,entry⟩ := ih
     have seen := walk cert prior body entry
-    cases body.lookup entry prior seen site with
-    | op computed => cases computed
-    | call covered resolved fits _ windows aliases _ =>
-      rw [Checked.findProc?_eq,found] at resolved
-      cases resolved
-      obtain ⟨children,rfl,order,_⟩ := prepare_views prepared
-      obtain ⟨_,callee⟩ := cert.body covered (by simpa using found) (.inr (.inr (.inr ordinary)))
-      have actual := (seen.gathered _).views children (fun i hit => (windows i (order ▸ hit)).1)
-      exact ⟨_,_,callee,callee.enter (actual.inputs fits)⟩
+    obtain ⟨member,typed⟩ := Step.enters (body.lookup entry prior seen site) seen found prepared
+    obtain ⟨_,callee⟩ := cert.body member (by simpa using found) (.inr (.inr (.inr ordinary)))
+    exact ⟨_,_,callee,callee.enter typed⟩
 
 theorem suppliedCurrent (cert : Certificate source program name hosted)
     (resolved : program.findProc? name = some proc) (inputs : Inputs program.records proc.decl args)
@@ -588,6 +623,14 @@ theorem suppliedCurrent (cert : Certificate source program name hosted)
   obtain ⟨_,_,body,start⟩ := suppliedEntry cert resolved inputs saved
   have seen := walk cert path body start
   exact ⟨_,body.flow,seen.realizes,_,seen⟩
+
+theorem Certificate.value {root : CheckedProc} (cert : Certificate source program name hosted)
+    (resolved : program.findProc? name = some root) (inputs : Inputs program.records root.decl args)
+    (current : Provider.Current program policy (Supply program.records) root (entrySlots root args) frame stack)
+    (read : liveAt frame.slots i = .ok v) :
+    Shaped program.records (layout program.records (slotAt frame.proc.decl i).ty) v := by
+  obtain ⟨_,_,_,_,seen⟩ := suppliedCurrent cert resolved inputs current
+  exact Matches.typedSlot seen (source_slot read)
 
 theorem Certificate.transfers {root : CheckedProc} (cert : Certificate source program name hosted)
     (resolved : program.findProc? name = some root) (inputs : Inputs program.records root.decl args)
@@ -646,24 +689,16 @@ end Vive.Core.Reference.Ownership
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Check
 
-theorem Certificate.called {root : CheckedProc} (cert : Certificate source program entryName hosted)
-    (resolved : program.findProc? entryName = some root) (inputs : Inputs program.records root.decl args)
-    (current : Provider.Current program policy (Supply program.records) root (entrySlots root args) f stack)
-    (site : f.proc.code[f.pc]? = some (.step (.call name types xs ws) yes no))
-    (found : Machine.findProc program name = .ok child)
-    (prepared : prepareCall f.slots xs ws = .ok (some (actual,parents))) :
-    Ownership.Capture program.records child.decl f.slots xs actual parents := by
-  obtain ⟨_,saved,path⟩ := current
-  obtain ⟨_,_,body,entry⟩ := suppliedEntry cert resolved inputs saved
-  have seen := walk cert path body entry
-  cases body.lookup entry path seen site with
+theorem Step.capture (step : Step p names d row y n (.call name types xs ws))
+    (seen : Matches p.records args row beforeSlots) (guard : Ownership.safeOp p.records row (.call name types xs ws))
+    (found : Machine.findProc p name = .ok child) (prepared : prepareCall beforeSlots xs ws = .ok (some (actual,parents))) :
+    Ownership.Capture p.records child.decl beforeSlots xs actual parents := by
+  cases step with
   | op computed => cases computed
   | call _ resolved fits _ windows aliases _ =>
     rw [Checked.findProc?_eq,Provider.resolved found] at resolved
     cases resolved
-    have guard := (body.site _ _ site (seen.realizes.size_eq.trans
-      ((Provider.History.frame_size path).trans entry.realizes.size_eq.symm))).2.2
-    have inside : ∀ i ∈ xs, i < f.slots.size := by
+    have inside : ∀ i ∈ xs, i < beforeSlots.size := by
       intro i hit
       rw [← seen.size]
       exact of_decide_eq_true (List.all_eq_true.mp guard i hit)
@@ -672,12 +707,12 @@ theorem Certificate.called {root : CheckedProc} (cert : Certificate source progr
     have input := seen.gathered xs
     have typed := (input.views children (fun i hit => (windows i (order ▸ hit)).1)).inputs fits
     refine ⟨typed,fun a => ?_,fun a ok slots done => ?_⟩
-    · have before := a.views (gather f.slots xs) children (fun i hit =>
+    · have before := a.views (gather beforeSlots xs) children (fun i hit =>
         Ownership.omitted a (input.slot i) (by rw [(windows i (order ▸ hit)).1];rfl))
-      change a.frame (restoreParents children (gather f.slots xs)) + _ = _
+      change a.frame (restoreParents children (gather beforeSlots xs)) + _ = _
       rw [before.1,gather,Ownership.Asset.gathered,Nat.add_comm]
-      apply a.moveShared f.slots _ inside
-      have aliasFree : (xs.zipIdx.map Prod.fst).Pairwise (fun i j => i ≠ j ∨ a.slot f.slots[i]! = 0) := by
+      apply a.moveShared beforeSlots _ inside
+      have aliasFree : (xs.zipIdx.map Prod.fst).Pairwise (fun i j => i ≠ j ∨ a.slot beforeSlots[i]! = 0) := by
         apply List.pairwise_map.mpr
         apply List.Pairwise.imp _ aliases
         intro p q h
@@ -689,9 +724,23 @@ theorem Certificate.called {root : CheckedProc} (cert : Certificate source progr
         apply List.Pairwise.imp _ aliases
         intro p q h
         exact h.imp_right (fun good => (restored.2 _).trans (Ownership.omitted a (done.slot p.2) (good.2 ok)))
-      rw [a.restoreShared f.slots xs _ distinct inside (fun i past => by
+      rw [a.restoreShared beforeSlots xs _ distinct inside (fun i past => by
         rw [restored.2 i]
         exact done.free a (by rw [← typed.arity,gather,arity]; exact past)),restored.1]
+
+theorem Certificate.called {root : CheckedProc} (cert : Certificate source program entryName hosted)
+    (resolved : program.findProc? entryName = some root) (inputs : Inputs program.records root.decl args)
+    (current : Provider.Current program policy (Supply program.records) root (entrySlots root args) f stack)
+    (site : f.proc.code[f.pc]? = some (.step (.call name types xs ws) yes no))
+    (found : Machine.findProc program name = .ok child)
+    (prepared : prepareCall f.slots xs ws = .ok (some (actual,parents))) :
+    Ownership.Capture program.records child.decl f.slots xs actual parents := by
+  obtain ⟨_,saved,path⟩ := current
+  obtain ⟨_,_,body,entry⟩ := suppliedEntry cert resolved inputs saved
+  have seen := walk cert path body entry
+  have atSite := body.site _ _ site (seen.realizes.size_eq.trans
+    ((Provider.History.frame_size path).trans entry.realizes.size_eq.symm))
+  exact Step.capture atSite.1 seen atSite.2.2 found prepared
 
 theorem Certificate.prepare {root : CheckedProc} (cert : Certificate source program entryName hosted)
     (resolved : program.findProc? entryName = some root) (inputs : Inputs program.records root.decl args)
@@ -837,7 +886,7 @@ private def checkStep (program : Checked) (names : List String) (d : Proc) (a ye
         throw "refusal does not establish the successor frame"
       throw "success does not establish the successor frame"
 
-private def checkAt (program : Checked) (names : List String) (d : Proc)
+def checkAt (program : Checked) (names : List String) (d : Proc)
     (facts : Nat → Facts) (pc : Nat) (instr : Instr) :
     Result (PLift (At program names d facts pc instr)) := do
   match instr with

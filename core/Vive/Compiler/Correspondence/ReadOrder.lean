@@ -9,7 +9,7 @@ namespace Vive.Compiler.Correspondence.Frame.ReadUse
 open Core Reference Order
 variable {initial : Slots}
 
-private theorem unchanged (run : Performs g policy s op sample ok t) (kept : Homes.stable op i = true) :
+private theorem unchanged (run : Performs g dec policy s op sample ok t) (kept : Homes.stable op i = true) :
     liveAt t i = liveAt s i := by
   suffices t[i]? = s[i]? by simp only [liveAt,this]
   cases run with
@@ -19,14 +19,14 @@ private theorem unchanged (run : Performs g policy s op sample ok t) (kept : Hom
   | returned =>
     exact Range.call_other _ _ _ _ (by simpa [Homes.stable] using kept)
 
-private theorem preservedSize (run : Performs g policy s op sample ok t) : t.size = s.size := by
+private theorem preservedSize (run : Performs g dec policy s op sample ok t) : t.size = s.size := by
   cases run with
   | primitive raw => exact run_size raw
   | scheduled ok => exact ok.size
   | denied | declined => rfl
   | returned => simp [moveArgs_size,restoreArgs_size]
 
-private theorem arity (past : Order.Authored p policy initial i s log) : s.size = initial.size := by
+private theorem arity (past : Order.Authored p dec policy initial i s log) : s.size = initial.size := by
   induction past with
   | start => rfl
   | jump _ _ h => exact h
@@ -34,7 +34,7 @@ private theorem arity (past : Order.Authored p policy initial i s log) : s.size 
 
 abbrev Copy (op : Op) (dst src : Nat) := op = .set dst (.reg src) ∨ op = .scalar dst (.copy src)
 
-private theorem copied (h : Performs g policy s op sample ok t)
+private theorem copied (h : Performs g dec policy s op sample ok t)
     (copy : Copy op dst src) (bound : dst < s.size) : liveAt t dst = liveAt s src := by
   rcases copy with rfl | rfl
   all_goals
@@ -82,8 +82,8 @@ private theorem Valid.atPC (v : Valid r p size) (site : p.read pc = some ins) : 
 /-- In the very same execution history, the value presented at the use
     is the one held before the later operands ran. -/
 theorem Valid.saved (v : Valid r p initial.size) (member : r ∈ p.script.reads)
-    (ran : Order.Authored p policy initial i s log) (inside : during r i) :
-    ∃ xs u, xs <+: log ∧ Order.Authored p policy initial r.start u xs ∧
+    (ran : Order.Authored p dec policy initial i s log) (inside : during r i) :
+    ∃ xs u, xs <+: log ∧ Order.Authored p dec policy initial r.start u xs ∧
       liveAt s r.saved = liveAt u r.place := by
   induction ran with
   | start => simp [during] at inside

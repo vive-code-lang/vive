@@ -252,7 +252,7 @@ private theorem saved_provider (inputsOK : InputPlan.Held prog inputs grant)
   | @push p start stack pc s name types args ws yes no values parents q outer path site prepared found _ ih =>
     have member := List.mem_of_find?_eq_some ih.1
     have previous := valid_frame ih.2 (fun i keep => (inputsOK.source member path i keep).symm)
-    exact enter_call check member (replay_provider inputsOK path member) path.raw previous site prepared found
+    exact enter_call check member (replay_provider inputsOK path member) path.toRaw previous site prepared found
 
 /-- A minimum used by a specialized helper is true on every interpreter
     prefix from this root, including recursive calls, aliases and refusals. -/

@@ -193,10 +193,12 @@ theorem Edge.denied {op : Op} (why : MayDeny op) : (ofOp len inputs op false).ap
   refine ⟨fun _ _ _ _ => rfl,?_⟩
   cases why <;> simp [ofOp,Rule.instruction]
 
-theorem Edge.scheduled {op : Op} (event : Provider.Observed op s ok t) : (ofOp len inputs op ok).applies s t := by
+theorem Edge.scheduled {op : Op} (event : Provider.Observed dec op s ok t) : (ofOp len inputs op ok).applies s t := by
   refine ⟨?_,?_⟩
-  · intro changes h x _
-    cases event <;> first | rfl | contradiction
+  · intro changes h x away
+    cases event <;> try rfl
+    all_goals simp [ofOp,Elision.writes,ScalarInputs.written,Range.writtenSlots] at h
+    all_goals subst changes; exact values_eq (Range.set_other _ _ _ away)
   · cases event <;> simp [ofOp,Rule.instruction]
 
 def Frames.Supplied (p : Checked) (inputs : Frames) (grant : Provider.Supply) :=

@@ -98,7 +98,6 @@ structure Certificate (source : Program) (p : Checked) (name : String) where
 private def boundary (ins : Instr) : String :=
   match ins with
   | .step (.call name ..) .. => s!"call to '{name}' lacks a verified placement for its operands"
-  | .step (.bank ..) .. => "bank-only primitive"
   | .fault => "explicit fault unwinding"
   | _ => "instruction can leave the procedure"
 

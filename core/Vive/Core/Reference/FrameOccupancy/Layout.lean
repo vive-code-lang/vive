@@ -21,6 +21,8 @@ inductive Layout where
 def layout (records : List Record) : Ty → Layout
   | .word | .octet | .integer _ | .boolean | .fp _ => .scalar
   | .owner => .owner
+  | .destination _ => .scalar
+  | .destinations _ => .opaque
   | .host .text => .bytes
   | .host (.record n) => .reference (.named n [])
   | .host (.slice e) => .slice (.host e.type)

@@ -250,10 +250,10 @@ theorem provider_bound (e : Evidence w) (used : (validate e claims).at pc body =
     rw [← name] at rootLookup
     have lower := Loops.Incoming.valid_provider kept rootLookup saved path seen
     simp only [Loops.Incoming.length,storage.length,Except.toOption,Option.getD_some] at lower
-    exact Nat.le_trans (Nat.add_le_add_right (e.stored.upper_on_visit path.raw upper index) _)
+    exact Nat.le_trans (Nat.add_le_add_right (e.stored.upper_on_visit path.toRaw upper index) _)
       (Nat.le_trans (of_decide_eq_true fit) lower)
   | window | fullStore | preflight | range | guardedRange | difference =>
-    exact scalar_bound e mode hit (by simp) gate shape path.raw index storage
+    exact scalar_bound e mode hit (by simp) gate shape path.toRaw index storage
 
 /-- The unchecked load and the reference primitive write the same word,
     preserve memory and take the success edge. -/

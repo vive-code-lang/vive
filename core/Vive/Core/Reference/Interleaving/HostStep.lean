@@ -126,14 +126,21 @@ theorem Activity.progress (acted : Activity driver p cfg policy a w host next v 
       simp only [Scheduler.active,hit here,pure,Except.pure] at ran
       cases ran
       obtain ⟨_,saved,path⟩ := before
-      exact ⟨.active input ⟨_,saved,.scheduled path here .choice⟩,.scheduled here .choice⟩
+      exact ⟨.active input ⟨_,saved,.scheduled path here .choice⟩,.scheduled here .choice (.same (by simp)) (by simp)⟩
     · rename_i eq; rw [eq] at here
       simp only [Scheduler.active,hit here] at ran
       cases protocol_step ran with
       | wait => exact ⟨.active input before,.same⟩
       | advance action =>
         obtain ⟨_,saved,path⟩ := before
-        exact ⟨.active input ⟨_,saved,.scheduled path here action⟩,.scheduled here action⟩
+        exact ⟨.active input ⟨_,saved,.scheduled path here action⟩,.scheduled here action (.same (by simp)) (by simp)⟩
+    · rename_i eq; rw [eq] at here
+      simp only [Scheduler.active,hit here] at ran
+      cases bank_step ran with
+      | advance action effects views =>
+        obtain ⟨_,saved,path⟩ := before
+        exact ⟨.active input ⟨_,saved,.scheduled path here action⟩,
+          .scheduled here action effects (by rintro _ eq; cases eq; exact views)⟩
   | waiting site prepared target leaf paused =>
     exact ⟨.active input before,.wait (request input safe before site prepared target leaf) paused⟩
   | returned site prepared target leaf reply =>

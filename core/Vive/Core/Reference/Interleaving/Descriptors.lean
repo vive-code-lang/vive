@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ByteInputsProof
+import Vive.Core.Reference.Provider.Scheduled
+import Vive.Core.Reference.FrameOccupancy.Facts
 
 namespace Vive.Core.Reference.Interleaving.Schedule
 
@@ -8,35 +10,37 @@ namespace Vive.Core.Reference.Interleaving.Schedule
 def descriptor (q : CheckedProc) (i : Nat) :=
   q.decl.args[i]?.any fun slot => slot.live && slot.ty.isMemoryView
 
-def preserves (p : Checked) (i : Nat) : Instr → Bool
-  | .step (.protocol (.recvWord _ j)) .. => j != i
+def preserves (p : Checked) (d : Proc) (i : Nat) : Instr → Bool
+  | .step (.bank .cleanup) .. => !(Provider.cleanup d).contains i
+  | .step (.bank (.save ..)) .. => true
+  | .step (.bank (.restore j ..)) .. | .step (.bank (.views j ..)) .. |
+    .step (.bank (.copy j ..)) .. | .step (.protocol (.recvWord _ j)) .. => j != i
   | .step (.protocol _) .. | .step .choice .. | .step .joinStart .. => true
   | .step (.call name _ xs _) .. =>
     xs.zipIdx.all fun (j,k) => j != i || (p.findProc? name).any fun child => descriptor child k
-  | .step (.borrow dst ..) .. | .step (.init dst _) .. => dst != i
+  | .step (.borrowCell dst ..) .. | .step (.borrow dst ..) .. | .step (.init dst _) .. => dst != i
   | .step op .. => Range.preservesSlot i op
   | _ => true
 
 def stable (p : Checked) (q : CheckedProc) (ins : Instr) :=
-  (List.range q.decl.args.length).all fun i => !descriptor q i || preserves p i ins
+  (List.range q.decl.args.length).all fun i => !descriptor q i || preserves p q.decl i ins
 
 theorem preserved (known : stable p q ins) (held : descriptor q i = true) :
-    preserves p i ins = true := by
+    preserves p q.decl i ins = true := by
   have inside : i < q.decl.args.length := by
     by_cases h : i < q.decl.args.length
     · exact h
     · simp [descriptor,List.getElem?_eq_none (Nat.le_of_not_gt h)] at held
   simpa [held] using List.all_eq_true.mp known i (List.mem_range.mpr inside)
 
-theorem primitive_kept (held : preserves p i (.step op y n) = true)
+theorem primitive_kept (held : preserves p d i (.step op y n) = true)
     (ran : runOp policy s m op = .ok out) : out.slots[i]? = s[i]? := by
   unfold preserves at held
-  split at held <;> rename_i eq
-  · cases eq; cases ran
-  · cases eq; cases ran
-  · cases eq; cases ran
-  · cases eq; cases ran; rfl
-  · cases eq; cases ran
+  split at held <;> rename_i eq <;> try { cases eq; cases ran <;> rfl }
+  · cases eq
+    rcases FrameOccupancy.Composition.resident_read ran with stayed | ⟨_,_,_,_,_,_,written⟩
+    · rw [stayed.2]
+    · simp [written,Array.set!_eq_setIfInBounds,bne_iff_ne.mp held]
   · cases eq
     obtain ⟨_,_,done⟩ := Result.bind_ok ran
     cases done
@@ -53,11 +57,25 @@ theorem primitive_kept (held : preserves p i (.step op y n) = true)
     exact Range.reference_writes ran known i away
   · exact (eq op y n rfl).elim
 
+theorem scheduled_kept (held : preserves p d i (.step op y n))
+    (effect : Provider.Observed d op s ok t) : t[i]? = s[i]? := by
+  cases effect <;> try rfl
+  case cleared =>
+    have outside : i ∉ Provider.cleanup d := by simpa [preserves] using held
+    generalize Provider.cleanup d = ids at outside ⊢
+    induction ids generalizing s with
+    | nil => rfl
+    | cons j rest ih =>
+      simp only [List.mem_cons,not_or] at outside
+      change (moveArgs (s.set! j none) rest)[i]? = _
+      rw [ih outside.2, Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_ne (Ne.symm outside.1)]
+  all_goals rw [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne (bne_iff_ne.mp held)]
+
 theorem descriptor_kept (cover : ∀ proc ∈ p.procs, proc.code.all (stable p proc) = true)
     (present : q ∈ p.procs) (held : descriptor q i = true)
     (path : History p policy q start pc slots) : slots[i]? = start[i]? := by
   have kept {f j} {pc : Nat} {ins : Instr} (ok : f ∈ p.procs ∧ descriptor f j = true) (atPC : f.code[pc]? = some ins) :
-      preserves p j ins = true := by
+      preserves p f.decl j ins = true := by
     obtain ⟨inside,rfl⟩ := Array.getElem?_eq_some_iff.mp atPC
     exact preserved (Array.all_eq_true.mp (cover f ok.1) _ inside) ok.2
   apply ByteInputs.history_slot (fun f j => f ∈ p.procs ∧ descriptor f j = true) _ _ path i ⟨present,held⟩

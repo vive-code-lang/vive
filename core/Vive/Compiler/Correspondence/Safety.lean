@@ -45,7 +45,7 @@ def Described (graph : Checked) (policy : RunPolicy) (proc : CheckedProc)
     (start : Slots) (pc : Nat) (slots : Slots) :=
   ∀ commands ctx (e : Expansion commands ctx graph proc),
     ∃ i events, Order.Reached e.source proc i pc ∧ Order.Actual graph proc policy start pc slots events ∧
-      Order.Authored e.source policy start i slots events
+      Order.Authored e.source proc.decl policy start i slots events
 
 theorem described (path : Provider.History graph policy supplied proc start pc slots)
     (size : start.size = proc.decl.slots.length) : Described graph policy proc start pc slots := by
@@ -109,7 +109,7 @@ theorem Ordered.returned (order : Ordered graph policy q args (.returned stop he
     (t : Expansion commands ctx graph q) :
     ∃ ok slots pc i events, stop = .returned ok slots ∧
       Order.Actual graph q policy (entrySlots q args) pc slots events ∧
-      Order.Authored t.source policy (entrySlots q args) i slots events ∧
+      Order.Authored t.source q.decl policy (entrySlots q args) i slots events ∧
       t.script.forms[i]? = some (.halt ok) ∧ Composition.Outputs graph.records q.decl args ok slots := by
   cases order with
   | done exit path outputs =>

@@ -32,10 +32,10 @@ def grants (p : Checked) (q : CheckedProc) : Op → Bool
 
 /-- Only issuing a fresh octet loan can create a descriptor that this
     frame may retire. A forwarded view has to come back unchanged. -/
-def accepts (p : Checked) (temporary : List Nat) (i : Nat) : Instr → Bool
+def accepts (p : Checked) (d : Proc) (temporary : List Nat) (i : Nat) : Instr → Bool
   | .step (.lendOctets ..) .. | .step (.endLoans ..) .. => true
   | .step (.openWindow w) .. => w.dst != i || !temporary.contains i
-  | ins => Schedule.preserves p i ins
+  | ins => Schedule.preserves p d i ins
 
 def rights (p : Checked) (q : CheckedProc) :=
   let temporary := retires q
@@ -43,7 +43,7 @@ def rights (p : Checked) (q : CheckedProc) :=
   temporary.all (q.decl.args.length ≤ ·) &&
     tracked.all (fun i => i < q.decl.args.length || q.decl.slots[i]?.any (·.byteSource.isNone)) &&
     q.code.all (fun ins => (match ins with | .step op .. => grants p q op | _ => true) &&
-      tracked.all fun i => accepts p temporary i ins)
+      tracked.all fun i => accepts p q.decl temporary i ins)
 
 /-- This extra certificate is independent of the frame and resource
     balance checks. It covers all callers, including parallel operands. -/
@@ -66,7 +66,7 @@ theorem listed (h : tracked q i) : i ∈ protectedSlots q := by
   · exact List.mem_append.mpr (.inr (List.contains_iff_mem.mp later))
 
 theorem allowed {pc : Nat} (ok : rights p q) (site : q.code[pc]? = some (.step op y n)) :
-    grants p q op = true ∧ ∀ i, tracked q i → accepts p (retires q) i (.step op y n) := by
+    grants p q op = true ∧ ∀ i, tracked q i → accepts p q.decl (retires q) i (.step op y n) := by
   obtain ⟨bound,eq⟩ := Array.getElem?_eq_some_iff.mp site
   have proof := Array.all_eq_true.mp (Bool.and_eq_true_iff.mp ok).2 pc bound
   rw [eq] at proof
@@ -162,7 +162,7 @@ theorem callRights {pc : Nat} (ok : permissions p names) (here : Registered p na
   constructor
   · simpa only [grants,found target,Option.any_some,decide_eq_true_eq] using grant
   rintro ⟨i,j⟩ pair need
-  have known : Schedule.preserves p i (.step (.call name ts xs ws) y n) := by
+  have known : Schedule.preserves p f.decl i (.step (.call name ts xs ws) y n) := by
     rcases Bool.or_eq_true_iff.mp need with state|formal
     · exact keeps i state
     · exact site_kept (Bool.and_eq_true_iff.mp ok).1 here formal site
@@ -200,7 +200,7 @@ def access (c : Certificate source p name) : Except Failure (PLift (permissions 
             | _ => "byte operation lacks a mutable view or an owning octet buffer"
           throw ⟨name,some pc,why⟩
       if !Schedule.stable p q ins then throw ⟨name,some pc,"incoming descriptor is not preserved"⟩
-      if let some i := held.find? (fun i => !accepts p temporary i ins) then
+      if let some i := held.find? (fun i => !accepts p q.decl temporary i ins) then
         throw ⟨name,some pc,s!"unknown origin for byte view '{q.decl.slots[i]!.name}'"⟩
     throw ⟨name,none,"a byte local has an unproved origin or a provider changes a view"⟩
   throw ⟨name,none,"missing byte permissions"⟩

@@ -87,7 +87,7 @@ theorem Certificate.supplied (input : Frames.Supplied prog inputs grant)
   | jump _ code prev =>
     exact c.next (prev shape c) rfl rfl code List.mem_cons_self ⟨fun _ _ _ _ => rfl,by simp⟩
   | op h site raw prev =>
-    exact c.next (prev shape c) rfl rfl site at_step (Edge.op raw (by rwa [h.size]))
+    exact c.next (prev shape c) rfl rfl site at_step (Edge.op raw (by rwa [h.frame_size]))
   | denied _ site why prev =>
     exact c.next (prev shape c) rfl rfl site (at_step (b := false)) (Edge.denied (Provider.mayDeny why))
   | scheduled _ site event prev => exact c.next (prev shape c) rfl rfl site at_step (Edge.scheduled event)

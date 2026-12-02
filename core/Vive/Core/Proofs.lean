@@ -66,6 +66,8 @@ import Vive.Core.Reference.FrameOccupancy.Certificate
 import Vive.Core.Reference.FrameOccupancy.Return
 import Vive.Core.Reference.FrameOccupancy.Composition
 import Vive.Core.Reference.DequeRead
+import Vive.Core.Reference.FrameOccupancy.Lifetime
+import Vive.Core.Reference.FrameOccupancy.Backing
 import Vive.Core.Reference.Interleaving.Backing
 import Vive.Core.Reference.Provider.Shared
 import Vive.Core.Reference.Provider.CallbackAssets

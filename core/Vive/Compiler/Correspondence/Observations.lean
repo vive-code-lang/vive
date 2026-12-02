@@ -26,20 +26,20 @@ inductive Event where
   | declined (call : Invocation)
   | returned (call : Invocation) (ok : Bool) (returned : Slots)
 
-inductive Performs (graph : Checked) (policy : RunPolicy) (s : Slots) : Op → Event → Bool → Slots → Prop where
+inductive Performs (graph : Checked) (dec : Proc) (policy : RunPolicy) (s : Slots) : Op → Event → Bool → Slots → Prop where
   | primitive (result : runOp policy s m op = .ok out) :
-      Performs graph policy s op (.primitive m out) out.ok out.slots
-  | denied (eligible : Provider.canRefuse op = true) : Performs graph policy s op (.denied (Homes.request s op)) false s
-  | scheduled (effect : Provider.Observed op s ok t) :
-      Performs graph policy s op (.scheduled op ok t) ok t
-  | declined : Performs graph policy s (.call n ts args (first::ws)) (.declined (invocation s n ts args (first::ws))) false s
+      Performs graph dec policy s op (.primitive m out) out.ok out.slots
+  | denied (eligible : Provider.canRefuse op = true) : Performs graph dec policy s op (.denied (Homes.request s op)) false s
+  | scheduled (effect : Provider.Observed dec op s ok t) :
+      Performs graph dec policy s op (.scheduled op ok t) ok t
+  | declined : Performs graph dec policy s (.call n ts args (first::ws)) (.declined (invocation s n ts args (first::ws))) false s
   | returned (allowed : ok = false → Alignment.refusal graph graph (.call n ts args ws) = true) :
-      Performs graph policy s (.call n ts args ws) (.returned (invocation s n ts args ws) ok out)
+      Performs graph dec policy s (.call n ts args ws) (.returned (invocation s n ts args ws) ok out)
       ok (restoreArgs (moveArgs s args) args out)
 
 private theorem Performs.rename (match_ : Homes.matchesOp facts a b = true)
-    (held : Homes.Holds facts s) (ran : Performs graph policy s b sample ok out) :
-    Performs graph policy s a sample ok out := by
+    (held : Homes.Holds facts s) (ran : Performs graph dec policy s b sample ok out) :
+    Performs graph dec policy s a sample ok out := by
   cases ran with
   | primitive raw => exact .primitive (Homes.same_effect match_ held raw)
   | denied eligible =>
@@ -69,7 +69,7 @@ private theorem Performs.rename (match_ : Homes.matchesOp facts a b = true)
       · cases eq
     | cons => exact fun _ => rfl
 
-theorem Performs.enabled (ran : Performs g policy s op sample ok t) (failed : ok = false) :
+theorem Performs.enabled (ran : Performs g dec policy s op sample ok t) (failed : ok = false) :
     Alignment.refusal g g op = true := by
   cases ran with
   | primitive raw => exact Alignment.refused raw failed
@@ -80,21 +80,21 @@ theorem Performs.enabled (ran : Performs g policy s op sample ok t) (failed : ok
 
 /-- Histories append an observation after its predecessors. An edge-local
     transfer changes physical occupancy without advancing the source cursor. -/
-inductive History (graph : Checked) (read : Nat → Option Instr) (extra : Nat → Op → Bool) (policy : RunPolicy) (initial : Slots) :
+inductive History (graph : Checked) (dec : Proc) (read : Nat → Option Instr) (extra : Nat → Op → Bool) (policy : RunPolicy) (initial : Slots) :
     Nat → Slots → List Event → Prop where
-  | start : History graph read extra policy initial 0 initial []
-  | jump (prior : History graph read extra policy initial pc s log)
-      (entry : read pc = some (.jump dest)) : History graph read extra policy initial dest s log
-  | act (prior : History graph read extra policy initial pc s log)
+  | start : History graph dec read extra policy initial 0 initial []
+  | jump (prior : History graph dec read extra policy initial pc s log)
+      (entry : read pc = some (.jump dest)) : History graph dec read extra policy initial dest s log
+  | act (prior : History graph dec read extra policy initial pc s log)
       (entry : read pc = some (.step op y n))
-      (effect : Performs graph policy s op sample ok t) :
-      History graph read extra policy initial (if ok then y else n) t (log ++ [sample])
-  | localTransfer (prior : History graph read extra policy initial pc s log)
-      (allowed : extra pc op = true) (effect : Performs graph policy s op sample ok t) :
-      History graph read extra policy initial pc t (log ++ [sample])
+      (effect : Performs graph dec policy s op sample ok t) :
+      History graph dec read extra policy initial (if ok then y else n) t (log ++ [sample])
+  | localTransfer (prior : History graph dec read extra policy initial pc s log)
+      (allowed : extra pc op = true) (effect : Performs graph dec policy s op sample ok t) :
+      History graph dec read extra policy initial pc t (log ++ [sample])
 
-abbrev Actual (g : Checked) (q : CheckedProc) := History g (q.code[·]?) (fun _ _ => false)
-abbrev Authored (s : Program) := History s.graph s.read (allowed s.script)
+abbrev Actual (g : Checked) (q : CheckedProc) := History g q.decl (q.code[·]?) (fun _ _ => false)
+abbrev Authored (s : Program) (decl : Proc) := History s.graph decl s.read (allowed s.script)
 
 theorem Actual.visit (ran : Actual g q policy start pc slots events) :
     Analysis.Visit (RawStep q policy) start pc slots := by
@@ -149,7 +149,7 @@ theorem traced (path : Provider.History g policy supplied q start pc slots) :
     at this very visit, including after call returns and loop backedges. -/
 theorem Valid.prefix (valid : Valid s q) (size : start.size = q.decl.slots.length)
     (actual : Actual s.graph q policy start pc slots events) :
-    ∃ i, Reached s q i pc ∧ Authored s policy start i slots events := by
+    ∃ i, Reached s q i pc ∧ Authored s q.decl policy start i slots events := by
   induction actual with
   | start => exact ⟨0,.root (by simp),.start⟩
   | jump _ entry prior =>
@@ -198,7 +198,7 @@ theorem Valid.returned (valid : Valid s q) (size : args.size = q.decl.args.lengt
     (run : Provider.Execution s.graph policy oracle (Machine.frame q args) [] m state
       (.returned ok slots) mem final) :
     ∃ pc i events, Actual s.graph q policy (entrySlots q args) pc slots events ∧
-      Authored s policy (entrySlots q args) i slots events ∧ s.script.forms[i]? = some (.halt ok) := by
+      Authored s q.decl policy (entrySlots q args) i slots events ∧ s.script.forms[i]? = some (.halt ok) := by
   obtain ⟨pc,prior,ret⟩ := run.history (supplied := fun _ _ _ _ => True) (by unfold Provider.Supplies; intros; trivial)
   obtain ⟨events,path⟩ := traced prior
   obtain ⟨i,at_,story⟩ := valid.prefix (by simp [entrySlots,Proc.slots,size]) path

@@ -14,17 +14,16 @@ def resident (storage : Value) (i : Nat) : Option Value :=
   | .indexed _ cells | .reference (.indexed _ cells) => cells[i]?.join
   | _ => none
 
-/-- A nonempty chain of successful field and resident projections.
+/-- A nonempty chain of successful field, slice and resident projections.
     Reference represents a loan by its target value. -/
 inductive Projection : Value → Value → Prop where
   | place (read : readPlace #[some parent] 0 path = .ok v) : Projection parent (.reference v)
   | cell (read : resident parent index = some v) : Projection parent (.reference v)
+  | slice {s : Slots} {src dst : Nat} (input : s[src]! = some parent)
+      (opened : runOp policy s memory (.openSlice dst src first count) = .ok out)
+      (success : out.ok = true) (value : out.slots[dst]! = some (.slice xs lo hi)) :
+      Projection parent (.slice xs lo hi)
   | trans (outer : Projection parent mid) (inner : Projection mid child) : Projection parent child
-
-theorem Projection.reference (h : Projection x y) : ∃ v, y = Value.reference v := by
-  induction h with
-  | place | cell => exact ⟨_, rfl⟩
-  | trans _ _ _ inside => exact inside
 
 /-- Facts are relative to the original entry arguments of the current activation. -/
 inductive Fact where
