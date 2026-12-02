@@ -162,15 +162,15 @@ private def describeMember (p : Checked) (dependencies : List Unit) :
   let effects := EffectPlan.build graph inputs {lookup := fun n k => (known[n]?).getD (CallSummary.unknown k)}
   let env := environment graph
   let origins ← originGrants graph
-  let faulty ← graph.callRestrictions [] false
-  let unsafeWorkers := Std.HashSet.ofList (← graph.callRestrictions [] true).names
-  let interacting := Std.HashSet.ofList (← graph.callRestrictions [] true true).names
+  let faulty ← graph.callRestrictions [] .noFault
+  let unsafeWorkers := (← graph.callRestrictions [] .concurrent).blocked
+  let interacting := (← graph.callRestrictions [] .isolated).blocked
   return fun source q withoutRefusal requirements => Id.run do
     let n := source.name
     let signature := {Admission.header source with location := source.location}
     let bits := env.getD n 0
     let retained := inputs.getD n []
-    let abi := ⟨workerSymbol p.records q ⟨n,[]⟩,retained,scalarPermissions graph byName[n]!,faulty.names.contains n,
+    let abi := ⟨workerSymbol p.records q ⟨n,[]⟩,retained,scalarPermissions graph byName[n]!,faulty.blocked.contains n,
       bits.testBit 0,bits.testBit 1,bits.testBit 2,!unsafeWorkers.contains n, !interacting.contains n,origins.getD n []⟩
     return {signature,withoutRefusal,body := some (Body.pack q),abi,effects := some (effects.summary n),
             retained,requirements,calls := calls q,mayFault := abi.mayFault,workerSafe := abi.workerSafe}

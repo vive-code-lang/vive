@@ -288,7 +288,7 @@ theorem resolved_default_disposal {p safe : Checked} {i : Nat} {slot : Slot} (im
       calls p.methods (nameInstances p instances) bindings (.step (.call callee types args windows) yes no) =
         .step (.call symbol [] args windows) yes no ∧ safe.findProc? symbol = some copy ∧
       ∀ {faulty : CallRestrictions} {sites : List Analysis.Site} {chosen : Analysis.Site},
-        safe.callRestrictions visits false = .ok faulty →
+        safe.callRestrictions visits .noFault = .ok faulty →
         copy.filterMapReachable (Analysis.select safe faulty) = .ok sites → chosen ∈ sites →
         copy.decl.slots[i]!.ty ∈ Analysis.localTypes copy chosen →
         ¬ OwnsResource p.records (slot.ty.subst (proc.decl.params.zip (ProcInstance.ofCall callee types bindings).types)) := by

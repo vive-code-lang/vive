@@ -148,7 +148,7 @@ theorem checked_drop_no_owned_resource {p : Checked} {instances : List ProcInsta
     {faulty : CallRestrictions} {sites : List Analysis.Site} {chosen : Analysis.Site} {slot : Nat}
     (enabled : p.records.any (fun r => r.isResource || r.isHostOwned) = true)
     (accepted : Disposal.Admitted p instances)
-    (restrictions : p.callRestrictions instances false = .ok faulty) (declared : proc ∈ p.procs)
+    (restrictions : p.callRestrictions instances .noFault = .ok faulty) (declared : proc ∈ p.procs)
     (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
     (instruction : Analysis.instruction chosen = .step (.drop slot) yes no) :
     ¬ OwnsResource p.records proc.decl.slots[slot]!.ty :=
@@ -159,7 +159,7 @@ theorem checked_unwind_no_owned_resource {p : Checked} {instances : List ProcIns
     {faulty : CallRestrictions} {sites : List Analysis.Site} {chosen : Analysis.Site} {slot : Nat}
     (enabled : p.records.any (fun r => r.isResource || r.isHostOwned) = true)
     (accepted : Disposal.Admitted p instances)
-    (restrictions : p.callRestrictions instances false = .ok faulty) (declared : proc ∈ p.procs)
+    (restrictions : p.callRestrictions instances .noFault = .ok faulty) (declared : proc ∈ p.procs)
     (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
     (transferred : Analysis.transferred chosen = some passed)
     (onUnwind : slot ∈ (proc.unwindAt (Analysis.pc chosen))) (retained : slot ∉ passed) :

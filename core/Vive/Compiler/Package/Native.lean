@@ -138,8 +138,8 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
   let faulty ← g.faultingProcs
   let env := environment g
   let grants ← originGrants g
-  let unsafeWorkers := Std.HashSet.ofList (← g.callRestrictions [] true).names
-  let interacting := Std.HashSet.ofList (← g.callRestrictions [] true true).names
+  let unsafeWorkers := (← g.callRestrictions [] .concurrent).blocked
+  let interacting := (← g.callRestrictions [] .isolated).blocked
   -- A closed executable starts with empty banks. No separate object can
   -- introduce a saved value unless its ABI already advertises bank access.
   -- Open workers must accept saves and allocation identities from callers.

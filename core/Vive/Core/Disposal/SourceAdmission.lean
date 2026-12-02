@@ -73,7 +73,7 @@ private theorem OwnsResource.enables {records : List Record} (owns : OwnsResourc
 /-- The resource-enabled checker actually completed the restriction pass on its own visit list. -/
 theorem SafetyImage.checked_restrictions (image : SafetyImage raw safe visits)
     (enabled : safe.records.any (fun r => r.isResource || r.isHostOwned) = true) :
-    ∃ faulty, safe.callRestrictions visits false = .ok faulty := by
+    ∃ faulty, safe.callRestrictions visits .noFault = .ok faulty := by
   obtain ⟨_,_,_,_,disposed⟩ := image
   obtain ⟨rows,disposed⟩ := disposed
   unfold Vive.Core.Requirements.infer at disposed
@@ -84,7 +84,7 @@ theorem SafetyImage.checked_restrictions (image : SafetyImage raw safe visits)
 /-- Every selected local disposal in this image excludes a resource along any finite
     ownership path. Selection covers direct drops and values retained across a fault. -/
 theorem SafetyImage.local_no_owned_resource (image : SafetyImage raw safe visits)
-    (restrictions : safe.callRestrictions visits false = .ok faulty) (declared : proc ∈ safe.procs)
+    (restrictions : safe.callRestrictions visits .noFault = .ok faulty) (declared : proc ∈ safe.procs)
     (scan : proc.filterMapReachable (Analysis.select safe faulty) = .ok sites)
     (selected : chosen ∈ sites) (obligation : t ∈ Analysis.localTypes proc chosen) :
     ¬ OwnsResource safe.records t := by
@@ -101,8 +101,8 @@ theorem checked_source_disposal {program : Program} {checked : Checked}
     (accepted : check program = .ok checked) :
     ∃ safe visits, SafetyImage checked safe visits ∧
       (safe.records.any (fun r => r.isResource || r.isHostOwned) = true →
-        ∃ faulty, safe.callRestrictions visits false = .ok faulty) ∧
-      ∀ {faulty proc sites chosen t}, safe.callRestrictions visits false = .ok faulty →
+        ∃ faulty, safe.callRestrictions visits .noFault = .ok faulty) ∧
+      ∀ {faulty proc sites chosen t}, safe.callRestrictions visits .noFault = .ok faulty →
         proc ∈ safe.procs → proc.filterMapReachable (Analysis.select safe faulty) = .ok sites →
         chosen ∈ sites → t ∈ Analysis.localTypes proc chosen → ¬ OwnsResource safe.records t := by
   obtain ⟨safe,visits,image⟩ := checked_safety_image accepted

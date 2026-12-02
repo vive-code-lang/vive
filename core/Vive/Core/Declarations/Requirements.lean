@@ -80,8 +80,13 @@ def RequirementView.forProcedure (v : RequirementView) (name : String) (d : Proc
   let expanded := ((uses.mapM (v.expand root [])).run' {}).flatten
   let drops := expanded.filterMap fun u => match u.selectedBody, u.goal with
     | none, .property .dispose t => some t | _, _ => none
+  -- These stronger requirements imply the absence of faults. Keep the
+  -- disposal evidence in the solver but omit impossible duties from the API.
+  let safe := Std.HashSet.ofList <| expanded.filterMap fun u => match u.selectedBody, u.goal with
+    | none, .workerSafe app | none, .isolated app => some app
+    | _, _ => none
   let rows := expanded.filterMap fun u => match u.selectedBody, u.goal with
-    | none, .disposeOnFault _ t => if drops.contains t then none else some (v.publish root u)
+    | none, .disposeOnFault app t => if drops.contains t || safe.contains app then none else some (v.publish root u)
     | _, _ => some (v.publish root u)
   return (rows.foldl Use.insertReported []).reverse
 

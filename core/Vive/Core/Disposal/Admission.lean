@@ -149,7 +149,7 @@ theorem prepared_exact_local_no_owned_resource {p safe : Checked} {sources origi
     (raw : p.findProc? target = some proc) (resolved : safe.findProc? target = some body)
     (enabled : safe.records.any (fun r => r.isResource || r.isHostOwned) = true)
     (accepted : Disposal.Admitted safe visits)
-    (restrictions : safe.callRestrictions visits false = .ok faulty)
+    (restrictions : safe.callRestrictions visits .noFault = .ok faulty)
     (scan : body.filterMapReachable (Analysis.select safe faulty) = .ok sites) (selected : chosen ∈ sites)
     (obligation : body.decl.slots[i]!.ty ∈ Analysis.localTypes body chosen) :
     p.selectMethod (ProcInstance.ofCall callee types bindings) = .ok ⟨target,[]⟩ ∧
@@ -174,7 +174,7 @@ theorem prepared_local_no_owned_resource {p safe : Checked} {sources origins : L
     (atSlot : proc.decl.slots[i]? = some slot)
     (enabled : safe.records.any (fun r => r.isResource || r.isHostOwned) = true)
     (accepted : Disposal.Admitted safe visits)
-    (restrictions : safe.callRestrictions visits false = .ok faulty)
+    (restrictions : safe.callRestrictions visits .noFault = .ok faulty)
     (copy : CheckedProc) (isCopy : copy = instantiate (dispatchFor p (nameInstances p instances)) proc inst symbol)
     (body : copy.filterMapReachable (Analysis.select safe faulty) = .ok sites) (selected : chosen ∈ sites)
     (obligation : copy.decl.slots[i]!.ty ∈ Analysis.localTypes copy chosen) :
@@ -197,7 +197,7 @@ theorem prepared_default_local_no_owned_resource {p safe : Checked} {sources ori
     (atSlot : proc.decl.slots[i]? = some slot)
     (enabled : safe.records.any (fun r => r.isResource || r.isHostOwned) = true)
     (accepted : Disposal.Admitted safe visits)
-    (restrictions : safe.callRestrictions visits false = .ok faulty)
+    (restrictions : safe.callRestrictions visits .noFault = .ok faulty)
     (copy : CheckedProc) (isCopy : copy = instantiate (dispatchFor p (nameInstances p instances)) proc
       (ProcInstance.ofCall callee types bindings) symbol)
     (body : copy.filterMapReachable (Analysis.select safe faulty) = .ok sites) (selected : chosen ∈ sites)

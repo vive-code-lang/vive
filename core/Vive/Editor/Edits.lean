@@ -215,9 +215,9 @@ private def index (input : Program) : Except String Json := do
       sites := sites.insert (d.header.file.getD "",d.header.number,name) d
   let procs := graph.proceduresByName.map fun _ (q : Core.CheckedProc) => q.decl
   let view : Core.Declarations.RequirementView := ⟨graph.methods,input.requirements,procs,graph.records,none⟩
-  let faults := Std.HashSet.ofList (← graph.faultingProcs)
-  let unsafeWorkers := Std.HashSet.ofList (← graph.callRestrictions [] true).names
-  let shared := Std.HashSet.ofList (← graph.callRestrictions [] true true).names
+  let faults := (← graph.callRestrictions [] .noFault).blocked
+  let unsafeWorkers := (← graph.callRestrictions [] .concurrent).blocked
+  let shared := (← graph.callRestrictions [] .isolated).blocked
   let mut rows := #[]
   for q in graph.procs do
     let p := q.decl

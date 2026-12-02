@@ -113,7 +113,7 @@ def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layou
   let faulty ← graph.faultingProcs
   let frames := Frames.lower optimized inputs faulty observe freshBanks
   let interacting ← if graph.procs.any (fun q => q.decl.body.any (·.totalFork)) then
-      pure (← graph.callRestrictions [] true true).blocked
+      pure (← graph.callRestrictions [] .isolated).blocked
     else pure {}
   let runStores ← intervalStores graph root layout
   return {

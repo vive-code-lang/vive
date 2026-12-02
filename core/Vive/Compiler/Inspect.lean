@@ -37,13 +37,13 @@ structure Effects where
 
 def Effects.ofChecked (p : Checked) : Result Effects := do
   let instances ← p.methodInstances
-  return ⟨← p.callRestrictions instances false, ← p.callRestrictions instances true,
-          ← p.callRestrictions instances true true⟩
+  return ⟨← p.callRestrictions instances .noFault, ← p.callRestrictions instances .concurrent,
+          ← p.callRestrictions instances .isolated⟩
 
 private def Effects.report (e : Effects) (q : CheckedProc) (types : List Ty) : Value :=
   let effect := fun (r : CallRestrictions) (safe : Bool) =>
     match r.callEffect q.decl.name types with
-    | .safe => encode safe | .canFault => encode (!safe) | .conditional => .null
+    | .safe => encode safe | .excluded => encode (!safe) | .conditional => .null
   let c := q.decl.capabilities
   object [("mayFault", effect e.faults false), ("workerSafe", effect e.workers true),
     ("isolated", effect e.isolation true), ("withoutRefusal", encode (q.decl.withoutRefusal q.code)),

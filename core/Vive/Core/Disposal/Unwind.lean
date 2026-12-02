@@ -104,7 +104,7 @@ private theorem local_types {proc : CheckedProc} {site : Analysis.Site} {t : Ty}
 
 theorem checked_summaries {p : Checked} {instances : List ProcInstance} {faulty : CallRestrictions}
     (enabled : p.records.any (fun r => r.isResource || r.isHostOwned) = true)
-    (accepted : Admitted p instances) (restrictions : p.callRestrictions instances false = .ok faulty) :
+    (accepted : Admitted p instances) (restrictions : p.callRestrictions instances .noFault = .ok faulty) :
     ∃ known, Analysis.Solution p faulty known := by
   obtain ⟨rows,ok⟩ := accepted
   unfold Requirements.infer at ok
@@ -168,7 +168,7 @@ private theorem checked_obligation {p : Checked} {instances : List ProcInstance}
     {faulty : CallRestrictions} {sites : List Analysis.Site} {chosen : Analysis.Site} {t : Ty}
     (enabled : p.records.any (fun r => r.isResource || r.isHostOwned) = true)
     (accepted : Disposal.Admitted p instances)
-    (restrictions : p.callRestrictions instances false = .ok faulty) (declared : proc ∈ p.procs)
+    (restrictions : p.callRestrictions instances .noFault = .ok faulty) (declared : proc ∈ p.procs)
     (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
     (obligation : Dropped proc chosen t ∨ Kept proc chosen t) :
     ∃ deps, t.dropParams p.records = some deps := by
@@ -207,7 +207,7 @@ theorem checked_unwind_slot {p : Checked} {instances : List ProcInstance} {proc 
     {faulty : CallRestrictions} {sites : List Analysis.Site} {chosen : Analysis.Site} {slot : Nat}
     (enabled : p.records.any (fun r => r.isResource || r.isHostOwned) = true)
     (accepted : Disposal.Admitted p instances)
-    (restrictions : p.callRestrictions instances false = .ok faulty) (declared : proc ∈ p.procs)
+    (restrictions : p.callRestrictions instances .noFault = .ok faulty) (declared : proc ∈ p.procs)
     (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
     (transferred : Analysis.transferred chosen = some passed)
     (onUnwind : slot ∈ (proc.unwindAt (Analysis.pc chosen))) (retained : slot ∉ passed) :
@@ -221,7 +221,7 @@ theorem checked_drop_slot {p : Checked} {instances : List ProcInstance} {proc : 
     {faulty : CallRestrictions} {sites : List Analysis.Site} {chosen : Analysis.Site} {slot : Nat}
     (enabled : p.records.any (fun r => r.isResource || r.isHostOwned) = true)
     (accepted : Disposal.Admitted p instances)
-    (restrictions : p.callRestrictions instances false = .ok faulty) (declared : proc ∈ p.procs)
+    (restrictions : p.callRestrictions instances .noFault = .ok faulty) (declared : proc ∈ p.procs)
     (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
     (instruction : Analysis.instruction chosen = .step (.drop slot) yes no) :
     ∃ deps, proc.decl.slots[slot]!.ty.dropParams p.records = some deps :=

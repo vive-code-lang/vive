@@ -22,7 +22,7 @@ def select (procs : Std.HashMap String CheckedProc) (faults : CallRestrictions) 
     | .step (.call name types args _) .. =>
       let bindings := if types.isEmpty then some [] else procs[name]?.map (fun q => q.decl.params.zip types)
       let effect := faults.callEffect name types
-      some ⟨pc, ins, if effect == .canFault then some args else none, bindings,
+      some ⟨pc, ins, if effect == .excluded then some args else none, bindings,
         if effect == .conditional then some (⟨name, types⟩, args) else none⟩
     | _ =>
       let transferred := ins.faultArgs []

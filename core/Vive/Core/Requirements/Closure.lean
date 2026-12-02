@@ -87,7 +87,7 @@ theorem safe_guard {ctx : Context} {app : Application} (safe : ctx.faults.callEf
 /-- A faulting selection, or a closed caller lacking a proof of safety, must
     discharge precisely the same type duty as an ordinary unwind. -/
 theorem guarded_property {ctx : Context} {u : Use} (goal : u.goal = .disposeOnFault app ty)
-    (active : ctx.faults.callEffect app.name app.types = .canFault ∨
+    (active : ctx.faults.callEffect app.name app.types = .excluded ∨
       ctx.faults.callEffect app.name app.types = .conditional ∧ ctx.isConcrete name = true)
     (ok : reduce ctx name u = .ok localFacts) (included : ∀ f ∈ localFacts, f ∈ facts) :
     ∃ deps, Property.dispose.parameters ctx.program.records ty = some deps ∧
@@ -187,7 +187,7 @@ theorem forwarded_property {c : Call} {f : Fact} (required : f.use.goal = .prope
 
 /-- Substitution can turn an open condition into a definite caller unwind. -/
 theorem forwarded_guard {c : Call} {f : Fact} {p : Context} (required : f.use.goal = .disposeOnFault app ty)
-    (faults : p.faults.callEffect app.name (app.subst c.bindings).types = .canFault)
+    (faults : p.faults.callEffect app.name (app.subst c.bindings).types = .excluded)
     (ok : c.forward p f = .ok next) (included : ∀ x ∈ next, x ∈ facts) :
     ∃ deps, Property.dispose.parameters p.program.records (ty.subst c.bindings) = some deps ∧
       ∀ n ∈ deps, Has facts c.caller (.property .dispose (.var n)) := by

@@ -112,9 +112,32 @@ private def nativeTypes (records : List Record) : Result (Std.HashSet String) :=
 def CallRestrictions.external (effects : CallRestrictions) (types : List Ty) :=
   types.any (nativeType effects.nativeTypes.contains)
 
-private inductive Site where
-  | direct
-  | call (name : String)
+/-- Stronger policies include every exclusion of the weaker ones. -/
+inductive CallPolicy where
+  | noFault | concurrent | isolated
+  deriving BEq, Inhabited
+
+private def CheckedProc.violation? (q : CheckedProc) (policy : CallPolicy)
+    (native : Std.HashSet String) : Result (Option String) := do
+  let d := q.decl
+  if let some (.linked w) := d.nativeLeaf then
+    if w.mayFault then return some "imported worker can fault"
+    if policy != .noFault && !w.workerSafe then return some "imported worker lacks concurrent-call permission"
+    if policy == .isolated && !w.isolated then return some "imported worker is not isolated"
+  else if d.nativeLeaf.isSome then
+    if policy == .isolated then return some "native provider"
+    if policy == .concurrent && !d.threadSafeForeign then return some "provider lacks threadsafe permission"
+  if policy == .isolated && d.capabilities.used then return some "protocol authority"
+  if policy != .noFault && d.slots.any (fun s => nativeType native.contains s.ty) then
+    return some "storage with an implicit native provider"
+  let sites ← q.filterMapReachable fun ins _ => match ins with
+    | .step (.call _ ts ..) .. =>
+      if policy != .noFault && ts.any (nativeType native.contains) then some "native type argument" else none
+    | .step (.protocol _) .. | .step .choice .. =>
+      if policy == .isolated then some "protocol or external choice" else none
+    | .fault => if q.excludesExplicitFault then none else some "reachable fault"
+    | _ => if (ins.faultArgs []).isSome then some "faulting operation" else none
+  return sites.head?
 
 private structure RestrictionGraph where
   nativeTypes : Std.HashSet String
@@ -122,45 +145,21 @@ private structure RestrictionGraph where
   openMethods : List String
   edges : List (String × String)
 
-private def Checked.restrictionGraph (p : Checked) (workers isolated : Bool) : Result RestrictionGraph := do
+private def Checked.restrictionGraph (p : Checked) (policy : CallPolicy) : Result RestrictionGraph := do
   let mut direct := []
   let mut openMethods := []
   let mut edges := []
-  let externalTypes ← if workers then nativeTypes p.records else pure {}
-  let external := nativeType externalTypes.contains
+  let externalTypes ← if policy == .noFault then pure {} else nativeTypes p.records
   let methods := Std.HashMap.ofList p.methods
   for proc in p.procs do
-    let d := proc.decl
-    if let some (.linked worker) := d.nativeLeaf then
-      if !workers && worker.mayFault then direct := d.name :: direct
-      if workers && !worker.workerSafe then direct := d.name :: direct
-    else if workers && d.nativeLeaf.isSome && !d.threadSafeForeign then direct := d.name :: direct
-    if workers && d.slots.any (fun s => external s.ty) then direct := d.name :: direct
-    if isolated then
-      let provider := match d.nativeLeaf with
-        | some (.linked w) => !w.isolated
-        | some _ => true
-        | none => false
-      if provider || d.capabilities.used || proc.code.any (· matches .step (.protocol _) .. | .step .choice ..) then
-        direct := d.name :: direct
-    if let some (name,_) := d.callback then edges := (d.name,name) :: edges
-    if let some bindings := methods[d.name]? then
-      if !bindings.hasDefault && bindings.targets.isEmpty && bindings.receivers.isEmpty && bindings.families.isEmpty then openMethods := d.name :: openMethods
+    let name := proc.decl.name
+    if (← proc.violation? policy externalTypes).isSome then direct := name :: direct
+    if let some bindings := methods[name]? then
+      if !bindings.hasDefault && bindings.targets.isEmpty && bindings.receivers.isEmpty && bindings.families.isEmpty then
+        openMethods := name :: openMethods
       for target in bindings.targets.map Prod.snd ++ bindings.receivers.map Prod.snd ++ bindings.families.map (·.2.target) do
-        edges := (d.name, target) :: edges
-    let sites ← proc.filterMapReachable fun ins _ => match ins with
-      | .step (.call name ..) .. => if workers then none else some (Site.call name)
-      | .fault => if proc.excludesExplicitFault then none else some .direct
-      | _ => if (ins.faultArgs []).isSome then some .direct else none
-    for site in sites do
-      match site with
-      | .direct => direct := d.name :: direct
-      | .call name => edges := (d.name, name) :: edges
-    if workers then
-      for ins in proc.code do
-        if let .step (.call name types ..) .. := ins then
-          if types.any external then direct := d.name :: direct
-          edges := (d.name, name) :: edges
+        edges := (name, target) :: edges
+    for (callee,_) in ← proc.callSites do edges := (name, callee) :: edges
   return ⟨externalTypes, direct, openMethods, edges⟩
 
 private def RestrictionGraph.resolve (g : RestrictionGraph) (p : Checked)
@@ -177,22 +176,21 @@ private def RestrictionGraph.resolve (g : RestrictionGraph) (p : Checked)
   let blocked := Std.HashSet.ofList (← dependents concreteEdges (instances.filter fun i => direct.contains i.name))
   return {names, nativeTypes := g.nativeTypes, instances := instances.map fun i => (i, blocked.contains i)}
 
-/-- A frame needs implicit disposal if its callee can fault. An open callee may
-    acquire or lose that effect when its type arguments select an implementation. -/
-inductive FaultEffect where
-  | safe | canFault | conditional
+/-- Conditional permission is an obligation on the selected implementation. -/
+inductive EffectVerdict where
+  | safe | excluded | conditional
   deriving BEq, Inhabited
 
-private def CallRestrictions.bodyEffect (r : CallRestrictions) (f : OpenCallEffects) (name : String) (types : List Ty) : FaultEffect :=
+private def CallRestrictions.bodyEffect (r : CallRestrictions) (f : OpenCallEffects) (name : String) (types : List Ty) : EffectVerdict :=
   match r.selected[ProcInstance.mk name types]? with
-  | some result => if result then .canFault else .safe
+  | some result => if result then .excluded else .safe
   | none =>
-    if f.intrinsic.contains name then .canFault
+    if f.intrinsic.contains name then .excluded
     else if f.dependent.contains name then .conditional
-    else if r.blocked.contains name then .canFault else .safe
+    else if r.blocked.contains name then .excluded else .safe
 
-def CallRestrictions.callEffect (r : CallRestrictions) (name : String) (types : List Ty) : FaultEffect := Id.run do
-  let some f := r.openEffects | return if r.contains name types then .canFault else .safe
+def CallRestrictions.callEffect (r : CallRestrictions) (name : String) (types : List Ty) : EffectVerdict := Id.run do
+  let some f := r.openEffects | return if r.contains name types then .excluded else .safe
   if let some b := f.methods[name]? then
     if let some target := b.targets.lookup types then return r.bodyEffect f target []
     if let some target := b.fixedReceiver? types then return r.bodyEffect f target types.tail
@@ -200,9 +198,9 @@ def CallRestrictions.callEffect (r : CallRestrictions) (name : String) (types : 
     if !b.hasDefault || b.mayOverride types then return .conditional
   return r.bodyEffect f name types
 
-def Checked.callRestrictions (p : Checked) (instances : List ProcInstance) (workers : Bool) (isolated := false) :
+def Checked.callRestrictions (p : Checked) (instances : List ProcInstance) (policy : CallPolicy) :
     Result CallRestrictions := do
-  let graph ← p.restrictionGraph workers isolated
+  let graph ← p.restrictionGraph policy
   let known ← graph.resolve p instances
   if p.methods.isEmpty then return known
   let choices := p.methods.filterMap fun (name, b) =>
@@ -224,7 +222,28 @@ def Checked.callRestrictions (p : Checked) (instances : List ProcInstance) (work
   let methods := p.methods.filter fun (n,_) => dependent.contains n
   return {known with openEffects := some ⟨.ofList methods, .ofList intrinsic, dependent⟩}
 
+/-- On refusal, follow only the selected edges to the first excluded body.
+    Successful queries never construct a path or store diagnostic strings. -/
+def CallRestrictions.explain (r : CallRestrictions) (p : Checked) (policy : CallPolicy)
+    (first : ProcInstance) : Result String := do
+  let mut seen : Std.HashSet ProcInstance := {}
+  let mut pending := [(first, ([] : List String))]
+  let procs := p.proceduresByName
+  while !pending.isEmpty do
+    let (inst,parents) := pending.head!
+    pending := pending.tail!
+    let selected := (p.methods.select inst).toOption.getD inst
+    if seen.contains selected then continue
+    seen := seen.insert selected
+    let some q := procs[selected.name]? | continue
+    let path := q.decl.sourceName :: parents
+    if let some why ← q.violation? policy r.nativeTypes then
+      return s!" ({String.intercalate " → " path.reverse}, {why} at {q.decl.location})"
+    for next in (← q.calleesAt selected.types).reverse do
+      if r.callEffect next.name next.types == .excluded then pending := (next,path) :: pending
+  return ""
+
 def Checked.faultingProcs (p : Checked) : Result (List String) := do
-  return (← p.callRestrictions [] false).names
+  return (← p.callRestrictions [] .noFault).names
 
 end Vive.Core

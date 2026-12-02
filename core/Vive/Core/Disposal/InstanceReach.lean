@@ -94,7 +94,7 @@ theorem reached_default_disposal {program : Program} {raw : Checked}
           calls raw.methods (nameInstances raw instances) bindings (.step (.call callee types args windows) yes no) =
             .step (.call symbol [] args windows) yes no ∧ safe.findProc? symbol = some copy ∧
           ∀ {faulty : CallRestrictions} {sites : List Analysis.Site} {chosen : Analysis.Site},
-            safe.callRestrictions visits false = .ok faulty →
+            safe.callRestrictions visits .noFault = .ok faulty →
             copy.filterMapReachable (Analysis.select safe faulty) = .ok sites → chosen ∈ sites →
             copy.decl.slots[i]!.ty ∈ Analysis.localTypes copy chosen →
             ¬ OwnsResource raw.records (slot.ty.subst (proc.decl.params.zip (ProcInstance.ofCall callee types bindings).types)) := by
@@ -155,7 +155,7 @@ theorem reached_receiver_disposal {program : Program} {raw : Checked}
         safe.findProc? symbol = some copy ∧
         ∀ {i : Nat} {slot : Slot}, proc.decl.slots[i]? = some slot →
           ∀ {faulty : CallRestrictions} {sites : List Analysis.Site} {chosen : Analysis.Site},
-            safe.callRestrictions visits false = .ok faulty →
+            safe.callRestrictions visits .noFault = .ok faulty →
             copy.filterMapReachable (Analysis.select safe faulty) = .ok sites → chosen ∈ sites →
             copy.decl.slots[i]!.ty ∈ Analysis.localTypes copy chosen →
             ¬ OwnsResource raw.records (slot.ty.subst (proc.decl.params.zip impl.types)) := by

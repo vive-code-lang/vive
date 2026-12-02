@@ -114,7 +114,7 @@ theorem history_unwind_no_owned_resource (inferred : Analysis.Solution p faulty 
 theorem accepted_history_local_no_owned_resource
     (enabled : p.records.any (fun r => r.isResource || r.isHostOwned) = true)
     (accepted : Disposal.Admitted p instances)
-    (restrictions : p.callRestrictions instances false = .ok faulty)
+    (restrictions : p.callRestrictions instances .noFault = .ok faulty)
     (names : (p.procs.map (·.decl.name)).Nodup) (history : CallHistory p faulty proc outer)
     (body : proc.filterMapReachable (Analysis.select p faulty) = .ok sites) (selected : chosen ∈ sites)
     (wanted : t ∈ Analysis.localTypes proc chosen) :

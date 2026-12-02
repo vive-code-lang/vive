@@ -72,12 +72,12 @@ def prepare (ctx : Context) (choose : Instr → Nat → Option Site)
 private def hasWorkers (p : Checked) := p.procs.any fun q => Parallel.hasGate q || q.decl.foreignMode == .transport || q.decl.body.any (·.isolatedCall)
 
 private def workerRestrictions (p : Checked) (instances : List ProcInstance) (seeds : List Fact) : Result (Option CallRestrictions) :=
-  if hasWorkers p || seeds.any (fun f => f.use.goal matches .workerSafe _ | .isolated _) then some <$> p.callRestrictions instances true else pure none
+  if hasWorkers p || seeds.any (fun f => f.use.goal matches .workerSafe _ | .isolated _) then some <$> p.callRestrictions instances .concurrent else pure none
 
 def infer (p : Checked) (instances : List ProcInstance) (seeds : List Fact := []) : Result Table :=
   if p.records.any (fun r => r.isResource || r.isHostOwned) ||
       p.procs.any (fun q => !q.decl.params.isEmpty) || hasWorkers p then do
-    let faults ← p.callRestrictions instances false
+    let faults ← p.callRestrictions instances .noFault
     let workers ← workerRestrictions p instances seeds
     let ctx := Context.ofProgram p faults workers
     let nodes ← p.procs.mapM (prepare ctx (select ctx.procs faults))

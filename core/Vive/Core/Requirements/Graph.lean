@@ -69,7 +69,7 @@ structure Context where
   objects? : Option (List Ty → Result (List Ty))
 
 def Context.ofProgram (p : Checked) (faults : CallRestrictions) (workers : Option CallRestrictions) : Context :=
-  ⟨p, faults, Thunk.mk (fun _ => p.callRestrictions (faults.instances.map Prod.fst) true true), workers, p.proceduresByName, ObjectShape.instances? p.records⟩
+  ⟨p, faults, Thunk.mk (fun _ => p.callRestrictions (faults.instances.map Prod.fst) .isolated), workers, p.proceduresByName, ObjectShape.instances? p.records⟩
 
 def Context.isConcrete (ctx : Context) (name : String) : Bool :=
   ctx.procs[name]?.any (·.decl.params.isEmpty)
@@ -99,14 +99,16 @@ def reduce (ctx : Context) (procedure : String) (use : Use) : Result (List Fact)
     | .conditional =>
       if ctx.isConcrete procedure then throw s!"{use.location}: cannot establish {kind} safety for '{app.name}'"
       return [fact use.goal]
-    | .canFault =>
+    | .excluded =>
       let reason := if isolated then "can fault, communicate or use a native provider"
         else "can fault or reach a foreign provider without the threadsafe contract"
-      throw s!"{use.location}: {kind} '{app.name}' {reason}"
+      let policy := if isolated then CallPolicy.isolated else .concurrent
+      let detail ← effects.explain program policy ⟨app.name,app.types⟩
+      throw s!"{use.location}: {kind} '{app.name}' {reason}{detail}"
   | .disposeOnFault app ty =>
     match ctx.faults.callEffect app.name app.types with
     | .safe => return []
-    | .canFault => properties .dispose ty
+    | .excluded => properties .dispose ty
     | .conditional =>
       -- Closed callers must settle every live owner even if an imported
       -- summary cannot establish the concrete callee's effect.
