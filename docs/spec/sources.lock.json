@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "ce6a6cd91304f6c84bbbb3e537874b58e91cf561",
+  "reviewed_commit": "7afaa5d2fc54647f8ce5bafbfbbead75082e065b",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -3923,7 +3923,340 @@
     },
     {
       "path": "core/tools/packages/planning.py"
+    },
+    {
+      "path": "core/Vive/Analysis/CursorStep.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Arithmetic.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Control.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Equality.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Expression.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Frame.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Link.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Move.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Progress.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Run.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Selection.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Sound.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Sources.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Symbols.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Trace.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Unpack.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Opt/Inspect.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Package/Promises.lean"
+    },
+    {
+      "path": "core/Vive/Core/ByteInputsProof.lean"
+    },
+    {
+      "path": "core/Vive/Core/CallFrame.lean"
+    },
+    {
+      "path": "core/Vive/Core/CallFrameProof.lean"
+    },
+    {
+      "path": "core/Vive/Core/Destination.lean"
+    },
+    {
+      "path": "core/Vive/Core/Destination/Certificate.lean"
+    },
+    {
+      "path": "core/Vive/Core/Destination/History.lean"
+    },
+    {
+      "path": "core/Vive/Core/Destination/Interleaving.lean"
+    },
+    {
+      "path": "core/Vive/Core/Destination/Reference.lean"
+    },
+    {
+      "path": "core/Vive/Core/Destination/Steps.lean"
+    },
+    {
+      "path": "core/Vive/Core/Destination/Worker.lean"
+    },
+    {
+      "path": "core/Vive/Core/DestinationProof.lean"
+    },
+    {
+      "path": "core/Vive/Core/Effects/Flow.lean"
+    },
+    {
+      "path": "core/Vive/Core/Effects/Identity.lean"
+    },
+    {
+      "path": "core/Vive/Core/Effects/Policy.lean"
+    },
+    {
+      "path": "core/Vive/Core/Effects/Progress.lean"
+    },
+    {
+      "path": "core/Vive/Core/IR/ResourceEffect.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/GuardedAccess.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/LoopAffine.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/LoopOrdered.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/LoopStorage.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/StructuredLoop.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/BitDemand.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/CountedAccess.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/EffectSummary.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/Elision.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/ElisionProof.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/Loops/Affine/Projection.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/Loops/Affine/Schedule.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/Loops/Inputs.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/Loops/Ordered.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/Loops/Plan.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/Loops/Storage.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/Loops/Storage/Producers.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/ReturnBounds.lean"
+    },
+    {
+      "path": "core/Vive/Core/Optimize/ReturnBoundsProof.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Interleaving/Descriptors.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Interleaving/Entry.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Interleaving/Execute.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Interleaving/Frame.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Interleaving/History.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Interleaving/Memory.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Interleaving/Prelude.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Interleaving/Primitive.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Interleaving/Running.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Interleaving/Scheduler.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Interleaving/Transfers.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Interleaving/Windows.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Interleaving/Worker.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ParallelReturn.lean"
+    },
+    {
+      "path": "core/Vive/Core/Requirements/StructuralProof.lean"
+    },
+    {
+      "path": "core/Vive/Core/Typing.lean"
+    },
+    {
+      "path": "core/Vive/Core/Typing/Aliases.lean"
+    },
+    {
+      "path": "core/Vive/Core/Typing/Check.lean"
+    },
+    {
+      "path": "core/Vive/Core/Typing/Consequences.lean"
+    },
+    {
+      "path": "core/Vive/Core/Typing/Frame.lean"
+    },
+    {
+      "path": "core/Vive/Core/Typing/Grants.lean"
+    },
+    {
+      "path": "core/Vive/Core/Typing/Operands.lean"
+    },
+    {
+      "path": "core/Vive/Core/Typing/Permissions.lean"
+    },
+    {
+      "path": "core/Vive/Core/Typing/Rules.lean"
+    },
+    {
+      "path": "core/Vive/Core/Typing/Type.lean"
+    },
+    {
+      "path": "core/Vive/Editor/Holes.lean"
+    },
+    {
+      "path": "core/Vive/Editor/Holes/Match.lean"
+    },
+    {
+      "path": "core/Vive/Editor/Holes/Source.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Elaboration/Constants.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Elaboration/Numeric.lean"
+    },
+    {
+      "path": "core/bench/concurrency/destinations/group.vive"
+    },
+    {
+      "path": "core/bench/concurrency/destinations/run.py"
+    },
+    {
+      "path": "core/bench/concurrency/network-effects/replay.py"
+    },
+    {
+      "path": "core/bench/cursor-vacancy/holdouts.vive"
+    },
+    {
+      "path": "core/bench/resource/fresh_suffix.py"
+    },
+    {
+      "path": "core/bench/vector-iteration/Endpoints.lean"
+    },
+    {
+      "path": "core/examples/check-interleaving.lean"
+    },
+    {
+      "path": "core/examples/check-service.lean"
+    },
+    {
+      "path": "core/std/tests/sync/Projection.lean"
+    },
+    {
+      "path": "core/std/tests/sync/destinations.vive"
+    },
+    {
+      "path": "core/std/tests/sync/lock.vive"
+    },
+    {
+      "path": "core/std/tests/sync/results.vive"
+    },
+    {
+      "path": "core/std/tests/sync/stop.vive"
+    },
+    {
+      "path": "core/tests/integration/checked_optimizer/Elision.lean"
+    },
+    {
+      "path": "core/tests/integration/checked_optimizer/OrderedMaps.lean"
+    },
+    {
+      "path": "core/tests/integration/packages/returned_indices.py"
+    },
+    {
+      "path": "core/tests/integration/tooling/Correspondence.lean"
+    },
+    {
+      "path": "core/tests/integration/tooling/holes.py"
+    },
+    {
+      "path": "core/tests/integration/typed_modules/check.py"
+    },
+    {
+      "path": "core/tests/integration/typed_modules/frame.vive"
+    },
+    {
+      "path": "core/tests/unit/CoreTyping.lean"
+    },
+    {
+      "path": "examples/durable-kv/index/kv.vive"
+    },
+    {
+      "path": "examples/durable-kv/index/vive.toml"
+    },
+    {
+      "path": "examples/durable-kv/journal/journal.vive"
+    },
+    {
+      "path": "examples/durable-kv/service/server.vive"
+    },
+    {
+      "path": "examples/durable-kv/wire/wire.vive"
+    },
+    {
+      "path": "surface/tests/component/test_durable_kv.py"
     }
   ],
-  "review_reason": "Reviewed typed worker groups, transitive isolation and bank effects, lexical and packaged loans, per-procedure arithmetic, tool permissions and scoped package admission."
+  "review_reason": "Reviewed per-exit frame facts, anchored byte fields, typed result destinations, resource and wait policies, package promises, editor holes and per-entry proof coverage for VC-003, VC-004, VC-007\u2013009 and VC-012\u2013013."
 }

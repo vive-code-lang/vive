@@ -151,7 +151,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "ce6a6cd91304f6c84bbbb3e537874b58e91cf561",
+  "reviewed_core_revision": "7afaa5d2fc54647f8ce5bafbfbbead75082e065b",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "Review the direct Surface traversal Plan binding with Core. The private byte callback replay in surface/tests/libraries/scoped-traversal-bridge now covers combined visitor and launch refusals. Freeze the independent authoring tasks and settle the DefraDB baseline and oracle with the Core owners. Both development engines passed the indexed reopen replay in ports/defradb/tests/upstream/INDEXED-REOPEN.md. The Claude receipt adapter replays four archived provider results. Live preflight remains open after credit-balance errors. Use the chosen application workflow to decide whether typed std.map needs the privately qualified word-hashmap pair yield, following docs/surface-core-plan.md.",
   "milestones": [
@@ -311,15 +311,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.342",
-    "contract_revision": 354,
+    "edition": "0.1-draft.343",
+    "contract_revision": 355,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
-    "status": "Scalar values and typed places lower through Core. Typed CPU modules support borrowed iterator helpers, lexical worker groups, isolated jobs, mixed packages and checked edits. See docs/spec/CPU.md.",
-    "reviewed_core_revision": "ce6a6cd91304f6c84bbbb3e537874b58e91cf561",
+    "status": "Typed CPU modules support shared loans, linear destinations, restricted callbacks, explicit wait checking, package promises and typed editor holes. See docs/spec/CPU.md.",
+    "reviewed_core_revision": "7afaa5d2fc54647f8ce5bafbfbbead75082e065b",
     "known_core_source_gap": "Structural layouts do not by themselves enforce nominal protocol duties. Host ABIs, scheduler models and the traversal Plan have separate boundaries.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"

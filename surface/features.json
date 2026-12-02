@@ -332,7 +332,8 @@
         "core/Vive/TaskProtocol.lean",
         "core/Vive/Callback.lean",
         "core/std/tasks.vive",
-        "core/std/tests/sync/check.py"
+        "core/std/tests/sync/check.py",
+        "core/std/tests/sync/Projection.lean"
       ],
       "acceptance": "Account for completed-but-unobserved results on cancellation and scope exit.",
       "limits": "Typed procedures account for both outcomes and unstarted jobs. Value scopes admit copyable outcomes only."
@@ -411,8 +412,8 @@
       "feature": "Prefix safety plus explicit bounded session/network progress",
       "source_kind": "recovered",
       "source_section": "concurrency-and-cleanup",
-      "evidence_status": "core-model-proofs",
-      "surface_status": "planned",
+      "evidence_status": "typed-waits-and-core-model",
+      "surface_status": "partial-typed-progress",
       "milestones": [
         "S1",
         "S5"
@@ -424,7 +425,9 @@
       "evidence": [
         "core/Vive/Language.lean",
         "core/Vive/Protocol.lean",
-        "core/Vive/Deadlock.lean"
+        "core/Vive/Deadlock.lean",
+        "core/Vive/Core/Effects/Progress.lean",
+        "core/bench/concurrency/network-effects/replay.py"
       ],
       "acceptance": "Preserve finite-prefix safety; accepted finite channel networks can advance and complete under stated fairness.",
       "limits": "No universal termination, eventual-release or arbitrary actor/network deadlock theorem."

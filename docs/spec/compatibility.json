@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.342",
+  "edition": "0.1-draft.343",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 354,
-  "core_reviewed_commit": "ce6a6cd91304f6c84bbbb3e537874b58e91cf561",
+  "contract_revision": 355,
+  "core_reviewed_commit": "7afaa5d2fc54647f8ce5bafbfbbead75082e065b",
   "surface_implementation": "value-and-typed-procedures",
   "automatic_surface_lowering": "checked-core-profiles",
   "contracts": [
@@ -1677,7 +1677,7 @@
     {
       "id": "VC-005",
       "title": "Loans refer to actual backing",
-      "surface_status": "Call windows, projected places and anchored loans",
+      "surface_status": "Projected places, anchored records and variants, and single-use destinations",
       "core_status": "Borrowing follows the actual storage. Mutable access requires separation.",
       "connector_status": "checked procedures",
       "profiles": [
@@ -2206,8 +2206,8 @@
     {
       "id": "VC-008",
       "title": "Scopes own child work",
-      "surface_status": "Scoped observations, partitioned workers and independent task groups",
-      "core_status": "Each launch accounts for both workers or retains their inputs. Isolated callbacks exclude interaction. Started work rejoins before the continuation.",
+      "surface_status": "Joined workers, linear task results, resource policies and opt-in progress",
+      "core_status": "Workers split custody, retain shared loans and rejoin. Restricted calls bound effects. Opt-in wait analysis checks modeled lock and channel progress.",
       "connector_status": "checked procedures",
       "profiles": [
         "system",
@@ -2585,7 +2585,7 @@
         }
       },
       "title": "Public contracts are closed",
-      "surface_status": "Modules, interfaces and closures",
+      "surface_status": "Modules, interfaces, closures and checked export promises",
       "core_status": "Specialization checks the selected implementation. Dynamic dispatch selects a closed alternative or calls through a trusted borrowed table.",
       "connector_status": "checked procedures",
       "profiles": [
@@ -13919,6 +13919,42 @@
     {
       "id": "package-interop",
       "path": "core/tests/integration/packages/mixed_oracle.py",
+      "contracts": [
+        "VC-003",
+        "VC-005",
+        "VC-012"
+      ]
+    },
+    {
+      "id": "durable-receipts",
+      "path": "surface/tests/component/test_durable_kv.py",
+      "contracts": [
+        "VC-005",
+        "VC-008",
+        "VC-012",
+        "VC-013"
+      ],
+      "unittest": true
+    },
+    {
+      "id": "export-promises",
+      "path": "core/tests/integration/packages/scoped_imports.py",
+      "contracts": [
+        "VC-005",
+        "VC-012"
+      ]
+    },
+    {
+      "id": "return-bounds",
+      "path": "core/tests/integration/packages/returned_indices.py",
+      "contracts": [
+        "VC-005",
+        "VC-012"
+      ]
+    },
+    {
+      "id": "typed-holes",
+      "path": "core/tests/integration/tooling/holes.py",
       "contracts": [
         "VC-003",
         "VC-005",

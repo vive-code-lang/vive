@@ -4,6 +4,8 @@ Core checks the places a procedure owns or borrows on entry, success and refusal
 
 Use the [package guide](design/packages.md) to build an application or library and the [standard library](std/README.md) to find a checked operation. The [durable key-value server](../examples/durable-kv/README.md) combines file and network I/O with joined workers and a generic map. See [CPU targets and compatibility](../docs/spec/CPU.md) before shipping native interfaces.
 
+The [explicit typing rules](design/explicit-typing.md) explain what the checker proves. Use [proof coverage](design/checked-declarations.md#check-proof-coverage) to inspect one entry or check an entire package.
+
 ## Try it
 
 Run these commands from `core/`. Use the Lean version in [lean-toolchain](lean-toolchain). With a standalone distribution, set `LEAN_SYSROOT` to its installation directory and append its `bin` to `PATH` so the system C compiler stays first. The Lean project has no external package dependencies. On macOS arm64 with standalone Lean 4.19, set `MACOSX_DEPLOYMENT_TARGET=14.0` before building so the resulting executables run locally.

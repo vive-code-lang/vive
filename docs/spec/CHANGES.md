@@ -1,5 +1,12 @@
 # Specification changes
 
+## Draft 343 / contract 355 — public guarantees and concurrency
+
+- VC-005 and VC-007 allow immutable byte fields in anchored aggregates and retain proven vacancies across helper calls. Keep the parent live when packing. Use a separate window to lend the whole byte range.
+- VC-008, VC-009, SF-013 and SF-017 cover shared record loans, single-use result tickets, resource-scoped effects and opt-in deadlock checks. The KV wire and journal formats are unchanged. The example’s internal API now takes a validated request and consumes a sync receipt.
+- VC-012 and VC-013 cover checked package promises and separate optional bounds summaries. Rebuild native package archives to include the mandatory resource metadata. A numeric scheme with inconsistent types can now fail when its library is checked, before it gets a caller.
+- The [proof report](../../core/design/checked-declarations.md#check-proof-coverage) identifies what was certified for each entry. [Typed editor holes](../../editors/vive/README.md#typed-holes) are for drafts only.
+
 ## Draft 342 / contract 354 - composing checked procedures
 
 - VC-001, VC-003 and VC-012 cover per-procedure word arithmetic, ordered evaluation of call-window coordinates and grouped cleanup. Moving an inherited arithmetic mode with the [editor](../../surface/EDITING.md) pins it in the destination.
@@ -6279,3 +6286,5 @@ Interface review at `d0ec409937ffc2cfe3e7e001c408c73b30db6770`: Review provider-
 Interface review at `0301ce5e0b94323555785568e10065b6b0ae7911`: Reviewed cell ownership, sparse field exchange, native layouts and provider-backed search against the typed CPU profiles.
 
 Interface review at `ce6a6cd91304f6c84bbbb3e537874b58e91cf561`: Reviewed typed worker groups, transitive isolation and bank effects, lexical and packaged loans, per-procedure arithmetic, tool permissions and scoped package admission.
+
+Interface review at `7afaa5d2fc54647f8ce5bafbfbbead75082e065b`: Reviewed per-exit frame facts, anchored byte fields, typed result destinations, resource and wait policies, package promises, editor holes and per-entry proof coverage for VC-003, VC-004, VC-007–009 and VC-012–013.

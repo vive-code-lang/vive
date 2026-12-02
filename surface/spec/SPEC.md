@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.342 / contract 354.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `ce6a6cd91304f6c84bbbb3e537874b58e91cf561`.
+> **Paired edition 0.1-draft.343 / contract 355.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `7afaa5d2fc54647f8ce5bafbfbbead75082e065b`.
 <!-- edition:end -->
 
 Surface lets a caller describe which values a procedure reads, changes, takes and returns. The frontend resolves the declarations and lowers the body to Core. Core checks the resulting procedure graph before Reference or native execution.
@@ -509,12 +509,12 @@ frame-statement = logical-statement | frame-local | frame-exit | frame-condition
                 | "goto", CORE-NAME, ";" | CORE-NAME, ":" | frame-block | assignment
                 | CORE-NAME, ":=", expression, ";" | frame-operation ;
 frame-guard = "guard", expression-list, [ "else", CORE-NAME | "->", CORE-NAME, ",", CORE-NAME ], ";" ;
-logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ],
+logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ], [ progress ],
                     [ "[", ( "checked" | "wrapping" ), "]" ],
                     ( logical-signature | logical-frame-states | ":", CORE-NAME ),
                     ( "=", logical-value, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 logical-provider = [ "pub" ], "extern", "c", [ provider-mode ], frame-word,
-                   ( logical-signature | ":", CORE-NAME ), "=", CORE-NAME, [ "via", frame-word ], NEWLINE ;
+                   ( logical-signature | ":", CORE-NAME ), "=", CORE-NAME, [ "via", frame-word ], [ provider-effect ], NEWLINE ;
 logical-signature = ( "(", [ logical-group, { ",", logical-group } ], ")"
                     | logical-group, { [ "," ], logical-group } ),
                     [ "->", logical-group, { ",", logical-group } ],
@@ -529,14 +529,14 @@ expression-list = expression, { ",", expression } ;
 logical-value = expression ;
 logical-field-offset = "edit", CORE-NAME | expression ;
 logical-field-group = CORE-NAME, "(", expression-list, ")" ;
-logical-condition = expression | "try", ( [ "invoke" | "isolated" ], frame-word, frame-arguments | parallel-call ) ;
-logical-line = ( "let", logical-group, { ",", logical-group } | parallel-call, [ frame-successors | "either" ] | [ "invoke" | "isolated" ], frame-word, frame-word, { frame-word }, [ frame-successors ]
+logical-condition = expression | "try", ( [ call-policy ], frame-word, frame-arguments | parallel-call ) ;
+logical-line = ( "let", logical-group, { ",", logical-group } | parallel-call, [ frame-successors | "either" ] | [ call-policy ], frame-word, frame-word, { frame-word }, [ frame-successors ]
                  | "expand", CORE-NAME, "(", [ family-constant, { ",", family-constant } ], ")"
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
                  | place, { ",", place }, "=", ( expression-list | logical-value ), [ "or", "return", [ expression-list ] ]
                  | CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, expression
                  | place, binary-op, "=", expression
-                 | [ "invoke" | "isolated" ], frame-word, frame-arguments, [ frame-successors | "either" | "or", "retry" ]
+                 | [ call-policy ], frame-word, frame-arguments, [ frame-successors | "either" | "or", "retry" ]
                  | "guard", expression-list, [ frame-successors ]
                  | "if", logical-condition, ( "return" | "fail" ), [ expression-list ]
                  | "return", [ expression-list ] | "fail", [ expression-list ]
@@ -557,7 +557,7 @@ frame-local-place = CORE-NAME, [ "?" ], [ ":", frame-word ], [ "=", expression ]
 frame-conditional = "if", logical-condition, frame-block, [ "else", ( frame-block | frame-conditional ) ] ;
 frame-exit = "return", ( "ok" | "err" ), [ "(", [ frame-output, { ",", frame-output } ], ")" ], ";" ;
 frame-output = [ CORE-NAME, "=" ], ( expression | "move", "(", CORE-NAME, ")" ) ;
-frame-operation = [ "invoke" | "isolated" ], frame-word, frame-arguments, [ frame-successors | "either" | "or", "retry" ], ";" ;
+frame-operation = [ call-policy ], frame-word, frame-arguments, [ frame-successors | "either" | "or", "retry" ], ";" ;
 frame-successors = "?" | "else", CORE-NAME | "->", CORE-NAME, { ",", CORE-NAME } ;
 
 (* S-FRAME-002. Logical places, signatures and exits are shared by both
@@ -582,7 +582,7 @@ logical-type-decl = indented-interface | indented-impl | indented-variant | [ "p
                   | "type", place-name, "=", place-type, NEWLINE ;
 braced-declaration = [ "pub" ], ( braced-function | braced-type | braced-provider | braced-interface )
                    | braced-impl ;
-braced-function = "fn", place-name, logical-signature, ( frame-block | "=", expression, ";" ) ;
+braced-function = "fn", place-name, [ progress ], logical-signature, ( frame-block | "=", expression, ";" ) ;
 braced-type = [ "mobile" ], ( "record" | "resource" ), place-name,
               record-layout, [ anchor ], [ permissions ], "{", { place-field, ";" }, "}"
             | [ "mobile" ], "variant", place-name, [ anchor ], [ permissions ],
@@ -590,11 +590,15 @@ braced-type = [ "mobile" ], ( "record" | "resource" ), place-name,
             | "type", place-name, "=", place-type, ";"
             | "dynamic", CORE-NAME, "=", place-type, ( ";" | "{", place-field, { ",", place-field }, [ "," ], "}" ) ;
 braced-interface = "interface", CORE-NAME, "{", { interface-member }, "}" ;
-interface-member = "type", CORE-NAME, ";" | "fn", CORE-NAME, logical-signature, ";" ;
+interface-member = "type", CORE-NAME, ";" | "fn", CORE-NAME, [ progress ], logical-signature, ";" ;
 braced-impl = "impl", [ place-parameters ], place-path, "for", place-type, "{", { impl-member }, "}" ;
 impl-member = "type", CORE-NAME, "=", place-type, ";" | CORE-NAME, "=", frame-word, ";" ;
+progress = "[", "deadlock_free", "]" ;
+effect-path = place-path, "@", ( CORE-NAME | INT ), { ".", CORE-NAME } ;
+call-policy = "invoke" | "isolated" | "permit", "[", [ effect-path, { ",", effect-path } ], "]" ;
+provider-effect = "effect", "pure" | ( "effect" | "nowait" ), effect-path, [ ":", CORE-NAME ] ;
 provider-mode = "noescape" | "threadsafe", [ "noescape" ] | "transfer" ;
-braced-provider = "extern", "c", [ provider-mode ], place-name, logical-signature, "=", CORE-NAME, [ "via", frame-word ], ";" ;
+braced-provider = "extern", "c", [ provider-mode ], place-name, logical-signature, "=", CORE-NAME, [ "via", frame-word ], [ provider-effect ], ";" ;
 parallel-call = "parallel", frame-word, frame-arguments, "|", frame-word, frame-arguments ;
 lexical-function = "let", CORE-NAME, [ ":", place-type ], "=", [ "move" ], "fn",
                    [ logical-signature ], frame-block, ";" ;
@@ -608,7 +612,7 @@ logical-statement = "match", expression, "{", place-arm, { place-arm }, "}" | le
 
 place-arm = CORE-NAME, [ "(", CORE-NAME, { ",", CORE-NAME }, ")" ], "=>", frame-block ;
 indented-interface = "interface", CORE-NAME, NEWLINE, INDENT,
-                     { ( "type", CORE-NAME | "fn", CORE-NAME, logical-signature ), NEWLINE }, DEDENT ;
+                     { ( "type", CORE-NAME | "fn", CORE-NAME, [ progress ], logical-signature ), NEWLINE }, DEDENT ;
 indented-impl = "impl", [ place-parameters ], place-path, "for", place-type, NEWLINE, INDENT,
                 { ( "type", CORE-NAME, "=", place-type | CORE-NAME, "=", frame-word ), NEWLINE }, DEDENT ;
 indented-variant = [ "private" ], "variant", place-name, [ anchor ], "=",
@@ -2301,7 +2305,13 @@ The generic map's `Iter<K,V>` anchors its cursor to a shared map view. Each step
 
 An index or capacity supplied to a storage operation stays read-only unless that place also serves as a destination. Reserving a buffer changes its storage. Moving a resident between sparse slots can change both stores. Neither operation edits its numeric selectors.
 
-**Fields and anchors.** A shared reference names the actual projected place. Mutating a disjoint sibling through a helper preserves the loan. Overlapping edits, transfers and disposal must wait until last use. A single-anchor record or variant may contain shared `ref<T>` and `slice<T>` fields. Every possible origin of a stored loan must derive from the exact shared view named by the aggregate's slot. An extracted field can outlive the aggregate while retaining its backing. The anchor occupies no storage. This grants no right to store an unanchored loan or use a borrowed generic argument in a heap collection. [Borrowed map fields](../../core/std/map.md)
+**Fields and anchors.** A shared reference names the actual projected place. Mutating a disjoint sibling through a helper preserves the loan. Overlapping edits, transfers and disposal must wait until last use. A single-anchor record or variant may contain immutable `bytes`, `ref<T>` and `slice<T>` fields. Every possible origin of a stored loan must derive from the exact shared view named by the aggregate's slot. An extracted field can outlive the aggregate while retaining its backing. The anchor occupies no storage. This grants no right to store an unanchored loan or use a borrowed generic argument in a heap collection. [Borrowed map fields](../../core/std/map.md)
+
+The parent view MUST remain live after construction moves the payloads. To lend the parent's entire byte range as a field, first open another window covering that range. Unpacking the record or matching the variant returns the original descriptors. The [KV wire format](../../examples/durable-kv/wire/wire.vive) uses a sealed UTF-8 key and a value slice. A caller cannot manufacture the key or refill storage while its loan is live.
+
+A private anchored value can also carry evidence. In the [KV journal](../../examples/durable-kv/journal/journal.vive) a receipt borrows the exact store through its file until acknowledgement consumes it. This prevents a skipped sync, an intervening revision, a substituted view or a second acknowledgement in the checked client. The issuing module, provider and filesystem remain responsible for what a successful sync means.
+
+Extracting a helper can preserve a known vacancy even when the caller passes the sparse table itself. The checked body must leave it unchanged on the exit in question. One helper may borrow the table for inspection, pass it to a joined worker, and try a fallible insertion. If every refusal path keeps the original table, a caller with a known vacancy can still insert there after refusal. An edit that writes before refusing invalidates that inference, including in a warm package cache. Package admission uses bodies in the same unit. Optional optimization summaries from other units do not strengthen the typing contract. [Executable example](../../core/tests/integration/typed_modules/frame.vive)
 
 A loan identifies its root, footprint, access mode and lifetime. Compatible reads may coexist. An exclusive edit cannot overlap another active read or edit of the same backing. Distinct pointer values, mapping addresses, descriptors or close tokens do not establish disjoint backing. Foreign adapters must declare the real alias and dependency relationships they rely on.
 
@@ -2470,15 +2480,25 @@ and insertion growth. It does not observe every representable capacity.
 
 A generic launch requires that its selected worker cannot fault or reach a foreign provider without a concurrent-call contract. A declaration query can expose `workerSafe` and the procedure's type arguments, or an opaque `selectedCall` for a private selection. Each concrete instance discharges the duty. An unrelated method implementation cannot disqualify a safe selection. Shared reference and slice elements require `sharedElement`. Core scalars include booleans, octets, words, fixed or refined integers, `f32` and `f64`. Captured places undergo the same checks as explicit worker arguments. A closure environment can move to a worker when each capture is mobile.
 
+Sharing and transfer have separate requirements. Core follows the reachable fields and elements of ordinary records, variants, arrays, cells, buffers and sparse slots. Each must support the requested permission. A private type or resource can opt in with `derive share` for immutable access or `mobile` for transfer. The checker still examines its fields. Opaque host storage, custom allocators, untyped owners and anchored positions do not qualify for shared reads. A parameter that contributes no resident field imposes no duty.
+
+Two distinct local references may borrow the same shareable record. Neither worker may edit or take the borrowed place. Both loans last through the join and can end on the unstarted edge. [Executable example](../../core/std/tests/sync/results.vive)
+
 In a logical body, write `isolated f(inputs, outputs)?` or `if try isolated f(inputs, outputs)` to require isolation at a call.
 
 An isolated call requires a worker-safe callee with no protocol interaction, choice, external call, native assembly, ambient operation or opaque host storage. Core follows the selected implementations transitively, including recursion. Unsupported native storage includes custom allocators. An open call can publish an `isolated` requirement for a procedure and type tuple. The client that supplies the implementation must discharge it. Packages carry the result for opaque workers. A thread-safe provider can block, so its concurrent-call permission alone cannot discharge isolation.
 
 Byte windows separate access to payload bytes. Repeated uses of one descriptor still share its auxiliary stack of saved words. Every receiving formal and its selected callees must leave that stack untouched. This includes saving, restoring, moving and bulk cleanup. A generic call can leave a `sharedBank` requirement for each shared argument. Core checks the selected implementation at instantiation. A separately compiled worker publishes the argument positions whose stacks may change. A worker can still use its own private stack while sharing a caller's byte descriptor.
 
-`task_group` runs a buffer of mobile jobs implementing `IndependentTask`. Jobs consume their inputs and return typed success or error payloads. The run callback must be isolated. A worker claims a job from the end and publishes its result at that job's original index. A failed job requests cancellation. Cancellation prevents further claims once observed. A claim racing with the request can still run. At return all started jobs have joined. Construction refusal preserves the whole input. Successful construction returns the unstarted prefix in the original buffer and sparse results for the claimed suffix. Thread creation failure can reduce the number of workers.
+`task_group` runs a buffer of mobile jobs implementing `IndependentTask`. Jobs consume their inputs and return typed success or error payloads. The run callback must be isolated. A worker reserves the job’s original index under the queue lock and fills that slot outside the lock. A failed job requests cancellation. Cancellation prevents further claims once observed. A claim racing with the request can still run. At return all started jobs have joined. Construction refusal preserves the whole input. Successful construction returns the unstarted prefix in the original buffer and sparse results for the claimed suffix. Thread creation failure can reduce the number of workers.
 
-The callback of `shared_with` must also be isolated. Both ordinary exits release the lock and preserve edits. To synchronize with a host while holding a lock, use an explicit guard. Termination and a global order on explicit locks are outside these checks.
+A logical frame can reserve one vacant result in a fixed `destinations<T>` arena. `slots.claim(ticket,out,i)?` returns `ticket:destination<T>@out` where `out:ref<destinations<T>>`. Pass that exact view with the ticket. `slots.fill(out,ticket,item)` moves the result, and `slots.cancel(out,ticket)` returns the slot empty. Both consume the ticket. The owner converts the arena into readable sparse storage with `slots.finish(results,pool)` after every loan ends. See [Core VC-005](../../core/spec/SPEC.md#vc-005) and the [worked example](../../core/std/sync.md#reserve-a-result-slot).
+
+The callback of `shared_with` must also be isolated. Both ordinary exits release the lock and preserve edits. To synchronize with a host while holding a lock, use an explicit guard. A separate opt-in checks lock order.
+
+A restricted call sets an upper bound on interactions. Framed Surface uses `permit[write@store.file,sync@store.file] log.execute(store,view,req,response,n)`. Core uses `call.permit[write@0.file,sync@0.file]` before the callee and actuals. Each entry names an effect, an input and optionally a field path. A path covers its descendants. The checker follows selected methods, callbacks and both exits. Unknown resources or effects do not meet a bound. The callee must also be worker-safe. See the [store guard](../../examples/durable-kv/service/server.vive).
+
+A framed `fn run [deadlock_free](...)` or Core `proc run deadlock_free in ...` promises that the checked lock, join and channel interactions cannot deadlock. Implementations inherit the promise from a method. The checker considers refusal, a failed launch and cancellation. It declines unresolved waits, potentially circular lock orders and blocked channel cycles. Ordinary calls do not pay to explore schedules. [Provider contracts and proof assumptions](../../core/std/sync.md#resource-scoped-calls) apply. The result says nothing about termination, starvation, unchecked peers or arbitrary OS waits.
 
 The [task library](../../core/std/sync.md) consumes two jobs on launch and returns their independently typed `TaskResult<Value,Error>` outcomes after join. A worker returning an error requests cooperative cancellation. Its sibling can already have completed. Launch refusal retains both jobs.
 
@@ -2545,7 +2565,7 @@ pub pair() -> Result[(Flag, Flag), tasks.SpawnError] !{spawn, alloc} {
 
 If the second spawn is refused, the first child remains scope-owned and its admitted join/result policy applies before the function returns `Err`. General spawn does not silently run a potentially blocking child inline; traversal's independently justified serial fallback is a separate contract.
 
-**Core target available in this edition.** Typed storage can dispatch two named procedures. Custody transfers and joined view descriptors occupy distinct actual slots. Repeated Source scalar values and literals require distinct physical capture slots for every occurrence. Readonly certification does not waive Core parallel capture disjointness. Until the join, workers may borrow compatible live view parameters of the enclosing procedure: word spans, byte views, and shared references or slices of Core scalars. A helper can read a slice and an element reference from the same vector. Its caller retains the backing. A generic Core helper infers the element requirement through its calls. Each such element must be a Core scalar, including a boolean, octet or refined integer. Overlapping readers are allowed, and a writable byte range must be disjoint from the other arm’s access. The caller selects a continuation from both ordinary worker outcomes or recovers its unchanged state on launch refusal. Use a logical procedure for this worker form. The value-function scope has the separate capture and completion rules above. [Core worker rule](../../core/spec/SPEC.md#vc-008) · [Core library and real resource transfers](../../core/bench/concurrency/mobile-buffer/README.md)
+**Core target available in this edition.** Typed storage can dispatch two named procedures. Custody transfers and joined view descriptors occupy distinct actual slots. Repeated Source scalar values and literals require distinct physical capture slots for every occurrence. Readonly certification does not waive Core parallel capture disjointness. Until the join, workers may borrow compatible live view parameters of the enclosing procedure: word spans, byte views, and shared references or slices of shareable elements. A helper can read a slice and an element reference from the same vector. Its caller retains the backing. A generic Core helper infers the element requirement through its calls. The element must permit shared reads throughout its reachable representation. Overlapping readers are allowed, and a writable byte range must be disjoint from the other arm’s access. The caller selects a continuation from both ordinary worker outcomes or recovers its unchanged state on launch refusal. Use a logical procedure for this worker form. The value-function scope has the separate capture and completion rules above. [Core worker rule](../../core/spec/SPEC.md#vc-008) · [Core library and real resource transfers](../../core/bench/concurrency/mobile-buffer/README.md)
 
 ## Cancellation and quiescence
 
@@ -2622,6 +2642,14 @@ pub copy_file(view input: files.Path, view output: files.Path)
 
 <a id="vc-012"></a>
 ### VC-012 - Public contracts are closed
+
+A package can set `contract = "api.json"` under `[package]` to pin selected public promises. A replacement MUST preserve the declared frame, exact loan origins and exit duties. It may require less of its callers or provide more guarantees. [Package contracts](../../core/design/packages.md#pin-a-public-promise) cover generic requirements, permitted effects and the authority needed from providers. The editor enforces the same commitments on proposed edits.
+
+Self-contained numeric package bodies are checked with a rigid numeric binder at definition and reload. `numeric` records the signedness and endpoint constraints that specialization requires. A new body may weaken those requirements. Closed instances still check the nominal type, carrier, interval and Core graph. [Numeric domain requirements](../../surface/design/package-numeric-schemes.md)
+
+A worker may publish that an index fits a particular view and width on success or refusal. Its caller can reuse the fact only on the matching edge while the index and extent remain valid. The [optimizer](../../core/design/loop-optimizer.md#when-a-check-can-disappear) checks proposed removals against the transformed access. A missing optional summary or invalid proof leaves the ordinary check available. Such summaries give no typing authority.
+
+Use `./dev coverage FILE PROCEDURE` or `./dev coverage PROJECT MODULE.MEMBER` for per-entry [proofs and assumptions](../../core/design/checked-declarations.md#check-proof-coverage). The [explicit Core typing theorem](../../core/design/explicit-typing.md) concerns a given set of annotations. Source inference, provider behavior and native code have separate trust boundaries. The editor can report an unfinished expression's type and exit duties with [typed holes](../../editors/vive/README.md#typed-holes). Executable builds require the completed program.
 
 Header inference unfolds local and imported aliases with the same substitution rules as final type checking. A generic result can therefore name a public alias such as `Index<T>` for a map of records. Inference preserves the underlying nominal identities and origins. The caller of a lookup can release a temporary text query while the returned field still borrows the collection.
 
@@ -4641,14 +4669,14 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 | [VC-002](../../core/spec/SPEC.md#vc-002) - Evaluation and control | Branches, loops and recursive calls | Each edge must satisfy its destination frame. Recursion need not terminate. | checked procedures |
 | [VC-003](../../core/spec/SPEC.md#vc-003) - Every outcome has a contract | Products, alternatives and refusal | Calls and matches track the type and live places on each exit. | checked procedures |
 | [VC-004](../../core/spec/SPEC.md#vc-004) - Custody survives every path | Explicit transfers and marked cleanup | Mandatory duties must be returned, transferred or settled on every path. | checked procedures |
-| [VC-005](../../core/spec/SPEC.md#vc-005) - Loans refer to actual backing | Call windows, projected places and anchored loans | Borrowing follows the actual storage. Mutable access requires separation. | checked procedures |
+| [VC-005](../../core/spec/SPEC.md#vc-005) - Loans refer to actual backing | Projected places, anchored records and variants, and single-use destinations | Borrowing follows the actual storage. Mutable access requires separation. | checked procedures |
 | [VC-006](../../core/spec/SPEC.md#vc-006) - Liveness is not validity | Typed places and host projections | Live storage can still hold an invalidated host view. Host preservation promises are trusted. | checked procedures |
 | [VC-007](../../core/spec/SPEC.md#vc-007) - Values compose their duties | Generic records, variants, arrays and containers | Fields determine storage, copying, disposal and mobility permissions. An initialized cell owns its resident. Sparse field exchange preserves occupancy. | checked procedures |
-| [VC-008](../../core/spec/SPEC.md#vc-008) - Scopes own child work | Scoped observations, partitioned workers and independent task groups | Each launch accounts for both workers or retains their inputs. Isolated callbacks exclude interaction. Started work rejoins before the continuation. | checked procedures |
+| [VC-008](../../core/spec/SPEC.md#vc-008) - Scopes own child work | Joined workers, linear task results, resource policies and opt-in progress | Workers split custody, retain shared loans and rejoin. Restricted calls bound effects. Opt-in wait analysis checks modeled lock and channel progress. | checked procedures |
 | [VC-009](../../core/spec/SPEC.md#vc-009) - Cancellation is a protocol | Cooperative cancellation and shared owners | A request does not imply completion. The C11 and pthread provider is trusted. | selected native adapters |
 | [VC-010](../../core/spec/SPEC.md#vc-010) - Protocol safety and progress are distinct | Channels and synchronization | Ownership and endpoint protocols do not guarantee scheduling progress or freedom from deadlock. | checked procedures |
 | [VC-011](../../core/spec/SPEC.md#vc-011) - Libraries declare the protocol once | Provider and resource contracts | Nominal operations belong to their declaring module. Protocol grants remain explicit. | checked procedures |
-| [VC-012](../../core/spec/SPEC.md#vc-012) - Public contracts are closed | Modules, interfaces and closures | Specialization checks the selected implementation. Dynamic dispatch selects a closed alternative or calls through a trusted borrowed table. | checked procedures |
+| [VC-012](../../core/spec/SPEC.md#vc-012) - Public contracts are closed | Modules, interfaces, closures and checked export promises | Specialization checks the selected implementation. Dynamic dispatch selects a closed alternative or calls through a trusted borrowed table. | checked procedures |
 | [VC-013](../../core/spec/SPEC.md#vc-013) - The selected host path must admit the values | Native values, layouts and borrowed views | Each selected ABI admits its own layouts, exits and grants. Foreign code and native compilers remain trusted. | selected native adapters |
 | [VC-014](../../core/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | Ordinary serial byte loops and call-scoped windows; structured parallel syntax is a candidate. | The formal traversal Plan remains a separate API. Ordinary loops do not inherit its theorem. | ordinary serial lowering; public Plan connector pending |
 | [VC-015](../../core/spec/SPEC.md#vc-015) - Surface must justify its translation | Source mapping and Core admission | A lowered procedure undergoes Core checking. Native agreement is tested for specific inputs. | checked procedures |
@@ -4692,6 +4720,10 @@ The [release checks](../../docs/spec/CPU.md#release-checks) run these clients. T
 | [edit-groups](../../core/tests/integration/tooling/edits.py) | [VC-001](#vc-001), [VC-003](#vc-003), [VC-012](#vc-012) |
 | [proof-coverage](../../core/tests/integration/tooling/inspection.py) | [VC-004](#vc-004), [VC-005](#vc-005), [VC-008](#vc-008), [VC-012](#vc-012) |
 | [package-interop](../../core/tests/integration/packages/mixed_oracle.py) | [VC-003](#vc-003), [VC-005](#vc-005), [VC-012](#vc-012) |
+| [durable-receipts](../tests/component/test_durable_kv.py) | [VC-005](#vc-005), [VC-008](#vc-008), [VC-012](#vc-012), [VC-013](#vc-013) |
+| [export-promises](../../core/tests/integration/packages/scoped_imports.py) | [VC-005](#vc-005), [VC-012](#vc-012) |
+| [return-bounds](../../core/tests/integration/packages/returned_indices.py) | [VC-005](#vc-005), [VC-012](#vc-012) |
+| [typed-holes](../../core/tests/integration/tooling/holes.py) | [VC-003](#vc-003), [VC-005](#vc-005), [VC-012](#vc-012) |
 <!-- compatibility:end -->
 
 ## Resource coverage appendix
@@ -4750,7 +4782,7 @@ The following map preserves all 42 entries of the [feature ledger](../FEATURES.m
 | SF-014 - Cancellation request, acknowledgement and target quiescence are distinct | [VC-009](#vc-009) | [separate-model-proofs](../FEATURES.md) |
 | SF-015 - Publication needs matching release/acquire and valid generations | [VC-010](#vc-010) | [core-and-separate-model-proofs](../FEATURES.md) |
 | SF-016 - Actual backing identity differs from pointer or close-token identity | [VC-005](#vc-005) | [recovered-design-and-model-evidence](../FEATURES.md) |
-| SF-017 - Prefix safety plus explicit bounded session/network progress | [VC-010](#vc-010), [VC-015](#vc-015) | [core-model-proofs](../FEATURES.md) |
+| SF-017 - Prefix safety plus explicit bounded session/network progress | [VC-010](#vc-010), [VC-015](#vc-015) | [typed-waits-and-core-model](../FEATURES.md) |
 | SF-018 - Admitted mutable-slice traversal with exact logical indices | [VC-014](#vc-014) | [core-model-proofs-and-subset-tests](../FEATURES.md) |
 | SF-019 - Scoped Rust traversal and safe serial spawn-refusal recovery | [VC-014](#vc-014) | [experimental-emitter-and-subset-tests](../FEATURES.md) |
 | SF-020 - Finite split-view source and proved serial lowering | [VC-014](#vc-014) | [core-model-and-source-evidence](../FEATURES.md) |

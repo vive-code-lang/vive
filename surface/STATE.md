@@ -5,7 +5,16 @@ owns tracked writes, builds and publication. Helpers use scratch only. Read
 `.local/LOCAL_AGENTS.md` for the private recovery pointer. Keep private state
 outside this publishable repository.
 
-## Latest language delivery
+## Paired edition D343/C355
+
+The [typed CPU profile](../docs/spec/CPU.md) adds checked export promises,
+shared worker loans, destinations, resource policies and optional deadlock
+checking. The [KV service](../examples/durable-kv/README.md) and
+[task group](../core/std/sync.md) exercise the rules. Use the [proof
+report](../core/design/checked-declarations.md#check-proof-coverage) to
+inspect individual entries and their limits.
+
+## Earlier facade delivery
 
 The facade frontier reopened and closed again at a larger surface: the joint
 delivery plan (docs/surface-core-plan.md) guides the current phase. New since
