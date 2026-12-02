@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Elaboration.DefaultsProof
+import Vive.Surface.Elaboration.Calls
 
 /-! Rules for Surface constraints. An operation needs a unique nominal
     identity from its equations. A numeric parameter stands for an arbitrary
@@ -7,10 +8,6 @@ import Vive.Surface.Elaboration.DefaultsProof
 namespace Vive.Surface.Elaboration
 
 open NumericRequirements Unification
-
-def Storable : Ty → Prop
-  | .named _ | .result .. | .rawWord => True
-  | .view _ | .host _ | .hostSlice _ | .text => False
 
 def Constraint.permits (c : Constraint) (env : TypeEnv) (binder : Option Ty)
     (d : NumericDomain) (ty : Ty) : Prop :=
@@ -334,5 +331,24 @@ theorem History.represents (h : History s p) : Represents s p := by
     have step := solveConstraints_decides q prev scope norm
     rw [ok] at step
     exact step.1.represents
+
+/-- Repeated binder positions denote the same variable, independently of
+    fixed argument or result positions such as Bool. -/
+theorem Calls.slot_exact (q : Problem) (h : Represents q.store prior)
+    (binder : Var) (allocated : binder < q.store.size) (closed : Option Ty) :
+    ∃ i z, Calls.slot @fresh binder closed q = .ok i z ∧ i < z.store.size ∧
+      (closed = none → i = binder) ∧
+      Represents z.store (fun σ => prior σ ∧ σ i = closed.getD (σ binder)) := by
+  cases closed with
+  | none => exact ⟨binder,q,rfl,allocated,fun _ => rfl,h.change (by simp)⟩
+  | some ty =>
+    obtain ⟨i,z,ok,scope,_,_,result⟩ := fresh_spec q h (some ty)
+    exact ⟨i,z,ok,scope,by simp,result.change (by simp [annotates])⟩
+
+theorem Calls.instanceArgument_iff (q : Problem) (h : Represents q.store prior)
+    (request : TemplateCall) (ty : Ty) :
+    (∃ z, Calls.instanceArgument request q = .ok ty z) ↔
+    ∀ σ, prior σ → σ request.variable = ty :=
+  known_iff q h request.site request.variable ty _
 
 end Vive.Surface.Elaboration

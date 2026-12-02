@@ -233,7 +233,7 @@ def checkPrepared (sources : Array (String × ParsedModule)) (env : TypeEnv) (ex
       let request := (← get).templateCalls[cursor]!
       cursor := cursor+1
       modify fun q => {q with path := request.path}
-      let argument ← known request.site request.variable "unresolved numeric template argument; add a concrete context"
+      let argument ← Calls.instanceArgument request
       let template := templates.get! request.template.text
       let key := (request.template.text,argument)
       let name ← if let some name := instances[key]? then pure name else do
@@ -248,7 +248,7 @@ def checkPrepared (sources : Array (String × ParsedModule)) (env : TypeEnv) (ex
         solveConstraints
         instances := instances.insert key name
         instantiated := instantiated.insert key.1
-        origins := origins.insert name {declaration := key.1,binder := template.binder.text,argument}
+        origins := origins.insert name {source := template.decl,binder := template.binder.text,argument}
         pure name
       let origin := origins.get! name
       origins := origins.insert name {origin with requests := origin.requests.push ⟨request.functionName,request.path,request.site⟩}

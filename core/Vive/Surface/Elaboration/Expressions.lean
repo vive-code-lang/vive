@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Elaboration.Solver
+import Vive.Surface.Elaboration.Calls
 import Vive.Surface.Ownership.Model
 import Vive.Core.ByteLayout
 import Vive.Core.IR.Lanes
@@ -214,26 +214,25 @@ mutual
   private partial def callExpr (t : Token) (args : Array Expr) (expected : Option Var) : Solve Var := do
     let q ← get
     let ty? ← match expected with | some v => typeOf v | none => pure none
-    if let some result := ty? then
-      let alts := q.env.alternatives result
-      if let some i := alts.findIdx? (fun row => row.1 == t.tagName) then
-        let fields := alts[i]!.2
-        if args.size != fields.size then atSite t.toSite "S_ARITY" s!"{t.text} expects {fields.size} payloads"
-        for (a,f) in args.zip fields do
-          if let .call nested _ := a then
-            if let some callee := q.signatures[nested.text]? then
-              if (← typeOf callee.result).any q.env.isOutcome && !q.env.isOutcome f then
-                atSite a.site "S_UNSUPPORTED" "outcome calls require a direct match, binding, return or propagation"
-          discard <| expression a (some (← fresh (some f))); stored a
-        return ← note t.toSite (← fresh (some result)) (some (.alternative result i))
-    let ty := q.env.asType t.text
-    if q.env.isRecord ty then
+    let scope : Calls.Scope := ⟨q.env,q.binder?,q.templates,q.signatures⟩
+    let target := (scope.select ty? t).val
+    if let .alternative result i := target then
+      let fields := (q.env.alternatives result)[i]!.2
+      if args.size != fields.size then atSite t.toSite "S_ARITY" s!"{t.text} expects {fields.size} payloads"
+      for (a,f) in args.zip fields do
+        if let .call nested _ := a then
+          if let some callee := q.signatures[nested.text]? then
+            if (← typeOf callee.result).any q.env.isOutcome && !q.env.isOutcome f then
+              atSite a.site "S_UNSUPPORTED" "outcome calls require a direct match, binding, return or propagation"
+        discard <| expression a (some (← fresh (some f))); stored a
+      return ← note t.toSite (← fresh (some result)) (some (.alternative result i))
+    if let .record ty := target then
       let fields := q.env.fields ty
       if fields.size != args.size then atSite t.toSite "S_ARITY" s!"{t.text} expects {fields.size} fields"
       for (a,(_,field)) in args.zip fields do
         discard <| expression a (some (← fresh (some field))); stored a
       return ← note t.toSite (← fresh (some ty)) (some (.record ty))
-    if q.numeric ty then
+    if let .conversion ty := target then
       let #[a] := args | atSite t.toSite "S_ARITY" "domain conversion expects one argument"
       let v ← match a with | .field .. | .index .. => place a | _ => expression a
       let source ← typeOf v
@@ -242,7 +241,7 @@ mutual
       if source.isNone then modify fun st => {st with defaults := st.defaults.push (st.path,t.toSite,v,ty)}
       unless source == some .rawWord do require (.numeric a.site v)
       return ← note t.toSite (← fresh (some ty)) (some (.convert ty))
-    if let some template := q.templates[t.text]? then
+    if let .template template := target then
       if template.arity != args.size then
         atSite t.toSite "S_ARITY" s!"{t.text} expects {template.arity} arguments"
       if template.parameterTypes.size != template.arity then
@@ -254,7 +253,7 @@ mutual
       let v ← fresh
       require (.numeric t.toSite v)
       for (a,closed) in args.zip template.parameterTypes do
-        let formal ← match closed with | none => pure v | some ty => fresh (some ty)
+        let formal ← Calls.slot @fresh v closed
         argument a formal .value
       let request : TemplateCall := {
         template := t
@@ -263,12 +262,10 @@ mutual
         site := t.toSite
         «variable» := v}
       modify fun st => {st with templateCalls := st.templateCalls.push request, calls := st.calls.insert t.text}
-      let result <- match template.resultType with
-        | none => pure v
-        | some ty => fresh (some ty)
+      let result ← Calls.slot @fresh v template.resultType
       return <- note t.toSite result (some (.procedure t.text))
     if let some op := Core.IR.LaneOp.parse? t.text then
-      unless q.signatures.contains t.text do
+      if target matches .unknown then
         let arity := if op.unary then 2 else 3
         unless args.size == arity do atSite t.toSite "S_ARITY" s!"{t.text} expects {arity} arguments"
         let .literal _ bits := args.back! | atSite t.toSite "S_TYPE" "expected a static lane width"
@@ -278,7 +275,7 @@ mutual
         require (.wrapping t.toSite v)
         for a in args do discard <| expression a (some v)
         return ← note t.toSite v (some .lanes)
-    let some f := q.signatures[t.text]? | do
+    let .procedure f := target | do
       if q.tags.contains t.tagName then
         if ty?.isNone then atSite t.toSite "S_INFERENCE" "constructor requires a closed outcome context"
         if ty?.any q.env.isOutcome then atSite t.toSite "S_TYPE" s!"{t.tagName} is not an alternative of the expected outcome"

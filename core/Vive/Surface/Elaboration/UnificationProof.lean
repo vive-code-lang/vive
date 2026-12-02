@@ -488,4 +488,39 @@ theorem Represents.principal (h : Represents s prior) (σ : Assignment) :
   · rintro ⟨free,rfl⟩
     exact (h.models _).mp (resolve_fits ..)
 
+private theorem union_error (f : Forest) (i j : Var) (a : Fixed f.nodes i) (b : Fixed f.nodes j)
+    (bad : f.union i j a b = .error clash) : clash.state = f := by
+  unfold Forest.union at bad
+  split at bad
+  · cases bad
+  · dsimp only at bad
+    split at bad <;> (try split at bad) <;> cases bad; rfl
+
+/-- Each transfer in private-input discovery preserves exactly the solutions
+    of a compatible equation. An incompatible equation cannot change a
+    class or wake a body. Ordinary body checking diagnoses the conflict. -/
+theorem learn_correct (f : Forest) (i j : Var) (b : Bounded f.nodes)
+    (left : i < f.nodes.size) (right : j < f.nodes.size) :
+    let result := f.learn i j
+    Correct f (fun σ => σ i = σ j) (.ok result.1) ∨
+    ((∀ σ, Fits f.nodes σ → σ i ≠ σ j) ∧ Preserves f result.1 ∧ result.2 = .unchanged) := by
+  have solved := solve_correct f (.equal i j) b ⟨left,right⟩
+  let x := f.find i
+  let y := x.forest.find j
+  unfold Forest.learn
+  simp only [Forest.solve, Equation.holds] at solved
+  dsimp only
+  cases result : y.forest.union x.index y.index (y.trace.same (.root x.fixed)).fixed y.fixed with
+  | ok g =>
+    rw [result] at solved
+    dsimp only
+    exact .inl solved
+  | error clash =>
+    rw [result] at solved
+    dsimp only
+    rw [union_error _ _ _ _ _ result]
+    exact .inr ⟨solved,⟨y.trace.size.trans x.trace.size,
+      fun a => y.preserves.bounded (x.preserves.bounded a),
+      fun σ => (y.preserves.models σ).trans (x.preserves.models σ)⟩,rfl⟩
+
 end Vive.Surface.Elaboration.Unification

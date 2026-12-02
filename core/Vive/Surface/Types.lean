@@ -151,7 +151,7 @@ inductive CallTarget where
   | lanes
   | record (type : Ty)
   | alternative (type : Ty) (ordinal : Nat)
-  deriving Inhabited, Repr, BEq
+  deriving Inhabited, Repr, DecidableEq
 
 structure ExprInfo where
   type : Ty
@@ -171,11 +171,13 @@ structure TemplateRequestOrigin where
   deriving Inhabited
 
 structure TemplateOrigin where
-  declaration : String
+  source : Decl
   binder : String
   argument : Ty
   requests : Array TemplateRequestOrigin := #[]
   deriving Inhabited
+
+def TemplateOrigin.declaration (o : TemplateOrigin) := o.source.name.text
 
 structure CheckedFunction where
   path : String
@@ -209,5 +211,10 @@ structure CheckedModule where
   functions : Array CheckedFunction
   numericSchemes : Array NumericScheme := #[]
   deriving Inhabited
+
+def CheckedModule.instances (m : CheckedModule) : Std.HashMap String TemplateOrigin :=
+  m.functions.foldl (fun out f => match f.templateOrigin with
+    | some origin => out.insert f.decl.name.text origin
+    | none => out) {}
 
 end Vive.Surface

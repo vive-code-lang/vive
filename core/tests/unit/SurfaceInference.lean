@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Elaboration.Inference
+import Vive.Surface.Annotation.Decision
 import Vive.Surface.Elaboration
 import Vive.Surface.Declarations
 
@@ -35,3 +36,81 @@ private def lateMerge : Bool := Id.run do
 /- One declared numeric domain still does not anchor a comparison. -/
 #guard !(check "module values; domain N=0..9; pub f()->Bool { return 1 < 2; }").isOk
 #guard (check "module values; domain N=0..9; pub f()->Bool { return N(1) < 2; }").isOk
+
+private def contracts := "module values;
+pub domain A = 0..15;
+pub domain B = 0..15;
+pick[T](flag:Bool,x:T) -> T { if flag { return x; } return 0; }
+pass(flag,x) -> A { return pick(flag,x); }
+test(x:A) -> Result[A,A] { if x < 5 { return Ok(x); } return Err(x); }
+pub run(x:A,y:B) -> A {
+  first := pick(false,y);
+  z := match test(x) { Ok(x) => pass(true,x); Err(_) => pass(false,A(first)); };
+  return z;
+}"
+
+/-- Both instances have the same numeric bounds. Misrouting the call or
+    changing the binder's name must still invalidate its source proof. -/
+private def checkContracts : Except String Unit := do
+  let m ← check contracts
+  let instances := m.instances
+  for f in m.functions do
+    if let .error issue := Annotation.certify m.types instances f then throw (reprStr issue)
+  let some pass := m.functions.find? (·.decl.name.text == "pass") | throw "missing pass"
+  let .function {body := .statements #[.ret _ (some call)],..} := pass.decl.value | throw "missing call"
+  let some (.procedure callee) := (pass.info call).call | throw "missing target"
+  let some origin := instances[callee]? | throw "no numeric instance"
+  unless origin.argument == .named "A" && pass.params.map (·.2) == #[.named "Bool",.named "A"] do
+    throw "private contract confused fixed and numeric positions"
+  let wrong := instances.insert callee {origin with argument := .named "B"}
+  if (Annotation.certify m.types wrong pass).isOk then throw "accepted incorrect binder"
+  let badInfo := {(pass.info call) with call := some (.procedure "pass")}
+  let forged := {pass with exprs := pass.exprs.insert call.site.key badInfo}
+  if (Annotation.certify m.types instances forged).isOk then throw "accepted unrelated target"
+  let some run := m.functions.find? (·.decl.name.text == "run") | throw "missing run"
+  let .function {body := .statements #[_,.bind _ _ (.matchValue _ _ arms),_],..} := run.decl.value
+    | throw "missing match"
+  let bad := arms[1]!.2.2.2
+  let changed := {run with exprs := run.exprs.erase bad.site.key}
+  if (Annotation.certify m.types instances changed).isOk then throw "accepted missing annotation in second arm"
+
+#guard checkContracts.isOk
+
+private def jobs := "module workers;
+pub domain N = 0..255;
+pub domain Launch = 0..0;
+get(view input:Bytes)->N { return N(input[0]); }
+pub window(edit input:Bytes,i:N)->N { return get(input[0..i]); }
+pub wait(view input:Bytes)->Result[N,Launch] !{spawn} {
+  scope jobs {
+    child := (spawn jobs { return get(input); })?;
+    value := await child;
+    return Ok(value);
+  }
+}"
+
+private def taskContracts : Except String Unit := do
+  let m ← check jobs
+  for f in m.functions do
+    if let .error issue := Annotation.certify m.types m.instances f then throw (reprStr issue)
+  let some waiter := m.functions.find? (·.decl.name.text == "wait") | throw "missing waiter"
+  let .function {body := .statements #[.taskScope _ #[_,.bind _ _ (.awaitTask _ (.name n)),_]],..} :=
+    waiter.decl.value | throw "missing observation"
+  let changed := {waiter with origins := waiter.origins.insert n.toSite.key n}
+  if (Annotation.certify m.types m.instances changed).isOk then throw "accepted the wrong launch site"
+
+private def hostPaths : Except String Unit := do
+  let m ← parseModule "host.vive" "module records;
+    pub same(view r:host Row) -> Bool {
+      view names := r.names;
+      return names[0] == r.names[1];
+    }"
+  let schemas : TypeEnv := {hosts := Std.HashMap.ofList [("Row",#[("names",.hostSlice .text)])]}
+  let checked ← Elaboration.check "host.vive" m schemas
+  let f := checked.functions[0]!
+  if let .error issue := Annotation.certify checked.types checked.instances f then throw (reprStr issue)
+  let changed := {checked.types with hosts := schemas.hosts.insert "Row" #[("names",.hostSlice (.host "Row"))]}
+  if (Annotation.certify changed checked.instances f).isOk then throw "accepted a different host payload"
+
+#guard taskContracts.isOk
+#guard hostPaths.isOk

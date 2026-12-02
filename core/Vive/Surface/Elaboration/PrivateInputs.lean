@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Elaboration.Solver
+import Vive.Surface.Elaboration.Calls
 import Vive.Surface.Ownership.Signatures
 
 namespace Vive.Surface.Elaboration
@@ -46,24 +46,15 @@ private def wake (watch : Std.HashSet Nat) : Discover Unit := do
     unless (← get).scheduled[n]! do
       modify fun q => {q with todo := n :: q.todo, scheduled := q.scheduled.set! n true}
 
-private def learn (a b : Var) : Discover Unit := fun q => Id.run do
-  let first := q.forest.find a
-  let second := first.forest.find b
-  let i := first.index
-  let j := second.index
-  let f := second.forest
-  if i == j then return ((), {q with forest := f})
-  let x := f.nodes[i]!; let y := f.nodes[j]!
-  -- Ordinary checking reports incompatible uses at their actual source site. This
-  -- pass only discovers a previously unknown nominal argument.
-  if x.type.isSome && y.type.isSome then return ((), {q with forest := f})
-  if let some ty := x.type <|> y.type then
-    let root := if x.type.isSome then j else i
-    return wake q.dependencies[root]! {q with forest := f.setType root ty}
-  else
-    let (forest,p,c) := f.join i j (second.trace.same (.root first.fixed)).fixed second.fixed
+private def learn (a b : Var) : Discover Unit := fun q =>
+  let (forest, update) := q.forest.learn a b
+  let q := {q with forest}
+  match update with
+  | .unchanged => ((),q)
+  | .typed i => wake q.dependencies[i]! q
+  | .joined p c =>
     let deps := (q.dependencies.set! p (q.dependencies[c]!.fold (fun s i => s.insert i) q.dependencies[p]!)).set! c {}
-    return ((), {q with forest,dependencies := deps,observable := q.observable.set! p (q.observable[c]! || q.observable[p]!)})
+    ((), {q with dependencies := deps,observable := q.observable.set! p (q.observable[c]! || q.observable[p]!)})
 
 private def attach (v : Var) (context : Option Var) : Discover Var := do
   if let some w := context then learn v w
@@ -79,34 +70,33 @@ private partial def probe (expr : Expr) (expected : Option Var := none) (deferTa
   | .literal .. => attach (← cell) expected
   | .boolean .. => attach (← cell (some (.named "Bool"))) expected
   | .call n args =>
-    let env := (← get).types
-    let target ← match expected with | some v => observe v | none => pure none
-    if let some ty := target then
-      if let some (_,fields) := (env.alternatives ty).find? (fun a => a.1 == n.tagName) then
-        for (arg,field) in args.zip fields do discard <| probe arg (some (← cell (some field)))
-        return ← cell (some ty)
-    if target.isNone && deferTag && (← get).tags.contains n.tagName then
-      return ← cell
-    let ty := env.asType n.text
-    if env.isRecord ty then
+    let expectedTy ← match expected with | some v => observe v | none => pure none
+    let q ← get
+    if expectedTy.isNone && deferTag && q.tags.contains n.tagName then return ← cell
+    let env := q.types
+    let scope : Calls.Scope := ⟨env,none,q.templates,q.signatures⟩
+    let target := (scope.select expectedTy n).val
+    if let .alternative ty i := target then
+      let fields := (env.alternatives ty)[i]!.2
+      for (arg,field) in args.zip fields do discard <| probe arg (some (← cell (some field)))
+      return ← cell (some ty)
+    if let .record ty := target then
       for (a,(_,t)) in args.zip (env.fields ty) do discard <| probe a (some (← cell (some t)))
       return ← attach (← cell (some ty)) expected
-    if (env.domain ty).isSome then
+    if let .conversion ty := target then
       for a in args do discard <| probe a
       return ← attach (← cell (some ty)) expected
-    if let some template := (← get).templates[n.text]? then
+    if let .template template := target then
       -- Discovery follows the same independent binder/result plan as Solve.
       -- A fixed Bool context must never flow backwards into numeric actuals.
-      let v <- cell
-      let result <- match template.resultType with
-        | none => pure v
-        | some ty => cell (some ty)
+      let v ← cell
+      let result ← Calls.slot @cell v template.resultType
       discard <| attach result expected
       for (a,closed) in args.zip template.parameterTypes do
-        let formal ← match closed with | none => pure v | some ty => cell (some ty)
+        let formal ← Calls.slot @cell v closed
         discard <| probe a (some formal) true
       return result
-    if let some f := (← get).signatures[n.text]? then
+    if let .procedure f := target then
       for (a,(_,v,_)) in args.zip f.params do discard <| probe a (some v) true
       return ← attach f.result expected
     return ← cell

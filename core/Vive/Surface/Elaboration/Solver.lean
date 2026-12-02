@@ -86,9 +86,6 @@ structure Problem where
   pending : Std.HashSet String := {}
   deriving Inhabited
 
-def Problem.numeric (q : Problem) (ty : Ty) :=
-  (q.env.domain ty).isSome || q.binder? == some ty
-
 abbrev Solve := Pass Problem
 
 def atSite (s : Site) (code msg : String) : Solve α := do
@@ -216,6 +213,12 @@ def Constraint.subject : Constraint → Site × Var
   | .numeric s i | .scalar s i | .signed s i | .wrapping s i
   | .count s i | .assignable s i | .bindable s i => (s,i)
 
+def Storable : Ty → Prop
+  | .named _ | .result .. | .rawWord => True
+  | .view _ | .host _ | .hostSlice _ | .text => False
+
+instance : Decidable (Storable t) := by cases t <;> unfold Storable <;> infer_instance
+
 /-- Closed uses check the actual type. Uses of a rigid numeric parameter
     accumulate requirements for all its eventual instantiations. -/
 def Constraint.checkType (c : Constraint) (env : TypeEnv) (binder? : Option Ty)
@@ -237,9 +240,8 @@ def Constraint.checkType (c : Constraint) (env : TypeEnv) (binder? : Option Ty)
     else if (env.domain ty).any (·.lower < 0) then .ok needs
     else .error ("S_UNSUPPORTED", "unary negation requires a negative-bearing domain")
   | .bindable .. | .assignable .. =>
-    if ty matches .view _ | .host _ | .hostSlice _ | .text then
-      .error ("S_VIEW", "an incoming view cannot be stored or rebound")
-    else .ok needs
+    if Storable ty then .ok needs
+    else .error ("S_VIEW", "an incoming view cannot be stored or rebound")
   | .count .. =>
     if symbolic then .ok needs.zeroBased
     else if (env.domain ty).any (fun d => d.lower == 0 && d.upper <= Int.ofNat (UInt64.size-1)) then .ok needs

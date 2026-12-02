@@ -302,6 +302,31 @@ def Forest.solve (f : Forest) : Equation → Except (Clash Forest) Forest
     let y := x.forest.find j
     y.forest.union x.index y.index (y.trace.same (.root x.fixed)).fixed y.fixed
 
+/-- Discovery subscribes bodies to untyped classes. Only a new concrete
+    type wakes a subscriber. Ordinary checking diagnoses conflicts. -/
+inductive Update where
+  | unchanged
+  | typed (index : Var)
+  | joined (root child : Var)
+
+def Forest.learn (f : Forest) (a b : Var) : Forest × Update :=
+  let x := f.find a
+  let y := x.forest.find b
+  let i := x.index
+  let j := y.index
+  let left := (cell y.forest.nodes i).type.isSome
+  let right := (cell y.forest.nodes j).type.isSome
+  match y.forest.union i j (y.trace.same (.root x.fixed)).fixed y.fixed with
+  | .error clash => (clash.state,.unchanged)
+  | .ok next =>
+    let event :=
+      if i == j || (left && right) then .unchanged
+      else if left then .typed j
+      else if right then .typed i
+      else if parent next.nodes i == i then .joined i j
+      else .joined j i
+    (next,event)
+
 structure Store where
   forest : Forest := empty
   concrete : Std.HashMap Ty Var := {}
