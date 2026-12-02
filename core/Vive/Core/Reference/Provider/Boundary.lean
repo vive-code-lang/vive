@@ -9,18 +9,38 @@ inductive Handler (source : Program) (p : Checked) (d : Proc) where
   | callback (q : CheckedProc) (target : Callback p d q)
       (body : Composition.Certificate source p q.decl.name true)
 
-/-- The C declaration and, if present, its concrete callback. This is
-    evidence about the checked graph, independent of any C implementation. -/
+/-- An external symbol and a native instruction are different sources of
+    results. Both cross the logical boundary with a declared frame. -/
+inductive Binding (records : List Record) (d : Proc) : Prop where
+  | external (symbol : d.foreignSymbol = some s) (ok : Foreign.checkDeclaration d s records = .ok ())
+  | instruction (ok : Foreign.checkInstruction d records = .ok ())
+      (shape : Foreign.checkShape d records = .ok ())
+
 structure Boundary (source : Program) (p : Checked) (d : Proc) where
-  symbol : String
-  foreign : d.foreignSymbol = some symbol
-  declaration : Foreign.checkDeclaration d symbol p.records = .ok ()
+  binding : Binding p.records d
   abi : direct d = true
   handler : Handler source p d
 
 theorem Boundary.shape (b : Boundary source p d) : Foreign.checkShape d p.records = .ok () := by
-  obtain ⟨⟨⟩,checked,_⟩ := Result.bind_ok b.declaration
-  exact checked
+  cases b.binding with
+  | external _ checked =>
+    obtain ⟨⟨⟩,valid,_⟩ := Result.bind_ok checked
+    exact valid
+  | instruction _ checked => exact checked
+
+private def bindingFor (d : Proc) (records : List Record) : Result (PLift (Binding records d)) :=
+  match native : d.foreignSymbol with
+  | some symbol =>
+    match checked : Foreign.checkDeclaration d symbol records with
+    | .error why => .error why
+    | .ok () => .ok ⟨.external native checked⟩
+  | none =>
+    match checked : Foreign.checkInstruction d records with
+    | .error why => .error why
+    | .ok () =>
+      match shape : Foreign.checkShape d records with
+      | .error why => .error why
+      | .ok () => .ok ⟨.instruction checked shape⟩
 
 private def handlerFor (source : Program) (p : Checked) (d : Proc) : Result (Handler source p d) :=
   match cb : d.callback with
@@ -46,15 +66,10 @@ private def handlerFor (source : Program) (p : Checked) (d : Proc) : Result (Han
   | some _ => .error "callback requires a concrete specialization"
 
 def certify (source : Program) (p : Checked) (q : CheckedProc) : Result (Boundary source p q.decl) :=
-  match native : q.decl.foreignSymbol with
-  | none => .error "expected a C provider"
-  | some symbol =>
-    match checked : Foreign.checkDeclaration q.decl symbol p.records with
-    | .error why => .error why
-    | .ok () =>
-      if abi : direct q.decl then do
-        let handler ← handlerFor source p q.decl
-        return ⟨symbol,native,checked,abi,handler⟩
-      else .error "the provider must retain scoped inputs and have no local storage"
+  if abi : direct q.decl then do
+    let binding ← bindingFor q.decl p.records
+    let handler ← handlerFor source p q.decl
+    return ⟨binding.down,abi,handler⟩
+  else .error "the provider must retain scoped inputs and have no local storage"
 
 end Vive.Core.Reference.Provider

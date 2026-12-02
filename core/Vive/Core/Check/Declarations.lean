@@ -174,24 +174,8 @@ private def checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result U
   if d.nativeLeaf matches some (.linked _) then
     unless concreteImage do throw "linked workers are issued after source admission"
     return
-  if let some (.assembly variants) := d.nativeLeaf then
-    unless d.isPrivate && d.foreignMode == .noescape do throw "assembly requires a private leaf with call-scoped byte views and words"
-    Foreign.checkShape d p.records
-    unless d.args.all (fun s => d.liveOnExit false s == s.live && (s.live || d.liveOnExit true s)) do
-      throw "assembly refusal must preserve inputs and success must publish each fresh word"
-    let names := d.args.flatMap fun s => if s.ty.isByteView then [s.name, s.name ++ "_len"] else [s.name]
-    unless names.all (fun n => Vive.Identifier.valid n) && Vive.allDistinct names do
-      throw "assembly operand names must be distinct register identifiers"
-    for v in variants do
-      let operands := v.instructions.toList.flatMap (fun line => Assembly.operands line.toList)
-      if let some unknown := operands.find? (!names.contains ·) then throw s!"unknown assembly operand '{unknown}'"
-      for s in d.args do
-        if !s.live && !operands.contains s.name then throw s!"assembly output '{s.name}' needs an operand"
-  else if let some (.ambient op) := d.nativeLeaf then
-    let slots := d.args.map fun s => (s.ty, s.live, d.liveOnExit true s, d.liveOnExit false s)
-    let outputs := (← op.outputs).map fun ty => (ty,false,true,false)
-    unless slots == ((← op.inputs).map fun t => (t,true,true,true)) ++ outputs do
-      throw "invalid ambient floating instruction signature"
+  if d.nativeLeaf matches some (.assembly _) | some (.ambient _) then
+    Foreign.checkInstruction d p.records
   else if let some symbol := d.foreignSymbol then
     Foreign.checkDeclaration d symbol p.records
     if let some (name,types) := d.callback then
