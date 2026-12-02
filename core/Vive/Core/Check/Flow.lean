@@ -190,6 +190,12 @@ private def walkStates (p : Program) (d : Proc) (code : Array Instr) (withoutErr
         work := (no,onNo,noBits,(if places.isSome then afterOccupancy cleanup onNo op true else noBits),noLoans) :: work
     return (work,seen,snapshots)
 
+/-- Ordinary direct calls whose checked bodies have no refusal exit.
+    Replaying the flow analysis uses the same fact as source admission. -/
+def Checked.withoutErr (program : Checked) : Std.HashSet String :=
+  program.procs.foldl (init := {}) fun names p =>
+    if p.decl.linkageOrigin.isNone && p.decl.withoutRefusal p.code then names.insert p.decl.name else names
+
 def Check.flowStates (p : Program) (d : Proc) (code : Array Instr)
     (withoutErr : Std.HashSet String := {}) : Result (Array (Option Live)) := do
   return (← walkStates p d code withoutErr (fun _ _ _ _ => ()) true).1

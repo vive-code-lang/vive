@@ -2,6 +2,7 @@ import Vive.Core.Check
 import Vive.Frontend
 import Vive.Core.Run
 import Vive.Core.Reference.FrameOccupancy.Certificate
+import Vive.Core.Reference.FrameOccupancy.Composition
 
 open Vive.Core Vive.Core.Reference
 
@@ -28,6 +29,9 @@ def main (args : List String) : IO Unit := do
       let index ← IO.ofExcept (Check.slotIndex proc.decl "maybe")
       unless (List.range proc.code.size).any (fun pc => (certificate.val pc)[index]? == some .maybeScalar) do
         throw (IO.userError "the two incoming scalar states did not meet")
+  for name in ["call_route","observe_transfer","scalar_join"] do
+    let graph ← IO.ofExcept ((FrameOccupancy.Composition.certify source program name).mapError reprStr)
+    IO.println s!"{name} frame proof across {graph.names}"
   for n in [0, 2, 17] do
     for deny in [false,true] do
       let policy : RunPolicy := { denyAttempt := if deny then some 0 else none }
