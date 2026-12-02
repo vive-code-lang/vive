@@ -208,7 +208,7 @@ private def original (d : Proc) (s : Live) : Nat → Nat → Option Nat
 
 private def observed (records : List Record) (d : Proc) (s : Live) : Facts :=
   Array.ofFn fun i : Fin s.size => match s[i].present with
-    | none => .possible (layout records (slotAt d i).ty)
+    | none => if s[i] matches .partitioned .. then .vacant else .possible (layout records (slotAt d i).ty)
     | some false => .vacant
     -- Reference origins in this proof refer to *entry arguments*. A
     -- temporary local still proves occupancy, without an invented input.
@@ -405,7 +405,10 @@ private theorem Certificate.body (cert : Certificate source program entryName ho
 private theorem allocation_denied (eligible : Provider.allocation op)
     (computed : primitive rs d a op = some edges) : edges.no = some a := by
   cases op <;> try contradiction
-  cases computed; rfl
+  case alloc => cases computed; rfl
+  case reserve =>
+    simp only [primitive,simple,projection,aggregate,storage,sparse,octets,growth] at computed
+    split at computed <;> cases computed <;> rfl
 
 private theorem walk (cert : Certificate source program root hosted)
     (path : Provider.History program policy (Supply program.records) proc start pc slots)

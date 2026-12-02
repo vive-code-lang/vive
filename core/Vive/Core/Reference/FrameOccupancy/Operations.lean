@@ -2,6 +2,7 @@
 import Vive.Core.Reference.FrameOccupancy.Sparse
 import Vive.Core.Reference.FrameOccupancy.Octets
 import Vive.Core.Reference.FrameOccupancy.Scalar
+import Vive.Core.Reference.FrameOccupancy.Growth
 
 /-! Reference values and physical slot facts across ordinary calls. -/
 namespace Vive.Core.Reference.FrameOccupancy.Composition
@@ -138,16 +139,16 @@ theorem simple_sound (seen : Matches records args a s)
 
 def primitive (rs : List Record) (d : Proc) (a : Facts) (op : Op) : Option Edges :=
   let typed := fun i => layout rs (Check.slotAt d i).ty
-  simple a op <|> projection rs a typed op <|> aggregate rs a typed op <|> storage rs a typed op <|> sparse rs a op <|> octets a op
+  simple a op <|> projection rs a typed op <|> aggregate rs a typed op <|> storage rs a typed op <|> sparse rs a op <|> octets a op <|> growth a op
 
-private theorem chose {x y : Option Edges} (found : (x <|> y) = some item) :
+theorem chose {x y : Option Edges} (found : (x <|> y) = some item) :
     x = some item ∨ y = some item := by
   cases x <;> simp_all
 
 theorem unpack_size (seen : Matches records args a s)
     (known : primitive records d a (.unpack src ids) = some edges)
     (held : liveAt s src = .ok (.record vs)) : ids.length = vs.length := by
-  simp only [primitive,simple,projection,aggregate,storage,sparse,octets] at known
+  simp only [primitive,simple,projection,aggregate,storage,sparse,octets,growth] at known
   split at known <;> try contradiction
   rename_i ts ty
   split at known <;> try contradiction
@@ -168,6 +169,8 @@ theorem primitive_sound (seen : Matches records args a s)
   · exact storage_sound seen ran h
   rcases chose h with h | h
   · exact sparse_sound seen ran h
+  rcases chose h with h | h
   · exact octets_sound seen ran h
+  · exact growth_sound seen ran h
 
 end Vive.Core.Reference.FrameOccupancy.Composition

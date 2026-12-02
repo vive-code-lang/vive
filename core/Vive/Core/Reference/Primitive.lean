@@ -101,7 +101,7 @@ def readIndexed (slots : Slots) (i : Nat) : Result (Nat × Array (Option Value))
   | .indexed n cells | .reference (.indexed n cells) => return (n, cells)
   | _ => throw "reference: expected indexed storage"
 
-private def Value.growth : Value → Option (Nat × (Nat → Value))
+def Value.growth : Value → Option (Nat × (Nat → Value))
   | .buffer cap live => some (cap, fun n => .buffer n live)
   | .owner id cells => some (cells.size, fun n => .owner id (IndexedBuffer.extend cells n 0))
   | .indexed count cells => some (cells.size, fun n => .indexed count (IndexedBuffer.extend cells n none))
@@ -142,7 +142,7 @@ def readByteView (slots : Slots) (i : Nat) : Result ByteView := do
   let .byteView view ← liveAt slots i | throw "reference: expected a byte view"
   return view
 
-private def request (policy : RunPolicy) (mem : Memory) (n : Nat) : Bool × Memory :=
+protected def request (policy : RunPolicy) (mem : Memory) (n : Nat) : Bool × Memory :=
   if n == 0 then (true, mem)
   else
     let allowed := mem.held + n ≤ policy.maxElements && policy.denyAttempt != some mem.attempts
@@ -213,7 +213,7 @@ structure Effect where
 
 private def newOwner (policy : RunPolicy) (slots : Slots) (mem : Memory) (dst size : Nat)
     (initial : Unit → Result (Array UInt64)) : Result Effect := do
-  let (allowed, mem) := request policy mem size
+  let (allowed, mem) := Reference.request policy mem size
   if !allowed then return ⟨false, slots, mem⟩
   let v := Value.owner mem.owners (← initial ())
   return ⟨true, slots.set! dst v, { mem with owners := mem.owners + 1 }⟩
@@ -239,7 +239,7 @@ private def equalViewValues (slots : Slots) (mem : Memory) (a b : Nat) : Result 
     return true
   | _ => return (← wordSliceValues slots a) == (← wordSliceValues slots b)
 
-private def readFloat (slots : Slots) (p : IEEE.Precision) (i : Nat) : Result (IEEE.Raw p) := do
+def readFloat (slots : Slots) (p : IEEE.Precision) (i : Nat) : Result (IEEE.Raw p) := do
   let .fp q bits ← liveAt slots i | throw s!"reference: expected {p.spelling} at slot {i}"
   if same : q = p then return same ▸ bits
   throw s!"reference: expected {p.spelling} at slot {i}"
@@ -466,7 +466,7 @@ def destinationOp (policy : RunPolicy) (slots : Slots) (mem : Memory)
   match op with
   | .prepare dst size =>
     let n := (← readArg slots size).toNat
-    let (allowed,mem) := request policy mem n
+    let (allowed,mem) := Reference.request policy mem n
     if !allowed then return ⟨false,slots,mem⟩
     let id := mem.nextArena
     let arenas := mem.arenas.insert id (Array.replicate n .vacant)
@@ -667,7 +667,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let some v := value | return ⟨false, slots, mem⟩
     return ⟨true, slots.set! dst (.some (.reference v)), mem⟩
   | .cellNew dst item => do
-    let (allowed, mem) := request policy mem 1
+    let (allowed, mem) := Reference.request policy mem 1
     if !allowed then return ⟨false, slots, mem⟩
     let v ← liveAt slots item
     return ⟨true, (slots.set! item none).set! dst (.some (.buffer 1 #[v])), mem⟩
@@ -676,7 +676,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     return ⟨true, (slots.set! src none).set! item cells[0]!, {mem with held := mem.held - 1}⟩
   | .init dst capacity => do
     let n := (← readArg slots capacity).toNat
-    let (allowed, mem) := request policy mem n
+    let (allowed, mem) := Reference.request policy mem n
     if !allowed then return ⟨false, slots, mem⟩
     return ⟨true, slots.set! dst (.some (.buffer n #[])), mem⟩
   | .reserve buf capacity => do
@@ -684,7 +684,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let some (old, grow) := store.growth | throw "reference: expected storage"
     let n := (← readArg slots capacity).toNat
     if n ≤ old then return ⟨true, slots, mem⟩
-    let (allowed, mem) := request policy mem (n - old)
+    let (allowed, mem) := Reference.request policy mem (n - old)
     if !allowed then return ⟨false, slots, mem⟩
     return ⟨true, slots.set! buf (.some (grow n)), mem⟩
   | .shrinkTo buf floor => do
@@ -692,7 +692,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let target := max live.size (← readArg slots floor).toNat
     if old ≤ target then return ⟨true, slots, mem⟩
     -- A relocating allocator may need the new prefix before releasing the old block.
-    let (allowed, mem) := request policy mem target
+    let (allowed, mem) := Reference.request policy mem target
     if !allowed then return ⟨false, slots, mem⟩
     return ⟨true, slots.set! buf (.some (.buffer target live)), { mem with held := mem.held - old }⟩
   | .len dst buf => do
@@ -762,7 +762,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     return ⟨true, slots.set! src none, { mem with held := mem.held - capacity }⟩
   | .sinit dst capacity => do
     let cap := (← readArg slots capacity).toNat
-    let (allowed, mem) := request policy mem cap
+    let (allowed, mem) := Reference.request policy mem cap
     if !allowed then return ⟨false, slots, mem⟩
     return ⟨true, slots.set! dst (.some (.indexed 0 (Array.replicate cap none))), mem⟩
   | .sfind dst arr start limit => do
@@ -1006,7 +1006,7 @@ theorem Reference.alloc_frame (raw : runOp policy s mem (.alloc d size) = .ok ou
   obtain ⟨n,read,done⟩ := Result.bind_ok raw
   refine ⟨n,read,?_⟩
   unfold newOwner at done
-  cases allowance : request policy mem n.toNat with
+  cases allowance : Reference.request policy mem n.toNat with
   | mk allowed fresh =>
     cases allowed <;> simp [allowance,bind,Except.bind,pure,Except.pure] at done <;> subst out
     · exact Or.inl ⟨rfl,rfl⟩
@@ -1021,7 +1021,7 @@ private theorem fold_size {f : Slots → α → Slots} (fixed : ∀ s a, (f s a)
 private theorem new_owner_frame (raw : newOwner policy s mem d n init = .ok out) :
     out.slots = s ∨ ∃ value, out.slots = s.set! d value := by
   unfold newOwner at raw
-  cases got : request policy mem n with
+  cases got : Reference.request policy mem n with
   | mk allowed fresh =>
     cases allowed <;> simp [got,pure,Except.pure] at raw
     · cases raw; exact Or.inl rfl
