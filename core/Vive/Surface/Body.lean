@@ -292,7 +292,7 @@ mutual
               borrows := borrows.push ⟨"span.open",child,actuals[index]!,first,count⟩
               actuals := actuals.set! index child
             openWindows n.toSite borrows
-            return ← Lowering.invoke n.toSite layout actuals resultTy dest borrows
+            return ← Lowering.invoke n.toSite layout actuals resultTy dest (borrows.map (·.child))
           return ← Export.Span.invoke n.toSite layout actuals windows resultTy dest
         return ← Lowering.invoke n.toSite layout actuals resultTy dest
     | .field .. | .index .. | .window .. =>
@@ -495,7 +495,7 @@ def compileBody (path : String) (types : TypeEnv) (fn : CheckedFunction) (layout
         | none => if kind == .boolean then 1 else limit
       bind (start.token name) {name := homes[0]!, tail := homes.extract 1 homes.size, type := some ty, kind, upper}
     if ← statements body then problem start "S_RETURN" "a value procedure must return on every path"
-    emitHostExits
+    emitReleases
     if (← get).refusalUsed then
       mark start "_refused"
       emit start (if layout.exits.isSome then ["fault"] else ["return","err"])

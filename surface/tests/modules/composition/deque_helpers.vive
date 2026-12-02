@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module borrowed;
+import std.deque as d;
+
+step(edit it:d.Iter,view queue:d.Deque)->d.Value {
+  match d.iter_next(queue,it) {
+    Err(_) => { return 100; }
+    Ok(n) => { return n; }
+  }
+}
+
+pub read(view q:d.Deque,view other:d.Deque,edit a:d.Iter@q,edit b:d.Iter@q)->d.Value {
+  return step(a,q) + step(b,q);
+}
+
+make(view q:d.Deque)->Result[d.Deque,d.Done] {
+  match d.iter(q) {
+    Err(_) => { return Err(0); }
+    Ok(it) => {
+      match d.init(d.Count(step(it,q))) {
+        Err(_) => { return Err(0); }
+        Ok(scratch) => { return Ok(scratch); }
+      }
+    }
+  }
+}
+
+inspect(edit q:d.Deque,take other:d.Deque,x:d.Value)->Result[d.Value,d.Done] {
+  total:d.Value := 0;
+  match d.iter(q) {
+    Err(_) => { gone := d.release(other); }
+    Ok(outer) => {
+      match d.range(q,1,2) {
+        Err(_) => { gone := d.release(other); }
+        Ok(inner) => {
+          total = read(q,other,outer,inner);
+          gone := d.release(other);
+          using keep scratch := make(q);
+          if x == 5 { return Err(0); }
+          total = total + step(outer,q) + step(inner,q) + x;
+          retired := d.release(scratch);
+        }
+      }
+    }
+  }
+  return Ok(total);
+}
+
+pub run(x:d.Value)->d.Value {
+  match d.init(2) {
+    Err(_) => { return 0; }
+    Ok(q) => {
+      a := d.push_back(q,7);
+      b := d.push_back(q,8);
+      match d.init(0) {
+        Err(_) => { gone := d.release(q); return 0; }
+        Ok(other) => {
+          value := inspect(q,other,x);
+          gone := d.release(q);
+          match value { Err(_) => { return 0; } Ok(n) => { return n; } }
+        }
+      }
+    }
+  }
+}

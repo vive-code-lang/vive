@@ -6,6 +6,7 @@ suite keeps every gate as a maintained fixture: each refusal is a real client
 (or facade) load through the native frontend with its exact diagnostic code
 and message, and each admission control composes the same family end to end.
 """
+import ctypes as ct
 import json
 from pathlib import Path
 import shutil
@@ -13,7 +14,8 @@ import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, export, load
+from surface.tests.native import Diagnostic, Provider, export, load, request
+from surface.tools.json_wire import encode
 
 ROOT = Path(__file__).resolve().parents[3]
 TOOLS = ROOT/'core/.lake/build/bin'
@@ -137,7 +139,7 @@ pub run()->one.Count {
 }
 '''
 
-# Gate 5: a private helper transporting the resident out of its arm.
+# A helper cannot borrow an iterator without the owning view.
 HELPER_CLIENT = '''module gate_client;
 import std.deque as d;
 pub domain Tally=0..18446744073709551615;
@@ -248,14 +250,14 @@ class AnchoredIteratorGates(unittest.TestCase):
         self.refused('wrong-deque-instance',
                      TWO_DEQUES.replace('{acquire}', WRONG_INSTANCE_ARM),
                      'S_RESOURCE',
-                     "resident operation parent differs from the iterator's resident")
+                     "iterator argument belongs to a different parent")
         # Gate 2: the resident cannot be rebound or read outside its projection.
         self.refused('rebound-iterator',
                      CLIENT.format(arm=ARM.replace('match d.iter_len(deq,it)',
                                                    'copy:=it; match d.iter_len(deq,it)'),
                                    pre='', after='', helper=''),
                      'S_RESOURCE',
-                     'a resident may only be used by its lexical value projection')
+                     'a resident cannot be copied or moved')
         self.refused('iterator-in-value-position',
                      CLIENT.format(arm=ARM.replace(
                          'match d.iter_len(deq,it)',
@@ -284,11 +286,8 @@ class AnchoredIteratorGates(unittest.TestCase):
                      'S_TYPE',
                      'incompatible contracts std.deque2.Deque and std.deque.Deque',
                      directory=shadow)
-        # Gate 5: a private helper cannot transport the resident.
-        self.refused('authored-helper-transport', HELPER_CLIENT,
-                     'S_RESOURCE',
-                     'resident roles require a direct matched producer and '
-                     'cannot cross function boundaries')
+        self.refused('missing-parent', HELPER_CLIENT, 'S_RESOURCE',
+                     'an iterator needs its parent view')
         # Gate 6: the parent cannot be edited while its resident is live.
         self.refused('parent-edit-inside-arm',
                      CLIENT.format(arm=ARM.replace(
@@ -338,7 +337,7 @@ class AnchoredIteratorGates(unittest.TestCase):
                      TWO_DEQUES.replace('{acquire}', WRONG_INSTANCE_ARM.replace(
                          'match d.iter(a)', 'match d.range(a,0,2)')),
                      'S_RESOURCE',
-                     "resident operation parent differs from the iterator's resident")
+                     "iterator argument belongs to a different parent")
 
     def test_admission_controls(self):
         # Gate 12: the whole composition — acquisition, iter_len, two steps,
@@ -361,9 +360,42 @@ class AnchoredIteratorGates(unittest.TestCase):
             program = self.checked(CLIENT.format(arm=NESTED_ARM, pre='', after='', helper=''))
             self.assertIn('run', program.api()['functions'])
 
+    def test_helpers_keep_the_exact_parent_and_cursor_positions(self):
+        source = (ROOT/'surface/tests/modules/composition/deque_helpers.vive').read_text()
+        for old, new, message in [
+            ('read(q,other,outer,inner)', 'read(other,q,outer,inner)', 'different parent'),
+            ('step(b,q)', 'step(b,other)', 'different parent'),
+            ('b:d.Iter@q', 'b:d.Iter', '@parent'),
+            ('edit b:d.Iter', 'view b:d.Iter', 'cannot be passed for edit'),
+            ('other,outer,inner)', 'other,outer,outer)', 'must be distinct'),
+        ]:
+            self.refused(new, source.replace(old, new), 'S_RESOURCE', message)
+        program = self.checked(source)
+        self.assertEqual(program.api('read')['functions']['read']['origins'], {'a':'q', 'b':'q'})
+
+        # Two independent cursors on one view see [7, 8] and [8].
+        # The second step on the short range contributes 100 for exhaustion.
+        cases = [(1, 124), (5, 0), (2**64 - 1, None)]
+        for x, expected in cases:
+            observed = request('run', **program.fields, entry='run', inputs=encode([x]))['observation']
+            self.assertEqual(observed, {'status':'trap'} if expected is None else {'status':'ok','value':expected})
+        for mode in ('inline', 'shared'):
+            unit, lib = self.root/f'{mode}.vive', self.root/f'{mode}.so'
+            unit.write_text(export(program, 'run', calls=mode)[0])
+            code = subprocess.check_output([TOOLS/'nativeC', 'export', unit, 'surface_export', 'vive_run'])
+            subprocess.run(['clang', '-x', 'c', '-O2', '-shared', '-fPIC', '-I', ROOT/'core/runtime',
+                            '-o', lib, '-'], input=code, check=True)
+            run = ct.CDLL(str(lib)).vive_run
+            run.argtypes = [ct.c_uint64, ct.POINTER(ct.c_uint64)]
+            run.restype = ct.c_bool
+            for x, expected in cases:
+                out = ct.c_uint64(77)
+                self.assertEqual((run(x, ct.byref(out)), out.value),
+                                 (False, 77) if expected is None else (True, expected))
+
     def test_core_export_drop_control(self):
         # Gate 14: the Source gates project onto a real Core custody check.
-        # Dropping the adapter between the acquisition and iter_next must be
+        # Dropping the iterator between the acquisition and iter_next must be
         # refused by Core itself, on the emitted export.
         program = self.checked(CLIENT.format(arm=ARM, pre='', after='', helper=''))
         core, mapping = export(program, 'run')
@@ -373,10 +405,10 @@ class AnchoredIteratorGates(unittest.TestCase):
         admitted = subprocess.run([TOOLS/'vive', 'check', emitted],
                                   capture_output=True, text=True, timeout=120)
         self.assertEqual(admitted.returncode, 0, admitted.stdout + admitted.stderr)
-        target = '  call deque_iter_next<word> _s42 _s43 _s65 -> _s66 _s67\n'
-        self.assertEqual(core.count(target), 1, 'expected the first iter_next call site')
+        target = next(line for line in core.splitlines() if 'call deque_iter_next<word> ' in line)
+        cursor = target.split()[3]
         dropped = self.root/'export-dropped.vive'
-        dropped.write_text(core.replace(target, '  drop _s43\n' + target))
+        dropped.write_text(core.replace(target, f'  drop {cursor}\n' + target, 1))
         refused = subprocess.run([TOOLS/'vive', 'check', dropped],
                                  capture_output=True, text=True, timeout=120)
         self.assertNotEqual(refused.returncode, 0, refused.stdout + refused.stderr)

@@ -196,7 +196,6 @@ structure FunctionPlan where
   failures : SiteMap FailureExit := {}
   residents : SiteMap ResidentSite := {}
   residentReturns : SiteMap ResidentReturnSite := {}
-  residentCalls : SiteMap ResidentCallSite := {}
   profileViolation : Option Site := none
   deriving Inhabited
 

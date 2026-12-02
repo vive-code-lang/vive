@@ -21,6 +21,7 @@ structure ParamDecl where
   name : Token
   mode : ParamMode := .value
   type : Option TypeRef := none
+  origin : Option Token := none
   deriving Inhabited, Repr
 
 structure ExitDecl where

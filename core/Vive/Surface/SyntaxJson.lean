@@ -85,7 +85,8 @@ private def fnBody (heads : StatementHeads) : FunctionBody → Json
   | .operation ts => object "operation" [("tokens",tokens ts)]
 
 private def param (p : ParamDecl) : Json :=
-  Json.mkObj [("name",token p.name),("mode",toJson p.mode.spelling),("type",optional ty p.type)]
+  Json.mkObj <| [("name",token p.name),("mode",toJson p.mode.spelling),("type",optional ty p.type)] ++
+    p.origin.toList.map fun parent => ("origin",token parent)
 
 private def exitDecl (e : ExitDecl) : Json :=
   Json.mkObj [("edge",token e.edge),("live",tokens e.live),("tag",token e.tag),("payload",tokens e.payload)]

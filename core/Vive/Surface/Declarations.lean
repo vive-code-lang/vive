@@ -112,7 +112,8 @@ private def parseParams (isPublic : Bool) : Parse (Array ParamDecl) := do
       let p ← identifier
       let ty ← if ← accept ":" then some <$> typeRef else pure none
       if isPublic && ty.isNone then parseError p "S_SIGNATURE" "public parameters require explicit contracts"
-      params := params.push ⟨p,mode,ty⟩
+      let origin ← if ty.isSome && (← accept "@") then some <$> identifier else pure none
+      params := params.push ⟨p,mode,ty,origin⟩
       unless ← accept "," do break
     expect ")"
   return params

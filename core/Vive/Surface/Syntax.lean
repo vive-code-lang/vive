@@ -99,7 +99,7 @@ def failAt (path : String) (site : Site) (code message : String) : Except String
     first ASCII byte. Every occurrence shares its punctuation spelling. -/
 private def symbols : Array (String × List (UInt8 × String)) := Id.run do
   let mut table := Array.replicate 128 ("",[])
-  for c in "{}();,:.+*<>=!?/%&|^[]-".toList do
+  for c in "{}();,:.+*<>=!?/%&|^[]-@".toList do
     table := table.set! c.toNat (String.singleton c,[])
   for s in ["+%","-%","*%","==",":=","!=","<=",">=","<<",">>","||","&&","..","->","=>"] do
     table := table.modify s.front.toNat fun (one,more) => (one,(byteAt s 1,s)::more)
@@ -164,7 +164,7 @@ private partial def scanTokens (source path : String) (physical : Bool)
         let stop := numberEnd source hex (if hex then next+1 else next)
         (stop,source.extract ⟨pos⟩ ⟨stop⟩)
       else
-        if physical && (b == ascii '@' || b == ascii '$' || b == ascii '~') then
+        if physical && (b == ascii '$' || b == ascii '~') then
           (next,source.extract ⟨pos⟩ ⟨next⟩)
         else
           let (one,more) := symbols[b.toNat]?.getD ("",[])

@@ -21,10 +21,8 @@ private structure Walk where
   diagnosticProviders : Option (Std.HashMap String Provider.CallPlan) := none
   refusal : Option RefusalSite := none
   residents : List ResidentSite := []
-  enclosingOwners : List Duty := []
-  /-- The one certified iterator argument that may flow through an operation
-      call without the ordinary resident-name rejection. -/
-  residentExempt : Option (Nat × Nat) := none
+  /-- Lexical residents and borrowed parameters both retain the original binding. -/
+  anchors : SiteMap (Nat × Nat) := {}
   deriving Inhabited
 
 @[noinline] private def expectedWalk (c : Walk) (expected : List Duty) : Walk :=
@@ -55,8 +53,8 @@ private def takeDuty (c : Walk) (s : Site) (live : List Duty) (identity : DutyId
     (target : Option (Token × String × String) := none) : Check (List Duty) := do
   let some atName := live.find? (fun d => d.identity == identity)
     | problem c s "owner is unavailable or already consumed"
-  if c.enclosingOwners.any (·.identity == identity) then
-    problem c s "close the lexical resident before transferring an enclosing owner"
+  if c.residents.any (fun loan => identity == .inl loan.parent) then
+    problem c s "the parent cannot be edited or taken while its resident is live"
   if atName.retained then problem c s "a retained input cannot be consumed"
   let some top := live.find? (!·.retained)
     | problem c s "owner is unavailable or already consumed"
@@ -114,7 +112,7 @@ private def transfer (c : Walk) (ls : Locals) (live : List Duty) (types : Array 
   let mut seen : List DutyId := []
   let mut moved : List (DutyId × Site) := []
   for ty in types, mode in modes, arg in args, temporary in operands do
-    unless c.model.linear ty do continue
+    unless c.model.linear ty && !c.model.types.residents.contains ty.spelling do continue
     let id ← ownerActual c ls live arg temporary mode
     if seen.contains id then problem c arg.site "owner arguments must be distinct"
     seen := id :: seen
@@ -146,83 +144,33 @@ private def closure (incoming : Std.HashMap String (Array String)) (seeds : Std.
       if !marked.contains caller then marked := marked.insert caller; pending := caller :: pending
   return marked
 
-mutual
-/-- A registered resident operation consumes its certified iterator through the
-    ambient lexical resident site. Both arguments resolve through their checked
-    origin certificates, never their spelling. The parent stays an ordinary live
-    duty, neither argument transfers custody, and the call records a
-    ResidentCallSite for the anchored lowering. -/
-private partial def checkResidentOperation (c : Walk) (ls : Locals) (live : List Duty)
-    (t : Token) (args : Array Expr) (e : Expr) : Check (Option (List Duty)) := do
-  let types := c.model.types
-  let some op := types.residentOperations[t.text]? | return none
-  let some checked := c.checked
-    | problem c t.toSite "resident operation requires checked Source metadata" "S_UNSUPPORTED"
-  let some call := checked.exprs[e.site.key]?
-    | problem c t.toSite "resident operation call metadata is absent" "S_UNSUPPORTED"
-  let some sig := types.signatures[t.text]?
-    | problem c t.toSite "resident operation signature is absent"
-  unless call.call == some (.procedure t.text) && call.type == sig.result do
-    problem c t.toSite "resident operation metadata differs"
-  unless args.size == sig.params.size && args.size == 2 do
-    problem c t.toSite "resident operations require exactly one parent and one iterator"
-  let some parentArg := args[op.parentInput]?
-    | problem c t.toSite "resident operation parent argument is missing"
-  let some iterArg := args[op.residentInput]?
-    | problem c t.toSite "resident operation iterator argument is missing"
-  let .name parentName := parentArg
-    | problem c parentArg.site "resident operation parent must name its binding"
-  let .name iterName := iterArg
-    | problem c iterArg.site "resident operation iterator must name its binding"
-  let some parentOrigin := checked.origins[parentArg.site.key]?
-    | problem c parentArg.site "resident operation parent lacks its origin certificate" "S_UNSUPPORTED"
-  let some iterOrigin := checked.origins[iterArg.site.key]?
-    | problem c iterArg.site "resident operation iterator lacks its origin certificate" "S_UNSUPPORTED"
-  let some parentBinding := ls[parentName.text]?
-    | problem c parentArg.site "resident operation parent is unavailable"
-  let some iterBinding := ls[iterName.text]?
-    | problem c iterArg.site "resident operation iterator is unavailable"
-  unless parentBinding.token.toSite.key == parentOrigin.toSite.key do
-    problem c parentArg.site "resident operation parent must resolve through its origin"
-  unless iterBinding.token.toSite.key == iterOrigin.toSite.key do
-    problem c iterArg.site "resident operation iterator must resolve through its origin"
-  let some site := c.residents.find? (·.binder == iterOrigin.toSite.key)
-    | problem c iterArg.site "resident operation requires an active resident iterator"
-  let some registered := types.residents[op.role]?
-    | problem c t.toSite "resident operation role is unregistered"
-  unless site.role == op.role do
-    problem c iterArg.site "resident operation role differs from its iterator"
-  unless site.parent == parentOrigin.toSite.key do
-    problem c parentArg.site "resident operation parent differs from the iterator's resident"
-  unless iterBinding.type.spelling == op.role do
-    problem c iterArg.site "resident operation iterator type differs from its role"
-  let some parent := live.find? (fun d => d.identity == .inl site.parent)
-    | problem c parentArg.site "resident operation parent is unavailable"
-  unless parent.ty == registered.parent do
-    problem c parentArg.site "resident operation parent type differs from its role"
-  -- Membership in the role's registered producers, never a single-producer
-  -- spelling assumption: several producers may share one anchored role. The
-  -- member is the active resident's issuing acquisition, never the operation
-  -- being called.
-  unless types.residentProducers[site.producer]? == some op.role do
-    problem c t.toSite "resident operation is not a registered producer of its role"
-  -- Arguments evaluate in authored order. Only the certified iterator escapes
-  -- the ordinary resident-name rejection; its custody stays lexical.
-  let mut after := live
-  for (a,i) in args.zipIdx do
-    after ← eval {c with residentExempt := if i == op.residentInput then some iterArg.site.key else none} ls after a
-  if after.any (fun d => !d.retained && c.model.pending d.ty) && !c.terminals.contains t.text then
-    problem c t.toSite "only the checked terminal may be called while this duty is pending"
-  modify fun p => {p with residentCalls := p.residentCalls.insert e.site.key ⟨t.text,site⟩}
-  return some after
+/-- Match each iterator to the declaration identity of its actual parent.
+    Shadowing and equal nominal types cannot substitute another deque. -/
+private def checkResidents (c : Walk) (t : Token) (args : Array Expr)
+    (sig : FunctionType) (inputs : Array ResidentInput) : Check Unit := do
+  let mut seen := []
+  for input in inputs do
+    let parent := args[input.parentInput]!
+    let iterator := args[input.residentInput]!
+    let origin := fun (arg : Expr) => c.checked.bind fun f => f.origins[arg.site.key]?.map (·.toSite.key)
+    let some binder := origin iterator
+      | problem c iterator.site "resident argument must name its binding"
+    let some root := c.anchors[binder]?
+      | problem c iterator.site "resident operation requires an active resident iterator"
+    unless origin parent == some root do
+      problem c parent.site "iterator argument belongs to a different parent"
+    if seen.contains binder then problem c t.toSite "iterator arguments must be distinct"
+    seen := binder :: seen
+    if sig.modes[input.residentInput]! == .edit &&
+        c.fn.params.any (fun p => p.mode == .view && p.name.toSite.key == binder) then
+      problem c iterator.site "a view resource cannot be passed for edit or take"
 
 private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) : Check (List Duty) := do
   match e with
   | .name t =>
     if let some v := ls[t.text]? then
-      if c.residentExempt == some t.toSite.key then return live
       if c.model.types.residents.contains v.type.spelling then
-        problem c t.toSite "a resident may only be used by its lexical value projection"
+        problem c t.toSite "a resident cannot be copied or moved"
       if c.model.linear v.type then
         unless live.any (fun d => d.identity == .inl v.token.toSite.key) do
           problem c t.toSite "owner is unavailable or already consumed"
@@ -292,9 +240,6 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
     propagateExit c t.toSite after
     return after
   | .call t args =>
-    -- Registered resident operations bind before the ordinary owner-transfer
-    -- path; their iterator is not an ordinary value.
-    if let some after ← checkResidentOperation c ls live t args e then return after
     if c.model.types.residentProducers.contains t.text && c.residentAcquire != some t.toSite.key then
       problem c t.toSite "a resident producer requires a direct lexical match"
     let resolution := c.checked.bind fun f => f.exprs[e.site.key]?.bind (·.call)
@@ -309,7 +254,9 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
     if let some (.alternative ty _) := resolution then
       if c.model.types.ownerTypes.contains ty.spelling then
         problem c t.toSite "only the provider may construct its opaque stored outcome" "S_VISIBILITY"
+    let residents := c.model.types.residentInputs.getD t.text #[]
     if let some sig := signature then
+      checkResidents c t args sig residents
       for mode in sig.modes, arg in args do
         let .name name := arg | continue
         let some binding := ls[name.text]? | continue
@@ -320,7 +267,8 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
     let modes := signature.map (·.modes) |>.getD (Array.replicate payload.size .take)
     let mut operands : Array (Option OperandTemp) := #[]
     for (a,i) in args.zipIdx do
-      after ← eval c ls after a
+      unless signature.isSome && residents.any (·.residentInput == i) do
+        after ← eval c ls after a
       let temporary : Option OperandTemp := do
         operandTemp? c t i (← formals[i]?) (← modes[i]?) a
       if let some temp := temporary then
@@ -351,7 +299,6 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
     unless live.isEmpty do problem c t.toSite "scalar task scope cannot retain a live owner"
     return live
   | _ => return live
-end
 
 private def join (c : Walk) (s : Site) (flows : Array (Option (List Duty))) : Check (Option (List Duty)) := do
   let continuing := flows.filterMap id
@@ -399,8 +346,8 @@ private def returned (c : Walk) (ls : Locals) (s : Site) (e : Expr) (live : List
   if let some loan := c.residents.head? then
     unless c.residents.all (fun r => flow.any (fun d => d.identity == .inl r.parent)) do
       problem c s "return changes a live resident parent"
-    unless residentReturnShape c.model.types c.result do
-      problem c s "return from a resident arm requires a copyable result"
+    unless c.model.linear c.result || residentReturnShape c.model.types c.result do
+      problem c s "return from a resident arm requires an independent result"
     let returnSite := ResidentReturnSite.mk loan c.result
     modify fun p => {p with residentReturns := p.residentReturns.insert s.key returnSite}
   failReturn c s e flow
@@ -412,8 +359,6 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
   for st in stmts do
     let s := st.site
     modify fun p => {p with entries := p.entries.insert s.key flow}
-    if !c.residents.isEmpty && (st matches .usingOwner .. | .taskScope ..) then
-      problem c s "close the lexical resident before entering an ownership or task scope"
     match st with
     | .ret _ none =>
       unless sameState flow c.expected do problem c s "return leaves outstanding owner duties"
@@ -514,10 +459,9 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
               let fact : ResidentSite := {producer := target.text,role := role,parent := binding.token.toSite.key,binder := name.toSite.key}
               modify fun p => {p with residents := p.residents.insert e.site.key fact}
               let armLocals := locals.insert name.text {token := name,type := .named role}
-              let scope := {c with residents := fact :: c.residents, enclosingOwners := entry, residentAcquire := none}
+              let scope := {c with residents := fact :: c.residents, residentAcquire := none,
+                                   anchors := c.anchors.insert fact.binder fact.parent}
               let exit ← block scope armLocals entry body
-              unless exit.isNone || exit.any (sameState entry) do
-                problem c tag.toSite "resident success must preserve its parent and fall through"
               alternatives := alternatives.push exit
             else
               let .result _ err := sig.result | problem c s "resident result must be a Result"
@@ -566,7 +510,12 @@ private def analyzeFunction (c : Walk) (sig : FunctionType) (statements : Array 
     ls := ls.insert p.name.text ⟨p.name,ty⟩
     if c.model.linear ty then
       initial := {source := p.name, ty, retained := p.mode != .take} :: initial
-  let c := expectedWalk c (initial.filter (·.retained))
+  let mut anchors := {}
+  if let some checked := c.checked then
+    for input in c.model.types.residentInputs.getD checked.decl.name.text #[] do
+      let parent := c.fn.params[input.parentInput]!.name.toSite.key
+      anchors := anchors.insert c.fn.params[input.residentInput]!.name.toSite.key parent
+  let c := expectedWalk {c with anchors} (initial.filter (·.retained))
   let (endState,plan) ← (block c ls initial statements).run {}
   if let some flow := endState then
     unless sameState flow c.expected do

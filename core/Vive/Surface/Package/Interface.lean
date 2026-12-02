@@ -220,7 +220,7 @@ private def memberFrom (j : Json) : Result Member := do
     let m ← match mode with
       | "value" => pure ParamMode.value | "view" => pure .view | "edit" => pure .edit | "take" => pure .take
       | other => throw s!"unknown shared parameter mode {other}"
-    return ⟨textToken n,m,some (← typeFromJson ty)⟩
+    return {name := textToken n, mode := m, type := some (← typeFromJson ty) : ParamDecl}
   let mut exits := #[]
   let es ← j.getObjVal? "exits"
   if es != .null then

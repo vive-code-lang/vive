@@ -21,22 +21,33 @@ private def removeDuty (place : String) : Emit Unit := do
     if home == place then
       set {b with ownerFailure := parent, ownerParent := rest, ownerScopes := b.ownerScopes.filter (·.1 != place)}
 
+/-- A retained input or an enclosing resident already holds the exact view.
+    Borrow from an owned place only when this call opens the first loan. -/
+private def parentView (s : Site) (src carrier : String) : Emit (String × Bool) := do
+  let c ← read
+  if let some loan := c.residentExits.find? (·.parent == src) then return (loan.adapter,false)
+  if c.layout.ownerViews.any (fun i => c.layout.inputs[i]![0]! == src) then return (src,false)
+  let child ← vacant carrier
+  emit s ["ref.local",child,src]
+  return (child,true)
+
 private def callFrame (s : Site) (p : Provider.CallPlan) (values : Array String)
-    (yes no : String) : Emit (Array String) := do
-  -- Anchored operations reuse the active resident's adapter verbatim; a fresh
-  -- reference would disconnect the iterator from its issuing resident.
-  let anchored := p.anchored.isSome
-  let copied := p.anchored.bind (·.copiedWord)
+    (yes no : String) : Emit (Array String × Array String) := do
+  let mut inputs := values
+  let mut opened := #[]
+  for (formal,i) in p.formals.zipIdx do
+    unless p.ownerViews.contains i do continue
+    let pos := p.inputs.idxOf i
+    let (view,localView) ← parentView s inputs[pos]! formal.ty.spelling
+    inputs := inputs.set! pos view
+    if localView then opened := opened.push view
+  let copied := p.copiedWord
   let mut homes := #[]
   let mut wordViews : Array (Prod String String) := #[]
   for (f,i) in p.formals.zipIdx do
     if let some pos := p.inputs.toList.idxOf? i then
-      let src := values[pos]!
-      if p.ownerViews.contains i && !anchored then
-        let child <- vacant f.ty.spelling
-        emit s ["ref.local",child,src]
-        homes := homes.push child
-      else if p.wordViews.contains i then
+      let src := inputs[pos]!
+      if p.wordViews.contains i then
         unless f.ty == .ref .word && f.entry && f.ok && f.err && !Provider.hasLoan f do
           problem s "S_LIBRARY" "invalid checked scalar word reference adapter"
         let home <- slot
@@ -55,8 +66,8 @@ private def callFrame (s : Site) (p : Provider.CallPlan) (values : Array String)
       -- An anchored resident position names its exact issuing parent view;
       -- word residents stay plain ref<word> slots.
       let r := p.resident.get!
-      if (← read).types.residents[r.role]?.any (·.kind == .anchored) && r.reference < homes.size then
-        homes := homes.push (← vacant (f.ty.spelling ++ "@" ++ homes[r.reference]!))
+      if (← read).types.residents[r.role]?.any (·.kind == .anchored) then
+        homes := homes.push (← vacant (f.ty.spelling ++ "@" ++ inputs[r.parentInput]!))
       else homes := homes.push (← vacant f.ty.spelling)
     else homes := homes.push (← vacant f.ty.spelling)
   if wordViews.isEmpty && copied.isNone then
@@ -84,8 +95,8 @@ private def callFrame (s : Site) (p : Provider.CallPlan) (values : Array String)
             moveTo s snapshot home
           emit s ["drop",home]
       jump s next
-    if let some itemAt := copied then return homes.set! itemAt snapshot
-  return homes
+    if let some itemAt := copied then homes := homes.set! itemAt snapshot
+  return (homes,opened)
 
 /-- Supply a raw finalizer on exactly one physical edge. A refused finalizer
     still consumed the input, so either edge can continue with its parent. -/
@@ -239,66 +250,20 @@ private def transferArgs (sym : String) (values : Array Value) : Emit Unit := do
 private def materialized? (p : Provider.CallPlan) (formal : Provider.Formal) (index : Nat)
     (success : Bool) : Bool :=
   (!formal.entry && formal.ty == .word && (if success then formal.ok else formal.err)) ||
-    (success && p.anchored.bind (·.copiedWord) == some index)
-
-/-- Two resident certificates name the same lexical fact. -/
-private def sameResident (a b : ResidentSite) : Bool :=
-  a.producer == b.producer && a.role == b.role && a.parent == b.parent && a.binder == b.binder
-
-/-- An anchored operation reuses the active resident's physical homes: the
-    issuing adapter transports the parent view and the resident home is the
-    iterator itself. No fresh reference opens here and neither home closes
-    after the call; the lexical resident arm still owns both. -/
-private def anchoredArguments (s : Site) (sym : String) (values : Array Value)
-    (sites : Array Site) : Emit (Array Value) := do
-  let c ← read
-  let some p := c.providers[sym]? | return values
-  let some transport := p.anchored | return values
-  let some fn := c.fn | problem s "S_RESOURCE" "resident operations require checked ownership"
-  let some fact := fn.residentCalls[s.key]?
-    | problem s "S_RESOURCE" "resident operation lacks its ownership certificate"
-  unless fact.operation == sym && fact.resident.role == transport.role do
-    problem s "S_RESOURCE" "resident operation certificate differs from the call"
-  unless (fn.exprs[s.key]?).bind (·.call) == some (.procedure sym) do
-    problem s "S_RESOURCE" "resident operation certificate differs from the resolution"
-  unless p.inputs[transport.parentInput]? == some transport.reference &&
-      p.inputs[transport.residentInput]? == some transport.resident do
-    problem s "S_RESOURCE" "resident operation transport mapping differs"
-  let identity := fun (index : Nat) (what : String) => do
-    let some arg := sites[index]?
-      | problem s "S_RESOURCE" s!"resident operation {what} argument is missing"
-    let some origin := fn.origins[arg.key]?
-      | problem s "S_RESOURCE" s!"resident operation {what} lacks its origin certificate"
-    return origin.toSite.key
-  let parentIdentity ← identity transport.parentInput "parent"
-  let binderIdentity ← identity transport.residentInput "iterator"
-  unless fact.resident.parent == parentIdentity && fact.resident.binder == binderIdentity do
-    problem s "S_RESOURCE" "resident operation certificate differs from its arguments"
-  let some exit := c.residentExits.find? fun active => sameResident active.fact fact.resident
-    | problem s "S_RESOURCE" "resident operation has no active resident exit"
-  let mut replaced := values
-  replaced := replaced.set! transport.parentInput {operand := exit.adapter, kind := .place}
-  replaced := replaced.set! transport.residentInput {operand := exit.resident, kind := .place}
-  return replaced
+    (success && p.copiedWord == some index)
 
 private def sourceCall (s : Site) (sym : String) (values : Array Value) (ty : Ty)
-    (windows : Array CallWindow := #[]) (argSites : Array Site := #[]) : Emit Value := do
+    (windows : Array CallWindow := #[]) : Emit Value := do
   let c ← read
-  let values ← anchoredArguments s sym values argSites
-  let args := values.flatMap (·.operands)
   openWindows s windows
   transferArgs sym values
   if let some p := c.providers[sym]? then
     if p.resident.isSome then problem s "S_RESOURCE" "a resident producer requires its certified lexical match"
-    let anchored := p.anchored.isSome
     let yes <- fresh; let no <- fresh
-    let homes ← callFrame s p args yes no
+    let (homes,opened) ← callFrame s p (values.flatMap (·.operands)) yes no
     let resume := fun (label : String) => do
       mark s label
-      -- Anchored operations borrow the resident's own homes; the lexical arm
-      -- closes them, never this call.
-      unless anchored do
-        for index in p.ownerViews.reverse do emit s ["drop",homes[index]!]
+      for view in opened.reverse do emit s ["drop",view]
       closeWindows s windows
     if let some st := p.stored then
       resume no; jump s (← refusal)
@@ -339,7 +304,14 @@ private def sourceCall (s : Site) (sym : String) (values : Array Value) (ty : Ty
     mark s done_
     return Value.ofOperands outputs (if linear then .place else kindOf c.types ty)
   let some l := c.links[sym]? | problem s "S_CALL" s!"missing checked owner call '{sym}'"
-  let result ← invoke s l args ty none windows
+  let mut actuals := values
+  let mut opened := windows.map (·.child)
+  for i in l.ownerViews do
+    let ty := c.types.signatures[sym]!.params[i]!.2
+    let (view,localView) ← parentView s values[i]!.operand ("ref<" ++ Layout.carrier c.types ty ++ ">")
+    actuals := actuals.set! i {operand := view, kind := .place}
+    if localView then opened := opened.push view
+  let result ← invoke s l (actuals.flatMap (·.operands)) ty none opened
   return if (coreType? c.types ty).isSome then {result with kind := .place} else result
 
 /-- Named inputs already have their lexical cleanup. A taking expression
@@ -381,7 +353,7 @@ def emitCall? (eval : Expr → Emit Value) (n : Token) (args : Array Expr) (info
           let taking := sig.modes[i]? == some .take
           let value ← argument eval n i arg formal taking
           values := values.push value
-        return some (← sourceCall n.toSite sym values ty windows (args.map (·.site)))
+        return some (← sourceCall n.toSite sym values ty windows)
   let some storage := coreType? c.types ty | return none
   let dst ← vacant storage
   match resolution with
@@ -427,7 +399,7 @@ private def openMatch (eval : Expr → Emit Value) (site : Site) (expr : Expr) (
         let values ← args.mapM eval
         transferArgs name.text values
         let yes ← fresh; let no ← fresh
-        let homes ← callFrame expr.site p (values.flatMap (·.operands)) yes no
+        let (homes,_) ← callFrame expr.site p (values.flatMap (·.operands)) yes no
         let alternatives := c.types.alternatives ty
         let mut cases := #[]
         for (success,tag,label) in [(true,"Ok",yes),(false,"Err",no)] do
@@ -504,37 +476,30 @@ private def matchResident (eval : Expr -> Emit Value) (block : Array Stmt -> Emi
   let values <- args.mapM eval
   let yes <- fresh
   let no <- fresh
-  let homes <- callFrame expr.site p (values.flatMap (·.operands)) yes no
+  let (homes,opened) ← callFrame expr.site p (values.flatMap (·.operands)) yes no
   let adapter := homes[loan.reference]!
   let resident := homes[loan.output]!
   let base <- get
   let done_ <- fresh
-  let outer ← ownerRefusal
-  let cleanup <- fresh
-  let ready <- fresh
   let some (_,names,body) := arms.find? (fun (tag,_,_) => tag.text == "Ok")
     | problem site "S_MATCH" "resident match lacks success"
   let #[name] := names | problem site "S_MATCH" "resident success requires one lexical binder"
   unless fact.binder == name.toSite.key do problem name.toSite "S_RESOURCE" "resident binder certificate differs"
   mark site yes
-  jump site ready
-  mark site cleanup
-  emit site ["drop",resident]
-  emit site ["drop",adapter]
-  jump site outer
-  mark site ready
-  modify fun b => {b with ownerFailure := some cleanup}
-  let exitContext := ResidentExit.mk fact resident adapter base.ownerFailure c.loops
+  let exitContext : ResidentExit := {
+    fact, resident, parent := values[loan.parentInput]!.operand, adapter,
+    releaseAdapter := !opened.isEmpty, site, loop := c.loops }
   let alive <- withReader (fun context => {context with residentExits := exitContext :: context.residentExits}) <| withScope do
     bind name {name := resident,kind := .place,immutable := true,type := some (.named role)}
     block body
   if alive then
     emit site ["drop",resident]
-    emit site ["drop",adapter]
+    if exitContext.releaseAdapter then emit site ["drop",adapter]
     jump site done_
+  let success := (← get).toCleanup
   modify fun b => {b with toCleanup := base.toCleanup,bounds := base.bounds.afterWrite}
   mark site no
-  emit site ["drop",adapter]
+  if exitContext.releaseAdapter then emit site ["drop",adapter]
   let some (_,errors,body) := arms.find? (fun (tag,_,_) => tag.text == "Err")
     | problem site "S_MATCH" "resident match lacks refusal"
   let some refused := p.err.singleton | problem site "S_LIBRARY" "resident refusal requires a singleton"
@@ -543,7 +508,7 @@ private def matchResident (eval : Expr -> Emit Value) (block : Array Stmt -> Emi
     block body
   let falls := alive || refusedFalls
   if falls then mark site done_
-  modify fun b => {b with toCleanup := base.toCleanup,bounds := base.bounds.afterWrite}
+  modify fun b => {b with toCleanup := if alive then success else b.toCleanup, bounds := base.bounds.afterWrite}
   return falls
 
 /-- Close loans in reverse acquisition order. A loop transfer closes only
@@ -553,8 +518,7 @@ private def closeResidents (s : Site) (transfer := false) : Emit Unit := do
   for loan in c.residentExits do
     if transfer && loan.loop != c.loops then break
     emit s ["drop",loan.resident]
-    emit s ["drop",loan.adapter]
-    modify fun b => {b with ownerFailure := loan.outerFailure}
+    if loan.releaseAdapter then emit s ["drop",loan.adapter]
 
 /-- Settle only the owners explicitly marked by a using scope, innermost first.
     The carried error is updated only by a failing replacement terminal. -/
@@ -570,7 +534,8 @@ private def returnError (publish : Site → Value → Emit Unit) (s : Site) (err
     let .named n := ty | problem s "S_SCOPE" "scope terminal requires a named resource"
     let some (some finish) := c.types.resources[n]? | problem s "S_SCOPE" "scoped owner requires a terminal"
     let some sig := c.types.signatures[finish]? | problem s "S_SCOPE" "missing typed scoped terminal"
-    let v ← sourceCall s finish #[{operand := place,kind := .place}] sig.result
+    let v ← withReader (fun context => {context with residentExits := []}) <|
+      sourceCall s finish #[{operand := place,kind := .place}] sig.result
     if replace then
       let keep ← fresh; let replace_ ← fresh
       emit s ["eq",v.operand,"0","->",keep,replace_]
@@ -664,12 +629,14 @@ def emitStatement? (eval : Expr → Emit Value) (block : Array Stmt → Emit Boo
       let some fn := c.fn | problem s "S_RESOURCE" "resident return requires checked metadata"
       let some proof := fn.residentReturns[s.key]?
         | problem s "S_RESOURCE" "resident return lacks its ownership certificate"
-      unless proof.resident.producer == loan.fact.producer &&
-          proof.resident.role == loan.fact.role && proof.resident.parent == loan.fact.parent &&
-          proof.resident.binder == loan.fact.binder && proof.result == fn.result &&
-          residentReturnShape c.types fn.result do
+      unless proof.resident == loan.fact && proof.result == fn.result do
         problem s "S_RESOURCE" "resident return certificate differs from its lexical arm"
       let value <- eval e
+      if (coreType? c.types fn.result).isSome then
+        removeDuty value.operand
+        closeResidents s
+        publish s value
+        return some false
       let copied <- value.operands.mapM fun source => do
         let home <- slot
         moveTo s home source

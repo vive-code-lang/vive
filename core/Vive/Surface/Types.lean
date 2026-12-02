@@ -21,20 +21,15 @@ inductive ResidentKind where
   | anchored
   deriving Inhabited, BEq
 
-/-- One checked owner operation observed on a resident parent. -/
-structure ResidentOperation where
-  role : String
+/-- A retained iterator depends on the view of this exact parent parameter. -/
+structure ResidentInput where
   parentInput : Nat
   residentInput : Nat
   deriving Inhabited
 
-/-- Private resident roles have an exact Source parent and one checked producer.
-    They are not ordinary owner/finalizer mappings. The carrier is the exact Core
-    spelling of the producer's fresh success output: a parent-loaned `ref<word>`
-    for word residents, the anchored nominal itself for anchored roles. -/
+/-- All producers of a role agree on the parent and instantiated carrier. -/
 structure ResidentRole where
   parent : Ty
-  producer : String
   parentInput : Nat
   carrier : String
   kind : ResidentKind := .word
@@ -47,15 +42,9 @@ structure ResidentSite where
   role : String
   parent : Prod Nat Nat
   binder : Prod Nat Nat
-  deriving Inhabited
+  deriving Inhabited, BEq
 
-/-- One resident-backed call site, tying a checked operation to its resident. -/
-structure ResidentCallSite where
-  operation : String
-  resident : ResidentSite
-  deriving Inhabited
-
-/-- One copied return from an already certified lexical resident arm. -/
+/-- The innermost loan ended by a return. -/
 structure ResidentReturnSite where
   resident : ResidentSite
   result : Ty
@@ -80,7 +69,7 @@ structure TypeEnv where
   privateCarriers : Std.HashMap String String := {}
   residents : Std.HashMap String ResidentRole := {}
   residentProducers : Std.HashMap String String := {}
-  residentOperations : Std.HashMap String ResidentOperation := {}
+  residentInputs : Std.HashMap String (Array ResidentInput) := {}
   contextualPositions : Bool := true
   hosts : Std.HashMap String (Array (String × Ty)) := {}
   signatures : Std.HashMap String FunctionType := {}
@@ -201,7 +190,6 @@ structure CheckedFunction where
   templateOrigin : Option TemplateOrigin := none
   residentSites : SiteMap ResidentSite := {}
   residentReturns : SiteMap ResidentReturnSite := {}
-  residentCalls : SiteMap ResidentCallSite := {}
   deriving Inhabited
 
 def CheckedFunction.info (f : CheckedFunction) (e : Expr) := f.exprs.get! e.site.key

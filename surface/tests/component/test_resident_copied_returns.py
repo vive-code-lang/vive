@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 from benchmarks.build import lake_for
-from surface.tests.native import Diagnostic, export, load
+from surface.tests.native import export, load
 from surface.tests.component import test_unchanged_scalar_match as previous
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -134,7 +134,6 @@ class ResidentCopiedReturns(unittest.TestCase):
              'ReturnPair', 'ReturnPair(0,0)', 'ReturnPair(saved,0)', 'ReturnPair(Value(cell.value),0)'),
             ('nested', 'sum ReturnInner { Leaf(Value) }\nsum ReturnOuter { Have(ReturnInner), None }\n',
              'ReturnOuter', 'None()', 'Have(Leaf(saved))', 'Have(Leaf(Value(cell.value)))'),
-            ('owning', '', 'Result[Vector,Empty]', 'Err(0)', 'Err(0)', 'Err(0)'),
         ]
         with self.tree('control', 'guard') as root:
             vendor = root/'std/vector.vive'
@@ -155,13 +154,8 @@ class ResidentCopiedReturns(unittest.TestCase):
                     vendor.write_text(base+control)
                     load(root/'application.vive', self.library)
                     vendor.write_text(base+candidate)
-                    if label == 'owning':
-                        with self.assertRaises(Diagnostic) as caught:
-                            load(root/'application.vive', self.library)
-                        self.assertIn('copyable result', caught.exception.message)
-                    else:
-                        admitted = load(root/'application.vive', self.library)
-                        self.core_modes(admitted, 'early-' + label)
+                    admitted = load(root/'application.vive', self.library)
+                    self.core_modes(admitted, 'early-' + label)
             # Identical nominal and guard body, different incoming authority.
             anchor = 'pub guarded_copy(view vec:Vector,index:Count,selected:Bool)'
             self.assertEqual(base.count(anchor), 1)

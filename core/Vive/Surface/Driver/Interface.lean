@@ -48,8 +48,14 @@ private def access (fn : CheckedFunction) : Json := json <|
 private def parameters (fn : CheckedFunction) : Json :=
   .arr (fn.params.map fun (name,ty) => .arr #[toJson name,typeJson ty])
 
-private def signature (fn : CheckedFunction) : Json := json <|
-  [("parameters",parameters fn),("result",typeJson fn.result)] ++
+def originFields (env : TypeEnv) (fn : CheckedFunction) : List (String × Json) :=
+  let loans := env.residentInputs.getD fn.decl.name.text #[]
+  let origins := loans.toList.map fun loan =>
+    (fn.params[loan.residentInput]!.1,toJson fn.params[loan.parentInput]!.1)
+  if origins.isEmpty then [] else [("origins",json origins)]
+
+private def signature (env : TypeEnv) (fn : CheckedFunction) : Json := json <|
+  [("parameters",parameters fn),("result",typeJson fn.result)] ++ originFields env fn ++
   ((functionDecl fn).bind (·.effects)).toList.map fun e => ("effects",toJson (e.map (·.text)))
 
 private def defSites (fn : CheckedFunction) : Json := .arr <| (fn.exprs.toList.filter (fun (site,_) => site.1 != 0)).toArray.map fun ((ln,col),v) =>
@@ -176,7 +182,7 @@ def Interface.api (i : Interface) (entry : Option String := none) : Except Strin
   let mut definitions := #[]
   let mut nativeRecords : Std.HashSet String := {}
   for (n,fn) in functions do
-    let mut defn := signature fn
+    let mut defn := signature env fn
     let contract := (fn.params.map (·.2)).push fn.result
     let onlySurface := sourceOnly i fn
     if nativeRecord i fn then
@@ -209,7 +215,7 @@ def Interface.inspect (i : Interface) (observations := false) : Except String Js
   let publicSymbols := Std.HashSet.ofList (i.publicNames.toList.map (·.2))
   let functions := i.checked.functions.toList.map fun f =>
     let n := f.decl.name.text
-    let data := (signature f).mergeObj (json [("public",toJson (publicSymbols.contains n)),("access",access f),
+    let data := (signature i.checked.types f).mergeObj (json [("public",toJson (publicSymbols.contains n)),("access",access f),
       ("effects",toJson f.effects),("calls",toJson f.calls),
       ("parameter_widths",toJson (f.params.map (fun p => i.checked.types.width p.2))),("result_width",toJson (i.checked.types.width f.result))])
     let data := match f.templateOrigin with

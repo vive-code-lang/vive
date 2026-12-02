@@ -43,15 +43,31 @@ def admit (env : TypeEnv) (units : Array (String × ParsedModule)) (publicNames 
 
 /-- Value inference cannot introduce a move or borrow. Destructive inputs
     always transfer the complete nominal place, whichever arm is active. -/
-def resolved (m : CheckedModule) : Except String Unit := do
+def resolved (m : CheckedModule) : Except String CheckedModule := do
   let model := Model.infer m.types
+  let mut inputs := m.types.residentInputs
   for f in m.functions do
     let .function decl := f.decl.value | continue
-    for p in decl.params, (_,t) in f.params do
+    if m.types.hasResident f.result && !m.types.residentProducers.contains f.decl.name.text then
+      failAt f.path f.decl.name.toSite "S_RESOURCE" "only a checked producer can return a resident"
+    let mut residents := #[]
+    for (p,i) in decl.params.zipIdx, (_,t) in f.params do
       unless model.linear t do continue
       if p.type.isNone && p.mode != .view then
         failAt f.path p.name.toSite "S_RESOURCE" "owner inputs require an explicit type and access mode"
       if !m.types.isResource t && p.mode != .take then
         failAt f.path p.name.toSite "S_RESOURCE" "owning input requires explicit take"
+      if m.types.hasResident t then
+        let some role := m.types.residents[t.spelling]?
+          | failAt f.path p.name.toSite "S_RESOURCE" "a resident input must be a named iterator"
+        unless role.kind == .anchored && (p.mode == .edit || p.mode == .view) do
+          failAt f.path p.name.toSite "S_RESOURCE" "only an anchored resident can be lent to a helper"
+        let parents := f.params.zipIdx.filter fun ((name,ty),j) =>
+          ty == role.parent && decl.params[j]!.mode == .view && p.origin.all (·.text == name)
+        let #[(_,parent)] := parents
+          | failAt f.path p.name.toSite "S_RESOURCE" "an iterator needs its parent view, named with @parent when ambiguous"
+        residents := residents.push {parentInput := parent, residentInput := i}
+    unless residents.isEmpty do inputs := inputs.insert f.decl.name.text residents
+  return {m with types := {m.types with residentInputs := inputs}}
 
 end Vive.Surface.Ownership.Signatures

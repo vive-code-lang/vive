@@ -16,7 +16,10 @@ private def scalarContract (p : Program) (name : String) (fn : FunctionDecl) :
     List (String × String × String) × String :=
   if fn.typeParameters.isEmpty then
     let sig := p.checked.types.signatures.get! name
-    let params := sig.params.zipWith (fun (n,t) mode => (n,t.spelling,modeName mode)) sig.modes
+    let loans := p.checked.types.residentInputs.getD name #[]
+    let params := sig.params.mapIdx fun i (n,t) =>
+      let origin := (loans.find? (·.residentInput == i)).map (fun r => "@" ++ sig.params[r.parentInput]!.1)
+      (n,t.spelling ++ origin.getD "",modeName sig.modes[i]!)
     (params.toList,sig.result.spelling)
   else
     let params := fn.params.map fun param => (param.name.text,param.type.get!.spelling,modeName param.mode)

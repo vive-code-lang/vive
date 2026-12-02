@@ -36,6 +36,9 @@ private def formals (w : Work) : Solve Signature := do
     seen := seen.insert p.name.text
     let ty := p.type.map (paramType env · p.mode)
     if let some t := ty then
+      if let some parent := p.origin then
+        unless env.residents[t.spelling]?.any (·.kind == .anchored) do
+          atSite parent.toSite "S_RESOURCE" "only an anchored resident input can name its parent"
       match t with
       | .view .bytes | .view .words =>
         if p.mode != .view then atSite p.name.toSite "S_VIEW" "read-only roots require explicit view access"

@@ -26,7 +26,7 @@ def select (providers : Option (Std.HashMap String Provider.CallPlan)) (types : 
   guard (t.ordinal == 0)
   let .procedure name ← f.exprs[e.site.key]?.bind (·.call) | none
   let plan ← providers.bind (·[name]?)
-  guard (plan.stored.isNone && plan.resident.isNone && plan.anchored.isNone)
+  guard (plan.stored.isNone && plan.resident.isNone && plan.copiedWord.isNone)
   if plan.err.singleton.isSome then
     guard plan.err.outputs.isEmpty
   else
@@ -49,7 +49,7 @@ def explain (path caller : String) (r : RefusalSite) (actual : Site) (call : Tok
     (finalizer : Provider.CallPlan) (model : Model) (live : List Duty) (chosen held : Duty) : Option Json := do
   guard (actual.ordinal == 0 && call.ordinal == 0)
   guard (live.length ≤ 8 && live.all (fun d => d.operand.isNone && d.source.ordinal == 0))
-  guard (finalizer.stored.isNone && finalizer.resident.isNone && finalizer.anchored.isNone)
+  guard (finalizer.stored.isNone && finalizer.resident.isNone && finalizer.copiedWord.isNone)
   let #[index] := finalizer.inputs | none
   let slot ← finalizer.formals[index]?
   guard (slot.entry && !slot.ok && !slot.err && !Provider.hasLoan slot)

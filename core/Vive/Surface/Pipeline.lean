@@ -34,14 +34,13 @@ def checkUnits (units : Array (String × ParsedModule)) (imports : TypeEnv := {}
   Concurrency.validate checked
   let mut ownership := #[]
   if !checked.types.resources.isEmpty then
-    Ownership.Signatures.resolved checked
+    checked ← Ownership.Signatures.resolved checked
     ownership ← Ownership.checkUnits units checked.types checked.functions singleOwner
       (if refusalEvidence then some providers else none)
     checked := {checked with functions := checked.functions.map fun fn =>
       let sites := ownership.findSome? (fun plan => plan.functions[fn.decl.name.text]?.map (·.residents))
       let returns := ownership.findSome? (fun plan => plan.functions[fn.decl.name.text]?.map (fun checkedPlan => checkedPlan.residentReturns))
-      let calls := ownership.findSome? (fun plan => plan.functions[fn.decl.name.text]?.map (·.residentCalls))
-      {fn with residentSites := sites.getD {},residentReturns := returns.getD {},residentCalls := calls.getD {}}}
+      {fn with residentSites := sites.getD {},residentReturns := returns.getD {}}}
   return {units, checked, providers, ownership}
 
 /-- Share the admitted ownership decisions with both lowering routes. -/

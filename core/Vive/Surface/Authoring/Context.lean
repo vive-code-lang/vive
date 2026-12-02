@@ -43,11 +43,11 @@ private def functionBody (f : CheckedFunction) : FunctionBody :=
 private def hasBody (f : CheckedFunction) := match functionBody f with
   | .signature | .provider .. => false | _ => true
 
-private def row (s : Sources) (f : CheckedFunction) (selected : Bool) : Json := Id.run do
+private def row (s : Sources) (env : TypeEnv) (f : CheckedFunction) (selected : Bool) : Json := Id.run do
   let name := f.decl.name.text
   let origin := s.origins.getD name ⟨f.path,f.decl.isPublic,f.decl⟩
   let mut fields := [("parameters",toJson <| parameters f),("result",toJson f.result.spelling),
-                     ("public",toJson f.decl.isPublic)]
+                     ("public",toJson f.decl.isPublic)] ++ Driver.originFields env f
   if s.multiple then fields := ("source",toJson origin.file)::("module_public",toJson origin.publicDecl)::fields
   if let some instantiation := f.templateOrigin then
     fields := ("template_instance",Driver.templateInstanceJson instantiation)::fields
@@ -181,7 +181,7 @@ def describe (s : Sources) (m : CheckedModule) (entry : String) (expand : Array 
       let previous := templates.getD instantiation.declaration (#[],false)
       templates := templates.insert instantiation.declaration
         (previous.1.push name,previous.2 || bodies.contains name)
-    rows := (name,row s f (bodies.contains name))::rows
+    rows := (name,row s m.types f (bodies.contains name))::rows
   let mut templateRows := []
   for (name,(instances,selected)) in templates do
     let some origin := s.origins[name]? | throw s!"missing authored template origin for {name}"

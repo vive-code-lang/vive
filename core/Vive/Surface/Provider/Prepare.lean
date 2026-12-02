@@ -279,7 +279,7 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
               fail "anchored role producers must share one parent view"
             unless existing.carrier == item.ty.spelling do
               fail "anchored role producers must share one exact Core carrier"
-          let roleInfo := ResidentRole.mk parent d.name.text sourceIndex item.ty.spelling .anchored
+          let roleInfo := ResidentRole.mk parent sourceIndex item.ty.spelling .anchored
           types := {types with residents := types.residents.insert good roleInfo, residentProducers := types.residentProducers.insert d.name.text good}
           let referenceInfo := ResidentPlan.mk good sourceIndex referenceAt itemAt
           plans := plans.insert d.name.text {callee,formals := fs,inputs := mapping,ownerViews := #[referenceAt],wordViews := #[],resident := some referenceInfo,ok := {outputs := #[itemAt]},err := {singleton := some refused}}
@@ -314,7 +314,7 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
         let some refused := singleton env #[bad] | failAt path d.name.toSite "S_LIBRARY" "resident refusal requires a singleton"
         let mapping <- (matchInputs callee fs actuals).mapError diagnostic
         if types.residents.contains good then fail "a resident role requires exactly one producer"
-        let roleInfo := ResidentRole.mk parent d.name.text sourceIndex item.ty.spelling .word
+        let roleInfo := ResidentRole.mk parent sourceIndex item.ty.spelling .word
         types := {types with residents := types.residents.insert good roleInfo, residentProducers := types.residentProducers.insert d.name.text good}
         let referenceInfo := ResidentPlan.mk good sourceIndex referenceAt itemAt
         plans := plans.insert d.name.text {callee,formals := fs,inputs := mapping,ownerViews := #[referenceAt],wordViews,resident := some referenceInfo,ok := {outputs := #[itemAt]},err := {singleton := some refused}}
@@ -367,7 +367,7 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
       -- The Core formal's complete instantiated carrier must match the
       -- registered acquisition carrier exactly (for example
       -- DequeIter<word,word>), not just its nominal name.
-      let #[(held,heldAt)] := fs.zipIdx.filter (fun (f,_) => f.entry && f.ty.spelling == role.carrier)
+      let #[(held,_)] := fs.zipIdx.filter (fun (f,_) => f.entry && f.ty.spelling == role.carrier)
         | failAt path d.name.toSite "S_LIBRARY" "anchored operations require one exact incoming resident"
       unless fs.all (fun f => !f.entry || (f.ok && f.err)) do
         fail "anchored operation inputs must be retained on both exits"
@@ -397,10 +397,7 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
         if i == parentInput then actuals := actuals.push (reference.name,.ref carrier)
         else actuals := actuals.push (held.name,held.ty)
       let mapping <- (matchInputs callee fs actuals).mapError diagnostic
-      let operation : ResidentOperation := {role := roleName,parentInput,residentInput}
-      types := {types with residentOperations := types.residentOperations.insert d.name.text operation}
-      let transport := AnchoredOperationPlan.mk roleName parentInput residentInput referenceAt heldAt copiedWord
-      let transportPlan : CallPlan := {callee,formals := fs,inputs := mapping,ownerViews := #[referenceAt],wordViews := #[],anchored := some transport,ok := {outputs := #[itemAt]},err := {singleton := some refused}}
+      let transportPlan : CallPlan := {callee,formals := fs,inputs := mapping,ownerViews := #[referenceAt],copiedWord,ok := {outputs := #[itemAt]},err := {singleton := some refused}}
       plans := plans.insert d.name.text transportPlan
   let contains := fun (ty : Ty) => types.residents.contains ty.spelling ||
     (types.alternatives ty).any (fun (_,fields) => fields.any (fun f => types.residents.contains f.spelling))
@@ -413,11 +410,11 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
       | .sum variants =>
         if variants.any (fun (_,fields) => fields.any (fun r => contains (types.resolve r))) then
           failAt path d.name.toSite "S_RESOURCE" "resident roles cannot be stored in outcomes"
-      | .function _ =>
+      | .function fn =>
         if let some sig := types.signatures[d.name.text]? then
-          if !plans.contains d.name.text &&
-              (sig.params.any (fun (_,t) => contains t) || contains sig.result) then
-            failAt path d.name.toSite "S_RESOURCE" "resident roles require a direct matched producer and cannot cross function boundaries"
+          if !plans.contains d.name.text && !(fn.body matches .statements _) &&
+              (contains sig.result || sig.params.any (fun (_,t) => contains t)) then
+            failAt path d.name.toSite "S_RESOURCE" "resident provider bindings require a checked producer or operation"
       | _ => pure ()
   return (types,plans)
 

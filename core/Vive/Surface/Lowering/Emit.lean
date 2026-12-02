@@ -23,6 +23,7 @@ structure ProcedureLayout where
   frame : Source.Signature := default
   inputs : Array (Array String) := #[]
   outputs : Array String := #[]
+  ownerViews : Array Nat := #[]
   isPrivate : Bool := false
   checkedInputs : Bool := false
   exits : Option (Array ExitProjection) := none
@@ -61,8 +62,10 @@ abbrev limit := wordMax
 structure ResidentExit where
   fact : ResidentSite
   resident : String
+  parent : String
   adapter : String
-  outerFailure : Option String
+  releaseAdapter : Bool
+  site : Site
   loop : Option (String × String)
   deriving Inhabited
 
@@ -119,8 +122,8 @@ structure Build extends Cleanup where
   products : Std.HashMap String Capacity := {}
   returned : Std.HashMap Nat String := {}
   hostCaptures : Array (Site × String) := #[]
-  hostLabels : Std.HashMap (String × String) String := {}
-  hostEdges : Array (Site × String × String × String) := #[]
+  releaseLabels : Std.HashMap (String × String) String := {}
+  releaseEdges : Array (Site × String × List String × String) := #[]
   refusalUsed : Bool := false
   deriving Inhabited
 
@@ -180,25 +183,29 @@ def ownerRefusal : Emit String := do
   modify fun b => {b with refusalUsed := true}
   return "_refused"
 
-/-- An index expression may take an owner. Resolve the cleanup target at
-    each failing instruction, sharing handle releases only for identical exits. -/
+private def releaseOnFailure (site : Site) (op handle next : String) : Emit String := do
+  let key := (handle,next)
+  if let some label := (← get).releaseLabels[key]? then return label
+  let label ← fresh
+  modify fun b => {b with releaseLabels := b.releaseLabels.insert key label,
+                          releaseEdges := b.releaseEdges.push (site,label,[op,handle],next)}
+  return label
+
+/-- After any transfers, unwind lexical borrows before the owners still live
+    at this instruction. Only identical continuations share cleanup labels. -/
 def refusal : Emit String := do
   let mut next ← ownerRefusal
-  let handles := (← get).hostCaptures ++ (← read).hostOperands
-  for (site,handle) in handles do
-    let key := (handle,next)
-    if let some label := (← get).hostLabels[key]? then next := label
-    else
-      let label ← fresh
-      modify fun b => {b with hostLabels := b.hostLabels.insert key label,
-                              hostEdges := b.hostEdges.push (site,label,handle,next)}
-      next := label
+  for loan in (← read).residentExits.reverse do
+    if loan.releaseAdapter then next ← releaseOnFailure loan.site "drop" loan.adapter next
+    next ← releaseOnFailure loan.site "drop" loan.resident next
+  for (site,handle) in (← get).hostCaptures ++ (← read).hostOperands do
+    next ← releaseOnFailure site "clear" handle next
   return next
 
-def emitHostExits : Emit Unit := do
-  for (site,label,handle,next) in (← get).hostEdges.reverse do
+def emitReleases : Emit Unit := do
+  for (site,label,command,next) in (← get).releaseEdges.reverse do
     mark site label
-    emit site ["clear",handle]
+    emit site command
     jump site next
 
 structure CallWindow where
