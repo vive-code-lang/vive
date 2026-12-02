@@ -29,7 +29,7 @@ theorem Projection.reference (h : Projection x y) : ∃ v, y = Value.reference v
 
 /-- Facts are relative to the original entry arguments of the current activation. -/
 private inductive Fact where
-  | unknown | vacant | live
+  | unknown | vacant | live | bytes
   | record (count : Nat)
   | input (position : Nat)
   | loan (root : Nat)
@@ -42,6 +42,7 @@ private def Fact.Holds (args : Slots) (v : Option Value) : Fact → Prop
   | .unknown => True
   | .vacant => v = none
   | .live => v.isSome = true
+  | .bytes => ∃ view, v = some (.byteView view)
   | .record n => ∃ fields, v = some (.record fields) ∧ fields.length = n
   | .input j => v = args[j]! ∧ v.isSome = true
   | .loan j => ∃ root child, args[j]! = some root ∧ v = some child ∧ Projection root child
@@ -52,6 +53,7 @@ private theorem Fact.occupied {f : Fact} (seen : f.Holds args v) (known : f.pres
   all_goals subst b
   case vacant => simp [seen]
   case live => exact seen
+  case bytes => obtain ⟨_,rfl⟩ := seen; rfl
   case record => obtain ⟨_,rfl,_⟩ := seen; rfl
   case input => exact seen.2
   case loan => obtain ⟨_,_,_,rfl,_⟩ := seen; rfl
@@ -164,7 +166,8 @@ private def primitive (a : Facts) : Op → Option Edges
   | .scalar dst op => some ⟨a.set! dst .live, if op matches .project .. | .copy _ | .wordOfOctet _ then none else some a⟩
   | .move src dst => some { yes := (a.set! src .vacant).set! dst a[src]! }
   | .drop i | .clear i => some { yes := a.set! i .vacant }
-  | .cmp .. | .joinStart => some ⟨a,some a⟩
+  | .cmp .. | .joinStart | .byteStore .. => some ⟨a,some a⟩
+  | .load dst .. | .byteLoad dst .. => some ⟨a.set! dst .live,some a⟩
   | .set dst _ | .bin _ dst .. | .select _ dst .. | .len dst _ | .capacity dst _ | .slen dst _ | .scap dst _ =>
     some { yes := a.set! dst .live }
   | .pack dst fields => some { yes := (clear a fields).set! dst (.record fields.length) }
@@ -195,6 +198,21 @@ private theorem primitive_sound (seen : Matches args a s)
     (ran : runOp policy s mem op = .ok out) (known : primitive a op = some edges) :
     edges.observed args out := by
   cases op <;> try cases known
+  case load | byteLoad =>
+    obtain ⟨_,_,next⟩ := Result.bind_ok ran
+    obtain ⟨_,_,done⟩ := Result.bind_ok next
+    dsimp only at done
+    split at done <;> cases done <;> first | exact ⟨_,rfl,seen⟩ | exact seen.put _ rfl
+  case byteStore =>
+    obtain ⟨_,_,next⟩ := Result.bind_ok ran
+    obtain ⟨_,_,next⟩ := Result.bind_ok next
+    obtain ⟨_,_,done⟩ := Result.bind_ok next
+    dsimp only at done
+    split at done
+    · cases done; exact ⟨_,rfl,seen⟩
+    · obtain ⟨_,_,last⟩ := Result.bind_ok done
+      obtain ⟨_,_,finish⟩ := Result.bind_ok last
+      cases finish; exact seen
   case unpack src fields =>
     simp only [primitive] at known
     split at known <;> cases known
@@ -290,6 +308,27 @@ private theorem Matches.gathered (seen : Matches args a s) (xs : List Nat) :
   | none => trivial
   | some i => simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] using seen.slot i
 
+private theorem Matches.views (seen : Matches args a s) (views : List (Nat × ByteView))
+    (typed : ∀ i ∈ views.map Prod.fst, a[i]! = Fact.bytes) :
+    Matches args a (restoreParents views s) := by
+  induction views generalizing s with
+  | nil => exact seen
+  | cons v rest ih =>
+    obtain ⟨i,view⟩ := v
+    have byte := typed i List.mem_cons_self
+    apply ih (s := s.set! i (some (.byteView view))) _ (fun j hit => typed j (.tail _ hit))
+    refine ⟨by simp [Array.set!_eq_setIfInBounds,seen.size], fun j => ?_⟩
+    by_cases same : i = j
+    · subst j
+      rw [byte]
+      have inside : i < s.size := by
+        rw [← seen.size]
+        by_cases h : i < a.size
+        · exact h
+        · rw [getElem!_neg a i h] at byte; contradiction
+      exact ⟨view,by simp [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,inside]⟩
+    · simpa [CallInventory.value_eq_join,Array.set!_eq_setIfInBounds,same] using seen.slot j
+
 private def Fact.subst (actuals : Facts) : Fact → Fact
   | .input j => actuals[j]!
   | .loan j => actuals[j]!.borrow
@@ -310,7 +349,7 @@ private def resume (a : Facts) (xs : List Nat) (out : Facts) : Facts :=
   xs.zipIdx.foldl (fun f (i,j) => f.set! i (out[j]!.subst input)) (clear a xs)
 
 private theorem Matches.resume (seen : Matches args a s) (xs : List Nat)
-    (done : Matches (gather s xs) out returned) :
+    (entered : Matches args (gather a xs) values) (done : Matches values out returned) :
     Matches args (resume a xs out) (restoreArgs (moveArgs s xs) xs returned) := by
   have applyWrites {f : Facts} {slots : Slots} (writes : List (Nat × Nat)) (before : Matches args f slots) :
       Matches args (writes.foldl (fun frame (i,j) => frame.set! i (out[j]!.subst (gather a xs))) f)
@@ -319,7 +358,7 @@ private theorem Matches.resume (seen : Matches args a s) (xs : List Nat)
     | nil => exact before
     | cons pair tail ih =>
       obtain ⟨i,j⟩ := pair
-      exact ih (before.put i (Fact.subst_holds (seen.gathered xs) (done.slot j)))
+      exact ih (before.put i (Fact.subst_holds entered (done.slot j)))
   exact applyWrites xs.zipIdx (seen.clear xs)
 
 /-- Unpacking zips fields with destinations. Only the outer arity of a
@@ -334,13 +373,21 @@ def productSize (records : List Record) : Ty → Option Nat
 structure Inputs (records : List Record) (d : Proc) (args : Slots) : Prop where
   arity : args.size = d.args.length
   present : ∀ (i : Nat) (slot : Slot), d.args[i]? = some slot → args[i]?.join.isSome = slot.live
-  bytes : ByteInputs d args
+  views : ∀ (i : Nat) (a : Slot), d.args[i]? = some a → a.live = true →
+    a.ty.isByteView = true → ∃ v, args[i]! = some (.byteView v)
   products : ∀ (i : Nat) (a : Slot) n, d.args[i]? = some a → a.live = true →
     productSize records a.ty = some n → ∃ fields, args[i]! = some (.record fields) ∧ fields.length = n
 
+theorem Inputs.bytes (h : Inputs records d args) : ByteInputs d args := by
+  intro i slot found bytes live
+  obtain ⟨v,hv⟩ := h.views i slot found live (by rw [bytes]; rfl)
+  rw [CallInventory.value_eq_join] at hv
+  cases val : args[i]? <;> simp_all
+
 private def Fits (records : List Record) (d : Proc) (actuals : Facts) : Prop :=
   actuals.size = d.args.length ∧ ∀ i : Fin d.args.length,
-    actuals[i.val]!.present = some d.args[i].live ∧ d.args[i].ty ≠ .bytes ∧
+    actuals[i.val]!.present = some d.args[i].live ∧
+    (d.args[i].live = true → d.args[i].ty.isByteView = true → actuals[i.val]! = .bytes) ∧
     (d.args[i].live = true → ∀ n ∈ productSize records d.args[i].ty, actuals[i.val]! = .record n)
 
 private instance (d : Proc) (a : Facts) : Decidable (Fits records d a) := by unfold Fits; infer_instance
@@ -352,9 +399,11 @@ private theorem Matches.inputs (seen : Matches args actuals values) (valid : Fit
     obtain ⟨inside,rfl⟩ := List.getElem?_eq_some_iff.mp atI
     rw [← CallInventory.value_eq_join]
     exact Fact.occupied (seen.slot i) (valid.2 ⟨i,inside⟩).1
-  · intro i slot atI bytes _
+  · intro i slot atI live bytes
     obtain ⟨inside,rfl⟩ := List.getElem?_eq_some_iff.mp atI
-    exact ((valid.2 ⟨i,inside⟩).2.1 bytes).elim
+    have item := seen.slot i
+    rw [(valid.2 ⟨i,inside⟩).2.1 live bytes] at item
+    exact item
   · intro i slot n atI live arity
     obtain ⟨inside,rfl⟩ := List.getElem?_eq_some_iff.mp atI
     have shape := (valid.2 ⟨i,inside⟩).2.2 live n arity
@@ -367,8 +416,8 @@ private def initial (records : List Record) (d : Proc) (s : Live) : Facts :=
     | none => .unknown
     | some false => .vacant
     | some true => if i.val < d.args.length then
-        (productSize records d.args[i.val]!.ty).elim (.input i) .record
-      else .live
+        if d.args[i.val]!.ty.isByteView then .bytes else (productSize records d.args[i.val]!.ty).elim (.input i) .record
+      else .bytes
 
 private theorem Matches.initial (inputs : Inputs records proc.decl args) (entered : Realizes live (entrySlots proc args)) :
     Matches args (initial records proc.decl live) (entrySlots proc args) := by
@@ -389,15 +438,32 @@ private theorem Matches.initial (inputs : Inputs records proc.decl args) (entere
         · have same : (entrySlots proc args)[i]! = args[i]! := by
             simp only [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_left (inputs.arity.symm ▸ formal)]
           rw [getElem!_pos proc.decl.args i formal]
-          cases width : productSize records proc.decl.args[i].ty with
-          | none => exact ⟨same,occupied⟩
-          | some count =>
-            have found := getElem?_pos proc.decl.args i formal
-            have known := inputs.present i _ found
-            rw [← CallInventory.value_eq_join, ← same,occupied] at known
+          have found := getElem?_pos proc.decl.args i formal
+          have live := inputs.present i _ found
+          rw [← CallInventory.value_eq_join, ← same,occupied] at live
+          split
+          · rename_i bytes
             rw [same]
-            exact inputs.products i _ count found known.symm width
-        · exact occupied
+            exact inputs.views i _ found live.symm bytes
+          · cases width : productSize records proc.decl.args[i].ty with
+            | none => exact ⟨same,occupied⟩
+            | some count =>
+              rw [same]
+              exact inputs.products i _ count found live.symm width
+        · have past : args.size ≤ i := by rw [inputs.arity]; omega
+          have within : i < (entrySlots proc args).size := entered.size_eq.symm ▸ inside
+          have valid : i - args.size < proc.decl.locals.length := by
+            simp only [entrySlots,Array.size_append,Array.size_map,List.size_toArray] at within
+            omega
+          let s := proc.decl.locals[i-args.size]
+          have actual : (entrySlots proc args)[i]! = (s.byteSource.bind (initialView args)).map Value.byteView := by
+            rw [CallInventory.value_eq_join,entrySlots,Array.getElem?_append_right past,Array.getElem?_map,
+              List.getElem?_toArray,getElem?_pos proc.decl.locals _ valid]
+            rfl
+          rw [actual] at occupied ⊢
+          cases h : s.byteSource.bind (initialView args) with
+          | none => simp [h] at occupied
+          | some v => exact ⟨v,rfl⟩
   · rw [getElem!_neg (Composition.initial records proc.decl live) i (by simpa [Composition.initial] using inside)]
     trivial
 
@@ -408,12 +474,13 @@ private def occupied (records : List Record) (slot : Slot) (i : Nat) (root : Opt
     match root with
     | some j => .loan j
     | none => if slot.live then .input i else .live
+  else if slot.ty.isByteView then .bytes
   else (productSize records slot.ty).elim .live .record
 
 private theorem occupied_present (slot : Slot) (i : Nat) (root : Option Nat) :
     (occupied records slot i root).present = some true := by
   unfold occupied
-  cases root <;> cases slot.live <;> split <;> first | rfl | cases productSize records slot.ty <;> rfl
+  cases root <;> cases slot.live <;> cases slot.ty.isByteView <;> split <;> first | rfl | cases productSize records slot.ty <;> rfl
 
 private def observed (records : List Record) (d : Proc) (s : Live) : Facts :=
   Array.ofFn fun i : Fin s.size => match s[i].present with
@@ -482,14 +549,22 @@ private theorem Matches.realizes (seen : Matches args (observed records d s) slo
   rw [getElem!_pos (observed records d s) i (by simp [observed,inside])]
   cases b <;> simp [observed, known, occupied_present]; rfl
 
+private def Windowed (records : List Record) (d : Proc) (ws : List CallWindow) (actuals : Facts) :=
+  ∀ i ∈ ws.map (·.position), actuals[i]! = Fact.bytes ∧ ∀ ok : Bool, (outputs records d ok)[i]! = Fact.bytes
+
+private instance (records d ws actuals) : Decidable (Windowed records d ws actuals) := by
+  unfold Windowed; infer_instance
+
 private inductive Step (program : Checked) (names : List String) (a yes no : Facts) : Op → Prop where
   | op (computed : primitive a op = some edges) (success : Refines edges.yes yes)
       (refusal : ∀ b ∈ edges.no, Refines b no) : Step program names a yes no op
   | call (covered : name ∈ names) (resolved : program.findProc? name = some callee)
       (inputs : Fits program.records callee.decl (gather a xs))
+      (preflight : ws.isEmpty = false → Refines a no)
+      (windows : Windowed program.records callee.decl ws (gather a xs))
       (restore : ∀ ok : Bool, .ret ok ∈ callee.code →
         Refines (resume a xs (outputs program.records callee.decl ok)) (if ok then yes else no)) :
-      Step program names a yes no (.call name tys xs [])
+      Step program names a yes no (.call name tys xs ws)
 
 private def At (program : Checked) (names : List String) (d : Proc)
     (facts : Nat → Facts) (pc : Nat) : Instr → Prop
@@ -564,22 +639,26 @@ private theorem walk (cert : Certificate source program root)
       · obtain ⟨b,edge,seen⟩ := after
         simpa only [if_neg ok] using seen.weaken (refusal b edge)
   | windowRefused prior site _ ih =>
-    cases body.lookup entered prior (ih body entered) site with | op computed => cases computed
+    have before := ih body entered
+    cases body.lookup entered prior before site with
+    | op computed => cases computed
+    | call _ _ _ preflight _ _ => exact before.weaken (preflight rfl)
   | call prior site prepared found call exit ih inner =>
     have before := ih body entered
     cases body.lookup entered prior before site with
     | op computed => cases computed
-    | call covered resolved fits restore =>
+    | call covered resolved fits _ windows restore =>
       rw [Checked.findProc?_eq,found] at resolved
       cases resolved
-      rw [prepare_empty] at prepared
-      cases prepared
+      obtain ⟨children,rfl,order,parents⟩ := prepare_views prepared
       obtain ⟨_,callee⟩ := cert.body covered (by simpa using found)
-      have initial := callee.enter ((before.gathered _).inputs fits)
+      have actual := (before.gathered _).views children (fun i hit => (windows i (order ▸ hit)).1)
+      have initial := callee.enter (actual.inputs fits)
       have after := inner callee initial
       have result := after.weaken (callee.lookup initial call after exit)
-      have resumed := (before.resume _ result).weaken (restore _ (Array.mem_of_getElem? exit))
-      simpa only [apply_ite,restoreParents,List.foldl_nil] using resumed
+      have published := result.views _ (fun i hit => (windows i (List.mem_reverse.mp (parents ▸ hit))).2 _)
+      have resumed := (before.resume _ actual published).weaken (restore _ (Array.mem_of_getElem? exit))
+      simpa only [apply_ite] using resumed
 
 /-- At every visited PC of the certified entry frame, including ordinary
     returns from nested calls, the physical slots realize the flow analysis. -/
@@ -627,19 +706,22 @@ private theorem can_return (hit : .ret ok ∈ proc.code) : returns proc ok = tru
 private def checkStep (program : Checked) (names : List String) (a yes no : Facts)
     (op : Op) : Result (PLift (Step program names a yes no op)) := do
   match op with
-  | .call name _ xs [] =>
+  | .call name _ xs ws =>
     if member : name ∈ names then
       match found : program.findProc? name with
       | none => throw s!"unknown callee '{name}'"
       | some callee =>
         if fits : Fits program.records callee.decl (gather a xs) then
-          if restored : ∀ ok : Bool, returns callee ok = true →
-              Refines (resume a xs (outputs program.records callee.decl ok)) (if ok then yes else no) then
-            return ⟨.call member found fits (fun ok hit => restored ok (can_return hit))⟩
-          throw s!"return from '{name}' does not establish the caller's frame"
-        throw s!"arguments to '{name}' require byte descriptors or have unproved occupancy or product shape"
+          if preflight : ws.isEmpty = false → Refines a no then
+            if windows : Windowed program.records callee.decl ws (gather a xs) then
+              if restored : ∀ ok : Bool, returns callee ok = true →
+                  Refines (resume a xs (outputs program.records callee.decl ok)) (if ok then yes else no) then
+                return ⟨.call member found fits preflight windows (fun ok hit => restored ok (can_return hit))⟩
+              throw s!"return from '{name}' does not establish the caller's frame"
+            throw s!"window passed to '{name}' lacks a retained descriptor"
+          throw s!"window refusal before '{name}' does not establish the caller's frame"
+        throw s!"arguments to '{name}' have unproved occupancy, byte descriptor or product shape"
     throw s!"callee '{name}' is outside the inspected graph"
-  | .call .. => throw "projected byte arguments"
   | other =>
     match computed : primitive a other with
     | none => throw "unsupported primitive"

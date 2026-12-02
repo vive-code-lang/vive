@@ -49,6 +49,8 @@ def check():
         assert jobs[name]["referenceFrame"]["status"] == "proved", jobs[name]
         assert jobs[name]["interleaving"]["status"] == "proved", jobs[name]
     assert main["proofs"]["interleaving"]["status"] == "unsupported"
+    paint, = query("coverage", "bench/concurrency/joined-bytes/fill.vive", "paint_split")["exports"]
+    assert paint["proofs"]["referenceFrame"]["status"] == paint["proofs"]["interleaving"]["status"] == "proved"
 
     fork = "std/tests/sync/fallback.vive"
     independent, = query("coverage", fork, "plain")["exports"]
@@ -67,7 +69,7 @@ def check():
     assert gap["procedure"] == "deque_push_end" and gap["instruction"][0] == "slots.put"
     window, = query("coverage", "bench/foreign/readonly-view/views.vive", "window")["exports"]
     gap = window["proofs"]["referenceFrame"]["firstUnsupported"]
-    assert gap["procedure"] == "window" and "buffer[first,count]" in gap["instruction"]
+    assert gap["procedure"] == "read" and gap["pc"] is None
     leaf, = window["nativeTrust"]["leaves"]
     assert leaf["symbol"] == "ff_read_bytes" and not window["nativeTrust"]["proved"]
     print("Deque call trials, loan origins, transaction state, per-entry proofs and foreign trust passed")

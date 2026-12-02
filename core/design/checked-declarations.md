@@ -99,7 +99,9 @@ callee and source site when available.
   and the PCs for its five outcomes. The [Reference proof](../Vive/Core/Reference/Interleaving/Transfers.lean)
   starts at the dispatch. At any finite schedule prefix, every captured
   owner or loan has one holder, including when a worker unpacks a
-  single-field resource. Aliased readers can share a target. Writers can
+  single-field resource. Immutable references can read scalar fields.
+  A reference borrowed from a slice points to a resident of the original
+  input. Aliased readers can share a target. Writers can
   share a backing region if their byte ranges are disjoint. The join
   preserves borrowed arguments and places both sets of outputs according
   to the workers' exits. Launch refusal leaves the caller and memory intact.
@@ -116,8 +118,10 @@ callee and source site when available.
   the responsible body and, for an instruction, its PC. The proof relies
   on the compiler's call edges and effect rules and any imported promises.
 - `referenceFrame` covers definite slot occupancy and exact-root reference
-  values on ordinary returns. It does not prove termination, fault handling,
-  native pointer identity or general memory safety.
+  values on ordinary returns. It tracks byte descriptors through projected
+  calls, including preflight refusal and restoration of the parent views.
+  It does not prove termination, fault handling, native pointer identity
+  or general memory safety.
 - `dequeRead` appears when the checked instructions and their callees match
   the proven indexed or front read. It covers the exact resident and unchanged
   Reference memory under the stated ring and fuel assumptions.

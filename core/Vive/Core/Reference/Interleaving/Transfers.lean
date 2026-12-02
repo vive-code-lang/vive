@@ -76,8 +76,31 @@ private theorem Cell.same {cell : Cell} (h : cell.holds args value)
   case owned => exact h.1
   case words => exact h.1
   case reference => obtain ⟨_,_,eq,_⟩ := h; exact eq
+  case slice => obtain ⟨_,_,_,_,eq,_⟩ := h; exact eq
   case bytes => obtain ⟨_,_,eq⟩ := h; exact eq
   case boxed => obtain ⟨_,_,eq⟩ := h; exact eq
+
+/-- A derived loan names a resident of a slice still held at a unique
+    slot of the same worker, even if the worker moved the slice. -/
+theorem Realizes.resident {j : Nat} (entry : Realizes args (inputs p q) args) (held : Realizes args row s)
+    (kept : Conserves (inputs p q) row) (loan : row[j]! = .derived k fields) :
+    ∃ i : Fin row.size, row[i.val]!.token = some k ∧
+      (∀ l : Fin row.size, row[l.val]!.token = some k → l = i) ∧
+      ∃ v target, s[i.val]! = some v ∧ s[j]! = some (.reference target) ∧
+        FrameOccupancy.Composition.Projection v (.reference target) := by
+  have atLoan := held.slot j
+  rw [loan] at atLoan
+  obtain ⟨xs,lo,hi,index,x,root,target,found,_⟩ := atLoan
+  have incoming := entry.incoming root (by intro k; cases k <;> simp [Scalar.accepts])
+  obtain ⟨i,token,only⟩ := kept.position incoming
+  have holder := held.slot i.val
+  have whole : row[i.val]!.isPayload = false := by
+    cases h : row[i.val]! <;> try rfl
+    rw [h] at holder token
+    cases Option.some.inj token
+    obtain ⟨_,eq,_⟩ := holder
+    cases eq.symm.trans root
+  exact ⟨i,token,only,_,x,(Cell.same holder token whole).trans root,target,.cell (index := index) found⟩
 
 /-- A suspended or active token denotes the original value, possibly
     opened at its single product field. A loan never changes target. -/

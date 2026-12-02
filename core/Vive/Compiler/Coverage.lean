@@ -109,9 +109,11 @@ private def interleavings (graph : Checked) : List (String × Value) := Id.run d
   if sites.isEmpty then return []
   let result := gap.getD (proved
     ["Vive.Core.Reference.Interleaving.Inputs.ofCaller", "Vive.Core.Reference.Interleaving.prefixes",
-     "Vive.Core.Reference.Interleaving.Inventory.protected", "Vive.Core.Reference.Interleaving.Status.returns",
+     "Vive.Core.Reference.Interleaving.Inventory.protected", "Vive.Core.Reference.Interleaving.Realizes.resident",
+     "Vive.Core.Reference.Interleaving.Status.returns",
      "Vive.Core.Reference.Interleaving.resume"]
-    ["At every listed dispatch each owner and loan stays in one worker slot, even during a product transfer",
+    ["Each captured owner or loan has one holder at every worker step, even during a product transfer",
+     "Each reference derived from a slice points to a resident of its still-held input",
      "At any finite schedule prefix, byte backing stays valid and each step leaves sibling-readable bytes unchanged",
      "Each joined outcome restores declared occupancy and borrowed values. Launch refusal retains the caller and memory",
      "A conditional dispatch resumes the ordinary Reference frame history"]

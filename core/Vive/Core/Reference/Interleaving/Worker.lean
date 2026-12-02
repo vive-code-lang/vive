@@ -65,12 +65,26 @@ structure Worker (p : Checked) (q : CheckedProc) where
 
 abbrev Failure := FrameOccupancy.Composition.Failure
 
+private def boundary (ins : Option Instr) : String :=
+  match ins with
+  | some (.step (.call target ..) ..) => s!"call to '{target}' inside a worker"
+  | some (.step .joinStart ..) => "nested worker dispatch"
+  | some (.step (.protocol ..) ..) => "worker uses a protocol grant"
+  | some (.step (.drop ..) ..) => "worker disposal outside the exact transfer proof"
+  | some (.ret _) => "worker exit does not preserve the captured inventory and declared occupancy"
+  | some .fault => "worker can fault"
+  | none => "worker branch leaves the instruction graph"
+  | _ => "worker instruction has no matching rule for its incoming slots and ownership inventory"
+
 def worker (p : Checked) (q : CheckedProc) : Except Failure (Worker p q) := do
   let error := FrameOccupancy.Composition.Failure.mk q.decl.name
   if plain : q.decl.nativeLeaf.isSome = false then
     if vacant : q.decl.locals.all (·.byteSource.isNone) then
       match run : Analysis.Reachable.reachableFromRoots [(0,initial p q)] (expand q (inputs p q)) with
-      | .error pc => throw (error pc.toNat? "worker transfer, inventory or exit outside the interleaving proof")
+      | .error message =>
+        match message.toNat? with
+        | some pc => throw (error (some pc) (boundary q.code[pc]?))
+        | none => throw (error none message)
       | .ok points =>
         have reached := Analysis.Reachable.reachableFromRoots_exact run
         return ⟨plain,vacant,points,(reached.2.1 _).mpr (.root (by simp)),by

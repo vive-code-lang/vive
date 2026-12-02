@@ -66,6 +66,31 @@ theorem Reference.prepare_empty (s : Slots) (args : List Nat) :
 def Reference.restoreParents (views : List (Nat × ByteView)) (returned : Slots) : Slots :=
   views.foldl (fun s (i,view) => s.set! i (some (.byteView view))) returned
 
+/-- A successful preflight writes child descriptors in source order and
+    saves the corresponding parent descriptors in reverse order. -/
+theorem Reference.prepare_views (done : prepareCall s args windows = .ok (some (actual,parents))) :
+    ∃ children, actual = restoreParents children ((args.map fun i => s[i]!).toArray) ∧
+      children.map Prod.fst = windows.map (·.position) ∧
+      parents.map Prod.fst = (windows.map (·.position)).reverse := by
+  have go (ws : List CallWindow) (slots : Slots) (saved : List (Nat × ByteView))
+      (ran : prepareWindows s args ws slots saved = .ok (some (actual,parents))) :
+      ∃ children, actual = restoreParents children slots ∧
+        children.map Prod.fst = ws.map (·.position) ∧
+        parents.map Prod.fst = (ws.map (·.position)).reverse ++ saved.map Prod.fst := by
+    induction ws generalizing slots saved with
+    | nil => cases ran; exact ⟨[],rfl,rfl,rfl⟩
+    | cons w ws ih =>
+      obtain ⟨v,_,step⟩ := Result.bind_ok ran
+      obtain ⟨first,_,step⟩ := Result.bind_ok step
+      obtain ⟨count,_,step⟩ := Result.bind_ok step
+      cases hit : v.window first.toNat count.toNat with
+      | none => simp [hit,pure,Except.pure] at step
+      | some child =>
+        simp only [hit] at step
+        obtain ⟨children,applied,order,kept⟩ := ih _ _ step
+        exact ⟨(w.position,child) :: children,applied,by simp [order],by simpa [List.append_assoc] using kept⟩
+  simpa only [gatherArgs,List.map_nil,List.append_nil] using go windows _ [] done
+
 /-- Restoring captured byte descriptors leaves every other returned slot intact. -/
 theorem Reference.restoreParents_other (parents : List (Nat × ByteView)) (s : Slots)
     (outside : ∀ pair ∈ parents, pair.1 ≠ j) : (restoreParents parents s)[j]? = s[j]? := by
