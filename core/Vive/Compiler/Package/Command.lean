@@ -76,7 +76,7 @@ private def run (mode input output : String) : IO PUnit := do
       let r : SourceRequest ← read input
       let deps ← r.imports.mapM (fun f => read (α := Unit) f)
       let old ← r.previous.elim (pure []) (fun f => read f)
-      let ⟨result,modules,paths,prepared⟩ ← admitSources r deps old
+      let ⟨result,modules,paths,prepared,_⟩ ← admitSources r deps old
       let rules := prepared.rules
       let clients := result.image.members.filterMap fun m =>
         m.signature.linkageOrigin.map fun _ =>
