@@ -54,7 +54,21 @@ structure LocalCall where
   actuals : List (String × CallMode)
   deriving Inhabited
 
+/-- Typed operands of an expression before its individual word operations
+    are placed. Only a correspondence query retains these spans. -/
+structure Calculation where
+  operator : String
+  wrapping : Bool
+  left : String
+  right : String
+  result : String
+  start : Nat
+  stop : Nat
+  refusal : Option String
+  deriving Inhabited
+
 structure State where
+  calculations : Option (Array Calculation) := none
   localCalls : Std.HashMap String LocalCall := {}
   helpers : Array Source.Declaration := #[]
   outer : Std.HashSet String := {}
@@ -124,6 +138,9 @@ private def failureTarget : Compile (Option String) := do
     set st
     return some label
   return none
+
+def State.refusal? (s : State) : Option String :=
+  ((Pass.finish failureTarget s).toOption.bind (·.1))
 
 /-- Repeated uses can strengthen a shared capture to exclusive access or
     ownership. Only places resolved in the enclosing lexical scope participate. -/

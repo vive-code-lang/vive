@@ -21,7 +21,7 @@ private def allClaims (p : Checked) (query : Compiler.Correspondence.Reader)
     let (g,named) ← IO.ofExcept (prepare entry)
     let root ← IO.ofExcept (g.procedure entry)
     let claims := query g named root {}
-    for key in ["sourceEvaluation","sourceOwnership","selectedLink"] do proved claims key
+    for key in ["sourceEvaluation","sourceOwnership","selectedLink","sourceProgram"] do proved claims key
 
 private def packaged (files : Source.Files) (name : String) : IO Unit := do
   let dir ← IO.currentDir
@@ -112,6 +112,25 @@ private def testCalls : IO Unit := do
     if (Frame.certify s p changed [] (← IO.ofExcept (changed.procedure "respond"))).isOk then
       throw (IO.userError s!"certified {edit} against {original}")
 
+/-- Keep the entry and linked graph fixed. Reversing two effects or
+    weakening a checked operation inside a private loop changes the
+    program even though the root instructions still agree. -/
+private def testTransitive : IO Unit := do
+  let program := "module order;
+fn fill(edit b:mutbytes,n:word) {
+  for i in 0..n { b[i] = 7; b[i] = i + 1; }
+}
+pub fn run(edit b:mutbytes,n:word) { invoke fill(b,n)?; }"
+  let (files,p) ← unit program
+  let (graph,named) ← IO.ofExcept (p.prepareRoots "run")
+  let selected ← IO.ofExcept <| Selection.validate (Selection.standalone p) p graph named "run"
+  discard <| IO.ofExcept (Whole.certify (fileCatalog files p) selected)
+  for change in [program.replace "i + 1" "i +% 1",
+      program.replace "b[i] = 7; b[i] = i + 1;" "b[i] = i + 1; b[i] = 7;"] do
+    let (edited,_) ← unit change
+    if (Whole.certify (fileCatalog edited p) selected).isOk then
+      throw (IO.userError "accepted different effects in a called loop")
+
 /-- Read the real KV packet format and its independently admitted standard
     library. The request decoder transfers a nested variant, and seal writes
     a header before borrowing the edited bytes to compute a checksum. -/
@@ -127,7 +146,7 @@ private def testJournal : IO Unit := do
   let p ← IO.ofExcept (Compiler.Package.link units)
   let entries := package.product.image.members.map (·.signature.name)
   allClaims p (reportPackage units [package] p) entries
-  IO.println s!"Verified all three claims on {entries.length} KV wire definitions"
+  IO.println s!"Verified source, ownership and whole-program proofs on {entries.length} KV wire definitions"
 
 private def testModes : IO Unit := do
   let body := "(a:word,b:word) -> result:word = a + b"
@@ -212,6 +231,7 @@ def main : IO Unit := do
   testValues
   testFrames
   testCalls
+  testTransitive
   testModes
   testFieldActual
   testJournal

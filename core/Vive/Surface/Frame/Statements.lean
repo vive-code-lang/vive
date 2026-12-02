@@ -610,11 +610,11 @@ mutual
   private partial def block : Compile Unit := withScope contents
 end
 
-/-- All operation semantics, slot lifetimes and entry/exit obligations are
-    checked by ordinary Core admission after this structured body is lowered. -/
-def lower (path : String) (file : Option String) (declaration : Source.Declaration)
+/-- Lexical elaboration names each operand and continuation before Core
+    resolves storage, selects workers or assigns instruction positions. -/
+def elaborate (path : String) (file : Option String) (declaration : Source.Declaration)
     (tokens : Array Token) (logical : Option LogicalExits := none) (shapes : RecordShapes := {}) (calls : Callables := {})
-    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) : Except String (Array Source.Declaration) := do
+    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) (observe := false) : Except String State := do
   let proc := declaration.procedure.get!
   let calls := calls.enter proc.name
   let signature := proc.frame
@@ -622,7 +622,18 @@ def lower (path : String) (file : Option String) (declaration : Source.Declarati
   let scope := Std.HashSet.ofList (formals.map (·.name))
   let types := Std.HashMap.ofList (formals.filterMap fun f => f.type.map fun ty => (f.name,ty))
   let reserved := tokens.foldl (fun occupied t => occupied.insert (symbolText t)) scope
-  let (_,s) ← Pass.finish (compileBody contents) {cursor := {path,tokens,placeNames := scope,logicalFrame := logical.isSome},signature,file,types,scope,reserved,logical,shapes,calls,tables,placeTypes}
+  let (_,s) ← Pass.finish (compileBody contents) {
+    cursor := {path,tokens,placeNames := scope,logicalFrame := logical.isSome}
+    signature,file,types,scope,reserved,logical,shapes,calls,tables,placeTypes
+    calculations := if observe then some #[] else none}
+  return s
+
+/-- All operation semantics, slot lifetimes and entry/exit obligations are
+    checked by ordinary Core admission after this structured body is lowered. -/
+def lower (path : String) (file : Option String) (declaration : Source.Declaration)
+    (tokens : Array Token) (logical : Option LogicalExits := none) (shapes : RecordShapes := {}) (calls : Callables := {})
+    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) : Except String (Array Source.Declaration) := do
+  let s ← elaborate path file declaration tokens logical shapes calls groupFormals placeTypes tables
   return #[s.procedureBody declaration] ++ s.helpers
 
 namespace Logical

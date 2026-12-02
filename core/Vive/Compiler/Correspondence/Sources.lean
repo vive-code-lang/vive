@@ -12,7 +12,14 @@ inductive Authored where
 
 abbrev Sources := String → Result Authored
 
+/-- `none` denotes a supplied Core definition or archive boundary.
+    An error interpreting a retained definition never becomes a Core body. -/
+abbrev Catalog := String → Result (Option Authored)
+
 private def missing : Result α := .error "no retained, unambiguous Surface definition for this procedure"
+
+def Catalog.retained (catalog : Catalog) : Sources := fun name => do
+  (← catalog name).elim missing pure
 
 /-- Unspellable suffixes disambiguate private Core declarations. A source
     name is bound in its own module before consulting public symbols. -/
@@ -23,18 +30,18 @@ private def lexical (p : Checked) (origin : String) (symbol : String → String)
   let public_ := fun _ => (p.findProc? key).filter (!·.decl.isPrivate)
   (local_.orElse public_).map (·.decl.name)
 
-private def frameSource (unit : Surface.Frame.Pending) (proc : String)
+private def frameSource (environment : Source.FrameInterface) (unit : Surface.Frame.Pending) (proc : String)
     (types : Surface.Frame.TypeNames) (resolve : String → Option String) : Result Authored := do
   for d in unit.unit.declarations do
     let some f := d.procedure | continue
     let sig ← declaredProc f.name
     if resolve sig.name != some proc then continue
     let some body := unit.bodies[(d.header.number,d.header.column)]? | continue
-    return .framed {signature := f.frame,body,types,resolve,params := sig.params}
+    return .framed {signature := f.frame,body,types,resolve,params := sig.params,declaration := d,environment}
   missing
 
-private def direct (p : Checked) (file proc : String) (captured : Surface.Package.FramedText) :
-    Result Authored := do
+private def direct (environment : Source.FrameInterface) (p : Checked) (file proc : String) (captured : Surface.Package.FramedText) :
+    Result (Option Authored) := do
   let scope := captured.names
   let resolve := lexical p file scope.symbol
   let lines := captured.text.splitOn "\n"
@@ -42,6 +49,8 @@ private def direct (p : Checked) (file proc : String) (captured : Surface.Packag
     let some d := h.declaration.procedure | continue
     let sig ← declaredProc d.name
     if resolve sig.name != some proc then continue
+    if h.declaration.words.head? == some "foreign" then return none
+
     let previous := (lines.take (line-1)).reverse.findSome? fun row => match row.trim with
       | "arithmetic checked" => some Source.WordArithmetic.checked
       | "arithmetic wrapping" => some Source.WordArithmetic.wrapping
@@ -49,9 +58,17 @@ private def direct (p : Checked) (file proc : String) (captured : Surface.Packag
     let rows := (lines.drop line).takeWhile fun row =>
       row.trim.isEmpty || row.front.isWhitespace || row.front == '#'
     let tokens ← h.body file (String.intercalate "\n" rows) (line+1)
-    let logical ← h.exits (previous.getD .checked)
-    return .framed {signature := d.frame,body := ⟨tokens,logical⟩,types := scope.types,resolve,params := sig.params}
-  missing
+    let mut defaults := {}
+    let mut qualifier := ""
+    for (text,i) in (lines.take (line-1)).zipIdx do
+      if text.startsWith "places " || text.startsWith "places:" then
+        defaults ← Surface.Frame.Logical.placeTypes file (i+1) text defaults
+      if text.trimRight == "namespace" then qualifier := ""
+      if text.startsWith "namespace " then qualifier := (text.drop 10).trim ++ "_"
+    let logical ← h.exits (previous.getD .checked) qualifier
+    return some (.framed {signature := d.frame,body := ⟨tokens,logical⟩,types := scope.types,resolve,params := sig.params
+                          declaration := h.declaration,environment,defaults})
+  return none
 
 private abbrev ValueSources := Std.HashMap String Expression.Source
 
@@ -61,9 +78,10 @@ private def valueSources (m : Surface.CheckedModule)
   for (n,_) in m.types.signatures do
     if let some key := symbol n then names := names.insert n key
   let mut result := {}
+  let templates := m.instances
   for f in m.functions do
     if let some key := names[f.decl.name.text]? then
-      result := result.insert key {types := m.types,fn := f,names}
+      result := result.insert key {types := m.types,fn := f,names,templates}
   return result
 
 private def moduleSources (files : Source.Files) (p : Checked) (file : String)
@@ -96,8 +114,13 @@ private def mixedSources (files : Source.Files) (p : Checked) (file : String) : 
     lexical p file scope.symbol key
   return valueSources front.checked symbol
 
+private def environment (shared own : Source.FrameInterface) : Source.FrameInterface :=
+  {shared with calls := shared.calls.withLocals own.calls
+               shapes := shared.shapes.insertMany own.shapes.toList
+               tables := shared.tables.insertMany own.tables.toList}
+
 /-- Restore captured lexical source once per queried module. -/
-def fileSources (files : Source.Files) (p : Checked) : Sources :=
+def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
   let values := files.surfaceModules.map fun file unit => Thunk.mk fun _ => moduleSources files p file unit
   let mixed := files.frames.map fun file _ => Thunk.mk fun _ => mixedSources files p file
   fun n => do
@@ -107,25 +130,44 @@ def fileSources (files : Source.Files) (p : Checked) : Sources :=
     let resolve := lexical p origin scope.symbol
     if let some module := values[origin]? then
       let some c := (← module.get)[n]? | missing
-      return .value c
+      return some (.value c)
+    let imports := files.frameImports.getD origin {}
     if let some unit := files.frames[origin]? then
-      if let .ok source := frameSource unit n scope.types resolve then return source
+      let env := environment imports (← Source.FrameInterface.ofModule unit.unit)
+      if let .ok source := frameSource env unit n scope.types resolve then return some source
       let some module := mixed[origin]? | missing
       let some c := (← module.get)[n]? | missing
-      return .value c
+      return some (.value c)
     if let some prepared := files.preparedFrames[origin]? then
       let some src := files.texts.lookup origin | missing
-      return ← direct p origin n (.ofFile src prepared scope)
-    missing
+      return ← direct (environment imports prepared.scope) p origin n (.ofFile src prepared scope)
+    return none
 
-private def packageSource (a : Package.Admitted) (p : Checked) (n : String) : Result Authored := do
+def fileSources (files : Source.Files) (p : Checked) : Sources :=
+  (fileCatalog files p).retained
+
+/-- Rebuild only the lexical vocabulary. Worker bodies and resolved PCs
+    from the linked image are never a source of expression or control syntax. -/
+private def vocabulary (units : List Package.Unit) :
+    Result (Source.FrameInterface × Std.HashMap String Source.FrameInterface) := do
+  let mut shared : Source.FrameInterface := {}
+  let mut files := {}
+  for u in units do
+    for m in u.headers do
+      let own ← Source.FrameInterface.ofModule m
+      files := files.insert (m.file.getD "") own
+      shared := {environment shared own with calls := shared.calls.publish own.calls}
+  return ({shared with calls := shared.calls.bindAliases}, files)
+
+private def packageSource (v : Source.FrameInterface × Std.HashMap String Source.FrameInterface) (a : Package.Admitted) (p : Checked) (n : String) : Result (Option Authored) := do
   let some q := p.findProc? n | missing
+  let env := environment v.1 (v.2.getD q.decl.origin {})
   if let some captured := a.sources.direct[q.decl.origin]? then
-    return ← direct p q.decl.origin n captured
-  let some index := a.sources.index? | missing
+    return ← direct env p q.decl.origin n captured
+  let some index := a.sources.index? | return none
   let resolve := lexical p q.decl.origin id
   let values := valueSources {types := index.types,functions := index.functions} resolve
-  if let some c := values[n]? then return .value c
+  if let some c := values[n]? then return some (.value c)
   for file in index.units do
     let some unit := file.framed | continue
     let some info := a.sources.infos.find? (·.disk == file.disk) | continue
@@ -135,13 +177,20 @@ private def packageSource (a : Package.Admitted) (p : Checked) (n : String) : Re
     let local_ := fun name => do
       let target ← (ctx.resolve ((Surface.Site.atPosition 0 0).token name)).toOption
       resolve target.text
-    return ← frameSource unit n ctx.typeNames local_
-  missing
+    let calls := a.sources.frameScope ctx v.1.calls env.calls
+    return some (← frameSource {env with calls} unit n ctx.typeNames local_)
+  return none
 
-def packageSources (sources : List Package.Admitted) (p : Checked) : Sources :=
+def packageCatalog (sources : List Package.Admitted) (p : Checked)
+    (units : List Package.Unit := sources.map (·.product.image)) : Catalog :=
+  let vocab := Thunk.mk fun _ => vocabulary units
   fun n => do
-    let some a := sources.find? (fun unit => unit.product.image.members.any (·.signature.name == n)) | missing
-    packageSource a p n
+    let some a := sources.find? (fun unit => unit.product.image.members.any (·.signature.name == n)) | return none
+    packageSource (← vocab.get) a p n
+
+def packageSources (sources : List Package.Admitted) (p : Checked)
+    (units : List Package.Unit := sources.map (·.product.image)) : Sources :=
+  (packageCatalog sources p units).retained
 
 private def word := Surface.Ty.named "(unsigned word)"
 private def surfaceType : Ty → Option Surface.Ty
@@ -191,10 +240,7 @@ def Expression.Source.concrete (c : Expression.Source) (named : Selection.Names)
 
 open Core.Reference FrameOccupancy in
 theorem Expression.Certificate.returned {i : Nat} {f : Link.Place} (cert : Certificate c q)
-    (frame : Composition.Certificate source program root)
-    (found : program.findProc? root = some q) (inputs : Composition.Inputs program.records q.decl args)
-    (actual : Machine.exec program policy fuel (Machine.frame q args) [] initial =
-      .ok (.returned ok slots,final))
+    (actual : Composition.Returned q.decl args ok slots)
     (header : Expression.formals c = .ok fields) (field : fields[i]? = some f) :
     slots[i]?.join.isSome = (if ok then f.success else f.refusal) := by
   rw [cert.frame] at header
@@ -204,7 +250,7 @@ theorem Expression.Certificate.returned {i : Nat} {f : Link.Place} (cert : Certi
   rw [List.getElem?_take_of_lt bound, Link.places, List.getElem?_map] at field
   simp only [Proc.slots,List.getElem?_append_left bound,Option.map_eq_some'] at field
   obtain ⟨slot,get,rfl⟩ := field
-  have h := (Composition.returned frame found inputs actual).present i slot get
+  have h := actual.present i slot get
   cases ok <;> exact h
 
 end Vive.Compiler.Correspondence

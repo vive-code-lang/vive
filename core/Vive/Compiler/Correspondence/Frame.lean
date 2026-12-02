@@ -14,6 +14,9 @@ structure Source where
   params : List String := []
   inst : List Ty := []
   resolve : String → Option String := some
+  declaration : Vive.Source.Declaration := default
+  environment : Vive.Source.FrameInterface := {}
+  defaults : Surface.Frame.PlaceTypes := {}
 
 /-- The source and the checked entrance and exits use the same positions.
     Keep the named origin and the resolved exact root for the return proof. -/
@@ -46,7 +49,8 @@ def Source.slot (s : Source) (name ty : String) (live : Bool) : Result Slot := d
         pure (some (.choices first more ()))
       | _ => throw "unsupported loan product"
     | _ => throw "unsupported loan declaration"
-  let t ← parseTy s.params parts.head!
+  let scope ← s.environment.calls.aliasScope.elim (pure {}) (·.get)
+  let t ← Core.TypeScope.resolve scope s.params parts.head!
   return {name,ty := t.subst (s.params.zip s.inst),live,origins}
 
 def Source.ports (s : Source) : Result (List Port) := do
@@ -78,10 +82,7 @@ def contract (s : Source) (q : CheckedProc) : Result (Contract s q) :=
     else .error "source and checked parameter types, exit ownership or loan roots differ"
 
 theorem Contract.returned {i : Nat} {f : Port} (cert : Contract s q)
-    (frame : Composition.Certificate source program root)
-    (found : program.findProc? root = some q) (inputs : Composition.Inputs program.records q.decl args)
-    (actual : Machine.exec program policy fuel (Machine.frame q args) [] initial =
-      .ok (.returned ok slots,final))
+    (actual : Composition.Returned q.decl args ok slots)
     (field : cert.authored[i]? = some f) :
     slots[i]?.join.isSome = f.live ok ∧
     (∀ t, f.ty = .ref t → f.entry = true → f.roots = none → f.live ok = true → slots[i]?.join = args[i]?.join) ∧
@@ -91,7 +92,6 @@ theorem Contract.returned {i : Nat} {f : Port} (cert : Contract s q)
   rw [cert.same,List.getElem?_map] at field
   simp only [Option.map_eq_some'] at field
   obtain ⟨slot,get,rfl⟩ := field
-  have actual := Composition.returned frame found inputs actual
   have live : (port q.decl slot).live ok = q.decl.liveOnExit ok slot := by cases ok <;> rfl
   rw [live]
   refine ⟨actual.present i slot get,?_,?_⟩

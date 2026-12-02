@@ -1,9 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Sources
+import Vive.Compiler.Correspondence.Whole
 import Vive.Compiler.Correspondence.Move
 import Vive.Compiler.Correspondence.Progress
 import Vive.Compiler.Correspondence.Unpack
 import Vive.Compiler.ProofReport
+import Vive.Surface.Annotation
 
 /-! Optional translation validation for the actual inputs of a coverage query.
     Keep the entry's source claims separate from the whole graph's link claim. -/
@@ -33,26 +34,35 @@ private def expressions (cert : Expression.Certificate c q) : Value :=
     proved arithmetic claims ["Resolved source expressions, declared inputs and a vacant final argument",
       "Ordinary Reference return, with each selected callee interpreted by its checked instructions"]
 
-private def control :=
-  proved ["Frame.Certificate.run","Link.advance_related"]
-    ["The framed entry runs the authored operations, ownership transfers, branches and calls in the same order",
-     "All Reference policies and fuel lengths give the same return, refusal, fault or error and the same memory"]
-    ["Parsed frame and primitive operands, resolved nominal types and selected callees",
-     "Fault locations may differ"]
+private def control (transitive : Bool) :=
+  proved [if transitive then "Whole.Certificate.run" else "Frame.Certificate.run","Frame.Order.Valid.prefix","Frame.Order.Valid.returned",
+      "Frame.Translation.word","Frame.Schedule.action","Frame.Schedule.call","Arithmetic.stages_sound","Arithmetic.frameProduct_sound",
+      "Arithmetic.divide_sound","Arithmetic.shifts","Arithmetic.shift_guard"]
+    ["Each finite history follows the typed source commands in order, including primitive effects, call outcomes and both ordinary exits",
+     "Word operators use the specified operands, arithmetic mode and refusal continuation, including on loop backedges",
+     "Every completed framed execution has a corresponding execution in both directions with the same returned slots or fault, memory and provider state"]
+    ["Lexical expansion, primitive operand typing, selected callees and frame arity",
+     "The same external provider relation on both executions. A provider may record its trace in its state",
+     "Local field transfers, loan cleanup and jumps may intervene. Fuel and fault locations can differ"]
 
 private def ownership (graph : Checked) (root : String) (checks : ProofReport.EntryChecks graph root)
     (framed : Bool) : Value :=
-  match checks.frame with
-  | .error e => ProofReport.unsupported graph e.procedure e.pc e.reason
-  | .ok _ =>
-    let claims := ["Both ordinary exits meet the authored frame occupancy"] ++ if framed then
-      ["Retained unscoped references preserve their value. Exact-root reference results project from their declared input"]
-      else []
-    proved [if framed then "Frame.Contract.returned" else "Expression.Certificate.returned"] claims
-      ["Resolved source types and parameter modes", "Declared input occupancy, arity, byte descriptors and field counts",
-       "Ordinary Reference return"]
+  let claims := ["Both ordinary exits meet the authored frame occupancy"] ++ if framed then
+    ["Retained unscoped references preserve their value. Exact-root reference results project from their declared input"]
+    else []
+  let theorem_ := "Vive.Compiler.Correspondence." ++
+    if framed then "Frame.Contract.returned" else "Expression.Certificate.returned"
+  let assumptions := ["Resolved source types and parameter modes", "Declared inputs with valid recursive storage layouts",
+    "An ordinary return"]
+  match checks.frame, checks.hosted with
+  | .ok _, _ => ProofReport.proved
+      [theorem_,"Vive.Core.Reference.FrameOccupancy.Composition.returned"] claims assumptions
+  | _, some (.ok _) => ProofReport.conditional
+      [theorem_,"Vive.Core.Reference.Provider.responds","Vive.Core.Reference.FrameOccupancy.Composition.Outputs.returned"]
+      claims (assumptions ++ ["Each reached provider meets its output contract. See hostedFrame and providerABI"])
+  | _, some (.error e) | .error e, none => ProofReport.unsupported graph e.procedure e.pc e.reason
 
-private def sourceClaims (source : Result Authored) (input graph : Checked)
+private def sourceClaims (transitive : Bool) (source : Result Authored) (input graph : Checked)
     (named : Selection.Names) (q : CheckedProc) (checks : ProofReport.EntryChecks graph q.decl.name) :
     List (String × Value) := Id.run do
   let pair := fun e o => [("sourceEvaluation",e),("sourceOwnership",o)]
@@ -61,9 +71,20 @@ private def sourceClaims (source : Result Authored) (input graph : Checked)
   match source with
   | .error e => return bad e
   | .ok (.value c) =>
-    match Expression.certify (c.concrete named) q with
-    | .error e => return bad e
-    | .ok cert => return pair (expressions cert) (ownership graph q.decl.name checks false)
+    let typed := match Surface.Annotation.certify c.types c.templates c.fn with
+      | .error e => unsupported {q.decl with location := s!"{c.fn.path}:{e.site.line}:{e.site.column}"} e.reason
+      | .ok _ => ProofReport.proved
+        ["Vive.Surface.Annotation.certify_iff","Vive.Surface.Annotation.Typed.recorded",
+         "Vive.Surface.Annotation.Typed.procedure","Vive.Surface.Annotation.Typed.numericInstance",
+         "Vive.Surface.Annotation.Instantiates.unique"]
+        ["The independent checker accepts exactly the derivable annotations of this resolved body",
+         "Signatures, local scopes, both arms and ordered call arguments agree with their recorded types and numeric instances"]
+        ["Parsed and resolved expressions, nominal domains and template origins",
+         "This claim concerns types. Ownership permissions, runtime values and evaluation are checked separately"]
+    let rows := match Expression.certify (c.concrete named) q with
+      | .error e => bad e
+      | .ok cert => pair (expressions cert) (ownership graph q.decl.name checks false)
+    return ("sourceTyping",typed) :: rows
   | .ok (.framed s) =>
     if let .error e := Frame.contract s q then return ("sourceContract",fail e) :: bad e
     let sig := match checks.types with
@@ -82,15 +103,13 @@ private def sourceClaims (source : Result Authored) (input graph : Checked)
       else ownership graph q.decl.name checks true
     if let .ok c := s.expression input then
       if let .ok cert := Expression.certify (c.concrete named) q then return rows (expressions cert) owned
+    if transitive then return rows (control true) owned
     match Frame.certify s input graph named q with
-    | .ok _ => return rows control owned
+    | .ok _ => return rows (control false) owned
     | .error e => return rows (fail e) owned
 
-private def selection (packageInput : Bool) (src : Selection.Inputs) (input graph : Checked) (named : Selection.Names)
-    (q : CheckedProc) : Value :=
-  match Selection.validate src input graph named q.decl.name with
-  | .error e => unsupported q.decl e
-  | .ok _ => proved (["Selection.Validation.entry","Selection.Validation.call",
+private def selected (packageInput : Bool) : Value :=
+  proved (["Selection.Validation.entry","Selection.Validation.call",
         "Selection.Validation.callback","Selection.Validation.key","Selection.Validation.derived",
         "Selection.Validation.reference","Selection.Validation.run"] ++
         if packageInput then ["Selection.Validation.package","Selection.Validation.opaqueBinding"]
@@ -101,24 +120,57 @@ private def selection (packageInput : Bool) (src : Selection.Inputs) (input grap
       ["Checked input declarations, method rows and the structural key library",
        "The same provider oracle on both sides. Instruction counts and fault locations may differ"]
 
+private def whole {v : Selection.Validation src linked graph named root}
+    (cert : Whole.Certificate catalog v) : Value := Id.run do
+  let mut framed := 0
+  let mut values := 0
+  let mut generated := 0
+  let mut core := #[]
+  let mut foreign := #[]
+  for m in cert.members do
+    match m.authored with
+    | some (.framed _) => framed := framed + 1
+    | some (.value _) => values := values + 1
+    | none =>
+      if m.actual.decl.nativeLeaf.isSome then foreign := foreign.push m.actual.decl.sourceName
+      else if (Selection.instanceOf named m.proc.decl.name).isNone then generated := generated + 1
+      else core := core.push m.actual.decl.sourceName
+  let claims := proved ["Whole.Certificate.run","Whole.Certificate.member","Whole.Certificate.framed",
+      "Frame.Order.Valid.prefix","Frame.Schedule.action","Frame.Schedule.call","Frame.Translation.word","Expression.Certificate.run"]
+    ["All retained framed bodies, including recursive and generic instances, are interpreted together",
+     "Each remaining worker has a checked expression derivation, an admitted Core definition, a generated key recipe or a declared provider",
+     "The source and target programs have the same finite outcomes, memory and provider state in both directions"]
+    ["Lexical expansion and operand typing in each defining scope, declared input frames and selected Core originals",
+     "Reference semantics with the same provider oracle. Fuel and fault locations may differ"]
+  let .object fields := claims | return claims
+  return object (fields ++ [("workers",object [
+    ("framed",encode framed),("values",encode values),("generated",encode generated),
+    ("core",encode core),("providers",encode foreign)])])
+
 abbrev Reader := (graph : Checked) → Selection.Names → (q : CheckedProc) →
   ProofReport.EntryChecks graph q.decl.name → List (String × Value)
 
-private def claims (packageInput : Bool) (sources : Sources) (src : Selection.Inputs)
-    (input : Checked) : Reader := fun graph named q checks =>
-  if q.decl.params.isEmpty && !q.decl.isMethod && q.decl.nativeLeaf.isNone then
-    ("selectedLink",selection packageInput src input graph named q) ::
-      sourceClaims (sources q.decl.name) input graph named q checks
-  else
+private def claims (packageInput : Bool) (catalog : Catalog) (src : Selection.Inputs)
+    (input : Checked) : Reader := fun graph named q checks => Id.run do
+  unless q.decl.params.isEmpty && !q.decl.isMethod && q.decl.nativeLeaf.isNone do
     let no := unsupported q.decl "requires a concrete local procedure"
-    [("sourceEvaluation",no),("sourceOwnership",no),("selectedLink",no)]
+    return [("sourceEvaluation",no),("sourceOwnership",no),("selectedLink",no),("sourceProgram",no)]
+  let report_ := fun link program all =>
+    ("selectedLink",link) :: ("sourceProgram",program) ::
+      sourceClaims all (catalog.retained q.decl.name) input graph named q checks
+  match Selection.validate src input graph named q.decl.name with
+  | .error e => return report_ (unsupported q.decl e) (unsupported q.decl e) false
+  | .ok validation =>
+    match Whole.certify catalog validation with
+    | .error e => return report_ (selected packageInput) (unsupported q.decl e) false
+    | .ok cert => return report_ (selected packageInput) (whole cert) true
 
 def report (files : Option Source.Files) (input : Checked) : Reader :=
-  let sources := files.elim (fun _ => .error "Surface syntax was not retained") (fileSources · input)
+  let sources := files.elim (fun _ => .ok none) (fileCatalog · input)
   claims false sources (Selection.standalone input) input
 
 def reportPackage (units : List Package.Unit) (sources : List Package.Admitted) (input : Checked) : Reader :=
-  claims true (packageSources sources input) (Selection.packages units) input
+  claims true (packageCatalog sources input units) (Selection.packages units) input
 
 def reportLink (before after : Checked) (rename : Link.Renaming) (entry : String) : Result Value := do
   let q ← before.procedure entry

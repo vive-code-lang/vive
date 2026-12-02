@@ -15,6 +15,7 @@ structure Source where
   names : Std.HashMap String String
   frame? : Option Vive.Source.Signature := none
   wrapping : Bool := false
+  templates : Std.HashMap String Surface.TemplateOrigin := {}
 
 private def fullWord (types : Surface.TypeEnv) (t : Surface.Ty) :=
   (types.domain t).any fun d => d.lower == 0 && d.upper == 2^64 - 1
@@ -58,7 +59,7 @@ private def rangeCheck (types : Surface.TypeEnv) (ty : Surface.Ty) (x : Symbol) 
   if domain.lower > 0 then discard <| push (.test .le (.word domain.lower.toNat.toUInt64) x)
   if domain.upper < 2^64-1 then discard <| push (.test .le x (.word domain.upper.toNat.toUInt64))
 
-private def binary (c : Source) (token : String) (a b : Symbol) : Build Symbol := do
+private def binary (framed wrapping : Bool) (token : String) (a b : Symbol) : Build Symbol := do
   if token == "/" || token == "%" then
     return .value (← push (.divide a b)) (if token == "/" then 0 else 1)
   let bitwise : Option IR.Bin := match token with
@@ -66,7 +67,7 @@ private def binary (c : Source) (token : String) (a b : Symbol) : Build Symbol :
     | "<<" | "<<%" => some .shl | ">>" | ">>%" => some .shr
     | _ => none
   if let some op := bitwise then
-    if !c.wrapping && (token == "<<" || token == ">>") then
+    if !wrapping && (token == "<<" || token == ">>") then
       let small : Bool := match b with | .word count => count < 64 | _ => false
       unless small do discard <| push (.test .le b (.word 63))
       if token == "<<" then
@@ -79,10 +80,14 @@ private def binary (c : Source) (token : String) (a b : Symbol) : Build Symbol :
     | "*" | "*%" => pure Arithmetic.mul
     | _ => throw s!"unsupported word operator '{token}'"
   let t := (← get).actions.size + 1
-  let body := if c.frame?.isSome && !c.wrapping && token == "*" then Arithmetic.frameProduct a b t
-    else op.stages (c.wrapping || token.endsWith "%") a b t
+  let body := if framed && !wrapping && token == "*" then Arithmetic.frameProduct a b t
+    else op.stages (wrapping || token.endsWith "%") a b t
   modify fun st => {st with actions := st.actions ++ body.actions.toArray}
   return body.result
+
+def operationMeaning (token : String) (wrapping : Bool) (a b : Symbol) : Result Meaning := do
+  let (answer,state) ← (binary true wrapping token a b).run {vars := {}}
+  return ⟨state.actions.toList,answer⟩
 
 private def applyCall (c : Source) (n : String) (args : Array Surface.Expr)
     (values : List Symbol) : Build Symbol := do
@@ -105,12 +110,12 @@ private def expr (c : Source) (e : Surface.Expr) : Build Symbol := do
     else throw "word literal out of range"
   | .unary op a =>
     unless op.text == "-" do throw "unsupported unary word operator"
-    binary c op.text (.word 0) (← expr c a)
+    binary c.frame?.isSome c.wrapping op.text (.word 0) (← expr c a)
   | .binary op a b =>
     unless c.frame?.isSome || fullWord c.types (c.fn.info e).type do throw "arithmetic requires a full unsigned word"
     let x ← expr c a
     let y ← expr c b
-    binary c op.text x y
+    binary c.frame?.isSome c.wrapping op.text x y
   | .propagate _ (.index (.name v) _ index) | .index (.name v) _ index =>
     let i ← expr c index
     return .value (← push (.load (← name v.text) i)) 0

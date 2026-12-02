@@ -1,0 +1,257 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Frame
+import Vive.Compiler.Correspondence.Origins
+
+/-! Read the same lexical places and arguments as the framed parser.
+    Continuations remain symbolic until a separate translation check. -/
+namespace Vive.Compiler.Correspondence.Frame
+open Core
+
+private def invocation (s : Source) (target : String) : Result (String × List Ty) := do
+  let (n,ts) ← Surface.Frame.qualifiedApplication (s.types.call target)
+  let some callee := s.resolve n | throw s!"unknown lexical callee '{n}'"
+  let scope ← s.environment.calls.aliasScope.elim (pure {}) (·.get)
+  let types ← ts.mapM (scope.resolve s.params)
+  return (callee,types.map (·.subst (s.params.zip s.inst)))
+
+private def appendCall (s : Source) (d : Proc) (line : Core.Line) (words : List String) : Result Proc := do
+  let target :: args := words | throw "missing framed target"
+  let (name,types) ← invocation s target
+  let content := Vive.Source.Instruction.ofWords ("call" :: name :: args)
+  return {d with body := d.body.push {line with content, resolvedCall := some types}}
+
+/-- The continuation of the right worker depends on the left outcome.
+    A launch refusal has a fifth destination and calls neither worker. -/
+private def parallel (s : Source) (d : Proc) (line : Core.Line) (words : List String) : Result Proc := do
+  let (left,rest) ← Vive.Source.splitClause "|" words
+  let (right,exits) ← Vive.Source.splitClause "->" rest
+  let [yy,yn,ny,nn,unstarted] := exits | throw "missing join outcomes"
+  let start := d.body.size
+  let worker := fun (i : Nat) => s!"(worker {start+i})"
+  let labels := (List.range' 1 3).map fun i => (worker i,start+i)
+  let gate := {line with content := ["parallel dispatch","->",worker 1,unstarted]}
+  let d := {d with labels := labels ++ d.labels, body := d.body.push gate}
+  let d ← appendCall s d line (left ++ ["->",worker 2,worker 3])
+  let d ← appendCall s d line (right ++ ["->",yy,yn])
+  appendCall s d line (right ++ ["->",ny,nn])
+
+private def appendLine (s : Source) (input : Checked) (d : Proc) (line : Vive.Source.Line) : Result Proc := do
+  let (label,words) := Vive.Source.statement line.words
+  let d := label.elim d fun n => {d with labels := (n,d.body.size) :: d.labels}
+  let raw : Core.Line := {location := line.location,content := .text words}
+  match words with
+  | [] => return d
+  | ["tabulate",storage,size] =>
+    let width ← Core.tableWidth storage
+    let some count := size.toNat? | throw "invalid table extent"
+    return {d with tabulate := some {width,count,sourceName := d.name,location := line.location}}
+  | "match" :: value :: arms => Syntax.Variants.matchValue input.records d raw value arms
+  | "parallel" :: arms => parallel s d raw arms
+  | "call" :: args => appendCall s d raw args
+  | "call.isolated" :: args => appendCall s d {raw with isolatedCall := true} args
+  | op :: args =>
+    if op.startsWith "call.permit[" then
+      let limit ← Core.Effects.parseLimit op []
+      appendCall s d {raw with effectLimit := some limit} args
+    else return {d with body := d.body.push raw}
+
+private def markAt (start : Bool) (i : Nat) := s!"(expression {start} {i})"
+
+structure WordUse where
+  operator : String
+  wrapping : Bool
+  left : Arg
+  right : Arg
+  result : Nat
+  start : Nat
+  stop : Nat
+  refusal : Option Nat
+  deriving Inhabited
+
+/-- Elaborate tokens in the defining lexical environment. No checked body,
+    PC, slot index or instruction is an input to the source reader. -/
+private def read (s : Source) (input : Checked) (name origin : String) :
+    Result (Proc × Array Surface.Frame.Calculation) := do
+  let ports ← s.ports
+  let e := s.environment
+  let decl := s.types.declaration s.declaration
+  let forms ← Surface.Frame.elaborate origin (some origin) decl s.body.tokens s.body.logical
+    e.shapes e.calls [] s.defaults e.tables (observe := true)
+  let args := ports.map fun a => ({name := a.name,ty := a.ty,live := a.entry,origins := a.roots} : Slot)
+  let locals ← forms.locals.toList.mapM fun x => do
+    let [n,t] := x.splitOn ":" | throw s!"untyped local '{x}'"
+    s.slot n t false
+  let names := fun (test : Port → Bool) => (ports.filter test).map (·.name)
+  let d : Proc := {
+    name,origin,location := origin,params := [],args,locals,yes := names (·.yes),no := names (·.no)
+    labels := [],body := #[],valueInputs := names (·.value),requiredReadOnly := s.signature.requiredReadOnly}
+  let uses := forms.calculations.getD #[]
+  let starts := Std.HashSet.ofArray (uses.map (·.start))
+  let stops := Std.HashSet.ofArray (uses.map (·.stop))
+  let mut d := d
+  for i in [:forms.lines.size+1] do
+    if stops.contains i then d := {d with labels := (markAt false i,d.body.size) :: d.labels}
+    if let some guards := forms.matchGuards[i]? then d ← guards.foldlM (appendLine s input) d
+    if starts.contains i then d := {d with labels := (markAt true i,d.body.size) :: d.labels}
+    if let some line := forms.lines[i]? then d ← appendLine s input d line
+  return (← ValueInputs.expand d,uses)
+
+/-- Named continuations express fallthrough, refusal or a jump to a label.
+    The action has resolved operands, but has no physical successor PC. -/
+inductive Statement where
+  | halt (ok : Bool)
+  | fault
+  | jump (label : String)
+  | effect (op : Op) (edge : Check.Continuation)
+  deriving Inhabited
+
+structure Script where
+  frame : Proc
+  forms : Array Statement
+  products : Check.PlaceOperands.Plan
+  scope : ProcedureScope
+  calculations : List WordUse
+
+private def statement (p : Program) (scope : Check.OperandScope) (line : Core.Line)
+    (call : Option (Op × Check.Continuation)) : Result Statement := do
+  if let some (op,edge) := call then return .effect op edge
+  match line.words with
+  | ["return","ok"] => return .halt true
+  | ["return","err"] => return .halt false
+  | ["fault"] => return .fault
+  | ["jump",dest] => return .jump dest
+  | ["branch",yes,no] => return .effect .choice (.branch yes no)
+  | row =>
+    let (words,suffix) := row.span (fun s => !["->","else","?"].contains s)
+    let labels := Std.HashMap.ofList [("exit",0)]
+    let .step op .. ← Check.resolveLine p scope labels 1 0 {line with content := .text (words ++ ["->","exit","exit"])} none
+      | throw "expected primitive"
+    return .effect op (← Check.Continuation.parse suffix)
+
+def readScript (s : Source) (input : Checked) (name origin : String) : Result Script := do
+  let (d,uses) ← read s input name origin
+  let procs := input.procs.map (·.decl)
+  let p : Program := {records := input.records,procs}
+  let scope : ProcedureScope := {procs,publics := Std.HashMap.ofList (procs.map fun q => (q.name,q))}
+  let prepared ← Check.Elaboration.prepare p scope input.methods d {}
+  let d := prepared.decl
+  let operands := Check.OperandScope.ofProc (ValueInputs.bodyScope d)
+  let forms ← d.body.zipIdx.mapM fun (line,pc) => statement p operands line (prepared.callAt pc)
+  let d := {d with args := d.args.map (Slot.resolveUses p.records), locals := d.locals.map (Slot.resolveUses p.records)}
+  -- The source refusal continuation is an ordinary return, shared with
+  -- the first explicit refusal when present.
+  let (d,forms) := if forms.any (· matches .effect _ .propagate) && !forms.any (· matches .halt false) then
+      ({d with body := d.body.push {location := origin,content := ["return","err"]}},forms.push (.halt false))
+    else (d,forms)
+  let labels := Std.HashMap.ofList d.labels
+  let propagated := forms.findIdx? (· matches .halt false)
+  let calculations ← uses.toList.mapM fun u => do
+    let some start := labels[markAt true u.start]? | throw "missing start of source operator"
+    let some stop := labels[markAt false u.stop]? | throw "missing end of source operator"
+    let refusal := u.refusal.elim propagated fun label => labels[label]?
+    return (⟨u.operator,u.wrapping,← operands.word u.left,← operands.word u.right,
+      ← operands.index u.result,start,stop,refusal⟩ : WordUse)
+  let d := {d with labels := d.labels.filter fun (label,_) => !label.startsWith "(expression "}
+  return ⟨d,forms,prepared.places,scope,calculations⟩
+
+def Script.next (s : Script) (i : Nat) (ok : Bool) (edge : Check.Continuation) : Option Nat :=
+  match edge with
+  | .next => some (i+1)
+  | .propagate => if ok then some (i+1) else s.forms.findIdx? (· matches .halt false)
+  | .otherwise label => if ok then some (i+1) else s.frame.labels.lookup label
+  | .target label => s.frame.labels.lookup label
+  | .branch yes no => s.frame.labels.lookup (if ok then yes else no)
+
+def Script.fetch (s : Script) (i : Nat) : Option Instr := do
+  match ← s.forms[i]? with
+  | .halt ok => return .ret ok
+  | .fault => return .fault
+  | .jump dest => return .jump (← s.frame.labels.lookup dest)
+  | .effect op edge => return .step op (← s.next i true edge) (← s.next i false edge)
+
+def Script.raw (s : Script) : Package.Body :=
+  {decl := s.frame, code := (Array.range s.forms.size).map fun i => (s.fetch i).getD .fault
+   unwind := #[], occupied := #[], forgets := []}
+
+/-- Resolve calls and structural key operations in the source frame.
+    Semantic successors of an action follow its ordered assignments. -/
+def Script.action (s : Script) (ctx : Selection.Context) : Nat → Option Selection.Action :=
+  let raw := s.raw
+  fun i => (s.fetch i).bind (ctx.expansion ⟨s.frame.name,[]⟩ raw i)
+
+private def returns : Instr → Option Bool
+  | .ret ok => some ok
+  | _ => none
+
+private def exit_ : Statement → Option Bool
+  | .halt ok => some ok
+  | _ => none
+
+structure Schedule (s : Script) (c : Selection.Context) where
+  code : Array Instr
+  selected : ∀ i ∈ List.range s.forms.size, Selection.Implements code i (s.action c i)
+  exits : ∀ i ∈ List.range code.size, (code[i]?).bind returns = (s.forms[i]?).bind exit_
+
+def Script.schedule (s : Script) (c : Selection.Context) : Result (Schedule s c) := do
+  let action := s.action c
+  let ops ← (Array.range s.forms.size).mapM fun i =>
+    (action i).elim (throw s!"unresolved source action {i}") pure
+  let code := Selection.assemble ops
+  if same : (∀ i ∈ List.range s.forms.size, Selection.Implements code i (action i)) ∧
+      ∀ i ∈ List.range code.size, (code[i]?).bind returns = (s.forms[i]?).bind exit_ then
+    return ⟨code,same.1,same.2⟩
+  else throw "selected calls, prelude or exits differ from authored commands"
+
+theorem Schedule.action (l : Schedule s c) (bound : i < s.forms.size) :
+    ∃ ins a, s.fetch i = some ins ∧ c.expansion ⟨s.frame.name,[]⟩ s.raw i ins = some a ∧
+      Selection.Sequence l.code i a.last a.pre := by
+  have selected := l.selected i (List.mem_range.mpr bound)
+  cases h : s.action c i with
+  | none => simp [h,Selection.Implements] at selected
+  | some a =>
+    obtain ⟨ins,site,args⟩ := Option.bind_eq_some.mp h
+    exact ⟨ins,a,site,args,by simpa [h,Selection.Implements] using selected⟩
+
+theorem Schedule.call {i : Nat} (l : Schedule s c)
+    (site : s.forms[i]? = some (.effect (.call n ts args ws) edge)) :
+    ∃ inst symbol yes no, s.next i true edge = some yes ∧ s.next i false edge = some no ∧
+      Selection.choose c.source.bindings (.ofCall n ts []) = some inst ∧
+      c.linked.selectMethod (.ofCall n ts []) = .ok inst ∧ Selection.instanceOf c.named symbol = some inst ∧
+      l.code[i]? = some (.step (.call symbol [] args ws) yes no) := by
+  obtain ⟨_,_,fetch,expand,executed⟩ := l.action (Array.getElem?_eq_some_iff.mp site).1
+  obtain ⟨form,found,fetch⟩ := Option.bind_eq_some.mp fetch
+  cases Option.some.inj (site.symm.trans found)
+  obtain ⟨yes,left,more⟩ := Option.bind_eq_some.mp fetch
+  obtain ⟨no,right,last⟩ := Option.bind_eq_some.mp more
+  cases Option.some.inj last
+  simp only [Selection.Context.expansion,Selection.action,Selection.plan,Selection.instruction,Script.raw,
+    List.zip_nil_right,Option.map_eq_some'] at expand
+  obtain ⟨_,⟨sym,picked,rfl⟩,rfl⟩ := expand
+  obtain ⟨inst,chosen,matches_,_,same⟩ := Selection.target_selected picked
+  exact ⟨inst,sym,yes,no,left,right,chosen,matches_,same,executed⟩
+
+theorem Schedule.halt {i : Nat} (l : Schedule s c) (hit : l.code[i]? = some (.ret ok)) :
+    s.forms[i]? = some (.halt ok) := by
+  have eq := l.exits i (List.mem_range.mpr (Array.getElem?_eq_some_iff.mp hit).1)
+  simp only [hit,Option.bind_some,returns] at eq
+  obtain ⟨form,read,end_⟩ := Option.bind_eq_some.mp eq.symm
+  cases form <;> simp [exit_] at end_
+  simpa [end_] using read
+
+/-- The physical placement pass proposes an implementation. The ordered
+    source proof checks moves and operand reads against the earlier schedule. -/
+def Script.interpret (s : Script) (c : Selection.Context) (graph : Checked) : Result CheckedProc := do
+  let input := c.linked
+  let (d,code) := Check.PlaceOperands.lower s.products s.scope s.frame s.raw.code
+  let without := Std.HashSet.ofList (input.procs.filterMap fun q =>
+    if q.decl.linkageOrigin.isNone && q.decl.withoutRefusal q.code then some q.decl.name else none)
+  let (d,code) := Check.LoanLiveness.elaborate s.scope.publics without d code
+  let raw := {s.raw with decl := d,code}
+  let inst := ProcInstance.mk d.name []
+  let d := c.frame inst d.name raw none
+  unless d.locals.all (fun slot => decide (Selection.Stored c.pool slot)) do throw "missing source byte literal"
+  let ops ← code.zipIdx.mapM fun (ins,pc) =>
+    (c.expansion inst raw pc ins).elim (throw "unknown concrete worker") pure
+  return CheckedProc.ofCode d (Selection.assemble ops) (calls := SSA.signatures (graph.procs.map (·.decl)))
+
+end Vive.Compiler.Correspondence.Frame

@@ -132,7 +132,7 @@ private def selectValue (s : Site) (op dst x y a b : String) : Compile Unit := d
     choose s (fun yes no => emit s [op,x,y,"->",yes,no]) (assignWord s (some dst) a) (assignWord s (some dst) b)
   else emit s ["select." ++ op,dst,x,y,a,b]
 
-private def arithmetic (t : Token) (x y : String) (dest : Option String := none) : Compile String := do
+private def emitArithmetic (t : Token) (x y : String) (dest : Option String := none) : Compile String := do
   let s := t.toSite
   if let some ty ← floatType? x then
     let operation ← match t.text with
@@ -194,6 +194,17 @@ private def arithmetic (t : Token) (x y : String) (dest : Option String := none)
   | "^" => emit s ["xor",out,x,y]
   | "|" => emit s ["or",out,x,y]
   | _ => problem t "unknown word operator"
+  return out
+
+private def arithmetic (t : Token) (x y : String) (dest : Option String := none) : Compile String := do
+  if (← get).calculations.isNone then return ← emitArithmetic t x y dest
+  let first := (← get).lines.size
+  let wrap := (← get).logical.any (·.arithmetic == .wrapping)
+  let out ← emitArithmetic t x y dest
+  if (comparison? t.text).isNone && (← placeType out) == some "word" then
+    modify fun st =>
+      let use : Calculation := ⟨t.text,wrap,x,y,out,first,st.lines.size,st.refusal?⟩
+      {st with calculations := st.calculations.map (·.push use)}
   return out
 
 private def viewRoot (t : Token) : Compile (String × String) := do
