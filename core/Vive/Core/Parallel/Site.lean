@@ -46,7 +46,9 @@ def site (q : CheckedProc) (pc : Nat) : Result Site := do
   let s : Site ← if h : (xs ++ ys).Nodup then
     pure ⟨pc, ⟨left, xs, ls⟩, ⟨right, ys, ts⟩, leftPC, ry, rn, both, leftOnly, rightOnly, neither, unstarted, h⟩
     else throw "parallel workers require disjoint actual slots"
-  if [both,leftOnly,rightOnly,neither,unstarted].any s.inside then throw "parallel exit reenters a private worker call"
+  if [both,leftOnly,rightOnly,neither].any s.inside ||
+      (s.inside unstarted && !(q.decl.body[pc]!.totalFork && unstarted == leftPC)) then
+    throw "parallel exit reenters a private worker call"
   for (ins, i) in q.code.toList.zipIdx do
     if i != pc && i != leftPC && (ins.mapEdges () (fun _ _ => ())).any (fun edge => s.inside edge.1) then
       throw "parallel worker call has an outside predecessor"

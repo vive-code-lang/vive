@@ -1,4 +1,5 @@
 import Vive.Compiler.Scheduler
+import Vive.Core.Reference.Machine
 import Vive.Standard
 
 /-! Run `lake env lean examples/check-service.lean` to compare the current
@@ -34,6 +35,18 @@ private def retry := include_str "service-retry.vive"
 #guard ! (Compiler.fromSource retry).isOk
 #guard (Compiler.fromSource (retry.replace "transaction.submit -> finish_applied abandon_attempt"
   "transaction.reconcile -> finish_applied abandon_attempt")).isOk
+
+-- A total fork still runs both workers when a conditional launch
+-- would be refused. The serial interpreter executes the lowered edges.
+private def handoff : Frontend.Result Unit := do
+  let p ← Compiler.fromSource (include_str "handoff.vive")
+  let q ← p.procedure "main"
+  let (.returned true slots,m) ← Core.Reference.Machine.exec p {admitParallel := false} 64
+    (Core.Reference.Machine.frame q #[none,none]) [] {} | throw "total fork skipped the workers"
+  unless slots.all Option.isNone && m.released == #[0,1] && m.held == 0 do
+    throw "total fork lost a worker's allocation"
+
+#eval IO.ofExcept handoff
 
 -- A module can call a word-only helper while retaining its FIFO, publication
 -- and transaction. Neither file can use the other's builtin imports.

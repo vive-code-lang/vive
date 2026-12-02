@@ -98,11 +98,6 @@ private def refine (q : CheckedProc) (possible : Nat → Bool) (freshEntry : Boo
         if y != yes || n != no then
           code := code.set! at_ (.step op y n)
           changed := true
-      -- A total fork has no source-level dispatch refusal. Its synthetic
-      -- failure label must not retain an otherwise unreachable continuation.
-      if q.decl.body[pc]!.totalFork && site.unstarted != target false false then
-        code := code.set! pc (.step .joinStart site.leftPC (target false false))
-        changed := true
     | _ => pure ()
   if changed then return some (← prune (q.withCode code)) else return none
 

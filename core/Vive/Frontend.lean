@@ -232,7 +232,10 @@ private def appendParallel (resolve : Resolve) (p : Proc) (ln : Line) (words : L
   let start := p.body.size
   let hidden := fun (suffix : String) => s!"parallel {start} {suffix}"
   let labels := [(hidden "left", start+1), (hidden "left yes", start+2), (hidden "left no", start+3)]
-  let calls := [["parallel dispatch", "->", hidden "left", unstarted],
+  -- An unconditional fork has no unstarted edge. In the serial
+  -- Reference graph both gate results must therefore run the workers.
+  let fallback := if ln.totalFork then hidden "left" else unstarted
+  let calls := [["parallel dispatch", "->", hidden "left", fallback],
     ["call"] ++ left ++ ["->", hidden "left yes", hidden "left no"],
     ["call"] ++ right ++ ["->", both, leftOnly], ["call"] ++ right ++ ["->", rightOnly, neither]]
   let lines ← calls.mapM fun ws => do
