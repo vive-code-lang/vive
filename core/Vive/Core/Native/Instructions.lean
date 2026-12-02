@@ -460,7 +460,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       | .slots _ | .ref (.slots _) => pure ((← slotFn i "has") ++ "(&" ++ store ++ ", " ++ a idx ++ ")")
       | _ => throw "expected element storage"
     let cell := e.layout.typedCell (← elemType e i) store (a idx) true
-    return guarded (e.storageTest pc op test) (r dst ++ " = &" ++ cell ++ ";")
+    return guarded test (r dst ++ " = &" ++ cell ++ ";")
   | .compactOpen dst src start =>
     return guarded (a start ++ " <= " ++ r src ++ ".len")
       (r dst ++ " = (vv_compact){.storage = " ++ r src ++ ", .kept = " ++ a start ++

@@ -20,11 +20,9 @@ def Emitter.storageSite? (e : Emitter) (pc : Nat) (op : Op) : Option Loops.Stora
     match e.proc.code[pc]?,op with
     | some (.step (.load _ v i) ..),.load _ a j =>
       site.metadata == pc && v == a && decide (i = j)
-    | some (.step (.borrowCell _ v i) ..),.borrowCell _ a j =>
-      site.cell == pc && site.liveLinks && v == a && decide (i = j)
     | _,_ => false
 
 def Emitter.storageTest (e : Emitter) (pc : Nat) (op : Op) (ordinary : String) : String :=
-  (e.storageSite? pc op).elim ordinary fun s => s!"({fitted s} || ({ordinary}))"
+  (e.storageSite? pc op).elim ordinary fun s => s!"(({ordinary}) || {fitted s})"
 
 end Vive.Core.Native

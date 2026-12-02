@@ -35,7 +35,7 @@ def main : IO Unit := do
   let root := "constant_churn"
   let graph ← IO.ofExcept <| lowerKeys (← Vive.Compiler.load "bench/hash-bound/churn.vive") root
   let (probe,site) ← lookup graph root
-  check site.liveLinks "private policy table lost its issued link proof"
+  check (site.linkedIndex && site.publications.get == .recognized) "private policy table lost its linked index"
   -- Replay the same proposal after changing the actual masked address
   -- or the refusal edge which guarded the decremented link.
   let escaped := probe.withCode (probe.code.map fun
@@ -48,8 +48,8 @@ def main : IO Unit := do
   check (Storage.Cursor.checked zero site.toProbe false && !Storage.Cursor.checked zero site.toProbe true)
     "a masked directory read must not authorize a borrow after a zero link"
   let (_,openSite) ← lookup graph probe.decl.name
-  check (!openSite.liveLinks) "an external table inherited an internal constructor proof"
+  check (openSite.publications.get != .recognized) "an external table inherited an internal constructor"
   for inserting in [true,false] do
     let (_,broken) ← lookup (← corrupt graph site.schema inserting) root
-    check (!broken.liveLinks) "a corrupted directory update retained the occupied-cell proof"
+    check (broken.publications.get != .recognized) "a corrupted directory update was recognized as a paired link update"
   IO.println "Closed policy table, external table and two corrupted mutation paths distinguished"

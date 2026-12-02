@@ -197,8 +197,8 @@ private def arithmeticJSON (v : View) : JsonOutput.Value :=
 
 private def storageFacts (w : Optimizer.Procedure) : JsonOutput.Value :=
   encode (w.loops.storage.sites.map fun s =>
-    object [("metadataInBounds",encode s.metadata), ("missingLivenessReason",encode s.missingLivenessReason?),
-      ("occupiedCell",encode (if s.liveLinks then some s.cell else none)),
+    object [("metadataInBounds",encode s.metadata), ("missingLivenessReason",encode s.cellReason),
+      ("checkedCell",encode s.cell), ("nonzeroLink",encode s.linkedIndex),
       ("guard", object [("root",encode s.root), ("maskField",encode s.schema.mask),
         ("metadataField",encode s.schema.words), ("cellsField",encode s.schema.cells),
         ("condition",encode "mask < metadataExtent && cellCapacity <= metadataExtent - mask - 1")])])
@@ -282,10 +282,9 @@ def runChecked (program : Checked) (r : Request) (options : Optimizer.Options :=
           write ("  proved from entry windows at " ++ String.intercalate ", " (sites.map fun pc => s!"^{pc}"))
         for assessment in v.worker.loops.affineAssessments.get do write (Report.affineText assessment)
         for s in v.worker.loops.storage.sites do
-          let occupied := if s.liveLinks then s!" and ^{s.cell} (occupied cell)" else ""
           write s!"  storage guard on place {s.root}: mask < metadata extent and capacity <= extent - mask - 1"
-          write s!"    proves ^{s.metadata} (metadata extent){occupied}"
-          if let some reason := s.missingLivenessReason? then write s!"    cell check retained: {reason}"
+          write s!"    proves ^{s.metadata} (metadata extent)"
+          write s!"    retains the cell check at ^{s.cell} because {s.cellReason}"
     return 0
 
 def run (path : String) (r : Request) : IO UInt32 := do

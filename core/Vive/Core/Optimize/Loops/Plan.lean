@@ -244,7 +244,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
                         addedInstructions := 2 * work.units + 4}
     offers := offers.push ⟨c.region.header,.channels c,c.region.members,cost,i⟩
   let storagePlan := if !info.regions.isEmpty && p.code.any (fun i => i matches .step (.borrowCell ..) ..)
-    then Storage.select storage.get p effects else {}
+    then Storage.select storage p effects else {}
   return {
     info, facts, entryBounds, wordTests, storage := storagePlan, offers, peeled := recipes.peeled
     sourceInstructions := if offers.isEmpty then p.code.size else Work.procedure p

@@ -101,7 +101,7 @@ def publications (g : Program) (s : Schema) : List (String × Nat × Bool) := Id
   return results
 
 inductive Issuance where
-  | proved
+  | recognized
   | openRepresentation
   | input (procedure slot : String)
   | opaque (procedure : String)
@@ -110,12 +110,12 @@ inductive Issuance where
   deriving BEq, Repr, Inhabited
 
 def Issuance.reason? : Issuance → Option String
-  | .proved => none
+  | .recognized => none
   | .openRepresentation => some "the record representation is externally supplied"
   | .input proc slot => some s!"{proc} accepts the collection through input {slot}"
   | .opaque proc => some s!"{proc} can expose storage outside the checked mutation history"
   | .missingPublisher => some "the checked closure contains no collection constructor"
-  | .mutation proc pc => some s!"{proc} packs the collection at PC {pc} without a closed link proof"
+  | .mutation proc pc => some s!"{proc} packs the collection at PC {pc} without a recognized link update"
 
 def assess (graph : Checked) (g : Program) (root : String) (s : Schema) : Issuance := Id.run do
   let some entry := g[root]? | return .openRepresentation
@@ -130,6 +130,6 @@ def assess (graph : Checked) (g : Program) (root : String) (s : Schema) : Issuan
   let witnesses := publications g s
   if witnesses.isEmpty then return .missingPublisher
   if let some (proc,pc,_) := witnesses.find? (!·.2.2) then return .mutation proc pc
-  return .proved
+  return .recognized
 
 end Vive.Core.Loops.Storage

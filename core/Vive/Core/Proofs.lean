@@ -81,6 +81,7 @@ import Vive.Core.Native.Transfers.Check
 import Vive.Core.Native.GuardedBounds
 import Vive.Core.Native.ScheduledBounds
 import Vive.Core.Native.CallBoundsProof
+import Vive.Core.Native.StorageBounds
 import Vive.Core.DestinationProof
 import Vive.Core.Destination.Steps
 import Vive.Core.Typing
