@@ -80,9 +80,10 @@ fn write<T>(out:ref<destinations<T>>, index:word, take item:T) ! item
 Start with `slots.prepare pool capacity ?`, then borrow `out = &pool`. A bad
 index, an outstanding claim or a filled slot refuses a new claim. Distinct
 workers can use separate views of the same arena if the payload is mobile.
-A claim uses one atomic compare-exchange on the membership byte. Settlement
-stores the new membership after the payload moves. No worker reads a
-resident or updates a shared count.
+A claim sets one atomic membership byte. Reserved and filled slots both
+refuse another claim. Filling writes only the payload. Cancellation clears
+the byte. No worker reads a resident or updates a shared count. After join
+the [same byte identifies filled cells](../Vive/Core/Destination/History.lean).
 
 Once the last loan ends, `slots.finish results pool` consumes the arena,
 counts its filled slots and returns ordinary `slots<T>` with the original

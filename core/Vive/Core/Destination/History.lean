@@ -157,6 +157,29 @@ theorem Covers.publications (inv : Covers cells t)
 def occupied (x : Cell α) : Bool :=
   match x with | .filled _ => true | _ => false
 
+/-- Readers first enter when all tickets have settled. Until then the
+    membership byte only answers whether a claim could succeed. -/
+def unavailable : Cell α → Bool
+  | .vacant => false
+  | _ => true
+
+theorem Covers.fill_unchanged (inv : Covers cells t) (ticket : t w = some i) (x : α) (k : Nat) :
+    ((Destination.settle cells i (some x))[k]?).map unavailable = (cells[k]?).map unavailable := by
+  by_cases h : i = k
+  · subst k
+    have hit := inv.held ticket
+    have bound := (Array.getElem?_eq_some_iff.mp hit).1
+    simp [Destination.settle,hit,bound,unavailable]
+  · rw [settle_other h]
+
+theorem Covers.after_join (inv : Covers cells t) (joined : ∀ w, t w = none)
+    (hit : cells[i]? = some x) : unavailable x = occupied x := by
+  cases x
+  · rfl
+  · obtain ⟨w,held⟩ := inv.claimed hit
+    simp [joined] at held
+  · rfl
+
 theorem Covers.count (inv : Covers cells t)
     (change : Change cells (t w) next after publication) :
     next.countP occupied = cells.countP occupied + publication.toList.length := by

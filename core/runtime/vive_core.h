@@ -794,19 +794,20 @@ static inline bool vv_slots_init(vv_slots *out, uint64_t count, size_t elem_size
 }
 
 /* A destination arena uses byte membership until the last borrower joins.
-   A successful claim owns the payload exclusively. No reader can inspect
-   residents or the count while the arena is open. */
+   Reservation and publication both exclude further claims. Worker return
+   and join order the payload writes before the first possible reader.
+   Only cancellation needs to change the byte again. */
 static inline bool vv_destination_claim(const vv_slots *arena, uint64_t index, size_t *ticket) {
     unsigned char vacant = 0;
     if (index >= arena->cap ||
-        !__atomic_compare_exchange_n(&arena->used[index], &vacant, 2, false,
+        !__atomic_compare_exchange_n(&arena->used[index], &vacant, 1, false,
                                      __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) return false;
     *ticket = (size_t)index;
     return true;
 }
 
-static inline void vv_destination_settle(const vv_slots *arena, size_t ticket, bool filled) {
-    __atomic_store_n(&arena->used[ticket], (unsigned char)filled, __ATOMIC_RELEASE);
+static inline void vv_destination_cancel(const vv_slots *arena, size_t ticket) {
+    __atomic_store_n(&arena->used[ticket], 0, __ATOMIC_RELEASE);
 }
 
 static inline vv_slots vv_destinations_finish(vv_slots arena) {

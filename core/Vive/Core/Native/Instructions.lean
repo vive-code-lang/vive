@@ -544,9 +544,9 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .destination (.fill view ticket item) =>
     let elem ← elemType e view
     let dst := e.layout.typedCell elem (← e.contents view) (r ticket)
-    return success (e.layout.transfer elem dst (r item) ++ s!" vv_destination_settle({r view}, {r ticket}, true);")
+    return success (e.layout.transfer elem dst (r item))
   | .destination (.cancel view ticket) =>
-    return success s!"vv_destination_settle({r view}, {r ticket}, false);"
+    return success s!"vv_destination_cancel({r view}, {r ticket});"
   | .destination (.finish dst pool) =>
     return success s!"{r dst} = vv_destinations_finish({r pool});"
   | .sinit i n =>
