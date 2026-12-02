@@ -69,10 +69,10 @@ def prepare (ctx : Context) (choose : Instr → Nat → Option Site)
   let facts ← uses.mapM (reduce ctx q.decl.name)
   return ⟨facts.flatten,callbackCalls ctx q ++ sites.filterMap (Site.call q)⟩
 
-private def hasWorkers (p : Checked) := p.procs.any fun q => Parallel.hasGate q || q.decl.foreignMode == .transport
+private def hasWorkers (p : Checked) := p.procs.any fun q => Parallel.hasGate q || q.decl.foreignMode == .transport || q.decl.body.any (·.isolatedCall)
 
 private def workerRestrictions (p : Checked) (instances : List ProcInstance) (seeds : List Fact) : Result (Option CallRestrictions) :=
-  if hasWorkers p || seeds.any (fun f => f.use.goal matches .workerSafe _) then some <$> p.callRestrictions instances true else pure none
+  if hasWorkers p || seeds.any (fun f => f.use.goal matches .workerSafe _ | .isolated _) then some <$> p.callRestrictions instances true else pure none
 
 def infer (p : Checked) (instances : List ProcInstance) (seeds : List Fact := []) : Result Table :=
   if p.records.any (fun r => r.isResource || r.isHostOwned) ||

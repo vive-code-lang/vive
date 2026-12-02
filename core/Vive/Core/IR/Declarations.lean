@@ -318,6 +318,7 @@ structure Line where
   resolvedCall : Option (List Ty) := none
   literalTable : Option WordTable := none
   grantCut : Option IR.GrantCut := none
+  isolatedCall : Bool := false
   totalFork : Bool := false
   tailCall : Bool := false
   deriving Repr, Inhabited
@@ -469,6 +470,7 @@ structure LinkedWorker where
   fp : Bool
   parallel : Bool
   workerSafe : Bool
+  isolated : Bool
   grants : List String
   deriving Repr, Inhabited
 

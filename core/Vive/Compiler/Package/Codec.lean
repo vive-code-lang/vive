@@ -122,6 +122,7 @@ instance : ToJson Core.Line where
     ("resolvedCall",toJson x.resolvedCall),
     ("literalTable",toJson x.literalTable),
     ("grantCut",toJson x.grantCut),
+    ("isolatedCall",toJson x.isolatedCall),
     ("totalFork",toJson x.totalFork),
     ("tailCall",toJson x.tailCall)]
 
@@ -133,6 +134,7 @@ instance : FromJson Core.Line where
       resolvedCall := ← j.getObjValAs? _ "resolvedCall",
       literalTable := ← j.getObjValAs? _ "literalTable",
       grantCut := ← j.getObjValAs? _ "grantCut",
+      isolatedCall := ← j.getObjValAs? _ "isolatedCall",
       totalFork := ← j.getObjValAs? _ "totalFork",
       tailCall := ← j.getObjValAs? _ "tailCall"}
 deriving instance ToJson, FromJson for Core.TableSpec

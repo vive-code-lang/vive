@@ -16,6 +16,10 @@ def requirements (p : Checked) (q : CheckedProc)
     for a in q.decl.args do
       if let .buf t := a.ty then
         uses := ⟨.property .mobile t, q.decl.location, .direct "transported element", none⟩ :: uses
+  for line in q.decl.body, pc in [:q.code.size] do
+    if line.isolatedCall then
+      if let .step (.call n types ..) .. := q.code[pc]! then
+        uses := ⟨.isolated ⟨n,types⟩, line.location, .direct "isolated call", none⟩ :: uses
   for pc in Parallel.gates q do
     let location := q.decl.body[pc]!.location
     let s ← (Parallel.site q pc).mapError fun e => s!"{location}: {e}"

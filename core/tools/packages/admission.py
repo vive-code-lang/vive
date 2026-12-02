@@ -44,7 +44,7 @@ def contracts(image):
         obligations = [[u["goal"], u.get("selectedBody")] for u in m["requirements"]]
         kind = "impl/" if s["isPrivate"] else "proc/"
         index[kind + s["name"]] = [s, m["withoutRefusal"], m["mayFault"], m["workerSafe"],
-                                     m["abi"]["readOnly"], obligations]
+                                     m["abi"]["readOnly"], obligations, m["abi"]["isolated"]]
     for r in image["records"]:
         index["type/" + r["name"]] = r
     index["vocabulary"] = vocabulary + image["slices"]

@@ -8,7 +8,7 @@ def name (word : String) := (word.splitOn "<").head!
 
 /-- Positions in an instruction after its optional source label is removed. -/
 def indices : List String → List Nat
-  | "call" :: _ | "tail" :: _ | "ranges.call" :: _ | "split.call" :: _ | "edit.call" :: _ => [1]
+  | "call" :: _ | "call.isolated" :: _ | "tail" :: _ | "ranges.call" :: _ | "split.call" :: _ | "edit.call" :: _ => [1]
   | "fork" :: _ | "bind" :: _ => [1,2]
   | "match" :: "call" :: _ => [2]
   | body@("parallel" :: _) => 1 :: (body.zipIdx.filterMap fun (t,i) => if t == "|" then some (i+1) else none)

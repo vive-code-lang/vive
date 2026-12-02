@@ -130,9 +130,10 @@ private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
 
 private def singleOperation (worker := false) : Compile (Site × List String) := do
   let start ← peek
+  let isolated ← if !worker && (← peekAt 1).text != "(" then accept "isolated" else pure false
   let explicit ← accept "invoke"
   let op ← callTarget (← wordsUntil ["("])
-  let invoke := worker || explicit || ((← get).logical.isSome && (← hasCall (Source.Targets.name op)))
+  let invoke := worker || isolated || explicit || ((← get).logical.isSome && (← hasCall (Source.Targets.name op)))
   let args ← arguments
   if !invoke && (← get).logical.isSome then
     for dst in args.take (wordResults op) do
@@ -179,7 +180,7 @@ private def singleOperation (worker := false) : Compile (Site × List String) :=
         pure (record :: names)
       else pure args
     else pure args
-  let words ← if invoke then pure ("call" :: op :: raw)
+  let words ← if invoke then pure ((if isolated then "call.isolated" else "call") :: op :: raw)
     else if (← get).logical.any (!·.qualifier.isEmpty) then Source.Targets.mapM (op :: raw) callTarget
     else pure (op :: raw)
   let targets := Source.Targets.indices words

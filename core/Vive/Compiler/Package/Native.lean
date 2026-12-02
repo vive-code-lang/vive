@@ -138,7 +138,8 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
   let faulty ← g.faultingProcs
   let env := environment g
   let grants ← originGrants g
-  let unsafeWorkers ← g.callRestrictions [] true
+  let unsafeWorkers := Std.HashSet.ofList (← g.callRestrictions [] true).names
+  let interacting := Std.HashSet.ofList (← g.callRestrictions [] true true).names
   -- A closed executable starts with empty banks. No separate object can
   -- introduce a saved value unless its ABI already advertises bank access.
   -- Open workers must accept saves and allocation identities from callers.
@@ -147,7 +148,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
     q.code.any (· matches .step (.bank (.save ..)) .. | .step (.bank (.restore ..)) ..)
   let abi := fun n =>
     let flags := env.getD n 0
-    (⟨n, input.getD n [], scalarPermissions g byName[n]!, faulty.contains n, !freshBanks && flags.testBit 0, flags.testBit 1, flags.testBit 2, !unsafeWorkers.names.contains n, grants.getD n []⟩ : LinkedWorker)
+    (⟨n, input.getD n [], scalarPermissions g byName[n]!, faulty.contains n, !freshBanks && flags.testBit 0, flags.testBit 1, flags.testBit 2, !unsafeWorkers.contains n, !interacting.contains n, grants.getD n []⟩ : LinkedWorker)
   let residents := Std.HashMap.ofList g.residentEdits
   let dependencies := fun (q : CheckedProc) => calls q ++ (residents[q.decl.name]?).toList.map (·.target)
   let exportRoot := fun (entry : Export) => change <| (named.lookup ⟨entry.name,[]⟩).getD entry.name

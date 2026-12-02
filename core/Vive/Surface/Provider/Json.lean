@@ -137,12 +137,13 @@ private def requirement (j : Json) : Except String Core.Requirements.Use := do
       unless validName name do throw "invalid checked Core requirement origin"
       pure (.call name)
     else pure (.direct description)
-  if kind == "selectedCall" || kind == "workerSafe" then
+  if kind == "selectedCall" || kind == "workerSafe" || kind == "isolated" then
     requirementFields j ["kind","procedure","types"]
     let name : String <- field j "procedure"
     unless validName name do throw "invalid checked Core requirement procedure"
     let types <- requirementTypes j
     let application : Core.Requirements.Application := .mk name types
+    if kind == "isolated" then return .mk (.isolated application) location origin none
     if kind == "workerSafe" then return .mk (.workerSafe application) location origin none
     -- The wire intentionally hides this selected body's private goal. Keep
     -- its reported call opaque; it must never become a property discharge.

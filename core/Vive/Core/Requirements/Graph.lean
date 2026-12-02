@@ -32,6 +32,7 @@ def Use.insertReported (row : List Use) (u : Use) : List Use :=
 def Use.rename (u : Use) (name : String → String) : Use := {u with
   goal := match u.goal with
     | .binding n ts => .binding (name n) ts
+    | .isolated a => .isolated {a with name := name a.name}
     | .workerSafe a => .workerSafe {a with name := name a.name}
     | .disposeOnFault a t => .disposeOnFault {a with name := name a.name} t
     | other => other
@@ -62,12 +63,13 @@ structure Graph where
 structure Context where
   program : Checked
   faults : CallRestrictions
+  isolation : Thunk (Result CallRestrictions)
   workers : Option CallRestrictions
   procs : Std.HashMap String CheckedProc
   objects? : Option (List Ty → Result (List Ty))
 
 def Context.ofProgram (p : Checked) (faults : CallRestrictions) (workers : Option CallRestrictions) : Context :=
-  ⟨p, faults, workers, p.proceduresByName, ObjectShape.instances? p.records⟩
+  ⟨p, faults, Thunk.mk (fun _ => p.callRestrictions (faults.instances.map Prod.fst) true true), workers, p.proceduresByName, ObjectShape.instances? p.records⟩
 
 def Context.isConcrete (ctx : Context) (name : String) : Bool :=
   ctx.procs[name]?.any (·.decl.params.isEmpty)
@@ -81,6 +83,19 @@ def reduce (ctx : Context) (procedure : String) (use : Use) : Result (List Fact)
     return ps.map fun n => fact (.property kind (.var n))
   match use.goal with
   | .property kind ty => properties kind ty
+  | .isolated app =>
+    let effects ← ctx.isolation.get
+    match effects.callEffect app.name app.types with
+    | .safe =>
+      if !ctx.isConcrete procedure && !app.types.isEmpty then return [fact use.goal]
+      let records := Std.HashMap.ofList (program.records.map fun r => (r.name,r))
+      if ← externalStorage records app.types then
+        throw s!"{use.location}: isolated call '{app.name}' uses host storage"
+      return []
+    | .conditional =>
+      if ctx.isConcrete procedure then throw s!"{use.location}: cannot establish isolation for '{app.name}'"
+      return [fact use.goal]
+    | .canFault => throw s!"{use.location}: isolated call '{app.name}' can fault, communicate or use a native provider"
   | .workerSafe app =>
     match ctx.workers.elim FaultEffect.canFault (·.callEffect app.name app.types) with
     | .safe => return []

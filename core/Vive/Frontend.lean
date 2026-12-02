@@ -247,6 +247,8 @@ private def appendStatement (resolve : Resolve) (records : List Record) (p : Pro
   | "match" :: value :: arms => Syntax.Variants.matchValue records p ln value arms
   | "return" :: result :: arm :: fields =>
     return {p with body := (p.body.push {ln with content := ["inject",result,arm] ++ fields}).push {ln with content := ["return","ok"]}}
+  | "call.isolated" :: name :: rest =>
+    appendInstruction resolve p {ln with content := "call" :: name :: rest, isolatedCall := true}
   | "parallel" :: rest => appendParallel resolve p ln rest
   | "fork" :: left :: right :: "with" :: rest => do
     let (actuals, exits) ← Vive.Source.splitClause "->" rest
