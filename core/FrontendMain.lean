@@ -2,6 +2,7 @@ import Vive.Compiler.Reference
 import Vive.Compiler.Opt.Command
 import Vive.Compiler.Coverage
 import Vive.Core.SSA.Print
+import Vive.Core.HostOwned
 
 open Vive
 
@@ -20,13 +21,17 @@ def main (args : List String) : IO UInt32 := do
     let root :: options := flags | IO.eprintln usage; return 2
     let some r := Compiler.LoopReport.parse {root} options | IO.eprintln usage; return 2
     return ← Compiler.LoopReport.run path r
+  let (flags,metadata) := match cmd,flags.reverse with
+    | "coverage", file :: "--host-types" :: rest => (rest.reverse,some file)
+    | _,_ => (flags,none)
   unless cmd == "run" || (cmd == "ssa" && flags.length == 1) || ((cmd == "check" || cmd == "check-exe") && flags.isEmpty) ||
       (cmd == "coverage" && (flags.length ≤ 1 || flags matches [_, "--waits"])) ||
       (cmd == "inspect" && flags.length ≥ 2 && (Compiler.Inspect.trials? (flags.drop 2)).isSome) do
     IO.eprintln usage; return 2
   try
     let files ← Source.load path
-    let program ← IO.ofExcept (Compiler.fromFiles files)
+    let grants ← metadata.mapM fun path => IO.FS.readFile path
+    let program ← IO.ofExcept (Compiler.fromFiles files (grants.elim pure Core.HostOwned.bindMetadata))
     let result : Frontend.Result String := do
       match cmd with
       | "check" => pure s!"checked {program.procs.length} procedures"

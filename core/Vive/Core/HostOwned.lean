@@ -26,6 +26,18 @@ def bind (p : Program) (grants : List Grant) : Result Program := do
     records := records.map fun r => if r.name == grant.declaration then { r with hostBinding := some b } else r
   return { p with records }
 
+def bindMetadata (source : String) (p : Program) : Result Program := do
+  let mut result : Array Grant := #[]
+  for line in source.splitOn "\n" do
+    let words := (line.split Char.isWhitespace).filter (· != "")
+    if words.isEmpty then continue
+    let [name, origin, rustType, size, alignment, dropSymbol] := words
+      | throw "host metadata requires NAME ORIGIN RUST_TYPE SIZE ALIGNMENT DROP_SYMBOL"
+    let some size := size.toNat? | throw "invalid Rust size"
+    let some alignment := alignment.toNat? | throw "invalid Rust alignment"
+    result := result.push ⟨name, origin, ⟨rustType, size, alignment, dropSymbol⟩⟩
+  bind p result.toList
+
 /-- Entry rejection has not run a worker and retains all incoming owners. -/
 inductive EntryStatus where
   | noTransfer | workerErr | workerOk

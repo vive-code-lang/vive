@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import subprocess
+import tempfile
 
 CORE = Path(__file__).resolve().parents[3]
 VIVE = CORE / ".lake/build/bin/vive"
@@ -103,6 +104,20 @@ def check():
     assert gap["procedure"] == "read" and gap["pc"] is None
     leaf, = window["nativeTrust"]["leaves"]
     assert leaf["symbol"] == "ff_read_bytes" and not window["nativeTrust"]["proved"]
+    # An executable destructor belongs to the module that declared the owner.
+    file = CORE / "bench/buffer-shrink/host.vive"
+    unbound, = query("coverage", file, "push")["exports"]
+    assert unbound["proofs"]["nativeTransfers"]["status"] == "unsupported"
+    with tempfile.TemporaryDirectory() as tmp:
+        grant = Path(tmp) / "host.meta"
+        args = ("coverage", file, "push", "--host-types", grant)
+        grant.write_text(f"HostValue {file} shrink_provider::Value 64 64 vive_drop_shrink_value")
+        item, = query(*args)["exports"]
+        assert item["proofs"]["nativeBounds"]["status"] == item["proofs"]["nativeTransfers"]["status"] == "proved"
+        assert item["nativeTrust"]["hostTypes"][0]["destructor"] == "vive_drop_shrink_value"
+        grant.write_text(f"HostValue {grant} shrink_provider::Value 64 64 vive_drop_shrink_value")
+        bad = subprocess.run([VIVE, *args], cwd=CORE, capture_output=True, text=True)
+        assert bad.returncode == 1 and "declaring module" in bad.stderr, bad
     print("Deque call trials, loan origins, transaction state, per-entry proofs and foreign trust passed")
 
 

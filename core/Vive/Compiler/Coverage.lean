@@ -14,7 +14,7 @@ namespace Vive.Compiler.Coverage
 open Core
 open JsonOutput (Value encode object)
 
-def usage := "vive coverage FILE [PROCEDURE [--waits] | --typing | --entries]"
+def usage := "vive coverage FILE [PROCEDURE [--waits] | --typing | --entries] [--host-types METADATA]"
 
 open ProofReport
 
@@ -39,7 +39,7 @@ private def typing (graph : Checked) (root : String) (proof : TypeProof graph ro
   | .error e => unsupported graph e.procedure e.pc e.reason
   | .ok _ => proved
     ["Vive.Core.Typing.check_iff","Vive.Core.Typing.certify_iff",
-     "Vive.Core.Typing.reconstruct_iff","Vive.Core.Typing.certified_masks","Vive.Core.Typing.Masks.admitted_order",
+     "Vive.Core.Typing.reconstruct_iff","Vive.Core.Typing.selected_exit","Vive.Core.Typing.certified_masks","Vive.Core.Typing.Masks.admitted_order",
      "Vive.Core.Typing.Reconstruction.agrees_iff","Vive.Core.CallFrame.checks_iff","Vive.Core.CallFrame.discovered","Vive.Core.CallFrame.infer_iff",
      "Vive.Core.Typing.certified_sites","Vive.Core.Typing.certified_minimal","Vive.Core.Typing.certified_grants",
      "Vive.Core.Typing.Flow.solution_iff","Vive.Core.Typing.certified_procedure",
