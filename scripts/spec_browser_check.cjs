@@ -6,7 +6,8 @@ const {execFileSync} = require('node:child_process');
 const {pathToFileURL} = require('node:url');
 const {launchBrowser, origin} = require('./browser.cjs');
 const root = path.resolve(__dirname, '..');
-const screenshots = path.join(root, 'docs/vive/results/screenshots');
+const results = process.env.VIVE_SPEC_RESULTS || path.join(root, 'docs/spec/results');
+const screenshots = path.join(process.env.VIVE_SPEC_RESULTS || path.join(root, 'docs/vive/results'), 'screenshots');
 fs.mkdirSync(screenshots, {recursive:true});
 const routes = ['/surface/spec/SPEC.html', '/core/spec/SPEC.html'];
 
@@ -92,8 +93,8 @@ const routes = ['/surface/spec/SPEC.html', '/core/spec/SPEC.html'];
       reviewed_core_revision:JSON.parse(fs.readFileSync(path.join(root,'docs/spec/compatibility.json'),'utf8')).core_reviewed_commit,
       checks:['Real CDP DOM/CSS/Page/Network inspection and nonblank screenshot preflight','Both specs in both themes at four viewport widths','Local fonts/assets, static diagrams and no duplicate IDs','Chapter/body search, keyboard shortcut, theme control and cross-layer rule navigation','Clipboard copy and explicit GIF play/pause','Reduced motion, print, no-JavaScript reading and file URLs'],
       limitation:'Selected browser/geometry checks, not a complete accessibility audit. Other engines recorded separately.'};
-    fs.mkdirSync(path.join(root,'docs/spec/results'),{recursive:true});
-    fs.writeFileSync(path.join(root,'docs/spec/results/browser.json'),JSON.stringify(report,null,2)+'\n');
+    fs.mkdirSync(results,{recursive:true});
+    fs.writeFileSync(path.join(results,'browser.json'),JSON.stringify(report,null,2)+'\n');
     console.log(`Chromium CDP: ${matrix.length} spec theme/viewport cases plus reader, motion, offline and keyboard flows passed.`);
   } finally {await browser.close();}
 })().catch(error=>{console.error(error.stack);process.exit(1);});

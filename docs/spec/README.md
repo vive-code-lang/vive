@@ -31,9 +31,10 @@ If source, text and tests disagree, record a defect and resolve the intended beh
 
 ## Normal commands
 
-From the repository root:
+Set `VIVE_SPEC_RESULTS` to keep the fixture and browser reports and screenshots outside Git. Run these commands from the repository root.
 
 ```sh
+export VIVE_SPEC_RESULTS=$(mktemp -d)
 make specs spec-check spec-conformance PYTHON=.venv/bin/python
 .venv/bin/python scripts/specs.py --cpu-conformance /tmp/vive-cpu.json
 ./dev build

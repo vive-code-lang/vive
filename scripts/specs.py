@@ -705,8 +705,8 @@ fn main() {
               'foreign_output_selection': 'native mixed true/false provider outcomes preserve original formal positions and publish the selected outputs',
               'immutable_word_fallback': word_inputs,
               'limitations': ['Hand-authored Core counterpart in this harness; automatic scalar Surface conformance has a separate report.', 'Selected fixture/native outcomes; no new proof audit or general native correctness result.', 'Unique explicit frame layouts do not establish nominal custody or terminal-action enforcement.', 'Traversal Plan API is not exercised by this harness; general foreign provider behavior is not established.']}
-    output = SHARED / 'results/conformance.json'
-    output.parent.mkdir(exist_ok=True)
+    output = Path(os.environ.get("VIVE_SPEC_RESULTS", SHARED / "results")) / "conformance.json"
+    output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2) + '\n')
     print(f'Core checks pass: {len(results)} positive/rejection fixtures, {len(oracle_cases)} bounded oracle inputs, {len(native_storage)} native storage programs and four native Rust-host inputs. Surface scalar integration has a separate report.')
     return report
