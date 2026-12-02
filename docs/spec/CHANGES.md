@@ -6288,3 +6288,5 @@ Interface review at `0301ce5e0b94323555785568e10065b6b0ae7911`: Reviewed cell ow
 Interface review at `ce6a6cd91304f6c84bbbb3e537874b58e91cf561`: Reviewed typed worker groups, transitive isolation and bank effects, lexical and packaged loans, per-procedure arithmetic, tool permissions and scoped package admission.
 
 Interface review at `7afaa5d2fc54647f8ce5bafbfbbead75082e065b`: Reviewed per-exit frame facts, anchored byte fields, typed result destinations, resource and wait policies, package promises, editor holes and per-entry proof coverage for VC-003, VC-004, VC-007–009 and VC-012–013.
+
+Interface review at `35a9be3d5671ee07b42111627675a8bfa9b7d98b`: Checked field partitions and private recursion after specialization. Reviewed the separate proof of authored return contracts for named modules and source-list packages.

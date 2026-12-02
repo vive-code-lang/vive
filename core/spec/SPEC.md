@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.343 / contract 355.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `7afaa5d2fc54647f8ce5bafbfbbead75082e065b`.
+> **Paired edition 0.1-draft.343 / contract 355.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `35a9be3d5671ee07b42111627675a8bfa9b7d98b`.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2848,7 +2848,7 @@ The [source lock](../../docs/spec/sources.lock.json) records paths reviewed at
 one Git revision. It does not establish behavioral conformance.
 
 <!-- sources:start -->
-The recorded review uses the [frozen Core tree at `7afaa5d2fc54647f8ce5bafbfbbead75082e065b`](https://github.com/vive-code-lang/vive/tree/7afaa5d2fc54647f8ce5bafbfbbead75082e065b/core).
+The recorded review uses the [frozen Core tree at `35a9be3d5671ee07b42111627675a8bfa9b7d98b`](https://github.com/vive-code-lang/vive/tree/35a9be3d5671ee07b42111627675a8bfa9b7d98b/core).
 Local links below open files from this checkout, which may have changed since that review.
 
 | Path in the review record |
@@ -4271,6 +4271,7 @@ Local links below open files from this checkout, which may have changed since th
 | [examples/durable-kv/service/server.vive](../../examples/durable-kv/service/server.vive) |
 | [examples/durable-kv/wire/wire.vive](../../examples/durable-kv/wire/wire.vive) |
 | [surface/tests/component/test_durable_kv.py](../../surface/tests/component/test_durable_kv.py) |
+| [core/Vive/Compiler/ProofReport.lean](../Vive/Compiler/ProofReport.lean) |
 <!-- sources:end -->
 
 ## Qualification notes
