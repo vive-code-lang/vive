@@ -98,6 +98,27 @@ fn caller(x) -> value accepted input
         assert observe(fn, 4) == (5, 1, 4)
 
 
+def check_scalar_order(work):
+    fn = export(work, """places: word
+fn tick(edit n) -> old
+  old = n
+  n +%= 1
+
+fn pair_sum(a b) -> result = a +% b
+
+fn caller(edit lane:mutbytes, val n) -> x y end
+  lhs = n + tick(edit n)?
+  rhs = pair_sum(n,tick(edit n)?)?
+  if n == tick(edit n)?
+    lane[n] = tick(edit n)?
+  return lhs,rhs,n
+""", [BYTE, c.c_size_t, WORD])
+    data = (c.c_uint8 * 5)()
+    result = observe(fn, data, len(data), 1)
+    assert result == (2, 4, 5), result
+    assert list(data) == [0, 0, 0, 0, 4]
+
+
 def check_window_expressions(work):
     fn = export(work, """places: word
 fn first(src:bytes) -> n = src[0]?
@@ -129,6 +150,8 @@ fn caller [wrapping] (src:bytes, val x) -> a b checked
 
 
 def main():
+    with tempfile.TemporaryDirectory() as directory:
+        check_scalar_order(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         check_window_expressions(Path(directory))
     with tempfile.TemporaryDirectory() as directory:

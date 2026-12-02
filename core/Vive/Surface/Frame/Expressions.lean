@@ -516,6 +516,31 @@ private def construct? (evalField : Expr → Option String → Compile String)
     return some dst
   return some tmp
 
+private def mayEdit : Expr → Bool
+  | .call .. => true
+  | .unary op e => op.text == "move" || mayEdit e
+  | .propagate _ e | .field e _ => mayEdit e
+  | .index a _ b | .binary _ a b => mayEdit a || mayEdit b
+  | _ => false
+
+/-- A plain scalar name still denotes its place. Read it now when
+    evaluating a later operand could write that place. Compound values
+    already have temporary storage. Edit, move and loan operands retain
+    their identity across evaluation of the other arguments. -/
+private def namesScalar : Expr → Bool
+  | .name _ | .field .. => true
+  | .propagate _ e => namesScalar e
+  | .call n _ => n.text == "Word" || n.text == "word"
+  | _ => false
+
+private def hold (e : Expr) (src : String) (later : Bool) : Compile String := do
+  unless later && namesScalar e do return src
+  let some ty ← placeType src | return src
+  unless ["word","bool","u8"].contains ty || (← isFloatType ty) || (← isFixedInteger ty) do return src
+  let dst ← freshSlot ty
+  emit e.site [if ty == "word" then "set" else "dup",dst,src]
+  return dst
+
 mutual
   /-- Keep typed carriers when projecting or forwarding an argument. Convert a
       bool at the use that needs its zero-or-one word representation. -/
@@ -531,6 +556,18 @@ mutual
       if sign.text == "-" && ((← dest.mapM integerType?).join.isSome || (← isFixedInteger (← bindingType other))) then
         return "-" ++ toString n
     word e
+
+  private partial def pair (lhs rhs : Expr) (dest : Option String := none) : Compile (String × String) := do
+    let l ← hold lhs (← intOperand lhs rhs dest) (mayEdit rhs)
+    return (l,← intOperand rhs lhs dest)
+
+  private partial def operands (args : Array Expr) : Compile (Array String) := do
+    let mut edits := args.countP mayEdit
+    let mut values := #[]
+    for arg in args do
+      if mayEdit arg then edits := edits - 1
+      values := values.push (← hold arg (← word arg) (edits > 0))
+    return values
 
   private partial def materialize (e : Expr) (dest : Option String) : Compile String := do
     let dst ← resultPlace dest
@@ -577,11 +614,12 @@ mutual
       if ← isBoolean dest then
         if (comparison? op.text).isSome then return ← materialize e dest
         if op.text == "^" then
-          let x ← input lhs (some "bool")
+          let x ← hold lhs (← input lhs (some "bool")) (mayEdit rhs)
           let y ← input rhs (some "bool")
           emit op.toSite ["bool-xor",dest.get!,x,y]
           return dest.get!
-      arithmetic op (← intOperand lhs rhs dest) (← intOperand rhs lhs dest) dest
+      let (x,y) ← pair lhs rhs dest
+      arithmetic op x y dest
     | .field base field => do
       let place ← resolvePlace field base
       if field.text == "bits" && place.fields.isEmpty && (← floatType? place.root).isSome then
@@ -635,7 +673,7 @@ mutual
         let [name,width] := t.text.splitOn "." | problem t "expected view.layout(endian)"
         let (root,carrier) ← viewRoot {t with text := name}
         unless carrier == "bytes" do problem t "packed layouts require a byte view"
-        let endian ← word order
+        let endian ← hold order (← word order) (mayEdit idx)
         let index ← word idx
         endianAccess s width endian fun fmt => emit s ["bytes.read",r,root,index,fmt,"?"]
       | _ => problem (s.token "[") "expected a named view"
@@ -649,7 +687,8 @@ mutual
             let (op,left,right,reversed) ← match test with
               | .binary comparison a b => do
                 if let some cmp := comparison? comparison.text then
-                  let (op,left,right) ← predicateOperands t.toSite cmp (← intOperand a b) (← intOperand b a)
+                  let (x,y) ← pair a b
+                  let (op,left,right) ← predicateOperands t.toSite cmp x y
                   pure (op,left,right,cmp.reversed)
                 else pure ("eq",← word test,"0",true)
               | _ => pure ("eq",← word test,"0",true)
@@ -667,12 +706,13 @@ mutual
           if let some ty ← placeType root then
             if ty == "mutbytes" && method == "write" then
               let #[offset,source] := args | problem t "write expects an offset and a byte view"
-              return ← writeBytes t root (← word offset) (← word source) dest
+              let pos ← hold offset (← word offset) (mayEdit source)
+              return ← writeBytes t root pos (← word source) dest
       let t := {t with text := ← callTarget t.text}
       let builtin := ["min","max","clz","ctz","sext","sar","mulhi"].contains t.text ||
         (Core.IR.LaneOp.parse? t.text).isSome
       if (← get).logical.isSome && builtin && !(← hasCall t.text) then
-        let operands ← args.mapM fun arg => word arg
+        let operands ← operands args
         let r ← resultPlace dest
         if ["min","max"].contains t.text then
           let #[x,y] := operands | problem t "min and max take two words"
@@ -748,8 +788,10 @@ mutual
     let mut names : Std.HashMap String String := {}
     -- A result may borrow a later input, so evaluate all supplied actuals
     -- before allocating vacant result storage and substituting loan origins.
+    let mut edits := args.countP mayEdit
     for f in inputs do
       let a := args[i]!
+      if mayEdit a then edits := edits - 1
       let (arg,mode) := match a with
         | .unary op e => if ["edit","move","&"].contains op.text then (e,op.text) else (a,"")
         | _ => (a,"")
@@ -773,7 +815,7 @@ mutual
         let tmp ← freshWord
         emit arg.site ["set",tmp,v]
         pure tmp
-        else pure v
+        else hold arg v (mode.isEmpty && edits > 0)
       names := names.insert f.name value
       i := i+1
     let callee ← inferResultStorage callee names dests
@@ -840,8 +882,8 @@ mutual
         let #[subject,.name literal] := args | problem t "expected a byte literal"
         return ← byteSet t.toSite (← word subject) literal (some yes) ["else",no]
       if t.text == "in []" then
-        let x ← word args[0]!
-        compareMembers t.toSite x (← (args.extract 1 args.size).mapM fun member => word member) yes
+        let values ← operands args
+        compareMembers t.toSite values[0]! (values.extract 1 values.size) yes
         return ← jump t.toSite no
       if t.text == "in .." then
         let x ← freshWord
@@ -860,7 +902,8 @@ mutual
         mark t.toSite right
         return ← branch rhs yes no
       if let some cmp := comparison? t.text then
-        let (op,x,y) ← predicateOperands t.toSite cmp (← intOperand lhs rhs) (← intOperand rhs lhs)
+        let (a,b) ← pair lhs rhs
+        let (op,x,y) ← predicateOperands t.toSite cmp a b
         emit t.toSite [op,x,y,"->",if cmp.reversed then no else yes,if cmp.reversed then yes else no]
         return
     | _ => pure ()
@@ -879,13 +922,6 @@ def returnCall? (destinations : List String) (expr : Expr) : Compile Bool := do
   return true
 
 def expressionValue (e : Expr) := word e
-
-private def mayEdit : Expr → Bool
-  | .call .. => true
-  | .unary op e => op.text == "move" || mayEdit e
-  | .propagate _ e | .field e _ => mayEdit e
-  | .index a _ b | .binary _ a b => mayEdit a || mayEdit b
-  | _ => false
 
 /-- Evaluate window coordinates in order, without opening any borrow or
     transferring custody until the call. Keep identical bounds in one place
@@ -1005,10 +1041,12 @@ def store : Compile Unit := do
   if let some (kind,elem) := (← get).shapes.indexed? ty then
     let root ← writablePlace t
     expect "["
-    let idx ← operand
+    let index ← syntaxP Surface.expression
     expect "]"; discard <| accept "?"; expect "="
+    let rhs ← syntaxP Surface.expression
+    let idx ← hold index (← word index) (mayEdit rhs)
     let tmp ← freshSlot elem
-    expressionInto tmp
+    expressionTo tmp rhs
     expect ";"
     let op := if kind == "view" then "view.write" else kind ++ ".exchange"
     emit t.toSite [op,root,idx,tmp,"?"]
@@ -1017,14 +1055,17 @@ def store : Compile Unit := do
   let (root,carrier) ← viewRoot t
   let layout ← if ← accept "." then some <$> name else pure none
   let endian ← if layout.isSome && (← accept "(") then do
-    let order ← operand
+    let order ← syntaxP Surface.expression
     expect ")"
     pure (some order)
     else pure none
   expect "["
-  let idx ← operand
+  let index ← syntaxP Surface.expression
   expect "]"; discard <| accept "?"; expect "="
-  let v ← operand
+  let rhs ← syntaxP Surface.expression
+  let endian ← endian.mapM fun order => do hold order (← word order) (mayEdit index || mayEdit rhs)
+  let idx ← hold index (← word index) (mayEdit rhs)
+  let v ← word rhs
   expect ";"
   match layout with
   | some fmt =>
@@ -1067,18 +1108,19 @@ private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := 
     if t.text == "in []" && args.size > 1 then
       if negated then
         if let ["else",target] := refusal then
-          let subject ← word args[0]!
-          compareMembers t.toSite subject (← (args.extract 1 args.size).mapM expressionValue) target
+          let values ← operands args
+          compareMembers t.toSite values[0]! (values.extract 1 values.size) target
           return
       else
-        let subject ← word args[0]!
+        let subject ← hold args[0]! (← word args[0]!) ((args.extract 1 args.size).any mayEdit)
         let matched ← freshLabel
-        compareMembers t.toSite subject (← (args.extract 1 (args.size-1)).mapM expressionValue) matched
+        compareMembers t.toSite subject (← operands (args.extract 1 (args.size-1))) matched
         emit t.toSite (["eq",subject,← word args.back!] ++ refusal)
         return ← mark t.toSite matched
   if let .binary t lhs rhs := predicate then
     if let some cmp := comparison? t.text then
-      let (op,x,y) ← predicateOperands t.toSite cmp (← intOperand lhs rhs) (← intOperand rhs lhs)
+      let (a,b) ← pair lhs rhs
+      let (op,x,y) ← predicateOperands t.toSite cmp a b
       if cmp.reversed == negated then return ← emit t.toSite ([op,x,y] ++ refusal)
       if op == "lt" then return ← emit t.toSite (["le",y,x] ++ refusal)
       if op == "le" then return ← emit t.toSite (["lt",y,x] ++ refusal)
