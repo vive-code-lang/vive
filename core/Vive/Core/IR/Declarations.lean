@@ -57,6 +57,7 @@ theorem beq_iff (a b : Ty) : beq a b = true ↔ a = b := by
   all_goals cases b <;> simp_all [beq, leafEq]
 
 instance : BEq Ty := ⟨beq⟩
+instance : DecidableEq Ty := fun a b => decidable_of_iff (a == b) (beq_iff a b)
 
 instance : LawfulBEq Ty where
   eq_of_beq h := (beq_iff _ _).mp h

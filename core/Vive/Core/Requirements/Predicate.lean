@@ -74,8 +74,6 @@ def bounds (d : Proc) : List (Property × String) :=
 def checkArguments (rs : List Record) (d : Proc) (bindings : List (String × Ty)) : Result Unit :=
   (bounds d).forM fun (k,n) => k.check rs ((Ty.var n).subst bindings)
 
-private instance : DecidableEq Ty := fun a b => decidable_of_iff (a == b) (by simp)
-
 /-- A named application with its remaining type arguments in the caller's scope. -/
 structure Application where
   name : String

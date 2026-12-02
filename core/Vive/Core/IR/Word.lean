@@ -9,7 +9,7 @@ inductive Arg where
   deriving Repr, Inhabited, DecidableEq, Hashable
 
 inductive Cmp where | eq | lt | le
-  deriving Repr, Inhabited
+  deriving Repr, Inhabited, DecidableEq, Hashable
 
 def Cmp.eval (f : Cmp) (a b : UInt64) : Bool := match f with
   | .eq => a == b | .lt => a < b | .le => a ≤ b

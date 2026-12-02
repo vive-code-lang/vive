@@ -4,8 +4,6 @@ namespace Vive.Analysis.Cursor
 
 open System
 
-deriving instance DecidableEq, Hashable for Cmp
-
 /-- The part of one machine step that can change a tracked order relation. -/
 inductive Change where
   | keep | forgetAll
