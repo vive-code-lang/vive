@@ -10,6 +10,8 @@ Build the package compiler with `cd core && lake build packageCore`. From the re
 ./benchmarks/bench study durable-kv -- --out /tmp/kv-results --data-dir /path/on/durable/storage
 ```
 
+To compare two Vive revisions, build the earlier one, then add `--arms vive --against /tmp/earlier/bin/vive` to the later run. Each binary reads the other’s journal. Timed blocks alternate their order on identical requests. Build times come from each revision’s own run.
+
 For separate stages, use the same driver directly.
 
 ```sh

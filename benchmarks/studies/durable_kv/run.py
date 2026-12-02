@@ -165,6 +165,7 @@ def main():
     p.add_argument("--mode", choices=["all", "build", "check", "run"], default="all")
     p.add_argument("--prebuilt-deps", action="store_true", help="pack and remove the Vive library sources before building the server")
     p.add_argument("--built", type=Path, help="reuse the bin/ directory from a previous build")
+    p.add_argument("--against", type=Path, help="cross-replay and time an existing server binary on the same traces")
     p.add_argument("--data-dir", type=Path, help="filesystem for temporary journals (defaults to --out)")
     p.add_argument("--package", type=Path, default=ROOT/"examples/durable-kv/service")
     p.add_argument("--arms", nargs="+", choices=ARMS, default=list(ARMS))
@@ -195,6 +196,8 @@ def main():
         p.error("each client needs at least one key")
     report = environment(args)
     report["products"] = {arm: (args.built or args.out).resolve()/"bin"/arm for arm in args.arms}
+    if args.against:
+        report["products"]["before"] = args.against.resolve(strict=True)
     save(args.out / (args.mode+".json"), report)
     with TemporaryDirectory(dir=args.data_dir) as data, TemporaryDirectory(dir=args.out) as tools:
         launcher = RssLauncher(tools, args.cc)
