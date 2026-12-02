@@ -118,8 +118,13 @@ theorem word_remaining {side : Side} (hist : Walk initial front c left rear)
     guard or survive a rear step as facts about a later front step. -/
 theorem rear_forgets (cfg : CursorBounds.Config) (ok : Bool) (cursor dst cap tracked lower : Nat) :
     cfg.event ok (.compactNextBack cursor dst) = .forget ∧
-    CursorVacancy.effect cap tracked ok (.compactNextBack cursor dst) lower = some 0 := by
-  cases ok <;> exact ⟨rfl, rfl⟩
+    CursorVacancy.effect cap tracked ok (.compactNextBack cursor dst) lower =
+      some (if cursor = tracked ∨ dst = tracked then 0 else lower) := by
+  refine ⟨by cases ok <;> rfl, ?_⟩
+  by_cases a : cursor = tracked <;> by_cases b : dst = tracked <;>
+    simp [CursorVacancy.effect,CursorVacancy.carry,CallFrame.keeps,Range.writtenSlots,
+      ScalarInputs.primitiveKeeps,ScalarInputs.written,SlotUse.disjoint,
+      Operation.foldOperands,Operation.traverse,a,b]
 
 end Vive.Core.VectorEndpoints
 

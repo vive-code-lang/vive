@@ -1,5 +1,4 @@
-import Vive.Core.RangeReference
-import Vive.Core.ReferenceHistory
+import Vive.Core.CallFrameProof
 import Vive.Core.VacantSuffix
 
 namespace Vive.Core.VacantSuffix
@@ -67,26 +66,23 @@ private theorem put_valid (valid : Holds old s) (raw : runOp p s m (.sput table 
       · simp [put?, fits] at hit
 
 private theorem frame {s t : Slots} (valid : Holds f s)
-    (same : ∀ ds, writes = some ds → ∀ i, i ∉ ds → t[i]? = s[i]?) :
-    Holds (retain f writes) t := by
+    (same : ∀ i, CallFrame.keeps plan i ok op = true → t[i]? = s[i]?) :
+    Holds (retain f plan ok op) t := by
   cases f with
   | none => trivial
   | some v =>
-    cases known : writes with
-    | none => simp [retain, Holds, Option.filter]
-    | some changed =>
-      by_cases touches : v.table ∈ changed
-      · simp [retain, Option.filter, List.contains_iff_mem, touches, Holds]
-      · simp [retain, Option.filter, List.contains_iff_mem, touches]
-        intro n cells read i low high
-        have equal := same changed known v.table touches
-        have old : readIndexed s v.table = .ok (n, cells) := by
-          simpa only [readIndexed, liveAt, equal] using read
-        exact valid n cells old i low high
+    by_cases kept : CallFrame.keeps plan v.table ok op = true
+    · simp only [retain,Option.filter,kept,if_true]
+      intro n cells read i low high
+      have equal := same v.table kept
+      have old : readIndexed s v.table = .ok (n, cells) := by
+        simpa only [readIndexed, liveAt, equal] using read
+      exact valid n cells old i low high
+    · simp [retain,Option.filter,kept,Holds]
 
 private theorem run_effect (valid : Holds f s) (raw : runOp p s m op = .ok out) :
-    ∃ g, effect f out.ok op = some g ∧ Holds g out.slots := by
-  have kept := frame valid (fun _ h => Range.reference_writes raw h)
+    ∃ g, effect f out.ok op plan = some g ∧ Holds g out.slots := by
+  have kept := frame (plan := plan) valid (fun _ h => CallFrame.primitive_frame raw h)
   cases op <;> try exact ⟨_, rfl, kept⟩
   case sinit t arg =>
     cases arg with
@@ -105,25 +101,20 @@ private theorem run_effect (valid : Holds f s) (raw : runOp p s m op = .ok out) 
 variable {proc : CheckedProc}
 
 private theorem step_member (pcStep : proc.code[pc]? = some (.step op yes no))
-    (taken : effect f ok op = some after) :
-    ((if ok then yes else no), after) ∈ advance proc.code pc f := by
+    (taken : effect f ok op plan = some after) :
+    ((if ok then yes else no), after) ∈ advance proc.code plan pc f := by
   cases ok <;> simp [advance, pcStep, taken]
 
 private theorem edge_valid (valid : Holds f before)
-    (edge : Reference.RawStep proc policy pc before dst after) :
-    ∃ g, (dst, g) ∈ advance proc.code pc f ∧ Holds g after := by
+    (edge : CallFrame.Step plan proc policy pc before dst after) :
+    ∃ g, (dst, g) ∈ advance proc.code plan pc f ∧ Holds g after := by
   cases edge with
   | jump atPC => exact ⟨f, by simp [advance, atPC], valid⟩
   | op atPC raw =>
     obtain ⟨g, transferred, good⟩ := run_effect valid raw
     exact ⟨g, step_member atPC transferred, good⟩
-  | windowRefused atPC =>
-    exact ⟨_, step_member (ok := false) atPC rfl, frame valid (fun _ _ _ _ => rfl)⟩
-  | call atPC ok returned =>
-    refine ⟨_, step_member (ok := ok) atPC rfl, frame valid ?_⟩
-    intro ds known
-    cases known
-    exact Range.call_other _ returned _
+  | call atPC ok same =>
+    exact ⟨_,step_member (ok := ok) atPC rfl,frame valid same⟩
 
 private theorem join_valid {old incoming : Option Fact} (merged : common old incoming == old)
     (valid : Holds incoming s) : Holds old s := by
@@ -135,19 +126,25 @@ private theorem join_valid {old incoming : Option Fact} (merged : common old inc
 
 /-- If the checker omits a put's ordinary refusal, that instruction succeeds
     on every finite reference-machine prefix that reaches it. -/
-theorem Certificate.on_prefix (c : Certificate proc.code)
+theorem Certificate.on_plan (c : Certificate proc.code plan) (validated : CallFrame.validates p plan = true)
     (reach : Reachable p policy root args initial proc pc s)
     (hit : c.provesPut pc (.sput table ix elem) = true)
     (raw : runOp policy s m (.sput table ix elem) = .ok out) : out.ok = true := by
   obtain ⟨start, path⟩ := reach.history
   obtain ⟨f, found, valid⟩ := Analysis.facts_on_visit (meaning := Holds)
     c.closed (by trivial) (fun merged good => join_valid merged good)
-    (fun good edge => edge_valid good edge) path.toRaw
+    (fun good edge => edge_valid good edge) (CallFrame.visit validated path)
   change (c.states[pc]?).join = some f at found
   unfold Certificate.provesPut at hit
   rw [found] at hit
   cases checked : put? f (.sput table ix elem) with
   | none => simp [checked] at hit
   | some next => exact (put_valid valid raw checked).1
+
+theorem Certificate.on_prefix (c : Certificate proc.code (CallFrame.infer p))
+    (reach : Reachable p policy root args initial proc pc s)
+    (hit : c.provesPut pc (.sput table ix elem) = true)
+    (raw : runOp policy s m (.sput table ix elem) = .ok out) : out.ok = true :=
+  c.on_plan (CallFrame.inferred_valid p) reach hit raw
 
 end Vive.Core.VacantSuffix

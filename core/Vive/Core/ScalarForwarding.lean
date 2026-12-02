@@ -134,14 +134,31 @@ theorem restoreArgs_preserves_slot (s returned : Slots) (args : List Nat)
       simpa [restoreArgs_size,moveArgs_size] using Nat.le_of_not_gt inside
   · exact Range.call_other s returned args i passed
 
+theorem restore_plain (prepared : prepareCall s args windows = .ok (some (values,parents)))
+    (same : ∀ j, (i,j) ∈ args.zipIdx → windows.any (·.position == j) = false ∧
+      returned[j]? = (entrySlots callee values)[j]?) :
+    (restoreArgs (moveArgs s args) args (restoreParents parents returned))[i]? = s[i]? := by
+  apply restoreArgs_preserves_slot
+  intro j pair
+  obtain ⟨none,kept⟩ := same j pair
+  have plain : ∀ w ∈ windows, w.position ≠ j := by
+    intro w member equal
+    have present : windows.any (·.position == j) = true :=
+      List.any_eq_true.mpr ⟨w,member,by simp [equal]⟩
+    rw [none] at present
+    contradiction
+  obtain ⟨initial,outside⟩ := entry_plain (proc := callee) prepared plain pair
+  rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Reference.restoreParents_other _ _ outside,
+    kept,initial]
+  rfl
+
 private theorem permitted_at {proc : CheckedProc} {pc : Nat} (all : proc.code.all (permits formals i) = true)
     (atPC : proc.code[pc]? = some instr) : permits formals i instr = true := by
   obtain ⟨bound,same⟩ := Array.getElem?_eq_some_iff.mp atPC
   simpa [same] using Array.all_eq_true.mp all pc bound
 
-private theorem primitive_frame (raw : runOp policy s m op = .ok out)
-    (permit : permits formals i (.step op yes no) = true) : out.slots[i]? = s[i]? := by
-  have rule : primitiveKeeps i op = true := by cases op <;> first | exact permit | cases raw
+theorem primitive_keeps (raw : runOp policy s m op = .ok out)
+    (rule : primitiveKeeps i op = true) : out.slots[i]? = s[i]? := by
   cases summary : written true op with
   | some changed =>
     have kept : (written true op).any (fun xs => !xs.contains i) := by
@@ -160,12 +177,14 @@ private theorem plan_slot (closed : formals.all (validates p formals) = true)
   | jump _ _ prior | windowRefused _ _ _ prior => exact prior
   | @op proc start pc s op yes no m out _ atPC raw prior =>
     intro i row
-    exact (primitive_frame raw (permitted_at row atPC)).trans (prior i row)
+    have permit := permitted_at row atPC
+    have rule : primitiveKeeps i op = true := by cases op <;> first | exact permit | cases raw
+    exact (primitive_keeps raw rule).trans (prior i row)
   | @call proc start pc s name types args windows yes no values parents callee ret returned ok
       _ atPC prepared found _ _ prior child =>
     intro i row
     apply Eq.trans _ (prior i row)
-    apply restoreArgs_preserves_slot
+    apply restore_plain (callee := callee) prepared
     intro j pair
     have passed := List.all_eq_true.mp (permitted_at row atPC) (i,j) pair
     have both : formals.contains (name,j) = true ∧ windows.any (·.position == j) = false := by
@@ -173,16 +192,7 @@ private theorem plan_slot (closed : formals.all (validates p formals) = true)
     have allowed := List.all_eq_true.mp closed (name,j) (List.contains_iff_mem.mp both.1)
     have calleeRow : eligible callee j = true ∧ callee.code.all (permits formals j) = true := by
       simpa [validates,found] using allowed
-    have plain : ∀ w ∈ windows, w.position ≠ j := by
-      intro w member equal
-      have present : windows.any (·.position == j) = true :=
-        List.any_eq_true.mpr ⟨w,member,by simp [equal]⟩
-      rw [both.2] at present
-      contradiction
-    obtain ⟨initial,outside⟩ := entry_plain (proc := callee) prepared plain pair
-    rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Reference.restoreParents_other _ _ outside,
-      child j calleeRow.2,initial]
-    rfl
+    exact ⟨both.2,child j calleeRow.2⟩
 
 /-- Every selected private word retains its input on every reference visit. -/
 theorem planFormal_slot (found : p.procs.find? (·.decl.name == name) = some proc)

@@ -11,12 +11,12 @@ def destinationWrites : DestinationOp Nat Arg → List Nat
 def writtenSlots (ok : Bool) : Op → Option (List Nat)
   | .destination op => some (destinationWrites op)
   | .object op => some [op.destination]
-  | .equalViews d .. | .set d _ | .countZeros _ d _ | .bin _ d .. | .select _ d .. | .len d _ | .sfind d .. | .smask d .. | .clear d | .drop d => some [d]
+  | .equalViews d .. | .set d _ | .countZeros _ d _ | .bin _ d .. | .select _ d .. | .len d _ | .scap d _ | .slen d _ | .compactLast d _ | .sfind d .. | .smask d .. | .clear d | .drop d => some [d]
   | .scalar d _ | .load d .. | .store d .. | .copyWithin d .. | .extendWithin d .. | .reverseRange d .. | .copyFromSlice d .. | .appendSlice d .. | .smoveWithin d .. | .srotate d .. | .lookup d _ | .byteLoad d .. | .octetLoad d .. => some (if ok then [d] else [])
   | .alloc d _ | .fromWords d _ | .reserve d _ | .shrinkTo d _ | .swap d ..
   | .openSpan d .. | .octetFind d .. => some [d]
-  | .move src dst | .exchange src _ dst | .sput src _ dst | .stake src _ dst
-  | .smove src _ dst _ | .compactOpen dst src _ => some [src,dst]
+  | .move src dst | .exchange src _ dst | .compactOpen dst src _ => some [src,dst]
+  | .put src dst | .take src dst | .sput src _ dst | .stake src _ dst | .smove src _ dst _ => some (if ok then [src,dst] else [])
   | .lendOctets d _ | .returnOctets _ d _ => some [d]
   | .endLoans fields => some fields
   | .openWindow ⟨d,_,_,_,_⟩ => some (if ok then [d] else [])

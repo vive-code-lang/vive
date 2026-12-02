@@ -174,6 +174,14 @@ private theorem ensured_slot {i : Nat} {s : Slots} {step : Result Reference.Effe
   unfold Result.Ensures at stable
   exact stable out ran
 
+private theorem success_writes {i : Nat} {writes : List Nat} {s : Slots} {step : Result Reference.Effect} (ran : step = .ok out)
+    (outside : i ∉ (if out.ok then writes else []))
+    (stable : Result.Ensures (fun y : Reference.Effect =>
+      i ∉ (if y.ok then writes else []) → y.slots[i]? = s[i]?) step) :
+    out.slots[i]? = s[i]? := by
+  unfold Result.Ensures at stable
+  exact stable out ran outside
+
 /-- The listed writes cover the real reference update, including occupancy.
     On a modeled refusal, the list may be smaller than on success. -/
 theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
@@ -206,7 +214,18 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
     rcases Reference.from_words_frame raw with same | ⟨_,same⟩
     · rw [same]; exact fun _ _ => rfl
     · rw [same]; exact set_other d _
-  case exchange | reserve | shrinkTo | swap | sput | stake | smove | compactOpen | shas | openSpan | octetFind =>
+  case put | take | sput | stake | smove =>
+    cases known
+    intro i outside
+    apply success_writes raw outside
+    simp only [runOp]
+    repeat' first
+      | intro _
+      | simp (disch := omega) only [Result.ensures_bind, Result.ensures_pure, Result.ensures_throw,
+          if_true, if_false, List.mem_cons,List.mem_nil_iff,or_false,not_or,Array.set!_eq_setIfInBounds,
+          Array.getElem?_setIfInBounds_ne]
+      | split
+  case exchange | reserve | shrinkTo | swap | compactOpen | shas | openSpan | octetFind | scap | slen | compactLast =>
     cases known
     intro i outside
     simp only [List.mem_cons,List.mem_nil_iff,or_false,not_or] at outside

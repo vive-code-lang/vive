@@ -139,25 +139,35 @@ private def prepareBindings (p : Program) (rechecking : Bool)
       -- retain their checked frame when another implementation takes either.
       if decl.linkageOrigin.isNone && decl.withoutRefusal code then
         withoutErr := withoutErr.insert decl.name
+  let resolved := resolved.map fun result => result.map fun (decl,code,body) =>
+    let (decl,code) := if decl.nativeLeaf.isSome || decl.isMethod then (decl,code) else
+      LoanLiveness.elaborate callees withoutErr decl code
+    (decl,code,body)
+  -- A body used as typing evidence must belong to this admission unit.
+  -- Optional optimizer summaries in an archive cannot strengthen its API.
+  let frameBodies := Thunk.mk fun _ => Std.HashMap.ofList (resolved.filterMap fun result => do
+    let (d,code,_) ← result.toOption
+    return (d.name, ← CallFrame.body? methods d code))
   let signatures := SSA.signatures p.procs
-  let admit := fun (decl : Proc) (code : Array Instr) (body : Proc) => do
+  let admit := fun (decl : Proc) (code : Array Instr) (body : Proc) (plan : CallFrame.Plan) => do
     if decl.nativeLeaf.isSome || decl.isMethod then return CheckedProc.ofCode decl code #[] #[] signatures
-    let (unwind, occupied, implicitForgets) ← Check.flow p {body with body := decl.body} code withoutErr
+    let (unwind, occupied, implicitForgets) ← Check.flow p {body with body := decl.body} code withoutErr plan
     return {(CheckedProc.ofFrame decl code unwind occupied signatures) with implicitForgets}
   let mut procs := #[]
   let mut rows := #[]
   for (signature, result) in localBodies.zip resolved do
     let (decl, code, body) ← result
-    let (decl,code) := if decl.nativeLeaf.isSome || decl.isMethod then (decl,code) else
-      LoanLiveness.elaborate callees withoutErr decl code
+    let needs := if decl.slots.any (fun s => s.ty matches .slots _) then CallFrame.demands code else []
+    let plan := if needs.isEmpty then [] else CallFrame.inferFrom (frameBodies.get[·]?) needs
     if let some cache := memo then
-      let key := Admission.inputs p callees withoutErr decl body code
+      let used := plan.filter fun (name,i,_) => needs.contains (name,i)
+      let key := Admission.inputs p callees withoutErr decl body code used
       let old := cache.restore key signatures
-      let proc ← cache.refine (← old.elim (admit decl code body) pure) withoutErr
+      let proc ← cache.refine (← old.elim (admit decl code body plan) pure) withoutErr
       rows := rows.push ⟨⟨signature, proc, withoutErr.contains signature.name⟩, key, old.isSome⟩
       procs := procs.push proc
     else
-      let q ← admit decl code body
+      let q ← admit decl code body plan
       procs := procs.push {q with excludesExplicitFault := excludedFaults.contains decl.name}
   let checked := Methods.inheritPromises <| ByteLiterals.intern {
     records, procs := procs.toList ++ imports.members.map (·.checked),

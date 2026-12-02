@@ -105,13 +105,19 @@ private partial def walkEdges (pending : List β) (state : α)
 /-- At a join, affine occupancy and exact scoped positions must agree. A
     shared reference or slice retains the union of its possible parents. -/
 private def walkStates (p : Program) (d : Proc) (code : Array Instr) (withoutErr : Std.HashSet String)
-    (summarize : Nat → Live → Occupancy → Occupancy → α) (materialize : Bool) :
+    (plan : CallFrame.Plan) (summarize : Nat → Live → Occupancy → Occupancy → α) (materialize : Bool) :
     Result (Array (Option Live) × Array (Option α)) := do
   let slots := d.slots.toArray
   let entry ← slots.mapM (entrySlot d)
   let mut predecessorCount := Array.replicate code.size 0
   for ins in code do
-    for dst in ins.successors do predecessorCount := predecessorCount.modify dst (·+1)
+    let successors := ins.successors
+    for dst in successors do predecessorCount := predecessorCount.modify dst (·+1)
+    -- Refusal runs first. A back edge on that path can queue a newer
+    -- success before the old one is visited, even with just one predecessor.
+    if let [yes,no] := successors then
+      if code[no]? matches some (.jump _) | some (.step ..) then
+        predecessorCount := predecessorCount.modify yes (·+1)
   if !code.isEmpty then predecessorCount := predecessorCount.modify 0 (·+1)
   let loanStates := slots.any fun s => !s.ty.isScalar
   let scope : TransferScope := ⟨p,d,(slots[·]!),LoanLiveness.bindingSites p d code⟩
@@ -121,7 +127,7 @@ private def walkStates (p : Program) (d : Proc) (code : Array Instr) (withoutErr
   let returnedWindows := d.args.zipIdx.filterMap fun (arg,i) =>
     if arg.ty.isWindow && arg.origins.isSome then some i else none
   let mutableWindows := slots.any (fun slot => !slot.live && slot.ty.isExclusiveView)
-  let vacancies := VacantSuffix.analyze code
+  let vacancies := VacantSuffix.analyze code plan
   let initial := (Array.replicate code.size (none : Option Live), Array.replicate code.size (none : Option α))
   walkEdges [(0,entry,entryBits,entryBits,entryLoans)] initial fun
       (pc,incoming,incomingOccupancy,incomingCleanup,incomingLoans) rest (states,observations) => do
@@ -197,8 +203,8 @@ def Checked.withoutErr (program : Checked) : Std.HashSet String :=
     if p.decl.linkageOrigin.isNone && p.decl.withoutRefusal p.code then names.insert p.decl.name else names
 
 def Check.flowStates (p : Program) (d : Proc) (code : Array Instr)
-    (withoutErr : Std.HashSet String := {}) : Result (Array (Option Live)) := do
-  return (← walkStates p d code withoutErr (fun _ _ _ _ => ()) true).1
+    (withoutErr : Std.HashSet String := {}) (plan : CallFrame.Plan := []) : Result (Array (Option Live)) := do
+  return (← walkStates p d code withoutErr plan (fun _ _ _ _ => ()) true).1
 
 private structure Snapshot where
   cleanup : Occupancy
@@ -216,7 +222,7 @@ private def collectForgets (rows : Array (Option Snapshot)) : List (Nat × Ty) :
   return forgets.toList
 
 def Check.flow (p : Program) (d : Proc) (code : Array Instr)
-    (withoutErr : Std.HashSet String := {}) : Result (Cleanup × Array Occupancy × List (Nat × Ty)) := do
+    (withoutErr : Std.HashSet String := {}) (plan : CallFrame.Plan := []) : Result (Cleanup × Array Occupancy × List (Nat × Ty)) := do
   -- At a fault, registers that were moved are vacant and must not be dropped.
   -- At a faulting call, the callee handles the transferred arguments itself.
   let owners := d.slots.zipIdx.reverse.filterMap fun (slot, i) =>
@@ -237,7 +243,7 @@ def Check.flow (p : Program) (d : Proc) (code : Array Instr)
       if states[i]! == .maybeScalar || (states[i]!.present == some true &&
           (written i || (i ≥ d.args.length && (ins matches .ret _)))) then some ty else none
     return ⟨cleanup,occupancy,obligations⟩
-  let (_,snapshot) ← walkStates p d code withoutErr capture false
+  let (_,snapshot) ← walkStates p d code withoutErr plan capture false
   let occupied := snapshot.map fun s => (s.map (·.occupied)).getD (.narrow 0)
   let cleanup := if slots.any (·.placeHome.isSome) then
     snapshot.map (fun s => (s.map (·.cleanup)).getD (.narrow 0)) else occupied

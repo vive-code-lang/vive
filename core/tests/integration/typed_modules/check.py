@@ -56,6 +56,30 @@ def iteration(work):
     assert error.returncode == 1 and 'live read' in error.stderr and "'cursor'" in error.stderr, error.stderr
 
 
+def table_frame(work):
+    source = HERE / 'frame.vive'
+    run_native_and_reference(work, source, 'insert_or_default', [(0,41), (1,42), (2**64-1,42)])
+    package = work / 'frame'
+    package.mkdir()
+    (package/'vive.toml').write_text("""[package]
+name = "frame"
+version = "1"
+[[module]]
+name = "frame"
+surface = ["lib.vive"]
+""")
+    body = package/'lib.vive'
+    body.write_text(source.read_text())
+    check = [CORE.parent/'vive', 'package', 'check', package, '--cache', work/'cache']
+    subprocess.run(check, check=True, capture_output=True)
+    # Either private helper can fill the cell and then refuse. Both changes
+    # must revoke the caller's cached permission for its unconditional put.
+    for before in ('value = 41;', 'invoke empty<word>(cells)?;'):
+        body.write_text(source.read_text().replace(before, 'x = 99; slots.put(cells,0,x)?; ' + before))
+        refused = subprocess.run(check, capture_output=True, text=True)
+        assert refused.returncode == 1 and "'cells' must be vacant" in refused.stderr, refused.stderr
+
+
 def consumed_anchors(work):
     source = work / 'consume_parent.vive'
     for declaration, construct in (
@@ -102,4 +126,5 @@ if __name__ == '__main__':
         ordinary(work)
         iteration(work)
         consumed_anchors(work)
+        table_frame(work)
     print('Typed module, native and reference, both ordinary exits and loan refusal passed')

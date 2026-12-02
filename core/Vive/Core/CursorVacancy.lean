@@ -1,7 +1,5 @@
 import Vive.Core.Optimize.Compaction.Vacancy
-import Vive.Core.RangeReference
-import Vive.Core.SlotUseReference
-import Vive.Core.ReferenceHistory
+import Vive.Core.CallFrameProof
 
 namespace Vive.Core.CursorVacancy
 open Reference
@@ -61,18 +59,18 @@ private theorem preserve_writes {writes : List Nat} (valid : Valid cursor lower 
   · exact zero_valid
   · exact same_slot valid (same _ ‹_›)
 
+private theorem carried (valid : Valid cursor lower before)
+    (same : CallFrame.keeps frames cursor ok op = true → after[cursor]? = before[cursor]?) :
+    Valid cursor (carry cursor ok op lower frames) after := by
+  unfold carry
+  split
+  · exact same_slot valid (same ‹_›)
+  · exact zero_valid
+
 private theorem ordinary (valid : Valid cursor lower slots)
     (raw : runOp policy slots mem op = .ok out) :
-    Valid cursor (carry cursor out.ok op lower) out.slots := by
-  cases known : Range.writtenSlots out.ok op with
-  | some writes => simpa only [carry,known] using preserve_writes valid (Range.reference_writes raw known)
-  | none =>
-    simp only [carry,known]
-    split
-    · have unknown : Range.writtenSlots true op = none := by
-        cases op <;> simp_all [Range.writtenSlots]
-      exact same_slot valid (SlotUse.unlisted_frame unknown ‹_› raw)
-    · exact zero_valid
+    Valid cursor (carry cursor out.ok op lower frames) out.slots :=
+  carried valid (CallFrame.primitive_frame raw)
 
 private theorem next_valid (different : cursor ≠ dst) (valid : Valid cursor lower slots)
     (raw : runOp policy slots mem (.compactNext cursor dst) = .ok out) :
@@ -103,7 +101,7 @@ private theorem next_valid (different : cursor ≠ dst) (valid : Valid cursor lo
 
 private theorem keep_effect (valid : Valid cursor lower slots)
     (raw : runOp policy slots mem (.compactKeep cursor src) = .ok out) :
-    ∃ after, effect cap cursor out.ok (.compactKeep cursor src) lower = some after ∧
+    ∃ after, effect cap cursor out.ok (.compactKeep cursor src) lower frames = some after ∧
       Valid cursor after out.slots := by
   obtain ⟨⟨capacity,c⟩,read,tail⟩ := Result.bind_ok raw
   change (do
@@ -149,55 +147,52 @@ private theorem last_valid (valid : Valid cursor lower slots)
 
 private theorem run_effect (valid : Valid cursor lower slots)
     (raw : runOp policy slots mem op = .ok out) :
-    ∃ after, effect cap cursor out.ok op lower = some after ∧ Valid cursor after out.slots := by
-  cases op <;> try exact ⟨_,rfl,ordinary valid raw⟩
+    ∃ after, effect cap cursor out.ok op lower frames = some after ∧ Valid cursor after out.slots := by
+  cases op <;> try exact ⟨_,rfl,ordinary (frames := frames) valid raw⟩
   case compactLast dst source => exact ⟨_,rfl,last_valid valid raw⟩
   case compactKeep c src =>
     by_cases same : c = cursor
     · subst c
       exact keep_effect valid raw
-    · exact ⟨_,by simp [effect,same],ordinary valid raw⟩
+    · exact ⟨_,by simp [effect,same],ordinary (frames := frames) valid raw⟩
   case compactNext c dst =>
     by_cases same : c = cursor
     · subst c
       by_cases different : dst ≠ cursor
       · exact ⟨if out.ok then min cap (lower+1) else lower,
           by simp [effect,different],next_valid (cap := cap) (Ne.symm different) valid raw⟩
-      · exact ⟨_,by simp [effect,different],ordinary valid raw⟩
-    · exact ⟨_,by simp [effect,same],ordinary valid raw⟩
+      · exact ⟨_,by simp [effect,different],ordinary (frames := frames) valid raw⟩
+    · exact ⟨_,by simp [effect,same],ordinary (frames := frames) valid raw⟩
 
 /-- This impossibility is proved from the actual keep operation; the solver
     does not assume its failed self-edge or any other failed edge unreachable. -/
 theorem refused_keep_zero (valid : Valid cursor lower slots)
     (raw : runOp policy slots mem (.compactKeep cursor src) = .ok out)
     (refused : out.ok = false) : lower = 0 := by
-  obtain ⟨after,transferred,_⟩ := keep_effect (cap := 1) valid raw
+  obtain ⟨after,transferred,_⟩ := keep_effect (cap := 1) (frames := []) valid raw
   by_cases empty : lower = 0
   · exact empty
   · simp [effect,refused,empty] at transferred
 
 private theorem step_member (atPC : proc.code[pc]? = some (.step op yes no))
-    (transferred : effect (proc.code.size+1) cursor ok op lower = some after) :
-    ((if ok then yes else no),after) ∈ advance proc cursor pc lower := by
+    (transferred : effect (proc.code.size+1) cursor ok op lower frames = some after) :
+    ((if ok then yes else no),after) ∈ advance proc frames cursor pc lower := by
   cases ok <;> simp [advance,atPC,transferred]
 
 private theorem edge_valid (valid : Valid cursor lower before)
-    (edge : Reference.RawStep proc policy pc before dst after) :
-    ∃ fact, (dst,fact) ∈ advance proc cursor pc lower ∧ Valid cursor fact after := by
+    (edge : CallFrame.Step frames proc policy pc before dst after) :
+    ∃ fact, (dst,fact) ∈ advance proc frames cursor pc lower ∧ Valid cursor fact after := by
   cases edge with
   | jump atPC => exact ⟨lower,by simp [advance,atPC],valid⟩
   | op atPC raw =>
     obtain ⟨fact,transferred,good⟩ := run_effect valid raw
     exact ⟨fact,step_member atPC transferred,good⟩
-  | windowRefused atPC =>
-    exact ⟨_,step_member (ok := false) (cursor := cursor) (lower := lower) atPC rfl,
-      preserve_writes valid (fun _ _ => rfl)⟩
-  | call atPC ok returned =>
+  | call atPC ok same =>
     exact ⟨_,step_member (ok := ok) (cursor := cursor) (lower := lower) atPC rfl,
-      preserve_writes valid (Range.call_other _ _ _)⟩
+      carried valid (same cursor)⟩
 
-private theorem Certificate.positive (cert : Certificate proc) {cursor : Nat}
-    (trace : Analysis.Visit (Reference.RawStep proc policy) start pc slots)
+private theorem Certificate.positive (cert : Certificate proc frames) {cursor : Nat}
+    (trace : Analysis.Visit (CallFrame.Step frames proc policy) start pc slots)
     (hit : cert.admits pc cursor = true) :
     ∃ cap c, liveAt slots cursor = .ok (.compact cap c) ∧ 0 < c.holes := by
   obtain ⟨lower,found,valid⟩ := Analysis.facts_on_visit (meaning := Valid cert.cursor)
@@ -214,34 +209,39 @@ private theorem Certificate.positive (cert : Certificate proc) {cursor : Nat}
   obtain ⟨cap,c,seen,bound⟩ := valid (Nat.ne_of_gt positive)
   exact ⟨cap,c,by simpa only [sameCursor] using seen,by omega⟩
 
-theorem Certificate.on_history (cert : Certificate proc) {cursor : Nat}
+theorem Certificate.on_history (cert : Certificate proc frames) (validated : CallFrame.validates p frames = true) {cursor : Nat}
     (path : History p policy proc start pc slots) (hit : cert.admits pc cursor = true)
     (raw : runOp policy slots mem (.compactKeep cursor src) = .ok out) : out.ok = true := by
-  obtain ⟨cap,c,seen,positive⟩ := cert.positive path.toRaw hit
+  obtain ⟨cap,c,seen,positive⟩ := cert.positive (CallFrame.visit validated path) hit
   have valid : Valid cursor 1 slots := seen_valid seen (by omega)
   cases ok : out.ok
   · have impossible := refused_keep_zero valid raw ok
     contradiction
   · rfl
 
-theorem Certificate.on_prefix (cert : Certificate proc) {cursor : Nat}
+theorem Certificate.on_prefix (cert : Certificate proc frames) (validated : CallFrame.validates p frames = true) {cursor : Nat}
     (reach : Reachable p policy root args initial proc pc slots)
     (hit : cert.admits pc cursor = true)
     (raw : runOp policy slots mem (.compactKeep cursor src) = .ok out) : out.ok = true := by
   obtain ⟨start,path⟩ := reach.history
-  exact cert.on_history path hit raw
+  exact cert.on_history validated path hit raw
 
-theorem Plan.on_history (plan : Plan proc) {cursor : Nat}
+theorem Plan.on_history (plan : Plan proc) (validated : CallFrame.validates p plan.frames = true) {cursor : Nat}
     (path : History p policy proc start pc slots) (hit : plan.admits pc cursor = true)
     (raw : runOp policy slots mem (.compactKeep cursor src) = .ok out) : out.ok = true := by
   obtain ⟨cert,_,admitted⟩ := List.any_eq_true.mp hit
-  exact cert.on_history path admitted raw
+  exact cert.on_history validated path admitted raw
 
-theorem Plan.on_prefix (plan : Plan proc) {cursor : Nat}
+theorem Plan.on_prefix (plan : Plan proc) (validated : CallFrame.validates p plan.frames = true) {cursor : Nat}
     (reach : Reachable p policy root args initial proc pc slots)
     (hit : plan.admits pc cursor = true)
     (raw : runOp policy slots mem (.compactKeep cursor src) = .ok out) : out.ok = true := by
   obtain ⟨cert,_,admitted⟩ := List.any_eq_true.mp hit
-  exact cert.on_prefix reach admitted raw
+  exact cert.on_prefix validated reach admitted raw
+
+theorem selected_on_prefix (reach : Reachable p policy root args initial proc pc slots)
+    (hit : (select proc p).admits pc cursor = true)
+    (raw : runOp policy slots mem (.compactKeep cursor src) = .ok out) : out.ok = true :=
+  (select proc p).on_prefix (CallFrame.inferredFrom_valid p _) reach hit raw
 
 end Vive.Core.CursorVacancy

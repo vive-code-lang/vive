@@ -130,7 +130,7 @@ private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String Check
     freshOwners := Initialization.select procedures p, bounds, checkedInputs, bytePrefix := BytePrefix.entry? p, narrowWords := if arity then narrow else [],
     lowCandidates := low, lowWords := .ofList storage, storedWords,
     loops,
-    cursors := if arity then cursors else [], vacancies := CursorVacancy.select p}
+    cursors := if arity then cursors else [], vacancies := CursorVacancy.select p graph}
 
 structure Program extends CallPlan where
   effects : EffectPlan
