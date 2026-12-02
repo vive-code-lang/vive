@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Info
 import Vive.Analysis.Flow
-import Vive.Core.Optimize.Inputs
+import Vive.Core.Optimize.Loops.Incoming
 import Vive.Core.Optimize.Constants
 import Vive.Core.SSA.Substitution
 
@@ -41,31 +41,6 @@ private theorem mergeWords_some {a b : Words} {i : Nat} {n : UInt64}
       simp [found] at known ⊢
       exact agreeWord_some.mp known
 
-/-- Only retained descriptors have a length that is valid throughout a worker.
-    A successful window preflight establishes its count even if the callee
-    later refuses. Different incoming counts share their shorter prefix. -/
-abbrev Extents := List (Nat × Nat)
-
-private def meetExtents (a b : Extents) : Extents :=
-  a.filterMap fun (i,n) => (b.lookup i).map fun m => (i,min n m)
-
-private def extend (known : Extents) (i bytes : Nat) : Extents :=
-  if bytes ≤ (known.lookup i).getD 0 then known
-  else (i,bytes) :: known.filter (fun entry => entry.1 != i)
-
-/-- A caller that already accessed a field has established the entire
-    prefix through that field. Keep the old state on a refused access. -/
-private def observed (p : CheckedProc) (retained : List Nat) : Array (Option Extents) := Id.run do
-  let field := fun (op : Op) => match op with
-    | .byteLoad _ i (.lit at_) fmt | .byteStore i (.lit at_) _ fmt =>
-      if retained.contains i then some (i,at_.toNat + fmt.bytes) else none
-    | _ => none
-  unless p.code.any (fun | .step op .. => (field op).isSome | _ => false) do return #[]
-  let step := fun (pc : Nat) (known : Extents) =>
-    p.code[pc]!.edges known fun op ok =>
-      if ok then (field op).elim known (fun (i,n) => extend known i n) else known
-  return (Analysis.forward p.code.size [] meetExtents step).getD #[]
-
 private structure Call where
   target : String
   actuals : Array SSA.Binding
@@ -83,7 +58,7 @@ private structure Body extends Names where
 
 private def Body.prepare (p : CheckedProc) (retained : InputPlan) (wordCalls : WordCalls) : Option Body := do
   let live ← p.graph.flow.get.toOption.map (·.live)
-  let prefixes := Thunk.mk fun _ => observed p (retained.getD p.decl.name [])
+  let prefixes := Thunk.mk fun _ => Incoming.observed p (retained.getD p.decl.name [])
   let mut calls := #[]
   for h : pc in [:p.graph.sites.size] do
     unless live[pc]! do continue
@@ -176,7 +151,7 @@ private partial def Names.value (b : Names) (p : CheckedProc) (inputs : Words)
 private def Call.extents (call : Call) (known : Extents) (retained : List Nat)
     (eval : SSA.Value → StateM Cache (Option UInt64)) : StateM Cache Extents := do
   if call.windows.isEmpty && call.reached.isEmpty && known.isEmpty then return []
-  let known := call.reached.foldl (fun out (i,n) => extend out i n) known
+  let known := call.reached.foldl (fun out (i,n) => Incoming.extend out i n) known
   let mut out := []
   for i in retained do
     let n ← match call.windows.find? (·.position == i) with
@@ -194,47 +169,6 @@ structure Inputs where
   private workers : Std.HashMap String (Words × Names) := {}
   extents : Std.HashMap String Extents := {}
   deriving Inhabited
-
-abbrev ExtentIndex := Std.HashMap String Extents
-
-/-- Validate the proposed minima on the final frame instructions. A forward
-    uses the caller's own minimum only if that position survives validation.
-    Every call must justify the bound, including calls on recursive paths. -/
-def validateExtents (graph : Checked) (root : String) (inputs : InputPlan) (proposed : ExtentIndex) :
-    ExtentIndex := Id.run do
-  if proposed.isEmpty then return {}
-  let roots := Std.HashSet.ofList (root :: graph.residentEdits.map (·.2.target) ++
-    graph.procs.filterMap fun p => p.decl.callback.map (·.1))
-  let mut needs : Std.HashMap FormalPlan.Edge (List FormalPlan.Edge) := {}
-  for (name,row) in proposed do
-    unless roots.contains name do
-      for (slot,_) in row do
-        if (inputs.getD name []).contains slot then needs := needs.insert (name,slot) []
-  for p in graph.procs do
-    let name := p.decl.name
-    let prefixes := Thunk.mk fun _ => observed p (inputs.getD name [])
-    let words := Thunk.mk fun _ => Optimizer.WordPropagation.analyze p inputs
-    for h : pc in [:p.code.size] do
-      let .step (.call callee _ args windows) .. := p.code[pc] | continue
-      for (i,size) in proposed.getD callee [] do
-        let key := (callee,i)
-        let some prior := needs[key]? | continue
-        if let some window := windows.find? (·.position == i) then
-          let count : Core.Arg := match window.count with
-            | .lit n => .lit n
-            | x => words.get.elim x (·.valueAt pc x)
-          if let .lit n := count then
-            if size ≤ n.toNat then continue
-        else if let some view := args[i]? then
-          if size ≤ ((prefixes.get[pc]?.join.getD []).lookup view).getD 0 then continue
-          if size ≤ ((proposed.getD name []).lookup view).getD 0 then
-            needs := needs.insert key ((name,view) :: prior)
-            continue
-        needs := needs.erase key
-  let rules := proposed.toList.map fun (name,row) =>
-    (name,row.filterMap fun (i,_) => (needs[(name,i)]?).map (i,·))
-  let verified := FormalPlan.index (FormalPlan.solve rules)
-  return proposed.map fun name row => row.filter fun (i,_) => (verified.getD name []).contains i
 
 /-- All ordinary calls in one concrete, single-root export. The host root and
     generated resident callbacks start with unknown formals. Other reachable
@@ -279,7 +213,7 @@ def Inputs.build (graph : Checked) (root : String) (retained? : Option InputPlan
       let infer := call.extents (extents.getD name []) (retained.getD call.target []) value
       let (bounds,next) := infer.run cache
       cache := next
-      let common := if prior.isNone then bounds else meetExtents old bounds
+      let common := if prior.isNone then bounds else Incoming.meet old bounds
       if prior != some updated || common != old then
         if common != old then extents := extents.insert call.target common
         rows := rows.insert call.target updated

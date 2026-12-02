@@ -1,0 +1,204 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Elision.Flow
+import Vive.Core.Optimize.Loops.Iteration
+
+namespace Vive.Core.Optimizer.Elision.Stream
+open Loops
+
+/-- A modular equality for the original instruction, relative to the
+    first entry frame and the number of header backedges taken. -/
+structure Equation where
+  now : Form
+  initial : Form
+  stride : Int
+  deriving DecidableEq, Inhabited
+
+def equation (now initial : Form) (stride : Int) : Equation :=
+  ⟨{now with offset := 0},{initial with offset := (initial.offset - now.offset) % 2^64},stride⟩
+
+def atField (s : Span) (a : Access) :=
+  equation (.arg a.index) ((Form.literal s.offset).plus (.arg s.base) s.scale) s.step
+
+def result? (slots : Nat) : Op → Option (Nat × Form)
+  | .set d a => if d < slots then some (d,.arg a) else none
+  | .bin fn d x y => do
+    guard (d < slots)
+    match fn with
+    | .add => some (d,(Form.arg x).plus (.arg y))
+    | .sub => some (d,(Form.arg x).plus (.arg y) (-1))
+    | .mul => match x,y with
+      | .lit k,a | a,.lit k => some (d,(Form.literal 0).plus (.arg a) k.toNat)
+      | _,_ => none
+    | .shl => match y with
+      | .lit k => some (d,(Form.literal 0).plus (.arg x) (2^(k.toNat%64) : Nat))
+      | _ => none
+    | _ => none
+  | _ => none
+
+structure Arc where
+  changes : Option (List Nat)
+  assign : Option (Nat × Form)
+  deriving Inhabited
+
+def Arc.ofOp (slots : Nat) (op : Op) (ok : Bool) : Arc :=
+  ⟨writes .opaque op ok,result? slots op⟩
+
+def arcs (slots : Nat) : Instr → List (Nat × Arc)
+  | .step op yes no => [(yes,.ofOp slots op true),(no,.ofOp slots op false)]
+  | .jump dst => [(dst,⟨some [],none⟩)]
+  | _ => []
+
+def Equation.before? (g : Equation) (e : Arc) (back : Bool) : Option Equation := do
+  let changed ← e.changes
+  let initial := if back then g.initial.plus (.literal g.stride) else g.initial
+  if g.now.untouched changed then return equation g.now initial g.stride
+  let (d,f) ← e.assign
+  let k := g.now.coeff (.word d)
+  let rest := g.now.plus (.term (.word d)) (-k)
+  guard (rest.untouched changed)
+  return equation (rest.plus f k) initial g.stride
+
+abbrev Guards := List (Nat × UInt64)
+
+def known? (given : Guards) : Terms → Option Int
+  | [] => some 0
+  | (.word i,k) :: xs => do
+    let v ← given.lookup i
+    return k*v.toNat + (← known? given xs)
+  | _ => none
+
+def Equation.enters (g : Equation) (given : Guards) :=
+  let diff := g.now.plus g.initial (-1)
+  (known? given diff.terms).any fun n => (diff.offset+n) % 2^64 == 0
+
+abbrev Table := Std.TreeMap Nat (List Equation)
+abbrev PCs := Std.HashSet Nat
+
+def closed (p : CheckedProc) (head : Nat) (members : PCs) (given : Guards)
+    (table : Table) (views : List Nat) :=
+  let slots := p.decl.slots.length
+  (table.getD head []).all (·.enters given) &&
+    members.toList.all fun pc => (p.code[pc]?).any fun ins =>
+      (arcs slots ins).all fun (dst,e) => !members.contains dst ||
+        (e.changes.any (fun ds => views.all (!ds.contains ·)) &&
+          (table.getD dst []).all fun eq =>
+            (eq.before? e (dst == head)).any ((table.getD pc []).contains ·))
+
+structure Trace (p : CheckedProc) (head : Nat) (members : PCs) (given : Guards) (views : List Nat) where
+  rows : Table
+  checked : closed p head members given rows views
+
+private abbrev Incoming := Std.HashMap Nat (List (Nat × Arc))
+
+private def incoming (p : CheckedProc) (members : PCs) : Incoming :=
+  members.toList.foldl (init := {}) fun out pc =>
+    (arcs p.decl.slots.length p.code[pc]!).foldl (init := out) fun acc (dst,e) =>
+      if members.contains dst then acc.insert dst ((pc,e) :: acc.getD dst []) else acc
+
+private partial def trace (edges : Incoming) (head : Nat) (active : List Nat) (given : Guards)
+    (rows : Table) (pc : Nat) (g : Equation) : Option Table := do
+  let row := rows.getD pc []
+  if row.contains g then return rows
+  guard (!active.contains pc && (pc != head || g.enters given))
+  let mut rows := rows.insert pc (g :: row)
+  for (src,e) in edges.getD pc [] do
+    let earlier ← g.before? e (pc == head)
+    rows ← trace edges head (if src ≥ pc then pc :: active else active) given rows src earlier
+  return rows
+
+def certify (p : CheckedProc) (head : Nat) (members : PCs) (given : Guards) (views : List Nat)
+    (demands : List (Nat × Equation)) : Option (Trace p head members given views) := do
+  let edges := incoming p members
+  let rows ← demands.foldlM (fun rows (pc,g) => trace edges head [] given rows pc g) {}
+  if h : closed p head members given rows views then some ⟨rows,h⟩ else none
+
+
+structure Test (p : CheckedProc) (t : Trip) where
+  cmp : Cmp
+  a : Arg
+  b : Arg
+  yes : Nat
+  no : Nat
+  taken : Bool
+  flip : Bool
+  site : p.code[t.test]? = some (.step (.cmp cmp a b) yes no)
+  targets : (if taken then (yes,no) else (no,yes)) = (t.body,t.exit)
+  relation : (if flip then (cmp.edge taken).flip else cmp.edge taken) = t.relation
+
+def Test.read? (p : CheckedProc) (t : Trip) (flip : Bool) : Option (Test p t) :=
+  match here : p.code[t.test]? with
+  | some (.step (.cmp cmp a b) yes no) =>
+    let taken := yes == t.body
+    if sides : (if taken then (yes,no) else (no,yes)) = (t.body,t.exit) ∧
+        (if flip then (cmp.edge taken).flip else cmp.edge taken) = t.relation then
+      some ⟨cmp,a,b,yes,no,taken,flip,here,sides.1,sides.2⟩ else none
+  | _ => none
+
+def Test.left (test : Test p t) := if test.flip then test.b else test.a
+def Test.right (test : Test p t) := if test.flip then test.a else test.b
+def Test.counter (test : Test p t) :=
+  equation (.arg test.left) ((Form.term (.word t.counter)).plus (.literal t.phase)) t.step
+def Test.limit (test : Test p t) := equation (.arg test.right) (.arg t.limit) 0
+
+/-- The active comparison authorizes the body. For post-tested loops
+    check every actual internal edge to the header. -/
+def controls (p : CheckedProc) (t : Trip) (h : Nat) (members : PCs) : Bool :=
+  !members.contains t.exit && t.body != t.exit &&
+  if t.postTest then
+    members.toList.all fun pc => pc == t.test ||
+      (p.code[pc]?).any (fun ins => (arcs p.decl.slots.length ins).all (·.1 != h))
+  else t.test == h && t.body != h
+
+def fieldAt (p : CheckedProc) (s : Span) : Option Equation := do
+  let a ← p.code[s.pc]?.bind Access.atInstr
+  guard (a.owner == s.view && a.width == s.width)
+  return atField s a
+
+def records (p : CheckedProc) (rows : Table) (s : Span) :=
+  (fieldAt p s).any (fun g => (rows.getD s.pc []).contains g)
+
+structure Schedule (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Guards) (spans : List Span) where
+  test : Test p t
+  control : controls p t head members
+  trace : Trace p head members given (spans.map (·.view))
+  tested : test.counter ∈ trace.rows.getD t.test [] ∧ test.limit ∈ trace.rows.getD t.test []
+  indexed : spans.all (records p trace.rows)
+
+private def schedule (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Guards)
+    (spans : List Span) (control : controls p t head members) (flip : Bool) :
+    Option (Schedule p head members t given spans) := do
+  let test ← Test.read? p t flip
+  let fields ← spans.mapM fun s => (fieldAt p s).map (s.pc,·)
+  let cert ← certify p head members given (spans.map (·.view))
+    ((t.test,test.counter) :: (t.test,test.limit) :: fields)
+  if hit : test.counter ∈ cert.rows.getD t.test [] ∧ test.limit ∈ cert.rows.getD t.test [] ∧
+      spans.all (records p cert.rows) then return ⟨test,control,cert,⟨hit.1,hit.2.1⟩,hit.2.2⟩
+  none
+
+def check (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Guards)
+    (spans : List Span) : Option (Schedule p head members t given spans) :=
+  if control : controls p t head members then
+    let tryOrder := schedule p head members t given spans control
+    (tryOrder false).orElse fun _ => tryOrder true
+  else none
+
+
+/-- A translated address can use the loop counter's external zero.
+    It is checked separately from the recurrence on internal edges. -/
+def zeroAt (slot : Nat) := (Form.literal 0).plus (.term (.word slot)) (-1)
+
+def Certified (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Guards)
+    (spans : List Span) : Prop :=
+  spans = [] ∨ Nonempty (Schedule p head members t given spans) ∨
+    AtEntry p head members [zeroAt t.counter] ∧
+    Nonempty (Schedule p head members t ((t.counter,0) :: given) spans)
+
+def validate (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Guards)
+    (spans : List Span) : Option (PLift (Certified p head members t given spans)) := do
+  if empty : spans.isEmpty then return ⟨.inl (by simpa using empty)⟩
+  if let some c := check p head members t given spans then return ⟨.inr (.inl ⟨c⟩)⟩
+  let c ← check p head members t ((t.counter,0) :: given) spans
+  let proof ← verifyEntry p head members [zeroAt t.counter]
+  return ⟨.inr (.inr ⟨proof.down,⟨c⟩⟩)⟩
+
+end Vive.Core.Optimizer.Elision.Stream

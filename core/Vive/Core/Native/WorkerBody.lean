@@ -162,7 +162,7 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
     | .ordered (.shared _ c) =>
       let flag := LoopOrdered.spanFlag o.entry
       declarations := declarations.push (Statement.text s!"  bool {flag} = false;")
-      for access in c.spans do spanSites := GuardedAccess.stream spanSites access (flag := some flag)
+      for access in c.spans.attach do spanSites := GuardedAccess.stream spanSites c access (flag := some flag)
     | .version v =>
       versions := versions.push v
       gates := gates.insert (label v.header) (label (versionGate v e.proc.code.size),

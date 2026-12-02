@@ -418,4 +418,40 @@ theorem Reference.restoreArgs_size (s : Slots) (args : List Nat) (returned : Slo
     cases pair
     simpa [Array.set!_eq_setIfInBounds] using size
 
+/-- Even if several windows name the same position, its final descriptor
+    has the length of one successful request. Other positions are unchanged. -/
+theorem Reference.prepared_extent (done : prepareCall s args windows = .ok (some (actual,parents)))
+    (arg : args[j]? = some i) :
+    ((∀ w ∈ windows, w.position ≠ j) ∧ actual[j]? = some s[i]!) ∨
+    ∃ w ∈ windows, ∃ child count, w.position = j ∧ readArg s w.count = .ok count ∧
+      actual[j]? = some (some (.byteView child)) ∧ child.length = count.toNat := by
+  have locate (ws : List CallWindow) (before : Slots) (saved : List (Nat × ByteView))
+      (inside : j < before.size)
+      (ran : prepareWindows s args ws before saved = .ok (some (actual,parents))) :
+      ((∀ w ∈ ws, w.position ≠ j) ∧ actual[j]? = before[j]?) ∨
+      ∃ w ∈ ws, ∃ child count, w.position = j ∧ readArg s w.count = .ok count ∧
+        actual[j]? = some (some (.byteView child)) ∧ child.length = count.toNat := by
+    induction ws generalizing before saved with
+    | nil => cases ran; exact .inl ⟨by simp,rfl⟩
+    | cons w rest ih =>
+      obtain ⟨v,_,more⟩ := Result.bind_ok ran
+      obtain ⟨start,_,more⟩ := Result.bind_ok more
+      obtain ⟨count,read,more⟩ := Result.bind_ok more
+      cases fit : v.window start.toNat count.toNat with
+      | none => simp [fit,pure,Except.pure] at more
+      | some child =>
+        simp only [fit] at more
+        rcases ih _ _ (by simpa [Array.set!_eq_setIfInBounds] using inside) more with
+          ⟨plain,endAt⟩ | ⟨other,mem,found⟩
+        · by_cases same : w.position = j
+          · refine .inr ⟨w,by simp,child,count,same,read,?_,?_⟩
+            · simpa [same,Array.set!_eq_setIfInBounds,inside] using endAt
+            · unfold ByteView.window at fit
+              split at fit <;> cases fit; rfl
+          · exact .inl ⟨List.forall_mem_cons.mpr ⟨same,plain⟩,by simpa [Array.set!_eq_setIfInBounds,same] using endAt⟩
+        · exact .inr ⟨other,.tail _ mem,found⟩
+  have inside : j < (gatherArgs s args).size := by
+    simpa [gatherArgs] using (List.getElem?_eq_some_iff.mp arg).1
+  simpa [gatherArgs,List.getElem?_toArray,List.getElem?_map,arg] using locate windows _ [] inside done
+
 end Vive.Core

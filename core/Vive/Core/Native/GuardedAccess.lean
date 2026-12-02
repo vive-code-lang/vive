@@ -31,10 +31,11 @@ def point (plan : Loops.Affine.Plan p) : Sites p := Id.run do
       if (p.code[pc]?.bind Optimizer.Access.atInstr).isSome then sites := sites.insert pc ⟨pc,none,none⟩
   return sites
 
-def stream (sites : Sites p) (s : Loops.Span) (cursor flag : Option String := none) : Sites p :=
-  if (p.code[s.pc]?.bind Optimizer.Access.atInstr).any (fun a => a.owner == s.view && a.width == s.width) then
-    sites.insert s.pc ⟨s.pc,flag,cursor⟩
-  else sites
+/-- Membership in the selected stream carries an independent proof of
+    the complete address, trip and preflight, including its base and stride. -/
+def stream (sites : Sites p) (c : Loops.Ordered.Approved p r)
+    (field : {s // s ∈ c.spans}) (cursor flag : Option String := none) : Sites p :=
+  sites.insert field.val.pc ⟨field.val.pc,flag,cursor⟩
 
 /-- PC renaming does not change an address. A mismatch discards both
     the proposed shortcut and any derived cursor spelling. -/

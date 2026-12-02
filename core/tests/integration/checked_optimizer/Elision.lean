@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
 import Vive.Core.Native.GuardedAccess
-import Vive.Core.Optimize.ElisionProof
+import Vive.Core.Native.BoundsProof
 
 open Vive.Core Optimizer
 
@@ -63,7 +63,7 @@ private def scalar (g : Checked) : IO Unit := do
     let worker : CallBounds.Worker := {proc := q,ranges := Range.select q}
     let evidence : Elision.Evidence worker := {
       graph := pr.graph, inputs := pr.inputs, summary := pr.effects,
-      basic := Elision.start q pr.inputs pr.effects true,
+      basic := Elision.start q pr.graph pr.inputs pr.effects true,
       returned := Thunk.mk fun _ => none, groups := [],window := none,
       stored := StoredWord.analyze q, extents := Elision.incoming pr.graph "take" pr.inputs {},
       gaps := GapPlan.planAccesses q (fun _ => false)}
@@ -93,10 +93,16 @@ private def guarded (g : Checked) : IO Unit := do
   let some t := f.trip | throw (IO.userError "no trip")
   let s := f.accesses[0]!
   let candidate : Loops.Ordered.Counted := {trip := t,spans := #[s],fit := {separate := #[s]}}
-  check (candidate.validates defs r) "matching guarded span rejected"
+  check (candidate.validates defs r && (candidate.approve? p r).isSome) "matching guarded span rejected"
+  -- Consistent span and trip metadata still cannot authorize changing the
+  -- actual index update on the backedge, or silently crossing a new entry.
+  let changed := p.withCode (p.code.map fun
+    | .step (.bin .add d x (.lit 1)) yes no => .step (.bin .add d x (.lit 2)) yes no
+    | ins => ins)
+  check (candidate.approve? changed r).isNone "the trip no longer governs the original backedge"
   for altered in [{s with width := 1}, {s with step := 0}, {s with view := s.view + 1}] do
     let forged := {candidate with spans := #[altered], fit := {separate := #[altered]}}
-    check (!forged.validates defs r) "guarded access no longer matches the checked loop"
+    check (!forged.validates defs r && (forged.approve? p r).isNone) "guarded access no longer matches the checked loop"
   let short := {candidate with fit := {windows := #[⟨s.view,0,1⟩]}}
   check (!short.validates defs r) "a one-byte window covered a four-byte field"
   let some plan := (Loops.Affine.select g p info #[f] effects)[0]? | throw (IO.userError "no affine strip")
@@ -106,7 +112,28 @@ private def guarded (g : Checked) : IO Unit := do
     | throw (IO.userError "no legal strip")
   check (plan.validates info effects && !changed.validates info effects) "affine guard used the wrong field width"
 
+private def provider : IO Unit := do
+  let g ← IO.ofExcept (Vive.Compiler.fromSource "
+private foreign trusted nounwind proc observe c audit_index in i:word ok = err =
+proc read in v:bytes i:word out?:word ok = out err =
+  locals n:word
+  bytes.len n v
+  lt i n ?
+  call observe i -> take take
+take:
+  bytes.load out v i ?
+  return ok
+end")
+  let lower ← IO.ofExcept (Native.Lowering.prepare g "read" "" false)
+  let proof := Native.Bounds.inspect lower
+  let [provider] := proof.providers | throw (IO.userError "provider obligations missing")
+  check (proof.providerTables && !proof.sourceTables && proof.ordinary == 1 && provider.byValue &&
+    provider.retained == [0]) "lost native index retention on success or refusal"
+  let other := {lower with procedureIds := lower.procedureIds.insert "observe" 9}
+  check (!(Native.Bounds.inspect other).providerTables) "an unresolved native identity is not coverage"
+
 def main : IO Unit := do
+  provider
   let g ← IO.ofExcept (Vive.Compiler.fromSource source)
   scalar g
   guarded g

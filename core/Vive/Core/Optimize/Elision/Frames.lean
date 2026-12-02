@@ -1,0 +1,237 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Elision.Flow
+import Vive.Core.Optimize.Elision.Provider
+import Vive.Core.Optimize.Elision.Reference
+
+namespace Vive.Core.Optimizer.Elision
+open Reference
+open Loops.Incoming (length length_congr)
+
+theorem values_eq (eq : s[x.slot]? = t[x.slot]?) : values s x = values t x := by
+  cases x with
+  | word i => exact congrArg Int.ofNat (Range.word_eq eq)
+  | size i => exact congrArg Int.ofNat (extent_congr (congrArg Option.join eq))
+
+private theorem store (raw : runOp policy s m (.store v i val) = .ok out) :
+    values out.slots x = values s x := by
+  by_cases hit : x.slot = v
+  · obtain ⟨owner,live,more⟩ := Result.bind_ok raw
+    cases owner <;> try contradiction
+    · rename_i epoch cells
+      obtain ⟨idx,_,more⟩ := Result.bind_ok more
+      obtain ⟨word,_,done⟩ := Result.bind_ok more
+      dsimp only at done
+      split at done <;> cases done
+      · rfl
+      · have bound : v < s.size := by
+          by_cases h : v < s.size
+          · exact h
+          simp [liveAt,Array.getElem?_eq_none (Nat.le_of_not_gt h)] at live
+        have after := liveAt_set_self (s := s) bound (.owner epoch (cells.set! idx.toNat word))
+        have was : s[v]?.join = some (.owner epoch cells) := by
+          unfold liveAt at live
+          split at live <;> simp_all
+        have now : (s.set! v (some (.owner epoch (cells.set! idx.toNat word))))[v]?.join =
+            some (.owner epoch (cells.set! idx.toNat word)) := by simp [Array.set!_eq_setIfInBounds,bound]
+        cases x <;> simp only [Variable.slot] at hit <;> subst v <;>
+          simp only [values,Range.word,readArg,extent,was,now,length,readLength,after,live,pure,bind,Except.pure,Except.bind,
+            Except.toOption,Option.getD_some] <;> simp [Array.set!_eq_setIfInBounds]
+  · apply values_eq
+    apply Range.reference_writes raw (show Range.writtenSlots out.ok (.store v i val) =
+      some (if out.ok then [v] else []) from rfl)
+    split <;> simp [hit]
+
+private def obs (s : Slots) (i : Nat) := (values s (.word i), values s (.size i))
+
+private def observe (s : Slots) (i : Nat) := (s[i]?).map fun value => obs #[value] 0
+
+private theorem observes (s : Slots) (i : Nat) :
+    observe s i = if i < s.size then some (obs s i) else none := by
+  by_cases h : i < s.size
+  · have slot : (#[s[i]])[0]?.join = s[i]?.join := by simp [h]
+    have eq : Range.word #[s[i]] 0 = Range.word s i := by
+      simp only [Range.word,readArg,liveAt,slot]
+      cases s[i]?.join <;> rfl
+    simp [observe,h,obs,values,eq,extent_congr slot]
+  · simp [observe,h,Array.getElem?_eq_none (Nat.le_of_not_gt h)]
+
+private theorem observed (same : observe t x.slot = observe s x.slot) : values t x = values s x := by
+  rw [observes,observes] at same
+  split at same <;> split at same <;> try contradiction
+  · have eq := Option.some.inj same
+    cases x with
+    | word i => exact congrArg Prod.fst eq
+    | size i => exact congrArg Prod.snd eq
+  · apply values_eq
+    rw [Array.getElem?_eq_none (by omega),Array.getElem?_eq_none (by omega)]
+
+private theorem observed_op (raw : runOp policy s m op = .ok out)
+    (kept : addressKept plan i out.ok op = true) : observe out.slots i = observe s i := by
+  unfold addressKept addressOp at kept
+  split at kept
+  · rw [observes,observes,Reference.run_size raw]
+    simp only [obs,store raw]
+  · unfold observe; rw [CallFrame.primitive_frame raw kept]
+
+def Authorized (p : Checked) (plan : CallFrame.Plan) :=
+  CallFrame.closed (addressBodies (CallFrame.bodies p)) plan
+
+private def Visit (plan : CallFrame.Plan) (p : CheckedProc) (entry : Slots) (pc : Nat) (s : Slots) :=
+  ∀ i, ∃ held, CallFrame.Path (p.code.map addressInstr) plan i (pc,held) ∧
+    (held = true → observe s i = observe entry i)
+
+private theorem Visit.step (prior : Visit plan p entry pc s)
+    (site : p.code[pc]? = some (.step op yes no))
+    (kept : ∀ i, addressKept plan i ok op → observe t i = observe s i) :
+    Visit plan p entry (if ok then yes else no) t := by
+  intro i
+  obtain ⟨h,trace,same⟩ := prior i
+  refine ⟨h && addressKept plan i ok op,.step trace rfl ?_,fun hit =>
+    (kept i (Bool.and_eq_true_iff.mp hit).2).trans (same (Bool.and_eq_true_iff.mp hit).1)⟩
+  cases ok <;> simp [CallFrame.advance,site,addressInstr,addressKept]
+
+private theorem restored (valid : Authorized prog plan)
+    (prepared : prepareCall s args ws = .ok (some (actual,parents)))
+    (found : prog.procs.find? (·.decl.name == name) = some q)
+    (body : Visit plan q (entrySlots q actual) pc returned)
+    (exits : q.code[pc]? = some (.ret ok))
+    (test : addressKept plan i ok (.call name types args ws) = true) :
+    observe (restoreArgs (moveArgs s args) args (restoreParents parents returned)) i = observe s i := by
+  apply ScalarInputs.restore_projection (callee := q) _ prepared
+  intro j pair
+  have passed := List.all_eq_true.mp test (i,j) pair
+  have both : (name,j,ok) ∈ plan.toList ∧ ws.any (·.position == j) = false := by simpa using passed
+  obtain ⟨code,available,all⟩ := CallFrame.checks_iff.mp (List.all_eq_true.mp valid _ both.1)
+  obtain ⟨src,read,rfl⟩ := Option.map_eq_some'.mp available
+  obtain ⟨_,lookup,rfl⟩ := CallFrame.body_of read
+  cases Option.some.inj (lookup.symm.trans found)
+  obtain ⟨h,trace,same⟩ := body j
+  exact ⟨both.2,same (by simpa [CallFrame.intact,exits,addressInstr] using all pc h trace)⟩
+
+private theorem external_call (valid : Authorized prog plan)
+    (found : prog.procs.find? (·.decl.name == name) = some q) (leaf : q.decl.nativeLeaf = some provider)
+    (test : addressKept plan i ok (.call name types args ws)) : i ∉ args := by
+  intro used
+  obtain ⟨j,h⟩ := List.mem_iff_getElem?.mp used
+  have checked := List.all_eq_true.mp test (i,j) (List.mem_zipIdx_iff_getElem?.mpr h)
+  have present : (name,j,ok) ∈ plan.toList := by
+    simp only [bne_self_eq_false,Bool.false_or,Bool.and_eq_true] at checked
+    simpa using checked.1
+  obtain ⟨_,available,_⟩ := CallFrame.checks_iff.mp (List.all_eq_true.mp valid _ present)
+  have no := CallFrame.bodies_none found (by simp [leaf])
+  simp [addressBodies,no] at available
+
+private theorem visit (valid : Authorized prog plan) (path : Provider.History prog policy grant proc init pc s) :
+    Visit plan proc init pc s := by
+  induction path with
+  | entry => exact fun _ => ⟨true,.root List.mem_cons_self,fun _ => rfl⟩
+  | jump _ site prev =>
+    intro i
+    obtain ⟨h,trace,eq⟩ := prev i
+    exact ⟨h,.step trace rfl (by simp [CallFrame.advance,site,addressInstr]),eq⟩
+  | op _ site raw prev => exact prev.step site (fun _ h => observed_op raw h)
+  | scheduled _ site event prev =>
+    apply prev.step site
+    intro i held
+    cases event <;> first | rfl | contradiction
+  | denied _ site _ prev | windowRefused _ site _ prev => exact prev.step (ok := false) site (fun _ _ => rfl)
+  | call _ site prep found _ exits prev body => exact prev.step site (fun _ => restored valid prep found body exits)
+  | native _ site _ found leaf _ prev =>
+    apply prev.step site
+    intro i checked
+    unfold observe
+    rw [Range.call_other _ _ _ i (external_call valid found leaf checked)]
+
+def Frames.Valid (prog : Checked) (inputs : Frames) :=
+  ReturnBounds.InputEvidence prog inputs.retained ∧ Authorized prog inputs.payload.get
+
+theorem Frames.authorized : Authorized prog (Frames.prepare (CallFrame.bodies prog) inputs proc).payload.get := by
+  unfold Authorized
+  simp only [Frames.prepare,Thunk.get,CallFrame.inferFrom]
+  split
+  · simp [CallFrame.closed]
+  · exact CallFrame.solve_closed
+
+theorem Frames.valid (input : ReturnBounds.InputEvidence prog inputs) :
+    Frames.Valid prog (Frames.prepare (CallFrame.bodies prog) inputs proc) :=
+  ⟨input,Frames.authorized⟩
+
+def Edge.applies (e : Edge) (s t : Slots) :=
+  (∀ changed, e.writes = some changed → ∀ x : Variable, x.slot ∉ changed → values t x = values s x) ∧
+  ∀ r ∈ e.rules, r.valid (values s) (values t)
+
+theorem Edge.op {op : Op} (raw : runOp policy s m op = .ok out) (shape : len ≤ s.size) :
+    (ofOp len inputs op out.ok).applies s out.slots := by
+  refine ⟨?_,Rule.instruction_sound raw shape⟩
+  intro changed h x kept
+  simp only [ofOp,Elision.writes] at h
+  split at h
+  · cases raw
+  · exact store raw
+  · cases raw
+  · cases raw
+  · exact values_eq (ScalarInputs.reference_writes raw h _ kept)
+
+theorem Edge.call (input : Frames.Valid prog inputs)
+    (prepared : prepareCall s args ws = .ok (some (values_,parents)))
+    (found : prog.procs.find? (·.decl.name == name) = some q)
+    (child : History prog policy q (entrySlots q values_) ret returned)
+    (exits : q.code[ret]? = some (.ret ok)) :
+    (ofOp len inputs (.call name types args ws) ok).applies s
+      (restoreArgs (moveArgs s args) args (restoreParents parents returned)) := by
+  refine ⟨?_,by simp [ofOp,Rule.instruction]⟩
+  intro changed writes x kept
+  cases writes
+  by_cases written : x.slot ∈ inputs.retained.writes name args
+  · apply observed
+    apply restored (types := types) input.2 prepared found (visit input.2 (Provider.History.lift (supplied := fun _ _ _ _ => False) child)) exits
+    simpa [written] using kept
+  · exact values_eq (ReturnBounds.retained_call input.1 prepared found child written)
+
+
+theorem Edge.denied {op : Op} (why : MayDeny op) : (ofOp len inputs op false).applies s s := by
+  refine ⟨fun _ _ _ _ => rfl,?_⟩
+  cases why <;> simp [ofOp,Rule.instruction]
+
+theorem Edge.scheduled {op : Op} (event : Provider.Observed op s ok t) : (ofOp len inputs op ok).applies s t := by
+  refine ⟨?_,?_⟩
+  · intro changes h x _
+    cases event <;> first | rfl | contradiction
+  · cases event <;> simp [ofOp,Rule.instruction]
+
+def Frames.Supplied (p : Checked) (inputs : Frames) (grant : Provider.Supply) :=
+  InputPlan.Held p inputs.retained grant ∧ Authorized p inputs.payload.get
+
+theorem Edge.localCall (input : Frames.Supplied prog inputs grant)
+    (prepared : prepareCall s args ws = .ok (some (actual,parents)))
+    (found : prog.procs.find? (·.decl.name == name) = some q)
+    (child : Provider.History prog policy grant q (entrySlots q actual) ret returned)
+    (exits : q.code[ret]? = some (.ret ok)) :
+    (ofOp len inputs (.call name types args ws) ok).applies s
+      (restoreArgs (moveArgs s args) args (restoreParents parents returned)) := by
+  refine ⟨?_,by simp [ofOp,Rule.instruction]⟩
+  intro changed writes x kept
+  cases writes
+  by_cases written : x.slot ∈ inputs.retained.writes name args
+  · apply observed
+    apply restored (types := types) input.2 prepared found (visit input.2 child) exits
+    simpa [written] using kept
+  · exact values_eq (input.1.call prepared found child written)
+
+theorem Edge.externalCall (input : Frames.Supplied prog inputs grant)
+    (prepared : prepareCall s args ws = .ok (some (actual,parents)))
+    (found : prog.procs.find? (·.decl.name == name) = some q)
+    (leaf : q.decl.nativeLeaf = some provider) (returned_ : grant q.decl actual ok returned) :
+    (ofOp len inputs (.call name types args ws) ok).applies s
+      (restoreArgs (moveArgs s args) args (restoreParents parents returned)) := by
+  refine ⟨?_,by simp [ofOp,Rule.instruction]⟩
+  intro changed writes x kept
+  cases writes
+  apply values_eq
+  by_cases written : x.slot ∈ inputs.retained.writes name args
+  · apply Range.call_other
+    apply external_call (types := types) (ws := ws) (ok := ok) input.2 found leaf
+    simpa [written] using kept
+  · exact input.1.native prepared found returned_ written
+
+end Vive.Core.Optimizer.Elision

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Access
+import Vive.Core.Optimize.Elision.Flow
 import Vive.Core.Optimize.Loops.Info
 import Vive.Core.Optimize.Loops.Projection
 import Vive.Analysis.RangeVersion
@@ -12,45 +12,14 @@ inductive Guard where
   | iteration (guard : LoopVersion.Guard)
   | entry (guard : RangeVersion.Guard)
 
-/-- Keep the closed solution with the exact guarded region it was solved on. -/
-inductive VersionFacts (graph : Bounds.Graph) : Guard → Type where
-  | iteration (g : LoopVersion.Guard) (table : Array (Option Bounds.Facts))
-      (closed : Bounds.solve graph g.facts = some table) : VersionFacts graph (.iteration g)
-  | entry (g : RangeVersion.Guard) (table : Array (Option Cursor.Facts))
-      (closed : Cursor.solve g.domain graph (g.seed g.domain) = some table) : VersionFacts graph (.entry g)
+def Guard.conditions : Guard → Elision.Row
+  | .iteration g => (Elision.Rule.order (.reg g.index) g.limit 1).before ::
+      g.owners.map (fun owner => .within owner (.reg g.index) 1)
+  | .entry g => [(Elision.Rule.order (.reg g.index) g.limit 0).before,
+      .within g.owner g.limit 1,.within g.owner (.reg g.index) 1]
 
-private def VersionFacts.solve (graph : Bounds.Graph) : (guard : Guard) → Option (VersionFacts graph guard)
-  | .iteration g => match h : Bounds.solve graph g.facts with
-    | some facts => some (.iteration g facts h)
-    | none => none
-  | .entry g => match h : Cursor.solve g.domain graph (g.seed g.domain) with
-    | some facts => some (.entry g facts h)
-    | none => none
-
-def VersionFacts.admits (facts : VersionFacts graph gating) (pc owner : Nat) (index : Arg) : Bool :=
-  match facts with
-  | .iteration _ table _ => (table[pc]?).join.any (Bounds.proves · owner index)
-  | .entry g table _ => (table[pc]?).join.any fun f => g.domain.read f (.word index) (.size owner) == .strict
-
-def VersionFacts.Holds (facts : VersionFacts graph gating) (start : System.State) : Prop :=
-  match facts with
-  | .iteration g .. => Bounds.Holds g.facts start
-  | .entry g .. => Cursor.Valid g.domain (g.seed g.domain) start
-
-theorem VersionFacts.sound (facts : VersionFacts graph gating) (entered : facts.Holds initial)
-    (trace : Visit (Bounds.Step graph) initial pc x) (arg : ∃ w, index.eval x = some w)
-    (elided : facts.admits pc owner index = true) : Bounds.InBounds x owner index := by
-  cases facts with
-  | iteration g table closed =>
-    change (table[pc]?).join.any (Bounds.proves · owner index) = true at elided
-    cases atPC : (table[pc]?).join with
-    | none => rw [atPC] at elided; contradiction
-    | some f => rw [atPC] at elided; exact Bounds.inBounds_on_visit closed entered trace atPC elided
-  | entry g table closed =>
-    change (table[pc]?).join.any (fun f => g.domain.read f (.word index) (.size owner) == .strict) = true at elided
-    cases atPC : (table[pc]?).join with
-    | none => rw [atPC] at elided; contradiction
-    | some f => rw [atPC] at elided; exact Cursor.inBounds_on_visit closed entered trace atPC (beq_iff_eq.mp elided) arg
+def Guard.scope (g : Guard) (r : Loops.Projection) : Elision.Scope :=
+  ⟨r.first,g.conditions,r.contains⟩
 
 /-- The guard either enters at the actual equality header or predicts a
     comparison edge using the original operands in their original order. -/
@@ -69,25 +38,9 @@ structure Version (p : CheckedProc) where
   region : Loops.Projection
   guard : Guard
   admission : Admission p header region.first guard
-  private inputs : InputPlan
-  private summary : EffectPlan
-  private source : Bounds.Graph
-  private origin : source = effects p inputs summary .extent
-  private facts : VersionFacts (region.graph source) guard
+  sites : Elision.Sites p .opaque (guard.scope region)
 
-def Version.unchecked (v : Version p) (pc : Nat) := (v.region.position? pc).any fun i =>
-  (p.code[pc]?.bind Access.atInstr).any fun a => a.width == 1 && v.facts.admits i a.owner a.index
-
-theorem Version.unchecked_sound (v : Version p) (entered : v.facts.Holds start)
-    (path : v.region.Path (effects p v.inputs v.summary .extent) start pc x)
-    (atPC : p.code[pc]?.bind Access.atInstr = some a)
-    (argument : ∃ w, a.index.eval x = some w) (elided : v.unchecked pc = true) :
-    a.width = 1 ∧ Bounds.InBounds x a.owner a.index := by
-  rw [← v.origin] at path
-  obtain ⟨i,loc,visit⟩ := path.visit
-  have h : a.width = 1 ∧ v.facts.admits i a.owner a.index = true := by
-    simpa [unchecked,loc,atPC] using elided
-  exact ⟨h.1,v.facts.sound entered visit argument h.2⟩
+def Version.unchecked (v : Version p) (pc : Nat) := v.sites.pcs.contains pc
 
 private def clonable : Instr → Bool
   | .jump _ | .ret _ => true
@@ -129,8 +82,7 @@ private def operands (a b : Arg) (reversed : Bool) :
   | _,_,_ => none
 
 private def version (p : CheckedProc) (r : Loops.Region) (slots : Array Slot)
-    (inputs : InputPlan) (summary : EffectPlan) (base : Array Bool) (graph : Thunk Bounds.Graph)
-    (origin : graph.get = effects p inputs summary .extent) (iteration reversed : Bool) : Option (Version p) := do
+    (base : Array Bool) (iteration reversed : Bool) : Option (Version p) := do
   let pc := r.header
   let test ← Test.read? p pc
   let live := fun s => p.occupiedAt pc s
@@ -167,21 +119,21 @@ private def version (p : CheckedProc) (r : Loops.Region) (slots : Array Slot)
           (by simp [first,isIteration])⟩
       none)
   let region ← Loops.Projection.ofPCs first members
-  let facts ← VersionFacts.solve (region.val.graph graph.get) g.val
-  let plan : Version p := ⟨pc,region.val,g.val,region.property.symm ▸ g.property,inputs,summary,graph.get,origin,facts⟩
+  let claims := members.filter fun k => (p.code[k]?.bind Access.atInstr).isSome
+  let sites := Elision.selectSites p .opaque (g.val.scope region.val) {} claims
+  let plan : Version p := ⟨pc,region.val,g.val,region.property.symm ▸ g.property,sites⟩
   let count := members.countP fun k => !base[k]?.getD false && plan.unchecked k
   guard (if iteration then count ≥ 2 else count > 0)
   return plan
 
 /-- Each header offers its own guarded version. Sparse membership, local solver
     numbering and exits all refer to this particular natural loop. -/
-def loopVersions (p : CheckedProc) (info : Loops.Info p) (inputs : InputPlan) (summary : EffectPlan) (base : Array Bool) :
+def loopVersions (p : CheckedProc) (info : Loops.Info p) (base : Array Bool) :
     List (Version p) :=
   let slots := p.decl.slots.toArray
   if info.regions.isEmpty || !slots.any (·.ty == .owner) then [] else
-    let graph := Thunk.mk fun _ => effects p inputs summary .extent
     info.regions.toList.flatMap fun r =>
-      let tryGuard := version p r slots inputs summary base graph rfl
+      let tryGuard := version p r slots base
       (tryGuard true false).toList ++ (tryGuard true true).toList ++ (tryGuard false false).toList
 
 end Vive.Core.Optimizer

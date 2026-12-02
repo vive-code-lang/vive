@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Elision
+import Vive.Core.Optimize.Elision.Walk
 import Vive.Core.Optimize.ReturnBoundsProof
+import Vive.Core.Optimize.Loops.IncomingProof
 import Vive.Core.FixedGroups.PreflightBounds
 import Vive.Core.WindowReference
 import Vive.Core.ConservedReference
@@ -24,80 +26,49 @@ theorem emitted_site (e : Evidence w) (found : (validate e claims).data[pc]? = s
 private theorem option_hit {x : Option α} (hit : x.any f = true) : ∃ a, x = some a ∧ f a = true := by
   cases x <;> simp_all
 
-/-- These checks use reference frame observations. The guarded range needs
-    the caller's actual worker-entry gates, even on the full-store path. -/
-theorem reference_bound (e : Evidence w) (found : (validate e claims).data[pc]? = some why)
-    (used : (validate e claims).at pc body = true)
-    (matching : sameAddress w.proc pc op = true) (emitted : Access.ofOp op = some a)
-    (which : why = .returned ∨ why = .difference ∨ why = .range ∨ why = .guardedRange ∨ why = .preflight)
-    (published : ReturnBounds.Issued e.graph e.summary.returned e.inputs)
-    (kept : ReturnBounds.InputEvidence e.graph e.inputs)
-    (gate : body ≠ .ordinary → w.ranges.guardsHold start)
-    (shape : start.size = w.proc.decl.slots.length)
-    (path : History e.graph policy w.proc start pc s)
-    (index : readArg s a.index = .ok v) (length : readLength s a.owner = .ok n)
-    (header : Range.extent s a.owner = n) : v.toNat + a.width ≤ n := by
-  obtain ⟨mode,_,hit⟩ := emitted_site e found used matching emitted
-  rcases which with rfl | rfl | rfl | rfl | rfl
-  · obtain ⟨c,_,checked⟩ := option_hit hit
-    exact c.in_bounds published kept path checked index length
-  · have h := (Bool.and_eq_true_iff.mp hit).2
-    cases idx : a.index with
-    | lit k =>
-      rw [idx] at index h
-      cases index
-      simpa [GapPlan.values,GapPlan.extent,length,Except.toOption] using
-        e.gaps.gap_sound path (show e.gaps.proveGap pc (.extent a.owner) .zero (v.toNat + a.width) = true from h)
-    | reg i =>
-      rw [idx] at index h
-      simpa [GapPlan.values,Range.seen index,GapPlan.extent,length,Except.toOption] using
-        e.gaps.gap_sound path (show e.gaps.proveGap pc (.extent a.owner) (.word i) a.width = true from h)
-  · obtain ⟨size,bound⟩ := Bool.and_eq_true_iff.mp hit
-    have width := beq_iff_eq.mp size
-    have h := w.ranges.reference_bound (by simp) path.toRaw bound index
-    omega
-  · obtain ⟨size,bound⟩ := Bool.and_eq_true_iff.mp hit
-    have width := beq_iff_eq.mp size
-    have hot : body ≠ .ordinary := by intro cold; simp [cold,BoundsAt.admits] at mode
-    have h := w.ranges.reference_bound (fun _ => gate hot) path.toRaw bound index
-    omega
-  · cases idx : a.index with
-    | lit k => simp [Evidence.supports,idx] at hit
-    | reg i =>
-      simp only [Evidence.supports,idx,Bool.and_eq_true] at hit
-      obtain ⟨field,_,checked⟩ := List.any_eq_true.mp hit.2
-      rw [idx] at index
-      simpa [header] using field.reference_bound shape path checked index
+/-- The native index is in elements of this exact reference descriptor.
+    In particular, octet slices and byte views have different headers. -/
+inductive Storage (s : Slots) (owner : Nat) : StorageKind → Nat → Prop where
+  | words (get : readWords s owner = .ok xs) : Storage s owner .words xs.size
+  | bytes (get : liveAt s owner = .ok (.byteView v)) : Storage s owner .bytes v.length
+  | octets (get : liveAt s owner = .ok (.slice xs first stop)) : Storage s owner .octets (stop-first)
+  | host (get : liveAt s owner = .ok (.slice xs first stop)) : Storage s owner .host (stop-first)
 
-/-- The unchecked load and the reference primitive write the same word,
-    preserve memory and take the success edge. -/
-theorem byte_load (e : Evidence w) (found : (validate e claims).data[pc]? = some why)
-    (used : (validate e claims).at pc body = true)
-    (matching : sameAddress w.proc pc (.byteLoad dst owner arg layout) = true)
-    (which : why = .returned ∨ why = .difference ∨ why = .range ∨ why = .guardedRange ∨ why = .preflight)
-    (published : ReturnBounds.Issued e.graph e.summary.returned e.inputs)
-    (kept : ReturnBounds.InputEvidence e.graph e.inputs)
-    (gate : body ≠ .ordinary → w.ranges.guardsHold start)
-    (shape : start.size = w.proc.decl.slots.length)
-    (path : History e.graph policy w.proc start pc s)
-    (view : liveAt s owner = .ok (.byteView bytes)) (index : readArg s arg = .ok v) :
-    runOp policy s mem (.byteLoad dst owner arg layout) =
-      .ok ⟨true,s.set! dst (some (.word (bytes.wordAt mem v.toNat layout))),mem⟩ := by
-  have length : readLength s owner = .ok bytes.length := by simp [readLength,view,bind,Except.bind,pure,Except.pure]
-  have header : Range.extent s owner = bytes.length := by simp [Range.extent,OwnerHeaders.header,OwnerHeaders.tag,view,Except.toOption]
-  have fit : v.toNat + layout.bytes ≤ bytes.length :=
-    reference_bound (a := ⟨.bytes,owner,arg,layout.bytes⟩) e found used matching rfl which published kept gate shape path index length header
-  have read : readByteView s owner = .ok bytes := by simp [readByteView,view,bind,Except.bind,pure,Except.pure]
-  simp [runOp,read,index,Nat.not_lt.mpr fit,bind,Except.bind,pure,Except.pure]
+theorem Storage.length (view : Storage s owner kind n) : readLength s owner = .ok n := by
+  cases view with
+  | words get => exact readLength_of_readWords get
+  | bytes get | octets get | host get => simp [readLength,get,bind,Except.bind,pure,Except.pure]
+
+theorem Storage.header (view : Storage s owner kind n) (has : kind.hasHeader) :
+    Range.extent s owner = n := by
+  cases view with
+  | words get => exact Range.extent_words get
+  | bytes get => simp [Range.extent,OwnerHeaders.header,OwnerHeaders.tag,get,Except.toOption]
+  | octets _ | host _ => contradiction
+
+theorem Storage.extent (view : Storage s owner kind n) : Elision.extent s owner = n := by
+  simp only [Elision.extent,Loops.Incoming.length,view.length,Except.toOption,Option.getD_some]
+  split <;> try rfl
+  all_goals
+    rename_i hit
+    cases view with
+    | words get => simp only [readWords,liveAt,hit,bind,Except.bind] at get; contradiction
+    | bytes get | octets get | host get => simp only [liveAt,hit] at get; cases get
+
+theorem Storage.words? (view : Storage s owner kind n) (words : kind = .words) :
+    ∃ xs, readWords s owner = .ok xs ∧ xs.size = n := by
+  cases view with
+  | words get => exact ⟨_,get,rfl⟩
+  | bytes _ | octets _ | host _ => contradiction
 
 theorem probe_bound (e : Evidence w) (hit : e.supports pc a .window = true)
-    (shape : start.size = w.proc.decl.slots.length) (path : History e.graph policy w.proc start pc s)
+    (shape : start.size = w.proc.decl.slots.length) (path : Analysis.Visit (RawStep w.proc policy) start pc s)
     (index : readArg s a.index = .ok v) (words : readWords s a.owner = .ok cells) :
     v.toNat + a.width ≤ cells.size := by
   obtain ⟨size,selected⟩ := Bool.and_eq_true_iff.mp hit
   obtain ⟨window,_,checked⟩ := option_hit selected
-  have width := beq_iff_eq.mp size
-  have h := window.reference_read_in_bounds shape path.toRaw checked words index
+  have width := beq_iff_eq.mp (Bool.and_eq_true_iff.mp size).2
+  have h := window.reference_read_in_bounds shape path checked words index
   omega
 
 theorem full_store (e : Evidence w) (hit : e.supports pc a .fullStore = true)
@@ -115,72 +86,193 @@ theorem full_store (e : Evidence w) (hit : e.supports pc a .fullStore = true)
     is a fresh upper bound on the actual index in the current frame. -/
 theorem incoming_bound (e : Evidence w) (hit : e.supports pc a .callWindow = true)
     (reach : Reachable e.graph policy root args initial w.proc pc s)
-    (lower : ∀ n, (e.extents.rows.getD w.proc.decl.name []).lookup a.owner = some n → n ≤ length)
+    (rootLookup : e.graph.procs.find? (·.decl.name == e.extents.root) = some root)
+    (input : ReturnBounds.InputEvidence e.graph e.inputs)
+    (read : readLength s a.owner = .ok length)
     (index : readArg s a.index = .ok v) : v.toNat + a.width ≤ length := by
-  obtain ⟨n,min,check⟩ := option_hit (Bool.and_eq_true_iff.mp hit).2
+  obtain ⟨n,seen,check⟩ := option_hit (Bool.and_eq_true_iff.mp hit).2
   obtain ⟨cap,upper,fit⟩ := option_hit check
+  obtain ⟨claims,verified⟩ := e.extents.checked
+  have name := beq_iff_eq.mp (List.find?_some (p := fun q : CheckedProc => q.decl.name == e.extents.root) rootLookup)
+  rw [verified,← name] at seen
+  rw [← name] at rootLookup
+  have lower := Loops.Incoming.valid_at input rootLookup reach seen
+  simp only [Loops.Incoming.length,read,Except.toOption,Option.getD_some] at lower
   exact Nat.le_trans (Nat.add_le_add_right (e.stored.upper_bound reach upper index) _)
-    (Nat.le_trans (of_decide_eq_true fit) (lower n min))
+    (Nat.le_trans (of_decide_eq_true fit) lower)
+
+/-- Both producers discharge every entering and cyclic edge of the
+    checked worker. Neither depends on an assumed SSA or loop simulation. -/
+theorem simplified_bound (e : Evidence w) (which : why = .simplified ∨ why = .entry)
+    (hit : e.supports pc a why = true) (site : w.proc.code[pc]?.bind Access.atInstr = some a)
+    (input : ReturnBounds.InputEvidence e.graph e.inputs)
+    (path : History e.graph policy w.proc start pc s) (shape : w.proc.decl.slots.length ≤ start.size)
+    (index : readArg s a.index = .ok v) (size : extent s a.owner = n) :
+    v.toNat + a.width ≤ n := by
+  have kept : Frames.Valid e.graph e.basic.frames := by rw [e.basic.origin]; exact Frames.valid input
+  obtain ⟨cert,fit⟩ : ∃ c : Certificate w.proc e.basic.frames {}, c.admits pc a := by
+    rcases which with rfl | rfl
+    · exact e.basic.sites.get.checked pc a hit site
+    · exact e.entries.checked pc a hit site
+  exact cert.access kept path shape fit index size
 
 
-private theorem simple_bound (p : CheckedProc) (graph : Bounds.Graph)
-    (path : Visit (Bounds.Step graph) initial pc frame)
-    (arg : ∃ v, a.index.eval frame = some v)
-    (site : p.code[pc]?.bind Access.atInstr = some a)
-    (hit : (accessBounds p graph)[pc]? = some true) :
-    Bounds.InBounds frame a.owner a.index (a.width-1) := by
-  obtain ⟨op,atPC,address⟩ := Option.bind_eq_some.mp site
-  let sites := p.code.map Access.atInstr
-  have loc : sites[pc]? = some (some a) := by simp [sites,atPC,address]
-  let table := (Bounds.solve graph []).getD #[]
-  let base := sites.mapIdx fun pc site => site.any fun a =>
-    (table[pc]?).join.any (Bounds.proves · a.owner a.index (a.width-1))
-  have fromBase (h : base[pc]? = some true) : Bounds.InBounds frame a.owner a.index (a.width-1) := by
-    simp only [base,Array.getElem?_mapIdx,loc,Option.map_some,Option.any_some,Option.some.injEq] at h
-    have test := Option.some.inj h
-    change (table[pc]?).join.any (Bounds.proves · a.owner a.index (a.width-1)) = true at test
-    obtain ⟨f,found,admit⟩ := option_hit test
-    cases solved : Bounds.solve graph [] with
-    | none => simp [table,solved] at found
-    | some res =>
-      simp only [table,solved,Option.getD_some] at found
-      exact Bounds.inBounds_on_visit solved (fun _ h => by cases h) path found admit
-  unfold accessBounds at hit
-  dsimp only at hit
-  split at hit
-  · change (#[] : Array Bool)[pc]? = some true at hit
-    simp at hit
-  · split at hit
-    · rename_i d _
-      split at hit
-      · rename_i cursors solved
-        change (sites.mapIdx _)[pc]? = some true at hit
-        rw [Array.getElem?_mapIdx,loc] at hit
-        have either := Option.some.inj hit
-        change (base[pc]! || (a.width == 1 && (cursors[pc]?).join.any (fun f => d.val.read f (.word a.index) (.size a.owner) == .strict))) = true at either
-        simp only [Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq] at either
-        rcases either with known | ⟨size,strict⟩
-        · apply fromBase
-          obtain ⟨inside,_⟩ := Array.getElem?_eq_some_iff.mp loc
-          have b : pc < base.size := by simpa [base] using inside
-          change base[pc]! = true at known
-          simpa [b,getElem!_pos base pc b] using known
-        · obtain ⟨f,found,admit⟩ := option_hit strict
-          rw [size]
-          exact Cursor.inBounds_on_visit solved (fun _ impossible => by simp at impossible)
-            path found (beq_iff_eq.mp admit) arg
-      · exact fromBase hit
-    · exact fromBase hit
+/-- Each copied worker runs under the dispatch predicate for that body. -/
+def dispatched (w : CallBounds.Worker) (s : Slots) : Body → Prop
+  | .ordinary => True
+  | .guarded => w.ranges.guardsHold s
+  | .full => ∃ full, w.stores = some full ∧ full.config.guardsHold w.ranges.guards s
 
-theorem simplified_bound (e : Evidence w) (hit : e.supports pc a .simplified = true)
-    (site : w.proc.code[pc]?.bind Access.atInstr = some a)
-    (path : Visit (Bounds.Step (effects w.proc e.inputs e.summary .extent)) initial pc frame)
-    (arg : ∃ v, a.index.eval frame = some v) :
-    Bounds.InBounds frame a.owner a.index (a.width-1) := by
-  simp only [Evidence.supports,e.basic.origin,simple] at hit
-  split at hit
-  · apply simple_bound _ _ path arg site
-    cases found : (accessBounds w.proc (effects w.proc e.inputs e.summary .extent))[pc]? <;> simp_all
-  · simp at hit
+theorem dispatched.ranges (gate : dispatched w s body) (hot : body ≠ .ordinary) :
+    w.ranges.guardsHold s := by
+  cases body with
+  | ordinary => contradiction
+  | guarded => exact gate
+  | full =>
+    obtain ⟨full,_,fit⟩ := gate
+    exact full.input_guards fit
+
+/-- Intraprocedural certificates need no information about the returned
+    formals, including after provider calls and scheduler refusal. -/
+private theorem scalar_bound {why : BoundsAt} (e : Evidence w) (mode : why.admits body) (hit : e.supports pc a why)
+    (which : why = .difference ∨ why = .range ∨ why = .guardedRange ∨ why = .preflight ∨
+      why = .window ∨ why = .fullStore)
+    (gate : dispatched w start body) (shape : start.size = w.proc.decl.slots.length)
+    (path : Analysis.Visit (RawStep w.proc policy) start pc s)
+    (index : readArg s a.index = .ok v) (storage : Storage s a.owner a.kind n) :
+    v.toNat + a.width ≤ n := by
+  have length := storage.length
+  rcases which with rfl | rfl | rfl | rfl | rfl | rfl
+  · have h := (Bool.and_eq_true_iff.mp hit).2
+    cases idx : a.index with
+    | lit k =>
+      rw [idx] at index h
+      cases index
+      simpa [GapPlan.values,GapPlan.extent,length,Except.toOption] using
+        e.gaps.gap_on_visit path (show e.gaps.proveGap pc (.extent a.owner) .zero (v.toNat + a.width) = true from h)
+    | reg i =>
+      rw [idx] at index h
+      simpa [GapPlan.values,Range.seen index,GapPlan.extent,length,Except.toOption] using
+        e.gaps.gap_on_visit path (show e.gaps.proveGap pc (.extent a.owner) (.word i) a.width = true from h)
+  · obtain ⟨size,bound⟩ := Bool.and_eq_true_iff.mp hit
+    have header := storage.header (Bool.and_eq_true_iff.mp size).1
+    have width := beq_iff_eq.mp (Bool.and_eq_true_iff.mp size).2
+    have h := w.ranges.reference_bound (by simp) path bound index
+    omega
+  · obtain ⟨size,bound⟩ := Bool.and_eq_true_iff.mp hit
+    have header := storage.header (Bool.and_eq_true_iff.mp size).1
+    have width := beq_iff_eq.mp (Bool.and_eq_true_iff.mp size).2
+    have hot : body ≠ .ordinary := by intro cold; simp [cold,BoundsAt.admits] at mode
+    have h := w.ranges.reference_bound (fun _ => gate.ranges hot) path bound index
+    omega
+  · cases idx : a.index with
+    | lit k => simp [Evidence.supports,idx] at hit
+    | reg i =>
+      simp only [Evidence.supports,idx,Bool.and_eq_true] at hit
+      obtain ⟨field,_,checked⟩ := List.any_eq_true.mp hit.2
+      rw [idx] at index
+      have header := storage.header (by rw [of_decide_eq_true hit.1]; rfl)
+      simpa [header] using field.bound_on_visit shape path checked index
+
+  ·
+    have word := of_decide_eq_true (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp hit).1).1
+    obtain ⟨cells,view,rfl⟩ := storage.words? word
+    exact probe_bound e hit shape path index view
+  ·
+    simp only [Evidence.supports,Bool.and_eq_true,decide_eq_true_eq,beq_iff_eq] at hit
+    obtain ⟨full,source,accepted⟩ := option_hit hit.2
+    have ok : body = .full := by cases body <;> simp_all [BoundsAt.admits]
+    rw [ok] at gate
+    obtain ⟨_,stores,fit⟩ := gate
+    cases Option.some.inj (source.symm.trans stores)
+    have h := full.reference_bound fit path accepted index
+    have measured := storage.header (by rw [hit.1.1.1]; rfl)
+    have width := hit.1.1.2
+    omega
+
+/-- All producers use the logical width of the actual access. The incoming
+    path is needed for the caller-derived minimum. The per-invocation trace
+    connects guarded entries to this precise frame. -/
+theorem reference_bound (e : Evidence w) (used : (validate e claims).at pc body = true)
+    (matching : sameAddress w.proc pc op = true) (emitted : Access.ofOp op = some a)
+    (published : ReturnBounds.Issued e.graph e.summary.returned e.inputs)
+    (kept : ReturnBounds.InputEvidence e.graph e.inputs)
+    (rootLookup : e.graph.procs.find? (·.decl.name == e.extents.root) = some root)
+    (reach : Reachable e.graph policy root args initial w.proc pc s)
+    (gate : dispatched w start body) (shape : start.size = w.proc.decl.slots.length)
+    (path : History e.graph policy w.proc start pc s)
+    (index : readArg s a.index = .ok v) (storage : Storage s a.owner a.kind n) :
+    v.toNat + a.width ≤ n := by
+  obtain ⟨why,found,_⟩ := option_hit used
+  obtain ⟨mode,site,hit⟩ := emitted_site e found used matching emitted
+  cases why with
+  | unknown => cases body <;> contradiction
+  | simplified => exact simplified_bound e (.inl rfl) hit site kept path (Nat.le_of_eq shape.symm) index storage.extent
+  | entry => exact simplified_bound e (.inr rfl) hit site kept path (Nat.le_of_eq shape.symm) index storage.extent
+  | returned =>
+    obtain ⟨c,_,checked⟩ := option_hit hit
+    exact c.in_bounds published kept path checked index storage.length
+  | callWindow => exact incoming_bound e hit reach rootLookup kept storage.length index
+  | window | fullStore | preflight | range | guardedRange | difference =>
+    exact scalar_bound e mode hit (by simp) gate shape path.toRaw index storage
+
+theorem provider_bound (e : Evidence w) (used : (validate e claims).at pc body = true)
+    (matching : sameAddress w.proc pc op = true) (emitted : Access.ofOp op = some a)
+    (published : ReturnBounds.Issued e.graph e.summary.returned e.inputs)
+    (kept : InputPlan.Held e.graph e.inputs (ReturnBounds.Supply e.inputs e.summary.returned))
+    (rootLookup : e.graph.procs.find? (·.decl.name == e.extents.root) = some root)
+    (saved : Provider.SavedPath e.graph policy (ReturnBounds.Supply e.inputs e.summary.returned) root initial w.proc start stack)
+    (gate : dispatched w start body) (shape : start.size = w.proc.decl.slots.length)
+    (path : Provider.History e.graph policy (ReturnBounds.Supply e.inputs e.summary.returned) w.proc start pc s)
+    (index : readArg s a.index = .ok v) (storage : Storage s a.owner a.kind n) :
+    v.toNat + a.width ≤ n := by
+  obtain ⟨why,found,_⟩ := option_hit used
+  obtain ⟨mode,site,hit⟩ := emitted_site e found used matching emitted
+  have checked_ (t : Sites w.proc e.basic.frames) (use_ : t.pcs.contains pc) : v.toNat + a.width ≤ n := by
+    obtain ⟨proof,fit⟩ := t.checked pc a use_ site
+    have input : Frames.Supplied e.graph e.basic.frames (ReturnBounds.Supply e.inputs e.summary.returned) := by
+      rw [e.basic.origin]; exact ⟨kept,Frames.authorized⟩
+    exact proof.safe_at (proof.supplied input path (Nat.le_of_eq shape.symm)) fit index storage.extent
+  cases why with
+  | unknown => cases body <;> contradiction
+  | simplified => exact checked_ e.basic.sites.get hit
+  | entry => exact checked_ e.entries hit
+  | returned =>
+    obtain ⟨c,_,checked⟩ := option_hit hit
+    exact c.with_provider published kept path checked index storage.length
+  | callWindow =>
+    obtain ⟨low,seen,check⟩ := option_hit (Bool.and_eq_true_iff.mp hit).2
+    obtain ⟨cap,upper,fit⟩ := option_hit check
+    obtain ⟨claims,verified⟩ := e.extents.checked
+    have name := List.find?_some rootLookup
+    simp only [beq_iff_eq] at name
+    rw [verified,← name] at seen
+    rw [← name] at rootLookup
+    have lower := Loops.Incoming.valid_provider kept rootLookup saved path seen
+    simp only [Loops.Incoming.length,storage.length,Except.toOption,Option.getD_some] at lower
+    exact Nat.le_trans (Nat.add_le_add_right (e.stored.upper_on_visit path.raw upper index) _)
+      (Nat.le_trans (of_decide_eq_true fit) lower)
+  | window | fullStore | preflight | range | guardedRange | difference =>
+    exact scalar_bound e mode hit (by simp) gate shape path.raw index storage
+
+/-- The unchecked load and the reference primitive write the same word,
+    preserve memory and take the success edge. -/
+theorem byte_load (e : Evidence w)
+    (used : (validate e claims).at pc body = true)
+    (matching : sameAddress w.proc pc (.byteLoad dst owner arg layout) = true)
+    (published : ReturnBounds.Issued e.graph e.summary.returned e.inputs)
+    (kept : ReturnBounds.InputEvidence e.graph e.inputs)
+    (rootLookup : e.graph.procs.find? (·.decl.name == e.extents.root) = some root)
+    (reach : Reachable e.graph policy root args initial w.proc pc s)
+    (gate : dispatched w start body)
+    (shape : start.size = w.proc.decl.slots.length)
+    (path : History e.graph policy w.proc start pc s)
+    (view : liveAt s owner = .ok (.byteView bytes)) (index : readArg s arg = .ok v) :
+    runOp policy s mem (.byteLoad dst owner arg layout) =
+      .ok ⟨true,s.set! dst (some (.word (bytes.wordAt mem v.toNat layout))),mem⟩ := by
+  have fit : v.toNat + layout.bytes ≤ bytes.length :=
+    reference_bound (a := ⟨.bytes,owner,arg,layout.bytes⟩) e used matching rfl published kept rootLookup reach gate shape path index (.bytes view)
+  have read : readByteView s owner = .ok bytes := by simp [readByteView,view,bind,Except.bind,pure,Except.pure]
+  simp [runOp,read,index,Nat.not_lt.mpr fit,bind,Except.bind,pure,Except.pure]
 
 end Vive.Core.Optimizer.Elision

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CallBounds.Plan
 import Vive.Core.Optimize.Access
+import Vive.Core.Optimize.Elision.Flow
 import Vive.Core.Optimize.FixedGroups.Preflight
 import Vive.Core.Optimize.Loops.EntrySpan
 import Vive.Core.Optimize.Loops.Inputs
@@ -40,7 +41,7 @@ def BoundsAt.producer : BoundsAt → String
 
 namespace Elision
 
-deriving instance DecidableEq for StorageKind, Access
+deriving instance DecidableEq for Access
 
 /-- A cloned or rewritten instruction cannot borrow a check at this PC
     unless the planned and emitted addresses coincide in all four fields. -/
@@ -53,73 +54,75 @@ def simple (p : CheckedProc) (inputs : InputPlan) (summary : EffectPlan) (enable
   if enabled && p.code.any (fun i => (Access.atInstr i).isSome)
   then accessBounds p (effects p inputs summary .extent) else #[]
 
-/-- Check ordinary loop proofs with no assumed input constants, guard
-    outcomes or recipe choices. Reconstruct the trip and spans from the
-    final frame and replay each external entry on that projection. -/
-def entries (p : CheckedProc) (summary : EffectPlan) (gaps : GapPlan.Plan p)
-    (claimed : Std.HashSet Nat) : Std.HashSet Nat := Id.run do
-  if claimed.isEmpty then return {}
-  let info := Loops.discover p
-  let defs := Loops.Definitions.build p {} info summary
-  let ctx := Thunk.mk fun _ => Loops.EntrySpan.prepare p summary gaps
-  let mut accepted : Std.HashSet Nat := {}
-  for r in info.regions do
-    if !r.members.any claimed.contains then continue
-    let skip := fun pc => !claimed.contains pc || accepted.contains pc
-    for pc in Loops.EntrySpan.covered ctx r (defs.facts r) skip do
-      accepted := accepted.insert pc
-  return accepted
+structure Simple (p : CheckedProc) (graph : Checked) (inputs : InputPlan) where
+  frames : Frames
+  origin : frames = Frames.prepare (CallFrame.bodies graph) inputs p
+  sites : Thunk (Sites p frames)
 
-structure Simple (p : CheckedProc) (inputs : InputPlan) (summary : EffectPlan) where
-  enabled : Bool
-  data : Thunk (Array Bool)
-  origin : data.get = simple p inputs summary enabled
+def Simple.bits (b : Simple p graph inputs) : Array Bool :=
+  let pcs := b.sites.get.pcs
+  if pcs.isEmpty then #[] else p.code.mapIdx fun pc _ => pcs.contains pc
 
-def start (p : CheckedProc) (inputs : InputPlan) (summary : EffectPlan) (enabled : Bool) :
-    Simple p inputs summary := ⟨enabled,Thunk.mk (fun _ => simple p inputs summary enabled),rfl⟩
+def start (p : CheckedProc) (graph : Checked) (inputs : InputPlan) (summary : EffectPlan) (enabled : Bool) :
+    Simple p graph inputs :=
+  let frames := Frames.prepare (CallFrame.bodies graph) inputs p
+  ⟨frames,rfl,Thunk.mk fun _ =>
+    let claims := (simple p inputs summary enabled).toList.zipIdx.filterMap fun (ok,pc) =>
+      if ok then some pc else none
+    selectSites p frames {} {} claims.toArray⟩
+
+/-- A proposed stride supplies a multiplier only. Checking on the real
+    incoming edges establishes induction even if discovery missed a path. -/
+def hintsOf (facts : Array (Loops.Facts p)) : Hints :=
+  facts.foldl (init := {}) fun hints f =>
+    match f.trip with
+    | none => hints
+    | some t => hints.insert t.test (f.accesses.toList.map (·.step.natAbs)).eraseDups
 
 /-- Recheck claims once for all workers of this export. Callers of a different
     export, including a second entry into the same helper, may have smaller views. -/
 structure Incoming (graph : Checked) (inputs : InputPlan) where
+  root : String
   rows : Loops.ExtentIndex
-  checked : ∃ root claims, rows = Loops.validateExtents graph root inputs claims
+  checked : ∃ claims, rows = Loops.validateExtents graph root inputs claims
 
 def incoming (graph : Checked) (root : String) (inputs : InputPlan) (claims : Loops.ExtentIndex) :
-    Incoming graph inputs := ⟨Loops.validateExtents graph root inputs claims,root,claims,rfl⟩
+    Incoming graph inputs := ⟨root,Loops.validateExtents graph root inputs claims,claims,rfl⟩
 
 structure Evidence (w : CallBounds.Worker) where
   graph : Checked
   inputs : InputPlan
   summary : EffectPlan
-  basic : Simple w.proc inputs summary
+  basic : Simple w.proc graph inputs
   returned : Thunk (Option (ReturnBounds.Certificate w.proc summary.returned inputs))
   groups : List (FixedGroups.Preflight.Field w.proc)
   window : Option (Window.Plan w.proc)
   stored : StoredWord.Plan w.proc
   extents : Incoming graph inputs
   gaps : GapPlan.Plan w.proc := {}
-  loopEntries : Std.HashSet Nat := {}
-  replayed : loopEntries = {} ∨ ∃ claimed, loopEntries = entries w.proc summary gaps claimed := by exact Or.inl rfl
+  entries : Sites w.proc basic.frames := {}
 
-def Evidence.withLoops (e : Evidence w) (gaps : GapPlan.Plan w.proc) (claims : Std.HashSet Nat) : Evidence w :=
-  {e with gaps, loopEntries := entries w.proc e.summary gaps claims, replayed := .inr ⟨claims,rfl⟩}
+def Evidence.withLoops (e : Evidence w) (gaps : GapPlan.Plan w.proc) (facts : Array (Loops.Facts w.proc))
+    (claims : Std.HashSet Nat) : Evidence w :=
+  {e with gaps, entries := if claims.isEmpty then {} else
+    selectSites w.proc e.basic.frames {} (hintsOf facts) claims.toArray}
 
 /-- A producer names a kind of evidence, never a new address. The current
     instruction supplies the storage, index and entire logical field width. -/
 def Evidence.supports (e : Evidence w) (pc : Nat) (a : Access) : BoundsAt → Bool
   | .unknown => false
-  | .simplified => e.basic.data.get[pc]?.getD false
+  | .simplified => e.basic.sites.get.pcs.contains pc
   | .returned => e.returned.get.any (·.admits pc a)
-  | .preflight => a.kind == .bytes && (match a.index with
+  | .preflight => decide (a.kind = .bytes) && (match a.index with
       | .reg i => e.groups.any (·.admits pc a.owner i a.width)
       | .lit _ => false)
-  | .range => a.width == 1 && w.ranges.admits false pc a.owner a.index
-  | .guardedRange => a.width == 1 && w.ranges.admits true pc a.owner a.index
-  | .window => a.width == 1 && e.window.any (·.admits pc a.owner a.index)
-  | .fullStore => a.width == 1 && (w.proc.code[pc]? matches some (.step (.store ..) ..)) &&
+  | .range => a.kind.hasHeader && a.width == 1 && w.ranges.admits false pc a.owner a.index
+  | .guardedRange => a.kind.hasHeader && a.width == 1 && w.ranges.admits true pc a.owner a.index
+  | .window => decide (a.kind = .words) && a.width == 1 && e.window.any (·.admits pc a.owner a.index)
+  | .fullStore => decide (a.kind = .words) && a.width == 1 && (w.proc.code[pc]? matches some (.step (.store ..) ..)) &&
       w.stores.any (·.admits pc a.owner a.index)
   | .difference => a.kind != .host && e.gaps.proves (.indexed pc a.owner a.index a.width)
-  | .entry => e.loopEntries.contains pc
+  | .entry => e.entries.pcs.contains pc
   | .callWindow => a.kind == .bytes && ((e.extents.rows.getD w.proc.decl.name []).lookup a.owner).any fun n =>
       (e.stored.upper? pc a.index).any (fun i => i + a.width ≤ n)
 
@@ -151,6 +154,12 @@ structure Table (w : CallBounds.Worker) where
 
 def validate (e : Evidence w) (claims : Array BoundsAt) : Table w :=
   ⟨claims.mapIdx (decideAt e),e,fun _ _ => accepted e claims⟩
+
+/-- The plan consumer may use exactly the graph, root and summaries with
+    which validation ran. The witness is erased and does not retain a graph. -/
+def Table.Issued (t : Table w) (graph : Checked) (root : String) (inputs : InputPlan) (summary : EffectPlan) : Prop :=
+  ∃ e claims, t = validate e claims ∧ e.graph = graph ∧ e.extents.root = root ∧
+    e.inputs = inputs ∧ e.summary = summary
 
 def Table.at (t : Table w) (pc : Nat) (body : Body) :=
   (t.data[pc]?).any (·.admits body)

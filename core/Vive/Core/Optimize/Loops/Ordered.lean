@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Elision.Stream
 import Vive.Core.Optimize.Loops.Arithmetic
 import Vive.Core.Optimize.Loops.FieldRanges
 import Vive.Core.Optimize.EffectSummary
@@ -8,7 +9,9 @@ import Vive.Core.Optimize.Loops.Motion
 
 namespace Vive.Core.Loops.Ordered
 
-deriving instance BEq for Span, Trip, Transfer, Destination, Bulk
+deriving instance DecidableEq for Span
+deriving instance BEq for Trip, Transfer, Destination, Bulk
+open Optimizer.Elision (Form)
 
 /-- All accesses in a monotone stream fit if the view has at least
     `fixed + rate * limit` elements. The lowerer tests this by division. -/
@@ -116,10 +119,48 @@ def Counted.validates (c : Counted) (defs : Definitions p) (r : Region) : Bool :
     unless bulk? p r f c.trip c.spans == some {b with disjoint := false} do return false
   return true
 
+/-- Excluding the final iteration leaves this many elements of slack
+    at the entry. The gate contributes `fixed + rate * limit`. -/
+def Window.margin (w : Window) (t : Trip) (s : Span) : Form :=
+  let left := (Form.literal ((w.fixed : Int) + s.step - s.offset - s.width)).plus (.arg t.limit) (w.rate - s.step)
+  (left.plus (.term (.word t.counter)) s.step).plus (.arg s.base) (-s.scale)
+
+def Window.eligible (w : Window) (t : Trip) (s : Span) :=
+  decide (t.postTest = false ∧ t.phase = 0 ∧ t.step = 1 ∧ t.relation = .less ∧
+    w.view = s.view ∧ 0 ≤ s.scale ∧ 0 ≤ s.step ∧ 0 ≤ s.offset)
+
+abbrev members (r : Region) := Std.HashSet.ofList r.members.toList
+
+def Window.protects (p : CheckedProc) (r : Region) (t : Trip) (s : Span) (w : Window) :=
+  w.eligible t s && (Optimizer.Elision.verifyEntry p r.header (members r) [w.margin t s]).isSome
+
+def Preflight.protects (fit : Preflight) (p : CheckedProc) (r : Region) (t : Trip) (s : Span) :=
+  decide (s ∈ fit.separate.toList) || fit.windows.toList.any (Window.protects p r t s)
+
+structure Approved (p : CheckedProc) (r : Region) extends Counted where
+  projection : Optimizer.Elision.Stream.Certified p r.header (members r) trip guards spans.toList
+  coverage : spans.toList.all (fit.protects p r trip)
+
+instance : CoeOut (Approved p r) Counted := ⟨Approved.toCounted⟩
+
+/-- A merged gate may depend on an entry constant. If that constant
+    cannot be proved, test the actual stream endpoints instead. -/
+private def individual (p : CheckedProc) (r : Region) (c : Counted)
+    (ok : Optimizer.Elision.Stream.Certified p r.header (members r) c.trip c.guards c.spans.toList) : Approved p r :=
+  ⟨{c with fit := {separate := c.spans}},ok,by
+    apply List.all_eq_true.mpr
+    intro span member
+    exact Bool.or_eq_true_iff.mpr (.inl (decide_eq_true member))⟩
+
+def Counted.approve? (p : CheckedProc) (r : Region) (c : Counted) : Option (Approved p r) := do
+  let ok ← Optimizer.Elision.Stream.validate p r.header (members r) c.trip c.guards c.spans.toList
+  if covered : c.spans.toList.all (c.fit.protects p r c.trip) then return ⟨c,ok.down,covered⟩
+  return individual p r c ok.down
+
 inductive Plan (p : CheckedProc) where
   | elements (region : Region) (map : Elements)
-  | counted (region : Region) (variants : Array Counted)
-  | shared (region : Region) (preflight : Counted)
+  | counted (region : Region) (variants : Array (Approved p region))
+  | shared (region : Region) (preflight : Approved p region)
   | motion (region : Region) (scratch : Motion.Plan)
   deriving Inhabited
 
@@ -148,7 +189,7 @@ def Plan.sharedSpan? (plan : Plan p) : Option (Plan p) := do
   guard (!c.spans.isEmpty && c.spans.all fun s =>
     s.scale == 1 && s.offset == 0 &&
       (Optimizer.Access.atInstr p.code[s.pc]!).any (·.index == s.base))
-  return .shared r {c with fit := {separate := c.spans}}
+  return .shared r (individual p r c.toCounted c.projection)
 
 private def counted? (p : CheckedProc) (r : Region) (f : Facts p) (defs : Definitions p) (proved : Nat → Bool)
     (ranges : Thunk SSA.WordFacts.Context) : Option Counted := do
@@ -217,11 +258,11 @@ def select (program : Checked) (p : CheckedProc) (r : Region)
     if c.guards.isEmpty && c.spans.isEmpty && c.fields.probes.isEmpty &&
         !c.arithmetic.bounded && c.trip.step.natAbs == 1 then
       return {proved := c.arithmetic.tests, offer := motion c.motion}
-    return {offer := some (.counted r #[c])}
+    if let some ready := c.approve? p r then return {offer := some (.counted r #[ready])}
   let mut variants := #[]
   for choice in (entryGuards p r).toList.take 4 do
     if let some c := counted? p r (defs.facts r (choice :: f.guards)) defs proved ranges then
-      variants := variants.push c
+      if let some ready := c.approve? p r then variants := variants.push ready
   if !variants.isEmpty then return {offer := some (.counted r variants)}
   return {offer := motion (Motion.select defs r ordinary.get)}
 

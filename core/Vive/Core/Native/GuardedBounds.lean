@@ -1,0 +1,97 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.GuardedAccess
+import Vive.Core.Optimize.Elision.Guarded
+import Vive.Core.Optimize.Elision.OrderedProof
+import Vive.Core.Optimize.Elision.RowsProof
+
+namespace Vive.Core.Native.GuardedAccess
+open Optimizer Reference
+variable {pc : Nat} {w : Optimizer.Procedure} {flag : Option String}
+
+/-- A flag can skip the check only on its fitted path. -/
+def omits (active : String → Bool) : AccessBounds → Bool
+  | .proved => true
+  | .checked => false
+  | .preflight flag => active flag
+
+theorem selected (skip : omits active (resolve w pc op body gate).1)
+    (emitted : Access.ofOp op = some a) :
+    w.proc.code[pc]?.bind Access.atInstr = some a ∧
+    (w.inBounds pc body ∨ ∃ g, gate = some g ∧ g.pc = pc ∧ g.flag.all active) := by
+  unfold resolve at skip
+  cases match_ : Elision.sameAddress w.proc pc op
+  · simp [match_,omits] at skip
+  refine ⟨by simpa [Elision.sameAddress,emitted] using match_,?_⟩
+  cases fit : w.inBounds pc body
+  · right
+    cases gate with
+    | none => simp [match_,fit,AccessBounds.of,omits] at skip
+    | some g =>
+      by_cases same : g.pc = pc
+      · refine ⟨g,rfl,same,?_⟩
+        cases flag : g.flag <;> simp_all [Option.filter,AccessBounds.of,omits]
+      · simp [match_,fit,same,Option.filter,AccessBounds.of,omits] at skip
+  · exact Or.inl rfl
+
+theorem version_bound (v : Version w.proc) (chosen : version? v pc = some g)
+    (skip : omits active (resolve w pc op body (version? v pc)).1) (emitted : Access.ofOp op = some a)
+    (passed : Guard.passes start v.guard) (shape : w.proc.decl.slots.length ≤ start.size)
+    (path : (v.guard.scope v.region).Path w.proc policy start pc s)
+    (index : readArg s a.index = .ok i) (storage : Elision.Storage s a.owner a.kind n) :
+    i.toNat + a.width ≤ n := by
+  have used : v.unchecked pc := by unfold version? at chosen; split at chosen <;> first | assumption | contradiction
+  exact v.unchecked_sound passed shape path used (selected skip emitted).1 index storage.extent
+
+/-- A guarded ordered site receives the span together with its membership
+    proof. This also binds moving cursors to the original word operand. -/
+theorem stream_bound (c : Loops.Ordered.Approved w.proc r) (field : {s // s ∈ c.spans})
+    (skip : omits active (resolve w field.val.pc op body (stream sites c field cursor_ flag)[field.val.pc]?).1)
+    (emitted : Access.ofOp op = some a)
+    (shape : w.proc.decl.slots.length ≤ init.size) (start : Elision.Entered w.proc r.header (Loops.Ordered.members r) policy init)
+    (passed : Elision.Stream.Guarded c.guards init)
+    (control : readArg init (.reg c.trip.counter) = .ok x) (stop : readArg init c.trip.limit = .ok z)
+    (base : readArg init field.val.base = .ok b)
+    (counted : c.trip.count? x.toNat z.toNat = some count) (gate : c.fit.passes init z.toNat count)
+    (path : Elision.Stream.Path w.proc policy (Loops.Ordered.members r) r.header init j field.val.pc s)
+    (index : readArg s a.index = .ok value) (storage : Elision.Storage s a.owner a.kind n) :
+    j < count ∧ (value.toNat : Int) = field.val.index b.toNat j % 2^64 ∧ value.toNat + a.width ≤ n := by
+  have actual := c.access (Array.mem_toList_iff.mpr field.property) (selected skip emitted).1
+    shape start passed control stop base counted gate path index
+  simpa only [storage.extent] using actual
+
+
+theorem lap_sites (loop : CountedAccess.Loop p stored) (hit : (lap loop)[pc]? = some g) :
+    (∃ field ∈ loop.fields, field.pc = pc) ∨ (∃ rows, loop.rows = some rows ∧ pc ∈ rows.reads) := by
+  have mem : pc ∈ lap loop := by
+    by_cases h : pc ∈ lap loop
+    · exact h
+    rw [Std.HashMap.getElem?_eq_none h] at hit
+    contradiction
+  simp [lap,Std.HashMap.mem_ofList,List.contains_iff_mem,List.mem_map,List.mem_flatMap] at mem
+  exact mem
+
+theorem lap_bound (loop : CountedAccess.Loop w.proc stored) (hit : (lap loop)[pc]? = some g)
+    (skip : omits check (resolve w pc op body (lap loop)[pc]?).1) (emitted : Access.ofOp op = some a)
+    (visit : Analysis.Visit (RawStep w.proc policy) start pc s)
+    (shape : w.proc.decl.slots.length ≤ init.size) (stop : readArg init loop.limit = .ok n)
+    (control : readArg init (.reg loop.index) = .ok i) (active : i.toNat < n.toNat)
+    (fields : ∀ f ∈ loop.fields, f.pc = pc →
+      f.need.Satisfied init (n.toNat-i.toNat) ∧ ∃ j current, CountedAccess.Laps loop policy init j current ∧
+      loop.active current ∧ Loops.Runs w.proc policy pc (loop.body.take f.ordinal) current s)
+    (rows : ∀ row, loop.rows = some row → (∀ need ∈ row.needs, need.passes n.toNat init) ∧
+       (row.scope loop.toSpine).Path w.proc policy init pc s)
+    (index : readArg s a.index = .ok x) (storage : Elision.Storage s a.owner a.kind size) :
+    x.toNat + a.width ≤ size := by
+  have site := (selected skip emitted).1
+  rcases lap_sites loop hit with ⟨f,member,rfl⟩|⟨r,picked,used⟩
+  · obtain ⟨fit,j,current,laps,test,before⟩ := fields f member rfl
+    have code : w.proc.code[f.pc]?.bind Access.atInstr = some ⟨.bytes,f.view,f.index,f.layout.bytes⟩ := by
+      cases f.source <;> rename_i loc <;> rw [loc] <;> rfl
+    cases Option.some.inj (code.symm.trans site)
+    have room := CountedAccess.Field.on_visit loop f visit laps test before control stop active fit index
+    have measure := storage.header rfl
+    simpa only [measure] using room
+  · obtain ⟨fit,path⟩ := rows r picked
+    exact IndexedRows.Plan.bound loop picked used site shape stop fit path index storage
+
+end Vive.Core.Native.GuardedAccess

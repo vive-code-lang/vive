@@ -66,8 +66,8 @@ def Need.Satisfied (entry : Slots) (count : Nat) : Need → Prop
 /-- The entire checked field fits after any completed laps and the actual
     prefix reaching this field. The proof uses instruction order from the CFG,
     including multi-byte fields, nonzero base offsets and coalesced exits. -/
-theorem Field.in_bounds (loop : Loop proc ranges) (field : Field proc ranges loop.head loop.body)
-    (reach : Reachable program policy root args initial proc field.pc s)
+theorem Field.on_visit (loop : Loop proc ranges) (field : Field proc ranges loop.head loop.body)
+    (visited : Analysis.Visit (RawStep proc policy) init field.pc s)
     (laps : Laps loop policy entry j current) (test : loop.active current)
     (before : Loops.Runs proc policy field.pc (loop.body.take field.ordinal) current s)
     (control : readArg entry (.reg loop.index) = .ok start) (limit : readArg entry loop.limit = .ok stop)
@@ -77,7 +77,7 @@ theorem Field.in_bounds (loop : Loop proc ranges) (field : Field proc ranges loo
   rw [Range.extent_eq (stable.trans (laps.kept field.stable))]
   cases cover : field.coverage with
   | fixed cap known =>
-    have bound := ranges.upper_bound reach known address
+    have bound := ranges.upper_on_visit visited known address
     simp [Field.need,cover,Need.Satisfied] at guard
     omega
   | strided slot atSlot stride phase lap prefixChange fits =>
@@ -96,5 +96,15 @@ theorem Field.in_bounds (loop : Loop proc ranges) (field : Field proc ranges loo
     have low := Nat.mod_le (base.toNat+j*stride.toNat+phase.toNat) UInt64.size
     change (base.toNat+j*stride.toNat+phase.toNat) % UInt64.size + field.layout.bytes ≤ _
     omega
+
+theorem Field.in_bounds (loop : Loop proc ranges) (field : Field proc ranges loop.head loop.body)
+    (reach : Reachable program policy root args initial proc field.pc s)
+    (laps : Laps loop policy entry j current) (test : loop.active current)
+    (before : Loops.Runs proc policy field.pc (loop.body.take field.ordinal) current s)
+    (control : readArg entry (.reg loop.index) = .ok start) (limit : readArg entry loop.limit = .ok stop)
+    (active : start.toNat < stop.toNat) (guard : field.need.Satisfied entry (stop.toNat-start.toNat))
+    (address : readArg s field.index = .ok offset) : offset.toNat + field.layout.bytes ≤ Range.extent s field.view := by
+  obtain ⟨_,h⟩ := reach.history
+  exact Field.on_visit loop field h.toRaw laps test before control limit active guard address
 
 end Vive.Core.CountedAccess

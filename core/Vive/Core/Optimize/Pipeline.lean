@@ -52,7 +52,7 @@ def Procedure.inBounds (p : Procedure) (pc : Nat) (body := Body.ordinary) : Bool
 private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String CheckedProc)) (inputs : InputPlan) (effects : EffectPlan)
     (storageProofs : Thunk Loops.Storage.Prepared)
     (wordInputs : Loops.Inputs) (extents : Elision.Incoming graph inputs) (demands : Std.HashMap String BitDemand.Plan)
-    (w : CallBounds.Worker) (info : Loops.Info w.proc) (base : Elision.Simple w.proc inputs effects) (options : Options) : Procedure := Id.run do
+    (w : CallBounds.Worker) (info : Loops.Info w.proc) (base : Elision.Simple w.proc graph inputs) (options : Options) : Procedure := Id.run do
   let p := w.proc
   let narrow := WordNarrow.select graph p
   let cursors := CursorBounds.select p
@@ -78,13 +78,13 @@ private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String Check
   let wordDecisions := if demands.contains p.decl.name || info.regions.isEmpty then bitDemand.decisions else
     (SSA.WordFacts.decisions (SSA.WordFacts.contextOf p (wordInputs.arguments p.decl.name))).run' {}
   let analysis := Loops.analyze p info effects gaps (wordInputs.atHeader p) (fun pc => bounds[pc]!.ordinary) wordDecisions
-  let verifier := evidence.withLoops gaps analysis.entryBounds
-  let analysis := {analysis with entryBounds := verifier.loopEntries}
+  let verifier := evidence.withLoops gaps analysis.facts analysis.entryBounds
+  let analysis := {analysis with entryBounds := verifier.entries.pcs}
   let claims := if analysis.entryBounds.isEmpty then bounds else bounds.mapIdx fun pc b =>
     if !b.ordinary && analysis.entryBounds.contains pc then .entry else b
   let elisions := Elision.validate verifier claims
   let bounds := elisions.data
-  let recipes := Loops.Recipes.plan p analysis.info inputs effects (bounds.map (·.ordinary)) storedWords low
+  let recipes := Loops.Recipes.plan p analysis.info (bounds.map (·.ordinary)) storedWords low
   let loops := Loops.plan graph p analysis recipes effects storageProofs fun pc => bounds[pc]!.ordinary
   let wordDecisions := loops.wordTests.fold (init := wordDecisions) fun m pc => m.insert pc true
   return {
@@ -159,8 +159,8 @@ def run (graph : Checked) (root : String) (freshBanks := true) (policy : Loops.P
   let inputs := InputPlan.analyze called.graph
   let effects := EffectPlan.build called.graph inputs ctx
   let workers := (CallBounds.plan called.graph).map fun w =>
-    (⟨w, Loops.discover w.proc, Elision.start w.proc inputs effects options.accesses⟩ :
-      Sigma fun w : CallBounds.Worker => Loops.Info w.proc × Elision.Simple w.proc inputs effects)
+    (⟨w, Loops.discover w.proc, Elision.start w.proc called.graph inputs effects options.accesses⟩ :
+      Sigma fun w : CallBounds.Worker => Loops.Info w.proc × Elision.Simple w.proc called.graph inputs)
   let hasCalls := workers.length > 1
   let wordInputs := if workers.any (fun w => !w.2.1.regions.isEmpty || w.1.proc.code.any (fun
     | .step (.byteLoad _ _ (.lit _) l) .. => l.bytes > 1 || (hasCalls && options.accesses)
@@ -172,7 +172,7 @@ def run (graph : Checked) (root : String) (freshBanks := true) (policy : Loops.P
   let demands := BitDemand.program called.graph root wordInputs.arguments
   let extents := Elision.incoming called.graph root inputs (if options.accesses then wordInputs.extents else {})
   let storage := Thunk.mk fun _ =>
-    let bounds := Std.HashMap.ofList <| workers.map fun w => (w.1.proc.decl.name,w.2.2.data.get)
+    let bounds := Std.HashMap.ofList <| workers.map fun w => (w.1.proc.decl.name,w.2.2.bits)
     Loops.Storage.prepare called.graph root effects bounds
   let byName := Thunk.mk fun _ => called.graph.proceduresByName
   let procedures := workers.map fun ⟨w,info,base⟩ =>
@@ -183,5 +183,35 @@ def run (graph : Checked) (root : String) (freshBanks := true) (policy : Loops.P
     let policy := policy.getD w.proc.decl.name {}
     {w with loops := {w.loops with policy}}
   return ⟨called,effects,inputs,procedures⟩
+
+
+private theorem plan_issued :
+    (plan graph byName inputs summaries storage words extents demands w info base options).elisions.Issued
+      graph extents.root inputs summaries := by
+  exact ⟨_,_,rfl,rfl,rfl,rfl,rfl⟩
+
+theorem run_effects (ran : run graph root fresh policy options ctx = .ok result) :
+    result.effects = EffectPlan.build result.graph (InputPlan.analyze result.graph) ctx := by
+  obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok ran
+  cases done
+  rfl
+
+/-- Only the transformed graph supplies the facts consumed by its workers.
+    Context and schedule selection preserve each worker's access table. -/
+theorem run_issued (ran : run graph root fresh policy options ctx = .ok result)
+    (member : w ∈ result.procedures) :
+    w.elisions.Issued result.graph root (InputPlan.analyze result.graph)
+      (EffectPlan.build result.graph (InputPlan.analyze result.graph) ctx) := by
+  obtain ⟨⟨called,choices⟩,_,done⟩ := Result.bind_ok ran
+  cases done
+  dsimp only at member
+  split at member
+  · obtain ⟨_,fromPlan,rfl⟩ := List.mem_map.mp member
+    obtain ⟨⟨_,_,_⟩,_,rfl⟩ := List.mem_map.mp fromPlan
+    simpa only using plan_issued
+  · obtain ⟨_,fromWorker,rfl⟩ := List.mem_map.mp member
+    obtain ⟨_,fromPlan,rfl⟩ := List.mem_map.mp fromWorker
+    obtain ⟨⟨_,_,_⟩,_,rfl⟩ := List.mem_map.mp fromPlan
+    simpa only using plan_issued
 
 end Vive.Core.Optimizer

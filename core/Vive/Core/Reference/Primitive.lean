@@ -1034,6 +1034,58 @@ theorem Reference.from_words_frame (raw : runOp policy s mem (.fromWords d items
   new_owner_frame (policy := policy) (mem := mem) (n := items.length)
     (init := fun _ => items.toArray.mapM (readArg s)) raw
 
+theorem Reference.from_words_allocated (raw : runOp policy s mem (.fromWords d items) = .ok out)
+    (ok : out.ok = true) :
+    ∃ id cells, cells.size = items.length ∧ out.slots = s.set! d (some (.owner id cells)) := by
+  have length (xs : List Arg) (ys : List UInt64) (read : xs.mapM (readArg s) = .ok ys) :
+      ys.length = xs.length := by
+    induction xs generalizing ys with
+    | nil => cases read; rfl
+    | cons a xs ih =>
+      rw [List.mapM_cons] at read
+      obtain ⟨_,_,rest⟩ := Result.bind_ok read
+      obtain ⟨_,tail,done⟩ := Result.bind_ok rest
+      cases done
+      simp only [List.length_cons, ih _ tail]
+  unfold runOp newOwner at raw
+  cases got : Reference.request policy mem items.length with
+  | mk allowed fresh =>
+    cases allowed <;> simp only [got,Bool.not_true,Bool.not_false,Bool.false_eq_true,↓reduceIte,pure,Except.pure] at raw
+    · cases raw; contradiction
+    · cases read : items.toArray.mapM (readArg s) <;> simp [read,bind,Except.bind] at raw
+      rename_i cells
+      subst out
+      refine ⟨_,cells,?_,rfl⟩
+      rw [Array.mapM_eq_mapM_toList,List.toList_toArray] at read
+      cases found : items.mapM (readArg s) <;> simp only [found,Functor.map,Except.map,Except.ok.injEq,reduceCtorEq] at read
+      rw [← read,List.size_toArray]
+      exact length items _ found
+
+/-- A successful reserve covers the requested length for an owner.
+    A buffer reservation changes capacity and does not create live elements. -/
+theorem Reference.reserved (raw : runOp policy s mem (.reserve d arg) = .ok out)
+    (ok : out.ok = true) (bound : d < s.size) :
+    ∃ n, readArg s arg = .ok n ∧
+      (match out.slots[d]?.join with
+      | some (.owner _ cells) => n.toNat ≤ cells.size
+      | some (.buffer ..) | some (.indexed ..) => True
+      | _ => False) := by
+  obtain ⟨v,live,more⟩ := Result.bind_ok raw
+  have atSlot : s[d]?.join = some v := by
+    unfold liveAt at live
+    split at live <;> simp_all
+  cases v <;> try contradiction
+  all_goals
+    obtain ⟨n,read,done⟩ := Result.bind_ok more
+    refine ⟨n,read,?_⟩
+    dsimp only at done
+    split at done
+    · cases done; simp only [atSlot] <;> assumption
+    · split at done
+      · cases done; contradiction
+      · cases done
+        simp [bound,Array.set!_eq_setIfInBounds,IndexedBuffer.extend] <;> omega
+
 private theorem new_owner_size (raw : newOwner policy s mem d n init = .ok out) : out.slots.size = s.size := by
   rcases new_owner_frame raw with same | ⟨v, same⟩ <;> simp [same, Array.set!_eq_setIfInBounds]
 

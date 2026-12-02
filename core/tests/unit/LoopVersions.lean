@@ -1,3 +1,4 @@
+import Vive.Core.SSA.Build
 import Vive.Core.Optimize.Versions
 import Vive.Core.Optimize.CounterCycles
 import Vive.Core.Optimize.Loops.Sites
@@ -26,7 +27,7 @@ private def separateLoops : Bool := Id.run do
     .step (.store 3 (.reg 5) (.reg 2)) 12 8,
     .step (.bin .add 5 (.reg 5) (.lit 1)) 13 13,
     .jump 9, .ret true]
-  let choices := Optimizer.loopVersions p (Loops.discover p) {} (EffectPlan.build {procs := [p], records := []} {}) (Array.replicate p.code.size false)
+  let choices := Optimizer.loopVersions p (Loops.discover p) (Array.replicate p.code.size false)
   let some first := choices.find? (·.header == 3) | return false
   let some second := choices.find? (·.header == 9) | return false
   return first.unchecked 1 && first.unchecked 2 && !first.unchecked 10 &&

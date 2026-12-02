@@ -404,9 +404,9 @@ def EffectPlan.returned (plan : EffectPlan) (name : String) (ok : Bool) : Return
   plan.indices.get.lookup name ok
 
 theorem EffectPlan.source_index (graph : Checked) (inputs : InputPlan) (ctx : EffectContext)
-    (source : ∀ q ∈ graph.procs, q.decl.nativeLeaf = none) :
+    (source : ∀ q ∈ graph.procs, 0 < q.code.size → q.decl.nativeLeaf = none) :
     ∃ order imports, (EffectPlan.build graph inputs ctx).returned = (ReturnBounds.Index.assemble order imports inputs).lookup ∧
-      ∀ batch ∈ order, ∀ q ∈ batch, imports q = none ∧ q ∈ graph.procs := by
+      ∀ batch ∈ order, ∀ q ∈ batch, (0 < q.code.size → imports q = none) ∧ q ∈ graph.procs := by
   refine ⟨(components graph).map (·.members), importedBounds ctx, ?_,?_⟩
   · funext name b
     simp only [returned,build,Thunk.get]
@@ -415,7 +415,7 @@ theorem EffectPlan.source_index (graph : Checked) (inputs : InputPlan) (ctx : Ef
   obtain ⟨ids,_,rfl⟩ := List.mem_map.mp component
   obtain ⟨i,_,hit⟩ := List.mem_filterMap.mp present
   have member : q ∈ graph.procs := List.mem_of_getElem? (by simpa using hit)
-  exact ⟨by simp [importedBounds,source q member],member⟩
+  exact ⟨fun inside => by simp [importedBounds,source q member inside],member⟩
 
 def EffectPlan.published (plan : EffectPlan) (name symbol : String) : CallSummary :=
   let indices := (plan.indices.get[name]?.bind (·.get)).map fun row => {row with worker := symbol}

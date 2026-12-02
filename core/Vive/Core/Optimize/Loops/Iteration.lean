@@ -191,6 +191,62 @@ theorem Trip.count_visits (t : Trip) {start limit count : Nat}
       all_goals first | exact law | exact ⟨k,by omega,law⟩
   · contradiction
 
+private theorem unit_cross (start limit : Nat) :
+    firstFalse? .less start limit 1 = some (limit - start) := by
+  simp [firstFalse?,active,crossing?]
+  split <;> simp <;> omega
+
+theorem Trip.unit_count (t : Trip) (post : t.postTest = false) (phase : t.phase = 0)
+    (step_ : t.step = 1) (test : t.relation = .less) {start limit : Nat}
+    (lo : start < UInt64.size) (hi : limit < UInt64.size) :
+    t.count? start limit = some (limit-start) := by
+  have fit : inWord ↑start := by simp only [inWord,Bool.and_eq_true,decide_eq_true_eq]; omega
+  have final_ : inWord (↑start + ↑(limit-start)) := by simp only [inWord,Bool.and_eq_true,decide_eq_true_eq]; omega
+  apply Option.bind_eq_some.mpr
+  refine ⟨(),by simp [guard,step_,lo,hi,phase,fit],?_⟩
+  apply Option.bind_eq_some.mpr
+  refine ⟨limit-start,by simp [test,phase,step_,unit_cross],?_⟩
+  apply Option.bind_eq_some.mpr
+  exact ⟨(),by simp [guard,step_,phase,post,final_],by simp [post]⟩
+
+private theorem descending_cross (start limit : Nat) :
+    firstFalse? .greater start limit (-1) = some (start - limit) := by
+  simp [firstFalse?,active,crossing?]
+  split <;> simp <;> omega
+
+theorem Trip.descending_count (t : Trip) (post : t.postTest = false) (phase : t.phase = 0)
+    (step_ : t.step = -1) (test : t.relation = .greater) {start limit : Nat}
+    (lo : start < UInt64.size) (hi : limit < UInt64.size) :
+    t.count? start limit = some (start-limit) := by
+  have fit : inWord ↑start := by simp only [inWord,Bool.and_eq_true,decide_eq_true_eq]; omega
+  have final_ : inWord (↑start + -↑(start-limit)) := by simp only [inWord,Bool.and_eq_true,decide_eq_true_eq]; omega
+  apply Option.bind_eq_some.mpr
+  refine ⟨(),by simp [guard,step_,lo,hi,phase,fit],?_⟩
+  apply Option.bind_eq_some.mpr
+  refine ⟨start-limit,by simp [test,phase,step_,descending_cross],?_⟩
+  apply Option.bind_eq_some.mpr
+  exact ⟨(),by simp [guard,step_,phase,post,final_],by simp [post]⟩
+
+theorem Trip.last_in_word (t : Trip) {start limit count k : Nat}
+    (hit : t.count? start limit = some count) (last : count = k + (if t.postTest then 1 else 0)) :
+    let i := (start : Int) + t.phase + (k:Int) * t.step
+    0 ≤ i ∧ i < UInt64.size := by
+  obtain ⟨_,_,more⟩ := Option.bind_eq_some.mp hit
+  obtain ⟨j,_,done⟩ := Option.bind_eq_some.mp more
+  obtain ⟨_,fit,end_⟩ := Option.bind_eq_some.mp done
+  have endCount : j + (if t.postTest then 1 else 0) = count := Option.some.inj end_
+  have same : j = k := by omega
+  simp only [guard,Option.pure_def] at fit
+  by_cases ok : inWord (↑start + t.phase + ↑j * t.step) = true
+  · simpa [inWord,same] using ok
+  · simp [ok] at fit
+
+theorem Trip.active_of_word (t : Trip) {start limit j : Nat} (h : t.relation.holds i limit)
+    (same : (i : Int) = (start : Int) + t.phase + (j : Int) * t.step) : t.testHolds start limit j := by
+  unfold testHolds
+  rw [← same]
+  cases rel : t.relation <;> simp [active,rel,IR.WordRelation.holds] at * <;> omega
+
 /-- An indexed access at one original site. Its first mathematical index is
     `scale * base + offset`; subsequent laps add `step`. The base operand
     is available at the loop header. Extent stability is a separate obligation. -/

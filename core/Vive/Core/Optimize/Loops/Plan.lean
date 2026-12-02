@@ -71,7 +71,7 @@ private def orderedOffer {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (i
        tailWork := if m.identity && m.input == m.output && group > 1 then
          some {loads := 2, stores := 2, branches := group.log2 + 1} else none
        addedInstructions := r.size}
-    | .counted _ variants => countedCost variants trips regionWork r.size
+    | .counted _ variants => countedCost (variants.map (·.toCounted)) trips regionWork r.size
     | .motion _ m =>
       let work : Work := {arithmetic := m.items.size}
       {scalar := work, entry := work, trips, addedInstructions := m.items.size}

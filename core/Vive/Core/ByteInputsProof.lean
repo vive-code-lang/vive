@@ -97,19 +97,30 @@ private theorem restored_projection (parents : List (Nat × ByteView)) (s : Slot
       · left; simpa [Array.set!_eq_setIfInBounds,hit] using oldSlot
       · right; exact ⟨parent,(List.mem_cons.mp member).resolve_left (by simp [Ne.symm hit])⟩
 
-theorem restores_formal (prepared : prepareCall s args windows = .ok (some (actual,parents)))
-    (formal : (i,j) ∈ args.zipIdx) (child : History p policy callee (entrySlots callee actual) ret returned)
-    (kept : returned[j]? = (entrySlots callee actual)[j]?) : (restoreParents parents returned)[j]! = s[i]! := by
+theorem restores_input (prepared : prepareCall s args windows = .ok (some (actual,parents)))
+    (formal : (i,j) ∈ args.zipIdx) (kept : returned[j]? = actual[j]?) :
+    (restoreParents parents returned)[j]! = s[i]! := by
   have inside := (List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp formal)).1
   have bound : j < actual.size := by rwa [prepare_size prepared]
-  have childBound : j < returned.size := by rw [child.frame_size]; simp [entrySlots]; omega
+  have childBound : j < returned.size := by
+    rw [Array.getElem?_eq_getElem bound] at kept
+    exact (Array.getElem?_eq_some_iff.mp kept).1
   obtain ⟨projected,saved⟩ := prepare_projection prepared formal
   have old : returned[j]? = some s[i]! ∨ ∃ v, (j,v) ∈ parents := by
     rcases projected with eq | captured
-    · left; rw [kept,entrySlots,Array.getElem?_append_left bound,eq]
+    · left; rw [kept,eq]
     · exact Or.inr captured
   rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,restored_projection parents returned childBound saved old]
   rfl
+
+theorem restores_formal (prepared : prepareCall s args windows = .ok (some (actual,parents)))
+    (formal : (i,j) ∈ args.zipIdx) (_child : History p policy callee (entrySlots callee actual) ret returned)
+    (kept : returned[j]? = (entrySlots callee actual)[j]?) : (restoreParents parents returned)[j]! = s[i]! := by
+  apply restores_input prepared formal
+  have bound : j < actual.size := by
+    rw [prepare_size prepared]
+    exact (List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp formal)).1
+  rw [kept,entrySlots,Array.getElem?_append_left bound]
 
 private theorem admitted_at {proc : CheckedProc} {pc : Nat} (all : proc.code.all (retains plan i) = true)
     (atPc : proc.code[pc]? = some instr) : retains plan i instr = true := by

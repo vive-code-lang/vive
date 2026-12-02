@@ -1,5 +1,5 @@
 import Vive.Core.SSA.Build
-import Vive.Core.Optimize.Loops.EntrySpan
+import Vive.Core.Optimize.Elision
 
 open Vive.Core Vive.Core.Loops
 
@@ -36,7 +36,14 @@ private def proved (p : CheckedProc) (others : List CheckedProc := []) : Array N
   let info := discover p
   let region := info.regions[0]!
   let f := (Definitions.build p {} info effects).facts region
-  EntrySpan.covered (Thunk.mk fun _ => EntrySpan.prepare p effects) region f fun _ => false
+  let claimed := EntrySpan.covered (Thunk.mk fun _ => EntrySpan.prepare p effects) region f fun _ => false
+  let base := Optimizer.Elision.start p graph (InputPlan.analyze graph) effects false
+  let sites := Optimizer.Elision.selectSites p base.frames {} (Optimizer.Elision.hintsOf #[f]) (f.accesses.map (·.pc))
+  -- Ask the verifier about every proposal, including candidates the
+  -- initial loop analysis rejected for a weaker second entry.
+  if claimed.all sites.pcs.contains then
+    (f.accesses.map (·.pc)).filter sites.pcs.contains
+  else #[]
 
 #guard proved (windowLoop 1 true true false) == #[17]
 #guard proved (windowLoop 2 true true false) == #[17]

@@ -32,7 +32,7 @@ theorem relation_lowering_keeps (slots returned : Slots) (dst a b i : Nat)
   · exact (Range.call_other _ _ _ _ outside).trans (Range.set_other dst _ i hd)
 
 /-- The scalar write summary covers the real updates on both return edges. -/
-private theorem reference_writes (raw : runOp policy s m op = .ok out)
+theorem reference_writes (raw : runOp policy s m op = .ok out)
     (known : written out.ok op = some changed) :
     ∀ i, i ∉ changed → out.slots[i]? = s[i]? := by
   cases op <;> try exact Range.reference_writes raw known
@@ -100,10 +100,10 @@ private theorem entry_plain (done : prepareCall s args windows = .ok (some (actu
     same,List.getElem?_toArray,List.getElem?_map,atArg]
   rfl
 
-private theorem folded_slot (s returned : Slots) (pairs : List (Nat × Nat)) (inside : i < s.size)
-    (starts : s[i]? = some value ∨ ∃ j, (i,j) ∈ pairs)
-    (same : ∀ j, (i,j) ∈ pairs → returned[j]! = value) :
-    (pairs.foldl (fun (s : Slots) (a,k) => s.set! a returned[k]!) s)[i]? = some value := by
+private theorem folded_slot (proj : Option Value → α) (s returned : Slots) (pairs : List (Nat × Nat)) (inside : i < s.size)
+    (starts : (s[i]?).map proj = some value ∨ ∃ j, (i,j) ∈ pairs)
+    (same : ∀ j, (i,j) ∈ pairs → proj returned[j]! = value) :
+    ((pairs.foldl (fun (s : Slots) (a,k) => s.set! a returned[k]!) s)[i]?).map proj = some value := by
   induction pairs generalizing s with
   | nil => simpa using starts
   | cons p rest ih =>
@@ -120,25 +120,30 @@ private theorem folded_slot (s returned : Slots) (pairs : List (Nat × Nat)) (in
       · right
         exact ⟨j,(List.mem_cons.mp member).resolve_left (by simp [hit])⟩
 
-theorem restoreArgs_preserves_slot (s returned : Slots) (args : List Nat)
-    (same : ∀ j, (i,j) ∈ args.zipIdx → returned[j]! = s[i]!) :
-    (restoreArgs (moveArgs s args) args returned)[i]? = s[i]? := by
+theorem restoreArgs_preserves (proj : Option Value → α) (s returned : Slots) (args : List Nat)
+    (same : ∀ j, (i,j) ∈ args.zipIdx → proj returned[j]! = proj s[i]!) :
+    ((restoreArgs (moveArgs s args) args returned)[i]?).map proj = (s[i]?).map proj := by
   by_cases passed : i ∈ args
   · by_cases inside : i < s.size
     · rw [Array.getElem?_eq_getElem inside,← getElem!_pos s i inside]
-      apply folded_slot _ _ _ (by simpa [moveArgs_size] using inside) _ same
+      apply folded_slot proj _ _ _ (by simpa [moveArgs_size] using inside) _ same
       right
       obtain ⟨j,atArg⟩ := List.mem_iff_getElem?.mp passed
       exact ⟨j,List.mem_zipIdx_iff_getElem?.mpr atArg⟩
     · rw [Array.getElem?_eq_none (Nat.le_of_not_gt inside),Array.getElem?_eq_none]
       simpa [restoreArgs_size,moveArgs_size] using Nat.le_of_not_gt inside
-  · exact Range.call_other s returned args i passed
+  · rw [Range.call_other s returned args i passed]
 
-theorem restore_plain (prepared : prepareCall s args windows = .ok (some (values,parents)))
+theorem restoreArgs_preserves_slot (s returned : Slots) (args : List Nat)
+    (same : ∀ j, (i,j) ∈ args.zipIdx → returned[j]! = s[i]!) :
+    (restoreArgs (moveArgs s args) args returned)[i]? = s[i]? := by
+  simpa using restoreArgs_preserves id s returned args same
+
+theorem restore_projection (proj : Option Value → α) (prepared : prepareCall s args windows = .ok (some (values,parents)))
     (same : ∀ j, (i,j) ∈ args.zipIdx → windows.any (·.position == j) = false ∧
-      returned[j]? = (entrySlots callee values)[j]?) :
-    (restoreArgs (moveArgs s args) args (restoreParents parents returned))[i]? = s[i]? := by
-  apply restoreArgs_preserves_slot
+      (returned[j]?).map proj = ((entrySlots callee values)[j]?).map proj) :
+    ((restoreArgs (moveArgs s args) args (restoreParents parents returned))[i]?).map proj = (s[i]?).map proj := by
+  apply restoreArgs_preserves proj
   intro j pair
   obtain ⟨none,kept⟩ := same j pair
   have plain : ∀ w ∈ windows, w.position ≠ j := by
@@ -148,9 +153,17 @@ theorem restore_plain (prepared : prepareCall s args windows = .ok (some (values
     rw [none] at present
     contradiction
   obtain ⟨initial,outside⟩ := entry_plain (proc := callee) prepared plain pair
-  rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Reference.restoreParents_other _ _ outside,
-    kept,initial]
-  rfl
+  rw [initial] at kept
+  change (returned[j]?).map proj = some (proj s[i]!) at kept
+  obtain ⟨v,read,eq⟩ := Option.map_eq_some'.mp kept
+  rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Reference.restoreParents_other _ _ outside,read]
+  exact eq
+
+theorem restore_plain (prepared : prepareCall s args windows = .ok (some (values,parents)))
+    (same : ∀ j, (i,j) ∈ args.zipIdx → windows.any (·.position == j) = false ∧
+      returned[j]? = (entrySlots callee values)[j]?) :
+    (restoreArgs (moveArgs s args) args (restoreParents parents returned))[i]? = s[i]? := by
+  simpa using restore_projection (i := i) (callee := callee) (returned := returned) id prepared (by simpa using same)
 
 private theorem permitted_at {proc : CheckedProc} {pc : Nat} (all : proc.code.all (permits formals i) = true)
     (atPC : proc.code[pc]? = some instr) : permits formals i instr = true := by
