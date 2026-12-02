@@ -7,4 +7,5 @@ name = "index"
 surface = ["kv.vive"]
 
 [dependencies]
+wire = {path = "../wire"}
 std = {modules = ["map", "byte_buffer"]}

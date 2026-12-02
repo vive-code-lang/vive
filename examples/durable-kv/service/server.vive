@@ -22,7 +22,7 @@ fn receive(edit client:Stream, edit stop:Cancellation, edit packet:mutbytes,
 }
 
 fn finish(edit client:Stream, edit response:mutbytes, status:word) {
-  invoke codec.reply(response,status,0,0)?;
+  invoke codec.reply(response,status)?;
   invoke os_write_all_at(client,response,0,12,error)?;
 }
 
@@ -31,26 +31,25 @@ fn finish(edit client:Stream, edit response:mutbytes, status:word) {
 fn exchange(edit client:Stream, edit share:Shared<log.Store>, edit stop:Cancellation,
             edit packet:mutbytes, edit response:mutbytes) -> more:word {
   invoke receive(client,stop,packet,0,8)?;
-  invoke codec.decode(packet,op,k,v) else malformed;
-  body = k +% v;
+  invoke codec.body_size(packet,body) else malformed;
   invoke receive(client,stop,packet,16,body)?;
-  invoke codec.key_valid(packet[16,k]) else malformed;
-  if op == 4 {
-    invoke cancel_request(stop) either;
-    invoke finish(client,response,0)?;
-    return 0;
-  }
-  if op != 1 {
-    end = 16 +% body;
-    invoke codec.seal(packet,end)?;
-  }
+  end = 16 +% body;
+  invoke codec.seal(packet,end)?;
+  size = end +% 4;
+  let view:bytes;
+  bytes.window(view,packet,0,size)?;
+  invoke codec.request(view,req) else malformed;
   invoke shared_lock(share,held,store) either;
-  if try invoke log.execute(store,packet,op,k,v,response,n) {
+  if try invoke log.execute(store,view,req,response,n) {
     invoke shared_unlock(held,store,share) either;
+    if n == 0 {
+      invoke cancel_request(stop) either;
+      invoke finish(client,response,0)?;
+      return 0;
+    }
     invoke os_write_all_at(client,response,0,n,error)?;
     return 1;
   }
-  with edit store { store.failed = 1; }
   invoke shared_unlock(held,store,share) either;
   invoke cancel_request(stop) either;
   invoke finish(client,response,3)?;

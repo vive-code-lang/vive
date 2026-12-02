@@ -8,7 +8,7 @@ pub fn packet() -> data:buffer<u8> {
 
 // Requests carry a version, operation, and two little-endian lengths.
 // Keep eight bytes free after the header for the journal's inverted header.
-pub fn decode(src:bytes) -> op:word, keys:word, values:word {
+fn decode(src:bytes) -> op:word, keys:word, values:word {
   h = src.u64le[0]?;
   guard (h & 0xffffff) == 0x014b56;
   kind = (h >> 24) & 255;
@@ -20,15 +20,65 @@ pub fn decode(src:bytes) -> op:word, keys:word, values:word {
   return kind, k, v;
 }
 
-pub fn key_valid(key:bytes) {
-  if try invoke utf8_validate(key,valid,error) { return; }
+// Only this module can create a key or issue a checked request. The
+// descriptors borrow the original packet and contain no owned payload.
+pub record Utf8Key anchored bytes { data:bytes; }
+pub variant Mutation anchored bytes {
+  Put(key:Utf8Key, value:bytes),
+  Delete(key:Utf8Key)
+}
+pub variant Request anchored bytes {
+  Get(key:Utf8Key),
+  Write(change:Mutation),
+  Stop
+}
+
+pub fn key_bytes(packet:bytes, take key:Utf8Key@packet) -> data:bytes@packet {
+  unpack(key,data);
+}
+
+// The transport only needs the combined length to receive the two fields.
+pub fn body_size(src:bytes) -> size:word {
+  invoke decode(src,op,k,v)?;
+  return k +% v;
+}
+
+pub fn request(packet:bytes) -> req:Request@packet {
+  invoke decode(packet,op,k,v)?;
+  guard packet.len == 20 +% k +% v;
+  if op == 4 {
+    req = Stop();
+    return;
+  }
+  let bytes:bytes;
+  bytes.window(bytes,packet,16,k)?;
+  invoke utf8_validate(bytes,valid,error)?;
+  let key:Utf8Key@packet;
+  pack(key,bytes);
+  if op == 1 {
+    req = Get(move key);
+    return;
+  }
+  let change:Mutation@packet;
+  if op == 2 {
+    let value:bytes;
+    at = 16 +% k;
+    bytes.window(value,packet,at,v) else invalid;
+    change = Put(move key,move value);
+  } else {
+    change = Delete(move key);
+  }
+  req = Write(move change);
+  return;
+invalid:
+  drop(key);
   fail;
 }
 
-pub fn reply(edit dst:mutbytes, status:word, count:word, revision:word) {
+pub fn reply(edit dst:mutbytes, status:word) {
   dst.u16le[0] = status;
-  dst.u16le[2] = count;
-  dst.u64le[4] = revision;
+  dst.u16le[2] = 0;
+  dst.u64le[4] = 0;
 }
 
 fn checksum(src:bytes) -> sum:word {
@@ -39,19 +89,21 @@ fn checksum(src:bytes) -> sum:word {
 
 pub fn seal(edit dst:mutbytes, size:word) {
   h = dst.u64le[0]?;
+  kind = (h >> 24) & 255;
+  if kind == 1 || kind == 4 { return; }
   dst.u64le[8] = h ^ 0xffffffffffffffff;
   invoke checksum(dst[0,size],crc)?;
   dst.u32le[size] = crc;
 }
 
 // Check both header words before trusting any length during replay.
-pub fn journal_header(src:bytes) -> op:word, keys:word, values:word {
+pub fn journal_header(src:bytes) -> body:word {
   a = src.u64le[0]?;
   b = src.u64le[8]?;
   guard (a ^ b) == 0xffffffffffffffff;
   invoke decode(src,kind,k,v)?;
   guard kind == 2 || kind == 3;
-  return kind,k,v;
+  return k +% v +% 4;
 }
 
 pub fn verify(src:bytes, size:word) {

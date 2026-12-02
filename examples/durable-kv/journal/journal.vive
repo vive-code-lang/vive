@@ -3,21 +3,24 @@ module journal;
 import index as db;
 import wire as codec;
 
-pub mobile record Store {
+pub mobile resource Store {
   file:Stream;
   table:db.Index;
   failed:word;
 }
 
-// All callers of apply have validated the request and its key.
-fn apply(edit table:db.Index, packet:bytes, op:word, keys:word, values:word)
-    -> revision:word {
-  if op == 2 {
-    at = 16 +% keys;
-    invoke db.put(table,packet[16,keys],packet[at,values],revision)?;
-    return;
+fn apply(edit table:db.Index, packet:bytes, take change:codec.Mutation@packet)
+    -> changed:word {
+  match change {
+    Put(key,value) => {
+      invoke db.put(table,packet,key,value)?;
+      return 1;
+    }
+    Delete(key) => {
+      if try invoke db.erase(table,packet,key) { return 1; }
+      return 0;
+    }
   }
-  invoke db.erase(table,packet[16,keys],revision)?;
 }
 
 fn recover(edit file:Stream, edit table:db.Index, edit packet:mutbytes) {
@@ -26,17 +29,26 @@ fn recover(edit file:Stream, edit table:db.Index, edit packet:mutbytes) {
     invoke os_read_full_at(file,packet,0,16,n,error)?;
     if n == 0 { return; }
     if n != 16 { break; }
-    invoke codec.journal_header(packet,op,k,v)?;
-    body = k +% v +% 4;
+    invoke codec.journal_header(packet,body)?;
     invoke os_read_full_at(file,packet,16,body,got,error)?;
     if got != body { break; }
     size = 16 +% body;
+    let view:bytes;
+    bytes.window(view,packet,0,size)?;
     end = size -% 4;
-    invoke codec.verify(packet,end)?;
-    invoke codec.key_valid(packet[16,k])?;
-    invoke apply(table,packet,op,k,v,revision)?;
+    invoke codec.verify(view,end)?;
+    invoke codec.request(view,request)?;
+    match request {
+      Write(change) => {
+        invoke apply(table,view,change,changed)?;
+        guard changed;
+        drop changed;
+      }
+      Get(key) => { drop key; fail; }
+      Stop => { fail; }
+    }
     offset = offset + size;
-    drop n,op,k,v,got,revision;
+    drop n,body,got;
   }
   // A short tail follows the last complete record. Complete but corrupt
   // records have already taken the failure exit without changing the file.
@@ -69,38 +81,63 @@ pub fn close(take store:Store) {
 }
 
 fn missing(edit response:mutbytes) -> size:word {
-  invoke codec.reply(response,1,0,0)?;
+  invoke codec.reply(response,1)?;
   return 12;
 }
 
-fn lookup(table:ref<db.Index>, key:bytes, edit response:mutbytes) -> size:word {
-  if try invoke db.get(table,key,value,revision) {
+fn lookup(table:ref<db.Index>, packet:bytes, take key:codec.Utf8Key@packet,
+          edit response:mutbytes) -> size:word {
+  if try invoke db.get(table,packet,key,value,revision) {
     n = value.len;
-    invoke codec.reply(response,0,n,revision)?;
+    response.u16le[0] = 0;
+    response.u16le[2] = n;
+    response.u64le[4] = revision;
     invoke byte_copy_into(value,response[12,n])?;
     return 12 +% n;
   }
   return missing(edit response)?;
 }
 
-// The guard covers both publication and sync. A failed write or fsync leaves
-// the store marked failed, so nobody can observe an undurable update.
-pub fn execute(edit store:Store, packet:bytes, op:word, keys:word, values:word,
+// The receipt retains the entire Store, including its current sequence,
+// through the exact file projection that issued the sync evidence.
+record Receipt anchored Store via file { proof:SyncedWrite; }
+
+fn commit(store:ref<Store>, packet:bytes) -> receipt:Receipt@store {
+  file = &store.file;
+  invoke os_write_pending(file,packet,written,error)?;
+  invoke os_sync_written(file,written,synced,error)?;
+  pack(receipt,synced);
+}
+
+fn acknowledge(store:ref<Store>, take receipt:Receipt@store, edit response:mutbytes) {
+  revision = store.table.sequence;
+  drop receipt;
+  response.u16le[0] = 0;
+  response.u16le[2] = 0;
+  response.u64le[4] = revision;
+}
+
+// The caller holds the store lock throughout. A write or sync failure
+// leaves the store marked failed, so no worker observes that mutation.
+pub fn execute(edit store:Store, packet:bytes, take request:codec.Request@packet,
                edit response:mutbytes) -> size:word {
-  guard !store.failed;
-  if op == 1 {
-    invoke lookup(store.table,packet[16,keys],response,size)?;
-    return;
+  if store.failed { drop request; fail; }
+  match request {
+    Stop => { return 0; }
+    Get(key) => {
+      invoke lookup(store.table,packet,key,response,size) else failed;
+      return;
+    }
+    Write(change) => {
+      invoke apply(store.table,packet,change,changed) else failed;
+      if !changed { return missing(edit response)?; }
+      current = &store;
+      invoke commit(current,packet,receipt) else failed;
+      invoke acknowledge(current,receipt,response) else failed;
+      return 12;
+    }
   }
-  if try invoke apply(store.table,packet,op,keys,values,revision) {
-    with edit store { store.failed = 1; }
-    n = 20 +% keys +% values;
-    invoke os_write_all_at(store.file,packet,0,n,error)?;
-    invoke os_sync(store.file,error)?;
-    with edit store { store.failed = 0; }
-    invoke codec.reply(response,0,0,revision)?;
-    return 12;
-  }
-  guard op == 3;
-  return missing(edit response)?;
+failed:
+  with edit store { store.failed = 1; }
+  fail;
 }

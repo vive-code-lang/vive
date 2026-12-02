@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 module index;
 import std.map as table;
+import wire as codec;
 
 pub mobile record Row {
   revision:word;
@@ -20,30 +21,34 @@ pub fn init() -> data:Index {
 
 // The result borrows the stored value. The caller can release the query
 // immediately and must finish reading the value before editing the index.
-pub fn get(data:ref<Index>, key:bytes) -> payload:ref<buffer<u8>>@data, revision:word {
+pub fn get(data:ref<Index>, packet:bytes, take key:codec.Utf8Key@packet)
+    -> payload:ref<buffer<u8>>@data, revision:word {
+  invoke codec.key_bytes(packet,key,query)?;
   rows = &data.rows;
-  invoke table.borrow_bytes(rows,key,row)?;
+  invoke table.borrow_bytes(rows,query,row)?;
   payload = &row.value;
   revision = row.revision;
 }
 
-pub fn put(edit data:Index, key:bytes, src:bytes) -> revision:word {
+pub fn put(edit data:Index, packet:bytes, take key:codec.Utf8Key@packet, src:bytes) {
+  invoke codec.key_bytes(packet,key,query)?;
   next = data.sequence + 1;
   invoke byte_buffer_copy(src,value)?;
   let row:Row;
   row = Row(next,move value);
-  invoke table.put_bytes<Row>(data.rows,key,row) else no_room;
+  invoke table.put_bytes<Row>(data.rows,query,row) else no_room;
   with edit data { data.sequence = next; }
-  return next;
+  return;
 no_room:
   drop(row);
   fail;
 }
 
-pub fn erase(edit data:Index, key:bytes) -> revision:word {
+pub fn erase(edit data:Index, packet:bytes, take key:codec.Utf8Key@packet) {
+  invoke codec.key_bytes(packet,key,query)?;
   next = data.sequence + 1;
-  invoke table.take_bytes<Row>(data.rows,key,old)?;
+  invoke table.take_bytes<Row>(data.rows,query,old)?;
   drop(old);
   with edit data { data.sequence = next; }
-  return next;
+  return;
 }
