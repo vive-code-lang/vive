@@ -14,7 +14,7 @@ def carry (cursor : Nat) (ok : Bool) (op : Op) (lower : Nat) (frames : CallFrame
     A refused next preserves every hole. A refused keep edge is absent only
     when its positive incoming fact makes that actual outcome impossible. -/
 def effect (cap cursor : Nat) (ok : Bool) (op : Op) (lower : Nat)
-    (frames : CallFrame.Plan := []) : Option Nat :=
+    (frames : CallFrame.Plan := {}) : Option Nat :=
   match op with
   | .compactNext c dst =>
     if c = cursor ∧ dst ≠ cursor then

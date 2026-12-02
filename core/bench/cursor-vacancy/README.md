@@ -2,13 +2,14 @@
 
 These 40 small histories check results and ownership independently of optimizer decisions:
 
-- Four successful reads followed by four keeps restore the original buffer. A fifth keep of an independent resource must refuse and leave that resource with its caller.
+- Four successful reads followed by four keeps restore the original buffer. A helper that inspects the cursor refuses before the first keep and succeeds after it. A fifth keep of an independent resource must refuse and leave that resource with its caller.
 - A branch joins one hole with two holes. The first keep always succeeds; the second external owner is retained or inserted according to the actual available hole.
 - Reading a second cursor cannot provide space in the first cursor.
 - A call fills the passed cursor's last hole. Its caller must then retain an independent resource when its keep refuses.
 
 A call that receives only the residents preserves the cursor's known vacancies on
-both returns. For operations without a write summary, the analysis can also
+both returns. A call that receives the cursor also retains the count on each
+return for which the checked forwarding analysis proves the cursor unchanged. For operations without a write summary, the analysis can also
 preserve the count when every operand is disjoint from the cursor. The
 [shared vector callback checks](../vector-dedup-by/README.md) exercise these
 calls with a comparator or a disposer that can refuse.

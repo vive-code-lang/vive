@@ -75,6 +75,14 @@ invariant_1:
   jump invariant_1
 end
 
+# The first peek refuses. The second borrows a resident and succeeds.
+private proc peek in cur:compact<Pending> ok = err =
+  locals last:ref<Pending>
+  compact.last last cur ?
+  drop last
+  return ok
+end
+
 # Four successful reads pay for four keeps. The fifth is an independent
 # nondisposable resource and must remain with the caller on refusal.
 private proc four_then_extra in seed:word branch:word result?:word ok = result err =
@@ -98,8 +106,11 @@ opened:
   compact.next cur b else invariant_5
   compact.next cur c else invariant_6
   compact.next cur d else invariant_7
+  call peek cur -> keep_a keep_a
 keep_a:
-  compact.keep cur a -> keep_b keep_a
+  compact.keep cur a -> peek_b keep_a
+peek_b:
+  call peek cur -> keep_b keep_b
 keep_b:
   compact.keep cur b -> keep_c keep_b
 keep_c:

@@ -142,12 +142,16 @@ private def prepareBindings (p : Program) (rechecking : Bool)
   let resolved := resolved.map fun result => result.map fun (decl,code,body) =>
     let (decl,code) := if decl.nativeLeaf.isSome || decl.isMethod then (decl,code) else
       LoanLiveness.elaborate callees withoutErr decl code
-    (decl,code,body)
+    let sparse := fun (v : Slot) => v.ty matches .slots _
+    let needs := if decl.args.any sparse || decl.locals.any sparse then CallFrame.demands code else []
+    (decl,code,body,needs)
   -- A body used as typing evidence must belong to this admission unit.
   -- Optional optimizer summaries in an archive cannot strengthen its API.
-  let frameBodies := Thunk.mk fun _ => Std.HashMap.ofList (resolved.filterMap fun result => do
-    let (d,code,_) ← result.toOption
-    return (d.name, ← CallFrame.body? methods d code))
+  let framePlan := Thunk.mk fun _ =>
+    let inputs := resolved.filterMap Except.toOption
+    let byName := Std.HashMap.ofList (inputs.map fun (d,code,_,_) => (d.name,d,code))
+    let lookup := fun name => byName[name]?.bind fun (d,code) => CallFrame.body? methods d code
+    CallFrame.inferFrom lookup (inputs.flatMap fun (_,_,_,needs) => needs)
   let signatures := SSA.signatures p.procs
   let admit := fun (decl : Proc) (code : Array Instr) (body : Proc) (plan : CallFrame.Plan) => do
     if decl.nativeLeaf.isSome || decl.isMethod then return CheckedProc.ofCode decl code #[] #[] signatures
@@ -156,11 +160,10 @@ private def prepareBindings (p : Program) (rechecking : Bool)
   let mut procs := #[]
   let mut rows := #[]
   for (signature, result) in localBodies.zip resolved do
-    let (decl, code, body) ← result
-    let needs := if decl.slots.any (fun s => s.ty matches .slots _) then CallFrame.demands code else []
-    let plan := if needs.isEmpty then [] else CallFrame.inferFrom (frameBodies.get[·]?) needs
+    let (decl,code,body,needs) ← result
+    let plan := if needs.isEmpty then {} else framePlan.get
     if let some cache := memo then
-      let used := plan.filter fun (name,i,_) => needs.contains (name,i)
+      let used := CallFrame.projected plan needs
       let key := Admission.inputs p callees withoutErr decl body code used
       let old := cache.restore key signatures
       let proc ← cache.refine (← old.elim (admit decl code body plan) pure) withoutErr

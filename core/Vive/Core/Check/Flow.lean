@@ -203,7 +203,7 @@ def Checked.withoutErr (program : Checked) : Std.HashSet String :=
     if p.decl.linkageOrigin.isNone && p.decl.withoutRefusal p.code then names.insert p.decl.name else names
 
 def Check.flowStates (p : Program) (d : Proc) (code : Array Instr)
-    (withoutErr : Std.HashSet String := {}) (plan : CallFrame.Plan := []) : Result (Array (Option Live)) := do
+    (withoutErr : Std.HashSet String := {}) (plan : CallFrame.Plan := {}) : Result (Array (Option Live)) := do
   return (← walkStates p d code withoutErr plan (fun _ _ _ _ => ()) true).1
 
 private structure Snapshot where
@@ -222,7 +222,7 @@ private def collectForgets (rows : Array (Option Snapshot)) : List (Nat × Ty) :
   return forgets.toList
 
 def Check.flow (p : Program) (d : Proc) (code : Array Instr)
-    (withoutErr : Std.HashSet String := {}) (plan : CallFrame.Plan := []) : Result (Cleanup × Array Occupancy × List (Nat × Ty)) := do
+    (withoutErr : Std.HashSet String := {}) (plan : CallFrame.Plan := {}) : Result (Cleanup × Array Occupancy × List (Nat × Ty)) := do
   -- At a fault, registers that were moved are vacant and must not be dropped.
   -- At a faulting call, the callee handles the transferred arguments itself.
   let owners := d.slots.zipIdx.reverse.filterMap fun (slot, i) =>

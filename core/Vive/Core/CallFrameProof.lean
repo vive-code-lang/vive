@@ -38,16 +38,28 @@ private theorem edge (atPC : code[pc]? = some (.step op yes no)) :
     ((if ok then yes else no),held && keeps plan i ok op) ∈ advance code plan i pc held := by
   cases ok <;> simp [advance,atPC]
 
+private theorem byName_lookup (procs : List CheckedProc) (name : String) :
+    (procs.foldr (fun q (m : Std.HashMap String CheckedProc) => m.insert q.decl.name q) {})[name]? =
+      procs.find? (·.decl.name == name) := by
+  induction procs with
+  | nil => simp
+  | cons q qs ih =>
+    simp only [List.foldr_cons,Std.HashMap.getElem?_insert,List.find?_cons]
+    cases (q.decl.name == name) <;> simp [ih]
+
 private theorem on_exit {proc : CheckedProc} (checksKey : checks (bodies p) plan (name,i,ok) = true)
     (found : p.procs.find? (·.decl.name == name) = some proc)
     (path : Analysis.Visit (Step plan proc policy) start pc slots)
     (exits : proc.code[pc]? = some (.ret ok)) :
     slots[i]? = start[i]? := by
   have available : bodies p name = some proc.code := by
-    simp only [bodies,Checked.findProc?_eq,found,bind,Option.bind,body?]
+    have fetched : bodies p name = body? p.methods proc.decl proc.code := by
+      simp [bodies,Thunk.get,Checked.proceduresByName,byName_lookup,found]
+    rw [fetched]
+    unfold body?
     split
     · rename_i blocked
-      simp [checks,bodies,found,body?,blocked] at checksKey
+      simp [checks,fetched,body?,blocked] at checksKey
     · rfl
   simp only [checks,available,Option.any_some] at checksKey
   cases got : Analysis.forward proc.code.size true Bool.and (advance proc.code plan i) with
@@ -90,7 +102,7 @@ theorem visit (accepted : validates p plan = true) (history : History p policy p
     apply ScalarInputs.restore_plain (callee := callee) prepared
     intro j pair
     have passed := List.all_eq_true.mp test (i,j) pair
-    have both : (name,j,ok) ∈ plan ∧ ws.any (·.position == j) = false := by simpa using passed
+    have both : (name,j,ok) ∈ plan.toList ∧ ws.any (·.position == j) = false := by simpa using passed
     have valid := List.all_eq_true.mp accepted (name,j,ok) both.1
     exact ⟨both.2,on_exit valid found child exits⟩
 
@@ -99,6 +111,6 @@ theorem preserved (accepted : validates p plan = true)
     (found : p.procs.find? (·.decl.name == name) = some proc)
     (history : History p policy proc start pc slots) (exits : proc.code[pc]? = some (.ret ok)) :
     slots[i]? = start[i]? :=
-  on_exit (List.all_eq_true.mp accepted _ claim) found (visit accepted history) exits
+  on_exit (List.all_eq_true.mp accepted _ (Std.HashSet.mem_toList.mpr claim)) found (visit accepted history) exits
 
 end Vive.Core.CallFrame

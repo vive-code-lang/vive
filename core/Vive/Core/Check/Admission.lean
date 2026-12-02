@@ -26,7 +26,7 @@ structure Inputs where
   body : Proc
   calls : List (Proc × Bool)
   records : List Record
-  preserved : CallFrame.Plan
+  preserved : List CallFrame.Claim
 
 def header (d : Proc) : Proc :=
   {d with
@@ -45,7 +45,7 @@ private partial def nominal (records : List Record) (seen : List String) : Ty �
   | _ => seen
 
 def inputs (p : Program) (callees : Std.HashMap String Proc) (without : Std.HashSet String)
-    (d body : Proc) (code : Array Instr) (preserved : CallFrame.Plan := []) : Inputs := Id.run do
+    (d body : Proc) (code : Array Instr) (preserved : List CallFrame.Claim := []) : Inputs := Id.run do
   let mut calls := []
   let mut types := (d.slots ++ body.slots).map (·.ty)
   for ins in code do

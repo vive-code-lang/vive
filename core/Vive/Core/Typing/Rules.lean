@@ -17,7 +17,7 @@ structure Point where
   deriving Inhabited
 
 structure Notes where
-  plan : CallFrame.Plan := []
+  plan : CallFrame.Plan := {}
   frames : Std.HashMap String (Array (Option Point)) := {}
   faulty : Std.HashSet String := {}
   permissions : Permissions := {}

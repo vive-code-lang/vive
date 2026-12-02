@@ -25,7 +25,7 @@ def retain (f : Option Fact) (plan : CallFrame.Plan) (ok : Bool) (op : Op) :=
 
 /-- The outer option omits an impossible edge. The inner one records what
     is known about the table on a possible edge. -/
-def effect (f : Option Fact) (ok : Bool) (op : Op) (plan : CallFrame.Plan := []) : Option (Option Fact) :=
+def effect (f : Option Fact) (ok : Bool) (op : Op) (plan : CallFrame.Plan := {}) : Option (Option Fact) :=
   match op with
   | .sinit table (.lit n) => some (if ok then some ⟨table, 0, n.toNat⟩ else none)
   | .sput .. =>
@@ -43,7 +43,7 @@ def advance (code : Array Instr) (plan : CallFrame.Plan) (pc : Nat) (f : Option 
 
 def solve (code : Array Instr) (plan : CallFrame.Plan) := Analysis.forward code.size none common (advance code plan)
 
-structure Certificate (code : Array Instr) (plan : CallFrame.Plan := []) where
+structure Certificate (code : Array Instr) (plan : CallFrame.Plan := {}) where
   states : Array (Option (Option Fact))
   closed : solve code plan = some states
 
@@ -51,7 +51,7 @@ def Certificate.provesPut (c : Certificate code plan) (pc : Nat) (op : Op) : Boo
   (put? ((c.states[pc]?).join.join) op).isSome
 
 /-- The checker only runs the pass in procedures that can establish a fact. -/
-def analyze (code : Array Instr) (plan : CallFrame.Plan := []) : Option (Certificate code plan) := do
+def analyze (code : Array Instr) (plan : CallFrame.Plan := {}) : Option (Certificate code plan) := do
   unless code.any (fun i => match i with | .step (.sinit _ (.lit _)) .. => true | _ => false) do none
   match h : solve code plan with
   | some states => some ⟨states, h⟩

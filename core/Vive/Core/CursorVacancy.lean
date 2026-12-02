@@ -169,7 +169,7 @@ private theorem run_effect (valid : Valid cursor lower slots)
 theorem refused_keep_zero (valid : Valid cursor lower slots)
     (raw : runOp policy slots mem (.compactKeep cursor src) = .ok out)
     (refused : out.ok = false) : lower = 0 := by
-  obtain ⟨after,transferred,_⟩ := keep_effect (cap := 1) (frames := []) valid raw
+  obtain ⟨after,transferred,_⟩ := keep_effect (cap := 1) (frames := {}) valid raw
   by_cases empty : lower = 0
   · exact empty
   · simp [effect,refused,empty] at transferred

@@ -6,7 +6,8 @@ namespace Vive.Core.CallFrame
 
 /-- The named formal retains its whole input on the specified ordinary exit. -/
 abbrev Claim := String × Nat × Bool
-abbrev Plan := List Claim
+abbrev Plan := Std.HashSet Claim
+abbrev Formal := String × Nat
 abbrev Bodies := String → Option (Array Instr)
 
 /-- Interchangeable or opaque bodies cannot promise preservation by inspection. -/
@@ -14,9 +15,11 @@ def body? (methods : MethodTable) (d : Proc) (code : Array Instr) : Option (Arra
   if d.nativeLeaf.isSome || d.isMethod || d.linkageOrigin.isSome ||
       (methods.lookup d.name).isSome then none else some code
 
-def bodies (p : Checked) : Bodies := fun n => do
-  let q ← p.findProc? n
-  body? p.methods q.decl q.code
+def bodies (p : Checked) : Bodies :=
+  let byName := Thunk.mk fun _ => p.proceduresByName
+  fun n => do
+    let q ← byName.get[n]?
+    body? p.methods q.decl q.code
 
 /-- Check every occurrence of an actual, including forwarded captures. An
     unrelated window cannot replace the descriptor of a plain formal. -/
@@ -47,71 +50,92 @@ def checks (lookup : Bodies) (plan : Plan) (key : Claim) : Bool :=
         | .ret ok => ok != key.2.2 || (held[pc]?).join != some false
         | _ => true
 
-def validates (p : Checked) (plan : Plan) := plan.all (checks (bodies p) plan)
+def closed (lookup : Bodies) (plan : Plan) := plan.toList.all (checks lookup plan)
+
+def validates (p : Checked) (plan : Plan) := closed (bodies p) plan
 
 /-- Only follow operands that could affect a sparse table or a compact cursor. -/
-private def forwards (code : Array Instr) (slots : List Nat) : List (String × Nat) :=
-  if slots.isEmpty then [] else code.foldl (init := []) fun out instr =>
+private def forwards (code : Array Instr) (wanted : Nat → Bool) : List Formal :=
+  code.foldl (init := []) fun out instr =>
     match instr with
     | .step (.call name _ args _) .. => args.zipIdx.foldl (init := out) fun acc (a,j) =>
-        if slots.contains a then (name,j) :: acc else acc
+        if wanted a then (name,j) :: acc else acc
     | _ => out
 
-def demands (code : Array Instr) : List (String × Nat) :=
-  forwards code (code.foldl (init := []) fun slots instr =>
+def demands (code : Array Instr) : List Formal :=
+  let tracked := code.foldl (init := ({} : Std.HashSet Nat)) fun slots instr =>
     match instr with
-    | .step (.sinit i (.lit _)) .. | .step (.compactKeep i _) .. => i :: slots
-    | _ => slots)
+    | .step (.sinit i (.lit _)) .. | .step (.compactKeep i _) .. => slots.insert i
+    | _ => slots
+  if tracked.isEmpty then [] else forwards code tracked.contains
 
 /-- Missing bodies and overwritten inputs eliminate dependent promises.
     Recursive forwarding can survive only if its entire cycle closes. -/
-def prune (lookup : Bodies) : Nat → Plan → Plan
-  | 0, _ => []
-  | n+1, plan =>
-    let next := plan.filter (checks lookup plan)
-    if next == plan then plan else prune lookup n next
-
-private def candidates (lookup : Bodies) (needs : List (String × Nat)) : Plan := Id.run do
+private def candidates (lookup : Bodies) (needs : List Formal) : Plan := Id.run do
   let mut pending := needs
-  let mut seen : Std.HashSet (String × Nat) := {}
-  let mut plan := []
+  let mut seen : Std.HashSet Formal := {}
+  let mut callers : Std.HashMap Formal (List Formal) := {}
+  let mut formals := []
+  let mut plan : Plan := {}
   while true do
-    let (name,i) :: rest := pending | break
+    let key :: rest := pending | break
     pending := rest
-    if seen.contains (name,i) then continue
-    seen := seen.insert (name,i)
-    let some code := lookup name | continue
-    plan := (name,i,true) :: (name,i,false) :: plan
-    pending := forwards code [i] ++ pending
+    if seen.contains key then continue
+    seen := seen.insert key
+    let some code := lookup key.1 | continue
+    formals := key :: formals
+    plan := (plan.insert (key.1,key.2,true)).insert (key.1,key.2,false)
+    for child in forwards code (· == key.2) do
+      callers := callers.alter child fun parents => some (key :: parents.getD [])
+      pending := child :: pending
+  -- Revisit a caller only when it loses evidence. Each formal can lose
+  -- at most two claims, even in a cycle or a wide forwarding graph.
+  pending := formals
+  while true do
+    let key :: rest := pending | break
+    pending := rest
+    seen := seen.erase key
+    let mut changed := false
+    for side in [true,false] do
+      let claim := (key.1,key.2,side)
+      if plan.contains claim && !checks lookup plan claim then
+        plan := plan.erase claim
+        changed := true
+    if changed then
+      for parent in callers.getD key [] do
+        unless seen.contains parent do
+          seen := seen.insert parent
+          pending := parent :: pending
   return plan
 
-def inferFrom (lookup : Bodies) (needs : List (String × Nat)) : Plan :=
-  let proposed := candidates lookup needs
-  prune lookup (proposed.length+1) proposed
+/-- The search is a proposal. Recheck every surviving claim against the
+    final plan independently of worklist order. -/
+def inferFrom (lookup : Bodies) (needs : List Formal) : Plan :=
+  if needs.isEmpty then {} else
+  let plan := candidates lookup needs
+  if closed lookup plan then plan else {}
 
 def infer (p : Checked) : Plan :=
   inferFrom (bodies p) (p.procs.flatMap fun q => demands q.code)
 
-private theorem pruned (lookup : Bodies) (fuel : Nat) (plan : Plan) :
-    let out := prune lookup fuel plan
-    out.all (checks lookup out) = true := by
-  induction fuel generalizing plan with
-  | zero => rfl
-  | succ n ih =>
-    simp only [prune]
-    split
-    · rename_i same
-      apply List.all_eq_true.mpr
-      intro k member
-      have seen : k ∈ plan.filter (checks lookup plan) := by rw [beq_iff_eq.mp same]; exact member
-      exact (List.mem_filter.mp seen).2
-    · exact ih _
+/-- Admission cache keys include only outcomes used at these call sites. -/
+def projected (plan : Plan) (needs : List Formal) : List Claim :=
+  needs.flatMap fun (name,i) => [(name,i,true),(name,i,false)].filter plan.contains
 
-theorem inferredFrom_valid (p : Checked) (needs : List (String × Nat)) :
-    validates p (inferFrom (bodies p) needs) = true :=
-  pruned _ _ _
+theorem inferredFrom_valid (p : Checked) (needs : List Formal) :
+    validates p (inferFrom (bodies p) needs) = true := by
+  have empty : validates p {} = true := by
+    apply List.all_eq_true.mpr
+    intro k member
+    simp at member
+  simp only [inferFrom]
+  split
+  · exact empty
+  · split
+    · assumption
+    · exact empty
 
 theorem inferred_valid (p : Checked) : validates p (infer p) = true :=
-  pruned _ _ _
+  inferredFrom_valid p _
 
 end Vive.Core.CallFrame
