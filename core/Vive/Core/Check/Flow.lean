@@ -225,13 +225,8 @@ def Check.flow (p : Program) (d : Proc) (code : Array Instr)
     (withoutErr : Std.HashSet String := {}) (plan : CallFrame.Plan := {}) : Result (Cleanup × Array Occupancy × List (Nat × Ty)) := do
   -- At a fault, registers that were moved are vacant and must not be dropped.
   -- At a faulting call, the callee handles the transferred arguments itself.
-  let owners := d.slots.zipIdx.reverse.filterMap fun (slot, i) =>
-    if slot.ty.owns then some i else none
   let slots := d.slots.toArray
-  let owners := if slots.any (·.placeHome.isSome) then
-    let addresses := Slot.addresses slots
-    owners.mergeSort (fun a b => compare addresses[a]! addresses[b]! != .lt)
-    else owners
+  let owners := Check.ownerOrder d slots
   let conditional := d.slots.zipIdx.filterMap fun (s,i) =>
     if (s.ty matches .var _) || s.derivedForget.any (!·.isEmpty) then some (i,s.ty) else none
   let capture : Nat → Live → Occupancy → Occupancy → Snapshot := fun pc states occupancy cleanup => Id.run do

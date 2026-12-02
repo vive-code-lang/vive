@@ -64,9 +64,10 @@ structure Typable (p : Checked) (root : String) (plan : CallFrame.Plan)
   supplied : ∃ data, contracts notes.frames = .ok data ∧ notes = {data with plan,frames := notes.frames,grants := notes.grants}
   typed : WellTyped p root notes
 
-def inferWith (p : Checked) (root : String) (plan : CallFrame.Plan)
-    (contracts : Frames → Except Failure Notes) : Decision (Typable p root plan contracts) :=
-  match contexts p plan p.procs with
+def usingContexts (p : Checked) (root : String) (plan : CallFrame.Plan)
+    (contracts : Frames → Except Failure Notes) (frames : Decision (Contexts p plan p.procs)) :
+    Decision (Typable p root plan contracts) :=
+  match frames with
   | .failed why no => .failed why fun _ h => no _ h.derived
   | .found frames path =>
     match data : contracts frames with
@@ -91,6 +92,10 @@ def inferWith (p : Checked) (root : String) (plan : CallFrame.Plan)
         change check p root notes = .ok () at valid
         rw [checked] at valid
         contradiction)
+
+def inferWith (p : Checked) (root : String) (plan : CallFrame.Plan)
+    (contracts : Frames → Except Failure Notes) :=
+  usingContexts p root plan contracts (contexts p plan p.procs)
 
 /-- Deciding existence does not need a candidate frame table. -/
 instance (p : Checked) (root : String) (plan : CallFrame.Plan) (contracts : Frames → Except Failure Notes)
@@ -119,7 +124,7 @@ theorem checked_iff (d : Decision (Typable p root plan contracts)) :
 
 theorem checked_grants (ok : checked (inferWith p root plan contracts) = .ok cert) :
     cert.val.grants = Authority.all p cert.val.faulty := by
-  unfold inferWith at ok
+  unfold inferWith usingContexts at ok
   split at ok
   · contradiction
   split at ok

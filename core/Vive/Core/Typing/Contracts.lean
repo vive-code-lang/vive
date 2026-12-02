@@ -160,7 +160,7 @@ private theorem components (valid : Closed rs ps) (uses : Contains ps xs) :
   obtain ⟨_,found,_⟩ := valid _ (Std.HashSet.mem_toList.mpr (sub _ mem))
   exact ⟨_,found,(children_iff found).mp (closed v mem)⟩
 
-private theorem indexed (p : Checked) (name : String) : p.proceduresByName[name]? = p.findProc? name := by
+theorem indexed (p : Checked) (name : String) : p.proceduresByName[name]? = p.findProc? name := by
   rw [Checked.findProc?_eq,Checked.proceduresByName]
   induction p.procs with
   | nil => simp

@@ -97,15 +97,15 @@ private def captureDuty (g : Env) (i : Nat) (formal : Slot) : Option Permit := I
 def captures (g : Env) (q : CheckedProc) (pc : Nat) : List Permit := Id.run do
   let .ok site := Parallel.site q pc | return []
   return [site.left,site.right].flatMap fun arm =>
-    let formals := (g.program.findProc? arm.name).map (·.decl.args)
+    let formals := (g.callee arm.name).map (·.args)
     (arm.slots.zip (formals.getD [])).filterMap fun (i,s) => captureDuty g i s
 
 def usedBy (g : Env) : Op → List Permit
   | .scalar a (.copy _) | .scalar a (.project ..) | .object (.fill _ a _) => [(.copy,g.ty a)]
   | .call name ts .. =>
-    (g.program.findProc? name).toList.flatMap fun q =>
-      let t := fun n => (Ty.var n).subst (q.decl.params.zip ts)
-      q.decl.keyParams.map (fun n => (.key,t n)) ++ q.decl.orderParams.map (fun n => (.order,t n))
+    (g.callee name).toList.flatMap fun q =>
+      let t := fun n => (Ty.var n).subst (q.params.zip ts)
+      q.keyParams.map (fun n => (.key,t n)) ++ q.orderParams.map (fun n => (.order,t n))
   | .clear a => [(.forget,g.ty a)]
   | .drop a => [(.dispose,g.ty a)]
   | .hash _ a | .equal a _ | .compareKeys _ a _ => [(.key,g.ty a)]

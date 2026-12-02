@@ -43,7 +43,8 @@ private def delayedSuccess : Bool := Id.run do
   let changed := q.code.set! pc (.step (.set 0 (.reg 1)) pc pc)
   let altered := {q with graph := SSA.build q.decl changed {}}
   let changed := {graph with procs := [altered]}
-  return !(Typing.check changed "loop" witness.val).isOk && !(Typing.certify changed "loop").isOk
+  return !(Typing.check changed "loop" witness.val).isOk &&
+    !(Typing.reconstruct changed "loop" witness.val.plan).isOk
 
 #guard delayedSuccess
 
@@ -131,17 +132,22 @@ private def incompatibleGrants : Bool := Id.run do
 /-- Explicit weakening cannot make the inferred table agree with an
     altered mask when every path established a definite value. -/
 private def changedMask : Bool := Id.run do
-  let .ok p := Vive.Compiler.fromSource "proc scratch in v:word ok = err =\n  locals y:word\n  set y 7\n  return ok\nend" | return false
+  let locals := String.intercalate " " ((List.range 64).map fun i => s!"tmp{i}:word")
+  let source := s!"proc scratch in v:word ok = err =\n  locals {locals} y:word\n  set y 7\n  return ok\nend"
+  let .ok p := Vive.Compiler.fromSource source | return false
   let some q := p.findProc? "scratch" | return false
   let .ok cert := Typing.certify p "scratch" | return false
   let pc := q.code.size - 1
   let some states := cert.val.frames["scratch"]? | return false
   let some old := cert.val.point "scratch" pc | return false
-  let weakened := states.set! pc (some {old with frame := old.frame.set! 1 .maybeScalar})
+  let weakened := states.set! pc (some {old with frame := old.frame.set! 65 .maybeScalar})
   let n := {cert.val with frames := cert.val.frames.insert "scratch" weakened}
-  let altered := {q with occupancy := q.occupancy.modify pc (fun s => s.set 1 false)}
+  let altered := {q with occupancy := q.occupancy.modify pc (fun s => s.set 65 false)}
   let graph := {p with procs := [altered]}
-  return (Typing.check graph "scratch" n).isOk && !(Typing.certify graph "scratch").isOk
+  let .ok rebuilt := Typing.reconstruct graph "scratch" cert.val.plan | return false
+  let some recovered := rebuilt.graph.findProc? "scratch" | return false
+  return recovered.occupiedAt pc 65 && (Typing.check graph "scratch" n).isOk &&
+    !(Typing.certify graph "scratch").isOk
 
 #guard changedMask
 
@@ -155,11 +161,13 @@ end"
     and unbounded when each traversal wraps T in another cell. -/
 private def recursivePermissions : Except String Bool := do
   let graph ← Vive.Compiler.fromSource tree
-  let cert ← (Typing.certify graph "retire").mapError (·.reason)
+  let bare := Typing.Masks.mark graph (fun _ => (#[],.explicit #[]))
+  let cert ← (Typing.reconstruct bare "retire" {}).mapError (·.reason)
+  let some q := cert.graph.findProc? "retire" | return false
   let updated := graph.records.map fun r => {r with fields := r.fields.map fun f =>
     if f.name == "branches" then {f with ty := .slots (.named "Tree" [.cell (.var "T")])} else f}
   let altered := {graph with records := updated}
-  return cert.val.permissions.contains (.dispose,.var "T") &&
+  return q.unwindAt 0 == [0] && cert.notes.permissions.contains (.dispose,.var "T") &&
     !(Typing.certify altered "retire").isOk
 
 #guard recursivePermissions.toOption == some true

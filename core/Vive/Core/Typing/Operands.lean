@@ -18,16 +18,21 @@ instance {P : α → Prop} [DecidablePred P] : Decidable (Found o P) :=
   | some a => decidable_of_iff (P a) (by simp [Found])
 
 structure Env where
-  program : Checked
+  records : List Record
+  callee : String → Option Proc
+  withoutErr : String → Bool
   caller : Proc
   slots : Array Slot
   plan : CallFrame.Plan
 
-def env (p : Checked) (d : Proc) (plan : CallFrame.Plan) : Env := ⟨p,d,d.slots.toArray,plan⟩
+def env (p : Checked) (d : Proc) (plan : CallFrame.Plan) : Env :=
+  ⟨p.records,fun n => (p.findProc? n).map (·.decl),
+    fun n => (p.findProc? n).any (fun q => q.decl.linkageOrigin.isNone && q.decl.withoutRefusal q.code),
+    d,d.slots.toArray,plan⟩
 
 def Env.slot (g : Env) (i : Nat) := g.slots[i]?.getD default
 def Env.ty (g : Env) (i : Nat) := (g.slot i).ty
-abbrev Env.record (g : Env) := findDecl? g.program.records Record.name
+abbrev Env.record (g : Env) := findDecl? g.records Record.name
 
 instance : Decidable (Formed (findDecl? rs Record.name) ps localOK t) :=
   let p : Program := { records := rs, procs := [] }
@@ -270,7 +275,7 @@ def Shape (g : Env) : Op → Prop
   | .hashRef d a => g.ty d = .word ∧ (g.ty a matches .ref _)
   | .equal a b => g.ty a = g.ty b
   | .compareKeys d a b => g.ty d = .word ∧ g.ty a = g.ty b
-  | .call name ts args ws => Found (g.program.findProc? name) (fun q => Application g q.decl ts args ws)
+  | .call name ts args ws => Found (g.callee name) (fun q => Application g q ts args ws)
 
 instance : Decidable (Shape g op) := by unfold Shape; split <;> infer_instance
 

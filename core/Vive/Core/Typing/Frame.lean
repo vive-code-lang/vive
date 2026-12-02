@@ -109,7 +109,7 @@ def Formal (g : Env) (f : Frame) (q : Proc) (args : List Nat) (i : Nat) (s : Slo
   (s.ty.isBorrowed = false → Available f i
     (if args.head? = some i then ChildLoans.callWindows? g.caller q args else none)) ∧
   ((s.ty == .mutbytes) → ∀ h ∈ f.toList.zipIdx, i ∈ h.1.parents →
-    ∃ a ∈ args.zip q.args, a.1 = h.2 ∧ a.2.live ∧ (a.2.ty.scopeRoot? g.program.records == some .mutbytes)) ∧
+    ∃ a ∈ args.zip q.args, a.1 = h.2 ∧ a.2.live ∧ (a.2.ty.scopeRoot? g.records == some .mutbytes)) ∧
   ∀ src ∈ (formalRoots q args s).toList,
     if s.ty.isBorrowed then From g f i src
     else g.roots i = some src ∧ (s.live → f[i]? = some (.loan src))
@@ -194,7 +194,7 @@ private def taken (g : Env) (f : Frame) (op : Op) : SlotState :=
 def updates (g : Env) (f : Frame) (op : Op) (ok : Bool) : List (Nat × SlotState) :=
   match op with
   | .call name _ args _ =>
-    let q := ((g.program.findProc? name).map (·.decl)).getD default
+    let q := (g.callee name).getD default
     (args.zip q.args).filterMap fun (i,s) => (capture g q args i s ok).map (i,·)
   | .returnOctets .. => []
   | .bank .cleanup => if ok then ((List.range f.size).filter (clean g)).map (·,.vacant) else []
@@ -250,7 +250,7 @@ def Position (g : Env) (f : Frame) (wrapper field child : Nat) (src : Roots) : P
     Found (match g.ty wrapper with | .named n _ => g.record n | _ => none) fun r =>
     Found (r.fieldOrigin? field src) fun parent =>
       if r.anchorField.isNone then own = parent
-      else Found (r.rootProjection? g.program.records) fun ix => f[own]? = some (.borrowed parent ix.1)
+      else Found (r.rootProjection? g.records) fun ix => f[own]? = some (.borrowed parent ix.1)
 
 instance : Decidable (Position g f w i j src) := by unfold Position; infer_instance
 
@@ -266,8 +266,8 @@ def Product (g : Env) (f : Frame) (a : Nat) (ids : List Nat) (packing : Bool) : 
 instance : Decidable (Product g f a ids pack) := by unfold Product; infer_instance
 
 def Obligations (g : Env) (f : Frame) : Op → Prop
-  | .call name _ args _ => Found (g.program.findProc? name) fun q =>
-      ∀ pair ∈ args.zip q.decl.args, Formal g f q.decl args pair.1 pair.2
+  | .call name _ args _ => Found (g.callee name) fun q =>
+      ∀ pair ∈ args.zip q.args, Formal g f q args pair.1 pair.2
   | .endLoans ids => ∀ i ∈ ids, Available (result g f (.endLoans ids) true) i
   | .bank .cleanup => ∀ i ∈ List.range f.size, clean g i → Available f i
   | .destination (.fill view ticket _) | .destination (.cancel view ticket) =>
@@ -277,7 +277,7 @@ def Obligations (g : Env) (f : Frame) : Op → Prop
   | .hash _ a => Available f a
   | .equal a b | .compareKeys _ a b => Available f a ∧ Available f b
   | .pack a ids => Product g f a ids true ∧
-      ((g.ty a).scopeRoot? g.program.records == some .mutbytes →
+      ((g.ty a).scopeRoot? g.records == some .mutbytes →
         (partitioned g (.pack a ids) ∧ (f[a]? matches some (.partitioned ..))) ∨
           ∀ origin ∈ (g.roots a).toList,
             ScopedRecords.canPackMutable ((result g f (.pack a ids) true).setIfInBounds a .vacant) g.slot a origin.first)

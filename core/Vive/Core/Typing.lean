@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Faults
+import Vive.Core.Typing.Masks
 import Vive.Core.Typing.Consequences
 
 namespace Vive.Core.Typing
@@ -30,12 +31,26 @@ structure Implicit (p : Checked) (root : String) (plan : CallFrame.Plan) (n : No
   contexts : Contexts p plan p.procs n.frames
   typed : WellTyped p root n
 
+theorem Typable.implicit (h : Typable p root plan (contracts p plan) notes)
+    (valid : Nominals.Admitted p.records) : Implicit p root plan notes := by
+  obtain ⟨_,_,supplied⟩ := h.supplied
+  exact ⟨valid,congrArg Notes.plan supplied,h.derived,h.typed⟩
+
+theorem Implicit.typable (h : Implicit p root plan n) : ∃ m, Typable p root plan (contracts p plan) m := by
+  obtain ⟨_,rfl,derived,typed⟩ := h
+  obtain ⟨faulty,direct,covered⟩ := Faults.complete typed
+  obtain ⟨permissions,shared,closed,valid⟩ := Contracts.complete covered
+  let out := {n with faulty,permissions,shared}
+  refine ⟨out,derived,⟨{out with grants := {}},?_,rfl⟩,valid⟩
+  change contracts p n.plan n.frames = _
+  rw [contracts,direct]
+  exact closed
+
 theorem certifyWith_sound (ok : certifyWith p root plan = .ok proof) : Implicit p root plan proof.val := by
   unfold certifyWith at ok
   split at ok
   · rename_i decls
-    obtain ⟨derived,⟨_,_,supplied⟩,typed⟩ := checked_sound _ ok
-    exact ⟨Nominals.admits_iff.mp decls,congrArg Notes.plan supplied,derived,typed⟩
+    exact (checked_sound _ ok).implicit (Nominals.admits_iff.mp decls)
   · contradiction
 
 theorem certifyWith_iff : (certifyWith p root plan).isOk ↔ ∃ n, Implicit p root plan n := by
@@ -44,15 +59,9 @@ theorem certifyWith_iff : (certifyWith p root plan).isOk ↔ ∃ n, Implicit p r
     cases result : certifyWith p root plan with
     | error why => rw [result] at ok; contradiction
     | ok proof => exact ⟨proof.val,certifyWith_sound result⟩
-  · rintro ⟨n,growth,rfl,derived,typed⟩
-    rw [certifyWith,if_pos (Nominals.admits_iff.mpr growth),checked_iff]
-    obtain ⟨faulty,direct,covered⟩ := Faults.complete typed
-    obtain ⟨permissions,shared,closed,valid⟩ := Contracts.complete covered
-    let out := {n with faulty,permissions,shared}
-    refine ⟨out,derived,⟨{out with grants := {}},?_,rfl⟩,valid⟩
-    change contracts p n.plan n.frames = _
-    rw [contracts,direct]
-    exact closed
+  · rintro ⟨n,h⟩
+    rw [certifyWith,if_pos (Nominals.admits_iff.mpr h.nominals),checked_iff]
+    exact h.typable
 
 instance : Decidable (∃ n, Implicit p root plan n) := decidable_of_iff _ certifyWith_iff
 
@@ -177,5 +186,87 @@ theorem certified_sites (ok : certify p root = .ok proof) (entered : Reached p r
   · intro visit
     obtain ⟨_,_,_,s,present,_⟩ := reachable_typed proof.property visit
     exact Option.isSome_iff_exists.mpr ⟨s,present⟩
+
+/-- Existence of valid admission masks for the resolved instructions.
+    The graph supplies declarations and code. Its mask fields are ignored. -/
+def Resolved (p : Checked) (root : String) (plan : CallFrame.Plan) : Prop :=
+  ∃ labels n, Implicit (Masks.mark p labels) root plan n
+
+theorem resolved_erase : Resolved (Masks.mark p labels) root plan ↔ Resolved p root plan := by
+  simp only [Resolved,Masks.overwrites]
+
+theorem Implicit.rebuild (typed : Implicit p root plan n) :
+    Implicit (Masks.mark p (Masks.infer n.frames)) root plan n :=
+  ⟨typed.nominals,typed.fixed,Masks.contexts.mpr typed.contexts,Masks.restores typed.typed⟩
+
+/-- The returned graph changes only the two mask fields. Its derivation
+    is checked against the slots, graph and named callees that are used. -/
+structure Reconstruction (p : Checked) (root : String) (plan : CallFrame.Plan) where
+  graph : Checked
+  notes : Notes
+  emitted : graph = Masks.mark p (Masks.infer notes.frames)
+  checked : Implicit graph root plan notes
+
+private theorem required_masks (sol : Resolved p root plan) (path : Contexts p plan p.procs t) :
+    ∃ n, Implicit (Masks.mark p (Masks.infer t)) root plan n := by
+  obtain ⟨_,n,h⟩ := sol
+  have same := (Masks.contexts.mp h.contexts).unique path
+  exact ⟨n,by simpa only [Masks.overwrites,same] using h.rebuild⟩
+
+/-- Infer arrival contexts once, materialize their masks, then check all
+    local, call and protocol requirements on the resulting graph. -/
+private def resolve (p : Checked) (root : String) (plan : CallFrame.Plan) :
+    Decision (fun x : Checked × Notes => x.1 = Masks.mark p (Masks.infer x.2.frames) ∧
+      Implicit x.1 root plan x.2) (¬Resolved p root plan) :=
+  if good : Nominals.Admitted p.records then
+    match contexts p plan p.procs with
+    | .failed why no => .failed why fun ⟨_,n,h⟩ => no n.frames (Masks.contexts.mp h.contexts)
+    | .found frames path =>
+      let graph := Masks.mark p (Masks.infer frames)
+      have derived : Contexts graph plan graph.procs frames := Masks.contexts.mpr path
+      match usingContexts graph root plan (contracts graph plan) (.found frames derived) with
+      | .found notes cert =>
+        .found (graph,notes) ⟨by rw [cert.derived.unique derived],cert.implicit good⟩
+      | .failed why no => .failed why fun sol => by
+        obtain ⟨_,h⟩ := required_masks sol path
+        obtain ⟨n,valid⟩ := h.typable
+        exact no n valid
+  else .failed ⟨root,none,"growing recursive type argument"⟩ fun ⟨_,_,h⟩ => good h.nominals
+
+def reconstruct (p : Checked) (root : String) (plan : CallFrame.Plan) :
+    Except Failure (Reconstruction p root plan) :=
+  match resolve p root plan with
+  | .found x h => .ok ⟨x.1,x.2,h.1,h.2⟩
+  | .failed why _ => .error why
+
+theorem reconstruct_iff : (reconstruct p root plan).isOk ↔ Resolved p root plan := by
+  unfold reconstruct
+  cases resolve p root plan with
+  | found x h => exact ⟨fun _ => ⟨_,x.2,h.1 ▸ h.2⟩,fun _ => rfl⟩
+  | failed _ no => exact ⟨by intro h; contradiction,fun h => (no h).elim⟩
+
+instance : Decidable (Resolved p root plan) := decidable_of_iff _ reconstruct_iff
+
+/-- On a reconstructed graph, validating the production input amounts
+    exactly to comparing its recorded live bits and unwind obligations. -/
+theorem Reconstruction.agrees_iff (a : Reconstruction p root plan) :
+    (certifyWith p root plan).isOk ↔ Masks.Agrees p a.notes.frames := by
+  have typed := a.checked
+  rw [a.emitted] at typed
+  have path := Masks.contexts.mp typed.contexts
+  rw [certifyWith_iff]
+  constructor
+  · rintro ⟨n,t⟩
+    rw [← t.contexts.unique path]
+    exact (Masks.original_iff t.rebuild.typed).mp t.typed
+  · intro matchAll
+    exact ⟨a.notes,typed.nominals,typed.fixed,path,(Masks.original_iff typed.typed).mpr matchAll⟩
+
+/-- The ordinary proof query validates the original masks. It never
+    substitutes the reconstructed masks to get a successful answer. -/
+theorem certified_masks (ok : certify p root = .ok proof) :
+    (reconstruct p root (CallFrame.infer p)).isOk ∧ Masks.Agrees p proof.val.frames := by
+  have h := certifyWith_sound ok
+  exact ⟨reconstruct_iff.mpr ⟨_,_,h.rebuild⟩,(Masks.original_iff h.rebuild.typed).mp proof.property⟩
 
 end Vive.Core.Typing

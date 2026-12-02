@@ -9,6 +9,15 @@ namespace Vive.Core.Check
 def partition (slot : Nat → Slot) (root : Nat) (members : List Nat) : Bool :=
   !members.isEmpty && members.zipIdx.all fun (i,j) => (slot i).placeHome == some (root,j)
 
+/-- Destruction order for whole owners, including projected homes. -/
+@[inline] def ownerOrder (d : Proc) (slots : Array Slot) : List Nat :=
+  let owners := d.slots.zipIdx.reverse.filterMap fun (slot, i) =>
+    if slot.ty.owns then some i else none
+  if slots.any (·.placeHome.isSome) then
+    let addresses := Slot.addresses slots
+    owners.mergeSort (fun a b => compare addresses[a]! addresses[b]! != .lt)
+  else owners
+
 /-- Containment in the projection forest is exactly ancestor/descendant overlap. -/
 structure Places where
   first : Array Nat

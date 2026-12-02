@@ -95,6 +95,33 @@ valid explicit annotation using the same preservation plan. Every
 such annotation includes the inferred faults, structural permissions
 and shared inputs, and agrees on each grant the reader assigns.
 
+## Starting without admission masks
+
+`Typing.reconstruct` takes the resolved declarations, allocated
+instructions and a preservation plan. It infers the contexts once
+and constructs live-slot and unwind masks before checking the graph.
+
+```lean
+(Typing.reconstruct graph entry plan).isOk ↔
+  ∃ labels notes, Typing.Implicit (Typing.Masks.mark graph labels) entry plan notes
+```
+
+The result contains the graph and its typing derivation.
+`resolved_erase` proves that replacing or removing the original
+masks does not affect existence. `Masks.infer_iff` gives the
+corresponding result for any fixed explicit annotation.
+
+The usual coverage query checks the original graph.
+`Reconstruction.agrees_iff` proves that, once reconstruction
+succeeds, the original passes exactly when its live bits and
+duplicate-free unwind obligations agree at every inferred site.
+`certified_masks` gives this agreement directly from the ordinary
+reader. [`Masks.admitted_order`](../Vive/Core/Typing/Masks.lean)
+also gives literal equality of the unwind list in the order
+emitted by `Check.flow`. Reconstruction shares that order and can
+encode wide frames as arbitrary-precision integers. The agreement
+proof covers the compiler’s indexed words too.
+
 ## Termination and the compiler boundary
 
 The reader first checks the declared field types for growing cycles.
@@ -113,7 +140,14 @@ and [fault dependencies](../Vive/Core/Typing/Faults.lean).
 `contracts_terminate` proves these walks return even if no typing
 exists. Together with frame and grant inference this gives a
 terminating decision for `∃ notes, Implicit graph entry plan notes`.
-The selection of the preservation plan is a separate optimization.
+[The plan solver](../Vive/Core/Preservation.lean) follows each demanded
+input through calls and solves both exits together. Every dependency
+comes from a finite argument list. A requeue removes a claim, and the
+remaining worklist shrinks between removals. `CallFrame.infer_iff`
+proves that an input is preserved on an exit exactly when some closed
+plan can justify that fact. The test considers all syntactic paths to
+that exit. It can miss a property that needs a value-dependent argument
+or knowledge of an opaque body.
 Clients with explicit structural, alias and fault contracts can also
 use [`Typing.infer`](../Vive/Core/Typing/Inference.lean).
 

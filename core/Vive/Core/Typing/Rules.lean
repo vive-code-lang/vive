@@ -42,7 +42,7 @@ private def lends (target parent : Ty) :=
   else parent matches .ref _ | .slice _
 
 def RootsMatch (g : Env) (s : Slot) : Prop :=
-  match s.ty.scopedRoots? g.program.records with
+  match s.ty.scopedRoots? g.records with
   | some (.pair a b) => Found s.productRoots? fun ns => anchor g ns.1 a ∧ anchor g ns.2 b
   | some (.single t) => Found s.exactRoot? fun n => anchor g n t
   | none => s.origins.isSome → s.ty.isLoan ∧ !s.live ∧ s.productRoots?.isNone ∧
@@ -58,7 +58,7 @@ def Signature (g : Env) : Prop :=
   (d.keyParams ++ d.orderParams).Nodup ∧ (∀ n ∈ d.keyParams ++ d.orderParams, n ∈ d.params) ∧
   d.yes.Nodup ∧ d.no.Nodup ∧ (∀ name ∈ d.yes ++ d.no, name ∈ args) ∧
   ∀ a ∈ g.slots.toList.zipIdx, let s := a.1
-    SlotType g.program.records d.params s.ty ∧ RootsMatch g s ∧
+    SlotType g.records d.params s.ty ∧ RootsMatch g s ∧
     (∀ parent ∈ s.placeHome.toList, parent.1 < a.2 ∧
       g.project parent.1 ⟨false,[parent.2]⟩ == some s.ty) ∧
     if a.2 < d.args.length then
@@ -74,8 +74,8 @@ def Boundary (g : Env) (notes : Notes) : Prop :=
     s.live ∧ (s.ty.isScalar → (g.caller.name,i) ∈ notes.shared)) ∧
   (g.caller.nativeLeaf.any (fun leaf => match leaf with | .linked w => w.mayFault | _ => false) →
     g.caller.name ∈ notes.faulty) ∧
-  ∀ cb ∈ g.caller.callback.toList, Found (g.program.findProc? cb.1) fun target =>
-    cb.2.length = target.decl.params.length ∧ (cb.1 ∈ notes.faulty → g.caller.name ∈ notes.faulty)
+  ∀ cb ∈ g.caller.callback.toList, Found (g.callee cb.1) fun target =>
+    cb.2.length = target.params.length ∧ (cb.1 ∈ notes.faulty → g.caller.name ∈ notes.faulty)
 
 instance : Decidable (Boundary g n) := by unfold Boundary; infer_instance
 
@@ -120,8 +120,7 @@ def advance (g : Env) (s : Point) (op : Op) (ok : Bool) : Point :=
 def refuses (g : Env) (pc : Nat) (s : Point) (op : Op) : Bool :=
   match op with
   | .joinStart => !g.caller.body[pc]?.any (·.totalFork)
-  | .call name _ _ [] =>
-    !(g.program.findProc? name).any (fun q => q.decl.linkageOrigin.isNone && q.decl.withoutRefusal q.code)
+  | .call name _ _ [] => !g.withoutErr name
   | _ => op.canTakeFailure && (VacantSuffix.put? s.vacancy op).isNone
 
 /-- A refused subview preflight has not transferred its actuals. Its

@@ -47,7 +47,8 @@ theorem checked_call (accepted : check p root notes = .ok ()) (path : Reached p 
     obtain ⟨callee,found,signature⟩ := types.1
     obtain ⟨_,called,actuals⟩ := reads.2.2.2
     cases Option.some.inj (found.symm.trans called)
-    refine ⟨s,callee,atPC,found,signature,actuals,fun pre => (next _ _ (.preflight pre)).2,?_⟩
+    obtain ⟨proc,hit,rfl⟩ := Option.map_eq_some'.mp found
+    refine ⟨s,proc,atPC,hit,signature,actuals,fun pre => (next _ _ (.preflight pre)).2,?_⟩
     intro ok allowed
     have edge : Next (env p q.decl notes.plan) pc s (.step (.call name ts args ws) yes no)
         (if ok then yes else no) (advance (env p q.decl notes.plan) s (.call name ts args ws) ok) := by
@@ -67,7 +68,7 @@ theorem checked_return (accepted : check p root notes = .ok ()) (path : Reached 
   cases Option.some.inj (here.symm.trans fetch)
   cases localRule with | ret done => exact ⟨s,atPC,done⟩
 
-private theorem ticket_affine (closed : Closed g.program.records notes.permissions)
+private theorem ticket_affine (closed : Closed g.records notes.permissions)
     (valid : Boundary g notes) (index : i < g.slots.size) (ty : g.ty i = .destination t) :
     forgettable (g.slot i) = false := by
   have no : (g.slot i).derivedForget.isSome = false := by

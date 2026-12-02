@@ -45,8 +45,8 @@ theorem checks_iff : checks lookup s k ↔ Preserves lookup s k := by
       cases Option.some.inj (h.symm.trans got)
       exact valid _ _ ((exact_ _).mp mem)
 
-theorem body_of {p : Checked} (found : bodies p n = some code) :
-    ∃ q, p.procs.find? (·.decl.name == n) = some q ∧ q.code = code := by
+theorem bodies_eq (p : Checked) (n : String) :
+    bodies p n = (p.findProc? n).bind (fun q => body? p.methods q.decl q.code) := by
   have lookup (xs : List CheckedProc) :
       (xs.foldr (fun q (m : Std.HashMap String CheckedProc) => m.insert q.decl.name q) {})[n]? =
         xs.find? (·.decl.name == n) := by
@@ -55,7 +55,15 @@ theorem body_of {p : Checked} (found : bodies p n = some code) :
     | cons q qs ih =>
       simp only [List.foldr_cons,Std.HashMap.getElem?_insert,List.find?_cons]
       cases (q.decl.name == n) <;> simp [ih]
-  simp only [bodies,Thunk.get,Checked.proceduresByName,lookup] at found
+  simp only [bodies,Thunk.get,Checked.proceduresByName,lookup,Checked.findProc?_eq,bind]
+
+theorem bodies_none (found : p.procs.find? (·.decl.name == n) = some q)
+    (native : q.decl.nativeLeaf.isSome) : bodies p n = none := by
+  simp [bodies_eq,Checked.findProc?_eq,found,body?,native]
+
+theorem body_of {p : Checked} (found : bodies p n = some code) :
+    ∃ q, p.procs.find? (·.decl.name == n) = some q ∧ q.code = code := by
+  rw [bodies_eq,Checked.findProc?_eq] at found
   cases q : p.procs.find? (·.decl.name == n) with
   | none => simp [q] at found
   | some proc =>
