@@ -401,40 +401,40 @@ def dispatchable (program : Checked) (names : List String) (q : CheckedProc)
 
 /-- A literal put into a proved vacancy cannot take the refusal edge.
     Keep the unchanged frame as the abstract refusal in that case. -/
-private def impossible (v : Option (VacantSuffix.Certificate code)) (pc : Nat) (op : Op) : Bool :=
+private def impossible (v : Option (VacantSuffix.Certificate code plan)) (pc : Nat) (op : Op) : Bool :=
   if op matches .sput .. then v.any (·.provesPut pc op) else false
 
-private def edge (v : Option (VacantSuffix.Certificate code)) (pc : Nat) : Instr → Instr
+private def edge (v : Option (VacantSuffix.Certificate code plan)) (pc : Nat) : Instr → Instr
   | .step op y n => .step op y (if impossible v pc op then pc else n)
   | ins => ins
 
 private theorem possible (path : Provider.History p policy supplied q start pc s)
     (raw : runOp policy s m op = .ok out) (refused : ¬ out.ok = true)
-    (v : Option (VacantSuffix.Certificate q.code)) : impossible v pc op = false := by
+    (v : Option (VacantSuffix.Certificate q.code (CallFrame.infer p))) : impossible v pc op = false := by
   cases op <;> try rfl
   cases v with
   | none => rfl
   | some c =>
     apply Bool.eq_false_iff.mpr
     intro proved
-    exact refused (c.onRaw path.toRaw proved raw)
+    exact refused (c.onHistory (CallFrame.inferred_valid p) path proved raw)
 
 private theorem observed_possible (obs : Provider.Observed d op s ok t)
-    (v : Option (VacantSuffix.Certificate code)) : impossible v pc op = false := by cases obs <;> rfl
+    (v : Option (VacantSuffix.Certificate code plan)) : impossible v pc op = false := by cases obs <;> rfl
 
 private theorem denied_possible (eligible : Provider.canRefuse op)
-    (v : Option (VacantSuffix.Certificate code)) : impossible v pc op = false := by
+    (v : Option (VacantSuffix.Certificate code plan)) : impossible v pc op = false := by
   cases Provider.mayDeny eligible <;> rfl
 
 private structure Body (source : Program) (program : Checked) (names : List String)
     (proc : CheckedProc) (rows : Rows) : Prop where
-  flow : Check.flowStates source proc.decl proc.code program.withoutErr = .ok rows
+  flow : Check.flowStates source proc.decl proc.code program.withoutErr (CallFrame.infer program) = .ok rows
   declared : Check.checkSlotDeclarations source proc.decl = .ok ()
   start : ∃ first, proc.decl.slots.toArray.mapM (Check.entrySlot proc.decl) = .ok first ∧
     Refines (initial program.records proc.decl first) (factsAt program.records proc.decl rows 0)
   site : ∀ pc instr, proc.code[pc]? = some instr →
     (state rows pc).size = (state rows 0).size →
-    At program names proc.decl (factsAt program.records proc.decl rows) pc (edge (VacantSuffix.analyze proc.code) pc instr) ∧
+    At program names proc.decl (factsAt program.records proc.decl rows) pc (edge (VacantSuffix.analyze proc.code (CallFrame.infer program)) pc instr) ∧
       dispatchable program names proc (factsAt program.records proc.decl rows pc) pc instr ∧
       Ownership.safeAt program.records proc.decl (factsAt program.records proc.decl rows pc) instr
 
@@ -444,7 +444,7 @@ private theorem Body.lookup {start : Slots} (body : Body source program names pr
     (entered : Matches program.records args (factsAt program.records proc.decl rows 0) start)
     (path : Provider.History program policy (Supply program.records) proc start pc slots)
     (here : Matches program.records args (factsAt program.records proc.decl rows pc) slots)
-    (atPC : proc.code[pc]? = some instr) : At program names proc.decl (factsAt program.records proc.decl rows) pc (edge (VacantSuffix.analyze proc.code) pc instr) :=
+    (atPC : proc.code[pc]? = some instr) : At program names proc.decl (factsAt program.records proc.decl rows) pc (edge (VacantSuffix.analyze proc.code (CallFrame.infer program)) pc instr) :=
   (body.site pc instr atPC (here.realizes.size_eq.trans ((Provider.History.frame_size path).trans entered.realizes.size_eq.symm))).1
 
 private theorem Body.enter (body : Body source program names proc rows) (inputs : Inputs program.records proc.decl args) :
@@ -597,7 +597,7 @@ private theorem walk (cert : Certificate source program root hosted)
 theorem history (cert : Certificate source program name)
     (resolved : program.findProc? name = some proc) (inputs : Inputs program.records proc.decl args)
     (path : History program policy proc (entrySlots proc args) pc slots) :
-    ∃ rows, Check.flowStates source proc.decl proc.code program.withoutErr = .ok rows ∧
+    ∃ rows, Check.flowStates source proc.decl proc.code program.withoutErr (CallFrame.infer program) = .ok rows ∧
       Realizes (rows[pc]?.join.getD #[]) slots := by
   obtain ⟨rows,body⟩ := cert.body cert.root resolved (.inr (.inl rfl))
   exact ⟨rows,body.flow,(walk cert (Provider.History.lift path) body (body.enter inputs)).realizes⟩
@@ -622,7 +622,7 @@ private theorem savedEntry (cert : Certificate source program name)
 theorem current (cert : Certificate source program name)
     (resolved : program.findProc? name = some proc) (inputs : Inputs program.records proc.decl args)
     (active : Current program policy proc (entrySlots proc args) frame stack) :
-    ∃ rows, Check.flowStates source frame.proc.decl frame.proc.code program.withoutErr = .ok rows ∧
+    ∃ rows, Check.flowStates source frame.proc.decl frame.proc.code program.withoutErr (CallFrame.infer program) = .ok rows ∧
       Realizes (rows[frame.pc]?.join.getD #[]) frame.slots := by
   obtain ⟨_,saved,path⟩ := active
   obtain ⟨_,_,body,start⟩ := savedEntry cert resolved inputs saved
@@ -646,7 +646,7 @@ private theorem suppliedEntry (cert : Certificate source program name hosted)
 theorem suppliedCurrent (cert : Certificate source program name hosted)
     (resolved : program.findProc? name = some proc) (inputs : Inputs program.records proc.decl args)
     (active : Provider.Current program policy (Supply program.records) proc (entrySlots proc args) frame stack) :
-    ∃ rows, Check.flowStates source frame.proc.decl frame.proc.code program.withoutErr = .ok rows ∧
+    ∃ rows, Check.flowStates source frame.proc.decl frame.proc.code program.withoutErr (CallFrame.infer program) = .ok rows ∧
       Realizes (state rows frame.pc) frame.slots ∧
       ∃ values, Matches program.records values (factsAt program.records frame.proc.decl rows frame.pc) frame.slots := by
   obtain ⟨_,saved,path⟩ := active
@@ -666,7 +666,7 @@ theorem Certificate.transfers {root : CheckedProc} (cert : Certificate source pr
     (resolved : program.findProc? name = some root) (inputs : Inputs program.records root.decl args)
     (current : Provider.Current program policy (Supply program.records) root (entrySlots root args) frame stack)
     (site : frame.proc.code[frame.pc]? = some instr) :
-    ∃ rows values, Check.flowStates source frame.proc.decl frame.proc.code program.withoutErr = .ok rows ∧
+    ∃ rows values, Check.flowStates source frame.proc.decl frame.proc.code program.withoutErr (CallFrame.infer program) = .ok rows ∧
       Matches program.records values (factsAt program.records frame.proc.decl rows frame.pc) frame.slots ∧
       Ownership.safeAt program.records frame.proc.decl (factsAt program.records frame.proc.decl rows frame.pc) instr := by
   obtain ⟨_,saved,path⟩ := current
@@ -681,7 +681,7 @@ theorem Certificate.operation {root : CheckedProc} (cert : Certificate source pr
     (current : Provider.Current program policy (Supply program.records) root (entrySlots root args) frame stack)
     (site : frame.proc.code[frame.pc]? = some (.step op yes no))
     (localOp : ∀ name types slots windows, op ≠ .call name types slots windows) :
-    ∃ rows values edges, Check.flowStates source frame.proc.decl frame.proc.code program.withoutErr = .ok rows ∧
+    ∃ rows values edges, Check.flowStates source frame.proc.decl frame.proc.code program.withoutErr (CallFrame.infer program) = .ok rows ∧
       (state rows frame.pc).size = (state rows 0).size ∧
       Matches program.records values (factsAt program.records frame.proc.decl rows frame.pc) frame.slots ∧
       primitive program.records frame.proc.decl (factsAt program.records frame.proc.decl rows frame.pc) op = some edges := by
@@ -930,7 +930,8 @@ def checkAt (program : Checked) (names : List String) (d : Proc)
   | .fault => return ⟨True.intro⟩
 
 private def checkBody (source : Program) (program : Checked) (total : Std.HashSet String)
-    (admitted : total = program.withoutErr) (names : List String) (name : String) :
+    (admitted : total = program.withoutErr) (plan : CallFrame.Plan)
+    (frame : plan = CallFrame.infer program) (names : List String) (name : String) :
     Except Failure (PLift (Covered source program names name)) := do
   let fail := Failure.mk name none
   match found : program.findProc? name with
@@ -941,14 +942,14 @@ private def checkBody (source : Program) (program : Checked) (total : Std.HashSe
     match declared : Check.checkSlotDeclarations source proc.decl with
     | .error e => throw (fail e)
     | .ok () =>
-    match flow : Check.flowStates source proc.decl proc.code total with
+    match flow : Check.flowStates source proc.decl proc.code total plan with
     | .error e => throw (fail e)
     | .ok rows =>
     match init : proc.decl.slots.toArray.mapM (Check.entrySlot proc.decl) with
     | .error e => throw (fail e)
     | .ok first =>
     let facts := factsAt program.records proc.decl rows
-    let vacancies := VacantSuffix.analyze proc.code
+    let vacancies := VacantSuffix.analyze proc.code plan
     if start : Refines (initial program.records proc.decl first) (facts 0) then
       let sites ← checkEach (List.finRange proc.code.size)
         (P := fun pc : Fin proc.code.size => (state rows pc).size = (state rows 0).size →
@@ -963,9 +964,10 @@ private def checkBody (source : Program) (program : Checked) (total : Std.HashSe
               throw (Failure.mk name (some pc) "unsupported ownership transfer")
             throw (Failure.mk name (some pc) "joined inputs do not match the worker frames")
           else return ⟨fun same => (reachable same).elim⟩
-      return ⟨⟨proc,rows,found,admitted ▸ flow,declared,⟨first,init,start⟩,by
+      return ⟨⟨proc,rows,found,frame ▸ admitted ▸ flow,declared,⟨first,init,start⟩,by
         intro pc instr atPC
         obtain ⟨inside,rfl⟩ := Array.getElem?_eq_some_iff.mp atPC
+        rw [← frame]
         exact sites.down ⟨pc,inside⟩ (List.mem_ofFn.mpr ⟨_,rfl⟩)⟩⟩
     throw (fail "entry requires an origin beyond argument occupancy")
 
@@ -980,10 +982,11 @@ def certify (source : Program) (program : Checked) (name : String) (hosted : Boo
   | .error e => throw ⟨name,none,e⟩
   | .ok names =>
     let total := program.withoutErr
+    let plan := CallFrame.infer program
     let all ← checkEach names (P := fun child => Covered source program names child ∨
         (hosted = true ∧ child ≠ name ∧ Supplied program child = true)) fun child => do
       if leaf : hosted = true ∧ child ≠ name ∧ Supplied program child = true then return ⟨.inr leaf⟩
-      let body ← checkBody source program total rfl names child
+      let body ← checkBody source program total rfl plan rfl names child
       return ⟨.inl body.down⟩
     have included := (Analysis.Reachable.reachableFromRoots_exact walk).2.1 name
     return ⟨names,included.mpr (.root (by simp)),all.down⟩

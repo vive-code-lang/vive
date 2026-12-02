@@ -192,7 +192,7 @@ theorem visited (cert : FrameOccupancy.Composition.Certificate source p name)
     (resolved : p.findProc? name = some root) (control : Covers p)
     (inputs : FrameOccupancy.Composition.Inputs p.records root.decl args)
     (ran : run p cfg policy (.active {frame := Machine.frame root args, held, banks}) w ticks = .ok (.active a,v)) :
-    ∃ rows, Check.flowStates source a.frame.proc.decl a.frame.proc.code p.withoutErr = .ok rows ∧
+    ∃ rows, Check.flowStates source a.frame.proc.decl a.frame.proc.code p.withoutErr (CallFrame.infer p) = .ok rows ∧
       FrameOccupancy.Realizes (rows[a.frame.pc]?.join.getD #[]) a.frame.slots := by
   cases tracked resolved control ran with
   | active now => exact FrameOccupancy.Composition.current cert resolved inputs now

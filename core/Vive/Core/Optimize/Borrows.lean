@@ -158,9 +158,10 @@ def lower (p : CheckedProc) (kept : InputPlan) : CheckedProc := Id.run do
         code := code.set! pc (.jump yes)
         changed := true
     | .drop i =>
-      -- A join may now receive a vacant reference on one arm. Clearing the
-      -- descriptor works on both arms and has no referent disposal effect.
-      if refs[i]! then code := code.set! pc (.step (.clear i) yes yes)
+      -- Eliding a local borrow can leave one incoming edge vacant.
+      -- An explicit loan end handles both edges without disposing the target.
+      if refs[i]! && i ≥ p.decl.args.length then
+        code := code.set! pc (.step (.endLoans [i]) yes yes)
     | _ => pure ()
   return if changed then p.withCode code (kept.getD · []) else p
 

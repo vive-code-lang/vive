@@ -104,7 +104,7 @@ theorem Forest.returned (live : Forest source p names policy q args (.returned s
 
 def Typed (source : Program) (p : Checked) (f : Machine.Frame) :=
   f.slots.size = f.proc.decl.slots.length ∧ ∃ rows,
-    Check.flowStates source f.proc.decl f.proc.code p.withoutErr = .ok rows ∧
+    Check.flowStates source f.proc.decl f.proc.code p.withoutErr (CallFrame.infer p) = .ok rows ∧
     FrameOccupancy.Realizes (Composition.state rows f.pc) f.slots ∧
     ∃ values, Composition.Matches p.records values (Composition.factsAt p.records f.proc.decl rows f.pc) f.slots
 

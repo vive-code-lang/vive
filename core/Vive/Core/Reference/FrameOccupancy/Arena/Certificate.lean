@@ -34,7 +34,7 @@ private def verify (p : Checked) (names : List String) (d : Proc) (rows : Rows) 
     throw s!"{d.name}:{pc}: unproved ownership transfer"
 
 structure Body (source : Program) (p : Checked) (names : List String) (q : CheckedProc) (rows : Rows) : Prop where
-  flow : Check.flowStates source q.decl q.code p.withoutErr = .ok rows
+  flow : Check.flowStates source q.decl q.code p.withoutErr (CallFrame.infer p) = .ok rows
   declared : Check.checkSlotDeclarations source q.decl = .ok ()
   start : ∃ first, q.decl.slots.toArray.mapM (Check.entrySlot q.decl) = .ok first ∧
     Refines (initial p.records q.decl first) (factsAt p.records q.decl rows 0)
@@ -50,11 +50,12 @@ def each {P : α → Prop} (inspect : (x : α) → Result (PLift (P x))) :
     return ⟨List.forall_mem_cons.mpr ⟨head.down,tail.down⟩⟩
 
 private def validate (source : Program) (p : Checked) (names : List String) (q : CheckedProc)
-    (total : Std.HashSet String) (valid : total = p.withoutErr) : Result (PLift (∃ rows, Body source p names q rows)) := do
+    (total : Std.HashSet String) (valid : total = p.withoutErr)
+    (plan : CallFrame.Plan) (checked : plan = CallFrame.infer p) : Result (PLift (∃ rows, Body source p names q rows)) := do
   match declared : Check.checkSlotDeclarations source q.decl with
   | .error e => throw e
   | .ok () =>
-  match flow : Check.flowStates source q.decl q.code total with
+  match flow : Check.flowStates source q.decl q.code total plan with
   | .error e => throw e
   | .ok rows =>
   match init : q.decl.slots.toArray.mapM (Check.entrySlot q.decl) with
@@ -70,7 +71,7 @@ private def validate (source : Program) (p : Checked) (names : List String) (q :
           return ⟨fun _ => ⟨ok.down,arms⟩⟩
         throw s!"{q.decl.name}:{i.val}: unproved parallel captures"
       else return ⟨fun bad => (h bad).elim⟩) (List.finRange q.code.size)
-    return ⟨⟨rows,valid ▸ flow,declared,⟨first,init,start⟩,by
+    return ⟨⟨rows,checked ▸ valid ▸ flow,declared,⟨first,init,start⟩,by
       intro pc _ hit
       obtain ⟨bound,rfl⟩ := Array.getElem?_eq_some_iff.mp hit
       exact ready.down ⟨pc,bound⟩ (List.mem_ofFn.mpr ⟨_,rfl⟩)⟩⟩
@@ -91,10 +92,11 @@ def certify (source : Program) (p : Checked) (entry : String) : Result (Certific
   | some root =>
     if local_ : root.decl.nativeLeaf.isNone then
       let total := p.withoutErr
+      let plan := CallFrame.infer p
       let all ← each (P := fun q : CheckedProc => q.decl.nativeLeaf.isNone → ∃ rows, Body source p names q rows)
         (fun q => do
           if h : q.decl.nativeLeaf.isNone then
-            let body ← validate source p names q total rfl
+            let body ← validate source p names q total rfl plan rfl
             return ⟨fun _ => body.down⟩
           else return ⟨fun bad => (h bad).elim⟩) p.procs
       return ⟨root,found,local_,names,by

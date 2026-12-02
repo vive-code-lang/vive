@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Preservation
+import Vive.Core.Reference.Provider.History
 import Vive.Core.ScalarForwarding
 
 namespace Vive.Core.CallFrame
@@ -22,6 +23,10 @@ theorem primitive_frame (raw : runOp policy s m op = .ok out)
     cases done
     exact Range.set_other dst _ i (by simpa [keeps] using kept)
 
+theorem scheduled_frame (obs : Provider.Observed d op s ok t)
+    (kept : keeps plan i ok op = true) : t[i]? = s[i]? := by
+  cases obs <;> first | rfl | contradiction
+
 /-- Intraprocedural call edges expose only facts justified by the plan.
     A failed window preflight also satisfies this frame condition. -/
 inductive Step (plan : Plan) (proc : CheckedProc) (policy : RunPolicy) :
@@ -30,6 +35,11 @@ inductive Step (plan : Plan) (proc : CheckedProc) (policy : RunPolicy) :
   | op (atPC : proc.code[pc]? = some (.step instr yes no))
       (raw : runOp policy s m instr = .ok out) :
       Step plan proc policy pc s (if out.ok then yes else no) out.slots
+  | denied (atPC : proc.code[pc]? = some (.step op yes no))
+      (eligible : MayDeny op) : Step plan proc policy pc s no s
+  | scheduled (atPC : proc.code[pc]? = some (.step op yes no))
+      (obs : Provider.Observed proc.decl op s ok after) :
+      Step plan proc policy pc s (if ok then yes else no) after
   | call (atPC : proc.code[pc]? = some (.step (.call name types args ws) yes no))
       (ok : Bool) (same : ∀ i, keeps plan i ok (.call name types args ws) = true → after[i]? = s[i]?) :
       Step plan proc policy pc s (if ok then yes else no) after
@@ -49,6 +59,11 @@ private theorem visited (path : Analysis.Visit (Step plan proc policy) start pc 
     | op atPC raw =>
       exact ⟨_,.step seen rfl (edge atPC),fun kept => (primitive_frame raw (Bool.and_eq_true_iff.mp kept).2).trans
         (valid (Bool.and_eq_true_iff.mp kept).1)⟩
+    | denied atPC _ =>
+      exact ⟨_,.step seen rfl (edge (ok := false) atPC),fun kept => valid (Bool.and_eq_true_iff.mp kept).1⟩
+    | scheduled atPC obs =>
+      exact ⟨_,.step seen rfl (edge atPC),fun kept => (scheduled_frame obs (Bool.and_eq_true_iff.mp kept).2).trans
+        (valid (Bool.and_eq_true_iff.mp kept).1)⟩
     | call atPC exit same =>
       exact ⟨_,.step seen rfl (edge atPC),fun kept => (same _ (Bool.and_eq_true_iff.mp kept).2).trans
         (valid (Bool.and_eq_true_iff.mp kept).1)⟩
@@ -67,12 +82,15 @@ private theorem on_exit {proc : CheckedProc} (checksKey : checks (bodies p) plan
 
 /-- Induct on both the caller prefix and the actual callee history. Recursive
     invocations need no termination assumption or trusted effect summary. -/
-theorem visit (accepted : validates p plan = true) (history : History p policy proc start pc slots) :
+theorem suppliedVisit (accepted : validates p plan = true)
+    (history : Provider.History p policy supplied proc start pc slots) :
     Analysis.Visit (Step plan proc policy) start pc slots := by
   induction history with
   | entry => exact .entry
   | jump _ atPC prior => exact .next prior (.jump atPC)
   | op _ atPC raw prior => exact .next prior (.op atPC raw)
+  | denied _ atPC eligible prior => exact .next prior (.denied atPC (Provider.mayDeny eligible))
+  | scheduled _ atPC obs prior => exact .next prior (.scheduled atPC obs)
   | windowRefused _ atPC _ prior => exact .next prior (.call atPC false (fun _ _ => rfl))
   | @call proc start pc s name types args ws yes no values parents callee ret returned ok
       _ atPC prepared found _ exits prior child =>
@@ -84,6 +102,22 @@ theorem visit (accepted : validates p plan = true) (history : History p policy p
     have both : (name,j,ok) ∈ plan.toList ∧ ws.any (·.position == j) = false := by simpa using passed
     have valid := List.all_eq_true.mp accepted (name,j,ok) both.1
     exact ⟨both.2,on_exit valid found child exits⟩
+
+  | @native proc start pc s name types args ws yes no values parents callee provider ok returned
+      _ atPC prepared found leaf given prior =>
+    apply Analysis.Visit.next prior (.call atPC ok ?_)
+    intro i test
+    apply Range.call_other
+    intro hit
+    obtain ⟨j,here⟩ := List.mem_iff_getElem?.mp hit
+    have passed := List.all_eq_true.mp test (i,j) (List.mem_zipIdx_iff_getElem?.mpr here)
+    have both : (name,j,ok) ∈ plan.toList ∧ ws.any (·.position == j) = false := by simpa using passed
+    obtain ⟨_,available,_⟩ := checks_iff.mp (List.all_eq_true.mp accepted _ both.1)
+    simp [bodies_none found (by simp [leaf])] at available
+
+theorem visit (accepted : validates p plan = true) (history : History p policy proc start pc slots) :
+    Analysis.Visit (Step plan proc policy) start pc slots :=
+  suppliedVisit accepted (Provider.History.lift (supplied := fun _ _ _ _ => False) history)
 
 theorem preserved (accepted : validates p plan = true)
     (claim : (name,i,ok) ∈ plan)

@@ -113,6 +113,13 @@ private theorem edge_valid (valid : Holds f before)
   | op atPC raw =>
     obtain ⟨g, transferred, good⟩ := run_effect valid raw
     exact ⟨g, step_member atPC transferred, good⟩
+  | denied atPC reason =>
+    rename_i op yes
+    have same : ∀ i, CallFrame.keeps plan i false op = true → before[i]? = before[i]? :=
+      fun _ _ => rfl
+    exact ⟨_,step_member (ok := false) atPC (by cases reason <;> rfl),frame valid same⟩
+  | scheduled atPC obs =>
+    exact ⟨_,step_member atPC (by cases obs <;> rfl),frame valid (fun _ kept => CallFrame.scheduled_frame obs kept)⟩
   | call atPC ok same =>
     exact ⟨_,step_member (ok := ok) atPC rfl,frame valid same⟩
 
@@ -126,14 +133,13 @@ private theorem join_valid {old incoming : Option Fact} (merged : common old inc
 
 /-- If the checker omits a put's ordinary refusal, that instruction succeeds
     on every finite reference-machine prefix that reaches it. -/
-theorem Certificate.on_plan (c : Certificate proc.code plan) (validated : CallFrame.validates p plan = true)
-    (reach : Reachable p policy root args initial proc pc s)
+theorem Certificate.onHistory (c : Certificate proc.code plan) (validated : CallFrame.validates p plan = true)
+    (path : Provider.History p policy supplied proc start pc s)
     (hit : c.provesPut pc (.sput table ix elem) = true)
     (raw : runOp policy s m (.sput table ix elem) = .ok out) : out.ok = true := by
-  obtain ⟨start, path⟩ := reach.history
   obtain ⟨f, found, valid⟩ := Analysis.facts_on_visit (meaning := Holds)
     c.closed (by trivial) (fun merged good => join_valid merged good)
-    (fun good edge => edge_valid good edge) (CallFrame.visit validated path)
+    (fun good edge => edge_valid good edge) (CallFrame.suppliedVisit validated path)
   change (c.states[pc]?).join = some f at found
   unfold Certificate.provesPut at hit
   rw [found] at hit
@@ -141,61 +147,26 @@ theorem Certificate.on_plan (c : Certificate proc.code plan) (validated : CallFr
   | none => simp [checked] at hit
   | some next => exact (put_valid valid raw checked).1
 
+theorem Certificate.on_plan (c : Certificate proc.code plan) (validated : CallFrame.validates p plan = true)
+    (reach : Reachable p policy root args initial proc pc s)
+    (hit : c.provesPut pc (.sput table ix elem) = true)
+    (raw : runOp policy s m (.sput table ix elem) = .ok out) : out.ok = true := by
+  obtain ⟨_,path⟩ := reach.history
+  exact c.onHistory validated (Provider.History.lift (supplied := fun _ _ _ _ => False) path) hit raw
+
 theorem Certificate.on_prefix (c : Certificate proc.code (CallFrame.infer p))
     (reach : Reachable p policy root args initial proc pc s)
     (hit : c.provesPut pc (.sput table ix elem) = true)
     (raw : runOp policy s m (.sput table ix elem) = .ok out) : out.ok = true :=
   c.on_plan (CallFrame.inferred_valid p) reach hit raw
 
-private theorem unreadable {i j : Nat} {s : Slots} (never : ∀ n cells, v ≠ some (.indexed n cells) ∧
-    v ≠ some (.reference (.indexed n cells))) (read : readIndexed (s.set! i v) j = .ok out) :
-    readIndexed s j = .ok out := by
-  by_cases same : i = j
-  · subst j
-    obtain ⟨x,live,more⟩ := Result.bind_ok read
-    by_cases inside : i < s.size
-    · simp [liveAt,Array.set!_eq_setIfInBounds,inside,throw] at live
-      cases v <;> cases live
-      split at more <;> first | contradiction | exact ((never _ _).1 rfl).elim | exact ((never _ _).2 rfl).elim
-    · simpa [Array.set!_eq_setIfInBounds,Array.setIfInBounds,inside] using read
-  · simpa [readIndexed,liveAt,Array.set!_eq_setIfInBounds,same] using read
-
-private theorem cleared (ids : List Nat) (read : readIndexed (moveArgs s ids) j = .ok out) :
-    readIndexed s j = .ok out := by
-  induction ids generalizing s with
-  | nil => exact read
-  | cons i xs ih => exact unreadable (by simp) (ih (s := s.set! i none) read)
-
-private theorem scheduled (valid : Holds f s) (obs : Provider.Observed d op s ok t) :
-    effect f ok op = some (retain f {} ok op) ∧ Holds (retain f {} ok op) t := by
-  have older {i out} (read : readIndexed t i = .ok out) : readIndexed s i = .ok out := by
-    cases obs
-    case received | restored | viewed | copied => exact unreadable (by simp) read
-    case cleared => exact cleared _ read
-    all_goals exact read
-  refine ⟨by cases obs <;> rfl,?_⟩
-  cases f with
-  | none => trivial
-  | some fact =>
-    unfold retain
-    simp only [Option.filter]
-    split
-    · exact fun n cells read => valid n cells (older read)
-    · trivial
-
-private theorem denied (ok : MayDeny op) : effect f false op = some (retain f {} false op) := by
-  cases ok <;> rfl
-
 private theorem raw_edge (valid : Holds f before) (edge : RawStep proc policy pc before dst after) :
     ∃ g, (dst,g) ∈ advance proc.code {} pc f ∧ Holds g after := by
   cases edge with
   | jump site => exact edge_valid valid (.jump (policy := policy) site)
   | op site raw => exact edge_valid valid (.op site raw)
-  | denied site reason =>
-    exact ⟨_,step_member site (denied reason),frame valid (fun _ _ => rfl)⟩
-  | scheduled site obs =>
-    obtain ⟨take,after⟩ := scheduled valid obs
-    exact ⟨_,step_member site take,after⟩
+  | denied site reason => exact edge_valid valid (.denied (policy := policy) site reason)
+  | scheduled site obs => exact edge_valid valid (.scheduled (policy := policy) site obs)
   | windowRefused site => exact edge_valid valid (.call (policy := policy) site false (fun _ _ => rfl))
   | call site ok returned =>
     apply edge_valid valid (.call (policy := policy) site ok ?_)

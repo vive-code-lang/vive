@@ -273,7 +273,7 @@ theorem resumed_occupancy {a : Scheduler.Activation} {c : Certificate p a.frame.
     (resolved : p.findProc? name = some a.frame.proc)
     (prepared : FrameOccupancy.Composition.Inputs p.records a.frame.proc.decl args)
     (past : History p policy a.frame.proc (entrySlots a.frame.proc args) a.frame.pc a.frame.slots) :
-    ∃ rows, Check.flowStates source a.frame.proc.decl a.frame.proc.code p.withoutErr = .ok rows ∧
+    ∃ rows, Check.flowStates source a.frame.proc.decl a.frame.proc.code p.withoutErr (CallFrame.infer p) = .ok rows ∧
       FrameOccupancy.Realizes (rows[resumed.frame.pc]?.join.getD #[]) resumed.frame.slots :=
   FrameOccupancy.Composition.history cert resolved prepared (resume st conditional past)
 

@@ -29,7 +29,7 @@ theorem Certificate.enter (c : Certificate src p entry) (inside : name ∈ c.nam
   exact ⟨_,body,seen,seen.realizes.size_eq.symm⟩
 
 theorem FrameOK.realizes (here : FrameOK c args f) :
-    ∃ rows, Check.flowStates src f.proc.decl f.proc.code p.withoutErr = .ok rows ∧
+    ∃ rows, Check.flowStates src f.proc.decl f.proc.code p.withoutErr (CallFrame.infer p) = .ok rows ∧
       FrameOccupancy.Realizes (state rows f.pc) f.slots ∧
       Matches p.records args (factsAt p.records f.proc.decl rows f.pc) f.slots := by
   obtain ⟨_,body,seen,_⟩ := here

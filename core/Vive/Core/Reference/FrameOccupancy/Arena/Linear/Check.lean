@@ -83,7 +83,7 @@ structure Certificate (c : Arena.Certificate src p entry) where
   control : Hosted.Control p c.names
   root : arguments c.root.decl = []
   body : ∀ q, Hosted.Registered p c.names q → q.decl.nativeLeaf.isNone →
-    ∃ rows, Check.flowStates src q.decl q.code p.withoutErr = .ok rows ∧ Accepted p issuers ty q rows
+    ∃ rows, Check.flowStates src q.decl q.code p.withoutErr (CallFrame.infer p) = .ok rows ∧ Accepted p issuers ty q rows
   leaf : ∀ q, Hosted.Registered p c.names q → q.decl.nativeLeaf.isSome → registers q.decl = []
 
 private def creators (p : Checked) : Result (List String) :=
@@ -121,11 +121,11 @@ private def refusal (p : Checked) (issuers : List String) (t : Ty) (q : CheckedP
   return "unverified arena flow"
 
 private def checkProc (src : Program) (p : Checked) (issuers : List String) (t : Ty)
-    (total : Std.HashSet String) (q : CheckedProc) :
-    Result (PLift ((q.decl.nativeLeaf.isNone → ∃ rows, Check.flowStates src q.decl q.code total = .ok rows ∧
+    (total : Std.HashSet String) (plan : CallFrame.Plan) (q : CheckedProc) :
+    Result (PLift ((q.decl.nativeLeaf.isNone → ∃ rows, Check.flowStates src q.decl q.code total plan = .ok rows ∧
       Accepted p issuers t q rows) ∧ (q.decl.nativeLeaf.isSome → registers q.decl = []))) := do
   if local_ : q.decl.nativeLeaf.isNone then
-    match read : Check.flowStates src q.decl q.code total with
+    match read : Check.flowStates src q.decl q.code total plan with
     | .error why => throw why
     | .ok rows =>
       if valid : Accepted p issuers t q rows then
@@ -140,7 +140,7 @@ def certify (c : Arena.Certificate src p entry) : Result (Certificate c) := do
     | _ => none).getD .word
   let issuers ← creators p
   if valid : Hosted.Control p c.names ∧ arguments c.root.decl = [] then
-    let all ← each (checkProc src p issuers t p.withoutErr) p.procs
+    let all ← each (checkProc src p issuers t p.withoutErr (CallFrame.infer p)) p.procs
     have member (q) (hit : Hosted.Registered p c.names q) : q ∈ p.procs := by
       obtain ⟨_,_,found⟩ := hit
       exact List.mem_of_find?_eq_some (Checked.findProc?_eq _ _ ▸ found)

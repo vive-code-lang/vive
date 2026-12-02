@@ -187,6 +187,13 @@ private theorem edge_valid (valid : Valid cursor lower before)
   | op atPC raw =>
     obtain ⟨fact,transferred,good⟩ := run_effect valid raw
     exact ⟨fact,step_member atPC transferred,good⟩
+  | denied atPC reason =>
+    rename_i op yes
+    exact ⟨carry cursor false op lower frames,step_member (ok := false) (cursor := cursor) (lower := lower) atPC (by cases reason <;> rfl),
+      carried valid (fun _ => rfl)⟩
+  | scheduled atPC obs =>
+    exact ⟨_,step_member (cursor := cursor) (lower := lower) atPC (by cases obs <;> rfl),
+      carried valid (CallFrame.scheduled_frame obs)⟩
   | call atPC ok same =>
     exact ⟨_,step_member (ok := ok) (cursor := cursor) (lower := lower) atPC rfl,
       carried valid (same cursor)⟩
