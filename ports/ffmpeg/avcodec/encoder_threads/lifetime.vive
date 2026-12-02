@@ -28,7 +28,8 @@ extern c locks state -> mutex ready finished complete = ff_eq_locks
 extern c lock mutex = ff_eq_lock
 extern c unlock mutex = ff_eq_unlock
 extern c wake_all cond = ff_eq_broadcast
-extern c join state i = ff_en_join
+extern c pending state -> n = ff_en_pending
+extern c join state = ff_en_join
 extern c release_pool ctx = ff_en_release
 extern c parameters() -> par = ff_en_parameters
 extern c free_parameters par = ff_en_free_parameters
@@ -49,17 +50,19 @@ extern c close_ctx ctx = ff_eq_close_ctx
 
 fn encoder_pool_free ctx
   state = pool(ctx)?
-  n = count(ctx)?
-  if n && n < 0x80000000
+  n = pending(state)?
+  if n
     m, cond, finished, complete = locks(state)?
     lock m ?
     stop state ?
-    wake_all cond ?
-    unlock m ?
-    i = 0
-    while i < n
-      join state i ?
-      i += 1
+    if try wake_all(cond)
+      unlock m ?
+    else
+      unlock m ?
+      fail
+    while n
+      join state ?
+      n -= 1
   slots = ring_size(state)?
   i = 0
   while i < slots

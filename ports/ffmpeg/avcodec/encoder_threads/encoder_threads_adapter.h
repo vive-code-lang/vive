@@ -7,6 +7,9 @@
 #include "libavutil/avassert.h"
 
 static AVCodecContext *et_ctx(uint64_t h) { return (AVCodecContext *)(uintptr_t)h; }
+/* Pending workers occupy [0, pending). Only the parent changes the count. */
+typedef struct { ThreadContext pool; unsigned pending; } ViveEncoderPool;
+
 static ThreadContext *et_pool(uint64_t h) { return (ThreadContext *)(uintptr_t)h; }
 static Task *et_task(uint64_t h) { return (Task *)(uintptr_t)h; }
 
@@ -36,15 +39,14 @@ bool ff_eq_locks(uint64_t state, uint64_t *dispatch, uint64_t *ready, uint64_t *
     *completed=(uintptr_t)&p->finished_task_cond;
     return true;
 }
-bool ff_eq_lock(uint64_t mutex) { pthread_mutex_lock((pthread_mutex_t *)(uintptr_t)mutex); return true; }
-bool ff_eq_unlock(uint64_t mutex) { pthread_mutex_unlock((pthread_mutex_t *)(uintptr_t)mutex); return true; }
+bool ff_eq_lock(uint64_t mutex) { return pthread_mutex_lock((pthread_mutex_t *)(uintptr_t)mutex) == 0; }
+bool ff_eq_unlock(uint64_t mutex) { return pthread_mutex_unlock((pthread_mutex_t *)(uintptr_t)mutex) == 0; }
 bool ff_eq_wait(uint64_t cond, uint64_t mutex)
 {
-    pthread_cond_wait((pthread_cond_t *)(uintptr_t)cond,(pthread_mutex_t *)(uintptr_t)mutex);
-    return true;
+    return pthread_cond_wait((pthread_cond_t *)(uintptr_t)cond,(pthread_mutex_t *)(uintptr_t)mutex) == 0;
 }
-bool ff_eq_signal(uint64_t cond) { pthread_cond_signal((pthread_cond_t *)(uintptr_t)cond); return true; }
-bool ff_eq_broadcast(uint64_t cond) { pthread_cond_broadcast((pthread_cond_t *)(uintptr_t)cond); return true; }
+bool ff_eq_signal(uint64_t cond) { return pthread_cond_signal((pthread_cond_t *)(uintptr_t)cond) == 0; }
+bool ff_eq_broadcast(uint64_t cond) { return pthread_cond_broadcast((pthread_cond_t *)(uintptr_t)cond) == 0; }
 bool ff_eq_exiting(uint64_t state, uint64_t *yes) { *yes = atomic_load(&et_pool(state)->exit); return true; }
 bool ff_eq_size(uint64_t state, uint64_t *n) { *n = et_pool(state)->max_tasks; return true; }
 bool ff_eq_write(uint64_t state, uint64_t *index) { *index = et_pool(state)->task_index; return true; }
@@ -145,7 +147,7 @@ bool ff_en_alloc(uint64_t ctx, uint64_t *state)
 {
     AVCodecContext *a=et_ctx(ctx);
     av_assert0(!a->internal->frame_thread_encoder);
-    ThreadContext *p=a->internal->frame_thread_encoder=av_mallocz(sizeof(*p));
+    ThreadContext *p=a->internal->frame_thread_encoder=av_mallocz(sizeof(ViveEncoderPool));
     if (p) p->parent_avctx=a;
     *state=(uintptr_t)p;
     return true;
@@ -173,7 +175,19 @@ bool ff_en_packet(uint64_t job, uint64_t *ok)
 }
 bool ff_en_free_input(uint64_t job) { av_frame_free(&et_task(job)->indata); return true; }
 bool ff_en_free_packet(uint64_t job) { av_packet_free(&et_task(job)->outdata); return true; }
-bool ff_en_join(uint64_t state, uint64_t i) { pthread_join(et_pool(state)->worker[i],NULL); return true; }
+bool ff_en_pending(uint64_t state, uint64_t *n)
+{
+    *n = ((ViveEncoderPool *)et_pool(state))->pending;
+    return true;
+}
+bool ff_en_join(uint64_t state)
+{
+    ViveEncoderPool *p = (ViveEncoderPool *)et_pool(state);
+    if (pthread_join(p->pool.worker[p->pending - 1], NULL))
+        return false;
+    --p->pending;
+    return true;
+}
 bool ff_en_release(uint64_t ctx) { av_freep(&et_ctx(ctx)->internal->frame_thread_encoder); return true; }
 bool ff_en_parameters(uint64_t *par) { *par=(uintptr_t)avcodec_parameters_alloc(); return true; }
 bool ff_en_free_parameters(uint64_t par)
@@ -242,7 +256,9 @@ bool ff_en_bind(uint64_t child, uint64_t state)
 }
 bool ff_en_launch(uint64_t state, uint64_t i, uint64_t child, uint64_t *rc)
 {
-    *rc=(uint32_t)AVERROR(pthread_create(&et_pool(state)->worker[i],NULL,et_worker,et_ctx(child)));
+    ViveEncoderPool *p = (ViveEncoderPool *)et_pool(state);
+    *rc = (uint32_t)AVERROR(pthread_create(&p->pool.worker[i], NULL, et_worker, et_ctx(child)));
+    if (!*rc) ++p->pending;
     return true;
 }
 bool ff_en_active(uint64_t ctx) { et_ctx(ctx)->active_thread_type=FF_THREAD_FRAME; return true; }

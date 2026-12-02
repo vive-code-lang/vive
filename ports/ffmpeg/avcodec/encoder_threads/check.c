@@ -28,7 +28,14 @@ static int et_create(pthread_t *t,const pthread_attr_t *a,void *(*entry)(void *)
     int rc=pthread_create(t,a,entry,v);if(!rc)created++;
     return rc;
 }
-static int et_join(pthread_t t,void **ret){joined++;return pthread_join(t,ret);}
+static int refuse_join;
+static int et_join(pthread_t t, void **ret)
+{
+    if (refuse_join && joined == 1) return EINVAL;
+    int rc = pthread_join(t,ret);
+    if (!rc) ++joined;
+    return rc;
+}
 #define pthread_cond_wait et_wait
 #define pthread_create et_create
 #define pthread_join et_join
@@ -131,6 +138,13 @@ static void run(int n)
     while(received<33){Call q={parent,NULL,av_packet_alloc()};submit(&q);av_assert0(q.advanced);observe(&q,&received);}
     Call last={parent,NULL,av_packet_alloc()};submit(&last);av_assert0(!last.advanced);observe(&last,&received);
     printf("ring %d %u %u %u\n",n,pool->next_task_index,pool->task_index,pool->finished_task_index);
+#if defined(CONFIG_LIBVIVE_ENCODER_THREADS) && CONFIG_LIBVIVE_ENCODER_THREADS
+    refuse_join = 1;
+    av_assert0(!vive_encoder_pool_free((uintptr_t)parent));
+    av_assert0(joined == 1 && parent->internal->frame_thread_encoder == pool);
+    av_assert0(pool->tasks[0].indata && pool->tasks[0].outdata);
+    refuse_join = 0;
+#endif
     avcodec_free_context(&parent);av_assert0(created==n && joined==n);
 }
 int main(void)
