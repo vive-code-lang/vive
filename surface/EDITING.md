@@ -1,5 +1,112 @@
 # Checked body edits
 
+## Edit several definitions together
+
+Use `./dev edit` for a coordinated change to a program. Select the outermost
+caller file or package as the root. The tool reads the current files, checks
+the selected revisions, and submits **all changes in one overlay** to the
+ordinary Core or package checker. A change to an unrelated private body does
+not invalidate the plan. A new caller in the current program must still pass
+admission.
+
+```sh
+./dev edit inspect ROOT
+./dev edit inspect ROOT file.vive::step go > /tmp/edit.json
+./dev edit preview ROOT /tmp/edit.json
+./dev edit apply ROOT /tmp/edit.json
+```
+
+`ROOT` can be a standalone `.vive` file, a package directory or a manifest.
+Use `--feature NAME` for a package feature. Inspection without selectors lists
+editable definitions and loaded files. A selector is `path::name`, relative
+to the root directory. A unique name suffices for inspection. Package
+interfaces and implementations have separate selectors. Closed numeric instances
+share their authored definition. Bodyless foreign bindings, generated helper
+instructions and archive contents have no editable body.
+
+Set an operation on each selected row of `edits`. Keep `expect` unchanged.
+Its literal fields hold the old header and body, resolved arithmetic, checked
+contract and direct callees' contracts. There are no file offsets to maintain.
+A row with only `expect` pins that definition without editing it. Pin a
+callee this way if your change depends on its exact implementation.
+
+| Operation | Meaning |
+| --- | --- |
+| `body` | Replace the body. Keep braces, indentation, the leading `=` of an expression, or the closing `end` of a raw procedure as shown in `expect.body`. |
+| `header` | Replace the header, including its separator from the body. May accompany `body`. A package signature includes its final `;`. |
+| `declaration` | Replace the entire named definition. Use `expect: null` to append a new one to a loaded file. |
+| `move_to` | Append the definition to another loaded file. May accompany `body`. An inherited logical arithmetic mode becomes explicit as `[checked]` or `[wrapping]`. |
+| `delete: true` | Remove the selected definition. |
+
+Preview and apply also accept multiple plan paths or `-` for standard input.
+Distinct edits to the same selector conflict. New imports, package manifest
+changes and arbitrary text patches are outside this protocol.
+
+### Try a move
+
+This example moves a wrapping helper into a file where arithmetic defaults
+to checked. The independent Reference expectation exercises overflow.
+
+```sh
+d=$(mktemp -d)
+printf 'arithmetic wrapping\nfn step(val x:word) -> y:word = x + 1\n' > "$d/helper.vive"
+printf 'import helper.vive\nfn go(val x:word) -> y:word = step(x)?\n' > "$d/main.vive"
+./dev edit inspect "$d/main.vive" step > "$d/plan.json"
+python3 - "$d/plan.json" <<'PY'
+import json, sys
+from pathlib import Path
+p = Path(sys.argv[1])
+plan = json.loads(p.read_text())
+plan["edits"]["helper.vive::step"]["move_to"] = "main.vive"
+plan["checks"] = [{"entry": "go", "inputs": ["18446744073709551615"],
+                   "expect": {"status": "ok", "result": 0}}]
+p.write_text(json.dumps(plan))
+PY
+./dev edit preview "$d/main.vive" "$d/plan.json"
+./dev edit apply "$d/main.vive" "$d/plan.json"
+```
+
+### Read the result
+
+- `checked` lists the admitted source files and procedure count.
+  `changed_contracts` gives old and new values for each changed field,
+  including formal occupancy, loan origins, ordered exits, generic requirements,
+  effects and scalar permissions. `arithmetic` gives the resolved modes of
+  the edited logical procedures. `changed_calls` reports changed call targets.
+  `affected_callers` follows reverse edges through both programs, including
+  callers edited in this batch. Dispatch edges include possible implementations.
+- `proofs` runs the same certifiers as `./dev coverage` for changed bodies and
+  affected public procedures. Each result names its selected graph, theorem
+  scope, assumptions, unsupported sites and native trust boundary. An
+  unsupported proof does not reject an otherwise admitted edit.
+- `tests.reference` compares each supplied `checks` expectation with the
+  observation from the proposed graph, using the public probe ABI. Integers
+  beyond JavaScript's exact range use decimal strings. A mismatch or unsupported
+  input rejects publication. `tests.native` lists affected manifest tests.
+  The editor does not run them, compile native code or prove behavioral equivalence.
+
+A successful preview or application exits 0. A refusal exits 2 with a JSON
+diagnostic on stderr. `E_STALE` identifies changed revision fields.
+`E_ADMISSION` identifies the current or proposed program and the compiler's
+diagnostic. `E_REFERENCE` includes expected and actual observations. Editor
+I/O or process failures exit 3. The original program must pass admission.
+For a currently invalid scalar body use the repair command below.
+
+The editor holds the same checkout lock as the single-file writer. It stages
+replacements and originals, rechecks the captured sources, import paths and
+manifests, then renames each replacement. A failed rename rolls back prior
+replacements. If recovery also fails, the error identifies each retained
+original. A crash or a reader outside the lock can see a partial batch.
+External writers can race the final check. A preview reserves nothing.
+A move preserves the arithmetic mode. Review changed bindings, contracts
+and independent test results for other differences in the destination scope.
+
+[Batch implementation](tools/batch_edit.py) ·
+[Compiler query](../core/Vive/Editor/Edits.lean) ·
+[Integration tests](../core/tests/integration/tooling/edits.py)
+
+## Strict single-file body edits
+
 Use this tool when changing a function body while preserving its checked declaration and module context. Start with `inspect`, retain its revision, and pass that revision to `apply`. Run `./dev build` once so the editor can ask the Lean frontend for checked declarations and source ranges. The editor owns the Git revision check and file replacement. [Frontend request client](tools/native_frontend.py)
 
 An agent can replace one scalar function body against an exact source revision. The experimental tool checks the complete updated module graph before publishing the entry file. A stale revision, malformed body or semantic error leaves the source unchanged.
@@ -122,7 +229,6 @@ Each accepted edit checks the complete new Surface graph and rechecks both
 source closures before replacing one root file. Bodyless/imported selectors,
 declaration injection, owner leaks and stale dependencies refuse. The existing
 single-file lock, permissions, fsync and uncertain-durability behavior remain.
-The complete UTF-8 source retains its 64 KiB development limit.
 
 Inspection can return a parseable semantic error for repair. Its exit 0 means
 inspection succeeded; check `validation` before treating the source as valid.
@@ -177,7 +283,7 @@ Ordinary editors do not obey this lock. An external write to the entry or a capt
 
 Before replacement, a crash preserves the original file. After replacement, the new file may already be visible even if the process exits before replying: inspect again instead of assuming failure. A directory synchronization failure returns `status: applied` with `durability: unconfirmed`, because the visible edit already happened. An abrupt exit can leave an unused `.NAME.edit-*` temporary beside the source; review and remove only that abandoned temporary. The tool refuses source symlinks and files with multiple hard links.
 
-The implementation currently requires POSIX `flock` and directory synchronization, Git and Python. It is tested on this Linux host; Windows support is not claimed. The 64 KiB source budget and all scalar compiler limits remain in force.
+The implementation currently requires POSIX `flock` and directory synchronization, Git and Python. It is tested on this Linux host; Windows support is not claimed. See the [current CPU profiles](../docs/spec/CPU.md) for admission rules.
 
 ## Independent checks
 

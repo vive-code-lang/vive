@@ -108,7 +108,7 @@ private def receiverBinding (params : List String) (procs : Std.HashMap String P
     (params.zip impl.params).filterMap fun (source, target) => if bounds.contains target then some source else none
   return ⟨entry.1, required impl.keyParams, required impl.orderParams⟩
 
-private def procedure (name : String) (d : Proc) (view : RequirementView) (explain : Bool) : Procedure :=
+def procedure (name : String) (d : Proc) (view : RequirementView) (explain : Bool) : Procedure :=
   let methods := view.methods
   let uses := view.forProcedure name d
   let unconditional := fun k n => uses.any fun u => u.selectedBody.isNone && u.goal == .property k (.var n)

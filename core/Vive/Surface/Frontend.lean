@@ -91,7 +91,7 @@ def lowerLinked (p : Frontend) (targets : Std.HashMap String String := {}) : Exc
       continue
     let mut symbol := name
     let localMember := origin.moduleName == graph.root
-    if !localMember then
+    if !localMember || f.templateOrigin.isSome then
       repeat
         symbol := s!"surface_link_{serial}"
         serial := serial+1

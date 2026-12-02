@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Editor.Server
+import Vive.Editor.Edits
 
 def main : List String → IO UInt32
+  | ["--edit-index"] => Vive.Editor.Edits.run
   | [] | ["--stdio"] => Vive.Editor.serve
   | ["--core-library",path] => Vive.Editor.serve (some path)
   | "--project" :: dir :: options => do

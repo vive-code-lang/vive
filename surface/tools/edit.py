@@ -123,30 +123,66 @@ def edit_lock():
             fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
 
 
-def publish(path, updated, info, verify):
-    """Publish one file after the caller's final checks, under edit_lock."""
-    fd, temporary = tempfile.mkstemp(prefix='.' + path.name + '.edit-', dir=path.parent)
+def stage(path, data, info):
+    fd, name = tempfile.mkstemp(prefix='.' + path.name + '.edit-', dir=path.parent)
+    temporary = Path(name)
     try:
         with os.fdopen(fd, 'wb') as stream:
             os.fchmod(stream.fileno(), stat.S_IMODE(info.st_mode))
-            stream.write(updated)
+            stream.write(data)
             stream.flush()
             os.fsync(stream.fileno())
-        verify()
-        os.replace(temporary, path)
-        # Publication already happened if the following durability check fails.
-        try:
-            directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        return temporary
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
+
+
+def sync_directories(paths):
+    try:
+        for parent in dict.fromkeys(path.parent for path in paths):
+            directory = os.open(parent, os.O_RDONLY | os.O_DIRECTORY)
             try:
                 os.fsync(directory)
             finally:
                 os.close(directory)
-        except OSError as error:
-            return dict(durability='unconfirmed', warning=str(error))
-    finally:
-        if os.path.exists(temporary):
-            os.unlink(temporary)
+    except OSError as error:
+        return dict(durability='unconfirmed', warning=str(error))
     return dict(durability='fsync-completed')
+
+
+def publish_many(updates, verify):
+    """Stage every replacement before publication. Cooperating writers hold edit_lock."""
+    pending, originals, installed = {}, {}, []
+    try:
+        for path, (before, after, info) in updates.items():
+            pending[path] = stage(path, after, info)
+            if len(updates) > 1:
+                originals[path] = stage(path, before, info)
+        verify()
+        try:
+            for path, temporary in pending.items():
+                os.replace(temporary, path)
+                installed.append(path)
+        except OSError as error:
+            failures = []
+            for path in reversed(installed):
+                original = originals.pop(path)
+                try:
+                    os.replace(original, path)
+                except OSError as recovery:
+                    failures.append(f'{path} still changed, original at {original} ({recovery})')
+            if failures:
+                raise OSError(f'{error}. ' + '. '.join(failures)) from error
+            raise
+        return sync_directories(installed)
+    finally:
+        for path in (*pending.values(), *originals.values()):
+            path.unlink(missing_ok=True)
+
+
+def publish(path, updated, info, verify):
+    return publish_many({path: (None, updated, info)}, verify)
 
 
 def apply(path, entry, expected, body):
