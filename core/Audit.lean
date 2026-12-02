@@ -7,6 +7,7 @@ import Vive.Core.Native
 import Vive.Core.Run
 import Vive.Core.Loans
 import Vive.Core.Proofs
+import Vive.Compiler.Correspondence
 import Vive.Core.RangeReference
 import Vive.Core.WordInputs
 import Vive.Core.WordNarrow
@@ -21,7 +22,11 @@ run_cmd
     if (`Vive).isPrefixOf n && c.isTheorem then some n else none
   if proofs.isEmpty then throwError "no Vive theorems imported"
   -- These executable readers package private proofs into returned certificates.
-  let readers := [``Vive.Core.Reference.FrameOccupancy.Composition.certify, ``Vive.Core.Reference.DequeRead.certify?,
+  let readers := [``Vive.Core.Typing.certify, ``Vive.Core.Destination.Worker.certify?,
+    ``Vive.Compiler.Correspondence.Expression.certify, ``Vive.Compiler.Correspondence.Frame.certify,
+    ``Vive.Compiler.Correspondence.Selection.certify, ``Vive.Compiler.Correspondence.Move.certify,
+    ``Vive.Core.Effects.Progress.certify, ``Vive.Core.Optimizer.Elision.validate,
+    ``Vive.Core.Reference.FrameOccupancy.Composition.certify, ``Vive.Core.Reference.DequeRead.certify?,
     ``Vive.Core.Reference.Interleaving.certify, ``Vive.Core.Reference.Interleaving.Entry.certify]
   let (_, state) := (((readers ++ proofs).forM CollectAxioms.collect).run env).run {}
   let allowed := #[`propext, `Classical.choice, `Quot.sound]

@@ -30,7 +30,9 @@ def main (args : List String) : IO UInt32 := do
     let result : Frontend.Result String := do
       match cmd with
       | "check" => pure s!"checked {program.procs.length} procedures"
-      | "coverage" => return (← Compiler.Coverage.report program flags.head? (some files.texts.head!.1) (.standalone (some files))).compress
+      | "coverage" =>
+        if flags == ["--typing"] then return (Compiler.Coverage.declaredTyping program).compress
+        return (← Compiler.Coverage.report program flags.head? (some files.texts.head!.1) (.standalone (some files))).compress
       | "inspect" =>
         let trials := (Compiler.Inspect.trials? (flags.drop 2)).get!
         return (← Compiler.Inspect.atSite files program flags[0]! flags[1]! trials).compress

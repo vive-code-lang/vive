@@ -18,7 +18,7 @@ fn reserve(capacity) -> count
       slots.cancel out other
       count = 100
     item = 42
-    if try invoke submit(out,dst,item,0)
+    if try permit[slots.fill@out] submit(out,dst,item,0)
       count = 200
     else
       slots.cancel out dst
@@ -44,7 +44,7 @@ private fn race(out:ref<destinations<word>>, id) -> win
 private fn launch(a b:ref<destinations<word>>) -> one two
   parallel race(a,1,one) | race(b,2,two) ?
 
-fn contest() -> valid
+fn contest [deadlock_free]() -> valid
   let item
   let pool:destinations<word>, cells:slots<word>
   slots.prepare pool 1 ?

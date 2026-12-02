@@ -145,6 +145,7 @@ def destinations(work):
     take = "fn bad(a b:ref<destinations<word>>, take dst:destination<word>@a)\n"
     helper = "fn close(a:ref<destinations<word>>, take t:destination<word>@a)\n  slots.cancel a t\n"
     for code, reason in [
+        (source.read_text().replace("slots.fill@out", "slots.cancel@out"), "outside the permitted resources"),
         (take + "  slots.cancel b dst", "different arena view"),
         (helper + take + "  invoke close(b,dst) either", "different view"),
         (take + "  slots.cancel a dst\n  item = 1\n  slots.fill a dst item", "not definitely live"),

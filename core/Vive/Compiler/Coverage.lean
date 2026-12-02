@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence
+import Vive.Core.Typing
+import Vive.Core.Destination.Certificate
 import Vive.Compiler.Scheduler
 import Vive.Core.KeyLower
 import Vive.Core.Reference.FrameOccupancy.Composition
@@ -12,7 +14,7 @@ namespace Vive.Compiler.Coverage
 open Core
 open JsonOutput (Value encode object)
 
-def usage := "vive coverage FILE [PROCEDURE]"
+def usage := "vive coverage FILE [PROCEDURE | --typing]"
 
 private def proved (theorems claims assumptions : List String) :=
   object [("status",encode "proved"),("theorems",encode theorems),("claims",encode claims),
@@ -42,6 +44,59 @@ private def callPolicy (graph : Checked) (root : String) (policy : CallPolicy) :
     [s!"Each reached procedure passes the local {kind} rule, and all its callee sites retain that permission"]
     ["Resolved checked graph, compiler-issued local exclusions and reachable call sites",
      "Declared provider effects and independently compiled worker summaries"]
+
+private def typing (graph : Checked) (root : String) : Value :=
+  match Typing.certify graph root with
+  | .error e => unsupported graph e.procedure e.pc e.reason
+  | .ok _ => proved
+    ["Vive.Core.Typing.check_iff","Vive.Core.Typing.reachable_typed",
+     "Vive.Core.Typing.checked_call","Vive.Core.Typing.checked_return","Vive.Core.Typing.checked_fill",
+     "Vive.Core.Check.validType_iff","Vive.Core.CoveredBy.check_iff"]
+    ["The terminating checker accepts exactly the explicitly annotated graphs satisfying its rules",
+     "Reached instructions, calls and returns have compatible occupancy, loan, grant and structural permission contexts"]
+    ["Resolved types, layouts and primitive contracts", "Open generic requirements, imported signatures and provider contracts",
+     "Inference supplies candidate annotations. Completeness here concerns checking those annotations"]
+
+/-- Validate every allocated declaration once, including open generics.
+    Per-export reports also check the graph after instance selection. -/
+def declaredTyping (graph : Checked) : Value :=
+  let bodies := graph.procs.filter Typing.body
+  let verdict := match bodies.head? with
+    | none => object [("status",encode "no bodies")]
+    | some first => typing graph first.decl.name
+  object [("bodies",encode bodies.length),("typing",verdict)]
+
+private def progress (graph : Checked) (root : String) : Result Value := do
+  let isolation ← graph.callRestrictions [] .isolated
+  if isolation.callEffect root [] == .safe then return ← callPolicy graph root .isolated
+  let analysis := Core.Effects.Context.mk graph graph.proceduresByName isolation
+  match Core.Effects.infer analysis ⟨root,[]⟩ with
+  | .error reason => return unsupported graph root none reason
+  | .ok flow =>
+    if let .error reason := Core.Effects.Progress.check flow then return unsupported graph root none reason
+    if flow.waits.isEmpty then
+      return object [("status",encode "checked"),("theorems",.array []),
+        ("claims",encode ["The projected operations have no blocking waits"]),
+        ("assumptions",encode ["Declared nonblocking effects and their projection"]),("firstUnsupported",.null)]
+    return proved ["Vive.Core.Effects.Progress.progress","Vive.Core.Effects.Progress.lock_order",
+        "Vive.Core.Effects.Progress.channel_order"]
+      ["Every reachable interaction state is complete or has an enabled transition",
+       "Lock dependencies increase in rank. Uninterrupted channel waits decrease in rank"]
+      ["The projection and the declared provider and channel contracts",
+       "No ambient held locks, valid input handles and private fresh resources",
+       "Termination, fairness and progress by external participants are outside this model"]
+
+private def destinationWorker (graph : Checked) (q : CheckedProc) : Option Value := do
+  guard <| q.code.any (· matches .step (.destination (.fill ..)) ..)
+  for (n,_) in (← q.callSites.toOption) do
+    let some issuer := graph.findProc? n | continue
+    if (Destination.Worker.certify? q issuer).isSome then
+      return proved ["Vive.Core.Destination.Worker.Schedule.finished"]
+        [s!"The worker and '{issuer.decl.name}' preserve one ticket per reserved position",
+         "After the workers return, finish recovers exactly the filled indices and their payloads"]
+        ["One arena, its supplied views and the projected interleaving of its workers",
+         "Unpassed calls return ordinarily and preserve arena state"]
+  none
 
 private def scheduler (graph : Checked) (root : String) : Value :=
   match Scheduler.assess graph with
@@ -186,9 +241,13 @@ def report (p : Checked) (name? : Option String) (origin? : Option String := non
       object [("procedure",encode worker.decl.name),("location",encode worker.decl.location),
               ("instance",encode (names.getD worker.decl.name worker.decl.name))]
     let exact := if methods.isNone then dequeRead graph d.name else none
-    let proofs := [("scheduler",schedule),("referenceFrame",referenceFrame graph d.name),
+    let progress? ← if !d.deadlockFree then pure none
+      else if concrete then some <$> progress graph d.name
+      else pure (some (unsupported graph d.name none "select the concrete worker to check its waits"))
+    let proofs := [("typing",typing graph d.name),("scheduler",schedule),("referenceFrame",referenceFrame graph d.name),
       ("workerSafety",← callPolicy graph d.name .concurrent), ("isolation",← callPolicy graph d.name .isolated)] ++
-      exact.toList.map ("dequeRead", ·) ++ interleavings graph d.name ++ correspondence graph named d.name
+      exact.toList.map ("dequeRead", ·) ++ interleavings graph d.name ++ correspondence graph named d.name ++
+      progress?.toList.map ("progress", ·) ++ (destinationWorker graph (← graph.procedure d.name)).toList.map ("destinationWorker", ·)
     return object [("procedure",encode d.name),("sourceName",encode d.sourceName),("location",encode d.location),
       ("graph",encode (if concrete then "concrete" else "declaration")),("bodies",encode bodies),
       ("checked",encode checked),("proofs",object proofs),

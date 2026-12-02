@@ -170,6 +170,18 @@ end
     invoke(lib, "pack", "--no-summaries", "-o", str(artifact))
     assert invoke(artifact, "contract", "--entry", "compute") == baseline
 
+    # Both versions are well-typed. Only the original parent is promised.
+    borrowed = """proc keep in a:ref<word> b:ref<word> out?:ref<word>@a ok = out err =
+  borrow.place out a
+  return ok
+end
+"""
+    (lib / "lib.vive").write_text(borrowed)
+    spec.write_text(json.dumps(invoke(lib, "contract")))
+    invoke(app)
+    (lib / "lib.vive").write_text(borrowed.replace("@a", "@b").replace("out a", "out b"))
+    invoke(app, error="keep.frame changed")
+
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-scope-") as d:

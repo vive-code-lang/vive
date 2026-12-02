@@ -220,6 +220,9 @@ def coverage (dir name : String) (flags : List String) : IO UInt32 := do
   try
     let spec ← Project.load (dir :: flags).toArray
     let input ← packages ⟨dir,spec.packages,[]⟩
+    if name == "--typing" then
+      IO.println (Compiler.Coverage.declaredTyping input.checked).compress
+      return (0 : UInt32)
     let pkg := (spec.packages.back?.map (·.request.identity)).getD "" ++ "/"
     let [q] := input.checked.procs.filter (fun q =>
       (q.decl.name == name || q.decl.sourceName == name) &&
@@ -227,7 +230,7 @@ def coverage (dir name : String) (flags : List String) : IO UInt32 := do
       | throw (IO.userError s!"unknown or ambiguous root package member '{name}'")
     let report ← IO.ofExcept (Compiler.Coverage.report input.checked (some q.decl.name) none input.evidence)
     IO.println report.compress
-    return 0
+    return (0 : UInt32)
   catch e =>
     IO.eprintln e.toString
     return 1

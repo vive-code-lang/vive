@@ -24,7 +24,8 @@ SUITES = {
         *((CORE / 'bench/foreign' / view / 'check.py', '--cc', os.getenv('CC', 'clang'))
           for view in ('readonly-view', 'writable-view')),
     ]),
-    'core-tooling': (['nativeC', 'packageCore', 'viveLsp', 'vive'], [
+    'core-tooling': (['nativeC', 'packageCore', 'viveLsp', 'vive', '+unit.CoreTyping'], [
+        'tooling/Correspondence.lean',
         'tooling/inspection.py', 'tooling/edits.py', 'tooling/holes.py',
         'tooling/debug.py', 'tooling/package_debug.py', 'tooling/lsp.py', 'tooling/project_lsp.py',
     ]),
@@ -45,7 +46,8 @@ SUITES = {
         'host_views.py', 'host_storage/check.py',
         'host_text/check.py', 'scan_views.py', 'initialization/check.py',
     ]),
-    'core-linked-calls': (['vive', 'nativeC', 'declarations'], [
+    'core-linked-calls': (['vive', 'nativeC', 'declarations', 'Vive.Core.Destination.Steps'], [
+        CORE / 'std/tests/sync/Projection.lean',
         'linked_calls.py', 'requirements/check.py', 'place_values/check.py', CORE / 'std/tests/sync/check.py',
     ]),
     'core-loop-integration': (['vive', 'nativeC', 'Vive.Core.Optimize.Loops.Lanes.Proof'], [

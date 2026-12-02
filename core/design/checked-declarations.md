@@ -77,6 +77,8 @@ against unsaved sources and a project's selected implementations.
 ./dev coverage core/std/owned_deque.vive deque_front
 ./dev coverage core/examples/service.vive main
 ./dev coverage core/std/tests/sync/results.vive outcomes
+./dev coverage examples/durable-kv/wire wire.body_size
+./dev coverage core/std/tasks.vive --typing
 ```
 
 Omit the procedure to report every public declaration in the root file.
@@ -91,6 +93,21 @@ names, claims and assumptions. Otherwise `firstUnsupported` identifies
 the first boundary or instruction the certifier refused, including the
 callee and source site when available.
 
+- `typing` certifies the [explicit Core judgment](explicit-typing.md).
+  Use `--typing` in place of the entry name to check the whole set of
+  declarations once, including open generic bodies. The per-entry query
+  checks the selected instance. Both forms accept a package directory.
+- `sourceEvaluation` checks the lowered operations against the retained
+  Surface definition. `sourceOwnership` checks the authored frame on both
+  returns. `selectedLink` compares typed calls and instructions with the
+  admitted declarations and method bindings. A bodyless import cannot
+  certify its implementation. [Translation checks](../Vive/Compiler/Correspondence.lean)
+- `progress` is reported for a `deadlock_free` entry. It distinguishes
+  a [proof about the projected interactions](../std/sync.md#check-for-deadlock)
+  from a check that a provider promises no blocking effects.
+- `destinationWorker` certifies a worker and its reservation helper.
+  Use `./dev coverage core/std/tasks.vive task_lane` to see the conditions
+  for recovering each published item exactly once.
 - `scheduler` covers the projected machine for any finite schedule. A
   closed `main` can also earn the service receipt and settlement theorem.
   Uninitialized locals that no reachable instruction uses do not affect

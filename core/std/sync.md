@@ -18,7 +18,7 @@ Suppose `arm(take job:Job, reject:word) -> ok:Accepted ! error:Rejected`. Each l
 
 Use `if try parallel ... | ...`, `?`, `else label`, `either` or two labels when the same continuation can handle several outcomes. Core checks each incoming path. Calls can dispatch further work, including recursively. No task can detach. A successful sibling's writes persist if the other sibling fails.
 
-Logical scalar inputs get separate snapshots. Shared incoming references and slices can expose scalars, public records, variants and typed stores if every reachable field or element permits sharing. Private records and resources opt in with `derive share`. Core checks their fields too. Opaque host storage, scoped positions and untyped owners do not grant shared access. The [point example](tests/sync/results.vive) lends two workers the same record. An edited or consumed owner needs a distinct slot. Transferring a private record or resource to a worker requires `mobile`, and its stored fields must qualify recursively. Public structural records inherit mobility. Worker calls must be free of reachable faults and use only providers with a concurrent-call contract. See [Core worker admission](../spec/SPEC.md#vc-008) for view captures.
+Logical scalar inputs get separate snapshots. Shared references and slices can expose scalars, public records, variants and typed stores if every reachable field or element permits sharing. Private records and resources opt in with `derive share`. Core checks their fields too. Opaque host storage, scoped positions and untyped owners do not grant shared access. The [point example](tests/sync/results.vive) lends two workers the same record. An edited or consumed owner needs a distinct slot. Transferring a private record or resource to a worker requires `mobile`, and its stored fields must qualify recursively. Public structural records inherit mobility. Worker calls must be free of reachable faults and use only providers with a concurrent-call contract. See [Core worker admission](../spec/SPEC.md#vc-008) for view captures.
 
 Byte windows separate access to payload bytes. Repeated uses of one descriptor still share its auxiliary stack of saved words. Every receiving formal and its selected callees must leave that stack untouched. This includes saving, restoring, moving and bulk cleanup. A generic call can leave a `sharedBank` requirement for each shared argument. Core checks the selected implementation at instantiation. A separately compiled worker publishes the argument positions whose stacks may change. A worker can still use its own private stack while sharing a caller's byte descriptor.
 
@@ -90,6 +90,64 @@ allocation. The [examples](tests/sync/destinations.vive) exercise colliding
 claims, cancellation, helper refusal and transfer to joined workers.
 The [task-group benchmark](../bench/concurrency/destinations/README.md)
 compares the complete operation across library revisions.
+
+The [Reference proof](../Vive/Core/Destination/Steps.lean) follows claims
+and settlements through interleaved workers and their helpers. After they
+return, every filled index has its original payload exactly once. Calls
+without the view or ticket are assumed to preserve the arena. Native
+synchronization and termination remain outside this proof.
+
+## Resource-scoped calls
+
+A lock holder sometimes needs to wait for one particular effect. The
+[KV server](../../examples/durable-kv/service/server.vive) needs to sync the
+journal before unlocking. Its call gives permission for two effects.
+
+```vive
+if try permit[write@store.file,sync@store.file] log.execute(store,view,req,response,n) {
+  invoke shared_unlock(held,store,share) either;
+  // Reply to the client after releasing the lock.
+}
+```
+
+Each permission names an input or one of its fields and covers that path’s
+descendants. Naming a private field gives no access to its value. In Core,
+write `call.permit[write@0.file,sync@0.file]` if the store is argument zero.
+The same effect on a socket or a different file fails the check. Projections,
+moves, repacking, selected methods, callbacks and both outcomes carry
+resource identities. A merge keeps only identities common to all paths.
+
+A trusted C declaration can add `effect sync@fd` after the symbol and optional
+callback. `effect pure` promises no effects from the provider itself.
+`nowait atomic.load@id` promises a named nonblocking effect. A callback
+contributes its own effects, even on a repeated invocation after refusal.
+The target must also be worker-safe. An unclassified provider cannot satisfy
+a restricted call. Use `isolated` for callbacks that need no interaction.
+
+### Check for deadlock
+
+Use `fn run [deadlock_free](...)` or Core `proc run deadlock_free in ...`
+on an entry or method. Each selected implementation inherits the promise.
+The checker explores a finite projection of the waits in all branches,
+including both exits, cancellation and failure to launch. Ordinary procedures
+incur no schedule exploration. [Try two channel orders](../bench/concurrency/network-effects/README.md).
+
+The model knows lock creation, acquisition and release, and one-slot channels
+with open, send, receive, selection and close. Unknown waits, possibly
+aliased lock orders, blocking channel operations under a held mutex, and
+recursion with unknown interactions prevent certification. External locks
+share one ordering class. A handle created at an unresolved repeated site
+cannot establish two distinct identities.
+
+[The progress proof](../Vive/Core/Effects/Progress.lean) shows that each
+reachable state either completes or has an enabled transition. Lock
+dependencies increase in rank. While a channel is blocked, each step
+decreases a second rank, so a runnable third worker cannot mask that cycle.
+
+These claims assume a faithful projection, valid provider behavior, no
+ambient locks on entry and private fresh resources. An external participant
+can hold a mutex indefinitely. Termination, starvation, fairness and OS
+waits are outside the result.
 
 ## What isolation buys
 

@@ -68,6 +68,9 @@ import Vive.Core.Reference.FrameOccupancy.Composition
 import Vive.Core.Reference.DequeRead
 import Vive.Core.Reference.Interleaving.Entry
 import Vive.Core.DestinationProof
+import Vive.Core.Destination.Steps
+import Vive.Core.Typing
+import Vive.Core.Optimize.ElisionProof
 import Vive.Core.Effects.Progress
 
 /-! The full Core library builds these standalone proofs, and `Audit.lean`

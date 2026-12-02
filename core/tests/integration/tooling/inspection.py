@@ -46,6 +46,7 @@ def check():
 
     jobs = {row["procedure"]: row["proofs"] for row in query("coverage", "std/tests/sync/results.vive")["exports"]}
     for name in ("outcomes", "sum_byte", "sum_point"):
+        assert jobs[name]["typing"]["status"] == jobs[name]["selectedLink"]["status"] == "proved", jobs[name]
         assert jobs[name]["referenceFrame"]["status"] == "proved", jobs[name]
         assert jobs[name]["interleaving"]["status"] == "proved", jobs[name]
         assert jobs[name]["dispatchEntry"]["status"] == "proved", jobs[name]
@@ -53,6 +54,11 @@ def check():
     for entry in query("coverage", "bench/concurrency/joined-bytes/fill.vive")["exports"]:
         assert all(entry["proofs"][key]["status"] == "proved"
                    for key in ("referenceFrame", "interleaving", "dispatchEntry")), entry
+
+    lock, = query("coverage", "std/tests/sync/lock.vive", "after_error")["exports"]
+    assert lock["proofs"]["progress"]["status"] == "proved", lock
+    lane, = query("coverage", "std/tasks.vive", "task_lane")["exports"]
+    assert lane["proofs"]["destinationWorker"]["status"] == "proved", lane
 
     fork = "std/tests/sync/fallback.vive"
     independent, = query("coverage", fork, "plain")["exports"]
