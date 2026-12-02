@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport
-import Vive.Core.Reference.Interleaving.Hosted
+import Vive.Core.Reference.Interleaving.Rights
 import Vive.Core.Reference.Interleaving.Projected
 import Vive.Core.Reference.Provider.CallbackAssets
 import Vive.Core.Reference.Provider.Shared.Accounting
@@ -66,6 +66,20 @@ private def hostedExecution (graph : Checked) (root : String) (frames : TreeProo
        if shared then "Initially funded storage and providers obeying the shared-buffer handoff protocol"
        else "Initially funded storage and accounting for resources transferred to or from an external provider",
        "Scheduling fairness, native provider behavior and external I/O remain outside the proof"]
+
+private def byteAuthority (graph : Checked) (external_ : Bool) (t : TreeProof graph root) : Value :=
+  match t >>= fun c => (Reference.Interleaving.Hosted.access c).map fun _ => () with
+  | .error e => unsupported graph e.procedure e.pc e.reason
+  | .ok () =>
+    let claims := ["Each initially valid byte descriptor remains backed at every successful scheduler prefix",
+      "Original bytes can change only within a mutable input range. Separated read-only views remain unchanged",
+      "Incoming descriptors survive generated windows, nested launches and ordinary returns"]
+    let given := ["Typed initial frames and valid initial byte descriptors with exclusive writable ranges"]
+    let common := ["Vive.Core.Reference.Interleaving.Hosted.Forest.descriptor",
+      "Vive.Core.Reference.Interleaving.Hosted.Protected.readOnly"]
+    if external_ then conditional ("Vive.Core.Reference.Interleaving.Hosted.protectedBytes" :: common)
+      claims (given ++ ["Foreign writes are confined to their declared mutable regions"])
+    else proved ("Vive.Core.Reference.Interleaving.Hosted.stockBytes" :: common) claims given
 
 private def providerABI (graph : Checked) : Option Value := Id.run do
   let leaves := graph.procs.filter (·.decl.nativeLeaf.isSome)
@@ -173,9 +187,10 @@ def executionReports (graph : Checked) (root : String) (checks : EntryChecks gra
     List (String × Value) :=
   [("referenceFrame",referenceFrame graph root checks.frame)] ++
     checks.hosted.toList.map (fun r => ("hostedFrame",hostedFrame graph root r)) ++
-    checks.tree.toList.map (fun r =>
-      (if checks.hosted.isSome then "hostedExecution" else "scheduledOwnership",
-       hostedExecution graph root r checks.hosted.isSome)) ++
+    checks.tree.toList.flatMap (fun r =>
+      [(if checks.hosted.isSome then "hostedExecution" else "scheduledOwnership",
+        hostedExecution graph root r checks.hosted.isSome),
+       ("byteAuthority",byteAuthority graph checks.hosted.isSome r)]) ++
     (providerABI graph).toList.map ("providerABI", ·) ++
     (if graph.methods.isEmpty then dequeRead graph root else none).toList.map ("dequeRead", ·) ++ interleavings graph root checks.frame
 

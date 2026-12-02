@@ -59,7 +59,7 @@ structure EntryChecks (graph : Checked) (root : String) where
 
   tree : Option (TreeProof graph root) :=
     if let some given := hosted then some (given >>= Reference.Interleaving.Hosted.check)
-    else if graph.procs.any Parallel.hasGate then
+    else if frame.isOk || graph.procs.any Parallel.hasGate then
       some (frame >>= (Reference.Interleaving.Hosted.check ∘ allowProviders))
     else none
 

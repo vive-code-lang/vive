@@ -66,10 +66,12 @@ import Vive.Core.Reference.FrameOccupancy.Certificate
 import Vive.Core.Reference.FrameOccupancy.Return
 import Vive.Core.Reference.FrameOccupancy.Composition
 import Vive.Core.Reference.DequeRead
-import Vive.Core.Reference.Interleaving.Closed
+import Vive.Core.Reference.Interleaving.Backing
 import Vive.Core.Reference.Provider.Shared
 import Vive.Core.Reference.Provider.CallbackAssets
 import Vive.Core.Native.Transfers.Check
+import Vive.Core.Native.GuardedBounds
+import Vive.Core.Native.BoundsProof
 import Vive.Core.DestinationProof
 import Vive.Core.Destination.Steps
 import Vive.Core.Typing
