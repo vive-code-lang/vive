@@ -25,15 +25,20 @@ def Index.eval (i : Index) (coord origin : Nat → Nat) :=
   i.terms.foldl (fun sum t => sum + t.scale * (coord t.axis / t.divisor))
     ((i.base.map origin).getD 0 + i.offset)
 
+/-- Terms stay in axis order. Combining an axis requires the same
+    divisor. Inserting one term touches only the matching coefficient. -/
+def Term.add? (t : Term) : List Term → Option (List Term)
+  | [] => some [t]
+  | u::rest =>
+    if t.axis < u.axis then some (t :: u :: rest)
+    else if t.axis == u.axis then
+      if u.divisor == t.divisor then some ({u with scale := u.scale+t.scale} :: rest) else none
+    else (t.add? rest).map (u :: ·)
+
 def Index.add? (a b : Index) : Option Index := do
   guard (a.base.isNone || b.base.isNone)
-  let mut terms := a.terms
-  for t in b.terms do
-    if let some prior := terms.find? (·.axis == t.axis) then
-      guard (prior.divisor == t.divisor)
-      terms := terms.map fun u => if u.axis == t.axis then {u with scale := u.scale+t.scale} else u
-    else terms := t :: terms
-  return ⟨terms.mergeSort (fun l r => l.axis ≤ r.axis),a.offset+b.offset,a.base.orElse fun _ => b.base⟩
+  let terms ← b.terms.foldlM (fun us t => t.add? us) a.terms
+  return ⟨terms,a.offset+b.offset,a.base.orElse fun _ => b.base⟩
 
 def Index.scale? (a : Index) (k : Nat) : Option Index := do
   if k == 0 then return {}

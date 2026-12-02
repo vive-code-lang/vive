@@ -3,6 +3,7 @@ import Vive.Core.Native.GuardedAccess
 import Vive.Core.Optimize.Elision.Guarded
 import Vive.Core.Optimize.Elision.OrderedProof
 import Vive.Core.Optimize.Elision.RowsProof
+import Vive.Core.Optimize.Loops.Affine.PointProof
 
 namespace Vive.Core.Native.GuardedAccess
 open Optimizer Reference
@@ -93,5 +94,31 @@ theorem lap_bound (loop : CountedAccess.Loop w.proc stored) (hit : (lap loop)[pc
     simpa only [measure] using room
   · obtain ⟨fit,path⟩ := rows r picked
     exact IndexedRows.Plan.bound loop picked used site shape stop fit path index storage
+
+
+open Loops.Affine (Approved)
+open Loops.Affine.Point (Guarded Coordinates rowAt columnAxis Visited events At program)
+
+/-- The renderer and verifier consume the same point, including the setup
+    before the column and any number of nested reduction iterations. -/
+theorem point_bound (plan : Approved w.proc) (u : Coordinates)
+    (skip : omits active (resolve w pc op body (point plan)[pc]?).1) (emitted : Access.ofOp op = some a)
+    (gate : Guarded plan.toRegion start rows cols) (member : stage ∈ plan.stages.toList)
+    (shape : w.proc.decl.slots.length ≤ start.size) (i : rowAt stage u < rows) (j : (u (columnAxis stage)).toNat < cols)
+    (past : Visited w.proc policy (events plan.toRegion) start s)
+    (path : At w.proc policy stage u (program stage) s pc t)
+    (index : readArg t a.index = .ok x) (storage : Elision.Storage t a.owner a.kind size) :
+    x.toNat + a.width ≤ size := by
+  rw [← storage.extent]
+  exact Loops.Affine.Point.point_bound plan gate member shape i j past path (selected skip emitted).1 index
+
+/-- Any accepted logical read also places the narrowed load used by the
+    byte renderer entirely inside the descriptor. -/
+theorem read_bound (w : Optimizer.Procedure) (layout : ByteLayout)
+    (logical : offset + layout.bytes ≤ size) :
+    let physical := w.bitDemand.read pc layout
+    offset + physical.offset + physical.layout.bytes ≤ size := by
+  have := w.bitDemand.read_within pc layout
+  dsimp only; omega
 
 end Vive.Core.Native.GuardedAccess

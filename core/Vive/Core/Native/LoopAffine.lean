@@ -30,22 +30,24 @@ private def affineFor (size : String) (it : Iterator) (body : Statement) : State
     return s!"for (uint64_t {a.start} = 0, {a.stop}; {a.start} < {a.count}; {a.start} = {a.stop}) " ++
       "{\n" ++ s!"{a.stop} = {a.count} - {a.start} < {size} ? {a.count} : {a.start} + {size};\n" ++ body ++ "\n}"
 
-private partial def affineActions (e : Emitter) (plan : Loops.Affine.Plan e.proc)
+private def affineActions (e : Emitter) (plan : Loops.Affine.Plan e.proc)
     (stage : Stage) (cleanups : List (List Nat)) (sites : GuardedAccess.Sites e.proc)
-    (actions : List Action) : Result Statement := do
-  let mut pieces := []
-  for action in actions do
-    match action with
-    | .site pc => pieces := (← affineStep e cleanups sites plan.entry pc) :: pieces
-    | .repeatAxis axis children =>
-      let dim := stage.dimensions[axis]!
-      let count := s!"aff_count_{axis}"; let atPoint := s!"aff_axis_{axis}"
-      let body ← affineActions e plan stage cleanups sites children
-      let loop : Statement := "{\n" ++ s!"const uint64_t {count} = {e.arg dim.limit};\n" ++
-        s!"for (uint64_t {atPoint} = 0; {atPoint} < {count}; ++{atPoint}) " ++ "{\n" ++
-        s!"{e.place dim.home} = {atPoint};\n" ++ body ++ "\n}\n" ++ s!"{e.place dim.home} = {count};\n" ++ "}"
-      pieces := loop :: pieces
-  return Statement.join "\n" pieces.reverse
+    (code : Point.Code) : Result (List Statement) := do
+  match code with
+  | .done => return []
+  | .bind axis home tail =>
+    let name := if axis == Point.columnAxis stage then "aff_column" else "aff_row"
+    return .text s!"{e.place home} = {name};" :: (← affineActions e plan stage cleanups sites tail)
+  | .site pc tail =>
+    return (← affineStep e cleanups sites plan.entry pc) :: (← affineActions e plan stage cleanups sites tail)
+  | .axis axis children tail =>
+    let dim := stage.dimensions[axis]!
+    let count := s!"aff_count_{axis}"; let atPoint := s!"aff_axis_{axis}"
+    let body := Statement.join "\n" (← affineActions e plan stage cleanups sites children)
+    let loop : Statement := "{\n" ++ s!"const uint64_t {count} = {e.arg dim.limit};\n" ++
+      s!"for (uint64_t {atPoint} = 0; {atPoint} < {count}; ++{atPoint}) " ++ "{\n" ++
+      s!"{e.place dim.home} = {atPoint};\n" ++ body ++ "\n}\n" ++ s!"{e.place dim.home} = {count};\n" ++ "}"
+    return loop :: (← affineActions e plan stage cleanups sites tail)
 
 private def arrayBase (e : Emitter) (a : Access) : String :=
   e.place a.view ++ ".data" ++ (a.address.base.map (fun i => " + " ++ e.place i)).getD "" ++
@@ -110,7 +112,7 @@ private def affineBody (e : Emitter) (plan : Loops.Affine.Plan e.proc) (point : 
   let call := Statement.text <| s!"{packedSymbol e plan.entry}({arrayBase e copy.input}, {arrayBase e copy.output}, aff_rows, aff_columns);"
   return Statement.target "VV_HAS_BUILTIN(__builtin_shufflevector)" call scalar
 
-def affineLoop (e : Emitter) (plan : Loops.Affine.Plan e.proc) (original : Statement)
+def affineLoop (e : Emitter) (plan : Loops.Affine.Approved e.proc) (original : Statement)
     (cleanups : List (List Nat) := []) : Result Statement := do
   let spelling : Spelling := ⟨e.place,(fun n => s!"UINT64_C({n})"),(fun v => s!"{e.place v}.len"),
     fun x y => s!"!vv_byte_ranges_overlap({e.place x}.data, {e.place x}.len, {e.place y}.data, {e.place y}.len)"⟩
@@ -119,11 +121,8 @@ def affineLoop (e : Emitter) (plan : Loops.Affine.Plan e.proc) (original : State
   let sites := GuardedAccess.point plan
   for stage in plan.stages do
     if let some row := stage.row then
-      pieces := pieces ++ [Statement.text s!"{e.place row} = aff_row;"]
       finish := finish ++ [Statement.text s!"{e.place row} = aff_rows;"]
-    pieces := pieces ++ (← stage.beforeColumn.toList.mapM (affineStep e cleanups sites plan.entry))
-    pieces := pieces ++ [Statement.text s!"{e.place stage.column} = aff_column;"]
-    pieces := pieces ++ [← affineActions e plan stage cleanups sites (if stage.actions.isEmpty then stage.body.toList.map Action.site else stage.actions)]
+    pieces := pieces ++ (← affineActions e plan stage cleanups sites (Point.program stage))
     finish := finish ++ [Statement.text s!"{e.place stage.column} = {plan.columnLimit spelling "(aff_rows - 1)"};"]
   let point := Statement.join "\n" pieces
   let point := if (plan.dimensions[1]?).any (·.dependent.isSome) then

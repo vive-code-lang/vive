@@ -3,6 +3,7 @@ import Vive.Core.Optimize.Loops.Ordered
 import Vive.Core.Optimize.Loops.Lanes
 import Vive.Core.Optimize.Loops.Channels
 import Vive.Core.Optimize.Loops.Affine.Tiling
+import Vive.Core.Optimize.Loops.Affine.Point
 import Vive.Core.Optimize.Patterns
 import Vive.Core.Optimize.Versions
 import Vive.Core.Optimize.CounterCycles
@@ -33,7 +34,7 @@ inductive Implementation (p : CheckedProc) (stored : StoredWord.Plan p) where
   | ordered (plan : Ordered.Plan p)
   | lanes (plan : Lanes.Plan p)
   | channels (plan : Channels.Plan)
-  | affine (plan : Affine.Plan p)
+  | affine (plan : Affine.Approved p)
   | lap (plan : LapSchedule p stored)
   | strip (plan : StripLoop.Loop p)
   | version (plan : Optimizer.Version p)

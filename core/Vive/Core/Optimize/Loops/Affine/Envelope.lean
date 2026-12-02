@@ -8,10 +8,10 @@ namespace Vive.Core.Loops.Affine
 def Address.atCoordinates (a : Address) (coord origin : Nat → Nat) (hasRow : Bool) : Nat :=
   a.atPoint (coord 0) (coord (if hasRow then 1 else 0)) ((a.base.map origin).getD 0)
 
-private def Inside (coord : Nat → Nat) (dimensions : Array Dimension) :=
-  ∀ axis d count, dimensions[axis]? = some d → d.maximum = some count → coord axis < count
+private def Inside (hasRow : Bool) (coord : Nat → Nat) (dimensions : Array Dimension) :=
+  ∀ axis d count, (if hasRow then 1 else 0) < axis → dimensions[axis]? = some d → d.maximum = some count → coord axis < count
 
-private theorem project_step (t : Term) (a : Access) (coord origin : Nat → Nat) (inside : Inside coord dimensions)
+private theorem project_step (t : Term) (a : Access) (coord origin : Nat → Nat) (inside : Inside hasRow coord dimensions)
     (step : Access.projectTerm? dimensions hasRow a t = some b)
     (low : a.address.atCoordinates coord origin hasRow ≤ index)
     (high : index+width ≤ a.address.atCoordinates coord origin hasRow+a.width) :
@@ -54,7 +54,9 @@ private theorem project_step (t : Term) (a : Access) (coord origin : Nat → Nat
           | some count =>
             simp [Access.projectTerm?,div,row,col,guard,atDim,maxAt] at step
             subst b
-            have atAxis := inside t.axis d count atDim maxAt
+            have later : (if hasRow then 1 else 0) < t.axis := by
+              cases hasRow <;> simp at row col ⊢ <;> omega
+            have atAxis := inside t.axis d count later atDim maxAt
             have quotient : coord t.axis / t.divisor ≤ (count-1)/t.divisor :=
               (Nat.le_div_iff_mul_le div).mpr (Nat.le_trans (Nat.div_mul_le_self ..) (by omega))
             have fits := Nat.mul_le_mul_left t.scale quotient
@@ -64,7 +66,7 @@ private theorem project_step (t : Term) (a : Access) (coord origin : Nat → Nat
     cases step
 
 private theorem project_fold (terms : List Term) (a : Access) (coord origin : Nat → Nat)
-    (inside : Inside coord dimensions)
+    (inside : Inside hasRow coord dimensions)
     (projected : terms.foldlM (Access.projectTerm? dimensions hasRow) a = some b)
     (low : a.address.atCoordinates coord origin hasRow ≤ index)
     (high : index+width ≤ a.address.atCoordinates coord origin hasRow+a.width) :
@@ -83,14 +85,21 @@ private theorem project_fold (terms : List Term) (a : Access) (coord origin : Na
 /-- Every concrete byte of an arbitrary-rank source access belongs to the
     two-coordinate interval supplied to the dependence solver. This includes
     floored coordinates, frame origins and preserved inner reduction axes. -/
-theorem Relation.project_covers (r : Relation) (coord origin : Nat → Nat)
-    (inside : ∀ axis d count, dimensions[axis]? = some d → d.maximum = some count → coord axis < count)
+theorem Relation.project_covers_inner (r : Relation) (coord origin : Nat → Nat)
+    (inside : ∀ axis d count, (if hasRow then 1 else 0) < axis → dimensions[axis]? = some d → d.maximum = some count → coord axis < count)
     (projected : r.project? dimensions hasRow = some a) :
     a.address.atCoordinates coord origin hasRow ≤ r.index.eval coord origin ∧
       r.index.eval coord origin+r.width ≤ a.address.atCoordinates coord origin hasRow+a.width := by
   apply project_fold r.index.terms _ coord origin inside projected
   · simp [Address.atCoordinates,Address.atPoint]
   · simp [Address.atCoordinates,Address.atPoint]
+
+theorem Relation.project_covers (r : Relation) (coord origin : Nat → Nat)
+    (inside : ∀ axis d count, dimensions[axis]? = some d → d.maximum = some count → coord axis < count)
+    (projected : r.project? dimensions hasRow = some a) :
+    a.address.atCoordinates coord origin hasRow ≤ r.index.eval coord origin ∧
+      r.index.eval coord origin+r.width ≤ a.address.atCoordinates coord origin hasRow+a.width :=
+  r.project_covers_inner coord origin (fun i d k _ => inside i d k) projected
 
 /-- The solver can establish either physical order of the envelopes. That
     same order separates every enclosed pair of full-rank source accesses. -/

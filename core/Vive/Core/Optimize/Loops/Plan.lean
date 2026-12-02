@@ -116,7 +116,7 @@ private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (membe
                       addedInstructions := group.units + plan.spans.length}
   return ⟨plan.header,.lanes plan,members,cost,index⟩
 
-private def affineOffer {stored : StoredWord.Plan p} (plan : Affine.Plan p) (index : Nat) : Offer p stored :=
+private def affineOffer {stored : StoredWord.Plan p} (plan : Affine.Approved p) (index : Nat) : Offer p stored :=
   let traffic := plan.stages.foldl (fun w s => s.accesses.foldl (fun w a =>
     w + (if a.write then {stores := 1} else {loads := 1} : Work)) w) {}
   let r := plan.toRegion
@@ -231,7 +231,8 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
   let affine := if info.regions.isEmpty then #[] else Affine.select graph p info facts effects inputWords
   for h : i in [:affine.size] do
     unless affine[i].validates info effects do continue
-    let o := affineOffer affine[i] i
+    let some approved := affine[i].approve? | continue
+    let o := affineOffer approved i
     offers := offers.push ((transposeOffer? affine[i] o).getD o)
   let channels := Channels.select effects p info
   for h : i in [:channels.size] do

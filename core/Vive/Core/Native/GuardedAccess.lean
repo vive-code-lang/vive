@@ -24,7 +24,7 @@ def lap (loop : CountedAccess.Loop p stored) : Sites p :=
   .ofList <| reads.map fun pc => (pc,⟨pc,none,none⟩)
 
 /-- Only the point's own sites enter through its rectangle test. -/
-def point (plan : Loops.Affine.Plan p) : Sites p := Id.run do
+def point (plan : Loops.Affine.Approved p) : Sites p := Id.run do
   let mut sites := {}
   for stage in plan.stages do
     for pc in stage.body do

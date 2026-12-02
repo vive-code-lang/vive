@@ -110,7 +110,14 @@ private def guarded (g : Checked) : IO Unit := do
   let reduced := {stage with accesses := stage.accesses.map (fun a => {a with width := 1})}
   let .ok changed := Loops.Affine.Plan.certify p {plan.toRegion with stages := #[reduced]} .strip 8
     | throw (IO.userError "no legal strip")
-  check (plan.validates info effects && !changed.validates info effects) "affine guard used the wrong field width"
+  check (plan.validates info effects && plan.approve?.isSome && !changed.validates info effects &&
+    changed.approve?.isNone) "affine guard used the wrong field width"
+  let some inc := p.code.findIdx? (fun ins => ins matches .step (.bin .add _ _ (.lit 1)) ..)
+    | throw (IO.userError "missing counter update")
+  let moved := {stage with actions := .site inc :: stage.body.toList.map Loops.Affine.Action.site}
+  let .ok reordered := Loops.Affine.Plan.certify p {plan.toRegion with stages := #[moved]} .strip 8
+    | throw (IO.userError "no reorderable strip")
+  check reordered.approve?.isNone "an early increment exceeded the rectangle on its last lap"
 
 private def provider : IO Unit := do
   let g ← IO.ofExcept (Vive.Compiler.fromSource "
