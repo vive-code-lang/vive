@@ -1,0 +1,259 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Loops.Lanes.Body
+
+namespace Vive.Core.Loops.Lanes
+
+variable {p : CheckedProc}
+
+private theorem same_layout {x y : ByteLayout} (hit : x == y) : x = y := by
+  cases x <;> cases y <;> first | rfl | contradiction
+
+/-- The values used by the emitted span tests before the first group. -/
+structure Inputs where
+  word : Nat → UInt64
+  extent : Nat → UInt64
+
+def Span.first (s : Span) (f : Inputs) : Nat := (f.word s.cursor).toNat
+def Span.origin (s : Span) (f : Inputs) : Nat := ((s.base.map f.word).getD 0).toNat
+def Span.length (s : Span) (f : Inputs) : Nat := (f.extent s.view).toNat
+
+/-- Scalar arithmetic of `cClipPrefix`. Its multiply is reached only if
+    the requested last sample is out of range. -/
+def Span.clip (s : Span) (f : Inputs) (requested : Nat) : Nat :=
+  let i := s.first f
+  let n := s.length f
+  if s.unitByte then min requested (n - i - s.offset) else
+  let count := min requested (UInt64.size - 1 - i)
+  let base := s.origin f
+  let last := (n - base - s.endOffset) / s.scale
+  if count = 0 ∨ n < base ∨ n - base < s.endOffset ∨ last < i / s.divisor then 0
+  else if last < (i + (count - 1)) / s.divisor then (last + 1) * s.divisor - i
+  else count
+
+/-- The first excluded cursor fits in a word and lies inside this batch.
+    Both the multiply and the subtraction on the clipping branch are exact. -/
+theorem Span.cut (s : Span) {i count last : Nat} (counted : 0 < count)
+    (room : i + count < UInt64.size)
+    (take : i / s.divisor ≤ last) (stop : last < (i + (count - 1)) / s.divisor) :
+    i < (last+1)*s.divisor ∧ (last+1)*s.divisor < i+count ∧ (last+1)*s.divisor < UInt64.size := by
+  have hi := (Nat.le_div_iff_mul_le s.divisorFits.1).mp (show last+1 ≤ _ from stop)
+  have lo := (Nat.div_lt_iff_lt_mul s.divisorFits.1).mp (show i / s.divisor < last+1 by omega)
+  omega
+
+def Span.address (s : Span) (f : Inputs) (k : Nat) := s.indexAt (s.origin f) (s.first f + k)
+
+def Span.Fit (s : Span) (f : Inputs) (k : Nat) : Prop :=
+  s.first f + k < UInt64.size ∧ s.address f k + s.layout.bytes ≤ s.length f
+
+private theorem sample_bound (s : Span) (f : Inputs) (base : s.origin f ≤ s.length f)
+    (tail : s.endOffset ≤ s.length f - s.origin f)
+    (limit : (s.first f+k)/s.divisor ≤ (s.length f-s.origin f-s.endOffset)/s.scale) :
+    s.address f k + s.layout.bytes ≤ s.length f := by
+  have room := (Nat.le_div_iff_mul_le s.scaleFits.1).mp limit
+  rw [Nat.mul_comm] at room
+  unfold Span.address Span.indexAt
+  unfold Span.endOffset at tail room
+  omega
+
+theorem Span.clip_fits (s : Span) (f : Inputs) (count : Nat) :
+    s.clip f count ≤ count ∧ ∀ k < s.clip f count, s.Fit f k := by
+  have fi : s.first f < UInt64.size := (f.word s.cursor).toNat_lt
+  have size : s.length f < UInt64.size := (f.extent s.view).toNat_lt
+  simp only [clip]
+  split
+  · rename_i unit
+    simp only [unitByte,Bool.and_eq_true,beq_iff_eq,Option.isNone_iff_eq_none] at unit
+    obtain ⟨⟨⟨base,scale⟩,div⟩,byte⟩ := unit
+    refine ⟨Nat.min_le_left .., fun k lt => ?_⟩
+    have width := same_layout byte
+    have zero : s.origin f = 0 := by unfold origin; rw [base]; rfl
+    simp only [Fit,address,indexAt,zero,scale,div,width,ByteLayout.bytes,Nat.zero_add,Nat.one_mul,Nat.div_one]
+    omega
+  · split
+    · simp
+    · rename_i valid
+      let i := s.first f
+      let last := (s.length f-s.origin f-s.endOffset)/s.scale
+      let taken := min count (UInt64.size-1-i)
+      change ¬(taken = 0 ∨ s.length f < s.origin f ∨ s.length f - s.origin f < s.endOffset ∨
+        last < i/s.divisor) at valid
+      have bounded : taken ≤ count ∧ i + taken < UInt64.size := by unfold taken; change i < UInt64.size at fi; omega
+      have sample (k) (active : k < taken) (fit : (i+k)/s.divisor ≤ last) : s.Fit f k :=
+        ⟨by change i+k < UInt64.size; omega, sample_bound s f (by omega) (by omega) fit⟩
+      split
+      · rename_i over
+        obtain ⟨low,high,_⟩ := s.cut (i:=i) (last:=last) (count:=taken) (by omega) bounded.2 (by omega) over
+        change (last+1)*s.divisor - i ≤ count ∧ ∀ k < (last+1)*s.divisor - i, _
+        refine ⟨by omega, fun k hk => sample k (by omega) ?_⟩
+        have h := (Nat.div_lt_iff_lt_mul s.divisorFits.1).mpr (show i+k < (last+1)*s.divisor by omega)
+        omega
+      · rename_i within
+        change ¬last < (i+(taken-1))/s.divisor at within
+        refine ⟨bounded.1, fun k (hk : k < taken) => sample k hk ?_⟩
+        have h : (i+k)/s.divisor ≤ (i+(taken-1))/s.divisor :=
+          (Nat.le_div_iff_mul_le s.divisorFits.1).mpr
+            (Nat.le_trans (Nat.div_mul_le_self ..) (by omega))
+        omega
+
+private theorem retained {s : Span} (xs seen : List Span)
+    (inList : s ∈ xs ∨ s ∈ seen) : s ∈ List.eraseDups.loop xs seen := by
+  induction xs generalizing seen with
+  | nil => simpa [List.eraseDups.loop] using inList
+  | cons x xs ih =>
+    simp only [List.eraseDups.loop]
+    cases present : seen.elem x with
+    | false => apply ih; simpa [or_left_comm,or_assoc] using inList
+    | true =>
+      have found : x ∈ seen := by simpa using present
+      apply ih
+      simp only [List.mem_cons] at inList
+      rcases inList with (rfl|later)|early
+      · right; exact found
+      · left; exact later
+      · right; exact early
+
+def Plan.clipped (plan : Plan p) (f : Inputs) (requested : Nat) :=
+  plan.spans.foldl (fun n s => s.clip f n) requested
+
+private theorem all_clipped (spans : List Span) (f : Inputs) (requested : Nat) :
+    let result := spans.foldl (fun n s => s.clip f n) requested
+    result ≤ requested ∧ ∀ s ∈ spans, ∀ k < result, s.Fit f k := by
+  induction spans generalizing requested with
+  | nil => simp
+  | cons a rest ih =>
+    obtain ⟨small,tail⟩ := ih (a.clip f requested)
+    have head := a.clip_fits f requested
+    refine ⟨Nat.le_trans small head.1, fun s mem k active => ?_⟩
+    rcases List.mem_cons.mp mem with rfl | later
+    · exact head.2 k (Nat.lt_of_lt_of_le active small)
+    · exact tail s later k active
+
+private theorem Plan.required (plan : Plan p) (member : s ∈ plan.body.requiredSpans)
+    (active : k < plan.clipped f n) : s.Fit f k :=
+  (all_clipped plan.spans f n).2 s (retained _ _ (.inl member)) k active
+
+/-- Every emitted read term, including one expanded from a helper, belongs
+    to the preflight for this plan. Dead terms may be skipped. -/
+theorem Plan.read_bound (plan : Plan p) (issued : .read s ∈ plan.body.terms)
+    (active : k < plan.clipped f n) : s.Fit f k := by
+  apply plan.required _ active
+  simp [Body.requiredSpans,Array.mem_toList_iff.mpr (plan.body.covered s issued)]
+
+theorem Plan.window_bound (plan : Plan p) (issued : s ∈ plan.body.windows)
+    (active : k < plan.clipped f n) : s.Fit f k := by
+  apply plan.required _ active
+  simp [Body.requiredSpans,Array.mem_toList_iff.mpr issued]
+
+/-- Checking the furthest field suffices for every store, even if its
+    source order differs from its order in memory. -/
+theorem Plan.store_bound (plan : Plan p) (issued : (s,v) ∈ plan.body.fields)
+    (active : k < plan.clipped f n) : s.Fit f k := by
+  cases writes : plan.body.store with
+  | none => simp [Body.fields,writes] at issued
+  | some out =>
+    have covered := out.covered (s,v) (by simpa [Body.fields,writes] using issued)
+    have guard := plan.required (s:=out.window.last) (by simp [Body.requiredSpans,writes]) active
+    have same := covered.1.symm.trans out.window.same
+    simp only [Span.stream,Prod.mk.injEq] at same
+    obtain ⟨view,cursor,origin,_⟩ := same
+    have room := (out.window.field_bounds covered (s.origin f) (s.first f+k)).2
+    dsimp only [Span.Fit,Span.address,Span.first,Span.origin,Span.length] at room guard ⊢
+    rw [view,cursor,origin]
+    rw [cursor,origin] at room
+    exact ⟨guard.1,Nat.le_trans room guard.2⟩
+
+private theorem Body.single (b : Body) (selected : b.singleStore? = some (s,v)) :
+    (s,v) ∈ b.fields := by
+  unfold singleStore? at selected
+  generalize b.fields = arr at selected ⊢
+  obtain ⟨_ | ⟨a, _ | ⟨b, rest⟩⟩⟩ := arr
+  · contradiction
+  · have same : a = (s,v) := Option.some.inj selected
+    simp [same]
+  · contradiction
+
+private theorem Plan.transferred (plan : Plan p) (selected : plan.transfer = some t) :
+    .read t.source ∈ plan.body.terms ∧ (∃ v, (t.destination,v) ∈ plan.body.fields) ∧
+    t.source.layout = t.destination.layout ∧ t.source.contiguous ∧ t.destination.contiguous := by
+  rw [plan.transfer_eq] at selected
+  unfold Body.transfer? at selected
+  simp only [Option.bind_eq_bind,Option.bind_eq_some] at selected
+  obtain ⟨⟨dst,value⟩,store,check⟩ := selected
+  cases value <;> try contradiction
+  rename_i idx
+  simp only [Option.bind_eq_some] at check
+  obtain ⟨term,read,check⟩ := check
+  cases term <;> try contradiction
+  rename_i src
+  simp only [Option.bind_eq_some,Option.pure_def,Option.some.injEq] at check
+  obtain ⟨_,fit,_,_,_,_,rfl⟩ := check
+  simp only [guard] at fit
+  split at fit <;> try contradiction
+  rename_i ok
+  simp only [Bool.and_eq_true] at ok
+  exact ⟨Array.mem_iff_getElem?.mpr ⟨_,read⟩,⟨_,plan.body.single store⟩,same_layout ok.1.1.2,ok.1.2,ok.2⟩
+
+private theorem Span.block (s : Span) (contig : s.contiguous) (count : 0 < width)
+    (last : s.Fit f (k + (width - 1))) :
+    s.address f k + width * s.layout.bytes ≤ s.length f := by
+  simp only [Span.contiguous,Bool.and_eq_true,beq_iff_eq] at contig
+  have end_ := last.2
+  simp only [Span.address,Span.indexAt,contig.1,contig.2,Nat.div_one,Nat.mul_add] at end_ ⊢
+  rw [show width = width-1+1 by omega,Nat.add_mul,Nat.one_mul,Nat.mul_comm (width-1)]
+  omega
+
+/-- A packed load or store occupies the full interval starting at the
+    current group, even when earlier groups advanced the cursor. -/
+theorem Plan.block_bound (plan : Plan p) (contig : s.contiguous)
+    (issued : Term.read s ∈ plan.body.terms ∨ ∃ v, (s,v) ∈ plan.body.fields)
+    (count : 0 < width) (active : k + width ≤ plan.clipped f n) :
+    s.address f k + width * s.layout.bytes ≤ s.length f := by
+  apply s.block contig count
+  have inside : k + (width-1) < plan.clipped f n := by omega
+  rcases issued with read | ⟨_,write⟩
+  · exact plan.read_bound read inside
+  · exact plan.store_bound write inside
+
+/-- The ordered copy uses the source width on both sides and leaves
+    one fitted iteration to the scalar header. -/
+theorem Plan.transfer_bound (plan : Plan p) (selected : plan.transfer = some t)
+    (take : 1 < plan.clipped f n) :
+    let bytes := (plan.clipped f n - 1) * t.source.layout.bytes
+    t.source.address f 0 + bytes ≤ t.source.length f ∧
+    t.destination.address f 0 + bytes ≤ t.destination.length f := by
+  obtain ⟨read,write,width,src,dst⟩ := plan.transferred selected
+  have count : 0 < plan.clipped f n - 1 := by omega
+  have active : 0 + (plan.clipped f n - 1) ≤ plan.clipped f n := by omega
+  refine ⟨plan.block_bound src (.inl read) count active,?_⟩
+  rw [width]
+  exact plan.block_bound dst (.inr write) count active
+
+/-- Unsigned address evaluation after any number of completed lanes.
+    The optional base and descriptor are kept from the preflight. -/
+theorem Span.Fit.unsigned {s : Span} {f : Inputs} {done lane : Nat}
+    (ok : s.Fit f (done + lane)) :
+    let cursor := f.word s.cursor + done.toUInt64 + lane.toUInt64
+    let term := cursor / s.divisor.toUInt64 * s.scale.toUInt64
+    let index := (s.base.map f.word).getD 0 + term + s.offset.toUInt64
+    index.toNat = s.address f (done+lane) ∧ index.toNat + s.layout.bytes ≤ s.length f := by
+  obtain ⟨progress,space⟩ := ok
+  have size : s.length f < 2^64 := (f.extent s.view).toNat_lt
+  have div_ : s.divisor < 2^64 := s.divisorFits.2
+  have scale : s.scale < 2^64 := s.scaleFits.2
+  let cursor := s.first f + (done + lane)
+  have reached : (f.word s.cursor + done.toUInt64 + lane.toUInt64).toNat = cursor := by
+    change s.first f + (done+lane) < 2^64 at progress
+    simp only [cursor,first] at progress ⊢
+    simp only [UInt64.toNat_add,UInt64.toNat_ofNat']
+    omega
+  let term := cursor/s.divisor*s.scale
+  have covered : s.address f (done + lane) = ((s.base.map f.word).getD 0).toNat + term + s.offset := by
+    simp only [address,indexAt,origin,cursor,term,Nat.mul_comm s.scale]
+    omega
+  simp only [UInt64.toNat_add,UInt64.toNat_mul,UInt64.toNat_div,reached,
+    UInt64.toNat_ofNat',Nat.mod_eq_of_lt div_,Nat.mod_eq_of_lt scale]
+  rw [covered] at space ⊢
+  unfold term at space ⊢
+  omega
+
+end Vive.Core.Loops.Lanes
