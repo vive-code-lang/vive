@@ -2,6 +2,7 @@
 import Vive.Core.KeyLower
 import Vive.Core.Reference.Provider
 import Vive.Core.Reference.Provider.Shared
+import Vive.Core.Reference.Provider.CallbackAssets
 import Vive.Editor.Project
 import Vive.Compiler.Load
 import Vive.Compiler.Inspect
@@ -187,7 +188,7 @@ private def exchange (p : Checked) : IO Unit := do
     unless (failed != 0) == refused && (bank 19 matches .closed) do throw <| IO.userError "bad close"
     IO.println s!"KV exchange through Reference. Sync refused = {refused}, reply = {state.response}."
 
-private def runCallbacks (p : Checked) : Driver Nat := fun driver inputs m turns => do
+private def runCallbacks (p : Checked) (policy : RunPolicy := {}) : Driver Nat := fun driver inputs m turns => do
   let some (name,_) := driver.callback | throw "missing callback"
   let handler ← Machine.findProc p name
   let tails : List Slots ← match driver.foreignSymbol with
@@ -195,6 +196,7 @@ private def runCallbacks (p : Checked) : Driver Nat := fun driver inputs m turns
       let data ← readByteView inputs 1
       if data.length == 0 then pure [] else
         pure <| [(0,1),(2,2),(5,3)].map fun (i,n) => #[some (.byteView ⟨data.region,i,n⟩),none]
+    | some "vv_update" => pure [#[some (.word 2)], #[some (.word 5)]]
     | some "call_weigh" =>
       pure [#[some (.reference (.record [.word 7,.word 65534])),some (.slice #[.word 3,.word 1] 0 2),none]]
     | _ => throw "unexpected callback driver"
@@ -205,7 +207,7 @@ private def runCallbacks (p : Checked) : Driver Nat := fun driver inputs m turns
   let mut total : UInt64 := 0
   for tail in tails do
     let args := callbackArgs current tail
-    let (result,after) ← Machine.exec p {} 200 (Machine.frame handler args) [] mem
+    let (result,after) ← Machine.exec p policy 200 (Machine.frame handler args) [] mem
     let .returned ok slots := result | throw "callback fault"
     current := current.set! 0 slots[0]!
     count := count+1
@@ -213,7 +215,7 @@ private def runCallbacks (p : Checked) : Driver Nat := fun driver inputs m turns
     if !ok then
       success := false
       break
-    total := total + (← readArg slots (.reg tail.size))
+    if tail[tail.size-1]!.isNone then total := total + (← readArg slots (.reg tail.size))
   let staged := Array.replicate inputs.size (some (.word total))
   return (⟨success,commit driver current staged success,mem⟩,count)
 
@@ -226,7 +228,8 @@ private def callbacks : IO Unit := do
     let root ← IO.ofExcept (Machine.findProc p name)
     let some leaf := p.procs.find? (·.decl.callback.isSome) | throw <| IO.userError "missing driver"
     let source := Compiler.Inspect.declarations p
-    discard <| IO.ofExcept (Provider.certify source p leaf)
+    let cert ← IO.ofExcept (Provider.certify source p leaf)
+    unless cert.accounts do throw <| IO.userError "callback outside resource accounting"
     let escaping := {leaf with decl := {leaf.decl with foreignMode := .localCall}}
     if (Provider.certify source p escaping).isOk then throw <| IO.userError "accepted escaping callback"
     checkFrame p root
@@ -243,6 +246,36 @@ private def callbacks : IO Unit := do
           (readArg slots (.reg (args.size-1))).toOption == result do
         throw <| IO.userError "unexpected callback return"
     IO.println s!"{name} callback certified and replayed."
+
+/-- A provider can refuse after callbacks have changed an owning context.
+    The caller gets the latest receiver, with the right capacity. -/
+private def ownedCallback : IO Unit := do
+  let p ← IO.ofExcept <| Compiler.fromSource "
+record Stash data:buffer<word>
+private fn replace(edit bag:Stash, n:word)
+  let item:buffer<word>
+  buffer.init item n ?
+  unpack bag old
+  drop old
+  pack bag item
+
+extern c noescape update(edit bag:Stash) = vv_update via replace
+
+fn use(edit bag:Stash)
+  invoke update bag ?
+"
+  let q ← IO.ofExcept (Machine.findProc p "use")
+  let update ← IO.ofExcept (Machine.findProc p "update")
+  let cert ← IO.ofExcept <| Provider.certify (Compiler.Inspect.declarations p) p update
+  unless cert.accounts do throw <| IO.userError "cannot account for receiver edits"
+  let policy : RunPolicy := {maxElements := 4}
+  let driver := runCallbacks p policy
+  let args : Slots := #[some (.record [.buffer 1 #[]])]
+  let run ← IO.ofExcept (driver.run p policy 50 (Machine.frame q args) [] {held := 1} 0)
+  let (.returned false slots,mem,2) := run.val | throw <| IO.userError "wrong callback outcomes"
+  unless (slots[0]! matches some (.record [.buffer 2 _])) && mem.held == 2 do
+    throw <| IO.userError "lost changes to the owned receiver on refusal"
+  IO.println "Driver refusal retained the edited buffer from a previous callback."
 
 private def windows : IO Unit := do
   let p ← IO.ofExcept <| Compiler.fromSource
@@ -274,6 +307,7 @@ private def windows : IO Unit := do
 def main : IO Unit := do
   windows
   callbacks
+  ownedCallback
   let p ← service
   guarded p
   exchange p

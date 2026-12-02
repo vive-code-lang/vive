@@ -75,6 +75,11 @@ uses the host's typed staged outputs and the declaration's actual
 `Foreign.exitWrites`. It composes over nested calls and any number of ordinary
 callback returns. It accounts for edits to an owned receiver, exact retention
 of a referenced receiver, and [whole-buffer transfer](../../../Vive/Core/Reference/Provider/Transport.lean).
+When only the receiver can carry owning storage into a callback,
+[resource accounting](../../../Vive/Core/Reference/Provider/CallbackAssets.lean)
+also follows its allocations and releases. The model accounts for the
+consumed receiver on a callback fault. An ordinary refusal can return
+an edited receiver, as the test with an owned buffer demonstrates.
 The [worker rule](../../../Vive/Core/Reference/Provider/Worker.lean) also bounds
 byte edits to the entry permissions of a worker with fresh scalar outputs.
 A declared [effect](../../../Vive/Core/Reference/Provider/Observation.lean)
