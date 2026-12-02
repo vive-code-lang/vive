@@ -1,0 +1,260 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Typing.Operands
+import Vive.Core.Check.ChildLoans
+import Vive.Core.Check.PlaceState
+import Vive.Core.ValueInputs
+
+/-! A context is an exact frame. Joins may weaken a forgettable value or
+    retain more possible parents of a read. Other owners agree exactly. -/
+namespace Vive.Core.Typing
+
+abbrev Frame := Array SlotState
+abbrev Roots := LoanOrigin Nat (Option Nat)
+
+def origins (names : List String) (where_ : Nat → Nat) (s : Slot) : Option Roots :=
+  s.origins.map fun o => Id.run (o.mapM (pure ∘ where_ ∘ names.idxOf) (fun _ => none))
+
+def Env.roots (g : Env) (i : Nat) := origins (g.caller.slots.map (·.name)) id (g.slot i)
+
+def formalRoots (q : Proc) (args : List Nat) (s : Slot) :=
+  origins (q.args.map (·.name)) (fun i => args[i]?.getD args.length) s
+
+def entry (g : Env) : Frame :=
+  g.slots.mapIdx fun i slot => if slot.live then (g.roots i).elim .live .loan else .vacant
+
+def occupied : SlotState → Bool
+  | .live | .child .. | .loan _ => true
+  | _ => false
+
+def forgettable (s : Slot) := s.derivedForget.isSome || s.ty.isScalar || (s.ty matches .var _ | .host _)
+
+private def reader : SlotState → Bool
+  | .borrowed .. | .child .. | .alternatives .. => true
+  | _ => false
+
+/-- Substitute expiring local descriptors out of returned window origins.
+    Unresolved cycles remain protected and prevent the offending retirement. -/
+private def remaining (f : Frame) (ending : List Nat) : Nat → Nat → List Nat
+  | 0, i => [i]
+  | n+1, i =>
+    let parents := (f[i]?.getD .vacant).parents
+    if ending.contains i && !parents.isEmpty then parents.flatMap (remaining f ending n) else [i]
+
+def retire (g : Env) (f : Frame) (op : Op) : Frame := Id.run do
+  let ending := match op with | .endLoans ids => ids | .drop i => [i] | _ => []
+  if ending.isEmpty then return f
+  let mut next := f
+  for (s,i) in g.caller.args.zipIdx do
+    if s.ty.isWindow && s.origins.isSome then
+      let ps := (f[i]?.getD .vacant).parents
+      if ps.any ending.contains then
+        if let first :: rest := (ps.flatMap (remaining f ending ending.length)).eraseDups then
+          next := next.setIfInBounds i (.fromOrigins first rest)
+  return next
+
+/-- A join can discard an exact projection or add parents. It cannot grant
+    a new field projection, revive an owner or erase an affine obligation. -/
+def Weakens (slot : Slot) (a b : SlotState) : Prop :=
+  a = b ∨ (forgettable slot ∧ b = .maybeScalar) ∨
+    (reader a ∧ (b matches .borrowed _ none | .alternatives ..) ∧ ∀ i ∈ a.parents, i ∈ b.parents)
+
+instance : Decidable (Weakens slot a b) := by unfold Weakens; infer_instance
+
+def Fits (g : Env) (a b : Frame) : Prop :=
+  a.size = g.slots.size ∧ b.size = g.slots.size ∧ ∀ i ∈ List.range g.slots.size,
+    Weakens (g.slot i) (a[i]?.getD .vacant) (b[i]?.getD .vacant)
+
+instance : Decidable (Fits g a b) := by unfold Fits; infer_instance
+
+def Holds (f : Frame) (i : Nat) (live : Bool) : Prop :=
+  if live then Found f[i]? fun s => occupied s else f[i]? = some .vacant
+
+instance : Decidable (Holds f i live) := by unfold Holds; split <;> infer_instance
+
+def Available (f : Frame) (i : Nat) (window : Option (List Nat) := none) : Prop :=
+  ∀ s ∈ f.toList, i ∈ s.parents → Found window fun w =>
+    ∃ first ∈ (match s with | .child _ k => [k] | _ => []), first ∉ w
+
+instance : Decidable (Available f i w) := by unfold Available; infer_instance
+
+/-- Unlike a union of possible read roots, a scoped position carries a
+    specific view or an ordered pair of views. -/
+def From (g : Env) (f : Frame) (dst : Nat) (src : Roots) : Prop :=
+  ∀ expected ∈ (g.roots dst).toList, ∀ parent ∈ src.roots, CoveredBy f expected.roots parent
+
+instance : Decidable (From g f dst src) := by unfold From; infer_instance
+
+def issued (g : Env) (dst : Nat) (src : Roots) : SlotState :=
+  if (g.ty dst).isWindow then .loan src else .loan ((g.roots dst).getD src)
+
+def capture (g : Env) (q : Proc) (args : List Nat) (i : Nat) (s : Slot) (ok : Bool) : Option SlotState :=
+  if !q.liveOnExit ok s then some .vacant
+  else match formalRoots q args s with
+    | some src => some (issued g i src)
+    | none => if s.ty.isBorrowed then none else some .live
+
+def Formal (g : Env) (f : Frame) (q : Proc) (args : List Nat) (i : Nat) (s : Slot) : Prop :=
+  Holds f i s.live ∧
+  (s.ty.isBorrowed = false → Available f i
+    (if args.head? = some i then ChildLoans.callWindows? g.caller q args else none)) ∧
+  ((s.ty == .mutbytes) → ∀ h ∈ f.toList.zipIdx, i ∈ h.1.parents →
+    ∃ a ∈ args.zip q.args, a.1 = h.2 ∧ a.2.live ∧ (a.2.ty.scopeRoot? g.program.records == some .mutbytes)) ∧
+  ∀ src ∈ (formalRoots q args s).toList,
+    if s.ty.isBorrowed then From g f i src
+    else g.roots i = some src ∧ (s.live → f[i]? = some (.loan src))
+
+instance : Decidable (Formal g f q args i s) := by unfold Formal; infer_instance
+
+private def placeOverlap (locations : Array (Nat × List Nat)) (i j : Nat) : Bool :=
+  let a := locations[i]?.getD (i,[])
+  let b := locations[j]?.getD (j,[])
+  i != j && a.1 == b.1 && (a.2.isPrefixOf b.2 || b.2.isPrefixOf a.2)
+
+def partitioned (g : Env) : Op → Bool
+  | .pack a ids | .unpack a ids => Check.partition g.slot a ids
+  | _ => false
+
+def Access (g : Env) (f : Frame) (op : Op) (role : IR.Role) (i : Nat) : Prop :=
+  let live := Holds f i true
+  let new := forgettable (g.slot i) ∨ Holds f i false
+  let inPlace := partitioned g op
+  let scopedRead := match op with
+    | .reverseRange a s n => (ChildLoans.window? g.caller a s n).map List.singleton
+    | _ => none
+  match role with
+  | .read | .address => live
+  | .update => live ∧ Available f i scopedRead
+  | .take => live ∧ (inPlace ∨ Available f i)
+  | .write =>
+    ((op matches .returnOctets ..) ∧ live) ∨
+    ((inPlace ∨ Available f i) ∧ (new ∨ (inPlace ∧ (f[i]? matches some (.partitioned ..)))))
+  | .clear => (op matches .endLoans _) ∨ (forgettable (g.slot i) ∧ Available f i)
+  | .actual => True
+
+instance : Decidable (Access g f op role i) := by cases role <;> unfold Access <;> infer_instance
+
+def Separates (g : Env) (f : Frame) (op : Op) : Prop :=
+  let ops := (operands op).1
+  ((op matches .returnOctets ..) ∨ ∀ h ∈ f.toList.zipIdx, (g.ty h.2).isExclusiveView →
+    ∀ a ∈ ops, (a.1 matches .read | .update | .address | .actual) → a.2 ∉ h.1.parents) ∧
+  (partitioned g op ∨ !g.slots.any (·.placeHome.isSome) ∨ ∀ a ∈ ops, (a.1 matches .read | .address) = false →
+    (∀ b ∈ ops, placeOverlap (Slot.addresses g.slots) a.2 b.2 = false) ∧
+    (∀ t ∈ f.toList, ∀ i ∈ t.parents, placeOverlap (Slot.addresses g.slots) a.2 i = false))
+
+instance : Decidable (Separates g f op) := by unfold Separates; infer_instance
+
+private def clean (g : Env) (i : Nat) :=
+  !ValueInputs.retained g.caller i && (g.ty i == .word || g.ty i == .owner)
+
+private def source (g : Env) (op : Op) (dst : Nat) : Option Roots :=
+  match op with
+  | .openSpan _ a .. | .openSlice _ a .. | .borrowCell _ a .. | .compactLast _ a
+  | .object (.view _ a ..) | .lendOctets _ a | .caseOf a _ _ true => some (.exact a none)
+  | .borrow _ a path => some (.exact a path.fieldsRev.getLast?)
+  | .openWindow w => some (.exact w.source none)
+  | .destination (.claim _ view _) => some (.exact view none)
+  | .unpack a _ | .caseOf a _ _ false => if (g.ty dst).isLoan then g.roots a else none
+  | _ => none
+
+private def written (g : Env) (op : Op) (dst : Nat) : SlotState := Id.run do
+  if let .openSlice _ a start count := op then
+    if (g.roots dst).isNone then
+      if let some first := ChildLoans.window? g.caller a start count then return .child a first
+  if let some src := source g op dst then return issued g dst src
+  return (g.roots dst).elim .live .loan
+
+private def taken (g : Env) (f : Frame) (op : Op) (i : Nat) : SlotState := Id.run do
+  if let .unpack .. := op then
+    if partitioned g op then
+      if let .named n _ := g.ty i then
+        if let some r := g.record n then
+          if r.isResource || r.isScoped then
+            let parents := (f[i]?.getD .vacant).parents
+            return .partitioned ((List.range f.size).filter parents.contains) r.isResource
+  return .vacant
+
+/-- The frame rule copies the incoming state outside explicit writes.
+    Primitive refusal has no writes. Calls use both declared exits. -/
+def updates (g : Env) (f : Frame) (op : Op) (ok : Bool) : List (Nat × SlotState) :=
+  match op with
+  | .call name _ args _ =>
+    let q := ((g.program.findProc? name).map (·.decl)).getD default
+    (args.zip q.args).filterMap fun (i,s) => (capture g q args i s ok).map (i,·)
+  | .returnOctets .. => []
+  | .bank .cleanup => if ok then ((List.range f.size).filter (clean g)).map (·,.vacant) else []
+  | _ => if !ok then [] else (operands op).1.filterMap fun (role,i) =>
+    match role with
+    | .write => some (i,written g op i)
+    | .take => some (i,taken g f op i)
+    | .clear => some (i,.vacant)
+    | _ => none
+
+def result (g : Env) (f : Frame) (op : Op) (ok : Bool) :=
+  (updates g f op ok).foldl (fun a (i,v) => a.setIfInBounds i v) f
+
+/-- Bind each nested position to its own field role, or to the declared
+    projection through the wrapper's single parent. -/
+def Position (g : Env) (f : Frame) (wrapper field child : Nat) (src : Roots) : Prop :=
+  Found ((g.roots child).bind LoanOrigin.exact?) fun own =>
+    Found (match g.ty wrapper with | .named n _ => g.record n | _ => none) fun r =>
+    Found (r.fieldOrigin? field src) fun parent =>
+      if r.anchorField.isNone then own = parent
+      else Found (r.rootProjection? g.program.records) fun ix => f[own]? = some (.borrowed parent ix.1)
+
+instance : Decidable (Position g f w i j src) := by unfold Position; infer_instance
+
+def Product (g : Env) (f : Frame) (a : Nat) (ids : List Nat) (packing : Bool) : Prop :=
+  ∀ src ∈ (g.roots a).toList,
+    (∀ parent ∈ src.roots, Holds f parent true ∧ parent ∉ ids) ∧
+    (!packing → f[a]? = some (.loan src)) ∧
+    ∀ pair ∈ ids.zipIdx, let i := pair.1
+      if (g.ty i).isLoan then packing → CoveredBy f src.roots i
+      else (g.roots i).isSome → Position g f a pair.2 i src ∧
+        (packing → f[i]? = (g.roots i).map SlotState.loan)
+
+instance : Decidable (Product g f a ids pack) := by unfold Product; infer_instance
+
+def Obligations (g : Env) (f : Frame) : Op → Prop
+  | .call name _ args _ => Found (g.program.findProc? name) fun q =>
+      ∀ pair ∈ args.zip q.decl.args, Formal g f q.decl args pair.1 pair.2
+  | .endLoans ids => ∀ i ∈ ids, Available (result g f (.endLoans ids) true) i
+  | .bank .cleanup => ∀ i ∈ List.range f.size, clean g i → Available f i
+  | .destination (.fill view ticket _) | .destination (.cancel view ticket) =>
+      f[ticket]? = some (.borrowed view)
+  | .move src dst => ∀ origin ∈ (g.roots dst).toList, f[src]? = some (.loan origin)
+  | .take _ dst | .stake _ _ dst | .compactNext _ dst | .compactNextBack _ dst => Holds f dst false
+  | .hash _ a => Available f a
+  | .equal a b | .compareKeys _ a b => Available f a ∧ Available f b
+  | .pack a ids => Product g f a ids true ∧
+      ((g.ty a).scopeRoot? g.program.records == some .mutbytes →
+        (partitioned g (.pack a ids) ∧ (f[a]? matches some (.partitioned ..))) ∨
+          ∀ origin ∈ (g.roots a).toList,
+            ScopedRecords.canPackMutable ((result g f (.pack a ids) true).setIfInBounds a .vacant) g.slot a origin.first)
+  | .inject a _ ids => Product g f a ids true
+  | .unpack a ids | .caseOf a _ ids false => Product g f a ids false
+  | _ => True
+
+instance : Decidable (Obligations g f op) := by unfold Obligations; split <;> infer_instance
+
+def Reads (g : Env) (f : Frame) (op : Op) : Prop :=
+  (∀ i ∈ (operands op).2, Holds f i true) ∧
+  (∀ ref ∈ (operands op).1, Access g f op ref.1 ref.2 ∧
+    ((ref.1 matches .write) → ∀ src ∈ (source g op ref.2).toList,
+      From g f ref.2 src ∧ ((g.ty ref.2).isExclusiveView → Available f src.first))) ∧
+  Separates g f op ∧ Obligations g f op
+
+instance : Decidable (Reads g f op) := by unfold Reads; infer_instance
+
+def Returns (g : Env) (f : Frame) (ok : Bool) : Prop :=
+  ∀ pair ∈ g.slots.toList.zipIdx, let s := pair.1; let i := pair.2
+    if i < g.caller.args.length then
+      Holds f i (g.caller.liveOnExit ok s) ∧
+      (g.caller.liveOnExit ok s → ∀ want ∈ (g.roots i).toList,
+        f[i]? = some (.loan want) ∨
+          (s.ty.isWindow ∧ CoveredBy f want.roots i ∧
+            ∀ j ∈ (f[i]?.getD .vacant).parents, (g.ty j).isExclusiveView → (g.roots j).isNone))
+    else forgettable s ∨ s.byteSource.isSome ∨ Holds f i false
+
+instance : Decidable (Returns g f ok) := by unfold Returns; infer_instance
+
+end Vive.Core.Typing

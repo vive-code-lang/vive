@@ -1,0 +1,61 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Load
+import Vive.Core.Typing
+
+open Vive.Core
+
+private def loop := "proc loop in n:word ok = err =
+  locals scratch:word
+  set scratch 7
+again:
+  eq n 0 -> done take
+take:
+  clear scratch
+  set n 0
+  jump again
+done:
+  return ok
+end"
+
+/-- A delayed success after a loop back edge must not restore a stale
+    definite-live fact. The same annotations must reject a newly inserted read. -/
+private def delayedSuccess : Bool := Id.run do
+  let .ok graph := Vive.Compiler.fromSource loop | return false
+  let .ok witness := Typing.certify graph "loop" | return false
+  let some q := graph.findProc? "loop" | return false
+  let pc := q.code.size - 1
+  if q.occupiedAt pc 1 then return false
+  let changed := q.code.set! pc (.step (.set 0 (.reg 1)) pc pc)
+  let altered := {q with graph := SSA.build q.decl changed {}}
+  return !(Typing.check {graph with procs := [altered]} "loop" witness.val).isOk
+
+#guard delayedSuccess
+
+private def refs := "proc first<T> in a:ref<T> b:ref<T> result?:ref<T>@a ok = result err =
+  borrow.place result a
+  return ok
+end
+proc forward<T> in a:ref<T> b:ref<T> result?:ref<T>@a ok = result err =
+  call first<T> a b result ?
+  return ok
+end"
+
+/-- The two bindings have identical types and exit bits. Only the loan
+    origin distinguishes the good call from its swapped counterpart. -/
+private def swappedParents : Bool := Id.run do
+  let .ok graph := Vive.Compiler.fromSource refs | return false
+  let .ok cert := Typing.certify graph "forward" | return false
+  let some caller := graph.findProc? "forward" | return false
+  let some (.step (.call n ts [a,b,c] []) y z) := (caller.code[0]? : Option Instr) | return false
+  let code := caller.code.set! 0 (.step (.call n ts [b,a,c] []) y z)
+  let altered := {caller with graph := SSA.build caller.decl code (SSA.signatures (graph.procs.map (·.decl)))}
+  let procs := graph.procs.map fun q => if q.decl.name == "forward" then altered else q
+  return !(Typing.check {graph with procs} "forward" cert.val).isOk
+
+#guard swappedParents
+
+-- A cycle cannot justify its own missing parent. An explicit second root
+-- breaks that cycle and justifies both alternatives.
+private def loans : Array SlotState := #[.live,.alternatives 0 2 [],.borrowed 1,.borrowed 1]
+#guard !CoveredBy.check loans [0] 3
+#guard CoveredBy.check loans [0,2] 3

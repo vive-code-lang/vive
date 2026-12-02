@@ -149,84 +149,169 @@ inductive CoveredBy (slots : Array SlotState) (roots : List Nat) : Nat → Prop
 
 namespace CoveredBy
 
-private def parents : SlotState → List Nat
-  | .borrowed p _ => [p]
-  | .alternatives a b rest => a :: b :: rest
+private abbrev Known := Std.HashSet Nat
+private abbrev Users := Std.HashMap Nat (List Nat)
+
+private def parentsOf (f : Array SlotState) (i : Nat) : List Nat :=
+  match f[i]? with
+  | some (.borrowed k _) => [k]
+  | some (.alternatives a b rest) => a :: b :: rest
   | _ => []
 
-private def derivation (slots : Array SlotState) (roots : List Nat) (source : Nat) : List Nat := Id.run do
-  let mut users : Std.HashMap Nat (List Nat) := {}
-  let mut needed := #[]
-  for (s,i) in slots.toList.zipIdx do
-    let ps := parents s
-    needed := needed.push ps.length
-    for p in ps do users := users.alter p fun old => some (i :: old.getD [])
-  let mut known : Std.HashSet Nat := Std.HashSet.ofList roots
-  let mut queue := known.toList
-  let mut result := []
-  while true do
-    let p :: rest := queue | break
-    queue := rest
-    for child in users.getD p [] do
-      if known.contains child then continue
-      needed := needed.modify child (·-1)
-      if needed[child]! == 0 then
-        known := known.insert child
-        result := child :: result
-        if child == source then return result.reverse
-        queue := child :: queue
-  return result.reverse
+private def enabled (f : Array SlotState) (known : Known) (i : Nat) :=
+  let ps := parentsOf f i
+  !ps.isEmpty && ps.all known.contains
 
-private def ready (seen : Std.HashSet Nat) : SlotState → Bool
-  | .borrowed p _ => seen.contains p
-  | .alternatives a b rest => (a :: b :: rest).all seen.contains
-  | _ => false
+private theorem enabled_sound (valid : ∀ i ∈ known, CoveredBy f roots i)
+    (yes : enabled f known i = true) : CoveredBy f roots i := by
+  unfold enabled parentsOf at yes
+  split at yes
+  · next p _ h => exact .projection h (valid p (by simpa using yes))
+  · next a b rest h =>
+    exact .choices h (fun p hp => valid p (by simpa using List.all_eq_true.mp (Bool.and_eq_true_iff.mp yes).2 p hp))
+  · contradiction
 
-private def validate (slots : Array SlotState) (source : Nat) (seen : Std.HashSet Nat) :
-    List Nat → Bool
-  | [] => seen.contains source
-  | child :: rest =>
-    (slots[child]?).any (ready seen) && validate slots source (seen.insert child) rest
+private def links (es : List (Nat × Nat)) : Users :=
+  es.foldr (fun (a,b) tab => tab.insert a (b :: tab.getD a [])) {}
 
-private theorem validate_sound {seen : Std.HashSet Nat} {path : List Nat}
-    (ok : validate slots source seen path = true)
-    (known : ∀ x, seen.contains x = true → CoveredBy slots roots x) :
-    CoveredBy slots roots source := by
-  induction path generalizing seen with
-  | nil => exact known source ok
-  | cons child rest ih =>
-    obtain ⟨accepted,tail⟩ := Bool.and_eq_true_iff.mp ok
-    apply ih tail
-    intro n h
-    by_cases same : child = n
-    · subst n
-      cases atSlot : slots[child]? with
-      | none => simp [atSlot] at accepted
-      | some state =>
-        cases state with
-        | loan origin =>
-          cases origin with
-          | exact parent field => exact .projection atSlot (known parent (by simpa [atSlot,ready] using accepted))
-          | alternatives first second rest =>
-            apply CoveredBy.choices atSlot
-            intro parent mem
-            have all : (first :: second :: rest).all seen.contains := by simpa [atSlot,ready] using accepted
-            exact known _ (List.all_eq_true.mp all _ mem)
-          | product _ _ => simp [atSlot,ready] at accepted
-        | _ => simp [ready,atSlot] at accepted
-    · exact known n (by simpa [Std.HashSet.contains_insert,same,Ne.symm same] using h)
+private theorem linked (hit : (a,b) ∈ es) : b ∈ (links es).getD a [] := by
+  induction es with
+  | nil => simp at hit
+  | cons hd tl ih =>
+    obtain ⟨x,y⟩ := hd
+    rcases List.mem_cons.mp hit with eq | more
+    · cases eq; simp [links]
+    · by_cases h : x = a <;> simp_all [links,Std.HashMap.getD_insert]
 
-def check (slots : Array SlotState) (roots : List Nat) (source : Nat) : Bool :=
-  let named := Std.HashSet.ofList roots
-  named.contains source || validate slots source named (derivation slots roots source)
+/-- Each newly justified parent wakes its users. Removing the reverse
+    edges means even cycles terminate without an externally chosen bound. -/
+private def walk (frame : Array SlotState) (goal : Nat) (idx : Users) (todo : List Nat) (known : Known) : Bool :=
+  if known.contains goal then true else match todo with
+  | [] => false
+  | i :: rest =>
+    if !known.contains i && enabled frame known i then
+      let pending := idx.getD i [] ++ rest
+      walk frame goal (idx.erase i) pending (known.insert i)
+    else walk frame goal idx rest known
+termination_by (idx.size,todo.length)
+decreasing_by
+  · by_cases hit : first ∈ idx
+    · have nonempty := Std.HashMap.isEmpty_eq_false_iff_exists_mem.mpr ⟨_,hit⟩
+      rw [Std.HashMap.isEmpty_eq_size_eq_zero] at nonempty
+      have pos : idx.size > 0 := Nat.pos_of_ne_zero (by simpa using nonempty)
+      apply Prod.Lex.left
+      simp only [Std.HashMap.size_erase,if_pos hit]
+      omega
+    · rw [Std.HashMap.size_erase,if_neg hit,Std.HashMap.getD_eq_fallback hit,List.nil_append]
+      apply Prod.Lex.right; simp
+  · apply Prod.Lex.right; simp
 
-theorem check_sound (ok : check slots roots source = true) : CoveredBy slots roots source := by
-  have known : ∀ x, (Std.HashSet.ofList roots).contains x = true → CoveredBy slots roots x := by
-    intro x found
-    exact .named (by simpa using found)
-  rcases Bool.or_eq_true_iff.mp ok with named | traced
-  · exact known _ named
-  · exact validate_sound traced known
+private theorem walk_exact (valid : ∀ i ∈ known, CoveredBy frame roots i)
+    (base : ∀ i ∈ roots, i ∈ known)
+    (due : ∀ i, enabled frame known i → i ∈ known ∨ i ∈ todo)
+    (users : ∀ i j, i ∈ parentsOf frame j → i ∈ known ∨ j ∈ idx.getD i []) :
+    walk frame target idx todo known = true ↔ CoveredBy frame roots target := by
+  fun_induction walk frame target idx todo known with
+  | case1 idx todo known hit =>
+    rw [walk.eq_def,if_pos hit]
+    exact ⟨fun _ => valid _ (by simpa using hit),fun _ => rfl⟩
+  | case2 idx known miss =>
+    rw [walk,if_neg miss]
+    have all (i) (ok : CoveredBy frame roots i) : i ∈ known := by
+      induction ok with
+      | named h => exact base _ h
+      | projection edge _ prev =>
+        simpa using due _ (by simpa [enabled,parentsOf,edge] using prev)
+      | choices edge _ prev =>
+        simpa using due _ (by simpa [enabled,parentsOf,edge,List.all_eq_true] using prev)
+    exact ⟨(fun h => by cases h),fun h => False.elim (miss (by simpa using all _ h))⟩
+  | case3 idx known miss i rest accept pending ih =>
+    dsimp [pending] at ih
+    rw [walk,if_neg miss]
+    simp only [accept,if_true]
+    apply ih
+    · intro j h
+      rcases Std.HashSet.mem_insert.mp h with same | h
+      · rw [← eq_of_beq same]; exact enabled_sound valid (Bool.and_eq_true_iff.mp accept).2
+      · exact valid _ h
+    · intro j h; simp [base j h]
+    · intro j ready
+      by_cases old : enabled frame known j = true
+      · rcases due _ old with done | queued
+        · exact .inl (by simp [done])
+        · rcases List.mem_cons.mp queued with rfl | later
+          · exact .inl (by simp)
+          · exact .inr (by simp [later])
+      · have used : i ∈ parentsOf frame j := by
+          apply Decidable.byContradiction
+          intro unrelated
+          apply old
+          obtain ⟨nonempty,marked⟩ := Bool.and_eq_true_iff.mp ready
+          refine Bool.and_eq_true_iff.mpr ⟨nonempty,List.all_eq_true.mpr ?_⟩
+          intro k hk
+          have dk : i ≠ k := by rintro rfl; contradiction
+          simpa [dk] using List.all_eq_true.mp marked _ hk
+        rcases users _ _ used with done | later
+        · simp [Std.HashSet.mem_iff_contains.mp done] at accept
+        · exact .inr (by simp [later])
+    · intro a b edge
+      by_cases same : i = a
+      · exact .inl (by simp [same])
+      · simpa [same,Std.HashMap.getD_erase] using users _ _ edge
+  | case4 idx known miss i rest skip ih =>
+    rw [walk,if_neg miss]
+    simp only [skip,if_false]
+    apply ih valid base ?_ users
+    intro j ready
+    rcases due _ ready with done | queued
+    · exact .inl done
+    · rcases List.mem_cons.mp queued with rfl | later
+      · exact .inl (by simpa [ready] using skip)
+      · exact .inr later
+
+private def indexUsers (frame : Array SlotState) :=
+  links ((List.range frame.size).flatMap fun i => (parentsOf frame i).map (·,i))
+
+private theorem listed (h : i ∈ parentsOf frame j) : j ∈ (indexUsers frame).getD i [] := by
+  have bound : j < frame.size := by
+    by_cases ok : j < frame.size
+    · exact ok
+    · simp [parentsOf,Array.getElem?_eq_none (Nat.le_of_not_gt ok)] at h
+  exact linked (List.mem_flatMap.mpr ⟨_,List.mem_range.mpr bound,List.mem_map_of_mem h⟩)
+
+def check (frame : Array SlotState) (roots : List Nat) (source : Nat) := Id.run do
+  if roots.contains source then return true
+  let known := Std.HashSet.ofList roots
+  if enabled frame known source then return true
+  let users := indexUsers frame
+  return walk frame source users (roots.flatMap fun i => users.getD i []) known
+
+theorem check_iff : check frame roots source = true ↔ CoveredBy frame roots source := by
+  let known := Std.HashSet.ofList roots
+  have base : ∀ i, i ∈ known ↔ i ∈ roots := by
+    simp [known,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList]
+  have valid : ∀ i ∈ known, CoveredBy frame roots i := fun i h => .named ((base i).mp h)
+  unfold check
+  dsimp
+  split
+  · next hit => exact ⟨fun _ => .named (by simpa using hit),fun _ => rfl⟩
+  split
+  · next hit => exact ⟨fun _ => enabled_sound valid hit,fun _ => rfl⟩
+  apply walk_exact valid (fun i => (base i).mpr) _ (fun _ _ h => .inr (listed h))
+  intro i ready
+  obtain ⟨nonempty,all⟩ := Bool.and_eq_true_iff.mp ready
+  cases ps : parentsOf frame i with
+  | nil => simp [ps] at nonempty
+  | cons p rest =>
+    have mem : p ∈ parentsOf frame i := by simp [ps]
+    have seen := Std.HashSet.mem_iff_contains.mpr (List.all_eq_true.mp all p mem)
+    exact .inr (List.mem_flatMap.mpr ⟨p,(base _).mp seen,listed mem⟩)
+
+theorem check_sound (ok : check slots roots source = true) : CoveredBy slots roots source :=
+  check_iff.mp ok
+
+instance : Decidable (CoveredBy frame roots source) :=
+  decidable_of_iff _ check_iff
 
 def accepts := check
 
