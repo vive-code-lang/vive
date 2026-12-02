@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
+import Vive.Core.KeyLower
 import Vive.Core.Typing
 
 open Vive.Core
@@ -171,3 +172,21 @@ private def recursivePermissions : Except String Bool := do
     !(Typing.certify altered "retire").isOk
 
 #guard recursivePermissions.toOption == some true
+
+/-- Lowering signed comparison introduces a worker that extracts the
+    operand bits into words. It must keep the signed source width. -/
+private def keyBits : Bool := Id.run do
+  let source := "proc rank in a:i32 b:i32 out?:word ok = out err =\n  value.cmp out a b\n  return ok\nend"
+  let .ok p := Vive.Compiler.fromSource source | return false
+  unless (Typing.certify p "rank").isOk do return false
+  let .ok (selected,_) := p.prepareRoots "rank" | return false
+  let .ok cert := Typing.certify selected "rank" | return false
+  for q in selected.procs do
+    for ins in q.code do
+      if let .step (.scalar out (.integer op a b)) .. := ins then
+        if op.fn == .bits then
+          let changed : Op := .scalar out (.integer {op with src := IntDomain.word.rep} a b)
+          return !decide (Typing.HasOperands (Typing.env selected q.decl cert.val.plan) changed)
+  return false
+
+#guard keyBits

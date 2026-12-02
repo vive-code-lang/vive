@@ -80,26 +80,29 @@ def Env.project (g : Env) (i : Nat) (path : PlacePath) : Option Ty := do
     guard (r.cases.isEmpty && r.canReadFieldFrom (some g.caller.origin) f.name)
     return f.ty
 
-private def intType (g : Env) (i : IntOp) (a b : Arg) :=
-  if i.fn.compares || i.fn == .cast || i.fn == .bits then
+private def intSource (g : Env) (dst : Ty) (op : IntFn) (a b : Arg) : Option Ty :=
+  if op.compares || op == .cast || op == .bits then
     match a,b with
-    | .reg x,_ | _,.reg x => (g.ty x).intDomain?
+    | .reg x,_ | _,.reg x => some (g.ty x)
     | _,_ => none
-  else some i.dst
+  else some dst
 
-private def intArg (g : Env) (src : IntDomain) (assign : Bool) : Arg → Prop
-  | .reg i => i < g.slots.size ∧ (g.ty i).intDomain? = some src
+private def intArg (g : Env) (ty : Ty) (src : IntDomain) (assign : Bool) : Arg → Prop
+  | .reg i => i < g.slots.size ∧ g.ty i = ty
   | .lit n => intWord (src.rep.decode n) = n ∧ (assign = true → src.contains (src.rep.decode n))
 
-private instance : Decidable (intArg g src assign a) := by cases a <;> unfold intArg <;> infer_instance
+private instance : Decidable (intArg g ty src assign a) := by cases a <;> unfold intArg <;> infer_instance
 
 def Scalar (g : Env) (dst : Ty) : ScalarInstr → Prop
+  -- An integer domain need not identify a distinct slot type. Raw
+  -- words and u64 have the same domain, but register operands still
+  -- agree on their declared type. Comparisons produce Boolean bits.
   | .integer i a b =>
-    dst = (if i.fn.compares then .boolean else Ty.ofIntDomain i.dst) ∧
+    (if i.fn.compares then dst = .boolean ∧ i.dst = .word else dst.intDomain? = some i.dst) ∧
     (i.fn.checked ∨ i.fn == .set ∨ i.dst.unrestricted) ∧
-    Found (intType g i a b) fun src =>
-      src.rep = i.src ∧ intArg g src (i.fn == .set) a ∧
-      ((i.fn.unary ∧ b = .lit 0) ∨ (!i.fn.unary ∧ intArg g src false b))
+    Found (intSource g dst i.fn a b) fun ty => Found ty.intDomain? fun src =>
+      src.rep = i.src ∧ intArg g ty src (i.fn == .set) a ∧
+      ((i.fn.unary ∧ b = .lit 0) ∨ (!i.fn.unary ∧ intArg g ty src false b))
   | .copy a => dst = g.ty a
   | .project a path => g.project a path = some dst
   | .boolSet _ => dst = .boolean
