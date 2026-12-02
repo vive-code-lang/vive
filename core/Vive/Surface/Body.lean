@@ -2,6 +2,7 @@
 import Vive.Source.Targets
 import Vive.Surface.Concurrency.Dispatch
 import Vive.Surface.Lowering.Numeric
+import Vive.Surface.Lowering.Observe
 import Vive.Surface.Export.Span
 import Vive.Surface.Ownership.Lower
 import Vive.Surface.Provider.Emit
@@ -37,6 +38,7 @@ private def arithmetic (t : Token) (left right : Value) : Emit Value := do
     let r ← slot
     let (op,a,b) := cmp.operands x y
     let inv := cmp.reversed
+    if (← get).observed.isSome then Observe.predicate t.text x y (.select r 1 0)
     emit s ["select."++op,r,a,b,if inv then "0" else "1",if inv then "1" else "0"]
     return {operand := r, kind := .boolean, upper := 1}
   discard <| typed s left .word; discard <| typed s right .word
@@ -98,7 +100,7 @@ private def loweredArithmetic (op : Token) (leftTy : Option Ty) (a b : Value) : 
       if c.op matches .eq then return ← arithmetic op a b
       return ← arithmetic op {operand := ← biased op.toSite a.operand} {operand := ← biased op.toSite b.operand}
     return ← signedArithmetic op a.operand b.operand
-  arithmetic op a b
+  Observe.operator op a b (arithmetic op a b)
 
 private def constrain (s : Site) (ty : Option Ty) (v : Value) : Emit Value := do
   if let some t := ty then guardResult s t v else pure v
@@ -208,11 +210,11 @@ mutual
       if (op.text == "<<" || op.text == ">>") && !signed (ty.bind c.types.domain) then
         if let .binary mask base (.literal _ 63) := b then
           if mask.text == "&" then
-            let count ← typed mask.toSite (← value base) .word
+            let count ← typed mask.toSite (← Observe.hold left (value base)) .word
             let reduced := if let some n := count.literal then constant (n % 64) else {count with upper := min 63 count.upper}
             return ← constrain op.toSite ty (← arithmetic op left reduced)
       let operandTy ← if (comparison? op.text).isSome then typeOf? a else pure ty
-      let raw ← loweredArithmetic op operandTy left (← value b)
+      let raw ← loweredArithmetic op operandTy left (← Observe.hold left (value b))
       constrain op.toSite ty raw
     | .call n args =>
       let target := info.bind (·.call)
@@ -272,7 +274,7 @@ mutual
               problem arg.site "S_VIEW" "argument requires the declared view capability"
             if let .window _ site first stop := arg then
               let low ← typed first.site (← value first) .word
-              let high ← typed stop.site (← value stop) .word
+              let high ← typed stop.site (← Observe.hold low (value stop)) .word
               let extent ← slot; let count ← slot
               emit site ["le",low.operand,high.operand,"else",← refusal]
               emit site [if k == .words then "span.len" else "bytes.len",extent,v.name]
@@ -299,27 +301,31 @@ mutual
       problem e.site "S_TYPE" "a view projection requires an explicit result domain"
     | .propagate .. | .awaitTask .. | .spawn .. => problem e.site "S_CONTROL" "expression requires its enclosing outcome or task scope"
 
-  private partial def condition (e : Expr) (yes no : String) : Emit (Bounds × Bounds) := do
+  private partial def condition (e : Expr) (yes no : String)
+      (parent : Option (Frame.BooleanContext String) := none) : Emit (Bounds × Bounds) := do
+    let route := if (← get).observed.isSome then some (parent.getD (.result yes no)) else none
     let before := (← get).bounds
     match e with
-    | .unary op arg => if op.text == "!" then return (← condition arg no yes).swap
+    | .unary op arg => if op.text == "!" then return (← condition arg no yes (route.map .negate)).swap
     | .binary op a b =>
       if op.text == "&&" || op.text == "||" then
         let next ← fresh
         let both := op.text == "&&"
-        let (ay,an) ← condition a (if both then next else yes) (if both then no else next)
+        let first := route.map (fun r => if both then .both next r else .either next r)
+        let (ay,an) ← condition a (if both then next else yes) (if both then no else next) first
         mark op.toSite next
         modify fun b => {b with bounds := if both then ay else an}
-        let (byes,bno) ← condition b yes no
+        let (byes,bno) ← condition b yes no route
         modify fun b => {b with bounds := before}
         return if both then (byes,before) else (before,bno)
       if let some cmp := comparison? op.text then
         let lhsType ← typeOf? a
         if lhsType == some .text then
           let predicate ← value e
+          Observe.test route "==" predicate.operand "1"
           emit op.toSite ["eq",predicate.operand,"1","->",yes,no]
           return (before,before)
-        let x ← value a; let y ← value b
+        let x ← value a; let y ← Observe.hold x (value b)
         unless x.kind == y.kind && (x.kind == .word || (x.kind == .boolean && ["==","!="].contains op.text)) do
           problem op.toSite "S_TYPE" "comparison requires compatible scalar operands"
         let signedCompare := signed (lhsType.bind (← read).types.domain) && !(cmp.op matches .eq)
@@ -327,6 +333,7 @@ mutual
         let ry ← if signedCompare then biased op.toSite y.operand else pure y.operand
         let (test,l,r) := cmp.operands lx ry
         let inv := cmp.reversed
+        Observe.test route op.text lx ry
         emit op.toSite [test,l,r,"->",if inv then no else yes,if inv then yes else no]
         if signedCompare then return (before,before)
         let assigned := (← read).assigned
@@ -346,6 +353,7 @@ mutual
         return (edge true,edge false)
     | _ => pure ()
     let x ← typed e.site (← value e) .boolean
+    Observe.test route "==" x.operand "1"
     emit e.site ["eq",x.operand,"1","->",yes,no]
     return (before,before)
 end
@@ -388,7 +396,8 @@ private partial def statements (xs : Array Stmt) : Emit Bool := do
     | .store t idx rhs =>
       let root ← findVar t
       unless root.kind == .mutableBytes do problem t.toSite "S_VIEW" "byte store requires an edit root"
-      let i ← typed idx.site (← value idx) .word; let v ← typed rhs.site (← value rhs) .word
+      let i ← typed idx.site (← value idx) .word
+      let v ← typed rhs.site (← Observe.hold i (value rhs)) .word
       if let some n := v.literal then
         if n > 255 then problem rhs.site "S_CONSTANT" "byte literal must be within 0..255"
       emit t.toSite ["bytes.store",root.name,i.operand,v.operand,"else",← refusal]
@@ -437,7 +446,9 @@ private partial def statements (xs : Array Stmt) : Emit Bool := do
       let bound ← slot; assignTo s bound v
       let i ← slot; emit s ["set",i,"0"]
       let test ← fresh; let execute ← fresh; let step ← fresh; let stop ← fresh
-      mark s test; emit s ["lt",i,bound,"->",execute,stop]; mark s execute
+      mark s test
+      if (← get).observed.isSome then Observe.predicate "<" i bound (.condition (.result execute stop))
+      emit s ["lt",i,bound,"->",execute,stop]; mark s execute
       let before := (← get).bounds.afterWrite
       modify fun b => {b with bounds := before}
       let _ ← withReader (fun c => {c with loops := some (stop,step)}) <| withScope do
@@ -457,13 +468,14 @@ structure CompiledBody where
   lines : Array Source.Line
   helpers : Array Source.Declaration
   entryChecks : Std.Range
+  observed : Option Frame.Observed := none
 
 /-- A module declaration, or a package implementation of a shared declaration, supplies
     a typed body and its physical frame. Calls, refusals and publication use this layout. -/
 def compileBody (path : String) (types : TypeEnv) (fn : CheckedFunction) (layout : ProcedureLayout)
     (links : Std.HashMap String ProcedureLayout) (providers : Std.HashMap String Provider.CallPlan := {})
     (procedureNames : Option (Std.HashSet String) := none)
-    (ownerOperands : SiteMap (Array (Option Ownership.OperandTemp)) := {}) :
+    (ownerOperands : SiteMap (Array (Option Ownership.OperandTemp)) := {}) (observe := false) :
     Except String CompiledBody := do
   let start := fn.decl.name.toSite
   let body ← match fn.decl.value with
@@ -503,9 +515,9 @@ def compileBody (path : String) (types : TypeEnv) (fn : CheckedFunction) (layout
     hasOwners := !types.resources.isEmpty || !types.ownerTypes.isEmpty || !types.privateCarriers.isEmpty
     hasHosts := fn.params.any fun (_,t) => t matches .host _ | .hostSlice _
   }
-  let (entryChecks,b) ← Pass.finish (compile.run c) {}
+  let (entryChecks,b) ← Pass.finish (compile.run c) {observed := if observe then some {} else none}
   let locals := if b.locals.isEmpty then #[] else #[{number := start.line,column := start.column,file := some path,content := "locals"::b.locals.toList : Line}]
-  return ⟨locals ++ fallthrough b.lines,b.helpers,entryChecks⟩
+  return ⟨locals ++ fallthrough b.lines,b.helpers,entryChecks,b.observed⟩
 
 def compileProcedure (path : String) (types : TypeEnv) (fn : CheckedFunction) (layout : ProcedureLayout)
     (links : Std.HashMap String ProcedureLayout) (providers : Std.HashMap String Provider.CallPlan := {})

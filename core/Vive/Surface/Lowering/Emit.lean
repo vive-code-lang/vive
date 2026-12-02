@@ -2,6 +2,7 @@
 import Vive.Source.Call
 import Vive.Source.Syntax
 import Vive.Surface.Types
+import Vive.Surface.Frame.Observations
 import Vive.Surface.Layout
 import Vive.Surface.Provider.Model
 import Vive.Surface.Bounds
@@ -109,6 +110,7 @@ structure Cleanup where
   deriving Inhabited, BEq
 
 structure Build extends Cleanup where
+  observed : Option Frame.Observed := none
   vars : Std.HashMap String Binding := {}
   scope : Std.HashSet String := {}
   mutableHomes : Std.HashSet String := {}

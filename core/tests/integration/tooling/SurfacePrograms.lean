@@ -1,0 +1,89 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence
+
+open Vive Core Compiler.Correspondence
+
+private def unit (source : String) : IO (Source.Files × Checked) := do
+  let file := (← IO.currentDir) / "source.vive"
+  let files ← Source.load file [(file.toString,source)]
+  return (files,← IO.ofExcept (Compiler.fromFiles files))
+
+private def source := "module mixed;
+pub domain Word = 0..18446744073709551615;
+pub domain Width = 0..255;
+upper[T](a:T,b:T)->T { if a<b { return b; } return a; }
+pub compute(x:Word,limit:Word)->Word {
+  bound := upper(x,limit);
+  saved := x;
+  while x < bound { x = plus(x); }
+  if x == 0 { return; }
+  if x == limit && !(saved == 1) { answer := x + plus(x); return answer; }
+  return saved;
+}
+pub tiny(x:Width,y:Width) -> Width { return upper(x,y); }
+fn plus(x:word) -> y:word = x +% 1;
+pub fn root(x:word,y:word) -> answer:word { invoke compute(x,y,answer)?; }
+"
+
+private def mixed : IO Unit := do
+  let (files,p) ← unit source
+  let (g,named) ← IO.ofExcept (p.prepareRoots "root")
+  let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g named "root")
+  let cert ← IO.ofExcept (Whole.certify (fileCatalog files p) v)
+  let .ok (some (.value c)) := fileCatalog files p "compute" | throw (IO.userError "missing compute")
+  let q ← IO.ofExcept (g.procedure "compute")
+  let e ← IO.ofExcept (Values.translate c v.context g q)
+  if e.checked.script.calculations.isEmpty || e.checked.script.reads.isEmpty ||
+      e.checked.script.predicates.length != 4 then throw (IO.userError "missing source operations")
+  IO.println s!"mixed workers {(cert.members.map (·.proc.decl.name))}"
+  for (original,changed) in [("if a<b","if a>b"),("return saved","return x"),
+      ("return;","return 0;"),("x +% 1","x + 1")] do
+    let (edited,_) ← unit (source.replace original changed)
+    if (Whole.certify (fileCatalog edited p) v).isOk then
+      throw (IO.userError s!"wrong behavior after replacing '{original}' with '{changed}'")
+
+
+private def window := "module window;
+pub domain Word = 0..18446744073709551615;
+first(view b:Bytes)->Word { return Word(b[0]); }
+pub subview(view b:Bytes,i:Word,j:Word)->Word { return first(b[i..j]); }
+get(view words:Words)->Word { return Word(words[0]); }
+pub cut(view words:Words,i:Word,j:Word)->Word { return get(words[i..j]); }"
+
+private def windows : IO Unit := do
+  let (files,p) ← unit window
+  for entry in ["subview","cut"] do
+    let (g,named) ← IO.ofExcept (p.prepareRoots entry)
+    let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g named entry)
+    discard <| IO.ofExcept (Whole.certify (fileCatalog files p) v)
+    let (wrong,_) ← unit (window.replace "[i..j]" "[j..i]")
+    if (Whole.certify (fileCatalog wrong p) v).isOk then throw (IO.userError "swapped window bounds")
+
+private def packageValue := "module value;
+pub domain A = 0..15;
+pub domain B = 0..15;
+choose[T](x:T,y:T)->T { if x<y { return x; } return y; }
+pub a(x:A,y:A)->A { return choose(x,y); }
+pub b(x:B,y:B)->B { return choose(x,y); }"
+
+private def packages : IO Unit := do
+  let dir ← IO.currentDir
+  let module : Surface.Package.ModuleSpec := {name := "value",surface := some ["source.vive"]}
+  let request : Compiler.Package.SourceRequest := {
+    identity := "value@1",directory := dir.toString,sources := [],logicalModules := some [module]}
+  let files := Std.HashMap.ofList [((dir / "source.vive").toString,packageValue)]
+  let a ← Compiler.Package.admitSources request [] [] (some files)
+  let units := [a.product.image]
+  let p ← IO.ofExcept (Compiler.Package.link units)
+  for q in p.procs do
+    let entry := q.decl.name
+    let (g,named) ← IO.ofExcept (p.prepareRoots entry)
+    let v ← IO.ofExcept (Selection.validate (Selection.packages units) p g named entry)
+    let cert ← IO.ofExcept (Whole.certify (packageCatalog [a] p units) v)
+    unless cert.members.all (·.authored.isSome) do throw (IO.userError "lost a closed source instance")
+
+def main : IO Unit := do
+  mixed
+  windows
+  packages
+  IO.println "Mixed control, byte and word windows, and numeric package instances passed."

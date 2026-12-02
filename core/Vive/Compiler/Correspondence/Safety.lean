@@ -122,26 +122,43 @@ namespace Whole
 open Reference.Interleaving
 variable {v : Selection.Validation src linked graph named root}
 
+def Translated (ctx : Selection.Context) (p : Checked) (q source : CheckedProc) (named : Selection.Names) :
+    Authored → Prop
+  | .framed s => ∃ body : Frame.Translation {s with inst := []} ctx p q, body.proc = source
+  | .value s => ∃ body : Values.Translation (s.concrete named) ctx p q, body.checked.proc = source
+
+theorem Certificate.authored (all_ : Certificate catalog v)
+    (readFrom : catalog root = .ok (some s)) (entry : graph.findProc? root = some q) :
+    ∃ proc, all_.meaning.findProc? root = some proc ∧ Translated v.context graph q proc named s := by
+  cases s with
+  | framed s =>
+    obtain ⟨_,here,body,first⟩ := all_.framed all_.forward.rootMem v.instance_ readFrom
+    cases Option.some.inj (here.symm.trans entry)
+    exact ⟨_,first,body,rfl⟩
+  | value s =>
+    obtain ⟨_,here,body,first⟩ := all_.value all_.forward.rootMem v.instance_ readFrom
+    cases Option.some.inj (here.symm.trans entry)
+    exact ⟨_,first,body,rfl⟩
+
 /-- The suspended caller and every active or retired worker have ordered
     histories under their individual source translations. This is a
     per-activation observation, with no assumed serial order of writes. -/
 theorem Certificate.scheduled (all_ : Certificate catalog v)
     {c : Hosted.Certificate input graph root} {w : Scheduler.World}
-    (source : catalog root = .ok (some (.framed s)))
+    (source : catalog root = .ok (some s))
     (inputs : Composition.Inputs graph.records c.proc.decl args)
     (answers : Hosted.Respondent graph c.frame.names driver)
     (accounts : Hosted.Accounted driver graph bank)
     (funds : Asset.capacity.frame args + bank host .capacity ≤ w.memory.held)
     (ran : Hosted.run driver graph cfg policy (Execution.start c.proc args banks)
       (w,host) ticks admit = .ok (task,m,next)) :
-    ∃ body : Frame.Translation {s with inst := []} v.context graph c.proc,
-      all_.meaning.findProc? root = some body.proc ∧ Frame.Ordered graph policy c.proc args task ∧
+    (∃ proc, all_.meaning.findProc? root = some proc ∧ Translated v.context graph c.proc proc named s) ∧
+      Frame.Ordered graph policy c.proc args task ∧
       Hosted.Inventory input graph c.proc args task ∧
       Balance (fun a => a.frame args + bank host a) w.memory (Hosted.total bank task next) m.memory := by
-  obtain ⟨_,actual,body,first⟩ := all_.framed all_.forward.rootMem v.instance_ source
-  cases Option.some.inj (actual.symm.trans c.resolved)
   have frames := (Hosted.prefixes inputs answers ran).1
-  exact ⟨body,first,Frame.ordered frames,frames.inventory,Hosted.balanced inputs answers accounts funds ran⟩
+  exact ⟨all_.authored source c.resolved,Frame.ordered frames,frames.inventory,
+    Hosted.balanced inputs answers accounts funds ran⟩
 
 end Whole
 end Vive.Compiler.Correspondence

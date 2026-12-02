@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Expression
+import Vive.Compiler.Correspondence.Values
 import Vive.Compiler.Correspondence.Control
 import Vive.Compiler.Package.Load
 
@@ -70,34 +70,47 @@ private def direct (environment : Source.FrameInterface) (p : Checked) (file pro
                           declaration := h.declaration,environment,defaults})
   return none
 
-private abbrev ValueSources := Std.HashMap String Expression.Source
+private abbrev ValueTable := Std.HashMap String Expression.Source
+private abbrev ValueSources := String → Option Expression.Source
 
-private def valueSources (m : Surface.CheckedModule)
-    (symbol : String → Option String) : ValueSources := Id.run do
-  let mut names := {}
-  for (n,_) in m.types.signatures do
-    if let some key := symbol n then names := names.insert n key
+/-- Derive generated span and task adapters from their owning source, only
+    when a queried worker is absent from the authored declaration table. -/
+private def adapters (values : ValueTable) : ValueTable := Id.run do
   let mut result := {}
-  let templates := m.instances
-  for f in m.functions do
-    if let some key := names[f.decl.name.text]? then
-      result := result.insert key {types := m.types,fn := f,names,templates}
+  for (_,c) in values do
+    let .ok (_,body) := Values.lower c | continue
+    for (d,index) in body.helpers.zipIdx do
+      let some key := d.procedure.bind (fun p => c.resolve p.name) | continue
+      result := result.insert key {c with adapter? := some index}
   return result
 
-private def moduleSources (files : Source.Files) (p : Checked) (file : String)
-    (unit : Surface.Frontend.LinkedModule) : Result ValueSources := do
+/-- Reuse the source layout planner's exact worker symbols. Several closed
+    instances may have the same authored name and source location. -/
+private def valueSources (front : Surface.Pipeline) (layouts : Std.HashMap String Surface.ProcedureLayout)
+    (resolve : String → Option String) : ValueSources := Id.run do
+  let m := front.checked
+  let mut names := {}
+  for (n,plan) in layouts do
+    if let some key := resolve plan.name then names := names.insert n key
+  let templates := m.instances
+  let mut result : ValueTable := {}
+  for f in m.functions do
+    unless f.decl.value matches .function {body := .statements _,..} do continue
+    let n := f.decl.name.text
+    if let some key := names[n]? then
+      result := result.insert key {
+        types := m.types,fn := f,names,templates,layouts,resolve
+        providers := front.providers,operands := front.operandTemps n}
+  let extra := Thunk.mk fun _ => adapters result
+  return fun n => result[n]?.orElse fun _ => extra.get[n]?
+
+private def moduleSources (files : Source.Files) (p : Checked) (file : String) : Result ValueSources := do
   let some snapshot := files.surfaceCaptures[file]? | missing
   let docs := files.lexicalTexts.insertMany files.texts
   let f ← Surface.Frontend.admit (← Surface.ModuleGraph.restore snapshot docs)
   let scope := files.names.getD file {}
-  let generated := unit.authoredNames.toList
-  let symbol := fun n => do
-    let origin ← f.linked.origins[n]?
-    let physical ← if origin.moduleName == f.graph.root then some n else do
-      let [match_] := generated.filter (·.2 == (origin.path,origin.name)) | none
-      some match_.1
-    lexical p file scope.symbol physical
-  return valueSources f.checked symbol
+  let (layouts,_) ← f.physical
+  return valueSources f.toPipeline layouts (lexical p file scope.symbol)
 
 private def mixedSources (files : Source.Files) (p : Checked) (file : String) : Result ValueSources := do
   let (_,_,front) ← match files.surfaceCaptures[file]? with
@@ -107,12 +120,9 @@ private def mixedSources (files : Source.Files) (p : Checked) (file : String) : 
       Source.frameWithValues file text (some file)
   let some front := front | missing
   let scope := files.names.getD file {}
-  let symbol := fun n => do
-    let origin ← front.linked.origins[n]?
-    let key := if origin.moduleName == front.graph.root then n
-      else Source.FileNames.modulePrefix origin.moduleName ++ origin.name
-    lexical p file scope.symbol key
-  return valueSources front.checked symbol
+  let (_,targets) := Source.valueCalls front.graph
+  let (layouts,_) ← front.physical targets
+  return valueSources front.toPipeline layouts (lexical p file scope.symbol)
 
 private def environment (shared own : Source.FrameInterface) : Source.FrameInterface :=
   {shared with calls := shared.calls.withLocals own.calls
@@ -121,7 +131,7 @@ private def environment (shared own : Source.FrameInterface) : Source.FrameInter
 
 /-- Restore captured lexical source once per queried module. -/
 def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
-  let values := files.surfaceModules.map fun file unit => Thunk.mk fun _ => moduleSources files p file unit
+  let values := files.surfaceModules.map fun file _ => Thunk.mk fun _ => moduleSources files p file
   let mixed := files.frames.map fun file _ => Thunk.mk fun _ => mixedSources files p file
   fun n => do
     let proc ← p.procedure n
@@ -129,14 +139,14 @@ def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
     let scope := files.names.getD origin {}
     let resolve := lexical p origin scope.symbol
     if let some module := values[origin]? then
-      let some c := (← module.get)[n]? | missing
+      let some c := (← module.get) n | missing
       return some (.value c)
     let imports := files.frameImports.getD origin {}
     if let some unit := files.frames[origin]? then
       let env := environment imports (← Source.FrameInterface.ofModule unit.unit)
       if let .ok source := frameSource env unit n scope.types resolve then return some source
       let some module := mixed[origin]? | missing
-      let some c := (← module.get)[n]? | missing
+      let some c := (← module.get) n | missing
       return some (.value c)
     if let some prepared := files.preparedFrames[origin]? then
       let some src := files.texts.lookup origin | missing
@@ -166,8 +176,9 @@ private def packageSource (v : Source.FrameInterface × Std.HashMap String Sourc
     return ← direct env p q.decl.origin n captured
   let some index := a.sources.index? | return none
   let resolve := lexical p q.decl.origin id
-  let values := valueSources {types := index.types,functions := index.functions} resolve
-  if let some c := values[n]? then return some (.value c)
+  let checked : Surface.CheckedModule := {types := index.types,functions := index.functions}
+  let values := valueSources ⟨#[],checked,index.providers,index.ownership⟩ index.layouts resolve
+  if let some c := values n then return some (.value c)
   for file in index.units do
     let some unit := file.framed | continue
     let some info := a.sources.infos.find? (·.disk == file.disk) | continue

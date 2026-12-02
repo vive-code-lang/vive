@@ -47,6 +47,17 @@ private def control (transitive : Bool) :=
      "The same external provider relation on both executions. A provider may record its trace in its state",
      "Local field transfers, loan cleanup and jumps may intervene. Fuel and fault locations can differ"]
 
+private def values (transitive : Bool) :=
+  proved [if transitive then "Whole.Certificate.run" else "Values.Certificate.run",
+      "Frame.Order.Valid.prefix","Frame.Order.Valid.returned","Frame.Schedule.action","Frame.Schedule.call",
+      "Frame.Expansion.operands","Frame.Predicate.Valid.branch","Frame.Expansion.word","Frame.Homes.same_call"]
+    ["Each finite history follows the typed value commands, including local updates, calls and refusal exits",
+     "Recorded comparisons select the lexical branch or Boolean result. Recorded operands survive intervening updates",
+     "Each recorded word operation and its guards agree with their arithmetic rule",
+     "Each completed execution corresponds in both directions, with the same returned slots or fault, memory and provider state"]
+    ["Resolved brace syntax, checked annotations and ABI layouts. Lexical expansion includes signed bias, constant folding and omission of redundant guards",
+     "The same provider relation on both executions. Fuel and fault locations may differ"]
+
 private def ownership (graph : Checked) (root : String) (checks : ProofReport.EntryChecks graph root)
     (framed : Bool) : Value :=
   let claims := ["Both ordinary exits meet the authored frame occupancy"] ++ if framed then
@@ -66,12 +77,12 @@ private def ownership (graph : Checked) (root : String) (checks : ProofReport.En
 
 /-- Transport the whole translation certificate through the available
     concrete execution semantics. A provider's behavior remains a premise. -/
-private def sourceSafety (checks : ProofReport.EntryChecks graph root) (framed : Bool) : Option Value :=
+private def sourceSafety (checks : ProofReport.EntryChecks graph root) : Option Value :=
   let direct := ["Vive.Compiler.Correspondence.Whole.Certificate.safe"]
   let assumptions := ["The sourceProgram assumptions and initially typed, funded resources"]
   let claims := ["Ordinary source returns meet the checked exit. Both returns and faults conserve resources"]
   if checks.frame.isOk then some (ProofReport.proved direct claims assumptions)
-  else if framed && checks.tree.any (·.isOk) then
+  else if checks.tree.any (·.isOk) then
     some (ProofReport.conditional
       ["Vive.Compiler.Correspondence.Whole.Certificate.scheduled","Vive.Compiler.Correspondence.Frame.Ordered.returned",
        "Vive.Compiler.Correspondence.Frame.Contract.returned"]
@@ -85,7 +96,7 @@ private def sourceSafety (checks : ProofReport.EntryChecks graph root) (framed :
 private def sourceClaims (transitive : Bool) (source : Result Authored) (input graph : Checked)
     (named : Selection.Names) (q : CheckedProc) (checks : ProofReport.EntryChecks graph q.decl.name) :
     List (String × Value) := Id.run do
-  let safe := if transitive then sourceSafety checks (source matches .ok (.framed _)) else none
+  let safe := if transitive && source.isOk then sourceSafety checks else none
   let pair := fun e o => [("sourceEvaluation",e),("sourceOwnership",o)] ++ safe.toList.map ("sourceSafety", ·)
   let fail := unsupported q.decl
   let bad := fun e => pair (fail e) (fail e)
@@ -102,10 +113,15 @@ private def sourceClaims (transitive : Bool) (source : Result Authored) (input g
          "Signatures, local scopes, both arms and ordered call arguments agree with their recorded types and numeric instances"]
         ["Parsed and resolved expressions, nominal domains and template origins",
          "This claim concerns types. Ownership permissions, runtime values and evaluation are checked separately"]
-    let rows := match Expression.certify (c.concrete named) q with
-      | .error e => bad e
+    let c := c.concrete named
+    let expanded := fun all => pair (values all) (ownership graph q.decl.name checks true)
+    let rows := match Expression.certify c q with
       | .ok cert => pair (expressions cert) (ownership graph q.decl.name checks false)
-    return ("sourceTyping",typed) :: rows
+      | .error _ =>
+        if transitive then expanded true else match Values.certify c input graph named q with
+          | .ok _ => expanded false
+          | .error e => bad e
+    return if c.adapter?.isSome then rows else ("sourceTyping",typed) :: rows
   | .ok (.framed s) =>
     if let .error e := Frame.contract s q then return ("sourceContract",fail e) :: bad e
     let sig := match checks.types with
@@ -152,18 +168,20 @@ private def whole {v : Selection.Validation src linked graph named root}
   for m in cert.members do
     match m.authored with
     | some (.framed _) => framed := framed + 1
-    | some (.value _) => values := values + 1
+    | some (.value e) =>
+      if e.adapter?.isSome then generated := generated + 1 else values := values + 1
     | none =>
       if m.actual.decl.nativeLeaf.isSome then foreign := foreign.push m.actual.decl.sourceName
       else if (Selection.instanceOf named m.proc.decl.name).isNone then generated := generated + 1
       else core := core.push m.actual.decl.sourceName
-  let claims := proved ["Whole.Certificate.run","Whole.Certificate.member","Whole.Certificate.framed",
+  let claims := proved ["Whole.Certificate.run","Whole.Certificate.member","Whole.Certificate.framed","Whole.Certificate.value",
       "Frame.Order.Valid.prefix","Frame.Schedule.action","Frame.Schedule.call","Frame.Expansion.word",
-      "Frame.Expansion.operands","Frame.Predicate.Valid.branch","Expression.Certificate.run"]
-    ["All retained framed bodies, including recursive and generic instances, are interpreted together",
-     "Each remaining worker has a checked expression derivation, an admitted Core definition, a generated key recipe or a declared provider",
+      "Frame.Expansion.operands","Frame.Predicate.Valid.branch","Frame.Homes.same_call"]
+    ["All retained framed and brace bodies, including recursive and generic instances, are interpreted together",
+     "Each remaining worker has an admitted Core definition, a generated adapter or key recipe, or a declared provider",
      "The source and target programs have the same finite outcomes, memory and provider state in both directions"]
-    ["Lexical expansion and operand typing in each defining scope, declared input frames and selected Core originals",
+    ["Lexical expansion and operand typing in each defining scope, including brace operators, constants, guards and ABI layouts",
+     "Declared input frames and selected Core originals",
      "Reference semantics with the same provider oracle. Fuel and fault locations may differ"]
   let .object fields := claims | return claims
   return object (fields ++ [("workers",object [

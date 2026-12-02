@@ -73,9 +73,9 @@ structure LinkedModule where
   unit : Source.Module
   authoredNames : AuthoredNames
 
-def lowerLinked (p : Frontend) (targets : Std.HashMap String String := {}) : Except String LinkedModule := do
+def physical (p : Frontend) (targets : Std.HashMap String String := {}) :
+    Except String (Std.HashMap String ProcedureLayout × AuthoredNames) := do
   let graph := p.graph
-  let entry := graph.modules[0]!
   let linked := p.linked
   let mut used : Std.HashSet String := {}
   for (name,origin) in linked.origins do
@@ -100,6 +100,12 @@ def lowerLinked (p : Frontend) (targets : Std.HashMap String String := {}) : Exc
     if !localMember || symbol != origin.name then
       authoredNames := authoredNames.insert symbol (origin.path, origin.name)
     layouts := layouts.insert name (defaultLayout p.checked.types f symbol (!(localMember && origin.public)))
+  return (layouts,authoredNames)
+
+def lowerLinked (p : Frontend) (targets : Std.HashMap String String := {}) : Except String LinkedModule := do
+  let (layouts,authoredNames) ← p.physical targets
+  let graph := p.graph
+  let entry := graph.modules[0]!
   let functions := p.checked.functions.filter fun f => !targets.contains f.decl.name.text
   let program := {p.toPipeline with checked := {p.checked with functions}}
   let groups ← program.lowerUnits layouts

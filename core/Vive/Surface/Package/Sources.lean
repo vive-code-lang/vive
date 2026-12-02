@@ -133,6 +133,9 @@ structure SourceIndex where
   units : Array InputFile
   functions : Array CheckedFunction
   types : TypeEnv
+  layouts : Std.HashMap String ProcedureLayout := {}
+  providers : Provider.Plans := {}
+  ownership : Array Ownership.Plan := #[]
   deriving Inhabited
 
 /-- A line-oriented definition needs the expanded headers and lexical
@@ -400,6 +403,8 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) (retainSyntax
         carriers := carriers.insert t.spelling raw
         if env.isOutcome t && !env.ownerTypes.contains t.spelling then sealed := sealed.insert raw
     exports := exports.push (m.origin,{m with carriers,residents,members}.api)
+  let mut retained : Option SourceIndex := if retainSyntax then
+    some {units := inputs.units,functions := #[],types := env} else none
   let mut lowered : Std.HashMap String Source.Module := {}
   if let some p := pipeline then
     let localSymbols := Std.HashSet.ofList (inputs.modules.toList.flatMap fun m =>
@@ -431,6 +436,10 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) (retainSyntax
           sourceNames := sourceNames.insert (symbol f) name
     let frames := p.layouts symbol (fun f => layouts.contains f.decl.name.text)
     let frames := layouts.fold (init := frames) fun map name abi => map.insert name abi.layout
+    if retainSyntax then
+      retained := some {
+        units := inputs.units,functions := p.checked.functions,types := env,
+        layouts := frames,providers,ownership := p.ownership}
     let mut wrappers : Std.HashMap String (Array Source.Declaration) := {}
     for f in adapters do
       let layout := frames[f.decl.name.text]!
@@ -465,7 +474,7 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) (retainSyntax
       let previous := (lowered[path]?).map (·.declarations) |>.getD #[]
       lowered := lowered.insert path ⟨some path,previous ++ ds,[]⟩
   return {
-    index? := if retainSyntax then some ⟨inputs.units, pipeline.elim #[] (·.checked.functions),env⟩ else none
+    index? := retained
     scope := inputs.scope, infos, coreText, privateNames, frames := physicalSources, signatures, compiled := lowered
     logical := Json.mkObj exports.toList, rules := rules.toList, paths := inputs.paths, uses := imports.map ("module/" ++ ·)
   }

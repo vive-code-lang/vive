@@ -2,7 +2,7 @@
 import Vive.Compiler.Correspondence.Arithmetic
 import Vive.Compiler.Correspondence.Sound
 import Vive.Compiler.Correspondence.Link
-import Vive.Surface.Types
+import Vive.Surface.Lowering.Emit
 
 /-! A second interpretation of resolved Surface expressions. It reads the
     syntax tree, never the lowering plan or the expression constant cache. -/
@@ -16,6 +16,11 @@ structure Source where
   frame? : Option Vive.Source.Signature := none
   wrapping : Bool := false
   templates : Std.HashMap String Surface.TemplateOrigin := {}
+  layouts : Std.HashMap String Surface.ProcedureLayout := {}
+  providers : Std.HashMap String Surface.Provider.CallPlan := {}
+  operands : Surface.SiteMap (Array (Option Surface.Ownership.OperandTemp)) := {}
+  resolve : String → Option String := some
+  adapter? : Option Nat := none
 
 private def fullWord (types : Surface.TypeEnv) (t : Surface.Ty) :=
   (types.domain t).any fun d => d.lower == 0 && d.upper == 2^64 - 1
@@ -127,7 +132,10 @@ private def expr (c : Source) (e : Surface.Expr) : Build Symbol := do
       let [v] := values | throw "conversion expects one expression"
       rangeCheck c.types (.named token.text) v
       return v
-    applyCall c token.text args values.reverse
+    let target := match (c.fn.exprs[token.toSite.key]?).bind (·.call) with
+      | some (.procedure n) => n
+      | _ => token.text
+    applyCall c target args values.reverse
   | _ => throw s!"unsupported expression at line {e.site.line}"
 termination_by sizeOf e
 
@@ -163,6 +171,7 @@ structure Certificate (c : Source) (q : CheckedProc) where
   trace : Derivation q.code c.fn.params.size 0 1 (Shape.initial c.fn.params.size q.decl.locals.length) body
 
 def certify (c : Source) (q : CheckedProc) : Result (Certificate c q) := do
+  if c.adapter?.isSome then throw "generated worker requires a command interpretation"
   let n := c.fn.params.size
   match fm : formals c with
   | .error e => throw e

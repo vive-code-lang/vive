@@ -22,8 +22,8 @@ inductive Basis (context : Selection.Context) (graph : Checked) (chosen actual :
   | original : Basis context graph chosen actual none chosen
   | framed (t : Frame.Translation s context graph actual) :
       Basis context graph chosen actual (some (.framed s)) t.proc
-  | value (t : Expression.Certificate e chosen) :
-      Basis context graph chosen actual (some (.value e)) chosen
+  | value (t : Values.Translation e context graph actual) :
+      Basis context graph chosen actual (some (.value e)) t.checked.proc
 
 variable {src : Selection.Inputs} {linked graph : Checked} {named : Selection.Names} {root : String}
 
@@ -50,8 +50,9 @@ private def worker (catalog : Catalog) (v : Selection.Validation src linked grap
     | .ok none =>
       return ⟨chosen,chosen,actual,none,by rwa [sourceName],by rwa [sourceName],by rwa [sourceName],.original⟩
     | .ok (some (.value e)) =>
-      let t ← Expression.certify e chosen
-      return ⟨chosen,chosen,actual,_,by rwa [sourceName],by rwa [sourceName],by rwa [sourceName],.value t⟩
+      let t ← Values.translate e v.context graph actual
+      have h := t.checked.name.trans checkedName
+      return ⟨t.checked.proc,chosen,actual,_,by rwa [h],by rwa [h],by rwa [h],.value t⟩
     | .ok (some (.framed s)) =>
       let t ← Frame.translate s v.context graph actual
       have h := t.name.trans checkedName
@@ -106,6 +107,21 @@ theorem framed (in_ : name ∈ cert.forward.names) (origin : Selection.instanceO
   generalize procEq : r.proc = proc at basis hit
   cases basis with
   | framed t => exact ⟨t,hit⟩
+
+theorem value (in_ : name ∈ cert.forward.names) (origin : Selection.instanceOf named name = some i)
+    (source : catalog i.name = .ok (some (.value s))) :
+    ∃ q, graph.findProc? name = some q ∧
+      ∃ t : Values.Translation (s.concrete named) v.context graph q,
+        cert.meaning.findProc? name = some t.checked.proc := by
+  obtain ⟨r,_,key,hit,_,_⟩ := cert.member in_
+  have authored := r.source
+  simp only [key,read,origin,source,bind,Except.bind,pure,Except.pure,Except.ok.injEq] at authored
+  refine ⟨r.actual,by rw [←key]; exact r.checked,?_⟩
+  have basis := r.basis
+  rw [←authored] at basis
+  generalize procEq : r.proc = proc at basis hit
+  cases basis with
+  | value t => exact ⟨t,hit⟩
 
 open Reference.Machine in
 theorem run (before : cert.meaning.findProc? root = some a) (after : graph.findProc? root = some b) :

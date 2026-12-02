@@ -15,7 +15,7 @@ private def importHeaders (path : String) (u : ParsedModule) : Surface.Frame.Pen
 
 /-- Project used word/view frames into the caller's value language. Types are
     qualified by the caller, while calls still target the provider's own body. -/
-private def valueCalls (graph : ModuleGraph) : ModuleGraph × Std.HashMap String String := Id.run do
+def valueCalls (graph : ModuleGraph) : ModuleGraph × Std.HashMap String String := Id.run do
   let names := Surface.Resolve.Names.collect graph
   let mut targets := {}
   let mut modules := #[]
