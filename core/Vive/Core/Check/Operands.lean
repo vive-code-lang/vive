@@ -1,3 +1,4 @@
+import Vive.Core.Typing.Type
 import Vive.Core.Check.CallAccess
 import Vive.Core.WordLiteral
 import Vive.Core.Requirements.Predicate
@@ -14,26 +15,16 @@ def Check.findRecord (p : Program) (name : String) : Result Record :=
 
 open Check
 
-partial def Check.validType (record : String → Result Record) (params : List String) (scopedSlot : Bool) : Ty → Result Unit
-  | .word | .octet | .integer _ | .fp _ | .owner => pure ()
-  | .boolean => pure ()
-  | .host _ => throw "a borrowed host view cannot be stored or used as a type argument"
-  | .span => throw "a borrowed span cannot be stored or used as a type argument"
-  | .bytes | .mutbytes => throw "a borrowed byte view cannot be stored or used as a type argument"
-  | .ref _ => throw "a borrowed reference cannot be stored or used as a type argument"
-  | .view .. | .slice _ => throw "a borrowed slice cannot be stored or used as a type argument"
-  | .var n => unless params.contains n do throw s!"unknown type parameter '{n}'"
-  | .named n args => do
-    let r ← record n
-    if scopedSlot && !r.vtable.isEmpty then throw s!"'{n}' requires a borrowed interface receiver"
-    if r.isHostView then throw "borrowed host records require a call-scoped slot"
-    unless args.length == r.params.length do throw s!"'{n}' expects {r.params.length} type arguments"
-    if r.isScoped && !scopedSlot then
-      throw s!"scoped record '{n}' cannot be stored or used as a type argument"
-    args.forM (validType record params false)
-  | .array _ e | .cell e | .buf e | .slots e | .compact e => validType record params false e
-
 def Check.validTy (p : Program) := validType (findRecord p)
+
+theorem Check.validTy_iff (p : Program) :
+    validTy p params localOK ty = .ok () ↔ Typing.Formed (findDecl? p.records Record.name) params localOK ty := by
+  rw [validTy, validType_iff]
+  have found : (fun n => (findRecord p n).toOption) = findDecl? p.records Record.name := by
+    funext n
+    unfold findRecord
+    cases findDecl? p.records Record.name n <;> rfl
+  rw [found]
 
 private def withNamedSlot (d : Proc) (name : String) (found : Nat → Slot → Result α) : Result α :=
   search d.args 0 fun i => search d.locals i fun _ => throw s!"unknown slot '{name}'"
