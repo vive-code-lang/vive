@@ -63,8 +63,10 @@ def main():
     check.add_argument('--match', help='run only Surface unittest names matching this pattern')
     check.add_argument('--test', metavar='MODULE[.CLASS[.METHOD]]',
                        help='run one Surface unittest target in the current Python environment')
-    opt = commands.add_parser('opt', help='build the optimizer CLI and forward its arguments')
-    opt.add_argument('args', nargs=argparse.REMAINDER)
+    for name, description in [('opt', 'build the optimizer CLI and forward its arguments'),
+                              ('inspect', 'show state and try calls at a Core source line or PC'),
+                              ('coverage', 'report checks, proofs and native trust per Core procedure')]:
+        commands.add_parser(name, help=description).add_argument('args', nargs=argparse.REMAINDER)
     package = commands.add_parser('package', help='build and run the Core package driver')
     package.add_argument('args', nargs=argparse.REMAINDER)
     signature = commands.add_parser('signature', help='show the inferred Surface signature as JSON')
@@ -218,8 +220,8 @@ def run_command(args, parser, resolved, tools):
         run(command, Path.cwd())
         return
     binary = CORE/'.lake/build/bin/vive'
-    if args.command == 'opt':
-        run([binary, 'opt', *args.args], Path.cwd())
+    if args.command in ('opt', 'inspect', 'coverage'):
+        run([binary, args.command, *args.args], Path.cwd())
     else:
         flags = [item for name in args.without for item in ('--without', name)]
         if args.surface:

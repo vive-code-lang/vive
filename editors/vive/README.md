@@ -40,6 +40,13 @@ dependent diagnostics. Closing the buffer restores the disk version.
 - **Find references** searches open documents. Diagnostics report the first
   error returned by the compiler for each checked root.
 
+For [Core state and call trials](../../core/design/checked-declarations.md#inspect-a-call),
+send `vive/inspect` with the open `textDocument` (`uri` and `version`),
+`entry` and either an LSP `position` or a zero-based Core `pc`. A position
+selects the whole source line. Optional `trials` is an array of replacement
+lines. Each trial gets the same unsaved buffers. Project sessions also
+recheck affected packages. The query leaves the editor state unchanged.
+
 A client can send `vive/checkBodyEdit` with `textDocument` containing the open
 file's `uri` and `version`, an `entry` name and replacement `text` including both
 braces. The server parses one complete Surface body and checks the proposed

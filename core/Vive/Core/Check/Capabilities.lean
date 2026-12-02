@@ -38,9 +38,9 @@ private def authorityOp : Standard.Op → Standard.Op
 
 /-- Check the grant held on every reachable edge of the resolved graph. Slot
     liveness and loans are checked on those same calls by the storage rules. -/
-private partial def procedure (program : Checked) (faulty : List String) (p : CheckedProc) : Result Unit := do
+partial def states (program : Checked) (faulty : List String) (p : CheckedProc) : Result (Std.HashMap Nat Ctx) := do
   if p.decl.nativeLeaf.isSome && p.decl.capabilities.used then throw s!"foreign procedure '{p.decl.name}' cannot receive or return protocol grants"
-  if p.code.isEmpty then return
+  if p.code.isEmpty then return {}
   let mut work := [(0,p.decl.capabilities.entry.model)]
   let mut seen : Std.HashMap Nat Ctx := {}
   let target := fun name => (program.findProc? name).elim (.error s!"unknown procedure '{name}'") (fun q => pure q.decl)
@@ -83,10 +83,11 @@ private partial def procedure (program : Checked) (faulty : List String) (p : Ch
       | .step op yes no => return (yes,state) :: (if op.canTakeFailure then [(no,state)] else [])
     seen := seen.insert pc state
     work := edges ++ work
+  return seen
 
 def check (p : Checked) : Result Unit := do
   unless p.procs.any usesSchedule do return
   let faulty ← p.faultingProcs
-  p.procs.forM (procedure p faulty)
+  for q in p.procs do discard <| states p faulty q
 
 end Vive.Core.Capabilities

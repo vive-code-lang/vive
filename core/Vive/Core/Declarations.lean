@@ -14,6 +14,7 @@ private partial def asJson : JsonOutput.Value → Lean.Json
 
 private def fromOutput [JsonOutput.Encode α] (x : α) := asJson (JsonOutput.encode x)
 
+instance : Lean.ToJson JsonOutput.Value := ⟨asJson⟩
 instance : Lean.ToJson Formal := ⟨fromOutput⟩
 instance : Lean.ToJson Procedure := ⟨fromOutput⟩
 instance : Lean.ToJson ReadableField := ⟨fromOutput⟩

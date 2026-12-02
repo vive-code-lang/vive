@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean.Server.Utils
-import Vive.Editor.Project
+import Vive.Editor.Inspect
 import Vive.Editor.Diagnostics
 import Vive.Surface.Authoring.Syntax
 
@@ -132,6 +132,21 @@ private def Server.query (s : Server) (method : String) (params : Json) : Except
   | _ => return Json.mkObj [("range",toJson range),("contents",Json.mkObj [
       ("kind","plaintext"),("value",toJson target.detail)])]
 
+private def Server.inspectSite (s : Server) (params : Json) : IO Json := do
+  let arg ← IO.ofExcept (params.getObjValAs? Lean.Lsp.VersionedTextDocumentIdentifier "textDocument")
+  let f ← IO.ofExcept (s.findDoc arg.uri)
+  unless arg.version? == some f.version do throw (IO.userError "source version changed")
+  if let some e := f.index.error then throw (IO.userError e)
+  let name ← IO.ofExcept (params.getObjValAs? String "entry")
+  let selector ← match ← IO.ofExcept (params.getObjValAs? (Option Nat) "pc") with
+    | some pc => pure (toString pc)
+    | none => do
+      let pos ← IO.ofExcept (params.getObjValAs? Lean.Lsp.Position "position")
+      pure s!"line:{pos.line+1}"
+  let trials ← IO.ofExcept (params.getObjValAs? (Option (List String)) "trials")
+  let texts := s.docs.map fun _ item => item.index.doc.map.source
+  return toJson (← inspect f.index.doc texts s.project name selector (trials.getD []))
+
 /-- Validate a body replacement in the current editor overlay. The client
     receives a versioned WorkspaceEdit. This request never writes a file. -/
 private def Server.bodyEdit (s : Server) (params : Json) : IO Json := do
@@ -174,6 +189,9 @@ def serve (provider : Option FilePath := none) (project : Option Project := none
     | .request id "initialize" _ =>
       out.writeLspMessage (.response id (Json.mkObj [
         ("serverInfo",Json.mkObj [("name","Vive")]),("capabilities",capabilities)]))
+    | .request id "vive/inspect" params =>
+      try out.writeLspMessage (.response id (← s.inspectSite (toJson params)))
+      catch e => out.writeLspMessage (.responseError id .invalidParams e.toString none)
     | .request id "vive/checkBodyEdit" params =>
       try out.writeLspMessage (.response id (← s.bodyEdit (toJson params)))
       catch e => out.writeLspMessage (.responseError id .invalidParams e.toString none)

@@ -13,13 +13,16 @@ abbrev Source := Elaborate.Source Ctx Op Cut
 abbrev Checked := Model.Service.Checked
 
 /-- Certify a resolved scheduler graph with the model's block invariants. -/
-def certify (symbols : Array FrameCalls.Proc) (cold : Array Bool) (source : Source) : Frontend.Result Checked := do
+def infer (symbols : Array FrameCalls.Proc) (cold : Array Bool) (source : Source) : Except Elaborate.Error Checked := do
   match accepted : Elaborate.infer Standard.rules source with
   | .ok core => return ⟨symbols, cold, core, Elaborate.infer_checked _ _ accepted⟩
-  | .error err =>
+  | .error err => throw err
+
+def certify (symbols : Array FrameCalls.Proc) (cold : Array Bool) (source : Source) : Frontend.Result Checked :=
+  (infer symbols cold source).mapError fun err =>
     let name := (symbols[err.proc]?.map (·.name)).getD s!"procedure {err.proc}"
     let block := err.block.elim "" fun pc => s!" block {pc}"
-    throw s!"{name}{block}: {err.reason}"
+    s!"{name}{block}: {err.reason}"
 
 /-- Submit a resolved procedure table with raw slots and optional cold hints. -/
 def certifyNamed (procs : List (String × Procedure))

@@ -1,0 +1,130 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Inspect
+import Vive.Compiler.Scheduler
+import Vive.Core.KeyLower
+import Vive.Core.Reference.FrameOccupancy.Composition
+import Vive.Core.Reference.DequeRead
+
+/-! Each theorem is reported only after its certifier accepts this entry. -/
+namespace Vive.Compiler.Coverage
+
+open Core
+open JsonOutput (Value encode object)
+
+def usage := "vive coverage FILE [PROCEDURE]"
+
+private def proved (theorems claims assumptions : List String) :=
+  object [("status",encode "proved"),("theorems",encode theorems),("claims",encode claims),
+          ("assumptions",encode assumptions),("firstUnsupported",.null)]
+
+private def unsupported (graph : Checked) (name : String) (pc : Option Nat) (reason : String) :=
+  let d := (graph.findProc? name).map (·.decl)
+  let line := pc.bind fun i => d.bind fun p => p.body[i]?
+  let failure := object [("procedure",encode name),("sourceName",encode (d.map (·.sourceName))),
+    ("location",encode (line.map (·.location) <|> d.map (·.location))),("pc",encode pc),
+    ("instruction",encode (line.map (·.words))),("reason",encode reason)]
+  object [("status",encode "unsupported"),("theorems",.array []),("claims",.array []),
+    ("firstUnsupported",failure)]
+
+private def scheduler (graph : Checked) (root : String) : Value :=
+  match Scheduler.assess graph with
+  | .error e => unsupported graph e.procedure e.pc e.reason
+  | .ok model =>
+    let executable := root == "main" && (Model.Scheduler.checkExecutable model).isOk
+    proved (["Vive.Language.checked_run"] ++
+      if executable then ["Vive.Model.Scheduler.executable_safe"] else [])
+      (["Projected scheduler preserves typing and world validity on every finite schedule and meets the declared exit on return"] ++
+       if executable then ["Modeled main accounts for heap allocations on unwind and settles granted protocols on return"] else [])
+      ["Standard primitive and interference laws", "Represented entry and valid initial world"]
+
+private def referenceFrame (graph : Checked) (root : String) : Value :=
+  match Reference.FrameOccupancy.Composition.certify (Inspect.declarations graph) graph root with
+  | .error e => unsupported graph e.procedure e.pc e.reason
+  | .ok _ => proved
+    ["Vive.Core.Reference.FrameOccupancy.Composition.history", "Vive.Core.Reference.FrameOccupancy.Composition.returned"]
+    ["Definite Reference frame occupancy at visited instructions",
+     "Either ordinary return meets the declared occupancy and vacates required locals",
+     "Retained root references preserve their input value and exact-root reference results project from the named input value"]
+    ["Declared input arity, occupancy, byte descriptors and product field counts", "Reference history or ordinary machine return"]
+
+private def dequeRead (graph : Checked) (root : String) : Option Value := do
+  let cert ← Reference.DequeRead.certify? graph root
+  let index := match cert.kind with | .get => "the input index" | .front => "index zero"
+  return proved ["Vive.Core.Reference.DequeRead.execute"]
+    [s!"Reference selects {index} at (head + index) % capacity",
+     "Refusal exactly on out-of-range index or vacant cell, with determined output frame and unchanged memory on either exit"]
+    ["DequeRead.Ring inputs, length <= capacity <= 2^63, head < capacity when nonempty",
+     s!"At least {cert.kind.steps} Reference steps"]
+
+private def nativeLeaf (q : CheckedProc) : Option Value := do
+  let leaf ← q.decl.nativeLeaf
+  let (kind,symbol) := match leaf with
+    | .external s => ("external",some s) | .indirect s => ("indirect",some s)
+    | .linked w => ("linked",some w.symbol) | .assembly _ => ("assembly",none)
+    | .ambient _ => ("ambient",none)
+  let obligations := match leaf with
+    | .linked w => [("grants",encode w.grants)]
+    | .external _ | .indirect _ =>
+      [("threadSafe",encode q.decl.threadSafeForeign),("noescape",encode q.decl.foreignMode.borrowsBytes)]
+    | _ => []
+  return object <| [("procedure",encode q.decl.name),("sourceName",encode q.decl.sourceName),
+    ("location",encode q.decl.location),("kind",encode kind),("symbol",encode symbol),
+    ("callback",encode (q.decl.callback.map Prod.fst))] ++ obligations
+
+private def nativeTrust (graph : Checked) : Result Value := do
+  let records := Std.HashMap.ofList (graph.records.map fun r => (r.name,r))
+  let types ← Ty.storedTypes records (graph.procs.flatMap fun q => q.decl.slots.map (·.ty))
+  let hosts := types.filterMap fun ty => match ty with
+    | .host _ => some (object [("type",encode ty.spelling)])
+    | .named name _ => do
+      let r ← records[name]?
+      guard (r.isHostOwned || r.isHostView || r.allocator.isSome || !r.vtable.isEmpty)
+      return object [("type",encode ty.spelling),("allocator",encode r.allocator),
+        ("destructor",encode (r.hostBinding.map (·.dropSymbol))),("methods",encode (r.vtable.map Prod.fst))]
+    | _ => none
+  let dispatch := graph.procs.filterMap fun q =>
+    if q.decl.isMethod || (graph.methods.lookup q.decl.name).isSome then some q.decl.name else none
+  return object [("proved",encode false),
+    ("trusted",encode ["source lowering","optimizer and C rendering","C compiler and linker",
+                       "runtime, host ABI and OS adapters","provider implementations and declared effects"]),
+    ("leaves",encode (graph.procs.filterMap nativeLeaf)),("hostTypes",encode hosts),
+    ("openDispatch",encode dispatch)]
+
+/-- Abstract declarations have no selected concrete instance. Visit direct
+    checked bodies, retaining the method table so open dispatch stays visible. -/
+private def direct (graph : Checked) (name : String) : Result Checked := do
+  let names ← Analysis.Reachable.reachableFromRoots [name] fun n => do
+    let q ← graph.procedure n
+    return (← q.callSites).map Prod.fst
+  return {graph with procs := ← names.mapM graph.procedure}
+
+def report (p : Checked) (name? : Option String) (origin? : Option String := none) : Result Value := do
+  let roots ← match name? with
+    | some name => pure [← p.procedure name]
+    | none => pure (p.procs.filter fun q => !q.decl.isPrivate && origin?.all (· == q.decl.origin))
+  let prepare := p.prepareRoots
+  let exports ← roots.mapM fun q => do
+    let d := q.decl
+    let concrete := d.params.isEmpty && !d.isMethod
+    let (graph,names) ← if concrete then prepare d.name else do pure (← direct p d.name, [])
+    let names := Std.HashMap.ofList (names.map fun (i,n) => (n,i.spelling))
+    let methods := graph.procs.find? fun r => (graph.methods.lookup r.decl.name).isSome
+    let schedule := match methods with
+      | some r => unsupported graph r.decl.name none "dispatch requires a concrete instance"
+      | none => scheduler graph d.name
+    let checked := if d.nativeLeaf.isSome || d.isMethod then ["declaration and signature"]
+      else ["slot types and occupancy", "loans and access", "exit and disposal obligations",
+            "call effects and type requirements", "protocol grants"]
+    let bodies := graph.procs.map fun worker =>
+      object [("procedure",encode worker.decl.name),("location",encode worker.decl.location),
+              ("instance",encode (names.getD worker.decl.name worker.decl.name))]
+    let exact := if methods.isNone then dequeRead graph d.name else none
+    let proofs := [("scheduler",schedule),("referenceFrame",referenceFrame graph d.name)] ++
+      exact.toList.map ("dequeRead", ·)
+    return object [("procedure",encode d.name),("sourceName",encode d.sourceName),("location",encode d.location),
+      ("graph",encode (if concrete then "concrete" else "declaration")),("bodies",encode bodies),
+      ("checked",encode checked),("proofs",object proofs),
+      ("nativeTrust",← nativeTrust graph)]
+  return object [("exports",encode exports)]
+
+end Vive.Compiler.Coverage

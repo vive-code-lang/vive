@@ -1,0 +1,64 @@
+"""Query admitted frames and proof boundaries on real library calls."""
+import json
+from pathlib import Path
+import subprocess
+
+CORE = Path(__file__).resolve().parents[3]
+VIVE = CORE / ".lake/build/bin/vive"
+
+
+def query(*args):
+    return json.loads(subprocess.check_output([VIVE, *args], cwd=CORE))
+
+
+def inspect(file, procedure, statement, *trials):
+    line = next(i for i, row in enumerate((CORE / file).read_text().splitlines(), 1)
+                if row.strip() == statement)
+    return query("inspect", file, procedure, f"line:{line}",
+                 *(arg for trial in trials for arg in ("--try", trial)))
+
+
+def check():
+    reads = "bench/sequence-reads/deque_reads.vive"
+    point = inspect(reads, "deque_reads_run", "call deque_back<owner> view last else broken",
+                    "call deque_front<owner> view last else broken",
+                    "call deque_pop_front<owner> q item else broken")
+    site, = (s for s in point["sites"] if s["call"])
+    frame = {s["name"]: s for s in site["slots"]}
+    assert site["owners"] == ["q"] and frame["q"]["heldBy"] == ["view"]
+    assert frame["first"]["origin"]["parents"] == ["view"] and frame["first"]["access"] == "shared"
+    assert frame["last"]["state"] == "vacant"
+    yes, no = point["trials"]
+    assert yes["admitted"] and yes["calls"][0]["procedure"] == "deque_front"
+    result = yes["calls"][0]["bindings"][-1]
+    assert result["ok"] and not result["err"] and result["origin"]["parents"] == ["view"]
+    assert not no["admitted"] and "Finish using 'view'" in no["reason"]
+    assert query("inspect", reads, "deque_reads_run", str(site["pc"]))["sites"] == [site]
+
+    service = "examples/service.vive"
+    point = inspect(service, "receiver", "transaction.reconcile -> finish_applied abandon_attempt",
+                    "transaction.submit -> finish_applied abandon_attempt")
+    assert point["sites"][0]["heldGrants"] == ["@txn:uncertain"]
+    assert not point["effects"]["isolated"] and not point["trials"][0]["admitted"]
+    main, = query("coverage", service, "main")["exports"]
+    assert "Vive.Model.Scheduler.executable_safe" in main["proofs"]["scheduler"]["theorems"]
+    assert main["proofs"]["referenceFrame"]["firstUnsupported"]["pc"] is not None
+
+    library = {row["procedure"]: row for row in query("coverage", "std/owned_deque.vive")["exports"]}
+    front = library["deque_front"]
+    assert front["proofs"]["referenceFrame"]["status"] == "proved"
+    assert front["proofs"]["dequeRead"]["status"] == "proved"
+    assert front["proofs"]["scheduler"]["status"] == "unsupported"
+    assert library["deque_pop_front"]["proofs"]["referenceFrame"]["status"] == "proved"
+    gap = library["deque_push_front"]["proofs"]["referenceFrame"]["firstUnsupported"]
+    assert gap["procedure"] == "deque_push_end" and gap["instruction"][0] == "slots.put"
+    window, = query("coverage", "bench/foreign/readonly-view/views.vive", "window")["exports"]
+    gap = window["proofs"]["referenceFrame"]["firstUnsupported"]
+    assert gap["procedure"] == "window" and "buffer[first,count]" in gap["instruction"]
+    leaf, = window["nativeTrust"]["leaves"]
+    assert leaf["symbol"] == "ff_read_bytes" and not window["nativeTrust"]["proved"]
+    print("Deque call trials, loan origins, transaction state, per-entry proofs and foreign trust passed")
+
+
+if __name__ == "__main__":
+    check()

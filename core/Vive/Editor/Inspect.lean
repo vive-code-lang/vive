@@ -1,0 +1,50 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Editor.Project
+import Vive.Compiler.Inspect
+import Vive.Core.Declarations
+
+namespace Vive.Editor
+
+open Compiler.Inspect
+
+private def link (project : Project) : Core.Result (Core.Checked × Std.HashMap String Document) := do
+  let images ← project.packages.toList.mapM fun spec => project.images.get! spec.request.identity
+  let docs := images.foldl (fun docs img => docs.insertMany img.docs) ({} : Std.HashMap String Document)
+  return (← Compiler.Package.link (images.map (·.unit)), docs)
+
+private def symbol (graph : Core.Checked) (file entry : String) : Core.Result String := do
+  let candidates := graph.procs.filter fun q =>
+    q.decl.origin == file && (q.decl.name == entry || q.decl.sourceName == entry ||
+      (q.decl.sourceName.splitOn ".").getLast! == entry)
+  if let some named := candidates.find? (·.decl.name == entry) then return named.decl.name
+  match candidates with
+  | [q] => return q.decl.name
+  | [] => throw s!"unknown procedure '{entry}' in {file}"
+  | _ => throw s!"select a concrete procedure: {String.intercalate ", " (candidates.map (·.decl.name))}"
+
+/-- A package trial reuses the manifest and admits affected importers against
+    the proposed line. The server retains its original project and buffers. -/
+def inspect (doc : Document) (texts : Std.HashMap String String) (project : Option Project)
+    (entry selector : String) (trials : List String) : IO JsonOutput.Value := do
+  if let some project := project then
+    let (graph,docs) ← IO.ofExcept (link project)
+    if let some (file,_) := docs.toList.find? (·.2.path == doc.path) then
+      let name ← IO.ofExcept (symbol graph file entry)
+      let sources := docs.toList.map fun (k,d) => (k,d.map.source)
+      let site ← IO.ofExcept (point sources graph name selector)
+      let overlay := docs.fold (fun m _ d => m.insert d.path d.map.source) texts
+      let reports ← trials.mapM fun replacement => do
+        let result ← match replaceLine sources site.location replacement with
+          | .error e => pure (.error e)
+          | .ok (key,text) => do
+            let path := docs[key]!.path
+            let trial ← project.refresh (overlay.insert path text) (some path)
+            pure ((link trial).map Prod.fst)
+        return site.trial replacement result
+      return site.report reports
+  let files ← Source.load doc.path texts.toList
+  let graph ← IO.ofExcept (Compiler.fromFiles files)
+  let name ← IO.ofExcept (symbol graph doc.path entry)
+  IO.ofExcept (atSite files graph name selector trials)
+
+end Vive.Editor

@@ -17,12 +17,12 @@ structure View where
 open Core
 
 /-- Embed the data and protocol state of a checked boundary in the scheduler model. -/
-private def boundary (p : Proc) (live : Slot → Bool) (caps : Core.IR.Grants) : Option Standard.Ctx := do
+private def boundary (p : Proc) (live : Slot → Bool) (caps : Core.IR.Grants) : Result Standard.Ctx := do
   let slots ← p.args.mapM fun s => do
     let kind ← match s.ty with
       | .word => pure System.Kind.word
       | .owner => pure System.Kind.owner
-      | _ => none
+      | _ => throw s!"slot '{s.name}' has type {s.ty.spelling}, outside the scheduler's word and owner rows"
     return if live s then kind else .vacant
   return caps.model slots
 
@@ -44,47 +44,61 @@ private def operation (p : Proc) : Op → Option Standard.Op
   | _ => none
 where system (op : System.Op) := some (.inl (.system op))
 
-private def instruction (p : CheckedProc) (lookup : String → Option (Nat × Proc)) (pc : Nat) : Option Instruction := do
+private def instruction (p : CheckedProc) (lookup : String → Result (Nat × Proc)) (pc : Nat) : Result Instruction := do
   match p.code[pc]! with
   | .ret ok => pure (.ret ok)
   | .jump dst => pure (.jump dst)
   | .step .choice a b => pure (.branch a b)
   | .step (.call name _ slots []) a b => do
     let (id,callee) ← lookup name
-    guard (slots == List.range slots.length)
+    unless slots == List.range slots.length do throw "call operands must be a contiguous prefix in frame order"
     let cut := Capabilities.callCut p pc callee
     if p.decl.body[pc]!.tailCall && slots.length == p.decl.args.length then return .tail id
     return .call ((slots.length,cut.1.2),cut.2) id a b
   | .step .joinStart .. => do
-    guard p.decl.body[pc]!.totalFork
-    let site ← (Parallel.site p pc).toOption
-    guard (site.left.slots ++ site.right.slots == List.range p.decl.args.length)
+    unless p.decl.body[pc]!.totalFork do throw "fork can refuse launch"
+    let site ← Parallel.site p pc
+    unless site.left.slots ++ site.right.slots == List.range p.decl.args.length do
+      throw "fork operands must partition the entire frame in order"
     let (l,left) ← lookup site.left.name
     let (r,right) ← lookup site.right.name
     let cut := Capabilities.forkCut p site left right
     return .fork ((site.left.slots.length,cut.1.2),cut.2) l r site.both site.neither
-  | .step op a b => return .step (← operation p.decl op) a b
-  | .fault => none
+  | .step (.call ..) .. => throw "call uses window preflight"
+  | .step op a b =>
+    let some op := operation p.decl op | throw "operation has no scheduler projection"
+    return .step op a b
+  | .fault => throw "explicit fault has no scheduler projection"
 
-partial def view (p : CheckedProc) (lookup : String → Option (Nat × Proc)) : Option View := do
-  guard (p.decl.locals.isEmpty && p.decl.nativeLeaf.isNone && !p.decl.isMethod)
+structure Failure where
+  procedure : String
+  pc : Option Nat
+  reason : String
+  deriving Inhabited
+
+partial def view (p : CheckedProc) (lookup : String → Result (Nat × Proc)) : Except Failure View := do
+  let failed := Failure.mk p.decl.name
+  if p.decl.nativeLeaf.isSome then throw (failed none "native leaf has no scheduler body")
+  if p.decl.isMethod then throw (failed none "method requires a selected implementation")
+  if let s :: _ := p.decl.locals then throw (failed none s!"procedure has a local slot '{s.name}'")
   let c := p.decl.capabilities
-  let entry ← boundary p.decl (·.live) c.entry
-  let yes ← boundary p.decl (p.decl.liveOnExit true) c.yes
-  let no ← boundary p.decl (p.decl.liveOnExit false) c.no
+  let row := fun live grants => (boundary p.decl live grants).mapError (failed none)
+  let entry ← row (·.live) c.entry
+  let yes ← row (p.decl.liveOnExit true) c.yes
+  let no ← row (p.decl.liveOnExit false) c.no
   let mut code : Array (Option Instruction) := Array.replicate p.code.size none
   let mut work := [0]
   while !work.isEmpty do
     let pc :: rest := work | break
     work := rest
     if code[pc]!.isSome then continue
-    let lowered ← instruction p lookup pc
+    let lowered ← (instruction p lookup pc).mapError (failed (some pc))
     code := code.set! pc (some lowered)
     work := Model.Optimization.Reach.successors code pc ++ work
   return ⟨p, entry, (yes,no), code⟩
 
-def ofChecked (graph : Core.Checked) : Option (List View) :=
+def ofChecked (graph : Core.Checked) : Except Failure (List View) :=
   let targets := Std.HashMap.ofList (graph.procs.zipIdx.map fun (q,id) => (q.decl.name,(id,q.decl)))
-  graph.procs.mapM (view · (targets[·]?))
+  graph.procs.mapM (view · (fun n => (targets[n]?).elim (.error s!"unknown procedure '{n}'") .ok))
 
 end Vive.Frame.WordGraph

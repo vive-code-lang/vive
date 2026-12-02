@@ -24,6 +24,82 @@ The command writes the library's public interface as one JSON object to stdout a
 
 Pass `--within FILE` to query the names that code inside that file can use, including its local private declarations. Lean callers can import `Vive.Core.Declarations` and use `fromFile path` or `withinFile path`. For loaded source text, `ofSource sources` returns the parser or checker result. For parsed sources, `ofProgram program` checks the external interface and `ofProgram program (some origin)` checks the view from that module.
 
+## Inspect a call
+
+From the repository root, try two alternatives at a [deque read](../bench/sequence-reads/deque_reads.vive).
+
+```sh
+./dev inspect core/bench/sequence-reads/deque_reads.vive deque_reads_run line:20 \
+  --try 'call deque_front<owner> view last else broken' \
+  --try 'call deque_pop_front<owner> q item else broken'
+```
+
+The live `first` reference comes from `view`, which borrows the owner `q`.
+Another read can bind `last`. A pop would mutate `q`, so the checker points
+to the binding of `view` and asks the caller to finish using it.
+
+The JSON reply includes the authored `source` line and all its lowered `sites`,
+including generated cleanup. Use a zero-based PC from `vive ssa` instead of
+`line:N` to select just one instruction. For each reachable PC, read the
+state **before** that instruction.
+
+- `owners` follows the checked cleanup order. `slots` distinguishes live,
+  vacant, possibly occupied and partitioned places. `heldBy` lists immediate
+  loan holders. `origin` distinguishes an exact parent, alternatives, a pair
+  and a bounded child. A projection's `field` is a zero-based index.
+- `requiredLive` gives the required occupancy on each ordinary exit. Null
+  means no fixed occupancy. `declaredOrigin` applies even to a vacant output.
+  In `typePermissions`, null means unavailable, an empty list means the type
+  supports the operation, and names are type parameters that must support it.
+  A live loan can still prevent an operation on its parent.
+- `heldGrants` reports the protocol state. It is null on synthetic dispatch
+  steps without a separate grant state. `obligations` lists requirements at
+  the operation. `unwindOnFault` excludes actuals transferred to the callee.
+- `call` maps formals to actuals, exit occupancy and origins. A failed
+  window preflight keeps the input frame. `mayFault`, `workerSafe` and
+  `isolated` include callees. Null means the effect depends on dispatch.
+
+Each `--try` replaces the whole authored line in memory, preserves indentation,
+and checks the captured program independently. `trials` lists admitted calls
+or the first compiler diagnostic for each proposal. A line can also express
+a primitive without a call. Trials leave disk unchanged and do not execute
+code. The [language server](../../editors/vive/README.md) also accepts trials
+against unsaved sources and a project's selected implementations.
+
+## Check proof coverage
+
+```sh
+./dev coverage core/std/owned_deque.vive deque_front
+./dev coverage core/examples/service.vive main
+```
+
+Omit the procedure to report every public declaration in the root file.
+A named query can also inspect a private procedure or an imported body.
+`graph` distinguishes a concrete specialization from an abstract declaration.
+`bodies` identifies the reachable procedures. A declaration with open
+dispatch can acquire other dependencies when specialized.
+
+Each export separates compiler admission (`checked`) from the actual
+certificates in `proofs`. A successful certificate includes the theorem
+names, claims and assumptions. Otherwise `firstUnsupported` identifies
+the first boundary or instruction the certifier refused, including the
+callee and source site when available.
+
+- `scheduler` covers the projected machine for any finite schedule. A
+  closed `main` can also earn the service receipt and settlement theorem.
+- `referenceFrame` covers definite slot occupancy and exact-root reference
+  values on ordinary returns. It does not prove termination, fault handling,
+  native pointer identity or general memory safety.
+- `dequeRead` appears when the checked instructions and their callees match
+  the proven indexed or front read. It covers the exact resident and unchanged
+  Reference memory under the stated ring and fuel assumptions.
+
+`nativeTrust` lists native leaves, external storage and unresolved dispatch.
+These reports do not grant provider access or prove native equivalence.
+Both commands are available as `lake exe vive inspect` and
+`lake exe vive coverage` from `core/`. Exit 0 means the query produced JSON.
+Read each trial and proof status separately.
+
 ## Read the JSON interface
 
 A source containing named byte layouts also reports `byteLayouts` in declaration order. Each entry gives `name`, the declared `sizeBytes`, and its ordered `fields`. Each field gives its `name`, `offsetBytes`, `widthBytes`, canonical `layout` spelling and `byteOrder` (`big`, `little`, or JSON `null` for one byte). For example, `bytefields Form 12 id:u32be@0 size:u32be@4 kind:u32be@8` declares three four-byte big-endian fields. A procedure can read the last one using `bytes.read kind view Form.kind ?`. Both file-query modes include these imported layout declarations. Lean callers with original source texts can use `ofSource`; `ofProgram` examines an already expanded program. Layout declarations describe byte positions and grant no pointer, authority or whole-view length guarantee.

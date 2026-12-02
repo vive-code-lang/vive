@@ -1,5 +1,6 @@
 import Vive.Compiler.Reference
 import Vive.Compiler.Opt.Command
+import Vive.Compiler.Coverage
 import Vive.Core.SSA.Print
 
 open Vive
@@ -10,19 +11,29 @@ def main (args : List String) : IO UInt32 := do
     let child ← IO.Process.spawn {cmd := "python3", args := #[driver.toString] ++ rest.toArray}
     return ← child.wait
   if let "opt" :: rest := args then return ← Compiler.Opt.run rest
-  let usage := "usage: vive (check | check-exe | run | ssa) FILE [flags or procedure]\n       " ++ Compiler.LoopReport.usage ++ "\n       vive package (check|build|pack|interface|lock) MANIFEST\n       " ++ Compiler.Opt.usage
+  let usage := "usage: " ++ String.intercalate "\n       "
+    ["vive (check | check-exe | run | ssa) FILE [flags or procedure]",
+     Compiler.Inspect.usage, Compiler.Coverage.usage, Compiler.LoopReport.usage,
+     "vive package (check|build|pack|interface|lock) MANIFEST", Compiler.Opt.usage]
   let cmd :: path :: flags := args | IO.eprintln usage; return 2
   if cmd == "loops" then
     let root :: options := flags | IO.eprintln usage; return 2
     let some r := Compiler.LoopReport.parse {root} options | IO.eprintln usage; return 2
     return ← Compiler.LoopReport.run path r
-  unless cmd == "run" || (cmd == "ssa" && flags.length == 1) || ((cmd == "check" || cmd == "check-exe") && flags.isEmpty) do
+  unless cmd == "run" || (cmd == "ssa" && flags.length == 1) || ((cmd == "check" || cmd == "check-exe") && flags.isEmpty) ||
+      (cmd == "coverage" && flags.length ≤ 1) ||
+      (cmd == "inspect" && flags.length ≥ 2 && (Compiler.Inspect.trials? (flags.drop 2)).isSome) do
     IO.eprintln usage; return 2
   try
-    let program ← Compiler.load path
+    let files ← Source.load path
+    let program ← IO.ofExcept (Compiler.fromFiles files)
     let result : Frontend.Result String := do
       match cmd with
       | "check" => pure s!"checked {program.procs.length} procedures"
+      | "coverage" => return (← Compiler.Coverage.report program flags.head? (some files.texts.head!.1)).compress
+      | "inspect" =>
+        let trials := (Compiler.Inspect.trials? (flags.drop 2)).get!
+        return (← Compiler.Inspect.atSite files program flags[0]! flags[1]! trials).compress
       | "ssa" =>
         let p ← program.entry flags.head!
         return p.graph.format p.decl

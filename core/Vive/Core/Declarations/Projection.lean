@@ -43,7 +43,7 @@ instance : Encode Formal := ⟨fun f => object <|
   optional "loanFromAny" f.loanFromAny? ++ optional "pairedFrom" f.pairedFrom? ++
   optional "valueInput" f.valueInput?⟩
 
-private def requirement (explain : Bool) (use : Requirements.Use) : Value :=
+def requirement (explain : Bool) (use : Requirements.Use) : Value :=
   let fields := match use.selectedBody with
     | some app => [("kind", encode "selectedCall"), ("procedure", encode app.name), ("types", encode app.types)]
     | none => match use.goal with

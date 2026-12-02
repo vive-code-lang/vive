@@ -34,6 +34,10 @@ def main(project):
         message("vive/checkBodyEdit", {
             "textDocument": {**doc("policy"), "version": 1}, "entry": "valid", "text": "{ return false; }",
         }, 6),
+        message("vive/inspect", {
+            "textDocument": {**doc("client"), "version": 1}, "entry": "accept", "position": at(1, 2),
+            "trials": ["call packet.valid input index answer ?", "call packet.valid input missing answer ?"],
+        }, 9),
         open_file("reader", reader.replace("input index u32le", "input missing u32le")),
         message("textDocument/didClose", {"textDocument": doc("reader")}),
         ask(7, "definition", "policy", 2, 12),
@@ -49,6 +53,9 @@ def main(project):
     assert "Read" in values[4]["signatures"][0]["label"] and values[4]["activeParameter"] == 1, values[4]
     assert "Word" in values[5]["contents"]["value"] and "mixed_" not in values[5]["contents"]["value"], values[5]
     assert values[6]["documentChanges"][0]["edits"][0]["newText"] == "{ return false; }"
+    admitted, rejected = values[9]["trials"]
+    assert admitted["admitted"] and admitted["calls"][0]["bindings"][1]["actual"] == "index", admitted
+    assert not rejected["admitted"] and "missing" in rejected["reason"], rejected
     assert values[7] == values[3], values[7]
     reports = [m["params"] for m in messages if m.get("method") == "textDocument/publishDiagnostics"]
     errors = [r for r in reports if r["diagnostics"]]

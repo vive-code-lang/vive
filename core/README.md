@@ -26,7 +26,7 @@ The file loader accepts complete Surface modules and `surface {` bodies alongsid
 
 Run `./dev check source packages tooling differential` to share one compiler build across frontend, separate compilation, debugger, editor and differential tests. Choose any subset for faster iteration. Run `./dev check differential` from the repository root for [seeded differential testing](tests/integration/differential/README.md) across Reference, optimized native workers and a C provider. For breakpoints, stack traces, profiling and sanitizer reports, see [native debugging](design/debugging.md). For checked navigation, completion and body edits, see the [language server](../editors/vive/README.md).
 
-The [checked declarations](design/checked-declarations.md) describe types, permissions and loan origins at each boundary. For implementation and specific measurements, see [compiler design](DESIGN.md), the [optimizer guide](tools/optimizer.md) and the [compiler-scaling study](../benchmarks/results/2026-11-14-linear-compiler/README.md).
+The [checked declarations](design/checked-declarations.md) describe types, permissions and loan origins at each boundary. Use [`inspect` and `coverage`](design/checked-declarations.md#inspect-a-call) to try calls at a source line and see which guarantees are proved for each export. For implementation and specific measurements, see [compiler design](DESIGN.md), the [optimizer guide](tools/optimizer.md) and the [compiler-scaling study](../benchmarks/results/2026-11-14-linear-compiler/README.md).
 
 ### Native code generation and handwritten instructions
 

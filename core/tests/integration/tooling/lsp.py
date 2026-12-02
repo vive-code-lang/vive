@@ -81,6 +81,9 @@ def session(work):
     calls.append(message("textDocument/didClose", {"textDocument": doc("arithmetic")}))
     ask(10, "definition", "middle", 3, col)
     open_file("raw", "proc f in output?:word ok output err -\n  return ok\nend\n")
+    change("raw", 2, "proc f in output?:word ok output err -\n  set output 17\n  return ok\nend\n")
+    calls.append(message("vive/inspect", {"textDocument": {**doc("raw"), "version": 2},
+                                         "entry": "f", "pc": 0, "trials": ["return ok"]}, 15))
     calls += [message("shutdown", id=11), message("exit")]
     proc = subprocess.run([SERVER], input=b"".join(calls), capture_output=True)
     assert proc.returncode == 0, (proc.returncode, proc.stderr)
@@ -100,6 +103,8 @@ def session(work):
     item, = values[8]
     assert item["label"] == "a.increment" and item["textEdit"]["range"]["start"] == at(3, col - 2), item
     assert values[9] is None and values[10] == values[2], values
+    assert values[15]["source"].strip() == "set output 17"
+    assert not values[15]["trials"][0]["admitted"] and "output" in values[15]["trials"][0]["reason"]
     reports = [m["params"] for m in messages if m.get("method") == "textDocument/publishDiagnostics"]
     middle_reports = [r for r in reports if r["uri"] == doc("middle")["uri"]]
     assert any(r["version"] == 2 and r["diagnostics"][0]["range"]["start"] == at(3, col - 2)
