@@ -70,6 +70,13 @@ places: word
 fn part edit vec:ref<Vec> val first count -> bytes:slice<u8>@vec
   data = &vec.data
   slice.open bytes data first count ?
+fn octet edit vec:ref<Vec> val first count index -> result
+  let view:slice<u8>
+  data = &vec.data
+  slice.open view data first count ?
+  slice.read result view index u8 ?
+fn fresh val size other -> cells:owner
+  owner.new cells size ?
 "
 
 private def edits (text : String) (changes : List (String × String × String)) : IO Unit := do
@@ -109,6 +116,7 @@ def main : IO Unit := do
   mixed
   edits aliases [("copies","y = 0","y = 1"),("allocate","data,x,y","data,y,x")]
   edits window [("subview","[i..j]","[j..i]"),("cut","[i..j]","[j..i]")]
-  edits slice [("part","data first count","data count first")]
+  edits slice [("part","data first count","data count first"),
+    ("octet","view index u8","view index u16le"),("fresh","cells size","cells other")]
   packages
   IO.println "Mixed control, copied values, byte and word windows, and numeric package instances passed."

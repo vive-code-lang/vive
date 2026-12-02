@@ -2,6 +2,7 @@
 import Vive.Core.RangeReference
 import Vive.Core.Reference.Provider.History
 import Vive.Compiler.Correspondence.Equality
+import Vive.Compiler.Correspondence.Reads
 
 /-! A scalar copy can have several storage homes. Recover equality from
     executed copies and their write footprints, independently of SSA names. -/
@@ -20,7 +21,7 @@ def Holds (facts : Facts) (s : Slots) :=
 def stable (op : Op) (i : Nat) : Bool :=
   match op with
   | .joinStart => true
-  | .borrowCell d .. | .borrow d .. | .init d .. => d != i
+  | .borrowCell d .. | .borrow d .. | .init d .. | .openSlice d .. => d != i
   | _ => Range.preservesSlot i op
 
 theorem sameSlot (raw : runOp policy s m op = .ok out)
@@ -41,6 +42,17 @@ theorem sameSlot (raw : runOp policy s m op = .ok out)
   · obtain ⟨_,_,eq⟩ := Result.bind_ok raw
     dsimp only at eq
     split at eq <;> cases eq <;> simp [Array.set!_eq_setIfInBounds,bne_iff_ne.mp safe]
+  · rename_i d src start len
+    suffices ok : Result.Ensures (fun t : Effect => t.slots[i]? = s[i]?)
+        (runOp policy s m (.openSlice d src start len)) by
+      unfold Result.Ensures at ok
+      exact ok _ raw
+    simp only [runOp]
+    repeat' first
+      | intro _
+      | simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw,
+          Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne (bne_iff_ne.mp safe)]
+      | split
   · obtain ⟨changed,writes,away⟩ := Range.preservesSlot_on_edge safe out.ok
     exact Range.reference_writes raw writes i away
 
@@ -216,71 +228,45 @@ private theorem same_float (h : alias facts a b = true) (holds : Holds facts slo
   simp only [bind,Except.bind] at ok ⊢
   split at ok <;> simp_all [pure,Except.pure,throw]
 
-/-- Only read operands change homes. A call, address, result position or
-    other effect must match literally. -/
-private def matchesStorage (facts : Facts) (a b : Op) : Bool :=
-  let eq := sameWord facts
-  match b,a with
-  | .init d x,.init e y => d == e && eq x y
-  | .reverseRange d x y,.reverseRange e u v => d == e && eq x u && eq y v
-  | .byteStore d x y l,.byteStore e u v r => d == e && decide (l = r) && eq x u && eq y v
-  | .byteLoad d p x l,.byteLoad e q u r => d == e && p == q && decide (l = r) && eq x u
-  | .openSlice d p x y,.openSlice e q u v
-  | .openSpan d p x y,.openSpan e q u v => d == e && p == q && eq x u && eq y v
-  | .load d p x,.load e q u
-  | .borrowCell d p x,.borrowCell e q u | .exchange p x d,.exchange q u e => d == e && p == q && eq x u
-  | _,_ => false
+/-- Follow the copy facts from newest to oldest. Updating either side
+    of a copy removes it before this visit. Literal values stay fixed. -/
+private def original : Facts → Arg → Arg
+  | [],a => a
+  | (dst,src)::rest,a => original rest (if a = .reg dst then src else a)
 
-private def matchesWord (facts : Facts) (a b : Op) : Bool :=
-  if a = b then true else
-  let eq := sameWord facts
-  match b,a with
-  | .set d x,.set e y => d == e && eq x y
-  | .bin f d x y,.bin g e u v => decide (f = g) && d == e && eq x u && eq y v
-  | .select f d x y a' b',.select g e u v k j =>
-    decide (f = g) && d == e && eq x u && eq y v && eq a' k && eq b' j
-  | .cmp f x y,.cmp g u v => decide (f = g) && eq x u && eq y v
-  | .divmod d r x y,.divmod e s u v => d == e && r == s && eq x u && eq y v
-  | .scalar d (.ofWord p x),.scalar e (.ofWord q u) => d == e && decide (p = q) && eq x u
-  | _,_ => false
+private theorem original_value (held : Holds facts s) :
+    meaning s (original facts a) = meaning s a := by
+  induction facts generalizing a with
+  | nil => rfl
+  | cons pair rest ih =>
+    rcases pair with ⟨dst,src⟩
+    obtain ⟨copy,prior⟩ := List.forall_mem_cons.mp held
+    rw [original,ih prior]
+    split
+    · rename_i eq
+      subst a
+      exact copy.symm
+    · rfl
 
-private theorem words (h : matchesWord facts a b = true) (holds : Holds facts s) :
-    runOp policy s m a = runOp policy s m b := by
-  unfold matchesWord at h
+private theorem equal_reads (same : meaning s a = meaning s b) :
+    readArg s a = readArg s b ∧ readInteger s a = readInteger s b := by
+  cases a <;> cases b <;> simp only [meaning] at same
+  case lit.lit => cases same; exact ⟨rfl,rfl⟩
+  case lit.reg => simp [readArg,readInteger,←same,bind,Except.bind,pure,Except.pure]
+  case reg.lit => simp [readArg,readInteger,same,bind,Except.bind,pure,Except.pure]
+  case reg.reg => simp only [readArg,readInteger,same,and_self]
+
+private def matchesReads (facts : Facts) (a b : Op) :=
+  if a = b then true
+  else !(b matches .bank .. | .protocol .. | .choice | .joinStart | .call ..) &&
+    decide (mapReads (original facts) a = mapReads (original facts) b)
+
+private theorem read_match (h : matchesReads facts a b = true) :
+    mapReads (original facts) a = mapReads (original facts) b := by
+  unfold matchesReads at h
   split at h
-  · rename_i e; cases e; rfl
-  · dsimp only at h
-    split at h <;> try contradiction
-    all_goals simp only [Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq] at h
-    all_goals first
-      | obtain ⟨⟨⟨⟨⟨rfl,rfl⟩,u⟩,v⟩,k⟩,j⟩ := h
-        simp only [runOp,apply_ite (readArg s),same_read u holds,same_read v holds,same_read k holds,same_read j holds]
-      | obtain ⟨⟨⟨rfl,rfl⟩,u⟩,v⟩ := h
-        simp only [runOp,scalarResult,same_read u holds,same_read v holds]
-      | obtain ⟨⟨rfl,u⟩,v⟩ := h
-        simp only [runOp,scalarResult,same_read u holds,same_read v holds]
-      | obtain ⟨⟨rfl,rfl⟩,u⟩ := h
-        simp only [runOp,scalarResult,same_read u holds]
-      | obtain ⟨rfl,u⟩ := h
-        simp only [runOp,scalarResult,same_read u holds]
-
-private theorem storage (h : matchesStorage facts a b = true) (holds : Holds facts s) :
-    runOp policy s m a = runOp policy s m b := by
-  unfold matchesStorage at h
-  dsimp only at h
-  split at h <;> try contradiction
-  all_goals simp only [Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq] at h
-  all_goals first
-    | obtain ⟨⟨⟨rfl,rfl⟩,u⟩,v⟩ := h
-      simp only [runOp,same_read u holds,same_read v holds]
-    | obtain ⟨⟨rfl,u⟩,v⟩ := h
-      simp only [runOp,same_read u holds,same_read v holds]
-    | obtain ⟨⟨⟨rfl,rfl⟩,rfl⟩,u⟩ := h
-      simp only [runOp,same_read u holds]
-    | obtain ⟨⟨rfl,rfl⟩,u⟩ := h
-      simp only [runOp,same_read u holds]
-    | obtain ⟨rfl,u⟩ := h
-      simp only [runOp,same_read u holds]
+  · rename_i e; rw [e]
+  · exact of_decide_eq_true (Bool.and_eq_true_iff.mp h).2
 
 private def windows (facts : Facts) : List CallWindow → List CallWindow → Bool
   | [],[] => true
@@ -324,7 +310,7 @@ def matchesOp (facts : Facts) (a b : Op) : Bool :=
   | .call n ts args ws,.call m us given vs =>
     n == m && decide (ts = us) && args == given && windows facts ws vs
   | .fromWords d xs,.fromWords e ys => d == e && inputs facts xs ys
-  | _,_ => matchesWord facts a b || matchesStorage facts a b
+  | _,_ => matchesReads facts a b
 
 theorem same_effect (h : matchesOp facts a b = true) (holds : Holds facts s)
     (ran : runOp policy s m b = .ok out) : runOp policy s m a = .ok out := by
@@ -343,9 +329,9 @@ theorem same_effect (h : matchesOp facts a b = true) (holds : Holds facts s)
     have len := congrArg List.length args
     simp only [List.length_map] at len
     simpa only [runOp,len,List.mapM_toArray,equal] using ran
-  · rcases Bool.or_eq_true_iff.mp h with scalar|address
-    · exact (words scalar holds).trans ran
-    · exact (storage address holds).trans ran
+  · have unchanged (op : Op) : runOp policy s m (mapReads (original facts) op) = runOp policy s m op :=
+      run_mapReads (fun _ => (equal_reads (original_value holds)).1) (fun _ => (equal_reads (original_value holds)).2)
+    rw [←unchanged a,read_match h,unchanged b,ran]
 
 /-- Observation records the selected worker, type arguments, actual slot
     positions and values of each projected window. -/
@@ -362,37 +348,25 @@ theorem same_call (h : matchesOp facts a (.call n ts args ws) = true) (held : Ho
     have eq := window_inputs held bounds
     exact ⟨_,rfl,eq,prepare_congr _ _ eq⟩
   · contradiction
-  · simp [matchesWord,matchesStorage] at h
+  · simp [matchesReads] at h
     exact ⟨ws,h,rfl,rfl⟩
-
-/-- Distinguish allocation at a given destination from every other request.
-    The ordered input values also determine the exact number of cells. -/
-inductive Request where
-  | words (dst : Nat) (values : List (Result UInt64))
-  | exact (op : Op)
-
-def request (s : Slots) : Op → Request
-  | .fromWords d xs => .words d (xs.map (readArg s))
-  | op => .exact op
 
 theorem same_request (h : matchesOp facts a b = true) (held : Holds facts s)
     (eligible : Provider.canRefuse b = true) :
     Provider.canRefuse a = true ∧ request s a = request s b := by
-  cases Provider.mayDeny eligible
-  case words =>
-    unfold matchesOp at h
-    split at h <;> try contradiction
-    · rename_i eq
-      cases eq
-      simp only [Bool.and_eq_true,beq_iff_eq] at h
-      exact ⟨rfl,by simp only [request,h.1,(equal_inputs held h.2).1]⟩
-    · simp [matchesWord,matchesStorage] at h
-      rw [h]
-      exact ⟨eligible,rfl⟩
-  all_goals simp [matchesOp,matchesWord,matchesStorage] at h
-  all_goals rw [h]; exact ⟨eligible,rfl⟩
+  unfold matchesOp at h
+  split at h <;> try contradiction
+  · simp only [Bool.and_eq_true,beq_iff_eq] at h
+    exact ⟨rfl,by simp only [request,h.1,(equal_inputs held h.2).1]⟩
+  · have unchanged (op : Op) : denial s (mapReads (original facts) op) = denial s op :=
+      same_denial (fun _ => (equal_reads (original_value held)).1)
+    have both : denial s a = denial s b := by rw [←unchanged a,read_match h,unchanged b]
+    simp only [denial,eligible,↓reduceIte] at both
+    split at both
+    · exact ⟨by assumption,Option.some.inj both⟩
+    · contradiction
 
 theorem same_scheduled (h : matchesOp facts a b = true) (event : Provider.Observed dec b s ok t) : a = b := by
-  cases event <;> simpa [matchesOp,matchesWord,matchesStorage] using h
+  cases event <;> simpa [matchesOp,matchesReads] using h
 
 end Vive.Compiler.Correspondence.Frame.Homes
