@@ -294,9 +294,7 @@ private def Emitter.emitBody (e : Emitter) (tableWords : TableReader) (code : Li
         | some extent => "if (" ++ e.place fields.source ++ ".len < UINT64_C(" ++ toString extent ++ ")) "
         | none => ""
       entry ++ ["  " ++ test ++ go fields.failure]
-  let exits ← plans.zipIdx.mapM fun (plan,i) => do
-    let drops ← plan.mapM fun slot => do return e.layout.drop (← e.typeAt slot) (e.place slot)
-    return Statement.mark ("F" ++ toString i) ++ " " ++ String.intercalate " " (drops ++ ["return -1;"])
+  let exits ← e.faultExits plans
   let locals := e.proc.decl.locals.zipIdx.filterMap fun (s,j) => do
     let i := e.argumentCount + j
     if let some (.literal b) := s.byteSource then some (e.byteLiteralDecl i b)

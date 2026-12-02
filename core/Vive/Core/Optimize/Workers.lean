@@ -109,4 +109,16 @@ def WorkerPlan.loopSelections (w : WorkerPlan) (goal : Loops.Goal) : List (Strin
     frame.targets.filterMap fun (target,selection) =>
       if target == goal then some (frame.variant.name ++ "/" ++ goalName target,selection) else none
 
+
+theorem frames_member (member : w ∈ frames graph procedures inputs banked faulty finite) :
+    w.toProcedure ∈ procedures := by
+  obtain ⟨_,origin,rfl⟩ := List.mem_map.mp member
+  exact origin
+
+theorem select_member (member : w ∈ select graph summaries candidates reader_ prepared) :
+    ∃ frame ∈ candidates, w.toProcedure = frame.toProcedure := by
+  obtain ⟨_,chosen,rfl⟩ := List.mem_map.mp member
+  obtain ⟨frame,origin,rfl⟩ := List.mem_map.mp chosen
+  exact ⟨frame,origin,rfl⟩
+
 end Vive.Core.Optimizer.Workers

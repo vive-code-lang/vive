@@ -1,0 +1,62 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Load
+import Vive.Core.KeyLower
+import Vive.Core.Native.Transfers.Check
+
+open Vive Core Reference
+
+private def program := "
+proc update in n:word ok = err =
+  eq n 0 -> ok refused
+ok:
+  return ok
+refused:
+  set n 100
+  return err
+end
+proc relay in n:word ok = err =
+  call update n ?
+  return ok
+end
+proc entry in n:word ok = err =
+  call relay n ?
+  return ok
+end
+proc compare in prefix:bytes suffix:bytes ok = err =
+  return ok
+end
+proc partition in bytes:bytes i:word count:word ok = err =
+  call compare bytes[0,i] bytes[i,count] ?
+  return ok
+end
+"
+
+private def test : Result Unit := do
+  let p ← Compiler.fromSource program
+  let g ← p.reachable "entry"
+  let cert ← Native.Transfers.certify g "entry"
+  let l := cert.lowering
+  -- Only one refusal arm writes the slot, two frames below the caller.
+  if (Native.Transfers.inspect {l with inputs := l.inputs.insert "relay" [0]}).isOk then
+    throw "accepted an omitted write on a nested refusal"
+  let g ← p.reachable "partition"
+  let cert ← Native.Transfers.certify g "partition"
+  let l := cert.lowering
+  let some f := l.workerFrames.find? (·.proc.decl.name == "partition") | throw "missing worker"
+  let e := l.emitter f
+  let some (.step (.call n _ args ws) ..) := f.proc.code.find? (· matches .step (.call ..) ..)
+    | throw "missing call"
+  let child ← g.procedure n
+  let (_,tests) ← e.callActuals n child.decl.args args ws
+  unless tests.size == 1 do throw "the sibling window suffices to bound the prefix"
+  let input := fun i => #[some (Value.byteView ⟨7,1,3⟩),some (.word i),some (.word 0)]
+  let some (actual,_) ← prepareCall (input 3) args ws | throw "refused adjacent empty window"
+  let plan ← Native.arguments e.typeAt (l.inputs.getD n []) child.decl.args args ws
+  let some (.byteView v) := (Native.Transfers.enter (input 3) plan)[1]! | throw "lost window"
+  let some (.byteView w) := actual[1]! | throw "lost Reference window"
+  unless v.start == 1 && v.length == 0 && w.start == v.start do throw "empty window changed parent address"
+  unless (← prepareCall (input 4) args ws).isNone do throw "accepted an oversized prefix"
+
+def main : IO Unit := do
+  IO.ofExcept test
+  IO.println "Nested refusal, window guard elision and descriptor transfer passed"

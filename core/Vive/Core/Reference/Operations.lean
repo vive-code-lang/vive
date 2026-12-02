@@ -230,7 +230,7 @@ theorem Reference.prepare_whole_source {v : Value} {j : Nat} (done : prepareCall
   | none => simp [gatherArgs, List.getElem?_toArray, List.getElem?_map, index] at original
   | some i => exact ⟨i, rfl, by simpa [gatherArgs, List.getElem?_toArray, List.getElem?_map, index] using original⟩
 
-private theorem view_slot {slots : Slots} (h : readByteView slots i = .ok v) :
+theorem Reference.view_slot {slots : Slots} (h : readByteView slots i = .ok v) :
     slots[i]! = some (.byteView v) := by
   obtain ⟨value,live,done⟩ := Result.bind_ok h
   cases value <;> try contradiction
@@ -326,6 +326,21 @@ def Reference.WindowInputs (slots : Slots) (xs : List Nat) (w : CallWindow) : Pr
 
 def Reference.WindowSlice (s : Slots) (w : CallWindow) (parent child : ByteView) : Prop :=
   ∃ i n, readArg s w.start = .ok i ∧ readArg s w.count = .ok n ∧ parent.window i.toNat n.toNat = some child
+
+theorem Reference.prepare_fits (ws : List CallWindow)
+    (fits : ∀ w ∈ ws, ∃ v a b, readByteView s xs[w.position]! = .ok v ∧
+      readArg s w.start = .ok a ∧ readArg s w.count = .ok b ∧ a.toNat + b.toNat ≤ v.length) :
+    ∃ values parents, prepareCall s xs ws = .ok (some (values,parents)) := by
+  have go (windows : List CallWindow) (included : ∀ w ∈ windows, w ∈ ws) (slots parents) :
+      ∃ values retained, prepareWindows s xs windows slots parents = .ok (some (values,retained)) := by
+    induction windows generalizing slots parents with
+    | nil => exact ⟨_,_,rfl⟩
+    | cons w ws ih =>
+      obtain ⟨v,a,b,view,first,n,cover⟩ := fits w (included w (.head _))
+      simp only [prepareWindows,view,first,n,bind,Except.bind,ByteView.window,
+        Nat.not_lt_of_ge cover,↓reduceIte]
+      exact ih (fun w h => included w (.tail _ h)) _ _
+  exact go ws (fun _ h => h) _ _
 
 /-- Well-typed operands always have a preflight outcome. A successful
     preflight returns exactly the selected views of the untouched caller. -/

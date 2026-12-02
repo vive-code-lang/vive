@@ -57,17 +57,22 @@ private def elemType (e : Emitter) (i : Nat) : Result Ty := do
 
 /-- A faulting callee settled every actual slot it received. A caller's
     other live owners, in checker-defined unwind order, are its responsibility. -/
-private def Emitter.cleanup (e : Emitter) (pc : Nat) (passed : List Nat) : Result (List Nat) := do
+def Emitter.cleanup (e : Emitter) (pc : Nat) (passed : List Nat) : Result (List Nat) := do
   let some live := (e.proc.unwindAt? (pc)) | throw s!"missing checked unwind plan at {e.proc.decl.name}:{pc}"
   return live.filter fun i => !passed.contains i
 
-def Emitter.cleanups (e : Emitter) (code : List (Instr × Nat)) : Result (List (List Nat)) := do
-  let mut plans := []
-  for (ins,pc) in code do
-    if let some args := ins.faultArgs e.faulty then
-      let plan ← e.cleanup pc args
-      unless plans.contains plan do plans := plans ++ [plan]
-  return plans
+def Emitter.cleanups (e : Emitter) (code : List (Instr × Nat)) : Result (List (List Nat)) :=
+  code.foldlM add []
+where
+  add (plans : List (List Nat)) (site : Instr × Nat) : Result (List (List Nat)) := do
+    let some args := site.1.faultArgs e.faulty | return plans
+    let plan ← e.cleanup site.2 args
+    return if plans.contains plan then plans else plans ++ [plan]
+
+def Emitter.faultExits (e : Emitter) (plans : List (List Nat)) : Result (List Statement) :=
+  plans.zipIdx.mapM fun (plan,i) => do
+    let drops ← plan.mapM fun slot => do return e.layout.drop (← e.typeAt slot) (e.place slot)
+    return Statement.mark ("F" ++ toString i) ++ " " ++ String.intercalate " " (drops ++ ["return -1;"])
 
 def Emitter.faultJump (e : Emitter) (plans : List (List Nat)) (pc : Nat) (args : List Nat) :
     Result Statement := do
@@ -181,6 +186,49 @@ def Instructions.extremumSymbol? (cmp : Cmp) (x y yes no : Arg) : Option String 
   if StoredWord.selectsMin cmp x y yes no then some "vv_word_min"
   else if StoredWord.selectsMin cmp x y no yes then some "vv_word_max"
   else none
+
+/-- Move the full value and, when present, its auxiliary bank. The old
+    descriptor bytes need not be cleared after ownership has passed. -/
+structure PlaceMove where
+  source : String
+  destination : String
+  ty : Ty
+  banks : Option (String × String)
+
+def Emitter.placeMove (e : Emitter) (ty : Ty) (src dst : Nat) : PlaceMove :=
+  let swap := e.banked && (ty == .owner || e.savedBanks.contains src)
+  ⟨e.place src,e.place dst,ty,if swap then some (e.bank src,e.bank dst) else none⟩
+
+def PlaceMove.render (t : PlaceMove) (layout : Layout) : String :=
+  let exchange := t.banks.elim "" fun (a,b) => s!"vive_swap_banks({a}, {b}); "
+  exchange ++ layout.transfer t.ty t.destination t.source
+
+def Emitter.invoke (e : Emitter) (plans : List (List Nat)) (pc yes no : Nat) (callee : CheckedProc)
+    (name : String) (args : List Nat) (operands : Array String × Array String) : Result Statement := do
+  let (actuals,guards) := operands
+  let check : Statement := if guards.isEmpty then "" else "if (" ++ String.intercalate " || " guards.toList ++ ") " ++ go no ++ " "
+  let target := e.toModule.symbol name ++ (if e.direct.contains pc then "_full" else "")
+  let banks := e.bankActuals name args
+  let arguments := "(" ++ String.intercalate ", " (banks ++ actuals.toList) ++ ")"
+  let invocation := target ++ arguments
+  if let some tail := e.frames.tails[(e.proc.decl.name,pc)]? then
+    match tail with
+    | .restart => return go 0
+    | .sameABI => return "{\n#if defined(__clang__) && __has_attribute(musttail)\n__attribute__((musttail))\n#endif\nreturn " ++ invocation ++ "; }"
+    | .direct => return "return " ++ invocation ++ ";"
+  if e.finiteCaller.any (fun c => c.calls.lookup pc == some name) && !e.direct.contains pc then
+    let selected := "vv_finite_inputs ? " ++ target ++ "_finite" ++ arguments ++ " : " ++ invocation
+    return check ++ Statement.target finiteFmaTarget (cond selected yes no) (cond invocation yes no)
+  let channel := callee.decl.capabilities.entry.ends
+  if !e.proc.decl.body[pc]!.tailCall && (channel.tx || channel.rx) then
+    let fault : Statement ← if e.faulty.contains name then do
+      pure (" if (status < 0) " ++ (← e.faultJump plans pc args)) else pure ""
+    return check ++ "{ struct vive_channel_observation saved = vive_channel_local; int status = " ++
+      invocation ++ "; vive_channel_local = saved;" ++ fault ++ " " ++ cond "status" yes no ++ " }"
+  unless e.faulty.contains name do
+    return check ++ cond invocation yes no
+  return check ++ "{ int status = " ++ invocation ++ "; if (status < 0) " ++ (← e.faultJump plans pc args) ++
+    " " ++ cond "status" yes no ++ " }"
 
 def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
     (body : Optimizer.Body) (gate : Option (GuardedAccess e.proc) := none)
@@ -305,9 +353,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       guarded (i ++ " < UINT64_C(" ++ toString t.words.size ++ ")") (i ++ " = table[" ++ i ++ "];") ++ "\n}"
   | .move src dst =>
     let ty ← e.typeAt src
-    let movesRow := e.banked && (ty == .owner || e.savedBanks.contains src)
-    let exchange := if movesRow then s!"vive_swap_banks({e.bank src}, {e.bank dst}); " else ""
-    return success (exchange ++ e.layout.transfer ty (r dst) (r src))
+    return success ((e.placeMove ty src dst).render e.layout)
   | .drop i =>
     let type ← e.typeAt i
     return success (e.layout.drop type (r i))
@@ -582,30 +628,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => throw "native: key derivation was not lowered"
   | .call name _ args windows =>
     let callee ← lookupProc e.graph name
-    let (actuals, guards) ← e.callActuals name callee.decl.args args windows
-    let check : Statement := if guards.isEmpty then "" else "if (" ++ String.intercalate " || " guards.toList ++ ") " ++ go no ++ " "
-    let target := e.toModule.symbol name ++ (if e.direct.contains pc then "_full" else "")
-    let banks := e.bankActuals name args
-    let arguments := "(" ++ String.intercalate ", " (banks ++ actuals.toList) ++ ")"
-    let invocation := target ++ arguments
-    if let some tail := e.frames.tails[(e.proc.decl.name,pc)]? then
-      match tail with
-      | .restart => return go 0
-      | .sameABI => return "{\n#if defined(__clang__) && __has_attribute(musttail)\n__attribute__((musttail))\n#endif\nreturn " ++ invocation ++ "; }"
-      | .direct => return "return " ++ invocation ++ ";"
-    if e.finiteCaller.any (fun c => c.calls.lookup pc == some name) && !e.direct.contains pc then
-      let selected := "vv_finite_inputs ? " ++ target ++ "_finite" ++ arguments ++ " : " ++ invocation
-      return check ++ Statement.target finiteFmaTarget (cond selected yes no) (cond invocation yes no)
-    let channel := callee.decl.capabilities.entry.ends
-    if !e.proc.decl.body[pc]!.tailCall && (channel.tx || channel.rx) then
-      let fault : Statement ← if e.faulty.contains name then do
-        pure (" if (status < 0) " ++ (← e.faultJump plans pc args)) else pure ""
-      return check ++ "{ struct vive_channel_observation saved = vive_channel_local; int status = " ++
-        invocation ++ "; vive_channel_local = saved;" ++ fault ++ " " ++ cond "status" yes no ++ " }"
-    unless e.faulty.contains name do
-      return check ++ cond invocation yes no
-    return check ++ "{ int status = " ++ invocation ++ "; if (status < 0) " ++ (← e.faultJump plans pc args) ++
-      " " ++ cond "status" yes no ++ " }"
+    e.invoke plans pc yes no callee name args (← e.callActuals name callee.decl.args args windows)
 
 end Native
 end Vive.Core

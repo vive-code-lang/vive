@@ -1,0 +1,163 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.Transfers.Return
+import Vive.Core.CallFrameProof
+import Vive.Analysis.Reachable
+
+/-! Discharge omitted-write obligations from the reached callee bodies.
+    Forwarded operands can lead to cycles and opaque providers. -/
+namespace Vive.Core.Native
+namespace Transfers
+open Reference Analysis.Reachable
+
+abbrev Formal := String × Nat
+
+def forwards (i : Nat) : Instr → List Formal
+  | .step (.call n _ args ws) .. => args.zipIdx.filterMap fun (s,j) =>
+    if s = i ∧ ∀ w ∈ ws, w.position ≠ j then some (n,j) else none
+  | _ => []
+
+def preserves (i : Nat) : Instr → Bool
+  | .step (.call ..) .. => true
+  | .step op .. => CallFrame.keeps {} i true op && CallFrame.keeps {} i false op
+  | _ => true
+
+def promised (d : Proc) (j : Nat) : Bool :=
+  let retained := match d.nativeLeaf with | some (.linked w) => w.retained.contains j | _ => true
+  retained && (d.args[j]?).any fun a => a.live && d.liveOnExit true a && d.liveOnExit false a
+
+def children (p : Checked) (key : Formal) : Result (List Formal) :=
+  match p.findProc? key.1 with
+  | none => .error s!"{key.1}: no procedure for the proposed argument transfer"
+  | some q =>
+    if (!q.decl.nativeLeaf.isSome || promised q.decl key.2) && q.code.all (preserves key.2) then
+      .ok (q.code.toList.flatMap (forwards key.2))
+    else .error s!"{key.1}: could not prove that argument {key.2} retains its value"
+
+structure Retention (p : Checked) (seeds : List Formal) where
+  claims : List Formal
+  checked : reachableFromRoots seeds (children p) = .ok claims
+
+theorem Retention.seed (c : Retention p seeds) (h : item ∈ seeds) : item ∈ c.claims :=
+  ((reachableFromRoots_exact c.checked).2.1 item).mpr (.root h)
+
+theorem Retention.accepted (c : Retention p seeds) (claim : (n,i) ∈ c.claims)
+    (found : p.findProc? n = some q) :
+    (q.decl.nativeLeaf.isSome → promised q.decl i) ∧ q.code.all (preserves i) ∧
+      ∀ f ∈ q.code.toList.flatMap (forwards i), f ∈ c.claims := by
+  obtain ⟨_,ok,covered⟩ := (reachableFromRoots_exact c.checked).2.2 _ claim
+  simp only [children,found] at ok
+  split at ok
+  · rename_i permit
+    cases Except.ok.inj ok
+    obtain ⟨ifLeaf,local_⟩ := Bool.and_eq_true_iff.mp permit
+    exact ⟨fun h => by simpa [h] using ifLeaf,local_,covered⟩
+  · contradiction
+
+private theorem Retention.called (c : Retention p seeds) (claim : (n,i) ∈ c.claims)
+    (found : p.findProc? n = some q) {pc : Nat}
+    (site : q.code[pc]? = some (.step (.call name ts args ws) yes no))
+    (pos : (i,j) ∈ args.zipIdx) (whole : ∀ w ∈ ws, w.position ≠ j) : (name,j) ∈ c.claims := by
+  apply (c.accepted claim found).2.2
+  apply List.mem_flatMap.mpr
+  refine ⟨_,Array.mem_toList.mpr (Array.mem_of_getElem? site),?_⟩
+  exact List.mem_filterMap.mpr ⟨(i,j),pos,if_pos ⟨rfl,whole⟩⟩
+
+/-- The provider supplies only the positions reached from omitted
+    writes. For linked libraries these must be declared retained. -/
+def Retention.supply (c : Retention p seeds) : Provider.Supply := fun d args _ returned =>
+  args.size ≤ returned.size ∧ ∀ j, (d.name,j) ∈ c.claims → returned[j]! = args[j]!
+
+theorem Retention.staged {staged : Slots} (c : Retention p seeds) (found : p.findProc? q.decl.name = some q)
+    (leaf : q.decl.nativeLeaf.isSome) (arity : args.size = q.decl.args.length) :
+    c.supply q.decl args ok (Provider.commit q.decl args staged ok) := by
+  refine ⟨by simp [Provider.commit,arity],?_⟩
+  intro j claim
+  have h := (c.accepted claim found).1 leaf
+  unfold promised at h
+  obtain ⟨_,live⟩ := Bool.and_eq_true_iff.mp h
+  cases slot : q.decl.args[j]? <;> simp [slot] at live
+  rw [Provider.commit_at slot]
+  cases ok <;> simp [live.1.1,live.1.2,live.2]
+
+private theorem primitive (safe : preserves i (.step op y z) = true)
+    (ran : runOp policy slots m op = .ok out) : out.slots[i]? = slots[i]? := by
+  unfold preserves at safe
+  split at safe
+  · rename_i eq
+    cases eq; cases ran
+  · rename_i excluded eq
+    cases eq
+    apply CallFrame.primitive_frame (plan := {}) ran
+    obtain ⟨yes,no⟩ := Bool.and_eq_true_iff.mp safe
+    cases out.ok <;> assumption
+  · rename_i impossible
+    exact (impossible _ _ _ rfl).elim
+
+private theorem frameSize (path : Provider.History p policy supplied proc start pc s) : s.size = start.size := by
+  induction path with
+  | entry => rfl
+  | jump _ _ ih | denied _ _ _ ih | windowRefused _ _ _ ih => exact ih
+  | op _ _ raw ih => exact (run_size raw).trans ih
+  | call _ _ _ _ _ _ ih _ | native _ _ _ _ _ _ ih => simpa only [restoreArgs_size,moveArgs_size] using ih
+
+private theorem caller (prepared : prepareCall s xs ws = .ok (some (actual,parents)))
+    (room : actual.size ≤ returned.size) (held : ∀ j : Nat, (i,j) ∈ xs.zipIdx →
+      (∀ w ∈ ws, w.position ≠ j) → returned[j]! = actual[j]!) :
+    (restoreArgs (moveArgs s xs) xs (restoreParents parents returned))[i]? = s[i]? := by
+  by_cases h : i ∈ xs
+  · by_cases inside : i < s.size
+    · obtain ⟨j,pos⟩ := List.mem_iff_getElem?.mp h
+      rw [getElem?_pos s i inside,←getElem!_pos s i inside]
+      apply ByteInputs.call_restore (by rwa [moveArgs_size]) ⟨(i,j),List.mem_zipIdx_iff_getElem?.mpr pos,rfl⟩
+      rintro ⟨k,n⟩ at_ same
+      change k = i at same
+      subst k
+      exact restoration prepared room at_ (held n at_)
+    · rw [getElem?_neg s i inside,getElem?_neg _ i (by simpa [restoreArgs_size,moveArgs_size] using inside)]
+  · exact Range.call_other _ _ _ _ h
+
+private theorem input_eq {actual returned : Slots} (inside : i < actual.size) (eq : returned[i]? = (entrySlots q actual)[i]?) :
+    returned[i]! = actual[i]! := by
+  rw [CallInventory.value_eq_join,eq,entrySlots,Array.getElem?_append_left inside,←CallInventory.value_eq_join]
+
+/-- Retention is derived by induction on the real call history. A
+    forwarding cycle needs no termination hypothesis. -/
+theorem Retention.kept (c : Retention p seeds) (history : Provider.History p policy c.supply q start pc values) :
+    ∀ {n i}, (n,i) ∈ c.claims → p.findProc? n = some q → values[i]? = start[i]? := by
+  induction history with
+  | entry => intros; rfl
+  | jump _ _ ih | denied _ _ _ ih | windowRefused _ _ _ ih => exact @ih
+  | op _ site raw ih =>
+    intro n i claim found
+    have safe := (c.accepted claim found).2.1
+    have checked := Array.all_eq_true'.mp safe _ (Array.mem_of_getElem? site)
+    exact (primitive checked raw).trans (ih claim found)
+  | call _ site prepared hit before _ ih sub =>
+    intro n i claim found
+    refine (caller prepared (by rw [frameSize before]; simp [entrySlots]) ?_).trans (ih claim found)
+    intro j pos plain
+    have needed := c.called claim found site pos plain
+    have kept := sub needed (by rwa [Checked.findProc?_eq])
+    have inside := (List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp pos)).1
+    exact input_eq (by rw [prepare_size prepared]; exact inside) kept
+  | native _ site prepared hit _ given ih =>
+    intro n i claim found
+    refine (caller prepared given.1 ?_).trans (ih claim found)
+    intro j pos plain
+    apply given.2
+    have name := List.find?_some hit
+    simp only [beq_iff_eq] at name
+    rw [name]
+    exact c.called claim found site pos plain
+
+theorem Retention.returned {returned : Slots} (c : Retention p seeds) (found : p.findProc? name = some q)
+    (needed : ∀ j ∈ positions, j < args.size ∧ (name,j) ∈ c.claims)
+    (path : Provider.History p policy c.supply q (entrySlots q args) pc returned) :
+    Holds positions args returned := by
+  refine ⟨by rw [frameSize path]; simp [entrySlots],?_⟩
+  intro j h
+  obtain ⟨inside,claim⟩ := needed j h
+  exact input_eq inside (c.kept path claim found)
+
+end Transfers
+end Vive.Core.Native
