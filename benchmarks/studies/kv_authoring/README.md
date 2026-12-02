@@ -1,6 +1,6 @@
 # One or two authors on a durable KV change
 
-Does splitting a change across two authors shorten the time to a correct, reviewed program at the same total token budget? The [task](task.md) adds a conditional write to the existing [Vive service](../../../examples/durable-kv/) and its [Rust control](../durable_kv/service.rs). Both must agree on the wire request, index revision, journal bytes, crash recovery and fatal I/O failures. The trial edits disposable copies.
+Does splitting a change across two authors shorten the time to a correct, reviewed program at the same total token budget? The [task](task.md) adds a conditional write to the existing [Vive service](../../../examples/durable-kv/) and its [Rust control](../durable_kv/service.rs). Both must agree on the wire request, index revision, journal bytes, crash recovery and fatal I/O failures. The trial edits disposable copies. See the [two live trials and compiler replays](../../results/2026-12-02-kv-authoring/README.md) for measurements.
 
 ## Run
 
