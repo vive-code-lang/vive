@@ -59,7 +59,8 @@ private def prepareBindings (p : Program) (rechecking : Bool)
       else pure (spec.elaborate d.name d.origin d.location d.isPrivate)
     | none => atSource d.location (ValueInputs.expand d)
   let headers := imports.members.map (·.signature)
-  let (p, workers, authored, residents) ← ExclusiveSlices.lower {p with procs := sources} headers imports.slices ((memo.map (·.package)).getD "")
+  let p ← Check.parallelProviders {p with procs := sources} headers
+  let (p, workers, authored, residents) ← ExclusiveSlices.lower p headers imports.slices ((memo.map (·.package)).getD "")
   let localScope ← ProcedureScope.bind p.procs memo.isSome
   let scope ← localScope.addImports headers
   -- Generated names are fresh across every input declaration and call token.

@@ -59,6 +59,11 @@ def check():
     nested, = query("coverage", "bench/concurrency/owned-channel/scalar-spawn.vive", "spawn_twice")["exports"]
     assert nested["proofs"]["scheduledReturn"]["status"] == "proved"
     assert nested["proofs"]["parallelExecution"]["status"] == nested["proofs"]["interleaving"]["status"] == "proved"
+    native, = query("coverage", "bench/foreign/writable-view/writes.vive", "joined")["exports"]
+    assert all(native["proofs"][k]["status"] == "conditional"
+               for k in ("hostedExecution", "byteAuthority", "workerSeparation", "scheduledBounds")), native
+    table, = query("coverage", "tests/integration/typed_modules/frame.vive", "insert_or_default")["exports"]
+    assert all(table["proofs"][k]["status"] == "proved" for k in ("referenceFrame", "scheduledBounds")), table
     sliced, = query("coverage", "bench/owned-octets/joined-slice.vive")["exports"]
     assert sliced["proofs"]["scheduledReturn"]["status"] == "proved"
 
