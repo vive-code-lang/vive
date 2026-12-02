@@ -1,5 +1,5 @@
 import Vive.Analysis.Flow
-import Vive.Core.Reference.Machine
+import Vive.Core.Reference.InstructionStep
 
 /-! Execution histories and frame sizes for the reference machine. -/
 namespace Vive.Core
@@ -75,59 +75,16 @@ def Reference.validNext (p : Checked) (policy : RunPolicy) (root : CheckedProc) 
 theorem Reference.advance_valid (current : Current p policy root initial f stack)
     (stepped : advance p policy f stack mem = .ok next) : validNext p policy root initial next := by
   obtain ⟨start,saved,prior⟩ := current
-  cases found : f.proc.code[f.pc]? with
-  | none => simp [advance,found,throw] at stepped
-  | some instr =>
-    cases instr with
-    | fault =>
-      simp [advance,found,pure,Except.pure] at stepped
-      subst next
-      trivial
-    | jump dst =>
-      simp [advance,found,pure,Except.pure] at stepped
-      subst next
-      exact ⟨_,saved,History.jump prior found⟩
-    | ret ok =>
-      cases saved with
-      | root =>
-        simp [advance,found,pure,Except.pure] at stepped
-        subst next
-        exact ⟨_,prior,found⟩
-      | push outer before call prepared resolved =>
-        simp [advance,found,pure,Except.pure] at stepped
-        subst next
-        exact ⟨_,outer,History.call before call prepared resolved prior found⟩
-    | step op yes no =>
-      have ordinary : (do
-            let out ← runOp policy f.slots mem op
-            pure (Next.next {f with pc := if out.ok then yes else no, slots := out.slots} stack out.mem)) =
-              .ok next → validNext p policy root initial next := by
-        intro ran
-        obtain ⟨out,raw,done⟩ := Result.bind_ok ran
-        cases done
-        exact ⟨_,saved,History.op prior found raw⟩
-      cases op <;> try exact ordinary (by simpa [advance,found] using stepped)
-      case call name types args windows =>
-        cases prepared : prepareCall f.slots args windows with
-        | error => simp [advance,found,prepared,bind,Except.bind] at stepped
-        | ok result =>
-          cases result with
-          | none =>
-            simp [advance,found,prepared,bind,Except.bind,pure,Except.pure] at stepped
-            subst next
-            cases windows with
-            | nil => simp [prepare_empty] at prepared
-            | cons w ws => exact ⟨_,saved,History.windowRefused prior found prepared⟩
-          | some pair =>
-            obtain ⟨values,parents⟩ := pair
-            cases resolved : p.procs.find? (·.decl.name == name) with
-            | none => simp [advance,found,prepared,findProc,resolved,bind,Except.bind,throw] at stepped
-            | some callee =>
-              by_cases foreign : callee.decl.nativeLeaf.isSome
-              · simp [advance,found,prepared,findProc,resolved,foreign,bind,Except.bind,throw] at stepped
-              · simp [advance,found,prepared,findProc,resolved,foreign,bind,Except.bind,pure,Except.pure] at stepped
-                subst next
-                exact ⟨_,SavedPath.push saved prior found prepared resolved,History.entry⟩
+  cases InstructionStep.observed stepped with
+  | fault _ => trivial
+  | jump site => exact ⟨_,saved,History.jump prior site⟩
+  | op site ran => exact ⟨_,saved,History.op prior site ran⟩
+  | refused site refused => exact ⟨_,saved,History.windowRefused prior site refused⟩
+  | call site prepared found _ => exact ⟨_,SavedPath.push saved prior site prepared found,History.entry⟩
+  | ret site =>
+    cases saved with
+    | root => exact ⟨_,prior,site⟩
+    | push outer previous call prepared found => exact ⟨_,outer,History.call previous call prepared found prior site⟩
 
 private inductive Prefix (p : Checked) (policy : RunPolicy) (root : CheckedProc) (args : Slots) (initial : Memory) :
     Frame → List Continuation → Memory → Prop where

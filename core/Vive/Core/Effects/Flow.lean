@@ -51,14 +51,8 @@ private def provider (ordered : Bool) (q : CheckedProc) (types : List Ty) (callb
       waits := #[.next [1,2,3],.ret true,.ret false,.call 4 0 0] ++ cb.program args 0 4
   let mut yes := output d input true
   if let some i := contract.slot then
-    let fresh := contract.wait == .newLock || contract.wait == .open
-    if fresh then yes := yes.set! i (one (.fresh []))
-    let resource := if fresh then Identity.fresh [] else atPath input[i]! []
-    let mode := contract.mode.elim (.literal 1) fun j => atPath input[j]! []
-    let payload := if ["channel.select","channel.offer"].contains contract.effect then "choice" else
-      (d.args.findSome? fun slot => match slot.ty.subst (d.params.zip types) with
-        | .buf t => some t.spelling | _ => none).getD "word"
-    let event : Event := ⟨contract.effect,resource,contract.wait,mode,payload⟩
+    if contract.fresh then yes := yes.set! i (one (.fresh []))
+  if let some event := contract.event d types input then
     events := event :: events
     if ordered && contract.wait != .immediate && contract.wait != .unknown then
       waits := #[.act event 1 2,.ret true,.ret false]

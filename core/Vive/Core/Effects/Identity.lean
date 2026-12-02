@@ -101,6 +101,21 @@ def transfer (addresses : Addresses) (state : State) (op : Op) : State := Id.run
     return fields.zipIdx.foldl (fun s (dst,i) => put s dst (select (get_ src) [i])) changed
   | _ => return changed
 
+def Provider.fresh (c : Provider) := c.wait == .newLock || c.wait == .open
+
+def Provider.payload (q : Proc) (types : List Ty) (c : Provider) :=
+  if ["channel.select","channel.offer"].contains c.effect then "choice" else
+    (q.args.findSome? fun slot => match slot.ty.subst (q.params.zip types) with
+      | .buf t => some t.spelling | _ => none).getD "word"
+
+/-- The provider's own interaction, after accounting for any callbacks.
+    A fresh resource is named on success, never by the vacant input. -/
+def Provider.event (q : Proc) (types : List Ty) (c : Provider) (input : State) : Option Event :=
+  c.slot.map fun i =>
+    let resource := if c.fresh then Identity.fresh [] else atPath input[i]! []
+    let mode := c.mode.elim (.literal 1) fun j => atPath input[j]! []
+    ⟨c.effect,resource,c.wait,mode,c.payload q types⟩
+
 def resolve (records : List Record) (args : List Slot) (permit : Permit) :
     Result (String × Nat × List Nat) := do
   let some slot := args[permit.slot]? | throw s!"no resource input in '{permit.spelling}'"
