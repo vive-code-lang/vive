@@ -160,6 +160,10 @@ def run_command(args, parser, resolved, tools):
             return
         run([resolved, 'build', *dict.fromkeys(map(lake_target, targets or TOOLS))], CORE)
         return
+    if args.command == 'coverage' and args.args[1:2] == ['--recursive']:
+        run([resolved, '--quiet', '--log-level=error', 'build', 'vive'], CORE, stdout=sys.stderr)
+        run([sys.executable, CORE/'tools/proof_inventory.py', args.args[0], *args.args[2:]], Path.cwd())
+        return
     project_coverage = args.command == 'coverage' and args.args and (
         Path(args.args[0]).is_dir() or Path(args.args[0]).suffix in ('.toml', '.vpkg'))
     if project_coverage and len(args.args) < 2:
