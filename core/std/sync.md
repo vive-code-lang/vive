@@ -140,15 +140,26 @@ recursion with unknown interactions prevent certification. External locks
 share one ordering class. A handle created at an unresolved repeated site
 cannot establish two distinct identities.
 
-[The progress proof](../Vive/Core/Effects/Progress.lean) shows that each
-reachable state either completes or has an enabled transition. Lock
-dependencies increase in rank. While a channel is blocked, each step
-decreases a second rank, so a runnable third worker cannot mask that cycle.
+Use `./dev coverage FILE PROCEDURE --waits` to check a concrete entry,
+even without a promise. [The verifier](../Vive/Core/Effects/Control.lean)
+reads the checked instructions and identities of the actual provider
+arguments. It follows both exits, transfers, callbacks, forks and joins
+without using an inferred procedure summary. In a promised entry's
+report, `projectedProgress` describes the admission model and `progress`
+gives the independent result. Opaque waits and recursive calls can be
+unsupported by the independent verifier.
 
-These claims assume a faithful projection, valid provider behavior, no
-ambient locks on entry and private fresh resources. An external participant
-can hold a mutex indefinitely. Termination, starvation, fairness and OS
-waits are outside the result.
+[The execution proof](../Vive/Core/Effects/Execution.lean) rules out a
+state where every worker is blocked on a declared wait or pending join.
+[Lock dependencies increase in rank](../Vive/Core/Effects/Traces.lean).
+Consecutive **interaction** steps with a channel blocked decrease a
+second rank. Local instructions can still loop indefinitely.
+
+The model assumes valid handles and input layouts, distinct resources
+where their identities differ, private creations, no locks already held
+at entry and a provider that obeys the declared wait and return rules.
+An external participant can hold a mutex indefinitely. Termination,
+starvation, fairness and OS waits are outside the proof.
 
 ## What isolation buys
 

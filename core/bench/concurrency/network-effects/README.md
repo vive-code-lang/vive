@@ -27,7 +27,15 @@ The observer records all four physical payload backings before the first queue o
 
 The earlier fixture allocated each message inside its sending worker. Under persistent allocation refusal, the good-order process opened both queues and attempted its first allocation eight times without sending. The current root returns on the first denied allocation and releases any prepared messages in reverse order. Refusing the second queue closes the first pair. Refusing dispatch closes both pairs and retires all four messages. All refusal paths preserve the caller’s output sentinels. [Setup fault injection](setup.c)
 
-Run from `core/` on Linux. Each command checks 25 input tuples in both orderings and seven setup failures per ordering. The optimized GCC and Clang builds and the fatal GCC sanitizer build produced the same 50 communication observations and 14 refusal results per profile.
+To check admission and [instruction-level progress](../../../Vive/Core/Effects/Execution.lean)
+on either platform, run these commands from `core/`.
+
+```sh
+lake build vive Vive.Deadlock.Effects
+python3 bench/concurrency/network-effects/replay.py --proof-only
+```
+
+For the native observer, run from `core/` on Linux. Each command checks 25 input tuples in both orderings and seven setup failures per ordering. The optimized GCC and Clang builds and the fatal GCC sanitizer build produced the same 50 communication observations and 14 refusal results per profile.
 
 ```sh
 lake build nativeC vive Vive.Deadlock.Effects

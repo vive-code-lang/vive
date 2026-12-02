@@ -74,7 +74,7 @@ def model_scripts():
     return cases
 
 
-def emit(case, actions, out):
+def check(case, actions, out):
     template = (HERE / "client.vive.in").read_text()
     bodies = "\n\n".join(worker(i, steps) for i, steps in enumerate(actions))
     text = template.replace("@SESSION@", os.path.relpath(SESSION, out)).replace("@WORKERS@", bodies)
@@ -86,9 +86,12 @@ def emit(case, actions, out):
     annotated = out / f"{case}-checked.vive"
     annotated.write_text(text.replace("proc net in", "proc net deadlock_free in"))
     checked = subprocess.run([bin_dir / "vive", "check", annotated], capture_output=True, text=True)
+    proof = json.loads(subprocess.check_output([bin_dir / "vive", "coverage", source, "net", "--waits"]))
     if case == "cycle":
+        assert proof["status"] == "unsupported" and "circular wait" in proof["firstUnsupported"]["reason"], proof
         assert checked.returncode == 1 and "circular wait" in checked.stderr, checked
     else:
+        assert proof["status"] == "proved", proof
         assert checked.returncode == 0, checked
     if case == "pipeline":
         wrong_tag = text.replace("call session_send<NumberTag,word,NumberTail>", "call session_send<BitTag,word,NumberTail>", 1)
@@ -100,7 +103,12 @@ def emit(case, actions, out):
             diagnostic = rejected.stdout + rejected.stderr
             assert rejected.returncode and all(word in diagnostic for word in (kind, "NumberTag", "BitTag")), diagnostic
             (out / f"{name}.txt").write_text(diagnostic)
-    subprocess.run([bin_dir / "vive", "check", source], check=True, stdout=subprocess.DEVNULL)
+    return source
+
+
+def emit(case, actions, out):
+    source = check(case, actions, out)
+    bin_dir = CORE / ".lake/build/bin"
     c = out / f"{case}.c"
     with c.open("w") as result:
         subprocess.run(
@@ -164,8 +172,18 @@ def run(out, cc, sanitize):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("out", type=Path)
+    parser.add_argument("out", type=Path, nargs="?")
+    parser.add_argument("--proof-only", action="store_true", help="check both networks without the Linux native observer")
     parser.add_argument("--cc", default="cc")
     parser.add_argument("--sanitize", action="store_true")
     args = parser.parse_args()
-    run(args.out.resolve(), args.cc, args.sanitize)
+    if args.proof_only:
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, actions in model_scripts().items():
+                check(name, actions, Path(tmp).resolve())
+        print("Core admission and instruction-level replay accept the two-channel pipeline and reject the cycle")
+    elif args.out is None:
+        parser.error("pass an output directory for the native run or use --proof-only")
+    else:
+        run(args.out.resolve(), args.cc, args.sanitize)

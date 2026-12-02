@@ -218,17 +218,18 @@ def Program.evidence (input : Program) : Compiler.Coverage.Evidence :=
 
 def coverage (dir name : String) (flags : List String) : IO UInt32 := do
   try
-    let spec ← Project.load (dir :: flags).toArray
+    let waits := flags.head? == some "--waits"
+    let spec ← Project.load (dir :: (if waits then flags.drop 1 else flags)).toArray
     let input ← packages ⟨dir,spec.packages,[]⟩
-    if name == "--typing" then
-      IO.println (Compiler.Coverage.declaredTyping input.checked).compress
-      return (0 : UInt32)
     let pkg := (spec.packages.back?.map (·.request.identity)).getD "" ++ "/"
-    let [q] := input.checked.procs.filter (fun q =>
-      (q.decl.name == name || q.decl.sourceName == name) &&
-      (q.decl.linkageOrigin.getD q.decl.origin).startsWith pkg)
-      | throw (IO.userError s!"unknown or ambiguous root package member '{name}'")
-    let report ← IO.ofExcept (Compiler.Coverage.report input.checked (some q.decl.name) none input.evidence)
+    let owned := fun (q : Core.CheckedProc) => (q.decl.linkageOrigin.getD q.decl.origin).startsWith pkg
+    let report ← if name == "--typing" && !waits then pure (Compiler.Coverage.declaredTyping input.checked)
+      else if name == "--entries" && !waits then IO.ofExcept <| Compiler.Coverage.inventory input.checked owned input.evidence
+      else do
+        let [q] := input.checked.procs.filter (fun q => owned q && (q.decl.name == name || q.decl.sourceName == name))
+          | throw (IO.userError s!"unknown or ambiguous root package member '{name}'")
+        if waits then IO.ofExcept <| Compiler.Coverage.waits input.checked q.decl.name
+        else IO.ofExcept <| Compiler.Coverage.report input.checked (some q.decl.name) none input.evidence
     IO.println report.compress
     return (0 : UInt32)
   catch e =>

@@ -12,8 +12,15 @@ ROOT = CORE.parent
 INTEGRATION = CORE / 'tests/integration'
 LOOP_UNITS = ['+unit.' + p.stem for p in sorted((CORE / 'tests/unit').glob('Loop*.lean'))]
 
+PROOFS = [CORE / 'Audit.lean', CORE / 'examples/check-service.lean', CORE / 'examples/check-interleaving.lean']
+
 # Build targets include compile-time unit checks. Every integration runs fresh.
 SUITES = {
+    'core-formal': (['Vive', 'viveLsp', 'vive', '+unit.CoreTyping', '+unit.ReferenceOwnership', '+unit.SurfaceInference'], [
+        *PROOFS, 'tooling/programs.py', 'tooling/Correspondence.lean', 'tooling/SurfacePrograms.lean',
+        'tooling/Linking.lean', 'tooling/NativeTransfers.lean', 'foreign_callback/Ownership.lean',
+        'checked_optimizer/Elision.lean', (CORE / 'bench/concurrency/network-effects/replay.py', '--proof-only'),
+    ]),
     'core-packages': (['packageCore', 'nativeC', 'surfaceCompiler', 'vive'], [
         'packages/check.py', 'packages/scoped_imports.py', 'packages/returned_indices.py', 'packages/edit_plans.py',
         'packages/mixed_check.py', 'packages/mixed_oracle.py',
@@ -24,8 +31,8 @@ SUITES = {
         *((CORE / 'bench/foreign' / view / 'check.py', '--cc', os.getenv('CC', 'clang'))
           for view in ('readonly-view', 'writable-view')),
     ]),
-    'core-tooling': (['nativeC', 'packageCore', 'viveLsp', 'vive', '+unit.CoreTyping'], [
-        'tooling/Correspondence.lean', 'tooling/Linking.lean',
+    'core-tooling': (['nativeC', 'packageCore', 'viveLsp', 'vive', '+unit.CoreTyping', '+unit.ReferenceOwnership'], [
+        'tooling/Correspondence.lean', 'tooling/SurfacePrograms.lean', 'tooling/Linking.lean', 'tooling/NativeTransfers.lean',
         'tooling/inspection.py', 'tooling/edits.py', 'tooling/holes.py',
         'tooling/debug.py', 'tooling/package_debug.py', 'tooling/lsp.py', 'tooling/project_lsp.py',
     ]),
@@ -42,12 +49,12 @@ SUITES = {
         'source_forms/check.py', 'source_forms/frame_places.py', 'source_forms/logical_calls.py',
         'source_forms/hex.py', 'source_forms/propagate.py', 'source_forms/word_or.py',
     ]),
-    'core-host-integration': (['nativeC', '+unit.HostTransport', 'Vive.Core.Reference.Provider', 'Vive.Editor.Project'], [
+    'core-host-integration': (['nativeC', '+unit.HostTransport', 'Vive.Core.Reference.Provider.CallbackAssets', 'Vive.Core.Reference.Provider.Shared', 'Vive.Editor.Project'], [
         'foreign_callback/Ownership.lean', 'host_views.py', 'host_storage/check.py',
         'host_text/check.py', 'scan_views.py', 'initialization/check.py',
     ]),
-    'core-linked-calls': (['vive', 'nativeC', 'declarations', 'Vive.Core.Destination.Steps'], [
-        CORE / 'std/tests/sync/Projection.lean',
+    'core-linked-calls': (['vive', 'nativeC', 'declarations', 'Vive.Core.Destination.Steps', 'Vive.Deadlock.Effects'], [
+        CORE / 'std/tests/sync/Projection.lean', (CORE / 'bench/concurrency/network-effects/replay.py', '--proof-only'),
         'linked_calls.py', 'requirements/check.py', 'place_values/check.py', CORE / 'std/tests/sync/check.py',
     ]),
     'core-loop-integration': (['vive', 'nativeC', 'Vive.Core.Optimize.Loops.Lanes.Proof'], [
@@ -70,7 +77,8 @@ def run_client(client):
     path, args = (client[0], client[1:]) if isinstance(client, tuple) else (client, ())
     path = INTEGRATION / path
     if path.suffix == '.lean':
-        command = ['lake', 'env', 'lean', '--run', path.relative_to(CORE), *args]
+        entry = [] if path in PROOFS else ['--run']
+        command = ['lake', 'env', 'lean', *entry, path.relative_to(CORE), *args]
         cwd = CORE
     else:
         command = [sys.executable, path, *args]

@@ -37,6 +37,7 @@ def lake_target(target):
 
 
 CORE_SUITES = {
+    'formal': ['core-formal'],
     'packages': ['core-packages'],
     'differential': ['core-differential'],
     'tooling': ['core-tooling'],
@@ -162,7 +163,7 @@ def run_command(args, parser, resolved, tools):
     project_coverage = args.command == 'coverage' and args.args and (
         Path(args.args[0]).is_dir() or Path(args.args[0]).suffix in ('.toml', '.vpkg'))
     if project_coverage and len(args.args) < 2:
-        parser.error('usage: ./dev coverage PROJECT MEMBER [--feature NAME]')
+        args.args.append('--entries')
     if args.command in ('edit', 'holes') or project_coverage:
         run([resolved, '--quiet', '--log-level=error', 'build', 'viveLsp'], CORE, stdout=sys.stderr)
         command = ([CORE/'.lake/build/bin/viveLsp', '--' + args.command] if args.command != 'edit'

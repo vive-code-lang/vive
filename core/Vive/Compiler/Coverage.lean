@@ -4,10 +4,9 @@ import Vive.Core.Typing
 import Vive.Core.Destination.Certificate
 import Vive.Compiler.Scheduler
 import Vive.Core.KeyLower
-import Vive.Core.Reference.FrameOccupancy.Composition
-import Vive.Core.Reference.DequeRead
-import Vive.Core.Reference.Interleaving.Entry
-import Vive.Core.Reference.Interleaving.Execute
+import Vive.Core.Effects.Control
+import Vive.Compiler.Coverage.Execution
+import Vive.Compiler.Coverage.Native
 
 /-! Each theorem is reported only after its certifier accepts this entry. -/
 namespace Vive.Compiler.Coverage
@@ -15,7 +14,7 @@ namespace Vive.Compiler.Coverage
 open Core
 open JsonOutput (Value encode object)
 
-def usage := "vive coverage FILE [PROCEDURE | --typing]"
+def usage := "vive coverage FILE [PROCEDURE [--waits] | --typing | --entries]"
 
 open ProofReport
 
@@ -39,13 +38,23 @@ private def typing (graph : Checked) (root : String) (proof : TypeProof graph ro
   match proof with
   | .error e => unsupported graph e.procedure e.pc e.reason
   | .ok _ => proved
-    ["Vive.Core.Typing.check_iff","Vive.Core.Typing.reachable_typed",
+    ["Vive.Core.Typing.check_iff","Vive.Core.Typing.certify_iff",
+     "Vive.Core.Typing.reconstruct_iff","Vive.Core.Typing.certified_masks","Vive.Core.Typing.Masks.admitted_order",
+     "Vive.Core.Typing.Reconstruction.agrees_iff","Vive.Core.CallFrame.checks_iff","Vive.Core.CallFrame.discovered","Vive.Core.CallFrame.infer_iff",
+     "Vive.Core.Typing.certified_sites","Vive.Core.Typing.certified_minimal","Vive.Core.Typing.certified_grants",
+     "Vive.Core.Typing.Flow.solution_iff","Vive.Core.Typing.certified_procedure",
+     "Vive.Core.Typing.Authority.infer_iff","Vive.Core.Typing.contracts_terminate",
+     "Vive.Core.Typing.Nominals.admits_iff","Vive.Core.Typing.reachable_typed",
      "Vive.Core.Typing.checked_call","Vive.Core.Typing.checked_return","Vive.Core.Typing.checked_fill",
      "Vive.Core.Check.validType_iff","Vive.Core.CoveredBy.check_iff"]
     ["The terminating checker accepts exactly the explicitly annotated graphs satisfying its rules",
+     "Call preservation is greatest on the demanded inputs and exits that have inspectable bodies",
+     "For the selected preservation plan, certification succeeds exactly when the implicit typing rules have a solution",
+     "Reconstruction decides existence even without occupancy and cleanup annotations. The supplied masks agree with the inferred contexts",
+     "The inferred flow table of each body is least among all well-scoped solutions, including every explicitly typed assignment",
      "Reached instructions, calls and returns have compatible occupancy, loan, grant and structural permission contexts"]
     ["Resolved types, layouts and primitive contracts", "Open generic requirements, imported signatures and provider contracts",
-     "Inference supplies candidate annotations. Completeness here concerns checking those annotations"]
+     "Implicit contexts follow from the entries. Explicit checking can accept weaker annotations that agree with different occupancy masks"]
 
 /-- Validate every allocated declaration once, including open generics.
     Per-export reports also check the graph after instance selection. -/
@@ -56,7 +65,7 @@ def declaredTyping (graph : Checked) : Value :=
     | some first => typing graph first.decl.name (Typing.certify graph first.decl.name)
   object [("bodies",encode bodies.length),("typing",verdict)]
 
-private def progress (graph : Checked) (root : String) : Result Value := do
+private def projectedProgress (graph : Checked) (root : String) : Result Value := do
   let isolation ← graph.callRestrictions [] .isolated
   if isolation.callEffect root [] == .safe then return ← callPolicy graph root .isolated
   let analysis := Core.Effects.Context.mk graph graph.proceduresByName isolation
@@ -71,10 +80,30 @@ private def progress (graph : Checked) (root : String) : Result Value := do
     return proved ["Vive.Core.Effects.Progress.progress","Vive.Core.Effects.Progress.lock_order",
         "Vive.Core.Effects.Progress.channel_order"]
       ["Every reachable interaction state is complete or has an enabled transition",
-       "Lock dependencies increase in rank. Uninterrupted channel waits decrease in rank"]
+       "Lock dependencies increase in rank. Consecutive interaction steps while a channel is blocked decrease in rank"]
       ["The projection and the declared provider and channel contracts",
        "No ambient held locks, valid input handles and private fresh resources",
        "Termination, fairness and progress by external participants are outside this model"]
+
+/-- Replay the checked instructions independently of the admission analysis.
+    Imported wait summaries may suffice for admission without proving a body. -/
+def interaction (graph : Checked) (root : String) : Value :=
+  match Core.Effects.Control.certify graph root with
+  | .error reason => unsupported graph root none reason
+  | .ok _ => proved
+      ["Vive.Core.Effects.Control.Execution.start","Vive.Core.Effects.Control.Execution.checkedStep",
+       "Vive.Core.Effects.Control.Execution.enter","Vive.Core.Effects.Control.Execution.denied",
+       "Vive.Core.Effects.Control.Execution.dispatch","Vive.Core.Effects.Control.Execution.join",
+       "Vive.Core.Effects.Control.Execution.callback","Vive.Core.Effects.Control.Execution.reply",
+       "Vive.Core.Effects.Control.Execution.exit","Vive.Core.Effects.Control.identifies",
+       "Vive.Core.Effects.Control.Execution.no_deadlock","Vive.Core.Effects.Progress.lock_order_steps",
+       "Vive.Core.Effects.Progress.channel_order"]
+      ["No unfinished interleaving can consist entirely of disabled provider waits and pending joins",
+       "Handle identities and wait modes agree with the actual inputs. Every lock dependency increases in rank",
+       "Consecutive interaction states with a blocked channel decrease in rank. Local steps may stutter"]
+      ["Resolved procedures and typed inputs, including field counts at unpack",
+       "Distinct live identities denote distinct valid resources. No ambient held locks. Private fresh resources and providers honoring modeled identities, waits and staged exits",
+       "No guarantee of fairness, termination, or external service progress"]
 
 private def destinationWorker (graph : Checked) (q : CheckedProc) : Option Value := do
   guard <| q.code.any (· matches .step (.destination (.fill ..)) ..)
@@ -99,112 +128,6 @@ private def scheduler (graph : Checked) (root : String) : Value :=
        if executable then ["Modeled main accounts for heap allocations on unwind and settles granted protocols on return"] else [])
       ["Standard primitive and interference laws", "Represented entry and valid initial world"]
 
-private def referenceFrame (graph : Checked) (root : String) (frame : FrameProof graph root) : Value :=
-  match frame with
-  | .error e => unsupported graph e.procedure e.pc e.reason
-  | .ok _ => proved
-    ["Vive.Core.Reference.FrameOccupancy.Composition.history", "Vive.Core.Reference.FrameOccupancy.Composition.returned"]
-    ["Definite Reference frame occupancy at visited instructions",
-     "Either ordinary return meets the declared occupancy and vacates required locals",
-     "Retained root references and slices preserve their input value and exact-root reference results project from the named input value"]
-    ["Declared input arity, occupancy, byte descriptors and product field counts", "Reference history or ordinary machine return"]
-
-private def dequeRead (graph : Checked) (root : String) : Option Value := do
-  let cert ← Reference.DequeRead.certify? graph root
-  let index := match cert.kind with | .get => "the input index" | .front => "index zero"
-  return proved ["Vive.Core.Reference.DequeRead.execute"]
-    [s!"Reference selects {index} at (head + index) % capacity",
-     "Refusal exactly on out-of-range index or vacant cell, with determined output frame and unchanged memory on either exit"]
-    ["DequeRead.Ring inputs, length <= capacity <= 2^63, head < capacity when nonempty",
-     s!"At least {cert.kind.steps} Reference steps"]
-
-private def nativeLeaf (q : CheckedProc) : Option Value := do
-  let leaf ← q.decl.nativeLeaf
-  let (kind,symbol) := match leaf with
-    | .external s => ("external",some s) | .indirect s => ("indirect",some s)
-    | .linked w => ("linked",some w.symbol) | .assembly _ => ("assembly",none)
-    | .ambient _ => ("ambient",none)
-  let obligations := match leaf with
-    | .linked w => [("grants",encode w.grants)]
-    | .external _ | .indirect _ =>
-      [("threadSafe",encode q.decl.threadSafeForeign),("noescape",encode q.decl.foreignMode.borrowsBytes)]
-    | _ => []
-  return object <| [("procedure",encode q.decl.name),("sourceName",encode q.decl.sourceName),
-    ("location",encode q.decl.location),("kind",encode kind),("symbol",encode symbol),
-    ("callback",encode (q.decl.callback.map Prod.fst))] ++ obligations
-
-/-- A worker prefix starts at a dispatch, not at the export's first
-    instruction. Include the actual site, even in a specialized helper. -/
-private def interleavings (graph : Checked) (root : String) (frame : FrameProof graph root) : List (String × Value) := Id.run do
-  let mut sites := #[]
-  let mut gap := none
-  for q in graph.procs do
-    for pc in Parallel.gates q do
-      let here := [("procedure",encode q.decl.name),("pc",encode pc),("location",encode q.decl.body[pc]!.location)]
-      match Reference.Interleaving.certify graph q pc with
-      | .error e =>
-        let result := unsupported graph e.procedure e.pc e.reason
-        sites := sites.push (object (here ++ [("failure",result)]))
-        if gap.isNone then gap := some result
-      | .ok c =>
-        let s := c.site
-        sites := sites.push (object (here ++ [("left",encode s.left.name),("right",encode s.right.name),
-          ("both",encode s.both),("leftOnly",encode s.leftOnly),("rightOnly",encode s.rightOnly),
-          ("neither",encode s.neither),("unstarted",encode s.unstarted)]))
-  if sites.isEmpty then return []
-  let result := gap.getD (proved
-    ["Vive.Core.Reference.Interleaving.Inputs.ofCaller", "Vive.Core.Reference.Interleaving.prefixes",
-     "Vive.Core.Reference.Interleaving.Inventory.protected", "Vive.Core.Reference.Interleaving.Realizes.resident",
-     "Vive.Core.Reference.Interleaving.Status.returns",
-     "Vive.Core.Reference.Interleaving.resume"]
-    ["Each captured owner or loan has one holder across active and saved frames at every worker step",
-     "Each reference derived from a slice points to a resident of its still-held input",
-     "At any finite schedule prefix, byte backing stays valid and each step leaves sibling-readable bytes unchanged",
-     "Each joined outcome restores declared occupancy and borrowed values. Launch refusal retains the caller and memory",
-     "A conditional dispatch resumes the ordinary Reference frame history"]
-    ["Caller frame of declared size, typed worker inputs with declared occupancy, no protocol grants at the dispatch",
-     "Valid backing and exclusive caller byte writes. Read-only aliases and disjoint ranges in one region are allowed"])
-  let .object fields := result | unreachable!
-  let setup := match Reference.Interleaving.Entry.certify graph root with
-    | .error e => unsupported graph e.procedure e.pc e.reason
-    | .ok _ => proved ["Vive.Core.Reference.Interleaving.Entry.reaches"]
-        ["The actual entry either refuses before launch or reaches its first dispatch with all worker preconditions",
-         "Window preflight preserves the backing and separation of writable captures",
-         "Every finite schedule from that dispatch preserves the two worker inventories through the join"]
-        ["Well-typed values and declared occupancy at the named entry",
-         "Input byte descriptors are backed and exclusive when writable"]
-  let result := match frame >>= fun _ => Reference.Interleaving.Schedule.check graph with
-    | .error e => unsupported graph e.procedure e.pc e.reason
-    | .ok _ => proved
-        ["Vive.Core.Reference.Interleaving.Schedule.visited","Vive.Core.Reference.Interleaving.Schedule.returned",
-         "Vive.Core.Reference.Interleaving.Schedule.execute"]
-        ["The caller and its ordinary helpers match their flow-state occupancy at every active scheduler prefix",
-         "On either actual caller return, required locals are vacant and the declared slot occupancy and exact reference origins hold",
-         "Each incoming byte or word span and retained root slice preserves its original descriptor",
-         "This includes unstarted dispatch and arbitrary nested joins without assuming a serial memory order"]
-        ["Declared input arity, occupancy, byte descriptors and product field counts",
-         "An actual finite Reference schedule and, for the exit facts, an ordinary return"]
-  return [("interleaving",object (("sites",encode sites) :: fields)),("dispatchEntry",setup),("scheduledReturn",result)]
-
-private def nativeTrust (graph : Checked) : Result Value := do
-  let records := Std.HashMap.ofList (graph.records.map fun r => (r.name,r))
-  let types ← Ty.storedTypes records (graph.procs.flatMap fun q => q.decl.slots.map (·.ty))
-  let hosts := types.filterMap fun ty => match ty with
-    | .host _ => some (object [("type",encode ty.spelling)])
-    | .named name _ => do
-      let r ← records[name]?
-      guard (r.isHostOwned || r.isHostView || r.allocator.isSome || !r.vtable.isEmpty)
-      return object [("type",encode ty.spelling),("allocator",encode r.allocator),
-        ("destructor",encode (r.hostBinding.map (·.dropSymbol))),("methods",encode (r.vtable.map Prod.fst))]
-    | _ => none
-  let dispatch := graph.procs.filterMap fun q =>
-    if q.decl.isMethod || (graph.methods.lookup q.decl.name).isSome then some q.decl.name else none
-  return object [("proved",encode false),
-    ("trusted",encode ["source lowering","optimizer and C rendering","C compiler and linker",
-                       "runtime, host ABI and OS adapters","provider implementations and declared effects"]),
-    ("leaves",encode (graph.procs.filterMap nativeLeaf)),("hostTypes",encode hosts),
-    ("openDispatch",encode dispatch)]
-
 /-- Abstract declarations have no selected concrete instance. Visit direct
     checked bodies, retaining the method table so open dispatch stays visible. -/
 private def direct (graph : Checked) (name : String) : Result Checked := do
@@ -217,11 +140,17 @@ inductive Evidence where
   | standalone (files : Option Source.Files)
   | package (units : List Package.Unit) (sources : List Package.Admitted)
 
-def report (p : Checked) (name? : Option String) (origin? : Option String := none)
-    (evidence : Evidence := .standalone none) : Result Value := do
-  let roots ← match name? with
-    | some name => pure [← p.procedure name]
-    | none => pure (p.procs.filter fun q => !q.decl.isPrivate && origin?.all (· == q.decl.origin))
+def waits (p : Checked) (name : String) : Result Value := do
+  let (graph,_) ← p.prepareRoots name
+  return interaction graph name
+
+private def compact : Value → Value
+  | .object fields => object (fields.filter fun (k,_) => k == "status" || k == "firstUnsupported" || k == "counts" || k == "workers")
+  | v => v
+
+/-- Share source loading and the specialization index across the selected
+    roots. Compact inventories retain individual refusal sites. -/
+def entries (p : Checked) (roots : List CheckedProc) (evidence : Evidence) (brief := false) : Result Value := do
   let correspondence := match evidence with
     | .standalone files => Correspondence.report files p
     | .package units sources => Correspondence.reportPackage units sources p
@@ -241,23 +170,35 @@ def report (p : Checked) (name? : Option String) (origin? : Option String := non
     let bodies := graph.procs.map fun worker =>
       object [("procedure",encode worker.decl.name),("location",encode worker.decl.location),
               ("instance",encode (names.getD worker.decl.name worker.decl.name))]
-    let exact := if methods.isNone then dequeRead graph d.name else none
     let target ← graph.procedure d.name
     let name := target.decl.name
     let checks : EntryChecks graph name := {}
-    let progress? ← if !d.deadlockFree then pure none
-      else if concrete then some <$> progress graph d.name
-      else pure (some (unsupported graph d.name none "select the concrete worker to check its waits"))
+    let waits ← if !d.deadlockFree then pure []
+      else if concrete then do
+        pure [("progress",interaction graph name),("projectedProgress",← projectedProgress graph name)]
+      else pure [("progress",unsupported graph name none "select a concrete worker to check its waits")]
     let proofs := [("typing",typing graph name checks.types),("scheduler",schedule),
-      ("referenceFrame",referenceFrame graph name checks.frame),
       ("workerSafety",← callPolicy graph d.name .concurrent), ("isolation",← callPolicy graph d.name .isolated)] ++
-      exact.toList.map ("dequeRead", ·) ++ interleavings graph name checks.frame ++
+      executionReports graph name checks ++ nativeReports graph name concrete ++
       correspondence graph named target checks ++
-      progress?.toList.map ("progress", ·) ++ (destinationWorker graph target).toList.map ("destinationWorker", ·)
-    return object [("procedure",encode d.name),("sourceName",encode d.sourceName),("location",encode d.location),
-      ("graph",encode (if concrete then "concrete" else "declaration")),("bodies",encode bodies),
+      waits ++ (destinationWorker graph target).toList.map ("destinationWorker", ·)
+    let label := [("procedure",encode d.name),("sourceName",encode d.sourceName),("location",encode d.location)]
+    if brief then
+      return object (label ++ [("workers",encode graph.procs.length),
+        ("proofs",object (proofs.map fun (k,v) => (k,compact v)))])
+    return object <| label ++ [("graph",encode (if concrete then "concrete" else "declaration")),("bodies",encode bodies),
       ("checked",encode checked),("proofs",object proofs),
       ("nativeTrust",← nativeTrust graph)]
   return object [("exports",encode exports)]
+
+def report (p : Checked) (name? : Option String) (origin? : Option String := none)
+    (evidence : Evidence := .standalone none) : Result Value := do
+  let roots ← match name? with
+    | some name => pure [← p.procedure name]
+    | none => pure (p.procs.filter fun q => !q.decl.isPrivate && origin?.all (· == q.decl.origin))
+  entries p roots evidence
+
+def inventory (p : Checked) (owned : CheckedProc → Bool) (evidence : Evidence) :=
+  entries p (p.procs.filter fun q => owned q && Typing.body q && q.decl.params.isEmpty) evidence true
 
 end Vive.Compiler.Coverage

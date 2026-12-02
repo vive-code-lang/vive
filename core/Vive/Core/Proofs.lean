@@ -66,13 +66,17 @@ import Vive.Core.Reference.FrameOccupancy.Certificate
 import Vive.Core.Reference.FrameOccupancy.Return
 import Vive.Core.Reference.FrameOccupancy.Composition
 import Vive.Core.Reference.DequeRead
-import Vive.Core.Reference.Interleaving.Entry
+import Vive.Core.Reference.Interleaving.Closed
+import Vive.Core.Reference.Provider.Shared
+import Vive.Core.Reference.Provider.CallbackAssets
+import Vive.Core.Native.Transfers.Check
 import Vive.Core.DestinationProof
 import Vive.Core.Destination.Steps
 import Vive.Core.Typing
 import Vive.Core.Optimize.ElisionProof
-import Vive.Core.Effects.Progress
-import Vive.Core.Reference.Interleaving.Execute
+import Vive.Core.Effects.Execution
+import Vive.Core.Reference.Provider
+import Vive.Core.Reference.Interleaving.Projected
 
 /-! The full Core library builds these standalone proofs, and `Audit.lean`
 checks the axioms they use. -/

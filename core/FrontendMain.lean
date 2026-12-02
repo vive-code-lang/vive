@@ -21,7 +21,7 @@ def main (args : List String) : IO UInt32 := do
     let some r := Compiler.LoopReport.parse {root} options | IO.eprintln usage; return 2
     return ← Compiler.LoopReport.run path r
   unless cmd == "run" || (cmd == "ssa" && flags.length == 1) || ((cmd == "check" || cmd == "check-exe") && flags.isEmpty) ||
-      (cmd == "coverage" && flags.length ≤ 1) ||
+      (cmd == "coverage" && (flags.length ≤ 1 || flags matches [_, "--waits"])) ||
       (cmd == "inspect" && flags.length ≥ 2 && (Compiler.Inspect.trials? (flags.drop 2)).isSome) do
     IO.eprintln usage; return 2
   try
@@ -32,7 +32,11 @@ def main (args : List String) : IO UInt32 := do
       | "check" => pure s!"checked {program.procs.length} procedures"
       | "coverage" =>
         if flags == ["--typing"] then return (Compiler.Coverage.declaredTyping program).compress
-        return (← Compiler.Coverage.report program flags.head? (some files.texts.head!.1) (.standalone (some files))).compress
+        if let [name,"--waits"] := flags then return (← Compiler.Coverage.waits program name).compress
+        let file := files.texts.head!.1
+        let evidence := Compiler.Coverage.Evidence.standalone (some files)
+        if flags == ["--entries"] then return (← Compiler.Coverage.inventory program (·.decl.origin == file) evidence).compress
+        return (← Compiler.Coverage.report program flags.head? (some file) evidence).compress
       | "inspect" =>
         let trials := (Compiler.Inspect.trials? (flags.drop 2)).get!
         return (← Compiler.Inspect.atSite files program flags[0]! flags[1]! trials).compress

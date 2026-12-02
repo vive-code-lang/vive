@@ -42,7 +42,7 @@ def check():
     assert not point["effects"]["isolated"] and not point["trials"][0]["admitted"]
     main, = query("coverage", service, "main")["exports"]
     assert "Vive.Model.Scheduler.executable_safe" in main["proofs"]["scheduler"]["theorems"]
-    assert main["proofs"]["referenceFrame"]["firstUnsupported"]["pc"] is not None
+    assert main["proofs"]["referenceFrame"]["status"] == "proved"
 
     jobs = {row["procedure"]: row["proofs"] for row in query("coverage", "std/tests/sync/results.vive")["exports"]}
     for name in ("outcomes", "sum_byte", "sum_point"):
@@ -51,13 +51,13 @@ def check():
         assert jobs[name]["interleaving"]["status"] == "proved", jobs[name]
         assert jobs[name]["dispatchEntry"]["status"] == "proved", jobs[name]
         assert jobs[name]["scheduledReturn"]["status"] == "proved", jobs[name]
-    assert main["proofs"]["interleaving"]["status"] == "unsupported"
+    assert main["proofs"]["scheduledOwnership"]["status"] == "proved", main["proofs"]["scheduledOwnership"]
     for entry in query("coverage", "bench/concurrency/joined-bytes/fill.vive")["exports"]:
         assert all(entry["proofs"][key]["status"] == "proved"
                    for key in ("referenceFrame", "interleaving", "dispatchEntry", "scheduledReturn")), entry
     nested, = query("coverage", "bench/concurrency/owned-channel/scalar-spawn.vive", "spawn_twice")["exports"]
     assert nested["proofs"]["scheduledReturn"]["status"] == "proved"
-    assert nested["proofs"]["interleaving"]["firstUnsupported"]["procedure"] == "spawn_second"
+    assert nested["proofs"]["parallelExecution"]["status"] == nested["proofs"]["interleaving"]["status"] == "proved"
     sliced, = query("coverage", "bench/owned-octets/joined-slice.vive")["exports"]
     assert sliced["proofs"]["scheduledReturn"]["status"] == "proved"
 
@@ -82,13 +82,14 @@ def check():
 
     workers = package_proofs("durable-kv/service", "workers")
     assert workers["typing"]["status"] == workers["sourceContract"]["status"] == "proved"
-    assert workers["sourceOwnership"]["status"] == "unsupported"
+    assert workers["sourceOwnership"]["status"] == workers["providerABI"]["status"] == "conditional"
     for helper in ("acknowledge", "missing"):
         journal = package_proofs("durable-kv/journal", helper)
         assert journal["sourceEvaluation"]["status"] == "proved", journal["sourceEvaluation"]
     # A static declaration family in a source-list package has a signature too.
     game = package_proofs("benchmarks-game", "n_body_main")
     assert game["sourceContract"]["status"] == "proved", game["sourceContract"]
+    assert game["providerABI"]["status"] == "conditional", game["providerABI"]
 
     library = {row["procedure"]: row for row in query("coverage", "std/owned_deque.vive")["exports"]}
     front = library["deque_front"]
@@ -96,8 +97,7 @@ def check():
     assert front["proofs"]["dequeRead"]["status"] == "proved"
     assert front["proofs"]["scheduler"]["status"] == "unsupported"
     assert library["deque_pop_front"]["proofs"]["referenceFrame"]["status"] == "proved"
-    gap = library["deque_push_front"]["proofs"]["referenceFrame"]["firstUnsupported"]
-    assert gap["procedure"] == "deque_push_end" and gap["instruction"][0] == "slots.put"
+    assert library["deque_push_front"]["proofs"]["referenceFrame"]["status"] == "proved"
     window, = query("coverage", "bench/foreign/readonly-view/views.vive", "window")["exports"]
     gap = window["proofs"]["referenceFrame"]["firstUnsupported"]
     assert gap["procedure"] == "read" and gap["pc"] is None

@@ -1,0 +1,182 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.ProofReport
+import Vive.Core.Reference.Interleaving.Hosted
+import Vive.Core.Reference.Interleaving.Projected
+import Vive.Core.Reference.Provider.CallbackAssets
+import Vive.Core.Reference.Provider.Shared.Accounting
+import Vive.Core.Reference.DequeRead
+
+namespace Vive.Compiler.Coverage
+open Core ProofReport
+open JsonOutput (Value encode object)
+
+private def referenceFrame (graph : Checked) (root : String) (frame : FrameProof graph root) : Value :=
+  match frame with
+  | .error e => unsupported graph e.procedure e.pc e.reason
+  | .ok _ => proved
+    ["Vive.Core.Reference.FrameOccupancy.Composition.history","Vive.Core.Reference.FrameOccupancy.Composition.returned",
+     "Vive.Core.Reference.FrameOccupancy.Composition.Certificate.owners",
+     "Vive.Core.Reference.Ownership.Balance.owner_count","Vive.Core.Reference.Ownership.Balance.heap"]
+    ["Definite Reference frame occupancy at visited instructions",
+     "Either ordinary return meets the declared occupancy and vacates required locals",
+     "Each allocated owner is live exactly once or released exactly once. Accounts include saved callers, nested storage and fault unwinding",
+     "Retained root references and slices preserve their input value and exact-root reference results project from the named input value"]
+    ["Declared input arity, occupancy, byte descriptors and recursive storage layouts", "Initially funded storage, a valid initial partition of live and released owners, and the Reference execution"]
+
+private def hostedFrame (graph : Checked) (root : String) : FrameProof graph root true → Value
+  | .error e => unsupported graph e.procedure e.pc e.reason
+  | .ok _ => conditional
+      ["Vive.Core.Reference.FrameOccupancy.Composition.suppliedCurrent",
+       "Vive.Core.Reference.FrameOccupancy.Composition.Certificate.prepare",
+       "Vive.Core.Reference.FrameOccupancy.Composition.Certificate.dispatch",
+       "Vive.Core.Reference.FrameOccupancy.Composition.suppliedReturn","Vive.Core.Reference.Provider.responds"]
+      ["Live slots have the inferred occupancy and recursive storage shape, including both worker captures",
+       "Ordinary exits satisfy the declared ownership and preserve retained references and exact loan roots"]
+      ["Valid initial frame, typed storage and byte descriptors",
+       "Providers supply the declared output shapes and preserve scoped inputs on each exit"]
+
+private def hostedExecution (graph : Checked) (root : String) (frames : TreeProof graph root) (external_ : Bool) : Value :=
+  match frames with
+  | .error e => unsupported graph e.procedure e.pc e.reason
+  | .ok _ =>
+    if !external_ then proved
+      ["Vive.Core.Reference.Interleaving.Hosted.stock","Vive.Core.Reference.Interleaving.Hosted.execute",
+       "Vive.Core.Reference.Interleaving.Hosted.Forest.inventory","Vive.Compiler.Correspondence.Frame.ordered",
+       "Vive.Core.Reference.Ownership.Balance.owner_count","Vive.Core.Reference.Ownership.Balance.heap"]
+      ["All running, suspended and completed frames together preserve the inventory of owners and storage",
+       "The actual Reference scheduler meets the declared exit on return"]
+      ["Typed, funded inputs and an initially valid partition of live and released owners",
+       "Successful scheduler steps. This result does not assert that execution must terminate"]
+    else
+    let shared := Reference.Provider.Shared.covered graph
+    let model := if shared then
+      ["Vive.Core.Reference.Provider.Shared.balanced","Vive.Core.Reference.Provider.Shared.scheduled",
+       "Vive.Core.Reference.Provider.Shared.Ledger.next_release","Vive.Core.Reference.Provider.Shared.law"]
+      else ["Vive.Core.Reference.Interleaving.Hosted.balanced"]
+    conditional (model ++ ["Vive.Core.Reference.Interleaving.Hosted.prefixes","Vive.Core.Reference.Interleaving.Hosted.Forest.inventory",
+       "Vive.Core.Reference.Interleaving.Hosted.Forest.returned","Vive.Core.Reference.Interleaving.Hosted.Receipt.exchange",
+       "Vive.Core.Reference.Interleaving.Hosted.Receipt.confined","Vive.Compiler.Correspondence.Frame.ordered",
+       "Vive.Compiler.Correspondence.Frame.Ordered.returned"])
+      ["Each finite scheduler prefix preserves the frame facts of running, suspended and returned workers",
+       "Every observed handoff obeys the declared buffer transfer and confines writes to granted regions",
+       "Current and saved activations preserve the order of each certified source translation",
+       "The live task tree, host, and released resources together account for every issued owner",
+       "Nested dispatch, allocation refusal and both call exits preserve the original entry obligations"]
+      ["Valid entry storage, successful scheduler steps and providers honoring typed transport and access rules",
+       if shared then "Initially funded storage and providers obeying the shared-buffer handoff protocol"
+       else "Initially funded storage and accounting for resources transferred to or from an external provider",
+       "Scheduling fairness, native provider behavior and external I/O remain outside the proof"]
+
+private def providerABI (graph : Checked) : Option Value := Id.run do
+  let leaves := graph.procs.filter (·.decl.nativeLeaf.isSome)
+  if leaves.isEmpty then return none
+  let source := Inspect.declarations graph
+  let mut neutral := true
+  for q in leaves do
+    match Reference.Provider.certify source graph q with
+    | .error why => return some (unsupported graph q.decl.name none why)
+    | .ok b => neutral := neutral && b.accounts
+  let names := if neutral then
+    ["Vive.Core.Reference.Provider.Boundary.balanced","Vive.Core.Reference.Provider.accounted_environment"]
+    else []
+  let extra := if neutral then
+    ["With no external asset transfers, even repeated callbacks preserve the account of live resources"] else []
+  return some (conditional
+    (names ++ ["Vive.Core.Reference.Provider.Boundary.shape","Vive.Core.Reference.Provider.Boundary.supply",
+     "Vive.Core.Reference.Provider.environment","Vive.Core.Reference.Provider.Step.preflight"])
+    (extra ++ ["Every reached external or instruction declaration preserves the required input positions and publishes only live outputs",
+     "Synchronous callbacks satisfy the caller’s frame obligations through any finite sequence of invocations"])
+    ["The host writes valid staged values on the chosen exit, obeys borrowed access and uses the declared callback",
+     "Actual host implementations, ambient arithmetic, assembly, calling conventions and storage effects remain trusted"])
+
+private def dequeRead (graph : Checked) (root : String) : Option Value := do
+  let cert ← Reference.DequeRead.certify? graph root
+  let index := match cert.kind with | .get => "the input index" | .front => "index zero"
+  return proved ["Vive.Core.Reference.DequeRead.execute"]
+    [s!"Reference selects {index} at (head + index) % capacity",
+     "Refusal exactly on out-of-range index or vacant cell, with determined output frame and unchanged memory on either exit"]
+    ["DequeRead.Ring inputs, length <= capacity <= 2^63, head < capacity when nonempty",
+     s!"At least {cert.kind.steps} Reference steps"]
+
+private def parallelExecution (graph : Checked) (root : String) (scheduled : Bool) : Value :=
+  let assumptions := ["Typed, backed entry values and exclusive writable ranges", "The modeled scheduler and its primitive contracts"]
+  match Reference.Interleaving.Execution.certify graph root with
+  | .ok _ => proved
+      ["Vive.Core.Reference.Interleaving.Execution.Invariant.step","Vive.Core.Reference.Interleaving.Execution.prefixes",
+       "Vive.Core.Reference.Interleaving.Execution.Invariant.inventory","Vive.Core.Reference.Interleaving.Execution.execute"]
+      ["Every finite schedule prefix preserves ownership, backing and byte-write confinement without a machine error",
+       "Nested or recursive dispatch preserves the split at every live node. Both ordinary exits satisfy the entry obligations"]
+      assumptions
+  | .error e =>
+    if scheduled && (Reference.Interleaving.Projected.certify? graph root).isSome then
+      proved ["Vive.Core.Reference.Interleaving.Projected.prefixes","Vive.Core.Reference.Interleaving.Projected.execute"]
+        ["A windowed entry preserves caller descriptors and confines nested worker writes to authorized byte ranges",
+         "Either ordinary return satisfies the entry contract, including preflight and launch refusal"] assumptions
+    else unsupported graph e.procedure e.pc e.reason
+
+/-- A worker prefix starts at a dispatch, not at the export's first
+    instruction. Include the actual site, even in a specialized helper. -/
+private def interleavings (graph : Checked) (root : String) (frame : FrameProof graph root) : List (String × Value) := Id.run do
+  let mut sites := #[]
+  let mut gap := none
+  for q in graph.procs do
+    for pc in Parallel.gates q do
+      let here := [("procedure",encode q.decl.name),("pc",encode pc),("location",encode q.decl.body[pc]!.location)]
+      match Reference.Interleaving.certify graph q pc with
+      | .error e =>
+        let result := unsupported graph e.procedure e.pc e.reason
+        sites := sites.push (object (here ++ [("failure",result)]))
+        if gap.isNone then gap := some result
+      | .ok c =>
+        let s := c.site
+        sites := sites.push (object (here ++ [("left",encode s.left.name),("right",encode s.right.name),
+          ("both",encode s.both),("leftOnly",encode s.leftOnly),("rightOnly",encode s.rightOnly),
+          ("neither",encode s.neither),("unstarted",encode s.unstarted)]))
+  if sites.isEmpty then return []
+  let result := gap.getD (proved
+    ["Vive.Core.Reference.Interleaving.Inputs.ofCaller", "Vive.Core.Reference.Interleaving.prefixes",
+     "Vive.Core.Reference.Interleaving.Inventory.protected", "Vive.Core.Reference.Interleaving.Realizes.resident",
+     "Vive.Core.Reference.Interleaving.Status.returns",
+     "Vive.Core.Reference.Interleaving.resume"]
+    ["Each captured owner or loan has one holder across active and saved frames at every worker step",
+     "Each reference derived from a slice points to a resident of its still-held input",
+     "At any finite schedule prefix, byte backing stays valid and each step leaves sibling-readable bytes unchanged",
+     "Each joined outcome restores declared occupancy and borrowed values. Launch refusal retains the caller and memory",
+     "A conditional dispatch resumes the ordinary Reference frame history"]
+    ["Caller frame of declared size, typed worker inputs with declared occupancy, no protocol grants at the dispatch",
+     "Valid backing and exclusive caller byte writes. Read-only aliases and disjoint ranges in one region are allowed"])
+  let .object fields := result | unreachable!
+  let setup := match Reference.Interleaving.Entry.certify graph root with
+    | .error e => unsupported graph e.procedure e.pc e.reason
+    | .ok _ => proved ["Vive.Core.Reference.Interleaving.Entry.reaches"]
+        ["The actual entry either refuses before launch or reaches its first dispatch with all worker preconditions",
+         "Window preflight preserves the backing and separation of writable captures",
+         "Every finite schedule from that dispatch preserves the two worker inventories through the join"]
+        ["Well-typed values and declared occupancy at the named entry",
+         "Input byte descriptors are backed and exclusive when writable"]
+  let scheduled := frame >>= fun _ => Reference.Interleaving.Schedule.check graph
+  let result := match scheduled with
+    | .error e => unsupported graph e.procedure e.pc e.reason
+    | .ok _ => proved
+        ["Vive.Core.Reference.Interleaving.Schedule.visited","Vive.Core.Reference.Interleaving.Schedule.returned",
+         "Vive.Core.Reference.Interleaving.Schedule.execute"]
+        ["The caller and its ordinary helpers match their flow-state occupancy at every active scheduler prefix",
+         "On either actual caller return, required locals are vacant and the declared slot occupancy and exact reference origins hold",
+         "Each incoming byte or word span and retained root slice preserves its original descriptor",
+         "This includes unstarted dispatch and arbitrary nested joins without assuming a serial memory order"]
+        ["Declared input arity, occupancy, byte descriptors and recursive storage layouts",
+         "An actual finite Reference schedule and, for the exit facts, an ordinary return"]
+  return [("interleaving",object (("sites",encode sites) :: fields)),("dispatchEntry",setup),("scheduledReturn",result),
+    ("parallelExecution",parallelExecution graph root scheduled.isOk)]
+
+def executionReports (graph : Checked) (root : String) (checks : EntryChecks graph root) :
+    List (String × Value) :=
+  [("referenceFrame",referenceFrame graph root checks.frame)] ++
+    checks.hosted.toList.map (fun r => ("hostedFrame",hostedFrame graph root r)) ++
+    checks.tree.toList.map (fun r =>
+      (if checks.hosted.isSome then "hostedExecution" else "scheduledOwnership",
+       hostedExecution graph root r checks.hosted.isSome)) ++
+    (providerABI graph).toList.map ("providerABI", ·) ++
+    (if graph.methods.isEmpty then dequeRead graph root else none).toList.map ("dequeRead", ·) ++ interleavings graph root checks.frame
+
+end Vive.Compiler.Coverage

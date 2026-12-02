@@ -49,6 +49,12 @@ name = "ScannerControl"
 srcDir = "bench"
 roots = ["scanner.Rendering"]
 
+# The optional corpus reader runs shared imports and large layout proofs natively.
+[[lean_exe]]
+name = "surfaceProofs"
+srcDir = "tests/integration"
+root = "tooling.SourceTyping"
+
 # Standalone proof-model controls used by their respective benchmark suites.
 [[lean_exe]]
 name = "kernelC"
