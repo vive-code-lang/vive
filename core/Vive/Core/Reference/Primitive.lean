@@ -63,7 +63,7 @@ def readArg (slots : Slots) : Arg → Result UInt64
     let .word n ← liveAt slots i | throw "reference: expected word"
     return n
 
-private def readWindowStart (slots : Slots) (origin : Arg) (extent width : UInt64)
+def readWindowStart (slots : Slots) (origin : Arg) (extent width : UInt64)
     (series : Option (WindowSeries Arg)) : Result (Option UInt64) := do
   let first ← readArg slots origin
   let some series := series | return some first

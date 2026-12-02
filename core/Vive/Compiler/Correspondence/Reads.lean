@@ -11,12 +11,11 @@ open Core Reference
 @[noinline] private def remap (r : Arg → Arg) (op : Op) :=
   op.mapOperands (fun _ i => i) r
 
-/-- Calls and word sequences have separate rules. A local byte window
-    keeps its origin and stride expression. Only its width can change homes. -/
+/-- Calls and word sequences have separate rules. The coordinates of
+    a single or strided byte window are ordinary scalar reads. -/
 def mapReads (r : Arg → Arg) (op : Op) : Op :=
   match op with
   | .protocol _ | .bank _ | .host _ | .call .. | .fromWords .. => op
-  | .openWindow w => .openWindow {w with count := r w.count}
   | _ => remap r op
 
 theorem run_mapReads (arg : ∀ a, readArg s (r a) = readArg s a)
@@ -28,6 +27,10 @@ theorem run_mapReads (arg : ∀ a, readArg s (r a) = readArg s a)
     | rfl
     | simp only [mapReads,remap,Operation.mapOperands,Operation.traverse,ScalarOp.traverse,
         Id.run,bind,pure,runOp,scalarResult,arg,int]
+  case openWindow w =>
+    rcases w with ⟨dst,src,at_,width,series⟩
+    cases series <;> simp only [mapReads,remap,Operation.mapOperands,Operation.traverse,Id.run,bind,
+      pure,Option.mapM,runOp,readWindowStart,arg]
   case destination o =>
     cases o <;> first
     | rfl

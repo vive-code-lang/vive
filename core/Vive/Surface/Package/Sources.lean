@@ -138,15 +138,19 @@ structure SourceIndex where
   ownership : Array Ownership.Plan := #[]
   deriving Inhabited
 
-/-- A line-oriented definition needs the expanded headers and lexical
-    spellings, without retaining the loader or its import tables. -/
+/-- Keep the expanded headers and lexical names. Imported and private
+    table declarations distinguish indexed calls from view loads. -/
 structure FramedText where
   text : String
   headers : Std.HashMap Nat Frame.Logical.Header
   names : Source.FileNames
+  tables : Frame.Tables
 
-def FramedText.ofFile (src : String) (prepared : Source.FrameSource) (scope : Source.FileNames) : FramedText :=
-  ⟨(prepared.expansion.map (·.source)).getD src, prepared.headers, scope⟩
+def FramedText.ofFile (src : String) (prepared : Source.FrameSource)
+    (scope : Source.FileNames) (imports : Frame.Tables) : FramedText :=
+  let tables := imports.insertMany prepared.scope.tables.toList
+  ⟨(prepared.expansion.map (·.source)).getD src, prepared.headers, scope,
+    tables.insertMany prepared.privateTables.toList⟩
 
 structure Prepared where
   direct : Std.HashMap String FramedText := {}

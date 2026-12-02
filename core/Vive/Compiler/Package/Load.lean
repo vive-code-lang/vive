@@ -122,7 +122,8 @@ private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option
       if overlay.isSome then
         if let some raw := files.preparedFrames[path]? then
           unless raw.headers.isEmpty do
-            direct := direct.insert (origin path) (.ofFile src raw (files.names.getD path {}))
+            let imports := files.frameImports.getD path {}
+            direct := direct.insert (origin path) (.ofFile src raw (files.names.getD path {}) imports.tables)
   for info in prepared.infos do
     if let some m := compiled[info.disk]? then
       let path := some (r.identity ++ "/" ++ info.disk)

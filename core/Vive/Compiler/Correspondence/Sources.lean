@@ -90,6 +90,7 @@ private def frameSource (environment : Source.FrameInterface) (unit : Surface.Fr
 
 private def direct (schemas : Thunk (Result Layouts)) (environment : Source.FrameInterface) (p : Checked) (file proc : String) (captured : Surface.Package.FramedText) :
     Result (Option Authored) := do
+  let environment := {environment with tables := captured.tables}
   let scope := captured.names
   let resolve := lexical p file scope.symbol
   let lines := captured.text.splitOn "\n"
@@ -216,8 +217,7 @@ def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
     if let some prepared := files.preparedFrames[origin]? then
       let some src := files.texts.lookup origin | missing
       let env := environment imports prepared.scope
-      let env := {env with tables := env.tables.insertMany prepared.privateTables.toList}
-      return ← direct layouts env p origin n (.ofFile src prepared scope)
+      return ← direct layouts env p origin n (.ofFile src prepared scope imports.tables)
     return none
 
 def fileSources (files : Source.Files) (p : Checked) : Sources :=

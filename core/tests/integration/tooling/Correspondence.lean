@@ -194,6 +194,40 @@ pub fn run(x:word) -> out:word {
   if (Whole.certify (fileCatalog edited p) selected).isOk then
     throw (IO.userError "accepted a changed captured computation")
 
+/-- The original offset remains available through either branch of the
+    write. Both indexed names belong to this file's lexical environment. -/
+private def testPacket : IO Unit := do
+  let dir ← IO.currentDir
+  let tables := "table sizes u8\n  3 4\nend\n"
+  let body := "import tables.vive
+private table widths u8
+  1 2
+end
+places: word
+fn encode edit msg:mutbytes start -> tail
+  at = start
+  if start == 0
+    at = msg.write(at, \"a\")?
+  else
+    at = msg.write(at, \"payload\")?
+  size = sizes[start]
+  width = widths[start]
+  return at +% size +% width
+"
+  let request : Compiler.Package.SourceRequest :=
+    {identity := "packets@1", directory := dir.toString, sources := ["encode.vive"]}
+  let overlay := Std.HashMap.ofList [((dir / "tables.vive").toString,tables),((dir / "encode.vive").toString,body)]
+  let a ← Compiler.Package.admitSources request [] [] (some overlay)
+  let units := [a.product.image]
+  let p ← IO.ofExcept (Compiler.Package.link units)
+  allClaims p (reportPackage units [a] p) ["encode"]
+  let edit := body.replace "write(at, \"payload\")" "write(0, \"payload\")"
+  let changed ← Compiler.Package.admitSources request [] [] (some (overlay.insert (dir / "encode.vive").toString edit))
+  let (g,named) ← IO.ofExcept (p.prepareRoots "encode")
+  let selected ← IO.ofExcept <| Selection.validate (Selection.packages units) p g named "encode"
+  if (Whole.certify (packageCatalog [changed] p units) selected).isOk then
+    throw (IO.userError "accepted a write at a different offset")
+
 /-- Read the real KV packet format and its independently admitted standard
     library. The request decoder transfers a nested variant, and seal writes
     a header before borrowing the edited bytes to compute a checksum. -/
@@ -297,6 +331,7 @@ def main : IO Unit := do
   testTransitive
   testEarlierRead
   testDeclarations
+  testPacket
   testModes
   testFieldActual
   testJournal
