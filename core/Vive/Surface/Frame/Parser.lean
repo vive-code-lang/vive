@@ -15,9 +15,7 @@ structure MatchContext where
   arms : Nat := 0
   deriving Inhabited
 
-inductive WordArithmetic where
-  | checked | wrapping
-  deriving BEq, Inhabited
+export Source (WordArithmetic)
 
 structure LogicalExits where
   qualifier : String := ""
@@ -345,6 +343,7 @@ def State.procedureBody (s : State) (declaration : Source.Declaration) : Source.
       lines := lines.push s.lines[i]
   return {declaration with
     body := lines
+    wordArithmetic := s.logical.map (·.arithmetic)
     missingCalls? := if s.missingCalls.isEmpty then none else some s.missingCalls.toList}
 
 end Vive.Surface.Frame

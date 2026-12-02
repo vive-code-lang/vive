@@ -66,11 +66,7 @@ private def frameStates : Parse (List String) := do
     unless ← Surface.accept "," do break
   return groups.toList
 
-/-- Direct signatures put default-typed parameters next to their modes.
-    A new mode or the end of a type annotation starts the next parameter group.
-    Commas can end a group explicitly. Normalize once so both source forms use
-    the same place, ownership and ABI elaboration. -/
-private def signaturePlaces (tokens : Array Token) : Array Token := Id.run do
+private def argumentStart (tokens : Array Token) : Nat := Id.run do
   let name := if ["private","policy"].contains tokens[0]!.text then 2 else 1
   let mut i := name+1
   if tokens[i]?.any (·.text == "<") then
@@ -83,6 +79,29 @@ private def signaturePlaces (tokens : Array Token) : Array Token := Id.run do
       i := i+1
       if nesting == 0 then break
   if tokens[i]?.any (·.text == "cold") then i := i+1
+  return i
+
+/-- Read an optional body modifier before normalizing the signature. It
+    never contributes to the procedure's ABI or call permissions. -/
+def arithmeticHeader (path : String) (tokens : Array Token) :
+    Except String (Array Token × Option WordArithmetic × Nat) := do
+  let i := argumentStart tokens
+  let some marker := tokens[i]? | return (tokens, none, 0)
+  unless marker.text == "[" do
+    let last := tokens[i-1]!
+    return (tokens, none, last.column + last.text.length)
+  let mode ← match tokens[i+1]?.map (·.text), tokens[i+2]?.map (·.text) with
+    | some "checked", some "]" => pure Vive.Source.WordArithmetic.checked
+    | some "wrapping", some "]" => pure Vive.Source.WordArithmetic.wrapping
+    | _, _ => failAt path marker.toSite "S_SYNTAX" "expected [checked] or [wrapping]"
+  return (tokens.extract 0 i ++ tokens.extract (i+3) tokens.size, some mode, 0)
+
+/-- Direct signatures put default-typed parameters next to their modes.
+    A new mode or the end of a type annotation starts the next parameter group.
+    Commas can end a group explicitly. Normalize once so both source forms use
+    the same place, ownership and ABI elaboration. -/
+private def signaturePlaces (tokens : Array Token) : Array Token := Id.run do
+  let mut i := argumentStart tokens
   if tokens[i]?.any (fun t => ["(",":","<eof>"].contains t.text) then return tokens
   let mut out := (tokens.extract 0 i).push (tokens[i]!.toSite.token "(")
   let mut names := false
@@ -234,6 +253,8 @@ def parseTokens (path : String) (file : Option String) (input : Array Token)
     provider := some (contract, tokens[binding+1]!.text, callback)
     tokens := #[site.toSite.token "fn"] ++
       tokens.extract start binding ++ #[tokens.back!]
+  let (raw,mode,column) ← if provider.isNone then arithmeticHeader path tokens else pure (tokens,none,0)
+  tokens := raw
   let i := if ["private","policy"].contains tokens[0]!.text then 3 else 2
   if tokens[i]?.any (·.text == ":") then
     let site := tokens[i+1]!
@@ -243,7 +264,8 @@ def parseTokens (path : String) (file : Option String) (input : Array Token)
     let name := tokens[i-1]!
     tokens := tokens.set! (i-1) {name with text := qualifier ++ name.text}
   let h := (← Pass.finish (parseHeader file defaults) {path,tokens := signaturePlaces tokens}).1
-  let some (contract, externalName, callback) := provider | return h
+  let some (contract, externalName, callback) := provider |
+    return {h with declaration := {h.declaration with wordArithmetic := mode, arithmeticColumn := column}}
   let proc := h.declaration.procedure.get!
   if proc.cold || !h.expression.isEmpty then
     failAt path tokens[0]!.toSite "S_SIGNATURE" "foreign procedures take a signature and a C symbol"
@@ -480,7 +502,8 @@ def Header.exits (h : Header) (arithmetic : WordArithmetic := .checked)
     else pure none
   return {
     floatParam, qualifier
-    arithmetic, success := h.outputs.map (·.name), failure := h.failure
+    arithmetic := h.declaration.wordArithmetic.getD arithmetic
+    success := h.outputs.map (·.name), failure := h.failure
     clearSuccess := cleanup (h.outputs.map (·.name)), clearFailure := cleanup h.failure
     declaration := h.declaration.header
     readOnly := (h.inputs.filter fun p => p.mode.isEmpty).map (·.name)

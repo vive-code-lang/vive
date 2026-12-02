@@ -75,7 +75,7 @@ private def selected (path text : String) (line : Nat) (signatures : Frame.Logic
   -- ordinary path. Typed eligible nodes are kept as possible graph anchors.
   let ordinary := Frame.Logical.header path (some path) line text signatures defaults
   if ordinary.isOk && !collectTyped then return none
-  let tokens ← lexFrame path text line
+  let (tokens,_,_) ← Frame.Logical.arithmeticHeader path (← lexFrame path text line)
   if tokens[3]?.any (fun t => [":","%"].contains t.text) || tokens[4]?.any (·.text == "%") then
     return none
   let parsed := Pass.finish (inputs defaults) {path,tokens}

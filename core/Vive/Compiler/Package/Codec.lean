@@ -199,6 +199,7 @@ instance : FromJson Source.Line where
       content := .text (← j.getObjValAs? (List String) "words"),
       file := ← j.getObjValAs? _ "file",
       column := ← j.getObjValAs? _ "column"}
+deriving instance ToJson, FromJson for Source.WordArithmetic
 deriving instance ToJson, FromJson for Source.Procedure
 deriving instance ToJson, FromJson for Source.Declaration
 deriving instance ToJson, FromJson for Source.Module

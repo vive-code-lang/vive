@@ -68,10 +68,8 @@ fn cycle_words(val x) -> first second
 
 arithmetic wrapping
 
+fn checked_increment [checked] (val x) -> next = x + 1
+
 fn wrap_lanes(val x k) -> sum scaled
   sum = x + 1
   scaled = (x * 3 - 1) << k
-
-arithmetic checked
-
-fn checked_increment(val x) -> next = x + 1

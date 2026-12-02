@@ -104,6 +104,10 @@ def recordMembers (source : List String) : RecordMembers := Id.run do
   let (fields,derives) := body.span (· != "derive")
   return ⟨anchor,viaField,paired,fields,derives,reprC,alignment,allocator⟩
 
+inductive WordArithmetic where
+  | checked | wrapping
+  deriving BEq, Inhabited
+
 structure Procedure where
   name : String
   frame : Signature
@@ -126,6 +130,10 @@ structure Declaration where
   procedure : Option Procedure := none
   sourceName? : Option String := none
   sourceSlots : List (String × String) := []
+  /-- Resolved arithmetic for an authored logical body. Moving the body
+      can pin the mode at this column if it was inherited. -/
+  wordArithmetic : Option WordArithmetic := none
+  arithmeticColumn : Nat := 0
   /-- Absent declarations consulted during body elaboration. A package consumer
       may select a different target when any of these become visible. -/
   missingCalls? : Option (List String) := none

@@ -270,7 +270,7 @@ private def parseCoreBody (source : String) (file : Option String) (imports : Fr
   let mut result : Module := { file }
   let mut shapes := imports.shapes
   let mut framePlaces : Std.HashMap String (List Formal) := {}
-  let mut arithmetic := Surface.Frame.WordArithmetic.checked
+  let mut arithmetic := WordArithmetic.checked
   let mut defaults : Surface.Frame.PlaceTypes := {}
   let mut qualifier := ""
   let mut current : Option Declaration := none
