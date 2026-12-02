@@ -4365,5 +4365,22 @@
       "bytes": 179299,
       "source_revision": "c7e96e67fac6158b12685f18f4c3bd3953529af3"
     }
+  ],
+  "typed-programs-20261202": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "typed-programs-20261202.tar.gz",
+      "directory": "benchmarks/results/2026-12-02-typed-programs",
+      "bytes": 3006371,
+      "source_revision": "a11442b42926b7906d3f7af5e9e612a4e2491468",
+      "source_revision_scope": "KV and complete C export. The host files also identify the baseline, revised queue and typing sweep."
+    },
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "typed-programs-final-20261202.tar.gz",
+      "directory": "benchmarks/results/2026-12-02-typed-programs",
+      "bytes": 142245,
+      "source_revision": "35a9be3d5671ee07b42111627675a8bfa9b7d98b"
+    }
   ]
 }
