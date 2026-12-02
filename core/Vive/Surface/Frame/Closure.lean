@@ -63,6 +63,7 @@ private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token
       args := args.push (names.get! actual,mode)
     localCalls := localCalls.insert f {call with actuals := args.toList}
   let child : State := {
+    observed := s.observed.map fun _ => {}
     signature := sig, file := s.file, scope, types, outer, localCalls
     reserved := s.reserved.union outer, logical := some logical, calls := s.calls
     tables := s.tables, shapes := s.shapes, placeTypes := s.placeTypes
@@ -133,6 +134,12 @@ def read (run : Compile Unit) : Compile Unit := do
   let lifted := Source.Declaration.worker decl.header worker (signature c.frame captures env) #[]
   let generated := compiled.procedureBody lifted
   modify fun s => {s with helpers := (s.helpers.push generated) ++ compiled.helpers}
+  if let some trace := compiled.observed then
+    let inner : ObservedBody := ⟨compiled.locals,compiled.lines,compiled.matchGuards,trace.toObserved⟩
+    modify fun s =>
+      let observed := s.observed.map fun outer =>
+        {outer with workers := (outer.workers.insertMany trace.workers.toList).insert worker inner}
+      {s with observed}
   match env with
   | some e => e.construct t site target captures moveAll
   | none => lexical t target {c with typeParams := []} captures moveAll

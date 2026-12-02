@@ -165,6 +165,35 @@ pub fn run(edit n:word) -> answer:word {
   if decide (Frame.Predicate.Valid {test with alternatives := .either rhs outer} t.source) then
     throw <| IO.userError "evaluated the second predicate on the wrong branch"
 
+/-- The same physical slots do not establish the same group, and an
+    unchanged outer call cannot justify a changed lexical worker. -/
+private def testDeclarations : IO Unit := do
+  let layout := "frame Counter n:word
+end
+fn next(%Counter)
+  n +%= 1
+"
+  let (files,before) ← unit layout
+  allClaims before (report files before)
+  let .framed original ← IO.ofExcept (fileSources files before "next") | throw (IO.userError "missing frame")
+  let (_,other) ← unit (layout.replace "Counter" "Index")
+  if (Frame.contract original (← IO.ofExcept (other.procedure "next"))).isOk then
+    throw (IO.userError "accepted a different frame brand")
+  let body := "module captures;
+pub fn run(x:word) -> out:word {
+  let f = fn() -> n:word { return x + 1; };
+  return f()?;
+}"
+  let (files,p) ← unit body
+  let (g,named) ← IO.ofExcept (p.prepareRoots "run")
+  let selected ← IO.ofExcept <| Selection.validate (Selection.standalone p) p g named "run"
+  discard <| IO.ofExcept (Whole.certify (fileCatalog files p) selected)
+  packaged files "captures"
+
+  let (edited,_) ← unit (body.replace "x + 1" "x +% 1")
+  if (Whole.certify (fileCatalog edited p) selected).isOk then
+    throw (IO.userError "accepted a changed captured computation")
+
 /-- Read the real KV packet format and its independently admitted standard
     library. The request decoder transfers a nested variant, and seal writes
     a header before borrowing the edited bytes to compute a checksum. -/
@@ -267,6 +296,7 @@ def main : IO Unit := do
   testCalls
   testTransitive
   testEarlierRead
+  testDeclarations
   testModes
   testFieldActual
   testJournal

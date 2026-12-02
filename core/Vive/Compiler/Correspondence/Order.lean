@@ -41,8 +41,10 @@ def allowed (s : Script) (i : Nat) (op : Op) :=
 abbrev Outside (s : Script) (i : Nat) :=
   ∀ u ∈ s.calculations, i ≤ u.start ∨ u.stop ≤ i
 
+deriving instance DecidableEq for IR.GrantSide, IR.GrantCut
+
 def policyAt (d : Proc) (i : Nat) :=
-  d.body[i]?.elim (false,none) fun line => (line.isolatedCall,line.effectLimit)
+  d.body[i]?.elim (false,none,none) fun line => (line.isolatedCall,line.effectLimit,line.grantCut)
 
 def paths (graph : Checked) (physical : Op) (yes no : Nat × Nat) :=
   if Alignment.refusal graph graph physical then [yes,no] else [yes]

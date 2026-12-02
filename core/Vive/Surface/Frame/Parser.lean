@@ -55,8 +55,19 @@ structure LocalCall where
   actuals : List (String × CallMode)
   deriving Inhabited
 
+/-- Preserve a nested body's original command positions before any
+    match guards or declarations are inserted. Only proof queries retain it. -/
+structure ObservedBody where
+  locals : Array String
+  lines : Array Source.Line
+  matchGuards : Std.HashMap Nat (Array Source.Line)
+  expressions : Observed
+
+structure ObservedFrame extends Observed where
+  workers : Std.HashMap String ObservedBody := {}
+
 structure State where
-  observed : Option Observed := none
+  observed : Option ObservedFrame := none
   localCalls : Std.HashMap String LocalCall := {}
   helpers : Array Source.Declaration := #[]
   outer : Std.HashSet String := {}

@@ -18,7 +18,9 @@ private def appendCall (s : Source) (d : Proc) (line : Core.Line) (words : List 
   let target :: args := words | throw "missing framed target"
   let (name,types) ← invocation s target
   let content := Vive.Source.Instruction.ofWords ("call" :: name :: args)
-  return {d with body := d.body.push {line with content, resolvedCall := some types}}
+  let binding := Vive.Source.Call.parse (args.takeWhile (!["->","else","?"].contains ·))
+  let grants ← Vive.Std.Primitives.grantCut? d.imports binding.grants
+  Syntax.appendCall d {line with content, resolvedCall := some types,grantCut := line.grantCut <|> grants} name args
 
 /-- The continuation of the right worker depends on the left outcome.
     A launch refusal has a fifth destination and calls neither worker. -/
@@ -53,6 +55,12 @@ private def appendLine (s : Source) (input : Checked) (d : Proc) (line : Vive.So
     return {d with tabulate := some {width,count,sourceName := d.name,location := line.location}}
   | "match" :: value :: arms => Syntax.Variants.matchValue input.records d raw value arms
   | "parallel" :: arms => parallel s d raw arms
+  | "tail" :: args =>
+    let yes := s!"(tail {d.body.size} ok)"
+    let no := s!"(tail {d.body.size} err)"
+    let d ← appendCall s d {raw with tailCall := true} (args ++ ["->",yes,no])
+    return {d with labels := (yes,d.body.size) :: (no,d.body.size+1) :: d.labels,
+                   body := d.body ++ #[{raw with content := ["return","ok"]},{raw with content := ["return","err"]}]}
   | "call" :: args => appendCall s d raw args
   | "call.isolated" :: args => appendCall s d {raw with isolatedCall := true} args
   | op :: args =>
@@ -111,14 +119,17 @@ private def commands (s : Source) (input : Checked) (name origin : String) (loca
     (lines : Array Vive.Source.Line) (o : Surface.Frame.Observed)
     (matchGuards : Std.HashMap Nat (Array Vive.Source.Line)) : Result Proc := do
   let ports ← s.ports
-  let args := ports.map fun a => ({name := a.name,ty := a.ty,live := a.entry,origins := a.roots} : Slot)
+  let args := ports.map fun a => ({name := a.name,ty := a.ty,live := a.entry,origins := a.roots,brand := a.brand} : Slot)
   let locals ← locals.toList.mapM fun x => do
     let [n,t] := x.splitOn ":" | throw s!"untyped local '{x}'"
     s.slot (if n.endsWith "?" then n.dropRight 1 else n) t false
   let names := fun (test : Port → Bool) => (ports.filter test).map (·.name)
   let d : Proc := {
     name,origin,location := origin,params := [],args,locals,yes := names (·.yes),no := names (·.no)
+    imports := s.imports,capabilities := ← Frontend.parseCapabilities s.imports s.signature
+    deadlockFree := s.deadlockFree
     labels := [],body := #[],valueInputs := names (·.value),requiredReadOnly := s.signature.requiredReadOnly}
+  let lines := (← s.expand origin lines).body
   let starts := Std.HashSet.ofArray (o.calculations.map (·.start) ++
     o.reads.map (·.start) ++ o.reads.map (·.stop) ++ o.predicates.map (·.site))
   let stops := Std.HashSet.ofArray (o.calculations.map (·.stop))
@@ -209,14 +220,30 @@ def scriptFrom (s : Source) (input : Checked) (name origin : String) (locals : A
 
 /-- Elaborate tokens in the defining lexical environment. No checked body,
     PC, slot index or instruction is an input to the source reader. -/
-def readScript (s : Source) (input : Checked) (name origin : String) :
-    Result Script := do
+def Source.elaborate (s : Source) (origin : String) : Result Surface.Frame.State := do
   let e := s.environment
-  let decl := s.types.declaration s.declaration
-  let forms ← Surface.Frame.elaborate origin (some origin) decl s.body.tokens s.body.logical
-    e.shapes e.calls [] s.defaults e.tables (observe := true)
-  let o := forms.observed.getD {}
-  scriptFrom s input name origin forms.locals forms.lines o.calculations forms.matchGuards o.reads o.predicates
+  let (decl,sig) := s.enclosing.getD (s.declaration,s.signature)
+  Surface.Frame.elaborate origin (some origin) (s.types.declaration decl) s.body.tokens s.body.logical
+    e.shapes e.calls (sig.formals.filter (·.brand.isSome)) s.defaults e.tables (observe := true)
+
+private def observed (s : Source) (st : Surface.Frame.State) : Result Surface.Frame.ObservedBody := do
+  let some o := st.observed | throw "missing lexical observations"
+  if s.enclosing.isNone then return ⟨st.locals,st.lines,st.matchGuards,o.toObserved⟩
+  let name := s.declaration.procedure.get!.name
+  if let some inner := o.workers[name]? then return inner
+  -- An environment adapter is generated alongside the lifted body.
+  -- It moves fields and calls that body, without source expressions.
+  let some adapter := st.helpers.find? (fun d => d.procedure.any (·.name == name))
+    | throw s!"missing closure worker '{name}'"
+  let (locals,lines) := match adapter.body[0]?.map (·.words) with
+    | some ("locals" :: locals) => (locals.toArray,adapter.body.extract 1 adapter.body.size)
+    | _ => (#[],adapter.body)
+  return ⟨locals,lines,{},{}⟩
+
+def readScript (s : Source) (input : Checked) (name origin : String) : Result Script := do
+  let body ← observed s (← s.elaborate origin)
+  let o := body.expressions
+  scriptFrom s input name origin body.locals body.lines o.calculations body.matchGuards o.reads o.predicates
 
 def Script.next (s : Script) (i : Nat) (ok : Bool) (edge : Check.Continuation) : Option Nat :=
   match edge with

@@ -30,50 +30,108 @@ private def lexical (p : Checked) (origin : String) (symbol : String → String)
   let public_ := fun _ => (p.findProc? key).filter (!·.decl.isPrivate)
   (local_.orElse public_).map (·.decl.name)
 
-private def frameSource (environment : Source.FrameInterface) (unit : Surface.Frame.Pending) (proc : String)
-    (types : Surface.Frame.TypeNames) (resolve : String → Option String) : Result Authored := do
+private structure Layouts where
+  schemas : List Source.Module
+  bindings : Std.HashMap (String × String) Source.Signature
+
+/-- Group members with no advertised type collect evidence across the
+    source call graph. Keep the schemas to expand explicit argument cuts. -/
+private def frameLayouts (modules : List Source.Module) : Result Layouts := do
+  let schemas := modules.filterMap fun m =>
+    let declarations := m.declarations.filter (·.words.head? == some "frame")
+    if declarations.isEmpty then none else some {m with declarations}
+  let mut bindings := {}
+  for m in ← Frontend.Layouts.resolve modules do
+    for d in m.declarations do
+      if let some p := d.procedure then
+        bindings := bindings.insert (m.file.getD "",p.name) p.frame
+  return ⟨schemas,bindings⟩
+
+private def bindLayouts (schemas : Thunk (Result Layouts)) (file : String)
+    (s : Frame.Source) : Result Frame.Source := do
+  unless s.signature.entry.any (· matches .group _) ||
+      (s.signature.ok.fields ++ s.signature.err.fields).any (·.startsWith "%") do return s
+  let layouts ← schemas.get
+  let s := {s with layouts := layouts.schemas}
+  let decl ← s.expand file #[]
+  let some p := decl.procedure | throw "missing framed declaration"
+  let facts := (layouts.bindings[(file,p.name)]?).map (·.formals) |>.getD []
+  let entry := p.frame.entry.map fun
+    | .slot f =>
+      let inferred := (facts.find? (·.name == f.name)).bind (·.type)
+      Source.Field.slot {f with type := f.type <|> inferred}
+    | other => other
+  return {s with signature := {p.frame with entry}}
+
+private def lifted (file proc : String) (s : Frame.Source) : Result (Option Authored) := do
+  unless s.body.tokens.any (·.text == "fn") do return none
+  for helper in (← s.elaborate file).helpers do
+    let some callee := helper.procedure | continue
+    let sig ← declaredProc callee.name
+    if s.resolve sig.name == some proc then
+      let child := {s with enclosing := some (s.declaration,s.signature)
+                           declaration := helper, signature := callee.frame, params := sig.params}
+      return some (.framed child)
+  return none
+
+private def frameSource (environment : Source.FrameInterface) (unit : Surface.Frame.Pending) (file proc : String)
+    (types : Surface.Frame.TypeNames) (resolve : String → Option String) : Result (Option Authored) := do
+  let mut scopes := []
   for d in unit.unit.declarations do
     let some f := d.procedure | continue
     let sig ← declaredProc f.name
-    if resolve sig.name != some proc then continue
     let some body := unit.bodies[(d.header.number,d.header.column)]? | continue
-    return .framed {signature := f.frame,body,types,resolve,params := sig.params,declaration := d,environment}
-  missing
+    let source : Frame.Source := {signature := f.frame,body,types,resolve,params := sig.params,declaration := d,environment}
+    if resolve sig.name == some proc then return some (.framed source)
+    if body.tokens.any (·.text == "fn") then scopes := source :: scopes
+  for s in scopes do
+    if let some child ← lifted file proc s then return some child
+  return none
 
-private def direct (environment : Source.FrameInterface) (p : Checked) (file proc : String) (captured : Surface.Package.FramedText) :
+private def direct (schemas : Thunk (Result Layouts)) (environment : Source.FrameInterface) (p : Checked) (file proc : String) (captured : Surface.Package.FramedText) :
     Result (Option Authored) := do
   let scope := captured.names
   let resolve := lexical p file scope.symbol
   let lines := captured.text.splitOn "\n"
-  for (line,h) in captured.headers do
+  let headers := captured.headers.toList
+  let entry := headers.find? fun (_,h) => h.declaration.procedure.any fun d =>
+    resolve (Source.Targets.name d.name) == some proc
+  for (line,h) in entry.elim headers (fun d => [d]) do
     let some d := h.declaration.procedure | continue
     let sig ← declaredProc d.name
-    if resolve sig.name != some proc then continue
-    if h.declaration.words.head? == some "foreign" then return none
-
+    if h.declaration.words.head? == some "foreign" then continue
+    let rows := (lines.drop line).takeWhile fun row =>
+      row.trim.isEmpty || row.front.isWhitespace || row.front == '#'
+    if entry.isNone && !rows.any (fun row => (row.splitOn "fn").length > 1) then continue
     let previous := (lines.take (line-1)).reverse.findSome? fun row => match row.trim with
       | "arithmetic checked" => some Source.WordArithmetic.checked
       | "arithmetic wrapping" => some Source.WordArithmetic.wrapping
       | _ => none
-    let rows := (lines.drop line).takeWhile fun row =>
-      row.trim.isEmpty || row.front.isWhitespace || row.front == '#'
     let tokens ← h.body file (String.intercalate "\n" rows) (line+1)
+    let mut imports := []
     let mut shapes := environment.shapes
     let mut defaults := {}
     let mut qualifier := ""
     for (text,i) in (lines.take (line-1)).zipIdx do
       -- The header inventory exposes public shapes. Earlier private
       -- records are also visible inside the file that defines them.
-      if text.startsWith "private " then
+      if !text.isEmpty && !text.front.isWhitespace && text.front != '#' then
         let header : Source.Line := ⟨i+1,Source.lineTokens text.toSubstring,some file,1⟩
-        shapes := shapes.add (environment.calls.nominals.declaration {header}).words
+        let words := (environment.calls.nominals.declaration {header}).words
+        shapes := shapes.add words
+        if let ["import",library] := words then
+          if let .ok lib := Vive.Std.Library.resolve library then imports := lib :: imports
       if text.startsWith "places " || text.startsWith "places:" then
         defaults ← Surface.Frame.Logical.placeTypes file (i+1) text defaults
       if text.trimRight == "namespace" then qualifier := ""
       if text.startsWith "namespace " then qualifier := (text.drop 10).trim ++ "_"
     let logical ← h.exits (previous.getD .checked) qualifier
-    return some (.framed {signature := d.frame,body := ⟨tokens,logical⟩,types := scope.types,resolve,params := sig.params
-                          declaration := h.declaration,environment := {environment with shapes},defaults})
+    let source : Frame.Source := {
+      signature := d.frame,body := ⟨tokens,logical⟩,types := scope.types,resolve,params := sig.params
+      declaration := h.declaration,environment := {environment with shapes},defaults,imports}
+    let source ← bindLayouts schemas file source
+    if entry.isSome then return some (.framed source)
+    if let some child ← lifted file proc source then return some child
   return none
 
 private abbrev ValueTable := Std.HashMap String Expression.Source
@@ -137,6 +195,7 @@ private def environment (shared own : Source.FrameInterface) : Source.FrameInter
 
 /-- Restore captured lexical source once per queried module. -/
 def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
+  let layouts := Thunk.mk fun _ => files.modules.bind frameLayouts
   let values := files.surfaceModules.map fun file _ => Thunk.mk fun _ => moduleSources files p file
   let mixed := files.frames.map fun file _ => Thunk.mk fun _ => mixedSources files p file
   fun n => do
@@ -150,13 +209,15 @@ def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
     let imports := files.frameImports.getD origin {}
     if let some unit := files.frames[origin]? then
       let env := environment imports (← Source.FrameInterface.ofModule unit.unit)
-      if let .ok source := frameSource env unit n scope.types resolve then return some source
+      if let some source ← frameSource env unit origin n scope.types resolve then return some source
       let some module := mixed[origin]? | missing
       let some c := (← module.get) n | missing
       return some (.value c)
     if let some prepared := files.preparedFrames[origin]? then
       let some src := files.texts.lookup origin | missing
-      return ← direct (environment imports prepared.scope) p origin n (.ofFile src prepared scope)
+      let env := environment imports prepared.scope
+      let env := {env with tables := env.tables.insertMany prepared.privateTables.toList}
+      return ← direct layouts env p origin n (.ofFile src prepared scope)
     return none
 
 def fileSources (files : Source.Files) (p : Checked) : Sources :=
@@ -175,11 +236,11 @@ private def vocabulary (units : List Package.Unit) :
       shared := {environment shared own with calls := shared.calls.publish own.calls}
   return ({shared with calls := shared.calls.bindAliases}, files)
 
-private def packageSource (v : Source.FrameInterface × Std.HashMap String Source.FrameInterface) (a : Package.Admitted) (p : Checked) (n : String) : Result (Option Authored) := do
+private def packageSource (layouts : Thunk (Result Layouts)) (v : Source.FrameInterface × Std.HashMap String Source.FrameInterface) (a : Package.Admitted) (p : Checked) (n : String) : Result (Option Authored) := do
   let some q := p.findProc? n | missing
   let env := environment v.1 (v.2.getD q.decl.origin {})
   if let some captured := a.sources.direct[q.decl.origin]? then
-    return ← direct env p q.decl.origin n captured
+    return ← direct layouts env p q.decl.origin n captured
   let some index := a.sources.index? | return none
   let resolve := lexical p q.decl.origin id
   let checked : Surface.CheckedModule := {types := index.types,functions := index.functions}
@@ -195,15 +256,19 @@ private def packageSource (v : Source.FrameInterface × Std.HashMap String Sourc
       let target ← (ctx.resolve ((Surface.Site.atPosition 0 0).token name)).toOption
       resolve target.text
     let calls := a.sources.frameScope ctx v.1.calls env.calls
-    return some (← frameSource {env with calls} unit n ctx.typeNames local_)
+    let some definition ← frameSource {env with calls} unit q.decl.origin n ctx.typeNames local_ | missing
+    return some definition
   return none
 
 def packageCatalog (sources : List Package.Admitted) (p : Checked)
     (units : List Package.Unit := sources.map (·.product.image)) : Catalog :=
   let vocab := Thunk.mk fun _ => vocabulary units
+  let layouts := Thunk.mk fun _ => frameLayouts <|
+    (sources.flatMap (·.modules)) ++ (units.flatMap (·.headers)).filter fun m =>
+      !sources.any (fun a => a.modules.any (·.file == m.file))
   fun n => do
     let some a := sources.find? (fun unit => unit.product.image.members.any (·.signature.name == n)) | return none
-    packageSource (← vocab.get) a p n
+    packageSource layouts (← vocab.get) a p n
 
 def packageSources (sources : List Package.Admitted) (p : Checked)
     (units : List Package.Unit := sources.map (·.product.image)) : Sources :=
@@ -217,6 +282,7 @@ private def surfaceType : Ty → Option Surface.Ty
 /-- Interpret word-valued logical returns with the arithmetic mode at the
     defining site, including a local override of the enclosing file. -/
 def Frame.Source.expression (s : Frame.Source) (input : Checked) : Result Expression.Source := do
+  if s.enclosing.isSome then throw "lifted commands must be read in their enclosing scope"
   let some logical := s.body.logical | throw "requires a logical expression"
   let ps ← s.ports
   let some result := ps.getLast? | throw "requires one word result"

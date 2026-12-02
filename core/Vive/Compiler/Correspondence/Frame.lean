@@ -17,6 +17,23 @@ structure Source where
   declaration : Vive.Source.Declaration := default
   environment : Vive.Source.FrameInterface := {}
   defaults : Surface.Frame.PlaceTypes := {}
+  layouts : List Vive.Source.Module := []
+  imports : List Vive.Std.Library := []
+  /-- A lifted worker replays the lexical body in its enclosing scope. -/
+  enclosing : Option (Vive.Source.Declaration × Vive.Source.Signature) := none
+
+def Source.deadlockFree (s : Source) :=
+  ((s.declaration.words.drop 2).dropWhile (· == "cold")).head? == some "deadlock_free"
+
+/-- Named groups are lexical declarations. Expand only their schemas,
+    preserving hidden field names, nominal positions, and both states. -/
+def Source.expand (s : Source) (origin : String) (lines : Array Vive.Source.Line) :
+    Result Vive.Source.Declaration := do
+  let decl := {s.declaration with body := lines}
+  if s.layouts.isEmpty then return decl
+  let modules ← Frontend.Layouts.resolve ({file := some origin,declarations := #[decl]} :: s.layouts)
+  let some d := modules.head!.declarations[0]? | throw "missing framed layout"
+  return d
 
 /-- The source and the checked entrance and exits use the same positions.
     Keep the named origin and the resolved exact root for the return proof. -/
@@ -29,13 +46,14 @@ structure Port where
   value : Bool
   roots : Option (LoanOrigin String)
   exact : Option Nat
+  brand : Option IR.FieldIdentity
   deriving DecidableEq
 
 def Port.live (port : Port) (ok : Bool) := if ok then port.yes else port.no
 
 private def port (d : Proc) (s : Slot) : Port :=
   ⟨s.name,s.ty,s.live,d.liveOnExit true s,d.liveOnExit false s,d.valueInputs.contains s.name,s.origins,
-    s.exactRoot?.bind fun n => (Check.slotIndex d n).toOption⟩
+    s.exactRoot?.bind (fun n => (Check.slotIndex d n).toOption),s.brand⟩
 
 def Source.slot (s : Source) (name ty : String) (live : Bool) : Result Slot := do
   let raw := s.types.resolve ty
@@ -56,7 +74,7 @@ def Source.slot (s : Source) (name ty : String) (live : Bool) : Result Slot := d
 def Source.ports (s : Source) : Result (List Port) := do
   let sig := s.signature
   let formals := sig.formals
-  unless formals.length == sig.entry.length do throw "expanded frame groups or capabilities"
+  if sig.entry.any (· matches .group _) then throw "missing frame layout"
   let names := formals.map (·.name)
   let retains := fun (f : Vive.Source.Formal) (e : Vive.Source.Exit) =>
     f.byValue || (e.inheritEntry && f.live) || e.fields.any fun field =>
@@ -65,21 +83,25 @@ def Source.ports (s : Source) : Result (List Port) := do
     let t := (f.type <|> sig.resultType f.name).getD "word"
     let a ← s.slot f.name t f.live
     return ⟨f.name,a.ty,f.live,retains f sig.ok,retains f sig.err,f.byValue,a.origins,
-      a.exactRoot?.bind (fun n => names.idxOf? n)⟩
+      a.exactRoot?.bind (fun n => names.idxOf? n),f.brand⟩
 
 structure Contract (s : Source) (q : CheckedProc) where
   authored : List Port
   parsed : s.ports = .ok authored
   same : authored = q.decl.args.map (port q.decl)
   readonly : s.signature.requiredReadOnly = q.decl.requiredReadOnly
+  grants : (Frontend.parseCapabilities s.imports s.signature).toOption = some q.decl.capabilities
+  protocol : s.deadlockFree = q.decl.deadlockFree
 
 def contract (s : Source) (q : CheckedProc) : Result (Contract s q) :=
   match parsed : s.ports with
   | .error e => .error e
   | .ok ps =>
-    if exact : ps = q.decl.args.map (port q.decl) ∧ s.signature.requiredReadOnly = q.decl.requiredReadOnly
-    then .ok ⟨ps,parsed,exact.1,exact.2⟩
-    else .error "source and checked parameter types, exit ownership or loan roots differ"
+    if same : ps = q.decl.args.map (port q.decl) ∧ s.signature.requiredReadOnly = q.decl.requiredReadOnly ∧
+        (Frontend.parseCapabilities s.imports s.signature).toOption = some q.decl.capabilities ∧
+        s.deadlockFree = q.decl.deadlockFree then
+      .ok ⟨ps,parsed,same.1,same.2.1,same.2.2.1,same.2.2.2⟩
+    else .error "source and checked parameter types, exit ownership, loan roots or capabilities differ"
 
 theorem Contract.returned {i : Nat} {f : Port} (cert : Contract s q)
     (actual : Composition.Returned q.decl args ok slots)
