@@ -2,6 +2,7 @@
 import Vive.Surface.Package.Resolve
 import Vive.Surface.Lowering.Emit
 import Vive.Surface.Layout
+import Vive.Surface.Frame.Callable
 import Vive.Compiler.Package.Refinements
 
 namespace Vive.Surface.Package
@@ -9,9 +10,10 @@ open Vive.Compiler.Package (WordContract CallContract)
 
 private def laneName (name : String) (i : Nat) := if i == 0 then name else s!"{name}_{i}"
 
-private def physical (env : TypeEnv) (ty : Ty) (name : String) (live byValue : Bool) : Array Source.Formal :=
-  (Layout.carriers env ty).mapIdx fun i t =>
-    ⟨laneName name i,some t,live,byValue && t == "word",none⟩
+private def physical (env : TypeEnv) (ty : Ty) (name : String) (live byValue : Bool)
+    (carrier := Layout.carrier env ty) : Array Source.Formal :=
+  (Array.range (Layout.carrierCount env ty)).map fun i =>
+    ⟨laneName name i,some carrier,live,byValue && carrier == "word",none⟩
 
 private def limits (ty : Ty) (env : TypeEnv) : Option (Int × Int) :=
   if ty == .named "Bool" then some (0,1) else (env.domain ty).map (fun n => (n.lower,n.upper))
@@ -41,6 +43,7 @@ private partial def ranges (env : TypeEnv) (ty : Ty) (offset : Nat) (edge : Stri
 structure ABI where
   layout : ProcedureLayout
   contract : CallContract
+  producer : Option Provider.CallPlan
 
 private def exitName (names : Array String) := Source.Exit.mk false names.toList
 
@@ -56,9 +59,14 @@ def memberABI (env : TypeEnv) (m : Interface) (f : Member) : Result ABI := do
   let mut edits := #[]
   let mut consumed := #[]
   let mut contracts := #[]
-  for ((n,t),mode) in ty.params.zip ty.modes do
+  let loans := env.residentInputs.getD symbol #[]
+  let mut ownerViews := #[]
+  for ((n,t),i) in ty.params.zipIdx, mode in ty.modes do
     contracts := contracts ++ ranges env t formals.size "entry"
-    let slots := physical env t n true (mode == .value)
+    let origin := (loans.find? (·.residentInput == i)).map (fun loan => ty.params[loan.parentInput]!.1)
+    let (carrier,borrow) := Layout.inputCarrier env t mode origin
+    if borrow then ownerViews := ownerViews.push i
+    let slots := physical env t n true (mode == .value) carrier
     formals := formals ++ slots
     let names := slots.map (·.name)
     inputGroups := inputGroups.push names
@@ -68,7 +76,28 @@ def memberABI (env : TypeEnv) (m : Interface) (f : Member) : Result ABI := do
   let mut yes := live
   let mut no := live
   let mut projections := #[]
-  if f.exits.isEmpty then
+  let mut producer := none
+  if let some role := env.residentProducers[symbol]? then
+    -- An acquisition lends one fresh position only on success. The refusal
+    -- carries a singleton, so no result word crosses the package boundary.
+    let resident := env.residents[role]!
+    let parent := ty.params[resident.parentInput]!.1
+    let .result _ err := ty.result | throw s!"{site}: missing resident result"
+    let refused := (env.domain err).get!.lower % (2^64)
+    let mut slots ← formals.mapM fun formal => do
+      let t ← Core.parseTy [] formal.type.get!
+      return {name := formal.name, ty := t, entry := true, ok := true, err := true, loanFrom := none : Provider.Formal}
+    let output := "result0"
+    slots := slots.push {name := output, ty := ← Core.parseTy [] resident.carrier, entry := false,
+                         ok := true, err := false, loanFrom := some parent}
+    let loan := Provider.ResidentPlan.mk role resident.parentInput resident.parentInput formals.size
+    producer := some {
+      callee := symbol, formals := slots, inputs := Array.range formals.size,
+      ownerViews, resident := some loan, ok := {outputs := #[loan.output]}, err := {singleton := some refused.toNat}}
+    formals := formals.push {name := output, type := some (resident.carrier ++ "@" ++ parent), live := false}
+    outputs := #[output]
+    yes := yes ++ outputs
+  else if f.exits.isEmpty then
     contracts := contracts ++ ranges env ty.result formals.size "ok"
     for (t,i) in (Layout.carriers env ty.result).toList.zipIdx do
       let n := s!"result{i}"
@@ -110,9 +139,9 @@ def memberABI (env : TypeEnv) (m : Interface) (f : Member) : Result ABI := do
   let logical : Source.LogicalCall := ⟨edits.toList,consumed.toList,
     (yes.extract live.size yes.size).toList,(no.extract live.size no.size).toList⟩
   let frame : Source.Signature := {entry := formals.toList.map .slot,ok := exitName yes,err := exitName no,logical := some logical}
-  return ⟨{name := symbol,frame,inputs := inputGroups,outputs,isPrivate := false,
+  return ⟨{name := symbol,frame,inputs := inputGroups,outputs,ownerViews,isPrivate := false,
             checkedInputs := true,exits := if f.exits.isEmpty then none else some projections},
-          ⟨symbol,site,contracts.toList,!f.exits.isEmpty,f.effects.any (·.text == "spawn")⟩⟩
+          ⟨symbol,site,contracts.toList,!f.exits.isEmpty,f.effects.any (·.text == "spawn")⟩,producer⟩
 
 /-- Keep the interface's slot order and ownership but let a Core body choose local names. -/
 def implementationHeader (l : ProcedureLayout) (actuals : List String) (site : String) : Result (List String) := do
@@ -125,8 +154,9 @@ def implementationHeader (l : ProcedureLayout) (actuals : List String) (site : S
     if n.endsWith "?" == s.live then throw s!"{site}: output formals must be marked vacant (?)"
     let name := if s.live then n else n.dropRight 1
     names := names.insert s.name name
+  for (s,n) in args.zip actuals do
     if s.byValue then words := words.push "val"
-    words := words.push (n ++ ":" ++ s.type.getD "word")
+    words := words.push (n ++ ":" ++ Frame.callPlaceType (s.type.getD "word") (fun root => names.getD root root))
   let cols := fun (e : Source.Exit) => if e.fields.isEmpty then ["-"] else e.fields.map (fun n => names.get! n)
   return words.toList ++ ["ok"] ++ cols l.frame.ok ++ ["err"] ++ cols l.frame.err
 

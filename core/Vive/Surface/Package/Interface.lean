@@ -56,6 +56,7 @@ structure Interface where
   imports : Std.HashMap String String := {}
   nominals : Frame.TypeNames := {}
   carriers : Std.HashMap String String := {}
+  residents : Std.HashMap String (String × Nat) := {}
   deriving Inhabited
 
 def Interface.origin (m : Interface) := m.package ++ "/" ++ m.name
@@ -209,7 +210,9 @@ private def typeDeclFrom (j : Json) : Result DeclValue := do
 def Member.api (f : Member) : Json :=
   let exits := if f.exits.isEmpty then .null else Json.mkObj (f.exits.toList.map fun e =>
     (e.edge.text,Json.arr #[toJson (e.live.map (·.text)),toJson e.tag.text,toJson (e.payload.map (·.text))]))
-  Json.mkObj [("name",toJson f.name.text),("public",toJson f.public),("effects",toJson (f.effects.map (·.text))),
+  let origins := f.params.toList.filterMap fun p => p.origin.map fun q => (p.name.text, toJson q.text)
+  Json.mkObj <| (if origins.isEmpty then [] else [("origins",Json.mkObj origins)]) ++
+    [("name",toJson f.name.text),("public",toJson f.public),("effects",toJson (f.effects.map (·.text))),
     ("params",toJson (f.params.map fun p => Json.arr #[.str p.name.text,.str p.mode.spelling,typeToJson p.type.get!])),
     ("result",typeToJson f.result),("exits",exits)]
 
@@ -220,7 +223,8 @@ private def memberFrom (j : Json) : Result Member := do
     let m ← match mode with
       | "value" => pure ParamMode.value | "view" => pure .view | "edit" => pure .edit | "take" => pure .take
       | other => throw s!"unknown shared parameter mode {other}"
-    return {name := textToken n, mode := m, type := some (← typeFromJson ty) : ParamDecl}
+    let origin := (j.getObjVal? "origins").toOption.bind fun xs => (xs.getObjValAs? String n).toOption
+    return {name := textToken n, mode := m, type := some (← typeFromJson ty), origin := origin.map textToken : ParamDecl}
   let mut exits := #[]
   let es ← j.getObjVal? "exits"
   if es != .null then
@@ -248,7 +252,11 @@ def Interface.fromApi (j : Json) : Result Interface := do
   let imports ← pairs "imports"
   let carriers ← if (j.getObjVal? "carriers").isOk then pairs "carriers" else pure {}
   let nominals ← if (j.getObjVal? "nominals").isOk then pairs "nominals" else pure {}
-  let mut m : Interface := {name,package := pkg,path := pkg ++ "/" ++ name,core,imports,carriers,nominals}
+  let mut residents := {}
+  if let .ok rs := j.getObjVal? "residents" then
+    for (n,entry) in (← jsonPairs rs) do
+      residents := residents.insert n (← fromJson? (α := String × Nat) entry)
+  let mut m : Interface := {name,package := pkg,path := pkg ++ "/" ++ name,core,imports,carriers,nominals,residents}
   for (n,t) in (← jsonPairs (← j.getObjVal? "types")) do
     m := {m with types := m.types.insert n { name := textToken n,isPublic := exports.contains n,value := ← typeDeclFrom t }}
   for f in (← j.getObjValAs? (Array Json) "functions") do m ← m.insertMember (← memberFrom f)
@@ -295,6 +303,8 @@ def Interface.api (m : Interface) : Json := Id.run do
   let api := if finalizers.isEmpty then api else api.mergeObj (Json.mkObj [("privateFinalizers",toJson (finalizers.map Member.api))])
   let api := if m.nominals.isEmpty then api else api.mergeObj (Json.mkObj [
     ("nominals",Json.mkObj (m.nominals.toList.map fun (n,t) => (n,toJson t)))])
+  let api := if m.residents.isEmpty then api else api.setObjVal! "residents"
+    (Json.mkObj (m.residents.toList.map fun (n,r) => (n,toJson r)))
   if m.carriers.isEmpty then return api
   return api.mergeObj (Json.mkObj [("carriers",Json.mkObj (m.carriers.toList.map fun (n,t) => (n,toJson t)))])
 

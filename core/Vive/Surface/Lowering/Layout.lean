@@ -34,14 +34,10 @@ def defaultLayout (types : TypeEnv) (fn : CheckedFunction) (symbol : String) (is
   let mut ownerViews := #[]
   for ((_,ty),i) in fn.params.zipIdx do
     let mode := modes[i]?.getD .value
-    let mut carrier := Lowering.coreKind types ty
-    if let some loan := residents.find? (·.residentInput == i) then
-      carrier := carrier ++ "@" ++ inputs[loan.parentInput]![0]!
-    else if types.pendingRoots.contains ty.spelling then
-      carrier := carrier ++ "@root"
-    else if mode == .view && types.residents.values.any (·.parent == ty) then
-      carrier := "ref<" ++ carrier ++ ">"
-      ownerViews := ownerViews.push i
+    let origin := (residents.find? (·.residentInput == i)).map (fun loan => inputs[loan.parentInput]![0]!) <|>
+      (if types.pendingRoots.contains ty.spelling then some "root" else none)
+    let (carrier,borrow) := Layout.inputCarrier types ty mode origin
+    if borrow then ownerViews := ownerViews.push i
     for n in inputs[i]! do
       let byValue := (mode == .value && carrier == "word") || (ty matches .host _)
       fields := fields.push (.slot {name := n, type := some carrier, live := true, byValue})

@@ -73,7 +73,7 @@ def dutyInputs (env : TypeEnv) (sig : FunctionType) : Option DutyInputs := do
 
 def prepareDuties (catalog : Option Provider.Catalog) (sources : Array (String × ParsedModule))
     (env : TypeEnv) : Except String Duties := do
-  unless env.resources.toList.any (fun (_,f) => f.isNone) do return {}
+  unless env.resources.toList.any (fun (n,f) => f.isNone && !env.residents.contains n) do return {}
   let (path,m) := sources[0]!
   let some catalog := catalog | failAt path m.name.toSite "S_LIBRARY" "a pending duty requires a checked Core terminal"
   let mut duties : Duties := {}

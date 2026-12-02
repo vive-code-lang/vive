@@ -52,6 +52,15 @@ def carrier (env : TypeEnv) (ty : Ty) : String := Id.run do
     | .hostSlice t => "slice." ++ t.spelling
     | _ => "word"
 
+/-- A view of an ordinary finalized owner crosses the call as a shared
+    reference. A dependent position names that very slot. -/
+def inputCarrier (env : TypeEnv) (ty : Ty) (mode : ParamMode) (origin : Option String) : String × Bool :=
+  let physical := carrier env ty
+  if let some parent := origin then (physical ++ "@" ++ parent, false)
+  else if mode == .view && env.resources[ty.spelling]?.any Option.isSome then
+    ("ref<" ++ physical ++ ">", true)
+  else (physical, false)
+
 def carrierCount (env : TypeEnv) (ty : Ty) : Nat :=
   if (Ownership.coreType? env ty).isSome then 1 else env.width ty
 

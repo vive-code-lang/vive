@@ -213,6 +213,17 @@ private def exportedBinding (f : CheckedFunction) : CheckedFunction := Id.run do
   let body := .statements #[.ret target.toSite (some (.call target args))]
   return {f with exprs := info,decl := {f.decl with value := .function {fn with body}}}
 
+/-- Forward a checked acquisition directly into the caller's vacant
+    anchored slot. It cannot be packed in a first-class Result. -/
+private def exportedAcquisition (f : CheckedFunction) (l : ProcedureLayout)
+    (p : Provider.CallPlan) (loan : Provider.ResidentPlan) : Source.Declaration :=
+  let site := f.decl.name.toSite
+  let actuals := p.formals.toList.zipIdx.map fun (_,i) =>
+    if i == loan.output then l.outputs[0]! else l.inputs[p.inputs.idxOf i]![0]!
+  let line := fun (args : List String) =>
+    ({number := site.line, column := site.column, file := some f.path, content := .ofWords args} : Source.Line)
+  l.declaration f.path site #[line (["call",p.callee] ++ actuals ++ ["?"]),line ["return","ok"]]
+
 /-- A value caller interprets raw word inputs in its own full-word domain.
     The checked frame and target still belong to the defining package. -/
 private def valueImports (ctx : Names) (unit : ParsedModule)
@@ -289,8 +300,14 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) (retainSyntax
         -- generated cleanup, even though it is absent from source name lookup.
         unless signature.public || m.privateFinalizers.contains d.name.text do hidden := hidden.push id
     infos := infos.push (⟨unit.disk,m.name,members.toList,hidden.toList,true,{}⟩ : SourceInfo)
+  let authored := Std.HashSet.ofList (sources.toList.flatMap fun (_,u) => u.declarations.toList.map (·.name.text))
+  let mut externalParams := #[]
+  for (_,m) in inputs.scope.modules do
+    for n in m.order do
+      let symbol := memberName m.package m.name n
+      unless authored.contains symbol do
+        externalParams := externalParams.push (m.path,symbol,m.members[n]!.params)
   let pipeline ← if sources.isEmpty then pure none else do
-    let authored := Std.HashSet.ofList (sources.toList.flatMap fun (_,u) => u.declarations.toList.map (·.name.text))
     let supplement := types.filterMap fun (p,u) =>
       let ds := u.declarations.filter (!authored.contains ·.name.text)
       if ds.isEmpty then none else some (p,{u with declarations := ds})
@@ -299,12 +316,14 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) (retainSyntax
     for (_,u) in units do
       for d in u.declarations do
         if d.value matches .function {body := .provider ..,..} then external := external.erase d.name.text
-    let checked ← Pipeline.checkUnits units imported provider publicSchemes external
+    let checked ← Pipeline.checkUnits units imported provider publicSchemes external (externalParams := externalParams)
     for scheme in checked.checked.numericSchemes do
       unless scheme.calls.isEmpty do
         failAt scheme.path scheme.decl.name.toSite "S_UNSUPPORTED" "package schemes cannot depend on helper procedures"
     pure (some checked)
-  let env := pipeline.elim imported (·.checked.types)
+  let env ← match pipeline with
+    | some p => pure p.checked.types
+    | none => Ownership.Signatures.imported imported externalParams
   let mut signatures : Std.HashMap String Frame.Callable := {}
   let mut layouts : Std.HashMap String ABI := {}
   for (_,m) in inputs.scope.modules do
@@ -347,22 +366,37 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) (retainSyntax
     let mut carriers := m.carriers
     let mut publicTypes := m.types.toList.filterMap fun (n,d) =>
       if d.isPublic then some (Ty.named (memberName m.package m.name n)) else none
+    let mut residents := m.residents
+    for t in publicTypes do
+      if let some role := env.residents[t.spelling]? then
+        residents := residents.insert t.spelling (role.parent.spelling,role.parentInput)
+    let mut members := m.members
     for n in m.order do
-      if m.members[n]!.public then
-        let sig := env.signatures[memberName m.package m.name n]!
+      let member := m.members[n]!
+      if member.public then
+        let symbol := memberName m.package m.name n
+        let sig := env.signatures[symbol]!
         publicTypes := sig.result :: sig.params.toList.map Prod.snd ++ publicTypes
+        if let some loans := env.residentInputs[symbol]? then
+          let mut params := member.params
+          for loan in loans do
+            let parent := params[loan.parentInput]!.name
+            params := params.modify loan.residentInput fun p => {p with origin := some parent}
+          members := members.insert n {member with params}
     for t in publicTypes do
       if let some raw := Ownership.coreType? env t then
         carriers := carriers.insert t.spelling raw
         if env.isOutcome t && !env.ownerTypes.contains t.spelling then sealed := sealed.insert raw
-    exports := exports.push (m.origin,{m with carriers}.api)
+    exports := exports.push (m.origin,{m with carriers,residents,members}.api)
   let mut lowered : Std.HashMap String Source.Module := {}
   if let some p := pipeline then
     let localSymbols := Std.HashSet.ofList (inputs.modules.toList.flatMap fun m =>
       m.order.toList.map (memberName m.package m.name ·))
     let adapters := p.checked.functions.filter fun f =>
       localSymbols.contains f.decl.name.text && p.providers.contains f.decl.name.text
-    let providers := adapters.foldl (fun ps f => ps.erase f.decl.name.text) p.providers
+    let mut providers := adapters.foldl (fun ps f => ps.erase f.decl.name.text) p.providers
+    for (n,abi) in layouts do
+      if let some producer := abi.producer then providers := providers.insert n producer
     let adapterNames := Std.HashSet.ofList (adapters.toList.map (·.decl.name.text))
     -- Source instance identities are deliberately unspellable in authored code.
     -- Only their private physical workers need an injective Core identifier.
@@ -387,8 +421,11 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) (retainSyntax
     let frames := layouts.fold (init := frames) fun map name abi => map.insert name abi.layout
     let mut wrappers : Std.HashMap String (Array Source.Declaration) := {}
     for f in adapters do
-      let wrapper := exportedBinding f
-      let ds ← lowerProcedureGroup wrapper.path p.checked.types wrapper frames[wrapper.decl.name.text]! frames p.providers
+      let layout := frames[f.decl.name.text]!
+      let plan := p.providers[f.decl.name.text]!
+      let ds ← match plan.resident with
+        | some loan => pure #[exportedAcquisition f layout plan loan]
+        | none => lowerProcedureGroup f.path p.checked.types (exportedBinding f) layout frames p.providers
       wrappers := wrappers.alter f.path fun earlier => some (earlier.getD #[] ++ ds)
     let rest := p.checked.functions.filter fun f =>
       !adapterNames.contains f.decl.name.text && !targets.contains f.decl.name.text

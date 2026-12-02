@@ -144,15 +144,23 @@ def typeUnit (s : Scope) (m : Interface) : Result ParsedModule := do
 
 /-- Core implementations and external logical imports contribute signatures only. -/
 def addSignatures (s : Scope) (env : TypeEnv) : Result TypeEnv := do
-  let mut signatures := env.signatures
+  let mut env := env
+  for (_,m) in s.modules do
+    for (name,parent,index) in m.residents do
+      let role : ResidentRole := {parent := .named parent, parentInput := index, kind := .anchored, carrier := m.carriers[name]!}
+      env := {env with residents := env.residents.insert name role}
   for (_,m) in s.modules do
     for n in m.order do
       let f := m.members[n]!
       let params ← f.params.mapM fun p => do return (p.name.text,← s.resolveTy m p.type.get! p.mode)
       let signature := {params,result := ← s.resolveTy m f.result,modes := f.params.map (·.mode),
                         effects := f.effects.map (·.text) : FunctionType}
-      signatures := signatures.insert (memberName m.package m.name n) signature
-  return {env with signatures}
+      let symbol := memberName m.package m.name n
+      env := {env with signatures := env.signatures.insert symbol signature}
+      if let .result (.named role) _ := signature.result then
+        if m.residents.contains role then
+          env := {env with residentProducers := env.residentProducers.insert symbol role}
+  return env
 
 def unitNames (m : Interface) (file : String) (unit : ParsedModule) : Std.HashMap String String := Id.run do
   let mut privateNames := {}
@@ -175,7 +183,12 @@ def linked (scope : Scope) (m : Interface) (file : String) (unit : ParsedModule)
       | .implements ns b => do
         let some entry := m.members[d.name.text]? | throw s!"{file}:{d.name.line}: no declaration for {d.name.text}"
         if ns.size != entry.params.size then failAt file d.name.toSite "S_ARITY" s!"{d.name.text} expects {entry.params.size} parameters"
-        let params := ns.zipWith (fun n p => {p with name := n}) entry.params
+        let names := Std.HashMap.ofList ((entry.params.map (·.name.text)).zip ns).toList
+        let params ← (ns.zip entry.params).mapM fun (n,p) => do
+          let origin ← p.origin.mapM fun t => do
+            let some parent := names[t.text]? | failAt m.path t.toSite "S_RESOURCE" s!"unknown parent '{t.text}' in shared signature"
+            return parent
+          return {p with name := n, origin}
         pure {params, result := entry.result, effects := some entry.effects, exits := entry.exits, body := .statements b}
       | _ =>
         decls := decls.push (← resolveTypeDecl ctx d)

@@ -41,6 +41,36 @@ def admit (env : TypeEnv) (units : Array (String × ParsedModule)) (publicNames 
               failAt path d.name.toSite "S_VISIBILITY" "public signature exposes a private resource"
       | _ => pure ()
 
+/-- Resolve the same input origins in a body and in a published signature. -/
+def residentInputs (env : TypeEnv) (path : String) (params : Array ParamDecl)
+    (types : Array (String × Ty)) : Except String (Array ResidentInput) := do
+  let mut inputs := #[]
+  for (p,i) in params.zipIdx, (_,t) in types do
+    unless env.hasResident t do
+      if let some origin := p.origin then
+        failAt path origin.toSite "S_RESOURCE" "only an anchored resident input can name its parent"
+      continue
+    let some role := env.residents[t.spelling]?
+      | failAt path p.name.toSite "S_RESOURCE" "a resident input must be a named iterator"
+    unless role.kind == .anchored && (p.mode == .edit || p.mode == .view) do
+      failAt path p.name.toSite "S_RESOURCE" "only an anchored resident can be lent to a helper"
+    let parents := types.zipIdx.filter fun ((name,ty),j) =>
+      ty == role.parent && params[j]!.mode == .view && p.origin.all (·.text == name)
+    let #[(_,parent)] := parents
+      | failAt path p.name.toSite "S_RESOURCE" "an iterator needs its parent view, named with @parent when ambiguous"
+    inputs := inputs.push {parentInput := parent, residentInput := i}
+  return inputs
+
+/-- Package headers have no body in this source set. Resolve their contracts
+    once local provider bindings and imported resident roles are both known. -/
+def imported (env : TypeEnv) (headers : Array (String × String × Array ParamDecl)) :
+    Except String TypeEnv := do
+  let mut inputs := env.residentInputs
+  for (path,symbol,params) in headers do
+    let loans ← residentInputs env path params env.signatures[symbol]!.params
+    unless loans.isEmpty do inputs := inputs.insert symbol loans
+  return {env with residentInputs := inputs}
+
 /-- Value inference cannot introduce a move or borrow. Destructive inputs
     always transfer the complete nominal place, whichever arm is active. -/
 def resolved (m : CheckedModule) : Except String CheckedModule := do
@@ -50,23 +80,13 @@ def resolved (m : CheckedModule) : Except String CheckedModule := do
     let .function decl := f.decl.value | continue
     if m.types.hasResident f.result && !m.types.residentProducers.contains f.decl.name.text then
       failAt f.path f.decl.name.toSite "S_RESOURCE" "only a checked producer can return a resident"
-    let mut residents := #[]
-    for (p,i) in decl.params.zipIdx, (_,t) in f.params do
+    for p in decl.params, (_,t) in f.params do
       unless model.linear t do continue
       if p.type.isNone && p.mode != .view then
         failAt f.path p.name.toSite "S_RESOURCE" "owner inputs require an explicit type and access mode"
       if !m.types.isResource t && p.mode != .take then
         failAt f.path p.name.toSite "S_RESOURCE" "owning input requires explicit take"
-      if m.types.hasResident t then
-        let some role := m.types.residents[t.spelling]?
-          | failAt f.path p.name.toSite "S_RESOURCE" "a resident input must be a named iterator"
-        unless role.kind == .anchored && (p.mode == .edit || p.mode == .view) do
-          failAt f.path p.name.toSite "S_RESOURCE" "only an anchored resident can be lent to a helper"
-        let parents := f.params.zipIdx.filter fun ((name,ty),j) =>
-          ty == role.parent && decl.params[j]!.mode == .view && p.origin.all (·.text == name)
-        let #[(_,parent)] := parents
-          | failAt f.path p.name.toSite "S_RESOURCE" "an iterator needs its parent view, named with @parent when ambiguous"
-        residents := residents.push {parentInput := parent, residentInput := i}
+    let residents ← residentInputs m.types f.path decl.params f.params
     unless residents.isEmpty do inputs := inputs.insert f.decl.name.text residents
   return {m with types := {m.types with residentInputs := inputs}}
 

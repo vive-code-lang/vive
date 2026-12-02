@@ -22,7 +22,7 @@ def callableInfo (m : Interface) (name : Token) (params : Array ParamDecl)
     typeParams := binders.toList.map (fun t => t.text)
     effects := effects.toList.map (fun t => t.text)
     parameters := params.toList.map (fun p =>
-      (p.name.text,p.type.get!.spelling,signatureMode p.mode))
+      (p.name.text,p.type.get!.spelling ++ (p.origin.map ("@" ++ ·.text)).getD "",signatureMode p.mode))
     success := [("result",result.spelling)]
     calls := [("import","import " ++ package ++ "." ++ m.name ++ " as " ++ qualifier ++ ";"),
       ("expression",target ++ "(" ++ arguments ++ ")")]
