@@ -286,7 +286,23 @@ private def project (p : CheckedProc) (effects : EffectPlan) (region : Loops.Reg
   let accesses ← projected.elim
     (throw "an ordered inner axis has no bounded access window") pure
   let copies := row.isSome && dimensions.size == 2 && accesses.size == 2 && copiesElement p body
-  return {row,column,beforeColumn := before,body,accesses,relations := q.accesses,actions := program,dimensions,copiesElement := copies}
+  return {origin := region.header,row,column,beforeColumn := before,body,accesses,
+          relations := q.accesses,actions := program,dimensions,copiesElement := copies}
+
+/-- Replay the scheduled point, including ordered inner axes and call
+    windows. Its entry guard must cover exactly the projected accesses
+    of this code, including their widths and any invariant base. -/
+def Plan.validates (a : Plan p) (info : Info p) (effects : EffectPlan) : Bool := Id.run do
+  let changed := effects.region p a.members
+  for s in a.stages do
+    let some r := info.directOwners[s.origin]?.bind (info.regions[·]?) | return false
+    if r.header != s.origin || (!s.actions.isEmpty && Action.sites s.actions != s.body) then return false
+    unless (s.beforeColumn ++ s.body).all r.contains do return false
+    let .ok step := project p effects r s.row s.column s.beforeColumn s.body s.dimensions a.constants s.actions
+      | return false
+    unless step.accesses == s.accesses && step.copiesElement == s.copiesElement &&
+        s.accesses.all (fun field => changed.stableExtent field.view) do return false
+  return true
 
 private def guards (p : CheckedProc) (effects : EffectPlan) (r : Region) (observed : Footprint) :
     Option (List (Nat × Nat)) := do

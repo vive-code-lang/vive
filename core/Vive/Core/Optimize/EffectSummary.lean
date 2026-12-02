@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Inputs
 import Vive.Core.Optimize.ExactAccess
+import Vive.Core.Optimize.ReturnBounds
 import Vive.ControlFlow
 
 namespace Vive.Core
@@ -42,6 +43,7 @@ structure CallSummary where
   mayFault : Bool := false
   mayDiverge : Bool := false
   exactAccess : Option ExactAccess := none
+  indices : Option ReturnBounds.Summary := none
   deriving Inhabited, Repr, BEq
 
 def CallSummary.readOnly (s : CallSummary) : Bool :=
@@ -55,7 +57,7 @@ def CallSummary.total (s : CallSummary) : Bool :=
 def CallSummary.unknown (arity : Nat) : CallSummary :=
   let all := bit arity - 1
   let e : Footprint := ⟨all,all,all,true,true,true,true,true⟩
-  ⟨some e, some e, e, true, true, none⟩
+  {success := some e, refusal := some e, during := e, mayFault := true, mayDiverge := true}
 
 /-- Updates to existing payload cells leave the receiver descriptor intact.
     Other operands of an exchange, for example, can receive new descriptors. -/
@@ -328,7 +330,7 @@ private def components (graph : Checked) : List Component :=
   let calls := procs.map fun p =>
     (p.graph.flow.get.toOption).elim [] fun flow => flow.calls.filterMap (fun (n,_) => ids[n]?)
   (Vive.ControlFlow.components? calls).get!.map fun members =>
-    ⟨members.map (procs[·]!), members.length > 1 || members.any fun i => calls[i]!.contains i⟩
+    ⟨members.filterMap (procs[·]?), members.length > 1 || members.any fun i => calls[i]!.contains i⟩
 
 private def indexSummaries (order : List Component) (inputs : InputPlan) (base : EffectContext) (access : String → Option ExactAccess) : Summaries := Id.run do
   let mut known : Summaries := {}
@@ -366,10 +368,15 @@ private def indexAccesses (order : List Component) (ctx : EffectContext) : Acces
       found := found.insert name query
   return found
 
+private def importedBounds (ctx : EffectContext) (p : CheckedProc) : Option ReturnBounds.Summary := do
+  let some (.linked w) := p.decl.nativeLeaf | none
+  (ctx.lookup p.decl.name p.decl.args.length).indices.bind (·.forCall p.decl w.symbol)
+
 structure EffectPlan where
   private procedures : Thunk (Std.HashMap String CheckedProc)
   private accesses : Thunk Accesses
   private summaries : Thunk Summaries
+  private indices : Thunk ReturnBounds.Index
   private inputs : InputPlan
   private ctx : EffectContext
 
@@ -378,7 +385,8 @@ def EffectPlan.build (graph : Checked) (inputs : InputPlan)
   let order := Thunk.mk fun _ => components graph
   let accesses := Thunk.mk fun _ => indexAccesses order.get ctx
   let lookup := fun name => (accesses.get[name]?).bind (·.get)
-  ⟨Thunk.mk (fun _ => graph.proceduresByName),accesses,Thunk.mk (fun _ => indexSummaries order.get inputs ctx lookup),inputs,ctx⟩
+  ⟨Thunk.mk (fun _ => graph.proceduresByName),accesses,Thunk.mk (fun _ => indexSummaries order.get inputs ctx lookup),
+    Thunk.mk (fun _ => ReturnBounds.Index.assemble (order.get.map (·.members)) (importedBounds ctx) inputs), inputs,ctx⟩
 
 def EffectPlan.procedure? (plan : EffectPlan) (name : String) := plan.procedures.get[name]?
 
@@ -391,6 +399,27 @@ def EffectPlan.writtenActuals (plan : EffectPlan) (name : String) (args : List N
 
 def EffectPlan.summary (plan : EffectPlan) (name : String) (arity := 0) : CallSummary :=
   (plan.summaries.get[name]?).elim (plan.ctx.lookup name arity) (·.get)
+
+def EffectPlan.returned (plan : EffectPlan) (name : String) (ok : Bool) : ReturnBounds.Row :=
+  plan.indices.get.lookup name ok
+
+theorem EffectPlan.source_index (graph : Checked) (inputs : InputPlan) (ctx : EffectContext)
+    (source : ∀ q ∈ graph.procs, q.decl.nativeLeaf = none) :
+    ∃ order imports, (EffectPlan.build graph inputs ctx).returned = (ReturnBounds.Index.assemble order imports inputs).lookup ∧
+      ∀ batch ∈ order, ∀ q ∈ batch, imports q = none ∧ q ∈ graph.procs := by
+  refine ⟨(components graph).map (·.members), importedBounds ctx, ?_,?_⟩
+  · funext name b
+    simp only [returned,build,Thunk.get]
+  intro batch h q present
+  obtain ⟨part,component,rfl⟩ := List.mem_map.mp h
+  obtain ⟨ids,_,rfl⟩ := List.mem_map.mp component
+  obtain ⟨i,_,hit⟩ := List.mem_filterMap.mp present
+  have member : q ∈ graph.procs := List.mem_of_getElem? (by simpa using hit)
+  exact ⟨by simp [importedBounds,source q member],member⟩
+
+def EffectPlan.published (plan : EffectPlan) (name symbol : String) : CallSummary :=
+  let indices := (plan.indices.get[name]?.bind (·.get)).map fun row => {row with worker := symbol}
+  {plan.summary name with indices}
 
 def EffectPlan.atProc (plan : EffectPlan) (p : CheckedProc) : EffectCursor :=
   ⟨{plan.ctx with lookup := fun n k => plan.summary n k}, plan.inputs, p.decl.slots.toArray, p.graph.calls⟩

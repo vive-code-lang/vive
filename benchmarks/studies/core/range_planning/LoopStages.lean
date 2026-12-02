@@ -35,10 +35,12 @@ open Lean Vive.Core Vive.Core.Loops
 @[noinline] private def ordered (graph : Checked) (effects : EffectPlan) (w : Optimizer.Procedure) : Nat := Id.run do
   if w.loops.info.regions.isEmpty then return 0
   let defs := Definitions.build w.proc {} w.loops.info effects
+  let ranges := Thunk.mk fun _ => SSA.WordFacts.contextOf w.proc #[]
   let mut count := 0
   for (r,f) in w.loops.info.regions.zip w.loops.facts do
     let ordinary := Thunk.mk fun _ => if f.guards.isEmpty then f else defs.facts r
-    if (Ordered.select graph w.proc r f defs ordinary (fun pc => w.bounds[pc]!.ordinary)).isSome then count := count + 1
+    let proposal := Ordered.select graph w.proc r f defs ordinary (fun pc => w.inBounds pc) ranges
+    if (proposal.offer.bind (·.validated? (Thunk.mk fun _ => defs))).isSome then count := count + 1
   return count
 
 @[noinline] private def lanes (effects : EffectPlan) (w : Optimizer.Procedure)
@@ -54,7 +56,8 @@ open Lean Vive.Core Vive.Core.Loops
 @[noinline] private def schedule (graph : Checked) (effects : EffectPlan) (w : Optimizer.Procedure)
     (words : Region → List (Nat × UInt64)) : Nat :=
   if w.loops.info.regions.isEmpty then 0 else
-    (Affine.select graph w.proc w.loops.info w.loops.facts effects words).foldl (fun n plan => n + plan.members.size) 0
+    (Affine.select graph w.proc w.loops.info w.loops.facts effects words).foldl
+      (fun n plan => if plan.validates w.loops.info effects then n + plan.members.size else n) 0
 
 @[noinline] private def selection (w : Optimizer.Procedure) :=
   (choose w.loops.info.ranks .speed w.loops.candidates (Worker.available w .ordinary false)).chosen.foldl (fun n offer => n + offer.members.size) 0
@@ -101,7 +104,7 @@ def main (args : List String) : IO Unit := do
   let retained := InputPlan.analyze concrete
   let sourceEffects := EffectPlan.build concrete retained
   let simplified ← IO.ofExcept <| concrete.procs.mapM fun q =>
-    Prod.fst <$> Optimizer.simplifyAccesses (Optimizer.constants q retained) retained sourceEffects
+    Optimizer.rewriteThrough q retained sourceEffects {}
   let contextInput ← IO.mkRef {concrete with procs := simplified}
   let byName := Thunk.mk fun _ => program.graph.proceduresByName
   let rows := [

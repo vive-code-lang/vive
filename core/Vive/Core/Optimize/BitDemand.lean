@@ -136,8 +136,21 @@ structure Plan where
   windows : Std.HashMap Nat Footprint := {}
   deriving Inhabited
 
+deriving instance DecidableEq for ByteLayout
+
 def Plan.read (p : Plan) (pc : Nat) (logical : ByteLayout) : Footprint :=
-  p.windows.getD pc (.full logical)
+  match p.windows[pc]? with
+  | some f => if f.logical = logical then f else .full logical
+  | none => .full logical
+
+theorem Plan.read_within (p : Plan) (pc : Nat) (logical : ByteLayout) :
+    (p.read pc logical).offset + (p.read pc logical).layout.bytes ≤ logical.bytes := by
+  have same : (p.read pc logical).logical = logical := by
+    unfold read
+    split
+    · split <;> first | assumption | rfl
+    · rfl
+  simpa only [same] using (p.read pc logical).within
 
 def hasWide (p : CheckedProc) := p.code.any fun
   | .step (.byteLoad _ _ _ l) .. | .step (.octetLoad _ _ _ l) .. => l.bytes > 1

@@ -26,7 +26,7 @@ def main (args : List String) : IO Unit := do
   let mut maps := 0
   for original in g.procs do
     let some spec := original.decl.byteMap | continue
-    let (p,_) ← IO.ofExcept (Optimizer.simplifyAccesses (Optimizer.constants original inputs) inputs effects)
+    let p ← IO.ofExcept (Optimizer.simplifyAccesses (Optimizer.constants original inputs) inputs effects)
     for variant in [p,reversedLayout p] do
       let some actual := selected g variant | throw (IO.userError s!"lost element map {p.decl.name}")
       unless actual.input == spec.input && actual.output == spec.output &&

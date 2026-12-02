@@ -15,7 +15,7 @@ LOOP_UNITS = ['+unit.' + p.stem for p in sorted((CORE / 'tests/unit').glob('Loop
 # Build targets include compile-time unit checks. Every integration runs fresh.
 SUITES = {
     'core-packages': (['packageCore', 'nativeC', 'surfaceCompiler', 'vive'], [
-        'packages/check.py', 'packages/scoped_imports.py', 'packages/edit_plans.py',
+        'packages/check.py', 'packages/scoped_imports.py', 'packages/returned_indices.py', 'packages/edit_plans.py',
         'packages/mixed_check.py', 'packages/mixed_oracle.py',
         ROOT / 'surface/tests/package-interop/task-projection/check.py', 'packages/Effects.lean',
     ]),
@@ -31,7 +31,9 @@ SUITES = {
     'core-word-unit': (['+unit.WordSSA'], []),
     'core-byte-unit': (['+unit.Difference'], []),
     'core-loop-unit': (LOOP_UNITS, []),
-    'core-byte-integration': (['nativeC', 'declarations'], ['fixed_byte_reads.py', 'named_byte_fields.py']),
+    'core-byte-integration': (['nativeC', 'declarations', 'Vive.Core.Optimize.ElisionProof'], [
+        'fixed_byte_reads.py', 'named_byte_fields.py', 'checked_optimizer/Elision.lean',
+    ]),
     'core-source-forms': (['vive', 'nativeC', 'surfaceCompiler', 'packageCore'], [
         'typed_modules/check.py', 'typed_modules/packages.py', 'callable/check.py', 'callable/packages.py',
         'integers/check.py', 'objects/check.py', 'object_views/check.py', 'object_providers/check.py',

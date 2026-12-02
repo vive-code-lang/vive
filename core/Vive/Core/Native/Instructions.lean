@@ -10,7 +10,7 @@ import Vive.Core.Parallel.Site
 import Vive.Core.Native.Operands
 import Vive.Core.Native.LoopStorage
 import Vive.Core.Native.Target
-import Vive.Core.Native.ByteAccess
+import Vive.Core.Native.GuardedAccess
 import Vive.Core.WordNarrow.Shift
 import Vive.Core.Optimize.LiteralBranches
 import Vive.Core.Optimize.WordProducts
@@ -183,15 +183,14 @@ def Instructions.extremumSymbol? (cmp : Cmp) (x y yes no : Arg) : Option String 
   else none
 
 def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
-    (body : Optimizer.Body) (prechecked : Bool := false) (fitsBinary32 : Bool := false)
-    (spanFit : Option String := none) (fittedCursor : Option String := none) : Result Statement := do
+    (body : Optimizer.Body) (gate : Option (GuardedAccess e.proc) := none)
+    (fitsBinary32 : Bool := false) : Result Statement := do
   let slotFn := fun i op => do return e.layout.slotFunction (← elemType e i) op
-  let bounded := prechecked || fittedCursor.isSome || e.toProcedure.inBounds pc body
   let r := e.place
   let a := e.arg
   let success := fun (stmt : String) => stmt ++ " " ++ go yes
   let guarded := fun test stmt => "if (!(" ++ test ++ ")) " ++ go no ++ " " ++ success stmt
-  let address := AccessBounds.of bounded spanFit
+  let (address,fittedCursor) := GuardedAccess.resolve e.toProcedure pc op body gate
   let position := fun i => fittedCursor.getD (a i)
   let elementAccess := fun test stmt => (address.test? test).elim (success stmt) (guarded · stmt)
   match op with
@@ -371,7 +370,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .load dst i idx =>
     let src ← e.contents i
     let read := r dst ++ " = " ++ src ++ ".data[" ++ position idx ++ "];"
-    return elementAccess (e.storageTest pc (position idx ++ " < " ++ src ++ ".len")) read
+    return elementAccess (e.storageTest pc op (position idx ++ " < " ++ src ++ ".len")) read
   | .octetFind dst src needle reverse =>
     let view := r src
     let k := if reverse then Scan.Kernel.rfind else .find
@@ -414,7 +413,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       | .slots _ | .ref (.slots _) => pure ((← slotFn i "has") ++ "(&" ++ store ++ ", " ++ a idx ++ ")")
       | _ => throw "expected element storage"
     let cell := e.layout.typedCell (← elemType e i) store (a idx) true
-    return guarded (e.storageTest pc test) (r dst ++ " = &" ++ cell ++ ";")
+    return guarded (e.storageTest pc op test) (r dst ++ " = &" ++ cell ++ ";")
   | .compactOpen dst src start =>
     return guarded (a start ++ " <= " ++ r src ++ ".len")
       (r dst ++ " = (vv_compact){.storage = " ++ r src ++ ", .kept = " ++ a start ++

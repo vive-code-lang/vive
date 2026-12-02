@@ -1,0 +1,116 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Load
+import Vive.Core.Native.GuardedAccess
+import Vive.Core.Optimize.ElisionProof
+
+open Vive.Core Optimizer
+
+private def check (ok : Bool) (message : String) : IO Unit :=
+  unless ok do throw (IO.userError message)
+
+private def source := "
+proc take in a:bytes b:bytes i:word out?:word ok = out err =
+  locals n:word
+  bytes.len n a
+  lt i n ?
+  bytes.load out a i ?
+  return ok
+end
+proc fields in a:bytes n:word out?:word ok = out err =
+  locals i:word x:word sum:word
+  set sum 0
+  set i 0
+loop:
+  lt i n -> add_one done
+add_one:
+  bytes.read x a i u32le ?
+  add sum sum x
+  bytes.read x a i u16le ?
+  add sum sum x
+  add i i 1
+  jump loop
+done:
+  set out sum
+  return ok
+end
+proc call_fields in a:bytes b:word c?:word ok = c err =
+  call fields a[0,4] b c ?
+  return ok
+end
+proc seek in a:slice<u8> needle:u8 at?:word ok = at err =
+  slice.rfind_byte at a needle ?
+  return ok
+end
+proc sample in a:slice<u8> needle:u8 out?:word ok = out err =
+  locals i:word
+  call seek a needle i ?
+  slice.read out a i u8 ?
+  return ok
+end
+"
+
+/-- Replay a stale producer proposal after changing just the instruction
+    or an earlier branch. Refused reads must still have a distinct edge. -/
+private def scalar (g : Checked) : IO Unit := do
+  let pr ← IO.ofExcept (run g "take")
+  let some w := pr.procedures.find? (·.proc.decl.name == "take") | throw (IO.userError "take")
+  let p := w.proc
+  let some pc := p.code.findIdx? (fun i => i matches .step (.byteLoad ..) ..) | throw (IO.userError "no load")
+  let .step (.byteLoad d a idx _) yes no := p.code[pc]! | throw (IO.userError "load")
+  check (w.inBounds pc && yes != no) "missing initial proof or refusal edge"
+  let test := fun (code : Array Instr) => do
+    let q := p.withCode code
+    let worker : CallBounds.Worker := {proc := q,ranges := Range.select q}
+    let evidence : Elision.Evidence worker := {
+      graph := pr.graph, inputs := pr.inputs, summary := pr.effects,
+      basic := Elision.start q pr.inputs pr.effects true,
+      returned := Thunk.mk fun _ => none, groups := [],window := none,
+      stored := StoredWord.analyze q, extents := Elision.incoming pr.graph "take" pr.inputs {},
+      gaps := GapPlan.planAccesses q (fun _ => false)}
+    check (!(Elision.validate evidence w.bounds).at pc .ordinary) "stale address accepted"
+  for op in [Op.byteLoad d a idx .u32le, .byteLoad d 1 idx .u8, .byteLoad d a (.lit (-1)) .u8] do
+    test (p.code.set! pc (.step op yes no))
+    check ((Native.GuardedAccess.resolve w pc op .ordinary none).1 matches .checked) "wrong emitted address"
+  test (p.code.map fun | .step (.cmp ..) dst _ => .jump dst | i => i)
+  let summary : ReturnBounds.Summary := ⟨"first",[⟨0,2,1⟩],[]⟩
+  check ((summary.forCall p.decl "second").isNone) "reused a different concrete worker"
+  check ((ReturnBounds.Fact.map? ⟨0,1,1⟩ [0,1,1]).isNone) "ignored a later alias restoring the index"
+  let reads : BitDemand.Plan := {windows := .ofList [(pc,.full .u64le)]}
+  check ((reads.read pc .u8).layout == .u8) "reused the footprint of a wider field"
+
+private def guarded (g : Checked) : IO Unit := do
+  let inputs := InputPlan.analyze g
+  let minima := fun root size => Loops.validateExtents g root inputs (.ofList [("fields",[(0,size)])])
+  check ((minima "call_fields" 4).getD "fields" [] == [(0,4)]) "lost incoming extent"
+  check ((minima "fields" 4).getD "fields" [] == [] && (minima "call_fields" 5).getD "fields" [] == [])
+    "a root or shorter incoming view cannot authorize the guard"
+  let p ← IO.ofExcept (g.procedure "fields")
+  let info := Loops.discover p
+  let r := info.regions[0]!
+  let effects := EffectPlan.build g inputs
+  let defs := Loops.Definitions.build p {} info effects
+  let f := defs.facts r
+  let some t := f.trip | throw (IO.userError "no trip")
+  let s := f.accesses[0]!
+  let candidate : Loops.Ordered.Counted := {trip := t,spans := #[s],fit := {separate := #[s]}}
+  check (candidate.validates defs r) "matching guarded span rejected"
+  for altered in [{s with width := 1}, {s with step := 0}, {s with view := s.view + 1}] do
+    let forged := {candidate with spans := #[altered], fit := {separate := #[altered]}}
+    check (!forged.validates defs r) "guarded access no longer matches the checked loop"
+  let short := {candidate with fit := {windows := #[⟨s.view,0,1⟩]}}
+  check (!short.validates defs r) "a one-byte window covered a four-byte field"
+  let some plan := (Loops.Affine.select g p info #[f] effects)[0]? | throw (IO.userError "no affine strip")
+  let stage := plan.stages[0]!
+  let reduced := {stage with accesses := stage.accesses.map (fun a => {a with width := 1})}
+  let .ok changed := Loops.Affine.Plan.certify p {plan.toRegion with stages := #[reduced]} .strip 8
+    | throw (IO.userError "no legal strip")
+  check (plan.validates info effects && !changed.validates info effects) "affine guard used the wrong field width"
+
+def main : IO Unit := do
+  let g ← IO.ofExcept (Vive.Compiler.fromSource source)
+  scalar g
+  guarded g
+  let pr ← IO.ofExcept (run g "sample")
+  let some w := pr.procedures.find? (·.proc.decl.name == "sample") | throw (IO.userError "sample")
+  check (w.bounds.contains .returned) "successful reverse search lost its slice-relative index"
+  IO.println "Stale scalar, incoming, aliased, and guarded bounds claims retained their checks."

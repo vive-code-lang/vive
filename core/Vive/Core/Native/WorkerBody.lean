@@ -129,7 +129,7 @@ private def Emitter.versionBody (e : Emitter) (v : Optimizer.Version e.proc)
   for (ins,pc) in code do
     unless v.region.contains pc do continue
     let stmt ← match ins.retarget (v.region.target v.header n (gate != n+v.header) true pc) with
-      | .step op yes no => emitOp e plans pc op yes no .ordinary (prechecked := v.unchecked pc)
+      | .step op yes no => emitOp e plans pc op yes no .ordinary (GuardedAccess.version? v pc)
       | .jump dst => pure (go dst)
       | .ret ok => pure (e.ordinaryReturn ok)
       | .fault => e.faultJump plans pc []
@@ -154,7 +154,7 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
   let mut versions := #[]
   let mut latches : Std.HashMap Nat (Loops.Implementation e.proc e.storedWords) := {}
   let mut gates : Std.HashMap String (String × (Option Nat → Bool)) := {}
-  let mut spanSites : Std.HashMap Nat String := {}
+  let mut spanSites : GuardedAccess.Sites e.proc := {}
   let mut declarations := #[]
   for o in choice.chosen do
     if o.entersFrom none then gates := gates.insert (label o.entry) (entryGate o.entry,o.entersFrom)
@@ -162,7 +162,7 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
     | .ordered (.shared _ c) =>
       let flag := LoopOrdered.spanFlag o.entry
       declarations := declarations.push (Statement.text s!"  bool {flag} = false;")
-      for access in c.spans do spanSites := spanSites.insert access.pc flag
+      for access in c.spans do spanSites := GuardedAccess.stream spanSites access (flag := some flag)
     | .version v =>
       versions := versions.push v
       gates := gates.insert (label v.header) (label (versionGate v e.proc.code.size),
@@ -204,7 +204,7 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
           let limit := e.arg key.limit
           pure (Statement.text s!"if ({index} < {limit}) {index} = {limit}; " ++ go key.finish)
         | some (.counterCycle (.jump target)) => pure (go target)
-        | _ => emitOp e plans i op yes no mode (spanFit := spanSites[i]?)
+        | _ => emitOp e plans i op yes no mode spanSites[i]?
     let stmt := match latch with
       | some (.copy site) => Statement.target Target.speed (stmt.retarget (label site.head) (label site.head ++ "_copy_scalar")) stmt
       | _ => stmt

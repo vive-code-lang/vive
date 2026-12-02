@@ -116,6 +116,7 @@ private def pairs (as bs : Array Access) : List (Access × Access) :=
 /-- The source operations to execute at one point. Prefix operations execute
     at the row coordinate before the column counter is bound. -/
 structure Stage where
+  origin : Nat
   row : Option Nat
   column : Nat
   beforeColumn : Array Nat := #[]

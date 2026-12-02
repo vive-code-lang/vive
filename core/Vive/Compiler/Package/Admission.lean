@@ -210,7 +210,7 @@ private def describeMember (p : Checked) (dependencies : List Unit) (names : Lis
     let abi := ⟨workerSymbol p.records q ⟨n,[]⟩,retained,scalarPermissions graph byName[n]!,faulty.blocked.contains n,
       bits.testBit 0,bankWrites.getD n [],
       bits.testBit 1,bits.testBit 2,!unsafeWorkers.contains n,!isolation.blocked.contains n,effectsByResource[n]?,origins.getD n []⟩
-    return {signature,withoutRefusal,body := some (Body.pack q),abi,effects := some (effects.summary n),
+    return {signature,withoutRefusal,body := some (Body.pack q),abi,effects := some (effects.published n abi.symbol),
             retained,requirements,calls := calls q,mayFault := abi.mayFault,workerSafe := abi.workerSafe}
 
 def admit (identity : String) (modules : List Source.Module) (dependencies : List Unit)

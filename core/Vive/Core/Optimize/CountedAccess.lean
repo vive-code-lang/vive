@@ -46,6 +46,7 @@ structure Loop (p : CheckedProc) (ranges : StoredWord.Plan p) extends Loops.Spin
   trip : Loops.UnitTrip toSpine
   fields : List (Field p ranges head toSpine.body)
   rows : Option IndexedRows.Plan := none
+  checked : rows = none ∨ IndexedRows.analyze p head index toSpine.body = rows
 
 private abbrev Cursors (p : CheckedProc) (head : Nat) (body : List Nat) :=
   Std.DHashMap Nat (fun slot => Option (Loops.Cursor p slot head body))
@@ -113,7 +114,9 @@ def Loop.ofSpine? (s : Loops.Spine p) (ranges : StoredWord.Plan p) (r : Loops.Re
   guard <| r.members.any fun pc => p.code[pc]! matches .step (.byteLoad ..) .. | .step (.byteStore ..) ..
   let trip ← unit.get
   let body := s.body
-  if let some fields := ordinaryFields? p ranges s.head body then return ⟨s,trip.down,fields,none⟩
-  return ⟨s,trip.down,[],← IndexedRows.analyze p s.head s.index body⟩
+  if let some fields := ordinaryFields? p ranges s.head body then return ⟨s,trip.down,fields,none,.inl rfl⟩
+  match ok : IndexedRows.analyze p s.head s.index body with
+  | none => none
+  | some rows => return ⟨s,trip.down,[],some rows,.inr ok⟩
 
 end Vive.Core.CountedAccess

@@ -45,7 +45,10 @@ def prepare (graph : Checked) (root : String) (effects : EffectPlan)
     return (name,⟨probe,← issuances.lookup probe.schema⟩)⟩
 
 /-- The worker comes from the graph that issued these facts at its checked PCs. -/
-def select (prepared : Prepared) (p : CheckedProc) : Plan p :=
-  ⟨prepared.byProcedure[p.decl.name]?.elim #[] (fun s => #[s])⟩
+def select (prepared : Prepared) (p : CheckedProc) (effects : EffectPlan) : Plan p := Id.run do
+  let some s := prepared.byProcedure[p.decl.name]? | return {}
+  let reads := fun name => (effects.summary name).readOnly
+  unless (Procedure.ofBody p reads #[]).probe == some s.toProbe do return {}
+  return ⟨#[s]⟩
 
 end Vive.Core.Loops.Storage

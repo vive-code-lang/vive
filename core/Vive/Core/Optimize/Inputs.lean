@@ -9,18 +9,21 @@ abbrev InputPlan := Std.HashMap String (List Nat)
 
 namespace InputPlan
 
-def analyze (p : Checked) : InputPlan := Id.run do
-  let mut plan := ByteInputs.index (ByteInputs.build p)
-  for (name,words) in ScalarInputs.buildPlan p do
-    unless words.isEmpty do plan := plan.insert name (words ++ plan.getD name [])
-  for proc in p.procs do
-    if let some (.linked worker) := proc.decl.nativeLeaf then
-      plan := plan.insert proc.decl.name worker.retained
-      continue
-    let refs := proc.decl.args.zipIdx.filterMap fun (s,i) =>
-      if s.sharedReferenceInput then some i else none
-    unless refs.isEmpty do plan := plan.insert proc.decl.name (refs ++ plan.getD proc.decl.name [])
-  return plan
+def more (plan : InputPlan) (entry : String × List Nat) :=
+  let (name,slots) := entry
+  if slots.isEmpty then plan else plan.insert name (slots ++ plan.getD name [])
+
+def boundary (plan : InputPlan) (p : CheckedProc) : InputPlan :=
+  match p.decl.nativeLeaf with
+  | some (.linked worker) => plan.insert p.decl.name worker.retained
+  | _ =>
+    let refs := p.decl.args.zipIdx.filterMap fun (s,i) => if s.sharedReferenceInput then some i else none
+    more plan (p.decl.name,refs)
+
+def analyze (p : Checked) : InputPlan :=
+  let descriptors := ByteInputs.index (ByteInputs.build p)
+  let retained := (ScalarInputs.buildPlan p).foldl more descriptors
+  p.procs.foldl boundary retained
 
 def writes (plan : InputPlan) (name : String) (args : List Nat) : List Nat :=
   let retained := plan.getD name []

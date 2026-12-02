@@ -199,6 +199,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
   let regionWork := fun (r : Region) => Thunk.mk fun _ => work.get[info.directOwners[r.header]!]!
   let inputWords := fun (r : Region) => words.getD r.header []
   let ranges := Thunk.mk fun _ => SSA.WordFacts.contextOf p #[]
+  let replay := Thunk.mk fun _ => Definitions.build p {} info effects
   let mut orderedCount := 0
   let mut spanCount := 0
   let mut laneCount := 0
@@ -210,7 +211,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
       let known := knownLaps f
       let ordered := Ordered.select graph p r f defs source proved ranges
       for pc in ordered.proved do wordTests := wordTests.insert pc
-      if let some candidate := ordered.offer then
+      if let some candidate := ordered.offer.bind (·.validated? replay) then
         offers := offers.push (orderedOffer candidate orderedCount known (regionWork r))
         if let some span := candidate.sharedSpan? then
           offers := offers.push (orderedOffer span spanCount known (regionWork r))
@@ -229,6 +230,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
       | _ => o
   let affine := if info.regions.isEmpty then #[] else Affine.select graph p info facts effects inputWords
   for h : i in [:affine.size] do
+    unless affine[i].validates info effects do continue
     let o := affineOffer affine[i] i
     offers := offers.push ((transposeOffer? affine[i] o).getD o)
   let channels := Channels.select effects p info
@@ -241,7 +243,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
                         addedInstructions := 2 * work.units + 4}
     offers := offers.push ⟨c.region.header,.channels c,c.region.members,cost,i⟩
   let storagePlan := if !info.regions.isEmpty && p.code.any (fun i => i matches .step (.borrowCell ..) ..)
-    then Storage.select storage.get p else {}
+    then Storage.select storage.get p effects else {}
   return {
     info, facts, entryBounds, wordTests, storage := storagePlan, offers, peeled := recipes.peeled
     sourceInstructions := if offers.isEmpty then p.code.size else Work.procedure p

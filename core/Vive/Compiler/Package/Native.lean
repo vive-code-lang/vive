@@ -237,7 +237,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
   let boundary := fun n =>
     let q := byName[n]!
     let wrapper := if q.decl.nativeLeaf.isSome then q else opaqueBody q (abi n)
-    ({body := Body.pack wrapper, effects := effects.summary n q.decl.args.length,
+    ({body := Body.pack wrapper, effects := effects.published n n,
       flags := env.getD n 0, neverRefuses := q.decl.withoutRefusal q.code} : Boundary)
   let facts := Std.HashMap.ofList (g.procs.map fun q => (q.decl.name, Thunk.mk fun _ => boundary q.decl.name))
   let fact := fun n => (facts.getD n (Thunk.mk fun _ => boundary n)).get

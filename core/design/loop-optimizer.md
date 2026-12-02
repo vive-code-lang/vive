@@ -32,6 +32,14 @@ checked procedures after scalar, access and call specialization
 
 [Loop regions](../Vive/Core/Optimize/Loops/Info.lean) · [Recurrences and spans](../Vive/Core/Optimize/Loops/Facts.lean) · [Original-path entry bounds](../Vive/Core/Optimize/Loops/EntrySpan.lean) · [Call access summaries](../Vive/Core/Optimize/Loops/AccessSummary.lean) · [Typed recipes](../Vive/Core/Optimize/Loops/Implementation.lean) · [Plans](../Vive/Core/Optimize/Loops/Plan.lean) · [Selection](../Vive/Core/Optimize/Loops/Select.lean) · [Worker planning](../Vive/Core/Optimize/Workers.lean)
 
+### When a check can disappear
+
+Access simplification keeps the refusal edge on each remaining memory operation. After call specialization, the [bounds validator](../Vive/Core/Optimize/Elision.lean) checks each proposed removal against the worker's current instruction and entry conditions. It replays loop entries without assuming the scheduler's branch decisions and checks incoming byte extents at every call. Ordered schedules must guard each reconstructed stream. Affine schedules must cover the accesses of the transformed point program. A failed proof keeps the checked operation or declines the schedule.
+
+The [native access selector](../Vive/Core/Native/GuardedAccess.lean) compares the emitted storage kind, view, index and entire logical width with the validated site. A narrower physical read keeps the original width for refusal. A byte store still checks the value when necessary.
+
+The [reference proofs](../Vive/Core/Optimize/ElisionProof.lean) connect selected byte loads, word probes and stores to the interpreter. The simple access proof uses the modeled effect graph. The [returned-index proof](../Vive/Core/Optimize/ReturnBoundsProof.lean) covers the actual summary index over uniquely named source workers without native leaves or shared reference inputs. The general theorem requires evidence for each imported guarantee and retained formal. Matching arbitrary loops to their arithmetic model, reconstructing incoming extents, publishing object metadata, and rendering native code remain trusted compiler work.
+
 A contiguous nest with a known outer trip and one latch can remain a C loop. The speed build lets Clang consider unrolling it with the checked exits in place. [Record exchanges](../Vive/Core/Optimize/RecordFields/Exchange.lean) retain both the new and displaced record. A field with the same SSA value at the same cell needs no transfer. A call, intervening write or control-flow join invalidates that snapshot.
 
 [Square-root analysis](../Vive/Core/SSA/FloatFacts.lean) recognizes inputs with no negative ordered values, such as sums of squares. Clang can use a constrained IEEE square root there. Unknown inputs retain library domain-error handling. Neither analysis changes the order of floating-point operations.

@@ -189,13 +189,13 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
   if c.motion.items.isEmpty then
     let names := region.members.foldl (init := ({} : Std.HashMap String String)) fun m pc =>
       m.insert (label pc) (block pc)
-    let bounded := Std.HashSet.ofList (c.spans.toList.map (·.pc))
+    let bounded := c.spans.foldl (fun sites s => GuardedAccess.stream (p := e.proc) sites s) {}
     let body ← region.members.mapM fun pc => do
       let stmt ← match e.proc.code[pc]! with
         | .jump dst => pure (go dst)
         | .step op yes no =>
           if c.arithmetic.tests.contains pc then pure (go yes)
-          else emitOp e cleanup pc op yes no mode (prechecked := bounded.contains pc)
+          else emitOp e cleanup pc op yes no mode bounded[pc]?
         | _ => throw "terminal instruction in a counted loop"
       return Statement.mark (block pc) ++ " " ++ fieldProbe e c pc (stmt.mapJumps (fun name => names.getD name name))
     let decl := if minimum > 1 || c.arithmetic.bounded || !c.fit.separate.isEmpty then "{ uint64_t laps;" else "{"
@@ -206,12 +206,12 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
     m.insert (label pc) (if pc == region.header then next else block pc)
   let rename := fun name => names.getD name name
   let mut positions : Std.HashMap (Arg × Int × Int × Int) String := {}
-  let mut sites : Std.HashMap Nat String := {}
+  let mut sites : GuardedAccess.Sites e.proc := {}
   let mut cursors : Array (String × Span) := #[]
   for s in c.spans do
     let original := (Optimizer.Access.atInstr e.proc.code[s.pc]!).map (·.index)
     if s.scale == 1 && s.offset == 0 && original == some s.base then
-      sites := sites.insert s.pc (e.arg s.base)
+      sites := GuardedAccess.stream sites s (some (e.arg s.base))
       continue
     let key := (s.base,s.scale,s.offset,s.step)
     let position ← match positions[key]? with
@@ -221,7 +221,7 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
         cursors := cursors.push (name,s)
         positions := positions.insert key name
         pure name
-    sites := sites.insert s.pc position
+    sites := GuardedAccess.stream sites s (some position)
   let mut body : Array Statement := #[
     "{ uint64_t laps;", "if (" ++ countedGuard e c minimum ++ ") {"]
   for (name,s) in cursors do body := body.push s!"uint64_t {name} = {firstIndex e s};"
@@ -237,7 +237,7 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
       | .step op yes no => do
         let original ← if c.arithmetic.tests.contains pc then pure (go yes) else if let some (i,item) := c.motion.at? pc then
           pure (Statement.text s!"{e.place item.dst} = {cached i}; " ++ go yes)
-        else emitOp e cleanup pc op yes no mode (fittedCursor := sites[pc]?)
+        else emitOp e cleanup pc op yes no mode sites[pc]?
         pure (original.mapJumps rename)
       | _ => throw "terminal instruction in a counted loop"
     body := body.push (e.atPC pc (Statement.mark (block pc) ++ " " ++ fieldProbe e c pc stmt))

@@ -18,12 +18,11 @@ structure Frame extends Procedure where
 
 def frames (graph : Checked) (procedures : List Procedure) (inputs : InputPlan)
     (banked : String → Bool) (faulty : List String) (finiteInputs : Bool) : List Frame :=
-  let workers := procedures.map fun w =>
-    if banked w.proc.decl.name then {w with stores := none, callers := []} else w
-  let direct := CallBounds.directCalls (workers.map (·.toWorker))
-  let finite := Loops.Worker.finite graph workers inputs finiteInputs fun name => workers.any fun w =>
+  let direct := CallBounds.directCalls <| procedures.filterMap fun w =>
+    if banked w.proc.decl.name then none else some w.toWorker
+  let finite := Loops.Worker.finite graph procedures inputs finiteInputs fun name => procedures.any fun w =>
     w.proc.decl.name == name && w.ranges.guarded.isEmpty && w.stores.isNone && !faulty.contains name && !banked name
-  workers.map fun w =>
+  procedures.map fun w =>
     let name := w.proc.decl.name
     {toProcedure := w, banked := banked name, valueInputs := inputs.getD name [], direct := direct.getD name [],
      recordFields := if Parallel.hasGate w.proc || banked name then [] else RecordFields.plans graph w.proc w.lowCandidates,
@@ -37,7 +36,7 @@ def Frame.variants (e : Frame) : List WorkerVariant :=
   if e.ranges.guarded.isEmpty then
     if e.finiteRow.isSome then [.ordinary,.finite] else [.ordinary]
   else if e.checkedInputs.isNone then [.range,.ordinary]
-  else if e.stores.isSome then [.range,.checked,.full] else [.range,.checked]
+  else if !e.banked && e.stores.isSome then [.range,.checked,.full] else [.range,.checked]
 
 def WorkerVariant.inputs (v : WorkerVariant) (e : Frame) :=
   if v == .checked then e.valueInputs ++ e.checkedInputs.getD [] else e.valueInputs

@@ -97,7 +97,7 @@ private theorem restored_projection (parents : List (Nat × ByteView)) (s : Slot
       · left; simpa [Array.set!_eq_setIfInBounds,hit] using oldSlot
       · right; exact ⟨parent,(List.mem_cons.mp member).resolve_left (by simp [Ne.symm hit])⟩
 
-private theorem restores_formal (prepared : prepareCall s args windows = .ok (some (actual,parents)))
+theorem restores_formal (prepared : prepareCall s args windows = .ok (some (actual,parents)))
     (formal : (i,j) ∈ args.zipIdx) (child : History p policy callee (entrySlots callee actual) ret returned)
     (kept : returned[j]? = (entrySlots callee actual)[j]?) : (restoreParents parents returned)[j]! = s[i]! := by
   have inside := (List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp formal)).1

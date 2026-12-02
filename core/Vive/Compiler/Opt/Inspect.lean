@@ -148,7 +148,7 @@ def report (source : Checked) (r : Request) : Result Json := do
   let (p,rows,stats) ← if let some boundary := RewriteStage.parse? stage then do
     let input ← graph.procedure resolved
     let retained := Optimizer.retainedInputs graph
-    let (p,_) ← rewriteThrough input retained (EffectPlan.build graph retained ctx) r.options boundary
+    let p ← rewriteThrough input retained (EffectPlan.build graph retained ctx) r.options boundary
     pure (p,[],Json.null)
   else if stage == "calls" then do
     let plan ← throughCalls graph r.root true r.options ctx

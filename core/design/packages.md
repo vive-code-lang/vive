@@ -166,6 +166,31 @@ To use a compiled package, replace `path = "../wire"` with `artifact = "../wire.
 
 A worker can publish an exact read in its optional effects. It identifies the input byte view, fresh result, index and byte layout of a checked accessor. A caller with that fact can issue the same fallible load and use its own bounds proofs. Changing the byte layout rebuilds callers that embedded the read. Ordinary native calls retain their success and refusal paths when the summary is absent or the accessor has other effects. Window preflight takes place before either callee exit.
 
+A helper can also establish that a returned index leaves room for a field in a particular view. For example, this check covers both reads in the caller.
+
+```vive
+proc locate in data:bytes i:word at?:word ok = at err =
+  locals n:word
+  bytes.len n data
+  le i n ?
+  sub n n i
+  le 4 n ?
+  set at i
+  return ok
+end
+
+proc pair in data:bytes i:word out?:word ok = out err =
+  locals at:word first:word
+  call locate data i at ?
+  bytes.read first data at u32le ?
+  bytes.load out data at ?
+  add out first out
+  return ok
+end
+```
+
+Core checks every success and refusal separately. It publishes each fact with the concrete worker symbol, view and index positions, and covered width. An ordinary call can use the fact through copies and subsequent reads. A join keeps the width common to both paths. Replacing the descriptor or index discards the affected fact. A call with window arguments cannot export this fact because preflight may fail before the callee runs and the caller regains the parent descriptor. An object-only dependency can publish the same optional facts. Missing facts leave the caller's own checks in place. [Package example and edit checks](../tests/integration/packages/returned_indices.py)
+
 The `package interface` command reports checked nominal receiver bounds under the public method’s parameter names. An exact binding to a private procedure has a null target in this view. Package artifacts retain the symbols needed for linking. When a selected implementation changes its declared bounds or inferred resource duties, the next check revalidates dependent packages.
 
 ## What the compiler reuses

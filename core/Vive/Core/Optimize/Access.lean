@@ -27,32 +27,24 @@ def accessBounds (p : CheckedProc) (graph : Bounds.Graph) : Array Bool := Id.run
   return sites.mapIdx fun pc site => base[pc]! || site.any fun a => a.width == 1 &&
     (cursors[pc]?).join.any fun f => domain.val.read f (.word a.index) (.size a.owner) == .strict
 
-/-- Specialize edges only when the access has no other refusal condition.
-    Value-width checks on byte stores survive a proved address. -/
-def simplifyAccesses (p : CheckedProc) (inputs : InputPlan) (summary : EffectPlan) : Result (CheckedProc × Array Bool) := do
-  if !p.code.any (fun i => (Access.atInstr i).isSome) then return (← prune p,#[])
-  let bounds := accessBounds p (effects p inputs summary .extent)
+/-- A forwarded word comes from the closed cell table at the actual load.
+    Other accesses keep both successors until the final worker is validated. -/
+def simplifyAccesses (p : CheckedProc) (inputs : InputPlan) (summary : EffectPlan) : Result CheckedProc := do
   let slots := p.decl.slots.toArray
   let owned := fun i => (slots[i]?).any (·.ty == .owner)
-  let forwards := if p.code.any (fun | .step (.load _ s _) .. => owned s | _ => false)
-    then (ForwardLoads.solve (effects p inputs summary .cells)).getD #[] else #[]
+  unless p.code.any (fun | .step (.load _ s _) .. => owned s | _ => false) do return ← prune p
+  let forwards := (ForwardLoads.solve (effects p inputs summary .cells)).getD #[]
   let mut code := p.code
   let mut changed := false
   for h : pc in [:p.code.size] do
-    let .step op yes no := p.code[pc] | continue
-    if let .load dst s i := op then
-      if owned s then
-        let available := fun (a : Arg) => match a with
-          | .lit _ => true
-          | .reg r => p.occupiedAt pc r && (slots[r]?).any (·.ty == .word)
-        if let some v := (forwards[pc]?).join.bind (ForwardLoads.select · available s i) then
-          code := code.set! pc (.step (.set dst v) yes yes)
-          changed := true
-          continue
-    if yes != no && bounds[pc]?.getD false &&
-        (op matches .host (.get ..) | .load .. | .store .. | .byteLoad .. | .octetLoad ..) then
-      code := code.set! pc (.step op yes yes)
+    let .step (.load dst s i) yes _ := p.code[pc] | continue
+    unless owned s do continue
+    let available := fun (a : Arg) => match a with
+      | .lit _ => true
+      | .reg r => p.occupiedAt pc r && (slots[r]?).any (·.ty == .word)
+    if let some v := (forwards[pc]?).join.bind (ForwardLoads.select · available s i) then
+      code := code.set! pc (.step (.set dst v) yes yes)
       changed := true
-  return (← prune (if changed then p.withCode code (inputs.getD · []) else p),bounds)
+  prune (if changed then p.withCode code (inputs.getD · []) else p)
 
 end Vive.Core.Optimizer

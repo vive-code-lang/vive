@@ -14,13 +14,13 @@ open Instructions
 private def Emitter.copyLap (e : Emitter) (cleanups : List (List Nat)) (mode : Optimizer.Body)
     (loop : Loops.Spine e.proc) (name : Nat → String) (close : Statement)
     (redirect : Nat → Statement → Statement := fun _ s => s)
-    (reads narrow tests : Std.HashSet Nat := {}) : Result Statement := do
+    (reads : GuardedAccess.Sites e.proc := {}) (narrow tests : Std.HashSet Nat := {}) : Result Statement := do
   let steps ← loop.pcs.mapM fun pc => do
     let stmt ← match e.proc.code[pc]! with
       | .step op yes no => do
         if tests.contains pc then pure (Statement.jump (name yes))
         else
-          let stmt ← emitOp e cleanups pc op yes no mode (reads.contains pc) (narrow.contains pc)
+          let stmt ← emitOp e cleanups pc op yes no mode reads[pc]? (narrow.contains pc)
           pure (stmt.retarget (label yes) (name yes))
       | .jump next => pure (Statement.jump (name next))
       | _ => throw "terminal instruction on a certified loop spine"
@@ -79,7 +79,7 @@ def Emitter.countedBody (e : Emitter) (plans : List (List Nat))
   let fast := countedLabel loop.head
   let test := "if (" ++ e.place loop.index ++ " < " ++ e.arg loop.limit ++ ") " ++
     Statement.jump (fast loop.first) ++ " " ++ go loop.finish
-  let reads := Std.HashSet.ofList (loop.fields.map (·.pc) ++ loop.rows.toList.flatMap (·.reads))
+  let reads := GuardedAccess.lap loop
   let tests := Std.HashSet.ofList (loop.rows.toList.flatMap (·.tests))
   let narrow := Std.HashSet.ofList (loop.rows.toList.flatMap (·.narrow))
   let steps ← e.copyLap plans mode loop.toSpine fast (Statement.jump (fast loop.head)) redirect reads narrow tests

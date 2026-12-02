@@ -8,6 +8,8 @@ import Vive.Core.Optimize.Loops.Motion
 
 namespace Vive.Core.Loops.Ordered
 
+deriving instance BEq for Span, Trip, Transfer, Destination, Bulk
+
 /-- All accesses in a monotone stream fit if the view has at least
     `fixed + rate * limit` elements. The lowerer tests this by division. -/
 structure Window where
@@ -85,6 +87,35 @@ structure Counted where
   fields : FieldRanges.Plan := {}
   deriving Inhabited
 
+private def Window.includes (w part : Window) :=
+  w.view == part.view && part.fixed ≤ w.fixed && part.rate ≤ w.rate &&
+  w.fixed < UInt64.size && w.rate < UInt64.size
+
+/-- Check the actual guard emitted for this stream. A separate span must
+    match exactly. A merged window can be larger, never smaller. -/
+private def Preflight.covers (fit : Preflight) (t : Trip) (s : Span) (base : Option Linear) :=
+  fit.separate.contains s ||
+    (!t.postTest && t.step == 1 && t.phase == 0 && t.relation == .less &&
+      (base.bind (window? s)).any (fun part => fit.windows.any (·.includes part)))
+
+/-- Check proposed stream guards against the final loop, without relying on
+    branch decisions supplied to the scheduler. Bulk lowering also consumes
+    source and destination streams directly, so recheck their identities. -/
+def Counted.validates (c : Counted) (defs : Definitions p) (r : Region) : Bool := Id.run do
+  if c.spans.isEmpty && c.bulk.isNone then return true
+  let f := defs.facts r c.guards
+  unless f.trip == some c.trip do return false
+  let spans := Std.HashMap.ofList (f.accesses.toList.map fun s => (s.pc,s))
+  let derived := Thunk.mk fun _ => Std.HashMap.ofList
+    ((Arithmetic.translated p r f c.trip).toList.map fun (s,_) => (s.pc,s))
+  let bases := if c.fit.windows.isEmpty then #[] else defs.entryBases r c.trip.limit c.spans
+  for s in c.spans, i in [:c.spans.size] do
+    unless spans[s.pc]? == some s || derived.get[s.pc]? == some s do return false
+    unless f.effects.get.stableExtent s.view && c.fit.covers c.trip s (bases[i]?).join do return false
+  if let some b := c.bulk then
+    unless bulk? p r f c.trip c.spans == some {b with disjoint := false} do return false
+  return true
+
 inductive Plan (p : CheckedProc) where
   | elements (region : Region) (map : Elements)
   | counted (region : Region) (variants : Array Counted)
@@ -94,6 +125,17 @@ inductive Plan (p : CheckedProc) where
 
 def Plan.region : Plan p → Region
   | .elements r _ | .counted r _ | .motion r _ | .shared r _ => r
+
+def Plan.validated? (plan : Plan p) (defs : Thunk (Definitions p)) : Option (Plan p) := do
+  match plan with
+  | .counted r candidates =>
+    let accepted := candidates.filter (·.validates defs.get r)
+    guard (!accepted.isEmpty)
+    return .counted r accepted
+  | .shared r c =>
+    guard (r.entries.all (·.target == r.header) && c.validates defs.get r)
+    return plan
+  | _ => return plan
 
 /-- An entry preflight can remove checks while retaining the original loop
     body. Keeping one call site lets the native compiler inline the same

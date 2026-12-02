@@ -195,6 +195,47 @@ structure Inputs where
   extents : Std.HashMap String Extents := {}
   deriving Inhabited
 
+abbrev ExtentIndex := Std.HashMap String Extents
+
+/-- Validate the proposed minima on the final frame instructions. A forward
+    uses the caller's own minimum only if that position survives validation.
+    Every call must justify the bound, including calls on recursive paths. -/
+def validateExtents (graph : Checked) (root : String) (inputs : InputPlan) (proposed : ExtentIndex) :
+    ExtentIndex := Id.run do
+  if proposed.isEmpty then return {}
+  let roots := Std.HashSet.ofList (root :: graph.residentEdits.map (·.2.target) ++
+    graph.procs.filterMap fun p => p.decl.callback.map (·.1))
+  let mut needs : Std.HashMap FormalPlan.Edge (List FormalPlan.Edge) := {}
+  for (name,row) in proposed do
+    unless roots.contains name do
+      for (slot,_) in row do
+        if (inputs.getD name []).contains slot then needs := needs.insert (name,slot) []
+  for p in graph.procs do
+    let name := p.decl.name
+    let prefixes := Thunk.mk fun _ => observed p (inputs.getD name [])
+    let words := Thunk.mk fun _ => Optimizer.WordPropagation.analyze p inputs
+    for h : pc in [:p.code.size] do
+      let .step (.call callee _ args windows) .. := p.code[pc] | continue
+      for (i,size) in proposed.getD callee [] do
+        let key := (callee,i)
+        let some prior := needs[key]? | continue
+        if let some window := windows.find? (·.position == i) then
+          let count : Core.Arg := match window.count with
+            | .lit n => .lit n
+            | x => words.get.elim x (·.valueAt pc x)
+          if let .lit n := count then
+            if size ≤ n.toNat then continue
+        else if let some view := args[i]? then
+          if size ≤ ((prefixes.get[pc]?.join.getD []).lookup view).getD 0 then continue
+          if size ≤ ((proposed.getD name []).lookup view).getD 0 then
+            needs := needs.insert key ((name,view) :: prior)
+            continue
+        needs := needs.erase key
+  let rules := proposed.toList.map fun (name,row) =>
+    (name,row.filterMap fun (i,_) => (needs[(name,i)]?).map (i,·))
+  let verified := FormalPlan.index (FormalPlan.solve rules)
+  return proposed.map fun name row => row.filter fun (i,_) => (verified.getD name []).contains i
+
 /-- All ordinary calls in one concrete, single-root export. The host root and
     generated resident callbacks start with unknown formals. Other reachable
     procedures are internal workers in this export, independent of their
