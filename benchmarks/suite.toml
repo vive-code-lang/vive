@@ -246,6 +246,13 @@ cwd = "."
 argv = ["python3", "benchmarks/studies/durable_kv/run.py"]
 
 [[study]]
+area = "surface"
+id = "kv-authoring"
+purpose = "Compare one and two authors adding durable compare-and-set to the same four-package service in Vive and Rust."
+cwd = "."
+argv = ["python3", "benchmarks/studies/kv_authoring/run.py"]
+
+[[study]]
 area = "runtime"
 id = "benchmarks-game"
 purpose = "Check the ten native Vive Benchmarks Game programs and optionally time their full inputs."

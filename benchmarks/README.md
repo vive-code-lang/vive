@@ -48,6 +48,8 @@ The [Benchmarks Game examples](../examples/benchmarks-game/README.md) cover ten 
 
 The [durable KV study](studies/durable_kv/README.md) compares a native Vive service with Clang C++ and Rust on the same wire and journal formats. See the [M5 and Xeon results](results/2026-11-22-cpu/README.md) for server latency, build time, memory and FFmpeg throughput.
 
+The [KV authoring study](studies/kv_authoring/README.md) compares one and two authors adding durable compare-and-set to the Vive and Rust servers. Run `./benchmarks/bench study kv-authoring -- --out /tmp/kv-controls` for offline controls. A live trial counts all provider tokens, including repairs and independent review.
+
 Study preparation may build pinned SDKs, native libraries or complete servers. The [DefraDB study guide](studies/defradb/README.md), [range planner](studies/core/range_planning/README.md), [slice-copy study](studies/stdlib/scalar_slice_copy/README.md) and [Sobel graph](studies/ffmpeg/sobel_graphs/README.md) describe their distinct boundaries. Historical study selectors may require their original direct driver or frozen checkout; search with `coverage QUERY --details`.
 
 ## Maintain and recover

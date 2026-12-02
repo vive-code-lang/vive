@@ -10,10 +10,26 @@
 #include <sys/syscall.h>
 #endif
 
+static ssize_t record(char event) {
+    int log = open(getenv("KV_EVENTS"), O_WRONLY | O_CREAT | O_APPEND, 0600);
+    if (log < 0) return -1;
+    ssize_t n = write(log, &event, 1);
+    close(log);
+    return n;
+}
+
 static int probe(int fd) {
     struct stat s;
     if (fstat(fd, &s) < 0) return -1;
     char event = S_ISDIR(s.st_mode) ? 'D' : 'F';
+    const char *hold = getenv("KV_HOLD");
+    if (hold && access(hold, F_OK) == 0) {
+        struct stat journal;
+        if (stat(getenv("KV_JOURNAL"), &journal) < 0 ||
+            journal.st_dev != s.st_dev || journal.st_ino != s.st_ino) return -1;
+        if (record('H') != 1) return -1;
+        while (access(hold, F_OK) == 0) usleep(1000);
+    }
     if (access(getenv("KV_FAIL"), F_OK) == 0) {
         event = '!';
     } else {
@@ -23,11 +39,7 @@ static int probe(int fd) {
         if (fsync(fd) < 0) return -1;
 #endif
     }
-    int log = open(getenv("KV_EVENTS"), O_WRONLY | O_CREAT | O_APPEND, 0600);
-    if (log < 0) return -1;
-    ssize_t n = write(log, &event, 1);
-    close(log);
-    if (n != 1 || event == '!') {
+    if (record(event) != 1 || event == '!') {
         errno = EIO;
         return -1;
     }

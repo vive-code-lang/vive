@@ -1,0 +1,76 @@
+--- a/journal/journal.rs
++++ b/journal/journal.rs
+@@ -40,6 +40,14 @@
+         Ok(db)
+     }
+ 
++    fn payload<'a>(&self, op: u8, key: &str, value: &'a [u8]) -> Result<&'a [u8], u64> {
++        if op != 6 { return Ok(value); }
++        let expected = u64::from_le_bytes(value[..8].try_into().unwrap());
++        let actual = self.table.rows.get(key).map_or(0, |row| row.revision);
++        if expected != actual { return Err(actual); }
++        Ok(&value[8..])
++    }
++
+     fn replay(&mut self) -> io::Result<()> {
+         let mut log = vec![0; 20 + MAX_BODY];
+         let length = self.file.metadata()?.len();
+@@ -47,7 +55,7 @@
+         while length - offset >= 16 {
+             self.file.read_exact(&mut log[..16])?;
+             let h = Header::parse(&log).ok_or(ErrorKind::InvalidData)?;
+-            if !matches!(h.op, 2 | 3) || !(0..8).all(|i| log[8+i] == !log[i]) {
++            if !matches!(h.op, 2 | 3 | 6) || !(0..8).all(|i| log[8+i] == !log[i]) {
+                 return Err(ErrorKind::InvalidData.into());
+             }
+             let size = h.end + 4;
+@@ -58,7 +66,9 @@
+             if crc(&log[..h.end]) != expected || (h.op == 3 && !self.table.rows.contains_key(key)) {
+                 return Err(ErrorKind::InvalidData.into());
+             }
+-            self.table.apply(h.op, key, &log[h.key_end..h.end]);
++            let payload = self.payload(h.op, key, &log[h.key_end..h.end])
++                .map_err(|_| ErrorKind::InvalidData)?;
++            self.table.apply(h.op, key, payload);
+             offset += size as u64;
+         }
+         if length != offset {
+@@ -82,9 +92,13 @@
+             });
+         }
+         if h.op == 3 && !self.table.rows.contains_key(key) { return Ok((1, 0, 0)); }
++        let payload = match self.payload(h.op, key, &log[h.key_end..h.end]) {
++            Ok(value) => value,
++            Err(actual) => return Ok((4, 0, actual)),
++        };
+         self.file.write_all(&log[..h.end+4])?;
+         sync(&self.file)?;
+-        self.table.apply(h.op, key, &log[h.key_end..h.end]);
++        self.table.apply(h.op, key, payload);
+         Ok((0, 0, self.table.revision))
+     }
+ }
+--- a/service/service.rs
++++ b/service/service.rs
+@@ -71,7 +71,7 @@
+         while self.read(&mut socket, &mut log[..8])? {
+             let Some(h) = Header::parse(log) else { return socket.write_all(&bad); };
+             if !self.read(&mut socket, &mut log[16..h.end])? { break; }
+-            if matches!(h.op, 2 | 3) {
++            if matches!(h.op, 2 | 3 | 6) {
+                 for i in 0..8 { log[8+i] = !log[i]; }
+                 let checksum = crc(&log[..h.end]);
+                 log[h.end..h.end+4].copy_from_slice(&checksum.to_le_bytes());
+--- a/wire/wire.rs
++++ b/wire/wire.rs
+@@ -32,8 +32,8 @@
+         let op = bytes[3];
+         let key = u16::from_le_bytes([bytes[4], bytes[5]]) as usize;
+         let value = u16::from_le_bytes([bytes[6], bytes[7]]) as usize;
+-        if &bytes[..3] != b"VK\x01" || !(1..=4).contains(&op)
+-            || (op != 2 && value != 0) || (op == 4 && key != 0) {
++        if &bytes[..3] != b"VK\x01" || !matches!(op, 1..=4 | 6)
++            || (!matches!(op, 2 | 6) && value != 0) || (op == 6 && value < 8) || (op == 4 && key != 0) {
+             return None;
+         }
+         Some(Self { op, key_end: 16 + key, end: 16 + key + value })

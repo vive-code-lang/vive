@@ -1,0 +1,86 @@
+--- a/journal/journal.vive
++++ b/journal/journal.vive
+@@ -9,15 +9,33 @@
+   failed:word;
+ }
+ 
++fn current(table:ref<db.Index>, key:bytes) -> revision:word {
++  if try invoke db.get(table,key,value,found) { return found; }
++  return 0;
++}
++
+ // All callers of apply have validated the request and its key.
+ fn apply(edit table:db.Index, packet:bytes, op:word, keys:word, values:word)
+-    -> revision:word {
++    -> revision:word, conflict:word {
++  if op == 6 {
++    at = 16 +% keys;
++    expected = packet.u64le[at]?;
++    invoke current(table,packet[16,keys],actual)?;
++    if actual != expected { return actual, 1; }
++    start = at +% 8;
++    count = values -% 8;
++    invoke db.put(table,packet[16,keys],packet[start,count],revision)?;
++    conflict = 0;
++    return;
++  }
+   if op == 2 {
+     at = 16 +% keys;
+     invoke db.put(table,packet[16,keys],packet[at,values],revision)?;
++    conflict = 0;
+     return;
+   }
+   invoke db.erase(table,packet[16,keys],revision)?;
++  conflict = 0;
+ }
+ 
+ fn recover(edit file:Stream, edit table:db.Index, edit packet:mutbytes) {
+@@ -34,9 +52,10 @@
+     end = size -% 4;
+     invoke codec.verify(packet,end)?;
+     invoke codec.key_valid(packet[16,k])?;
+-    invoke apply(table,packet,op,k,v,revision)?;
++    invoke apply(table,packet,op,k,v,revision,conflict)?;
++    guard !conflict;
+     offset = offset + size;
+-    drop n,op,k,v,got,revision;
++    drop n,op,k,v,got,revision,conflict;
+   }
+   // A short tail follows the last complete record. Complete but corrupt
+   // records have already taken the failure exit without changing the file.
+@@ -92,7 +111,11 @@
+     invoke lookup(store.table,packet[16,keys],response,size)?;
+     return;
+   }
+-  if try invoke apply(store.table,packet,op,keys,values,revision) {
++  if try invoke apply(store.table,packet,op,keys,values,revision,conflict) {
++    if conflict {
++      invoke codec.reply(response,4,0,revision)?;
++      return 12;
++    }
+     with edit store { store.failed = 1; }
+     n = 20 +% keys +% values;
+     invoke os_write_all_at(store.file,packet,0,n,error)?;
+--- a/wire/wire.vive
++++ b/wire/wire.vive
+@@ -14,8 +14,9 @@
+   kind = (h >> 24) & 255;
+   k = (h >> 32) & 65535;
+   v = h >> 48;
+-  guard kind >= 1, kind <= 4;
+-  guard kind == 2 || v == 0;
++  guard kind >= 1, kind <= 4 || kind == 6;
++  guard kind == 2 || kind == 6 || v == 0;
++  guard kind != 6 || v >= 8;
+   guard kind != 4 || k == 0;
+   return kind, k, v;
+ }
+@@ -50,7 +51,7 @@
+   b = src.u64le[8]?;
+   guard (a ^ b) == 0xffffffffffffffff;
+   invoke decode(src,kind,k,v)?;
+-  guard kind == 2 || kind == 3;
++  guard kind == 2 || kind == 3 || kind == 6;
+   return kind,k,v;
+ }
+ 
