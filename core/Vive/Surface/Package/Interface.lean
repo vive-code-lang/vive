@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Document
 import Vive.Surface.Declarations
-import Vive.Surface.Elaboration.Templates
+import Vive.Surface.Elaboration
 import Vive.Source.Visibility
 import Lean.Data.Json.FromToJson
 
@@ -27,7 +27,10 @@ def memberName (package module name : String) : String := Id.run do
 structure SourceScheme where
   source : String
   unit : ParsedModule
+  requirements : NumericRequirements
   deriving Inhabited
+
+deriving instance ToJson, FromJson for NumericRequirements
 
 structure Member where
   name : Token
@@ -86,8 +89,7 @@ def Interface.insertMember (m : Interface) (f : Member) : Result Interface := do
   return {m with members := m.members.insert f.name.text f, order := m.order.push f.name.text}
 
 /-- Each required payload contains one self-contained numeric definition with
-    value inputs in its binder or intrinsic Bool.
-    The common preflight checks its lexical names without a representative T. -/
+    value inputs in its binder or intrinsic Bool. -/
 private def schemeHeader (path : String) (source : ParsedModule) : Result Decl := do
   unless source.imports.isEmpty do throw s!"{path}: package schemes must be self-contained"
   let #[d] := source.declarations | throw s!"{path}: a package scheme unit must contain one definition"
@@ -102,7 +104,6 @@ private def schemeHeader (path : String) (source : ParsedModule) : Result Decl :
           | .named n => n.text == binder.text || n.text == "Bool"
           | _ => false)) do
     throw s!"{path}: package schemes require a pure public Source definition with binder/Bool inputs and result"
-  discard <| Elaboration.Templates.collect #[(path,source)] {} (.ofList [d.name.text])
   return d
 
 private def sourceScheme (path : String) (document : Authoring.Document) (unit : ParsedModule) (d : Decl) : Result SourceScheme := do
@@ -117,7 +118,7 @@ private def sourceScheme (path : String) (document : Authoring.Document) (unit :
     throw s!"{path}: invalid authored scheme declaration extent"
   let definition := document.extractCharacters first stop
   let source := "module " ++ unit.name.text ++ ";\n" ++ definition ++ "\n"
-  return ⟨source,isolated⟩
+  return ⟨source,isolated,← Elaboration.checkScheme path isolated d⟩
 
 def Interface.collect (m : Interface) (source : ParsedModule) (path : String) (body : Bool)
     (sourceText : String := "") : Result Interface := do

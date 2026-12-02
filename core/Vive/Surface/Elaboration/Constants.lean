@@ -38,6 +38,8 @@ structure Constants where
   types : TypeEnv
   stored : Std.HashSet (Nat × Nat)
   exprs : SiteMap ExprInfo
+  binder? : Option Ty := none
+  needs : NumericRequirements := {}
 
 private abbrev Fold := Pass Constants
 
@@ -45,8 +47,10 @@ private def finish (e : Expr) (value : Option Int) (checkRange := false) : Fold 
   let c ← get
   let some old := c.exprs[e.site.key]? | return value
   if let some n := value then
-    if let some d := c.types.domain old.type then
-      if checkRange || c.stored.contains e.site.key then
+    if checkRange || c.stored.contains e.site.key then
+      if c.binder? == some old.type then
+        modify fun st => {st with needs := st.needs.containing n}
+      else if let some d := c.types.domain old.type then
         if n < d.lower || n > d.upper then
           liftM <| failAt c.path e.site "S_CONSTANT" s!"constant is outside domain {old.type}"
     modify fun st => {st with exprs := st.exprs.insert e.site.key {old with constant := some n}}
@@ -56,7 +60,9 @@ private def literal (e : Expr) (n : Int) : Fold (Option Int) := do
   let c ← get
   let some info := c.exprs[e.site.key]? | return none
   if info.type == .named "Bool" then liftM <| failAt c.path e.site "S_TYPE" "integer is not Bool"
-  let signed := (c.types.domain info.type).any (·.lower < 0)
+  let symbolic := c.binder? == some info.type
+  if symbolic then modify fun st => {st with needs := st.needs.carrier n}
+  let signed := (symbolic && n < 0) || (c.types.domain info.type).any (·.lower < 0)
   let lo := if signed then -(2^63 : Int) else 0
   let hi := if signed then (2^63 : Int)-1 else (2^64 : Int)-1
   if n < lo || n > hi then
@@ -83,7 +89,12 @@ mutual
     | .binary op a b =>
       let x ← foldExpr a; let y ← foldExpr b
       if let (some l,some r) := (x,y) then
-        let signed := ((c.exprs[a.site.key]?).bind (fun i => c.types.domain i.type)).any (·.lower < 0)
+        -- For bitwise operations, negative operands require signed transport.
+        -- Nonnegative operands below the sign bit give the same result on
+        -- either carrier. Larger ones require unsigned transport.
+        let ty := c.exprs[a.site.key]?.map (·.type)
+        let signed := (ty.bind c.types.domain).any (·.lower < 0) ||
+          (c.binder?.isSome && c.binder? == ty && (l < 0 || r < 0))
         let n ← liftM <| evaluate c.path op l r signed
         return ← finish e (some n) true
       return none
@@ -116,9 +127,7 @@ mutual
       | _ => pure ()
 end
 
-def constants (path : String) (env : TypeEnv) (body : Array Stmt) (stored : Std.HashSet (Nat × Nat))
-    (exprs : SiteMap ExprInfo) : Except String (SiteMap ExprInfo) := do
-  let (_,c) ← Pass.finish (foldBlock body) ⟨path,env,stored,exprs⟩
-  return c.exprs
+def constants (c : Constants) (body : Array Stmt) : Except String Constants := do
+  return (← Pass.finish (foldBlock body) c).2
 
 end Vive.Surface.Elaboration

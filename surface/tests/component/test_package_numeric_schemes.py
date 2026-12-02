@@ -85,6 +85,74 @@ class PackageNumericSchemes(unittest.TestCase):
                     '--entry', row['entry']).stdout)
                 self.assertEqual(actual, row['expected'])
 
+    def test_open_numeric_contract_rejects_stronger_demands_without_a_caller(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for folder in ('library', 'client_count', 'client_byte'):
+                shutil.copytree(PACKET / folder, root / folder)
+            library = root / 'library'
+            source = library / 'source.vive'
+
+            def body(text):
+                source.write_text('module extrema; pub maximum[T](a:T,b:T)->T { ' + text + ' }')
+
+            def contract():
+                return json.loads(self.invoke(root, 'contract', library).stdout)
+
+            body('return true;')
+            self.assertIn("numeric parameter 'T'", self.invoke(root, 'check', library, expected=1).stderr)
+            body('return -a +% b;')
+            self.assertIn('no numeric domain', self.invoke(root, 'check', library, expected=1).stderr)
+            body('return -9223372036854775808 | 1;')
+            signed = contract()['extrema.maximum']['numeric']
+            self.assertEqual(signed['lowerAtMost'], 1 - 2**63)
+            body('return a +% b;')
+            self.assertEqual(contract()['extrema.maximum']['numeric'],
+                             dict(unsigned=True, lowerAtMost=0, upperAtLeast=2**64 - 1))
+
+            body('if a < b { return 2; } return 7;')
+            promised = contract()
+            self.assertEqual(promised['extrema.maximum']['numeric'],
+                             dict(unsigned=False, lowerAtMost=2, upperAtLeast=7))
+            lock = library / 'promises.json'
+            lock.write_text(json.dumps(promised))
+            manifest = library / 'vive.toml'
+            manifest.write_text(manifest.read_text().replace('[package]', '[package]\ncontract="promises.json"'))
+
+            # Every domain containing 2 and 7 contains 4. The operand 100
+            # only has to fit the carrier, even in a narrow domain.
+            body('if a < 100 { return 4; } return a;')
+            self.invoke(root, 'check', library)
+            body('return 42;')
+            self.assertIn('maximum.numeric now needs', self.invoke(root, 'check', library, expected=1).stderr)
+            lock.write_text(json.dumps(contract()))
+            archive = root / 'scheme-library.vpkg'
+            self.invoke(root, 'pack', library, '--no-summaries', '-o', archive)
+            shutil.rmtree(library)
+            actual = json.loads(self.invoke(root, 'run', root / 'client_byte',
+                                            '--entry', 'client.run', '--inputs', '2', '5').stdout)
+            self.assertEqual(actual, {'status': 'ok', 'result': 42})
+            self.assertIn('S_CONSTANT', self.invoke(root, 'check', root / 'client_count', expected=1).stderr)
+
+    def test_standard_order_archive_keeps_signed_and_unsigned_callers(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            lib = root / 'library'
+            lib.mkdir()
+            (lib / 'vive.toml').write_text('[package]\nname="orders"\nversion="1"\n'
+                '[[module]]\nname="std.order"\nsurface=["order.vive"]\n')
+            shutil.copyfile(ROOT / 'surface/std/order.vive', lib / 'order.vive')
+            self.invoke(root, 'pack', lib, '--no-summaries', '-o', root / 'order.vpkg')
+            shutil.rmtree(lib)
+            (root / 'vive.toml').write_text('[package]\nname="users"\nversion="1"\n'
+                '[dependencies]\norders={artifact="order.vpkg"}\n'
+                '[[module]]\nname="order_client"\nsurface=["client.vive"]\n')
+            shutil.copyfile(ROOT / 'surface/tests/stdlib/order/client.vive', root / 'client.vive')
+            for entry, a, b, expected in [('run_signed', 2, 3, 1), ('run_wide', 2**64-1, 1, 2**64-1)]:
+                actual = self.invoke(root, 'run', root, '--entry', 'order_client.' + entry,
+                                     '--inputs', str(a), str(b))
+                self.assertEqual(json.loads(actual.stdout), {'status': 'ok', 'result': expected})
+
     def test_required_definition_codec_and_zero_demand_refusals(self):
         lake = lake_for(ROOT / 'core', None)
         result = subprocess.run([lake, '-d', ROOT / 'core', 'env', 'lean', '--run',

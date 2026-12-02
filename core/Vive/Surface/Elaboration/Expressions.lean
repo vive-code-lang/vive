@@ -233,7 +233,7 @@ mutual
       for (a,(_,field)) in args.zip fields do
         discard <| expression a (some (← fresh (some field))); stored a
       return ← note t.toSite (← fresh (some ty)) (some (.record ty))
-    if (q.env.domain ty).isSome then
+    if q.numeric ty then
       let #[a] := args | atSite t.toSite "S_ARITY" "domain conversion expects one argument"
       let v ← match a with | .field .. | .index .. => place a | _ => expression a
       let source ← typeOf v

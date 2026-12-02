@@ -76,7 +76,8 @@ def describe (u : Compiler.Package.Unit) (logical : Json) (names : Option (List 
       let name := module.name ++ "." ++ n
       if wanted name then
         let header := Surface.SyntaxJson.numericScheme scheme.unit.declarations[0]!
-        result := result.setObjVal! name (Json.mkObj [("frame",header),("effects",.arr #[])])
+        result := result.setObjVal! name (Json.mkObj [
+          ("frame",header),("numeric",toJson scheme.requirements),("effects",.arr #[])])
   for m in u.members do
     let d := m.signature
     let name := if d.linkageOrigin.isSome then d.sourceName else d.name
@@ -104,6 +105,10 @@ def check (u : Compiler.Package.Unit) (logical expected : Json) : Result _root_.
       let .ok current := facts.getObjVal? key | throw s!"{field} is unknown"
       match key with
       | "frame" => unless current == old do throw s!"{field} changed. Compare 'vive package contract --entry {name}'"
+      | "numeric" =>
+        let prior ← fromJson? (α := Surface.NumericRequirements) old
+        unless prior.implies (← fromJson? current) do
+          throw s!"{field} now needs {current.compress}"
       | "ensures" | "readOnly" => included old current (field ++ " no longer provides ")
       | _ => included current old (field ++ " now needs ")
 

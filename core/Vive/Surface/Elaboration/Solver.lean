@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Types
+import Vive.Surface.Elaboration.Numeric
 
 namespace Vive.Surface.Elaboration
 
@@ -61,6 +61,10 @@ inductive Constraint where
 
 structure Problem where
   env : TypeEnv
+  /-- Only set during isolated package scheme admission. No abstract value
+      enters an instance, ABI, or lowering. -/
+  binder? : Option Ty := none
+  needs : NumericRequirements := {}
   externalNames : Std.HashSet String := {}
   path : String := ""
   heads : StatementHeads := {}
@@ -87,6 +91,9 @@ structure Problem where
   taskDepth : Nat := 0
   pending : Std.HashSet String := {}
   deriving Inhabited
+
+def Problem.numeric (q : Problem) (ty : Ty) :=
+  (q.env.domain ty).isSome || q.binder? == some ty
 
 abbrev Solve := Pass Problem
 
@@ -232,20 +239,23 @@ def physical (e : Expr) (bound : Nat := UInt64.size-1) (overflow := "S_CONSTANT"
 
 def checkConstraint (path : String) (c : Constraint) : Solve Unit := do
   modify fun q => {q with path}
-  let env := (← get).env
+  let q ← get
+  let env := q.env
   match c with
   | .numeric s v =>
     let ty ← known s v
-    if !(env.domain ty).isSome then atSite s "S_TYPE" s!"numeric operation requires a numeric domain, found {ty}"
+    unless q.numeric ty do atSite s "S_TYPE" s!"numeric operation requires a numeric domain, found {ty}"
   | .scalar s v =>
     let ty ← known s v
-    unless env.isScalar ty do atSite s "S_TYPE" s!"expected a scalar value, found {ty}"
+    unless env.isScalar ty || q.binder? == some ty do atSite s "S_TYPE" s!"expected a scalar value, found {ty}"
   | .wrapping s v =>
     let ty ← known s v
+    if q.binder? == some ty then return ← modify fun st => {st with needs := st.needs.fullWord}
     unless (env.domain ty).any (fun d => d.lower == 0 && d.upper == (Int.ofNat (UInt64.size-1))) do
       atSite s "S_TYPE" "wrapping arithmetic requires an unsigned full-word domain"
   | .signed s v =>
     let ty ← known s v
+    if q.binder? == some ty then return ← modify fun st => {st with needs := st.needs.signed}
     unless (env.domain ty).any (·.lower < 0) do atSite s "S_UNSUPPORTED" "unary negation requires a negative-bearing domain"
   | .bindable s v | .assignable s v =>
     let ty ← known s v
@@ -253,6 +263,7 @@ def checkConstraint (path : String) (c : Constraint) : Solve Unit := do
 
   | .count s v =>
     let ty ← known s v "unresolved count domain; add a nominal annotation or context"
+    if q.binder? == some ty then return ← modify fun st => {st with needs := st.needs.zeroBased}
     unless (env.domain ty).any (fun d => d.lower == 0 && d.upper <= (Int.ofNat (UInt64.size-1))) do
       atSite s "S_TYPE" "count iteration requires a zero-based numeric domain"
 

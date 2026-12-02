@@ -152,8 +152,9 @@ private def finish (row : Inferred) : Solve CheckedFunction := do
     let ty ← known t.toSite v "unresolved private parameter contract; add an annotation"
     return (t.text,ty)
   let body := match w.function.body with | .statements xs => xs | _ => #[]
-  let resolved ← liftM <| constants w.path q.env body row.stored exprs
-  return {path := w.path,decl := w.decl,params := ps,result := ← known w.decl.name.toSite sig.result,exprs := resolved,bindings,origins := row.origins,
+  let folded ← liftM <| constants ⟨w.path,q.env,row.stored,exprs,q.binder?,q.needs⟩ body
+  if q.binder?.isSome then modify fun st => {st with needs := folded.needs}
+  return {path := w.path,decl := w.decl,params := ps,result := ← known w.decl.name.toSite sig.result,exprs := folded.exprs,bindings,origins := row.origins,
           calls := row.calls,effects := if row.task then #["spawn"] else #[]}
 
 private def solveConstraints : Solve Unit := do
@@ -196,6 +197,28 @@ def BodyChecker.check (c : BodyChecker) (path : String) (header : Decl) (stmts :
     solveConstraints
     finish row
   return (← Pass.finish body c.problem).1
+
+/-- A transported scheme has one numeric binder and no callee environment.
+    Check with a fresh rigid identity distinct even from intrinsic Bool. Only
+    requirements escape this pass. Closed instances use the original source. -/
+def checkScheme (path : String) (source : ParsedModule) (d : Decl) : Except String NumericRequirements := do
+  let templates ← Templates.collect #[(path,source)] {} (.ofList [d.name.text])
+  let scheme := templates.get! d.name.text
+  unless (← Templates.calls {} scheme).isEmpty do
+    failAt path d.name.toSite "S_UNSUPPORTED" "package schemes cannot depend on helper procedures"
+  let binder := Ty.named s!"numeric parameter '{scheme.binder.text}'"
+  let decl ← Templates.instantiate scheme binder d.name.text
+  let .function fn := decl.value | unreachable!
+  let w : Work := ⟨path,decl,fn,source.statementHeads⟩
+  let checker ← prepare #[w] {} {}
+  let body : Solve Unit := do
+    let row ← infer w
+    solveConstraints
+    discard <| finish row
+  let (_,q) ← Pass.finish body {checker.problem with binder? := some binder}
+  unless q.needs.possible do
+    failAt path d.name.toSite "S_TYPE" s!"no numeric domain satisfies the requirements of {d.name.text}"
+  return q.needs
 
 private def assemble (env : TypeEnv) (functions : Array CheckedFunction) : CheckedModule := Id.run do
   let mut types := env
