@@ -64,7 +64,7 @@ private theorem octet (v : ByteView) (m : Memory) (i : Nat) :
 theorem Derivation.sound (summary : Derivation q.code result pc t shape meaning)
     (clock : env.size = t) (inputs : Models env shape s)
     (h : Run p policy q pc s m ok slots final) :
-    Evaluation p policy meaning.result meaning.actions env m ok slots[result]! final := by
+    Evaluation p policy meaning.result meaning.actions env m ok (if ok then slots[result]! else none) final := by
   induction summary generalizing env s m with
   | done fetch =>
     obtain ⟨rfl,rfl,rfl⟩ := returned h fetch
@@ -74,24 +74,39 @@ theorem Derivation.sound (summary : Derivation q.code result pc t shape meaning)
     obtain ⟨e,ran,tail⟩ := primitive h fetch (by simp)
     cases ran
     exact ih clock (inputs.put rfl) tail
-  | set fetch _ ih =>
+  | set fetch _ _ ih =>
     obtain ⟨e,ran,tail⟩ := primitive h fetch (by simp)
     obtain ⟨w,x,eq⟩ := Result.bind_ok ran
     cases eq
     exact ih clock (inputs.put (inputs.word x)) tail
-  | binary fetch _ ih =>
+  | divide fetch _ stop _ ih =>
+    obtain ⟨e,ran,tail⟩ := primitive h fetch (by simp)
+    obtain ⟨u,x,more⟩ := Result.bind_ok ran
+    obtain ⟨v,y,eq⟩ := Result.bind_ok more
+    have divided := Performed.divide (p := p) (policy := policy) (m := m) (inputs.word x) (inputs.word y)
+    dsimp only at eq
+    split at eq <;> cases eq
+    · rename_i zero
+      simp [bne,zero] at divided
+      obtain ⟨rfl,_,rfl⟩ := failed stop inputs tail
+      exact .refused divided
+    · rename_i nonzero
+      simp [bne,nonzero] at divided
+      refine .next divided (ih (by simp [clock]) ?_ tail)
+      exact ((inputs.push _).put (by simp [Symbol.get,←clock])).put (by simp [Symbol.get,←clock])
+  | binary fetch _ _ ih =>
     obtain ⟨e,ran,tail⟩ := primitive h fetch (by simp)
     obtain ⟨u,x,more⟩ := Result.bind_ok ran
     obtain ⟨v,y,eq⟩ := Result.bind_ok more
     cases eq
     refine .next (.binary (inputs.word x) (inputs.word y)) (ih (by simp [clock]) ?_ tail)
     exact (inputs.push _).put (by simp [Symbol.get,←clock])
-  | test fetch stop _ ih =>
+  | test fetch reads stop _ ih =>
     obtain ⟨e,ran,tail⟩ := primitive h fetch (by simp)
     obtain ⟨u,x,more⟩ := Result.bind_ok ran
     obtain ⟨v,y,eq⟩ := Result.bind_ok more
     cases eq
-    rename_i cmp a b moreProof
+    rename_i cmp moreProof
     have tested := Performed.test (p := p) (policy := policy) (m := m) (cmp := cmp)
       (inputs.word x) (inputs.word y)
     cases passed : cmp.eval u v <;> simp [passed] at tail tested
@@ -134,8 +149,7 @@ theorem Derivation.sound (summary : Derivation q.code result pc t shape meaning)
     have resume := inputs.restore args row
     rw [clock] at resume
     cases answer
-    · obtain ⟨rfl,empty,rfl⟩ := failed stop resume tail
-      rw [empty]
+    · obtain ⟨rfl,_,rfl⟩ := returned tail stop
       exact .refused invoked
     · exact .next invoked (ih (by simp [clock]) resume tail)
 

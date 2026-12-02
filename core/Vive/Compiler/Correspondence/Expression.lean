@@ -19,15 +19,18 @@ structure Source where
 private def fullWord (types : Surface.TypeEnv) (t : Surface.Ty) :=
   (types.domain t).any fun d => d.lower == 0 && d.upper == 2^64 - 1
 
+private def unsigned (types : Surface.TypeEnv) (t : Surface.Ty) :=
+  (types.domain t).any fun d => 0 ≤ d.lower && d.lower ≤ d.upper && d.upper < 2^64
+
 private def argument (types : Surface.TypeEnv) (t : Surface.Ty) : Result Link.Place := do
   let ty ← match t with
     | .view .bytes => pure Ty.bytes
     | .view .mutableBytes => pure Ty.mutbytes
-    | t => if fullWord types t then pure Ty.word else throw s!"unsupported expression input {t.spelling}"
+    | t => if unsigned types t then pure Ty.word else throw s!"unsupported expression input {t.spelling}"
   return ⟨ty,true,true,true,ty == .word,none,none,none⟩
 
 def formals (c : Source) : Result (List Link.Place) := do
-  unless fullWord c.types c.fn.result do throw "expression result is not a full unsigned word"
+  unless unsigned c.types c.fn.result do throw "expected an unsigned word result"
   let args ← c.fn.params.toList.zipIdx.mapM fun ((_,ty),i) => do
     let a ← argument c.types ty
     return {a with byValue := c.frame?.elim a.byValue fun f => f.formals[i]?.any (·.byValue)}
@@ -48,7 +51,28 @@ private def push (a : Action) : Build Nat := do
   modify fun st => {st with actions := st.actions.push a}
   return t
 
+/-- Narrow unsigned inputs and explicit conversions enforce their nominal
+    bounds. An omitted dynamic check needs a separate bounds proof. -/
+private def rangeCheck (types : Surface.TypeEnv) (ty : Surface.Ty) (x : Symbol) : Build Unit := do
+  let some domain := types.domain ty | return
+  if domain.lower > 0 then discard <| push (.test .le (.word domain.lower.toNat.toUInt64) x)
+  if domain.upper < 2^64-1 then discard <| push (.test .le x (.word domain.upper.toNat.toUInt64))
+
 private def binary (c : Source) (token : String) (a b : Symbol) : Build Symbol := do
+  if token == "/" || token == "%" then
+    return .value (← push (.divide a b)) (if token == "/" then 0 else 1)
+  let bitwise : Option IR.Bin := match token with
+    | "&" => some .band | "|" => some .bor | "^" => some .xor
+    | "<<" | "<<%" => some .shl | ">>" | ">>%" => some .shr
+    | _ => none
+  if let some op := bitwise then
+    if !c.wrapping && (token == "<<" || token == ">>") then
+      let small : Bool := match b with | .word count => count < 64 | _ => false
+      unless small do discard <| push (.test .le b (.word 63))
+      if token == "<<" then
+        let limit ← push (.binary .shr (.word (UInt64.ofNat (2^64-1))) b)
+        discard <| push (.test .le a (.value limit 0))
+    return .value (← push (.binary op a b)) 0
   let op ← match token with
     | "+" | "+%" => pure Arithmetic.add
     | "-" | "-%" => pure Arithmetic.sub
@@ -79,20 +103,24 @@ private def expr (c : Source) (e : Surface.Expr) : Build Symbol := do
   | .literal _ w =>
     if w < 2^64 then return .word w.toUInt64
     else throw "word literal out of range"
+  | .unary op a =>
+    unless op.text == "-" do throw "unsupported unary word operator"
+    binary c op.text (.word 0) (← expr c a)
   | .binary op a b =>
     unless c.frame?.isSome || fullWord c.types (c.fn.info e).type do throw "arithmetic requires a full unsigned word"
     let x ← expr c a
     let y ← expr c b
     binary c op.text x y
-  | .index (.name v) _ index =>
+  | .propagate _ (.index (.name v) _ index) | .index (.name v) _ index =>
     let i ← expr c index
     return .value (← push (.load (← name v.text) i)) 0
   | .propagate _ (.call token args) | .call token args =>
     let mut values := []
     for arg in args do
       values := (← expr c arg) :: values
-    if fullWord c.types (.named token.text) then
+    if unsigned c.types (.named token.text) then
       let [v] := values | throw "conversion expects one expression"
+      rangeCheck c.types (.named token.text) v
       return v
     applyCall c token.text args values.reverse
   | _ => throw s!"unsupported expression at line {e.site.line}"
@@ -116,7 +144,10 @@ def meaning (c : Source) : Result Meaning := do
   let .function {body := .statements seq,..} := c.fn.decl.value
     | throw "requires a Surface expression body"
   let vars := Std.HashMap.ofList (c.fn.params.toList.zipIdx.map fun ((n,_),i) => (n,Symbol.value 0 i))
-  let (answer,state) ← (statements c seq.toList).run {vars}
+  let run : Build Symbol := do
+    for ((_,ty),i) in c.fn.params.zipIdx do rangeCheck c.types ty (.value 0 i)
+    statements c seq.toList
+  let (answer,state) ← run.run {vars}
   return ⟨state.actions.toList,answer⟩
 
 structure Certificate (c : Source) (q : CheckedProc) where
@@ -147,7 +178,8 @@ theorem Certificate.run (cert : Certificate c q)
     (actual : Machine.exec p policy fuel (Machine.frame q args) [] initial =
       .ok (.returned ok slots,final)) :
     meaning c = .ok cert.body ∧
-      Evaluation p policy cert.body.result cert.body.actions #[args] initial ok slots[c.fn.params.size]! final :=
+      Evaluation p policy cert.body.result cert.body.actions #[args] initial ok
+        (if ok then slots[c.fn.params.size]! else none) final :=
   ⟨cert.authored,cert.trace.sound rfl (Models.entry cert.vacant count fresh) (Run.of_exec actual)⟩
 
 end Vive.Compiler.Correspondence.Expression

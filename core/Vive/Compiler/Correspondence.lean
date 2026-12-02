@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Sources
 import Vive.Compiler.Correspondence.Move
+import Vive.Compiler.Correspondence.Progress
+import Vive.Compiler.Correspondence.Unpack
 import Vive.Compiler.Inspect
 
 /-! Optional translation validation for the actual inputs of a coverage query.
@@ -19,13 +21,21 @@ private def unsupported (d : Proc) (reason : String) :=
     ("firstUnsupported",object [("procedure",encode d.name),("sourceName",encode d.sourceName),
       ("location",encode d.location),("pc",.null),("instruction",.null),("reason",encode reason)])]
 
-private def expressions :=
-  proved ["Expression.Certificate.run","Arithmetic.stages_sound","Arithmetic.frameProduct_sound"]
-    ["The entry evaluates word expressions and call arguments in source order, including byte reads and writes",
-     "Checked addition, subtraction and multiplication refuse on overflow. Wrapping forms use arithmetic modulo 2^64",
-     "The first refusal stops the expression with a vacant result. Either ordinary exit has the specified result and memory"]
-    ["Resolved source expressions, declared inputs and a vacant final argument",
-     "Ordinary Reference return, with each selected callee interpreted by its checked instructions"]
+private def expressions (cert : Expression.Certificate c q) : Value :=
+  let pure := cert.body.actions.all Action.pure && q.decl.args.all (·.ty == .word)
+  let arithmetic := ["Expression.Certificate.run","Arithmetic.stages_sound","Arithmetic.frameProduct_sound",
+    "Arithmetic.divide_sound","Arithmetic.shifts","Arithmetic.shift_guard"]
+  let claims := ["The entry evaluates word expressions and call arguments in source order, including byte reads and writes",
+    "Checked addition, subtraction and multiplication refuse on overflow. Wrapping forms use arithmetic modulo 2^64",
+    "Ordinary shifts check their counts and left-shift overflow. Wrapping counts are reduced modulo 64",
+    "Division by zero refuses. The first refusal stops evaluation. Success returns the specified word and both ordinary exits preserve the specified memory"]
+  if pure then
+    proved (arithmetic ++ ["Expression.Certificate.progress"])
+      (claims ++ ["For every input the entry terminates with sufficient fuel and leaves memory unchanged"])
+      ["Resolved word expressions, live word inputs and a vacant final argument"]
+  else
+    proved arithmetic claims ["Resolved source expressions, declared inputs and a vacant final argument",
+      "Ordinary Reference return, with each selected callee interpreted by its checked instructions"]
 
 private def control :=
   proved ["Frame.Certificate.run","Link.advance_related"]
@@ -54,12 +64,18 @@ private def sourceClaims (source : Result Authored) (input graph : Checked)
   | .ok (.value c) =>
     match Expression.certify (c.concrete named) q with
     | .error e => return bad e
-    | .ok _ => return (expressions,ownership q graph false)
+    | .ok cert => return (expressions cert,ownership q graph false)
   | .ok (.framed s) =>
     if let .error e := Frame.contract s q then return bad e
-    let owned := ownership q graph true
+    let owned := if (Frame.unpack? s q).isSome then
+      proved ["Frame.Unpack.run"]
+        ["Unpacking transfers the exact field, vacates its container and preserves their declared loan parent",
+         "The procedure succeeds with the authored occupancy and unchanged memory"]
+        ["Declared input arity and occupancy, the source product holds one value borrowed from its parent",
+         "At least two Reference steps"]
+      else ownership q graph true
     if let .ok c := s.expression input then
-      if (Expression.certify (c.concrete named) q).isOk then return (expressions,owned)
+      if let .ok cert := Expression.certify (c.concrete named) q then return (expressions cert,owned)
     match Frame.certify s input graph named q with
     | .ok _ => return (control,owned)
     | .error e => return (fail e,owned)

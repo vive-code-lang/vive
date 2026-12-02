@@ -9,6 +9,7 @@ namespace Vive.Compiler.Correspondence
 open Core Reference
 
 inductive Action where
+  | divide (a b : Symbol)
   | binary (op : IR.Bin) (a b : Symbol)
   | test (cmp : IR.Cmp) (a b : Symbol)
   | load (view index : Symbol)
@@ -26,6 +27,8 @@ def write (m : Memory) (view : ByteView) (index value : UInt64) : Bool × Memory
     Callees run on the memory left by the preceding expression. -/
 inductive Performed (p : Checked) (policy : RunPolicy) (env : Env) (m : Memory) :
     Action → Bool → Slots → Memory → Prop
+  | divide (x : Symbol.get env a = some (some (.word u))) (y : Symbol.get env b = some (some (.word v))) :
+      Performed p policy env m (.divide a b) (v != 0) #[some (.word (u/v)),some (.word (u%v))] m
   | binary (x : Symbol.get env a = some (some (.word u))) (y : Symbol.get env b = some (some (.word v))) :
       Performed p policy env m (.binary op a b) true #[some (.word (op.eval u v))] m
   | test (x : Symbol.get env a = some (some (.word u))) (y : Symbol.get env b = some (some (.word v))) :
@@ -71,13 +74,20 @@ inductive Derivation (code : Array Instr) (result : Nat) : Nat → Nat → Shape
   | clear (atPC : code[pc]? = some (.step (.clear dst) yes no))
       (tail : Derivation code result yes t (s.set! dst .vacant) body) :
       Derivation code result pc t s body
-  | set (atPC : code[pc]? = some (.step (.set dst a) yes no))
+  | set (atPC : code[pc]? = some (.step (.set dst a) yes no)) (reads : s.read a ≠ .vacant)
       (tail : Derivation code result yes t (s.set! dst (Shape.read s a)) body) :
       Derivation code result pc t s body
+  | divide (atPC : code[pc]? = some (.step (.divmod q r a b) yes no))
+      (reads : s.read a ≠ .vacant ∧ s.read b ≠ .vacant)
+      (failed : Stops code result no s)
+      (tail : Derivation code result yes (t+1) ((s.set! q (.value t 0)).set! r (.value t 1)) body) :
+      Derivation code result pc t s (body.prepend (.divide (s.read a) (s.read b)))
   | binary (atPC : code[pc]? = some (.step (.bin op dst a b) yes no))
+      (reads : s.read a ≠ .vacant ∧ s.read b ≠ .vacant)
       (tail : Derivation code result yes (t+1) (s.set! dst (.value t 0)) body) :
       Derivation code result pc t s (body.prepend (.binary op (s.read a) (s.read b)))
   | test (atPC : code[pc]? = some (.step (.cmp op a b) yes no))
+      (reads : s.read a ≠ .vacant ∧ s.read b ≠ .vacant)
       (failed : Stops code result no s) (tail : Derivation code result yes (t+1) s body) :
       Derivation code result pc t s (body.prepend (.test op (s.read a) (s.read b)))
   | load (atPC : code[pc]? = some (.step (.byteLoad dst i a .u8) yes no))
@@ -88,7 +98,7 @@ inductive Derivation (code : Array Instr) (result : Nat) : Nat → Nat → Shape
       (failed : Stops code result no s) (tail : Derivation code result yes (t+1) s body) :
       Derivation code result pc t s (body.prepend (.store s[i]! (s.read a) (s.read b)))
   | call (atPC : code[pc]? = some (.step (.call name [] args []) yes no))
-      (failed : Stops code result no (s.restore args t))
+      (failed : code[no]? = some (.ret false))
       (tail : Derivation code result yes (t+1) (s.restore args t) body) :
       Derivation code result pc t s (body.prepend (.call name (args.map fun i => s[i]!)))
 
@@ -96,6 +106,10 @@ private def refusal (code : Array Instr) (result pc : Nat) (s : Shape) :
     Result (PLift (Stops code result pc s)) :=
   if failed : Stops code result pc s then .ok ⟨failed⟩
   else .error s!"PC {pc}: refusal must return with the result vacant"
+
+private def reads (s : Shape) (a b : Arg) : Result (PLift (s.read a ≠ .vacant ∧ s.read b ≠ .vacant)) :=
+  if h : s.read a ≠ .vacant ∧ s.read b ≠ .vacant then .ok ⟨h⟩
+  else .error "operand has no source value"
 
 def derive (code : Array Instr) (result : Nat) :
     (fuel pc t : Nat) → (s : Shape) → Result {body // Derivation code result pc t s body}
@@ -110,15 +124,23 @@ def derive (code : Array Instr) (result : Nat) :
       let b ← derive code result k yes t (s.set! dst .vacant)
       return ⟨_,.clear h b.property⟩
     | some (.step (.set dst a) yes _) =>
+      let available ← reads s a a
       let b ← derive code result k yes t (s.set! dst (s.read a))
-      return ⟨_,.set h b.property⟩
-    | some (.step (.bin _ dst _ _) yes _) =>
+      return ⟨_,.set h available.down.1 b.property⟩
+    | some (.step (.divmod q r x y) yes no) =>
+      let available ← reads s x y
+      let stop ← refusal code result no s
+      let b ← derive code result k yes (t+1) ((s.set! q (.value t 0)).set! r (.value t 1))
+      return ⟨_,.divide h available.down stop.down b.property⟩
+    | some (.step (.bin _ dst x y) yes _) =>
+      let available ← reads s x y
       let b ← derive code result k yes (t+1) (s.set! dst (.value t 0))
-      return ⟨_,.binary h b.property⟩
-    | some (.step (.cmp ..) yes no) =>
+      return ⟨_,.binary h available.down b.property⟩
+    | some (.step (.cmp _ x y) yes no) =>
+      let available ← reads s x y
       let stop ← refusal code result no s
       let b ← derive code result k yes (t+1) s
-      return ⟨_,.test h stop.down b.property⟩
+      return ⟨_,.test h available.down stop.down b.property⟩
     | some (.step (.byteLoad dst _ _ .u8) yes no) =>
       let stop ← refusal code result no s
       let b ← derive code result k yes (t+1) (s.set! dst (.value t 0))
@@ -129,9 +151,10 @@ def derive (code : Array Instr) (result : Nat) :
       return ⟨_,.store h stop.down b.property⟩
     | some (.step (.call _ [] args []) yes no) =>
       let next := s.restore args t
-      let stop ← refusal code result no next
-      let b ← derive code result k yes (t+1) next
-      return ⟨_,.call h stop.down b.property⟩
+      if stop : code[no]? = some (.ret false) then
+        let b ← derive code result k yes (t+1) next
+        return ⟨_,.call h stop b.property⟩
+      else throw s!"PC {no}: call refusal must return"
     | _ => throw s!"PC {pc}: instruction outside the straight-line expression fragment"
 
 end Vive.Compiler.Correspondence

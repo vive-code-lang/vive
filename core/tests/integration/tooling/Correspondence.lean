@@ -13,18 +13,30 @@ private def proved (rows : List (String × JsonOutput.Value)) (key : String) : I
   let some (.string "proved") := row.lookup "status"
     | throw <| IO.userError (JsonOutput.Value.object row).compress
 
-private def allClaims (p : Checked) (query : Checked → Selection.Names → String → List (String × JsonOutput.Value)) : IO Unit := do
-  for q in p.procs do
-    let entry := q.decl.name
-    let (g,named) ← IO.ofExcept (p.prepareRoots entry)
+private def allClaims (p : Checked) (query : Checked → Selection.Names → String → List (String × JsonOutput.Value))
+    (entries : List String := p.procs.map (·.decl.name)) : IO Unit := do
+  let prepare := p.prepareRoots
+  for entry in entries do
+    let (g,named) ← IO.ofExcept (prepare entry)
     let claims := query g named entry
     for key in ["sourceEvaluation","sourceOwnership","selectedLink"] do proved claims key
+
+private def packaged (files : Source.Files) (name : String) : IO Unit := do
+  let dir ← IO.currentDir
+  let module : Surface.Package.ModuleSpec := {name := name,surface := some ["source.vive"]}
+  let request := {identity := "values@1",directory := dir.toString,sources := [],logicalModules := some [module] : Compiler.Package.SourceRequest}
+  let a ← Compiler.Package.admitSources request [] [] (some (Std.HashMap.ofList files.texts))
+  let units := [a.product.image]
+  let linked ← IO.ofExcept (Compiler.Package.link units)
+  allClaims linked (reportPackage units [a] linked)
 
 private def expressions := "module example;
 pub domain Word = 0..18446744073709551615;
 pub add(a:Word,b:Word)->Word { return a+b; }
 pub sub(a:Word,b:Word)->Word { return a-b; }
 pub mul(a:Word,b:Word)->Word { return a*b; }
+pub remainder(a:Word,b:Word)->Word { return a%b; }
+pub shift(a:Word,b:Word)->Word { return a << b; }
 pub paint(edit lane:Bytes,value:Word)->Word { lane[0]=value; return value; }
 pub effect(edit lane:Bytes,x:Word)->Word { return paint(lane,x) +% Word(lane[0]); }
 "
@@ -32,19 +44,13 @@ pub effect(edit lane:Bytes,x:Word)->Word { return paint(lane,x) +% Word(lane[0])
 private def testValues : IO Unit := do
   let (files,p) ← unit expressions
   allClaims p (report files p)
-  for (entry,original,edit) in [("add","a+b","a+%b"),
+  for (entry,original,edit) in [("add","a+b","a+%b"),("remainder","a%b","a/b"),
       ("effect","paint(lane,x) +% Word(lane[0])","Word(lane[0]) +% paint(lane,x)")] do
     let (_,changed) ← unit (expressions.replace original edit)
     let .value source ← IO.ofExcept (fileSources files p entry) | throw (IO.userError entry)
     if (Expression.certify source (← IO.ofExcept (changed.procedure entry))).isOk then
       throw (IO.userError s!"certified {edit} against {original}")
-  let dir ← IO.currentDir
-  let module : Surface.Package.ModuleSpec := {name := "example",surface := some ["source.vive"]}
-  let request := {identity := "values@1",directory := dir.toString,sources := [],logicalModules := some [module] : Compiler.Package.SourceRequest}
-  let a ← Compiler.Package.admitSources request [] [] (some (Std.HashMap.ofList files.texts))
-  let units := [a.product.image]
-  let linked ← IO.ofExcept (Compiler.Package.link units)
-  allClaims linked (reportPackage units [a] linked)
+  packaged files "example"
 
 private def frames := "module example;
 pub record Pair { a:word; b:word; }
@@ -72,6 +78,68 @@ private def testFrames : IO Unit := do
   let (_,otherRoot) ← unit ((frames.replace "@x" "@y").replace "&x.a" "&y.a")
   if (Frame.contract s (← IO.ofExcept (otherRoot.procedure "loan"))).isOk then
     throw (IO.userError "accepted a different loan parent")
+
+private def wire := "module wire;
+fn checksum(src:bytes) -> sum:word { return src[0]?; }
+fn reply(edit dst:mutbytes, status:word) {
+  dst.u16le[0] = status;
+  dst.u16le[2] = 0;
+  dst.u64le[4] = 0;
+}
+pub fn respond(src:bytes, size:word, edit dst:mutbytes) {
+  expected = src.u32le[size]?;
+  if try checksum(src[0,size],crc) {
+    guard expected == crc;
+    invoke reply(dst,crc)?;
+  } else {
+    fail;
+  }
+}
+"
+
+private def testCalls : IO Unit := do
+  for path in ["tests/integration/tooling/entry.vive","tests/integration/typed_modules/mixed.vive"] do
+    let files ← Source.load path
+    let p ← IO.ofExcept (Compiler.fromFiles files)
+    allClaims p (report files p)
+  let (files,p) ← unit wire
+  packaged files "wire"
+  let .framed s ← IO.ofExcept (fileSources files p "respond") | throw (IO.userError "missing respond")
+  for (original,edit) in [("src[0,size]","src[1,size]"),("expected == crc","expected != crc")] do
+    let (_,changed) ← unit (wire.replace original edit)
+    if (Frame.certify s p changed [] (← IO.ofExcept (changed.procedure "respond"))).isOk then
+      throw (IO.userError s!"certified {edit} against {original}")
+
+/-- Read the real KV packet format and its independently admitted standard
+    library. The request decoder transfers a nested variant, and seal writes
+    a header before borrowing the edited bytes to compute a checksum. -/
+private def testJournal : IO Unit := do
+  let std : Compiler.Package.SourceRequest := {
+    identity := "std@1",directory := "std",sources := ["crc32.vive","byte_buffer.vive","utf8.vive"]}
+  let dep ← Compiler.Package.admitSources std [] []
+  let wire : Compiler.Package.SourceRequest := {
+    identity := "wire@1",directory := "../examples/durable-kv/wire",sources := []
+    logicalModules := some [{name := "wire",surface := some ["wire.vive"]}]}
+  let package ← Compiler.Package.admitSources wire [dep.product.image] [] (some {})
+  let units := [package.product.image,dep.product.image]
+  let p ← IO.ofExcept (Compiler.Package.link units)
+  let entries := package.product.image.members.map (·.signature.name)
+  allClaims p (reportPackage units [package] p) entries
+  IO.println s!"Verified all three claims on {entries.length} KV wire definitions"
+
+private def testModes : IO Unit := do
+  let body := "(a:word,b:word) -> result:word = a + b"
+  let (files,before) ← unit ("arithmetic wrapping\nfn plus " ++ body)
+  allClaims before (report files before)
+  let target := (← IO.currentDir) / "moved.vive"
+  for pinned in [true,false] do
+    let mode := if pinned then "[wrapping]" else ""
+    let contents := "arithmetic checked\nfn plus " ++ mode ++ body
+    let files ← Source.load target [(target.toString,contents)]
+    let after ← IO.ofExcept (Compiler.fromFiles files)
+    allClaims after (report files after)
+    if (Move.certify before after id "plus").isOk != pinned then
+      throw (IO.userError "moving the helper must preserve its resolved word arithmetic")
 
 private def providers := "
 record Policy
@@ -125,5 +193,8 @@ private def testTargets : Result Unit := do
 def main : IO Unit := do
   testValues
   testFrames
+  testCalls
+  testModes
+  testJournal
   IO.ofExcept testTargets
   IO.println "Source arithmetic, effect order, frame ownership, package selection and relocation passed"

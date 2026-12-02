@@ -80,9 +80,25 @@ private def moduleSources (files : Source.Files) (p : Checked) (file : String)
     lexical p file scope.symbol physical
   return valueSources f.checked symbol
 
+private def mixedSources (files : Source.Files) (p : Checked) (file : String) : Result ValueSources := do
+  let (_,_,front) ← match files.surfaceCaptures[file]? with
+    | some c => Source.frameGraph (← Surface.ModuleGraph.restore c (files.lexicalTexts.insertMany files.texts))
+    | none =>
+      let some text := files.texts.lookup file | missing
+      Source.frameWithValues file text (some file)
+  let some front := front | missing
+  let scope := files.names.getD file {}
+  let symbol := fun n => do
+    let origin ← front.linked.origins[n]?
+    let key := if origin.moduleName == front.graph.root then n
+      else Source.FileNames.modulePrefix origin.moduleName ++ origin.name
+    lexical p file scope.symbol key
+  return valueSources front.checked symbol
+
 /-- Restore captured lexical source once per queried module. -/
 def fileSources (files : Source.Files) (p : Checked) : Sources :=
   let values := files.surfaceModules.map fun file unit => Thunk.mk fun _ => moduleSources files p file unit
+  let mixed := files.frames.map fun file _ => Thunk.mk fun _ => mixedSources files p file
   fun n => do
     let proc ← p.procedure n
     let origin := proc.decl.origin
@@ -91,7 +107,11 @@ def fileSources (files : Source.Files) (p : Checked) : Sources :=
     if let some module := values[origin]? then
       let some c := (← module.get)[n]? | missing
       return .value c
-    if let some unit := files.frames[origin]? then return ← frameSource unit n scope.types resolve
+    if let some unit := files.frames[origin]? then
+      if let .ok source := frameSource unit n scope.types resolve then return source
+      let some module := mixed[origin]? | missing
+      let some c := (← module.get)[n]? | missing
+      return .value c
     if let some prepared := files.preparedFrames[origin]? then
       let some src := files.texts.lookup origin | missing
       return ← direct origin src prepared n scope resolve

@@ -162,13 +162,17 @@ private structure Edges where
   no : Option Facts := none
 
 private def primitive (a : Facts) : Op → Option Edges
-  | .alloc dst _ | .store dst .. => some ⟨a.set! dst .live,some a⟩
+  | .divmod q r .. => some ⟨(a.set! q .live).set! r .live,some a⟩
+  | .inject dst _ fields => some { yes := (clear a fields).set! dst .live }
+  | .openWindow w => some ⟨a.set! w.dst .bytes,some a⟩
+  | .put buf elem => some ⟨(a.set! elem .vacant).set! buf .live,some a⟩
+  | .init dst _ | .alloc dst _ | .store dst .. => some ⟨a.set! dst .live,some a⟩
   | .scalar dst op => some ⟨a.set! dst .live, if op matches .project .. | .copy _ | .wordOfOctet _ then none else some a⟩
   | .move src dst => some { yes := (a.set! src .vacant).set! dst a[src]! }
   | .drop i | .clear i => some { yes := a.set! i .vacant }
   | .cmp .. | .joinStart | .byteStore .. => some ⟨a,some a⟩
   | .load dst .. | .byteLoad dst .. => some ⟨a.set! dst .live,some a⟩
-  | .set dst _ | .bin _ dst .. | .select _ dst .. | .len dst _ | .capacity dst _ | .slen dst _ | .scap dst _ =>
+  | .countZeros _ dst _ | .set dst _ | .bin _ dst .. | .select _ dst .. | .len dst _ | .capacity dst _ | .slen dst _ | .scap dst _ =>
     some { yes := a.set! dst .live }
   | .pack dst fields => some { yes := (clear a fields).set! dst (.record fields.length) }
   | .unpack src fields =>
@@ -241,6 +245,41 @@ private theorem primitive_sound (seen : Matches args a s)
     obtain ⟨_,_,done⟩ := Result.bind_ok read
     cases done
     exact seen.put _ rfl
+  case inject dst _ fields =>
+    obtain ⟨_,_,done⟩ := Result.bind_ok ran
+    cases done
+    exact (seen.clear fields).put dst rfl
+  case openWindow w =>
+    obtain ⟨dst,_,_,_,_⟩ := w
+    obtain ⟨_,_,next⟩ := Result.bind_ok ran
+    obtain ⟨_,_,more⟩ := Result.bind_ok next
+    obtain ⟨_,_,done⟩ := Result.bind_ok more
+    split at done <;> cases done
+    · exact seen.put dst ⟨_,rfl⟩
+    · exact ⟨_,rfl,seen⟩
+  case init dst _ =>
+    obtain ⟨_,_,done⟩ := Result.bind_ok ran
+    dsimp only at done
+    split at done <;> cases done
+    · exact ⟨_,rfl,seen⟩
+    · exact seen.put dst rfl
+  case put buf elem =>
+    obtain ⟨⟨cap,items⟩,_,step⟩ := Result.bind_ok ran
+    dsimp only at step
+    split at step
+    · cases step
+      exact ⟨_,rfl,seen⟩
+    · obtain ⟨_,_,next⟩ := Result.bind_ok step
+      obtain ⟨_,_,done⟩ := Result.bind_ok next
+      cases done
+      exact (seen.put elem (f := .vacant) rfl).put buf rfl
+  case divmod q r _ _ =>
+    obtain ⟨n,_,next⟩ := Result.bind_ok ran
+    obtain ⟨d,_,done⟩ := Result.bind_ok next
+    dsimp only at done
+    split at done <;> cases done
+    · exact ⟨_,rfl,seen⟩
+    · exact (seen.put q (f := .live) (v := some (.word (n/d))) rfl).put r rfl
   case store dst _ _ =>
     obtain ⟨v,_,body⟩ := Result.bind_ok ran
     cases v <;> try cases body

@@ -168,5 +168,46 @@ theorem frameProduct_sound (l : Holds e a x) (r : Holds e b y)
   refine ⟨_,_,?_,exact_result (k := .mul) (by assumption),next⟩
   simpa [frameProduct,last] using fresh last (op .mul |>.eval x y)
 
+/-- The quotient and remainder are produced together. Division by zero
+    ends evaluation before either value can be observed. -/
+theorem divide_sound (l : Holds e a u) (r : Holds e b v)
+    (h : Evaluation p policy answer (.divide a b :: rest) e m ok out final) :
+    if v = 0 then ok = false ∧ out = none ∧ final = m
+    else ∃ e' q r, Holds e' (.value e.size 0) q ∧ Holds e' (.value e.size 1) r ∧
+      q.toNat = u.toNat/v.toNat ∧ r.toNat = u.toNat%v.toNat ∧
+      Evaluation p policy answer rest e' m ok out final := by
+  have atDiv {pass row post} (s : Performed p policy e m (.divide a b) pass row post) :
+      pass = (v != 0) ∧ row = #[some (.word (u/v)),some (.word (u%v))] ∧ post = m := by
+    cases s; simp_all [Holds]
+  cases h with
+  | refused head =>
+    obtain ⟨checked,_,rfl⟩ := atDiv head
+    have zero : v = 0 := by simpa using checked.symm
+    simp [zero]
+  | next head next =>
+    obtain ⟨checked,rfl,rfl⟩ := atDiv head
+    have nonzero : v ≠ 0 := by simpa using checked.symm
+    rw [if_neg nonzero]
+    refine ⟨_,u/v,u%v,?_,?_,?_,?_,next⟩
+    all_goals simp [Holds,Symbol.get]
+
+theorem shifts (a b : UInt64) :
+    (IR.Bin.shr.eval a b).toNat = a.toNat / 2^(b.toNat % 64) ∧
+    (IR.Bin.shl.eval a b).toNat = (a.toNat * 2^(b.toNat % 64)) % 2^64 := by
+  simp only [IR.Bin.eval,UInt64.toNat_shiftLeft,UInt64.toNat_shiftRight,UInt64.toNat_mod,
+    UInt64.reduceToNat,Nat.mod_mod,Nat.shiftLeft_eq,Nat.shiftRight_eq_div_pow,and_self]
+
+theorem shift_guard (a b : UInt64) :
+    (IR.Cmp.le.eval b 63 && IR.Cmp.le.eval a (IR.Bin.shr.eval (UInt64.ofNat (2^64-1)) b)) = true ↔
+      b.toNat < 64 ∧ a.toNat * 2^b.toNat < 2^64 := by
+  simp only [Bool.and_eq_true,IR.Cmp.eval,decide_eq_true_eq,UInt64.le_iff_toNat_le,(shifts _ b).1]
+  have top : (UInt64.ofNat (2^64 - 1)).toNat = 2^64 - 1 := by decide
+  rw [top]
+  simp only [UInt64.reduceToNat]
+  by_cases shift : b.toNat < 64
+  · rw [Nat.mod_eq_of_lt shift, Nat.le_div_iff_mul_le (Nat.two_pow_pos _)]
+    omega
+  · omega
+
 end Arithmetic
 end Vive.Compiler.Correspondence
