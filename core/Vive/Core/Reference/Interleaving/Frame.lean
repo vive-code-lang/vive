@@ -1,38 +1,23 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Memory
+import Vive.Core.Reference.Interleaving.Values
 import Vive.Core.Reference.FrameOccupancy.Composition
 
 namespace Vive.Core.Reference.Interleaving
-
-inductive Scalar where
-  | word | octet
-  deriving DecidableEq, Repr, Hashable, Inhabited
-
-def Scalar.accepts : Scalar → Value → Prop
-  | .word, .word _ | .octet, .octet _ => True
-  | _, _ => False
-
-/-- Shape of an immutable target along a selected path, outermost field first. -/
-def Scalar.shaped (k : Scalar) : List Nat → Value → Prop
-  | [], v => k.accepts v
-  | j :: rest, .record xs => ∃ x, xs[j]? = some x ∧ k.shaped rest x
-  | _ :: _, _ => False
-
-abbrev Fields := List (List Nat × Scalar)
-
-def Fields.accepts (fields : Fields) (x : Value) : Prop :=
-  ∀ path k, fields.lookup path = some k → k.shaped path.reverse x
 
 /-- A live nonscalar input carries its formal index across moves and
     product opening. A derived loan records the input it borrows. -/
 inductive Cell where
   | empty
   | scalar (kind : Scalar)
+  | product (fields : List Scalar)
+  | localRef (fields : Fields)
   | reference (i : Nat) (fields : Fields)
   | slice (i : Nat) (fields : Fields)
   | derived (i : Nat) (fields : Fields)
   | words (i : Nat)
   | bytes (i : Nat) (write : Bool)
+  | alias (i : Nat)
   | owned (i : Nat)
   | boxed (i : Nat)
   | payload (i : Nat)
@@ -45,7 +30,24 @@ def Cell.token : Cell → Option Nat
 def Cell.present (c : Cell) := c != .empty
 
 def Cell.fields? : Cell → Option Fields
-  | .reference _ fields | .derived _ fields => some fields
+  | .reference _ fields | .derived _ fields | .localRef fields => some fields
+  | _ => none
+
+def Cell.view? : Cell → Option Nat
+  | .bytes i _ | .alias i => some i
+  | _ => none
+
+def Cell.shared? : Cell → Option Nat
+  | .bytes i false | .alias i => some i
+  | _ => none
+
+def Cell.data? : Cell → Option Entry.Data
+  | .scalar k => some (.scalar k)
+  | .product fields => some (.product fields)
+  | _ => none
+
+def Cell.scalar? : Cell → Option Scalar
+  | .scalar k => some k
   | _ => none
 
 abbrev Row := Array Cell
@@ -82,7 +84,7 @@ def kind (records : List Record) (paths : List (List Nat)) (ty : Ty) (i : Nat) :
   | _ => if FrameOccupancy.Composition.productSize records ty == some 1 then .boxed i else .owned i
 
 def inputs (p : Checked) (q : CheckedProc) : Row :=
-  let paths := if q.code.any (· matches .step (.call ..) ..) then
+  let paths := if q.code.any (· matches .step (.call ..) .. | .step .joinStart ..) then
     ((q :: p.procs).flatMap projected).eraseDups else projected q
   q.decl.args.zipIdx.toArray.map fun (s,i) => if s.live then kind p.records paths s.ty i else .empty
 
@@ -96,18 +98,34 @@ theorem inputs_borrowed (i : Fin q.decl.args.length) (borrowed : q.decl.args[i].
     cases ty <;> first | contradiction | rfl
   · exact .inl rfl
 
-def initial (p : Checked) (q : CheckedProc) :=
-  inputs p q ++ Array.replicate q.decl.locals.length Cell.empty
+theorem inputs_mutable {i : Nat} (grant : (inputs p q)[i]! = .bytes i true) :
+    (q.decl.slots[i]!.ty == .mutbytes) = true := by
+  have inside : i < (inputs p q).size := by
+    by_cases h : i < (inputs p q).size
+    · exact h
+    · rw [getElem!_neg (inputs p q) i h] at grant; contradiction
+  have arg : i < q.decl.args.length := by simpa [inputs] using inside
+  rw [getElem!_pos (inputs p q) i inside] at grant
+  simp only [inputs,Array.getElem_map,List.getElem_toArray,List.getElem_zipIdx,Nat.zero_add] at grant
+  rw [getElem!_pos q.decl.slots i (by simp [Proc.slots];omega)]
+  simp only [Proc.slots,List.getElem_append_left arg]
+  split at grant <;> try contradiction
+  have fromKind {paths : List (List Nat)} {ty : Ty} (w : kind p.records paths ty i = .bytes i true) :
+      (ty == .mutbytes) = true := by
+    cases ty <;> simp [kind,Scalar.ofType] at w ⊢ <;> split at w <;> cases w
+  exact fromKind grant
 
 def Cell.holds (args : Slots) (value : Option Value) : Cell → Prop
   | .empty => value = none
   | .scalar k => ∃ x, value = some x ∧ k.accepts x
+  | .product ks => ∃ xs, value = some (.record xs) ∧ Entry.Values ks xs
+  | .localRef fields => ∃ x, value = some (.reference x) ∧ fields.accepts x
   | .reference i fields => ∃ x, args[i]! = some (.reference x) ∧ value = args[i]! ∧ fields.accepts x
   | .slice i fields => ∃ xs lo hi, args[i]! = some (.slice xs lo hi) ∧ value = args[i]! ∧
       ∀ (index : Nat) v, (xs.toSubarray lo hi)[index]? = some v → fields.accepts v
   | .derived i fields => ∃ xs lo hi, ∃ (index : Nat) (x : Value), args[i]! = some (.slice xs lo hi) ∧ value = some (.reference x) ∧
       (xs.toSubarray lo hi)[index]? = some x ∧ fields.accepts x
-  | .bytes i _ => ∃ v, args[i]! = some (.byteView v) ∧ value = args[i]!
+  | .bytes i _ | .alias i => ∃ v, args[i]! = some (.byteView v) ∧ value = args[i]!
   | .words i => value = args[i]! ∧ ((∃ xs, value = some (.span xs)) ∨ (∃ id xs, value = some (.owner id xs)))
   | .owned i => value = args[i]! ∧ value.isSome = true
   | .boxed i => ∃ x, args[i]! = some (.record [x]) ∧ value = args[i]!
@@ -117,10 +135,12 @@ theorem Cell.occupation {cell : Cell} (h : cell.holds args v) : v.isSome = cell.
   cases cell <;> simp only [holds] at h <;> simp [present]
   case empty => simp [h]
   case scalar => obtain ⟨_,rfl,_⟩ := h; rfl
+  case product => obtain ⟨_,rfl,_⟩ := h; rfl
+  case localRef => obtain ⟨_,rfl,_⟩ := h; rfl
   case reference => obtain ⟨_,hv,rfl,_⟩ := h; simp [hv]
   case slice => obtain ⟨_,_,_,hv,rfl,_⟩ := h; simp [hv]
   case derived => obtain ⟨_,_,_,_,_,_,rfl,_⟩ := h; rfl
-  case bytes => obtain ⟨_,hv,rfl⟩ := h; simp [hv]
+  case bytes | alias => obtain ⟨_,hv,rfl⟩ := h; simp [hv]
   case words => rcases h.2 with ⟨_,rfl⟩|⟨_,_,rfl⟩ <;> rfl
   case owned => exact h.2
   case boxed => obtain ⟨_,hv,rfl⟩ := h; simp [hv]
@@ -168,19 +188,54 @@ theorem Realizes.put (h : Realizes args a s) (i : Nat) (value : cell.holds args 
   split <;> try exact old
   split <;> first | exact value | rfl
 
-def withLocals (q : CheckedProc) (row : Row) := row ++ Array.replicate q.decl.locals.length Cell.empty
+/-- Compiler-generated shared byte copies point at their original input.
+    Creating a copy never duplicates the input's linear token. -/
+private def initializedCell (a : Row) (slot : Slot) :=
+  match slot.byteSource with
+  | some (.input i) => a[i]!.shared?.elim Cell.empty Cell.alias
+  | _ => Cell.empty
 
-theorem Realizes.enter (prepared : Realizes args row values)
-    (vacant : q.decl.locals.all (·.byteSource.isNone) = true) :
-    Realizes args (withLocals q row) (entrySlots q values) := by
-  rw [entry_vacant_locals ⟨rfl, vacant⟩]
-  unfold withLocals
-  refine ⟨by simp [prepared.size], fun i => ?_⟩
-  simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Array.getElem?_append,prepared.size]
+def knownLocals (q : CheckedProc) (row : Row) := q.decl.locals.all fun slot =>
+  match slot.byteSource with
+  | some (.input i) => row[i]!.shared?.isSome
+  | none => true
+  | some (.literal _) => false
+
+def withLocals (q : CheckedProc) (row : Row) := row ++ q.decl.locals.toArray.map (initializedCell row)
+
+theorem Realizes.enter (h : Realizes args a s) (valid : knownLocals q a) :
+    Realizes args (withLocals q a) (entrySlots q s) := by
+  unfold withLocals entrySlots
+  refine ⟨by simp [h.size], fun i => ?_⟩
+  simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Array.getElem?_append,h.size]
   split
-  · simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] using prepared.slot i
-  · simp only [Array.getElem?_replicate]
-    split <;> rfl
+  · simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] using h.slot i
+  simp only [Array.getElem?_map,List.getElem?_toArray]
+  cases found : q.decl.locals[i-s.size]? with
+  | none => rfl
+  | some value =>
+    change (initializedCell a value).holds args ((value.byteSource.bind (initialView s)).map Value.byteView)
+    have legal := List.all_eq_true.mp valid value (List.mem_of_getElem? found)
+    unfold initializedCell
+    cases chosen : value.byteSource with
+    | none => rfl
+    | some source =>
+      cases source with
+      | literal _ => simp_all
+      | input j =>
+        have shape := h.slot j
+        cases ty : a[j]! <;> simp [chosen,ty,Cell.shared?] at legal ⊢
+        case bytes k write =>
+          cases write <;> try contradiction
+          rw [ty] at shape
+          obtain ⟨v,hv,original⟩ := shape
+          simp only [Cell.shared?,initialView,← CallInventory.value_eq_join,original,hv,Option.map_some]
+          exact ⟨v,hv,hv.symm⟩
+        case alias =>
+          rw [ty] at shape
+          obtain ⟨v,hv,original⟩ := shape
+          simp only [initialView,← CallInventory.value_eq_join,original,hv,Option.map_some]
+          exact ⟨v,hv,hv.symm⟩
 
 theorem Realizes.append (h : Realizes args a s) (k : Realizes args b t) :
     Realizes args (a ++ b) (s ++ t) := by

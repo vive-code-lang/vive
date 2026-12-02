@@ -20,7 +20,7 @@ inductive Route (p : Checked) : Bool → CheckedProc → Nat → Shapes → Prop
       (known : initialized callee (rebase a callee.decl xs))
       (next : Route p false callee 0 (locals callee (rebase a callee.decl xs))) : Route p root q pc a
 
-private theorem Setup.runs {a : Activation} (rule : Setup row op next refuses)
+theorem Setup.runs {a : Activation} (rule : Setup row op next refuses)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n))
     (run : runOp policy a.frame.slots w.memory op = .ok ⟨ok,s,w.memory⟩) :
     Scheduler.active p cfg policy a w =
@@ -141,7 +141,7 @@ def certify (p : Checked) (name : String) : Except Failure (Certificate p name) 
         throw (error "unsupported byte local before dispatch")
     throw (error "caller starts with protocol grants")
 
-private theorem ungranted (g : IR.Grants) (free : g.used = false) :
+theorem ungranted (g : IR.Grants) (free : g.used = false) :
     (Runtime.Service.Grants.ofEntry g.model).initial 17 = noGrants := by
   obtain ⟨⟨tx,rx⟩,pub,txn⟩ := g
   cases tx <;> cases rx <;> cases pub <;> cases txn <;> first | rfl | contradiction

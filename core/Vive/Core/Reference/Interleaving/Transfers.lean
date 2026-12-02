@@ -33,6 +33,18 @@ private theorem disjoint {c : Arm p arm} (capture : c.captures d) (right : Paral
   have writable := (capture.2 ⟨j,inside⟩).2 write
   exact allowed _ _ x y (separate _ (List.getElem_mem inside) _ (List.getElem_mem other)) writable hx hy r i touched read
 
+private theorem separateInputs {c : Arm p arm} (capture : c.captures d) (unique : arm.slots.Nodup)
+    (allowed : Exclusive d s) : Separated (inputs p c.proc) (gather s arm) := by
+  intro i j x y different grant vx vy
+  obtain ⟨l,lx⟩ := gather_origin vx
+  obtain ⟨r,ry⟩ := gather_origin vy
+  have apart := List.pairwise_iff_getElem.mp unique
+  have neq : arm.slots[i] ≠ arm.slots[j] := by
+    by_cases less : i < j
+    · exact apart i j l r less
+    · exact Ne.symm (apart j i r l (by omega))
+  exact allowed _ _ x y neq ((capture.2 ⟨i,l⟩).2 grant) lx ry
+
 /-- Sibling separation follows from the caller's permissions and the
     checked capture map. There is no per-schedule hypothesis. -/
 theorem Inputs.ofCaller {c : Certificate p q pc} (backed : Backed s m) (allowed : Exclusive q.decl s)
@@ -43,8 +55,9 @@ theorem Inputs.ofCaller {c : Certificate p q pc} (backed : Backed s m) (allowed 
     intro i v h
     obtain ⟨_,hv⟩ := gather_origin h
     exact backed _ _ hv
-  have apart := (List.pairwise_append.mp c.site.separate).2.2
-  exact ⟨left,right,fit _,fit _,disjoint c.actuals.1 _ apart allowed,
+  obtain ⟨l,r,apart⟩ := List.pairwise_append.mp c.site.separate
+  exact ⟨left,right,fit _,fit _,separateInputs c.actuals.1 l allowed,separateInputs c.actuals.2 r allowed,
+    disjoint c.actuals.1 _ apart allowed,
     disjoint c.actuals.2 _ (fun i hi j hj => Ne.symm (apart j hj i hi)) allowed⟩
 
 /-- There is exactly one slot for each captured token. -/
@@ -234,50 +247,6 @@ theorem Status.returns {a : Scheduler.Activation} {c : Certificate p a.frame.pro
       publish c.actuals.1 size ready.left left.finished (fun i valid => (frame i valid).2.2.1),
       publish c.actuals.2 size ready.right right.finished (fun i valid => (frame i valid).2.2.2),
       fun i valid other => ((frame i valid).2.1 other).2⟩
-
-def ReturnedAt (p : Checked) (policy : RunPolicy) (q : CheckedProc) (args slots : Slots) (ok : Bool) : Prop :=
-  ∃ pc, History p policy q (entrySlots q args) pc slots ∧ q.code[pc]? = some (.ret ok)
-
-private theorem arrived {arm : Parallel.Arm} (found : Machine.findProc p arm.name = .ok child)
-    (a : ReturnedAt p policy child (gather s arm) out tag)
-    (before : History p policy q start pc s)
-    (call : q.code[pc]? = some (.step (.call arm.name types arm.slots []) yes no)) :
-    History p policy q start (if tag then yes else no) (restoreArgs (moveArgs s arm.slots) arm.slots out) := by
-  obtain ⟨pc',path,stop⟩ := a
-  exact .call before call (prepare_empty _ _) (procedure found) path stop
-
-/-- Project an arbitrary nested scheduler join to ordinary frame history.
-    No equality of the two workers' memory histories is needed. -/
-theorem completed (site : Parallel.site q pc = .ok fork) (launch : policy.admitParallel = true)
-    (past : History p policy q start pc s)
-    (lf : Machine.findProc p fork.left.name = .ok lp) (rf : Machine.findProc p fork.right.name = .ok rp)
-    (left : ReturnedAt p policy lp (gather s fork.left) xs l)
-    (right : ReturnedAt p policy rp (gather s fork.right) ys r) :
-    History p policy q start (fork.continuation l r)
-      (restoreArgs (restoreArgs (moveArgs s (fork.left.slots ++ fork.right.slots)) fork.left.slots xs) fork.right.slots ys) := by
-  obtain ⟨_,gate,⟨_,lh⟩,⟨_,yes,no⟩⟩ := ParallelReturn.site_calls _ _ _ site
-  have take := History.op past gate (m := {}) (out := ⟨policy.admitParallel,s,{}⟩) rfl
-  simp only [launch,↓reduceIte] at take
-  let after := restoreArgs (moveArgs s fork.left.slots) fork.left.slots xs
-  have unchanged : gather after fork.right = gather s fork.right := by
-    unfold gather
-    apply congrArg List.toArray
-    apply List.map_congr_left
-    intro i member
-    have same := (ParallelReturn.sibling_captures fork s xs ys).1 i member
-    simp only [CallInventory.value_eq_join, after, same]
-  rw [← unchanged] at right
-  have mid := arrived lf left take lh
-  rw [ParallelReturn.joined_slots]
-  cases l
-  · exact arrived (tag := r) rf right mid no
-  · exact arrived (tag := r) rf right mid yes
-
-theorem rejected (site : q.code[pc]? = some (.step .joinStart yes no))
-    (deny : policy.admitParallel = false) (past : History p policy q start pc s) :
-    History p policy q start no s := by
-  have take := History.op past site (m := {}) (out := ⟨policy.admitParallel,s,{}⟩) rfl
-  simpa only [deny,Bool.false_eq_true,if_false] using take
 
 /-- The shared-memory schedule projects to the actual frame history:
     history deliberately allows new memory at every primitive. This is

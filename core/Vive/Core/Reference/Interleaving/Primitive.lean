@@ -27,12 +27,13 @@ private theorem Realizes.word (h : Realizes args a s) (valid : WordArg a operand
     rename_i n
     exact ⟨n,by simp [readArg,read slot,bind,Except.bind,pure,Except.pure]⟩
 
-private theorem Realizes.view (h : Realizes args a s) (kind : a[i]! = .bytes root edit) :
+private theorem Realizes.view (h : Realizes args a s) (kind : a[i]!.view? = some root) :
     ∃ v, args[root]! = some (.byteView v) ∧ readByteView s i = .ok v := by
   have value := h.slot i
-  rw [kind] at value
-  obtain ⟨v,initial,same⟩ := value
-  exact ⟨v,initial,by simp [readByteView,read (same.trans initial),bind,Except.bind,pure,Except.pure]⟩
+  cases eq : a[i]! <;> rw [eq] at value kind <;> cases kind
+  all_goals
+    obtain ⟨v,initial,same⟩ := value
+    exact ⟨v,initial,by simp [readByteView,read (same.trans initial),bind,Except.bind,pure,Except.pure]⟩
 
 private theorem Realizes.words (h : Realizes args a s) (kind : a[i]! = .words root) :
     ∃ xs n, readWords s i = .ok xs ∧ readLength s i = .ok n := by
@@ -42,13 +43,13 @@ private theorem Realizes.words (h : Realizes args a s) (kind : a[i]! = .words ro
   · exact ⟨xs,xs.size,by simp [readWords,readLength,read hx,bind,Except.bind,pure,Except.pure]⟩
   · exact ⟨xs.toSubarray,xs.size,by simp [readWords,readLength,read hx,bind,Except.bind,pure,Except.pure]⟩
 
-def hasLength (c : Cell) := c matches .words .. | .bytes .. | .slice ..
+def hasLength (c : Cell) := c matches .words .. | .bytes .. | .alias .. | .slice ..
 
 private theorem Realizes.length (h : Realizes args a s) (len : hasLength a[i]!) :
     ∃ n, readLength s i = .ok n := by
   cases eq : a[i]! <;> simp [eq,hasLength] at len
   case words => obtain ⟨_,_,_,ok⟩ := h.words eq; exact ⟨_,ok⟩
-  case bytes =>
+  case bytes | alias =>
     have cell := h.slot i
     rw [eq] at cell
     obtain ⟨v,hv,same⟩ := cell
@@ -69,6 +70,52 @@ private theorem Realizes.target (h : Realizes args a s) (path : a[i]!.fields? = 
   case derived =>
     obtain ⟨_,_,_,_,_,_,hv,_,ok⟩ := cell
     exact ⟨_,read hv,ok⟩
+  case localRef =>
+    obtain ⟨_,hv,ok⟩ := cell
+    exact ⟨_,read hv,ok⟩
+
+private theorem Realizes.data (h : Realizes args a s) (shape : a[i]!.data? = some d) :
+    ∃ x, liveAt s i = .ok x ∧ Entry.Data.accepts d x := by
+  have cell := h.slot i
+  cases eq : a[i]! <;> rw [eq] at cell shape <;> cases shape
+  all_goals obtain ⟨_,hv,ok⟩ := cell; exact ⟨_,read hv,ok⟩
+
+private theorem Realizes.fields {xs : List Nat} (h : Realizes args a s)
+    (valid : xs.mapM (fun i => a[i]!.scalar?) = some ks) :
+    ∃ vs, xs.mapM (liveAt s) = .ok vs ∧ Entry.Values ks vs := by
+  apply Entry.Values.collect valid
+  intro i k head
+  have data : a[i]!.data? = some (.scalar k) := by
+    cases eq : a[i]! <;> rw [eq] at head <;> cases head; rfl
+  exact h.data data
+
+def expose (a : Row) (dst : List Nat) (ks : List Scalar) :=
+  (dst.zip ks).foldl (fun row (i,k) => row.set! i (.scalar k)) a
+
+private theorem Realizes.expose (h : Realizes args a s) (values : Entry.Values ks vs) (dst : List Nat) :
+    Realizes args (expose a dst ks) ((dst.zip vs).foldl (fun slots (i,x) => slots.set! i (some x)) s) := by
+  induction values generalizing dst s a with
+  | nil => cases dst <;> exact h
+  | cons head rest ih =>
+    cases dst with
+    | nil => exact h
+    | cons i dst => exact ih (h.put i (cell := .scalar _) ⟨_,rfl,head⟩) dst
+
+def Cell.localValue (c : Cell) := c matches .derived .. | .localRef .. | .product ..
+
+private theorem Realizes.disposable (h : Realizes args a s) (disposable : a[i]!.localValue = true) :
+    ∃ x, liveAt s i = .ok x ∧ Reference.release x m = m := by
+  have cell := h.slot i
+  cases eq : a[i]! <;> simp [eq,Cell.localValue] at disposable <;> rw [eq] at cell
+  case product =>
+    obtain ⟨_,hv,typed⟩ := cell
+    exact ⟨_,read hv,typed.release⟩
+  case localRef =>
+    obtain ⟨_,hv,_⟩ := cell
+    exact ⟨_,read hv,by simp [Reference.release]⟩
+  case derived =>
+    obtain ⟨_,_,_,_,_,_,hv,_⟩ := cell
+    exact ⟨_,read hv,by simp [Reference.release]⟩
 
 /-- A rule predicts all possible successor rows. The whole-body check
     verifies token conservation and the declared return at every visited row. -/
@@ -82,8 +129,16 @@ inductive Rule (entry a : Row) : Op → Edges → Prop where
       Rule entry a (.scalar d (.project i ⟨true,path⟩)) [(true,a.set! d (.scalar k))]
   | cell (h : a[i]! = .slice j fields) (idx : WordArg a x) :
       Rule entry a (.borrowCell d i x) [(true,a.set! d (.derived j fields)),(false,a)]
-  | release (h : a[i]! = .derived j fields) : Rule entry a (.drop i) [(true,a.set! i .empty)]
+  | borrow {kind : Entry.Data} (data : a[i]!.data? = some kind) :
+      Rule entry a (.borrow d i ⟨false,[]⟩) [(true,a.set! d (.localRef kind.readable))]
+  | create (shape : xs.mapM (fun (i : Nat) => a[i]!.scalar?) = some ks) :
+      Rule entry a (.pack d xs) [(true,(vacate a xs).set! d (.product ks))]
+  | openProduct (shape : a[i]! = .product ks) (arity : dst.length = ks.length) :
+      Rule entry a (.unpack i dst) [(true,expose (a.set! i .empty) dst ks)]
+  | release (h : a[i]!.localValue) : Rule entry a (.drop i) [(true,a.set! i .empty)]
   | expire : Rule entry a (.endLoans xs) [(true,vacate a xs)]
+  | narrow (h : WordArg a x) :
+      Rule entry a (.scalar d (.octetOfWord x)) [(true,a.set! d (.scalar .octet)),(false,a)]
   | widen (h : a[i]! = .scalar .octet) :
       Rule entry a (.scalar d (.wordOfOctet i)) [(true,a.set! d (.scalar .word))]
   | move (h : a[i]!.present = true) :
@@ -96,7 +151,7 @@ inductive Rule (entry a : Row) : Op → Edges → Prop where
   | length (h : hasLength a[i]!) : Rule entry a (.len d i) [(true,a.set! d (.scalar .word))]
   | words (h : a[i]! = .words j) (idx : WordArg a x) :
       Rule entry a (.load d i x) [(true,a.set! d (.scalar .word)),(false,a)]
-  | load (h : a[i]! = .bytes j edit) (idx : WordArg a x) :
+  | load (h : a[i]!.view? = some j) (idx : WordArg a x) :
       Rule entry a (.byteLoad d i x l) [(true,a.set! d (.scalar .word)),(false,a)]
   | store (h : a[i]! = .bytes j true) (right : entry[j]! = .bytes j true)
       (idx : WordArg a x) (value : WordArg a y) :
@@ -119,21 +174,32 @@ def classify (entry a : Row) : (op : Op) → Option {e : Edges // Rule entry a o
     match h : a[i]! with
     | .slice .. => if idx : WordArg a x then some ⟨_,.cell h idx⟩ else none
     | _ => none
-  | .drop i => match h : a[i]! with | .derived .. => some ⟨_,.release h⟩ | _ => none
+  | .borrow _ i ⟨false,[]⟩ => match data : a[i]!.data? with
+    | some _ => some ⟨_,.borrow data⟩
+    | none => none
+  | .drop i => if h : a[i]!.localValue then some ⟨_,.release h⟩ else none
   | .endLoans _ => some ⟨_,.expire⟩
+  | .scalar _ (.octetOfWord x) => if h : WordArg a x then some ⟨_,.narrow h⟩ else none
   | .scalar _ (.wordOfOctet i) => if h : a[i]! = .scalar .octet then some ⟨_,.widen h⟩ else none
   | .move i _ => if h : a[i]!.present then some ⟨_,.move h⟩ else none
   | .clear _ => some ⟨_,.clear⟩
-  | .unpack i [_] => match h : a[i]! with | .boxed _ => some ⟨_,.unpack h⟩ | _ => none
-  | .pack _ [i] => match h : a[i]! with | .payload _ => some ⟨_,.pack h⟩ | _ => none
+  | .unpack i dst => match h : a[i]! with
+    | .product ks => if arity : dst.length = ks.length then some ⟨_,.openProduct h arity⟩ else none
+    | .boxed _ => match dst with | [_] => some ⟨_,.unpack h⟩ | _ => none
+    | _ => none
+  | .pack _ xs => match shape : xs.mapM (fun i => a[i]!.scalar?) with
+    | some _ => some ⟨_,.create shape⟩
+    | none => match xs with
+      | [i] => match h : a[i]! with | .payload _ => some ⟨_,.pack h⟩ | _ => none
+      | _ => none
   | .len _ i => if h : hasLength a[i]! then some ⟨_,.length h⟩ else none
   | .load _ i x =>
     match h : a[i]! with
     | .words .. => if idx : WordArg a x then some ⟨_,.words h idx⟩ else none
     | _ => none
   | .byteLoad _ i x _ =>
-    match h : a[i]! with
-    | .bytes .. => if idx : WordArg a x then some ⟨_,.load h idx⟩ else none
+    match h : a[i]!.view? with
+    | some _ => if idx : WordArg a x then some ⟨_,.load h idx⟩ else none
     | _ => none
   | .byteStore i x y _ =>
     match h : a[i]! with
@@ -163,9 +229,20 @@ private theorem descend (start : readPlace s i root = .ok v) (accept : Scalar.sh
       simp [atField,pure,Except.pure]
     simpa [PlacePath.extend,List.append_assoc] using ih next sub
 
+inductive Mutation (grants row : Row) (args : Slots) (m : Memory) : Op → Memory → Prop
+  | refl : Mutation grants row args m op m
+  | write (target : row[i]! = .bytes j true) (permission : grants[j]! = .bytes j true)
+      (view : args[j]! = some (.byteView v)) (only : Confined (covers v) m n) :
+      Mutation grants row args m (.byteStore i x y layout) n
+
+theorem Mutation.confined (change : Mutation grants row args m op n) : Confined (writes grants args) m n := by
+  cases change with
+  | refl => exact .refl
+  | write _ grant view only => exact only.weaken fun _ _ hit => ⟨_,_,grant,view,hit⟩
+
 theorem Rule.sound (rule : Rule entry a op edges) (h : Realizes args a s) (held : Backed args m) :
     ∃ out row, runOp policy s m op = .ok out ∧ (out.ok,row) ∈ edges ∧
-      Realizes args row out.slots ∧ Confined (writes entry args) m out.mem := by
+      Realizes args row out.slots ∧ Mutation entry a args m op out.mem := by
   have unchanged (b : Bool) : (b,a) ∈ [(true,a),(false,a)] := by cases b <;> simp
   cases rule with
   | @set x d hx =>
@@ -205,10 +282,30 @@ theorem Rule.sound (rule : Rule entry a op edges) (h : Realizes args a s) (held 
     | some v =>
       exact ⟨⟨true,_,m⟩,_,by simp [runOp,hn,atSlot,found,bind,Except.bind,pure,Except.pure] <;> rfl,
         List.mem_cons_self,h.put _ ⟨_,_,_,_,v,root,rfl,found,elements _ v found⟩,.refl⟩
-  | @release i j fields kind =>
-    obtain ⟨_,loc,_⟩ := h.target (i := i) (fields := fields) (by rw [kind]; rfl)
-    exact ⟨⟨true,_,m⟩,_,by simp [runOp,loc,Reference.release,bind,Except.bind,pure,Except.pure] <;> rfl,
+  | @release i kind =>
+    obtain ⟨_,loc,released⟩ := h.disposable (m := m) kind
+    exact ⟨⟨true,_,m⟩,_,by simp [runOp,loc,released,bind,Except.bind,pure,Except.pure] <;> rfl,
       List.mem_cons_self,h.put i rfl,.refl⟩
+  | borrow kind =>
+    obtain ⟨v,loc,valid⟩ := h.data kind
+    exact ⟨⟨true,_,m⟩,_,by simp [runOp,Entry.target loc,bind,Except.bind,pure,Except.pure] <;> rfl,
+      List.mem_cons_self,h.put _ ⟨v,rfl,Entry.Data.canRead valid⟩,.refl⟩
+  | create shape =>
+    obtain ⟨vs,loc,typed⟩ := h.fields shape
+    exact ⟨⟨true,_,m⟩,_,by simp [runOp,loc,bind,Except.bind,pure,Except.pure] <;> rfl,
+      List.mem_cons_self,(h.vacate _).put _ ⟨vs,rfl,typed⟩,.refl⟩
+  | @openProduct i _ _ shape _ =>
+    have cell := h.slot i
+    rw [shape] at cell
+    obtain ⟨vs,loc,typed⟩ := cell
+    exact ⟨⟨true,_,m⟩,_,by simp [runOp,read loc,bind,Except.bind,pure,Except.pure] <;> rfl,
+      List.mem_cons_self,(h.put i (cell := .empty) rfl).expose typed _,.refl⟩
+  | narrow arg =>
+    obtain ⟨w,hw⟩ := h.word arg
+    by_cases ok : w.toNat < 256
+    · exact ⟨⟨true,_,m⟩,_,by simp [runOp,scalarResult,hw,ok,bind,Except.bind,pure,Except.pure] <;> rfl,
+        List.mem_cons_self,h.put _ ⟨.octet w.toUInt8,rfl,True.intro⟩,.refl⟩
+    · exact ⟨⟨false,s,m⟩,a,by simp [runOp,scalarResult,hw,ok,bind,Except.bind,pure,Except.pure],by simp,h,.refl⟩
   | expire => exact ⟨_,_,rfl,List.mem_cons_self,h.vacate _,.refl⟩
   | @widen i d kind =>
     have cell := h.slot i
@@ -248,7 +345,7 @@ theorem Rule.sound (rule : Rule entry a op edges) (h : Realizes args a s) (held 
     | none => exact ⟨⟨false,s,m⟩,a,by simp [runOp,hv,hn,atIndex,bind,Except.bind,pure,Except.pure],by simp,h,.refl⟩
     | some value => exact ⟨⟨true,_,m⟩,_,by simp [runOp,hv,hn,atIndex,bind,Except.bind,pure,Except.pure] <;> rfl,
         List.mem_cons_self,h.put d ⟨.word value,rfl,True.intro⟩,.refl⟩
-  | @load i x d l j edit kind idx =>
+  | @load i j x d l kind idx =>
     obtain ⟨v,_,hv⟩ := h.view kind
     obtain ⟨n,hn⟩ := h.word idx
     by_cases bad : n.toNat + l.bytes > v.length
@@ -256,10 +353,10 @@ theorem Rule.sound (rule : Rule entry a op edges) (h : Realizes args a s) (held 
     · exact ⟨⟨true,_,m⟩,_,by simp [runOp,hv,hn,bad,bind,Except.bind,pure,Except.pure] <;> rfl,
         List.mem_cons_self,h.put d ⟨.word (v.wordAt m n.toNat l),rfl,True.intro⟩,.refl⟩
   | @store i j x y l kind right idx val =>
-    obtain ⟨v,desc,hv⟩ := h.view kind
+    obtain ⟨v,desc,hv⟩ := h.view (i := i) (root := j) (by rw [kind]; rfl)
     obtain ⟨_,hx⟩ := h.word idx
     obtain ⟨_,hy⟩ := h.word val
     obtain ⟨ok,n,ran,allowed⟩ := Interleaving.store (policy := policy) (layout := l) hv (held j v desc) hx hy
-    exact ⟨_,a,ran,unchanged _,h,allowed.weaken fun _ _ hit => ⟨j,v,right,desc,hit⟩⟩
+    exact ⟨_,a,ran,unchanged _,h,.write kind right desc allowed⟩
 
 end Vive.Core.Reference.Interleaving

@@ -4,47 +4,6 @@ import Vive.Core.Reference.Interleaving.Transfers
 /-! Derive the dispatch preconditions from the caller's actual setup. -/
 namespace Vive.Core.Reference.Interleaving.Entry
 
-inductive Data where
-  | scalar (k : Scalar)
-  | product (ks : List Scalar)
-  deriving DecidableEq, Inhabited
-
-inductive Values : List Scalar → List Value → Prop where
-  | nil : Values [] []
-  | cons (head : k.accepts v) (tail : Values ks vs) : Values (k :: ks) (v :: vs)
-
-def Data.accepts : Data → Value → Prop
-  | .scalar k, x => k.accepts x
-  | .product ks, .record vs => Values ks vs
-  | _, _ => False
-
-def Data.field : Data → List Nat → Option Scalar
-  | .scalar k, [] => some k
-  | .product ks, [i] => ks[i]?
-  | _, _ => none
-
-theorem Values.select {i : Nat} (vs : Values ks xs) (atIndex : ks[i]? = some k) :
-    ∃ v, xs[i]? = some v ∧ Scalar.accepts k v := by
-  induction vs generalizing i with
-  | nil => simp at atIndex
-  | cons first _ ih =>
-    cases i with
-    | zero => cases atIndex; exact ⟨_,rfl,first⟩
-    | succ i => exact ih atIndex
-
-theorem Data.fields {fs : Fields} {d : Data} (valid : d.accepts x)
-    (paths : ∀ f ∈ fs, d.field f.1 = some f.2) : Fields.accepts fs x := by
-  intro path k read
-  obtain ⟨_,_,rfl,_⟩ := List.lookup_eq_some_iff.mp read
-  have ty := paths (path,k) (by simp)
-  change d.field path = some k at ty
-  unfold field at ty
-  split at ty
-  · cases ty; exact valid
-  · cases x <;> try contradiction
-    exact Values.select valid ty
-  · contradiction
-
 inductive Shape where
   | empty
   | value (d : Data)
@@ -176,23 +135,26 @@ private theorem Fits.capture {shape : Shape} {cell : Cell} (h : Fits i shape cel
     exact ⟨xs,lo,hi,hv,rfl,fun i v seen => Data.fields (valid i v seen) paths⟩
   · contradiction
 
-def Captures (c : Arm p arm) (a : Shapes) : Prop :=
-  let formal := inputs p c.proc
-  let picked := select a arm.slots
+def Receives (p : Checked) (f : CheckedProc) (picked : Shapes) : Prop :=
+  let formal := inputs p f
   formal.size = picked.size ∧ ∀ j : Fin picked.size, Fits j.val picked[j.val]! formal[j.val]!
+
+instance (p f picked) : Decidable (Receives p f picked) := by unfold Receives; infer_instance
+
+theorem Fit.receives (actual : Fit o a s) (ok : Receives p f a) : Realizes s (inputs p f) s := by
+  refine ⟨ok.1.trans actual.size, fun i => ?_⟩
+  by_cases inside : i < a.size
+  · exact Fits.capture (ok.2 ⟨i,inside⟩) (actual.slot i)
+  · rw [getElem!_neg (inputs p f) i (ok.1.symm ▸ inside),getElem!_neg s i (actual.size ▸ inside)]
+    rfl
+
+def Captures (c : Arm p arm) (a : Shapes) : Prop := Receives p c.proc (select a arm.slots)
 
 instance (c : Arm p arm) (a : Shapes) : Decidable (Captures c a) := by unfold Captures; infer_instance
 
 theorem Fit.captures {c : Arm p arm} (h : Fit o a s) (ok : Captures c a) :
-    Realizes (Interleaving.gather s arm) (inputs p c.proc) (Interleaving.gather s arm) := by
-  have actual := h.gather arm.slots
-  change Fit o _ (Interleaving.gather s arm) at actual
-  refine ⟨ok.1.trans actual.size, fun i => ?_⟩
-  by_cases inside : i < (select a arm.slots).size
-  · exact Fits.capture (ok.2 ⟨i,inside⟩) (actual.slot i)
-  · rw [getElem!_neg (inputs p c.proc) i (ok.1.symm ▸ inside),
-        getElem!_neg (Interleaving.gather s arm) i (actual.size ▸ inside)]
-    rfl
+    Realizes (Interleaving.gather s arm) (inputs p c.proc) (Interleaving.gather s arm) :=
+  (h.gather _).receives ok
 
 /-- Each exclusive descriptor came from a writable input and occurs
     exactly once. Repeated read-only positions may retain one origin. -/
@@ -218,7 +180,7 @@ theorem Shape.byte {shape : Shape} (used : shape.holds o (some (.byteView v))) :
   | span => obtain ⟨_,eq⟩ := used; cases eq
   | owner => obtain ⟨_,_,eq⟩ := used; cases eq
 
-private theorem Fit.origin (h : Fit o a s) (byte : s[i]! = some (.byteView v)) :
+theorem Fit.origin (h : Fit o a s) (byte : s[i]! = some (.byteView v)) :
     ∃ root w, i < a.size ∧ a[i]! = .bytes root w ∧ o.slots[root]! = some (.byteView v) ∧
       (o.decl.slots[root]!.ty == .mutbytes) = w := by
   have inside : i < a.size := by
@@ -306,25 +268,16 @@ theorem Fit.word (h : Fit o a s) (valid : word a x) : ∃ v, readArg s x = .ok v
 
 private theorem Fit.fields {xs : List Nat} (h : Fit o a s) (valid : xs.mapM (fun (i : Nat) => a[i]!.scalar?) = some ks) :
     ∃ vs, xs.mapM (liveAt s) = .ok vs ∧ Values ks vs := by
-  induction xs generalizing ks with
-  | nil => cases valid; exact ⟨[],rfl,.nil⟩
-  | cons i xs ih =>
-    simp only [List.mapM_cons,bind,Option.bind] at valid
-    split at valid <;> try contradiction
-    rename_i k head
-    dsimp only at valid
-    split at valid <;> try contradiction
-    rename_i rest tail
-    cases valid
-    have value := h.slot i
-    have held : a[i]! = .value (.scalar k) := by
-      unfold Shape.scalar? at head
-      split at head <;> cases head
-      assumption
-    rw [held] at value
-    obtain ⟨x,seen,typed⟩ := value
-    obtain ⟨vs,ran,ordered⟩ := ih tail
-    exact ⟨x::vs,by simp [List.mapM_cons,live seen,ran,bind,Except.bind,pure,Except.pure],.cons typed ordered⟩
+  apply Values.collect valid
+  intro i k head
+  have value := h.slot i
+  have held : a[i]! = .value (.scalar k) := by
+    unfold Shape.scalar? at head
+    split at head <;> cases head
+    assumption
+  rw [held] at value
+  obtain ⟨x,seen,typed⟩ := value
+  exact ⟨x,live seen,typed⟩
 
 /-- Straight-line caller instructions before a first dispatch. Refusable
     conversions keep the unmodified frame on their early exit. -/
@@ -356,12 +309,6 @@ def setup? (a : Shapes) : (op : Op) → Option {next : Shapes × Bool // Setup a
     | some ks => some ⟨((cleared a xs).set! d (.value (.product ks)),false),.pack h⟩
     | _ => none
   | _ => none
-
-private theorem target (h : liveAt s i = .ok x) : readPlace s i ⟨false,[]⟩ = .ok x := by
-  unfold readPlace
-  change ((do let v ← liveAt s i; _) >>= _) = _
-  simp [h,bind,Except.bind,pure,Except.pure]
-  rfl
 
 theorem Setup.sound (step : Setup row op next refuses) (h : Fit o row s) :
     (∃ out, runOp policy s m op = .ok ⟨true,out,m⟩ ∧ Fit o next out) ∨

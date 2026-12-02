@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+private proc idle in - ok - err -
+  return ok
+end
+
+private proc descend in view:mutbytes n:word owner:owner ok = err =
+  call write_depth view n owner ?
+  return ok
+end
+
+private proc write_depth in view:mutbytes n:word owner:owner ok = err =
+  locals value:word
+  eq n 0 -> write deeper
+deeper:
+  sub n n 1
+  parallel descend view n owner | idle -> done failed failed failed failed
+write:
+  load value owner 0 ?
+  bytes.write view 0 u16be value ?
+done: return ok
+failed: return err
+end
+
+proc write_pair in left:mutbytes right:mutbytes a:word b:word first:owner second:owner result?:word ok = result err =
+  parallel write_depth left a first | write_depth right b second -> both only_left only_right neither refused
+both: set result 3
+  return ok
+only_left: set result 1
+  return ok
+only_right: set result 2
+  return ok
+neither: set result 0
+  return ok
+refused: set result 4
+  return ok
+end

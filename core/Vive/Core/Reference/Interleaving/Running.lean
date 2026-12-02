@@ -9,7 +9,7 @@ open Scheduler (Activation World Task)
 theorem hit {q : CheckedProc} {pc : Nat} {ins : Instr} (site : q.code[pc]? = some ins) : q.code[pc]! = ins := by
   simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,site,Option.getD_some]
 
-private theorem Rule.runs {a : Activation} (rule : Rule entry row op edges)
+theorem Rule.runs {a : Activation} (rule : Rule entry row op edges)
     (atPC : a.frame.proc.code[a.frame.pc]? = some (.step op y n))
     (ran : runOp policy a.frame.slots w.memory op = .ok out) :
     ∃ banks, Scheduler.active p cfg policy a w = .ok
@@ -27,57 +27,21 @@ structure Arrived (p : Checked) (policy : RunPolicy) (q : CheckedProc) (args slo
 theorem split : Scheduler.partition plainCut noGrants = .ok (noGrants,noGrants) := rfl
 theorem rejoin : Scheduler.rejoin plainCut noGrants noGrants = .ok noGrants := rfl
 
-/-- The symbolic and physical stacks share continuations. Each saved
-    frame holds only unpassed slots. Its history pauses at the call. -/
-inductive Frames (p : Checked) (q : CheckedProc) (policy : RunPolicy) (args : Slots) :
-    Option String → CheckedProc → Slots → List Parked → List Machine.Continuation → List Scheduler.Saved → Prop
-  | root : Frames p q policy args none q (entrySlots q args) [] [] []
-  | call (rest : Frames p q policy args parentName caller start parked stack saved)
-      (history : History p policy caller start atPC slots) (state : Realizes args row slots)
-      (site : caller.code[atPC]? = some (.step (.call name ts xs []) y n))
-      (found : Machine.findProc p name = .ok callee) :
-      Frames p q policy args (some name) callee (entrySlots callee ((xs.map fun i => slots[i]!).toArray))
-        (⟨parentName,row,xs,y,n⟩ :: parked)
-        (⟨⟨caller,atPC,moveArgs slots xs⟩,xs,[],y,n⟩ :: stack)
-        (⟨plainCut,noGrants,banks,xs,tail⟩ :: saved)
-
-private theorem Frames.found (state : Frames p q policy args name current start parked stack saved) :
-    resolve p q name = .ok current := by
-  cases state with
-  | root => rfl
-  | call _ _ _ _ found => exact found
-
 def heldSlots (current : Slots) : List Machine.Continuation → Slots
   | [] => current
-  | parent :: rest => current ++ heldSlots parent.caller.slots rest
+  | parent :: rest => heldSlots (current ++ parent.caller.slots) rest
 
-theorem Frames.actual (state : Frames p q policy args name current start parked stack saved)
-    (active : Realizes args row slots) : Realizes args (inventory row parked) (heldSlots slots stack) := by
-  induction state generalizing row slots with
-  | root => exact active
-  | call _ _ previous _ _ ih => exact active.append (ih (previous.vacate _))
+def gather (caller : Slots) (arm : Parallel.Arm) : Slots :=
+  (arm.slots.map fun i => caller[i]!).toArray
 
-/-- A returned worker keeps its outputs until join. A running worker
-    holds its entire capture inventory across active and saved frames. -/
-inductive Held (policy : RunPolicy) (c : Worker p q) (args : Slots) : Task → Prop where
-  | running (visited : (⟨name,pc,row,parked⟩ : Point) ∈ c.points)
-      (stack : Frames p q policy args name current start parked ks ss)
-      (state : Realizes args row slots) (path : History p policy current start pc slots) :
-      Held policy c args (.active ⟨⟨current,pc,slots⟩,ks,noGrants,banks,ss⟩)
-  | done (state : Arrived p policy q args slots ok) :
-      Held policy c args (.returned (.returned ok slots) noGrants banks)
+def suspend (a : Activation) (s : Parallel.Site) : Activation :=
+  {a with frame := {a.frame with slots := moveArgs a.frame.slots (s.left.slots ++ s.right.slots)}}
 
-theorem Held.inventory {c : Worker p q} (held : Held policy c args task) :
-    ∃ slots, Inventory p q args slots ∧
-      ((∃ a, task = .active a ∧ heldSlots a.frame.slots a.stack = slots) ∨
-       (∃ ok banks, task = .returned (.returned ok slots) noGrants banks)) := by
-  cases held with
-  | running member frames state _ =>
-    obtain ⟨_,found,_⟩ := c.closed _ member
-    exact ⟨_,⟨_,frames.actual state,found.conserved⟩,.inl ⟨_,rfl,rfl⟩⟩
-  | done arrived =>
-    obtain ⟨row,actual,kept,_⟩ := arrived.finished
-    exact ⟨_,⟨row,actual,kept⟩,.inr ⟨_,_,rfl⟩⟩
+def joined (a : Activation) (s : Parallel.Site) (l r : Bool) (xs ys : Slots) (banks : Array System.Row) : Activation :=
+  let slots := restoreArgs (restoreArgs (suspend a s).frame.slots s.left.slots xs) s.right.slots ys
+  {a with frame := {a.frame with slots,pc := s.continuation l r},banks}
+
+def launches (policy : RunPolicy) (a : Activation) := policy.admitParallel || a.frame.proc.decl.body[a.frame.pc]!.totalFork
 
 theorem enterCall (site : q.code[pc]? = some (.step (.call name ts xs ws) y n))
     (prepared : prepareCall slots xs ws = .ok (some (args,parents)))
@@ -101,7 +65,7 @@ theorem rejectedCall (site : q.code[pc]? = some (.step (.call name ts xs ws) y n
   have nonempty : ws.isEmpty = false := by simpa using refusedWindow refused
   simp [Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,refused,nonempty,bind,Except.bind,pure,Except.pure]
 
-private theorem ordinaryReturn (site : q.code[pc]? = some (.ret ok)) :
+theorem ordinaryReturn (site : q.code[pc]? = some (.ret ok)) :
     ∃ bs, Scheduler.active p cfg policy ⟨⟨q,pc,slots⟩,⟨⟨parent,i,parked⟩,xs,[],y,n⟩ :: stack,
       noGrants,banks,⟨plainCut,noGrants,ret,xs,tail⟩ :: saved⟩ w =
       .ok (.active ⟨⟨parent,if ok then y else n,restoreArgs parked xs slots⟩,stack,noGrants,bs,saved⟩,w) := by
@@ -114,45 +78,95 @@ theorem procedure (found : Machine.findProc p name = .ok f) :
   split at found <;> rename_i eq <;> cases found
   rwa [Checked.findProc?_eq] at eq
 
-theorem Held.step {c : Worker p q} (now : Held policy c args t) (backed : Backed args w.memory) :
-    ∃ task world, Scheduler.step p cfg policy tick w t = .ok (task,world) ∧
-      Held policy c args task ∧ Confined (writes (inputs p q) args) w.memory world.memory := by
-  cases now with
-  | done ready => exact ⟨_,_,rfl,.done ready,.refl⟩
-  | @running name pc row parked current start ks ss slots banks seen frames live path =>
-    let a : Activation := ⟨⟨current,pc,slots⟩,ks,noGrants,banks,ss⟩
-    obtain ⟨xs,⟨kept,f,ins,loc,atPC,action⟩,closed⟩ := c.closed _ seen
-    cases Except.ok.inj (loc.symm.trans frames.found)
-    dsimp only at atPC
-    cases action with
-    | @jump dst =>
-      refine ⟨.active {a with frame := ⟨current,dst,slots⟩},w,?_,
-        .running (closed _ List.mem_cons_self) frames live (.jump path atPC),.refl⟩
-      simp [a,Scheduler.step,Scheduler.active,Scheduler.advanceFrame,hit atPC,Machine.advance,atPC,bind,Except.bind,pure,Except.pure]
-    | step rule =>
-      obtain ⟨out,next,ran,edge,actual,keep⟩ := rule.sound (policy := policy) live backed
-      obtain ⟨_,did⟩ := rule.runs (p := p) (cfg := cfg) (a := a) atPC ran
-      have entered := closed _ (List.mem_map.mpr ⟨_,edge,rfl⟩)
-      exact ⟨_,_,did,.running entered frames actual (.op path atPC ran),keep⟩
-    | call found plain vacant cut =>
-      obtain ⟨bs,v,did,unchanged⟩ := enterCall (cfg := cfg) (policy := policy) (w := w)
-        (slots := slots) (stack := ks) (banks := banks) (saved := ss) atPC (prepare_empty _ _) found plain cut
-      exact ⟨_,v,did,.running (closed _ List.mem_cons_self) (.call frames path live atPC found)
-        ((live.pick _).enter vacant) .entry,unchanged.symm ▸ Confined.refl⟩
-    | finish empty result =>
-      cases frames <;> try contradiction
-      refine ⟨.returned (.returned _ slots) noGrants banks,w,?_,.done ⟨⟨row,live,kept,result⟩,_,path,atPC⟩,.refl⟩
-      simp [Scheduler.step,Scheduler.active,Scheduler.advanceFrame,hit atPC,Machine.advance,atPC,bind,Except.bind,pure,Except.pure]
-    | returned pending result =>
-      cases frames with
-      | root => contradiction
-      | @call _ parent _ _ stack saved old here prior _ _ actuals y n callee original tail rest hist before called found =>
-        cases pending
-        obtain ⟨bs,did⟩ := ordinaryReturn (p := p) (cfg := cfg) (policy := policy) (w := w) (slots := slots)
-          (parent := parent) (parked := moveArgs here actuals) (i := old) (xs := actuals) (y := y) (n := n)
-          (stack := stack) (banks := banks) (ret := original) (tail := tail) (saved := saved) atPC
-        have resumed := History.call hist called (prepare_empty here actuals) (procedure found) path atPC
-        exact ⟨_,w,did,.running (closed _ List.mem_cons_self) rest
-          ((before.vacate actuals).install actuals live) resumed,.refl⟩
+def ReturnedAt (p : Checked) (policy : RunPolicy) (q : CheckedProc) (args slots : Slots) (ok : Bool) : Prop :=
+  ∃ pc, History p policy q (entrySlots q args) pc slots ∧ q.code[pc]? = some (.ret ok)
+
+private theorem arrived {arm : Parallel.Arm} (found : Machine.findProc p arm.name = .ok child)
+    (a : ReturnedAt p policy child (gather s arm) out tag)
+    (before : History p policy q start pc s)
+    (call : q.code[pc]? = some (.step (.call arm.name types arm.slots []) yes no)) :
+    History p policy q start (if tag then yes else no) (restoreArgs (moveArgs s arm.slots) arm.slots out) := by
+  obtain ⟨pc',path,stop⟩ := a
+  exact .call before call (prepare_empty _ _) (procedure found) path stop
+
+/-- Project an arbitrary nested scheduler join to ordinary frame history.
+    No equality of the two workers' memory histories is needed. -/
+theorem completed (site : Parallel.site q pc = .ok fork) (launch : policy.admitParallel = true)
+    (past : History p policy q start pc s)
+    (lf : Machine.findProc p fork.left.name = .ok lp) (rf : Machine.findProc p fork.right.name = .ok rp)
+    (left : ReturnedAt p policy lp (gather s fork.left) xs l)
+    (right : ReturnedAt p policy rp (gather s fork.right) ys r) :
+    History p policy q start (fork.continuation l r)
+      (restoreArgs (restoreArgs (moveArgs s (fork.left.slots ++ fork.right.slots)) fork.left.slots xs) fork.right.slots ys) := by
+  obtain ⟨_,gate,⟨_,lh⟩,⟨_,yes,no⟩⟩ := ParallelReturn.site_calls _ _ _ site
+  have take := History.op past gate (m := {}) (out := ⟨policy.admitParallel,s,{}⟩) rfl
+  simp only [launch,↓reduceIte] at take
+  let after := restoreArgs (moveArgs s fork.left.slots) fork.left.slots xs
+  have unchanged : gather after fork.right = gather s fork.right := by
+    unfold gather
+    apply congrArg List.toArray
+    apply List.map_congr_left
+    intro i member
+    have same := (ParallelReturn.sibling_captures fork s xs ys).1 i member
+    simp only [CallInventory.value_eq_join, after, same]
+  rw [← unchanged] at right
+  have mid := arrived lf left take lh
+  rw [ParallelReturn.joined_slots]
+  cases l
+  · exact arrived (tag := r) rf right mid no
+  · exact arrived (tag := r) rf right mid yes
+
+theorem rejected (site : q.code[pc]? = some (.step .joinStart yes no))
+    (deny : policy.admitParallel = false) (past : History p policy q start pc s) :
+    History p policy q start no s := by
+  have take := History.op past site (m := {}) (out := ⟨policy.admitParallel,s,{}⟩) rfl
+  simpa only [deny,Bool.false_eq_true,if_false] using take
+
+theorem launchAt {a : Activation} (site : Parallel.site a.frame.proc a.frame.pc = .ok fork)
+    (lf : Machine.findProc p fork.left.name = .ok lp) (rf : Machine.findProc p fork.right.name = .ok rp)
+    (cut : Capabilities.forkCut a.frame.proc fork lp.decl rp.decl = plainCut)
+    (authority : a.held = noGrants) (allowed : launches policy a = true) :
+    ∃ l r n, Scheduler.step p cfg policy tick w (.active a) =
+      .ok (.joining (suspend a fork) fork plainCut
+        (.active {frame := Machine.frame lp (gather a.frame.slots fork.left),held := noGrants,banks := l})
+        (.active {frame := Machine.frame rp (gather a.frame.slots fork.right),held := noGrants,banks := r}),n) ∧
+          n.memory = w.memory := by
+  have gate := hit (ParallelReturn.site_calls _ _ _ site).2.1
+  have allow : (!policy.admitParallel && !a.frame.proc.decl.body[a.frame.pc]!.totalFork) = false := by
+    simpa [launches,← Bool.not_or] using allowed
+  simp only [Scheduler.step,Scheduler.active,gate,allow,Bool.false_eq_true,if_false,
+    site,lf,rf,Machine.frame,cut,suspend,authority,split,bind,Except.bind,pure,Except.pure]
+  exact ⟨_,_,_,rfl,rfl⟩
+
+inductive Ordinary : Task → Prop where
+  | active : Ordinary (.active a)
+  | joining : Ordinary (.joining a fork cut left right)
+  | done : Ordinary (.returned (.returned tag slots) noGrants banks)
+
+/-- One recursive scheduler choice either joins two complete frames or
+    advances one child, leaving the other in place. -/
+inductive Choice (p : Checked) (cfg : Runtime.Service.RunOptions) (policy : RunPolicy) (tick : Nat)
+    (w : World) (a : Activation) (fork : Parallel.Site) (left right : Task) : Result (Task × World) → Prop
+  | done (l : left = .returned (.returned x xs) noGrants lb) (r : right = .returned (.returned y ys) noGrants rb) :
+      Choice p cfg policy tick w a fork left right (.ok (.active (joined a fork x y xs ys banks),w))
+  | runLeft : Choice p cfg policy tick w a fork left right (do
+      let (t,n) ← Scheduler.step p cfg policy (tick/2) w left
+      return (.joining (suspend a fork) fork plainCut t right,n))
+  | runRight : Choice p cfg policy tick w a fork left right (do
+      let (t,n) ← Scheduler.step p cfg policy (tick/2) w right
+      return (.joining (suspend a fork) fork plainCut left t,n))
+
+theorem choose {a : Activation} (authority : a.held = noGrants) (left : Ordinary l) (right : Ordinary r) :
+    Choice p cfg policy tick w a fork l r
+      (Scheduler.step p cfg policy tick w (.joining (suspend a fork) fork plainCut l r)) := by
+  cases left <;> cases right
+  case done.done =>
+    rw [Scheduler.step]
+    simp only [rejoin,bind,Except.bind,pure,Except.pure]
+    obtain ⟨frame,stack,held,banks,saved⟩ := a
+    cases authority
+    exact .done rfl rfl
+  all_goals first | exact .runLeft | exact .runRight |
+    (rw [Scheduler.step] <;> try {intros; contradiction}; split <;> first | exact .runLeft | exact .runRight)
 
 end Vive.Core.Reference.Interleaving

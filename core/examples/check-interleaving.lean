@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
-import Vive.Core.Reference.Interleaving.Entry
-import Vive.Core.Reference.Interleaving.Execute
+import Vive.Core.Reference.Interleaving.Projected
 
 open Vive.Core Vive.Core.Reference
 
@@ -26,6 +25,11 @@ private def site (p : Checked) (name : String) : Result Unit := do
   | .ok _ => return ()
   | .error e => throw s!"{reprStr e}"
 
+private def whole (p : Checked) (name : String) : Result Unit :=
+  match Interleaving.Execution.certify p name with
+  | .ok _ => .ok ()
+  | .error e => .error (reprStr e)
+
 private def run (p : Checked) (name : String) (args : Slots) (memory : Memory)
     (allowed : Bool) (choose : Option Nat) : Result (Bool × Slots × Memory) := do
   let q ← p.procedure name
@@ -45,18 +49,50 @@ private def run (p : Checked) (name : String) (args : Slots) (memory : Memory)
 
 private def word (x : UInt64) : Option Value := some (.word x)
 
+private def recursive : Result Unit := do
+  let p ← Vive.Compiler.fromSource (include_str "recursive-workers.vive")
+  whole p "write_pair"
+  -- Feed the independent reader a stale body whose middle call lost
+  -- permission to edit. Recursion must not restore the original grant.
+  let readonly := {p with procs := p.procs.map fun q =>
+    if q.decl.name != "descend" then q else
+    {q with decl := {q.decl with args := q.decl.args.map fun s =>
+      if s.ty == .mutbytes then {s with ty := .bytes} else s}}}
+  let .error deny := Interleaving.Execution.certify readonly "write_pair"
+    | throw "a nested reader reacquired a write grant"
+  unless deny.procedure == "write_depth" && deny.pc.isSome do throw "missing recursive write site"
+  let m : Memory := {regions := #[⟨#[1,2,3,4]⟩]}
+  let view := fun start len => some (Value.byteView ⟨0,start,len⟩)
+  for schedule in [some 0,some 1,none] do
+    for (l,r,on,want) in [(2,2,true,3),(2,1,true,1),(1,2,true,2),(1,1,true,0),(2,2,false,4)] do
+      let args := #[view 0 l,view 2 r,word 2,word 1,some (.owner 0 #[0x1122]),some (.owner 1 #[0x3344]),none]
+      let (true,slots,after) ← run p "write_pair" args m on schedule | throw "missing recursive result"
+      let some (.owner 0 a) := slots[4]! | throw "first owner lost"
+      let some (.owner 1 b) := slots[5]! | throw "second owner lost"
+      let bytes : Array UInt8 := (if on && l == 2 then #[0x11,0x22] else #[1,2]) ++
+        (if on && r == 2 then #[0x33,0x44] else #[3,4])
+      unless (← readArg slots (.reg 6)) == want.toUInt64 && a == #[0x1122] && b == #[0x3344] && after.regions[0]!.data == bytes do
+        throw "recursive join changed an owner, sibling bytes or exit"
+
 private def exercise : Result Unit := do
+  recursive
   let p ← Vive.Compiler.fromSource results
+  for q in ["outcomes","sum_byte","sum_point"] do whole p q
   site p "outcomes"
   site p "read_pair"
   site p "sum_point"
   let nested ← Vive.Compiler.fromSource delegated
   site nested "outcomes"
   let forked ← Vive.Compiler.fromSource (include_str "../bench/concurrency/owned-channel/scalar-spawn.vive")
+  site forked "spawn_twice"
+  whole forked "spawn_twice"
   let data ← Vive.Compiler.fromSource writers
   site data "pair"
   let paint ← Vive.Compiler.fromSource (include_str "../bench/concurrency/joined-bytes/fill.vive")
   site paint "paint_halves"
+  whole paint "read_shared"
+  let some _ := Interleaving.Projected.certify? paint "paint_split"
+    | throw "missing projected worker certificate"
   let readers ← Vive.Compiler.fromSource (include_str "../bench/owned-octets/joined-slice.vive")
   site readers "wrong"
   let source ← Vive.Compiler.fromSource (delegated.replace "unpack job id" "unpack job id\n  id = id +% 1")
@@ -89,6 +125,10 @@ private def exercise : Result Unit := do
       unless (← readArg slots (.reg 4)) == (if stop == 2 then 1 else 0) do throw "invalid resident selection"
     let view := fun start len => some (Value.byteView ⟨0,start,len⟩)
     let m : Memory := {regions := #[⟨#[4,5,6,7,8,9]⟩]}
+    let (true,shared,afterRead) ← run paint "read_shared" #[view 1 4,word 5,word 5] m true schedule
+      | throw "readers failed to share one input"
+    let some (.byteView ⟨0,1,4⟩) := shared[0]! | throw "readers lost the original input"
+    unless afterRead.regions[0]!.data == m.regions[0]!.data do throw "readers changed shared bytes"
     for pivot in [0,2,4,5] do
       let args := #[view 1 4,word pivot,word 1,word 2]
       let (ok,slots,after) ← run paint "paint_split" args m true schedule

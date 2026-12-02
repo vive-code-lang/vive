@@ -8,39 +8,6 @@ namespace Vive.Core.Reference.Interleaving
 def noGrants : Standard.Local := (([],{owned := {}}),none,none)
 def plainCut : Standard.Cut := ((0,{}),.right,.right)
 
-structure Parked where
-  name : Option String
-  before : Row
-  actuals : List Nat
-  yes : Nat
-  no : Nat
-  deriving DecidableEq, Hashable, Inhabited
-
-def Parked.row (w : Parked) := vacate w.before w.actuals
-
-structure Point where
-  name : Option String
-  pc : Nat
-  row : Row
-  stack : List Parked
-  deriving DecidableEq, Hashable, Inhabited
-
-def resolve (p : Checked) (worker : CheckedProc) : Option String → Result CheckedProc
-  | none => .ok worker
-  | some n => Machine.findProc p n
-
-def inventory (row : Row) : List Parked → Row
-  | [] => row
-  | f :: fs => row ++ inventory f.row fs
-
-def Point.start (p : Checked) (q : CheckedProc) : Point := ⟨none,0,initial p q,[]⟩
-
-def Point.enter (a : Point) (name : String) (q : CheckedProc) (xs : List Nat) (yes no : Nat) : Point :=
-  ⟨some name,0,withLocals q (pick a.row xs),⟨a.name,a.row,xs,yes,no⟩ :: a.stack⟩
-
-def Parked.resume (k : Parked) (rest : List Parked) (row : Row) (ok : Bool) : Point :=
-  ⟨k.name,if ok then k.yes else k.no,install k.row k.actuals row,rest⟩
-
 /-- Check the *complete* owner and loan inventory, including suspended
     product payloads. Equal runtime values still have independent tokens. -/
 def Conserves (entry row : Row) : Prop :=
@@ -56,108 +23,9 @@ def Returns (d : Proc) (entry row : Row) (ok : Bool) : Prop :=
     (d.args[i].ty.isBorrowed = true → row[i.val]! = entry[i.val]!) ∧
     row[i.val]!.isPayload = false) ∧
   (∀ j : Fin row.size, (row[j.val]!).token.isSome = true → j.val < d.args.length) ∧
-  (∀ j : Fin d.locals.length, d.locals[j].canForget = false → row[d.args.length+j.val]! = .empty)
+  (∀ j : Fin d.locals.length, d.locals[j].canForget = false → d.locals[j].byteSource.isNone → row[d.args.length+j.val]! = .empty)
 
 instance (d entry row ok) : Decidable (Returns d entry row ok) := by unfold Returns; infer_instance
-
-def successors (a : Point) (yes no : Nat) (edges : Edges) : List Point :=
-  edges.map fun (ok,row) => {a with pc := if ok then yes else no,row}
-
-inductive At (p : Checked) (q : CheckedProc) (entry : Row) (a : Point) : Instr → List Point → Prop where
-  | jump : At p q entry a (.jump i) [{a with pc := i}]
-  | step (legal : Rule entry a.row op edges) : At p q entry a (.step op yes no) (successors a yes no edges)
-  | call (resolved : Machine.findProc p name = .ok callee)
-      (plain : callee.decl.nativeLeaf.isSome = false)
-      (vacant : callee.decl.locals.all (·.byteSource.isNone) = true)
-      (cut : Capabilities.callCut q a.pc callee.decl = plainCut) :
-      At p q entry a (.step (.call name types xs []) y n) [a.enter name callee xs y n]
-  | returned (caller : a.stack = k :: rest) (result : Returns q.decl (pick k.before k.actuals) a.row ok) :
-      At p q entry a (.ret ok) [k.resume rest a.row ok]
-  | finish (root : a.stack = []) (result : Returns q.decl entry a.row ok) : At p q entry a (.ret ok) []
-
-private def analyze (p : Checked) (q : CheckedProc) (entry : Row) (a : Point) :
-    (ins : Instr) → Option {cs // At p q entry a ins cs}
-  | .jump _ => some ⟨_,.jump⟩
-  | .step (.call name _ _ []) .. => do
-    guard (a.name != some name && !a.stack.any (fun k => k.name == some name))
-    match resolved : Machine.findProc p name with
-    | .error _ => none
-    | .ok callee =>
-      guard (!callee.decl.isMethod && (p.methods.lookup name).isNone)
-      if valid : callee.decl.nativeLeaf.isSome = false ∧ callee.decl.locals.all (·.byteSource.isNone) = true ∧
-          Capabilities.callCut q a.pc callee.decl = plainCut then
-        return ⟨_,.call resolved valid.1 valid.2.1 valid.2.2⟩
-      none
-  | .step op .. => (classify entry a.row op).map fun rule => ⟨_,.step rule.property⟩
-  | .ret ok => match stack : a.stack with
-    | [] => if h : Returns q.decl entry a.row ok then some ⟨_,.finish stack h⟩ else none
-    | k :: _ => if h : Returns q.decl (pick k.before k.actuals) a.row ok then some ⟨_,.returned stack h⟩ else none
-  | .fault => none
-
-structure ValidAt (p : Checked) (q : CheckedProc) (entry : Row) (i : Point) (xs : List Point) : Prop where
-  conserved : Conserves entry (inventory i.row i.stack)
-  code : ∃ f ins, resolve p q i.name = .ok f ∧ f.code[i.pc]? = some ins ∧ At p f entry i ins xs
-
-private def checkAt (p : Checked) (q : CheckedProc) (entry : Row) (i : Point) :
-    Option {xs // ValidAt p q entry i xs} := do
-  if ok : Conserves entry (inventory i.row i.stack) then
-    match callee : resolve p q i.name with
-    | .error _ => none
-    | .ok f =>
-      match found : f.code[i.pc]? with
-      | none => none
-      | some ins =>
-        let row ← analyze p f entry i ins
-        return ⟨row.val,ok,f,ins,callee,found,row.property⟩
-  none
-
-private def expand (p : Checked) (q : CheckedProc) (entry : Row) (i : Point) : Result (List Point) :=
-  (checkAt p q entry i).elim (.error s!"{i.pc} {i.name.getD q.decl.name}") (fun h => .ok h.val)
-
-structure Worker (p : Checked) (q : CheckedProc) where
-  ordinary : q.decl.nativeLeaf.isSome = false
-  vacant : q.decl.locals.all (·.byteSource.isNone) = true
-  points : List Point
-  first : Point.start p q ∈ points
-  closed : ∀ i ∈ points, ∃ xs, ValidAt p q (inputs p q) i xs ∧ ∀ j ∈ xs, j ∈ points
-
-abbrev Failure := FrameOccupancy.Composition.Failure
-
-private def boundary (ins : Option Instr) : String :=
-  match ins with
-  | some (.step (.call target ..) ..) => s!"recursive, projected, granted or opaque worker call to '{target}'"
-  | some (.step .joinStart ..) => "nested worker dispatch"
-  | some (.step (.protocol ..) ..) => "worker uses a protocol grant"
-  | some (.step (.drop ..) ..) => "worker disposal outside the exact transfer proof"
-  | some (.ret _) => "worker exit does not preserve the captured inventory and declared occupancy"
-  | some .fault => "worker can fault"
-  | none => "worker branch leaves the instruction graph"
-  | _ => "worker instruction has no matching rule for its incoming slots and ownership inventory"
-
-def worker (p : Checked) (q : CheckedProc) : Except Failure (Worker p q) := do
-  let error := FrameOccupancy.Composition.Failure.mk q.decl.name
-  if plain : q.decl.nativeLeaf.isSome = false then
-    if vacant : q.decl.locals.all (·.byteSource.isNone) then
-      match run : Analysis.Reachable.reachableFromRoots [Point.start p q] (expand p q (inputs p q)) with
-      | .error message =>
-        let index :: names := message.splitOn " " | throw (error none message)
-        let some pc := index.toNat? | throw (error none message)
-        let n := String.intercalate " " names
-        let f := (p.findProc? n).getD q
-        throw ⟨n,some pc,boundary f.code[pc]?⟩
-      | .ok points =>
-        have reached := Analysis.Reachable.reachableFromRoots_exact run
-        return ⟨plain,vacant,points,(reached.2.1 _).mpr (.root (by simp)),by
-          intro i member
-          obtain ⟨xs,hit,closed⟩ := reached.2.2 i member
-          unfold expand at hit
-          cases checked : checkAt p q (inputs p q) i with
-          | none => simp [checked] at hit
-          | some proof =>
-            simp only [checked,Option.elim_some,Except.ok.injEq] at hit
-            exact ⟨xs,hit ▸ proof.property,closed⟩⟩
-    throw (error none "initialized worker local")
-  throw (error none "worker has no Reference body")
 
 def Inventory (p : Checked) (q : CheckedProc) (args s : Slots) : Prop :=
   ∃ row, Realizes args row s ∧ Conserves (inputs p q) row
@@ -169,5 +37,232 @@ theorem Finished.occupancy (done : Finished p q args s ok) (i : Fin q.decl.args.
     s[i.val]!.isSome = q.decl.liveOnExit ok q.decl.args[i] := by
   obtain ⟨_,h,_,exits⟩ := done
   exact (Cell.occupation (h.slot i.val)).trans (exits.1 i).1
+
+/-- A procedure may run with different incoming tokens and permissions.
+    Neither the call stack nor the scheduling order is part of this key. -/
+structure Scope where
+  name : Option String
+  input : Row
+  grants : Row
+  deriving DecidableEq, Hashable, Inhabited
+
+def Scope.proc (k : Scope) (p : Checked) (root : CheckedProc) :=
+  k.name.elim (.ok root) (Machine.findProc p)
+
+def Scope.root (p : Checked) (q : CheckedProc) : Scope := ⟨none,inputs p q,inputs p q⟩
+
+/-- Retain a write permission only if the callee has a mutable byte
+    formal for that token. A read-only reborrow cannot regrant writing. -/
+def Scope.child (parent : Scope) (name : String) (callee : CheckedProc) (given : Row) : Scope :=
+  let writes := (callee.decl.args.zip given.toList).filterMap fun (s,cell) =>
+    if s.ty == .mutbytes then cell.token else none
+  ⟨some name,given,Array.ofFn fun j : Fin parent.grants.size =>
+    if writes.contains j.val then parent.grants[j.val] else .empty⟩
+
+structure Point where
+  scope : Scope
+  pc : Nat
+  row : Row
+  deriving DecidableEq, Hashable
+
+def Scope.start (k : Scope) (q : CheckedProc) : Point := ⟨k,0,withLocals q k.input⟩
+
+def Point.child (a : Point) (f : CheckedProc) (name : String) (xs : List Nat) :=
+  a.scope.child name f (pick a.row xs)
+
+def Point.next (a : Point) (yes no : Nat) (ok : Bool) (row : Row) : Point :=
+  ⟨a.scope,if ok then yes else no,row⟩
+
+def Point.resume (a : Point) (xs : List Nat) (yes no : Nat) (res : Bool × Row) :=
+  a.next yes no res.1 (install (vacate a.row xs) xs res.2)
+
+def Point.park (a : Point) (fork : Parallel.Site) := vacate a.row (fork.left.slots ++ fork.right.slots)
+
+def Point.join (a : Point) (fork : Parallel.Site) (left right : Bool × Row) : Point :=
+  let row := install (install (a.park fork) fork.left.slots left.2) fork.right.slots right.2
+  ⟨a.scope,fork.continuation left.1 right.1,row⟩
+
+abbrev Replies := Std.HashMap Scope Edges
+
+def Point.calls (a : Point) (replies : Replies) (f : CheckedProc) (name : String) (xs : List Nat) (y n : Nat) :=
+  let key := a.child f name xs
+  key.start f :: (replies.getD key []).map (a.resume xs y n)
+
+def Point.fork (a : Point) (replies : Replies) (s : Parallel.Site) (l r : CheckedProc) :=
+  let left := a.child l s.left.name s.left.slots
+  let right := a.child r s.right.name s.right.slots
+  left.start l :: right.start r :: {a with pc := s.unstarted} ::
+    (replies.getD left []).flatMap fun x => (replies.getD right []).map (a.join s x)
+
+structure Body (p : Checked) (name : String) where
+  proc : CheckedProc
+  found : Machine.findProc p name = .ok proc
+  plain : proc.decl.nativeLeaf.isSome = false
+
+private def body (p : Checked) (name : String) : Option (Body p name) :=
+  match found : Machine.findProc p name with
+  | .error _ => none
+  | .ok f =>
+    if f.decl.isMethod || (p.methods.lookup name).isSome then none
+    else if ok : f.decl.nativeLeaf.isSome = false then some ⟨f,found,ok⟩
+    else none
+
+/-- Suspended and running slots together must retain the exact input
+    inventory. This also proves that siblings never share an owner token. -/
+structure Fork (p : Checked) (f : CheckedProc) (a : Point) where
+  site : Parallel.Site
+  found : Parallel.site f a.pc = .ok site
+  conditional : f.decl.body[a.pc]!.totalFork = false
+  left : Body p site.left.name
+  right : Body p site.right.name
+  cut : Capabilities.forkCut f site left.proc.decl right.proc.decl = plainCut
+  partition : Conserves a.scope.input
+    (pick a.row site.left.slots ++ pick a.row site.right.slots ++ a.park site)
+
+def Fork.l (f : Fork p q a) := a.child f.left.proc f.site.left.name f.site.left.slots
+def Fork.r (f : Fork p q a) := a.child f.right.proc f.site.right.name f.site.right.slots
+
+private def fork? (p : Checked) (q : CheckedProc) (a : Point) : Option (Fork p q a) := do
+  match hit : Parallel.site q a.pc with
+  | .error _ => none
+  | .ok s =>
+    let l ← body p s.left.name
+    let r ← body p s.right.name
+    if ok : q.decl.body[a.pc]!.totalFork = false ∧ Capabilities.forkCut q s l.proc.decl r.proc.decl = plainCut ∧
+        Conserves a.scope.input (pick a.row s.left.slots ++ pick a.row s.right.slots ++ a.park s) then
+      return ⟨s,hit,ok.1,l,r,ok.2.1,ok.2.2⟩
+    none
+
+inductive At (p : Checked) (f : CheckedProc) (replies : Replies) (a : Point) : Instr → List Point → Prop where
+  | jump : At p f replies a (.jump dst) [{a with pc := dst}]
+  | step (rule : Rule a.scope.grants a.row op edges) :
+      At p f replies a (.step op y n) (edges.map fun (ok,row) => a.next y n ok row)
+  | call (callee : Body p name) (cut : Capabilities.callCut f a.pc callee.proc.decl = plainCut)
+      (partition : Conserves a.scope.input (pick a.row xs ++ vacate a.row xs)) :
+      At p f replies a (.step (.call name types xs []) y n) (a.calls replies callee.proc name xs y n)
+  | fork (gate : Fork p f a) :
+      At p f replies a (.step .joinStart y n) (a.fork replies gate.site gate.left.proc gate.right.proc)
+  | finish (result : Returns f.decl a.scope.input a.row ok) : At p f replies a (.ret ok) []
+
+private def analyze (p : Checked) (q : CheckedProc) (replies : Replies) (a : Point) :
+    (ins : Instr) → Option {cs // At p q replies a ins cs}
+  | .jump _ => some ⟨_,.jump⟩
+  | .step (.call name _ xs []) .. => do
+    let callee ← body p name
+    if ok : Capabilities.callCut q a.pc callee.proc.decl = plainCut ∧
+        Conserves a.scope.input (pick a.row xs ++ vacate a.row xs) then
+      return ⟨_,.call callee ok.1 ok.2⟩
+    none
+  | .step .joinStart .. => (fork? p q a).map fun f => ⟨_,.fork f⟩
+  | .step op .. => (classify a.scope.grants a.row op).map fun rule => ⟨_,.step rule.property⟩
+  | .ret ok => if h : Returns q.decl a.scope.input a.row ok then some ⟨_,.finish h⟩ else none
+  | .fault => none
+
+structure ValidAt (p : Checked) (q : CheckedProc) (replies : Replies) (i : Point) (xs : List Point) : Prop where
+  conserved : Conserves i.scope.input i.row
+  code : ∃ f ins, i.scope.proc p q = .ok f ∧ (i.pc = 0 → knownLocals f i.scope.input) ∧
+    f.code[i.pc]? = some ins ∧ At p f replies i ins xs
+
+private def checkAt (p : Checked) (q : CheckedProc) (replies : Replies) (i : Point) :
+    Option {xs // ValidAt p q replies i xs} := do
+  if ok : Conserves i.scope.input i.row then
+    match callee : i.scope.proc p q with
+    | .error _ => none
+    | .ok f =>
+      match found : f.code[i.pc]? with
+      | none => none
+      | some ins =>
+        if ready : i.pc = 0 → knownLocals f i.scope.input then
+          let row ← analyze p f replies i ins
+          return ⟨row.val,ok,f,ins,callee,ready,found,row.property⟩
+        none
+  none
+
+private def expand (p : Checked) (q : CheckedProc) (replies : Replies) (i : Point) : Result (List Point) :=
+  (checkAt p q replies i).elim (.error s!"{i.pc} {i.scope.name.getD q.decl.name}") (fun h => .ok h.val)
+
+private def result? (p : Checked) (q : CheckedProc) (i : Point) : Option Bool := do
+  let f ← (i.scope.proc p q).toOption
+  let .ret ok ← f.code[i.pc]? | none
+  return ok
+
+private def Complete (p : Checked) (q : CheckedProc) (replies : Replies) (points : List Point) : Prop :=
+  ∀ i ∈ points, ∀ ok ∈ result? p q i, (ok,i.row) ∈ replies.getD i.scope []
+
+private instance (p q replies points) : Decidable (Complete p q replies points) := by unfold Complete; infer_instance
+
+structure Worker (p : Checked) (q : CheckedProc) where
+  ordinary : q.decl.nativeLeaf.isSome = false
+  replies : Replies
+  points : List Point
+  first : (Scope.root p q).start q ∈ points
+  complete : Complete p q replies points
+  closed : ∀ i ∈ points, ∃ xs, ValidAt p q replies i xs ∧ ∀ j ∈ xs, j ∈ points
+
+theorem Worker.ready (c : Worker p q) {k : Scope} (member : k.start f ∈ c.points)
+    (proc : k.proc p q = .ok f) : knownLocals f k.input := by
+  obtain ⟨_,atPC,_⟩ := c.closed _ member
+  obtain ⟨_,_,same,known,_⟩ := atPC.code
+  cases Except.ok.inj (same.symm.trans proc)
+  exact known rfl
+
+theorem Worker.reply (c : Worker p q) (member : i ∈ c.points)
+    (proc : i.scope.proc p q = .ok f) (ret : f.code[i.pc]? = some (.ret ok)) :
+    (ok,i.row) ∈ c.replies.getD i.scope [] :=
+  c.complete i member ok (by simp [result?,proc,Except.toOption,ret])
+
+abbrev Failure := FrameOccupancy.Composition.Failure
+
+private def boundary (ins : Option Instr) : String :=
+  match ins with
+  | some (.step (.call target ..) ..) => s!"worker call to '{target}' lacks a whole, ungranted transfer"
+  | some (.step .joinStart ..) => "worker dispatch lacks a disjoint, ungranted partition"
+  | some (.step (.protocol ..) ..) => "worker uses a protocol grant"
+  | some (.step (.drop ..) ..) => "worker disposal outside the exact transfer proof"
+  | some (.ret _) => "worker exit does not preserve the captured inventory and declared occupancy"
+  | some .fault => "worker can fault"
+  | none => "worker branch leaves the instruction graph"
+  | _ => "worker instruction has no matching rule for its incoming slots and ownership inventory"
+
+private def update (p : Checked) (q : CheckedProc) (replies : Replies) (points : List Point) : Replies :=
+  points.foldl (init := replies) fun table i =>
+    match result? p q i with
+    | none => table
+    | some ok =>
+      let prior := table.getD i.scope []
+      if prior.contains (ok,i.row) then table else table.insert i.scope ((ok,i.row)::prior)
+
+/-- Discover a least fixed point of exits, starting with none. A self-call
+    can reuse its entry immediately. No continuation is assumed safe until
+    checking closure over every reachable return from that entry. -/
+private def solve (p : Checked) (q : CheckedProc) (plain : q.decl.nativeLeaf.isSome = false)
+    (replies : Replies) :
+    Option (Except Failure (Worker p q)) :=
+  match run : Analysis.Reachable.reachableFromRoots [(Scope.root p q).start q] (expand p q replies) with
+  | .error message => some (.error (Id.run do
+    let index :: names := message.splitOn " " | return ⟨q.decl.name,none,message⟩
+    let some pc := index.toNat? | return ⟨q.decl.name,none,message⟩
+    let n := String.intercalate " " names
+    let f := (p.findProc? n).getD q
+    return ⟨n,some pc,boundary f.code[pc]?⟩))
+  | .ok points =>
+    if done : Complete p q replies points then
+      have reached := Analysis.Reachable.reachableFromRoots_exact run
+      some (.ok ⟨plain,replies,points,(reached.2.1 _).mpr (.root (by simp)),done,by
+        intro i member
+        obtain ⟨xs,hit,closed⟩ := reached.2.2 i member
+        unfold expand at hit
+        cases checked : checkAt p q replies i with
+        | none => simp [checked] at hit
+        | some proof =>
+          simp only [checked,Option.elim_some,Except.ok.injEq] at hit
+          exact ⟨xs,hit ▸ proof.property,closed⟩⟩)
+    else solve p q plain (update p q replies points)
+partial_fixpoint
+
+def worker (p : Checked) (q : CheckedProc) : Except Failure (Worker p q) :=
+  if plain : q.decl.nativeLeaf.isSome = false then
+    (solve p q plain {}).getD (.error ⟨q.decl.name,none,"worker analysis incomplete"⟩)
+  else .error ⟨q.decl.name,none,"worker has no Reference body"⟩
 
 end Vive.Core.Reference.Interleaving

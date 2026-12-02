@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Interleaving.Running
+import Vive.Core.Reference.Interleaving.Progress
 
 namespace Vive.Core.Reference.Interleaving
 open Scheduler (Activation World Task)
@@ -46,16 +46,6 @@ def certify (p : Checked) (q : CheckedProc) (pc : Nat) : Except Failure (Certifi
       throw ⟨q.decl.name,some pc,"dispatch partitions service grants"⟩
     throw ⟨q.decl.name,some pc,"unrepresented worker capture or writable byte permission"⟩
 
-def gather (caller : Slots) (arm : Parallel.Arm) : Slots :=
-  (arm.slots.map fun i => caller[i]!).toArray
-
-def suspend (a : Activation) (s : Parallel.Site) : Activation :=
-  {a with frame := {a.frame with slots := moveArgs a.frame.slots (s.left.slots ++ s.right.slots)}}
-
-def joined (a : Activation) (s : Parallel.Site) (l r : Bool) (xs ys : Slots) (banks : Array System.Row) : Activation :=
-  let slots := restoreArgs (restoreArgs (suspend a s).frame.slots s.left.slots xs) s.right.slots ys
-  {a with frame := {a.frame with slots,pc := s.continuation l r},banks}
-
 def Arm.writes (c : Arm p arm) (s : Slots) := Interleaving.writes (inputs p c.proc) (gather s arm)
 
 def permitted (c : Certificate p q pc) (s : Slots) (r i : Nat) : Prop :=
@@ -69,13 +59,13 @@ structure Inputs (c : Certificate p q pc) (s : Slots) (m : Memory) : Prop where
   right : Realizes (gather s c.site.right) (inputs p c.right.proc) (gather s c.site.right)
   leftFit : Backed (gather s c.site.left) m
   rightFit : Backed (gather s c.site.right) m
+  leftApart : Separated (inputs p c.left.proc) (gather s c.site.left)
+  rightApart : Separated (inputs p c.right.proc) (gather s c.site.right)
   leftOnly : ∀ r i, c.left.writes s r i → ¬reads (gather s c.site.right) r i
   rightOnly : ∀ r i, c.right.writes s r i → ¬reads (gather s c.site.left) r i
 
 theorem Inputs.kept (a : Inputs c s m) (h : Confined w m n) : Inputs c s n :=
   {a with leftFit := a.leftFit.kept h, rightFit := a.rightFit.kept h}
-
-def launches (policy : RunPolicy) (a : Activation) := policy.admitParallel || a.frame.proc.decl.body[a.frame.pc]!.totalFork
 
 inductive Status (policy : RunPolicy) (a : Activation) (c : Certificate p a.frame.proc a.frame.pc) : Task → Prop
   | unstarted (refused : launches policy a = false) : Status policy a c (.active {a with frame := {a.frame with pc := c.site.unstarted}})
@@ -88,7 +78,7 @@ inductive Status (policy : RunPolicy) (a : Activation) (c : Certificate p a.fram
 
 private theorem Arm.started {c : Arm p arm} (entry : Realizes args (inputs p c.proc) args) (banks : Array System.Row) :
     Held policy c.checked args (.active {frame := Machine.frame c.proc args, held := noGrants,banks}) :=
-  .running c.checked.first .root (entry.enter c.checked.vacant) .entry
+  .running (.here c.checked.first (.root rfl) (entry.enter (c.checked.ready c.checked.first rfl)) .entry)
 
 theorem unstarted {a : Activation} (c : Certificate p a.frame.proc a.frame.pc)
     (refused : policy.admitParallel = false) (conditional : a.frame.proc.decl.body[a.frame.pc]!.totalFork = false) :
@@ -104,13 +94,9 @@ theorem launch {a : Activation} (c : Certificate p a.frame.proc a.frame.pc)
       .ok (.joining (suspend a c.site) c.site plainCut l r,n) ∧
       Held policy c.left.checked (gather a.frame.slots c.site.left) l ∧
       Held policy c.right.checked (gather a.frame.slots c.site.right) r ∧ n.memory = w.memory := by
-  have gate := hit (ParallelReturn.site_calls _ _ _ c.found).2.1
-  have allowed' : (!policy.admitParallel && !a.frame.proc.decl.body[a.frame.pc]!.totalFork) = false := by
-    simpa [← Bool.not_or] using allowed
-  simp only [Scheduler.step,Scheduler.active,gate,allowed',Bool.false_eq_true,if_false,
-    c.found,c.left.found,c.right.found,Machine.frame,c.cut,suspend,authority,split,bind,Except.bind,pure,Except.pure]
-  refine ⟨_,_,_,rfl,Arm.started ready.left _,Arm.started ready.right _,?_⟩
-  rfl
+  obtain ⟨_,_,_,ran,same⟩ := launchAt (cfg := cfg) (tick := tick) (w := w)
+    c.found c.left.found c.right.found c.cut authority allowed
+  exact ⟨_,_,_,ran,Arm.started ready.left _,Arm.started ready.right _,same⟩
 
 /-- On a worker step even bytes that its sibling can only read stay
     unchanged. Both sets of descriptors retain their backing. -/
@@ -145,27 +131,24 @@ theorem one {a : Activation} {c : Certificate p a.frame.proc a.frame.pc}
   let pair := Task.joining (suspend a c.site) c.site plainCut
   let advance := Scheduler.step p cfg policy (tick/2) w
   have goLeft : Progress policy a c w (do let (t,n) ← advance l; pure (pair t r,n)) := by
-    obtain ⟨t,n,stepped,after,keep⟩ := left.step (policy := policy) (cfg := cfg) (tick := tick/2) ready.leftFit
+    obtain ⟨t,n,stepped,after,keep,access⟩ := left.step (policy := policy) (cfg := cfg) (tick := tick/2) ready.leftFit ready.leftApart
     have other : Preserves (gather a.frame.slots c.site.right) w.memory n.memory :=
       fun i j hit => keep.outside i j (fun mine => ready.leftOnly i j mine hit)
     exact ⟨pair t r,n,by simp [advance,stepped,bind,Except.bind,pure,Except.pure],.running allowed after right,.left keep other⟩
   have goRight : Progress policy a c w (do let (t,n) ← advance r; pure (pair l t,n)) := by
-    obtain ⟨t,n,stepped,after,keep⟩ := right.step (policy := policy) (cfg := cfg) (tick := tick/2) ready.rightFit
+    obtain ⟨t,n,stepped,after,keep,access⟩ := right.step (policy := policy) (cfg := cfg) (tick := tick/2) ready.rightFit ready.rightApart
     have other : Preserves (gather a.frame.slots c.site.left) w.memory n.memory :=
       fun i j hit => keep.outside i j (fun mine => ready.rightOnly i j mine hit)
     exact ⟨pair l t,n,by simp [advance,stepped,bind,Except.bind,pure,Except.pure],.running allowed left after,.right keep other⟩
-  cases left <;> cases right
-  case running.running =>
-    rw [Scheduler.step] <;> try {intros; contradiction}
-    split <;> first | exact goLeft | exact goRight
-  case running.done => exact goLeft
-  case done.running => exact goRight
-  case done.done _ _ _ left _ _ _ right =>
-    rw [Scheduler.step]
-    simp only [rejoin,bind,Except.bind,pure,Except.pure]
-    refine ⟨_,w,rfl,?_,.same⟩
-    rw [← authority]
-    exact .done allowed left right
+  have choice := choose (p := p) (cfg := cfg) (policy := policy) (tick := tick) (w := w)
+    (fork := c.site) authority left.ordinary right.ordinary
+  generalize Scheduler.step p cfg policy tick w _ = result at choice ⊢
+  cases choice with
+  | runLeft => exact goLeft
+  | runRight => exact goRight
+  | done hl hr =>
+    subst l; subst r
+    exact ⟨_,w,rfl,.done allowed (Held.arrived left) (Held.arrived right),.same⟩
 
 /-- Follow an arbitrary finite list of scheduler choices until this caller
     resumes. Worker loops need not finish. -/
