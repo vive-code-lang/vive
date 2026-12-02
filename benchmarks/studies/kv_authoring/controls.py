@@ -21,9 +21,11 @@ def grade(language, work, cache, probe, baseline=False):
 
 def mutations(language):
     if language == "vive":
+        write = "file = &store.file;\n  invoke os_write_pending(file,packet,written,error)?;"
         return {
-            "sync": ("journal/journal.vive", "invoke os_sync(store.file,error)?;",
-                     "if op != 6 { invoke os_sync(store.file,error)?; }"),
+            "sync": ("journal/journal.vive", write,
+                     f"opcode = packet.u8[3]?;\n  {write}\n"
+                     "  if opcode == 6 { pack(receipt,written); return; }"),
             "restart": ("wire/wire.vive", "guard kind == 2 || kind == 3 || kind == 6;",
                             "guard kind == 2 || kind == 3;"),
         }
@@ -47,5 +49,11 @@ def controls(language, scratch, probe):
         src = path.read_text()
         path.write_text(src.replace(old, new))
         name = "skip-sync" if stage == "sync" else "reject-replay"
-        yield name, stage, grade(language, work, cache, probe)
+        result = grade(language, work, cache, probe)
         path.write_text(src)
+        if stage == "sync" and language == "vive":
+            yield name, "build", result
+            if "expected SyncedWrite, found Written" not in result.get("diagnostic", ""):
+                raise ValueError("the compiler did not reject the unsynchronized receipt")
+        else:
+            yield name, stage, result

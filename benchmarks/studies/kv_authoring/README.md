@@ -20,9 +20,11 @@ The first command builds the compiler. The second runs offline controls with no 
 
 This submits the four source files and the task to the model. Authors and reviewers use read-only, ephemeral sessions in empty working directories. The harness builds and executes generated native programs with the caller's permissions. Use an isolated development environment. Raw CLI output can contain local paths and provider metadata. Keep the receipt directory private.
 
+For [saved submissions](../../results/2026-12-02-checked-composition/README.md#saved-inputs), pass `--fixture-revision REV` with `--replay LANGUAGE`. Git and tar restore the original service inputs from that commit in the temporary directory. The compiler, standard library, Rust package split and oracle still come from the current environment. Without that option, replay uses the current service. The report gives the driver and fixture revisions separately.
+
 ## What varies
 
-[Preparation](fixture.py) copies the four Vive packages. It splits the maintained single-file Rust server into four local Cargo packages with the same dependency graph, extracting the map and revision as an index and exposing each package's entry points. The baseline checks exercise this split. Rust uses its standard library and normal release build. Vive uses `./vive build` with the release profile. Each condition starts with original code and a fresh build cache.
+[Preparation](fixture.py) copies the four Vive packages. It splits the maintained single-file Rust server into four local Cargo packages, extracting the map and revision as an index and exposing each package's entry points. Vive's index imports the sealed key type from wire. The Rust index accepts `&str`. The baseline checks exercise this split. Rust uses its standard library and normal release build. Vive uses `./vive build` with the release profile. Each condition starts with original code and a fresh build cache.
 
 | Authors | Initial change | Repair | Review |
 | --- | --- | --- | --- |
@@ -46,4 +48,4 @@ The [oracle](oracle.py) runs the [existing KV suite](../durable_kv/correctness.p
 
 The [fsync probe](../durable_kv/sync_probe.c) pauses a commit inside the journal's sync call. During the pause the full record must already be present, the writer must receive no reply and a racing reader must see no new value. Release allows a real sync and acknowledgment. A conflict performs no sync. Injected EIO on the next write must produce a fatal server error. This is a finite ordering check. It does not simulate loss of the kernel page cache or establish power-loss durability.
 
-For each language the baseline runs the existing suite, the reference patch runs both suites, and two compiled mutations must fail at the expected stages. One skips sync on conditional writes. The other acknowledges them but refuses to replay them. The model never receives the reference patches or test code.
+For each language the baseline runs the existing suite and the reference patch runs both suites. One negative control skips sync on conditional writes. The Vive compiler must reject an attempt to acknowledge a `Written` where the journal requires a `SyncedWrite`. The Rust control builds and the held-sync probe catches the premature reply. A second control in each language builds and acknowledges the write, then fails recovery after the crash. The model never receives the reference patches or test code.

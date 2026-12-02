@@ -15,7 +15,7 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from benchmarks.studies.kv_authoring.actor import ask, integrate, save
 from benchmarks.studies.kv_authoring.controls import controls, grade
-from benchmarks.studies.kv_authoring.fixture import KV, ROOT, seed, sources
+from benchmarks.studies.kv_authoring.fixture import KV, ROOT, seed, snapshot, sources
 
 LANGUAGES = ("vive", "rust")
 
@@ -116,6 +116,7 @@ def main():
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--model", help="run a live Codex pilot after the controls")
     mode.add_argument("--replay", choices=LANGUAGES, help="grade supplied patches without calling a model")
+    p.add_argument("--fixture-revision", help="Git revision of the services to patch during replay")
     p.add_argument("patches", nargs="*", type=Path)
     p.add_argument("--effort", help="same reasoning effort for all authors and reviewers")
     p.add_argument("--tokens", type=int, help="aggregate scoring budget per condition, including review")
@@ -123,13 +124,17 @@ def main():
     args = p.parse_args()
     if bool(args.replay) != bool(args.patches):
         p.error("supply --replay LANGUAGE and one or more patches together")
+    if args.fixture_revision and not args.replay:
+        p.error("--fixture-revision requires --replay")
     if args.model and (not args.effort or not args.tokens or args.tokens < 0):
         p.error("--model requires --effort and a positive --tokens budget")
     out = args.out.resolve()
     out.mkdir(parents=True, mode=0o700)
     revision = ((ROOT/"revision").read_text().strip() if (ROOT/"revision").exists()
                 else version("git", "rev-parse", "HEAD"))
-    report = dict(utc=datetime.now(timezone.utc).isoformat(), revision=revision,
+    fixture_revision = (version("git", "rev-parse", "--verify", "--end-of-options",
+                                args.fixture_revision + "^{commit}") if args.fixture_revision else revision)
+    report = dict(utc=datetime.now(timezone.utc).isoformat(), revision=revision, fixture_revision=fixture_revision,
                   platform=platform.platform(), cc=version("clang", "--version"),
                   rustc=version("rustc", "--version"), cargo=version("cargo", "--version"),
                   compiler=os.getenv("VIVE_PACKAGE_CORE", str(ROOT/"core/.lake/build/bin/packageCore")),
@@ -146,10 +151,14 @@ def main():
         probe = scratch/"sync.so"
         subprocess.run(["clang", "-shared", "-fPIC", KV/"sync_probe.c", "-o", probe], check=True)
         if args.replay:
+            root = ROOT
+            if args.fixture_revision:
+                root = scratch / "fixture"
+                snapshot(fixture_revision, root)
             for i, patch in enumerate(args.patches):
                 work, cache = scratch / f"src{i}", scratch / f"cache{i}"
                 cache.mkdir()
-                seed(args.replay, work)
+                seed(args.replay, work, root)
                 subprocess.run(["git", "apply", patch.resolve()], cwd=work, check=True)
                 result = grade(args.replay, work, cache, probe)
                 save(out/f"{i}-grade.json", result)

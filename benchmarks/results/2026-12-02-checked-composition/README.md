@@ -56,6 +56,7 @@ python3 scripts/artifacts.py restore checked-composition --from release
 samples="$PWD/benchmarks/results/2026-12-02-checked-composition"
 for language in vive rust; do
   ./benchmarks/bench study kv-authoring -- --out "/tmp/kv-$language-replay" \
+    --fixture-revision 43619de1821532227437ddfd2c138bff009695a2 \
     --replay "$language" "$samples"/"$language"-*.patch
 done
 ```

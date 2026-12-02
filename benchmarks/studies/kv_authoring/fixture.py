@@ -10,10 +10,10 @@ ROOT = HERE.parents[2]
 KV = HERE.parent / "durable_kv"
 
 
-def rust_crates():
+def rust_crates(root):
     # Preserve the independent implementation. Only split its top-level items,
     # expose the cross-crate interface, and put the map in its own Index.
-    src = (KV / "service.rs").read_text()
+    src = (root / "benchmarks/studies/durable_kv/service.rs").read_text()
     license_line = src.splitlines()[0] + "\n"
 
     def between(first, last):
@@ -50,17 +50,25 @@ use wire::{crc, Header, MAX_BODY};
             dict(wire=wire, index=index, journal=journal, service=service).items()}
 
 
-def seed(language, dest):
+def snapshot(revision, dest):
+    archive = subprocess.check_output(["git", "archive", "--format=tar", revision,
+                                       "examples/durable-kv", "benchmarks/studies/durable_kv/service.rs"],
+                                      cwd=ROOT)
+    dest.mkdir()
+    subprocess.run(["tar", "-xf", "-"], input=archive, cwd=dest, check=True)
+
+
+def seed(language, dest, root=ROOT):
     dest.mkdir()
     if language == "vive":
-        for path in (ROOT / "examples/durable-kv").glob("*/*"):
+        for path in (root / "examples/durable-kv").glob("*/*"):
             if path.suffix in (".vive", ".toml"):
                 folder = dest / path.parent.name
                 folder.mkdir(exist_ok=True)
                 shutil.copyfile(path, folder / path.name)
     else:
         deps = {"journal": ["wire", "index"], "service": ["wire", "journal"]}
-        for name, body in rust_crates().items():
+        for name, body in rust_crates(root).items():
             folder = dest / name
             folder.mkdir()
             target = '[[bin]]\nname = "kv"' if name == "service" else "[lib]"
