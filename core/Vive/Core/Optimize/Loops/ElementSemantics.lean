@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Machine
-import Vive.Core.Optimize.Loops.WordPath
+import Vive.Core.Optimize.Loops.Elements
 import Vive.Core.ByteLayout
 import Vive.Core.CopyBytes.Fields
 
@@ -113,6 +113,32 @@ theorem elementFits {i count width capacity : Nat} (inside : i < count)
     _ ≤ capacity / width * width := Nat.mul_le_mul_right _ fits
     _ ≤ capacity := Nat.div_mul_le_self _ _
 
+
+/-- The element kernel divides by both field widths before admitting the
+    complete input. Its bulk copy, heterogeneous stores and endian-specific
+    single-byte loads all stay inside these same two descriptors. -/
+theorem guard_bound (m : Elements) (extent : Nat → UInt64) (length : UInt64)
+    (input : length = extent m.source) (whole : length.toNat % m.input.bytes = 0)
+    (room : length.toNat / m.input.bytes ≤ (extent m.destination).toNat / m.output.bytes) :
+    let count := length.toNat / m.input.bytes
+    count * m.input.bytes = (extent m.source).toNat ∧
+      count * m.output.bytes ≤ (extent m.destination).toNat ∧
+      ∀ i < count,
+        i * m.input.bytes + m.input.bytes ≤ (extent m.source).toNat ∧
+        i * m.output.bytes + m.output.bytes ≤ (extent m.destination).toNat ∧
+        ∀ shift < 8*m.input.bytes,
+          let lane := if m.input.bigEndian then m.input.bytes - 1 - shift/8 else shift/8
+          i * m.input.bytes + lane < (extent m.source).toNat := by
+  subst length
+  have consumed := Nat.mod_add_div (extent m.source).toNat m.input.bytes
+  rw [whole,Nat.zero_add,Nat.mul_comm] at consumed
+  refine ⟨consumed,Nat.le_trans (Nat.mul_le_mul_right _ room) (Nat.div_mul_le_self ..),?_⟩
+  intro i inside
+  have read := elementFits inside (Nat.le_refl _)
+  refine ⟨read,elementFits inside room,?_⟩
+  intro shift fits
+  dsimp only
+  split <;> omega
 
 /-- Executing the checked projection takes exactly two word assignments and a
     return. It restores the source caller and carries the same memory. -/

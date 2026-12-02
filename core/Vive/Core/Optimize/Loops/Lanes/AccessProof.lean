@@ -9,17 +9,17 @@ private theorem same_layout {x y : ByteLayout} (hit : x == y) : x = y := by
   cases x <;> cases y <;> first | rfl | contradiction
 
 /-- The values used by the emitted span tests before the first group. -/
-structure Inputs where
+structure Preflight where
   word : Nat → UInt64
   extent : Nat → UInt64
 
-def Span.first (s : Span) (f : Inputs) : Nat := (f.word s.cursor).toNat
-def Span.origin (s : Span) (f : Inputs) : Nat := ((s.base.map f.word).getD 0).toNat
-def Span.length (s : Span) (f : Inputs) : Nat := (f.extent s.view).toNat
+def Span.first (s : Span) (f : Preflight) : Nat := (f.word s.cursor).toNat
+def Span.origin (s : Span) (f : Preflight) : Nat := ((s.base.map f.word).getD 0).toNat
+def Span.length (s : Span) (f : Preflight) : Nat := (f.extent s.view).toNat
 
 /-- Scalar arithmetic of `cClipPrefix`. Its multiply is reached only if
     the requested last sample is out of range. -/
-def Span.clip (s : Span) (f : Inputs) (requested : Nat) : Nat :=
+def Span.clip (s : Span) (f : Preflight) (requested : Nat) : Nat :=
   let i := s.first f
   let n := s.length f
   if s.unitByte then min requested (n - i - s.offset) else
@@ -40,12 +40,12 @@ theorem Span.cut (s : Span) {i count last : Nat} (counted : 0 < count)
   have lo := (Nat.div_lt_iff_lt_mul s.divisorFits.1).mp (show i / s.divisor < last+1 by omega)
   omega
 
-def Span.address (s : Span) (f : Inputs) (k : Nat) := s.indexAt (s.origin f) (s.first f + k)
+def Span.address (s : Span) (f : Preflight) (k : Nat) := s.indexAt (s.origin f) (s.first f + k)
 
-def Span.Fit (s : Span) (f : Inputs) (k : Nat) : Prop :=
+def Span.Fit (s : Span) (f : Preflight) (k : Nat) : Prop :=
   s.first f + k < UInt64.size ∧ s.address f k + s.layout.bytes ≤ s.length f
 
-private theorem sample_bound (s : Span) (f : Inputs) (base : s.origin f ≤ s.length f)
+private theorem sample_bound (s : Span) (f : Preflight) (base : s.origin f ≤ s.length f)
     (tail : s.endOffset ≤ s.length f - s.origin f)
     (limit : (s.first f+k)/s.divisor ≤ (s.length f-s.origin f-s.endOffset)/s.scale) :
     s.address f k + s.layout.bytes ≤ s.length f := by
@@ -55,7 +55,7 @@ private theorem sample_bound (s : Span) (f : Inputs) (base : s.origin f ≤ s.le
   unfold Span.endOffset at tail room
   omega
 
-theorem Span.clip_fits (s : Span) (f : Inputs) (count : Nat) :
+theorem Span.clip_fits (s : Span) (f : Preflight) (count : Nat) :
     s.clip f count ≤ count ∧ ∀ k < s.clip f count, s.Fit f k := by
   have fi : s.first f < UInt64.size := (f.word s.cursor).toNat_lt
   have size : s.length f < UInt64.size := (f.extent s.view).toNat_lt
@@ -112,10 +112,10 @@ private theorem retained {s : Span} (xs seen : List Span)
       · left; exact later
       · right; exact early
 
-def Plan.clipped (plan : Plan p) (f : Inputs) (requested : Nat) :=
+def Plan.clipped (plan : Plan p) (f : Preflight) (requested : Nat) :=
   plan.spans.foldl (fun n s => s.clip f n) requested
 
-private theorem all_clipped (spans : List Span) (f : Inputs) (requested : Nat) :
+private theorem all_clipped (spans : List Span) (f : Preflight) (requested : Nat) :
     let result := spans.foldl (fun n s => s.clip f n) requested
     result ≤ requested ∧ ∀ s ∈ spans, ∀ k < result, s.Fit f k := by
   induction spans generalizing requested with
@@ -230,7 +230,7 @@ theorem Plan.transfer_bound (plan : Plan p) (selected : plan.transfer = some t)
 
 /-- Unsigned address evaluation after any number of completed lanes.
     The optional base and descriptor are kept from the preflight. -/
-theorem Span.Fit.unsigned {s : Span} {f : Inputs} {done lane : Nat}
+theorem Span.Fit.unsigned {s : Span} {f : Preflight} {done lane : Nat}
     (ok : s.Fit f (done + lane)) :
     let cursor := f.word s.cursor + done.toUInt64 + lane.toUInt64
     let term := cursor / s.divisor.toUInt64 * s.scale.toUInt64
