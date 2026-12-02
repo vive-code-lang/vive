@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean.Server.Utils
 import Vive.Editor.Inspect
+import Vive.Editor.Holes
 import Vive.Editor.Diagnostics
 import Vive.Surface.Authoring.Syntax
 
@@ -122,7 +123,6 @@ private def Server.query (s : Server) (method : String) (params : Json) : Except
   if method == "textDocument/documentSymbol" then return idx.outline
   let p ← params.getObjValAs? Lean.Lsp.Position "position"
   if method == "textDocument/signatureHelp" then return toJson (idx.signatureHelp p f.previous)
-  if method == "textDocument/completion" then return idx.complete p f.previous
   let some (target,range) := idx.resolve? p | return Json.null
   match method with
   | "textDocument/definition" => return toJson target.location
@@ -132,10 +132,41 @@ private def Server.query (s : Server) (method : String) (params : Json) : Except
   | _ => return Json.mkObj [("range",toJson range),("contents",Json.mkObj [
       ("kind","plaintext"),("value",toJson target.detail)])]
 
-private def Server.inspectSite (s : Server) (params : Json) : IO Json := do
+private def Server.versioned (s : Server) (params : Json) : IO (Lean.Lsp.VersionedTextDocumentIdentifier × OpenFile) := do
   let arg ← IO.ofExcept (params.getObjValAs? Lean.Lsp.VersionedTextDocumentIdentifier "textDocument")
   let f ← IO.ofExcept (s.findDoc arg.uri)
   unless arg.version? == some f.version do throw (IO.userError "source version changed")
+  return (arg,f)
+
+private def Server.texts (s : Server) := s.docs.map fun _ item => item.index.doc.map.source
+
+private def Server.holes (s : Server) (params : Json) : IO Json := do
+  let (arg,f) ← s.versioned params
+  let fills ← IO.ofExcept <| Surface.Package.jsonPairs ((params.getObjVal? "fills").toOption.getD (Json.mkObj []))
+  let pairs ← IO.ofExcept <| fills.mapM fun (name,value) => do return (name,← value.getStr?)
+  let result ← Holes.query f.index.doc s.texts s.project pairs
+  return result.setObjVal! "textDocument" (toJson arg)
+
+private def Server.completion (s : Server) (params : Json) : IO Json := do
+  let doc ← IO.ofExcept (params.getObjValAs? Lean.Lsp.TextDocumentIdentifier "textDocument")
+  let f ← IO.ofExcept (s.findDoc doc.uri)
+  let pos ← IO.ofExcept (params.getObjValAs? Lean.Lsp.Position "position")
+  let d := f.index.doc
+  if (d.row (pos.line+1)).any (·.text == "?") then
+    let .ok holes := Holes.discover d | return f.index.complete pos f.previous
+    if let some h := holes.find? (fun h => h.range.start ≤ pos && pos ≤ h.range.end) then
+      let result ← Holes.query d s.texts s.project []
+      let rows ← IO.ofExcept (result.getObjValAs? (Array Json) "holes")
+      let row := (rows.find? (fun j => Surface.Driver.string? j "name" == some h.name)).get!
+      let options ← IO.ofExcept (row.getObjValAs? (Array Json) "completions")
+      return .arr <| options.map fun item =>
+        let text := (Surface.Driver.string? item "text").get!
+        let edit : Lean.Lsp.TextEdit := {range := h.range,newText := text}
+        Json.mkObj [("label",toJson text),("textEdit",toJson edit)]
+  return f.index.complete pos f.previous
+
+private def Server.inspectSite (s : Server) (params : Json) : IO Json := do
+  let (_, f) ← s.versioned params
   if let some e := f.index.error then throw (IO.userError e)
   let name ← IO.ofExcept (params.getObjValAs? String "entry")
   let selector ← match ← IO.ofExcept (params.getObjValAs? (Option Nat) "pc") with
@@ -144,22 +175,19 @@ private def Server.inspectSite (s : Server) (params : Json) : IO Json := do
       let pos ← IO.ofExcept (params.getObjValAs? Lean.Lsp.Position "position")
       pure s!"line:{pos.line+1}"
   let trials ← IO.ofExcept (params.getObjValAs? (Option (List String)) "trials")
-  let texts := s.docs.map fun _ item => item.index.doc.map.source
-  return toJson (← inspect f.index.doc texts s.project name selector (trials.getD []))
+  return toJson (← inspect f.index.doc s.texts s.project name selector (trials.getD []))
 
 /-- Validate a body replacement in the current editor overlay. The client
     receives a versioned WorkspaceEdit. This request never writes a file. -/
 private def Server.bodyEdit (s : Server) (params : Json) : IO Json := do
-  let arg ← IO.ofExcept (params.getObjValAs? Lean.Lsp.VersionedTextDocumentIdentifier "textDocument")
-  let f ← IO.ofExcept (s.findDoc arg.uri)
-  unless arg.version? == some f.version do throw (IO.userError "source version changed")
+  let (arg, f) ← s.versioned params
   let name ← IO.ofExcept (params.getObjValAs? String "entry")
   let text ← IO.ofExcept (params.getObjValAs? String "text")
   let some range := f.index.bodies[name]? | throw (IO.userError s!"no editable body for '{name}'")
   let doc := f.index.doc
   IO.ofExcept (Surface.Authoring.fragment doc.path text)
   let map := Lean.Server.applyDocumentChange doc.map (.rangeChange range text)
-  let files := (s.docs.map fun _ item => item.index.doc.map.source).insert doc.path map.source
+  let files := s.texts.insert doc.path map.source
   let project ← s.project.mapM (·.refresh files (some doc.path))
   let updated ← validate (Document.parse doc.path map.source) files {s with project}
   if let some e := updated.error then throw (IO.userError e)
@@ -173,7 +201,7 @@ private def capabilities := Json.mkObj [
   ("signatureHelpProvider",Json.mkObj [("triggerCharacters",toJson #["(",","])]),
   ("definitionProvider",toJson true),("hoverProvider",toJson true),
   ("documentSymbolProvider",toJson true),("referencesProvider",toJson true),
-  ("completionProvider",Json.mkObj [("triggerCharacters",toJson #["."])])]
+  ("completionProvider",Json.mkObj [("triggerCharacters",toJson #[".","?"])])]
 
 def serve (provider : Option FilePath := none) (project : Option Project := none) : IO UInt32 := do
   let input ← IO.getStdin
@@ -189,6 +217,12 @@ def serve (provider : Option FilePath := none) (project : Option Project := none
     | .request id "initialize" _ =>
       out.writeLspMessage (.response id (Json.mkObj [
         ("serverInfo",Json.mkObj [("name","Vive")]),("capabilities",capabilities)]))
+    | .request id "vive/holes" params =>
+      try out.writeLspMessage (.response id (← s.holes (toJson params)))
+      catch e => out.writeLspMessage (.responseError id .invalidParams e.toString none)
+    | .request id "textDocument/completion" params =>
+      try out.writeLspMessage (.response id (← s.completion (toJson params)))
+      catch e => out.writeLspMessage (.responseError id .invalidParams e.toString none)
     | .request id "vive/inspect" params =>
       try out.writeLspMessage (.response id (← s.inspectSite (toJson params)))
       catch e => out.writeLspMessage (.responseError id .invalidParams e.toString none)
@@ -201,7 +235,7 @@ def serve (provider : Option FilePath := none) (project : Option Project := none
     | .request id method params =>
       match method with
       | "textDocument/documentSymbol" | "textDocument/definition" | "textDocument/hover"
-      | "textDocument/completion" | "textDocument/references" | "textDocument/signatureHelp" =>
+      | "textDocument/references" | "textDocument/signatureHelp" =>
         match s.query method (toJson params) with
         | .ok value => out.writeLspMessage (.response id value)
         | .error e => out.writeLspMessage (.responseError id .invalidParams e none)

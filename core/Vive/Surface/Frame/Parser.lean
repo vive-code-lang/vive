@@ -75,6 +75,7 @@ structure State where
   lines : Array Source.Line := #[]
   locals : Array String := #[]
   bindings : Std.HashMap String String := {}
+  labelPlaces : List (String × List (String × String)) := []
   types : Std.HashMap String String := {}
   scope : Std.HashSet String := {}
   nested : Bool := false
@@ -343,6 +344,7 @@ def State.procedureBody (s : State) (declaration : Source.Declaration) : Source.
       lines := lines.push s.lines[i]
   return {declaration with
     body := lines
+    labelPlaces := s.labelPlaces
     wordArithmetic := s.logical.map (·.arithmetic)
     missingCalls? := if s.missingCalls.isEmpty then none else some s.missingCalls.toList}
 

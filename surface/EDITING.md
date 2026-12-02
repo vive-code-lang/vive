@@ -1,5 +1,9 @@
 # Checked body edits
 
+Use [typed holes](../editors/vive/README.md#typed-holes) to get local
+completions and check several unfinished branches together. The edit protocol
+below applies complete definitions.
+
 ## Edit several definitions together
 
 Use `./dev edit` for a coordinated change to a program. Select the outermost

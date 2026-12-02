@@ -451,6 +451,9 @@ mutual
     let logical := (← get).logical
     if next == ":" then
       let n ← name; expect ":"
+      let s ← get
+      let aliases := s.projections.toList ++ s.bindings.toList.filter (fun (source,place) => source != place)
+      unless aliases.isEmpty do set {s with labelPlaces := (n.text,aliases) :: s.labelPlaces}
       emit n.toSite [n.text ++ ":"]
     else if logical.isSome && ["drop","clear"].contains t.text && next != "(" && next != "=" then
       discard take

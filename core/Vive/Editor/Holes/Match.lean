@@ -1,0 +1,244 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Editor.Edits
+import Vive.Editor.Holes.Source
+
+namespace Vive.Editor.Holes
+open Core Compiler.Inspect
+open Lean (Json toJson)
+
+structure Peer where
+  spelling : String
+  worker : CheckedProc
+  call : Surface.Frame.Callable
+  value? : Option Edits.Value
+
+/-- Shared by every hole and completion in the snapshot. -/
+structure Context where
+  program : Edits.Program
+  effects : Effects
+  requirements : Requirements.Context
+  src : Core.Program
+  peers : List Peer
+  typeNames : Std.HashMap String String
+  names : Std.HashSet String
+
+structure Frame where
+  worker : CheckedProc
+  pc : Nat
+  body : Proc
+  live : Check.Live
+  held : IR.Grants
+  slots : Array Slot
+  available : List (String × Nat)
+  places : Option Check.Places
+  loans : Check.PlaceLoans
+  logical? : Option Source.LogicalCall
+  exits : Option Bool
+  destinations : List Nat
+
+private def completion (text : String) (fields : List (String × Json) := []) :=
+  Json.mkObj (("text",toJson text) :: fields)
+
+private def Frame.finish (f : Frame) (live : Check.Live) (exit? : Option Bool) : Result Unit := do
+  let some ok := exit? | return ()
+  let expected := if ok then f.body.capabilities.yes else f.body.capabilities.no
+  unless Standard.rules.fits f.held.model expected.model do throw "protocol grants do not match this exit"
+  let mut live := live
+  -- The logical return clears taken scalars on the edge that consumes them.
+  if let some logical := f.logical? then
+    for n in logical.consumed do
+      let i ← Check.slotIndex f.body n
+      let slot := f.body.slots[i]!
+      if slot.ty.isScalar && !f.body.liveOnExit ok slot then live := live.set! i .vacant
+  Check.checkReturn f.body live ok
+
+private def Frame.transfer (f : Frame) (ctx : Context) (op : Op) : Result (Check.Live × Check.Live) := do
+  let scope : Check.TransferScope := {program := ctx.src, decl := f.body, slot := fun i => f.slots[i]!}
+  if let some ps := f.places then Check.checkPlaceAccess scope f.pc ps f.live f.loans op
+  Check.transfer scope f.pc (SlotState.hasLoan f.live) f.live op
+
+private def simple (ctx : Context) (f : Frame) : List Json := Id.run do
+  let [dst] := f.destinations | return []
+  let target := f.body.slots[dst]!
+  let mut options := #[]
+  if target.ty == .word then options := options.push ("0", some (Op.set dst (.lit 0)))
+  if target.ty == .boolean then
+    for b in [true,false] do options := options.push (toString b,some (.scalar dst (.boolSet b)))
+  for (n,i) in f.available do
+    let s := f.slots[i]!
+    if i == dst && f.exits.isSome then options := options.push (n,none)
+    else if target.ty == .ref s.ty then
+      options := options.push ("&" ++ n, some (.borrow dst i {}))
+    else if s.ty == target.ty then
+      if s.ty.isScalar then options := options.push (n, some (.scalar dst (.copy i)))
+      else if !s.ty.isBorrowed && !f.worker.decl.requiredReadOnly.contains i then options := options.push ("move " ++ n, some (.move i dst))
+    if let .ref elem := target.ty then
+      let .named name args := s.ty.referent | continue
+      let some record := ctx.src.records.find? (·.name == name) | continue
+      for field in record.fieldsAt args do
+        if field.ty != elem then continue
+        let .ok (path,_) := FieldProjection.resolve ctx.src.records f.body.origin s.ty [field.name] | continue
+        options := options.push ("&" ++ n ++ "." ++ field.name, some (.borrow dst i path))
+  return options.toList.filterMap fun (text,op) => do
+    let state ← match op with
+      | some candidate => do
+        guard (!f.worker.decl.requiredReadOnly.contains dst)
+        (f.transfer ctx candidate).toOption.map Prod.fst
+      | none => pure f.live
+    guard (f.finish state f.exits).isOk
+    return completion text
+
+/-- Select by formal name, otherwise by unique type. Never enumerate the
+    Cartesian product of possible bindings. -/
+private def select [Inhabited α] (name : String) (choices : List (String × α)) : Option α :=
+  choices.lookup name <|> (if choices.length == 1 then some choices.head!.2 else none)
+
+/-- A candidate is a single call in this frame. Use ordinary argument
+    resolution, transfer, generic obligations and both return checks. -/
+private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Json := do
+  let q := peer.worker
+  let c := peer.call
+  let outputs := c.successResults
+  guard (outputs.length == f.destinations.length && !outputs.isEmpty)
+  let dst := (outputs.map (·.name)).zip f.destinations
+  let slots := f.slots
+  let mut parents := []
+  let mut types := []
+  for (formal,i) in dst do
+    let t ← q.decl.args.find? (·.name == formal)
+    types ← (Check.inferCallBinding q.decl.name types t.ty slots[i]!.ty).toOption
+    guard (t.ty.subst types == slots[i]!.ty && !f.worker.decl.requiredReadOnly.contains i)
+    if let some source := t.exactRoot? then
+      if let some actual := slots[i]!.exactRoot? then parents := (source,actual) :: parents
+  let mut indices := #[]
+  let mut args := #[]
+  for (formal,k) in q.decl.args.zipIdx do
+    let (name,i) ← if !formal.live then do
+      let i ← dst.lookup formal.name
+      pure (slots[i]!.name,i)
+    else do
+      let choices := f.available.filterMap fun (name,index) => do
+        let slot := slots[index]!
+        let bs ← (Check.inferCallBinding q.decl.name types formal.ty slot.ty).toOption
+        guard (formal.ty.subst bs == slot.ty && !indices.contains index)
+        return (name,(name,index))
+      select ((parents.lookup formal.name).getD formal.name) choices
+    if formal.live then
+      types ← (Check.inferCallBinding q.decl.name types formal.ty slots[i]!.ty).toOption
+      let a ← c.inputs.find? (·.name == formal.name)
+      let mode := (c.mode a).argument
+      if f.worker.decl.requiredReadOnly.contains i then
+        guard mode.isEmpty
+        if slots[i]!.ty.isScalar then
+          guard (q.decl.requiredReadOnly.contains k || ScalarInputs.acceptsReadOnly ctx.program.checked q k)
+      args := args.push ((if mode.isEmpty then "" else mode ++ " ") ++ name)
+    indices := indices.push i
+  let ts ← (Check.inferredCallTypes q.decl.name q.decl.params types).toOption
+  let actuals := indices.toList.map fun i => (i,none)
+  let op ← (Check.resolveCall ctx.src ctx.program.checked.methods f.body q.decl ts actuals).toOption
+  if f.held.used then guard (!ctx.effects.faults.names.contains q.decl.name)
+  let (yes,no) ← (f.transfer ctx op).toOption
+  let mut yes := yes
+  -- A callee may return a taken input in its original place.
+  for (formal,i) in q.decl.args.zip indices.toList do
+    if let some dest := dst.lookup formal.name then
+      if dest != i then
+        let (state,_) ← (Check.effect ctx.src f.body yes (.move i dest)).toOption
+        yes := state
+  guard (f.finish yes f.exits).isOk
+  unless q.decl.withoutRefusal q.code && q.decl.linkageOrigin.isNone do
+    guard (f.finish no (some false)).isOk
+  let caller : Requirements.Call := ⟨f.body.name,f.body.body[f.pc]!.location,types⟩
+  let mut obligations := []
+  let site ← Requirements.select ctx.requirements.procs ctx.effects.faults (.step op 0 0) f.pc
+  for use in site.uses f.worker ctx.program.checked do
+    let residual ← (Requirements.reduce ctx.requirements f.body.name use).toOption
+    obligations := obligations ++ residual.map (fun r => Declarations.requirement false r.use)
+  for use in ctx.program.requirements.getD q.decl.name [] do
+    let residual ← (caller.forward ctx.requirements ⟨q.decl.name,use⟩).toOption
+    obligations := obligations ++ residual.map (fun r => Declarations.requirement false r.use)
+  let bindings := indices.toList.map fun i => slots[i]!.name
+  let call := JsonOutput.object <| callInfo ctx.program.checked ctx.effects q ts bindings
+  let text := peer.spelling ++ "(" ++ String.intercalate ", " args.toList ++ ")?"
+  return completion text [("call",toJson call),("requirements",toJson obligations)]
+
+private def payloads (ctx : Context) (f : Frame) :=
+  simple ctx f ++ ctx.peers.filterMap (call? ctx f)
+
+def frameReply (ctx : Context) (q : CheckedProc) (pc : Nat) (decl : Source.Declaration)
+    (hole : Hole) (site : Compiler.Inspect.Site) : Result Json := do
+  let kind := hole.kind
+  let aliases := (decl.labelPlaces.lookup hole.marker).getD []
+  let body := ValueInputs.bodyScope q.decl
+  let logical := decl.procedure.bind (·.frame.logical)
+  let names ← match kind with
+    | .exit ok => do
+      let some frame := logical | throw "return payload requires a logical procedure"
+      pure (if ok then frame.success else frame.failure)
+    | .assign n => pure [(aliases.lookup n).getD n]
+    | _ => pure []
+  let dests ← names.mapM (Check.slotIndex body)
+  let expected := dests.map fun i =>
+    let s := body.slots[i]!
+    let name := if let .assign n := kind then n else s.name
+    Json.mkObj [("name",toJson name),("type",toJson s.ty.spelling),("origins",toJson s.roots)]
+  let exit? := if let .exit ok := kind then some ok else none
+  let mut options := []
+  if let some live := site.live then
+    let slots := body.slots.toArray
+    let available := body.slots.zipIdx.filterMap fun (s,i) => do
+      guard (live[i]!.present == some true)
+      if let some (name,_) := aliases.find? (·.2 == s.name) then return (name,i)
+      guard (ctx.names.contains s.name && (aliases.lookup s.name).isNone)
+      return (s.name,i)
+    let places := Check.Places.ofSlots slots
+    let f : Frame := ⟨q, pc, body, live, site.held.getD {}, slots, available, places,
+      Check.PlaceLoans.ofState places slots live, logical, exit?, dests⟩
+    if kind == .statement then
+      for ok in [true,false] do
+        let head := if logical.isNone then (if ok then "return ok" else "return err")
+          else (if ok then "return" else "fail")
+        if (f.finish live (some ok)).isOk then
+          options := options ++ [completion head]
+        else if let some frame := logical then
+          let destinations ← (if ok then frame.success else frame.failure).mapM (Check.slotIndex body)
+          let values := payloads ctx {f with exits := some ok, destinations}
+          options := options ++ values.map fun v =>
+            v.setObjVal! "text" (toJson (head ++ " " ++ (Surface.Driver.string? v "text").get!))
+    else options := payloads ctx f
+  return Json.mkObj [("expected",toJson expected),("places",Json.mkObj (aliases.map fun (n,a) => (n,toJson a))),
+    ("exit",toJson (exit?.map fun ok => if ok then "ok" else "err")),
+    ("completions",toJson options)]
+
+/-- Value expressions use the Surface solver's nominal types and shadowing.
+    A machine word with a different domain is not a candidate. -/
+def valueReply (ctx : Context) (visible : List (String × String)) (v : Edits.Value) : Json := Id.run do
+  let ty := v.fn.result
+  let range? := v.domain?.map fun d => (d.lower,d.upper)
+  let display := fun n => ctx.typeNames.getD n n
+  let spelling := ty.spelling
+  let vars := visible.mergeSort (·.1 < ·.1)
+  let candidates := fun type => vars.filterMap fun (n,t) => if t == type then some n else none
+  let mut names := candidates spelling
+  if spelling == "Bool" then names := names ++ ["false","true"]
+  if let some (lo,hi) := range? then names := names ++ [toString (max lo (min hi 0))]
+  let mut options := names.map (fun n => completion n)
+  for c in ctx.peers do
+    let some v := c.value? | continue
+    let f := v.fn
+    if f.result != ty || !f.effects.isEmpty then continue
+    let .function decl := f.decl.value | continue
+    unless decl.params.all (·.mode == .value) do continue
+    let some args := f.params.toList.mapM (fun (name,t) =>
+      select name ((candidates t.spelling).map fun n => (n,n))) | continue
+    let text := c.spelling ++ "(" ++ String.intercalate ", " args ++ ")"
+    let call := Json.mkObj [("procedure",toJson c.spelling),
+      ("parameters",toJson (f.params.map fun (name,t) => (name,display t.spelling))),
+      ("effects",toJson (ctx.effects.report c.worker []))]
+    options := options ++ [completion text [("call",call)]]
+  let bounds := range?.map fun (lo,hi) => [Surface.Driver.integerJson lo,Surface.Driver.integerJson hi]
+  let expected := Json.mkObj [("type",toJson (display spelling)),("bounds",toJson bounds)]
+  return Json.mkObj [("expected",toJson [expected]),("visible",Json.mkObj (vars.map fun (n,t) => (n,toJson (display t)))),
+    ("completions",toJson options)]
+
+end Vive.Editor.Holes

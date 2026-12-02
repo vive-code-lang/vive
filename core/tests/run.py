@@ -25,7 +25,7 @@ SUITES = {
           for view in ('readonly-view', 'writable-view')),
     ]),
     'core-tooling': (['nativeC', 'packageCore', 'viveLsp', 'vive'], [
-        'tooling/inspection.py', 'tooling/edits.py',
+        'tooling/inspection.py', 'tooling/edits.py', 'tooling/holes.py',
         'tooling/debug.py', 'tooling/package_debug.py', 'tooling/lsp.py', 'tooling/project_lsp.py',
     ]),
     'core-word-unit': (['+unit.WordSSA'], []),

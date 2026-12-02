@@ -21,6 +21,7 @@ private structure SiteState where
   bindings : Array Json := #[]
   statements : Array Json := #[]
   refs : SiteMap Json := {}
+  callScopes : Std.HashMap String Env := {}
   deriving Inhabited
 
 private structure Index where
@@ -30,6 +31,7 @@ private structure Index where
   plan : Option Ownership.FunctionPlan
   model : Ownership.Model
   expected : Array Json := #[]
+  targets : Std.HashSet String := {}
 
 private def declare (ix : Index) (env : Env) (t : Token) (mode : Option String := none)
     (ty : Option Ty := none) : StateM SiteState Env := do
@@ -54,7 +56,10 @@ private partial def indexExpr (ix : Index) (e : Expr) (outer : Env) : StateM Sit
       let mut inner := outer
       for name in names do inner ← declare ix inner name
       indexExpr ix arm inner
-  | .call _ args => for arg in args do indexExpr ix arg outer
+  | .call name args =>
+    if ix.targets.contains name.text then
+      modify fun s => {s with callScopes := s.callScopes.insert name.text outer}
+    for arg in args do indexExpr ix arg outer
   | .unary _ e | .field e _ | .propagate _ e | .awaitTask _ e => indexExpr ix e outer
   | .binary _ a b | .index a _ b => indexExpr ix a outer; indexExpr ix b outer
   | .window a _ b c => indexExpr ix a outer; indexExpr ix b outer; indexExpr ix c outer
@@ -69,11 +74,9 @@ private def operands : Stmt → Array Expr
   | .branch e .. | .loop e _ | .count _ e _ | .patternBind _ _ e _ | .matchValue _ e _ => #[e]
   | .taskScope .. | .transfer _ => #[]
 
-private partial def indexBlock (ix : Index) (block : Array Stmt) (outer : Env) (loop : Json) (indexType : Option Ty) :
-    StateM SiteState Env := do
-  let mut env := outer
-  for st in block do
-    for e in operands st do indexExpr ix e env
+private def noteStatement (ix : Index) (env : Env) (loop : Json) (indexType : Option Ty)
+    (st : Stmt) : StateM SiteState (Json × Option (Array Json)) := do
+    if !ix.targets.isEmpty then return (.null, none)
     let s ← get
     let t := ix.heads.getD (st.site.line,st.site.column) (st.site.token (stmtKind st))
     let ref := Json.mkObj [("function",ix.fn),("ordinal",toJson s.statements.size),
@@ -108,6 +111,14 @@ private partial def indexBlock (ix : Index) (block : Array Stmt) (outer : Env) (
       ("bindings",toJson refs),("name_resolution",Json.mkObj shadows),("return_contract",Driver.typeJson ix.checked.result),
       ("domains",Json.mkObj domains),("core_admission","not-run")]
     set {s with statements := s.statements.push (ref.mergeObj (Json.mkObj fields))}
+    return (ref, owners)
+
+private partial def indexBlock (ix : Index) (block : Array Stmt) (outer : Env) (loop : Json) (indexType : Option Ty) :
+    StateM SiteState Env := do
+  let mut env := outer
+  for st in block do
+    for e in operands st do indexExpr ix e env
+    let (ref,owners) ← noteStatement ix env loop indexType st
     match st with
     | .bind t .. | .usingOwner _ t _ | .capture t _ => env ← declare ix env t
     | .unpack _ ts _ => for t in ts do env ← declare ix env t
@@ -141,6 +152,16 @@ private def indexFunction (ix : Index) (decl : FunctionDecl) (body : Array Stmt)
     discard <| indexBlock {ix with expected := expected.reverse} body env Json.null none
   return (init.run {}).2
 
+/-- Each editor placeholder is a distinct call. Reuse the lexical walk for
+    match arms, loop bindings and shadowing without generating statement reports. -/
+def callScopes (checked : CheckedFunction) (targets : Std.HashSet String) :
+    Std.HashMap String (List (String × String)) := Id.run do
+  let .function fn := checked.decl.value | return {}
+  let .statements body := fn.body | return {}
+  let ix : Index := {fn := .null, checked, heads := {}, plan := none, model := Ownership.Model.infer {}, targets}
+  return (indexFunction ix fn body).callScopes.map fun _ env => env.toList.filterMap fun (name,ref) =>
+    (ref.getObjValAs? String "type").toOption.map (name,·)
+
 /-- The source index uses the declarations before name qualification and the checked ownership plan.
     It exposes no independently mutable compiler object or generated cleanup-node identity. -/
 def sites (unit : UnitSource) (checked : CheckedModule) (plans : Array Ownership.Plan)
@@ -162,7 +183,7 @@ def sites (unit : UnitSource) (checked : CheckedModule) (plans : Array Ownership
     let name := names.getD d.name.text d.name.text
     let some f := byName[name]? | continue
     let plan := plans.findSome? (fun p => p.functions[name]?)
-    let state := indexFunction ⟨ref,f,unit.parsed.statementHeads,plan,model,#[]⟩ decl (body.getD #[])
+    let state := indexFunction {fn := ref, checked := f, heads := unit.parsed.statementHeads, plan, model} decl (body.getD #[])
     bindings := bindings ++ state.bindings
     statements := statements ++ state.statements
   return Json.mkObj [("functions",toJson functions),("bindings",toJson bindings),("statements",toJson statements)]

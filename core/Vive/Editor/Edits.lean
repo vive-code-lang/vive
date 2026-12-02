@@ -90,11 +90,17 @@ private def lineRanges (doc : Document) (chars : Surface.Authoring.Document) :
       ranges := ranges.insert (i+1,1) {name := name.text,start := chars.starts[i]!,body,stop}
   return ranges
 
-private abbrev Site := String × Nat × Nat
+abbrev Site := String × Nat × Nat
 
-private structure Syntax where
+structure Value where
+  fn : Surface.CheckedFunction
+  domain? : Option Surface.NumericDomain
+  contract : Json
+  deriving Inhabited
+
+structure Syntax where
   ranges : Std.HashMap Site Definition := {}
-  values : Std.HashMap Site (Array Json) := {}
+  values : Std.HashMap Site (Array Value) := {}
   interfaces : Array Json := #[]
   shared : Std.HashMap String Json := {}
   publicValues : Std.HashSet Site := {}
@@ -124,15 +130,18 @@ private def Syntax.addValue (x : Syntax) (file : String) (f : Surface.CheckedFun
   let value := Json.mkObj [("params",toJson args),("result",toJson f.result.spelling),
     ("public",toJson (x.publicValues.contains site)),("effects",toJson effects),
     ("domains",Json.mkObj domains.toList)]
-  {x with values := x.values.alter site fun vs => some ((vs.getD #[]).push value)}
+  let row : Value := ⟨f,types.domain f.result,value⟩
+  {x with values := x.values.alter site fun vs => some ((vs.getD #[]).push row)}
 
-private structure Program where
+structure Program where
   checked : Core.Checked
   requirements : Core.Requirements.Table
   modules : List Source.Module
   docs : Std.HashMap String Document
   paths : Array String
   authored : Syntax
+  files? : Option Source.Files
+  project? : Option Project
 
 private def standalone (r : Input) : IO Program := do
   let files ← Source.load r.file r.texts
@@ -153,7 +162,7 @@ private def standalone (r : Input) : IO Program := do
     for u in graph.modules do x := x.addModule u.path u.source u.parsed
     if let some f := frontend then
       for value in f.checked.functions do x := x.addValue (labels.get! value.path) value f.checked.types
-  return ⟨checked,requirements,modules,docs,files.sourcePaths,x⟩
+  return ⟨checked,requirements,modules,docs,files.sourcePaths,x,some files,none⟩
 
 private def packages (r : Input) : IO Program := do
   let project ← Project.refresh {packages := r.packages} (.ofList r.texts) none
@@ -194,7 +203,19 @@ private def packages (r : Input) : IO Program := do
   let checked ← IO.ofExcept (Compiler.Package.link units.toList)
   let rows := units.toList.flatMap (·.members)
   let requirements := Std.HashMap.ofList (rows.map fun m => (m.signature.name,m.requirements))
-  return ⟨checked,requirements,modules.toList,docs,paths,x⟩
+  return ⟨checked,requirements,modules.toList,docs,paths,x,none,some project⟩
+
+def load (r : Input) : IO Program :=
+  if r.packages.isEmpty then standalone r else packages r
+
+def Program.declarations (input : Program) : Std.HashMap (String × Nat × String) Source.Declaration := Id.run do
+  let mut sites := {}
+  for m in input.modules do
+    for d in m.declarations do
+      let some proc := d.procedure | continue
+      let name := d.sourceName?.getD (Source.Targets.name proc.name)
+      sites := sites.insert (d.header.file.getD "",d.header.number,name) d
+  return sites
 
 private def index (input : Program) : Except String Json := do
   let graph := input.checked
@@ -207,12 +228,7 @@ private def index (input : Program) : Except String Json := do
     let ranges := if Source.isSurface src || Surface.Frame.explicitModule src then frameRanges doc chars
                   else lineRanges doc chars
     for ((line,column),span) in ranges do spans := spans.insert (key,line,column) span
-  let mut sites : Std.HashMap (String × Nat × String) Source.Declaration := {}
-  for m in input.modules do
-    for d in m.declarations do
-      let some proc := d.procedure | continue
-      let name := d.sourceName?.getD (Source.Targets.name proc.name)
-      sites := sites.insert (d.header.file.getD "",d.header.number,name) d
+  let sites := input.declarations
   let procs := graph.proceduresByName.map fun _ (q : Core.CheckedProc) => q.decl
   let view : Core.Declarations.RequirementView := ⟨graph.methods,input.requirements,procs,graph.records,none⟩
   let effects ← Compiler.Inspect.Effects.ofChecked graph
@@ -245,7 +261,7 @@ private def index (input : Program) : Except String Json := do
     if let some declared := input.authored.shared[p.name]? then
       facts := ("value",declared) :: facts
     else if let some values := input.authored.values[site]? then
-      facts := ("value",if values.size == 1 then values[0]! else toJson values) :: facts
+      facts := ("value",if values.size == 1 then values[0]!.contract else toJson (values.map (·.contract))) :: facts
     rows := rows.push <| Json.mkObj [
       ("symbol",toJson p.name),("name",toJson p.sourceName),("file",toJson physical),("origin",toJson p.origin),
       ("range",toJson span),("arithmetic",toJson (d.bind (·.wordArithmetic))),
@@ -267,7 +283,7 @@ def run : IO UInt32 := do
   let stdout ← IO.getStdout
   try
     let r : Input ← IO.ofExcept ((Json.parse (← stdin.getLine)).bind fromJson?)
-    let input ← if r.packages.isEmpty then standalone r else packages r
+    let input ← load r
     stdout.putStrLn (← IO.ofExcept (index input)).compress
     stdout.flush
     -- Certify only the selected roots, on the same graph that passed admission.

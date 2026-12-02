@@ -67,6 +67,9 @@ def main():
                               ('inspect', 'show state and try calls at a Core source line or PC'),
                               ('coverage', 'report checks, proofs and native trust per Core procedure')]:
         commands.add_parser(name, help=description).add_argument('args', nargs=argparse.REMAINDER)
+    holes = commands.add_parser('holes', help='inspect typed holes and check proposed completions together',
+                                usage='%(prog)s FILE [--project DIR [--feature NAME]...] [--fill NAME TEXT]...')
+    holes.add_argument('args', nargs=argparse.REMAINDER)
     package = commands.add_parser('package', help='build and run the Core package driver')
     package.add_argument('args', nargs=argparse.REMAINDER)
     batch = commands.add_parser('edit', help='inspect, preview or apply checked definition edits', add_help=False)
@@ -156,9 +159,11 @@ def run_command(args, parser, resolved, tools):
             return
         run([resolved, 'build', *dict.fromkeys(map(lake_target, targets or TOOLS))], CORE)
         return
-    if args.command == 'edit':
+    if args.command in ('edit', 'holes'):
         run([resolved, '--quiet', '--log-level=error', 'build', 'viveLsp'], CORE, stdout=sys.stderr)
-        run([sys.executable, '-m', 'surface.tools.batch_edit', *args.args], Path.cwd())
+        command = ([CORE/'.lake/build/bin/viveLsp', '--holes'] if args.command == 'holes'
+                   else [sys.executable, '-m', 'surface.tools.batch_edit'])
+        run([*command, *args.args], Path.cwd())
         return
     if args.command == 'package':
         run([resolved, 'build', 'packageCore'], CORE)

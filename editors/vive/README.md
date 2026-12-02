@@ -59,6 +59,66 @@ independent numeric prototype. Run `make test-core-tooling` from the repository
 root for a protocol session and the [native debugger fixtures](../../core/design/debugging.md).
 The latter require Clang and either LLDB or GDB with GNU addr2line.
 
+## Typed holes
+
+Put `??name` where you need an expression. Each name is unique in the
+selected file. A bare `??` uses its one-based line and column, such as
+`3:12`. A Surface value expression can contain a hole wherever the solver
+can infer its type. In a logical `fn`, replace a whole `return` or `fail`
+payload, an assignment to a known place, a typed initializer, or the expression after the
+header's `=`. A hole can also stand for a whole frame statement.
+
+For example, save this draft as `route.vive`.
+
+```vive
+fn route(take x:owner, flag:word) -> y:owner ! x
+  if flag
+    fail ??keep
+  else
+    return ??send
+```
+
+```sh
+./dev holes route.vive
+./dev holes route.vive --fill send 'move x'
+./dev holes route.vive --fill send 'move x' --fill keep x
+```
+
+On refusal, `x` must stay live. On success, the owner must leave `x`
+and enter `y`. The first query suggests `x` and `move x` on the respective
+branches. The second checks the proposed move and still reports `keep`.
+Only the third reports `"admitted": true`. All three leave the file untouched.
+
+For a package, append `--project DIR` and any `--feature NAME` arguments.
+In LSP, send `vive/holes` with a versioned `textDocument` and an optional
+`fills` object mapping names to replacement text. The query reads the
+current open buffers. The response contains the proposed LSP `edits` and
+remaining `holes`. Ranges refer to the original buffer in UTF-16 units.
+Ordinary completion at a hole returns suggestions that replace the marker.
+
+Each hole reports its expected type and any loan roots, live owners, held
+grants and requirements. Under `slots`, `typePermissions` and
+`requiredLive.ok` / `requiredLive.err` have the same meaning as in
+[call inspection](../../core/design/checked-declarations.md#inspect-a-call).
+The `places` map resolves shadowed frame names to their slots.
+Surface values also list visible lexical bindings and known numeric
+bounds. A suggested call shows its argument or slot bindings and effects.
+
+Suggestions are local. The editor tries values, moves, field loans and
+single calls with arguments chosen by name, origin or unambiguous type.
+It skips unfinished callees, their callers and calls that need protocol
+grants. It doesn't search all argument combinations. You can supply other
+expressions with `--fill`.
+
+Each query checks the proposed edits together. For remaining holes it
+suspends the unfinished frame paths and infers value types with private
+placeholders. A suspended path has no continuation until it is filled.
+Local success can't establish what a filled branch will do to a later
+join or caller. An incomplete result always has `"admitted": false`.
+A rejected proposal returns the compiler diagnostic. Only a complete
+overlay goes through ordinary admission without placeholders. No query
+runs the program, and builds reject source with unresolved holes.
+
 ## VS Code
 
 Install the extension with `code --install-extension vive-syntax.vsix` or

@@ -1,0 +1,183 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+"""Compare local suggestions with complete admission and real LSP overlays."""
+from io import BytesIO
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lsp import SERVER, HERE, at, message, replies, utf16
+
+
+def query(path, *, reject=None, **fills):
+    args = [arg for name, text in fills.items() for arg in ("--fill", name, text)]
+    p = subprocess.run([SERVER, "--holes", path, *args], capture_output=True, text=True)
+    if reject is not None:
+        assert p.returncode == 2 and reject in json.loads(p.stderr)["reason"], p
+        return
+    assert p.returncode == 0, p.stderr
+    result = json.loads(p.stdout)
+    assert result["admitted"] == (result["status"] == "complete") == (not result["holes"])
+    return result["holes"]
+
+
+def options(hole):
+    return {x["text"]: x for x in hole["completions"]}
+
+
+def split(path):
+    draft = """fn pick(take item:owner, flag:word) -> accepted:owner ! refused:owner
+  if flag
+    fail move item
+  return move item
+
+fn use(take item:owner, flag:word) -> accepted:owner ! refused:owner
+  if try invoke pick(item, flag, a, b)
+    return ??yes
+  else
+    fail ??no
+"""
+    path.write_text(draft)
+    yes, no = query(path)
+    assert (yes["exit"], yes["owners"], list(options(yes))) == ("ok", ["a"], ["move a"])
+    assert (no["exit"], no["owners"], list(options(no))) == ("err", ["b"], ["move b"])
+    dest = next(s for s in no["slots"] if s["name"] == "refused")
+    assert dest["requiredLive"] == dict(ok=False, err=True)
+    assert dest["typePermissions"]["copy"] is None
+    remaining, = query(path, yes="move a")
+    assert remaining == no
+    query(path, no="move a", reject="not definitely live")
+    assert not query(path, yes="move a", no="move b")
+    assert path.read_text() == draft
+    cli = SERVER.with_name("vive")
+    native = SERVER.with_name("nativeC")
+    for cmd in ([cli, "check", path], [native, "export", path, "use", "example"]):
+        p = subprocess.run(cmd, capture_output=True, text=True)
+        assert p.returncode != 0 and "?" in p.stderr, p
+    path.write_text(draft.replace("??yes", "move a").replace("??no", "move b"))
+    subprocess.run([cli, "check", path], check=True, capture_output=True)
+
+
+def calls(path):
+    path.write_text("""record Pair value:word
+fn read(box:ref<Pair>) -> output:ref<word>@box = &box.value
+fn loan(x:ref<Pair>,y:ref<Pair>) -> result:ref<word>@x
+  return ??ref
+""")
+    hole, = query(path)
+    assert hole["expected"] == [dict(name="result", type="ref<word>", origins=["x"])]
+    offered = options(hole)
+    assert "&x.value" in offered and "&y.value" not in offered
+    call = offered["read(x)?"]["call"]
+    assert call["bindings"][-1]["origin"]["parents"] == ["x"]
+    assert not query(path, ref="read(x)?")
+    query(path, ref="&y.value", reject="must derive from 'x'")
+
+    path.write_text("""fn pass<T>(take x:T, flag:word) -> y:T ! x
+  if flag fail x
+  return move x
+fn choose(take x:owner, flag:word) -> y:owner ! x = ??send
+""")
+    hole, = query(path)
+    text = "pass(move x, flag)?"
+    call = options(hole)[text]["call"]
+    assert call["types"] == ["owner"]
+    assert call["bindings"][0]["err"] and not call["bindings"][0]["ok"]
+    assert not query(path, send=text)
+
+    path.write_text("""fn duplicate<T>(x:T) -> y:T
+  dup(y, x)
+  return y
+fn borrow(x:owner) -> y:owner = ??copy
+fn use(x:word) -> y:word = ??use
+""")
+    copy, use = query(path)
+    assert "duplicate(x)?" not in options(copy) and "duplicate(x)?" in options(use)
+    query(path, copy="duplicate(x)?", reject="copying")
+
+    path.write_text("import channel\nproc choose in x:word @tx ok x @tx err x\n  ??keep\nend\n")
+    hole, = query(path)
+    assert hole["heldGrants"] == ["@tx"] and list(options(hole)) == ["return ok"]
+    query(path, keep="return err", reject="grants")
+
+
+def local_places(path):
+    path.write_text("""fn test(flag:word,x:word) -> y:word
+  if flag
+    let x:bool = ??shadow
+    return ??one
+  else
+    let w = 2
+    ??two
+""")
+    shadow, one, two = query(path)
+    assert set(options(shadow)) == {"true", "false"}
+    assert not one["reachable"] and "return w" in options(two)
+    one, two = query(path, shadow="true")
+    assert one["reachable"] and "x" not in options(one)
+    assert "return x" in options(two)
+    assert not query(path, shadow="true", one="flag", two="return w")
+
+
+def scalar(path):
+    (path.parent / "helper.vive").write_text(
+        "module helper; pub domain N = 1..255;\n"
+        "aside(x:N) -> N { return x; } pub step(x:N) -> N { return aside(x); }")
+    path.write_text("module entry; import helper; pub go(x:helper.N) -> helper.N { return ??value; }")
+    value, = query(path)
+    assert value["expected"] == [dict(type="helper.N", bounds=[1, 255])]
+    assert set(options(value)) == {"x", "1", "helper.step(x)"}
+    query(path, value="false", reject="Bool")
+    assert not query(path, value="helper.step(x)")
+
+
+def project(work):
+    shutil.copytree(HERE.parent / "packages/mixed", work)
+    path = work / "policy.vive"
+    original = path.read_text()
+    doc = dict(uri=path.as_uri(), version=1)
+    draft = """module packet;
+implements valid(input, index) {
+    match read(input, index) {
+        Found(value) => { /* 🍋 ??ignored */ return ??yes; }
+        Short => { return ??no; }
+    }
+}
+"""
+    def ask(id, **fills):
+        return message("vive/holes", dict(textDocument=doc, fills=fills), id)
+
+    pos = at(3, utf16(draft.splitlines()[3].split("??yes")[0]))
+    data = [
+        message("initialize", {"capabilities": {}}, 1), message("initialized", {}),
+        message("textDocument/didOpen", dict(textDocument=dict(**doc, text=draft, languageId="vive"))),
+        ask(2), ask(3, yes="value != 0"), ask(4, yes="value != 0", no="false"),
+        message("textDocument/completion", dict(textDocument=doc, position=pos), 5),
+        message("vive/holes", dict(textDocument={**doc, "version": 0}), 6),
+        message("shutdown", id=7), message("exit"),
+    ]
+    p = subprocess.run([SERVER, "--project", work], input=b"".join(data), capture_output=True, check=True)
+    results = {r["id"]: r for r in replies(BytesIO(p.stdout)) if "id" in r}
+    yes, no = results[2]["result"]["holes"]
+    assert yes["visible"]["value"] == "packet.Word" and "value" not in no["visible"]
+    assert yes["range"]["start"] == pos
+    assert not results[3]["result"]["admitted"] and results[4]["result"]["admitted"]
+    assert len(results[4]["result"]["edits"]) == 2
+    assert any(x["textEdit"] == dict(range=yes["range"], newText="true") for x in results[5]["result"])
+    assert "source version" in results[6]["error"]["message"]
+    assert path.read_text() == original
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp).resolve()
+        path = root / "entry.vive"
+        split(path)
+        calls(path)
+        local_places(path)
+        scalar(path)
+        project(root / "packet")
+    print("Hole completions, split duties, loan origins, grants, executable rejection and package overlays passed")

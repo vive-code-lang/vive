@@ -130,6 +130,8 @@ structure Declaration where
   procedure : Option Procedure := none
   sourceName? : Option String := none
   sourceSlots : List (String × String) := []
+  /-- Lexical place aliases at authored labels, before Core resolves its slots. -/
+  labelPlaces : List (String × List (String × String)) := []
   /-- Resolved arithmetic for an authored logical body. Moving the body
       can pin the mode at this column if it was inherited. -/
   wordArithmetic : Option WordArithmetic := none

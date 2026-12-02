@@ -3,6 +3,7 @@ import Vive.Editor.Server
 import Vive.Editor.Edits
 
 def main : List String → IO UInt32
+  | "--holes" :: args => Vive.Editor.Holes.command args
   | ["--edit-index"] => Vive.Editor.Edits.run
   | [] | ["--stdio"] => Vive.Editor.serve
   | ["--core-library",path] => Vive.Editor.serve (some path)

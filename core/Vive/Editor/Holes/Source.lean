@@ -1,0 +1,132 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Editor.Index
+import Vive.Source.Module
+
+namespace Vive.Editor.Holes
+
+open Surface (Token)
+open Lean.Lsp (Range TextEdit)
+
+inductive Kind where
+  | value
+  | exit (ok : Bool)
+  | assign (name : String)
+  | statement
+  deriving Inhabited, BEq
+
+structure Hole where
+  name : String
+  marker : String
+  kind : Kind
+  range : Range
+  mask : TextEdit
+
+private def adjacent (a b : Token) := a.line == b.line && a.column + a.text.length == b.column
+
+/-- Marker tokens occur only in editor requests. Strings and comments belong to
+    the ordinary lexer. Distinct names survive changes to neighboring branches. -/
+def discover (doc : Document) : Except String (Array Hole) := do
+  let tokens := doc.rows.flatten
+  let braced := Source.isSurface doc.map.source || Surface.Frame.explicitModule doc.map.source
+  let mut depth := 0
+  let mut frame := !braced
+  let mut raw := false
+  let mut holes := #[]
+  let mut occupied := Std.HashSet.ofList (tokens.toList.map (·.text))
+  let mut names : Std.HashSet String := {}
+  for (a,i) in tokens.zipIdx do
+    let some b := tokens[i+1]? | continue
+    if depth == 0 && Identifier.valid b.text &&
+        (["fn","proc"].contains a.text || (!braced && a.text == "implements")) then
+      frame := true
+      raw := !braced && a.text != "fn"
+    if a.text == "{" then depth := depth+1
+    if a.text == "}" then depth := depth-1
+    if braced && depth == 0 && [";","}"].contains a.text then frame := false
+    unless a.text == "?" && b.text == "?" && adjacent a b do continue
+    let tail? := tokens[i+2]?.filter fun t => adjacent b t && Identifier.valid t.text
+    let last := tail?.getD b
+    let name := (tail?.map (·.text)).getD s!"{a.line}:{a.column}"
+    if names.contains name then throw s!"duplicate hole '{name}'"
+    names := names.insert name
+    let mut marker := s!"_vive_hole_{holes.size}"
+    while occupied.contains marker do marker := marker ++ "_"
+    occupied := occupied.insert marker
+    let range := doc.span (a,last)
+    if !frame then
+      holes := holes.push ⟨name,marker,.value,range,{ range, newText := marker ++ "()" }⟩
+      continue
+    -- A missing frame expression suspends its path before assigning any
+    -- outputs or satisfying an exit. All other paths remain checkable.
+    let prior := tokens[i-1]!
+    let same := braced || prior.line == a.line
+    let next := tokens[i + (if tail?.isSome then 3 else 2)]?
+    unless next.all (fun t => t.text == ";" || (!braced && t.line > a.line)) do
+      throw s!"{name}: select a whole frame expression or statement"
+    let suspension := marker ++ if raw then ": jump " ++ marker else ":jump(" ++ marker ++ ")"
+    let row := doc.row a.line
+    let (kind,first,stop,text) ←
+      if same && !raw && ["return","fail"].contains prior.text then do
+        let text := if !braced && row[0]!.text == "if" then
+          "\n" ++ String.mk (List.replicate (row[0]!.column + 1) ' ') ++ suspension
+          else suspension
+        pure (Kind.exit (prior.text == "return"),prior,last,text)
+      else if same && !raw && prior.text == "=" then do
+        if depth == 0 && row.any (·.text == "fn") then
+          if braced then
+            let some semi := next | throw s!"{name}: missing ';'"
+            pure (.exit true,prior,semi, "{ " ++ suspension ++ "; }")
+          else pure (.exit true,prior,last,"\n  " ++ suspension)
+        else
+          let mut head := i-2
+          while head > 0 && !["{",";","}"].contains tokens[head-1]!.text &&
+              (braced || tokens[head-1]!.line == a.line) do head := head-1
+          let first := tokens[head]!
+          if first.text == "let" then
+            let nextLine := if braced then "; " else "\n" ++ String.mk (List.replicate (first.column-1) ' ')
+            pure (.assign tokens[head+1]!.text,prior,last,nextLine ++ suspension)
+          else
+            let target := tokens[i-2]!
+            pure (.assign target.text,target,last,suspension)
+      else if !same || ["{",";","}"].contains prior.text then
+        pure (.statement,a,last,suspension)
+      else throw s!"{name}: select a return, fail, assignment, or whole statement"
+    holes := holes.push ⟨name,marker,kind,range,{range := doc.span (first,stop), newText := text}⟩
+  return holes
+
+structure Draft where
+  source : String
+  remaining : Array Hole
+  edits : Array TextEdit
+
+/-- The scalar solver infers the result of a fresh private recursive helper
+    from each use. A frame marker is a branch with no continuation. Neither
+    representation leaves the query or goes to an interpreter or emitter. -/
+def overlay (doc : Document) (holes : Array Hole) (fills : List (String × String)) : Except String Draft := do
+  let mut supplied := Std.HashMap.ofList fills
+  if supplied.size != fills.length then throw "duplicate hole completion"
+  let mut remaining := #[]
+  let mut edits := #[]
+  let mut chunks := #[]
+  let mut start : String.Pos := 0
+  let src := doc.map.source
+  for h in holes do
+    let change ← if let some text := supplied[h.name]? then do
+      supplied := supplied.erase h.name
+      let edit : TextEdit := {range := h.range,newText := text}
+      edits := edits.push edit
+      pure edit
+    else do
+      remaining := remaining.push h
+      pure h.mask
+    chunks := chunks.push (src.extract start (doc.map.lspPosToUtf8Pos change.range.start))
+    chunks := chunks.push change.newText
+    start := doc.map.lspPosToUtf8Pos change.range.end
+  unless supplied.isEmpty do throw s!"unknown holes {String.intercalate ", " supplied.keys}"
+  chunks := chunks.push (src.extract start src.endPos)
+  for h in remaining do
+    if h.kind == .value then
+      chunks := chunks.push ("\n" ++ h.marker ++ "() { return " ++ h.marker ++ "(); }\n")
+  return ⟨String.join chunks.toList, remaining, edits⟩
+
+end Vive.Editor.Holes
