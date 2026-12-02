@@ -78,6 +78,18 @@ private def scalar (g : Checked) : IO Unit := do
   let reads : BitDemand.Plan := {windows := .ofList [(pc,.full .u64le)]}
   check ((reads.read pc .u8).layout == .u8) "reused the footprint of a wider field"
 
+/-- Every assignment reads the old value twice. The saved index must
+    survive a later overwrite, even after many substitutions. -/
+private def sharedOperands (p : CheckedProc) : IO Unit := do
+  let mut env : Loops.Affine.Point.Env := {parameter := fun _ => none}
+  env := env.put 0 (.coordinate 0)
+  for _ in [:40] do
+    env := Loops.Affine.Point.advance p env (.bin .add 0 (.reg 0) (.reg 0)) [0]
+  env := Loops.Affine.Point.advance p env (.set 1 (.reg 0)) [1]
+  env := env.clear [0]
+  check ((env.get 0).isNone && (env.get 1).any (fun v => v.eval (fun _ => 3) (fun _ => 0) == 3*2^40))
+    "lost the old index at a shared operand"
+
 private def guarded (g : Checked) : IO Unit := do
   let inputs := InputPlan.analyze g
   let minima := fun root size => Loops.validateExtents g root inputs (.ofList [("fields",[(0,size)])])
@@ -184,6 +196,7 @@ def main : IO Unit := do
   provider
   let g ← IO.ofExcept (Vive.Compiler.fromSource source)
   scalar g
+  sharedOperands (← IO.ofExcept (g.procedure "take"))
   guarded g
   let pr ← IO.ofExcept (run g "sample")
   let some w := pr.procedures.find? (·.proc.decl.name == "sample") | throw (IO.userError "sample")
