@@ -34,15 +34,68 @@ starting at the named entry cannot reach a missing or ill-typed context.
 caller's unpassed slots on each return, the required result origins, and
 the vacancy of a consumed destination ticket at the fill continuation.
 
-## Where the proof starts
+## Inferring the contexts
 
-The ordinary compiler directly uses the proven [type formation](../Vive/Core/Typing/Type.lean)
-and [loan-origin](../Vive/Core/Loans.lean) decisions. For the full
-graph, [`Typing.certify`](../Vive/Core/Typing.lean) asks admission to
-propose annotations, then checks them against the allocated instructions,
-recorded occupancy and unwind masks. The theorem covers explicit
-annotations. It does not prove that source inference terminates or finds
-annotations whenever they exist.
+[The graph reader](../Vive/Core/Typing.lean) reconstructs incoming
+contexts directly from the allocated instructions. Its main theorem is
+
+```lean
+(Typing.certifyWith graph entry plan).isOk ↔
+  ∃ notes, Typing.Implicit graph entry plan notes
+```
+
+`Implicit` requires the supplied preservation plan, a derivation of
+the frames from each body’s entry, and `WellTyped`. The quantifier
+includes all finite assignments of structural permissions, shared
+inputs, fault effects and protocol grants. `certify_iff` specializes
+this result to the plan chosen by the compiler. The checker validates
+that plan too. Completeness concerns that choice of plan.
+
+One [derivation round](../Vive/Core/Typing/Propagation.lean) takes the
+least extension of the current table that includes every outgoing
+`Next` edge. Different reads merge their possible parents in slot
+order. A forgettable value can lose definite occupancy. Other
+incompatible states have no join. A vacancy fact survives only if
+incoming paths agree. Losing it can enable another refusal edge.
+Every change consumes some of the table’s remaining precision.
+[The rank proof](../Vive/Core/Typing/Join.lean) lets the executable
+worklist run until stable, with no iteration limit. It revisits only
+instructions whose context changed.
+
+`certified_procedure` identifies that fixed point in the actual
+certificate. [`Flow.Solution.flows`](../Vive/Core/Typing/Principal.lean)
+establishes the entry and continuation rules directly from the fixed
+point. When `Flow.independent` holds, the same file proves the result
+is the least of **all** closed tables, and one exists precisely when
+the solver succeeds. Retiring a returned window or opening a resource
+or scoped partition can rebind parents from the incoming frame.
+For those procedures the unconditional result is the unique fixed
+point justified by successive least extensions.
+
+[Grant inference](../Vive/Core/Typing/Authority.lean) handles both
+call exits, window preflight, all four worker outcomes and unstarted
+workers. A grant must agree exactly at a join. Each reachable
+instruction therefore needs at most one visit. The inferred grant map
+satisfies the protocol rules whenever any map does.
+
+## Termination and the compiler boundary
+
+With explicit structural, alias, fault and preservation contracts,
+[`Typing.infer`](../Vive/Core/Typing/Inference.lean) is a terminating
+decision procedure for existence of derived frame contexts and valid
+grants. Automatic contract inference uses the
+[finite reachability theorem](../Vive/Analysis/Reachable.lean) for
+[structural and alias obligations](../Vive/Core/Typing/Contracts.lean)
+and [fault propagation](../Vive/Core/Typing/Faults.lean). Every finite
+solution bounds those searches. The automatic reader has no termination
+proof for malformed recursive declarations that generate infinitely
+many distinct instantiated types.
+
+The ordinary compiler uses the proven [type formation](../Vive/Core/Typing/Type.lean)
+and [loan-origin](../Vive/Core/Loans.lean) decisions. The proof reader
+reconstructs frames independently of admission and checks them against
+the actual occupancy and unwind masks. Its result does not establish
+completeness of the source resolver or the optimized mask producer.
 
 For example, a comparison can queue its success edge while its refusal
 path clears a temporary and loops back. The next comparison can succeed

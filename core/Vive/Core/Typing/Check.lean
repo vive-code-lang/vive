@@ -32,11 +32,11 @@ private def each (test : α → Verdict) : List α → Verdict
     each test xs = .ok () ↔ ∀ x ∈ xs, test x = .ok () := by
   induction xs <;> simp_all [each]
 
-private def preflight : Op → Bool
+def preflight : Op → Bool
   | .call _ _ _ ws => !ws.isEmpty
   | _ => false
 
-private theorem preflight_edge (refusal : preflight op = true) :
+theorem preflight_edge (refusal : preflight op = true) :
     Next g pc s (.step op a b) b s := by
   unfold preflight at refusal
   split at refusal

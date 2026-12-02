@@ -28,7 +28,7 @@ def occupied : SlotState → Bool
 
 def forgettable (s : Slot) := s.derivedForget.isSome || s.ty.isScalar || (s.ty matches .var _ | .host _)
 
-private def reader : SlotState → Bool
+def reader : SlotState → Bool
   | .borrowed .. | .child .. | .alternatives .. => true
   | _ => false
 
@@ -40,17 +40,23 @@ private def remaining (f : Frame) (ending : List Nat) : Nat → Nat → List Nat
     let parents := (f[i]?.getD .vacant).parents
     if ending.contains i && !parents.isEmpty then parents.flatMap (remaining f ending n) else [i]
 
-def retire (g : Env) (f : Frame) (op : Op) : Frame := Id.run do
-  let ending := match op with | .endLoans ids => ids | .drop i => [i] | _ => []
-  if ending.isEmpty then return f
-  let mut next := f
-  for (s,i) in g.caller.args.zipIdx do
-    if s.ty.isWindow && s.origins.isSome then
+private def endingSlots : Op → List Nat
+  | .endLoans ids => ids
+  | .drop i => [i]
+  | _ => []
+
+private def returnedWindows (g : Env) :=
+  g.caller.args.zipIdx.filterMap fun (s,i) => if s.ty.isWindow && s.origins.isSome then some i else none
+
+def retire (g : Env) (f : Frame) (op : Op) : Frame :=
+  let ending := endingSlots op
+  if ending.isEmpty then f else
+    (returnedWindows g).foldl (fun next i =>
       let ps := (f[i]?.getD .vacant).parents
-      if ps.any ending.contains then
-        if let first :: rest := (ps.flatMap (remaining f ending ending.length)).eraseDups then
-          next := next.setIfInBounds i (.fromOrigins first rest)
-  return next
+      if !ps.any ending.contains then next else
+        match (ps.flatMap (remaining f ending ending.length)).eraseDups with
+        | [] => next
+        | first :: rest => next.setIfInBounds i (.fromOrigins first rest)) f
 
 /-- A join can discard an exact projection or add parents. It cannot grant
     a new field projection, revive an owner or erase an affine obligation. -/
@@ -163,15 +169,20 @@ private def written (g : Env) (op : Op) (dst : Nat) : SlotState := Id.run do
   if let some src := source g op dst then return issued g dst src
   return (g.roots dst).elim .live .loan
 
-private def taken (g : Env) (f : Frame) (op : Op) (i : Nat) : SlotState := Id.run do
-  if let .unpack .. := op then
-    if partitioned g op then
-      if let .named n _ := g.ty i then
-        if let some r := g.record n then
-          if r.isResource || r.isScoped then
-            let parents := (f[i]?.getD .vacant).parents
-            return .partitioned ((List.range f.size).filter parents.contains) r.isResource
-  return .vacant
+/-- An unpack takes just its record. Resource and scoped partitions
+    continue to retain the original parents after that take. -/
+private def retainedPartition (g : Env) (op : Op) : Option Bool := do
+  let .unpack a _ := op | none
+  guard (partitioned g op)
+  let .named n _ := g.ty a | none
+  let r ← g.record n
+  guard (r.isResource || r.isScoped)
+  return r.isResource
+
+private def taken (g : Env) (f : Frame) (op : Op) (i : Nat) : SlotState :=
+  match retainedPartition g op with
+  | none => .vacant
+  | some resource => .partitioned ((List.range f.size).filter (f[i]?.getD .vacant).parents.contains) resource
 
 /-- The frame rule copies the incoming state outside explicit writes.
     Primitive refusal has no writes. Calls use both declared exits. -/
@@ -191,6 +202,32 @@ def updates (g : Env) (f : Frame) (op : Op) (ok : Bool) : List (Nat × SlotState
 
 def result (g : Env) (f : Frame) (op : Op) (ok : Bool) :=
   (updates g f op ok).foldl (fun a (i,v) => a.setIfInBounds i v) f
+
+/-- These operations write states determined by their operands and exits.
+    Retiring a returned window and opening a partition can instead rebind
+    a parent that was present in the incoming context. -/
+def constantWrites (g : Env) (op : Op) : Bool :=
+  ((endingSlots op).isEmpty || (returnedWindows g).isEmpty) &&
+    (retainedPartition g op).isNone
+
+theorem unchanged_retire (h : constantWrites g op) : retire g f op = f := by
+  simp only [constantWrites,Bool.and_eq_true,Bool.or_eq_true] at h
+  rcases h.1 with no | no
+  · simp [retire,no]
+  · simp [retire,List.isEmpty_iff.mp no]
+
+private theorem same_taken (h : constantWrites g op) (i : Nat) : taken g a op i = taken g b op i := by
+  have k : retainedPartition g op = none := Option.isNone_iff_eq_none.mp ((Bool.and_eq_true_iff.mp h).2)
+  simp [taken,k]
+
+theorem same_updates (h : constantWrites g op) (w : a.size = b.size) :
+    updates g a op ok = updates g b op ok := by
+  unfold updates
+  split
+  · rfl
+  · rfl
+  · rw [w]
+  · simp only [same_taken (a := a) (b := b) h]
 
 /-- Bind each nested position to its own field role, or to the declared
     projection through the wrapper's single parent. -/

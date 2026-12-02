@@ -1,0 +1,158 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Typing.Contracts
+
+namespace Vive.Core.Typing.Faults
+
+abbrev Set := Std.HashSet String
+private abbrev Cause := String × Option String
+
+private def direct (d : Proc) :=
+  d.nativeLeaf.any (fun leaf => match leaf with | .linked w => w.mayFault | _ => false)
+
+private def start (g : Env) : List Cause :=
+  (if direct g.caller then [(g.caller.name,none)] else []) ++
+    g.caller.callback.toList.map (fun cb => (g.caller.name,some cb.1))
+
+private def site (g : Env) (_ : Notes) (_ : CheckedProc) (_ : Nat) (ins : Instr) : List Cause :=
+  match ins with
+  | .step (.call name ..) .. => [(g.caller.name,some name)]
+  | _ => if (ins.faultArgsWith (fun _ _ => false)).isSome then [(g.caller.name,none)] else []
+
+private def Implies (s : Set) (edge : Cause) : Prop := edge.2.all s.contains → edge.1 ∈ s
+
+private theorem initial : (∀ e ∈ start g, Implies s e) ↔
+    (direct g.caller → g.caller.name ∈ s) ∧
+    ∀ cb ∈ g.caller.callback.toList, cb.1 ∈ s → g.caller.name ∈ s := by
+  simp only [start,List.forall_mem_append,List.forall_mem_map,Implies]
+  cases direct g.caller <;> simp [Std.HashSet.mem_iff_contains]
+
+private theorem instruction : (∀ e ∈ site g n q pc ins, Implies s e) ↔
+    ((ins.faultArgsWith (fun name _ => s.contains name)).isSome → g.caller.name ∈ s) := by
+  unfold site
+  split
+  · simp [Implies,Instr.faultArgsWith]
+  · unfold Instr.faultArgsWith
+    split <;> simp_all [Implies]
+    rename_i contra
+    exact (contra _ _ _ _ _ _ rfl rfl rfl rfl rfl rfl).elim
+
+private def seeds (xs : List Cause) := xs.filterMap fun (n,d) => if d.isNone then some n else none
+private def edges (xs : List Cause) := xs.filterMap fun (n,d) => d.map (n,·)
+
+private theorem implies_iff : (∀ e ∈ xs, Implies s e) ↔
+    (∀ n ∈ seeds xs, n ∈ s) ∧ ∀ a b, (a,b) ∈ edges xs → b ∈ s → a ∈ s := by
+  simp [seeds,edges,Implies,List.mem_filterMap,Std.HashSet.mem_iff_contains]
+  constructor
+  · intro ok
+    exact ⟨fun _ _ _ h a b => by cases a; cases b; exact ok _ _ h rfl,
+      fun _ _ _ _ h a b => by cases a; cases b; exact ok _ _ h⟩
+  · rintro ⟨roots,follow⟩ name (_|target) mem on
+    · exact roots _ _ _ mem rfl rfl
+    exact follow _ _ _ _ mem rfl rfl on
+
+private def Closed (p : Checked) (n : Notes) (s : Set) :=
+  ∀ e ∈ Contracts.roots p n start site, Implies s e
+
+private def Subset (a b : Set) := ∀ n ∈ a, n ∈ b
+
+def collect (p : Checked) (n : Notes) : Except Failure Set :=
+  let causes := Contracts.roots p n start site
+  ((dependents (edges causes) (seeds causes)).mapError (Failure.mk "" none)).map Std.HashSet.ofList
+
+private theorem least (h : Closed p n n.faulty) :
+    ∃ s, collect p n = .ok s ∧ Closed p n s ∧ Subset s n.faulty := by
+  obtain ⟨sources,follows⟩ := implies_iff.mp h
+  obtain ⟨xs,done,sub⟩ := dependents_least (allowed := n.faulty.toList)
+    (fun _ h => Std.HashSet.mem_toList.mpr (sources _ h))
+    (fun a b edge hb => Std.HashSet.mem_toList.mpr (follows a b edge (Std.HashSet.mem_toList.mp hb)))
+  let s := Std.HashSet.ofList xs
+  have incl : ∀ x, x ∈ s ↔ x ∈ xs := by
+    intro x
+    simp [s,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList]
+  refine ⟨s,by simp only [collect,done]; rfl,implies_iff.mpr ⟨?_,?_⟩,?_⟩
+  · intro x seed
+    apply (incl x).mpr
+    apply Decidable.byContradiction
+    intro miss
+    exact (unaffected_calls done miss).1 seed
+  · intro a b edge mem
+    apply (incl a).mpr
+    apply Decidable.byContradiction
+    intro miss
+    exact (unaffected_calls done miss).2 _ edge ((incl b).mp mem)
+  · exact fun x hx => Std.HashSet.mem_toList.mp (sub ((incl x).mp hx))
+
+private theorem faults_of_typed (typed : WellTyped p root n) : Closed p n n.faulty := by
+  refine (Contracts.all_roots _).mpr fun q hq => ?_
+  obtain ⟨⟨_,_,_,leaf,callback⟩,sites⟩ := typed.atProc q hq
+  refine ⟨initial.mpr ⟨leaf,?_⟩,fun pc ins impl active hit => instruction.mpr ?_⟩
+  · intro key mem
+    obtain ⟨_,_,_,call⟩ := callback _ mem
+    exact call
+  obtain ⟨s,hs⟩ := Option.isSome_iff_exists.mp active
+  rw [if_pos impl] at sites
+  obtain ⟨_,_,fetch,permit,_⟩ := sites.2.2 pc (Array.getElem?_eq_some_iff.mp hit).1 _ hs
+  cases Option.some.inj (hit.symm.trans fetch)
+  exact permit.2.1
+
+private theorem fewer_args {ins : Instr} (sub : Subset src dst)
+    (args : ins.faultArgsWith (fun name _ => src.contains name) = some xs) :
+    ins.faultArgsWith (fun name _ => dst.contains name) = some xs := by
+  unfold Instr.faultArgsWith
+  split <;> try assumption
+  · rename_i name ts args' ws y z
+    simp only [Instr.faultArgsWith] at args
+    have yes : name ∈ src := by simpa [Std.HashSet.mem_iff_contains] using congrArg Option.isSome args
+    simpa [Std.HashSet.mem_iff_contains.mp yes,Std.HashSet.mem_iff_contains.mp (sub _ yes)] using args
+  rename_i a b c d e
+  rw [Instr.faultArgsWith.eq_6 _ _ a b c d e] at args
+  exact args
+
+private theorem fewer_needs (sub : Subset src n.faulty) :
+    needs g {n with faulty := src} q pc ins ⊆ needs g n q pc ins := by
+  simp only [needs]
+  cases opts : ins.faultArgsWith (fun name _ => src.contains name) with
+  | none => cases ins.faultArgsWith (fun name _ => n.faulty.contains name) <;> simp
+  | some xs => simp [fewer_args sub opts]
+
+private theorem fewer_grants (sub : Subset src dst) (ok : Authorized p q pc held dst g ins) :
+    Authorized p q pc held src g ins := by
+  unfold Authorized at *
+  split <;> try assumption
+  · obtain ⟨target,found,split,valid,frame,guard_,more⟩ := ok
+    exact ⟨target,found,split,valid,frame,fun h => guard_ (sub _ h),more⟩
+  split at ok <;> simp_all
+
+private theorem replace (typed : WellTyped p root n) (closed : Closed p n faults)
+    (sub : Subset faults n.faulty) : WellTyped p root {n with faulty := faults} := by
+  refine ⟨typed.entry,typed.procedures,typed.records,typed.fields,typed.preservation,
+    typed.permissions,typed.shared,?_,?_⟩
+  · intro used q mem
+    obtain ⟨leaf,entry,sites⟩ := typed.grants used q mem
+    refine ⟨leaf,entry,fun pc hi s hs => ?_⟩
+    obtain ⟨_,hit,allowed⟩ := sites _ hi _ hs
+    exact ⟨_,hit,fewer_grants sub allowed⟩
+  intro q mem
+  obtain ⟨⟨sig,uses,ro,_,cb⟩,sites⟩ := typed.atProc q mem
+  obtain ⟨head,next⟩ := (Contracts.all_roots _).mp closed q mem
+  obtain ⟨leaf,callback⟩ := initial.mp head
+  refine ⟨⟨sig,uses,ro,leaf,?_⟩,?_⟩
+  · intro c hc
+    obtain ⟨_,hit,arity,_⟩ := cb _ hc
+    exact ⟨_,hit,arity,callback _ hc⟩
+  by_cases inside : body q
+  · simp only [inside,if_true] at sites ⊢
+    refine ⟨sites.1,sites.2.1,fun pc hi s point => ?_⟩
+    obtain ⟨recorded,ins,fetch,may,safe,steps⟩ := sites.2.2 pc hi s point
+    have on : n.active q.decl.name pc := Option.isSome_iff_exists.mpr ⟨s,point⟩
+    exact ⟨recorded,ins,fetch,⟨may.1,instruction.mp (next pc ins inside on fetch),
+      fun t h => may.2.2 t (fewer_needs sub h)⟩,safe,steps⟩
+  simpa [inside] using sites
+
+theorem complete (typed : WellTyped p root n) :
+    ∃ faults, collect p {plan := n.plan,frames := n.frames} = .ok faults ∧
+      WellTyped p root {n with faulty := faults} := by
+  obtain ⟨s,ran,closed,sub⟩ := least (faults_of_typed typed)
+  exact ⟨s,ran,replace typed closed sub⟩
+
+end Vive.Core.Typing.Faults

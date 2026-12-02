@@ -81,6 +81,40 @@ theorem unaffected_calls {α : Type} [BEq α] [Hashable α] [LawfulBEq α]
     cases Except.ok.inj hcs
     exact admitted (all a (predecessor edge))
 
+private theorem predecessor_edge {α : Type} [BEq α] [LawfulBEq α] [Hashable α]
+    {a b : α} {edges : List (α × α)} (hit : a ∈ (predecessors edges)[b]?.getD []) : (a,b) ∈ edges := by
+  induction edges with
+  | nil => simp [predecessors] at hit
+  | cons pair rest ih =>
+    obtain ⟨c,k⟩ := pair
+    by_cases eq : k = b
+    · subst k
+      simp [predecessors] at hit
+      exact hit.elim (fun same => by simp [same]) (fun later => .tail _ (ih later))
+    apply List.mem_cons_of_mem
+    exact ih (by simpa [predecessors,Std.HashMap.getElem?_insert,eq] using hit)
+
+/-- The executable reverse walk succeeds and stays within every finite
+    set containing the seeds and closed under the given dependencies. -/
+theorem dependents_least {α : Type} [BEq α] [Hashable α] [LawfulBEq α]
+    {edges : List (α × α)} {seeds allowed : List α} (roots : seeds ⊆ allowed)
+    (closed : ∀ a b, (a,b) ∈ edges → b ∈ allowed → a ∈ allowed) :
+    ∃ found, dependents edges seeds = .ok found ∧ found ⊆ allowed := by
+  cases seeds with
+  | nil => exact ⟨[],rfl,by simp⟩
+  | cons s ss =>
+    let next := fun b : α => Except.ok (ε := String) ((predecessors edges)[b]?.getD [])
+    obtain ⟨found,run⟩ := (Analysis.Reachable.admits_iff_finite_solution
+      (roots := s :: ss) (callees := next)).mpr ⟨allowed,roots,
+        fun b hit => ⟨_,rfl,fun a ha => closed a b (predecessor_edge ha) hit⟩⟩
+    refine ⟨found,run,?_⟩
+    intro a ha
+    have path := ((Analysis.Reachable.reachableFromRoots_exact run).2.1 a).mp ha
+    clear ha
+    induction path with
+    | root h => exact roots h
+    | step _ edge mem ih => cases Except.ok.inj edge; exact closed _ _ (predecessor_edge mem) ih
+
 /-- Inspect the type spelling once. Nominal representation dependencies are
     computed once per graph, even for recursive generic stores. Explicit type
     arguments also matter when a callee installs one in hidden local storage. -/

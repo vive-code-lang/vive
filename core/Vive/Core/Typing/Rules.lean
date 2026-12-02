@@ -14,7 +14,7 @@ namespace Vive.Core.Typing
 structure Point where
   frame : Frame
   vacancy : Option VacantSuffix.Fact := none
-  deriving Inhabited
+  deriving Inhabited, DecidableEq
 
 structure Notes where
   plan : CallFrame.Plan := {}

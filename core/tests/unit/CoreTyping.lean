@@ -27,7 +27,8 @@ private def delayedSuccess : Bool := Id.run do
   if q.occupiedAt pc 1 then return false
   let changed := q.code.set! pc (.step (.set 0 (.reg 1)) pc pc)
   let altered := {q with graph := SSA.build q.decl changed {}}
-  return !(Typing.check {graph with procs := [altered]} "loop" witness.val).isOk
+  let changed := {graph with procs := [altered]}
+  return !(Typing.check changed "loop" witness.val).isOk && !(Typing.certify changed "loop").isOk
 
 #guard delayedSuccess
 
@@ -59,3 +60,55 @@ private def swappedParents : Bool := Id.run do
 private def loans : Array SlotState := #[.live,.alternatives 0 2 [],.borrowed 1,.borrowed 1]
 #guard !CoveredBy.check loans [0] 3
 #guard CoveredBy.check loans [0,2] 3
+
+private def choose := "proc choose<T> in flag:word a:ref<T> b:ref<T> value?:T ok = value err =
+  locals selected:ref<T>
+  eq flag 0 -> left right
+left:
+  borrow.place selected a
+  jump use
+right:
+  borrow.place selected b
+use:
+  dup value selected
+  return ok
+end"
+
+/-- Both arms end at the same projection. Implicit inference must
+    protect both possible parents until the reference expires. -/
+private def joinedParents : Bool := Id.run do
+  let .ok graph := Vive.Compiler.fromSource choose | return false
+  let .ok proof := Typing.certify graph "choose" | return false
+  let some q := graph.findProc? "choose" | return false
+  let some pc := q.code.findIdx? (fun i => i matches .step (.scalar _ (.project ..)) ..) | return false
+  let some s := proof.val.point "choose" pc | return false
+  return s.frame[4]?.map (·.parents) == some [1,2]
+
+#guard joinedParents
+
+private def closeBoth := "import channel
+proc finish in flag:word @tx ok flag:word err flag:word
+  eq flag 0 -> left right
+left:
+  channel.close-tx
+  jump done
+right:
+  channel.close-tx
+done:
+  return ok
+end"
+
+/-- Bypassing one close leaves the data slots unchanged but makes it
+    impossible to assign protocol grants to the shared return. -/
+private def incompatibleGrants : Bool := Id.run do
+  let .ok graph := Vive.Compiler.fromSource closeBoth | return false
+  let .ok proof := Typing.certify graph "finish" | return false
+  let some q := graph.findProc? "finish" | return false
+  let some pc := q.code.findIdx? (fun i => i matches .step (.protocol _) ..) | return false
+  let some (.step _ dst _) := q.code[pc]? | return false
+  let broken := {q with graph := SSA.build q.decl (q.code.set! pc (.jump dst)) {}}
+  let grants := Typing.Authority.infer graph broken proof.val.faulty
+  return !decide (Typing.Protocols graph broken grants.val proof.val.faulty) &&
+    !(Typing.certify {graph with procs := [broken]} "finish").isOk
+
+#guard incompatibleGrants

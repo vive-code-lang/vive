@@ -17,13 +17,13 @@ def Arrives (q : CheckedProc) (held : Grants) (dst : Nat) (g : Standard.Ctx) : P
 
 instance : Decidable (Arrives q held dst g) := by unfold Arrives; infer_instance
 
-private def exits (d : Proc) (ok : Bool) :=
+def exits (d : Proc) (ok : Bool) :=
   (if ok then d.capabilities.yes else d.capabilities.no).model
 
-private def cut (q : CheckedProc) (pc : Nat) (usual : IR.GrantCut) :=
+def cut (q : CheckedProc) (pc : Nat) (usual : IR.GrantCut) :=
   ((q.decl.body[pc]?.bind (·.grantCut)).getD usual).model
 
-private def authority : Vive.Std.Operation → Standard.Op
+def authority : Vive.Std.Operation → Standard.Op
   | .sendWord block _ => .inl (.channel (.send block (.word 0)))
   | .recvWord block _ => .inl (.channel (.recv block .word))
   | other => other.model
