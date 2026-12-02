@@ -80,10 +80,23 @@ structure Body where
   terms : Array Term := #[]
   tests : Array Test := #[]
   reads : Array Span := #[]
+  covered : ∀ s, .read s ∈ terms → s ∈ reads := by simp
   windows : Array Span := #[]
   store : Option Stores := none
   readsAfterStore : Bool := false
-  deriving Inhabited, Repr
+  deriving Repr
+
+instance : Inhabited Body := ⟨{}⟩
+
+private def Body.push (b : Body) (t : Term) : Body :=
+  let reads := if let .read s := t then b.reads.push s else b.reads
+  { b with terms := b.terms.push t, reads
+           covered := by
+             intro s hit
+             rcases Array.mem_push.mp hit with old | rfl
+             · have := b.covered s old
+               cases t <;> simp [reads,this]
+             · simp [reads] }
 
 /-- Range checks cover every load, each narrowed call argument, and the
 furthest byte written in each lap. Only actual reads contribute dependencies. -/
@@ -134,7 +147,7 @@ def Body.upperBounds (body : Body) : StoredWord.Bounds :=
 whose origin advances with the lane. -/
 inductive ViewBinding where
   | whole (home : Nat)
-  | slice (start : Span) (bytes : Nat)
+  | slice (start : Span) (bytes : Nat) (fits : start.offset + bytes < UInt64.size)
 
 structure Lap where
   body : Body := {}
@@ -194,7 +207,7 @@ def Lap.value (lap : Lap) (node : Term) : Lap × Value := Id.run do
       if lap.body.negates no yes then term := .magnitude yes
       else if lap.body.negates yes no then term := .magnitude no
   | _ => pure ()
-  return ({lap with body := {lap.body with terms := lap.body.terms.push term}}, .term lap.body.terms.size)
+  return ({lap with body := lap.body.push term}, .term lap.body.terms.size)
 
 def Lap.term (lap : Lap) (slot : Nat) (node : Term) : Lap :=
   let (next,v) := lap.value node

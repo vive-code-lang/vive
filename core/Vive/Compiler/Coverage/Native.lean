@@ -83,6 +83,9 @@ private def bounds (l : Native.Lowering) (root : String) (report : Native.Bounds
     "Vive.Core.Native.GuardedAccess.lap_bound","Vive.Core.Native.GuardedAccess.point_bound",
     "Vive.Core.Native.GuardedAccess.read_bound","Vive.Core.Native.GuardedAccess.shared_bound",
     "Vive.Core.Loops.Affine.Point.packed_bound","Vive.Core.Loops.Ordered.Approved.bulk_bound",
+    "Vive.Core.Loops.Lanes.Plan.read_bound","Vive.Core.Loops.Lanes.Plan.store_bound",
+    "Vive.Core.Loops.Lanes.Plan.window_bound","Vive.Core.Loops.Lanes.Plan.block_bound",
+    "Vive.Core.Loops.Lanes.Plan.transfer_bound","Vive.Core.Loops.Lanes.Span.Fit.unsigned",
     "Vive.Core.Native.Emitter.metadata_bound","Vive.Core.Native.Emitter.cell_checked"]
   let result :=
     if report.sourceTables then proved

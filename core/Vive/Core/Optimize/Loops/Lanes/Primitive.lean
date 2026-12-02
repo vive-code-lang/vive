@@ -4,20 +4,19 @@ import Vive.Core.Optimize.Loops.Lanes.Address
 namespace Vive.Core.Loops.Lanes
 
 private def Lap.span (lap : Lap) (view : Nat) (layout : ByteLayout) (index : Arg) : Option Span := do
-  let start ← lap.project? view index layout.bytes
-  return {start with layout}
+  let start ← lap.project? view index layout.bytes (by cases layout <;> decide)
+  return {start.val with layout,tailFits := start.property}
 
 def Lap.primitive (lap : Lap) (ty : Nat → Ty) : Op → Option Lap
   | .byteLoad d view index layout | .octetLoad d view index layout => do
     let span ← lap.span view layout index
     let next := lap.term d (.read span)
     return {next with body := {next.body with
-      reads := next.body.reads.push span
       readsAfterStore := next.body.readsAfterStore || next.body.store.isSome}}
   | .len d view => do
     match ← lap.views[view]?.join with
     | .whole root => return lap.term d (.extent root)
-    | .slice _ count => return lap.bind d (some (.literal count.toUInt64))
+    | .slice _ count _ => return lap.bind d (some (.literal count.toUInt64))
   | .byteStore view index val layout => do
     let s ← lap.span view layout index
     let v ← lap.read val

@@ -13,13 +13,20 @@ structure Span where
   scale : Nat := 1
   divisor : Nat := 1
   layout : ByteLayout := .u8
-  deriving BEq, Inhabited, Repr
+  scaleFits : 0 < scale ∧ scale < UInt64.size
+  divisorFits : 0 < divisor ∧ divisor < UInt64.size
+  tailFits : offset + layout.bytes < UInt64.size
+  deriving DecidableEq, Repr
+
+instance : Inhabited Span := ⟨{view := 0, cursor := 0, scaleFits := by decide,
+                                divisorFits := by decide, tailFits := by decide}⟩
 
 def Span.project? (view : Nat) (layout : ByteLayout) (index : Affine.Index) : Option Span := do
   let [t] := index.terms | none
-  guard (0 < t.scale && t.scale < UInt64.size && 0 < t.divisor && t.divisor < UInt64.size &&
-    index.offset + layout.bytes < UInt64.size)
-  return ⟨view,t.axis,index.offset,index.base,t.scale,t.divisor,layout⟩
+  if fit : (0 < t.scale ∧ t.scale < UInt64.size) ∧ (0 < t.divisor ∧ t.divisor < UInt64.size) ∧
+      index.offset + layout.bytes < UInt64.size then
+    return ⟨view,t.axis,index.offset,index.base,t.scale,t.divisor,layout,fit.1,fit.2.1,fit.2.2⟩
+  none
 
 def Span.unitByte (s : Span) : Bool :=
   s.base.isNone && s.scale == 1 && s.divisor == 1 && s.layout == .u8
@@ -61,13 +68,11 @@ theorem Span.project_index {view layout index s} (hit : project? view layout ind
     cases tail with
     | cons u us => simp [project?,terms] at hit
     | nil =>
-      by_cases usable : (0 < t.scale && t.scale < UInt64.size && 0 < t.divisor &&
-          t.divisor < UInt64.size && index.offset + layout.bytes < UInt64.size) = true
-      · simp [project?,terms,usable,guard] at hit
-        subst s
+      simp only [project?,terms] at hit
+      split at hit
+      · cases Option.some.inj hit
         simp [indexAt,Affine.Index.eval,terms]
-      · simp [project?,terms,usable,guard] at hit
-        contradiction
+      · contradiction
 
 /-- The last lane bounds every earlier lane, including every byte of a
     packed element. A duplicated chroma sample has the same address. -/

@@ -127,11 +127,13 @@ private partial def enter (context : Context) (stack : List String) (speculative
       state := state.bind formal (← caller.read (.reg actual))
   for w in windows do
     let .literal count ← caller.read w.count | none
-    guard (count != 0)
-    let start ← caller.project? args[w.position]! w.start count.toNat
-    let last := {start with offset := start.offset + count.toNat - 1}
-    state := {state with views := state.views.set! w.position (some (.slice start count.toNat)),
-                         body := {state.body with windows := state.body.windows.push last}}
+    if positive : 0 < count.toNat then
+      let start ← caller.project? args[w.position]! w.start count.toNat positive
+      let last := {start.val with layout := .u8, offset := start.val.offset + count.toNat - 1,
+                                  tailFits := by have := start.property; simp only [ByteLayout.bytes]; omega}
+      state := {state with views := state.views.set! w.position (some (.slice start.val count.toNat start.property)),
+                           body := {state.body with windows := state.body.windows.push last}}
+    else return ← none
   let post := Thunk.mk fun _ => do
     guard (p.code.size ≤ caller.mapperSteps)
     joins p

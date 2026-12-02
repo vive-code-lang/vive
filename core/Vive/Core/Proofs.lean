@@ -79,6 +79,7 @@ import Vive.Core.Reference.FrameOccupancy.Arena.Separation
 import Vive.Core.Reference.Provider.Shared
 import Vive.Core.Reference.Provider.CallbackAssets
 import Vive.Core.Native.Transfers.Check
+import Vive.Core.Optimize.Loops.Lanes.Bounds
 import Vive.Core.Native.GuardedBounds
 import Vive.Core.Native.ScheduledBounds
 import Vive.Core.Native.CallBoundsProof

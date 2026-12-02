@@ -28,7 +28,8 @@ structure Plan (p : CheckedProc) where
   testAt : ∃ cmp left right yes no,
     p.code[header]? = some (.step (.cmp cmp left right) yes no)
   commitLanes : Option Nat := none
-  transfer : Option Transfer := none
+  transfer : Option Transfer
+  transfer_eq : transfer = body.transfer? counter reductions wordBounds
 
 /-- A transaction covers at most sixteen source bytes per stream by default.
     A profile can vary the commit boundary to trade guard work against replay. -/
@@ -163,7 +164,7 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   let bounds := Thunk.mk fun _ => body.upperBounds
   return ⟨head,counter,limit,body,bounds,rfl,Thunk.mk (fun _ => body.wordRanges),rfl,
     cursors,reductions,writes,[],64+4*members.size-lap.mapperSteps,⟨cmp,left,right,yes,no,h⟩,none,
-    body.transfer? counter reductions bounds⟩
+    body.transfer? counter reductions bounds,rfl⟩
 
 def compile? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
     (unitCursors : Array Nat) (known : List (Nat × UInt64) := []) : Option (Plan p) :=

@@ -27,16 +27,19 @@ where
 
 /-- A fixed field of a bounded window retains its parent stream. Admission
 checks the whole call window, including unused prefix and suffix bytes. -/
-def Lap.project? (lap : Lap) (view : Nat) (index : Arg) (bytes : Nat) : Option Span := do
+def Lap.project? (lap : Lap) (view : Nat) (index : Arg) (bytes : Nat)
+    (positive : 0 < bytes) : Option {s : Span // s.offset + bytes < UInt64.size} := do
   let offset ← lap.read index
   match ← lap.views[view]?.join with
   | .whole root =>
     let start ← lap.body.address? lap.cursors root .u8 offset
-    guard (start.offset + bytes < UInt64.size)
-    return start
-  | .slice start count =>
+    if fit : start.offset + bytes < UInt64.size then return ⟨start,fit⟩ else none
+  | .slice start count outer =>
     let .literal at_ := offset | none
-    guard (at_.toNat + bytes ≤ count)
-    return {start with offset := start.offset + at_.toNat}
+    if fit : at_.toNat + bytes ≤ count then
+      let offset := start.offset + at_.toNat
+      have room : offset + bytes < UInt64.size := by dsimp only [offset]; omega
+      return ⟨{start with offset, layout := .u8, tailFits := by simp only [ByteLayout.bytes]; omega},room⟩
+    none
 
 end Vive.Core.Loops.Lanes
