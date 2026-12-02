@@ -100,10 +100,33 @@ theorem target_selected (h : target src linked named request = some symbol) :
     · simp [guard,roundtrip,Option.bind] at h
   · simp [guard,same,Option.bind] at h
 
+/-- Reconstruct the geometry of a typed view from the admitted element
+    and nominal record definitions. Only substitution can change it. -/
+def specializedObject (src : Inputs) (d : Proc) (args : List (String × Ty))
+    (op : ObjectOp Nat Arg) : Option (ObjectOp Nat Arg) := do
+  let place ← match op with
+    | .view v .. | .read _ v .. | .write v .. => pure v
+    | .fill .. => return op
+  let .view _ elem := (Check.slotAt d place).ty | none
+  let ty := elem.subst args
+  if ty == elem then return op
+  let shape ← (ObjectShape.ofType src.records ty).toOption
+  match op with
+  | .view v s i n _ => return .view v s i n shape.layout
+  | .read dst v i _ => return .read dst v i shape
+  | .write v i s _ => return .write v i s shape
+  | .fill .. => return op
+
 def instruction (src : Inputs) (linked : Checked) (named : Names)
-    (args : List (String × Ty)) : Instr → Option Instr
+    (d : Proc) (args : List (String × Ty)) : Instr → Option Instr
   | .step (.call n ts xs ws) y z =>
     (target src linked named (.ofCall n ts args)).map fun sym => .step (.call sym [] xs ws) y z
+  | ins@(.step (.scalar dst (.copy s)) y z) =>
+    let ty := (Check.slotAt d s).ty
+    if ty != .word && ty.subst args == .word then some (.step (.set dst (.reg s)) y z)
+    else some ins
+  | .step (.object op) y z =>
+    (specializedObject src d args op).map fun resolved => .step (.object resolved) y z
   | ins => some ins
 
 def decl (d : Proc) (inst : ProcInstance) (symbol : String) : Proc :=
@@ -125,7 +148,7 @@ def physical (d : Proc) (code : Array Instr) (cleanup : Cleanup)
 def prepare (src : Inputs) (linked : Checked) (named : Names) (symbol : String) : Option CheckedProc := do
   let inst ← instanceOf named symbol
   let d ← src.definition inst.name
-  let mapped := d.code.map (instruction src linked named (d.decl.params.zip inst.types))
+  let mapped := d.code.map (instruction src linked named d.decl (d.decl.params.zip inst.types))
   let worker := physical (decl d.decl inst symbol) (mapped.map (·.getD .fault))
     (.explicit d.unwind) (d.occupied.map Occupancy.narrow)
   if d.decl.name = inst.name ∧ d.decl.params.length = inst.types.length ∧ worker.code.map some = mapped
@@ -134,7 +157,7 @@ def prepare (src : Inputs) (linked : Checked) (named : Names) (symbol : String) 
 private theorem prepared (h : prepare src linked named symbol = some worker) :
     ∃ i raw, instanceOf named symbol = some i ∧ src.definition i.name = some raw ∧
       worker.decl = decl raw.decl i symbol ∧
-      worker.code.map some = raw.code.map (instruction src linked named (raw.decl.params.zip i.types)) := by
+      worker.code.map some = raw.code.map (instruction src linked named raw.decl (raw.decl.params.zip i.types)) := by
   unfold prepare at h
   cases request : instanceOf named symbol <;> simp only [request,bind,Option.bind,reduceCtorEq] at h
   rename_i i
@@ -181,7 +204,7 @@ theorem Certificate.definition (cert : Certificate src linked graph named root)
     (inside : n ∈ cert.link.names) :
     ∃ i raw concrete, instanceOf named n = some i ∧ src.definition i.name = some raw ∧
       graph.findProc? n = some concrete ∧ Link.SameFrame (decl raw.decl i n) concrete.decl ∧
-      concrete.code.map some = raw.code.map (instruction src linked named (raw.decl.params.zip i.types)) := by
+      concrete.code.map some = raw.code.map (instruction src linked named raw.decl (raw.decl.params.zip i.types)) := by
   obtain ⟨a,b,ha,hb,agrees⟩ := cert.link.valid.pair inside
   rw [Checked.findProc?_eq] at ha
   have key : a.decl.name = n := by simpa using List.find?_some ha
@@ -232,7 +255,7 @@ theorem Certificate.package (cert : Certificate (packages units) linked graph na
       instanceOf named n = some i ∧ m.signature.name = i.name ∧ m.body = some raw ∧
       SameContract m.signature raw.decl ∧ graph.findProc? n = some q ∧
       Link.SameFrame (decl raw.decl i n) q.decl ∧
-      q.code.map some = raw.code.map (instruction (packages units) linked named (raw.decl.params.zip i.types)) := by
+      q.code.map some = raw.code.map (instruction (packages units) linked named raw.decl (raw.decl.params.zip i.types)) := by
   obtain ⟨i,raw,q,selected,body,rest⟩ := cert.definition inside
   obtain ⟨u,inU,m,inM,nm,content,header⟩ := package_member body
   exact ⟨u,inU,m,inM,i,raw,q,selected,nm,content,header,rest⟩

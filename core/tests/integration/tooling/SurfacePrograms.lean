@@ -89,6 +89,46 @@ private def edits (text : String) (changes : List (String × String × String)) 
     if (Whole.certify (fileCatalog wrong p) v).isOk then
       throw (IO.userError s!"{entry}: accepted '{after}' instead of '{before}'")
 
+private def scalars := "places: word
+fn pair val x y:f64 -> left right
+  let a b:f64
+  a, b = x, y
+  left, right = a.bits, b.bits
+fn agree val n -> result
+  a = 0
+  b = 0
+  c = 0
+  while a < n
+    a +%= 1
+    c = a
+  result = a +% c
+host Row before:word after:word
+fn lookup val items:slice.Row val index -> result
+  guard index < items.len
+  row = items[index]
+  return row.before
+"
+
+/-- A specialized view may change its shape, but must use the geometry
+    of the instantiated type. Leave all names and types intact. -/
+private def misplace : Instr → Instr
+  | .step (.object (.view v s x n shape)) y z =>
+    .step (.object (.view v s x n {shape with offsets := shape.offsets.reverse})) y z
+  | ins => ins
+
+private def specialized : IO Unit := do
+  for (path,entry) in [("place_values/values","projected_discard"),("objects/generic","probe"),("object_views/access","replace")] do
+    let files ← Source.load (System.FilePath.mk ("tests/integration/" ++ path ++ ".vive"))
+    let p ← IO.ofExcept (Compiler.fromFiles files)
+    let (g,named) ← IO.ofExcept (p.prepareRoots entry)
+    let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g named entry)
+    discard <| IO.ofExcept (Whole.certify (fileCatalog files p) v)
+    if entry == "replace" then
+      let procs := g.procs.map fun q =>
+        Selection.physical q.decl (q.code.map misplace) q.cleanup q.occupancy
+      if (Selection.validate (Selection.standalone p) p {g with procs} named entry).isOk then
+        throw (IO.userError "accepted reversed field offsets")
+
 private def packageValue := "module value;
 pub domain A = 0..15;
 pub domain B = 0..15;
@@ -118,5 +158,7 @@ def main : IO Unit := do
   edits window [("subview","[i..j]","[j..i]"),("cut","[i..j]","[j..i]")]
   edits slice [("part","data first count","data count first"),
     ("octet","view index u8","view index u16le"),("fresh","cells size","cells other")]
+  edits scalars [("pair","x, y","y, x"),("agree","c = a","c = b"),("lookup","row.before","row.after")]
+  specialized
   packages
-  IO.println "Mixed control, copied values, byte and word windows, and numeric package instances passed."
+  IO.println "Mixed controls, scalar and host reads, windows, specialized layouts and numeric packages passed."

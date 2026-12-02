@@ -144,6 +144,43 @@ theorem reference (before : cert.meaning.findProc? root = some a) (after : graph
     obtain ⟨_,n,ok⟩ := e.closed
     exact ⟨n,_,ok,same⟩
 
+/-- A direct copy specialized to a word uses the same value and destination. -/
+theorem wordCopy (o : Original cert.context i raw a)
+    (site : Alignment.Site cert.meaning graph cert.forward.names a b pc j)
+    (hit : raw.code[pc]? = some (.step (.scalar d (.copy s)) y z))
+    (formal : (Check.slotAt raw.decl s).ty ≠ .word)
+    (actual : (Check.slotAt raw.decl s).ty.subst (raw.decl.params.zip i.types) = .word)
+    (present : liveAt slots s = .ok (.word value)) :
+    ∃ l r, b.code[Alignment.head b j]? = some (.step (.set d (.reg s)) l r) ∧
+      Alignment.Site cert.meaning graph cert.forward.names a b y l ∧
+      runOp policy slots m (.set d (.reg s)) = runOp policy slots m (.scalar d (.copy s)) := by
+  obtain ⟨act,picked,sequence⟩ := o.instruction hit
+  simp [Context.expansion,context,action,plan,instruction,formal,actual] at picked
+  subst act
+  obtain ⟨l,r,h,yes,_⟩ := site.step sequence
+  refine ⟨l,r,h,yes,?_⟩
+  simp [runOp,scalarResult,readArg,present,bind,Except.bind,pure,Except.pure]
+
+/-- Object windows use the substituted element's layout from the admitted
+    records. Both outcome edges correspond at the selected site. -/
+theorem view (o : Original cert.context i raw a)
+    (site : Alignment.Site cert.meaning graph cert.forward.names a b pc j)
+    (hit : raw.code[pc]? = some (.step (.object (.view d s x n placeholder)) y z))
+    (formal : (Check.slotAt raw.decl d).ty = .view edit elem)
+    (changed : elem.subst (raw.decl.params.zip i.types) ≠ elem) :
+    ∃ shape l r, ObjectShape.ofType src.records (elem.subst (raw.decl.params.zip i.types)) = .ok shape ∧
+      b.code[Alignment.head b j]? = some (.step (.object (.view d s x n shape.layout)) l r) ∧
+      Alignment.Site cert.meaning graph cert.forward.names a b y l ∧
+      Alignment.Site cert.meaning graph cert.forward.names a b z r := by
+  obtain ⟨act,picked,sequence⟩ := o.instruction hit
+  simp only [Context.expansion,context,action,plan,instruction] at picked
+  cases layout : ObjectShape.ofType src.records (elem.subst (raw.decl.params.zip i.types)) <;>
+    simp [specializedObject,formal,changed,layout,Except.toOption] at picked
+  rename_i shape
+  subst act
+  obtain ⟨l,r,h,yes,no⟩ := site.step sequence
+  exact ⟨shape,l,r,rfl,h,yes,no rfl⟩
+
 theorem call (o : Original cert.context i raw a)
     (site : Alignment.Site cert.meaning graph cert.forward.names a b pc j)
     (hit : raw.code[pc]? = some (.step (.call n ts args ws) y z)) :

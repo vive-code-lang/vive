@@ -15,13 +15,16 @@ open Core Reference
     a single or strided byte window are ordinary scalar reads. -/
 def mapReads (r : Arg → Arg) (op : Op) : Op :=
   match op with
-  | .protocol _ | .bank _ | .host _ | .call .. | .fromWords .. => op
+  | .protocol _ | .bank _ | .call .. | .fromWords .. => op
   | _ => remap r op
 
 theorem run_mapReads (arg : ∀ a, readArg s (r a) = readArg s a)
     (int : ∀ a, readInteger s (r a) = readInteger s a) :
     runOp policy s m (mapReads r op) = runOp policy s m op := by
   cases op <;> try rfl
+  case host h =>
+    cases h <;> try rfl
+    exact host_get_same rfl (arg _)
   case scalar dst v =>
     cases v <;> first
     | rfl
@@ -61,6 +64,7 @@ def denial (s : Slots) (op : Op) := if Provider.canRefuse op then some (request 
 theorem same_denial (arg : ∀ a, readArg s (r a) = readArg s a) :
     denial s (mapReads r op) = denial s op := by
   cases op <;> try rfl
+  case host op => cases op <;> rfl
   case destination op => cases op <;> rfl
   case object op => cases op <;> rfl
   case alloc d a =>
@@ -69,5 +73,58 @@ theorem same_denial (arg : ∀ a, readArg s (r a) = readArg s a) :
   case reserve d a =>
     change some (Request.reserve d (readArg s (r a))) = some (Request.reserve d (readArg s a))
     rw [arg]
+
+private def scalar (f : Nat → Nat) (x : ScalarInstr) := x.traverse (m := Id) f id
+
+/-- These operations read values. No owning, address or destination
+    operand is eligible for such a substitution. -/
+def mapScalars (f : Nat → Nat) : Op → Op
+  | .scalar d op => .scalar d (scalar f op)
+  | .boolEq a b => .boolEq (f a) (f b)
+  | .len d i => .len d (f i)
+  | .capacity d i => .capacity d (f i)
+  | .host (.field d i name field index) => .host (.field d (f i) name field index)
+  | .host (.get d i index) => .host (.get d (f i) index)
+  | .host (.textEq a b) => .host (.textEq (f a) (f b))
+  | op => op
+
+private theorem passed (r : Result α) (k : α → Result β) :
+    (r >>= k).toOption = r.toOption.bind (fun x => (k x).toOption) := by cases r <;> rfl
+
+/-- An ill-typed float read names its physical slot in the error text.
+    Compare successful reads, including the precision and all bits. -/
+private theorem bits (h : liveAt s i = liveAt s j) :
+    (readFloat s p i).toOption = (readFloat s p j).toOption := by
+  unfold readFloat
+  rw [h]
+  cases liveAt s j with
+  | error => rfl
+  | ok v =>
+    cases v <;> first | rfl | simp only [bind,Except.bind]; split <;> rfl
+
+private theorem scalar_values (same : ∀ i, liveAt s (f i) = liveAt s i) :
+    (scalarResult s (scalar f x)).toOption = (scalarResult s x).toOption := by
+  have fp (p : IEEE.Precision) (i : Nat) := bits (p := p) (same i)
+  have place i path := readPlace_same (path := path) (same i)
+  cases x <;> try rfl
+  all_goals simp only [scalar,ScalarOp.traverse,Id.run,id_eq,
+    scalarResult,readArg,passed,fp,same,place]
+
+theorem run_mapScalars (same : ∀ i, liveAt s (f i) = liveAt s i) :
+    (runOp policy s m (mapScalars f op)).toOption = (runOp policy s m op).toOption := by
+  unfold mapScalars
+  split
+  · simp only [runOp,passed,scalar_values same]
+  · simp only [runOp,readArg,same]
+  · simp only [runOp,readLength,same]
+  · simp only [runOp,readBuffer,same]
+  · rw [host_field_same (same _)]
+  · rw [host_get_same (same _) rfl]
+  · rw [textEq_same (same _) (same _)]
+  · rfl
+
+theorem scalar_denial : denial s (mapScalars f op) = denial s op := by
+  unfold mapScalars
+  split <;> rfl
 
 end Vive.Compiler.Correspondence.Frame.Homes

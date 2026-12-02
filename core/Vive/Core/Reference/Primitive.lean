@@ -262,6 +262,10 @@ private def readRoot (slots : Slots) (src : Nat) (indirect : Bool) : Result Valu
 def readPlace (slots : Slots) (src : Nat) (path : PlacePath) : Result Value :=
   readRoot slots src path.indirect >>= fun root => readFields root path.fieldsRev.reverse
 
+theorem readPlace_same (h : liveAt s a = liveAt s b) :
+    readPlace s a path = readPlace s b path := by
+  simp only [readPlace,readRoot,h]
+
 /-- Composing field borrows observes exactly the value obtained by projecting
     in stages, including an error at either stage. -/
 theorem readPlace_extend (slots : Slots) (src : Nat) (path : PlacePath) (fields : List Nat) :
@@ -1125,6 +1129,19 @@ theorem Reference.object_frame {op : ObjectOp Nat Arg}
       | simp (disch := omega) only [Result.ensures_bind, Result.ensures_pure, Result.ensures_throw,
           Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_ne]
       | split
+
+theorem Reference.host_field_same (eq : liveAt s x = liveAt s y) :
+    runOp policy s mem (.host (.field d x recName field index)) =
+      runOp policy s mem (.host (.field d y recName field index)) := by
+  simp only [runOp,hostOp,hostResult,HostView.Operation.destination,eq]
+
+theorem Reference.host_get_same (item : liveAt s x = liveAt s y) (index : readArg s i = readArg s j) :
+    runOp policy s mem (.host (.get d x i)) = runOp policy s mem (.host (.get d y j)) := by
+  simp only [runOp,hostOp,hostResult,HostView.Operation.destination,item,index]
+
+theorem Reference.textEq_same (a : liveAt s x = liveAt s u) (b : liveAt s y = liveAt s v) :
+    runOp policy s mem (.host (.textEq x y)) = runOp policy s mem (.host (.textEq u v)) := by
+  simp only [runOp,hostOp,hostResult,readByteView,HostView.Operation.destination,a,b]
 
 /-- Host accessors inspect immutable input and can replace only their named destination. -/
 theorem Reference.host_frame {h : HostView.Op} (raw : runOp policy s mem (.host h) = .ok out) :

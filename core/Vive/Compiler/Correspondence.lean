@@ -156,14 +156,16 @@ private def sourceClaims (transitive : Bool) (source : Result Authored) (input g
 private def selected (packageInput : Bool) : Value :=
   proved (["Selection.Validation.entry","Selection.Validation.call",
         "Selection.Validation.callback","Selection.Validation.key","Selection.Validation.derived",
-    "Selection.Validation.traversal","Selection.Validation.observedKey","Traversal.field_order","Traversal.Matches.execution",
+        "Selection.Validation.view","Selection.Validation.wordCopy",
+        "Selection.Validation.traversal","Selection.Validation.observedKey","Traversal.field_order","Traversal.Matches.execution",
         "Selection.Validation.reference","Selection.Validation.run"] ++
         if packageInput then ["Selection.Validation.package","Selection.Validation.opaqueBinding"]
         else ["Selection.Validation.definition"])
       ["Reached workers preserve method selection, type arguments, declared loan origins, literal bytes and callbacks",
+       "Generic views use the instantiated element layout. Copies of live words preserve the assignment effect",
        "Derived key operations follow the ordered field recipes. External bindings retain their declarations",
        "The instantiated input and linked graphs admit the same finite outcomes, memory and provider state in both directions"]
-      ["Checked input declarations, method rows and the structural key library",
+      ["Checked input declarations, method rows, object layout and the structural key library",
        "The same provider oracle on both sides. Instruction counts and fault locations may differ"]
 
 private def whole {v : Selection.Validation src linked graph named root}
