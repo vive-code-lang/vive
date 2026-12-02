@@ -1,16 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Siblings
-import Vive.Core.Reference.Interleaving.Windows
-import Vive.Core.CallEffects
+import Vive.Core.Reference.Interleaving.Partitions
 
 namespace Vive.Core.Reference.Interleaving.Hosted
 open Scheduler (Activation Task)
 open FrameOccupancy
-
-/-- A pair of live input descriptors needs separation if the first
-    one authorizes writes. Both extents use their declared element size. -/
-def Incompatible (f : CheckedProc) (i : Nat) (g : CheckedProc) (j : Nat) :=
-  Schedule.descriptor f i && editable f.decl i && Schedule.descriptor g j
 
 def Divided (rs : List Record) (f : CheckedProc) (a : Slots) (g : CheckedProc) (b : Slots) (cross : Bool) :=
   ∀ (i j : Nat), (cross = true ∨ i ≠ j) → Incompatible f i g j → ∀ x y,
@@ -30,24 +24,6 @@ theorem ExclusiveArgs.preserves (safe : ExclusiveArgs rs q s) (same : SameSlots 
   rw [CallInventory.value_eq_join,same i (Bool.and_eq_true_iff.mp lhs).1,← CallInventory.value_eq_join] at a
   rw [CallInventory.value_eq_join,same j rhs,← CallInventory.value_eq_join] at b
   exact safe i j ne views x y a b
-
-def Windows (xs : List Nat) (ws : List CallWindow) :=
-  (∀ w ∈ ws, w.position < xs.length) ∧ (ws.map (·.position)).Nodup
-
-instance (xs ws) : Decidable (Windows xs ws) := by unfold Windows; infer_instance
-
-/-- Distinct inputs inherit the caller's separation. For a repeated
-    actual, separation comes from the same preflight operands as Core. -/
-def Division (rs : List Record) (q f : CheckedProc) (xs : List Nat) (ws : List CallWindow)
-    (g : CheckedProc) (ys : List Nat) (vs : List CallWindow) (cross : Bool) :=
-  ∀ (i : Fin xs.length) (j : Fin ys.length), (cross = true ∨ i.val ≠ j.val) → Incompatible f i g j →
-    if xs[i] = ys[j] then width rs f.decl i = 1 ∧ width rs g.decl j = 1 ∧
-      windowsApart (Entry.window ws i) (Entry.window vs j) = true
-    else Incompatible q xs[i] q ys[j] = true ∧
-      width rs f.decl i = width rs q.decl xs[i] ∧ width rs g.decl j = width rs q.decl ys[j]
-
-instance (rs q f xs ws g ys vs cross) : Decidable (Division rs q f xs ws g ys vs cross) := by
-  unfold Division; infer_instance
 
 theorem Division.transfer (ok : Division rs q f xs ws g ys vs cross)
     (before : ExclusiveArgs rs q s) (l : Windows xs ws) (r : Windows ys vs)
@@ -73,12 +49,6 @@ theorem Division.transfer (ok : Division rs q f xs ws g ys vs cross)
     · rw [←rule.2.2]
       exact Objects.narrowed yView.within.1 yView.within.2.1 yView.within.2.2 v
 
-def Gates (rs : List Record) (q : CheckedProc) (gate : Parallel.Site) (left right : CheckedProc) : Prop :=
-  Division rs q left gate.left.slots [] right gate.right.slots [] true ∧
-  Division rs q right gate.right.slots [] left gate.left.slots [] true
-
-instance (rs q gate l r) : Decidable (Gates rs q gate l r) := by unfold Gates; infer_instance
-
 def Distributed (rs : List Record) (a : Activation) (gate : Parallel.Site) (l r : CheckedProc) :=
   let x := gather a.frame.slots gate.left
   let y := gather a.frame.slots gate.right
@@ -90,61 +60,25 @@ theorem Gates.split {a : Activation} (ok : Gates rs a.frame.proc gate l r)
   exact ⟨ok.1.transfer before (all _) (all _) (prepare_empty _ _) (prepare_empty _ _),
     ok.2.transfer before (all _) (all _) (prepare_empty _ _) (prepare_empty _ _)⟩
 
-private def partitionSite (p : Checked) (reaches : List String) (q : CheckedProc) (pc : Nat) : Bool :=
-  match q.code[pc]? with
-  | some (.step (.call name _ xs ws) ..) => (p.findProc? name).any fun child =>
-      !reaches.contains child.decl.name || (reaches.contains q.decl.name && decide (Windows xs ws) &&
-        decide (Division p.records q child xs ws child xs ws false))
-  | some (.step .joinStart ..) => reaches.contains q.decl.name && (Parallel.site q pc).toOption.any fun gate =>
-      (p.findProc? gate.left.name).any fun l => (p.findProc? gate.right.name).any fun r =>
-        decide (Gates p.records q gate l r)
-  | _ => true
-
-private def dividedSites (p : Checked) (names reaches : List String) :=
-  names.all fun name => (p.findProc? name).any fun q =>
-    (List.range q.code.size).all (partitionSite p reaches q)
-
-/-- Only callers that can dispatch workers need to propagate exclusivity.
-    The reader independently checks closure on every concrete call edge. -/
-structure Partitions (p : Checked) (names : List String) where
-  reaches : List String
-  closed : dividedSites p names reaches = true
-
-def divide (c : Certificate source p name) : Except Failure (Partitions p c.frame.names) := do
-  let bodies := c.frame.names.filterMap p.findProc?
-  let seeds := (bodies.filter fun q => !(Parallel.gates q).isEmpty).map (·.decl.name)
-  let edges := bodies.flatMap fun q => q.code.toList.filterMap fun
-    | .step (.call child ..) .. => some (q.decl.name,child)
-    | _ => none
-  let reaches ← (dependents edges seeds).mapError fun why => ⟨name,none,why⟩
-  if proof : dividedSites p c.frame.names reaches then return ⟨reaches,proof⟩
-  for q in bodies do
-    if let some pc := (List.range q.code.size).find? (fun i => !partitionSite p reaches q i) then
-      let reason := match q.code[pc]! with
-        | .step (.call child ..) .. => s!"cannot establish exclusive input windows for '{child}'"
-        | _ => "sibling windows lack separate incoming sources"
-      throw ⟨q.decl.name,some pc,reason⟩
-  throw ⟨name,none,"unresolved dispatch ancestors"⟩
-
-theorem Partitions.site {pc : Nat} (cert : Partitions p names) (known : Registered p names q)
-    (atPC : q.code[pc]? = some ins) : partitionSite p cert.reaches q pc := by
-  obtain ⟨name,whereAt,resolved⟩ := known
-  have member := List.all_eq_true.mp cert.closed name whereAt
-  simp only [resolved,Option.any_some] at member
-  exact List.all_eq_true.mp member pc (List.mem_range.mpr (Array.getElem?_eq_some_iff.mp atPC).1)
-
 def Partitions.requires (plan : Partitions p names) (q : CheckedProc) (s : Slots) :=
   q.decl.name ∈ plan.reaches → ExclusiveArgs p.records q s
+
+private theorem Partitions.link {pc : Nat} (cert : Partitions p names) (known : Registered p names q)
+    (atPC : q.code[pc]? = some (.step (.call name ts xs ws) yes no))
+    (target : p.findProc? name = some child) (needed : child.decl.name ∈ cert.reaches) :
+    q.decl.name ∈ cert.reaches ∧ xs.length = child.decl.args.length ∧ Windows xs ws ∧
+      Division p.records q child xs ws child xs ws false := by
+  have h := cert.site known atPC
+  simpa only [partitionSite,atPC,target,Option.any_some,List.contains_iff_mem.mpr needed,
+    Bool.not_true,Bool.false_or,Bool.and_eq_true,List.contains_iff_mem,beq_iff_eq,decide_eq_true_eq,and_assoc] using h
 
 theorem Partitions.transfer {pc : Nat} (cert : Partitions p names) (known : Registered p names q)
     (allowed : cert.requires q s) (atPC : q.code[pc]? = some (.step (.call name ts xs ws) yes no))
     (target : p.findProc? name = some child) (prepared : prepareCall s xs ws = .ok (some (actual,parents))) :
     cert.requires child actual := by
   intro needed
-  have h := cert.site known atPC
-  simp only [partitionSite,atPC,target,Option.any_some,List.contains_iff_mem.mpr needed,
-    Bool.not_true,Bool.false_or,Bool.and_eq_true,List.contains_iff_mem,decide_eq_true_eq] at h
-  exact h.2.transfer (allowed h.1.1) h.1.2 h.1.2 prepared prepared
+  obtain ⟨parent,_,valid,passed⟩ := cert.link known atPC target needed
+  exact passed.transfer (allowed parent) valid valid prepared prepared
 
 theorem Partitions.split (cert : Partitions p names) (known : Registered p names a.frame.proc)
     (allowed : cert.requires a.frame.proc a.frame.slots)
@@ -159,25 +93,25 @@ theorem Partitions.split (cert : Partitions p names) (known : Registered p names
   exact ⟨cut.2.split (allowed cut.1),cert.transfer known allowed ls (found left) (prepare_empty _ _),
     cert.transfer known allowed rs (found right) (prepare_empty _ _)⟩
 
-theorem Partitions.current (cert : Partitions p names) (input : Began source p names root args)
+theorem Partitions.current (cert : Partitions p names) (input : Registered p names root)
     (safe : Control p names) (kept : views p names) (allowed : cert.requires root args)
-    (here : Current p policy root args f ks) : cert.requires f.proc f.slots := by
+    (here : Live source p names policy root args a) : cert.requires a.frame.proc a.frame.slots := by
   have path {q start pc s} (body : Registered p names q) (before : cert.requires q start)
       (steps : Path p policy q start pc s) : cert.requires q s :=
     fun need => (before need).preserves (fun _ held => steps.descriptor safe kept body held)
   have stack {child s ks} (saved : Provider.SavedPath p policy (Supply p) root (entrySlots root args) child s ks) :
       cert.requires child s := by
     induction saved with
-    | root => exact fun need => (allowed need).preserves (SameSlots.entry input.valid.arity)
+    | root => exact fun need => (allowed need).preserves (SameSlots.entry here.typedInputs.arity)
     | @push proc _ _ pc slots name _ _ _ _ _ _ _ callee outer prior instr prepared found _ ih =>
-      have registered := stays safe input.registered outer
+      have registered := stays safe input outer
       have target : p.findProc? name = some callee := Checked.findProc?_eq _ _ ▸ found
-      have entered := input.prepare (f := ⟨proc,pc,slots⟩) ⟨_,outer,prior⟩ instr
-        (show Machine.findProc p name = .ok callee by rw [Machine.findProc,target]) prepared
+      intro need
+      have arity := (prepare_size prepared).trans (cert.link registered instr target need).2.1
       have delegated := cert.transfer registered (path registered ih prior) instr target prepared
-      exact fun need => (delegated need).preserves (SameSlots.entry entered.arity)
-  obtain ⟨_,saved,hist⟩ := here
-  exact path (stays safe input.registered saved) (stack saved) hist
+      exact (delegated need).preserves (SameSlots.entry arity)
+  obtain ⟨_,saved,hist⟩ := here.history
+  exact path (stays safe input saved) (stack saved) hist
 
 private theorem liveDescriptor (typed : Composition.Inputs rs q.decl args)
     (edit : editable q.decl i) (value : args[i]! = some (.byteView u)) : Schedule.descriptor q i := by
@@ -214,35 +148,36 @@ def Isolated (rs : List Record) (a : Activation) (gate : Parallel.Site) (l r : C
   let y := gather a.frame.slots gate.right
   Nonoverlap rs l x r y ∧ Nonoverlap rs r y l x
 
-theorem Forest.isolated (live : Forest source p names policy q args t)
+theorem Visits.isolated (live : Visits source p names policy q args t)
     (plan : Partitions p names) (safe : Control p names) (views : views p names)
-    (given : plan.requires q args) : AtGates p (Isolated p.records) t := by
+    (input : Registered p names q) (given : plan.requires q args) : AtGates p (Isolated p.records) t := by
   induction live with
-  | active input here =>
+  | active here =>
     intro path a gate left right seen site lf rf
     cases path with
     | cons bit _ => cases bit <;> contradiction
     | nil =>
       cases seen
       have args := plan.current input safe views given here
-      have cut := (plan.split (stays safe input.registered here.choose_spec.1) args site lf rf).1
-      obtain ⟨l,r⟩ := input.dispatch safe here site lf rf
-      exact ⟨cut.1.nonoverlap l.valid r.valid,cut.2.nonoverlap r.valid l.valid⟩
+      have cut := (plan.split here.site.known args site lf rf).1
+      obtain ⟨l,r⟩ := here.site.dispatch site lf rf
+      exact ⟨cut.1.nonoverlap l.2 r.2,cut.2.nonoverlap r.2 l.2⟩
   | done =>
     intro path _ _ _ _ seen
     cases path with
     | nil => contradiction
     | cons bit _ => cases bit <;> contradiction
-  | joining input here site _ lf rf _ _ l r =>
+  | joining here site lf rf _ _ l r =>
+    obtain ⟨lc,rc⟩ := here.site.dispatch site lf rf
     have args := plan.current input safe views given here
-    obtain ⟨_,la,ra⟩ := plan.split (stays safe input.registered here.choose_spec.1) args site lf rf
+    obtain ⟨_,la,ra⟩ := plan.split here.site.known args site lf rf
     intro path _ _ _ _ seen
     cases path with
     | nil => contradiction
     | cons bit tail =>
       cases bit
-      · exact l la tail _ _ _ _ seen
-      · exact r ra tail _ _ _ _ seen
+      · exact l lc.1 la tail _ _ _ _ seen
+      · exact r rc.1 ra tail _ _ _ _ seen
 
 /-- Separation is an entry premise only. The verified transfers and
     actual window preflight establish it at every recursive dispatch. -/
@@ -250,17 +185,16 @@ theorem separated {c : Certificate source p name} (typed : Composition.Inputs p.
     (grants : permissions p c.frame.names) (plan : Partitions p c.frame.names) (given : ExclusiveArgs p.records c.proc args)
     (answers : Respondent p c.frame.names driver)
     (ran : run driver p cfg policy (Execution.start c.proc args banks) (w,host) ticks admit = .ok (t,v,next)) :
-    BackedBy v.memory w.memory ∧ Granted p.records w.memory c.proc args t ∧
-      Workers p w.memory (Isolated p.records) t := by
+    Captures p w.memory (Isolated p.records) c.proc args t v.memory := by
   have input : Began source p c.frame.names c.proc args := ⟨⟨name,c.frame.root,c.resolved,⟨c.frame⟩⟩,c.ordinary,typed⟩
-  exact Forest.workers (.active input ⟨_,.root,.entry⟩) c.control grants answers (fun _ h => h)
-    (Granted.start input grants) .active
-    (fun _ own => own.isolated plan c.control (Bool.and_eq_true_iff.mp grants).1 (fun _ => given)) ran
+  exact Forest.workers (.active input ⟨_,.root,.entry⟩) c.control grants answers
+    (Captures.start input.registered typed grants)
+    (fun _ own => own.isolated plan c.control (Bool.and_eq_true_iff.mp grants).1 input.registered (fun _ => given)) ran
 
 theorem Granted.protectsSibling (scope : Granted p.records original q args t)
     (step : Event driver p cfg policy t w host u v after)
     (safe : Control p names) (ok : permissions p names) (present : BackedBy w.memory original)
-    (live : Forest source p names policy f input t) (sibling : Nonoverlap p.records q args other ys)
+    (live : Visits source p names policy f input t) (sibling : Nonoverlap p.records q args other ys)
     (actual : valid original view) (held : borrowed p.records other ys view.region pos) :
     v.memory.regions[view.region]!.data[pos]? = w.memory.regions[view.region]!.data[pos]? :=
   (scope.event step safe ok present live).2.2 view actual pos (sibling _ _ held)
