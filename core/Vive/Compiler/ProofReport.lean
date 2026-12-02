@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Inspect
 import Vive.Core.Reference.Interleaving.Hosted
-import Vive.Core.Reference.FrameOccupancy.Arena.Certificate
+import Vive.Core.Reference.FrameOccupancy.Arena.Linear.Check
 import Vive.Core.Typing
 
 namespace Vive.Compiler.ProofReport
@@ -14,10 +14,13 @@ private def claim (status : String) (theorems claims assumptions : List String) 
 def proved := claim "proved"
 def conditional := claim "conditional"
 
-def counted (result : Value) (counts : List (String × Value)) : Value :=
+def withField (result : Value) (name : String) (extra : Value) : Value :=
   match result with
-  | .object fields => object (("counts",object counts) :: fields)
+  | .object fields => object ((name,extra) :: fields)
   | _ => result
+
+def counted (result : Value) (counts : List (String × Value)) :=
+  withField result "counts" (object counts)
 
 def unsupportedAt (name : String) (d : Option Proc) (pc : Option Nat) (reason : String) : Value :=
   let line := pc.bind fun i => d.bind fun p => p.body[i]?
@@ -44,18 +47,31 @@ abbrev TreeProof (graph : Checked) (root : String) :=
 structure ArenaProof (graph : Checked) (root : String) where
   arena : Reference.Ownership.Arena.Certificate (Inspect.declarations graph) graph root
   control : Reference.Interleaving.Hosted.Control graph arena.names
+  linear : Result (Reference.Ownership.Arena.Linear.Certificate arena)
 
 def usesArena (graph : Checked) :=
   graph.procs.any fun q => q.code.any (· matches .step (.destination _) ..)
 
 def checkArena (graph : Checked) (root : String) : Result (ArenaProof graph root) := do
   let c ← Reference.Ownership.Arena.certify (Inspect.declarations graph) graph root
-  if h : Reference.Interleaving.Hosted.Control graph c.names then return ⟨c,h⟩
+  if h : Reference.Interleaving.Hosted.Control graph c.names then return ⟨c,h,Reference.Ownership.Arena.Linear.certify c⟩
   throw "unresolved destination worker or unsupported scheduler exit"
 
-def arenaAssumptions := [
-  "Typed inputs, funded storage including pending payloads, and providers honoring the declared transfers",
-  "Each live ticket selects a reserved cell of its own open arena. Finish has no pending reservations"]
+abbrev Report := List String → List String → List String → Value
+
+def ArenaProof.report (a : ArenaProof graph root) : Report := fun proofs facts given =>
+  let providers := graph.procs.any (·.decl.nativeLeaf.isSome)
+  let inputs := given ++ ["Typed inputs and sufficient capacity for live and pending payloads"] ++
+    if providers then ["Providers return typed values, confine writes and account for resources, including while waiting"] else []
+  match a.linear with
+  | .ok _ => (if providers then conditional else proved)
+      ("Vive.Core.Reference.Ownership.Arena.Linear.Certificate.authorized" :: proofs)
+      facts ("No open arena on entry" :: inputs)
+  | .error why =>
+    let body := conditional proofs facts (inputs ++
+      ["Initially open arena IDs precede nextArena and stored payloads match their declared layout",
+       "Each view names an open arena of its element type. Tickets identify reserved cells. Finish has no outstanding ticket"])
+    withField body "requiresTicketEvidence" (encode why)
 
 /-- The source and execution reports consume the same checked witnesses. -/
 structure EntryChecks (graph : Checked) (root : String) where

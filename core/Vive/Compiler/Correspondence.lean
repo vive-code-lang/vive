@@ -74,8 +74,8 @@ private def ownership (graph : Checked) (root : String) (checks : ProofReport.En
       [theorem_,"Vive.Core.Reference.Provider.responds","Vive.Core.Reference.FrameOccupancy.Composition.Outputs.returned"]
       claims (assumptions ++ ["Each reached provider meets its output contract. See hostedFrame and providerABI"])
   | _, some (.error e) | .error e, none =>
-    if checks.arena.any (·.isOk) then ProofReport.conditional
-      [theorem_,"Vive.Core.Reference.Ownership.Arena.Certificate.parallel"] claims (assumptions ++ ProofReport.arenaAssumptions)
+    if let some (.ok a) := checks.arena then a.report
+      [theorem_,"Vive.Core.Reference.Ownership.Arena.Certificate.parallel"] claims assumptions
     else ProofReport.unsupported graph e.procedure e.pc e.reason
 
 /-- Transport the whole translation certificate through the available
@@ -94,9 +94,9 @@ private def sourceSafety (checks : ProofReport.EntryChecks graph root) : Option 
     else some (ProofReport.proved direct claims assumptions)
   else if checks.tree.any (·.isOk) then
     some (ProofReport.conditional ordered schedule (assumptions ++ ["The hostedExecution provider contracts"]))
-  else if checks.arena.any (·.isOk) then
-    some (ProofReport.conditional ["Vive.Compiler.Correspondence.Whole.Certificate.arena",
-      "Vive.Compiler.Correspondence.Frame.Ordered.returned"] schedule (assumptions ++ ProofReport.arenaAssumptions))
+  else if let some (.ok a) := checks.arena then
+    some (a.report ["Vive.Compiler.Correspondence.Whole.Certificate.arena",
+      "Vive.Compiler.Correspondence.Frame.Ordered.returned"] schedule assumptions)
   else if checks.hosted.any (·.isOk) then some (ProofReport.conditional direct claims
     (assumptions ++ ["Each provider gives the expected output shapes and balances incoming and outgoing assets"]))
   else none
@@ -179,9 +179,9 @@ private def whole {v : Selection.Validation src linked graph named root}
     | some (.value e) =>
       if e.adapter?.isSome then generated := generated + 1 else values := values + 1
     | none =>
-      if m.actual.decl.nativeLeaf.isSome then foreign := foreign.push m.actual.decl.sourceName
+      if m.actual.decl.nativeLeaf.isSome then foreign := foreign.push m.chosen.decl.sourceName
       else if (Selection.instanceOf named m.proc.decl.name).isNone then generated := generated + 1
-      else core := core.push m.actual.decl.sourceName
+      else core := core.push m.chosen.decl.sourceName
   let claims := proved ["Whole.Certificate.run","Whole.Certificate.member","Whole.Certificate.framed","Whole.Certificate.value",
       "Frame.Order.Valid.prefix","Frame.Schedule.action","Frame.Schedule.call","Frame.Expansion.word",
       "Frame.Expansion.operands","Frame.Predicate.Valid.branch","Frame.Homes.same_call"]

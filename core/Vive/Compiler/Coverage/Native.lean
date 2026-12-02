@@ -88,9 +88,7 @@ private def bounds (l : Native.Lowering) (root : String) (report : Native.Bounds
     else unsupported l.graph root none "call arity or shared input retention is unproved"
   let result := counted result [("ordinary",encode report.ordinary),("guarded",encode report.guarded),
     ("full",encode report.full),("checked",encode report.checked),("byOrigin",encode report.producers)]
-  match result with
-  | .object entries => object (("providerFacts",encode (extra.map providerFacts)) :: entries)
-  | _ => result
+  withField result "providerFacts" (encode (extra.map providerFacts))
 
 /-- Specialization and scalar rewrites can change frame histories. Ask
     the scheduler about the exact graph used to prepare these workers. -/
@@ -102,11 +100,11 @@ private def scheduledBounds (l : Native.Lowering) (root : String) (report : Nati
   if usesArena l.graph then
     match checkArena l.graph root with
     | .error why => return unsupported l.graph root none why
-    | .ok _ =>
-      return conditional ["Vive.Core.Native.Bounds.at_visit","Vive.Core.Reference.Ownership.Arena.Forest.visits",
+    | .ok a =>
+      return a.report ["Vive.Core.Native.Bounds.at_visit","Vive.Core.Reference.Ownership.Arena.Forest.visits",
         "Vive.Core.Reference.Ownership.Arena.Certificate.parallel","Vive.Core.Native.Bounds.noExtraFacts"]
         ["The selected worker table fits the actual index and storage at each reached access"]
-        ("Successful steps and the matching specialization gate" :: arenaAssumptions)
+        ["Successful steps and the matching specialization gate"]
   match Reference.Interleaving.Hosted.certify (Inspect.declarations l.graph) l.graph root with
   | .error e => return unsupported l.graph e.procedure e.pc e.reason
   | .ok _ =>

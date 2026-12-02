@@ -42,6 +42,7 @@ def check(directory):
             require(key, expected)
         if 'interleaving' in claims:
             require('scheduledBounds', expected)
+            require('workerSeparation', expected)
     print(f'{directory.name} — {len(rows)} source and link proofs, '
           f'{len(rows) - hosted} closed and {hosted} provider-dependent ownership proofs')
 

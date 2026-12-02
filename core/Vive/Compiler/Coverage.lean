@@ -146,7 +146,7 @@ def waits (p : Checked) (name : String) : Result Value := do
   return interaction graph name
 
 private def compact : Value → Value
-  | .object fields => object (fields.filter fun (k,_) => k == "status" || k == "firstUnsupported" || k == "counts" || k == "workers")
+  | .object fields => object (fields.filter fun (k,_) => k == "status" || k == "firstUnsupported" || k == "counts" || k == "workers" || k == "requiresTicketEvidence")
   | v => v
 
 /-- Share source loading and the specialization index across the selected

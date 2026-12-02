@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport
-import Vive.Core.Reference.Interleaving.Rights
+import Vive.Core.Reference.Interleaving.Partitions
 import Vive.Core.Reference.Interleaving.Projected
 import Vive.Core.Reference.Provider.CallbackAssets
 import Vive.Core.Reference.Provider.Shared.Accounting
@@ -76,42 +76,67 @@ private def byteClaims := [
   "Disjoint read-only inputs retain their original bytes"]
 private def byteInputs := ["Well-typed inputs with valid backing and exclusive writable ranges"]
 
-private def byteAuthority (graph : Checked) (name : String) (checks : EntryChecks graph name) : Value :=
-  let select (names : List String) (ready : Value) :=
-    match Reference.Interleaving.Hosted.accessFor graph name names with
-    | .error e => unsupported graph e.procedure e.pc e.reason
-    | .ok _ => ready
-  let ro := ["Vive.Core.Reference.Interleaving.Hosted.Protected.readOnly"]
+private def separation (graph : Checked) (name : String) (names : List String)
+    (report : ProofReport.Report) (extra : List String) (origin : String) : Value :=
+  match Reference.Interleaving.Hosted.divideFor graph name names with
+  | .error e => unsupported graph e.procedure e.pc e.reason
+  | .ok _ => report
+      [origin,"Vive.Core.Reference.Interleaving.Hosted.Granted.protectsSibling",
+       "Vive.Core.Reference.Interleaving.Hosted.Workers.exclusive"]
+      ["At most one active worker has permission to write a particular byte of original storage",
+       "A sibling cannot change the bytes in another worker's captured view"]
+      (byteInputs ++ extra)
+
+private def byteReports (graph : Checked) (name : String) (checks : EntryChecks graph name) :
+    List (String × Value) :=
+  let select (report : ProofReport.Report) (names : List String) (evidence assumptions claims : List String) (split : Option String) :=
+    let checked := Reference.Interleaving.Hosted.accessFor graph name names
+    let answer := fun (run : Unit → Value) => match checked with
+      | .error e => unsupported graph e.procedure e.pc e.reason
+      | .ok _ => run ()
+    let bytes := answer fun _ => report
+      (evidence ++ ["Vive.Core.Reference.Interleaving.Hosted.Protected.readOnly"])
+      (claims ++ byteClaims) (byteInputs ++ assumptions)
+    let workers := if graph.procs.any Parallel.hasGate then split.toList.map fun origin =>
+      ("workerSeparation",answer fun _ => separation graph name names report assumptions origin) else []
+    ("byteAuthority",bytes) :: workers
   match checks.tree, checks.arena with
   | some (.ok t), _ =>
-    let common := ["Vive.Core.Reference.Interleaving.Hosted.Forest.descriptor",
-      "Vive.Core.Reference.Interleaving.Hosted.selectedWriter"] ++ ro
-    let claims := "Each changed byte has a live writer, even across calls, nested launches and returns" :: byteClaims
-    select t.frame.names <| if checks.hosted.isSome then
-      conditional ("Vive.Core.Reference.Interleaving.Hosted.protectedBytes" :: common) claims
-        (byteInputs ++ ["Provider edits stay within their declared regions"])
-    else proved ("Vive.Core.Reference.Interleaving.Hosted.stockBytes" :: common) claims byteInputs
+    let external_ := checks.hosted.isSome
+    let proof := if external_ then "Vive.Core.Reference.Interleaving.Hosted.protectedBytes" else
+      "Vive.Core.Reference.Interleaving.Hosted.stockBytes"
+    let splits := if external_ then "Vive.Core.Reference.Interleaving.Hosted.separated" else
+      "Vive.Core.Reference.Interleaving.Hosted.stockSeparated"
+    select (if external_ then conditional else proved) t.frame.names
+      [proof,"Vive.Core.Reference.Interleaving.Hosted.Forest.descriptor","Vive.Core.Reference.Interleaving.Hosted.selectedWriter"]
+      (if external_ then ["Provider edits stay within their declared regions"] else [])
+      ["Each changed byte has a live writer, even across calls, nested launches and returns"] (some splits)
   | _, some (.ok a) =>
-    select a.arena.names <| conditional ("Vive.Core.Reference.Ownership.Arena.Certificate.protectedBytes" :: ro)
-      byteClaims (byteInputs ++ arenaAssumptions)
+    select a.report a.arena.names ["Vive.Core.Reference.Ownership.Arena.Certificate.protectedBytes"] [] []
+      (some "Vive.Core.Reference.Ownership.Arena.Certificate.separated")
   | _, _ =>
     match checks.frame with
     | .ok _ =>
-      select (graph.procs.map (·.decl.name)) <|
-        proved ("Vive.Core.Reference.Interleaving.Hosted.serialBytes" :: ro)
-          ("A serial Reference return or fault preserves memory outside the entry grants" :: byteClaims)
-          (byteInputs ++ ["Serial execution, including explicit fault unwinding"])
-    | .error e => unsupported graph e.procedure e.pc e.reason
+      select proved (graph.procs.map (·.decl.name)) ["Vive.Core.Reference.Interleaving.Hosted.serialBytes"]
+        [] ["A serial Reference return or fault preserves memory outside the entry grants"] none
+    | .error e => [("byteAuthority",unsupported graph e.procedure e.pc e.reason)]
 
 private def arenaReport (graph : Checked) (name : String) : Result (ArenaProof graph name) → Value
   | .error why => unsupported graph name none why
-  | .ok _ => conditional
-      ["Vive.Core.Reference.Ownership.Arena.Certificate.execute","Vive.Core.Reference.Ownership.Arena.Certificate.parallel",
-       "Vive.Core.Reference.Ownership.Arena.Forest.visits","Vive.Core.Reference.Ownership.Arena.Access.worker",
-       "Vive.Core.Reference.Ownership.Arena.Access.joined"]
-      ["Pending payloads, worker frames and release records together account for each asset after every successful prefix",
-       "Filled cells contain values of the declared type. Unsettled reservations require evidence from the worker or a schedule"]
-      arenaAssumptions
+  | .ok a =>
+    let extra := if a.linear.isOk then
+        ["Vive.Core.Reference.Ownership.Arena.Linear.Certificate.parallel",
+         "Vive.Core.Reference.Ownership.Arena.Linear.Certificate.returned",
+         "Vive.Core.Reference.Ownership.Arena.Linear.Certificate.execute",
+         "Vive.Core.Reference.Ownership.Arena.Linear.Certificate.serial","Vive.Core.Reference.Ownership.Arena.Linear.Reserved.tickets"]
+      else ["Vive.Core.Reference.Ownership.Arena.Access.worker","Vive.Core.Reference.Ownership.Arena.Access.joined"]
+    let custody := if a.linear.isOk then
+        "Each live ticket holds one reservation. Either completed exit leaves no open arena or outstanding ticket"
+      else "The reservation count and target need evidence from the worker or the schedule"
+    a.report (["Vive.Core.Reference.Ownership.Arena.Certificate.execute","Vive.Core.Reference.Ownership.Arena.Certificate.parallel",
+        "Vive.Core.Reference.Ownership.Arena.Forest.visits"] ++ extra)
+      ["At every successful prefix, filled cells match their declared storage layout and their resources belong to the pending store",
+       custody] []
 
 private def providerABI (graph : Checked) : Option Value := Id.run do
   let leaves := graph.procs.filter (·.decl.nativeLeaf.isSome)
@@ -223,7 +248,7 @@ def executionReports (graph : Checked) (root : String) (checks : EntryChecks gra
       (if checks.hosted.isSome then "hostedExecution" else "scheduledOwnership",
         hostedExecution graph root r checks.hosted.isSome)) ++
     checks.arena.toList.map (fun a => ("destinationOwnership",arenaReport graph root a)) ++
-    [("byteAuthority",byteAuthority graph root checks)] ++
+    byteReports graph root checks ++
     (providerABI graph).toList.map ("providerABI", ·) ++
     (if graph.methods.isEmpty then dequeRead graph root else none).toList.map ("dequeRead", ·) ++ interleavings graph root checks.frame
 
