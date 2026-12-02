@@ -203,7 +203,7 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
     let target := slot dst
     let some root := target.exactRoot? | return mark moved dst true
     let parent ← slotIndex d root
-    read parent
+    requireState d moved parent true
     for i in fields do
       let ty := (slot i).ty
       if (ty.scopeRoot? p.records).isSome then
@@ -253,13 +253,13 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
     if let some named := (slot dst).origins then
       let origins ← declaredLoan d named
       let parent := origins.first
-      read parent
+      requireState d moved parent true
       let restored := inplace && (s[dst]! matches .partitioned ..)
       if !restored && (slot dst).ty.scopeRoot? p.records == some .mutbytes &&
           !ScopedRecords.canPackMutable moved slot dst parent then
         throw "mutable record position requires sole access to its descriptor"
       if let .product _ second := origins then
-        read second
+        requireState d moved second true
         for (member,root) in ← pairedMembers p d dst parent second fields do
           ScopedRecords.checkSource s[member]! root
         return moved.set! dst (.paired parent second)

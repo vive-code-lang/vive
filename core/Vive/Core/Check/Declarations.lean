@@ -135,6 +135,7 @@ private def checkRecords (p : Program) : Result (List Record) := do
         | _ => throw "host fields must refer to declared records, supported slices or scalars"
         else if r.anchor.isSome then
           match f.ty with
+          | .bytes => pure ()
           | .ref t | .slice t => validType find r.params false t
           | t => do
             if !r.cases.isEmpty then

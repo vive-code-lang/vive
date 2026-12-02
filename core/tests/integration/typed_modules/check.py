@@ -56,6 +56,28 @@ def iteration(work):
     assert error.returncode == 1 and 'live read' in error.stderr and "'cursor'" in error.stderr, error.stderr
 
 
+def consumed_anchors(work):
+    source = work / 'consume_parent.vive'
+    for declaration, construct in (
+        ('private record Item anchored bytes data:bytes', 'pack item root'),
+        ('sealed variant Item anchored bytes = Some data:bytes | None', 'inject item Some root'),
+    ):
+        # Moving the only descriptor would let the write bypass the live payload.
+        source.write_text(f"""{declaration}
+proc bad in packet:mutbytes ok = err =
+  locals root?:bytes item?:Item@root
+  bytes.window root packet 0 1 ?
+  {construct}
+  bytes.store packet 0 99 -> done done
+done:
+  drop item
+  return ok
+end
+""")
+        error = subprocess.run([BIN / 'vive', 'check', source], capture_output=True, text=True)
+        assert error.returncode == 1 and "'root' is not definitely live" in error.stderr, error.stderr
+
+
 def ordinary(work):
     run_native_and_reference(work, SOURCE, 'round_trip', [(0, 100), (41, 142), (2**64-1, 100)])
     bad = work / 'invalidate.vive'
@@ -79,4 +101,5 @@ if __name__ == '__main__':
         lexical_imports(work)
         ordinary(work)
         iteration(work)
+        consumed_anchors(work)
     print('Typed module, native and reference, both ordinary exits and loan refusal passed')
