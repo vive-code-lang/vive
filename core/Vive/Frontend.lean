@@ -200,7 +200,7 @@ private def appendInstruction (resolve : Resolve) (p : Proc) (ln : Line) : Resul
 
 /-- Each worker keeps a distinct physical capture. An immutable incoming view
     can supply several descriptors of the same bytes without transferring storage. -/
-private def parallelInputs (p : Proc) (seen : List String) (actuals : List String) (ln : Line) :
+def parallelInputs (p : Proc) (seen : List String) (actuals : List String) (ln : Line) :
     Proc × List String := Id.run do
   let mut proc := p
   let mut used := seen

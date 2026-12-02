@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Observations
+import Vive.Compiler.Correspondence.ReadOrder
+import Vive.Compiler.Correspondence.Predicates
 import Vive.Compiler.Correspondence.ArithmeticSteps
 import Vive.Compiler.Correspondence.Alignment
 
@@ -22,6 +23,8 @@ structure Expansion (commands : Result Script) (ctx : Selection.Context) (graph 
   layout : script.interpret ctx graph = .ok proc
   ordered : Order.Valid ⟨script,ctx,graph,schedule⟩ q
   words : ∀ use ∈ script.calculations, use.Valid (Order.Program.read ⟨script,ctx,graph,schedule⟩) q.decl.slots.length
+  held : ∀ r ∈ script.reads, r.Valid ⟨script,ctx,graph,schedule⟩ q.decl.slots.length
+  predicates : ∀ p ∈ script.predicates, p.Valid ⟨script,ctx,graph,schedule⟩
   name : proc.decl.name = q.decl.name
   local_ : proc.decl.nativeLeaf = none
   concrete : q.decl.nativeLeaf = none
@@ -43,7 +46,9 @@ def certifyCommands (ctx : Selection.Context) (graph : Checked) (q : CheckedProc
         let source : Order.Program := ⟨script,ctx,graph,schedule⟩
         let order ← Order.certify source q
         let words ← certifyUses source.read q.decl.slots.length script.calculations
-        return ⟨script,rfl,schedule,proc,h,order.down,words.down,valid.1,valid.2.1,valid.2.2⟩
+        let held ← ReadUse.certify source q.decl.slots.length
+        let tests ← Predicate.certify source
+        return ⟨script,rfl,schedule,proc,h,order.down,words.down,held.down,tests.down,valid.1,valid.2.1,valid.2.2⟩
       else throw "expected a concrete framed definition"
 
 structure Translation (s : Source) (ctx : Selection.Context) (graph : Checked) (q : CheckedProc)
@@ -69,20 +74,39 @@ def certify (s : Source) (input graph : Checked) (named : Selection.Names) (q : 
   let interpreted := withEntry graph t.proc
   return ⟨t, ←Alignment.certify interpreted graph q.decl.name, ←Alignment.certify graph interpreted q.decl.name⟩
 
-private theorem reachedSize (visit : Analysis.Visit (RawStep q policy) start pc s) : s.size = start.size := by
+private theorem reachedSize (visit : Analysis.Visit (Homes.Edge q policy) start pc s) : s.size = start.size := by
   induction visit with
   | entry => rfl
   | next _ edge prior =>
     cases edge with
-    | jump | windowRefused => exact prior
-    | op _ ran => exact (run_size ran).trans prior
-    | call => simpa [restoreArgs_size,moveArgs_size] using prior
+    | denied => exact prior
+    | raw edge =>
+      cases edge with
+      | jump | windowRefused => exact prior
+      | op _ ran => exact (run_size ran).trans prior
+      | call => simpa [restoreArgs_size,moveArgs_size] using prior
+
+/-- The current slot of each operand still in use has a witness at
+    its lexical evaluation point in this same history. -/
+theorem Expansion.operands (t : Expansion commands ctx graph q)
+    (arity : start.size = q.decl.slots.length)
+    (ran : Order.Actual graph q policy start pc slots events) :
+    ∃ i, Order.Reached t.source q i pc ∧ Order.Authored t.source policy start i slots events ∧
+      ∀ r ∈ t.script.reads, Order.during r i →
+        ∃ xs u, xs <+: events ∧ Order.Authored t.source policy start r.start u xs ∧
+          liveAt slots r.saved = liveAt u r.place := by
+  obtain ⟨i,reached,history⟩ := t.ordered.prefix arity ran
+  refine ⟨i,reached,history,?_⟩
+  intro r member during
+  have h := t.held r member
+  rw [←arity] at h
+  exact h.saved member history during
 
 /-- Start anywhere in a real execution. On completion of this operator
     the value and success or failure successor have their source meaning. -/
-theorem Translation.word (cert : Translation s ctx graph q)
+theorem Expansion.word (cert : Expansion commands ctx graph q)
     (member : u ∈ cert.script.calculations) (size : start.size = q.decl.slots.length)
-    (visit : Analysis.Visit (RawStep q policy) start pc slots)
+    (visit : Analysis.Visit (Homes.Edge q policy) start pc slots)
     (at_ : Order.Reached cert.source q u.start pc) (entered : Began cert.script q pc)
     (steps : Steps q policy (u.stop-u.start) pc slots m ok end_ out final) :
     ∃ j body, u.meaning slots.size = .ok body ∧ u.continuation ok = some j ∧

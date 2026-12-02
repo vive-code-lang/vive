@@ -13,15 +13,17 @@ abbrev Facts := List (Nat × Nat)
 def Holds (facts : Facts) (s : Slots) :=
   ∀ eq ∈ facts, liveAt s eq.1 = liveAt s eq.2
 
-private def stable (op : Op) (i : Nat) : Bool :=
+def stable (op : Op) (i : Nat) : Bool :=
   match op with
+  | .joinStart => true
   | .borrowCell d .. | .borrow d .. | .init d .. => d != i
   | _ => Range.preservesSlot i op
 
-private theorem sameSlot (raw : runOp policy s m op = .ok out)
+theorem sameSlot (raw : runOp policy s m op = .ok out)
     (safe : stable op i = true) : out.slots[i]? = s[i]? := by
   unfold stable at safe
   split at safe
+  · cases raw; rfl
   · obtain ⟨_,_,next⟩ := Result.bind_ok raw
     obtain ⟨_,_,finish⟩ := Result.bind_ok next
     dsimp only at finish
@@ -207,6 +209,7 @@ private def matchesStorage (facts : Facts) (a b : Op) : Bool :=
   | .reverseRange d x y,.reverseRange e u v => d == e && eq x u && eq y v
   | .byteStore d x y l,.byteStore e u v r => d == e && decide (l = r) && eq x u && eq y v
   | .byteLoad d p x l,.byteLoad e q u r => d == e && p == q && decide (l = r) && eq x u
+  | .load d p x,.load e q u
   | .borrowCell d p x,.borrowCell e q u | .exchange p x d,.exchange q u e => d == e && p == q && eq x u
   | _,_ => false
 
@@ -261,10 +264,30 @@ private theorem storage (h : matchesStorage facts a b = true) (holds : Holds fac
     | obtain ⟨rfl,u⟩ := h
       simp only [runOp,same_read u holds]
 
+private def windows (facts : Facts) : List CallWindow → List CallWindow → Bool
+  | [],[] => true
+  | w::ws,v::vs => w.position == v.position && sameWord facts w.start v.start &&
+      sameWord facts w.count v.count && windows facts ws vs
+  | _,_ => false
+
+private theorem window_inputs (held : Holds facts s) (h : windows facts a b = true) :
+    a.map (windowRead s) = b.map (windowRead s) := by
+  induction a generalizing b with
+  | nil => cases b <;> simp_all [windows]
+  | cons w ws ih =>
+    cases b with
+    | nil => cases h
+    | cons v vs =>
+      simp only [windows,Bool.and_eq_true,beq_iff_eq] at h
+      obtain ⟨⟨⟨pos,start⟩,count⟩,rest⟩ := h
+      simp only [List.map_cons,windowRead,pos,same_read start held,same_read count held,ih rest]
+
 def matchesOp (facts : Facts) (a b : Op) : Bool :=
   match a,b with
   | .scalar d (.binary p f x y),.scalar e (.binary q g u v) =>
     d == e && decide (p = q) && decide (f = g) && alias facts x u && alias facts y v
+  | .call n ts args ws,.call m us given vs =>
+    n == m && decide (ts = us) && args == given && windows facts ws vs
   | _,_ => matchesWord facts a b || matchesStorage facts a b
 
 theorem same_effect (h : matchesOp facts a b = true) (holds : Holds facts s)
@@ -277,12 +300,27 @@ theorem same_effect (h : matchesOp facts a b = true) (holds : Holds facts s)
     obtain ⟨_,u,tail⟩ := Result.bind_ok produced
     obtain ⟨_,v,_⟩ := Result.bind_ok tail
     simpa only [runOp,scalarResult,same_float left holds u,same_float right holds v,u,v] using ran
+  · simp [runOp,throw] at ran
   · rcases Bool.or_eq_true_iff.mp h with scalar|address
     · exact (words scalar holds).trans ran
     · exact (storage address holds).trans ran
 
-theorem call_eq (h : matchesOp facts a (.call n ts args ws) = true) : a = .call n ts args ws := by
-  simpa [matchesOp,matchesWord,matchesStorage] using h
+/-- Observation records the selected worker, type arguments, actual slot
+    positions and values of each projected window. -/
+theorem same_call (h : matchesOp facts a (.call n ts args ws) = true) (held : Holds facts s) :
+    ∃ us, a = .call n ts args us ∧ us.map (windowRead s) = ws.map (windowRead s) ∧
+      prepareCall s args us = prepareCall s args ws := by
+  unfold matchesOp at h
+  split at h
+  · contradiction
+  · rename_i eq
+    cases eq
+    simp only [Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq] at h
+    obtain ⟨⟨⟨rfl,rfl⟩,rfl⟩,bounds⟩ := h
+    have eq := window_inputs held bounds
+    exact ⟨_,rfl,eq,prepare_congr _ _ eq⟩
+  · simp [matchesWord,matchesStorage] at h
+    exact ⟨ws,h,rfl,rfl⟩
 
 theorem same_request (h : matchesOp facts a b = true) (eligible : Provider.canRefuse b = true) : a = b := by
   rcases denial eligible with allocation | rfl

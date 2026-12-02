@@ -625,7 +625,7 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
   let (_,s) ← Pass.finish (compileBody contents) {
     cursor := {path,tokens,placeNames := scope,logicalFrame := logical.isSome}
     signature,file,types,scope,reserved,logical,shapes,calls,tables,placeTypes
-    calculations := if observe then some #[] else none}
+    observed := if observe then some {} else none}
   return s
 
 /-- All operation semantics, slot lifetimes and entry/exit obligations are

@@ -5,21 +5,33 @@ import Vive.Core.Reference.Provider.Execution
 namespace Vive.Compiler.Correspondence.Frame.Order
 open Core Reference
 
+/-- A window's start and count are reads. Its destination, argument
+    positions and prepared parents are part of the observation. -/
+structure Invocation where
+  name : String
+  types : List Ty
+  args : List Nat
+  windows : List (Nat × Result UInt64 × Result UInt64)
+  prepared : Result (Option (Slots × List (Nat × ByteView)))
+
+def invocation (s : Slots) (name : String) (ts : List Ty) (args : List Nat) (ws : List CallWindow) : Invocation :=
+  ⟨name,ts,args,ws.map (windowRead s),prepareCall s args ws⟩
+
 /-- Include the full frame and memory from a primitive and the exact call
     with its outcome, including a failed window preflight. -/
 inductive Event where
   | primitive (before : Memory) (out : Reference.Effect)
   | denied (request : Op)
-  | declined (call : Op)
-  | returned (call : Op) (ok : Bool) (returned : Slots)
+  | declined (call : Invocation)
+  | returned (call : Invocation) (ok : Bool) (returned : Slots)
 
 inductive Performs (graph : Checked) (policy : RunPolicy) (s : Slots) : Op → Event → Bool → Slots → Prop where
   | primitive (result : runOp policy s m op = .ok out) :
       Performs graph policy s op (.primitive m out) out.ok out.slots
   | denied (eligible : Provider.canRefuse op = true) : Performs graph policy s op (.denied op) false s
-  | declined : Performs graph policy s (.call n ts args (first::ws)) (.declined (.call n ts args (first::ws))) false s
+  | declined : Performs graph policy s (.call n ts args (first::ws)) (.declined (invocation s n ts args (first::ws))) false s
   | returned (allowed : ok = false → Alignment.refusal graph graph (.call n ts args ws) = true) :
-      Performs graph policy s (.call n ts args ws) (.returned (.call n ts args ws) ok out)
+      Performs graph policy s (.call n ts args ws) (.returned (invocation s n ts args ws) ok out)
       ok (restoreArgs (moveArgs s args) args out)
 
 private theorem Performs.rename (match_ : Homes.matchesOp facts a b = true)
@@ -28,8 +40,27 @@ private theorem Performs.rename (match_ : Homes.matchesOp facts a b = true)
   cases ran with
   | primitive raw => exact .primitive (Homes.same_effect match_ held raw)
   | denied eligible => rw [Homes.same_request match_ eligible]; exact .denied eligible
-  | declined => rw [Homes.call_eq match_]; exact .declined
-  | returned allowed => rw [Homes.call_eq match_]; exact .returned allowed
+  | @declined n ts args first ws =>
+    obtain ⟨us,rfl,eq,prep⟩ := Homes.same_call match_ held
+    cases us with
+    | nil => cases eq
+    | cons u rest =>
+      have same : invocation s n ts args (first::ws) = invocation s n ts args (u::rest) := by
+        simp only [invocation,eq,prep]
+      rw [same]
+      exact .declined
+  | @returned ok n ts args ws out allowed =>
+    obtain ⟨us,rfl,eq,prep⟩ := Homes.same_call match_ held
+    have same : invocation s n ts args ws = invocation s n ts args us := by
+      simp only [invocation,eq,prep]
+    rw [same]
+    apply Performs.returned
+    cases us with
+    | nil =>
+      cases ws
+      · exact allowed
+      · cases eq
+    | cons => exact fun _ => rfl
 
 theorem Performs.enabled (ran : Performs g policy s op sample ok t) (failed : ok = false) :
     Alignment.refusal g g op = true := by
@@ -45,7 +76,7 @@ theorem Performs.enabled (ran : Performs g policy s op sample ok t) (failed : ok
 
 /-- Histories append an observation after its predecessors. An edge-local
     transfer changes physical occupancy without advancing the source cursor. -/
-inductive History (graph : Checked) (read : Nat → Option Instr) (extra : Op → Bool) (policy : RunPolicy) (initial : Slots) :
+inductive History (graph : Checked) (read : Nat → Option Instr) (extra : Nat → Op → Bool) (policy : RunPolicy) (initial : Slots) :
     Nat → Slots → List Event → Prop where
   | start : History graph read extra policy initial 0 initial []
   | jump (prior : History graph read extra policy initial pc s log)
@@ -55,11 +86,11 @@ inductive History (graph : Checked) (read : Nat → Option Instr) (extra : Op �
       (effect : Performs graph policy s op sample ok t) :
       History graph read extra policy initial (if ok then y else n) t (log ++ [sample])
   | localTransfer (prior : History graph read extra policy initial pc s log)
-      (allowed : extra op = true) (effect : Performs graph policy s op sample ok t) :
+      (allowed : extra pc op = true) (effect : Performs graph policy s op sample ok t) :
       History graph read extra policy initial pc t (log ++ [sample])
 
-abbrev Actual (g : Checked) (q : CheckedProc) := History g (q.code[·]?) (fun _ => false)
-abbrev Authored (s : Program) := History s.graph s.read (transfer s.script)
+abbrev Actual (g : Checked) (q : CheckedProc) := History g (q.code[·]?) (fun _ _ => false)
+abbrev Authored (s : Program) := History s.graph s.read (allowed s.script)
 
 theorem Actual.visit (ran : Actual g q policy start pc slots events) :
     Analysis.Visit (Homes.Edge q policy) start pc slots := by

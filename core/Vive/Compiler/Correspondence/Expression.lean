@@ -85,8 +85,8 @@ private def binary (framed wrapping : Bool) (token : String) (a b : Symbol) : Bu
   modify fun st => {st with actions := st.actions ++ body.actions.toArray}
   return body.result
 
-def operationMeaning (token : String) (wrapping : Bool) (a b : Symbol) : Result Meaning := do
-  let (answer,state) ← (binary true wrapping token a b).run {vars := {}}
+def operationMeaning (token : String) (wrapping : Bool) (a b : Symbol) (framed := true) : Result Meaning := do
+  let (answer,state) ← (binary framed wrapping token a b).run {vars := {}}
   return ⟨state.actions.toList,answer⟩
 
 private def applyCall (c : Source) (n : String) (args : Array Surface.Expr)

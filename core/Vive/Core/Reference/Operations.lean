@@ -60,6 +60,27 @@ private def gatherArgsDirect : Slots → List Nat → Slots := CallSlots.gather
 def Reference.prepareCall (slots : Slots) (args : List Nat) (windows : List CallWindow) :=
   prepareWindows slots args windows (gatherArgs slots args) []
 
+def Reference.windowRead (s : Slots) (w : CallWindow) :=
+  (w.position,readArg s w.start,readArg s w.count)
+
+/-- Changing the homes of window bounds preserves the entire call
+    preflight when their reads agree, including the refusal and saved parents. -/
+theorem Reference.prepare_congr (s : Slots) (args : List Nat)
+    (equal : a.map (windowRead s) = b.map (windowRead s)) :
+    prepareCall s args a = prepareCall s args b := by
+  have go (a b : List CallWindow) (inputs ps) (eq : a.map (windowRead s) = b.map (windowRead s)) :
+      prepareWindows s args a inputs ps = prepareWindows s args b inputs ps := by
+    induction a generalizing b inputs ps with
+    | nil => cases b <;> simp_all
+    | cons w ws ih =>
+      cases b with
+      | nil => cases eq
+      | cons v rest =>
+        simp only [List.map_cons,List.cons.injEq,windowRead,Prod.mk.injEq] at eq
+        obtain ⟨⟨place,start,count⟩,tail⟩ := eq
+        simp only [prepareWindows,place,start,count,ih _ _ _ tail]
+  exact go a b _ _ equal
+
 theorem Reference.prepare_empty (s : Slots) (args : List Nat) :
     prepareCall s args [] = .ok (some ((args.map (fun i => s[i]!)).toArray,[])) := rfl
 

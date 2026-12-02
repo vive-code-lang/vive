@@ -36,9 +36,11 @@ private def expressions (cert : Expression.Certificate c q) : Value :=
 
 private def control (transitive : Bool) :=
   proved [if transitive then "Whole.Certificate.run" else "Frame.Certificate.run","Frame.Order.Valid.prefix","Frame.Order.Valid.returned",
-      "Frame.Translation.word","Frame.Schedule.action","Frame.Schedule.call","Arithmetic.stages_sound","Arithmetic.frameProduct_sound",
+      "Frame.Expansion.operands","Frame.Predicate.Valid.branch","Frame.Expansion.word",
+      "Frame.Schedule.action","Frame.Schedule.call","Arithmetic.stages_sound","Arithmetic.frameProduct_sound",
       "Arithmetic.divide_sound","Arithmetic.shifts","Arithmetic.shift_guard"]
     ["Each finite history follows the typed source commands in order, including primitive effects, call outcomes and both ordinary exits",
+     "Recorded scalar values survive later operand edits. Word tests follow their lexical short-circuit successors or publish the selected literal",
      "Word operators use the specified operands, arithmetic mode and refusal continuation, including on loop backedges",
      "Every completed framed execution has a corresponding execution in both directions with the same returned slots or fault, memory and provider state"]
     ["Lexical expansion, primitive operand typing, selected callees and frame arity",
@@ -62,10 +64,29 @@ private def ownership (graph : Checked) (root : String) (checks : ProofReport.En
       claims (assumptions ++ ["Each reached provider meets its output contract. See hostedFrame and providerABI"])
   | _, some (.error e) | .error e, none => ProofReport.unsupported graph e.procedure e.pc e.reason
 
+/-- Transport the whole translation certificate through the available
+    concrete execution semantics. A provider's behavior remains a premise. -/
+private def sourceSafety (checks : ProofReport.EntryChecks graph root) (framed : Bool) : Option Value :=
+  let direct := ["Vive.Compiler.Correspondence.Whole.Certificate.safe"]
+  let assumptions := ["The sourceProgram assumptions and initially typed, funded resources"]
+  let claims := ["Ordinary source returns meet the checked exit. Both returns and faults conserve resources"]
+  if checks.frame.isOk then some (ProofReport.proved direct claims assumptions)
+  else if framed && checks.tree.any (·.isOk) then
+    some (ProofReport.conditional
+      ["Vive.Compiler.Correspondence.Whole.Certificate.scheduled","Vive.Compiler.Correspondence.Frame.Ordered.returned",
+       "Vive.Compiler.Correspondence.Frame.Contract.returned"]
+      ["Source action order in each activation and ownership across the task tree agree at every successful scheduler prefix",
+       "When the entry returns it reaches its authored exit with the declared ownership and exact-root references"]
+      (assumptions ++ ["The hostedExecution provider contracts"]))
+  else if checks.hosted.any (·.isOk) then some (ProofReport.conditional direct claims
+    (assumptions ++ ["Each provider gives the expected output shapes and balances incoming and outgoing assets"]))
+  else none
+
 private def sourceClaims (transitive : Bool) (source : Result Authored) (input graph : Checked)
     (named : Selection.Names) (q : CheckedProc) (checks : ProofReport.EntryChecks graph q.decl.name) :
     List (String × Value) := Id.run do
-  let pair := fun e o => [("sourceEvaluation",e),("sourceOwnership",o)]
+  let safe := if transitive then sourceSafety checks (source matches .ok (.framed _)) else none
+  let pair := fun e o => [("sourceEvaluation",e),("sourceOwnership",o)] ++ safe.toList.map ("sourceSafety", ·)
   let fail := unsupported q.decl
   let bad := fun e => pair (fail e) (fail e)
   match source with
@@ -111,6 +132,7 @@ private def sourceClaims (transitive : Bool) (source : Result Authored) (input g
 private def selected (packageInput : Bool) : Value :=
   proved (["Selection.Validation.entry","Selection.Validation.call",
         "Selection.Validation.callback","Selection.Validation.key","Selection.Validation.derived",
+    "Selection.Validation.traversal","Selection.Validation.observedKey","Traversal.field_order","Traversal.Matches.execution",
         "Selection.Validation.reference","Selection.Validation.run"] ++
         if packageInput then ["Selection.Validation.package","Selection.Validation.opaqueBinding"]
         else ["Selection.Validation.definition"])
@@ -136,7 +158,8 @@ private def whole {v : Selection.Validation src linked graph named root}
       else if (Selection.instanceOf named m.proc.decl.name).isNone then generated := generated + 1
       else core := core.push m.actual.decl.sourceName
   let claims := proved ["Whole.Certificate.run","Whole.Certificate.member","Whole.Certificate.framed",
-      "Frame.Order.Valid.prefix","Frame.Schedule.action","Frame.Schedule.call","Frame.Translation.word","Expression.Certificate.run"]
+      "Frame.Order.Valid.prefix","Frame.Schedule.action","Frame.Schedule.call","Frame.Expansion.word",
+      "Frame.Expansion.operands","Frame.Predicate.Valid.branch","Expression.Certificate.run"]
     ["All retained framed bodies, including recursive and generic instances, are interpreted together",
      "Each remaining worker has a checked expression derivation, an admitted Core definition, a generated key recipe or a declared provider",
      "The source and target programs have the same finite outcomes, memory and provider state in both directions"]

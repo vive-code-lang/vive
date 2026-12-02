@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Operations
+import Vive.Surface.Frame.Observe
 import Vive.Surface.Frame.Host
 import Vive.Surface.Bounds
 import Vive.Core.ByteLayout
@@ -159,6 +160,7 @@ private def emitArithmetic (t : Token) (x y : String) (dest : Option String := n
   let out ← resultPlace (if op == "+" then none else dest)
   if let some cmp := comparison? op then
     let (op,l,r) ← predicateOperands t.toSite cmp x y
+    Observe.choice t.text x y out 1 0
     selectValue s op out l r (if cmp.reversed then "0" else "1") (if cmp.reversed then "1" else "0")
     return out
   match op with
@@ -196,16 +198,8 @@ private def emitArithmetic (t : Token) (x y : String) (dest : Option String := n
   | _ => problem t "unknown word operator"
   return out
 
-private def arithmetic (t : Token) (x y : String) (dest : Option String := none) : Compile String := do
-  if (← get).calculations.isNone then return ← emitArithmetic t x y dest
-  let first := (← get).lines.size
-  let wrap := (← get).logical.any (·.arithmetic == .wrapping)
-  let out ← emitArithmetic t x y dest
-  if (comparison? t.text).isNone && (← placeType out) == some "word" then
-    modify fun st =>
-      let use : Calculation := ⟨t.text,wrap,x,y,out,first,st.lines.size,st.refusal?⟩
-      {st with calculations := st.calculations.map (·.push use)}
-  return out
+private def arithmetic (t : Token) (x y : String) (dest : Option String := none) : Compile String :=
+  Observe.calculate t x y (emitArithmetic t x y dest)
 
 private def viewRoot (t : Token) : Compile (String × String) := do
   let root ← resolve t.text
@@ -533,13 +527,16 @@ private def namesScalar : Expr → Bool
   | .call n _ => n.text == "Word" || n.text == "word"
   | _ => false
 
-private def hold (e : Expr) (src : String) (later : Bool) : Compile String := do
+private def snapshot (e : Expr) (src : String) (later : Bool) : Compile String := do
   unless later && namesScalar e do return src
   let some ty ← placeType src | return src
   unless ["word","bool","u8"].contains ty || (← isFloatType ty) || (← isFixedInteger ty) do return src
   let dst ← freshSlot ty
   emit e.site [if ty == "word" then "set" else "dup",dst,src]
   return dst
+
+private def hold (e : Expr) (src : String) (later : Bool) : Compile String :=
+  Observe.read src (snapshot e src later)
 
 mutual
   /-- Keep typed carriers when projecting or forwarding an argument. Convert a
@@ -557,11 +554,11 @@ mutual
         return "-" ++ toString n
     word e
 
-  private partial def pair (lhs rhs : Expr) (dest : Option String := none) : Compile (String × String) := do
+  private partial def pair (lhs rhs : Expr) (dest : Option String := none) : Compile (String × String) := Observe.group do
     let l ← hold lhs (← intOperand lhs rhs dest) (mayEdit rhs)
     return (l,← intOperand rhs lhs dest)
 
-  private partial def operands (args : Array Expr) : Compile (Array String) := do
+  private partial def operands (args : Array Expr) : Compile (Array String) := Observe.group do
     let mut edits := args.countP mayEdit
     let mut values := #[]
     for arg in args do
@@ -603,6 +600,7 @@ mutual
       match op.text with
       | "!" =>
         let r ← resultPlace dest
+        Observe.choice "==" x "0" r 1 0
         emit op.toSite ["select.eq",r,x,"0","1","0"]
         return r
       | "-" =>
@@ -614,8 +612,9 @@ mutual
       if ← isBoolean dest then
         if (comparison? op.text).isSome then return ← materialize e dest
         if op.text == "^" then
-          let x ← hold lhs (← input lhs (some "bool")) (mayEdit rhs)
-          let y ← input rhs (some "bool")
+          let (x,y) ← Observe.group do
+            let x ← hold lhs (← input lhs (some "bool")) (mayEdit rhs)
+            return (x,← input rhs (some "bool"))
           emit op.toSite ["bool-xor",dest.get!,x,y]
           return dest.get!
       let (x,y) ← pair lhs rhs dest
@@ -673,8 +672,7 @@ mutual
         let [name,width] := t.text.splitOn "." | problem t "expected view.layout(endian)"
         let (root,carrier) ← viewRoot {t with text := name}
         unless carrier == "bytes" do problem t "packed layouts require a byte view"
-        let endian ← hold order (← word order) (mayEdit idx)
-        let index ← word idx
+        let (endian,index) ← pair order idx
         endianAccess s width endian fun fmt => emit s ["bytes.read",r,root,index,fmt,"?"]
       | _ => problem (s.token "[") "expected a named view"
       return r
@@ -682,16 +680,21 @@ mutual
       if t.text == "if word" then
         let #[test,yes,no] := args | problem t "expected two conditional values"
         let result ← resultPlace dest
-        if let .literal _ _ := yes then
-          if let .literal _ _ := no then
+        if let .literal _ first := yes then
+          if let .literal _ second := no then
+            let truth := fun _ => do
+              let x ← word test
+              Observe.choice "!=" x "0" result first second
+              pure ("eq",x,"0",true)
             let (op,left,right,reversed) ← match test with
               | .binary comparison a b => do
                 if let some cmp := comparison? comparison.text then
                   let (x,y) ← pair a b
                   let (op,left,right) ← predicateOperands t.toSite cmp x y
+                  Observe.choice comparison.text x y result first second
                   pure (op,left,right,cmp.reversed)
-                else pure ("eq",← word test,"0",true)
-              | _ => pure ("eq",← word test,"0",true)
+                else truth ()
+              | _ => truth ()
             let a ← word yes
             let b ← word no
             selectValue t.toSite op result left right (if reversed then b else a) (if reversed then a else b)
@@ -706,8 +709,8 @@ mutual
           if let some ty ← placeType root then
             if ty == "mutbytes" && method == "write" then
               let #[offset,source] := args | problem t "write expects an offset and a byte view"
-              let pos ← hold offset (← word offset) (mayEdit source)
-              return ← writeBytes t root pos (← word source) dest
+              let (pos,src) ← pair offset source
+              return ← writeBytes t root pos src dest
       let t := {t with text := ← callTarget t.text}
       let builtin := ["min","max","clz","ctz","sext","sar","mulhi"].contains t.text ||
         (Core.IR.LaneOp.parse? t.text).isSome
@@ -783,41 +786,43 @@ mutual
     else pure args
     unless inputs.length == args.size do problem t s!"{t.text} expects {inputs.length} inputs"
     let mut actuals := #[]
-    let mut i := 0
     let mut fresh := #[]
-    let mut names : Std.HashMap String String := {}
     -- A result may borrow a later input, so evaluate all supplied actuals
     -- before allocating vacant result storage and substituting loan origins.
-    let mut edits := args.countP mayEdit
-    for f in inputs do
-      let a := args[i]!
-      if mayEdit a then edits := edits - 1
-      let (arg,mode) := match a with
-        | .unary op e => if ["edit","move","&"].contains op.text then (e,op.text) else (a,"")
-        | _ => (a,"")
-      let temporary ← if mode.isEmpty && callee.mode f == .take then application? arg f.type none else pure none
-      let v ← if let some n := temporary then pure n
-      else if let some (n,fields) ← callInputPlace? t callee f a.site arg mode then do
-        let c ← get
-        if mode == "&" && fields.isEmpty then
-          let ty ← if callee.typeParams.isEmpty then pure (f.type.getD "") else (← resolvePlace n arg).borrowType n
-          let tmp ← freshSlot ty
-          borrowValue n arg (some tmp)
-        else
-          let path := String.intercalate "." (n.text :: fields)
-          pure (c.projections[path]?.getD (String.intercalate "." ((← resolve n.text) :: fields)))
-      else input arg (f.type <|> some "word")
-      let snapshot ← if callee.logical || f.byValue || !mode.isEmpty then pure false
-        else match f.type with
-          | some ty => pure (ty == "word")
-          | none => pure ((← placeType v).all fun ty => ty.isEmpty || ty == "word")
-      let value ← if snapshot then do
-        let tmp ← freshWord
-        emit arg.site ["set",tmp,v]
-        pure tmp
-        else hold arg v (mode.isEmpty && edits > 0)
-      names := names.insert f.name value
-      i := i+1
+    let mut names ← Observe.group do
+      let mut names : Std.HashMap String String := {}
+      let mut i := 0
+      let mut edits := args.countP mayEdit
+      for f in inputs do
+        let a := args[i]!
+        if mayEdit a then edits := edits - 1
+        let (arg,mode) := match a with
+          | .unary op e => if ["edit","move","&"].contains op.text then (e,op.text) else (a,"")
+          | _ => (a,"")
+        let temporary ← if mode.isEmpty && callee.mode f == .take then application? arg f.type none else pure none
+        let v ← if let some n := temporary then pure n
+        else if let some (n,fields) ← callInputPlace? t callee f a.site arg mode then do
+          let c ← get
+          if mode == "&" && fields.isEmpty then
+            let ty ← if callee.typeParams.isEmpty then pure (f.type.getD "") else (← resolvePlace n arg).borrowType n
+            let tmp ← freshSlot ty
+            borrowValue n arg (some tmp)
+          else
+            let path := String.intercalate "." (n.text :: fields)
+            pure (c.projections[path]?.getD (String.intercalate "." ((← resolve n.text) :: fields)))
+        else input arg (f.type <|> some "word")
+        let needed ← if callee.logical || f.byValue || !mode.isEmpty then pure false
+          else match f.type with
+            | some ty => pure (ty == "word")
+            | none => pure ((← placeType v).all fun ty => ty.isEmpty || ty == "word")
+        let value ← if needed then Observe.read v do
+          let tmp ← freshWord
+          emit arg.site ["set",tmp,v]
+          pure tmp
+          else if mode.isEmpty then hold arg v (edits > 0) else pure v
+        names := names.insert f.name value
+        i := i+1
+      return names
     let callee ← inferResultStorage callee names dests
     let formals := callee.frame.formals
     let success := callee.successResults
@@ -875,7 +880,9 @@ mutual
         return #[tmp]
     return published
 
-  private partial def branch (e : Expr) (yes no : String) : Compile Unit := do
+  private partial def branch (e : Expr) (yes no : String)
+      (parent : Option (BooleanContext String) := none) : Compile Unit := do
+    let route := (← get).observed.map fun _ => parent.getD (.result yes no)
     match e with
     | .call t args =>
       if t.text == "in bytes" then
@@ -894,20 +901,24 @@ mutual
         emit t.toSite ["le",low,x,"else",no]
         return ← emit t.toSite ["lt",x,high,"->",yes,no]
     | .unary t arg =>
-      if t.text == "!" then return ← branch arg no yes
+      if t.text == "!" then return ← branch arg no yes (route.map .negate)
     | .binary t lhs rhs =>
       if t.text == "&&" || t.text == "||" then
         let right ← freshLabel
-        if t.text == "&&" then branch lhs right no else branch lhs yes right
+        let initial := route.map fun outer =>
+          if t.text == "&&" then BooleanContext.both right outer else .either right outer
+        if t.text == "&&" then branch lhs right no initial else branch lhs yes right initial
         mark t.toSite right
-        return ← branch rhs yes no
+        return ← branch rhs yes no route
       if let some cmp := comparison? t.text then
         let (a,b) ← pair lhs rhs
         let (op,x,y) ← predicateOperands t.toSite cmp a b
+        Observe.condition t.text a b route
         emit t.toSite [op,x,y,"->",if cmp.reversed then no else yes,if cmp.reversed then yes else no]
         return
     | _ => pure ()
     let x ← word e
+    Observe.condition "!=" x "0" route
     emit e.site ["eq",x,"0","->",no,yes]
 end
 
@@ -926,7 +937,7 @@ def expressionValue (e : Expr) := word e
 /-- Evaluate window coordinates in order, without opening any borrow or
     transferring custody until the call. Keep identical bounds in one place
     so Core can prove adjacent mutable windows disjoint. -/
-def callOperands : Compile (List String) := do
+def callOperands : Compile (List String) := Observe.group do
   let args ← syntaxP parseCallOperands
   let mut edits := args.foldl (fun n arg => match arg with
     | .window _ a b => n + (mayEdit a).toNat + (mayEdit b).toNat
@@ -947,9 +958,12 @@ def callOperands : Compile (List String) := do
         if edits > 0 && src.toNat?.isNone then
           if let some copy := saved[src]? then bound := copy
           else
-            bound ← freshWord
-            emit e.site ["set",bound,src]
+            bound ← Observe.read src do
+              let dst ← freshWord
+              emit e.site ["set",dst,src]
+              return dst
             saved := saved.insert src bound
+        else bound ← Observe.read src (pure src)
         bounds := bounds.push bound
       actuals := actuals.push (root ++ "[" ++ bounds[0]! ++ "," ++ bounds[1]! ++ "]")
   return actuals.toList
@@ -1044,9 +1058,11 @@ def store : Compile Unit := do
     let index ← syntaxP Surface.expression
     expect "]"; discard <| accept "?"; expect "="
     let rhs ← syntaxP Surface.expression
-    let idx ← hold index (← word index) (mayEdit rhs)
-    let tmp ← freshSlot elem
-    expressionTo tmp rhs
+    let (idx,tmp) ← Observe.group do
+      let idx ← hold index (← word index) (mayEdit rhs)
+      let tmp ← freshSlot elem
+      expressionTo tmp rhs
+      return (idx,tmp)
     expect ";"
     let op := if kind == "view" then "view.write" else kind ++ ".exchange"
     emit t.toSite [op,root,idx,tmp,"?"]
@@ -1063,9 +1079,10 @@ def store : Compile Unit := do
   let index ← syntaxP Surface.expression
   expect "]"; discard <| accept "?"; expect "="
   let rhs ← syntaxP Surface.expression
-  let endian ← endian.mapM fun order => do hold order (← word order) (mayEdit index || mayEdit rhs)
-  let idx ← hold index (← word index) (mayEdit rhs)
-  let v ← word rhs
+  let (endian,idx,v) ← Observe.group do
+    let endian ← endian.mapM fun order => do hold order (← word order) (mayEdit index || mayEdit rhs)
+    let idx ← hold index (← word index) (mayEdit rhs)
+    return (endian,idx,← word rhs)
   expect ";"
   match layout with
   | some fmt =>
@@ -1112,7 +1129,7 @@ private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := 
           compareMembers t.toSite values[0]! (values.extract 1 values.size) target
           return
       else
-        let subject ← hold args[0]! (← word args[0]!) ((args.extract 1 args.size).any mayEdit)
+        let subject ← snapshot args[0]! (← word args[0]!) ((args.extract 1 args.size).any mayEdit)
         let matched ← freshLabel
         compareMembers t.toSite subject (← operands (args.extract 1 (args.size-1))) matched
         emit t.toSite (["eq",subject,← word args.back!] ++ refusal)
@@ -1121,21 +1138,29 @@ private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := 
     if let some cmp := comparison? t.text then
       let (a,b) ← pair lhs rhs
       let (op,x,y) ← predicateOperands t.toSite cmp a b
-      if cmp.reversed == negated then return ← emit t.toSite ([op,x,y] ++ refusal)
-      if op == "lt" then return ← emit t.toSite (["le",y,x] ++ refusal)
-      if op == "le" then return ← emit t.toSite (["lt",y,x] ++ refusal)
+      let guarded := fun words => do
+        Observe.test t.text negated a b none refusal[1]?
+        emit t.toSite (words ++ refusal)
+      if cmp.reversed == negated then return ← guarded [op,x,y]
+      if op == "lt" then return ← guarded ["le",y,x]
+      if op == "le" then return ← guarded ["lt",y,x]
       let next ← freshLabel
       let reject ← match refusal with
         | ["else",label] => pure (some label)
         | _ => pure none
-      if let some label := reject then emit t.toSite [op,x,y,"->",label,next]
+      let rejectAt := fun label => do
+        Observe.test t.text negated a b (some next) (some label)
+        emit t.toSite [op,x,y,"->",label,next]
+      if let some label := reject then rejectAt label
       else
         let label ← freshLabel
-        emit t.toSite [op,x,y,"->",label,next]
+        rejectAt label
         mark t.toSite label; emitFailure t.toSite
       mark t.toSite next
       return
-  emit e.site (["lt","0",(← word e)] ++ refusal)
+  let x ← word e
+  Observe.test ">" false x "0" none refusal[1]?
+  emit e.site (["lt","0",x] ++ refusal)
 
 /-- Evaluate each predicate in order and stop at the first rejected guard. -/
 def guardEdges : Compile Unit := do

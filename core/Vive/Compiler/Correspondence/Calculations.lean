@@ -70,7 +70,7 @@ private def deriveSpan (read : Fetch) (use : WordUse) :
 
 def WordUse.meaning (use : WordUse) (size : Nat) :=
   Expression.operationMeaning use.operator use.wrapping
-    ((inputs size).read use.left) ((inputs size).read use.right)
+    ((inputs size).read use.left) ((inputs size).read use.right) use.framed
 
 def WordUse.Valid (u : WordUse) (read : Fetch) (size : Nat) : Prop :=
   ∃ body, u.meaning size = .ok body ∧ Span read u (u.stop-u.start) u.start 1 (inputs size) body

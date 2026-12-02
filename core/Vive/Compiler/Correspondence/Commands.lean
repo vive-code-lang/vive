@@ -26,6 +26,12 @@ private def parallel (s : Source) (d : Proc) (line : Core.Line) (words : List St
   let (left,rest) ← Vive.Source.splitClause "|" words
   let (right,exits) ← Vive.Source.splitClause "->" rest
   let [yy,yn,ny,nn,unstarted] := exits | throw "missing join outcomes"
+  let l::xs := left | throw "missing left worker"
+  let r::ys := right | throw "missing right worker"
+  let (d,a) := Vive.Frontend.parallelInputs d [] xs line
+  let (d,b) := Vive.Frontend.parallelInputs d xs ys line
+  let left := l :: a
+  let right := r :: b
   let start := d.body.size
   let worker := fun (i : Nat) => s!"(worker {start+i})"
   let labels := (List.range' 1 3).map fun i => (worker i,start+i)
@@ -66,11 +72,44 @@ structure WordUse where
   start : Nat
   stop : Nat
   refusal : Option Nat
+  framed : Bool := true
+  deriving Inhabited
+
+structure ReadUse where
+  place : Nat
+  saved : Nat
+  start : Nat
+  stop : Nat
+  deriving Inhabited
+
+abbrev Route := Surface.Frame.BooleanContext Nat
+
+private def route (lookup : String → Result Nat) : Surface.Frame.BooleanContext String → Result Route
+  | .result a b => do return .result (← lookup a) (← lookup b)
+  | .negate outer => do return .negate (← route lookup outer)
+  | .both rhs outer => do return .both (← lookup rhs) (← route lookup outer)
+  | .either rhs outer => do return .either (← lookup rhs) (← route lookup outer)
+
+/-- Lexical short circuit. An unneeded operand is skipped. -/
+def destination : Route → Bool → Nat
+  | .result yes no, value => if value then yes else no
+  | .negate outer, value => destination outer (!value)
+  | .both rhs outer, value => if value then rhs else destination outer false
+  | .either rhs outer, value => if value then destination outer true else rhs
+
+structure Predicate where
+  operator : String
+  negate : Bool
+  left : Arg
+  right : Arg
+  site : Nat
+  alternatives : Route
+  destination : Option Nat
   deriving Inhabited
 
 private def commands (s : Source) (input : Checked) (name origin : String) (locals : Array String)
-    (lines : Array Vive.Source.Line) (uses : Array Surface.Frame.Calculation := #[])
-    (matchGuards : Std.HashMap Nat (Array Vive.Source.Line) := {}) : Result Proc := do
+    (lines : Array Vive.Source.Line) (o : Surface.Frame.Observed)
+    (matchGuards : Std.HashMap Nat (Array Vive.Source.Line)) : Result Proc := do
   let ports ← s.ports
   let args := ports.map fun a => ({name := a.name,ty := a.ty,live := a.entry,origins := a.roots} : Slot)
   let locals ← locals.toList.mapM fun x => do
@@ -80,8 +119,9 @@ private def commands (s : Source) (input : Checked) (name origin : String) (loca
   let d : Proc := {
     name,origin,location := origin,params := [],args,locals,yes := names (·.yes),no := names (·.no)
     labels := [],body := #[],valueInputs := names (·.value),requiredReadOnly := s.signature.requiredReadOnly}
-  let starts := Std.HashSet.ofArray (uses.map (·.start))
-  let stops := Std.HashSet.ofArray (uses.map (·.stop))
+  let starts := Std.HashSet.ofArray (o.calculations.map (·.start) ++
+    o.reads.map (·.start) ++ o.reads.map (·.stop) ++ o.predicates.map (·.site))
+  let stops := Std.HashSet.ofArray (o.calculations.map (·.stop))
   let mut d := d
   for i in [:lines.size+1] do
     if stops.contains i then d := {d with labels := (markAt false i,d.body.size) :: d.labels}
@@ -105,6 +145,8 @@ structure Script where
   products : Check.PlaceOperands.Plan
   scope : ProcedureScope
   calculations : List WordUse
+  reads : List ReadUse := []
+  predicates : List Predicate := []
 
 private def statement (p : Program) (scope : Check.OperandScope) (line : Core.Line)
     (call : Option (Op × Check.Continuation)) : Result Statement := do
@@ -124,8 +166,9 @@ private def statement (p : Program) (scope : Check.OperandScope) (line : Core.Li
 
 def scriptFrom (s : Source) (input : Checked) (name origin : String) (locals : Array String)
     (lines : Array Vive.Source.Line) (uses : Array Surface.Frame.Calculation := #[])
-    (matchGuards : Std.HashMap Nat (Array Vive.Source.Line) := {}) : Result Script := do
-  let d ← commands s input name origin locals lines uses matchGuards
+    (matchGuards : Std.HashMap Nat (Array Vive.Source.Line) := {})
+    (reads : Array Surface.Frame.ScalarRead := #[]) (predicates : Array Surface.Frame.Predicate := #[]) : Result Script := do
+  let d ← commands s input name origin locals lines {calculations := uses,reads,predicates} matchGuards
   let procs := input.procs.map (·.decl)
   let p : Program := {records := input.records,procs}
   let scope : ProcedureScope := {procs,publics := Std.HashMap.ofList (procs.map fun q => (q.name,q))}
@@ -141,14 +184,28 @@ def scriptFrom (s : Source) (input : Checked) (name origin : String) (locals : A
     else (d,forms)
   let labels := Std.HashMap.ofList d.labels
   let propagated := forms.findIdx? (· matches .halt false)
+  let pc := fun n => (labels[n]?).elim (throw s!"missing source label '{n}'") pure
+  let reads ← reads.toList.mapM fun r => do
+    return (⟨← operands.index r.place,← operands.index r.saved,
+      ← pc (markAt true r.start),← pc (markAt true r.stop)⟩ : ReadUse)
+  let predicates ← predicates.toList.mapM fun t => do
+    let pos ← pc (markAt true t.site)
+    let (alternatives,destination) ← match t.alternatives with
+      | .condition c => do pure (← route pc c,none)
+      | .branch accept reject => do
+        let yes ← accept.elim (pure (pos+1)) pc
+        let no ← reject.elim (propagated.elim (throw "missing guard refusal") pure) pc
+        pure (.result yes no,none)
+      | .select dst l r => do pure (.result l r,some (← operands.index dst))
+    return (⟨t.operator,t.negate,← operands.word t.left,← operands.word t.right,pos,alternatives,destination⟩ : Predicate)
   let calculations ← uses.toList.mapM fun u => do
     let some start := labels[markAt true u.start]? | throw "missing start of source operator"
     let some stop := labels[markAt false u.stop]? | throw "missing end of source operator"
     let refusal := u.refusal.elim propagated fun label => labels[label]?
     return (⟨u.operator,u.wrapping,← operands.word u.left,← operands.word u.right,
-      ← operands.index u.result,start,stop,refusal⟩ : WordUse)
+      ← operands.index u.result,start,stop,refusal,u.framed⟩ : WordUse)
   let d := {d with labels := d.labels.filter fun (label,_) => !label.startsWith "(expression "}
-  return ⟨d,forms,prepared.places,scope,calculations⟩
+  return {frame := d,forms,products := prepared.places,scope,calculations,reads,predicates}
 
 /-- Elaborate tokens in the defining lexical environment. No checked body,
     PC, slot index or instruction is an input to the source reader. -/
@@ -158,7 +215,8 @@ def readScript (s : Source) (input : Checked) (name origin : String) :
   let decl := s.types.declaration s.declaration
   let forms ← Surface.Frame.elaborate origin (some origin) decl s.body.tokens s.body.logical
     e.shapes e.calls [] s.defaults e.tables (observe := true)
-  scriptFrom s input name origin forms.locals forms.lines (forms.calculations.getD #[]) forms.matchGuards
+  let o := forms.observed.getD {}
+  scriptFrom s input name origin forms.locals forms.lines o.calculations forms.matchGuards o.reads o.predicates
 
 def Script.next (s : Script) (i : Nat) (ok : Bool) (edge : Check.Continuation) : Option Nat :=
   match edge with

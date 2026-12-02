@@ -33,6 +33,11 @@ def transfer (s : Script) : Op → Bool
       | _ => false
   | _ => false
 
+abbrev during (u : ReadUse) (i : Nat) := u.start < i ∧ i ≤ u.stop
+
+def allowed (s : Script) (i : Nat) (op : Op) :=
+  transfer s op && decide (∀ u ∈ s.reads, during u i → Homes.stable op u.saved = true)
+
 abbrev Outside (s : Script) (i : Nat) :=
   ∀ u ∈ s.calculations, i ≤ u.start ∨ u.stop ≤ i
 
@@ -57,7 +62,7 @@ inductive Relation (s : Program) (q : CheckedProc) (i pc : Nat) : List (Nat × N
       (same : Homes.matchesOp (Homes.known q pc) original physical = true)
       (policy : policyAt s.script.frame i = policyAt q.decl pc) :
       Relation s q i pc (paths s.graph physical (y,l) (n,r))
-  | rearrange (b : q.code[pc]? = some (.step op l l)) (local_ : transfer s.script op = true ∧ Outside s.script i) :
+  | rearrange (b : q.code[pc]? = some (.step op l l)) (local_ : allowed s.script i op = true ∧ Outside s.script i) :
       Relation s q i pc [(i,l)]
 
 private def verify (s : Program) (q : CheckedProc) (i pc : Nat) (facts : Homes.Facts)
@@ -75,7 +80,7 @@ private def verify (s : Program) (q : CheckedProc) (i pc : Nat) (facts : Homes.F
       if accept : Homes.matchesOp facts original op = true ∧ policyAt s.script.frame i = policyAt q.decl pc then
         return ⟨_,.action a b (by rw [←known]; exact accept.1) accept.2⟩
     | _ => pure ()
-    if aux : r = l ∧ transfer s.script op = true ∧ Outside s.script i then
+    if aux : r = l ∧ allowed s.script i op = true ∧ Outside s.script i then
       return ⟨_,.rearrange (by rwa [aux.1] at b) aux.2⟩
     throw (bad ())
   | _,_ => throw (bad ())

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Observations
 import Vive.Source.Call
 import Vive.Source.Syntax
 import Vive.Surface.Frame.Operands
@@ -54,21 +55,8 @@ structure LocalCall where
   actuals : List (String × CallMode)
   deriving Inhabited
 
-/-- Typed operands of an expression before its individual word operations
-    are placed. Only a correspondence query retains these spans. -/
-structure Calculation where
-  operator : String
-  wrapping : Bool
-  left : String
-  right : String
-  result : String
-  start : Nat
-  stop : Nat
-  refusal : Option String
-  deriving Inhabited
-
 structure State where
-  calculations : Option (Array Calculation) := none
+  observed : Option Observed := none
   localCalls : Std.HashMap String LocalCall := {}
   helpers : Array Source.Declaration := #[]
   outer : Std.HashSet String := {}

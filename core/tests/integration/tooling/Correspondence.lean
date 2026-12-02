@@ -131,6 +131,40 @@ pub fn run(edit b:mutbytes,n:word) { invoke fill(b,n)?; }"
     if (Whole.certify (fileCatalog edited p) selected).isOk then
       throw (IO.userError "accepted different effects in a called loop")
 
+/-- Challenge the independent order and truth checks with the same
+    nested edit. A missing snapshot and a reversed branch must each fail. -/
+private def testEarlierRead : IO Unit := do
+  let (files,p) ← unit "module order;
+fn tick(edit n:word) -> old:word { old = n; n = n +% 1; }
+pub fn run(edit n:word) -> answer:word {
+  if n == tick(edit n)? && n != 2 { return 1; }
+  return 0;
+}"
+  let (graph,named) ← IO.ofExcept (p.prepareRoots "run")
+  let q ← IO.ofExcept (graph.procedure "run")
+  let .framed source ← IO.ofExcept (fileSources files p "run") | throw <| IO.userError "missing source"
+  let t ← IO.ofExcept (Frame.translate source (Frame.simple p graph named) graph q)
+  let [r] := t.script.reads | throw <| IO.userError "missing first operand"
+  let test :: rest := t.script.predicates | throw <| IO.userError "missing predicate"
+  let some (.effect (.cmp cmp _ right) edge) := t.script.forms[test.site]?
+    | throw <| IO.userError "missing comparison"
+  let broken := {t.script with
+    forms := t.script.forms.set! test.site (.effect (.cmp cmp (.reg r.place) right) edge)
+    predicates := {test with left := .reg r.place} :: rest, reads := [{r with saved := r.place}]}
+  let ctx := Frame.simple p graph named
+  let changed ← IO.ofExcept (broken.interpret ctx graph)
+  -- Both streams now read the changed place, so ordinary instruction
+  -- agreement alone would approve the erroneous lowering.
+  let replay : Frame.Order.Program := ⟨broken,ctx,graph,← IO.ofExcept (broken.schedule ctx)⟩
+  discard <| IO.ofExcept (Frame.Order.certify replay changed)
+  if (Frame.certifyCommands ctx graph changed (.ok broken)).isOk then
+    throw <| IO.userError "allowed a comparison to read the changed word"
+  if decide (Frame.Predicate.Valid {test with negate := true} t.source) then
+    throw <| IO.userError "accepted the opposite comparison"
+  let .both rhs outer := test.alternatives | throw <| IO.userError "missing conjunction"
+  if decide (Frame.Predicate.Valid {test with alternatives := .either rhs outer} t.source) then
+    throw <| IO.userError "evaluated the second predicate on the wrong branch"
+
 /-- Read the real KV packet format and its independently admitted standard
     library. The request decoder transfers a nested variant, and seal writes
     a header before borrowing the edited bytes to compute a checksum. -/
@@ -232,6 +266,7 @@ def main : IO Unit := do
   testFrames
   testCalls
   testTransitive
+  testEarlierRead
   testModes
   testFieldActual
   testJournal

@@ -43,7 +43,7 @@ private theorem primitive (valid : Valid script q) (member : u ∈ script.script
       omega
     · rw [entry] at right
       obtain ⟨rfl,_,_⟩ := IR.Instruction.step.inj (Option.some.inj right)
-      simp [first] at allowed
+      simp [Order.allowed,first] at allowed
 
 /-- An interval of the concrete checked graph. Count primitive steps,
     skipping unconditional jumps and stopping at the first failed guard. -/
@@ -60,7 +60,7 @@ inductive Steps (q : CheckedProc) (policy : RunPolicy) :
       (failed : e.ok = false) : Steps q policy (k+1) pc slots m false r e.slots e.mem
 
 theorem Steps.project (valid : Valid script q) (member : u ∈ script.script.calculations)
-    (arity : initial.size = q.decl.slots.length) (path : Analysis.Visit (RawStep q policy) initial pc slots)
+    (arity : initial.size = q.decl.slots.length) (path : Analysis.Visit (Homes.Edge q policy) initial pc slots)
     (site : Reached script q i pc) (span : Span script.read u k i t shape body)
     (begin_ : u.start ≤ i) (active : u.start < i ∨ Began script.script q pc)
     (steps : Steps q policy k pc slots m ok end_ out final) :
@@ -80,19 +80,19 @@ theorem Steps.project (valid : Valid script q) (member : u ∈ script.script.cal
     | insertedJump b =>
       simp only [hit,Option.some.injEq,IR.Instruction.jump.injEq] at b
       cases b
-      exact ih (.next path (.jump hit)) (edges _ (List.mem_cons_self ..)) span begin_ (.inl inside)
+      exact ih (.next path (.raw (.jump hit))) (edges _ (List.mem_cons_self ..)) span begin_ (.inl inside)
   | yes hit ran pass _ ih =>
     obtain ⟨_,_,_,_,_,here,tail⟩ := span.leading
     have finish := span.stop
-    obtain ⟨equiv,next⟩ := primitive valid member active (by omega) site (Homes.knowledge arity path) here hit ran
-    have visit := Analysis.Visit.next path (.op hit ran)
+    obtain ⟨equiv,next⟩ := primitive valid member active (by omega) site (Homes.established arity path) here hit ran
+    have visit := Analysis.Visit.next path (Homes.Edge.raw (.op hit ran))
     simp [pass] at visit next
     obtain ⟨j,exit,rest⟩ := ih visit next tail (by omega) (.inl (by omega))
     exact ⟨j,exit,_,_,_,_,here,equiv,by simpa [pass] using rest⟩
   | no hit ran fail =>
     obtain ⟨_,_,_,_,_,here,_⟩ := span.leading
     have finish := span.stop
-    obtain ⟨equiv,next⟩ := primitive valid member active (by omega) site (Homes.knowledge arity path) here hit ran
+    obtain ⟨equiv,next⟩ := primitive valid member active (by omega) site (Homes.established arity path) here hit ran
     simp [fail] at next
     exact ⟨_,next,_,_,_,_,here,equiv,by simp [fail]⟩
 
