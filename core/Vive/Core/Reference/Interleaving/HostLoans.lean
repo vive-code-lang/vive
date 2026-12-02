@@ -41,7 +41,7 @@ theorem Current.typed (current : Current p policy q args f ks) :
 def views (p : Checked) (names : List String) : Bool :=
   names.all fun name => (p.findProc? name).any fun q =>
     q.code.all (Schedule.stable p q) && (q.decl.nativeLeaf.isNone || q.decl.args.all fun s =>
-      !s.live || !s.ty.isMemoryView || (q.decl.liveOnExit true s && q.decl.liveOnExit false s))
+      !s.live || !(s.ty.isMemoryView || s.ty.isTypedView) || (q.decl.liveOnExit true s && q.decl.liveOnExit false s))
 
 theorem site_kept {q : CheckedProc} {pc : Nat}
     (known : views p names) (here : Registered p names q)
@@ -64,7 +64,7 @@ theorem at_native (known : views p names) (here : Registered p names q)
   | none => simp [Schedule.descriptor,slot] at retained
   | some s =>
     have bound := (List.getElem?_eq_some_iff.mp slot).1
-    obtain ⟨live,view⟩ := (by simpa [Schedule.descriptor,slot] using retained : s.live = true ∧ s.ty.isMemoryView = true)
+    obtain ⟨live,view⟩ := (by simpa [Schedule.descriptor,slot] using retained : s.live = true ∧ (s.ty.isMemoryView || s.ty.isTypedView) = true)
     have exits := List.all_eq_true.mp proof.2 s (List.mem_of_getElem? slot)
     have onExit : q.decl.liveOnExit ok s = true := by
       simp [live,view] at exits

@@ -5,10 +5,10 @@ import Vive.Core.Reference.FrameOccupancy.Facts
 
 namespace Vive.Core.Reference.Interleaving.Schedule
 
-/-- Byte and word spans are caller-owned descriptors. Transactions can
+/-- Typed views, byte and word spans are caller-owned descriptors. Transactions can
     write their backing storage, but do not replace the descriptors. -/
 def descriptor (q : CheckedProc) (i : Nat) :=
-  q.decl.args[i]?.any fun slot => slot.live && slot.ty.isMemoryView
+  q.decl.args[i]?.any fun slot => slot.live && (slot.ty.isMemoryView || slot.ty.isTypedView)
 
 def preserves (p : Checked) (d : Proc) (i : Nat) : Instr → Bool
   | .step (.bank .cleanup) .. => !(Provider.cleanup d).contains i
@@ -18,6 +18,7 @@ def preserves (p : Checked) (d : Proc) (i : Nat) : Instr → Bool
   | .step (.protocol _) .. | .step .choice .. | .step .joinStart .. => true
   | .step (.call name _ xs _) .. =>
     xs.zipIdx.all fun (j,k) => j != i || (p.findProc? name).any fun child => descriptor child k
+  | .step (.object (.write ..)) .. => true
   | .step (.borrowCell dst ..) .. | .step (.borrow dst ..) .. | .step (.init dst _) .. => dst != i
   | .step op .. => Range.preservesSlot i op
   | _ => true
@@ -37,6 +38,15 @@ theorem primitive_kept (held : preserves p d i (.step op y n) = true)
     (ran : runOp policy s m op = .ok out) : out.slots[i]? = s[i]? := by
   unfold preserves at held
   split at held <;> rename_i eq <;> try { cases eq; cases ran <;> rfl }
+  · cases eq
+    obtain ⟨_,_,next⟩ := Result.bind_ok ran
+    obtain ⟨_,_,done⟩ := Result.bind_ok next
+    dsimp only at done
+    split at done
+    · cases done; rfl
+    simp only [pure_bind] at done
+    obtain ⟨_,_,last⟩ := Result.bind_ok done
+    cases last; rfl
   · cases eq
     rcases FrameOccupancy.Composition.resident_read ran with stayed | ⟨_,_,_,_,_,_,written⟩
     · rw [stayed.2]

@@ -49,10 +49,14 @@ private theorem other (data : ByteArray) (n : Nat) (apart : i < start ∨ start+
     have neq : start+k ≠ i := by omega
     simpa [CopyBytes.writeBytes,ByteArray.set!,Array.set!_eq_setIfInBounds,neq] using ih (by omega)
 
-private theorem fits {layout : ByteLayout} (v : ByteView) (fit : v.region < m.regions.size) (room : j + layout.bytes ≤ v.length) :
-    Confined (covers v) m (RepeatedStores.writeField v m j word layout) := by
-  let data := CopyBytes.writeBytes m.regions[v.region]! (v.start+j)
-    (fun k => (word >>> (layout.shiftAt k).toUInt64).toUInt8) layout.bytes
+theorem replaceRegion {data : ByteArray} (v : ByteView)
+    (size : data.size = m.regions[v.region]!.size)
+    (kept : ∀ i, ¬covers v v.region i → data.data[i]? = m.regions[v.region]!.data[i]?) :
+    Confined (covers v) m {m with regions := m.regions.set! v.region data} := by
+  by_cases fit : v.region < m.regions.size
+  rotate_left
+  · simpa [Array.set!_eq_setIfInBounds,Array.setIfInBounds,fit] using
+      (Confined.refl (writes := covers v) (m := m))
   let next := m.regions.set! v.region data
   have same : next[v.region]! = data := by
     simp [next,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,
@@ -65,19 +69,24 @@ private theorem fits {layout : ByteLayout} (v : ByteView) (fit : v.region < m.re
   · intro r
     change next[r]!.size = _
     by_cases eq : v.region = r
-    · subst r; rw [same]; exact extent _ _
+    · subst r; rw [same,size]
     · rw [rest r eq]
   · intro r i apart
     change next[r]!.data[i]? = _
     by_cases eq : v.region = r
-    · subst r; rw [same]
-      apply other
-      unfold covers at apart
-      omega
+    · subst r; rw [same]; exact kept i apart
     · rw [rest r eq]
 
-theorem field {layout : ByteLayout} (v : ByteView) (fit : valid m v) (room : j + layout.bytes ≤ v.length) :
-    Confined (covers v) m (RepeatedStores.writeField v m j word layout) := fits v fit.1 room
+private theorem fits {layout : ByteLayout} (v : ByteView) (room : j + layout.bytes ≤ v.length) :
+    Confined (covers v) m (RepeatedStores.writeField v m j word layout) := by
+  apply replaceRegion v (extent _ _)
+  intro i apart
+  apply other
+  unfold covers at apart
+  omega
+
+theorem field {layout : ByteLayout} (v : ByteView) (_fit : valid m v) (room : j + layout.bytes ≤ v.length) :
+    Confined (covers v) m (RepeatedStores.writeField v m j word layout) := fits _ room
 
 theorem observed_store (raw : runOp policy s m (.byteStore dst cursor value layout) = .ok out) :
     ∃ v, readByteView s dst = .ok v ∧ Confined (covers v) m out.mem := by
@@ -92,10 +101,7 @@ theorem observed_store (raw : runOp policy s m (.byteStore dst cursor value layo
   have bounds : addr.toNat + layout.bytes ≤ v.length ∧ word ≤ layout.maxValue := by simpa using valid
   rw [RepeatedStores.run_store_field view index read bounds.1 bounds.2] at raw
   cases raw
-  by_cases region : v.region < m.regions.size
-  · exact fits _ region bounds.1
-  simpa [RepeatedStores.writeField,Array.set!_eq_setIfInBounds,Array.setIfInBounds,region] using
-    (Confined.refl (writes := covers v) (m := m))
+  exact fits _ bounds.1
 
 /-- The interpreter either commits a complete, in-bounds field or refuses
     with the entire input memory intact. -/

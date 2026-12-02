@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
+import Vive.Core.KeyLower
 import Vive.Core.Reference.Interleaving.Projected
 import Vive.Core.Reference.Interleaving.Backing
 
@@ -109,8 +110,30 @@ private def recursive : Result Unit := do
   unless (← readArg slots (.reg 6)) == 2 && world.memory.regions[0]!.data == #[1,2,0x33,0x44] do
     throw "nested refusal disturbed its sibling"
 
+private def objects : Result Unit := do
+  let declarations ← Vive.Compiler.fromSource (include_str "../tests/integration/object_views/access.vive")
+  let (p,_) ← declarations.prepareRoots "replace"
+  hosted p "replace"
+  let (increment,_) ← declarations.prepareRoots "increment"
+  hosted increment "increment"
+  let narrow := {increment with procs := increment.procs.map fun q =>
+    {q with decl := {q.decl with args := q.decl.args.map fun s =>
+      if s.ty.isTypedView then {s with ty := .view true .octet} else s}}}
+  if Interleaving.Hosted.permissions narrow ["increment"] then throw "a 32-bit store escaped an 8-bit view"
+  -- The callee returns one editable record. Its two array elements
+  -- occupy four bytes, with a padding byte earlier in the record.
+  let m : Memory := {regions := #[⟨#[91,0,0,0,0,0,0,0,1,85,7,0,8,0,9,0,92]⟩]}
+  for width in [7,8] do
+    let args := #[some (Value.byteView ⟨0,8,width⟩),word 0,word 1,word 42,none]
+    let (ok,_,after) ← run p "replace" args m true none
+    let expected : Array UInt8 :=
+      if width == 8 then #[91,0,0,0,0,0,0,0,1,85,42,0,42,0,42,0,92] else m.regions[0]!.data
+    unless ok == (width == 8) && after.regions[0]!.data == expected do
+      throw "typed view write escaped the record or changed bytes on refusal"
+
 private def exercise : Result Unit := do
   recursive
+  objects
   let copies := include_str "../bench/optimizer/copy/moved.vive"
   bankExample copies {branch := false} true [(4,3)] #[0,1]
   bankExample copies {deny := some (0,1)} false [] #[0,1]

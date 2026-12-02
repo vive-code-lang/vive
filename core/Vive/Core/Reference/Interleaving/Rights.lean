@@ -1,11 +1,17 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Hosted
-import Vive.Core.Reference.FrameOccupancy.Backing
+import Vive.Core.Reference.Interleaving.Objects
 
 namespace Vive.Core.Reference.Interleaving.Hosted
 open Scheduler (Activation Task World)
 
-def editable (d : Proc) (i : Nat) := d.slots[i]?.any (·.ty == .mutbytes)
+def editable (d : Proc) (i : Nat) := d.slots[i]?.any (·.ty.isExclusiveView)
+
+/-- A typed view counts objects. All other descriptors count bytes. -/
+def width (rs : List Record) (d : Proc) (i : Nat) : Nat :=
+  match d.slots[i]!.ty with
+  | .view _ t => ((ObjectShape.ofType rs t).toOption.map (·.layout.size)).getD 0
+  | _ => 1
 
 def retires (f : CheckedProc) := f.code.toList.filterMap fun
   | .step (.returnOctets i ..) .. => some i
@@ -14,18 +20,23 @@ def retires (f : CheckedProc) := f.code.toList.filterMap fun
 private def protectedSlots (q : CheckedProc) :=
   (List.range q.decl.slots.length).filter (editable q.decl) ++ retires q
 
-def Delegates (parent : Proc) (child : CheckedProc) (xs : List Nat) :=
-  ∀ pos ∈ xs.zipIdx, editable child.decl pos.2 = true → editable parent pos.1 = true
+def Delegates (rs : List Record) (parent : Proc) (child : CheckedProc) (xs : List Nat) :=
+  ∀ pos ∈ xs.zipIdx, editable child.decl pos.2 = true →
+    editable parent pos.1 = true ∧ width rs parent pos.1 = width rs child.decl pos.2
 
-instance (d f xs) : Decidable (Delegates d f xs) := by unfold Delegates; infer_instance
+instance (rs d f xs) : Decidable (Delegates rs d f xs) := by unfold Delegates; infer_instance
 
 /-- A store needs a mutable descriptor. Publishing an exclusive
     subwindow or passing one on cannot upgrade a read-only source. -/
 def grants (p : Checked) (q : CheckedProc) : Op → Bool
-  | .object _ => false
-  | .byteStore dst .. => editable q.decl dst
-  | .call name _ xs _ => (p.findProc? name).any (fun child => decide (Delegates q.decl child xs))
-  | .openWindow w => !editable q.decl w.dst || editable q.decl w.source
+  | .object (.write d _ src shape) => editable q.decl d && width p.records q.decl d == shape.layout.size &&
+      Objects.fits p.records shape (FrameOccupancy.Composition.layout p.records (Check.slotAt q.decl src).ty)
+  | .object (.view d src _ _ repr) => !editable q.decl d ||
+      (editable q.decl src && width p.records q.decl src == 1 && width p.records q.decl d == repr.size)
+  | .byteStore dst .. => editable q.decl dst && width p.records q.decl dst == 1
+  | .call name _ xs _ => (p.findProc? name).any (fun child => decide (Delegates p.records q.decl child xs))
+  | .openWindow w => !editable q.decl w.dst ||
+      (editable q.decl w.source && width p.records q.decl w.source == 1 && width p.records q.decl w.dst == 1)
   | .lendOctets dst src => !editable q.decl dst || q.decl.slots[src]?.any (·.ty == .buf .octet)
   | .returnOctets src dst edit => !edit || (editable q.decl src && q.decl.slots[dst]?.any (·.ty == .buf .octet))
   | _ => true
@@ -35,6 +46,10 @@ def grants (p : Checked) (q : CheckedProc) : Op → Bool
 def accepts (p : Checked) (d : Proc) (temporary : List Nat) (i : Nat) : Instr → Bool
   | .step (.lendOctets ..) .. | .step (.endLoans ..) .. => true
   | .step (.openWindow w) .. => w.dst != i || !temporary.contains i
+  | .step (.object (.view dst ..)) .. => dst != i || !temporary.contains i
+  | .step (.call name ts xs ws) y n => Schedule.preserves p d i (.step (.call name ts xs ws) y n) ||
+      (!temporary.contains i && (p.findProc? name).any fun child =>
+        child.decl.nativeLeaf.isNone && xs.zipIdx.all fun (slot,j) => slot != i || editable child.decl j)
   | ins => Schedule.preserves p d i ins
 
 def rights (p : Checked) (q : CheckedProc) :=
@@ -75,21 +90,21 @@ theorem allowed {pc : Nat} (ok : rights p q) (site : q.code[pc]? = some (.step o
 
 /-- Follow one original backing region. Other byte regions can be
     allocated and retired by nested workers while this one stays valid. -/
-structure Watch where
+structure Watch (rs : List Record) where
   view : ByteView
   writable : Nat → Prop
 
-def Watch.permits (k : Watch) (v : ByteView) := ∀ pos, covers v k.view.region pos → k.writable pos
+def Watch.permits (k : Watch rs) (v : ByteView) := ∀ pos, covers v k.view.region pos → k.writable pos
 
-def Watch.keeps (k : Watch) (q : CheckedProc) (s : Slots) := ∀ (j : Nat) v, s[j]! = some (.byteView v) →
-  (editable q.decl j → k.permits v) ∧ (j ∈ retires q → v.region ≠ k.view.region)
+def Watch.keeps (k : Watch rs) (q : CheckedProc) (s : Slots) := ∀ (j : Nat) v, s[j]! = some (.byteView v) →
+  (editable q.decl j → k.permits (Objects.scale v (width rs q.decl j))) ∧ (j ∈ retires q → v.region ≠ k.view.region)
 
-def Watch.guards (k : Watch) (m n : Memory) :=
+def Watch.guards (k : Watch rs) (m n : Memory) :=
   valid n k.view ∧ ∀ pos, ¬k.writable pos → n.regions[k.view.region]!.data[pos]? = m.regions[k.view.region]!.data[pos]?
 
-theorem Watch.refl {k : Watch} (h : valid m k.view) : k.guards m m := ⟨h,fun _ _ => rfl⟩
+theorem Watch.refl {k : Watch rs} (h : valid m k.view) : k.guards m m := ⟨h,fun _ _ => rfl⟩
 
-theorem Watch.trans {k : Watch} (first : k.guards m n) (later : k.guards n v) : k.guards m v :=
+theorem Watch.trans {k : Watch rs} (first : k.guards m n) (later : k.guards n v) : k.guards m v :=
   ⟨later.1,fun pos h => (later.2 pos h).trans (first.2 pos h)⟩
 
 def SameSlots (q : CheckedProc) (input out : Slots) := ∀ (i : Nat), Schedule.descriptor q i → out[i]? = input[i]?
@@ -104,7 +119,7 @@ def Stable (q : CheckedProc) (input out : Slots) :=
 theorem Stable.descriptors (same : Stable q s t) : SameSlots q s t :=
   fun i h => same i (by simp [h])
 
-theorem Stable.keeps {k : Watch} (same : Stable q s t) (before : k.keeps q s) : k.keeps q t := by
+theorem Stable.keeps {k : Watch rs} (same : Stable q s t) (before : k.keeps q s) : k.keeps q t := by
   intro j v seen
   by_cases important : tracked q j
   · have receipt := same j (by simp [important])
@@ -113,11 +128,11 @@ theorem Stable.keeps {k : Watch} (same : Stable q s t) (before : k.keeps q s) : 
   · simp [tracked,List.contains_iff_mem] at important
     simp [important.1,important.2]
 
-def offers (q : CheckedProc) (s : Slots) (r pos : Nat) :=
-  ∃ (i : Nat) (v : ByteView), editable q.decl i ∧ s[i]! = some (.byteView v) ∧ covers v r pos
+def offers (rs : List Record) (q : CheckedProc) (s : Slots) (r pos : Nat) :=
+  ∃ (i : Nat) (v : ByteView), editable q.decl i ∧ s[i]! = some (.byteView v) ∧ covers (Objects.scale v (width rs q.decl i)) r pos
 
-theorem Watch.entry {k : Watch} (ok : rights p q) (len : input.size = q.decl.args.length)
-    (allowed : ∀ pos, offers q input k.view.region pos → k.writable pos) :
+theorem Watch.entry {k : Watch rs} (ok : rights p q) (len : input.size = q.decl.args.length)
+    (allowed : ∀ pos, offers rs q input k.view.region pos → k.writable pos) :
     k.keeps q (entrySlots q input) := by
   intro i v actual
   obtain ⟨all,_⟩ := Bool.and_eq_true_iff.mp ok
@@ -141,47 +156,33 @@ theorem Watch.entry {k : Watch} (ok : rights p q) (len : input.size = q.decl.arg
   · simp only [Hosted.tracked,Bool.or_eq_true,List.contains_iff_mem,not_or] at tracked
     exact ⟨fun h => (tracked.1 h).elim,fun h => (tracked.2 h).elim⟩
 
-theorem Watch.delegated {k : Watch} (before : k.keeps parent slots)
-    (via : Delegates parent.decl child xs) (prepared : prepareCall slots xs ws = .ok (some (actual,parents))) :
-    ∀ pos, offers child actual k.view.region pos → k.writable pos := by
+theorem Watch.delegated {k : Watch rs} (before : k.keeps parent slots)
+    (via : Delegates rs parent.decl child xs) (prepared : prepareCall slots xs ws = .ok (some (actual,parents))) :
+    ∀ pos, offers rs child actual k.view.region pos → k.writable pos := by
   rintro pos ⟨i,v,editable,read,address⟩
   rw [CallInventory.value_eq_join] at read
   have found := occupiedCells.full read
   have room : i < xs.length := (prepare_size prepared) ▸ (Array.getElem?_eq_some_iff.mp found).1
   have param := getElem?_pos xs i room
   obtain ⟨outer,value,region,lo,hi⟩ := prepare_byte_view prepared param found
-  exact (before _ _ value).1 (via (xs[i],i) (List.mem_zipIdx_iff_getElem?.mpr param) editable) pos
-    (by unfold covers at *; omega)
+  obtain ⟨grant,stride⟩ := via (xs[i],i) (List.mem_zipIdx_iff_getElem?.mpr param) editable
+  apply (before _ _ value).1 grant pos
+  dsimp only at stride
+  rw [stride]
+  generalize width rs child.decl i = n at address ⊢
+  simp only [covers,Objects.scale] at address ⊢
+  cases n
+  · simp at address; omega
+  · rename_i count
+    have full := Nat.mul_le_mul_right count (show v.length ≤ outer.length by omega)
+    simp only [Nat.mul_succ] at address ⊢
+    omega
 
 theorem callRights {pc : Nat} (ok : permissions p names) (here : Registered p names f)
     (site : f.code[pc]? = some (.step (.call name ts xs ws) y n))
     (target : Machine.findProc p name = .ok child) :
-    Delegates f.decl child xs ∧ ∀ pair ∈ xs.zipIdx,
-      tracked f pair.1 || Schedule.descriptor f pair.1 → Schedule.descriptor child pair.2 := by
-  obtain ⟨grant,keeps⟩ := allowed (has_rights ok here) site
-  constructor
-  · simpa only [grants,found target,Option.any_some,decide_eq_true_eq] using grant
-  rintro ⟨i,j⟩ pair need
-  have known : Schedule.preserves p f.decl i (.step (.call name ts xs ws) y n) := by
-    rcases Bool.or_eq_true_iff.mp need with state|formal
-    · exact keeps i state
-    · exact site_kept (Bool.and_eq_true_iff.mp ok).1 here formal site
-  have forwards := List.all_eq_true.mp known (i,j) pair
-  simpa [Checked.findProc?_eq,procedure target] using forwards
-
-theorem stableCall {pc : Nat} (ok : permissions p names) (here : Registered p names f)
-    (site : f.code[pc]? = some (.step (.call name ts xs ws) y n)) (target : Machine.findProc p name = .ok child)
-    (prepared : prepareCall s xs ws = .ok (some (actual,parents))) (same : SameSlots child actual out) :
-    Stable f s (restoreArgs (moveArgs s xs) xs (restoreParents parents out)) := by
-  intro i known
-  apply rebind prepared
-  intro j paired
-  have held := (callRights ok here site target).2 (i,j) paired known
-  have seen := same j held
-  have bound := (List.getElem?_eq_some_iff.mp (List.mem_zipIdx_iff_getElem?.mp paired)).1
-  have inside : j < actual.size := by rwa [prepare_size prepared]
-  rw [getElem?_pos actual j inside] at seen
-  exact ⟨(Array.getElem?_eq_some_iff.mp seen).1,by simp [CallInventory.value_eq_join,seen,inside]⟩
+    Delegates p.records f.decl child xs := by
+  simpa only [grants,found target,Option.any_some,decide_eq_true_eq] using (allowed (has_rights ok here) site).1
 
 def access (c : Certificate source p name) : Except Failure (PLift (permissions p c.frame.names)) := do
   if ok : permissions p c.frame.names then return ⟨ok⟩
@@ -196,7 +197,7 @@ def access (c : Certificate source p name) : Except Failure (PLift (permissions 
         if !grants p q op then
           let why := match op with
             | .call child .. => s!"callee '{child}' would acquire mutable bytes from an unproved origin"
-            | .object .. => "typed object effects are outside the byte-region proof"
+            | .object .. => "object layout or write permission does not match its declared view"
             | _ => "byte operation lacks a mutable view or an owning octet buffer"
           throw ⟨name,some pc,why⟩
       if !Schedule.stable p q ins then throw ⟨name,some pc,"incoming descriptor is not preserved"⟩
