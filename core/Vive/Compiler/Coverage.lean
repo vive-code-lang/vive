@@ -93,6 +93,7 @@ def interaction (graph : Checked) (root : String) : Value :=
   | .ok _ => proved
       ["Vive.Core.Effects.Control.Execution.start","Vive.Core.Effects.Control.Execution.checkedStep",
        "Vive.Core.Effects.Control.Execution.enter","Vive.Core.Effects.Control.Execution.denied",
+       "Vive.Core.Effects.Control.Execution.bank",
        "Vive.Core.Effects.Control.Execution.dispatch","Vive.Core.Effects.Control.Execution.join",
        "Vive.Core.Effects.Control.Execution.callback","Vive.Core.Effects.Control.Execution.reply",
        "Vive.Core.Effects.Control.Execution.exit","Vive.Core.Effects.Control.identifies",

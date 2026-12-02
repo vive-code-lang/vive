@@ -103,7 +103,7 @@ def Parked (source : Program) (p : Checked) (caller : Machine.Frame) (passed : L
   ∃ full, Typed source p {caller with slots := full} ∧
     caller.slots.size = full.size ∧ ∀ i : Nat, caller.slots[i]! = if i ∈ passed then none else full[i]!
 
-private theorem Typed.park {f : Machine.Frame} (h : Typed source p f) (xs : List Nat) :
+theorem Typed.park {f : Machine.Frame} (h : Typed source p f) (xs : List Nat) :
     Parked source p {f with slots := moveArgs f.slots xs} xs := by
   refine ⟨f.slots,h,moveArgs_size _ _,fun i => ?_⟩
   simpa only [CallInventory.value_eq_join] using CallCustody.saved_slot f.slots xs i

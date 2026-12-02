@@ -10,6 +10,35 @@ namespace Vive.Core.Reference.Interleaving.Schedule
 def descriptor (q : CheckedProc) (i : Nat) :=
   q.decl.args[i]?.any fun slot => slot.live && (slot.ty.isMemoryView || slot.ty.isTypedView)
 
+private def additional (i : Nat) : Op → Bool
+  | .host h => h.destination != some i
+  | .boolEq .. => true
+  | .openSlice d .. | .capacity d .. | .releaseEmpty d | .sinit d .. => d != i
+  | .cellNew d s | .cellTake d s | .exchangeField d _ _ s
+  | .compactClose d s | .compactNext d s | .compactNextBack d s | .compactKeep d s => d != i && s != i
+  | _ => false
+
+private theorem additional_kept (ran : runOp policy s m op = .ok out) (away : additional i op) :
+    out.slots[i]? = s[i]? := by
+  cases op <;> try contradiction
+  case host h =>
+    obtain ⟨⟨_,value⟩,_,done⟩ := Result.bind_ok ran
+    dsimp only at done
+    cases dst : h.destination <;> cases value <;> simp only [dst] at done <;> cases done <;> try rfl
+    simp only [additional,dst,bne_iff_ne,ne_eq,Option.some.injEq] at away
+    simp [Array.set!_eq_setIfInBounds,away]
+  all_goals
+    simp only [additional,Bool.and_eq_true,bne_iff_ne] at away
+    apply (show Result.Ensures (fun e : Effect => e.slots[i]? = s[i]?) _ → _ from by
+      intro h; unfold Result.Ensures at h; exact h _ ran)
+    simp only [runOp]
+    repeat' first
+      | intro _
+      | simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw]
+      | rfl
+      | solve | simp [Array.set!_eq_setIfInBounds,away]
+      | split
+
 def preserves (p : Checked) (d : Proc) (i : Nat) : Instr → Bool
   | .step (.bank .cleanup) .. => !(Provider.cleanup d).contains i
   | .step (.bank (.save ..)) .. => true
@@ -20,7 +49,7 @@ def preserves (p : Checked) (d : Proc) (i : Nat) : Instr → Bool
     xs.zipIdx.all fun (j,k) => j != i || (p.findProc? name).any fun child => descriptor child k
   | .step (.object (.write ..)) .. => true
   | .step (.borrowCell dst ..) .. | .step (.borrow dst ..) .. | .step (.init dst _) .. => dst != i
-  | .step op .. => Range.preservesSlot i op
+  | .step op .. => Range.preservesSlot i op || additional i op
   | _ => true
 
 def stable (p : Checked) (q : CheckedProc) (ins : Instr) :=
@@ -63,8 +92,10 @@ theorem primitive_kept (held : preserves p d i (.step op y n) = true)
       · rfl
       · simp [Array.set!_eq_setIfInBounds,bne_iff_ne.mp held]
   · cases eq
-    obtain ⟨changed,known,away⟩ := Range.preservesSlot_on_edge held out.ok
-    exact Range.reference_writes ran known i away
+    rcases Bool.or_eq_true_iff.mp held with ordinary | extra
+    · obtain ⟨changed,known,away⟩ := Range.preservesSlot_on_edge ordinary out.ok
+      exact Range.reference_writes ran known i away
+    · exact additional_kept ran extra
   · exact (eq op y n rfl).elim
 
 theorem scheduled_kept (held : preserves p d i (.step op y n))

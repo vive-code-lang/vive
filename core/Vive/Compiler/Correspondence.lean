@@ -81,14 +81,16 @@ private def sourceSafety (checks : ProofReport.EntryChecks graph root) : Option 
   let direct := ["Vive.Compiler.Correspondence.Whole.Certificate.safe"]
   let assumptions := ["The sourceProgram assumptions and initially typed, funded resources"]
   let claims := ["Ordinary source returns meet the checked exit. Both returns and faults conserve resources"]
-  if checks.frame.isOk then some (ProofReport.proved direct claims assumptions)
+  let ordered := ["Vive.Compiler.Correspondence.Whole.Certificate.scheduled",
+    "Vive.Compiler.Correspondence.Frame.Ordered.returned","Vive.Compiler.Correspondence.Frame.Contract.returned"]
+  let schedule := ["Every successful scheduler prefix preserves source action order in each activation and ownership across the task tree",
+    "Release records persist. With byteAuthority, original storage stays backed and writes stay within mutable inputs",
+    "A returning entry reaches its authored exit with the declared ownership and exact-root references"]
+  if checks.frame.isOk then
+    if checks.tree.any (·.isOk) then some (ProofReport.proved (direct ++ ordered) (claims ++ schedule) assumptions)
+    else some (ProofReport.proved direct claims assumptions)
   else if checks.tree.any (·.isOk) then
-    some (ProofReport.conditional
-      ["Vive.Compiler.Correspondence.Whole.Certificate.scheduled","Vive.Compiler.Correspondence.Frame.Ordered.returned",
-       "Vive.Compiler.Correspondence.Frame.Contract.returned"]
-      ["Source action order in each activation and ownership across the task tree agree at every successful scheduler prefix",
-       "When the entry returns it reaches its authored exit with the declared ownership and exact-root references"]
-      (assumptions ++ ["The hostedExecution provider contracts"]))
+    some (ProofReport.conditional ordered schedule (assumptions ++ ["The hostedExecution provider contracts"]))
   else if checks.hosted.any (·.isOk) then some (ProofReport.conditional direct claims
     (assumptions ++ ["Each provider gives the expected output shapes and balances incoming and outgoing assets"]))
   else none

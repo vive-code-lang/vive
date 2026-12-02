@@ -109,6 +109,26 @@ theorem denied (h : Execution cert env w v) (pick : v.actors.lookup who = some (
   refine ⟨_,h.edit (.localStep hit opts (List.mem_cons_of_mem _ List.mem_cons_self)) ?_⟩
   exact .active ⟨⟨hf.current.name,rfl,held⟩,hf.stack⟩
 
+/-- Bank primitives may also move saved words or dispose of owned
+    places. Their implicit writes erase handle identities conservatively. -/
+theorem bank (h : Execution cert env w v) (pick : v.actors.lookup who = some (.run a))
+    (found : p.procedure a.frame.proc.decl.name = .ok a.frame.proc)
+    (local_ : a.frame.proc.decl.nativeLeaf.isSome = false)
+    (site : a.frame.proc.code[a.frame.pc]? = some (.step (.bank op) y n))
+    (ran : Reference.Provider.Observed a.frame.proc.decl (.bank op) a.frame.slots ok after) :
+    ∃ u, Execution cert env u (update v who (.run ⟨{a.frame with pc := if ok then y else n,slots := after},a.stack⟩)) := by
+  obtain ⟨t,hit,hf⟩ := h.active pick
+  have head := classified cert.closed h.history hit
+  rw [observed_at hf.current found local_ site] at head
+  let slots := keep t.active.slots (.bank op)
+  have opts : (network p cert.proc).head t = .silent [t.move y (slots true),t.move n (slots false)] :=
+    (Except.ok.inj head).symm
+  have held : Matches env (slots ok) after :=
+    hf.current.slots.footprint ran.size (fun _ kept => by cases kept)
+  have edge : t.move (if ok then y else n) (slots ok) ∈ [t.move y (slots true),t.move n (slots false)] := by
+    cases ok <;> simp
+  exact ⟨_,h.edit (.localStep hit opts edge) (.active ⟨⟨hf.current.name,rfl,held⟩,hf.stack⟩)⟩
+
 theorem enter (h : Execution cert env w v) (pick : v.actors.lookup who = some (.run a))
     (found : p.procedure a.frame.proc.decl.name = .ok a.frame.proc)
     (local_ : a.frame.proc.decl.nativeLeaf.isSome = false)

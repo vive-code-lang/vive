@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Whole
 import Vive.Core.Reference.Provider
-import Vive.Core.Reference.Interleaving.Closed
+import Vive.Core.Reference.Interleaving.Lifetime
+import Vive.Core.Reference.Interleaving.Backing
 
 /-! Transport execution invariants to the typed source program. Keep
     ordinary provider execution distinct from an interleaved schedule. -/
@@ -155,10 +156,13 @@ theorem Certificate.scheduled (all_ : Certificate catalog v)
     (∃ proc, all_.meaning.findProc? root = some proc ∧ Translated v.context graph c.proc proc named s) ∧
       Frame.Ordered graph policy c.proc args task ∧
       Hosted.Inventory input graph c.proc args task ∧
-      Balance (fun a => a.frame args + bank host a) w.memory (Hosted.total bank task next) m.memory := by
-  have frames := (Hosted.prefixes inputs answers ran).1
+      Balance (fun a => a.frame args + bank host a) w.memory (Hosted.total bank task next) m.memory ∧
+      Ownership.Appends w.memory m.memory ∧
+      (Hosted.permissions graph c.frame.names → Hosted.Protected graph.records c.proc args w.memory m.memory) := by
+  obtain ⟨frames,trace⟩ := Hosted.prefixes inputs answers ran
   exact ⟨all_.authored source c.resolved,Frame.ordered frames,frames.inventory,
-    Hosted.balanced inputs answers accounts funds ran⟩
+    Hosted.balanced inputs answers accounts funds ran,trace.receipts,fun permits =>
+      Hosted.protectedBytes inputs permits answers ran⟩
 
 end Whole
 end Vive.Compiler.Correspondence

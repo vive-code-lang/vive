@@ -16,8 +16,12 @@ private def referenceFrame (graph : Checked) (root : String) (frame : FrameProof
   | .ok _ => proved
     ["Vive.Core.Reference.FrameOccupancy.Composition.history","Vive.Core.Reference.FrameOccupancy.Composition.returned",
      "Vive.Core.Reference.FrameOccupancy.Composition.Certificate.owners",
+     "Vive.Core.Reference.FrameOccupancy.Composition.Certificate.value",
+     "Vive.Core.Reference.FrameOccupancy.Composition.Certificate.separated",
+     "Vive.Core.Reference.FrameOccupancy.Composition.Certificate.finalized",
+     "Vive.Core.Reference.Ownership.Balance.retired",
      "Vive.Core.Reference.Ownership.Balance.owner_count","Vive.Core.Reference.Ownership.Balance.heap"]
-    ["Definite Reference frame occupancy at visited instructions",
+    ["Live slots have their inferred occupancy and nested storage shape at each reached instruction",
      "Either ordinary return meets the declared occupancy and vacates required locals",
      "Each allocated owner is live exactly once or released exactly once. Accounts include saved callers, nested storage and fault unwinding",
      "Retained root references and slices preserve their input value and exact-root reference results project from the named input value"]
@@ -41,10 +45,10 @@ private def hostedExecution (graph : Checked) (root : String) (frames : TreeProo
   | .ok _ =>
     if !external_ then proved
       ["Vive.Core.Reference.Interleaving.Hosted.stock","Vive.Core.Reference.Interleaving.Hosted.execute",
-       "Vive.Core.Reference.Interleaving.Hosted.Forest.inventory","Vive.Compiler.Correspondence.Frame.ordered",
+       "Vive.Core.Reference.Interleaving.Hosted.lifetime","Vive.Core.Reference.Interleaving.Hosted.Forest.inventory","Vive.Compiler.Correspondence.Frame.ordered",
        "Vive.Core.Reference.Ownership.Balance.owner_count","Vive.Core.Reference.Ownership.Balance.heap"]
       ["All running, suspended and completed frames together preserve the inventory of owners and storage",
-       "The actual Reference scheduler meets the declared exit on return"]
+       "A released identity stays released. The actual Reference scheduler meets the declared exit on return"]
       ["Typed, funded inputs and an initially valid partition of live and released owners",
        "Successful scheduler steps. This result does not assert that execution must terminate"]
     else
@@ -53,16 +57,16 @@ private def hostedExecution (graph : Checked) (root : String) (frames : TreeProo
       ["Vive.Core.Reference.Provider.Shared.balanced","Vive.Core.Reference.Provider.Shared.scheduled",
        "Vive.Core.Reference.Provider.Shared.Ledger.next_release","Vive.Core.Reference.Provider.Shared.law"]
       else ["Vive.Core.Reference.Interleaving.Hosted.balanced"]
-    conditional (model ++ ["Vive.Core.Reference.Interleaving.Hosted.prefixes","Vive.Core.Reference.Interleaving.Hosted.Forest.inventory",
+    conditional (model ++ ["Vive.Core.Reference.Interleaving.Hosted.prefixes","Vive.Core.Reference.Interleaving.Hosted.lifetime","Vive.Core.Reference.Interleaving.Hosted.Forest.inventory",
        "Vive.Core.Reference.Interleaving.Hosted.Forest.returned","Vive.Core.Reference.Interleaving.Hosted.Receipt.exchange",
        "Vive.Core.Reference.Interleaving.Hosted.Receipt.confined","Vive.Compiler.Correspondence.Frame.ordered",
        "Vive.Compiler.Correspondence.Frame.Ordered.returned"])
       ["Each finite scheduler prefix preserves the frame facts of running, suspended and returned workers",
        "Every observed handoff obeys the declared buffer transfer and confines writes to granted regions",
        "Current and saved activations preserve the order of each certified source translation",
-       "The live task tree, host, and released resources together account for every issued owner",
+       "The task tree, host and release history account for every issued owner. A released identity stays released",
        "Nested dispatch, allocation refusal and both call exits preserve the original entry obligations"]
-      ["Valid entry storage, successful scheduler steps and providers honoring typed transport and access rules",
+      ["Valid entry storage, distinct issued identities, successful scheduler steps and providers honoring typed transport and access rules",
        if shared then "Initially funded storage and providers obeying the shared-buffer handoff protocol"
        else "Initially funded storage and accounting for resources transferred to or from an external provider",
        "Scheduling fairness, native provider behavior and external I/O remain outside the proof"]
@@ -72,7 +76,7 @@ private def byteAuthority (graph : Checked) (external_ : Bool) (t : TreeProof gr
   | .error e => unsupported graph e.procedure e.pc e.reason
   | .ok () =>
     let claims := ["Each initially valid byte descriptor remains backed at every successful scheduler prefix",
-      "Original bytes can change only within a mutable input range. Separated read-only views remain unchanged",
+      "Original bytes can change only within a mutable input range, including typed objects. Separated read-only views remain unchanged",
       "Incoming descriptors survive generated windows, nested launches and ordinary returns"]
     let given := ["Typed initial frames and valid initial byte descriptors with exclusive writable ranges"]
     let common := ["Vive.Core.Reference.Interleaving.Hosted.Forest.descriptor",
