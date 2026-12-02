@@ -66,37 +66,38 @@ private theorem put_valid (valid : Holds old s) (raw : runOp p s m (.sput table 
         exact literal_put valid fits.1 fits.2.1 fits.2.2 raw
       · simp [put?, fits] at hit
 
-private theorem untouched (valid : Holds f s) (raw : runOp p s m op = .ok out) :
-    Holds (f.filter fun v => (Range.writtenSlots out.ok op).any fun ds => !ds.contains v.table) out.slots := by
+private theorem frame {s t : Slots} (valid : Holds f s)
+    (same : ∀ ds, writes = some ds → ∀ i, i ∉ ds → t[i]? = s[i]?) :
+    Holds (retain f writes) t := by
   cases f with
   | none => trivial
   | some v =>
-    cases known : Range.writtenSlots out.ok op with
-    | none => simp [known, Option.filter, Holds]
+    cases known : writes with
+    | none => simp [retain, Holds, Option.filter]
     | some changed =>
       by_cases touches : v.table ∈ changed
-      · simp [known, Option.filter, List.contains_iff_mem, touches, Holds]
-      · simp [known, Option.filter, List.contains_iff_mem, touches]
+      · simp [retain, Option.filter, List.contains_iff_mem, touches, Holds]
+      · simp [retain, Option.filter, List.contains_iff_mem, touches]
         intro n cells read i low high
-        have equal := Range.reference_writes raw known v.table touches
+        have equal := same changed known v.table touches
         have old : readIndexed s v.table = .ok (n, cells) := by
           simpa only [readIndexed, liveAt, equal] using read
         exact valid n cells old i low high
 
 private theorem run_effect (valid : Holds f s) (raw : runOp p s m op = .ok out) :
     ∃ g, effect f out.ok op = some g ∧ Holds g out.slots := by
-  cases op <;> try exact ⟨_, rfl, untouched valid raw⟩
-  case call => exact ⟨none, rfl, trivial⟩
+  have kept := frame valid (fun _ h => Range.reference_writes raw h)
+  cases op <;> try exact ⟨_, rfl, kept⟩
   case sinit t arg =>
     cases arg with
-    | reg _ => exact ⟨_, rfl, untouched valid raw⟩
+    | reg _ => exact ⟨_, rfl, kept⟩
     | lit n =>
       cases ok : out.ok with
       | false => exact ⟨none, rfl, trivial⟩
       | true => exact ⟨_, rfl, initialized raw ok⟩
   case sput t i src =>
     cases hit : put? f (.sput t i src) with
-    | none => exact ⟨none, by simp [effect, hit], trivial⟩
+    | none => exact ⟨_, by simp [effect, hit], kept⟩
     | some g =>
       obtain ⟨ok, post⟩ := put_valid valid raw hit
       exact ⟨some g, by simp [effect, hit, ok], post⟩
@@ -116,8 +117,13 @@ private theorem edge_valid (valid : Holds f before)
   | op atPC raw =>
     obtain ⟨g, transferred, good⟩ := run_effect valid raw
     exact ⟨g, step_member atPC transferred, good⟩
-  | windowRefused atPC => exact ⟨none, step_member (ok := false) atPC rfl, trivial⟩
-  | call atPC ok _ => exact ⟨none, step_member (ok := ok) atPC rfl, trivial⟩
+  | windowRefused atPC =>
+    exact ⟨_, step_member (ok := false) atPC rfl, frame valid (fun _ _ _ _ => rfl)⟩
+  | call atPC ok returned =>
+    refine ⟨_, step_member (ok := ok) atPC rfl, frame valid ?_⟩
+    intro ds known
+    cases known
+    exact Range.call_other _ returned _
 
 private theorem join_valid {old incoming : Option Fact} (merged : common old incoming == old)
     (valid : Holds incoming s) : Holds old s := by

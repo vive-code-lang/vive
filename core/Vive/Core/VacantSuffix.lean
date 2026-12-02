@@ -20,6 +20,9 @@ def put? (fact : Option Fact) (op : Op) : Option Fact := do
 
 def common (a b : Option Fact) : Option Fact := if a = b then a else none
 
+def retain (f : Option Fact) (writes : Option (List Nat)) :=
+  f.filter fun v => writes.any fun changed => !changed.contains v.table
+
 /-- The outer option omits an impossible edge. The inner one records what
     is known about the table on a possible edge. -/
 def effect (f : Option Fact) (ok : Bool) (op : Op) : Option (Option Fact) :=
@@ -28,9 +31,8 @@ def effect (f : Option Fact) (ok : Bool) (op : Op) : Option (Option Fact) :=
   | .sput .. =>
     match put? f op with
     | some next => if ok then some (some next) else none
-    | none => some none
-  | .call .. => some none
-  | _ => some (f.filter fun v => (Range.writtenSlots ok op).any fun changed => !changed.contains v.table)
+    | none => some (retain f (Range.writtenSlots ok op))
+  | _ => some (retain f (Range.writtenSlots ok op))
 
 def advance (code : Array Instr) (pc : Nat) (f : Option Fact) : List (Nat × Option Fact) :=
   match code[pc]? with

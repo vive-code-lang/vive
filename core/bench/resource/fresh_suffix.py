@@ -33,7 +33,7 @@ def cases():
             yield "four", [a, b, 1, MASK], denied, total if denied < 0 else None, 1, []
 
 
-def rejected(work):
+def admission(work):
     header = "resource Ticket n:word\nresource Other n:word\n"
     # Each refusal below leaves a different ownership state from the claimed
     # constructor result. A stale or overly broad vacancy proof admits it.
@@ -46,11 +46,14 @@ end
   slots.init cells 2 ?
 """
 
-    def check(name, source, reason):
+    def check(name, source, reason=None):
         path = work / (name + ".vive")
         path.write_text(header + source)
         run = subprocess.run([BIN / "vive", "check", path], capture_output=True, text=True)
-        assert run.returncode == 1 and reason in run.stderr, (name, reason, run.stderr)
+        if reason is None:
+            assert run.returncode == 0, (name, run.stderr)
+        else:
+            assert run.returncode == 1 and reason in run.stderr, (name, reason, run.stderr)
 
     for name, body in [
         ("duplicate-index", "slots.put cells 0 a ?\n  set a 9\n  slots.put cells 0 b ?"),
@@ -81,17 +84,18 @@ end
   return ok
 end
 """, "must be vacant")
+    # A call on another place preserves vacancy, even if its window preflight refuses.
     check("window-refusal", """private proc view in bytes:bytes ok = err =
   return ok
 end
-proc bad in src:bytes a:word cells?:slots<word> ok src cells err src a
+proc fill in src:bytes a:Ticket cells?:slots<Ticket> ok src cells err src a
   slots.init cells 1 ?
   call view src[0,4] -> put put
 put:
   slots.put cells 0 a ?
   return ok
 end
-""", "must be vacant")
+""")
     check("nominal", """proc bad in a:Other cells?:slots<Ticket> ok cells err a
   slots.init cells 1 ?
   slots.put cells 0 a ?
@@ -120,7 +124,7 @@ end
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        rejected(work)
+        admission(work)
         expected = list(cases())
         subprocess.run([BIN / "vive", "check", SOURCE], check=True)
         for name, args, denied, result, _, _ in expected:
