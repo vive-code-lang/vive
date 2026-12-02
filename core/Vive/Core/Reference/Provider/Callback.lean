@@ -3,7 +3,7 @@ import Vive.Core.Reference.Provider.Ownership
 import Vive.Core.Disposal.Specialization
 
 namespace Vive.Core.Reference.Provider
-open FrameOccupancy.Composition
+open FrameOccupancy.Composition hiding host
 
 /-- The first argument is supplied by the suspended driver. The host
     supplies the other inputs only for this invocation. -/

@@ -425,9 +425,9 @@ private theorem Certificate.body (cert : Certificate source program entryName ho
 private theorem denied_edge (eligible : Provider.canRefuse op)
     (computed : primitive rs d a op = some edges) : edges.no = some a := by
   cases op <;> try contradiction
-  case alloc | joinStart => cases computed; rfl
+  case alloc | fromWords | joinStart => cases computed; rfl
   case reserve =>
-    simp only [primitive,simple,projection,aggregate,storage,sparse,octets,growth,transfers,dense,slices,copies,variants] at computed
+    simp only [primitive,simple,projection,aggregate,storage,sparse,octets,growth,transfers,dense,slices,copies,variants,compact,host] at computed
     split at computed <;> cases computed <;> rfl
 
 private theorem scheduled_edge (seen : Matches rs args a s) (observed : Provider.Observed op s ok next)

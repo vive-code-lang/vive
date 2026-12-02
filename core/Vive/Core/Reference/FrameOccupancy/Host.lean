@@ -1,0 +1,91 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Dense
+import Vive.Core.Reference.FrameOccupancy.Projection
+
+namespace Vive.Core.Reference.FrameOccupancy.Composition
+open Ownership
+
+private def received (rs : List Record) (row : Facts) (d : Nat) (ty : Ty) (refusal : Bool) :=
+  let result := Fact.store (layout rs ty)
+  if disposable rs row[d]! && disposable rs result then
+    some (Edges.mk (row.set! d result) (if refusal then some row else none))
+  else none
+
+private theorem write (seen : Matches rs args row s) (checked : received rs row d ty refusal = some e)
+    (value : Shaped rs (layout rs ty) v) : Handled rs args s m ⟨true,s.set! d (some v),m⟩ e := by
+  simp only [received] at checked
+  split at checked <;> cases checked
+  rename_i good
+  obtain ⟨old,new⟩ := Bool.and_eq_true_iff.mp good
+  have item := Fact.stored (args := args) value
+  exact ⟨seen.put d item,fun _ => preserved fun key =>
+    key.replace ((omitted key (seen.slot d) old).trans (omitted key item new).symm)⟩
+
+def host (rs : List Record) (row : Facts) : Op → Option Edges
+  | .host (.field d i _ _ j) => do
+    let some (.reference t) := row[i]!.kind | none
+    let .product ts := layout rs t | none
+    let ty ← ts[j]?
+    received rs row d ty false
+  | .host (.get d i _) => do
+    let some (.slice t) := row[i]!.kind | none
+    received rs row d t true
+  | .host (.textEq ..) => some ⟨row,some row⟩
+  | _ => none
+
+theorem host_sound (seen : Matches rs args a s)
+    (raw : runOp policy s m op = .ok out) (checked : host rs a op = some e) :
+    Handled rs args s m out e := by
+  cases op <;> try contradiction
+  case host action =>
+    obtain ⟨_,read,done⟩ := Result.bind_ok raw
+    cases action with
+    | textEq l r =>
+      cases checked
+      obtain ⟨u,_,next⟩ := Result.bind_ok read
+      obtain ⟨v,_,eq⟩ := Result.bind_ok next
+      cases eq; cases done
+      refine ⟨?_,fun _ => unchanged _ _⟩
+      change (if u == v then Matches rs args a s else ∃ f, some a = some f ∧ Matches rs args f s)
+      split
+      · exact seen
+      · exact ⟨_,rfl,seen⟩
+    | field d i name field j =>
+      simp only [host] at checked
+      split at checked <;> try contradiction
+      rename_i t ty
+      split at checked <;> try contradiction
+      rename_i ts shape
+      obtain ⟨_,idx,ok⟩ := Option.bind_eq_some.mp checked
+      obtain ⟨_,held,access⟩ := Result.bind_ok read
+      cases seen.value (.inr ty) held with
+      | reference target =>
+        rw [shape] at target
+        cases target with
+        | product width items =>
+          dsimp only at access
+          split at access <;> try contradiction
+          rename_i v place
+          cases access; cases done
+          exact write seen ok (Shaped.field (.product width items) idx place)
+    | get d i atIndex =>
+      simp only [host] at checked
+      split at checked <;> try contradiction
+      rename_i t ty
+      obtain ⟨_,held,access⟩ := Result.bind_ok read
+      cases seen.value (.inr ty) held with
+      | @slice cells _ lo hi items bounds =>
+        obtain ⟨n,_,step⟩ := Result.bind_ok access
+        dsimp only at step
+        split at step
+        · cases step; cases done
+          simp only [received] at checked
+          split at checked <;> cases checked
+          exact .no seen
+        · cases step; cases done
+          apply write seen checked
+          have inside : lo+n.toNat < cells.size := by omega
+          rw [getElem!_pos cells (lo+n.toNat) inside]
+          exact items _ (Array.getElem_mem inside)
+
+end Vive.Core.Reference.FrameOccupancy.Composition

@@ -68,7 +68,7 @@ theorem copies_sound (seen : Matches rs args a s)
       all_goals
         obtain ⟨_,sliceRead,src⟩ := Result.bind_ok read
         cases seen.value (of_decide_eq_true source) sliceRead with
-        | @slice ys _ lo hi each =>
+        | @slice ys _ lo hi each _ =>
           cases src
           unfold IndexedBuffer.materialize
           apply extract

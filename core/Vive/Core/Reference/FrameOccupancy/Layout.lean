@@ -7,7 +7,7 @@ namespace Vive.Core.Reference.FrameOccupancy.Composition
 /-- One layer of a Reference value. Child types remain nominal, so recursive
     declarations need no finite depth cutoff. -/
 inductive Layout where
-  | value | scalar | owner | bytes | span
+  | value | scalar | owner | bytes | span | opaque
   | reference (elem : Ty)
   | slice (elem : Ty)
   | product (fields : List Ty)
@@ -21,6 +21,9 @@ inductive Layout where
 def layout (records : List Record) : Ty → Layout
   | .word | .octet | .integer _ | .boolean | .fp _ => .scalar
   | .owner => .owner
+  | .host .text => .bytes
+  | .host (.record n) => .reference (.named n [])
+  | .host (.slice e) => .slice (.host e.type)
   | .span => .span
   | .ref t => .reference t
   | .slice t => .slice t
@@ -34,7 +37,7 @@ def layout (records : List Record) : Ty → Layout
     match records.find? (·.name == name) with
     | none => .value
     | some r =>
-      if r.isHostOwned || r.isHostView then .value
+      if r.isHostOwned then .opaque
       else if r.cases.isEmpty then .product ((r.fieldsAt args).map (·.ty))
       else .choice ((List.range r.cases.length).map fun t => (r.caseFields args t).map (·.1.ty))
   | _ => .value
@@ -47,10 +50,12 @@ inductive Shaped (records : List Record) : Layout → Value → Prop where
   | word : Shaped records .scalar (.word w)
   | octet : Shaped records .scalar (.octet w)
   | fp : Shaped records .scalar (.fp p bits)
+  | opaque : Shaped records .opaque (.opaque family token)
   | owner : Shaped records .owner (.owner i cells)
   | span : Shaped records .span (.span cells)
   | reference (item : Shaped records (layout records t) v) : Shaped records (.reference t) (.reference v)
-  | slice (items : ∀ v ∈ xs, Shaped records (layout records t) v) : Shaped records (.slice t) (.slice xs lo hi)
+  | slice (items : ∀ v ∈ xs, Shaped records (layout records t) v) (bounds : lo ≤ hi ∧ hi ≤ xs.size) :
+      Shaped records (.slice t) (.slice xs lo hi)
   | bytes : Shaped records .bytes (.byteView v)
   | product (size : ts.length = vs.length)
       (fields : ∀ t v, (t,v) ∈ ts.zip vs → Shaped records (layout records t) v) :

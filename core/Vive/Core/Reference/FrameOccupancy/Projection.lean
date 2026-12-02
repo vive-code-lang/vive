@@ -90,7 +90,7 @@ private theorem elements_sound (typed : Shaped rs shape value) (uniform : elemen
     have hit := Array.mem_of_getElem? read
     simp only [Array.mem_singleton] at hit
     exact hit.symm ▸ item
-  case slice xs elem lo hi items =>
+  case slice xs elem lo hi items _ =>
     cases beq_iff_eq.mp uniform
     change (xs.toSubarray lo hi)[i]? = some v at read
     by_cases inside : i < (xs.toSubarray lo hi).size

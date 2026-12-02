@@ -4,6 +4,8 @@ import Vive.Core.Reference.FrameOccupancy.Octets
 import Vive.Core.Reference.FrameOccupancy.Scalar
 import Vive.Core.Reference.FrameOccupancy.Growth
 import Vive.Core.Reference.FrameOccupancy.Copies
+import Vive.Core.Reference.FrameOccupancy.Compact
+import Vive.Core.Reference.FrameOccupancy.Host
 import Vive.Core.Reference.FrameOccupancy.Variants
 
 /-! Reference values and physical slot facts across ordinary calls. -/
@@ -15,12 +17,12 @@ def simple (a : Facts) : Op → Option Edges
       match d with | .lit n => if n == 0 then some a else none | _ => some a⟩
   | .releaseEmpty src => some ⟨a.set! src .vacant,some a⟩
   | .openWindow w => some ⟨a.set! w.dst .bytes,some a⟩
-  | .alloc dst _ | .store dst .. => some ⟨a.set! dst (.data .owner),some a⟩
+  | .alloc dst _ | .fromWords dst _ | .store dst .. => some ⟨a.set! dst (.data .owner),some a⟩
   | .move src dst => some { yes := (a.set! src .vacant).set! dst a[src]! }
   | .drop i | .clear i => some { yes := a.set! i .vacant }
   | .cmp .. | .boolEq .. | .shas .. | .joinStart | .choice | .byteStore .. => some ⟨a,some a⟩
   | .protocol op => some ⟨match op with | .recvWord _ i => a.set! i (.data .scalar) | _ => a,some a⟩
-  | .load dst .. | .byteLoad dst .. => some ⟨a.set! dst (.data .scalar),some a⟩
+  | .load dst .. | .byteLoad dst .. | .octetLoad dst .. | .octetFind dst .. | .lookup dst _ => some ⟨a.set! dst (.data .scalar),some a⟩
   | .equalViews dst .. | .sfind dst .. | .smask dst .. | .countZeros _ dst _ | .set dst _ | .bin _ dst .. | .select _ dst .. | .len dst _ | .capacity dst _ | .slen dst _ | .scap dst _ =>
     some { yes := a.set! dst (.data .scalar) }
   | .lendOctets dst _ => some {yes := a.set! dst .bytes}
@@ -32,6 +34,41 @@ theorem simple_sound (seen : Matches records args a s)
     edges.observed records args out := by
   cases op <;> try cases known
   case choice | protocol => cases ran
+  case fromWords dst xs =>
+    change newOwner policy s mem dst xs.length (fun _ => xs.toArray.mapM (readArg s)) = .ok out at ran
+    unfold newOwner at ran
+    cases req : Reference.request policy mem xs.length with
+    | mk ok mem' =>
+      cases ok <;> simp only [req,Bool.not_false,Bool.not_true,Bool.false_eq_true,↓reduceIte,pure_bind] at ran
+      · cases ran; exact ⟨_,rfl,seen⟩
+      obtain ⟨_,_,done⟩ := Result.bind_ok ran
+      cases done
+      exact seen.put dst (Fact.stored .owner)
+  case lookup i tbl =>
+    obtain ⟨_,_,done⟩ := Result.bind_ok ran
+    dsimp only at done
+    split at done <;> cases done
+    · exact seen.put i (Fact.stored .word)
+    · exact ⟨_,rfl,seen⟩
+  case octetLoad d _ _ _ =>
+    obtain ⟨view,_,next⟩ := Result.bind_ok ran
+    cases view <;> try contradiction
+    obtain ⟨_,_,done⟩ := Result.bind_ok next
+    dsimp only at done
+    split at done
+    · cases done; exact ⟨_,rfl,seen⟩
+    · obtain ⟨_,_,lanes⟩ := Result.bind_ok done
+      obtain ⟨_,_,finish⟩ := Result.bind_ok lanes
+      cases finish; exact seen.put d (Fact.stored .word)
+  case octetFind d _ _ _ =>
+    obtain ⟨view,_,next⟩ := Result.bind_ok ran
+    cases view <;> try contradiction
+    obtain ⟨needle,_,done⟩ := Result.bind_ok next
+    cases needle <;> try contradiction
+    dsimp only at done
+    split at done <;> cases done
+    · exact seen.put d (Fact.stored .word)
+    · exact ⟨_,rfl,seen⟩
   case load | byteLoad =>
     obtain ⟨_,_,next⟩ := Result.bind_ok ran
     obtain ⟨_,_,done⟩ := Result.bind_ok next
@@ -142,7 +179,7 @@ theorem simple_sound (seen : Matches records args a s)
 
 
 def transfers (rs : List Record) (a : Facts) (typed : Nat → Layout) (op : Op) : Option Edges :=
-  dense rs a typed op <|> slices rs a typed op <|> copies rs a op <|> variants rs a op
+  dense rs a typed op <|> slices rs a typed op <|> copies rs a op <|> variants rs a op <|> compact rs a op <|> host rs a op
 
 def primitive (rs : List Record) (d : Proc) (a : Facts) (op : Op) : Option Edges :=
   let typed := fun i => layout rs (Check.slotAt d i).ty
@@ -161,12 +198,16 @@ theorem transfers_sound (seen : Matches records args a s)
   · exact slices_sound seen ran h
   rcases chose h with h | h
   · exact copies_sound seen ran h
+  rcases chose h with h | h
   · exact variants_sound seen ran h
+  rcases chose h with h | h
+  · exact compact_sound seen ran h
+  · exact host_sound seen ran h
 
 theorem unpack_size (seen : Matches records args a s)
     (known : primitive records d a (.unpack src ids) = some edges)
     (held : liveAt s src = .ok (.record vs)) : ids.length = vs.length := by
-  simp only [primitive,simple,projection,aggregate,storage,sparse,octets,growth,transfers,dense,slices,copies,variants] at known
+  simp only [primitive,simple,projection,aggregate,storage,sparse,octets,growth,transfers,dense,slices,copies,variants,compact,host] at known
   split at known <;> try contradiction
   rename_i ts ty
   split at known <;> try contradiction

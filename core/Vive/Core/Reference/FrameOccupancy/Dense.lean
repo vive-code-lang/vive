@@ -25,7 +25,7 @@ def dense (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Optio
     if src ≠ dst ∧ disposable rs a[dst]! then
       return { yes := (a.set! src .vacant).set! dst (Fact.store (layout rs t)) }
     none
-  | .swap buf .. | .reverseRange buf .. => do
+  | .shrinkTo buf _ | .swap buf .. | .reverseRange buf .. => do
     let .data (.buffer _) := a[buf]! | none
     return ⟨a,some a⟩
   | .exchange buf _ item =>
@@ -91,6 +91,33 @@ theorem dense_sound (seen : Matches rs args a s)
       refine ⟨Nat.le_refl _, fun key => ?_⟩
       have cost := resize key
       cases key <;> simp [Asset.held,Asset.released,Asset.quota] at cost ⊢ <;> omega
+  case shrinkTo buf floor =>
+    simp only [dense] at check
+    split at check <;> cases check
+    rename_i ty kind
+    obtain ⟨⟨old,xs⟩,read,next⟩ := Result.bind_ok raw
+    obtain ⟨_,found,contents⟩ := Result.bind_ok read
+    cases seen.value (shape := .buffer ty) (.inr (by rw [kind];rfl)) found with
+    | buffer items =>
+      cases contents
+      obtain ⟨n,_,done⟩ := Result.bind_ok next
+      dsimp only at done
+      split at done
+      · cases done; exact ⟨seen,fun _ => unchanged _ _⟩
+      let target := max xs.size n.toNat
+      cases issue : Reference.request policy m (max xs.size n.toNat) with
+      | mk ok fresh =>
+        cases ok <;> simp only [issue,Bool.not_false,Bool.not_true,Bool.false_eq_true,↓reduceIte,pure_bind] at done <;> cases done
+        · exact ⟨⟨_,rfl,seen⟩,fun _ => refused issue⟩
+        refine ⟨seen.update kind (.buffer items),fun enough => ?_⟩
+        have held := source_slot found
+        have cap := Asset.capacity.bounded (inFrame held)
+        simp only [held,Asset.some,Asset.buffer,Asset.quota,if_true] at cap
+        obtain ⟨owners,charged,ids,handles⟩ := requested issue
+        refine ⟨by simp [owners],fun key => ?_⟩
+        have resized := key.set s (inFrame held) (some (.buffer target xs))
+        simp only [held,Asset.some,Asset.buffer] at resized
+        cases key <;> simp [target,Asset.quota,Asset.released,Asset.held,owners,charged,ids,handles] at resized ⊢ <;> omega
   case swap buf _ _ | reverseRange buf _ _ =>
     simp only [dense] at check
     split at check <;> cases check

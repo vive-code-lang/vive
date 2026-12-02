@@ -49,14 +49,14 @@ private theorem other (data : ByteArray) (n : Nat) (apart : i < start ∨ start+
     have neq : start+k ≠ i := by omega
     simpa [CopyBytes.writeBytes,ByteArray.set!,Array.set!_eq_setIfInBounds,neq] using ih (by omega)
 
-theorem field {layout : ByteLayout} (v : ByteView) (fit : valid m v) (room : j + layout.bytes ≤ v.length) :
+private theorem fits {layout : ByteLayout} (v : ByteView) (fit : v.region < m.regions.size) (room : j + layout.bytes ≤ v.length) :
     Confined (covers v) m (RepeatedStores.writeField v m j word layout) := by
   let data := CopyBytes.writeBytes m.regions[v.region]! (v.start+j)
     (fun k => (word >>> (layout.shiftAt k).toUInt64).toUInt8) layout.bytes
   let next := m.regions.set! v.region data
   have same : next[v.region]! = data := by
     simp [next,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,
-      Array.set!_eq_setIfInBounds,fit.1]
+      Array.set!_eq_setIfInBounds,fit]
   have rest (r : Nat) (diff : v.region ≠ r) : next[r]! = m.regions[r]! := by
     simp [next,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,
       Array.set!_eq_setIfInBounds,diff]
@@ -75,6 +75,27 @@ theorem field {layout : ByteLayout} (v : ByteView) (fit : valid m v) (room : j +
       unfold covers at apart
       omega
     · rw [rest r eq]
+
+theorem field {layout : ByteLayout} (v : ByteView) (fit : valid m v) (room : j + layout.bytes ≤ v.length) :
+    Confined (covers v) m (RepeatedStores.writeField v m j word layout) := fits v fit.1 room
+
+theorem observed_store (raw : runOp policy s m (.byteStore dst cursor value layout) = .ok out) :
+    ∃ v, readByteView s dst = .ok v ∧ Confined (covers v) m out.mem := by
+  obtain ⟨v,view,next⟩ := Result.bind_ok raw
+  obtain ⟨addr,index,next⟩ := Result.bind_ok next
+  obtain ⟨word,read,done⟩ := Result.bind_ok next
+  refine ⟨v,view,?_⟩
+  dsimp only at done
+  split at done
+  · cases done; exact .refl
+  rename_i valid
+  have bounds : addr.toNat + layout.bytes ≤ v.length ∧ word ≤ layout.maxValue := by simpa using valid
+  rw [RepeatedStores.run_store_field view index read bounds.1 bounds.2] at raw
+  cases raw
+  by_cases region : v.region < m.regions.size
+  · exact fits _ region bounds.1
+  simpa [RepeatedStores.writeField,Array.set!_eq_setIfInBounds,Array.setIfInBounds,region] using
+    (Confined.refl (writes := covers v) (m := m))
 
 /-- The interpreter either commits a complete, in-bounds field or refuses
     with the entire input memory intact. -/

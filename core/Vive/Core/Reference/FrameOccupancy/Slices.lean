@@ -31,7 +31,7 @@ private theorem backed (shape : Shaped rs k v) (uniform : elements t k) (hit : x
     have same : ts[i] = t := beq_iff_eq.mp (List.all_eq_true.mp uniform _ (List.getElem_mem ti))
     exact Shaped.field (.product width items) ((getElem?_pos ts i ti).trans (congrArg some same))
       ((getElem?_pos vs i vi).trans (congrArg some eq))
-  case slice items | buffer items => cases beq_iff_eq.mp uniform; exact items _ hit
+  case slice items _ | buffer items => cases beq_iff_eq.mp uniform; exact items _ hit
   case cell item => cases beq_iff_eq.mp uniform; simp [backing] at hit; cases hit; exact item
   case indexed => simp [backing] at hit
   case cursor items =>
@@ -97,7 +97,7 @@ theorem slices_sound (seen : Matches rs args a s)
         have cells : ∀ v ∈ view.array, Shaped rs (layout rs t) v := by
           rw [selected_array project,base_array]
           exact data
-        exact ⟨seen.put dst (Fact.stored (.slice cells)),fun _ => preserved fun a =>
+        exact ⟨seen.put dst (Fact.stored (.slice cells ⟨view.start_le_stop,view.stop_le_array_size⟩)),fun _ => preserved fun a =>
           a.replace (by simp [omitted a (seen.slot dst) valid.1])⟩
       · cases done; exact .no seen
 
