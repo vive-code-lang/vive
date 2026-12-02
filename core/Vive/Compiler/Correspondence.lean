@@ -199,11 +199,15 @@ private def whole {v : Selection.Validation src linked graph named root}
     ("framed",encode framed),("values",encode values),("generated",encode generated),
     ("core",encode core),("providers",encode foreign)])])
 
-abbrev Reader := (graph : Checked) → Selection.Names → (q : CheckedProc) →
-  ProofReport.EntryChecks graph q.decl.name → List (String × Value)
+structure Reader where
+  packageInput : Bool
+  catalog : Catalog
+  src : Selection.Inputs
+  input : Checked
 
-private def claims (packageInput : Bool) (catalog : Catalog) (src : Selection.Inputs)
-    (input : Checked) : Reader := fun graph named q checks => Id.run do
+def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) (q : CheckedProc)
+    (checks : ProofReport.EntryChecks graph q.decl.name) : List (String × Value) := Id.run do
+  let ⟨packageInput,catalog,src,input⟩ := reader
   unless q.decl.params.isEmpty && !q.decl.isMethod && q.decl.nativeLeaf.isNone do
     let no := unsupported q.decl "requires a concrete local procedure"
     return [("sourceEvaluation",no),("sourceOwnership",no),("selectedLink",no),("sourceProgram",no)]
@@ -218,11 +222,13 @@ private def claims (packageInput : Bool) (catalog : Catalog) (src : Selection.In
     | .ok cert => return report_ (selected packageInput) (whole cert) true
 
 def report (files : Option Source.Files) (input : Checked) : Reader :=
-  let sources := files.elim (fun _ => .ok none) (fileCatalog · input)
-  claims false sources (Selection.standalone input) input
+  let catalog := match files with
+    | some f => fileCatalog f input
+    | none => Catalog.ofProgram input fun _ => .ok none
+  ⟨false,catalog,Selection.standalone input,input⟩
 
 def reportPackage (units : List Package.Unit) (sources : List Package.Admitted) (input : Checked) : Reader :=
-  claims true (packageCatalog sources input units) (Selection.packages units) input
+  ⟨true,packageCatalog sources input units,Selection.packages units,input⟩
 
 def reportLink (before after : Checked) (rename : Link.Renaming) (entry : String) : Result Value := do
   let q ← before.procedure entry

@@ -181,7 +181,7 @@ def entries (p : Checked) (roots : List CheckedProc) (evidence : Evidence) (brie
     let proofs := [("typing",typing graph name checks.types),("scheduler",schedule),
       ("workerSafety",← callPolicy graph d.name .concurrent), ("isolation",← callPolicy graph d.name .isolated)] ++
       executionReports graph name checks ++ nativeReports graph name concrete ++
-      correspondence graph named target checks ++
+      correspondence.claims graph named target checks ++
       waits ++ (destinationWorker graph target).toList.map ("destinationWorker", ·)
     let label := [("procedure",encode d.name),("sourceName",encode d.sourceName),("location",encode d.location)]
     if brief then

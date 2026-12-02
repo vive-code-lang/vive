@@ -15,7 +15,20 @@ abbrev Sources := String → Result Authored
 
 /-- `none` denotes a supplied Core definition or archive boundary.
     An error interpreting a retained definition never becomes a Core body. -/
-abbrev Catalog := String → Result (Option Authored)
+structure Catalog where
+  bodies : Std.HashMap String (Thunk (Result (Option Authored)))
+
+/-- Reinterpret each reached declaration once across roots and specializations.
+    An unreached or unrelated body requires no elaboration. -/
+def Catalog.ofProgram (p : Checked) (read : CheckedProc → Result (Option Authored)) : Catalog :=
+  ⟨p.procs.foldl (fun m q => m.insert q.decl.name (Thunk.mk fun _ => read q)) {}⟩
+
+def Catalog.lookup (catalog : Catalog) (name : String) : Result (Option Authored) :=
+  match catalog.bodies[name]? with
+  | some body => body.get
+  | none => .error s!"missing source classification for '{name}'"
+
+instance : CoeFun Catalog (fun _ => String → Result (Option Authored)) := ⟨Catalog.lookup⟩
 
 private def missing : Result α := .error "no retained, unambiguous Surface definition for this procedure"
 
@@ -239,8 +252,7 @@ def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
     Slices.index (← Frontend.declarations (← modules.get)).program
   let values := files.surfaceModules.map fun file _ => Thunk.mk fun _ => moduleSources files names file
   let mixed := files.frames.map fun file _ => Thunk.mk fun _ => mixedSources files names file
-  fun n => do
-    let proc ← p.procedure n
+  Catalog.ofProgram p fun proc => do
     if ← declaredProvider layouts names p proc then return none
     let origin := proc.decl.origin
     let scope := files.names.getD origin {}
@@ -315,9 +327,9 @@ def packageCatalog (sources : List Package.Admitted) (p : Checked)
     (sources.flatMap (·.modules)) ++ (units.flatMap (·.headers)).filter fun m =>
       !sources.any (fun a => a.modules.any (·.file == m.file))
   let packages := sources.map fun a => (a,Thunk.mk fun _ => packageSlices a)
-  fun n => do
-    let some (a,children) := packages.find? (fun unit => unit.1.product.image.members.any (·.signature.name == n)) | return none
-    let q ← p.procedure n
+  Catalog.ofProgram p fun q => do
+    let some (a,children) := packages.find? (fun unit =>
+      unit.1.product.image.members.any (·.signature.name == q.decl.name)) | return none
     if ← declaredProvider layouts names p q then return none
     withProjection names (← children.get) q (packageSource layouts (← vocab.get) a q)
 

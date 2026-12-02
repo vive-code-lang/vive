@@ -20,7 +20,7 @@ private def allClaims (p : Checked) (query : Compiler.Correspondence.Reader)
   for entry in entries do
     let (g,named) ← IO.ofExcept (prepare entry)
     let root ← IO.ofExcept (g.procedure entry)
-    let claims := query g named root {}
+    let claims := query.claims g named root {}
     for key in ["sourceEvaluation","sourceOwnership","selectedLink","sourceProgram"] do proved claims key
 
 private def packaged (files : Source.Files) (name : String) : IO Unit := do
