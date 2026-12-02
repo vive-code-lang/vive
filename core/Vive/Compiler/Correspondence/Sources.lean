@@ -58,16 +58,22 @@ private def direct (environment : Source.FrameInterface) (p : Checked) (file pro
     let rows := (lines.drop line).takeWhile fun row =>
       row.trim.isEmpty || row.front.isWhitespace || row.front == '#'
     let tokens ← h.body file (String.intercalate "\n" rows) (line+1)
+    let mut shapes := environment.shapes
     let mut defaults := {}
     let mut qualifier := ""
     for (text,i) in (lines.take (line-1)).zipIdx do
+      -- The header inventory exposes public shapes. Earlier private
+      -- records are also visible inside the file that defines them.
+      if text.startsWith "private " then
+        let header : Source.Line := ⟨i+1,Source.lineTokens text.toSubstring,some file,1⟩
+        shapes := shapes.add (environment.calls.nominals.declaration {header}).words
       if text.startsWith "places " || text.startsWith "places:" then
         defaults ← Surface.Frame.Logical.placeTypes file (i+1) text defaults
       if text.trimRight == "namespace" then qualifier := ""
       if text.startsWith "namespace " then qualifier := (text.drop 10).trim ++ "_"
     let logical ← h.exits (previous.getD .checked) qualifier
     return some (.framed {signature := d.frame,body := ⟨tokens,logical⟩,types := scope.types,resolve,params := sig.params
-                          declaration := h.declaration,environment,defaults})
+                          declaration := h.declaration,environment := {environment with shapes},defaults})
   return none
 
 private abbrev ValueTable := Std.HashMap String Expression.Source

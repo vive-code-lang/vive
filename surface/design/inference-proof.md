@@ -127,13 +127,41 @@ A different rule that required deciding whether an unrestricted,
 Turing-complete program terminates would include the halting problem.
 The rules here never ask that question.
 
+## Execution of a mixed program
+
+The separate `sourceProgram` result concerns an entire selected entry
+graph. [`Whole.certify`](../../core/Vive/Compiler/Correspondence/Whole.lean)
+reads each retained definition, including numeric instances and generated
+adapters. For a brace body it checks the annotations and
+[reconstructs the typed commands](../../core/Vive/Compiler/Correspondence/Values.lean).
+It checks the expansion of both brace and framed bodies against the
+selected Core instructions. A retained body that fails this check cannot
+fall back to the checked instructions.
+
+At each reachable branch the proof relates the chosen paths. It checks
+the saved values of earlier operands and the guards of recorded word
+operations. Copies may occupy different registers at the two sites only
+when the dataflow proof gives them equal values. For `owner.from`, both
+the allocation and its refusal retain the destination and ordered word
+values. A call retains its callee, arguments, preflight and window bounds.
+
+`Whole.Certificate.run` replaces all retained workers together. Under
+the same policy and provider oracle, the two reference executions have
+the same possible completed outcomes, including refusal and faults, with
+the same final memory and provider state. Other workers use the selected
+archive or Core definition. This proof starts from the shared lexical
+expansion, including layout, constant folding, signed representations
+and omitted guards. It doesn't independently derive every instruction
+from source text, show termination or validate native execution.
+
 ## Reproduce
 
 From `core/`, run
 
 ```sh
 lake build +unit.SurfaceInference Vive.Surface.Frontend
-lake env lean --run tests/integration/tooling/SourceTyping.lean
+lake exe surfaceProofs
+lake exe surfaceProofs program
 ```
 
 The second command tries Git-tracked `.vive` files with brace-module
@@ -142,5 +170,14 @@ imports take precedence over `surface/std`. It uses no external
 provider or package manifest. It reports load failures, admission
 failures and admitted roots separately, then checks the statement bodies
 in each admitted closure, including private helpers and closed instances.
-An import reached from two roots counts twice. Append `details` to see
-individual load and admission failures.
+In the third command, Core loads the same candidates with its ordinary
+standalone imports. This includes mixed framed and brace modules and
+gives a different set of admitted roots. For each retained brace entry
+and its generated adapters, the reader checks the entire selected graph.
+It lists how many other workers lack a unique source classification.
+Those workers have no separate entry result. If a selected graph needs
+one and cannot interpret it, that graph fails.
+
+Both scans count imports once per root. Append `details` for the
+individual load, admission and classification errors. Unsupported
+proofs always report their cause and fail the scan.

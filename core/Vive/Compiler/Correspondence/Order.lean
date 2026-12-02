@@ -85,9 +85,18 @@ private def verify (s : Program) (q : CheckedProc) (i pc : Nat) (facts : Homes.F
     throw (bad ())
   | _,_ => throw (bad ())
 
-def edges (s : Program) (q : CheckedProc) : Nat × Nat → Result (List (Nat × Nat)) :=
-  let known := Homes.known q
-  fun pair => (verify s q pair.1 pair.2 (known pair.2) rfl).map Subtype.val
+private def fromTable (s : Program) (q : CheckedProc)
+    (table : Option (Array (Option Homes.Facts))) (h : table = Homes.infer q)
+    (pair : Nat × Nat) : Result (List (Nat × Nat)) :=
+  let facts := (table.bind fun rows => rows[pair.2]?.join).getD []
+  (verify s q pair.1 pair.2 facts (by unfold facts Homes.known; rw [h])).map Subtype.val
+
+def edges (s : Program) (q : CheckedProc) := fromTable s q (Homes.infer q) rfl
+
+/-- Compute the dataflow table once before traversing the reachable pairs. -/
+@[noinline] private def traverse (s : Program) (q : CheckedProc)
+    (table : Option (Array (Option Homes.Facts))) (h : table = Homes.infer q) :=
+  reachableFromRoots [(0,0)] (fromTable s q table h)
 
 abbrev Reached (s : Program) (q : CheckedProc) (i pc : Nat) :=
   Reach [(0,0)] (edges s q) (i,pc)
@@ -96,14 +105,15 @@ def Valid (s : Program) (q : CheckedProc) :=
   ∀ i pc, Reached s q i pc → ∃ next, Relation s q i pc next ∧ ∀ x ∈ next, Reached s q x.1 x.2
 
 def certify (s : Program) (q : CheckedProc) : Result (PLift (Valid s q)) :=
-  match scan : reachableFromRoots [(0,0)] (edges s q) with
+  match scan : traverse s q (Homes.infer q) rfl with
   | .error e => .error e
   | .ok all => .ok ⟨by
     intro i pc h
+    change reachableFromRoots [(0,0)] (edges s q) = .ok all at scan
     obtain ⟨_,exactly,closed⟩ := reachableFromRoots_exact scan
     obtain ⟨ns,found,_⟩ := closed _ ((exactly _).mpr h)
     have forward : ∀ x ∈ ns, Reached s q x.1 x.2 := fun x mem => .step h found mem
-    unfold edges at found
+    change (verify s q i pc (Homes.known q pc) rfl).map Subtype.val = .ok ns at found
     cases hit : verify s q i pc (Homes.known q pc) rfl <;> simp [hit,Except.map] at found
     rename_i v
     exact ⟨ns,found ▸ v.property,forward⟩⟩

@@ -42,6 +42,21 @@ private def mixed : IO Unit := do
     if (Whole.certify (fileCatalog edited p) v).isOk then
       throw (IO.userError s!"wrong behavior after replacing '{original}' with '{changed}'")
 
+private def aliases := "module copies;
+pub domain N = 0..255;
+make(x:N) -> Result[N,N] { return Ok(x); }
+clear(x:N,y:N) -> N { x = 0; y = 0; return x + y; }
+pub copies(n:N) -> Result[N,N] {
+  r := make(n);
+  x := r?;
+  y := r?;
+  r = Err(7);
+  if x == y { return Ok(x + clear(x,y)); }
+  return Err(6);
+}
+pub fn allocate(val x:word, val y:word) -> data:owner {
+  owner.from(data,x,y)?;
+}"
 
 private def window := "module window;
 pub domain Word = 0..18446744073709551615;
@@ -50,14 +65,22 @@ pub subview(view b:Bytes,i:Word,j:Word)->Word { return first(b[i..j]); }
 get(view words:Words)->Word { return Word(words[0]); }
 pub cut(view words:Words,i:Word,j:Word)->Word { return get(words[i..j]); }"
 
-private def windows : IO Unit := do
-  let (files,p) ← unit window
-  for entry in ["subview","cut"] do
+private def slice := "private record Vec data:buffer<u8>
+places: word
+fn part edit vec:ref<Vec> val first count -> bytes:slice<u8>@vec
+  data = &vec.data
+  slice.open bytes data first count ?
+"
+
+private def edits (text : String) (changes : List (String × String × String)) : IO Unit := do
+  let (files,p) ← unit text
+  for (entry,before,after) in changes do
     let (g,named) ← IO.ofExcept (p.prepareRoots entry)
     let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g named entry)
     discard <| IO.ofExcept (Whole.certify (fileCatalog files p) v)
-    let (wrong,_) ← unit (window.replace "[i..j]" "[j..i]")
-    if (Whole.certify (fileCatalog wrong p) v).isOk then throw (IO.userError "swapped window bounds")
+    let (wrong,_) ← unit (text.replace before after)
+    if (Whole.certify (fileCatalog wrong p) v).isOk then
+      throw (IO.userError s!"{entry}: accepted '{after}' instead of '{before}'")
 
 private def packageValue := "module value;
 pub domain A = 0..15;
@@ -84,6 +107,8 @@ private def packages : IO Unit := do
 
 def main : IO Unit := do
   mixed
-  windows
+  edits aliases [("copies","y = 0","y = 1"),("allocate","data,x,y","data,y,x")]
+  edits window [("subview","[i..j]","[j..i]"),("cut","[i..j]","[j..i]")]
+  edits slice [("part","data first count","data count first")]
   packages
-  IO.println "Mixed control, byte and word windows, and numeric package instances passed."
+  IO.println "Mixed control, copied values, byte and word windows, and numeric package instances passed."

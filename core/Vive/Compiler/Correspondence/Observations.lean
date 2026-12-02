@@ -21,7 +21,7 @@ def invocation (s : Slots) (name : String) (ts : List Ty) (args : List Nat) (ws 
     with its outcome, including a failed window preflight. -/
 inductive Event where
   | primitive (before : Memory) (out : Reference.Effect)
-  | denied (request : Op)
+  | denied (request : Homes.Request)
   | scheduled (operation : Op) (ok : Bool) (after : Slots)
   | declined (call : Invocation)
   | returned (call : Invocation) (ok : Bool) (returned : Slots)
@@ -29,7 +29,7 @@ inductive Event where
 inductive Performs (graph : Checked) (policy : RunPolicy) (s : Slots) : Op → Event → Bool → Slots → Prop where
   | primitive (result : runOp policy s m op = .ok out) :
       Performs graph policy s op (.primitive m out) out.ok out.slots
-  | denied (eligible : Provider.canRefuse op = true) : Performs graph policy s op (.denied op) false s
+  | denied (eligible : Provider.canRefuse op = true) : Performs graph policy s op (.denied (Homes.request s op)) false s
   | scheduled (effect : Provider.Observed op s ok t) :
       Performs graph policy s op (.scheduled op ok t) ok t
   | declined : Performs graph policy s (.call n ts args (first::ws)) (.declined (invocation s n ts args (first::ws))) false s
@@ -42,7 +42,10 @@ private theorem Performs.rename (match_ : Homes.matchesOp facts a b = true)
     Performs graph policy s a sample ok out := by
   cases ran with
   | primitive raw => exact .primitive (Homes.same_effect match_ held raw)
-  | denied eligible => rw [Homes.same_request match_ eligible]; exact .denied eligible
+  | denied eligible =>
+    obtain ⟨allowed,same⟩ := Homes.same_request match_ held eligible
+    rw [←same]
+    exact .denied allowed
   | scheduled event => rw [Homes.same_scheduled match_ event]; exact .scheduled event
   | @declined n ts args first ws =>
     obtain ⟨us,rfl,eq,prep⟩ := Homes.same_call match_ held
