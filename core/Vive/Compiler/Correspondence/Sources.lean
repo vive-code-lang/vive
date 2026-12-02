@@ -113,7 +113,7 @@ private def frameSource (layouts : Thunk (Result Layouts)) (environment : Source
     if let some child ← lifted file proc (← bindLayouts layouts file s) then return some child
   return none
 
-private def direct (schemas : Thunk (Result Layouts)) (environment : Source.FrameInterface)
+private def logical (schemas : Thunk (Result Layouts)) (environment : Source.FrameInterface)
     (file proc : String) (captured : Surface.Package.FramedText)
     (resolve : String → Option String) : Result (Option Authored) := do
   let environment := {environment with tables := captured.tables}
@@ -195,6 +195,31 @@ private def valueSources (front : Surface.Pipeline) (layouts : Std.HashMap Strin
   let extra := Thunk.mk fun _ => adapters result
   return fun n => result[n]?.orElse fun _ => extra.get[n]?
 
+/-- A physical declaration can enclose either Surface language. Ask
+    the source loader for the block before it emits any instructions. -/
+private def direct (schemas : Thunk (Result Layouts)) (environment : Source.FrameInterface)
+    (file proc : String) (captured : Surface.Package.FramedText)
+    (resolve : String → Option String) : Result (Option Authored) := do
+  if let some body ← logical schemas environment file proc captured resolve then return some body
+  unless Source.hasEmbedded captured.text do return none
+  let env := {environment with tables := captured.tables}
+  let (unit,blocks) ← Source.embeddedBodies captured.text file env
+  for (d,tokens,shapes) in blocks.frames do
+    let p := d.procedure.get!
+    let sig ← declaredProc p.name
+    if resolve sig.name == some proc then
+      let imports := unit.imports.filterMap fun i => (Vive.Std.Library.resolve i).toOption
+      let source : Frame.Source := {
+        signature := p.frame,body := ⟨tokens,none⟩,params := sig.params
+        declaration := d,types := captured.names.types,environment := {env with shapes},imports,resolve}
+      return some (.framed (← bindLayouts schemas file source))
+  if blocks.values.isEmpty then return none
+  let bodies ← Surface.mapFramedValues file unit.declarations blocks.values env.calls
+    fun _ types fn _ layouts => pure (types,fn,layouts)
+  let some (types,_,layouts) := bodies[0]? | return none
+  let checked : Surface.CheckedModule := {types,functions := bodies.map (·.2.1)}
+  return (valueSources ⟨#[],checked,{},#[]⟩ layouts resolve proc).map Authored.value
+
 private def moduleSources (files : Source.Files) (names : Definitions) (file : String) : Result ValueSources := do
   let some snapshot := files.surfaceCaptures[file]? | missing
   let docs := files.lexicalTexts.insertMany files.texts
@@ -269,11 +294,11 @@ def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
         let some module := mixed[origin]? | missing
         let some c := (← module.get) n | missing
         return some (.value c)
-      if let some prepared := files.preparedFrames[origin]? then
-        let some src := files.texts.lookup origin | missing
-        let env := environment imports prepared.scope
-        return ← direct layouts env origin n (.ofFile src prepared scope imports.tables) resolve
-      return none
+      let some src := files.texts.lookup origin | return none
+      let prepared := files.preparedFrames.getD origin {}
+      if prepared.headers.isEmpty && !Source.hasEmbedded src then return none
+      let env := environment imports prepared.scope
+      direct layouts env origin n (.ofFile src prepared scope imports.tables) resolve
 
 def fileSources (files : Source.Files) (p : Checked) : Sources :=
   (fileCatalog files p).retained

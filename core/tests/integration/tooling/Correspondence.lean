@@ -286,6 +286,38 @@ private def testProvider : IO Unit := do
   if (Whole.certify (fileCatalog edited input) sel).isOk then
     throw (IO.userError "accepted a changed foreign symbol")
 
+private def testEmbedded : IO Unit := do
+  let body := "proc run in val x:word answer?:word ok = answer err =
+  surface {
+    return next(x);
+  }
+end
+private proc next in val x:word answer?:word ok = answer err =
+  surface frame {
+    answer = x +% 1;
+    return ok;
+  }
+end
+proc change in x:word ok = err =
+  surface -> x {
+    return run(x);
+  }
+end"
+  let (files,p) ← unit body
+  allClaims p (report files p)
+  let request : Compiler.Package.SourceRequest :=
+    {identity := "embedded@1",directory := (← IO.currentDir).toString,sources := ["source.vive"]}
+  let a ← Compiler.Package.admitSources request [] [] (some (Std.HashMap.ofList files.texts))
+  let units := [a.product.image]
+  let linked ← IO.ofExcept (Compiler.Package.link units)
+  allClaims linked (reportPackage units [a] linked)
+  let (graph,named) ← IO.ofExcept (p.prepareRoots "run")
+  let selected ← IO.ofExcept <| Selection.validate (Selection.standalone p) p graph named "run"
+  for edit in [body.replace "next(x)" "x",body.replace "x +% 1" "x + 1"] do
+    let (edited,_) ← unit edit
+    if (Whole.certify (fileCatalog edited p) selected).isOk then
+      throw (IO.userError "accepted a changed embedded body")
+
 /-- Read the real KV packet format and its independently admitted standard
     library. The request decoder transfers a nested variant, and seal writes
     a header before borrowing the edited bytes to compute a checksum. -/
@@ -392,6 +424,7 @@ def main : IO Unit := do
   testPacket
   testLayout
   testProvider
+  testEmbedded
   testSlices
   testModes
   testFieldActual

@@ -262,8 +262,15 @@ private def prepareFrame (source : String) (file : Option String)
   let calls := parsed.scope.calls.mapOrigins (locateExpanded e)
   return {parsed with expansion, scope := {parsed.scope with calls}}
 
-private def parseCoreBody (source : String) (file : Option String) (imports : FrameInterface)
-    (prepared : FrameSource) : Except String Module := do
+def hasEmbedded (src : String) :=
+  hasHeader src fun row => (row.trimLeft.dropPrefix? "surface ".toSubstring).isSome
+
+structure Embedded where
+  frames : Array (Declaration × Array Surface.Token × Surface.Frame.RecordShapes) := #[]
+  values : Array (Nat × Option String × Nat × String) := #[]
+
+private def coreBodies (source : String) (file : Option String) (imports : FrameInterface)
+    (prepared : FrameSource) (retain : Bool) : Except String (Module × Embedded) := do
   let path := file.getD "<source>"
   let interface := imports.includeProvider prepared.scope
   let tables := prepared.privateTables.fold (fun m n t => m.insert n t) interface.tables
@@ -276,7 +283,8 @@ private def parseCoreBody (source : String) (file : Option String) (imports : Fr
   let mut current : Option Declaration := none
   let mut pos : String.Pos := 0
   let mut number := 0
-  let mut structured : Array (Nat × Option String × Nat × String) := #[]
+  let mut structured := #[]
+  let mut frames := #[]
   while !source.atEnd pos do
     let lineStart := pos
     let stop : String.Pos := ⟨lineEnd source pos.byteIdx⟩
@@ -308,8 +316,10 @@ private def parseCoreBody (source : String) (file : Option String) (imports : Fr
         let mut d := decl
         if physical then
           let tokens ← Surface.lexFrame path body firstLine
-          d := (← Surface.Frame.lower path file d tokens
-            (shapes := shapes) (calls := interface.calls) (tables := tables))[0]!
+          if retain then frames := frames.push (d,tokens,shapes)
+          else
+            d := (← Surface.Frame.lower path file d tokens
+              (shapes := shapes) (calls := interface.calls) (tables := tables))[0]!
         else structured := structured.push (result.declarations.size,dest,firstLine,body)
         result := { result with declarations := result.declarations.push d }
         current := none
@@ -388,9 +398,15 @@ private def parseCoreBody (source : String) (file : Option String) (imports : Fr
   if let some d := current then
     let kind := if d.words.head? == some "proc" then "procedure" else d.words.head!
     d.header.problem s!"{kind} '{d.words[1]?.getD ""}' has no 'end'"
+  if retain then return (result,⟨frames,structured⟩)
   if !structured.isEmpty then
     result := {result with declarations := ← Surface.lowerFramedBodies path file result.declarations structured interface.calls}
-  return result
+  return (result,{})
+
+/-- Recover Surface blocks while they still carry tokens or authored text. -/
+def embeddedBodies (source file : String) (scope : FrameInterface) : Except String (Module × Embedded) := do
+  let prepared ← frameHeaders source (some file) false scope.calls.nominals
+  coreBodies source (some file) scope prepared true
 
 private def parseCore (source : String) (file : Option String := none) (imports : FrameInterface := {})
     (prepared? : Option FrameSource := none) : Except String Module := do
@@ -398,11 +414,11 @@ private def parseCore (source : String) (file : Option String := none) (imports 
     | some p => pure p
     | none => if needsFrameImports source then prepareFrame source file imports.families else pure {}
   if let some expanded := prepared.expansion then
-    let m ← parseCoreBody expanded.source file imports prepared
+    let (m,_) ← coreBodies expanded.source file imports prepared false
     let locate := locateExpanded expanded
     return {m with declarations := m.declarations.map fun d =>
       {d with header := locate d.header, body := d.body.map locate}}
-  parseCoreBody source file imports prepared
+  Prod.fst <$> coreBodies source file imports prepared false
 
 private def readAt (path : System.FilePath) (site : Option String) (action : IO α) : IO α := do
   try action catch e =>

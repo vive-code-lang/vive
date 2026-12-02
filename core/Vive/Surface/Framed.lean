@@ -53,10 +53,12 @@ private structure LoweredFrame where
   index : Nat
   body : CompiledBody
 
-/-- A Core frame supplies the parameter/return contracts of a normal Surface
-    function. Resolve signatures once, then check and lower each independent body. -/
-def lowerFramedBodies (path : String) (file : Option String) (decls : Array Source.Declaration)
-    (bodies : Array (Nat × Option String × Nat × String)) (imports : Frame.Callables := {}) : Except String (Array Source.Declaration) := do
+/-- Supply the same resolved body to lowering or to the optional source
+    reader. Both consumers see the original Core input and result modes. -/
+def mapFramedValues (path : String) (decls : Array Source.Declaration)
+    (bodies : Array (Nat × Option String × Nat × String)) (imports : Frame.Callables)
+    (use : Nat → TypeEnv → CheckedFunction → ProcedureLayout → Std.HashMap String ProcedureLayout → Except String α) :
+    Except String (Array α) := do
   let mut env : TypeEnv := {domains := ({} : Std.HashMap String NumericDomain).insert "Word" ⟨0,wordMax⟩}
   let mut layouts : Std.HashMap String ProcedureLayout := {}
   let mut pending := #[]
@@ -94,7 +96,7 @@ def lowerFramedBodies (path : String) (file : Option String) (decls : Array Sour
           env := {env with signatures := env.signatures.insert n sig}
           layouts := layouts.insert n layout
   let checker ← Elaboration.prepareBodies path headers env
-  let results ← orderedMap pending fun (i,decl,layout,line,source) => do
+  orderedMap pending fun (i,decl,layout,line,source) => do
     let body ← match parsed[i]? with
       | some body => pure body
       | none => Prod.fst <$> parseBody path source line
@@ -103,6 +105,11 @@ def lowerFramedBodies (path : String) (file : Option String) (decls : Array Sour
     if !fn.effects.isEmpty then Concurrency.validate {types := env,functions := #[fn]}
     if let some callee := fn.calls.find? uncallable.contains then
       failAt path fn.decl.name.toSite "S_SIGNATURE" s!"{callee}: this call needs a shared interface for its result frame"
+    use i env fn layout layouts
+
+def lowerFramedBodies (path : String) (file : Option String) (decls : Array Source.Declaration)
+    (bodies : Array (Nat × Option String × Nat × String)) (imports : Frame.Callables := {}) : Except String (Array Source.Declaration) := do
+  let results ← mapFramedValues path decls bodies imports fun i env fn layout layouts => do
     let generated ← compileBody path env fn layout layouts
     return (⟨i,generated⟩ : LoweredFrame)
   let mut out := decls
