@@ -355,7 +355,7 @@ def TableSpec.checkCount (n : Nat) : Result Unit :=
 
 inductive ByteLayout where
   | u8 | u16le | u16be | u24le | u24be | u32le | u32be | u48le | u48be | u64le | u64be
-  deriving BEq, Repr, Inhabited
+  deriving BEq, Repr, Inhabited, DecidableEq
 
 def ByteLayout.bytes : ByteLayout → Nat
   | .u8 => 1 | .u16le | .u16be => 2 | .u24le | .u24be => 3

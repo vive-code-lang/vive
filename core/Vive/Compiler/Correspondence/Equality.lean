@@ -4,7 +4,7 @@ import Vive.Core.IR.Operation
 namespace Vive.Core
 
 deriving instance DecidableEq for IR.LaneOp, IR.LaneWidth, IR.Bin
-deriving instance DecidableEq for ByteLayout, PlacePath, RefRelation, WordTable
+deriving instance DecidableEq for PlacePath, RefRelation, WordTable
 deriving instance DecidableEq for IntFn, IntOp, IEEE.Binary, ScalarOp
 deriving instance DecidableEq for HostView.Operation, Memory.Program, IR.BankOp
 deriving instance DecidableEq for AtomicLibrary.Op, Interface.Settlement.Action, ProtocolLibrary.Op, Vive.Std.ProtocolOp

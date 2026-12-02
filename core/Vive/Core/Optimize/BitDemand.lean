@@ -136,7 +136,6 @@ structure Plan where
   windows : Std.HashMap Nat Footprint := {}
   deriving Inhabited
 
-deriving instance DecidableEq for ByteLayout
 
 def Plan.read (p : Plan) (pc : Nat) (logical : ByteLayout) : Footprint :=
   match p.windows[pc]? with
