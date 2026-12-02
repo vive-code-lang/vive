@@ -8,6 +8,7 @@ guarantees and proposed work. The implementation plans remain with their layers.
 
 | Study | Scope and state |
 | --- | --- |
+| [Type system RFCs](type-system-rfcs.md) | Short proposals for safer APIs, independent package checking and formal guarantees. Open for discussion. |
 | [AI-assisted proof and compiler research](ai-assisted-verification.md) | Three Astra reviews, primary-source scope and a staged Surface/Core plan for fixed proof obligations, refusal-preserving optimization and repair-first syntax; no implementation or benchmark claim |
 | [Math corpus coverage and Vive design experiments](math-corpus-coverage/README.md) | Source ledger for the pinned OpenAI and Google releases, correction and proof-scope notes, and proposed Surface/Core experiments with independent controls |
 | [Second Fable direction review](fable-second-review.md) | Resumed Fable 5.2 max consultation completed; corrected module/native recommendations preserve unread-source and estimated-claim limits |
