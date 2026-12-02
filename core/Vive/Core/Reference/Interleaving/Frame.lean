@@ -52,13 +52,13 @@ abbrev Row := Array Cell
 
 def tokens (a : Row) := a.toList.filterMap Cell.token
 
-private def scalar : Ty → Option Scalar
+def Scalar.ofType : Ty → Option Scalar
   | .word | .boolean => some .word
   | .octet => some .octet
   | _ => none
 
 private def fieldKind (records : List Record) : Ty → List Nat → Option Scalar
-  | t, [] => scalar t
+  | t, [] => Scalar.ofType t
   | .named n args, i :: rest => do
     let r ← records.find? (·.name == n)
     let field ← (r.fieldsAt args)[i]?
@@ -71,7 +71,7 @@ private def projected (q : CheckedProc) : List (List Nat) :=
     | _ => none).eraseDups
 
 def kind (records : List Record) (paths : List (List Nat)) (ty : Ty) (i : Nat) : Cell :=
-  if let some t := scalar ty then .scalar t else
+  if let some t := Scalar.ofType ty then .scalar t else
   let fields t := paths.filterMap fun path => (fieldKind records t path.reverse).map (path,·)
   match ty with
   | .bytes => .bytes i false
@@ -132,7 +132,7 @@ structure Realizes (args : Slots) (row : Row) (s : Slots) : Prop where
 private theorem kind_token (seen : (kind records paths ty i).holds args (some x))
     (linear : ∀ k : Scalar, ¬k.accepts x) : (kind records paths ty i).token = some i := by
   unfold kind at seen ⊢
-  cases sk : scalar ty with
+  cases sk : Scalar.ofType ty with
   | some k =>
     rw [sk] at seen
     obtain ⟨_,same,shape⟩ := seen

@@ -66,7 +66,7 @@ import Vive.Core.Reference.FrameOccupancy.Certificate
 import Vive.Core.Reference.FrameOccupancy.Return
 import Vive.Core.Reference.FrameOccupancy.Composition
 import Vive.Core.Reference.DequeRead
-import Vive.Core.Reference.Interleaving.Transfers
+import Vive.Core.Reference.Interleaving.Entry
 import Vive.Core.DestinationProof
 import Vive.Core.Effects.Progress
 

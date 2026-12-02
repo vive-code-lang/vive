@@ -22,7 +22,7 @@ run_cmd
   if proofs.isEmpty then throwError "no Vive theorems imported"
   -- These executable readers package private proofs into returned certificates.
   let readers := [``Vive.Core.Reference.FrameOccupancy.Composition.certify, ``Vive.Core.Reference.DequeRead.certify?,
-    ``Vive.Core.Reference.Interleaving.certify]
+    ``Vive.Core.Reference.Interleaving.certify, ``Vive.Core.Reference.Interleaving.Entry.certify]
   let (_, state) := (((readers ++ proofs).forM CollectAxioms.collect).run env).run {}
   let allowed := #[`propext, `Classical.choice, `Quot.sound]
   for a in state.axioms do

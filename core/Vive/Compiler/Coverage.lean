@@ -4,7 +4,7 @@ import Vive.Compiler.Scheduler
 import Vive.Core.KeyLower
 import Vive.Core.Reference.FrameOccupancy.Composition
 import Vive.Core.Reference.DequeRead
-import Vive.Core.Reference.Interleaving.Transfers
+import Vive.Core.Reference.Interleaving.Entry
 
 /-! Each theorem is reported only after its certifier accepts this entry. -/
 namespace Vive.Compiler.Coverage
@@ -90,7 +90,7 @@ private def nativeLeaf (q : CheckedProc) : Option Value := do
 
 /-- A worker prefix starts at a dispatch, not at the export's first
     instruction. Include the actual site, even in a specialized helper. -/
-private def interleavings (graph : Checked) : List (String × Value) := Id.run do
+private def interleavings (graph : Checked) (root : String) : List (String × Value) := Id.run do
   let mut sites := #[]
   let mut gap := none
   for q in graph.procs do
@@ -120,7 +120,13 @@ private def interleavings (graph : Checked) : List (String × Value) := Id.run d
     ["Caller frame of declared size, typed worker inputs with declared occupancy, no protocol grants at the dispatch",
      "Valid backing and exclusive caller byte writes. Read-only aliases and disjoint ranges in one region are allowed"])
   let .object fields := result | unreachable!
-  return [("interleaving",object (("sites",encode sites) :: fields))]
+  let setup := match Reference.Interleaving.Entry.certify graph root with
+    | .error e => unsupported graph e.procedure e.pc e.reason
+    | .ok _ => proved ["Vive.Core.Reference.Interleaving.Entry.reaches"]
+        ["The actual entry either refuses before launch or reaches its first dispatch with all worker preconditions",
+         "Every finite schedule from that dispatch preserves the two worker inventories through the join"]
+        ["Declared slot occupancy and scalar, product or shared reference input values"]
+  return [("interleaving",object (("sites",encode sites) :: fields)),("dispatchEntry",setup)]
 
 private def nativeTrust (graph : Checked) : Result Value := do
   let records := Std.HashMap.ofList (graph.records.map fun r => (r.name,r))
@@ -172,7 +178,7 @@ def report (p : Checked) (name? : Option String) (origin? : Option String := non
     let exact := if methods.isNone then dequeRead graph d.name else none
     let proofs := [("scheduler",schedule),("referenceFrame",referenceFrame graph d.name),
       ("workerSafety",← callPolicy graph d.name .concurrent), ("isolation",← callPolicy graph d.name .isolated)] ++
-      exact.toList.map ("dequeRead", ·) ++ interleavings graph
+      exact.toList.map ("dequeRead", ·) ++ interleavings graph d.name
     return object [("procedure",encode d.name),("sourceName",encode d.sourceName),("location",encode d.location),
       ("graph",encode (if concrete then "concrete" else "declaration")),("bodies",encode bodies),
       ("checked",encode checked),("proofs",object proofs),

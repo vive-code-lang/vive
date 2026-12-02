@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
-import Vive.Core.Reference.Interleaving.Transfers
+import Vive.Core.Reference.Interleaving.Entry
 
 open Vive.Core Vive.Core.Reference
 
@@ -55,6 +55,8 @@ private def exercise : Result Unit := do
       unless (← readArg slots (.reg 2)) == want do throw "wrong worker outcomes"
     let (true,slots,_) ← run p "sum_byte" #[word 42,none] {} true schedule | throw "shared read refused"
     unless (← readArg slots (.reg 1)) == 86 do throw "aliased readers lost their input"
+    let (false,rejected,_) ← run p "sum_byte" #[word 256,none] {} true schedule | throw "octet preflight succeeded"
+    unless rejected[1]!.isNone do throw "preflight refusal initialized an output"
     for allowed in [false,true] do
       let (ok,slots,_) ← run p "sum_point" #[word 23,word 10,none] {} allowed schedule
       unless ok == allowed && slots[2]!.isSome == allowed do throw "wrong shared record exit"

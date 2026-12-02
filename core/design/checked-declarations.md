@@ -112,6 +112,12 @@ callee and source site when available.
   disposal are outside this certificate. It does not establish termination,
   native address identity or C thread safety. Replay the examples in
   `core/` with `lake env lean examples/check-interleaving.lean`.
+- `dispatchEntry` checks the [path from the export to its first fork](../Vive/Core/Reference/Interleaving/Entry.lean).
+  Given well-typed entry values, the actual scheduler either refuses a
+  checked conversion or establishes the worker proof's input conditions
+  itself. This covers construction of the two jobs in `outcomes`,
+  local shared references in `sum_point` and the call to `read_pair`
+  in `sum_byte`. Subsequent dispatches need their own input conditions.
 - `workerSafety` and `isolation` check the concrete call graph. For a
   permitted entry, `Checked.callPolicy_closed` proves that every callee is
   permitted and that no reached body has a local violation. A refusal names

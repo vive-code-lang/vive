@@ -48,6 +48,7 @@ def check():
     for name in ("outcomes", "sum_byte", "sum_point"):
         assert jobs[name]["referenceFrame"]["status"] == "proved", jobs[name]
         assert jobs[name]["interleaving"]["status"] == "proved", jobs[name]
+        assert jobs[name]["dispatchEntry"]["status"] == "proved", jobs[name]
     assert main["proofs"]["interleaving"]["status"] == "unsupported"
     paint, = query("coverage", "bench/concurrency/joined-bytes/fill.vive", "paint_split")["exports"]
     assert paint["proofs"]["referenceFrame"]["status"] == paint["proofs"]["interleaving"]["status"] == "proved"
