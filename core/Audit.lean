@@ -45,7 +45,7 @@ run_cmd
     ``Vive.Core.Native.Bounds.inspect, ``Vive.Core.Reference.Interleaving.Hosted.access,
     ``Vive.Core.Reference.Interleaving.Hosted.divide, ``Vive.Core.Reference.Ownership.Arena.certify,
     ``Vive.Core.Reference.Ownership.Arena.schedule, ``Vive.Core.Reference.Ownership.Arena.replay,
-    ``Vive.Core.Reference.Ownership.Arena.explore]
+    ``Vive.Core.Reference.Ownership.Arena.explore, ``Vive.Core.Reference.Ownership.Arena.Linear.certify]
   let (_, state) := (((readers ++ proofs).forM CollectAxioms.collect).run env).run {}
   let allowed := #[`propext, `Classical.choice, `Quot.sound]
   for a in state.axioms do

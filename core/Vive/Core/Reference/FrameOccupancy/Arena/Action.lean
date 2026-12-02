@@ -16,7 +16,7 @@ def Needs (tags : Tags) (m : Memory) : Task → Prop
 private theorem active (a : Activation) : held (.active a) = assets a.frame a.stack :=
   funext fun x => Hosted.heldSlots_weight x _ _
 
-private theorem clears (h : Hosted.Clears s m t n) : Unchanged m n := by
+theorem unchanged_cleanup (h : Hosted.Clears s m t n) : Unchanged m n := by
   induction h with
   | done => exact ⟨rfl,rfl⟩
   | vacant _ _ ih => exact ih
@@ -29,7 +29,7 @@ private theorem schedule (seen : FrameOccupancy.Composition.Matches rs args row 
     Unchanged m n ∧ Balance (fun x => x.frame s) m (fun x => x.frame t) n := by
   cases change with
   | cleanup effects =>
-    have kept := clears effects
+    have kept := unchanged_cleanup effects
     exact ⟨kept,Balance.lift (effects.balance funded) kept⟩
   | same plain =>
     refine ⟨⟨rfl,rfl⟩,same ?_⟩
