@@ -15,7 +15,7 @@ private def typeDependencies (p : Checked) (t : Ty) : Result (List Ty) := do
   match t with
   | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .owner | .span | .bytes | .mutbytes => return []
   | .var n => throw ("unresolved native type parameter: " ++ n)
-  | .view _ e | .array _ e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e => return [e]
+  | .view _ e | .array _ e | .destinations e | .destination e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e => return [e]
   | .named name args =>
     let some record := p.records.find? (·.name == name) | throw s!"unknown record '{name}'"
     if record.isHostOwned then
@@ -156,7 +156,8 @@ def Layout.ctype (l : Layout) : Ty → String
   | t@(.cell _) => l.namePrefix ++ "cell_" ++ l.typeId t
   | .buf _ => "vv_buffer"
   | .compact _ => "vv_compact"
-  | .slots _ => "vv_slots"
+  | .slots _ | .destinations _ => "vv_slots"
+  | .destination _ => "size_t"
   | t@(.array ..) | t@(.named ..) =>
     if l.isPublicObject t then objectName t else l.namePrefix ++ "type_" ++ l.typeId t
   | t@(.ref _) => l.namePrefix ++ "ref_" ++ l.typeId t

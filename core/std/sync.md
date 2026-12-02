@@ -53,7 +53,7 @@ fn batch(edit token:Cancellation, edit jobs:buffer<Request>, workers:word) -> re
   invoke task_group<Request,Request,Request> token jobs workers results ?
 ```
 
-Give the group a positive worker count. It claims jobs from the end of the buffer. The queue is locked only to claim work or publish results. Each thread runs many jobs. Splitting the workers into two subgroups keeps launch depth logarithmic. If a thread cannot start, the current thread runs that subgroup's lane. This policy affects the amount of parallelism, never the ownership contract.
+Give the group a positive worker count. It claims jobs from the end of the buffer. Under the job lock, a worker reserves the result slot at the original job index. It releases the lock before running the job and writes the result directly to its reserved slot. Each thread runs many jobs. Splitting the workers into two subgroups keeps launch depth logarithmic. If a thread cannot start, the current thread runs that subgroup's lane. This policy affects the amount of parallelism, never the ownership contract.
 
 | Outcome | What the caller owns |
 |---|---|
@@ -61,6 +61,35 @@ Give the group a positive worker count. It claims jobs from the end of the buffe
 | Joined, including cancellation | The token, the unstarted prefix of `jobs` and one occupied result for each original index from `jobs.len` to the original length, exclusive. |
 
 A failed job requests cancellation. A claim that raced with cancellation may still run. The group checks the token before claiming work and never interrupts a job. Each claimed job publishes either `Finished` or `Failed` at its original index. No result exists for an unclaimed job. The caller can retry that prefix with a fresh token. See [a client that accounts for every payload](tests/sync/tasks.vive). The driver tests refusal at the first and a nested launch, pre-cancellation, and cancellation racing with a claim.
+
+### Reserve a result slot
+
+`destinations<T>` owns fixed storage. Its shared view can issue a
+`destination<T>@view` for any vacant index. The ticket carries that index and
+requires this exact view, including across calls. The only operations that
+settle it are `slots.fill` and `slots.cancel`. The former moves one item into
+the reserved slot. The latter makes it vacant again. Neither can refuse.
+
+```vive
+fn write<T>(out:ref<destinations<T>>, index:word, take item:T) ! item
+  let ticket:destination<T>@out
+  slots.claim ticket out index ?
+  slots.fill out ticket item
+```
+
+Start with `slots.prepare pool capacity ?`, then borrow `out = &pool`. A bad
+index, an outstanding claim or a filled slot refuses a new claim. Distinct
+workers can use separate views of the same arena if the payload is mobile.
+A claim uses one atomic compare-exchange on the membership byte. Settlement
+stores the new membership after the payload moves. No worker reads a
+resident or updates a shared count.
+
+Once the last loan ends, `slots.finish results pool` consumes the arena,
+counts its filled slots and returns ordinary `slots<T>` with the original
+allocation. The [examples](tests/sync/destinations.vive) exercise colliding
+claims, cancellation, helper refusal and transfer to joined workers.
+The [task-group benchmark](../bench/concurrency/destinations/README.md)
+compares the complete operation across library revisions.
 
 ## What isolation buys
 

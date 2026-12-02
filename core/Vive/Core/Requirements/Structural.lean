@@ -38,6 +38,7 @@ inductive ThreadAccess where
 
 def ThreadAccess.step (access : ThreadAccess) (rs : List Record) : Ty → Option ParamStep
   | .boolean | .word | .octet | .integer _ | .fp _ => some (.done [])
+  | .destinations t | .destination t => if access == .transfer then some (.element t) else none
   | .owner => if access == .transfer then some (.done []) else none
   | .var name => some (.done [name])
   | .array _ t | .cell t | .buf t | .slots t => some (.element t)
@@ -70,6 +71,7 @@ def Ty.useParams (records : List Record) (use : ValueUse) (t : Ty) : Option (Lis
 def Ty.dropStep (rs : List Record) : Ty → Option ParamStep
     | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .owner | .span | .bytes | .mutbytes | .view .. | .ref _ | .slice _ => some (.done [])
     | .var n => some (.done [n])
+    | .destination _ | .destinations _ => none
     | .array _ e | .cell e | .buf e | .slots e | .compact e => some (.element e)
     | .named name args => do
       let r ← rs.find? (·.name == name)

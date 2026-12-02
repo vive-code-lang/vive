@@ -37,6 +37,11 @@ namespace Vive.Core
     in their own namespaces and are never renamed as values. -/
 @[specialize inst] def Operation.traverse [inst : Monad m] (s : IR.Role → S → m T) (w : A → m B) :
     Operation S A → m (Operation T B)
+  | .destination (.prepare d n) => return .destination (.prepare (← s .write d) (← w n))
+  | .destination (.claim d a i) => return .destination (.claim (← s .write d) (← s .read a) (← w i))
+  | .destination (.fill a d e) => return .destination (.fill (← s .read a) (← s .take d) (← s .take e))
+  | .destination (.cancel a d) => return .destination (.cancel (← s .read a) (← s .take d))
+  | .destination (.finish d a) => return .destination (.finish (← s .write d) (← s .take a))
   | .object (.fill d e n) => return .object (.fill (← s .write d) (← s .read e) n)
   | .object (.view d a i n shape) => return .object (.view (← s .write d) (← s .read a) (← w i) (← w n) shape)
   | .object (.read d a i shape) => return .object (.read (← s .write d) (← s .read a) (← w i) shape)

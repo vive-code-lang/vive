@@ -1,3 +1,4 @@
+import Vive.Core.Destination
 import Vive.IEEE
 import Vive.Core.ByteLayout
 import Vive.Core.RowWindows
@@ -114,6 +115,8 @@ structure Memory where
   regions : Array ByteArray := #[]
   hostReleased : Array (String × Nat) := #[]
   vacantRegions : Std.HashSet Nat := {}
+  nextArena : Nat := 0
+  arenas : Std.HashMap Nat (Array (Destination.Cell Value)) := {}
 
 def readLength (slots : Slots) (i : Nat) : Result Nat := do
   match ← liveAt slots i with
@@ -452,6 +455,44 @@ private def objectOp (slots : Slots) (mem : Memory) (op : ObjectOp Nat Arg) : Re
     let bytes := writeObject shape mem.regions[view.region]! (view.start+i*shape.layout.size) (← liveAt slots src)
     return ⟨true,slots,{mem with regions := mem.regions.set! view.region bytes}⟩
 
+/-- References to an arena name a single memory entry, even in distinct worker frames. -/
+private def arena (slots : Slots) (place : Nat) : Result Nat := do
+  match ← liveAt slots place with
+  | .opaque _ id | .reference (.opaque _ id) => return id
+  | _ => throw "reference: expected a destination arena"
+
+def destinationOp (policy : RunPolicy) (slots : Slots) (mem : Memory)
+    (op : DestinationOp Nat Arg) : Result Effect := do
+  match op with
+  | .prepare dst size =>
+    let n := (← readArg slots size).toNat
+    let (allowed,mem) := request policy mem n
+    if !allowed then return ⟨false,slots,mem⟩
+    let id := mem.nextArena
+    let arenas := mem.arenas.insert id (Array.replicate n .vacant)
+    return ⟨true,slots.set! dst (.some (.opaque "destinations" id)),{mem with nextArena := id+1, arenas}⟩
+  | .claim dst view index =>
+    let id ← arena slots view
+    let i ← readArg slots index
+    let some held := Destination.claim? mem.arenas[id]! i.toNat | return ⟨false,slots,mem⟩
+    return ⟨true,slots.set! dst (.some (.word i)),{mem with arenas := mem.arenas.insert id held}⟩
+  | .fill view ticket item =>
+    let id ← arena slots view
+    let i ← readArg slots (.reg ticket)
+    let cells := Destination.settle mem.arenas[id]! i.toNat (← liveAt slots item)
+    return ⟨true,(slots.set! ticket none).set! item none,{mem with arenas := mem.arenas.insert id cells}⟩
+  | .cancel view ticket =>
+    let id ← arena slots view
+    let i ← readArg slots (.reg ticket)
+    let cells := Destination.settle mem.arenas[id]! i.toNat none
+    return ⟨true,slots.set! ticket none,{mem with arenas := mem.arenas.insert id cells}⟩
+  | .finish dst src =>
+    let id ← arena slots src
+    let cells := Destination.finish mem.arenas[id]!
+    let count := cells.foldl (fun n v => if v.isSome then n+1 else n) 0
+    let result := Value.indexed count cells
+    return ⟨true,(slots.set! src none).set! dst result,{mem with arenas := mem.arenas.erase id}⟩
+
 def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Effect
   | .lendOctets dst src => do
     let (view,updated) ← lendOctets slots mem src
@@ -461,6 +502,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     return ⟨true, slots.set! src (some value), updated⟩
   | .endLoans loans => return ⟨true, loans.foldl (fun state i => state.set! i none) slots, mem⟩
   | .clear i => return ⟨true, slots.set! i none, mem⟩
+  | .destination op => destinationOp policy slots mem op
   | .object op => objectOp slots mem op
   | .host h => hostOp slots mem h
   | .boolEq a b => do
@@ -1040,6 +1082,7 @@ theorem Reference.run_size (raw : runOp policy s mem op = .ok out) : out.slots.s
     unfold Result.Ensures at fit
     exact fit out raw
   cases op
+  case' destination access => cases access <;> simp only [runOp, destinationOp]
   case' object access => cases access <;> simp only [runOp, objectOp]
   case alloc d size =>
     simp only [runOp,Result.ensures_bind]

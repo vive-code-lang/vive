@@ -20,6 +20,8 @@ private inductive Inst (env : List (String × Ty)) : Ty → Ty → Prop where
   | buffer : Inst env a b → Inst env (.buf a) (.buf b)
   | slots : Inst env a b → Inst env (.slots a) (.slots b)
   | compact : Inst env a b → Inst env (.compact a) (.compact b)
+  | destinations : Inst env a b → Inst env (.destinations a) (.destinations b)
+  | destination : Inst env a b → Inst env (.destination a) (.destination b)
   | cell : Inst env a b → Inst env (.cell a) (.cell b)
   | ref : Inst env a b → Inst env (.ref a) (.ref b)
   | slice : Inst env a b → Inst env (.slice a) (.slice b)
@@ -55,6 +57,8 @@ private theorem Inst.subst (left right : List (String × Ty))
   case buf _ ih => simpa only [Ty.subst] using Inst.buffer ih
   case slots _ ih => simpa only [Ty.subst] using Inst.slots ih
   case compact _ ih => simpa only [Ty.subst] using Inst.compact ih
+  case destinations _ ih => simpa only [Ty.subst] using Inst.destinations ih
+  case destination _ ih => simpa only [Ty.subst] using Inst.destination ih
   case cell _ ih => simpa only [Ty.subst] using Inst.cell ih
   case ref _ ih => simpa only [Ty.subst] using Inst.ref ih
   case slice _ ih => simpa only [Ty.subst] using Inst.slice ih
@@ -108,6 +112,8 @@ private theorem Inst.origin (owned : OwnsResource records result) :
     | buffer rest => cases edge; exact Origin.step .buffer (ih rest)
     | slots rest => cases edge; exact Origin.step .slots (ih rest)
     | compact rest => cases edge; exact Origin.step .compact (ih rest)
+    | destinations rest => cases edge
+    | destination rest => cases edge
     | cell rest => cases edge; exact Origin.step .cell (ih rest)
     | ref rest => cases edge
     | slice rest => cases edge

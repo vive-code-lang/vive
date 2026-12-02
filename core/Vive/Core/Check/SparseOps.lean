@@ -18,7 +18,30 @@ def resolveSparseOp (records : List Record) (d : OperandScope) (words : List Str
     match (d.slot src).ty with
     | .slots elem | .ref (.slots elem) => pure (src, elem)
     | _ => throw s!"'{n}' is not indexed storage or a reference to it"
+  let destination := fun (view ticket : String) => do
+    let root ← i view
+    let .ref (.destinations elem) := (d.slot root).ty | throw s!"'{view}' is not a destination arena view"
+    let claim ← d.typed ticket (.destination elem)
+    unless (d.slot claim).exactRoot? == some (d.slot root).name do
+      throw s!"destination '{ticket}' belongs to a different arena view"
+    pure (root, claim, elem)
   match words with
+  | ["slots.prepare", pool, size] =>
+    let root ← i pool
+    unless (d.slot root).ty matches .destinations _ do throw "slots.prepare requires destinations<T>"
+    return .destination (.prepare root (← w size))
+  | ["slots.claim", ticket, view, index] =>
+    let (a,b,_) ← destination view ticket
+    return .destination (.claim b a (← w index))
+  | ["slots.fill", view, ticket, item] =>
+    let (a,b,elem) ← destination view ticket
+    return .destination (.fill a b (← d.typed item elem))
+  | ["slots.cancel", view, ticket] =>
+    let (a,b,_) ← destination view ticket
+    return .destination (.cancel a b)
+  | ["slots.finish", output, pool] =>
+    let out ← indexed output
+    return .destination (.finish out (← d.typed pool (.destinations (← slotsElem d out))))
   | ["slots.init", a, b] => return .sinit (← indexed a) (← w b)
   | ["slots.reserve", a, b] => return .reserve (← indexed a) (← w b)
   | ["slots.len", a, b] => return .slen (← dst a) (← readableSlots b).1

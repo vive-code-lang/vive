@@ -180,6 +180,17 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
     (known : writtenSlots out.ok op = some changed) :
     ∀ i, i ∉ changed → out.slots[i]? = s[i]? := by
   cases op <;> try contradiction
+  case destination op =>
+    cases known
+    intro i outside
+    apply ensured_slot raw
+    cases op <;> simp only [destinationWrites,List.mem_cons,List.mem_nil_iff,or_false,not_or] at outside
+    all_goals simp only [runOp, Reference.destinationOp]
+    all_goals repeat' first
+      | intro _
+      | simp (disch := omega) only [Result.ensures_bind, Result.ensures_pure, Result.ensures_throw,
+          Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_ne]
+      | split
   case object op =>
     cases known
     intro i outside

@@ -74,7 +74,9 @@ structure EffectContext where
 
 private def primitive (ctx : EffectContext) (slots : Array Slot) (op : Op) (ok : Bool) : Footprint := Id.run do
   let mut e : Footprint := match op with
-    | .alloc .. | .fromWords .. | .cellNew .. | .init .. | .sinit .. | .reserve .. => { allocation := true }
+    | .destination (.claim _ a _) | .destination (.cancel a _) | .destination (.fill a ..) =>
+      { writes := if ok then bit a else 0 }
+    | .destination (.prepare ..) | .alloc .. | .fromWords .. | .cellNew .. | .init .. | .sinit .. | .reserve .. => { allocation := true }
     | .shrinkTo .. => { allocation := true, release := ok }
     | .cellTake .. | .releaseEmpty .. => { release := ok }
     | .drop i => { release := ok && slots[i]!.ty.owns }

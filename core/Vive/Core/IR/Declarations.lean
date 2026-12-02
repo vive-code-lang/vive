@@ -21,23 +21,28 @@ inductive Ty where
   | boolean | word | octet | fp (p : IEEE.Precision) | owner | span | bytes | mutbytes | var (name : String) | named (name : String) (args : List Ty)
   | cell (elem : Ty) | buf (elem : Ty) | slots (elem : Ty) | compact (elem : Ty)
   | ref (elem : Ty) | slice (elem : Ty)
+  | destinations (elem : Ty) | destination (elem : Ty)
   deriving Repr, Inhabited
 
 namespace Ty
 
+private def leafEq : Ty → Ty → Bool
+  | .boolean, .boolean | .word, .word | .octet, .octet | .owner, .owner | .span, .span | .bytes, .bytes | .mutbytes, .mutbytes => true
+  | .host x, .host y => decide (x = y)
+  | .integer x, .integer y => decide (x = y)
+  | .fp x, .fp y => decide (x = y)
+  | .var x, .var y => x == y
+  | _, _ => false
+
 mutual
   /-- Nominal arguments participate in equality even when absent from the record fields. -/
   def beq : Ty → Ty → Bool
-    | .boolean, .boolean | .word, .word | .octet, .octet | .owner, .owner | .span, .span | .bytes, .bytes | .mutbytes, .mutbytes => true
-    | .host x, .host y => decide (x = y)
-    | .integer x, .integer y => decide (x = y)
-    | .fp x, .fp y => decide (x = y)
-    | .var x, .var y => x == y
     | .named x xs, .named y ys => x == y && beqArgs xs ys
     | .view u x, .view v y => u == v && beq x y
     | .array m x, .array n y => m == n && beq x y
+    | .destination x, .destination y | .destinations x, .destinations y
     | .cell x, .cell y | .buf x, .buf y | .slots x, .slots y | .compact x, .compact y | .ref x, .ref y | .slice x, .slice y => beq x y
-    | _, _ => false
+    | x, y => leafEq x y
   def beqArgs : List Ty → List Ty → Bool
     | [], [] => true
     | x :: xs, y :: ys => beq x y && beqArgs xs ys
@@ -48,7 +53,7 @@ theorem beq_iff (a b : Ty) : beq a b = true ↔ a = b := by
   induction a using Ty.rec (motive_2 := fun xs => ∀ ys, beqArgs xs ys = true ↔ xs = ys) generalizing b
   case nil ys => cases ys <;> simp [beqArgs]
   case cons _ _ _ _ ys => cases ys <;> simp_all [beqArgs]
-  all_goals cases b <;> simp_all [beq]
+  all_goals cases b <;> simp_all [beq, leafEq]
 
 instance : BEq Ty := ⟨beq⟩
 
@@ -66,11 +71,13 @@ def headHash : Ty → UInt64
   | .boolean => 1 | .word => 2 | .octet => 3 | .fp .binary32 => 4 | .fp .binary64 => 5
   | .owner => 6 | .span => 7 | .bytes => 8 | .mutbytes => 9
   | .var n => mixHash 10 (hash n) | .named n _ => mixHash 11 (hash n)
+  | .destinations _ => 21 | .destination _ => 22
   | .cell _ => 20 | .buf _ => 12 | .slots _ => 13 | .compact _ => 14 | .ref _ => 15 | .slice _ => 16
 
 instance : Hashable Ty where
   hash t := match t with
     | .named _ args => args.foldl (fun h a => mixHash h a.headHash) t.headHash
+    | .destinations e | .destination e
     | .view _ e | .array _ e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e => mixHash t.headHash e.headHash
     | _ => t.headHash
 
@@ -90,6 +97,8 @@ def Ty.subst (t : Ty) (bindings : List (String × Ty)) : Ty := match t with
   | .named n args => .named n (args.map (fun a => a.subst bindings))
   | .view w e => .view w (e.subst bindings)
   | .array n e => .array n (e.subst bindings)
+  | .destinations e => .destinations (e.subst bindings)
+  | .destination e => .destination (e.subst bindings)
   | .cell e => .cell (e.subst bindings)
   | .buf e => .buf (e.subst bindings)
   | .slots e => .slots (e.subst bindings)
@@ -108,6 +117,8 @@ partial def Ty.spelling : Ty → String
   | .named n args => n ++ "<" ++ String.intercalate "," (args.map Ty.spelling) ++ ">"
   | .view w e => (if w then "mutview" else "view") ++ "<" ++ e.spelling ++ ">"
   | .array n e => s!"array<{e.spelling},{n}>"
+  | .destinations e => "destinations<" ++ e.spelling ++ ">"
+  | .destination e => "destination<" ++ e.spelling ++ ">"
   | .cell e => "cell<" ++ e.spelling ++ ">"
   | .buf e => "buffer<" ++ e.spelling ++ ">"
   | .slots e => "slots<" ++ e.spelling ++ ">"

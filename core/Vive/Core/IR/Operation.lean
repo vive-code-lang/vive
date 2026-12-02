@@ -106,7 +106,17 @@ inductive ObjectOp (Slot Word : Type) where
 def ObjectOp.destination : ObjectOp S W → S
   | .fill dst .. | .view dst .. | .read dst .. | .write dst .. => dst
 
+/-- A reservation is an affine index bound to an exact view of an immovable arena. -/
+inductive DestinationOp (Slot Word : Type) where
+  | prepare (pool : Slot) (capacity : Word)
+  | claim (ticket view : Slot) (index : Word)
+  | fill (view ticket item : Slot)
+  | cancel (view ticket : Slot)
+  | finish (output pool : Slot)
+  deriving Repr, Inhabited, DecidableEq
+
 inductive Operation (Slot Word : Type) where
+  | destination (op : DestinationOp Slot Word)
   | object (access : ObjectOp Slot Word)
   /-- Dispatch admission for an elaborated pair of checked, disjoint worker calls. -/
   | joinStart
@@ -195,6 +205,7 @@ def Op.readPlace (dst src : Nat) (ty : Ty) (path : PlacePath) : Op :=
 
 /-- Only these operations require the source to name both continuations. -/
 def Operation.mayFail : Op → Bool
+  | .destination op => (op matches .prepare .. | .claim ..)
   | .object op => !(op matches .fill ..)
   | .boolEq .. | .caseOf .. | .openWindow .. => true
   | .host op => op.mayFail

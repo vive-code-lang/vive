@@ -31,72 +31,69 @@ interface IndependentTask
   type Error
   fn run(take job:Self) -> value:Value ! error:Error
 
-# Claimed jobs belong exclusively to the executing worker. The queue holds
-# the unclaimed prefix and one result slot per original job index.
-private mobile record TaskQueue<J,A,E> jobs:buffer<J> results:slots<TaskResult<A,E>>
+# The guarded job prefix and the result arena have the same original length.
+# Claiming the last job reserves exactly its index before releasing the guard.
+private fn claim<J,A,E>(edit jobs:buffer<J>, view:ref<destinations<TaskResult<A,E>>>) -> job:J, dst:destination<TaskResult<A,E>>@view
+  count = jobs.len
+  guard count
+  index = count -% 1
+  slots.claim dst view index ?
+  if try buffer.take(jobs,job) return
+  slots.cancel view dst
+  fail
 
-private fn claim<J,A,E>(edit queue:TaskQueue<J,A,E>) -> job:J, index:word
-  with edit queue as jobs results
-    buffer.take jobs job ?
-    index = jobs.len
-
-private fn publish<J,A,E>(edit queue:TaskQueue<J,A,E>, index:word, take result:TaskResult<A,E>)
-  with edit queue as jobs results
-    retry
-      slots.put results index result or retry
-
-private fn task_lane<J,A,E>(edit share:Shared<TaskQueue<J,A,E>>, edit token:Cancellation)
-  let job:J, index:word, value:A, error:E, result:TaskResult<A,E>
-  shared_lock share held queue either
+private fn task_lane<J,A,E>(edit share:Shared<buffer<J>>, view:ref<destinations<TaskResult<A,E>>>, edit token:Cancellation)
+  let job:J, dst:destination<TaskResult<A,E>>@view, value:A, error:E, result:TaskResult<A,E>
   again:
+  shared_lock share held jobs either
   if try cancel_check(token)
-    if try claim<J,A,E>(queue,job,index)
-      shared_unlock held queue share either
+    if try claim<J,A,E>(jobs,view,job,dst)
+      shared_unlock held jobs share either
       if try isolated IndependentTask.run(job,value,error)
         result = Finished(move value)
       else
         cancel_request token either
         result = Failed(move error)
-      shared_lock share held queue either
-      # Publish and claim the next job under the same guard.
-      publish<J,A,E> queue index result either
-      drop index
+      slots.fill view dst result
       goto again
-  shared_unlock held queue share either
+  shared_unlock held jobs share either
 
 # Isolation lets a subtree finish with fewer threads if launch refuses.
-private fn task_workers<J,A,E>(edit share:Shared<TaskQueue<J,A,E>>, edit token:Cancellation, count:word)
+private fn task_workers<J,A,E>(edit share:Shared<buffer<J>>, view:ref<destinations<TaskResult<A,E>>>, edit token:Cancellation, count:word)
   if count > 1
     shared_clone share other either
     cancel_clone token child either
+    let peer:ref<destinations<TaskResult<A,E>>>
+    borrow.place peer view
     left = count >> 1
     right = count -% left
-    if try parallel task_workers<J,A,E>(share,token,left) | task_workers<J,A,E>(other,child,right)
+    if try parallel task_workers<J,A,E>(share,view,token,left) | task_workers<J,A,E>(other,peer,child,right)
       cancel_release child either
       shared_release other either
       return
     cancel_release child either
     shared_release other either
-  task_lane<J,A,E> share token either
+  task_lane<J,A,E> share view token either
+
+# All worker handles were released before recovery, also on allocation refusal.
+private fn recover_jobs<J>(take root:SharedRoot<buffer<J>>, take share:Shared<buffer<J>>) -> jobs:buffer<J>
+  shared_release share either
+  retry
+    invoke shared_close root jobs or retry
 
 fn task_group<J,A,E>(edit token:Cancellation, edit jobs:buffer<J>, workers:word) -> results:slots<TaskResult<A,E>>
   guard workers
   total = jobs.len
-  slots.init results total ?
-  if total == 0 return
   cancel_requested token stopped either
-  if stopped return
-  let queue:TaskQueue<J,A,E>
-  pack queue jobs results
-  if try shared_new(queue,root,share)
-    count = min(total, workers)
-    task_workers<J,A,E> share token count either
-    shared_release share either
-    retry
-      invoke shared_close root queue or retry
-    unpack queue jobs results
+  if stopped || total == 0
+    slots.init results total ?
     return
-  unpack queue jobs results
-  retry
-    slots.release_empty results or retry
-  fail
+  let pending:destinations<TaskResult<A,E>>
+  shared_new jobs root share ?
+  on fail recover_jobs(root,share,jobs) either
+  slots.prepare pending total ?
+  count = min(total, workers)
+  view = &pending
+  task_workers<J,A,E> share view token count either
+  slots.finish results pending
+  recover_jobs root share jobs either

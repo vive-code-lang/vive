@@ -87,13 +87,13 @@ theorem unaffected_calls {α : Type} [BEq α] [Hashable α] [LawfulBEq α]
 private partial def nativeType (test : String → Bool) : Ty → Bool
   | .host .. => true
   | .named n ts => test n || ts.any (nativeType test)
-  | .view _ t | .array _ t | .cell t | .buf t | .slots t | .compact t | .ref t | .slice t =>
+  | .view _ t | .array _ t | .destinations t | .destination t | .cell t | .buf t | .slots t | .compact t | .ref t | .slice t =>
     nativeType test t
   | _ => false
 
 private partial def nominalEdges (caller : String) (edges : List (String × String)) : Ty → List (String × String)
   | .named n ts => ts.foldl (nominalEdges caller) ((caller,n) :: edges)
-  | .view _ t | .array _ t | .cell t | .buf t | .slots t | .compact t | .ref t | .slice t =>
+  | .view _ t | .array _ t | .destinations t | .destination t | .cell t | .buf t | .slots t | .compact t | .ref t | .slice t =>
     nominalEdges caller edges t
   | _ => edges
 
@@ -121,6 +121,13 @@ structure PolicyViolation where
   reason : String
   pc : Option Nat := none
 
+/-- An atomic membership operation communicates through its arena without waiting. -/
+def Instr.nonblockingEffect? : Instr → Option (String × Nat)
+  | .step (.destination (.claim _ view _)) .. => some ("slots.claim", view)
+  | .step (.destination (.fill view ..)) .. => some ("slots.fill", view)
+  | .step (.destination (.cancel view _)) .. => some ("slots.cancel", view)
+  | _ => none
+
 def CheckedProc.violation? (q : CheckedProc) (policy : CallPolicy)
     (native : Std.HashSet String) : Result (Option PolicyViolation) := do
   let d := q.decl
@@ -137,6 +144,10 @@ def CheckedProc.violation? (q : CheckedProc) (policy : CallPolicy)
   let sites ← q.filterMapReachable fun ins pc => match ins with
     | .step (.call _ ts ..) .. =>
       if policy != .noFault && ts.any (nativeType native.contains) then some (PolicyViolation.mk "native type argument" (some pc)) else none
+    | .step (.destination _) .. =>
+      if policy == .isolated && ins.nonblockingEffect?.isSome then
+        some (PolicyViolation.mk "shared destination" (some pc))
+      else none
     | .step (.protocol _) .. | .step .choice .. =>
       if policy == .isolated then some (PolicyViolation.mk "protocol or external choice" (some pc)) else none
     | .fault => if q.excludesExplicitFault then none else some (PolicyViolation.mk "reachable fault" (some pc))

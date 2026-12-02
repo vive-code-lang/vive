@@ -28,6 +28,9 @@ def requirements (p : Checked) (q : CheckedProc)
       uses := ⟨.workerSafe ⟨arm.name,arm.types⟩, location, .direct "parallel worker", none⟩ :: uses
       for i in arm.slots, formal in worker.decl.args do
         let a := q.decl.slots[i]!
+        if let .ref (.destinations t) := a.ty then
+          uses := ⟨.property .mobile t, location, .direct s!"parallel destination '{a.name}'", none⟩ :: uses
+          continue
         if (i < q.decl.args.length || (a.byteSource matches some (.input _))) && a.live then
           if a.ty.isMemoryView || a.ty.isTypedView then continue
         if formal.live && formal.origins.isNone then

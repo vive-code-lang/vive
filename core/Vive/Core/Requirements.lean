@@ -74,9 +74,22 @@ private def hasWorkers (p : Checked) := p.procs.any fun q => Parallel.hasGate q 
 private def workerRestrictions (p : Checked) (instances : List ProcInstance) (seeds : List Fact) : Result (Option CallRestrictions) :=
   if hasWorkers p || seeds.any (fun f => f.use.goal matches .workerSafe _ | .isolated _) then some <$> p.callRestrictions instances .concurrent else pure none
 
+-- Intrinsic destinations require settlement even in a monomorphic program
+-- with no declared resources. Generic nominal arguments can own them too.
+private partial def ownsDestination : Ty → Bool
+  | .destinations _ | .destination _ => true
+  | .array _ t | .cell t | .buf t | .slots t | .compact t => ownsDestination t
+  | .named _ ts => ts.any ownsDestination
+  | _ => false
+
+private def hasDestinations (p : Checked) :=
+  p.records.any (fun r => r.fields.any (fun f => ownsDestination f.ty)) ||
+    p.procs.any (fun q => q.decl.args.any (fun s => ownsDestination s.ty) ||
+      q.decl.locals.any (fun s => ownsDestination s.ty))
+
 def infer (p : Checked) (instances : List ProcInstance) (seeds : List Fact := []) : Result Table :=
   if p.records.any (fun r => r.isResource || r.isHostOwned) ||
-      p.procs.any (fun q => !q.decl.params.isEmpty) || hasWorkers p then do
+      p.procs.any (fun q => !q.decl.params.isEmpty) || hasWorkers p || hasDestinations p then do
     let faults ← p.callRestrictions instances .noFault
     let workers ← workerRestrictions p instances seeds
     let ctx := Context.ofProgram p faults workers

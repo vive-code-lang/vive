@@ -14,7 +14,7 @@ private partial def nominalIdentities (records : List Record) : Ty → List Stri
       [h.typeIdentity,h.dropSymbol,toString h.size,toString h.alignment]
     let pool := (record.bind (·.allocator)).toList.flatMap fun a => [a.allocate, a.release]
     (record.map (·.origin)).toList ++ provider ++ pool ++ ts.flatMap (nominalIdentities records)
-  | .array _ t | .view _ t | .cell t | .buf t | .slots t | .slice t | .compact t | .ref t => nominalIdentities records t
+  | .array _ t | .view _ t | .destinations t | .destination t | .cell t | .buf t | .slots t | .slice t | .compact t | .ref t => nominalIdentities records t
   | _ => []
 
 def workerSymbol (records : List Record) (p : CheckedProc) (i : ProcInstance) (providers : List String := []) :=

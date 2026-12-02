@@ -20,6 +20,10 @@ bool vive_pair(uint64_t success, uint64_t *result);
 bool vive_sum_point(uint64_t x, uint64_t y, uint64_t *result);
 bool vive_after_error(uint64_t n, uint64_t *result);
 
+bool vive_reserve(uint64_t, uint64_t *);
+bool vive_contest(uint64_t *);
+bool vive_scatter(uint64_t *);
+
 bool vive_fork(uint64_t, uint64_t *, uint64_t *);
 bool may_wait(uint64_t *result) { *result = 7; return true; }
 
@@ -40,6 +44,16 @@ int main(int argc, char **argv) {
         return 0;
     }
     assert(vive_fork(0, &n, &right) && n == 43 && right == 5);
+    assert(!vive_reserve(UINT64_MAX, &n));
+    assert(vive_reserve(0, &n) && n == 0);
+    assert(vive_reserve(128, &n) && n == 43);
+#ifdef REFUSE_LAUNCH
+    assert(vive_contest(&n) && n == 2);
+    assert(vive_scatter(&n) && n == 0);
+#else
+    for (int i = 0; i < 64; ++i) assert(vive_contest(&n) && n == 1);
+    assert(vive_scatter(&n) && n == 1725);
+#endif
     assert(vive_grouped(0, 0, &n) && n == 1285);
     assert(vive_grouped(4, 2, &n) && n == 394);
     assert(vive_grouped(1, 1, &n) && n == 304);

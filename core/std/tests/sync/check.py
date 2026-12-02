@@ -131,7 +131,40 @@ end
             assert result.returncode == 1 and "shares its auxiliary bank" in result.stderr, result
 
 
+def destinations(work):
+    source = HERE / "destinations.vive"
+    for entry, args, expected in [
+        ("reserve", ["0"], 0), ("reserve", ["128"], 43),
+        ("contest", [], 1), ("scatter", [], 1725),
+    ]:
+        result = subprocess.check_output([NATIVE, "reference", source, entry, *args])
+        assert json.loads(result) == {"status": "ok", "result": expected}
+
+    path = work / "ticket.vive"
+    # No workers or nominal resources. A linear ticket alone requires settlement.
+    take = "fn bad(a b:ref<destinations<word>>, take dst:destination<word>@a)\n"
+    helper = "fn close(a:ref<destinations<word>>, take t:destination<word>@a)\n  slots.cancel a t\n"
+    for code, reason in [
+        (take + "  slots.cancel b dst", "different arena view"),
+        (helper + take + "  invoke close(b,dst) either", "different view"),
+        (take + "  slots.cancel a dst\n  item = 1\n  slots.fill a dst item", "not definitely live"),
+        (take + "  let other:destination<word>@a\n  dup other dst", "copying"),
+        (take + "  drop(dst)", "no implicit disposer"),
+        (take + "  return", "must be vacant"),
+        ("""fn early(take pool:destinations<word>) -> cells:slots<word> ! pool
+  let view:ref<destinations<word>>, dst:destination<word>@view
+  view = &pool
+  slots.claim dst view 0 ?
+  slots.finish cells pool
+  slots.cancel view dst""", "live read span or reference"),
+    ]:
+        path.write_text(code + "\n")
+        result = subprocess.run([CORE / ".lake/build/bin/vive", "check", path], capture_output=True, text=True)
+        assert result.returncode == 1 and reason in result.stderr, result
+
+
 def check(work):
+    destinations(work)
     admission(work)
     shared_banks(work)
     for left, right, value in [(0, 0, 39), (0, 1, 19), (1, 0, 290), (1, 1, 23)]:
@@ -153,6 +186,9 @@ def check(work):
         ("lock", "after_error", "vive_after_error"),
         ("closures", "compute", "vive_compute"),
         ("closures", "settle", "vive_settle"),
+        ("destinations", "reserve", "vive_reserve"),
+        ("destinations", "contest", "vive_contest"),
+        ("destinations", "scatter", "vive_scatter"),
     ]:
         unit = work / (export + ".c")
         with unit.open("w") as out:

@@ -16,6 +16,8 @@ inductive Typing.Formed (lookup : String → Option Record) (params : List Strin
   | named : lookup name = some r → args.length = r.params.length → r.isHostView = false →
       (localOK = true → r.vtable = []) → (r.isScoped = true → localOK = true) →
       (∀ t ∈ args, Formed lookup params false t) → Formed lookup params localOK (.named name args)
+  | destination : Formed lookup params false elem → Formed lookup params true (.destination elem)
+  | destinations : Formed lookup params false elem → Formed lookup params localOK (.destinations elem)
   | array : Formed lookup params false elem → Formed lookup params localOK (.array count elem)
   | cell : Formed lookup params false elem → Formed lookup params localOK (.cell elem)
   | buf : Formed lookup params false elem → Formed lookup params localOK (.buf elem)
@@ -41,7 +43,10 @@ def validType (record : String → Result Record) (params : List String) (scoped
     if r.isScoped && !scopedSlot then
       throw s!"scoped record '{n}' cannot be stored or used as a type argument"
     validArguments record params args
-  | .array _ e | .cell e | .buf e | .slots e | .compact e => validType record params false e
+  | .destination e =>
+    if scopedSlot then validType record params false e
+    else throw "a destination needs its exact arena view"
+  | .destinations e | .array _ e | .cell e | .buf e | .slots e | .compact e => validType record params false e
 
 private def validArguments (record : String → Result Record) (params : List String) : List Ty → Result Unit
   | [] => pure ()
@@ -81,6 +86,12 @@ theorem validType_iff (record : String → Result Record) (params : List String)
       apply Decidable.byContradiction; intro bad
       simp [validType,bad,throw] at h
     · intro h; cases h; simp_all [validType,pure,Except.pure]
+  case destination elem ih =>
+    cases localOK with
+    | false => simp [validType,throw]; intro h; cases h
+    | true =>
+      rw [validType,if_pos rfl,ih false]
+      exact ⟨.destination,fun h => by cases h; assumption⟩
   all_goals rw [validType]
   all_goals first
     | exact ⟨fun _ => by constructor, fun _ => rfl⟩

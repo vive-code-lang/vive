@@ -51,6 +51,7 @@ def Instructions.binExpr (namePrefix : String) (op : Bin) (x y : String) := C.bi
 
 private def elemType (e : Emitter) (i : Nat) : Result Ty := do
   match ← e.typeAt i with
+  | .destinations t | .ref (.destinations t)
   | .cell t | .ref (.cell t) | .array _ t | .ref (.array _ t) | .buf t | .slots t | .compact t | .ref (.buf t) | .ref (.slots t) | .slice t => return t
   | _ => throw "expected native element storage"
 
@@ -536,6 +537,19 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       | .slots elem => pure (e.layout.storeFree elem true ("&" ++ r i))
       | _ => throw "expected native element storage"
     return guarded (r i ++ ".len == 0") free
+  | .destination (.prepare dst n) =>
+    let elem ← elemType e dst
+    return cond (e.layout.storeFunction elem "slots_init" ++ "(&" ++ r dst ++ ", " ++ a n ++ e.layout.storeArgs elem ++ ")") yes no
+  | .destination (.claim ticket view index) =>
+    return cond s!"vv_destination_claim({r view}, {a index}, &{r ticket})" yes no
+  | .destination (.fill view ticket item) =>
+    let elem ← elemType e view
+    let dst := e.layout.typedCell elem (← e.contents view) (r ticket)
+    return success (e.layout.transfer elem dst (r item) ++ s!" vv_destination_settle({r view}, {r ticket}, true);")
+  | .destination (.cancel view ticket) =>
+    return success s!"vv_destination_settle({r view}, {r ticket}, false);"
+  | .destination (.finish dst pool) =>
+    return success s!"{r dst} = vv_destinations_finish({r pool});"
   | .sinit i n =>
     let elem ← elemType e i
     let init := if e.layout.runStores.contains elem then "slots_init_runs" else "slots_init"

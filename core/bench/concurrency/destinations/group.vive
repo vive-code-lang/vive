@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../std/tasks.vive
+places: word
+
+record Job initial:word rounds:word
+
+private fn compute(take job:Job) -> value ! error
+  unpack job x rounds
+  repeat rounds
+    x = (x ^ (x >> 19)) *% 0x9e3779b97f4a7c15
+  return x
+
+impl IndependentTask for Job
+  type Value = word
+  type Error = word
+  run = compute
+
+fn group(n, workers, rounds) -> checksum
+  let value
+  let jobs:buffer<Job>, item:Job
+  let results:slots<TaskResult<word,word>>, result:TaskResult<word,word>
+  cancel_new token ?
+  on fail cancel_release(token) either
+  buffer.init jobs n ?
+  on fail drop(jobs)
+  for i in 0..n
+    initial = i +% 1
+    steps = rounds
+    pack item initial steps
+    if try buffer.put(jobs,item) continue
+    drop(item)
+    guard 0
+  task_group<Job,word,word> token jobs workers results ?
+  on fail drop(results)
+  sum = 0
+  for i in 0..n
+    slots.take results i result ?
+    match(result, Finished, value, ->, ready, |, Failed, value, ->, failed)
+    failed:
+    guard 0
+    ready:
+    sum +%= value *% (i +% 1)
+  drop(results)
+  drop(jobs)
+  cancel_release token either
+  return sum

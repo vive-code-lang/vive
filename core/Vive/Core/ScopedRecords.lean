@@ -13,6 +13,7 @@ private def Record.singleRoot? (r : Record) (args : List Ty) : Option Ty := do
     Specialization resolves its root type. The anchor occupies no C field. -/
 def Ty.scopeRoot? (ty : Ty) (records : List Record) : Option Ty :=
   match ty with
+  | .destination e => some (.destinations e)
   | .named name args => do
     let r ← findRecord? records name
     r.singleRoot? args
@@ -89,6 +90,7 @@ inductive ScopedRoots where
 
 /-- Resolve the exact view roots of a scoped record in their declared order. -/
 def Ty.scopedRoots? (ty : Ty) (records : List Record) : Option ScopedRoots := do
+  if let .destination e := ty then return .single (.destinations e)
   let .named name args := ty | none
   let r ← findRecord? records name
   if let some (left, right) := r.pairRoots? records args then

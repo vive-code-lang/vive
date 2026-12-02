@@ -84,7 +84,7 @@ private def closedInput (records : List Record) (target : Ty) : Nat → Ty → B
   | 0,_ => false
   | fuel+1,t => if t == target then false else
     match t with
-    | .ref e | .buf e | .slots e | .slice e | .compact e => closedInput records target fuel e
+    | .ref e | .buf e | .slots e | .destinations e | .slice e | .compact e => closedInput records target fuel e
     | .named name args => (records.find? (·.name == name)).any fun r =>
         (r.fieldsAt args).all fun f => closedInput records target fuel f.ty
     | .var _ => false

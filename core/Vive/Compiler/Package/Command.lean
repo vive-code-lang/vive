@@ -43,7 +43,7 @@ private def read [FromJson α] (file : String) : IO α := do
 private partial def typeNames (names : Std.HashSet String) : Ty → Std.HashSet String
   | .named n ts => ts.foldl typeNames (names.insert n)
   | .host (.record n) | .host (.slice (.record n)) => names.insert n
-  | .view _ t | .array _ t | .cell t | .buf t | .compact t | .ref t | .slice t | .slots t =>
+  | .view _ t | .array _ t | .destinations t | .destination t | .cell t | .buf t | .compact t | .ref t | .slice t | .slots t =>
     typeNames names t
   | _ => names
 

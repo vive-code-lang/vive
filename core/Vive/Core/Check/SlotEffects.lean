@@ -227,6 +227,23 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
         opened := opened.set! i (← borrowState d s i parent)
       else opened := mark opened i true
     return opened
+  | .destination (.prepare dst n) => unchanged do
+    fresh dst; word n
+    return mark s dst true
+  | .destination (.claim dst view idx) => unchanged do
+    fresh dst; read view; word idx
+    return s.set! dst (.borrowed view)
+  | .destination (.fill view ticket item) => unchanged do
+    read view; need ticket; need item
+    ScopedRecords.checkSource s[ticket]! view
+    return mark (mark s ticket false) item false
+  | .destination (.cancel view ticket) => unchanged do
+    read view; need ticket
+    ScopedRecords.checkSource s[ticket]! view
+    return mark s ticket false
+  | .destination (.finish dst pool) => unchanged do
+    need pool; fresh dst
+    return mark (mark s pool false) dst true
   | .object (.fill dst elem _) => unchanged do fresh dst; read elem; pure (mark s dst true)
   | .object (.read dst view idx _) => unchanged do fresh dst; read view; word idx; pure (mark s dst true)
   | .object (.write view idx src _) => unchanged do need view; word idx; read src; pure s
