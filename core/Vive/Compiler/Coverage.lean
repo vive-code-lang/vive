@@ -26,6 +26,22 @@ private def unsupported (graph : Checked) (name : String) (pc : Option Nat) (rea
   object [("status",encode "unsupported"),("theorems",.array []),("claims",.array []),
     ("firstUnsupported",failure)]
 
+/-- The theorem concerns policy closure on a resolved graph. In particular,
+    an opaque worker's summary is still a premise of this check. -/
+private def callPolicy (graph : Checked) (root : String) (policy : CallPolicy) : Result Value := do
+  unless graph.methods.isEmpty && graph.procs.all (fun q => q.decl.params.isEmpty && !q.decl.isMethod) do
+    return unsupported graph root none "call policy requires a concrete specialization"
+  let r ← graph.callRestrictions [] policy
+  if r.blocked.contains root then
+    let some (d,_,why) ← r.witness graph policy ⟨root,[]⟩
+      | return unsupported graph root none "excluded by the transitive call policy"
+    return unsupported graph d.name why.pc why.reason
+  let kind := if policy == .isolated then "isolation" else "concurrent-call safety"
+  return proved ["Vive.Core.Checked.callPolicy_closed"]
+    [s!"Each reached procedure passes the local {kind} rule, and all its callee sites retain that permission"]
+    ["Resolved checked graph, compiler-issued local exclusions and reachable call sites",
+     "Declared provider effects and independently compiled worker summaries"]
+
 private def scheduler (graph : Checked) (root : String) : Value :=
   match Scheduler.assess graph with
   | .error e => unsupported graph e.procedure e.pc e.reason
@@ -119,7 +135,8 @@ def report (p : Checked) (name? : Option String) (origin? : Option String := non
       object [("procedure",encode worker.decl.name),("location",encode worker.decl.location),
               ("instance",encode (names.getD worker.decl.name worker.decl.name))]
     let exact := if methods.isNone then dequeRead graph d.name else none
-    let proofs := [("scheduler",schedule),("referenceFrame",referenceFrame graph d.name)] ++
+    let proofs := [("scheduler",schedule),("referenceFrame",referenceFrame graph d.name),
+      ("workerSafety",← callPolicy graph d.name .concurrent), ("isolation",← callPolicy graph d.name .isolated)] ++
       exact.toList.map ("dequeRead", ·)
     return object [("procedure",encode d.name),("sourceName",encode d.sourceName),("location",encode d.location),
       ("graph",encode (if concrete then "concrete" else "declaration")),("bodies",encode bodies),

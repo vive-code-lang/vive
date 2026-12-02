@@ -87,6 +87,11 @@ callee and source site when available.
 
 - `scheduler` covers the projected machine for any finite schedule. A
   closed `main` can also earn the service receipt and settlement theorem.
+- `workerSafety` and `isolation` check the concrete call graph. For a
+  permitted entry, `Checked.callPolicy_closed` proves that every callee is
+  permitted and that no reached body has a local violation. A refusal names
+  the responsible body and, for an instruction, its PC. The proof relies
+  on the compiler's call edges and effect rules and any imported promises.
 - `referenceFrame` covers definite slot occupancy and exact-root reference
   values on ordinary returns. It does not prove termination, fault handling,
   native pointer identity or general memory safety.

@@ -117,26 +117,30 @@ inductive CallPolicy where
   | noFault | concurrent | isolated
   deriving BEq, Inhabited
 
-private def CheckedProc.violation? (q : CheckedProc) (policy : CallPolicy)
-    (native : Std.HashSet String) : Result (Option String) := do
+structure PolicyViolation where
+  reason : String
+  pc : Option Nat := none
+
+def CheckedProc.violation? (q : CheckedProc) (policy : CallPolicy)
+    (native : Std.HashSet String) : Result (Option PolicyViolation) := do
   let d := q.decl
   if let some (.linked w) := d.nativeLeaf then
-    if w.mayFault then return some "imported worker can fault"
-    if policy != .noFault && !w.workerSafe then return some "imported worker lacks concurrent-call permission"
-    if policy == .isolated && !w.isolated then return some "imported worker is not isolated"
+    if w.mayFault then return some {reason := "imported worker can fault"}
+    if policy != .noFault && !w.workerSafe then return some {reason := "imported worker lacks concurrent-call permission"}
+    if policy == .isolated && !w.isolated then return some {reason := "imported worker is not isolated"}
   else if d.nativeLeaf.isSome then
-    if policy == .isolated then return some "native provider"
-    if policy == .concurrent && !d.threadSafeForeign then return some "provider lacks threadsafe permission"
-  if policy == .isolated && d.capabilities.used then return some "protocol authority"
+    if policy == .isolated then return some {reason := "native provider"}
+    if policy == .concurrent && !d.threadSafeForeign then return some {reason := "provider lacks threadsafe permission"}
+  if policy == .isolated && d.capabilities.used then return some {reason := "protocol authority"}
   if policy != .noFault && d.slots.any (fun s => nativeType native.contains s.ty) then
-    return some "storage with an implicit native provider"
-  let sites ← q.filterMapReachable fun ins _ => match ins with
+    return some {reason := "storage with an implicit native provider"}
+  let sites ← q.filterMapReachable fun ins pc => match ins with
     | .step (.call _ ts ..) .. =>
-      if policy != .noFault && ts.any (nativeType native.contains) then some "native type argument" else none
+      if policy != .noFault && ts.any (nativeType native.contains) then some (PolicyViolation.mk "native type argument" (some pc)) else none
     | .step (.protocol _) .. | .step .choice .. =>
-      if policy == .isolated then some "protocol or external choice" else none
-    | .fault => if q.excludesExplicitFault then none else some "reachable fault"
-    | _ => if (ins.faultArgs []).isSome then some "faulting operation" else none
+      if policy == .isolated then some (PolicyViolation.mk "protocol or external choice" (some pc)) else none
+    | .fault => if q.excludesExplicitFault then none else some (PolicyViolation.mk "reachable fault" (some pc))
+    | _ => if (ins.faultArgs []).isSome then some (PolicyViolation.mk "faulting operation" (some pc)) else none
   return sites.head?
 
 private structure RestrictionGraph where
@@ -145,22 +149,32 @@ private structure RestrictionGraph where
   openMethods : List String
   edges : List (String × String)
 
+private abbrev Edges := List (String × String)
+
+private def collectBodies (policy : CallPolicy) (native : Std.HashSet String) :
+    List CheckedProc → List String → Edges → Result (List String × Edges)
+  | [], direct, edges => .ok (direct,edges)
+  | q :: rest, direct, edges => do
+    let reason ← q.violation? policy native
+    let calls ← q.callSites
+    let name := q.decl.name
+    collectBodies policy native rest (if reason.isSome then name :: direct else direct)
+      (calls.map (fun c => (name,c.1)) ++ edges)
+
+private def CallPolicy.native (policy : CallPolicy) (p : Checked) :=
+  if policy == .noFault then pure {} else nativeTypes p.records
+
 private def Checked.restrictionGraph (p : Checked) (policy : CallPolicy) : Result RestrictionGraph := do
-  let mut direct := []
+  let native ← policy.native p
   let mut openMethods := []
   let mut edges := []
-  let externalTypes ← if policy == .noFault then pure {} else nativeTypes p.records
-  let methods := Std.HashMap.ofList p.methods
-  for proc in p.procs do
-    let name := proc.decl.name
-    if (← proc.violation? policy externalTypes).isSome then direct := name :: direct
-    if let some bindings := methods[name]? then
-      if !bindings.hasDefault && bindings.targets.isEmpty && bindings.receivers.isEmpty && bindings.families.isEmpty then
-        openMethods := name :: openMethods
-      for target in bindings.targets.map Prod.snd ++ bindings.receivers.map Prod.snd ++ bindings.families.map (·.2.target) do
-        edges := (name, target) :: edges
-    for (callee,_) in ← proc.callSites do edges := (name, callee) :: edges
-  return ⟨externalTypes, direct, openMethods, edges⟩
+  for (name, b) in p.methods do
+    if !b.hasDefault && b.targets.isEmpty && b.receivers.isEmpty && b.families.isEmpty then
+      openMethods := name :: openMethods
+    for target in b.targets.map Prod.snd ++ b.receivers.map Prod.snd ++ b.families.map (·.2.target) do
+      edges := (name,target) :: edges
+  let (direct,allEdges) ← collectBodies policy native p.procs [] edges
+  return ⟨native, direct, openMethods, allEdges⟩
 
 private def RestrictionGraph.resolve (g : RestrictionGraph) (p : Checked)
     (instances : List ProcInstance) : Result CallRestrictions := do
@@ -224,8 +238,8 @@ def Checked.callRestrictions (p : Checked) (instances : List ProcInstance) (poli
 
 /-- On refusal, follow only the selected edges to the first excluded body.
     Successful queries never construct a path or store diagnostic strings. -/
-def CallRestrictions.explain (r : CallRestrictions) (p : Checked) (policy : CallPolicy)
-    (first : ProcInstance) : Result String := do
+def CallRestrictions.witness (r : CallRestrictions) (p : Checked) (policy : CallPolicy)
+    (first : ProcInstance) : Result (Option (Proc × List String × PolicyViolation)) := do
   let mut seen : Std.HashSet ProcInstance := {}
   let mut pending := [(first, ([] : List String))]
   let procs := p.proceduresByName
@@ -238,12 +252,82 @@ def CallRestrictions.explain (r : CallRestrictions) (p : Checked) (policy : Call
     let some q := procs[selected.name]? | continue
     let path := q.decl.sourceName :: parents
     if let some why ← q.violation? policy r.nativeTypes then
-      return s!" ({String.intercalate " → " path.reverse}, {why} at {q.decl.location})"
+      return some (q.decl, path.reverse, why)
     for next in (← q.calleesAt selected.types).reverse do
       if r.callEffect next.name next.types == .excluded then pending := (next,path) :: pending
-  return ""
+  return none
+
+def CallRestrictions.explain (r : CallRestrictions) (p : Checked) (policy : CallPolicy)
+    (first : ProcInstance) : Result String := do
+  let some (d,path,why) ← r.witness p policy first | return ""
+  let location := why.pc.elim d.location fun i => d.body[i]!.location
+  return s!" ({String.intercalate " → " path}, {why.reason} at {location})"
 
 def Checked.faultingProcs (p : Checked) : Result (List String) := do
   return (← p.callRestrictions [] .noFault).names
+
+/-- For the actual checked bodies, admission is preserved by every callee. -/
+def CallRestrictions.Closed (r : CallRestrictions) (policy : CallPolicy)
+    (procedures : List CheckedProc) : Prop :=
+  ∀ q ∈ procedures, q.decl.name ∉ r.blocked →
+    q.violation? policy r.nativeTypes = .ok none ∧
+    ∃ sites, q.callSites = .ok sites ∧ ∀ c ∈ sites, c.1 ∉ r.blocked
+
+private def Allowed (r : CallRestrictions) (direct : List String) (edges : Edges) :=
+  ∀ n, n ∉ r.blocked → n ∉ direct ∧ ∀ m, (n,m) ∈ edges → m ∉ r.blocked
+
+private theorem collect_closed {r : CallRestrictions} {qs : List CheckedProc}
+    (built : collectBodies policy r.nativeTypes qs seeds edges = .ok (direct,graph))
+    (accepted : Allowed r direct graph) : Allowed r seeds edges ∧ r.Closed policy qs := by
+  induction qs generalizing seeds edges with
+  | nil =>
+    cases Except.ok.inj built
+    exact ⟨accepted,by simp [CallRestrictions.Closed]⟩
+  | cons q rest ih =>
+    rw [collectBodies] at built
+    obtain ⟨reason, localCheck, next⟩ := Result.bind_ok built
+    obtain ⟨sites, callCheck, next⟩ := Result.bind_ok next
+    obtain ⟨previous, facts⟩ := ih next
+    constructor
+    · intro n ok
+      obtain ⟨a,b⟩ := previous n ok
+      refine ⟨fun bad => a ?_,fun m edge => b m (List.mem_append.mpr (.inr edge))⟩
+      split <;> simp [bad]
+    · intro d here ok
+      rcases List.mem_cons.mp here with first|later
+      · subst d
+        obtain ⟨a,b⟩ := previous _ ok
+        cases reason with
+        | some why => simp at a
+        | none =>
+          refine ⟨localCheck,sites,callCheck,fun c member => b c.1 ?_⟩
+          exact List.mem_append.mpr (.inl (List.mem_map.mpr ⟨c,member,rfl⟩))
+      · exact facts _ later ok
+
+/-- Applies after dispatch selection. Linked workers are classified by their
+    supplier's promises. This theorem concerns policy and the checked call
+    graph, not termination or native scheduling. -/
+theorem Checked.callPolicy_closed {p : Checked} (resolved : p.methods = [])
+    (issued : p.callRestrictions [] policy = .ok r) : r.Closed policy p.procs := by
+  unfold Checked.callRestrictions at issued
+  obtain ⟨graph,built,issued⟩ := Result.bind_ok issued
+  obtain ⟨known,solved,issued⟩ := Result.bind_ok issued
+  simp [resolved,pure,Except.pure] at issued
+  subst r
+  unfold Checked.restrictionGraph at built
+  obtain ⟨native,_,built⟩ := Result.bind_ok built
+  simp [resolved] at built
+  obtain ⟨⟨direct,edges⟩,gathered,issued⟩ := Result.bind_ok built
+  cases Except.ok.inj issued
+  simp only [RestrictionGraph.resolve,List.nil_append] at solved
+  obtain ⟨excluded,excludes,issued⟩ := Result.bind_ok solved
+  cases Except.ok.inj issued
+  refine (collect_closed gathered ?_).2
+  intro n outside
+  have member : ∀ a, a ∈ Std.HashSet.ofList excluded ↔ a ∈ excluded := by
+    intro a
+    rw [Std.HashSet.mem_iff_contains, Std.HashSet.contains_ofList, List.contains_iff_mem]
+  have allowed := unaffected_calls excludes (mt (member n).mpr outside)
+  exact ⟨allowed.1,fun b e => mt (member b).mp (allowed.2 b e)⟩
 
 end Vive.Core

@@ -44,6 +44,13 @@ def check():
     assert "Vive.Model.Scheduler.executable_safe" in main["proofs"]["scheduler"]["theorems"]
     assert main["proofs"]["referenceFrame"]["firstUnsupported"]["pc"] is not None
 
+    fork = "std/tests/sync/fallback.vive"
+    independent, = query("coverage", fork, "plain")["exports"]
+    mixed, = query("coverage", fork, "dispatch")["exports"]
+    assert independent["proofs"]["isolation"]["status"] == "proved"
+    assert mixed["proofs"]["workerSafety"]["status"] == "proved"
+    assert mixed["proofs"]["isolation"]["firstUnsupported"]["sourceName"] == "read_value"
+
     library = {row["procedure"]: row for row in query("coverage", "std/owned_deque.vive")["exports"]}
     front = library["deque_front"]
     assert front["proofs"]["referenceFrame"]["status"] == "proved"
