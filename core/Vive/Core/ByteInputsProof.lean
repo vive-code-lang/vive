@@ -127,16 +127,20 @@ private theorem ordinary_step {s : Slots} (raw : runOp policy s m op = .ok out)
     | exact footprint_preserves raw (edge_kept out.ok kept)
     | contradiction
 
-private theorem history_slot (consistent : ∀ {name j proc}, contains plan name j = true →
-      p.procs.find? (·.decl.name == name) = some proc → proc.code.all (retains plan j) = true)
+theorem history_slot (keep : CheckedProc → Nat → Prop)
+    (stable : ∀ {proc i} {pc : Nat} {op yes no s m out}, keep proc i → proc.code[pc]? = some (.step op yes no) →
+      runOp policy s m op = .ok out → out.slots[i]? = s[i]?)
+    (passedOn : ∀ {proc i} {pc : Nat} {name types} {args : List Nat} {windows yes no j child}, keep proc i →
+      proc.code[pc]? = some (.step (.call name types args windows) yes no) → (i,j) ∈ args.zipIdx →
+      p.procs.find? (·.decl.name == name) = some child → keep child j)
     (path : History p policy proc start pc s) :
-    ∀ i, proc.code.all (retains plan i) = true → s[i]? = start[i]? := by
+    ∀ i, keep proc i → s[i]? = start[i]? := by
   induction path with
   | entry => intro _ _; rfl
   | jump _ _ prior | windowRefused _ _ _ prior => exact prior
   | @op proc start pc s op yes no m out _ atPc raw prior =>
     intro i all
-    exact (ordinary_step raw (admitted_at all atPc)).trans (prior i all)
+    exact (stable all atPc raw).trans (prior i all)
   | @call proc start pc s name types args windows yes no actual parents callee ret returned ok
       _ atPc prepared found child _ prior ihChild =>
     intro i all
@@ -147,8 +151,7 @@ private theorem history_slot (consistent : ∀ {name j proc}, contains plan name
         obtain ⟨j,here⟩ := List.mem_iff_getElem?.mp passed
         apply call_restore (by simpa [moveArgs_size] using bound) ⟨(i,j),List.mem_zipIdx_iff_getElem?.mpr here,rfl⟩
         rintro ⟨a,j⟩ pair rfl
-        exact restores_formal prepared pair child
-          (ihChild j (consistent (forwarded (admitted_at all atPc) pair) found))
+        exact restores_formal prepared pair child (ihChild j (passedOn all atPc pair found))
       · rw [Array.getElem?_eq_none (Nat.le_of_not_gt bound),Array.getElem?_eq_none]
         simpa [restoreArgs_size,moveArgs_size] using Nat.le_of_not_gt bound
     · exact Range.call_other _ _ _ _ passed
@@ -159,6 +162,9 @@ private theorem history_slot (consistent : ∀ {name j proc}, contains plan name
 theorem preserves_slot (accepted : contains (build p) proc.decl.name i = true)
     (found : p.procs.find? (·.decl.name == proc.decl.name) = some proc)
     (path : History p policy proc start pc slots) : slots[i]? = start[i]? := by
-  exact history_slot (plan := build p) (fun h f => validated p h f) path i (validated p accepted found)
+  exact history_slot (fun f j => f.code.all (retains (build p) j) = true)
+    (fun all site raw => ordinary_step raw (admitted_at all site))
+    (fun all site pair callee => validated p (forwarded (admitted_at all site) pair) callee)
+    path i (validated p accepted found)
 
 end Vive.Core.ByteInputs

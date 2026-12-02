@@ -523,12 +523,14 @@ private def occupied (records : List Record) (slot : Slot) (i : Nat) (root : Opt
     | some j => .loan j
     | none => if slot.live then .input i else .live
   else if slot.ty.isByteView then .bytes
+  else if (slot.ty matches .slice _) && slot.live && slot.origins.isNone then .input i
   else (productSize records slot.ty).elim .live .record
 
 private theorem occupied_present (slot : Slot) (i : Nat) (root : Option Nat) :
     (occupied records slot i root).present = some true := by
   unfold occupied
-  cases root <;> cases slot.live <;> cases slot.ty.isByteView <;> split <;> first | rfl | cases productSize records slot.ty <;> rfl
+  cases root <;> cases productSize records slot.ty <;>
+    simp only [apply_ite Fact.present,Option.elim] <;> simp only [Fact.present,ite_self]
 
 private def observed (records : List Record) (d : Proc) (s : Live) : Facts :=
   Array.ofFn fun i : Fin s.size => match s[i].present with
@@ -552,6 +554,8 @@ structure Returned (d : Proc) (args : Slots) (ok : Bool) (slots : Slots) : Prop 
   vacant : ∀ (j : Nat) (s : Slot), d.locals[j]? = some s → s.canForget = false →
     s.byteSource.isSome = false → slots[d.args.length+j]?.join = none
   preserved : ∀ (i : Nat) (a : Slot) t, d.args[i]? = some a → a.ty = .ref t → a.origins = none →
+    a.live = true → d.liveOnExit ok a = true → slots[i]?.join = args[i]?.join
+  slice : ∀ (i : Nat) (a : Slot) t, d.args[i]? = some a → a.ty = .slice t → a.origins = none →
     a.live = true → d.liveOnExit ok a = true → slots[i]?.join = args[i]?.join
   origin : ∀ (i : Nat) (a : Slot) t name j, d.args[i]? = some a → a.ty = .ref t →
     a.exactRoot? = some name → slotIndex d name = .ok j → d.liveOnExit ok a = true →
@@ -579,6 +583,10 @@ private theorem Matches.returned (done : Matches args (outputs records d ok) slo
   · intro i a t found refType noRoot live retained
     have seen := formal i a found
     simp only [result,occupied,refType,Slot.exactRoot?,noRoot,Option.bind_none,live,retained,if_true] at seen
+    simpa only [CallInventory.value_eq_join] using seen.1
+  · intro i a t found sliceType noRoot live retained
+    have seen := formal i a found
+    simp only [result,occupied,sliceType,Ty.isByteView,noRoot,live,retained] at seen
     simpa only [CallInventory.value_eq_join] using seen.1
   · intro i a t name j found refType named rootIndex retained
     have seen := formal i a found
@@ -718,17 +726,55 @@ theorem history (cert : Certificate source program name)
   obtain ⟨rows,body⟩ := cert.body cert.root resolved
   exact ⟨rows,body.flow,(walk cert path body (body.enter inputs)).realizes⟩
 
+private theorem savedEntry (cert : Certificate source program name)
+    (resolved : program.findProc? name = some proc) (inputs : Inputs program.records proc.decl args)
+    (saved : SavedPath program policy proc (entrySlots proc args) child start stack) :
+    ∃ values rows, Body source program cert.names child rows ∧ Matches values (factsAt program.records child.decl rows 0) start := by
+  induction saved with
+  | root =>
+    obtain ⟨_,body⟩ := cert.body cert.root resolved
+    exact ⟨_,_,body,body.enter inputs⟩
+  | push _ prior site prepared found ih =>
+    obtain ⟨_,_,body,entry⟩ := ih
+    have seen := walk cert prior body entry
+    cases body.lookup entry prior seen site with
+    | op computed => cases computed
+    | call covered resolved fits _ windows _ =>
+      rw [Checked.findProc?_eq,found] at resolved
+      cases resolved
+      obtain ⟨children,rfl,order,_⟩ := prepare_views prepared
+      obtain ⟨_,callee⟩ := cert.body covered (by simpa using found)
+      have actual := (seen.gathered _).views children (fun i hit => (windows i (order ▸ hit)).1)
+      exact ⟨_,_,callee,callee.enter (actual.inputs fits)⟩
+
+/-- The current frame may belong to an ordinary helper. Its physical
+    arguments are derived from the original caller and intervening calls. -/
+theorem current (cert : Certificate source program name)
+    (resolved : program.findProc? name = some proc) (inputs : Inputs program.records proc.decl args)
+    (active : Current program policy proc (entrySlots proc args) frame stack) :
+    ∃ rows, Check.flowStates source frame.proc.decl frame.proc.code program.withoutErr = .ok rows ∧
+      Realizes (rows[frame.pc]?.join.getD #[]) frame.slots := by
+  obtain ⟨_,saved,path⟩ := active
+  obtain ⟨_,_,body,start⟩ := savedEntry cert resolved inputs saved
+  exact ⟨_,body.flow,(walk cert path body start).realizes⟩
+
+theorem atReturn (cert : Certificate source program name)
+    (resolved : program.findProc? name = some proc) (inputs : Inputs program.records proc.decl args)
+    (path : History program policy proc (entrySlots proc args) pc slots) (site : proc.code[pc]? = some (.ret ok)) :
+    Returned proc.decl args ok slots := by
+  obtain ⟨rows,body⟩ := cert.body cert.root resolved
+  have start := body.enter inputs
+  have reached := walk cert path body start
+  exact (reached.weaken (body.lookup start path reached site)).returned
+
 /-- Any ordinary return of the actual fuel-bounded machine obeys the
     declared occupancy and reference origins, on the exit actually taken. -/
 theorem returned (cert : Certificate source program name)
     (resolved : program.findProc? name = some proc) (inputs : Inputs program.records proc.decl args)
     (ran : Machine.exec program policy fuel (Machine.frame proc args) [] mem = .ok (.returned ok slots,final)) :
     Returned proc.decl args ok slots := by
-  obtain ⟨rows,body⟩ := cert.body cert.root resolved
-  obtain ⟨pc,path,site⟩ := history_of_exec ran
-  have start := body.enter inputs
-  have reached := walk cert path body start
-  exact (reached.weaken (body.lookup start path reached site)).returned
+  obtain ⟨_,path,site⟩ := history_of_exec ran
+  exact atReturn cert resolved inputs path site
 
 structure Failure where
   procedure : String

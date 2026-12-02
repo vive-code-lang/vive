@@ -50,10 +50,16 @@ def check():
         assert jobs[name]["referenceFrame"]["status"] == "proved", jobs[name]
         assert jobs[name]["interleaving"]["status"] == "proved", jobs[name]
         assert jobs[name]["dispatchEntry"]["status"] == "proved", jobs[name]
+        assert jobs[name]["scheduledReturn"]["status"] == "proved", jobs[name]
     assert main["proofs"]["interleaving"]["status"] == "unsupported"
     for entry in query("coverage", "bench/concurrency/joined-bytes/fill.vive")["exports"]:
         assert all(entry["proofs"][key]["status"] == "proved"
-                   for key in ("referenceFrame", "interleaving", "dispatchEntry")), entry
+                   for key in ("referenceFrame", "interleaving", "dispatchEntry", "scheduledReturn")), entry
+    nested, = query("coverage", "bench/concurrency/owned-channel/scalar-spawn.vive", "spawn_twice")["exports"]
+    assert nested["proofs"]["scheduledReturn"]["status"] == "proved"
+    assert nested["proofs"]["interleaving"]["firstUnsupported"]["procedure"] == "spawn_second"
+    sliced, = query("coverage", "bench/owned-octets/joined-slice.vive")["exports"]
+    assert sliced["proofs"]["scheduledReturn"]["status"] == "proved"
 
     lock, = query("coverage", "std/tests/sync/lock.vive", "after_error")["exports"]
     assert lock["proofs"]["progress"]["status"] == "proved", lock

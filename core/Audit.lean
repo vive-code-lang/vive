@@ -27,7 +27,8 @@ run_cmd
     ``Vive.Compiler.Correspondence.Selection.certify, ``Vive.Compiler.Correspondence.Move.certify,
     ``Vive.Core.Effects.Progress.certify, ``Vive.Core.Optimizer.Elision.validate,
     ``Vive.Core.Reference.FrameOccupancy.Composition.certify, ``Vive.Core.Reference.DequeRead.certify?,
-    ``Vive.Core.Reference.Interleaving.certify, ``Vive.Core.Reference.Interleaving.Entry.certify]
+    ``Vive.Core.Reference.Interleaving.certify, ``Vive.Core.Reference.Interleaving.Entry.certify,
+    ``Vive.Core.Reference.Interleaving.Schedule.check]
   let (_, state) := (((readers ++ proofs).forM CollectAxioms.collect).run env).run {}
   let allowed := #[`propext, `Classical.choice, `Quot.sound]
   for a in state.axioms do

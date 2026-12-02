@@ -53,7 +53,7 @@ theorem History.toRaw (path : History p policy proc start pc s) :
 
 end Reference
 
-private inductive SavedPath (p : Checked) (policy : RunPolicy) (root : CheckedProc) (initial : Slots) :
+inductive Reference.SavedPath (p : Checked) (policy : RunPolicy) (root : CheckedProc) (initial : Slots) :
     CheckedProc → Slots → List Continuation → Prop where
   | root : SavedPath p policy root initial root initial []
   | push (outer : SavedPath p policy root initial proc start stack)
@@ -63,16 +63,16 @@ private inductive SavedPath (p : Checked) (policy : RunPolicy) (root : CheckedPr
       SavedPath p policy root initial callee (entrySlots callee values)
         (⟨⟨proc,pc,moveArgs s args⟩,args,parents,yes,no⟩ :: stack)
 
-private def Current (p : Checked) (policy : RunPolicy) (root : CheckedProc) (initial : Slots)
+def Reference.Current (p : Checked) (policy : RunPolicy) (root : CheckedProc) (initial : Slots)
     (f : Frame) (stack : List Continuation) :=
   ∃ start, SavedPath p policy root initial f.proc start stack ∧ History p policy f.proc start f.pc f.slots
 
-private def validNext (p : Checked) (policy : RunPolicy) (root : CheckedProc) (initial : Slots) : Next → Prop
+def Reference.validNext (p : Checked) (policy : RunPolicy) (root : CheckedProc) (initial : Slots) : Next → Prop
   | .next f stack _ => Current p policy root initial f stack
   | .stop (.returned ok slots) _ => ∃ pc, History p policy root initial pc slots ∧ root.code[pc]? = some (.ret ok)
   | .stop (.fault _) _ => True
 
-private theorem advance_valid (current : Current p policy root initial f stack)
+theorem Reference.advance_valid (current : Current p policy root initial f stack)
     (stepped : advance p policy f stack mem = .ok next) : validNext p policy root initial next := by
   obtain ⟨start,saved,prior⟩ := current
   cases found : f.proc.code[f.pc]? with
@@ -192,13 +192,13 @@ def Reference.incomingArity (p : Checked) (target : CheckedProc) :=
     | .step (.call name _ args _) .. => name != target.decl.name || args.length == target.decl.args.length
     | _ => true
 
-private theorem SavedPath.inProgram {root : CheckedProc} (saved : SavedPath p policy root initial proc start stack)
+theorem Reference.SavedPath.inProgram {root : CheckedProc} (saved : SavedPath p policy root initial proc start stack)
     (rootMember : root ∈ p.procs) : proc ∈ p.procs := by
   cases saved with
   | root => exact rootMember
   | push _ _ _ _ found => exact List.mem_of_find?_eq_some found
 
-private theorem SavedPath.entrySize {root : CheckedProc} (saved : SavedPath p policy root initial proc start stack)
+private theorem Reference.SavedPath.entrySize {root : CheckedProc} (saved : SavedPath p policy root initial proc start stack)
     (rootMember : root ∈ p.procs) (rootShape : initial.size = root.decl.slots.length)
     (arity : incomingArity p proc = true) : start.size = proc.decl.slots.length := by
   cases saved with

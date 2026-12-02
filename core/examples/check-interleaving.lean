@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
 import Vive.Core.Reference.Interleaving.Entry
+import Vive.Core.Reference.Interleaving.Execute
 
 open Vive.Core Vive.Core.Reference
 
@@ -26,19 +27,21 @@ private def site (p : Checked) (name : String) : Result Unit := do
   | .error e => throw s!"{reprStr e}"
 
 private def run (p : Checked) (name : String) (args : Slots) (memory : Memory)
-    (allowed : Bool) (choose : Nat → Nat) : Result (Bool × Slots × Memory) := do
+    (allowed : Bool) (choose : Option Nat) : Result (Bool × Slots × Memory) := do
   let q ← p.procedure name
   let grants := Vive.Runtime.Service.Grants.ofEntry q.decl.capabilities.entry.model
+  let policy := {admitParallel := allowed : RunPolicy}
+  let some tick := choose | do
+    let result ← Scheduler.execute p q args grants {} policy 64 memory
+    let .returned ok slots := result.stop | throw s!"'{name}' faulted"
+    return (ok,slots,result.memory)
   let (banks,start) := Scheduler.privateBanks {protocols := grants.shared, memory}
     (Vive.System.initial args.size).toArray q.decl.locals.length
-  let mut task := Scheduler.Task.active {frame := Machine.frame q args, held := grants.initial 17, banks}
-  let mut world := start
-  for step in [:64] do
-    if let .returned (.returned ok slots) .. := task then return (ok,slots,world.memory)
-    let (next,updated) ← Scheduler.step p {} {admitParallel := allowed} (choose step) world task
-    task := next
-    world := updated
-  throw s!"'{name}' did not return"
+  let task := Scheduler.Task.active {frame := Machine.frame q args, held := grants.initial 17, banks}
+  let (.returned (.returned ok slots) .., world) ←
+    Interleaving.Schedule.run p {} policy task start (List.replicate 64 tick)
+    | throw s!"'{name}' did not return"
+  return (ok,slots,world.memory)
 
 private def word (x : UInt64) : Option Value := some (.word x)
 
@@ -49,6 +52,7 @@ private def exercise : Result Unit := do
   site p "sum_point"
   let nested ← Vive.Compiler.fromSource delegated
   site nested "outcomes"
+  let forked ← Vive.Compiler.fromSource (include_str "../bench/concurrency/owned-channel/scalar-spawn.vive")
   let data ← Vive.Compiler.fromSource writers
   site data "pair"
   let paint ← Vive.Compiler.fromSource (include_str "../bench/concurrency/joined-bytes/fill.vive")
@@ -59,7 +63,10 @@ private def exercise : Result Unit := do
   let .error gap := Interleaving.Entry.certify source "outcomes"
     | throw "a changed job payload earned the exact transfer certificate"
   unless gap.procedure == "relay" && gap.pc == some 1 do throw "lost the offending worker call site"
-  for schedule in [fun _ => 0, fun _ => 1, id] do
+  for schedule in [some 0,some 1,none] do
+    for (a,b,allowed,want) in [(23,10,true,35),(23,0,true,124),(0,10,true,311),(23,10,false,1033)] do
+      let (true,slots,_) ← run forked "spawn_twice" #[word a,word b,none] {} allowed schedule | throw "nested failure"
+      unless (← readArg slots (.reg 2)) == want do throw "wrong nested continuation"
     for (a,b,allowed,want) in [(0,0,true,39),(0,1,true,19),(1,0,true,290),(1,1,true,23),
                                 (0,0,false,(10 : UInt64)-29)] do
       for program in [p,nested] do

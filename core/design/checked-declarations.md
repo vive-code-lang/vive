@@ -142,6 +142,20 @@ callee and source site when available.
   including empty ranges and bounds refusal. The caller path must be
   straight-line through the first dispatch, with any early refusal
   returning directly. Later dispatches need their own input conditions.
+- `scheduledReturn` follows the [actual Reference scheduler](../Vive/Core/Reference/Interleaving/History.lean)
+  through the caller's continuation and ordinary return. At every active
+  prefix the caller or its current helper meets the flow checker's
+  occupancy facts. Either exit satisfies the caller's slot and reference
+  contract, vacates required locals and restores the incoming byte and
+  word-span descriptors and retained root slices. The [built-in scheduler](../Vive/Core/Reference/Interleaving/Execute.lean)
+  follows one of the schedules covered by the proof. Nested joins such as
+  [`spawn_twice`](../bench/concurrency/owned-channel/scalar-spawn.vive)
+  can earn this certificate independently of the worker-memory proof. It uses the actual
+  order of memory operations and needs no serial execution assumption.
+  Scheduler-specific grants, allocation overrides and total forks are
+  outside the projection. Ordinary return is a premise for the exit
+  guarantee. A nested join earning this certificate still needs separate
+  evidence of its workers' permissions and memory safety.
 - `workerSafety` and `isolation` check the concrete call graph. For a
   permitted entry, `Checked.callPolicy_closed` proves that every callee is
   permitted and that no reached body has a local violation. A refusal names

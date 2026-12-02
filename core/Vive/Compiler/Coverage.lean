@@ -7,6 +7,7 @@ import Vive.Core.KeyLower
 import Vive.Core.Reference.FrameOccupancy.Composition
 import Vive.Core.Reference.DequeRead
 import Vive.Core.Reference.Interleaving.Entry
+import Vive.Core.Reference.Interleaving.Execute
 
 /-! Each theorem is reported only after its certifier accepts this entry. -/
 namespace Vive.Compiler.Coverage
@@ -109,14 +110,18 @@ private def scheduler (graph : Checked) (root : String) : Value :=
        if executable then ["Modeled main accounts for heap allocations on unwind and settles granted protocols on return"] else [])
       ["Standard primitive and interference laws", "Represented entry and valid initial world"]
 
-private def referenceFrame (graph : Checked) (root : String) : Value :=
-  match Reference.FrameOccupancy.Composition.certify (Inspect.declarations graph) graph root with
+private abbrev FrameProof (graph : Checked) (root : String) :=
+  Except Reference.FrameOccupancy.Composition.Failure
+    (Reference.FrameOccupancy.Composition.Certificate (Inspect.declarations graph) graph root)
+
+private def referenceFrame (graph : Checked) (root : String) (frame : FrameProof graph root) : Value :=
+  match frame with
   | .error e => unsupported graph e.procedure e.pc e.reason
   | .ok _ => proved
     ["Vive.Core.Reference.FrameOccupancy.Composition.history", "Vive.Core.Reference.FrameOccupancy.Composition.returned"]
     ["Definite Reference frame occupancy at visited instructions",
      "Either ordinary return meets the declared occupancy and vacates required locals",
-     "Retained root references preserve their input value and exact-root reference results project from the named input value"]
+     "Retained root references and slices preserve their input value and exact-root reference results project from the named input value"]
     ["Declared input arity, occupancy, byte descriptors and product field counts", "Reference history or ordinary machine return"]
 
 private def dequeRead (graph : Checked) (root : String) : Option Value := do
@@ -145,7 +150,7 @@ private def nativeLeaf (q : CheckedProc) : Option Value := do
 
 /-- A worker prefix starts at a dispatch, not at the export's first
     instruction. Include the actual site, even in a specialized helper. -/
-private def interleavings (graph : Checked) (root : String) : List (String × Value) := Id.run do
+private def interleavings (graph : Checked) (root : String) (frame : FrameProof graph root) : List (String × Value) := Id.run do
   let mut sites := #[]
   let mut gap := none
   for q in graph.procs do
@@ -183,7 +188,18 @@ private def interleavings (graph : Checked) (root : String) : List (String × Va
          "Every finite schedule from that dispatch preserves the two worker inventories through the join"]
         ["Well-typed values and declared occupancy at the named entry",
          "Input byte descriptors are backed and exclusive when writable"]
-  return [("interleaving",object (("sites",encode sites) :: fields)),("dispatchEntry",setup)]
+  let result := match frame >>= fun _ => Reference.Interleaving.Schedule.check graph with
+    | .error e => unsupported graph e.procedure e.pc e.reason
+    | .ok _ => proved
+        ["Vive.Core.Reference.Interleaving.Schedule.visited","Vive.Core.Reference.Interleaving.Schedule.returned",
+         "Vive.Core.Reference.Interleaving.Schedule.execute"]
+        ["The caller and its ordinary helpers match their flow-state occupancy at every active scheduler prefix",
+         "On either actual caller return, required locals are vacant and the declared slot occupancy and exact reference origins hold",
+         "Each incoming byte or word span and retained root slice preserves its original descriptor",
+         "This includes unstarted dispatch and arbitrary nested joins without assuming a serial memory order"]
+        ["Declared input arity, occupancy, byte descriptors and product field counts",
+         "An actual finite Reference schedule and, for the exit facts, an ordinary return"]
+  return [("interleaving",object (("sites",encode sites) :: fields)),("dispatchEntry",setup),("scheduledReturn",result)]
 
 private def nativeTrust (graph : Checked) : Result Value := do
   let records := Std.HashMap.ofList (graph.records.map fun r => (r.name,r))
@@ -241,12 +257,13 @@ def report (p : Checked) (name? : Option String) (origin? : Option String := non
       object [("procedure",encode worker.decl.name),("location",encode worker.decl.location),
               ("instance",encode (names.getD worker.decl.name worker.decl.name))]
     let exact := if methods.isNone then dequeRead graph d.name else none
+    let frame := Reference.FrameOccupancy.Composition.certify (Inspect.declarations graph) graph d.name
     let progress? ← if !d.deadlockFree then pure none
       else if concrete then some <$> progress graph d.name
       else pure (some (unsupported graph d.name none "select the concrete worker to check its waits"))
-    let proofs := [("typing",typing graph d.name),("scheduler",schedule),("referenceFrame",referenceFrame graph d.name),
+    let proofs := [("typing",typing graph d.name),("scheduler",schedule),("referenceFrame",referenceFrame graph d.name frame),
       ("workerSafety",← callPolicy graph d.name .concurrent), ("isolation",← callPolicy graph d.name .isolated)] ++
-      exact.toList.map ("dequeRead", ·) ++ interleavings graph d.name ++ correspondence graph named d.name ++
+      exact.toList.map ("dequeRead", ·) ++ interleavings graph d.name frame ++ correspondence graph named d.name ++
       progress?.toList.map ("progress", ·) ++ (destinationWorker graph (← graph.procedure d.name)).toList.map ("destinationWorker", ·)
     return object [("procedure",encode d.name),("sourceName",encode d.sourceName),("location",encode d.location),
       ("graph",encode (if concrete then "concrete" else "declaration")),("bodies",encode bodies),

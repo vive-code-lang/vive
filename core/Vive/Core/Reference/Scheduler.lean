@@ -112,14 +112,16 @@ private def runProtocol (cfg : Vive.Runtime.Service.RunOptions) (a : Activation)
     let frame := {a.frame with slots, pc := if ok then yes else no}
     return (.active {a with frame, held := (([],next.1.2),next.2)}, {world with protocols := shared})
 
+@[simp] def allocation? (d : Proc) : Instr → Option (Nat × Nat × Bool)
+  | .step (.alloc i _) _ no | .step (.fromWords i _) _ no => some (i,no,true)
+  | .step (.reserve i _) _ no => if d.slots[i]!.ty == Core.Ty.owner then some (i,no,false) else none
+  | _ => none
+
 @[noinline] def advanceFrame (graph : Core.Checked) (cfg : Vive.Runtime.Service.RunOptions) (policy : Core.RunPolicy) (a : Activation) (world : World) :
     Frontend.Result (Task × World) := do
   let f := a.frame
   let ins := f.proc.code[f.pc]!
-  let allocation : Option (Nat × Nat × Bool) := match ins with
-    | .step (.alloc i _) _ no | .step (.fromWords i _) _ no => some (i,no,true)
-    | .step (.reserve i _) _ no => if f.proc.decl.slots[i]!.ty == Core.Ty.owner then some (i,no,false) else none
-    | _ => none
+  let allocation := allocation? f.proc.decl ins
   if let some (i,no,issue) := allocation then
     let b := a.banks[i]!
     if !cfg.allocation || cfg.deny == some (b.bank,b.next) || (issue && b.next ≥ 2^64-1) then
