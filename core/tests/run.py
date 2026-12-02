@@ -42,8 +42,8 @@ SUITES = {
         'source_forms/check.py', 'source_forms/frame_places.py', 'source_forms/logical_calls.py',
         'source_forms/hex.py', 'source_forms/propagate.py', 'source_forms/word_or.py',
     ]),
-    'core-host-integration': (['nativeC', '+unit.HostTransport'], [
-        'host_views.py', 'host_storage/check.py',
+    'core-host-integration': (['nativeC', '+unit.HostTransport', 'Vive.Core.Reference.Provider', 'Vive.Editor.Project'], [
+        'foreign_callback/Ownership.lean', 'host_views.py', 'host_storage/check.py',
         'host_text/check.py', 'scan_views.py', 'initialization/check.py',
     ]),
     'core-linked-calls': (['vive', 'nativeC', 'declarations', 'Vive.Core.Destination.Steps'], [

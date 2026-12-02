@@ -53,3 +53,42 @@ The Reference interpreter does not execute C providers.
 Build `vive`, `nativeC` and `packageCore`, then run
 `python3 core/tests/integration/foreign_callback/check.py` from the root.
 The test links the same client against direct C exports and a static package.
+
+## Ownership at the provider boundary
+
+Run `lake env lean --run tests/integration/foreign_callback/Ownership.lean`
+from `core/` after building the library. This reads the actual checked
+callback examples and the linked KV service. Its scripted provider supplies
+each OS and lock response. The Reference machine runs the Vive instructions.
+
+[Provider.Step](../../../Vive/Core/Reference/Provider/Call.lean) extends
+Reference at a prepared native call. With no provider it agrees with the
+ordinary interpreter in both directions. A failed window preflight leaves
+the caller, memory and provider state unchanged. If the provider itself
+refuses, it can already have written permitted bytes. The original parent
+view returns on both edges.
+
+[Provider.certify](../../../Vive/Core/Reference/Provider/Boundary.lean)
+checks each concrete C declaration and any synchronous callback body.
+The [ownership proof](../../../Vive/Core/Reference/Provider/Environment.lean)
+uses the host's typed staged outputs and the declaration's actual
+`Foreign.exitWrites`. It composes over nested calls and any number of ordinary
+callback returns. It accounts for edits to an owned receiver, exact retention
+of a referenced receiver, and [whole-buffer transfer](../../../Vive/Core/Reference/Provider/Transport.lean).
+The [worker rule](../../../Vive/Core/Reference/Provider/Worker.lean) also bounds
+byte edits to the entry permissions of a worker with fresh scalar outputs.
+A declared [effect](../../../Vive/Core/Reference/Provider/Observation.lean)
+names the handle and mode from the prepared arguments, or the fresh handle
+from a successful creation.
+
+The [control-flow proof](../../../Vive/Core/Reference/Provider/Requires.lean)
+checks a different property. Starting at `journal.execute`, the call to
+`acknowledge` requires an earlier successful `vv_os_sync`. This holds even
+if the invocation later faults or never returns. The test redirects commit
+refusal to acknowledgement and checks that this graph no longer qualifies.
+It also replays a real server exchange with short writes and both sync outcomes.
+
+These proofs depend on the declared ownership, byte access and callback
+obligations of each host. They do not verify C, the OS, external resource
+uniqueness, durability, or callback fault propagation. The native test
+above exercises the fault path separately.
