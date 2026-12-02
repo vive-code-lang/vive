@@ -18,6 +18,8 @@ private partial def variables (t : Ty) (wrapped := false) : List (String × Bool
   | .named _ args => args.flatMap (fun a => variables a true)
   | _ => []
 
+def isGround (t : Ty) : Bool := (variables t).isEmpty
+
 /-- An argument contributes a growing edge only when it wraps a caller variable. -/
 def add (edges : List Edge) (caller callee : String) (params : List String) (args : List Ty) : List Edge := Id.run do
   let mut result := edges

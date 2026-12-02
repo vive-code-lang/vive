@@ -57,7 +57,10 @@ state **before** that instruction.
   the operation. `unwindOnFault` excludes actuals transferred to the callee.
 - `call` maps formals to actuals, exit occupancy and origins. A failed
   window preflight keeps the input frame. `mayFault`, `workerSafe` and
-  `isolated` include callees. Null means the effect depends on dispatch.
+  `isolated` include callees. Null means the effect depends on a type or
+  implementation still to be selected. `byteBankWrites` lists zero-based
+  formals requiring separate saved-word stacks. For an open declaration the
+  list includes potential writes by implementations the caller could select.
 
 Each `--try` replaces the whole authored line in memory, preserves indentation,
 and checks the captured program independently. `trials` lists admitted calls

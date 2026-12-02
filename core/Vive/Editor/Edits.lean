@@ -215,9 +215,7 @@ private def index (input : Program) : Except String Json := do
       sites := sites.insert (d.header.file.getD "",d.header.number,name) d
   let procs := graph.proceduresByName.map fun _ (q : Core.CheckedProc) => q.decl
   let view : Core.Declarations.RequirementView := ⟨graph.methods,input.requirements,procs,graph.records,none⟩
-  let faults := (← graph.callRestrictions [] .noFault).blocked
-  let unsafeWorkers := (← graph.callRestrictions [] .concurrent).blocked
-  let shared := (← graph.callRestrictions [] .isolated).blocked
+  let effects ← Compiler.Inspect.Effects.ofChecked graph
   let mut rows := #[]
   for q in graph.procs do
     let p := q.decl
@@ -237,8 +235,9 @@ private def index (input : Program) : Except String Json := do
     let api := Core.Declarations.procedure p.sourceName p view false
     let mut facts := [
       ("public",toJson (!p.isPrivate)),("withoutRefusal",toJson (p.withoutRefusal q.code)),
-      ("mayFault",toJson (faults.contains p.name)),("workerSafe",toJson (!unsafeWorkers.contains p.name)),
-      ("isolated",toJson (!shared.contains p.name)),("readOnly",toJson (Compiler.Package.scalarPermissions graph q))]
+      ("byteBankWrites",toJson (effects.byteBankWrites.getD p.name [])),
+      ("readOnly",toJson (Compiler.Package.scalarPermissions graph q))] ++
+      (effects.permissions q (p.params.map Core.Ty.var)).map fun (n,v) => (n,toJson v)
     if p.capabilities.used then facts := ("grants",toJson p.capabilities) :: facts
     if let some f := d.bind (·.procedure) then
       if let some logical := f.frame.logical then facts := ("logical",toJson logical) :: facts

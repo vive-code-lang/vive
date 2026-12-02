@@ -34,19 +34,31 @@ structure Effects where
   faults : CallRestrictions
   workers : CallRestrictions
   isolation : CallRestrictions
+  byteBankWrites : Std.HashMap String (List Nat)
 
 def Effects.ofChecked (p : Checked) : Result Effects := do
   let instances ← p.methodInstances
   return ⟨← p.callRestrictions instances .noFault, ← p.callRestrictions instances .concurrent,
-          ← p.callRestrictions instances .isolated⟩
+          ← p.callRestrictions instances .isolated, ← BankEffects.byteBankWrites p p.proceduresByName (fun _ => true)⟩
+
+/-- The entry editor and site trials report the same permissions. An open
+    type can acquire a thread-affine provider when instantiated. -/
+def Effects.permissions (e : Effects) (q : CheckedProc) (types : List Ty) :
+    List (String × Option Bool) :=
+  let permission := fun (r : CallRestrictions) =>
+    if r.external types then some false else match r.callEffect q.decl.name types with
+    | .safe => if types.all TypeGrowth.isGround then some true else none
+    | .excluded => some false
+    | .conditional => none
+  let fault := match e.faults.callEffect q.decl.name types with
+    | .safe => some false | .excluded => some true | .conditional => none
+  [("mayFault", fault), ("workerSafe", permission e.workers), ("isolated", permission e.isolation)]
 
 private def Effects.report (e : Effects) (q : CheckedProc) (types : List Ty) : Value :=
-  let effect := fun (r : CallRestrictions) (safe : Bool) =>
-    match r.callEffect q.decl.name types with
-    | .safe => encode safe | .excluded => encode (!safe) | .conditional => .null
   let c := q.decl.capabilities
-  object [("mayFault", effect e.faults false), ("workerSafe", effect e.workers true),
-    ("isolated", effect e.isolation true), ("withoutRefusal", encode (q.decl.withoutRefusal q.code)),
+  object <| ((e.permissions q types).map fun (n,v) => (n,encode v)) ++
+    [("byteBankWrites",encode (e.byteBankWrites.getD q.decl.name [])),
+    ("withoutRefusal", encode (q.decl.withoutRefusal q.code)),
     ("grants", object [("entry", encode (grants c.entry)), ("ok", encode (grants c.yes)),
                        ("err", encode (grants c.no))])]
 
