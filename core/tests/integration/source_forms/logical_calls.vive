@@ -36,7 +36,7 @@ fn recover_owned(val x:word) -> result:word
   let field:ref<word>
   field = first_field(view)?
   ref.word(a, field)
-  drop field, view, pair
+  drop(field, view, pair)
   return (a <<% 4) | marker
 
 fn exchange(take left right:word) -> right left

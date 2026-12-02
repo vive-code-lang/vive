@@ -18,8 +18,17 @@ private def continuation : Compile (List String) := do
     return "->" :: labels.toList
   return []
 
+/-- Both cleanup spellings take places in order. A declared procedure named
+    clear or drop has already resolved to a call before this expansion. -/
+private def cleanupPlaces (site : Site) (op : String) (places : List String) : Compile Unit := do
+  expect ";"
+  for place in places do emit site [op,place]
+
 private def operation : Compile Unit := do
   let (site,words) ← operationHead
+  if let op :: places := words then
+    if ["drop","clear"].contains op && places.length > 1 && (← get).logical.isSome then
+      return ← cleanupPlaces site op places
   if ← accept "either" then
     expect ";"
     let next ← freshLabel
@@ -445,11 +454,11 @@ mutual
       emit n.toSite [n.text ++ ":"]
     else if logical.isSome && ["drop","clear"].contains t.text && next != "(" && next != "=" then
       discard take
+      let mut places := #[]
       repeat
-        let n ← name
-        emit n.toSite [t.text,← resolve n.text]
+        places := places.push (← resolve (← name).text)
         if !(← accept ",") then break
-      expect ";"
+      cleanupPlaces t.toSite t.text places.toList
     else if logical.isSome && ["read","write"].contains t.text &&
         Identifier.valid next && (← peekAt 2).text == "[" then fieldSequence
     else if logical.isSome && next == "," then tupleAssign
