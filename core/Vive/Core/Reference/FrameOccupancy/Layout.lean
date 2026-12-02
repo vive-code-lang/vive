@@ -1,0 +1,70 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy
+import Vive.Core.Reference.FrameOccupancy.Weights
+
+namespace Vive.Core.Reference.FrameOccupancy.Composition
+
+/-- One layer of a Reference value. Child types remain nominal, so recursive
+    declarations need no finite depth cutoff. -/
+inductive Layout where
+  | value | scalar | owner | bytes | span
+  | reference (elem : Ty)
+  | slice (elem : Ty)
+  | product (fields : List Ty)
+  | choice (tags : List (List Ty))
+  | buffer (elem : Ty)
+  | indexed (elem : Ty)
+  | cell (elem : Ty)
+  | cursor (elem : Ty)
+  deriving DecidableEq, Repr
+
+def layout (records : List Record) : Ty → Layout
+  | .word | .octet | .integer _ | .boolean | .fp _ => .scalar
+  | .owner => .owner
+  | .span => .span
+  | .ref t => .reference t
+  | .slice t => .slice t
+  | .bytes | .mutbytes | .view .. => .bytes
+  | .array n elem => .product (List.replicate n elem)
+  | .buf t => .buffer t
+  | .slots t => .indexed t
+  | .cell t => .cell t
+  | .compact t => .cursor t
+  | .named name args =>
+    match records.find? (·.name == name) with
+    | none => .value
+    | some r =>
+      if r.isHostOwned || r.isHostView then .value
+      else if r.cases.isEmpty then .product ((r.fieldsAt args).map (·.ty))
+      else .choice ((List.range r.cases.length).map fun t => (r.caseFields args t).map (·.1.ty))
+  | _ => .value
+
+/-- The transfer of an aggregate must keep every nested descriptor and
+    product shape, including occupied cells of sparse storage. A vacant
+    collection can hold any valid element type. -/
+inductive Shaped (records : List Record) : Layout → Value → Prop where
+  | value : Shaped records .value v
+  | word : Shaped records .scalar (.word w)
+  | octet : Shaped records .scalar (.octet w)
+  | fp : Shaped records .scalar (.fp p bits)
+  | owner : Shaped records .owner (.owner i cells)
+  | span : Shaped records .span (.span cells)
+  | reference (item : Shaped records (layout records t) v) : Shaped records (.reference t) (.reference v)
+  | slice (items : ∀ v ∈ xs, Shaped records (layout records t) v) : Shaped records (.slice t) (.slice xs lo hi)
+  | bytes : Shaped records .bytes (.byteView v)
+  | product (size : ts.length = vs.length)
+      (fields : ∀ t v, (t,v) ∈ ts.zip vs → Shaped records (layout records t) v) :
+      Shaped records (.product ts) (.record vs)
+  | choice (active : tags[tag.toNat]? = some ts) (fields : Shaped records (.product ts) (.record vs)) :
+      Shaped records (.choice tags) (.record (.word tag :: vs))
+  | buffer (items : ∀ v ∈ xs, Shaped records (layout records t) v) :
+      Shaped records (.buffer t) (.buffer cap xs)
+  | indexed (items : ∀ v, some v ∈ xs → Shaped records (layout records t) v)
+      (count : occupiedCells xs = n) :
+      Shaped records (.indexed t) (.indexed n xs)
+  | cell (item : Shaped records (layout records t) v) :
+      Shaped records (.cell t) (.buffer 1 #[v])
+  | cursor (items : ∀ v ∈ c.contents, Shaped records (layout records t) v) :
+      Shaped records (.cursor t) (.compact cap c)
+
+end Vive.Core.Reference.FrameOccupancy.Composition

@@ -1,0 +1,173 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.FrameOccupancy.Sparse
+import Vive.Core.Reference.FrameOccupancy.Octets
+import Vive.Core.Reference.FrameOccupancy.Scalar
+
+/-! Reference values and physical slot facts across ordinary calls. -/
+namespace Vive.Core.Reference.FrameOccupancy.Composition
+open Check
+
+def simple (a : Facts) : Op → Option Edges
+  | .divmod q r _ d => some ⟨(a.set! q (.data .scalar)).set! r (.data .scalar),
+      match d with | .lit n => if n == 0 then some a else none | _ => some a⟩
+  | .releaseEmpty src => some ⟨a.set! src .vacant,some a⟩
+  | .openWindow w => some ⟨a.set! w.dst .bytes,some a⟩
+  | .alloc dst _ | .store dst .. => some ⟨a.set! dst (.data .owner),some a⟩
+  | .move src dst => some { yes := (a.set! src .vacant).set! dst a[src]! }
+  | .drop i | .clear i => some { yes := a.set! i .vacant }
+  | .cmp .. | .boolEq .. | .shas .. | .joinStart | .byteStore .. => some ⟨a,some a⟩
+  | .load dst .. | .byteLoad dst .. => some ⟨a.set! dst (.data .scalar),some a⟩
+  | .equalViews dst .. | .sfind dst .. | .smask dst .. | .countZeros _ dst _ | .set dst _ | .bin _ dst .. | .select _ dst .. | .len dst _ | .capacity dst _ | .slen dst _ | .scap dst _ =>
+    some { yes := a.set! dst (.data .scalar) }
+  | .lendOctets dst _ => some {yes := a.set! dst .bytes}
+  | .endLoans xs => some { yes := clear a xs }
+  | _ => none
+
+theorem simple_sound (seen : Matches records args a s)
+    (ran : runOp policy s mem op = .ok out) (known : simple a op = some edges) :
+    edges.observed records args out := by
+  cases op <;> try cases known
+  case load | byteLoad =>
+    obtain ⟨_,_,next⟩ := Result.bind_ok ran
+    obtain ⟨_,_,done⟩ := Result.bind_ok next
+    dsimp only at done
+    split at done <;> cases done <;> first | exact ⟨_,rfl,seen⟩ | exact seen.put _ (Fact.stored .word)
+  case byteStore =>
+    obtain ⟨_,_,next⟩ := Result.bind_ok ran
+    obtain ⟨_,_,next⟩ := Result.bind_ok next
+    obtain ⟨_,_,done⟩ := Result.bind_ok next
+    dsimp only at done
+    split at done
+    · cases done; exact ⟨_,rfl,seen⟩
+    · obtain ⟨_,_,last⟩ := Result.bind_ok done
+      obtain ⟨_,_,finish⟩ := Result.bind_ok last
+      cases finish; exact seen
+  case smask | sfind =>
+    obtain ⟨⟨_,_⟩,_,more⟩ := Result.bind_ok ran
+    obtain ⟨_,_,done⟩ := Result.bind_ok more
+    first
+    | cases done; exact seen.put _ (Fact.stored .word)
+    | obtain ⟨_,_,finish⟩ := Result.bind_ok done; cases finish; exact seen.put _ (Fact.stored .word)
+  case select fn dst =>
+    obtain ⟨_,_,step⟩ := Result.bind_ok ran
+    obtain ⟨_,_,read⟩ := Result.bind_ok step
+    obtain ⟨_,_,done⟩ := Result.bind_ok read
+    cases done
+    exact seen.put _ (Fact.stored .word)
+  case openWindow w =>
+    obtain ⟨dst,_,_,_,_⟩ := w
+    obtain ⟨_,_,next⟩ := Result.bind_ok ran
+    obtain ⟨_,_,more⟩ := Result.bind_ok next
+    obtain ⟨_,_,done⟩ := Result.bind_ok more
+    split at done <;> cases done
+    · exact seen.put dst ⟨_,rfl⟩
+    · exact ⟨_,rfl,seen⟩
+  case releaseEmpty src =>
+    obtain ⟨v,_,next⟩ := Result.bind_ok ran
+    cases v <;> try contradiction
+    all_goals
+      obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok next
+      dsimp only at done
+      split at done <;> cases done
+      · exact ⟨_,rfl,seen⟩
+      · exact seen.put src rfl
+  case divmod q r _ den =>
+    obtain ⟨n,_,next⟩ := Result.bind_ok ran
+    obtain ⟨d,read,done⟩ := Result.bind_ok next
+    dsimp only at done
+    split at done
+    · rename_i zero
+      cases done
+      refine ⟨a,?_,seen⟩
+      cases den
+      · cases read; simp [zero]
+      · rfl
+    · cases done
+      exact (seen.put q (f := (.data .scalar)) (v := some (.word (n/d))) (Fact.stored .word)).put r (Fact.stored .word)
+  case store dst _ _ =>
+    obtain ⟨v,_,body⟩ := Result.bind_ok ran
+    cases v <;> try cases body
+    obtain ⟨_,_,read⟩ := Result.bind_ok body
+    obtain ⟨_,_,done⟩ := Result.bind_ok read
+    dsimp only at done
+    split at done <;> cases done
+    · exact ⟨_,rfl,seen⟩
+    · exact seen.put dst (Fact.stored .owner)
+  case alloc dst n =>
+    obtain ⟨_,_,(⟨ok,slots⟩|⟨ok,id,slots⟩)⟩ := alloc_frame ran <;> simp only [Edges.observed,ok,slots]
+    · exact ⟨_,rfl,seen⟩
+    · exact seen.put dst (Fact.stored .owner)
+  case joinStart =>
+    cases ran
+    unfold Edges.observed
+    split
+    · exact seen
+    · exact ⟨_,rfl,seen⟩
+  case cmp | boolEq | shas =>
+    obtain ⟨x,_,next⟩ := Result.bind_ok ran
+    try obtain ⟨_,_⟩ := x
+    obtain ⟨_,_,done⟩ := Result.bind_ok next
+    cases done
+    unfold Edges.observed
+    split
+    · exact seen
+    · exact ⟨_,rfl,seen⟩
+  case clear i => cases ran; exact seen.put i rfl
+  case lendOctets dst _ =>
+    obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok ran
+    cases done
+    exact seen.put dst ⟨_,rfl⟩
+  case endLoans xs => cases ran; exact seen.clear xs
+  case move src dst =>
+    obtain ⟨v,read,done⟩ := Result.bind_ok ran
+    cases done
+    exact (seen.put src (f := .vacant) rfl).put dst ((source_slot read) ▸ seen.slot src)
+  case drop i =>
+    obtain ⟨_,_,done⟩ := Result.bind_ok ran
+    cases done
+    exact seen.put i rfl
+  case bin fn dst x y =>
+    obtain ⟨_,_,next⟩ := Result.bind_ok ran
+    obtain ⟨_,_,done⟩ := Result.bind_ok next
+    cases done
+    exact seen.put dst (Fact.stored .word)
+  all_goals
+    obtain ⟨v,_,done⟩ := Result.bind_ok ran
+    first | cases done; exact seen.put _ (Fact.stored .word) | obtain ⟨_,_⟩ := v; cases done; exact seen.put _ (Fact.stored .word)
+
+
+def primitive (rs : List Record) (d : Proc) (a : Facts) (op : Op) : Option Edges :=
+  let typed := fun i => layout rs (Check.slotAt d i).ty
+  simple a op <|> projection rs a typed op <|> aggregate rs a typed op <|> storage rs a typed op <|> sparse rs a op <|> octets a op
+
+private theorem chose {x y : Option Edges} (found : (x <|> y) = some item) :
+    x = some item ∨ y = some item := by
+  cases x <;> simp_all
+
+theorem unpack_size (seen : Matches records args a s)
+    (known : primitive records d a (.unpack src ids) = some edges)
+    (held : liveAt s src = .ok (.record vs)) : ids.length = vs.length := by
+  simp only [primitive,simple,projection,aggregate,storage,sparse,octets] at known
+  split at known <;> try contradiction
+  rename_i ts ty
+  split at known <;> try contradiction
+  have product := seen.value (shape := .product ts) (.inr (by rw [ty]; rfl)) held
+  cases product
+  omega
+
+theorem primitive_sound (seen : Matches records args a s)
+    (ran : runOp policy s mem op = .ok out) (known : primitive records d a op = some edges) :
+    edges.observed records args out := by
+  rcases chose known with h | h
+  · exact simple_sound seen ran h
+  rcases chose h with h | h
+  · exact projection_sound seen ran h
+  rcases chose h with h | h
+  · exact aggregate_sound seen ran h
+  rcases chose h with h | h
+  · exact storage_sound seen ran h
+  rcases chose h with h | h
+  · exact sparse_sound seen ran h
+  · exact octets_sound seen ran h
+
+end Vive.Core.Reference.FrameOccupancy.Composition
