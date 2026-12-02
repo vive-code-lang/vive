@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.KeyLower
 import Vive.Core.Reference.Provider
+import Vive.Core.Reference.Provider.Shared
 import Vive.Editor.Project
 import Vive.Compiler.Load
 import Vive.Compiler.Inspect
@@ -60,8 +61,12 @@ private def checkProviders (p : Checked) : IO Unit := do
   let providers := p.procs.filter (·.decl.nativeLeaf.isSome)
   for q in providers do
     discard <| IO.ofExcept <| Provider.certify (Compiler.Inspect.declarations p) p q
-  IO.println s!"The linked KV service has {providers.length} direct provider declarations."
-  for name in ["commit","os_sync_written","os_read_at","journal.execute","exchange","worker","service.main"] do
+  unless Shared.covered p do throw <| IO.userError "an unaccounted provider can move an owned value"
+  let root ← bySource p "service.main"
+  if let .error e := Interleaving.Hosted.certify (Compiler.Inspect.declarations p) p root.decl.name then
+    throw <| IO.userError s!"scheduler: {repr e}"
+  IO.println s!"KV service.main qualifies for hosted scheduling with {providers.length} accounted providers."
+  for name in ["commit","os_sync_written","os_read_at","journal.execute","exchange","worker"] do
     let q ← bySource p name
     checkFrame p q
     IO.println s!"Frame covered for {name}."
@@ -70,21 +75,22 @@ private structure ServiceHost where
   request : List UInt8 := [0x56,0x4b,1,2,1,0,1,0,97,98]
   response : List UInt8 := []
   journal : List UInt8 := []
-  store : Option Value := none
-  stopped : Bool := false
+  waited : Bool := false
+  peers : Nat := 0
+  cancels : Nat := 0
   refuseSync : Bool := false
   events : List (String × UInt64) := []
 
 /-- Deliver a one-byte key and value. Short writes force multiple
     calls to the real write loop. No file, socket or thread is opened. -/
-private def os : Driver ServiceHost := fun d args mem host => do
+private def os : Interleaving.Hosted.Driver ServiceHost := fun d args mem host => do
   let mut staged := Array.replicate d.args.length (some (Value.word 5))
   let mut host := host
   let mut mem := mem
   let mut ok := true
   match d.foreignSymbol with
-  | some "vv_atomic_load" => staged := staged.set! 1 (some (.word (if host.stopped then 1 else 0)))
-  | some "vv_atomic_store" => host := {host with stopped := true}
+  | some "vv_atomic_load" => staged := staged.set! 1 (some (.word (if host.cancels > 0 then 1 else 0)))
+  | some "vv_atomic_store" => host := {host with cancels := host.cancels+1}
   | some "vv_os_monotonic" => staged := staged.set! 0 (some (.word 0))
   | some "vv_os_wait" => staged := staged.set! 3 (some (.word 1))
   | some "vv_os_read" =>
@@ -94,13 +100,15 @@ private def os : Driver ServiceHost := fun d args mem host => do
       mem := RepeatedStores.writeField v mem index byte.toUInt64 .u8
     host := {host with request := host.request.drop bytes.length}
     staged := staged.set! 2 (some (.word bytes.length.toUInt64))
+  | some "vv_shared_new" => staged := staged.set! 1 (some (.word 19))
   | some "vv_shared_lock" =>
-    let some value := host.store | throw "store already transferred"
-    staged := staged.set! 2 (some value)
-    host := {host with store := none}
-  | some "vv_shared_unlock" =>
-    unless host.store.isNone do throw "store returned twice"
-    host := {host with store := args[1]!}
+    if !host.waited then return (none,{host with waited := true})
+  | some "vv_os_dup" =>
+    staged := staged.set! 1 (some (.word (29 + host.peers.toUInt64)))
+    host := {host with peers := host.peers+1}
+  | some "vv_shared_unlock" | some "vv_shared_close" | some "vv_shared_release"
+  | some "vv_shared_acquire" | some "vv_os_close" | some "vv_atomic_clone" | some "vv_atomic_release" =>
+    pure ()
   | some "vv_os_write" =>
     let fd ← readArg args (.reg 0)
     let v ← readByteView args 2
@@ -115,30 +123,68 @@ private def os : Driver ServiceHost := fun d args mem host => do
   if let some obs := d.providerEffect.bind fun c => observe d [] c args out then
     if let some (.word fd) := obs.resource then
       host := {host with events := (obs.label,fd) :: host.events}
-  return (out,host)
+  return (some out,host)
+
+private abbrev World := ServiceHost × Shared.Bank
+
+private def launch (p : Checked) (name : String) (args : Slots) (mem : Memory)
+    (host : World) (policy : RunPolicy := {})
+    (admit : Nat → Scheduler.Activation → Bool := fun _ _ => true) : IO (Bool × Slots × Memory × World) := do
+  let q ← bySource p name
+  let grants := Runtime.Service.Grants.ofEntry q.decl.capabilities.entry.model
+  let (banks,start) := Scheduler.privateBanks {protocols := grants.shared,memory := mem}
+    (System.initial args.size).toArray q.decl.locals.length
+  let (task,world,host) ← IO.ofExcept <| Interleaving.Hosted.run (Shared.withBank os) p {} policy
+    (Interleaving.Execution.start q args banks) (start,host) (List.range 2048) admit
+  let .returned (.returned ok slots) .. := task | throw <| IO.userError s!"{name} did not return"
+  return (ok,slots,world.memory,host)
 
 private def exchange (p : Checked) : IO Unit := do
-  let init ← bySource p "index.init"
-  let q ← bySource p "exchange"
-  let m : Memory := {regions := #[⟨Array.replicate 22 0⟩, ⟨Array.replicate 12 0⟩]}
-  let run ← IO.ofExcept (os.run p {} 1000 (Machine.frame init #[none]) [] m {})
-  let (.returned true initial, mem, _) := run.val | throw <| IO.userError "index init failed"
-  let index ← IO.ofExcept <| liveAt initial 0
+  let initial : World := ({},fun _ => .closed)
+  let m : Memory := {regions := #[⟨Array.replicate 40 77⟩]}
+  let (true,ix,mem,host) ← launch p "index.init" #[none] m initial | throw <| IO.userError "index init failed"
+  let index ← IO.ofExcept <| liveAt ix 0
   let store := Value.record [.record [.word 11,.word 0],index,.word 0]
-  let args : Slots := #[some (.record [.word 17,.word 1]),some (.record [.word 19]),
-    some (.record [.record [.word 23]]),some (.byteView ⟨0,0,22⟩),some (.byteView ⟨1,0,12⟩),none]
+  let (true,shared,mem,host) ← launch p "shared_new" #[some store,none,none] mem host
+    | throw <| IO.userError "could not entrust the store to its lock"
+  let handles : Slots := #[some (.record [.word 17,.word 1]),shared[2]!,some (.record [.record [.word 23]])]
+  let lock ← bySource p "shared_lock_raw"
+  let acquire : Slots := #[some (.word 19),some (.word 1),none]
+  let (some _,holding) ← IO.ofExcept <| Shared.withBank os lock.decl acquire mem ({host.1 with waited := true},host.2)
+    | throw <| IO.userError "missing ledger transfer"
+  if (Shared.withBank os lock.decl acquire mem holding).isOk then
+    throw <| IO.userError "issued a second copy of a cell to a sibling"
+  -- Three workers have two launch sites. Allow both, only the outer
+  -- launch, or neither. Refuse packet allocation in started workers.
+  let outer := fun (_ : Nat) (a : Scheduler.Activation) =>
+    (readArg a.frame.slots (.reg 3)).toOption == some 3
+  for (admit,peers,cancels) in [(fun _ _ => true,2,5),(outer,2,3),(fun _ _ => false,1,1)] do
+    let (false,slots,_,(state,_)) ← launch p "workers" (handles ++ #[some (.word 3)]) mem host
+      {maxElements := 0} admit | throw <| IO.userError "worker setup should have refused"
+    let some (.record [.word 19]) := slots[1]! | throw <| IO.userError "lost shared handle"
+    unless state.peers == peers && state.cancels == cancels do
+      throw <| IO.userError s!"worker launch returned {state.peers} peers and {state.cancels} cancellations"
+  -- The two mutable views share a region. Sentinels outside both must survive.
+  let args := handles ++ #[some (.byteView ⟨0,2,22⟩),some (.byteView ⟨0,26,12⟩),none]
   for refused in [false,true] do
-    let host := {store := some (.buffer 1 #[store]), refuseSync := refused : ServiceHost}
-    let run ← IO.ofExcept (os.run p {} 20000 (Machine.frame q args) [] mem host)
-    let (.returned true _, _, state) := run.val | throw <| IO.userError "exchange failed"
-    let some (.buffer 1 items) := state.store | throw <| IO.userError "store still held"
-    let [.record [_,_,.word failed]] := items.toList | throw <| IO.userError "lost store"
+    let start := ({host.1 with refuseSync := refused},host.2)
+    let (true,slots,mem,state,bank) ← launch p "exchange" args mem start | throw <| IO.userError "exchange failed"
     let expected : List UInt8 := if refused then [3,0,0,0,0,0,0,0,0,0,0,0] else [0,0,0,0,1,0,0,0,0,0,0,0]
     let actions := state.events.reverse.filter (fun p => ["write","sync","lock.acquire","lock.release"].contains p.1)
-    unless state.response == expected && state.stopped == refused && (failed != 0) == refused &&
+    unless state.response == expected && state.waited && (state.cancels != 0) == refused &&
         state.journal.length == 22 && state.request.isEmpty &&
         actions == [("lock.acquire",19),("write",11),("write",11),("sync",11),("lock.release",19),("write",17)] do
       throw <| IO.userError s!"unexpected exchange {state.response} {repr actions}"
+    let bytes := mem.regions[0]!.data
+    unless bytes == #[77,77] ++ state.journal.toArray ++ #[77,77] ++ state.response.toArray ++ #[77,77] do
+      throw <| IO.userError "write outside the request and response views"
+    let (true,_,mem,released) ← launch p "shared_release" #[slots[1]!] mem (state,bank)
+      | throw <| IO.userError "share release failed"
+    let (true,returned,_,_,bank) ← launch p "shared_close" #[shared[1]!,none] mem released
+      | throw <| IO.userError "store still held"
+    let some (.record [.record [.word 11,.word 0],_,.word failed]) := returned[1]!
+      | throw <| IO.userError "lost store"
+    unless (failed != 0) == refused && (bank 19 matches .closed) do throw <| IO.userError "bad close"
     IO.println s!"KV exchange through Reference. Sync refused = {refused}, reply = {state.response}."
 
 private def runCallbacks (p : Checked) : Driver Nat := fun driver inputs m turns => do

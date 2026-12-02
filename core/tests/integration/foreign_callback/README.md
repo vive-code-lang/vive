@@ -59,7 +59,7 @@ The test links the same client against direct C exports and a static package.
 Run `lake env lean --run tests/integration/foreign_callback/Ownership.lean`
 from `core/` after building the library. This reads the actual checked
 callback examples and the linked KV service. Its scripted provider supplies
-each OS and lock response. The Reference machine runs the Vive instructions.
+OS responses and the choice to wait or proceed at a lock. The Reference machine runs the Vive instructions.
 
 [Provider.Step](../../../Vive/Core/Reference/Provider/Call.lean) extends
 Reference at a prepared native call. With no provider it agrees with the
@@ -87,6 +87,33 @@ checks a different property. Starting at `journal.execute`, the call to
 if the invocation later faults or never returns. The test redirects commit
 refusal to acknowledgement and checks that this graph no longer qualifies.
 It also replays a real server exchange with short writes and both sync outcomes.
+
+## Shared buffers across workers
+
+[Shared.balanced](../../../Vive/Core/Reference/Provider/Shared.lean) covers
+every successful prefix of a certified hosted schedule. It counts owners,
+opaque tokens and storage capacity across the running workers, suspended
+callers, returned frames, external cells and released values. The starting
+memory must fund the live capacity. Hosts must satisfy their typed ABI
+obligations. Each changed owning buffer must belong to a recognized
+single-buffer transfer.
+
+The [model](../../../Vive/Core/Reference/Provider/Shared/Model.lean)
+recognizes the lock's declared effects and actual word handle. Creation
+stores a complete typed buffer. Acquisition hands it to a worker. Nobody
+can acquire or close that cell again until release returns a buffer of the
+same type. Closing returns the current buffer. A refusal transfers nothing.
+While the cell is held, its bitwise copy in the native mutex struct carries
+no custody. The ledger records the worker's physical input and output, even
+when the worker edits its contents. At each handle the initial resident
+followed by the supplied buffers equals the sequence of retrieved buffers
+followed by the final resident.
+
+The modeled provider follows these rules by construction. The combined
+test uses the scheduled KV workers, allows both nested launches, only the
+outer launch, or neither, and refuses packet allocation. A separate PUT
+exercises waiting, release, closure and sync refusal. Both borrowed packet
+views share a region with sentinel bytes outside their permitted ranges.
 
 These proofs depend on the declared ownership, byte access and callback
 obligations of each host. They do not verify C, the OS, external resource
