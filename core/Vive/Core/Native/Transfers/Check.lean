@@ -114,10 +114,10 @@ theorem lookup : lookupProc e.graph name = .ok q := by
   simp [lookupProc,site.graph,found,pure,Except.pure]
 
 theorem emitted : Instructions.emitOp e cleanups pc (.call name ts xs ws) y z mode gate narrow =
-    e.invoke cleanups pc y z q name xs (renderArguments e plan) := by
+    e.invoke cleanups pc y z q name xs ws (renderArguments e plan) := by
   change (do
     let q ← lookupProc e.graph name
-    e.invoke cleanups pc y z q name xs (← e.callActuals name q.decl.args xs ws)) = _
+    e.invoke cleanups pc y z q name xs ws (← e.callActuals name q.decl.args xs ws)) = _
   simp only [site.lookup,site.rendered,bind,Except.bind]
 
 theorem shape : Layout xs ws plan := (layout site.lowering site.places.1).1

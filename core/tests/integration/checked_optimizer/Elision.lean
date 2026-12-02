@@ -139,7 +139,28 @@ end")
   let other := {lower with procedureIds := lower.procedureIds.insert "observe" 9}
   check (!(Native.Bounds.inspect other).providerTables) "an unresolved native identity is not coverage"
 
+/-- The locally checked helper preserves the destination owner. A linked
+    worker with the same signature can replace it on either return. -/
+private def specializedCall : IO Unit := do
+  let weave ← IO.FS.readFile "bench/optimizer/call-bounds/weave.vive"
+  let helper := "private proc keep in dst:owner ok = err =\n  return ok\nend\n"
+  let g ← IO.ofExcept <| Vive.Compiler.fromSource <| helper ++
+    weave.replace "  set poison 0" "  set poison 0\n  call keep dst -> resume resume\nresume:"
+  let lower ← IO.ofExcept (Native.Lowering.prepare g "run" "" false)
+  let some w := lower.workerFrames.find? (·.proc.decl.name == "run") | throw (IO.userError "missing caller")
+  let [pc] := w.direct | throw (IO.userError "missing clamped entry")
+  let .step (.call name _ args []) .. := w.proc.code[pc]! | throw (IO.userError "missing call")
+  check (w.usesDirect pc name args [] && !w.usesDirect pc name args.reverse []) "aliased direct-call operands"
+  let linked := {g with procs := g.procs.map fun q =>
+    if q.decl.name == "keep" then
+      let d := {q.decl with nativeLeaf := some (.linked {(default : LinkedCall) with symbol := "other"})}
+      CheckedProc.ofCode d #[] #[] #[] q.graph.calls
+    else q}
+  let direct := fun p => (CallBounds.directCalls (CallBounds.plan p)).getD "run" []
+  check (!(direct g).isEmpty && (direct linked).isEmpty) "trusted an absent body to preserve capacity"
+
 def main : IO Unit := do
+  specializedCall
   provider
   let g ← IO.ofExcept (Vive.Compiler.fromSource source)
   scalar g

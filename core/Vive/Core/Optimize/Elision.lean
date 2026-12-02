@@ -63,10 +63,10 @@ def Simple.bits (b : Simple p graph inputs) : Array Bool :=
   let pcs := b.sites.get.pcs
   if pcs.isEmpty then #[] else p.code.mapIdx fun pc _ => pcs.contains pc
 
-def start (p : CheckedProc) (graph : Checked) (inputs : InputPlan) (summary : EffectPlan) (enabled : Bool) :
-    Simple p graph inputs :=
-  let frames := Frames.prepare (CallFrame.bodies graph) inputs p
-  ⟨frames,rfl,Thunk.mk fun _ =>
+def start (p : CheckedProc) (graph : Checked) (inputs : InputPlan) (summary : EffectPlan) (enabled : Bool)
+    (lookup : {b // b = CallFrame.bodies graph} := ⟨_,rfl⟩) : Simple p graph inputs :=
+  let frames := Frames.prepare lookup.val inputs p
+  ⟨frames,congrArg (Frames.prepare · inputs p) lookup.property,Thunk.mk fun _ =>
     let claims := (simple p inputs summary enabled).toList.zipIdx.filterMap fun (ok,pc) =>
       if ok then some pc else none
     selectSites p frames {} {} claims.toArray⟩

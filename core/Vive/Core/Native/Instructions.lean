@@ -204,10 +204,11 @@ def PlaceMove.render (t : PlaceMove) (layout : Layout) : String :=
   exchange ++ layout.transfer t.ty t.destination t.source
 
 def Emitter.invoke (e : Emitter) (plans : List (List Nat)) (pc yes no : Nat) (callee : CheckedProc)
-    (name : String) (args : List Nat) (operands : Array String × Array String) : Result Statement := do
+    (name : String) (args : List Nat) (windows : List CallWindow) (operands : Array String × Array String) : Result Statement := do
   let (actuals,guards) := operands
   let check : Statement := if guards.isEmpty then "" else "if (" ++ String.intercalate " || " guards.toList ++ ") " ++ go no ++ " "
-  let target := e.toModule.symbol name ++ (if e.direct.contains pc then "_full" else "")
+  let direct := e.toFrame.usesDirect pc name args windows
+  let target := e.toModule.symbol name ++ (if direct then "_full" else "")
   let banks := e.bankActuals name args
   let arguments := "(" ++ String.intercalate ", " (banks ++ actuals.toList) ++ ")"
   let invocation := target ++ arguments
@@ -216,7 +217,7 @@ def Emitter.invoke (e : Emitter) (plans : List (List Nat)) (pc yes no : Nat) (ca
     | .restart => return go 0
     | .sameABI => return "{\n#if defined(__clang__) && __has_attribute(musttail)\n__attribute__((musttail))\n#endif\nreturn " ++ invocation ++ "; }"
     | .direct => return "return " ++ invocation ++ ";"
-  if e.finiteCaller.any (fun c => c.calls.lookup pc == some name) && !e.direct.contains pc then
+  if e.finiteCaller.any (fun c => c.calls.lookup pc == some name) && !direct then
     let selected := "vv_finite_inputs ? " ++ target ++ "_finite" ++ arguments ++ " : " ++ invocation
     return check ++ Statement.target finiteFmaTarget (cond selected yes no) (cond invocation yes no)
   let channel := callee.decl.capabilities.entry.ends
@@ -628,7 +629,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => throw "native: key derivation was not lowered"
   | .call name _ args windows =>
     let callee ← lookupProc e.graph name
-    e.invoke plans pc yes no callee name args (← e.callActuals name callee.decl.args args windows)
+    e.invoke plans pc yes no callee name args windows (← e.callActuals name callee.decl.args args windows)
 
 end Native
 end Vive.Core

@@ -26,7 +26,8 @@ def move (cap a b : Nat) (fs : Facts) : Facts :=
 
 def unaffected (p : Checked) (name : String) (args : List Nat) (i : Nat) :=
   !args.contains i || (p.procs.find? (·.decl.name == name)).any fun callee =>
-    args.zipIdx.all fun (a,j) => a != i || OwnerHeaders.fixed callee j
+    callee.decl.nativeLeaf.isNone && !callee.code.isEmpty &&
+      args.zipIdx.all fun (a,j) => a != i || OwnerHeaders.fixed callee j
 
 def returning (p : Checked) (cap : Nat) (name : String) (args fs : List Nat) : Facts :=
   if args.contains cap then [] else fs.filter (unaffected p name args)

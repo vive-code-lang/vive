@@ -158,8 +158,9 @@ def run (graph : Checked) (root : String) (freshBanks := true) (policy : Loops.P
   let ⟨called,choices⟩ ← throughCalls graph root freshBanks options ctx
   let inputs := InputPlan.analyze called.graph
   let effects := EffectPlan.build called.graph inputs ctx
+  let lookup := CallFrame.bodies called.graph
   let workers := (CallBounds.plan called.graph).map fun w =>
-    (⟨w, Loops.discover w.proc, Elision.start w.proc called.graph inputs effects options.accesses⟩ :
+    (⟨w, Loops.discover w.proc, Elision.start w.proc called.graph inputs effects options.accesses ⟨lookup,rfl⟩⟩ :
       Sigma fun w : CallBounds.Worker => Loops.Info w.proc × Elision.Simple w.proc called.graph inputs)
   let hasCalls := workers.length > 1
   let wordInputs := if workers.any (fun w => !w.2.1.regions.isEmpty || w.1.proc.code.any (fun
@@ -198,8 +199,9 @@ theorem run_effects (ran : run graph root fresh policy options ctx = .ok result)
 
 /-- Only the transformed graph supplies the facts consumed by its workers.
     Context and schedule selection preserve each worker's access table. -/
-theorem run_issued (ran : run graph root fresh policy options ctx = .ok result)
+theorem run_planned (ran : run graph root fresh policy options ctx = .ok result)
     (member : w ∈ result.procedures) :
+    w.toWorker ∈ CallBounds.plan result.graph ∧
     w.elisions.Issued result.graph root (InputPlan.analyze result.graph)
       (EffectPlan.build result.graph (InputPlan.analyze result.graph) ctx) := by
   obtain ⟨⟨called,choices⟩,_,done⟩ := Result.bind_ok ran
@@ -207,11 +209,23 @@ theorem run_issued (ran : run graph root fresh policy options ctx = .ok result)
   dsimp only at member
   split at member
   · obtain ⟨_,fromPlan,rfl⟩ := List.mem_map.mp member
-    obtain ⟨⟨_,_,_⟩,_,rfl⟩ := List.mem_map.mp fromPlan
-    simpa only using plan_issued
+    obtain ⟨_,fromBase,rfl⟩ := List.mem_map.mp fromPlan
+    obtain ⟨_,selected,rfl⟩ := List.mem_map.mp fromBase
+    constructor
+    · exact selected
+    · simpa only using plan_issued
   · obtain ⟨_,fromWorker,rfl⟩ := List.mem_map.mp member
     obtain ⟨_,fromPlan,rfl⟩ := List.mem_map.mp fromWorker
-    obtain ⟨⟨_,_,_⟩,_,rfl⟩ := List.mem_map.mp fromPlan
-    simpa only using plan_issued
+    obtain ⟨_,fromBase,rfl⟩ := List.mem_map.mp fromPlan
+    obtain ⟨_,selected,rfl⟩ := List.mem_map.mp fromBase
+    constructor
+    · exact selected
+    · simpa only using plan_issued
+
+theorem run_issued (ran : run graph root fresh policy options ctx = .ok result)
+    (member : w ∈ result.procedures) :
+    w.elisions.Issued result.graph root (InputPlan.analyze result.graph)
+      (EffectPlan.build result.graph (InputPlan.analyze result.graph) ctx) :=
+  (run_planned ran member).2
 
 end Vive.Core.Optimizer

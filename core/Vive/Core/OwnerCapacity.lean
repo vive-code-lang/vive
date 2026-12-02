@@ -1,5 +1,6 @@
 import Vive.Core.OwnerCapacity.Plan
 import Vive.Core.OwnerReturns
+import Vive.Core.Reference.Provider.History
 
 namespace Vive.Core.OwnerCapacity
 open Reference Transfer
@@ -139,7 +140,8 @@ private theorem op_sound (valid : Valid cap fs s) (raw : runOp policy s m op = .
 
 private theorem returning_sound (valid : Valid cap fs s)
     (found : p.procs.find? (·.decl.name == name) = some callee)
-    (body : History p policy callee (entrySlots callee (args.map (fun i => s[i]!)).toArray) pc returned) :
+    (body : (∃ pc, Analysis.Visit (RawStep callee policy)
+      (entrySlots callee (args.map (fun i => s[i]!)).toArray) pc returned) ∨ callee.decl.nativeLeaf.isSome) :
     Valid cap (returning p cap name args fs) (restoreArgs (moveArgs s args) args returned) := by
   intro i member
   unfold returning at member
@@ -152,64 +154,78 @@ private theorem returning_sound (valid : Valid cap fs s)
     rcases safe with notPassed | each
     · have other : i ∉ args := by simpa [List.contains_iff_mem] using notPassed
       exact OwnerHeaders.header_congr (Range.call_other s returned args i other)
-    · apply OwnerHeaders.on_return body
-      intro j atArg
-      simpa using List.all_eq_true.mp each (i,j) atArg
+    · obtain ⟨local_,all⟩ := Bool.and_eq_true_iff.mp each
+      rcases body with ⟨_,path⟩ | native
+      · apply OwnerHeaders.on_raw_return path
+        intro j atArg
+        simpa using List.all_eq_true.mp all (i,j) atArg
+      · have nothing := (Bool.and_eq_true_iff.mp local_).1
+        simp_all
   exact transported (valid i old) (readArg_reg_congr (Range.call_other _ _ _ _ capOther)) (fun _ => hdr ▸ id)
 
-private inductive Step (p : Checked) (policy : RunPolicy) (proc : CheckedProc) :
-    Nat → Slots → Nat → Slots → Prop where
-  | jump (atPC : proc.code[pc]? = some (.jump dst)) : Step p policy proc pc s dst s
-  | op (atPC : proc.code[pc]? = some (.step op yes no)) (raw : runOp policy s m op = .ok out) :
-      Step p policy proc pc s (if out.ok then yes else no) out.slots
-  | call (atPC : proc.code[pc]? = some (.step (.call name types args []) yes no))
-      (found : p.procs.find? (·.decl.name == name) = some callee)
-      (body : History p policy callee (entrySlots callee (args.map (fun i => s[i]!)).toArray) ret returned)
-      (ok : Bool) : Step p policy proc pc s (if ok then yes else no) (restoreArgs (moveArgs s args) args returned)
-
-  | windowRefused (atPC : proc.code[pc]? = some (.step (.call name types args (w :: ws)) yes no)) :
-      Step p policy proc pc s no s
-  | windowCall (atPC : proc.code[pc]? = some (.step (.call name types args (w :: ws)) yes no)) (ok : Bool)
-      (returned : Slots) : Step p policy proc pc s (if ok then yes else no) (restoreArgs (moveArgs s args) args returned)
+private def Step (p : Checked) (proc : CheckedProc) (cap pc : Nat) (s : Slots) (dst : Nat) (t : Slots) :=
+  ∀ fs, Valid cap fs s → ∃ out, (dst,out) ∈ edges p proc cap pc fs ∧ Valid cap out t
 
 private theorem return_step (atPC : proc.code[pc]? = some (.step (.call name types args windows) yes no))
     (prepared : prepareCall s args windows = .ok (some (values,parents)))
     (found : p.procs.find? (·.decl.name == name) = some callee)
-    (body : History p policy callee (entrySlots callee values) ret returned) (ok : Bool) :
-    Step p policy proc pc s (if ok then yes else no)
+    (body : (∃ pc, Analysis.Visit (RawStep callee policy) (entrySlots callee values) pc returned) ∨
+      callee.decl.nativeLeaf.isSome) (ok : Bool) :
+    Step p proc cap pc s (if ok then yes else no)
       (restoreArgs (moveArgs s args) args (restoreParents parents returned)) := by
+  intro fs fit
   cases windows with
   | nil =>
     rw [prepare_empty] at prepared
     cases prepared
-    exact .call atPC found body ok
-  | cons w ws => exact .windowCall atPC ok _
+    exact ⟨_,by cases ok <;> simp [edges,atPC,apply],returning_sound fit found body⟩
+  | cons _ _ => exact ⟨[],by cases ok <;> simp [edges,atPC,apply],by simp [Valid]⟩
 
-private theorem on_step (h : History p policy proc start pc s) : Analysis.Visit (Step p policy proc) start pc s := by
+private theorem denied (why : MayDeny op) (fit : Valid cap fs s) :
+    Valid cap (apply p cap false fs op) s := by
+  intro i h
+  apply fit
+  cases why <;> simp [apply,alloc,ordinary,Range.writtenSlots,OwnerHeaders.written] at h
+  all_goals exact h.2.1
+
+private theorem step_mem {ok : Bool} (site : proc.code[pc]? = some (.step op yes no)) :
+    ((if ok then yes else no),apply p cap ok fs op) ∈ edges p proc cap pc fs := by
+  cases ok <;> simp [edges,site]
+
+private theorem on_step (h : Provider.History p policy supplied proc start pc s) :
+    Analysis.Visit (Step p proc cap) start pc s := by
   induction h with
   | entry => exact .entry
-  | jump _ atPC prior => exact .next prior (.jump atPC)
-  | op _ atPC raw prior => exact .next prior (.op atPC raw)
-  | windowRefused _ atPC _ prior => exact .next prior (.windowRefused atPC)
-  | call _ atPC prepared found body _ prior _ => exact .next prior (return_step atPC prepared found body _)
+  | jump _ site prior => exact .next prior (fun _ fit => ⟨_,by simp [edges,site],fit⟩)
+  | op _ site raw prior =>
+    apply Analysis.Visit.next prior
+    intro _ fit
+    exact ⟨_,step_mem site,op_sound (p := p) fit raw⟩
+  | denied _ site eligible prior =>
+    exact .next prior (fun _ fit => ⟨_,by simp [edges,site],denied (p := p) (Provider.mayDeny eligible) fit⟩)
+  | scheduled _ site obs prior =>
+    apply Analysis.Visit.next prior
+    intro fs _
+    refine ⟨_,step_mem site,?_⟩
+    cases obs <;> simp [Valid,apply,ordinary,Range.writtenSlots]
+  | windowRefused _ site _ prior => exact .next prior (fun _ _ => ⟨[],by simp [edges,site,apply],by simp [Valid]⟩)
+  | call _ site prepared found body _ prior _ =>
+    exact .next prior (return_step site prepared found (.inl ⟨_,body.toRaw⟩) _)
+  | native _ site prepared found leaf _ prior =>
+    exact .next prior (return_step (policy := policy) site prepared found (.inr (by simp [leaf])) _)
 
-theorem Certificate.reference_bound (c : Certificate p proc cap)
-    (trace : History p policy proc start pc s) (hit : c.admits pc i = true) : Holds cap i s := by
+theorem Certificate.provider_bound (c : Certificate p proc cap)
+    (trace : Provider.History p policy supplied proc start pc s) (hit : c.admits pc i = true) : Holds cap i s := by
   have initial : Valid cap [] start := by simp [Valid]
   obtain ⟨fs,seen,valid⟩ := Analysis.facts_on_visit c.closed initial
-    (fun h fit => beq_iff_eq.mp h ▸ join_right fit) (fun fit step => by
-      cases step with
-      | jump atPC => exact ⟨_,by simp [edges,atPC],fit⟩
-      | @op _ _ _ out _ _ atPC raw =>
-        exact ⟨_,by cases out.ok <;> simp [edges,atPC],op_sound (p := p) fit raw⟩
-      | call atPC found body ok =>
-        exact ⟨_,by cases ok <;> simp [edges,atPC,apply],returning_sound fit found body⟩
-      | windowRefused atPC => exact ⟨[],by simp [edges,atPC,apply],by simp [Valid]⟩
-      | windowCall atPC ok _ => exact ⟨[],by cases ok <;> simp [edges,atPC,apply],by simp [Valid]⟩)
-    (on_step trace)
+    (fun h fit => beq_iff_eq.mp h ▸ join_right fit) (fun fit step => step _ fit) (on_step trace)
   change (c.table[pc]?).join = some fs at seen
   change (c.table[pc]?).join.any (fun fs => fs.contains i) = true at hit
   rw [seen] at hit
   exact valid i (List.contains_iff_mem.mp hit)
+
+theorem Certificate.reference_bound (c : Certificate p proc cap)
+    (trace : History p policy proc start pc s) (hit : c.admits pc i = true) : Holds cap i s :=
+  c.provider_bound (Provider.History.lift (supplied := fun _ _ _ _ => False) trace) hit
 
 end Vive.Core.OwnerCapacity

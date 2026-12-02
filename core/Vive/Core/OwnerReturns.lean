@@ -93,8 +93,8 @@ private theorem folded_header {i : Nat} {result : Option (Option Nat × Nat)} (r
 
 /-- The ordered return writes preserve a tracked header even when an actual
     appears multiple times. Each matching formal must preserve it. -/
-theorem on_return {args : List Nat} {s returned : Slots}
-    (body : History p policy callee (entrySlots callee (args.map (fun n => s[n]!)).toArray) pc returned)
+theorem on_raw_return {args : List Nat} {s returned : Slots}
+    (body : Analysis.Visit (RawStep callee policy) (entrySlots callee (args.map (fun n => s[n]!)).toArray) pc returned)
     (allFixed : ∀ j, (i,j) ∈ args.zipIdx → fixed callee j = true) :
     header (restoreArgs (moveArgs s args) args returned) i = header s i := by
   by_cases passed : i ∈ args
@@ -104,7 +104,7 @@ theorem on_return {args : List Nat} {s returned : Slots}
         obtain ⟨j,atArg⟩ := List.mem_iff_getElem?.mp passed
         exact ⟨j,List.mem_zipIdx_iff_getElem?.mpr atArg⟩
       · intro j member
-        rw [← header_get,reference_header (allFixed j member) body.toRaw,entry_header member]
+        rw [← header_get,reference_header (allFixed j member) body,entry_header member]
     · have size : (restoreArgs (moveArgs s args) args returned).size = s.size := by
         suffices h : ∀ (s : Slots) (ps : List (Nat × Nat)), (ps.foldl (fun (s : Slots) (a,k) =>
             s.set! a returned[k]!) s).size = s.size by rw [restoreArgs,h,moved_size]
@@ -115,6 +115,12 @@ theorem on_return {args : List Nat} {s returned : Slots}
       simp [header,tag,liveAt,Array.getElem?_eq_none (Nat.le_of_not_gt fit),
         Array.getElem?_eq_none (by omega : (restoreArgs (moveArgs s args) args returned).size ≤ i)]
   · rw [header_get,header_get,slot_eq_join,slot_eq_join,Range.call_other s returned args i passed]
+
+theorem on_return {args : List Nat} {s returned : Slots}
+    (body : History p policy callee (entrySlots callee (args.map (fun n => s[n]!)).toArray) pc returned)
+    (allFixed : ∀ j, (i,j) ∈ args.zipIdx → fixed callee j = true) :
+    header (restoreArgs (moveArgs s args) args returned) i = header s i :=
+  on_raw_return body.toRaw allFixed
 
 end OwnerHeaders
 end Vive.Core

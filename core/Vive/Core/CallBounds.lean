@@ -12,8 +12,8 @@ private theorem any_some {o : Option α} (h : o.any test = true) : ∃ x, o = so
 
 /-- The caller supplies every entry predicate used to omit a callee load or
     store check. Each word and owner is mapped through the actual argument list. -/
-theorem Site.guards (site : Site p caller pc args cfg gates)
-    (trace : History p policy caller start pc s) (shape : s.size = caller.decl.slots.length) :
+theorem Site.provider_guards (site : Site p caller pc args cfg gates)
+    (trace : Provider.History p policy grant caller start pc s) (shape : s.size = caller.decl.slots.length) :
     cfg.guardsHold gates (entrySlots callee (args.map (fun i => s[i]!)).toArray) := by
   have inside : site.cut.right.dst < s.size := by simpa only [shape] using site.inFrame
   obtain ⟨lo,mid,hi,cap,l,m,h,n,lm,mh,hn⟩ := site.cut.values trace.toRaw inside
@@ -30,7 +30,7 @@ theorem Site.guards (site : Site p caller pc args cfg gates)
   obtain ⟨holds,memberWord⟩ := Bool.and_eq_true_iff.mp accepted
   obtain ⟨storage,atOwner,admitted⟩ := any_some holds
   obtain ⟨scalar,atWord,used⟩ := any_some memberWord
-  have capacity := (site.capacity.reference_bound trace admitted).extent n
+  have capacity := (site.capacity.provider_bound trace admitted).extent n
   have gotOwner : (storage,owner) ∈ args.zipIdx := List.mem_zipIdx_iff_getElem?.mpr atOwner
   have gotWord : (scalar,word) ∈ args.zipIdx := List.mem_zipIdx_iff_getElem?.mpr atWord
   rw [OwnerHeaders.entry_extent gotOwner]
@@ -43,6 +43,11 @@ theorem Site.guards (site : Site p caller pc args cfg gates)
     exact Nat.le_trans mh hn
   · rw [OwnerHeaders.entry_word gotWord h]
     exact hn
+
+theorem Site.guards (site : Site p caller pc args cfg gates)
+    (trace : History p policy caller start pc s) (shape : s.size = caller.decl.slots.length) :
+    cfg.guardsHold gates (entrySlots callee (args.map (fun i => s[i]!)).toArray) :=
+  site.provider_guards (Provider.History.lift (supplied := fun _ _ _ _ => False) trace) shape
 
 /-- The call gate holds on all actual interpreter prefixes, including one
     whose continuation later faults or runs out of fuel. -/

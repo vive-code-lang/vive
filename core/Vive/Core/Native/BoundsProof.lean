@@ -21,6 +21,7 @@ private theorem module_graph (h : Module.lower pr entry layout inputs watch bank
 
 structure Provenance (l : Lowering) (root : String) (ctx : EffectContext) : Prop where
   effects : l.effects = EffectPlan.build l.graph (InputPlan.analyze l.graph) ctx
+  routed : ∀ w ∈ l.workerFrames, w.Routed l.graph
   issued : ∀ w ∈ l.workerFrames, w.elisions.Issued l.graph root (InputPlan.analyze l.graph)
     (EffectPlan.build l.graph (InputPlan.analyze l.graph) ctx)
 
@@ -45,6 +46,8 @@ theorem prepared (ran : Lowering.prepare graph entry names observe fresh loans l
           cases opts.debugInfo <;> exact origin.2
         constructor
         · simpa only [same,effects] using run_effects optimized
+        · intro w member
+          simpa only [same] using Workers.frames_routed optimized member
         intro w member
         have here := run_issued optimized (Workers.frames_member member)
         simpa only [same] using here
