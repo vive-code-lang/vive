@@ -36,6 +36,17 @@ def main : IO Unit := do
   let graph ← IO.ofExcept <| lowerKeys (← Vive.Compiler.load "bench/hash-bound/churn.vive") root
   let (probe,site) ← lookup graph root
   check site.liveLinks "private policy table lost its issued link proof"
+  -- Replay the same proposal after changing the actual masked address
+  -- or the refusal edge which guarded the decremented link.
+  let escaped := probe.withCode (probe.code.map fun
+    | .step (.bin .band d a b) x y => .step (.bin .bor d a b) x y
+    | ins => ins)
+  check (!Storage.Cursor.checked escaped site.toProbe false) "accepted a directory head outside the mask"
+  let zero := probe.withCode (probe.code.map fun
+    | .step (.cmp .eq a (.lit 0)) _ y => .step (.cmp .eq a (.lit 0)) y y
+    | ins => ins)
+  check (Storage.Cursor.checked zero site.toProbe false && !Storage.Cursor.checked zero site.toProbe true)
+    "a masked directory read must not authorize a borrow after a zero link"
   let (_,openSite) ← lookup graph probe.decl.name
   check (!openSite.liveLinks) "an external table inherited an internal constructor proof"
   for inserting in [true,false] do

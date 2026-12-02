@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
 import Vive.Core.Optimize.Loops.Storage.Reference
+import Vive.Core.Optimize.Loops.Storage.Cursor
 import Vive.Core.Optimize.Loops.Storage.Producers
 import Vive.Core.Optimize.EffectSummary
 
@@ -16,7 +17,10 @@ def Sites.missingLivenessReason? (s : Sites) := s.issuance.reason?
 
 structure Plan (p : CheckedProc) where
   sites : Array Sites := #[]
-  deriving Inhabited, Repr
+  checked : ∀ s ∈ sites, Cursor.checked p s.toProbe s.liveLinks := by simp
+  deriving Repr
+
+instance : Inhabited (Plan p) := ⟨{}⟩
 
 /-- Only the branch where the metadata covers every head and cell successor
 can consume these facts. An unissued collection retains its slot check. -/
@@ -49,6 +53,8 @@ def select (prepared : Prepared) (p : CheckedProc) (effects : EffectPlan) : Plan
   let some s := prepared.byProcedure[p.decl.name]? | return {}
   let reads := fun name => (effects.summary name).readOnly
   unless (Procedure.ofBody p reads #[]).probe == some s.toProbe do return {}
-  return ⟨#[s]⟩
+  if ok : Cursor.checked p s.toProbe s.liveLinks then
+    return ⟨#[s],by simpa using ok⟩
+  return {}
 
 end Vive.Core.Loops.Storage

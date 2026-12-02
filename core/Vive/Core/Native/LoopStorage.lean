@@ -15,12 +15,16 @@ def Emitter.storagePrelude (e : Emitter) : List String :=
 
 /-- The ordinary check remains the fallback for a descriptor whose shape
 does not satisfy the version's geometry. -/
-def Emitter.storageTest (e : Emitter) (pc : Nat) (op : Op) (ordinary : String) : String := Id.run do
-  let some s := e.loops.storage.guardAt? pc | return ordinary
-  let some (.step current ..) := e.proc.code[pc]? | return ordinary
-  match current,op with
-  | .borrowCell _ a i,.borrowCell _ b j | .load _ a i,.load _ b j =>
-    return if a == b && i == j then s!"({fitted s} || ({ordinary}))" else ordinary
-  | _,_ => return ordinary
+def Emitter.storageSite? (e : Emitter) (pc : Nat) (op : Op) : Option Loops.Storage.Sites :=
+  (e.loops.storage.guardAt? pc).filter fun site =>
+    match e.proc.code[pc]?,op with
+    | some (.step (.load _ v i) ..),.load _ a j =>
+      site.metadata == pc && v == a && decide (i = j)
+    | some (.step (.borrowCell _ v i) ..),.borrowCell _ a j =>
+      site.cell == pc && site.liveLinks && v == a && decide (i = j)
+    | _,_ => false
+
+def Emitter.storageTest (e : Emitter) (pc : Nat) (op : Op) (ordinary : String) : String :=
+  (e.storageSite? pc op).elim ordinary fun s => s!"({fitted s} || ({ordinary}))"
 
 end Vive.Core.Native
