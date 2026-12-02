@@ -1,0 +1,105 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Selection
+import Vive.Core.Reference.FrameOccupancy.Composition
+
+namespace Vive.Compiler.Correspondence.Frame
+open Core Reference
+open Reference.FrameOccupancy
+
+structure Source where
+  signature : Vive.Source.Signature
+  body : Surface.Frame.Body
+  types : Surface.Frame.TypeNames := {}
+  params : List String := []
+  inst : List Ty := []
+  resolve : String → Option String := some
+
+/-- The source and the checked entrance and exits use the same positions.
+    Keep the named origin and the resolved exact root for the return proof. -/
+structure Port where
+  name : String
+  ty : Ty
+  entry : Bool
+  yes : Bool
+  no : Bool
+  value : Bool
+  roots : Option (LoanOrigin String)
+  exact : Option Nat
+  deriving DecidableEq
+
+def Port.live (port : Port) (ok : Bool) := if ok then port.yes else port.no
+
+private def port (d : Proc) (s : Slot) : Port :=
+  ⟨s.name,s.ty,s.live,d.liveOnExit true s,d.liveOnExit false s,d.valueInputs.contains s.name,s.origins,
+    s.exactRoot?.bind fun n => (Check.slotIndex d n).toOption⟩
+
+def Source.slot (s : Source) (name ty : String) (live : Bool) : Result Slot := do
+  let raw := s.types.resolve ty
+  let parts := raw.splitOn "@"
+  let origins ← match parts.tail with
+    | [] => pure none
+    | [field] => match field.splitOn "&" with
+      | [a,b] => pure (some (.product a b))
+      | [_] =>
+        let first :: more := field.splitOn "|" | throw "missing loan origin"
+        pure (some (.choices first more ()))
+      | _ => throw "unsupported loan product"
+    | _ => throw "unsupported loan declaration"
+  let t ← parseTy s.params parts.head!
+  return {name,ty := t.subst (s.params.zip s.inst),live,origins}
+
+def Source.ports (s : Source) : Result (List Port) := do
+  let sig := s.signature
+  let formals := sig.formals
+  unless formals.length == sig.entry.length do throw "expanded frame groups or capabilities"
+  let names := formals.map (·.name)
+  let retains := fun (f : Vive.Source.Formal) (e : Vive.Source.Exit) =>
+    f.byValue || (e.inheritEntry && f.live) || e.fields.any fun field =>
+      (field.splitOn ":").head? == some f.name && !(field.endsWith ":vacant")
+  formals.mapM fun f => do
+    let t := (f.type <|> sig.resultType f.name).getD "word"
+    let a ← s.slot f.name t f.live
+    return ⟨f.name,a.ty,f.live,retains f sig.ok,retains f sig.err,f.byValue,a.origins,
+      a.exactRoot?.bind (fun n => names.idxOf? n)⟩
+
+structure Contract (s : Source) (q : CheckedProc) where
+  authored : List Port
+  parsed : s.ports = .ok authored
+  same : authored = q.decl.args.map (port q.decl)
+  readonly : s.signature.requiredReadOnly = q.decl.requiredReadOnly
+
+def contract (s : Source) (q : CheckedProc) : Result (Contract s q) :=
+  match parsed : s.ports with
+  | .error e => .error e
+  | .ok ps =>
+    if exact : ps = q.decl.args.map (port q.decl) ∧ s.signature.requiredReadOnly = q.decl.requiredReadOnly
+    then .ok ⟨ps,parsed,exact.1,exact.2⟩
+    else .error "source and checked parameter types, exit ownership or loan roots differ"
+
+theorem Contract.returned {i : Nat} {f : Port} (cert : Contract s q)
+    (frame : Composition.Certificate source program root)
+    (found : program.findProc? root = some q) (inputs : Composition.Inputs program.records q.decl args)
+    (actual : Machine.exec program policy fuel (Machine.frame q args) [] initial =
+      .ok (.returned ok slots,final))
+    (field : cert.authored[i]? = some f) :
+    slots[i]?.join.isSome = f.live ok ∧
+    (∀ t, f.ty = .ref t → f.entry = true → f.roots = none → f.live ok = true → slots[i]?.join = args[i]?.join) ∧
+    (∀ t j, f.ty = .ref t → f.exact = some j → f.live ok = true →
+      ∃ parent child, args[j]?.join = some parent ∧ slots[i]?.join = some (.reference child) ∧
+        Composition.Projection parent (.reference child)) := by
+  rw [cert.same,List.getElem?_map] at field
+  simp only [Option.map_eq_some'] at field
+  obtain ⟨slot,get,rfl⟩ := field
+  have actual := Composition.returned frame found inputs actual
+  have live : (port q.decl slot).live ok = q.decl.liveOnExit ok slot := by cases ok <;> rfl
+  rw [live]
+  refine ⟨actual.present i slot get,?_,?_⟩
+  · intro t ty owned noRoot held
+    exact actual.preserved i slot t get ty noRoot owned held
+  · intro t j ty root held
+    change (slot.exactRoot?.bind _) = some j at root
+    cases borrow : slot.exactRoot? <;> simp [borrow] at root
+    rename_i n
+    exact actual.origin i slot t n j get ty borrow (by cases h : Check.slotIndex q.decl n <;> simp_all [Except.toOption]) held
+
+end Vive.Compiler.Correspondence.Frame

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Inspect
+import Vive.Compiler.Correspondence
 import Vive.Compiler.Scheduler
 import Vive.Core.KeyLower
 import Vive.Core.Reference.FrameOccupancy.Composition
@@ -155,16 +155,24 @@ private def direct (graph : Checked) (name : String) : Result Checked := do
     return (← q.callSites).map Prod.fst
   return {graph with procs := ← names.mapM graph.procedure}
 
-def report (p : Checked) (name? : Option String) (origin? : Option String := none) : Result Value := do
+inductive Evidence where
+  | standalone (files : Option Source.Files)
+  | package (units : List Package.Unit) (sources : List Package.Admitted)
+
+def report (p : Checked) (name? : Option String) (origin? : Option String := none)
+    (evidence : Evidence := .standalone none) : Result Value := do
   let roots ← match name? with
     | some name => pure [← p.procedure name]
     | none => pure (p.procs.filter fun q => !q.decl.isPrivate && origin?.all (· == q.decl.origin))
+  let correspondence := match evidence with
+    | .standalone files => Correspondence.report files p
+    | .package units sources => Correspondence.reportPackage units sources p
   let prepare := p.prepareRoots
   let exports ← roots.mapM fun q => do
     let d := q.decl
     let concrete := d.params.isEmpty && !d.isMethod
-    let (graph,names) ← if concrete then prepare d.name else do pure (← direct p d.name, [])
-    let names := Std.HashMap.ofList (names.map fun (i,n) => (n,i.spelling))
+    let (graph,named) ← if concrete then prepare d.name else do pure (← direct p d.name, [])
+    let names := Std.HashMap.ofList (named.map fun (i,n) => (n,i.spelling))
     let methods := graph.procs.find? fun r => (graph.methods.lookup r.decl.name).isSome
     let schedule := match methods with
       | some r => unsupported graph r.decl.name none "dispatch requires a concrete instance"
@@ -178,7 +186,7 @@ def report (p : Checked) (name? : Option String) (origin? : Option String := non
     let exact := if methods.isNone then dequeRead graph d.name else none
     let proofs := [("scheduler",schedule),("referenceFrame",referenceFrame graph d.name),
       ("workerSafety",← callPolicy graph d.name .concurrent), ("isolation",← callPolicy graph d.name .isolated)] ++
-      exact.toList.map ("dequeRead", ·) ++ interleavings graph d.name
+      exact.toList.map ("dequeRead", ·) ++ interleavings graph d.name ++ correspondence graph named d.name
     return object [("procedure",encode d.name),("sourceName",encode d.sourceName),("location",encode d.location),
       ("graph",encode (if concrete then "concrete" else "declaration")),("bodies",encode bodies),
       ("checked",encode checked),("proofs",object proofs),

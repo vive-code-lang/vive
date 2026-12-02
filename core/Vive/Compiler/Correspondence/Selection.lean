@@ -1,0 +1,233 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Link
+import Vive.Compiler.Package.Admission
+import Vive.Core.KeyLower
+
+/-! Interpret calls from the admitted definitions and policy rows. The
+    comparison never takes a body or an implementation choice from the
+    linked output. Only its list of concrete worker names is a proposal. -/
+namespace Vive.Compiler.Correspondence.Selection
+open Core Reference
+
+abbrev Names := List (ProcInstance × String)
+
+def instanceOf (named : Names) (symbol : String) : Option ProcInstance :=
+  if named.isEmpty then some ⟨symbol,[]⟩
+  else (named.find? (·.2 == symbol)).map Prod.fst
+
+def symbolOf (named : Names) (i : ProcInstance) : Option String :=
+  if named.isEmpty then if i.types.isEmpty then some i.name else none
+  else named.lookup i
+
+structure Inputs where
+  definition : String → Option Package.Body
+  bindings : MethodTable
+
+def standalone (input : Checked) : Inputs := ⟨fun n => (input.findProc? n).map Package.Body.pack,input.methods⟩
+
+/-- The admitted member and body must describe the same call, including
+    each formal's entry/exit occupancy and exact or alternative parents. -/
+abbrev SameContract (signature body : Proc) :=
+  signature.name = body.name ∧ signature.params = body.params ∧
+  signature.args.length = body.args.length ∧
+  (Link.places signature).take signature.args.length = (Link.places body).take body.args.length ∧
+  signature.requiredReadOnly = body.requiredReadOnly ∧ signature.capabilities = body.capabilities
+
+private def definition (m : Package.Member) (name : String) : Option Package.Body := do
+  let body ← m.body
+  if m.signature.name = name ∧ SameContract m.signature body.decl then some body else none
+
+/-- Inspect the original archive members, before coalescing or rechecking a
+    specialized worker. An opaque signature is never evidence for a body. -/
+def packages (units : List Package.Unit) : Inputs :=
+  let body := fun name => units.findSome? fun u => u.members.findSome? (definition · name)
+  ⟨body,units.flatMap (·.methods)⟩
+
+theorem package_member (read : (packages units).definition name = some raw) :
+    ∃ u ∈ units, ∃ m ∈ u.members, m.signature.name = name ∧
+      m.body = some raw ∧ SameContract m.signature raw.decl := by
+  obtain ⟨u,included,member⟩ := List.exists_of_findSome?_eq_some read
+  obtain ⟨m,owner,h⟩ := List.exists_of_findSome?_eq_some member
+  cases body : m.body <;> simp only [definition,body,bind,Option.bind,reduceCtorEq] at h
+  split at h
+  · rename_i agrees
+    cases h
+    exact ⟨u,included,m,owner,agrees.1,body,agrees.2⟩
+  · contradiction
+
+/-- Apply priority across all contributing units. In particular an exact
+    binding from a dependency wins over a local default. -/
+def choose (rows : MethodTable) (requested : ProcInstance) : Option ProcInstance :=
+  let bs := rows.filterMap fun (n,row) => if n == requested.name then some row else none
+  if bs.isEmpty then some requested else
+  let exact := bs.findSome? fun b => b.targets.lookup requested.types
+  let receiver := bs.findSome? fun b => b.receiverTarget? requested.types
+  let family := bs.findSome? fun b => b.familyTarget? requested.types
+  exact.map (fun n => ⟨n,[]⟩) <|> receiver.map (fun n => ⟨n,requested.types.tail⟩) <|>
+    (if bs.any (·.hasDefault) then some requested else family.map fun (n,ts) => ⟨n,ts⟩)
+
+def target (src : Inputs) (linked : Checked) (named : Names) (requested : ProcInstance) : Option String := do
+  let choice ← choose src.bindings requested
+  let actual ← (linked.selectMethod requested).toOption
+  guard (actual == choice)
+  let sym ← symbolOf named choice
+  guard (instanceOf named sym == some choice)
+  return sym
+
+theorem target_selected (h : target src linked named request = some symbol) :
+    ∃ i, choose src.bindings request = some i ∧ linked.selectMethod request = .ok i ∧
+      symbolOf named i = some symbol ∧ instanceOf named symbol = some i := by
+  unfold target at h
+  cases request_ : choose src.bindings request <;> simp [request_,bind,Option.bind] at h
+  rename_i choice
+  cases checked : linked.selectMethod request <;> simp [checked,Except.toOption] at h
+  rename_i actual
+  by_cases same : actual = choice
+  · subst actual
+    cases assigned : symbolOf named choice <;> simp [guard,assigned,Option.bind] at h
+    rename_i dest
+    by_cases roundtrip : instanceOf named dest = some choice
+    · simp [guard,roundtrip,Option.bind] at h
+      subst dest
+      exact ⟨choice,rfl,rfl,assigned,roundtrip⟩
+    · simp [guard,roundtrip,Option.bind] at h
+  · simp [guard,same,Option.bind] at h
+
+def instruction (src : Inputs) (linked : Checked) (named : Names)
+    (args : List (String × Ty)) : Instr → Option Instr
+  | .step (.call n ts xs ws) y z =>
+    (target src linked named (.ofCall n ts args)).map fun sym => .step (.call sym [] xs ws) y z
+  | ins => some ins
+
+def decl (d : Proc) (inst : ProcInstance) (symbol : String) : Proc :=
+  let slot := fun (s : Slot) => {s with ty := s.ty.subst (d.params.zip inst.types)}
+  { d with name := symbol, params := [], args := d.args.map slot, locals := d.locals.map slot }
+
+/-- Represent already resolved instructions without asking the SSA builder
+    to optimize them again. The certifier checks the resulting frame too. -/
+def physical (d : Proc) (code : Array Instr) (cleanup : Cleanup)
+    (occupancy : Array Occupancy) : CheckedProc :=
+  let place := fun (_ : IR.Role) (i : Nat) => SSA.Binding.place ⟨i⟩
+  let word := fun a : Arg => match a with | .reg i => SSA.Word.load ⟨i⟩ | .lit n => SSA.Word.literal n
+  let mapped := fun ins : Instr => match ins with
+    | .step op yes no => IR.Instruction.step (op.mapOperands place word) yes no
+    | .jump dst => .jump dst | .ret ok => .ret ok | .fault => .fault
+  let sites := code.map fun i => ({instruction := mapped i} : SSA.Site)
+  {decl := d, graph := SSA.Graph.ofSites sites #[] #[] #[] {}, cleanup, occupancy}
+
+def prepare (src : Inputs) (linked : Checked) (named : Names) (symbol : String) : Option CheckedProc := do
+  let inst ← instanceOf named symbol
+  let d ← src.definition inst.name
+  let mapped := d.code.map (instruction src linked named (d.decl.params.zip inst.types))
+  let worker := physical (decl d.decl inst symbol) (mapped.map (·.getD .fault))
+    (.explicit d.unwind) (d.occupied.map Occupancy.narrow)
+  if d.decl.name = inst.name ∧ d.decl.params.length = inst.types.length ∧ worker.code.map some = mapped
+    then some worker else none
+
+private theorem prepared (h : prepare src linked named symbol = some worker) :
+    ∃ i raw, instanceOf named symbol = some i ∧ src.definition i.name = some raw ∧
+      worker.decl = decl raw.decl i symbol ∧
+      worker.code.map some = raw.code.map (instruction src linked named (raw.decl.params.zip i.types)) := by
+  unfold prepare at h
+  cases request : instanceOf named symbol <;> simp only [request,bind,Option.bind,reduceCtorEq] at h
+  rename_i i
+  cases body : src.definition i.name <;> simp only [body,reduceCtorEq] at h
+  rename_i raw
+  split at h
+  · rename_i agrees
+    cases h
+    exact ⟨i,raw,rfl,body,rfl,agrees.2.2⟩
+  · contradiction
+
+def program (src : Inputs) (linked : Checked) (named : Names) (symbols : List String) : Checked :=
+  {records := linked.records, procs := symbols.filterMap (prepare src linked named)}
+
+/-- Execution of the admitted bodies under the independently selected targets
+    is compared instruction by instruction, including operands and both exits. -/
+structure Certificate (src : Inputs) (linked graph : Checked) (named : Names) (root : String) where
+  symbols : List String
+  rootName : instanceOf named root = some ⟨root,[]⟩
+  link : Link.Certificate (program src linked named symbols) graph id root
+
+def certify (src : Inputs) (linked graph : Checked) (named : Names) (root : String) :
+    Result (Certificate src linked graph named root) := do
+  let symbols := graph.procs.map (·.decl.name)
+  if h : instanceOf named root == some ⟨root,[]⟩ then
+    return ⟨symbols,eq_of_beq h,← Link.certify (program src linked named symbols) graph id root⟩
+  else throw "the proposed specialization changes the entry instance"
+
+theorem Certificate.run (cert : Certificate src linked graph named root) :
+    ∃ a b, (program src linked named cert.symbols).findProc? root = some a ∧
+      graph.findProc? root = some b ∧ Link.SameFrame a.decl b.decl ∧
+      Link.observation (Machine.exec (program src linked named cert.symbols) policy fuel
+        (Machine.frame a args) [] mem) =
+      Link.observation (Machine.exec graph policy fuel (Machine.frame b args) [] mem) := by
+  obtain ⟨a,b,ha,hb,_⟩ := cert.link.valid.pair cert.link.contains
+  exact ⟨a,b,ha,hb,cert.link.run ha hb⟩
+
+private theorem identity : Link.instruction id = id := by
+  funext x
+  unfold Link.instruction
+  split <;> rfl
+
+theorem Certificate.definition (cert : Certificate src linked graph named root)
+    (inside : n ∈ cert.link.names) :
+    ∃ i raw concrete, instanceOf named n = some i ∧ src.definition i.name = some raw ∧
+      graph.findProc? n = some concrete ∧ Link.SameFrame (decl raw.decl i n) concrete.decl ∧
+      concrete.code.map some = raw.code.map (instruction src linked named (raw.decl.params.zip i.types)) := by
+  obtain ⟨a,b,ha,hb,agrees⟩ := cert.link.valid.pair inside
+  rw [Checked.findProc?_eq] at ha
+  have key : a.decl.name = n := by simpa using List.find?_some ha
+  obtain ⟨symbol,_,built⟩ := List.mem_filterMap.mp (List.mem_of_find?_eq_some ha)
+  obtain ⟨inst,raw,request,body,d,code⟩ := prepared built
+  have same : symbol = n := by simpa [d,decl] using key
+  subst symbol
+  obtain ⟨_,_,_,frame,instructions,_⟩ := agrees
+  refine ⟨inst,raw,b,request,body,hb,d ▸ frame,?_⟩
+  simpa [instructions,identity] using code
+
+/-- Every input call maps to its selected, bounds-checked instance. The
+    concrete call keeps the ordered actuals, windows and two continuations.
+    The reverse symbol lookup prevents merging distinct typed targets. -/
+theorem Certificate.call {pc : Nat} (cert : Certificate src linked graph named root)
+    (inside : n ∈ cert.link.names) (instance_ : instanceOf named n = some i)
+    (body : src.definition i.name = some raw) (compiled : graph.findProc? n = some q)
+    (fetch : raw.code[pc]? = some (.step (.call name ts args windows) yes no)) :
+    let request := ProcInstance.ofCall name ts (raw.decl.params.zip i.types)
+    ∃ impl symbol, choose src.bindings request = some impl ∧ linked.selectMethod request = .ok impl ∧
+      instanceOf named symbol = some impl ∧ symbol ∈ cert.link.names ∧
+      q.code[pc]? = some (.step (.call symbol [] args windows) yes no) := by
+  obtain ⟨_,_,_,hi,hs,hq,_,code⟩ := cert.definition inside
+  cases Option.some.inj (hi.symm.trans instance_)
+  cases Option.some.inj (hs.symm.trans body)
+  cases Option.some.inj (hq.symm.trans compiled)
+  have atPC := congrArg (fun code : Array (Option Instr) => code[pc]?) code
+  simp only [Array.getElem?_map,fetch,Option.map_some,instruction] at atPC
+  cases hit : q.code[pc]? <;> simp [hit] at atPC
+  cases picked : target src linked named (ProcInstance.ofCall name ts (raw.decl.params.zip i.types)) <;> simp [instruction,picked] at atPC
+  rename_i sym
+  subst_vars
+  obtain ⟨impl,chosen,checked,_,roundtrip⟩ := target_selected picked
+  obtain ⟨a,b,_,hb,same⟩ := cert.link.valid.pair inside
+  cases Option.some.inj (hb.symm.trans compiled)
+  obtain ⟨_,_,_,_,assigned,closed⟩ := same
+  simp only [identity,Array.map_id] at assigned
+  refine ⟨impl,sym,chosen,checked,roundtrip,closed sym ?_,rfl⟩
+  apply List.mem_filterMap.mpr
+  rw [←assigned]
+  exact ⟨_,Array.mem_toList.mpr (Array.mem_of_getElem? hit),rfl⟩
+
+/-- Link evidence identifies the original member and its signature for every
+    executable worker, including private implementations in other units. -/
+theorem Certificate.package (cert : Certificate (packages units) linked graph named root)
+    (inside : n ∈ cert.link.names) :
+    ∃ u ∈ units, ∃ m ∈ u.members, ∃ i raw q,
+      instanceOf named n = some i ∧ m.signature.name = i.name ∧ m.body = some raw ∧
+      SameContract m.signature raw.decl ∧ graph.findProc? n = some q ∧
+      Link.SameFrame (decl raw.decl i n) q.decl ∧
+      q.code.map some = raw.code.map (instruction (packages units) linked named (raw.decl.params.zip i.types)) := by
+  obtain ⟨i,raw,q,selected,body,rest⟩ := cert.definition inside
+  obtain ⟨u,inU,m,inM,nm,content,header⟩ := package_member body
+  exact ⟨u,inU,m,inM,i,raw,q,selected,nm,content,header,rest⟩
+
+end Vive.Compiler.Correspondence.Selection

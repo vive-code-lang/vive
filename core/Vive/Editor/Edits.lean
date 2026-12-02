@@ -183,7 +183,7 @@ private def packages (r : Input) : IO Program := do
     if let some index := a.sources.index? then
       for u in index.units do
         if let some m := u.parsed then x := x.addModule (label u.disk) u.contents m
-      for f in index.functions do x := x.addValue (label f.path) f
+      for f in index.functions do x := x.addValue (label f.path) f index.types
     for rule in a.sources.rules do
       if !rule.ranges.isEmpty then x := {x with bounds := x.bounds.insert rule.name rule.ranges}
     for s in spec.request.logicalModules.getD [] do
@@ -207,6 +207,30 @@ private def packages (r : Input) : IO Program := do
 
 def load (r : Input) : IO Program :=
   if r.packages.isEmpty then standalone r else packages r
+
+def Program.evidence (input : Program) : Compiler.Coverage.Evidence :=
+  match input.project? with
+  | none => .standalone input.files?
+  | some project =>
+    let images := project.packages.toList.filterMap fun spec =>
+      (project.images.get! spec.request.identity).toOption
+    .package (images.map (·.unit)) (images.filterMap (·.admitted))
+
+def coverage (dir name : String) (flags : List String) : IO UInt32 := do
+  try
+    let spec ← Project.load (dir :: flags).toArray
+    let input ← packages ⟨dir,spec.packages,[]⟩
+    let pkg := (spec.packages.back?.map (·.request.identity)).getD "" ++ "/"
+    let [q] := input.checked.procs.filter (fun q =>
+      (q.decl.name == name || q.decl.sourceName == name) &&
+      (q.decl.linkageOrigin.getD q.decl.origin).startsWith pkg)
+      | throw (IO.userError s!"unknown or ambiguous root package member '{name}'")
+    let report ← IO.ofExcept (Compiler.Coverage.report input.checked (some q.decl.name) none input.evidence)
+    IO.println report.compress
+    return 0
+  catch e =>
+    IO.eprintln e.toString
+    return 1
 
 def Program.declarations (input : Program) : Std.HashMap (String × Nat × String) Source.Declaration := Id.run do
   let mut sites := {}
@@ -292,8 +316,9 @@ def run : IO UInt32 := do
       let query ← IO.ofExcept (Json.parse selection)
       let names ← IO.ofExcept (query.getObjValAs? (List String) "proofs")
       let checks ← IO.ofExcept (query.getObjValAs? (List (String × List String)) "checks")
+      let evidence := input.evidence
       let reports := names.map fun name =>
-        match Compiler.Coverage.report input.checked (some name) with
+        match Compiler.Coverage.report input.checked (some name) none evidence with
         | .ok report => (name,toJson report)
         | .error message => (name,Json.mkObj [("unavailable",toJson message)])
       let observations := checks.map fun (name,args) =>

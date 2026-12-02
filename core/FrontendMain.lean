@@ -14,7 +14,7 @@ def main (args : List String) : IO UInt32 := do
   let usage := "usage: " ++ String.intercalate "\n       "
     ["vive (check | check-exe | run | ssa) FILE [flags or procedure]",
      Compiler.Inspect.usage, Compiler.Coverage.usage, Compiler.LoopReport.usage,
-     "vive package (check|build|pack|interface|lock) MANIFEST", Compiler.Opt.usage]
+     "vive package (check|build|pack|interface|contract|lock) MANIFEST", Compiler.Opt.usage]
   let cmd :: path :: flags := args | IO.eprintln usage; return 2
   if cmd == "loops" then
     let root :: options := flags | IO.eprintln usage; return 2
@@ -30,7 +30,7 @@ def main (args : List String) : IO UInt32 := do
     let result : Frontend.Result String := do
       match cmd with
       | "check" => pure s!"checked {program.procs.length} procedures"
-      | "coverage" => return (← Compiler.Coverage.report program flags.head? (some files.texts.head!.1)).compress
+      | "coverage" => return (← Compiler.Coverage.report program flags.head? (some files.texts.head!.1) (.standalone (some files))).compress
       | "inspect" =>
         let trials := (Compiler.Inspect.trials? (flags.drop 2)).get!
         return (← Compiler.Inspect.atSite files program flags[0]! flags[1]! trials).compress

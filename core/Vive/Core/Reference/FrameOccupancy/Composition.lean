@@ -162,7 +162,7 @@ private structure Edges where
   no : Option Facts := none
 
 private def primitive (a : Facts) : Op → Option Edges
-  | .alloc dst _ => some ⟨a.set! dst .live,some a⟩
+  | .alloc dst _ | .store dst .. => some ⟨a.set! dst .live,some a⟩
   | .scalar dst op => some ⟨a.set! dst .live, if op matches .project .. | .copy _ | .wordOfOctet _ then none else some a⟩
   | .move src dst => some { yes := (a.set! src .vacant).set! dst a[src]! }
   | .drop i | .clear i => some { yes := a.set! i .vacant }
@@ -241,6 +241,15 @@ private theorem primitive_sound (seen : Matches args a s)
     obtain ⟨_,_,done⟩ := Result.bind_ok read
     cases done
     exact seen.put _ rfl
+  case store dst _ _ =>
+    obtain ⟨v,_,body⟩ := Result.bind_ok ran
+    cases v <;> try cases body
+    obtain ⟨_,_,read⟩ := Result.bind_ok body
+    obtain ⟨_,_,done⟩ := Result.bind_ok read
+    dsimp only at done
+    split at done <;> cases done
+    · exact ⟨_,rfl,seen⟩
+    · exact seen.put dst rfl
   case alloc dst n =>
     obtain ⟨_,_,(⟨ok,slots⟩|⟨ok,id,slots⟩)⟩ := alloc_frame ran <;> simp only [Edges.observed,ok,slots]
     · exact ⟨_,rfl,seen⟩

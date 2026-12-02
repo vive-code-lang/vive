@@ -132,6 +132,7 @@ def inputFiles (root : System.FilePath) (identity : String) (ordinary : List Str
 structure SourceIndex where
   units : Array InputFile
   functions : Array CheckedFunction
+  types : TypeEnv
   deriving Inhabited
 
 structure Prepared where
@@ -453,7 +454,7 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) (retainSyntax
       let previous := (lowered[path]?).map (·.declarations) |>.getD #[]
       lowered := lowered.insert path ⟨some path,previous ++ ds,[]⟩
   return {
-    index? := if retainSyntax then some ⟨inputs.units, pipeline.elim #[] (·.checked.functions)⟩ else none
+    index? := if retainSyntax then some ⟨inputs.units, pipeline.elim #[] (·.checked.functions),env⟩ else none
     scope := inputs.scope, infos, coreText, privateNames, frames := physicalSources, signatures, compiled := lowered
     logical := Json.mkObj exports.toList, rules := rules.toList, paths := inputs.paths, uses := imports.map ("module/" ++ ·)
   }

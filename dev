@@ -159,9 +159,13 @@ def run_command(args, parser, resolved, tools):
             return
         run([resolved, 'build', *dict.fromkeys(map(lake_target, targets or TOOLS))], CORE)
         return
-    if args.command in ('edit', 'holes'):
+    project_coverage = args.command == 'coverage' and args.args and (
+        Path(args.args[0]).is_dir() or Path(args.args[0]).suffix in ('.toml', '.vpkg'))
+    if project_coverage and len(args.args) < 2:
+        parser.error('usage: ./dev coverage PROJECT MEMBER [--feature NAME]')
+    if args.command in ('edit', 'holes') or project_coverage:
         run([resolved, '--quiet', '--log-level=error', 'build', 'viveLsp'], CORE, stdout=sys.stderr)
-        command = ([CORE/'.lake/build/bin/viveLsp', '--holes'] if args.command == 'holes'
+        command = ([CORE/'.lake/build/bin/viveLsp', '--' + args.command] if args.command != 'edit'
                    else [sys.executable, '-m', 'surface.tools.batch_edit'])
         run([*command, *args.args], Path.cwd())
         return
