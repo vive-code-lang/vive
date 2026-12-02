@@ -68,33 +68,27 @@ structure WordUse where
   refusal : Option Nat
   deriving Inhabited
 
-/-- Elaborate tokens in the defining lexical environment. No checked body,
-    PC, slot index or instruction is an input to the source reader. -/
-private def read (s : Source) (input : Checked) (name origin : String) :
-    Result (Proc × Array Surface.Frame.Calculation) := do
+private def commands (s : Source) (input : Checked) (name origin : String) (locals : Array String)
+    (lines : Array Vive.Source.Line) (uses : Array Surface.Frame.Calculation := #[])
+    (matchGuards : Std.HashMap Nat (Array Vive.Source.Line) := {}) : Result Proc := do
   let ports ← s.ports
-  let e := s.environment
-  let decl := s.types.declaration s.declaration
-  let forms ← Surface.Frame.elaborate origin (some origin) decl s.body.tokens s.body.logical
-    e.shapes e.calls [] s.defaults e.tables (observe := true)
   let args := ports.map fun a => ({name := a.name,ty := a.ty,live := a.entry,origins := a.roots} : Slot)
-  let locals ← forms.locals.toList.mapM fun x => do
+  let locals ← locals.toList.mapM fun x => do
     let [n,t] := x.splitOn ":" | throw s!"untyped local '{x}'"
-    s.slot n t false
+    s.slot (if n.endsWith "?" then n.dropRight 1 else n) t false
   let names := fun (test : Port → Bool) => (ports.filter test).map (·.name)
   let d : Proc := {
     name,origin,location := origin,params := [],args,locals,yes := names (·.yes),no := names (·.no)
     labels := [],body := #[],valueInputs := names (·.value),requiredReadOnly := s.signature.requiredReadOnly}
-  let uses := forms.calculations.getD #[]
   let starts := Std.HashSet.ofArray (uses.map (·.start))
   let stops := Std.HashSet.ofArray (uses.map (·.stop))
   let mut d := d
-  for i in [:forms.lines.size+1] do
+  for i in [:lines.size+1] do
     if stops.contains i then d := {d with labels := (markAt false i,d.body.size) :: d.labels}
-    if let some guards := forms.matchGuards[i]? then d ← guards.foldlM (appendLine s input) d
+    if let some guards := matchGuards[i]? then d ← guards.foldlM (appendLine s input) d
     if starts.contains i then d := {d with labels := (markAt true i,d.body.size) :: d.labels}
-    if let some line := forms.lines[i]? then d ← appendLine s input d line
-  return (← ValueInputs.expand d,uses)
+    if let some line := lines[i]? then d ← appendLine s input d line
+  return ← ValueInputs.expand d
 
 /-- Named continuations express fallthrough, refusal or a jump to a label.
     The action has resolved operands, but has no physical successor PC. -/
@@ -128,8 +122,10 @@ private def statement (p : Program) (scope : Check.OperandScope) (line : Core.Li
       | throw "expected primitive"
     return .effect op (← Check.Continuation.parse suffix)
 
-def readScript (s : Source) (input : Checked) (name origin : String) : Result Script := do
-  let (d,uses) ← read s input name origin
+def scriptFrom (s : Source) (input : Checked) (name origin : String) (locals : Array String)
+    (lines : Array Vive.Source.Line) (uses : Array Surface.Frame.Calculation := #[])
+    (matchGuards : Std.HashMap Nat (Array Vive.Source.Line) := {}) : Result Script := do
+  let d ← commands s input name origin locals lines uses matchGuards
   let procs := input.procs.map (·.decl)
   let p : Program := {records := input.records,procs}
   let scope : ProcedureScope := {procs,publics := Std.HashMap.ofList (procs.map fun q => (q.name,q))}
@@ -153,6 +149,16 @@ def readScript (s : Source) (input : Checked) (name origin : String) : Result Sc
       ← operands.index u.result,start,stop,refusal⟩ : WordUse)
   let d := {d with labels := d.labels.filter fun (label,_) => !label.startsWith "(expression "}
   return ⟨d,forms,prepared.places,scope,calculations⟩
+
+/-- Elaborate tokens in the defining lexical environment. No checked body,
+    PC, slot index or instruction is an input to the source reader. -/
+def readScript (s : Source) (input : Checked) (name origin : String) :
+    Result Script := do
+  let e := s.environment
+  let decl := s.types.declaration s.declaration
+  let forms ← Surface.Frame.elaborate origin (some origin) decl s.body.tokens s.body.logical
+    e.shapes e.calls [] s.defaults e.tables (observe := true)
+  scriptFrom s input name origin forms.locals forms.lines (forms.calculations.getD #[]) forms.matchGuards
 
 def Script.next (s : Script) (i : Nat) (ok : Bool) (edge : Check.Continuation) : Option Nat :=
   match edge with

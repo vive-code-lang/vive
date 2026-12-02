@@ -14,10 +14,9 @@ def withEntry (g : Checked) (q : CheckedProc) : Checked :=
 private theorem here : (withEntry g q).findProc? q.decl.name = some q := by
   simp [withEntry,Checked.findProc?,findDecl?,List.findM?]
 
-structure Translation (s : Source) (ctx : Selection.Context) (graph : Checked) (q : CheckedProc) where
-  contract : Contract s q
+structure Expansion (commands : Result Script) (ctx : Selection.Context) (graph : Checked) (q : CheckedProc) where
   script : Script
-  parsed : readScript s ctx.linked q.decl.name q.decl.origin = .ok script
+  parsed : commands = .ok script
   schedule : Schedule script ctx
   proc : CheckedProc
   layout : script.interpret ctx graph = .ok proc
@@ -27,13 +26,12 @@ structure Translation (s : Source) (ctx : Selection.Context) (graph : Checked) (
   local_ : proc.decl.nativeLeaf = none
   concrete : q.decl.nativeLeaf = none
 
-abbrev Translation.source (t : Translation s ctx graph q) : Order.Program :=
+abbrev Expansion.source (t : Expansion commands ctx graph q) : Order.Program :=
   ⟨t.script,ctx,graph,t.schedule⟩
 
-def translate (s : Source) (ctx : Selection.Context) (graph : Checked) (q : CheckedProc) :
-    Result (Translation s ctx graph q) := do
-  let frame ← contract s q
-  match parsed : readScript s ctx.linked q.decl.name q.decl.origin with
+def certifyCommands (ctx : Selection.Context) (graph : Checked) (q : CheckedProc)
+    (commands : Result Script) : Result (Expansion commands ctx graph q) := do
+  match commands with
   | .error e => throw e
   | .ok script =>
     let schedule ← script.schedule ctx
@@ -45,10 +43,19 @@ def translate (s : Source) (ctx : Selection.Context) (graph : Checked) (q : Chec
         let source : Order.Program := ⟨script,ctx,graph,schedule⟩
         let order ← Order.certify source q
         let words ← certifyUses source.read q.decl.slots.length script.calculations
-        return ⟨frame,script,parsed,schedule,proc,h,order.down,words.down,valid.1,valid.2.1,valid.2.2⟩
+        return ⟨script,rfl,schedule,proc,h,order.down,words.down,valid.1,valid.2.1,valid.2.2⟩
       else throw "expected a concrete framed definition"
 
-private def simple (input graph : Checked) (named : Selection.Names) : Selection.Context :=
+structure Translation (s : Source) (ctx : Selection.Context) (graph : Checked) (q : CheckedProc)
+    extends Expansion (readScript s ctx.linked q.decl.name q.decl.origin) ctx graph q where
+  contract : Contract s q
+
+def translate (s : Source) (ctx : Selection.Context) (graph : Checked) (q : CheckedProc) :
+    Result (Translation s ctx graph q) := do
+  let frame ← contract s q
+  return ⟨← certifyCommands ctx graph q (readScript s ctx.linked q.decl.name q.decl.origin),frame⟩
+
+def simple (input graph : Checked) (named : Selection.Names) : Selection.Context :=
   ⟨Selection.standalone input,input,named,graph.byteData,⟨"",[],default⟩⟩
 
 structure Certificate (s : Source) (input graph : Checked) (named : Selection.Names) (q : CheckedProc)
@@ -91,7 +98,9 @@ theorem Translation.word (cert : Translation s ctx graph q)
 open Reference.Machine in
 /-- Equality of obtainable outcomes, including memory and arbitrary
     external observations. Only the number of pure jumps can differ. -/
-theorem Certificate.run (cert : Certificate s input graph named q)
+theorem Expansion.run (cert : Expansion commands ctx graph q)
+    (forward : Alignment.Certificate (withEntry graph cert.proc) graph q.decl.name)
+    (backward : Alignment.Certificate graph (withEntry graph cert.proc) q.decl.name)
     (target : graph.findProc? q.decl.name = some q) :
     (∃ result, Provider.Execution (withEntry graph cert.proc) policy oracle
       (frame cert.proc args) [] m before result out after ∧ Link.outcome result = observed) ↔
@@ -102,10 +111,19 @@ theorem Certificate.run (cert : Certificate s input graph named q)
     exact here
   constructor
   · rintro ⟨result,exec,eq⟩
-    obtain ⟨r,run,same⟩ := cert.forward.run source target cert.local_ exec
+    obtain ⟨r,run,same⟩ := forward.run source target cert.local_ exec
     exact ⟨r,run,same.symm.trans eq⟩
   · rintro ⟨result,exec,eq⟩
-    obtain ⟨r,run,same⟩ := cert.backward.run target source cert.concrete exec
+    obtain ⟨r,run,same⟩ := backward.run target source cert.concrete exec
     exact ⟨r,run,same.symm.trans eq⟩
+
+open Reference.Machine in
+theorem Certificate.run (cert : Certificate s input graph named q)
+    (target : graph.findProc? q.decl.name = some q) :
+    (∃ result, Provider.Execution (withEntry graph cert.proc) policy oracle
+      (frame cert.proc args) [] m before result out after ∧ Link.outcome result = observed) ↔
+    (∃ result, Provider.Execution graph policy oracle
+      (frame q args) [] m before result out after ∧ Link.outcome result = observed) :=
+  cert.toExpansion.run cert.forward cert.backward target
 
 end Vive.Compiler.Correspondence.Frame
