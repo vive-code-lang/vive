@@ -365,7 +365,7 @@ private def placeCalls (tokens : Array Token) : Array Token := Id.run do
     let start := i
     i := i+1
     while i+1 < tokens.size && tokens[i]!.line == first.line do i := i+1
-    let head := if first.text == "invoke" then start+1 else start
+    let head := if ["invoke","isolated"].contains first.text then start+1 else start
     if head >= i || !Identifier.valid tokens[head]!.text then continue
     if head == start && ["let","if","else","while","for","with","guard","on","return","fail",
         "goto","static","expand","read","write","drop","clear","match","case","retry","repeat","until",

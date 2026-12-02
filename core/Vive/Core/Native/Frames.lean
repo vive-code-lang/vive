@@ -15,7 +15,7 @@ structure Frames where
   banks : Std.HashSet String := {}
   runtime : Bool := false
   channel : Bool := false
-  mayWait : Bool := false
+  interacting : Std.HashSet String := {}
   silent : Std.HashMap String Bool := {}
   saved : Std.HashMap String (List Nat) := {}
   privateBanks : Std.HashMap String Nat := {}
@@ -44,13 +44,8 @@ def Frames.lower (optimized : Optimizer.Program) (inputs : InputPlan) (faulty : 
           | .bank .cleanup => saves
           | .alloc .. | .fromWords .. | .reserve .. | .move .. => observe || saves
           | _ => false
-        match op with
-        | .protocol (.recvWord wait _) | .protocol (.sendWord wait _)
-        | .protocol (.channel (.send wait _)) | .protocol (.channel (.recv wait _)) =>
-          frames := {frames with channel := true, mayWait := frames.mayWait || wait}
-        | .protocol (.channel _) => frames := {frames with channel := true}
-        | .protocol (.publication .poll) => frames := {frames with mayWait := true}
-        | _ => pure ()
+        if op matches .protocol (.recvWord ..) | .protocol (.sendWord ..) | .protocol (.channel _) then
+          frames := {frames with channel := true}
         if needsBank then frames := {frames with banks := frames.banks.insert p.decl.name}
         let callsRuntime := op matches .bank (.copy ..) | .bank (.views ..) | .choice | .protocol _
         if needsBank || callsRuntime then frames := {frames with runtime := true}

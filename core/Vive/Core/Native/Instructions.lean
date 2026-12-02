@@ -131,7 +131,10 @@ def Emitter.joined (e : Emitter) (s : Parallel.Site) : Result Statement := do
   let fields := String.intercalate ", " (rightArgs ++ (if channel then ["vive_channel_local"] else []) ++ ["false"])
   let start := "pthread_create(&thread, NULL, " ++ name ++ ", &frame)"
   let join := "if (pthread_join(thread, NULL)) abort();" ++ (if channel then " vive_channel_local = frame.channel;" else "")
-  let serial := total && !e.frames.mayWait
+  -- Independence is transitive and local to these two concrete workers.
+  -- A threadsafe provider can still wait for a sibling.
+  let serial := total && !e.frames.interacting.contains s.left.name &&
+    !e.frames.interacting.contains s.right.name
   let failed : Statement := if total then "_Exit(70);" else go s.unstarted
   let dispatch : Statement := if serial then "bool started = !" ++ start ++ ";"
     else "if (" ++ start ++ ") " ++ failed

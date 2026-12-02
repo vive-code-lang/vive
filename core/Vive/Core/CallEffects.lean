@@ -25,43 +25,99 @@ structure OpenCallEffects where
 structure CallRestrictions where
   names : List String
   instances : List (ProcInstance × Bool) := []
+  blocked : Std.HashSet String := .ofList names
+  selected : Std.HashMap ProcInstance Bool := .ofList instances
+  nativeTypes : Std.HashSet String := {}
   /-- Distinguish intrinsic restrictions from those depending on a selected method. -/
   openEffects : Option OpenCallEffects := none
 
 def CallRestrictions.contains (r : CallRestrictions) (name : String) (types : List Ty) : Bool :=
-  (r.instances.lookup ⟨name, types⟩).getD (r.names.contains name)
+  r.selected.getD ⟨name, types⟩ (r.blocked.contains name)
 
-/-- One reverse-edge walk, including recursive components. Each vertex
-    is expanded once regardless of the number of roots that share it. -/
-def dependentNames [BEq α] [Hashable α] (edges : List (α × α)) (seeds : List α) : List α := Id.run do
-  if seeds.isEmpty then return []
-  let mut back : Std.HashMap α (List α) := {}
-  for (caller, callee) in edges do
-    back := back.alter callee fun xs => some (caller :: xs.getD [])
-  let mut visited := Std.HashSet.ofList seeds
-  let mut pending := visited.toList
-  for _ in [:visited.size + edges.length] do
-    let n :: rest := pending | break
-    pending := rest
-    for caller in back.getD n [] do
-      let (seen,xs) := visited.containsThenInsert caller
-      visited := xs
-      unless seen do pending := caller :: pending
-  return visited.toList
+/-- A restriction flows from a callee to its callers, including inside an
+    SCC. Only the affected callers enter the certified reachability walk. -/
+private def predecessors {α : Type} [BEq α] [Hashable α] (edges : List (α × α)) :
+    Std.HashMap α (List α) :=
+  edges.foldr (fun (caller,callee) index =>
+    index.insert callee (caller :: index[callee]?.getD [])) {}
 
-/-- Native operations may also be implicit in the representation. -/
-def externalStorage (records : Std.HashMap String Record) (types : List Ty) : Result Bool := do
-  return (← Ty.storedTypes records types).any fun
-    | .host .. => true
-    | .named n _ => (records[n]?).any fun r =>
-        r.isHostOwned || r.isHostView || r.allocator.isSome || !r.vtable.isEmpty
-    | _ => false
+private theorem predecessor {α : Type} [BEq α] [LawfulBEq α] [Hashable α]
+    {a b : α} {edges : List (α × α)} (present : (a,b) ∈ edges) :
+    a ∈ (predecessors edges)[b]?.getD [] := by
+  induction edges with
+  | nil => cases present
+  | cons item rest ih =>
+    obtain ⟨c,k⟩ := item
+    rcases List.mem_cons.mp present with same | later
+    · cases same
+      simp [predecessors]
+    · by_cases same : k = b
+      · subst k
+        simpa [predecessors] using List.mem_cons_of_mem c (ih later)
+      · simpa [predecessors,Std.HashMap.getElem?_insert,same] using ih later
+
+def dependents {α : Type} [BEq α] [Hashable α] [LawfulBEq α]
+    (edges : List (α × α)) (seeds : List α) : Result (List α) :=
+  if seeds.isEmpty then .ok [] else
+    let back := predecessors edges
+    Analysis.Reachable.reachableFromRoots seeds fun n => .ok (back[n]?.getD [])
+
+/-- An admitted vertex has no direct exclusion, and each callee stays
+    admitted. This also holds when nodes identify concrete method instances. -/
+theorem unaffected_calls {α : Type} [BEq α] [Hashable α] [LawfulBEq α]
+    {a : α} {edges : List (α × α)} {seeds excluded : List α}
+    (solved : dependents edges seeds = .ok excluded) (admitted : a ∉ excluded) :
+    a ∉ seeds ∧ ∀ b, (a,b) ∈ edges → b ∉ excluded := by
+  cases seeds with
+  | nil =>
+    simp [dependents] at solved
+    simp [solved]
+  | cons h t =>
+    simp only [dependents,List.isEmpty_cons,Bool.false_eq_true,if_false] at solved
+    obtain ⟨_,exactly,closed⟩ := Analysis.Reachable.reachableFromRoots_exact solved
+    refine ⟨fun seed => admitted ((exactly a).mpr (.root seed)),?_⟩
+    intro b edge unsafe_
+    obtain ⟨cs,hcs,all⟩ := closed b unsafe_
+    cases Except.ok.inj hcs
+    exact admitted (all a (predecessor edge))
+
+/-- Inspect the type spelling once. Nominal representation dependencies are
+    computed once per graph, even for recursive generic stores. Explicit type
+    arguments also matter when a callee installs one in hidden local storage. -/
+private partial def nativeType (test : String → Bool) : Ty → Bool
+  | .host .. => true
+  | .named n ts => test n || ts.any (nativeType test)
+  | .view _ t | .array _ t | .cell t | .buf t | .slots t | .compact t | .ref t | .slice t =>
+    nativeType test t
+  | _ => false
+
+private partial def nominalEdges (caller : String) (edges : List (String × String)) : Ty → List (String × String)
+  | .named n ts => ts.foldl (nominalEdges caller) ((caller,n) :: edges)
+  | .view _ t | .array _ t | .cell t | .buf t | .slots t | .compact t | .ref t | .slice t =>
+    nominalEdges caller edges t
+  | _ => edges
+
+/-- A storage provider supplies no concurrency guarantee for implicit
+    allocation or disposal. Opaque host views also escape isolation. -/
+private def nativeTypes (records : List Record) : Result (Std.HashSet String) := do
+  let seeds := records.filterMap fun r =>
+    if r.isHostOwned || r.isHostView || r.allocator.isSome || !r.vtable.isEmpty ||
+        r.fields.any (fun f => nativeType (fun _ => false) f.ty) then some r.name else none
+  if seeds.isEmpty then return {}
+  let mut edges := []
+  for r in records do
+    for f in r.fields do edges := nominalEdges r.name edges f.ty
+  return .ofList (← dependents edges seeds)
+
+def CallRestrictions.external (effects : CallRestrictions) (types : List Ty) :=
+  types.any (nativeType effects.nativeTypes.contains)
 
 private inductive Site where
   | direct
   | call (name : String)
 
 private structure RestrictionGraph where
+  nativeTypes : Std.HashSet String
   direct : List String
   openMethods : List String
   edges : List (String × String)
@@ -70,23 +126,25 @@ private def Checked.restrictionGraph (p : Checked) (workers isolated : Bool) : R
   let mut direct := []
   let mut openMethods := []
   let mut edges := []
-  let records := Std.HashMap.ofList (p.records.map fun r => (r.name,r))
+  let externalTypes ← if workers then nativeTypes p.records else pure {}
+  let external := nativeType externalTypes.contains
+  let methods := Std.HashMap.ofList p.methods
   for proc in p.procs do
     let d := proc.decl
     if let some (.linked worker) := d.nativeLeaf then
       if !workers && worker.mayFault then direct := d.name :: direct
       if workers && !worker.workerSafe then direct := d.name :: direct
     else if workers && d.nativeLeaf.isSome && !d.threadSafeForeign then direct := d.name :: direct
+    if workers && d.slots.any (fun s => external s.ty) then direct := d.name :: direct
     if isolated then
-      let external := match d.nativeLeaf with
+      let provider := match d.nativeLeaf with
         | some (.linked w) => !w.isolated
         | some _ => true
         | none => false
-      if external || d.capabilities.used || proc.code.any (· matches .step (.protocol _) .. | .step .choice ..) ||
-          (← externalStorage records (d.slots.map (·.ty))) then
+      if provider || d.capabilities.used || proc.code.any (· matches .step (.protocol _) .. | .step .choice ..) then
         direct := d.name :: direct
     if let some (name,_) := d.callback then edges := (d.name,name) :: edges
-    if let some bindings := p.methods.lookup d.name then
+    if let some bindings := methods[d.name]? then
       if !bindings.hasDefault && bindings.targets.isEmpty && bindings.receivers.isEmpty && bindings.families.isEmpty then openMethods := d.name :: openMethods
       for target in bindings.targets.map Prod.snd ++ bindings.receivers.map Prod.snd ++ bindings.families.map (·.2.target) do
         edges := (d.name, target) :: edges
@@ -100,21 +158,24 @@ private def Checked.restrictionGraph (p : Checked) (workers isolated : Bool) : R
       | .call name => edges := (d.name, name) :: edges
     if workers then
       for ins in proc.code do
-        if let .step (.call name ..) .. := ins then edges := (d.name, name) :: edges
-  return ⟨direct, openMethods, edges⟩
+        if let .step (.call name types ..) .. := ins then
+          if types.any external then direct := d.name :: direct
+          edges := (d.name, name) :: edges
+  return ⟨externalTypes, direct, openMethods, edges⟩
 
 private def RestrictionGraph.resolve (g : RestrictionGraph) (p : Checked)
     (instances : List ProcInstance) : Result CallRestrictions := do
-  let names := dependentNames g.edges (g.openMethods ++ g.direct)
-  if instances.isEmpty then return {names}
+  let names ← dependents g.edges (g.openMethods ++ g.direct)
+  if instances.isEmpty then return {names, nativeTypes := g.nativeTypes}
+  let procs := p.proceduresByName
   let mut concreteEdges := []
   for inst in instances do
-    let d ← p.procedure inst.name
+    let some d := procs[inst.name]? | throw s!"unknown procedure '{inst.name}'"
     let calls ← p.selectCallees (← d.calleesAt inst.types)
     for callee in calls do concreteEdges := (inst, callee) :: concreteEdges
   let direct := Std.HashSet.ofList g.direct
-  let blocked := Std.HashSet.ofList (dependentNames concreteEdges (instances.filter fun i => direct.contains i.name))
-  return {names, instances := instances.map fun i => (i, blocked.contains i)}
+  let blocked := Std.HashSet.ofList (← dependents concreteEdges (instances.filter fun i => direct.contains i.name))
+  return {names, nativeTypes := g.nativeTypes, instances := instances.map fun i => (i, blocked.contains i)}
 
 /-- A frame needs implicit disposal if its callee can fault. An open callee may
     acquire or lose that effect when its type arguments select an implementation. -/
@@ -123,12 +184,12 @@ inductive FaultEffect where
   deriving BEq, Inhabited
 
 private def CallRestrictions.bodyEffect (r : CallRestrictions) (f : OpenCallEffects) (name : String) (types : List Ty) : FaultEffect :=
-  match r.instances.lookup ⟨name, types⟩ with
+  match r.selected[ProcInstance.mk name types]? with
   | some result => if result then .canFault else .safe
   | none =>
     if f.intrinsic.contains name then .canFault
     else if f.dependent.contains name then .conditional
-    else if r.names.contains name then .canFault else .safe
+    else if r.blocked.contains name then .canFault else .safe
 
 def CallRestrictions.callEffect (r : CallRestrictions) (name : String) (types : List Ty) : FaultEffect := Id.run do
   let some f := r.openEffects | return if r.contains name types then .canFault else .safe
@@ -151,15 +212,15 @@ def Checked.callRestrictions (p : Checked) (instances : List ProcInstance) (work
   -- A path crossing an open choice must be checked with the concrete types.
   let dynamic := Std.HashSet.ofList choices
   let fixedEdges := graph.edges.filter fun (caller, _) => !dynamic.contains caller
-  let intrinsic := dependentNames fixedEdges (graph.direct.filter (!dynamic.contains ·))
+  let intrinsic ← dependents fixedEdges (graph.direct.filter (!dynamic.contains ·))
   -- Only the defining module can specialize an ordinary generic. The
   -- restriction graph already visits its default and every override.
   -- Extensible methods remain conditional, even through a closed helper.
   let closed := Std.HashSet.ofList <| p.procs.filterMap fun q =>
     if q.decl.isMethod || q.decl.policyDefault then none else some q.decl.name
-  let blocked := Std.HashSet.ofList known.names
+  let blocked := known.blocked
   let seeds := choices.filter fun n => !closed.contains n || blocked.contains n
-  let dependent := Std.HashSet.ofList (dependentNames graph.edges seeds)
+  let dependent := Std.HashSet.ofList (← dependents graph.edges seeds)
   let methods := p.methods.filter fun (n,_) => dependent.contains n
   return {known with openEffects := some ⟨.ofList methods, .ofList intrinsic, dependent⟩}
 

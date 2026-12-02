@@ -83,27 +83,26 @@ def reduce (ctx : Context) (procedure : String) (use : Use) : Result (List Fact)
     return ps.map fun n => fact (.property kind (.var n))
   match use.goal with
   | .property kind ty => properties kind ty
-  | .isolated app =>
-    let effects ← ctx.isolation.get
+  | .isolated app | .workerSafe app =>
+    let isolated := use.goal matches .isolated _
+    let kind := if isolated then "isolated call" else "parallel worker"
+    let effects ← if isolated then ctx.isolation.get else
+      ctx.workers.elim (throw "missing worker effects") pure
     match effects.callEffect app.name app.types with
     | .safe =>
+      if effects.external app.types then
+        throw s!"{use.location}: {kind} '{app.name}' uses storage with an implicit native provider"
+      -- Open type arguments can acquire an allocator or an opaque host
+      -- representation even if the selected procedure never changes.
       if !ctx.isConcrete procedure && !app.types.isEmpty then return [fact use.goal]
-      let records := Std.HashMap.ofList (program.records.map fun r => (r.name,r))
-      if ← externalStorage records app.types then
-        throw s!"{use.location}: isolated call '{app.name}' uses host storage"
       return []
     | .conditional =>
-      if ctx.isConcrete procedure then throw s!"{use.location}: cannot establish isolation for '{app.name}'"
+      if ctx.isConcrete procedure then throw s!"{use.location}: cannot establish {kind} safety for '{app.name}'"
       return [fact use.goal]
-    | .canFault => throw s!"{use.location}: isolated call '{app.name}' can fault, communicate or use a native provider"
-  | .workerSafe app =>
-    match ctx.workers.elim FaultEffect.canFault (·.callEffect app.name app.types) with
-    | .safe => return []
-    | .conditional =>
-      if ctx.isConcrete procedure then
-        throw s!"{use.location}: cannot establish worker safety for '{app.name}'"
-      return [fact use.goal]
-    | .canFault => throw s!"{use.location}: parallel worker '{app.name}' can fault or reach a foreign provider without the threadsafe contract"
+    | .canFault =>
+      let reason := if isolated then "can fault, communicate or use a native provider"
+        else "can fault or reach a foreign provider without the threadsafe contract"
+      throw s!"{use.location}: {kind} '{app.name}' {reason}"
   | .disposeOnFault app ty =>
     match ctx.faults.callEffect app.name app.types with
     | .safe => return []

@@ -130,7 +130,7 @@ private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
 
 private def singleOperation (worker := false) : Compile (Site × List String) := do
   let start ← peek
-  let isolated ← if !worker && (← peekAt 1).text != "(" then accept "isolated" else pure false
+  let isolated ← if !worker && Identifier.valid (← peekAt 1).text then accept "isolated" else pure false
   let explicit ← accept "invoke"
   let op ← callTarget (← wordsUntil ["("])
   let invoke := worker || isolated || explicit || ((← get).logical.isSome && (← hasCall (Source.Targets.name op)))

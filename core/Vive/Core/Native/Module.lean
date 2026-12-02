@@ -111,10 +111,14 @@ def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layou
         | .lanes plan => SignedLanes.needsShift32 plan | _ => false) then
     widths := widths.push .u32
   let faulty ← graph.faultingProcs
+  let frames := Frames.lower optimized inputs faulty observe freshBanks
+  let interacting ← if graph.procs.any (fun q => q.decl.body.any (·.totalFork)) then
+      pure (← graph.callRestrictions [] true true).blocked
+    else pure {}
   let runStores ← intervalStores graph root layout
   return {
     effects := optimized.effects, graph, layout := {layout with runStores}, inputs, faulty, widths := widths.toList, lanes := lanes.toList, fixedReads, fpEnvironment,
     admittedByteLoans, procedureIds := graph.procs.zipIdx.foldr (fun (p,i) ids => ids.insert p.decl.name i) {},
-    frames := Frames.lower optimized inputs faulty observe freshBanks}
+    frames := {frames with interacting}}
 
 end Vive.Core.Native

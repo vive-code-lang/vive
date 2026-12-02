@@ -92,7 +92,8 @@ private def blockOf (p : CheckedProc) (n : Names) (pc : Nat) (ins : Instr) : Blo
   | .step op yes no =>
     let words := raw p pc
     let words := match op, words with
-      | .call callee _ _ _, _ :: _ :: args => ["call",callee] ++ args.map (fun w => n.print.getD w w)
+      | .call callee _ _ _, _ :: _ :: args =>
+        [if p.decl.body[pc]!.isolatedCall then "call.isolated" else "call",callee] ++ args.map (fun w => n.print.getD w w)
       | _, head :: args => head :: args.map (fun w => n.print.getD w w)
       | _, [] => []
     return ⟨String.intercalate " " words,some yes,if op.mayFail then some no else none,loc,some pc⟩
@@ -137,7 +138,7 @@ private def Frame.declaration (f original : Frame) (p : CheckedProc) : Result Pr
       | _, [] => throw "missing instruction"
     else do
       match ← wordsOf b.instruction with
-      | "call" :: callee :: args => pure (["call",callee] ++ args.map fun w => n.read.getD w w)
+      | "call" :: callee :: args | "call.isolated" :: callee :: args => pure (["call",callee] ++ args.map fun w => n.read.getD w w)
       | op :: args => pure (op :: args.map fun w => n.read.getD w w)
       | [] => throw "missing instruction"
     if ["return","fault"].contains (words.headD "") && (b.success.isSome || b.refusal.isSome) then
@@ -153,7 +154,9 @@ private def Frame.declaration (f original : Frame) (p : CheckedProc) : Result Pr
         if [["return","ok"],["return","err"],["fault"]].contains words then pure [words]
         else throw s!"{f.name} [{pc}]: missing successor"
       | none, some _ => throw "refusal requires a success edge"
-    for op in ops do body := body.push {content := op,location := (old.map (·.location)).getD s!"{f.name}:{pc}"}
+    for op in ops do
+      let isolatedCall := op.head? == some "call" && b.instruction.startsWith "call.isolated "
+      body := body.push {content := op, isolatedCall, location := (old.map (·.location)).getD s!"{f.name}:{pc}"}
   return {p.decl with body,labels := labels.reverse,valueInputs := [],stagedResults := []}
 
 private def FrameSlot.agrees (issued saved : FrameSlot) : Bool :=

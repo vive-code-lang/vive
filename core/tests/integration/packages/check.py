@@ -418,6 +418,21 @@ _Bool external_provider(uint64_t n, uint64_t *a, uint64_t *b) {
     assert not lib.vive_read_pair(word(0), *pair) and (a.value, b.value) == (5, 6)
     assert lib.vive_call_leaf(word(5), ctypes.byref(a)) and a.value == 11
 
+    # The same ABI and concurrent-call grant cannot discharge isolation once
+    # a private implementation starts using the host. Exercise an opaque
+    # package replacement against an already admitted client.
+    original = (provider / "lib.vive").read_text()
+    (app / "lib.vive").write_text("""fn call_leaf(n:word) -> out:word
+  isolated public_leaf n out ?
+""")
+    (provider / "lib.vive").write_text(original.replace("a,b = read_pair(n)?", "a = n\n  b = n + 1"))
+    invoke(provider, cache, "pack", "--no-summaries", "-o", work / "provider.vpkg")
+    invoke(app, cache, "check")
+    (provider / "lib.vive").write_text(original)
+    invoke(provider, cache, "pack", "--no-summaries", "-o", work / "provider.vpkg")
+    reason = invoke(app, cache, "check", success=False)
+    assert "isolated call" in reason and "public_leaf" in reason, reason
+
 
 def propagated_effect(work):
     leaf, client = work/"leaf", work/"forwarder"
