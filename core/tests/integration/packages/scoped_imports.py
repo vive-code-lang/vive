@@ -138,6 +138,39 @@ def scope(work):
         assert invoke(root, "run", "--entry", "f", "--inputs", "7", cache=cache)["result"] == 7
 
 
+def export_promises(work):
+    # No caller instantiates T. An edit can strengthen the open obligation
+    # even when the result slots and present-day specializations agree.
+    template = """proc compute<T> in x:ref<T> out?:word ok = out err =
+  set out 42
+  return ok
+end
+"""
+    lib = package(work, "stable", template)
+    app = package(work, "downstream", "", "stable")
+    baseline = invoke(lib, "contract")
+    spec = lib / "promises.json"
+    spec.write_text(json.dumps(baseline))
+    manifest = lib / "vive.toml"
+    manifest.write_text(manifest.read_text().replace("[package]", '[package]\ncontract="promises.json"'))
+    invoke(app)
+    (lib / "lib.vive").write_text(template.replace("set out 42", "ref.hash out x"))
+    for cache in ("cache", "cold"):
+        invoke(app, cache=cache, error="compute.requires now needs")
+    newer = invoke(lib, "contract")
+    spec.write_text(json.dumps(newer))
+    invoke(app)
+    # Changing just the ceiling must take effect on a fully warm cache.
+    spec.write_text(json.dumps(baseline))
+    invoke(app, error="compute.requires now needs")
+    spec.write_text(json.dumps(newer))
+    (lib / "lib.vive").write_text(template)
+    invoke(app)
+    artifact = work / "stable.vpkg"
+    invoke(lib, "pack", "--no-summaries", "-o", str(artifact))
+    assert invoke(artifact, "contract", "--entry", "compute") == baseline
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-scope-") as d:
         scope(Path(d))
@@ -145,4 +178,5 @@ if __name__ == "__main__":
         policy_diamond(Path(d))
         open_receiver(Path(d))
         private_fault(Path(d))
+        export_promises(Path(d))
     print("Scoped aliases, missing calls and specialized policy edits passed.")

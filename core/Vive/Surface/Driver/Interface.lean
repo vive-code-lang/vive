@@ -3,6 +3,7 @@ import Vive.Surface.Driver.Wire
 import Vive.Surface.Driver.Fingerprint
 import Vive.Surface.Layout
 import Vive.Surface.Host
+import Vive.Surface.SyntaxJson
 
 namespace Vive.Surface.Driver
 open Lean
@@ -139,17 +140,6 @@ private def hostSchemas (i : Interface) (functions : Array CheckedFunction) : Ex
   hostSchemasFor i.provider <| functions.flatMap fun fn => fn.params.filterMap fun (_,ty) => match ty with
     | .host n => some n | _ => none
 
-/-- A stable scheme header describes required relationships, not checked body
-    instances or optimizer summaries. Source graph identity governs body reuse. -/
-def numericSchemeJson (scheme : NumericScheme) : Json := Id.run do
-  let .function fn := scheme.decl.value | return .null
-  return json [("type_parameters",.arr <| fn.typeParameters.map fun t =>
-      .arr #[toJson t.text,toJson "NumericDomain"]),
-    ("parameters",.arr <| fn.params.map fun p =>
-      .arr #[toJson p.name.text,toJson (p.type.map TypeRef.spelling |>.getD "")]),
-    ("result",toJson (fn.result.map TypeRef.spelling |>.getD "")),
-    ("checking",toJson "per-closed-instance"),("surface_only",toJson true)]
-
 private def schemeRoots (env : TypeEnv) (scheme : NumericScheme) : Array Ty := Id.run do
   let .function fn := scheme.decl.value | return #[]
   let binders := fn.typeParameters.map (·.text)
@@ -195,7 +185,7 @@ def Interface.api (i : Interface) (entry : Option String := none) : Except Strin
     definitions := definitions.push (n,defn)
   fields := ("functions",json definitions.toList) :: fields
   unless schemes.isEmpty do
-    fields := ("schemes",json <| schemes.toList.map fun (name,scheme) => (name,numericSchemeJson scheme)) :: fields
+    fields := ("schemes",json <| schemes.toList.map fun (name,scheme) => (name,SyntaxJson.numericScheme scheme.decl)) :: fields
   fields := ("domains",json (env.domains.toList.filterMap fun (n,d) => if used.contains n then some (n,domainJson d) else none)) :: fields
   let records := env.records.toList.filterMap fun (n,r) => if used.contains n then some (n,recordJson r) else none
   if !records.isEmpty then fields := ("records",json records) :: fields
@@ -232,7 +222,7 @@ def Interface.inspect (i : Interface) (observations := false) : Except String Js
   let schemes := i.checked.numericSchemes.toList.map fun scheme =>
     let instances := (i.checked.functions.filter fun f =>
       f.templateOrigin.any (·.declaration == scheme.decl.name.text)).map (·.decl.name.text)
-    (scheme.decl.name.text,(numericSchemeJson scheme).setObjVal! "checked_instances" (toJson instances.qsort))
+    (scheme.decl.name.text,(SyntaxJson.numericScheme scheme.decl).setObjVal! "checked_instances" (toJson instances.qsort))
   return result.setObjVal! "schemes" (json schemes)
 
 end Vive.Surface.Driver

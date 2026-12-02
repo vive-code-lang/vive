@@ -126,6 +126,8 @@ def admit(packages, compiler, compiler_id, store, work, stats):
         inputs = [compiler_id, index_stamp, p.sources, p.providers, [d.key for d in p.dependencies]]
         if p.modules:
             inputs.append(p.modules)
+        if p.contract:
+            inputs.append(file_stamps([p.path.parent / p.contract]))
         try:
             same_files = bool(old) and file_stamps(old["files"]) == old["files"]
         except FileNotFoundError:
@@ -169,7 +171,7 @@ def admit(packages, compiler, compiler_id, store, work, stats):
                     previous = None
                 if previous:
                     prev.write_text(previous)
-                req = dict(identity=p.identity, directory=str(p.path.parent), sources=p.sources,
+                req = dict(identity=p.identity, directory=str(p.path.parent), sources=p.sources, contract=p.contract,
                            logicalModules=p.modules, providers=sorted(p.providers.items()),
                            previous=str(prev) if previous else None)
                 dest = work / f"{idx}.admitted"

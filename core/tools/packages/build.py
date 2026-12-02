@@ -54,6 +54,12 @@ def build(args, packages, store, work, compiler, compiler_id):
                  linked=False, plan_rebuilt=False, packages=[p.identity for p in packages])
     images, indices, installed, body_versions, structure = admit(
         packages, compiler, compiler_id, store, work, stats)
+    if args.action == "contract":
+        header = images.header(root)
+        query = dict(image=header, logical=header.get("logical", {}), entry=args.entry)
+        dest = work / "contract"
+        compiler("contract", write(work / "contract-request", query), dest)
+        return json.loads(dest.read_bytes()), None
     stats["check_seconds"] = time.perf_counter() - args.started
     if args.action == "check":
         return stats, None
@@ -398,14 +404,14 @@ def compile_project(args, packages, binary, compiler, outputs):
         out = args.output or root.path.parent / ".vive-build" / (root.name + ".vpkg")
         publish(out, product)
         result.update(output=str(out), binary_bytes=len(product))
-    if args.action not in ("interface", "signature", "run", "inspect"):
+    if args.action not in ("interface", "contract", "signature", "run", "inspect"):
         result["seconds"] = time.perf_counter() - args.started
     return result
 
 
 def main(args=None):
     p = argparse.ArgumentParser(prog="vive package")
-    p.add_argument("action", choices=("build", "check", "interface", "signature", "lock", "pack", "run", "test", "deps", "inspect"))
+    p.add_argument("action", choices=("build", "check", "interface", "contract", "signature", "lock", "pack", "run", "test", "deps", "inspect"))
     p.add_argument("manifest", type=Path, nargs="?", default=Path("."))
     p.add_argument("--cache", type=Path, default=Path(os.getenv("XDG_CACHE_HOME", Path.home()/".cache"))/"vive"/"packages")
     p.add_argument("--feature", action="append", default=[])
@@ -460,6 +466,8 @@ def main(args=None):
     try:
         packages = resolve(ns.manifest, ns.feature)
         root = packages[-1]
+        if ns.action == "contract":
+            root.contract = None  # Inspect changes before revising the root's promises.
         lockfile = root.path.with_name("vive.lock")
         if ns.action == "lock":
             publish(lockfile, (json.dumps(lock(packages), indent=2)+"\n").encode())

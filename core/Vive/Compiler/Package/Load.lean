@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Package.Admission
+import Vive.Compiler.Package.Promises
 import Vive.Compiler.Package.Refinements
 import Vive.Core.Declarations.Projection
 import Vive.Surface.Package.Sources
@@ -16,6 +16,7 @@ structure SourceRequest where
   providers : List (String × String) := []
   imports : List String := []
   previous : Option String := none
+  contract : Option String := none
   deriving FromJson
 
 def declarations (units : List Unit) : Result Declarations.Interface := do
@@ -162,6 +163,10 @@ def admitSources (r : SourceRequest) (deps : List Unit) (old : List (String × P
       if let some body := m.body then
         let p := body.open sigs
         IO.ofExcept (checkRefinements p contracts (!surface.contains p.decl.name) m.abi.parallel)
+  if let some contract := r.contract then
+    let path := System.FilePath.mk r.directory / contract
+    let expected ← IO.ofExcept (Json.parse (← IO.FS.readFile path))
+    IO.ofExcept ((Promises.check result.image prepared.logical expected).mapError fun err => s!"{path}: {err}")
   return ⟨result,modules,paths,prepared⟩
 
 end Vive.Compiler.Package

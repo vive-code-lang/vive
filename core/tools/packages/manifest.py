@@ -35,6 +35,7 @@ class Package:
     modules: list = field(default_factory=list)
     binaries: dict = field(default_factory=dict)
     tests: dict = field(default_factory=dict)
+    contract: str | None = None
 
     @property
     def identity(self):
@@ -82,7 +83,7 @@ def resolve(root, requested):
             providers.update(configuration.get("providers", {}))
         pkg = Package(path, decl["name"], decl["version"], choices, sources, providers, [],
                       data.get("exports", {}), data.get("native", {}).get("trust", []), binary, modules,
-                      data.get("bin", {}), data.get("test", {}))
+                      data.get("bin", {}), data.get("test", {}), decl.get("contract"))
         active.add(path)
         return pkg, iter(sorted(data.get("dependencies", {}).items()))
 

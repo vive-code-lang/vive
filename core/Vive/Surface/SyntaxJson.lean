@@ -117,4 +117,15 @@ def parseTree (path source : String) : Except String Json := tree <$> parseModul
 
 def lexed (path source : String) : Except String Json := tokens <$> lex path source 1
 
+/-- A stable scheme header describes required relationships, not checked body
+    instances or optimizer summaries. Source graph identity governs body reuse. -/
+def numericScheme (decl : Decl) : Json := Id.run do
+  let .function fn := decl.value | return .null
+  return Json.mkObj [("type_parameters",.arr <| fn.typeParameters.map fun t =>
+      .arr #[toJson t.text,toJson "NumericDomain"]),
+    ("parameters",.arr <| fn.params.map fun p =>
+      .arr #[toJson p.name.text,toJson (p.type.map TypeRef.spelling |>.getD "")]),
+    ("result",toJson (fn.result.map TypeRef.spelling |>.getD "")),
+    ("checking",toJson "per-closed-instance"),("surface_only",toJson true)]
+
 end Vive.Surface.SyntaxJson

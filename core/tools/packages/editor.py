@@ -11,7 +11,7 @@ from manifest import closure, resolve
 
 def describe(package):
     request = dict(identity=package.identity, directory=str(package.path.parent),
-                   sources=package.sources, logicalModules=package.modules,
+                   sources=package.sources, logicalModules=package.modules, contract=package.contract,
                    providers=sorted(package.providers.items()), imports=[])
     archive = distribution.read(package.path)[1] if package.binary else None
     return dict(request=request, dependencies=[p.identity for p in closure(package)],

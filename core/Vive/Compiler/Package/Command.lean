@@ -97,6 +97,12 @@ private def run (mode input output : String) : IO PUnit := do
       pure <| (toJson result).mergeObj (Json.mkObj [("files",toJson paths),("logical",prepared.logical),
         ("moduleNames",toJson moduleNames.toList),("interfaceTypes",toJson (interfaceTypes result.image)),
         ("logicalUses",toJson prepared.uses),("missingCalls",toJson missingCalls.toList),("entryRanges",Json.mkObj ranges),("clientSignatures",Json.mkObj clients)])
+    | "contract" => do
+      let j ← JsonInput.readFile input
+      let image ← IO.ofExcept (j.getObjValAs? Unit "image")
+      let logical ← IO.ofExcept (j.getObjVal? "logical")
+      let entry ← IO.ofExcept (j.getObjValAs? (Option String) "entry")
+      IO.ofExcept (Promises.describe image logical (entry.map (fun n => [n])))
     | "signature" => do
       let r : SignatureRequest <- read input
       IO.ofExcept (Surface.Package.callableSignatures r.identity r.logical r.entry)
@@ -169,7 +175,7 @@ def command (args : List String) : IO UInt32 := do
     | ["serve"] => serve
     | [mode,input,output] => run mode input output
     | _ =>
-      IO.eprintln "packageCore serve | admit|signature|refresh|declarations|run|inspect|plan|emit|emit-many REQUEST OUTPUT"
+      IO.eprintln "packageCore serve | admit|signature|contract|refresh|declarations|run|inspect|plan|emit|emit-many REQUEST OUTPUT"
       return (2 : UInt32)
     return (0 : UInt32)
   catch e => IO.eprintln (toString e); return (1 : UInt32)

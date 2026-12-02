@@ -141,6 +141,18 @@ A dependency may specify an exact Git `revision` and a list of `features`. A `[f
 
 The final host supplies foreign and assembly grants with `[native].trust`. Use a module origin such as `wire@1/provider.vive` or `asm:wire@1/instructions.vive`. A compiled worker carries the grants its reachable providers require. Pass native provider objects with `--provider-object FILE`.
 
+## Pin a public promise
+
+Run `./vive package contract path/to/lib --entry module.read` to see what a caller can rely on. Omit `--entry` for the full set. To keep a promise across implementation changes, save the fields you want to enforce in `api.json` and add `contract = "api.json"` under `[package]` in `vive.toml`. For example, an author of a generic reader could commit this.
+
+```json
+{"module.read": {"requires": [], "ensures": ["isolated", "workerSafe"]}}
+```
+
+A new requirement on the type parameter now breaks admission even if no current client uses that specialization. Removing a requirement or adding a guarantee is fine. `readOnly` lists scalar positions the caller may pass without write access. `bankWrites`, `trust` and `effects` give upper bounds. An unknown effect cannot satisfy an empty bound. `frame` pins the input slots, borrow origins, success and refusal obligations, and logical call conventions. A self-contained numeric scheme has a logical signature and undergoes concrete checking at instantiation.
+
+Omitted members and fields keep their inferred behavior. The editor and compiler validate the same promises. Changing only the contract invalidates that package’s admission. Run `package contract` to inspect a proposed API change even while it disagrees with the old file. The command still enforces dependencies’ contracts. Ordinary calls and object-only imports use the producer’s actual admitted properties. No optimizer fact is a public guarantee.
+
 ## What a library publishes
 
 | Information | Use |
