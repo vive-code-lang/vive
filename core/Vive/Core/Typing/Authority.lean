@@ -217,5 +217,14 @@ theorem replace (typed : WellTyped p root notes) :
   simp only [all,active,if_true,Std.HashMap.getD_eq_getD_getElem?,resolved,Option.getD_some]
   exact infer_iff.mpr ⟨_,typed.grants active q mem⟩
 
+theorem minimal (names : (p.procs.map (·.decl.name)).Nodup) (mem : q ∈ p.procs)
+    (safe : protocols p → Protocols p q other faults) :
+    ∀ (pc : Nat) ctx, ((all p faults).getD q.decl.name {})[pc]? = some ctx → other[pc]? = some ctx := by
+  by_cases enabled : protocols p
+  · have resolved := grants_worker (p := p) (faults := faults) names mem
+    simp only [all,enabled,if_true,Std.HashMap.getD_eq_getD_getElem?,resolved,Option.getD_some]
+    exact ((infer p q faults).property other (safe enabled)).2
+  simp [all,enabled]
+
 end Authority
 end Vive.Core.Typing

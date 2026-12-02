@@ -68,6 +68,22 @@ theorem all_roots (test : α → Prop) : (∀ x ∈ roots p n start site, test x
 
 end
 
+def ActiveWithin (p : Checked) (n m : Notes) :=
+  ∀ q ∈ p.procs, ∀ pc < q.code.size, n.active q.decl.name pc → m.active q.decl.name pc
+
+theorem included {α : Type} {start : Env → List α} {site : Env → Notes → CheckedProc → Nat → Instr → List α}
+    (on : ActiveWithin p n m) (plan : n.plan = m.plan)
+    (localSub : ∀ g q pc ins, site g n q pc ins ⊆ site g m q pc ins) :
+    roots p n start site ⊆ roots p m start site := by
+  have every := (all_roots (p := p) (n := m) (start := start) (site := site)
+    (fun x => x ∈ roots p m start site)).mp (fun _ h => h)
+  apply (all_roots (n := n) (start := start) (site := site) (fun x => x ∈ roots p m start site)).mpr
+  intro q member
+  rw [plan]
+  refine ⟨(every q member).1,fun pc ins impl active hit x hx => ?_⟩
+  exact (every q member).2 pc ins impl (on q member pc (Array.getElem?_eq_some_iff.mp hit).1 active)
+    hit x (localSub _ _ _ _ hx)
+
 private def guarded (g : Env) : List Input :=
   g.caller.requiredReadOnly.flatMap fun i =>
     if g.caller.args[i]?.any (·.ty.isScalar) then [(g.caller.name,i)] else []
@@ -132,13 +148,13 @@ private theorem children_iff (decl : v.1.children rs v.2 = some ts) :
   simp only [Contains,children,decl,Option.getD_some,List.forall_mem_map]
 
 private theorem components (valid : Closed rs ps) (uses : Contains ps xs) :
-    ∃ cp, close xs (children rs) = .ok cp ∧ Contains cp xs ∧ Closed rs cp := by
+    ∃ cp, close xs (children rs) = .ok cp ∧ Contains cp xs ∧ Closed rs cp ∧ ∀ x ∈ cp, x ∈ ps := by
   have follows : Follows ps (children rs) := by
     intro v hv
     obtain ⟨_,found,more⟩ := valid _ (Std.HashSet.mem_toList.mpr hv)
     exact (children_iff found).mpr more
   obtain ⟨small,ok,all,closed,sub⟩ := minimum uses follows
-  refine ⟨small,ok,all,?_⟩
+  refine ⟨small,ok,all,?_,sub⟩
   intro v hv
   have mem := Std.HashSet.mem_toList.mp hv
   obtain ⟨_,found,_⟩ := valid _ (Std.HashSet.mem_toList.mpr (sub _ mem))
@@ -164,13 +180,13 @@ private theorem forwarded_iff {p : Checked} {key : Input} (hit : p.findProc? key
   cases active key.1 here.2 <;> simp
 
 private theorem shared (valid : Retains p active src) (uses : Contains src xs) :
-    ∃ s, close xs (forwarded p.proceduresByName active) = .ok s ∧ Contains s xs ∧ Retains p active s := by
+    ∃ s, close xs (forwarded p.proceduresByName active) = .ok s ∧ Contains s xs ∧ Retains p active s ∧ ∀ x ∈ s, x ∈ src := by
   have follows : Follows src (forwarded p.proceduresByName active) := by
     intro k hk
     obtain ⟨_,hit,_,_,_,keeps⟩ := valid _ (Std.HashSet.mem_toList.mpr hk)
     exact (forwarded_iff hit).mpr fun site hs on => (keeps site hs on).2
   obtain ⟨small,ok,all,closed,sub⟩ := minimum uses follows
-  refine ⟨small,ok,all,?_⟩
+  refine ⟨small,ok,all,?_,sub⟩
   intro v hv
   have mem := Std.HashSet.mem_toList.mp hv
   obtain ⟨q,hit,a,actual,localOK,more⟩ := valid _ (Std.HashSet.mem_toList.mpr (sub _ mem))
@@ -230,8 +246,8 @@ theorem complete (typed : WellTyped p root n) :
       .ok {n with permissions := ps, shared := sh, grants := {}} ∧
       WellTyped p root {n with permissions := ps, shared := sh} := by
   have seeds := needed typed
-  obtain ⟨ps,found,uses,closed⟩ := components typed.permissions seeds.1
-  obtain ⟨sh,got,keys,keeps⟩ := shared typed.shared seeds.2
+  obtain ⟨ps,found,uses,closed,_⟩ := components typed.permissions seeds.1
+  obtain ⟨sh,got,keys,keeps,_⟩ := shared typed.shared seeds.2
   let input : Notes := {plan := n.plan,frames := n.frames,faulty := n.faulty}
   have one : close (roots p input declaredUses needs) (children p.records) = .ok ps := found
   have two : close (roots p input guarded repeatAt) (forwarded p.proceduresByName input.active) = .ok sh := got
@@ -239,6 +255,27 @@ theorem complete (typed : WellTyped p root n) :
   change collect p input = _
   rw [collect,one,two]
   rfl
+
+private theorem retained (on : ActiveWithin p n m) (yes : Retains p m.active keys) : Retains p n.active keys := by
+  intro key mem
+  obtain ⟨q,hit,s,atSlot,keeps,uses⟩ := yes key mem
+  refine ⟨q,hit,s,atSlot,keeps,fun site hsite live => uses site hsite ?_⟩
+  rw [Checked.findProc?_eq] at hit
+  have name : q.decl.name = key.1 := by have := List.find?_some hit; simpa using this
+  rw [← name] at live ⊢
+  exact on q (List.mem_of_find?_eq_some hit) site.2 (by simpa using List.snd_lt_of_mem_zipIdx hsite) live
+
+theorem least (typed : WellTyped p root m) (on : ActiveWithin p n m) (plan : n.plan = m.plan)
+    (uses : ∀ g q pc i, needs g n q pc i ⊆ needs g m q pc i) (ok : collect p n = .ok out) :
+    out.faulty = n.faulty ∧ (∀ x ∈ out.permissions, x ∈ m.permissions) ∧ (∀ x ∈ out.shared, x ∈ m.shared) := by
+  have seeds := needed typed
+  obtain ⟨ps,found,_,_,small⟩ := components (xs := roots p n declaredUses needs) typed.permissions
+    (fun x hx => seeds.1 x (included on plan uses hx))
+  obtain ⟨sh,got,_,_,sub⟩ := shared (xs := roots p n guarded repeatAt) (retained on typed.shared)
+    (fun x hx => seeds.2 x (included on plan (fun _ _ _ _ _ h => h) hx))
+  rw [collect,found,got] at ok
+  cases Except.ok.inj ok
+  exact ⟨rfl,small,sub⟩
 
 end Contracts
 end Vive.Core.Typing

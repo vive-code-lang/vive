@@ -68,7 +68,7 @@ decreasing_by exact smaller hc
 /-- The finite sets in this argument live only in the proof. Permission
     discovery never enumerates substitutions or generates type instances
     that are absent from actual demands. -/
-private def choices (pool : List Ty) : List String → List Binding
+private noncomputable def choices (pool : List Ty) : List String → List Binding
   | [] => [[]]
   | x :: xs => pool.flatMap fun y => (choices pool xs).map ((x,y) :: ·)
 
@@ -86,7 +86,7 @@ private theorem realizes (pool) (xs) (σ : Binding) (inside : ∀ x ∈ xs, (Ty.
     have ne : (x == y) = false := by simpa
     simpa [Ty.subst,List.lookup,ne] using agree x ((List.mem_cons.mp hx).resolve_left eq)
 
-private def pool (words : List Ty) : Nat → List Ty
+private noncomputable def pool (words : List Ty) : Nat → List Ty
   | 0 => words
   | n+1 =>
     let prior := pool words n
@@ -113,13 +113,25 @@ open TypeGrowth (Vertex Edge)
 private def argsAt (rs : List Record) (name : String) (args : List Ty) :=
   (((findDecl? rs Record.name name).map Record.params).getD []).zip args
 
-private def links (rs : List Record) (caller : String) : Ty → List Edge
-  | .named n args => (argsAt rs n args).flatMap fun (param,t) =>
+private def parameters (rs : List Record) : Std.HashMap String (List String) :=
+  rs.foldr (fun r m => m.insert r.name r.params) {}
+
+private theorem indexed (rs : List Record) (name : String) :
+    (parameters rs)[name]? = (findDecl? rs Record.name name).map Record.params := by
+  simp only [parameters,findDecl?,List.findM?_id]
+  induction rs with
+  | nil => simp
+  | cons r rest ih =>
+    by_cases same : r.name = name <;> simp [Std.HashMap.getElem?_insert,same,ih]
+
+private def links (names : Std.HashMap String (List String)) (caller : String) : Ty → List Edge
+  | .named n args => ((names[n]?.getD []).zip args).flatMap fun (param,t) =>
     (variables t).map fun x => ⟨(caller,x),(n,param),t != .var x⟩
   | _ => []
 
 def dependencies (rs : List Record) :=
-  rs.flatMap fun r => r.fields.flatMap fun f => (terms f.ty).flatMap (links rs r.name)
+  let names := parameters rs
+  rs.flatMap fun r => r.fields.flatMap fun f => (terms f.ty).flatMap (links names r.name)
 
 def Ranked (rs : List Record) (rank : Vertex → Nat) :=
   ∀ edge ∈ dependencies rs, rank edge.src + (if edge.grows then 1 else 0) ≤ rank edge.dst
@@ -130,9 +142,10 @@ private theorem edge_of (ranked : Ranked rs rank) (record : r ∈ rs) (field : f
   apply ranked ⟨_,_,_⟩
   apply List.mem_flatMap.mpr
   refine ⟨r,record,List.mem_flatMap.mpr ⟨f,field,List.mem_flatMap.mpr ⟨_,term,?_⟩⟩⟩
+  simp only [links,indexed]
   exact List.mem_flatMap.mpr ⟨_,arg,List.mem_map_of_mem var⟩
 
-private def vocabulary (rs : List Record) (roots : List Ty) :=
+private noncomputable def vocabulary (rs : List Record) (roots : List Ty) :=
   (roots ++ rs.flatMap (fun r => r.fields.map (·.ty))).flatMap terms
 
 private theorem lookup_mem {σ : Binding} (found : σ.lookup x = some t) : (x,t) ∈ σ := by

@@ -39,13 +39,44 @@ private theorem reaches (es : List Edge) (target : Vertex) :
     apply Decidable.byContradiction; intro miss
     exact (unaffected_calls done miss).2 _ (List.mem_map_of_mem he) (ih seeds edges done sub)
 
+private theorem path_rank (ok : Ranked rs rank) (path : Path (dependencies rs) u v) : rank u ≤ rank v := by
+  induction path with
+  | refl => exact Nat.le_refl _
+  | link mem _ ih => have := ok _ mem; omega
+
+theorem Ranked.admitted (ok : Ranked rs rank) : Admitted rs := by
+  intro e mem grows back
+  have rises := ok e mem
+  have falls := path_rank ok back
+  simp only [grows,if_true] at rises
+  omega
+
+private def order (rs : List Record) : Vertex → Nat :=
+  let indices := Std.HashMap.ofList ((rs.reverse.zipIdx).map fun (r,i) => (r.name,i))
+  fun v => indices.getD v.1 0
+
+/-- Acyclic declarations usually arrive in dependency order. Check that
+    ranking once. On recursive layouts only growing edges need a path test. -/
 def admits (rs : List Record) :=
   let es := dependencies rs
+  if !es.any (·.grows) then true else
+  let r := order rs
+  if es.all (fun e => decide (r e.src + (if e.grows then 1 else 0) ≤ r e.dst)) then true else
   let edges := pairs es
   es.all fun e => !e.grows || !(dependents edges [e.src]).toOption.any (·.contains e.dst)
 
 theorem admits_iff : admits rs ↔ Admitted rs := by
-  simp only [admits,List.all_eq_true,Admitted]
+  simp only [admits]
+  split
+  · rename_i noneGrow
+    refine ⟨fun _ e he grows => ?_,fun _ => rfl⟩
+    have : (dependencies rs).any (·.grows) := List.any_eq_true.mpr ⟨e,he,grows⟩
+    simp [this] at noneGrow
+  split
+  · rename_i ranked
+    have r : Ranked rs (order rs) := fun e mem => of_decide_eq_true (List.all_eq_true.mp ranked e mem)
+    exact ⟨fun _ => r.admitted,fun _ => rfl⟩
+  simp only [List.all_eq_true,Admitted]
   apply forall_congr'; intro e
   apply forall_congr'; intro _
   obtain ⟨_,ok,spec⟩ := reaches (dependencies rs) e.src

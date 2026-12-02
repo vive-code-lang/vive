@@ -117,6 +117,18 @@ theorem checked_iff (d : Decision (Typable p root plan contracts)) :
   | found n h => exact ⟨fun _ => ⟨n,h⟩,fun _ => rfl⟩
   | failed _ no => exact ⟨by intro h; contradiction,fun ⟨n,h⟩ => (no n h).elim⟩
 
+theorem checked_grants (ok : checked (inferWith p root plan contracts) = .ok cert) :
+    cert.val.grants = Authority.all p cert.val.faulty := by
+  unfold inferWith at ok
+  split at ok
+  · contradiction
+  split at ok
+  · contradiction
+  dsimp only at ok
+  split at ok
+  · cases Except.ok.inj ok; rfl
+  · contradiction
+
 /-- Preservation, permissions, possible faults and shared inputs come
     from outside. No context or grant assignment is required. -/
 def infer (p : Checked) (root : String) (contracts : Notes) :=

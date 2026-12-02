@@ -46,8 +46,8 @@ contexts directly from the allocated instructions. Its main theorem is
 
 `Implicit` requires well-founded nominal specialization, the supplied
 preservation plan, a derivation of the frames from each body’s entry,
-and `WellTyped`. The quantifier
-includes all finite assignments of structural permissions, shared
+and `WellTyped`. The quantifier includes all finite assignments of
+structural permissions, shared
 inputs, fault effects and protocol grants. `certify_iff` specializes
 this result to the plan chosen by the compiler. The checker validates
 that plan too. Completeness concerns that choice of plan.
@@ -86,6 +86,14 @@ call exits, window preflight, all four worker outcomes and unstarted
 workers. A grant must agree exactly at a join. Each reachable
 instruction therefore needs at most one visit. The inferred grant map
 satisfies the protocol rules whenever any map does.
+
+`certified_sites` proves that, once a body is entered, the reader
+records exactly the sites reachable through the typing rules. A
+disconnected cycle cannot introduce a requirement.
+`certified_minimal` and `certified_grants` compare the result with any
+valid explicit annotation using the same preservation plan. Every
+such annotation includes the inferred faults, structural permissions
+and shared inputs, and agrees on each grant the reader assigns.
 
 ## Termination and the compiler boundary
 

@@ -66,10 +66,10 @@ theorem terminates (p : Checked) (n : Notes) : ∃ s, collect p n = .ok s := by
     (fun _ h => List.mem_append_left _ h) (fun _ _ e _ => List.mem_append_right _ (List.mem_map_of_mem e))
   exact ⟨Std.HashSet.ofList out,by unfold xs at ok; simp only [collect,ok]; rfl⟩
 
-private theorem least (h : Closed p n n.faulty) :
-    ∃ s, collect p n = .ok s ∧ Closed p n s ∧ Subset s n.faulty := by
+private theorem least (h : Closed p n faults) :
+    ∃ s, collect p n = .ok s ∧ Closed p n s ∧ Subset s faults := by
   obtain ⟨sources,follows⟩ := implies_iff.mp h
-  obtain ⟨xs,done,sub⟩ := dependents_least (allowed := n.faulty.toList)
+  obtain ⟨xs,done,sub⟩ := dependents_least (allowed := faults.toList)
     (fun _ h => Std.HashSet.mem_toList.mpr (sources _ h))
     (fun a b edge hb => Std.HashSet.mem_toList.mpr (follows a b edge (Std.HashSet.mem_toList.mp hb)))
   let s := Std.HashSet.ofList xs
@@ -130,15 +130,17 @@ private theorem fewer_grants (sub : Subset src dst) (ok : Authorized p q pc held
     exact ⟨target,found,split,valid,frame,fun h => guard_ (sub _ h),more⟩
   split at ok <;> simp_all
 
+theorem narrower_grants (sub : ∀ x ∈ src, x ∈ dst) (valid : Protocols p q held dst) : Protocols p q held src := by
+  obtain ⟨leaf,entry,sites⟩ := valid
+  refine ⟨leaf,entry,fun pc hi s hs => ?_⟩
+  obtain ⟨_,hit,allowed⟩ := sites _ hi _ hs
+  exact ⟨_,hit,fewer_grants sub allowed⟩
+
 private theorem replace (typed : WellTyped p root n) (closed : Closed p n faults)
     (sub : Subset faults n.faulty) : WellTyped p root {n with faulty := faults} := by
   refine ⟨typed.entry,typed.procedures,typed.records,typed.fields,typed.preservation,
     typed.permissions,typed.shared,?_,?_⟩
-  · intro used q mem
-    obtain ⟨leaf,entry,sites⟩ := typed.grants used q mem
-    refine ⟨leaf,entry,fun pc hi s hs => ?_⟩
-    obtain ⟨_,hit,allowed⟩ := sites _ hi _ hs
-    exact ⟨_,hit,fewer_grants sub allowed⟩
+  · exact fun used q mem => narrower_grants sub (typed.grants used q mem)
   intro q mem
   obtain ⟨⟨sig,uses,ro,_,cb⟩,sites⟩ := typed.atProc q mem
   obtain ⟨head,next⟩ := (Contracts.all_roots _).mp closed q mem
@@ -161,5 +163,15 @@ theorem complete (typed : WellTyped p root n) :
       WellTyped p root {n with faulty := faults} := by
   obtain ⟨s,ran,closed,sub⟩ := least (faults_of_typed typed)
   exact ⟨s,ran,replace typed closed sub⟩
+
+theorem minimal (typed : WellTyped p root m) (on : Contracts.ActiveWithin p n m)
+    (plan : n.plan = m.plan) (run : collect p n = .ok faults) :
+    (∀ name ∈ faults, name ∈ m.faulty) ∧
+      ∀ g q pc ins, needs g {n with faulty := faults} q pc ins ⊆ needs g m q pc ins := by
+  have closes : Closed p n m.faulty := fun e he =>
+    faults_of_typed typed e (Contracts.included on plan (fun _ _ _ _ _ h => h) he)
+  obtain ⟨_,hit,_,sub⟩ := least closes
+  cases Except.ok.inj (hit.symm.trans run)
+  exact ⟨sub,fun _ _ _ _ => fewer_needs sub⟩
 
 end Vive.Core.Typing.Faults
