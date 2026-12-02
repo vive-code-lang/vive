@@ -5,6 +5,7 @@ import Vive.Core.Reference.FrameOccupancy.Moving
 import Vive.Core.Reference.Provider.Execution
 import Vive.Core.Reference.ParallelReturn
 import Vive.Analysis.Reachable
+import Vive.Core.VacantSuffixProof
 
 /-! Reference values and physical slot facts across ordinary calls. -/
 namespace Vive.Core.Reference.FrameOccupancy.Composition
@@ -385,18 +386,45 @@ abbrev Rows := Array (Option Live)
 def state (rows : Rows) (i : Nat) : Live := rows[i]?.join.getD #[]
 def factsAt (records : List Record) (d : Proc) (rows : Rows) (i : Nat) := observed records d (state rows i)
 
-private def ready (program : Checked) (names : List String) (a : Facts) (arm : Parallel.Arm) : Bool :=
+def ready (program : Checked) (names : List String) (a : Facts) (arm : Parallel.Arm) : Bool :=
   decide (arm.name ∈ names) && (program.findProc? arm.name).any fun q =>
     q.decl.nativeLeaf.isNone && decide (Fits program.records q.decl (gather a arm.slots))
 
 /-- Both workers capture the frame at the gate, before either returns. -/
-private def dispatchable (program : Checked) (names : List String) (q : CheckedProc)
+def dispatchable (program : Checked) (names : List String) (q : CheckedProc)
     (a : Facts) (pc : Nat) : Instr → Bool
   | .step .joinStart .. =>
     match Parallel.site q pc with
     | .ok s => ready program names a s.left && ready program names a s.right
     | .error _ => true
   | _ => true
+
+/-- A literal put into a proved vacancy cannot take the refusal edge.
+    Keep the unchanged frame as the abstract refusal in that case. -/
+private def impossible (v : Option (VacantSuffix.Certificate code)) (pc : Nat) (op : Op) : Bool :=
+  if op matches .sput .. then v.any (·.provesPut pc op) else false
+
+private def edge (v : Option (VacantSuffix.Certificate code)) (pc : Nat) : Instr → Instr
+  | .step op y n => .step op y (if impossible v pc op then pc else n)
+  | ins => ins
+
+private theorem possible (path : Provider.History p policy supplied q start pc s)
+    (raw : runOp policy s m op = .ok out) (refused : ¬ out.ok = true)
+    (v : Option (VacantSuffix.Certificate q.code)) : impossible v pc op = false := by
+  cases op <;> try rfl
+  cases v with
+  | none => rfl
+  | some c =>
+    apply Bool.eq_false_iff.mpr
+    intro proved
+    exact refused (c.onRaw path.toRaw proved raw)
+
+private theorem observed_possible (obs : Provider.Observed d op s ok t)
+    (v : Option (VacantSuffix.Certificate code)) : impossible v pc op = false := by cases obs <;> rfl
+
+private theorem denied_possible (eligible : Provider.canRefuse op)
+    (v : Option (VacantSuffix.Certificate code)) : impossible v pc op = false := by
+  cases Provider.mayDeny eligible <;> rfl
 
 private structure Body (source : Program) (program : Checked) (names : List String)
     (proc : CheckedProc) (rows : Rows) : Prop where
@@ -406,7 +434,7 @@ private structure Body (source : Program) (program : Checked) (names : List Stri
     Refines (initial program.records proc.decl first) (factsAt program.records proc.decl rows 0)
   site : ∀ pc instr, proc.code[pc]? = some instr →
     (state rows pc).size = (state rows 0).size →
-    At program names proc.decl (factsAt program.records proc.decl rows) pc instr ∧
+    At program names proc.decl (factsAt program.records proc.decl rows) pc (edge (VacantSuffix.analyze proc.code) pc instr) ∧
       dispatchable program names proc (factsAt program.records proc.decl rows pc) pc instr ∧
       Ownership.safeAt program.records proc.decl (factsAt program.records proc.decl rows pc) instr
 
@@ -416,7 +444,7 @@ private theorem Body.lookup {start : Slots} (body : Body source program names pr
     (entered : Matches program.records args (factsAt program.records proc.decl rows 0) start)
     (path : Provider.History program policy (Supply program.records) proc start pc slots)
     (here : Matches program.records args (factsAt program.records proc.decl rows pc) slots)
-    (atPC : proc.code[pc]? = some instr) : At program names proc.decl (factsAt program.records proc.decl rows) pc instr :=
+    (atPC : proc.code[pc]? = some instr) : At program names proc.decl (factsAt program.records proc.decl rows) pc (edge (VacantSuffix.analyze proc.code) pc instr) :=
   (body.site pc instr atPC (here.realizes.size_eq.trans ((Provider.History.frame_size path).trans entered.realizes.size_eq.symm))).1
 
 private theorem Body.enter (body : Body source program names proc rows) (inputs : Inputs program.records proc.decl args) :
@@ -520,7 +548,7 @@ private theorem walk (cert : Certificate source program root hosted)
       split at after <;> rename_i ok
       · simpa only [ok,if_true] using after.weaken success
       · obtain ⟨b,edge,seen⟩ := after
-        simpa only [if_neg ok] using seen.weaken (refusal b edge)
+        simpa only [if_neg ok, possible prior ran ok, Bool.false_eq_true, if_false] using seen.weaken (refusal b edge)
   | scheduled prior site observed ih =>
     have before := ih body entered
     cases body.lookup entered prior before site with
@@ -531,13 +559,13 @@ private theorem walk (cert : Certificate source program root hosted)
       split at after <;> rename_i ok
       · simpa only [ok,if_true] using after.weaken success
       · obtain ⟨b,edge,seen⟩ := after
-        simpa only [if_neg ok] using seen.weaken (refusal b edge)
+        simpa only [if_neg ok,observed_possible observed,Bool.false_eq_true,if_false] using seen.weaken (refusal b edge)
   | denied prior site eligible ih =>
     have before := ih body entered
     cases body.lookup entered prior before site with
     | call => cases eligible
     | op computed _ refusal =>
-      exact before.weaken (refusal _ (denied_edge eligible computed))
+      simpa only [denied_possible eligible,Bool.false_eq_true,if_false] using before.weaken (refusal _ (denied_edge eligible computed))
   | windowRefused prior site _ ih =>
     have before := ih body entered
     cases body.lookup entered prior before site with
@@ -546,6 +574,7 @@ private theorem walk (cert : Certificate source program root hosted)
   | @call _ _ _ _ _ _ _ _ _ _ _ _ target ret _ _ prior site prepared found call exit ih inner =>
     have before := ih body entered
     have rule := body.lookup entered prior before site
+    simp only [edge,impossible,Bool.false_eq_true,if_false] at rule
     obtain ⟨covered,actual⟩ := Step.enters rule before found prepared
     have has : target.code.isEmpty = false := by
       have inside := (Array.getElem?_eq_some_iff.mp exit).1
@@ -559,6 +588,7 @@ private theorem walk (cert : Certificate source program root hosted)
   | native prior site prepared found leaf given ih =>
     have before := ih body entered
     have rule := body.lookup entered prior before site
+    simp only [edge,impossible,Bool.false_eq_true,if_false] at rule
     have typed := (Step.enters rule before found prepared).2
     simpa only [apply_ite] using Step.resumed rule before (fromList found) prepared (given typed) (.inr (by simp [leaf]))
 
@@ -918,14 +948,15 @@ private def checkBody (source : Program) (program : Checked) (total : Std.HashSe
     | .error e => throw (fail e)
     | .ok first =>
     let facts := factsAt program.records proc.decl rows
+    let vacancies := VacantSuffix.analyze proc.code
     if start : Refines (initial program.records proc.decl first) (facts 0) then
       let sites ← checkEach (List.finRange proc.code.size)
         (P := fun pc : Fin proc.code.size => (state rows pc).size = (state rows 0).size →
-          At program names proc.decl facts pc proc.code[pc] ∧ dispatchable program names proc (facts pc) pc proc.code[pc] ∧
+          At program names proc.decl facts pc (edge vacancies pc proc.code[pc]) ∧ dispatchable program names proc (facts pc) pc proc.code[pc] ∧
             Ownership.safeAt program.records proc.decl (facts pc) proc.code[pc])
         fun pc => do
           if reachable : (state rows pc).size = (state rows 0).size then
-            let site ← (checkAt program names proc.decl facts pc proc.code[pc]).mapError (Failure.mk name (some pc))
+            let site ← (checkAt program names proc.decl facts pc (edge vacancies pc proc.code[pc])).mapError (Failure.mk name (some pc))
             if arms : dispatchable program names proc (facts pc) pc proc.code[pc] then
               if safe : Ownership.safeAt program.records proc.decl (facts pc) proc.code[pc] then
                 return ⟨fun _ => ⟨site.down,arms,safe⟩⟩

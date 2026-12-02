@@ -37,3 +37,24 @@ private def repeated : Bool := Id.run do
   return wrong.released == #[0,0] && !(FrameOccupancy.Composition.certify input altered "compose").isOk
 
 #guard repeated
+
+private def windows := "proc pick in first:ref<array<owner,2>> other:ref<array<owner,2>> result?:ref<owner>@first ok = result err =
+  locals subset:slice<owner>
+  slice.open subset first 1 1 ?
+  slice.get result subset 0 ?
+  return ok
+end"
+
+/-- Both arrays have the same type. The selected resident still has
+    to come from the first argument after the temporary slice ends. -/
+private def projected : Bool := Id.run do
+  let .ok graph := Vive.Compiler.fromSource windows | return false
+  let some q := graph.findProc? "pick" | return false
+  let input := Vive.Compiler.Inspect.declarations graph
+  unless (FrameOccupancy.Composition.certify input graph "pick").isOk do return false
+  let some (.step (.openSlice dst _ start count) y n) := (q.code[0]? : Option Instr) | return false
+  let code := q.code.set! 0 (.step (.openSlice dst 1 start count) y n)
+  let edited := {q with graph := SSA.build q.decl code {}}
+  return !(FrameOccupancy.Composition.certify input {graph with procs := [edited]} "pick").isOk
+
+#guard projected
