@@ -75,4 +75,37 @@ theorem division_guard (s : Span) (offset : s.offset.natAbs < UInt64.size)
   right
   by_cases down : s.step < 0 <;> simp only [down,if_true,if_false] at room distance <;> omega
 
+
+/-- The ordered renderer starts with a wrapped coefficient and then
+    adds or subtracts unsigned magnitudes, once for each backedge. -/
+def displace (x : UInt64) (delta : Int) :=
+  if delta < 0 then x - delta.natAbs.toUInt64 else x + delta.natAbs.toUInt64
+
+def cursor (s : Span) (initial : UInt64) : Nat → UInt64
+  | 0 => displace (initial * (s.scale % 2^64).toNat.toUInt64) s.offset
+  | j+1 => displace (s.cursor initial j) s.step
+
+private theorem displaced (delta : Int) (x : UInt64) (eq : (x.toNat:Int) = first_ % 2^64) :
+    ((displace x delta).toNat : Int) = (first_ + delta) % 2^64 := by
+  unfold displace; split
+  · simp only [UInt64.toNat_sub,Nat.toUInt64,UInt64.toNat_ofNat']; omega
+  · simp only [UInt64.toNat_add,Nat.toUInt64,UInt64.toNat_ofNat']; omega
+
+theorem cursor_address (s : Span) (initial : UInt64) (j : Nat) :
+    ((s.cursor initial j).toNat : Int) = s.index initial.toNat j % 2^64 := by
+  induction j with
+  | zero =>
+    simp only [cursor,index,Int.natCast_zero,Int.mul_zero,Int.add_zero]
+    apply displaced
+    simp only [UInt64.toNat_mul,Nat.toUInt64,UInt64.toNat_ofNat',Int.ofNat_emod,Int.natCast_mul]
+    have pos : 0 ≤ s.scale % 2^64 := by omega
+    rw [Int.toNat_of_nonneg pos,Int.mul_comm]
+    have e := Int.mul_emod s.scale (initial.toNat:Int) (2^64)
+    have fit := initial.toNat_lt
+    have reduced : (initial.toNat:Int) % 2^64 = initial.toNat := by omega
+    simpa only [show (↑((2:Nat)^64):Int) = 2^64 by decide,reduced,Int.emod_emod] using e.symm
+  | succ n ih =>
+    rw [cursor,displaced _ _ ih]
+    simp only [index,Int.natCast_add,Int.natCast_one,Int.mul_add,Int.mul_one,Int.add_assoc]
+
 end Vive.Core.Loops.Span

@@ -77,13 +77,19 @@ private def bounds (l : Native.Lowering) (root : String) (report : Native.Bounds
     "Specialized bodies require their dispatch gate. A changed address or absent evidence keeps the check"]
   let inputs := ["Default source export, a reached instruction with the recorded descriptor, a valid index value and root arity",
     "For a specialized worker, the matching range or full-store gate holds"]
+  let guards := ["Vive.Core.Native.GuardedAccess.selected","Vive.Core.Native.GuardedAccess.authorization",
+    "Vive.Core.Native.Bounds.direct_dispatch","Vive.Core.Native.Bounds.full_access",
+    "Vive.Core.Native.GuardedAccess.version_bound","Vive.Core.Native.GuardedAccess.stream_bound",
+    "Vive.Core.Native.GuardedAccess.lap_bound","Vive.Core.Native.GuardedAccess.point_bound",
+    "Vive.Core.Native.GuardedAccess.read_bound","Vive.Core.Native.GuardedAccess.shared_bound",
+    "Vive.Core.Loops.Affine.Point.packed_bound","Vive.Core.Loops.Ordered.Approved.bulk_bound",
+    "Vive.Core.Native.Emitter.metadata_bound","Vive.Core.Native.Emitter.cell_checked"]
   let result :=
     if report.sourceTables then proved
-      ["Vive.Core.Native.Bounds.inspected_bound","Vive.Core.Native.Bounds.prepared",
-       "Vive.Core.Native.GuardedAccess.selected"] facts inputs
+      (["Vive.Core.Native.Bounds.inspected_bound","Vive.Core.Native.Bounds.prepared"] ++ guards) facts inputs
     else if report.providerTables then conditional
-      ["Vive.Core.Native.Bounds.provider_frame","Vive.Core.Native.Bounds.provider_prefix",
-       "Vive.Core.Native.Bounds.abi_supply","Vive.Core.Native.GuardedAccess.selected"]
+      (["Vive.Core.Native.Bounds.provider_frame","Vive.Core.Native.Bounds.provider_prefix",
+        "Vive.Core.Native.Bounds.abi_supply"] ++ guards)
       facts (inputs ++ ["Providers honor the staged input contract. Additional outcome-specific obligations are listed in providerFacts"])
     else unsupported l.graph root none "call arity or shared input retention is unproved"
   let result := counted result [("ordinary",encode report.ordinary),("guarded",encode report.guarded),

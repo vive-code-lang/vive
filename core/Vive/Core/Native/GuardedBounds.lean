@@ -2,7 +2,7 @@
 import Vive.Core.Native.GuardedAccess
 import Vive.Core.Optimize.Elision.Guarded
 import Vive.Core.Optimize.Elision.Shared
-import Vive.Core.Optimize.Elision.RowsProof
+import Vive.Core.Optimize.Elision.SpineProof
 import Vive.Core.Optimize.Loops.Affine.PointProof
 
 namespace Vive.Core.Native.GuardedAccess
@@ -55,10 +55,11 @@ theorem stream_bound (c : Loops.Ordered.Approved w.proc r) (field : {s // s ∈ 
     (counted : c.trip.count? x.toNat z.toNat = some count) (gate : c.fit.passes init z.toNat count)
     (path : Elision.Stream.Path w.proc policy (Loops.Ordered.members r) r.header init j field.val.pc s)
     (index : readArg s a.index = .ok value) (storage : Elision.Storage s a.owner a.kind n) :
-    j < count ∧ (value.toNat : Int) = field.val.index b.toNat j % 2^64 ∧ value.toNat + a.width ≤ n := by
+    j < count ∧ value = field.val.cursor b j ∧ value.toNat + a.width ≤ n := by
   have actual := c.access (Array.mem_toList_iff.mpr field.property) (selected skip emitted).1
     shape start passed control stop base counted gate path index
-  simpa only [storage.extent] using actual
+  refine ⟨actual.1,UInt64.toNat_inj.mp ?_,by simpa only [storage.extent] using actual.2.2⟩
+  exact Int.ofNat.inj (actual.2.1.trans (field.val.cursor_address b j).symm)
 
 
 theorem lap_sites (loop : CountedAccess.Loop p stored) (hit : (lap loop)[pc]? = some g) :
@@ -73,27 +74,28 @@ theorem lap_sites (loop : CountedAccess.Loop p stored) (hit : (lap loop)[pc]? = 
 
 theorem lap_bound (loop : CountedAccess.Loop w.proc stored) (hit : (lap loop)[pc]? = some g)
     (skip : omits check (resolve w pc op body (lap loop)[pc]?).1) (emitted : Access.ofOp op = some a)
-    (visit : Analysis.Visit (RawStep w.proc policy) start pc s)
+    (spine : Loops.Spine.read? w.proc region = some loop.toSpine)
+    (visit : Analysis.Visit (RawStep w.proc policy) start loop.head init)
     (shape : w.proc.decl.slots.length ≤ init.size) (stop : readArg init loop.limit = .ok n)
     (control : readArg init (.reg loop.index) = .ok i) (active : i.toNat < n.toNat)
-    (fields : ∀ f ∈ loop.fields, f.pc = pc →
-      f.need.Satisfied init (n.toNat-i.toNat) ∧ ∃ j current, CountedAccess.Laps loop policy init j current ∧
-      loop.active current ∧ Loops.Runs w.proc policy pc (loop.body.take f.ordinal) current s)
-    (rows : ∀ row, loop.rows = some row → (∀ need ∈ row.needs, need.passes n.toNat init) ∧
-       (row.scope loop.toSpine).Path w.proc policy init pc s)
+    (fields : ∀ f ∈ loop.fields, f.need.Satisfied init (n.toNat-i.toNat))
+    (rows : ∀ row, loop.rows = some row → ∀ need ∈ row.needs, need.passes n.toNat init)
+    (laps : CountedAccess.Laps loop policy init j current) (test : loop.active current)
+    (atPC : loop.body[k]? = some pc) (before : Loops.Runs w.proc policy pc (loop.body.take k) current s)
     (index : readArg s a.index = .ok x) (storage : Elision.Storage s a.owner a.kind size) :
     x.toNat + a.width ≤ size := by
   have site := (selected skip emitted).1
+  obtain ⟨path,within⟩ := Loops.completed_spine visit laps test atPC before
   rcases lap_sites loop hit with ⟨f,member,rfl⟩|⟨r,picked,used⟩
-  · obtain ⟨fit,j,current,laps,test,before⟩ := fields f member rfl
+  · have fit := fields f member
+    rw [Loops.Spine.distinct spine atPC f.atPC] at before
     have code : w.proc.code[f.pc]?.bind Access.atInstr = some ⟨.bytes,f.view,f.index,f.layout.bytes⟩ := by
       cases f.source <;> rename_i loc <;> rw [loc] <;> rfl
     cases Option.some.inj (code.symm.trans site)
-    have room := CountedAccess.Field.on_visit loop f visit laps test before control stop active fit index
+    have room := CountedAccess.Field.on_visit loop f path laps test before control stop active fit index
     have measure := storage.header rfl
     simpa only [measure] using room
-  · obtain ⟨fit,path⟩ := rows r picked
-    exact IndexedRows.Plan.bound loop picked used site shape stop fit path index storage
+  · exact IndexedRows.Plan.bound loop picked used site shape stop (rows r picked) (within r) index storage
 
 
 open Loops.Affine (Approved)
@@ -139,5 +141,38 @@ theorem shared_bound (c : Loops.Ordered.Shared w.proc r) (field : {s // s ∈ c.
   change active (spanFlag r.header) = true at on
   rw [on] at path
   simpa [storage.extent] using c.safe (Array.mem_toList_iff.mpr field.property) shape path site index
+
+
+private theorem flagged {flag : Option String} (origin : Origin p pc flag cursor_) (some_ : flag.isSome) : cursor_ = none := by
+  cases origin <;> first | contradiction | rfl
+
+/-- A changed cursor always comes from an active guarded origin.
+    A dormant flag can remove a check only through the worker's own table,
+    and cannot replace the original operand. -/
+theorem authorization (skip : omits active (resolve w pc op body gate).1) (emitted : Access.ofOp op = some a) :
+    w.proc.code[pc]?.bind Access.atInstr = some a ∧
+    (((resolve w pc op body none).1 = .proved ∧ (resolve w pc op body gate).2 = none) ∨
+      ∃ g, gate = some g ∧ g.pc = pc ∧ g.flag.all active ∧
+        Origin w.proc pc g.flag (resolve w pc op body gate).2) := by
+  obtain ⟨site,used⟩ := selected skip emitted
+  have same : Elision.sameAddress w.proc pc op := by simp [Elision.sameAddress,emitted,site]
+  refine ⟨site,?_⟩
+  by_cases hit : ∃ g, gate = some g ∧ g.pc = pc ∧ g.flag.all active
+  · obtain ⟨g,rfl,rfl,enabled⟩ := hit
+    right
+    exact ⟨g,rfl,rfl,enabled,by simpa [resolve,same,Option.filter] using g.origin⟩
+  · left
+    have fit := used.resolve_right hit
+    refine ⟨by simp [resolve,same,AccessBounds.of,fit],?_⟩
+    cases gate with
+    | none => simp [resolve,same]
+    | some g =>
+      by_cases pc_ : g.pc = pc
+      · have marked : g.flag.isSome := by
+          cases flag_ : g.flag
+          · exact False.elim (hit ⟨g,rfl,pc_,by simp [flag_]⟩)
+          · rfl
+        simp [resolve,same,Option.filter,pc_,flagged g.origin marked]
+      · simp [resolve,same,Option.filter,pc_]
 
 end Vive.Core.Native.GuardedAccess
