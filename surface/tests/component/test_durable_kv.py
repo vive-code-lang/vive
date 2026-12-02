@@ -50,6 +50,8 @@ fn missing(''', 'private to its module'),
             (journal, sync, 'let synced:SyncedWrite@file; pack(synced);', 'private to its module'),
             (journal, commit, 'let receipt:Receipt@current; ' + ack + commit, 'not definitely live'),
             (journal, ack, ack + ack, 'not definitely live'),
+            (journal, ack, 'saved = &receipt; invoke acknowledge(current,saved,response)?; ' + ack,
+             'cannot be stored or used as a type argument'),
             (journal, ack, 'with edit store as f t failed { with edit t { t.sequence = 0; } } ' + ack, 'live read'),
             (journal, ack, 'other = &store; invoke acknowledge(other,receipt,response)?;', 'different view'),
         ]

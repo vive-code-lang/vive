@@ -322,7 +322,9 @@ private def resolvePlace (t : Token) (arg : Expr) : Compile Place := do
 private def Place.borrowType (place : Place) (t : Token) : Compile String := do
   let some ty ← placeType place.root | problem t "expected a typed place"
   let element ← liftM <| (← get).shapes.project ty place.fields
-  return "ref<" ++ element ++ ">"
+  -- An origin annotates a slot. Embedding it in the referent would turn
+  -- an invalid borrow into a malformed parent name before type checking.
+  return "ref<" ++ (element.splitOn "@").head! ++ ">"
 
 /-- A variant tag gets its family from the expected type. A named record
     constructor can supply its own type when binding a fresh local. -/
