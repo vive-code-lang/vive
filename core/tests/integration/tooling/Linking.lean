@@ -1,0 +1,74 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Move
+open Vive Core Compiler.Correspondence
+
+private def library := "
+record Pair first:word second:word
+proc digest<T> in key:ref<T> h?:word ok = h err =
+  ref.hash h key
+  return ok
+end
+proc emit in bytes:bytes h:word ok = err =
+  eq h 0 -> yes no
+yes:
+  return ok
+no:
+  return err
+end
+"
+
+private def client := "
+proc entry in p:ref<Pair> h?:word ok = h err =
+  call digest p h ?
+  call emit \"ok\" h else refused
+  return ok
+refused:
+  clear h
+  return err
+end
+"
+
+private def test : Result Unit := do
+  let lib ← Compiler.Package.admit "lib@1" [← Source.parse library (some "lib@1/main.vive")] [] []
+  let build := fun (body : String) => do
+    Compiler.Package.admit "app@1" [← Source.parse body (some "app@1/app.vive")] [lib.image] []
+  let app ← build client
+  let deps := {lib.image with members := lib.image.members.map fun m =>
+    if m.signature.name == "emit" then {m with body := none} else m}
+  let units := [deps,app.image]
+  let p ← Compiler.Package.link units
+  let (g,names) ← p.prepareRoots "entry"
+  let validate := fun q => Selection.validate (Selection.packages units) p q names "entry"
+  let cert ← validate g
+  let moved ← build (client.replace "entry" "main")
+  let after ← Compiler.Package.link [moved.image,deps]
+  discard <| Move.certify p after (fun n => if n == "entry" then "main" else n) "entry"
+  if (validate {g with byteData := #[]}).isOk then throw "accepted a dislocated literal"
+  let change := fun (n : String) (f : CheckedProc → CheckedProc) =>
+    {g with procs := g.procs.map fun q => if q.decl.name == n then f q else q}
+  let fieldFold := cert.keys.name .foldRef (.named "Pair" [])
+  let swapped := change fieldFold fun q =>
+    let code := q.code.map fun
+      | .step (.borrow d s ⟨true,[n]⟩) y z => .step (.borrow d s ⟨true,[1-n]⟩) y z
+      | i => i
+    Selection.physical q.decl code q.cleanup q.occupancy
+  if (validate swapped).isOk then throw "accepted a swapped pair of equally typed key fields"
+  let some name := Selection.symbolOf names ⟨"emit",[]⟩ | throw "missing opaque worker"
+  let changed := change name fun q =>
+    match q.decl.nativeLeaf with
+    | some (.linked leaf) => {q with decl := {q.decl with nativeLeaf := some (.linked {leaf with withoutRefusal := true})}}
+    | _ => q
+  if (validate changed).isOk then throw "accepted a provider with a different refusal contract"
+
+private def callback : IO Unit := do
+  let p ← IO.ofExcept (Compiler.fromFiles (← Source.load "tests/integration/foreign_callback/lines.vive"))
+  let (g,names) ← IO.ofExcept (p.prepareRoots "score")
+  let validate := fun q => Selection.validate (Selection.standalone p) p q names "score"
+  discard <| IO.ofExcept (validate g)
+  let procs := g.procs.map fun q => {q with decl := {q.decl with callback := none}}
+  if (validate {g with procs}).isOk then throw (IO.userError "accepted a lost callback")
+
+def main : IO Unit := do
+  callback
+  IO.ofExcept test
+  IO.println "Specialized move, opaque declaration, literal and ordered key traversal passed"

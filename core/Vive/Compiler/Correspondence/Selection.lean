@@ -22,8 +22,12 @@ def symbolOf (named : Names) (i : ProcInstance) : Option String :=
 structure Inputs where
   definition : String → Option Package.Body
   bindings : MethodTable
+  records : List Record
+  external : String → Option Package.Member := fun _ => none
 
-def standalone (input : Checked) : Inputs := ⟨fun n => (input.findProc? n).map Package.Body.pack,input.methods⟩
+def standalone (input : Checked) : Inputs :=
+  {definition := fun n => (input.findProc? n).map Package.Body.pack,
+   bindings := input.methods, records := input.records}
 
 /-- The admitted member and body must describe the same call, including
     each formal's entry/exit occupancy and exact or alternative parents. -/
@@ -31,7 +35,8 @@ abbrev SameContract (signature body : Proc) :=
   signature.name = body.name ∧ signature.params = body.params ∧
   signature.args.length = body.args.length ∧
   (Link.places signature).take signature.args.length = (Link.places body).take body.args.length ∧
-  signature.requiredReadOnly = body.requiredReadOnly ∧ signature.capabilities = body.capabilities
+  signature.requiredReadOnly = body.requiredReadOnly ∧ signature.capabilities = body.capabilities ∧
+  signature.nativeLeaf = body.nativeLeaf ∧ Link.SameBoundary id signature body
 
 private def definition (m : Package.Member) (name : String) : Option Package.Body := do
   let body ← m.body
@@ -41,7 +46,9 @@ private def definition (m : Package.Member) (name : String) : Option Package.Bod
     specialized worker. An opaque signature is never evidence for a body. -/
 def packages (units : List Package.Unit) : Inputs :=
   let body := fun name => units.findSome? fun u => u.members.findSome? (definition · name)
-  ⟨body,units.flatMap (·.methods)⟩
+  let external := fun name => units.findSome? fun u =>
+    u.members.find? (fun m => m.signature.name == name && m.body.isNone)
+  ⟨body,units.flatMap (·.methods),(units.flatMap (·.records)).eraseDups,external⟩
 
 theorem package_member (read : (packages units).definition name = some raw) :
     ∃ u ∈ units, ∃ m ∈ u.members, m.signature.name = name ∧

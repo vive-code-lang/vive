@@ -30,8 +30,8 @@ private def Keys.Kind.isBorrowedOp : Keys.Kind → Bool
   | .hashRef | .equalRef | .compareRef => true
   | _ => false
 
-private def lowerInstances (p : Checked) (entry : String) (all : List ProcInstance)
-    (keepConcrete : Bool) (otherRoots : List String := []) : Result (Checked × List (ProcInstance × String)) := do
+/-- Dependency order used to number the concrete structural key workers. -/
+def KeyLower.requests (p : Checked) (all : List ProcInstance) : Result (List (Keys.Kind × Ty)) := do
   let mut requests := []
   for at_ in all do
     let proc ← p.procedure at_.name
@@ -46,6 +46,11 @@ private def lowerInstances (p : Checked) (entry : String) (all : List ProcInstan
           pure t
         else pure ty
         requests ← request p requests kind t
+  return requests
+
+private def lowerInstances (p : Checked) (entry : String) (all : List ProcInstance)
+    (keepConcrete : Bool) (otherRoots : List String := []) : Result (Checked × List (ProcInstance × String)) := do
+  let requests ← KeyLower.requests p all
   if keepConcrete && p.methods.isEmpty && requests.isEmpty && all.all (·.types.isEmpty) then return (p, [])
   let image ← KeyLower.ConcreteImage.build p entry all requests
   let named := image.named

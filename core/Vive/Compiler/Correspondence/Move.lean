@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Selection
+import Vive.Compiler.Correspondence.Specialization
 
 namespace Vive.Compiler.Correspondence.Move
 open Core Reference
@@ -9,12 +9,25 @@ open Core Reference
 def instanceName (rename : Link.Renaming) (i : ProcInstance) : ProcInstance :=
   {i with name := rename i.name}
 
-def worker (left right : Selection.Names) (rename : Link.Renaming) (name : String) : String :=
-  ((Selection.instanceOf left name).bind fun i => Selection.symbolOf right (instanceName rename i)).getD ""
+/-- A source move may renumber specializations, including typed key
+    workers. Helpers keep the authored name of their library recipe. -/
+def worker (left right : Selection.Context) (rename : Link.Renaming) (symbol : String) : String :=
+  match Selection.instanceOf left.named symbol with
+  | some i => (Selection.symbolOf right.named (instanceName rename i)).getD ""
+  | none =>
+    if let some (kind,ty) := left.keys.requests.find? fun (k,t) => left.keys.name k t == symbol then
+      right.keys.name kind ty
+    else
+      let stem := KeyLower.helperSymbol left.keys.entry ""
+      KeyLower.helperSymbol right.keys.entry (symbol.drop stem.length)
 
-abbrev Corresponds (left right : Selection.Names) (rename : Link.Renaming) (names : List String) :=
-  ∀ n ∈ names, (Selection.instanceOf right (worker left right rename n) ==
-    (Selection.instanceOf left n).map (instanceName rename)) = true
+local instance : BEq Keys.Kind := instBEqOfDecidableEq
+
+abbrev Corresponds (left right : Selection.Context) (rename : Link.Renaming) (names : List String) :=
+  (∀ n ∈ names, (Selection.instanceOf right.named (worker left right rename n) ==
+    (Selection.instanceOf left.named n).map (instanceName rename)) = true) ∧
+  ∀ k ∈ left.keys.requests, left.keys.name k.1 k.2 ∈ names →
+    k ∈ right.keys.requests ∧ worker left right rename (left.keys.name k.1 k.2) = right.keys.name k.1 k.2
 
 structure Certificate (before after : Checked) (rename : Link.Renaming) (root : String) where
   source : Checked
@@ -23,11 +36,11 @@ structure Certificate (before after : Checked) (rename : Link.Renaming) (root : 
   right : Selection.Names
   original : before.prepareRoots root = .ok (source,left)
   relocated : after.prepareRoots (rename root) = .ok (moved,right)
-  selected : Selection.Certificate (Selection.standalone before) before source left root
-  reselected : Selection.Certificate (Selection.standalone after) after moved right (rename root)
-  graph : Link.Certificate source moved (worker left right rename) root
-  entry : worker left right rename root = rename root
-  targets : Corresponds left right rename graph.names
+  selected : Selection.Validation (Selection.standalone before) before source left root
+  reselected : Selection.Validation (Selection.standalone after) after moved right (rename root)
+  graph : Link.Certificate source moved (worker selected.context reselected.context rename) root
+  entry : worker selected.context reselected.context rename root = rename root
+  targets : Corresponds selected.context reselected.context rename graph.names
 
 def certify (before after : Checked) (rename : Link.Renaming) (root : String) :
     Result (Certificate before after rename root) := do
@@ -37,18 +50,18 @@ def certify (before after : Checked) (rename : Link.Renaming) (root : String) :
     match h' : after.prepareRoots (rename root) with
     | .error e => throw e
     | .ok (moved,right) =>
-      let selected ← Selection.certify (Selection.standalone before) before source left root
-      let reselected ← Selection.certify (Selection.standalone after) after moved right (rename root)
-      let graph ← Link.certify source moved (worker left right rename) root
-      if same : worker left right rename root = rename root ∧ Corresponds left right rename graph.names then
+      let selected ← Selection.validate (Selection.standalone before) before source left root
+      let reselected ← Selection.validate (Selection.standalone after) after moved right (rename root)
+      let graph ← Link.certify source moved (worker selected.context reselected.context rename) root
+      if same : worker selected.context reselected.context rename root = rename root ∧ Corresponds selected.context reselected.context rename graph.names then
         return ⟨source,moved,left,right,h,h',selected,reselected,graph,same.1,same.2⟩
       else throw "a moved procedure selects a different typed implementation"
 
 theorem Certificate.target (cert : Certificate before after rename root)
     (inside : n ∈ cert.graph.names) (old : Selection.instanceOf cert.left n = some i) :
-    Selection.instanceOf cert.right (worker cert.left cert.right rename n) = some (instanceName rename i) := by
-  have h := eq_of_beq (cert.targets n inside)
-  simpa only [old,Option.map_some] using h
+    Selection.instanceOf cert.right (worker cert.selected.context cert.reselected.context rename n) = some (instanceName rename i) := by
+  have h := eq_of_beq (cert.targets.1 n inside)
+  simpa only [Selection.Validation.context,old,Option.map_some] using h
 
 /-- The two executions are those of the respective prepared entry graphs.
     A change in declaration order may freely change worker numbering. -/
@@ -62,5 +75,25 @@ theorem Certificate.run (cert : Certificate before after rename root) :
   obtain ⟨a,b,ha,hb,_⟩ := cert.graph.valid.pair cert.graph.contains
   refine ⟨cert.original,cert.relocated,a,b,ha,?_,cert.graph.run ha hb⟩
   simpa only [cert.entry] using hb
+
+theorem Certificate.key (cert : Certificate before after rename root)
+    (used : (kind,t) ∈ cert.selected.keys.requests)
+    (inside : cert.selected.keys.name kind t ∈ cert.graph.names) :
+    (kind,t) ∈ cert.reselected.keys.requests ∧
+      worker cert.selected.context cert.reselected.context rename (cert.selected.keys.name kind t) =
+        cert.reselected.keys.name kind t := cert.targets.2 (kind,t) used inside
+
+/-- Transport the source interpretations across both specializations and
+    the renaming of their concrete graphs, with a common provider oracle. -/
+theorem Certificate.provider (cert : Certificate before after rename root)
+    (left : cert.selected.meaning.findProc? root = some a)
+    (right : cert.reselected.meaning.findProc? (rename root) = some b) :
+    (∃ r, Provider.Execution cert.selected.meaning policy oracle (Machine.frame a args) [] m host r out final ∧
+      Link.outcome r = result) ↔
+    (∃ r, Provider.Execution cert.reselected.meaning policy oracle (Machine.frame b args) [] m host r out final ∧
+      Link.outcome r = result) := by
+  obtain ⟨_,_,old,moved,_⟩ := cert.graph.valid.pair cert.graph.contains
+  exact (cert.selected.run left old).trans ((cert.graph.provider old moved).trans
+    (cert.reselected.run right (by simpa only [cert.entry] using moved)).symm)
 
 end Vive.Compiler.Correspondence.Move

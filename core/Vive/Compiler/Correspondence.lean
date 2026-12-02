@@ -88,16 +88,18 @@ private def sourceClaims (source : Result Authored) (input graph : Checked)
 
 private def selection (packageInput : Bool) (src : Selection.Inputs) (input graph : Checked) (named : Selection.Names)
     (q : CheckedProc) : Value :=
-  match Selection.certify src input graph named q.decl.name with
+  match Selection.validate src input graph named q.decl.name with
   | .error e => unsupported q.decl e
-  | .ok _ => proved ["Selection.Certificate.call",
-        if packageInput then "Selection.Certificate.package" else "Selection.Certificate.definition",
-        "Selection.Certificate.run"]
-      ["Each reached worker matches the independently admitted instructions and positional loan contract",
-       "Each typed callee agrees with the input method bindings and the linked selection, including both continuations",
-       "The selected input graph and linked graph have identical Reference outcomes and memory for every fuel length"]
-      ["Checked input definitions and method rows, complete reachable bodies and fixed nominal type identities",
-       "Fault locations may differ"]
+  | .ok _ => proved (["Selection.Validation.entry","Selection.Validation.call",
+        "Selection.Validation.callback","Selection.Validation.key","Selection.Validation.derived",
+        "Selection.Validation.reference","Selection.Validation.run"] ++
+        if packageInput then ["Selection.Validation.package","Selection.Validation.opaqueBinding"]
+        else ["Selection.Validation.definition"])
+      ["Reached workers preserve method selection, type arguments, declared loan origins, literal bytes and callbacks",
+       "Derived key operations follow the ordered field recipes. External bindings retain their declarations",
+       "The instantiated input and linked graphs admit the same finite outcomes, memory and provider state in both directions"]
+      ["Checked input declarations, method rows and the structural key library",
+       "The same provider oracle on both sides. Instruction counts and fault locations may differ"]
 
 abbrev Reader := (graph : Checked) → Selection.Names → (q : CheckedProc) →
   ProofReport.EntryChecks graph q.decl.name → List (String × Value)
@@ -123,8 +125,8 @@ def reportLink (before after : Checked) (rename : Link.Renaming) (entry : String
   match Move.certify before after rename entry with
   | .error e => return unsupported q.decl e
   | .ok _ =>
-    return proved ["Move.Certificate.target","Move.Certificate.run"]
+    return proved ["Move.Certificate.target","Move.Certificate.key","Move.Certificate.run","Move.Certificate.provider"]
       ["Rechecking the moved entry preserves selected typed targets, frame ownership, and Reference execution"]
-      ["Proposed procedure renaming and unchanged nominal types", "Fault locations may differ"]
+      ["Proposed procedure renaming, unchanged nominal types and the same provider oracle", "Fault locations may differ"]
 
 end Vive.Compiler.Correspondence

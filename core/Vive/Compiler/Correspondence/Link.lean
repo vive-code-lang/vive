@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Equality
-import Vive.Core.Reference.Machine
+import Vive.Compiler.Correspondence.ProviderEquality
+import Vive.Core.Reference.Provider.Call
 
 /-! Certify a change in procedure names and definition order on the reachable
     Reference graph. The same proof works across recursion and shared callees. -/
@@ -47,9 +47,18 @@ theorem entrySlots_eq (h : SameFrame a.decl b.decl) (args : Slots) :
   simp only [Array.map_map] at same
   exact same
 
+/-- Native identities include the linked worker's positional restrictions,
+    effects and outcome contract. A callback keeps its concrete arguments. -/
+abbrev SameBoundary (rename : Renaming) (a b : Proc) : Prop :=
+  a.foreignMode = b.foreignMode ∧ (a.providerEffect = b.providerEffect ∧ a.deadlockFree = b.deadlockFree) ∧
+  b.callback = a.callback.map (fun (n,ts) => (rename n,ts))
+
 abbrev Agrees (rename : Renaming) (names : List String) (a b : CheckedProc) : Prop :=
   b.decl.name = rename a.decl.name ∧
-  a.decl.nativeLeaf.isNone = true ∧ b.decl.nativeLeaf.isNone = true ∧
+  a.decl.nativeLeaf = b.decl.nativeLeaf ∧
+  (SameBoundary rename a.decl b.decl ∧
+    (a.decl.nativeLeaf.isSome → a.decl.name = b.decl.name) ∧
+    ∀ cb ∈ a.decl.callback, cb.1 ∈ names) ∧
   SameFrame a.decl b.decl ∧
   b.code = a.code.map (instruction rename) ∧
   ∀ n ∈ a.code.toList.filterMap target, n ∈ names
@@ -81,7 +90,7 @@ theorem Agrees.fetch (same : Agrees rename names a b) (pc : Nat) :
     b.code[pc]? = a.code[pc]?.map (instruction rename) := by
   rw [same.2.2.2.2.1, Array.getElem?_map]
 
-private theorem Agrees.called {pc : Nat} (h : Agrees rename names a b)
+theorem Agrees.called {pc : Nat} (h : Agrees rename names a b)
     (found : a.code[pc]? = some (.step (.call n ts args windows) yes no)) : n ∈ names := by
   apply h.2.2.2.2.2 n
   apply List.mem_filterMap.mpr
@@ -157,8 +166,7 @@ theorem advance_related (valid : Valid p q rename names)
         cases op <;> try simpa only [advance, ins, fetched, instruction] using ordinary
         case call name ts args windows =>
           obtain ⟨l,r,source,moved,match_⟩ := valid.pair (h.called ins)
-          have lNative := Option.isNone_iff_eq_none.mp match_.2.1
-          have rNative := Option.isNone_iff_eq_none.mp match_.2.2.1
+          have sameNative := match_.2.1
           simp only [advance, ins, fetched, instruction, findProc, source, moved]
           cases prepared : prepareCall slots args windows with
           | error _ => exact .error
@@ -167,10 +175,19 @@ theorem advance_related (valid : Valid p q rename names)
             | none => exact .next (.here h) saved
             | some values =>
               rcases values with ⟨vals, parents⟩
-              simp only [bind, Except.bind, lNative, rNative, Option.isSome_none, Bool.false_eq_true,
-                ↓reduceIte, pure, Except.pure, frame]
-              rw [entrySlots_eq match_.2.2.2.1 vals]
-              exact .next (.here match_) (.push (.here h) saved)
+              simp only [bind, Except.bind, ←sameNative, pure, Except.pure, frame]
+              by_cases native : l.decl.nativeLeaf.isSome
+              · have key : l.decl.name = name := by
+                  rw [Checked.findProc?_eq] at source
+                  simpa using List.find?_some source
+                have fixed : name = rename name := by
+                  rw [←key]
+                  exact (match_.2.2.1.2.1 native).trans match_.1
+                simp only [native,←fixed,↓reduceIte]
+                exact .error
+              · simp only [native,Bool.false_eq_true,↓reduceIte]
+                rw [entrySlots_eq match_.2.2.2.1 vals]
+                exact .next (.here match_) (.push (.here h) saved)
 
 /-- Moving a definition changes its location in a fault diagnostic. Preserve
     the fault, the final memory and every slot of either ordinary return. -/
@@ -204,7 +221,7 @@ def certify (p q : Checked) (rename : Renaming) (root : String) :
     if valid : Valid p q rename names then .ok ⟨names,inside,valid⟩
     else
       let failed := names.find? fun n => !decide (entry p q rename names n)
-      .error s!"{failed.getD root}: linked frame, instructions or call targets differ, or the body is opaque"
+      .error s!"{failed.getD root}: linked frame, instructions, provider identity or call targets differ"
   else .error s!"missing source procedure '{root}'"
 
 /-- Uniform in all Reference policies, memories, argument values and fuel.
@@ -223,5 +240,124 @@ theorem Certificate.run (cert : Certificate p q rename root)
   unfold frame
   rw [entrySlots_eq sig args]
   exact .here h
+
+/-- Transfer a single step with the same external observation. The oracle
+    can carry an arbitrary event log as part of the provider state. -/
+theorem provider_step (valid : Valid p q rename names)
+    (cur : Frames rename names f g) (saved : Saves rename names ks ls)
+    (ran : Provider.Step p policy oracle f ks mem state left final) :
+    ∃ right, Provider.Step q policy oracle g ls mem state right final ∧
+      Steps rename names (.ok left) (.ok right) := by
+  cases ran with
+  | ordinary ran =>
+    have h := advance_related (policy := policy) (mem := mem) valid cur saved
+    rw [ran] at h
+    cases right : advance q policy g ls mem <;> rw [right] at h
+    · cases h
+    · exact ⟨_,.ordinary right,h⟩
+  | foreign call =>
+    cases cur with
+    | @here a b pc slots h =>
+      cases call with
+      | dispatch site prepared resolved native observed =>
+        obtain ⟨l,r,source,moved,same⟩ := valid.pair (h.called site)
+        simp only [findProc,source,Except.ok.injEq] at resolved
+        subst l
+        have fetch := h.fetch pc
+        dsimp only at site
+        simp only [site,Option.map_some,instruction] at fetch
+        refine ⟨_,.foreign (.dispatch fetch prepared (by simp only [findProc,moved]) (same.2.1.symm.trans native) observed),?_⟩
+        exact .next (.here h) saved
+
+def outcome : Stop → Option (Bool × Slots)
+  | .returned ok slots => some (ok,slots)
+  | .fault _ => none
+
+theorem provider_execution (valid : Valid p q rename names)
+    (cur : Frames rename names f g) (saved : Saves rename names ks ls)
+    (ran : Provider.Execution p policy oracle f ks mem state result out final) :
+    ∃ right, Provider.Execution q policy oracle g ls mem state right out final ∧
+      outcome result = outcome right := by
+  induction ran generalizing g ls with
+  | stop last =>
+    obtain ⟨_,other,pair⟩ := provider_step valid cur saved last
+    cases pair <;> exact ⟨_,.stop other,rfl⟩
+  | next first _ ih =>
+    obtain ⟨_,other,pair⟩ := provider_step valid cur saved first
+    cases pair with
+    | next frames stack =>
+      obtain ⟨_,rest,result⟩ := ih frames stack
+      exact ⟨_,.next other rest,result⟩
+
+private theorem Agrees.sourceCall {pc : Nat} (h : Agrees rename names a b)
+    (site : b.code[pc]? = some (.step (.call name ts args ws) y z)) :
+    ∃ n, a.code[pc]? = some (.step (.call n ts args ws) y z) ∧ name = rename n := by
+  rw [h.fetch] at site
+  cases first : a.code[pc]? <;> rw [first] at site
+  · cases site
+  · rename_i ins
+    have eq : instruction rename ins = .step (.call name ts args ws) y z := Option.some.inj site
+    unfold instruction at eq
+    split at eq
+    · cases eq
+      exact ⟨_,rfl,rfl⟩
+    · subst_vars
+      rename_i exclude
+      exact (exclude _ _ _ _ _ _ rfl).elim
+
+private theorem provider_back (valid : Valid p q rename names)
+    (cur : Frames rename names f g) (saved : Saves rename names ks ls)
+    (ran : Provider.Step q policy oracle g ls mem state right final) :
+    ∃ left, Provider.Step p policy oracle f ks mem state left final ∧
+      Steps rename names (.ok left) (.ok right) := by
+  cases ran with
+  | ordinary ran =>
+    have h := advance_related (policy := policy) (mem := mem) valid cur saved
+    rw [ran] at h
+    cases left : advance p policy f ks mem <;> rw [left] at h
+    · cases h
+    · exact ⟨_,.ordinary left,h⟩
+  | foreign call =>
+    cases cur with
+    | @here a b pc slots h =>
+      cases call with
+      | dispatch site prepared resolved native observed =>
+        obtain ⟨name,fetch,rfl⟩ := h.sourceCall site
+        obtain ⟨l,r,source,moved,same⟩ := valid.pair (h.called fetch)
+        simp only [findProc,moved,Except.ok.injEq] at resolved
+        subst r
+        refine ⟨_,.foreign (.dispatch fetch prepared (by simp only [findProc,source]) (same.2.1.trans native) observed),?_⟩
+        exact .next (.here h) saved
+
+private theorem provider_back_execution (valid : Valid p q rename names)
+    (cur : Frames rename names f g) (saved : Saves rename names ks ls)
+    (ran : Provider.Execution q policy oracle g ls mem state result out final) :
+    ∃ left, Provider.Execution p policy oracle f ks mem state left out final ∧
+      outcome result = outcome left := by
+  induction ran generalizing f ks with
+  | stop last =>
+    obtain ⟨_,other,pair⟩ := provider_back valid cur saved last
+    cases pair <;> exact ⟨_,.stop other,rfl⟩
+  | next first _ ih =>
+    obtain ⟨_,other,pair⟩ := provider_back valid cur saved first
+    cases pair with
+    | next frames stack =>
+      obtain ⟨_,rest,result⟩ := ih frames stack
+      exact ⟨_,.next other rest,result⟩
+
+theorem Certificate.provider (cert : Certificate p q rename root)
+    (before : p.findProc? root = some a) (after : q.findProc? (rename root) = some b) :
+    (∃ r, Provider.Execution p policy oracle (frame a args) [] m start r final host ∧ outcome r = out) ↔
+    (∃ r, Provider.Execution q policy oracle (frame b args) [] m start r final host ∧ outcome r = out) := by
+  obtain ⟨_,_,left,right,h⟩ := cert.valid.pair cert.contains
+  cases Option.some.inj (before.symm.trans left)
+  cases Option.some.inj (after.symm.trans right)
+  have same : Frames rename cert.names (frame a args) (frame b args) := by
+    unfold frame; rw [entrySlots_eq h.2.2.2.1]; exact .here h
+  constructor <;> rintro ⟨_,run,ok⟩
+  · obtain ⟨_,other,eq⟩ := provider_execution cert.valid same .empty run
+    exact ⟨_,other,eq.symm.trans ok⟩
+  · obtain ⟨_,other,eq⟩ := provider_back_execution cert.valid same .empty run
+    exact ⟨_,other,eq.symm.trans ok⟩
 
 end Vive.Compiler.Correspondence.Link
