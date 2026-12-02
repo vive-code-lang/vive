@@ -71,19 +71,47 @@ private def hostedExecution (graph : Checked) (root : String) (frames : TreeProo
        else "Initially funded storage and accounting for resources transferred to or from an external provider",
        "Scheduling fairness, native provider behavior and external I/O remain outside the proof"]
 
-private def byteAuthority (graph : Checked) (external_ : Bool) (t : TreeProof graph root) : Value :=
-  match t >>= fun c => (Reference.Interleaving.Hosted.access c).map fun _ => () with
-  | .error e => unsupported graph e.procedure e.pc e.reason
-  | .ok () =>
-    let claims := ["Each initially valid byte descriptor remains backed at every successful scheduler prefix",
-      "Original bytes can change only within a mutable input range, including typed objects. Separated read-only views remain unchanged",
-      "Incoming descriptors survive generated windows, nested launches and ordinary returns"]
-    let given := ["Typed initial frames and valid initial byte descriptors with exclusive writable ranges"]
+private def byteClaims := [
+  "Every originally backed byte region stays valid. Writes are confined to the mutable input ranges, including typed views",
+  "Disjoint read-only inputs retain their original bytes"]
+private def byteInputs := ["Well-typed inputs with valid backing and exclusive writable ranges"]
+
+private def byteAuthority (graph : Checked) (name : String) (checks : EntryChecks graph name) : Value :=
+  let select (names : List String) (ready : Value) :=
+    match Reference.Interleaving.Hosted.accessFor graph name names with
+    | .error e => unsupported graph e.procedure e.pc e.reason
+    | .ok _ => ready
+  let ro := ["Vive.Core.Reference.Interleaving.Hosted.Protected.readOnly"]
+  match checks.tree, checks.arena with
+  | some (.ok t), _ =>
     let common := ["Vive.Core.Reference.Interleaving.Hosted.Forest.descriptor",
-      "Vive.Core.Reference.Interleaving.Hosted.Protected.readOnly"]
-    if external_ then conditional ("Vive.Core.Reference.Interleaving.Hosted.protectedBytes" :: common)
-      claims (given ++ ["Foreign writes are confined to their declared mutable regions"])
-    else proved ("Vive.Core.Reference.Interleaving.Hosted.stockBytes" :: common) claims given
+      "Vive.Core.Reference.Interleaving.Hosted.selectedWriter"] ++ ro
+    let claims := "Each changed byte has a live writer, even across calls, nested launches and returns" :: byteClaims
+    select t.frame.names <| if checks.hosted.isSome then
+      conditional ("Vive.Core.Reference.Interleaving.Hosted.protectedBytes" :: common) claims
+        (byteInputs ++ ["Provider edits stay within their declared regions"])
+    else proved ("Vive.Core.Reference.Interleaving.Hosted.stockBytes" :: common) claims byteInputs
+  | _, some (.ok a) =>
+    select a.arena.names <| conditional ("Vive.Core.Reference.Ownership.Arena.Certificate.protectedBytes" :: ro)
+      byteClaims (byteInputs ++ arenaAssumptions)
+  | _, _ =>
+    match checks.frame with
+    | .ok _ =>
+      select (graph.procs.map (·.decl.name)) <|
+        proved ("Vive.Core.Reference.Interleaving.Hosted.serialBytes" :: ro)
+          ("A serial Reference return or fault preserves memory outside the entry grants" :: byteClaims)
+          (byteInputs ++ ["Serial execution, including explicit fault unwinding"])
+    | .error e => unsupported graph e.procedure e.pc e.reason
+
+private def arenaReport (graph : Checked) (name : String) : Result (ArenaProof graph name) → Value
+  | .error why => unsupported graph name none why
+  | .ok _ => conditional
+      ["Vive.Core.Reference.Ownership.Arena.Certificate.execute","Vive.Core.Reference.Ownership.Arena.Certificate.parallel",
+       "Vive.Core.Reference.Ownership.Arena.Forest.visits","Vive.Core.Reference.Ownership.Arena.Access.worker",
+       "Vive.Core.Reference.Ownership.Arena.Access.joined"]
+      ["Pending payloads, worker frames and release records together account for each asset after every successful prefix",
+       "Filled cells contain values of the declared type. Unsettled reservations require evidence from the worker or a schedule"]
+      arenaAssumptions
 
 private def providerABI (graph : Checked) : Option Value := Id.run do
   let leaves := graph.procs.filter (·.decl.nativeLeaf.isSome)
@@ -191,10 +219,11 @@ def executionReports (graph : Checked) (root : String) (checks : EntryChecks gra
     List (String × Value) :=
   [("referenceFrame",referenceFrame graph root checks.frame)] ++
     checks.hosted.toList.map (fun r => ("hostedFrame",hostedFrame graph root r)) ++
-    checks.tree.toList.flatMap (fun r =>
-      [(if checks.hosted.isSome then "hostedExecution" else "scheduledOwnership",
-        hostedExecution graph root r checks.hosted.isSome),
-       ("byteAuthority",byteAuthority graph checks.hosted.isSome r)]) ++
+    checks.tree.toList.map (fun r =>
+      (if checks.hosted.isSome then "hostedExecution" else "scheduledOwnership",
+        hostedExecution graph root r checks.hosted.isSome)) ++
+    checks.arena.toList.map (fun a => ("destinationOwnership",arenaReport graph root a)) ++
+    [("byteAuthority",byteAuthority graph root checks)] ++
     (providerABI graph).toList.map ("providerABI", ·) ++
     (if graph.methods.isEmpty then dequeRead graph root else none).toList.map ("dequeRead", ·) ++ interleavings graph root checks.frame
 

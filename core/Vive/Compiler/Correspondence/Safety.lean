@@ -2,7 +2,7 @@
 import Vive.Compiler.Correspondence.Whole
 import Vive.Core.Reference.Provider
 import Vive.Core.Reference.Interleaving.Lifetime
-import Vive.Core.Reference.Interleaving.Backing
+import Vive.Core.Reference.FrameOccupancy.Arena.Visits
 
 /-! Transport execution invariants to the typed source program. Keep
     ordinary provider execution distinct from an interleaved schedule. -/
@@ -61,30 +61,24 @@ def AtCall (graph : Checked) (policy : RunPolicy) (k : Machine.Continuation) :=
   ∃ start before, Described graph policy k.caller.proc start k.caller.pc before ∧
     k.caller.slots = moveArgs before k.args
 
-private theorem saved (inputs : Hosted.Began source p names q args)
-    (path : Provider.SavedPath p policy (Hosted.Supply p) q (entrySlots q args) f start ks) :
-    start.size = f.decl.slots.length ∧ ∀ k ∈ ks, AtCall p policy k := by
+private theorem saved (path : Provider.SavedPath p policy supplied q initial f start ks)
+    (parked : Hosted.Suspended source p ks) : ∀ k ∈ ks, AtCall p policy k := by
   induction path with
-  | root => exact ⟨by simp [entrySlots,Proc.slots,inputs.valid.arity],by simp⟩
+  | root => simp
   | @push proc first ks pc s name ts xs ws y n actual parents child stack path site prepared found _ ih =>
-    have target : Machine.findProc p name = .ok child := by simp [Machine.findProc,found]
-    have here : Hosted.Current p policy q args ⟨proc,pc,s⟩ ks := ⟨first,stack,path⟩
-    have args := inputs.prepare here site target prepared
-    refine ⟨by simp [entrySlots,Proc.slots,args.arity],?_⟩
-    intro k member
-    rcases List.mem_cons.mp member with rfl | prior
-    · exact ⟨first,s,described path ih.1,rfl⟩
-    · exact ih.2 _ prior
+    obtain ⟨head,tail⟩ := List.forall_mem_cons.mp parked
+    obtain ⟨_,typed,width,_⟩ := head
+    have size : first.size = proc.decl.slots.length := by
+      simpa only [moveArgs_size,path.frame_size] using width.trans typed.1
+    exact List.forall_mem_cons.mpr ⟨⟨first,s,described path size,rfl⟩,ih tail⟩
 
 def Position (graph : Checked) (policy : RunPolicy) (a : Scheduler.Activation) :=
   (∃ start, Described graph policy a.frame.proc start a.frame.pc a.frame.slots) ∧
     ∀ k ∈ a.stack, AtCall graph policy k
 
-private theorem position (inputs : Hosted.Began source p names q args)
-    (here : Hosted.Current p policy q args a.frame a.stack) : Position p policy a := by
-  obtain ⟨start,trail,path⟩ := here
-  obtain ⟨size,all⟩ := saved inputs trail
-  exact ⟨⟨start,described path size⟩,all⟩
+private theorem position (a_ : Hosted.Live source p names policy q args a) : Position p policy a := by
+  obtain ⟨start,trail,path⟩ := a_.history
+  exact ⟨⟨start,described path (path.frame_size.symm.trans a_.site.typed.1)⟩,saved trail a_.parked⟩
 
 inductive Ordered (p : Checked) (policy : RunPolicy) : CheckedProc → Slots → Task → Prop where
   | active (seen : Position p policy a) : Ordered p policy q args (.active a)
@@ -97,14 +91,13 @@ inductive Ordered (p : Checked) (policy : RunPolicy) : CheckedProc → Slots →
       (returns : Composition.Outputs p.records q.decl args ok slots) :
       Ordered p policy q args (.returned (.returned ok slots) held banks)
 
-theorem ordered (live : Hosted.Forest source p names policy q args t) : Ordered p policy q args t := by
+theorem ordered (live : Hosted.Visits source p names policy q args t) : Ordered p policy q args t := by
   induction live with
-  | active inputs here => exact .active (position inputs here)
-  | done inputs ret =>
+  | active here => exact .active (position here)
+  | done arity ret outputs =>
     obtain ⟨pc,path,site⟩ := ret
-    exact .done site (described path (by simp [entrySlots,Proc.slots,inputs.valid.arity]))
-      (inputs.exit ⟨pc,path,site⟩)
-  | joining inputs here _ _ _ _ _ _ l r => exact .joining (position inputs here) l r
+    exact .done site (described path (by simp [entrySlots,Proc.slots,arity])) outputs
+  | joining here _ _ _ _ _ l r => exact .joining (position here) l r
 
 theorem Ordered.returned (order : Ordered graph policy q args (.returned stop held banks))
     (t : Expansion commands ctx graph q) :
@@ -160,9 +153,32 @@ theorem Certificate.scheduled (all_ : Certificate catalog v)
       Ownership.Appends w.memory m.memory ∧
       (Hosted.permissions graph c.frame.names → Hosted.Protected graph.records c.proc args w.memory m.memory) := by
   obtain ⟨frames,trace⟩ := Hosted.prefixes inputs answers ran
-  exact ⟨all_.authored source c.resolved,Frame.ordered frames,frames.inventory,
+  exact ⟨all_.authored source c.resolved,Frame.ordered (frames.visits c.control),frames.inventory,
     Hosted.balanced inputs answers accounts funds ran,trace.receipts,fun permits =>
       Hosted.protectedBytes inputs permits answers ran⟩
+
+/-- Destination cells can own payloads between worker settlement and
+    collection. Include that pending store in the same source account. -/
+theorem Certificate.arena (all_ : Certificate catalog v)
+    {c : Ownership.Arena.Certificate input graph root} {w : Scheduler.World}
+    (source : catalog root = .ok (some s)) (control : Hosted.Control graph c.names)
+    (inputs : Composition.Inputs graph.records c.root.decl args)
+    (store : Ownership.Arena.Valid graph.records tags w.memory)
+    (answers : Hosted.Respondent graph c.names driver) (accounts : Hosted.Accounted driver graph bank)
+    (funds : Asset.capacity.frame args + bank host .capacity + Ownership.Arena.pending .capacity w.memory ≤ w.memory.held)
+    (authorized : Ownership.Arena.Authorized tags driver graph cfg policy admit
+      (Execution.start c.root args banks) (w,host) ticks)
+    (ran : Hosted.run driver graph cfg policy (Execution.start c.root args banks)
+      (w,host) ticks admit = .ok (task,m,next)) :
+    (∃ proc, all_.meaning.findProc? root = some proc ∧ Translated v.context graph c.root proc named s) ∧
+      Frame.Ordered graph policy c.root args task ∧ Hosted.Inventory input graph c.root args task ∧
+      Ownership.Arena.Valid graph.records tags m.memory ∧
+      Ownership.Arena.Balance (fun a => a.frame args + bank host a) w.memory (Hosted.total bank task next) m.memory ∧
+      Ownership.Appends w.memory m.memory ∧
+      (Hosted.permissions graph c.names → Hosted.Protected graph.records c.root args w.memory m.memory) := by
+  obtain ⟨frames,trace,valid,balance⟩ := c.parallel control inputs store answers accounts funds authorized ran
+  exact ⟨all_.authored source c.resolved,Frame.ordered (frames.visits control),frames.inventory,
+    valid,balance,trace.receipts,fun permits => c.protectedBytes control permits inputs store answers accounts funds authorized ran⟩
 
 end Whole
 end Vive.Compiler.Correspondence

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Inspect
 import Vive.Core.Reference.Interleaving.Hosted
+import Vive.Core.Reference.FrameOccupancy.Arena.Certificate
 import Vive.Core.Typing
 
 namespace Vive.Compiler.ProofReport
@@ -40,14 +41,21 @@ abbrev TreeProof (graph : Checked) (root : String) :=
   Except Reference.FrameOccupancy.Composition.Failure
     (Reference.Interleaving.Hosted.Certificate (Inspect.declarations graph) graph root)
 
-private def allowProviders
-    (c : Reference.FrameOccupancy.Composition.Certificate source graph root) :
-    Reference.FrameOccupancy.Composition.Certificate source graph root true :=
-  ⟨c.names,c.root,by
-    intro name member
-    rcases c.bodies name member with ready | ⟨bad,_⟩
-    · exact .inl ready
-    · cases bad⟩
+structure ArenaProof (graph : Checked) (root : String) where
+  arena : Reference.Ownership.Arena.Certificate (Inspect.declarations graph) graph root
+  control : Reference.Interleaving.Hosted.Control graph arena.names
+
+def usesArena (graph : Checked) :=
+  graph.procs.any fun q => q.code.any (· matches .step (.destination _) ..)
+
+def checkArena (graph : Checked) (root : String) : Result (ArenaProof graph root) := do
+  let c ← Reference.Ownership.Arena.certify (Inspect.declarations graph) graph root
+  if h : Reference.Interleaving.Hosted.Control graph c.names then return ⟨c,h⟩
+  throw "unresolved destination worker or unsupported scheduler exit"
+
+def arenaAssumptions := [
+  "Typed inputs, funded storage including pending payloads, and providers honoring the declared transfers",
+  "Each live ticket selects a reserved cell of its own open arena. Finish has no pending reservations"]
 
 /-- The source and execution reports consume the same checked witnesses. -/
 structure EntryChecks (graph : Checked) (root : String) where
@@ -57,10 +65,12 @@ structure EntryChecks (graph : Checked) (root : String) where
     if frame.isOk || !graph.procs.any (·.decl.nativeLeaf.isSome) then none
     else some (Reference.FrameOccupancy.Composition.certifySupplied (Inspect.declarations graph) graph root)
 
+  arena : Option (Result (ArenaProof graph root)) :=
+    if usesArena graph then some (checkArena graph root) else none
   tree : Option (TreeProof graph root) :=
     if let some given := hosted then some (given >>= Reference.Interleaving.Hosted.check)
     else if frame.isOk || graph.procs.any Parallel.hasGate then
-      some (frame >>= (Reference.Interleaving.Hosted.check ∘ allowProviders))
+      some (frame >>= (Reference.Interleaving.Hosted.check ∘ Reference.Interleaving.Hosted.allowProviders))
     else none
 
 end Vive.Compiler.ProofReport

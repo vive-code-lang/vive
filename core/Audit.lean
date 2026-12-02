@@ -42,7 +42,10 @@ run_cmd
     ``Vive.Core.Reference.Provider.certify, ``Vive.Core.Reference.Provider.Driver.run,
     ``Vive.Examples.DurableKV.journal?, ``Vive.Core.Reference.Provider.Requires.avoids?, ``Vive.Core.Reference.Provider.Shared.port?,
     ``Vive.Core.Reference.Provider.Shared.deliver, ``Vive.Core.Native.Transfers.inspect,
-    ``Vive.Core.Native.Bounds.inspect, ``Vive.Core.Reference.Interleaving.Hosted.access]
+    ``Vive.Core.Native.Bounds.inspect, ``Vive.Core.Reference.Interleaving.Hosted.access,
+    ``Vive.Core.Reference.Interleaving.Hosted.divide, ``Vive.Core.Reference.Ownership.Arena.certify,
+    ``Vive.Core.Reference.Ownership.Arena.schedule, ``Vive.Core.Reference.Ownership.Arena.replay,
+    ``Vive.Core.Reference.Ownership.Arena.explore]
   let (_, state) := (((readers ++ proofs).forM CollectAxioms.collect).run env).run {}
   let allowed := #[`propext, `Classical.choice, `Quot.sound]
   for a in state.axioms do

@@ -73,7 +73,10 @@ private def ownership (graph : Checked) (root : String) (checks : ProofReport.En
   | _, some (.ok _) => ProofReport.conditional
       [theorem_,"Vive.Core.Reference.Provider.responds","Vive.Core.Reference.FrameOccupancy.Composition.Outputs.returned"]
       claims (assumptions ++ ["Each reached provider meets its output contract. See hostedFrame and providerABI"])
-  | _, some (.error e) | .error e, none => ProofReport.unsupported graph e.procedure e.pc e.reason
+  | _, some (.error e) | .error e, none =>
+    if checks.arena.any (·.isOk) then ProofReport.conditional
+      [theorem_,"Vive.Core.Reference.Ownership.Arena.Certificate.parallel"] claims (assumptions ++ ProofReport.arenaAssumptions)
+    else ProofReport.unsupported graph e.procedure e.pc e.reason
 
 /-- Transport the whole translation certificate through the available
     concrete execution semantics. A provider's behavior remains a premise. -/
@@ -91,6 +94,9 @@ private def sourceSafety (checks : ProofReport.EntryChecks graph root) : Option 
     else some (ProofReport.proved direct claims assumptions)
   else if checks.tree.any (·.isOk) then
     some (ProofReport.conditional ordered schedule (assumptions ++ ["The hostedExecution provider contracts"]))
+  else if checks.arena.any (·.isOk) then
+    some (ProofReport.conditional ["Vive.Compiler.Correspondence.Whole.Certificate.arena",
+      "Vive.Compiler.Correspondence.Frame.Ordered.returned"] schedule (assumptions ++ ProofReport.arenaAssumptions))
   else if checks.hosted.any (·.isOk) then some (ProofReport.conditional direct claims
     (assumptions ++ ["Each provider gives the expected output shapes and balances incoming and outgoing assets"]))
   else none

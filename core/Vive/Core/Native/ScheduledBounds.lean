@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.BoundsProof
-import Vive.Core.Reference.Interleaving.Closed
+import Vive.Core.Reference.Interleaving.Activations
 
 /-! Carry the caller's bounds into each live worker. The proof visits
     the actual task tree without serializing memory or completing a sibling. -/
@@ -68,19 +68,19 @@ private theorem current (links : linked l) (extra : ExtraFacts l) (initial : roo
   exact ⟨_,start,supplied links extra history (start.member initial)⟩
 
 private theorem worker (links : linked l) (extra : ExtraFacts l) (initial : root ∈ l.graph.procs)
-    (state : Hosted.Forest source l.graph names policy q args t)
+    (state : Hosted.Visits source l.graph names policy q args t)
     (arrival : Provider.Arrival l.graph policy (supply l) root first q (entrySlots q args))
     (found : Hosted.focus route t = some a) :
     ∃ start, Provider.Arrival l.graph policy (supply l) root first a.frame.proc start ∧
       Provider.History l.graph policy (supply l) a.frame.proc start a.frame.pc a.frame.slots := by
   induction state generalizing route with
-  | active _ here =>
+  | active here =>
     cases route <;> simp [Hosted.focus] at found
     cases found
-    exact current links extra initial arrival here
+    exact current links extra initial arrival here.history
   | done => cases route <;> simp [Hosted.focus] at found
-  | joining _ here site _ left right _ _ il ir =>
-    obtain ⟨_,outer,past⟩ := current links extra initial arrival here
+  | joining here site left right _ _ il ir =>
+    obtain ⟨_,outer,past⟩ := current links extra initial arrival here.history
     obtain ⟨_,gate,⟨_,lc⟩,⟨_,rc,_⟩⟩ := ParallelReturn.site_calls _ _ _ site
     have launched := Provider.History.scheduled past gate .gate
     cases route with
@@ -93,17 +93,15 @@ private theorem worker (links : linked l) (extra : ExtraFacts l) (initial : root
 /-- In any live arm, every matching removal at the reached instruction
     fits its actual storage. The selected entry frame also identifies
     the gate that a specialized worker must satisfy. -/
-theorem scheduled
+theorem at_visit
     (built : Lowering.prepare graph entry names observe fresh loans layout knownInputs policy opts separate imports abi = .ok l)
     (passed : (inspect l).providerTables = true) (extra : ExtraFacts l)
-    {c : Hosted.Certificate input l.graph entry} (typed : FrameOccupancy.Composition.Inputs l.graph.records c.proc.decl args)
-    (answers : Hosted.Respondent l.graph c.frame.names driver)
-    (ran : Hosted.run driver l.graph cfg exec (Execution.start c.proc args banks)
-      (world,host) ticks admit = .ok (task,m,next))
+    (found : l.graph.findProc? entry = some top) (size : args.size = top.decl.args.length)
+    (live : Hosted.Visits input l.graph members exec top args task)
     (active : Hosted.focus route task = some a)
     (w : WorkerPlan) (selected : w ∈ (l.planWorkers reader_ kernels).workers)
     (body : w.proc = a.frame.proc) :
-    ∃ start, Provider.Arrival l.graph exec (supply l) c.proc (entrySlots c.proc args) w.proc start ∧
+    ∃ start, Provider.Arrival l.graph exec (supply l) top (entrySlots top args) w.proc start ∧
       Provider.History l.graph exec (supply l) w.proc start a.frame.pc a.frame.slots ∧
       ∀ variant op access value n,
         Elision.dispatched w.toWorker start variant →
@@ -111,14 +109,12 @@ theorem scheduled
         Access.ofOp op = some access → readArg a.frame.slots access.index = .ok value →
         Elision.Storage a.frame.slots access.owner access.kind n → value.toNat + access.width ≤ n := by
   have links := (Bool.and_eq_true_iff.mp passed).1
-  have found := c.resolved
   rw [Checked.findProc?_eq] at found
-  have live := (Hosted.prefixes typed answers ran).1
   obtain ⟨start,arrival,path⟩ := worker links extra (List.mem_of_find?_eq_some found) live .root active
   rw [←body] at arrival path
   refine ⟨start,arrival,path,?_⟩
   intro variant op access value n gate observed address index storage
-  exact provider_frame built passed selected observed address found typed.arity arrival path gate index storage
+  exact provider_frame built passed selected observed address found size arrival path gate index storage
 
 end Vive.Core.Native.Bounds
 

@@ -99,11 +99,19 @@ private def scheduledBounds (l : Native.Lowering) (root : String) (report : Nati
   if !report.providerTables then return unsupported l.graph root none "unproved worker input retention"
   if let some q := report.providers.find? (!·.byValue) then
     return unsupported l.graph q.name none "extra provider bounds are outside the modeled schedule"
+  if usesArena l.graph then
+    match checkArena l.graph root with
+    | .error why => return unsupported l.graph root none why
+    | .ok _ =>
+      return conditional ["Vive.Core.Native.Bounds.at_visit","Vive.Core.Reference.Ownership.Arena.Forest.visits",
+        "Vive.Core.Reference.Ownership.Arena.Certificate.parallel","Vive.Core.Native.Bounds.noExtraFacts"]
+        ["The selected worker table fits the actual index and storage at each reached access"]
+        ("Successful steps and the matching specialization gate" :: arenaAssumptions)
   match Reference.Interleaving.Hosted.certify (Inspect.declarations l.graph) l.graph root with
   | .error e => return unsupported l.graph e.procedure e.pc e.reason
   | .ok _ =>
     return (if report.providers.isEmpty then proved else conditional)
-      ["Vive.Core.Native.Bounds.scheduled","Vive.Core.Native.Bounds.noExtraFacts"]
+      ["Vive.Core.Native.Bounds.at_visit","Vive.Core.Reference.Interleaving.Hosted.Forest.visits","Vive.Core.Native.Bounds.noExtraFacts"]
       ["Every worker-table removal at any live activation fits the actual extent, including before either sibling returns"]
       ["Typed inputs, successful scheduler steps, valid index and storage, and the selected specialization gate",
        "Any providers obey their typed transport and byte-access obligations"]
