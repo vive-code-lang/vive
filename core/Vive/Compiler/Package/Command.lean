@@ -25,6 +25,7 @@ structure LinkRequest where
   objectCalls : List (String × List String) := []
   executable : Option Bool := none
   archiveWorkers : List String := []
+  selection : Option Selection := none
   deriving FromJson
 
 structure RunRequest where
@@ -36,6 +37,31 @@ structure RunRequest where
 
 private def read [FromJson α] (file : String) : IO α := do
   IO.ofExcept (fromJson? (← JsonInput.readFile file))
+
+/-- An importer of an opaque worker needs the nominals in its frame. It does
+    not need the local places or callees of the already checked body. -/
+private partial def typeNames (names : Std.HashSet String) : Ty → Std.HashSet String
+  | .named n ts => ts.foldl typeNames (names.insert n)
+  | .host (.record n) | .host (.slice (.record n)) => names.insert n
+  | .view _ t | .array _ t | .cell t | .buf t | .compact t | .ref t | .slice t | .slots t =>
+    typeNames names t
+  | _ => names
+
+private def interfaceTypes (u : Unit) : List String := Id.run do
+  let mut names := {}
+  for m in u.members do
+    for s in m.signature.args do names := typeNames names s.ty
+  for r in u.records do
+    for f in r.fields do names := typeNames names f.ty
+    for t in r.anchor.toList do names := typeNames names t
+    for (_,slots) in r.vtable do
+      for (t,_) in slots do names := typeNames names t
+  for (_,row) in u.methods do
+    for (ts,_) in row.targets do names := ts.foldl typeNames names
+    for (t,_) in row.receivers do names := typeNames names t
+    for (_,f) in row.families do names := f.associated.foldl typeNames names
+  for r in u.records do names := names.erase r.name
+  return names.toList
 
 private def emit (input output : String) : IO PUnit := do
   let r : Recipe ← read input
@@ -60,11 +86,16 @@ private def run (mode input output : String) : IO PUnit := do
         let entry := c.ranges.filter (·.when == "entry")
         if !entry.isEmpty && clientNames.contains c.name then some (c.name,toJson entry) else none
       let mut missingCalls : Std.HashSet String := {}
+      let mut moduleNames : Std.HashSet String := {}
+      for info in prepared.infos do
+        for (_,name) in info.aliases do moduleNames := moduleNames.insert name
       for m in modules do
         for d in m.declarations do
+          if let "import" :: name :: _ := d.words then moduleNames := moduleNames.insert name
           for name in d.missingCalls?.getD [] do
             missingCalls := missingCalls.insert name
       pure <| (toJson result).mergeObj (Json.mkObj [("files",toJson paths),("logical",prepared.logical),
+        ("moduleNames",toJson moduleNames.toList),("interfaceTypes",toJson (interfaceTypes result.image)),
         ("logicalUses",toJson prepared.uses),("missingCalls",toJson missingCalls.toList),("entryRanges",Json.mkObj ranges),("clientSignatures",Json.mkObj clients)])
     | "signature" => do
       let r : SignatureRequest <- read input
@@ -100,10 +131,10 @@ private def run (mode input output : String) : IO PUnit := do
       let units ← r.packages.mapM (fun f => read (α := Unit) f)
       let checked ← IO.ofExcept (link units)
       let facts := Std.HashMap.ofList <| (units.flatMap (·.members)).filterMap fun m => m.effects.map (m.abi.symbol,·)
-      let (recipes,reads) ← IO.ofExcept (plan checked r.exports r.trusted facts r.optimize (.ofList r.objectCalls)
+      let result ← IO.ofExcept (plan checked r.exports r.trusted facts r.optimize (.ofList r.objectCalls)
         (.ofList r.archiveWorkers) (if r.debugInfo == some true then some (r.sourceDirs.getD []) else none)
-        (r.executable == some true && r.optimize))
-      pure (Json.mkObj [("units",toJson recipes),("reads",toJson reads)])
+        (r.executable == some true && r.optimize) r.selection)
+      pure (toJson result)
     | "emit" => return ← emit input output
     | "emit-many" => do
       let paths : List (String × String) ← read input

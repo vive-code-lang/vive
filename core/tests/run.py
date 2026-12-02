@@ -15,7 +15,8 @@ LOOP_UNITS = ['+unit.' + p.stem for p in sorted((CORE / 'tests/unit').glob('Loop
 # Build targets include compile-time unit checks. Every integration runs fresh.
 SUITES = {
     'core-packages': (['packageCore', 'nativeC', 'surfaceCompiler', 'vive'], [
-        'packages/check.py', 'packages/mixed_check.py', 'packages/mixed_oracle.py',
+        'packages/check.py', 'packages/scoped_imports.py', 'packages/edit_plans.py',
+        'packages/mixed_check.py', 'packages/mixed_oracle.py',
         ROOT / 'surface/tests/package-interop/task-projection/check.py', 'packages/Effects.lean',
     ]),
     'core-differential': (['vive', 'nativeC', 'declarations'], [

@@ -1,0 +1,83 @@
+"""Observe native edits with shared callees and a dormant loop import."""
+import ctypes
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+
+
+def build(work, stage):
+    driver = Path(__file__).resolve().parents[4] / "vive"
+    result = subprocess.check_output([driver, "build", work, "--cache", work/"cache", "-o", work/f"{stage}.so"])
+    return json.loads(result)
+
+
+def value(lib, name, n):
+    word = ctypes.c_uint64
+    call = getattr(lib, "vive_" + name)
+    call.argtypes, call.restype = (word, ctypes.POINTER(word)), ctypes.c_bool
+    out = word(99)
+    return call(n, out), out.value
+
+
+def shared(work):
+    (work/"vive.toml").write_text('[package]\nname="edits"\nversion="1"\n[exports]\n'
+                                  'a="vive_a"\nb="vive_b"\nother="vive_other"\n')
+    source = work/"lib.vive"
+    original = """private proc read<T> in v:T copy?:T out?:word ok = copy out err =
+  dup copy v
+  set out 7
+  return ok
+end
+proc other in n:word out?:word ok = out err =
+  add out n 1
+  return ok
+end
+""" + "".join(f"""proc {name} in n:word out?:word ok = out err =
+  locals copied:word
+  call read<word> n copied out ?
+  return ok
+end
+""" for name in ("a", "b"))
+    source.write_text(original)
+    build(work, "cold")
+    source.write_text(original.replace("set out 7", "set out 8"))
+    edit = build(work, "edit")
+    lib = ctypes.CDLL(edit["output"])
+    assert len(edit["planned"]) == 1 and edit["planned"] == edit["objects"], edit
+    assert value(lib, "a", 10) == value(lib, "b", 10) == (True, 8)
+
+    source.write_text(original.replace("dup copy v", "eq 1 0 ?\n  dup copy v"))
+    refusal = build(work, "refusal")
+    lib = ctypes.CDLL(refusal["output"])
+    assert value(lib, "a", 10) == value(lib, "b", 10) == (False, 99)
+    assert value(lib, "other", 10) == (True, 11)
+    assert "vive_other" not in refusal["planned"], refusal
+
+
+def loop(work):
+    (work/"vive.toml").write_text('[package]\nname="sum"\nversion="1"\n[exports]\ntotal="vive_total"\n')
+    source = work/"lib.vive"
+    original = """places: word
+fn total n -> result
+  sum = 0
+  for i in 0..n
+    sum += delta(i)?
+  return sum
+proc delta in n:word out?:word ok = out err =
+  set out n
+"""
+    for size, step in ((64, 1), (64, 2), (1, 1)):
+        source.write_text(original + f"  add out out {step}\n" * size + "  return ok\nend\n")
+        result = build(work, f"loop{size}_{step}")
+        if step == 2:
+            assert len(result["planned"]) == 1, result
+        assert any(result["imported_bodies"].values()) == (size == 1)
+        assert value(ctypes.CDLL(result["output"]), "total", 5) == (True, 10 + step * size * 5)
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="vive-edit-") as tmp:
+        shared(Path(tmp))
+        loop(Path(tmp))
+    print("Shared specialization, propagated refusal and changed loop imports passed.")

@@ -14,6 +14,7 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import distribution
+import planning
 from admission import admit, public_contracts
 from cache import CacheRace, Store, file_stamps, publish, stamp
 from compiler import execute, package_compiler, write
@@ -49,10 +50,10 @@ def exported_member(pkg, image, name):
 
 def build(args, packages, store, work, compiler, compiler_id):
     root = packages[-1]
-    stats = dict(checked=[], reused=[], admitted_packages=[], refreshed_packages=[], optimized=[], objects=[], imported_bodies={},
+    stats = dict(checked=[], reused=[], admitted_packages=[], refreshed_packages=[], planned=[], optimized=[], objects=[], imported_bodies={},
                  linked=False, plan_rebuilt=False, packages=[p.identity for p in packages])
     images, indices, installed, body_versions, structure = admit(
-        packages, compiler, compiler_id, store, work, stats, source_locations=args.debug_info)
+        packages, compiler, compiler_id, store, work, stats)
     stats["check_seconds"] = time.perf_counter() - args.started
     if args.action == "check":
         return stats, None
@@ -127,8 +128,16 @@ def build(args, packages, store, work, compiler, compiler_id):
     plan_key = encode([root.key, args.action == "pack", args.program, args.profile, args.debug_info])
     prior = store.json("plan-reads", plan_key, {})
     def reads(names):
-        return {n: body_versions.get(n) for n in names}
-    valid_plan = prior.get("base") == plan_base and prior.get("versions") == reads(prior.get("versions", {}))
+        versions = {n: body_versions.get(n) for n in names}
+        if args.debug_info:
+            # A line-only edit preserves admission but moves a breakpoint.
+            for n, v in versions.items():
+                if v:
+                    versions[n] = [*v, store.expected("body", encode([v[0], n]))]
+        return versions
+    shared = prior.get("base") == plan_base
+    current = reads(prior["versions"]) if shared else {}
+    valid_plan = shared and prior["versions"] == current
     selection = [plan_base, prior.get("versions"), provider_stamps, file_stamps(
         runtime / (name + ".c") for name in [*sources, "runtime"])]
     last = store.json("selection", output_key)
@@ -136,69 +145,86 @@ def build(args, packages, store, work, compiler, compiler_id):
         stats["cache_hit"] = True
         return stats, output_key
     if valid_plan:
-        plan = store.json("link-plan", plan_key)
+        link = store.json("link-plan", plan_key)
     else:
+        started = time.perf_counter()
         index = index or images.call_index(packages)
-        needed = index.reachable(e["name"] for e in exports)
-        req = dict(packages=images.link_inputs(packages, needed), exports=exports,
-                   trusted=root.trusted, optimize=args.profile=="release", archiveWorkers=archive_workers,
-                   debugInfo=args.debug_info, sourceDirs=source_dirs, executable=bool(args.program),
-                   objectCalls=[(name, record["calls"]) for name, (_, _, record) in installed.items() if record["calls"]])
-        dest = work / "plan.json"
-        compiler("plan", write(work / "link-request", req), dest)
-        result = json.loads(dest.read_bytes())
-        plan = result["units"]
-        versions = reads(result["reads"])
+        def compile_plan(scope):
+            roots = [e["name"] for e in exports]
+            if scope:
+                roots = scope["roots"] or roots
+                scope["roots"] = roots
+            needed = index.reachable(roots)
+            req = dict(packages=images.link_inputs(packages, needed), exports=exports, selection=scope,
+                       trusted=root.trusted, optimize=args.profile=="release", archiveWorkers=archive_workers,
+                       debugInfo=args.debug_info, sourceDirs=source_dirs, executable=bool(args.program),
+                       objectCalls=[(name, record["calls"]) for name, (_, _, record) in installed.items() if record["calls"]])
+            dest = work / "plan.json"
+            compiler("plan", write(work / "link-request", req), dest)
+            return json.loads(dest.read_bytes())
+
+        changed = None
+        if shared:
+            names = {n for n, v in prior["versions"].items() if v != current[n]}
+            if names <= body_versions.keys():
+                changed = names
+        link = planning.update(store, plan_key, compile_plan, changed, stats)
+        versions = reads(link["reads"])
         selection[1] = versions
-        store.save("link-plan", plan_key, encode(plan))
         store.save("plan-reads", plan_key, encode(dict(base=plan_base, versions=versions)))
         stats["plan_rebuilt"] = True
+        stats["plan_seconds"] = time.perf_counter() - started
+    plan = [link["units"][n] for n in link["order"]]
     objects, tasks, object_keys = [], [], []
-    for i, recipe in enumerate(plan):
-        name = recipe["symbol"]
+    for i, unit in enumerate(plan):
+        name = unit["symbol"]
         key = encode([name, native_config])
-        previous = store.json("recipe", key)
+        previous = store.json("recipe", key, {})
         obj = work / f"unit{i}.o"
         objects.append(obj)
-        stats["imported_bodies"][name] = recipe["imports"]
-        if previous and previous["input"] == recipe and previous["compiler"] == compiler_id:
-            obj.write_bytes(store.get("object", key))
-            generation = previous["generation"]
-        else:
-            generation = (previous or {}).get("generation", 0) + 1
-            tasks.append((i, name, key, recipe, obj, generation, previous is not None))
+        stats["imported_bodies"][name] = unit["imports"]
+        reference = [plan_key, unit["revision"]]
+        generation = previous.get("generation", 0)
         object_keys.append([key, generation])
+        same_compiler = previous.get("compiler") == compiler_id
+        if same_compiler and previous["input"] == reference:
+            continue
+        recipe = store.get("plan-unit", planning.unit_key(plan_key, name))
+        # Another project may have rendered the same worker in this cache.
+        if same_compiler and store.get("rendered-input", key) == recipe:
+            continue
+        obj.with_suffix(".input").write_text(recipe)
+        tasks.append((i, key, reference, recipe))
 
     def compile_unit(task):
-        i, name, key, recipe, obj, generation, had_object = task
+        i, key, _, _ = task
+        obj = objects[i]
         c = obj.with_suffix(".c")
         code = c.read_text()
-        changed = not had_object or code != store.get("c", key)
+        changed = code != store.get("c", key)
         if changed:
             execute([cc, *flags, "-c", c, "-o", obj])
-        else:
-            obj.write_bytes(store.get("object", key))
-        if recipe["host"]:
+        if plan[i]["host"]:
             store.save("entry-header", key, Path(str(c) + ".h").read_bytes())
         return task, code, Path(str(c) + ".remarks").read_text(), changed
 
     # Render the changed recipes in one Core process before launching Clang.
     if tasks:
-        paths = [(write(obj.with_suffix(".input"), recipe), str(obj.with_suffix(".c")))
-                 for _, _, _, recipe, obj, _, _ in tasks]
+        paths = [(str(objects[i].with_suffix(".input")), str(objects[i].with_suffix(".c")))
+                 for i, *_ in tasks]
         compiler("emit-many", write(work / "emit-request", paths), work)
     with ThreadPoolExecutor() as pool:
         for task, code, remarks, changed in pool.map(compile_unit, tasks):
-            i, name, key, recipe, obj, gen, _ = task
-            if not changed:
-                gen -= 1
-                object_keys[i][1] = gen
-            store.save("recipe", key, encode(dict(input=recipe, compiler=compiler_id, generation=gen)))
-            store.save("c", key, code)
+            i, key, reference, recipe = task
+            name = plan[i]["symbol"]
+            object_keys[i][1] += int(changed)
+            store.save("recipe", key, encode(dict(input=reference, compiler=compiler_id, generation=object_keys[i][1])))
+            store.save("rendered-input", key, recipe)
             store.save("remarks", key, remarks)
             stats["optimized"].append(name)
             if changed:
-                store.save("object", key, obj.read_bytes())
+                store.save("c", key, code)
+                store.save("object", key, objects[i].read_bytes())
                 stats["objects"].append(name)
     if args.emit_dir:
         args.emit_dir.mkdir(parents=True, exist_ok=True)
@@ -210,18 +236,8 @@ def build(args, packages, store, work, compiler, compiler_id):
     # specializations and installed specializations share the same symbol.
     target = dict(triple=args.target or f"{platform.machine()}-{platform.system().lower()}",
                   flags=args.cflag, deployment=os.environ.get("MACOSX_DEPLOYMENT_TARGET"))
-    compiled = {name for r in plan if not r["host"] for _, name in r["roots"]}
-    requirements = {}
-    for r in plan:
-        callees = []
-        for b in r["bodies"]:
-            leaf = b["decl"].get("nativeLeaf")
-            if isinstance(leaf, dict) and "linked" in leaf:
-                w = leaf["linked"]
-                w = w.get("worker", w)
-                callees.append(w["symbol"])
-        requirements[r["symbol"]] = sorted(set(callees))
-    pending = [n for names in requirements.values() for n in names]
+    compiled = {r["symbol"] for r in plan if not r["host"]}
+    pending = [n for r in plan for n in r["calls"]]
     native_deps = {}
     while pending:
         name = pending.pop()
@@ -236,7 +252,7 @@ def build(args, packages, store, work, compiler, compiler_id):
         artifacts = dict(native_deps)
         for r, (key, _) in zip(plan, object_keys):
             if not r["host"]:
-                artifacts[r["symbol"]] = (store.get("object", key), requirements[r["symbol"]], r["runtime"])
+                artifacts[r["symbol"]] = (store.get("object", key), r["calls"], r["runtime"])
         images_to_pack = [images.unit(p) for p in packages]
         payload = distribution.assemble(root, images_to_pack, artifacts, args.body, not args.no_summaries, target, lock(packages))
         return stats, payload
@@ -271,6 +287,9 @@ def build(args, packages, store, work, compiler, compiler_id):
             object_keys.append(runtime_key)
     inputs = [object_keys, args.kind, args.ldflag, file_stamps(args.provider_object)]
     if store.json("link-inputs", output_key) != inputs:
+        for obj, (key, _) in zip(objects[:len(plan)], object_keys):
+            if not obj.exists():
+                obj.write_bytes(store.get("object", key))
         dest = work / "library"
         if args.kind == "static":
             execute(["ar", "rcs", dest, *objects, *args.provider_object])

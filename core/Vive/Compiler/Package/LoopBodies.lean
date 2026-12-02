@@ -11,24 +11,25 @@ private structure Copies where
 /-- Price the whole owned part of an object. Calls across another object
     boundary can still use that worker's ordinary ABI. -/
 private def Copies.include? (s : Copies) (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → List String)
-    (boundaries : Std.HashSet String) (first : String) : Option Copies := do
+    (boundaries : Std.HashSet String) (first : String) : StateM (Std.HashSet String) (Option Copies) := do
   let mut state := s
   let mut pending := [first]
   while !pending.isEmpty do
     let name := pending.head!
     pending := pending.tail!
     if state.localNames.contains name then continue
-    let p ← graph[name]?
-    guard (p.decl.nativeLeaf.isNone && !p.decl.cold && p.code.size ≤ state.budget)
+    modify (·.insert name)
+    let p := graph[name]!
+    if p.decl.nativeLeaf.isSome || p.decl.cold || p.code.size > state.budget then return none
     state := ⟨state.localNames.insert name, state.budget - p.code.size⟩
     pending := (deps p).filter (!boundaries.contains ·) ++ pending
-  return state
+  return some state
 
 /-- Calls inside natural loops and their callees can share a compilation
     unit. Visibility permits Clang to inline but never relocates evaluation
     or changes the checked effects. Bound growth by the original loop bodies. -/
 def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → List String)
-    (boundaries : Std.HashSet String) (member : String) : Std.HashSet String := Id.run do
+    (boundaries : Std.HashSet String) (member : String) : StateM (Std.HashSet String) (Std.HashSet String) := do
   let mut state : Copies := {}
   let mut pending := [member]
   let mut hot := #[]
@@ -37,7 +38,7 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
     pending := pending.tail!
     if state.localNames.contains name then continue
     state := {state with localNames := state.localNames.insert name}
-    let some p := graph[name]? | continue
+    let p := graph[name]!
     let callees := deps p
     if callees.isEmpty then continue
     pending := callees.filter (!boundaries.contains ·) ++ pending
@@ -57,10 +58,11 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
     i := i+1
     if seen.contains name then continue
     seen := seen.insert name
-    let some p := graph[name]? | continue
+    let p := graph[name]!
+    modify (·.insert name)
     if p.decl.cold || p.decl.nativeLeaf.isSome then continue
     unless state.localNames.contains name do
-      let some next := state.include? graph deps boundaries name | continue
+      let some next ← state.include? graph deps boundaries name | continue
       state := next
     hot := hot ++ (deps p).toArray
   return state.localNames

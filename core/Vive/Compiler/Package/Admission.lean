@@ -143,7 +143,41 @@ structure Product where
   cache : List (String × Previous)
   checked : List String
   reused : List String
+  reads : List String
+  applications : List (String × List Ty)
+  overrides : List (String × Option Ty)
   deriving ToJson
+
+/-- Include actual selections through a generic, including a private implementation
+    whose obligation or effects can change independently of the method header. -/
+private def reads (p : Checked) (members : List Member) :
+    Result (List String × List (String × List Ty) × List (String × Option Ty)) := do
+  let procs := p.proceduresByName
+  let direct ← Analysis.Reachable.reachableFromRoots (members.map (·.signature.name))
+    fun n => pure (calls procs[n]!)
+  let mut names := Std.HashSet.ofList direct
+  let mut applications : Std.HashSet (String × List Ty) := {}
+  let mut overrides : Std.HashSet (String × Option Ty) := {}
+  for n in direct do
+    let proc := procs[n]!
+    for (target,ts) in ← proc.callSites do
+      unless ts.isEmpty do applications := applications.insert (target,ts)
+      if proc.decl.params.isEmpty then continue
+      let some row := p.methods.lookup target | continue
+      -- An open tuple can lose its fixed receiver or default body when
+      -- another exact specialization becomes possible.
+      if row.hasDefault then overrides := overrides.insert (target, none)
+      else if (row.receiverTarget? ts).isSome then
+        overrides := overrides.insert (target, ts.head?)
+  if p.methods.isEmpty then return (direct, applications.toList, [])
+  let roots := members.filterMap fun m =>
+    if m.signature.params.isEmpty then some (ProcInstance.mk m.signature.name []) else none
+  for inst in ← p.instancesFrom roots do
+    names := names.insert inst.name
+    for site in ← procs[inst.name]!.calleesAt inst.types do
+      names := names.insert site.name
+      unless site.types.isEmpty do applications := applications.insert (site.name,site.types)
+  return (names.toList, applications.toList, overrides.toList)
 
 private def describeMember (p : Checked) (dependencies : List Unit) :
     Result (Proc → CheckedProc → Bool → List Requirements.Use → Member) := do
@@ -211,8 +245,9 @@ def admit (identity : String) (modules : List Source.Module) (dependencies : Lis
     let cache := rows.map fun row =>
       let q := row.member.checked
       (q.decl.name, (⟨logical row.inputs,q.unwind,q.occupied,q.implicitForgets⟩ : Previous))
+    let (reads, applications, overrides) ← reads p members
     return {
-      image, cache, checked := (rows.filter (!·.reused)).map (·.member.signature.name),
+      image, cache, reads, applications, overrides, checked := (rows.filter (!·.reused)).map (·.member.signature.name),
       reused := (rows.filter (·.reused)).map (·.member.signature.name)})
 
 def link (units : List Unit) : Result Checked := do

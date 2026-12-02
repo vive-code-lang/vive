@@ -1,0 +1,131 @@
+"""Track definition reads and ABI dependencies separately for each native object."""
+from collections import defaultdict, deque
+
+from manifest import encode
+
+
+def unit_key(project, symbol):
+    return encode([project, symbol])
+
+
+def describe(recipe):
+    calls = set()
+    for body in recipe["bodies"]:
+        leaf = body["decl"].get("nativeLeaf")
+        if isinstance(leaf, dict) and "linked" in leaf:
+            worker = leaf["linked"]
+            calls.add(worker.get("worker", worker)["symbol"])
+    return dict(symbol=recipe["symbol"], root=recipe["roots"][0][0], host=recipe["host"],
+                runtime=recipe["runtime"], imports=recipe["imports"], calls=sorted(calls))
+
+
+def anchors(nodes):
+    # A generic worker is instantiated from its nearest concrete caller.
+    roots = {n: row["source"] for n, row in nodes.items() if row["concrete"]}
+    pending = deque(roots)
+    while pending:
+        name = pending.popleft()
+        for callee in nodes[name]["calls"]:
+            if callee not in roots:
+                roots[callee] = roots[name]
+                pending.append(callee)
+    return roots
+
+
+def refresh(old, changed, compile_plan, previous_fact):
+    nodes = old["nodes"]
+    if not changed <= {row["source"] for row in nodes.values()}:
+        return None
+    roots = anchors(nodes)
+    bodies = {n for n, row in nodes.items() if row["source"] in changed}
+    boundaries = []
+    clients = defaultdict(set)
+    prices = defaultdict(set)
+    pending = set()
+    unread = set(bodies)
+    for name, unit in old["units"].items():
+        if not unit["host"]:
+            boundaries.append(name)
+        uses = unit["uses"]
+        if not bodies.isdisjoint(uses["bodies"]):
+            pending.add(name)
+            unread.difference_update(uses["bodies"])
+        for callee in uses["boundaries"]:
+            clients[callee].add(name)
+        for callee in uses["prices"]:
+            prices[callee].add(name)
+    # Archive roots can include foreign declarations without a recipe. Their
+    # grants must still be checked if the declarations change.
+    if unread:
+        return None
+
+    # Derived key procedures are numbered across the link. Keep the original
+    # root order when re-instantiating them, even if only one recipe is needed.
+    complete = any(row["source"] is None for row in nodes.values())
+    results, done = [], set()
+    while pending:
+        requested = None if complete else sorted({roots[old["units"][n]["root"]] for n in pending})
+        selection = dict(roots=requested, boundaries=boundaries, selected=sorted(pending),
+                         freshBanks=old["freshBanks"])
+        try:
+            result = compile_plan(selection)
+        except ValueError:
+            # An edit may make a former root unreachable or generic. Recheck
+            # the actual exports before reporting a specialization error.
+            return None
+        if result["specialized"] != old["specialized"]:
+            if old["specialized"] and not complete:
+                complete = True
+                continue
+            return None
+        # Changed ownership, provider selection or saved banks require a new
+        # global placement. Unchanged placement lets a body edit stop at an
+        # opaque call unless the concrete worker's boundary facts also changed.
+        results.append(result)
+        done.update(pending)
+        pending = set()
+        for n, row in result["nodes"]:
+            before = nodes.get(n)
+            if before == row:
+                continue
+            if before is None or dict(before, price=row["price"]) != row:
+                return None
+            nodes[n] = row
+            pending.update(prices[n] - done)
+        for n, fact in result["facts"]:
+            if clients[n] and previous_fact(n) != fact:
+                pending.update(clients[n] - done)
+    return results
+
+
+def update(store, project, compile_plan, changed, stats):
+    def fact(name):
+        return store.json("plan-facts", unit_key(project, name))
+
+    results = None
+    if changed is not None:
+        plan = store.json("link-plan", project)
+        results = refresh(plan, changed, compile_plan, fact)
+    if results is None:
+        result = compile_plan(None)
+        plan = dict(nodes=dict(result["nodes"]), specialized=result["specialized"],
+                    freshBanks=result["freshBanks"], reads=result["reads"], units={},
+                    order=[r["symbol"] for r in result["units"]])
+        results = [result]
+    for result in results:
+        for name, boundary in result["facts"]:
+            key = unit_key(project, name)
+            value = encode(boundary)
+            if store.get("plan-facts", key) != value:
+                store.save("plan-facts", key, value)
+        uses = dict(result["uses"])
+        for recipe in result["units"]:
+            name = recipe["symbol"]
+            stats["planned"].append(name)
+            key = unit_key(project, name)
+            value = encode(recipe)
+            if store.get("plan-unit", key) != value:
+                store.save("plan-unit", key, value)
+            plan["units"][name] = dict(describe(recipe), uses=uses[name], revision=store.expected("plan-unit", key))
+    store.save("link-plan", project, encode(plan))
+    return plan

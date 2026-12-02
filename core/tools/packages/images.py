@@ -14,6 +14,15 @@ def method_targets(bindings):
         yield target
 
 
+def admission_bodies(image):
+    """Definitions that a downstream admission can still specialize or evaluate."""
+    targets = {n for _, row in image["methods"] for n in method_targets(row)}
+    for member in image["members"]:
+        d = member["signature"]
+        if d["name"] in targets or d["params"] or d["isMethod"] or d.get("nativeLeaf") or d.get("tabulate") or d.get("byteMap"):
+            yield d["name"]
+
+
 class CallIndex:
     def __init__(self, headers):
         self.calls, self.methods = {}, {}
@@ -71,7 +80,10 @@ class Images:
             body = head.pop("body")
             head["hasBody"] = body is not None
             if body is not None:
-                self.store.save("body", encode([pkg.key, m["signature"]["name"]]), encode(body))
+                key = encode([pkg.key, m["signature"]["name"]])
+                value = encode(body)
+                if self.store.get("body", key) != value:
+                    self.store.save("body", key, value)
             members.append(head)
         header = dict(image, members=members)
         self.store.save("header", pkg.key, encode(header))
@@ -87,16 +99,14 @@ class Images:
 
     def unit(self, pkg, names=None, admission=False):
         header = self.header(pkg)
-        # An abstract method with no implementation adds no dispatch edges.
-        dispatch = any(row["hasDefault"] or any(method_targets(row)) for _, row in header["methods"])
+        required = set(admission_bodies(header)) if admission else None
         members = []
         for m in header["members"]:
             d = m["signature"]
             if names is not None and d["name"] not in names:
                 continue
             item = {k: v for k, v in m.items() if k != "hasBody"}
-            required = d["params"] or d["isMethod"] or d.get("nativeLeaf") or d.get("tabulate") or d.get("byteMap") or dispatch
-            keep = m["hasBody"] and (not admission or required)
+            keep = m["hasBody"] and (required is None or d["name"] in required)
             item["body"] = self.store.json("body", encode([pkg.key, d["name"]])) if keep else None
             members.append(item)
         unit = dict(header, members=members)
@@ -127,6 +137,8 @@ class Images:
             path = self.work / f"link-{i}.json"
             unit = self.unit(pkg, names=needed)
             unit["headers"] = [h for h in unit["headers"] if files[h.get("file") or ""] > 1]
+            if not any(unit.values()):
+                continue
             path.write_text(encode(unit))
             paths.append(str(path))
         return paths
