@@ -9,13 +9,25 @@ namespace Vive.Core.Effects.Progress
 /-- The path from the root identifies an actor while a binary join is
     outstanding. A parent resumes only when both children have returned. -/
 abbrev Actor := List Bool
-abbrev Stack := List (Nat × Nat)
+inductive Action (C : Type) where
+  | silent (targets : List C)
+  | act (event : Event) (yes no : C)
+  | fork (left right unstarted : C)
+  | ret (ok : Bool)
+  | unknown (why : String)
 
-inductive Cursor where
-  | run (pc : Nat) (stack : Stack)
-  | join (pc : Nat) (stack : Stack)
-  | done (ok : Bool)
-  deriving Inhabited, DecidableEq, Hashable, Repr
+/-- A cursor names a private activation. Only the scheduler can perform
+    a visible transition, including the two outcomes of starting a fork. -/
+structure Network (C : Type) where
+  start : C
+  head : C → Action C
+  resume : C → Bool → C → Bool → C → Result C
+
+inductive Cursor (C : Type) where
+  | run (site : C)
+  | join (site : C)
+  | done (ok : Bool) (site : C)
+  deriving DecidableEq, Hashable, Repr
 
 structure Queue where
   sender : Bool := true
@@ -23,20 +35,32 @@ structure Queue where
   pending : Option String := none
   deriving Inhabited, DecidableEq, Hashable, Repr
 
-structure World where
-  actors : List (Actor × Cursor) := [([], .run 0 [])]
+structure Resources where
   held : List (Identity × Actor) := []
   created : List Identity := []
   channels : List (Identity × Queue) := []
   deriving Inhabited, DecidableEq, Hashable, Repr
 
-def complete (w : World) : Bool :=
-  w.actors matches [([], .done _)]
+abbrev Actors (C : Type) := List (Actor × Cursor C)
 
-private def update (w : World) (id : Actor) (next : Cursor) : World :=
-  {w with actors := w.actors.map fun (a,c) => (a,if a == id then next else c)}
+structure World (C : Type) where
+  actors : Actors C
+  resources : Resources := {}
+  deriving Inhabited, DecidableEq, Hashable, Repr
 
-private def heldBy (w : World) (actor : Actor) :=
+def Network.initial (m : Network C) : World C := {actors := [([], .run m.start)]}
+
+def complete (w : World C) : Bool :=
+  w.actors matches [([], .done ..)]
+
+def setActor (who : Actor) (next : Cursor C) : Actors C → Actors C
+  | [] => []
+  | (a,c)::rest => if who == a then (a,next)::rest else (a,c)::setActor who next rest
+
+def update (w : World C) (id : Actor) (next : Cursor C) : World C :=
+  {w with actors := setActor id next w.actors}
+
+private def heldBy (w : Resources) (actor : Actor) :=
   w.held.filterMap fun (resource,holder) => if holder.isPrefixOf actor then some resource else none
 
 /-- Distinct input positions need not be distinct locks. In particular
@@ -48,16 +72,16 @@ private def orderClass : Identity → Identity
 
 private def blocking (e : Event) := e.mode != .literal 0
 
-def orderEdges (code : Array Node) (w : World) : List (Identity × Identity) :=
+def orderEdges (code : Network C) (w : World C) : List (Identity × Identity) :=
   w.actors.flatMap fun (who,cursor) => match cursor with
-    | .run pc _ => match code[pc]! with
+    | .run pc => match code.head pc with
       | .act e .. => if e.wait == .lock && blocking e then
-          (heldBy w who).map fun id => (orderClass id,orderClass e.resource)
+          (heldBy w.resources who).map fun id => (orderClass id,orderClass e.resource)
         else []
       | _ => []
     | _ => []
 
-private def event (w : World) (who : Actor) (e : Event) : Result (List (Bool × World)) := do
+def event (w : Resources) (who : Actor) (e : Event) : Result (List (Bool × Resources)) := do
   let id := e.resource
   let failed := [(false,w)]
   match e.wait with
@@ -106,64 +130,79 @@ private def event (w : World) (who : Actor) (e : Event) : Result (List (Bool × 
       return if q.pending.isSome then failed else success {q with receiver := false}
     | _ => unreachable!
 
-/-- Elide local steps between interactions. Every reachable alternative
-    remains a separate scheduler choice, including refusal continuations. -/
-private partial def frontier (code : Array Node) (pc : Nat) (stack : Stack) : List Cursor := Id.run do
-  let mut todo := [(pc,stack)]
-  let mut seen : Std.HashSet (Nat × Stack) := {}
-  let mut out := []
-  while !todo.isEmpty do
-    let (at_,ctx) := todo.head!
-    todo := todo.tail!
-    if seen.contains (at_,ctx) then continue
-    seen := seen.insert (at_,ctx)
-    match code[at_]! with
-    | .next edges => todo := edges.map (·,ctx) ++ todo
-    | .call entry y n => todo := (entry,(y,n)::ctx) :: todo
-    | .ret ok =>
-      if let (y,n)::rest := ctx then todo := (if ok then y else n,rest) :: todo
-      else out := .done ok :: out
-    | _ => out := .run at_ ctx :: out
-  return out.eraseDups
+/-- The silent closure contains every finite caller-local path, including
+    paths through cycles. Stopping at a visible action preserves its order. -/
+def quiet (m : Network C) (at_ : C) : Result (List C) :=
+  match m.head at_ with
+  | .silent [] => .error "a local path has no continuation"
+  | .silent xs => .ok xs
+  | .unknown why => .error why
+  | _ => .ok []
 
-private def advance (code : Array Node) (w : World) (who : Actor) (c : Cursor) : Result (List World) := do
+def boundary (m : Network C) (at_ : C) : Option (Cursor C) :=
+  match m.head at_ with
+  | .silent .. | .unknown .. => none
+  | _ => some (.run at_)
+
+variable {C : Type} [DecidableEq C] [Hashable C]
+
+def frontier (m : Network C) (at_ : C) : Result (List (Cursor C)) := do
+  let reachable ← Analysis.Reachable.reachableFromRoots [at_] (quiet m)
+  return reachable.filterMap (boundary m)
+
+theorem frontier_exact (m : Network C) (success : frontier m at_ = .ok xs) :
+    c ∈ xs ↔ ∃ b, Analysis.Reachable.Reach [at_] (quiet m) b ∧ boundary m b = some c := by
+  obtain ⟨reached,walk,result⟩ := Result.bind_ok success
+  cases Except.ok.inj result
+  have exact_ := (Analysis.Reachable.reachableFromRoots_exact walk).2.1
+  simp only [List.mem_filterMap,exact_]
+
+def spawn (w : World C) (who : Actor) (pc left right : C) : World C :=
+  let parent := update w who (.join pc)
+  {parent with actors := (who ++ [true],.run left) :: (who ++ [false],.run right) :: parent.actors}
+
+def resume (w : World C) (who : Actor) (next : C) : World C :=
+  let actors := w.actors.filter fun (a,_) => a != who ++ [true] && a != who ++ [false]
+  update {w with actors} who (.run next)
+
+def advance (code : Network C) (w : World C) (who : Actor) (c : Cursor C) : Result (List (World C)) := do
   let l := who ++ [true]
   let r := who ++ [false]
   match c with
-  | .done _ =>
-    if w.held.any (·.2 == who) then throw "worker returns while holding a lock"
+  | .done .. =>
+    if w.resources.held.any (·.2 == who) then throw "worker returns while holding a lock"
     return []
-  | .join gate stack =>
-    let some (.done left) := w.actors.lookup l | return []
-    let some (.done right) := w.actors.lookup r | return []
-    let .join _ _ exits := code[gate]! | unreachable!
-    let pc := exits[(if left then 0 else 2) + (if right then 0 else 1)]!
-    let w := {w with actors := w.actors.filter fun (a,_) => a != l && a != r}
-    return [update w who (.run pc stack)]
-  | .run pc stack =>
-    match code[pc]! with
+  | .join gate =>
+    let some (.done left xs) := w.actors.lookup l | return []
+    let some (.done right ys) := w.actors.lookup r | return []
+    let at_ ← code.resume gate left xs right ys
+    return [resume w who at_]
+  | .run pc =>
+    match code.head pc with
     | .act e yes no =>
-      return (← event w who e).map fun (ok,after) => update after who (.run (if ok then yes else no) stack)
-    | .join left right exits =>
-      let parent := update w who (.join pc stack)
-      let started := {parent with actors := (l,.run left []) :: (r,.run right []) :: parent.actors}
-      return [started,update w who (.run exits[4]! stack)]
-    | _ => return (frontier code pc stack).map (update w who)
+      return (← event w.resources who e).map fun (ok,r) =>
+        update {w with resources := r} who (.run (if ok then yes else no))
+    | .fork left right refused =>
+      return [spawn w who pc left right,update w who (.run refused)]
+    | .ret ok => return [update w who (.done ok pc)]
+    | .unknown why => throw why
+    | .silent _ => return (← frontier code pc).map (update w who)
 
-def successors (code : Array Node) (w : World) : Result (List World) := do
-  let mut endpoints : Std.HashSet (Identity × Bool) := {}
-  let mut next := []
-  for (id,cursor) in w.actors do
-    if let .run pc _ := cursor then
-      if let .act e .. := code[pc]! then
-        if e.wait matches .send | .receive | .closeSend | .closeReceive then
-          let key := (e.resource, e.wait == .send || e.wait == .closeSend)
-          if endpoints.contains key then throw "concurrent uses of the same channel endpoint"
-          endpoints := endpoints.insert key
-    next := (← advance code w id cursor) ++ next
-  return next
+def collect (f : α → Result (List β)) : List α → Result (List β)
+  | [] => .ok []
+  | a::as => do return (← f a) ++ (← collect f as)
 
-private def progressing (code : Array Node) (w : World) : Result (List World) := do
+def successors (code : Network C) (w : World C) : Result (List (World C)) := do
+  let endpoints := w.actors.filterMap fun (_,cursor) => do
+    let .run pc := cursor | none
+    let .act e .. := code.head pc | none
+    guard (e.wait matches .send | .receive | .closeSend | .closeReceive)
+    return (e.resource, e.wait == .send || e.wait == .closeSend)
+  if (Std.HashSet.ofList endpoints).size != endpoints.length then
+    throw "concurrent uses of the same channel endpoint"
+  collect (fun (who,c) => advance code w who c) w.actors
+
+private def progressing (code : Network C) (w : World C) : Result (List (World C)) := do
   let next ← successors code w
   if complete w || !next.isEmpty then .ok next
   else .error "circular wait or unmatched channel operation"
@@ -185,34 +224,58 @@ def rank? {α : Type} [BEq α] [Hashable α] (edges : List (α × α)) : Option 
   if valid : ordered edges rank then return ⟨rank,valid⟩
   none
 
-def blockedChannel (code : Array Node) (w : World) : Bool :=
+def blockedChannel (code : Network C) (w : World C) : Bool :=
   w.actors.any fun (id,cursor) => match cursor with
-  | .run pc _ => match code[pc]! with
-    | .act e .. => (e.wait == .send || e.wait == .receive) && ((event w id e).toOption.any List.isEmpty)
+  | .run pc => match code.head pc with
+    | .act e .. => (e.wait == .send || e.wait == .receive) && ((event w.resources id e).toOption.any List.isEmpty)
     | _ => false
   | _ => false
 
 /-- A third runnable worker cannot hide a channel deadlock. Reverse each
     blocked edge so a topological rank bounds the remaining waiting steps. -/
-private def waitingEdges (code : Array Node) (worlds : List World) : List (World × World) :=
+private def waitingEdges (code : Network C) (worlds : List (World C)) : List (World C × World C) :=
   (worlds.filter (blockedChannel code)).flatMap fun w =>
     let next := (successors code w).toOption.getD []
     (next.filter (blockedChannel code)).map (·,w)
 
-private def checkOrders (code : Array Node) (worlds : List World) : Result Unit := do
+private def checkOrders (code : Network C) (worlds : List (World C)) : Result Unit := do
   let orders := Std.HashSet.ofList (worlds.flatMap (orderEdges code))
   let some _ := rank? orders.toList | throw "cyclic lock order or locks that may alias"
   let some _ := rank? (waitingEdges code worlds) | throw "a channel wait can persist through a cycle"
 
-def certify (code : Array Node) : Result Unit := do
-  let worlds ← Analysis.Reachable.reachableFromRoots [({} : World)] (progressing code)
+def certify (code : Network C) : Result Unit := do
+  let worlds ← Analysis.Reachable.reachableFromRoots [code.initial] (progressing code)
   checkOrders code worlds
+
+structure Location where
+  pc : Nat
+  stack : List (Nat × Nat)
+  deriving DecidableEq, Hashable
+
+/-- The compact wait graph published by a compiled package. -/
+def projected (code : Array Node) : Network Location where
+  start := ⟨0,[]⟩
+  head := fun ⟨pc,stack⟩ => match code[pc]? with
+    | some (.next targets) => .silent (targets.map (fun j => ⟨j,stack⟩))
+    | some (.call n y z) => .silent [⟨n,(y,z)::stack⟩]
+    | some (.ret ok) => match stack with
+      | [] => .ret ok
+      | (y,z)::rest => .silent [⟨if ok then y else z,rest⟩]
+    | some (.act e y z) => .act e ⟨y,stack⟩ ⟨z,stack⟩
+    | some (.join l r [_,_,_,_,unstarted]) => .fork ⟨l,[]⟩ ⟨r,[]⟩ ⟨unstarted,stack⟩
+    | _ => .unknown "missing interaction or join outcome"
+  resume := fun ⟨pc,stack⟩ l _ r _ => match code[pc]? with
+    | some (.join _ _ [a,b,c,d,_]) =>
+      .ok ⟨if l then (if r then a else b) else (if r then c else d),stack⟩
+    | _ => .error "invalid join"
 
 def check (flow : Flow) : Result Unit := do
   if let some unknown := flow.effects.find? (·.wait == .unknown) then
     throw s!"unknown wait behavior of '{unknown.label}'"
-  unless flow.waits.isEmpty do certify flow.waits
+  unless flow.waits.isEmpty do certify (projected flow.waits)
 
+
+variable {code : Network C}
 
 private theorem progressing_ok (ok : progressing code w = .ok xs) :
     successors code w = .ok xs ∧ (complete w = true ∨ xs ≠ []) := by
@@ -229,8 +292,8 @@ private theorem progressing_ok (ok : progressing code w = .ok xs) :
       subst xs
       exact ⟨taken,.inr (by simp)⟩
 
-private theorem visited (found : Analysis.Reachable.reachableFromRoots [({} : World)] (progressing code) = .ok worlds)
-    (history : Analysis.Reachable.Reach [({} : World)] (successors code) w) :
+private theorem visited (found : Analysis.Reachable.reachableFromRoots [code.initial] (progressing code) = .ok worlds)
+    (history : Analysis.Reachable.Reach [code.initial] (successors code) w) :
     w ∈ worlds := by
   obtain ⟨_,exactly,closed⟩ := Analysis.Reachable.reachableFromRoots_exact found
   induction history with
@@ -244,7 +307,7 @@ private theorem visited (found : Analysis.Reachable.reachableFromRoots [({} : Wo
 /-- A finite history of enabled transitions in the projected resource
     machine ends either in completion or with a further enabled transition. -/
 theorem progress (admitted : certify code = .ok ())
-    (history : Analysis.Reachable.Reach [({} : World)] (successors code) w) :
+    (history : Analysis.Reachable.Reach [code.initial] (successors code) w) :
     ∃ xs, successors code w = .ok xs ∧ (complete w = true ∨ xs ≠ []) := by
   obtain ⟨worlds,found,_⟩ := Result.bind_ok admitted
   obtain ⟨xs,checked,_⟩ := (Analysis.Reachable.reachableFromRoots_exact found).2.2 w (visited found history)
@@ -253,7 +316,7 @@ theorem progress (admitted : certify code = .ok ())
 /-- The same order covers all branches and all observed interleavings. -/
 theorem lock_order (admitted : certify code = .ok ()) :
     ∃ rank : Identity → Nat, ∀ w,
-      Analysis.Reachable.Reach [({} : World)] (successors code) w →
+      Analysis.Reachable.Reach [code.initial] (successors code) w →
       ∀ edge ∈ orderEdges code w, rank edge.1 < rank edge.2 := by
   obtain ⟨worlds,found,checked⟩ := Result.bind_ok admitted
   unfold checkOrders at checked
@@ -269,8 +332,8 @@ theorem lock_order (admitted : certify code = .ok ()) :
 /-- Every projected step during an uninterrupted channel wait decreases
     one natural number, independently of which worker was scheduled. -/
 theorem channel_order (admitted : certify code = .ok ()) :
-    ∃ rank : World → Nat, ∀ w next v,
-      Analysis.Reachable.Reach [({} : World)] (successors code) w →
+    ∃ rank : World C → Nat, ∀ w next v,
+      Analysis.Reachable.Reach [code.initial] (successors code) w →
       successors code w = .ok next → v ∈ next →
       blockedChannel code w = true → blockedChannel code v = true → rank v < rank w := by
   obtain ⟨worlds,found,checked⟩ := Result.bind_ok admitted
