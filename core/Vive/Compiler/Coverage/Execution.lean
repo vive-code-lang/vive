@@ -119,7 +119,12 @@ private def byteReports (graph : Checked) (name : String) (checks : EntryChecks 
     | .ok _ =>
       select proved (graph.procs.map (·.decl.name)) ["Vive.Core.Reference.Interleaving.Hosted.serialBytes"]
         [] ["A serial Reference return or fault preserves memory outside the entry grants"] none
-    | .error e => [("byteAuthority",unsupported graph e.procedure e.pc e.reason)]
+    | .error e =>
+      if checks.hosted.any (·.isOk) then
+        select conditional (graph.procs.map (·.decl.name)) ["Vive.Core.Reference.Interleaving.Hosted.providerBytes"]
+          ["Serial providers preserve their input views, respect their output types and modify bytes only through their writable grants"]
+          ["Includes explicit faults and changes to owned callback receivers"] none
+      else [("byteAuthority",unsupported graph e.procedure e.pc e.reason)]
 
 private def arenaReport (graph : Checked) (name : String) : Result (ArenaProof graph name) → Value
   | .error why => unsupported graph name none why
@@ -128,10 +133,11 @@ private def arenaReport (graph : Checked) (name : String) : Result (ArenaProof g
         ["Vive.Core.Reference.Ownership.Arena.Linear.Certificate.parallel",
          "Vive.Core.Reference.Ownership.Arena.Linear.Certificate.returned",
          "Vive.Core.Reference.Ownership.Arena.Linear.Certificate.execute",
+         "Vive.Core.Reference.Ownership.Arena.Linear.Certificate.retains","Vive.Core.Reference.Ownership.Arena.Linear.Certificate.delivers",
          "Vive.Core.Reference.Ownership.Arena.Linear.Certificate.serial","Vive.Core.Reference.Ownership.Arena.Linear.Reserved.tickets"]
       else ["Vive.Core.Reference.Ownership.Arena.Access.worker","Vive.Core.Reference.Ownership.Arena.Access.joined"]
     let custody := if a.linear.isOk then
-        "Each live ticket holds one reservation. Either completed exit leaves no open arena or outstanding ticket"
+        "Each reservation has exactly one live ticket. Recovery delivers the original payload at its index. Either exit closes the arena"
       else "The reservation count and target need evidence from the worker or the schedule"
     a.report (["Vive.Core.Reference.Ownership.Arena.Certificate.execute","Vive.Core.Reference.Ownership.Arena.Certificate.parallel",
         "Vive.Core.Reference.Ownership.Arena.Forest.visits"] ++ extra)

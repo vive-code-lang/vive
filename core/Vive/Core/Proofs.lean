@@ -72,6 +72,7 @@ import Vive.Core.Reference.Interleaving.Separation
 import Vive.Core.Reference.Interleaving.Serial
 import Vive.Core.Reference.FrameOccupancy.Arena.Execution
 import Vive.Core.Reference.FrameOccupancy.Arena.Linear.Serial
+import Vive.Core.Reference.FrameOccupancy.Arena.Persistence
 import Vive.Core.Reference.FrameOccupancy.Arena.Explore
 import Vive.Core.Reference.FrameOccupancy.Arena.Grants
 import Vive.Core.Reference.FrameOccupancy.Arena.Separation
