@@ -84,7 +84,10 @@ private def sourceSafety (checks : ProofReport.EntryChecks graph root) : Option 
   let direct := ["Vive.Compiler.Correspondence.Whole.Certificate.safe"]
   let assumptions := ["The sourceProgram assumptions and initially typed, funded resources"]
   let claims := ["Ordinary source returns meet the checked exit. Both returns and faults conserve resources"]
-  let ordered := ["Vive.Compiler.Correspondence.Whole.Certificate.scheduled",
+  let proof := match checks.tree with
+    | some (.ok (.unwind _)) => "Vive.Compiler.Correspondence.Whole.Certificate.unwinds"
+    | _ => "Vive.Compiler.Correspondence.Whole.Certificate.scheduled"
+  let ordered := [proof,
     "Vive.Compiler.Correspondence.Frame.Ordered.returned","Vive.Compiler.Correspondence.Frame.Contract.returned"]
   let schedule := ["Every successful scheduler prefix preserves source action order in each activation and ownership across the task tree",
     "Release records persist. With byteAuthority, original storage stays backed and writes stay within mutable inputs",

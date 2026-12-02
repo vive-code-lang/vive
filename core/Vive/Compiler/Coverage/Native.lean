@@ -115,11 +115,14 @@ private def scheduledBounds (l : Native.Lowering) (root : String) (report : Nati
         "Vive.Core.Reference.Ownership.Arena.Certificate.parallel","Vive.Core.Native.Bounds.noExtraFacts"]
         ["The selected worker table fits the actual index and storage at each reached access"]
         ["Successful steps and the matching specialization gate"]
-  match Reference.Interleaving.Hosted.certify (Inspect.declarations l.graph) l.graph root with
+  match Reference.FrameOccupancy.Composition.certifySupplied (Inspect.declarations l.graph) l.graph root >>= workers with
   | .error e => return unsupported l.graph e.procedure e.pc e.reason
-  | .ok _ =>
+  | .ok proof =>
+    let visit := match proof with
+      | .ordinary _ => "Vive.Core.Reference.Interleaving.Hosted.Forest.visits"
+      | .unwind _ => "Vive.Core.Reference.Interleaving.Hosted.Unwind.visits"
     return (if report.providers.isEmpty then proved else conditional)
-      ["Vive.Core.Native.Bounds.at_visit","Vive.Core.Reference.Interleaving.Hosted.Forest.visits","Vive.Core.Native.Bounds.noExtraFacts"]
+      ["Vive.Core.Native.Bounds.at_visit",visit,"Vive.Core.Native.Bounds.noExtraFacts"]
       ["Every worker-table removal at any live activation fits the actual extent, including before either sibling returns"]
       ["Typed inputs, successful scheduler steps, valid index and storage, and the selected specialization gate",
        "Any providers obey their typed transport and byte-access obligations"]

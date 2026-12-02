@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Inspect
-import Vive.Core.Reference.Interleaving.Hosted
+import Vive.Core.Reference.Interleaving.Unwind
 import Vive.Core.Reference.FrameOccupancy.Arena.Linear.Check
 import Vive.Core.Typing
 
@@ -40,9 +40,20 @@ abbrev FrameProof (graph : Checked) (root : String) (hosted := false) :=
   Except Reference.FrameOccupancy.Composition.Failure
     (Reference.FrameOccupancy.Composition.Certificate (Inspect.declarations graph) graph root hosted)
 
+open Reference.Interleaving in
+inductive Workers (graph : Checked) (root : String)
+  | ordinary (cert : Hosted.Certificate (Inspect.declarations graph) graph root)
+  | unwind (cert : Hosted.Unwind (Inspect.declarations graph) graph root)
+
 abbrev TreeProof (graph : Checked) (root : String) :=
-  Except Reference.FrameOccupancy.Composition.Failure
-    (Reference.Interleaving.Hosted.Certificate (Inspect.declarations graph) graph root)
+  Except Reference.FrameOccupancy.Composition.Failure (Workers graph root)
+
+open Reference.Interleaving in
+def workers (frame : Reference.FrameOccupancy.Composition.Certificate
+    (Inspect.declarations graph) graph root true) : TreeProof graph root :=
+  if graph.procs.any (fun q => q.code.any (· matches .fault)) then
+    Workers.unwind <$> Hosted.unwind frame
+  else Workers.ordinary <$> Hosted.check frame
 
 structure ArenaProof (graph : Checked) (root : String) where
   arena : Reference.Ownership.Arena.Certificate (Inspect.declarations graph) graph root
@@ -84,9 +95,9 @@ structure EntryChecks (graph : Checked) (root : String) where
   arena : Option (Result (ArenaProof graph root)) :=
     if usesArena graph then some (checkArena graph root) else none
   tree : Option (TreeProof graph root) :=
-    if let some given := hosted then some (given >>= Reference.Interleaving.Hosted.check)
+    if let some given := hosted then some (given >>= workers)
     else if frame.isOk || graph.procs.any Parallel.hasGate then
-      some (frame >>= (Reference.Interleaving.Hosted.check ∘ Reference.Interleaving.Hosted.allowProviders))
+      some (frame >>= (workers ∘ Reference.Interleaving.Hosted.allowProviders))
     else none
 
 end Vive.Compiler.ProofReport

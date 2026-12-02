@@ -33,7 +33,7 @@ run_cmd
     ``Vive.Core.Reference.FrameOccupancy.Composition.certify, ``Vive.Core.Reference.DequeRead.certify?,
     ``Vive.Core.Reference.Interleaving.certify, ``Vive.Core.Reference.Interleaving.Entry.certify,
     ``Vive.Core.Reference.Interleaving.Schedule.check, ``Vive.Core.Reference.Interleaving.Execution.certify,
-    ``Vive.Core.Reference.Interleaving.Hosted.certify, ``Vive.Core.Reference.Interleaving.Projected.certify?, ``Vive.Core.Effects.Control.certify,
+    ``Vive.Core.Reference.Interleaving.Hosted.certify, ``Vive.Core.Reference.Interleaving.Hosted.unwind, ``Vive.Core.Reference.Interleaving.Projected.certify?, ``Vive.Core.Effects.Control.certify,
     ``Vive.Compiler.Correspondence.Whole.certify, ``Vive.Surface.Annotation.certify,
     ``Vive.Surface.Elaboration.privateInputs, ``Vive.Compiler.Correspondence.Values.certify,
     ``Vive.Compiler.Correspondence.Frame.certifyCommands,

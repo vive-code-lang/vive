@@ -39,7 +39,7 @@ inductive Visits (src : Program) (p : Checked) (names : List String) (policy : R
       (right : Visits src p names policy rp (gather a.frame.slots fork.right) r) :
       Visits src p names policy q args (.joining (suspend a fork) fork cut l r)
 
-private theorem Began.live (inputs : Began source p names q args) (safe : Control p names)
+private theorem Began.live (inputs : Began source p names q args) (safe : Control p names mode)
     (h : Current p policy q args a.frame a.stack) : Live source p names policy q args a := by
   have known := stays safe inputs.registered h.choose_spec.1
   obtain ⟨here,parked⟩ := inputs.frame h
@@ -51,7 +51,7 @@ private theorem Began.live (inputs : Began source p names q args) (safe : Contro
     obtain ⟨a,b⟩ := inputs.dispatch safe h site l r
     exact ⟨⟨a.registered,a.valid⟩,b.registered,b.valid⟩
 
-theorem Forest.visits (live : Forest source p names policy q args t) (safe : Control p names) :
+theorem Forest.visits (live : Forest source p names policy q args t) (safe : Control p names mode) :
     Visits source p names policy q args t := by
   induction live with
   | active inputs here => exact .active (inputs.live safe here)

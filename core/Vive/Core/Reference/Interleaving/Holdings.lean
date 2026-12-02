@@ -34,7 +34,7 @@ theorem splitHoldings (a : Asset) (site : Parallel.Site) (caller : Activation)
   simp only [held,contents,heldSlots_weight,suspend,gather,Asset.gathered,weight.append] at *
   omega
 
-theorem validArms {a : Activation} (input : Began source p names q args) (safe : Control p names)
+theorem validArms {a : Activation} (input : Began source p names q args) (safe : Control p names mode)
     (here : Current p policy q args a.frame a.stack) (site : Parallel.site a.frame.proc a.frame.pc = .ok gate)
     (lf : Machine.findProc p gate.left.name = .ok left) (rf : Machine.findProc p gate.right.name = .ok right) :
     ∀ i ∈ gate.left.slots ++ gate.right.slots, i < a.frame.slots.size := by

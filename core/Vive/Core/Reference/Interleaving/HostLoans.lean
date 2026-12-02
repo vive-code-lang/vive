@@ -91,7 +91,7 @@ theorem rebind {s out : Slots} {i : Nat}
   obtain ⟨came,agree⟩ := prepare_projection enter pair
   exact Provider.restored parents out j inside (came.imp_left (fun h => by rw [same,CallInventory.value_eq_join,h]; rfl)) agree
 
-theorem Path.descriptor (path : Path p policy q start pc slots) (safe : Control p names)
+theorem Path.descriptor (path : Path p policy q start pc slots) (safe : Control p names mode)
     (known : views p names) (here : Registered p names q) (held : Schedule.descriptor q i) :
     slots[i]? = start[i]? := by
   have pass {f : CheckedProc} {i pc : Nat} {name ts xs ws y n child j}

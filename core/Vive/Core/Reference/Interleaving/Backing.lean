@@ -7,7 +7,7 @@ open Scheduler (Task World)
 open FrameOccupancy
 
 theorem Event.shielded {p : Checked} {k : Watch p.records} (step : Event driver p cfg policy t w host u v next)
-    (safe : Control p names) (grants : permissions p names)
+    (safe : Control p names mode) (grants : permissions p names)
     (live : Visits source p names policy q args t) (held : Shield k post t) (backed : valid w.memory k.view) :
     Shield k post u ∧ k.guards w.memory v.memory := by
   induction step generalizing q args post with

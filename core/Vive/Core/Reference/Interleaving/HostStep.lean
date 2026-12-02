@@ -79,7 +79,7 @@ private theorem ordinary_step {a : Activation} (site : a.frame.proc.code[a.frame
         | cases observe; exact ⟨fun input before => .active input (machine before step),.advance step⟩
         | split at observe <;> try contradiction
 
-private theorem fork_step {a : Activation} (safe : Control p names)
+private theorem fork_step {a : Activation} (safe : Control p names mode)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step .joinStart yes no))
     (ran : Scheduler.active p cfg policy a w = .ok (after,v)) : Preserved p names policy a after ∧ Action p policy w.memory (.active a) after v.memory := by
   by_cases allowed : launches policy a = true
@@ -111,7 +111,7 @@ def Prepared (p : Checked) (a : Activation) :=
     Machine.findProc p name = .ok child → prepareCall a.frame.slots xs ws = .ok (some (actual,parents)) →
     Composition.Inputs p.records child.decl actual
 
-private def request {a : Activation} (safe : Control p names) (body : Admitted p names a.frame.proc)
+private def request {a : Activation} (safe : Control p names mode) (body : Admitted p names a.frame.proc mode)
     (width : a.frame.slots.size = a.frame.proc.decl.slots.length) (typed : Prepared p a)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts xs ws) y n))
     (prepared : prepareCall a.frame.slots xs ws = .ok (some (actual,parents)))
@@ -127,16 +127,19 @@ private def request {a : Activation} (safe : Control p names) (body : Admitted p
           bounds := by simpa only [width] using links.2.1 }
 
 private theorem Activity.checked (acted : Activity driver p cfg policy a w host next v after)
-    (safe : Control p names) (answers : Respondent p names driver)
-    (body : Admitted p names a.frame.proc) (inside : a.frame.pc < a.frame.proc.code.size)
-    (width : a.frame.slots.size = a.frame.proc.decl.slots.length) (typed : Prepared p a) :
+    (safe : Control p names mode) (answers : Respondent p names driver)
+    (body : Admitted p names a.frame.proc mode) (inside : a.frame.pc < a.frame.proc.code.size)
+    (width : a.frame.slots.size = a.frame.proc.decl.slots.length) (typed : Prepared p a)
+    (ready : a.frame.proc.code[a.frame.pc]? ≠ some .fault) :
     Preserved p names policy a next ∧ Event driver p cfg policy (.active a) w host next v after := by
   cases acted with
   | ordinary ran =>
     have move : Scheduler.step p cfg policy 0 w (.active a) = .ok (next,v) := ran
     apply And.imp_right (Event.ordinary (policy := policy) (admit := policy.admitParallel) move)
     have here := getElem?_pos a.frame.proc.code a.frame.pc inside
-    rcases (body.instruction here).2.2 with plain|special
+    have ok := (body.classify here).2.2.resolve_right (by
+      rintro ⟨_,eq⟩; rw [eq] at here; exact ready here)
+    rcases ok with plain|special
     · exact ordinary_step here plain ran
     unfold Hosted.special at special
     split at special <;> try contradiction
@@ -177,15 +180,15 @@ theorem Activity.event (acted : Activity driver p cfg policy a w host next v aft
     (body : Admitted p names a.frame.proc) (inside : a.frame.pc < a.frame.proc.code.size)
     (width : a.frame.slots.size = a.frame.proc.decl.slots.length) (typed : Prepared p a) :
     Event driver p cfg policy (.active a) w host next v after :=
-  (acted.checked safe answers body inside width typed).2
+  (acted.checked safe answers body inside width typed (body.ordinary _)).2
 
 theorem Activity.progress (acted : Activity driver p cfg policy a w host next v after)
-    (input : Began source p names q args) (safe : Control p names) (answers : Respondent p names driver)
-    (before : Current p policy q args a.frame a.stack) :
+    (input : Began source p names q args) (safe : Control p names mode) (answers : Respondent p names driver)
+    (before : Current p policy q args a.frame a.stack) (ready : a.frame.proc.code[a.frame.pc]? ≠ some .fault) :
     Forest source p names policy q args next ∧ Event driver p cfg policy (.active a) w host next v after := by
   obtain ⟨body,inside⟩ := input.current safe before
   obtain ⟨preserved,event⟩ := acted.checked safe answers body inside (input.frame before).1.1
-    (fun site target prepared => input.prepare before site target prepared)
+    (fun site target prepared => input.prepare before site target prepared) ready
   exact ⟨preserved input before,event⟩
 
 end Vive.Core.Reference.Interleaving.Hosted

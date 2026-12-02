@@ -94,7 +94,7 @@ theorem Partitions.split (cert : Partitions p names) (known : Registered p names
     cert.transfer known allowed rs (found right) (prepare_empty _ _)⟩
 
 theorem Partitions.current (cert : Partitions p names) (input : Registered p names root)
-    (safe : Control p names) (kept : views p names) (allowed : cert.requires root args)
+    (safe : Control p names mode) (kept : views p names) (allowed : cert.requires root args)
     (here : Live source p names policy root args a) : cert.requires a.frame.proc a.frame.slots := by
   have path {q start pc s} (body : Registered p names q) (before : cert.requires q start)
       (steps : Path p policy q start pc s) : cert.requires q s :=
@@ -149,7 +149,7 @@ def Isolated (rs : List Record) (a : Activation) (gate : Parallel.Site) (l r : C
   Nonoverlap rs l x r y ∧ Nonoverlap rs r y l x
 
 theorem Visits.isolated (live : Visits source p names policy q args t)
-    (plan : Partitions p names) (safe : Control p names) (views : views p names)
+    (plan : Partitions p names) (safe : Control p names mode) (views : views p names)
     (input : Registered p names q) (given : plan.requires q args) : AtGates p (Isolated p.records) t := by
   induction live with
   | active here =>
@@ -193,7 +193,7 @@ theorem separated {c : Certificate source p name} (typed : Composition.Inputs p.
 
 theorem Granted.protectsSibling (scope : Granted p.records original q args t)
     (step : Event driver p cfg policy t w host u v after)
-    (safe : Control p names) (ok : permissions p names) (present : BackedBy w.memory original)
+    (safe : Control p names mode) (ok : permissions p names) (present : BackedBy w.memory original)
     (live : Visits source p names policy f input t) (sibling : Nonoverlap p.records q args other ys)
     (actual : valid original view) (held : borrowed p.records other ys view.region pos) :
     v.memory.regions[view.region]!.data[pos]? = w.memory.regions[view.region]!.data[pos]? :=

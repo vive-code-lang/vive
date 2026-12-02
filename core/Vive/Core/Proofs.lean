@@ -68,7 +68,7 @@ import Vive.Core.Reference.FrameOccupancy.Composition
 import Vive.Core.Reference.DequeRead
 import Vive.Core.Reference.FrameOccupancy.Lifetime
 import Vive.Core.Reference.FrameOccupancy.Backing
-import Vive.Core.Reference.Interleaving.Separation
+import Vive.Core.Reference.Interleaving.UnwindProof
 import Vive.Core.Reference.Interleaving.Serial
 import Vive.Core.Reference.FrameOccupancy.Arena.Execution
 import Vive.Core.Reference.FrameOccupancy.Arena.Linear.Serial

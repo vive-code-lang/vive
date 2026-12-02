@@ -6,8 +6,9 @@ namespace Vive.Core.Reference.Interleaving.Hosted
 open Scheduler (Activation Task World)
 open FrameOccupancy
 
-theorem selected (input : Began source p names q args) (safe : Control p names)
+theorem selected (input : Began source p names q args) (safe : Control p names mode)
     (answers : Respondent p names driver) (before : Current p policy q args a.frame a.stack)
+    (ready : a.frame.proc.code[a.frame.pc]? ≠ some .fault)
     (ran : select driver p cfg policy allow a (w,host) = .ok (next,v,after)) :
     Forest source p names policy q args next ∧ Event driver p cfg policy (.active a) w host next v after := by
   have stock (ran : advance driver p cfg policy a (w,host) = .ok (next,v,after)) :
@@ -18,7 +19,7 @@ theorem selected (input : Began source p names q args) (safe : Control p names)
     rename_i r _
     have event := r.property
     rw [Except.ok.inj ran] at event
-    exact event.progress input safe answers before
+    exact event.progress input safe answers before ready
   unfold select at ran
   split at ran
   · rename_i y n site
@@ -38,18 +39,38 @@ theorem selected (input : Began source p names q args) (safe : Control p names)
     exact ⟨.active input ⟨_,saved,.denied path site rfl⟩,.ordinary move (.denied site rfl)⟩
   · exact stock ran
 
+def Ready : Task → Prop
+  | .active a => a.frame.proc.code[a.frame.pc]? ≠ some .fault
+  | .joining _ _ _ left right => Ready left ∧ Ready right
+  | .returned .. => True
+
+theorem Forest.registered (live : Forest src p names policy q args t) : Registered p names q := by
+  cases live with
+  | done input _ | active input _ | joining input _ _ _ _ _ _ _ => exact input.registered
+
+theorem Forest.ready (live : Forest src p names policy q args t)
+    (strict : Control p workers) (input : Registered p workers q) : Ready t := by
+  induction live with
+  | done => trivial
+  | active _ here =>
+    exact (strict.body (stays strict input here.choose_spec.1)).ordinary _
+  | joining _ here site _ lf rf _ _ il ir =>
+    have parent := strict.body (stays strict input here.choose_spec.1)
+    obtain ⟨_,_,⟨_,left⟩,⟨_,right,_⟩⟩ := ParallelReturn.site_calls _ _ _ site
+    exact ⟨il ⟨_,(parent.calls left (found lf)).1,found lf⟩, ir ⟨_,(parent.calls right (found rf)).1,found rf⟩⟩
+
 /-- Each selected worker uses the same shared world. Its history may
     observe a different memory at every step; there is no serialisation
     premise. Joining consumes the actual exit frames of both workers. -/
-theorem Forest.step (live : Forest source p names policy q args t) (safe : Control p names)
+theorem Forest.advance (live : Forest source p names policy q args t) (safe : Control p names mode)
     (answers : Respondent p names driver)
-    (ran : Hosted.step driver p cfg policy tick (w,host) t allow = .ok (next,v,after)) :
+    (ready : Ready t) (ran : Hosted.step driver p cfg policy tick (w,host) t allow = .ok (next,v,after)) :
     Forest source p names policy q args next ∧ Event driver p cfg policy t w host next v after := by
   induction live generalizing tick next v after with
   | done input path =>
     cases ran
     exact ⟨.done input path,.ordinary (tick := tick) (admit := policy.admitParallel) rfl .same⟩
-  | active input before => exact selected input safe answers before ran
+  | active input before => exact selected input safe answers before ready ran
   | joining input past site allow lf rf left right il ir =>
     rw [Hosted.step,Scheduler.visit.eq_def] at ran
     dsimp only at ran
@@ -71,10 +92,16 @@ theorem Forest.step (live : Forest source p names policy q args t) (safe : Contr
         obtain ⟨⟨t,v,h⟩,next,done⟩ := Result.bind_ok ran
         cases done
         first
-        | obtain ⟨state,event⟩ := il next
+        | obtain ⟨state,event⟩ := il ready.1 next
           exact ⟨.joining input past site allow lf rf state right,.left event⟩
-        | obtain ⟨state,event⟩ := ir next
+        | obtain ⟨state,event⟩ := ir ready.2 next
           exact ⟨.joining input past site allow lf rf left state,.right event⟩
+
+theorem Forest.step (live : Forest source p names policy q args t) (safe : Control p names)
+    (answers : Respondent p names driver)
+    (ran : Hosted.step driver p cfg policy tick (w,host) t allow = .ok (next,v,after)) :
+    Forest source p names policy q args next ∧ Event driver p cfg policy t w host next v after :=
+  live.advance safe answers (live.ready safe live.registered) ran
 
 theorem Forest.run (live : Forest source p names policy q args t) (safe : Control p names)
     (answers : Respondent p names driver)
@@ -88,12 +115,12 @@ theorem Forest.run (live : Forest source p names policy q args t) (safe : Contro
     obtain ⟨last,trace⟩ := ih next rest
     exact ⟨last,.step event trace⟩
 
-structure Certificate (source : Program) (p : Checked) (name : String) where
+structure Certificate (source : Program) (p : Checked) (name : String) (mode : Bool := false) where
   proc : CheckedProc
   resolved : p.findProc? name = some proc
   ordinary : proc.decl.nativeLeaf.isSome = false
   frame : Composition.Certificate source p name true
-  control : Control p frame.names
+  control : Control p frame.names mode
 
 private def boundary (ins : Instr) : String :=
   match ins with
@@ -101,22 +128,28 @@ private def boundary (ins : Instr) : String :=
   | .fault => "explicit fault unwinding"
   | _ => "instruction can leave the procedure"
 
-def check (frame : Composition.Certificate source p name true) : Except Failure (Certificate source p name) := do
+def controlFor (p : Checked) (name : String) (names : List String) (mode : Bool) :
+    Except Failure (PLift (Control p names mode)) := do
+  if valid : Control p names mode then return ⟨valid⟩
+  for child in names do
+    let some f := p.findProc? child | throw ⟨child,none,"missing callee"⟩
+    if decide (Admitted p names f mode) then continue
+    if f.decl.nativeLeaf.isSome then
+      if let .error why := Foreign.checkShape f.decl p.records then throw ⟨child,none,why⟩
+      throw ⟨child,none,"provider requires a callback or changes a scoped declaration"⟩
+    for pc in [:f.code.size] do
+      if !supported p names f pc mode then throw ⟨child,some pc,boundary f.code[pc]!⟩
+    throw ⟨child,none,"missing worker body"⟩
+  throw ⟨name,none,"unresolved worker graph"⟩
+
+def check (frame : Composition.Certificate source p name true) (mode : Bool := false) :
+    Except Failure (Certificate source p name mode) := do
   match resolved : p.findProc? name with
   | none => throw ⟨name,none,"missing entry"⟩
   | some q =>
     if plain : q.decl.nativeLeaf.isSome = false then
-      if safe : Control p frame.names then return ⟨q,resolved,plain,frame,safe⟩
-      for child in frame.names do
-        let some f := p.findProc? child | throw ⟨child,none,"missing callee"⟩
-        if decide (Admitted p frame.names f) then continue
-        if f.decl.nativeLeaf.isSome then
-          if let .error why := Foreign.checkShape f.decl p.records then throw ⟨child,none,why⟩
-          throw ⟨child,none,"provider requires a callback or changes a scoped declaration"⟩
-        for pc in [:f.code.size] do
-          if !supported p frame.names f pc then throw ⟨child,some pc,boundary f.code[pc]!⟩
-        throw ⟨child,none,"missing worker body"⟩
-      throw ⟨name,none,"unresolved worker graph"⟩
+      let control ← controlFor p name frame.names mode
+      return ⟨q,resolved,plain,frame,control.down⟩
     throw ⟨name,none,"entry is a native provider"⟩
 
 def certify (source : Program) (p : Checked) (name : String) : Except Failure (Certificate source p name) := do

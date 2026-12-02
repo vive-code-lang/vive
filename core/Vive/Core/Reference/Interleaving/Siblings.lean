@@ -48,7 +48,7 @@ theorem Granted.focused (scope : Granted rs original q args t) (known : valid or
     different writable window of the same original region. -/
 theorem Granted.event (scope : Granted p.records original q args t)
     (action : Event driver p cfg policy t w host next u after)
-    (checked : Control p names) (ok : permissions p names) (present : BackedBy w.memory original)
+    (checked : Control p names mode) (ok : permissions p names) (present : BackedBy w.memory original)
     (live : Visits source p names policy f input t) :
     Granted p.records original q args next ∧ BackedBy u.memory original ∧
       ∀ v, valid original v → ∀ i, ¬offers p.records q args v.region i →
@@ -94,7 +94,7 @@ private theorem Action.workers (change : Action p policy m t u n)
         (Granted.start l.1 l.2 ok) (Granted.start r.1 r.2 ok) .active .active
 
 theorem Event.workers (step : Event driver p cfg policy t w host u v after)
-    (checked : Control p names) (ok : permissions p names) (present : BackedBy w.memory original)
+    (checked : Control p names mode) (ok : permissions p names) (present : BackedBy w.memory original)
     (live : Visits source p names policy q input t) (branches : Workers p original law t) (facts : AtGates p law t) :
     Workers p original law u := by
   induction step generalizing q input with
@@ -119,7 +119,7 @@ theorem Captures.start (member : Registered p names q) (typed : Composition.Inpu
   ⟨fun _ h => h,Granted.start member typed ok,.active⟩
 
 theorem Captures.step (before : Captures p original law q args t w.memory)
-    (event : Event driver p cfg policy t w host next v after) (safe : Control p names) (ok : permissions p names)
+    (event : Event driver p cfg policy t w host next v after) (safe : Control p names mode) (ok : permissions p names)
     (visited : Visits source p names policy q args t) (facts : AtGates p law t) :
     Captures p original law q args next v.memory := by
   obtain ⟨grant,preserved,_⟩ := before.2.1.event event safe ok before.1 visited

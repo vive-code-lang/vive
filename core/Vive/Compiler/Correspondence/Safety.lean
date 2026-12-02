@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Whole
 import Vive.Core.Reference.Provider
 import Vive.Core.Reference.Interleaving.Lifetime
+import Vive.Core.Reference.Interleaving.UnwindProof
 import Vive.Core.Reference.FrameOccupancy.Arena.Visits
 
 /-! Transport execution invariants to the typed source program. Keep
@@ -156,6 +157,32 @@ theorem Certificate.scheduled (all_ : Certificate catalog v)
   exact ⟨all_.authored source c.resolved,Frame.ordered (frames.visits c.control),frames.inventory,
     Hosted.balanced inputs answers accounts funds ran,trace.receipts,fun permits =>
       Hosted.protectedBytes inputs permits answers ran⟩
+
+/-- The last observation of a faulting root is the typed stack just
+    before disposal. There are no active frames after that transition. -/
+theorem Certificate.unwinds (all_ : Certificate catalog v)
+    {c : Hosted.Unwind input graph root} {w : Scheduler.World}
+    (source : catalog root = .ok (some s))
+    (inputs : Composition.Inputs graph.records c.proc.decl args)
+    (answers : Hosted.Respondent graph c.frame.names driver)
+    (accounts : Hosted.Accounted driver graph bank)
+    (funds : Asset.capacity.frame args + bank host .capacity ≤ w.memory.held)
+    (ran : Hosted.run driver graph cfg policy (Execution.start c.proc args banks)
+      (w,host) ticks admit = .ok (task,m,next)) :
+    (∃ proc, all_.meaning.findProc? root = some proc ∧ Translated v.context graph c.proc proc named s) ∧
+      Balance (fun a => a.frame args + bank host a) w.memory (Hosted.total bank task next) m.memory ∧
+      (Hosted.permissions graph c.frame.names → Hosted.Protected graph.records c.proc args w.memory m.memory) ∧
+      Ownership.Appends w.memory m.memory ∧
+      ((Frame.Ordered graph policy c.proc args task ∧ Hosted.Inventory input graph c.proc args task) ∨
+       ∃ a before, Frame.Ordered graph policy c.proc args (.active a) ∧
+        Hosted.Inventory input graph c.proc args (.active a) ∧ Hosted.Terminal graph policy a before task m) := by
+  refine ⟨all_.authored source c.resolved,c.balanced inputs answers accounts funds ran,
+    fun permits => c.protectedBytes inputs permits answers ran,?_⟩
+  rcases (c.prefixes inputs answers ran).outcome with ⟨live,path⟩ | ⟨a,before,path,live,stop⟩
+  · exact ⟨path.receipts,.inl ⟨Frame.ordered (live.visits c.control),live.inventory⟩⟩
+  · refine ⟨?_,.inr ⟨a,before,Frame.ordered (live.visits c.control),live.inventory,stop⟩⟩
+    cases stop
+    exact path.receipts.trans (Ownership.Appends.dispose ..)
 
 /-- Destination cells can own payloads between worker settlement and
     collection. Include that pending store in the same source account. -/

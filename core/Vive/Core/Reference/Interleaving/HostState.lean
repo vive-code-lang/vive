@@ -51,8 +51,8 @@ theorem Began.registered (input : Began source p names q args) : Registered p na
   obtain ⟨_,member,site,_⟩ := input.body
   exact ⟨_,member,site⟩
 
-theorem Began.current (input : Began source p names q args) (control : Control p names)
-    (here : Current p policy q args f stack) : Admitted p names f.proc ∧ f.pc < f.proc.code.size := by
+theorem Began.current (input : Began source p names q args) (control : Control p names mode)
+    (here : Current p policy q args f stack) : Admitted p names f.proc mode ∧ f.pc < f.proc.code.size := by
   obtain ⟨_,saved,path⟩ := here
   have body := control.body (stays control input.registered saved)
   exact ⟨body,currentPC body (plain input.ordinary saved) path⟩
@@ -65,7 +65,7 @@ theorem Began.prepare (input : Began source p names q args) (here : Current p po
   obtain ⟨_,_,resolved,⟨proof⟩⟩ := input.body
   exact proof.prepare resolved input.valid here.typed site target prepared
 
-theorem Began.dispatch (input : Began source p names q args) (control : Control p names)
+theorem Began.dispatch (input : Began source p names q args) (control : Control p names mode)
     (here : Current p policy q args f stack) (site : Parallel.site f.proc f.pc = .ok gate)
     (lf : Machine.findProc p gate.left.name = .ok left) (rf : Machine.findProc p gate.right.name = .ok right) :
     Began source p names left (gather f.slots gate.left) ∧ Began source p names right (gather f.slots gate.right) := by
@@ -171,7 +171,7 @@ theorem Forest.inventory (live : Forest source p names policy q args t) : Invent
 /-- A worker's incoming memory-view descriptors survive every call,
     narrowed window, provider response and rejoin on its history. -/
 theorem Forest.descriptor (live : Forest source p names policy q args (.returned (.returned tag slots) held banks))
-    (safe : Control p names) (known : views p names) (i : Fin q.decl.args.length)
+    (safe : Control p names mode) (known : views p names) (i : Fin q.decl.args.length)
     (incoming : Schedule.descriptor q i.val) : slots[i.val]? = args[i.val]? := by
   cases live with | done input exit =>
     obtain ⟨_,path,_⟩ := exit

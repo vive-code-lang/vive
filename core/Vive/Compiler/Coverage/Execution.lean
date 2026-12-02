@@ -42,7 +42,13 @@ private def hostedFrame (graph : Checked) (root : String) : FrameProof graph roo
 private def hostedExecution (graph : Checked) (root : String) (frames : TreeProof graph root) (external_ : Bool) : Value :=
   match frames with
   | .error e => unsupported graph e.procedure e.pc e.reason
-  | .ok _ =>
+  | .ok (.unwind _) => (if external_ then conditional else proved)
+      ["Vive.Core.Reference.Interleaving.Hosted.Unwind.prefixes","Vive.Core.Reference.Interleaving.Hosted.Unwind.balanced",
+       "Vive.Core.Reference.Interleaving.Hosted.Unwind.execute","Vive.Core.Reference.Interleaving.Hosted.Terminal.closed"]
+      ["Each successful scheduler step preserves the workers’ ownership until ordinary return or a fault in the entry task",
+       "A fault unwinds the stack in order. No worker can take another step after cleanup"]
+      ["Valid funded inputs, declared provider transfers and ordinary exits in dispatched workers"]
+  | .ok (.ordinary _) =>
     if !external_ then proved
       ["Vive.Core.Reference.Interleaving.Hosted.stock","Vive.Core.Reference.Interleaving.Hosted.execute",
        "Vive.Core.Reference.Interleaving.Hosted.lifetime","Vive.Core.Reference.Interleaving.Hosted.Forest.inventory","Vive.Compiler.Correspondence.Frame.ordered",
@@ -101,7 +107,13 @@ private def byteReports (graph : Checked) (name : String) (checks : EntryChecks 
       ("workerSeparation",answer fun _ => separation graph name names report assumptions origin) else []
     ("byteAuthority",bytes) :: workers
   match checks.tree, checks.arena with
-  | some (.ok t), _ =>
+  | some (.ok (.unwind t)), _ =>
+    select (if checks.hosted.isSome then conditional else proved) t.frame.names
+      ["Vive.Core.Reference.Interleaving.Hosted.Unwind.protectedBytes"]
+      ["Declared provider effects and ordinary exits in dispatched workers"]
+      ["Terminal fault cleanup preserves original byte regions"]
+      (some "Vive.Core.Reference.Interleaving.Hosted.Unwind.separated")
+  | some (.ok (.ordinary t)), _ =>
     let external_ := checks.hosted.isSome
     let proof := if external_ then "Vive.Core.Reference.Interleaving.Hosted.protectedBytes" else
       "Vive.Core.Reference.Interleaving.Hosted.stockBytes"

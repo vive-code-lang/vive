@@ -11,7 +11,7 @@ open FrameOccupancy
 private theorem held_active (a : Activation) : held (.active a) = Ownership.assets a.frame a.stack :=
   funext fun asset => heldSlots_weight asset _ _
 
-private theorem Began.machine {a : Activation} (input : Began source p names q args)
+theorem Began.machine {a : Activation} (input : Began source p names q args)
     (current : Current p policy q args a.frame a.stack) (funds : held (.active a) .capacity ≤ m.held)
     (ran : Machine.advance p policy a.frame a.stack m = .ok next) :
     Balance (held (.active a)) m (Ownership.remaining next) (Ownership.memory next) := by
@@ -42,7 +42,7 @@ private theorem Began.scheduled {a : Activation} (input : Began source p names q
       simp [old,extent]
     all_goals rw [asset.replace (v := some (.word _)) (by rw [Ownership.omitted asset (seen.slot _) guard]; simp)]
 
-private theorem Action.balance (action : Action p policy m task next n) (safe : Control p names)
+private theorem Action.balance (action : Action p policy m task next n) (safe : Control p names mode)
     (live : Forest source p names policy q args task) (funded : held task .capacity ≤ m.held) :
     Balance (held task) m (held next) n := by
   cases action with
@@ -72,7 +72,7 @@ private theorem Action.balance (action : Action p policy m task next n) (safe : 
       simp only [held,contents,Interleaving.joined,suspend] at ready ⊢
       omega
 
-private theorem Event.balance (step : Event driver p cfg policy t w host u v next) (safe : Control p names)
+theorem Event.balance (step : Event driver p cfg policy t w host u v next) (safe : Control p names mode)
     (accounted : Accounted driver p bond)
     (live : Forest source p names policy q args t) (funded : total bond t host .capacity ≤ w.memory.held) :
     Balance (total bond t host) w.memory (total bond u next) v.memory := by

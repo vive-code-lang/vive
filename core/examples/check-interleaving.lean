@@ -2,7 +2,7 @@
 import Vive.Compiler.Load
 import Vive.Core.KeyLower
 import Vive.Core.Reference.Interleaving.Projected
-import Vive.Core.Reference.Interleaving.Separation
+import Vive.Core.Reference.Interleaving.UnwindProof
 
 open Vive.Core Vive.Core.Reference
 
@@ -153,6 +153,25 @@ private def visitor : Result Unit := do
         after.regions[0]!.data == (if stop == 0 then #[1,8,8,4] else #[1,8,3,4]) do
       throw "dropping a visitor window lost a committed write or changed the parent"
 
+private def unwind (graph : Checked) : Result Unit := do
+  let (p,_) ← graph.prepareRoots "run"
+  let source : Program := {records := p.records,procs := p.procs.map (·.decl)}
+  let frame ← (FrameOccupancy.Composition.certifySupplied source p "run").mapError reprStr
+  if (Interleaving.Hosted.check frame).isOk then throw "a faulting caller earned the ordinary return proof"
+  let c ← (Interleaving.Hosted.unwind frame).mapError reprStr
+  discard ((Interleaving.Hosted.accessFor p "run" c.frame.names).mapError reprStr)
+  discard ((Interleaving.Hosted.divideFor p "run" c.frame.names).mapError reprStr)
+  -- The callback faults after both workers have returned. The saved
+  -- parents still own residents, and none may run another instruction.
+  let args : Slots := #[word 2,some (.byteView ⟨0,1,8⟩),none]
+  let g := Vive.Runtime.Service.Grants.ofEntry c.proc.decl.capabilities.entry.model
+  let m : Memory := {regions := #[⟨Array.replicate 10 255⟩]}
+  let result ← Scheduler.execute p c.proc args g {} {} 1024 m
+  unless result.stop matches .fault _ do throw "the fault disappeared on rejoin"
+  unless result.memory.held == 0 && result.memory.released == #[2,3,1,0] &&
+      result.memory.regions[0]!.data == #[255,171,255,255,255,21,255,255,9,255] do
+    throw "wrong cleanup order or extra writes after a joined fault"
+
 private def exercise : Result Unit := do
   recursive
   objects
@@ -243,4 +262,6 @@ private def exercise : Result Unit := do
         (if ok then #[4,0x11,0x22,0x33,0x44,9] else #[4,0x11,0x22,7,8,9]) do
         throw "disjoint writes or partial refusal changed the wrong bytes"
 
-#eval IO.ofExcept exercise
+#eval show IO Unit from do
+  IO.ofExcept exercise
+  IO.ofExcept (unwind (← Vive.Compiler.load "examples/joined-sibling-fault-receiver/joined.vive"))

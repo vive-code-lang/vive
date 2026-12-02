@@ -173,7 +173,7 @@ theorem protectedCall (edits : Confined (Provider.writes q.decl args) m after) :
   exact outside ⟨j,b,mutable,read,by rwa [byte,Objects.bytes]⟩
 
 theorem Watch.provider {p : Checked} {k : Watch p.records} {r : Request p a} (receipt : Receipt driver r m host out next)
-    (control : Control p names) (ok : permissions p names) (here : Registered p names a.frame.proc)
+    (control : Control p names mode) (ok : permissions p names) (here : Registered p names a.frame.proc)
     (prior : k.keeps a.frame.proc a.frame.slots) (input : valid m k.view) :
     k.guards m out.mem ∧ k.returns a.frame.proc a.frame.slots (r.resume out).frame.slots := by
   have member := ((control.body here).calls r.site (found r.found)).1
