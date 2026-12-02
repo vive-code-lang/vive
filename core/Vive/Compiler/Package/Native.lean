@@ -209,11 +209,12 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
     (match q.decl.nativeLeaf with | some (.linked w) => w.banks | _ => false) ||
     q.code.any (· matches .step (.bank (.save ..)) .. | .step (.bank (.restore ..)) ..)
   let freshBanks := selection.elim (closed && !g.procs.any saves) (·.freshBanks)
+  let banked := fun n => !freshBanks && (env.getD n 0).testBit 0
+  let bankWrites ← BankEffects.byteBankWrites g byName banked
   let abi := fun n =>
     let flags := env.getD n 0
-    let banked := !freshBanks && flags.testBit 0
     (⟨n, input.getD n [], scalarPermissions g byName[n]!, faulty.contains n,
-      banked, ScalarInputs.byteBankWrites g byName[n]! banked, flags.testBit 1, flags.testBit 2,
+      banked n, bankWrites.getD n [], flags.testBit 1, flags.testBit 2,
       !unsafeWorkers.contains n, !interacting.contains n, grants.getD n []⟩ : LinkedWorker)
   let residents := Std.HashMap.ofList g.residentEdits
   let dependencies := fun (q : CheckedProc) => calls q ++ (residents[q.decl.name]?).toList.map (·.target)

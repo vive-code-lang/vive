@@ -195,6 +195,7 @@ private def describeMember (p : Checked) (dependencies : List Unit) :
   let known := Std.HashMap.ofList <| (dependencies.flatMap (·.members)).filterMap fun m => m.effects.map (m.signature.name,·)
   let effects := EffectPlan.build graph inputs {lookup := fun n k => (known[n]?).getD (CallSummary.unknown k)}
   let env := environment graph
+  let bankWrites ← BankEffects.byteBankWrites graph byName (fun n => (env.getD n 0).testBit 0)
   let origins ← originGrants graph
   let faulty ← graph.callRestrictions [] .noFault
   let unsafeWorkers := (← graph.callRestrictions [] .concurrent).blocked
@@ -205,7 +206,7 @@ private def describeMember (p : Checked) (dependencies : List Unit) :
     let bits := env.getD n 0
     let retained := inputs.getD n []
     let abi := ⟨workerSymbol p.records q ⟨n,[]⟩,retained,scalarPermissions graph byName[n]!,faulty.blocked.contains n,
-      bits.testBit 0,ScalarInputs.byteBankWrites graph byName[n]! (bits.testBit 0),
+      bits.testBit 0,bankWrites.getD n [],
       bits.testBit 1,bits.testBit 2,!unsafeWorkers.contains n,!interacting.contains n,origins.getD n []⟩
     return {signature,withoutRefusal,body := some (Body.pack q),abi,effects := some (effects.summary n),
             retained,requirements,calls := calls q,mayFault := abi.mayFault,workerSafe := abi.workerSafe}
