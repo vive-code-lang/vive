@@ -1,57 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Interleaving.Worker
-import Vive.Core.Reference.Scheduler
-import Vive.Core.Reference.ParallelReturn
+import Vive.Core.Reference.Interleaving.Running
 
 namespace Vive.Core.Reference.Interleaving
 open Scheduler (Activation World Task)
-
-private theorem hit {q : CheckedProc} {pc : Nat} {ins : Instr} (site : q.code[pc]? = some ins) : q.code[pc]! = ins := by
-  simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,site,Option.getD_some]
-
-private theorem Rule.runs {a : Activation} (rule : Rule entry row op edges)
-    (atPC : a.frame.proc.code[a.frame.pc]? = some (.step op y n))
-    (ran : runOp policy a.frame.slots w.memory op = .ok out) :
-    ∃ banks, Scheduler.active p cfg policy a w = .ok
-      (.active {a with frame := {a.frame with pc := if out.ok then y else n, slots := out.slots}, banks},
-       {w with memory := out.mem}) := by
-  have selected := hit atPC
-  cases rule <;>
-    simp [Scheduler.active,Scheduler.advanceFrame,selected,Machine.advance,atPC,ran,bind,Except.bind,pure,Except.pure]
-  case release => split <;> exact ⟨_,rfl⟩
-
-structure Arrived (p : Checked) (policy : RunPolicy) (q : CheckedProc) (args slots : Slots) (ok : Bool) : Prop where
-  finished : Finished p q args slots ok
-  path : ∃ pc, History p policy q (entrySlots q args) pc slots ∧ q.code[pc]? = some (.ret ok)
-
-/-- A launched worker has no foreign stack or protocol interactions.
-    An ordinary return still owns all its outputs until the join. -/
-inductive Held (policy : RunPolicy) (c : Worker p q) (args : Slots) (grants : Standard.Local) : Task → Prop where
-  | running (state : Active c args pc slots) (path : History p policy q (entrySlots q args) pc slots) :
-      Held policy c args grants (.active ⟨⟨q,pc,slots⟩,[],grants,banks,[]⟩)
-  | done (state : Arrived p policy q args slots ok) :
-      Held policy c args grants (.returned (.returned ok slots) grants banks)
-
-theorem Held.step {c : Worker p q} (current : Held policy c args grants t) (backed : Backed args w.memory) :
-    ∃ task world, Scheduler.step p cfg policy tick w t = .ok (task,world) ∧
-      Held policy c args grants task ∧ Confined (writes (inputs p q) args) w.memory world.memory := by
-  cases current with
-  | done ready => exact ⟨_,_,rfl,.done ready,.refl⟩
-  | @running pc slots banks state path =>
-    let a : Activation := ⟨⟨q,pc,slots⟩,[],grants,banks,[]⟩
-    rcases state.step (policy := policy) backed with ⟨dst,ins,after⟩ | ⟨ok,ins,done⟩ | ⟨op,y,n,out,row,edges,ins,rule,ran,after,keep⟩
-    · refine ⟨.active {a with frame := ⟨q,dst,slots⟩},w,?_,.running after (.jump path ins),.refl⟩
-      simp [a,Scheduler.step,Scheduler.active,Scheduler.advanceFrame,hit ins,Machine.advance,ins,bind,Except.bind,pure,Except.pure]
-    · refine ⟨.returned (.returned ok slots) grants banks,w,?_,.done ⟨done,_,path,ins⟩,.refl⟩
-      simp [Scheduler.step,Scheduler.active,Scheduler.advanceFrame,hit ins,Machine.advance,ins,bind,Except.bind,pure,Except.pure]
-    · obtain ⟨banks,actual⟩ := rule.runs (p := p) (cfg := cfg) (a := a) ins ran
-      exact ⟨_,_,actual,.running after (.op path ins ran),keep⟩
-
-def noGrants : Standard.Local := (([],{owned := {}}),none,none)
-def plainCut : Standard.Cut := ((0,{}),.right,.right)
-
-private theorem split : Scheduler.partition plainCut noGrants = .ok (noGrants,noGrants) := rfl
-private theorem rejoin : Scheduler.rejoin plainCut noGrants noGrants = .ok noGrants := rfl
 
 structure Arm (p : Checked) (arm : Parallel.Arm) where
   proc : CheckedProc
@@ -128,16 +79,16 @@ def launches (policy : RunPolicy) (a : Activation) := policy.admitParallel || a.
 
 inductive Status (policy : RunPolicy) (a : Activation) (c : Certificate p a.frame.proc a.frame.pc) : Task → Prop
   | unstarted (refused : launches policy a = false) : Status policy a c (.active {a with frame := {a.frame with pc := c.site.unstarted}})
-  | running (allowed : launches policy a = true) (left : Held policy c.left.checked (gather a.frame.slots c.site.left) noGrants l)
-      (right : Held policy c.right.checked (gather a.frame.slots c.site.right) noGrants r) :
+  | running (allowed : launches policy a = true) (left : Held policy c.left.checked (gather a.frame.slots c.site.left) l)
+      (right : Held policy c.right.checked (gather a.frame.slots c.site.right) r) :
       Status policy a c (.joining (suspend a c.site) c.site plainCut l r)
   | done (allowed : launches policy a = true) (left : Arrived p policy c.left.proc (gather a.frame.slots c.site.left) xs l)
       (right : Arrived p policy c.right.proc (gather a.frame.slots c.site.right) ys r) :
       Status policy a c (.active (joined a c.site l r xs ys banks))
 
 private theorem Arm.started {c : Arm p arm} (entry : Realizes args (inputs p c.proc) args) (banks : Array System.Row) :
-    Held policy c.checked args noGrants (.active {frame := Machine.frame c.proc args, held := noGrants,banks}) :=
-  .running ⟨_,c.checked.first,entry.enter c.checked.vacant⟩ .entry
+    Held policy c.checked args (.active {frame := Machine.frame c.proc args, held := noGrants,banks}) :=
+  .running c.checked.first .root (entry.enter c.checked.vacant) .entry
 
 theorem unstarted {a : Activation} (c : Certificate p a.frame.proc a.frame.pc)
     (refused : policy.admitParallel = false) (conditional : a.frame.proc.decl.body[a.frame.pc]!.totalFork = false) :
@@ -151,8 +102,8 @@ theorem launch {a : Activation} (c : Certificate p a.frame.proc a.frame.pc)
     (allowed : policy.admitParallel || a.frame.proc.decl.body[a.frame.pc]!.totalFork) :
     ∃ l r n, Scheduler.step p cfg policy tick w (.active a) =
       .ok (.joining (suspend a c.site) c.site plainCut l r,n) ∧
-      Held policy c.left.checked (gather a.frame.slots c.site.left) noGrants l ∧
-      Held policy c.right.checked (gather a.frame.slots c.site.right) noGrants r ∧ n.memory = w.memory := by
+      Held policy c.left.checked (gather a.frame.slots c.site.left) l ∧
+      Held policy c.right.checked (gather a.frame.slots c.site.right) r ∧ n.memory = w.memory := by
   have gate := hit (ParallelReturn.site_calls _ _ _ c.found).2.1
   have allowed' : (!policy.admitParallel && !a.frame.proc.decl.body[a.frame.pc]!.totalFork) = false := by
     simpa [← Bool.not_or] using allowed
@@ -188,8 +139,8 @@ def Progress (policy : RunPolicy) (a : Activation) (c : Certificate p a.frame.pr
 theorem one {a : Activation} {c : Certificate p a.frame.proc a.frame.pc}
     (ready : Inputs c a.frame.slots w.memory) (authority : a.held = noGrants)
     (allowed : launches policy a = true)
-    (left : Held policy c.left.checked (gather a.frame.slots c.site.left) noGrants l)
-    (right : Held policy c.right.checked (gather a.frame.slots c.site.right) noGrants r) :
+    (left : Held policy c.left.checked (gather a.frame.slots c.site.left) l)
+    (right : Held policy c.right.checked (gather a.frame.slots c.site.right) r) :
     Progress policy a c w (Scheduler.step p cfg policy tick w (.joining (suspend a c.site) c.site plainCut l r)) := by
   let pair := Task.joining (suspend a c.site) c.site plainCut
   let advance := Scheduler.step p cfg policy (tick/2) w

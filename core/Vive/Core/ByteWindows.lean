@@ -78,7 +78,7 @@ private theorem child_start {p : View} (valid : p.fits) {off n : UInt64}
   have address : p.base.toNat + off.toNat < UInt64.size := by omega
   simp only [child, hn, if_false, UInt64.toNat_add, Nat.mod_eq_of_lt address]
 
-private theorem before_sound (known : windowBefore start count next = true)
+theorem before_sound (known : windowBefore start count next = true)
     (ra : readArg slots start = .ok a) (rn : readArg slots count = .ok n)
     (rb : readArg slots next = .ok b) : a.toNat + n.toNat ≤ b.toNat := by
   simp only [windowBefore, Bool.or_eq_true, decide_eq_true_eq] at known

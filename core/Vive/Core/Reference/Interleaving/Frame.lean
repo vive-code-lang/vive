@@ -82,7 +82,8 @@ def kind (records : List Record) (paths : List (List Nat)) (ty : Ty) (i : Nat) :
   | _ => if FrameOccupancy.Composition.productSize records ty == some 1 then .boxed i else .owned i
 
 def inputs (p : Checked) (q : CheckedProc) : Row :=
-  let paths := projected q
+  let paths := if q.code.any (· matches .step (.call ..) ..) then
+    ((q :: p.procs).flatMap projected).eraseDups else projected q
   q.decl.args.zipIdx.toArray.map fun (s,i) => if s.live then kind p.records paths s.ty i else .empty
 
 theorem inputs_borrowed (i : Fin q.decl.args.length) (borrowed : q.decl.args[i].ty.isBorrowed = true) :
@@ -167,17 +168,58 @@ theorem Realizes.put (h : Realizes args a s) (i : Nat) (value : cell.holds args 
   split <;> try exact old
   split <;> first | exact value | rfl
 
-theorem Realizes.enter (prepared : Realizes args (inputs p q) args)
+def withLocals (q : CheckedProc) (row : Row) := row ++ Array.replicate q.decl.locals.length Cell.empty
+
+theorem Realizes.enter (prepared : Realizes args row values)
     (vacant : q.decl.locals.all (·.byteSource.isNone) = true) :
-    Realizes args (initial p q) (entrySlots q args) := by
+    Realizes args (withLocals q row) (entrySlots q values) := by
   rw [entry_vacant_locals ⟨rfl, vacant⟩]
-  unfold initial
+  unfold withLocals
   refine ⟨by simp [prepared.size], fun i => ?_⟩
   simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Array.getElem?_append,prepared.size]
   split
   · simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] using prepared.slot i
   · simp only [Array.getElem?_replicate]
     split <;> rfl
+
+theorem Realizes.append (h : Realizes args a s) (k : Realizes args b t) :
+    Realizes args (a ++ b) (s ++ t) := by
+  refine ⟨by simp [h.size,k.size], fun i => ?_⟩
+  simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Array.getElem?_append,h.size]
+  split
+  · simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] using h.slot i
+  · simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] using k.slot (i-s.size)
+
+def pick (a : Row) (xs : List Nat) : Row := (xs.map fun i => a[i]!).toArray
+
+theorem Realizes.pick (h : Realizes args a s) (xs : List Nat) :
+    Realizes args (pick a xs) ((xs.map (fun i => s[i]!)).toArray) := by
+  refine ⟨by simp [Interleaving.pick], fun j => ?_⟩
+  simp only [Interleaving.pick,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,List.getElem?_toArray,List.getElem?_map]
+  cases xs[j]? with
+  | none => rfl
+  | some i => simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?] using h.slot i
+
+def vacate (a : Row) (xs : List Nat) := xs.foldl (fun row i => row.set! i .empty) a
+
+theorem Realizes.vacate (h : Realizes args a s) (xs : List Nat) :
+    Realizes args (vacate a xs) (moveArgs s xs) := by
+  induction xs generalizing a s with
+  | nil => exact h
+  | cons i xs ih => exact ih (h.put i (cell := .empty) rfl)
+
+def install (parked : Row) (xs : List Nat) (row : Row) :=
+  xs.zipIdx.foldl (fun s (i,j) => s.set! i row[j]!) parked
+
+theorem Realizes.install (h : Realizes args a s) (xs : List Nat) (k : Realizes args b t) :
+    Realizes args (install a xs b) (restoreArgs s xs t) := by
+  unfold Interleaving.install restoreArgs
+  generalize xs.zipIdx = writes
+  induction writes generalizing a s with
+  | nil => exact h
+  | cons pair rest ih =>
+    obtain ⟨i,j⟩ := pair
+    exact ih (h.put i (k.slot j))
 
 def reads (args : Slots) (r i : Nat) : Prop :=
   ∃ (pos : Nat) (v : ByteView), args[pos]! = some (.byteView v) ∧ covers v r i

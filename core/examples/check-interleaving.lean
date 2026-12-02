@@ -6,6 +6,13 @@ open Vive.Core Vive.Core.Reference
 
 private def results := include_str "../std/tests/sync/results.vive"
 
+-- The job remains in the saved frame while a helper reads the flag. The
+-- second helper receives custody and returns a different product on refusal.
+private def delegated := results.replace "private fn arm("
+  ("private fn arm(take job:Job, reject) -> ok:Accepted ! error:Rejected\n" ++
+   "  invoke check_flag reject flag ?\n  invoke relay job flag ok error ?\n" ++
+   "private fn check_flag(x:word) -> y:word\n  y = x\nprivate fn relay(")
+
 private def writers := "private proc put in dst:mutbytes x:word ok = err =\n" ++
   "  bytes.write dst 0 u16be x ?\n  return ok\nend\n" ++
   "proc pair in a:mutbytes b:mutbytes x:word y:word ok = err =\n" ++
@@ -40,19 +47,24 @@ private def exercise : Result Unit := do
   site p "outcomes"
   site p "read_pair"
   site p "sum_point"
+  let nested ← Vive.Compiler.fromSource delegated
+  site nested "outcomes"
   let data ← Vive.Compiler.fromSource writers
   site data "pair"
   let paint ← Vive.Compiler.fromSource (include_str "../bench/concurrency/joined-bytes/fill.vive")
   site paint "paint_halves"
   let readers ← Vive.Compiler.fromSource (include_str "../bench/owned-octets/joined-slice.vive")
   site readers "wrong"
-  let source ← Vive.Compiler.fromSource (results.replace "unpack job id" "unpack job id\n  id = id +% 1")
-  if (site source "outcomes").isOk then throw "a changed job payload earned the exact transfer certificate"
+  let source ← Vive.Compiler.fromSource (delegated.replace "unpack job id" "unpack job id\n  id = id +% 1")
+  let .error gap := Interleaving.Entry.certify source "outcomes"
+    | throw "a changed job payload earned the exact transfer certificate"
+  unless gap.procedure == "relay" && gap.pc == some 1 do throw "lost the offending worker call site"
   for schedule in [fun _ => 0, fun _ => 1, id] do
     for (a,b,allowed,want) in [(0,0,true,39),(0,1,true,19),(1,0,true,290),(1,1,true,23),
                                 (0,0,false,(10 : UInt64)-29)] do
-      let (true,slots,_) ← run p "outcomes" #[word a,word b,none] {} allowed schedule | throw "missing result"
-      unless (← readArg slots (.reg 2)) == want do throw "wrong worker outcomes"
+      for program in [p,nested] do
+        let (true,slots,_) ← run program "outcomes" #[word a,word b,none] {} allowed schedule | throw "missing result"
+        unless (← readArg slots (.reg 2)) == want do throw "wrong worker outcomes"
     let (true,slots,_) ← run p "sum_byte" #[word 42,none] {} true schedule | throw "shared read refused"
     unless (← readArg slots (.reg 1)) == 86 do throw "aliased readers lost their input"
     let (false,rejected,_) ← run p "sum_byte" #[word 256,none] {} true schedule | throw "octet preflight succeeded"
@@ -70,12 +82,13 @@ private def exercise : Result Unit := do
       unless (← readArg slots (.reg 4)) == (if stop == 2 then 1 else 0) do throw "invalid resident selection"
     let view := fun start len => some (Value.byteView ⟨0,start,len⟩)
     let m : Memory := {regions := #[⟨#[4,5,6,7,8,9]⟩]}
-    for pivot in [2,5] do
+    for pivot in [0,2,4,5] do
       let args := #[view 1 4,word pivot,word 1,word 2]
       let (ok,slots,after) ← run paint "paint_split" args m true schedule
       let some (.byteView ⟨0,1,4⟩) := slots[0]! | throw "parent descriptor changed"
-      let expected : Array UInt8 := if ok then #[4,1,1,2,2,9] else m.regions[0]!.data
-      unless ok == (pivot == 2) && after.regions[0]!.data == expected do
+      let expected : Array UInt8 := if !ok then m.regions[0]!.data else
+        #[4] ++ Array.replicate pivot.toNat 1 ++ Array.replicate (4-pivot.toNat) 2 ++ #[9]
+      unless ok == (pivot ≤ 4) && after.regions[0]!.data == expected do
         throw "window preflight or restoration changed the original view"
     for width in [1,2] do
       let args := #[view 1 2,view 3 width,word 0x1122,word 0x3344]

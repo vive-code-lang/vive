@@ -106,18 +106,25 @@ callee and source site when available.
   preserves borrowed arguments and places both sets of outputs according
   to the workers' exits. Launch refusal leaves the caller and memory intact.
   The proof assumes well-formed, backed inputs and exclusive writable
-  ranges. It accepts loops and direct workers using the certified
+  ranges. It accepts loops and nested ordinary calls using the certified
   [primitive rules](../Vive/Core/Reference/Interleaving/Primitive.lean).
-  Nested dispatch, ordinary calls inside a worker, protocol grants and
-  disposal are outside this certificate. It does not establish termination,
+  The worker's inventory includes every suspended caller frame. Nested
+  dispatch, recursive and projected worker calls, protocol grants and
+  owner disposal are outside this certificate. It does not establish termination,
   native address identity or C thread safety. Replay the examples in
   `core/` with `lake env lean examples/check-interleaving.lean`.
 - `dispatchEntry` checks the [path from the export to its first fork](../Vive/Core/Reference/Interleaving/Entry.lean).
-  Given well-typed entry values, the actual scheduler either refuses a
-  checked conversion or establishes the worker proof's input conditions
-  itself. This covers construction of the two jobs in `outcomes`,
+  From well-typed entry arguments and valid byte permissions, the actual
+  scheduler either refuses during setup or establishes the worker proof's
+  input conditions itself. This covers construction of the two jobs in `outcomes`,
   local shared references in `sum_point` and the call to `read_pair`
-  in `sum_byte`. Subsequent dispatches need their own input conditions.
+  in `sum_byte`. It also covers [`paint_split`](../bench/concurrency/joined-bytes/fill.vive),
+  which passes two windows of one mutable input to `paint_halves`.
+  The [window proof](../Vive/Core/Reference/Interleaving/Windows.lean)
+  connects Core's separation rule to the actual prepared descriptors,
+  including empty ranges and bounds refusal. The caller path must be
+  straight-line through the first dispatch, with any early refusal
+  returning directly. Later dispatches need their own input conditions.
 - `workerSafety` and `isolation` check the concrete call graph. For a
   permitted entry, `Checked.callPolicy_closed` proves that every callee is
   permitted and that no reached body has a local violation. A refusal names

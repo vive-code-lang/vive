@@ -83,6 +83,7 @@ inductive Rule (entry a : Row) : Op → Edges → Prop where
   | cell (h : a[i]! = .slice j fields) (idx : WordArg a x) :
       Rule entry a (.borrowCell d i x) [(true,a.set! d (.derived j fields)),(false,a)]
   | release (h : a[i]! = .derived j fields) : Rule entry a (.drop i) [(true,a.set! i .empty)]
+  | expire : Rule entry a (.endLoans xs) [(true,vacate a xs)]
   | widen (h : a[i]! = .scalar .octet) :
       Rule entry a (.scalar d (.wordOfOctet i)) [(true,a.set! d (.scalar .word))]
   | move (h : a[i]!.present = true) :
@@ -119,6 +120,7 @@ def classify (entry a : Row) : (op : Op) → Option {e : Edges // Rule entry a o
     | .slice .. => if idx : WordArg a x then some ⟨_,.cell h idx⟩ else none
     | _ => none
   | .drop i => match h : a[i]! with | .derived .. => some ⟨_,.release h⟩ | _ => none
+  | .endLoans _ => some ⟨_,.expire⟩
   | .scalar _ (.wordOfOctet i) => if h : a[i]! = .scalar .octet then some ⟨_,.widen h⟩ else none
   | .move i _ => if h : a[i]!.present then some ⟨_,.move h⟩ else none
   | .clear _ => some ⟨_,.clear⟩
@@ -207,6 +209,7 @@ theorem Rule.sound (rule : Rule entry a op edges) (h : Realizes args a s) (held 
     obtain ⟨_,loc,_⟩ := h.target (i := i) (fields := fields) (by rw [kind]; rfl)
     exact ⟨⟨true,_,m⟩,_,by simp [runOp,loc,Reference.release,bind,Except.bind,pure,Except.pure] <;> rfl,
       List.mem_cons_self,h.put i rfl,.refl⟩
+  | expire => exact ⟨_,_,rfl,List.mem_cons_self,h.vacate _,.refl⟩
   | @widen i d kind =>
     have cell := h.slot i
     rw [kind] at cell

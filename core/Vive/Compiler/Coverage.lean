@@ -112,7 +112,7 @@ private def interleavings (graph : Checked) (root : String) : List (String × Va
      "Vive.Core.Reference.Interleaving.Inventory.protected", "Vive.Core.Reference.Interleaving.Realizes.resident",
      "Vive.Core.Reference.Interleaving.Status.returns",
      "Vive.Core.Reference.Interleaving.resume"]
-    ["Each captured owner or loan has one holder at every worker step, even during a product transfer",
+    ["Each captured owner or loan has one holder across active and saved frames at every worker step",
      "Each reference derived from a slice points to a resident of its still-held input",
      "At any finite schedule prefix, byte backing stays valid and each step leaves sibling-readable bytes unchanged",
      "Each joined outcome restores declared occupancy and borrowed values. Launch refusal retains the caller and memory",
@@ -124,8 +124,10 @@ private def interleavings (graph : Checked) (root : String) : List (String × Va
     | .error e => unsupported graph e.procedure e.pc e.reason
     | .ok _ => proved ["Vive.Core.Reference.Interleaving.Entry.reaches"]
         ["The actual entry either refuses before launch or reaches its first dispatch with all worker preconditions",
+         "Window preflight preserves the backing and separation of writable captures",
          "Every finite schedule from that dispatch preserves the two worker inventories through the join"]
-        ["Declared slot occupancy and scalar, product or shared reference input values"]
+        ["Well-typed values and declared occupancy at the named entry",
+         "Input byte descriptors are backed and exclusive when writable"]
   return [("interleaving",object (("sites",encode sites) :: fields)),("dispatchEntry",setup)]
 
 private def nativeTrust (graph : Checked) : Result Value := do

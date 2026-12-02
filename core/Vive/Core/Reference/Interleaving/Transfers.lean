@@ -119,16 +119,6 @@ theorem Inventory.protected (st : Inventory p q args slots) (incoming : k ∈ to
     cases Option.some.inj here
     exact .inr holds
 
-theorem Held.inventory {c : Worker p q} (held : Held policy c args grants task) :
-    ∃ slots, Inventory p q args slots ∧
-      ((∃ a, task = .active a ∧ a.frame.slots = slots) ∨
-       (∃ ok banks, task = .returned (.returned ok slots) grants banks)) := by
-  cases held with
-  | running state _ => exact ⟨_,state.inventory,.inl ⟨_,rfl,rfl⟩⟩
-  | done arrived =>
-    obtain ⟨row,actual,kept,_⟩ := arrived.finished
-    exact ⟨_,⟨row,actual,kept⟩,.inr ⟨_,_,rfl⟩⟩
-
 /-- Each borrowed formal restores the exact descriptor or Reference target
     to its own position, including two aliases with equal values. -/
 theorem Finished.loan (done : Finished p q args slots ok) (prepared : Realizes args (inputs p q) args)
@@ -250,11 +240,7 @@ private theorem arrived {c : Arm p arm} (a : Arrived p policy c.proc (gather s a
     (call : q.code[pc]? = some (.step (.call arm.name types arm.slots []) yes no)) :
     History p policy q start (if tag then yes else no) (restoreArgs (moveArgs s arm.slots) arm.slots out) := by
   obtain ⟨pc',path,stop⟩ := a.path
-  have found := c.found
-  unfold Machine.findProc at found
-  split at found <;> rename_i eq <;> cases found
-  rw [Checked.findProc?_eq] at eq
-  exact .call before call (prepare_empty _ _) eq path stop
+  exact .call before call (prepare_empty _ _) (procedure c.found) path stop
 
 /-- The shared-memory schedule projects to the actual frame history:
     history deliberately allows new memory at every primitive. This is

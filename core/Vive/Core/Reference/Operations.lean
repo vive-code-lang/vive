@@ -9,7 +9,7 @@ private def ByteView.Within (child parent : ByteView) : Prop :=
   child.region = parent.region ∧ parent.start ≤ child.start ∧
     child.start + child.length ≤ parent.start + parent.length
 
-private theorem ByteView.window_within {parent child : ByteView} {start count : Nat}
+theorem ByteView.window_within {parent child : ByteView} {start count : Nat}
     (selected : parent.window start count = some child) :
     child.Within parent := by
   by_cases outside : start + count > parent.length
@@ -319,6 +319,58 @@ theorem Reference.prepare_byte_view {s actual : Slots} {args : List Nat} {window
     ∃ parent, s[i]! = some (.byteView parent) ∧ child.region = parent.region ∧
       parent.start ≤ child.start ∧ child.start + child.length ≤ parent.start + parent.length :=
   (projected_call done arg).2 child live
+
+def Reference.WindowInputs (slots : Slots) (xs : List Nat) (w : CallWindow) : Prop :=
+  w.position < xs.length ∧ ∃ v i n, readByteView slots xs[w.position]! = .ok v ∧
+    readArg slots w.start = .ok i ∧ readArg slots w.count = .ok n
+
+def Reference.WindowSlice (s : Slots) (w : CallWindow) (parent child : ByteView) : Prop :=
+  ∃ i n, readArg s w.start = .ok i ∧ readArg s w.count = .ok n ∧ parent.window i.toNat n.toNat = some child
+
+/-- Well-typed operands always have a preflight outcome. A successful
+    preflight returns exactly the selected views of the untouched caller. -/
+theorem Reference.prepare_exact (ws : List CallWindow) (ready : ∀ w ∈ ws, WindowInputs s xs w)
+    (unique : (ws.map (·.position)).Nodup) :
+    prepareCall s xs ws = .ok none ∨ ∃ args kept, prepareCall s xs ws = .ok (some (args,kept)) ∧
+      ∀ w ∈ ws, ∃ v child, s[xs[w.position]!]! = some (.byteView v) ∧
+        args[w.position]! = some (.byteView child) ∧ WindowSlice s w v child := by
+  have go (windows : List CallWindow) (input : Slots) (parents : List (Nat × ByteView))
+      (valid : ∀ w ∈ windows, WindowInputs s xs w) (size : input.size = xs.length)
+      (separate : (windows.map (·.position)).Nodup) :
+      prepareWindows s xs windows input parents = .ok none ∨
+        ∃ args kept, prepareWindows s xs windows input parents = .ok (some (args,kept)) ∧
+        (∀ w ∈ windows, ∃ v child, s[xs[w.position]!]! = some (.byteView v) ∧
+          args[w.position]! = some (.byteView child) ∧ WindowSlice s w v child) ∧
+        ∀ j ∉ windows.map (·.position), args[j]! = input[j]! := by
+    induction windows generalizing input parents with
+    | nil => exact .inr ⟨_,_,rfl,by simp,by simp⟩
+    | cons w ws ih =>
+      obtain ⟨inside,v,i,n,view,start,count⟩ := valid w List.mem_cons_self
+      have room : w.position < input.size := size.symm ▸ inside
+      obtain ⟨only,apart⟩ := List.nodup_cons.mp separate
+      simp only [prepareWindows,view,start,count,bind,Except.bind]
+      cases narrowed : v.window i.toNat n.toNat with
+      | none => exact .inl rfl
+      | some child =>
+        let updated := input.set! w.position (some (.byteView child))
+        rcases ih updated ((w.position,v) :: parents) (fun x hit => valid x (.tail _ hit))
+          (by simp [updated,Array.set!_eq_setIfInBounds,size]) apart with refused|⟨args,kept,done,all,other⟩
+        · exact .inl refused
+        refine .inr ⟨args,kept,done,?_,?_⟩
+        · intro x hit
+          rcases List.mem_cons.mp hit with eq|member
+          · subst x
+            refine ⟨v,child,view_slot view,?_,i,n,start,count,narrowed⟩
+            rw [other w.position only]
+            simp [updated,Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,room]
+          · exact all x member
+        · intro j different
+          simp only [List.map_cons,List.mem_cons,not_or] at different
+          rw [other j different.2]
+          simp [updated,Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,Ne.symm different.1]
+  rcases go ws (gatherArgs s xs) [] ready (by simp [gatherArgs]) unique with no|⟨_,_,yes,all,_⟩
+  · exact .inl no
+  · exact .inr ⟨_,_,yes,all⟩
 
 theorem Reference.moveArgs_size (s : Slots) (args : List Nat) : (moveArgs s args).size = s.size :=
   args.foldlRecOn (motive := fun t : Slots => t.size = s.size) _ rfl fun _ size _ _ => by
