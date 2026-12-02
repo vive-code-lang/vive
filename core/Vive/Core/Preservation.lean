@@ -1,0 +1,236 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.CallFrame
+
+namespace Vive.Core.CallFrame
+open Analysis.Reachable
+
+/-- Finite paths through the calls and both ordinary exits of one body. -/
+abbrev Path (code : Array Instr) (s : Plan) (i : Nat) := Reach [(0,true)] (edges code s i)
+
+theorem paths_finite (code : Array Instr) (s : Plan) (i : Nat) :
+    ∃ xs, reachableFromRoots [(0,true)] (edges code s i) = .ok xs := by
+  let points := (List.range code.size).flatMap fun pc =>
+    advance code s i pc true ++ advance code s i pc false
+  apply admits_iff_finite_solution.mpr
+  refine ⟨(0,true)::points,by simp,?_⟩
+  rintro ⟨pc,b⟩ _
+  refine ⟨advance code s i pc b,rfl,?_⟩
+  intro j found
+  have bound : pc < code.size := by
+    by_cases in_ : pc < code.size
+    · exact in_
+    simp [advance,Array.getElem?_eq_none (by omega : code.size ≤ pc)] at found
+  apply List.mem_cons_of_mem
+  apply List.mem_flatMap.mpr
+  refine ⟨pc,List.mem_range.mpr bound,?_⟩
+  cases b <;> simp [found]
+
+/-- Preservation concerns all syntactic paths to this exit, including
+    loop backedges. An unavailable body supplies no preservation claim. -/
+def Preserves (lookup : Bodies) (s : Plan) (k : Claim) : Prop :=
+  ∃ code, lookup k.1 = some code ∧
+    ∀ pc held, Path code s k.2.1 (pc,held) → intact code k.2.2 (pc,held)
+
+theorem checks_iff : checks lookup s k ↔ Preserves lookup s k := by
+  cases h : lookup k.1 with
+  | none => simp [Preserves,checks,h]
+  | some code =>
+    obtain ⟨xs,ran⟩ := paths_finite code s k.2.1
+    have exact_ := (reachableFromRoots_exact ran).2.1
+    simp only [checks,h,Option.any_some,ran,Except.toOption,List.all_eq_true]
+    constructor
+    · intro valid
+      exact ⟨code,h,fun i b seen => valid _ ((exact_ _).mpr seen)⟩
+    · rintro ⟨other,got,valid⟩ ⟨i,b⟩ mem
+      cases Option.some.inj (h.symm.trans got)
+      exact valid _ _ ((exact_ _).mp mem)
+
+theorem body_of {p : Checked} (found : bodies p n = some code) :
+    ∃ q, p.procs.find? (·.decl.name == n) = some q ∧ q.code = code := by
+  have lookup (xs : List CheckedProc) :
+      (xs.foldr (fun q (m : Std.HashMap String CheckedProc) => m.insert q.decl.name q) {})[n]? =
+        xs.find? (·.decl.name == n) := by
+    induction xs with
+    | nil => simp
+    | cons q qs ih =>
+      simp only [List.foldr_cons,Std.HashMap.getElem?_insert,List.find?_cons]
+      cases (q.decl.name == n) <;> simp [ih]
+  simp only [bodies,Thunk.get,Checked.proceduresByName,lookup] at found
+  cases q : p.procs.find? (·.decl.name == n) with
+  | none => simp [q] at found
+  | some proc =>
+    simp only [q,bind,Option.bind,body?] at found
+    split at found
+    · contradiction
+    · exact ⟨proc,rfl,Option.some.inj found⟩
+
+theorem forwards_iff : (name,j) ∈ forwards code f ↔ ∃ ts args ws y n i,
+    (.step (.call name ts args ws) y n : Instr) ∈ code.toList ∧ (i,j) ∈ args.zipIdx ∧ f i := by
+  unfold forwards
+  rw [List.mem_flatMap]
+  constructor
+  · rintro ⟨ins,site,use⟩
+    split at use
+    · obtain ⟨⟨i,r⟩,pair,eq⟩ := List.mem_filterMap.mp use
+      dsimp at eq
+      split at eq
+      · cases Option.some.inj eq
+        exact ⟨_,_,_,_,_,_,site,pair,by assumption⟩
+      · contradiction
+    · contradiction
+  · rintro ⟨ts,args,ws,y,n,i,site,pair,yes⟩
+    exact ⟨_,site,List.mem_filterMap.mpr ⟨(i,j),pair,by simp [yes]⟩⟩
+
+/-- Every fresh demand is a named argument at an actual call site. This
+    bounds discovery even for a forged graph or a recursive SCC. -/
+theorem discovered (p : Checked) (roots : List Formal) :
+    ∃ found, discovery (bodies p) roots = .ok found := by
+  let vertices := p.procs.flatMap fun q => forwards q.code (fun _ => true)
+  apply admits_iff_finite_solution.mpr
+  refine ⟨roots ++ vertices,fun _ h => List.mem_append_left _ h,?_⟩
+  intro key _
+  refine ⟨_,rfl,?_⟩
+  rintro ⟨name,j⟩ h
+  unfold children at h
+  cases code : bodies p key.1 with
+  | none => simp [code] at h
+  | some c =>
+    simp only [code,Option.elim_some] at h
+    obtain ⟨q,place,rfl⟩ := body_of code
+    obtain ⟨_,_,_,_,_,_,site,pair,_⟩ := forwards_iff.mp h
+    apply List.mem_append_right
+    exact List.mem_flatMap.mpr ⟨q,List.mem_of_find?_eq_some place,
+      forwards_iff.mpr ⟨_,_,_,_,_,_,site,pair,rfl⟩⟩
+
+
+/-- Only forwarded inputs on a route out of this procedure can affect
+    the rule. A stronger set of callee facts can only retain more values. -/
+private def Extends (scope : List Formal) (s t : Plan) : Prop :=
+  ∀ k, formal k ∈ scope → k ∈ s → k ∈ t
+
+private theorem more_kept {code : Array Instr} {pc : Nat} (has : Extends (forwards code (· == i)) s t)
+    (site : code[pc]? = some (.step op y n)) (retained : keeps s i side op = true) :
+    keeps t i side op = true := by
+  cases op <;> try exact retained
+  case call label ts args ws =>
+    apply List.all_eq_true.mpr
+    rintro ⟨k,j⟩ operand
+    have held := List.all_eq_true.mp retained (k,j) operand
+    change (k != i || (t.contains (label,j,side) && !ws.any (·.position == j))) = true
+    by_cases same : k = i
+    · subst k
+      have use : formal (label,j,side) ∈ forwards code (· == i) := by
+        apply forwards_iff.mpr
+        have codeMem : (.step (.call label ts args ws) y n : Instr) ∈ code.toList :=
+          List.mem_of_getElem? (by simpa only [Array.getElem?_toList] using site)
+        exact ⟨_,_,_,_,_,i,codeMem,operand,by simp⟩
+      have ⟨present,plain⟩ : (label,j,side) ∈ s ∧ ws.any (·.position == j) = false := by simpa using held
+      simpa using And.intro (has _ use present) plain
+    · simp [same]
+
+private theorem parallel_path (more : Extends (forwards code (· == i)) s t)
+    (visit : Path code t i a) :
+    ∃ held, Path code s i (a.1,held) ∧ (held = true → a.2 = true) := by
+  induction visit with
+  | root member =>
+    cases List.mem_singleton.mp member
+    exact ⟨true,.root List.mem_cons_self,id⟩
+  | @step here _ target prev search mem ih =>
+    obtain ⟨before,prior,cmp⟩ := ih
+    cases Except.ok.inj search
+    cases hit : code[here.1]? with
+    | none => simp [advance,hit] at mem
+    | some instr =>
+      cases instr with
+      | jump dst =>
+        simp only [advance,hit,List.mem_singleton] at mem
+        subst target
+        exact ⟨before,.step prior rfl (by simp [advance,hit]),cmp⟩
+      | fault | ret _ => simp [advance,hit] at mem
+      | step op y n =>
+        have follow (ok) :
+            let dst := if ok then y else n
+            ∃ h, Path code s i (dst,h) ∧ (h = true → (here.2 && keeps t i ok op) = true) := by
+          refine ⟨before && keeps s i ok op,.step prior rfl ?_,?_⟩
+          · cases ok <;> simp [advance,hit]
+          · simp only [Bool.and_eq_true]
+            exact fun h => ⟨cmp h.1,more_kept more hit h.2⟩
+        simp only [advance,hit,List.mem_cons,List.not_mem_nil,or_false] at mem
+        rcases mem with rfl | rfl
+        · exact follow true
+        · exact follow false
+
+private theorem extends_check (h : checks lookup s k = true) (incl : Extends (children lookup (formal k)) s t) :
+    checks lookup t k = true := by
+  obtain ⟨code,hit,ok⟩ := checks_iff.mp h
+  refine checks_iff.mpr ⟨code,hit,?_⟩
+  intro pc held path
+  simp only [children,formal,hit,Option.elim_some] at incl
+  obtain ⟨b,seen,stay⟩ := parallel_path incl path
+  have good := ok _ _ seen
+  unfold intact at *
+  split at good
+  · rename_i _ exit eq
+    simp only [eq,Bool.or_eq_true]
+    exact (Bool.or_eq_true_iff.mp good).imp_right stay
+  · simp_all
+  · contradiction
+
+
+private theorem solve_greatest (good : closed lookup a)
+    (domain : ∀ i ∈ scope, children lookup i ⊆ scope) (initial : Extends scope a plan) :
+    Extends scope a (solve lookup back plan todo queued) := by
+  have remove {q : Plan} {k : Claim} (contains : Extends scope a q) (bad : checks lookup q k = false) :
+      Extends scope a (q.erase k) := by
+    intro c site has
+    have ne : c ≠ k := by
+      intro eq
+      subst c
+      have ok := List.all_eq_true.mp good _ (Std.HashSet.mem_toList.mpr has)
+      have current := extends_check ok (fun k' use mem => contains k' (domain _ site use) mem)
+      rw [bad] at current
+      contradiction
+    simpa [ne,Ne.symm ne] using contains c site has
+  fun_induction solve lookup back plan todo queued
+  · rename_i found
+    rw [solve,found]
+    exact initial
+  · rename_i found ih
+    rw [solve,found]
+    exact ih (remove initial (by simpa using List.find?_some found))
+  · rename_i bad rest ih
+    rw [solve,dif_pos bad]
+    exact ih (remove initial bad.2)
+  · rename_i h ih
+    rw [solve,dif_neg h]
+    exact ih initial
+
+/-- A promise survives the worklist exactly when *some* closed set of
+    preservation facts establishes it. This includes mutually recursive
+    forwarding; there is no iteration or call-depth bound. -/
+theorem inferFrom_iff (asked : formal k ∈ needs) :
+    k ∈ inferFrom (bodies p) needs ↔ ∃ plan, validates p plan ∧ k ∈ plan := by
+  constructor
+  · exact fun h => ⟨_,inferredFrom_valid _ _,h⟩
+  · rintro ⟨plan,valid,contains⟩
+    obtain ⟨work,discovery_⟩ := discovered p needs
+    obtain ⟨_,exact_,more⟩ := reachableFromRoots_exact discovery_
+    have nonempty : needs.isEmpty = false := by cases needs <;> simp_all
+    have initial : Extends work plan (Std.HashSet.ofList (work.flatMap exits)) := by
+      rintro ⟨name,i,side⟩ needed _
+      simp only [Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList,List.contains_iff_mem,List.mem_flatMap]
+      exact ⟨(name,i),needed,by cases side <;> simp [exits]⟩
+    have closed_ : ∀ f ∈ work, children (bodies p) f ⊆ work := by
+      intro f h
+      obtain ⟨_,ok,subs⟩ := more _ h
+      cases Except.ok.inj ok
+      exact subs
+    simp only [inferFrom,nonempty,Bool.false_eq_true,↓reduceIte,discovery_,Except.toOption,Option.getD_some]
+    exact solve_greatest valid closed_ initial _ ((exact_ _).mpr (.root asked)) contains
+
+theorem infer_iff (site : q ∈ p.procs) (needed : formal k ∈ demands q.code) :
+    k ∈ infer p ↔ ∃ plan, validates p plan ∧ k ∈ plan :=
+  inferFrom_iff (List.mem_flatMap.mpr ⟨q,site,needed⟩)
+
+end Vive.Core.CallFrame
+

@@ -4,6 +4,21 @@ import Vive.Core.Typing
 
 open Vive.Core
 
+/-- A recursive component preserves its argument on refusal. A write
+    before success invalidates the promise for both callers on that exit. -/
+private def retained : Bool := Id.run do
+  let call := fun name => (.step (.call name [] [0] []) 1 2 : Instr)
+  let lookup : CallFrame.Bodies
+    | "left" => some #[call "right", .ret true, .ret false]
+    | "right" => some #[.step (.cmp .eq (.reg 0) (.lit 0)) 1 3, .step (.set 0 (.lit 1)) 4 4,
+                         .ret false, .step (.call "left" [] [0] []) 4 2, .ret true]
+    | _ => none
+  let plan := CallFrame.inferFrom lookup [("left",0)]
+  return ["left","right"].all fun name =>
+    plan.contains (name,0,false) && !plan.contains (name,0,true)
+
+#guard retained
+
 private def loop := "proc loop in n:word ok = err =
   locals scratch:word
   set scratch 7

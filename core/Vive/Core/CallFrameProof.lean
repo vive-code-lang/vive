@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.CallFrame
+import Vive.Core.Preservation
 import Vive.Core.ScalarForwarding
 
 namespace Vive.Core.CallFrame
@@ -38,53 +38,32 @@ private theorem edge (atPC : code[pc]? = some (.step op yes no)) :
     ((if ok then yes else no),held && keeps plan i ok op) ∈ advance code plan i pc held := by
   cases ok <;> simp [advance,atPC]
 
-private theorem byName_lookup (procs : List CheckedProc) (name : String) :
-    (procs.foldr (fun q (m : Std.HashMap String CheckedProc) => m.insert q.decl.name q) {})[name]? =
-      procs.find? (·.decl.name == name) := by
-  induction procs with
-  | nil => simp
-  | cons q qs ih =>
-    simp only [List.foldr_cons,Std.HashMap.getElem?_insert,List.find?_cons]
-    cases (q.decl.name == name) <;> simp [ih]
+private theorem visited (path : Analysis.Visit (Step plan proc policy) start pc slots) (i : Nat) :
+    ∃ held, Path proc.code plan i (pc,held) ∧ (held = true → slots[i]? = start[i]?) := by
+  induction path with
+  | entry => exact ⟨true,.root List.mem_cons_self,fun _ => rfl⟩
+  | next prev step ih =>
+    obtain ⟨held,seen,valid⟩ := ih
+    cases step with
+    | jump atPC => exact ⟨held,.step seen rfl (by simp [advance,atPC]),valid⟩
+    | op atPC raw =>
+      exact ⟨_,.step seen rfl (edge atPC),fun kept => (primitive_frame raw (Bool.and_eq_true_iff.mp kept).2).trans
+        (valid (Bool.and_eq_true_iff.mp kept).1)⟩
+    | call atPC exit same =>
+      exact ⟨_,.step seen rfl (edge atPC),fun kept => (same _ (Bool.and_eq_true_iff.mp kept).2).trans
+        (valid (Bool.and_eq_true_iff.mp kept).1)⟩
 
 private theorem on_exit {proc : CheckedProc} (checksKey : checks (bodies p) plan (name,i,ok) = true)
     (found : p.procs.find? (·.decl.name == name) = some proc)
     (path : Analysis.Visit (Step plan proc policy) start pc slots)
     (exits : proc.code[pc]? = some (.ret ok)) :
     slots[i]? = start[i]? := by
-  have available : bodies p name = some proc.code := by
-    have fetched : bodies p name = body? p.methods proc.decl proc.code := by
-      simp [bodies,Thunk.get,Checked.proceduresByName,byName_lookup,found]
-    rw [fetched]
-    unfold body?
-    split
-    · rename_i blocked
-      simp [checks,fetched,body?,blocked] at checksKey
-    · rfl
-  simp only [checks,available,Option.any_some] at checksKey
-  cases got : Analysis.forward proc.code.size true Bool.and (advance proc.code plan i) with
-  | none => simp [got] at checksKey
-  | some states =>
-    rw [got] at checksKey
-    have atExit := List.all_eq_true.mp checksKey (.ret ok,pc)
-      (List.mem_zipIdx_iff_getElem?.mpr (by simpa using exits))
-    obtain ⟨held,seen,justified⟩ := Analysis.facts_on_visit
-      (meaning := fun keep (now : Slots) => keep = true → now[i]? = start[i]?)
-      got (fun _ => rfl) (fun merged valid keep => valid (by simpa [keep] using beq_iff_eq.mp merged))
-      (fun valid step => by
-        cases step with
-        | jump atPC => exact ⟨_,by simp [advance,atPC],valid⟩
-        | op atPC raw =>
-          exact ⟨_,edge atPC,fun kept => (primitive_frame raw (Bool.and_eq_true_iff.mp kept).2).trans
-            (valid (Bool.and_eq_true_iff.mp kept).1)⟩
-        | call atPC exit same =>
-          exact ⟨_,edge atPC,fun kept => (same i (Bool.and_eq_true_iff.mp kept).2).trans
-            (valid (Bool.and_eq_true_iff.mp kept).1)⟩) path
-    change (states[pc]?).join = some held at seen
-    apply justified
-    change (ok != ok || (states[pc]?).join != some false) = true at atExit
-    rw [seen] at atExit
-    simpa using atExit
+  obtain ⟨code,available,retains⟩ := checks_iff.mp checksKey
+  obtain ⟨q,hit,rfl⟩ := body_of available
+  cases Option.some.inj (hit.symm.trans found)
+  obtain ⟨_,atPC,kept⟩ := visited path i
+  apply kept
+  simpa [intact,exits] using retains _ _ atPC
 
 /-- Induct on both the caller prefix and the actual callee history. Recursive
     invocations need no termination assumption or trusted effect summary. -/
