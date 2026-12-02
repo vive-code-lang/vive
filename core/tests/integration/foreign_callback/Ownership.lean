@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.KeyLower
 import Vive.Core.Reference.Provider
+import Vive.Examples.DurableKV.Journal
+import Vive.Compiler.Correspondence.Equality
 import Vive.Core.Reference.Provider.Shared
 import Vive.Core.Reference.Provider.CallbackAssets
 import Vive.Editor.Project
@@ -45,6 +47,18 @@ private def guarded (p : Checked) : IO Unit := do
   let commit ← bySource p "commit"
   let run ← bySource p "journal.execute"
   let ack ← bySource p "acknowledge"
+  let profile := fun graph => Vive.Examples.DurableKV.journal? graph commit.decl.name "vv_os_write" "vv_os_sync"
+  unless (profile p).isSome && Vive.Examples.DurableKV.guardsAck run commit.decl.name ack.decl.name 1 do
+    throw <| IO.userError "missing proof of short-write coverage on the journal descriptor"
+  -- Syncing the stream kind instead of the file descriptor preserves
+  -- the status edges but invalidates the same-descriptor proof.
+  let wrong := issue.code.map fun ins =>
+    match ins with
+    | .step (.scalar i (.project j _)) y n => .step (.scalar i (.project j {indirect := true,fieldsRev := [1]})) y n
+    | _ => ins
+  let changedIssue := {issue with graph := SSA.build issue.decl wrong (SSA.signatures (p.procs.map (·.decl)))}
+  let mixed := {p with procs := p.procs.map (fun q => if q.decl.name == issue.decl.name then changedIssue else q)}
+  if (profile mixed).isSome then throw <| IO.userError "certified sync on the wrong descriptor"
   let cut := [commit.decl.name,issue.decl.name,leaf.decl.name]
   unless Requires.check p sync cut && run.code.any (called ack.decl.name) &&
       (Requires.avoids? cut run (called ack.decl.name)).isSome do
@@ -54,9 +68,9 @@ private def guarded (p : Checked) : IO Unit := do
     | .step op yes _ => if called commit.decl.name i then .step op yes yes else i
     | _ => i
   let mutant := {run with graph := SSA.build run.decl changed (SSA.signatures (p.procs.map (·.decl)))}
-  if (Requires.avoids? cut mutant (called ack.decl.name)).isSome then
+  if (Requires.avoids? cut mutant (called ack.decl.name)).isSome || Vive.Examples.DurableKV.guardsAck mutant commit.decl.name ack.decl.name 1 then
     throw <| IO.userError "certified acknowledgement after commit refusal"
-  IO.println "KV acknowledgement requires successful sync. Redirecting commit refusal invalidated the proof."
+  IO.println "KV acknowledgement requires complete writes and sync on the same descriptor. Both altered graphs failed certification."
 
 private def checkProviders (p : Checked) : IO Unit := do
   let providers := p.procs.filter (·.decl.nativeLeaf.isSome)
@@ -64,13 +78,21 @@ private def checkProviders (p : Checked) : IO Unit := do
     discard <| IO.ofExcept <| Provider.certify (Compiler.Inspect.declarations p) p q
   unless Shared.covered p do throw <| IO.userError "an unaccounted provider can move an owned value"
   let root ← bySource p "service.main"
-  if let .error e := Interleaving.Hosted.certify (Compiler.Inspect.declarations p) p root.decl.name then
-    throw <| IO.userError s!"scheduler: {repr e}"
+  let cert ← match Interleaving.Hosted.certify (Compiler.Inspect.declarations p) p root.decl.name with
+    | .error e => throw <| IO.userError s!"scheduler: {repr e}"
+    | .ok c => pure c
+  let journal ← bySource p "journal.execute"
+  unless cert.frame.names.contains journal.decl.name && Interleaving.Hosted.views p cert.frame.names do
+    throw <| IO.userError "missing proof of packet identity"
   IO.println s!"KV service.main qualifies for hosted scheduling with {providers.length} accounted providers."
   for name in ["commit","os_sync_written","os_read_at","journal.execute","exchange","worker"] do
     let q ← bySource p name
     checkFrame p q
     IO.println s!"Frame covered for {name}."
+
+private inductive Failure where
+  | never | sync | write | noProgress
+  deriving BEq
 
 private structure ServiceHost where
   request : List UInt8 := [0x56,0x4b,1,2,1,0,1,0,97,98]
@@ -79,7 +101,7 @@ private structure ServiceHost where
   waited : Bool := false
   peers : Nat := 0
   cancels : Nat := 0
-  refuseSync : Bool := false
+  failure : Failure := .never
   events : List (String × UInt64) := []
 
 /-- Deliver a one-byte key and value. Short writes force multiple
@@ -113,12 +135,15 @@ private def os : Interleaving.Hosted.Driver ServiceHost := fun d args mem host =
   | some "vv_os_write" =>
     let fd ← readArg args (.reg 0)
     let v ← readByteView args 2
-    let bytes := (mem.regions[v.region]!.data.extract v.start (v.start + min 12 v.length)).toList
+    let mut bytes := (mem.regions[v.region]!.data.extract v.start (v.start + min 12 v.length)).toList
+    if fd == 11 && !host.journal.isEmpty && (host.failure == .noProgress || host.failure == .write) then
+      bytes := []
+      ok := host.failure == .noProgress
     if fd == 11 then host := {host with journal := host.journal ++ bytes}
     else if fd == 17 then host := {host with response := host.response ++ bytes}
     else throw "unexpected destination"
     staged := staged.set! 3 (some (.word bytes.length.toUInt64))
-  | some "vv_os_sync" => ok := !host.refuseSync
+  | some "vv_os_sync" => ok := host.failure != .sync
   | _ => throw s!"unexpected provider {d.sourceName}"
   let out : Effect := ⟨ok,commit d args staged ok,mem⟩
   if let some obs := d.providerEffect.bind fun c => observe d [] c args out then
@@ -167,17 +192,22 @@ private def exchange (p : Checked) : IO Unit := do
       throw <| IO.userError s!"worker launch returned {state.peers} peers and {state.cancels} cancellations"
   -- The two mutable views share a region. Sentinels outside both must survive.
   let args := handles ++ #[some (.byteView ⟨0,2,22⟩),some (.byteView ⟨0,26,12⟩),none]
-  for refused in [false,true] do
-    let start := ({host.1 with refuseSync := refused},host.2)
+  let mut packet := []
+  for (failure,label) in [(Failure.never,"success"),(.sync,"sync refusal"),(.write,"write refusal"),(.noProgress,"zero write")] do
+    let refused := failure != .never
+    let incomplete := failure == .write || failure == .noProgress
+    let start := ({host.1 with failure},host.2)
     let (true,slots,mem,state,bank) ← launch p "exchange" args mem start | throw <| IO.userError "exchange failed"
     let expected : List UInt8 := if refused then [3,0,0,0,0,0,0,0,0,0,0,0] else [0,0,0,0,1,0,0,0,0,0,0,0]
     let actions := state.events.reverse.filter (fun p => ["write","sync","lock.acquire","lock.release"].contains p.1)
+    if !refused then packet := state.journal
+    let synced := if incomplete then [] else [("sync",(11 : UInt64))]
     unless state.response == expected && state.waited && (state.cancels != 0) == refused &&
-        state.journal.length == 22 && state.request.isEmpty &&
-        actions == [("lock.acquire",19),("write",11),("write",11),("sync",11),("lock.release",19),("write",17)] do
+        packet.length == 22 && state.journal == packet.take (if incomplete then 12 else 22) && state.request.isEmpty &&
+        actions == [("lock.acquire",19),("write",11),("write",11)] ++ synced ++ [("lock.release",19),("write",17)] do
       throw <| IO.userError s!"unexpected exchange {state.response} {repr actions}"
     let bytes := mem.regions[0]!.data
-    unless bytes == #[77,77] ++ state.journal.toArray ++ #[77,77] ++ state.response.toArray ++ #[77,77] do
+    unless bytes == #[77,77] ++ packet.toArray ++ #[77,77] ++ state.response.toArray ++ #[77,77] do
       throw <| IO.userError "write outside the request and response views"
     let (true,_,mem,released) ← launch p "shared_release" #[slots[1]!] mem (state,bank)
       | throw <| IO.userError "share release failed"
@@ -186,7 +216,7 @@ private def exchange (p : Checked) : IO Unit := do
     let some (.record [.record [.word 11,.word 0],_,.word failed]) := returned[1]!
       | throw <| IO.userError "lost store"
     unless (failed != 0) == refused && (bank 19 matches .closed) do throw <| IO.userError "bad close"
-    IO.println s!"KV exchange through Reference. Sync refused = {refused}, reply = {state.response}."
+    IO.println s!"KV exchange through Reference. {label}, journal bytes = {state.journal.length}, reply = {state.response}."
 
 private def runCallbacks (p : Checked) (policy : RunPolicy := {}) : Driver Nat := fun driver inputs m turns => do
   let some (name,_) := driver.callback | throw "missing callback"

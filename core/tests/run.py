@@ -49,7 +49,7 @@ SUITES = {
         'source_forms/check.py', 'source_forms/frame_places.py', 'source_forms/logical_calls.py',
         'source_forms/hex.py', 'source_forms/propagate.py', 'source_forms/word_or.py',
     ]),
-    'core-host-integration': (['nativeC', '+unit.HostTransport', 'Vive.Core.Reference.Provider.CallbackAssets', 'Vive.Core.Reference.Provider.Shared', 'Vive.Editor.Project'], [
+    'core-host-integration': (['nativeC', '+unit.HostTransport', 'Vive.Core.Reference.Provider.CallbackAssets', 'Vive.Core.Reference.Provider.Shared', 'Vive.Examples.DurableKV.Journal', 'Vive.Editor.Project'], [
         'foreign_callback/Ownership.lean', 'host_views.py', 'host_storage/check.py',
         'host_text/check.py', 'scan_views.py', 'initialization/check.py',
     ]),

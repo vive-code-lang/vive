@@ -59,7 +59,8 @@ The test links the same client against direct C exports and a static package.
 Run `lake env lean --run tests/integration/foreign_callback/Ownership.lean`
 from `core/` after building the library. This reads the actual checked
 callback examples and the linked KV service. Its scripted provider supplies
-OS responses and the choice to wait or proceed at a lock. The Reference machine runs the Vive instructions.
+OS responses and the choice to wait or proceed at a lock. The Reference
+machine runs the Vive instructions.
 
 [Provider.Step](../../../Vive/Core/Reference/Provider/Call.lean) extends
 Reference at a prepared native call. With no provider it agrees with the
@@ -86,12 +87,40 @@ A declared [effect](../../../Vive/Core/Reference/Provider/Observation.lean)
 names the handle and mode from the prepared arguments, or the fresh handle
 from a successful creation.
 
+## Journal writes before acknowledgement
+
 The [control-flow proof](../../../Vive/Core/Reference/Provider/Requires.lean)
-checks a different property. Starting at `journal.execute`, the call to
-`acknowledge` requires an earlier successful `vv_os_sync`. This holds even
-if the invocation later faults or never returns. The test redirects commit
-refusal to acknowledgement and checks that this graph no longer qualifies.
-It also replays a real server exchange with short writes and both sync outcomes.
+checks that reaching the call to `acknowledge` in `journal.execute` requires
+a successful `vv_os_sync`. This applies even if execution later faults or
+never returns. The [scheduler projection](../../../Vive/Core/Reference/Provider/Requires/Scope.lean)
+starts when the invocation enters a selected worker and records its provider
+replies through nested calls. Waiting, earlier invocations and activity in
+sibling workers contribute no replies. The selected worker must stay active
+without forking or returning from that invocation during the observed interval.
+
+[Journal.scheduled](../../../Vive/Examples/DurableKV/Journal.lean)
+also proves which descriptor was synced and how much the provider reported
+writing. The reader `Vive.Examples.DurableKV.journal?` resolves the linked targets and
+matches four checked bodies against the proved control flows. It requires
+the write and sync leaves to have the specified external symbols.
+`Vive.Examples.DurableKV.guardsAck` checks every incoming edge and the operands at each
+acknowledgement. These are optional proof readers. A change to a matched
+body can require a new proof even when the new program is correct.
+
+For a packet whose length fits in a word, the host must report a count no
+larger than the offered view on every successful write. The
+[loop proof](../../../Vive/Examples/DurableKV/Loop.lean)
+then shows that each write in a successful commit took the remaining
+suffix, succeeded and reported a positive count. The counts sum to the
+original view length. Sync follows those writes and succeeds on the file
+descriptor projected from the store passed to acknowledgement. An empty
+view needs no writes. This result covers the requested ranges and reported
+counts. It says nothing about the bytes actually stored on disk.
+
+The test redirects commit refusal to acknowledgement and separately makes
+sync read the wrong field. Both changes invalidate the corresponding proofs.
+It also replays short writes, sync refusal, a write refusal after a prefix
+and a successful write reporting zero bytes.
 
 ## Shared buffers across workers
 

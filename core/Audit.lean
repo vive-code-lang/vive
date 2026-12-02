@@ -7,6 +7,7 @@ import Vive.Core.Native
 import Vive.Core.Run
 import Vive.Core.Loans
 import Vive.Core.Proofs
+import Vive.Examples.DurableKV.Journal
 import Vive.Compiler.Correspondence
 import Vive.Compiler.Correspondence.Safety
 import Vive.Surface.Elaboration.Inference
@@ -39,7 +40,7 @@ run_cmd
     ``Vive.Compiler.Correspondence.Selection.validate, ``Vive.Surface.Elaboration.Unification.chase,
     ``Vive.Surface.Elaboration.solveConstraints, ``Vive.Core.Reference.FrameOccupancy.Composition.certifySupplied,
     ``Vive.Core.Reference.Provider.certify, ``Vive.Core.Reference.Provider.Driver.run,
-    ``Vive.Core.Reference.Provider.Requires.avoids?, ``Vive.Core.Reference.Provider.Shared.port?,
+    ``Vive.Examples.DurableKV.journal?, ``Vive.Core.Reference.Provider.Requires.avoids?, ``Vive.Core.Reference.Provider.Shared.port?,
     ``Vive.Core.Reference.Provider.Shared.deliver, ``Vive.Core.Native.Transfers.inspect,
     ``Vive.Core.Native.Bounds.inspect, ``Vive.Core.Reference.Interleaving.Hosted.access]
   let (_, state) := (((readers ++ proofs).forM CollectAxioms.collect).run env).run {}
