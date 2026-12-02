@@ -47,8 +47,8 @@ private fn publish<J,A,E>(edit queue:TaskQueue<J,A,E>, index:word, take result:T
 
 private fn task_lane<J,A,E>(edit share:Shared<TaskQueue<J,A,E>>, edit token:Cancellation)
   let job:J, index:word, value:A, error:E, result:TaskResult<A,E>
-  again:
   shared_lock share held queue either
+  again:
   if try cancel_check(token)
     if try claim<J,A,E>(queue,job,index)
       shared_unlock held queue share either
@@ -58,8 +58,8 @@ private fn task_lane<J,A,E>(edit share:Shared<TaskQueue<J,A,E>>, edit token:Canc
         cancel_request token either
         result = Failed(move error)
       shared_lock share held queue either
+      # Publish and claim the next job under the same guard.
       publish<J,A,E> queue index result either
-      shared_unlock held queue share either
       drop index
       goto again
   shared_unlock held queue share either
@@ -84,6 +84,8 @@ fn task_group<J,A,E>(edit token:Cancellation, edit jobs:buffer<J>, workers:word)
   total = jobs.len
   slots.init results total ?
   if total == 0 return
+  cancel_requested token stopped either
+  if stopped return
   let queue:TaskQueue<J,A,E>
   pack queue jobs results
   if try shared_new(queue,root,share)
