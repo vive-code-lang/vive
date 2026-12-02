@@ -53,12 +53,36 @@ private def test : Result Unit := do
       | i => i
     Selection.physical q.decl code q.cleanup q.occupancy
   if (validate swapped).isOk then throw "accepted a swapped pair of equally typed key fields"
+  -- Even if a generator defect supplied the same bad worker twice,
+  -- the field traversal comes from the original nominal declaration.
+  let corrupt := {cert.keys with library := swapped}
+  if (Traversal.check p.records swapped corrupt corrupt.requests).isOk then
+    throw "accepted a generator which reverses record fields"
   let some name := Selection.symbolOf names ⟨"emit",[]⟩ | throw "missing opaque worker"
   let changed := change name fun q =>
     match q.decl.nativeLeaf with
     | some (.linked leaf) => {q with decl := {q.decl with nativeLeaf := some (.linked {leaf with withoutRefusal := true})}}
     | _ => q
   if (validate changed).isOk then throw "accepted a provider with a different refusal contract"
+
+private def compareKeys : Result Unit := do
+  let p ← Compiler.fromSource "record Item payload:word order first:word order second:word
+proc compare in a:ref<Item> b:ref<Item> order?:word ok = order err =
+  ref.cmp order a b
+  return ok
+end"
+  let (g,named) ← p.prepareRoots "compare"
+  let cert ← Selection.validate (Selection.standalone p) p g named "compare"
+  let target := cert.keys.name .compareRef (.named "Item" [])
+  let procs := g.procs.map fun q =>
+    if q.decl.name != target then q else
+    let code := q.code.map fun
+      | .step (.cmp .eq lhs rhs) y z => .step (.cmp .eq lhs rhs) z y
+      | other => other
+    Selection.physical q.decl code q.cleanup q.occupancy
+  let changed := {g with procs}
+  if (Traversal.check p.records changed cert.keys cert.keys.requests).isOk then
+    throw "compared another field after an unequal ordered field"
 
 private def callback : IO Unit := do
   let p ← IO.ofExcept (Compiler.fromFiles (← Source.load "tests/integration/foreign_callback/lines.vive"))
@@ -70,5 +94,6 @@ private def callback : IO Unit := do
 
 def main : IO Unit := do
   callback
+  IO.ofExcept compareKeys
   IO.ofExcept test
   IO.println "Specialized move, opaque declaration, literal and ordered key traversal passed"

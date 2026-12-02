@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Origins
-import Vive.Compiler.Correspondence.Alignment
+import Vive.Compiler.Correspondence.Traversal
 
 namespace Vive.Compiler.Correspondence.Selection
 open Core Reference Reference.Machine
@@ -31,6 +31,7 @@ theorem Records.same (h : Records source placed) (n : String) :
 structure Validation (src : Inputs) (linked graph : Checked) (named : Names) (root : String) where
   keys : Recipe
   generated : recipes src.records keys.entry keys.requests = .ok keys.library
+  traversals : ∀ key ∈ keys.requests, Traversal.CheckedKey src.records graph keys key
   meaning : Checked
   records : Records src.records linked.records ∧ Records src.records graph.records
   instance_ : instanceOf named root = some ⟨root,[]⟩
@@ -51,6 +52,7 @@ def validate (src : Inputs) (linked graph : Checked) (named : Names) (root : Str
       | .error e => throw e
       | .ok library =>
         let keys := Recipe.mk root requests library
+        let valid ← Traversal.check src.records graph keys requests
         let context := Context.mk src linked named graph.byteData keys
         let workers ← graph.procs.mapM fun q => context.worker q.decl.name
         let meaning : Checked := {records := src.records,procs := workers.map Subtype.val,byteData := graph.byteData}
@@ -58,7 +60,7 @@ def validate (src : Inputs) (linked graph : Checked) (named : Names) (root : Str
           intro a h
           obtain ⟨b,_,rfl⟩ := List.mem_map.mp h
           exact b.property
-        return ⟨keys,generated,meaning,records,eq_of_beq entry.1,entry.2,origins,
+        return ⟨keys,generated,valid.down,meaning,records,eq_of_beq entry.1,entry.2,origins,
           ← Alignment.certify meaning graph root, ← Alignment.certify graph meaning root⟩
     else throw "linked record layouts differ from the admitted declarations"
   else throw "selection requires the original concrete entry with a body"
@@ -258,6 +260,35 @@ theorem opaqueBinding (cert : Validation (packages units) linked graph named roo
   have effect := pair.header.2.2.1.2.1.1
   rw [o.frame,←body] at leaf mode effect
   exact ⟨u,owner,m,member,b,name,empty,hit,leaf.symm,mode.symm,effect.symm⟩
+
+/-- Starting at an admitted key operation, follow the concrete prelude to
+    the real worker. Its independent recipe fixes projection and call order. -/
+theorem traversal (o : Original cert.context i raw a)
+    (site : Alignment.Site cert.meaning graph cert.forward.names a b pc j)
+    (hit : raw.code[pc]? = some ins) (request : plan i raw pc ins = .worker kind ty pre args y z)
+    (recipe : Traversal.describe src.records kind ty = some script) :
+    let symbol := cert.keys.name kind ty
+    ∃ last l r q, Prelude b j pre last ∧ b.code[last]? = some (.step (.call symbol [] args []) l r) ∧
+      graph.findProc? symbol = some q ∧ Traversal.Matches graph cert.keys q script 0 := by
+  obtain ⟨used,last,l,r,_,path,call_,inside,_⟩ := cert.key o site hit request
+  obtain ⟨_,q,_,found,_⟩ := cert.forward.lookup _ inside
+  exact ⟨last,l,r,q,path,call_,found,cert.traversals _ used q script found recipe⟩
+
+/-- The same interpretation applies recursively to an observed field
+    operation, with the accumulated memory and exact argument order. -/
+theorem observedKey (used : (kind,ty) ∈ cert.keys.requests)
+    (recipe : Traversal.describe src.records kind ty = some script)
+    (ran : Traversal.Observed graph policy (.call (cert.keys.name kind ty) [] xs []) s m ok t after) :
+    ∃ q values, graph.findProc? (cert.keys.name kind ty) = some q ∧
+      Traversal.Evaluates graph cert.keys policy script (entrySlots q (CallSlots.gather s xs)) m ok values after ∧
+      t = restoreArgs (moveArgs s xs) xs values := by
+  cases ran with
+  | op bad => cases bad
+  | call target _ body =>
+    unfold Machine.findProc at target
+    split at target <;> cases target
+    rename_i hit
+    exact ⟨_,_,hit,(cert.traversals _ used _ _ hit recipe).result body,rfl⟩
 
 end Validation
 end Vive.Compiler.Correspondence.Selection
