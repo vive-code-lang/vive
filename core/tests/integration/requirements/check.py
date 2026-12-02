@@ -24,7 +24,12 @@ def check():
     binding, = library["via"]["requirements"]
     assert binding["kind"] == "binding" and binding["method"] == "score"
     assert [t["name"] for t in binding["types"]] == ["P", "T"]
-    assert "location" in binding and "location" not in declarations(source)["via"]["requirements"][0]
+    public = declarations(source)
+    assert "location" in binding and "location" not in public["via"]["requirements"][0]
+
+    duties = public["windows"]["requirements"]
+    assert {(u["procedure"], u["types"][0]["name"], u["position"]) for u in duties
+            if u["kind"] == "sharedBank"} == {("deliver", "T", 1), ("deliver", "T", 2)}
 
     selected = declarations(CORE / "bench/static-methods/duties.vive", within=True)
     assert selected["finish"]["requirements"][0]["kind"] == "dispose"

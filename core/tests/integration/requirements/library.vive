@@ -37,3 +37,15 @@ proc entry in unused:ref<Ticket> v:ref<word> n:word h?:word ok = h err =
   call even unused v n h ?
   return ok
 end
+
+method deliver<P> in scratch:bytes a:mutbytes b:mutbytes ok = err =
+
+private proc swap<Q> in a:mutbytes scratch:bytes b:mutbytes ok = err =
+  call deliver<Q> scratch b a ?
+  return ok
+end
+
+proc windows<T> in x:mutbytes scratch:bytes ok = err =
+  call swap<T> x[0,1] scratch x[1,1] ?
+  return ok
+end
