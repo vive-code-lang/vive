@@ -26,7 +26,12 @@ private theorem targets (name : String) :
 
 theorem same_env (d : Proc) : env (mark p labels) d plan = env p d plan := by
   unfold env
-  congr 1 <;> funext name <;> rw [targets] <;> cases p.findProc? name <;> rfl
+  have quiet : (fun n => ((mark p labels).findProc? n).any (fun q => q.decl.fixedExit q.code)) =
+      (fun n => (p.findProc? n).any (fun q => q.decl.fixedExit q.code)) := by
+    funext name; rw [targets]; cases p.findProc? name <;> rfl
+  rw [quiet]
+  dsimp only
+  congr 1; funext name; rw [targets]; cases p.findProc? name <;> rfl
 
 private theorem preservation : CallFrame.bodies (mark p labels) = CallFrame.bodies p := by
   funext n

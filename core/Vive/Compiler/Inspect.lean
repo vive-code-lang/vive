@@ -35,11 +35,12 @@ structure Effects where
   workers : CallRestrictions
   isolation : CallRestrictions
   byteBankWrites : Std.HashMap String (List Nat)
+  withoutErr : Std.HashSet String
 
 def Effects.ofChecked (p : Checked) : Result Effects := do
   let instances ← p.methodInstances
   return ⟨← p.callRestrictions instances .noFault, ← p.callRestrictions instances .concurrent,
-          ← p.callRestrictions instances .isolated, ← BankEffects.byteBankWrites p p.proceduresByName (fun _ => true)⟩
+          ← p.callRestrictions instances .isolated, ← BankEffects.byteBankWrites p p.proceduresByName (fun _ => true), p.withoutErr⟩
 
 /-- The entry editor and site trials report the same permissions. An open
     type can acquire a thread-affine provider when instantiated. -/
@@ -60,7 +61,7 @@ def Effects.report (e : Effects) (q : CheckedProc) (types : List Ty) : Value :=
     [("deadlockFree",encode q.decl.deadlockFree),
     ("providerEffect",encode (q.decl.providerEffect.map (·.effect))),
     ("byteBankWrites",encode (e.byteBankWrites.getD q.decl.name [])),
-    ("withoutRefusal", encode (q.decl.withoutRefusal q.code)),
+    ("withoutRefusal", encode (e.withoutErr.contains q.decl.name)),
     ("grants", object [("entry", encode (grants c.entry)), ("ok", encode (grants c.yes)),
                        ("err", encode (grants c.no))])]
 
@@ -148,7 +149,7 @@ def sites (p : Checked) (q : CheckedProc) (e : Effects) (pcs : List Nat) :
     Result (List Site) := do
   let source := declarations p
   let body := ValueInputs.bodyScope q.decl
-  let states ← Check.flowStates source body q.code p.withoutErr
+  let states ← Check.flowStates source body q.code e.withoutErr
   let protocol ← Capabilities.states p e.faults.names q
   let targets := p.proceduresByName
   let name := fun i : Nat => body.slots[i]!.name

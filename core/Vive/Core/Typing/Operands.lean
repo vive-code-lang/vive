@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Operands
+import Vive.Core.Check.Refusals
 import Vive.Core.CallFrame
 import Vive.Core.IR.Operands
 import Vive.SystemViewCheck
@@ -26,8 +27,9 @@ structure Env where
   plan : CallFrame.Plan
 
 def env (p : Checked) (d : Proc) (plan : CallFrame.Plan) : Env :=
+  let quiet := fun n => (p.findProc? n).any (fun q => q.decl.fixedExit q.code)
   ⟨p.records,fun n => (p.findProc? n).map (·.decl),
-    fun n => (p.findProc? n).any (fun q => q.decl.linkageOrigin.isNone && q.decl.withoutRefusal q.code),
+    fun n => quiet n && (p.methods.lookup n).all (·.fixedExits quiet),
     d,d.slots.toArray,plan⟩
 
 def Env.slot (g : Env) (i : Nat) := g.slots[i]?.getD default

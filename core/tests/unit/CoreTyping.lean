@@ -190,3 +190,38 @@ private def keyBits : Bool := Id.run do
   return false
 
 #guard keyBits
+
+/-- Loan retirement must preserve the refusal edge when a concrete
+    implementation can refuse, even if its generic default always succeeds. -/
+private def dispatchRefusal : Bool := Id.run do
+  let wrapping := "proc wrap<T> in x:T value?:word ok = value err =
+  locals view:ref<T>
+  ref.local view x
+  call key<T> view value ?
+  return ok
+end
+proc picked in x:word value?:word ok = value err =
+  call wrap<word> x value ?
+  return ok
+end"
+  let declining := "proc refuse in tag:ref<word> digest?:word ok = digest err =
+  return err
+end
+bind key<word> refuse
+"
+  let extensible := "policy fn key<T>(tag:ref<T>) -> digest:word = 5\n"
+  let .ok library := Vive.Compiler.fromSource (extensible ++ wrapping) | return false
+  if library.withoutErr.contains "key" then return false
+  let ordinary := "proc key<T> in tag:ref<T> digest?:word ok = digest err =
+  set digest 5
+  return ok
+end
+"
+  for defn in [extensible,ordinary] do
+    let .ok p := Vive.Compiler.fromSource (defn ++ declining ++ wrapping) | return false
+    unless (Typing.certify p "picked").isOk do return false
+    let .ok (selected,_) := p.prepareRoots "picked" | return false
+    unless (Typing.certify selected "picked").isOk do return false
+  return true
+
+#guard dispatchRefusal

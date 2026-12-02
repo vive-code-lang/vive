@@ -3,6 +3,44 @@ import Vive.Core.Typing.Check
 
 namespace Vive.Core.Typing
 
+private theorem exact_binding {quiet : String → Bool} {pairs : List (List Ty × String)} (hit : pairs.lookup types = some name)
+    (all : pairs.all (fun item => quiet item.2)) : quiet name = true := by
+  induction pairs with
+  | nil => contradiction
+  | cons x more ih =>
+    simp only [List.all_cons,Bool.and_eq_true] at all
+    obtain ⟨ts,target⟩ := x
+    simp only [List.lookup] at hit
+    split at hit
+    · cases Option.some.inj hit; exact all.1
+    · exact ih hit all.2
+
+/-- Omitting a call's ordinary refusal edge is justified by the
+    selected body too, even in a generic worker with exact overrides. -/
+theorem selected_exit (guarantee : (env p d plan).withoutErr name)
+    (chosen : p.methods.select ⟨name,types⟩ = .ok target) :
+    Found (p.findProc? target.name) (fun q => q.decl.fixedExit q.code) := by
+  let quiet := fun n => (p.findProc? n).any (fun q => q.decl.fixedExit q.code)
+  have ready : quiet target.name := by
+    obtain ⟨base,others⟩ := Bool.and_eq_true_iff.mp guarantee
+    cases b : p.methods.lookup name with
+    | none =>
+      simp [MethodTable.select,b,pure,Except.pure] at chosen
+      cases chosen; exact base
+    | some bindings =>
+      simp only [b,Option.all_some,ProcedureBindings.fixedExits,Bool.and_eq_true] at others
+      cases binding : bindings.targets.lookup types with
+      | some n =>
+        simp [MethodTable.select,b,binding,pure,Except.pure] at chosen
+        cases chosen; exact exact_binding binding others.2
+      | none =>
+        simp [MethodTable.select,b,binding,ProcedureBindings.receiverTarget?,others.1,pure,Except.pure] at chosen
+        cases chosen; exact base
+  unfold quiet at ready
+  cases hit : p.findProc? target.name <;> rw [hit] at ready
+  · contradiction
+  · exact ⟨_,rfl,ready⟩
+
 private theorem update_elsewhere {f : Frame} {edits : List (Nat × SlotState)}
     (other : ∀ e ∈ edits, e.1 ≠ i) :
     (edits.foldl (fun a (k,v) => a.setIfInBounds k v) f)[i]? = f[i]? := by

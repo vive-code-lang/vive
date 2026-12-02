@@ -137,8 +137,9 @@ private def prepareBindings (p : Program) (rechecking : Bool)
     if let .ok (decl, code, _) := result then
       -- Shared package declarations promise both continuations; callers can
       -- retain their checked frame when another implementation takes either.
-      if decl.linkageOrigin.isNone && decl.withoutRefusal code then
+      if decl.fixedExit code then
         withoutErr := withoutErr.insert decl.name
+  withoutErr := methods.fixedExits withoutErr
   let resolved := resolved.map fun result => result.map fun (decl,code,body) =>
     let (decl,code) := if decl.nativeLeaf.isSome || decl.isMethod then (decl,code) else
       LoanLiveness.elaborate callees withoutErr decl code

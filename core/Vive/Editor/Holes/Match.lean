@@ -146,7 +146,7 @@ private def call? (ctx : Context) (f : Frame) (peer : Peer) : Option Json := do
         let (state,_) ← (Check.effect ctx.src f.body yes (.move i dest)).toOption
         yes := state
   guard (f.finish yes f.exits).isOk
-  unless q.decl.withoutRefusal q.code && q.decl.linkageOrigin.isNone do
+  unless ctx.effects.withoutErr.contains q.decl.name do
     guard (f.finish no (some false)).isOk
   let caller : Requirements.Call := ⟨f.body.name,f.body.body[f.pc]!.location,types⟩
   let mut obligations := []

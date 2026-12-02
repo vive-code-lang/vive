@@ -278,7 +278,7 @@ private def index (input : Program) : Except String Json := do
     if let some target := graph.residentEdits.lookup p.name then calls := target.target :: calls
     let api := Core.Declarations.procedure p.sourceName p view false
     let mut facts := [
-      ("public",toJson (!p.isPrivate)),("withoutRefusal",toJson (p.withoutRefusal q.code)),
+      ("public",toJson (!p.isPrivate)),("withoutRefusal",toJson (effects.withoutErr.contains p.name)),
       ("byteBankWrites",toJson (effects.byteBankWrites.getD p.name [])),
       ("readOnly",toJson (Compiler.Package.scalarPermissions graph q))] ++
       (effects.permissions q (p.params.map Core.Ty.var)).map fun (n,v) => (n,toJson v)
