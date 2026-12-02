@@ -93,14 +93,14 @@ fn read_full edit io edit dst -> size ! error
   error = 22
   fail
 
-fn write_all edit io src ! error
+private fn write_full fd socket src ! error
   total = src.len
   copied = 0
   while copied < total
     let tail:bytes
     remaining = total -% copied
     bytes.window tail src copied remaining else invalid
-    os_write io tail n error ?
+    write_raw fd socket tail n error ?
     if !n
       error = 5
       fail
@@ -110,6 +110,27 @@ fn write_all edit io src ! error
   invalid:
   error = 22
   fail
+
+fn write_all edit io src ! error
+  with edit io as fd socket
+    write_full fd socket src error ?
+
+# These empty, single-use positions hold the original stream borrowed
+# until a successful sync or until the caller abandons the operation.
+private record Written anchored Stream
+private record SyncedWrite anchored Stream
+
+fn write_pending file:ref<Stream> src -> written:Written@file ! error
+  fd = file.fd
+  socket = file.socket
+  write_full fd socket src error ?
+  pack written
+
+fn sync_written file:ref<Stream> take written:Written@file -> receipt:SyncedWrite@file ! error
+  drop written
+  fd = file.fd
+  sync_raw fd error ?
+  pack receipt
 
 static for (operation, reader) in [(read_at, os_read), (read_full_at, os_read_full)]
   fn operation edit io edit dst first count -> size ! error

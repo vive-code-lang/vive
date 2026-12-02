@@ -41,7 +41,7 @@ The checked [library](os.vive) owns the resources and implements full transfers,
 
 ## Stream ownership
 
-Files, sockets and listeners share a `Stream` resource. It can move to another worker. Use `os_close` exactly once per acquired handle. Close consumes the handle even if the OS reports a delayed error. Retrying a close could affect another worker that reused the same descriptor number. All other stream operations retain their inputs on both exits.
+Files, sockets and listeners share a `Stream` resource. It can move to another worker. Use `os_close` exactly once per acquired handle. Close consumes the handle even if the OS reports a delayed error. Retrying a close could affect another worker that reused the same descriptor number. All other stream operations retain the handle on both exits.
 
 In the tables, the operands come first, followed by the success outputs. Every operation also takes a vacant final word for the platform's errno on refusal unless indicated otherwise. Write `invoke os_open path 1 io err ?`, for example. Inputs such as paths, payloads and arguments are bytes. They need no terminator and may be empty where the OS allows it. Embedded NUL in a path refuses.
 
@@ -53,6 +53,8 @@ In the tables, the operands come first, followed by the success outputs. Every o
 | `os_read io dst → size`, `os_write io src → size` | One transfer, retrying interruption. For a nonempty destination, zero bytes read means EOF. |
 | `os_read_full io dst → size` | Fill the destination or stop at EOF. A short size is a successful partial read. |
 | `os_write_all io src` | Finish partial writes. Refusal can leave an already-written prefix. |
+| `os_write_pending file src → written` | Write the full payload through a `ref<Stream>`. Only success yields a `Written@file`. Refusal can leave a prefix. |
+| `os_sync_written file written → receipt` | Consume `Written@file` on either exit. Only a successful `fsync` yields a `SyncedWrite@file`. |
 | `os_read_at`, `os_read_full_at`, `os_write_all_at` | Add `first count` after the view to select a checked subrange. These positions index memory. They do not seek the file. |
 | `os_wait_readable io millis → ready` | Return 0 on timeout and 1 on readiness, including EOF. Readiness does not reserve bytes against a second reader. |
 | `os_seek io offset origin → position` | Interpret offset as a signed 64-bit displacement. Origins 0, 1 and 2 denote start, current position and end. |
@@ -61,6 +63,8 @@ In the tables, the operands come first, followed by the success outputs. Every o
 | `os_sync_parent path` | Open and sync the containing directory, then close it. Useful after creating or renaming a file. |
 | `os_stat path → kind size` | Follow symbolic links. Kind is 1 for a regular file, 2 for a directory, 0 otherwise. |
 | `os_mkdir path`, `os_rmdir path`, `os_unlink path`, `os_rename from to` | Change directory entries. |
+
+Only the OS module can construct these two proofs of completion. Both retain the exact stream view and can be consumed once or dropped. The [journal](../../examples/durable-kv/journal/journal.vive) wraps the sync proof in a receipt that also keeps the store's current revision fixed until acknowledgement. The OS determines what a successful sync guarantees on the selected filesystem.
 
 The separate [path library](path.vive) needs no grant. `path_split path → first count` locates the final component after excluding trailing separators. The preceding prefix names the parent. An empty prefix means the working directory. `path_join left right dst → size` joins paths, respecting an absolute right operand. Neither operation resolves symbolic links.
 
