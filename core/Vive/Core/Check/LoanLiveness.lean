@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ValueInputs
-import Vive.Core.IR.Program
+import Vive.Core.Parallel.Site
 import Vive.Core.SourceScope
 
 namespace Vive.Core.Check.LoanLiveness
@@ -176,6 +176,7 @@ def elaborate (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet Stri
   let narrow := fun (e : Edge) => {written := e.written &&& tracked, live := e.live &&& tracked : Edge}
   let info := info.map fun u => {u with read := u.read &&& tracked, yes := narrow u.yes, no := narrow u.no}
   let live := liveBefore canRefuse code info parents
+  let first := Thunk.mk fun _ => Parallel.firstCalls code
   let mut ops := code
   let mut lines := d.body
   for h : pc in [:code.size] do
@@ -198,10 +199,9 @@ def elaborate (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet Stri
     match ins with
     | .step op yes no =>
       let (a,body,source) := edge yes u.yes ops lines
-      -- Even a total left worker retains distinct right-worker entry points.
-      -- Only a shared successor follows the success edge's inserted cleanup.
       let (b,body,source) := if canRefuse op then edge no u.no body source
-        else (if yes == no then a else no,body,source)
+        else if yes != no && first.get.contains pc then (no,body,source)
+        else (a,body,source)
       ops := body.set! pc (.step op a b)
       lines := source
     | _ => pure ()
