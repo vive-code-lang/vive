@@ -2,7 +2,7 @@
 import Vive.Compiler.Load
 import Vive.Core.KeyLower
 import Vive.Core.Reference.Interleaving.Projected
-import Vive.Core.Reference.Interleaving.Backing
+import Vive.Core.Reference.Interleaving.Separation
 
 open Vive.Core Vive.Core.Reference
 
@@ -54,6 +54,7 @@ private def word (x : UInt64) : Option Value := some (.word x)
 private def hosted (p : Checked) (name : String) : Result Unit := do
   let c ← (Interleaving.Hosted.certify {records := p.records,procs := p.procs.map (·.decl)} p name).mapError reprStr
   discard ((Interleaving.Hosted.access c).mapError reprStr)
+  discard ((Interleaving.Hosted.divide c).mapError reprStr)
 
 private def bankExample (source : String) (cfg : Vive.Runtime.Service.RunOptions)
     (ok : Bool) (expected : List (Nat × UInt64)) (released : Array Nat) : Result Unit := do
@@ -131,6 +132,15 @@ private def objects : Result Unit := do
     unless ok == (width == 8) && after.regions[0]!.data == expected do
       throw "typed view write escaped the record or changed bytes on refusal"
 
+private def windows (paint : Checked) : Result Unit := do
+  let split ← paint.procedure "paint_split"
+  let halves ← paint.procedure "paint_halves"
+  let selected := split.code.find? fun x => x matches .step (.call ..) ..
+  let some (.step (.call _ _ xs ws) ..) := selected | throw "missing window call"
+  let overlap := ws.map fun w => {w with start := .lit 0}
+  if decide (Interleaving.Hosted.Division paint.records split halves xs overlap halves xs overlap false) then
+    throw "an overlapping pair acquired exclusive access"
+
 private def exercise : Result Unit := do
   recursive
   objects
@@ -164,7 +174,9 @@ private def exercise : Result Unit := do
   let paint ← Vive.Compiler.fromSource (include_str "../bench/concurrency/joined-bytes/fill.vive")
   site paint "paint_halves"
   whole paint "read_shared"
+  hosted paint "read_shared"
   hosted paint "paint_split"
+  windows paint
   let some _ := Interleaving.Projected.certify? paint "paint_split"
     | throw "missing projected worker certificate"
   let readers ← Vive.Compiler.fromSource (include_str "../bench/owned-octets/joined-slice.vive")

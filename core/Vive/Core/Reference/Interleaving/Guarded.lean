@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.ByteSteps
+import Vive.Core.Reference.Interleaving.Activations
 
 namespace Vive.Core.Reference.Interleaving.Hosted
 open Scheduler (Activation Task World)
@@ -37,37 +38,40 @@ theorem startShield {p : Checked} {k : Watch p.records} (bound : input.size = q.
     k.carries (k.returns q input) q (entrySlots q input) [] :=
   ⟨Watch.entry ok bound give,fun _ last => ⟨(SameSlots.entry bound).trans last.1,last.2⟩⟩
 
-private def Watch.after (k : Watch rs) (post : Slots → Prop) (before : Memory) : Machine.Next → Prop
+def Watch.after (k : Watch rs) (post : Slots → Prop) (before : Memory) : Machine.Next → Prop
   | .next f stack mem => k.carries post f.proc f.slots stack ∧ k.guards before mem
   | .stop (.returned _ slots) mem => post slots ∧ k.guards before mem
-  | .stop (.fault _) _ => True
+  | .stop (.fault _) mem => k.guards before mem
 
-private theorem Watch.machine {p : Checked} {k : Watch p.records} (authority : k.carries post f.proc f.slots stack)
-    (body : Began source p names q args) (safe : Control p names) (grants : permissions p names)
-    (here : Current p policy q args f stack) (valid : Interleaving.valid m k.view)
+theorem Watch.machine {p : Checked} {k : Watch p.records} (authority : k.carries post f.proc f.slots stack)
+    (body : Site source p names f) (grants : permissions p names) (valid : Interleaving.valid m k.view)
     (ran : Machine.advance p policy f stack m = .ok next) : k.after post m next := by
-  have registered := stays safe body.registered here.choose_spec.1
+  have registered := body.known
   cases InstructionStep.observed ran with
-  | fault => trivial
+  | fault site =>
+    obtain ⟨_,records⟩ := Destruction.stack_accounts (f :: stack.map Machine.Continuation.caller)
+    obtain ⟨_,done⟩ := Destruction.fault_inventory p policy f stack m site records
+    cases Except.ok.inj (ran.symm.trans done)
+    exact ⟨valid,fun _ _ => rfl⟩
   | refused | jump => exact ⟨authority,Watch.refl valid⟩
   | ret =>
     cases stack with
     | nil => exact ⟨authority.2 _ ⟨SameSlots.refl,authority.1⟩,Watch.refl valid⟩
     | cons => exact ⟨authority.2 _ ⟨SameSlots.refl,authority.1⟩,Watch.refl valid⟩
   | op site raw =>
-    obtain ⟨_,_,_,_,_,values⟩ := (body.frame here).1
+    obtain ⟨_,_,_,_,_,values⟩ := body.typed
     obtain ⟨backed,allowed,kept⟩ := Watch.ordinary grants registered site raw authority.current valid
       (fun _ _ live => values.typedSlot live)
     exact ⟨authority.next ⟨kept,allowed⟩,backed⟩
   | @call name _ _ _ _ _ _ _ child site prepared callee _ =>
     have found : p.findProc? _ = some _ := Checked.findProc?_eq _ _ ▸ callee
     have target : Machine.findProc p name = .ok child := by rw [Machine.findProc,found]
-    have typed := body.prepare here site target prepared
-    have child := has_rights grants (show Registered p names _ from ⟨_,((safe.body registered).calls site found).1,found⟩)
+    obtain ⟨known,arity⟩ := body.call site target prepared
+    have child := has_rights grants known
     have granted := Watch.delegated authority.current (callRights grants registered site target) prepared
-    refine ⟨⟨Watch.entry child typed.arity granted,fun out after => ?_⟩,Watch.refl valid⟩
+    refine ⟨⟨Watch.entry child arity granted,fun out after => ?_⟩,Watch.refl valid⟩
     exact authority.next (Watch.receive grants registered site target prepared authority.current
-      ((SameSlots.entry typed.arity).trans after.1) (fun _ => after.2))
+      ((SameSlots.entry arity).trans after.1) (fun _ => after.2))
 
 private theorem Watch.carries.rejoin {p : Checked} {k : Watch p.records} {arm : Parallel.Arm} {pc : Nat}
     (ready : k.carries post caller slots stack) (known : permissions p names)
@@ -80,21 +84,21 @@ private theorem Watch.carries.rejoin {p : Checked} {k : Watch p.records} {arm : 
   exact ready.next receipt
 
 private theorem Watch.fork {p : Checked} {k : Watch p.records} {a : Activation} (authority : k.carries post a.frame.proc a.frame.slots a.stack)
-    (body : Began source p names q args) (safe : Control p names) (grants : permissions p names)
-    (here : Current p policy q args a.frame a.stack) (site : Parallel.site a.frame.proc a.frame.pc = .ok gate)
+    (body : Site source p names a.frame) (grants : permissions p names)
+    (site : Parallel.site a.frame.proc a.frame.pc = .ok gate)
     (left : Machine.findProc p gate.left.name = .ok l) (right : Machine.findProc p gate.right.name = .ok r) :
     Shield k post (.joining (suspend a gate) gate cut
       (.active {frame := Machine.frame l (gather a.frame.slots gate.left),held := lh,banks := lb})
       (.active {frame := Machine.frame r (gather a.frame.slots gate.right),held := rh,banks := rb})) := by
-  obtain ⟨li,ri⟩ := body.dispatch safe here site left right
-  have atGate := stays safe body.registered here.choose_spec.1
+  obtain ⟨li,ri⟩ := body.dispatch site left right
+  have atGate := body.known
   obtain ⟨_,_,⟨_,ls⟩,⟨_,rs,_⟩⟩ := ParallelReturn.site_calls _ _ _ site
   have enter {c} {arm : Parallel.Arm} {pc : Nat} {ts yes no}
-      (child : Began source p names c (gather a.frame.slots arm))
+      (child : Registered p names c ∧ Composition.Inputs p.records c.decl (gather a.frame.slots arm))
       (atPC : a.frame.proc.code[pc]? = some (.step (.call arm.name ts arm.slots []) yes no))
       (resolved : Machine.findProc p arm.name = .ok c) :
       k.carries (k.returns c (gather a.frame.slots arm)) c (entrySlots c (gather a.frame.slots arm)) [] :=
-    startShield child.valid.arity (has_rights grants child.registered)
+    startShield child.2.arity (has_rights grants child.1)
       (Watch.delegated authority.current (callRights grants atGate atPC resolved) (prepare_empty _ _))
   refine .fork (lret := k.returns l (gather a.frame.slots gate.left))
     (rret := k.returns r (gather a.frame.slots gate.right)) (.active (enter li ls left)) (.active (enter ri rs right)) ?_
@@ -115,39 +119,45 @@ private theorem Watch.fork {p : Checked} {k : Watch p.records} {a : Activation} 
   rw [← same] at last
   exact middle.rejoin (arm := gate.right) grants atGate rs right last
 
-theorem Action.guards {p : Checked} {k : Watch p.records} (action : Action p policy m task next n) (safe : Control p names)
-    (grants : permissions p names) (live : Forest source p names policy q args task)
+theorem Action.shielded {p : Checked} {k : Watch p.records} (action : Action p policy m task next n)
+    (grants : permissions p names) (live : Visits source p names policy q args task)
     (ready : Shield k post task) (valid : Interleaving.valid m k.view) :
     Shield k post next ∧ k.guards m n := by
   cases action with
   | same => exact ⟨ready,Watch.refl valid⟩
   | denied => cases ready with | active now => exact ⟨.active now,Watch.refl valid⟩
   | scheduled site change update _ =>
-    cases live with | active input here =>
+    cases live with | active here =>
       cases ready with | active now =>
-        have known := stays safe input.registered here.choose_spec.1
+        have known := here.site.known
         refine ⟨.active (now.stable (scheduled_kept grants known site change)),?_⟩
         unfold Watch.guards Interleaving.valid
         rw [update.backing.1,update.backing.2]
         exact ⟨valid,fun _ _ => rfl⟩
   | advance run =>
-    cases live with | active input here =>
+    cases live with | active here =>
       cases ready with | active now =>
-        obtain ⟨kept,frame⟩ := Watch.machine now input safe grants here valid run
+        obtain ⟨kept,frame⟩ := Watch.machine now here.site grants valid run
         exact ⟨.active kept,frame⟩
   | stop run =>
-    cases live with | active input here =>
+    cases live with | active here =>
       cases ready with | active now =>
-        obtain ⟨kept,frame⟩ := Watch.machine now input safe grants here valid run
+        obtain ⟨kept,frame⟩ := Watch.machine now here.site grants valid run
         exact ⟨.done kept,frame⟩
   | launch site lf rf =>
-    cases live with | active input here =>
+    cases live with | active here =>
       cases ready with | active now =>
-        exact ⟨Watch.fork now input safe grants here site lf rf,Watch.refl valid⟩
+        exact ⟨Watch.fork now here.site grants site lf rf,Watch.refl valid⟩
   | joined =>
     cases ready with | fork left right resumes =>
       cases left with | done l =>
         cases right with | done r =>
           exact ⟨.active (resumes _ _ l r),Watch.refl valid⟩
+
+theorem Action.guards {p : Checked} {k : Watch p.records} (action : Action p policy m task next n) (safe : Control p names)
+    (grants : permissions p names) (live : Forest source p names policy q args task)
+    (ready : Shield k post task) (valid : Interleaving.valid m k.view) :
+    Shield k post next ∧ k.guards m n :=
+  action.shielded grants (live.visits safe) ready valid
 
 end Vive.Core.Reference.Interleaving.Hosted

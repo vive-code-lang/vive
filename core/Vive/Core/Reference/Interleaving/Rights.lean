@@ -169,14 +169,7 @@ theorem Watch.delegated {k : Watch rs} (before : k.keeps parent slots)
   apply (before _ _ value).1 grant pos
   dsimp only at stride
   rw [stride]
-  generalize width rs child.decl i = n at address ⊢
-  simp only [covers,Objects.scale] at address ⊢
-  cases n
-  · simp at address; omega
-  · rename_i count
-    have full := Nat.mul_le_mul_right count (show v.length ≤ outer.length by omega)
-    simp only [Nat.mul_succ] at address ⊢
-    omega
+  exact Objects.narrowed region lo hi address
 
 theorem callRights {pc : Nat} (ok : permissions p names) (here : Registered p names f)
     (site : f.code[pc]? = some (.step (.call name ts xs ws) y n))
@@ -184,9 +177,9 @@ theorem callRights {pc : Nat} (ok : permissions p names) (here : Registered p na
     Delegates p.records f.decl child xs := by
   simpa only [grants,found target,Option.any_some,decide_eq_true_eq] using (allowed (has_rights ok here) site).1
 
-def access (c : Certificate source p name) : Except Failure (PLift (permissions p c.frame.names)) := do
-  if ok : permissions p c.frame.names then return ⟨ok⟩
-  for name in c.frame.names do
+def accessFor (p : Checked) (name : String) (names : List String) : Except Failure (PLift (permissions p names)) := do
+  if ok : permissions p names then return ⟨ok⟩
+  for name in names do
     let some q := p.findProc? name | throw ⟨name,none,"missing body"⟩
     if views p [name] && rights p q then continue
     let temporary := retires q
@@ -205,5 +198,7 @@ def access (c : Certificate source p name) : Except Failure (PLift (permissions 
         throw ⟨name,some pc,s!"unknown origin for byte view '{q.decl.slots[i]!.name}'"⟩
     throw ⟨name,none,"a byte local has an unproved origin or a provider changes a view"⟩
   throw ⟨name,none,"missing byte permissions"⟩
+
+def access (c : Certificate source p name) := accessFor p name c.frame.names
 
 end Vive.Core.Reference.Interleaving.Hosted

@@ -5,7 +5,7 @@ import Vive.Core.ByteWindows
 /-! From caller permissions and checked window operands to worker backing. -/
 namespace Vive.Core.Reference.Interleaving.Entry
 
-private def window (ws : List CallWindow) (j : Nat) := ws.find? (fun w => w.position == j)
+def window (ws : List CallWindow) (j : Nat) := ws.find? (fun w => w.position == j)
 private def editable (d : Proc) (i : Nat) := d.slots[i]!.ty == .mutbytes
 
 /-- Repeated actuals use the same window separation test as Core. -/
@@ -49,16 +49,10 @@ private theorem Fit.readable (fit : Fit o row s) (view : row[i]!.origin?.isSome 
   have load : liveAt s i = .ok (.byteView v) := by simp only [liveAt,← CallInventory.value_eq_join,hv]
   exact ⟨v,by simp [readByteView,load,bind,Except.bind,pure,Except.pure]⟩
 
-private theorem prepared (fit : Fit o row s) (ok : Windowed caller row d xs ws) :
+private theorem prepared (ready : ∀ w ∈ ws, WindowInputs s xs w) (unique : (ws.map (·.position)).Nodup) :
     prepareCall s xs ws = .ok none ∨ ∃ args kept, prepareCall s xs ws = .ok (some (args,kept)) ∧
       ∀ j : Fin xs.length, Received s (window ws j.val) s[xs[j]]! args[j.val]! := by
-  have ready (w : CallWindow) (member : w ∈ ws) : WindowInputs s xs w := by
-    obtain ⟨inside,view,i,n⟩ := ok.2.2.1 w member
-    obtain ⟨_,v⟩ := fit.readable view
-    obtain ⟨_,x⟩ := fit.word i
-    obtain ⟨_,y⟩ := fit.word n
-    exact ⟨inside,_,_,_,v,x,y⟩
-  rcases prepare_exact ws ready ok.1 with bad | ⟨args,kept,done,exactView⟩
+  rcases prepare_exact ws ready unique with bad | ⟨args,kept,done,exactView⟩
   · exact .inl bad
   refine .inr ⟨args,kept,done,fun j => ?_⟩
   cases selected : window ws j.val with
@@ -80,17 +74,26 @@ private theorem prepared (fit : Fit o row s) (ok : Windowed caller row d xs ws) 
     simp only [Fin.getElem_fin,original,actual]
     exact .part slice
 
-private def Range (s : Slots) (parent child : ByteView) : Option CallWindow → Prop
+def Portion (s : Slots) (parent child : ByteView) : Option CallWindow → Prop
   | none => child = parent
   | some win => WindowSlice s win parent child
 
 private theorem Received.parent (seen : Received s w old (some (.byteView child))) :
-    ∃ parent, old = some (.byteView parent) ∧ Range s parent child w := by
+    ∃ parent, old = some (.byteView parent) ∧ Portion s parent child w := by
   cases seen with
   | whole => exact ⟨_,rfl,rfl⟩
   | part narrow => exact ⟨_,rfl,narrow⟩
 
-private theorem Range.within (r : Range s parent child w) :
+theorem projected (done : prepareCall s xs ws = .ok (some (actual,parents)))
+    (bounds : ∀ w ∈ ws, w.position < xs.length) (unique : (ws.map (·.position)).Nodup)
+    (j : Fin xs.length) (value : actual[j.val]! = some (.byteView v)) :
+    ∃ parent, s[xs[j]]! = some (.byteView parent) ∧ Portion s parent v (window ws j.val) := by
+  rcases prepared (preparedInputs done bounds) unique with bad | ⟨args,_,ran,views⟩
+  · cases done.symm.trans bad
+  cases done.symm.trans ran
+  exact (value ▸ views j).parent
+
+theorem Portion.within (r : Portion s parent child w) :
     child.region = parent.region ∧ parent.start ≤ child.start ∧
       child.start + child.length ≤ parent.start + parent.length := by
   cases w with
@@ -99,13 +102,13 @@ private theorem Range.within (r : Range s parent child w) :
     obtain ⟨_,_,_,_,view⟩ := r
     exact ByteView.window_within view
 
-private theorem Range.backed (r : Range s parent child w) (ok : Interleaving.valid m parent) :
+theorem Portion.backed (r : Portion s parent child w) (ok : Interleaving.valid m parent) :
     Interleaving.valid m child := by
   unfold Interleaving.valid at *
   rw [r.within.1]
   exact ⟨ok.1,Nat.le_trans r.within.2.2 ok.2.1,ok.2.2⟩
 
-private theorem Range.inside (r : Range s parent child w) (hit : covers child region offset) :
+theorem Portion.inside (r : Portion s parent child w) (hit : covers child region offset) :
     covers parent region offset :=
   ⟨r.within.1.symm.trans hit.1,Nat.le_trans r.within.2.1 hit.2.1,Nat.lt_of_lt_of_le hit.2.2 r.within.2.2⟩
 
@@ -127,7 +130,7 @@ private theorem empty (r : WindowSlice s win parent child) (zero : win.count = .
   simp at upper
   omega
 
-private theorem Range.apart (left : Range s parent x a) (right : Range s parent y b)
+theorem Portion.apart (left : Portion s parent x a) (right : Portion s parent y b)
     (ok : windowsApart a b = true) (l : covers x r i) (h : covers y r i) : False := by
   cases a <;> cases b
   · contradiction
@@ -151,7 +154,13 @@ theorem Windowed.prepare (ok : Windowed d row f xs ws) (fit : Fit o row s)
     (base : Origin.valid ⟨d,s⟩ m) :
     prepareCall s xs ws = .ok none ∨ ∃ args kept, prepareCall s xs ws = .ok (some (args,kept)) ∧
       Fit ⟨f,args⟩ (rebase row f xs) args ∧ Origin.valid ⟨f,args⟩ m := by
-  rcases prepared fit ok with bad|⟨args,kept,hit,ready⟩
+  have ready (w : CallWindow) (member : w ∈ ws) : WindowInputs s xs w := by
+    obtain ⟨inside,view,i,n⟩ := ok.2.2.1 w member
+    obtain ⟨_,v⟩ := fit.readable view
+    obtain ⟨_,x⟩ := fit.word i
+    obtain ⟨_,y⟩ := fit.word n
+    exact ⟨inside,_,_,_,v,x,y⟩
+  rcases prepared ready ok.1 with bad|⟨args,kept,hit,ready⟩
   · exact .inl bad
   have size := prepare_size hit
   have bounded (i : Nat) (v : ByteView) (value : args[i]! = some (.byteView v)) : i < xs.length := by

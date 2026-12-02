@@ -104,6 +104,17 @@ def scale (v : ByteView) (width : Nat) := {v with length := v.length * width}
 
 @[simp] theorem bytes (v : ByteView) : scale v 1 = v := by simp [scale]
 
+theorem narrowed {width : Nat} (region : v.region = outer.region) (lo : outer.start ≤ v.start)
+    (hi : v.start + v.length ≤ outer.start + outer.length) (address : covers (scale v width) r pos) :
+    covers (scale outer width) r pos := by
+  simp only [covers,scale] at address ⊢
+  cases width
+  · simp at address; omega
+  · rename_i count
+    have full := Nat.mul_le_mul_right count (show v.length ≤ outer.length by omega)
+    simp only [Nat.mul_succ] at address ⊢
+    omega
+
 theorem written (raw : runOp policy s mem (.object (.write dst index src shape)) = .ok out)
     (fit : fits rs shape ty) (typed : ∀ v, s[src]! = some v → Shaped rs ty v) :
     ∃ v, readByteView s dst = .ok v ∧ Confined (covers (scale v shape.layout.size)) mem out.mem := by

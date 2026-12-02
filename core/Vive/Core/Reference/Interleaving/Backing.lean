@@ -6,29 +6,35 @@ namespace Vive.Core.Reference.Interleaving.Hosted
 open Scheduler (Task World)
 open FrameOccupancy
 
-theorem Event.guards {p : Checked} {k : Watch p.records} (step : Event driver p cfg policy t w host u v next)
+theorem Event.shielded {p : Checked} {k : Watch p.records} (step : Event driver p cfg policy t w host u v next)
     (safe : Control p names) (grants : permissions p names)
-    (live : Forest source p names policy q args t) (held : Shield k post t) (backed : valid w.memory k.view) :
+    (live : Visits source p names policy q args t) (held : Shield k post t) (backed : valid w.memory k.view) :
     Shield k post u ∧ k.guards w.memory v.memory := by
   induction step generalizing q args post with
-  | ordinary _ action => exact action.guards safe grants live held backed
+  | ordinary _ action => exact action.shielded grants live held backed
   | wait => exact ⟨held,Watch.refl backed⟩
   | call answer =>
-    cases live with | active input here =>
+    cases live with | active here =>
       cases held with | active before =>
-        have registered := stays safe input.registered here.choose_spec.1
+        have registered := here.site.known
         obtain ⟨kept,stable⟩ := Watch.provider answer safe grants registered before.current backed
         exact ⟨.active (before.next stable),kept⟩
   | left _ ih =>
-    cases live with | joining _ _ _ _ _ _ left _ =>
+    cases live with | joining _ _ _ _ left _ =>
       cases held with | fork l r resume =>
         obtain ⟨next,stable⟩ := ih left l backed
         exact ⟨.fork next r resume,stable⟩
   | right _ ih =>
-    cases live with | joining _ _ _ _ _ _ _ right =>
+    cases live with | joining _ _ _ _ _ right =>
       cases held with | fork l r resume =>
         obtain ⟨next,stable⟩ := ih right r backed
         exact ⟨.fork l next resume,stable⟩
+
+theorem Event.guards {p : Checked} {k : Watch p.records} (step : Event driver p cfg policy t w host u v next)
+    (safe : Control p names) (grants : permissions p names)
+    (live : Forest source p names policy q args t) (held : Shield k post t) (backed : valid w.memory k.view) :
+    Shield k post u ∧ k.guards w.memory v.memory :=
+  step.shielded safe grants (live.visits safe) held backed
 
 theorem Forest.protects {p : Checked} {k : Watch p.records} {w : World} (live : Forest source p names policy q args t) (safe : Control p names)
     (grants : permissions p names) (answers : Respondent p names driver)

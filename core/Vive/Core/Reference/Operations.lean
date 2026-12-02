@@ -348,6 +348,26 @@ def Reference.WindowInputs (slots : Slots) (xs : List Nat) (w : CallWindow) : Pr
 def Reference.WindowSlice (s : Slots) (w : CallWindow) (parent child : ByteView) : Prop :=
   ∃ i n, readArg s w.start = .ok i ∧ readArg s w.count = .ok n ∧ parent.window i.toNat n.toNat = some child
 
+theorem Reference.preparedInputs (ran : prepareCall s xs ws = .ok (some (actual,parents)))
+    (bounds : ∀ w ∈ ws, w.position < xs.length) : ∀ w ∈ ws, WindowInputs s xs w := by
+  suffices go : ∀ (ws : List CallWindow) (work : Slots) saved,
+      prepareWindows s xs ws work saved = .ok (some (actual,parents)) →
+      (∀ w ∈ ws, w.position < xs.length) → ∀ w ∈ ws, WindowInputs s xs w from go ws _ [] ran bounds
+  intro windows
+  induction windows with
+  | nil => simp
+  | cons first rest ih =>
+    intro work saved step bound
+    obtain ⟨_,view,next⟩ := Result.bind_ok step
+    obtain ⟨_,start,next⟩ := Result.bind_ok next
+    obtain ⟨_,length,more⟩ := Result.bind_ok next
+    dsimp only at more
+    split at more
+    rotate_left
+    · cases more
+    obtain ⟨here,later⟩ := List.forall_mem_cons.mp bound
+    exact List.forall_mem_cons.mpr ⟨⟨here,_,_,_,view,start,length⟩,ih _ _ more later⟩
+
 theorem Reference.prepare_fits (ws : List CallWindow)
     (fits : ∀ w ∈ ws, ∃ v a b, readByteView s xs[w.position]! = .ok v ∧
       readArg s w.start = .ok a ∧ readArg s w.count = .ok b ∧ a.toNat + b.toNat ≤ v.length) :
