@@ -17,6 +17,19 @@ def admission(work):
     path.write_text(source.replace("second(b)", "first(b)"))
     overlap = subprocess.run([vive, "check", path], capture_output=True, text=True)
     assert overlap.returncode == 1 and "disjoint" in overlap.stderr, overlap
+    # The workers run concurrently even though the flow graph checks one first.
+    for arms in ("read(a) | write(p)", "write(p) | read(a)"):
+        path.write_text(f"""record Point x:word
+private fn read(p:ref<Point>)
+  x = p.x
+private fn write(edit p:Point)
+  p.x = 1
+fn update(edit p:Point)
+  a = &p
+  parallel {arms} ?
+""")
+        result = subprocess.run([vive, "check", path], capture_output=True, text=True)
+        assert result.returncode == 1 and "live read" in result.stderr, result
     imports = "import " + os.path.relpath(HERE / "tasks.vive", work.resolve()) + "\n"
     # A local provider is legal outside a worker. Only the specialization
     # that actually dispatches to it should lose permission to launch.

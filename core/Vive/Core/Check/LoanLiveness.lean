@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Program
 import Vive.Core.ValueInputs
-import Vive.Core.Parallel.Site
 import Vive.Core.SourceScope
 
 namespace Vive.Core.Check.LoanLiveness
@@ -21,6 +21,9 @@ private structure Uses where
 
 private def bit (i : Nat) := 1 <<< i
 private def without (set removed : Nat) := set ^^^ (set &&& removed)
+
+private def Edge.after (e : Edge) (bits : Nat) : Nat :=
+  without bits e.written ||| e.live
 
 private def Edge.define (e : Edge) (i : Nat) (live : Bool) : Edge :=
   ⟨e.written ||| bit i, if live then e.live ||| bit i else e.live⟩
@@ -125,6 +128,22 @@ private def liveBefore (canRefuse : Op → Bool) (code : Array Instr) (info : Ar
       | _ => 0
     return close parents (u.read ||| next)
 
+/-- A dispatch and its worker calls form one borrow scope. Carry lifetime
+    ends across its internal edges to the four joined continuations. -/
+private def holdUntilJoin (code : Array Instr) (info : Array Uses) (live : Array Nat) :
+    Array Nat × Std.HashSet Nat := Id.run do
+  let mut live := live
+  let mut first := {}
+  for h : pc in [:code.size] do
+    let .step .joinStart left _ := code[pc] | continue
+    let .step _ yes no := code[left]! | continue
+    first := first.insert left
+    let both := live[left]! ||| live[pc]!
+    live := live.set! left both
+    live := live.modify yes (· ||| info[left]!.yes.after both)
+    live := live.modify no (· ||| info[left]!.no.after both)
+  return (live,first)
+
 /-- Reconstruct the reaching bindings for a rejected access using the same
     per-exit effects as the lifetime solve. Carry one demand backwards until
     the slot is bound or vacated. Successful admission keeps no history. -/
@@ -175,15 +194,14 @@ def elaborate (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet Stri
   let info := retainPositions canRefuse d slots tracked code info
   let narrow := fun (e : Edge) => {written := e.written &&& tracked, live := e.live &&& tracked : Edge}
   let info := info.map fun u => {u with read := u.read &&& tracked, yes := narrow u.yes, no := narrow u.no}
-  let live := liveBefore canRefuse code info parents
-  let first := Thunk.mk fun _ => Parallel.firstCalls code
+  let (live,first) := holdUntilJoin code info (liveBefore canRefuse code info parents)
   let mut ops := code
   let mut lines := d.body
   for h : pc in [:code.size] do
     let ins := code[pc]
     let u := info[pc]!
     let edge := fun (dst : Nat) (e : Edge) (ops : Array Instr) (lines : Array Line) =>
-      let ends := mask &&& without ((without live[pc]! e.written) ||| e.live) live[dst]!
+      let ends := mask &&& without (e.after live[pc]!) live[dst]!
       if ends == 0 then (dst,ops,lines) else
         let loans := locals.filter (ends.testBit ·)
         let line := {location := d.body[pc]!.location, content := "end loans" :: loans.map (slots[·]!.name) : Line}
@@ -200,7 +218,7 @@ def elaborate (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet Stri
     | .step op yes no =>
       let (a,body,source) := edge yes u.yes ops lines
       let (b,body,source) := if canRefuse op then edge no u.no body source
-        else if yes != no && first.get.contains pc then (no,body,source)
+        else if yes != no && first.contains pc then (no,body,source)
         else (a,body,source)
       ops := body.set! pc (.step op a b)
       lines := source

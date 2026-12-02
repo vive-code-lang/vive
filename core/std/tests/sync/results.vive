@@ -64,14 +64,12 @@ fn sum_byte(input) -> count
 record Point x:word y:word
 private fn point_sum(p:ref<Point>) -> n:word
   n = p.x +% p.y
-private fn read_point_pair(a:ref<Point>, b:ref<Point>) -> sum:word
-  parallel point_sum(a,left) | point_sum(b,right) ?
-  sum = left +% right
 fn sum_point(val x:word, val y:word) -> sum:word
   let p:Point
   pack p x y
   on fail drop(p)
   a = &p
   b = &p
-  invoke read_point_pair a b sum ?
+  parallel point_sum(a,left) | point_sum(b,right) ?
+  sum = left +% right
   drop p

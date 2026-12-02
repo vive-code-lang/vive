@@ -61,19 +61,13 @@ def gates (q : CheckedProc) : List Nat := if !hasGate q then [] else
     | .step .joinStart .. => some pc
     | _ => none
 
-/-- Both successors of the first worker identify a second worker entry,
-    even when the first worker always succeeds. -/
-def firstCalls (code : Array Instr) : Std.HashSet Nat :=
-  code.foldl (init := {}) fun calls ins => match ins with
-    | .step .joinStart first _ => calls.insert first
-    | _ => calls
-
-/-- In a checked graph the left call and both of its successors belong to
-    the dispatch. Ordinary call rewrites must leave these sites intact. -/
+/-- Ordinary call rewrites leave the three private dispatch nodes intact,
+    including the refusal successor of an infallible left worker. -/
 def workerCalls (q : CheckedProc) : Std.HashSet Nat := Id.run do
-  let first := firstCalls q.code
-  let mut calls := first
-  for left in first do
+  let mut calls := {}
+  for ins in q.code do
+    let .step .joinStart left _ := ins | continue
+    calls := calls.insert left
     for right in q.code[left]!.successors do calls := calls.insert right
   return calls
 

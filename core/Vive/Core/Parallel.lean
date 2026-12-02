@@ -24,12 +24,13 @@ def requirements (p : Checked) (q : CheckedProc)
     let location := q.decl.body[pc]!.location
     let s ← (Parallel.site q pc).mapError fun e => s!"{location}: {e}"
     for arm in [s.left, s.right] do
-      unless (p.findProc? arm.name).isSome do throw s!"{location}: unknown parallel worker '{arm.name}'"
+      let some worker := p.findProc? arm.name | throw s!"{location}: unknown parallel worker '{arm.name}'"
       uses := ⟨.workerSafe ⟨arm.name,arm.types⟩, location, .direct "parallel worker", none⟩ :: uses
-      for i in arm.slots do
+      for i in arm.slots, formal in worker.decl.args do
         let a := q.decl.slots[i]!
         if (i < q.decl.args.length || (a.byteSource matches some (.input _))) && a.live then
           if a.ty.isMemoryView || a.ty.isTypedView then continue
+        if formal.live && formal.origins.isNone then
           let element := match a.ty with | .ref t | .slice t => some t | _ => none
           if let some t := element then
             uses := ⟨.property .sharedElement t, location, .direct s!"parallel slot '{a.name}'", none⟩ :: uses
