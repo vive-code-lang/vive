@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence
+import Vive.Core.Typing
 
 open Vive Core Compiler.Correspondence
 
@@ -172,6 +173,22 @@ private def build (src file : String) : Result (List Compiler.Package.Unit × Ch
   let units := [lib.image,app.image]
   return (units,← Compiler.Package.link units)
 
+/-- Rechecking the generic call must preserve the checked field partition. -/
+private def testFieldActual : IO Unit := do
+  let (_,p) ← unit "record Item count:word
+proc replace<T> in old:T fresh:T ok old err =
+  drop old
+  move fresh old
+  return ok
+end
+proc fill in item:Item n:word ok item err =
+  call replace<word> item.count n ?
+  return ok
+end"
+  let (g,named) ← IO.ofExcept (p.prepareRoots "fill")
+  discard <| IO.ofExcept ((Typing.certify g "fill").mapError (·.reason))
+  discard <| IO.ofExcept (Selection.certify (Selection.standalone p) p g named "fill")
+
 private def testTargets : Result Unit := do
   let (units,before) ← build providers "lib@1/old.vive"
   let (g,named) ← before.prepareRoots "use"
@@ -195,6 +212,7 @@ def main : IO Unit := do
   testFrames
   testCalls
   testModes
+  testFieldActual
   testJournal
   IO.ofExcept testTargets
   IO.println "Source arithmetic, effect order, frame ownership, package selection and relocation passed"

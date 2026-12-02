@@ -53,6 +53,13 @@ private def Builder.place (b : Builder) (rs : List Record) (d : Proc) (root : Na
     let (state,children) ← state.expose rs d parent
     return (state,children[i]!)
 
+/-- A specialized frame already binds opened fields, including their
+    partition operations. Only an unbound path needs elaboration. -/
+private def unboundPath? (d : Proc) (token : String) : Option (String × List String) := do
+  let path ← FieldProjection.path? token
+  guard (!d.slots.any (·.name == token))
+  return path
+
 def actual (records : List Record) (d : Proc) (site : Line) (b : Builder)
     (token : String) (formal : Option Slot) (byValue : Bool) : Result (Builder × String) := do
   if formal.any (fun s => s.live && (s.ty matches .ref _)) then
@@ -62,7 +69,7 @@ def actual (records : List Record) (d : Proc) (site : Line) (b : Builder)
         let loan : Slot := {name := temp, ty := .ref slot.ty, location := some site.location}
         let line : Line := {location := site.location, content := ["ref.local",temp,token]}
         return ({b with slots := b.slots.push loan, before := b.before.push line},temp)
-  let some (name,fields) := FieldProjection.path? token | return (b,token)
+  let some (name,fields) := unboundPath? d token | return (b,token)
   let some base := b.slots.find? (·.name == name) | return (b,token)
   unless (base.ty matches .named .. | .ref (.named ..)) do return (b,token)
   let root ← b.index name
@@ -90,8 +97,8 @@ def actual (records : List Record) (d : Proc) (site : Line) (b : Builder)
 
 def relevant (d : Proc) (line : Line) : Bool := match line.words with
   | "read.place" :: _ | "borrow.place" :: _ | "end loans" :: _ => false
-  | _ :: args => args.any fun a => (FieldProjection.path? a).any fun (root,_) =>
-      FieldProjection.recordReceiver d root && !d.slots.any (·.name == a)
+  | _ :: args => args.any fun a => (unboundPath? d a).any fun (root,_) =>
+      FieldProjection.recordReceiver d root
   | [] => false
 
 def operation (records : List Record) (d : Proc) (line : Line) (b : Builder) : Result (Builder × Line) := do
