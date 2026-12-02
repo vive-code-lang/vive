@@ -228,6 +228,64 @@ fn encode edit msg:mutbytes start -> tail
   if (Whole.certify (packageCatalog [changed] p units) selected).isOk then
     throw (IO.userError "accepted a write at a different offset")
 
+/-- The inner read names its byte layout and publishes its staged
+    output only after successful access. Changing byte order must fail. -/
+private def testLayout : IO Unit := do
+  let src := "bytefields Header 6 count:u16be@4
+private fn read(data:bytes) -> n:word
+  stage(results)
+  bytes.read n data Header.count ?
+  set extra Header.extent
+  return n +% extra
+fn decode(data:bytes) -> out:word = read(data)?
+"
+  let (files,p) ← unit src
+  allClaims p (report files p) ["decode"]
+  let (graph,named) ← IO.ofExcept (p.prepareRoots "decode")
+  let selected ← IO.ofExcept <| Selection.validate (Selection.standalone p) p graph named "decode"
+  let (edited,_) ← unit (src.replace "u16be" "u16le")
+  if (Whole.certify (fileCatalog edited p) selected).isOk then
+    throw (IO.userError "accepted a different byte order")
+
+/-- Keep the caller and the wrapper fixed while switching which child
+    of the split is reversed by a generic worker in another package. -/
+private def testSlices : IO Unit := do
+  let dir ← IO.currentDir
+  let admit := fun name src deps =>
+    let request : Compiler.Package.SourceRequest :=
+      {identity := name, directory := dir.toString,sources := ["lib.vive"]}
+    Compiler.Package.admitSources request deps [] (some (Std.HashMap.ofList [((dir / "lib.vive").toString,src)]))
+  let child := "fn change<T>(edit left right:mutslice<T>)
+  slice.reverse right ?
+"
+  let dep ← admit "cuts@1" child []
+  let caller := "fn scan(edit data:buffer<word>, n:word)
+  split.call(change<word>, data, n) ?
+"
+  let app ← admit "user@1" caller [dep.product.image]
+  let units := [app.product.image,dep.product.image]
+  let p ← IO.ofExcept (Compiler.Package.link units)
+  let (graph,named) ← IO.ofExcept (p.prepareRoots "scan")
+  let selected ← IO.ofExcept <| Selection.validate (Selection.packages units) p graph named "scan"
+  discard <| IO.ofExcept (Whole.certify (packageCatalog [app,dep] p units) selected)
+  let edited ← admit "cuts@1" (child.replace "reverse right" "reverse left") []
+  if (Whole.certify (packageCatalog [app,edited] p units) selected).isOk then
+    throw (IO.userError "accepted an edit on the other exclusive child")
+
+/-- A declared external body is a boundary. Its symbol and callback
+    still come from the retained header, including its type arguments. -/
+private def testProvider : IO Unit := do
+  let path := (← IO.currentDir) / "tests/integration/objects/generic.vive"
+  let text ← IO.FS.readFile path
+  let files ← Source.load path
+  let input ← IO.ofExcept (Compiler.fromFiles files)
+  let (graph,named) ← IO.ofExcept (input.prepareRoots "visit_one")
+  let sel ← IO.ofExcept <| Selection.validate (Selection.standalone input) input graph named "visit_one"
+  discard <| IO.ofExcept (Whole.certify (fileCatalog files input) sel)
+  let edited ← Source.load path [(path.toString,text.replace "visit_cell" "another_provider")]
+  if (Whole.certify (fileCatalog edited input) sel).isOk then
+    throw (IO.userError "accepted a changed foreign symbol")
+
 /-- Read the real KV packet format and its independently admitted standard
     library. The request decoder transfers a nested variant, and seal writes
     a header before borrowing the edited bytes to compute a checksum. -/
@@ -332,6 +390,9 @@ def main : IO Unit := do
   testEarlierRead
   testDeclarations
   testPacket
+  testLayout
+  testProvider
+  testSlices
   testModes
   testFieldActual
   testJournal

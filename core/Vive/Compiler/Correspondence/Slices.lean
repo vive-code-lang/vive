@@ -1,0 +1,72 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Selection
+
+/-! Recover each exclusive child's scalar window and its generated
+    adapters from the original declarations, before specialization. -/
+namespace Vive.Compiler.Correspondence.Slices
+open Core
+
+structure Projection where
+  original? : Option Proc
+  worker : Proc
+  source : ExclusiveSlices.Authored
+  scope : ProcedureScope
+
+abbrev Index := Std.HashMap String Projection
+
+/-- Only the naming and ABI rules of the source expansion are shared.
+    A retained body is read again with its lexical observations. -/
+def index (program : Program) (headers : List Proc := []) (slices : List SliceInterface := [])
+    (identity := "") : Result Index := do
+  let sources ← program.procs.mapM ValueInputs.expand
+  let (p,workers,some authored,_) ← ExclusiveSlices.lower {program with procs := sources}
+    headers slices identity (retain := true) | return {}
+  let scope ← (← ProcedureScope.bind p.procs (!identity.isEmpty)).addImports headers
+  let mut publics := scope.publics
+  let mut result := {}
+  for w in workers do
+    let target ← scope.resolve w.origin w.name
+    publics := publics.insert w.name target
+  for (alias,target) in authored.importedNames do
+    if let some d := headers.find? (·.name == target) then publics := publics.insert alias d
+  let scope := {scope with publics}
+  for w in workers do
+    let target ← scope.resolve w.origin w.name
+    result := result.insert target.name ⟨none,w,authored,scope⟩
+  for d in sources do
+    if (ExclusiveSlices.children d).isEmpty &&
+        !d.body.any (fun l => ["split.call","ranges.call"].contains (l.words.headD "")) then continue
+    let raw ← authored.scope.resolve d.origin d.name
+    let some (origin,spelling) := authored.targets[raw.name]? | throw s!"missing slice declaration '{raw.name}'"
+    let target ← scope.resolve origin spelling
+    result := result.insert target.name ⟨some d,{target with name := spelling},authored,scope⟩
+  return result
+
+def Projection.resolve (p : Projection) (name : String) : Option String := do
+  let _ ← (p.source.scope.resolve p.worker.origin name).toOption
+  return name
+
+def Projection.specialize (p : Projection) (types : List Ty) :=
+  Selection.decl p.worker ⟨p.worker.name,types⟩ p.worker.name
+
+/-- Preserve symbolic labels at the start and end of every recorded
+    expression when the child frame is expanded. Bind each generated
+    call in its defining module before selecting concrete type arguments. -/
+def Projection.expand (p : Projection) (types : List Ty) (name : String) (body : Option Proc) :
+    Result Proc := do
+  let d ← match body,p.original? with
+    | none,none => pure p.worker
+    | some d,some orig => do
+      let some replay := p.source.replay? | throw "missing child frame bindings"
+      let group ← replay {d with name := orig.name, params := orig.params, isMethod := orig.isMethod}
+      let some d := group.find? (·.name == p.worker.name) | throw "missing exclusive worker"
+      pure d
+    | _,_ => throw "missing exclusive worker source"
+  let lines ← d.body.mapM fun line => do
+    let "call" :: target :: args := line.words | return line
+    let callee ← p.scope.resolve d.origin (Vive.Source.Targets.name target)
+    let ts := line.resolvedCall.map fun ts => ts.map (·.subst (d.params.zip types))
+    return {line with content := .ofWords ("call" :: callee.name :: args),resolvedCall := ts}
+  return Selection.decl {d with body := lines} ⟨d.name,types⟩ name
+
+end Vive.Compiler.Correspondence.Slices

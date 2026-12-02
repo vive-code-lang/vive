@@ -44,6 +44,8 @@ private def parallel (s : Source) (d : Proc) (line : Core.Line) (words : List St
   appendCall s d line (right ++ ["->",ny,nn])
 
 private def appendLine (s : Source) (input : Checked) (d : Proc) (line : Vive.Source.Line) : Result Proc := do
+  let line : Core.Line := {location := line.location,content := line.content}
+  let line ← ByteFields.resolveLine s.byteFields (FieldProjection.recordReceiver d) line
   let (label,words) := Vive.Source.statement line.words
   let d := label.elim d fun n => {d with labels := (n,d.body.size) :: d.labels}
   let raw : Core.Line := {location := line.location,content := .text words}
@@ -61,6 +63,10 @@ private def appendLine (s : Source) (input : Checked) (d : Proc) (line : Vive.So
     let d ← appendCall s d {raw with tailCall := true} (args ++ ["->",yes,no])
     return {d with labels := (yes,d.body.size) :: (no,d.body.size+1) :: d.labels,
                    body := d.body ++ #[{raw with content := ["return","ok"]},{raw with content := ["return","err"]}]}
+  | "split.call" :: target :: args | "ranges.call" :: target :: args | "edit.call" :: target :: args =>
+    let (name,types) ← invocation s target
+    let line := {raw with content := .text (words.head! :: name :: args),resolvedCall := some types}
+    return {d with body := d.body.push line}
   | "call" :: args => appendCall s d raw args
   | "call.isolated" :: args => appendCall s d {raw with isolatedCall := true} args
   | op :: args =>
@@ -179,7 +185,13 @@ def scriptFrom (s : Source) (input : Checked) (name origin : String) (locals : A
     (lines : Array Vive.Source.Line) (uses : Array Surface.Frame.Calculation := #[])
     (matchGuards : Std.HashMap Nat (Array Vive.Source.Line) := {})
     (reads : Array Surface.Frame.ScalarRead := #[]) (predicates : Array Surface.Frame.Predicate := #[]) : Result Script := do
-  let d ← commands s input name origin locals lines {calculations := uses,reads,predicates} matchGuards
+  let read := fun source => commands source input name origin locals lines
+    {calculations := uses,reads,predicates} matchGuards
+  let d ← match s.slice? with
+    | none => read s
+    | some p => do
+      let body ← p.original?.mapM fun _ => read {s with inst := [],slice? := none}
+      p.expand s.inst name body
   let procs := input.procs.map (·.decl)
   let p : Program := {records := input.records,procs}
   let scope : ProcedureScope := {procs,publics := Std.HashMap.ofList (procs.map fun q => (q.name,q))}
@@ -241,6 +253,7 @@ private def observed (s : Source) (st : Surface.Frame.State) : Result Surface.Fr
   return ⟨locals,lines,{},{}⟩
 
 def readScript (s : Source) (input : Checked) (name origin : String) : Result Script := do
+  if s.slice?.any (·.original?.isNone) then return ← scriptFrom s input name origin #[] #[]
   let body ← observed s (← s.elaborate origin)
   let o := body.expressions
   scriptFrom s input name origin body.locals body.lines o.calculations body.matchGuards o.reads o.predicates

@@ -233,6 +233,9 @@ structure Authored where
   scope : ProcedureScope
   targets : Std.HashMap String (String × String)
   importedNames : List (String × String) := []
+  /-- The proof reader uses the same naming environment for independently
+      observed commands and their labels. Ordinary admission discards it. -/
+  replay? : Option (Proc → Result (List Proc)) := none
 
 def Authored.interfaces (a : Authored) (scope : ProcedureScope) : List SliceInterface :=
   a.scope.procs.filterMap fun d => do
@@ -261,7 +264,7 @@ def Authored.linkMethods (authored : Authored) (finalScope : ProcedureScope)
 
 /-- Only freshly generated workers may link across their source modules. -/
 def lower (p : Program) (headers : List Proc := []) (external : List SliceInterface := [])
-    (packageName := "") : Result (Program × List Proc × Option Authored × List (Proc × ResidentCall)) := do
+    (packageName := "") (retain := false) : Result (Program × List Proc × Option Authored × List (Proc × ResidentCall)) := do
   let hasChild := p.procs.any fun d => d.args.any fun a => (element? a.ty).isSome
   let usesSplit := !external.isEmpty && p.procs.any fun d =>
     d.body.any fun line => ["split.call","ranges.call"].contains (line.words.headD "")
@@ -285,7 +288,8 @@ def lower (p : Program) (headers : List Proc := []) (external : List SliceInterf
     let generic ← scope.resolve b.origin b.method "procedure"
     if (children generic).isEmpty then return []
     return [generic.name, (← scope.resolve b.origin b.target).name]
-  let ps ← p.procs.mapM fun d => (lowerProc scope ids edits n pairs bound d).mapError fun e => s!"{d.location}: {e}"
+  let replay := lowerProc scope ids edits n pairs bound
+  let ps ← p.procs.mapM fun d => (replay d).mapError fun e => s!"{d.location}: {e}"
   let workers := (p.procs.zip ps).flatMap fun (source, group) =>
     if (children source).isEmpty then [] else group
   let usesSwap := p.procs.any fun d => d.body.any fun l => l.words.head? == some "slice.swap"
@@ -295,6 +299,6 @@ def lower (p : Program) (headers : List Proc := []) (external : List SliceInterf
   let targets : Std.HashMap String (String × String) :=
     (p.procs.zip locals.procs).foldl (init := {}) fun names (source, linked) =>
       names.insert linked.name (source.origin, (ids.lookup linked.name).getD source.name)
-  return ({p with procs := operations ++ ps.flatten}, operations ++ workers, some ⟨scope, targets, aliases⟩, editWorkers)
+  return ({p with procs := operations ++ ps.flatten}, operations ++ workers, some ⟨scope, targets, aliases, if retain then some replay else none⟩, editWorkers)
 
 end Vive.Core.ExclusiveSlices

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Selection
+import Vive.Compiler.Correspondence.Slices
 import Vive.Core.Typing
 import Vive.Core.Reference.FrameOccupancy.Composition
 
@@ -18,12 +18,26 @@ structure Source where
   environment : Vive.Source.FrameInterface := {}
   defaults : Surface.Frame.PlaceTypes := {}
   layouts : List Vive.Source.Module := []
+  byteFields : List ByteFields := []
+  slice? : Option Slices.Projection := none
   imports : List Vive.Std.Library := []
   /-- A lifted worker replays the lexical body in its enclosing scope. -/
   enclosing : Option (Vive.Source.Declaration × Vive.Source.Signature) := none
 
 def Source.deadlockFree (s : Source) :=
-  ((s.declaration.words.drop 2).dropWhile (· == "cold")).head? == some "deadlock_free"
+  (s.slice?.map (·.worker.deadlockFree)).getD <|
+    ((s.declaration.words.drop 2).dropWhile (· == "cold")).head? == some "deadlock_free"
+
+deriving instance DecidableEq for ChildWindow
+
+def Source.windows (s : Source) :=
+  (s.slice?.map (·.worker.childWindows)).getD []
+
+def Source.readonly (s : Source) :=
+  (s.slice?.map (·.worker.requiredReadOnly)).getD s.signature.requiredReadOnly
+
+def Source.capabilities (s : Source) :=
+  s.slice?.elim (Frontend.parseCapabilities s.imports s.signature) (fun p => pure p.worker.capabilities)
 
 /-- Named groups are lexical declarations. Expand only their schemas,
     preserving hidden field names, nominal positions, and both states. -/
@@ -52,7 +66,8 @@ structure Port where
 def Port.live (port : Port) (ok : Bool) := if ok then port.yes else port.no
 
 private def port (d : Proc) (s : Slot) : Port :=
-  ⟨s.name,s.ty,s.live,d.liveOnExit true s,d.liveOnExit false s,d.valueInputs.contains s.name,s.origins,
+  let name := (s.binding.map FormalBinding.name).getD s.name
+  ⟨name,s.ty,s.live,d.liveOnExit true s,d.liveOnExit false s,d.valueInputs.contains name,s.origins,
     s.exactRoot?.bind (fun n => (Check.slotIndex d n).toOption),s.brand⟩
 
 def Source.slot (s : Source) (name ty : String) (live : Bool) : Result Slot := do
@@ -72,6 +87,9 @@ def Source.slot (s : Source) (name ty : String) (live : Bool) : Result Slot := d
   return {name,ty := t.subst (s.params.zip s.inst),live,origins}
 
 def Source.ports (s : Source) : Result (List Port) := do
+  if let some projection := s.slice? then
+    let d := projection.specialize s.inst
+    return d.args.map (port d)
   let sig := s.signature
   let formals := sig.formals
   if sig.entry.any (· matches .group _) then throw "missing frame layout"
@@ -89,18 +107,19 @@ structure Contract (s : Source) (q : CheckedProc) where
   authored : List Port
   parsed : s.ports = .ok authored
   same : authored = q.decl.args.map (port q.decl)
-  readonly : s.signature.requiredReadOnly = q.decl.requiredReadOnly
-  grants : (Frontend.parseCapabilities s.imports s.signature).toOption = some q.decl.capabilities
+  readonly : s.readonly = q.decl.requiredReadOnly
+  grants : s.capabilities.toOption = some q.decl.capabilities
   protocol : s.deadlockFree = q.decl.deadlockFree
+  children : s.windows = q.decl.childWindows
 
 def contract (s : Source) (q : CheckedProc) : Result (Contract s q) :=
   match parsed : s.ports with
   | .error e => .error e
   | .ok ps =>
-    if same : ps = q.decl.args.map (port q.decl) ∧ s.signature.requiredReadOnly = q.decl.requiredReadOnly ∧
-        (Frontend.parseCapabilities s.imports s.signature).toOption = some q.decl.capabilities ∧
-        s.deadlockFree = q.decl.deadlockFree then
-      .ok ⟨ps,parsed,same.1,same.2.1,same.2.2.1,same.2.2.2⟩
+    if same : ps = q.decl.args.map (port q.decl) ∧ s.readonly = q.decl.requiredReadOnly ∧
+        s.capabilities.toOption = some q.decl.capabilities ∧
+        s.deadlockFree = q.decl.deadlockFree ∧ s.windows = q.decl.childWindows then
+      .ok ⟨ps,parsed,same.1,same.2.1,same.2.2.1,same.2.2.2.1,same.2.2.2.2⟩
     else .error "source and checked parameter types, exit ownership, loan roots or capabilities differ"
 
 theorem Contract.returned {i : Nat} {f : Port} (cert : Contract s q)

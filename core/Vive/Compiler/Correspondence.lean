@@ -135,7 +135,7 @@ private def sourceClaims (transitive : Bool) (source : Result Authored) (input g
     let sig := match checks.types with
       | .error e => ProofReport.unsupported graph e.procedure e.pc e.reason
       | .ok _ => proved ["Frame.Contract.checkedExit"]
-          ["The authored slot types, entry modes, exit occupancy and loan origins agree with the checked signature",
+          ["After frame expansion the slot types, entry modes, exit occupancy, loan origins and child windows agree with the checked signature",
            "Every reachable abstract return satisfies that signature and the local disposal obligations"]
           ["Resolved Surface signature and annotated Core control flow", "No concrete execution claim"]
     let rows := fun e o => ("sourceContract",sig) :: pair e o
@@ -177,7 +177,8 @@ private def whole {v : Selection.Validation src linked graph named root}
   let mut foreign := #[]
   for m in cert.members do
     match m.authored with
-    | some (.framed _) => framed := framed + 1
+    | some (.framed s) =>
+      if s.slice?.any (fun p => p.original?.isNone) then generated := generated + 1 else framed := framed + 1
     | some (.value e) =>
       if e.adapter?.isSome then generated := generated + 1 else values := values + 1
     | none =>
@@ -190,7 +191,7 @@ private def whole {v : Selection.Validation src linked graph named root}
     ["All retained framed and brace bodies, including recursive and generic instances, are interpreted together",
      "Each remaining worker has an admitted Core definition, a generated adapter or key recipe, or a declared provider",
      "The source and target programs have the same finite outcomes, memory and provider state in both directions"]
-    ["Lexical expansion and operand typing in each defining scope, including brace operators, constants, guards and ABI layouts",
+    ["Lexical expansion and operand typing in each defining scope, including brace operators, constants, guards, ABI layouts and expansion of exclusive slice bounds",
      "Declared input frames and selected Core originals",
      "Reference semantics with the same provider oracle. Fuel and fault locations may differ"]
   let .object fields := claims | return claims

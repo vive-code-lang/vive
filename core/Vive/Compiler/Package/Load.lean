@@ -142,6 +142,8 @@ structure Admitted where
   modules : List Source.Module
   paths : List String
   sources : Surface.Package.Prepared
+  /-- Only a retained source unit needs its exact slice import environment. -/
+  sliceImports? : Option (String × List Unit) := none
 
 /-- The package builder and editor admit the same units and check the same
     refinements. Only an editor supplies an overlay and retains located syntax. -/
@@ -174,6 +176,7 @@ def admitSources (r : SourceRequest) (deps : List Unit) (old : List (String × P
     let path := System.FilePath.mk r.directory / contract
     let expected ← IO.ofExcept (Json.parse (← IO.FS.readFile path))
     IO.ofExcept ((Promises.check result.image prepared.logical expected).mapError fun err => s!"{path}: {err}")
-  return ⟨result,modules,paths,prepared⟩
+  let children := overlay.isSome && result.image.members.any (fun m => !m.signature.childWindows.isEmpty)
+  return ⟨result,modules,paths,prepared,if children then some (r.identity,deps) else none⟩
 
 end Vive.Compiler.Package

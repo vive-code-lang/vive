@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Values
 import Vive.Compiler.Correspondence.Control
+import Vive.Compiler.Correspondence.Definitions
 import Vive.Compiler.Package.Load
 
 namespace Vive.Compiler.Correspondence
@@ -21,37 +22,48 @@ private def missing : Result α := .error "no retained, unambiguous Surface defi
 def Catalog.retained (catalog : Catalog) : Sources := fun name => do
   (← catalog name).elim missing pure
 
-/-- Unspellable suffixes disambiguate private Core declarations. A source
-    name is bound in its own module before consulting public symbols. -/
-private def lexical (p : Checked) (origin : String) (symbol : String → String) (n : String) :=
-  let key := symbol n
-  let local_ := p.procs.find? fun q =>
-    q.decl.origin == origin && Source.Targets.name ((q.decl.name.splitOn "@").head!) == key
-  let public_ := fun _ => (p.findProc? key).filter (!·.decl.isPrivate)
-  (local_.orElse public_).map (·.decl.name)
-
 private structure Layouts where
   schemas : List Source.Module
   bindings : Std.HashMap (String × String) Source.Signature
+  fields : List ByteFields
+  types : Option (Thunk (Result TypeScope))
+  privateVariants : Std.HashMap String (List (List String))
+  providers : Thunk (Result (Std.HashMap String Proc))
 
 /-- Group members with no advertised type collect evidence across the
     source call graph. Keep the schemas to expand explicit argument cuts. -/
-private def frameLayouts (modules : List Source.Module) : Result Layouts := do
+private def frameLayouts (p : Checked) (names : Definitions) (modules : List Source.Module) : Result Layouts := do
   let schemas := modules.filterMap fun m =>
     let declarations := m.declarations.filter (·.words.head? == some "frame")
     if declarations.isEmpty then none else some {m with declarations}
   let mut bindings := {}
+  let mut fields := []
+  let mut hosts := []
+  let mut aliases := []
+  let mut variants := {}
   for m in ← Frontend.Layouts.resolve modules do
+    let file := m.file.getD ""
+    let owned := m.declarations.toList.filterMap fun d =>
+      if d.isPrivate && d.words.head? == some "variant" then some d.words else none
+    variants := variants.insert file owned
     for d in m.declarations do
-      if let some p := d.procedure then
-        bindings := bindings.insert (m.file.getD "",p.name) p.frame
-  return ⟨schemas,bindings⟩
+      match d.words with
+      | "bytefields" :: _ => fields := (← ByteFields.parse d.words) :: fields
+      | "host" :: n :: _ => hosts := n :: hosts
+      | "type" :: _ => aliases := (← parseAlias d.header.location d.words) :: aliases
+      | _ => pure ()
+      if let some f := d.procedure then bindings := bindings.insert (file,f.name) f.frame
+  let types := if hosts.isEmpty then none else some (Thunk.mk fun _ =>
+    TypeScope.prepare aliases (p.records.map fun r => (r.name,r.params.length)) hosts)
+  return ⟨schemas,bindings,fields,types,variants,Thunk.mk fun _ => names.providers modules⟩
 
 private def bindLayouts (schemas : Thunk (Result Layouts)) (file : String)
     (s : Frame.Source) : Result Frame.Source := do
+  let layouts ← schemas.get
+  let calls := {s.environment.calls with aliasScope := layouts.types <|> s.environment.calls.aliasScope}
+  let s := {s with byteFields := layouts.fields,environment := {s.environment with calls}}
   unless s.signature.entry.any (· matches .group _) ||
       (s.signature.ok.fields ++ s.signature.err.fields).any (·.startsWith "%") do return s
-  let layouts ← schemas.get
   let s := {s with layouts := layouts.schemas}
   let decl ← s.expand file #[]
   let some p := decl.procedure | throw "missing framed declaration"
@@ -74,7 +86,7 @@ private def lifted (file proc : String) (s : Frame.Source) : Result (Option Auth
       return some (.framed child)
   return none
 
-private def frameSource (environment : Source.FrameInterface) (unit : Surface.Frame.Pending) (file proc : String)
+private def frameSource (layouts : Thunk (Result Layouts)) (environment : Source.FrameInterface) (unit : Surface.Frame.Pending) (file proc : String)
     (types : Surface.Frame.TypeNames) (resolve : String → Option String) : Result (Option Authored) := do
   let mut scopes := []
   for d in unit.unit.declarations do
@@ -82,17 +94,17 @@ private def frameSource (environment : Source.FrameInterface) (unit : Surface.Fr
     let sig ← declaredProc f.name
     let some body := unit.bodies[(d.header.number,d.header.column)]? | continue
     let source : Frame.Source := {signature := f.frame,body,types,resolve,params := sig.params,declaration := d,environment}
-    if resolve sig.name == some proc then return some (.framed source)
+    if resolve sig.name == some proc then return some (.framed (← bindLayouts layouts file source))
     if body.tokens.any (·.text == "fn") then scopes := source :: scopes
   for s in scopes do
-    if let some child ← lifted file proc s then return some child
+    if let some child ← lifted file proc (← bindLayouts layouts file s) then return some child
   return none
 
-private def direct (schemas : Thunk (Result Layouts)) (environment : Source.FrameInterface) (p : Checked) (file proc : String) (captured : Surface.Package.FramedText) :
-    Result (Option Authored) := do
+private def direct (schemas : Thunk (Result Layouts)) (environment : Source.FrameInterface)
+    (file proc : String) (captured : Surface.Package.FramedText)
+    (resolve : String → Option String) : Result (Option Authored) := do
   let environment := {environment with tables := captured.tables}
   let scope := captured.names
-  let resolve := lexical p file scope.symbol
   let lines := captured.text.splitOn "\n"
   let headers := captured.headers.toList
   let entry := headers.find? fun (_,h) => h.declaration.procedure.any fun d =>
@@ -110,7 +122,8 @@ private def direct (schemas : Thunk (Result Layouts)) (environment : Source.Fram
       | _ => none
     let tokens ← h.body file (String.intercalate "\n" rows) (line+1)
     let mut imports := []
-    let mut shapes := environment.shapes
+    let variants := (← schemas.get).privateVariants.getD file []
+    let mut shapes := variants.foldl Surface.Frame.RecordShapes.add environment.shapes
     let mut defaults := {}
     let mut qualifier := ""
     for (text,i) in (lines.take (line-1)).zipIdx do
@@ -169,15 +182,15 @@ private def valueSources (front : Surface.Pipeline) (layouts : Std.HashMap Strin
   let extra := Thunk.mk fun _ => adapters result
   return fun n => result[n]?.orElse fun _ => extra.get[n]?
 
-private def moduleSources (files : Source.Files) (p : Checked) (file : String) : Result ValueSources := do
+private def moduleSources (files : Source.Files) (names : Definitions) (file : String) : Result ValueSources := do
   let some snapshot := files.surfaceCaptures[file]? | missing
   let docs := files.lexicalTexts.insertMany files.texts
   let f ← Surface.Frontend.admit (← Surface.ModuleGraph.restore snapshot docs)
   let scope := files.names.getD file {}
   let (layouts,_) ← f.physical
-  return valueSources f.toPipeline layouts (lexical p file scope.symbol)
+  return valueSources f.toPipeline layouts (names.resolve file ∘ scope.symbol)
 
-private def mixedSources (files : Source.Files) (p : Checked) (file : String) : Result ValueSources := do
+private def mixedSources (files : Source.Files) (names : Definitions) (file : String) : Result ValueSources := do
   let (_,_,front) ← match files.surfaceCaptures[file]? with
     | some c => Source.frameGraph (← Surface.ModuleGraph.restore c (files.lexicalTexts.insertMany files.texts))
     | none =>
@@ -187,38 +200,67 @@ private def mixedSources (files : Source.Files) (p : Checked) (file : String) : 
   let scope := files.names.getD file {}
   let (_,targets) := Source.valueCalls front.graph
   let (layouts,_) ← front.physical targets
-  return valueSources front.toPipeline layouts (lexical p file scope.symbol)
+  return valueSources front.toPipeline layouts (names.resolve file ∘ scope.symbol)
 
 private def environment (shared own : Source.FrameInterface) : Source.FrameInterface :=
   {shared with calls := shared.calls.withLocals own.calls
                shapes := shared.shapes.insertMany own.shapes.toList
                tables := shared.tables.insertMany own.tables.toList}
 
+/-- An external worker has a declared ABI but no Surface body. Resolve
+    its name against the captured declaration, including vtable members. -/
+private def declaredProvider (layouts : Thunk (Result Layouts)) (names : Definitions) (p : Checked)
+    (q : CheckedProc) : Result Bool := do
+  let some d := (← (← layouts.get).providers.get)[q.decl.name]? | do
+    if q.decl.nativeLeaf matches some (.external _) | some (.indirect _) then
+      throw s!"missing declaration for foreign worker '{q.decl.sourceName}'"
+    return false
+  let d := {d with callback := ← names.callback p d}
+  if Selection.SameContract d q.decl then return true
+  throw s!"provider declaration differs at '{q.decl.sourceName}'"
+
+private def withProjection (names : Definitions) (index : Slices.Index) (q : CheckedProc)
+    (read : String → (String → Option String) → Result (Option Authored)) : Result (Option Authored) := do
+  let some b := index[q.decl.name]? | read q.decl.name (names.resolve q.decl.origin)
+  let some orig := b.original? | return some (.framed {
+    signature := default,body := ⟨#[],none⟩,slice? := some b,params := b.worker.params})
+  match ← read orig.name b.resolve with
+  | some (.framed s) => return some (.framed {s with slice? := some b})
+  | none => return none
+  | _ => throw "expected a framed slice worker"
+
 /-- Restore captured lexical source once per queried module. -/
 def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
-  let layouts := Thunk.mk fun _ => files.modules.bind frameLayouts
-  let values := files.surfaceModules.map fun file _ => Thunk.mk fun _ => moduleSources files p file
-  let mixed := files.frames.map fun file _ => Thunk.mk fun _ => mixedSources files p file
+  let names := Definitions.index p
+  let modules := Thunk.mk fun _ => files.modules
+  let layouts := Thunk.mk fun _ => modules.get.bind (frameLayouts p names)
+  let children := Thunk.mk fun _ => do
+    if !p.procs.any (fun q => !q.decl.childWindows.isEmpty) then return {}
+    Slices.index (← Frontend.declarations (← modules.get)).program
+  let values := files.surfaceModules.map fun file _ => Thunk.mk fun _ => moduleSources files names file
+  let mixed := files.frames.map fun file _ => Thunk.mk fun _ => mixedSources files names file
   fun n => do
     let proc ← p.procedure n
+    if ← declaredProvider layouts names p proc then return none
     let origin := proc.decl.origin
     let scope := files.names.getD origin {}
-    let resolve := lexical p origin scope.symbol
-    if let some module := values[origin]? then
-      let some c := (← module.get) n | missing
-      return some (.value c)
-    let imports := files.frameImports.getD origin {}
-    if let some unit := files.frames[origin]? then
-      let env := environment imports (← Source.FrameInterface.ofModule unit.unit)
-      if let some source ← frameSource env unit origin n scope.types resolve then return some source
-      let some module := mixed[origin]? | missing
-      let some c := (← module.get) n | missing
-      return some (.value c)
-    if let some prepared := files.preparedFrames[origin]? then
-      let some src := files.texts.lookup origin | missing
-      let env := environment imports prepared.scope
-      return ← direct layouts env p origin n (.ofFile src prepared scope imports.tables)
-    return none
+    withProjection names (← children.get) proc fun n lookup => do
+      let resolve := lookup ∘ scope.symbol
+      if let some module := values[origin]? then
+        let some c := (← module.get) n | missing
+        return some (.value c)
+      let imports := files.frameImports.getD origin {}
+      if let some unit := files.frames[origin]? then
+        let env := environment imports (← Source.FrameInterface.ofModule unit.unit)
+        if let some source ← frameSource layouts env unit origin n scope.types resolve then return some source
+        let some module := mixed[origin]? | missing
+        let some c := (← module.get) n | missing
+        return some (.value c)
+      if let some prepared := files.preparedFrames[origin]? then
+        let some src := files.texts.lookup origin | missing
+        let env := environment imports prepared.scope
+        return ← direct layouts env origin n (.ofFile src prepared scope imports.tables) resolve
+      return none
 
 def fileSources (files : Source.Files) (p : Checked) : Sources :=
   (fileCatalog files p).retained
@@ -236,13 +278,12 @@ private def vocabulary (units : List Package.Unit) :
       shared := {environment shared own with calls := shared.calls.publish own.calls}
   return ({shared with calls := shared.calls.bindAliases}, files)
 
-private def packageSource (layouts : Thunk (Result Layouts)) (v : Source.FrameInterface × Std.HashMap String Source.FrameInterface) (a : Package.Admitted) (p : Checked) (n : String) : Result (Option Authored) := do
-  let some q := p.findProc? n | missing
+private def packageSource (layouts : Thunk (Result Layouts)) (v : Source.FrameInterface × Std.HashMap String Source.FrameInterface)
+    (a : Package.Admitted) (q : CheckedProc) (n : String) (resolve : String → Option String) : Result (Option Authored) := do
   let env := environment v.1 (v.2.getD q.decl.origin {})
   if let some captured := a.sources.direct[q.decl.origin]? then
-    return ← direct layouts env p q.decl.origin n captured
+    return ← direct layouts env q.decl.origin n captured (resolve ∘ captured.names.symbol)
   let some index := a.sources.index? | return none
-  let resolve := lexical p q.decl.origin id
   let checked : Surface.CheckedModule := {types := index.types,functions := index.functions}
   let values := valueSources ⟨#[],checked,index.providers,index.ownership⟩ index.layouts resolve
   if let some c := values n then return some (.value c)
@@ -256,19 +297,29 @@ private def packageSource (layouts : Thunk (Result Layouts)) (v : Source.FrameIn
       let target ← (ctx.resolve ((Surface.Site.atPosition 0 0).token name)).toOption
       resolve target.text
     let calls := a.sources.frameScope ctx v.1.calls env.calls
-    let some definition ← frameSource {env with calls} unit q.decl.origin n ctx.typeNames local_ | missing
+    let some definition ← frameSource layouts {env with calls} unit q.decl.origin n ctx.typeNames local_ | missing
     return some definition
   return none
 
+private def packageSlices (a : Package.Admitted) : Result Slices.Index := do
+  let some (identity,deps) := a.sliceImports? | return {}
+  let imports ← Package.coalesce deps
+  let (decls,_) ← Frontend.packageDeclarations a.modules imports.headers
+  Slices.index decls.program (imports.members.map (·.signature)) imports.slices identity
+
 def packageCatalog (sources : List Package.Admitted) (p : Checked)
     (units : List Package.Unit := sources.map (·.product.image)) : Catalog :=
+  let names := Definitions.index p
   let vocab := Thunk.mk fun _ => vocabulary units
-  let layouts := Thunk.mk fun _ => frameLayouts <|
+  let layouts := Thunk.mk fun _ => frameLayouts p names <|
     (sources.flatMap (·.modules)) ++ (units.flatMap (·.headers)).filter fun m =>
       !sources.any (fun a => a.modules.any (·.file == m.file))
+  let packages := sources.map fun a => (a,Thunk.mk fun _ => packageSlices a)
   fun n => do
-    let some a := sources.find? (fun unit => unit.product.image.members.any (·.signature.name == n)) | return none
-    packageSource layouts (← vocab.get) a p n
+    let some (a,children) := packages.find? (fun unit => unit.1.product.image.members.any (·.signature.name == n)) | return none
+    let q ← p.procedure n
+    if ← declaredProvider layouts names p q then return none
+    withProjection names (← children.get) q (packageSource layouts (← vocab.get) a q)
 
 def packageSources (sources : List Package.Admitted) (p : Checked)
     (units : List Package.Unit := sources.map (·.product.image)) : Sources :=
