@@ -111,7 +111,7 @@ private theorem Position.step {q : CheckedProc} (ready : Origin.valid ⟨q.decl,
     cases path with
     | jump site next =>
       refine ⟨_,w,?_,.refl,.setup (banks := banks) (.jump prior site) known next⟩
-      simp [Scheduler.step,Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,bind,Except.bind,pure,Except.pure]
+      simp [Scheduler.step,Scheduler.visit,Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,bind,Except.bind,pure,Except.pure]
     | step site rule onward =>
       rcases rule.sound (policy := policy) (m := w.memory) known with ⟨_,done,fit⟩ | ⟨bad,_⟩
       · exact ⟨_,w,rule.runs site done,.refl,.setup (.op prior site done) fit onward⟩
@@ -153,7 +153,7 @@ private theorem Position.step {q : CheckedProc} (ready : Origin.valid ⟨q.decl,
   | @resume pc slots tag banks _ prior site =>
     subst current
     refine ⟨.returned (.returned tag slots) noGrants banks,w,?_,.refl,.done ⟨_,prior,site⟩⟩
-    simp [Scheduler.step,Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,bind,Except.bind,pure,Except.pure]
+    simp [Scheduler.step,Scheduler.visit,Scheduler.active,Scheduler.advanceFrame,hit site,Machine.advance,site,bind,Except.bind,pure,Except.pure]
   | done path => subst current; exact ⟨_,w,rfl,.refl,.done path⟩
 
 private theorem Position.run {q : CheckedProc} (ready : Origin.valid ⟨q.decl,args⟩ m)

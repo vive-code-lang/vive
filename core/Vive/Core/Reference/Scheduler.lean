@@ -188,11 +188,11 @@ def active (graph : Core.Checked) (cfg : Vive.Runtime.Service.RunOptions) (polic
       (.active {frame := left, held := l, banks := lb}) (.active {frame := right, held := r, banks := rb}),world)
   | _ => advanceFrame graph cfg policy a world
 
-/-- The scheduler only selects an active child. Ordinary data operations and
-    call custody run on the same checked machine as a standalone worker. -/
-def step (graph : Core.Checked) (cfg : Vive.Runtime.Service.RunOptions) (policy : Core.RunPolicy) (tick : Nat) (world : World) :
-    Task → Frontend.Result (Task × World)
-  | .active a => active graph cfg policy a world
+/-- Select one active frame or finish the nearest ready join. The same
+    traversal serves the closed interpreter and explicit provider replies. -/
+def visit {σ : Type} (advance : Activation → σ → Frontend.Result (Task × σ)) (tick : Nat) (world : σ) :
+    Task → Frontend.Result (Task × σ)
+  | .active a => advance a world
   | .returned stop held banks => pure (.returned stop held banks,world)
   | .joining a site cut left right => do
     match left,right with
@@ -208,11 +208,14 @@ def step (graph : Core.Checked) (cfg : Vive.Runtime.Service.RunOptions) (policy 
         | _, .returned .. => true
         | _, _ => tick % 2 == 0
       if takeLeft then
-        let (child,world) ← step graph cfg policy (tick/2) world left
+        let (child,world) ← visit advance (tick/2) world left
         return (.joining a site cut child right,world)
       else
-        let (child,world) ← step graph cfg policy (tick/2) world right
+        let (child,world) ← visit advance (tick/2) world right
         return (.joining a site cut left child,world)
+
+abbrev step (graph : Core.Checked) (cfg : Vive.Runtime.Service.RunOptions) (policy : Core.RunPolicy) :=
+  visit (active graph cfg policy)
 
 structure Outcome where
   stop : Machine.Stop

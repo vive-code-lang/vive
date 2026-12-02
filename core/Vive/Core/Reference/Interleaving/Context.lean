@@ -85,12 +85,12 @@ private theorem Context.join (k : Context) (left : Ordinary l) (right : Ordinary
     Scheduler.step p cfg policy tick w (.joining (k.extend a) site plainCut l r) = .ok (k.enclose bs t,v) := by
   cases left <;> cases right
   case done.done =>
-    rw [Scheduler.step] at step ⊢
+    rw [Scheduler.step,Scheduler.visit] at step ⊢
     simp [rejoin,bind,Except.bind,pure,Except.pure] at step ⊢
     obtain ⟨rfl,rfl⟩ := step
     exact ⟨rfl,rfl⟩
   all_goals
-    rw [Scheduler.step] at step ⊢ <;> try {intros; contradiction}
+    rw [Scheduler.step,Scheduler.visit] at step ⊢ <;> try {intros; contradiction}
     split at step <;> rename_i choose <;> simp only [choose, ↓reduceIte] <;>
       try contradiction
     all_goals obtain ⟨⟨_,_⟩,go,done⟩ := Result.bind_ok step; cases done; simp [go,bind,Except.bind,pure,Except.pure,Context.enclose]

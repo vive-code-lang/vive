@@ -89,18 +89,19 @@ private theorem arrived {arm : Parallel.Arm} (found : Machine.findProc p arm.nam
   obtain ⟨pc',path,stop⟩ := a
   exact .call before call (prepare_empty _ _) (procedure found) path stop
 
-/-- Project an arbitrary nested scheduler join to ordinary frame history.
-    No equality of the two workers' memory histories is needed. -/
-theorem completed (site : Parallel.site q pc = .ok fork) (launch : policy.admitParallel = true)
-    (past : History p policy q start pc s)
-    (lf : Machine.findProc p fork.left.name = .ok lp) (rf : Machine.findProc p fork.right.name = .ok rp)
-    (left : ReturnedAt p policy lp (gather s fork.left) xs l)
-    (right : ReturnedAt p policy rp (gather s fork.right) ys r) :
-    History p policy q start (fork.continuation l r)
+def Replays (q : CheckedProc) (trace : Nat → Slots → Prop) (arm : Parallel.Arm) (before out : Slots) (ok : Bool) :=
+  ∀ pc types y n slots, q.code[pc]? = some (.step (.call arm.name types arm.slots []) y n) →
+    trace pc slots → gather slots arm = gather before arm →
+    trace (if ok then y else n) (restoreArgs (moveArgs slots arm.slots) arm.slots out)
+
+/-- Reconstruct caller slots from the two actual returns. The right
+    child observes identical arguments before and after the left. -/
+theorem replayJoin {trace : Nat → Slots → Prop} (site : Parallel.site q pc = .ok fork)
+    (enter : ∀ i j, q.code[pc]? = some (.step .joinStart i j) → trace i s)
+    (left : Replays q trace fork.left s xs l) (right : Replays q trace fork.right s ys r) :
+    trace (fork.continuation l r)
       (restoreArgs (restoreArgs (moveArgs s (fork.left.slots ++ fork.right.slots)) fork.left.slots xs) fork.right.slots ys) := by
   obtain ⟨_,gate,⟨_,lh⟩,⟨_,yes,no⟩⟩ := ParallelReturn.site_calls _ _ _ site
-  have take := History.op past gate (m := {}) (out := ⟨policy.admitParallel,s,{}⟩) rfl
-  simp only [launch,↓reduceIte] at take
   let after := restoreArgs (moveArgs s fork.left.slots) fork.left.slots xs
   have unchanged : gather after fork.right = gather s fork.right := by
     unfold gather
@@ -109,12 +110,29 @@ theorem completed (site : Parallel.site q pc = .ok fork) (launch : policy.admitP
     intro i member
     have same := (ParallelReturn.sibling_captures fork s xs ys).1 i member
     simp only [CallInventory.value_eq_join, after, same]
-  rw [← unchanged] at right
-  have mid := arrived lf left take lh
+  have mid := left _ _ _ _ _ lh (enter _ _ gate) rfl
   rw [ParallelReturn.joined_slots]
   cases l
-  · exact arrived (tag := r) rf right mid no
-  · exact arrived (tag := r) rf right mid yes
+  · exact right _ _ _ _ after no mid unchanged
+  · exact right _ _ _ _ after yes mid unchanged
+
+/-- Project an arbitrary nested scheduler join to ordinary frame history.
+    The workers need not share a serial memory history. -/
+theorem completed (site : Parallel.site q pc = .ok fork) (launch : policy.admitParallel = true)
+    (past : History p policy q start pc s)
+    (lf : Machine.findProc p fork.left.name = .ok lp) (rf : Machine.findProc p fork.right.name = .ok rp)
+    (left : ReturnedAt p policy lp (gather s fork.left) xs l)
+    (right : ReturnedAt p policy rp (gather s fork.right) ys r) :
+    History p policy q start (fork.continuation l r)
+      (restoreArgs (restoreArgs (moveArgs s (fork.left.slots ++ fork.right.slots)) fork.left.slots xs) fork.right.slots ys) := by
+  apply replayJoin (trace := History p policy q start) site
+  · intro _ _ gate
+    have take := History.op past gate (m := {}) (out := ⟨policy.admitParallel,s,{}⟩) rfl
+    simpa only [launch,↓reduceIte] using take
+  · intro _ _ _ _ _ call before same
+    exact arrived lf (same.symm ▸ left) before call
+  · intro _ _ _ _ _ call before same
+    exact arrived rf (same.symm ▸ right) before call
 
 theorem rejected (site : q.code[pc]? = some (.step .joinStart yes no))
     (deny : policy.admitParallel = false) (past : History p policy q start pc s) :
@@ -134,7 +152,7 @@ theorem launchAt {a : Activation} (site : Parallel.site a.frame.proc a.frame.pc 
   have gate := hit (ParallelReturn.site_calls _ _ _ site).2.1
   have allow : (!policy.admitParallel && !a.frame.proc.decl.body[a.frame.pc]!.totalFork) = false := by
     simpa [launches,← Bool.not_or] using allowed
-  simp only [Scheduler.step,Scheduler.active,gate,allow,Bool.false_eq_true,if_false,
+  simp only [Scheduler.step,Scheduler.visit,Scheduler.active,gate,allow,Bool.false_eq_true,if_false,
     site,lf,rf,Machine.frame,cut,suspend,authority,split,bind,Except.bind,pure,Except.pure]
   exact ⟨_,_,_,rfl,rfl⟩
 
@@ -161,12 +179,12 @@ theorem choose {a : Activation} (authority : a.held = noGrants) (left : Ordinary
       (Scheduler.step p cfg policy tick w (.joining (suspend a fork) fork plainCut l r)) := by
   cases left <;> cases right
   case done.done =>
-    rw [Scheduler.step]
+    rw [Scheduler.step,Scheduler.visit]
     simp only [rejoin,bind,Except.bind,pure,Except.pure]
     obtain ⟨frame,stack,held,banks,saved⟩ := a
     cases authority
     exact .done rfl rfl
   all_goals first | exact .runLeft | exact .runRight |
-    (rw [Scheduler.step] <;> try {intros; contradiction}; split <;> first | exact .runLeft | exact .runRight)
+    (rw [Scheduler.step,Scheduler.visit] <;> try {intros; contradiction}; split <;> first | exact .runLeft | exact .runRight)
 
 end Vive.Core.Reference.Interleaving

@@ -82,7 +82,7 @@ private theorem Cursor.progress {c : Worker p q} (here : Cursor c policy args ba
     | @jump dst =>
       refine ⟨.active {a with frame := ⟨current,dst,slots⟩},w,?_,
         .running (.here (closed _ List.mem_cons_self) frames live (.jump path atPC)),.refl,.same⟩
-      simp [a,Scheduler.step,Scheduler.active,Scheduler.advanceFrame,hit atPC,Machine.advance,atPC,bind,Except.bind,pure,Except.pure]
+      simp [a,Scheduler.step,Scheduler.visit,Scheduler.active,Scheduler.advanceFrame,hit atPC,Machine.advance,atPC,bind,Except.bind,pure,Except.pure]
     | step rule =>
       obtain ⟨out,next,ran,edge,actual,effect⟩ := rule.sound (policy := policy) live fit
       obtain ⟨_,did⟩ := rule.runs (p := p) (cfg := cfg) (a := a) atPC ran
@@ -105,7 +105,7 @@ private theorem Cursor.progress {c : Worker p q} (here : Cursor c policy args ba
       | root =>
         refine ⟨.returned (.returned tag slots) noGrants banks,w,?_,
           .done ⟨⟨_,replied,live,kept,exits⟩,_,path,atPC⟩,.refl,.same⟩
-        simp [Scheduler.step,Scheduler.active,Scheduler.advanceFrame,hit atPC,Machine.advance,atPC,bind,Except.bind,pure,Except.pure]
+        simp [Scheduler.step,Scheduler.visit,Scheduler.active,Scheduler.advanceFrame,hit atPC,Machine.advance,atPC,bind,Except.bind,pure,Except.pure]
       | @call _ caller _ ks ss old prior before _ _ actuals y n callee previous tail rest history state site found part ret =>
         obtain ⟨bs,did⟩ := ordinaryReturn (p := p) (cfg := cfg) (policy := policy) (w := w) (slots := slots)
           (parent := caller) (parked := moveArgs prior actuals) (i := old) (xs := actuals) (y := y) (n := n)
@@ -121,7 +121,7 @@ private theorem Cursor.progress {c : Worker p q} (here : Cursor c policy args ba
         refine ⟨.active resumed,w,?_,.running (.here onward frames live (rejected actual authorized path)),.refl,.same⟩
         have conditional : current.decl.body[pc]!.totalFork = false := gate.conditional
         change current.code[pc]? = _ at actual
-        simp [Scheduler.step,Scheduler.active,hit actual,authorized,conditional,resumed,a,pure,Except.pure]
+        simp [Scheduler.step,Scheduler.visit,Scheduler.active,hit actual,authorized,conditional,resumed,a,pure,Except.pure]
       · obtain ⟨l,r,v,ran,same⟩ := launchAt (a := a) (cfg := cfg) (tick := tick) (w := w) (policy := policy)
           gate.found gate.left.found gate.right.found gate.cut rfl (by simp [launches,authorized])
         have left := closed _ List.mem_cons_self

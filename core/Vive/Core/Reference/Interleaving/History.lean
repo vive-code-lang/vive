@@ -12,7 +12,7 @@ private def ordinary : Instr → Bool
     .step (.alloc ..) .. | .step (.reserve ..) .. | .step (.fromWords ..) .. => false
   | _ => true
 
-private def bounds (size : Nat) : Instr → Bool
+def bounds (size : Nat) : Instr → Bool
   | .jump to => to < size
   | .step _ yes no => yes < size && no < size
   | _ => true
@@ -128,7 +128,7 @@ theorem Tracks.step (control : Covers p) (present : q ∈ p.procs) (before : Tra
     · exact ordinary_step ⟨_,parent,path⟩ here plain ran
     · exact gate_step ⟨_,parent,path⟩ here total ran
   | pending past certified allow lf rf left right il ir =>
-    rw [Scheduler.step.eq_def] at ran
+    rw [Scheduler.step,Scheduler.visit.eq_def] at ran
     dsimp only at ran
     split at ran
     · cases ran; exact .fault
