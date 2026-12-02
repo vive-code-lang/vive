@@ -114,3 +114,21 @@ private def hostPaths : Except String Unit := do
 
 #guard taskContracts.isOk
 #guard hostPaths.isOk
+
+/-- The earlier projection cannot type-check until its subscriber learns
+    the inner record from a later caller. A local alias must keep the wakeup. -/
+private def chain := "module values;
+pub domain N = 0..15;
+pub record Item { field:N; }
+pub record Box { inner:Item; }
+first(item) -> N { return item.field; }
+second(box) -> N { saved := box; return first(saved.inner); }
+pub run(input:Box) -> N { return second(input); }"
+
+private def subscriptions : Bool := Id.run do
+  let .ok m := check chain | return false
+  return m.functions[0]!.params == #[("item",.named "Item")] &&
+    m.functions[1]!.params == #[("box",.named "Box")] &&
+    m.functions.all (fun f => (Annotation.certify m.types m.instances f).isOk)
+
+#guard subscriptions

@@ -29,6 +29,13 @@ An omitted private input has one type for all callers. Discovery follows
 the result and argument types through calls. A newly known type wakes the
 bodies waiting on it. The ordinary body checker diagnoses conflicts.
 
+Lean checks that the [discovery worklist](../../core/Vive/Surface/Elaboration/PrivateInputs.lean)
+terminates. Each scan either removes an unresolved class or decreases the
+number of pending bodies. Merging classes combines their subscribers.
+Only the first resolution of a class can enqueue subscribers. A temporary
+created during a scan has no subscribers of its own. The lexicographic
+measure uses both counts and is erased during compilation.
+
 An outcome's tag has priority when the call has that outcome as its
 context. Otherwise the name can denote a record, a conversion, a numeric
 scheme or a procedure. Consider this pair of declarations.
