@@ -58,8 +58,7 @@ private partial def indexExpr (ix : Index) (e : Expr) (outer : Env) : StateM Sit
   | .unary _ e | .field e _ | .propagate _ e | .awaitTask _ e => indexExpr ix e outer
   | .binary _ a b | .index a _ b => indexExpr ix a outer; indexExpr ix b outer
   | .window a _ b c => indexExpr ix a outer; indexExpr ix b outer; indexExpr ix c outer
-  -- Match values are explicitly refused in task contexts; existing spawn body
-  -- indexing remains separate from scalar expression payload scopes.
+  -- Spawn bodies contain only a direct call, with no local bindings.
   | .spawn .. | .name _ | .literal .. | .boolean .. => pure ()
 
 private def operands : Stmt → Array Expr

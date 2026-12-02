@@ -198,7 +198,10 @@ def elaborate (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet Stri
     match ins with
     | .step op yes no =>
       let (a,body,source) := edge yes u.yes ops lines
-      let (b,body,source) := if !canRefuse op then (a,body,source) else edge no u.no body source
+      -- Even a total left worker retains distinct right-worker entry points.
+      -- Only a shared successor follows the success edge's inserted cleanup.
+      let (b,body,source) := if canRefuse op then edge no u.no body source
+        else (if yes == no then a else no,body,source)
       ops := body.set! pc (.step op a b)
       lines := source
     | _ => pure ()

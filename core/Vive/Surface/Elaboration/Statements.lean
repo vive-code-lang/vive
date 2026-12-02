@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Elaboration.Expressions
-import Vive.Surface.Concurrency.Scope
+import Vive.Surface.Concurrency.Admission
 
 namespace Vive.Surface.Elaboration
 
@@ -29,11 +29,11 @@ private def outcome (e : Expr) : Solve Ty := do
 partial def statements (xs : Array Stmt) (top := false) : Solve Bool := do
   let mut terminal := false
   let mut capturePrefix := top
-  for (st,i) in xs.zipIdx do
+  for st in xs do
     if terminal then atSite (((← get).heads[st.site.key]?).map (·.toSite) |>.getD st.site) "S_UNSUPPORTED" "unreachable statements are outside scalar-0"
     unless st matches .capture .. do capturePrefix := false
     match st with
-    | .ret _ none => terminal := true
+    | .ret site none => settled site; terminal := true
     | .ret _ (some e) =>
       if let .call callee _ := e then
         let q ← get
@@ -42,6 +42,7 @@ partial def statements (xs : Array Stmt) (top := false) : Solve Bool := do
             if (← typeOf f.result).any q.env.isOutcome then
               atSite e.site "S_UNSUPPORTED" "outcome calls require matching, propagation or an outcome return"
       discard <| expression e (some (← fresh (some (← get).result))); stored e
+      settled st.site
       terminal := true
     | .bind name annotation e =>
       let context ← expected? annotation
@@ -92,35 +93,36 @@ partial def statements (xs : Array Stmt) (top := false) : Solve Bool := do
         if name.text != "_" then bind name (← fresh (some f))
     | .branch c yes no =>
       discard <| expression c (some (← fresh (some boolTy)))
-      let y ← nested <| statements yes
-      let n ← nested <| statements no
-      terminal := y && n
+      terminal ← branches c.site #[yes,no] fun body => statements body
     | .loop c body =>
-      discard <| expression c (some (← fresh (some boolTy)))
+      let pending := (← get).pending
       modify fun q => {q with inside := q.inside+1}
+      discard <| expression c (some (← fresh (some boolTy)))
       discard <| nested <| statements body
-      modify fun q => {q with inside := q.inside-1}
+      modify fun q => {q with inside := q.inside-1, pending}
     | .count t endpoint body =>
       if let .name n := endpoint then
         if (← typeOf (← lookup n).var).any (· matches .host _ | .hostSlice _) then
           atSite endpoint.site "S_TYPE" "count iteration requires a zero-based numeric domain"
       let v ← expression endpoint
       require (.count t.toSite v); stored endpoint
+      let pending := (← get).pending
       modify fun q => {q with inside := q.inside+1}
       discard <| nested do bind t v true; statements body
-      modify fun q => {q with inside := q.inside-1}
+      modify fun q => {q with inside := q.inside-1, pending}
     | .transfer t =>
       if (← get).inside == 0 then atSite t.toSite "S_CONTROL" s!"{t.text} outside a loop"
+      if (← get).inside == (← get).taskDepth then settled t.toSite
       terminal := true
     | .matchValue t e arms =>
       let ty ← outcome e
       let mut seen : Std.HashSet String := {}
-      terminal := true
-      for (tag,names,body) in arms do
+      for (tag,_,_) in arms do
         if seen.contains tag.text then atSite tag.toSite "S_MATCH" "duplicate outcome match arm"
         seen := seen.insert tag.text
-        let term ← nested do bindOutcomeFields tag names ty; statements body
-        terminal := terminal && term
+      terminal ← branches t.toSite arms fun (tag,names,body) => do
+        bindOutcomeFields tag names ty
+        statements body
       let missing := ((← get).env.alternatives ty).filter (!seen.contains ·.1)
       if !missing.isEmpty then atSite t.toSite "S_MATCH" ("missing outcome arms: " ++ String.intercalate ", " (missing.toList.map (·.1)))
     | .patternBind tag names e otherwise =>
@@ -129,26 +131,30 @@ partial def statements (xs : Array Stmt) (top := false) : Solve Bool := do
       if (Ownership.coreType? env ty).isSome || env.hasResident ty then
         atSite tag.toSite "S_RESOURCE" "scalar pattern bindings cannot discard resource alternatives"
       if (env.alternatives ty).size < 2 then atSite tag.toSite "S_MATCH" "refutable pattern bindings require at least two alternatives"
+      let pending := (← get).pending
       unless ← nested (statements otherwise) do atSite tag.toSite "S_CONTROL" "pattern binding else must return, break or continue on every path"
+      modify fun q => {q with pending}
       bindOutcomeFields tag names ty
     | .capture t e =>
       unless capturePrefix do atSite t.toSite "S_UNSUPPORTED" "host captures require a leading function declaration prefix"
       bind t (← hostCapture e)
     | .taskScope group body =>
       let q ← get
-      if !top || i+1 != xs.size || q.task then atSite group.toSite "S_SCOPE" "one terminal, top-level task scope is supported"
-      let .result ok err := q.result | atSite group.toSite "S_TYPE" "task scope requires scalar Result with a singleton-zero error domain"
-      unless q.env.isScalar ok && (q.env.domain err).any (fun d => d.lower == 0 && d.upper == 0) do
-        atSite group.toSite "S_TYPE" "task scope requires scalar Result with a singleton-zero error domain"
+      settled group.toSite
+      unless Concurrency.parentResult q.env q.result do
+        atSite group.toSite "S_TYPE" "task scope requires a copyable Result with a singleton-zero error domain"
       let spec ← liftM <| Concurrency.scope q.path group body
-      let child ← expression spec.child (← expected? spec.childAnnotation)
-      let front ← expression spec.foreground (← expected? spec.foregroundAnnotation)
+      modify fun state => {state with task := true, taskDepth := q.inside}
       terminal ← nested do
-        bind spec.foregroundName front
-        bind spec.childName child
-        statements spec.tail
-      unless terminal do atSite group.toSite "S_RETURN" "task scope must return after awaiting its child"
-      modify fun state => {state with task := true}
+        for child in spec.children do
+          let payload ← bindObservation child.name
+          discard <| expression child.call (some payload)
+        if let some front := spec.foreground then
+          bind front.name (← expression front.call (← expected? front.annotation))
+        let done_ ← statements spec.tail
+        settled group.toSite
+        return done_
+      modify fun state => {state with taskDepth := q.taskDepth}
   return terminal
 
 end Vive.Surface.Elaboration

@@ -58,6 +58,11 @@ private def matchArmAnchor (payloads : Std.HashMap String Ty) (arm : Expr) : Sol
     if let some ty := payloads[t.text]? then return some ty
     if let some loc := q.locals[t.text]? then return ← typeOf loc.var
     return none
+  | .awaitTask _ (.name t) =>
+    if !payloads.contains t.text then
+      if let some loc := q.locals[t.text]? then
+        if loc.observation then return ← typeOf loc.var
+    return none
   | .boolean .. => return some boolTy
   | .call name _ =>
     let ty := q.env.asType name.text
@@ -95,7 +100,8 @@ mutual
   partial def expression (e : Expr) (expected : Option Var := none) : Solve Var := do
     if let some v := expected then
       if let some ty ← typeOf v then
-        if (← get).env.isOutcome ty && !(e matches .call .. | .name _ | .field .. | .propagate .. | .matchValue ..) then
+        if (← get).env.isOutcome ty && !(e matches .call .. | .name _ | .field .. | .propagate .. | .matchValue ..) &&
+            !((← get).task && (e matches .awaitTask ..)) then
           atSite e.site "S_RESULT" "expected an outcome constructor, local or helper call"
     let var ← expressionCore e expected
     if let some context := expected then
@@ -309,7 +315,10 @@ mutual
     | .binary t a b =>
       if t.text == "&&" || t.text == "||" then
         let boolean ← fresh (some boolTy)
-        discard <| expression a (some boolean); discard <| expression b (some boolean)
+        discard <| expression a (some boolean)
+        let pending := (← get).pending
+        discard <| expression b (some boolean)
+        samePending b.site pending
         return ← note t.toSite boolean
       if t.text == "==" || t.text == "!=" then
         let one ← hostPath a; let two ← hostPath b
@@ -373,13 +382,14 @@ mutual
           pure (result,inputTy)
       let alternatives := q.env.alternatives inputTy
       let mut seen : Std.HashSet String := {}
-      for (tag,names,_,arm) in arms do
+      for (tag,_,_,_) in arms do
         if seen.contains tag.text then atSite tag.toSite "S_MATCH" "duplicate outcome match arm"
         seen := seen.insert tag.text
-        nested do
-          bindOutcomeFields tag names inputTy
-          discard <| expression arm (some result)
-          stored arm
+      discard <| branches keyword.toSite arms fun (tag,names,_,arm) => do
+        bindOutcomeFields tag names inputTy
+        discard <| expression arm (some result)
+        stored arm
+        return false
       let missing := alternatives.filter (!seen.contains ·.1)
       unless missing.isEmpty do
         atSite keyword.toSite "S_MATCH" ("missing outcome arms: " ++ String.intercalate ", " (missing.toList.map (·.1)))
@@ -387,12 +397,17 @@ mutual
     | .window _ s .. => atSite s "S_VIEW" "windows are call-local view arguments"
     | .propagate t a =>
       let .result _ err := (← get).result | atSite t.toSite "S_RESULT" "propagation requires an enclosing Result return contract"
-      if a matches .spawn .. | .awaitTask .. then atSite a.site "S_RESULT" "propagation requires an outcome constructor, local or helper call"
+      if a matches .spawn .. then
+        if (← get).task then atSite a.site "S_SCOPE" "spawn must be in the launch prefix of its scope"
+        atSite a.site "S_RESULT" "propagation requires an outcome constructor, local or helper call"
       let v ← expression a
+      settled t.toSite
       let .result ok inner ← known a.site v "propagation needs a determined Result operand" | atSite a.site "S_RESULT" "propagation requires a Result operand"
       if inner != err then atSite t.toSite "S_TYPE" "propagated error contracts must match exactly"
       note t.toSite (← fresh (some ok))
-    | .spawn t _ | .awaitTask t _ => atSite t.toSite "S_SCOPE" "spawn/await require the selected complete task-scope shape"
+    | .awaitTask t (.name obs) => note t.toSite (← awaitObservation obs)
+    | .awaitTask t _ => atSite t.toSite "S_SCOPE" "await must name a live observation"
+    | .spawn t _ => atSite t.toSite "S_SCOPE" "spawn requires a fallible binding in its enclosing scope"
 end
 
 /-- A capture can retain an already-borrowed host path until its function returns. -/

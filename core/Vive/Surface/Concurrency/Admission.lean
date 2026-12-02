@@ -19,7 +19,7 @@ private def readonly : Ty → Bool
   | _ => false
 
 def parentResult (types : TypeEnv) : Ty → Bool
-  | .result ok err => types.isScalar ok && (types.domain err).any fun d => d.lower == 0 && d.upper == 0
+  | .result ok err => copyable types ok && (types.domain err).any fun d => d.lower == 0 && d.upper == 0
   | _ => false
 
 private def functionDecl (fn : CheckedFunction) : FunctionDecl :=
@@ -57,16 +57,16 @@ private def partition (types : TypeEnv) (fn : CheckedFunction) (setup : Array St
     (p : Partition) : Except String Unit := do
   let bad := fun (site : Site) => failAt (α := Unit) fn.path site "S_UNSUPPORTED"
     "mutable tasks require complementary windows of one incoming edit Bytes root and an unchanged canonical extent"
-  unless incomingEdit fn p.leftRoot && incomingEdit fn p.rightRoot &&
-      origin fn p.leftRoot == origin fn p.rightRoot do bad p.rightRoot.toSite
-  unless (origin fn p.leftPivot).isSome && origin fn p.leftPivot == origin fn p.rightPivot do
-    bad p.rightPivot.toSite
+  unless incomingEdit fn p.root do bad p.root.toSite
+  for (root,stop,start) in p.cuts do
+    unless origin fn root == origin fn p.root do bad root.toSite
+    unless (origin fn stop).isSome && origin fn stop == origin fn start do bad start.toSite
   let some extentOrigin := origin fn p.extent | bad p.extent.toSite
   let some witness := setup.findSome? (fun stmt => match stmt with
     | .bind t _ e => if t.toSite.key == extentOrigin then some (t,e) else none
     | _ => none) | bad p.extent.toSite
   let .call convert #[.field (.name root) field] := witness.2 | bad witness.1.toSite
-  unless field.text == "len" && incomingEdit fn root && origin fn root == origin fn p.leftRoot do
+  unless field.text == "len" && incomingEdit fn root && origin fn root == origin fn p.root do
     bad root.toSite
   let some (.convert ty) := (fn.exprs[convert.toSite.key]?).bind (·.call) | bad convert.toSite
   unless (types.domain ty).isSome && !changesExtent fn witness.1 setup do bad witness.1.toSite
@@ -74,14 +74,14 @@ private def partition (types : TypeEnv) (fn : CheckedFunction) (setup : Array St
   for (param,(_,ty)) in (functionDecl fn).params.zip fn.params do
     if param.mode == .edit && ty == .view .mutableBytes then roots := roots+1
     else unless param.mode == .value && copyable types ty do bad param.name.toSite
-  unless roots == 1 do bad p.leftRoot.toSite
+  unless roots == 1 do bad p.root.toSite
 
 private def typeAt (fn : CheckedFunction) (e : Expr) : Except String Ty := do
   let some info := fn.exprs[e.site.key]? |
     failAt fn.path e.site "S_TYPE" "missing checked type for task operand"
   return info.type
 
-private def sourceTarget (fn : CheckedFunction) (e : Expr) : Except String String := do
+def sourceTarget (fn : CheckedFunction) (e : Expr) : Except String String := do
   let some (.procedure name) := (fn.exprs[e.site.key]?).bind (·.call) |
     failAt fn.path e.site "S_UNSUPPORTED" "a task worker must be an ordinary Source function"
   return name
@@ -153,7 +153,11 @@ private partial def pureExpr (types : TypeEnv) (fn : CheckedFunction) (e : Expr)
       unless readonly (<- typeAt fn base) do bad e.site
       discard <| captureRoot fn base
       pureExpr types fn index access
-  | .window .. | .spawn .. | .awaitTask .. | .matchValue .. => bad e.site
+  | .awaitTask .. => pure ()
+  | .matchValue _ scrutinee arms =>
+    pureExpr types fn scrutinee access
+    for (_,_,_,expr) in arms do pureExpr types fn expr access
+  | .window .. | .spawn .. => bad e.site
 
 private partial def pureBlock (types : TypeEnv) (fn : CheckedFunction) (body : Array Stmt) (access := Access.readonly) : Except String Unit := do
   for stmt in body do
@@ -169,56 +173,69 @@ private partial def pureBlock (types : TypeEnv) (fn : CheckedFunction) (body : A
       pureBlock types fn next access
     | .store root index value =>
       unless access == .editable do
-        failAt fn.path stmt.site "S_UNSUPPORTED" "task control cannot reach mutable, owning or nested task operations"
+        failAt fn.path stmt.site "S_UNSUPPORTED" "task control cannot reach mutable or owning operations"
       unless incomingEdit fn root do
         failAt fn.path root.toSite "S_UNSUPPORTED" "a mutable task may store only through its incoming edit Bytes formal"
       pureExpr types fn index access
       pureExpr types fn value access
-    | .transfer _ => pure ()
+    | .transfer _ | .taskScope .. => pure ()
     | .matchValue _ value arms =>
       pureExpr types fn value access
       for arm in arms do pureBlock types fn arm.2.2 access
-    | _ => failAt fn.path stmt.site "S_UNSUPPORTED" "task control cannot reach mutable, owning or nested task operations"
+    | _ => failAt fn.path stmt.site "S_UNSUPPORTED" "task control cannot reach mutable or owning operations"
 
-/-- Check the closed call graph of the parent setup, two workers and settled
-    continuation. External providers never become pure merely by omitting an
-    effect annotation. -/
+private partial def scopes : Stmt → Array (Token × Array Stmt)
+  | .taskScope group body => #[(group,body)] ++ body.flatMap scopes
+  | .branch _ yes no => yes.flatMap scopes ++ no.flatMap scopes
+  | .loop _ b | .count _ _ b | .patternBind _ _ _ b => b.flatMap scopes
+  | .matchValue _ _ arms => arms.flatMap fun (_,_,b) => b.flatMap scopes
+  | _ => #[]
+
+private def checkViews (types : TypeEnv) (fn : CheckedFunction) (group : Token)
+    (workers : Array Worker) : Except String Unit := do
+  let capturesByWorker ← workers.mapM fun w => captures types fn w.call
+  let views := capturesByWorker.flatten
+  let some (ty, root) := views[0]? | return
+  let mismatch := views.find? fun (kind, token) => kind != ty || origin fn token != origin fn root
+  if ty == .view .words && views.all (fun (kind, _) => kind == ty) then
+    unless capturesByWorker.all (·.size == 1) && mismatch.isNone do
+      failAt fn.path group.toSite "S_UNSUPPORTED" "word readers require the same incoming Words root in every worker"
+  else if let some (_, conflict) := mismatch then
+    failAt fn.path conflict.toSite "S_UNSUPPORTED" "task workers require one exact incoming readonly root"
+
+/-- Check the closed call graph of the parent and every dispatched worker.
+    A provider cannot establish purity by omitting an effect annotation. -/
 def validate (m : CheckedModule) : Except String Unit := do
   unless m.functions.any (·.effects.contains "spawn") do return
   let index := m.functions.foldl (fun (map : Std.HashMap String CheckedFunction) f => map.insert f.decl.name.text f) {}
   let mut todo : Array (String × Site × String × Bool) := #[]
   for fn in m.functions do
+    unless fn.effects.contains "spawn" do continue
     let some body := checkedStatements fn | continue
-    for offset in [:body.size] do
-      let .taskScope group statements := body[offset]! | continue
-      unless offset+1 == body.size do failAt fn.path group.toSite "S_SCOPE" "task scope must end the function"
-      unless parentResult m.types fn.result do
-        failAt fn.path group.toSite "S_TYPE" "task scope requires a scalar result and a singleton-zero error"
-      let parsed ← scope fn.path group statements
-      let setup := body.extract 0 offset
-      let mutable := (partition? parsed).isSome
-      if let some p := partition? parsed then
-        partition m.types fn setup p
-        partitionCaptures m.types fn parsed.foreground
-        partitionCaptures m.types fn parsed.child
-        pureBlock m.types fn setup .extent
-        pureBlock m.types fn parsed.tail .editable
-      else
-        let left <- captures m.types fn parsed.foreground
-        let right <- captures m.types fn parsed.child
-        let views := right ++ left
-        if let some (ty, root) := views[0]? then
-          let mismatch := views.find? fun (kind, token) => kind != ty || origin fn token != origin fn root
-          if ty == .view .words && views.all (fun (kind, _) => kind == ty) then
-            unless left.size == 1 && right.size == 1 && mismatch.isNone do
-              failAt fn.path group.toSite "S_UNSUPPORTED" "word readers require the same incoming Words root in both workers"
-          else if let some (_, conflict) := mismatch then
-            failAt fn.path conflict.toSite "S_UNSUPPORTED" "task workers require one exact incoming readonly root"
-        pureBlock m.types fn setup
-        pureBlock m.types fn parsed.tail
-      discard <| sourceTarget fn parsed.foreground
-      discard <| sourceTarget fn parsed.child
-      for name in fn.calls do todo := todo.push (name,group.toSite,fn.path,mutable)
+    let mut first := none
+    let mut firstEdit := none
+    for (st,i) in body.zipIdx do
+      for (group,statements) in scopes st do
+        first := first <|> some group.toSite
+        let parsed ← scope fn.path group statements
+        for worker in parsed.workers do discard <| sourceTarget fn worker.call
+        if let some p := partition? parsed then
+          firstEdit := firstEdit <|> some i
+          -- In a branch or loop, the enclosing statement can also write
+          -- the extent before this launch or before the next iteration.
+          let before := if st.site.key == group.toSite.key then i else i+1
+          partition m.types fn (body.extract 0 before) p
+          for worker in parsed.workers do partitionCaptures m.types fn worker.call
+          pureBlock m.types fn parsed.tail .editable
+        else
+          checkViews m.types fn group parsed.workers
+          pureBlock m.types fn parsed.tail
+    let some site := first | continue
+    if let some i := firstEdit then
+      pureBlock m.types fn (body.extract 0 (i+1)) .extent
+      pureBlock m.types fn (body.extract (i+1) body.size) .editable
+    else pureBlock m.types fn body
+    for name in fn.calls do todo := todo.push (name,site,fn.path,firstEdit.isSome)
   let mut seen : Std.HashSet (String × Bool) := {}
   let mut i := 0
   while h : i < todo.size do

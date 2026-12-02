@@ -3,98 +3,89 @@ import Vive.Surface.Syntax
 
 namespace Vive.Surface.Concurrency
 
-/-- One fallible launch, one foreground computation, then an immediate join.
-    The two calls retain their original tokens for typing and source maps. -/
+structure Worker where
+  name : Token
+  annotation : Option Token
+  call : Expr
+  deriving Inhabited, Repr
+
+/-- The launch prefix fixes concurrency. The ordinary continuation observes
+    the joined children through lexical, single-use names. -/
 structure Scope where
-  observation : Token
-  foregroundName : Token
-  childName : Token
-  foregroundAnnotation : Option Token
-  childAnnotation : Option Token
-  foreground : Expr
-  child : Expr
+  children : Array Worker
+  foreground : Option Worker
   tail : Array Stmt
   deriving Inhabited, Repr
 
-/-- A syntactic candidate only. Admission must establish the checked binding
-    identities and the unchanged canonical extent before lowering this shape. -/
+def Scope.workers (s : Scope) : Array Worker :=
+  s.children ++ s.foreground.toArray
+
+private def window? (worker : Worker) : Option (Token × Option Token × Token) := do
+  let .call _ args := worker.call | none
+  let #[.window (.name root) _ lo (.name hi)] := args.filter (fun e => e matches .window ..) | none
+  match lo with
+  | .literal _ 0 => return (root,none,hi)
+  | .name t => return (root,some t,hi)
+  | _ => none
+
+/-- Order the windows by address. Admission must establish identity of their
+    roots, each adjacent pair of cuts, and the unchanged final extent. -/
 structure Partition where
-  leftRoot : Token
-  rightRoot : Token
-  leftPivot : Token
-  rightPivot : Token
+  root : Token
+  cuts : Array (Token × Token × Token)
   extent : Token
+  forward : Bool
   deriving Inhabited
 
 def partition? (s : Scope) : Option Partition := do
-  let .call _ left := s.foreground | none
-  let .call _ right := s.child | none
-  let #[.window (.name l) _ (.literal _ 0) (.name p)] := left.filter (fun e => e matches .window ..) | none
-  let #[.window (.name r) _ (.name q) (.name n)] := right.filter (fun e => e matches .window ..) | none
-  return Partition.mk l r p q n
+  let windows ← s.workers.mapM window?
+  let forward := windows[0]!.2.1.isNone
+  let ordered := if forward then windows else windows.reverse
+  let (root,none,first) := ordered[0]! | none
+  let mut extent := first
+  let mut cuts := #[]
+  for (next,lo,hi) in ordered.extract 1 ordered.size do
+    let some start := lo | none
+    cuts := cuts.push (next,extent,start)
+    extent := hi
+  return ⟨root,cuts,extent,forward⟩
 
-mutual
-  private partial def occurrence (name : String) : Expr → Option Site
-    | .name t => if t.text == name then some t.toSite else none
-    | .spawn t _ | .awaitTask t _ => some t.toSite
-    | .unary _ a | .propagate _ a | .field a _ => occurrence name a
-    | .binary _ a b | .index a _ b => occurrence name a <|> occurrence name b
-    | .window a _ b c => occurrence name a <|> occurrence name b <|> occurrence name c
-    | .matchValue _ value arms => occurrence name value <|> arms.findSome? (fun (_,_,_,e) => occurrence name e)
-    | .call _ args => args.findSome? (occurrence name)
-    | _ => none
-
-  private partial def statementOccurrence (name : String) : Stmt → Option Site
-    | .taskScope t _ => some t.toSite
-    | .bind _ _ e | .assign _ e | .assignField _ _ e | .capture _ e
-      | .unpack _ _ e | .usingOwner _ _ e => occurrence name e
-    | .store _ index e => occurrence name index <|> occurrence name e
-    | .ret _ e => e.bind (occurrence name)
-    | .branch c a b => occurrence name c <|> a.findSome? (statementOccurrence name) <|>
-        b.findSome? (statementOccurrence name)
-    | .loop c b | .count _ c b | .patternBind _ _ c b =>
-        occurrence name c <|> b.findSome? (statementOccurrence name)
-    | .matchValue _ e arms => occurrence name e <|>
-        arms.findSome? fun a => a.2.2.findSome? (statementOccurrence name)
-    | .transfer _ => none
-end
-
-private def checkCall (path : String) (observation : Token) (value : Expr) (partitioned := false) : Except String Unit := do
+private def checkCall (path : String) (value : Expr) (partitioned : Bool) : Except String Unit := do
   let .call _ args := value | failAt path value.site "S_UNSUPPORTED" "a task worker must be a direct Source call"
   for arg in args do
-    match arg with
-    | .name t => if t.text == observation.text then
-        failAt path t.toSite "S_SCOPE" "an observation cannot be captured by a worker"
-    | .literal .. | .boolean .. => pure ()
-    | .window .. =>
-      unless partitioned do
-        failAt path arg.site "S_UNSUPPORTED" "task captures must be names or literals"
-      if let some site := occurrence observation.text arg then
-        failAt path site "S_SCOPE" "an observation cannot be captured by a worker"
-    | _ => failAt path arg.site "S_UNSUPPORTED" "task captures must be names or literals"
+    unless (arg matches .name .. | .literal .. | .boolean ..) || (partitioned && (arg matches .window ..)) do
+      failAt path arg.site "S_UNSUPPORTED" "task captures must be names or literals"
+
+/-- A leading call that depends on an awaited value runs after the join. -/
+private partial def awaits : Expr → Bool
+  | .awaitTask .. => true
+  | .unary _ e | .field e _ | .propagate _ e => awaits e
+  | .binary _ a b | .index a _ b => awaits a || awaits b
+  | .window a _ b c => awaits a || awaits b || awaits c
+  | .call _ args => args.any awaits
+  | .matchValue _ e arms => awaits e || arms.any (fun (_,_,_,v) => awaits v)
+  | _ => false
 
 def scope (path : String) (group : Token) (body : Array Stmt) : Except String Scope := do
-  let bad := fun (site : Site) (message : String) => failAt (α := Scope) path site "S_SCOPE" message
-  let some (Stmt.bind obs none (Expr.propagate _ (Expr.spawn target children))) := body[0]? |
-    return ← bad group.toSite "scope must begin by binding (spawn group { return worker(...); })?"
-  let #[Stmt.ret _ (some child)] := children |
-    return ← bad target.toSite "a spawned body must return one worker call"
-  if target.text != group.text then return ← bad target.toSite "spawn must name its enclosing scope"
-  let some (Stmt.bind fg fgAnn foreground) := body[1]? |
-    return ← bad group.toSite "spawn must be followed by a foreground worker binding"
-  let some (Stmt.bind bg bgAnn (Expr.awaitTask _ (Expr.name observed))) := body[2]? |
-    return ← bad group.toSite "the foreground call must be followed by await of the child"
-  if observed.text != obs.text then return ← bad observed.toSite "await must name this scope's observation"
-  if obs.text == fg.text || obs.text == bg.text || fg.text == bg.text then
-    failAt path bg.toSite "S_DUPLICATE" "the observation and worker result bindings must be distinct"
-  let tail := body.extract 3 body.size
-  let parsed : Scope := Scope.mk obs fg bg fgAnn bgAnn foreground child tail
+  let mut launches := #[]
+  for statement in body do
+    let .bind obs none (.propagate _ (.spawn target children)) := statement | break
+    if target.text != group.text then
+      failAt path target.toSite "S_SCOPE" "spawn must name its enclosing scope"
+    let #[Stmt.ret _ (some call)] := children |
+      failAt path target.toSite "S_SCOPE" "a spawned body must return one worker call"
+    launches := launches.push (Worker.mk obs none call)
+  if launches.isEmpty then
+    failAt path group.toSite "S_SCOPE" "scope must begin by binding (spawn group { return worker(...); })?"
+  let mut i := launches.size
+  let mut foreground := none
+  if let some (.bind name ann call@(.call _ args)) := body[i]? then
+    unless args.any awaits do
+      foreground := some (Worker.mk name ann call)
+      i := i+1
+  let parsed : Scope := ⟨launches,foreground,body.extract i body.size⟩
   let partitioned := (partition? parsed).isSome
-  checkCall path obs child partitioned
-  checkCall path obs foreground partitioned
-  if tail.isEmpty then return ← bad group.toSite "scope must return after awaiting the child"
-  if let some site := tail.findSome? (statementOccurrence obs.text) then
-    return ← bad site "an observation cannot escape, be awaited twice, or start a nested task"
+  for worker in parsed.workers do checkCall path worker.call partitioned
   return parsed
 
 end Vive.Surface.Concurrency

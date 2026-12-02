@@ -1,4 +1,4 @@
-"""Scalar setup precedes the single terminal child scope."""
+"""Scalar setup and branches can select a joined task scope."""
 from pathlib import Path
 import unittest
 
@@ -22,15 +22,14 @@ class ScalarPrelude(unittest.TestCase):
             actuals = [arg for arm in dispatch_arms(core) for arg in arm[1:]]
             self.assertEqual(len(actuals),len(set(actuals)))
 
-    def test_scope_still_must_end_the_function(self):
+    def test_terminal_scope_still_makes_next_statement_unreachable(self):
         source=self.source.replace('    }\n}\n','    }\n    after := seed;\n}\n')
         with self.assertRaises(Diagnostic) as caught:self.checked(source)
-        self.assertEqual(caught.exception.code,'S_SCOPE')
+        self.assertEqual(caught.exception.code,'S_UNSUPPORTED')
 
-    def test_nested_scope_does_not_become_an_ordinary_if_statement(self):
+    def test_scope_can_be_selected_by_a_branch(self):
         source=self.source.replace('    scope jobs {','    if mode == 0 { scope jobs {').replace('    }\n}\n','    } }\n    return Ok(0);\n}\n')
-        with self.assertRaises(Diagnostic) as caught:self.checked(source)
-        self.assertEqual(caught.exception.code,'S_SCOPE')
+        self.assertIn('parallel ', export(self.checked(source), 'run')[0])
 
     def test_prelude_helper_closure_remains_pure(self):
         source=self.source.replace('captured:Wide := seed;','captured:Wide := relay(seed);')

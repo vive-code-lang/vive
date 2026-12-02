@@ -176,7 +176,7 @@ mutual
     match e with
     | .literal s n => literalValue s n
     | .boolean _ b => return constant (if b then 1 else 0) .boolean
-    | .name t =>
+    | .name t | .awaitTask _ (.name t) =>
       let v ← findVar t
       let range := (← get).bounds.ranges.getD v.name {}
       return {operand := v.name, kind := v.kind, tail := v.tail, upper := min range.upper (if v.kind == .boolean then 1 else v.upper), lower := range.lower}
@@ -367,10 +367,7 @@ private partial def statements (xs : Array Stmt) : Emit Bool := do
       falls := alive
     | .capture name expr => hostCapture value name expr
     | .taskScope group block =>
-      let resolve := fun (n : Token) => do
-        let some layout := (← read).links[n.text]? | problem n.toSite "S_CALL" s!"unknown worker {n.text}"
-        return layout.name
-      falls ← Concurrency.concurrencyStatement value bindResult statements publish resolve group block
+      falls ← Concurrency.concurrencyStatement value statements group block
     | .ret s none => jump s (← refusal); falls := false
     | .ret s (some expr) =>
       let dest ← match expr with

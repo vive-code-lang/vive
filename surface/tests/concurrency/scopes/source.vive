@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module scoped_results;
+domain Number = 0..9999;
+domain Digit = 0..9;
+domain Failure = 0..0;
+
+digit(n:Number)->Number { return Number(Digit(n)); }
+optional(n:Number)->Result[Number,Failure] {
+    if n == 0 { return Err(0); }
+    return Ok(digit(n));
+}
+
+pub run(a:Number,b:Number,c:Number,d:Number)->Result[Number,Failure] !{spawn} {
+    scope digits {
+        units := (spawn digits { return digit(a); })?;
+        tens := (spawn digits { return optional(b); })?;
+        hundreds := (spawn digits { return digit(c); })?;
+        thousands := digit(d);
+        upper := (await hundreds)*100 + thousands*1000;
+        match await tens {
+            Ok(n) => { return Ok(upper + n*10 + (await units)); }
+            Err(e) => { unused := await units; return Err(e); }
+        }
+    }
+}

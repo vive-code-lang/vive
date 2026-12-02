@@ -80,7 +80,7 @@ class RecordMatchValue(unittest.TestCase):
                             emitted.write_text(core)
                             self.core_admits(emitted)
                         continue
-                    if row['id'] in {'preserved-readonly-byte-view'}:
+                    if row['id'] in {'preserved-readonly-byte-view', 'preserved-task-context'}:
                         load(path, library, source=row['candidate'])
                         continue
                     with self.assertRaises(Diagnostic) as caught:

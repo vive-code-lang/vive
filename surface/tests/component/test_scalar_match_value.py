@@ -146,7 +146,7 @@ class ScalarMatchValue(unittest.TestCase):
                         bound=load(path,attached)
                         self.assertEqual(bound.api('run'), checked.api('run'))
                         export(bound, 'run')
-                    elif row['id'] in {'readonly-byte-view', 'readonly-host-root'}:
+                    elif row['id'] in {'readonly-byte-view', 'readonly-host-root', 'task-context'}:
                         load(path,library)
                     else:
                         with self.assertRaises(Diagnostic) as caught:load(path,library)
