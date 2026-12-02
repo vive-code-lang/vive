@@ -135,7 +135,18 @@ structure SourceIndex where
   types : TypeEnv
   deriving Inhabited
 
+/-- A line-oriented definition needs the expanded headers and lexical
+    spellings, without retaining the loader or its import tables. -/
+structure FramedText where
+  text : String
+  headers : Std.HashMap Nat Frame.Logical.Header
+  names : Source.FileNames
+
+def FramedText.ofFile (src : String) (prepared : Source.FrameSource) (scope : Source.FileNames) : FramedText :=
+  ⟨(prepared.expansion.map (·.source)).getD src, prepared.headers, scope⟩
+
 structure Prepared where
+  direct : Std.HashMap String FramedText := {}
   index? : Option SourceIndex := none
   scope : Scope := {}
   infos : Array SourceInfo := #[]

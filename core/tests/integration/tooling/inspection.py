@@ -75,10 +75,20 @@ def check():
 
     # The server's private recursive worker has an internal package name.
     # Query it as a root, including the generic store clients it dispatches.
-    server = CORE.parent / "examples/durable-kv/service"
-    result = subprocess.check_output([VIVE.with_name("viveLsp"), "--coverage", server, "workers"])
-    workers, = json.loads(result)["exports"]
-    assert workers["proofs"]["typing"]["status"] == "proved", workers["proofs"]["typing"]
+    def package_proofs(package, name):
+        args = [VIVE.with_name("viveLsp"), "--coverage", CORE.parent / "examples" / package, name]
+        entry, = json.loads(subprocess.check_output(args))["exports"]
+        return entry["proofs"]
+
+    workers = package_proofs("durable-kv/service", "workers")
+    assert workers["typing"]["status"] == workers["sourceContract"]["status"] == "proved"
+    assert workers["sourceOwnership"]["status"] == "unsupported"
+    for helper in ("acknowledge", "missing"):
+        journal = package_proofs("durable-kv/journal", helper)
+        assert journal["sourceEvaluation"]["status"] == "proved", journal["sourceEvaluation"]
+    # A static declaration family in a source-list package has a signature too.
+    game = package_proofs("benchmarks-game", "n_body_main")
+    assert game["sourceContract"]["status"] == "proved", game["sourceContract"]
 
     library = {row["procedure"]: row for row in query("coverage", "std/owned_deque.vive")["exports"]}
     front = library["deque_front"]

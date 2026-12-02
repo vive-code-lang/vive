@@ -221,6 +221,12 @@ private def statement (s : Source) (l : Listing) : Parse Listing := do
       l := {l with locals := l.locals.alter l.code.size fun xs => some ((xs.getD #[]).push slot)}
       if ← accept "=" then l ← assign s l n
       unless ← accept "," do break
+  else if s.body.logical.isSome && ["clear","drop"].contains head &&
+      !["(","="].contains (← peekAt 1).text then
+    discard take
+    repeat
+      l := l.add (.act head [(← take).text] false .next .next)
+      unless ← accept "," do break
   else if head == "goto" then
     discard take
     l := l.add (.jump (.label (← take).text))
@@ -245,12 +251,14 @@ private def statement (s : Source) (l : Listing) : Parse Listing := do
     if call_ then
       let mut places := #[]
       for arg in args do
-        if arg.toNat?.isSome then
+        if (← wordLiteral? arg).isSome then
           let tmp := l.tmp
           l := l.add (.act "set" [tmp,arg] false .next .next)
           places := places.push tmp
         else places := places.push arg
       l := l.add (.act op places.toList true yes no)
+    else if s.body.logical.isSome && ["clear","drop"].contains op && args.length > 1 then
+      for x in args do l := l.add (.act op [x] false .next .next)
     else if op == "fault" && args.isEmpty then l := l.add .fault
     else l := l.add (.act op args false yes no)
   expect ";"
@@ -296,7 +304,7 @@ private def destination (l : Listing) (base pc fail : Nat) : Edge → Result Nat
   | .label n => (l.labels[n]?).elim (.error s!"unknown framed label '{n}'") fun i => pure (base+i)
 
 private def request (s : Source) (op : String) : Result ProcInstance := do
-  let (n,ts) ← nameArg (s.types.call op)
+  let (n,ts) ← Surface.Frame.qualifiedApplication (s.types.call op)
   let some key := s.resolve n | throw s!"unresolved framed target '{n}'"
   return ProcInstance.ofCall key (← ts.mapM (parseTy s.params)) (s.params.zip s.inst)
 

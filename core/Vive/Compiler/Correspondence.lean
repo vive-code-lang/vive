@@ -3,7 +3,7 @@ import Vive.Compiler.Correspondence.Sources
 import Vive.Compiler.Correspondence.Move
 import Vive.Compiler.Correspondence.Progress
 import Vive.Compiler.Correspondence.Unpack
-import Vive.Compiler.Inspect
+import Vive.Compiler.ProofReport
 
 /-! Optional translation validation for the actual inputs of a coverage query.
     Keep the entry's source claims separate from the whole graph's link claim. -/
@@ -12,14 +12,10 @@ open Core
 open JsonOutput (Value object encode)
 
 private def proved (names claims assumptions : List String) :=
-  let names := names.map ("Vive.Compiler.Correspondence." ++ ·)
-  object [("status",encode "proved"),("theorems",encode names),("claims",encode claims),
-    ("assumptions",encode assumptions),("firstUnsupported",.null)]
+  ProofReport.proved (names.map ("Vive.Compiler.Correspondence." ++ ·)) claims assumptions
 
 private def unsupported (d : Proc) (reason : String) :=
-  object [("status",encode "unsupported"),("theorems",.array []),("claims",.array []),
-    ("firstUnsupported",object [("procedure",encode d.name),("sourceName",encode d.sourceName),
-      ("location",encode d.location),("pc",.null),("instruction",.null),("reason",encode reason)])]
+  ProofReport.unsupportedAt d.name (some d) none reason
 
 private def expressions (cert : Expression.Certificate c q) : Value :=
   let pure := cert.body.actions.all Action.pure && q.decl.args.all (·.ty == .word)
@@ -44,9 +40,10 @@ private def control :=
     ["Parsed frame and primitive operands, resolved nominal types and selected callees",
      "Fault locations may differ"]
 
-private def ownership (q : CheckedProc) (graph : Checked) (framed : Bool) : Value :=
-  match Reference.FrameOccupancy.Composition.certify (Inspect.declarations graph) graph q.decl.name with
-  | .error e => unsupported q.decl e.reason
+private def ownership (graph : Checked) (root : String) (checks : ProofReport.EntryChecks graph root)
+    (framed : Bool) : Value :=
+  match checks.frame with
+  | .error e => ProofReport.unsupported graph e.procedure e.pc e.reason
   | .ok _ =>
     let claims := ["Both ordinary exits meet the authored frame occupancy"] ++ if framed then
       ["Retained unscoped references preserve their value. Exact-root reference results project from their declared input"]
@@ -56,29 +53,38 @@ private def ownership (q : CheckedProc) (graph : Checked) (framed : Bool) : Valu
        "Ordinary Reference return"]
 
 private def sourceClaims (source : Result Authored) (input graph : Checked)
-    (named : Selection.Names) (q : CheckedProc) : Value × Value := Id.run do
+    (named : Selection.Names) (q : CheckedProc) (checks : ProofReport.EntryChecks graph q.decl.name) :
+    List (String × Value) := Id.run do
+  let pair := fun e o => [("sourceEvaluation",e),("sourceOwnership",o)]
   let fail := unsupported q.decl
-  let bad := fun e => (fail e,fail e)
+  let bad := fun e => pair (fail e) (fail e)
   match source with
   | .error e => return bad e
   | .ok (.value c) =>
     match Expression.certify (c.concrete named) q with
     | .error e => return bad e
-    | .ok cert => return (expressions cert,ownership q graph false)
+    | .ok cert => return pair (expressions cert) (ownership graph q.decl.name checks false)
   | .ok (.framed s) =>
-    if let .error e := Frame.contract s q then return bad e
+    if let .error e := Frame.contract s q then return ("sourceContract",fail e) :: bad e
+    let sig := match checks.types with
+      | .error e => ProofReport.unsupported graph e.procedure e.pc e.reason
+      | .ok _ => proved ["Frame.Contract.checkedExit"]
+          ["The authored slot types, entry modes, exit occupancy and loan origins agree with the checked signature",
+           "Every reachable abstract return satisfies that signature and the local disposal obligations"]
+          ["Resolved Surface signature and annotated Core control flow", "No concrete execution claim"]
+    let rows := fun e o => ("sourceContract",sig) :: pair e o
     let owned := if (Frame.unpack? s q).isSome then
       proved ["Frame.Unpack.run"]
         ["Unpacking transfers the exact field, vacates its container and preserves their declared loan parent",
          "The procedure succeeds with the authored occupancy and unchanged memory"]
         ["Declared input arity and occupancy, the source product holds one value borrowed from its parent",
          "At least two Reference steps"]
-      else ownership q graph true
+      else ownership graph q.decl.name checks true
     if let .ok c := s.expression input then
-      if let .ok cert := Expression.certify (c.concrete named) q then return (expressions cert,owned)
+      if let .ok cert := Expression.certify (c.concrete named) q then return rows (expressions cert) owned
     match Frame.certify s input graph named q with
-    | .ok _ => return (control,owned)
-    | .error e => return (fail e,owned)
+    | .ok _ => return rows control owned
+    | .error e => return rows (fail e) owned
 
 private def selection (packageInput : Bool) (src : Selection.Inputs) (input graph : Checked) (named : Selection.Names)
     (q : CheckedProc) : Value :=
@@ -93,22 +99,23 @@ private def selection (packageInput : Bool) (src : Selection.Inputs) (input grap
       ["Checked input definitions and method rows, complete reachable bodies and fixed nominal type identities",
        "Fault locations may differ"]
 
-private def claims (packageInput : Bool) (sources : Sources) (src : Selection.Inputs)
-    (input graph : Checked) (named : Selection.Names) (entry : String) : List (String × Value) := Id.run do
-  let some q := graph.findProc? entry | return []
-  let concrete := q.decl.params.isEmpty && !q.decl.isMethod && q.decl.nativeLeaf.isNone
-  let none_ := unsupported q.decl "requires a concrete local procedure"
-  let (eval,owned) := if concrete then sourceClaims (sources entry) input graph named q else (none_,none_)
-  return [("sourceEvaluation",eval),("sourceOwnership",owned),
-    ("selectedLink",if concrete then selection packageInput src input graph named q else none_)]
+abbrev Reader := (graph : Checked) → Selection.Names → (q : CheckedProc) →
+  ProofReport.EntryChecks graph q.decl.name → List (String × Value)
 
-def report (files : Option Source.Files) (input : Checked) :
-    Checked → Selection.Names → String → List (String × Value) :=
+private def claims (packageInput : Bool) (sources : Sources) (src : Selection.Inputs)
+    (input : Checked) : Reader := fun graph named q checks =>
+  if q.decl.params.isEmpty && !q.decl.isMethod && q.decl.nativeLeaf.isNone then
+    ("selectedLink",selection packageInput src input graph named q) ::
+      sourceClaims (sources q.decl.name) input graph named q checks
+  else
+    let no := unsupported q.decl "requires a concrete local procedure"
+    [("sourceEvaluation",no),("sourceOwnership",no),("selectedLink",no)]
+
+def report (files : Option Source.Files) (input : Checked) : Reader :=
   let sources := files.elim (fun _ => .error "Surface syntax was not retained") (fileSources · input)
   claims false sources (Selection.standalone input) input
 
-def reportPackage (units : List Package.Unit) (sources : List Package.Admitted) (input : Checked) :
-    Checked → Selection.Names → String → List (String × Value) :=
+def reportPackage (units : List Package.Unit) (sources : List Package.Admitted) (input : Checked) : Reader :=
   claims true (packageSources sources input) (Selection.packages units) input
 
 def reportLink (before after : Checked) (rename : Link.Renaming) (entry : String) : Result Value := do

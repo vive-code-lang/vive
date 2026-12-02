@@ -77,11 +77,14 @@ against unsaved sources and a project's selected implementations.
 ./dev coverage core/std/owned_deque.vive deque_front
 ./dev coverage core/examples/service.vive main
 ./dev coverage core/std/tests/sync/results.vive outcomes
-./dev coverage examples/durable-kv/wire wire.body_size
+./dev coverage examples/durable-kv/wire wire.request
+./dev coverage examples/durable-kv/journal acknowledge
+./dev coverage examples/durable-kv/service workers
 ./dev coverage core/std/tasks.vive --typing
 ```
 
-Omit the procedure to report every public declaration in the root file.
+For a file, omit the procedure to report its public declarations. In a
+package, use the public member name or an unambiguous private name.
 A named query can also inspect a private procedure or an imported body.
 `graph` distinguishes a concrete specialization from an abstract declaration.
 `bodies` identifies the reachable procedures. A declaration with open
@@ -97,6 +100,10 @@ callee and source site when available.
   Use `--typing` in place of the entry name to check the whole set of
   declarations once, including open generic bodies. The per-entry query
   checks the selected instance. Both forms accept a package directory.
+- `sourceContract` connects a framed Surface signature to the explicit Core
+  typing rules. Every return reachable in that graph meets the authored
+  occupancy and loan obligations. This can succeed for a server that uses
+  foreign calls even when there is no Reference execution proof.
 - `sourceEvaluation` checks the lowered operations against the retained
   Surface definition. `sourceOwnership` checks the authored frame on both
   returns. `selectedLink` compares typed calls and instructions with the

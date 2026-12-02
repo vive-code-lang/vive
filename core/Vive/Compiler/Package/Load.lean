@@ -101,6 +101,7 @@ private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option
     frameImports := frameImports.map fun _ env => {env with calls := {env.calls with associated}}
   let files := {files with frameImports}
   paths := paths ++ files.sourcePaths
+  let mut direct := prepared.direct
   let mut compiled := prepared.compiled
   let locate := fun path (d : Source.Declaration) =>
     let site := fun (l : Source.Line) => {l with file := path}
@@ -116,7 +117,12 @@ private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option
       compiled := compiled.erase ctx.file
       let m := {m with declarations := m.declarations ++ values.map (locate m.file)}
       modules := modules.push m
-    else modules := modules.push m
+    else
+      modules := modules.push m
+      if overlay.isSome then
+        if let some raw := files.preparedFrames[path]? then
+          unless raw.headers.isEmpty do
+            direct := direct.insert (origin path) (.ofFile src raw (files.names.getD path {}))
   for info in prepared.infos do
     if let some m := compiled[info.disk]? then
       let path := some (r.identity ++ "/" ++ info.disk)
@@ -128,7 +134,7 @@ private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option
     unless seen.contains p do
       seen := seen.insert p
       distinct := distinct.push p
-  return (modules.toList,distinct.toList,prepared)
+  return (modules.toList,distinct.toList,{prepared with direct})
 
 structure Admitted where
   product : Product

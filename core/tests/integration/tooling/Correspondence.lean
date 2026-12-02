@@ -14,12 +14,13 @@ private def proved (rows : List (String × JsonOutput.Value)) (key : String) : I
   let some (.string "proved") := row.lookup "status"
     | throw <| IO.userError (JsonOutput.Value.object row).compress
 
-private def allClaims (p : Checked) (query : Checked → Selection.Names → String → List (String × JsonOutput.Value))
+private def allClaims (p : Checked) (query : Compiler.Correspondence.Reader)
     (entries : List String := p.procs.map (·.decl.name)) : IO Unit := do
   let prepare := p.prepareRoots
   for entry in entries do
     let (g,named) ← IO.ofExcept (prepare entry)
-    let claims := query g named entry
+    let root ← IO.ofExcept (g.procedure entry)
+    let claims := query g named root {}
     for key in ["sourceEvaluation","sourceOwnership","selectedLink"] do proved claims key
 
 private def packaged (files : Source.Files) (name : String) : IO Unit := do

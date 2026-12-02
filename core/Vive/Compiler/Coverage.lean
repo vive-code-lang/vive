@@ -17,18 +17,7 @@ open JsonOutput (Value encode object)
 
 def usage := "vive coverage FILE [PROCEDURE | --typing]"
 
-private def proved (theorems claims assumptions : List String) :=
-  object [("status",encode "proved"),("theorems",encode theorems),("claims",encode claims),
-          ("assumptions",encode assumptions),("firstUnsupported",.null)]
-
-private def unsupported (graph : Checked) (name : String) (pc : Option Nat) (reason : String) :=
-  let d := (graph.findProc? name).map (·.decl)
-  let line := pc.bind fun i => d.bind fun p => p.body[i]?
-  let failure := object [("procedure",encode name),("sourceName",encode (d.map (·.sourceName))),
-    ("location",encode (line.map (·.location) <|> d.map (·.location))),("pc",encode pc),
-    ("instruction",encode (line.map (·.words))),("reason",encode reason)]
-  object [("status",encode "unsupported"),("theorems",.array []),("claims",.array []),
-    ("firstUnsupported",failure)]
+open ProofReport
 
 /-- The theorem concerns policy closure on a resolved graph. In particular,
     an opaque worker's summary is still a premise of this check. -/
@@ -46,8 +35,8 @@ private def callPolicy (graph : Checked) (root : String) (policy : CallPolicy) :
     ["Resolved checked graph, compiler-issued local exclusions and reachable call sites",
      "Declared provider effects and independently compiled worker summaries"]
 
-private def typing (graph : Checked) (root : String) : Value :=
-  match Typing.certify graph root with
+private def typing (graph : Checked) (root : String) (proof : TypeProof graph root) : Value :=
+  match proof with
   | .error e => unsupported graph e.procedure e.pc e.reason
   | .ok _ => proved
     ["Vive.Core.Typing.check_iff","Vive.Core.Typing.reachable_typed",
@@ -64,7 +53,7 @@ def declaredTyping (graph : Checked) : Value :=
   let bodies := graph.procs.filter Typing.body
   let verdict := match bodies.head? with
     | none => object [("status",encode "no bodies")]
-    | some first => typing graph first.decl.name
+    | some first => typing graph first.decl.name (Typing.certify graph first.decl.name)
   object [("bodies",encode bodies.length),("typing",verdict)]
 
 private def progress (graph : Checked) (root : String) : Result Value := do
@@ -109,10 +98,6 @@ private def scheduler (graph : Checked) (root : String) : Value :=
       (["Projected scheduler preserves typing and world validity on every finite schedule and meets the declared exit on return"] ++
        if executable then ["Modeled main accounts for heap allocations on unwind and settles granted protocols on return"] else [])
       ["Standard primitive and interference laws", "Represented entry and valid initial world"]
-
-private abbrev FrameProof (graph : Checked) (root : String) :=
-  Except Reference.FrameOccupancy.Composition.Failure
-    (Reference.FrameOccupancy.Composition.Certificate (Inspect.declarations graph) graph root)
 
 private def referenceFrame (graph : Checked) (root : String) (frame : FrameProof graph root) : Value :=
   match frame with
@@ -257,14 +242,18 @@ def report (p : Checked) (name? : Option String) (origin? : Option String := non
       object [("procedure",encode worker.decl.name),("location",encode worker.decl.location),
               ("instance",encode (names.getD worker.decl.name worker.decl.name))]
     let exact := if methods.isNone then dequeRead graph d.name else none
-    let frame := Reference.FrameOccupancy.Composition.certify (Inspect.declarations graph) graph d.name
+    let target ← graph.procedure d.name
+    let name := target.decl.name
+    let checks : EntryChecks graph name := {}
     let progress? ← if !d.deadlockFree then pure none
       else if concrete then some <$> progress graph d.name
       else pure (some (unsupported graph d.name none "select the concrete worker to check its waits"))
-    let proofs := [("typing",typing graph d.name),("scheduler",schedule),("referenceFrame",referenceFrame graph d.name frame),
+    let proofs := [("typing",typing graph name checks.types),("scheduler",schedule),
+      ("referenceFrame",referenceFrame graph name checks.frame),
       ("workerSafety",← callPolicy graph d.name .concurrent), ("isolation",← callPolicy graph d.name .isolated)] ++
-      exact.toList.map ("dequeRead", ·) ++ interleavings graph d.name frame ++ correspondence graph named d.name ++
-      progress?.toList.map ("progress", ·) ++ (destinationWorker graph (← graph.procedure d.name)).toList.map ("destinationWorker", ·)
+      exact.toList.map ("dequeRead", ·) ++ interleavings graph name checks.frame ++
+      correspondence graph named target checks ++
+      progress?.toList.map ("progress", ·) ++ (destinationWorker graph target).toList.map ("destinationWorker", ·)
     return object [("procedure",encode d.name),("sourceName",encode d.sourceName),("location",encode d.location),
       ("graph",encode (if concrete then "concrete" else "declaration")),("bodies",encode bodies),
       ("checked",encode checked),("proofs",object proofs),

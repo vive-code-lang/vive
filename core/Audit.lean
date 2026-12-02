@@ -23,7 +23,7 @@ run_cmd
   if proofs.isEmpty then throwError "no Vive theorems imported"
   -- These executable readers package private proofs into returned certificates.
   let readers := [``Vive.Core.Typing.certify, ``Vive.Core.Destination.Worker.certify?,
-    ``Vive.Compiler.Correspondence.Expression.certify, ``Vive.Compiler.Correspondence.Frame.certify,
+    ``Vive.Compiler.Correspondence.Frame.contract, ``Vive.Compiler.Correspondence.Expression.certify, ``Vive.Compiler.Correspondence.Frame.certify,
     ``Vive.Compiler.Correspondence.Selection.certify, ``Vive.Compiler.Correspondence.Move.certify,
     ``Vive.Core.Effects.Progress.certify, ``Vive.Core.Optimizer.Elision.validate,
     ``Vive.Core.Reference.FrameOccupancy.Composition.certify, ``Vive.Core.Reference.DequeRead.certify?,

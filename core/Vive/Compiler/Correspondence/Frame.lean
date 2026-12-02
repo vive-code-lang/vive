@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Selection
+import Vive.Core.Typing
 import Vive.Core.Reference.FrameOccupancy.Composition
 
 namespace Vive.Compiler.Correspondence.Frame
@@ -101,5 +102,28 @@ theorem Contract.returned {i : Nat} {f : Port} (cert : Contract s q)
     cases borrow : slot.exactRoot? <;> simp [borrow] at root
     rename_i n
     exact actual.origin i slot t n j get ty borrow (by cases h : Check.slotIndex q.decl n <;> simp_all [Except.toOption]) held
+
+/-- Even when a host effect has no Reference semantics, an abstract
+    return in the typed graph satisfies the author's declared exit. -/
+theorem Contract.checkedExit (cert : Contract s q) (typed : Typing.WellTyped p root notes)
+    (path : Typing.Reached p root notes q pc) (fetch : q.code[pc]? = some (.ret ok))
+    (field : cert.authored[i]? = some f) :
+    ∃ state : Typing.Point, notes.point q.decl.name pc = some state ∧
+      Typing.Returns (Typing.env p q.decl notes.plan) state.frame ok ∧
+      Typing.Holds state.frame i (f.live ok) ∧
+      ∃ slot : Slot, q.decl.args[i]? = some slot ∧ slot.ty = f.ty ∧ slot.origins = f.roots := by
+  obtain ⟨state,atPC,done⟩ := Typing.checked_return (Typing.check_iff.mpr typed) path fetch
+  rw [cert.same,List.getElem?_map] at field
+  simp only [Option.map_eq_some'] at field
+  obtain ⟨slot,get,rfl⟩ := field
+  have inside := (List.getElem?_eq_some_iff.mp get).1
+  have atSlot : q.decl.slots[i]? = some slot := by
+    simpa only [Proc.slots,List.getElem?_append_left inside] using get
+  have holds := done (slot,i) (by
+    apply List.mem_zipIdx_iff_getElem?.mpr
+    simpa [Typing.env] using atSlot)
+  simp only [Typing.env,inside,↓reduceIte] at holds
+  refine ⟨state,atPC,done,?_,slot,get,rfl,rfl⟩
+  cases ok <;> exact holds.1
 
 end Vive.Compiler.Correspondence.Frame

@@ -33,11 +33,12 @@ private def frameSource (unit : Surface.Frame.Pending) (proc : String)
     return .framed {signature := f.frame,body,types,resolve,params := sig.params}
   missing
 
-private def direct (file src : String) (prepared : Source.FrameSource) (proc : String)
-    (scope : Source.FileNames) (resolve : String → Option String) : Result Authored := do
-  let text := (prepared.expansion.map (·.source)).getD src
-  let lines := text.splitOn "\n"
-  for (line,h) in prepared.headers do
+private def direct (p : Checked) (file proc : String) (captured : Surface.Package.FramedText) :
+    Result Authored := do
+  let scope := captured.names
+  let resolve := lexical p file scope.symbol
+  let lines := captured.text.splitOn "\n"
+  for (line,h) in captured.headers do
     let some d := h.declaration.procedure | continue
     let sig ← declaredProc d.name
     if resolve sig.name != some proc then continue
@@ -114,12 +115,14 @@ def fileSources (files : Source.Files) (p : Checked) : Sources :=
       return .value c
     if let some prepared := files.preparedFrames[origin]? then
       let some src := files.texts.lookup origin | missing
-      return ← direct origin src prepared n scope resolve
+      return ← direct p origin n (.ofFile src prepared scope)
     missing
 
 private def packageSource (a : Package.Admitted) (p : Checked) (n : String) : Result Authored := do
-  let some index := a.sources.index? | missing
   let some q := p.findProc? n | missing
+  if let some captured := a.sources.direct[q.decl.origin]? then
+    return ← direct p q.decl.origin n captured
+  let some index := a.sources.index? | missing
   let resolve := lexical p q.decl.origin id
   let values := valueSources {types := index.types,functions := index.functions} resolve
   if let some c := values[n]? then return .value c
