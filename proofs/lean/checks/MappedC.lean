@@ -3,7 +3,7 @@ import Lean
 import Vive.Compiler.Load
 import ViveProofs.ABI.Aggregates
 import ViveProofs.ABI.Mapped.Host.Profile
-import ViveProofs.ABI.Mapped.Owners.Link
+import ViveProofs.ABI.Mapped.Owners.Receipts
 
 namespace ViveChecks.Mapped
 open ViveProofs.ABI.Mapped
@@ -171,6 +171,8 @@ open Vive.C.Mapped.Owners (Event) in
 run_cmd
   let files ← Vive.Source.load (dir ++ "/hosts.vive")
   let proof ← IO.ofExcept (Owners.verifyFiles files "stored")
+  unless (Vive.Compiler.Rendered.Host.Owners.accounts? proof.image.host.program "stored").isSome do
+    throwError "missing owner identity accounting"
   let e := proof.captured.issued
   let hdr ← IO.FS.readFile "../../core/runtime/vive_core.h"
   let point := heap 0 4096 8192
