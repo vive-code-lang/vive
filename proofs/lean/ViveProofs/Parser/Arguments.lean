@@ -194,7 +194,7 @@ private theorem implementation {word : String} (name : word ∉ headWords) (digi
       return xs.foldl Expr.field (.name root)) := by
   rw [primary] <;> try solve | intro h; subst word; simp [headWords] at name
   unfold field parseArguments arg
-  simp only [digit, Bool.false_and, Bool.false_eq_true, ↓reduceIte, bind_assoc, ite_bind,
+  simp only [Token.isDecimal, digit, Bool.false_and, Bool.false_eq_true, ↓reduceIte, bind_assoc, ite_bind,
     pure_bind, forIn_eq, ignore_peek]
 
 private theorem reads_record {u : Unit} : Reads (recordCall name) s u t ↔ recording name s = t := by
