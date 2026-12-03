@@ -11,7 +11,7 @@ namespace Vive.Core
 
 open Check
 
-private def checkHostKind (p : Program) : HostView.Kind → Result Unit
+def Check.checkHostKind (p : Program) : HostView.Kind → Result Unit
   | .record name | .slice (.record name) => do
     let record ← Check.findRecord p name
     unless record.isHostView do throw s!"'{name}' must name a borrowed host record"
@@ -73,7 +73,7 @@ private theorem checkRecords_perm (checked : checkRecords p = .ok sorted) : sort
   obtain ⟨_, _, sorted⟩ := Result.bind_ok checked
   exact orderRecords_perm sorted
 
-private def checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result Unit := do
+def Check.checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result Unit := do
   checkParams d.params
   unique "type constraint" (d.keyParams ++ d.orderParams)
   for n in d.keyParams ++ d.orderParams do
@@ -106,6 +106,20 @@ private def checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result U
     if d.params.isEmpty || d.floatFamily then throw "a method needs a nominal policy type parameter"
   else if d.body.isEmpty then throw "empty procedure"
 
+def Check.checkSlotType (p : Program) (params : List String) : Ty → Result Unit
+  | .host kind => checkHostKind p kind
+  | .span | .bytes | .mutbytes => pure ()
+  | .view _ t => do
+    validTy p params false t
+    discard <| ObjectShape.ofType p.records t
+  | .ref t | .slice t => validTy p params false t
+  | t => validTy p params true t
+
+def Check.checkLocal (p : Program) (concreteImage : Bool) (d : Proc) : Result Unit := do
+  if let some spec := d.byteMap then atSource d.location (spec.checkMapper p)
+  atSource d.location (checkDecl p d concreteImage)
+  d.slots.forM fun s => atSource (s.location.getD d.location) (checkSlotType p d.params s.ty)
+
 def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := none) (concreteImage := false) : Result (List Record) := do
   let records ← checkRecords p
   for r in records do
@@ -135,19 +149,7 @@ def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := n
       declarations.flatMap (fun d => d.slots.map (·.ty))
     for t in ← instances roots do
       discard <| (ObjectShape.ofType records t).mapError fun e => s!"{t.spelling}: {e}"
-  for d in declarations do
-    if let some spec := d.byteMap then atSource d.location (spec.checkMapper p)
-    atSource d.location (checkDecl p d concreteImage)
-    for s in d.slots do
-      let validate := match s.ty with
-        | .host kind => checkHostKind p kind
-        | .span | .bytes | .mutbytes => pure ()
-        | .view _ t => do
-          validTy p d.params false t
-          discard <| ObjectShape.ofType p.records t
-        | .ref t | .slice t => validTy p d.params false t
-        | t => validTy p d.params true t
-      atSource (s.location.getD d.location) validate
+  declarations.forM (checkLocal p concreteImage)
   return records
 
 /-- Declaration checking can reorder nominal types for dependency resolution.
