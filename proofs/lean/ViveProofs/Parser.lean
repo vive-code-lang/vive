@@ -50,8 +50,11 @@ checks the lexical conditions on a standalone mixed source and returns
 its scalar scan, exact AST and complete logical-value derivation.
 
 `Layout.body_iff` characterizes both physical and inline logical
-bodies. The physical case starts from the mixed scalar scan. After
-place-call and static expansion, `Layout.Rows` describes the exact
+bodies. The physical case starts from the mixed scalar scan.
+`Layout.Calls.place_iff` derives the exact normalization of whitespace
+call operands. `Calls.preservation` keeps every original token in
+order and locates each inserted delimiter at an original site.
+After static expansion, `Layout.Rows` describes the exact
 sequence of located tokens produced by stack alignment, code-family
 resolution, line emission and final closure. `Layout.Printed.opens_iff`
 and `.shift` connect pending blocks with the EBNF offside rule.

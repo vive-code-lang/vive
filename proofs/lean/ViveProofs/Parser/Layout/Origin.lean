@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Statements
 import ViveProofs.Parser.Layout.Transform
+import ViveProofs.Parser.Layout.Calls.Preservation
 import ViveProofs.Grammar.Lexer.Scanning
 
 /-! The two ways to author a logical body. An indented source string
@@ -24,10 +25,12 @@ inductive Input (h : Header) (path source : String) (firstLine : Nat) : Array To
   | inline (whole : h.expression.isEmpty ≠ true) : Input h path source firstLine (inlineBody h).toArray
 
 def Prepared (path : String) (codes : Frame.Codes) (raw result : Array Token) :=
-  ∃ expanded, expandStatic codes path (placeCalls raw) = .ok expanded ∧ Braced path expanded codes result
+  ∃ (placed expanded : Array Token), Calls.Expansion raw 0 placed.toList ∧
+    expandStatic codes path placed = .ok expanded ∧ Braced path expanded codes result
 
 theorem prepare_iff : prepareBody path raw codes = .ok result ↔ Prepared path codes raw result := by
-  simp only [prepareBody,bind_result,read_iff,Prepared]
+  simp only [prepareBody,bind_result,read_iff,Prepared,←Calls.place_iff]
+  simp
 
 theorem expression_iff (h : Header) : h.expressionBody path codes = .ok result ↔
     Prepared path codes (inlineBody h).toArray result := by
