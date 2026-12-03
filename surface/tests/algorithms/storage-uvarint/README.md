@@ -6,7 +6,7 @@ complete one as `Found(width, value)`. The checked window wrapper can trap befor
 decoding begins. On the Rust side, the compiler-generated binding borrows
 `&[u8]`. The pinned storage code constructs its signed value, original suffix,
 document short ID or exact public error. The existing port continues to use its
-[Core reader](../../../../ports/defradb/uvarint/read.vive).
+[Core reader](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/uvarint/read.vive).
 
 The [contract](CONTRACT.md) and 27 literal histories were frozen at `1b9274777`.
 Both ordinary Surface call modes passed 54 Reference and 108 Apple Clang O0/O3
@@ -17,10 +17,13 @@ zero allocations.
 
 The [Cargo receiver](host.py) builds the actual locked storage crate at
 `76e33a06a85d4e5108a59f2aac92070df70e51de`. It replaces only the crate-private
-reader, preserving all other Rust call sites and the stock encoder. Run it with
-a checkout containing that revision and a Rust toolchain that meets the pin:
+reader, preserving all other Rust call sites and the stock encoder. From the
+Vive root, fetch the pinned DefraDB port sources for the receiver. Replace
+`/path/to/defradb.rs` with an upstream checkout containing the Rust revision
+above and use its required toolchain.
 
 ```sh
+./benchmarks/bench inputs defradb
 python3 surface/tests/algorithms/storage-uvarint/host.py /path/to/defradb.rs inline
 ```
 

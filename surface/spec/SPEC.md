@@ -207,7 +207,7 @@ third file gives each its own scope. To supply a procedure at composition
 time, put `import proc NAME` in the file that uses it. The selected provider's
 actual signature determines argument modes and both continuations. The call
 requires a public definition when the program is linked. For example, the
-[shared AAC coupling pass](../../ports/ffmpeg/aac/coupling/apply.vive) declares
+[shared AAC coupling pass](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/aac/coupling/apply.vive) declares
 `import proc aac_cce_span`. Its fixed and floating roots each supply a
 definition. Package implementations use their package binding environment.
 
@@ -245,7 +245,7 @@ supplies the two live inputs and binds three results. Each fresh
 destination gets the corresponding result type. A definition of
 `select_vps` with the same logical signature accepts the same call.
 Authorizing the foreign provider requires a grant for its declaring
-module. [HEVC bindings](../../ports/ffmpeg/h26x/hevc_cbs_sei/state.vive)
+module. [HEVC bindings](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/h26x/hevc_cbs_sei/state.vive)
 
 Refusal selects the places listed after `!`. A taken input named there
 remains at the supplied place. When a fresh output is live on both
@@ -1975,7 +1975,7 @@ A Core provider may lend a read-only byte range to a private C leaf for one sync
 
 Logical frame procedures can use the byte-plane and cursor libraries directly. A plane checks the signed pitch between rows and distinguishes the logical bytes of a row from its readable padding. A cursor maintains the unread byte or bit interval of its input. Its declared `@data` descriptor must accompany it across calls.
 
-For example, `invoke bit_cursor_open_be data 3 27 cursor ?` opens the half-open bit interval `[3,27)`, counting from the high bit of each byte. A 25-bit read refuses because the interval contains 24 bits. All 24 remain available, so the caller can read 11 bits from the front and the remaining 13 from the back. [Core row and cursor contracts](../../core/spec/SPEC.md#bounded-byte-positions) · [Framed parsing example](../../core/bench/bit-reader/cursor.vive) · [Vorbis setup parsing](../../ports/ffmpeg/vorbis/parser.vive)
+For example, `invoke bit_cursor_open_be data 3 27 cursor ?` opens the half-open bit interval `[3,27)`, counting from the high bit of each byte. A 25-bit read refuses because the interval contains 24 bits. All 24 remain available, so the caller can read 11 bits from the front and the remaining 13 from the back. [Core row and cursor contracts](../../core/spec/SPEC.md#bounded-byte-positions) · [Framed parsing example](../../core/bench/bit-reader/cursor.vive) · [Vorbis setup parsing](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/vorbis/parser.vive)
 
 #### Borrowing map entries and moving them out
 

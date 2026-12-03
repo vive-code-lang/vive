@@ -91,12 +91,12 @@ Inspect the [Surface–Core interface](CORE_INTERFACE.md) for the procedure and 
 
 ### Host calls and DefraDB
 
-For an ordering change, start with the [Surface worker](../ports/defradb/index_order_prefix/ordering.vive). It compares the query paths with the index fields and returns `0` for unusable, `1` for forward and `2` for reverse. Follow the [member map](../ports/defradb/index_order_prefix/members.txt) into the [Rust caller](../ports/defradb/index_order_prefix/borrowed.rs) to see how the planner consumes the decision. The [port guide](../ports/defradb/README.md) describes the current split of work for each component.
+For an ordering change, start with the [Surface worker](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/index_order_prefix/ordering.vive). It compares the query paths with the index fields and returns `0` for unusable, `1` for forward and `2` for reverse. Follow the [member map](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/index_order_prefix/members.txt) into the [Rust caller](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/index_order_prefix/borrowed.rs) to see how the planner consumes the decision. The [port guide](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/README.md) describes the current split of work for each component.
 
 | ID | What to trace |
 | --- | --- |
 | <a id="sf-028"></a>SF-028 | Compare ordering codes and K-means updates at their actual callers, including original indices and refused spawns. [Ordering integration](../core/bench/defradb-ordering/integration/direct/README.md) · [K-means study](../core/bench/defradb-slices/README.md) |
-| <a id="sf-029"></a>SF-029 | Preserve recursive eligibility, scoring, ties, errors and fallback through index selection. [Index ranker](../ports/defradb/index_ranker/rank.vive) |
+| <a id="sf-029"></a>SF-029 | Preserve recursive eligibility, scoring, ties, errors and fallback through index selection. [Index ranker](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/index_ranker/rank.vive) |
 | <a id="sf-030"></a>SF-030 | In the proposed probe controller, match the begin and step decisions, limits, observation order, snapshot and capacity refusal. The host owns cursors and I/O. [Probe design](../docs/vive/19-defradb-language-design.md) |
 | <a id="sf-031"></a>SF-031 | When normalizing scan bounds or residual predicates, preserve candidate identity, multiplicity, ordering, continuations and visible-row limits. [Original port contract](../docs/vive/research/defradb-2026-10-25/first-port-contract.md) |
 | <a id="sf-032"></a>SF-032 | Follow resource ownership through partial initialization, callbacks, uncertain commit, cancellation and shutdown. [Transaction cursor model](../core/Vive/TxnCursor.lean) |

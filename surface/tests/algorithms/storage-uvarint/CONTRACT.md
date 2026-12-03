@@ -19,7 +19,7 @@ The [literal cases](cases.json) cover every long width, compact endpoints,
 high bits, accepted redundant representations, suffixes, incomplete input and
 checked windows. Run both ordinary Surface call modes against these cases
 through checked Core, Reference and native. Independently run the existing
-[storage consumer cases](../../../../ports/defradb/tests/upstream/uvarint.rs)
+[storage consumer cases](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/tests/upstream/uvarint.rs)
 against stock and the selected reader. Observe that Rust returns a slice into
 the original buffer, publishes the exact error, and preserves all read-only
 bytes. Keep the existing Core implementation available for comparison. A
