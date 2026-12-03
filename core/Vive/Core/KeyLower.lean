@@ -48,13 +48,31 @@ def KeyLower.requests (p : Checked) (all : List ProcInstance) : Result (List (Ke
         requests ← request p requests kind t
   return requests
 
-private def lowerInstances (p : Checked) (entry : String) (all : List ProcInstance)
+/-- Keep the workers reached after deriving key operations. Restore the
+    lexical visibility and argument names of their source declarations. -/
+def KeyLower.ConcreteImage.prune (image : KeyLower.ConcreteImage) (source checked : Checked)
+    (entry : String) (otherRoots : List String) : Result Checked := do
+  let extras := otherRoots.filterMap fun n => (image.named.lookup ⟨n,[]⟩).map fun s => (⟨s,[]⟩ : ProcInstance)
+  let used ← checked.instancesFrom (⟨entry,[]⟩ :: extras)
+  let procs ← used.mapM (checked.procedure ·.name)
+  let procs := if image.privateNames.isEmpty then procs else procs.map fun proc =>
+    if image.privateNames.contains proc.decl.name then {proc with decl := {proc.decl with isPrivate := true}} else proc
+  let values := source.procs.filter fun proc => !proc.decl.valueInputs.isEmpty
+  if values.isEmpty then return {checked with procs}
+  let sources := image.named.filterMap fun (inst, symbol) =>
+    (values.find? (·.decl.name == inst.name)).map fun src => (symbol, src.decl)
+  let procs := procs.map fun proc =>
+    match sources.lookup proc.decl.name with
+    | some source => { proc with decl := ValueInputs.publicScope proc.decl source }
+    | none => proc
+  return {checked with procs}
+
+def KeyLower.lowerInstances (p : Checked) (entry : String) (all : List ProcInstance)
     (keepConcrete : Bool) (otherRoots : List String := []) : Result (Checked × List (ProcInstance × String)) := do
   let requests ← KeyLower.requests p all
   if keepConcrete && p.methods.isEmpty && requests.isEmpty && all.all (·.types.isEmpty) then return (p, [])
   let image ← KeyLower.ConcreteImage.build p entry all requests
   let named := image.named
-  let privateNames := image.privateNames
   let keyName := image.keyName
   let checked ← image.recheck
   let checked := if p.residentEdits.isEmpty then checked else
@@ -72,31 +90,12 @@ private def lowerInstances (p : Checked) (entry : String) (all : List ProcInstan
     let faulty ← checked.faultingProcs
     for op in readOps do
       if faulty.contains op then throw "borrowed key operation can fault"
-  let extras := otherRoots.filterMap fun n => (named.lookup ⟨n,[]⟩).map fun s => (⟨s,[]⟩ : ProcInstance)
-  let used ← checked.instancesFrom (⟨entry,[]⟩ :: extras)
-  let procs ← used.mapM (checked.procedure ·.name)
-  let procs := if privateNames.isEmpty then procs else procs.map fun proc =>
-    if privateNames.contains proc.decl.name then {proc with decl := {proc.decl with isPrivate := true}} else proc
-  let values := p.procs.filter fun proc => !proc.decl.valueInputs.isEmpty
-  if values.isEmpty then return ({ checked with procs }, named)
-  let sources := named.filterMap fun (inst, symbol) =>
-    (values.find? (·.decl.name == inst.name)).map fun src => (symbol, src.decl)
-  let procs := procs.map fun proc =>
-    match sources.lookup proc.decl.name with
-    | some source => { proc with decl := ValueInputs.publicScope proc.decl source }
-    | none => proc
-  return ({checked with procs}, named)
-
-/-- The Reference host specializes the entry's reachable instances. Retain
-    the instance table so a reported symbol identifies its source worker. -/
-def lowerKeysNamed (p : Checked) (entry : String) (keepConcrete := false) :
-    Result (Checked × List (ProcInstance × String)) := do
-  lowerInstances p entry (← concreteInstances p entry) keepConcrete
+  return (← image.prune p checked entry otherRoots, named)
 
 /-- Specialize the entry's reachable instances and derive ordinary checked
     key procedures. A reference caller can keep executable source bodies. -/
 def lowerKeys (p : Checked) (entry : String) (keepConcrete := false) : Result Checked := do
-  return (← lowerKeysNamed p entry keepConcrete).1
+  return (← KeyLower.lowerInstances p entry (← concreteInstances p entry) keepConcrete).1
 
 /-- Check the source once. A closed graph of ordinary concrete procedures
     keeps its lexical identities, checked slots, PCs and unwind lists when
@@ -104,7 +103,7 @@ def lowerKeys (p : Checked) (entry : String) (keepConcrete := false) : Result Ch
 def Checked.reachableNamed (p : Checked) (entry : String) : Result (Checked × List (ProcInstance × String)) := do
   let all ← concreteInstances p entry
   if let some graph ← sourceGraph? p all then return (graph, [])
-  lowerInstances p entry all false
+  KeyLower.lowerInstances p entry all false
 
 /-- All roots of a batch share source-body decisions and the lexical index.
     A parameterized callee still resolves its own substitution and dispatch. -/
@@ -122,7 +121,7 @@ def Checked.prepareRoots (p : Checked) : String → Result (Checked × List (Pro
       if inst.types.isEmpty then callee.get else p.selectCallees (← q.calleesAt inst.types)
     if let some graph ← KeyLower.sourceGraphWith p (fun n => (find n).map Prod.fst)
         (fun q => bodies[q.decl.name]?.any (·.2.1.get)) all then return (graph,[])
-    lowerInstances p entry all false
+    KeyLower.lowerInstances p entry all false
 
 /-- All native roots in a link share one concrete instantiation and method resolution. -/
 def Checked.specializeRoots (p : Checked) (roots : List String) : Result (Checked × List (ProcInstance × String)) := do
@@ -132,7 +131,7 @@ def Checked.specializeRoots (p : Checked) (roots : List String) : Result (Checke
     unless d.decl.params.isEmpty do throw s!"'{name}' requires concrete type arguments"
   let all ← p.instancesFrom (roots.map fun n => ⟨n,[]⟩)
   if let some graph ← sourceGraph? p all then return (graph,[])
-  lowerInstances p entry all false rest
+  KeyLower.lowerInstances p entry all false rest
 
 /-- A source graph keeps its own names. Specialization assigns private symbols
     and keeps the source instances available to diagnostic clients. -/

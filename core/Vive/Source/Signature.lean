@@ -50,17 +50,19 @@ structure Signature where
 
 private abbrev Result := Except String
 
-private def items : List String → Result (List String)
-  | ["-"] => pure []
-  | [] => throw "expected slot names or '-'"
-  | words => pure words
-
 def splitClause (marker : String) (words : List String) : Result (List String × List String) := do
   let (before, after) := words.span (· != marker)
   let _ :: rest := after | throw s!"expected '{marker}'"
   return (before, rest)
 
-private def field (token : String) (byValue : Bool) : Result Field := do
+namespace Signature
+
+def items : List String → Result (List String)
+  | ["-"] => pure []
+  | [] => throw "expected slot names or '-'"
+  | words => pure words
+
+def field (token : String) (byValue : Bool) : Result Field := do
   if !byValue && token.startsWith "@" then return .capability token
   if !byValue && token.startsWith "%" then return .group token
   match token.splitOn ":" with
@@ -72,21 +74,23 @@ private def field (token : String) (byValue : Bool) : Result Field := do
     return .slot ⟨name, some type, !vacant, byValue, none⟩
   | _ => throw s!"expected name:type, got '{token}'"
 
-private def fields : List String → Result (List Field)
+def fields : List String → Result (List Field)
   | [] => pure []
   | ["val"] | "val" :: "val" :: _ => throw "expected a word parameter after 'val'"
   | "val" :: token :: rest => return (← field token true) :: (← fields rest)
   | token :: rest => return (← field token false) :: (← fields rest)
 
-private def exit : List String → Result Exit
+def exit : List String → Result Exit
   | "=" :: more => pure ⟨true, more⟩
   | words => return ⟨false, ← items words⟩
 
-def Signature.parse (words : List String) : Result Signature := do
+def parse (words : List String) : Result Signature := do
   let "in" :: rest := words | throw "expected 'in <slots> ok <slots> err <slots>'"
   let (args, rest) ← splitClause "ok" rest
   let (yes, no) ← splitClause "err" rest
   return {entry := ← fields (← items args), ok := ← exit yes, err := ← exit no}
+
+end Signature
 
 def Signature.formals (s : Signature) := s.entry.filterMap fun
   | .slot f => some f

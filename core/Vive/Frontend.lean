@@ -1,4 +1,4 @@
-import Vive.Frontend.Capabilities
+import Vive.Frontend.Header
 import Vive.Frontend.Layouts
 import Vive.Source.Call
 import Vive.Source.Module
@@ -21,28 +21,7 @@ open Vive.Core
 open Vive.SourceSlots (identifier)
 open Vive.Core.Syntax (RawProc)
 
-private abbrev Resolve := List String → String → Result Ty
-
-private def slotType (resolve : Resolve) (params : List String) (location name spelling : String)
-    (live : Bool) : Result Slot := do
-  let (spelling, origins) ← match spelling.splitOn "@" with
-    | [ty] => pure (ty, none)
-    | [ty, roots] => match roots.splitOn "&" with
-      | [names] => do
-        let first :: rest ← (names.splitOn "|").mapM identifier | throw "expected a borrow source"
-        pure (ty, some (LoanOrigin.choices first rest ()))
-      | [a,b] => do pure (ty, some (.product (← identifier a) (← identifier b)))
-      | _ => throw "a paired position requires two view names"
-    | _ => throw s!"expected one borrow-source annotation in '{name}:{spelling}'"
-  return { name, ty := ← resolve params spelling, live, origins, location := some location }
-
-private def slot (resolve : Resolve) (params : List String) (location token : String) : Result Slot := do
-  let [raw, spelling] := token.splitOn ":" | throw s!"expected name:type, got '{token}'"
-  let (name, vacant) ← SourceSlots.storageSlotName raw
-  slotType resolve params location name spelling (!vacant)
-
-private def distinct (kind : String) (names : List String) : Result Unit := do
-  unless Vive.allDistinct names do throw s!"duplicate {kind}"
+open Header (Resolve slot distinct)
 
 private def listOrDash : List String → Result (List String)
   | ["-"] => .ok []
@@ -54,44 +33,7 @@ private def typeName (name : String) : Result String := do
   if reservedTypeName name then throw s!"reserved type name '{name}'"
   return name
 
-private def header (resolve : Resolve) (imports : List Vive.Std.Library) (loc origin name : String) (isPrivate : Bool) (signature : Vive.Source.Signature) : Result Proc := do
-  let declaration ← declaredProc name
-  let params := declaration.params
-  let args ← signature.formals.mapM fun formal => do
-    let type := formal.type <|> signature.resultType formal.name
-    let spelling := type.getD "word"
-    return {(← slotType resolve params loc formal.name spelling formal.live) with brand := formal.brand}
-  distinct "argument name" (args.map (·.name))
-  let exitNames := fun (exit : Vive.Source.Exit) => do
-    let mut names := []
-    let mut mentioned := []
-    for token in exit.tokens signature.entry do
-      if token.startsWith "@" then continue
-      let (name, kind) ← match token.splitOn ":" with
-        | [name] => pure (name, none)
-        | [name, type] => pure (name, some type)
-        | _ => throw s!"invalid exit slot '{token}'"
-      let some arg := args.find? (·.name == name) | throw s!"unknown exit slot '{name}'"
-      if mentioned.contains name then throw s!"duplicate exit slot '{name}'"
-      mentioned := name :: mentioned
-      if kind == some "vacant" then continue
-      if let some type := kind then
-        let ty ← resolve params ((type.splitOn "@").head!)
-        if exit.fields.contains token && ty.isHostBorrow then throw "borrowed host values cannot escape as results"
-        unless ty == arg.ty do
-          throw s!"exit slot '{name}' has the wrong type"
-      names := name :: names
-    return names.reverse
-  let yes ← exitNames signature.ok
-  let no ← exitNames signature.err
-  let valueInputs := (signature.formals.filter (·.byValue)).map (·.name)
-  let capabilities ← Frontend.parseCapabilities imports signature
-  return { imports, capabilities, name := declaration.name, params, args, locals := [], yes, no, labels := [], body := #[], location := loc,
-           origin, isPrivate, keyParams := declaration.keyParams, orderParams := declaration.orderParams,
-           floatFamily := declaration.floatFamily, valueInputs,
-           requiredReadOnly := signature.requiredReadOnly }
-
-private structure RecordSource where
+structure RecordSource where
   location : String
   origin : String
   name : String
@@ -105,7 +47,7 @@ private structure RecordSource where
   openCases : Bool
   mobile : Bool
 
-private def recordHeader (origin : String) (ln : Line) : Result RecordSource := do
+def RecordSource.header (origin : String) (ln : Line) : Result RecordSource := do
   let (isPrivate,mobile,words) := Vive.Source.recordModifiers ln.words
   let kind :: raw :: fields := words | throw "expected a record or resource declaration"
   let isResource := kind == "resource"
@@ -116,7 +58,7 @@ private def recordHeader (origin : String) (ln : Line) : Result RecordSource := 
     throw "an opaque host type is concrete and has no source fields"
   return ⟨ln.location, origin, name, params, fields, isPrivate, isResource, isHostOwned, kind == "host", kind == "variant", ln.words.head? == some "sealed", mobile⟩
 
-private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record := do
+def RecordSource.declaration (resolve : Resolve) (r : RecordSource) : Result Record := do
   if let "vtable" :: methods := r.fields then
     unless r.params.isEmpty && !r.isResource && !r.isVariant && !r.isHostView && !r.mobile do
       throw "an open interface descriptor is a concrete borrowed record"
@@ -404,7 +346,7 @@ private def procedure (resolve : Resolve) (records : List Record) (fields : List
   let signature ← match raw.frame with
     | some signature => pure signature
     | none => problemAt loc (Vive.Source.Signature.parse raw.sig)
-  let mut p ← problemAt loc (header resolve imports loc file raw.name raw.isPrivate signature)
+  let mut p ← problemAt loc (Header.read resolve imports loc file raw.name raw.isPrivate signature)
   let kind := if raw.isMethod then "method" else "proc"
   let modifiers := raw.header.words.drop (raw.header.words.idxOf kind + 2)
   let deadlockFree := (modifiers.dropWhile (· == "cold")).head? == some "deadlock_free"
@@ -448,12 +390,12 @@ structure SourceDeclarations where
   program : Program
   byteLayouts : List ByteFields
 
-private def parseLinked (modules : List Vive.Source.Module) : Result SourceDeclarations := do
+def parseLinked (modules : List Vive.Source.Module) : Result SourceDeclarations := do
     let files ← modules.mapM parseModule
     let aliases ← (files.flatMap (·.aliases.toList)).mapM fun ln =>
       problemAt ln.location (parseAlias ln.location ln.words)
     let rawRecords ← files.flatMapM fun f => f.records.toList.mapM fun ln =>
-      problemAt ln.location (recordHeader f.path ln)
+      problemAt ln.location (RecordSource.header f.path ln)
     let arities := rawRecords.map fun r => (r.name, r.params.length)
     let hosts := (rawRecords.filter (·.isHostView)).map (·.name)
     let types ← TypeScope.prepare aliases arities hosts
@@ -464,7 +406,7 @@ private def parseLinked (modules : List Vive.Source.Module) : Result SourceDecla
       let (present, next) := declared.containsThenInsert r.name
       if present then throw s!"{r.location}: duplicate record '{r.name}'"
       declared := next
-      parsedRecords := parsedRecords.push (← problemAt r.location (recordDecl resolve r))
+      parsedRecords := parsedRecords.push (← problemAt r.location (RecordSource.declaration resolve r))
     let records := parsedRecords.toList
     let sets ← (files.flatMap (·.layouts.toList)).mapM fun ln =>
       problemAt ln.location (LayoutSet.parse ln.words)

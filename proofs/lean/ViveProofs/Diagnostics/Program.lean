@@ -9,6 +9,11 @@ import ViveProofs.Diagnostics.Alignment
 namespace ViveProofs.Diagnostics
 open Vive.Core Reference Reference.Machine Vive.Compiler.Correspondence
 
+/-- Keep the instance names returned by the host runner's actual
+    specialization. `Report.host` identifies its graph projection. -/
+def lowerKeysNamed (p : Checked) (name : String) := do
+  KeyLower.lowerInstances p name (← KeyLower.concreteInstances p name) false
+
 structure Report (files : Vive.Source.Files) (root : String) where
   input : Checked
   loaded : Vive.Compiler.fromFiles files = .ok input
@@ -41,7 +46,8 @@ def certify (files : Vive.Source.Files) (root : String) : Result (Report files r
       return ⟨input,loaded,specialized,named,resolved,_,rfl,sel,translation,locations.down,original.down⟩
 
 theorem Report.host (c : Report files root) : lowerKeys c.input root = .ok c.specialized := by
-  simp [lowerKeys,c.resolved,bind,Except.bind,pure,Except.pure]
+  obtain ⟨_,instances,made⟩ := Result.bind_ok c.resolved
+  simp [lowerKeys,instances,made,bind,Except.bind,pure,Except.pure]
 
 /-- The original procedure, its source occurrence and the actual
     faulting invocation that produced this message. -/

@@ -155,4 +155,54 @@ theorem Body.nonfiniteChecks_cover (body : Body) (used : Array Bool) (p : IEEE.P
     cases same
     exact nonfinite
 
+/-- Every operand path from this node consists of status-preserving terms. -/
+inductive StatusFree (body : Body) : Nat → Prop where
+  | node (atNode : body.terms[i]? = some term) (ok : term.changesFPStatus = false)
+      (parents : ∀ j, .term j ∈ term.operands → StatusFree body j) : StatusFree body i
+
+private theorem binary32_shape (t : Term) (h : t.binary32 = true) :
+    ∃ op a b, t = .scalar (.binary .binary32 op a b) := by
+  unfold Term.binary32 at h
+  split at h
+  · exact ⟨_,_,_,rfl⟩
+  · contradiction
+
+/-- The packed renderer's eligibility test covers all status-changing terms,
+    including those with no observable result. -/
+theorem Body.independentBinary_sound (body : Body) {i : Nat} {term : Term}
+    (accepted : body.independentBinary = true)
+    (atNode : body.terms[i]? = some term) (effect : term.changesFPStatus = true) :
+    (∃ op a b, term = .scalar (.binary .binary32 op a b)) ∧
+    (∀ j, .term j ∈ term.operands → StatusFree body j) := by
+  suffices sound : ∀ free, Body.independentBinary.go body free = true → free.size ≤ i →
+      (∀ j, free[j]? = some true → StatusFree body j) → _ by
+    exact sound #[] accepted (by simp) (by simp)
+  intro free
+  induction free using Body.independentBinary.go.induct body with
+  | case2 free done =>
+    have := (Array.getElem?_eq_some_iff.mp atNode).1
+    omega
+  | case1 free h t inputs ih =>
+    intro ok next before
+    rw [Body.independentBinary.go, dif_pos h] at ok
+    change ((!t.changesFPStatus || (t.binary32 && inputs)) &&
+      Body.independentBinary.go body (free.push (!t.changesFPStatus && inputs))) = true at ok
+    rw [Bool.and_eq_true] at ok
+    have parents (clean : inputs = true) (j) (mem : .term j ∈ t.operands) : StatusFree body j :=
+      before j (beq_iff_eq.mp (List.all_eq_true.mp clean (Value.term j) mem))
+    have here : body.terms[free.size]? = some t := Array.getElem?_eq_getElem h
+    by_cases eq : i = free.size
+    · rw [eq, here, Option.some.injEq] at atNode
+      subst term
+      simp [effect] at ok
+      exact ⟨binary32_shape t ok.1.1, parents ok.1.2⟩
+    apply ih ok.2 (by simp only [Array.size_push]; omega)
+    intro j kept
+    rw [Array.getElem?_push] at kept
+    split at kept
+    · subst j
+      simp at kept
+      exact .node here kept.1 (parents kept.2)
+    · exact before j kept
+
 end Vive.Core.Loops.Lanes

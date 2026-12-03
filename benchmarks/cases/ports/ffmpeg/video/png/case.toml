@@ -1,3 +1,4 @@
+application = "ffmpeg"
 source = "ports/ffmpeg/png.vive"
 procedure = "png_unfilter"
 description = "PNG reconstruction of ordinary RGBA8 scanlines from the repeating-color 512×384 packed-profile image"

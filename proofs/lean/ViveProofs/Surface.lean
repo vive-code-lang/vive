@@ -174,7 +174,7 @@ private theorem transfers (cert : Alignment.Certificate p q root)
   obtain ⟨other, rest, rel⟩ := Path.transfers cert.lookup ran same
   exact ⟨b, other, right, rest, (snapshot_eq rel).symm⟩
 
-private theorem aligned_iff (forward : Alignment.Certificate p q root) (backward : Alignment.Certificate q p root)
+theorem aligned_iff (forward : Alignment.Certificate p q root) (backward : Alignment.Certificate q p root)
     (local_ : (q.findProc? root).any (·.decl.nativeLeaf.isNone) = true) :
     Traces p root policy oracle args m initial trace after final ↔
       Traces q root policy oracle args m initial trace after final := by

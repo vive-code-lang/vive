@@ -26,7 +26,7 @@ The JSON reports `"value":256`. The inputs are only one apart as whole words, bu
 | `b = 256` | 0 | 1 | 0 |
 | `lane.absdiff(a,b,8)` | 255 | 1 | 0 |
 
-`lane.reduce_add` adds all eight differences into a single word, so the result is 255 + 1 = 256. For a pixel block, [motion comparison](../../ports/ffmpeg/me_cmp/pixels.vive) uses the same two operations on successive loads.
+`lane.reduce_add` adds all eight differences into a single word, so the result is 255 + 1 = 256. For a pixel block, [motion comparison](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/me_cmp/pixels.vive) uses the same two operations on successive loads.
 
 ## Use a framed procedure
 
@@ -63,7 +63,7 @@ end
 | `lane.pack(a,b,k)` | Keep the low `k` bits of each `2k`-bit field. Place the fields from `a` below those from `b`. |
 | `lane.reduce_add(a,k)`, `lane.dot(a,b,k)` | Sum the fields or their full-width products modulo 2⁶⁴. |
 
-When an intermediate sum needs more than `k` bits, widen before adding, then pack once the result fits. The [half-pixel predictor](../../ports/ffmpeg/hpel/rows.vive) widens inputs before averaging and packing them. For a dot product, `lane.dot` preserves each full product until the word reduction. Multiplying first with `lane.mul` truncates each product to `k` bits.
+When an intermediate sum needs more than `k` bits, widen before adding, then pack once the result fits. The [half-pixel predictor](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/hpel/rows.vive) widens inputs before averaging and packing them. For a dot product, `lane.dot` preserves each full product until the word reduction. Multiplying first with `lane.mul` truncates each product to `k` bits.
 
 ## Load, store and check the result
 

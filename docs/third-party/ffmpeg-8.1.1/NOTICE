@@ -1,0 +1,7 @@
+The four COPYING files are verbatim license texts from the root of FFmpeg
+8.1.1 at revision 239f2c733de417201d7ad3b3b8b0d9b63285b2b1. They
+accompany retained FFmpeg source excerpts, adaptations and patch context
+in Vive's tests and benchmarks. Read each file's header and component
+notice to identify the applicable terms.
+
+https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/LICENSE.md

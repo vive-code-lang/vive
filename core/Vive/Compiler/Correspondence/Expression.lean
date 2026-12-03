@@ -109,6 +109,33 @@ private def applyCall (c : Source) (n : String) (args : Array Surface.Expr)
     else unless fullWord c.types ty do throw s!"unsupported argument of '{n}'"
   return .value t args.size
 
+/-- A brace expression records the resolved builtin at its site. A
+    logical word frame uses its callable names to distinguish a local
+    procedure from a primitive with the same spelling. -/
+def Source.packed? (c : Source) (token : Surface.Token) : Option IR.LaneOp :=
+  match (c.fn.exprs[token.toSite.key]?).bind (·.call) with
+  | some .lanes => IR.LaneOp.parse? token.text
+  | none => if c.frame?.isSome && !c.names.contains token.text then IR.LaneOp.parse? token.text else none
+  | _ => none
+
+def packed (op : IR.LaneOp) (values : List Symbol) : Build Symbol := do
+  let args ← op.arguments values (.word 0) fun
+    | .word bits => IR.LaneWidth.ofBits? bits.toNat
+    | _ => none
+  return .value (← push (.binary (.lanes op args.width) args.left args.right)) 0
+
+def invoke (c : Source) (token : Surface.Token) (args : Array Surface.Expr)
+    (values : List Symbol) : Build Symbol := do
+  if let some op := c.packed? token then return ← packed op values
+  if unsigned c.types (.named token.text) then
+    let [v] := values | throw "conversion expects one expression"
+    rangeCheck c.types (.named token.text) v
+    return v
+  let target := match (c.fn.exprs[token.toSite.key]?).bind (·.call) with
+    | some (.procedure n) => n
+    | _ => token.text
+  applyCall c target args values
+
 def expr (c : Source) (e : Surface.Expr) : Build Symbol := do
   match e with
   | .name n => name n.text
@@ -130,14 +157,7 @@ def expr (c : Source) (e : Surface.Expr) : Build Symbol := do
     let mut values := []
     for arg in args do
       values := (← expr c arg) :: values
-    if unsigned c.types (.named token.text) then
-      let [v] := values | throw "conversion expects one expression"
-      rangeCheck c.types (.named token.text) v
-      return v
-    let target := match (c.fn.exprs[token.toSite.key]?).bind (·.call) with
-      | some (.procedure n) => n
-      | _ => token.text
-    applyCall c target args values.reverse
+    invoke c token args values.reverse
   | _ => throw s!"unsupported expression at line {e.site.line}"
 termination_by sizeOf e
 

@@ -20,7 +20,7 @@ def save(path, result):
 
 def entries(archive):
     # Use the same input population, tagged source and retained-frame observers as the original qualification.
-    paths = qualify.git('ls-files','core/std/*.vive','ports/**/*.vive').splitlines()
+    paths = qualify.production_sources()
     return qualify.candidates(archive, paths)
 
 

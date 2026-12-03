@@ -324,10 +324,9 @@ def coreBodies (source : String) (file : Option String) (imports : FrameInterfac
         current := none
         continue
     if current.isNone && (slice.dropPrefix? "arithmetic ".toSubstring).isSome then
-      arithmetic ← match lineTokens slice with
-        | ["arithmetic", "checked"] => pure .checked
-        | ["arithmetic", "wrapping"] => pure .wrapping
-        | _ => Surface.failAt path (Surface.Site.atPosition number 1) "S_SYNTAX" "expected arithmetic checked or wrapping"
+      let some mode := Surface.Frame.arithmeticMode? slice
+        | Surface.failAt path (Surface.Site.atPosition number 1) "S_SYNTAX" "expected arithmetic checked or wrapping"
+      arithmetic := mode
       continue
     if current.isNone && (slice.dropPrefix? "import proc ".toSubstring).isSome then continue
     if current.isNone && isNamespace slice then

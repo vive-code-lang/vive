@@ -20,28 +20,33 @@ def Emitter.signature (e : Emitter) (suffix := "") : String :=
   (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ e.toModule.symbol e.proc.decl.name ++ suffix ++ "(" ++
     cParameters ((if e.banked then ["struct vive_row *const *banks"] else []) ++ params) ++ ")"
 
+structure InlineRoot where
+  name : String
+  clonesOnly : Bool
+
 def WorkerPlan.prototype (w : WorkerPlan) (v : WorkerVariant := .ordinary)
     (suffix : String := "") (outlined : Bool := false)
-    (inlineRoot : Bool := false) : String :=
+    (inlineRoot : Option InlineRoot := none) : String :=
   let e := variantFrame v w.toEmitter
   let qualifier := if e.proc.decl.cold then "static __attribute__((cold, noinline)) "
     else if outlined || e.debugInfo.any (·.stepping) then "static __attribute__((noinline)) "
-    else if inlineRoot then
+    else if let some root := inlineRoot then
       -- Each target clone needs the root body, even when it exceeds the inlining budget.
-      let clones := if e.layout.separate then " && defined(VIVE_TARGET_CLONES) && !defined(VIVE_DISABLE_ASM)" else ""
+      let clones := if root.clonesOnly then " && defined(VIVE_TARGET_CLONES) && !defined(VIVE_DISABLE_ASM)" else ""
       "static inline\n#if (defined(__GNUC__) || defined(__clang__)) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)" ++
         clones ++ "\n__attribute__((always_inline))\n#endif\n"
     else "static inline "
   qualifier ++ e.signature suffix
 
-def workerPrototypes (workers : List WorkerPlan) (inlineRoot : Option String) :
+def workerPrototypes (workers : List WorkerPlan) (inlineRoot : Option InlineRoot) :
     List (WorkerPlan × String) :=
   let inlineRoot := inlineRoot.filter fun root => !workers.any fun w =>
-    w.proc.code.any fun | .step (.call name ..) .. => name == root | _ => false
+    w.proc.code.any fun | .step (.call name ..) .. => name == root.name | _ => false
   workers.map fun e =>
     let name := e.proc.decl.name
-    let inlineEntry := inlineRoot == some name && e.proc.decl.nativeLeaf.isNone &&
-      (!e.layout.separate || (!e.banked && !e.frames.privateBanks.contains name))
+    let inlineEntry := inlineRoot.filter fun root =>
+      root.name == name && e.proc.decl.nativeLeaf.isNone &&
+        (!root.clonesOnly || (!e.banked && !e.frames.privateBanks.contains name))
     (e, e.prototype (outlined := CallPlacement.relocation e.proc) (inlineRoot := inlineEntry))
 
 end Vive.Core.Native

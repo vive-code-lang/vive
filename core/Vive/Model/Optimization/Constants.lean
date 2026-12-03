@@ -1,5 +1,5 @@
 import Vive.Std.Model
-import Vive.Analysis.WordFacts
+import Vive.Analysis.WordFacts.Folding
 import Vive.Analysis.Flow
 
 /-! Conditional constant propagation on an already admitted procedure.
@@ -126,20 +126,6 @@ private theorem mapArgs_sound (h : Holds s x) (op : Op) :
     exec (mapArgs (substArg s) op) x env = exec op x env := by
   cases op <;> simp only [mapArgs, exec, substArg_sound h]
 
-private theorem foldBin_sound {f : Bin} {a b out : Arg}
-    (ha : a.eval x = some av) (hb : b.eval x = some bv) (folded : foldBin f a b = some out) :
-    out.eval x = some (f.eval av bv) := by
-  cases a <;> cases b <;> cases f <;>
-    simp only [foldBin, Vive.Core.IR.Arg.eval, Option.some.injEq] at folded ha hb <;>
-    (repeat' split at folded) <;> simp_all [Vive.Core.IR.Arg.eval, Vive.Core.IR.Bin.eval] <;> subst out <;> simp_all [Vive.Core.IR.Arg.eval]
-
-private theorem foldCmp_sound {c : Cmp} {a b : Arg} {out : Bool}
-    (ha : a.eval x = some av) (hb : b.eval x = some bv) (folded : foldCmp c a b = some out) :
-    c.eval av bv = out := by
-  cases a <;> cases b <;> cases c <;>
-    simp only [foldCmp, Vive.Core.IR.Arg.eval, Option.some.injEq] at folded ha hb <;>
-    (repeat' split at folded) <;> simp_all [Vive.Core.IR.Cmp.eval, UInt64.lt_irrefl, UInt64.le_refl]
-
 private theorem dispatchSys_eq {x : Standard.Local} {g : Standard.Shared bits} {turn : Turn Standard.Event} :
     dispatch (Standard.runtime cap tk) turn f pc x g (.prim (.inl (.system op)) yes no) =
       (exec op x.1.1 turn.env.1.1).map (fun (b,y) =>
@@ -168,14 +154,14 @@ private theorem foldOp_sound (ran : exec op x env = some (b,y)) :
       refine .inl ⟨.set dst v, by simp only [foldOp,folded,Option.elim], ?_⟩
       cases row : x[dst]? <;> cases ha : a.eval x <;> cases hz : z.eval x <;>
         simp [exec, row, ha, hz] at ran
-      simpa [exec, row, foldBin_sound ha hz folded] using ran
+      simpa [exec, row, folded_word (read := fun k => k.eval x) (fun _ => rfl) ha hz folded] using ran
   case test c a z =>
     cases folded : foldCmp c a z with
     | none => exact .inl ⟨.test c a z, by simp only [foldOp,folded,Option.elim], ran⟩
     | some result =>
       cases ha : a.eval x <;> cases hz : z.eval x <;> simp [exec, ha, hz] at ran
       obtain ⟨rfl,rfl⟩ := ran
-      exact .inr ⟨by simp only [foldOp, folded, Option.elim, foldCmp_sound ha hz folded], rfl⟩
+      exact .inr ⟨by simp only [foldOp, folded, Option.elim, folded_branch (read := fun k => k.eval x) (fun _ => rfl) ha hz folded], rfl⟩
 
 /-- On every executable System instruction, rewriting a block with accurate
 input facts produces the same PC, complete local and shared states in one

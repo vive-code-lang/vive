@@ -71,19 +71,11 @@ private theorem step_eq (ran : advance p policy f stack mem = .ok predicted)
   | ordinary raw => exact ⟨Except.ok.inj (raw.symm.trans ran), rfl⟩
   | foreign call => exact (call.no_ordinary policy predicted ran).elim
 
-/-- In any surrounding program, starting at an integer instruction permits
-    exactly the completed executions of its mathematical successor, with the
-    same provider state, final memory and terminal result. -/
-theorem execution_integer_iff (f : Frame)
-    (site : f.proc.code[f.pc]? = some (.step (.scalar dst (.integer op lhs rhs)) yes no))
-    (valid : Representable op.dst) (ha : InRange op.src a) (hb : InRange op.src b)
-    (left : readInteger f.slots lhs = .ok (intWord a))
-    (right : readInteger f.slots rhs = .ok (intWord b)) :
+/-- A deterministic ordinary step has exactly the completed executions of
+    its successor under any provider. -/
+theorem continuation_iff (ran : advance p policy f stack mem = .ok (.next next stack' mem')) :
     Provider.Execution p policy oracle f stack mem host result final state ↔
-      Provider.Execution p policy oracle (successor f op.dst dst yes no (meaning op a b))
-        stack mem host result final state := by
-  have ran := advance_integer (p := p) (policy := policy) (stack := stack) (mem := mem)
-    f site valid ha hb left right
+      Provider.Execution p policy oracle next stack' mem' host result final state := by
   constructor
   · intro execution
     cases execution with
@@ -95,5 +87,18 @@ theorem execution_integer_iff (f : Frame)
       exact suffix
   · intro suffix
     exact .next (.ordinary ran) suffix
+
+/-- In any surrounding program, starting at an integer instruction permits
+    exactly the completed executions of its mathematical successor, with the
+    same provider state, final memory and terminal result. -/
+theorem execution_integer_iff (f : Frame)
+    (site : f.proc.code[f.pc]? = some (.step (.scalar dst (.integer op lhs rhs)) yes no))
+    (valid : Representable op.dst) (ha : InRange op.src a) (hb : InRange op.src b)
+    (left : readInteger f.slots lhs = .ok (intWord a))
+    (right : readInteger f.slots rhs = .ok (intWord b)) :
+    Provider.Execution p policy oracle f stack mem host result final state ↔
+      Provider.Execution p policy oracle (successor f op.dst dst yes no (meaning op a b))
+        stack mem host result final state :=
+  continuation_iff (advance_integer f site valid ha hb left right)
 
 end ViveProofs.Arithmetic

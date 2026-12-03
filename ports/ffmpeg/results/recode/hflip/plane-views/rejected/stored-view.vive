@@ -1,5 +1,0 @@
-import storage
-resource Plane view:bytes
-proc probe in n:word ok = err =
-  return ok
-end

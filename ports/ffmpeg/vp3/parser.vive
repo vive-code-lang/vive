@@ -1,9 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-# FFmpeg VP3 parser, Copyright (C) 2008 Michael Niedermayer.
-places: word
-
-# Theora carries its frame type below the header bit. VP3 and VP6 use bit 7.
-fn vp3_packet_picture packet:bytes theora -> predicted
-  if packet.len == 0 return 0
-  bit = if theora then 6 else 7
-  return (packet[0] >> bit) & 1

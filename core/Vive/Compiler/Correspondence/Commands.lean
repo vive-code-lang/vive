@@ -203,6 +203,7 @@ structure Script where
   calculations : List WordUse
   reads : List ReadUse := []
   predicates : List Predicate := []
+  counts : List Surface.Frame.CountLoop := []
 
 private def statement (p : Program) (scope : Check.OperandScope) (line : Core.Line)
     (call : Option (Op × Check.Continuation)) : Result Statement := do
@@ -223,7 +224,8 @@ private def statement (p : Program) (scope : Check.OperandScope) (line : Core.Li
 def scriptFrom (s : Source) (input : Checked) (name origin : String) (locals : Array String)
     (lines : Array Vive.Source.Line) (uses : Array Surface.Frame.Calculation := #[])
     (matchGuards : Std.HashMap Nat (Array Vive.Source.Line) := {})
-    (reads : Array Surface.Frame.ScalarRead := #[]) (predicates : Array Surface.Frame.Predicate := #[]) : Result Script := do
+    (reads : Array Surface.Frame.ScalarRead := #[]) (predicates : Array Surface.Frame.Predicate := #[])
+    (counts : Array Surface.Frame.CountLoop := #[]) : Result Script := do
   let read := fun source => commands source input name origin locals lines
     {calculations := uses,reads,predicates} matchGuards
   let d ← match s.slice? with
@@ -267,7 +269,7 @@ def scriptFrom (s : Source) (input : Checked) (name origin : String) (locals : A
     return (⟨u.operator,u.wrapping,← operands.word u.left,← operands.word u.right,
       ← operands.index u.result,start,stop,refusal,u.framed⟩ : WordUse)
   let d := {d with labels := d.labels.filter fun (label,_) => !label.startsWith "(expression "}
-  return {frame := d,forms,products := prepared.places,scope,calculations,reads,predicates}
+  return {frame := d,forms,products := prepared.places,scope,calculations,reads,predicates,counts := counts.toList}
 
 /-- Elaborate tokens in the defining lexical environment. No checked body,
     PC, slot index or instruction is an input to the source reader. -/
@@ -311,7 +313,7 @@ def readScript (s : Source) (input : Checked) (name origin : String) : Result Sc
   if s.slice?.any (·.original?.isNone) then return ← scriptFrom s input name origin #[] #[]
   let body ← observed s (← s.elaborate origin)
   let o := body.expressions
-  scriptFrom s input name origin body.locals body.lines o.calculations body.matchGuards o.reads o.predicates
+  scriptFrom s input name origin body.locals body.lines o.calculations body.matchGuards o.reads o.predicates o.counts
 
 def Script.next (s : Script) (i : Nat) (ok : Bool) (edge : Check.Continuation) : Option Nat :=
   match edge with

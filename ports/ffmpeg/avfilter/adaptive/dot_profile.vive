@@ -1,5 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-import ../../avutil/float_dsp/dot_profile.vive
-places: word
-extern c noescape probe_dot dsp, left right:bytes samples width -> bits = vad_probe_dot
-instantiate FloatDotProfile(adaptive, probe_dot)

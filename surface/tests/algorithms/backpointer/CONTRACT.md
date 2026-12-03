@@ -16,7 +16,7 @@ for an overlapping run.
 
 Use three independent references for the stated scopes.
 
-- The [original port receiver](../../../../ports/ffmpeg/avutil/backptr/check.c)
+- The [original port receiver](https://github.com/vive-code-lang/vive/blob/c726ceaf3642c74742bd6357ca84a007c53e4e0a/ports/ffmpeg/avutil/backptr/check.c)
   at `c726ceaf3642c74742bd6357ca84a007c53e4e0a` supplies the established
   native grid. Distance 0 through 65, count 0 through 129, and trailing padding
   0 through 2 produce 25,740 valid cases. Initialize byte `i` to
@@ -31,12 +31,12 @@ Use three independent references for the stated scopes.
 - The [manual cases](CASES.json) spell out back distances one, two, three,
   and five, together with nonoverlap, empty counts and invalid/overflowing
   extents. Compare all of these through the existing optimized
-  [Core port](../../../../ports/ffmpeg/avutil/backptr/backptr.vive) and both
+  [local Core worker](backptr.vive) and both
   Source call modes with Reference and native O0/O3. Native tape guards sit
   outside the passed span; check them on every call.
 
 Freeze these inputs and [public schema](API.json) before writing the Source.
 Keep the direct Source independent of provider declarations. Preserve the
-[upstream LGPL-2.1-or-later license](../../../../ports/ffmpeg/upstream/licenses/COPYING.LGPLv2.1)
+[upstream LGPL-2.1-or-later license](../../../../docs/third-party/ffmpeg-8.1.1/COPYING.LGPLv2.1)
 and Fabrice Bellard's attribution as on the Core port. This is a kernel
 qualification. No codec, runtime-speed or whole-agent result follows.

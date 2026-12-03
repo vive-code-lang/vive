@@ -1,7 +1,7 @@
 source = "core/std/byte_order.vive"
 procedure = "byte_compare"
 description = "Compare the borrowed public DocID strings used to resolve a DefraDB unique-index conflict."
-evidence = "ports/defradb/unique_index/binding.rs"
+evidence = "https://github.com/vive-code-lang/defradb/blob/27424d85333182246ef00449997cf9dd968e3ed1/ports/defradb/unique_index/binding.rs"
 
 [[cases]]
 name = "defradb-docid-early"

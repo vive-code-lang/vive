@@ -15,7 +15,7 @@ theorem registration (law : Certificate c) (start : Began c root args)
     (ks : Provider.SavedPath p policy supplied root init proc first stack) : Registered c proc :=
   ⟨Hosted.stays law.control start.proc ks,by simpa using Hosted.plain start.body ks⟩
 
-theorem registered (law : Certificate c) (h : Active c policy q args a) : Registered c a.frame.proc :=
+theorem registered (law : Certificate c) (h : Active c policy q args a supply) : Registered c a.frame.proc :=
   let ⟨_,saved,_⟩ := h.past
   registration law h.start saved
 
@@ -35,7 +35,7 @@ theorem Certificate.route (law : Certificate c) (here : Registered c q)
   have proof := law.site here site
   simpa only [connected,found,Option.any_some,decide_eq_true_eq] using proof
 
-theorem Certificate.operation (law : Certificate c) (h : Active c policy q inputs a)
+theorem Certificate.operation (law : Certificate c) (h : Active c policy q inputs a supply)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n)) :
     ∃ args row, FrameOccupancy.Composition.Matches p.records args row a.frame.slots ∧
       SafeOp p law.issuers law.ty a.frame.proc.decl row op := by
@@ -82,7 +82,7 @@ theorem Certificate.issuer (law : Certificate c) (start : Began c root args)
 
 def Alone (names : List String) (d : Proc) (other : Counts) := d.name ∈ names → other = nothing
 
-theorem Certificate.alone (law : Certificate c) (h : Active c policy root args a) (idle : Alone law.issuers root.decl other) :
+theorem Certificate.alone (law : Certificate c) (h : Active c policy root args a supply) (idle : Alone law.issuers root.decl other) :
     Alone law.issuers a.frame.proc.decl (plus (pile a.stack) other) := by
   intro own
   obtain ⟨_,saved,_⟩ := h.past
@@ -90,7 +90,7 @@ theorem Certificate.alone (law : Certificate c) (h : Active c policy root args a
   rw [clear,idle start]
   rfl
 
-theorem Certificate.nonIssuer (law : Certificate c) (h : Active c policy root args a)
+theorem Certificate.nonIssuer (law : Certificate c) (h : Active c policy root args a supply)
     (worker_ : root.decl.name ∉ law.issuers) : a.frame.proc.decl.name ∉ law.issuers := by
   obtain ⟨_,saved,_⟩ := h.past
   exact fun yes => worker_ (law.issuer h.start saved yes).1

@@ -37,7 +37,7 @@ python3 "$support/build.py" build hevc-annexb/stock hevc-annexb/vive vvc-annexb/
 
 The two JPEG ports share the same stock configuration. The JFIF replay also loads the actual preceding checked product that rebuilt the Huffman prefix for every packet. Each cold command runs in its own process. The archive and compiler are setup inputs, outside the measurement.
 
-Place these external originals under `$cache/historical/samples`, or pass the indicated key with `--input key=/path/to/file`. FFmpeg FATE provides the AVC, HEVC and JPEG inputs. The VVC [source map](../../../../ports/ffmpeg/bsf/vvc_annexb/sources.json) records the MPEG Group revision and original path.
+Place these external originals under `$cache/historical/samples`, or pass the indicated key with `--input key=/path/to/file`. FFmpeg FATE provides the AVC, HEVC and JPEG inputs. The VVC [source map](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/bsf/vvc_annexb/sources.json) records the MPEG Group revision and original path.
 
 | Input key | File | File bytes | Video packets | Download |
 | --- | --- | ---: | ---: | --- |

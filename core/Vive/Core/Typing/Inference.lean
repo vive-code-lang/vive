@@ -25,7 +25,7 @@ theorem Contexts.unique (h : Contexts p plan qs a) (k : Contexts p plan qs b) : 
     cases k with
     | external out => simp_all
     | worker _ other t =>
-      rw [ih t, Flow.Saturates.unique fixed other]
+      rw [ih t, Analysis.Propagation.Saturates.unique fixed other]
 
 theorem Contexts.procedure (h : Contexts p plan qs m) (distinct : (qs.map (·.decl.name)).Nodup)
     (member : q ∈ qs) (impl : body q) :

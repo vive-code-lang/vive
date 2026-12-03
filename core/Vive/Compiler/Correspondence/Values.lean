@@ -40,7 +40,7 @@ def Body.commands (b : Body) (input : Checked) (name origin : String) : Result F
     | some ("locals" :: locals) => (locals.toArray,b.lines.extract 1 b.lines.size)
     | _ => (#[],b.lines)
   let o := b.observed
-  Frame.scriptFrom b.frame input name origin locals lines o.calculations {} o.reads o.predicates
+  Frame.scriptFrom b.frame input name origin locals lines o.calculations {} o.reads o.predicates o.counts
 
 structure Translation (c : Expression.Source) (ctx : Selection.Context) (graph : Checked) (q : CheckedProc) where
   typed : Surface.Annotation.Certificate c.types c.templates c.fn
