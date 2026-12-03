@@ -1,54 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Optimization.Local
-import Vive.Compiler.Optimization.InlineAccess
-import Vive.Compiler.Optimization.Segment
+import Vive.Compiler.Optimization.Staging
 import Vive.Core.Reference.FrameOccupancy.Ready
 
-/-! A summary describes the effect of a checked access on the formals.
-Every invocation that can perform this access can follow an ordinary
-finite execution to the same exit, public slots and memory. -/
+/-! Recover the access performed by an internal call and carry its
+callee's result back to the complete caller frame. -/
 
 namespace Vive.Compiler.Optimization.InlineAccess
 open Core Reference Reference.Machine Visibility
 variable {size : Nat}
-
-def Summary (p : Checked) (proc : CheckedProc) (access : ExactAccess) :=
-  ∀ {policy actual m out} (stack : List Continuation), actual.size = proc.decl.args.length →
-    runOp policy (entrySlots proc actual) m (operation access) = .ok out →
-    ∃ pc returned, proc.code[pc]? = some (.ret out.ok) ∧ PrefixEqual proc.decl.args.length returned out.slots ∧
-      Segment p policy (frame proc actual) stack m ⟨proc,pc,returned⟩ stack out.mem
-
-structure Helper (p : Checked) (proc : CheckedProc) where
-  access : ExactAccess
-  run : Summary p proc access
-
-private theorem regular (access : ExactAccess) : ordinary (.step (operation access) y n) := by
-  obtain ⟨_,_,fmt,payload⟩ := access
-  cases payload <;> cases fmt <;> rfl
-
-theorem advanceRegular (site : f.proc.code[f.pc]? = some (.step op y n)) (ord : ordinary (.step op y n))
-    (raw : runOp policy f.slots m op = .ok out) :
-    advance p policy f stack m = .ok (.next ⟨f.proc,if out.ok then y else n,out.slots⟩ stack out.mem) := by
-  rw [performed site ord]
-  simp only [perform,raw,Except.map]
-
-private theorem direct (initial : proc.code[0]? = some (.step (operation a) y n))
-    (yes : proc.code[y]? = some (.ret true)) (no : proc.code[n]? = some (.ret false)) : Summary p proc a := by
-  intro policy actual m out stack _ done
-  refine ⟨if out.ok then y else n,out.slots,?_,fun _ _ => rfl,?_⟩
-  · cases out.ok <;> assumption
-  · exact .cons (advanceRegular (f := frame proc actual) initial (regular a) done) .nil
-
-/-- The proof summarizes the concrete instructions and return points
-of the resolved helper in the source graph. -/
-def helper? (p : Checked) (proc : CheckedProc) : Option (Helper p proc) := do
-  match h : (proc.code[0]? : Option Instr) with
-  | some (.step op yes no) =>
-    let a ← describe op
-    if ret : proc.code[yes]? = some (.ret true) ∧ proc.code[no]? = some (.ret false) then
-      return ⟨a,direct (by rw [a.property]; exact h) ret.1 ret.2⟩
-    none
-  | _ => none
 
 structure Expansion (p : Checked) (name : String) (args : List Nat) (size : Nat) where
   proc : CheckedProc
@@ -106,7 +65,8 @@ theorem Expansion.expand (w : Expansion p name args size) (current : f.slots.siz
   let inp := Transport.actuals f.slots args
   have params : inp.size = w.proc.decl.args.length := by simpa [inp,Transport.actuals] using w.count
   obtain ⟨post,run,result⟩ := InlineAccess.apply (Transport.entry f.slots args w.proc) w.mapped (by rw [current]; exact w.output) raw
-  obtain ⟨pc,returned,ret,eq,trace⟩ := w.helper.run (k::stack) params run
+  have len : (entrySlots w.proc inp).size = w.proc.decl.slots.length := by simp [entrySlots,Proc.slots,params]
+  obtain ⟨pc,returned,ret,eq,trace⟩ := w.helper.run (k::stack) len run
   refine ⟨_,_,opened w site,trace.append (.cons ?_ .nil)⟩
   have same : PrefixEqual args.length returned post.slots := by simpa [w.count] using eq
   dsimp only [k]
@@ -114,30 +74,46 @@ theorem Expansion.expand (w : Expansion p name args size) (current : f.slots.siz
 
 /-- Forwarding through another internal helper composes two transports. -/
 private theorem Expansion.wrapper (w : Expansion p name args q.decl.slots.length)
-    (site : q.code[0]? = some (.step (.call name [] args []) y n))
+    (site : q.code[pc]? = some (.step (.call name [] args []) y n))
     (mapped : operation a = w.action)
-    (yes : q.code[y]? = some (.ret true)) (no : q.code[n]? = some (.ret false)) : Summary p q a := by
-  intro policy actual m out stack arity done
-  have size : (frame q actual).slots.size = q.decl.slots.length := by simp [frame,entrySlots,Proc.slots,arity]
+    (yes : q.code[y]? = some (.ret true)) (no : q.code[n]? = some (.ret false)) : Summary p q a pc := by
+  intro policy slots m out stack size done
   rw [mapped] at done
-  obtain ⟨_,_,first,rest⟩ := w.expand (f := frame q actual) (stack := stack) size site done
+  obtain ⟨_,_,first,rest⟩ := w.expand (f := ⟨q,pc,slots⟩) (stack := stack) size site done
   refine ⟨if out.ok then y else n,out.slots,?_,fun _ _ => rfl,.cons first rest⟩
   cases out.ok <;> assumption
 
-private def summarize (p : Checked) : Nat → (proc : CheckedProc) → Option (Helper p proc)
+private def scan (p : Checked) (nested : (q : CheckedProc) → Option (Helper p q))
+    (proc : CheckedProc) : Nat → (pc : Nat) → Option (Helper p proc pc)
   | 0,_ => none
-  | depth+1,proc => do
-    if let some direct := helper? p proc then return direct
-    match site : (proc.code[0]? : Option Instr) with
+  | steps+1,pc => do
+    match site : (proc.code[pc]? : Option Instr) with
+    | some (.jump y) =>
+      let next ← scan p nested proc steps y
+      return throughJump next site
+    | some (.step (.set _ _) y _) =>
+      let next ← scan p nested proc steps y
+      throughCopy next site
     | some (.step (.call name [] args []) y n) =>
       if ends : proc.code[y]? = some (.ret true) ∧ proc.code[n]? = some (.ret false) then
-        let w ← expandWith? p (summarize p depth) name args proc.decl.slots.length
+        let w ← expandWith? p nested name args proc.decl.slots.length
         let action ← describe w.action
         return ⟨action,w.wrapper site action.property ends.1 ends.2⟩
       none
+    | some (.step op y n) =>
+      let a ← describe op
+      atAccess? (y := y) (n := n) a (by rw [a.property]; exact site)
     | _ => none
 
+private def summarize (p : Checked) : Nat → (proc : CheckedProc) → Option (Helper p proc)
+  | 0,_ => none
+  | depth+1,proc => scan p (summarize p depth) proc proc.code.size 0
+
+/-- The recognized helpers are acyclic. An internal forwarding chain
+crosses each procedure at most once, and each copy path at most once per PC. -/
+def helper? (p : Checked) := summarize p p.procs.length
+
 def expand? (p : Checked) (name : String) (args : List Nat) (size : Nat) : Option (Expansion p name args size) :=
-  expandWith? p (summarize p p.procs.length) name args size
+  expandWith? p (helper? p) name args size
 
 end Vive.Compiler.Optimization.InlineAccess

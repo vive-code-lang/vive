@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Transport
+import Vive.Compiler.Optimization.LoadResult
 import Vive.Core.Optimize.ExactAccess
 
 /-! One execution of a checked access, expressed either in caller
@@ -11,11 +12,11 @@ namespace Vive.Compiler.Optimization.InlineAccess
 open Core Reference Transport
 
 def operation (a : ExactAccess) : Op :=
-  match a.layout, a.payload with
-  | none,.read d => .load d a.view a.index
-  | some fmt,.read d => .byteLoad d a.view a.index fmt
-  | none,.write v => .store a.view a.index v
-  | some fmt,.write v => .byteStore a.view a.index v fmt
+  match a.payload with
+  | .read d => load a.layout a.view a.index d
+  | .write v => match a.layout with
+    | none => .store a.view a.index v
+    | some fmt => .byteStore a.view a.index v fmt
 
 def describe (op : Op) : Option {a : ExactAccess // operation a = op} :=
   match op with
@@ -38,29 +39,13 @@ variable {args : List Nat} {s t : Slots} {policy : RunPolicy} {m : Memory} {out 
   (mirror : Mirrors args s t) (view : args[j]? = some i) (index : mapArg args x = some y)
 include mirror view index
 
-private theorem readWord (pos : args[d]? = some r) (ok : writable args s.size d)
-    (raw : runOp policy s m (.load r i y) = .ok out) : Runs args s t policy m (.load d j x) out := by
-  obtain ⟨cells,got,next⟩ := Result.bind_ok raw
-  obtain ⟨k,num,last⟩ := Result.bind_ok next
-  dsimp only at last
-  cases hit : cells[k.toNat]? <;> simp only [hit] at last <;> cases last
-  · refine ⟨_,?_,mirror.unchanged⟩
-    simp only [runOp,mirror.words view got,mirror.word index num,hit,bind,Except.bind,pure,Except.pure]
-  · refine ⟨_,?_,mirror.published pos ok⟩
-    simp only [runOp,mirror.words view got,mirror.word index num,hit,bind,Except.bind,pure,Except.pure]
-
-private theorem readBytes (pos : args[d]? = some r) (ok : writable args s.size d)
-    (raw : runOp policy s m (.byteLoad r i y fmt) = .ok out) : Runs args s t policy m (.byteLoad d j x fmt) out := by
-  obtain ⟨bytes,got,next⟩ := Result.bind_ok raw
-  obtain ⟨k,num,last⟩ := Result.bind_ok next
-  dsimp only at last
-  split at last <;> cases last
-  · rename_i check
-    refine ⟨_,?_,mirror.unchanged⟩
-    simp only [runOp,mirror.bytes view got,mirror.word index num,bind,Except.bind,pure,Except.pure,if_pos check]
-  · rename_i check
-    refine ⟨_,?_,mirror.published pos ok⟩
-    simp only [runOp,mirror.bytes view got,mirror.word index num,bind,Except.bind,pure,Except.pure,if_neg check]
+private theorem read (pos : args[d]? = some r) (ok : writable args s.size d)
+    (raw : runOp policy s m (load fmt i y r) = .ok out) : Runs args s t policy m (load fmt j x d) out := by
+  obtain ⟨owner,k,v,got,num,rfl,replay⟩ := sample raw
+  refine ⟨_,replay (mirror.live view got) (mirror.word index num),?_⟩
+  cases v
+  · exact mirror.unchanged
+  · exact mirror.published pos ok
 
 private theorem writeWord (place : mapArg args a = some b) (ok : writable args s.size j)
     (raw : runOp policy s m (.store i y b) = .ok out) : Runs args s t policy m (.store j x a) out := by
@@ -107,8 +92,8 @@ theorem apply {a : ExactAccess} (mapped : a.apply args = some outer) (output : p
   obtain ⟨y,idx,last⟩ := Option.bind_eq_some.mp next
   cases payload <;> obtain ⟨z,value,hit⟩ := Option.bind_eq_some.mp last
   all_goals cases fmt <;> cases hit
-  · exact readWord mirror got idx value output raw
-  · exact readBytes mirror got idx value output raw
+  · exact read (fmt := none) mirror got idx value output raw
+  · exact read (fmt := some _) mirror got idx value output raw
   · exact writeWord mirror got idx value output raw
   · exact writeBytes mirror got idx value raw
 
