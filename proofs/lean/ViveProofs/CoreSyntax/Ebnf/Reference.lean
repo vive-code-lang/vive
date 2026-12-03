@@ -49,12 +49,11 @@ def link (markdown : String) : Except String (Reference markdown) := do
 namespace Reference
 open Vive.Core
 
-/-- The production reader returns a syntax tree. With the reference
-    linked, its canonical spelling has a storage-type derivation.
-    Angle-bracket input also has one for its compact source spelling. -/
+/-- The source spelling and canonical rendering both derive from
+    the linked storage-type production. -/
 def readType (r : Reference md) (source : String) : Result {t : TypeExpr //
     Types.Form source t ∧ Packed r.rules storageType t.render ∧
-      ('.' ∉ source.toList → Packed r.rules storageType (Text.compact source))} :=
+      Packed r.rules storageType (Text.compact source)} :=
   match h : TypeExpr.read source with
   | .error msg => .error msg
   | .ok t =>
@@ -63,7 +62,7 @@ def readType (r : Reference md) (source : String) : Result {t : TypeExpr //
 
 def readSlot (r : Reference md) (scope : TypeScope) (params : List String) (location word : String) :
     Result {slot : Slot // Resolved.TypedSlot scope params location word slot ∧
-      ('.' ∉ word.toList → Packed r.rules (.ref "typed-slot") (Text.compact word))} :=
+      Packed r.rules (.ref "typed-slot") (Text.compact word)} :=
   match h : Vive.Frontend.Header.slot scope.resolve params location word with
   | .error msg => .error msg
   | .ok slot =>
