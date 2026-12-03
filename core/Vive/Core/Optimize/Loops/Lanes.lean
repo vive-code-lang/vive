@@ -23,11 +23,10 @@ def plan? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : Fa
   if plan.body.stores.size > 1 then
     guard (plan.hasFloat && plan.fittedMap && plan.reductions.isEmpty &&
       plan.body.stores.all fun out => out.fields.size == 1 && out.window.first.contiguous)
-  if plan.body.ambientBinary then
+  if plan.body.ambient then
     -- The caller's controls apply to each binary operation, including
     -- ordered replay when an intervening word expression observes NaN bits.
-    guard (plan.fittedMap && plan.reductions.isEmpty &&
-      plan.body.terms.all fun t => !t.changesFPStatus || t.binary32)
+    guard (plan.fittedMap && plan.reductions.isEmpty)
   return plan
 
 def Plan.backingViews (plan : Plan p) (views : Array Nat) : Array Nat :=

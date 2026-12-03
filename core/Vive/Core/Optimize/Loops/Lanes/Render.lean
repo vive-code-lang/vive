@@ -13,6 +13,7 @@ structure Syntax where
   choose : String → String → String → String
   narrow : Nat → String → String
   read : ByteLayout → Nat → String → String
+  truncWord : IEEE.Precision → String → String
   scalar : ScalarOp String String → String
   extent : Nat → String
   /-- A full Core word reconstructed from the storage chosen for a DAG node. -/
@@ -63,6 +64,7 @@ def Syntax.test (s : Syntax) (plan : Plan p) (bounds : StoredWord.Bounds) (t : T
 
 def Syntax.expression (s : Syntax) (plan : Plan p) (bounds : StoredWord.Bounds) : Term → String
   | .read span => s.read span.layout span.view (s.index span (some "lane"))
+  | .truncWord p x => s.truncWord p (s.value plan x)
   | .scalar op => s.scalar (Id.run (op.traverse (pure ∘ s.value plan) (pure ∘ s.value plan)))
   | .extent v => s.extent v
   | .gather view layout index => s.read layout view (s.value plan index)

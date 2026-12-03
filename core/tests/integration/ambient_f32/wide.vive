@@ -102,3 +102,27 @@ fn evaluate64 op a b c d -> out
       invoke leaf small other peak ?
       return peak.bits
   invoke ambient_f64_trunc_i64 w out ?
+
+fn row_cost(a:bytes, edit out:mutbytes, count:word)
+  let units divisor price:f64
+  for i in 0..count
+    offset = i <<% 3
+    raw = a.u64le[offset]
+    units = ambient_f64_from_u64(raw & 0xfffffffffffff)?
+    fp.from_bits divisor raw
+    price = ambient_f64_add(units, 0.25)?
+    price = ambient_f64_div(price, divisor)?
+    out.u64le[offset] = price.bits
+
+fn row_integer(a:bytes, b:bytes, edit out:mutbytes, count:word)
+  let units delta value:f64
+  for i in 0..count
+    offset = i <<% 3
+    raw = a.u64le[offset]
+    change = b.u64le[offset]
+    units = ambient_f64_from_u64(raw)?
+    fp.from_bits delta change
+    value = ambient_f64_add(units, delta)?
+    rounded = ambient_f64_trunc_u64(value)?
+    select.eq selected raw 3 raw rounded
+    out.u64le[offset] = selected

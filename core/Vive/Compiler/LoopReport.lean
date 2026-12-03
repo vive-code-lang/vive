@@ -136,6 +136,10 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
       v.spans.map (fun span => s!"{window span} covers the prefix")
     let laneOutputs := Report.LaneOutput.ofPlan v view.admittedByteLoans
     for output in laneOutputs do guards := guards ++ output.guards slot
+    if v.body.ambient then
+      guards := guards ++ ["the caller's floating controls allow grouped arithmetic"]
+      if v.body.ambientEffects.mayRefuse then
+        guards := guards ++ [s!"all unsigned truncations have nonnegative encodings below 2^63, otherwise restore floating status and resume at ^{v.header} before writing the group"]
     if !fitted && !v.body.tests.isEmpty then
       guards := guards ++ [s!"all {v.body.tests.size} checked predicate(s) pass in every lane before committing, otherwise resume at ^{v.header}"]
     let label := if v.fittedMap then

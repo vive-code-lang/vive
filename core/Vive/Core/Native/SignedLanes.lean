@@ -157,8 +157,8 @@ private def narrow? (s : Syntax) (plan : Plan p) (cap : Value → Nat)
     at either width. An arithmetic shift additionally needs a signed input
     bound. Other operations consume their original full-width operands. -/
 def bind (ranges : Option WordRanges) (s : Syntax) (plan : Plan p) (cap : Value → Nat)
-    (bounds : StoredWord.Bounds) (i : Nat) (node : Term) (choice : Option String) : String :=
-  let bits := storageBits (StoredWord.decode bounds[i]!)
+    (bounds : StoredWord.Bounds) (i : Nat) (node : Term) (choice : Option String) (minBits : Nat) : String :=
+  let bits := max minBits (storageBits (StoredWord.decode bounds[i]!))
   let rep := ranges.elim .word fun rs => (Value.term i).wordRep rs
   let width := if rep == .signed32 then 32 else bits
   let expr := match choice.orElse (fun _ => narrow? s plan cap rep node) with

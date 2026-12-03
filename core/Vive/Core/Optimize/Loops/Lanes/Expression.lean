@@ -30,6 +30,7 @@ inductive Term where
   | read (span : Span)
   | gather (view : Nat) (layout : ByteLayout) (index : Value)
   | scalar (op : ScalarOp Value Value)
+  | truncWord (p : IEEE.Precision) (arg : Value)
   | extent (view : Nat)
   | binary (op : Bin) (left right : Value)
   | magnitude (word : Value)
@@ -86,7 +87,7 @@ structure Body where
   windows : Array Span := #[]
   stores : Array Stores := #[]
   readsAfterStore : Bool := false
-  ambientBinary : Bool := false
+  ambient : Bool := false
   deriving Repr
 
 instance : Inhabited Body := ⟨{}⟩
@@ -136,7 +137,7 @@ def Term.upperBound (bounds : StoredWord.Bounds) : Term → Nat
   | .read s => s.layout.maxValue.toNat
   | .gather _ l _ => l.maxValue.toNat
   | .scalar op => scalarCap op
-  | .extent _ => StoredWord.wordMax
+  | .extent _ | .truncWord .. => StoredWord.wordMax
   | .zeros .. => 64
   | .magnitude x => StoredWord.argBound bounds (x.boundArg bounds)
   | .binary op x y => StoredWord.binBound bounds op (x.boundArg bounds) (y.boundArg bounds)
@@ -180,13 +181,14 @@ def Test.constant? (test : Test) : Option Bool := do
 /-- Floating arithmetic is observable even when its returned bits are dead. -/
 def Term.changesFPStatus : Term → Bool
   | .scalar op => op.arithmetic
+  | .truncWord .. => true
   | _ => false
 
 def Term.operands : Term → List Value
   | .read _ | .extent _ => []
   | .gather _ _ i => [i]
   | .binary _ a b => [a,b]
-  | .magnitude x | .zeros _ x => [x]
+  | .magnitude x | .zeros _ x | .truncWord _ x => [x]
   | .select test a b => [test.left,test.right,a,b]
   | .scalar op =>
     let collect := fun (v : Value) => (modify (v :: ·) : StateM (List Value) Unit)
