@@ -3,6 +3,8 @@ import ViveProofs.CoreSyntax.Ebnf.Reader
 import ViveProofs.CoreSyntax.Ebnf.Storage
 import ViveProofs.CoreSyntax.Ebnf.Library
 import ViveProofs.CoreSyntax.Ebnf.Slots
+import ViveProofs.CoreSyntax.Ebnf.Instructions
+import ViveProofs.CoreSyntax.Ebnf.Nominal.Words
 import ViveProofs.CoreSyntax.Ebnf.ByteFields
 import ViveProofs.CoreSyntax.Ebnf.Methods
 import ViveProofs.CoreSyntax.Ebnf.Bindings
@@ -23,6 +25,7 @@ structure Reference (markdown : String) where
   numbers : Numbers rules
   types : Grammar.Supplies rules constructors
   fields : Grammar.Supplies rules slots
+  records : Grammar.Supplies rules Nominal.shapes
   bytes : ByteRules rules
   library : LibraryRule rules
   frames : FrameRules rules
@@ -42,11 +45,12 @@ def link (markdown : String) : Except String (Reference markdown) := do
     let n ← witness "signed bound or fixed integer" (Numbers rules)
     let t ← Grammar.supply rules constructors
     let slots ← Grammar.supply rules slots
+    let records ← Grammar.supply rules Nominal.shapes
     let b ← witness "bytefields" (ByteRules rules)
     let library ← witness "qualified library operations" (LibraryRule rules)
     let schemas ← witness "frame declarations" (FrameRules rules)
     let methods ← witness "procedure headers and method bindings" (MethodRules rules)
-    return ⟨rules,read_iff.mp result,v.down,e.down,s.down,f.down,n.down,t.down,slots.down,b.down,library.down,schemas.down,methods.down⟩
+    return ⟨rules,read_iff.mp result,v.down,e.down,s.down,f.down,n.down,t.down,slots.down,records.down,b.down,library.down,schemas.down,methods.down⟩
 
 namespace Reference
 open Vive.Core
