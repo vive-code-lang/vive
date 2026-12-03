@@ -163,19 +163,19 @@ theorem Plan.window_bound (plan : Plan p) (issued : s ∈ plan.body.windows)
     source order differs from its order in memory. -/
 theorem Plan.store_bound (plan : Plan p) (issued : (s,v) ∈ plan.body.fields)
     (active : k < plan.clipped f n) : s.Fit f k := by
-  cases writes : plan.body.store with
-  | none => simp [Body.fields,writes] at issued
-  | some out =>
-    have covered := out.covered (s,v) (by simpa [Body.fields,writes] using issued)
-    have guard := plan.required (s:=out.window.last) (by simp [Body.requiredSpans,writes]) active
-    have same := covered.1.symm.trans out.window.same
-    simp only [Span.stream,Prod.mk.injEq] at same
-    obtain ⟨view,cursor,origin,_⟩ := same
-    have room := (out.window.field_bounds covered (s.origin f) (s.first f+k)).2
-    dsimp only [Span.Fit,Span.address,Span.first,Span.origin,Span.length] at room guard ⊢
-    rw [view,cursor,origin]
-    rw [cursor,origin] at room
-    exact ⟨guard.1,Nat.le_trans room guard.2⟩
+  obtain ⟨out,member,field⟩ := Array.mem_flatMap.mp issued
+  have covered := out.covered (s,v) field
+  have last : out.window.last ∈ plan.body.requiredSpans :=
+    List.mem_append_right _ (List.mem_map.mpr ⟨out,Array.mem_toList_iff.mpr member,rfl⟩)
+  have guard := plan.required last active
+  have same := covered.1.symm.trans out.window.same
+  simp only [Span.stream,Prod.mk.injEq] at same
+  obtain ⟨view,cursor,origin,_⟩ := same
+  have room := (out.window.field_bounds covered (s.origin f) (s.first f+k)).2
+  dsimp only [Span.Fit,Span.address,Span.first,Span.origin,Span.length] at room guard ⊢
+  rw [view,cursor,origin]
+  rw [cursor,origin] at room
+  exact ⟨guard.1,Nat.le_trans room guard.2⟩
 
 private theorem Body.single (b : Body) (selected : b.singleStore? = some (s,v)) :
     (s,v) ∈ b.fields := by

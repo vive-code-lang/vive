@@ -156,8 +156,8 @@ private def replayTest (plan : Plan p) (arg : Arg → String) (n : String) : Sca
 def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → String) (arg : Arg → String)
     (replay : Unit → Array String) : Option (String × Array String) := do
   guard (plan.fittedMap && plan.reductions.isEmpty)
-  let (dst, result) ← plan.body.singleStore?
-  let outType ← streamType? dst
+  let fields := plan.body.fields
+  let outputs ← fields.mapM fun (dst,_) => streamType? dst
   let address := fun (s : Span) => s!"{place s.view}.data + {s.indexExpr arg}"
   let used := plan.usedTerms false
   let checks := if plan.body.directBinary then none else some (plan.body.nonfiniteChecks used)
@@ -208,10 +208,13 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
       "      vv_ieee_lane_u32 replay = 0;"] ++ body ++ #["      if (__builtin_reduce_or(replay)) {",
       "        vv_ieee_status_restore(status); errno = saved_errno;"] ++ replay () ++ #["      } else {"]
   else lines := lines ++ body
-  let width := if dst.layout.bytes == 8 then WordRep.word else .unsigned32
-  lines := lines.push s!"      {outType} output = {convert (inWidth plan arg width result) outType};"
-  lines := lines ++ byteOrder dst "output"
-  lines := lines.push s!"      (memcpy)({address dst}, &output, sizeof output);"
+  for (dst,result) in fields, outType in outputs do
+    if fields.size > 1 then lines := lines.push "      {"
+    let width := if dst.layout.bytes == 8 then WordRep.word else .unsigned32
+    lines := lines.push s!"      {outType} output = {convert (inWidth plan arg width result) outType};"
+    lines := lines ++ byteOrder dst "output"
+    lines := lines.push s!"      (memcpy)({address dst}, &output, sizeof output);"
+    if fields.size > 1 then lines := lines.push "      }"
   for (i,v) in writes do lines := lines.push s!"      {place i} = ({inWidth plan arg .word v})[VV_IEEE_LANES - 1];"
   if mayReplay then lines := lines.push "      }"
   return (target,lines)
