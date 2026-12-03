@@ -19,7 +19,7 @@ def body : Next → Job
 def memory : Next → Memory
   | .stop _ m | .next _ _ m => m
 
-private def replace (m : Memory) : Next → Next
+def replace (m : Memory) : Next → Next
   | .stop s _ => .stop s m
   | .next f ks _ => .next f ks m
 
@@ -33,7 +33,7 @@ private theorem useOp (site : f.proc.code[f.pc]? = some (.step op y n)) (admit :
   simp [Machine.advance,site,bind,Except.bind,pure,Except.pure]
   split <;> simp_all [primitive,plain]
 
-private theorem lifted {f : Machine.Frame} (ok : f.proc.code[f.pc]?.any basic)
+theorem lifted {f : Machine.Frame} (ok : f.proc.code[f.pc]?.any basic)
     (move : Machine.advance p policy f stack m = .ok u) (other : Memory) :
     Machine.advance p policy f stack other = .ok (replace (apply other (Thread.write ⟨f,stack⟩)) u) := by
   cases InstructionStep.observed move with

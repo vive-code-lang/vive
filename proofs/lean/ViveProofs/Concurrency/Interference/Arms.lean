@@ -22,18 +22,13 @@ def suitable (p : Checked) (stores : Bool) (site : Parallel.Site) :=
   | .ok ls, .ok rs => decide (Arms stores ls rs p.records)
   | _, _ => false
 
-def gates (p : Checked) (stores : Bool) := p.procs.all fun q => (List.range q.code.size).all fun pc =>
-  (Parallel.site q pc).toOption.all (suitable p stores)
+def gates (p : Checked) (stores : Bool) := eachGate p (suitable p stores)
 
 theorem gates.armed {q : CheckedProc} (check : gates p stores) (known : Hosted.Registered p names q)
     (gate : Parallel.site q pc = .ok site) :
     ∃ ls rs, bodies p site.left.name = .ok ls ∧ bodies p site.right.name = .ok rs ∧ Arms stores ls rs p.records := by
-  obtain ⟨name,_,found⟩ := known
-  have member := List.mem_of_find?_eq_some (Checked.findProc?_eq _ _ ▸ found)
-  have proc := List.all_eq_true.mp check q member
-  have loc := (ParallelReturn.site_calls _ _ _ gate).2.1
-  have can := List.all_eq_true.mp proc pc (List.mem_range.mpr (Array.getElem?_eq_some_iff.mp loc).1)
-  simp only [gate,Except.toOption,Option.all_some,suitable] at can
+  have can := eachGate.lookup check known gate
+  unfold suitable at can
   split at can
   · rename_i _ _ l r
     exact ⟨_,_,l,r,of_decide_eq_true can⟩

@@ -73,4 +73,16 @@ theorem part.schedule (taken : bodies p name = .ok qs) (first : Machine.findProc
     accepts a (fun _ => mode) :=
   group.schedule (mode := fun _ => mode) taken first tree ok here
 
+def eachGate (p : Checked) (ok : Parallel.Site → Bool) := p.procs.all fun q => (List.range q.code.size).all fun pc =>
+  (Parallel.site q pc).toOption.all ok
+
+theorem eachGate.lookup {q : CheckedProc} (check : eachGate p rule) (known : Hosted.Registered p names q)
+    (gate : Parallel.site q pc = .ok site) : rule site = true := by
+  obtain ⟨name,_,found⟩ := known
+  have member := List.mem_of_find?_eq_some (Checked.findProc?_eq _ _ ▸ found)
+  have proc := List.all_eq_true.mp check q member
+  have loc := (ParallelReturn.site_calls _ _ _ gate).2.1
+  have can := List.all_eq_true.mp proc pc (List.mem_range.mpr (Array.getElem?_eq_some_iff.mp loc).1)
+  simpa only [gate,Except.toOption,Option.all_some] using can
+
 end ViveProofs.Concurrency.Interference
