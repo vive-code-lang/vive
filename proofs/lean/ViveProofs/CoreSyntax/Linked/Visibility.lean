@@ -47,9 +47,15 @@ theorem Typed.visibility (t : Typed v f d src p) (safe : Safe ms path src.frame)
   obtain ⟨valid,spelling⟩ := safe _ member _ _ tag foreign lex
   exact ⟨valid,word rel spelling⟩
 
-theorem declarations_visible (run : declarations modules = .ok out) :
+structure AuthoredWorker (ms : List Module) (v : Vocabulary) (m : Module) (d : Declaration) (p : Proc)
+    extends Worker v m d p where
+  original : Vive.Source.Procedure
+  opening : d.procedure = some original
+  prepared : Schemas.Groups.Prepared ms (m.file.getD "") original.frame source.frame
+
+theorem declarations_prepared (run : declarations modules = .ok out) :
     ∃ v, ∀ m ∈ modules, ∀ d ∈ m.declarations.toList, Physical d.header.words → Canonical d →
-      ∃ p ∈ out.program.procs, Nonempty (Worker v m d p) ∧ ForeignFields modules (m.file.getD "") v p := by
+      ∃ p ∈ out.program.procs, Nonempty (AuthoredWorker modules v m d p) := by
   obtain ⟨ms,files,v,layout,plan⟩ := declarations_iff.mp run
   have same := Schemas.Groups.resolved layout
   refine ⟨v,fun m mem d has physical lexical => ?_⟩
@@ -59,8 +65,18 @@ theorem declarations_visible (run : declarations modules = .ok out) :
   obtain ⟨file,src,p,input,parse,present,typed⟩ := plan.physical in_ member physical
   have fpath := (inventory input).1.trans (congrArg (fun o : Option String => o.getD "") path)
   obtain ⟨raw,hit,see⟩ := rights src parse
-  have unique := typed.signature.2.1.names ▸ typed.signature.2.2.1
-  exact ⟨p,present,⟨⟨file,fpath,prepared,h,src,parse,typed⟩⟩,typed.visibility (see (lexical _ hit) unique)⟩
+  exact ⟨p,present,⟨⟨⟨file,fpath,prepared,h,src,parse,typed⟩,raw,hit,see (lexical _ hit)⟩⟩⟩
+
+theorem AuthoredWorker.visibility (w : AuthoredWorker ms v m d p) : ForeignFields ms (m.file.getD "") v p := by
+  have names := w.typed.signature.2.1.names ▸ w.typed.signature.2.2.1
+  exact w.typed.visibility (w.prepared.safe names)
+
+theorem declarations_visible (run : declarations modules = .ok out) :
+    ∃ v, ∀ m ∈ modules, ∀ d ∈ m.declarations.toList, Physical d.header.words → Canonical d →
+      ∃ p ∈ out.program.procs, Nonempty (Worker v m d p) ∧ ForeignFields modules (m.file.getD "") v p := by
+  obtain ⟨v,all_⟩ := declarations_prepared run
+  refine ⟨v,fun m mem d has physical lexical => ?_⟩
+  obtain ⟨p,member,⟨w⟩⟩ := all_ m mem d has physical lexical
+  exact ⟨p,member,⟨w.toWorker⟩,w.visibility⟩
 
 end ViveProofs.CoreSyntax.Linked
-

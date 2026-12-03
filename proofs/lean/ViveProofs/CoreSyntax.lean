@@ -157,7 +157,9 @@ capability cuts.
 `Protocol.grants_iff` recognizes exactly the permutations of the
 canonical inspected grant list with the needed library imports.
 `roundtrip` and `exact_identity` connect the inspector to its reader.
-`Protocol.authored` recovers the original header and its three lists of
+`Linked.declarations_prepared` and `AuthoredWorker.authority` recover a
+compiled physical worker with the ordered markers from its signature before
+frame expansion and bare-type inference. `Protocol.authored` recovers the original header and its three lists of
 protocol markers through arbitrary imported nominal scopes.
 `Protocol.cut_iff` and `call_cut` describe explicit endpoint transfers
 and protocol sides, including the implicit left side. `capabilities_iff`
