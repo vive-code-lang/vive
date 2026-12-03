@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.SSA.Assembly
 import ViveProofs.Diagnostics.Sites.Pruned
 import ViveProofs.Diagnostics.Sites.Checked
 
@@ -48,24 +49,16 @@ theorem keys (done : lowerKeys p root = .ok target) :
   obtain ⟨src,_,records⟩ := instances compiled
   exact ⟨all,resolve,src,records⟩
 
-private theorem stub {pc : Nat} :
-    (CheckedProc.ofCode d #[.ret false] cleanup occupants calls).code[pc]? ≠ some .fault := by
-  intro found
-  obtain ⟨r,lookup⟩ := SSA.build_reads d #[.ret false] calls (fun _ => []) pc
-  obtain ⟨ins,val,eq⟩ := Option.map_eq_some'.mp (lookup.symm.trans found)
-  have mem := Array.mem_iff_getElem?.mpr ⟨pc,val⟩
-  have same : ins = .ret false := by simpa using mem
-  rw [same] at eq
-  contradiction
-
 /-- The reference refusal used for a native assembly leaf cannot be
     the source of a fault. A faulting worker is an unedited member. -/
 theorem declined {g : Checked} {pc : Nat} (member : q ∈ g.declineAssembly.procs)
     (fault_ : q.code[pc]? = some .fault) : q ∈ g.procs := by
   obtain ⟨p,found,rfl⟩ := List.mem_map.mp member
-  dsimp only at fault_ ⊢
-  split at fault_
-  · exact (stub fault_).elim
-  · exact found
+  by_cases asm : p.decl.isAssembly
+  · rw [(CheckedProc.assembly_declined asm).2] at fault_
+    have bad := Array.mem_of_getElem? fault_
+    simp at bad
+  · rw [CheckedProc.assembly_kept asm]
+    exact found
 
 end ViveProofs.Diagnostics.Sites
