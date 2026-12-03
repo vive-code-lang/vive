@@ -53,36 +53,52 @@ theorem scheduled_window (before after : List CallOperand) (root : String) (star
   | cons x xs ih => cases x <;> simpa [schedule] using ih
 
 private structure Saved where
-  slots : Std.HashMap String String := {}
+  slots : Std.HashMap String (String × String) := {}
   reads : Array ScalarRead := #[]
 
-private def Bound.eval (b : Bound) (saved : Saved) : Read (String × Saved) := do
+private def Bound.eval (b : Bound) (saved : Saved) : Read ({c : Coordinate // c.expr = b.value} × Saved) := do
+  let site := b.value.site
+  let state ← get
+  let scope := PlaceScope.mk state.scope.names state.types (← read).source.environment.shapes
+  let first ← checkpoint site
   let src ← word b.value
+  let ready ← checkpoint site
   let cache := if mayWrite b.value then {} else saved.slots
   let start := (← get).program.commands.size
   let copy := b.later && src.toNat?.isNone
   if copy then
-    if let some prior := cache[src]? then return (prior, saved)
+    if let some (prior,at_) := cache[src]? then
+      return (⟨⟨b.value,scope,src,prior,first,ready,at_⟩,rfl⟩,saved)
   let dst ← if copy then do
       let tmp ← temporary
-      effect b.value.site "set" [tmp, src]
+      effect site "set" [tmp, src]
       pure tmp
     else pure src
   let seen := saved.reads.push {place := src, saved := dst, start}
-  return (dst, ⟨if copy then cache.insert src dst else cache, seen⟩)
+  let slots := if copy then cache.insert src (dst,ready) else cache
+  return (⟨⟨b.value,scope,src,dst,first,ready,ready⟩,rfl⟩,⟨slots,seen⟩)
 
-def arguments (args : List CallOperand) : Read (List String) := do
-  let mut saved : Saved := {}
-  let mut actuals := #[]
-  for step in (schedule args).2 do
-    match step with
-    | .place p => actuals := actuals.push p
-    | .window root a b =>
-      let (at_, next) ← a.eval saved
-      let (length, next) ← b.eval next
-      saved := next
-      actuals := actuals.push (root ++ "[" ++ at_ ++ "," ++ length ++ "]")
-  consumes saved.reads.toList
-  return actuals.toList
+private def readAll (saved : Saved) : (xs : List Operand) → Read ({rows : List Row // rows.map Row.syntax = xs.map Operand.source} × Saved)
+  | [] => pure (⟨[],rfl⟩, saved)
+  | .place p :: xs => do
+    let (rest,next) ← readAll saved xs
+    return (⟨.place p :: rest.val, by simp [rest.property,Operand.source,Row.syntax]⟩,next)
+  | .window root start count :: xs => do
+    let (a,next) ← start.eval saved
+    let (b,next) ← count.eval next
+    let (rest,next) ← readAll next xs
+    return (⟨.window root a.val b.val :: rest.val, by
+      simp [rest.property,a.property,b.property,Operand.source,Row.syntax]⟩,next)
+
+def arguments (args : List CallOperand) (formals : List String) : Read {r : Rows // r.written = args ∧ r.formals = formals} := do
+  let (written,next) ← readAll {} (schedule args).2
+  consumes next.reads.toList
+  match supplied : forwarded written.val (formals.map Row.place) (key ∘ Row.syntax) with
+  | .error e => throw e
+  | .ok actual =>
+    have origin : Forward key args (formals.map CallOperand.place) (actual.map Row.syntax) := by
+      have same := Forward.map (f := Row.syntax) (forwarded_iff.mp supplied)
+      rwa [written.property,(schedule_exact args).2,List.map_map] at same
+    return ⟨⟨args,formals,actual,origin⟩,rfl,rfl⟩
 
 end Vive.Compiler.Correspondence.Framed.Windows
