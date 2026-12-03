@@ -40,11 +40,18 @@ theorem plain (live : i+1 < ts.size) (no : ¬At ts i) :
     walk codes path ts i levels acc = walk codes path ts (i+1) (scope ts i levels) (acc.push (anchor ts i levels)) := by
   rw [unpack,if_neg (Nat.not_le.mpr live),if_pos (ordinary_iff.mpr no)]
 
+theorem command (live : i+1 < ts.size) (at_ : At ts i) :
+    walk codes path ts i levels acc = (do
+      let (kind,first) ← Frame.Logical.Static.read codes path ts i
+      let body ← region path ts ts[i]! first
+      resume codes path ts i levels acc first body kind) := by
+  have cmd : ¬ordinary ts i := fun yes => ordinary_iff.mp yes at_
+  rw [unpack,if_neg (Nat.not_le.mpr live),if_neg cmd]
+
 theorem perform (live : i+1 < ts.size) (at_ : At ts i) :
     walk codes path ts i levels acc = .ok out ↔
       ∃ kind first body, Selected codes path ts i kind first body ∧ resume codes path ts i levels acc first body kind = .ok out := by
-  have command : ¬ordinary ts i := fun yes => ordinary_iff.mp yes at_
-  rw [unpack,if_neg (Nat.not_le.mpr live),if_neg command,bind_result]
+  rw [command live at_,bind_result]
   constructor
   · rintro ⟨⟨kind,first⟩,head,tail⟩
     obtain ⟨body,area,more⟩ := (bind_result _ _).mp tail

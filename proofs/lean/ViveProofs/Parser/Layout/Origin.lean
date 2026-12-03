@@ -5,6 +5,7 @@ import ViveProofs.Parser.Layout.Calls.Preservation
 import ViveProofs.Grammar.Lexer.Scanning
 import ViveProofs.Parser.Layout.Static.Sites
 import ViveProofs.Parser.Layout.Static.Levels
+import ViveProofs.Parser.Layout.Static.Total
 
 /-! The two ways to author a logical body. An indented source string
     supplies the exact mixed scalar scan. An inline header supplies its
@@ -25,6 +26,24 @@ inductive Input (h : Header) (path source : String) (firstLine : Nat) : Array To
       (read : Grammar.Lexer.Scan true path (.atPosition firstLine 1) source.toList (.ok tokens.toList)) :
       Input h path source firstLine tokens
   | inline (whole : h.expression.isEmpty ≠ true) : Input h path source firstLine (inlineBody h).toArray
+
+theorem Input.marker (h : Input header path source firstLine raw) : EndMarker raw := by
+  cases h with
+  | physical _ _ read => exact (mixed_terminal (Grammar.Lexer.lexMixed_ok_iff.mpr read)).last
+  | inline =>
+    unfold EndMarker
+    rw [←Array.getLast?_toList]
+    simp [inlineBody,Site.token]
+
+/-- Both authored forms supply the termination condition for static
+    preprocessing. Any rejection has a located diagnostic. -/
+theorem Input.outcomes (h : Input header path source firstLine raw) :
+    (∃ out, Static.Expansion codes path (placeCalls raw) out) ∨
+    (∃ msg, expandStatic codes path (placeCalls raw) = .error msg ∧ Total.Diagnostic path msg) := by
+  apply Static.results
+  unfold EndMarker
+  rw [Calls.terminal]
+  exact h.marker
 
 def Prepared (path : String) (codes : Frame.Codes) (raw result : Array Token) :=
   ∃ (placed expanded : Array Token), Calls.Expansion raw 0 placed.toList ∧
