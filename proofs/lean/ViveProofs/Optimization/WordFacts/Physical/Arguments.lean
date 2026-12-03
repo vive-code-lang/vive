@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Optimization.WordFacts.Physical.Execution
 import Vive.Core.Optimize.Elision.Provider
+import Vive.Core.Reference.Provider.Frame
 
 namespace ViveProofs.Optimization.WordFacts.Physical
 open Vive.Core SSA SSA.WordFacts
@@ -23,6 +24,32 @@ theorem entry_value {q : CheckedProc} (actual : prepareCall s args windows = .ok
   rw [slot_eq_join] at cell
   cases hit : s[i]? <;> simp [hit] at cell
   rw [cell]
+
+private theorem fromParent {j : Nat} (h : Has (restoreParents parents slots) j w) : Has slots j w := by
+  induction parents generalizing slots with
+  | nil => exact h
+  | cons pair ps ih =>
+    obtain ⟨i,view⟩ := pair
+    have prev : (slots.set! i (some (.byteView view)))[j]? = some (some (.word w)) :=
+      has_iff.mp (ih h)
+    by_cases eq : i = j
+    · subst i
+      have bound : j < slots.size := by simpa using (Array.getElem?_eq_some_iff.mp prev).1
+      simp [bound] at prev
+    · exact has_iff.mpr (by simpa [Array.set!_eq_setIfInBounds,eq] using prev)
+
+/-- On restoration the last formal mapped to a home supplies its value.
+A window parent overwrites that value only with a byte view. -/
+theorem received (q : CheckedProc) (pos : args[j]? = some i) (last : i ∉ args.drop (j+1))
+    (value : Has (restoreArgs (moveArgs s args) args (restoreParents parents slots)) i w) : Has slots j w := by
+  rw [has_iff] at value
+  have bound : i < s.size := by simpa [restoreArgs_size,moveArgs_size] using (Array.getElem?_eq_some_iff.mp value).1
+  have got := Provider.resume_at ⟨q,0,s⟩ args parents 0 0 ⟨true,slots,{}⟩ pos last bound
+  simp only [Provider.resume,value,Option.some.injEq,slot_eq_join] at got
+  apply fromParent (parents := parents)
+  rw [has_iff]
+  cases hit : (restoreParents parents slots)[j]? <;> simp [hit] at got
+  rw [←got]
 
 def exactAt (c : Context) (pc i : Nat) (n : UInt64) :=
   let f := (slotAt c pc i).run' {}
@@ -68,8 +95,8 @@ private theorem eligible {c : Context} (how : Started peers c.p pc i) (m : d ∈
   | current => exact here m
   | sibling site => simp [requiredWith,yes,site,m]
 
-theorem Identity.argumentsWith {q child : CheckedProc} (cert : Identity (usingFormals seeds q) plan (requiredWith seeds (usingFormals seeds q) peers))
-    (init : Admits (usingFormals seeds q) s) (trace : Vive.Analysis.Visit (Step plan q) s pc t)
+theorem arguments {q child : CheckedProc} (state : AtFrame (usingFormals seeds q) pc t)
+    (held : Present (usingFormals seeds q) pc t (requiredWith seeds (usingFormals seeds q) peers pc))
     (how : Started peers q pc callPC) (call : q.code[callPC]? = some (.step (.call child.decl.name ts ids windows) y z))
     (actual : prepareCall t ids windows = .ok (some (a,parents))) :
     Admits (usingFormals seeds child) (entrySlots child a) := by
@@ -79,7 +106,7 @@ theorem Identity.argumentsWith {q child : CheckedProc} (cert : Identity (usingFo
   let c := usingFormals seeds q
   by_cases h : exactAt c pc i n
   · simp only [exactAt,Bool.and_eq_true,beq_iff_eq] at h
-    have f := AtFrame.slot (cert.requested init trace) cell .empty
+    have f := AtFrame.slot state cell .empty
     exact (exact_of_eq f (h.1.trans h.2.symm)).trans h.1
   have want : Need.equal pc (.reg i) (.lit n) ∈ requiredWith seeds (usingFormals seeds q) peers pc := by
     apply eligible (c := c) how
@@ -88,8 +115,19 @@ theorem Identity.argumentsWith {q child : CheckedProc} (cert : Identity (usingFo
     refine List.mem_filterMap.mpr ⟨(i,j),List.mem_zipIdx_iff_getElem?.mpr passed,?_⟩
     simp only [found]
     exact if_neg h
-  obtain ⟨live,known⟩ := cert.current init trace
-  exact known _ (cert.extra pc live _ want) rfl x n cell rfl
+  exact held _ want rfl x n cell rfl
+
+theorem Identity.extras {extras : Nat → List Need} (cert : Identity c plan extras) (init : Admits c s)
+    (trace : Vive.Analysis.Visit (Step plan c.p) s pc t) : Present c pc t (extras pc) :=
+  let ⟨live,known⟩ := cert.current init trace
+  known.weaken (cert.extra pc live)
+
+theorem Identity.argumentsWith {q child : CheckedProc} (cert : Identity (usingFormals seeds q) plan (requiredWith seeds (usingFormals seeds q) peers))
+    (init : Admits (usingFormals seeds q) s) (trace : Vive.Analysis.Visit (Step plan q) s pc t)
+    (how : Started peers q pc callPC) (call : q.code[callPC]? = some (.step (.call child.decl.name ts ids windows) y z))
+    (actual : prepareCall t ids windows = .ok (some (a,parents))) :
+    Admits (usingFormals seeds child) (entrySlots child a) :=
+  Physical.arguments (cert.requested init trace) (cert.extras init trace) how call actual
 
 theorem Identity.arguments {q child : CheckedProc} (cert : Identity (usingFormals seeds q) plan (required seeds (usingFormals seeds q)))
     (init : Admits (usingFormals seeds q) s) (trace : Vive.Analysis.Visit (Step plan q) s pc t)
