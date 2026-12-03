@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Lookup
-import Vive.Surface.Frame.Family.Output
+import Vive.Surface.Frame.Family.Pass
 import Vive.Surface.Frame.Operands
 
 namespace Vive.Surface.Frame
@@ -14,45 +13,11 @@ def bindRow (names values : Array String) (removed : Nat) (template : Array Toke
   let bindings := Substitution.environment names values
   template.map fun t => {t with text := bindName bindings t.text,column := t.column-removed}
 
-def hasCodeLookup (line : Substring) : Bool :=
-  Source.RowHead.begins line ["codes"] &&
-    ((Source.lineTokens line).drop 2).contains "lookup"
-
 /-- Emit each row together with the template and columns it came from. -/
 def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) : Except String (Option Expansion) := do
-  let mut out : FamilyOutput.Buffer := {}
-  let (lines,hidden) := Source.Comments.templateRows source
-  let defines := fun (s : String) => FamilyDirective.defines s.toSubstring
-  let families ← Collection.scope path lines hidden imports
-  let mut expanded := false
-  let mut i := 0
-  while h : i < lines.size do
-    let line := lines[i]
-    if hidden.contains (i+1) then
-      out := {out with rows:=out.rows.push ⟨line,{number := i+1}⟩}
-      i := i+1
-    else if hasCodeLookup line.toSubstring then
-      let generated ← CodeLookup.expand path lines i
-      out := {out with rows:=out.rows ++ generated.map (fun text => ⟨text,{number := i+1}⟩)}
-      expanded := true
-      i := i+1
-    else if defines line then
-      expanded := true
-      i := FamilyBody.limit lines (i+1)
-    else if FamilyDirective.starts line.toSubstring "instantiate" then
-      let use ← DeclarationFamily.application path line (i+1) families
-      out ← FamilyOutput.named use (i+1) out
-      expanded := true
-      i := i+1
-    else if FamilyDirective.selection line.toSubstring then
-      let block ← StaticBlock.read path lines i
-      out ← FamilyOutput.selected path block out
-      expanded := true
-      i := block.body.stop
-    else
-      out := out.add ⟨line,{number := i+1}⟩
-      i := i+1
-  let mut rows := out.rows
+  let ⟨families,hidden,changed,emitted⟩ ← FamilyPass.prepare path source imports
+  let mut expanded := changed
+  let mut rows := emitted
   let invokes := fun (row : ExpandedRow) => FamilyDirective.invokes row.text.toSubstring
   if rows.any invokes then
     -- Family instantiation changes physical row numbers. Route fragment
