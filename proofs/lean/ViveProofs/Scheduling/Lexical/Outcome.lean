@@ -18,12 +18,12 @@ def emits (p : Checked) (q : CheckedProc) (cfg : RunOptions) (policy : RunPolicy
       w.memory = final ∧ emitted xs.length (resultWidth q) value slots ∧ returned xs slots
 
 namespace Certificate
-variable (c : Certificate src p name target)
+variable (c : Certificate src p name target denials)
 
 /-- The source semantics includes capture, admission, await,
     ordinary refusal, returned constructors and the continuation. -/
 theorem emits_iff (args : c.input xs mem) :
-    (src.serial policy).produces name xs mem value final ↔ emits p c.proc cfg policy xs mem value final := by
+    (src.serial policy denials).produces name xs mem value final ↔ emits p c.proc cfg policy xs mem value final := by
   rw [c.lexical.emits_iff]
   constructor
   · rintro ⟨aligned_,fuel,slots,run,out⟩
@@ -35,7 +35,7 @@ theorem emits_iff (args : c.input xs mem) :
 
 theorem backward (args : c.input xs mem) (align : aligned c.proc xs)
     (run : (entry p c.proc cfg policy xs mem).run ticks = .ok (.returned stop held banks,w)) :
-    ∃ value slots, (src.serial policy).produces name xs mem value w.memory ∧
+    ∃ value slots, (src.serial policy denials).produces name xs mem value w.memory ∧
       stop = .returned value.isSome slots ∧ output c.lexical.entry.profile xs value slots := by
   obtain ⟨_,done⟩ := (c.equivalent args).mpr ⟨ticks,held,banks,w,run,rfl⟩
   obtain ⟨v,slots,produced,_,st,values⟩ := c.lexical.backward align
@@ -45,7 +45,7 @@ theorem backward (args : c.input xs mem) (align : aligned c.proc xs)
 /-- One source result fixes the exact number of scheduled turns
     required in every interleaving. All sufficient selector
     sequences return the same frame and final memory. -/
-theorem duration (args : c.input xs mem) (yes : (src.serial policy).produces name xs mem value final) :
+theorem duration (args : c.input xs mem) (yes : (src.serial policy denials).produces name xs mem value final) :
     let call := entry p c.proc cfg policy xs mem
     ∃ n slots, emitted xs.length (resultWidth c.proc) value slots ∧ returned xs slots ∧
       ∀ ticks, (∀ {stop held banks w}, call.run ticks = .ok (.returned stop held banks,w) → n ≤ ticks.length) ∧

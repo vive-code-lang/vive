@@ -28,7 +28,7 @@ theorem Family.transparent {b : Family} : Routes.Transparent b.routes b.graph po
   rw [Routes.memberName v.selected]
   exact List.mem_map.mpr ⟨_,v.listed,rfl⟩
 
-theorem Family.Closed.agree {b : Family} (ok : b.Closed) (permit : b.program.agrees policy)
+theorem Family.Closed.agree {b : Family} (ok : b.Closed) (permit : b.program.agrees policy b.denials)
     (equiv : congruent r) (lower : b.offers (b.bounded policy oracle r) r) :
     Agreement (b.imports d) b.graph policy oracle (b.bounded policy oracle r) (keepHost (b.program.reply r d ctx)) ctx where
   exits := fun imp ran => by
@@ -40,7 +40,7 @@ theorem Family.Closed.agree {b : Family} (ok : b.Closed) (permit : b.program.agr
     intro _ g n v a z
     change b.program.grant = _ at permit
     cases a; cases z
-    simp [keepHost,Program.reply,permit,and_assoc]
+    simp [keepHost,Program.reply,permit,Family.imports,and_assoc]
   access := by
     intro name op v args a z value permit held
     change d.decl.params.access name op = true at permit

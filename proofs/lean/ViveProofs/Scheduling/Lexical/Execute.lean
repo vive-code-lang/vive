@@ -31,12 +31,12 @@ def invokes (p : Checked) (q : CheckedProc) (policy : RunPolicy) (xs : Actuals) 
     .ok (.returned value.isSome slots,final) ∧ emitted xs.length (resultWidth q) value slots ∧ returned xs slots
 
 namespace Certificate
-variable (c : Certificate src p name target)
+variable (c : Certificate src p name target denials)
 
 /-- ABI alignment follows from either side of the equivalence.
     Read-only workers allow every initial memory. -/
 theorem all_schedules (m : c.memory xs mem) :
-    (src.serial policy).produces name xs mem value final ↔ emits p c.proc cfg policy xs mem value final := by
+    (src.serial policy denials).produces name xs mem value final ↔ emits p c.proc cfg policy xs mem value final := by
   constructor
   · intro h
     exact (c.emits_iff (c.accepts (c.lexical.emits_iff.mp h).1 m)).mp h
@@ -44,7 +44,7 @@ theorem all_schedules (m : c.memory xs mem) :
     exact (c.emits_iff (c.accepts h.1 m)).mpr h
 
 theorem executes_iff (m : c.memory xs mem) :
-    (src.serial policy).produces name xs mem value final ↔ executes p c.proc cfg policy xs mem value final := by
+    (src.serial policy denials).produces name xs mem value final ↔ executes p c.proc cfg policy xs mem value final := by
   constructor
   · intro h
     have align := (c.lexical.emits_iff.mp h).1
@@ -54,7 +54,7 @@ theorem executes_iff (m : c.memory xs mem) :
   · exact fun h => (c.all_schedules m).mpr (scheduled h)
 
 theorem callable_iff (m : c.memory xs mem) (allowed : p.procs.any Capabilities.usesSchedule → Capabilities.checkCallable p = .ok ()) :
-    (src.serial policy).produces name xs mem value final ↔ invokes p c.proc policy xs mem value final := by
+    (src.serial policy denials).produces name xs mem value final ↔ invokes p c.proc policy xs mem value final := by
   cases route : p.procs.any Capabilities.usesSchedule
   · rw [c.lexical.emits_iff]
     have plain n : Scheduler.callable p c.proc (arguments c.proc xs) policy n mem =
