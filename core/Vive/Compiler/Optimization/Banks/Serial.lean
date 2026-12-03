@@ -10,7 +10,7 @@ open Core Reference Scheduler
 open Interleaving (hit)
 variable {p q : Checked} {a b : CheckedProc} {cfg : Runtime.Service.RunOptions} {policy : RunPolicy} {s : Slots} {w : World}
 variable {pc i j y n k d : Nat} {held : Standard.Local} {ls rs : Rows} {flag : Bool} {x : Arg}
-variable {full : Bool}
+variable {full : Mask}
 open Machine
 
 def data (out : Scheduler.Outcome) := (out.stop,out.memory)
@@ -40,7 +40,7 @@ private theorem walk_done : walk q cfg policy i n (some (.returned out held rs,w
 private theorem runs (accepted_ : Body a b) (allowed : serial b) (seen : Visits b pc full) (count : Nat) :
     observe data (walk q cfg policy i count (state b pc s held rs w)) =
       (exec q policy count ⟨b,pc,s⟩ [] w.memory).toOption := by
-  induction count generalizing pc full s i w with
+  induction count generalizing pc full s i w rs with
   | zero => rfl
   | succ count ih =>
     obtain ⟨_,op,_,site,_⟩ := accepted (accepted_.all pc full seen)

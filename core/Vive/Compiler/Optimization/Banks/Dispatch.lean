@@ -23,7 +23,7 @@ def select (p q : Checked) (root : String) : Option (Selected p q root) := do
     if target : scheduled q = false → serial checked.after then return ⟨checked,h,target⟩
   none
 
-private theorem same_data (pair : Related a b before after) : observe data before = observe data after := by
+private theorem same_data (pair : Related policy a b before after) : observe data before = observe data after := by
   cases pair <;> rfl
 
 private theorem complete_data (c : Certificate p q root) (arity : args.size = c.before.decl.args.length) :

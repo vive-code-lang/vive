@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Optimization.Banks.State
+import Vive.Compiler.Optimization.Banks.Retire
 import Vive.Core.Reference.Refusal
 
 /-! Identify the scheduler tick of an isolated activation with the
@@ -29,7 +29,13 @@ theorem choice_tick (site : a.code[pc]? = some (.step .choice y n)) :
 
 theorem plain_tick (site : a.code[pc]? = some (.step op y n)) (simple : scalar op) :
     tick p cfg policy i (state a pc s held ls w) =
-      (runOp policy s w.memory op).toOption.bind fun e => state a (if e.ok then y else n) e.slots held ls {w with memory := e.mem} := by
+      (runOp policy s w.memory op).toOption.bind fun e => state a (if e.ok then y else n) e.slots held (changes a ls op) {w with memory := e.mem} := by
+  unfold scalar at simple
+  split at simple
+  · exact drop_step site
+  have same : changes a ls op = ls := by
+    cases op <;> first | rfl | contradiction
+  rw [same]
   let act := atFrame a pc s held ls
   have step_ := BankLifetime.step_ordinary (a := act) (p := p) (cfg := cfg) (policy := policy) (w := w) simple site
   rw [active_tick,step_]
