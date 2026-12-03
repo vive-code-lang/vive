@@ -27,7 +27,7 @@ private theorem ordinary (one : simple op) : restoresOctets op = false := by
   unfold restoresOctets
   split <;> first | rfl | contradiction
 
-theorem Query.access (query : Query c s r i) (one : simple op) (reuse : Reuse c g)
+theorem Query.access (query : Query c s r i) (restore : restoresOctets op = false) (reuse : Reuse c g)
     (width : s.size = g.slots.size) (inside : i < g.slots.size) : Access g s op r i := by
   have holds : ∀ v, Present s i v → Holds s i v := fun _ h => (holds_iff (by omega)).mpr h
   cases r with
@@ -37,7 +37,7 @@ theorem Query.access (query : Query c s r i) (one : simple op) (reuse : Reuse c 
   | clear => exact .inr ⟨reuse _ inside query.1,query.2.available⟩
   | actual => trivial
   | write =>
-    simp only [Access,ordinary one,Bool.false_eq_true,if_false]
+    simp only [Access,restore,Bool.false_eq_true,if_false]
     exact ⟨.inr query.1.available,.inl (query.2.imp (reuse _ inside) (holds false))⟩
 
 private theorem ticket {u : Unit} {s : Live} {i : Nat} (h : ScopedRecords.checkSource s[i]! ref = .ok u) :
@@ -92,17 +92,15 @@ theorem guard_free (scope : TransferScope) (g : Env) (ty : ∀ i, g.ty i = (scop
     intros
     exact unheld (by assumption)
 
-theorem reads (h : transfer c pc (SlotState.hasLoan s) s op = .ok out) (one : simple op)
+theorem checked_reads (h : transfer c pc (SlotState.hasLoan s) s op = .ok out)
+    (queried : Queries c s op) (duty : Obligations g s op) (restore : restoresOctets op = false)
     (roots : Typing.Plain.Unbound g) (reuse : Reuse c g) (width : s.size = g.slots.size)
     (ty : ∀ i, g.ty i = (c.slot i).ty) (types : HasOperands g op) (results : Guarded g op) (apart : Separates g s op) :
     Reads g s op := by
-  have checked := primitive (c:=c) (pc:=pc) (s:=s) one
-  have required := duties (c:=c) (pc:=pc) (s:=s) one roots
-  unfold Ensures at checked required
-  obtain ⟨words,queries⟩ := (checked _ h).operands
-  refine ⟨fun i mem => (holds_iff (width ▸ (types.2.2 i mem).1)).mpr (words i mem),?_,apart,required _ h⟩
+  obtain ⟨words,queries⟩ := queried.operands
+  refine ⟨fun i mem => (holds_iff (width ▸ (types.2.2 i mem).1)).mpr (words i mem),?_,apart,duty⟩
   intro ref mem
-  refine ⟨(queries _ mem).access one reuse width (types.2.1 _ mem),fun writing src get => ?_⟩
+  refine ⟨(queries _ mem).access restore reuse width (types.2.1 _ mem),fun writing src get => ?_⟩
   refine ⟨?_,?_⟩
   · unfold From
     rw [roots]
@@ -111,5 +109,14 @@ theorem reads (h : transfer c pc (SlotState.hasLoan s) s op = .ok out) (one : si
   have ok := guard_free (s:=s) (pc:=pc) c g ty (results ref mem writing exclusive src get)
   unfold Ensures at ok
   exact (ok _ h).available
+
+theorem reads (h : transfer c pc (SlotState.hasLoan s) s op = .ok out) (one : simple op)
+    (roots : Typing.Plain.Unbound g) (reuse : Reuse c g) (width : s.size = g.slots.size)
+    (ty : ∀ i, g.ty i = (c.slot i).ty) (types : HasOperands g op) (guards : Guarded g op) (apart : Separates g s op) :
+    Reads g s op := by
+  have checked := primitive (c:=c) (pc:=pc) (s:=s) one
+  have required := duties (c:=c) (pc:=pc) (s:=s) one roots
+  unfold Ensures at checked required
+  exact checked_reads h (checked _ h) (required _ h) (ordinary one) roots reuse width ty types guards apart
 
 end Vive.Core.Check.Flow.AccessFacts

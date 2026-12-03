@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Typing.Producer.Scopes
+import ViveProofs.Typing.Producer.CallReads
 
 /-! Source-backed local typing in the fragment with direct operand
     checks and preserved read homes. The requirements here inspect
@@ -9,7 +9,19 @@ open Vive.Core Vive.Core.Typing
 open Check.Flow.AccessFacts (simple Guarded)
 open Vacancies (PrincipalFacts)
 
-def InspectedOp (g : Env) (op : Op) := simple op && decide (HasOperands g op ∧ Guarded g op)
+def Readable (d : Proc) (op : Op) := simple op || match op with
+  | .call .. => decide (Unrooted d) && d.childWindows.isEmpty
+  | _ => false
+
+private theorem modes (op_ : Readable d op) :
+    simple op ∨ ∃ n ts args ws, op = .call n ts args ws ∧ Unrooted d ∧ d.childWindows = [] := by
+  rcases Bool.or_eq_true_iff.mp op_ with one | call
+  · exact .inl one
+  split at call <;> try contradiction
+  simp only [Bool.and_eq_true,decide_eq_true_eq,List.isEmpty_iff] at call
+  exact .inr ⟨_,_,_,_,rfl,call⟩
+
+def InspectedOp (g : Env) (op : Op) := Readable g.caller op && decide (HasOperands g op ∧ Guarded g op)
 
 def Original (q : CheckedProc) := ∀ pc ∈ List.range q.code.size, SSA.original q.graph pc
 
@@ -51,7 +63,11 @@ theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (l
   obtain ⟨one,types,guards⟩ := op_
   obtain ⟨row,here,rfl⟩ := Option.map_eq_some'.mp hit
   obtain ⟨bound,_,legal⟩ := (formed.closed made links best).1 _ _ here
-  have roots := formed.1.unrooted one fetch
+  have mode := modes one
+  have roots : Unrooted q.decl := by
+    rcases mode with simple_ | ⟨_,_,_,_,_,roots,_⟩
+    · exact formed.1.unrooted simple_ fetch
+    exact roots
   have source := (made.original (homes pc (List.mem_range.mpr bound))).symm.trans fetch
   have checked := made.recorded.inspection here source
   rw [roots.promoted made] at checked
@@ -59,8 +75,10 @@ theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (l
   rw [legal_holders made.recorded.trace.configured (made.form_iff.mp legal)] at ran
   refine .step types ?_
   rw [roots.retired]
-  exact Check.Flow.AccessFacts.reads ran one roots.locals (made.reuse legal) legal.1 made.ty types guards
-    (made.separates tracking places legal.1 checked)
+  have sep := made.separates tracking places legal.1 checked
+  rcases mode with simple_ | ⟨name,ts,args,windows,rfl,_,none_⟩
+  · exact Check.Flow.AccessFacts.reads ran simple_ roots.locals (made.reuse legal) legal.1 made.ty types guards sep
+  exact links.call_reads made roots none_ legal types guards sep ran
 
 def LocallyTyped (g : Env) (q : CheckedProc) := ∃ a, Reports g q a ∧ LocalAt g q a
 

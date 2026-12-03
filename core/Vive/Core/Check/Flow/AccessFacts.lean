@@ -86,6 +86,32 @@ private theorem runSlot (c s r i b) : (slot c s r i).run b = (i,b ∧ Query c s 
 
 private theorem runArg (s w b) : (arg s w).run b = (w,b ∧ Word s w) := rfl
 
+private theorem many {f : α → StateM Prop β} {p : Prop} (xs : List α)
+    (all : ∀ x ∈ xs, ∀ t : Prop, t → ((f x).run t).2) (init : p) : ((xs.mapM f).run p).2 := by
+  induction xs generalizing p with
+  | nil => exact init
+  | cons x xs ih =>
+    rw [List.mapM_cons]
+    simp only [runBind,runPure]
+    exact ih (fun v hv => all v (List.mem_cons_of_mem _ hv)) (all x List.mem_cons_self _ init)
+
+private theorem window_words (run : transfer c pc held_ s (.call name ts args windows) = .ok out) :
+    ∀ w ∈ windows, Word s w.start ∧ Word s w.count := by
+  obtain ⟨_,tested,_⟩ := bind_ok run
+  refine each tested ?_
+  intro v prev ack checked
+  obtain ⟨_,start,checked⟩ := bind_ok checked
+  obtain ⟨_,count,done⟩ := bind_ok checked
+  exact ⟨⟨_,(Except.ok.inj done).symm⟩,word start,word count⟩
+
+theorem call (run : transfer c pc held_ s (.call name ts args windows) = .ok out) : Queries c s (.call name ts args windows) := by
+  simp only [probes,Operation.traverse,runBind,runPure]
+  refine many windows ?_ (many args ?_ True.intro)
+  · intro v hv t ok
+    have w := window_words run v hv
+    exact ⟨⟨ok,w.1⟩,w.2⟩
+  exact fun _ _ _ ok => ⟨ok,trivial⟩
+
 set_option maxHeartbeats 0 in
 theorem primitive (one : simple op) :
     Ensures (fun _ => Queries c s op) (transfer c pc (SlotState.hasLoan s) s op) := by
