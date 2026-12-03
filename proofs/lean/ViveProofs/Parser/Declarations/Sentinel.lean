@@ -51,6 +51,7 @@ private theorem lexical_eof (valid : vocabulary.token k t) : t.text ≠ "<eof>" 
   · rw [integer_eof] at valid; cases valid
   · exact (by decide : ¬Grammar.Lexical.floating "<eof>") valid
   · exact (by decide : ¬Grammar.Lexical.stringLiteral "<eof>") valid
+  · exact (by decide : ¬Grammar.ByteLiterals.byteString "<eof>") valid
   · exact (by decide : ¬Grammar.Lexical.physicalName "<eof>") valid
   · contradiction
 
