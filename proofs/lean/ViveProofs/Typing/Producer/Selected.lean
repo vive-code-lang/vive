@@ -89,7 +89,7 @@ theorem prepared_certified (src : Vive.Compiler.fromFiles files = .ok p)
   exact ⟨⟨n,h.typed⟩,certify_iff.mpr ⟨n,h⟩⟩
 
 def Rechecked (p : Checked) :=
-  (p.procs.map (·.decl.name)).Nodup ∧ Fragment p ∧ ∀ b ∈ p.procs, body b → LinkedAt p Ordinary b
+  (p.procs.map (·.decl.name)).Nodup ∧ Fragment p ∧ ∀ b ∈ p.procs, body b → LinkedAt p b
 
 instance : Decidable (Rechecked p) := by unfold Rechecked; infer_instance
 

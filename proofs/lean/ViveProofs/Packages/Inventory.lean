@@ -91,17 +91,10 @@ private theorem visibility (hidden : Std.HashSet String) (r : Retained p used bo
   · exact r
   · exact r.map fun b => by (try dsimp); split <;> exact ⟨rfl,rfl,rfl,rfl⟩
 
-private theorem scope (sources : List (String × Proc)) (r : Retained p used bodies) :
-    Retained p used (bodies.map fun proc =>
-      match sources.lookup proc.decl.name with
-      | some source => {proc with decl := ValueInputs.publicScope proc.decl source}
-      | none => proc) := by
-  exact r.map fun b => by (try dsimp); split <;> exact ⟨rfl,rfl,rfl,rfl⟩
-
 private theorem pruned (image : ConcreteImage)
     (first : workerName image.named entry = entry)
     (available : ∀ n ∈ others, concrete n ∈ image.named.map Prod.fst)
-    (h : image.prune source checked entry others = .ok graph) :
+    (h : image.prune checked entry others = .ok graph) :
     Workers graph (translated image.named (entry::others)) := by
   obtain ⟨used,found,rest⟩ := Result.bind_ok h
   obtain ⟨bodies,lookups,done⟩ := Result.bind_ok rest
@@ -110,10 +103,8 @@ private theorem pruned (image : ConcreteImage)
     rw [first,← extras image.named others available]
     exact found
   have visible := visibility image.privateNames (Retained.read lookups)
-  cases flag : (source.procs.filter fun proc => !proc.decl.valueInputs.isEmpty).isEmpty <;>
-    simp only [flag,Bool.false_eq_true,↓reduceIte,pure_bind] at done
-  · cases done; exact (scope _ visible).workers search
-  · cases done; exact visible.workers search
+  cases done
+  exact visible.workers search
 
 theorem lowered_inventory (h : KeyLower.lowerInstances p entry all false others = .ok (graph,named))
     (unique : all.Nodup) (available : ∀ n ∈ others, concrete n ∈ all) :
@@ -126,7 +117,7 @@ theorem lowered_inventory (h : KeyLower.lowerInstances p entry all false others 
     intro rs _ image made
     obtain ⟨names,first⟩ := original_instances made
     have numbered := Naming.numbered made unique
-    have keep (g : Checked) (f : Checked) (ok : image.prune p g entry others = .ok f) :=
+    have keep (g : Checked) (f : Checked) (ok : image.prune g entry others = .ok f) :=
       pruned image first (by rw [names]; exact available) ok
     repeat' first
       | intro _
