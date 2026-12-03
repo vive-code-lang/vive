@@ -52,12 +52,11 @@ theorem take_eq (r : ReadMap) (op : Op) : takeState g f (r.operation op) = takeS
 theorem Issued.effect (sent : Issued q c t) (roots : Unrooted q.decl)
     (records : Check.SameLookup c.scope.program.records p.records) (r : ReadMap)
     (ok : localOp (r.operation op)) (bound : Unbounded q.decl (r.operation op))
-    (shape : Shape (env p q.decl plan) (r.operation op)) (pt : Point) (row : Check.Flow.Payload)
+    (apart : Plain.Apart (r.operation op)) (pt : Point) (row : Check.Flow.Payload)
     (ran : Check.transfer c.scope pc held (Check.Flow.promote c (.step op y n) row).live op = .ok (a,b)) :
     a = (advance (env p q.decl plan) {pt with frame := row.live} (r.operation op) true).frame ∧
     b = (advance (env p q.decl plan) {pt with frame := row.live} (r.operation op) false).frame := by
   have local_ : localOp op := by rwa [Plain.local_eq] at ok
-  have apart := Plain.apart_of_shape shape
   rw [Plain.apart_eq] at apart
   have use_ := (roots.source sent).produces (sent.products (plan := plan) records)
     (s := row.live) (pc := pc) (held := held) apart local_
@@ -92,7 +91,7 @@ theorem LocalBody.agrees (h : LocalBody q) (sent : Issued q c t)
     exact sent.branch h.policy best hit r raw map
   intro pc s op r y n row held a b hit _ map _ ran
   exact sent.effect h.roots records r (h.operations _ _ _ _ map) (h.bounds _ _ _ _ map)
-    (shape_of_resolved typed mem impl best hit map) s row ran
+    (Plain.apart_of_shape (shape_of_resolved typed mem impl best hit map)) s row ran
 
 /-- A procedure can satisfy the local fragment even when its callers
     perform interprocedural transfers. -/

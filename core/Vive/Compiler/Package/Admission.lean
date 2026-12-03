@@ -213,17 +213,22 @@ private def reads (p : Checked) (members : List Member) :
       unless site.types.isEmpty do applications := applications.insert (site.name,site.types)
   return (names.toList, applications.toList, overrides.toList)
 
-private def describeMember (p : Checked) (dependencies : List Unit) (names : List String) :
-    Result (Proc → CheckedProc → Bool → List Requirements.Use → Member) := do
+def publicationGraph (p : Checked) : Result Checked := do
   -- Close concrete call paths through generic methods before publishing
   -- grants and worker permissions. An object-only caller cannot recover a
   -- missing provider edge from the optional body or optimization summary.
   -- A generic body may allocate a resident passed only as a type argument.
   let pools := p.records.any (·.allocator.isSome)
-  let graph ← if p.methods.isEmpty && !pools then pure p else do
+  if p.methods.isEmpty && !pools then pure p else do
     let instances ← p.methodInstances (visitOrdinary := pools)
     let (selected, _, _) ← AdmissionInstances.prepare p instances (p.procs.map (·.decl))
     pure selected
+
+abbrev DescribeMember := Proc → CheckedProc → Bool → List Requirements.Use → Member
+
+def describeMember (p : Checked) (dependencies : List Unit) (names : List String) :
+    Result DescribeMember := do
+  let graph ← publicationGraph p
   let byName := graph.proceduresByName
   let inputs := InputPlan.analyze graph
   let known := Std.HashMap.ofList <| (dependencies.flatMap (·.members)).filterMap fun m => m.effects.map (m.signature.name,·)
@@ -247,15 +252,10 @@ private def describeMember (p : Checked) (dependencies : List Unit) (names : Lis
     return {signature,withoutRefusal,body := some (Body.pack q),abi,effects := some (effects.published n abi.symbol),
             retained,requirements,calls := calls q,mayFault := abi.mayFault,workerSafe := abi.workerSafe}
 
-def admit (identity : String) (modules : List Source.Module) (dependencies : List Unit)
-    (previous : List (String × Previous)) (origins : Std.HashMap String String := {})
-    (hidden : Std.HashSet String := {})
-    (refine : CheckedProc → Std.HashSet String → Result CheckedProc := fun p _ => pure p)
-    (edits : Std.HashMap String (List Nat) := {}) : Result Product := do
-  let dependencies := [← coalesce dependencies]
-  let (source,headers) ← Frontend.packageDeclarations modules (dependencies.flatMap (·.headers))
-  let program := if origins.isEmpty then source.program else
-    {source.program with procs := source.program.procs.map fun p =>
+def admissionProgram (program : Program) (origins : Std.HashMap String String)
+    (edits : Std.HashMap String (List Nat)) :=
+  if origins.isEmpty then program else
+    {program with procs := program.procs.map fun p =>
       let args := match edits[p.name]? with
         | none => p.args
         | some positions =>
@@ -263,21 +263,37 @@ def admit (identity : String) (modules : List Source.Module) (dependencies : Lis
             args.modify i fun s => {s with binding := some (.edit s.name)}) p.args.toArray
           slots.toList
       {p with linkageOrigin := origins[p.name]?, args}}
-  let deps ← imported dependencies
-  let saved := Std.HashMap.ofList previous
-  let memo : Admission.Memo := {package := identity, refine, restore := fun key calls => do
+
+def packageMemo (identity : String) (saved : Std.HashMap String Previous)
+    (refine : CheckedProc → Std.HashSet String → Result CheckedProc) : Admission.Memo :=
+  {package := identity, refine, restore := fun key calls => do
     let old ← saved[key.decl.name]?
     guard (old.key == logical key)
     return {CheckedProc.ofCode key.decl key.code old.unwind old.occupied calls with implicitForgets := old.forgets}}
+
+def publishRow (describe : DescribeMember) (hidden : Std.HashSet String)
+    (requirements : Requirements.Table) (row : Admission.Row) : Member :=
+  let m := row.member
+  let entry := describe m.signature m.checked m.withoutRefusal (requirements.getD m.signature.name [])
+  if hidden.contains m.signature.name then
+    {entry with signature := {entry.signature with isPrivate := true},
+                body := entry.body.map fun b => {b with decl := {b.decl with isPrivate := true}}}
+  else entry
+
+def admit (identity : String) (modules : List Source.Module) (dependencies : List Unit)
+    (previous : List (String × Previous)) (origins : Std.HashMap String String := {})
+    (hidden : Std.HashSet String := {})
+    (refine : CheckedProc → Std.HashSet String → Result CheckedProc := fun p _ => pure p)
+    (edits : Std.HashMap String (List Nat) := {}) : Result Product := do
+  let dependencies := [← coalesce dependencies]
+  let (source,headers) ← Frontend.packageDeclarations modules (dependencies.flatMap (·.headers))
+  let program := admissionProgram source.program origins edits
+  let deps ← imported dependencies
+  let saved := Std.HashMap.ofList previous
+  let memo := packageMemo identity saved refine
   (← Core.checkPackage program deps memo fun p requirements rows slices => show Result Product from do
     let describe ← describeMember p dependencies (rows.map (·.member.signature.name))
-    let members := rows.map fun row =>
-      let m := row.member
-      let entry := describe m.signature m.checked m.withoutRefusal (requirements.getD m.signature.name [])
-      if hidden.contains m.signature.name then
-        {entry with signature := {entry.signature with isPrivate := true},
-                    body := entry.body.map fun b => {b with decl := {b.decl with isPrivate := true}}}
-      else entry
+    let members := rows.map (publishRow describe hidden requirements)
     let own := Std.HashSet.ofList (headers.filterMap (·.file))
     let methods := p.methods.filterMap fun (name, row) => Id.run do
       let old := deps.methods.lookup name

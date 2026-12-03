@@ -75,4 +75,46 @@ private theorem flipped (s : Occupancy) (i j : Nat) :
 
 @[simp] theorem empty_wide (i : Nat) : (wide {}).contains i = false := by simp [read_wide]
 
+private theorem chunk (x : UInt64) (k i : Nat) :
+    (x.toNat <<< (64*k)).testBit i ↔ k = i/64 ∧ x.toNat.testBit (i%64) := by
+  rw [Nat.testBit_shiftLeft]
+  rcases Nat.lt_trichotomy k (i/64) with left|same|right
+  · have large : 64 ≤ i - 64*k := by omega
+    have lt := Nat.lt_of_lt_of_le (UInt64.toNat_lt x) (Nat.pow_le_pow_right (by decide) large)
+    simp [Nat.testBit_lt_two_pow lt,Nat.ne_of_lt left]
+  · have offset : i - 64*k = i%64 := by omega
+    have start : 64*k ≤ i := by omega
+    rw [offset]
+    rw [same] at start
+    simp [start,same]
+  · have before : ¬i ≥ 64*k := by omega
+    simp [before,Nat.ne_of_gt right]
+
+private def merge (n : Nat) (v : Nat × UInt64) := n ||| (v.2.toNat <<< (64*v.1))
+
+private theorem chunks (ws : List (Nat × UInt64)) (start i : Nat) :
+    (ws.foldl merge start).testBit i ↔ start.testBit i ∨ ∃ w, (i/64,w) ∈ ws ∧ w.toNat.testBit (i%64) := by
+  induction ws generalizing start with
+  | nil => simp
+  | cons pair ws ih =>
+    obtain ⟨k,w⟩ := pair
+    rw [List.foldl_cons,ih]
+    simp only [merge,Nat.testBit_or,Bool.or_eq_true,chunk,List.mem_cons,Prod.mk.injEq]
+    by_cases same : k = i/64
+    · simp [same,or_and_right,exists_or,or_assoc]
+    · simp [same,Ne.symm same]
+
+/-- Exposing a packed mask preserves each live-slot bit, including
+    spread-out chunks above the native word width. -/
+@[simp] theorem mask_contains (s : Occupancy) (i : Nat) : s.mask.testBit i = s.contains i := by
+  cases s with
+  | narrow => rfl
+  | wide ws =>
+    rw [mask,Std.TreeMap.foldl_eq_foldl_toList,read_wide,Std.TreeMap.getD_eq_getD_getElem?]
+    apply Bool.eq_iff_iff.mpr
+    change (ws.toList.foldl merge 0).testBit i ↔ _
+    rw [chunks]
+    simp only [Std.TreeMap.mem_toList_iff_getElem?_eq_some]
+    cases ws[i/64]? <;> simp
+
 end Vive.Core.Occupancy

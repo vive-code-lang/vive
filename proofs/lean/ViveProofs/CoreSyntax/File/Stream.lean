@@ -46,12 +46,12 @@ inductive Trace (source : String) : Cursor → List Row → Cursor → Prop wher
   | step (inside : c.byte < source.utf8ByteSize) (first : c.row source = r)
       (next : Trace source r.after tail stop) : Trace source c (r :: tail) stop
 
-private theorem cursor_row (h : Suffix source c.byte remaining) (line : FirstLine remaining part rest) :
+theorem cursor_row (h : Suffix source c.byte remaining) (line : FirstLine remaining part rest) :
     (c : Cursor).row source = row source c part := by
   have eq := (lineEnd_iff (by rw [h.size]; omega)).mpr (line.boundary h)
   simp only [Cursor.row,row,eq]
 
-private theorem start_lt (h : Suffix s i chars) (content : chars ≠ []) : i < s.utf8ByteSize := by
+theorem start_lt (h : Suffix s i chars) (content : chars ≠ []) : i < s.utf8ByteSize := by
   rw [h.size]; exact Nat.lt_add_of_pos_right (Text.width_pos content)
 
 theorem Stream.trace (h : Stream s c chars rows stop) (start : Suffix s c.byte chars) : Trace s c rows stop := by

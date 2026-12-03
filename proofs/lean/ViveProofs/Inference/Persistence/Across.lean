@@ -52,22 +52,22 @@ theorem Progress.signature (h : Progress q z) (w : Work) : Persistence.signature
     supplied to the successful generation of its original row. -/
 def Built (row : Inferred) (q : Problem) :=
   row.work.decl.value = .function row.work.function ∧ ∃ first final t,
-    first.env = q.env ∧ (q.store.typeOf (signature q row.work).result).1 = some t ∧
+    first.env = q.env ∧ Entry row.work (signature q row.work) (facts q) t ∧
       Reads (row.work.generate (signature q row.work) t) first row final
 
 theorem Built.grow (h : Built row q) (stage : Across q z) (orig : Original row.work.decl.name.text) : Built row z := by
   obtain ⟨shape, first, final, ty, env, known_, run⟩ := h
   unfold Built
   rw [stage.signature orig, stage.env]
-  exact ⟨shape, first, final, ty, env, stage.store.known known_, run⟩
+  exact ⟨shape, first, final, ty, env, known_.grow stage.env stage.store, run⟩
 
 theorem infer_built (h : Reads (infer w) q row z) (shape : w.decl.value = .function w.function) : Built row z := by
-  obtain ⟨start, t, known_, body⟩ := infer_input h
+  obtain ⟨start, t, known_, body⟩ := infer_entry h
   have schema := (infer_keeps w).success h
   have env := ((generate_body_keeps ..).success body).env
   unfold Built
   rw [generate_source body, schema.signature]
-  exact ⟨shape, start, z, t, env.symm, schema.known known_, body⟩
+  exact ⟨shape, start, z, t, env.symm, known_.grow schema.env schema.store, body⟩
 
 def Bodies (q : Problem) (rows : List Inferred) :=
   ∀ row ∈ rows, Original row.work.decl.name.text → Built row q

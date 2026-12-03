@@ -64,11 +64,11 @@ theorem State.terminalValues (s : State) (can : s.canLeave mode) :
 
 /-- The source call is reachable only with the exact transfer
 permission proved by `State.transferredPrefix`. -/
-theorem ask_permitted (seen : Evaluates env ((ask target args keep).run s k) before stop) :
+theorem ask_permitted (seen : Evaluates env ((ask target args keep copied).run s k) before stop) :
     s.canPass args := by
   by_cases pass : s.canPass args
   · exact pass
-  have blocked : (ask target args keep).run s k = .unsupported "invalid owner transfer" := by
+  have blocked : (ask target args keep copied).run s k = .unsupported "invalid owner transfer" := by
     simp [ask,pass]
   rw [blocked] at seen
   cases seen
@@ -91,10 +91,10 @@ theorem give_once (seen : Evaluates env ((give ty (.owner key)).run s k) before 
       simp at this
     · cases seen
 
-/-- All owners present at a reachable modeled failure have an
-eligible terminal. Ordinary error propagation requires a policy. -/
-theorem leave_permitted (seen : Evaluates env ((leave site cause mode).run s k) before stop) :
-    s.canLeave mode ∧ before = [] ∧ stop = .cleanup site cause s.duties mode := by
+/-- All owners present at a reachable ordinary failure have an
+eligible terminal and a marked policy. -/
+theorem leave_permitted (seen : Evaluates env ((leave site cause (.error value)).run s k) before stop) :
+    s.canLeave (.error value) ∧ before = [] ∧ stop = .cleanup site cause s.duties (.error value) := by
   simp only [leave] at seen
   split at seen
   · cases seen; exact ⟨by assumption,rfl,rfl⟩

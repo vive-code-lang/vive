@@ -48,6 +48,10 @@ theorem eval_minus_one : Eval get minusOne .int (-1) := rfl
 
 def constantType (n : Int) := if n < 0 then CType.i64 else CType.u64
 
+@[simp] private theorem constantType_word (n : Int) : constantType n ≠ .uwide := by
+  unfold constantType
+  split <;> simp
+
 /-- Evaluate the full C spelling of a bound, including the two signed
     arithmetic operations used to express the minimum signed integer. -/
 theorem eval_constant (lo : CType.i64.lower ≤ n) (hi : n ≤ CType.u64.upper) :

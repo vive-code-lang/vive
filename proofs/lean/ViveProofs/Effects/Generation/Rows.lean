@@ -53,7 +53,8 @@ structure Produced (w : Work) (row : Inferred) (q z : Problem) : Prop where
 theorem Produced.before (earlier : Queue u q) (h : Produced w row q z) : Produced w row u z :=
   ⟨h.generated,earlier.then h.queue,h.pending⟩
 
-theorem generate_produced (h : Reads (w.generate sig result) q row z) : Produced w row q z := by
+private theorem generated_body (h : Reads (w.generate sig result) q row z) :
+    Produced w row q z ∧ (InBody w.function.body → Concurrency.parentResult q.env result) := by
   unfold Work.generate at h
   obtain ⟨_,initial,reset,rest⟩ := (reads_bind ..).mp h
   obtain ⟨_,body,params,rest⟩ := (reads_bind ..).mp rest
@@ -68,10 +69,21 @@ theorem generate_produced (h : Reads (w.generate sig result) q row z) : Produced
   have requested := trace.queued empty
   unfold Queued at requested
   rw [trace.owner,owner] at requested
-  cases snapshot
-  refine ⟨?_,same.then trace.queue,requested⟩
-  exact ⟨rfl,by simpa [noTask] using trace.task,
-    fun k v n hit => (call_set _).mpr (trace.covered covered k v n hit)⟩
+  constructor
+  · cases snapshot
+    refine ⟨?_,same.then trace.queue,requested⟩
+    exact ⟨rfl,by simpa [noTask] using trace.task,
+      fun k v n hit => (call_set _).mpr (trace.covered covered k v n hit)⟩
+  · intro scope_
+    have eligible := trace.parent (.inr scope_)
+    cases reset
+    exact eligible
+
+theorem generate_produced (h : Reads (w.generate sig result) q row z) : Produced w row q z :=
+  (generated_body h).1
+
+theorem generate_parent {w : Work} (h : Reads (w.generate sig result) q row z) (site : InBody w.function.body) :
+    Concurrency.parentResult q.env result := (generated_body h).2 site
 
 theorem generate_row (h : Reads (w.generate sig result) q row z) : Generated w row :=
   (generate_produced h).generated

@@ -8,18 +8,18 @@ import Vive.C.Scalar.Foreign.Program
 namespace Vive.C.Scalar.Foreign
 
 def runExport (u : C.Export) (provider : Service σ) (xs : List Int) (dst : Nat) (caller : Store)
-    (fuel : Nat) (state : σ) : Status × σ :=
+    (fuel : Nat) (state : σ) (read : Worker.Resolver := Worker.resolve u.unit.definitions) : Status × σ :=
   let texts := u.unit.definitions
   match texts.getLast?.bind Parser.parseAdapter with
   | none => (.undefined,state)
   | some a =>
-    match Worker.resolve texts a.target with
+    match read a.target with
     | none => (.undefined,state)
     | some w =>
       match a.start w xs caller with
       | .error status => (status,state)
       | .ok initial =>
-        let (result,final) := run texts provider fuel (.running w ⟨w.entry,initial⟩ [],state)
+        let (result,final) := run texts provider fuel (.running w ⟨w.entry,initial⟩ [],state) read
         (a.finish dst caller result.view,final)
 
 end Vive.C.Scalar.Foreign

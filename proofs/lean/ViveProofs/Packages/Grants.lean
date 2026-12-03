@@ -54,7 +54,7 @@ theorem originGrants_iff (h : originGrants p = .ok table) :
     grant ∈ table.getD worker [] ↔ Requires p worker grant :=
   Symbols.analyze (fun _ _ _ ok => describes ok) h
 
-private theorem trusted {p : Checked} (allow : Exports.Authorized p grants) (hq : q ∈ p.procs)
+theorem Direct.trusted {p : Checked} (allow : Exports.Authorized p grants) (hq : q ∈ p.procs)
     (origin : Direct p q label) : label ∈ grants := by
   rcases origin with leaf | ⟨r,a,owns,rfl⟩
   · have picked := allow.leaves q hq
@@ -70,7 +70,7 @@ private theorem trusted {p : Checked} (allow : Exports.Authorized p grants) (hq 
 
 theorem Requires.trusted (allow : Exports.Authorized p grants) (need : Requires p worker grant) : grant ∈ grants := by
   obtain ⟨q,m,own⟩ := Symbols.Requires.origin need
-  exact Grants.trusted allow m own
+  exact Direct.trusted allow m own
 
 /-- Whole-program authorization suffices for every selected worker's
     complete published inventory. It also establishes that the per-body

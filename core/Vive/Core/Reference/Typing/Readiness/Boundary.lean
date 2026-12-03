@@ -78,15 +78,21 @@ def TextRegions (slots : Slots) (m : Memory) : Op → Prop
   | .host (.textEq i j) => HasRegion slots m i ∧ HasRegion slots m j
   | _ => True
 
-theorem Realizes.textEq (st : Realizes g f slots) (types : HasOperands g (.host (.textEq i j)))
-    (reads : Reads g f (.host (.textEq i j))) (bound : TextRegions slots m (.host (.textEq i j))) :
-    ∃ out, runOp policy slots m (.host (.textEq i j)) = .ok out := by
+theorem Realizes.textInputs (st : Realizes g f slots) (types : HasOperands g (.host (.textEq i j)))
+    (reads : Reads g f (.host (.textEq i j))) :
+    ∃ a b, readByteView slots i = .ok a ∧ readByteView slots j = .ok b := by
   have refs := sources reads
   operand_facts at refs
   have types_ := types.1
   have seen := st.forget.facts (args := #[])
   obtain ⟨x, l⟩ := seen.textView (i := i) (by rw [refs.2, types_.1]; exact data_fits)
   obtain ⟨y, r⟩ := seen.textView (i := j) (by rw [refs.1, types_.2]; exact data_fits)
+  exact ⟨x, y, l, r⟩
+
+theorem Realizes.textEq (st : Realizes g f slots) (types : HasOperands g (.host (.textEq i j)))
+    (reads : Reads g f (.host (.textEq i j))) (bound : TextRegions slots m (.host (.textEq i j))) :
+    ∃ out, runOp policy slots m (.host (.textEq i j)) = .ok out := by
+  obtain ⟨x, y, l, r⟩ := st.textInputs types reads
   have ok := (FrameOccupancy.Composition.textEq_iff (policy := policy) l r).mpr ⟨bound.1 _ l, bound.2 _ r⟩
   cases got : runOp policy slots m (.host (.textEq i j))
   · rw [got] at ok; contradiction

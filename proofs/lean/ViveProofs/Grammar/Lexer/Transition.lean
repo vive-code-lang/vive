@@ -34,25 +34,28 @@ private theorem quote_span (h : Suffix s pos (c :: cs)) (l k : Nat) (ok : mode =
   have end_ := quoteEnd_spec ok.2 (Offset.first pos) (h.forward ok.2.ascii) l (k+1) false
   simpa only [ThroughQuote, Offset.first, ok.2.ascii.lead, ok.2.ascii.size, tick, if_neg ok.2.not_lf, Site.atPosition] using end_
 
-/-- Continue the production scan immediately after the selected scalar span. -/
-def resume (s path : String) (mode : Bool) (pos : Nat) (site : Site) (out : Array Token)
-    (kind : Category) (piece : List Char) :=
-  let after := advance site piece
-  scanTokens s path mode (pos + width piece) after.line after.column (out ++ (kind.keep site piece).toArray)
+/-- An emitted token or a skipped span. -/
+def Category.emitted (kind : Category) (piece : List Char) := if kind.visible then some (String.mk piece) else none
 
-/-- At a scalar boundary the only production alternatives are the
-    category's specified failure or the recursive continuation. -/
-def Transition (s path : String) (mode : Bool) (pos : Nat) (site : Site) (out : Array Token)
-    (kind : Category) (c : Char) (cs : List Char) (run : Except String (Array Token)) :=
+abbrev Continue (α : Type) := Nat → Nat → Nat → Option String → Except String α
+
+def resumed (k : Continue α) (pos : Nat) (site : Site) (kind : Category) (piece : List Char) :=
+  let after := advance site piece
+  k (pos + width piece) after.line after.column (kind.emitted piece)
+
+/-- A lexical step at a scalar boundary reports its specified failure
+    or supplies the maximal span to the caller's continuation. -/
+def Effect (k : Continue α) (path : String) (mode : Bool) (pos : Nat) (site : Site)
+    (kind : Category) (c : Char) (cs : List Char) (run : Except String α) :=
   (Missing (kind.form mode c) (c :: cs) ∧ run = failAt path site "S_SYNTAX" (kind.message c)) ∨
     ∃ piece rest, Longest (kind.form mode c) (c :: cs) piece rest ∧ piece ≠ [] ∧
-      run = resume s path mode pos site out kind piece
+      run = resumed k pos site kind piece
 
 private theorem consumed_step {kind : Category} (i : Offset pos) (after : Site) (h : Suffix s pos (c :: cs))
     (ok : Consumed (kind.form mode c) (c :: cs) pos site (i.val,after)) :
-    Transition s path mode pos site out kind c cs
-      (scanTokens s path mode i.val after.line after.column
-        (if kind.visible then out.push (site.token (s.extract ⟨pos⟩ ⟨i.val⟩)) else out)) := by
+    Effect k path mode pos site kind c cs
+      (k i.val after.line after.column
+        (if kind.visible then some (s.extract ⟨pos⟩ ⟨i.val⟩) else none)) := by
   obtain ⟨piece, rest, best, eq⟩ := ok
   obtain ⟨off, rfl⟩ := Prod.mk.inj eq
   have live : piece ≠ [] := by
@@ -62,13 +65,11 @@ private theorem consumed_step {kind : Category} (i : Offset pos) (after : Site) 
     omega
   refine .inr ⟨piece, rest, best, live, ?_⟩
   rw [best.split] at h
-  unfold resume Category.keep
-  simp only [off, h.extract]
-  cases kind.visible <;> simp
+  simp only [resumed,Category.emitted,off,h.extract]
 
 private theorem blank_step (h : Suffix s pos (c :: cs)) (small : Ascii c) :
-    Transition s path mode pos site out .space c cs
-      (scanTokens s path mode (Offset.first pos).val (tick site c).line (tick site c).column out) := by
+    Effect k path mode pos site .space c cs
+      (k (Offset.first pos).val (tick site c).line (tick site c).column none) := by
   apply consumed_step (Offset.first pos) (tick site c) h
   refine ⟨[c], cs, ⟨rfl, rfl, ?_⟩, ?_⟩
   · intro w _ _ eq
@@ -85,9 +86,9 @@ private theorem nonempty {piece : List Char} (h : piece ≠ []) : ¬(String.mk p
 private theorem bare_step (h : Suffix s pos (c :: cs)) (ordinary : ¬(mode = true ∧ Quote c)) :
     let site := Site.atPosition line col
     let (i,w) := word s mode pos (lead c)
-    Transition s path mode pos site out .token c cs
+    Effect k path mode pos site .token c cs
       (if w.isEmpty then failAt path site "S_SYNTAX" s!"unexpected character '{s.get ⟨pos⟩}'"
-       else scanTokens s path mode i.val line (col + (i.val-pos)) (out.push (site.token w))) := by
+       else k i.val line (col + (i.val-pos)) (some w)) := by
   have spec := word_longest h ordinary
   rw [h.getByte] at spec
   obtain ⟨piece, rest, best, off, eq⟩ | ⟨empty, miss⟩ := spec
@@ -95,18 +96,18 @@ private theorem bare_step (h : Suffix s pos (c :: cs)) (ordinary : ¬(mode = tru
     dsimp only
     rw [eq, if_neg (nonempty ne)]
     refine .inr ⟨piece, rest, best, ne, ?_⟩
-    rw [resume, off, advance_plain _ _ (best.valid.plain best.split ordinary)]
-    simp [Nat.add_sub_cancel_left, Site.atPosition, Category.keep, Category.visible]
+    rw [resumed, off, advance_plain _ _ (best.valid.plain best.split ordinary)]
+    simp [Nat.add_sub_cancel_left, Site.atPosition, Category.emitted,Category.visible]
   · dsimp only
     rw [empty, if_pos (show "".isEmpty by decide), h.char]
     exact .inl ⟨miss, rfl⟩
 
-theorem transition (h : Suffix s pos (c :: cs)) :
-    Transition s path mode pos (.atPosition line col) out (select mode c cs) c cs
-      (scanTokens s path mode pos line col out) := by
+theorem scanStep_effect (h : Suffix s pos (c :: cs)) (k : Continue α) :
+    Effect k path mode pos (.atPosition line col) (select mode c cs) c cs
+      (scanStep s path mode pos line col h.inside (fun i => k i.val)) := by
   have linePair := h.pair_eq (a := '/') (b := '/') (by decide) (by decide) (by decide)
   have blockPair := h.pair_eq (a := '/') (b := '*') (by decide) (by decide) (by decide)
-  rw [scanTokens, dif_pos h.inside, h.getByte]
+  rw [scanStep,h.getByte]
   dsimp only
   change (lead c == ascii '/' && byteAt s (Offset.first pos).val == ascii '/') ↔ _ at linePair
   change (lead c == ascii '/' && byteAt s (Offset.first pos).val == ascii '*') ↔ _ at blockPair
@@ -152,5 +153,37 @@ theorem transition (h : Suffix s pos (c :: cs)) :
       exact consumed_step i (.atPosition line k) h got
   · rename_i ordinary
     exact bare_step h ordinary
+
+/-- Continue the production scan immediately after the selected scalar span. -/
+def resume (s path : String) (mode : Bool) (pos : Nat) (site : Site) (out : Array Token)
+    (kind : Category) (piece : List Char) :=
+  let after := advance site piece
+  scanTokens s path mode (pos + width piece) after.line after.column (out ++ (kind.keep site piece).toArray)
+
+/-- At a scalar boundary the only production alternatives are the
+    category's specified failure or the recursive continuation. -/
+def Transition (s path : String) (mode : Bool) (pos : Nat) (site : Site) (out : Array Token)
+    (kind : Category) (c : Char) (cs : List Char) (run : Except String (Array Token)) :=
+  (Missing (kind.form mode c) (c :: cs) ∧ run = failAt path site "S_SYNTAX" (kind.message c)) ∨
+    ∃ piece rest, Longest (kind.form mode c) (c :: cs) piece rest ∧ piece ≠ [] ∧
+      run = resume s path mode pos site out kind piece
+
+theorem transition (h : Suffix s pos (c :: cs)) :
+    Transition s path mode pos (.atPosition line col) out (select mode c cs) c cs
+      (scanTokens s path mode pos line col out) := by
+  let site := Site.atPosition line col
+  let k : Continue (Array Token) := fun i l c spelling =>
+    scanTokens s path mode i l c (match spelling with | some text => out.push (site.token text) | none => out)
+  have step : scanTokens s path mode pos line col out =
+      scanStep s path mode pos line col h.inside (fun i => k i.val) := by
+    rw [scanTokens,dif_pos h.inside]; rfl
+  rw [step]
+  rcases scanStep_effect (path := path) (mode := mode) (line := line) (col := col) h k with error | ok
+  · exact .inl error
+  · obtain ⟨piece,rest,best,live,eq⟩ := ok
+    refine .inr ⟨piece,rest,best,live,?_⟩
+    rw [eq]
+    unfold resume resumed Category.keep Category.emitted
+    cases (select mode c cs).visible <;> simp [k,site]
 
 end ViveProofs.Grammar.Lexer

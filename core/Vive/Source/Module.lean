@@ -20,7 +20,7 @@ private def familyHead (s : Substring) :=
     later definition, so bind its frame before lowering its body. -/
 def needsFrameImports (s : String) (includeValues := false) : Bool := Rows.any s fun row =>
   (row.dropPrefix? "codes ".toSubstring).isSome ||
-  logicalHead row || Surface.Frame.Interface.starts row || familyHead row || (row.dropPrefix? "signature ".toSubstring).isSome || ((row.trimLeft.dropPrefix? "surface ".toSubstring).isSome &&
+  logicalHead row || Surface.Frame.Interface.starts row || familyHead row || (row.dropPrefix? "signature ".toSubstring).isSome || (Braced.starts row &&
     (includeValues || lineTokens row == ["surface","frame","{"]))
 
 def expandFrame (file : Option String) (source : String) (families : Surface.Frame.DeclarationFamilies := {}) : Except String (Option Surface.Frame.Expansion) :=
@@ -174,12 +174,9 @@ def frameHeaders (source : String) (file : Option String) (exportedOnly := false
       continue
     if Surface.Frame.Interface.starts slice then
       let first := line
-      while !source.atEnd pos do
-        let stop : String.Pos := ⟨lineEnd source pos.byteIdx⟩
-        let row : Substring := ⟨source,pos,stop⟩
-        if !row.trim.isEmpty && !row.front.isWhitespace && row.front != '#' then break
-        pos := ⟨stop.byteIdx+1⟩
-        line := line+1
+      let (next,_) := Rows.seek source Rows.topLevel ⟨pos.byteIdx,line⟩
+      pos := ⟨next.byte⟩
+      line := next.number
       let ds ← Surface.Frame.Interface.indented file (source.extract slice.startPos pos) first
       let ds := ds.map types.declaration
       interfaces := interfaces.insert first (line,pos,ds)
@@ -271,7 +268,7 @@ def prepareFrame (source : String) (file : Option String)
   return {parsed with expansion, scope := {parsed.scope with calls}}
 
 def hasEmbedded (src : String) :=
-  Rows.any src fun row => (row.trimLeft.dropPrefix? "surface ".toSubstring).isSome
+  Rows.any src Braced.starts
 
 def bodyContext (file : Option String) (imports : FrameInterface) (prepared : FrameSource) (retain : Bool) : Bodies.Context :=
   let interface := imports.includeProvider prepared.scope

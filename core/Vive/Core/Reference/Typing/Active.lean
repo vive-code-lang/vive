@@ -49,7 +49,7 @@ theorem local_operands (typed : WellTyped p root n) (reachable : Reached p root 
   | step types reads => exact ⟨types, reads⟩
 
 theorem Active.enter (typed : WellTyped p root n) (reach : Reached p root n q 0) (input : Inputs p.records q.decl args)
-    (literals : Literals q.decl := by unfold Literals; intros; trivial) :
+    (literals : Literals q.decl := by unfold Vive.Core.Reference.Typed.Literals; intros; trivial) :
     Active p root n policy q (entrySlots q args) 0 (entrySlots q args) :=
   ⟨Position.enter typed reach,
     (initial (typed.atProc q (reachable_typed typed reach).1).1.1 input literals).weaken (begins typed reach).1⟩

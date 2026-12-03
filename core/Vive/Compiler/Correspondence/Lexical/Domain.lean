@@ -32,6 +32,7 @@ def of (d : Surface.NumericDomain) : Domain :=
   else ⟨d.lower.toNat.toUInt64,d.upper.toNat.toUInt64,false⟩
 
 def read (types : Surface.TypeEnv) (ty : Surface.Ty) : Except String Domain := do
+  if ty == .rawWord then return .word
   if ty == .named "Bool" then return .boolean
   let some dom := types.domain ty | throw s!"expected a scalar, found {ty.spelling}"
   if unsigned dom ∨ int64 dom then return .of dom

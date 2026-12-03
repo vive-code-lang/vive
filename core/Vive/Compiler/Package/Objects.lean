@@ -69,14 +69,14 @@ def hostCounts (names : List String) : Std.HashMap String Nat :=
   names.foldl (fun counts n => counts.insert n (counts.getD n 0 + 1)) {}
 
 /-- Select the symbols with separate object files. A sole host wrapper can
-    contain a scalar leaf that has no other callers. A private helper with
+    contain a definition that has no other callers. A private helper with
     one owner belongs in that owner's object unless a prebuilt object needs it. -/
-def objectRoots (byName : Std.HashMap String CheckedProc) (workers exports hostLeaves : List String)
+def objectRoots (byName : Std.HashMap String CheckedProc) (workers exports hostRoots : List String)
     (dependencies : CheckedProc → List String) (objects : Std.HashMap String (List String))
     (closed : Bool) : List String :=
   let materialized := Std.HashSet.ofList workers
   let required := (nativeReferences byName materialized objects).insertMany exports
-  let hosts := hostCounts hostLeaves
+  let hosts := hostCounts hostRoots
   let callers := workerOwners byName workers materialized dependencies
   workers.filter fun n =>
     let owner := callers.getD n .missing

@@ -25,7 +25,7 @@ private def condition (p : Profile) : String → Option Bool
   | "#if __has_builtin(__builtin_elementwise_max)" => some p.elementMax
   | _ => none
 
-private def preprocessing (condition : String → Option Bool) (stack : List Bool) (selected : List String) :
+def preprocessing (condition : String → Option Bool) (stack : List Bool) (selected : List String) :
     List String → Option String
   | [] => if stack.isEmpty then some (String.intercalate "\n" selected.reverse) else none
   | line :: lines => do
@@ -41,9 +41,9 @@ private def preprocessing (condition : String → Option Bool) (stack : List Boo
       guard (!line.startsWith "#")
       preprocessing condition stack (if stack.all id then line :: selected else selected) lines
 
-private def source (condition : String → Option Bool) (header name : String) : Option String := do
+def source (condition : String → Option Bool) (header name : String) (returnType := "uint64_t") : Option String := do
   let lines := header.splitOn "\n"
-  let start := s!"static inline uint64_t {name}("
+  let start := s!"static inline {returnType} {name}("
   let body := lines.dropWhile (!·.startsWith start)
   guard (!body.isEmpty)
   let chunk := body.takeWhile (· != "}")

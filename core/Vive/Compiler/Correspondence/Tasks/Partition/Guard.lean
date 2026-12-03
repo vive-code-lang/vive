@@ -26,13 +26,13 @@ theorem Compute.active (local_ : Compute op) (at_ : a.frame.proc.code[a.frame.pc
   cases local_ <;> simp [Scheduler.active,Scheduler.advanceFrame,Machine.advance,at_,hit,run,
     bind,Except.bind,pure,Except.pure,position]
 
-private theorem measure (body : Certificate a.frame.proc target forward rest.size) :
+theorem measure_step (body : Certificate a.frame.proc target forward rest.size) :
     Scheduler.active p cfg policy (position a 0 (begin_ parent pivot rest)) w =
       .ok (.active (position a 1 (measured parent pivot rest)),w) := by
   apply Compute.active (s := measured parent pivot rest) (ok := true) .length (body.site 0)
   simp [begin_,measured,-Array.set!_eq_setIfInBounds,runOp,position,read_length,bind,Except.bind,pure,Except.pure]
 
-private theorem compare (body : Certificate a.frame.proc target forward rest.size)
+theorem compare_step (body : Certificate a.frame.proc target forward rest.size)
     (bounds : parent.length < UInt64.size) (fits : pivot < UInt64.size) :
     Scheduler.active p cfg policy (position a 1 (measured parent pivot.toUInt64 rest)) w =
       .ok (.active (position a (if pivot ≤ parent.length then 2 else 5) (measured parent pivot.toUInt64 rest)),w) := by
@@ -42,7 +42,7 @@ private theorem compare (body : Certificate a.frame.proc target forward rest.siz
     (by simp [runOp,position,Library.cmp_le fits bounds,bind,Except.bind,pure,Except.pure])
   simpa [position] using step
 
-private theorem subtract (body : Certificate a.frame.proc target forward rest.size) :
+theorem subtract_step (body : Certificate a.frame.proc target forward rest.size) :
     Scheduler.active p cfg policy (position a 2 (measured parent pivot rest)) w =
       .ok (.active (position a 3 (splitAt parent pivot rest)),w) := by
   apply Compute.active (s := splitAt parent pivot rest) (ok := true) .bin (body.site 2)
@@ -54,8 +54,8 @@ theorem preflight (body : Certificate a.frame.proc target forward rest.size)
     (bounds : parent.length < UInt64.size) (valid : pivot ≤ parent.length) :
     Interleaving.Schedule.run p cfg policy (.active (position a 0 (begin_ parent pivot.toUInt64 rest))) w [i,j,k] =
       .ok (.active (position a 3 (splitAt parent pivot.toUInt64 rest)),w) := by
-  simp [Interleaving.Schedule.run,Scheduler.step,Scheduler.visit,measure body,
-    compare body bounds (Nat.lt_of_le_of_lt valid bounds),valid,subtract body,bind,Except.bind]
+  simp [Interleaving.Schedule.run,Scheduler.step,Scheduler.visit,measure_step body,
+    compare_step body bounds (Nat.lt_of_le_of_lt valid bounds),valid,subtract_step body,bind,Except.bind]
 
 /-- An invalid pivot enters the helper's refusal return after the
     length comparison. It has opened zero windows. -/
@@ -63,7 +63,7 @@ theorem rejected (body : Certificate a.frame.proc target forward rest.size)
     (fits : pivot < UInt64.size) (invalid : parent.length < pivot) :
     Interleaving.Schedule.run p cfg policy (.active (position a 0 (begin_ parent pivot.toUInt64 rest))) w [i,j] =
       .ok (.active (position a 5 (measured parent pivot.toUInt64 rest)),w) := by
-  simp [Interleaving.Schedule.run,Scheduler.step,Scheduler.visit,measure body,
-    compare body (Nat.lt_trans invalid fits) fits,Nat.not_le_of_gt invalid,bind,Except.bind]
+  simp [Interleaving.Schedule.run,Scheduler.step,Scheduler.visit,measure_step body,
+    compare_step body (Nat.lt_trans invalid fits) fits,Nat.not_le_of_gt invalid,bind,Except.bind]
 
 end Vive.Compiler.Correspondence.Tasks.Partition

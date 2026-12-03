@@ -221,31 +221,46 @@ theorem kept (raw : runOp policy s m op = .ok out) (ordinary : ∀ obj, op ≠ .
     exact confined.valid before
   exact (unchanged raw ordinary (fun _ _ _ _ eq => edited ⟨_,_,_,_,eq⟩) safe before).valid
 
-private theorem changed {m : Memory} (before : valid m view) (r : Nat)
-    (same : data.size = m.regions[r]!.size) :
-    valid {m with regions := m.regions.set! r data} view := by
-  obtain ⟨bound,room,live⟩ := before
-  refine ⟨by simpa [Array.set!_eq_setIfInBounds] using bound,?_,live⟩
-  by_cases eq : r = view.region
-  · subst r
-    simpa [Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,bound,same] using room
-  · simpa [Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,eq] using room
+/-- Region occupancy and the length of each underlying byte array. -/
+structure Extents (m n : Memory) : Prop where
+  count : n.regions.size = m.regions.size
+  vacant : n.vacantRegions = m.vacantRegions
+  extent : ∀ r : Nat, n.regions[r]!.size = m.regions[r]!.size
 
-private theorem object (raw : runOp policy s m (.object op) = .ok out)
-    (before : valid m view) : valid out.mem view := by
+theorem Extents.ofRegions (data : n.regions = m.regions) (vacant : n.vacantRegions = m.vacantRegions) :
+    Extents m n := ⟨by rw [data],vacant,by intro _; rw [data]⟩
+
+theorem Extents.ofWrites (h : Interleaving.Confined allowed m n) : Extents m n :=
+  ⟨h.count,by rw [h.frame],h.extent⟩
+
+theorem Extents.backed (h : Extents m n) (before : valid m view) : valid n view := by
+  simpa only [valid,h.count,h.extent,h.vacant] using before
+
+private theorem change {m : Memory} (r : Nat) (same : data.size = m.regions[r]!.size) :
+    Extents m {m with regions := m.regions.set! r data} := by
+  refine ⟨by simp [Array.set!_eq_setIfInBounds],rfl,?_⟩
+  intro i
+  by_cases eq : r = i
+  · subst i
+    by_cases room : r < m.regions.size
+    · simp [Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,room,same]
+    · simp [Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,room,getElem?_neg m.regions r room]
+  · simp [Array.set!_eq_setIfInBounds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,eq]
+
+private theorem object (raw : runOp policy s m (.object op) = .ok out) : Extents m out.mem := by
   cases op
   case write =>
     obtain ⟨parent,_,next⟩ := Result.bind_ok raw
     obtain ⟨_,_,done⟩ := Result.bind_ok next
     dsimp only at done
     split at done
-    · cases done; exact before
+    · cases done; exact .ofRegions rfl rfl
     simp only [pure_bind] at done
     obtain ⟨_,_,finish⟩ := Result.bind_ok done
     cases finish
-    exact changed before parent.region (object_extent _ _ _ _)
+    exact change parent.region (object_extent _ _ _ _)
   all_goals
-    suffices left : stable m out by simpa only [valid,left.1,left.2] using before
+    suffices left : stable m out by exact .ofRegions left.1 left.2
     apply ensured raw
     simp only [runOp,objectOp]
     repeat' first
@@ -254,13 +269,27 @@ private theorem object (raw : runOp policy s m (.object op) = .ok out)
       | exact ⟨rfl,rfl⟩
       | split
 
+theorem extents (raw : runOp policy s m op = .ok out)
+    (allocated : ∀ i src, op ≠ .lendOctets i src)
+    (retired : ∀ i src edit, op ≠ .returnOctets i src edit) : Extents m out.mem := by
+  by_cases merely : regular op
+  · obtain ⟨data,vacant⟩ := untouched raw merely
+    exact .ofRegions data vacant
+  cases op <;> try exact (merely rfl).elim
+  all_goals first
+    | exact object raw
+    | exact (allocated _ _ rfl).elim
+    | exact (retired _ _ _ rfl).elim
+    | obtain ⟨_,_,confined⟩ := Interleaving.observed_store raw
+      exact .ofWrites confined
+
 /-- This also covers typed object writes. Byte contents can change;
     the only operation that can retire a live region is its loan return. -/
 theorem persists (raw : runOp policy s m op = .ok out)
     (safe : ∀ i src edit target, op = .returnOctets i src edit → readByteView s i = .ok target → target.region ≠ view.region)
     (before : valid m view) : valid out.mem view := by
   by_cases access : ∃ o, op = .object o
-  · obtain ⟨_,rfl⟩ := access; exact object raw before
+  · obtain ⟨_,rfl⟩ := access; exact (object raw).backed before
   exact kept raw (fun a eq => access ⟨a,eq⟩) safe before
 
 end Vive.Core.Reference.Backing

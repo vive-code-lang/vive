@@ -1,55 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Fresh
 import Vive.Compiler.Correspondence.Lexical.Vacancies
-import Vive.Core.RangeReference
+import Vive.Compiler.Correspondence.Lexical.Restoration
 
 /-! Reconstruct the physical preparations for one ordered lexical call.
     After the call only the caller's unpassed places and all
     result places are required. Repeated input places are permitted. -/
 namespace Vive.Compiler.Correspondence.Lexical
 open Core Core.Reference
-
-abbrev gather (slots : Slots) (args : List Nat) := args.map fun i => slots[i]!
-abbrev encoded (v : Inputs) (args : List Term) := args.map fun t => some (Value.word (t.eval v))
-
-def State.gathers (s : State) (inputs : List Nat) (values : List Term) :=
-  ∀ {v slots width}, s.Valid v slots width → gather slots inputs = encoded v values
-
-def State.preflight (s : State) : (inputs : List Nat) → (values : List Term) →
-    Result (PLift (s.gathers inputs values))
-  | [], [] => .ok ⟨fun _ => rfl⟩
-  | i::is,x::xs => do
-    let ⟨t,at_⟩ ← s.bank.operand (.reg i)
-    let eq ← s.same t x
-    let tail ← s.preflight is xs
-    return ⟨fun {v} {slots} _ h => by
-      have item : slots[i]? = some (some (.word (x.eval v))) := by
-        rw [←eq.down v h.facts]
-        exact Bank.value h.bank at_
-      change slots[i]! :: gather slots is = some (.word (x.eval v)) :: encoded v xs
-      rw [tail.down h]
-      simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,item]⟩
-  | _,_ => .error "call input arity differs"
-
-private theorem gather_vacant (vac : vacant slots outs) :
-    gather slots outs = List.replicate outs.length none := by
-  induction outs with
-  | nil => rfl
-  | cons i tail ih =>
-    have head := vac i (by simp)
-    have rest := ih (fun j hj => vac j (by simp [hj]))
-    simp [gather,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,head,List.replicate_succ] at *
-    exact rest
-
-theorem preflight (terms : gather slots ins = encoded v args) (vac : vacant slots outs) :
-    prepareCall slots (ins ++ outs) [] = .ok (some (callArgs (args.map (Term.eval v)) outs.length,[])) := by
-  change Except.ok (some ((gather slots (ins ++ outs)).toArray,[])) = _
-  rw [show gather slots (ins++outs) = gather slots ins ++ gather slots outs from List.map_append,terms,gather_vacant vac]
-  simp [callArgs,encoded,Function.comp_def]
-
-def writeback (slots : Slots) (ins outs : List Nat) (returned : Slots) : Slots :=
-  let actuals := ins ++ outs
-  restoreArgs (moveArgs slots actuals) actuals returned
 
 private theorem restored (inside : i < saved.size) (once : outs.Nodup) (seen : i ∈ outs) :
     (restoreArgs saved (ins++outs) returned)[i]? = some returned[ins.length+outs.idxOf i]! := by
@@ -92,27 +50,55 @@ theorem fitsReply.width (h : fitsReply r v) : r.map List.length = v.map List.len
 theorem fitsReply.flag (h : fitsReply r v) : r.isSome = v.isSome := by
   cases r <;> cases v <;> first | rfl | cases h
 
+def replyFacts (s : State) (mode : Option Row) :=
+  let row := mode.getD []
+  let k := row.length
+  (Facts.empty.includeAll (s.facts.rules.map (Test.shift k))).includeAll (row.tests (.fresh k))
+
+theorem fitsReply.holds (mode : fitsReply r value) : Row.holds (r.getD []) (value.getD []) := by
+  cases value <;> cases r <;> first | exact mode | cases mode
+
+private theorem replyFacts_holds (mode : fitsReply r value) (h : State.Valid s v slots width) :
+    (replyFacts s r).holds (v.next value) := by
+  have bound := mode.holds
+  have count := Row.size bound
+  apply Facts.includes
+  · apply Facts.includes Facts.empty_valid
+    simpa only [Valuation.next,Valuation.prepend,←count] using Facts.shift (ws := value.getD []) h.facts
+  · apply Row.assume
+    simpa only [Valuation.next,Valuation.prepend,←count,Terms.eval_fresh] using bound
+
+private def Cell.passed : Cell → Cell
+  | .borrow n k => .borrow n k
+  | _ => .unknown
+
+private theorem Cell.passed_ok {i : Nat} {c : Cell} (h : c.holds v slots[i]?) (keep : keptViews slots other) :
+    c.passed.holds (v.next r) other[i]? := by
+  cases c <;> try exact True.intro
+  obtain ⟨d,eq,k,seen⟩ := h
+  exact ⟨d,eq,k,keep i d seen⟩
+
 def State.reply (s : State) (ins outs : List Nat) (mode : Option Row) : State :=
   let row := mode.getD []
   let k := row.length
   let bank := Bank.ofFn s.bank.cells.size fun i =>
     if i ∈ outs then if mode.isSome then Cell.word (.input (outs.idxOf i)) else .vacant
-    else if i ∈ ins then .unknown else (s.bank i).shift k
-  let facts := Facts.empty.includeAll (s.facts.rules.map (Test.shift k))
-  ⟨facts.includeAll (row.tests (.fresh k)),bank⟩
+    else if i ∈ ins then (s.bank i).passed else (s.bank i).shift k
+  ⟨replyFacts s mode,bank⟩
+
+theorem State.Valid.receive (h : State.Valid s v slots width) (mode : fitsReply r value) :
+    (s.reply [] [] r).Valid (v.next value) slots width := by
+  refine ⟨replyFacts_holds mode h,?_,h.size⟩
+  apply Bank.ofFn_holds
+  intro i
+  simpa [←Row.size mode.holds,Valuation.next,Valuation.prepend] using Cell.shift_holds (ws := value.getD []) (h.bank i)
 
 theorem State.Valid.reply (h : State.Valid s v slots width) (fresh : vacant slots outs) (once : outs.Nodup)
-    (out : emitted ins.length outs.length value returned) (mode : fitsReply r value) :
+    (kept : keptViews slots (writeback slots ins outs returned)) (out : emitted ins.length outs.length value returned) (mode : fitsReply r value) :
     (s.reply ins outs r).Valid (v.next value) (writeback slots ins outs returned) width := by
-  have bound : Row.holds (r.getD []) (value.getD []) := by
-    cases value <;> cases r <;> first | exact mode | cases mode
-  have count := Row.size bound
+  have count := Row.size mode.holds
   refine ⟨?_,?_,by simpa [writeback,moveArgs_size,restoreArgs_size] using h.size⟩
-  · apply Facts.includes
-    · apply Facts.includes Facts.empty_valid
-      simpa only [Inputs.next,←count] using Facts.shift (ws := value.getD []) h.facts
-    · apply Row.assume
-      simpa only [Inputs.next,←count,Terms.eval_fresh] using bound
+  · exact replyFacts_holds mode h
   · apply Bank.ofFn_holds
     intro i
     simp only [State.reply,←count,mode.flag]
@@ -123,10 +109,10 @@ theorem State.Valid.reply (h : State.Valid s v slots width) (fresh : vacant slot
       | some ws =>
         have size := out.1 ws rfl
         have idx : outs.idxOf i < ws.length := by rw [size]; exact List.idxOf_lt_length hit
-        simp [Cell.holds,Term.eval,Inputs.next,Inputs.prepend,idx]
+        simp [Cell.holds,Term.eval,Valuation.next,Valuation.prepend,Inputs.prepend,idx]
     simp only [if_neg hit]
     by_cases arg : i ∈ ins
-    · simp [arg,Cell.holds]
+    · rw [if_pos arg]; exact Cell.passed_ok (h.bank i) kept
     rw [if_neg arg,writeback,Range.call_other _ _ _ _ (by simp [arg,hit])]
     exact Cell.shift_holds (h.bank i)
 

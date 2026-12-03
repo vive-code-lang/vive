@@ -37,6 +37,10 @@ private theorem emitted (ok : Reads (Instances.emit plan ts row) q f z) :
   have complete := finish_covered read
   exact ⟨⟨decl,path,calls,effect⟩,complete⟩
 
+theorem Derivation.effects (h : Derivation row f) : f.effects = if row.task then #["spawn"] else #[] := by
+  obtain ⟨_,_,_,_,_,run⟩ := h.emit
+  exact (emitted run).1.task
+
 theorem Derivation.inferred (h : Derivation row f) : InferredFrom f := by
   obtain ⟨q,z,body⟩ := h.infer
   obtain ⟨_,_,_,_,_,run⟩ := h.emit
