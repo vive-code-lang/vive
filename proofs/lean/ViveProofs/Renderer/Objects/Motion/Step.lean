@@ -33,6 +33,7 @@ theorem paired (all : Catalog hot cold) (prev : Together x y) :
       Together (moving hot base 1 x) y ∧ Together (moving hot base 2 x) (baseline cold base 1 y) := by
   cases prev with
   | undefined => exact .inl .undefined
+  | fault => exact .inl .fault
   | returned => exact .inl .returned
   | @active h c cache hk ck f p ready stack =>
     have point := p.site f.label

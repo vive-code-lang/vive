@@ -9,10 +9,10 @@ open JsonOutput (Value encode)
 private def workerReport (c : Rendered.ObjectWorkers.Certificate p l root u) (profiles : Bool) :=
   let methods := if profiles then
       "Vive.Compiler.Rendered.ObjectProfiles.verifyWorkers" ::
-      ["configured","activations","referent","defined","returns"].map ("ViveProofs.Renderer.Objects.Profile." ++ ·)
+      ["configured","activations","referent","defined","faults","returns"].map ("ViveProofs.Renderer.Objects.Profile." ++ ·)
     else
       "Vive.Compiler.Rendered.ObjectWorkers.verify" ::
-      ["definition","activations","referent","execution","location","defined","source_to_c","c_to_source","returns"].map
+      ["definition","activations","referent","execution","location","defined","source_to_c","c_to_source","faults","returns"].map
         ("ViveProofs.Renderer.Objects." ++ ·)
   let extra := if profiles then
     ["Both speed settings execute the C labels selected by the incoming macro definitions. Cached words match their expressions through the inner loop and its worker calls"]
@@ -21,7 +21,8 @@ private def workerReport (c : Rendered.ObjectWorkers.Certificate p l root u) (pr
     ["Each reached C worker parses from its named definition in the emitted translation unit. The declaration table determines the object layouts",
      "Every finite prefix has defined operations in the model. At its fuel limit the location, stack, live values and entire allocation table agree with the optimized reference continuation",
      "At every block the object pointers in the active function resolve to the captured bytes in their own or a suspended activation. Selecting a field yields its declared value",
-     "The original selected source and the emitted worker have identical return statuses, public tuples and final allocation contents in both directions, including earlier writes on a path that refuses"])
+     "The original selected source and the emitted worker have identical return statuses, public tuples and final allocation contents in both directions, including earlier writes on a path that refuses",
+     "A source fault propagates through signed C handlers to a negative worker result with precisely the final source bytes. The emitted destructor chains on these paths terminate without changing the bytes"])
     ["Initially present values have the declared types, occupancy and physical representations. Each descriptor refers to its full element extent in a live allocation",
      "Region lengths fit size_t, addresses do not wrap, and region bases support the alignments of typed window openings in the worker",
      "LP64 little-endian C ABI, valid distinct argument slots and restrict pointers, active C layout assertions, integer macros, arithmetic signed right shift, GCC/Clang overflow builtins and headers",

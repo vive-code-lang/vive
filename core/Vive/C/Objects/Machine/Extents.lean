@@ -56,7 +56,7 @@ theorem effects {env : Inputs α} (cmd : Command) (ran : cmd.exec env heap = som
 
 def Status.keeps (m : Memory) : Status → Prop
   | .running f => extents f.heap = extents m
-  | .returned _ _ bytes => extents bytes = extents m
+  | .fault _ bytes | .returned _ _ bytes => extents bytes = extents m
   | .undefined => True
 
 private theorem accessed (h : access vs v heap base tr cond_ = some f) : f.heap = heap := by
@@ -96,12 +96,12 @@ theorem keeps (fuel : Nat) : Status.keeps f.heap (execute w base fuel f) := by
     have ok := keepsStep (w := w) (base := base) (f := f)
     rw [execute]
     cases eq : step w base f <;> rw [eq] at ok
-    case returned | undefined => exact ok
+    case returned | fault | undefined => exact ok
     case running next =>
       change Status.keeps f.heap (execute w base fuel next)
       have more := ih (f := next)
       cases end_ : execute w base fuel next <;> rw [end_] at more
-      case running | returned => exact Eq.trans more ok
+      case running | returned | fault => exact Eq.trans more ok
       case undefined => exact trivial
 
 theorem widths (done : run u sym base fuel values m = .returned flag out last) : extents last = extents m := by

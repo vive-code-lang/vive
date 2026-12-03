@@ -1,27 +1,59 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Objects.Machine.Extents
-import Vive.C.Views.Worker.Calls
+import Vive.C.Objects.Group.Exits
 import Vive.C.Objects.Locals.Execution
 
 namespace Vive.C.Objects.Group
 open Machine (Code Slots Vars index)
 open Views.Call (Operand)
-abbrev Invocation := Scalar.Invocation Operand
 
 def direct (s : Scalar.Invocation) : Invocation := ⟨s.symbol,s.args.map Operand.actual,s.yes,s.no⟩
 
 inductive Statement where
   | atom (block : Machine.Block)
   | local_ (block : Locals.Block)
-  | call (site : Invocation)
+  | call (site : Invocation) (handles : Bool := false)
+  | fault
   deriving DecidableEq, Repr
 
-def lookup (c : Code) (pc : String) : Option Statement := do
-  let raw ← c.worker.fetch pc
-  if let some op := Locals.Parser.parse c raw then return .local_ op
-  if let some b := c.fetch pc then return .atom b
-  let (site,[]) ← Scalar.Parser.invocationWith Views.Call.Parser.operand raw | none
-  return .call site
+abbrev Ending (c : Code) (label : String) :=
+  ∃ raw, c.worker.fetch label = some raw ∧ c.signed ∧ (actions c raw).2 = minus ∧ Released c raw
+
+def Exits (c : Code) (pc : String) : Statement → Prop
+  | .fault => ∃ dst, (pc = dst ∨ c.fetch pc = some (.jump dst)) ∧ Ending c dst
+  | .call site true => ∃ raw dst, c.worker.fetch pc = some raw ∧ signedCall c raw = some (site,dst) ∧ Ending c dst
+  | _ => True
+
+private def inspect (c : Code) (pc : String) : Option {s // Exits c pc s} := do
+  match read : c.worker.fetch pc with
+  | none => none
+  | some raw =>
+    if let some op := Locals.Parser.parse c raw then return ⟨.local_ op,trivial⟩
+    match hit : c.fetch pc with
+    | some (.jump next) =>
+      if starts : aborts c next then return ⟨.fault,next,.inr hit,abort_path starts⟩
+      return ⟨.atom (.jump next),trivial⟩
+    | some b => return ⟨.atom b,trivial⟩
+    | none =>
+      if end_ : negative c raw then return ⟨.fault,pc,.inl rfl,raw,read,negative_path end_⟩
+      match parsed : guarded c raw with
+      | some site =>
+        return ⟨.call site true,by
+          obtain ⟨bad,exit_,guarded_,path⟩ := handler parsed
+          exact ⟨raw,bad,read,guarded_,exit_,path⟩⟩
+      | none =>
+        if let some next := dispose c raw then return ⟨.atom (.jump next),trivial⟩
+        let (site,[]) ← Scalar.Parser.invocationWith Views.Call.Parser.operand raw | none
+        return ⟨.call site,trivial⟩
+
+def lookup (c : Code) (pc : String) := (inspect c pc).map Subtype.val
+
+/-- The actual negative branch in a signed call and the final
+    return statement are both present in the parsed worker. All
+    cleanup on that path terminates with the same heap. -/
+theorem exits (found : lookup c pc = some stmt) : Exits c pc stmt := by
+  obtain ⟨s,_,rfl⟩ := Option.map_eq_some'.mp found
+  exact s.property
 
 structure Route where
   slot : Nat
