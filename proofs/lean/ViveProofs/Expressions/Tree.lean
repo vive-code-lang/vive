@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Expressions.Semantics
+import ViveProofs.Expressions.Packed
 
 /-! Compose the operator simulation through the actual expression reader.
     Old symbols remain bound while later operands allocate fresh rows. -/
@@ -93,5 +93,32 @@ theorem tree_of_operator (operator : OperatorSound op) : TreeSound op := by
         Simulates.bind (runMore next.size (Binds.emitted binds prefix_ next)) fun more rhs =>
           finish more.size (more.holds val) rhs
     · cases built
+  | packedUnary chosen unary width arg ih =>
+    obtain ⟨x,t,left_,op_⟩ := packed_unary chosen unary width built
+    obtain ⟨first, pre, run⟩ := ih left_
+    obtain ⟨last, post, finish⟩ := op_
+    refine ⟨first ++ last, pre.trans post, ?_⟩
+    intro env vars size binds
+    simp [eval, packed_name chosen, unary, width]
+    exact Simulates.bind (run size binds) fun next val => finish next.size val rfl
+  | packedBinary chosen binary width left right l r =>
+    obtain ⟨x,t,y,u,left_,right_,op_⟩ := packed_binary chosen binary width built
+    obtain ⟨first, pre, run⟩ := l left_
+    obtain ⟨mid, middle, runMore⟩ := r right_
+    obtain ⟨last, post, finish⟩ := op_
+    refine ⟨first ++ (mid ++ last), pre.trans (middle.trans post), ?_⟩
+    intro env vars size binds
+    simp [eval, packed_name chosen, binary, width]
+    exact Simulates.bind (run size binds) fun next val =>
+      Simulates.bind (runMore next.size (Binds.emitted binds pre next)) fun more rhs =>
+        finish more.size (more.holds val) rhs
+  | @propagate token args mark call ih =>
+    have direct : (Expression.expr c (.call token args)).run s = .ok (sym, st) := by
+      simpa only [Expression.expr] using built
+    obtain ⟨actions, emitted, run⟩ := ih direct
+    refine ⟨actions, emitted, ?_⟩
+    intro env vars size binds
+    rw [eval]
+    exact run size binds
 
 end ViveProofs.Expressions

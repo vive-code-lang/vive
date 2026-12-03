@@ -18,4 +18,12 @@ abbrev Computes (s st : Expression.State) (sym a b : Symbol) (op : UInt64 → UI
     Arithmetic.Holds env a x → Arithmetic.Holds env b y →
     Simulates env st actions sym (op x y)
 
+theorem binary_computes (op : Vive.Core.IR.Bin) (s : Expression.State) (a b : Symbol) :
+    Computes s {s with actions := s.actions.push (.binary op a b)} (.value (s.actions.size + 1) 0) a b (fun x y => some (op.eval x y)) := by
+  refine ⟨[.binary op a b], ⟨rfl, by simp, rfl⟩, ?_⟩
+  intro env x y size l r p policy answer rest m ok out final run
+  have tail := Arithmetic.binary l r run
+  refine ⟨_, ⟨by simp [size], fun h => h.push _⟩, ?_, tail⟩
+  simpa [size] using Arithmetic.fresh env (op.eval x y)
+
 end ViveProofs.Expressions
