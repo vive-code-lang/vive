@@ -11,11 +11,15 @@ open Vive.Surface.Package
 open Vive.Core.Result (bind_ok)
 open Std (HashMap)
 
-theorem member_dollar_free (p m n) : '$' ∉ (memberName p m n).toList := by
-  have avoid (s : String) : '$' ∉ component s :=
-    fun mem => (by decide : '$' ∉ "0123456789abcdef".toList) (encoded_digit mem)
-  rw [member_parts]
-  simp [avoid]
+theorem physical_dollar_free (parts : List String) : '$' ∉ (physicalName parts).toList := by
+  rw [physical_parts,List.mem_append]
+  rintro (head|tail)
+  · exact (by decide : '$' ∉ "mixed".toList) head
+  rcases segment_char tail with e|h
+  · cases e
+  · exact (by decide : '$' ∉ "0123456789abcdef".toList) h
+
+theorem member_dollar_free (p m n) : '$' ∉ (memberName p m n).toList := physical_dollar_free _
 
 def FileSymbol (n : String) := ∃ m path name, n = unitSymbol m path name
 
@@ -63,7 +67,7 @@ theorem local_targets (ok : LocalUnits.load inputs env deps required = .ok out) 
 
 theorem Targets.dollar_free (h : Targets table) (mem : n ∈ table) : '$' ∉ n.toList := by
   obtain ⟨_,_,_,rfl⟩ := h _ mem
-  exact member_dollar_free _ _ _
+  exact physical_dollar_free _
 
 theorem Targets.reserved {n : String} (h : Targets table) (mark : '$' ∈ n.toList) : table[n]? = none :=
   HashMap.getElem?_eq_none fun hit => h.dollar_free hit mark

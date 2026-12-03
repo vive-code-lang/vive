@@ -14,7 +14,7 @@ inductive Rule (all : List (Member p u)) (f : Member p u) (pc : Nat) : Instr →
   | access (ok : Locals.Rule (f.scope (alignments all)) op (C.label y) (C.label n) b)
       (next : flow f.anchors pc (.step op y n)) : Rule all f pc (.step op y n) (.local_ b)
   | atom (next : flow f.anchors pc i) (ok : Machine.Rule f.proc pc (f.scope (alignments all)) i b) : Rule all f pc i (.atom b)
-  | call {site : C.Scalar.Invocation} (g : Member p u) (known : g ∈ all) (pass : Edge f g (alignments all) site args y n) (safe : pass.permits pc) :
+  | call {site : C.Objects.Group.Invocation} (g : Member p u) (known : g ∈ all) (pass : Edge f g (alignments all) site args y n) (safe : pass.permits pc) :
       Rule all f pc (.step (.call g.key.1 [] args []) y n) (.call site)
 
 private def certify (all : List (Member p u)) (f : Member p u) (analysis : Machine.Analysis f.proc)

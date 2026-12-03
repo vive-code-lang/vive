@@ -17,8 +17,12 @@ fn replace(data:mutbytes, offset:word, count:word, x:i16) -> result:i16
   view.write rows 0 next ?
   return old.history[1]
 
+private fn item_at<T>(data:view<T>, index:word) -> result:T
+  view.read result data index ?
+
 fn increment(data:mutview<i32>, index:word) -> result:i32
-  value := data[index] + 1
+  previous = item_at(data, index)?
+  value := previous + 1
   data[index] = value
   return value
 
@@ -49,9 +53,12 @@ proc copy_history in data:mutbytes val index:word result?:i16 ok = result err =
   return ok
 end
 
+private fn row_stamp(rows:view<Entry>, index:word) -> stamp:word
+  return rows[index].stamp
+
 private fn touch(rows:mutview<Entry>, edit index:word) -> stamp:word
   rows[index].row.on = rows[1].row.on
-  guard rows[index].stamp == 0
+  guard row_stamp(rows, index)? == 0
   index = index + 1
   stamp = 42
 
@@ -116,3 +123,25 @@ fn order_rows(edit data:mutbytes, count:word) -> result:word
   view.open rows data 0 count ?
   view_sort_unstable(edit rows)?
   return rows.len
+
+private fn copy_pair(edit dst:mutbytes, src:bytes)
+  dst.u16le[0] = src.u16le[0]
+
+fn mirror(edit data:mutbytes, i:word) -> count:word
+  let rows:mutview<Sample>, before:bytes, both:mutbytes
+  view.open rows data 0 2 ?
+  view.project before rows i history ?
+  size = before.len
+  drop before
+  view.project both rows i history ?
+  invoke copy_pair both[0,2] both[2,2] ?
+  return size
+
+record FrameRow repr C tag:u8 samples:array<i16,3> derive copy forget
+
+fn snapshot(edit data:mutbytes, i:word) -> sample:i16
+  let rows:mutview<FrameRow>
+  view.open rows data 0 1 ?
+  before = rows[i]
+  rows[i].samples[1] = 9
+  return before.samples[1]

@@ -168,6 +168,14 @@ run_cmd
   let product := { e.product with unit := { e.product.unit with definitions := [e.header.text.replace test alias] } }
   if (Native.ViewC.inspect e.original "vive_bytes" false product).isOk then throwError "accepted missing alias check"
 
+  let bytes ← ViveProofs.Supplied.Snapshot.load "../../surface/std/bytes.vive" "../../core/std/byte_order.vive"
+  for mode in [false,true] do
+    for fast in [false,true] do
+      discard <| IO.ofExcept (Services.Edits.certify bytes "fill" (request mode) .fill (some fast))
+      discard <| IO.ofExcept (Services.Edits.certify bytes "reverse" (request mode) .reverse (some fast))
+    discard <| IO.ofExcept (Services.Comparison.certify bytes "compare" (request mode) .compare (some false))
+    discard <| IO.ofExcept (Services.Comparison.certify bytes "equal" (request mode) .equal (some false))
+
   -- Versioned fills can use memset after proving the full extent.
   -- An unsuccessful fast-path guard resumes the original stores.
   let fills ← Vive.Compiler.load "../../core/tests/integration/ordered_loops/transfers.vive"

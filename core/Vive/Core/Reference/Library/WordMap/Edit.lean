@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordMap.Vacant
+import Vive.Core.Reference.Library.Sparse.Occupancy
 
 /-! Replace one physical bucket and account for its occupancy. These
     lemmas keep the abstract count and concrete sparse owner synchronized. -/
@@ -22,27 +23,7 @@ theorem put_buckets (t : Table) (i x) :
     (t.put i x).buckets = t.buckets.set! i (x.map Pair.record) := by
   simp [put,buckets,Array.set!_eq_setIfInBounds]
 
-private def count (v : Option Pair) := if v.isSome then 1 else 0
-private theorem count_cons (v : Option Pair) (l : List (Option Pair)) :
-    ((v::l).filterMap id).length = (l.filterMap id).length + count v := by
-  cases v <;> simp [count]
-
-private theorem count_set (l : List (Option Pair)) (x : Option Pair) (h : i < l.length) :
-    ((l.set i x).filterMap id).length + count l[i] = (l.filterMap id).length + count x := by
-  induction l generalizing i with
-  | nil => contradiction
-  | cons a xs ih =>
-    cases i with
-    | zero =>
-      change ((x::xs).filterMap id).length + count a = _
-      rw [count_cons,count_cons]
-      omega
-    | succ i =>
-      have le : i < xs.length := by simpa using h
-      have eq := ih le
-      change ((a::xs.set i x).filterMap id).length + count xs[i] = _
-      rw [count_cons,count_cons]
-      omega
+open Sparse.Occupancy (count count_set)
 
 private theorem put_len (h : i < t.width) :
     (t.put i x).len + count (t.at? i) = t.len + count x := by

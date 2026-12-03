@@ -16,11 +16,12 @@ theorem progress (cur : Current im notes policy base m f init pc s c ls) (st : S
       Together im notes policy base next (step (C.Objects.Machine.parse u) base f.worker ⟨C.label pc,c,m.regions⟩ ls) := by
   obtain ⟨_,_,ins,pos,_,_,_⟩ := Typed.site typed cur.typed.position.reached
   obtain ⟨stmt,found,rule⟩ := im.site cur.member (Typed.Calls.visited cur.typed.position.reached) pos
-  simp only [step,found]
+  simp only [step,found,C.Objects.Group.perform,id_eq]
   cases rule with
   | call child known edge safe =>
     obtain ⟨next,_,go,entered,act⟩ := call typed edge pos safe known cur st
     refine ⟨next,go,?_⟩
+    unfold C.Objects.Group.enter at entered
     simpa only [entered,Option.getD_some] using act
   | @access op y n b h flow =>
     obtain ⟨out,ran,next⟩ := Locals.active (m := m) h typed cur.typed pos im

@@ -21,7 +21,7 @@ private theorem checked {xs : List α} {f : α → Option β} {r : α → β →
     simp only [List.mem_cons,ih each,correct _ _ got z]
     simp
 
-private def eval (s : Source) (fuel : Nat) (name : String) (policy : RunPolicy) (args : Actuals)
+def eval (s : Source) (fuel : Nat) (name : String) (policy : RunPolicy) (args : Actuals)
     (m : Memory) (ds : Denials) :=
   ((s.program.serial policy ds).evaluate fuel name args m).map Prod.snd
 

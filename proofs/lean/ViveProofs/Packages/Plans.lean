@@ -7,6 +7,8 @@ import ViveProofs.Packages.BankWrites.Conflicts
     adapters, installed provider grants and saved-bank requirements. -/
 namespace ViveProofs.Packages.Plans
 open Vive.Core Vive.Compiler.Package
+
+variable {separate : Std.HashSet String}
 open ViveProofs.Packages.Units (Row)
 open ViveProofs.Packages.Layout (Names Links Summaries)
 open ViveProofs.Packages.Products (Included)
@@ -22,8 +24,8 @@ variable {p : Checked} {exports : List Export} {trusted : List String} {summarie
   {closed : Bool} {selection : Option Selection} {out : LinkPlan} {l : Placement} {o : RecipeOptions}
   {ws hs : List Row} {n : String} {r : Recipe}
 
-theorem planned (ran : plan p exports trusted summaries optimize objects archive debugDirs? closed selection = .ok out) :
-    ∃ l ws hs, Certificate p exports trusted ⟨summaries,optimize,debugDirs?⟩ objects archive closed selection out l ws hs := by
+theorem planned (ran : plan p exports trusted summaries optimize objects archive debugDirs? closed selection separate = .ok out) :
+    ∃ l ws hs, Certificate p exports trusted ⟨summaries,optimize,debugDirs?,separate⟩ objects archive closed selection out l ws hs := by
   obtain ⟨layout,prepared,issued⟩ := Result.bind_ok ran
   obtain ⟨ws,hs,units⟩ := Products.linked issued
   exact ⟨layout,ws,hs,Layout.derived prepared,units⟩
@@ -40,9 +42,9 @@ theorem compiled {request : LinkRequest} {units : List Vive.Compiler.Package.Uni
   obtain ⟨placement,workers,hosts,cert⟩ := planned plan
   exact ⟨program,placement,workers,hosts,linked,cert⟩
 
-theorem accepts : (∃ out, plan p exports trusted summaries optimize objects archive debugDirs? closed selection = .ok out) ↔
+theorem accepts : (∃ out, plan p exports trusted summaries optimize objects archive debugDirs? closed selection separate = .ok out) ↔
     ∃ l ws hs, Placement.prepare p exports trusted summaries objects archive closed selection = .ok l ∧
-      Products.Produced l exports ⟨summaries,optimize,debugDirs?⟩ ws hs := by
+      Products.Produced l exports ⟨summaries,optimize,debugDirs?,separate⟩ ws hs := by
   constructor
   · rintro ⟨_,hit⟩
     obtain ⟨l,ready,linked⟩ := Result.bind_ok hit
@@ -54,7 +56,7 @@ theorem accepts : (∃ out, plan p exports trusted summaries optimize objects ar
 
 /-- The source read list is exact even for polymorphic and recursive
     dependencies. The set of roots is supplied by the host or its slice. -/
-theorem reads (ran : plan p exports trusted summaries optimize objects archive debugDirs? closed selection = .ok out) :
+theorem reads (ran : plan p exports trusted summaries optimize objects archive debugDirs? closed selection separate = .ok out) :
     n ∈ out.reads ↔ ∃ i, Instances.Needed p ((rootsFor selection exports).map Instances.concrete) i ∧ i.name = n := by
   obtain ⟨_,_,_,h⟩ := planned ran
   rw [h.units.sources,h.layout.reads]
@@ -183,7 +185,7 @@ theorem stateless (entry : Selected exports selection e) (inline : e.headerInlin
 
 end Certificate
 
-theorem published (ran : plan p exports trusted summaries optimize objects archive debugDirs? closed selection = .ok out) :
+theorem published (ran : plan p exports trusted summaries optimize objects archive debugDirs? closed selection separate = .ok out) :
     Host out n ↔ ∃ e, Selected exports selection e ∧ e.symbol = n :=
   let ⟨_,_,_,h⟩ := planned ran; h.hosts
 
@@ -201,7 +203,7 @@ theorem compiled_host {req : LinkRequest} (ran : req.compile us = .ok out) :
 
 /-- A full request always binds its host root. Its public recipe retains
     the caller's external symbol and the exact declared scalar bounds. -/
-theorem host_origin (ran : plan p exports trusted summaries optimize objects archive debugDirs? closed none = .ok out)
+theorem host_origin (ran : plan p exports trusted summaries optimize objects archive debugDirs? closed none separate = .ok out)
     (entry : e ∈ exports) (host : e.host) :
     ∃ source r, p.findProc? e.name = some source ∧ r ∈ out.units ∧ r.host ∧ r.symbol = e.symbol ∧
       r.entryRanges = e.entryRanges ∧ r.roots = [(workerSymbol p.records source (Instances.concrete e.name),e.symbol)] := by

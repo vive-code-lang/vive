@@ -67,7 +67,7 @@ private theorem read_intro (h : Introduction words mode args) :
     Call.parse words = ⟨selected mode (places args),grants args⟩ := by
   have key : (words.head? == some "with") = mode := by cases h <;> simp_all
   have strip : (if mode then words.drop 1 else words) = args := by cases h <;> rfl
-  simp only [Call.parse,key,strip,grant_test,List.partition_eq_filter_filter]
+  simp only [Call.parse,Call.select,key,strip,grant_test,List.partition_eq_filter_filter]
   rfl
 
 theorem parse_iff : Call.parse words = call ↔ Binding words call := by

@@ -23,8 +23,10 @@ def vocabulary : Grammar.Vocabulary String where
     | "DECIMAL-WORD" => text.toNat?.any (fun n => n < 2^64)
     | "C-SYMBOL" => Vive.Core.Foreign.isCSymbol text
     | "X86-FEATURE" => (Vive.Core.Assembly.Feature.parse .x86_64 text).isSome
-    | "ASM-NAME" => Vive.Identifier.valid text
+    | "ASM-NAME" | "PERMIT-SEGMENT" => Vive.Identifier.valid text
     | "ASM-TEXT" => true
+    | "QUOTED-BYTES" => (Vive.Core.ByteLiterals.decode text).isOk
+    | "BE-QUOTED-BYTES" => text.startsWith "be\"" && (Vive.Core.ByteLiterals.decode (text.drop 2)).isOk
     | "TARGET-MACRO" => text.startsWith "__" && Vive.Identifier.valid text
     | "GENERIC-NAME" => (Vive.Core.nameArg text).isOk || (Vive.Core.declaredProc text).isOk
     | "WORD-LITERAL" => if let .ok (some _) := Vive.Core.wordLiteral? text then true else false

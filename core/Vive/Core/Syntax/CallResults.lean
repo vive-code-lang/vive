@@ -1,14 +1,13 @@
 import Vive.Core.FieldProjection
+import Vive.Source.Call
 
 namespace Vive.Core.Syntax
 
-private def resultArguments : List String → Result (List (String × Option String))
-  | [] => return []
-  | "=>" :: _ | [_, "=>"] => throw "expected a word on each side of '=>'"
-  | src :: "=>" :: dst :: rest => do
-    if dst == "=>" then throw "expected a result word after '=>'"
-    return (src, some dst) :: (← resultArguments rest)
-  | arg :: rest => return (arg, none) :: (← resultArguments rest)
+/-- Name a permit's roots against the source inputs of the call. -/
+def callLimit (p : Proc) (op : String) (args : List String) : Result (List Effects.Permit) := do
+  let before := args.takeWhile fun w => !["->", "else", "?"].contains w
+  let operands ← Vive.Source.Call.sourceOperands before
+  Effects.parseLimit op (operands.getD (p.args.map (·.name)))
 
 /-- Pass an input through a private word, then publish the result on success.
     Source labels are bound before the copies and after all writebacks. -/
@@ -24,7 +23,7 @@ def appendCall (p : Proc) (line : Line) (callee : String) (rest : List String) :
   let mut proc := p
   let mut actuals := #[]
   let mut results : Array (String × String) := #[]
-  for (src, dst?) in ← resultArguments args do
+  for (src, dst?) in ← Vive.Source.Call.resultArguments args do
     if let some dst := dst? then
       if results.any (fun result => result.1 == dst) then throw s!"duplicate scalar call result '{dst}'"
       let word := s!"result of call {callee} {src} => {dst} (instruction {p.body.size})"

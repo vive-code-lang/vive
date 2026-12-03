@@ -46,6 +46,7 @@ def Region.compatible (vs : Vars) (r : Region) :=
 
 def ownerTypes (vs : Vars) : Owners.Operation → Bool
   | .allocate _ dst n .. => vs.type? dst == some .owner && vs.word n
+  | .fromWords d xs .. => vs.type? d == some .owner && xs.all vs.word
   | .store b i x .. => vs.type? b == some .owner && vs.word i && vs.word x
   | .load d b i .. => vs.type? b == some .owner && vs.word i && vs.word (.reg d)
   | .drop b _ => vs.type? b == some .owner

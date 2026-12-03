@@ -12,6 +12,10 @@ inductive ObjectShape where
   | product (alignment : Nat) (fields : List ObjectShape)
   deriving Repr, Inhabited
 
+/-- A C product uses its declared fields in sequence. Opaque handles
+    and tagged payloads have their own representations. -/
+def Record.isCProduct (r : Record) := r.reprC && !r.isHostOwned && r.cases.isEmpty
+
 namespace ObjectShape
 
 open scoped Vive.Analysis.ResultOrder
@@ -22,7 +26,8 @@ def ofType (records : List Record) (t : Ty) : Result ObjectShape := do
   | .array n elem => return .array n (← ofType records elem)
   | .named name args =>
     let some r := records.find? (·.name == name) | throw s!"unknown record '{name}'"
-    unless r.reprC do throw s!"'{name}' needs repr C at an object boundary"
+    unless r.isCProduct do
+      throw (if r.reprC then s!"'{name}': repr C requires a public ordinary product" else s!"'{name}' needs repr C at an object boundary")
     return .product (r.alignment.getD 1) (← (r.fieldsAt args).mapM fun f => ofType records f.ty)
   | .var _ => return .scalar t -- resolved again after substitution
   | _ => throw s!"'{t.spelling}' has no C object representation"
@@ -85,7 +90,21 @@ structure Projection where
   layout : Layout
   deriving Repr, Inhabited
 
-def projection (records : List Record) (outer elem : Ty) (path : List String) : Result Projection := do
+/-- Byte loans expose every bit of the selected object. -/
+def bytePlain : ObjectShape → Bool
+  | .scalar .word | .scalar .octet | .scalar (.fp _) => true
+  | .scalar (.integer d) => d.unrestricted
+  | .scalar _ => false
+  | .array _ elem => elem.bytePlain
+  | shape@(.product _ fields) => fields.attach.all (fun f => f.val.bytePlain) &&
+      (fields.map (·.layout.size)).sum == shape.layout.size
+termination_by shape => sizeOf shape
+decreasing_by
+  · simp; omega
+  · have := List.sizeOf_lt_of_mem f.property
+    simp; omega
+
+def selectWindow (records : List Record) (outer : Ty) (target : Option Ty) (path : List String) : Result Projection := do
   let parent ← ofType records outer
   let mut ty := outer
   let mut shape := parent
@@ -99,13 +118,20 @@ def projection (records : List Record) (outer elem : Ty) (path : List String) : 
     offset := offset + shape.layout.offsets[i]!
     shape := items[i]!
     ty := fields[i]!.ty
-  let count ← if ty == elem then pure 1 else do
+  let elem := target.getD .octet
+  let count ← if target.isNone then do
+    unless shape.bytePlain do throw "byte projection requires unrestricted fields and no padding"
+    pure shape.layout.size
+  else if ty == elem then pure 1 else do
     let .array n t := ty | throw s!"expected a view of '{ty.spelling}'"
     unless t == elem do throw s!"expected a view of '{t.spelling}'"
     pure n
   let layout := (← ofType records elem).layout
   unless offset + count * layout.size ≤ parent.layout.size do throw "projection exceeds its record"
   return ⟨path, parent, offset, count, layout⟩
+
+def projection (records : List Record) (outer elem : Ty) (path : List String) : Result Projection :=
+  selectWindow records outer (some elem) path
 
 end ObjectShape
 end Vive.Core

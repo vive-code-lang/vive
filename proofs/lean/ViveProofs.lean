@@ -43,6 +43,7 @@ import ViveProofs.Optimization.BitDemand.Operands
 import ViveProofs.Optimization.WordFacts
 import ViveProofs.Ownership
 import ViveProofs.Packages
+import ViveProofs.Packages.Refinements.Public
 import ViveProofs.Parser
 import ViveProofs.Parser.Application.Syntax
 import ViveProofs.Parser.Declarations

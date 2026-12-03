@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Targets
 import Vive.Surface.Export.Body
+import Vive.Surface.Export.Estimate
 import Lean.Data.Json.FromToJson
 
 namespace Vive.Surface.Export
@@ -40,8 +41,8 @@ structure Product where
   selection : Option Lean.Json := none
   deriving Inhabited
 
-private def nameOf (d : Declaration) := d.procedure.get!.name
-private def callsOf (d : Declaration) := d.body.foldl (init := #[]) fun a l => a ++ (Source.Targets.names l.words).toArray
+def nameOf (d : Declaration) := d.procedure.get!.name
+def callsOf (d : Declaration) := d.body.foldl (init := #[]) fun a l => a ++ (Source.Targets.names l.words).toArray
 def render (entry : String) (declarations : Array Declaration) (selection : Option Lean.Json := none) (sourceFiles := true) : Product := Id.run do
   let mut text : Array String := #[]
   let mut mapping := #[]
@@ -58,24 +59,27 @@ def render (entry : String) (declarations : Array Declaration) (selection : Opti
       text := text.push "end"
   return ⟨entry,declarations,String.intercalate "\n" (text.push "").toList,mapping,selection⟩
 
-private structure Graph where
+structure Graph where
   decls : Std.HashMap String Declaration
   physical : CallPlan.Reachability
   source : CallPlan.Reachability
   root : Declaration
   deriving Inhabited
 
-private def indexProcedures (procedures : Array Declaration) : Index :=
+def indexProcedures (procedures : Array Declaration) : Index :=
   procedures.foldl (init := {}) fun i d =>
     let n := nameOf d
     ⟨i.declarations.insert n d, i.physical.insert n (callsOf d)⟩
 
 def Input.prepare (i : Input) : Input := {i with index := some (indexProcedures i.procedures)}
 
-private def buildGraph (input : Input) : Except String Graph := do
-  let index := match input.index with
-    | some ready => ready
-    | none => indexProcedures input.procedures
+def Input.frameIndex (input : Input) :=
+  match input.index with
+  | some ready => ready
+  | none => indexProcedures input.procedures
+
+def buildGraph (input : Input) : Except String Graph := do
+  let index := input.frameIndex
   let some root := index.declarations[input.entry]? | throw s!"{input.path}:1:1: S_ENTRY: unknown entry '{input.entry}'"
   let physical := CallPlan.analyze index.physical input.entry
   let source := if input.calls.isEmpty then physical else CallPlan.analyze input.calls input.entry
@@ -99,35 +103,53 @@ private def symbolMap (input : Input) (entry : String) (order : List String) : S
 /-- Estimate the frame and code duplicated by a full expansion. Reusing
     temporary words and skipping callee entry checks can reduce the actual
     cost. A large original procedure is always eligible for shared emission. -/
-private def fitsInline (g : Graph) : Bool := Id.run do
-  let mut costs : Std.HashMap String (Nat × Nat) := {}
-  for n in g.physical.order do
-    let d := g.decls.get! n
-    let formals := d.procedure.get!.frame.formals
-    let entry := if n == g.root.procedure.get!.name then formals.length else (formals.filter (·.byValue)).length
-    let mut slots := entry
-    let mut lines := d.body.size
-    for l in d.body do
-      let (_,op) := Source.statement l.words
-      match op with
-      | "locals" :: xs => slots := slots + (xs.filter (· != "-")).length
-      | "call" :: callee :: _ =>
-        if let some (args,body) := costs[callee]? then
-          slots := slots + args
-          lines := lines + body
-      | _ => pure ()
-    if slots > CallPlan.frameSlots || lines > CallPlan.instructions then return false
-    costs := costs.insert n (slots,lines)
-  return true
+def fitsInline (g : Graph) := (estimates g.decls (nameOf g.root) g.physical.order).isSome
+
+inductive Reason where
+  | requested | recursive | expansionLimit | inlineLimit | withinBudget
+  deriving DecidableEq
+
+def Reason.spelling : Reason → String
+  | .requested => "requested"
+  | .recursive => "recursive"
+  | .expansionLimit => "expansion-limit"
+  | .inlineLimit => "inline-limit"
+  | .withinBudget => "within-budget"
+
+def Reason.selected : Reason → CallPlan.Mode
+  | .withinBudget => .inline
+  | _ => .shared
+
+def Reason.foldLeaves (r : Reason) (mode : CallPlan.Mode) :=
+  mode == .auto && (r matches .expansionLimit | .inlineLimit)
+
+/-- Cost the expanded frame only after both call trees fit their limit. -/
+def choose (g : Graph) (entry : String) (mode : CallPlan.Mode) : Reason :=
+  if mode == .shared then .requested
+  else if g.physical.recursive || g.source.recursive then .recursive
+  else if g.source.counts.getD entry 1 > CallPlan.expansions || g.physical.counts.getD entry 1 > CallPlan.expansions then .expansionLimit
+  else if !fitsInline g then .inlineLimit
+  else .withinBudget
+
+def Reason.report (r : Reason) (mode : CallPlan.Mode) (source : CallPlan.Reachability) (entry : String) :=
+  if mode == .auto || r.selected != mode then some <| Lean.Json.mkObj [
+    ("selected",Lean.toJson r.selected.spelling),("reason",Lean.toJson r.spelling),
+    ("expansions_capped",Lean.toJson (source.counts.getD entry 1))] else none
+
+def emissionOrder (input : Input) (g : Graph) :=
+  input.entry :: (g.physical.order.toList.filter (· != input.entry)).mergeSort
+
+def inlineCandidates (input : Input) (g : Graph) (mode : CallPlan.Mode) (foldLeaves : Bool) (order : List String) :=
+  Std.HashSet.ofList (order.filter fun n => n != input.entry && input.authored.all (·.contains n) &&
+    (mode == .inline || (foldLeaves && g.source.foldLeaf n && g.physical.foldLeaf n)))
 
 /-- Rebuild each retained frame once. A selected helper can still be reached by a
     slice argument or a parallel dispatch; keep that callee until its final use
     disappears from the resulting Core call graph. -/
-private def emitPlan (input : Input) (g : Graph) (entry : String) (named : Bool) (mode : CallPlan.Mode)
+def emitPlan (input : Input) (g : Graph) (entry : String) (named : Bool) (mode : CallPlan.Mode)
     (foldLeaves : Bool) : Except String (Array Declaration) := do
-  let order := input.entry :: (g.physical.order.toList.filter (· != input.entry)).mergeSort
-  let selected := Std.HashSet.ofList (order.filter fun n => n != input.entry && input.authored.all (·.contains n) &&
-    (mode == .inline || (foldLeaves && g.source.foldLeaf n && g.physical.foldLeaf n)))
+  let order := emissionOrder input g
+  let selected := inlineCandidates input g mode foldLeaves order
   -- Number only emitted definitions. Full inlining can leave some frames as explicit
   -- callees, so discover these calls before assigning their final names.
   let mut required := ({} : Std.HashSet String).insert input.entry
@@ -157,26 +179,21 @@ private def emitPlan (input : Input) (g : Graph) (entry : String) (named : Bool)
     ds := ds.push (← rebuild d names {} {} hidden)
   return ds
 
+def outputName (input : Input) (g : Graph) (symbol : Option String) : Except String String :=
+  let entry := symbol.getD "surface_export"
+  if !Identifier.valid entry then .error "--export-name requires one ASCII identifier"
+  else if input.reserved.contains entry && (input.hostSchemas || symbol.isSome) then
+    .error ((if symbol.isSome then "--export-name" else "default export name") ++ " collides with a public Core provider procedure")
+  else if symbol.isSome && input.authored.any (!·.contains entry) && g.decls.contains entry then
+    .error "--export-name collides with a generated worker"
+  else .ok entry
+
 def produce (input : Input) (mode : CallPlan.Mode := .inline) (symbol : Option String := none) : Except String Product := do
   let g ← buildGraph input
-  let entry := symbol.getD "surface_export"
-  unless Identifier.valid entry do throw "--export-name requires one ASCII identifier"
-  if input.reserved.contains entry && (input.hostSchemas || symbol.isSome) then
-    throw ((if symbol.isSome then "--export-name" else "default export name") ++ " collides with a public Core provider procedure")
-  if symbol.isSome && input.authored.any (!·.contains entry) && g.decls.contains entry then
-    throw "--export-name collides with a generated worker"
-  let count := g.source.counts.getD input.entry 1
-  let recursive := g.physical.recursive || g.source.recursive
-  let reason := if mode == .shared then "requested"
-    else if recursive then "recursive"
-    else if count > CallPlan.expansions || g.physical.counts.getD input.entry 1 > CallPlan.expansions then "expansion-limit"
-    else if !fitsInline g then "inline-limit"
-    else "within-budget"
-  let selected := if reason == "within-budget" then CallPlan.Mode.inline else .shared
-  let foldLeaves := mode == .auto && selected == .shared && !recursive
-  let ds ← emitPlan input g entry symbol.isSome selected foldLeaves
-  let decision := if mode == .auto || selected != mode then some <| Lean.Json.mkObj [
-    ("selected",Lean.toJson selected.spelling),("reason",Lean.toJson reason),("expansions_capped",Lean.toJson count)] else none
+  let entry ← outputName input g symbol
+  let reason := choose g input.entry mode
+  let ds ← emitPlan input g entry symbol.isSome reason.selected (reason.foldLeaves mode)
+  let decision := reason.report mode g.source input.entry
   return render entry ds decision input.sourceFiles
 
 /-- Build the scalar executable entry for an already-checked callable frame. -/

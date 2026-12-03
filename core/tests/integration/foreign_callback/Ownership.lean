@@ -8,7 +8,7 @@ import Vive.Core.Reference.Provider.CallbackAssets
 import Vive.Core.Reference.Library.VisitLines
 import Vive.Editor.Project
 import Vive.Compiler.Load
-import Vive.Compiler.Inspect
+import Vive.Compiler.Rendered.Callbacks.Lines
 
 open Vive Core Reference Provider
 
@@ -253,7 +253,13 @@ private def callbacks : IO Unit := do
   let data := "a\nbb\nccc\n\nz\n".toUTF8
   let m : Memory := {regions := #[data]}
   for (file,name) in [("lines","score"),("lines","cancel"),("typed","weighted")] do
-    let prog ← Compiler.load ("tests/integration/foreign_callback/" ++ file ++ ".vive")
+    let path ← IO.FS.realPath ("tests/integration/foreign_callback/" ++ file ++ ".vive")
+    let prog ← Compiler.load path
+    if file == "lines" then
+      let host ← IO.FS.readFile "tests/integration/foreign_callback/client.c"
+      let kind : Compiler.Rendered.Callbacks.Lines.Kind := if name == "score" then .score else .cancel
+      let request : Compiler.Rendered.Request := {symbol := "vive_" ++ name, options := {trusted := [path.toString]}}
+      discard (IO.ofExcept (Compiler.Rendered.Callbacks.Lines.certify kind host request prog name))
     let (p,_) ← IO.ofExcept (prog.prepareRoots name)
     let root ← IO.ofExcept (Machine.findProc p name)
     let some leaf := p.procs.find? (·.decl.callback.isSome) | throw <| IO.userError "missing driver"
@@ -352,7 +358,26 @@ private def windows : IO Unit := do
       throw <| IO.userError "window refusal changed the caller outside its grant"
   IO.println "Provider refusal preserves the parent loan. Preflight refusal does not invoke the provider."
 
+private def liveEdits : IO Unit := do
+  let prog ← Compiler.load "tests/integration/object_providers/provider.vive"
+  let (p,_) ← IO.ofExcept (prog.prepareRoots "advance")
+  let q ← IO.ofExcept (Machine.findProc p "advance")
+  let window := fun n => Value.record [.word n, .record [.word 0, .word 0]]
+  let driver : Driver Unit := fun d args m _ => do
+    let ok := (← readArg args (.reg 2)) != 0
+    let current := (args.set! 0 (some (window 1))).set! 1 (some (.word 6))
+    let staged := args.set! 3 (some (.word 5))
+    return (⟨ok,commit d current staged ok,m⟩,())
+  for accept in [false,true] do
+    let args : Slots := #[some (window 0),some (.word (if accept then 1 else 0)),none]
+    let run ← IO.ofExcept (driver.run p {} 50 (Machine.frame q args) [] {} ())
+    let (.returned ok slots,_,_) := run.val | throw <| IO.userError "unexpected provider fault"
+    unless ok == accept && (slots[0]! matches some (.record [.word 1, _])) &&
+        (readArg slots (.reg 2)).toOption == (if ok then some 11 else none) do
+      throw <| IO.userError "provider lost a live edit or published on refusal"
+
 def main : IO Unit := do
+  liveEdits
   windows
   callbacks
   ownedCallback

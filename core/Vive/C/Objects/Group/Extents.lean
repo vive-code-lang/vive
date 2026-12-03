@@ -9,31 +9,33 @@ variable {resolve : Resolver}
 private theorem updated (ok : Status.keeps m out) : Status.keeps m (update w ks out).visible := by
   cases out <;> cases ks <;> exact ok
 
-theorem invariant {f : Frame} : Status.keeps f.heap (step resolve base w f ks).visible := by
-  unfold step
-  cases lookup w f.label with
+theorem performed {f : Frame} {resolver : String → Option W} :
+    Status.keeps f.heap (perform code resolver base w f ks stmt).visible := by
+  cases stmt with
   | none => exact trivial
   | some s =>
     cases s with
     | atom b =>
       apply updated
-      cases h : b.eval w.worker.vars f.slots f.heap base with
+      cases h : b.eval (code w).worker.vars f.slots f.heap base with
       | none => exact trivial
       | some v => exact Machine.keepsBlock b h
     | local_ b =>
-      change Status.keeps f.heap (((b.eval w.worker.vars f.slots (ks.map Saved.slots) base f.heap).map (Next.go w · ks)).getD Next.undefined).visible
-      cases h : b.eval w.worker.vars f.slots (ks.map Saved.slots) base f.heap with
+      change Status.keeps f.heap (((b.eval (code w).worker.vars f.slots (ks.map Saved.slots) base f.heap).map (Next.go w · ks)).getD Next.undefined).visible
+      cases h : b.eval (code w).worker.vars f.slots (ks.map Saved.slots) base f.heap with
       | none => exact trivial
       | some v => exact congrArg extents (b.heap h)
     | call site =>
-      change Status.keeps f.heap ((enter resolve w f.slots f.heap ks site).getD Next.undefined).visible
-      cases called : enter resolve w f.slots f.heap ks site with
+      change Status.keeps f.heap ((invoke code resolver w f.slots f.heap ks site).getD Next.undefined).visible
+      cases called : invoke code resolver w f.slots f.heap ks site with
       | none => exact trivial
       | some v =>
         obtain ⟨_,_,tail⟩ := Option.bind_eq_some.mp called
         obtain ⟨_,_,args⟩ := Option.bind_eq_some.mp tail
         obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp args
         cases done; rfl
+
+theorem invariant {f : Frame} : Status.keeps f.heap (step resolve base w f ks).visible := performed
 
 private theorem changeExtents (eq : extents m' = extents m) (h : Status.keeps m' out) : Status.keeps m out := by
   cases out <;> first | exact trivial | exact Eq.trans h eq
@@ -49,7 +51,7 @@ theorem shape {v : Next} (ok : Status.keeps m v.visible) (fuel : Nat) :
 
 theorem widths (done : run u sym base fuel s m = .returned flag out last) : extents last = extents m := by
   have init : Status.keeps m (start (Machine.Index.prepare u).resolve sym s m).visible := by
-    unfold start; split <;> first | exact trivial | rfl
+    unfold start begin_; split <;> first | exact trivial | rfl
   have ok : Status.keeps m (run u sym base fuel s m) := shape init fuel
   rwa [done] at ok
 

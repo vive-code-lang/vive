@@ -219,7 +219,12 @@ end
 
 def embedded_markers(work):
     source = work / 'markers.vive'
-    source.write_text("""proc value in val end:word result?:word ok = result err =
+    source.write_text("""// Expose the first real declaration after both kinds of slash note.
+/*
+import missing.vive
+fn hidden
+*/
+proc value in val end:word result?:word ok = result err =
   surface\t{
     /* The next line belongs to this comment.
 end

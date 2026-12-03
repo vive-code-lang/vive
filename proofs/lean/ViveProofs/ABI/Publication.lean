@@ -90,12 +90,12 @@ structure Issued (w : Wrapper) (p : Publication) (m : Native.Module) (d : Proc)
   suffix : ∃ init,
     let test := Publication.Status.of (m.faulty.contains d.name) false
     let banked := m.frames.banked d.name
-    let invoke := workerCall m d.name false d.args.zipIdx (bankFrame d.args.length).2
+    let invoke := workerCall m d.name d.args.zipIdx (bankFrame d.args.length).2
     let dispose := if banked then m.frames.dispose d.name "rows" 0 d.args.length else []
     w.code = init ++ p.finish test invoke protect banked dispose
 
 def Ordinary (d : Proc) :=
-  d.args.head?.any (fun s => s.live && s.ty == .owner) = false ∧ stateSlot? d = none
+  d.args.head?.any (fun s => s.live && s.ty == .owner) = false ∧ stateSlots d = []
 
 theorem issued
     (built : exportWrapper m q symbol protect embedded value workspace checks = .ok w)
@@ -105,11 +105,12 @@ theorem issued
       Issued w (Publication.ofSlots symbol value xs) m q.decl protect := by
   unfold exportWrapper at built
   repeat' obtain ⟨_, _, built⟩ := Result.bind_ok built
-  simp only [ordinary.1, ordinary.2, Bool.false_eq_true, if_false, Option.isNone_none, if_true] at built
+  simp only [ordinary.1, ordinary.2, Bool.false_eq_true, if_false, List.isEmpty_nil, if_true] at built
   cases workspace <;> simp only [Bool.false_eq_true, if_false, if_true, pure_bind] at built
   · obtain ⟨xs, pick, built⟩ := Result.bind_ok built
     obtain ⟨order, held⟩ := eligible pick
     refine ⟨xs, pick, fromSlots order held, ?_⟩
+    obtain ⟨_, _, built⟩ := Result.bind_ok built
     obtain ⟨⟨_, _⟩, _, built⟩ := Result.bind_ok built
     obtain ⟨_, _, built⟩ := Result.bind_ok built
     cases built

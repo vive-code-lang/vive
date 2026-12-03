@@ -8,6 +8,8 @@ import ViveProofs.Renderer.Views.Paint
 import ViveProofs.Renderer.Views.Document
 import ViveProofs.Renderer.Views.Providers
 import ViveProofs.Renderer.Views.Services.UTF8
+import ViveProofs.Renderer.Views.Services.Edits
+import ViveProofs.Renderer.Views.Services.Comparison
 import ViveProofs.Renderer.Views.Services.RoundTrip
 
 /-! # Byte views in emitted C
@@ -63,6 +65,15 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     agree with both implementations in the supplied runtime header.
     Each completed worker returns the exact shared
     heap and public slots. An empty view can carry a null pointer.
+
+    The [standard byte edits](Views/Services/Edits.lean) prove
+    that fill and reverse return the supplied length, including
+    zero, and specify the entire memory at worker return. A fill
+    value above 255 is rejected before any write. The
+    [comparison services](Views/Services/Comparison.lean) give the
+    unsigned lexicographic and equality results for two read-only
+    views of the incoming memory. In each case `Delivered`
+    includes the subsequent public output publication.
 
     `Artifact.source_to_c` and `Artifact.c_to_source` transfer a
     completed invocation in either direction between the original

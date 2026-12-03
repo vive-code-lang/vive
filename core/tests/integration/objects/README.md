@@ -32,9 +32,17 @@ core/.lake/build/bin/vive run core/tests/integration/objects/packets.vive roundt
 | --- | --- |
 | Read a copy | `items[index]` works on arrays, slices and buffers. |
 | Replace a resident | Assign through an exclusive array or buffer when the old value can be forgotten. |
+| Edit one element in a handler | `edit.call stamp pair.rows row index sample ?` borrows the element at `row`. An invalid row refuses before the call. Edits survive ordinary refusal, and only success publishes `sample`. The element must support copying and forgetting. |
 | Borrow one element | `array.get ref array index ?` lends the original resident. |
 | Lend a range | `slice.open slice array start count ?` borrows contiguous elements. |
 | Recover the old value | `array.exchange array index item ?` swaps the resident with `item`. Bounds refusal preserves both sides. |
+
+In a Surface [editor call](storage.vive), write the handler, container
+and index first. `..` fills one run of the remaining places by name.
+For example, `edit.call replace_at holder 0 .. previous ?` edits the
+buffer in cell 0. It passes the caller's `index` and `value` and names
+the handler's `old` result `previous`. A logical `fn` can infer a fresh
+result's type from the resident, even when the handler is generic.
 
 ## Native objects
 

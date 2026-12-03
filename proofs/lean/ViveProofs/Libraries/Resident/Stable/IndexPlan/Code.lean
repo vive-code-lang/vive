@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Resident.Stable.Merge.Worker
-import ViveProofs.Libraries.Resident.Stable.Model.Passes
+import ViveProofs.Libraries.Resident.Stable.IndexPlan.Prefix
 
 namespace ViveProofs.Libraries.Resident.Stable
 
@@ -88,23 +88,7 @@ structure Setup (p : Checked) (q : CheckedProc) (w : Window) (a b : Indices) ext
   length_a : w.n ≤ a.size
   length_b : w.n ≤ b.size
 
-/-- The output is filled up to k. If the rest is later filled with
-    sorted runs, the prefix already joins them into a completed pass. -/
-def Written (w : Window) (width k : Nat) (dst : Indices) :=
-  ∀ end_, Indices.Changed k w.n dst end_ → Runs (Merge.ordering w) end_.map w.n width k →
-    Runs (Merge.ordering w) end_.map w.n width 0
-
-theorem Written.initial : Written w width 0 dst := fun _ _ r => r
-
-theorem Written.completed {w : Window} (h : Written w width w.n dst) : Runs (Merge.ordering w) dst.map w.n width 0 :=
-  h dst .refl .done
-
-theorem Written.extend (h : Written w width k dst) (active : k < w.n) (change : Indices.Changed k (edge k width w.n) dst mid)
-    (merged : Run (Merge.ordering w) mid.map k (edge k width w.n)) : Written w width (edge k width w.n) mid := by
-  intro end_ update tail
-  apply h end_ ((change.extend (Nat.le_refl _) Edge.upper).trans
-    (update.extend (Edge.lower (Nat.le_of_lt active)) (Nat.le_refl _)))
-  exact .more active (update.before merged) tail
+abbrev Written (w : Window) := Indices.Written (Merge.ordering w) w.n
 
 def NextPass (p : Checked) (pol : RunPolicy) (q : CheckedProc) (m : Memory) (w : Window) (a b : Indices) (width : Nat) :=
   ∀ src dst, Matches a b src dst → Runs (Merge.ordering w) src.map w.n width 0 → ∀ s,

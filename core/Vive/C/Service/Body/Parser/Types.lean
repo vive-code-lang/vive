@@ -27,6 +27,7 @@ def typeName (ts : Tokens) : Option (CType × Tokens) := do
   Mapped.Body.Parser.typeName {} ts
 
 def «variable» (param : Bool) (ts : Tokens) : Option (Variable × Tokens) := do
+  let ts := match ts with | .name "const" :: rest => rest | _ => ts
   let (ty,rest) ← typeName ts
   let (ptr,rest) := match rest with
     | .symbol "*" :: .name "restrict" :: tail | .symbol "*" :: .name "VV_RESTRICT" :: tail

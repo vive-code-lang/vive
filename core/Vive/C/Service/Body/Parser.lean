@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Service.Body.Parser.Blocks
+import Vive.C.Service.Body.Parser.Control
+import Vive.C.TranslationUnit
+import Vive.C.Service.Body.Parser.Cleanup
 import Vive.C.Service.Body.Parser.Forwarding
 import Vive.C.Service.Body.Parser.Fork
 
@@ -13,12 +15,12 @@ open Scalar (Tokens Token)
 open Scalar.Parser (Declarations)
 
 private def quoted : List String → Option Tokens
-  | [code] => Scalar.Lexer.tokenize code
-  | code::decimal::args => do
-    let xs ← Scalar.Lexer.tokenize code
-    let n ← decimal.toNat?
-    guard (toString n == decimal)
-    return xs ++ [.symbol ("\"" ++ decimal ++ "\"")] ++ (← quoted args)
+  | [code] => tokenize code
+  | code::raw::args => do
+    let xs ← tokenize code
+    let field := "\"" ++ raw ++ "\""
+    guard (raw.toNat?.any (toString · == raw) || (octets field).isSome)
+    return xs ++ [.symbol field] ++ (← quoted args)
   | _ => none
 
 def lex (text : String) : Option Tokens := do
@@ -40,15 +42,38 @@ private def labels (read : Parse Block) : Nat → Tokens → Option (List (Strin
     labels read fuel rest
   | 0,_ => none
 
+private def prologue (vars : Vars) : Parse (Option (Storage.Term × Call))
+  | .name "if" :: .symbol "(" :: ts => do
+    let (test,.symbol ")" :: .name "return" :: ts) ← Storage.Parser.expression ts | none
+    let (site,.symbol ";" :: tail) ← callHead vars ts | none
+    return (some (test,{site with tail := true}),tail)
+  | ts => some (none,ts)
+
+/-- A range-specialized family dispatches before the initial jump.
+    The internal names cannot be C identifiers. -/
+private def dispatch (w : Proc) : Option (Storage.Term × Call) → Proc
+  | none => w
+  | some (test,site) =>
+    let choose := Block.mk [] (.structured ⟨[.branch test "%tail"],.label w.entry⟩)
+    let exec := Block.mk [] (.invoke site)
+    {w with entry := "%dispatch",blocks := ("%dispatch",choose)::("%tail",exec)::w.blocks}
+
 private def worker (helpers : List Trampoline) (tokens : Tokens) : Option Function := do
-  let (h,_) ← header tokens
+  let (h,.symbol "{" :: tail) ← header tokens | none
+  let (vars,literals,ts) := locals tail.length tail
+  let first := (vars.map Variable.slot).foldl max h.params.length + 1
+  let vars := vars.map (fun v => if v.name.startsWith "place" then {v with slot := first+v.slot} else v)
+  let (pre,ts) := (prologue (h.params++vars) ts).getD (none,ts)
+  let scope := {decls with locals := fun _ => (vars,ts)}
   guard (!h.reserved)
   let tokens := .name "static" :: .name "inline" :: (← linkage tokens)
   let read := fun vs ts => forkBlock helpers vs ts <|> block vs ts
-  let w ← Scalar.Parser.readFunction decls (fun vs ts => (labels (read vs) ts.length ts).map ([],·)) "" (lex := fun _ => some tokens)
+  let plain := Scalar.Parser.readFunction scope (fun vs ts => (labels (read vs) ts.length ts).map ([],·)) "" (lex := fun _ => some tokens)
+  let rich := fun rs => forkBlock helpers (h.params++vars) rs <|> block (h.params++vars) rs true
+  let (w,tempCount) ← plain.map (·,0) <|> readControl h.name h.params vars ts rich
   guard (w.name.startsWith "vv_p_" && decide (w.vars.map Variable.slot).Nodup)
-  guard (w.vars.all (fun v => v.ty == .word || v.ty == .owner))
-  return {symbol := w.name,proc := w,signed := h.signed,banked := h.banked}
+  guard (w.vars.all (fun v => Types.supports v.ty))
+  return {symbol := w.name,proc := dispatch w pre,signed := h.signed,banked := h.banked,literals,tempCount}
 
 private def first (level : Nat) (seen : Tokens) : Tokens → Option (Tokens × Tokens)
   | [] => none
@@ -57,19 +82,42 @@ private def first (level : Nat) (seen : Tokens) : Tokens → Option (Tokens × T
     let height := if tok == .symbol "{" then level+1 else if tok == .symbol "}" then level-1 else level
     first height (tok::seen) rest
 
-def parse (text : String) : Option Function := do
+private def members (catalog : Storage.Catalog) : Nat → Tokens → Option (List Function)
+  | 0,_ => none
+  | n+1,ts => do
+    let (helpers,ts) ← trampolines ts.length ts
+    let (fn,rest) ← first 0 [] ts
+    let w := { (← worker helpers fn) with catalog }
+    if rest.isEmpty then return [w]
+    if let some f := forwarding w rest then return [f]
+    return w :: (← members catalog n rest)
+
+/-- A grouped definition may include the specialized worker followed
+by its dispatcher, or the private row adapter of a single worker. -/
+def family (text : String) (context : Storage.Catalog := {}) : Option (List Function) := do
   let ts ← lex text
-  let (helpers,ts) ← trampolines ts.length ts
-  let (fn,rest) ← first 0 [] ts
-  let w ← worker helpers fn
-  if rest.isEmpty then return w
-  forwarding w rest
+  members context ts.length ts
 
-def unit (definitions : List String) := definitions.filterMap parse
+def parse (text : String) (context : Storage.Catalog := {}) : Option Function := do
+  let [f] ← family text context | none
+  return f
 
-theorem found (h : find? (unit texts) name = some f) :
-    ∃ text ∈ texts, parse text = some f ∧ f.symbol = name := by
-  obtain ⟨t,mem,eq⟩ := List.mem_filterMap.mp (List.mem_of_find?_eq_some h)
-  exact ⟨t,mem,eq,by simpa using List.find?_some h⟩
+def unit (definitions : List String) (context : Storage.Catalog := {}) :=
+  definitions.flatMap (fun d => (family d context).getD [])
+
+def catalog (declarations : List String) : Storage.Catalog :=
+  declarations.foldl (fun seen raw =>
+    if let some ts := lex raw then Cleanup.declarations seen ts else seen) {}
+
+def translation (u : C.TranslationUnit) := unit u.definitions (catalog u.declarations)
+
+theorem found (h : find? (unit texts context) name = some f) :
+    ∃ text ∈ texts, ∃ fs, family text context = some fs ∧ f ∈ fs ∧ f.symbol = name := by
+  obtain ⟨t,mem,fs⟩ := List.mem_flatMap.mp (List.mem_of_find?_eq_some h)
+  cases eq : family t context with
+  | none => simp [eq] at fs
+  | some xs =>
+    simp only [eq,Option.getD_some] at fs
+    exact ⟨t,mem,xs,eq,fs,by simpa using List.find?_some h⟩
 
 end Vive.C.Service.Body.Parser

@@ -13,10 +13,16 @@ theorem mem_exitWrites {d : Proc} {ok : Bool} {s : Slot} {i : Nat} :
   simp [exitWrites, vacantParams, Proc.liveOnExit, List.mem_filter, List.mk_mem_zipIdx_iff_getElem?,
     and_assoc, and_left_comm, and_comm]
 
-/-- Native scalar inputs cross by value. Occupancy on both exits determines
+/-- A direct C provider can edit an explicitly lent live object. Mutable
+    byte views already use a pointer and length. -/
+def editsInput (d : Proc) (s : Slot) : Bool :=
+  (d.nativeLeaf matches some (.external _)) && (s.binding matches some (.edit _)) &&
+    s.live && s.ty != .mutbytes
+
+/-- Ordinary scalar inputs cross by value. Occupancy on both exits determines
     whether the caller can rely on retaining an argument. -/
 def retainedInput (d : Proc) (i : Nat) : Bool :=
   (d.nativeLeaf.isSome && (match d.nativeLeaf with | some (.linked w) => w.retained.contains i | _ => true)) &&
-    (d.args[i]?).any fun s => s.live && s.ty.isScalar && d.liveOnExit true s && d.liveOnExit false s
+    (d.args[i]?).any fun s => !editsInput d s && s.live && s.ty.isScalar && d.liveOnExit true s && d.liveOnExit false s
 
 end Vive.Core.Foreign
