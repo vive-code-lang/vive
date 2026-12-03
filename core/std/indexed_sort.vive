@@ -1,0 +1,69 @@
+# Shared in-place range operations. The comparison forwards any ordering policy.
+# A swap preserves every element on both exits.
+fragment IndexedSift(compare, swap)
+  let order
+  at = start
+  parents = stop >> 1
+  next:
+  guard at < parents else done
+  best = at <<% 1
+  best +%= 1
+  other = best +% 1
+  if other < stop
+    chosen_pos = base +% best
+    other_pos = base +% other
+    compare .. chosen_pos other_pos order ?
+    if order == 0
+      best = other
+    drop(order)
+  parent_pos = base +% at
+  chosen_pos = base +% best
+  compare .. parent_pos chosen_pos order ?
+  guard order == 0 else done
+  drop(order)
+  swap child parent_pos chosen_pos ?
+  at = best
+  goto next
+  done:
+
+fragment IndexedHeap(swap)
+  n = end -% base
+  i = n >> 1
+  zero = 0
+  while i
+    i -%= 1
+    sift .. i n ?
+  stop = n
+  while stop > 1
+    stop -%= 1
+    last = base +% stop
+    swap child base last ?
+    sift .. zero stop ?
+
+fragment IndexedInsertion(compare, swap)
+  i, moved = base, 0
+  next:
+  i += 1
+  guard i < end else done
+  j = i
+  insert:
+  guard base < j else next
+  before = j - 1
+  compare .. j before order ?
+  if order == 0
+    drop(order)
+    if probing != 0
+      progress = i - base
+      available = order_repair_credit(progress)?
+      guard moved < available else stopped
+      drop(available)
+      moved += 1
+    swap child j before ?
+    j = before
+    goto insert
+  drop(order)
+  goto next
+  done:
+  return 1
+  stopped:
+  complete = 0
