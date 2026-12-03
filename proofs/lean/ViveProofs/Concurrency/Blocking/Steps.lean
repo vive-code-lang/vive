@@ -18,7 +18,8 @@ open Effects.Control (Execution)
 open Vive.Compiler.Correspondence.Scheduling (phase turn forms)
 open Routing (clean)
 
-variable {σ : Type} {p : Checked} {cert : Effects.Control.Certificate p name} {driver : Hosted.Driver σ} {rel : Relation σ}
+variable {contracts : Effects.Control.Contracts}
+variable {σ : Type} {p : Checked} {cert : Effects.Control.Certificate p name contracts} {driver : Hosted.Driver σ} {rel : Relation σ}
 
 private theorem collecting (model : Execution cert env s state) (map : Aligned who (.joining a f cut l r) state)
     (holds : p.procedure a.frame.proc.decl.name = .ok a.frame.proc) (left : clean l) (right : clean r)

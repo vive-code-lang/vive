@@ -21,6 +21,7 @@ open Routing (subtree)
 open Vive.Compiler.Correspondence.Scheduling (turn)
 open External (Session)
 
+variable {contracts : Effects.Control.Contracts}
 variable {σ : Type} {e : Session σ} {p : Checked} {d : Hosted.Driver σ}
 
 theorem submitted (sel : Picks i xs t) (at_ : subtree xs t = some (.active a)) (req : Hosted.Request e.program a) :
@@ -56,13 +57,13 @@ theorem OnCall.right (h : OnCall rule d who i (.joining a f cut l r) w host) (se
   intro id a req val after sub loc reply
   simpa only [List.append_assoc,List.singleton_append] using h (id := false::id) req ⟨sel,sub⟩ loc reply
 
-def models (cert : Effects.Control.Certificate p name) (env : Handles) (rel : Relation σ) : Rule p σ :=
+def models (cert : Effects.Control.Certificate p name contracts) (env : Handles) (rel : Relation σ) : Rule p σ :=
   fun actor _ req _ host reply after => Agrees cert env rel actor req host reply after
 
-def contract (cert : Effects.Control.Certificate p name) (env : Handles) (rel : Relation σ) : Rule p σ :=
+def contract (cert : Effects.Control.Certificate p name contracts) (env : Handles) (rel : Relation σ) : Rule p σ :=
   fun actor _ req w host reply after => (External.describe req w).valid p reply ∧ Agrees cert env rel actor req host reply after
 
-theorem contract_holds {cert : Effects.Control.Certificate p name} {rel : Relation σ}
+theorem contract_holds {cert : Effects.Control.Certificate p name contracts} {rel : Relation σ}
     (model : OnCall (models cert env rel) d [] i t w host)
     (actual : External.Honors (External.session p names method cfg policy admit bond) d i t (w,host)) :
     OnCall (contract cert env rel) d [] i t w host := by
