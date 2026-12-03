@@ -40,17 +40,24 @@ private theorem completed_iff (found : p.findProc? root = some q) :
 abbrev Inputs (chain : Chain p t root symbol unit I) (args : Slots) :=
   FrameOccupancy.Composition.Inputs p.records chain.original.decl args
 
+/-- Optimization preserves completed public observations in both directions. -/
+theorem completed_certificate (proof : Vive.Compiler.Optimization.Certificate source target root)
+    (left : source.findProc? root = some proc) (right : target.findProc? root = some worker)
+    (inputs : FrameOccupancy.Composition.Inputs source.records proc.decl args) :
+    Completed source proc policy args m result final ↔ Completed target worker policy args m result final := by
+  have supply : Provider.Supplies source (Provider.closed (σ := Unit))
+      (FrameOccupancy.Composition.Supply source.records) := by
+    intro _ _ _ _ _ _ _ _ _ _ reply
+    exact reply.elim
+  rw [completed_iff left, completed_iff right]
+  exact proof.outcomes (proof.requires_of left inputs supply)
+
 theorem transfer (chain : Chain p t root symbol unit I) (selected : chain.target.graph.findProc? root = some q)
     (inputs : Inputs chain args) :
     Completed p chain.original policy args m result final ↔
-      Completed chain.target.graph q policy args m result final := by
-  have supply : Provider.Supplies p (Provider.closed (σ := Unit)) (FrameOccupancy.Composition.Supply p.records) := by
-    intro _ _ _ _ _ _ _ _ _ _ reply
-    exact reply.elim
-  rw [completed_iff chain.selected, completed_iff selected]
-  exact chain.optimization.outcomes (chain.optimization.requires_of chain.selected inputs supply)
+      Completed chain.target.graph q policy args m result final :=
+  completed_certificate chain.optimization chain.selected selected inputs
 
-/-- Optimization preserves completed public observations in both directions. -/
 theorem completed_optimized_iff (chain : Chain p t root symbol unit) (inputs : Inputs chain args) :
     Completed p chain.original policy args m result final ↔
       Completed chain.target.graph chain.image.proc policy args m result final :=
