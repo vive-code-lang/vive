@@ -20,7 +20,7 @@ def annotated (t : Token) : Solve Ty := do
 def expected? (t : Option Token) : Solve (Option Var) := do
   match t with | none => return none | some name => return some (← fresh (some (← annotated name)))
 
-private def outcome (e : Expr) : Solve Ty := do
+def outcome (e : Expr) : Solve Ty := do
   let v ← expression e
   let ty ← known e.site v "match requires an exact outcome contract"
   unless (← get).env.isOutcome ty do atSite e.site "S_MATCH" "match requires a Result local or helper call"

@@ -8,14 +8,14 @@ import Vive.Surface.Ownership.Signatures
 
 namespace Vive.Surface.Elaboration
 
-private structure Work where
+structure Work where
   path : String
   decl : Decl
   function : FunctionDecl
   heads : StatementHeads
   deriving Inhabited
 
-private structure Inferred where
+structure Inferred where
   work : Work
   exprs : SiteMap (Var × Option CallTarget)
   bindings : SiteMap Var
@@ -25,7 +25,7 @@ private structure Inferred where
   calls : Array String
   task : Bool
 
-private def formals (w : Work) : Solve Signature := do
+def formals (w : Work) : Solve Signature := do
   let env := (← get).env
   let fn := w.function
   let nativeProvider := (fn.body matches .signature | .provider ..) && !(← get).externalNames.contains w.decl.name.text
@@ -89,7 +89,7 @@ private def signatures (work : Array Work) : Solve Unit := do
       let result ← fresh (some f.result)
       modify fun q => {q with signatures := q.signatures.insert n ⟨args,result⟩}
 
-private def infer (w : Work) : Solve Inferred := do
+def infer (w : Work) : Solve Inferred := do
   modify fun q => {q with path := w.path}
   let f := (← get).signatures.get! w.decl.name.text
   let result ← known w.decl.name.toSite f.result "unresolved private result contract; add an annotation"
@@ -125,7 +125,7 @@ private def infer (w : Work) : Solve Inferred := do
   let q ← get
   return ⟨w,q.exprs,q.bindings,q.origins,q.stored,q.synthetic,q.calls.toArray,q.task⟩
 
-private def finish (row : Inferred) : Solve CheckedFunction := do
+def finish (row : Inferred) : Solve CheckedFunction := do
   let w := row.work
   modify fun q => {q with path := w.path}
   let q ← get
@@ -152,13 +152,13 @@ private def finish (row : Inferred) : Solve CheckedFunction := do
 structure BodyChecker where
   private problem : Problem
 
-private def prepare (work : Array Work) (env : TypeEnv) (externalNames : Std.HashSet String)
+def prepare (work : Array Work) (env : TypeEnv) (externalNames : Std.HashSet String)
     (templates : Std.HashMap String NumericTemplate := {}) : Except String BodyChecker := do
   let tags := env.sums.fold (fun s _ rows => rows.foldl (fun s row => s.insert row.1) s)
     (Std.HashSet.ofList ["Ok","Err"])
   return ⟨(← Pass.finish (signatures work) {env,tags,externalNames,templates}).2⟩
 
-private def workList (sources : Array (String × ParsedModule)) := Id.run do
+def workList (sources : Array (String × ParsedModule)) := Id.run do
   let mut work := #[]
   for (path,m) in sources do
     for d in m.declarations do
@@ -206,7 +206,7 @@ def checkScheme (path : String) (source : ParsedModule) (d : Decl) : Except Stri
     failAt path d.name.toSite "S_TYPE" s!"no numeric domain satisfies the requirements of {d.name.text}"
   return q.needs
 
-private def assemble (env : TypeEnv) (functions : Array CheckedFunction) : CheckedModule := Id.run do
+def assemble (env : TypeEnv) (functions : Array CheckedFunction) : CheckedModule := Id.run do
   let mut types := env
   for f in functions do
     let .function fn := f.decl.value | continue
