@@ -115,7 +115,7 @@ def perform (name : Token) (env : TypeEnv) (target : Calls.Target) (args : Array
     fixed t expected
   | .template plan => instanceBody (← allocate) plan args expected
   | .unknown =>
-    if (Vive.Core.IR.LaneOp.parse? name.text).isSome then
+    if (Lanes.parse? name).isSome then
       let v ← attach (← allocate) expected
       for arg in args do discard <| probe arg (some v)
       return v
