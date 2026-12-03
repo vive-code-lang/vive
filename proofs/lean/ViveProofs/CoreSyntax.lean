@@ -163,6 +163,10 @@ clause in the same interval. `Grant.positions` locates the header
 and grant before the first end marker. `Diagnostics.Captured.restored_grants`
 applies to restored snapshots of standalone physical texts. The guarantee refers
 to the program supplied to the caller’s configuration function.
+`Schemas.Groups.covered` and `Linked.AuthoredWorker.references` give every
+named signature group its original frame, selected state and live slots.
+`Schemas.Groups.without_schemas` characterizes layout success on canonical
+inputs with zero schemas by absence of group references.
 `Schemas.inferred_iff` connects physical
 parameter inference to layout resolution for frame-free module sets.
 

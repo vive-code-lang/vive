@@ -100,12 +100,11 @@ theorem hole_stays_bare (closed : Isolated ms component) (bare : Ungrounded ms c
   rw [ungrounded closed bare m,←none_] at val
   exact val
 
-theorem physical (plain : frames ms = .ok []) : Vive.Frontend.Layouts.resolve ms = .ok (infer ms) := by
-  simp [Vive.Frontend.Layouts.resolve,plain,pure,Except.pure,bind,Except.bind]
+theorem physical (plain : frames ms = .ok []) (off : Vive.Frontend.Layouts.usesGroups ms = false) : Vive.Frontend.Layouts.resolve ms = .ok (infer ms) := by
+  simp [Vive.Frontend.Layouts.resolve,plain,off,pure,Except.pure,bind,Except.bind]
 
-theorem resolved_iff (plain : frames ms = .ok []) (hole : Hole ms a key f) (ok : Consistent ms) :
+theorem resolved_iff (plain : frames ms = .ok []) (off : Vive.Frontend.Layouts.usesGroups ms = false) (hole : Hole ms a key f) (ok : Consistent ms) :
     (∃ ns, Vive.Frontend.Layouts.resolve ms = .ok ns ∧ Parameter ns a key {f with type := some ty}) ↔ Deduces ms (key,ty) := by
-  simp [physical plain,inferred_iff hole ok]
+  simp [physical plain off,inferred_iff hole ok]
 
 end ViveProofs.CoreSyntax.Layouts.Rules
-
