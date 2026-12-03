@@ -25,30 +25,6 @@ def excluded (p : Checked) := Std.HashSet.ofList ((p.procs.filter (·.excludesEx
 def marks (p : Checked) (named : Names) :=
   named.filterMap fun (i,s) => if (excluded p).contains i.name then some s else none
 
-def values (p : Checked) := p.procs.filter fun r => !r.decl.valueInputs.isEmpty
-
-def sources (values : List CheckedProc) (named : Names) :=
-  named.filterMap fun (i,n) => (values.find? (·.decl.name == i.name)).map fun q => (n,q.decl)
-
-def unmask (sources : List (String × Proc)) (rows : List CheckedProc) :=
-  rows.map fun q => match sources.lookup q.decl.name with
-    | some s => {q with decl := ValueInputs.publicScope q.decl s}
-    | none => q
-
-private theorem normalize {checked : Checked} :
-    (if vs.isEmpty then pure {checked with procs := rows} else
-      pure {checked with procs := unmask (sources vs named) rows} : Result Checked) =
-        pure {checked with procs := unmask (sources vs named) rows} := by
-  cases vs with
-  | nil =>
-    have none_ : sources [] named = [] := by simp [sources,List.filterMap_eq_nil_iff]
-    simp [none_,unmask]
-  | cons _ _ => rfl
-
-def restore (checked : Checked) (rows vs : List CheckedProc) (named : Names) : Result Checked :=
-  if vs.isEmpty then pure {checked with procs := rows}
-  else pure {checked with procs := unmask (sources vs named) rows}
-
 theorem bind_same {a : Result α} {f g : α → Result β} (next : ∀ x, a = .ok x → f x = g x) :
     (a >>= f) = (a >>= g) := by cases a with | error e => rfl | ok y => exact next y rfl
 
@@ -87,34 +63,6 @@ theorem image (cover : Instances.Covers p roots all) (within : Within all reads)
   dsimp only
   rw [copy,h.records,flags]
 
-theorem visible (hit : n ∈ reads) : (values p).find? (·.decl.name == n) = (values q).find? (·.decl.name == n) := by
-  have choose (p : Checked) : (values p).find? (·.decl.name == n) =
-      (group p n).find? (fun r => !r.decl.valueInputs.isEmpty) := by
-    simp [values,group,List.find?_filter,and_comm]
-  rw [choose,choose,h.reached _ hit]
-
-theorem arguments {named : Names} (within : Within (named.map Prod.fst) reads) :
-    sources (values p) named = sources (values q) named := by
-  apply choose_same
-  rintro ⟨i,n⟩ member
-  have vis := within i (List.mem_map.mpr ⟨(i,n),member,rfl⟩)
-  simp only [h.visible vis]
-
-theorem publicRows {named : Names} (within : Within (named.map Prod.fst) reads) :
-    restore checked rows (values p) named = restore checked rows (values q) named := by
-  unfold restore
-  rw [normalize,normalize,h.arguments within]
-
-theorem prune {img : ConcreteImage} (within : Within (img.named.map Prod.fst) reads) :
-    img.prune p = img.prune q := by
-  funext checked entry others
-  unfold ConcreteImage.prune
-  apply bind_same
-  intro used _
-  apply bind_same
-  intro rows _
-  exact h.publicRows within
-
 /-- A resident hint names a target only if it has a numbered instance.
     Bounds on a provider with no numbered instance cannot affect that hint. -/
 theorem resident {named : Names} (within : Within (named.map Prod.fst) reads) (req : ProcInstance) (next : String → Option α) :
@@ -144,7 +92,7 @@ theorem generated (cover : Instances.Covers p start all) (within : Within all re
   apply bind_same
   intro img made
   have vis : Within (img.named.map Prod.fst) reads := by rw [labels made,originals]; exact within
-  simp only [h.prune vis,h.residents,h.resident vis]
+  simp only [h.residents,h.resident vis]
 
 theorem specialize (scan : p.instancesFrom (roots.map Instances.concrete) = .ok all) (within : Within all reads) :
     p.specializeRoots roots = q.specializeRoots roots := by

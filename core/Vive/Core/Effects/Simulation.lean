@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Effects.Batch
 import Vive.Core.Effects.Activation
 import Vive.Core.Effects.Traces
 import Vive.Core.Reference.InstructionStep
@@ -12,7 +13,7 @@ variable {t : Thread} {p : Checked} {q : CheckedProc} {f : Reference.Machine.Fra
 
 theorem observed_at (site : Frame.Agrees env t.active f) (present : p.procedure f.proc.decl.name = .ok f.proc)
     (local_ : f.proc.decl.nativeLeaf.isSome = false) (fetch : f.proc.code[f.pc]? = some ins) :
-    observe p t contracts = instruction p f.proc t ins := by
+    observe p t contracts = instruction p f.proc t ins contracts := by
   simp [observe,site.name,present,local_,site.pc,fetch,bind,Except.bind,pure,Except.pure]
 
 theorem Thread.resolved (hit : t.target p n = .ok q) : p.procedure n = .ok q := by
@@ -74,13 +75,13 @@ theorem ordinary (tracks : Tracks env t f stack) (present : p.procedure f.proc.d
     split <;> simp
   | @op op yes no effect site raw =>
     have match_ := selected site
-    have usingOp : choice = primitive t op yes no := by
+    have usingOp : choice = transfer t op yes no contracts := by
       cases op <;> try exact (Except.ok.inj match_).symm
       case joinStart => exact (ordinary _ _ site).elim
       case call => cases raw
       case protocol => cases raw
       case choice => cases raw
-    obtain ⟨_,u,step,move,eq,holds⟩ := primitive_step tracks.current.slots (arity _ _ _ site) raw (y := yes) (z := no)
+    obtain ⟨_,step,u,move,eq,holds⟩ := transfer_step (contracts := contracts) tracks.current.slots (arity _ _ _ site) raw (y := yes) (z := no)
     rw [usingOp,step]
     refine ⟨_,move,?_⟩
     rw [eq]

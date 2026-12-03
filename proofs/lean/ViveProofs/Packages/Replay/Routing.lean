@@ -59,26 +59,19 @@ private theorem visit {f g : Emit}
     rw [clone.visit,clone.visit]
     simp only [head,tail]
 
-omit h in
-private theorem scope (d : Proc) :
-    (ValueInputs.bodyScope d).params = d.params ∧ (ValueInputs.bodyScope d).nativeLeaf = d.nativeLeaf ∧
-      (ValueInputs.bodyScope d).callback = d.callback := by
-  unfold ValueInputs.bodyScope
-  split <;> exact ⟨rfl,rfl,rfl⟩
-
 theorem clone (cover : Instances.Covers p roots all) (within : Within all reads) (m : i ∈ all) :
     KeyLower.clone p named names i symbol key = KeyLower.clone q named names i symbol key := by
   obtain ⟨body,find,_⟩ := (cover.resolved i m).1
   have source : p.procedure i.name = .ok body := by rw [Checked.procedure,find]; rfl
-  let bindings := (ValueInputs.bodyScope body.decl).params.zip i.types
+  let bindings := body.decl.params.zip i.types
   have choose (n ts) (call : body.Invokes n ts) :
       p.selectMethod (ProcInstance.ofCall n ts bindings) = q.selectMethod (ProcInstance.ofCall n ts bindings) := by
     apply h.called cover within m
-    exact ⟨body,find,n,ts,call,by rw [show bindings = body.decl.params.zip i.types by simp only [bindings,(scope _).1]]⟩
+    exact ⟨body,find,n,ts,call,rfl⟩
   let d := ValueInputs.bodyScope body.decl
   have emitted (rows : List (Instr × Nat)) (ok : body.reachable = .ok rows) :
-      KeyLower.clone.visit d (reifyInstruction p named key d bindings) rows =
-        KeyLower.clone.visit d (reifyInstruction q named key d bindings) rows := by
+      KeyLower.clone.visit body.decl (reifyInstruction p named key d bindings) rows =
+        KeyLower.clone.visit body.decl (reifyInstruction q named key d bindings) rows := by
     apply visit
     intro ins pc hit locals line rest
     obtain ⟨local_,reached,read⟩ := (CheckedProc.reachable_iff ok).mp hit
@@ -88,19 +81,19 @@ theorem clone (cover : Instances.Covers p roots all) (within : Within all reads)
   unfold KeyLower.clone
   rw [←h.find (within i m),source]
   simp only [bind,Except.bind]
-  by_cases foreign : (ValueInputs.bodyScope body.decl).nativeLeaf.isSome
+  by_cases foreign : body.decl.nativeLeaf.isSome
   · simp only [foreign,↓reduceIte]
-    cases cb : (ValueInputs.bodyScope body.decl).callback with
+    cases cb : body.decl.callback with
     | none => rfl
     | some pair =>
       obtain ⟨n,ts⟩ := pair
-      have native : ¬body.LocalBody := fun plain => by rw [(scope _).2.1,plain.1] at foreign; cases foreign
-      have call : body.Invokes n ts := .inr ⟨native,(scope _).2.2.symm.trans cb⟩
+      have native : ¬body.LocalBody := fun plain => by rw [plain.1] at foreign; cases foreign
+      have call : body.Invokes n ts := .inr ⟨native,cb⟩
       have eq := choose n ts call
       dsimp only [bindings] at eq
       simp only [Option.mapM,eq]
   · simp only [foreign,Bool.false_eq_true,↓reduceIte]
-    cases (ValueInputs.bodyScope body.decl).byteMap with
+    cases body.decl.byteMap with
     | some _ => rfl
     | none =>
       cases ok : body.reachable with

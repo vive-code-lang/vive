@@ -32,8 +32,8 @@ theorem source {l : Lowering} {w : Optimizer.Procedure} {mode : Assumptions}
     (path : Provider.History l.graph policy (mode.grant l.graph) w.proc start pc s)
     (left : readArg s x = .ok a) (right : readArg s y = .ok b) : cmp.eval a b = take := by
   have ok := WordDecisions.verified checked member site fixed
-  simp only [WordDecisions.valid,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq] at ok
-  rcases ok with (((⟨rfl,eq⟩|short)|facts)|gap)|⟨⟨rfl,rfl⟩,sum⟩
+  simp only [WordDecisions.valid,WordDecisions.splitCases,Bool.or_eq_true,Bool.and_eq_true,beq_iff_eq] at ok
+  rcases ok with (((⟨rfl,eq⟩|short)|facts)|gap)|(⟨⟨rfl,rfl⟩,sum⟩|split_)
   · cases Except.ok.inj (left.symm.trans right)
     cases cmp <;> simpa [IR.Cmp.eval] using eq
   · exact w.storedWords.comparison_on_visit path.toRaw short left right
@@ -42,7 +42,7 @@ theorem source {l : Lowering} {w : Optimizer.Procedure} {mode : Assumptions}
     simp [found] at facts
     exact holds.choose facts left right
   · exact Branches.decided gap path.toRaw left right
-  · obtain ⟨pred,t,prior,edge⟩ := previous path (by intro h; simp [WordDecisions.following,ScalarC.Branches.followsAdd,h] at sum)
+  · obtain ⟨pred,t,prior,edge⟩ := previous path (by intro h; simp [ScalarC.Branches.followsAdd,h] at sum)
     rw [IR.Cmp.eval,decide_eq_true_eq]
     apply Branches.monotoneStep sum edge _ left right
     intro u v a b ok_ rx ry
@@ -55,6 +55,8 @@ theorem source {l : Lowering} {w : Optimizer.Procedure} {mode : Assumptions}
     obtain ⟨fs,h,safe⟩ := found
     rw [UInt64.toNat_add]
     exact Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.add_le_add (h.read rx).upper (h.read ry).upper) (of_decide_eq_true safe))
+  · obtain ⟨_,h,chosen⟩ := Intervals.Partition.tested split_ path
+    exact h.choose (beq_iff_eq.mp chosen) left right
 
 theorem emits {e : Emitter} {gate : Option (GuardedAccess e.proc e.elisions.descriptors)} {fp window : Bool}
     (fixed : e.toProcedure.wordDecision? pc cmp x y = some take) :

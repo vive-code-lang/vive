@@ -12,6 +12,7 @@ open Vive Vive.Core Reference Interleaving
 open C.Views (Vars)
 
 inductive Holds (m : Reference.Memory) : Reference.Value → C.Views.Value → Prop where
+  | loan : Holds m (.reference (.word x)) (.loan home x)
   | word : Holds m (.word x) (.word x)
   | view (encoded : Encodes d v) (backed : Backed m v) : Holds m (.byteView v) (.view d)
 
@@ -48,6 +49,7 @@ theorem length {len : Nat} (h : Storage n m s c) (read : readLength s i = .ok le
   obtain ⟨_,c,eq⟩ := h.has (Workers.live_cell live)
   cases eq with
   | word => contradiction
+  | loan => contradiction
   | @view d v enc backed =>
     cases e
     exact ⟨d,by simp [C.Views.readView,c],by rw [←enc.length]; simp⟩
@@ -65,6 +67,16 @@ theorem clear (h : Storage n m s c) (i) : Storage n m (s.set! i none) c := by
     simp [bound] at found
   · apply h.has
     simpa [eq] using found
+
+theorem inherit (h : Storage n m s c) : Storage n m s (C.Views.inherit c) := by
+  refine ⟨h.width,by simpa using h.size,?_⟩
+  intro i v got
+  obtain ⟨u,held,align⟩ := h.has got
+  refine ⟨u.inherit,by simp [C.Views.inherit,held],?_⟩
+  cases align with
+  | loan => exact .loan
+  | word => exact .word
+  | view enc back => exact .view enc back
 
 theorem updated (h : Storage n m s c) (bound : i < n) (eq : Holds m v u) :
     Storage n m (s.set! i (some v)) (c.set! i (some u)) := by
@@ -84,6 +96,7 @@ theorem after (h : Storage n m s c) (edit : Confined range m m') : Storage n m' 
   obtain ⟨u,pos,cell⟩ := h.has at_
   refine ⟨u,pos,?_⟩
   cases cell with
+  | loan => exact .loan
   | word => exact .word
   | view enc bound => exact .view enc (bound.imp_right edit.valid)
 

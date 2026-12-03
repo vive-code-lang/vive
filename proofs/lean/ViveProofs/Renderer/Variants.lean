@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Variants.Typed
+import Vive.Core.Reference.FrameOccupancy.Arena.Visits
 import Vive.Core.Native.BoundsProof
 import Vive.Core.Native.Instructions
 
@@ -64,5 +65,61 @@ theorem target {l : Lowering} {w : WorkerPlan}
     ∃ copies, stmt = branch copies out.ok yes no := by
   rw [outcome ran selected fixed site cert resolved inputs current reference]
   exact emitted (e := variantFrame variant w.toEmitter) fixed rendered
+
+theorem arena {l : Lowering} {w : WorkerPlan}
+    {gate : Option (GuardedAccess w.proc w.elisions.descriptors)} {fp window : Bool}
+    (ran : Lowering.prepare graph root names observe fresh loans layouts args policy opts separate imports abi = .ok l)
+    (selected : w ∈ (l.planWorkers reader_ kernels).workers)
+    (fixed : w.caseDecisions[pc]?.join = some take)
+    (site : w.proc.code[pc]? = some (.step (.caseOf src tag fields borrowed) yes no))
+    (cert : Ownership.Arena.Certificate source l.graph root)
+    (frame : Ownership.Arena.FrameOK cert args_ ⟨w.proc,pc,s⟩)
+    (reference : runOp runPolicy s m (.caseOf src tag fields borrowed) = .ok out)
+    (rendered : Instructions.emitOp (variantFrame variant w.toEmitter) plans pc (.caseOf src tag fields borrowed) yes no body gate fp window = .ok stmt) :
+    ∃ copies, stmt = branch copies out.ok yes no := by
+  obtain ⟨rows,_,here⟩ := frame
+  rw [Optimizer.Variants.path_case here.path (plan ran selected fixed) site reference]
+  exact emitted (e := variantFrame variant w.toEmitter) fixed rendered
+
+open Interleaving.Hosted (focus)
+private theorem focused {c : Ownership.Arena.Certificate src p root}
+    (tree : Ownership.Arena.Forest c policy top args task) (at_ : focus route task = some a) :
+    ∃ input, Ownership.Arena.FrameOK c input a.frame := by
+  induction tree generalizing route with
+  | active here =>
+    cases route with
+    | cons side rest => cases side <;> contradiction
+    | nil =>
+      cases at_
+      obtain ⟨args,seen,_⟩ := here.now
+      exact ⟨args,seen⟩
+  | done input exit past =>
+    cases route with
+    | nil => contradiction
+    | cons side rest => cases side <;> contradiction
+  | joining _ _ _ _ _ _ il ir =>
+    cases route with
+    | nil => contradiction
+    | cons side rest =>
+      cases side
+      · exact il at_
+      · exact ir at_
+
+theorem scheduled {l : Lowering} {w : WorkerPlan}
+    {gate : Option (GuardedAccess w.proc w.elisions.descriptors)} {fp window : Bool}
+    (ran : Lowering.prepare graph root names observe fresh loans layouts args policy opts separate imports abi = .ok l)
+    (selected : w ∈ (l.planWorkers reader_ kernels).workers)
+    (fixed : w.caseDecisions[pc]?.join = some take)
+    (site : w.proc.code[pc]? = some (.step (.caseOf src tag fields borrowed) yes no))
+    (cert : Ownership.Arena.Certificate source l.graph root)
+    (forest : Ownership.Arena.Forest cert runPolicy top input task)
+    (here : focus route task = some activation)
+    (address : activation.frame = ⟨w.proc,pc,s⟩)
+    (reference : runOp runPolicy s m (.caseOf src tag fields borrowed) = .ok out)
+    (rendered : Instructions.emitOp (variantFrame variant w.toEmitter) plans pc (.caseOf src tag fields borrowed) yes no body gate fp window = .ok stmt) :
+    ∃ copies, stmt = branch copies out.ok yes no := by
+  obtain ⟨_,h⟩ := focused forest here
+  rw [address] at h
+  exact arena ran selected fixed site cert h reference rendered
 
 end ViveProofs.Renderer.Variants

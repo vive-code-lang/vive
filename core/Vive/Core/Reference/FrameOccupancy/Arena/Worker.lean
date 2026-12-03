@@ -42,7 +42,8 @@ theorem FrameOK.denied (h : FrameOK c args f) (site : f.proc.code[f.pc]? = some 
   cases known.1 with
   | call => contradiction
   | op computed _ refusal =>
-    exact ⟨rows,body,point.matched.weaken (refusal _ (denied_edge eligible computed)),point.width⟩
+    exact ⟨rows,body,point.extend (policy := {}) (.denied site (Provider.mayDeny eligible))
+      (point.matched.weaken (refusal _ (denied_edge eligible computed))) rfl⟩
 
 theorem FrameOK.scheduled (h : FrameOK c args f) (site : f.proc.code[f.pc]? = some (.step op y n))
     (effect : Provider.Observed f.proc.decl op f.slots ok slots) :
@@ -58,7 +59,7 @@ theorem FrameOK.scheduled (h : FrameOK c args f) (site : f.proc.code[f.pc]? = so
   | call => cases effect
   | op computed yes no =>
     have next := edge (scheduled_edge point.matched effect computed) yes no
-    exact ⟨rows,body,by simpa only [apply_ite] using next,effect.size.trans point.width⟩
+    exact ⟨rows,body,point.extend (policy := {}) (.scheduled site effect) (by simpa only [apply_ite] using next) effect.size⟩
 
 structure Began (c : Certificate src p entry) (q : CheckedProc) (s : Slots) : Prop where
   proc : Interleaving.Hosted.Registered p c.names q

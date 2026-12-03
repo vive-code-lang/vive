@@ -85,9 +85,20 @@ theorem Comparison.run (c : Comparison p q name) (input : Inputs p.records c.bef
   c.runWith (.inr rfl) input
 
 theorem Comparison.callable (c : Comparison p q name) (input : Inputs p.records c.before.decl args)
-    (source_ : gate p = .ok ()) (target_ : gate q = .ok ()) :
+    (source_ : gate p c.before.decl.name = .ok ()) (target_ : gate q c.after.decl.name = .ok ()) :
     Calls p c.before args policy mem out ↔ Calls q c.after args policy mem out := by
   rw [allowed source_,allowed target_]
   exact c.run input
+
+/-- A successful preflight comparison covers both permitted calls and
+the exact diagnostic returned by a denied call at any budget. -/
+theorem Comparison.public (c : Comparison p q name) (gates : GateAgreement p q name)
+    (input : Inputs p.records c.before.decl args) :
+    Public (gate p name) (Calls p c.before args policy mem) obs ↔
+      Public (gate q name) (Calls q c.after args policy mem) obs := by
+  rw [public_call c.source,public_call c.target,gates.1,gates.2]
+  cases obs with
+  | denied => rfl
+  | completed r => simp only [Public,c.run input]
 
 end Vive.Compiler.Optimization.Selected

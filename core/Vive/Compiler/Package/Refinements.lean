@@ -129,4 +129,14 @@ def checkRefinements (q : CheckedProc) (contracts : Std.HashMap String CallContr
       unless valid do
         throw s!"{q.decl.body[pc]!.location}: {c.site}: cannot establish {edge} word {r.slot} in {r.low}..{r.high}; use a checked conversion"
 
+/-- Preserve the checked frame while recording the outcome of a split contract. -/
+def refineMember (surface : Std.HashSet String) (contracts : Std.HashMap String CallContract)
+    (q : CheckedProc) (total : Std.HashSet String) : Result CheckedProc := do
+  if surface.contains q.decl.name then
+    if let some c := contracts[q.decl.name]? then
+      if c.split then
+        checkSplit q c (SSA.WordFacts.contextOf q #[]) total contracts
+        return {q with excludesExplicitFault := true}
+  return q
+
 end Vive.Compiler.Package

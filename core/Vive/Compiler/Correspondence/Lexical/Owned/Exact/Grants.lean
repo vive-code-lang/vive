@@ -52,6 +52,8 @@ private def returnGrants (rs : List Binding) : Protocol → Protocol
   | other => other
 
 def withGrants (roles : List Body.Parameter) (ports : Ports) (i : Nat) : Body.Script → Protocol
+  | .enroll _ next => withGrants roles ports i next
+  | .phase p _ xs round => .enter xs fun layout => withGrants roles p 0 (round layout)
   | .unsupported why => .unsupported why
   | .stop (.enter _ values next) _ => .enter values next
   | .stop (.again values) _ => .again values
