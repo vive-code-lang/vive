@@ -102,14 +102,14 @@ private def floatResult (site : Site) (ty : String) (dest : Option String)
 private def isBoolean (dest : Option String) : Compile Bool := do
   return (← dest.mapM placeType).join == some "bool"
 
-private def assignWord (s : Site) (dest : Option String) (value : String) : Compile String := do
+private def assignSlot (s : Site) (dest : Option String) (value : String) : Compile String := do
   let some out := dest | return value
   if (← integerType? out).isSome then
     emit s ["int.set",out,value]
     return out
   let ty := (← placeType value).getD "word"
   let op ← if ty == "bool" && !(← isBoolean dest) then pure "bool-word"
-    else if ty != "word" && ((← isFloatType ty) || ((← get).shapes.hostType? ty).isSome) then pure "dup"
+    else if ty != "word" then pure "dup"
     else pure "set"
   emit s [op,out,value]
   return out
@@ -118,7 +118,7 @@ private def assignBoolean (s : Site) (dest : Option String) (v : Bool) : Compile
   if ← isBoolean dest then
     emit s ["bool-set",dest.get!,toString v]
     return dest.get!
-  assignWord s dest (if v then "1" else "0")
+  assignSlot s dest (if v then "1" else "0")
 
 /-- All comparison contexts share the same typed predicate, including guards
     with a single refusal edge and comparisons used as values. -/
@@ -148,7 +148,7 @@ private def choose (s : Site) (test : String → String → Compile Unit)
 
 private def selectValue (s : Site) (op dst x y a b : String) : Compile Unit := do
   if op == "str-eq" then
-    choose s (fun yes no => emit s [op,x,y,"->",yes,no]) (assignWord s (some dst) a) (assignWord s (some dst) b)
+    choose s (fun yes no => emit s [op,x,y,"->",yes,no]) (assignSlot s (some dst) a) (assignSlot s (some dst) b)
   else emit s ["select." ++ op,dst,x,y,a,b]
 
 private def emitArithmetic (t : Token) (x y : String) (dest : Option String := none) : Compile String := do
@@ -186,7 +186,7 @@ private def emitArithmetic (t : Token) (x y : String) (dest : Option String := n
     emit s ["add",out,x,y]
     if op == "+" then
       emit s ["le",x,out,"?"]
-      return ← assignWord s dest out
+      return ← assignSlot s dest out
   | "-" | "-%" =>
     if op == "-" then emit s ["le",y,x,"?"]
     emit s ["sub",out,x,y]
@@ -391,13 +391,25 @@ private def fieldType? (e : Expr) : Compile (Option String) := do
   let some (base,fields) := placePath e | return none
   placeType (String.intercalate "." (base.text :: fields))
 
-private def viewField? (e : Expr) : Compile (Option (Expr × List String × String)) := do
+private def indexedField? (e : Expr) : Compile (Option (Expr × List String × String)) := do
   let (item,fields) := fieldPath e
   let .index base .. := item | return none
   let some ty ← fieldType? base | return none
   let shapes := (← get).shapes
-  let some ("view",elem) := shapes.indexed? ty | return none
+  let some (kind,elem) := shapes.indexed? ty | return none
+  unless kind == "view" || kind == "array" do return none
   return some (item,fields,← liftM <| shapes.project elem fields)
+
+private def readIndexed (site : Site) (kind elem root idx out : String) (borrowed := false) : Compile Unit := do
+  if kind == "view" || (kind == "slice" && elem == "bytes") then
+    let read := if kind == "view" then "view.read" else "slice.get"
+    emit site [read,out,root,idx,"?"]
+  else
+    let cell ← freshSlot ("ref<" ++ elem ++ ">")
+    emit site [if kind == "buffer" then "buffer.borrow" else kind ++ ".get",cell,root,idx,"?"]
+    emit site ["dup",out,cell]
+    emit site ["drop",cell]
+    if borrowed then emit site ["drop",root]
 
 /-- An explicit callable has priority in expression position, even if its
     name is also an integer type. Type annotations use their own scope. -/
@@ -411,10 +423,9 @@ partial def bindingType (e : Expr) : Compile String := do
   | .propagate _ v => return ← bindingType v
   | .name n =>
     if n.isDecimal then return "f64"
-    if let some ty ← integerType? n.text then return ty
-    if let some ty ← floatType? n.text then return ty
+    return (← placeType n.text).getD "word"
   | .field .. =>
-    if let some (_,_,ty) ← viewField? e then return ty
+    if let some (_,_,ty) ← indexedField? e then return ty
     if let some ty ← fieldType? e then return ty
   | .index base .. =>
     if let some ty ← fieldType? base then
@@ -514,7 +525,7 @@ private def publishResult (site : Site) (dst src : String) : Compile Unit := do
   if dst == src then return
   let ty ← placeType src
   if ty == some "word" || (ty == some "bool" && (← placeType dst) == some "word") then
-    discard <| assignWord site (some dst) src
+    discard <| assignSlot site (some dst) src
     emit site ["clear",src]
   else emit site ["move",src,dst]
 
@@ -626,17 +637,17 @@ mutual
       if let some path ← hostPath? e then
         let out ← readHost (word ·) path dest
         if dest == some out then return out
-        return ← assignWord e.site dest out
+        return ← assignSlot e.site dest out
     match e with
     | .matchValue t .. => problem t "scalar match values require ordinary Source expressions"
     | .propagate _ arg => value arg dest
     | .literal s n =>
       if n > wordMax then problem (s.token "") "integer does not fit in a word"
-      assignWord s dest (toString n)
+      assignSlot s dest (toString n)
     | .boolean s b => assignBoolean s dest b
     | .name t =>
       if t.isDecimal then return ← decimal t dest
-      assignWord t.toSite dest (← resolve t.text)
+      assignSlot t.toSite dest (← resolve t.text)
     | .unary op arg =>
       if op.text == "move" then
         let (instruction,src,ty) ← transfer op arg
@@ -649,7 +660,7 @@ mutual
         if let .name t := arg then
           if t.isDecimal then return ← decimal t dest true
         if let .literal _ n := arg then
-          if (← dest.mapM integerType?).join.isSome then return ← assignWord op.toSite dest ("-" ++ toString n)
+          if (← dest.mapM integerType?).join.isSome then return ← assignSlot op.toSite dest ("-" ++ toString n)
       let x ← if op.text == "-" && decimalOnly arg then intOperand arg arg dest else word arg
       match op.text with
       | "!" =>
@@ -674,7 +685,7 @@ mutual
       let (x,y) ← pair lhs rhs dest
       arithmetic op x y dest
     | .field base field => do
-      if let some (item,fields,ty) ← viewField? e then
+      if let some (item,fields,ty) ← indexedField? e then
         let row ← word item
         let out ← match dest with | some d => pure d | none => freshSlot ty
         emit field.toSite (["read.place",out,row] ++ fields)
@@ -687,7 +698,7 @@ mutual
         return r
       if let .name name := base then
         if let some opened := (← get).projections[name.text ++ "." ++ field.text]? then
-          return ← assignWord field.toSite dest opened
+          return ← assignSlot field.toSite dest opened
       let r ← match dest with | some name => pure name | none => freshSlot (← bindingType e)
       if place.fields.isEmpty || !["len","capacity"].contains field.text then
         emit field.toSite (["read.place",r,place.root] ++ place.fields ++ [field.text])
@@ -703,15 +714,7 @@ mutual
           let place ← resolvePlace (s.token "[") base
           let root ← if place.fields.isEmpty then pure place.root else borrowValue (s.token "[") base none
           let out ← match dest with | some d => pure d | none => freshSlot elem
-          if kind == "view" || (kind == "slice" && elem == "bytes") then
-            let read := if kind == "view" then "view.read" else "slice.get"
-            emit s [read,out,root,← word idx,"?"]
-            return out
-          let cell ← freshSlot ("ref<" ++ elem ++ ">")
-          emit s [if kind == "buffer" then "buffer.borrow" else kind ++ ".get",cell,root,← word idx,"?"]
-          emit s ["dup",out,cell]
-          emit s ["drop",cell]
-          if root != place.root then emit s ["drop",root]
+          readIndexed s kind elem root (← word idx) out (root != place.root)
           return out
       let r ← resultPlace dest
       match base with
@@ -791,7 +794,7 @@ mutual
           discard <| value arg (some dst)
         else emit t.toSite ["int.cast",dst,← word arg,"?"]
         if dest == some dst then return dst
-        return ← assignWord t.toSite dest dst
+        return ← assignSlot t.toSite dest dst
       if t.text == "Word" || (t.text == "word" && (← get).logical.isSome) then
         let #[a] := args | problem t "Word expects one operand"
         if ← isFixedInteger (← bindingType a) then
@@ -1126,7 +1129,7 @@ def store : Compile Unit := do
     let index ← syntaxP Surface.expression
     expect "]"; discard <| accept "?"
     let mut fields := #[]
-    if kind == "view" then
+    if kind == "view" || kind == "array" then
       while ← accept "." do fields := fields.push (← name).text
     expect "="
     let rhs ← syntaxP Surface.expression
@@ -1138,7 +1141,7 @@ def store : Compile Unit := do
         let value ← freshSlot (← liftM <| (← get).shapes.project elem fields.toList)
         expressionTo value rhs
         -- The right side may edit other fields of the same element.
-        emit t.toSite ["view.read",tmp,root,idx,"?"]
+        readIndexed t.toSite kind elem root idx tmp
         publishResult t.toSite (String.intercalate "." (tmp :: fields.toList)) value
       return (idx,tmp)
     expect ";"
