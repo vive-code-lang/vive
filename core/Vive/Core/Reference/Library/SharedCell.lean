@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.SharedCell.Logged
-import Vive.Core.Reference.Library.SharedCell.Access
+import Vive.Core.Reference.Library.SharedCell.Edit
 
 /-! Match the selected standard shared-cell clients to their role,
     raw ABI and typed provider transfer. -/

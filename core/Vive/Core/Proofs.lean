@@ -63,6 +63,8 @@ import Vive.Core.Disposal.InstanceReach
 import Vive.Core.Reference.ReleaseProof
 import Vive.Core.Reference.ReturnInventory
 import Vive.Core.Reference.WorkerExecution
+import Vive.Core.Reference.Typing.Fault
+import Vive.Core.Reference.Provider.Calls.Check
 import Vive.Core.Reference.FrameOccupancy.Certificate
 import Vive.Core.Reference.FrameOccupancy.Return
 import Vive.Core.Reference.FrameOccupancy.Composition

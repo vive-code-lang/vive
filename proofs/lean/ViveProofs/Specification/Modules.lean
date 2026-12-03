@@ -10,7 +10,7 @@ import ViveProofs.Specification.FileReader
     supplied library. Each entry's certificate covers the graph selected for
     that entry, including its reachable imports and generic instances. -/
 namespace ViveProofs.Specification
-open Vive.Core Vive.Compiler
+open Vive.Core Vive.Compiler Vive.Compiler.Correspondence
 
 def moduleRequest (files : Vive.Source.Files) (configure : Program → Result Program := pure) :
     Inventory.Request Checked (FileReader.FileCertificate files configure) where
@@ -22,14 +22,18 @@ def moduleRequest (files : Vive.Source.Files) (configure : Program → Result Pr
 abbrev ModuleCertificate (files : Vive.Source.Files) (configure : Program → Result Program := pure) :=
   Inventory.Certificate (moduleRequest files configure)
 
+private def fileReader (files : Vive.Source.Files) (configure : Program → Result Program) :
+    Inventory.Prepare (moduleRequest files configure) := fun input admitted =>
+  let reader := FileReader.admitted files configure input admitted
+  ⟨reader.get, funext reader.same⟩
+
 /-- Evaluate the inventory with a shared source graph and catalog. -/
 def certifyModule (files : Vive.Source.Files) (configure : Program → Result Program := pure) :
     Result (ModuleCertificate files configure) :=
-  let reader := FileReader.reader files configure
-  Inventory.validateAs (moduleRequest files configure) reader.get (funext reader.same)
+  Inventory.validatePrepared _ (fileReader files configure)
 
 theorem certifyModule_eq : certifyModule files configure = Inventory.validate (moduleRequest files configure) :=
-  Inventory.validateAs_eq _ _ (funext (FileReader.reader files configure).same)
+  Inventory.validatePrepared_eq _ (fileReader files configure)
 
 theorem module_iff (h : fromFiles files configure = .ok p) :
     (certifyModule files configure).isOk ↔
@@ -75,21 +79,53 @@ def packageRequest (units : List Package.Unit) (sources : List Package.Admitted)
 abbrev PackageModuleCertificate (units : List Package.Unit) (sources : List Package.Admitted) (identity : String) :=
   Inventory.Certificate (packageRequest units sources identity)
 
+private theorem package_select (loaded : Package.link units = .ok input) :
+    Packages.certify units sources n =
+      (Surface.select input (Selection.packages units) (packageCatalog sources input units) n).map
+        (fun t => ⟨input,loaded,t⟩) := by
+  unfold Packages.certify
+  split
+  · rename_i why failed
+    cases failed.symm.trans loaded
+  · rename_i p ok
+    cases Except.ok.inj (ok.symm.trans loaded)
+    cases Surface.select input (Selection.packages units) (packageCatalog sources input units) n <;> rfl
+
+private def packageReader (units : List Package.Unit) (sources : List Package.Admitted) (identity : String) :
+    Inventory.Prepare (packageRequest units sources identity) := fun input loaded =>
+  let select := Surface.select input (Selection.packages units) (packageCatalog sources input units)
+  ⟨fun n => do
+    let selected ← select n
+    return ⟨⟨input,loaded,selected⟩, ← check selected⟩,
+   by
+    funext n
+    change _ = certifyPackage units sources n
+    unfold certifyPackage
+    rw [package_select loaded]
+    unfold select
+    cases Surface.select input (Selection.packages units) (packageCatalog sources input units) n <;> rfl⟩
+
 def certifyPackageModule (units : List Package.Unit) (sources : List Package.Admitted) (identity : String) :
     Result (PackageModuleCertificate units sources identity) :=
-  Inventory.validate (packageRequest units sources identity)
+  Inventory.validatePrepared _ (packageReader units sources identity)
+
+theorem certifyPackageModule_eq : certifyPackageModule units sources identity =
+    Inventory.validate (packageRequest units sources identity) :=
+  Inventory.validatePrepared_eq _ (packageReader units sources identity)
 
 theorem packageModule_iff (h : Package.link units = .ok p) :
     (certifyPackageModule units sources identity).isOk ↔
       ∀ q, Inventory.Eligible p (Coverage.ownedByPackage identity) q →
-        (certifyPackage units sources q.decl.name).isOk :=
-  Inventory.all_bodies (req := packageRequest units sources identity) h
+        (certifyPackage units sources q.decl.name).isOk := by
+  rw [certifyPackageModule_eq]
+  exact Inventory.all_bodies (req := packageRequest units sources identity) h
 
 theorem packageModule_failure (h : Package.link units = .ok p) :
     certifyPackageModule units sources identity = .error why ↔
       Inventory.FirstError (certifyPackage units sources) why
-        (Inventory.names p (Coverage.ownedByPackage identity)) :=
-  Inventory.first_failure (req := packageRequest units sources identity) h
+        (Inventory.names p (Coverage.ownedByPackage identity)) := by
+  rw [certifyPackageModule_eq]
+  exact Inventory.first_failure (req := packageRequest units sources identity) h
 
 theorem PackageModuleCertificate.input_eq (c : PackageModuleCertificate units sources identity) (root)
     (member : root ∈ c.roots) : (c.get root member).translation.input = c.input :=
@@ -122,20 +158,44 @@ def clientRequest (snapshot : Supplied.Snapshot) : Inventory.Request Coverage.Fi
 
 abbrev ClientModuleCertificate (snapshot : Supplied.Snapshot) := Inventory.Certificate (clientRequest snapshot)
 
+private def clientReader (s : Supplied.Snapshot) : Inventory.Prepare (clientRequest s) := fun input loaded =>
+  let select := Supplied.fromInput s input loaded
+  ⟨fun n => do
+    let t ← (← select) n
+    return ⟨t, ← check t.selected⟩,
+   by
+    funext n
+    change _ = certifyClient s n
+    unfold certifyClient Supplied.certify
+    rw [Supplied.prepare_eq loaded]
+    unfold select
+    cases Supplied.fromInput s input loaded <;> rfl⟩
+
 def certifyClientModule (snapshot : Supplied.Snapshot) : Result (ClientModuleCertificate snapshot) :=
-  Inventory.validate (clientRequest snapshot)
+  Inventory.validatePrepared _ (clientReader snapshot)
+
+theorem certifyClientModule_eq : certifyClientModule snapshot = Inventory.validate (clientRequest snapshot) :=
+  Inventory.validatePrepared_eq _ (clientReader snapshot)
 
 theorem clientModule_iff {s : Supplied.Snapshot} (h : s.compile = .ok input) :
     (certifyClientModule s).isOk ↔
       ∀ q, Inventory.Eligible input.program (Coverage.ownedByFile input.root) q →
-        (certifyClient s q.decl.name).isOk :=
-  Inventory.all_bodies (req := clientRequest s) h
+        (certifyClient s q.decl.name).isOk := by
+  rw [certifyClientModule_eq]
+  exact Inventory.all_bodies (req := clientRequest s) h
 
 theorem clientModule_failure {s : Supplied.Snapshot} (h : s.compile = .ok input) :
     certifyClientModule s = .error why ↔
       Inventory.FirstError (certifyClient s) why
-        (Inventory.names input.program (Coverage.ownedByFile input.root)) :=
-  Inventory.first_failure (req := clientRequest s) h
+        (Inventory.names input.program (Coverage.ownedByFile input.root)) := by
+  rw [certifyClientModule_eq]
+  exact Inventory.first_failure (req := clientRequest s) h
+
+/-- Recover the ordered lexical import graph and its value syntax, even
+    when the admitted module contributes no concrete runtime roots. -/
+theorem ClientModuleCertificate.sources (c : ClientModuleCertificate s) (rules : Parser.Declarations.ProgramRules g) :
+    Supplied.ClientSources s g c.input.root :=
+  s.sources c.admitted rules
 
 theorem ClientModuleCertificate.input_eq (c : ClientModuleCertificate s) (root) (member : root ∈ c.roots) :
     (c.get root member).translation.input = c.input :=

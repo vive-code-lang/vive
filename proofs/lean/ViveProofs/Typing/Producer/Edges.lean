@@ -51,36 +51,34 @@ theorem failed (run : Check.Flow.Refusal slots op before declared received) :
   rename_i n ts args ws
   cases ws <;> exact run
 
-private structure Ends (g : Env) (code : Array Instr) (upper : Flow.AtPC) (pc : Nat)
+private structure Ends (g : Env) (valid : Nat → Frame → Prop) (pc : Nat)
     (p : Point) (op : Op) (y n : Nat) (a b : Frame) : Prop where
-  success : Under g code upper y a ∧ Fits g (advance g p op true).frame a
-  refusal : refuses g pc p op → Under g code upper n b ∧ Fits g (advance g p op false).frame b
+  success : valid y a ∧ Fits g (advance g p op true).frame a
+  refusal : refuses g pc p op → valid n b ∧ Fits g (advance g p op false).frame b
   preflight : windowed op → Fits g p.frame b
 
-private theorem ends (slot : Check.Join.Aligned g slots) (spec : Flow.Solution g code upper)
-    (here : upper pc = some v) (fit : Weaker g p v) (ins : code[pc]? = some (.step op y n))
+private theorem ends (d : Discipline g slots valid) (follow : Follows g valid pc p (.step op y n))
     (aOut : a = (advance g p op true).frame) (bOut : Failed slots op p.frame (advance g p op false).frame b) :
-    Ends g code upper pc p op y n a b := by
+    Ends g valid pc p op y n a b := by
   subst a
-  have yes := Under.next spec here fit ins .success
-  have no (allowed : refuses g pc p op) := Under.next spec here fit ins (.refusal allowed)
+  have yes := follow _ _ .success
+  have no (allowed : refuses g pc p op) := follow _ _ (.refusal allowed)
   unfold Failed at bOut
   split at bOut
   · rename_i win
     obtain ⟨t,hit,rfl⟩ := bOut
-    obtain ⟨input,left,right⟩ := Under.join spec slot (Under.next spec here fit ins (window_next win))
+    obtain ⟨input,left,right⟩ := d.merge (follow _ _ (window_next win))
       (no (window_refuses win)) hit
-    exact ⟨⟨yes,Fits.refl yes.width⟩,fun _ => ⟨input,right⟩,fun _ => left⟩
+    exact ⟨⟨yes,Fits.refl (d.width yes)⟩,fun _ => ⟨input,right⟩,fun _ => left⟩
   subst b
-  exact ⟨⟨yes,Fits.refl yes.width⟩,fun h => ⟨no h,Fits.refl (no h).width⟩,by intro h; contradiction⟩
+  exact ⟨⟨yes,Fits.refl (d.width yes)⟩,fun h => ⟨no h,Fits.refl (d.width (no h))⟩,by intro h; contradiction⟩
 
-theorem Step.branches (c : Config) (raw : Op) (current : Payload)
-    (slot : Check.Join.Aligned g c.slots) (spec : Flow.Solution g code upper)
-    (here : upper pc = some v) (fit : Weaker g p v) (ins : code[pc]? = some (.step op y n))
+theorem Sending.branches (c : Config) (raw : Op) (current : Payload)
+    (d : Discipline g c.slots valid) (follow : Follows g valid pc p (.step op y n))
     (matches_ : c.possible pc raw = refuses g pc p op)
     (aOut : a = (advance g p op true).frame) (bOut : Failed c.slots op p.frame (advance g p op false).frame b) :
-    Step g code upper pc p (.step op y n) (Check.Flow.branches c pc current raw y n a b) := by
-  have proof := ends slot spec here fit ins aOut bOut
+    Sending g valid pc p (.step op y n) (Check.Flow.branches c pc current raw y n a b) := by
+  have proof := ends d follow aOut bOut
   have yes : (y,child c current raw a) ∈ Check.Flow.branches c pc current raw y n a b := by
     unfold Check.Flow.branches
     split <;> simp

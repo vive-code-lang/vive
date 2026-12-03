@@ -386,6 +386,12 @@ failed. Call `vv_slot_state_dispose(&state)` to release any remaining
 storage and reset the handle, including after a fault. Dispose every
 handle before unloading its library.
 
+In C++, the generated header also provides `vive::slot_state`. Pass
+`state.get()` to the same exports. Destruction or `state.reset()`
+disposes the handle. A move transfers ownership and leaves the source
+empty and reusable. Move assignment disposes the previous destination.
+Keep the library loaded until all its owners are reset or destroyed.
+
 ## Pin a public promise
 
 Run `./vive package contract DIR --entry MODULE.MEMBER` to see the guarantees inferred for a public member. Omit `--entry` to inspect all members. Save the fields you intend to enforce in `api.json` and set `contract = "api.json"` under `[package]`. For a generic reader, the promise might be

@@ -37,13 +37,13 @@ private theorem mapped_failure (r : ReadMap) (payload : Payload)
   · rwa [window_before win] at h
   simpa [win] using h
 
-private theorem matched (rule : Agreement c g code upper) (spec : Flow.Solution g code upper)
-    (slots : Check.Join.Aligned g c.slots) (r : ReadMap) (at_ : upper pc = some p)
+private theorem matched (rule : Agreement c g code upper) (d : Discipline g c.slots good)
+    (r : ReadMap) (at_ : upper pc = some p)
     (source : c.code[pc]? = some ins) (target : code[pc]? = some (r.instruction ins))
     (h : Fits g row.live p.frame) (sent : Sent c pc (Check.Flow.promote c ins row) ins children) :
-    Step g code upper pc {p with frame := row.live} (r.instruction ins) children := by
-  let t := {p with frame := row.live}
-  have fit : Weaker g t p := ⟨h,.inr rfl⟩
+    Follows g good pc {p with frame := row.live} (r.instruction ins) →
+    Sending g good pc {p with frame := row.live} (r.instruction ins) children := by
+  intro next
   cases ins with
   | ret ok =>
     cases sent
@@ -53,34 +53,43 @@ private theorem matched (rule : Agreement c g code upper) (spec : Flow.Solution 
     exact ⟨by simp,by intro k v edge; cases edge⟩
   | jump dst =>
     cases sent
-    have next := Under.next spec at_ fit target Next.jump
+    have dst := next _ _ Next.jump
     refine ⟨?_,?_⟩
-    · intro e mem; cases List.mem_singleton.mp mem; exact next
+    · intro e mem; cases List.mem_singleton.mp mem; exact dst
     intro k v edge
     cases edge
     exact ⟨_,List.mem_cons_self,rfl,Fits.refl h.1⟩
   | step op y n =>
     cases sent
     rename_i a b transfer
-    obtain ⟨d,ran,merge⟩ := Check.Flow.transferred transfer
+    obtain ⟨_,ran,merge⟩ := Check.Flow.transferred transfer
     have branch := rule.branch (r := r) at_ source target
     obtain ⟨success,refusal⟩ := rule.effect (r := r) at_ source target h ran
     have failed := mapped_failure r row merge
     rw [refusal] at failed
-    exact Step.branches c op _ slots spec at_ fit target branch success failed
+    exact Sending.branches c op _ d next branch success failed
 
-theorem Agreement.simulates (rule : Agreement c g code upper) (spec : Flow.Solution g code upper)
-    (slots : Check.Join.Aligned g c.slots) (graph : Allocation.Allocates c.code code) :
-    Simulates c g code upper := by
-  refine ⟨rule.start,?_⟩
-  intro pc p ins row children at_ fetched fit send
+theorem Agreement.sending (rule : Agreement c g code upper) (d : Discipline g c.slots good)
+    (graph : Allocation.Allocates c.code code) (at_ : upper pc = some p) (fetched : code[pc]? = some ins)
+    (fit : Fits g row.live p.frame) (send : Issues c pc row children)
+    (next : Follows g good pc {p with frame := row.live} ins) :
+    Sending g good pc {p with frame := row.live} ins children := by
   obtain ⟨r,op⟩ := graph pc
   rw [fetched] at op
   cases source : c.code[pc]? <;> rw [source] at op <;> try contradiction
   cases Option.some.inj op
   have raw := source
   simp only [Issues,getElem!_def,source] at send
-  exact matched rule spec slots r at_ raw fetched fit send
+  exact matched rule d r at_ raw fetched fit send next
+
+theorem Agreement.simulates (rule : Agreement c g code upper) (spec : Flow.Solution g code upper)
+    (slots : Check.Join.Aligned g c.slots) (graph : Allocation.Allocates c.code code) :
+    Simulates c g code upper := by
+  refine ⟨rule.start,?_⟩
+  intro pc p ins row children at_ fetched fit send
+  apply rule.sending (Under.discipline spec slots) graph at_ fetched fit send
+  have weak : Weaker g {p with frame := row.live} p := ⟨fit,.inr rfl⟩
+  exact fun _ _ edge => Under.next spec at_ weak fetched edge
 
 /-- A principal candidate needs only a local agreement proof for the
     producer's actual masks to be faithful on the allocated graph. -/

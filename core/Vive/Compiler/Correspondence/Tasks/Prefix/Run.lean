@@ -28,7 +28,7 @@ private theorem refused (site : q.code[pc]? = some (.ret false)) :
   simp [Scheduler.active,Scheduler.advanceFrame,Machine.advance,atPC,Interleaving.hit site,site,
     bind,Except.bind,pure,Except.pure]
 
-private theorem tested (known : Knows v row slots) (at_ : q.code[pc]? = some (.step (.cmp .le a b) y n))
+theorem tested (known : Knows v row slots) (at_ : q.code[pc]? = some (.step (.cmp .le a b) y n))
     (l : operand row a = some x) (r : operand row b = some z) :
     Scheduler.active p cfg policy (atPC q pc slots banks) w =
       .ok (.active (atPC q (if Test.holds v ⟨x,z⟩ then y else n) slots banks),w) := by

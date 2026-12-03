@@ -2,7 +2,7 @@
 import ViveProofs.Inference.Persistence.Result
 import ViveProofs.Inference.Persistence.Names
 import ViveProofs.Scheduling.Workers.Payload
-import ViveProofs.Effects.Authority
+import ViveProofs.Effects.Link.Graph
 
 namespace ViveProofs.Scheduling.Workers
 open Vive.Surface Vive.Surface.Concurrency
@@ -65,5 +65,38 @@ theorem authored_parent (ok : Frontend.admit graph provider opts = .ok front)
   obtain ⟨f,mem,path,decl⟩ := (Effects.frontend_effects ok).order.authored source
   refine ⟨f,mem,path,decl,frontend_parent ok mem (decl.symm ▸ original) ?_⟩
   exact ⟨w.function,decl ▸ source.function,site⟩
+
+open Inference.Persistence (Plain original_of_name original_of_canonical)
+open Effects.Generation (InBody)
+open Effects.Link (Procedure Published)
+
+private theorem original_name {g : ModuleGraph} (owner : Plain u.parsed.name.text) (name : Plain d.name.text) :
+    Original (Effects.Symbols.outputName g u d) := by
+  unfold Effects.Symbols.outputName
+  split
+  · exact original_of_canonical _ owner name false
+  · exact original_of_name name
+
+/-- The task-parent guarantee from a declaration in the input graph.
+    Ordinary lexical names discharge return-slot stability through
+    both unqualified and canonicalized module linking. -/
+theorem source_parent (ok : Frontend.admit graph provider opts = .ok front) (ordinary : front.operations = none)
+    (source : Procedure graph u d src) (owner : Plain u.parsed.name.text) (name : Plain d.name.text)
+    (site : InBody src.body) :
+    ∃ row fn, Published graph provider opts u d src front.checked row fn ∧ Parent front.checked.types row.result := by
+  obtain ⟨row,fn,h⟩ := Effects.Link.publish ok ordinary source
+  have proper : Original row.decl.name.text := by rw [h.name]; exact original_name owner name
+  exact ⟨row,fn,h,frontend_parent ok h.member proper (h.local_scope site)⟩
+
+/-- Parsed names and the graph index discharge the uniqueness and
+    original-name conditions at an authored parent. -/
+theorem graph_parent (names : Effects.Link.GraphNames graph) (ok : Frontend.admit graph provider opts = .ok front)
+    (ordinary : front.operations = none) (unit : u ∈ graph.modules)
+    (mem : d ∈ u.parsed.declarations) (value : d.value = .function src) (closed : src.typeParameters.isEmpty)
+    (site : InBody src.body) :
+    ∃ row fn, Published graph provider opts u d src front.checked row fn ∧ Parent front.checked.types row.result := by
+  have local_ := names.units _ unit
+  exact source_parent ok ordinary (names.procedure unit mem value closed) local_.path
+    (local_.heading _ mem _ value).1.1 site
 
 end ViveProofs.Scheduling.Workers

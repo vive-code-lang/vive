@@ -57,7 +57,7 @@ theorem term_support (h : Value (clear lang (Contract lang σ)) Γ e ty) :
       obtain ⟨b, hit⟩ := zip_includes (ys := inputs) (by simpa using arity) (Array.mem_toList.mpr mem)
       exact (children (a,b) hit).2 ks bound
     cases sig with
-    | lanes head op _ => exact .lanes single head op (by simpa using arity) each
+    | lanes head op _ => exact .lanes single head ⟨_, op, by simpa using arity⟩ each
     | procedure head => exact .procedure single head (by simpa [Discovery.actualTypes] using arity) each
     | template head _ => exact .template single head (by simpa using arity) each
     | record head => exact .record single head (by simpa using arity) each

@@ -89,3 +89,16 @@ theorem parens (h : Parens p s xs t) (live : Live s) (transfer : Transfer p r) :
     exact ⟨.items op ne (.first first tail) cl,done.take (by simp [cl])⟩
 
 end ViveProofs.Parser.Frames
+
+namespace ViveProofs.Parser.Declarations
+
+theorem Terminated.at (h : Terminated s.tokens) (word : (token s).text ≠ "<eof>") : Frames.Live s := by
+  apply Frames.live_of_end h
+  by_cases here : s.pos < s.tokens.size
+  · exact here
+  have past := Array.getElem?_eq_none (show s.tokens.size ≤ s.pos by omega)
+  have last := h.back
+  cases e : s.tokens.back? <;> simp [e] at last
+  simp [token,past,Array.back!_eq_back?,e,last] at word
+
+end ViveProofs.Parser.Declarations

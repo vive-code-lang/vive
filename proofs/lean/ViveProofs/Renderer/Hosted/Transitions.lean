@@ -64,7 +64,7 @@ private theorem foreign (sup : Supplies registry service) (valid : b.Valid ds n)
     (active : Active img policy b.caller init b.pc s store) (stack : Stack img policy b.caller init parents saved_) :
     Matched (Src p policy registry service ⟨b.caller.proc,b.pc,s⟩ parents m st)
       (CStep u service b.caller.worker ⟨Vive.C.label b.pc,store⟩ saved_ st) (Related img policy m) := by
-  have offer := ask (stack := saved_) valid active.objects active.source.supplied tgt
+  have offer := ask (stack := saved_) valid (active.objects.at_call hit) active.source.supplied tgt
   have writes {r final} (given : Asked b service s st r final) : Writes b.profile r :=
     sup _ _ _ _ _ _ b.callee.registered given
   constructor
@@ -84,13 +84,18 @@ theorem transitions (typed : Typing.WellTyped p root n) (sup : Supplies registry
     (active : Active img policy f init pc s store) (stack : Stack img policy f init parents saved_) :
     Matched (Src p policy registry service ⟨f.proc,pc,s⟩ parents m st)
       (CStep u service f.worker ⟨Vive.C.label pc,store⟩ saved_ st) (Related img policy m) := by
-  obtain ⟨i,body,src,tgt,rule⟩ := img.blocks f active.member pc active.atPC
-  cases rule with
-  | inl basic =>
-    obtain ⟨next,run,rel⟩ := Groups.ordinary (m := m) src tgt basic typed active stack
+  cases choice : f.projected? (root,symbol) with
+  | some leaf =>
+    obtain ⟨_,run,rel⟩ := Groups.projected (m := m) choice typed active stack
     exact ordinary run rel
-  | inr h =>
-    cases h with
-    | checked b valid => exact foreign sup valid src tgt active stack
+  | none =>
+    obtain ⟨i,body,src,tgt,rule⟩ := img.blocks f active.member choice pc active.atPC
+    cases rule with
+    | inl basic =>
+      obtain ⟨_,run,rel⟩ := Groups.ordinary (m := m) choice src tgt basic typed active stack
+      exact ordinary run rel
+    | inr h =>
+      cases h with
+      | checked b valid => exact foreign sup valid src tgt active stack
 
 end ViveProofs.Renderer.Hosted

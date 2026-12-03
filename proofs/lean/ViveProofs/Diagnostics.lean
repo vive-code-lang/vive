@@ -5,7 +5,7 @@ import ViveProofs.Diagnostics.Bindings
 import ViveProofs.Diagnostics.Expansion
 import ViveProofs.Diagnostics.Substitution
 import ViveProofs.Diagnostics.Clone.Image
-import ViveProofs.Diagnostics.Sites.Checked
+import ViveProofs.Diagnostics.SourceRows.Allocated
 import ViveProofs.Diagnostics.Debug.Source
 import ViveProofs.Diagnostics.Debug.Unit
 
@@ -69,6 +69,13 @@ containing its original instruction between the required transfers.
 release chains from each outgoing edge. `Sites.finished` identifies
 the resolver PC of any final return or fault, with the original row
 and its distinct `return ok`, `return err` or `fault` tokens.
+
+`SourceRows.allocated` traces any allocated row to the header or a
+body position of the selected signature before dispatch expansion,
+matching calls, operand elaboration and refusal suffixes.
+`SourceRows.fault` proves an allocated fault has its identical row
+there, including metadata. `SourceRows.signature` identifies this
+position for the issuing activation of `hostSite`.
 
 `Clone.named` recovers every named generic instance and its original
 checked procedure at the same index in the image sent for rechecking.

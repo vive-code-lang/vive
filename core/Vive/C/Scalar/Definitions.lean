@@ -4,14 +4,14 @@ import Vive.C.Scalar.Worker
 /-! Lookup of a named scalar function in emitted definition texts. -/
 namespace Vive.C.Scalar.Worker
 
-structure DefinitionWith (read : String → Option (Worker B)) (texts : List String) (symbol : String) where
+structure DefinitionWith (read : String → Option (Worker B V)) (texts : List String) (symbol : String) where
   text : String
-  worker : Worker B
+  worker : Worker B V
   member : text ∈ texts
   parsed : read text = some worker
   named : worker.name = symbol
 
-def locateWith (read : String → Option (Worker B)) (symbol : String) :
+def locateWith (read : String → Option (Worker B V)) (symbol : String) :
     (texts : List String) → Option (DefinitionWith read texts symbol)
   | [] => none
   | text :: texts => do

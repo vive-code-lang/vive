@@ -28,7 +28,7 @@ inductive Contract (lang : Language) (σ : Assignment) (name : Token) : List Ty 
       Contract lang σ name ((lang.calls.env.fields t).toList.map Prod.snd) t
   | conversion (head : Calls.Named lang.calls name (.conversion t)) (fromTy : Ty) :
       Contract lang σ name [fromTy] t
-  | lanes (head : Calls.Named lang.calls name .unknown) (named : Vive.Core.IR.LaneOp.parse? name.text = some op) (t : Ty) :
+  | lanes (head : Calls.Named lang.calls name .unknown) (named : Lanes.parse? name = some op) (t : Ty) :
       Contract lang σ name (List.replicate (arity op) t) t
 
 def HeaderSlots (n : Nat) (f : Signature) := f.result < n ∧ ∀ p ∈ f.params, p.2.1 < n
@@ -163,6 +163,8 @@ inductive Value (hs : Contracts) (scope : Names) : Expr → Ty → Prop where
       (ordered : ∀ pair ∈ args.toList.zip inputs, Value hs scope pair.1 pair.2) :
       Value hs scope (.call name args) result
 
+def PackedArity (t : Token) (args : Array Expr) := ∃ op, Lanes.parse? t = some op ∧ args.size = arity op
+
 /-- Calls and lexical uses whose selection can be justified before
     discovering any omitted slot. -/
 inductive Static (lang : Language) (keys : List String) : Expr → Prop where
@@ -185,9 +187,8 @@ inductive Static (lang : Language) (keys : List String) : Expr → Prop where
       Static lang keys (.call t args)
   | conversion (single : Unambiguous lang t) (head : Calls.Named lang.calls t (.conversion r))
       (arg : Static lang keys a) : Static lang keys (.call t #[a])
-  | lanes (single : Unambiguous lang name) (head : Calls.Named lang.calls name .unknown)
-      (parsed : Vive.Core.IR.LaneOp.parse? name.text = some op) (count : args.size = arity op)
-      (children : ∀ a ∈ args, Static lang keys a) : Static lang keys (.call name args)
+  | lanes (single : Unambiguous lang t) (head : Calls.Named lang.calls t .unknown) (valid : PackedArity t args)
+      (children : ∀ a ∈ args, Static lang keys a) : Static lang keys (.call t args)
 
 def wanted (lang : Language) (q : Data) (e : Expr) (σ : Assignment) := Value (Contract lang σ) (named q σ) e
 

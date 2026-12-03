@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import ViveProofs.Exports.Conversion.BFloat16
 import ViveProofs.Renderer.Floating.Conversion.Signed
 import ViveProofs.Renderer.Floating.Conversion.Unsigned
 import ViveProofs.Expressions.Reader
@@ -68,3 +69,16 @@ run_cmd do
   for (name, up) in [("f64_ceil_u64", true), ("f64_trunc_u64", false)] do
     discard <| IO.ofExcept (ViveProofs.Renderer.Floating.Conversion.certifyUnsigned files name up)
   IO.println "Certified exact integer ceiling, truncation and refusal from every binary64 encoding through C."
+
+open Vive.Compiler.Correspondence.Conversion.BFloat16 in
+run_cmd do
+  let mut count := 0
+  for (file, raw, canonical, small) in [
+      ("bfloat16_bits","bf16_bits_to_f32_bits","bf16_bits_to_canonical_f32_bits","f32_bits_to_bf16_bits"),
+      ("bfloat16","widen_bits","widen_canonical","narrow")] do
+    let files ← Vive.Source.load ("../../core/std/" ++ file ++ ".vive")
+    for (name, schema) in [(raw, widen false), (canonical, widen true), (small, narrow)] do
+      let request := {symbol := "vive_" ++ name : ViveProofs.Exports.Request}
+      discard <| IO.ofExcept (ViveProofs.Exports.Conversion.certifyFile files name request schema)
+      count := count + 1
+  IO.println s!"Certified all-input bfloat16 conversion laws on {count} emitted public C functions."

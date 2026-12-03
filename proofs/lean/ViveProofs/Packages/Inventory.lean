@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.KeyLower.Reuse
 import ViveProofs.Packages.Retention
 import ViveProofs.Packages.Naming
 import ViveProofs.Surface.RootSelection
@@ -27,79 +28,23 @@ def workerName (named : List (ProcInstance × String)) (name : String) :=
 def translated (named : List (ProcInstance × String)) (roots : List String) :=
   roots.map fun n => concrete (workerName named n)
 
-private def Found (p : Checked) (bodies : List CheckedProc) :=
-  ∀ q ∈ bodies, p.procedure q.decl.name = .ok q
-
-private abbrev Reuse := MProd (Option (Option Checked)) (List CheckedProc)
-private def read (p : Checked) (i : ProcInstance) (s : Reuse) : Result (ForInStep Reuse) := do
-  if !i.types.isEmpty then return .done ⟨some none,s.snd⟩
-  let q ← p.procedure i.name
-  if reusableBody p q then return .yield ⟨none,q::s.snd⟩
-  else return .done ⟨some none,s.snd⟩
-
-private theorem identified (all : List ProcInstance)
-    (known : Found p rev) (h : forIn all ⟨none,rev⟩ (read p) = .ok s) :
-    s.fst = some none ∨ s.fst = none ∧
-      s.snd.reverse.map localInstance = rev.reverse.map localInstance ++ all ∧ Found p s.snd := by
-  induction all generalizing rev with
-  | nil => cases h; simp [known]
-  | cons i is ih =>
-    rw [List.forIn_cons] at h
-    obtain ⟨_,action,done⟩ := Result.bind_ok h
-    unfold read at action
-    split at action
-    · cases action; cases done; exact .inl rfl
-    · rename_i concrete_
-      simp only [pure_bind] at action
-      obtain ⟨q,found,reuse⟩ := Result.bind_ok action
-      split at reuse
-      · cases reuse
-        have types : i.types = [] := by simpa using concrete_
-        have name := procedure_name found
-        have same : localInstance q = i := by
-          cases i; simp_all [localInstance,concrete]
-        have add : Found p (q::rev) := List.forall_mem_cons.mpr ⟨name ▸ found,known⟩
-        simpa [same,List.append_assoc] using ih add done
-      · cases reuse; cases done; exact .inl rfl
-
-private abbrev Status := MProd (Option (Option Checked)) PUnit
-private def inspect (q : CheckedProc) (_ : Status) : Result (ForInStep Status) := do
-  if ← q.allReachable then return .yield ⟨none,()⟩
-  else return .done ⟨some none,()⟩
-
-private theorem status (qs : List CheckedProc) (ran : forIn qs ⟨none,()⟩ inspect = .ok s) :
-    s.fst = some none ∨ s.fst = none := by
-  induction qs with
-  | nil => cases ran; exact .inr rfl
-  | cons q qs ih =>
-    rw [List.forIn_cons] at ran
-    obtain ⟨_,test,done⟩ := Result.bind_ok ran
-    obtain ⟨b,_,step⟩ := Result.bind_ok test
-    cases b <;> cases step
-    · cases done; exact .inl rfl
-    · exact ih done
-
 private theorem reused (h : sourceGraph? p all = .ok (some graph)) :
     graph.procs.map localInstance = all ∧ graph = {p with procs := graph.procs} ∧
       Retained p all graph.procs := by
-  obtain ⟨r,scan,rest⟩ := Result.bind_ok h
-  change forIn all ⟨none,[]⟩ (read p) = .ok r at scan
-  rcases identified all (by simp [Found]) scan with stop | ⟨next,eq,known⟩
-  · simp only [stop] at rest
-    cases rest
-  simp only [next, pure_bind] at rest
-  obtain ⟨u,check,done⟩ := Result.bind_ok rest
-  change forIn r.snd.reverse ⟨none,()⟩ inspect = .ok u at check
-  rcases status _ check with stop | next
-  · simp only [stop] at done
-    cases done
-  · simp only [next, pure_bind] at done
-    cases done
-    refine ⟨eq,rfl,?_,?_⟩
-    · change r.snd.reverse.map localInstance = all at eq
-      rw [←eq,List.map_map]
-      rfl
-    · exact fun b m => ⟨b, known _ (List.mem_reverse.mp m), SameCalls.refl _⟩
+  obtain ⟨same,mapped,empty,_⟩ := sourceGraphWith_results h
+  have kept := Retained.read mapped
+  refine ⟨?_,same,kept⟩
+  calc
+    graph.procs.map localInstance = (graph.procs.map (·.decl.name)).map concrete := by rw [List.map_map]; rfl
+    _ = (all.map ProcInstance.name).map concrete := by rw [kept.names]
+    _ = all.map id := by
+      rw [List.map_map]
+      apply List.map_congr_left
+      intro i hi
+      cases i
+      simp only [Function.comp_apply,concrete,id_eq,ProcInstance.mk.injEq,true_and]
+      exact (empty _ hi).symm
+    _ = all := List.map_id _
 
 private theorem assigned (all : List ProcInstance) (entry : String) (symbol : Nat → String) :
     let named := all.mapIdx fun n i => (i,if i == concrete entry then entry else symbol n)
@@ -170,7 +115,7 @@ private theorem pruned (image : ConcreteImage)
   · cases done; exact (scope _ visible).workers search
   · cases done; exact visible.workers search
 
-private theorem lowered (h : KeyLower.lowerInstances p entry all false others = .ok (graph,named))
+theorem lowered_inventory (h : KeyLower.lowerInstances p entry all false others = .ok (graph,named))
     (unique : all.Nodup) (available : ∀ n ∈ others, concrete n ∈ all) :
     named.map Prod.fst = all ∧ (named.map Prod.snd).Nodup ∧
       workerName named entry = entry ∧ Workers graph (translated named (entry::others)) := by
@@ -236,7 +181,7 @@ private theorem traversals {p : Checked} (h : p.specializeRoots roots = .ok (gra
     | none =>
       have c := covers hit
       have root := c.roots (concrete entry) (by simp)
-      obtain ⟨names,numbered,first,workers⟩ := lowered done (instances_exact hit).1 fun n m =>
+      obtain ⟨names,numbered,first,workers⟩ := lowered_inventory done (instances_exact hit).1 fun n m =>
         c.roots (concrete n) (List.mem_map.mpr ⟨n,List.mem_cons_of_mem _ m,rfl⟩)
       refine ⟨?_,numbered,congrArg some first,workers⟩
       cases named with

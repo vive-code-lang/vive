@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Tasks.Observe
+import Vive.Compiler.Correspondence.Tasks.History
 import Vive.Compiler.Correspondence.Equality
 import Vive.Compiler.ProofReport
 
@@ -27,16 +27,20 @@ private def windows :=
      "The Reference scheduler permits parallel launch and visits the left continuation first"]
 
 private def results :=
-  ProofReport.proved ["Vive.Compiler.Correspondence.Tasks.Reply.Projection.receives",
-    "Vive.Compiler.Correspondence.Tasks.Reply.Reports.outcome",
-    "Vive.Compiler.Correspondence.Tasks.Observe.Observer.receives",
+  ProofReport.proved ["Vive.Compiler.Correspondence.Tasks.History.scheduled",
+    "Vive.Compiler.Correspondence.Tasks.History.hosted_run",
+    "Vive.Compiler.Correspondence.Tasks.History.executed",
+    "Vive.Compiler.Correspondence.Tasks.History.Receipt.values",
+    "Vive.Compiler.Correspondence.Tasks.History.Receipt.refused",
+    "Vive.Compiler.Correspondence.Tasks.History.Receipt.declined",
     "Vive.Compiler.Correspondence.Tasks.Observe.Certificate.declines"]
-    ["At each ready join, the helper forwards both groups of returned values or propagates refusal and restores the parent byte descriptor",
-     "A worker refusal takes precedence over a nested launch denial. Result constructors carried in a successful worker return are payloads",
-     "When the helper returns its status and the root, the caller continues with all values, refuses, or publishes the canonical Err(0)",
-     "With valid inputs and launch permission denied, a Reference schedule from the selected entry returns Err(0) with its original descriptor and memory"]
-    ["The sourceTaskWindows input shape, lexical domain and window checks, and declared parent result layout",
-     "For local join projections, an unstarted gate or both ordinary worker returns with empty grants at the parked dispatcher"]
+    ["Every ordinary completion of the Reference scheduler has a lexical account of its actual launches, denials and replies, including hosted runs with per-visit admission",
+     "Each issued worker starts with its authored scalars and byte range. Its ordered subtrace records the actual task states and worlds at its address",
+     "When all jobs return values, the parent receives their payloads and continues with the original byte descriptor. Returned error constructors are values",
+     "A worker refusal takes precedence over a nested denial. Otherwise a denied launch identifies a successful prefix of workers and the parent publishes the canonical Err(0)",
+     "When all launches are disabled after valid bounds checks, one concrete schedule returns Err(0) with the original descriptor and memory"]
+    ["Resolved Surface declaration, lexical origins and result ABI layouts as in sourceTaskWindows",
+     "Declared frame width, one editable byte view of length below 2^64 and a word per other input"]
 
 def claims (c : Expression.Source) (graph : Checked) (q : CheckedProc) : List (String × JsonOutput.Value) :=
   if mutableScope c then

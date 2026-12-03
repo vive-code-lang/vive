@@ -25,6 +25,15 @@ instance (d : Contract) (e : Entry s root) : Decidable (d.matches e) := by
   unfold Contract.matches
   infer_instance
 
+/-- Check the declared signature inside the imported module. A scoped
+    observer can have a different result type from its producer. -/
+def Contract.declared (d : Contract) (e : Entry s root) (name : String) :=
+  (e.source.types.signatures[name]?).map (fun f => (f.modes.toList,f.params.toList.map Prod.snd,f.result)) =
+    some (d.parameters.map Prod.fst,d.parameters.map Prod.snd,d.result)
+
+instance (d : Contract) (e : Entry s root) (name : String) : Decidable (d.declared e name) := by
+  unfold Contract.declared; infer_instance
+
 def Entry.interval (e : Entry s root) (ty : Ty) : Option (Int × Int) :=
   (e.source.types.domain ty).map fun t => (t.lower,t.upper)
 

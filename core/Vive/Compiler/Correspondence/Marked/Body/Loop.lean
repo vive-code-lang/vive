@@ -63,11 +63,14 @@ theorem iteration (held : Atom.word? env limit = some value) (fits : i < 2^64) :
   rw [evaluated known]
   by_cases yes : i < value.toNat <;> simp [yes] <;> rfl
 
-def counted (c : Expression.Source) (name : Surface.Token) (site : Surface.Site) (limit : Datum)
-    (body : Action Unit) : Action Unit := do
+def endpointBound (c : Expression.Source) (site : Surface.Site) : Action Nat := do
   let some info := c.fn.exprs[site.key]? | missing "missing loop endpoint type"
   let d ← readResult (domain c.types info.type)
   if d.signed then missing "requires a nonnegative count endpoint"
-  iterations d.upper.toNat 0 (← word limit) name body
+  return d.upper.toNat
+
+def counted (c : Expression.Source) (name : Surface.Token) (site : Surface.Site) (limit : Datum)
+    (body : Action Unit) : Action Unit := do
+  iterations (← endpointBound c site) 0 (← word limit) name body
 
 end Vive.Compiler.Correspondence.Marked.Body

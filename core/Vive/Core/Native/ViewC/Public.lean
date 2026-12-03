@@ -49,9 +49,9 @@ def inspect (q : CheckedProc) (symbol : String) (value : Bool) (product : C.Expo
         else throw "incomplete or excessive byte-range tests"
       else throw "different public input or result layout"
 
-def preflight (unit : C.Export) (a : Addresses) : Option Bool := do
+def preflight (unit : C.Export) (a : Addresses) (helpers := C.Views.Helpers.specified) : Option Bool := do
   let w ← C.Views.Public.Parser.parse (← unit.unit.definitions.getLast?)
-  return passed a w.tests
+  return passed a w.tests helpers
 
 theorem Public.regions (v : Public q symbol value product) : footprints q value = some v.wrapper.regions := by
   simp only [footprints,v.layout,Wrapper.regions,v.result]; rfl

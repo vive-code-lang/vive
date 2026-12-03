@@ -39,7 +39,13 @@ def block (c : Expression.Source) (stmts : List Surface.Stmt) : Action Unit := d
       else
         let ports := (← readResult (interface c)).ports
         loopWhile ports pred.site (Surface.Lowering.writes body) check work
-  | .count name endpoint body => counted c name endpoint.site (← eval c endpoint) (block c body.toList)
+  | .count name endpoint body =>
+    let v ← eval c endpoint
+    let bound ← endpointBound c endpoint.site
+    let n ← word v
+    let ports := (← readResult (interface c)).ports
+    let work := block c body.toList
+    countOwners ports name n (Surface.Lowering.writes body) work (iterations bound 0 n name work)
   | .assignField n name e =>
     let value ← eval c e
     assign n.text (← setField c.types name.text (← lookup n.text) value)

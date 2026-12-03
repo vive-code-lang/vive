@@ -69,13 +69,14 @@ private theorem retained (valid : b.Enter n) : img.retains.supply b.proc.decl (a
 theorem response (valid : b.Valid ds n) (site : At b) (writes : Writes b.profile r)
     (active : Active img policy b.caller init b.pc s store) (stack : Stack img policy b.caller init parents saved_) :
     Related img policy m (.next (accept b s r) parents m) ((query b s store saved_).resume r) := by
-  have ready := matches_inputs valid.2.2.1 active.objects active.source.supplied
+  have parent := active.objects.at_call site
+  have ready := matches_inputs valid.2.2.1 parent active.source.supplied
   obtain ⟨finish,out⟩ := publication b.callee.shape ready writes
   have edge := exit valid r.ok
   simp only [query,finish,Vive.C.Scalar.Foreign.commit,edge.1]
   apply Related.next _ stack
   refine ⟨active.member,edge.2.1,ready_after valid active.source site out,
-    preserved valid.2.2.1 active.objects active.source.supplied out,?_⟩
+    Groups.Cells.start (preserved valid.2.2.1 parent active.source.supplied out),?_⟩
   have src : p.procs.find? (·.decl.name == b.name) = some b.proc := by simpa using b.callee.selected
   exact .native active.history site Groups.prepare src b.callee.external (retained valid.2.2.1)
 

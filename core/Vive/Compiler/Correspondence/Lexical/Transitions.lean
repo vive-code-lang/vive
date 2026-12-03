@@ -16,6 +16,11 @@ def assign (fresh : Bool) (name : String) (d : Shape) (e : Scalar) (edges : Edge
         simp only [save,optional,Option.map_some,Edges.resolve,Sum.elim_inl,Destination.eval]
         cases fresh <;> simp [Scope.eval,Scope.assign_map]; rfl⟩
 
+def discard (e : Scalar) (edges : Edges) : Reify (executeEffect e) edges.resolve :=
+  Reify.value e (f := discarded) (fun _ => rfl) fun vars _ w =>
+    .ok ⟨edges.resolve (discarded vars w),fun v _ => by
+      cases w <;> simp [discarded,optional,Edges.resolve,Edges.escape]; rfl⟩
+
 def branching (cond : Scalar) (edges : Edges) (y n : Destination) :
     Reify (choice cond) (edges.choose y n) :=
   Reify.scalar cond (f := decideBranch) (fun _ => rfl) fun vars f w => do

@@ -26,6 +26,12 @@ theorem Word.ended (w : Word stops s x t) (h : Ended (input s)) : Ended (input t
   rw [input_forward, eq, List.drop_left]
   exact ⟨last,seen.resolve_left (fun m => valid.2.1.no_eof last m eof),eof⟩
 
+abbrev Words := Arguments id (Operand [",",")"]) .list
+
+theorem arguments_segment_iff : Reads Frame.parseArguments s xs t ↔ Words s xs t := by
+  rw [Frame.parseArguments,operands_iff]
+  exact Arguments.congr (fun _ _ _ => operand_iff)
+
 /-- The plain operation grammar replaces each scalar argument read by
     the compound-word rule, including inside nested groups. -/
 theorem arguments_iff (ended : Ended (input s)) :
@@ -80,5 +86,7 @@ theorem calls_iff :
     Reads Frame.parseCallOperands s xs t ↔ Arguments Frame.CallOperand.place CallRule .list s xs t := by
   obtain ⟨arg,e,read⟩ := call
   rw [e, operands_iff, Arguments.congr read]
+
+theorem Words.span (h : Words s xs t) : Span s t := (arguments_progress (arguments_segment_iff.mpr h)).1
 
 end ViveProofs.Parser.Operands

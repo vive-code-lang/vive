@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Typing.Producer.Source
-import ViveProofs.Typing.Producer.Linked
-import ViveProofs.Typing.Producer.Reach
+import ViveProofs.Typing.Producer.Roots
 import ViveProofs.Typing.Declarations
 import ViveProofs.Typing.Report
 import ViveProofs.Typing.Vacancies

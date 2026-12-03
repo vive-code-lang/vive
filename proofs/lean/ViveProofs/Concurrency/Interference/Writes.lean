@@ -9,7 +9,7 @@ namespace ViveProofs.Concurrency.Interference
 open Vive.Core Reference
 open Confluence (Thread Job)
 
-private theorem feasible {q : Proc} (simple : Confluence.basic i) : basic q i := by
+theorem feasible {q : Proc} (simple : Confluence.basic i) : basic q i := by
   cases i <;> try rfl
   case step op _ _ => cases op <;> first | contradiction | rfl
 

@@ -110,6 +110,38 @@ private def literalCase : IO Unit := do
   let some parsed := Parser.parseWorker wrong | throw (IO.userError "missing altered literal branch")
   if (ScalarC.Workers.certify q parsed).isOk then throw (IO.userError "validated an altered selection mask")
 
+private def productCase : IO Unit := do
+  let header ← IO.FS.readFile "runtime/vive_core.h"
+  let (_,w,text) ← readImage "std/owned_hash_map.vive" "hm_word_home"
+  let maxWord : Int := 2^64-1
+  let .returned true out := runWorker text w.address w.blocks.length (w.storage [maxWord-1,maxWord])
+    | throw (IO.userError "expected home bucket computation to return")
+  for (wide,shift,altered) in [(true,"full >> 64","full >> 63"),(false,"carry >> 32","carry >> 31")] do
+    let some linked := Header.Product.inspect wide header | throw (IO.userError "failed to inspect word product")
+    let some (hi,lo) := linked.fn.apply maxWord.toNat.toUInt64 maxWord.toNat.toUInt64
+      | throw (IO.userError "undefined product")
+    unless (out 1).bind Cell.contents == some hi.val && hi.val == maxWord-1 && lo.val == 1 do
+      throw (IO.userError "incorrect high or low product field")
+    if (Header.Product.inspect wide (header.replace shift altered)).isSome then
+      throw (IO.userError "validated a misaligned product field")
+
+private def pairedCase : IO Unit := do
+  let name := "from_full_product"
+  let source ← Vive.Compiler.load "tests/integration/integers/wide-boundary.vive"
+  let (g,_) ← IO.ofExcept (source.prepareRoots name)
+  let l ← IO.ofExcept (Lowering.prepare g name "" false)
+  let checked ← IO.ofExcept (Vive.Compiler.Rendered.Groups.verify g l name .paired)
+  let symbol := l.toModule.symbol name
+  let store := checked.chain.image.root.worker.storage
+  let run := fun x => Program.invoke checked.unit.definitions symbol 20 (store [x,2,17])
+  let .returned true out := run (2^63-1) | throw (IO.userError "expected the product to fit")
+  unless (out 2).bind Cell.contents == some (2^64-2) do throw (IO.userError "incorrect low product")
+  let .returned false old := run (2^63) | throw (IO.userError "expected the product to overflow")
+  unless (old 2).bind Cell.contents == some 17 do throw (IO.userError "published a truncated product")
+  let wrong := checked.unit.definitions.map (·.replace "= product.hi;" "= product.lo;")
+  if (Vive.Compiler.Rendered.Groups.compose g l.graph name symbol {checked.unit with definitions := wrong} .paired).isOk then
+    throw (IO.userError "validated an altered product field")
+
 private def groupCase : IO Unit := do
   let path := "std/rational.vive"
   let name := "word_fraction"
@@ -226,6 +258,8 @@ def main : IO Unit := do
   groupCase
   selectionCase
   literalCase
+  productCase
+  pairedCase
   divisionCase
   let path := "../surface/spec/examples/checked-division.vive"
   optimizedCase path "quotient" [(23,4,some 5),(1,0,none)]

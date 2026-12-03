@@ -22,6 +22,7 @@ structure Wrapper where
   outputs : List String
   resultType : Option String
   tests : List Test
+  status : Scalar.StatusTest
   deriving Repr, DecidableEq
 
 def Wrapper.byValue (w : Wrapper) := w.resultType.isSome
@@ -45,15 +46,6 @@ private def locals : List Input → Tokens → Option (List String × List Strin
 
 private def reserved := Guards.helpers ++ ["vv_bytes","vv_mutbytes","vv_addr_range","uint64_t","uint8_t","size_t"]
 
-private def caller (ts : Tokens) : Option (List Scalar.Variable × String × List Scalar.Actual × Tokens) := do
-  let (out,.name "if" :: .symbol "(" :: .symbol "!" :: tail) := Scalar.Parser.localDecls ts | none
-  let (target,actual,.symbol ")" :: rest) ← Scalar.Parser.callHead tail | none
-  return (out,target,actual,rest)
-
-private def matchesArgs (inputs tmp : List String) (actual : List Scalar.Actual) :=
-  actual.map Scalar.Actual.place == (inputs ++ tmp).map Scalar.Place.name &&
-    (actual.drop inputs.length).all Scalar.Actual.pointer
-
 private def distinct (sig : Signature) (target : String) (descriptors tmp cached : List String) :=
   let args := sig.inputs.flatMap Input.names
   let ptr := if sig.result.isSome then [] else sig.outputs.map Scalar.Variable.name
@@ -64,15 +56,16 @@ def parse (text : String) : Option Wrapper := do
   let decline := Scalar.Parser.Tuple.decline sig.result
   let (cached,tests,ts) := Guards.parse (extent sig) decline ts
   let (inputs,descriptors,ts) ← locals sig.inputs ts
-  let (out,target,actual,ts) ← caller ts
+  let (call,ts) ← Scalar.Parser.Tuple.caller ts
+  let out := call.staged
   guard (out.length == sig.outputs.length && out.all (·.ty == .u64))
   let outputs := sig.outputs.map Scalar.Variable.name
   let tmp := out.map Scalar.Variable.name
-  guard (distinct sig target descriptors tmp cached)
-  guard (matchesArgs inputs tmp actual)
+  guard (distinct sig call.target descriptors tmp cached)
+  guard (call.supplied inputs)
   guard (Scalar.Parser.Tuple.publication sig.result sig.outputs out (← decline ts))
-  let modes := (sig.inputs.map Input.kind).zipWith Mode.mk (actual.map Scalar.Actual.pointer)
-  return ⟨sig.name,target,modes,outputs,sig.result.map (·.tag),tests⟩
+  let modes := (sig.inputs.map Input.kind).zipWith Mode.mk (call.actuals.map Scalar.Actual.pointer)
+  return ⟨sig.name,call.target,modes,outputs,sig.result.map (·.tag),tests,call.status⟩
 
 end Parser
 end Public

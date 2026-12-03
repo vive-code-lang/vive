@@ -45,7 +45,7 @@ inductive Applies (s : Schema) (rows : Environment) (name : Token) : List Ty →
   | conversion (head : Calls.Named s.language.calls name (.conversion t)) (arg : Ty) :
       Applies s rows name [arg] t
   | lanes (head : Calls.Named s.language.calls name .unknown) (absent : rows name.text = none)
-      (op : Vive.Core.IR.LaneOp.parse? name.text = some lane) (t : Ty) :
+      (op : Lanes.parse? name = some lane) (t : Ty) :
       Applies s rows name (List.replicate (Discovery.arity lane) t) t
 
 theorem procedure (q : Problem) (name : Token) (sig : Signature) :

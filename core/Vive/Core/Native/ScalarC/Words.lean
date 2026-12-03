@@ -17,6 +17,7 @@ def wordBinary (f : Bin) (x y : Expr) : Option Expr :=
   | .add => some (.binary .add x y)
   | .sub => some (.binary .sub x y)
   | .mul => some (.binary .mul x y)
+  | .mulHi => some (WordProduct.high (WordProduct.full x y))
   | .band => some (.binary .band x y)
   | .bor => some (.binary .bor x y)
   | .xor => some (.binary .xor x y)

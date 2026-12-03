@@ -46,7 +46,7 @@ theorem ordinary {a : Thread} (pc : a.frame.proc.code[a.frame.pc]? = some ins) (
   cases ins <;> try rfl
   case step op _ _ => cases op <;> first | contradiction | rfl
 
-private theorem normal {a : Activation} (pc : a.frame.proc.code[a.frame.pc]? = some ins) (fit : basic a.frame.proc.decl ins) :
+theorem normal {a : Activation} (pc : a.frame.proc.code[a.frame.pc]? = some ins) (fit : basic a.frame.proc.decl ins) :
     Scheduler.active p cfg policy a w = Scheduler.advanceFrame p cfg policy a w ∧ Scheduler.allocation? a.frame.proc.decl ins = none := by
   constructor
   · simp only [Scheduler.active,Interleaving.hit pc]

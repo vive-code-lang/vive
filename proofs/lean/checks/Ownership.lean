@@ -196,10 +196,10 @@ run_cmd
   unless changed do throwError "missing search backedge"
 
   -- The two loops share an owner and carry its latest edited value.
-  let direct ← Coverage.loadFile "../../surface/tests/collections/direct/candidate.surface.vive"
-    (some "../../core/std/owned_vector.vive")
-  let .client catalog := direct.evidence | throwError "missing vector ownership catalog"
-  discard <| IO.ofExcept (ViveProofs.Ownership.certifyBody direct.program catalog "run")
+  for path in ["direct/candidate.surface.vive","counted/candidate.vive"] do
+    let direct ← Coverage.loadFile ("../../surface/tests/collections/" ++ path) (some "../../core/std/owned_vector.vive")
+    let .client catalog := direct.evidence | throwError "missing vector ownership catalog"
+    discard <| IO.ofExcept (ViveProofs.Ownership.certifyBody direct.program catalog "run")
 
   -- The vendored Deque client holds two nested iterator loans while
   -- acquiring scratch through a helper. On Err the worker releases
@@ -211,6 +211,29 @@ run_cmd
     Coverage.loadFile (tmp / "client.vive") (some "../../core/std/deque_into_iter.vive")
   let .client catalog := file.evidence | throwError "missing vendored catalog"
   discard <| IO.ofExcept (ViveProofs.Ownership.certifyWorkers file.program catalog "run")
+  -- The broader graph profile includes the private, unmarked step.
+  discard <| IO.ofExcept (ViveProofs.Ownership.certifyWorkers file.program catalog "run" .owners)
+  let .ok (some (.value step)) := catalog "step" | throwError "missing original helper"
+  let .function fn := step.fn.decl.value | throwError "missing step definition"
+  let decl := {step.fn.decl with value := .function {fn with body := .statements #[]}}
+  let broken := Authored.value {step with fn := {step.fn with decl}}
+  let wrong := {catalog with bodies := catalog.bodies.insert "step" (Thunk.pure (.ok (some broken)))}
+  if (ViveProofs.Ownership.certifyWorkers file.program wrong "run" .owners).isOk then
+    throwError "accepted changed unmarked private helper"
+  discard <| IO.ofExcept (ViveProofs.Ownership.certifyWorkers file.program wrong "run")
+
+  -- A successful iterator step copies a word from the provider's
+  -- element reference and retires the reference before publication.
+  let copy ← IO.ofExcept (ViveProofs.Ownership.certifyBody file.program catalog "step")
+  let mut testedCopy := false
+  for (instr,pc) in copy.proc.code.zipIdx do
+    let .step op next _ := instr | continue
+    if (Marked.releaseAt copy.proc op).isNone then continue
+    let code := copy.proc.code.set! pc (.jump next)
+    if (Marked.Body.certify copy.toSelection.source (copy.proc.withCode code) (some copy.graph)).isOk then
+      throwError "accepted publication with an active element reference"
+    testedCopy := true
+  unless testedCopy do throwError "missing element release"
   let worker ← IO.ofExcept (ViveProofs.Ownership.certifyBody file.program catalog "inspect")
   let source := worker.toSelection.source
   let proc := worker.proc

@@ -3,6 +3,7 @@ import Vive.Compiler.Correspondence.Framed.Boundaries
 import Vive.Compiler.Correspondence.Framed.ClosureFrames
 import Vive.Compiler.Correspondence.Framed.Places
 import Vive.Compiler.Correspondence.Framed.RangeSyntax
+import Vive.Compiler.Correspondence.Framed.ReturnSyntax
 
 /-! Interpret a framed body as named actions and symbolic continuations.
     Lexical references are resolved before physical slot placement. The
@@ -30,6 +31,7 @@ structure Program where
   origin : FrameOrigin := .authored
   scopePath : List Nat := []
   ranges : Array RangeSite := #[]
+  exits : Array ReturnSite := #[]
   locals : Array (String × String) := #[]
   commands : Array (Site × Command) := #[]
   calculations : Array Surface.Frame.Calculation := #[]
@@ -234,16 +236,17 @@ def effect (site : Site) (op : String) (operands : List String) (edge : Continua
 def pack (site : Site) (r : Surface.Frame.OpenRecord) : Read Unit :=
   effect site "pack" (r.root :: r.parts)
 
-private def exit (site : Site) (ok : Bool) : Read Unit := do
+private def exit (site : Site) (ok : Bool) (last : Option String := none) : Read Unit := do
   let ctx ← read
   let clears := if ok then ctx.clearSuccess else ctx.clearFailure
   for n in clears do effect site "clear" [n]
+  if let some tag := last then mark site tag
   append site (.finish ok)
 
-def finish (site : Site) (ok : Bool) : Read Unit := do
+def finish (site : Site) (ok : Bool) (last : Option String := none) : Read Unit := do
   for r in (← get).scope.opened do
     if !ok || !r.consume then pack site r
-  exit site ok
+  exit site ok last
 
 def Rescue.restore (r : Rescue) (site : Site) : Read Unit := do
   for owner in r.records do pack site owner

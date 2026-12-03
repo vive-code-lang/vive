@@ -13,3 +13,18 @@ run_cmd
     IO.println s!"std.deque.{q.name}: logical ring read"
   discard <| IO.ofExcept <| select "init" >>= Libraries.WordDeque.inspectInit
   IO.println "std.deque.init: minimum legal initial capacity"
+  for q in Acquire.Operation.all do
+    discard <| IO.ofExcept <| select q.name >>= fun selected => Libraries.WordDeque.inspectAcquire selected q
+    IO.println s!"std.deque.{q.name}: anchored interval semantics"
+  for q in Iter.Operation.all do
+    discard <| IO.ofExcept <| select q.name >>= fun selected => Libraries.WordDeque.inspectIter selected q
+    IO.println s!"std.deque.{q.name}: anchored interval semantics"
+  for q in Pop.Operation.all do
+    discard <| IO.ofExcept <| select q.name >>= fun selected => Libraries.WordDeque.inspectPop selected q
+    IO.println s!"std.deque.{q.name}: consuming endpoint and exact remaining owner"
+  for q in Into.Operation.all do
+    discard <| IO.ofExcept <| select q.name >>= fun selected => Libraries.WordDeque.inspectInto selected q
+    IO.println s!"std.deque.{q.name}: consuming endpoint and exact remaining owner"
+  for q in Swap.Operation.all do
+    discard <| IO.ofExcept <| select q.name >>= fun selected => Libraries.WordDeque.inspectSwap selected q
+    IO.println s!"std.deque.{q.name}: logical exchange and optional endpoint removal"

@@ -2,6 +2,7 @@
 import ViveProofs.ABI.Publication
 import ViveProofs.ABI.Routes
 import ViveProofs.ABI.Exports
+import ViveProofs.ABI.Document
 import ViveProofs.ABI.Packages.Execution
 
 /-! # Public native calling conventions
@@ -22,4 +23,7 @@ member, `Packages.Emitted.attach` proves the same correspondence for
 the external definition or the selected inline header body.
 `ValueABI.Results.postflight` checks the encoding of every successful
 result. `Tuple.direct_encoding`, `Tuple.optimized_encoding` and
-`Packages.Call.canonical` transfer it to the actual C return or stores. -/
+`Packages.Call.canonical` transfer it to the actual C return or stores.
+`Document.certifyFiles` resolves the captured source and the C export.
+`Document.files_iff` equates the lexical interpreter's result with the
+full packet published by that export, including ordinary refusal. -/
