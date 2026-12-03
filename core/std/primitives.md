@@ -82,6 +82,8 @@ Use [ieee_order.vive](ieee_order.vive) for comparisons on raw words. `f32_bits_e
 
 The `f32_bits_` functions use only the low 32 bits. The matching `f64_bits_` functions use the whole word. Both preserve subnormals and leave floating-point status flags untouched. [Behavioral checks](../tests/integration/ieee_bits/check.py)
 
+For native floating-point inputs, `private ambient below f32.region_expr x0 < x1` produces a 0/1 word. An eligible loop can store it directly. A predicate that controls loop geometry, a comparison marked `ordered` or a short-circuit formula keeps the scalar path. The native loop determines exception flags. For example, Clang 18 on x86 can raise `FE_INVALID` for a quiet NaN in a vectorized comparison and leave it clear in a scalar comparison. Use `call_expr` for strict scalar evaluation. [Loop example](../tests/integration/ambient_region/integers.vive)
+
 ## Convert numeric encodings
 
 Use `import std.bfloat16 as bf;` for conversions on the low 16 or 32 bits of a word. These procedures operate on the stored bits independently of the host floating-point environment. [BF16 API](bfloat16.vive)
