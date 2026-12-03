@@ -90,11 +90,11 @@ theorem Table.call (a : Table g n) (read : readArg s (.reg i) = .ok index) (fits
     refine ⟨outcome,?_⟩
     simpa [moveArgs,restoreArgs,List.zipIdx,held] using read_index fits (a.words[index.toNat]?.getD index)
 
-theorem Literal.call (a : Literal) (known : a.matchesWorker g) (read : readArg s (.reg i) = .ok index)
-    (fits : i < s.size) (ran : Performs g dec policy s (.call a.name [] [i] []) sample ok t) :
+theorem Literal.call (a : Literal) (known : a.matchesWorker g symbol_) (read : readArg s (.reg i) = .ok index)
+    (fits : i < s.size) (ran : Performs g dec policy s (.call symbol_ [] [i] []) sample ok t) :
     let value := a.words[index.toNat]?
     ok = value.isSome ∧ readArg t (.reg i) = .ok (value.getD index) := by
-  cases worker : Table.read g a.name with
+  cases worker : Table.read g symbol_ with
   | none => simp [matchesWorker,worker] at known
   | some table =>
     simp only [matchesWorker,worker,Option.map_some,Option.some.injEq] at known
