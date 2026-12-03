@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import ViveProofs.CoreSyntax.Ebnf.Reference
+import ViveProofs.CoreSyntax.Ebnf.Nominal.Reference
 import ViveProofs.CoreSyntax.File.Source
 
 open ViveProofs
@@ -21,6 +21,9 @@ run_cmd
   let some (_ :: slots) := packed.find? (·.head? == some "locals") | throwError "missing projection locals"
   for word in slots do
     discard <| IO.ofExcept (reference.readSlot {} [] path word)
+  let point := "../../core/spec/examples/host.vive"
+  let host ← IO.ofExcept (CoreSyntax.File.certify (← IO.FS.readFile point) (some point))
+  let nominal ← IO.ofExcept (reference.readNominals [host.val])
   let fieldPath := "../../core/spec/examples/named-byte-fields.vive"
   let some first := (← IO.FS.lines fieldPath)[0]? | throwError "missing bytefields declaration"
   let layout ← IO.ofExcept (reference.readByteFields first)
@@ -33,4 +36,4 @@ run_cmd
   let some binding := heads.find? (·.header.words.head? == some "bind") | throwError "missing binding"
   discard <| IO.ofExcept (reference.readMethod method)
   discard <| IO.ofExcept (reference.readBinding {} pair (Vive.Frontend.locatedLine pair binding.header))
-  IO.println s!"Checked method and binding syntax, named frame declarations ({frames.val.length}), {layout.val.fields.length} byte fields, split-view syntax and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."
+  IO.println s!"Checked nominal headers ({nominal.val.length}), method and binding syntax, named frame declarations ({frames.val.length}), {layout.val.fields.length} byte fields, split-view syntax and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."

@@ -14,7 +14,7 @@ import ViveProofs.CoreSyntax.Body.Internal
 import ViveProofs.CoreSyntax.Call.Normalize
 import ViveProofs.CoreSyntax.Call.Reify
 import ViveProofs.CoreSyntax.Refusal.Graph
-import ViveProofs.CoreSyntax.Ebnf.Reference
+import ViveProofs.CoreSyntax.Ebnf.Nominal.Reference
 import ViveProofs.CoreSyntax.Physical
 
 /-!
@@ -247,6 +247,14 @@ recovers a decimal power of two from the originating clause.
 `Read.variant` gives the nonempty, distinct tag sequence and its
 payloads. `linked_host` identifies the presence of a borrowed host
 record directly from the original headers.
+`Ebnf.Nominal.Rules.conforms` links the physical declarations to the
+maintained `storage-nominal` production for every successfully linked
+and checked module set. `Conforms.header` derives every original
+nominal header. `Conforms.original` recovers the typed source and
+the EBNF derivation for every checked nominal. Each terminal group
+spells a physical word, with compacted internal type whitespace.
+`Ebnf.Reference.readNominals` returns the checked inventory with
+these proofs.
 
 `Physical.word_iff` specifies unsigned word literals using decimal or
 hexadecimal accumulation. `Physical.outcome_iff` also describes the
