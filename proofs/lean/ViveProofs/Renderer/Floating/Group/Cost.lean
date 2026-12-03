@@ -18,14 +18,14 @@ open Vive.C.Scalar (Store)
 open Native.FloatingC.Group (Member Bridge Image)
 open Native.FloatingC.Group (remaining)
 
-variable {p : Checked} {u : Vive.C.TranslationUnit} {f : Member p u} {b : Bridge p u}
+variable {p : Checked} {u : Vive.C.TranslationUnit} {links : Native.FloatingC.Group.Links p u} {f : Member p u} {b : Bridge p u}
 variable {claims : List Transfers.Formal} {pc j : Nat} {s : Slots} {store : Store}
-variable {img : Image p name sym u}
+variable {img : Image p name sym u links}
 
 open Native.FloatingC.Group (future charge child continuation)
 
-abbrev budget (img : Image p name sym u) (f : Member p u) := remaining img.weights f
-abbrev reserve (img : Image p name sym u) (b : Bridge p u) := future img.weights b.caller b.pc
+abbrev budget (img : Image p name sym u links) (f : Member p u) := remaining img.weights f
+abbrev reserve (img : Image p name sym u links) (b : Bridge p u) := future img.weights b.caller b.pc
 
 theorem positive (fwd : img.Forward) (member : f ∈ img.members) (here : Here f pc s store) :
     0 < budget img f pc := by
@@ -51,7 +51,7 @@ theorem child_cost (fwd : img.Forward) (caller : b.caller ∈ img.members)
   change 1 + budget img b.callee 0 + reserve img b ≤ budget img b.caller b.pc at enough
   omega
 
-theorem parent_cost (img : Image p name sym u) (fetch : b.Source) (ok : Bool) :
+theorem parent_cost (img : Image p name sym u links) (fetch : b.Source) (ok : Bool) :
     budget img b.caller (b.resume ok) ≤ reserve img b := by
   apply continuation img.weights (site fetch)
   have both : (operation b).canTakeFailure = true := rfl

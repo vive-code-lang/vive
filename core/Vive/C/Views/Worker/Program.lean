@@ -32,13 +32,23 @@ def enter (find : Resolver) (site : Call.Site) (caller : Worker) (s : Slots) (m 
   let w ← select find target args
   return .go w (initial w args m) (⟨caller,s,routes,site⟩::stack)
 
-def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
+def ordinary (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
   match w.fetch f.label with
   | some (.call site) => (enter find site w f.slots f.heap stack).getD .undefined
   | _ => match step w f host with
     | .running f => .go w f stack
     | .returned ok s m => leave ok s m stack
     | .undefined => .undefined
+
+/-- One instruction includes any dispatch at its entry. The
+    selected physical label executes with the same frame and heap. -/
+def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
+  match w.fetch f.label with
+  | some (.gate t) =>
+    match t.choose (lookup w.vars f.slots) with
+    | none => .undefined
+    | some label => ordinary find w {f with label} stack host
+  | _ => ordinary find w f stack host
 
 def execute (find : Resolver) (fuel : Nat) (w : Worker) (f : Frame) (stack : List Saved)
     (host : ByteIO.Host := Packed.portable) : Status := match fuel with

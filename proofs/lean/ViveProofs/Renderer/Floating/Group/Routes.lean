@@ -44,42 +44,21 @@ theorem declared (h : f.worker.params[j]? = some v) (slot : f.proc.decl.args[j]?
 theorem bound (here : Here f pc s store) : s.size = f.worker.vars.length :=
   (Flow.width here.physical).trans (Flow.size f.view.body.signature).symm
 
-structure Link (b : Bridge p u) (claims : List Transfers.Formal) (i j : Nat) where
-  parent : Variable
-  child : Variable
-  slot : Slot
-  from_ : b.caller.worker.vars[i]? = some parent
-  into : b.callee.worker.params[j]? = some child
-  decl : b.callee.proc.decl.args[j]? = some slot
-  valid : b.Binding claims j parent child slot
+abbrev Link (b : Bridge p u) (claims : List Transfers.Formal) := b.wiring.Link (b.kept claims)
 
-theorem route (h : b.Valid claims) (pos : b.call.args[j]? = some i) : Nonempty (Link b claims i j) := by
-  have k := h.2.2.2.2.1 (i,j) (List.mem_zipIdx_iff_getElem?.mpr pos)
-  unfold Bridge.Route at k
-  split at k
-  · exact ⟨⟨_, _, _, by assumption, by assumption, by assumption, k⟩⟩
-  · contradiction
+theorem route (h : b.Valid claims) (pos : b.call.args[j]? = some i) : Nonempty (Link b claims i j) :=
+  Native.FloatingC.Wiring.Layout.route h.connected pos
 
 theorem route_at (h : b.Valid claims) (inside : j < b.callee.worker.params.length) :
-    ∃ i, b.call.args[j]? = some i ∧ Nonempty (Link b claims i j) := by
-  have pos := getElem?_pos b.call.args j (h.2.2.1.symm ▸ inside)
-  exact ⟨_, pos, route h pos⟩
+    ∃ i, b.call.args[j]? = some i ∧ Nonempty (Link b claims i j) :=
+  Native.FloatingC.Wiring.Layout.route_at h.connected inside
 
 theorem Link.referent (path : Link b claims i j) :
-    b.call.site.referent b.caller.worker.address i = if path.child.pointer then some j else none := by
-  simpa only [ids b.caller _ _ path.from_] using path.valid.2.2.2
+    b.call.site.referent b.caller.worker.address i = if path.child.pointer then some j else none :=
+  Native.FloatingC.Wiring.Layout.Link.referent path (ids b.caller)
 
 theorem separate (h : b.Valid claims) (apart : i ∉ b.call.args) :
-    b.call.site.referent b.caller.worker.address i = none := by
-  cases hit : b.call.site.referent b.caller.worker.address i with
-  | none => rfl
-  | some j =>
-    obtain ⟨within, pred, _⟩ := List.findIdx?_eq_some_iff_getElem.mp hit
-    have v := getElem?_pos b.call.site.args j within
-    rw [h.2.2.2.1, h.2.2.1] at within
-    obtain ⟨k, pos, ⟨path⟩⟩ := route_at h within
-    have arg := Option.some.inj (v.symm.trans path.valid.2.1)
-    simp only [arg, ids b.caller _ _ path.from_, Bool.and_eq_true, beq_iff_eq] at pred
-    exact (apart (pred.2 ▸ List.mem_of_getElem? pos)).elim
+    b.call.site.referent b.caller.worker.address i = none :=
+  Native.FloatingC.Wiring.Layout.separate h.connected (ids b.caller) apart
 
 end ViveProofs.Renderer.Floating.Group

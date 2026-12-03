@@ -7,6 +7,7 @@ import Vive.C.Views.Worker.Blocks
 namespace Vive.C.Views
 
 def Block.targets : Block → List String
+  | .gate t => [t.yes,t.no]
   | .jump l | .assign _ _ l => [l]
   | .branch _ y n => [y,n]
   | .borrow _ _ l => [l]

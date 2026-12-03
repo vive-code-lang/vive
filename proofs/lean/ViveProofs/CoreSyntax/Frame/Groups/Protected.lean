@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.CoreSyntax.Frame.Groups.Policy
+import ViveProofs.CoreSyntax.Protocol.Expansion
 import ViveProofs.CoreSyntax.Layouts.Declaration
 
 /-! Foreign words in physical signatures retain evidence of the
@@ -34,15 +34,20 @@ theorem plain_safe (original : Fields s) : Safe ms path s := by
   rw [no] at tag
   cases tag
 
+structure Prepared (ms : List Module) (path : String) (original revised : Signature) : Prop where
+  safe : UniqueNames revised → Safe ms path revised
+  lexical : Protocol.Lexical revised
+  markers : Protocol.SameMarkers original revised
+
 def Retained (ms : List Module) (path : String) (d e : Declaration) :=
   SameDecl d e ∧ ∀ q, e.procedure = some q → ∃ p, d.procedure = some p ∧
-    (Fields p.frame → UniqueNames q.frame → Safe ms path q.frame)
+    (Fields p.frame → Prepared ms path p.frame q.frame)
 
 def Kept (ms : List Module) (a b : Module) :=
   b.file = a.file ∧ Matches (Retained ms (a.file.getD "")) a.declarations.toList b.declarations.toList
 
 theorem Retained.refl : Retained ms path d d :=
-  ⟨.refl d,fun _ p => ⟨_,p,fun h _ => plain_safe h⟩⟩
+  ⟨.refl d,fun _ p => ⟨_,p,fun h => ⟨fun _ => plain_safe h,Protocol.lexical h,.refl _⟩⟩⟩
 
 theorem Kept.refl : Kept ms m m := ⟨rfl,Matches.refl (fun _ => Retained.refl) _⟩
 
@@ -60,7 +65,10 @@ theorem produces (schemas : Collection ms fs) (expanded : expandDeclaration fs p
     obtain ⟨_,_,final⟩ := bind_iff.mp post
     cases final
     cases Option.some.inj parsed
-    exact ⟨p,rfl,((groups_iff schemas).mp (read.mp shape)).safe schemas⟩
+    have e := (groups_iff schemas).mp (read.mp shape)
+    refine ⟨p,rfl,fun valid => ?_⟩
+    obtain ⟨fields_,markers⟩ := Protocol.expansion schemas valid e
+    exact ⟨e.safe schemas valid,fields_,markers⟩
 
 theorem produced (schemas : Collection ms fs) (expand : expandModule fs m = .ok t) : Kept ms m t := by
   obtain ⟨_,map,eq⟩ := bind_iff.mp expand
@@ -68,4 +76,3 @@ theorem produced (schemas : Collection ms fs) (expand : expandModule fs m = .ok 
   exact ⟨rfl,Matches.array (fun _ _ h => produces schemas h) map⟩
 
 end ViveProofs.CoreSyntax.Schemas.Groups
-
