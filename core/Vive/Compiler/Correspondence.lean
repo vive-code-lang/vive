@@ -303,7 +303,8 @@ private def framed {v : Selection.Validation src linked graph named root}
         "Framed.Callee.recorded","Framed.Body.Properties.invocation","Framed.InvocationPlan.Targets.selected",
         "Framed.InvocationPlan.Timeline.issued","Framed.InvocationPlan.Issued.fields","Framed.InvocationPlan.Issued.reference",
         "Framed.FieldLoan.child_spec","Framed.FieldLoan.Follows.read","Framed.Arguments.observed",
-        "Framed.Address.Valid.place","Framed.Address.Restored.worker","Framed.InvocationPlan.Valid.worker",
+        "Framed.Address.Valid.place","Framed.InvocationPlan.Exchanged.fields","Framed.FieldLoan.Opened.layout",
+        "Framed.Address.Restored.worker","Framed.InvocationPlan.Valid.worker",
         "Framed.InvocationPlan.Timeline.supplied","Framed.InvocationPlan.Timeline.worker",
         "Frame.Expansion.ordered_operands","Frame.Expansion.at_call","Frame.ReadUse.Timeline.worker",
         "Frame.Expansion.word","Frame.Predicate.Valid.branch"]
@@ -314,7 +315,7 @@ private def framed {v : Selection.Validation src linked graph named root}
          "Each written for header in the active lexical body corresponds in order to a checked typed traversal",
          "For each recorded logical call, the selected worker receives unmarked word names at the declared input positions with their values from the ordered lexical reads",
          "A worker receives a shared reference to a value exactly when the written path selects that value at the loan’s lexical read, following declared fields through opened slots or record values in the same history as scalar arguments",
-         "Explicit edit and move of a named whole place pass its invocation-time contents and restore its last corresponding slot in the reply",
+         "Each explicit edit or move, including an opened field, passes its invocation-time contents to the declared formal. The same place then receives its last corresponding reply value or vacancy",
          "For either logical call exit with a result plan, a returning caller passes the point where each destination holds its last corresponding reply value and unbound fresh refusal results are vacant",
          "Each nonempty logical return or fail with one operand per declared destination has ordered evaluation and publication prefixes carrying its final named results",
          "The interpretation preserves both exits, faults, final memory and provider state across linked calls"]

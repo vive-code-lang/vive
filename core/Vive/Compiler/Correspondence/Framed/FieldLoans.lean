@@ -253,4 +253,49 @@ theorem Follows.read (path_ : locate p slot fields = .ok (base,path)) :
       · intro h
         exact .record closed (InRecord.of_read here h)
 
+/-- The ordinals and child slots of a projected edit through an opened
+    product. Each step has exactly the instantiated declared field type. -/
+structure Node where
+  ordinal : Nat
+  child : Nat
+  deriving DecidableEq, Repr, Inhabited
+
+def slots (p : Frame.Order.Program) := (ValueInputs.bodyScope p.script.frame).slots
+def typeOf (p : Frame.Order.Program) (slot : Nat) := (slots p)[slot]!.ty
+def declared (p : Frame.Order.Program) := Declared p.context.linked.records (ValueInputs.bodyScope p.script.frame).origin
+
+inductive Opened (p : Frame.Order.Program) : Nat → List String → List Node → Nat → Prop
+  | root : Opened p start [] [] start
+  | field (member : declared p (typeOf p start) name i (typeOf p sub))
+      (home : ((slots p)[sub]?).bind (·.placeHome) = some (start,i))
+      (rest : Opened p sub ks route leaf) : Opened p start (name::ks) (⟨i,sub⟩::route) leaf
+
+theorem Opened.of_locate (full : locate p slot fields = .ok (leaf,{})) :
+    ∃ route, Opened p slot fields route leaf := by
+  induction fields generalizing slot with
+  | nil => cases full; exact ⟨[],.root⟩
+  | cons k ks ih =>
+    cases picked : child? p slot k with
+    | some sub =>
+      rw [locate,picked] at full
+      obtain ⟨i,s,get,base,member⟩ := child_spec picked
+      obtain ⟨path_,rest⟩ := ih full
+      have key : typeOf p sub = s.ty := by simp [typeOf,slots,get]
+      exact ⟨_,.field (key.symm ▸ member) (by simp [slots,get,base]) rest⟩
+    | none =>
+      rw [locate,picked] at full
+      obtain ⟨path_,hit,eq⟩ := Result.bind_ok full
+      cases eq
+      obtain ⟨⟨indices,t⟩,found,same⟩ := Result.bind_ok hit
+      cases same
+      have bad := (Layout.of_resolve found).2
+      cases bad
+
+theorem Opened.layout (h : Opened p slot fields route leaf) :
+    Layout p.context.linked.records (ValueInputs.bodyScope p.script.frame).origin
+      (typeOf p slot) fields (route.map Node.ordinal) (typeOf p leaf) := by
+  induction h with
+  | root => exact .root
+  | field member _ _ ih => exact .field member ih
+
 end Vive.Compiler.Correspondence.Framed.FieldLoan
