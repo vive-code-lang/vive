@@ -53,7 +53,10 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     The [bulk fill model](Views/Paint.lean) reads the conditional
     `memset` and the following counter update. A completed fill
     writes the captured byte at every address of the selected
-    interval in the original allocation.
+    interval in the original allocation. Its [correspondence with
+    the fallback](Views/Paint/Machine.lean) uses a private cursor
+    during the bulk operation. Both routes complete with the same
+    worker slots and shared bytes.
     [Fused multiplication](Views/Group/Products.lean) retains the
     full product between its two assignment steps. The two fields
     agree with both implementations in the supplied runtime header.
