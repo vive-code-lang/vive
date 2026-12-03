@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Execution
+import Vive.Compiler.Optimization.Borrows
 import Vive.Compiler.Inspect
 
 /-! The optimizer supplies only the candidate graph. This reader finds the
@@ -40,7 +41,7 @@ private def checkRule (graph : Checked) (workers : List Worker) (mask : Mask) (f
             obtain ⟨src,rfl,rfl,rfl,rfl,rfl⟩ := h
             simpa only [src,dst] using selected⟩
       none
-  | i,j => (checkWords mask facts i j).map fun step => ⟨.local_ step.down⟩
+  | i,j => (checkPlaces mask facts i j).map fun step => ⟨.local_ step.down⟩
 
 private def omitted (a b : CheckedProc) : List Nat := Id.run do
   let mut slots := []
@@ -48,7 +49,8 @@ private def omitted (a b : CheckedProc) : List Nat := Id.run do
     if b.code[pc]? matches some (.jump _) then
       match a.code[pc] with
       | .step (.set d _) .. | .step (.bin _ d ..) .. | .step (.select _ d ..) ..
-      | .step (.countZeros _ d _) .. => slots := d :: slots
+      | .step (.countZeros _ d _) .. | .step (.borrow d ..) ..
+      | .step (.scalar d (.project ..)) .. | .step (.scalar d (.copy _)) .. => slots := d :: slots
       | _ => pure ()
   return slots
 

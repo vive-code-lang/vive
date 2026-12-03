@@ -287,6 +287,12 @@ It survives a call when its registers retain their values on the
 selected exit. The operand shapes justify removing a read, and the
 folded operation produces the same next instruction and memory.
 
+[Borrow projections](../Vive/Compiler/Optimization/Borrows.lean) use
+the original place and field path while both the loan and its base
+retain their values. A nested projection can then read the fields
+directly from that base. Removing a borrow requires a readable path
+in the source frame, and ending a reference releases no owner.
+
 The prepared [worker choices](../Vive/Compiler/Optimization/Lowering.lean)
 identify the source procedure and constants used to specialize its body.
 [Each call site](../Vive/Compiler/Optimization/Arguments.lean) must supply
