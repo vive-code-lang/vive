@@ -18,6 +18,14 @@ replaces the field and writes the element back. This preserves any sibling
 fields changed by the right-hand side. An invalid index or malformed field
 prevents the final write. Earlier effects of the right-hand side remain.
 
+Inline arrays support the same field syntax. For example,
+`batch.entries[i].row.on = batch.entries[j].row.on` copies the selected
+element, updates it and exchanges it with the resident. Core checks the
+element's copy and forget permissions. To update several fields together,
+read one element into a local, edit it and assign it back.
+`batch.entries[i] = item` leaves a copyable `item` available.
+`batch.entries[i] = move item` transfers it.
+
 ## Inspect one replacement
 
 From the repository root, run `./dev build vive` with the [Core toolchain](../../../README.md#try-it). Then inspect the bytes after `replace` writes a `Sample`.
