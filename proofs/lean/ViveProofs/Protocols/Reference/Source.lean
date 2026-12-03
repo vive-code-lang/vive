@@ -45,6 +45,13 @@ theorem Service.history (s : Service files)
     Snapshot s.grants 17 (journal cmds) t w.protocols :=
   mixed_history s.plan s.entry prefix_
 
+theorem Service.requests (s : Service files) (path : Path s.program s.initial.1 s.initial.2 cmds t w) :
+    ∃ f, Interface.Settlement.Session.fresh.follow (Core.Reference.Interleaving.Authority.requests cmds) = some f ∧
+      w.protocols.2.2 = f.store 17 := by
+  have e := Core.Reference.Interleaving.Authority.entry_spec s.entry
+  obtain ⟨f,trace,_,agree⟩ := Core.Reference.Interleaving.Authority.request_path s.plan e.member e.fresh path
+  exact ⟨f,trace,agree⟩
+
 /-- Verifying the fault classification adds unique transaction custody
     and retirement on every explicit stop. -/
 theorem Service.custody (s : Service files) (issued : (certifyUnwind s.program).isOk)

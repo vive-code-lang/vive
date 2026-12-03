@@ -36,11 +36,16 @@ private def retirement (p : Checked) : Value :=
   | .ok (_, grants), .ok _ =>
     let delivery := if grants.transaction then
       ["The transaction has exactly one live owner or settlement receipt across active workers and parked callers at every prefix",
-       "The delivery and settlement history contains at most one delivered submission and one matching receipt",
-       "If an acknowledgment is lost after delivery, either return settles as applied, even after a cancellation request"]
+       "Every transaction request follows the settlement grammar and its history determines the store, including pending delivery",
+       "An uncertain submit must reconcile before another attempt or abandonment. Polling cancellation preserves the pending phase",
+       "A complete history can retry negatively reconciled attempts and ends with one receipt. A lost acknowledgment after delivery requires reconciliation and settlement as applied"]
       else []
     let receipts := if grants.transaction then
-      ["ViveProofs.Protocols.Reference.custody", "ViveProofs.Protocols.Reference.receipt_after_lost_ack"]
+      ["ViveProofs.Protocols.Reference.custody",
+       "Vive.Core.Reference.Interleaving.Authority.request_path",
+       "Vive.Core.Reference.Interleaving.Authority.pending_reconcile",
+       "Vive.Core.Reference.Interleaving.Authority.stop_grammar",
+       "Vive.Core.Reference.Interleaving.Authority.lost_ack_stop"]
       else []
     proved (["Vive.Core.Reference.Interleaving.Authority.certifyUnwind_iff",
              "Vive.Core.Reference.Interleaving.Authority.service_stop",

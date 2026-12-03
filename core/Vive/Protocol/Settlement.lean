@@ -27,16 +27,20 @@ inductive Request where
 
 /-- One request in the service history. Reconciliation excludes any
     future delivery of a negatively resolved attempt. -/
-def Session.next? : Session → Request → Option Session
-  | s, .poll _ => some s
-  | .fresh, .submit true true => some .committed
-  | .fresh, .submit delivered _ => some (.uncertain delivered)
-  | .uncertain true, .reconcile => some .committed
-  | .uncertain false, .reconcile => some .fresh
-  | .fresh, .abandon => some .abandoned
-  | .committed, .finish .applied => some (.settled .applied)
-  | .abandoned, .finish .unapplied => some (.settled .unapplied)
-  | _, _ => none
+def Session.next? (s : Session) : Request → Option Session
+  | .poll _ => some s
+  | .submit delivered ack => match s with
+    | .fresh => some (if delivered && ack then .committed else .uncertain delivered)
+    | _ => none
+  | .reconcile => match s with
+    | .uncertain delivered => some (if delivered then .committed else .fresh)
+    | _ => none
+  | .abandon => match s with
+    | .fresh => some .abandoned
+    | _ => none
+  | .finish result => match s, result with
+    | .committed, .applied | .abandoned, .unapplied => some (.settled result)
+    | _, _ => none
 
 def Session.follow (s : Session) (history : List Request) := history.foldlM Session.next? s
 
