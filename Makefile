@@ -14,6 +14,15 @@ setup:
 docs:
 	./vive docs
 
+.PHONY: docs-check docs-examples
+
+docs-check:
+	$(PYTHON) scripts/check_docs.py
+
+docs-examples:
+	./dev build
+	$(PYTHON) scripts/check_doc_examples.py
+
 site:
 	./vive docs --build-only
 
