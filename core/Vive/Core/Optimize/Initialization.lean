@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Program
-import Vive.Core.Optimize.Initialization.Written
+import Vive.Core.Optimize.Initialization.Observed
 
 namespace Vive.Core.Initialization
 
@@ -60,39 +60,6 @@ private def advances (program : Procedures) (words : Nat) (point : Point) : Opti
     | _ => pure ()
     guard (!op.foldOperands false (fun hit _ i => hit || i == point.owner) (fun hit _ => hit))
     return (Instr.successors ins).map next
-
-abbrev ZeroRanges := List (Nat × Nat)
-abbrev Plan := Std.HashMap Nat ZeroRanges
-
-private structure Observed where
-  reads : Std.HashSet Nat := {}
-  /-- Intersection of completed writes at every opaque use or publication. -/
-  escapes : Option Written := none
-
-/-- Missing defaults are emitted on allocation success, before any branch can
-    replace one. Distinguish a literal observation from publication of the
-    whole owner. Preserve demand-zero allocation for default-heavy storage. -/
-private def Observed.ranges (o : Observed) (words : Nat) : Option ZeroRanges := Id.run do
-  let sparse := o.reads.toList.filter fun i => o.escapes.all (·.contains i)
-  let missing := sparse.length + o.escapes.elim 0 (fun w => words-w.size)
-  if missing == 0 then return some []
-  -- Charge an explicit zero store and its possible first touch against the
-  -- default stores the overwrite route can avoid.
-  if missing > words-missing then return none
-  let mut ranges := sparse.map fun i => (i,i+1)
-  if let some w := o.escapes then
-    let mut at_ := w.contiguous
-    for i in w.other.toList.mergeSort do
-      if at_ < i then ranges := (at_,i) :: ranges
-      at_ := i+1
-    if at_ < words then ranges := (at_,words) :: ranges
-  let mut merged : ZeroRanges := []
-  for (lo,hi) in ranges.mergeSort (fun a b => a.1 ≤ b.1) do
-    match merged with
-    | (first,last) :: rest =>
-      if lo ≤ last then merged := (first,max hi last) :: rest else merged := (lo,hi) :: merged
-    | [] => merged := [(lo,hi)]
-  return some merged.reverse
 
 private def defaults (program : Procedures) (p : CheckedProc) (owner words start : Nat) : Option ZeroRanges := Id.run do
   let mut pending : List Point := [{proc := p, pc := start, owner}]
