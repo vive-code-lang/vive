@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Captured.Binding
 import ViveProofs.CoreSyntax.Linked.Authority
+import ViveProofs.CoreSyntax.Protocol.Source
 
 /-! Physical rows of snapshots restored against their full import environment. -/
 namespace ViveProofs.Diagnostics.Captured
@@ -59,5 +60,12 @@ theorem restored_grants {checked : Vive.Core.Checked} (all : standalone texts) (
     (done : Vive.Compiler.fromFiles out configure = .ok checked) :
     CoreSyntax.Linked.Authority out configure checked :=
   CoreSyntax.Linked.fromFiles_grants (restored all read).2 done
+
+/-- Every physical worker in the restored frontend program receives
+    precisely the protocol states and endpoints in its source clauses. -/
+theorem restored_protocols {checked : Vive.Core.Checked} (all : standalone texts) (read : (snapshot texts deps).restore #[] = .ok out)
+    (done : Vive.Compiler.fromFiles out configure = .ok checked) :
+    CoreSyntax.Protocol.Admission out (fun _ _ => True) configure checked :=
+  CoreSyntax.Protocol.admit done (fun path text mem _ => (restored all read).2 path text mem)
 
 end ViveProofs.Diagnostics.Captured

@@ -64,16 +64,22 @@ private theorem body (types : TypeNames) (d : Declaration) : (types.coreBody d).
   · rfl
   · split <;> rfl
 
-theorem authored (site : File.NamedSite types file rows d) (has : d.procedure = some q) :
-    ∃ raw p, File.Site file rows raw ∧ raw.procedure = some p ∧ Header.Declared raw.header.words p ∧
+theorem authored_at (site : File.NamedSite types file rows d) (has : d.procedure = some q) :
+    ∃ raw p, d.header.number = raw.header.number ∧ File.Site file rows raw ∧ raw.procedure = some p ∧ Header.Declared raw.header.words p ∧
       signs d.header.words = signs raw.header.words ∧ SameMarkers p.frame q.frame := by
-  obtain ⟨raw,where_,rfl⟩ := site
+  obtain ⟨raw,where_,rfl,coord,_⟩ := site.original
   obtain ⟨_,_,_,_,_,_,int,_⟩ := show File.Site file rows raw from where_
   obtain ⟨p,opening,parsed⟩ := int.declared
   obtain ⟨p',sig,same⟩ := declared types opening (Linked.lexical_fields parsed)
   rw [body,sig] at has
   cases Option.some.inj has
-  exact ⟨raw,p,where_,opening,by rw [int.opening]; exact parsed,
+  exact ⟨raw,p,congrArg (·.2.1) coord,where_,opening,by rw [int.opening]; exact parsed,
     by rw [File.Names.header,header types opening],same⟩
+
+theorem authored (site : File.NamedSite types file rows d) (has : d.procedure = some q) :
+    ∃ raw p, File.Site file rows raw ∧ raw.procedure = some p ∧ Header.Declared raw.header.words p ∧
+      signs d.header.words = signs raw.header.words ∧ SameMarkers p.frame q.frame := by
+  obtain ⟨raw,p,_,result⟩ := authored_at site has
+  exact ⟨raw,p,result⟩
 
 end ViveProofs.CoreSyntax.Protocol

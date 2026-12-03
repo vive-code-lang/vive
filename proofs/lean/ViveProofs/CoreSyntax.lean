@@ -9,7 +9,7 @@ import ViveProofs.CoreSyntax.Linked.Physical
 import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
 import ViveProofs.CoreSyntax.Linked.Authority
 import ViveProofs.CoreSyntax.Protocol.Resolve
-import ViveProofs.CoreSyntax.Protocol.Nominal
+import ViveProofs.CoreSyntax.Protocol.Source
 import ViveProofs.CoreSyntax.Protocol.Cut
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Frame.Original
@@ -178,7 +178,10 @@ canonical inspected grant list with the needed library imports.
 compiled physical worker with the ordered markers from its signature before
 frame expansion and bare-type inference. `Protocol.authored` recovers the original header and its three lists of
 protocol markers through arbitrary imported nominal scopes.
-`Protocol.cut_iff` and `call_cut` describe explicit endpoint transfers
+`Protocol.fromFiles` recovers the indexed original header of a textual
+Core worker, its Unicode tokenization and three delimited clauses. The
+grants of the worker passed to compiler configuration correspond exactly
+to the written markers and explicit exit inheritance. `Protocol.cut_iff` and `call_cut` describe explicit endpoint transfers
 and protocol sides, including the implicit left side. `capabilities_iff`
 characterizes all three boundaries of a physical signature. In a
 lexical header `Authority.success` and `refusal` recover exactly the
