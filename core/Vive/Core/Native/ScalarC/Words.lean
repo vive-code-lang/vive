@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ScalarC.Layout
 import Vive.Core.Native.ScalarC.Branches
+import Vive.Core.LowWordPlan
 
 /-! The allowed C expressions for computations on unsigned words. -/
 
@@ -70,6 +71,12 @@ def fits32 (plan : StoredWord.Plan q) (pc : Nat) (a : Arg) : Bool :=
 
 def small (e : Expr) := Expr.cast .u32 e
 
+def Formula.mask32 (w : Worker) : Formula → Option Expr
+  | .binary .band x y => do
+    guard (LowWord.smallMask x || LowWord.smallMask y)
+    return .binary .band (small (← (layout w).arg x)) (small (← (layout w).arg y))
+  | _ => none
+
 def shift32 (x : Expr) (n : UInt64) : Expr :=
   let k := n.toNat % 64
   if k < 32 then .binary .shr (small x) (.literal .int k) else .literal .u64 0
@@ -96,6 +103,7 @@ def Formula.narrow (f : Formula) (plan : StoredWord.Plan q) (pc : Nat) (w : Work
 
 inductive Target (q : CheckedProc) (pc : Nat) (w : Worker) (form : Formula) (e : Expr) : Prop where
   | ordinary (eq : form.target w = some e)
+  | masked (eq : form.mask32 w = some e)
   | narrow (plan : StoredWord.Plan q) (eq : form.narrow plan pc w = some e)
 
 def assignment (dst : Variable) (x : Expr) (yes : Nat) : Block :=
@@ -132,6 +140,7 @@ private def assigned : Block → Option Expr
 private def checkTarget (plan : Bounds q) (pc : Nat) (w : Worker) (form : Formula) (expr : Expr) :
     Option (PLift (Target q pc w form expr)) :=
   if same : form.target w = some expr then some ⟨.ordinary same⟩
+  else if mask : form.mask32 w = some expr then some ⟨.masked mask⟩
   else if narrowed : form.narrow plan.get pc w = some expr then some ⟨.narrow plan.get narrowed⟩
   else none
 
