@@ -353,7 +353,16 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .select f dst x y t v =>
     let symbol := Instructions.extremumSymbol? f x y t v
     let value := match symbol with
-      | some symbol => symbol ++ "(" ++ a x ++ ", " ++ a y ++ ")"
+      | some symbol =>
+        -- Keep a narrow reduction in the same unsigned width as its inputs.
+        -- A bounded minimum alone says nothing about its larger operand.
+        let fits := fun (operand : Arg) =>
+          (match operand with | .reg i => e.narrowWords.contains i | _ => false) ||
+          (e.storedWords.upper? pc operand).any (· < UInt32.size)
+        if fits x && fits y then
+          let low := fun operand => s!"(uint32_t)({a operand})"
+          s!"{C.compare f (low x) (low y)} ? {low t} : {low v}"
+        else symbol ++ "(" ++ a x ++ ", " ++ a y ++ ")"
       | none => "vv_select(" ++ C.compare f (a x) (a y) ++ ", " ++ a t ++ ", " ++ a v ++ ")"
     return success (r dst ++ " = " ++ value ++ ";")
   | .lookup index t =>
