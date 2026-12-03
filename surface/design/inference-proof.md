@@ -95,6 +95,27 @@ These results require allocated indices, a well-formed starting store and
 normalized numeric requirements. The empty store and initial requirements
 satisfy those conditions. The proved operations preserve them.
 
+## Which functions need spawn authority?
+
+Follow the calls from a function until you reach a task scope, a declaration
+annotated `!{spawn}` or an imported signature with that effect. A function
+needs spawn authority exactly when such a path exists in the checked graph.
+Two mutually recursive helpers therefore have the same requirement. A cycle
+with no path to a spawn requirement needs none. Only private functions with
+an omitted annotation can acquire the effect by inference. A public function
+that needs spawn authority must declare `!{spawn}`. [S-EFFECT-001](../spec/SPEC.md#s-effect-001)
+
+[`inferred`](../../proofs/lean/ViveProofs/Effects/Spawn.lean) proves that the
+worklist terminates with exactly these names. [`check_eq`](../../proofs/lean/ViveProofs/Effects/Bounds.lean)
+identifies the first declaration violating its bound, in declaration order.
+On success, [`functions` and `signature`](../../proofs/lean/ViveProofs/Effects/Results.lean)
+give the exact requirement in the returned bodies and signature table.
+The [ordinary module path](../../proofs/lean/ViveProofs/Effects/Frontend.lean)
+uses the linker's set of original public names, including imported functions.
+The check takes the recorded calls, direct task flags and linked names as
+inputs. Worker capture, dispatch and scheduler progress have separate rules.
+See the [recursive helper example](../tests/component/test_spawn_authority.py).
+
 ## Proof for one source body
 
 Run `./dev coverage FILE --entries` from the repository root. For a
