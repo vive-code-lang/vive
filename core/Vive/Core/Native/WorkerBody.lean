@@ -388,19 +388,33 @@ def Emitter.residentBody? (e : Emitter) (prototype : String) :
   return some (prototype ++ " {\n  if (" ++ invalid ++
     ") return false;\n  return " ++ symbol ++ "(" ++ String.intercalate ", " arguments ++ ");\n}")
 
+private def Emitter.reserved? (e : Emitter) : Option String :=
+  let name := e.proc.decl.name
+  if e.frames.reserves name then
+    some ("static inline " ++ e.signature "_reserved" true)
+  else none
+
 /-- Private banks are owned by this activation. The body borrows their
     addresses, so ordinary returns and fault returns use the same disposal. -/
 private def Emitter.activation (e : Emitter) (prototype body : String) (count : Nat) : String :=
+  let reserved := e.reserved?
   let args := List.range e.argumentCount
   let rows := args.map e.bank ++ (List.range count).map (fun i => s!"&locals[{i}]")
-  let target := e.toModule.symbol e.proc.decl.name ++ "_body"
-  let call := target ++ "(" ++ String.intercalate ", " ("frame" :: args.map (e.slotName "a")) ++ ")"
+  let target := e.toModule.symbol e.proc.decl.name
+  let params := args.map (e.slotName "a")
+  let call := target ++ "_body(" ++ String.intercalate ", " ("frame" :: params) ++ ")"
   let cleanup := e.frames.dispose e.proc.decl.name "locals" e.argumentCount count
+  let init := if reserved.isSome then s!"  vive_init_private_at(locals, {count}, first);"
+    else s!"  vive_init_private(locals, {count});"
   let lines := [
-    s!"  struct vive_row locals[{count}]" ++ " = {0};", s!"  vive_init_private(locals, {count});",
+    s!"  struct vive_row locals[{count}]" ++ " = {0};", init,
     "  struct vive_row *frame[] = {" ++ String.intercalate ", " rows ++ "};",
     s!"  int status = {call};"] ++ cleanup ++ ["  return status;"]
-  body ++ "\n\n" ++ e.sourceHelper (C.function prototype (lines.map Statement.text))
+  let activation := e.sourceHelper (C.function (reserved.getD prototype) (lines.map Statement.text))
+  let ordinary := if reserved.isNone then [] else
+    let actuals := String.intercalate ", " (s!"vive_reserve_private({count})" :: "banks" :: params)
+    [e.sourceHelper (C.function prototype [.text s!"  return {target}_reserved({actuals});"])]
+  body ++ "\n\n" ++ String.intercalate "\n\n" (activation :: ordinary)
 
 def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
     (prototype : String) (sites : List Parallel.Site) :
@@ -441,7 +455,7 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
     | some (.ambient op) => op.driverInline
     | _ => false
   let declarations := signatures.flatMap fun (e, prototype) =>
-    [prototype ++ ";"] ++ (if e.bodies.any (fun f => f.variant == .full) then [e.prototype .full "_full" ++ ";"] else []) ++
+    (prototype :: e.toEmitter.reserved?.toList).map (· ++ ";") ++ (if e.bodies.any (fun f => f.variant == .full) then [e.prototype .full "_full" ++ ";"] else []) ++
       (if e.finiteRow.isSome then ["#if " ++ finiteFmaTarget ++ "\n" ++ e.prototype .finite "_finite" ++ ";\n#endif"] else [])
   let definitions ← signatures.mapM fun (e, prototype) => do
     let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)

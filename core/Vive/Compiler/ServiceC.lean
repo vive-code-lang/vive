@@ -8,7 +8,7 @@ def executable (graph : Core.Checked) (trusted : List String := []) (options : C
   let (root,grants) ← entry graph
   Core.checkForeignOrigins graph trusted
   Core.checkNativeOrigins graph trusted
-  let l ← Core.Native.Lowering.prepare graph "main" "vv_" true (options := options)
+  let l ← Core.Native.Lowering.prepare graph "main" "vv_" true (options := options) (reportBanks := true)
   let libs := Std.Native.link grants l.protocolOps
   let args := root.decl.args.zipIdx
   let count := args.length

@@ -85,6 +85,15 @@ bool vive_allocation_allowed(const struct vive_row *row, uint64_t count);
 void vive_issue(struct vive_row *row);
 void vive_retire(struct vive_row *row);
 void vive_init_private(struct vive_row *rows, size_t count);
+uint64_t vive_reserve_private(size_t count);
+void vive_init_private_at(struct vive_row *rows, size_t count, uint64_t first);
+
+/* Both launched arms share one reservation, with the left range first. */
+struct vive_bank_pair {
+    size_t pending;
+    uint64_t first;
+};
+uint64_t vive_pair_first(struct vive_bank_pair *pair);
 
 void vive_init(struct vive_row *rows, size_t count);
 void vive_dispose(struct vive_row *rows, size_t count);
