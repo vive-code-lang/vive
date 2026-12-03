@@ -319,10 +319,30 @@ structure AccessRemark where
   proved : Bool
   deriving ToJson
 
+structure InlineHost where
+  symbol : String
+  fpEnvironment : Bool
+  wrapper : Native.HostABI.Wrapper
+  unit : C.TranslationUnit
+
+/-- Redirect direct calls only. Taking the address still names the external ABI. -/
+def InlineHost.definition (h : InlineHost) :=
+  Native.exportHeader h.fpEnvironment ++ "\n" ++
+    s!"#define {h.symbol}(...) {embeddedPrefix h.symbol}entry(__VA_ARGS__)\n" ++ h.unit.render
+
+/-- Retain both definitions when the public header exposes an inline body. -/
 structure NativeProduct where
-  code : String
-  header : Option String
+  unit : C.TranslationUnit
+  host? : Option Native.HostABI.Wrapper
+  inline? : Option InlineHost
   remarks : Array AccessRemark
+
+def NativeProduct.code (p : NativeProduct) := p.unit.render
+
+def NativeProduct.header (p : NativeProduct) := p.host?.map fun entry =>
+  match p.inline? with
+  | none => entry.publicHeader
+  | some h => entry.publicHeader ++ h.definition
 
 def Recipe.prepare (recipe : Recipe) (names := "vv_") : Result (Checked × Native.Lowering) := do
   let sigs := SSA.signatures (recipe.bodies.map (·.decl))
@@ -340,6 +360,17 @@ def Recipe.prepare (recipe : Recipe) (names := "vv_") : Result (Checked × Nativ
     (imported := fun n k => (effects[n]?).getD (CallSummary.unknown k))
   return (graph, l)
 
+def Recipe.inlineHost? (recipe : Recipe) : Result (Option InlineHost) := do
+  if recipe.inlineBodies.isEmpty then return none
+  let (root,symbol) := recipe.roots.head!
+  let localRecipe := {recipe with bodies := recipe.inlineBodies, effects := []}
+  let (graph,l) ← localRecipe.prepare (embeddedPrefix symbol)
+  let q ← graph.procedure root
+  let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol false true false
+    (invalidInputs := recipe.entryRanges.map WordContract.invalidInput)
+  let unit ← l.render (wrappers := [wrapper.code])
+  return some ⟨symbol,l.fpEnvironment,wrapper,unit⟩
+
 def render (recipe : Recipe) : Result NativeProduct := do
   let (graph, l) ← recipe.prepare
   let (root, symbol) := recipe.roots.head!
@@ -350,32 +381,22 @@ def render (recipe : Recipe) : Result NativeProduct := do
   if concurrent then decls := "#include <pthread.h>" :: decls
   let providers ← Native.checkForeignSymbols l symbol
   let prototypes := providers.map fun (name,shape) => Native.foreignPrototype name shape
-  let (wrappers, header) ← if recipe.host then do
+  let (wrappers, host, embedded) ← if recipe.host then do
     let q ← graph.procedure root
     let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol concurrent false false
       (invalidInputs := recipe.entryRanges.map WordContract.invalidInput)
-    let header ← if !recipe.inlineBodies.isEmpty then do
-      let localRecipe := {recipe with bodies := recipe.inlineBodies, effects := []}
-      let (localGraph, l) ← localRecipe.prepare (embeddedPrefix symbol)
-      let q ← localGraph.procedure root
-      let localEntry ← Native.HostABI.exportWrapper l.toModule q symbol false true false
-        (invalidInputs := recipe.entryRanges.map WordContract.invalidInput)
-      let localUnit ← l.render (wrappers := [localEntry.code])
-      -- Redirect direct calls only. Taking the address still names the external ABI.
-      pure (wrapper.publicHeader ++ Native.exportHeader l.fpEnvironment ++ "\n" ++
-        s!"#define {symbol}(...) {embeddedPrefix symbol}entry(__VA_ARGS__)\n" ++ localUnit.render)
-    else pure wrapper.publicHeader
-    pure ([wrapper.code], some header)
+    let embedded ← recipe.inlineHost?
+    pure ([wrapper.code], some wrapper, embedded)
   else do
     let workers ← recipe.roots.mapM fun (n,s) => publicWorker l n s
-    pure (workers, none)
+    pure (workers, none, none)
   let unit ← l.render (some ⟨root, true⟩) (wrappers := wrappers)
   let mut remarks := #[]
   for worker in l.workerFrames do
     for h : pc in [:worker.proc.code.size] do
       if let some a := Optimizer.Access.atInstr worker.proc.code[pc] then
         remarks := remarks.push ⟨worker.proc.decl.name,pc,worker.proc.decl.body[pc]!.location,a.width,worker.toProcedure.inBounds pc⟩
-  let code := {unit with declarations := decls ++ unit.declarations ++ prototypes}
-  return ⟨code.render, header, remarks⟩
+  let unit := {unit with declarations := decls ++ unit.declarations ++ prototypes}
+  return ⟨unit, host, embedded, remarks⟩
 
 end Vive.Compiler.Package

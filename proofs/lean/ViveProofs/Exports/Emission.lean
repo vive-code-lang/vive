@@ -75,6 +75,13 @@ private theorem wrapper_included (l : Native.Lowering)
   intro x hx
   simp [hx]
 
+/-- Every supplied public adapter appears as a complete definition
+in the lowering's translation unit. -/
+theorem rendered_wrapper (l : Native.Lowering)
+    (ran : l.render chosen tables kernels wrappers = .ok unit)
+    (present : code ∈ wrappers) : code ∈ unit.definitions :=
+  wrapper_included l (rendered_defs l ran) _ present
+
 theorem Emission.wrapper (h : Emission r source graph root entry product) :
     entry.wrapper.code ∈ product.unit.definitions := by
   obtain ⟨_,issued⟩ := h.definitions
