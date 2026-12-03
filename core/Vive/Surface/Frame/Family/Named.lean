@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Header
+import Vive.Surface.Frame.Substitution
 
 /-! A family or fragment has an ordered, possibly empty parameter
     list. Its use selects the definition in scope and reads one
@@ -33,7 +34,7 @@ def header (statements : Bool) : Parse (Token × Array String) := do
 structure Use where
   name : String
   family : DeclarationFamily
-  bindings : Std.HashMap String String
+  bindings : Substitution.Bindings
 
 def call (families : DeclarationFamilies) (statements : Bool) : Parse Use := do
   expect (if statements then "expand" else "instantiate")
@@ -43,7 +44,7 @@ def call (families : DeclarationFamilies) (statements : Bool) : Parse Use := do
   expect "("
   let values ← Family.cells family.parameters.size #[]
   expect ")"
-  return ⟨name.text,family,Std.HashMap.ofList (family.parameters.toList.zip values.toList)⟩
+  return ⟨name.text,family,Substitution.environment family.parameters values⟩
 
 def application (path line : String) (number : Nat) (families : DeclarationFamilies) (statements := false) :=
   readLine (call families statements) path line number

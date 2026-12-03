@@ -75,6 +75,14 @@ theorem fold_text (parts : List Segment) (out : ExpandedRow) :
   | nil => simp
   | cons s ss ih => simp [ih,emit_text]
 
+def rendered (env : Bindings) (xs : List Char) := (parts env xs).flatMap Segment.output
+
+theorem text_eq (row : String) (env) : text row env = String.mk (rendered env row.toList) := by
+  unfold text
+  rw [scan_eq]
+  apply String.ext
+  exact fold_text _ _
+
 theorem fold_file (parts : List Segment) (out : ExpandedRow) :
     (parts.foldl emit out).origin.file = out.origin.file ∧
       (parts.foldl emit out).origin.number = out.origin.number := by

@@ -1,26 +1,20 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Block
+import Vive.Surface.Frame.Family.Arithmetic
 import Vive.Surface.Frame.Family.Named
-import Vive.Surface.Frame.Family.Directive
-import Vive.Surface.Frame.Family.Template
 import Vive.Surface.Frame.Operands
 import Vive.Surface.Frame.CodeColumns
 import Vive.Core.ByteLiterals
-import Vive.Surface.Frame.Substitution
 import ViveCodeLookup
 
 namespace Vive.Surface.Frame
 
-private def instantiate (row : String) (bindings : Std.HashMap String String) : String :=
-  (Substitution.scan row bindings 0 0 ⟨"",{number := 0}⟩).text
-
 def bindName (bindings : Std.HashMap String String) (name : String) : String :=
-  if name.contains '{' then instantiate name bindings else bindings.getD name name
+  if name.contains '{' then Substitution.text name bindings else bindings.getD name name
 
 /-- Instantiate one row while translating columns into the containing
     scope. Token line numbers and constructor metadata stay intact. -/
 def bindRow (names values : Array String) (removed : Nat) (template : Array Token) :=
-  let bindings := Std.HashMap.ofList (names.toList.zip values.toList)
+  let bindings := Substitution.environment names values
   template.map fun t => {t with text := bindName bindings t.text,column := t.column-removed}
 
 /-- Only an explicit |> row interpolates assembly. Do not tokenize macros,
@@ -54,34 +48,6 @@ private def expandLine (file : String) (origin : RowOrigin) (row : String) (inde
     out := out.replace (name.length+2) value
     i := row.next i
   return out
-
-def arithmeticMode? (line : Substring) : Option Source.WordArithmetic :=
-  if !FamilyDirective.starts line "arithmetic" then none else
-    match Source.lineTokens line with
-    | ["arithmetic", "checked"] => some .checked
-    | ["arithmetic", "wrapping"] => some .wrapping
-    | _ => none
-
-private def modeLine : Source.WordArithmetic → String
-  | .checked => "arithmetic checked"
-  | .wrapping => "arithmetic wrapping"
-
-/-- Only the last generated arithmetic directive affects subsequent definitions.
-    A template can substitute the directive name as well as its argument. -/
-private def StaticBlock.arithmetic? (block : StaticBlock) :
-    Option Source.WordArithmetic := Id.run do
-  let mut candidates := []
-  for line in block.body.rows do
-    let row := line.drop block.body.indent
-    let head := row.takeWhile (!·.isWhitespace)
-    if head == "arithmetic" || block.family.names.contains head || head.contains '{' then
-      candidates := row :: candidates
-  if candidates.isEmpty then return none
-  for values in block.family.rows.reverse do
-    let bindings := Std.HashMap.ofList (block.family.names.toList.zip values.toList)
-    for row in candidates do
-      if let some mode := arithmeticMode? (instantiate row bindings).toSubstring then return some mode
-  return none
 
 private def collectFamilies (path : String) (lines : Array String) (hidden : Std.HashSet Nat) :
     Except String DeclarationFamilies := do
@@ -208,13 +174,13 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
       let ⟨_,family,bindings⟩ ← DeclarationFamily.application path line (i+1) families
       let mut mode := family.arithmetic
       if mode != arithmetic then
-        rows := rows.push ⟨modeLine mode,{number := i+1}⟩
+        rows := rows.push ⟨arithmeticLine mode,{number := i+1}⟩
       for j in [:family.body.size] do
         let row ← family.expandRow j bindings
         mode := (arithmeticMode? row.text.toSubstring).getD mode
         rows := rows.push row
       if mode != arithmetic then
-        rows := rows.push ⟨modeLine arithmetic,{number := i+1}⟩
+        rows := rows.push ⟨arithmeticLine arithmetic,{number := i+1}⟩
       expanded := true
       i := i+1
     else if !FamilyDirective.selection line.toSubstring then
@@ -226,7 +192,7 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
       expanded := true
       i := stop
       for values in f.rows do
-        let bindings := Std.HashMap.ofList (f.names.toList.zip values.toList)
+        let bindings := Substitution.environment f.names values
         for j in [:body.size] do
           let row ← expandLine path {number := first+j+1} body[j]! indent bindings
           arithmetic := (arithmeticMode? row.text.toSubstring).getD arithmetic
