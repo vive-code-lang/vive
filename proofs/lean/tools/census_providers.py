@@ -3,6 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
+from pathlib import Path
 import subprocess
 import tarfile
 
@@ -74,3 +75,23 @@ def discover(base, source, prepared, exe, selected, compiler):
                           admittedProviders=available, attemptedBindings=available * len(clients),
                           clientsWithBinding=len(linked), admittedPairs=len(jobs)))
     return sorted(jobs, key=lambda j: (j['path'], j['provider']))
+
+def imports(previous, source):
+    """Query each loaded client module directly with its original provider."""
+    with tarfile.open(previous) as t:
+        queried = {(j['path'], j.get('provider')) for j in json.load(t.extractfile('cohort.json'))}
+        for row in map(json.loads, t.extractfile('results.jsonl')):
+            job = row['input']
+            provider = job.get('provider')
+            for label, physical in row.get('supplied', {}).get('client', {}).items():
+                if job['kind'] in ('vendored', 'forwarding'):
+                    base = f"$CENSUS/{job['kind']}/{provider}/{job['path']}/"
+                    name = physical.removeprefix(base)
+                    path = job['copies'].get(name, str(Path(job['path']).parent / name))
+                else:
+                    path = physical.removeprefix('$CENSUS/source/')
+                pair = (path, provider)
+                if pair not in queried and (source / path).is_file():
+                    queried.add(pair)
+                    yield dict(kind='dependency', path=path, provider=provider,
+                               evidence=dict(client=job['path'], label=label))

@@ -133,7 +133,7 @@ def run(args, work):
     def selected(path):
         return not args.select or any(fnmatchcase(str(path), pat) for pat in args.select)
 
-    previous = args.repeat or args.discover
+    previous = args.repeat or args.discover or args.imports
     if previous:
         meta, cohort = repeat(previous, prepared if args.repeat else None)
         revision = meta['sourceRevision']
@@ -157,6 +157,8 @@ def run(args, work):
         kind = 'package' if job['kind'] == 'fixture' else job['kind']
         return selected(job['path']) and (not args.kind or kind in args.kind)
 
+    if args.imports:
+        cohort = providers.imports(args.imports, source)
     if not args.discover:
         cohort = list(filter(wanted, cohort))
         if not cohort:
@@ -221,10 +223,11 @@ def main():
     choice = p.add_mutually_exclusive_group()
     choice.add_argument('--source-revision', help='Git revision of the source corpus, defaults to compiler HEAD')
     choice.add_argument('--repeat', type=Path, help='replay the source revision, queries and fixtures from this archive')
+    choice.add_argument('--imports', type=Path, help='promote imported modules of supplied clients to entries with the same provider')
     choice.add_argument('--discover', type=Path, help='try supplied providers for unadmitted files in this archive')
     p.add_argument('--grammar-revision', help='use the Surface EBNF from this Git revision for recognition')
     p.add_argument('--select', action='append', help='include sources or manifests matching this glob')
-    p.add_argument('--kind', choices=['file', 'package', 'client', 'binding', 'vendored', 'host', 'forwarding', 'trial'], action='append',
+    p.add_argument('--kind', choices=['file', 'package', 'client', 'binding', 'vendored', 'host', 'forwarding', 'trial', 'family', 'dependency'], action='append',
                    help='limit the survey to this input context, including fixture variants for packages')
     p = commands.add_parser('compare', help='compare per-entry coverage for two runs')
     p.add_argument('before', type=Path)
