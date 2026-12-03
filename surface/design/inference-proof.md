@@ -711,6 +711,15 @@ declaration reader supplies the Core headers.
 [Manifest receipt](../../proofs/lean/ViveProofs/Effects/Package/Manifest/Capture.lean) ·
 [Loader to query](../../proofs/lean/ViveProofs/Effects/Package/Manifest.lean)
 
+An explicit import alias takes precedence over the enclosing module’s
+name at a qualified call. With `module relay; import lib as relay;`,
+`relay.id()` selects `lib.id` and an unqualified `id()` selects the
+local declaration. `Qualifiers.resolves_iff` proves the module choice.
+For a qualified public value with its name free in the file-private
+table, `Qualifiers.target` proves that physical rewriting uses the
+canonical member key of the logical forwarding destination.
+[Qualified calls](../../proofs/lean/ViveProofs/Effects/Package/Qualifiers.lean)
+
 An exact local module name has priority over a generated package
 qualifier. In a package named `owner`, the declared modules `owner.a`
 and `a` keep their own names in either manifest order.

@@ -80,6 +80,25 @@ class PackageSignatures(unittest.TestCase):
                     result = self.invoke(folder, 'run', pkg, '--entry', 'client.pick', '--inputs', '1')
                     self.assertEqual(result['result'], 1)
 
+    def test_import_alias_selects_its_owner_when_named_after_the_calling_module(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            pkg = folder / 'pkg'
+            pkg.mkdir()
+            (pkg / 'vive.toml').write_text(
+                '[package]\nname="same"\nversion="1"\n'
+                '[[module]]\nname="lib"\nsurface=["lib.vive"]\n'
+                '[[module]]\nname="relay"\nsurface=["relay.vive"]\n')
+            (pkg / 'lib.vive').write_text('module lib; pub id(x:Bool)->Bool !{spawn} { return x; }')
+            relay = pkg / 'relay.vive'
+            body = ('module relay; import lib as relay; pub id(x:Bool)->Bool { return false; } '
+                    'pub pick = relay.id();')
+            relay.write_text(body)
+            result = self.invoke(folder, 'run', pkg, '--entry', 'relay.pick', '--inputs', '1')
+            self.assertEqual(result['result'], 1)
+            relay.write_text(body + ' pub caller(x:Bool)->Bool { return pick(x); }')
+            self.assertIn('S_EFFECT', self.invoke(folder, 'check', pkg, expected=1))
+
     def test_shared_grant_survives_a_separately_typed_implementation(self):
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary)

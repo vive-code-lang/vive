@@ -5,8 +5,8 @@ import ViveProofs.Parser.Layout.Retained.Physical
 import ViveProofs.Parser.Layout.Template.Binding
 import ViveProofs.Parser.Layout.Calls.Holes
 import ViveProofs.Parser.Family.Checked
-import ViveProofs.Parser.Family.Mode.Actual
-import ViveProofs.Parser.Family.Grammar.Declared
+import ViveProofs.Parser.Family.Collection.Origin
+import ViveProofs.Parser.Family.Collection.Determinism
 import ViveProofs.Parser.Family.Directive.File
 import ViveProofs.Parser.Layout.Stack
 import ViveProofs.Parser.Layout.Locations
@@ -136,6 +136,14 @@ literal-pipe and interpolated assembly outputs and exact errors.
 For a row read from a template, `Assembly.template` and
 `Rendered.mapping` give its full sequence of copies and substitutions.
 `Mapping.locate` pins each changed width to its original columns.
+`Family.Collection.collected_iff` specifies the whole-file discovery of
+named templates as a deterministic walk. Its distinct publications
+retain source order and disjoint intervals. `Collection.lookup_iff`
+recovers the exact definition and preceding arithmetic state from
+an environment lookup. `Origin.header` supplies the maintained
+EBNF derivation, `Origin.member` gives the authored line position,
+and `Origin.render_iff` connects each row to the source-column map.
+Malformed files yield located diagnostics.
 `Captured.authored` identifies the exact indexed LF-delimited source
 interval. `AuthoredAt.step` shows that the forward loader at this row
 and header uses precisely the tokens in the retained catalog.

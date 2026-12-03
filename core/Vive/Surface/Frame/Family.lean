@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Arithmetic
+import Vive.Surface.Frame.Family.Collection
 import Vive.Surface.Frame.Family.Render
 import Vive.Surface.Frame.Operands
 import Vive.Surface.Frame.CodeColumns
@@ -16,43 +16,6 @@ def bindName (bindings : Std.HashMap String String) (name : String) : String :=
 def bindRow (names values : Array String) (removed : Nat) (template : Array Token) :=
   let bindings := Substitution.environment names values
   template.map fun t => {t with text := bindName bindings t.text,column := t.column-removed}
-
-private def collectFamilies (path : String) (lines : Array String) (hidden : Std.HashSet Nat) :
-    Except String DeclarationFamilies := do
-  let mut families := {}
-  let mut arithmetic := Source.WordArithmetic.checked
-  let mut i := 0
-  while i < lines.size do
-    if hidden.contains (i+1) then
-      i := i+1
-      continue
-    let header := lines[i]!
-    if FamilyDirective.selection header.toSubstring then
-      let block ← StaticBlock.read path lines i
-      arithmetic := block.arithmetic?.getD arithmetic
-      i := block.body.stop
-      continue
-    arithmetic := (arithmeticMode? header.toSubstring).getD arithmetic
-    i := i+1
-    unless FamilyDirective.defines header.toSubstring do continue
-    let statements := FamilyDirective.starts header.toSubstring "fragment"
-    let (n,args) ← DeclarationFamily.readLine (DeclarationFamily.header statements) path header i
-    if families.contains n.text then failAt path n.toSite "S_SYNTAX" s!"duplicate family '{n.text}'"
-    let ⟨_,stop,indent,body⟩ ← FamilyBody.read path lines i
-    for j in [:body.size] do
-      let line := body[j]!.drop indent
-      if ["import","family","fragment","instantiate"].any (FamilyDirective.starts line.toSubstring) ||
-          (!statements && FamilyDirective.selection line.toSubstring) then
-        failAt path (Site.atPosition (i+j+1) 1) "S_SYNTAX" "unexpected module directive in a template"
-    families := families.insert n.text ⟨args,body,path,i+1,indent,statements,arithmetic⟩
-    i := stop
-  return families
-
-/-- A declaration family contributes code only when instantiated in a module.
-    Its parameters occupy complete symbols or explicit name interpolations. -/
-def declarationFamilies (path source : String) : Except String DeclarationFamilies :=
-  let (lines,hidden) := Source.Comments.templateRows source
-  collectFamilies path lines hidden
 
 def hasCodeLookup (line : Substring) : Bool :=
   (line.dropPrefix? "codes ".toSubstring).isSome &&
@@ -109,7 +72,7 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
   let (lines,hidden) := Source.Comments.templateRows source
   let defines := fun (s : String) => FamilyDirective.defines s.toSubstring
   let families ← if lines.any defines then do
-    let own ← collectFamilies path lines hidden
+    let own ← Collection.run path lines hidden
     pure (own.fold (fun env n f => env.insert n f) imports)
     else pure imports
   let mut arithmetic := Source.WordArithmetic.checked
