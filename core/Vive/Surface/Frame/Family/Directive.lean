@@ -1,0 +1,40 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Lexer
+
+/-! Identify declaration families and fragment calls before the
+    compiler selects a module reader. A keyword followed by a name
+    has intervening whitespace or a block comment. The binder of a
+    static selection can begin immediately after 'for'. -/
+namespace Vive.Surface.Frame.FamilyDirective
+
+def gap (tail : Substring) :=
+  (!tail.isEmpty && tail.front.isWhitespace) || (tail.dropPrefix? "/*".toSubstring).isSome
+
+def after (row : Substring) (name : String) := (row.dropPrefix? name.toSubstring).filter gap
+
+def starts (row : Substring) (name : String) := (after row name).isSome
+
+/-- First visible token within the physical row, using the mixed
+    scanner's maximal token and trivia spans. -/
+def nextWord (source : String) (stop pos : Nat) : Except String (Option String) :=
+  if h : pos < source.utf8ByteSize ∧ pos < stop then
+    Lexer.scanStep source "" true pos 1 1 h.1 fun i _ _ text =>
+      if i.val > stop then .ok none
+      else if text.isSome then .ok text
+      else nextWord source stop i.val
+  else .ok none
+termination_by stop-pos
+decreasing_by have := i.property; omega
+
+def selection (row : Substring) :=
+  (after row "static").any fun tail =>
+    (nextWord tail.str tail.stopPos.byteIdx tail.startPos.byteIdx).toOption.join == some "for"
+
+def defines (row : Substring) := starts row "family" || starts row "fragment"
+
+def invokes (row : Substring) := row.front.isWhitespace && starts row.trimLeft "expand"
+
+def any (row : Substring) :=
+  selection row || defines row || starts row "instantiate" || invokes row
+
+end Vive.Surface.Frame.FamilyDirective

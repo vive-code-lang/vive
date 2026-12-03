@@ -1,0 +1,92 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Directive.First
+import ViveProofs.Text.StripPrefix
+
+/-! The physical-row recognizer consumes a keyword, its exact suffix
+    and intervening trivia. Its decision applies equally to a copied
+    line and to a window of a file. -/
+namespace ViveProofs.Parser.Family.Directive
+open Vive.Surface.Frame.FamilyDirective
+open Text (window width Suffix)
+
+def Gap (tail : List Char) :=
+  tail.head?.any Char.isWhitespace ∨ ∃ xs, tail = "/*".toList ++ xs
+
+def Prefix (name : String) (row tail : List Char) := row = name.toList ++ tail ∧ Gap tail
+
+private theorem comment (h : Suffix src i (tail ++ rest)) :
+    ((window src i tail).dropPrefix? "/*".toSubstring).isSome ↔ ∃ xs, tail = "/*".toList ++ xs := by
+  rw [Option.isSome_iff_exists]
+  simp only [h.dropPrefix_window]
+  constructor
+  · rintro ⟨_,xs,same,_⟩; exact ⟨xs,same⟩
+  · rintro ⟨xs,same⟩; exact ⟨_,xs,same,rfl⟩
+
+theorem gap_iff (h : Suffix src i (tail ++ rest)) : gap (window src i tail) ↔ Gap tail := by
+  simp only [gap,Gap,Bool.or_eq_true,comment h,Bool.and_eq_true,Bool.not_eq_true',Bool.eq_false_iff,ne_eq,Text.window_empty]
+  cases tail with
+  | nil => simp
+  | cons c more => rw [h.front_window]; simp
+
+private theorem remaining (h : Suffix src i (row ++ rest)) (match_ : row = pre ++ tail) :
+    Suffix src (i+width pre) (tail ++ rest) := by
+  rw [match_,List.append_assoc] at h
+  exact Suffix.advance h
+
+theorem after_iff (h : Suffix src i (row ++ rest)) :
+    after (window src i row) name = some suffix ↔
+      ∃ tail, Prefix name row tail ∧ suffix = window src (i+width name.toList) tail := by
+  rw [after,Option.filter_eq_some,Option.mem_def,h.dropPrefix_window]
+  constructor
+  · rintro ⟨⟨tail,match_,rfl⟩,trivia⟩
+    exact ⟨tail,⟨match_,(gap_iff (remaining h match_)).mp trivia⟩,rfl⟩
+  · rintro ⟨tail,⟨match_,trivia⟩,rfl⟩
+    exact ⟨⟨tail,match_,rfl⟩,(gap_iff (remaining h match_)).mpr trivia⟩
+
+def Starts (row : List Char) (name : String) := ∃ tail, Prefix name row tail
+
+theorem starts_iff (h : Suffix src i (row ++ rest)) : starts (window src i row) name ↔ Starts row name := by
+  rw [starts,Option.isSome_iff_exists]
+  simp only [after_iff h]
+  constructor
+  · rintro ⟨_,tail,match_,_⟩; exact ⟨tail,match_⟩
+  · rintro ⟨tail,match_⟩; exact ⟨_,tail,match_,rfl⟩
+
+def Selection (row rest : List Char) :=
+  ∃ tail, Prefix "static" row tail ∧ First (tail ++ rest) (width tail) "for"
+
+private theorem unwrapped (x : Except String (Option String)) : x.toOption.join = some word ↔ x = .ok (some word) := by
+  cases x <;> simp [Except.toOption]
+
+private theorem anyWord (x : Option α) (p : α → Bool) : x.any p ↔ ∃ y, x = some y ∧ p y := by cases x <;> simp
+
+theorem selection_iff (h : Suffix src i (row ++ rest)) : selection (window src i row) ↔ Selection row rest := by
+  unfold selection Selection
+  rw [anyWord]
+  simp only [after_iff h,beq_iff_eq,unwrapped]
+  constructor
+  · rintro ⟨_,⟨tail,match_,rfl⟩,word⟩
+    exact ⟨tail,match_,(next_iff (remaining h match_.1) _).mp word⟩
+  · rintro ⟨tail,match_,word⟩
+    exact ⟨_,⟨tail,match_,rfl⟩,(next_iff (remaining h match_.1) _).mpr word⟩
+
+def Invocation (row : List Char) :=
+  row.head?.any Char.isWhitespace ∧ Starts (row.dropWhile Char.isWhitespace) "expand"
+
+theorem invokes_iff (h : Suffix src i (row ++ rest)) : invokes (window src i row) ↔ Invocation row := by
+  rw [invokes,h.trimLeft_window,Bool.and_eq_true,starts_iff (h.afterWhile _)]
+  cases row with
+  | nil =>
+    have none_ : ¬Starts [] "expand" := by rintro ⟨_,eq,_⟩; cases eq
+    simp [Invocation,none_]
+  | cons c cs => rw [h.front_window]; rfl
+
+def Recognized (row rest : List Char) :=
+  Selection row rest ∨ Starts row "family" ∨ Starts row "fragment" ∨ Starts row "instantiate" ∨ Invocation row
+
+theorem any_iff (h : Suffix src i (row ++ rest)) :
+    Vive.Surface.Frame.FamilyDirective.any (window src i row) ↔ Recognized row rest := by
+  simp only [Vive.Surface.Frame.FamilyDirective.any,Recognized,defines,Bool.or_eq_true,
+    selection_iff h,starts_iff h,invokes_iff h,or_assoc]
+
+end ViveProofs.Parser.Family.Directive
