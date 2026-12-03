@@ -2,6 +2,7 @@
 import Lean
 import ViveProofs.Exports
 import ViveProofs.Renderer.Hosted
+import ViveProofs.Renderer.Ordered.Runtime
 
 /-! Replay a public result from a retained source, including refusal
     at input validation and refusal inside the worker. -/
@@ -242,6 +243,49 @@ run_cmd
     let edited := {raw with unit := {raw.unit with definitions}}
     if (Vive.Compiler.Rendered.Motion.readArtifact t.selected.graph "mix" (.ok edited)
         (Thunk.pure (.ok c.cold.target))).isOk then throwError "validated an incorrect motion recurrence"
+
+-- The runtime count rejects an ascent that wraps before its ordinary test can fail.
+private def stride := "private foreign trusted nounwind proc pulse c vv_pulse in value:word ok = err =
+proc mix in seed:word limit:word result?:word ok = result err =
+  locals i:word sample:word
+  set i seed
+loop:
+  lt i limit else done
+  mul sample i 7
+  call pulse sample else refused
+  add i i 8
+  jump loop
+done: set result i
+  return ok
+refused: return err
+end"
+
+open Vive.C.Scalar.Foreign in
+run_cmd
+  let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  unless (Vive.C.Scalar.Ordered.Runtime.inspect? header).isSome do throwError "unresolved trip helper"
+  let files : Vive.Source.Files := {texts := [("stride.vive",stride)]}
+  let t ← IO.ofExcept (Surface.certify files "mix")
+  let req : Exports.Request := {symbol := "vive_mix", options := {trusted := ["stride.vive"]}}
+  let c ← IO.ofExcept (Exports.Motion.certifyHosted t.selected req)
+  let issued := req.emit t.input "mix"
+  let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 (some 99) true)
+  let maxWord : UInt64 := 18446744073709551615
+  for (start,limit,expected,events) in [(maxWord-1,maxWord,none,[maxWord-1,6,14,22]),
+      (0,17,some 24,[0,8,16]),(1,1,some 1,[])] do
+    let host : Service (List Words) := fun _ args xs => (⟨xs.length < 3,#[]⟩,args :: xs)
+    for fast in [false,true] do
+      let macros := fun key => fast && key == "__OPTIMIZE__"
+      let (.returned ok out,calls) := Exports.Target.serviceCall macros issued host [start.toNat,limit.toNat] 0 caller 100 []
+        | throwError "missing counted-loop return"
+      unless calls.reverse == events.map (fun v => #[some (v*7)]) && ok == expected.isSome &&
+          (out 0).bind (·.contents) == some (expected.getD 99) do throwError "incorrect counted-loop trace"
+  let raw ← IO.ofExcept issued
+  for (before,after_) in [("VV_LOOP_LT","VV_LOOP_LE"),("++lap","lap += 2"),("+= UINT64_C(56)","+= UINT64_C(8)")] do
+    let definitions := raw.unit.definitions.map (·.replace before after_)
+    let edit := {raw with unit := {raw.unit with definitions}}
+    if (Vive.Compiler.Rendered.Motion.readArtifact t.selected.graph "mix" (.ok edit)
+        (Thunk.pure (.ok c.cold.target))).isOk then throwError "accepted an incorrect counted loop"
 
 private def retained := "private foreign trusted nounwind proc pulse c vv_pulse in value:word ok = err =
 proc retain in x:word result?:word ok = result err =

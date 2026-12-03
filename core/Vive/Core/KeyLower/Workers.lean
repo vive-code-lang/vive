@@ -11,8 +11,6 @@ open Result
 inductive Rescoped (original : CheckedProc) : CheckedProc → Prop where
   | same : Rescoped original original
   | hide (prior : Rescoped original q) : Rescoped original {q with decl := {q.decl with isPrivate := true}}
-  | expose (prior : Rescoped original q) (header : Proc) (values : header.valueInputs ≠ []) :
-      Rescoped original {q with decl := ValueInputs.publicScope q.decl header}
 
 theorem Rescoped.body (h : Rescoped a b) : b.decl.body = a.decl.body ∧ b.graph = a.graph := by
   induction h <;> first | exact ⟨rfl, rfl⟩ | assumption
@@ -25,11 +23,8 @@ theorem Rescoped.signature (h : Rescoped a b) :
     local names and layout independently of its export status. -/
 def unhide (q : CheckedProc) := {q with decl := {q.decl with isPrivate := false}}
 
-theorem Rescoped.unhide (h : Rescoped a b) (plain : b.decl.valueInputs = []) : unhide b = unhide a := by
-  induction h with
-  | same => rfl
-  | hide _ ih => exact ih plain
-  | expose _ _ values _ => exact (values plain).elim
+theorem Rescoped.unhide (h : Rescoped a b) : unhide b = unhide a := by
+  induction h <;> first | rfl | assumption
 
 private def Workers (p : Checked) (qs : List CheckedProc) :=
   ∀ q ∈ qs, ∃ a ∈ p.procs, Rescoped a q
@@ -44,12 +39,8 @@ theorem procedure_member {p : Checked} (found : p.procedure name = .ok q) : q �
   cases atName : p.procs.find? (·.decl.name == name) <;> simp only [atName, Option.elim] at found <;> cases found
   exact List.mem_of_find?_eq_some atName
 
-private theorem lookup_mem {xs : List (String × Proc)} (h : xs.lookup n = some d) : (n,d) ∈ xs := by
-  obtain ⟨before,after,rfl,_⟩ := List.lookup_eq_some_iff.mp h
-  simp
-
 theorem ConcreteImage.prune_workers (image : ConcreteImage)
-    (done : image.prune source checked entry roots = .ok graph) : Pruned checked graph := by
+    (done : image.prune checked entry roots = .ok graph) : Pruned checked graph := by
   obtain ⟨used, _, done⟩ := bind_ok done
   obtain ⟨procs, mapped, done⟩ := bind_ok done
   have original : Workers checked procs := by
@@ -67,22 +58,8 @@ theorem ConcreteImage.prune_workers (image : ConcreteImage)
     obtain ⟨a, member, prior⟩ := original x old
     refine ⟨a, member, ?_⟩
     split <;> first | exact prior | exact prior.hide
-  cases flag : (source.procs.filter fun proc => !proc.decl.valueInputs.isEmpty).isEmpty <;>
-    simp only [flag, Bool.false_eq_true, ↓reduceIte, pure_bind] at done <;> cases done
-  · refine ⟨rfl, rfl, rfl, fun b hit => ?_⟩
-    obtain ⟨x, old, rfl⟩ := List.mem_map.mp hit
-    obtain ⟨a, member, prior⟩ := kept x old
-    refine ⟨a, member, ?_⟩
-    split <;> try exact prior
-    rename_i header lookup
-    apply prior.expose header
-    obtain ⟨_, _, pair⟩ := List.mem_filterMap.mp (lookup_mem lookup)
-    obtain ⟨q, hit, eq⟩ := Option.map_eq_some.mp pair
-    have header_ := congrArg Prod.snd eq
-    change q.decl = header at header_
-    rw [← header_]
-    simpa using (List.mem_filter.mp (List.mem_of_find?_eq_some hit)).2
-  · exact ⟨rfl, rfl, rfl, kept⟩
+  cases done
+  exact ⟨rfl, rfl, rfl, kept⟩
 
 theorem lowerInstances_build (done : lowerInstances p entry all keep roots = .ok result) :
     (keep = true ∧ result.1 = p) ∨

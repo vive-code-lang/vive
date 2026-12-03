@@ -2,6 +2,7 @@
 import Vive.Core.Reference.Library.WordMap.Clear.Worker
 import Vive.Core.Reference.Library.WordMap.Query
 import Vive.Core.Reference.Library.Adapter.Structure
+import Vive.Core.Reference.Library.Adapter.Cases
 
 /-! The public clear operation preserves the backing width, publishes
     Ok(Done(0)) and removes all pairs with no allocator effects. -/
@@ -19,19 +20,19 @@ structure Certificate (p : Checked) (proc : CheckedProc) where
   clears : ∀ (t : Table), t.width < 2^64 → ∀ policy m,
     Returns p policy (cost.bound t.len) (Machine.frame proc (args t)) m true (output t) m
 
-private structure Sample where
+structure Request where
   table : Table
   fit : table.width < 2^64
   policy : RunPolicy
   mem : Memory
 
-private def values (s : Sample) : Env Unit Bool where
+private def values (s : Request) : Env Unit Bool where
   scalar _ := mask s.table.width
   object updated := if updated then (Table.blank s.table.width).storage else s.table.storage
   policy := s.policy
   memory _ := s.mem
   units := s.table.len
-private abbrev env (s : Sample) := (values s).structured
+private abbrev env (s : Request) := (values s).structured
 
 private abbrev Part := Payload Unit Bool
 private abbrev Frame := Structured Unit Bool
@@ -40,7 +41,7 @@ private def owner (updated : Bool) : Part := .tuple [.atom updated,.word (.ref (
 private def input : Frame := #[(owner false).symbol,.vacant,.vacant]
 private def out : Frame := #[(owner true).symbol,.word (.lit 0),.word (.lit 0)]
 
-private theorem result (d : Sample) : (env d).slots out = output d.table := by
+private theorem result (d : Request) : (env d).slots out = output d.table := by
   unfold output Table.owner
   rw [Table.blank_width]; rfl
 
@@ -56,13 +57,23 @@ private def reader [DecidableEq Instr] (p : Checked) : Reader env p where
     none
   primitive := structured? values
 
+def spec (r : Request) : Call := ⟨args r.table,r.mem,r.policy,r.table.len,true,output r.table,r.mem⟩
+
+def paths [DecidableEq Instr] (p : Checked) : Family spec Unit Unit Part p where
+  all := [()]
+  covers := by rintro ⟨⟩; decide
+  input _ := Request
+  request _ := id
+  complete x := ⟨(),x,rfl⟩
+  world _ := env
+  pattern _ := ⟨input,true,out,0⟩
+  meaning _ x := by simp only [Pattern.eval,result]; rfl
+  reader _ := reader p
+
 def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) : Option (Certificate p proc) := do
   if h : Shape proc false 0 2 then
-    let cert ← (reader p).check proc input out true
-    return ⟨h,cert.cost,fun t fit policy m => by
-      have run := cert.executes ⟨t,fit,policy,m⟩
-      rw [result] at run
-      exact run⟩
+    let c ← (paths p).certify? proc
+    return ⟨h,c.cost,fun t fit policy m => c.executes ⟨t,fit,policy,m⟩⟩
   none
 
 end Clear

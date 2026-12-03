@@ -12,6 +12,7 @@ open Scalar (Expr Place Tokens)
 inductive Block where
   | call (site : Call.Site)
   | jump (target : String)
+  | borrow (dst src : Place) (target : String)
   | assign (dst : Place) (value : Expr) (target : String)
   | branch (test : Expr) (yes no : String)
   | packed (t : Packed)
@@ -23,6 +24,9 @@ abbrev Worker := Scalar.Worker Block Variable
 
 namespace Parser
 private def block : Tokens → Option (Block × Tokens)
+  | .name dst :: .symbol "=" :: .symbol "&" :: .name src :: .symbol ";" :: ts => do
+    let (target,rest) ← Scalar.Parser.jump ts
+    return (.borrow (.name dst) (.name src) target,rest)
   | .name "return" :: .name "true" :: .symbol ";" :: ts => some (.ret true,ts)
   | .name "return" :: .name "false" :: .symbol ";" :: ts => some (.ret false,ts)
   | ts => do
@@ -114,6 +118,7 @@ def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) (host : ByteIO.H
   | .call _ => none
   | .ret ok => return .returned ok s m
   | .jump l => return .running ⟨l,s,m⟩
+  | .borrow dst src l => return .running ⟨l,← capture vars s dst src,m⟩
   | .assign p e l =>
     let n ← value (lookup vars s) e
     return .running ⟨l,← putWord vars s p n,m⟩
@@ -133,7 +138,7 @@ def run (w : Worker) (fuel : Nat) (f : Frame) : Status := match fuel with
     | result => result
 
 def initial (w : Worker) (args : Slots) (heap : Heap) : Frame :=
-  ⟨w.entry,args ++ Array.replicate w.locals.length none,heap⟩
+  ⟨w.entry,inherit args ++ Array.replicate w.locals.length none,heap⟩
 
 def runWorker (text : String) (fuel : Nat) (args : Slots) (heap : Heap) : Status :=
   match Parser.worker text with

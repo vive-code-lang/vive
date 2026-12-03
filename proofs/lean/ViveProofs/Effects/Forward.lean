@@ -2,8 +2,9 @@
 import Vive.Surface.Resolve.Contracts
 import Vive.Core.Result
 
-/-! S-EFFECT-001 for forwarding. A successful expansion inherits the effect
-    annotation of a concrete target at the end of a finite alias chain. -/
+/-! S-EFFECT-001 for forwarding. A successful expansion follows a
+    finite alias chain to a concrete result contract. Ordinary aliases
+    also inherit that contract's effect annotation. -/
 namespace ViveProofs.Effects.Forward
 open Vive.Surface Vive.Surface.Resolve
 open Vive.Core.Result (bind_ok)
@@ -16,33 +17,37 @@ def Inherits (source target : FunctionDecl) :=
 def CallsAt (fn : FunctionDecl) (site : Site) (target : Token) :=
   ∃ args, fn.body = .statements #[.ret site (some (.call target args))]
 
-private theorem applied (ok : applyForward ds a f target bindings base = .ok fn) :
-    Inherits fn base ∧ CallsAt fn a.decl.name.toSite target ∧ fn.typeParameters = f.typeParameters := by
+def Projects (policy : ForwardPolicy) (alias target output : FunctionDecl) :=
+  output.result = target.result ∧ output.effects = policy.effects alias target
+
+theorem applied (ok : applyForward policy ds a f target bindings base = .ok fn) :
+    Projects policy f base fn ∧ CallsAt fn a.decl.name.toSite target ∧ fn.typeParameters = f.typeParameters ∧
+      fn.implementationEffects = f.implementationEffects := by
   unfold applyForward at ok
   obtain ⟨_,_,ok⟩ := bind_ok ok
   obtain ⟨⟨params,args⟩,_,ok⟩ := bind_ok ok
   obtain ⟨_,_,ok⟩ := bind_ok ok
   cases Except.ok.inj ok
-  exact ⟨⟨rfl,rfl⟩,⟨_,rfl⟩,rfl⟩
+  exact ⟨⟨rfl,rfl⟩,⟨_,rfl⟩,rfl,rfl⟩
 
-inductive Resolves (ds : Declarations) : String → FunctionDecl → Prop where
-  | direct (found : (ds.get! n).decl.value = .function f) (done_ : Terminal f) : Resolves ds n f
+inductive Resolves (policy : ForwardPolicy) (ds : Declarations) : String → FunctionDecl → Prop where
+  | direct (found : (ds.get! n).decl.value = .function f) (done_ : Terminal f) : Resolves policy ds n f
   | next (found : (ds.get! n).decl.value = .function alias)
-      (link : alias.body = .forwarding t bs) (tail : Resolves ds t.text target)
-      (made : applyForward ds (ds.get! n) alias t bs target = .ok fn) : Resolves ds n fn
+      (link : alias.body = .forwarding t bs) (tail : Resolves policy ds t.text target)
+      (made : applyForward policy ds (ds.get! n) alias t bs target = .ok fn) : Resolves policy ds n fn
 
-theorem Resolves.member (r : Resolves ds n fn) : n ∈ ds := by
+theorem Resolves.member (r : Resolves policy ds n fn) : n ∈ ds := by
   cases r with
   | direct found _ | next found _ _ _ => exact hasFunction found
 
-theorem Resolves.procedure (r : Resolves ds n fn) :
+theorem Resolves.procedure (r : Resolves policy ds n fn) :
     ∃ source, (ds.get! n).decl.value = .function source ∧ fn.typeParameters = source.typeParameters := by
   cases r with
   | direct h _ => exact ⟨_,h,rfl⟩
-  | next h _ _ made => exact ⟨_,h,(applied made).2.2⟩
+  | next h _ _ made => exact ⟨_,h,(applied made).2.2.1⟩
 
-def Records (ds : Declarations) (s : ForwardState) :=
-  ∀ n fn, s.resolved[n]? = some fn → Resolves ds n fn
+def Records (policy : ForwardPolicy) (ds : Declarations) (s : ForwardState) :=
+  ∀ n fn, s.resolved[n]? = some fn → Resolves policy ds n fn
 
 def Extends (initial final : ForwardState) :=
   ∀ (n : String) f, initial.resolved[n]? = some f → final.resolved[n]? = some f
@@ -50,18 +55,18 @@ def Extends (initial final : ForwardState) :=
 def Alias (ds : Declarations) (key : String) := ∃ alias t bs,
   (ds.get! key).decl.value = .function alias ∧ alias.body = .forwarding t bs
 
-structure Checked (ds : Declarations) (key : String) (fn : FunctionDecl)
+structure Checked (policy : ForwardPolicy) (ds : Declarations) (key : String) (fn : FunctionDecl)
     (initial final : ForwardState) : Prop where
-  valid : Resolves ds key fn
-  records : Records ds final
+  valid : Resolves policy ds key fn
+  records : Records policy ds final
   extends_ : Extends initial final
   restored : ∀ n, final.active.contains n = initial.active.contains n
   stored : Alias ds key → final.resolved[key]? = some fn
   writes : ∀ k ∈ final.resolved, k ∈ initial.resolved ∨ Alias ds k
 
-theorem checked (start : Records ds st) (ok : resolveForward ds n st = .ok (fn,out)) :
-    Checked ds n fn st out := by
-  induction n,st using resolveForward.induct ds generalizing fn out with
+theorem checked (start : Records policy ds st) (ok : resolveForward policy ds n st = .ok (fn,out)) :
+    Checked policy ds n fn st out := by
+  induction n,st using resolveForward.induct policy ds generalizing fn out with
   | case1 name st f hit _ =>
     rw [resolveForward,hit] at ok
     obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Except.ok.inj ok)
@@ -85,7 +90,7 @@ theorem checked (start : Records ds st) (ok : resolveForward ds n st = .ok (fn,o
         obtain ⟨ready,filled,ok⟩ := bind_ok ok
         obtain ⟨linked,seen,extended,restored,_,writes⟩ := ih _ has _ idle start called
         obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Except.ok.inj ok)
-        have typed : Resolves ds name ready := .next has alias linked filled
+        have typed : Resolves policy ds name ready := .next has alias linked filled
         refine ⟨typed,?_,?_,?_,fun _ => by simp,?_⟩
         · intro n fn read
           by_cases eq : name = n
@@ -123,7 +128,7 @@ def Depends (ds : Declarations) (target name : String) :=
 
 abbrev Below (ds : Declarations) := Relation.TransGen (Depends ds)
 
-theorem Resolves.unique (a : Resolves ds n f) (b : Resolves ds n g) : f = g := by
+theorem Resolves.unique (a : Resolves policy ds n f) (b : Resolves policy ds n g) : f = g := by
   induction a generalizing g with
   | direct h no =>
     cases b with
@@ -142,7 +147,7 @@ theorem Resolves.unique (a : Resolves ds n f) (b : Resolves ds n g) : f = g := b
       rw [← ih target] at ready
       exact Except.ok.inj (made.symm.trans ready)
 
-theorem Resolves.accessible (valid : Resolves ds n f) : Acc (Depends ds) n := by
+theorem Resolves.accessible (valid : Resolves policy ds n f) : Acc (Depends ds) n := by
   induction valid with
   | direct h no =>
     constructor
@@ -160,26 +165,34 @@ private theorem irrefl (h : Acc r n) : ¬r n n := by
   induction h with
   | intro n _ ih => intro cycle; exact ih n cycle cycle
 
-/-- A successful chain ends at a non-forwarding declaration. Its copied
-    result type and optional annotation include the distinction between an
-    omitted bound and the explicit empty bound. -/
-theorem Resolves.origin (resolved : Resolves ds name f) :
+/-- A successful chain ends at a non-forwarding declaration. Derived
+    signatures copy its optional annotation, preserving explicit emptiness. -/
+theorem Resolves.trace (resolved : Resolves policy ds name f) :
     ∃ leaf target, (leaf = name ∨ Below ds leaf name) ∧ leaf ∈ ds ∧
-      (ds.get! leaf).decl.value = .function target ∧ Terminal target ∧ Inherits f target := by
+      (ds.get! leaf).decl.value = .function target ∧ Terminal target ∧ f.result = target.result ∧
+      (policy = .derived → f.effects = target.effects) := by
   induction resolved with
   | direct found terminal =>
-    exact ⟨_,_,.inl rfl,hasFunction found,found,terminal,rfl,rfl⟩
+    exact ⟨_,_,.inl rfl,hasFunction found,found,terminal,rfl,fun _ => rfl⟩
   | next found alias target made ih =>
     obtain ⟨leaf,base,path,member,decl,final_,res,eff⟩ := ih
     obtain ⟨⟨res',eff'⟩,_⟩ := applied made
-    refine ⟨leaf,base,.inr ?_,member,decl,final_,res'.trans res,eff'.trans eff⟩
-    rcases path with rfl | path
-    · exact .single ⟨_,_,_,found,alias,rfl⟩
-    · exact path.tail ⟨_,_,_,found,alias,rfl⟩
+    refine ⟨leaf,base,.inr ?_,member,decl,final_,res'.trans res,?_⟩
+    · rcases path with rfl | path
+      · exact .single ⟨_,_,_,found,alias,rfl⟩
+      · exact path.tail ⟨_,_,_,found,alias,rfl⟩
+    · rintro rfl
+      exact eff'.trans (eff rfl)
 
-theorem Resolves.immediate (resolved : Resolves ds n f)
+theorem Resolves.origin (resolved : Resolves .derived ds name f) :
+    ∃ leaf target, (leaf = name ∨ Below ds leaf name) ∧ leaf ∈ ds ∧
+      (ds.get! leaf).decl.value = .function target ∧ Terminal target ∧ Inherits f target :=
+  let ⟨leaf,target,path,mem,shape,term,ret,eff⟩ := resolved.trace
+  ⟨leaf,target,path,mem,shape,term,ret,eff rfl⟩
+
+theorem Resolves.immediate (resolved : Resolves policy ds n f)
     (source : (ds.get! n).decl.value = .function alias) (link : alias.body = .forwarding t bs) :
-    ∃ target, Resolves ds t.text target ∧ Inherits f target ∧ CallsAt f (ds.get! n).decl.name.toSite t := by
+    ∃ target, Resolves policy ds t.text target ∧ Projects policy alias target f ∧ CallsAt f (ds.get! n).decl.name.toSite t := by
   cases resolved with
   | direct found no =>
     cases DeclValue.function.inj (found.symm.trans source)
@@ -192,8 +205,8 @@ theorem Resolves.immediate (resolved : Resolves ds n f)
 private def Above (ds : Declarations) (n : String) (active : Std.HashSet String) :=
   ∀ a ∈ active, Below ds n a
 
-private theorem complete (exists_ : Resolves ds n fn) (start : Records ds st) (active : Above ds n st.active) :
-    ∃ out, resolveForward ds n st = .ok (fn,out) := by
+private theorem complete (exists_ : Resolves policy ds n fn) (start : Records policy ds st) (active : Above ds n st.active) :
+    ∃ out, resolveForward policy ds n st = .ok (fn,out) := by
   induction exists_ generalizing st with
   | @direct n fn found terminal =>
     cases hit : st.resolved[n]? with
@@ -233,27 +246,27 @@ private theorem complete (exists_ : Resolves ds n fn) (start : Records ds st) (a
       rw [found]
       simp only [route,fresh,done,made,bind,Except.bind,pure,Except.pure,Bool.false_eq_true,dite_false]
 
-theorem initial : Records ds {} := by simp [Records]
+theorem initial : Records policy ds {} := by simp [Records]
 
 def Idle (s : ForwardState) := ∀ n, ¬ s.active.contains n
 
-theorem Idle.resolve (idle : Idle st) (h : Records ds st) (res : Resolves ds n f) :
-    ∃ out, resolveForward ds n st = .ok (f,out) :=
+theorem Idle.resolve (idle : Idle st) (h : Records policy ds st) (res : Resolves policy ds n f) :
+    ∃ out, resolveForward policy ds n st = .ok (f,out) :=
   complete res h fun k mem => (idle k (Std.HashSet.mem_iff_contains.mp mem)).elim
 
-theorem Checked.idle (c : Checked ds n f st out) (idle : Idle st) : Idle out := fun k => by
+theorem Checked.idle (c : Checked policy ds n f st out) (idle : Idle st) : Idle out := fun k => by
   rw [c.restored]; exact idle k
 
 /-- Exact decision for a fresh forward resolution. Validation of each
     signature, its bound literal arguments and its result name is required. -/
 theorem resolve_iff :
-    (∃ out, resolveForward ds n {} = .ok (fn,out)) ↔ Resolves ds n fn := by
+    (∃ out, resolveForward policy ds n {} = .ok (fn,out)) ↔ Resolves policy ds n fn := by
   constructor
   · rintro ⟨_,ok⟩; exact (checked initial ok).valid
   · intro h; exact complete h initial (by simp [Above])
 
-theorem cycle (path : Below ds n n) : ∃ reason, resolveForward ds n {} = .error reason := by
-  cases hit : resolveForward ds n {} with
+theorem cycle (path : Below ds n n) : ∃ reason, resolveForward policy ds n {} = .error reason := by
+  cases hit : resolveForward policy ds n {} with
   | error e => exact ⟨e,rfl⟩
   | ok out =>
     obtain ⟨f,s⟩ := out

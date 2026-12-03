@@ -19,6 +19,11 @@ abbrev Evaluation (prog : Program) (ctx : Session g σ) := Runs prog (prog.envir
     p.history (r ++ [answer n args b raw]) = p.history r ++ [answer n args b (p.publicSlots n raw)] := by
   simp [history,project,responses,answer,publicSlots]
 
+@[simp] theorem Program.replaced (p : Program) (r : List Exchange) :
+    p.history (r ++ [Exchange.item i x y s out]) = p.history r ++ [Exchange.item i x y s out] := by
+  have eq : (entire 2).project #[out.slots[x]!,out.slots[y]!] = #[out.slots[x]!,out.slots[y]!] := entire_project _
+  simp [history,project,Exchange.item,responses,eq]
+
 @[simp] theorem Program.compared (p : Program) (r : List Exchange) :
     p.history (r ++ [Exchange.textEq x y b]) = p.history r ++ [Exchange.textEq x y b] := by
   simp only [history,List.map_append,List.map_cons,List.map_nil]
@@ -30,12 +35,12 @@ abbrev Evaluation (prog : Program) (ctx : Session g σ) := Runs prog (prog.envir
   rfl
 
 theorem Family.local_ (family : Family prog g) (lookup : Machine.findProc g name = .ok q)
-    (own : (prog.source name).isSome) : Nonempty (Member prog g name q) :=
+    (own : (prog.definition name).isSome) : Nonempty (Member prog g name q) :=
   family.covered (by simpa using Provider.resolved lookup) own
 
 theorem Family.outside (family : Family prog g) (lookup : Machine.findProc g name = .ok q)
-    (leaf : q.decl.nativeLeaf = some fn) : prog.source name = none := by
-  cases a : prog.source name
+    (leaf : q.decl.nativeLeaf = some fn) : prog.definition name = none := by
+  cases a : prog.definition name
   · rfl
   · obtain ⟨member⟩ := family.local_ lookup (by simp [a])
     have := member.internal
@@ -46,7 +51,7 @@ private theorem Family.helper (family : Family prog g) (lookup : Machine.findPro
     (seen : Marked.History g ctx.policy ctx.oracle q 0 (entrySlots q actual) m h events bit out n k)
     (found : Member prog g name q → Evaluation prog ctx name actual [] m h bit (prog.publicSlots name out) n k) :
     Evaluation prog ctx name actual [] m h bit (prog.publicSlots name out) n k := by
-  cases a : prog.source name
+  cases a : prog.definition name
   · exact .external a ⟨_,.worker lookup local_ seen.execution,rfl⟩
   · obtain ⟨member⟩ := family.local_ lookup (by simp [a])
     exact found member
@@ -60,7 +65,7 @@ theorem Family.backwardAt (family : Family prog g) (seen : Observes g ctx.policy
     (done : point = .returned ok out) (member : Member prog g name q) (past : Running ctx q args pc s m h prior) :
     Evaluation prog ctx name args (prog.history prior) m h ok (prog.publicSlots name out) n k := by
   induction seen generalizing ok out name args prior with
-  | release | request | text => contradiction
+  | release | request | text | item => contradiction
   | ret fetch => cases done; exact .done (member.finished family.aligned past fetch)
   | jump fetch _ ih => exact ih done member (past.jump fetch)
   | denied fetch pre _ _ =>
@@ -70,6 +75,10 @@ theorem Family.backwardAt (family : Family prog g) (seen : Observes g ctx.policy
   | op fetch ran _ ih =>
     cases member.instruction fetch with
     | call _ => contradiction
+    | item diff =>
+      obtain ⟨effect,same⟩ := Marked.Exchange.replace_of_run diff ran
+      refine .item (member.replaced family.aligned past fetch) effect ?_
+      simpa [Marked.effects,Marked.interactions,Marked.items,Marked.releases,Marked.releaseAt,same] using ih done member (past.step fetch ran)
     | text =>
       obtain ⟨bit,_,same⟩ := Marked.comparedText ran
       refine .text (member.compared family.aligned past fetch) bit ?_

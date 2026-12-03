@@ -151,8 +151,19 @@ def forwardedDecl (s : ForwardState) (d : Decl) : Decl :=
   | some fn => {d with value := .function fn}
   | none => d
 
+/-- A separate package signature can provide the callable grant for a
+    forwarding implementation. Other aliases derive it from the callee. -/
+inductive ForwardPolicy where
+  | derived
+  | shared
+
+def ForwardPolicy.effects (p : ForwardPolicy) (alias callee : FunctionDecl) : Option (Array Token) :=
+  match p with
+  | .derived => callee.effects
+  | .shared => alias.effects <|> callee.effects
+
 /-- Construct the forwarding signature and its call to the immediate alias. -/
-def applyForward (declarations : Declarations) (a : Authored) (f : FunctionDecl)
+def applyForward (policy : ForwardPolicy) (declarations : Declarations) (a : Authored) (f : FunctionDecl)
     (target : Token) (bindings : Array (Token × Expr)) (targetFn : FunctionDecl) :
     Except String FunctionDecl := do
   let d := a.decl
@@ -177,7 +188,7 @@ def applyForward (declarations : Declarations) (a : Authored) (f : FunctionDecl)
       params := params.push {p with name := arg}
       args := args.push (.name arg)
   let body := FunctionBody.statements #[.ret d.name.toSite (some (.call target args))]
-  let fn := {f with params, result := targetFn.result, effects := targetFn.effects, body}
+  let fn := {f with params, result := targetFn.result, effects := policy.effects f targetFn, body}
   checkResultName declarations s d fn
   return fn
 
@@ -193,7 +204,7 @@ private theorem smaller (fn : (ds.get! n : Authored).decl.value = .function f) (
 
 /-- Expand each forward once. While descending, the active set grows by a
     previously unseen declaration. A cycle refuses at the repeated name. -/
-def resolveForward (declarations : Declarations) (name : String) :
+def resolveForward (policy : ForwardPolicy) (declarations : Declarations) (name : String) :
     StateT ForwardState (Except String) FunctionDecl := fun st => do
   if let some f := st.resolved[name]? then return (f,st)
   let a := declarations.get! name
@@ -204,14 +215,14 @@ def resolveForward (declarations : Declarations) (name : String) :
       a.owner.problem a.decl.name "S_FORWARD" "cyclic forwarding declarations are unsupported"
     else
       have _decreases := smaller (ds := declarations) h active
-      let (targetFn, state) ← resolveForward declarations target.text {st with active := st.active.insert name}
-      let fn ← applyForward declarations a f target bindings targetFn
+      let (targetFn, state) ← resolveForward policy declarations target.text {st with active := st.active.insert name}
+      let fn ← applyForward policy declarations a f target bindings targetFn
       return (fn, {state with resolved := state.resolved.insert name fn, active := state.active.erase name})
   | _ => a.owner.problem a.decl.name "S_FORWARD" "forwarding requires a function"
 termination_by st => (Analysis.unseen declarations.keys st.active).length
 decreasing_by exact _decreases
 
-def resolveRequest (table : Declarations) (st : ForwardState) (name : String) : Except String ForwardState :=
-  Prod.snd <$> resolveForward table name st
+def resolveRequest (policy : ForwardPolicy) (table : Declarations) (st : ForwardState) (name : String) : Except String ForwardState :=
+  Prod.snd <$> resolveForward policy table name st
 
 end Vive.Surface.Resolve

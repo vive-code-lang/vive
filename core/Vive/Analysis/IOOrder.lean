@@ -43,4 +43,30 @@ theorem success (post : IO.RealWorld → α → IO.RealWorld → Prop) :
   intro _ _ h
   cases h
 
+abbrev Fallible := ExceptT String IO
+
+scoped instance : PartialOrder (Fallible α) := inferInstanceAs (PartialOrder (IO (Except String α)))
+noncomputable scoped instance : CCPO (Fallible α) := inferInstanceAs (CCPO (IO (Except String α)))
+
+scoped instance : MonoBind Fallible where
+  bind_mono_left {_} {_} {a₁} {a₂} {f} h := by
+    change (a₁.run >>= ExceptT.bindCont f) ⊑ (a₂.run >>= ExceptT.bindCont f)
+    exact MonoBind.bind_mono_left h
+  bind_mono_right {_} {_} {a} {f₁} {f₂} h := by
+    change (a.run >>= ExceptT.bindCont f₁) ⊑ (a.run >>= ExceptT.bindCont f₂)
+    apply MonoBind.bind_mono_right
+    intro x
+    cases x with
+    | error => intro world; exact .refl
+    | ok y => exact h y
+
+@[specialize] def loop (step : α → Fallible (ForInStep α)) (s : α) : Fallible α := do
+  match ← step s with
+  | .done x => return x
+  | .yield x => loop step x
+partial_fixpoint
+
+scoped instance : ForIn (ExceptT String IO) Lean.Loop Unit where
+  forIn _ b f := loop (f ()) b
+
 end Vive.Analysis.IOOrder

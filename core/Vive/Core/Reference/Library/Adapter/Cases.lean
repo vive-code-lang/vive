@@ -48,20 +48,58 @@ structure Cases (spec : I → Call) (K W V : Type) (p : Checked) where
 
 variable {spec : I → Call} [DecidableEq W] [DecidableEq V]
 
-private def Cases.correct (c : Cases spec K W V p) (q : CheckedProc) (s : K) (n fuel : Nat) :=
-  ∀ x : Sample c.classify s, (spec x.val).units = n → (spec x.val).runs p q fuel
+/-- Symbolic cases may carry extra facts or computed values for each input.
+    Completeness recovers the original request in at least one case. -/
+structure Family (spec : I → Call) (K W V : Type) (p : Checked) where
+  all : List K
+  covers : ∀ k, k ∈ all
+  input : K → Type
+  request : (k : K) → input k → I
+  complete : ∀ i, ∃ k x, request k x = i
+  world : (s : K) → World (input s) W V
+  pattern : K → Pattern W V
+  meaning : ∀ s x, (pattern s).eval (world s x) = spec (request s x)
+  reader : (s : K) → Reader (world s) p
 
-private def Cases.validate (c : Cases spec K W V p) (q : CheckedProc) (s : K) :
-    Option (Plan (c.correct q s)) := do
-  let pat := c.pattern s
+def Cases.family (c : Cases spec K W V p) : Family spec K W V p where
+  all := c.all
+  covers := c.covers
+  input := Sample c.classify
+  request _ := Subtype.val
+  complete x := ⟨c.classify x,⟨x,rfl⟩,rfl⟩
+  world := c.world
+  pattern := c.pattern
+  meaning := c.meaning
+  reader := c.reader
+
+namespace Family
+abbrev Projection (c : Family spec K W V p) (g : Call → Call) :=
+  (s : K) → Option {t : Pattern W V // ∀ x, t.eval (c.world s x)=g ((c.pattern s).eval (c.world s x))}
+private def correct (c : Family spec K W V p) (g : Call → Call) (q : CheckedProc) (s : K) (n fuel : Nat) :=
+  ∀ x : c.input s, let call := g (spec (c.request s x))
+    call.units = n → call.runs p q fuel
+private def validate (c : Family spec K W V p) (g : Call → Call) (select : c.Projection g) (q : CheckedProc) (s : K) :
+    Option (Plan (c.correct g q s)) := do
+  let ⟨pat,h⟩ ← select s
   let proof ← (c.reader s).check q pat.args pat.out pat.ok (final := pat.final)
   return ⟨proof.cost,fun _ _ enough x eq => by
-    rw [←eq,←c.meaning s x] at enough
-    rw [←c.meaning s x]
+    have same := (h x).trans (congrArg g (c.meaning s x))
+    rw [←eq,←same] at enough
+    rw [←same]
     exact (proof.executes x).extend enough⟩
 
-@[nospecialize] def Cases.certify? (c : Cases spec K W V p) (q : CheckedProc) : Option (Implementation spec p q) := do
-  let plan ← Plan.partition c.all c.covers (c.validate q)
-  return ⟨plan.cost,fun x => plan.proves _ _ (Nat.le_refl _) (c.classify x) ⟨x,rfl⟩ rfl⟩
+@[nospecialize] def inspect? (c : Family spec K W V p) (g : Call → Call) (select : c.Projection g) (q : CheckedProc) :
+    Option (Implementation (g ∘ spec) p q) := do
+  let plan ← Plan.partition c.all c.covers (c.validate g select q)
+  return ⟨plan.cost,fun x => by
+    obtain ⟨s,v,rfl⟩ := c.complete x
+    exact plan.proves _ _ (Nat.le_refl _) s v rfl⟩
+
+def certify? (c : Family spec K W V p) (q : CheckedProc) : Option (Implementation spec p q) :=
+  c.inspect? id (fun s => some ⟨c.pattern s,fun _ => rfl⟩) q
+end Family
+
+@[nospecialize] def Cases.certify? (c : Cases spec K W V p) (q : CheckedProc) : Option (Implementation spec p q) :=
+  c.family.certify? q
 
 end Vive.Core.Reference.Library.Adapter

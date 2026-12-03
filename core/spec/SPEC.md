@@ -115,7 +115,13 @@ edges = "?" | "else", NAME | "->", NAME, [ NAME ] ;
 permit = NAME, { ".", NAME }, "@", ( NAME | NAT ), { ".", NAME } ;
 cut = "-" | ( NAME | frame-ref | CUT-CAPABILITY ), { NAME | frame-ref | CUT-CAPABILITY } ;
 operand = NAME | NAT ;
-primitive = SYSTEM-OP | LIBRARY-OP | "views", NAME, view-program ;
+primitive = SYSTEM-OP | library-op | "views", NAME, view-program ;
+library-op = ( "channel.send" | "channel.recv" | "channel.try-send" | "channel.try-recv" ), NAME
+           | "publication.publish", NAT
+           | "channel.close-tx" | "channel.close-rx" | "channel.peer-closed"
+           | "publication.acquire" | "publication.read"
+           | "transaction.poll-cancel" | "transaction.submit" | "transaction.reconcile" | "transaction.abandon"
+           | "transaction.finish-applied" | "transaction.finish-unapplied" ;
 view-program = "skip" | "load", NAT | "store", NAT, NAT
              | "seq", "(", view-program, ")", "(", view-program, ")"
              | "fork", "(", access, NAT, NAT, view-program, ")",
@@ -995,11 +1001,23 @@ storage-type = integer-type | "bool" | "f32" | "f64"
              | "ref<", storage-type, ">" | "slice<", storage-type, ">" | "slice.", storage-type ;
 typed-slot = NAME, [ "?" ], ":", storage-type, [ slot-origins ] ;
 slot-origins = "@", NAME, { "|", NAME } | "@", NAME, "&", NAME ;
-storage-record = [ "private" ], [ "mobile" ], "record", GENERIC-NAME, record-layout,
-                 [ "anchored", storage-type, [ "via", NAME ]
-                 | "paired", NAME, NAME ], { typed-slot }, NL ;
-storage-resource = [ "private" | "mobile" ], "resource", GENERIC-NAME, { typed-slot }, NL ;
+storage-nominal = storage-record | storage-resource | storage-variant
+                | storage-host | storage-opaque | storage-vtable ;
+record-origin = "anchored", storage-type, [ "via", NAME ] | "paired", NAME, NAME ;
+field-markers = "read", [ "order" ] | "order", [ "read" ] ;
+record-field = [ field-markers ], typed-slot ;
+derived-use = "copy" | "forget" | "share" ;
+derived-uses = "derive", derived-use, { derived-use } ;
+storage-product = [ record-origin ], { record-field }, [ derived-uses ], NL ;
+storage-record = [ "private" ], [ "mobile" ], "record", GENERIC-NAME, record-layout, storage-product ;
+storage-resource = [ "private" | "mobile" ], "resource", GENERIC-NAME, record-layout, storage-product ;
+storage-arm = NAME, { typed-slot } ;
+storage-arms = storage-arm, { "|", storage-arm } ;
+storage-variant = [ "private" | "sealed" ], "variant", GENERIC-NAME,
+                  [ record-origin ], [ "=" ], storage-arms, [ derived-uses ], NL ;
+storage-host = "host", NAME, storage-product ;
 storage-opaque = "opaque", NAME, NL ;
+storage-vtable = [ "private" ], "record", NAME, "vtable", storage-arms, NL ;
 storage-alias = "type", GENERIC-NAME, "=", storage-type, NL ;
 storage-signature = "in", TYPED-SLOTS, "ok", LIVE-NAMES, "err", LIVE-NAMES, NL ;
 storage-header = GENERIC-NAME, [ "cold" ], [ "deadlock_free" ], storage-signature ;
@@ -1029,7 +1047,7 @@ storage-map = [ "private" ], "map", NAME,
 storage-edges = "else", NAME | "->", NAME, NAME | "?" ;
 ```
 
-`GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. The dotted prefix in `slice.Row` constructs `slice<Row>` and can also occur within a type argument. `WORD-LITERAL` follows the decimal/hexadecimal rule above. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Inline fields must have finite size. Recursion through an owned storage descriptor is admitted when the reachable generic specializations are finite. A resource header may start with `resource`, `private resource` or `mobile resource`. In all three forms, the defining module controls packing and unpacking. An opaque host type uses the complete header `opaque NAME`. [Resource declarations](../tests/integration/private_resource_headers/provider.vive) · [Declaration parser](../Vive/Frontend.lean)
+`GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. The dotted prefix in `slice.Row` constructs `slice<Row>` and can also occur within a type argument. `WORD-LITERAL` follows the decimal/hexadecimal rule above. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Inline fields must have finite size. Recursion through an owned storage descriptor is admitted when the reachable generic specializations are finite. A resource header may start with `resource`, `private resource` or `mobile resource`. In all three forms, the defining module controls packing and unpacking. An opaque host type uses the complete header `opaque NAME`. [Resource declarations](../tests/integration/private_resource_headers/provider.vive) · [Nominal declaration parser](../Vive/Frontend/Nominal.lean)
 
 A shared reference or typed-slice result slot can append `@origin` or `@left|right` to its type. The origin names and their lifetime obligations are checked under [VC-005](#vc-005).
 

@@ -29,6 +29,10 @@ def packed (slots : List (Option Nat)) (answer : Nat) : Layout where
 def borrow (n : Nat) : Layout :=
   {scalar n true with success := (List.range n).map .output ++ [(Layout.Place.output (n+1)).loan]}
 
+def fromFamily [DecidableEq W] [DecidableEq V] (text : Meaning) (layout : Layout)
+    (spec : I → Call) (cfg : (p : Checked) → Family spec K W V p) : Rule :=
+  ⟨text,I,layout.spec spec,fun p proc => (cfg p).project? layout proc⟩
+
 def project [DecidableEq W] [DecidableEq V] (text : Meaning) (layout : Layout)
     (spec : I → Call) (cfg : (p : Checked) → Cases spec K W V p) : Rule :=
   ⟨text,I,layout.spec spec,fun p proc => (cfg p).project? layout proc⟩

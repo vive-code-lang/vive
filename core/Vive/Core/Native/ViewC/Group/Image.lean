@@ -26,7 +26,8 @@ private def members (p : Checked) (texts : List String) (root : Key) : Result (L
 
 inductive Rule (name : String) (members : List (Member p texts)) (f : Member p texts) (pc : Nat) : Instr → Block → Prop where
   | plain (h : ViewC.block f.worker.vars ins b) : Rule name members f pc ins b
-  | scalar (h : Scalar f.proc pc f.worker.vars ins b) : Rule name members f pc ins b
+  | scalar (ctx : Incoming p name f.proc) (h : ScalarWith ctx.rows f.proc pc f.worker.vars ins b) : Rule name members f pc ins b
+  | loan (h : loan f.proc f.worker.vars y op b) : Rule name members f pc (.step op y n) b
   | access (plan : AccessPlan p name f.proc) (h : permitted plan pc f.worker.vars op y n cond_ t f.gates) :
       Rule name members f pc (.step op y n) (.byte cond_ t)
   | field (plan : AccessPlan p name f.proc) (h : permittedField plan pc f.worker.vars op y n t f.gates) :
@@ -53,8 +54,10 @@ private def check (all : List (Member p texts)) (f : Member p texts) (plan : Acc
     else .error "unproved packed access"
   | ins,b =>
     if matched : ViewC.block f.worker.vars ins b then .ok ⟨.plain matched⟩
-    else if let some h := inspectScalar plan.stored pc f.worker.vars ins b then .ok ⟨.scalar h.down⟩
-    else .error "unrecognized block"
+    else if let some h := inspectScalarWith plan.words.rows plan.stored pc f.worker.vars ins b then .ok ⟨.scalar plan.words h.down⟩
+    else match ins with
+      | .step op y _ => if h : loan f.proc f.worker.vars y op b then .ok ⟨.loan h⟩ else .error "unrecognized block"
+      | _ => .error "unrecognized block"
 
 inductive Action (r : BitDemand.Flow.Reads) (root : String) (all : List (Member p texts)) (f : Member p texts)
     (pc : Nat) : Instr → Block → Prop where
@@ -112,6 +115,7 @@ structure Image (p : Checked) (name symbol : String) (unit : C.TranslationUnit) 
   key : top.key = (name,symbol)
   direct : top.gates = []
   choices : ∀ f ∈ all, Dispatches all f
+  aliases : ∀ f ∈ all, C.Views.Loans.declared unit.declarations f.worker
   helpers : ∀ f ∈ all, C.Scalar.WordHelper.Linked unit.declarations f.worker.helpers
   proofs : ∀ f ∈ all, ∀ pc ∈ positions f, Point name all f pc cfg
 
@@ -122,12 +126,14 @@ private def group (cfg : Fields p name) (symbol : String) (unit : C.TranslationU
   | some top =>
     have key : top.version = ((name,symbol),[]) := by simpa using List.find?_some found
     let choices ← ScalarC.Workers.each (dispatches all) all
+    let words := incoming p name
     let ctx := Thunk.mk fun _ => extents p name
     let rules ← ScalarC.Workers.each (fun f =>
-      let plan := accessPlan ctx (ScalarC.Workers.bounds f.proc)
+      let plan := accessPlan ctx (ScalarC.Workers.bounds f.proc) (words f.proc)
       ScalarC.Workers.each (point cfg all f plan) (positions f)) all
-    if links : ∀ f ∈ all, C.Scalar.WordHelper.Linked unit.declarations f.worker.helpers then
-      return ⟨all,top,List.mem_of_find?_eq_some found,congrArg Prod.fst key,congrArg Prod.snd key,choices.down,links,rules.down⟩
+    if links : (∀ f ∈ all, C.Views.Loans.declared unit.declarations f.worker) ∧
+        (∀ f ∈ all, C.Scalar.WordHelper.Linked unit.declarations f.worker.helpers) then
+      return ⟨all,top,List.mem_of_find?_eq_some found,congrArg Prod.fst key,congrArg Prod.snd key,choices.down,links.1,links.2,rules.down⟩
     throw "missing or unproved C word helper"
 
 def inspect (p : Checked) (name symbol : String) (unit : C.TranslationUnit) : Result (Image p name symbol unit) := do

@@ -30,6 +30,17 @@ theorem bounded_methods {p : Checked} (keys : GroundKeys p.methods) (growth : fi
   obtain ⟨cs,got,_⟩ := (reachableFromRoots_exact run).2.2 i m
   simp only [Worklist.degree,got,Except.toOption,Option.getD_some,branching got,Nat.le_refl]
 
+/-- Even when one call fails, all individually resolved paths fit in
+    the finite population determined by the parameter origins. -/
+theorem finite_needed {p : Checked} (keys : GroundKeys p.methods) (growth : finiteNativeInstantiations p = .ok ()) :
+    ∃ xs : List ProcInstance, ∀ i, i ∈ xs ↔ Needed p roots i := by
+  classical
+  let selectable := (candidates p roots (nativeGraph p)).filter (fun x => decide (Needed p roots x))
+  have iff_ (i) : i ∈ selectable ↔ Needed p roots i := by
+    simp only [selectable,List.mem_filter,decide_eq_true_eq]
+    exact ⟨And.right,fun h => ⟨member_of keys growth h,h⟩⟩
+  exact ⟨_,iff_⟩
+
 /-- Finiteness follows from the growth check. The outstanding obligations
     are exactly the availability and resolution of each needed invocation. -/
 theorem discovery_iff {p : Checked} (keys : GroundKeys p.methods) (growth : finiteNativeInstantiations p = .ok ()) :
@@ -37,11 +48,7 @@ theorem discovery_iff {p : Checked} (keys : GroundKeys p.methods) (growth : fini
   constructor
   · exact fun ⟨_,run,_⟩ => ready_of run
   intro ready
-  classical
-  let selectable := (candidates p roots (nativeGraph p)).filter (fun x => decide (Needed p roots x))
-  have iff_ (i) : i ∈ selectable ↔ Needed p roots i := by
-    simp only [selectable,List.mem_filter,decide_eq_true_eq]
-    exact ⟨And.right,fun h => ⟨member_of keys growth h,h⟩⟩
+  obtain ⟨selectable,iff_⟩ := finite_needed (roots := roots) keys growth
   have cover : Covers p roots selectable :=
     ⟨fun i m => (iff_ i).mpr (.root m),fun i m => ready i ((iff_ i).mp m),
       fun i m j edge => (iff_ j).mpr (.call ((iff_ i).mp m) edge)⟩

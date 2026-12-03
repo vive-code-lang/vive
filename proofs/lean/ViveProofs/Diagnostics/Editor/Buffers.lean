@@ -62,6 +62,15 @@ theorem restored (m : Std.HashMap String α) {path : String} (hit : m[path]? = s
     simpa using distinct
   · exact List.mem_reverse.mpr (Std.HashMap.mem_toList_iff_getElem?_eq_some.mpr hit)
 
+theorem restored_eq (m : Std.HashMap String α) (path : String) :
+    (Std.HashMap.ofList m.toList.reverse)[path]? = m[path]? := by
+  cases h : m[path]? with
+  | some x => exact restored m h
+  | none =>
+    apply Std.HashMap.getElem?_ofList_of_contains_eq_false
+    simp [Std.HashMap.map_fst_toList_eq_keys,Std.HashMap.mem_keys,Std.HashMap.mem_iff_contains,
+      Std.HashMap.contains_eq_isSome_getElem?,h]
+
 end Buffers
 
 end ViveProofs.Diagnostics.Editor

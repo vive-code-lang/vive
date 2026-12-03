@@ -1,0 +1,55 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family.Arithmetic
+import Vive.Surface.Frame.Family.Named
+import Vive.Analysis.ResultOrder
+
+/-! Discover the named templates available throughout a file and
+    through its direct imports. A definition retains its source
+    body and the arithmetic mode in effect at its header. -/
+namespace Vive.Surface.Frame
+namespace Collection
+open scoped Vive.Analysis.ResultOrder
+
+structure State where
+  pos : Nat := 0
+  arithmetic : Source.WordArithmetic := .checked
+  families : DeclarationFamilies := {}
+
+def misplaced (statements : Bool) (line : String) :=
+  ["import","family","fragment","instantiate"].any (FamilyDirective.starts line.toSubstring) ||
+    (!statements && FamilyDirective.selection line.toSubstring)
+
+def publish (path : String) (lines : Array String) (statements : Bool) (s : State) : Except String State := do
+  let first := s.pos+1
+  let (n,args) ← DeclarationFamily.readLine (DeclarationFamily.header statements) path lines[s.pos]! first
+  if s.families.contains n.text then failAt path n.toSite "S_SYNTAX" s!"duplicate family '{n.text}'"
+  let body ← FamilyBody.read path lines first
+  if let some j := body.rows.findIdx? (fun row => misplaced statements (row.drop body.indent)) then
+    failAt path (Site.atPosition (first+j+1) 1) "S_SYNTAX" "unexpected module directive in a template"
+  let family := ⟨args,body.rows,path,first+1,body.indent,statements,s.arithmetic⟩
+  return {s with pos := body.stop, families := s.families.insert n.text family}
+
+def visit (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s : State) : Except String State := do
+  if hidden.contains (s.pos+1) then return {s with pos:=s.pos+1}
+  let row := lines[s.pos]!.toSubstring
+  if FamilyDirective.selection row then
+    let block ← StaticBlock.read path lines s.pos
+    return {s with pos := block.body.stop, arithmetic := block.arithmetic?.getD s.arithmetic}
+  if FamilyDirective.defines row then
+    publish path lines (FamilyDirective.starts row "fragment") s
+  else return {s with pos := s.pos+1, arithmetic := (arithmeticMode? row).getD s.arithmetic}
+
+def run (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s : State := {}) :
+    Except String DeclarationFamilies := do
+  if s.pos < lines.size then run path lines hidden (← visit path lines hidden s) else return s.families
+partial_fixpoint
+
+end Collection
+
+/-- A declaration family contributes code only when instantiated in a module.
+    Its parameters occupy complete symbols or explicit name interpolations. -/
+def declarationFamilies (path source : String) : Except String DeclarationFamilies :=
+  let (lines,hidden) := Source.Comments.templateRows source
+  Collection.run path lines hidden
+
+end Vive.Surface.Frame

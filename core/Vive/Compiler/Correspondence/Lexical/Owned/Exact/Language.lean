@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Signal
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Scripts
 import Vive.Compiler.Correspondence.Lexical.Owned.Meaning
+import Vive.Compiler.Correspondence.Marked.Exchange
 
 /-!
 # Lexical executions with public replies
@@ -17,9 +18,19 @@ open Core Reference Marked
 
 structure Program extends Owned.Program where
   contracts : Contracts
+  operations : String → Option Protocol := fun _ => none
 
-def Program.scripts (p : Program) (name : String) : Option Scripts := do
-  Scripts.read (← p.source name) p.records
+def Program.definition (p : Program) (name : String) : Option (Expression.Source ⊕ Protocol) :=
+  (p.source name).map Sum.inl <|> (p.operations name).map Sum.inr
+
+theorem Program.value (p : Program) (own : (p.source name).isSome) : (p.definition name).isSome := by
+  cases src : p.source name <;> simp_all [definition]
+
+def Program.scripts (p : Program) (name : String) : Option Scripts :=
+  match p.definition name with
+  | some (.inl c) => Scripts.read c p.records
+  | some (.inr op) => some (.body op)
+  | none => none
 
 def Program.plan (p : Program) (name : String) : Option Protocol :=
   (p.scripts name).map fun s => s.protocol (p.contracts name)
@@ -42,7 +53,7 @@ def answer (name : String) (args : Slots) (ok : Bool) (out : Slots) : Exchange :
 
 inductive Runs (p : Program) (supplied : Supply σ) :
     String → Slots → List Exchange → Memory → σ → Bool → Slots → Memory → σ → Prop where
-  | external (outside : p.source name = none) (run : supplied name args m h ok out n k) :
+  | external (outside : p.definition name = none) (run : supplied name args m h ok out n k) :
       Runs p supplied name args [] m h ok out n k
   | done (result : p.Next name args prior (.returned ok out)) :
       Runs p supplied name args prior m h ok out m h
@@ -52,6 +63,10 @@ inductive Runs (p : Program) (supplied : Supply σ) :
       Runs p supplied name args prior m h ok out n k
   | release (request : p.Next name args prior (.request .release #[some value]))
       (rest : Runs p supplied name args (prior ++ [Exchange.release (some value)]) (Reference.release value m) h ok out n k) :
+      Runs p supplied name args prior m h ok out n k
+  | item (request : p.Next name args prior (.request (.item index) #[x,y]))
+      (effect : Exchange.replace index x y = some reply)
+      (rest : Runs p supplied name args (prior ++ [reply]) m h ok out n k) :
       Runs p supplied name args prior m h ok out n k
   | text (request : p.Next name args prior (.request .textEq #[x,y])) (equal : equalText m x y = some bit)
       (rest : Runs p supplied name args (prior ++ [Exchange.textEq x y bit]) m h ok out n k) :

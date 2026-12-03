@@ -83,26 +83,24 @@ def reifyInstruction (p : Checked) (named : List (ProcInstance × String)) (keyN
 def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt : Nat → String)
     (at_ : ProcInstance) (ownName : String) (keyName : Keys.Kind → Ty → String) : Result Proc := do
   let proc ← p.procedure at_.name
-  -- The checked instructions already initialize private copies. Clone the
-  -- body's actual bindings so the ordinary recheck does not copy them twice.
-  let d := ValueInputs.bodyScope proc.decl
+  -- Reify positional instructions using their body-visible names. The
+  -- declaration keeps the public names used for calls and both exits.
+  let d := proc.decl
   let bindings := d.params.zip at_.types
   let concrete := fun (s : Slot) => { s with ty := s.ty.subst bindings }
   if d.nativeLeaf.isSome then
-    -- A linked worker already implements the public value-argument convention.
-    -- Rechecking the concrete frame must not generate entry copies for it.
     let callback ← d.callback.mapM fun (name,types) => do
       let target ← p.selectMethod (ProcInstance.ofCall name types bindings)
       let some symbol := named.lookup target | throw s!"missing callback instance '{name}'"
       return (symbol,[])
-    return {d with name := ownName, params := [], args := d.args.map concrete, valueInputs := [], callback}
+    return {d with name := ownName, params := [], args := d.args.map concrete, callback}
   -- The checker elaborates a map body from its declaration after linking the mapper.
   if let some spec := d.byteMap then
     let mapper := match named.lookup ⟨spec.mapper, []⟩ with
       | some name => name
       | none => nameAt named.length
     return { d with name := ownName, byteMap := some { spec with mapper } }
-  let emit := reifyInstruction p named keyName d bindings
+  let emit := reifyInstruction p named keyName (ValueInputs.bodyScope d) bindings
   let rec visit (pending : List (Instr × Nat)) (locals : List Slot) (labels : List (String × Nat))
       (body : Array Line) : Result (List Slot × List (String × Nat) × Array Line) := do
     let (ins,pc) :: rest := pending | return (locals,labels.reverse,body)
@@ -126,8 +124,6 @@ def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt : Nat �
     params := []
     keyParams := []
     orderParams := []
-    valueInputs := []
-    stagedResults := []
     args := d.args.map concrete
     locals := locals
     labels := labels

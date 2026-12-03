@@ -36,9 +36,9 @@ theorem validatedWith (im : Image p root sym unit cfg) (typed : Core.Typing.Well
   have storage : Storage f.worker.params.length m s c := by rwa [form.params]
   rw [←form.proc] at allowed
   let start := entrySlots f.proc s
-  have cur : Current im notes policy (footprint f.worker.params c) m f start 0 start (c ++ Array.replicate f.worker.locals.length none) :=
-    ⟨member,allowed,startLabel f,.enter typed (.enter found) valid,.entry,C.Views.Normalized.initial f.params storage.size,
-      frameEntry f.layout storage,fun _ _ => initialFootprint storage.size⟩
+  have cur : Current im notes policy (footprint f.worker.params c) m f start 0 start (C.Views.inherit c ++ Array.replicate f.worker.locals.length none) :=
+    ⟨member,allowed,startLabel f,.enter typed (.enter found) valid,.entry,Loans.initial _ _ _,C.Views.Normalized.initial f.params storage.inherit.size,
+      frameEntry f.layout storage.inherit,fun _ _ h => inheritedFootprint (initialFootprint storage.inherit.size h)⟩
   have done := executionWith typed cur (.root form) .refl fuel
   change Outcome _ _ _ _ _ (ViveProofs.Optimization.BitDemand.exec cfg.read p policy fuel (Machine.frame f.proc s) [] m) _ at done
   rw [form.proc,form.params] at done

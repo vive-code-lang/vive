@@ -21,16 +21,18 @@ open Effects.Control (Handles Execution)
 open External (Needs Credit Session History)
 open Runnable (boot)
 
+variable {contracts : Effects.Control.Contracts}
 variable {σ : Type} {p : Checked} {driver : Hosted.Driver σ} {rel : Relation σ}
 
-structure Plan (p : Checked) (name : String) (src : Program := Vive.Compiler.Inspect.declarations p) where
+structure Plan (p : Checked) (name : String) (src : Program := Vive.Compiler.Inspect.declarations p)
+    (contracts : Effects.Control.Contracts := Proc.providerEffect) where
   worker : External.Plan p name src
-  effects : Effects.Control.Certificate p name
+  effects : Effects.Control.Certificate p name contracts
 
-theorem Plan.root (plan : Plan p name src) : plan.effects.proc = plan.worker.root :=
+theorem Plan.root (plan : Plan p name src contracts) : plan.effects.proc = plan.worker.root :=
   Except.ok.inj (plan.effects.found.symm.trans (procedure plan.worker.resolved))
 
-def Models (cert : Effects.Control.Certificate p name) (env : Handles) (rel : Relation σ)
+def Models (cert : Effects.Control.Certificate p name contracts) (env : Handles) (rel : Relation σ)
     (e : Session σ) (driver : Hosted.Driver σ) (t : Task) (s : External.State σ) (ticks : List Nat) :=
   ∀ {before i rest u z}, ticks = before++i::rest → e.run driver t s before = .ok (u,z) →
     OnCall (models cert env rel) driver [] i u z.1 z.2
@@ -40,16 +42,16 @@ private theorem Models.tail (h : Models cert env rel e driver t s (i::rest)) (ta
   intro xs j ys v w eq move
   exact h (before := i::xs) (rest := ys) (by simp [eq]) (by rw [External.Session.next,take]; exact move)
 
-def Matched (cert : Effects.Control.Certificate p name) (env : Handles) (rel : Relation σ) (t : Task) (host : σ) :=
+def Matched (cert : Effects.Control.Certificate p name contracts) (env : Handles) (rel : Relation σ) (t : Task) (host : σ) :=
   ∃ w v, Execution cert env w v ∧ Aligned [] t v ∧ rel host v.resources
 
-variable {plan : Plan p name src} {env : Handles} {bond : σ → Credit} {host : σ}
+variable {plan : Plan p name src contracts} {env : Handles} {bond : σ → Credit} {host : σ}
 
 theorem initial (need : Needs plan.worker.method p plan.worker.root env.inputs mem (bond host))
     (begin : rel host {}) : Matched plan.effects env rel (boot plan.worker.root env.inputs mem).1 host := by
   have size : env.inputs.size = plan.effects.proc.decl.args.length := plan.root ▸ need.1.arity
   obtain start := Execution.start (cert := plan.effects) size
-  generalize h : (Effects.Control.network p plan.effects.proc).initial = first at start
+  generalize h : (Effects.Control.network p plan.effects.proc contracts).initial = first at start
   rw [plan.root] at start
   obtain ⟨init,ok⟩ : ∃ init, (boot plan.worker.root env.inputs mem).1 = Task.active init ∧
       live init = ⟨Reference.Machine.frame plan.worker.root env.inputs,[]⟩ := ⟨_,rfl,rfl⟩
@@ -74,7 +76,7 @@ theorem Matched.follow {s : External.State σ}
       (contract_holds (corresponds (before := []) rfl rfl) ok) ran
     exact ih (front.append (.step ok ran .empty)) ⟨w,v,next,patch.aligned,eq ▸ reply⟩ (corresponds.tail ran)
 
-abbrev Plan.models (plan : Plan p name src) (env : Handles) (rel : Relation σ) (bond : σ → Credit) (driver : Hosted.Driver σ)
+abbrev Plan.models (plan : Plan p name src contracts) (env : Handles) (rel : Relation σ) (bond : σ → Credit) (driver : Hosted.Driver σ)
     (cfg : Vive.Runtime.Service.RunOptions) (policy : RunPolicy) (allow : External.Admission) (mem : Reference.Memory) (host : σ) :=
   Models plan.effects env rel (plan.worker.environment cfg policy allow bond) driver (boot plan.worker.root env.inputs mem).1
     ((boot plan.worker.root env.inputs mem).2,host)

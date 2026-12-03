@@ -31,6 +31,17 @@ def expand (d : Proc) : Result Proc := do
     throw "reserved value parameter name in procedure"
   copyInputs d d.valueInputs
 
+private def hasCopies (d : Proc) :=
+  (d.nativeLeaf matches some (.linked _)) || d.valueInputs.all fun name =>
+    let slot := copySlot name
+    d.locals.any (·.name == slot)
+
+/-- A reified body supplies the private entry copies in its existing
+    locals. A linked worker implements the same calling convention.
+    An authored body presented for rechecking still needs expansion. -/
+def recheck (d : Proc) : Result Proc :=
+  if hasCopies d then StagedResults.expand d else expand d
+
 /-- Authored bindings have already been expanded when the checker adds fresh child bounds. -/
 def addGenerated (d : Proc) (names : List String) : Result Proc :=
   copyInputs {d with valueInputs := d.valueInputs ++ names} names
@@ -66,19 +77,5 @@ def retained (d : Proc) (i : Nat) := d.args[i]?.any fun s =>
     private by-value copy or staged result when checking its body. -/
 def bindings (d : Proc) : List String := d.args.map fun s =>
   (s.binding.map FormalBinding.name).getD s.name
-
-/-- Restore the source names after a specialized body has been rechecked.
-    Its concrete slot types, generated locals and instruction indices stay intact. -/
-def publicScope (specialized source : Proc) : Proc :=
-  { specialized with
-    args := (specialized.args.zip source.args).map fun (arg, formal) => { arg with name := formal.name, binding := formal.binding }
-    locals := specialized.locals.map fun s =>
-      if source.valueInputs.contains s.name then { s with name := copySlot s.name }
-      else if source.stagedResults.contains s.name then { s with name := StagedResults.workingSlot s.name }
-      else s
-    yes := source.yes
-    no := source.no
-    valueInputs := source.valueInputs
-    stagedResults := source.stagedResults }
 
 end Vive.Core.ValueInputs

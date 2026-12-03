@@ -17,7 +17,8 @@ open Reference.Interleaving
 open Effects.Control (Execution)
 open Vive.Runtime.Service (RunOptions)
 
-variable {σ : Type} {p : Checked} {cert : Effects.Control.Certificate p name} {a : Activation}
+variable {contracts : Effects.Control.Contracts}
+variable {σ : Type} {p : Checked} {cert : Effects.Control.Certificate p name contracts} {a : Activation}
   {driver : Hosted.Driver σ} {rel : Relation σ}
 
 private def Selected (driver : Hosted.Driver σ) (p : Checked) (cfg : RunOptions) (a : Activation) (w : World) (host : σ)

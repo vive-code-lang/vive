@@ -58,14 +58,14 @@ theorem reused_source (published : Published p) (ran : sourceGraph? p all = .ok 
     change p.procedure i.name = .ok v at found
     cases eq : p.findProc? i.name <;> simp only [Checked.procedure,eq,Option.elim] at found <;> cases found
     rfl
-  have selected : Selection p graph (fun _ => True) :=
-    ⟨by rw [unchanged],method,fun d h _ => ⟨d,kept d h,rfl⟩⟩
-  refine selected.source published mem impl ⟨trivial,fun n site => ?_⟩
+  have selected : Selection p graph :=
+    ⟨by rw [unchanged],method,fun d h => ⟨d,kept d h,rfl⟩⟩
+  refine selected.source published mem impl (fun n site => ?_)
   obtain ⟨ok,entire⟩ := old b mem
   obtain ⟨ts,inv⟩ := invoked impl entire site
   have noMethod : graph.methods.lookup n = none := method ▸ method_absent ok site
   obtain ⟨d,hit⟩ := retained_call workers (kept.lookup mem) inv noMethod
-  exact ⟨noMethod,d,Option.mem_toList.mpr hit,trivial⟩
+  exact ⟨noMethod,by rw [hit]; rfl⟩
 
 theorem reused_inferred (published : Published p) (ran : sourceGraph? p all = .ok (some graph))
     (workers : Workers graph roots) (mem : b ∈ graph.procs) (impl : body b) (form : FormedBody graph b) :

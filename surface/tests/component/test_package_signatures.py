@@ -80,6 +80,25 @@ class PackageSignatures(unittest.TestCase):
                     result = self.invoke(folder, 'run', pkg, '--entry', 'client.pick', '--inputs', '1')
                     self.assertEqual(result['result'], 1)
 
+    def test_import_alias_selects_its_owner_when_named_after_the_calling_module(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            pkg = folder / 'pkg'
+            pkg.mkdir()
+            (pkg / 'vive.toml').write_text(
+                '[package]\nname="same"\nversion="1"\n'
+                '[[module]]\nname="lib"\nsurface=["lib.vive"]\n'
+                '[[module]]\nname="relay"\nsurface=["relay.vive"]\n')
+            (pkg / 'lib.vive').write_text('module lib; pub id(x:Bool)->Bool !{spawn} { return x; }')
+            relay = pkg / 'relay.vive'
+            body = ('module relay; import lib as relay; pub id(x:Bool)->Bool { return false; } '
+                    'pub pick = relay.id();')
+            relay.write_text(body)
+            result = self.invoke(folder, 'run', pkg, '--entry', 'relay.pick', '--inputs', '1')
+            self.assertEqual(result['result'], 1)
+            relay.write_text(body + ' pub caller(x:Bool)->Bool { return pick(x); }')
+            self.assertIn('S_EFFECT', self.invoke(folder, 'check', pkg, expected=1))
+
     def test_shared_grant_survives_a_separately_typed_implementation(self):
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary)
@@ -109,6 +128,33 @@ class PackageSignatures(unittest.TestCase):
 
             api.write_text(head + ';')
             impl.write_text('module lib; leaf(x:N)->N !{spawn} { return x; }')
+            self.assertIn('S_EFFECT', self.invoke(folder, 'check', pkg, expected=1))
+
+    def test_alias_chain_inherits_the_nearest_shared_grant(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            pkg = folder / 'pkg'
+            pkg.mkdir()
+            (pkg / 'vive.toml').write_text(
+                '[package]\nname="shared"\nversion="1"\n'
+                '[[module]]\nname="client"\nsurface=["client.vive"]\n'
+                '[[module]]\nname="relay"\ninterface="api.vive"\nsurface=["impl.vive"]\n'
+                '[[module]]\nname="lib"\nsurface=["lib.vive"]\n')
+            client, api, lib = pkg / 'client.vive', pkg / 'api.vive', pkg / 'lib.vive'
+            contract = 'module relay; pub leaf(x:Bool)->Bool'
+            target = 'module lib; pub id(x:Bool)->Bool'
+            alias = 'module client; import relay as r; pub pick = r.leaf();'
+            (pkg / 'impl.vive').write_text('module relay; import lib as q; leaf = q.id();')
+            api.write_text(contract + ' !{spawn};')
+            lib.write_text(target + ' { return x; }')
+            client.write_text(alias + ' pub caller(x:Bool)->Bool { return pick(x); }')
+            self.assertIn('S_EFFECT', self.invoke(folder, 'check', pkg, expected=1))
+
+            client.write_text(alias)
+            row = self.invoke(folder, 'signature', pkg, '--entry', 'client.pick')['signatures'][0]
+            self.assertEqual(row['effects'], ['spawn'])
+            api.write_text(contract + ';')
+            lib.write_text(target + ' !{spawn} { return x; }')
             self.assertIn('S_EFFECT', self.invoke(folder, 'check', pkg, expected=1))
 
     def test_Source_reports_declared_and_private_inferred_requirements(self):

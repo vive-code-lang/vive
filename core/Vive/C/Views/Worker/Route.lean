@@ -42,9 +42,16 @@ def Site.routes (s : Site) (vars params : Vars) : Option (List Route) := do
 def Site.rejected (s : Site) (get : Scalar.Lookup) :=
   s.preflight.elim (some false) fun (cond,_) => test get cond
 
+/-- Supply the current contents of an addressed local word to a child
+    borrowing it. The call plan pins that object up to its return. -/
+def actual (s : Slots) (i : Nat) :=
+  match s[i]? with
+  | some (some (.loan (some k) _)) => (readWord s k).map (fun x => some (Value.loan (some k) x))
+  | value => value
+
 def Route.pass (vars : Vars) (s : Slots) (m : Heap) (r : Route) : Option (Option Value) :=
   match r.window with
-  | none => if r.writes then s[r.slot]? else s[r.slot]?.join.map some
+  | none => if r.writes then actual s r.slot else (actual s r.slot).join.map some
   | some w => do
     let d ← readView s r.slot
     let offset ← value (lookup vars s) w.start
