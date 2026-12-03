@@ -11,10 +11,34 @@ open Core Reference Correspondence.Frame
 open Flow (survives keeps scheduled)
 open Analysis.WordFacts (foldCmp)
 
+/-- A comparison also constrains a previously copied value, even if
+the tested register is immediately dropped. -/
+private def extend (facts : Homes.Facts) (i : Nat) (k : Arg) :=
+  facts.foldr (fun (d,a) saved => if a = .reg i then saved.insert (d,k) else saved) (Homes.remember facts i k)
+
+private theorem extended (valid : Homes.Holds facts s) (eq : liveAt s i = Homes.meaning s k) :
+    Homes.Holds (extend facts i k) s := by
+  let add := fun (p : Nat × Arg) (saved : Homes.Facts) => if p.2 = .reg i then saved.insert (p.1,k) else saved
+  have collect {xs : Homes.Facts} (known : Homes.Holds xs s) : Homes.Holds (xs.foldr add (Homes.remember facts i k)) s := by
+    induction xs with
+    | nil => exact Homes.remembered valid eq
+    | cons p rest ih =>
+      obtain ⟨value,tail⟩ := List.forall_mem_cons.mp known
+      simp only [List.foldr_cons,add]
+      split
+      · rename_i link
+        rw [link] at value
+        intro pair mem
+        rcases List.mem_insert_iff.mp mem with rfl | previous
+        · exact value.trans eq
+        · exact ih tail _ previous
+      · exact ih tail
+  exact collect valid
+
 private def equate (facts : Homes.Facts) (a b : Arg) :=
   if a = b then facts else
   match a,b with
-  | .reg i,k | k,.reg i => Homes.remember facts i k
+  | .reg i,k | k,.reg i => extend facts i k
   | _,_ => facts
 
 private theorem meaning (h : readArg s arg = .ok w) : Homes.meaning s arg = .ok (.word w) := by
@@ -29,7 +53,7 @@ private theorem equated (valid : Homes.Holds kept s) (eq : Homes.meaning s a = H
     Homes.Holds (equate kept a b) s := by
   unfold equate
   split <;> try exact valid
-  split <;> first | exact valid | exact Homes.remembered valid eq | exact Homes.remembered valid eq.symm
+  split <;> first | exact valid | exact extended valid eq | exact extended valid eq.symm
 
 private def outside (src dst : Nat) : Arg → Bool
   | .reg i => src != i && dst != i
