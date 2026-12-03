@@ -76,6 +76,12 @@ To include trailing padding, use `byte_plane_padded` or `byte_plane_mut_padded` 
 - `word_gcd` computes the greatest common divisor of two unsigned words. `word_fraction` divides numerator and denominator by their GCD and refuses a zero denominator. [Source](rational.vive)
 - `clz dst src` and `ctz dst src` count leading and trailing zeros. Both return 64 for zero. `bits_count_ones` counts set bits across the full 64-bit word. `bits_count_ones32` counts set bits in the low 32 bits and ignores the upper half. `bits_reverse8` and `bits_reverse16` reverse the low octet or halfword. The octet operation has a checked 256-entry table. [Population count](bit_count.vive) · [Reversal](bit_reverse.vive) · [Packed lane operations](packed-words.md)
 
+## Compare floating-point encodings
+
+Use [ieee_order.vive](ieee_order.vive) for comparisons on raw words. `f32_bits_eq`, `f32_bits_lt` and `f32_bits_le` return 0 or 1. Both zeros compare equal. Any NaN makes the predicate false. `f32_bits_min_number` and `f32_bits_max_number` return the numeric operand if exactly one operand is NaN, including a signaling NaN. Two NaNs give the canonical positive quiet NaN. For opposite zeros the minimum is negative and the maximum positive.
+
+The `f32_bits_` functions use only the low 32 bits. The matching `f64_bits_` functions use the whole word. Both preserve subnormals and leave floating-point status flags untouched. [Behavioral checks](../tests/integration/ieee_bits/check.py)
+
 ## Convert numeric encodings
 
 Use `import std.bfloat16 as bf;` for conversions on the low 16 or 32 bits of a word. These procedures operate on the stored bits independently of the host floating-point environment. [BF16 API](bfloat16.vive)
@@ -89,6 +95,8 @@ Use `import std.bfloat16 as bf;` for conversions on the low 16 or 32 bits of a w
 Narrowing preserves signed zero, supports gradual underflow and rounds overflow to signed infinity. Row calls take an exclusive destination and disjoint source. Incomplete elements or unequal element counts refuse before writing. With `nativeC` built and Clang available, run `python3 tests/integration/bfloat16/check.py` from `core/`. Add `--exhaustive` to cover every binary32 encoding. [Native check](../tests/integration/bfloat16/check.py)
 
 `i64_to_f64` interprets a word as a two's-complement integer and rounds to the nearest binary64 value, ties to even. Zero produces +0. Modular subtraction gives the exact magnitude of `INT64_MIN`. Sign-extend narrower signed inputs to 64 bits first. Native callers use the IEEE export and environment requirements. [Source](int_float.vive) · [Bit-exact checks](../bench/ieee/signed64/check.py) · [IEEE execution profile](../design/ieee/README.md)
+
+Select the `float_int` standard module for checked binary64 conversions to unsigned words. `f64_ceil_u64(x)?` rounds toward positive infinity and `f64_trunc_u64(x)?` rounds toward zero. Both zeros and values strictly between −1 and 0 yield zero. NaNs, infinities, values at or below −1 and values at or above 2⁶⁴ refuse with no result. Both procedures read the stored bits and require no foreign grant or specific host rounding mode. [Source](float_int.vive) · [Native checks](../tests/integration/ieee_bits/check.py)
 
 ## Use the host floating-point environment
 
