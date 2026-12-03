@@ -126,14 +126,19 @@ def Work.checkBody (w : Work) : Solve Unit := do
   | _ => pure ()
 
 /-- Start a fresh set of per-function observations while retaining the shared solver. -/
+def Work.start (w : Work) (result : Ty) (q : Problem) : Problem :=
+  {q with path := w.path, heads := w.heads, functionName := w.decl.name.text, result, task := false,
+          locals := {}, scope := {}, inside := 0, exprs := {}, bindings := {}, origins := {},
+          stored := {}, synthetic := {}, calls := {}}
+
+def Work.snapshot (w : Work) (q : Problem) : Inferred :=
+  ⟨w,q.exprs,q.bindings,q.origins,q.stored,q.synthetic,q.calls.toArray,q.task⟩
+
 def Work.generate (w : Work) (f : Signature) (result : Ty) : Solve Inferred := do
-  modify fun q => {q with path := w.path,heads := w.heads,locals := {},scope := {},exprs := {},bindings := {},origins := {},
-                          stored := {},synthetic := {},calls := {},inside := 0,result,task := false,
-                          functionName := w.decl.name.text}
+  modify (w.start result)
   for (name,v,_) in f.params do bind name v false true
   w.checkBody
-  let q ← get
-  return ⟨w,q.exprs,q.bindings,q.origins,q.stored,q.synthetic,q.calls.toArray,q.task⟩
+  return w.snapshot (←get)
 
 /-- Before body checking, resolve the return slot and any omitted
     views or parameters of a helper with an inferred scalar result. -/
