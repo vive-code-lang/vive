@@ -332,5 +332,14 @@ theorem mergeSlot_sound (left : Mergeable slot n a) (right : Mergeable slot n b)
     obtain ⟨aRead,bRead,_⟩ := joinReads_result hit.2
     exact readUnion hit.1 aRead bRead
 
+theorem new_choice (hit : choose slots i a b = .ok t) : t = a ∨ t = .maybeScalar ∨ reader t := by
+  unfold choose at hit
+  split at hit
+  · cases source_of_join hit with
+    | shared => exact .inr (.inr rfl)
+    | union _ both => exact .inr (.inr (joinReads_result both).2.2.2.1)
+    | forget => exact .inr (.inl rfl)
+  exact .inl (Except.ok.inj hit.symm)
+
 end Join
 end Vive.Core.Check
