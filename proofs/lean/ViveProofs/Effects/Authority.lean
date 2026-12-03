@@ -18,7 +18,7 @@ structure CheckedEffects (units : Array (String × ParsedModule)) (exports : Nam
 
 theorem Admits.source (a : Admits units ext pub out) : CheckedEffects units pub out := by
   have bounds (f : CheckedFunction) (h : f ∈ out.functions) (b : Bounded pub f) := a.bound h b
-  obtain ⟨env,raw,_,made,checked,views⟩ := a
+  obtain ⟨env,raw,_,made,checked,_,views⟩ := a
   have graph := (admitted_bodies checked).trans views.bodies
   have same (n : String) (apart : Absent out n) : env.signatures[n]? = out.types.signatures[n]? := by
     have missing := graph.symm.absent apart
@@ -37,6 +37,14 @@ theorem Admits.source (a : Admits units ext pub out) : CheckedEffects units pub 
     obtain ⟨before,orig,source,effect⟩ := views.member h
     rw [←effect,functions checked orig,required_lexical made,(body_fields source).1]
     exact graph.required.trans (external_agreement env out.types out same)
+
+/-- Worker validation operates on the module whose effect rows were just
+    published. The final pipeline additionally annotates resident sites. -/
+theorem Admits.validation (h : Admits units ext pub out) :
+    ∃ checked, Concurrency.validate checked = .ok () ∧ CheckedEffects units pub checked ∧ Same checked out := by
+  obtain ⟨env,m,checked,raw,grants,validated,eq⟩ := h
+  have stage : Admits units ext pub checked := ⟨env,m,checked,raw,grants,validated,Same.refl checked⟩
+  exact ⟨checked,validated,stage.source,eq⟩
 
 /-- The operations frontend supplies an empty table of ordinary value bodies. -/
 theorem operations_empty (ok : Frontend.admit graph provider opts = .ok front) (ops : front.operations ≠ none) :
