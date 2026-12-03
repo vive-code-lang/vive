@@ -3,6 +3,8 @@ import Vive.Surface.Frame.Statements
 import ViveProofs.Parser.Layout.Transform
 import ViveProofs.Parser.Layout.Calls.Preservation
 import ViveProofs.Grammar.Lexer.Scanning
+import ViveProofs.Parser.Layout.Static.Sites
+import ViveProofs.Parser.Layout.Static.Levels
 
 /-! The two ways to author a logical body. An indented source string
     supplies the exact mixed scalar scan. An inline header supplies its
@@ -26,11 +28,29 @@ inductive Input (h : Header) (path source : String) (firstLine : Nat) : Array To
 
 def Prepared (path : String) (codes : Frame.Codes) (raw result : Array Token) :=
   ∃ (placed expanded : Array Token), Calls.Expansion raw 0 placed.toList ∧
-    expandStatic codes path placed = .ok expanded ∧ Braced path expanded codes result
+    Static.Expansion codes path placed expanded ∧ Braced path expanded codes result
 
 theorem prepare_iff : prepareBody path raw codes = .ok result ↔ Prepared path codes raw result := by
-  simp only [prepareBody,bind_result,read_iff,Prepared,←Calls.place_iff]
+  simp only [prepareBody,bind_result,read_iff,Prepared,←Calls.place_iff,←Static.expand_iff]
   simp
+
+private theorem locations (ts : Array Token) : Static.Traced ts.toList (placeCalls ts).toList := by
+  intro t mem
+  rcases (Calls.preservation ts).member mem with existing | ⟨i,live,w,_,rfl⟩
+  · exact ⟨t,existing,.refl⟩
+  · have hit : ts[i]! ∈ ts.toList := by
+      rw [Array.mem_toList_iff,getElem!_pos ts i live]
+      exact Array.getElem_mem live
+    exact ⟨_,hit,rfl,rfl,Nat.le_refl _,.inr rfl⟩
+
+/-- Every token reaching offside layout has an authored site in the
+    physical or inline input, including copies and inserted delimiters. -/
+theorem Prepared.sites (h : Prepared path codes raw result) :
+    ∃ expanded, Static.Traced raw.toList expanded.toList ∧ expanded.back? = raw.back? ∧
+      Braced path expanded codes result := by
+  obtain ⟨placed,ts,calls,sel,braced⟩ := h
+  rw [←Calls.place_iff.mpr calls] at sel
+  exact ⟨ts,(locations raw).trans sel.all,sel.terminal.trans (Calls.terminal raw),braced⟩
 
 theorem expression_iff (h : Header) : h.expressionBody path codes = .ok result ↔
     Prepared path codes (inlineBody h).toArray result := by
