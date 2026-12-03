@@ -143,7 +143,13 @@ def run(args, work):
         revision = inputs.git(compiler, 'rev-parse', args.source_revision or 'HEAD')
         built = current
         projects = args.application
+    grammar = meta.get('grammarRevision', revision) if previous else revision
+    if args.grammar_revision:
+        grammar = inputs.git(compiler, 'rev-parse', args.grammar_revision)
     inputs.extract(compiler, revision, source)
+    if grammar != revision:
+        path = 'surface/spec/grammar.ebnf'
+        (source / path).write_bytes(subprocess.check_output(['git', 'show', f'{grammar}:{path}'], cwd=compiler))
     applications = inputs.applications(source, projects)
     if not previous:
         cohort = inputs.contexts(source)
@@ -186,7 +192,8 @@ def run(args, work):
                 shutil.copyfileobj(f, output)
             path.unlink()
 
-    meta = dict(sourceRevision=revision, applications=applications, compilerRevision=current, fixtureCompiler=built,
+    meta = dict(sourceRevision=revision, grammarRevision=grammar, applications=applications,
+                compilerRevision=current, fixtureCompiler=built,
                 harnessRevision=harness, trackedCompilerChanges=changes,
                 toolchain=version, machine=platform.machine())
     with result_file.open() as f:
@@ -215,6 +222,7 @@ def main():
     choice.add_argument('--source-revision', help='Git revision of the source corpus, defaults to compiler HEAD')
     choice.add_argument('--repeat', type=Path, help='replay the source revision, queries and fixtures from this archive')
     choice.add_argument('--discover', type=Path, help='try supplied providers for unadmitted files in this archive')
+    p.add_argument('--grammar-revision', help='use the Surface EBNF from this Git revision for recognition')
     p.add_argument('--select', action='append', help='include sources or manifests matching this glob')
     p.add_argument('--kind', choices=['file', 'package', 'client', 'binding', 'vendored', 'host', 'forwarding', 'trial'], action='append',
                    help='limit the survey to this input context, including fixture variants for packages')
