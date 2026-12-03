@@ -19,9 +19,9 @@ theorem primitive_eq (r : ReadMap) (op : Op) : primitive (r.operation op) = prim
   cases op <;> try rfl
   case destination o | object o | host o | protocol o | bank o => cases o <;> rfl
 
-theorem mayRefuse_eq {d d' : Proc} (h : d.body = d'.body) (op : Op) (prim : primitive op) :
+theorem mayRefuse_eq {d d' : Proc} (op : Op) (prim : primitive op) :
     d.mayRefuse quiet pc op = d'.mayRefuse other pc op := by
-  simp only [Proc.mayRefuse,h]
+  simp only [Proc.mayRefuse]
   split <;> first | contradiction | rfl
 
 theorem put_eq (r : ReadMap) (op : Op) : put? f (r.operation op) = put? f op := by
@@ -83,12 +83,12 @@ def Every (code : Array Instr) (p : Op → Bool) := ∀ (pc : Nat) op y n, code[
 
 def LocalPolicy (code : Array Instr) := Every code primitive ∧ (UsesFacts code → Every code stable)
 
-theorem LocalPolicy.compatible (h : LocalPolicy after) (body : src.caller.body = dst.caller.body) :
+theorem LocalPolicy.compatible (h : LocalPolicy after) (_body : src.caller.body = dst.caller.body) :
     Compatible src dst before after := by
   intro r pc op y n _ target
   have prim := h.1 _ _ _ _ target
   rw [primitive_eq] at prim
-  refine ⟨(mayRefuse_eq body _ prim).trans (Allocation.mayRefuse_eq _ r _).symm,?_⟩
+  refine ⟨(mayRefuse_eq _ prim).trans (Allocation.mayRefuse_eq _ r _).symm,?_⟩
   intro seeded i ok
   have avail := h.2 seeded _ _ _ _ target
   rw [stable_eq] at avail

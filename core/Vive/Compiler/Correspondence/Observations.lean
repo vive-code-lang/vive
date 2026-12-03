@@ -240,6 +240,63 @@ theorem Projected.authored (ran : Projected s q policy start pc slots events) :
   | act _ entry effect ih => exact .act ih entry effect
   | localTransfer _ permit effect ih => exact .localTransfer ih (emitted_iff.mp permit).1 effect
 
+/-- One observed transition between visits. An inserted target jump
+    can leave the source cursor at the same lexical position. -/
+inductive Tick (graph : Checked) (dec : Proc) (read : Nat → Option Instr) (extra : Nat → Op → Bool) (policy : RunPolicy) :
+    Nat → Slots → List Event → Nat → Slots → List Event → Prop
+  | stay : Tick graph dec read extra policy pc s log pc s log
+  | jump (entry : read pc = some (.jump dest)) : Tick graph dec read extra policy pc s log dest s log
+  | act (entry : read pc = some (.step op y n)) (effect : Performs graph dec policy s op sample ok t) :
+      Tick graph dec read extra policy pc s log (if ok then y else n) t (log ++ [sample])
+  | localTransfer (allowed : extra pc op = true) (effect : Performs graph dec policy s op sample ok t) :
+      Tick graph dec read extra policy pc s log pc t (log ++ [sample])
+
+abbrev Physical (g : Checked) (q : CheckedProc) := Tick g q.decl (q.code[·]?) (fun _ _ => false)
+abbrev SourceTick (p : Program) (q : CheckedProc) := Tick p.graph q.decl p.read (emitted p q)
+
+theorem History.tick {start : Slots} (h : History g d fetch extras policy start pc s log)
+    (step : Tick g d fetch extras policy pc s log dest t log') :
+    History g d fetch extras policy start dest t log' := by
+  cases step with
+  | stay => exact h
+  | jump hit => exact .jump h hit
+  | act hit effect => exact .act h hit effect
+  | localTransfer slot effect => exact .localTransfer h slot effect
+
+theorem Valid.advance (valid : Valid s q) (size : start.size = q.decl.slots.length)
+    (actual : Actual s.graph q policy start pc slots events) (at_ : Reached s q i pc)
+    (step : Physical s.graph q policy pc slots events next result log) :
+    ∃ j, Reached s q j next ∧ SourceTick s q policy i slots events j result log := by
+  cases step with
+  | stay => exact ⟨_,at_,.stay⟩
+  | jump entry =>
+    obtain ⟨_,rel,edges⟩ := valid _ _ at_
+    cases rel <;> simp only [entry,Option.some.injEq,reduceCtorEq,IR.Instruction.jump.injEq] at *
+    case jump a b =>
+      subst_vars
+      exact ⟨_,edges _ (List.mem_cons_self ..),.jump a⟩
+    case insertedJump b =>
+      subst_vars
+      exact ⟨_,edges _ (List.mem_cons_self ..),.stay⟩
+  | act entry effect =>
+    obtain ⟨_,rel,edges⟩ := valid _ _ at_
+    cases rel with
+    | halt _ b | fault _ b | jump _ b | insertedJump b => simp [entry] at b
+    | action a b same permitted =>
+      simp only [entry,Option.some.injEq,IR.Instruction.step.injEq] at b
+      obtain ⟨rfl,rfl,rfl⟩ := b
+      have held := Homes.knowledge size (Actual.visit actual)
+      have next := edges _ (path_mem effect.enabled)
+      refine ⟨_,?_,.act a (Performs.rename same held effect)⟩
+      split at next <;> rename_i choose <;> simpa only [choose,Bool.false_eq_true,↓reduceIte] using next
+    | rearrange b allowed =>
+      simp only [entry,Option.some.injEq,IR.Instruction.step.injEq] at b
+      obtain ⟨rfl,rfl,rfl⟩ := b
+      simp only [ite_self]
+      have seen := List.mem_of_getElem? (l := q.code.toList) (by simpa using entry)
+      exact ⟨_,edges _ (List.mem_cons_self ..),.localTransfer (emitted_iff.mpr ⟨allowed.1,_,_,seen⟩) effect⟩
+  | localTransfer no => contradiction
+
 /-- Every finite execution prefix has the same ordered observations in
     the typed source commands. Reads that changed homes have equal values
     at this very visit, including after call returns and loop backedges. -/
@@ -248,35 +305,14 @@ theorem Valid.project (valid : Valid s q) (size : start.size = q.decl.slots.leng
     ∃ i, Reached s q i pc ∧ Projected s q policy start i slots events := by
   induction actual with
   | start => exact ⟨0,.root (by simp),.start⟩
-  | jump _ entry prior =>
-    obtain ⟨i,at_,path⟩ := prior
-    obtain ⟨_,rel,edges⟩ := valid _ _ at_
-    cases rel <;> simp only [entry,Option.some.injEq,reduceCtorEq,IR.Instruction.jump.injEq] at *
-    case jump a b =>
-      subst_vars
-      exact ⟨_,edges _ (List.mem_cons_self ..),.jump path a⟩
-    case insertedJump b =>
-      subst_vars
-      exact ⟨_,edges _ (List.mem_cons_self ..),path⟩
-  | act history entry effect ih =>
-    obtain ⟨i,at_,prior⟩ := ih
-    obtain ⟨_,rel,edges⟩ := valid _ _ at_
-    cases rel with
-    | halt _ b | fault _ b | jump _ b | insertedJump b => simp [entry] at b
-    | action a b same permitted =>
-      simp only [entry,Option.some.injEq,IR.Instruction.step.injEq] at b
-      obtain ⟨rfl,rfl,rfl⟩ := b
-      have held := Homes.knowledge size (Actual.visit history)
-      have source := History.act prior a (Performs.rename same held effect)
-      have next := edges _ (path_mem effect.enabled)
-      refine ⟨_,?_,source⟩
-      split at next <;> rename_i choose <;> simpa only [choose,Bool.false_eq_true,↓reduceIte] using next
-    | rearrange b allowed =>
-      simp only [entry,Option.some.injEq,IR.Instruction.step.injEq] at b
-      obtain ⟨rfl,rfl,rfl⟩ := b
-      simp only [ite_self]
-      have seen := List.mem_of_getElem? (l := q.code.toList) (by simpa using entry)
-      exact ⟨_,edges _ (List.mem_cons_self ..),.localTransfer prior (emitted_iff.mpr ⟨allowed.1,_,_,seen⟩) effect⟩
+  | jump prev entry prior =>
+    obtain ⟨_,at_,h⟩ := prior
+    obtain ⟨j,r,t⟩ := valid.advance size prev at_ (.jump entry)
+    exact ⟨j,r,h.tick t⟩
+  | act prev entry effect prior =>
+    obtain ⟨_,at_,h⟩ := prior
+    obtain ⟨j,r,t⟩ := valid.advance size prev at_ (.act entry effect)
+    exact ⟨j,r,h.tick t⟩
   | localTransfer _ no => contradiction
 
 theorem Valid.prefix (valid : Valid s q) (size : start.size = q.decl.slots.length)

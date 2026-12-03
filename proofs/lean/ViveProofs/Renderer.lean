@@ -3,6 +3,7 @@ import ViveProofs.Renderer.Floating
 import Vive.Core.Native.ScalarC.Emission
 import ViveProofs.Renderer.Header
 import ViveProofs.Renderer.Shift.Link
+import ViveProofs.Renderer.Product.Emission
 import ViveProofs.Renderer.Packed
 import ViveProofs.Renderer.Slots
 import ViveProofs.Renderer.Hosted

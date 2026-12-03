@@ -48,9 +48,9 @@ theorem before_queue {ws : Array Work} (init : Usable first) (input : Reads (pri
   obtain ⟨added, size⟩ := bodies (Sequence.array generated)
   exact ⟨usable init (inputs.then added) solve, ((inputs.then added).then (Persistence.solve_keeps.success solve)).env, size⟩
 
-theorem solve_report (plans : Elaboration.Templates.collect units first.env pub = .ok ts)
+theorem solve_report_roots (plans : Elaboration.Templates.collect units first.env pub = .ok ts)
     (ok : Reads (solveGroup units work ts pub) first (fs, names) z) (init : Usable first) :
-    ∃ s q log, Report units work ts pub first s q log fs := by
+    ∃ s q log, Report units work ts pub first s q log fs ∧ names = Std.HashSet.ofList s.origins.keys := by
   unfold solveGroup at ok
   obtain ⟨_, _, input, ok⟩ := (reads_bind ..).mp ok
   obtain ⟨rows, _, generated, ok⟩ := (reads_bind ..).mp ok
@@ -67,7 +67,13 @@ theorem solve_report (plans : Elaboration.Templates.collect units first.env pub 
   subst u
   have entries := full.publish (.refl _) emitted
   rw [same] at entries
-  exact ⟨s, q, log, ⟨_, _, _, _, input, generated, solver, loop⟩, same, full, all, attached emitted, entries⟩
+  exact ⟨s, q, log, ⟨⟨_, _, _, _, input, generated, solver, loop⟩, same, full, all, attached emitted, entries⟩,rfl⟩
+
+theorem solve_report (plans : Elaboration.Templates.collect units first.env pub = .ok ts)
+    (ok : Reads (solveGroup units work ts pub) first (fs, names) z) (init : Usable first) :
+    ∃ s q log, Report units work ts pub first s q log fs := by
+  obtain ⟨s,q,log,report,_⟩ := solve_report_roots plans ok init
+  exact ⟨s,q,log,report⟩
 
 theorem usable_checker (ok : prepare work env ext ts = .ok checker) : Usable checker.problem := by
   have header := Headers.prepared ok

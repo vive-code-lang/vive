@@ -15,11 +15,6 @@ namespace ViveProofs.Typing.Producer
 open Vive.Core
 open Typing (env body)
 
-private theorem basis {d t : Proc} (site : d.body = t.body) (quiet : String → Bool) :
-    d.mayRefuse quiet = t.mayRefuse quiet := by
-  funext pc op
-  simp only [Proc.mayRefuse,site]
-
 def predicate (g : Vive.Core.Typing.Env) (code : Array Instr) :=
   VacantSuffix.possible (VacantSuffix.analyze code g.plan (g.caller.mayRefuse g.withoutErr))
 
@@ -43,11 +38,10 @@ theorem publishes {o : Admission.Origin} (made : o.Produces source concrete excl
   · rw [made.image,Methods.inherit_records,ByteLiterals.intern_records]
     exact Check.declaration_lookup made.declarations
   let plan := o.batch.plan raw
-  have bodies : raw.input.body = q.decl.body := sent.body
   have quiet := quiet_names (d:=q.decl) (plan:=plan) made names methods
   refine ⟨plan,?_⟩
   change VacantSuffix.possible (VacantSuffix.analyze raw.code plan (raw.input.mayRefuse o.batch.withoutErr.contains)) = _
-  rw [basis bodies,quiet]
+  rw [quiet]
   rfl
 
 theorem check_published (hit : check program = .ok q) : Published q := by

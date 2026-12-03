@@ -107,12 +107,12 @@ theorem numeral (ok : i < 2^31) : Primary [.number i] (.literal .int i) scope :=
   | zero => contradiction
   | succ k => exact (number_head ok).trans (fields_end after.2)
 
-theorem named (valid : Valid id_) (free : scope.tables.lookup id_ = none) :
+theorem named (valid : Valid id_) (free : scope.tables.lookup id_ = none) (scalar : scope.product ≠ some id_) :
     Primary [.name id_] (.load (Vive.C.Scalar.Parser.lookup scope id_)) scope := by
   refine ⟨by simp,no_cast valid,?_⟩
   intro n rest room after
   cases n with
   | zero => contradiction
-  | succ k => exact (scoped_name valid after.1 free).trans (fields_end after.2)
+  | succ k => exact (scoped_name valid after.1 free scalar).trans (fields_end after.2)
 
 end ViveProofs.Renderer.Operands

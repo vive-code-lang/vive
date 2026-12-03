@@ -70,17 +70,21 @@ private theorem only {xs : List α} (size : xs.length ≤ 1) (a : x ∈ xs) (b :
     simp [empty] at a b
     exact a.trans b.symm
 
-/-- Each indexed store in a worker goes through its unique original
-    edit formal, including stores in distinct branches and loops. -/
-theorem ValidWorker.same_store (worker : ValidWorker env fn edit) (source : checkedStatements fn = some xs)
-    (one : Occurs xs (.store a i v)) (two : Occurs xs (.store b j w)) : Scope.Windows.Identical fn a b := by
-  obtain ⟨rfl,left⟩ := worker.store source one
-  have right := (worker.store source two).2
+theorem ValidWorker.roots (worker : ValidWorker env fn true) (left : ParentRoot fn a) (right : ParentRoot fn b) :
+    Scope.Windows.Identical fn a b := by
   obtain ⟨p,pm,pr⟩ := edit_param left
   obtain ⟨q,qm,qr⟩ := edit_param right
   obtain ⟨_,_,_,_,_,bound,_⟩ := worker
   rw [List.countP_eq_length_filter] at bound
   cases only bound pm qm
   exact ⟨_,pr,qr⟩
+
+/-- Each indexed store in a worker goes through its unique original
+    edit formal, including stores in distinct branches and loops. -/
+theorem ValidWorker.same_store (worker : ValidWorker env fn edit) (source : checkedStatements fn = some xs)
+    (one : Occurs xs (.store a i v)) (two : Occurs xs (.store b j w)) : Scope.Windows.Identical fn a b := by
+  obtain ⟨rfl,left⟩ := worker.store source one
+  have right := (worker.store source two).2
+  exact worker.roots left right
 
 end ViveProofs.Scheduling.Workers

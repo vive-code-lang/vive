@@ -7,11 +7,6 @@ import Vive.C.Views.Public.Guards
     and each output local to the corresponding result. -/
 namespace Vive.C.Views
 
-structure Mode where
-  kind : Kind
-  pointer : Bool
-  deriving Repr, DecidableEq
-
 namespace Public
 open Scalar (Tokens)
 

@@ -19,6 +19,23 @@ def Variable.place (v : Variable) : Place :=
 private def clones := "defined(VIVE_TARGET_CLONES) && !defined(VIVE_DISABLE_ASM)"
 private def inlineCondition := "(defined(__GNUC__) || defined(__clang__)) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)"
 
+inductive Attribute where
+  | clone
+  | inline_
+  deriving DecidableEq
+
+/-- Recognized directives for a conditional function annotation. -/
+def Lexer.attribute? (condition annotation : String) : Option Attribute := do
+  match annotation with
+  | "__attribute__((target_clones(VIVE_TARGET_CLONES, \"default\")))" =>
+    guard (condition == "#if " ++ clones)
+    return .clone
+  | "__attribute__((always_inline))" =>
+    let opt := "#if " ++ inlineCondition
+    guard (condition == opt || condition == opt ++ " && " ++ clones)
+    return .inline_
+  | _ => none
+
 private def unrollHint :=
   "\n#if defined(__clang__) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)\n#pragma clang loop unroll(enable)\n#endif\nfor (;;) {"
 
@@ -27,12 +44,11 @@ private def unrollHint :=
 def Lexer.functionSource (source : String) : Option String :=
   let source := if source.contains '#' then source.replace unrollHint "\nfor (;;) {" else source
   match source.splitOn "\n" with
-  | condition :: "__attribute__((target_clones(VIVE_TARGET_CLONES, \"default\")))" :: "#endif" :: rest => do
-    guard (condition == "#if " ++ clones)
+  | condition :: attr@"__attribute__((target_clones(VIVE_TARGET_CLONES, \"default\")))" :: "#endif" :: rest => do
+    guard (attribute? condition attr == some .clone)
     some (String.intercalate "\n" rest)
-  | "static inline" :: condition :: "__attribute__((always_inline))" :: "#endif" :: rest => do
-    let opt := "#if " ++ inlineCondition
-    guard (condition == opt || condition == opt ++ " && " ++ clones)
+  | "static inline" :: condition :: attr@"__attribute__((always_inline))" :: "#endif" :: rest => do
+    guard (attribute? condition attr == some .inline_)
     some ("static inline\n" ++ String.intercalate "\n" rest)
   | _ => some source
 
@@ -57,14 +73,14 @@ def variable? (form : PointerForm) : Tokens → Option (Variable × Tokens)
     return (⟨t, id, pointer⟩, tail)
   | _ => none
 
-private def parameters {α : Type} (read : Tokens → Option (α × Tokens)) : Nat → Tokens → Option (List α × Tokens)
+def parametersWith {α : Type} (read : Tokens → Option (α × Tokens)) : Nat → Tokens → Option (List α × Tokens)
   | 0, _ => none
   | n+1, ts => do
     let (param, rest) ← read ts
     match rest with
     | .symbol ")" :: tail => return ([param], tail)
     | .symbol "," :: tail =>
-      let (params, tail) ← parameters read n tail
+      let (params, tail) ← parametersWith read n tail
       return (param :: params, tail)
     | _ => none
 
@@ -73,7 +89,7 @@ def functionHeadWith {α : Type} (read : Tokens → Option (α × Tokens)) : Tok
   | .name id :: .symbol "(" :: rest => do
     guard (Lexer.identifier id)
     if let .name "void" :: .symbol ")" :: tail := rest then return (id, [], tail)
-    let (params, tail) ← parameters read rest.length rest
+    let (params, tail) ← parametersWith read rest.length rest
     return (id, params, tail)
   | _ => none
 

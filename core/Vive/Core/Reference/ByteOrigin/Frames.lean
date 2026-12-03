@@ -6,7 +6,7 @@ open OctetLifetime (Counts Inventory resident resume active)
 open OctetLifetime.Counts (add empty empty_add assoc)
 open Machine (Frame Continuation)
 open Interleaving.Hosted (SameSlots)
-variable {p : Checked} {q : CheckedProc} {f : Frame} {held outside : Counts} {args out : Slots} {post : Slots → Prop}
+variable [Measure] {p : Checked} {q : CheckedProc} {f : Frame} {held outside : Counts} {args out : Slots} {post : Slots → Prop}
 
 def Summary (p : Checked) (q : CheckedProc) (args out : Slots) := SameSlots q args out ∧ Returned p q args out
 
@@ -32,11 +32,11 @@ theorem Context.position (h : Context p outside post args f ks held) :
   exact ⟨hidden,pos,funds⟩
 
 theorem Context.prepare (h : Context p outside post args f ks held) (typed : Typed p f)
-    (checked : validInputs (labels p f.proc f.pc) ids) (call : prepareCall f.slots ids ws = .ok (some (values,parents))) :
-    Input p values (add held outside) := by
+    (checked : validInputs (labels p f.proc f.pc) ids) (agree : aligned p f.proc child ids) (call : prepareCall f.slots ids ws = .ok (some (values,parents))) :
+    Input p values (add held outside) (stride p child) := by
   obtain ⟨hidden,pos,rfl⟩ := h.position
   rw [assoc]
-  exact pos.offers typed checked call
+  exact pos.offers typed checked agree call
 
 theorem Context.keep (h : Context p outside post args f ks held) (size : out.size = f.slots.size)
     (edge : active f.proc f.pc = active f.proc pc)
@@ -47,7 +47,7 @@ theorem Context.keep (h : Context p outside post args f ks held) (size : out.siz
   simpa [resident,←edge,same.locals] using total
 
 theorem State.begin (plan : Plan p) (found : p.findProc? name = some q) (size : args.size = q.decl.args.length)
-    (argsOk : Input p args (add held outside))
+    (argsOk : Input p args (add held outside) (stride p q))
     (finish : ∀ tag out, Summary p q args out → stack p outside post ks held tag out) :
     State p outside post (Machine.frame q args) ks held := by
   have entry : active q 0 = [] := (plan.octets.body found).1
@@ -55,7 +55,7 @@ theorem State.begin (plan : Plan p) (found : p.findProc? name = some q) (size : 
   simp [resident,Machine.frame,entry,OctetLifetime.locals,empty_add]
 
 theorem State.start (plan : Plan p) (found : p.findProc? name = some q) (arity : args.size = q.decl.args.length)
-    (init : Input p args outside) : State p outside (Summary p q args) (Machine.frame q args) [] empty :=
+    (init : Input p args outside (stride p q)) : State p outside (Summary p q args) (Machine.frame q args) [] empty :=
   .begin plan found arity (by rwa [empty_add]) (fun _ _ h => ⟨rfl,h⟩)
 
 theorem State.leave (h : State p outside post f ks held) (typed : Typed p f) (site : f.proc.code[f.pc]? = some (.ret tag)) :
@@ -78,7 +78,7 @@ theorem Context.enter (h : Context p outside post args f ks held) (plan : Plan p
     (found : Machine.findProc p name = .ok child) (prep : prepareCall f.slots ids ws = .ok (some (actual,parents))) :
     State p outside post (Machine.frame child actual) (⟨{f with slots := moveArgs f.slots ids},ids,parents,y,n⟩ :: ks) held := by
   obtain ⟨_,pos,_⟩ := h.position
-  have childInput := h.prepare typed (pos.body.step site true).2.1 prep
+  have childInput := h.prepare typed (pos.body.arguments site) (pos.body.align site found) prep
   exact .begin plan (Interleaving.Hosted.found found) ((prepare_size prep).trans (pos.loans.body.arity site found)) childInput
     (fun tag _ done => h.rejoin typed site found prep done tag)
 

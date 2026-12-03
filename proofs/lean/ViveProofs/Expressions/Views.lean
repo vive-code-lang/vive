@@ -12,13 +12,13 @@ open Vive.Core Reference Vive.Compiler.Correspondence
 open Lexical (Packet)
 open Lexical.Borrowed (Program Actuals emits)
 
-def SourceProduces (source : Result Lexical.Borrowed.Program) (name : String) (args : Actuals) (mem : Memory)
+def SourceProduces (source : Result Lexical.Borrowed.Program) (name : String) (args : Actuals) (policy : RunPolicy) (mem : Memory)
     (value : Option Packet) (final : Memory) :=
-  ∃ p, source = .ok p ∧ p.produces name args mem value final
+  ∃ p, source = .ok p ∧ (p.serial policy).produces name args mem value final
 
-def Evaluated (source : Result Lexical.Borrowed.Program) (name : String) (args : Actuals) (mem : Memory)
+def Evaluated (source : Result Lexical.Borrowed.Program) (name : String) (args : Actuals) (policy : RunPolicy) (mem : Memory)
     (value : Option Packet) (final : Memory) :=
-  ∃ p fuel trace, source = .ok p ∧ p.evaluate fuel name args mem = some (trace,value,final)
+  ∃ p fuel trace, source = .ok p ∧ (p.serial policy).evaluate fuel name args mem = some (trace,value,final)
 
 def CompiledEmits (compiled : Result Checked) (root : String) (args : Actuals) (policy : RunPolicy) (mem : Memory)
     (value : Option Packet) (final : Memory) :=
@@ -63,7 +63,7 @@ theorem original : Program.resolved src = .ok (Program.ofModule c.front.checked)
   simp [Program.resolved,c.resolved,Except.map]
 
 include c in
-theorem emits_iff : SourceProduces (Program.resolved src) root args mem value final ↔
+theorem emits_iff : SourceProduces (Program.resolved src) root args policy mem value final ↔
     CompiledEmits compiled target args policy mem value final := by
   have selected := c.lexical.selected
   simp at selected
@@ -71,7 +71,7 @@ theorem emits_iff : SourceProduces (Program.resolved src) root args mem value fi
     c.lexical.emits_iff (policy := policy) (xs := args) (mem := mem) (val := value) (final := final)
 
 include c in
-theorem evaluate_iff : Evaluated (Program.resolved src) root args mem value final ↔
+theorem evaluate_iff : Evaluated (Program.resolved src) root args policy mem value final ↔
     CompiledEmits compiled target args policy mem value final := by
   have selected := c.lexical.selected
   simp at selected
@@ -81,11 +81,11 @@ theorem evaluate_iff : Evaluated (Program.resolved src) root args mem value fina
 end Certificate
 
 theorem text_iff (c : Text text root target) :
-    SourceProduces (Program.fromText text) root args mem value final ↔
+    SourceProduces (Program.fromText text) root args policy mem value final ↔
       CompiledEmits (Vive.Compiler.fromSource text) target args policy mem value final := c.emits_iff
 
 theorem files_iff (c : Files files root target) :
-    SourceProduces (Program.fromFiles files) root args mem value final ↔
+    SourceProduces (Program.fromFiles files) root args policy mem value final ↔
       CompiledEmits (Vive.Compiler.fromFiles files) target args policy mem value final := c.emits_iff
 
 end ViveProofs.Expressions.Views

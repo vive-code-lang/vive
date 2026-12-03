@@ -55,6 +55,26 @@ theorem Expansion.ordered_operands (t : Expansion commands ctx graph q)
   obtain ⟨i,at_,history⟩ := t.ordered.prefix size actual
   exact ⟨i,at_,history,ReadUse.timeline (by rw [size]; exact t.held) history⟩
 
+theorem Expansion.call_site (t : Expansion commands ctx graph q)
+    (size : start.size = q.decl.slots.length) (actual : Actual graph q policy start pc slots events)
+    (at_ : Reached t.source q i pc) (call : q.code[pc]? = some (.step (.call n ts args ws) yes no)) :
+    ∃ us y f,
+      t.source.read i = some (.step (.call n ts args us) y f) ∧
+      us.map (windowRead slots) = ws.map (windowRead slots) ∧
+      prepareCall slots args us = prepareCall slots args ws := by
+  obtain ⟨_,step,_⟩ := t.ordered _ _ at_
+  cases step with
+  | action src dst match_ _ =>
+    simp only [call,Option.some.injEq,IR.Instruction.step.injEq] at dst
+    obtain ⟨rfl,rfl,rfl⟩ := dst
+    obtain ⟨us,rfl,coord,prep⟩ := Homes.same_call match_ (Homes.knowledge size actual.visit)
+    exact ⟨us,_,_,src,coord,prep⟩
+  | rearrange dst ok =>
+    simp only [call,Option.some.injEq,IR.Instruction.step.injEq] at dst
+    obtain ⟨rfl,_,_⟩ := dst
+    simp [allowed,transfer] at ok
+  | halt _ dst | fault _ dst | jump _ dst | insertedJump dst => simp [call] at dst
+
 /-- At a concrete call the source command has the selected name,
     type arguments and slot positions. Every window reads the same
     coordinates, and both calls pass or fail the same preflight. -/
@@ -67,20 +87,28 @@ theorem Expansion.at_call (t : Expansion commands ctx graph q)
       prepareCall slots args us = prepareCall slots args ws ∧
       ReadUse.Timeline t.source q.decl policy start i slots events seen := by
   obtain ⟨i,at_,history,seen,reads⟩ := t.ordered_operands size actual
-  obtain ⟨_,step,_⟩ := t.ordered _ _ at_
-  cases step with
-  | action src dst match_ _ =>
-    simp only [call,Option.some.injEq,IR.Instruction.step.injEq] at dst
-    obtain ⟨rfl,rfl,rfl⟩ := dst
-    obtain ⟨us,rfl,coord,prep⟩ := Homes.same_call match_ (Homes.knowledge size actual.visit)
-    exact ⟨i,us,_,_,seen,at_,history,src,coord,prep,reads⟩
-  | rearrange dst ok =>
-    simp only [call,Option.some.injEq,IR.Instruction.step.injEq] at dst
-    obtain ⟨rfl,_,_⟩ := dst
-    simp [allowed,transfer] at ok
-  | halt _ dst | fault _ dst | jump _ dst | insertedJump dst => simp [call] at dst
+  obtain ⟨us,y,f,src,coord,prep⟩ := t.call_site size actual at_ call
+  exact ⟨i,us,y,f,seen,at_,history,src,coord,prep,reads⟩
 
 variable {start : Slots}
+
+theorem prepared_value {j : Nat} {slots : Slots}
+    (arg : args[j]? = some index) (plain : ∀ w ∈ windows, w.position ≠ j)
+    (source : liveAt slots index = .ok v) (ready : prepareCall slots args windows = .ok (some (actual,parents))) :
+    (entrySlots proc actual)[j]? = some (some v) := by
+  have stored : slots[index]! = some v := by
+    unfold liveAt at source
+    split at source
+    · rename_i x found
+      cases source
+      rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?]
+      cases e : slots[index]? <;> simp [e] at found ⊢
+      exact found
+    · contradiction
+  have bound : j < actual.size := by rw [prepare_size ready]; exact (List.getElem?_eq_some_iff.mp arg).1
+  rw [entrySlots,Array.getElem?_append_left bound,(prepare_plain ready plain).1,
+      List.getElem?_toArray,List.getElem?_map,arg]
+  simpa using stored
 
 /-- A plain actual position receives the operand when the reference
     call prepares its arguments, also when other positions use windows. -/
@@ -89,20 +117,7 @@ theorem ReadUse.Timeline.prepared {j : Nat} (t : ReadUse.Timeline p d policy sta
     (plain : ∀ w ∈ windows, w.position ≠ j) (value : liveAt (seen r.start).slots r.place = .ok v)
     (ready : prepareCall slots args windows = .ok (some (actual,parents))) :
     (entrySlots proc actual)[j]? = some (some v) := by
-  have source := (t.read r read).2.2.trans value
-  have stored : slots[r.saved]! = some v := by
-    unfold liveAt at source
-    split at source
-    · rename_i x found
-      cases source
-      rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?]
-      cases e : slots[r.saved]? <;> simp [e] at found ⊢
-      exact found
-    · contradiction
-  have bound : j < actual.size := by rw [prepare_size ready]; exact (List.getElem?_eq_some_iff.mp arg).1
-  rw [entrySlots,Array.getElem?_append_left bound,(prepare_plain ready plain).1,
-      List.getElem?_toArray,List.getElem?_map,arg]
-  simpa using stored
+  exact prepared_value arg plain ((t.read r read).2.2.trans value) ready
 
 /-- A completed local call has an actual callee history starting at a
     frame with every tracked, plain scalar input in its formal position. -/

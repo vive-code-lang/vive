@@ -2,6 +2,7 @@
 import Vive.Core.Reference.ByteOrigin.Labels
 
 namespace Vive.Core.Reference.ByteOrigin
+variable [Measure]
 abbrev Map := Nat → Roots
 abbrev Table := Array Row
 
@@ -58,8 +59,20 @@ def Worker (p : Checked) (q : CheckedProc) (t : Table) (pc : Nat) (site : Parall
 instance (p q t pc site) : Decidable (Worker p q t pc site) := by unfold Worker; infer_instance
 
 def forwards (p : Checked) (q : CheckedProc) (t : Table) (pc : Nat) : Op → Bool
-  | .call _ _ args _ => validInputs (here t pc) args
+  | .lendOctets i _ => stride p q i == 1
+  | .call name _ args _ => validInputs (here t pc) args && (p.findProc? name).all (fun child => aligned p q child args)
   | .joinStart => (Parallel.site q pc).toOption.any (fun site => decide (Worker p q t pc site))
+  | _ => true
+
+/-- Check the strides embedded in the instruction against those of
+    the selected slots, including the entire projected member range. -/
+def dimensions (p : Checked) (q : CheckedProc) : Op → Bool
+  | .object (.view dst _ _ _ repr) => stride p q dst == repr.size
+  | .object (.project dst src _ pr) => stride p q src == pr.parent.layout.size &&
+      stride p q dst == pr.layout.size && pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size
+  | .object (.read _ src _ shape) => stride p q src == shape.layout.size
+  | .object (.write dst _ src shape) => stride p q dst == shape.layout.size &&
+      Interleaving.Objects.fits p.records shape (FrameOccupancy.Composition.layout p.records (Check.slotAt q.decl src).ty)
   | _ => true
 
 def inspect (p : Checked) (q : CheckedProc) (t : Table) (pc : Nat) : Instr → Bool
@@ -69,7 +82,7 @@ def inspect (p : Checked) (q : CheckedProc) (t : Table) (pc : Nat) : Instr → B
   | .step op y n =>
     let r := here t pc
     let route := fun tag j => Allows (selected p q) (fun i => after p q r tag i op) (roots (here t j))
-    validInputs r (uses op) && forwards p q t pc op && decide (route true y ∧ route false n)
+    (!Measure.physical || dimensions p q op) && (validInputs r (uses op) && forwards p q t pc op && decide (route true y ∧ route false n))
 
 def native (p : Checked) (q : CheckedProc) :=
   q.decl.nativeLeaf.isNone || q.decl.args.all (fun s =>
@@ -77,7 +90,7 @@ def native (p : Checked) (q : CheckedProc) :=
       detached p.records (FrameOccupancy.Composition.layout p.records s.ty))
 
 def Accepts (p : Checked) (q : CheckedProc) (t : Table) :=
-  native p q ∧ q.decl.locals.all (literalMatches p) ∧ Allows (selected p q) (inputs q) (roots (here t 0)) ∧
+  native p q ∧ q.decl.locals.all (initialMatches p) ∧ Allows (selected p q) (inputs q) (roots (here t 0)) ∧
     ∀ pc : Fin q.code.size, inspect p q t pc.val q.code[pc.val]
 instance (p q t) : Decidable (Accepts p q t) := by unfold Accepts; infer_instance
 

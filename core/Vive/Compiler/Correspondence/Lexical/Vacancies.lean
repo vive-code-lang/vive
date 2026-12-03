@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Profiles
 import Vive.Compiler.Correspondence.Lexical.Layout
+import Vive.Compiler.Correspondence.Lexical.Initial
 
 /-! Occupied-place metadata suggests which temporary result slots are
     vacant at each boundary. The validator establishes every vacancy
@@ -13,17 +14,15 @@ def Worker.vacancies (w : Worker) (pc : Nat) : List Nat :=
     match instr with
     | .step (.call _ _ args _) .. => args.filter (!w.proc.occupiedAt site ·)
     | _ => []
-  if w.proc.decl.locals.all (·.byteSource.isNone) then
-    destinations.eraseDups.filter fun i => w.output + w.result.width ≤ i && i < w.proc.decl.slots.length && !w.proc.occupiedAt pc i
-  else []
+  destinations.eraseDups.filter fun i => Initial.empty w.proc (w.output+w.result.width) i && !w.proc.occupiedAt pc i
 
-theorem Worker.bounds (hit : i ∈ Worker.vacancies w pc) :
-    (w.output + w.result.width ≤ i ∧ i < w.proc.decl.slots.length) ∧ VacantLocals w.proc w.proc.decl.locals.length := by
-  simp only [Worker.vacancies] at hit
-  split at hit
-  · obtain ⟨_,ok⟩ := List.mem_filter.mp hit
-    exact ⟨by simpa using (Bool.and_eq_true_iff.mp ok).1, rfl, by assumption⟩
-  · cases hit
+theorem Worker.holes {w : Worker} {args : Slots} (n : args.size = w.output + w.result.width) :
+    vacant (entrySlots w.proc args) (Worker.vacancies w pc) := by
+  intro i hi
+  unfold Worker.vacancies at hi
+  have fresh := (Bool.and_eq_true_iff.mp (List.mem_filter.mp hi).2).1
+  apply Initial.vacancy
+  rw [n]; exact fresh
 
 def State.vacancies (s : State) (indices : List Nat) : State :=
   {s with bank := Bank.ofFn s.bank.cells.size fun i => if i ∈ indices then .vacant else s.bank i}

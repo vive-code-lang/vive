@@ -9,6 +9,7 @@ import ViveProofs.Inference.Persistence.Admission
 import ViveProofs.Inference.Persistence.Published
 import ViveProofs.Inference.Templates.Packed
 import ViveProofs.Inference.Templates.Original
+import ViveProofs.Inference.Templates.Purity.Sites
 import ViveProofs.Inference.Templates.Origins
 import ViveProofs.Inference.Templates.Termination
 
@@ -93,6 +94,12 @@ import ViveProofs.Inference.Templates.Termination
     binder positions before ordinary body checking. These authored
     plans supply the positional model in `Templates.checkProgram_output`.
 
+    `Templates.Lexical.collect_iff` characterizes all of template
+    collection from source. The declaration rules cover each
+    signature, the lexical references in each body, and the argument
+    contracts of direct ordinary helpers. Exported schemes must admit
+    a full derivation of binding scopes and terminal control flow.
+
     `Templates.checkPrepared_finite` proves the actual specialization
     queue ends, with a checked result or a diagnostic, whenever the
     ordinary compiler reaches it. `Templates.checkProgram_instances`
@@ -103,6 +110,17 @@ import ViveProofs.Inference.Templates.Termination
     connects the final origin table to the complete ordered list of
     requesting sites. `Complete.same_worker` states the precise sharing
     rule. The claims cover every accepted body form.
+
+    `Templates.Purity.accepts` identifies the remaining obligations
+    after the ordinary compiler generates the closed rows. Every
+    checked function reachable from a worker or ordinary helper
+    of an exported scheme must satisfy the scalar purity policy.
+    `Templates.Purity.checkPrepared_reachable` follows the actual
+    procedure annotations and excludes lexical task scopes.
+    `Templates.checkPrepared_exports` describes the public signature
+    table and its source references, including unused schemes.
+    `Templates.checkPrepared_scheme_name` and `Exports.unique` give
+    exact membership and uniqueness of the emitted names.
 
     `Discovery.Replacement.finishScan_iff` characterizes the batch
     of unresolved replacements at the end of a discovery round.

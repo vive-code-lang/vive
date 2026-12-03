@@ -1,0 +1,109 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Views.Storage
+import ViveProofs.Renderer.Words.Algebra
+import ViveProofs.Renderer.ByteAccess.Parsing.Numbers
+
+namespace ViveProofs.Renderer.Views
+open Vive Vive.Core Reference Native
+open C.Views (Vars word? view? readWord readView getView putWord)
+open C.Scalar (Expr Place)
+open Workers (WordVal word_cast)
+variable {get : C.Scalar.Lookup} {operand : Arg}
+variable {vars : Vars} {m : Reference.Memory} {s : Reference.Slots} {c : C.Views.Slots} {i : Nat}
+
+theorem word_bound {p : Place} (pos : word? vars p = some i) : i < vars.length := by
+  unfold word? at pos
+  split at pos
+  · contradiction
+  have yes := (Option.filter_eq_some.mp pos).2
+  cases h : vars[i]? with
+  | none => simp [h] at yes
+  | some v => exact (List.getElem?_eq_some_iff.mp h).1
+
+theorem readonly {p : Place} (pos : view? vars p edit = some i) : view? vars p = some i := by
+  obtain ⟨idx,kind⟩ := Option.filter_eq_some.mp pos
+  refine Option.filter_eq_some.mpr ⟨idx,?_⟩
+  cases h : vars[i]? with
+  | none => simp [h] at kind
+  | some v => cases ty : v.mode.kind <;> simp [h,ty] at kind ⊢
+
+theorem integer (v : WordVal get e x) : C.Views.value get e = some x := by
+  rw [C.Views.value,v]
+  simp [C.Views.toWord,word_cast]
+
+theorem condition (v : Renderer.Test get e b) : C.Views.test get e = some b := by
+  rw [C.Views.test,v]
+  cases b <;> rfl
+
+theorem asWord (v : WordVal get e x) : ByteAccess.Parsing.Word get e x := ⟨.u64,v,(word_range x).2⟩
+
+private theorem cell {p : Place} (pos : word? vars p = some i) (x : readWord c i = some n) :
+    WordVal (C.Views.lookup vars c) (.load (.outer p)) n := by
+  cases p
+  case field => simp [word?] at pos
+  all_goals simp [WordVal,Eval,Expr.eval,C.Views.lookup,pos,x]; rfl
+
+theorem sizeField (found : getView vars c p = some d) :
+    WordVal (C.Views.lookup vars c) (.load (.outer (.field p "len"))) d.len := by
+  simp [WordVal,Eval,Expr.eval,C.Views.lookup,found]; rfl
+
+theorem Storage.arg (h : Storage n m s c) (read : readArg s operand = .ok x) (source : ViewC.reads vars operand e) :
+    WordVal (C.Views.lookup vars c) e x := by
+  unfold ViewC.reads at source
+  split at source
+  · cases read
+    obtain ⟨rfl,rfl⟩ := source
+    exact eval_literal (word_range _)
+  · exact cell source (h.word read)
+  · contradiction
+
+theorem Storage.extent (h : Storage n m s c) (read : readLength s i = .ok x) (source : ViewC.length vars i e) :
+    WordVal (C.Views.lookup vars c) e x.toUInt64 := by
+  unfold ViewC.length at source
+  split at source
+  · obtain ⟨d,found,eq⟩ := h.length read
+    rw [←eq]
+    exact sizeField (by simp [getView,source,found])
+  · contradiction
+
+theorem Storage.binding (h : Storage n m s c) (view : readByteView s i = .ok v)
+    (source : view? vars place write = some i) :
+    ∃ d, getView vars c place = some d ∧ getView vars c place write = some d ∧ Encodes d v ∧ Backed m v := by
+  obtain ⟨d,found,enc,live⟩ := h.view view
+  exact ⟨d,by simp [getView,readonly source,found],by simp [getView,source,found],enc,live⟩
+
+theorem Storage.target (h : Storage vars.length m s c) (which : word? vars p = some i) (n : UInt64) :
+    putWord vars c p n = some (c.set! i (some (.word n))) := by
+  simp [putWord,which,h.size,word_bound which,guard]
+
+private theorem applied (eq : ViewC.operator op = some f) (a b : UInt64) :
+    C.Scalar.binary f (Words.number a) (Words.number b) = some (Words.number (op.eval a b)) := by
+  cases op <;> cases eq
+  exact Words.add _ _
+  exact Words.sub _ _
+  exact Words.mul _ _
+  exact Words.band _ _
+  exact Words.bor _ _
+  exact Words.xor _ _
+
+theorem Storage.binary (h : Storage n m s c) (source : ViewC.binary vars (ViewC.operator op) a b e)
+    (lhs : readArg s a = .ok x) (rhs : readArg s b = .ok y) : WordVal (C.Views.lookup vars c) e (op.eval x y) := by
+  unfold ViewC.binary at source
+  split at source
+  · obtain ⟨fn,l,r⟩ := source
+    unfold WordVal Eval
+    rw [eval_binary _ (h.arg lhs l) (h.arg rhs r)]
+    exact applied fn x y
+  · contradiction
+
+theorem Storage.cmp (h : Storage n m s c) (source : ViewC.binary vars (some (ViewC.compare op)) a b e)
+    (lhs : readArg s a = .ok x) (rhs : readArg s b = .ok y) :
+    C.Views.test (C.Views.lookup vars c) e = some (op.eval x y) := by
+  unfold ViewC.binary at source
+  split at source
+  · obtain ⟨fn,l,r⟩ := source
+    cases fn
+    exact condition (Words.cmp op (h.arg lhs l) (h.arg rhs r))
+  · contradiction
+
+end ViveProofs.Renderer.Views

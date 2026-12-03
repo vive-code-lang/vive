@@ -339,10 +339,7 @@ def checkPrepared (sources : Array (String × ParsedModule)) (env : TypeEnv) (ex
   let checked := assemble env functions
   Templates.checkPure checked.types checked.functions instances
   Templates.checkPublicPure checked.types checked.functions templates publicNames
-  let mut numericSchemes : Array NumericScheme := #[]
-  for (name,template) in templates do
-    if publicNames.contains name then
-      numericSchemes := numericSchemes.push {path := template.path,decl := template.decl,calls := ← Templates.calls checked.types template templates.contains}
+  let numericSchemes ← Templates.exported checked.types templates publicNames
   return {checked with numericSchemes}
 
 def checkProgram (sources : Array (String × ParsedModule)) (imports : TypeEnv := {}) : Except String CheckedModule := do

@@ -48,8 +48,8 @@ For a mutable child, `slice_sort`, `slice_sort_unstable` and `slice_select_nth_u
 
 For a borrowed `mutview<T>`, import [view_sort.vive](../view_sort.vive)
 and call `view_sort_unstable(edit rows)?`. It compares the declared order
-and swaps whole values without allocating a buffer. It uses a bounded
-insertion pass followed by heapsort when needed. Worst-case work is
+and swaps whole values without allocating a buffer. It detects ordered and reversed
+ranges, probes insertion and partitions mixed ranges with a heapsort fallback. Worst-case work is
 O(n log n). A refused read can leave an earlier permutation in place.
 
 - Rank selection leaves the pivot at the requested child-relative position and keeps the sibling intact. An invalid rank refuses before an edit. A comparator refusal can follow earlier swaps, but every original element remains in the child. [Selection](../slice_unstable_by.vive) · [Ownership checks](../../bench/slice-bound-sort/check_select_owners.py)

@@ -29,7 +29,7 @@ def bounded (size : Nat) : Arg → Bool
   | .reg i => i < size
   | .lit _ => true
 
-private theorem unchanged (run : Performs g dec policy s op sample ok t) (kept : stable op key = true) :
+theorem unchanged (run : Performs g dec policy s op sample ok t) (kept : stable op key = true) :
     content t key = content s key := by
   cases key with
   | lit w => rfl
@@ -48,7 +48,7 @@ def Copy (op : Op) : Arg → Arg → Prop
 
 instance : Decidable (Copy op src dst) := by cases src <;> cases dst <;> unfold Copy <;> infer_instance
 
-private theorem copied (h : Performs g dec policy s op sample ok t)
+theorem copied (h : Performs g dec policy s op sample ok t)
     (copy : Copy op src dst) (bound : bounded s.size dst = true) : content t dst = content s src := by
   cases dst with
   | lit _ => cases src <;> contradiction

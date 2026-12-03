@@ -136,3 +136,26 @@ run_cmd
   let .error msg := checkPackage decls.program {} memo (fun _ _ _ _ => ())
     | throwError "reused an invalid edit"
   unless msg == "cache.vive:2: unknown procedure 'missing'" do throwError "masked resolution error {msg}"
+
+run_cmd
+  -- Moving a faulting callee changes both the source position and
+  -- the runtime symbol. The corresponding issuing PC is the same.
+  let text := String.intercalate "\n" [
+    "private proc stop in - ok - err -", "  fault", "end",
+    "proc main in - ok - err -", "  call stop ?", "  return ok", "end"]
+  let moved := "\n\n" ++ text.replace "stop" "moved"
+  let name := fun s => if s == "stop" then "moved" else s
+  let p ← IO.ofExcept (Vive.Compiler.fromFiles {texts := [("left.vive",text)]})
+  let q ← IO.ofExcept (Vive.Compiler.fromFiles {texts := [("right.vive",moved)]})
+  discard <| IO.ofExcept (Link.certify p q name "main")
+  discard <| IO.ofExcept (Move.certify p q name "main")
+  let run (graph : Checked) := do
+    let main ← graph.procedure "main"
+    Reference.Machine.exec graph {} 8 (Reference.Machine.frame main #[]) [] {}
+  let .ok (.fault original,_) := run p | throwError "missing source fault"
+  let .ok (.fault linked,_) := run q | throwError "missing relocated fault"
+  let src ← IO.ofExcept (p.procedure "stop")
+  let predicted := Diagnostics.Linking.relocated q name (Reference.Machine.frame src #[])
+  unless original == "left.vive:2: fault in procedure 'stop'" &&
+      linked == "right.vive:4: fault in procedure 'moved'" && predicted == some linked do
+    throwError "incorrect linked fault diagnostics {original} {linked}"

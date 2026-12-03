@@ -62,15 +62,13 @@ theorem location (x : Trip) (more : x.count ≠ 0) :
   have orig : x.first < x.v.cap := Nat.lt_of_le_of_lt x.src x.spare
   have other : x.neighbor < x.v.cap := Nat.lt_of_le_of_lt le.2.1 x.spare
   have valid : x.v.Valid := x.r.valid
-  have head := valid.inside (show 0 < x.v.cap by omega)
   change Cycle.after x.v.cap (x.v.pos x.first) x.stride = x.v.pos x.neighbor
   by_cases h : x.forward
   · simp only [stride,neighbor,h,↓reduceIte] at other ⊢
     exact valid.plus other
   · have nz : x.first > 0 := by simp [count,h] at more; omega
     rw [stride,if_neg h,neighbor,if_neg h]
-    unfold Ring.pos Cycle.after
-    split <;> split <;> split <;> omega
+    exact valid.minus nz orig
 
 theorem wrap (x : Trip) (more : x.count ≠ 0) :
     DequeRead.wrapped (x.offset+x.stride).toUInt64 x.v.cap.toUInt64 = x.index.toUInt64 := by

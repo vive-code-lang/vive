@@ -1,0 +1,135 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Packages.Promises.Change
+
+/-! A contract publishes a set of serialized open obligations and a
+    ceiling on effects after projecting private allocation sites. -/
+namespace ViveProofs.Packages.Contracts
+open Lean Vive.Core Vive.Compiler.Package
+
+def Documents (xs : List Json) := ∀ x ∈ xs, Promises.item x = .document x.compress
+
+private abbrev Index := Std.TreeMap String Json
+
+def index (xs : List Json) : Index := Std.TreeMap.ofList (xs.map fun x => (x.compress,x))
+
+def canonical (xs : List Json) := ((index xs).toList.map Prod.snd).toArray
+
+theorem unique (xs : List Json) : Promises.unique xs = .arr (canonical xs) := rfl
+
+private theorem origins {t : Index} {xs : List (String × Json)} (read : (t.insertMany xs)[key]? = some v) :
+    (key,v) ∈ xs ∨ t[key]? = some v := by
+  induction xs generalizing t with
+  | nil => right; simpa using read
+  | cons entry xs ih =>
+    obtain ⟨name,value⟩ := entry
+    rw [Std.TreeMap.insertMany_cons] at read
+    rcases ih read with m|hit
+    · exact .inl (List.mem_cons_of_mem _ m)
+    · rw [Std.TreeMap.getElem?_insert] at hit
+      split at hit
+      · rename_i same
+        cases Std.LawfulEqCmp.eq_of_compare same
+        cases Option.some.inj hit
+        left; simp
+      · right; exact hit
+
+private theorem indexed (xs : List Json) (hit : (index xs)[k]? = some v) : v ∈ xs ∧ v.compress = k := by
+  change (({} : Index).insertMany (xs.map fun x => (x.compress,x)))[k]? = some v at hit
+  rcases origins hit with m|no
+  · obtain ⟨item,mem,eq⟩ := List.mem_map.mp m
+    obtain ⟨same,rfl⟩ := Prod.mk.inj eq
+    exact ⟨mem,same⟩
+  · simp at no
+
+theorem items_exact (docs : Documents xs) : value ∈ items (canonical xs) ↔
+    ∃ j ∈ xs, value = Promises.Item.document j.compress := by
+  have appears : value ∈ items (canonical xs) ↔ ∃ (key : String) (j : Json), (index xs)[key]? = some j ∧ Promises.item j = value := by
+    simp [items,canonical,Std.TreeMap.mem_toList_iff_getElem?_eq_some]
+  rw [appears]
+  constructor
+  · rintro ⟨key,j,hit,rfl⟩
+    have inside := (indexed xs hit).1
+    exact ⟨j,inside,docs _ inside⟩
+  · rintro ⟨j,m,rfl⟩
+    have get : j.compress ∈ index xs := by simp [index,Std.TreeMap.mem_ofList]; exact ⟨j,m,rfl⟩
+    have read : (index xs)[j.compress]? = some ((index xs)[j.compress]) := Std.TreeMap.getElem?_eq_some_getElem
+    obtain ⟨valid,label⟩ := indexed xs read
+    exact ⟨_,_,read,(docs _ valid).trans (congrArg Promises.Item.document label)⟩
+
+def Within (xs ys : List Json) := (xs.map Json.compress) ⊆ (ys.map Json.compress)
+
+theorem canon (a : Documents xs) (b : Documents ys) :
+    Subset (Promises.unique xs) (Promises.unique ys) ↔ Within xs ys := by
+  rw [unique,unique,arrays]
+  constructor
+  · intro sub key m
+    obtain ⟨j,hit,rfl⟩ := List.mem_map.mp m
+    obtain ⟨v,seen,eq⟩ := (items_exact b).mp (sub ((items_exact a).mpr ⟨j,hit,rfl⟩))
+    exact List.mem_map.mpr ⟨v,seen,(Promises.Item.document.inj eq).symm⟩
+  · intro sub key m
+    obtain ⟨j,hit,rfl⟩ := (items_exact a).mp m
+    obtain ⟨v,seen,eq⟩ := List.mem_map.mp (sub (List.mem_map.mpr ⟨j,hit,rfl⟩))
+    exact (items_exact b).mpr ⟨v,seen,congrArg Promises.Item.document eq.symm⟩
+
+private theorem predicate (p : Requirements.Predicate) : Promises.item (toJson p) = .document (toJson p).compress := by
+  cases p <;> rfl
+
+private theorem use (u : Requirements.Use) : Promises.item (Promises.requirement u) = .document (Promises.requirement u).compress := by
+  unfold Promises.requirement
+  cases u.selectedBody
+  · exact predicate _
+  · rfl
+
+def Obligations (m : Member) (j : Json) :=
+  (∃ kind arg, (kind,arg) ∈ Requirements.bounds (clientSignature m.signature) ∧
+    toJson (Requirements.Predicate.property kind (.var arg)) = j) ∨
+  (∃ u ∈ m.requirements, Promises.requirement u = j)
+
+theorem obligations : j ∈ Promises.needs m ↔ Obligations m j := by
+  simp [Promises.needs,Obligations,or_comm]
+
+theorem all_needs (m : Member) : Documents (Promises.needs m) := by
+  intro j mem
+  rcases obligations.mp mem with ⟨k,n,_,rfl⟩|⟨u,_,rfl⟩
+  · exact predicate _
+  · exact use _
+
+theorem Replaces.required (h : Replaces m x n y) (use : Obligations n j) : ∃ k, Obligations m k ∧ k.compress = j.compress := by
+  have sub := (canon (all_needs n) (all_needs m)).mp h.requirements
+  obtain ⟨k,hit,id⟩ := List.mem_map.mp (sub (List.mem_map.mpr ⟨_,obligations.mpr use,rfl⟩))
+  exact ⟨k,obligations.mp hit,id⟩
+
+def publicEvent (e : Effects.Event) :=
+  {e with resource := Promises.external e.resource, mode := Promises.external e.mode}
+
+def events (m : Member) : Option (List Effects.Event) :=
+  if m.abi.isolated then some [] else m.abi.resourceFlow.map (·.effects)
+
+def label (e : Effects.Event) := toJson (publicEvent e)
+
+theorem event_fields (m : Member) : Promises.effects m = (events m).map (fun es => Promises.unique (es.map label)) := by
+  unfold Promises.effects events
+  cases m.abi.isolated <;> cases m.abi.resourceFlow <;> rfl
+
+theorem event_docs (xs : List Effects.Event) : Documents (xs.map label) := by
+  intro j mem
+  obtain ⟨x,_,rfl⟩ := List.mem_map.mp mem
+  rfl
+
+theorem Replaces.events (h : Replaces m x n y) (publish : Contracts.events m = some earlier) :
+    ∃ later, Contracts.events n = some later ∧
+      ∀ e ∈ later, ∃ f ∈ earlier, (label f).compress = (label e).compress := by
+  have sub := h.effects
+  rw [event_fields,event_fields,publish] at sub
+  obtain ⟨_,hit,bound⟩ := sub _ rfl
+  cases pub : Contracts.events n with
+  | none => rw [pub] at hit; contradiction
+  | some es =>
+    rw [pub] at hit
+    cases Option.some.inj hit
+    have inside := (canon (event_docs es) (event_docs earlier)).mp bound
+    refine ⟨es,rfl,fun e m => ?_⟩
+    have got := inside (List.mem_map.mpr ⟨_,List.mem_map.mpr ⟨e,m,rfl⟩,rfl⟩)
+    simpa using got
+
+end ViveProofs.Packages.Contracts

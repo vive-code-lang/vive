@@ -10,7 +10,7 @@ open Core Core.Reference
 namespace Borrowed
 
 def Declaration.worker (d : Declaration) (q : CheckedProc) (imports : Imports) : Worker :=
-  ⟨q,d.params.length,d.body.result,imports,d.params.ports 0⟩
+  ⟨q,d.params.length,d.body.result,imports,Initial.expanded q (d.params.ports 0)⟩
 
 def Declaration.entry (d : Declaration) : Position := ⟨0,rawAt (d.params.words 0)⟩
 
@@ -90,18 +90,10 @@ theorem Verified.initial {d : Declaration} (ok : Verified d q imports) (h : Give
     dsimp only [args,callArgs]
     rw [List.getElem?_toArray,List.getElem?_append_right (by simp; omega)]
     simp [show i-xs.length < d.body.result.width by omega]
-  have holes : vacant slots (w.vacancies 0) := by
-    intro i hi
-    obtain ⟨⟨lo,up⟩,locals⟩ := Worker.bounds hi
-    change d.params.length+d.body.result.width ≤ i at lo
-    change i < q.decl.slots.length at up
-    have inside : i-args.size < q.decl.locals.length := by
-      simp only [Proc.slots,List.length_append] at up
-      omega
-    rw [show slots = _ from entry_vacant_locals locals args,Array.getElem?_append_right (by omega)]
-    simp [w,Declaration.worker,inside]
+  have holes : vacant slots (w.vacancies 0) := Worker.holes (by simpa [w,Declaration.worker,count] using n)
+  have kept : w.ports.hold roots slots := Initial.expand (by rw [n,count,arity]) ports
   rw [Destination.of_accept]
-  exact ⟨⟨.here 0,slots,ports,⟨rfl,size,fresh,holes,loc⟩,rfl⟩,Reached.initial size⟩
+  exact ⟨⟨.here 0,slots,kept,⟨rfl,size,fresh,holes,loc⟩,rfl⟩,Reached.initial size⟩
 
 end Borrowed
 

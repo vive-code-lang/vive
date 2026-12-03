@@ -41,7 +41,7 @@ theorem propagation (typed : WellTyped p root n) (atPC : Reached p root n q pc)
 
 /-- Every reached instruction whose transfer can raise a fault, including
     calls to faulting children, contributes the root's fault flag. -/
-theorem prefix_fault (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
+theorem prefix_fault (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (lookup : p.findProc? root = some q) (promised : Provider.Supplies p oracle PromisedExit)
     (run : Provider.Prefix p policy oracle q args m host f stack mem state)
     (here : f.proc.code[f.pc]? = some ins)
@@ -50,7 +50,7 @@ theorem prefix_fault (typed : WellTyped p root n) (dispatch : Dispatch p root n 
   obtain ⟨_,position⟩ := prefix_position typed dispatch lookup promised run
   exact propagation typed position.reached (direct typed position.reached here raises)
 
-theorem fault_marked (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
+theorem fault_marked (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (lookup : p.findProc? root = some q) (promised : Provider.Supplies p oracle PromisedExit)
     (run : Provider.Execution p policy oracle (Machine.frame q args) [] m host (.fault why) mem state) :
     root ∈ n.faulty := by
@@ -60,7 +60,7 @@ theorem fault_marked (typed : WellTyped p root n) (dispatch : Dispatch p root n 
 /-- A typed entry outside the fault set can only complete at an
     ordinary return. This claim needs only the provider's promised
     statuses, independent of all initial physical layouts. -/
-theorem ordinary_exit (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
+theorem ordinary_exit (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (lookup : p.findProc? root = some q) (promised : Provider.Supplies p oracle PromisedExit)
     (safe : root ∉ n.faulty)
     (run : Provider.Execution p policy oracle (Machine.frame q args) [] m host stop mem state) :
@@ -71,7 +71,7 @@ theorem ordinary_exit (typed : WellTyped p root n) (dispatch : Dispatch p root n
 
 /-- Every live activation under a fault-free root has an instruction,
     and its own unwind classification is empty. -/
-theorem prefix_clean (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
+theorem prefix_clean (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (lookup : p.findProc? root = some q) (promised : Provider.Supplies p oracle PromisedExit) (safe : root ∉ n.faulty)
     (run : Provider.Prefix p policy oracle q args m host f stack mem state) :
     ∃ ins, f.proc.code[f.pc]? = some ins ∧ ins.faultArgsWith (fun name _ => n.faulty.contains name) = none := by

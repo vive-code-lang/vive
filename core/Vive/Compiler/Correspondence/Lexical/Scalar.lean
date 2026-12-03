@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Lexical.Joining
 import Vive.Compiler.Correspondence.Lexical.Propagation
 import Vive.Compiler.Correspondence.Lexical.Pattern
 import Vive.Compiler.Correspondence.SignedWord.Operations
@@ -16,6 +17,8 @@ open Core.IR (WordRelation)
 inductive Binding where
   | named (name : String)
   | subject
+  | extent (root : String)
+  | snapshot (name : String)
   | first
   | stop
   | cursor
@@ -29,6 +32,8 @@ instance : ToString Binding where
     | .named name => name
     | .first => "window start"
     | .stop => "window stop"
+    | .extent n => s!"length of {n}"
+    | .snapshot name => s!"capture {name}"
     | .subject => "match subject"
     | .cursor => "loop cursor"
     | .limit => "loop limit"
@@ -83,6 +88,7 @@ inductive Scalar where
   | binary (token : String) (a b : Scalar) (signed : Bool := false)
   | compare (op : WordRelation) (a b : Scalar) (signed : Bool := false)
   | choose (test yes no : Scalar)
+  | queued (scope name : String) (rest child : Scalar)
   | invoke (name : Request) (args : List Scalar)
   | tuple (args : List Scalar)
   | variant (tag width : Nat) (args : List Scalar)
@@ -106,6 +112,7 @@ def Scalar.value (vars : Scope) : Scalar → Computation (Option Packet)
     (value vars b).asWord.thenSome fun y => .done (some [comparison signed r x y])
   | .choose test yes no => (value vars test).asWord.thenSome fun x =>
     if x = 1 then value vars yes else value vars no
+  | .queued scope name rest child => Task.queue scope name (fun _ => value vars rest) (fun _ => value vars child)
   | .invoke name args => (Scalar.operands vars args).thenSome fun xs => .ask name xs .done
   | .tuple args => Scalar.operands vars args
   | .variant tag cap args => (Scalar.operands vars args).thenSome fun xs =>
@@ -162,7 +169,7 @@ def Scalar.window (root : String) (first stop : Scalar) : Scalar :=
   let fits := Scalar.choose (.compare .atMost hi size) (.tuple [lo,hi]) .refuse
   .withVar .first first (.withVar .stop stop (.choose (.compare .atMost lo hi) fits .refuse))
 
-private def loan? (fn : Surface.CheckedFunction) : Surface.Expr → Option Loan
+def requestLoan? (fn : Surface.CheckedFunction) : Surface.Expr → Option Loan
   | .window base .. => (viewName? fn base).map fun n => ⟨n,true⟩
   | expr => (viewName? fn expr).map fun n => ⟨n,false⟩
 
@@ -188,6 +195,7 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
     throw "literal exceeds the unsigned carrier"
   | .boolean _ b => return .lit (boolWord b)
   | .name token => return .var (.named token.text)
+  | .awaitTask _ arg => read types fn arg
   | .unary op arg =>
     let value ← read types fn arg
     if op.text == "!" then return .choose value (.lit 0) (.lit 1)
@@ -246,7 +254,7 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
       throw "conversion requires one operand"
     | some (.procedure n) =>
       let operands ← args.mapM fun arg => do
-        let loan := loan? fn arg
+        let loan := requestLoan? fn arg
         if loan.any (!·.window) then return (none,loan)
         return (some (← read types fn arg),loan)
       return actuals n operands

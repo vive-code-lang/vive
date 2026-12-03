@@ -54,6 +54,11 @@ def invoke(manifest, cache, action="build", *options, success=True):
 
 
 def ambient_calls(work):
+    api = invoke(HERE / "ambient", work / "cache", "interface")
+    assert api["requires_default_fp"] == ["double_sum"]
+    path = invoke(HERE / "ambient", work / "cache", "inspect", "--entry", "double_sum")["default_fp_path"]
+    assert [s["procedure"] for s in path] == ["double_sum", "twice"]
+    assert path[-1]["operation"].startswith("fp.add ") and "client.vive" in path[-1]["location"]
     lib = work / "rounding.so"
     exe = work / "rounding"
     invoke(HERE / "ambient", work / "cache", "build", "--profile", "release",

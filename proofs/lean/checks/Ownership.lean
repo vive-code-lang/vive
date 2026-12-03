@@ -332,3 +332,20 @@ pub run(limit:Count)->Result[Count,Code] {
   let .client catalog := client.evidence | throwError "missing relay catalog"
   discard <| IO.ofExcept (ViveProofs.Ownership.certifyBody client.program catalog "relay")
 
+run_cmd do
+  -- Each match settles all locals before the next acquisition. A
+  -- single phase per statement checks both replies at every join.
+  let baseLarge := "../../surface/tests/temporary-words/slot-budget/peer/"
+  let large ← Coverage.loadFile (baseLarge ++ "retained-16.vive") (some (baseLarge ++ "provider.vive"))
+  let .client catalog := large.evidence | throwError "missing repeated provider"
+  let proof ← IO.ofExcept (ViveProofs.Ownership.certifyWorkers large.program catalog "run" .owners)
+  let result := Marked.Graph.scan catalog proof.named proof.graph .owners
+  unless result.workers.any (·.method == some "series") do throwError "missing independent join proofs"
+  let .ok (some (.value src)) := Whole.read catalog proof.named proof.proc.decl.name | throwError "missing input"
+  let source := Marked.selectProviders proof.named src
+  let (target,_,_) ← IO.ofExcept (Marked.provider source "acquire")
+  let a :: b :: _ := Marked.Series.joins proof.proc target | throwError "missing recurrent acquisitions"
+  let skip := proof.proc.withCode (proof.proc.code.set! a (.jump b))
+  if (Marked.Series.certify source skip (some proof.graph)).isOk then
+    throwError "accepted a skipped acquisition and settlement"
+

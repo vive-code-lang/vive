@@ -71,6 +71,14 @@ theorem Arguments.target (valid : Arguments c args) : Flow.Arguments c.steps.ima
     obtain ⟨_, kind⟩ := parameter_storage c.steps.image.body.signature hit
     exact ⟨v, seen, transport kind shaped⟩
 
+theorem observation {i : Nat} (inside : i < count)
+    (same : observed count (.returned a s) = observed count (.returned b t)) : a = b ∧ s[i]! = t[i]! := by
+  obtain ⟨ok, slots⟩ := Prod.mk.inj (Option.some.inj same)
+  have eq := congrArg (fun xs : List (Option Value) => xs[i]?) slots
+  have hit : (List.range count)[i]? = some i := by simp [inside]
+  simp only [List.getElem?_map, hit, Option.map_some, Option.some.injEq] at eq
+  exact ⟨ok, Option.some.inj eq⟩
+
 def View (c : Chain p l root) (result : Observation) (ok : Bool) (store : Store) : Prop :=
   let worker := c.steps.image
   ∃ pc slots, Here worker pc slots store ∧ observed worker.proc.decl.args.length (.returned ok slots) = result

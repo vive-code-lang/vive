@@ -1,0 +1,92 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Publications
+import Vive.Compiler.Correspondence.OperandHistory
+
+/-! An invocation in a concrete framed trace identifies the lexical
+    call and its instantiated worker. All the captured scalar values
+    arrive in their declared positions in the same observation order. -/
+namespace Vive.Compiler.Correspondence.Framed
+open Core Core.Reference
+open Frame.Order (Actual Reached Projected)
+
+def Invocation.Selects (inv : Invocation) (ctx : Selection.Context) (symbol : String) :=
+  ∃ inst, Selection.choose ctx.source.bindings (.ofCall inv.name inv.types []) = some inst ∧
+    ctx.linked.selectMethod (.ofCall inv.name inv.types []) = .ok inst ∧ Selection.instanceOf ctx.named symbol = some inst
+
+variable {start : Slots} {s : Frame.Source} {ctx : Selection.Context} {graph : Checked} {q : CheckedProc}
+  {b : Body s ctx graph q}
+
+abbrev InvocationPlan.Executes (site : InvocationPlan) (src : Frame.Source) (program : Frame.Order.Program)
+    (q : CheckedProc) (inv : Invocation) (n : String) (ts : List Ty) (args : List Nat) (ws : List CallWindow)
+    (policy : RunPolicy) (start slots : Slots) (events : List Frame.Order.Event) :=
+  site.Targets src program inv ∧ inv.Selects program.context n ∧ ts = [] ∧ inv.args = args ∧
+    inv.windows.map (windowRead slots) = ws.map (windowRead slots) ∧
+    prepareCall slots args inv.windows = prepareCall slots args ws ∧
+    site.Timeline program q inv policy start slots events
+
+theorem Body.Properties.invocation (checked : b.Properties) (plan : readProgram s q.decl.origin = .ok p)
+    (size : start.size = q.decl.slots.length) (visit : Actual graph q policy start pc slots events)
+    (call : q.code[pc]? = some (.step (.call n ts args ws) yes no)) :
+    ∃ i, Reached (Frame.Expansion.source b) q i pc ∧ Projected (Frame.Expansion.source b) q policy start i slots events ∧
+      ∀ site ∈ p.calls.toList, ∀ inv, site.call b.script = .ok inv → inv.pc = i →
+        site.Executes s (Frame.Expansion.source b) q inv n ts args ws policy start slots events := by
+  obtain ⟨i,at_,pred⟩ := b.ordered.project size visit
+  obtain ⟨us,_,_,site_,coords,ready⟩ := b.call_site size visit at_ call
+  refine ⟨i,at_,pred,?_⟩
+  intro site member inv found key
+  subst i
+  have valid := checked.calls p plan site member
+  obtain ⟨inst,symbol,_,_,_,_,choice,picked,label,op⟩ := b.schedule.call (site.form found) pred.authored.live
+  have eq := Option.some.inj (op.symm.trans site_)
+  have same := (IR.Instruction.step.inj eq).1
+  obtain ⟨nm,ty,xs,windows⟩ := Operation.call.inj same
+  exact ⟨valid.target found,⟨inst,choice,picked,nm ▸ label⟩,ty.symm,xs,windows ▸ coords,windows ▸ ready,valid.timeline found size pred⟩
+
+namespace InvocationPlan
+def Received (plan : InvocationPlan) (context : Frame.Order.Program) (q : CheckedProc) (inv : Invocation)
+    (policy : RunPolicy) (start : Slots) (events : List Frame.Order.Event) (entered : Slots) : Prop :=
+  ∃ seen, plan.InOrder context.script seen ∧
+    ∀ (i : Nat) e place, plan.arguments.expanded[i]? = some e → plan.arguments.scope.word? e = some place →
+      ∃ f pos slot pc src, plan.arguments.formals[i]? = some f ∧ inv.Argument plan.signature f.name pos slot ∧
+        Capture.operand context.script place = .ok src ∧ Projected context q policy start pc (seen pc).slots (seen pc).events ∧
+        (seen pc).events <+: events ∧
+        ∀ v, Frame.Lifetime.content (seen pc).slots src = .ok v →
+          entered[pos]? = some (some v)
+
+/-- A plain word name in the expanded source argument list has a
+    lexical read. On successful preflight that value is the callee's
+    corresponding input, even after other operands have edited it. -/
+theorem Timeline.supplied {plan : InvocationPlan} {inv : Invocation}
+    (timeline : plan.Timeline context q inv policy start out events)
+    (ready : prepareCall out inv.args inv.windows = .ok (some (actual,parents))) (callee : CheckedProc) :
+    plan.Received context q inv policy start events (entrySlots callee actual) := by
+  obtain ⟨seen,order,slots⟩ := timeline
+  refine ⟨seen,order,?_⟩
+  intro i e place wrote name
+  obtain ⟨x,f,pos,slot,loc,field,key,formal,reads⟩ := slots i e wrote
+  obtain ⟨r,read,eq⟩ := Arguments.word wrote loc name
+  obtain ⟨src,origin,past,pref,value,plain⟩ := reads r read
+  rw [eq] at origin
+  rw [key] at formal
+  refine ⟨f,pos,slot,position context.script r,src,field,formal,origin,past,pref,?_⟩
+  obtain ⟨_,_,_,_,arg⟩ := formal
+  intro v got
+  exact Frame.prepared_value arg plain (value.trans got) ready
+
+/-- A completed local invocation has a concrete worker history that
+    begins with the lexical scalar arguments, for either exit. -/
+theorem Timeline.worker {plan : InvocationPlan} {inv : Invocation}
+    (timeline : plan.Timeline context q inv policy start out events)
+    (preflight : prepareCall out inv.args inv.windows = prepareCall out inv.args windows)
+    (reply : Frame.Order.Reply context.graph policy (Frame.Order.invocation out n ts inv.args windows) ok slots)
+    (target : context.graph.findProc? n = some callee) (ordinary : callee.decl.nativeLeaf = none) :
+    ∃ actual parents supply pc returned, prepareCall out inv.args windows = .ok (some (actual,parents)) ∧
+      Provider.History context.graph policy supply callee (entrySlots callee actual) pc returned ∧
+      callee.code[pc]? = some (.ret ok) ∧ slots = restoreParents parents returned ∧
+      plan.Received context q inv policy start events (entrySlots callee actual) := by
+  obtain ⟨a,b,s,j,ys,prep,ran,ret,eq⟩ := reply.worker target ordinary
+  exact ⟨a,b,s,j,ys,prep,ran,ret,eq,timeline.supplied (preflight.trans prep) callee⟩
+
+end InvocationPlan
+
+end Vive.Compiler.Correspondence.Framed

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Grammar.Lexer.Rules
+import ViveProofs.Grammar.Lexer.Leading
 
 /-! Connect one production scanner step to the maximal scalar span of the
     selected category. Each recursive continuation is at the exact byte
@@ -8,24 +8,6 @@ namespace ViveProofs.Grammar.Lexer
 open ViveProofs.Text
 open Vive.Surface (Site Token failAt)
 open Vive.Surface.Lexer
-
-private theorem Delimited.prefixed (h : Delimited form src (pos + c.utf8Size) (tick site c) res) :
-    Delimited (Prefixed c form) (c :: src) pos site res :=
-  h.prepend (by simp [Prefixed]) (fun _ _ _ => by simp [Prefixed])
-
-private theorem line_span (h : Suffix s pos (c :: cs)) (plain : Plain c) (l k : Nat) :
-    Consumed SingleLine (c :: cs) pos (.atPosition l k)
-      (linePosition l (lineEnd s (Offset.first pos) (k+1))) := by
-  apply Consumed.prepend (form := SingleLine) _ (fun _ _ _ => by simp [SingleLine, Run, plain.2])
-  have end_ := lineEnd_longest (Offset.first pos) (h.forward plain.1) l (k+1)
-  simpa only [plain.1.size, Offset.first, tick, if_neg plain.2, Site.atPosition] using end_
-
-private theorem block_span (h : Suffix s pos ('/' :: '*' :: cs)) (l k : Nat) :
-    Delimited Block ('/' :: '*' :: cs) pos (.atPosition l k)
-      ((blockEnd s ((Offset.first pos).add 1) l (k+2)).map blockPosition) := by
-  apply Delimited.prefixed
-  apply Delimited.prefixed
-  exact blockEnd_spec ((Offset.first pos).add 1) ((h.forward (by decide)).forward (by decide)) l (k+2)
 
 private theorem quote_span (h : Suffix s pos (c :: cs)) (l k : Nat) (ok : mode = true ∧ Quote c) :
     Delimited (Lexeme mode) (c :: cs) pos (.atPosition l k)
@@ -67,17 +49,6 @@ private theorem consumed_step {kind : Category} (i : Offset pos) (after : Site) 
   rw [best.split] at h
   simp only [resumed,Category.emitted,off,h.extract]
 
-private theorem blank_step (h : Suffix s pos (c :: cs)) (small : Ascii c) :
-    Effect k path mode pos site .space c cs
-      (k (Offset.first pos).val (tick site c).line (tick site c).column none) := by
-  apply consumed_step (Offset.first pos) (tick site c) h
-  refine ⟨[c], cs, ⟨rfl, rfl, ?_⟩, ?_⟩
-  · intro w _ _ eq
-    change w = [c] at eq
-    subst w
-    exact Nat.le_refl _
-  · simp [Offset.first, small.size]
-
 private theorem nonempty {piece : List Char} (h : piece ≠ []) : ¬(String.mk piece).isEmpty := by
   have n := width_pos h
   rw [String.isEmpty, beq_iff_eq]
@@ -105,54 +76,35 @@ private theorem bare_step (h : Suffix s pos (c :: cs)) (ordinary : ¬(mode = tru
 theorem scanStep_effect (h : Suffix s pos (c :: cs)) (k : Continue α) :
     Effect k path mode pos (.atPosition line col) (select mode c cs) c cs
       (scanStep s path mode pos line col h.inside (fun i => k i.val)) := by
-  have linePair := h.pair_eq (a := '/') (b := '/') (by decide) (by decide) (by decide)
-  have blockPair := h.pair_eq (a := '/') (b := '*') (by decide) (by decide) (by decide)
-  rw [scanStep,h.getByte]
-  dsimp only
-  change (lead c == ascii '/' && byteAt s (Offset.first pos).val == ascii '/') ↔ _ at linePair
-  change (lead c == ascii '/' && byteAt s (Offset.first pos).val == ascii '*') ↔ _ at blockPair
-  simp only [select, Quote, Bool.or_eq_true, linePair, blockPair, Bool.and_eq_true, beq_iff_eq,
-    lead_eq (d := '\n') (by decide), lead_eq (d := ' ') (by decide), lead_eq (d := '\t') (by decide),
-    lead_eq (d := '\r') (by decide), lead_eq (d := '#') (by decide),
-    lead_eq (d := '"') (by decide), lead_eq (d := '`') (by decide), or_assoc]
-  split
-  · rename_i newline
-    subst c
-    exact blank_step h (by decide)
-  split
-  · rename_i space
-    rcases space with rfl | rfl | rfl <;> exact blank_step h (by decide)
-  split
-  · rename_i comment
-    have plain : Plain c := by rcases comment with ⟨_, rfl⟩ | ⟨rfl,_⟩ <;> decide
-    have got := line_span h plain line col
-    let p := lineEnd s (Offset.first pos) (col+1)
-    exact consumed_step (kind := .line) p.1 (.atPosition line p.2) h got
-  split
-  · rename_i block
-    obtain ⟨rfl, star⟩ := block
-    cases cs with
-    | nil => contradiction
-    | cons d ds =>
-      cases Option.some.inj star
-      have got := block_span h line col
-      cases hit : blockEnd s ((Offset.first pos).add 1) line (col+2) with
+  have spec := leading_spec h mode line col
+  rw [scanStep]
+  cases hit : leading s mode pos line col h.inside with
+  | skip i l c' =>
+    rw [hit] at spec
+    obtain ⟨skip,span⟩ := spec
+    simpa only [skip, Bool.false_eq_true,if_false,Site.atPosition] using
+      consumed_step (path := path) (k := k) i (.atPosition l c') h span
+  | unfinished =>
+    rw [hit] at spec
+    rw [spec.1]
+    exact .inl ⟨spec.2,rfl⟩
+  | visible b =>
+    rw [hit] at spec
+    obtain ⟨rfl,kind⟩ := spec
+    rw [kind]
+    simp only [Quote, Bool.and_eq_true, Bool.or_eq_true,beq_iff_eq,
+      lead_eq (d := '"') (by decide), lead_eq (d := '`') (by decide)]
+    split
+    · rename_i quote
+      have got := quote_span h line col quote
+      cases hit : quoteEnd s (lead c) (Offset.first pos) (col+1) false with
       | none => rw [hit] at got; exact .inl ⟨got, rfl⟩
       | some p =>
-        obtain ⟨i,l,k⟩ := p
+        obtain ⟨i,k⟩ := p
         rw [hit] at got
-        exact consumed_step i (.atPosition l k) h got
-  split
-  · rename_i quote
-    have got := quote_span h line col quote
-    cases hit : quoteEnd s (lead c) (Offset.first pos) (col+1) false with
-    | none => rw [hit] at got; exact .inl ⟨got, rfl⟩
-    | some p =>
-      obtain ⟨i,k⟩ := p
-      rw [hit] at got
-      exact consumed_step i (.atPosition line k) h got
-  · rename_i ordinary
-    exact bare_step h ordinary
+        exact consumed_step i (.atPosition line k) h got
+    · rename_i ordinary
+      exact bare_step h ordinary
 
 /-- Continue the production scan immediately after the selected scalar span. -/
 def resume (s path : String) (mode : Bool) (pos : Nat) (site : Site) (out : Array Token)

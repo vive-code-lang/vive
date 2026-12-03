@@ -54,7 +54,7 @@ def Move.openSpan {q : CheckedProc} {s : State} (bounds : Terms)
   let port ← s.readWords root src
   let ⟨x,readX⟩ ← s.bank.operand a
   let ⟨y,readY⟩ ← s.bank.operand b
-  let fit ← interval? s root x y bounds
+  let fit ← interval? s root x y (bounds ++ s.sizes.map Prod.snd)
   if room : dst < q.decl.slots.length then
     let c := Cell.slice root x y
     let t := {s with bank := s.bank.put dst c}

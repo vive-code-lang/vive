@@ -1,0 +1,122 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Flow.AccessFacts
+import Vive.Core.Typing.Delta.Plain
+
+/-! Successful primitive operand queries imply the declarative access
+    rules and the extra requirements on structural keys and tickets. -/
+namespace Vive.Core.Check.Flow.AccessFacts
+open Typing (Env Holds Available Access HasOperands Reads Obligations Separates From restoresOctets)
+open Result
+
+theorem holds_iff (inside : i < f.size) : Holds f i v ↔ Present f i v := by
+  unfold Present Holds
+  rw [getElem!_pos f i inside,getElem?_pos f i inside]
+  cases v <;> cases f[i] <;> simp [Typing.Found,SlotState.present,Typing.occupied]
+
+theorem Free.available (h : Free s i) : Available s i w := by
+  intro a mem parent
+  have all := Array.any_eq_false.mp h
+  obtain ⟨j,hj,eq⟩ := Array.mem_iff_getElem.mp (show a ∈ s by simpa using mem)
+  have no := all j hj
+  rw [eq,(PlaceLoans.retained _).mpr parent] at no
+  contradiction
+
+def Reuse (c : TransferScope) (g : Env) := ∀ i < g.slots.size, (c.slot i).canForget → Typing.forgettable (g.slot i)
+
+private theorem ordinary (one : simple op) : restoresOctets op = false := by
+  unfold restoresOctets
+  split <;> first | rfl | contradiction
+
+theorem Query.access (query : Query c s r i) (restore : restoresOctets op = false) (reuse : Reuse c g)
+    (width : s.size = g.slots.size) (inside : i < g.slots.size) : Access g s op r i := by
+  have holds : ∀ v, Present s i v → Holds s i v := fun _ h => (holds_iff (by omega)).mpr h
+  cases r with
+  | read | address => exact holds _ query
+  | update => exact ⟨holds _ query.1,query.2.available⟩
+  | take => exact ⟨holds _ query.1,.inr query.2.available⟩
+  | clear => exact .inr ⟨reuse _ inside query.1,query.2.available⟩
+  | actual => trivial
+  | write =>
+    simp only [Access,restore,Bool.false_eq_true,if_false]
+    exact ⟨.inr query.1.available,.inl (query.2.imp (reuse _ inside) (holds false))⟩
+
+private theorem ticket {u : Unit} {s : Live} {i : Nat} (h : ScopedRecords.checkSource s[i]! ref = .ok u) :
+    s[i]? = some (.borrowed ref) := by
+  have eq := ScopedRecords.checkSource_ok.mp h
+  cases a : s[i]? <;> rw [getElem!_def,a] at eq
+  · contradiction
+  exact congrArg some eq
+
+theorem duties (one : simple op) (roots : Typing.Plain.Unbound g) :
+    Ensures (fun _ => Obligations g s op) (transfer c pc (SlotState.hasLoan s) s op) := by
+  cases op
+  case' bank v | destination v => cases v
+  case' caseOf _ _ _ b => cases b
+  all_goals try contradiction
+  all_goals dsimp only [Obligations]
+  all_goals try (unfold Ensures; exact fun _ _ => trivial)
+  case move src dst =>
+    unfold Ensures
+    intro _ _ origin mem
+    simp [roots dst] at mem
+  all_goals simp only [transfer,bind_assoc,ensures_bind,ensures_pure]
+  all_goals intros
+  all_goals repeat' first
+    | exact ticket (by assumption)
+    | exact (unheld (by assumption)).available
+    | apply And.intro
+
+def guard (ty : Nat → Ty) : Op → Option Nat
+  | .lendOctets dst src | .openWindow ⟨dst,src,_,_,_⟩ => if ty dst == .mutbytes then some src else none
+  | .object (.view dst src ..) | .object (.project dst src ..) => if (ty dst).isExclusiveView then some src else none
+  | _ => none
+
+def Guarded (g : Env) (op : Op) :=
+  ∀ pair ∈ (Typing.operands op).1, (pair.1 matches .write) → (g.ty pair.2).isExclusiveView →
+    ∀ src ∈ (Typing.writeRoots g op pair.2).toList, guard g.ty op = some src.first
+
+instance : Decidable (Guarded g op) := by unfold Guarded; infer_instance
+
+theorem guard_free (scope : TransferScope) (g : Env) (ty : ∀ i, g.ty i = (scope.slot i).ty)
+    (needed : guard g.ty op = some src) :
+    Ensures (fun _ => Free s src) (transfer scope pc (SlotState.hasLoan s) s op) := by
+  unfold guard at needed
+  split at needed <;> try contradiction
+  case' h_2 _ _ _ _ series => cases series
+  all_goals
+    split at needed <;> try contradiction
+    rename_i yes
+    cases Option.some.inj needed
+    rw [ty] at yes
+    simp only [transfer,yes,if_true,bind_assoc,ensures_bind,ensures_pure]
+    intros
+    exact unheld (by assumption)
+
+theorem checked_reads (h : transfer c pc (SlotState.hasLoan s) s op = .ok out)
+    (queried : Queries c s op) (duty : Obligations g s op) (restore : restoresOctets op = false)
+    (roots : Typing.Plain.Unbound g) (reuse : Reuse c g) (width : s.size = g.slots.size)
+    (ty : ∀ i, g.ty i = (c.slot i).ty) (types : HasOperands g op) (results : Guarded g op) (apart : Separates g s op) :
+    Reads g s op := by
+  obtain ⟨words,queries⟩ := queried.operands
+  refine ⟨fun i mem => (holds_iff (width ▸ (types.2.2 i mem).1)).mpr (words i mem),?_,apart,duty⟩
+  intro ref mem
+  refine ⟨(queries _ mem).access restore reuse width (types.2.1 _ mem),fun writing src get => ?_⟩
+  refine ⟨?_,?_⟩
+  · unfold From
+    rw [roots]
+    simp
+  intro exclusive
+  have ok := guard_free (s:=s) (pc:=pc) c g ty (results ref mem writing exclusive src get)
+  unfold Ensures at ok
+  exact (ok _ h).available
+
+theorem reads (h : transfer c pc (SlotState.hasLoan s) s op = .ok out) (one : simple op)
+    (roots : Typing.Plain.Unbound g) (reuse : Reuse c g) (width : s.size = g.slots.size)
+    (ty : ∀ i, g.ty i = (c.slot i).ty) (types : HasOperands g op) (guards : Guarded g op) (apart : Separates g s op) :
+    Reads g s op := by
+  have checked := primitive (c:=c) (pc:=pc) (s:=s) one
+  have required := duties (c:=c) (pc:=pc) (s:=s) one roots
+  unfold Ensures at checked required
+  exact checked_reads h (checked _ h) (required _ h) (ordinary one) roots reuse width ty types guards apart
+
+end Vive.Core.Check.Flow.AccessFacts

@@ -9,6 +9,7 @@ import Vive.Compiler.Correspondence.Scheduling
 import Vive.Compiler.Correspondence.Tasks.Report
 import Vive.Compiler.Correspondence.Unpack
 import Vive.Compiler.Correspondence.Marked.Report
+import Vive.Compiler.Correspondence.Operation.Report
 import Vive.Compiler.ProofReport
 import Vive.Surface.Annotation
 import Vive.Compiler.Correspondence.Lexical.Borrowed.Frontend
@@ -211,6 +212,7 @@ private def selected (packageInput : Bool) : Value :=
 private def whole {v : Selection.Validation src linked graph named root}
     (cert : Whole.Certificate catalog v) : Value := Id.run do
   let mut framed := 0
+  let mut operations := 0
   let mut values := 0
   let mut generated := 0
   let mut core := #[]
@@ -218,7 +220,9 @@ private def whole {v : Selection.Validation src linked graph named root}
   for m in cert.members do
     match m.authored with
     | some (.framed s) =>
-      if s.slice?.any (fun p => p.original?.isNone) then generated := generated + 1 else framed := framed + 1
+      if s.operation?.isSome then operations := operations + 1
+      else if (Framed.retained m.authored).isSome then framed := framed + 1
+      else generated := generated + 1
     | some (.value e) =>
       if e.adapter?.isSome then generated := generated + 1 else values := values + 1
     | none =>
@@ -229,7 +233,7 @@ private def whole {v : Selection.Validation src linked graph named root}
       "Frame.Order.Valid.prefix","Frame.Schedule.action","Frame.Schedule.call","Frame.Expansion.word",
       "Frame.Order.History.callOutcome","Frame.Order.Reply.worker",
       "Frame.Expansion.operands","Frame.Predicate.Valid.branch","Frame.Homes.same_call"]
-    ["All retained framed and brace bodies, including recursive and generic instances, are interpreted together",
+    ["All retained framed, operation and brace bodies, including recursive and generic instances, are interpreted together",
      "Each remaining worker has an admitted Core definition, a generated adapter or key recipe, or a declared provider",
      "Every recorded call identifies a refused window preflight or the prepared arguments and restored parents. Local replies have a callee history ending at the declared return",
      "The source and target programs have the same finite outcomes, memory and provider state in both directions"]
@@ -238,7 +242,7 @@ private def whole {v : Selection.Validation src linked graph named root}
      "Reference semantics with the same provider oracle. Fuel and fault locations may differ"]
   let .object fields := claims | return claims
   return object (fields ++ [("workers",object [
-    ("framed",encode framed),("values",encode values),("generated",encode generated),
+    ("framed",encode framed),("operations",encode operations),("values",encode values),("generated",encode generated),
     ("core",encode core),("providers",encode foreign)])])
 
 private def schedule {v : Selection.Validation src linked graph named root}
@@ -276,19 +280,24 @@ private def framed {v : Selection.Validation src linked graph named root}
   unless cert.members.any (fun m => (Framed.retained m.authored).isSome) do return []
   let status := match Framed.certify cert with
     | .ok _ =>
-      proved ["Framed.Body.source","Framed.Certificate.replaces","Framed.Certificate.framed",
+      proved ["Framed.retained_iff","Framed.Body.source","Framed.Certificate.replaces","Framed.Certificate.framed",
         "Framed.Certificate.run","Framed.Certificate.traversals","Framed.rangeHead_written",
         "Framed.readProgram_resident","Framed.ResidentSource.arity","Framed.path_coordinates",
         "Framed.Certificate.properties","Framed.Body.Publications.scope","Framed.Body.Publications.execution",
+        "Framed.Body.Properties.delivered","Framed.CallOutputs.Delivered.worker","Frame.Order.Passage.crossed",
+        "Framed.Callee.recorded","Framed.Body.Properties.invocation","Framed.InvocationPlan.Targets.selected",
+        "Framed.InvocationPlan.Timeline.supplied","Framed.InvocationPlan.Timeline.worker",
         "Frame.Expansion.ordered_operands","Frame.Expansion.at_call","Frame.ReadUse.Timeline.worker",
         "Frame.Expansion.word","Frame.Predicate.Valid.branch"]
         ["Every retained framed worker has an independent interpretation from its whole block of source tokens",
          "Each written for header in the active lexical body corresponds in order to a checked typed traversal",
+         "For each recorded logical call, the selected worker receives unmarked word names at the declared input positions with their values from the ordered lexical reads",
+         "A caller returning after a successful logical call passes the publication point where each destination holds its last corresponding reply value",
          "Each explicit logical return or fail with several operands has ordered evaluation and publication prefixes carrying its final named results",
          "The interpretation preserves both exits, faults, final memory and provider state across linked calls"]
         ["Retained tokens after lexing, indentation, family and static expansion, with the original lexical declarations and imports",
          "Expression parsing, types, record layouts and named Core primitive resolution",
-         "Other definitions retain the sourceProgram interpretation, including brace bodies, generated wrappers and Core providers",
+         "Other definitions retain the sourceProgram interpretation, including operation declarations, brace bodies, generated wrappers and Core providers",
          "Reference execution under the same run policy and provider oracle, with instruction counts and fault locations abstracted"]
     | .error e => unsupported entry e
   return [("sourceFramed",status)]
@@ -311,6 +320,7 @@ def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) 
     [("selectedLink",link),("sourceProgram",program)] ++
       (if scheduled then extra.getD [("sourceSchedule",program),("sourceInterleaving",program)] else []) ++
       sourceClaims all catalog input graph named q checks packet ++ Marked.graphClaim catalog named graph q ++
+      Operation.claims catalog named graph q ++
       Tables.report catalog.tables graph named q.decl.name
   match Selection.validate src input graph named q.decl.name with
   | .error e => return report_ (unsupported q.decl e) (unsupported q.decl e) false none
