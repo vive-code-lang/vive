@@ -8,7 +8,7 @@ open Source (Line Declaration)
 
 /-- A family with attributes has one name per row. Collect names before
     resolving attribute values so references follow normal import visibility. -/
-private def schema? (d : Declaration) : Option (List String) := do
+def schema? (d : Declaration) : Option (List String) := do
   guard (d.header.words.head? == some "codes")
   let "columns" :: fields := (← d.body[0]?).words | none
   guard (fields.any (·.contains ':'))
@@ -24,18 +24,24 @@ structure Column where
   width : Option Core.IR.WordWidth
   deriving Inhabited
 
-private def columns (d : Declaration) (locate : Line → Line) : Except String (Array Column) := do
+def Column.parseWidth (site : Line) (ty : String) : Except String (Option Core.IR.WordWidth) :=
+  if ty == "bytes" then pure none else do
+    let some bits := ty.dropPrefix? "u" | site.problem "expected an unsigned width or bytes"
+    let w ← (Core.IR.WordWidth.parseBits bits.toString).mapError (site.location ++ ": " ++ ·)
+    pure (some w)
+
+def Column.read (family : String) (site : Line) (field : String) : Except String Column := do
+  let [name,ty] := field.splitOn ":" | site.problem "expected a named code column"
+  unless Identifier.valid name do site.problem s!"invalid column name '{name}'"
+  let width ← Column.parseWidth site ty
+  return ⟨family ++ "_" ++ name,width⟩
+
+def columns (d : Declaration) (locate : Line → Line) : Except String (Array Column) := do
   let some fields := schema? d | return #[]
   let site := locate d.body[0]!
   let mut result := #[]
   for field in fields do
-    let [name,ty] := field.splitOn ":" | site.problem "expected a named code column"
-    unless Identifier.valid name do site.problem s!"invalid column name '{name}'"
-    let width ← if ty == "bytes" then pure none else do
-      let some bits := ty.dropPrefix? "u" | site.problem "expected an unsigned width or bytes"
-      let width ← (Core.IR.WordWidth.parseBits bits.toString).mapError (site.location ++ ": " ++ ·)
-      pure (some width)
-    result := result.push (⟨d.header.words[1]! ++ "_" ++ name,width⟩ : Column)
+    result := result.push (← Column.read d.header.words[1]! site field)
   unless Vive.allDistinct (result.toList.map Column.name) do site.problem "duplicate code column"
   return result
 
@@ -49,7 +55,7 @@ def header (group : CodeGroup) (d : Declaration) (locate : Line → Line) : Exce
       (locate d.body[i+1]!).problem "code columns use dense row numbers. Put a sparse wire code in a column"
   return d
 
-private def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : Except String String := do
+def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : Except String String := do
   let atRow := fun msg => site.location ++ ": " ++ col.name ++ ": " ++ msg
   let some width := col.width | do
     let data ← (Core.ByteLiterals.decode raw).mapError atRow
@@ -65,31 +71,52 @@ private def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : E
   unless value < 2^width.bits do throw (atRow s!"'{raw}' does not fit u{width.bits}")
   return toString value
 
+abbrev Tables := Array (Array Line)
+
+structure Row where
+  values : Array String
+  tables : Tables
+
+structure Matrix where
+  rows : Array Line
+  tables : Tables
+
+def Row.append (codes : Codes) (fields : Array Column) (source site : Line) (row : Row)
+    (item : String × Nat) : Except String Row := do
+  let (raw,j) := item
+  let col := fields[j]!
+  let v ← cell codes site col raw
+  let tables := if col.width.isSome then row.tables.modify j (·.push {source with content := .text [v]})
+    else row.tables
+  return ⟨row.values.push v,tables⟩
+
+def Matrix.append (codes : Codes) (fields : Array Column) (locate : Line → Line) (m : Matrix)
+    (source : Line) : Except String Matrix := do
+  let site := locate source
+  let key :: items := source.words | site.problem "missing code name"
+  let name := (key.splitOn "=").head!
+  unless items.length == fields.size do site.problem s!"'{name}' needs {fields.size} column values"
+  let row ← items.zipIdx.foldlM (Row.append codes fields source site) ⟨#[name],m.tables⟩
+  return ⟨m.rows.push {source with content := .text row.values.toList},row.tables⟩
+
+def Column.table (column : Column) (site : Line) (values : Array Line) : Option Declaration :=
+  column.width.map fun width =>
+    let header := {site with content := .text ["table",column.name,s!"u{width.bits}"]}
+    {header,body := values}
+
+def Matrix.declarations (m : Matrix) (d : Declaration) (fields : Array Column) : Array Declaration :=
+  (fields.zip m.tables).foldl (fun result (column,values) =>
+    match column.table d.header values with
+    | none => result
+    | some table => result.push table) #[{d with body := m.rows}]
+
 /-- Numeric attributes use ordinary indexed tables. Keep the resolved columns
     in the exported vocabulary so a header-only consumer sees the same rows. -/
 def elaborate (codes : Codes) (d : Declaration) (locate : Line → Line) : Except String (Array Declaration) := do
   let fields ← columns d locate
   if fields.isEmpty then return #[d]
-  let mut rows := #[d.body[0]!]
-  let mut tables : Array (Array Line) := Array.replicate fields.size #[]
-  for row in d.body[1:] do
-    let site := locate row
-    let key :: items := row.words | site.problem "missing code name"
-    let name := (key.splitOn "=").head!
-    unless items.length == fields.size do site.problem s!"'{name}' needs {fields.size} column values"
-    let mut values := #[name]
-    for (raw,j) in items.zipIdx do
-      let col := fields[j]!
-      let v ← cell codes site col raw
-      values := values.push v
-      if col.width.isSome then
-        tables := tables.modify j (·.push {row with content := .text [v]})
-    rows := rows.push {row with content := .text values.toList}
-  let mut declarations := #[{d with body := rows}]
-  for (col,values) in fields.zip tables do
-    if let some width := col.width then
-      let header := {d.header with content := .text ["table",col.name,s!"u{width.bits}"]}
-      declarations := declarations.push {header,body := values}
-  return declarations
+  let init : Matrix := ⟨#[d.body[0]!],Array.replicate fields.size #[]⟩
+  let result ← d.body.foldlM (Matrix.append codes fields locate) init (start := 1)
+  return result.declarations d fields
 
 end Vive.Surface.Frame.CodeColumns
