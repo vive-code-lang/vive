@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Typing.Report
+import ViveProofs.Typing.Vacancies
 
 /-!
 # Path-sensitive typing of allocated Core

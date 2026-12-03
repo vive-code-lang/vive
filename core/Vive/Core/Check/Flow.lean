@@ -184,7 +184,7 @@ private def walkStates (p : Program) (d : Proc) (code : Array Instr) (withoutErr
       work := (yes,onYes,yesBits,(if places.isSome then afterOccupancy cleanup onYes op true else yesBits),yesLoans) :: work
       -- A direct call with no windows enters its callee unconditionally.
       -- Faults unwind the stack separately from an ordinary return err.
-      if mayRefuse pc op && !vacancies.any (·.provesPut pc op) then
+      if VacantSuffix.possible vacancies pc op then
         -- Report an illegal propagated exit at its operation, not another site's shared return.
         if d.body[pc]!.words.getLast? == some refusalLabel && (code[no]? matches some (.ret false)) then
           d.atInstruction pc ((checkReturn d onNo false).mapError fun e =>
