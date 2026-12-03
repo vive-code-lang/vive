@@ -661,12 +661,23 @@ ordinary body can spell `!{}` to promise that it contains no task
 scope and calls no function requiring spawn. Its callers still need
 the published grant. A separate implementation that declares spawn
 requires a shared signature authorizing it. `Implementation.shared_iff`
-characterizes this pairing. `linked_implementation` and
-`linked_implements` give both promises on the checked row when the
-linked unit enters the pipeline. `Honors.callers` covers every finite
-call path, including paths through a recursive component.
-[Linked bounds](../../proofs/lean/ViveProofs/Effects/Package/Implementation/Link.lean) ·
-[Checked implementations](../../proofs/lean/ViveProofs/Effects/Package/Implementation.lean)
+characterizes this pairing. `Honors.callers` covers every finite call
+path, including paths through a recursive component.
+`Claims.input_pairs` takes successful manifest loading and compilation
+with syntax retention. For each concrete public signature and matching
+implementation in the acquired files, it locates the actual
+checked row in the returned index. That row has the source file’s path,
+the body’s lexical task scopes, the header’s grant and the narrower
+implementation limit if present. A forwarding implementation such as
+`leaf = q.id();` uses the shared grant even if `q.id` is pure. A pure
+shared header requires a pure target. `Claims.rendered` identifies the
+linked declaration or its own generated forwarding call by the unique
+claim for the physical procedure. `Realized.direct` recovers the linked
+declaration for a direct implementation. The proof includes frame
+companions and archived numeric schemes.
+[Checked implementations](../../proofs/lean/ViveProofs/Effects/Package/Implementation.lean) ·
+[Physical identity](../../proofs/lean/ViveProofs/Effects/Package/Claims/Retention.lean) ·
+[Acquired implementations](../../proofs/lean/ViveProofs/Effects/Package/Claims.lean)
 
 For each successfully collected package unit, `Collection.collected`
 identifies every new procedure header and forwarding request in source
@@ -679,6 +690,34 @@ and a matching compact query over its published header.
 `query_forward` identifies the public terminal that supplies a
 forwarding declaration’s effects. [Source collection](../../proofs/lean/ViveProofs/Effects/Package/Collection.lean) ·
 [Authored query](../../proofs/lean/ViveProofs/Effects/Package/Authored.lean)
+
+The manifest loader emits one catalog per declared module and one
+input per Core or Surface body file, in manifest order.
+`Manifest.input_files` derives a receipt for its returned inputs.
+`Captured.file_order`, `module_order`, `file_owner` and `paths_eq`
+identify the file sequence, owning module and lexical/canonical path
+pairs. `Admitted.read` recovers the payload and its successful ordinary
+or mixed parser. `Captured.direct` and `Captured.forwarded` follow an
+acquired public declaration through compilation to a matching
+compact query. A forwarding terminal comes from a local source or a
+decoded dependency. `Manifest.input_query` derives registry ownership
+from the loader itself. The proof models successful reads by their
+returned values and the monad’s sequencing laws. It instantiates
+those laws for arbitrary state and for Lean IO. `Opened.located`
+identifies the package prefix check and the selected overlay or disk
+response. The filesystem supplies the path and text, and the physical
+declaration reader supplies the Core headers.
+[File acquisition](../../proofs/lean/ViveProofs/Effects/Package/Manifest/Opening.lean) ·
+[Manifest receipt](../../proofs/lean/ViveProofs/Effects/Package/Manifest/Capture.lean) ·
+[Loader to query](../../proofs/lean/ViveProofs/Effects/Package/Manifest.lean)
+
+An exact local module name has priority over a generated package
+qualifier. In a package named `owner`, the declared modules `owner.a`
+and `a` keep their own names in either manifest order.
+`Package.local_module` proves this for any list of distinct local
+module names under one package identity. `local_closure` carries
+their registry entries and name ownership through public forwarding.
+[Local resolution](../../proofs/lean/ViveProofs/Effects/Package/Locals.lean)
 
 The logical package resolver carries a token array in each member
 signature. `Package.member_name_iff` proves that its physical keys
@@ -700,13 +739,17 @@ Physical package forwarding resolves names after source linking.
 `Physical.possible_iff` characterizes the whole pass by target lookup
 and finite valid chains. The source table selects the last declaration
 under a local key. It admits an imported signature only at a fresh
-key. `Physical.expansion` identifies the immediate call, terminal
-definition and inherited annotation of each unshadowed forwarding
-request. `Physical.public_alias` follows it through the checked pipeline.
+key. `Physical.expansion` identifies the immediate call and terminal
+result type of each unshadowed forwarding request. `Forward.Authority`
+identifies the first declared bound on the path, or the terminal
+declaration if every alias derives its grant. `Authority.unique` proves
+the source of the grant is unique. `Physical.public_alias` follows
+it through the checked pipeline.
 `Physical.implementation` preserves both promises of an unshadowed
 direct implementation, including the task-scope judgment on its original
 syntax. `Physical.unit_at` retains the exact input file and array
 position when every name in the unit is outside the request set.
+[Authority through forwarding](../../proofs/lean/ViveProofs/Effects/Forward/Authority.lean) ·
 [Physical linker](../../proofs/lean/ViveProofs/Effects/Package/Physical.lean)
 
 A successful `Package.prepare` has the intermediate witnesses in

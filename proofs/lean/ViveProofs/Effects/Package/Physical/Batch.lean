@@ -20,13 +20,13 @@ def names (units : Units) := (requests units).map Prod.fst
 def Targets (units : Units) (ds : Declarations) := ∀ edge ∈ requests units, edge.2 ∈ ds
 
 private theorem resolve_iff : Forwarding.resolve table st e = .ok out ↔
-    e.2 ∈ table ∧ resolveRequest table st e.1 = .ok out := by
+    e.2 ∈ table ∧ resolveRequest .shared table st e.1 = .ok out := by
   unfold Forwarding.resolve
   by_cases hit : table.contains e.2 <;> simp [hit,Std.HashMap.mem_iff_contains]
   intro bad; cases bad
 
 private theorem checked {edges : List Edge} : edges.foldlM (Forwarding.resolve table) st = .ok out ↔
-    (∀ edge ∈ edges, edge.2 ∈ table) ∧ (edges.map Prod.fst).foldlM (resolveRequest table) st = .ok out := by
+    (∀ edge ∈ edges, edge.2 ∈ table) ∧ (edges.map Prod.fst).foldlM (resolveRequest .shared table) st = .ok out := by
   induction edges generalizing st with
   | nil => simp
   | cons e es ih =>
@@ -38,7 +38,7 @@ private theorem checked {edges : List Edge} : edges.foldlM (Forwarding.resolve t
       exact ⟨a,⟨target,done_⟩,targets,rest⟩
 
 theorem batch_iff : (requests inputs).foldlM (Forwarding.resolve ds) {} = .ok st ↔
-    Targets inputs ds ∧ collectForwards ds (names inputs) = .ok st := by
+    Targets inputs ds ∧ collectForwards ds (names inputs) .shared = .ok st := by
   unfold collectForwards names Targets
   rw [←Array.foldlM_toList,←Array.foldlM_toList,Array.toList_map,checked]
   simp only [Array.mem_toList]
@@ -46,10 +46,10 @@ theorem batch_iff : (requests inputs).foldlM (Forwarding.resolve ds) {} = .ok st
 structure Batch (s : Scope) (inputs : Units) (table : Declarations) (st : ForwardState) (out : Units) : Prop where
   declarations : Forwarding.declarations inputs s = .ok table
   targets : Targets inputs table
-  collected : collectForwards table (names inputs) = .ok st
+  collected : collectForwards table (names inputs) .shared = .ok st
   installed : out = inputs.map (install st)
 
-theorem Batch.memo (run : Batch s units table st out) : Forward.Valid table (names units) st := Forward.valid run.collected
+theorem Batch.memo (run : Batch s units table st out) : Forward.Valid .shared table (names units) st := Forward.valid run.collected
 
 theorem empty (none_ : requests units = #[]) : resolveForwards units s = .ok units := by simp [resolveForwards,none_]; rfl
 
@@ -65,7 +65,7 @@ theorem nonempty_iff (has : requests units ≠ #[]) :
 
 def Resoluble (s : Scope) (units : Units) :=
   requests units = #[] ∨ ∃ ds, Forwarding.declarations units s = .ok ds ∧ Targets units ds ∧
-    ∀ n ∈ names units, ∃ fn, Forward.Resolves ds n fn
+    ∀ n ∈ names units, ∃ fn, Forward.Resolves .shared ds n fn
 
 theorem possible_iff : (∃ out, resolveForwards units s = .ok out) ↔ Resoluble s units := by
   by_cases has : requests units = #[]

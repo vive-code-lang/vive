@@ -348,10 +348,18 @@ structure Scope where
   names : Std.HashMap String (List String) := {}
   deriving Inhabited
 
+def Interface.qualifiedName (m : Interface) := (m.package.splitOn "@").head! ++ "." ++ m.name
+
+/-- An authored local module owns its exact name, including a dotted
+    name that is also another module's generated package qualifier. -/
+def Scope.qualify (s : Scope) (m : Interface) (localModule : Bool) :=
+  let alias := m.qualifiedName
+  if localModule && s.modules.contains (m.package ++ "/" ++ alias) then s.names
+  else s.names.insert alias [m.origin]
+
 def Scope.add (s : Scope) (m : Interface) (localModule : Bool) : Scope := Id.run do
   let full := m.origin
-  let base := m.package.splitOn "@" |>.head!
-  let names := s.names.insert (base ++ "." ++ m.name) [full]
+  let names := s.qualify m localModule
   let choices := names.getD m.name []
   let names := names.insert m.name (if localModule then [full] else full :: choices)
   return {modules := s.modules.insert full m, names}
