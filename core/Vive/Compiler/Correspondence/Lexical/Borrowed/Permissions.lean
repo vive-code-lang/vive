@@ -16,7 +16,7 @@ def Formals.permits (fs : Formals) (name : String) (write : Bool) :=
     | .word => false
     | .view n k => n == name && grants k write
 
-def Formals.access (ps : Formals) (root : String) (kind : Access) := ps.permits root (kind == .store)
+def Formals.access (ps : Formals) (root : String) (kind : Access) := ps.permits root kind.editing
 
 def Formals.lends (parent : Formals) : Formals → List Loan → Bool
   | [],[] => true

@@ -58,10 +58,10 @@ theorem Program.locality (p : Program) : localized p p.produces := by
   rintro _ _ _ _ _ _ d ⟨n,ran⟩
   exact (p.tree_local n d ran).map (fun _ _ h => ⟨n,h⟩)
 
-theorem Certificate.locality (c : Certificate p g name target) (ran : emits g c.entry.proc policy xs m val final) :
+theorem Certificate.locality (c : Certificate p g name target denials) (ran : emits g c.entry.proc policy xs m val final) :
     Replays (footprint false c.entry.profile.params xs) (footprint true c.entry.profile.params xs)
       (fun a b => emits g c.entry.proc policy xs a val b) m final :=
-  ((p.serial policy).locality c.entry.body (c.emits_iff.mpr ran)).map (fun _ _ h => c.emits_iff.mp h)
+  ((p.serial policy denials).locality c.entry.body (c.emits_iff.mpr ran)).map (fun _ _ h => c.emits_iff.mp h)
 
 end Borrowed
 

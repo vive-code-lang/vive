@@ -13,7 +13,7 @@ import Vive.Compiler.Correspondence.Marked.Report
 import Vive.Compiler.Correspondence.Operation.Report
 import Vive.Compiler.ProofReport
 import Vive.Surface.Annotation
-import Vive.Compiler.Correspondence.Lexical.Borrowed.Frontend
+import Vive.Compiler.Correspondence.Lexical.Services.Verifier
 import Vive.Compiler.Correspondence.Lexical.Owned.Report
 
 /-! Optional translation validation for the actual inputs of a coverage query.
@@ -116,23 +116,24 @@ private def sourceSafety (checks : ProofReport.EntryChecks graph root) : Option 
 
 /-- The scalar statement model starts with the resolved source syntax.
     Its unbounded loop relation is independent of the generated commands. -/
-private def lexical (catalog : Catalog) (graph : Checked) (named : Selection.Names) (q : CheckedProc)
+private def lexical (catalog : Catalog) (input graph : Checked) (named : Selection.Names) (q : CheckedProc)
     (proof : Result (Lexical.ProgramCertificate catalog graph named q.decl.name .vector))
     (types : ProofReport.TypeProof graph q.decl.name) : Value :=
   let equivalent := fun theorems claims assumptions =>
     ProofReport.withField (proved theorems claims assumptions) "direction" (encode "equivalence")
   match proof with
   | .error _ =>
-    match Lexical.Borrowed.certifyProgram catalog graph named q.decl.name with
+    match Lexical.Borrowed.certifyClient catalog input graph named q.decl.name with
     | .error why => Lexical.Owned.fallback catalog graph named q types why
     | .ok _ => equivalent ["Lexical.Borrowed.Certificate.emits_iff","Lexical.Borrowed.Certificate.backward",
         "Lexical.Borrowed.Certificate.locality","Lexical.Borrowed.Certificate.exchange"]
       ["Each finite lexical result or refusal agrees with the selected worker, including the complete final memory",
        "Lengths, span elements and packed byte reads use the named input view. Stores check the index and byte value",
        "Calls pass their evaluated words and named views in declaration order. Each loan returns its original descriptor",
+       "Supplied value protocols bind raw inputs by name and publish the selected alternative with its checked payload",
        "A later refusal preserves preceding writes. Joined tasks follow the serial Reference admission policy",
        "The outcome depends only on readable views. Writes are confined to editable views. Invocations with independent read and write footprints can exchange order"]
-      ["Retained declarations with resolved names and nominal type annotations",
+      ["Retained declarations with resolved names and nominal type annotations, and the named statements of supplied implementations",
        "Initial word and view arguments with the declared storage media, vacant outputs and supplied Reference memory"]
   | .ok _ => equivalent ["Lexical.ProgramCertificate.emits_iff","Lexical.ProgramCertificate.observe"]
     ["Each finite lexical result or refusal is possible exactly when the selected Reference worker returns it",
@@ -175,7 +176,7 @@ private def sourceClaims (transitive : Bool) (catalog : Catalog) (input graph : 
         if transitive then expanded true else match Values.certify c input graph named q with
           | .ok _ => expanded false
           | .error e => bad e
-    return if c.adapter?.isSome then rows else ("sourceTyping",typed) :: ("sourceLexical",lexical catalog graph named q packet.get checks.types) :: rows ++
+    return if c.adapter?.isSome then rows else ("sourceTyping",typed) :: ("sourceLexical",lexical catalog input graph named q packet.get checks.types) :: rows ++
       Marked.claims (Marked.selectProviders named c) q (some graph) ++ Tasks.claims c graph q
   | .ok (.framed s) =>
     if let .error e := Frame.contract s q then return ("sourceContract",fail e) :: bad e

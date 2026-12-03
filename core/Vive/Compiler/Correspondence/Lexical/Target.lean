@@ -39,17 +39,23 @@ private def State.smaller (s : State) (t : Test) : Test :=
   let u := (Limits.infer s.facts t.right).hi
   ⟨.atMost,t.left,.lit (UInt64.ofNat (min (2^64-1) u - 1))⟩
 
+private def ascending (t : Test) := if t.relation = .greater then t.flip else t
+
+private theorem ascend {t : Test} (hit : t.holds v) : (ascending t).holds v := by
+  unfold ascending; split <;> first | exact Test.holds_flip hit | exact hit
+
 def State.observe (s : State) (t : Test) :=
-  if t.relation = .less then (s.assume t).assume (s.smaller t) else s.assume t
+  if (ascending t).relation = .less then (s.assume t).assume (s.smaller (ascending t)) else s.assume t
 
 theorem State.Valid.observe {s : State} {t : Test}
     (ok : s.Valid v slots width) (hit : t.holds v) : (s.observe t).Valid v slots width := by
   unfold State.observe; split
   · rename_i eq
     apply (ok.assume hit).assume
-    simp only [Test.holds,eq,WordRelation.holds] at hit
-    have bound := (Limits.infer s.facts t.right).valid ok.facts
-    have size := (t.right.eval v).toNat_lt
+    have h := ascend hit
+    simp only [Test.holds,eq,WordRelation.holds] at h
+    have bound := (Limits.infer s.facts (ascending t).right).valid ok.facts
+    have size := ((ascending t).right.eval v).toNat_lt
     simp only [State.smaller,Test.holds,WordRelation.holds,Term.eval,UInt64.toNat_ofNat']
     omega
   · exact ok.assume hit

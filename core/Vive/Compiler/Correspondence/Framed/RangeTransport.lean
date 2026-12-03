@@ -51,7 +51,7 @@ variable {name origin : String} {script : Frame.Script} {i : Nat} {site : RangeS
 theorem scriptFrom_ranges
     (h : Frame.scriptFrom src input name origin locals lines uses guards reads preds counts = .ok script) :
     script.counts = counts.toList := by
-  unfold Frame.scriptFrom at h
+  unfold Frame.scriptFrom Frame.scriptOf at h
   cases eq : src.slice? <;> simp only [eq] at h
   all_goals repeat' first | (cases h; rfl) | obtain ⟨_, _, h⟩ := Result.bind_ok h | split at h | contradiction
 
