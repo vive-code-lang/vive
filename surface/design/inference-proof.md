@@ -250,6 +250,29 @@ template request into its primary declaration under the selected
 physical naming and visibility functions. [Helper sharing](../../proofs/lean/ViveProofs/Surface/Emission/Groups.lean) · [Primary
 procedure](../../proofs/lean/ViveProofs/Surface/Emission/Primary.lean) · [Source units](../../proofs/lean/ViveProofs/Surface/Emission/Pipeline.lean) · [Requested instance](../../proofs/lean/ViveProofs/Inference/Package/Workers/Generated.lean)
 
+`Package.Workers.materialize_workers` follows solved requests
+from a checked package pipeline through physical layout selection,
+body emission and file placement. Its input is the actual member
+ABI table and a frame-call target table whose keys exclude the
+reserved dollar marker. The proof derives that exclusion for
+member ABI keys, and that every generated worker is present
+after removing imported stubs and provider adapters. Each emitted
+procedure is private, has the selected symbol and frame, and
+contains the exact compiled instructions, source slots and location.
+`Placement.same` identifies shared keys directly from emitted
+procedure names. `WorkerFile.different` distinguishes a public
+worker from those in other consumer packages. [Selected
+frames](../../proofs/lean/ViveProofs/Inference/Package/Workers/Frames.lean) · [Materialized worker](../../proofs/lean/ViveProofs/Inference/Package/Workers/Emitted.lean)
+
+`Workers.routed_iff` selects the authored disk path whenever it
+is a parsed local input. Otherwise, it selects the first parsed
+file in manifest order. `Files.installed` identifies the exact
+ordered declarations in the compiled map at each local path,
+including appended provider wrappers and labels. `Workers.retained`
+identifies the complete checked function array in the source
+index returned for tooling. [Routing](../../proofs/lean/ViveProofs/Inference/Package/Workers/Local.lean) · [File
+contents](../../proofs/lean/ViveProofs/Inference/Package/Workers/Files.lean) · [Source index](../../proofs/lean/ViveProofs/Inference/Package/Workers/Placement.lean)
+
 `Package.Intervals.check_iff_domain` proves that after the isolated
 header, lexical and rigid body checks, the final admission condition
 is the existence of a legal signed or unsigned interval satisfying the
