@@ -42,11 +42,19 @@ def Invocation.actuals (i : Invocation) :=
 
 def Invocation.operation (i : Invocation) : Op := .call i.name i.types i.args i.windows
 
+/-- Exclusive-slice workers bind their calls in the original
+    module before searching the assembled package graph. -/
+def localTarget (src : Frame.Source) (origin name : String) : Result String :=
+  match src.slice? with
+  | none => .ok name
+  | some projection => (projection.callee origin name).map Proc.name
+
 /-- Resolve the lexical call, including inferred parameters and
     method bindings, using the positions in its typed frame. -/
 def resolved (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Program) (i : Invocation) : Result Op := do
   let (name,spelled) ← src.invocation plan.symbol
-  let callee ← p.script.scope.resolve p.script.frame.origin name
+  let target ← localTarget src p.script.frame.origin name
+  let callee ← p.script.scope.resolve p.script.frame.origin target
   let methods := p.context.linked.methods
   let frame := ValueInputs.bodyScope p.script.frame
   let actuals := Invocation.actuals i
@@ -57,8 +65,9 @@ abbrev Targets (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Pro
   (plan.resolved src p i).toOption = some (Invocation.operation i)
 
 theorem Targets.selected {plan : InvocationPlan} (has : plan.Targets src p inv) :
-    ∃ name spelled callee types, src.invocation plan.symbol = .ok (name,spelled) ∧
-      p.script.scope.resolve p.script.frame.origin name = .ok callee ∧
+    ∃ name spelled target callee types, src.invocation plan.symbol = .ok (name,spelled) ∧
+      localTarget src p.script.frame.origin name = .ok target ∧
+      p.script.scope.resolve p.script.frame.origin target = .ok callee ∧
       let methods := p.context.linked.methods
       let frame := ValueInputs.bodyScope p.script.frame
       Check.callTypes callee frame spelled ((Invocation.actuals inv).map some) methods = .ok types ∧
@@ -68,9 +77,10 @@ theorem Targets.selected {plan : InvocationPlan} (has : plan.Targets src p inv) 
     cases eq : plan.resolved src p inv <;> simp [Targets,eq,Except.toOption] at has
     simp [has]
   obtain ⟨⟨name,spelled⟩,origin,h⟩ := Result.bind_ok ok
+  obtain ⟨target,bound,h⟩ := Result.bind_ok h
   obtain ⟨callee,found,h⟩ := Result.bind_ok h
   obtain ⟨ts,types,op⟩ := Result.bind_ok h
-  exact ⟨name,spelled,callee,ts,origin,found,types,op⟩
+  exact ⟨name,spelled,target,callee,ts,origin,bound,found,types,op⟩
 
 def Valid (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) :=
   ∃ i, plan.call p.script = .ok i ∧ plan.Targets src p i ∧ CallOutputs.Valid plan p q i ∧ Address.Valid plan i p.script q.decl.slots.length ∧ plan.Ordered p.script ∧
@@ -106,7 +116,9 @@ def certify (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Progra
         if addr : Address.Valid plan i p.script q.decl.slots.length then return ⟨i,got,named,outputs.down,addr,h,claims.down⟩
         else throw "changed an edited or moved place in the invocation"
       else throw "the scalar reads differ from the source order"
-    else throw s!"'{plan.symbol}' differs from the source call to '{i.name}'"
+    else
+      discard <| plan.resolved src p i
+      throw s!"'{plan.symbol}' differs from the source call to '{i.name}'"
 
 abbrev InOrder (plan : InvocationPlan) (s : Frame.Script) (seen : Nat → Visit) :=
   plan.reads.Pairwise (fun a b => (seen (position s a.2)).events <+: (seen (position s b.2)).events)
