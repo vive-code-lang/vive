@@ -73,31 +73,43 @@ inductive Path (q : CheckedProc) (out : Nat) : Nat → Nat → Table → Tree �
       (yes : Path q out n y (update tbl a) left) (no : Path q out n z tbl right) :
       Path q out (n+1) pc tbl (.branch c left right)
 
-def read (q : CheckedProc) (out : Nat) : (n pc : Nat) → (tbl : Table) → Option {t // Path q out n pc tbl t}
-  | 0, _, _ => none
-  | n+1, pc, tbl =>
+private def descend (c : Test) : Option Tree → Option (Option Tree × Option Tree)
+  | none => some (none, none)
+  | some (.branch t a b) => if t = c then some (some a, some b) else none
+  | _ => none
+
+private def readWith (q : CheckedProc) (out : Nat) : (n pc : Nat) → (tbl : Table) → Option Tree →
+    Option {t // Path q out n pc tbl t}
+  | 0, _, _, _ => none
+  | n+1, pc, tbl, expected =>
     match here : q.code[pc]? with
     | some (.ret true) => do
       let ⟨x, got⟩ ← (tbl.get out).attach
       return ⟨.accept x, .ok here got⟩
     | some (.ret false) => some ⟨.reject, .err here⟩
     | some (.jump to_) => do
-      let rest ← read q out n to_ tbl
+      let rest ← readWith q out n to_ tbl expected
       return ⟨rest.val, .jump here rest.property⟩
     | some (.step op y z) => do
       let ⟨a, action⟩ ← (action? tbl op).attach
-      let yes ← read q out n y (update tbl a)
       match branch : a.test with
-      | none => return ⟨_, .always here action branch yes.property⟩
+      | none =>
+        let yes ← readWith q out n y (update tbl a) expected
+        return ⟨_, .always here action branch yes.property⟩
       | some c =>
-        let no ← read q out n z tbl
+        let (l, r) ← descend c expected
+        let yes ← readWith q out n y (update tbl a) l
+        let no ← readWith q out n z tbl r
         return ⟨.branch c yes.val no.val, .cases here action branch yes.property no.property⟩
     | _ => none
+
+def read (q : CheckedProc) (out n pc : Nat) (tbl : Table) : Option {t // Path q out n pc tbl t} :=
+  readWith q out n pc tbl none
 
 abbrev Computes (q : CheckedProc) (out : Nat) := Path q out q.code.size 0 (initial q)
 
 def recognize? (q : CheckedProc) (out : Nat) (tree : Tree) : Option (PLift (Computes q out tree)) := do
-  let actual ← read q out q.code.size 0 (initial q)
+  let actual ← readWith q out q.code.size 0 (initial q) (some tree)
   if eq : actual.val = tree then return ⟨eq ▸ actual.property⟩ else none
 
 end Vive.Compiler.Correspondence.Conversion

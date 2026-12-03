@@ -2,6 +2,7 @@
 import ViveProofs.Arithmetic.Floating.Worker
 import ViveProofs.Arithmetic.Floating.Typed
 import ViveProofs.Arithmetic.Floating.Signed
+import ViveProofs.Arithmetic.Floating.Unsigned
 
 /-!
 # VC-007 · Binary32 and binary64
@@ -24,7 +25,10 @@ up to 24 magnitude bits in binary32 and 53 in binary64.
 source precision. `signedConvert_iff` gives nearest-even rounding on
 every two’s-complement input, with positive zero and normal nonzero
 results. `signedConvert_exact` identifies an exact representation
-for inputs with a magnitude fitting the significand.
+for inputs with a magnitude fitting the significand. `Unsigned.result`
+interprets a signed dyadic value as an exact ratio and specifies its
+unsigned ceiling or truncation. `Unsigned.domain` and `result_bound`
+characterize the admissible encodings and guarantee a 64-bit result.
 
 `sqrt_iff` and `sqrt_agrees` specify each square root by its squared
 midpoints. `sqrt_positive_normal` covers every positive finite operand.
