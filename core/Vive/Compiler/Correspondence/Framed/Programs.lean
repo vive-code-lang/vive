@@ -47,6 +47,20 @@ def Program.script (p : Program) (s : Frame.Source) (input : Core.Checked) (name
   Frame.scriptFrom s input name origin (p.locals.map fun (n, ty) => n ++ ":" ++ ty) (p.lines origin)
     p.calculations {} p.reads p.predicates counts
 
+/-- Names occurring in the enclosing block or its live and vacant
+    formals. Quoted names are compared by their decoded spelling. -/
+def spellings (src : Frame.Source) :=
+  (src.signature.formals.map (·.name)) ++ src.body.tokens.toList.map Surface.Frame.symbolText
+
+/-- Private places need identifier-shaped roots so a nested field
+    remains addressable. Take the longest reserved extension required
+    by any lexical spelling. -/
+def reserve (stem key : String) : String :=
+  let fresh := Core.KeyLower.freshPrefix key
+  if fresh.length > stem.length then fresh else stem
+
+def privatePrefix (names : List String) := names.foldl reserve (Core.KeyLower.freshPrefix "")
+
 structure Context where
   source : Frame.Source
   origin : String
@@ -54,6 +68,7 @@ structure Context where
   clearSuccess : List String
   clearFailure : List String
   shared : Thunk (Std.HashSet String)
+  privateStem : {stem : String // stem = privatePrefix (spellings source)}
   localCalls : Std.HashMap String Surface.Frame.LocalCall
 
 structure Scope where
@@ -69,7 +84,6 @@ structure Environment where
   scope : Scope := {}
   implicitPlaces : Std.HashSet String := {}
   types : Std.HashMap String String := {}
-  privateStem : String := "__vive_"
   labelCount : Nat := 0
   propagated : Bool := false
   pending : Array (String × Rescue) := #[]
@@ -80,20 +94,6 @@ structure Environment where
   program : Program := {}
 
 abbrev Read := ReaderT Context (StateT Environment (Except String))
-
-/-- Names occurring in the enclosing block or its live and vacant
-    formals. Quoted names are compared by their decoded spelling. -/
-def spellings (src : Frame.Source) :=
-  (src.signature.formals.map (·.name)) ++ src.body.tokens.toList.map Surface.Frame.symbolText
-
-/-- Private places need identifier-shaped roots so a nested field
-    remains addressable. Take the longest reserved extension required
-    by any lexical spelling. -/
-def reserve (stem key : String) : String :=
-  let fresh := Core.KeyLower.freshPrefix key
-  if fresh.length > stem.length then fresh else stem
-
-def privatePrefix (names : List String) := names.foldl reserve (Core.KeyLower.freshPrefix "")
 
 def initial (source : Frame.Source) (origin : String) : Context × Environment := Id.run do
   let sig := source.signature
@@ -106,8 +106,8 @@ def initial (source : Frame.Source) (origin : String) : Context × Environment :
   let clearSuccess := source.body.logical.elim [] (fun l => l.clearSuccess.filter scalar)
   let clearFailure := source.body.logical.elim [] (fun l => l.clearFailure.filter scalar)
   let calls := source.environment.calls.enter source.declaration.procedure.get!.name
-  return (⟨source, origin, calls, clearSuccess, clearFailure, Thunk.pure {}, {}⟩,
-          {types, privateStem := privatePrefix (spellings source), implicitPlaces := Std.HashSet.ofList (declared.map (·.name))})
+  return (⟨source, origin, calls, clearSuccess, clearFailure, Thunk.pure {}, ⟨_,rfl⟩, {}⟩,
+          {types, implicitPlaces := Std.HashSet.ofList (declared.map (·.name))})
 
 def syntaxContext : Read SyntaxContext := do
   let c ← read
@@ -144,7 +144,7 @@ def slot (place ty : String) : Read String := do
 
 def temporary (ty : String := "word") : Read String := do
   let state ← get
-  slot (state.privateStem ++ toString state.program.locals.size) ty
+  slot ((← read).privateStem.val ++ toString state.program.locals.size) ty
 
 def introduce (key ty : String) : Read String := do
   let env ← get
