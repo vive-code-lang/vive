@@ -8,6 +8,15 @@ open ScalarC (Homes)
 variable {h : Homes} {env : Inputs Value} {slots : Slots} {m : Memory}
 variable {v : View} {s : ObjectShape} {i : UInt64}
 
+theorem push (ok : Printable s) (live : Resident m v s.layout.size) (out : ¬i ≥ v.length)
+    (input : Incoming env p s item) :
+    C.Objects.write (α := Value) m.regions v i s.layout.size (block s).moves (fun _ => env.bytes p (stage s)) yes no =
+      some (C.Objects.save m.regions yes v.region (writeObject s m.regions[v.region]! (address s (logical v) i.toNat) item)) := by
+  have inside := outside out
+  obtain ⟨buf,actual,width,value⟩ := input.materialized
+  simp only [C.Objects.write,if_neg out,actual,live.region,live.position inside,bind,pure,Option.bind,
+    store_exec ok.1 width (live.room inside) value]
+
 theorem write (ok : Printable s) (live : Resident m v s.layout.size)
     (dst : readByteView slots a = .ok (logical v)) (idx : readArg slots arg = .ok i)
     (input : i < v.length → SourceAt env slots src p s) :
@@ -29,7 +38,6 @@ theorem write (ok : Printable s) (live : Resident m v s.layout.size)
   · apply (writing ok.1 live.valid dst idx source value).mpr
     rw [Writing,if_pos hit]
     exact ⟨result,pattern_write ok.1 value at_,rfl⟩
-  · simp only [C.Objects.write,if_neg out,actual,live.region,live.position inside,bind,pure,Option.bind,
-      store_exec ok.1 width at_ item,result]
+  · exact push ok live out incoming
 
 end Vive.Core.Native.ObjectC

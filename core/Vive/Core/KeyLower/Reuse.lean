@@ -22,6 +22,16 @@ theorem reusable_keys (h : reusableBody p q) : Keyless q := by
   have checked := Array.any_eq_false.mp none_ pc bound
   cases key : keyOperand? q.code[pc] <;> simp [key] at *
 
+theorem reusable_call {pc : Nat} (ok : reusableBody p b) (site : b.code[pc]? = some (.step (.call n ts args ws) y no)) :
+    p.methods.lookup n = none := by
+  obtain ⟨hi,found⟩ := Array.getElem?_eq_some_iff.mp site
+  simp only [reusableBody,Bool.and_eq_true,Bool.not_eq_true'] at ok
+  have missing := Array.any_eq_false.mp ok.2 pc hi
+  rw [found] at missing
+  cases h : p.methods.lookup n <;>
+    simp only [keyOperand?,h,Option.isSome_none,Option.isSome_some,Bool.false_or] at missing <;>
+    first | rfl | contradiction
+
 private abbrev Buffer := MProd (Option (Option Checked)) (List CheckedProc)
 
 private def read (find : String → Result CheckedProc) (reuse : CheckedProc → Bool)

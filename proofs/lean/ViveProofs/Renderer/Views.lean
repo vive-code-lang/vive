@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Access
+import ViveProofs.Renderer.Views.ABI.Linked
 import ViveProofs.Renderer.Views.Document
 
 /-! # Byte views in emitted C
@@ -12,10 +13,12 @@ import ViveProofs.Renderer.Views.Document
 
     `inspect` follows the actual calls through a closed group of
     mixed word and byte workers. It supports scalar arithmetic,
-    branches, length reads, guarded or proven in-bounds u8 transfers, whole
-    operands and scoped windows. The call parser interprets
+    branches, length reads, guarded or proven in-bounds fields in all
+    11 byte layouts, whole operands and scoped windows. The call parser interprets
     `VV_LITERAL` and `vv_arg_address` as a C compound literal and
-    its address. The typed [worker group](Views/Group/Execution.lean)
+    its address. [ABI.linked_source_iff](Views/ABI/Linked.lean)
+    obtains those macro definitions and the native word conversions
+    from the active runtime header. The typed [worker group](Views/Group/Execution.lean)
     matches every Reference fuel budget. Recursion, omitted prefix
     checks, empty windows and either return edge use the original
     array objects. Each completed worker returns the exact shared
