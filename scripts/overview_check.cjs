@@ -2,14 +2,15 @@
 const fs = require('fs');
 const path = require('path');
 const assert = require('node:assert/strict');
-const {launchConfiguredBrowser, engine, origin} = require('./browser.cjs');
+const {launchConfiguredBrowser, engine, origin, results} = require('./browser.cjs');
+const atlas = origin + '/atlas.html';
 const root = path.resolve(__dirname, '..');
 const read = name => JSON.parse(fs.readFileSync(path.join(root, 'docs/vive', name), 'utf8'));
 const arithmetic = read('results/size-optimization.json').artifacts;
 const sharing = read('results/generic-sharing.json').artifacts;
 const coverage = read('data/coverage.json');
 const format = value => value.toLocaleString('en-US');
-const dest = path.join(root, 'docs/vive/results/screenshots');
+const dest = path.join(results, 'screenshots');
 
 async function main() {
   const browser = await launchConfiguredBrowser();
@@ -19,7 +20,9 @@ async function main() {
     page.on('pageerror', error => errors.push(error.message));
     page.on('response', response => { if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`); });
     page.on('request', request => network.add(new URL(request.url()).origin));
-    await page.goto(origin);
+    await page.goto(origin + '/#binary-size');
+    await page.waitForURL(atlas + '#binary-size');
+    await page.goto(atlas);
     await page.evaluate(() => document.fonts.ready);
     for (const [profile, name] of [['speed', 'candidate-O3'], ['size', 'candidate-Os']]) {
       const expected = arithmetic.find(row => row.name === name);
@@ -64,7 +67,7 @@ async function main() {
     for (const theme of ['light', 'dark']) {
       await page.evaluate(t => localStorage.setItem('vive-theme', t), theme);
       for (const [name, width, height] of [['desktop',1440,1000], ['laptop',1280,720], ['tablet',768,1024], ['mobile',375,812], ['small-mobile',320,812]]) {
-        await page.setViewportSize({width, height}); await page.goto(origin); await page.evaluate(() => document.fonts.ready);
+        await page.setViewportSize({width, height}); await page.goto(atlas); await page.evaluate(() => document.fonts.ready);
         const geometry = await page.evaluate(() => ({
           width: innerWidth, scroll: document.documentElement.scrollWidth,
           theme: document.documentElement.dataset.theme,
@@ -79,7 +82,7 @@ async function main() {
         await page.screenshot({path: path.join(dest, `overview-${engine}-${name}-${theme}.png`)});
         matrix.push({viewport: name, theme, width, scrollWidth: geometry.scroll, summaryBottom: geometry.summaryBottom});
       }
-      await page.setViewportSize({width:1440,height:1000}); await page.goto(origin); await page.evaluate(() => document.fonts.ready);
+      await page.setViewportSize({width:1440,height:1000}); await page.goto(atlas); await page.evaluate(() => document.fonts.ready);
       for (const [name, selector] of [['sharing','#binary-size'], ['research','#research'], ['defra','#defradb']]) {
         await page.locator(selector).screenshot({path: path.join(dest,`overview-${engine}-${name}-${theme}.png`)});
       }
@@ -88,11 +91,11 @@ async function main() {
     assert.deepEqual([...network], [new URL(origin).origin]);
     // All dossier links and the static comparison survive without JavaScript.
     const staticContext = await browser.newContext({javaScriptEnabled:false});
-    const staticPage = await staticContext.newPage(); await staticPage.goto(origin);
+    const staticPage = await staticContext.newPage(); await staticPage.goto(atlas);
     assert.equal(await staticPage.locator('.language-entry:visible').count(), 100);
     assert.equal(await staticPage.locator('h1').count(), 1); await staticContext.close();
     const report = {engine, version:browser.version(), scope:'Overview: actual result values, filtering, keyboard activation, real Wasm, both themes, no-JS content, local-only requests', matrix, errors, requestOrigins:[...network], recordedAt:new Date().toISOString()};
-    fs.writeFileSync(path.join(root,`docs/vive/results/overview-${engine}.json`), JSON.stringify(report,null,2)+'\n');
+    fs.writeFileSync(path.join(results,`overview-${engine}.json`), JSON.stringify(report,null,2)+'\n');
     console.log(`${engine}: evidence values, 100-dossier filtering, keyboard, Wasm, 10 theme/viewport cases, static fallback and local-only requests passed`);
   } finally { await browser.close(); }
 }

@@ -1,24 +1,13 @@
 #!/usr/bin/env python3
 """Check generated local paths, anchor references, and selected palette contrast."""
-from html.parser import HTMLParser
 import json
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 from build_theme import THEME, build as check_theme
+from documentation import Page
 
 ROOT=Path(__file__).resolve().parents[1]
 SITE=ROOT/'site'
-
-
-class Page(HTMLParser):
-    def __init__(self,text):
-        super().__init__();self.ids=set();self.links=[];self.feed(text)
-
-    def handle_starttag(self,tag,attrs):
-        values=dict(attrs)
-        if 'id' in values:self.ids.add(values['id'])
-        for attribute in ('href','src'):
-            if attribute in values:self.links.append(values[attribute])
 
 
 def main():
@@ -58,7 +47,6 @@ def main():
             contrasts.append(dict(theme=mode,surface=surface,role=role,background=roles[surface],text=roles[role],ratio=round(ratio,2)))
     result=dict(html_pages=len(pages),local_links_checked=count,selected_text_contrasts=contrasts,
                 limitation='Static paths and selected token contrast only; not a complete WCAG audit')
-    (ROOT/'docs/vive/results/site-integrity.json').write_text(json.dumps(result,indent=2)+'\n')
     print(json.dumps(result,indent=2))
 
 

@@ -4,7 +4,7 @@ const {launchBrowser, origin} = require('./browser.cjs');
   const browser=await launchBrowser();
   const page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'});
   for(const theme of ['light','dark']) {
-    await page.goto(origin);
+    await page.goto(origin + '/atlas.html');
     await page.evaluate(t=>{localStorage.setItem('vive-theme',t);document.documentElement.dataset.theme=t},theme);
     await page.reload();await page.evaluate(()=>document.fonts.ready);
     await page.locator('#run-kernel').click();await page.waitForFunction(()=>document.querySelector('#kernel-output').textContent==='285');
