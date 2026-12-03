@@ -6,8 +6,8 @@ import ViveProofs.Arithmetic.Ambient.Environment
 # Mathematical profile of a rendered ambient call
 
 A parsed C definition executes a checked numeric instruction at the
-caller’s current rounding mode. In the gradual-subnormal provider
-model a returning call either refuses before touching any floating
+caller’s current rounding mode with its input and output subnormal
+controls. A returning call either refuses before touching any floating
 state, or publishes exactly one permitted mathematical answer and
 accumulates the exceptions of that event. A fully masked environment
 always yields an ordinary response. The target assumption is the
@@ -25,7 +25,7 @@ open Vive.C.Scalar (Store)
 def Outcome (policy : Profile) (op : Instruction) (xs : List UInt64) (store : Store) (st : State)
     (ok : Bool) (next : Store) (after : State) :=
   (op.prepare xs = some .refuse ∧ ok = false ∧ next = store ∧ after = st) ∨
-  ∃ e v, op.prepare xs = some (.invoke e) ∧ allowed policy st e ∧ Answer st.mode e v ∧
+  ∃ e v, op.prepare xs = some (.invoke e) ∧ allowed policy st e ∧ Delivered st.subnormals st.mode e v ∧
     ok = true ∧ next = Vive.C.Scalar.put store op.inputs.length (object op.output v) ∧ after = advance policy st e
 
 theorem profiled_iff (c : Certificate p texts name sym) (policy : Profile)
@@ -51,13 +51,13 @@ theorem masked (c : Certificate p texts name sym) (policy : Profile)
   exact ⟨_,_,after,(effects_iff c _ ready).mpr ⟨out,step,rfl,rfl⟩⟩
 
 theorem controls (h : Adapter.Run a (service policy) store st ok next after) :
-    after.mode = st.mode ∧ after.enabled = st.enabled ∧ ∀ f, st.sticky.raised f → after.sticky.raised f := by
+    after.mode = st.mode ∧ after.subnormals = st.subnormals ∧ after.enabled = st.enabled ∧ ∀ f, st.sticky.raised f → after.sticky.raised f := by
   obtain ⟨_,_,_,⟨_,_,_,run⟩,_⟩ := h
   exact behavior run
 
 theorem trap (c : Certificate p texts name sym) (policy : Profile)
     (ready : Ready c.adapter.operation args store xs) (event : c.adapter.operation.prepare xs = some (.invoke e))
-    (enabled : (raised policy st.mode e).raised f) (active : st.enabled.raised f) :
+    (enabled : (conditions policy st.subnormals st.mode e).raised f) (active : st.enabled.raised f) :
     ¬ c.adapter.Run (service policy) store st ok next after := by
   rw [profiled_iff c policy ready]
   rintro (⟨deny,_⟩ | ⟨_,_,prep,safe,_⟩)
