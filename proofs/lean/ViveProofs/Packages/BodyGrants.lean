@@ -15,17 +15,17 @@ structure Identity (a b : Proc) : Prop where
 
 private theorem identity (q : Proc) : Identity q q := ⟨rfl,rfl,rfl⟩
 
-theorem atCalls (p : Checked) (q : CheckedProc) :
-    Identity q.decl (Optimizer.ImportBody.atCalls p q).1.decl := by
+theorem atCalls (p : Checked) (q : CheckedProc) (external : CheckedProc → Bool) :
+    Identity q.decl (Optimizer.ImportBody.atCalls p q external).1.decl := by
   unfold Optimizer.ImportBody.atCalls
   dsimp only [Id.run,bind,pure]
   repeat' first | exact ⟨rfl,rfl,rfl⟩ | split
 
-theorem localBody (l : Placement) (o : RecipeOptions) (n : String) :
-    Identity l.workers.byName[n]!.decl (Contents.localBody l o n).decl := by
+theorem localBody (l : Placement) (o : RecipeOptions) (root n : String) :
+    Identity l.workers.byName[n]!.decl (Contents.localBody l o root n).decl := by
   unfold Contents.localBody Contents.included
   split
-  · exact atCalls _ _
+  · exact atCalls _ _ _
   · exact identity _
 
 theorem Identity.provider {q r : CheckedProc} (h : Identity q.decl r.decl) :
@@ -73,7 +73,7 @@ theorem worker (unit : WorkerRecipe.Certificate l o root r u order) :
   obtain ⟨n,_,⟨_,rfl⟩|⟨_,rfl⟩⟩ := unit.body.mp mem
   · exact boundary h n
   · apply packed
-    exact fun k hit => approved h n k ((localBody _ _ _).provider.mp hit)
+    exact fun k hit => approved h n k ((localBody _ _ _ _).provider.mp hit)
 
 theorem host (unit : HostRecipe.Certificate l o entry r u) :
     ∀ b ∈ r.bodies ++ r.inlineBodies, Admitted trusted b := by

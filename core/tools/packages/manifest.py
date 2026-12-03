@@ -39,6 +39,7 @@ class Package:
     call_sites: list = field(default_factory=list)
     inline: list = field(default_factory=list)
     local: list = field(default_factory=list)
+    separate: list = field(default_factory=list)
     split_headers: bool = False
 
     @property
@@ -91,6 +92,7 @@ def resolve(root, requested):
                       data.get("bin", {}), data.get("test", {}), decl.get("contract"),
                       call_sites=native.get("call_sites", []),
                       inline=native.get("inline", []), local=native.get("local", []),
+                      separate=native.get("separate", []),
                       split_headers=native.get("split_headers", False))
         active.add(path)
         return pkg, iter(sorted(data.get("dependencies", {}).items()))

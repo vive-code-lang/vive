@@ -322,6 +322,14 @@ In optimized builds, the worker for `vive_scale` can import reachable
 definitions across package boundaries without the usual size budget.
 The public header and calling convention stay the same. Cold and opaque
 calls stay external, and the usual provider and saved-state rules apply.
+To preserve the C compilation settings of another source file, add
+`separate = ["arithmetic.vive"]` under `[native]`. Use the package-relative
+paths shown by `VIVE_ORIGIN`. Calls from other sources to that file's
+shared workers keep their external ABI, even under `local`. Within the
+file, ordinary imports still apply. The setting governs generated C
+units, so an explicit `inline` export still embeds its full closure in
+the caller's header.
+
 The C compiler decides which calls to inline. Importing bodies can increase
 code size and causes the worker to rebuild when those bodies change.
 Other callers can still use the separate definitions.

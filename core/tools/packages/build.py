@@ -249,6 +249,17 @@ def build(args, packages, store, work, compiler, compiler_id):
                 "requires_default_fp": sorted(n for n, m in public.items() if m["abi"]["fp"]),
                 "optimization": {n: m["effects"] for n, m in public.items()}}, None
     entries = {args.program: "vive_program"} if args.program else root.exports
+    # A logical member can move between physical sources without changing its ABI.
+    separate = {root.identity + "/" + path: [] for path in root.separate}
+    if separate:
+        for member in images.header(root)["members"]:
+            sig = member["signature"]
+            if sig["origin"] in separate:
+                separate[sig["origin"]].append(sig["name"])
+        for origin, names in separate.items():
+            if not names:
+                raise ValueError(f"{root.path}: unknown native.separate source {origin}")
+            names.sort()
     local = set(root.local)
     inline = set(root.inline)
     call_sites = set(root.call_sites)
@@ -291,7 +302,7 @@ def build(args, packages, store, work, compiler, compiler_id):
     index = images.call_index(packages) if args.action == "pack" else None
     archive_workers = index.archive_workers() if index else []
     source_dirs = [[p.identity, str(p.path.parent)] for p in packages if not p.binary] if args.debug_info else []
-    plan_base = [compiler_id, args.debug_info, source_dirs, [[k,structure[k]] for k in sorted(structure)], exports, root.trusted, args.profile, archive_workers]
+    plan_base = [compiler_id, args.debug_info, source_dirs, [[k,structure[k]] for k in sorted(structure)], exports, root.trusted, args.profile, archive_workers, separate]
     output_key = encode([root.key, native_config, args.kind, args.program, args.ldflag, [str(p) for p in args.provider_object]])
     provider_stamps = file_stamps(args.provider_object)
     # Persist the exact reachable definitions from the preceding successful link.
@@ -330,7 +341,7 @@ def build(args, packages, store, work, compiler, compiler_id):
                 scope["roots"] = roots
             needed = index.reachable(roots)
             req = dict(packages=images.link_inputs(packages, needed), exports=exports, selection=scope,
-                       trusted=root.trusted, optimize=args.profile=="release", archiveWorkers=archive_workers,
+                       separate=list(separate), trusted=root.trusted, optimize=args.profile=="release", archiveWorkers=archive_workers,
                        debugInfo=args.debug_info, sourceDirs=source_dirs, executable=bool(args.program),
                        objectCalls=[(name, record["calls"]) for name, (_, _, record) in installed.items() if record["calls"]])
             dest = work / "plan.json"

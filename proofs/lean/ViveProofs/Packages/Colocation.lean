@@ -117,7 +117,7 @@ private theorem read {u : UnitReads} {order : List String} (cert : WorkerRecipe.
   simp [Contents.Read,WorkerRecipe.part,Placement.part]
 
 def Local (l : Placement) (o : RecipeOptions) (n : String) (r : Recipe) (used : UnitReads) :=
-  Body.pack (Contents.localBody l o n) ∈ r.bodies ∧ n ∈ used.bodies ∧ n ∉ used.boundaries
+  Body.pack (Contents.localBody l o n n) ∈ r.bodies ∧ n ∈ used.bodies ∧ n ∉ used.boundaries
 
 def ViaObject (l : Placement) (n : String) (r : Recipe) (used : UnitReads) :=
   r.bodies = [(l.facts.read n).body] ∧ used.bodies = [] ∧ used.boundaries = [n]

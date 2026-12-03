@@ -53,6 +53,11 @@ structure RecipeOptions where
   summaries : Std.HashMap String CallSummary
   optimize : Bool
   debugDirs? : Option (List (String × String))
+  separate : Std.HashSet String := {}
+
+/-- Keep a source with its own compilation settings out of other source files. -/
+def RecipeOptions.external (o : RecipeOptions) (origin : String) (callee : CheckedProc) :=
+  !o.separate.isEmpty && callee.decl.origin != origin && o.separate.contains callee.decl.origin
 
 def RecipeOptions.inlineCalls (options : RecipeOptions) := options.optimize && options.debugDirs?.isNone
 
@@ -76,7 +81,8 @@ def Placement.part (layout : Placement) (options : RecipeOptions) (copies : Std.
     (member n : String) : Part :=
   let q := layout.workers.byName[n]!
   let shared := n != member && layout.boundaries.contains n
-  if shared && !copies.contains n then
+  let external := options.external layout.workers.byName[member]!.decl.origin
+  if shared && (!copies.contains n || external q) then
     let fact := layout.facts.read n
     -- A byte-view leaf can become profitable to inline without changing its ABI.
     let watch := (options.inlineCalls && q.decl.args.any (·.ty.isByteView)) ||
@@ -84,7 +90,7 @@ def Placement.part (layout : Placement) (options : RecipeOptions) (copies : Std.
     ⟨n,fact.body,[],some fact.effects,.signature watch⟩
   else
     -- Keep a distinct definition for Clang to record the inline call chain.
-    let (body,imports) := if options.inlineCalls then Optimizer.ImportBody.atCalls layout.workers.graph q else (q,[])
+    let (body,imports) := if options.inlineCalls then Optimizer.ImportBody.atCalls layout.workers.graph q external else (q,[])
     let effects := match body.decl.nativeLeaf with
       | some (.linked w) => some ((options.summaries[w.symbol]?).getD (CallSummary.unknown q.decl.args.length))
       | _ => none
@@ -249,9 +255,9 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
     (summaries : Std.HashMap String CallSummary := {}) (optimize := true)
     (objects : Std.HashMap String (List String) := {}) (archiveWorkers : Std.HashSet String := {})
     (debugDirs? : Option (List (String × String)) := none) (closed := false)
-    (selection : Option Selection := none) : Result LinkPlan := do
+    (selection : Option Selection := none) (separate : Std.HashSet String := {}) : Result LinkPlan := do
   let layout ← Placement.prepare program exports trusted summaries objects archiveWorkers closed selection
-  layout.link exports ⟨summaries,optimize,debugDirs?⟩
+  layout.link exports ⟨summaries,optimize,debugDirs?,separate⟩
 
 structure LinkRequest where
   packages : List String
@@ -263,13 +269,14 @@ structure LinkRequest where
   objectCalls : List (String × List String) := []
   executable : Option Bool := none
   archiveWorkers : List String := []
+  separate : Option (List String) := none
   selection : Option Selection := none
   deriving FromJson
 
 def LinkRequest.options (r : LinkRequest) (units : List Unit) : RecipeOptions :=
   let effects := (units.flatMap (·.members)).filterMap fun m => m.effects.map (m.abi.symbol,·)
   let directories := if r.debugInfo == some true then some (r.sourceDirs.getD []) else none
-  ⟨.ofList effects,r.optimize,directories⟩
+  ⟨.ofList effects,r.optimize,directories,.ofList (r.separate.getD [])⟩
 
 def LinkRequest.closed (r : LinkRequest) := r.executable == some true && r.optimize
 
@@ -278,6 +285,6 @@ def LinkRequest.compile (r : LinkRequest) (units : List Unit) : Result LinkPlan 
   let program ← link units
   let options := r.options units
   plan program r.exports r.trusted options.summaries options.optimize (.ofList r.objectCalls)
-    (.ofList r.archiveWorkers) options.debugDirs? r.closed r.selection
+    (.ofList r.archiveWorkers) options.debugDirs? r.closed r.selection options.separate
 
 end Vive.Compiler.Package

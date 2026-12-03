@@ -825,6 +825,20 @@ def helper_objects(work):
     source.write_text(source.read_text().replace("add out n 3", "add out n 4"))
     assert observe(src, "local-rebuild", (15, 11)) == {"vive_compute", symbol["bump"]}
 
+    # Keep one source's workers under their own C compilation flags.
+    arithmetic = src/"arithmetic.vive"
+    bump, others = source.read_text().split("private proc twice", 1)
+    arithmetic.write_text(bump.replace("private proc bump", "proc bump"))
+    source.write_text("import arithmetic.vive\nprivate proc twice" + others)
+    base = manifest.read_text().replace("[package]", '[package]\nsources=["lib.vive","arithmetic.vive"]')
+    manifest.write_text(base + 'separate=["arithmetic.vive"]\n')
+    observe(src, "separate", (15, 11))
+    arithmetic.write_text(arithmetic.read_text().replace("add out n 4", "add out n 5"))
+    changed = observe(src, "separate-edit", (17, 12))
+    assert len(changed) == 1 and "vive_compute" not in changed
+    manifest.write_text(base)
+    assert "vive_compute" in observe(src, "import-again", (17, 12))
+
 
 def held_callback(work):
     provider, client = work/"callbacks", work/"receipt-client"
