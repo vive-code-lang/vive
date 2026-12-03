@@ -723,6 +723,15 @@ declaration reader supplies the Core headers.
 [Manifest receipt](../../proofs/lean/ViveProofs/Effects/Package/Manifest/Capture.lean) ·
 [Loader to query](../../proofs/lean/ViveProofs/Effects/Package/Manifest.lean)
 
+An explicit import alias takes precedence over the enclosing module’s
+name at a qualified call. With `module relay; import lib as relay;`,
+`relay.id()` selects `lib.id` and an unqualified `id()` selects the
+local declaration. `Qualifiers.resolves_iff` proves the module choice.
+For a qualified public value with its name free in the file-private
+table, `Qualifiers.target` proves that physical rewriting uses the
+canonical member key of the logical forwarding destination.
+[Qualified calls](../../proofs/lean/ViveProofs/Effects/Package/Qualifiers.lean)
+
 An exact local module name has priority over a generated package
 qualifier. In a package named `owner`, the declared modules `owner.a`
 and `a` keep their own names in either manifest order.
@@ -763,6 +772,17 @@ syntax. `Physical.unit_at` retains the exact input file and array
 position when every name in the unit is outside the request set.
 [Authority through forwarding](../../proofs/lean/ViveProofs/Effects/Forward/Authority.lean) ·
 [Physical linker](../../proofs/lean/ViveProofs/Effects/Package/Physical.lean)
+
+The type checker starts with a signature for each registered callable,
+including private members and decoded dependencies. `Headers.acquired`
+proves that the ordered names of each acquired module are exactly its
+member keys after logical closure. `Headers.captured_iff` characterizes
+the lookup at its physical symbol by the original parameter labels,
+resolved nominal types, modes, result and ordered effect names.
+`Headers.input_headers` derives this table from successful manifest
+loading and package preparation. `Header.parameter` identifies the
+label, type and mode at each source position.
+[Initial type environment](../../proofs/lean/ViveProofs/Effects/Package/Headers.lean)
 
 A successful `Package.prepare` has the intermediate witnesses in
 `Preparation.stages`. Its source array starts with the loaded numeric
