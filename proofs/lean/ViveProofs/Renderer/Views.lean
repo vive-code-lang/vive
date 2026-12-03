@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Ordered.Span
 import ViveProofs.Renderer.Views.Access
 import ViveProofs.Renderer.Views.ABI.Linked
 import ViveProofs.Renderer.Views.Tiling.Visits
@@ -37,6 +38,12 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     [ordered copy](Views/Group/Capacity.lean) can also check the
     space available after an offset for a positive byte stride.
     A later domain refusal retains the bytes already written.
+    The [runtime span theorem](Ordered/Span.lean) reads the actual
+    signed-offset and strided-span helpers from the supplied header.
+    Acceptance establishes an in-bounds window at every lap of
+    the optimizer's span, including descending and stationary
+    accesses. The exact criterion accounts for the multiplication
+    checked before an offset is applied.
     [Fused multiplication](Views/Group/Products.lean) retains the
     full product between its two assignment steps. The two fields
     agree with both implementations in the supplied runtime header.

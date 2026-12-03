@@ -15,7 +15,7 @@ private def expand : Token → Token
 
 open Header (consume)
 
-private def function_ (header name params : String) : Option Tokens := do
+def function_ (header name params : String) : Option Tokens := do
   return (← Header.functionTokens header name params).map expand
 
 private def expr := Scalar.Parser.expression {}
@@ -68,7 +68,7 @@ private def chain : Nat → Tokens → Option (Chain × Tokens)
     return (.bind p v next,ts)
   | 0,_ => none
 
-private def finish (ts : Tokens) : Option Body := do
+def finish (ts : Tokens) : Option Body := do
   let (body,[.symbol "}"]) ← chain ts.length ts | none
   follow none body
 
