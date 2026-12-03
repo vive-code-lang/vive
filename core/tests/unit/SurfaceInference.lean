@@ -145,3 +145,11 @@ private def subscriptions : Bool := Id.run do
     m.functions.all (fun f => (Annotation.certify m.types m.instances f).isOk)
 
 #guard subscriptions
+
+-- Only an untyped binding can introduce an outcome's failure block.
+private def bindingSyntax (stmt : String) :=
+  parseModule "binding.vive" ("module binding; pub f(x:D)->D { " ++ stmt ++ " return x; }")
+
+#guard !(bindingSyntax "y:D := x else;").isOk
+#guard !(bindingSyntax "y := x; y = x else;").isOk
+#guard (bindingSyntax "Done := probe(x) else { return x; }").isOk
