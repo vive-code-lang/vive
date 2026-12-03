@@ -18,6 +18,10 @@ theorem Arguments.atOperand {i : Nat} (xs : Arguments) (source : xs.expanded[i]?
 
 namespace InvocationPlan
 
+def SampleAt (plan : InvocationPlan) (script : Frame.Script) (i : Nat) (place : String) (fields : InputAccess) (pc : Nat) :=
+  ∃ arg read_, plan.arguments.inputs[i]? = some arg ∧ arg.read? = some read_ ∧ read_.origin = (place,fields) ∧
+    Capture.lookup script read_.first = .ok pc
+
 def reads (plan : InvocationPlan) :=
   plan.arguments.inputs.filterMap (fun x => x.read?.map (x,·))
 

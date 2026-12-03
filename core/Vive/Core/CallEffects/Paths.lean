@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.CallEffects
+import Vive.Core.CallEffects.Policy
 
 /-! In a graph with resolved method dispatch, each denied name has a
     finite call chain ending at a local violation of the policy. -/
@@ -10,10 +10,10 @@ namespace Vive.Core
     before it can exclude any procedure. -/
 inductive CallPolicy.Excludes (policy : CallPolicy) (procs : List CheckedProc)
     (native : Std.HashSet String) : String → Prop where
-  | violation (member : q ∈ procs) (reason : q.violation? policy native = .ok (some why)) :
+  | violation (member : q ∈ procs) (reason : ¬ CallPolicy.Satisfies q policy native) :
       Excludes policy procs native q.decl.name
-  | caller (member : q ∈ procs) (sites : q.callSites = .ok calls) (site : c ∈ calls)
-      (callee : Excludes policy procs native c.1) : Excludes policy procs native q.decl.name
+  | caller (member : q ∈ procs) (site : q.Invokes callee types)
+      (excluded : Excludes policy procs native callee) : Excludes policy procs native q.decl.name
 
 private theorem collected {policy : CallPolicy} {procs : List CheckedProc}
     (run : policy.collectBodies native qs direct edges = .ok (seeds,graph)) (members : qs ⊆ procs)
@@ -36,13 +36,13 @@ private theorem collected {policy : CallPolicy} {procs : List CheckedProc}
       | some why =>
         intro n m
         rcases List.mem_cons.mp m with rfl | previous
-        · exact .violation member violation
+        · exact .violation member (by simp [CallPolicy.satisfies_iff violation])
         · exact seeding n previous
     · intro a b m excluded
       rcases List.mem_append.mp m with added | previous
       · obtain ⟨site,atSite,e⟩ := List.mem_map.mp added
         cases e
-        exact .caller member sites atSite excluded
+        exact .caller member ((CheckedProc.callSites_iff sites).mp atSite) excluded
       · exact calling a b previous excluded
 
 theorem CallRestrictions.Closed.blocked {r : CallRestrictions} (h : r.Closed policy procs)
@@ -51,15 +51,12 @@ theorem CallRestrictions.Closed.blocked {r : CallRestrictions} (h : r.Closed pol
   | violation member reason =>
     apply Classical.byContradiction
     intro allowed
-    have clear := (h _ member allowed).1
-    rw [reason] at clear
-    cases clear
-  | caller member sites site _ ih =>
+    exact reason ((CallPolicy.satisfies_iff (h _ member allowed).1).mpr rfl)
+  | caller member site _ ih =>
     apply Classical.byContradiction
     intro allowed
     obtain ⟨_,read,all⟩ := (h _ member allowed).2
-    cases Except.ok.inj (sites.symm.trans read)
-    exact all _ site ih
+    exact all _ ((CheckedProc.callSites_iff read).mpr site) ih
 
 /-- Exact reachability of a violating declaration by its call sites.
     This includes the root itself. -/

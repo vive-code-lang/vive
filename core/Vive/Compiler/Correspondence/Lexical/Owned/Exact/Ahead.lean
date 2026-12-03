@@ -61,7 +61,7 @@ private theorem Member.reachBy (member : Member prog g name q) (past : Running c
       exact ⟨j,t,point,at_,where_,fun next => .jump fetch (more next)⟩
     | primitive plain =>
       obtain ⟨out,ran⟩ := past.reached.runs fetch (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp plain).1).2 (regions plain)
-      cases changed (primitive plain) past.reached.words ran with
+      cases changed (primitive plain) past.reached.inert ran with
       | release mark live events effect => exact ⟨_,_,_,past,.release fetch ran mark live events effect,fun next => next⟩
       | text => simp [ordinary,isText] at plain
       | silent abs no effect =>

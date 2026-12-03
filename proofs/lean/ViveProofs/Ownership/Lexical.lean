@@ -26,8 +26,11 @@ entry occupancy. A native leaf meets `Typed.Reply`, its declared
 completion and resulting role shapes. For the closed oracle this
 premise follows from `Provider.closed_supplies`. The reader checks
 the selected graph's typing and all implementation conditions of
-`Typed.prefix_typed`. In particular a temporary word removed by
-the compiler has its declared physical representation.
+`Typed.prefix_typed`. In particular a discarded word or borrowed
+byte-window descriptor has its declared physical representation.
+Its disposal leaves the memory intact. `Available.inert` gives this
+property at every reached caller frame. Opening a stored variant
+inside a loop uses the vacant field slots certified on every backedge.
 
 A captured host record supplies its fields by declared position.
 A checked index into a captured host slice uses its original bounds.

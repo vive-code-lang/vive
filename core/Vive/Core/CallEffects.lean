@@ -174,9 +174,10 @@ def Instr.nonblockingEffect? : Instr → Option (String × Nat)
   | .step (.destination (.cancel view _)) .. => some ("slots.cancel", view)
   | _ => none
 
-def CheckedProc.violation? (q : CheckedProc) (policy : CallPolicy)
-    (native : Std.HashSet String) : Result (Option PolicyViolation) := do
-  let d := q.decl
+abbrev CallPolicy.nativeInput (native : Std.HashSet String) (t : Ty) := nativeType native.contains t
+
+def CallPolicy.declarationIssue? (policy : CallPolicy) (native : Std.HashSet String)
+    (d : Proc) : Option PolicyViolation := Id.run do
   if let some (.linked w) := d.nativeLeaf then
     if w.mayFault then return some {reason := "imported worker can fault"}
     if policy != .noFault && !w.workerSafe then return some {reason := "imported worker lacks concurrent-call permission"}
@@ -185,20 +186,28 @@ def CheckedProc.violation? (q : CheckedProc) (policy : CallPolicy)
     if policy == .isolated then return some {reason := "native provider"}
     if policy == .concurrent && !d.threadSafeForeign then return some {reason := "provider lacks threadsafe permission"}
   if policy == .isolated && d.capabilities.used then return some {reason := "protocol authority"}
-  if policy != .noFault && d.slots.any (fun s => nativeType native.contains s.ty) then
+  if policy != .noFault && d.slots.any (fun s => CallPolicy.nativeInput native s.ty) then
     return some {reason := "storage with an implicit native provider"}
-  let sites ← q.filterMapReachable fun ins pc => match ins with
-    | .step (.call _ ts ..) .. =>
-      if policy != .noFault && ts.any (nativeType native.contains) then some (PolicyViolation.mk "native type argument" (some pc)) else none
-    | .step (.destination _) .. =>
-      if policy == .isolated && ins.nonblockingEffect?.isSome then
-        some (PolicyViolation.mk "shared destination" (some pc))
-      else none
-    | .step (.protocol _) .. | .step .choice .. =>
-      if policy == .isolated then some (PolicyViolation.mk "protocol or external choice" (some pc)) else none
-    | .fault => if q.excludesExplicitFault then none else some (PolicyViolation.mk "reachable fault" (some pc))
-    | _ => if (ins.faultArgs []).isSome then some (PolicyViolation.mk "faulting operation" (some pc)) else none
-  return sites.head?
+  return none
+
+def CallPolicy.instructionIssue? (policy : CallPolicy) (native : Std.HashSet String)
+    (q : CheckedProc) (ins : Instr) (pc : Nat) : Option PolicyViolation :=
+  match ins with
+  | .step (.call _ ts ..) .. =>
+    if policy != .noFault && ts.any (CallPolicy.nativeInput native) then some (PolicyViolation.mk "native type argument" (some pc)) else none
+  | .step (.destination _) .. =>
+    if policy == .isolated && ins.nonblockingEffect?.isSome then
+      some (PolicyViolation.mk "shared destination" (some pc))
+    else none
+  | .step (.protocol _) .. | .step .choice .. =>
+    if policy == .isolated then some (PolicyViolation.mk "protocol or external choice" (some pc)) else none
+  | .fault => if q.excludesExplicitFault then none else some (PolicyViolation.mk "reachable fault" (some pc))
+  | _ => if (ins.faultArgs []).isSome then some (PolicyViolation.mk "faulting operation" (some pc)) else none
+
+def CheckedProc.violation? (q : CheckedProc) (policy : CallPolicy)
+    (native : Std.HashSet String) : Result (Option PolicyViolation) := do
+  if let some issue := policy.declarationIssue? native q.decl then return some issue
+  return (← q.filterMapReachable (policy.instructionIssue? native q)).head?
 
 private structure RestrictionGraph where
   nativeTypes : Std.HashSet String
@@ -450,7 +459,6 @@ private theorem violation_ok (q : CheckedProc) (sites : q.callSites.isOk) :
   · rw [flow] at sites; cases sites
   · unfold CheckedProc.violation?
     simp only [CheckedProc.filterMapReachable,flow,bind,Except.bind,pure,Except.pure]
-    simp only [←apply_ite (Except.ok (ε := String))]
     repeat' first | exact ⟨_,rfl⟩ | split
 
 private theorem bodies_ok (qs : List CheckedProc) :
