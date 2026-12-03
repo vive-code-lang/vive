@@ -11,11 +11,12 @@ local infixr:60 " ⋅ " => Rule.seq
 namespace Form
 
 abbrev item := ref "family-row"
-def bracket := literal "[" ⋅ optional (sequence item) ⋅ literal "]"
+def bracket := literal "[" ⋅ optional (ref "family-lines") ⋅ literal "]"
 def staticHead := literal "static" ⋅ literal "for" ⋅ ref "family-parameters" ⋅ literal "in" ⋅ ref "family-rows"
 
 def staticShapes : Rules := [
-  ("family-row",cell), ("family-row",paren (sequence cell)), ("family-rows",bracket), ("static-header",staticHead)]
+  ("family-row",cell), ("family-row",paren (sequence cell)), ("family-lines",sequence item),
+  ("family-rows",bracket), ("static-header",staticHead)]
 
 structure StaticSchema (g : Rules) : Prop extends Schema g where
   rules : Supplies g staticShapes
