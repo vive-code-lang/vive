@@ -150,7 +150,7 @@ def waits (p : Checked) (name : String) : Result Value := do
   return interaction graph name
 
 private def compact : Value → Value
-  | .object fields => object (fields.filter fun (k,_) => k == "status" || k == "firstUnsupported" || k == "counts" || k == "workers" || k == "requiresTicketEvidence")
+  | .object fields => object (fields.filter fun (k,_) => k == "status" || k == "comparison" || k == "firstUnsupported" || k == "counts" || k == "workers" || k == "requiresTicketEvidence")
   | v => v
 
 /-- Count source instances and the bodies retained after specialization. -/
@@ -173,11 +173,11 @@ def entries (p : Checked) (roots : List CheckedProc) (evidence : Evidence) (brie
     | .standalone files => Correspondence.report files p
     | .client catalog => ⟨false,catalog,Correspondence.Selection.standalone p,p⟩
     | .package units sources => Correspondence.reportPackage units sources p
-  let prepare := p.prepareRoots
+  let reader := p.rootReader
   let exports ← roots.mapM fun q => do
     let d := q.decl
     let concrete := d.params.isEmpty && !d.isMethod
-    let (graph,named) ← if concrete then prepare d.name else do pure (← direct p d.name, [])
+    let (graph,named) ← if concrete then reader.select d.name else do pure (← direct p d.name, [])
     let names := Std.HashMap.ofList (named.map fun (i,n) => (n,i.spelling))
     let methods := graph.procs.find? fun r => (graph.methods.lookup r.decl.name).isSome
     let schedule := match methods with
@@ -196,11 +196,12 @@ def entries (p : Checked) (roots : List CheckedProc) (evidence : Evidence) (brie
       else if concrete then do
         pure [("progress",interaction graph name),("projectedProgress",← projectedProgress graph name)]
       else pure [("progress",unsupported graph name none "select a concrete worker to check its waits")]
+    let units := products p graph name
     let proofs := [("typing",typing graph name checks.types),("scheduler",schedule),
       ("workerSafety",← callPolicy graph d.name .concurrent), ("isolation",← callPolicy graph d.name .isolated)] ++
       (if concrete then [("instanceClosure",instanceClosure graph named)] else []) ++
-      executionReports graph name checks ++ nativeReports graph name concrete checks correspondence.catalog ++
-      (renderedExport p graph target checks.types).toList.map ("renderedExport", ·) ++
+      executionReports graph name checks ++ nativeReports graph name concrete checks correspondence.catalog units ++
+      (renderedExport p graph target checks.types units).toList.map ("renderedExport", ·) ++
       (librarySemantics graph target).toList.map ("librarySemantics", ·) ++
       correspondence.claims graph named target checks ++ protocolReports graph name ++
       waits ++ (destinationWorker graph target).toList.map ("destinationWorker", ·)

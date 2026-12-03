@@ -46,7 +46,7 @@ private theorem write (place : Place) (current : store (addr place) = some cell)
   have fits : t.Fits n := representation_fits repr
   simp [State.write, State.enter, State.lookup, current, type_, writable, guard, convert_id fits, install, repr]
 
-private theorem Performs.exec (performed : Performs host (lookup addr store) block.rhs block.branch no t v)
+theorem Performs.exec (performed : Performs host (lookup addr store) block.rhs block.branch no t v)
     (target : store (addr block.dst) = some cell) (type_ : cell.ty = t) (writable : cell.writable) :
     block.exec host addr store = some (exit addr store block.dst block.next no v) := by
   cases performed with

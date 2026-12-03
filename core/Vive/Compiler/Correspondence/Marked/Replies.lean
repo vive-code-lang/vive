@@ -14,6 +14,8 @@ open Core Reference
 
 abbrev Scope := Option Checked
 
+def Scope.records (scope : Scope) := (scope.map (·.records)).getD []
+
 def Scope.Includes (scope : Scope) (p : Checked) := scope = none ∨ scope = some p
 
 private def present (q : CheckedProc) (bit : Bool) := q.code.any fun
@@ -35,7 +37,7 @@ private theorem Observes.reached (body : Observes p policy oracle q pc slots m h
   | ret site =>
     obtain ⟨bound,eq⟩ := Array.getElem?_eq_some_iff.mp site
     exact Array.any_eq_true.mpr ⟨_,bound,by rw [eq]; simp⟩
-  | request => trivial
+  | request | release => trivial
   | jump _ _ ih | op _ _ _ ih | denied _ _ _ ih => exact ih
   | call _ _ _ _ _ _ _ ih | native _ _ _ _ _ _ ih => exact ih
 

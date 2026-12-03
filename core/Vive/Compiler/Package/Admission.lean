@@ -21,6 +21,10 @@ structure Member where
   workerSafe : Bool
   deriving ToJson, FromJson, Inhabited
 
+/-- The identifier installed by `imported`, using the retained body when present. -/
+def Member.workerName (m : Member) : String :=
+  m.body.elim m.signature.name (·.decl.name)
+
 structure Unit where
   headers : List Source.Module
   slices : List SliceInterface
@@ -52,6 +56,19 @@ def mergeMethods (units : List Unit) : Result MethodTable := do
       result := (n,{old with targets, receivers, families}) :: result.filter (·.1 != n)
   return result
 
+/-- Combine two copies of one member from separate dependency paths. -/
+def Member.merge (old m : Member) : Result Member := do
+  let n := m.signature.name
+  unless toJson old.signature == toJson m.signature && toJson old.abi == toJson m.abi &&
+      old.withoutRefusal == m.withoutRefusal && old.requirements == m.requirements do
+    throw s!"conflicting package procedure '{n}'"
+  if let some a := old.body then
+    if let some b := m.body then
+      unless toJson a == toJson b do throw s!"conflicting checked definitions of '{n}'"
+  if let some a := old.effects then
+    if let some b := m.effects then unless a == b do throw s!"conflicting effects for '{n}'"
+  return {old with body := old.body.orElse (fun _ => m.body), effects := old.effects.orElse (fun _ => m.effects)}
+
 /-- Prebuilt libraries may carry the same dependency. Merge equal declarations
     once and keep an available body. Distinct definitions never share a name. -/
 private def unionBy [ToJson α] (items : List α) (name : α → String) : Result (List α) := do
@@ -71,16 +88,10 @@ def coalesce (units : List Unit) : Result Unit := do
   let mut order := #[]
   for m in units.flatMap (·.members) do
     let n := m.signature.name
+    unless m.workerName == n do
+      throw s!"package member '{n}' contains a checked body named '{m.workerName}'"
     if let some old := members[n]? then
-      unless toJson old.signature == toJson m.signature && toJson old.abi == toJson m.abi &&
-          old.withoutRefusal == m.withoutRefusal && old.requirements == m.requirements do
-        throw s!"conflicting package procedure '{n}'"
-      if let some a := old.body then
-        if let some b := m.body then
-          unless toJson a == toJson b do throw s!"conflicting checked definitions of '{n}'"
-      if let some a := old.effects then
-        if let some b := m.effects then unless a == b do throw s!"conflicting effects for '{n}'"
-      members := members.insert n {old with body := old.body.orElse (fun _ => m.body), effects := old.effects.orElse (fun _ => m.effects)}
+      members := members.insert n (← old.merge m)
     else
       order := order.push n
       members := members.insert n m

@@ -23,6 +23,9 @@ theorem mem_entries : q ∈ Coverage.inventoryEntries p owned ↔ Eligible p own
 theorem mem_names : root ∈ names p owned ↔ ∃ q, Eligible p owned q ∧ q.decl.name = root := by
   simp [names, mem_entries]
 
+theorem names_unique (h : (p.procs.map (·.decl.name)).Nodup) : (names p owned).Nodup :=
+  List.Nodup.sublist (List.Sublist.map _ List.filter_sublist) h
+
 abbrev Query (W : String → Type) := (root : String) → Result (W root)
 
 /-- An individual witness includes the equation identifying its reader. -/

@@ -105,15 +105,18 @@ def Checked.reachableNamed (p : Checked) (entry : String) : Result (Checked × L
   if let some graph ← sourceGraph? p all then return (graph, [])
   KeyLower.lowerInstances p entry all false
 
+structure RootReader where
+  select : String → Result (Checked × List (ProcInstance × String))
+
 /-- All roots of a batch share source-body decisions and the lexical index.
     A parameterized callee still resolves its own substitution and dispatch. -/
-def Checked.prepareRoots (p : Checked) : String → Result (Checked × List (ProcInstance × String)) :=
+def Checked.rootReader (p : Checked) : RootReader :=
   let bodies := p.procs.foldr (fun q m => m.insert q.decl.name
       (q, Thunk.mk fun _ => KeyLower.reusableBody p q,
        Thunk.mk fun _ => do p.selectCallees (← q.calleesAt [])))
     ({} : Std.HashMap String (CheckedProc × Thunk Bool × Thunk (Result (List ProcInstance))))
   let find := fun (n : String) => bodies[n]?.elim (.error s!"unknown procedure '{n}'") .ok
-  fun entry => do
+  ⟨fun entry => do
     let root ← find entry
     unless root.1.decl.params.isEmpty do throw "execution requires a concrete entry procedure"
     let all ← ProcInstance.reachableFromRoots [⟨entry,[]⟩] fun inst => do
@@ -121,7 +124,9 @@ def Checked.prepareRoots (p : Checked) : String → Result (Checked × List (Pro
       if inst.types.isEmpty then callee.get else p.selectCallees (← q.calleesAt inst.types)
     if let some graph ← KeyLower.sourceGraphWith p (fun n => (find n).map Prod.fst)
         (fun q => bodies[q.decl.name]?.any (·.2.1.get)) all then return (graph,[])
-    KeyLower.lowerInstances p entry all false
+    KeyLower.lowerInstances p entry all false⟩
+
+def Checked.prepareRoots (p : Checked) : String → Result (Checked × List (ProcInstance × String)) := p.rootReader.select
 
 /-- All native roots in a link share one concrete instantiation and method resolution. -/
 def Checked.specializeRoots (p : Checked) (roots : List String) : Result (Checked × List (ProcInstance × String)) := do

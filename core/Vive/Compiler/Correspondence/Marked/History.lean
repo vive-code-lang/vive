@@ -2,12 +2,13 @@
 import Vive.Core.Reference.Provider.Execution
 
 /-!
-# Calls observed by one invocation
+# Calls and nominal releases observed by one invocation
 
 For a marked owner the relevant identity is the value returned by its
 acquisition, and the consuming operation receives it as a call argument.
 `History` records the direct calls of an invocation, whether answered by
-a Core procedure or a native leaf. The prepared arguments include any
+a Core procedure or a native leaf, and the releases of nominal
+values and their temporary references. The prepared arguments include any
 child windows. The history threads the actual memory and provider states
 through each child. A failed window preflight never calls the worker.
 -/
@@ -15,22 +16,72 @@ through each child. A failed window preflight never calls the worker.
 namespace Vive.Compiler.Correspondence.Marked
 open Core Reference Reference.Machine
 
+inductive Target where
+  | procedure (name : String)
+  | release
+  deriving DecidableEq, Repr
+
+instance : Coe String Target := ⟨Target.procedure⟩
+instance : ToString Target := ⟨fun t => match t with
+  | .procedure n => n
+  | .release => "release of a nominal place"⟩
+
 structure Exchange where
-  name : String
+  name : Target
   args : Slots
   ok : Bool
   returned : Slots
 
+/-- Observe each drop of a named carrier or a borrowed reference.
+This includes resident iterators, direct element references and the
+parent adapter retained for the duration of such a loan. -/
+def releaseAt (q : CheckedProc) : Op → Option Nat
+  | .drop i => match (q.decl.slots[i]?).map (fun (s : Slot) => s.ty) with
+    | some (.named ..) | some (.ref _) => some i
+    | _ => none
+  | _ => none
+
+theorem releaseAt_drop (found : releaseAt q op = some i) : op = .drop i := by
+  cases op <;> try contradiction
+  simp only [releaseAt] at found
+  split at found <;> cases found <;> rfl
+
+def Exchange.release (v : Option Value) : Exchange := ⟨.release, #[v], true, #[]⟩
+
+def releases (q : CheckedProc) (op : Op) (s : Slots) :=
+  ((releaseAt q op).map fun i => Exchange.release s[i]!).toList
+
+/-- A recorded release is the machine's actual release of the live value. -/
+theorem release_effect (mark : releaseAt q op = some slot) (ran : runOp policy s m op = .ok out) :
+    ∃ v, releases q op s = [Exchange.release (some v)] ∧ liveAt s slot = .ok v ∧
+      out.slots = s.set! slot none ∧ out.mem = Reference.release v m := by
+  have eq := releaseAt_drop mark
+  subst op
+  obtain ⟨v,live,done⟩ := Result.bind_ok ran
+  cases done
+  refine ⟨v,?_,live,rfl,rfl⟩
+  have actual : s[slot]! = some v := by
+    unfold liveAt at live
+    split at live <;> cases live
+    rename_i hit
+    simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?]
+    cases get : s[slot]? <;> simp [get] at hit ⊢
+    exact hit
+  simp [releases,mark,actual]
+
 /-- Observe either a return or a prepared call before its reply. -/
 inductive Observation where
   | returned (ok : Bool) (slots : Slots)
-  | request (name : String) (args : Slots)
+  | request (name : Target) (args : Slots)
 
 inductive Observes (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ) :
     CheckedProc → Nat → Slots → Memory → σ → List Exchange → Observation → Memory → σ → Prop where
   | request (fetch : q.code[pc]? = some (.step (.call name types args ws) yes no))
       (pre : prepareCall s args ws = .ok (some (actual, parents))) :
-      Observes p policy oracle q pc s m h [] (.request name actual) m h
+      Observes p policy oracle q pc s m h [] (.request (.procedure name) actual) m h
+  | release (fetch : q.code[pc]? = some (.step op y n)) (mark : releaseAt q op = some i)
+      (live : liveAt s i = .ok v) :
+      Observes p policy oracle q pc s m h [] (.request .release #[s[i]!]) m h
   | ret (fetch : q.code[pc]? = some (.ret ok)) :
       Observes p policy oracle q pc s m h [] (.returned ok s) m h
   | jump (fetch : q.code[pc]? = some (.jump dst))
@@ -39,7 +90,7 @@ inductive Observes (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle 
   | op (fetch : q.code[pc]? = some (.step op yes no))
       (ran : runOp policy s m op = .ok out)
       (tail : Observes p policy oracle q (if out.ok then yes else no) out.slots out.mem h trace point n k) :
-      Observes p policy oracle q pc s m h trace point n k
+      Observes p policy oracle q pc s m h (releases q op s ++ trace) point n k
   | denied (fetch : q.code[pc]? = some (.step (.call name types args ws) yes no))
       (pre : prepareCall s args ws = .ok none)
       (tail : Observes p policy oracle q no s m h trace point n k) :
@@ -50,14 +101,14 @@ inductive Observes (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle 
       (body : Observes p policy oracle child 0 (entrySlots child actual) m h nested (.returned answer returned) after mid)
       (tail : Observes p policy oracle q (if answer then yes else no)
         (restoreArgs (moveArgs s args) args (restoreParents parents returned)) after mid trace point n k) :
-      Observes p policy oracle q pc s m h (⟨name, actual, answer, returned⟩ :: trace) point n k
+      Observes p policy oracle q pc s m h (⟨.procedure name, actual, answer, returned⟩ :: trace) point n k
   | native (fetch : q.code[pc]? = some (.step (.call name types args ws) yes no))
       (pre : prepareCall s args ws = .ok (some (actual, parents)))
       (target : findProc p name = .ok child) (leaf : child.decl.nativeLeaf = some provider)
       (reply : oracle provider actual m h out mid)
       (tail : Observes p policy oracle q (if out.ok then yes else no)
         (restoreArgs (moveArgs s args) args (restoreParents parents out.slots)) out.mem mid trace point n k) :
-      Observes p policy oracle q pc s m h (⟨name, actual, out.ok, out.slots⟩ :: trace) point n k
+      Observes p policy oracle q pc s m h (⟨.procedure name, actual, out.ok, out.slots⟩ :: trace) point n k
 
 /-- A complete invocation, observed at its ordinary return. -/
 abbrev History (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ)
@@ -165,7 +216,7 @@ private theorem joinHistory (body : Observes p policy oracle q pc s m h trace po
     (complete : point = .returned ok r) (after : Follows p policy oracle stack ok r n k stop final state) :
     Provider.Execution p policy oracle ⟨q, pc, s⟩ stack m h stop final state := by
   induction body generalizing stack ok r with
-  | request => contradiction
+  | request | release => contradiction
   | ret fetch =>
     cases complete
     cases stack with

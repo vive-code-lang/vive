@@ -92,6 +92,7 @@ private def write (site : Site) (target e : Expr) : Read Unit := do
     packed site t.text endian.saved fun base fmt =>
       effect site "bytes.write" [base, i, fmt, v] .propagate
   | .index base _ offset =>
+    if ← replaceCell? site base (term offset).toInput (term e).toInput then return
     let (root, fields) ← address base
     let (i, v) ← pair offset e
     match fields with
@@ -136,12 +137,16 @@ def Statement.act (stmt : Statement) (site : Site) : Read Unit := do
   | .assign token fresh e =>
     if (← read).source.body.logical.isSome then
       if ← applyCall? e (some [.binding token.text fresh]) then return
-    let ty ← typeFor e
+    let declared ← if fresh then pure none else typeOf token.text
+    let ty ← match declared with | some t => pure t | none => typeFor e
     let dst ← if fresh then introduce token.text ty else ensure token.text ty
     discard <| value e (some dst)
   | .exit ok xs => physical site ok xs
   | .returnValues ok es => logicalExit site ok es
   | .fields base start items => Framed.fields base start items
+  | .join left right outcomes => joined site left right outcomes
+  | .invoke e =>
+    unless ← applyCall? e none do throw "expected a logical invocation"
   | .operation op suffix => routed site suffix (perform site op)
   | .guard conditions suffix => guardList conditions suffix
   | .goto dest => Framed.goto site dest
@@ -158,7 +163,7 @@ private def marked : Expr → Bool
 private def valueCall? (ctx : SyntaxContext) (words : Phrase) (op : Operation) (suffix : Suffix) :
     Read (Option Expr) := do
   let c ← read
-  if !ctx.logical || !(op.policy matches .infer) then return none
+  if !ctx.logical || !(op.policy matches .infer) || op.windows?.isSome then return none
   unless suffix matches .edge .next | .edge .propagate do return none
   let target := resolveTarget c op.target
   let some sig := c.calls.find? (Source.Targets.name target) | return none

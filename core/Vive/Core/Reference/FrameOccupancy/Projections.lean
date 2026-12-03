@@ -5,6 +5,8 @@ import Vive.Core.Reference.FrameOccupancy.Layout
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Check
 
+variable {resources : Resources}
+
 /-- One resident in a directly held or borrowed collection. -/
 def resident (storage : Value) (i : Nat) : Option Value :=
   match storage with

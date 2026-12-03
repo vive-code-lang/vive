@@ -5,6 +5,9 @@ import Vive.Core.Typing.Objects
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Ownership
 
+section
+variable {resources : Resources}
+
 /-- Match the concrete decoder layout to the complete nested value type.
     An offset must exist for every product field. -/
 private def representation (rs : List Record) (obj : ObjectShape) (expected : Layout) : Bool :=
@@ -147,6 +150,8 @@ def objects (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Opt
   | .object (.write ..) => some ⟨a,some a⟩
   | _ => none
 
+end
+
 theorem objects_sound (seen : Matches rs args a s)
     (raw : runOp policy s m op = .ok out) (check : objects rs a typed op = some e) :
     Handled rs args s m out e := by
@@ -183,7 +188,7 @@ theorem objects_sound (seen : Matches rs args a s)
       split at done
       · split at done <;> cases done
         · exact .no seen
-        · exact ⟨seen.put dst ⟨_,rfl⟩,fun _ => preserved fun key =>
+        · exact ⟨seen.put dst ⟨_,rfl,True.intro⟩,fun _ => preserved fun key =>
             key.replace (by simp [omitted key (seen.slot dst) clean])⟩
       · cases done; exact .no seen
     case project dst src idx pr =>
@@ -196,7 +201,7 @@ theorem objects_sound (seen : Matches rs args a s)
       · cases done; exact .no seen
       split at done <;> cases done
       · exact .no seen
-      · exact ⟨seen.put dst ⟨_,rfl⟩,fun _ => preserved fun key =>
+      · exact ⟨seen.put dst ⟨_,rfl,True.intro⟩,fun _ => preserved fun key =>
           key.replace (by simp [omitted key (seen.slot dst) clean])⟩
     case read dst src idx shape =>
       split at check <;> cases check

@@ -33,6 +33,27 @@ structure Move (q : CheckedProc) (pc : Nat) (s : State) where
   children : List Node
   valid : ∀ {v slots}, s.Valid v slots q.decl.slots.length → ∃ c ∈ children, reached q pc v slots c
 
+/-- A strict comparison bounds the left word by the upper bound of
+    its right operand minus one. This applies to a captured endpoint. -/
+private def State.smaller (s : State) (t : Test) : Test :=
+  let u := (Limits.infer s.facts t.right).hi
+  ⟨.atMost,t.left,.lit (UInt64.ofNat (min (2^64-1) u - 1))⟩
+
+def State.observe (s : State) (t : Test) :=
+  if t.relation = .less then (s.assume t).assume (s.smaller t) else s.assume t
+
+theorem State.Valid.observe {s : State} {t : Test}
+    (ok : s.Valid v slots width) (hit : t.holds v) : (s.observe t).Valid v slots width := by
+  unfold State.observe; split
+  · rename_i eq
+    apply (ok.assume hit).assume
+    simp only [Test.holds,eq,WordRelation.holds] at hit
+    have bound := (Limits.infer s.facts t.right).valid ok.facts
+    have size := (t.right.eval v).toNat_lt
+    simp only [State.smaller,Test.holds,WordRelation.holds,Term.eval,UInt64.toNat_ofNat']
+    omega
+  · exact ok.assume hit
+
 namespace Move
 
 variable {q : CheckedProc} {s : State}
@@ -85,14 +106,14 @@ def compare (src : q.code[pc]? = some (.step (.cmp op a b) y n)) : Result (Move 
   let ⟨x,x'⟩ ← s.bank.operand a
   let ⟨z,z'⟩ ← s.bank.operand b
   let t := Test.ofCmp op x z
-  let left := Node.here y (s.assume t)
-  let right := Node.here n (s.assume t.other)
+  let left := Node.here y (s.observe t)
+  let right := Node.here n (s.observe t.other)
   return choose t left right
-    (fun hv h => ⟨_,hv.assume h,fun _ _ _ => by
+    (fun hv h => ⟨_,hv.observe h,fun _ _ _ => by
       have pass := (Test.holds_cmp op x z).mp h
       simp [left,Node.here,Site.target,Machine.advance,src,runOp,Bank.read hv.bank x',Bank.read hv.bank z',
         pass,bind,Except.bind,pure,Except.pure]⟩)
-    (fun hv h => ⟨_,hv.assume h,fun _ _ _ => by
+    (fun hv h => ⟨_,hv.observe h,fun _ _ _ => by
       have pass := mt (Test.holds_cmp op x z).mpr (t.holds_other.mp h)
       simp [right,Node.here,Site.target,Machine.advance,src,runOp,Bank.read hv.bank x',Bank.read hv.bank z',
         pass,bind,Except.bind,pure,Except.pure]⟩)

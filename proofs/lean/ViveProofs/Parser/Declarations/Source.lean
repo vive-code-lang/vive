@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Declarations.Module
+import ViveProofs.Parser.Declarations.Boundaries
+import ViveProofs.Parser.Operations.Shapes
 import ViveProofs.Parser.StatementSyntax
 import ViveProofs.Grammar.Lexer.ParserInput
 import ViveProofs.Grammar.Lexer.Programs
@@ -12,7 +14,7 @@ The statement rules are supplied by the same grammar edition. -/
 namespace ViveProofs.Parser.Declarations
 
 open Vive.Surface (Token parseModule lex lexMixed)
-open Grammar (Rules Profile Closed Supplies)
+open Grammar (Rules Closed Supplies)
 open Grammar.Lexer (ParserInput)
 open Grammar.Rule (ref)
 
@@ -26,13 +28,17 @@ structure ProgramRules (g : Rules) : Prop where
   closed : Closed g
   shapes : Supplies g programShapes
   statements : Supplies g statementShapes
+  operations : Supplies g Operations.operationShapes
   sentinel : excludesSentinel g
+  boundaries : BoundaryRules g
 
 def checkProgramRules (g : Rules) : Except String (PLift (ProgramRules g)) := do
   let shapes ← Grammar.supply g programShapes
   let statements ← Grammar.supply g statementShapes
+  let operations ← Grammar.supply g Operations.operationShapes
+  let bounds ← boundaryRules g
   if closed : Closed g then
-    if safe : excludesSentinel g then return ⟨closed,shapes.down,statements.down,safe⟩
+    if safe : excludesSentinel g then return ⟨closed,shapes.down,statements.down,operations.down,safe,bounds.down⟩
     throw "the grammar admits the end marker as a literal"
   throw "the module grammar is not closed"
 
@@ -46,7 +52,7 @@ theorem source_blocks (ok : ProgramRules g) (input : ParserInput path text place
   intro s stmts t span read
   exact ⟨readBlock_framed read, block_syntax read ok.statements (ctx.next span) (start_plain.span span)⟩
 
-private theorem terminated (h : ParserInput path text places ts) : Terminated ts := by
+theorem terminated (h : ParserInput path text places ts) : Terminated ts := by
   rcases h with strict | ⟨_,mixed,_⟩
   · have lexed := Grammar.Lexer.lex_ok_iff.mpr strict
     exact ⟨Grammar.Lexer.lex_back lexed,fun at_ => Grammar.Lexer.lex_eof_iff lexed at_⟩
@@ -55,7 +61,7 @@ private theorem terminated (h : ParserInput path text places ts) : Terminated ts
 
 /-- The strict value lexer is preferred. A successful lexical fallback
 has a declaration head accepted by the physical procedure reader. -/
-def readerProfile (path text : String) : Profile :=
+def readerProfile (path text : String) : Grammar.Profile :=
   if (lex path text 1).isOk then .value else .mixed
 
 theorem parseModule_derives (read : parseModule path text = .ok m)
@@ -65,10 +71,9 @@ theorem parseModule_derives (read : parseModule path text = .ok m)
   obtain ⟨ts,t,input,form⟩ := source_iff.mp read
   exact ⟨ts,t,input,form,form.derives ordinary ok.shapes ok.sentinel (source_blocks ok input) (terminated input)⟩
 
-theorem parseModule_sentence (read : parseModule path text = .ok m)
-    (ordinary : Plain m.declarations.toList) (ok : ProgramRules g) :
+theorem reader_sentence (input : ParserInput path text false ts) (closed : Closed g)
+    (derives : Grammar.Derives g Grammar.Lexical.vocabulary (ref "program") ts.toList.dropLast) :
     Grammar.Sentence g "program" path text (readerProfile path text) := by
-  obtain ⟨ts,_,input,_,_,derives⟩ := parseModule_derives read ordinary ok
   have back := (terminated input).back
   rcases input with strict | ⟨⟨err,reject⟩,mixed,_⟩
   · have lexed := Grammar.Lexer.lex_ok_iff.mpr strict
@@ -76,7 +81,13 @@ theorem parseModule_sentence (read : parseModule path text = .ok m)
     exact ⟨ts,lexed,back,derives⟩
   · have failed := Grammar.Lexer.lex_error_iff.mpr reject
     simp only [readerProfile,failed,Except.isOk,Bool.false_eq_true,↓reduceIte]
-    exact ⟨ts,Grammar.Lexer.lexMixed_ok_iff.mpr mixed,back,Grammar.Angles.Derives.original ok.closed derives⟩
+    exact ⟨ts,Grammar.Lexer.lexMixed_ok_iff.mpr mixed,back,Grammar.Angles.Derives.original closed derives⟩
+
+theorem parseModule_sentence (read : parseModule path text = .ok m)
+    (ordinary : Plain m.declarations.toList) (ok : ProgramRules g) :
+    Grammar.Sentence g "program" path text (readerProfile path text) := by
+  obtain ⟨ts,_,input,_,_,derives⟩ := parseModule_derives read ordinary ok
+  exact reader_sentence input ok.closed derives
 
 theorem parseModule_syntax (read : parseModule path text = .ok m)
     (ordinary : Plain m.declarations.toList) (ok : ProgramRules g) :

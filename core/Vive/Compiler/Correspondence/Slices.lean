@@ -35,7 +35,7 @@ def index (program : Program) (headers : List Proc := []) (slices : List SliceIn
     result := result.insert target.name ⟨none,w,authored,scope⟩
   for d in sources do
     if (ExclusiveSlices.children d).isEmpty &&
-        !d.body.any (fun l => ["split.call","ranges.call"].contains (l.words.headD "")) then continue
+        !d.body.any (fun l => ["split.call","ranges.call","edit.call"].contains (l.words.headD "")) then continue
     let raw ← authored.scope.resolve d.origin d.name
     let some (origin,spelling) := authored.targets[raw.name]? | throw s!"missing slice declaration '{raw.name}'"
     let target ← scope.resolve origin spelling

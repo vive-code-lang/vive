@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization
-import Vive.Core.Native.ScalarC
+import Vive.Core.Native.ScalarC.Body
 
 /-!
 # Matching a source worker to optimized C text
@@ -14,22 +14,28 @@ graph. The reconstructed graph is used only as a proof intermediate.
 namespace Vive.Compiler.Rendered
 open Core
 
-structure Chain (source optimized : Checked) (root symbol : String) (unit : C.TranslationUnit) where
+structure Chain (source optimized : Checked) (root symbol : String) (unit : C.TranslationUnit)
+    (ImageOf : Checked → Typing.Notes → Type := fun p _ => Native.ScalarC.BodyImage p root symbol unit) where
   original : CheckedProc
   selected : source.findProc? root = some original
   target : Typing.Reconstruction optimized root (CallFrame.infer optimized)
   optimization : Optimization.Certificate source target.graph root
-  image : Native.ScalarC.Image target.graph root symbol unit
+  image : ImageOf target.graph target.notes
 
-def compose (source optimized : Checked) (root symbol : String) (unit : C.TranslationUnit) :
-    Result (Chain source optimized root symbol unit) := do
+def composeWith (source optimized : Checked) (root symbol : String) (unit : C.TranslationUnit)
+    {ImageOf : Checked → Typing.Notes → Type} (inspect : ∀ p notes, Result (ImageOf p notes)) :
+    Result (Chain source optimized root symbol unit ImageOf) := do
   match h : source.findProc? root with
   | none => throw s!"missing source worker '{root}'"
   | some original =>
     let target ← (Typing.reconstruct optimized root (CallFrame.infer optimized)).mapError (·.reason)
-    let image ← Native.ScalarC.inspectUnit target.graph root symbol unit
+    let image ← inspect target.graph target.notes
     let optimization ← (Optimization.validate source target.graph root).mapError (·.reason)
     return ⟨original,h,target,optimization,image⟩
+
+def compose (source optimized : Checked) (root symbol : String) (unit : C.TranslationUnit) :
+    Result (Chain source optimized root symbol unit) :=
+  composeWith source optimized root symbol unit (fun p _ => Native.ScalarC.inspectBody p root symbol unit)
 
 structure Issued (source : Checked) (l : Native.Lowering) (root : String) where
   unit : C.TranslationUnit

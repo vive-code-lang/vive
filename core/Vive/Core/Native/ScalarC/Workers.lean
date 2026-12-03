@@ -17,8 +17,6 @@ successors. A loop needs one pair per label.
 namespace Vive.Core.Native.ScalarC.Workers
 open Vive.C.Scalar
 
-def jump (pc : Nat) : Block := .transfer ⟨[],[],C.label pc⟩
-
 def copy (x y : Variable) (yes : Nat) : Block :=
   .transfer ⟨[],[.assign (.outer y.place) (.load (.outer x.place))],C.label yes⟩
 
@@ -26,22 +24,22 @@ inductive Copy : Op → Nat → Nat → Bool → Prop where
   | duplicate : Copy (.scalar dst (.copy src)) src dst false
   | move : Copy (.move src dst) src dst true
 
-inductive Rule (w : Worker) (pcs : List Nat) : Instr → Block → Prop where
-  | division (h : Division.Certifies w pcs q r x y yes no b) : Rule w pcs (.step (.divmod q r x y) yes no) b
-  | word (h : WordRule w pcs i b) : Rule w pcs i b
-  | ret : Rule w pcs (.ret ok) (.ret ok)
-  | jump (next : pc ∈ pcs) : Rule w pcs (.jump pc) (jump pc)
+inductive Rule (proc : CheckedProc) (site : Nat) (w : Worker) (pcs : List Nat) : Instr → Block → Prop where
+  | division (h : Division.Certifies w pcs q r x y yes no b) : Rule proc site w pcs (.step (.divmod q r x y) yes no) b
+  | word (h : WordRule proc site w pcs i b) : Rule proc site w pcs i b
+  | ret : Rule proc site w pcs (.ret ok) (.ret ok)
+  | jump (next : pc ∈ pcs) : Rule proc site w pcs (.jump pc) (jump pc)
   | integer (typed : Types w op dst x y) (c : ScalarC.Certificate (layout w) op x y dst
       (C.label yes) (C.label no) (some fragment)) (ok : yes ∈ pcs) (err : no ∈ pcs) :
-      Rule w pcs (.step (.scalar dst (.integer op x y)) yes no) (.transfer fragment)
+      Rule proc site w pcs (.step (.scalar dst (.integer op x y)) yes no) (.transfer fragment)
   | copy (op : Copy i src dst move) (left : binding w src = some x) (right : binding w dst = some y)
-      (same : x.ty = y.ty) (ok : yes ∈ pcs) : Rule w pcs (.step i yes no) (copy x y yes)
-  | clear (ok : yes ∈ pcs) : Rule w pcs (.step (.clear dst) yes no) (jump yes)
+      (same : x.ty = y.ty) (ok : yes ∈ pcs) : Rule proc site w pcs (.step i yes no) (copy x y yes)
+  | clear (ok : yes ∈ pcs) : Rule proc site w pcs (.step (.clear dst) yes no) (jump yes)
   | table (found : binding w i = some v) (typed : v.ty = .u64) (size : t.words.size < 2^64)
-      (ok : yes ∈ pcs) (err : no ∈ pcs) : Rule w pcs (.step (.lookup i t) yes no) (.transfer (lookup v t yes no))
+      (ok : yes ∈ pcs) (err : no ∈ pcs) : Rule proc site w pcs (.step (.lookup i t) yes no) (.transfer (lookup v t yes no))
 
 private def checkCopy (w : Worker) (pcs : List Nat) (op : Copy i src dst move) (b : Block) (yes no : Nat) :
-    Option (PLift (Rule w pcs (.step i yes no) b)) :=
+    Option (PLift (Rule proc site w pcs (.step i yes no) b)) :=
   match left : binding w src, right : binding w dst with
   | some x,some y =>
     if h : x.ty = y.ty ∧ yes ∈ pcs ∧ copy x y yes = b then
@@ -49,7 +47,7 @@ private def checkCopy (w : Worker) (pcs : List Nat) (op : Copy i src dst move) (
     else none
   | _,_ => none
 
-def checkRule (w : Worker) (pcs : List Nat) (i : Instr) (b : Block) : Option (PLift (Rule w pcs i b)) :=
+def checkRule (plan : Bounds proc) (site : Nat) (w : Worker) (pcs : List Nat) (i : Instr) (b : Block) : Option (PLift (Rule proc site w pcs i b)) :=
   match i,b with
   | .step (.divmod q r x y) yes no,b =>
     if h : Division.Certifies w pcs q r x y yes no b then some ⟨.division h⟩ else none
@@ -73,24 +71,24 @@ def checkRule (w : Worker) (pcs : List Nat) (i : Instr) (b : Block) : Option (PL
         some ⟨h.2.2.2.2 ▸ Rule.table found h.1 h.2.1 h.2.2.1 h.2.2.2.1⟩
       else none
     | none => none
-  | i,b => (checkWord w pcs i b).map (fun h => ⟨.word h.down⟩)
+  | i,b => (checkWord plan site w pcs i b).map (fun h => ⟨.word h.down⟩)
 
 abbrev Point (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) :=
-  ∃ i b, q.code[pc]? = some i ∧ w.fetch (C.label pc) = some b ∧ Rule w pcs i b
+  ∃ i b, q.code[pc]? = some i ∧ w.fetch (C.label pc) = some b ∧ Rule q pc w pcs i b
 
-private def checkPoint (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) :
+private def checkPoint (plan : Bounds q) (w : Worker) (pcs : List Nat) (pc : Nat) :
     Option (PLift (Point q w pcs pc)) :=
   match a : q.code[pc]?, b : w.fetch (C.label pc) with
-  | some i,some f => (checkRule w pcs i f).map fun r => ⟨i,f,a,b,r.down⟩
+  | some i,some f => (checkRule plan pc w pcs i f).map fun r => ⟨i,f,a,b,r.down⟩
   | _,_ => none
 
-private def checkAll (q : CheckedProc) (w : Worker) (pcs : List Nat) :
-    (rest : List Nat) → Result (PLift (∀ pc ∈ rest, Point q w pcs pc))
+def each {P : α → Prop} (inspect : (x : α) → Result (PLift (P x))) :
+    (xs : List α) → Result (PLift (∀ x ∈ xs, P x))
   | [] => .ok ⟨by simp⟩
-  | pc :: tail => do
-    let some pair := checkPoint q w pcs pc | throw s!"PC {pc}: unproved C block or successor"
-    let rest ← checkAll q w pcs tail
-    return ⟨List.forall_mem_cons.mpr ⟨pair.down,rest.down⟩⟩
+  | x :: xs => do
+    let h ← inspect x
+    let rest ← each inspect xs
+    return ⟨List.forall_mem_cons.mpr ⟨h.down,rest.down⟩⟩
 
 structure Certificate (q : CheckedProc) (w : Worker) where
   signature : Signature q w
@@ -105,19 +103,28 @@ def positions (q : CheckedProc) (w : Worker) :=
 def certify (q : CheckedProc) (w : Worker) : Result (Certificate q w) := do
   let pcs := positions q w
   if h : Signature q w ∧ w.entry = C.label 0 ∧ 0 ∈ pcs then
-    return ⟨h.1,pcs,h.2.1,h.2.2,(← checkAll q w pcs pcs).down⟩
+    let plan := bounds q
+    let sites ← each (fun pc => match checkPoint plan w pcs pc with
+      | some pair => .ok pair
+      | none => .error s!"PC {pc}: unproved C block or successor") pcs
+    return ⟨h.1,pcs,h.2.1,h.2.2,sites.down⟩
   else throw "unsupported C slot layout or entry label"
+
+def hasCalls (q : CheckedProc) := q.code.any fun i => match i with
+  | .step (.call ..) .. => true
+  | _ => false
 
 /-- Find the first source form outside the scalar rules before paying
     to render a translation unit for a coverage query. -/
-def outside? (q : CheckedProc) : Option (Option Nat × String) := Id.run do
+def outside? (q : CheckedProc) (calls := false) : Option (Option Nat × String) := Id.run do
   if q.decl.nativeLeaf.isSome then return some (none, "external worker")
   for s in q.decl.slots do
     if (storage s.ty).isNone then return some (none, s!"scalar C worker has a {s.ty.spelling} slot")
   for (ins,pc) in q.reachable.toOption.getD [] do
     let supported := match ins with
       | .ret _ | .jump _ | .step (.scalar _ (.copy _)) .. | .step (.move ..) .. | .step (.clear _) .. => true
-      | .step (.lookup ..) .. | .step (.divmod ..) .. => true
+      | .step (.call _ _ _ []) .. => calls
+      | .step (.lookup ..) .. | .step (.divmod ..) .. | .step (.countZeros ..) .. => true
       | .step (.set ..) .. | .step (.bin ..) .. | .step (.cmp ..) .. | .step (.select ..) .. => true
       | .step (.scalar _ (.integer op ..)) .. => op.fn.checked
       | _ => false

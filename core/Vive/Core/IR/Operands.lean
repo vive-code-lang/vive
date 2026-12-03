@@ -53,7 +53,7 @@ namespace Vive.Core
   | .choice => pure .choice
   | .boolEq a b => return .boolEq (← s .read a) (← s .read b)
   | .host (.field d a rec field i) => return .host (.field (← s .write d) (← s .read a) rec field i)
-  | .host (.get d a i) => return .host (.get (← s .write d) (← s .read a) (← w i))
+  | .host (.get d a i) => return .host (.get (← s .write d) (← s .address a) (← w i))
   | .host (.textEq a b) => return .host (.textEq (← s .read a) (← s .read b))
   | .protocol (.channel op) => pure (.protocol (.channel op))
   | .protocol (.publication op) => pure (.protocol (.publication op))

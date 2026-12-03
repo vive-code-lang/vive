@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Function
+import Vive.C.Scalar.Invocation
 
 /-!
 # Scalar C workers
@@ -13,6 +13,7 @@ executes a complete C block, including any nested automatic storage.
 namespace Vive.C.Scalar
 
 inductive Block where
+  | call (site : Invocation)
   | transfer (fragment : Fragment)
   | ret (ok : Bool)
   deriving DecidableEq, Repr
@@ -40,6 +41,7 @@ private def block : Tokens → Option (Block × Tokens)
   | .name "return" :: .name "true" :: .symbol ";" :: rest => some (.ret true,rest)
   | .name "return" :: .name "false" :: .symbol ";" :: rest => some (.ret false,rest)
   | rest => do
+    if let some (site,tail) := invocation rest then return (.call site,tail)
     let (f,tail) ← fragment rest
     return (.transfer f,tail)
 
@@ -78,7 +80,7 @@ inductive Status where
 
 def Worker.step (w : Worker) (addr : Address) (state : Exit) (helpers : Helpers := .specified) : Status :=
   match w.fetch state.label with
-  | none => .undefined
+  | none | some (.call _) => .undefined
   | some (.ret ok) => .returned ok state.store
   | some (.transfer b) =>
     match b.exec addr state.store helpers with

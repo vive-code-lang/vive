@@ -90,6 +90,11 @@ def ScalarOp.inputs : ScalarInstr → List Nat
   | .binary _ _ a b => [a,b]
   | .fma _ a b c => [a,b,c]
 
+/-- The IEEE scalar instructions, including bit interchange and sign change. -/
+def ScalarOp.floating : ScalarOp S W → Bool
+  | .fromBits .. | .bits .. | .ofWord .. | .convert .. | .neg .. | .sqrt .. | .binary .. | .fma .. => true
+  | _ => false
+
 def ScalarOp.arithmetic : ScalarOp S W → Bool
   | .integer .. | .copy .. | .project .. | .boolSet .. | .boolXor .. | .wordOfBool .. => false
   | .octetOfWord .. | .wordOfOctet .. | .fromBits .. | .bits .. | .neg .. => false

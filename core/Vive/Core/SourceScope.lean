@@ -28,7 +28,7 @@ structure ProcedureScope where
   publics : Std.HashMap String Proc := {}
   names : Std.HashMap String String := {}
 
-private def ProcedureScope.index (procs : List Proc) : Result (ProcedureScope × Std.HashSet String) := do
+def ProcedureScope.index (procs : List Proc) : Result (ProcedureScope × Std.HashSet String) := do
   let mut locals : Std.HashMap (String × String) Proc := {}
   let mut publics : Std.HashMap String Proc := {}
   let mut names : Std.HashMap String String := {}
@@ -46,23 +46,30 @@ private def ProcedureScope.index (procs : List Proc) : Result (ProcedureScope ×
 def ProcedureScope.checkNames (procs : List Proc) : Result Unit := do
   discard <| ProcedureScope.index procs
 
+def ProcedureScope.assignName (shared : Std.HashSet String) (stablePrivate : Bool) (p : Proc) (i : Nat) : Proc :=
+  if stablePrivate && p.isPrivate then
+    {p with name := s!"{p.name}@{p.origin}"}
+  else if p.isPrivate && shared.contains p.name then
+    {p with name := s!"{p.name}@{i}"}
+  else p
+
 def ProcedureScope.bind (procs : List Proc) (stablePrivate := false) : Result ProcedureScope := do
   let (scope, shared) ← ProcedureScope.index procs
   if shared.isEmpty && !stablePrivate then return scope
   let mut locals := scope.locals
+  let mut names := scope.names
   let mut linked := #[]
   let mut ids : Std.HashSet String := {}
   for (p, i) in procs.zipIdx do
-    let d := if stablePrivate && p.isPrivate then
-        {p with name := s!"{p.name}@{p.origin}"}
-      else if p.isPrivate && shared.contains p.name then
-        { p with name := s!"{p.name}@{i}" } else p
+    let d := ProcedureScope.assignName shared stablePrivate p i
     if d.name != p.name then locals := locals.insert (p.origin, p.name) d
     -- '@' is unspellable in source; a programmatic declaration could still collide with a generated ID.
     if ids.contains d.name then throw "duplicate procedure name"
     ids := ids.insert d.name
+    -- Float family expansion reserves generated names against this index.
+    names := names.insertIfNew d.name d.location
     linked := linked.push d
-  return { scope with procs := linked.toList, locals }
+  return { scope with procs := linked.toList, locals, names }
 
 /-- Imported bodies have already bound their private names in their defining module. -/
 def ProcedureScope.addImports (scope : ProcedureScope) (procs : List Proc) : Result ProcedureScope := do

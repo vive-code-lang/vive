@@ -3,6 +3,8 @@ import Vive.Core.Reference.FrameOccupancy.Storage
 
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 
+variable {resources : Resources}
+
 def octets (a : Facts) : Op → Option Edges
   | .returnOctets _ src edit =>
     if !edit || a[src]! == .data (.buffer .octet) then some {yes := a} else none

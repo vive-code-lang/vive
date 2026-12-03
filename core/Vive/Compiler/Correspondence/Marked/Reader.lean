@@ -99,7 +99,7 @@ structure Prefix where
   scopes : List Acquire
   deriving Repr
 
-def Prefix.ports (p : Prefix) : Ports := ⟨p.inputs.length, p.inputs.length+1⟩
+def Prefix.ports (p : Prefix) : Ports := Ports.scalar p.inputs.length
 
 def Prefix.protocol (p : Prefix) : Protocol :=
   guards p.inputs (acquire p.ports 0 [] p.scopes fun _ _ => .free)

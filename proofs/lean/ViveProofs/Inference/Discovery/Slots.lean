@@ -81,9 +81,6 @@ private theorem members (act : Slots → α → Slots) (p : α → Prop) (items 
   | nil => simp
   | cons x xs ih => simp [ih, law, or_assoc]
 
-private theorem view_mode (mode : ParamMode) : (mode == .view) = true ↔ mode = .view := by
-  cases mode <;> constructor <;> intro h <;> cases h <;> rfl
-
 private theorem fromHeader_iff (slots : Slots) (fn : FunctionDecl) (sig : Signature) (i : Var) :
     i ∈ fromHeader slots fn sig ↔ i ∈ slots ∨ OmittedView fn sig i := by
   rw [fromHeader_fold, foldPairs_eq]
@@ -91,7 +88,7 @@ private theorem fromHeader_iff (slots : Slots) (fn : FunctionDecl) (sig : Signat
   apply members
   rintro s ⟨p, a⟩
   have test : (p.type.isNone && a.2.2 == .view) = true ↔ p.type = none ∧ a.2.2 = .view := by
-    rw [Bool.and_eq_true, Option.isNone_iff_eq_none, view_mode]
+    rw [Bool.and_eq_true, Option.isNone_iff_eq_none, beq_iff_eq]
   unfold add
   by_cases ok : p.type = none ∧ a.2.2 = .view
   · rw [if_pos (test.mpr ok)]

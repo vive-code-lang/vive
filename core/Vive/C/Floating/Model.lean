@@ -31,10 +31,10 @@ def carrier : Precision → CType
 
 /-- One arithmetic operation after reading the operands from C storage.
     The two square-root macro families can select different functions. -/
-inductive Invocation (p : Precision) where
+inductive Invocation (p : Precision) (method : Type := Bool) where
   | ofInt (n : Int)
   | convert (src : Precision) (x : Raw src)
-  | sqrt (inDomain : Bool) (x : Raw p)
+  | sqrt (selector : method) (x : Raw p)
   | binary (op : IEEE.Binary) (x y : Raw p)
   | fma (x y z : Raw p)
 

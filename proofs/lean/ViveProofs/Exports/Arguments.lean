@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Exports.Preflight
-import ViveProofs.Renderer.Workers.Parameters
+import ViveProofs.Renderer.Groups.Unit
 
 /-! Bind the ordered incoming C scalars to the integer slots of the
     selected Core procedure. The output and private locals start vacant. -/
@@ -31,7 +31,7 @@ private theorem passed {i : Nat} (held : (arguments ds values)[i]? = some (some 
   have last : i = ds.length := by omega
   simp [arguments, Array.getElem?_push, last] at held
 
-variable (img : PublicImage p name unit)
+variable (img : PublicImage p name unit family)
 
 theorem input_length : img.adapter.inputs.length = img.inputs.length := by
   simpa using congrArg List.length img.shape.types
@@ -82,6 +82,6 @@ theorem bound_arguments (bound : Carriers img.inputs xs) :
 theorem entered (bound : Carriers img.inputs xs) :
     let w := img.image.definition.worker
     Aligned w w.address (w.storage xs) (entrySlots img.image.proc (arguments img.inputs xs)) :=
-  Aligned.enter img.image.certificate.signature (vacant img) (indexed img.image) (bound_arguments img bound)
+  Aligned.enter img.layout (vacant img) (indexed img.image) (bound_arguments img bound)
 
 end ViveProofs.Exports

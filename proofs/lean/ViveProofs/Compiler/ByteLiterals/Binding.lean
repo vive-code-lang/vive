@@ -80,4 +80,15 @@ theorem source_binding :
   simp only [←Grammar.ByteLiterals.decode_iff, ←bind_iff]
   cases ByteLiterals.decode text <;> simp [Except.map]
 
+/-- Locate the selected descriptor among the retained procedure locals. -/
+theorem bound_slot
+    (bound : (ByteLiterals.decode text).map (fun data => ByteLiterals.bind before data loc) = .ok (name, after))
+    (retained : ∀ s ∈ after, s ∈ (q : CheckedProc).decl.locals) :
+    ∃ (j : Nat) (s : Slot) (b : ByteLiteral), q.decl.locals[j]? = some s ∧ s.name = name ∧
+      s.byteLiteral = some b ∧ Grammar.ByteLiterals.Literal text b.data.toList := by
+  obtain ⟨_,literal,step⟩ := source_binding.mp bound
+  obtain ⟨slot,found,named,b,lit,eq⟩ := step.contains
+  obtain ⟨j,here⟩ := List.mem_iff_getElem?.mp (retained slot found)
+  exact ⟨j,slot,b,here,named,lit,by rw [eq]; exact literal⟩
+
 end ViveProofs.Compiler.ByteLiterals

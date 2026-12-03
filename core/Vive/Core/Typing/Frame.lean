@@ -156,11 +156,12 @@ def Separates (g : Env) (f : Frame) (op : Op) : Prop :=
 
 instance : Decidable (Separates g f op) := by unfold Separates; infer_instance
 
-private def clean (g : Env) (i : Nat) :=
+def cleanSlot (g : Env) (i : Nat) :=
   !ValueInputs.retained g.caller i && (g.ty i == .word || g.ty i == .owner)
 
 /-- An instruction that creates a loan retains its immediate source. -/
-def loanSource : Op → Option Roots
+def loanSource (op : Op) (ty : Ty := .word) : Option Roots := match op with
+  | .host (.get _ a _) => if ty == .bytes then some (.exact a none) else none
   | .openSpan _ a .. | .openSlice _ a .. | .borrowCell _ a .. | .compactLast _ a
   | .object (.view _ a ..) | .object (.project _ a ..) | .lendOctets _ a | .caseOf a _ _ true => some (.exact a none)
   | .borrow _ a path => some (.exact a path.fieldsRev.getLast?)
@@ -170,9 +171,8 @@ def loanSource : Op → Option Roots
 
 def writeRoots (g : Env) (op : Op) (dst : Nat) : Option Roots :=
   match op with
-  | .host (.get _ a _) => if g.ty dst == .bytes then some (.exact a none) else none
   | .unpack a _ | .caseOf a _ _ false => if (g.ty dst).isLoan then g.roots a else none
-  | _ => loanSource op
+  | _ => loanSource op (g.ty dst)
 
 def writeState (g : Env) (op : Op) (dst : Nat) : SlotState := Id.run do
   if let .openSlice _ a start count := op then
@@ -189,7 +189,7 @@ theorem writeState_occupied (g : Env) (op : Op) (i : Nat) : occupied (writeState
 
 /-- An unpack takes just its record. Resource and scoped partitions
     continue to retain the original parents after that take. -/
-private def retainedPartition (g : Env) (op : Op) : Option (Nat × Bool) := do
+def retainedPartition (g : Env) (op : Op) : Option (Nat × Bool) := do
   let .unpack a _ := op | none
   guard (partitioned g op)
   let .named n _ := g.ty a | none
@@ -210,7 +210,7 @@ def updates (g : Env) (f : Frame) (op : Op) (ok : Bool) : List (Nat × SlotState
     let q := (g.callee name).getD default
     (args.zip q.args).filterMap fun (i,s) => (capture g q args i s ok).map (i,·)
   | .returnOctets .. => []
-  | .bank .cleanup => if ok then ((List.range f.size).filter (clean g)).map (·,.vacant) else []
+  | .bank .cleanup => if ok then ((List.range f.size).filter (cleanSlot g)).map (·,.vacant) else []
   | _ => if !ok then [] else (operands op).1.filterMap fun (role,i) =>
     match role with
     | .write => some (i,writeState g op i)
@@ -303,7 +303,7 @@ def Obligations (g : Env) (f : Frame) : Op → Prop
   | .call name _ args _ => Found (g.callee name) fun q =>
       ∀ pair ∈ args.zip q.args, Formal g f q args pair.1 pair.2
   | .endLoans ids => ∀ i ∈ ids, Available (result g f (.endLoans ids) true) i
-  | .bank .cleanup => ∀ i ∈ List.range f.size, clean g i → Available f i
+  | .bank .cleanup => ∀ i ∈ List.range f.size, cleanSlot g i → Available f i
   | .destination (.fill view ticket _) | .destination (.cancel view ticket) =>
       f[ticket]? = some (.borrowed view)
   | .move src dst => ∀ origin ∈ (g.roots dst).toList, f[src]? = some (.loan origin)

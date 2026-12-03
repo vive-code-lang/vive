@@ -75,7 +75,7 @@ theorem Matches.closeLoan (seen : Matches rs args row slots) (ok : returnsLoan r
       exact ⟨_,rfl⟩
     · exact ⟨_,rfl⟩
 
-private def wordSlice (row : Facts) (i : Nat) : Bool :=
+def wordSlice (row : Facts) (i : Nat) : Bool :=
   match row[i]!.kind with | some (.slice t) => layout [] t == .word | _ => false
 
 def compares (row : Facts) (i j : Nat) : Prop :=

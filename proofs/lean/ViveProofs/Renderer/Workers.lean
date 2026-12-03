@@ -49,8 +49,25 @@ theorem initialized_entry (h : Initialized q slots) :
     cases b : v.live <;> simp [b,Typing.occupied] at used ⊢
   exact h i _ slot live
 
+private def Visited (policy : RunPolicy) (start : Slots) : Next → Prop
+  | .next f [] _ => Vive.Analysis.Visit (RawStep f.proc policy) start f.pc f.slots
+  | _ => True
+
+private theorem visited_next (visit : Vive.Analysis.Visit (RawStep q policy) start pc slots)
+    (ran : advance graph policy ⟨q,pc,slots⟩ [] m = .ok out) : Visited policy start out := by
+  cases out with
+  | stop => trivial
+  | next frame stack =>
+    cases stack with
+    | cons => trivial
+    | nil =>
+      cases InstructionStep.observed ran with
+      | jump hit => exact .next visit (.jump hit)
+      | op hit step => exact .next visit (.op hit step)
+      | refused hit _ => exact .next visit (.windowRefused hit)
+
 private theorem prefix_related (typed : Typing.WellTyped graph root notes)
-    (prepared : Prepared graph root notes source) (sep : Distinct w addr) (match_ : Related q w cert.pcs addr m source target)
+    (visit : Visited policy start source) (prepared : Prepared graph root notes source) (sep : Distinct w addr) (match_ : Related q w cert.pcs addr m source target)
     (ran : Prefix graph policy fuel source out) :
     Related q w cert.pcs addr m out (walk w addr fuel target) := by
   induction ran generalizing target with
@@ -61,7 +78,7 @@ private theorem prefix_related (typed : Typing.WellTyped graph root notes)
       rw [walk,walk_step]
       obtain ⟨_,same,more⟩ := progress (policy := policy) (m := m) cert atPC typed prepared live
       rw [first] at same
-      exact ih ((Except.ok.inj same).symm ▸ more) (matched_step typed prepared cert atPC live sep first)
+      exact ih (visited_next visit first) ((Except.ok.inj same).symm ▸ more) (matched_step typed prepared visit cert atPC live sep first)
 
 /-- Parse and execute the actual definition, including its initial jump.
     The result describes either a live frame or a returned status. -/
@@ -73,23 +90,25 @@ theorem validated_prefix (image : ScalarC.Image p name symbol u) (typed : Typing
     Related image.proc image.definition.worker image.certificate.pcs addr m out
       (runWorker image.definition.text addr fuel store) := by
   simp only [runWorker, image.definition.parsed, image.certificate.entry]
-  exact prefix_related (source := .next ⟨image.proc,0,slots⟩ [] m) typed
+  exact prefix_related (source := .next ⟨image.proc,0,slots⟩ [] m) typed .entry
     (Ready.start typed image.selected (initialized_entry initialized)) sep (.next image.certificate.starts live) prefix_
 
 /-- Compare the two fuel-bounded executions. Running out of fuel
     corresponds to a live C state. Returning requires exact status,
     encoded slots and the original Reference memory. -/
-def Agreement (w : Worker) (addr : Address) (m : Memory) (source : Result (Stop × Memory)) : Status → Prop
+def AgreementFor (view : Slots → Slots) (w : Worker) (addr : Address) (m : Memory) (source : Result (Stop × Memory)) : Status → Prop
   | .undefined => False
   | .running _ => source = .error "value execution exhausted its instruction fuel"
-  | .returned ok store => ∃ slots, source = .ok (.returned ok slots,m) ∧ Aligned w addr store slots
+  | .returned ok store => ∃ slots, source = .ok (.returned ok slots,m) ∧ Aligned w addr store (view slots)
+
+abbrev Agreement := AgreementFor id
 
 /-- Every formal promised on an edge has a value in the returned frame. -/
 def SuppliedExit (q : CheckedProc) (ok : Bool) (slots : Slots) :=
   ∀ (i : Nat) v, q.decl.args[i]? = some v → q.decl.liveOnExit ok v → Present slots i
 
-theorem Ready.suppliedExit (typed : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
-    (layout : ScalarC.Workers.Signature q w) (live : Aligned w addr store slots)
+theorem Ready.exit_of (typed : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
+    (layout : ScalarC.Workers.Signature q w) (bound : ∀ {i v}, ScalarC.Workers.binding w i = some v → i < slots.size)
     (site : q.code[pc]? = some (.ret ok)) : SuppliedExit q ok slots := by
   cases ready.localRule typed site with
   | ret h =>
@@ -103,31 +122,55 @@ theorem Ready.suppliedExit (typed : Typing.WellTyped graph root notes) (ready : 
     simp only [List.length_map] at count
     have param : i < w.params.length := count ▸ inside
     have var : ScalarC.Workers.binding w i = some w.params[i] := by simp [ScalarC.Workers.binding,param]
-    exact ready.supplied i returned.1 (live.bound var)
+    exact ready.supplied i returned.1 (bound var)
+
+theorem Ready.suppliedExit (typed : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
+    (layout : ScalarC.Workers.Signature q w) (live : Aligned w addr store slots)
+    (site : q.code[pc]? = some (.ret ok)) : SuppliedExit q ok slots :=
+  ready.exit_of typed layout live.bound site
 
 def Publishes (q : CheckedProc) (ran : Result (Stop × Memory)) :=
   ∀ ok slots m, ran = .ok (.returned ok slots,m) → SuppliedExit q ok slots
 
-private theorem agrees_from (sep : Distinct w addr) (atPC : pc ∈ cert.pcs)
-    (typed : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
-    (live : Aligned w addr store slots) (fuel : Nat) :
-    Agreement w addr m (exec graph policy fuel ⟨q,pc,slots⟩ [] m)
+/-- A local simulation has one matched step from every reached source
+    state and every compatible physical store. The view maps logical
+    values to the representation selected by the C declarations. -/
+def Steps (view : Slots → Slots) (graph : Checked) (root : String) (notes : Typing.Notes)
+    (q : CheckedProc) (policy : RunPolicy) (start : Slots) (w : Worker) (pcs : List Nat) (addr : Address) (m : Memory) :=
+  ∀ {pc slots store}, Vive.Analysis.Visit (RawStep q policy) start pc slots →
+    pc ∈ pcs → Ready graph root notes q pc slots → Aligned w addr store (view slots) →
+    ∃ out, advance graph policy ⟨q,pc,slots⟩ [] m = .ok out ∧ Prepared graph root notes out ∧
+      RelatedBy view q w pcs addr m out (w.step addr ⟨Vive.C.label pc,store⟩)
+
+theorem Steps.run (h : Steps view graph root notes q policy start w pcs addr m)
+    (size : ∀ slots, (view slots).size = slots.size) (sig : ScalarC.Workers.Signature q w)
+    (typed : Typing.WellTyped graph root notes)
+    (visit : Vive.Analysis.Visit (RawStep q policy) start pc slots)
+    (atPC : pc ∈ pcs) (ready : Ready graph root notes q pc slots)
+    (live : Aligned w addr store (view slots)) (fuel : Nat) :
+    AgreementFor view w addr m (exec graph policy fuel ⟨q,pc,slots⟩ [] m)
       (w.run addr fuel ⟨Vive.C.label pc,store⟩) ∧ Publishes q (exec graph policy fuel ⟨q,pc,slots⟩ [] m) := by
   induction fuel generalizing pc store slots with
   | zero => exact ⟨rfl, fun _ _ _ impossible => by cases impossible⟩
   | succ fuel ih =>
-    obtain ⟨_,first,more⟩ := progress (policy := policy) (m := m) cert atPC typed ready live
-    have step := matched_step typed ready cert atPC live sep first
+    obtain ⟨_,first,more,step⟩ := h visit atPC ready live
     rw [exec,first,walk_step]
     generalize w.step addr ⟨Vive.C.label pc,store⟩ = status at step ⊢
     cases step with
-    | next next live => exact ih next more live
+    | next next live => exact ih (visited_next visit first) next more live
     | done live =>
       refine ⟨⟨_,rfl,live⟩,?_⟩
       intro ok out after eq
       cases eq
       cases InstructionStep.observed first with
-      | ret hit => exact ready.suppliedExit typed cert.signature live hit
+      | ret hit =>
+        exact ready.exit_of typed sig (fun var => by simpa only [size] using live.bound var) hit
+
+private theorem steps (sep : Distinct w addr) (typed : Typing.WellTyped graph root notes) :
+    Steps id graph root notes q policy start w cert.pcs addr m := by
+  intro pc slots store visit atPC prepared live
+  obtain ⟨_,first,more⟩ := progress (policy := policy) (m := m) cert atPC typed prepared live
+  exact ⟨_,first,more,matched_step typed prepared visit cert atPC live sep first⟩
 
 /-- The typed certificate removes the defined-execution premise.
     Every fuel budget yields matching return or continued execution.
@@ -140,7 +183,7 @@ theorem validated_result (image : ScalarC.Image p name symbol u) (typed : Typing
       Publishes image.proc (exec p policy fuel (frame image.proc args) [] m) := by
   have ready := Ready.start typed image.selected (initialized_entry initialized)
   simp only [runWorker,image.definition.parsed,image.certificate.entry]
-  exact agrees_from sep image.certificate.starts typed ready live fuel
+  exact Steps.run (steps (cert := image.certificate) sep typed) (fun _ => rfl) image.certificate.signature typed .entry image.certificate.starts ready live fuel
 
 theorem validated_agreement (image : ScalarC.Image p name symbol u) (typed : Typing.WellTyped p name notes)
     (sep : Distinct image.definition.worker addr) (initialized : Initialized image.proc (entrySlots image.proc args))

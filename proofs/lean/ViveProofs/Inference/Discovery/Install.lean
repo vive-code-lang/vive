@@ -54,7 +54,7 @@ private theorem install_sequence (q : Problem) (ds : Array Decl) (forest : Fores
   congr 2
   funext p _
   rcases p with ⟨v, n⟩
-  unfold applySlot choice reported
+  unfold applySlot choice reported observedType
   dsimp only
   split <;> try rfl
   cases (Unification.cell forest.nodes (forest.find n).index).type <;> try rfl

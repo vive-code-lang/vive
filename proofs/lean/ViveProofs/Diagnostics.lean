@@ -5,6 +5,7 @@ import ViveProofs.Diagnostics.Bindings
 import ViveProofs.Diagnostics.Expansion
 import ViveProofs.Diagnostics.Substitution
 import ViveProofs.Diagnostics.Debug.Source
+import ViveProofs.Diagnostics.Debug.Unit
 
 /-!
 # VC-018. Where did a diagnostic originate?
@@ -56,6 +57,25 @@ character of an escaped C path. `Debug.sourcePath_mapped` records the
 first matching directory mapping and its relative path. `Debug.issuer`
 identifies the shared source declaration and physical row for an observed
 Reference fault and an emitter processing the same worker and PC.
+
+`Debug.Optimization.source` traces every selected worker back through
+`Lowering.prepare` with arbitrary optimizer options. Every field of its
+declaration besides the private symbol comes from one input declaration.
+Context clones retain the entire body array, lexical name and definition
+site. `Debug.CallPruning.calls` proves that pruning keeps a subsequence
+of declarations in their original order.
+
+`Debug.Unit.compiled` follows every selected worker through the final
+C unit under both native debug modes. Each native leaf or optimized
+resident edit marks its helper’s physical lines at the input declaration,
+then resets the source location. For workers emitting instructions, the
+selected variants are nonempty. Each retained PC outside a parallel
+region has the same index as its actual merged block. The final C text
+contains its independently decoded directive immediately before the
+complete block for each choice of target features. Invalid coordinates
+use the generated-source marker. `Debug.Unit.prepared` specializes this
+result to stepping and valid source rows. `Debug.Rendering.locateText`
+also tracks the marker on every physical line of a literal expansion.
 
 `Diagnostics.check` extends a whole-program translation with a location
 check at corresponding fault PCs. `Certificate.execution_iff` preserves

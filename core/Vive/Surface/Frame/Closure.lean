@@ -74,7 +74,7 @@ private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token
   let used := captures.toList.filterMap fun x => compiled.captures[x.name]?.map fun m => {x with mode := m}
   return (compiled,used)
 
-private def signature (sig : Source.Signature) (captures : List Capture) (env : Option Environment) : Source.Signature :=
+def signature (sig : Source.Signature) (captures : List Capture) (env : Option Environment) : Source.Signature :=
   let fields := captures.map fun x => Source.Field.slot {name := x.name,type := some x.ty,live := true}
   let exit := fun (e : Source.Exit) (ok : Bool) =>
     let keep := env.any fun ctx => ctx.retains (if ok then ctx.call.frame.ok else ctx.call.frame.err)

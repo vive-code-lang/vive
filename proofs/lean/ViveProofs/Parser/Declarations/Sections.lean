@@ -111,15 +111,29 @@ theorem Items.span (h : Items parserBodies path role s xs t) (plain : Plain xs) 
     have first := head.span proc.unframed
     exact first.trans (ih tail)
 
-theorem Items.syntax (h : Items parserBodies path .source s xs t) (forms : Supplies g declShapes)
-    (ordinary : Plain xs) (blocks : Blocks g s) (plain : PlainNames s) (mode : s.logicalFrame = false) :
+/-- The grammar production of one reader result, interpreted in any
+    cursor reached from the beginning of the module. -/
+def ProjectionAt (g : Grammar.Rules) (path : String) (start : Cursor) (d : Decl) :=
+  ∀ {u v}, Span start u → Item parserBodies path .source u d v → Span u v ∧ Syntax g (ref "declaration") u v
+
+theorem Items.project (h : Items parserBodies path .source s xs t)
+    (before : Span start s) (view : ∀ d ∈ xs, ProjectionAt g path start d) :
     Syntax g (many (ref "declaration")) s t := by
   induction h with
   | stop => exact .none
   | next _ head _ ih =>
-    obtain ⟨proc,tail⟩ := List.forall_mem_cons.mp ordinary
-    have first := head.span proc.unframed
-    exact (head.syntax proc blocks forms plain mode).more
-      (ih tail (blocks.at_ first) (plain.span first) (first.logical.trans mode))
+    obtain ⟨first,tail⟩ := List.forall_mem_cons.mp view
+    obtain ⟨span,decl⟩ := first before head
+    exact decl.more (ih (before.trans span) tail)
+
+theorem projection_plain (ok : OrdinaryValue d.value) (forms : Supplies g declShapes)
+    (blocks : Blocks g s) (plain : PlainNames s) (mode : s.logicalFrame = false) : ProjectionAt g path s d := by
+  intro u v before item
+  exact ⟨item.span ok.unframed,item.syntax ok (blocks.at_ before) forms (plain.span before) (before.logical.trans mode)⟩
+
+theorem Items.syntax (h : Items parserBodies path .source s xs t) (forms : Supplies g declShapes)
+    (ordinary : Plain xs) (blocks : Blocks g s) (plain : PlainNames s) (mode : s.logicalFrame = false) :
+    Syntax g (many (ref "declaration")) s t :=
+  h.project .refl (fun d member => projection_plain (ordinary d member) forms blocks plain mode)
 
 end ViveProofs.Parser.Declarations

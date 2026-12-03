@@ -63,7 +63,7 @@ theorem Written.ownership {current : Slots} (abi : direct d = true) (h : Incomin
   case bytes | mutbytes =>
     have bytes : a.ty.isByteView = true := by simp [ty,Ty.isByteView]
     have ⟨_,alive,_⟩ := descriptor (by simp [loan,bytes])
-    simpa [occupied,ty,Ty.isByteView,Fact.Holds,returned,commit_at atSlot,live,alive] using
+    simpa [occupied,ty,Ty.isByteView,Fact.Holds,Resources.bytes,returned,commit_at atSlot,live,alive] using
       h.typed.views i a atSlot alive bytes
   all_goals
     cases dep : a.exactRoot?.bind (fun n => (Check.slotIndex d n).toOption) <;>

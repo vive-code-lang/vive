@@ -111,7 +111,7 @@ private def formula (ts : Tokens) : Option (Formula × Tokens) := do
   let (value, tail) ← Scalar.Parser.expression {} ts
   return (.integer value, tail)
 
-private def branch : Tokens → Option (Option (Expr × String) × Tokens)
+def branch : Tokens → Option (Option (Expr × String) × Tokens)
   | .name "if" :: .symbol "(" :: ts => do
     let (test, .symbol ")" :: rest) ← Scalar.Parser.expression {} ts | none
     let (label, tail) ← Scalar.Parser.jump rest

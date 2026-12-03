@@ -25,6 +25,8 @@ inductive Atom where
   | literal (word : UInt64)
   | binary (op : IR.Bin) (lhs rhs : Atom)
   | alternative (tag : UInt64) (payload : Atom)
+  | field (record_ : Atom) (index : Nat)
+  | deref (view : Atom)
   | reference (parent : Atom)
   | length (parent : Atom)
   | window (parent first count : Atom)
@@ -41,6 +43,12 @@ def Atom.value (env : Tape) : Atom → Option Value
     let .word b ← rhs.value env | none
     return .word (op.eval a b)
   | .alternative tag payload => (payload.value env).map fun v => .record [.word tag, v]
+  | .field parent i => do
+    let .record fields ← parent.value env | none
+    fields[i]?
+  | .deref view => do
+    let .reference v ← view.value env | none
+    return v
   | .reference parent => (parent.value env).map Value.reference
   | .length parent => (readLength #[parent.value env] 0).toOption.map fun v => .word v.toUInt64
   | .window parent first count => do
@@ -137,26 +145,42 @@ theorem Agrees.actuals (h : Agrees env regs slots) (args : List Nat) :
   · rw [getElem!_neg _ i (by simp [Registers.actuals, hit]), getElem!_neg _ i (by simp [hit])]
     rfl
 
-def Registers.resume (regs : Registers) (args : List Nat) (index : Nat) : Registers :=
-  args.zipIdx.foldl (fun r (slot, formal) => r.set! slot (.reply index formal))
-    (args.foldl (fun r slot => r.set! slot .vacant) regs)
+def Registers.moved (regs : Registers) (args : List Nat) :=
+  args.foldl (fun r slot => r.set! slot .vacant) regs
 
-theorem Agrees.resume (h : Agrees env regs slots) (hit : env.calls[idx]? = some reply) (args : List Nat) :
-    Agrees env (regs.resume args idx) (restoreArgs (moveArgs slots args) args reply.returned) := by
-  have move (ks : List Nat) : ∀ {a b}, Agrees env a b →
-      Agrees env (ks.foldl (fun xs i => xs.set! i .vacant) a) (moveArgs b ks) := by
-    induction ks with
-    | nil => exact fun kept => kept
-    | cons slot _ ih => exact fun kept => ih (kept.clear slot)
+theorem Agrees.moved (h : Agrees env regs slots) (args : List Nat) :
+    Agrees env (regs.moved args) (moveArgs slots args) := by
+  induction args generalizing regs slots with
+  | nil => exact h
+  | cons slot _ ih => exact ih (h.clear slot)
+
+private def sourceOf (ins : Registers) (index : Nat) (copy : Nat → Bool) (formal : Nat) :=
+  if copy formal then ins[formal]! else Atom.reply index formal
+
+def Registers.resume (regs : Registers) (args : List Nat) (index : Nat) (copy : Nat → Bool) : Registers :=
+  let value := sourceOf (regs.actuals args) index copy
+  args.zipIdx.foldl (fun r (slot,formal) => r.set! slot (value formal)) (regs.moved args)
+
+theorem Agrees.resume (h : Agrees env regs slots) (hit : env.calls[idx]? = some reply) (args : List Nat)
+    (copy : Nat → Bool) (same : ∀ j, copy j → reply.returned[j]! = (args.map fun slot => slots[slot]!).toArray[j]!) :
+    Agrees env (regs.resume args idx copy) (restoreArgs (moveArgs slots args) args reply.returned) := by
+  let value := sourceOf (regs.actuals args) idx copy
+  have got (i : Nat) : (value i).value env = reply.returned[i]! := by
+    unfold value sourceOf
+    split
+    · rename_i saved
+      rw [same i saved]
+      exact (h.actuals args).value i
+    · simp [Atom.value, hit]
   have restore (pairs : List (Nat × Nat)) : ∀ {a b}, Agrees env a b →
-      Agrees env (pairs.foldl (fun r (slot, formal) => r.set! slot (.reply idx formal)) a)
+      Agrees env (pairs.foldl (fun r (slot, formal) => r.set! slot (value formal)) a)
         (pairs.foldl (fun s (slot, formal) => s.set! slot reply.returned[formal]!) b) := by
     induction pairs with
     | nil => exact fun kept => kept
     | cons pair _ ih =>
       obtain ⟨slot, formal⟩ := pair
-      exact fun kept => ih (kept.put (atom := .reply idx formal) (by simp [Atom.value, hit]) slot)
-  exact restore _ (move _ h)
+      exact fun kept => ih (kept.put (got formal) slot)
+  exact restore _ (h.moved args)
 
 structure Test where
   cmp : IR.Cmp

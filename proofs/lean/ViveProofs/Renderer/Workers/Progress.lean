@@ -78,10 +78,10 @@ private theorem integer_progress (typed : Typing.WellTyped graph root notes)
       ready.next typed hit .success (integer_supplies ready.supplied)⟩
     simp [advance,hit,runOp,scalarResult,readX,readY,ev,bind,Except.bind,pure,Except.pure]
 
-theorem progress (cert : ScalarC.Workers.Certificate q w) (atPC : pc ∈ cert.pcs)
+theorem progress_point (proved : ScalarC.Workers.Point q w pcs pc)
     (typed : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
     (live : Aligned w addr store slots) : Progress graph root notes policy q pc slots m := by
-  obtain ⟨_,_,hit,_,rule⟩ := cert.sites pc atPC
+  obtain ⟨_,_,hit,_,rule⟩ := proved
   cases rule with
   | division h => exact Words.Division.progress typed ready live hit h.1
   | word h => exact Words.progress typed ready live hit h
@@ -116,5 +116,10 @@ theorem progress (cert : ScalarC.Workers.Certificate q w) (atPC : pc ∈ cert.pc
     refine ⟨.next ⟨q,yes,copied slots mv src dst v⟩ [] m,?_,
       ready.next typed hit .success (copy_supplies op ready.supplied)⟩
     cases op <;> simp [advance,hit,runOp,scalarResult,found,copied,bind,Except.bind,pure,Except.pure]
+
+theorem progress (cert : ScalarC.Workers.Certificate q w) (atPC : pc ∈ cert.pcs)
+    (typed : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
+    (live : Aligned w addr store slots) : Progress graph root notes policy q pc slots m :=
+  progress_point (cert.sites pc atPC) typed ready live
 
 end ViveProofs.Renderer.Workers

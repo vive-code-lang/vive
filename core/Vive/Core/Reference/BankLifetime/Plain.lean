@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.BankLifetime.Growth
+import Vive.Core.Reference.BankLifetime.Storage
 
 namespace Vive.Core.Reference.BankLifetime
 open FrameOccupancy.Composition (source_slot)
@@ -7,7 +8,7 @@ open FrameOccupancy.Composition (source_slot)
 /-- These primitive forms retain each surviving top-level owner in its
     slot. Operations that extract an owner from a product need additional
     origin evidence. -/
-def ordinary : Op → Bool
+private def sameSlot : Op → Bool
   | .scalar _ (.copy ..) | .scalar _ (.project ..) => false
   | .set .. | .countZeros .. | .bin .. | .divmod .. | .cmp .. | .boolEq .. | .select .. | .lookup ..
   | .load .. | .store .. | .openSpan .. | .clear .. | .endLoans .. | .scalar ..
@@ -15,7 +16,9 @@ def ordinary : Op → Bool
   | .byteLoad .. | .byteStore .. | .slen .. | .scap .. | .shas .. | .openSlice .. => true
   | _ => false
 
-private theorem scalar (raw : scalarResult ss op = .ok (some v)) (allowed : ordinary (.scalar i op)) :
+def ordinary (op : Op) := sameSlot op || structural op
+
+private theorem scalar (raw : scalarResult ss op = .ok (some v)) (allowed : sameSlot (.scalar i op)) :
     Grows old (some v) := by
   cases op <;> try contradiction
   case integer =>
@@ -45,7 +48,7 @@ private theorem store (raw : runOp policy ss m (.store i pos val) = .ok out) : R
   · exact .same _
   · exact .set (.replace (source_slot slot) (by simp [Array.set!_eq_setIfInBounds]))
 
-theorem retains (allowed : ordinary op = true) (raw : runOp policy ss m op = .ok out) : Retains ss out.slots := by
+private theorem rawRetains (allowed : sameSlot op = true) (raw : runOp policy ss m op = .ok out) : Retains ss out.slots := by
   cases op <;> try contradiction
   case store => exact store raw
   case scalar d f =>
@@ -90,5 +93,8 @@ theorem retains (allowed : ordinary op = true) (raw : runOp policy ss m op = .ok
       | exact .same _
       | exact .set (by simp [Grows])
       | exact (Retains.set (by simp [Grows])).trans (.set (by simp [Grows]))
+
+theorem retains (allowed : ordinary op = true) (raw : runOp policy ss m op = .ok out) : Retains ss out.slots :=
+  (Bool.or_eq_true_iff.mp allowed).elim (fun h => rawRetains h raw) (fun h => structure_retains h raw)
 
 end Vive.Core.Reference.BankLifetime

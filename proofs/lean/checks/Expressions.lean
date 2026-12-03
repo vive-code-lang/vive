@@ -1,0 +1,53 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Lean
+import ViveProofs.Expressions.Document
+
+open Vive.Compiler.Correspondence.Lexical
+open ViveProofs.Expressions
+
+run_cmd
+  -- At 10 the first operand refuses. Advancing to the second operand
+  -- would enter a loop that keeps testing the same input.
+  let path := "../../surface/tests/programs/scalars.vive"
+  let text ← IO.FS.readFile path
+  let name := "evaluation_order"
+  let cert ← IO.ofExcept (Document.certifyText text name)
+  let original := Program.ofModule cert.front.checked
+  unless original.execute 2 (some name) [10] == some ([⟨"bump",[10],none⟩],none) do
+    throwError "expected refusal from the first operand"
+  let changed := text.replace "first(bump(n), stall(n))" "first(stall(n), bump(n))"
+  let input ← IO.ofExcept (Vive.Compiler.fromSource changed)
+  let (graph, names) ← IO.ofExcept (input.prepareRoots name)
+  if (certifyFrontend cert.front graph names name name).isOk then
+    throwError "accepted a selected worker that evaluates the divergent operand first"
+
+  -- The saved count survives assignment to the variable supplying it.
+  let files ← Vive.Source.load "../../surface/tests/count-iteration/program.vive"
+  let counted ← IO.ofExcept (Document.certifyFiles files "capture_bound")
+  let model := Program.ofModule counted.front.checked
+  unless model.execute 6 (some "capture_bound") [4,0,0] == some ([],some 4) do
+    throwError "expected four visits to the captured range"
+
+  -- The remainder can be published when the mathematical quotient
+  -- exceeds the signed carrier. Each operation has its own guard.
+  let divided ← Vive.Source.load "../../surface/tests/numeric/signed/divmod/source.vive"
+  for (name, expected) in [("quotient",none),("remainder",some (0 : UInt64))] do
+    let division ← IO.ofExcept (Document.certifyFiles divided name)
+    let actual := (Program.ofModule division.front.checked).execute 1 (some name) [UInt64.ofNat (2^63),-1]
+    unless actual == some ([],expected) do throwError "unexpected signed {name} at min / −1"
+
+  -- The public outcome has four alternatives. Forwarding preserves
+  -- its active record and its zero padding through both calls.
+  let packets ← Vive.Source.load "../../surface/tests/records/outcomes/public/packets.vive"
+  let forwarded ← IO.ofExcept (Document.certifyFiles packets "forward_reply" (form := .vector))
+  let p := Program.ofModule forwarded.front.checked
+  unless (p.evaluate 2 (some "forward_reply") [17,1]).map Prod.snd == some (some [0,17,1,0]) do
+    throwError "incorrect payload through the nested outcome call"
+  unless p.evaluate 1 (some "copy_reply") [0,17,1,1] == some ([],none) do
+    throwError "accepted nonzero padding in a public outcome"
+
+  -- Replacing the scrutinee leaves the previously bound payload intact.
+  let bindings ← Vive.Source.load "../../surface/tests/pattern-bindings/program.vive"
+  let pattern ← IO.ofExcept (Document.certifyFiles bindings "snapshot_value" (form := .vector))
+  unless (Program.ofModule pattern.front.checked).execute 1 (some "snapshot_value") [1,6] == some ([],some 6) do
+    throwError "lost the saved payload after replacing its source"
