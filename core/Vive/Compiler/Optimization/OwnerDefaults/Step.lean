@@ -14,7 +14,7 @@ theorem returning (fits : Fits g p.stack ks) (resume_ : resume p b = some dest) 
   cases fits with
   | root => contradiction
   | @call parent tail rest args y n f ps selected fits =>
-    simp only [resume] at resume_
+    simp only [resume,Initialization.Flow.resume] at resume_
     cases pos : args[i]? with
     | none => rw [pos] at resume_; contradiction
     | some j =>
@@ -72,7 +72,7 @@ private theorem call_transfer (selected : g.findProc? p.name = some q) (fits : F
 
 theorem at_step (selected : g.findProc? p.name = some q) (site : q.code[p.pc]? = some (.step op y n))
     (hit : action g words p = some a) : operation g words p op y n = some a := by
-  unfold action at hit
+  unfold action Initialization.Flow.action at hit
   rw [selected] at hit
   simpa only [Option.bind_eq_bind,Option.some_bind,site] using hit
 
@@ -98,7 +98,7 @@ theorem patch_advance (selected : g.findProc? p.name = some q) (fits : Fits g p.
   by_cases eq : d.before = d.after
   · rw [d.same eq]; exact Together.same Matching.same _
   obtain ⟨a,hit,ok⟩ := safe.step eq
-  unfold action at hit
+  unfold action Initialization.Flow.action at hit
   rw [selected] at hit
   simp only [Option.bind_eq_bind,Option.some_bind] at hit
   cases site : q.code[p.pc]? with
