@@ -8,70 +8,116 @@ open Vive.Surface.Frame (CodeGroup)
 
 def bytes (name : String) := name.toUTF8.data.toList
 
-/-- A finite check on the declared names suffices for all possible byte
-    inputs, because the physical slots and the distinct tags have equal
-    cardinality and a probe can match just one spelling. -/
-def Valid (table : Image) (g : CodeGroup) : Prop :=
-  table.tags.size = g.members.size ∧ ∀ entry ∈ g.members.toList,
-    (query table (bytes entry.1)).map UInt64.toNat = some entry.2
+/-- Select the lookup key of a member by name and tag. -/
+abbrev Keys := String → Nat → Option (List UInt8)
 
-instance (table : Image) (g : CodeGroup) : Decidable (Valid table g) := by unfold Valid; infer_instance
+/-- A finite check on the declared keys suffices for all possible byte
+    inputs, because the physical slots and the distinct tags have equal
+    cardinality and a probe can match just one byte string. -/
+def Valid (table : Image) (g : CodeGroup) (keys : Keys) : Prop :=
+  table.tags.size = g.members.size ∧ ∀ entry ∈ g.members.toList,
+    ((keys entry.1 entry.2).bind (query table)).map UInt64.toNat = some entry.2
+
+instance (table : Image) (g : CodeGroup) (keys : Keys) : Decidable (Valid table g keys) := by
+  unfold Valid
+  infer_instance
 
 private def tags (t : Image) := t.tags.toList.map UInt64.toNat
 
-private theorem known (valid : Valid t g) (mem : (name,i) ∈ g.members.toList) :
-    ∃ v, query t (bytes name) = some v ∧ v.toNat = i := by
+private theorem known (valid : Valid t g keys) (mem : (name,i) ∈ g.members.toList) :
+    ∃ input v, keys name i = some input ∧ query t input = some v ∧ v.toNat = i := by
   have hit := valid.2 _ mem
-  cases run : query t (bytes name) with
-  | none => simp [run] at hit
-  | some v => exact ⟨v,rfl,by simpa [run] using hit⟩
+  cases key : keys name i with
+  | none => simp [key] at hit
+  | some input =>
+    cases got : query t input with
+    | none => simp [key,got] at hit
+    | some v => exact ⟨input,v,rfl,got,by simpa [key,got] using hit⟩
 
 private theorem stored {j : Nat} {v : UInt64} (read : t.tags[j]? = some v) : (tags t)[j]? = some v.toNat := by
   simp [tags,read]
 
-private theorem permutation (group : Group g raw) (valid : Valid t g) :
+private theorem permutation (group : Group g raw) (valid : Valid t g keys) :
     (g.members.toList.map Prod.snd).Perm (tags t) := by
   refine perm_of_subset group.index.legal.values ?_ (by simpa [tags] using valid.1.symm)
   intro i member
   obtain ⟨⟨name,tag⟩,mem,rfl⟩ := List.mem_map.mp member
-  obtain ⟨v,ok,rfl⟩ := known valid mem
+  obtain ⟨_,v,_,ok,rfl⟩ := known valid mem
   obtain ⟨j,hit,_⟩ := queried ok
   exact List.mem_of_getElem? (stored hit)
 
-/-- A successful search of the four checked tables is exactly a name and
-    tag of the originating family. The proof covers empty, partial, foreign
-    and non-text byte inputs as well as every stored name. -/
-theorem query_iff (group : Group g raw) (valid : Valid t g) (input : List UInt8) (v : UInt64) :
-    query t input = some v ↔ ∃ name, bytes name = input ∧ Has raw name v.toNat := by
+private theorem belongs (group : Group g raw) (h : Has raw name i) : (name,i) ∈ g.members.toList := by
+  obtain ⟨_,numbered,mem⟩ := h
+  rw [group.numbered.unique numbered]
+  exact mem
+
+theorem Valid.available (valid : Valid t g keys) (group : Group g raw) (h : Has raw name i) :
+    ∃ input, keys name i = some input ∧ input ≠ [] := by
+  obtain ⟨input,_,key,hit,_⟩ := known valid (belongs group h)
+  exact ⟨input,key,by rintro rfl; change none = some _ at hit; contradiction⟩
+
+private theorem unique_tag {xs : List (String × Nat)} (unique : (xs.map Prod.snd).Nodup)
+    (l : (a,i) ∈ xs) (r : (b,i) ∈ xs) : a = b := by
+  induction xs with
+  | nil => contradiction
+  | cons x xs ih =>
+    obtain ⟨fresh,tail⟩ := List.nodup_cons.mp unique
+    cases List.mem_cons.mp l with
+    | inl eq =>
+      subst x
+      cases List.mem_cons.mp r with
+      | inl eq => exact (Prod.mk.inj eq).1.symm
+      | inr mem => exact (fresh (List.mem_map.mpr ⟨_,mem,rfl⟩)).elim
+    | inr left =>
+      cases List.mem_cons.mp r with
+      | inl eq =>
+        subst x
+        exact (fresh (List.mem_map.mpr ⟨_,left,rfl⟩)).elim
+      | inr right => exact ih tail left right
+
+theorem Valid.unique (valid : Valid t g keys) (group : Group g raw)
+    (l : Has raw a i) (r : Has raw b j) (same : keys a i = keys b j) : a = b ∧ i = j := by
+  have x := belongs group l
+  have y := belongs group r
+  have first := valid.2 _ x
+  have second := valid.2 _ y
+  rw [same] at first
+  have id : i = j := Option.some.inj (first.symm.trans second)
+  subst j
+  exact ⟨unique_tag group.index.legal.values x y,rfl⟩
+
+/-- A successful search of the four checked tables identifies exactly
+    the key and tag of a member of the originating family. -/
+theorem query_iff (group : Group g raw) (valid : Valid t g keys) (input : List UInt8) (v : UInt64) :
+    query t input = some v ↔ ∃ name, keys name v.toNat = some input ∧ Has raw name v.toNat := by
   constructor
   · intro hit
     obtain ⟨j,entry,matched⟩ := queried hit
     have slots := permutation group valid
     have distinct := slots.nodup_iff.mp group.index.legal.values
-    obtain ⟨⟨name,tag⟩,member,tagEq⟩ :=
+    obtain ⟨⟨name,id⟩,member,tagEq⟩ :=
       List.mem_map.mp (slots.mem_iff.mpr (List.mem_of_getElem? (stored entry)))
-    change tag = v.toNat at tagEq
-    subst tag
-    obtain ⟨candidate,known_,same⟩ := known valid member
+    change id = v.toNat at tagEq
+    subst id
+    obtain ⟨key,candidate,k,known_,same⟩ := known valid member
     cases UInt64.toNat_inj.mp same
-    obtain ⟨k,entry',matched'⟩ := queried known_
+    obtain ⟨p,entry',matched'⟩ := queried known_
     have sameIndex := List.getElem?_inj (List.getElem?_eq_some_iff.mp (stored entry)).1 distinct
       ((stored entry).trans (stored entry').symm)
-    subst k
-    exact ⟨name,probe_unique matched' matched,_,group.numbered,member⟩
-  · rintro ⟨name,rfl,_,numbered,mem⟩
-    have source := group.numbered.unique numbered
-    rw [←source] at mem
-    obtain ⟨candidate,hit,same⟩ := known valid mem
+    subst p
+    rw [probe_unique matched' matched] at k
+    exact ⟨name,k,_,group.numbered,member⟩
+  · rintro ⟨name,k,mem⟩
+    obtain ⟨key,candidate,match_,hit,same⟩ := known valid (belongs group mem)
+    rw [Option.some.inj (match_.symm.trans k)] at hit
     rw [hit,UInt64.toNat_inj.mp same]
 
-theorem miss_iff (group : Group g raw) (valid : Valid t g) (input : List UInt8) :
-    query t input = none ↔ ∀ name i, Has raw name i → bytes name ≠ input := by
+theorem miss_iff (group : Group g raw) (valid : Valid t g keys) (input : List UInt8) :
+    query t input = none ↔ ∀ name i, Has raw name i → keys name i ≠ some input := by
   constructor
-  · rintro miss name i ⟨_,numbered,entry⟩ rfl
-    rw [←group.numbered.unique numbered] at entry
-    obtain ⟨_,ok,_⟩ := known valid entry
-    rw [miss] at ok
+  · rintro miss name i mem eq
+    obtain ⟨key,_,k,ok,_⟩ := known valid (belongs group mem)
+    rw [Option.some.inj (k.symm.trans eq),miss] at ok
     contradiction
   · intro absent
     cases q : query t input with

@@ -11,10 +11,10 @@ codes Kind lookup decode
   Ready=32 Prepared
   MultiwordState00A0 MultiwordState00B0=0xffffffffffffffff
 end
-codes Channel c VIVE_CODES_CHANNEL lookup channel
+codes Channel c VIVE_CODES_CHANNEL lookup channel by label
   columns flags:u8 label:bytes
   Input 1 \"in\"
-  Output 2 \"out\"
+  Output 2 \"\\xffout\\0\"
 end"
   let files : Vive.Source.Files := {texts := [("status.vive",text)]}
   for root in ["status_decode","status_channel"] do
