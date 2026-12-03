@@ -106,7 +106,7 @@ where
                          declaration := helper, signature := callee.frame, params := sig.params}
     return some (.framed child)
 
-private def frameSource (layouts : Thunk (Result Layouts)) (environment : Source.FrameInterface) (unit : Surface.Frame.Pending) (file proc : String)
+def frameSource (layouts : Thunk (Result Layouts)) (environment : Source.FrameInterface) (unit : Surface.Frame.Pending) (file proc : String)
     (types : Surface.Frame.TypeNames) (resolve : String → Option String) : Result (Option Authored) := do
   let mut scopes := []
   for d in unit.unit.declarations do
@@ -235,7 +235,7 @@ private def valueSources (front : Surface.Pipeline) (layouts : Std.HashMap Strin
 
 /-- A physical declaration can enclose either Surface language. Ask
     the source loader for the block before it emits any instructions. -/
-private def direct (schemas : Thunk (Result Layouts)) (environment : Source.FrameInterface)
+def directSource (schemas : Thunk (Result Layouts)) (environment : Source.FrameInterface)
     (file proc : String) (captured : Surface.Package.FramedText)
     (resolve : String → Option String) : Result (Option Authored) := do
   if let some body ← LogicalSource.find schemas environment file proc captured resolve then return some body
@@ -298,7 +298,7 @@ private def declaredProvider (layouts : Thunk (Result Layouts)) (names : Definit
   if Selection.SameContract d q.decl then return true
   throw s!"provider declaration differs at '{q.decl.sourceName}'"
 
-private def withProjection (names : Definitions) (index : Slices.Index) (q : CheckedProc)
+def withProjection (names : Definitions) (index : Slices.Index) (q : CheckedProc)
     (read : String → (String → Option String) → Result (Option Authored)) : Result (Option Authored) := do
   let some b := index[q.decl.name]? | read q.decl.name (names.member q.decl)
   let some orig := b.original? | return some (.framed {
@@ -343,7 +343,7 @@ def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
       let prepared := files.preparedFrames.getD origin {}
       if prepared.headers.isEmpty && !Source.hasEmbedded src then return none
       let env := environment imports prepared.scope
-      direct layouts env origin n (.ofFile src prepared scope imports.tables) resolve
+      directSource layouts env origin n (.ofFile src prepared scope imports.tables) resolve
 
 /-- Keep the client's admitted lexical types and provider call plans.
     Workers from the library still use their own defining files. -/
@@ -380,7 +380,7 @@ private def vocabulary (units : List Package.Unit) :
       shared := {environment shared own with calls := shared.calls.publish own.calls}
   return ({shared with calls := shared.calls.bindAliases}, files)
 
-private def packageSource (layouts : Thunk (Result Layouts)) (v : Source.FrameInterface × Std.HashMap String Source.FrameInterface)
+def packageSource (layouts : Thunk (Result Layouts)) (v : Source.FrameInterface × Std.HashMap String Source.FrameInterface)
     (a : Package.Admitted) (q : CheckedProc) (n : String) (resolve : String → Option String) : Result (Option Authored) := do
   let own := v.2.getD q.decl.origin {}
   let shared := {v.1 with calls := {v.1.calls with directImports := own.calls.directImports}}
@@ -391,8 +391,8 @@ private def packageSource (layouts : Thunk (Result Layouts)) (v : Source.FrameIn
   if let some captured := a.sources.direct[q.decl.origin]? then
     if let some ctx := captured.owner? then
       let calls := a.sources.frameScope ctx v.1.calls env.calls
-      return ← direct layouts {env with calls} q.decl.origin n captured (inModule ctx ∘ captured.names.symbol)
-    return ← direct layouts env q.decl.origin n captured (resolve ∘ captured.names.symbol)
+      return ← directSource layouts {env with calls} q.decl.origin n captured (inModule ctx ∘ captured.names.symbol)
+    return ← directSource layouts env q.decl.origin n captured (resolve ∘ captured.names.symbol)
   let some index := a.sources.index? | return none
   let checked : Surface.CheckedModule := {types := index.types,functions := index.functions}
   let values := valueSources ⟨#[],checked,index.providers,index.ownership⟩ index.layouts resolve
