@@ -26,7 +26,7 @@ theorem Chain.map {R : α → α → Prop} {S : β → β → Prop} (c : Chain R
 
 theorem Chain.zero (h : Chain R a 0 b) : a = b := by cases h; rfl
 
-private theorem Chain.remove (h : Chain R a k x) (diamond : Diamond R) (terminal : Normal R x) (take : R a b) :
+theorem Chain.remove (h : Chain R a k x) (diamond : Diamond R) (terminal : Normal R x) (take : R a b) :
     ∃ n, k = n+1 ∧ Chain R b n x := by
   induction h generalizing b with
   | stop => exact (terminal take).elim

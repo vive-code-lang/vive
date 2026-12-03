@@ -20,6 +20,7 @@ import ViveProofs.HostEntry.ByteOrigins
 import ViveProofs.Imports
 import ViveProofs.Grammar.Lexer
 import ViveProofs.HostEntry.Schedules
+import ViveProofs.Concurrency.Communication.Service
 import ViveProofs.Inference
 import ViveProofs.Libraries
 import ViveProofs.Optimization
