@@ -879,9 +879,14 @@ possibly nested alias.
 [Consumer installation](../../proofs/lean/ViveProofs/Effects/Package/Consumer/Transfer.lean)
 
 The logical package resolver carries a token array in each member
-signature. `Package.member_name_iff` proves that its physical keys
-identify the full package, module and procedure names, including
-Unicode spellings. `Package.resolve_iff` characterizes lookup through
+signature. `Package.physical_name_iff` proves that a physical key
+identifies its full ordered sequence of UTF-8 components, including
+empty and Unicode strings. Shared members use package, module and
+procedure names. File-local procedures include their source path
+as a fourth component. `unit_symbol_apart` proves disjointness even
+when a dependency package identity spells a local module’s origin.
+`Workers.apart_physical` separates all such keys from generated
+numeric instances. `Package.resolve_iff` characterizes lookup through
 a finite chain of visible imports, removing supplied parameters in
 order and requalifying the exposed types. Its memoization preserves
 the selected member, and `Package.cycle` excludes a cyclic chain.
