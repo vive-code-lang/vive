@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Declarations.BodyRules
 import ViveProofs.Parser.Declarations.Literal
 import ViveProofs.Parser.Declarations.Members
 import ViveProofs.Parser.Declarations.Names
@@ -16,8 +17,6 @@ open scoped Vive.Surface.Pass.Recursion
 local infixr:60 " ⋅ " => Rule.seq
 
 abbrev Arg := Token × Expr
-
-def ScalarRead (s : Cursor) (e : Expr) (t : Cursor) := ReadExpr 1 s e t ∧ scalarExpr e
 
 inductive Binding (atom : Cursor → Expr → Cursor → Prop) (s : Cursor) : Arg → Cursor → Prop
   | bound (name : Named s (token s).text) (colon : (token (advance s)).text = ":")

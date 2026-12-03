@@ -17,7 +17,7 @@ open Grammar.Lexer (ParserInput)
 open Grammar.Rule (ref)
 
 theorem source_iff : parseModule path text role = .ok m ↔
-    ∃ tokens t, ParserInput path text false tokens ∧ ModuleForm path role (start path tokens) m t := by
+    ∃ tokens t, ParserInput path text false tokens ∧ ModuleForm parserBodies path role (start path tokens) m t := by
   simp only [parseModule_iff,Grammar.Lexer.valueTokens_iff]
 
 /-- Static obligations for interpreting the value reader in an edition
@@ -52,7 +52,7 @@ def readerProfile (path text : String) : Profile :=
 
 theorem parseModule_derives (read : parseModule path text = .ok m)
     (ordinary : Plain m.declarations.toList) (ok : ProgramRules g) :
-    ∃ ts t, ParserInput path text false ts ∧ ModuleForm path .source (start path ts) m t ∧
+    ∃ ts t, ParserInput path text false ts ∧ ModuleForm parserBodies path .source (start path ts) m t ∧
       t.pos + 1 = ts.size ∧ Grammar.Derives g Grammar.Lexical.vocabulary (ref "program") ts.toList.dropLast := by
   obtain ⟨ts,t,input,form⟩ := source_iff.mp read
   exact ⟨ts,t,input,form,form.derives ordinary ok.shapes ok.sentinel (source_blocks ok input) (terminated input)⟩

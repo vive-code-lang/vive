@@ -35,12 +35,12 @@ def Ordinary (f : FunctionDecl) : Prop :=
   | .provider .. | .signature | .statements .. => True
   | _ => False
 
-inductive Procedure (pub : Bool) (role : ModuleRole) (s : Cursor) : FunctionDecl → Cursor → Prop
+inductive Procedure (forms : BodyRules) (pub : Bool) (role : ModuleRole) (s : Cursor) : FunctionDecl → Cursor → Prop
   | ordinary (normal : (token s).text ≠ "=") (binders : Binders role s bs u)
       (route : Routes bs u false) (header : Signature pub role bs u f v)
-      (tail : Definition f v out t) : Procedure pub role s out t
+      (tail : Definition forms f v out t) : Procedure forms pub role s out t
 
-theorem Procedure.ordinaryBody (p : Procedure pub role s f t) : Ordinary f := by
+theorem Procedure.ordinaryBody (p : Procedure forms pub role s f t) : Ordinary f := by
   obtain ⟨_,_,_,sig,tail⟩ := p
   cases tail <;> cases sig <;> trivial
 
@@ -58,7 +58,7 @@ private theorem forwarded_special (plain : Ordinary f) : ¬ Reads (forwarded sta
     intro eq; subst f; exact plain
   simp [forwarded,operation_special plain,reads_ite,impossible]
 
-theorem procedure_iff (plain : Ordinary f) : Reads (functionDecl pub start role) s f t ↔ Procedure pub role s f t := by
+theorem procedure_iff (plain : Ordinary f) : Reads (functionDecl pub start role) s f t ↔ Procedure parserBodies pub role s f t := by
   simp [functionDecl,forwarded_special plain,lexical_special plain,route_iff,signature_iff,definition_iff,
     binders_iff,and_assoc,exists_and_left]
   constructor
@@ -67,10 +67,10 @@ theorem procedure_iff (plain : Ordinary f) : Reads (functionDecl pub start role)
   · rintro ⟨normal,bs_,route,sig,tail⟩
     exact ⟨normal,_,_,bs_,route,_,_,sig,tail⟩
 
-theorem procedure_exact : Reads (functionDecl pub start role) s f t ∧ Ordinary f ↔ Procedure pub role s f t :=
+theorem procedure_exact : Reads (functionDecl pub start role) s f t ∧ Ordinary f ↔ Procedure parserBodies pub role s f t :=
   ⟨fun ⟨ok,r⟩ => (procedure_iff r).mp ok, fun p => ⟨(procedure_iff p.ordinaryBody).mpr p,p.ordinaryBody⟩⟩
 
-theorem Procedure.span (p : Procedure pub role s f t) : Span s t := by
+theorem Procedure.span (p : Procedure parserBodies pub role s f t) : Span s t := by
   obtain ⟨_,bs,_,sig,tail⟩ := p
   have header := bs.span.trans sig.span
   exact header.trans tail.span
@@ -83,7 +83,7 @@ def packageShape := optional (literal "pub") ⋅ Rule.token "IDENT" ⋅ packageS
 private def tailShapes := endings.map fun r => ("function",functionShape r)
 def functionShapes := signatureShapes ++ (bindingShapes ++ (("package-signature",packageShape) :: tailShapes))
 
-theorem Procedure.syntax (p : Procedure pub role u f t) (ordinary : role ≠ .interface)
+theorem Procedure.syntax (p : Procedure parserBodies pub role u f t) (ordinary : role ≠ .interface)
     (name : Name s n u) (blocks : Blocks g u) (ok : Supplies g functionShapes) (plain : PlainNames s) :
     Syntax g (ref "function") s t := by
   obtain ⟨_,bind,_,sig,finish⟩ := p
@@ -98,7 +98,7 @@ theorem Procedure.syntax (p : Procedure pub role u f t) (ordinary : role ≠ .in
     (List.mem_cons_of_mem _ (List.mem_map.mpr ⟨tail,mem,rfl⟩))
   exact ((name.syntax plain).seq (binder.seq (h.seq last))).grant allowed
 
-theorem Procedure.package (p : Procedure pub .interface u f t) (bare : f.body = .signature)
+theorem Procedure.package (p : Procedure parserBodies pub .interface u f t) (bare : f.body = .signature)
     (public_ : Syntax g (optional (literal "pub")) base s) (name : Name s n u)
     (ok : Supplies g functionShapes) (plain : PlainNames s) :
     Syntax g (ref "package-signature") base t := by
