@@ -80,7 +80,7 @@ private def ordered (plan : Plan p) (place : Nat → String) (arg : Arg → Stri
       s!"      for (uint64_t phase = 0; phase < {period}; ++phase)" ++ " {",
       "        const uint64_t lane = group + phase;"]
   | none => lines := lines.push (s!"      for (uint64_t lane = 0; lane < {count}; ++lane)" ++ " {")
-  let used := plan.usedTerms validating
+  let (used, choices) := SignedLanes.choices exprs plan (plan.usedTerms validating)
   let bounds := plan.wordBounds.get
   for (node,i) in plan.body.terms.toList.zipIdx do
     unless used[i]! do continue
@@ -90,7 +90,7 @@ private def ordered (plan : Plan p) (place : Nat → String) (arg : Arg → Stri
         lines := lines ++ #[s!"        uint{span.layout.bytes * 8}_t lv{i};", "        {"] ++
           (readElement span.layout src).toArray ++ #[s!"          lv{i} = value;", "        }"]
         continue
-    lines := lines.push (SignedLanes.bind narrow exprs plan bounds i node)
+    lines := lines.push (SignedLanes.bind narrow exprs plan bounds i node choices[i]!)
   if validating then
     for t in plan.body.tests do lines := lines.push s!"        lane_ok &= (uint8_t){exprs.test plan bounds t};"
   for ((span,v),i) in fields do

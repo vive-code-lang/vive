@@ -55,6 +55,12 @@ def sobel_frames():
 
 
 def map_frames():
+    words = [0, 1, 1 << 32, (1 << 63) - 1, 1 << 63, (1 << 64) - 1] * 8 + [1 << 62]
+    folded = [((x << 31) ^ (x >> 31)) if x < 1 << 63 else x + (x >> 32) for x in words]
+    src = struct.pack(f"<{len(words)}Q", *words)
+    after = struct.pack(f"<{len(words)}I", *(y & 0xffffffff for y in folded))
+    yield Frame("fold_words", (src,), bytes(len(after)), (len(words),), True, after)
+
     deltas = [257 * i + 1 for i in range(49)]
     src = struct.pack(">49H", *deltas)
     initial = [i / 2 for i in range(49)]
