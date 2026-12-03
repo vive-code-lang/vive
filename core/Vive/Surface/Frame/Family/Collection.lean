@@ -44,6 +44,13 @@ def run (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (s : S
   if s.pos < lines.size then run path lines hidden (← visit path lines hidden s) else return s.families
 partial_fixpoint
 
+/-- Local definitions shadow the importing environment. -/
+def scope (path : String) (lines : Array String) (hidden : Std.HashSet Nat) (imports : DeclarationFamilies) :
+    Except String DeclarationFamilies := do
+  if lines.any (fun line => FamilyDirective.defines line.toSubstring) then
+    return imports.union (← run path lines hidden)
+  else return imports
+
 end Collection
 
 /-- A declaration family contributes code only when instantiated in a module.

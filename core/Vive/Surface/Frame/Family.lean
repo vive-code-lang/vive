@@ -71,10 +71,7 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
   let mut rows : Array ExpandedRow := #[]
   let (lines,hidden) := Source.Comments.templateRows source
   let defines := fun (s : String) => FamilyDirective.defines s.toSubstring
-  let families ← if lines.any defines then do
-    let own ← Collection.run path lines hidden
-    pure (own.fold (fun env n f => env.insert n f) imports)
-    else pure imports
+  let families ← Collection.scope path lines hidden imports
   let mut arithmetic := Source.WordArithmetic.checked
   let mut expanded := false
   let mut i := 0
