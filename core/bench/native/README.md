@@ -9,6 +9,11 @@ lake build nativeC
 CC=clang python3 bench/native/check.py
 ```
 
+The failure tests intercept thread creation and allocation. Linux wraps
+symbols at link time. On macOS, the test renames the calls when compiling
+the generated C and runtime. Its forwarding host still calls libc.
+The ordinary native comparisons use neither mechanism.
+
 For manual compilation and export commands, use the [native manual](../../tools/native.md).
 
 ## Calling a Core procedure from C or Rust

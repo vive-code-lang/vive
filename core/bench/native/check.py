@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -198,6 +199,14 @@ def check_rejections(backend, work):
     return len(sources)
 
 
+def wrap(*symbols):
+    # Apple ld has no --wrap. Redirect the calls in the generated translation
+    # units and compile the forwarding host separately against real libc.
+    if sys.platform == "darwin":
+        return [f"-D{name}=__wrap_{name}" for name in symbols]
+    return [f"-Wl,--wrap={name}" for name in symbols]
+
+
 def native_flags(observe):
     flags = ["-DVIVE_OBSERVE=1"] if observe else []
     return ["-O2", "-std=c11", "-pthread", *flags, f"-I{RUNTIME}"]
@@ -216,7 +225,7 @@ def check_thread_creation_failure(backend, compiler, work):
                       "  channel.close-tx\n  return ok\nend\n")
     pure = work / "pure.vive"
     pure.write_text("import helper.vive\n" + (EXAMPLES / "handoff.vive").read_text())
-    shim = (HERE / "pthread-create-failure.c", "-Wl,--wrap=pthread_create")
+    shim = (HERE / "pthread-create-failure.c", *wrap("pthread_create"))
     pure_exe = work / "pure"
     compile_native(backend, compiler, pure, pure_exe, *shim)
     result = subprocess.run([pure_exe], cwd=ROOT, capture_output=True, text=True, timeout=10)
@@ -242,13 +251,13 @@ def check_default_runtime(backend, compiler, work):
     shim = HERE / "trace-allocation-failure.c"
     stream = work / "production-channel"
     compile_native(backend, compiler, HERE / "channel-stream.vive", stream,
-                   shim, "-Wl,--wrap=realloc", observe=False)
+                   shim, *wrap("realloc"), observe=False)
     assert run([stream], timeout=10) == ""
 
     service = work / "production-service"
     # The service allocates its buffer with calloc. Releasing it needs no receipt node.
     compile_native(backend, compiler, EXAMPLES / "service.vive", service,
-                   shim, "-Wl,--wrap=malloc", observe=False)
+                   shim, *wrap("malloc"), observe=False)
     assert run([service], timeout=10) == ""
     result = subprocess.run([service, "--cancel"], cwd=ROOT, capture_output=True, text=True, timeout=10)
     assert (result.returncode, result.stdout) == (1, ""), (result.returncode, result.stdout, result.stderr)
@@ -258,10 +267,12 @@ def check_allocator_refusal(backend, compiler, work):
     source = work / "allocation-edges.c"
     source.write_text(run([backend, "export", HERE / "allocation-edges.vive", "probe", "vive_allocation_edges"]))
     host = work / "allocator-host.o"
-    run([compiler, "-O2", "-std=c11", "-c", HERE / "allocation-edges.c", "-o", host])
+    allocators = ("malloc", "calloc", "realloc")
+    real = [f"-D__real_{f}={f}" for f in allocators] if sys.platform == "darwin" else []
+    run([compiler, "-O2", "-std=c11", *real, "-c", HERE / "allocation-edges.c", "-o", host])
     exe = work / "allocation-edges"
     run([compiler, "-O3", "-flto", "-std=c11", "-pthread", f"-I{RUNTIME}", source, RUNTIME / "runtime.c",
-         host, "-Wl,--wrap=malloc", "-Wl,--wrap=calloc", "-Wl,--wrap=realloc", "-o", exe])
+         host, *wrap(*allocators), "-o", exe])
     run([exe])
 
 
@@ -295,7 +306,7 @@ def check_buffer_export(backend, compiler, work):
     call(bump, words, len(words), initial[0] + 1)
     call(bump, None, 0, None)
     call(bump, words, len(words), initial[0] + 1)
-    denied = load("grow-denied", HERE / "trace-allocation-failure.c", "-Wl,--wrap=realloc")
+    denied = load("grow-denied", HERE / "trace-allocation-failure.c", *wrap("realloc"))
     call(denied, words, len(words), None)
 
     for proc, diagnostic in [("extra_owner", "both exits"), ("missing_error_word", "both exits"),
