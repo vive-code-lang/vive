@@ -26,8 +26,11 @@ private theorem attach (names : Option FileNames) (raw : Module) (deps : List St
   | none => exact ⟨rfl,(Linked.refl raw).each⟩
   | some names => exact ⟨(link names raw).file,(link names raw).each⟩
 
-theorem moduleAt (reader : Reads files path) (read : files.moduleAt path text = .ok unit) :
-    ∃ raw, parseAt files path text = .ok raw ∧ Linked raw unit := by
+def relink (files : Files) (path : String) (raw : Module) : Module :=
+  {(files.names[path]?).elim raw (·.link raw) with dependencies := files.dependencies[path]?.getD []}
+
+theorem moduleAt_linked (reader : Reads files path) (read : files.moduleAt path text = .ok unit) :
+    ∃ raw, parseAt files path text = .ok raw ∧ unit = relink files path raw := by
   cases imp : files.frameImports[path]? <;>
     simp only [Files.moduleAt,reader.frame,reader.braces,Option.isNone_none,if_true,imp,pure_bind] at read
   all_goals
@@ -35,7 +38,12 @@ theorem moduleAt (reader : Reads files path) (read : files.moduleAt path text = 
     refine ⟨raw,by simpa [parseAt,imp] using input,?_⟩
     try obtain ⟨_,_,remaining⟩ := Result.bind_ok remaining
     cases Except.ok.inj remaining
-    exact attach _ _ _
+    rfl
+
+theorem moduleAt (reader : Reads files path) (read : files.moduleAt path text = .ok unit) :
+    ∃ raw, parseAt files path text = .ok raw ∧ Linked raw unit := by
+  obtain ⟨raw,source,rfl⟩ := moduleAt_linked reader read
+  exact ⟨raw,source,attach _ _ _⟩
 
 /-- The issuing declaration and instruction prior to lexical name
     substitution, with the original ordinal inside the declaration. -/

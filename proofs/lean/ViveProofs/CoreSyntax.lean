@@ -6,8 +6,7 @@ import ViveProofs.CoreSyntax.File.Names.Position
 import ViveProofs.CoreSyntax.Preamble.Format
 import ViveProofs.CoreSyntax.Linked.Physical
 import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
-import ViveProofs.CoreSyntax.Linked.PublicFields
-import ViveProofs.CoreSyntax.Linked.CapturedFields
+import ViveProofs.CoreSyntax.Linked.Authority
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Frame.Original
 import ViveProofs.CoreSyntax.Body.Position
@@ -128,8 +127,11 @@ and resolves its word type in the worker’s own scope.
 physical reader with arbitrary nominal imports and an original cache.
 `Linked.fromFiles_visible` carries the property for ordinary workers
 in the program produced by the frontend during captured-file admission.
-`Diagnostics.Captured.restored_visibility` covers every file in a
-restored snapshot of standalone physical texts. The guarantee refers
+`Linked.fromFiles_grants` supplies the original provider text, frame
+interval, literal typed field at its claimed ordinal and an expose
+clause in the same interval. `Grant.positions` locates the header
+and grant before the first end marker. `Diagnostics.Captured.restored_grants`
+applies to restored snapshots of standalone physical texts. The guarantee refers
 to the program supplied to the caller’s configuration function.
 `Schemas.inferred_iff` connects physical
 parameter inference to layout resolution for frame-free module sets.

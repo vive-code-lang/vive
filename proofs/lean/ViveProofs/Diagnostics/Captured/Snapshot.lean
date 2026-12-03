@@ -2,7 +2,7 @@
 import ViveProofs.Diagnostics.Captured.Physical
 import ViveProofs.CoreSyntax.File.Names.Original
 import ViveProofs.Diagnostics.Signatures.Origin
-import ViveProofs.CoreSyntax.Linked.CapturedFields
+import ViveProofs.CoreSyntax.Linked.Authority
 
 /-! Physical rows of snapshots restored against their full import environment. -/
 namespace ViveProofs.Diagnostics.Captured
@@ -13,8 +13,6 @@ open Vive.Source (Files Texts FrameSource)
 def snapshot (texts : Texts) (deps : Std.HashMap String (List String)) : Files := {texts,dependencies := deps}
 
 def standalone (texts : Texts) := ∀ path text, (path,text) ∈ texts → CoreSyntax.File.standalone text
-
-def Textual.all (files : Files) := ∀ path text, (path,text) ∈ files.texts → Textual files path text
 
 private theorem plain (h : CoreSyntax.File.standalone text) : Vive.Surface.Frame.isModule text = false := by
   simp only [CoreSyntax.File.standalone,Bool.and_eq_true,Bool.not_eq_true'] at h
@@ -97,5 +95,13 @@ theorem restored_visibility {checked : Vive.Core.Checked} (all : standalone text
     (done : Vive.Compiler.fromFiles out configure = .ok checked) :
     CoreSyntax.Linked.Admission out (fun _ _ => True) configure checked :=
   CoreSyntax.Linked.admission done (fun path text mem _ => (restored all read).2 path text mem)
+
+/-- In a restored physical snapshot the defining source text supplies
+    a word field and an explicit exposure for each spellable foreign
+    branded argument in the frontend program. -/
+theorem restored_grants {checked : Vive.Core.Checked} (all : standalone texts) (read : (snapshot texts deps).restore #[] = .ok out)
+    (done : Vive.Compiler.fromFiles out configure = .ok checked) :
+    CoreSyntax.Linked.Authority out configure checked :=
+  CoreSyntax.Linked.fromFiles_grants (restored all read).2 done
 
 end ViveProofs.Diagnostics.Captured
