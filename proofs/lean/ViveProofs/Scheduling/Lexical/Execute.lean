@@ -6,19 +6,19 @@ import Vive.Core.Reference.Interleaving.Execute
 namespace ViveProofs.Scheduling.Lexical
 open Vive.Core Reference
 
-open Vive.Compiler.Correspondence.Lexical (resultWidth Packet emitted)
+open Vive.Compiler.Correspondence.Lexical (resultWidth Packet Encoding)
 open Vive.Compiler.Correspondence.Lexical.Borrowed (Actuals aligned returned)
 open Interleaving
 open Vive.Runtime.Service (RunOptions)
 
 /-- Supply the grants from the selected entry's descriptor. -/
 def executes (p : Checked) (q : CheckedProc) (cfg : RunOptions) (policy : RunPolicy) (xs : Actuals) (mem : Memory)
-    (value : Option Packet) (final : Memory) :=
+    (value : Option Packet) (final : Memory) (layout := Encoding.packet) :=
   aligned q xs ∧ ∃ n slots out,
     Scheduler.execute p q (arguments q xs) (Runnable.grants q) cfg policy n mem = .ok out ∧
-      out.stop = .returned value.isSome slots ∧ out.memory = final ∧ emitted xs.length (resultWidth q) value slots ∧ returned xs slots
+      out.stop = .returned (layout.flag value) slots ∧ out.memory = final ∧ layout.exposed xs.length (resultWidth q) value slots ∧ returned xs slots
 
-private theorem scheduled (h : executes p q cfg policy xs mem v final) : emits p q cfg policy xs mem v final := by
+private theorem scheduled (h : executes p q cfg policy xs mem v final layout) : emits p q cfg policy xs mem v final layout := by
   obtain ⟨args,n,slots,out,run,stop,memory,outcome⟩ := h
   obtain ⟨result,held,banks,w,r,rfl⟩ := Schedule.executed_iff.mp run
   change result = _ at stop
@@ -26,17 +26,17 @@ private theorem scheduled (h : executes p q cfg policy xs mem v final) : emits p
   exact ⟨args,List.range n,slots,held,banks,w,r,memory,outcome⟩
 
 def invokes (p : Checked) (q : CheckedProc) (policy : RunPolicy) (xs : Actuals) (mem : Memory)
-    (value : Option Packet) (final : Memory) :=
+    (value : Option Packet) (final : Memory) (layout := Encoding.packet) :=
   aligned q xs ∧ ∃ n slots, Scheduler.callable p q (arguments q xs) policy n mem =
-    .ok (.returned value.isSome slots,final) ∧ emitted xs.length (resultWidth q) value slots ∧ returned xs slots
+    .ok (.returned (layout.flag value) slots,final) ∧ layout.exposed xs.length (resultWidth q) value slots ∧ returned xs slots
 
 namespace Certificate
-variable (c : Certificate src p name target denials nominal)
+variable (c : Certificate src p name target denials nominal layout)
 
 /-- ABI alignment follows from either side of the equivalence.
     Read-only workers allow every initial memory. -/
 theorem all_schedules (m : c.assumptions xs mem) :
-    (src.serial policy denials).produces name xs mem value final ↔ emits p c.proc cfg policy xs mem value final := by
+    (src.serial policy denials).produces name xs mem value final ↔ emits p c.proc cfg policy xs mem value final layout := by
   constructor
   · intro h
     exact (c.emits_iff (c.accepts (alignment c.lexical h) m)).mp h
@@ -44,7 +44,7 @@ theorem all_schedules (m : c.assumptions xs mem) :
     exact (c.emits_iff (c.accepts h.1 m)).mpr h
 
 theorem executes_iff (m : c.assumptions xs mem) :
-    (src.serial policy denials).produces name xs mem value final ↔ executes p c.proc cfg policy xs mem value final := by
+    (src.serial policy denials).produces name xs mem value final ↔ executes p c.proc cfg policy xs mem value final layout := by
   constructor
   · intro h
     have align := (alignment c.lexical h)
@@ -54,7 +54,7 @@ theorem executes_iff (m : c.assumptions xs mem) :
   · exact fun h => (c.all_schedules m).mpr (scheduled h)
 
 theorem callable_iff (m : c.assumptions xs mem) (allowed : p.procs.any Capabilities.usesSchedule → Capabilities.checkCallable p = .ok ()) :
-    (src.serial policy denials).produces name xs mem value final ↔ invokes p c.proc policy xs mem value final := by
+    (src.serial policy denials).produces name xs mem value final ↔ invokes p c.proc policy xs mem value final layout := by
   cases route : p.procs.any Capabilities.usesSchedule
   · rw [serial_iff c.lexical (requirements.mp m).1]
     have plain n : Scheduler.callable p c.proc (arguments c.proc xs) policy n mem =

@@ -20,7 +20,7 @@ def linked (product : C.Export) (env : Environment) (header : String) (macros : 
 
 theorem host (product clang header macros fuel h heap profile) :
     run product clang header macros fuel h heap profile = run product clang header macros fuel h heap := by
-  simp only [run,call,invoke,Packed.execute profile]
+  simp only [run,call,invoke,C.Views.Program.launch,Packed.execute profile]
 
 variable {req : Compiler.Rendered.Request} {source : Checked} {root header : String} {env : Environment}
 variable {h : Caller} {m : Memory} {reply : Reply} {heap : Heap}

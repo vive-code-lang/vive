@@ -230,7 +230,14 @@ def scriptOf (p : Program) (methods : MethodTable) (d : Proc) (origin : String)
     (predicates : Array Surface.Frame.Predicate := #[]) (counts : Array Surface.Frame.CountLoop := #[])
     (literals : Std.HashMap String Vive.Source.Declaration := {}) : Result Script := do
   let procs := p.procs
-  let scope : ProcedureScope := {procs,publics := Std.HashMap.ofList (procs.map fun q => (q.name,q))}
+  -- Archived package members carry stable private names assigned by
+  -- ProcedureScope.bind. Their local callers can use the original name.
+  let locals := procs.filterMap fun q =>
+    let suffix := "@" ++ q.origin
+    if q.isPrivate && q.name.endsWith suffix then
+      some ((q.origin,q.name.dropRight suffix.length),q)
+    else none
+  let scope : ProcedureScope := {procs,locals := Std.HashMap.ofList locals,publics := Std.HashMap.ofList (procs.map fun q => (q.name,q))}
   let prepared ← Check.Elaboration.prepare p scope methods d {}
   let d := prepared.decl
   let operands := Check.OperandScope.ofProc (ValueInputs.bodyScope d)

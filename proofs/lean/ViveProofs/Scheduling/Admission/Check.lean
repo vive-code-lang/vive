@@ -22,7 +22,7 @@ abbrev Instance (c : Translation src compiled root target nominal) (denials : De
 def certify (c : Translation src compiled root target nominal) (denials : Denials) (mask : Mask) :
     Result (Instance c denials mask) := do
   let graph := mask.graph c.graph
-  let source ← Origin.check c.front graph c.names root target denials nominal
+  let source ← Origin.check c.front graph c.names root target denials nominal .packet
   Lexical.connect source
 
 theorem Instance.worker {c : Translation src compiled root target nominal} (h : Instance c ds mask) :

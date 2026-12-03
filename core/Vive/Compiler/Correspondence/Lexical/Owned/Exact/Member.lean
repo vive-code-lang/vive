@@ -20,12 +20,14 @@ def enabled (g : Checked) (q : CheckedProc) : Instr → Bool
   | .ret _ | .jump _ => true
   | .fault => false
   | .step (.call name _ _ []) .. => (Machine.findProc g name).isOk
+  | .step (.host (.textEq ..)) .. => true
   | .step op .. => ordinary q op
 
 inductive Instruction (g : Checked) (q : CheckedProc) : Instr → Prop where
   | ret : Instruction g q (.ret ok)
   | jump : Instruction g q (.jump pc)
   | call (found : Machine.findProc g name = .ok target) : Instruction g q (.step (.call name ts xs []) y z)
+  | text : Instruction g q (.step (.host (.textEq a b)) y z)
   | primitive (ok : ordinary q op) : Instruction g q (.step op y z)
 
 private theorem instruction (seen : enabled g q instr) : Instruction g q instr := by
@@ -38,6 +40,7 @@ private theorem instruction (seen : enabled g q instr) : Instruction g q instr :
     cases hit : Machine.findProc g name with
     | ok target => exact .call hit
     | error why => rw [hit] at seen; contradiction
+  · exact .text
   · exact .primitive seen
 
 structure Member (prog : Program) (g : Checked) (name : String) (q : CheckedProc) where
@@ -79,6 +82,13 @@ theorem Member.invoked (mem : Member prog g name q) (aligned : Aligned prog g)
   have matches_ := aligned (q := target) (name := n) (by simpa using Provider.resolved found)
   have signal := mem.observed aligned past (.request fetch prep) (matches_.entryShape valid)
   simpa [observe,request,Signature.entry,matches_.1,←valid.arity] using signal
+
+theorem Member.compared (mem : Member prog g name q) (aligned : Aligned prog g)
+    (past : Running ctx q xs pc s m h prior) (fetch : q.code[pc]? = some (.step (.host (.textEq x y)) a b)) :
+    prog.next name xs (prog.history prior) = some (.request .textEq #[s[x]!,s[y]!]) := by
+  have signal := mem.observed aligned past (.text fetch) (by simp [Acceptable,request,Shape.accepts])
+  have id : (entire 2).project #[s[x]!,s[y]!] = #[s[x]!,s[y]!] := entire_project #[s[x]!,s[y]!]
+  simpa [observe,request,id] using signal
 
 theorem Member.dropped (mem : Member prog g name q) (aligned : Aligned prog g)
     (past : Running ctx q xs pc s m h prior) (fetch : q.code[pc]? = some (.step op y z))

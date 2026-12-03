@@ -14,14 +14,14 @@ def labels (d : Proc) (params : List Slot) (values : Packet) : List (String × U
   (((params.filter (!·.live)).zip values).filter (fun (s,_) => d.liveOnExit true s)).map
     fun (s,value) => (s.name,value)
 
-private def read (d : Proc) (slots : Slots) (index : Nat) (params : List Slot) : Result (List (String × UInt64)) :=
+def readFields (d : Proc) (slots : Slots) (index : Nat) (params : List Slot) : Result (List (String × UInt64)) :=
   ((vacantParams (params.zipIdx index)).filter (fun (s,_) => d.liveOnExit true s)).mapM
     fun (s,i) => do return (s.name,← readInteger slots (.reg i))
 
 private theorem read_labels (ss : List Slot) {ws : Packet}
     (abi : ss.map Slot.live = List.replicate n true ++ List.replicate ws.length false)
     (ready : ∀ j, (h : j < ws.length) → slots[index+n+j]? = some (some (.word ws[j]))) :
-    read d slots index ss = .ok (labels d ss ws) := by
+    readFields d slots index ss = .ok (labels d ss ws) := by
   induction ss generalizing n index ws with
   | nil => rfl
   | cons s ss ih =>
@@ -31,7 +31,7 @@ private theorem read_labels (ss : List Slot) {ws : Packet}
       have next := ih (index := index+1) abi (by
         intro j h
         simpa [Nat.add_assoc,Nat.add_comm 1] using ready j h)
-      simpa [read,labels,live,vacantParams] using next
+      simpa [readFields,labels,live,vacantParams] using next
     | zero =>
       cases ws with
       | nil => cases abi
@@ -44,9 +44,9 @@ private theorem read_labels (ss : List Slot) {ws : Packet}
         have value : readInteger slots (.reg index) = .ok w := by
           simp [readInteger,liveAt,h,bind,pure,Except.bind,Except.pure]
         cases emit : d.liveOnExit true s
-        · simpa [read,labels,vacantParams,vacant,emit] using next
-        · simp [read,labels,vacantParams,bind,pure,Except.bind,Except.pure] at next
-          simp [read,labels,vacantParams,vacant,emit,value,next,bind,pure,Except.bind,Except.pure]
+        · simpa [readFields,labels,vacantParams,vacant,emit] using next
+        · simp [readFields,labels,vacantParams,bind,pure,Except.bind,Except.pure] at next
+          simp [readFields,labels,vacantParams,vacant,emit,value,next,bind,pure,Except.bind,Except.pure]
 
 theorem resultValues_eq (abi : ABI q n count) (out : emitted n count (some ws) slots) :
     resultValues q.decl slots = .ok (labels q.decl q.decl.args ws) := by

@@ -57,6 +57,7 @@ run_cmd do
   let scopedDir := "context/scoped-recovery/"
   let outcomes := dir ++ "resources/finalizer-owned-results/provider.vive"
   for (path,lib,name) in [
+      ("host-fields/captures/text-slice.vive",host,"run"),
       ("numeric/shifts/host.vive",host,"run"),
       (vector,vectorLib,"is_empty"),
       (vector,vectorLib,"same_pop"),

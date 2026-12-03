@@ -75,7 +75,7 @@ private theorem supplied_inputs {xs : Actuals} (types : aligned q xs) (abi : ABI
     exact ⟨x,by simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,read],fits⟩
 
 namespace Certificate
-variable (c : Certificate src p name target denials nominal)
+variable (c : Certificate src p name target denials nominal encoding)
 
 theorem typed (ok : aligned c.proc xs) : Inputs p.records c.proc.decl (arguments c.proc xs) := by
   let m := c.lexical.entry

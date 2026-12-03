@@ -22,7 +22,10 @@ import ViveProofs.Renderer.Views.Services.UTF8
     from the active runtime header. The typed [worker group](Views/Group/Execution.lean)
     matches every Reference fuel budget. Recursion, omitted prefix
     checks, empty windows and either return edge use the original
-    array objects. Each completed worker returns the exact shared
+    array objects. [Range dispatch](Views/Group/Dispatch.lean)
+    reads each entry test and follows the selected worker, using
+    its tested bounds to justify unchecked accesses on backedges.
+    Each completed worker returns the exact shared
     heap and every live slot. An empty view can carry a null pointer.
 
     `Artifact.source_to_c` and `Artifact.c_to_source` transfer a

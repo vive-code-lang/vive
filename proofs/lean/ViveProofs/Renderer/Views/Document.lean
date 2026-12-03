@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Document.Lexical
-import ViveProofs.Exports.Source
+import ViveProofs.Renderer.Views.Group.Sections
 import ViveProofs.Expressions.Clients
 
 /-! # Authored byte programs through public C calls
@@ -66,7 +66,7 @@ theorem issued : compiled.bind (req.emit · target) = .ok c.code.product ∧ c.w
     ∀ f ∈ c.code.image.all, Exports.Occurs f.definition.text c.code.product.code := by
   refine ⟨?_,c.code.header.named,Exports.inUnit _ (List.mem_of_getLast? c.code.header.last),?_⟩
   · simp only [c.doc.built,Except.bind]; exact c.code.generated
-  · exact fun f _ => Exports.inUnit _ f.definition.member
+  · exact fun f _ => Group.inUnit _ f.definition.member
 
 private theorem evaluated :
     Evaluated (src.map meaning) root xs policy m v final ↔

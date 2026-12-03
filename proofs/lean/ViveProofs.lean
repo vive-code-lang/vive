@@ -32,6 +32,7 @@ import ViveProofs.Inference
 import ViveProofs.Libraries
 import ViveProofs.Objects
 import ViveProofs.Optimization
+import ViveProofs.Optimization.BitDemand
 import ViveProofs.Optimization.BitDemand.Operands
 import ViveProofs.Ownership
 import ViveProofs.Packages

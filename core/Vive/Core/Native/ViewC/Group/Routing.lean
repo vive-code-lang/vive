@@ -15,12 +15,14 @@ open C.Views.Call (Site Route)
 open C.Views.Program (Index)
 abbrev Key := String × String
 
+abbrev Gates := List (Nat × Nat)
+
 structure Member (p : Checked) (texts : List String) where
   key : Key
+  gates : Gates
   proc : CheckedProc
   found : p.findProc? key.1 = some proc
-  definition : C.Views.Definition texts key.2
-  resolved : C.Views.Program.resolve texts key.2 = some definition.worker
+  definition : C.Views.Program.Definition texts key.2
   layout : ViewC.layout proc definition.worker
   body : Typing.body proc
   callback : proc.decl.callback.isNone
@@ -31,12 +33,12 @@ abbrev Member.worker (f : Member p texts) := f.definition.worker
 
 def labeled (f : Member p texts) (pc : Nat) := (f.worker.fetch (C.label pc)).isSome
 
-def member (p : Checked) (t : Index texts) (key : Key) : Result (Member p texts) :=
-  match h : p.findProc? key.1,t.worker key.2 with
-  | some q,some ⟨d,seen⟩ =>
+def member (p : Checked) (t : Index texts) (key : Key) (gates : Gates := []) : Result (Member p texts) :=
+  match h : p.findProc? key.1,C.Views.Program.locate t key.2 with
+  | some q,some d =>
     if good : ViewC.layout q d.worker ∧ Typing.body q ∧ q.decl.callback.isNone ∧ C.Views.linked d.worker ∧
         ∀ v ∈ d.worker.params, v.word32 = false then
-      .ok ⟨key,q,h,d,(C.Views.Program.resolved t _).symm.trans seen,good.1,good.2.1,good.2.2.1,good.2.2.2.1,good.2.2.2.2⟩
+      .ok ⟨key,gates,q,h,d,good.1,good.2.1,good.2.2.1,good.2.2.2.1,good.2.2.2.2⟩
     else .error s!"{key.1}: unsupported byte worker layout"
   | none,_ => .error s!"{key.1}: missing worker"
   | _,none => .error s!"{key.1}: cannot read C worker {key.2}"
@@ -79,6 +81,7 @@ def required (callee : Member p texts) (xs : List Nat) (plan : List Argument) :=
   (Transfers.demands xs plan).map (callee.key.1,·)
 
 structure Bridge (site : Site) (xs : List Nat) (ws : List CallWindow) (y n : Nat) where
+  direct : callee.gates = []
   named : callee.key.2 = site.symbol
   arity : xs.length = callee.proc.decl.args.length
   plan : List Argument
@@ -98,6 +101,7 @@ private def require (test : Prop) [Decidable test] (message : String) : Result (
 
 def bridge (site : Site) (xs : List Nat) (ws : List CallWindow) (y n : Nat) :
     Result (Bridge caller callee site xs ws y n) := do
+  let ⟨direct⟩ ← require (callee.gates = []) "unproved callee entry conditions"
   let ⟨named⟩ ← require (callee.key.2 = site.symbol) "different C call target"
   let ⟨arity⟩ ← require (xs.length = callee.proc.decl.args.length) "different formal count"
   match made : arguments (sourceTypes caller) (values callee) callee.proc.decl.args xs ws with
@@ -112,7 +116,7 @@ def bridge (site : Site) (xs : List Nat) (ws : List CallWindow) (y n : Nat) :
       let ⟨cont⟩ ← require (labeled caller y ∧ labeled caller n) "missing continuation label"
       match kept : Analysis.Reachable.reachableFromRoots (required callee xs plan) (Transfers.children p) with
       | .error why => .error why
-      | .ok claims => return ⟨named,arity,plan,(Transfers.layout made arity).1,⟨claims,kept⟩,
+      | .ok claims => return ⟨direct,named,arity,plan,(Transfers.layout made arity).1,⟨claims,kept⟩,
           routes,placed,binds,guards,flow.1,flow.2.1,flow.2.2,cont⟩
 
 end Vive.Core.Native.ViewC.Group
