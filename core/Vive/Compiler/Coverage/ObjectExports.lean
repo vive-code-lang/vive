@@ -19,7 +19,7 @@ def objectExport? (g : Checked) (q : CheckedProc) (product : Thunk (Result C.Exp
       "resultBytes","inputBytes","frame"]
     let body := proved ("Vive.Compiler.Rendered.ObjectExports.readArtifact" ::
         names.map ("ViveProofs.Renderer.Objects.Public." ++ ·))
-      ["The public C definition, pointer element types, worker declaration and labeled body are parsed from the complete export",
+      ["The public C definition, pointer element types, nested worker declarations and labeled bodies are parsed from the complete export",
        "Preflight accepts exactly representable counts and addresses, alignment for nonempty typed inputs and disjoint ranges involving a writer. Rejection returns false before the worker with the original bytes",
        "An admitted public call has precisely the original selected source's terminating statuses and byte effects. If the worker refuses, its earlier view edits remain visible",
        "Success publishes each live scalar result to its own pointer in little-endian order. Publication preserves the source's final input bytes, including other spans of the same allocation",
@@ -29,7 +29,8 @@ def objectExport? (g : Checked) (q : CheckedProc) (product : Thunk (Result C.Exp
        "The range helpers implement the specified policy, as proved for a checked active runtime header",
        "LP64 little-endian C ABI, valid restrict and typed pointers, integer macros, arithmetic signed right shift, GCC/Clang overflow builtins and active C layout assertions. The C frontend, compilation and machine execution are trusted"]
     let w := e.wrapper.header
-    return counted body [("blocks",encode e.worker.link.image.proc.code.size),("optimized",encode true),
+    let members := e.worker.link.image.all
+    return counted body [("workers",encode members.length),("blocks",encode ((members.map (·.proc.code.size)).sum)),("optimized",encode true),
       ("parameters",encode w.parameters.length),("results",encode (C.Objects.Public.destinations w.parameters).length),
       ("geometry",encode w.geometry.length),("ranges",encode w.tests.length)]
 
