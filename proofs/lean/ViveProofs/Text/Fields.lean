@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Wire.Decimal
+import ViveProofs.Text.Natural
 
 /-! Read a known spelling or a canonical decimal field from a source
     prefix and recover its exact unconsumed suffix. -/
@@ -32,6 +33,8 @@ theorem digits_iff (n : Nat) : Wire.Numeral n chars ↔ chars = (toString n).toL
 
 private theorem digits (n : Nat) : Wire.Numeral n (toString n).toList :=
   (Wire.decimal_iff (.ofNat n) _).mpr rfl
+
+theorem natural (n : Nat) : Natural (toString n) n := (toNat_iff _).mp (digits n).parse
 
 private theorem taken (xs : List Char) (all : ∀ c ∈ xs, c.isDigit) (end_ : stop.isDigit = false) :
     (xs ++ stop :: tail).takeWhile Char.isDigit = xs := by

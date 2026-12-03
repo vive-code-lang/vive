@@ -194,7 +194,7 @@ theorem selectedStep : AdvancesWith cur stack edits := by
     obtain ⟨l,taken,premises,physical⟩ := selectBranch (get:=C.Views.Program.resolve unit.definitions) (ls:=ls)
       typed cur site fetch ready
     have edge : l ∈ [t.yes,t.no] := by simpa using taken
-    rw [←ready.edges] at edge
+    have edge := ready.includes edge
     obtain ⟨here,proof⟩ : C.Views.Control.Attached f.worker l pc ∧ At cfg im.all f pc ins l := by
       rcases taken with rfl | rfl
       · exact ⟨yes,y⟩
