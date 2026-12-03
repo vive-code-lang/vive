@@ -19,15 +19,18 @@ theorem Reached.initial (size : (entrySlots q args).size = q.decl.slots.length) 
     Reached p policy q (.next (Machine.frame q args) [] m) :=
   ⟨_,size,_,.root,.entry⟩
 
-theorem Reached.more (seen : Reached p policy q x) (span : Region.Reference.Span p policy n x y) :
-    Reached p policy q y := by
+theorem Reached.walk (seen : Reached p policy q x.1)
+    (span : Region.Walk (Region.Reference.step p policy oracle) n x ev y) :
+    Reached p policy q y.1 := by
   induction span with
   | nil => exact seen
-  | next ran _ ih =>
-    obtain ⟨s,h,prior⟩ := seen
-    apply ih
-    have step := Provider.Step.ordinary (oracle := Provider.closed) (host := ()) ran
-    exact ⟨s,h,step.valid (by unfold Provider.Supplies supplied; intros; trivial) prior⟩
+  | @cons x _ y _ _ _ ran _ ih =>
+    rcases x with ⟨x,a⟩; rcases y with ⟨y,b⟩
+    cases x with
+    | stop _ _ => cases ran
+    | next _ _ _ =>
+      obtain ⟨s,h,prior⟩ := seen
+      exact ih ⟨s,h,ran.2.valid (by unfold Provider.Supplies supplied; intros; trivial) prior⟩
 
 theorem Reached.visit (seen : Reached p policy q (.next ⟨q,pc,slots⟩ [] m)) :
     ∃ s : Slots, s.size = q.decl.slots.length ∧ Analysis.Visit (RawStep q policy) s pc slots := by

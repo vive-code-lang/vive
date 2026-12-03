@@ -67,7 +67,7 @@ theorem Procedure.arity (read : Procedure.read types fn = .ok p) : p.params.leng
 structure Certificate (c : Expression.Source) (q : CheckedProc) where
   declaration : Procedure
   source : Procedure.read c.types c.fn = .ok declaration
-  checked : Valid declaration ⟨q,c.fn.params.size⟩
+  checked : Valid declaration ⟨q,c.fn.params.size,declaration.result,isolated⟩
 
 def certify (c : Expression.Source) (q : CheckedProc) : Result (Certificate c q) := do
   if c.adapter?.isSome then throw "generated adapter requires its own interpretation"

@@ -25,6 +25,7 @@ import ViveProofs.Packages
 import ViveProofs.Parser
 import ViveProofs.Parser.Declarations
 import ViveProofs.Parser.Declarations.Effects
+import ViveProofs.Parser.Operands
 import ViveProofs.Protocols
 import ViveProofs.Renderer
 import ViveProofs.Renderer.Workers.Parameters
