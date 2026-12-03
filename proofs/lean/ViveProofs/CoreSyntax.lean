@@ -148,6 +148,12 @@ and imports for all 16 standard channel, publication and transaction
 operations. `Protocol.resolve_iff` proves dispatch through the actual
 Core opcode reader, and `instruction_iff` includes the continuation
 and physical label targets.
+`Ebnf.Capability.reader_iff` identifies packed capability words
+with markers accepted by the standard reader. `Capability.resolved`
+provides all three boundary derivations for a linked worker.
+`Ebnf.CutRule.syntax_iff` recognizes exactly a dash or a nonempty
+sequence of individually packed names, frame references and
+capability cuts.
 `Protocol.grants_iff` recognizes exactly the permutations of the
 canonical inspected grant list with the needed library imports.
 `roundtrip` and `exact_identity` connect the inspector to its reader.
