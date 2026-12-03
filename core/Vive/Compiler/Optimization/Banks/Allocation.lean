@@ -69,8 +69,8 @@ theorem alloc_tick (site : a.proc.code[pc]? = some (.step (.alloc d x) y n)) :
       | none => rfl
       | some v => cases v <;> rfl
 
-theorem allocate (h : Match policy a.proc b.proc pc full s ls rs) (before : a.proc.code[pc]? = some (.step (.alloc d x) y n))
-    (after : b.proc.code[pc]? = some (.step (.alloc d x) y n)) : Move p q cfg policy i j a b pc s held ls rs w := by
+theorem allocate (h : Match env policy a.proc b.proc pc full s ls rs) (before : a.proc.code[pc]? = some (.step (.alloc d x) y n))
+    (after : b.proc.code[pc]? = some (.step (.alloc d x) y n)) : Move env p q cfg policy i j a b pc s held ls rs w := by
   have eq := read_key (d := d) h.same
   left
   rw [alloc_tick before,alloc_tick after,eq]

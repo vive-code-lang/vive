@@ -80,9 +80,9 @@ private theorem accounted (d : Proc) (mem : Memory) (s : Slots) :
   rw [eq]
   exact .cleared
 
-theorem together (h : Match policy a.proc b.proc pc full s ls rs) (decl : bankLayout a.proc.decl = bankLayout b.proc.decl)
+theorem together (h : Match env policy a.proc b.proc pc full s ls rs) (decl : bankLayout a.proc.decl = bankLayout b.proc.decl)
     (before : a.proc.code[pc]? = some (.step (.bank .cleanup) y n)) (after : b.proc.code[pc]? = some (.step (.bank .cleanup) y n)) :
-    Move p q cfg policy i j a b pc s held ls rs w := by
+    Move env p q cfg policy i j a b pc s held ls rs w := by
   let out := cleaned b.proc.decl s w.memory (keys ls)
   have sameA : cleaned a.proc.decl s w.memory (keys ls) = out := by simp only [out,cleaned,decl]
   have sameB : cleaned b.proc.decl s w.memory (keys rs) = out := by rw [←h.same]

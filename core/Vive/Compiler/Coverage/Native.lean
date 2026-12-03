@@ -144,12 +144,17 @@ private def byValue (graph : Checked) (result : Value) : Value :=
 private def scheduledGraph (p q : Checked) (root : String) (error : Reference.FrameOccupancy.Composition.Failure) : Value :=
   match Optimization.Banks.select p q root with
   | none => unsupported p error.procedure error.pc error.reason
-  | some _ =>
+  | some c =>
+    let exact := c.methods.fixed
+    let theory := if exact then ["Vive.Compiler.Optimization.Banks.Certificate.clock",
+      "Vive.Compiler.Optimization.Banks.Certificate.interleaving"] else []
+    let ticks := if exact then "Every finite sequence of scheduler ticks produces the same optional completed result on both graphs, including the default execution budget" else
+      "The optional completed result at a prepared budget of n ticks matches that at an original budget in [n,2n]"
     let v := proved
-      ["Vive.Compiler.Optimization.Banks.Certificate.run","Vive.Compiler.Optimization.Banks.Certificate.budgets",
-       "Vive.Compiler.Optimization.Banks.Selected.chosen","Vive.Compiler.Optimization.Banks.Selected.callable"]
+      (["Vive.Compiler.Optimization.Banks.Certificate.run","Vive.Compiler.Optimization.Banks.Certificate.budgets",
+       "Vive.Compiler.Optimization.Banks.Selected.chosen","Vive.Compiler.Optimization.Banks.Selected.callable"] ++ theory)
       ["The two executable schedulers agree on the complete returned slots, memory, capabilities, protocols, bank identities, next epochs, saved words and receipts across all completed runs",
-       "The optional completed result at a prepared budget of n ticks matches that at an original budget in [n,2n]. Values are read from slots, bank metadata from rows",
+       ticks,
        "The selected source uses the scheduler. If the prepared caller selects the serial machine, its returned slots and memory agree with the scheduled result",
        "For entries accepted by both host-callable checks, the actual callable interpreters have the same completed results"]
       ["Arguments of the declared arity. Both scheduled executions use identical grants, run options, policy and initial memory"]
