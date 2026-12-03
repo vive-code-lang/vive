@@ -98,6 +98,29 @@ theorem terminates (p : Checked) (n : Notes) : ∃ s, collect p n = .ok s := by
   obtain ⟨s,ok,_⟩ := solution (Contracts.roots p n start site)
   exact ⟨s,ok⟩
 
+/-- The annotation propagates faults only through instructions active
+    in the supplied frame table, including the linked and callback boundaries. -/
+structure Policy (p : Checked) (n : Notes) (s : Set) : Prop where
+  linked : ∀ q ∈ p.procs, direct q.decl → q.decl.name ∈ s
+  callback : ∀ q ∈ p.procs, ∀ cb ∈ q.decl.callback.toList, cb.1 ∈ s → q.decl.name ∈ s
+  event : ∀ q ∈ p.procs, ∀ pc ins, body q → n.active q.decl.name pc → q.code[pc]? = some ins →
+    (ins.faultArgsWith (fun name _ => s.contains name)).isSome → q.decl.name ∈ s
+
+private theorem policy_iff : Closed p n s ↔ Policy p n s := by
+  simp only [Closed,Contracts.all_roots,initial,instruction]
+  constructor
+  · exact fun h => ⟨fun q m => (h q m).1.1,fun q m => (h q m).1.2,fun q m => (h q m).2⟩
+  · exact fun h q m => ⟨⟨h.linked q m,h.callback q m⟩,h.event q m⟩
+
+theorem collected (ok : collect p n = .ok faults) :
+    Policy p n faults ∧ ∀ s, Policy p n s → ∀ k ∈ faults, k ∈ s := by
+  obtain ⟨_,read_,closed⟩ := solution (Contracts.roots p n start site)
+  cases Except.ok.inj (ok.symm.trans read_)
+  refine ⟨policy_iff.mp closed,fun s h => ?_⟩
+  obtain ⟨_,result,_,incl⟩ := least (policy_iff.mpr h)
+  cases Except.ok.inj (result.symm.trans ok)
+  exact incl
+
 private def causes (p : Checked) := p.procs.flatMap fun q =>
   let g := env p q.decl {}
   start g ++ q.code.toList.flatMap (site g {} q 0)

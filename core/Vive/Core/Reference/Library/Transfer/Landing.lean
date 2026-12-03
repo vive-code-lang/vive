@@ -28,15 +28,15 @@ def land? [DecidableEq W] [DecidableEq V] (r : Reader e p) (q : CheckedProc) (fi
   else none
 
 abbrev Finish (e : World I W V) (p : Checked) (q : CheckedProc) (point : Point W V)
-    (tag : Bool) (out : Template W V) := Adapter.Completion e p (Adapter.site e q point.pc point.slots) 0 tag out 0
+    (tag : Bool) (out : Template W V) (m := 0) := Adapter.Completion e p (Adapter.site e q point.pc point.slots) m tag out m
 
 def finish? [DecidableEq W] [DecidableEq V] (r : Reader e p) (q : CheckedProc) (point : Point W V)
-    (tag : Bool) (out : Template W V) : Option (Finish e p q point tag out) := do
-  (←r.from? q point.pc point.slots 0).finish? tag out
+    (tag : Bool) (out : Template W V) (m := 0) : Option (Finish e p q point tag out m) := do
+  (←r.from? q point.pc point.slots m).finish? tag out m
 
-theorem Finish.output {oracle : Oracle σ} (t : Finish e p q pt tag slots)
-    (ran : Execution p (e x).policy oracle (pt.at q (e x)) [] ((e x).memory 0) h stop mem k) :
-    ∃ out, stop = .returned tag out ∧ Prefix ((e x).slots slots) out ∧ mem = (e x).memory 0 ∧ k = h := by
+theorem Finish.output {oracle : Oracle σ} (t : Finish e p q pt tag slots m)
+    (ran : Execution p (e x).policy oracle (pt.at q (e x)) [] ((e x).memory m) h stop mem k) :
+    ∃ out, stop = .returned tag out ∧ Prefix ((e x).slots slots) out ∧ mem = (e x).memory m ∧ k = h := by
   obtain ⟨out,exec,items⟩ := t.runs x
   obtain ⟨rfl,rfl,rfl⟩ := (Execution.ordinary_iff exec).mp ran
   exact ⟨out,rfl,items,rfl,rfl⟩

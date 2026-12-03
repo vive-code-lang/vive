@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Coverage.FloatingHosted
 import Vive.Compiler.Correspondence.Conversion.Unsigned
 import Vive.Compiler.RenderedFloating
 import Vive.Compiler.ProofReport
@@ -71,6 +72,7 @@ private def mixed (graph : Checked) (l : Native.Lowering) (root : String) (requi
 def renderedFloating? (graph : Checked) (l : Native.Lowering) (root : String) : Option Value := do
   let q ← graph.findProc? root
   guard (RenderedFloating.Group.usesFloating graph q)
+  if let some report := mixedServices? graph l root then return report
   let direct := RenderedFloating.Group.hasSlots q
   if !direct || (Reference.FloatingSequence.certify graph.records q).isNone then
     return ← mixed graph l root direct

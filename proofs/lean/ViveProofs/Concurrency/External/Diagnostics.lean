@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Concurrency.External.History
+import Vive.Core.Reference.Interleaving.WorkerService.Entry
 
 /-! Errors on a finite worker order are attributable to a failed
     foreign call or an earlier supplied value that violates its
@@ -108,8 +109,7 @@ theorem Valid.runs (start : Valid e t s) (h : Supplied e driver t s ticks) :
   obtain ⟨u,z,history⟩ := start.history h
   exact ⟨u,z,history.run,history.valid start⟩
 
-def closed (p : Checked) (names : List String) :=
-  names.all fun name => (p.findProc? name).all fun q => q.decl.nativeLeaf.isNone
+abbrev closed := WorkerService.internal
 
 theorem Valid.closed (start : Valid e t s) (internal : External.closed e.program e.names) : Supplied e driver t s ticks := by
   rcases start.traverse ticks (driver := driver) with ⟨_,_,history⟩ | ⟨_,i,_,_,_,_,_,before,seen,_⟩

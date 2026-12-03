@@ -14,6 +14,7 @@ abbrev Json := Vive.JsonOutput.Value
 
 def form : Form → String
   | .buffer => "buffer" | .sparse => "sparse" | .slice => "slice" | .compact => "compact"
+  | .owner => "owner" | .span => "span" | .bytes => "bytes"
 def metric : Metric → String
   | .arg n => n | .length s => "len("++s.name++")" | .capacity s => "capacity("++s.name++")"
 def bin : IR.Bin → String
@@ -25,11 +26,15 @@ def scalar : Scalar → String
   | .lit n => toString n | .var m => metric m
   | .bin f a b => "("++scalar a++" "++bin f++" "++scalar b++")"
   | .zeros end_ a => s!"{repr end_}Zeros({scalar a})"
+  | .invoke .quotient a b => "("++scalar a++" / "++scalar b++")"
+  | .invoke .remainder a b => "("++scalar a++" % "++scalar b++")"
+  | .invoke (.word s) i _ => s.name++"["++scalar i++"]"
+  | .invoke (.byte s layout) i _ => s!"load{layout.bytes*8}{if layout.bigEndian then "be" else "le"}({s.name}, {scalar i})"
 def item : Object → String
   | .arg name => "value("++name++")"
   | .source s => form s.kind++"("++s.name++")"
   | .item s i => s.name++"["++scalar i++"]"
-  | .part s a n => "window("++s.name++", "++scalar a++", "++scalar n++")"
+  | .part s a n | .wordPart s a n | .bytePart s a n => "window("++s.name++", "++scalar a++", "++scalar n++")"
 mutual
 def token : Term → String
   | .word (.lit n) => toString n | .word (.ref n) => scalar n
@@ -42,7 +47,7 @@ end
 
 def test : Question → String
   | .cmp f a b => scalar a++" "++op f++" "++scalar b
-  | .range s i n => "inside("++s.name++", "++scalar i++", "++scalar n++")"
+  | .range s i n | .fits s i n => "inside("++s.name++", "++scalar i++", "++scalar n++")"
   | .has s i => "present("++s.name++", "++scalar i++")"
   | .empty s => "empty("++s.name++")"
 def action : Action → String

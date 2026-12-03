@@ -31,28 +31,10 @@ theorem methodStart_iff (ws : List String) : methodStart ws ↔ MethodPrefix ws 
   · rintro ⟨hidden,tail,rfl⟩
     cases hidden <;> simp [methodStart,visibility]
 
-private theorem strip (eq : d.header.words = visibility hidden ++ "method" :: tail) :
-    Declaration.words d = "method" :: tail := by
-  cases hidden <;> simp [Declaration.words,eq,visibility]
-
 theorem method_line (d : Declaration) :
     MethodPrefix d.header.words ∧ d.parseProcedure = .ok p ↔
-      ∃ line : ProcedureLine, line.words "method" = d.header.words ∧ line.args.canonical ∧ line.frame p := by
-  constructor
-  · rintro ⟨⟨hidden,tail,head⟩,read⟩
-    have h := strip head
-    obtain ⟨safe,body,first,fr⟩ := (Header.ordinary_iff (d := d) (by simp [h])).mp read
-    simp [Header.Head,h] at first
-    obtain ⟨args,canon,form,rfl⟩ := Segments.frame_iff.mp fr
-    refine ⟨⟨hidden,p.name,p.cold,safe,args⟩,?_,canon,rfl,rfl,form⟩
-    simp [ProcedureLine.words,ProcedureLine.start,head,first]
-  · rintro ⟨line,eq,canon,name,cold,form⟩
-    have shape : d.header.words = visibility line.hidden ++ "method" :: p.name ::
-        (Header.modifiers p.cold line.deadlockFree ++ line.args.words) := by
-      simp [← eq,ProcedureLine.words,ProcedureLine.start,name,cold]
-    have h := strip shape
-    refine ⟨⟨_,_,shape⟩,(Header.ordinary_iff (d := d) (by simp [h])).mpr ?_⟩
-    exact ⟨line.deadlockFree,_,.inr (.inl h),Segments.frame canon form⟩
+      ∃ line : ProcedureLine, line.words "method" = d.header.words ∧ line.args.canonical ∧ line.frame p :=
+  ProcedureLine.line_iff d (.inr rfl)
 
 namespace MethodRules
 

@@ -63,14 +63,27 @@ theorem shape : FrameShape c.proc.decl c.handler.inputs c.handler.outputs := by
 
 end Leaf
 
-def lookup (p : Checked) (ts : List String) : (n sym : String) → Result (Leaf p ts n sym) :=
-  let singles := C.Scalar.DefinitionIndex.prepare C.Floating.Ambient.readAdapter ts
-  let formulas := C.Scalar.DefinitionIndex.prepare C.Floating.Ambient.Formula.readFunction ts
-  fun n sym =>
-    match no : singles.get (·.name) sym with
-    | none => do
-      let c ← Formula.inspect p ts n sym formulas
-      return .formulas ((singles.first (·.name) sym).symm.trans no) c
-    | some _ => (inspect p ts n sym singles).map Leaf.single
+structure Tables (ts : List String) where
+  singles : C.Scalar.DefinitionIndex C.Floating.Ambient.readAdapter ts
+  formulas : Formula.Index ts
+
+def Tables.prepare (ts : List String) : Tables ts :=
+  ⟨.prepare _ ts,.prepare _ ts⟩
+
+def Tables.resolve (t : Tables ts) (sym : String) : Option C.Floating.Ambient.Handler :=
+  (t.singles.get (·.name) sym).map .single <|> (t.formulas.get (·.name) sym).map .formulas
+
+theorem Tables.spec (t : Tables ts) (sym : String) : C.Floating.Ambient.resolve ts sym = t.resolve sym := by
+  simp only [Tables.resolve,t.singles.first,t.formulas.first]
+  rfl
+
+def Tables.lookup (t : Tables ts) (p : Checked) (n sym : String) : Result (Leaf p ts n sym) :=
+  match no : t.singles.get (·.name) sym with
+  | none => do
+    let c ← Formula.inspect p ts n sym t.formulas
+    return .formulas ((t.singles.first (·.name) sym).symm.trans no) c
+  | some _ => (inspect p ts n sym t.singles).map Leaf.single
+
+def lookup (p : Checked) (ts : List String) := (Tables.prepare ts).lookup p
 
 end Vive.Core.Native.FloatingC.Ambient

@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
-import ViveProofs.Diagnostics.Editor.Position.Report
+import ViveProofs.Diagnostics.Editor.State.Responses
 import ViveProofs.Diagnostics.Editor.Reply
 import ViveProofs.Diagnostics.Editor.Lexical.View
 import ViveProofs.Diagnostics.Admission
@@ -41,17 +41,33 @@ with a parseable address suffix. This rule resolves filenames that
 contain colons, spaces and numbers. `Editor.publication` recovers the
 URI, diagnostics and current open version from the outgoing payload.
 `Editor.Buffers.texts` identifies the exact text of each open buffer
-in the validation snapshot.
+in the validation snapshot. `Editor.State.notified` derives the
+precise file, client URI, version and edited text after a successful
+notification, including the files published again when an import
+changes. `State.Session.selected` identifies the same parsed document
+in the current overlay at every subsequent request. `Session.displayed`
+traces the highlighted range to this document.
+
+`Editor.State.serve_iff` characterizes a successful return of the
+stdio server by its complete transcript of consecutive reads and
+dispatches. `Transcript.resumes` describes resumption after any
+finite prefix. `State.served` establishes the open-document invariant
+at each exchange and determines the exit status from the shutdown
+request. `Observed.edit` distinguishes the validated replacement,
+its rejection, and a transport failure while sending the checked
+result. `Observed.stale` derives the exact error returned for a
+stale version. Protocol IO denotes the actual Lean stream operations.
 
 `Editor.Position.fileMap` derives the editor’s byte offsets from the
 compiler’s physical row stream, including the sentinel at EOF.
 `Position.coordinate` computes a zero-based line and UTF-16 column
-from the exact source prefix. `token_iff` describes each row bucket
-of a successfully lexed document, and `covering` proves selection
-of the original token for any diagnostic column inside it.
-`Position.reported` derives that token’s entire authored range as
-encoded in the actual diagnostic response. A supplementary scalar
-contributes two UTF-16 units to its column.
+from the exact source prefix. `Position.parsed` locates each token
+in its original row, including intact lines recovered after a lexical
+error. `Position.displayed` identifies the range encoded in the
+published diagnostic for a known path and positive line.
+`Position.inside` proves that a column inside an indexed token
+highlights its full spelling. A supplementary scalar occupies
+two UTF-16 units.
 
 `Editor.Capture.loadRoots` follows the production filesystem reader
 through canonical path resolution, implementation selection, recursive

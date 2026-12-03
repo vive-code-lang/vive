@@ -119,10 +119,16 @@ def Formal (g : Env) (f : Frame) (q : Proc) (args : List Nat) (i : Nat) (s : Slo
 
 instance : Decidable (Formal g f q args i s) := by unfold Formal; infer_instance
 
-private def placeOverlap (locations : Array (Nat × List Nat)) (i j : Nat) : Bool :=
+def placeOverlap (locations : Array (Nat × List Nat)) (i j : Nat) : Bool :=
   let a := locations[i]?.getD (i,[])
   let b := locations[j]?.getD (j,[])
   i != j && a.1 == b.1 && (a.2.isPrefixOf b.2 || b.2.isPrefixOf a.2)
+
+theorem partition_slot {s : Frame} {a : Nat} (h : s[a]! matches .partitioned ..) : (s[a]? matches some (.partitioned ..)) := by
+  cases eq : s[a]? <;> simp only [getElem!_def,eq] at h
+  · contradiction
+  rename_i val
+  cases val <;> first | contradiction | rfl
 
 def partitioned (g : Env) : Op → Bool
   | .pack a ids | .unpack a ids => Check.partition g.slot a ids
@@ -149,16 +155,27 @@ def Access (g : Env) (f : Frame) (op : Op) (role : IR.Role) (i : Nat) : Prop :=
 
 instance : Decidable (Access g f op role i) := by cases role <;> unfold Access <;> infer_instance
 
-def Separates (g : Env) (f : Frame) (op : Op) : Prop :=
+def ExclusiveReads (g : Env) (f : Frame) (op : Op) : Prop :=
+  restoresOctets op ∨ ∀ h ∈ f.toList.zipIdx, (g.ty h.2).isExclusiveView →
+    ∀ a ∈ (operands op).1, (a.1 matches .read | .update | .address | .actual) → a.2 ∉ h.1.parents
+
+def PlaceAccess (locations : Array (Nat × List Nat)) (op : Op) (available : Nat → Prop) : Prop :=
   let ops := (operands op).1
-  (restoresOctets op ∨ ∀ h ∈ f.toList.zipIdx, (g.ty h.2).isExclusiveView →
-    ∀ a ∈ ops, (a.1 matches .read | .update | .address | .actual) → a.2 ∉ h.1.parents) ∧
-  (partitioned g op ∨ !g.slots.any (·.placeHome.isSome) ∨ ∀ a ∈ ops, (a.1 matches .read | .address) = false →
-    (∀ b ∈ ops, placeOverlap (Slot.addresses g.slots) a.2 b.2 = false) ∧
-    (∀ t ∈ f.toList, ∀ i ∈ t.parents, placeOverlap (Slot.addresses g.slots) a.2 i = false))
+  ∀ a ∈ ops, (a.1 matches .read | .address) = false →
+    (∀ b ∈ ops, placeOverlap locations a.2 b.2 = false) ∧ available a.2
+
+instance [DecidablePred available] : Decidable (PlaceAccess locations op available) := by
+  unfold PlaceAccess; infer_instance
+
+def SeparatePlaces (g : Env) (f : Frame) (op : Op) : Prop :=
+  partitioned g op ∨ !g.slots.any (·.placeHome.isSome) ∨
+    let locations := Slot.addresses g.slots
+    PlaceAccess locations op fun a => ∀ t ∈ f.toList, ∀ i ∈ t.parents, placeOverlap locations a i = false
+
+def Separates (g : Env) (f : Frame) (op : Op) : Prop := ExclusiveReads g f op ∧ SeparatePlaces g f op
 
 instance : Decidable (Separates g f op) := by
-  unfold Separates
+  unfold Separates ExclusiveReads SeparatePlaces PlaceAccess
   refine @instDecidableAnd _ _ ?_ inferInstance
   refine @instDecidableOr _ _ inferInstance ?_
   exact decideIndexed f _

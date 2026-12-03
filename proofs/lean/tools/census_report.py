@@ -62,12 +62,16 @@ def summary(rows):
             continue
         if g := row.get('grammar'):
             group['grammar'][grammar_profile(g)][g['status']] += 1
-        for key, unit in [('sourceTasks', 'parents'), ('sourceHost', 'entries')]:
+        for key, unit in [('sourceTasks', 'parents'), ('sourceHost', 'entries'), ('sourceText', 'entries')]:
             for item in row.get(key, {}).values():
                 totals = group.setdefault(key, Counter())
                 totals[unit] += 1
                 totals[item['status']] += 1
-                totals['unrestricted'] += item.get('unrestricted', False)
+                if key == 'sourceText':
+                    if 'route' in item:
+                        group.setdefault('sourceTextRoutes', Counter())[item['route']] += 1
+                else:
+                    totals['unrestricted'] += item.get('unrestricted', False)
         if module := row.get('moduleCertificate'):
             group['modules'][module['status']] += 1
             if module.get('roots') == []:
@@ -152,7 +156,7 @@ def snapshot(path):
     contexts = {}
     syntax = {}
     modules = {}
-    captures = {'sourceTasks': {}, 'sourceHost': {}}
+    captures = {'sourceTasks': {}, 'sourceHost': {}, 'sourceText': {}}
     entries = {}
     with tarfile.open(path) as archive:
         meta = json.load(archive.extractfile('meta.json'))
@@ -206,6 +210,7 @@ def compare(before, after):
         grammarChanges=differences(syntax, other_syntax),
         moduleChanges=differences(modules, other_modules),
         sourceTaskChanges=differences(captures['sourceTasks'], other_captures['sourceTasks']),
+        sourceTextChanges=differences(captures['sourceText'], other_captures['sourceText']),
         sourceHostChanges=differences(captures['sourceHost'], other_captures['sourceHost']),
         addedEntries=sorted(candidates.keys() - entries.keys()),
         removedEntries=sorted(entries.keys() - candidates.keys()),

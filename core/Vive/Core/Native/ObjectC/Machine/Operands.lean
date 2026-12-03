@@ -81,12 +81,13 @@ theorem Store.length (st : Store n ctx bases m slots c) (slot : readLength slots
     (expr : ctx.len i t) : Eval ctx c t .u64 n_.toUInt64.toNat := by
   obtain ⟨_,live,eq⟩ := Result.bind_ok slot
   obtain ⟨_,pos,val⟩ := st.live live
-  generalize ctx.kind i = k at val
+  have valid := expr.1
+  generalize ctx.kind i = k at val valid
   cases val with
-  | number h _ => cases h <;> contradiction
+  | number | packed | loan => contradiction
   | view ok =>
     cases eq
-    obtain ⟨p,home,rfl⟩ := Option.map_eq_some'.mp expr
+    obtain ⟨p,home,rfl⟩ := Option.map_eq_some'.mp expr.2
     simp [Eval,Expr.eval,C.Objects.Machine.lookup,C.Objects.Machine.descriptor,location home pos,logical]
 
 theorem Store.set (st : Match ctx bases m slots c) (home : ctx.home i = some p) (item : Datum) :

@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Ebnf.Reader
-import ViveProofs.CoreSyntax.Ebnf.Storage
+import ViveProofs.CoreSyntax.Ebnf.Provider.Shapes
 import ViveProofs.CoreSyntax.Ebnf.Library
 import ViveProofs.CoreSyntax.Ebnf.Cut
+import ViveProofs.CoreSyntax.Ebnf.Ordinary.Tokens
 import ViveProofs.CoreSyntax.Ebnf.Slots
 import ViveProofs.CoreSyntax.Ebnf.Instructions
 import ViveProofs.CoreSyntax.Ebnf.Nominal.Words
@@ -22,6 +23,7 @@ structure Reference (markdown : String) where
   views : Views rules
   edges : Edges rules
   storage : Storage rules
+  providers : Grammar.Supplies rules Provider.shapes
   forms : Grammar.Supplies rules instructions
   numbers : Numbers rules
   types : Grammar.Supplies rules constructors
@@ -30,6 +32,7 @@ structure Reference (markdown : String) where
   bytes : ByteRules rules
   library : LibraryRule rules
   capability : Capability rules
+  ordinary : OrdinaryRules rules
   cut : CutRule rules
   frames : FrameRules rules
   methods : MethodRules rules
@@ -44,6 +47,7 @@ def link (markdown : String) : Except String (Reference markdown) := do
     let v ← witness "view program or access mode" (Views rules)
     let e ← witness "continuation syntax" (Edges rules)
     let s ← witness "foreign mode or table width" (Storage rules)
+    let prov ← Grammar.supply rules Provider.shapes
     let f ← Grammar.supply rules instructions
     let n ← witness "signed bound or fixed integer" (Numbers rules)
     let t ← Grammar.supply rules constructors
@@ -52,13 +56,20 @@ def link (markdown : String) : Except String (Reference markdown) := do
     let b ← witness "bytefields" (ByteRules rules)
     let library ← witness "qualified library operations" (LibraryRule rules)
     let capability ← witness "protocol capabilities" (Capability rules)
+    let ordinary ← witness "ordinary procedure syntax" (OrdinaryRules rules)
     let cut ← witness "named argument and capability cuts" (CutRule rules)
     let schemas ← witness "frame declarations" (FrameRules rules)
     let methods ← witness "procedure headers and method bindings" (MethodRules rules)
-    return ⟨rules,read_iff.mp result,v.down,e.down,s.down,f.down,n.down,t.down,slots.down,records.down,b.down,library.down,capability.down,cut.down,schemas.down,methods.down⟩
+    return ⟨rules,read_iff.mp result,v.down,e.down,s.down,prov.down,f.down,n.down,t.down,slots.down,records.down,b.down,library.down,capability.down,ordinary.down,cut.down,schemas.down,methods.down⟩
 
 namespace Reference
 open Vive.Core
+
+def ordinarySyntax (r : Reference md) : Ordinary.Syntax r.rules := ⟨r.ordinary,r.frames,r.capability⟩
+
+def readProcedure (r : Reference md) (d : Vive.Source.Declaration) :
+    Result (PLift (Written r.rules (.ref "procedure") (Ordinary.words d))) :=
+  (Ordinary.certify r.rules d).elim (.error s!"{d.header.location}: outside the ordinary procedure grammar") .ok
 
 /-- The source spelling and canonical rendering both derive from
     the linked storage-type production. -/

@@ -18,16 +18,16 @@ private theorem type_source (ok : resolveTypeDecl ctx d = .ok result) (some_ : P
     cases ok
     simp [Procedure] at some_
 
-private theorem selected (ok : linkDeclaration ctx d = .ok out) (source : d.value = .function f) :
-    ∃ g, g.body = f.body ∧ linkFunction ctx d g = .ok out := by
+theorem select_function (ok : linkDeclaration ctx d = .ok out) (source : d.value = .function f) :
+    ∃ g, g.body = f.body ∧ g.typeParameters = f.typeParameters ∧ linkFunction ctx d g = .ok out := by
   simp only [linkDeclaration,source] at ok
   cases hit : ctx.owner.members[d.name.text]? <;> simp only [hit,pure_bind] at ok
-  · exact ⟨f,rfl,ok⟩
+  · exact ⟨f,rfl,rfl,ok⟩
   split at ok
-  · exact ⟨f,rfl,ok⟩
+  · exact ⟨f,rfl,rfl,ok⟩
   obtain ⟨base,read,run⟩ := bind_ok ok
   have prev := (Implementation.shared_iff.mp read).2
-  exact ⟨base,by rw [prev],run⟩
+  exact ⟨base,by rw [prev],by rw [prev],run⟩
 
 private theorem plain_body {f : FunctionDecl} (h : Plain f.body) (flag : Bool) :
     Plain (if flag then {f with body := .provider n #[]} else f).body := by
@@ -44,12 +44,12 @@ theorem placed (ok : linkFunction ctx d f = .ok out) :
 
 theorem callable (ok : linkDeclaration ctx d = .ok out) (source : d.value = .function f) :
     ctx.resolve d.name = .ok out.name ∧ ∃ g, out.value = .function g ∧ (Plain f.body → Plain g.body) := by
-  obtain ⟨g,body,read⟩ := selected ok source
+  obtain ⟨g,body,_,read⟩ := select_function ok source
   simpa [body] using placed read
 
 theorem target_name (ok : linkDeclaration ctx d = .ok out) (src : d.value = .function f)
     (alias_ : f.body = .forwarding t bs) : ∃ n, ctx.resolve t = .ok n ∧ Target out n.text := by
-  obtain ⟨g,body,read⟩ := selected ok src
+  obtain ⟨g,body,_,read⟩ := select_function ok src
   simp [linkFunction,body,alias_] at read
   obtain ⟨_,_,read⟩ := bind_ok read
   obtain ⟨fn,pass,read⟩ := bind_ok read
@@ -60,7 +60,7 @@ theorem target_name (ok : linkDeclaration ctx d = .ok out) (src : d.value = .fun
   obtain ⟨n,get,change_⟩ := bind_ok change_
   exact ⟨n,get,fn,n,_,rfl,(Except.ok.inj change_).symm,rfl⟩
 
-private theorem branch (ok : linkDeclaration ctx d = .ok out) (value : Procedure out) :
+theorem original_function (ok : linkDeclaration ctx d = .ok out) (value : Procedure out) :
     Procedure d ∨ ∃ ps xs, d.value = .implements ps xs := by
   cases eq : d.value
   case function f => exact .inl ⟨f,eq⟩
@@ -72,7 +72,7 @@ private theorem branch (ok : linkDeclaration ctx d = .ok out) (value : Procedure
 theorem forwarding (ok : linkDeclaration ctx d = .ok out) (target : Physical.Target out n) :
     ctx.resolve d.name = .ok out.name ∧ ∃ k, Physical.Target d k := by
   obtain ⟨g,t,bs,val,raw,_⟩ := target
-  rcases branch ok ⟨g,val⟩ with ⟨f,original⟩|⟨ps,xs,impl⟩
+  rcases original_function ok ⟨g,val⟩ with ⟨f,original⟩|⟨ps,xs,impl⟩
   · obtain ⟨name,_,found,plain_⟩ := callable ok original
     cases DeclValue.function.inj (found.symm.trans val)
     have alias_ : ¬Plain f.body := fun h => plain_ h t bs raw

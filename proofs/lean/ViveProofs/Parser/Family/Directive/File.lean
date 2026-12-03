@@ -18,10 +18,7 @@ def Trigger (text : String) (r : Row) :=
   hasCodeLookup r.slice ∨ ∃ rest, Suffix text r.slice.startPos.byteIdx (chars ++ rest) ∧ Recognized chars rest
 
 theorem trigger_iff (h : Authored text r) : familyHead r.slice ↔ Trigger text r := by
-  have eq : window text r.slice.startPos.byteIdx r.slice.toString.toList = r.slice := by
-    unfold window
-    have span : r.slice.stopPos.byteIdx = r.slice.startPos.byteIdx + width r.slice.toString.toList := h.width
-    rw [←span,←h.source]
+  have eq := h.window
   unfold familyHead Trigger
   rw [Bool.or_eq_true]
   apply or_congr_right

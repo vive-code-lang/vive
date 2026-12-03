@@ -70,7 +70,10 @@ private theorem specialized (h : worker file d = .ok raw) (direct : Direct raw) 
     cases h
     exact table_special (problem_iff.mp r) table
   case h_5 => exact ambient_special (problem_iff.mp h) leaf
-  case h_6 => exact asm_special (problem_iff.mp h) leaf
+  case h_6 =>
+    obtain ⟨_,raw,h⟩ := Result.bind_ok h
+    cases h
+    exact asm_special (problem_iff.mp raw) leaf
   case h_7 | h_8 => obtain ⟨_,_,h⟩ := Result.bind_ok h; cases h; cases leaf
   case h_9 | h_10 => cases h; cases method
   case h_11 => cases h

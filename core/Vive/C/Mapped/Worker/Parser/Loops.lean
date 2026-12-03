@@ -83,6 +83,9 @@ private def portion (vs : Vars) (first : Nat) (ts : Tokens) : Option (Vars × La
       guard (Scalar.Lexer.identifier entry && vs.all fun v => v.name != "laps" && v.name != "lap")
       if let some (code,rest) := simple vs entry body then return ([],code,rest)
       return ← counted vs first entry body
+  if let .name "vv_owner_drop" :: _ := ts then
+    let (drop,tail) ← block vs ts
+    return ([],[(".unreachable." ++ toString ts.length,drop)],tail)
   let (one,ts) ← label vs ts
   return ([],[one],ts)
 

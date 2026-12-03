@@ -92,10 +92,33 @@ def propose (h c : Worker) (offer : Providers := unavailable) : Plan :=
 private def zone (pc : String) : Option String :=
   if pc.endsWith "_advance" || pc.endsWith "_next" || pc.endsWith ".for" then none else owner pc
 
+private def assumptions (w : Worker) (p : Plan) : Requests Memo := Id.run do
+  let mut result : Requests Memo := {}
+  for (pc,b) in w.blocks do
+    let some f := p.front pc | continue
+    let .transfer g := b | continue
+    let some stem := owner g.next | continue
+    result := result.insert stem (f.guard.before.filterMap Fixed.claim)
+  return result
+
+private def candidates (w : Worker) (need : String → Need) : Std.HashSet String := Id.run do
+  let mut result := ({} : Std.HashSet String).insert w.entry
+  for (pc,b) in w.blocks do
+    for next in Peeling.edges b do
+      if !(need pc).rejects b next then result := result.insert next
+  return result
+
 def Plan.enrich (p : Plan) (w : Worker) : Plan :=
-  let locals := bindings w zone p.need
-  {p with need := fun pc =>
+  let guards := assumptions w p
+  let present := fun pc =>
     let n := p.need pc
-    {n with saved := n.saved ++ locals.getD pc []}}
+    let extra := (owner pc).elim [] (guards.getD · [])
+    {n with saved := n.saved ++ extra}
+  let locals := bindings w zone present (fun pc b => Ordered.bounded? (p.time pc) w b)
+  let need := fun pc =>
+    let n := present pc
+    {n with saved := n.saved ++ locals.getD pc []}
+  let reached := candidates w need
+  {p with need,possible := reached.contains}
 
 end Vive.C.Scalar.Motion

@@ -20,7 +20,7 @@ structure Request where
 
 def args (n w k : UInt64) : Slots := #[word n,word w,word k,none]
 def out (n w k total : UInt64) : Slots := #[word n,word w,word k,word total]
-def seed (i : Nat) := (i+1).toUInt64
+abbrev seed := Repeated.oneBased
 def item (step : Num) (rounds : UInt64) (i : Nat) := iterate step (seed i) rounds.toNat
 
 def sum (step : Num) (rounds : UInt64) : Nat → UInt64

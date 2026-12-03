@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Mapped.Worker.Projection
+import Vive.C.Mapped.Owners.Syntax
 import Vive.C.Scalar.Worker
 import Vive.Core.IR.Word
 
@@ -12,6 +13,7 @@ namespace Vive.C.Mapped.Body
 open Vive.Core.IR (Arg Cmp)
 
 inductive CType where
+  | owner
   | word | flag | text | sequence | object (name : String)
   | product (alias : String) (width : Nat)
   deriving DecidableEq, Repr
@@ -99,6 +101,7 @@ structure Region where
   deriving Repr, DecidableEq
 
 inductive Block where
+  | owner (op : Owners.Operation)
   | ordered (region : Region) (entry : Bool)
   | product (op : ProductMove) (next : String)
   | ret (ok : Bool)
