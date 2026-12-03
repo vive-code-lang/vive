@@ -27,7 +27,7 @@ theorem follows (h : Storage vars.length m s c) (rule : ViewC.operation vars y n
 private theorem plain (rule : ViewC.operation vars y n op b) :
     ∀ name sig args wins, op ≠ .call name sig args wins := by
   rintro name sig args wins rfl
-  cases b <;> simp [ViewC.operation,ViewC.assignments,ViewC.byte] at rule
+  cases b <;> simp [ViewC.operation,ViewC.assignments,ViewC.byte,ViewC.byteWith] at rule
 
 private theorem primitive (site : q.code[pc]? = some (.step op y n))
     (ordinary : ∀ name sig args wins, op ≠ .call name sig args wins) :

@@ -32,8 +32,18 @@ run_cmd
   let altered := {e.product.unit with definitions := defs}
   if (Native.ViewC.Group.inspect e.graph "run" e.header.wrapper.target altered).isOk then throwError "accepted different window check"
 
-  let recursive ← Vive.Compiler.load "../../core/bench/byte-inputs/aliases.vive"
-  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) recursive "walk")
+  let windows ← Vive.Compiler.load "../../core/bench/byte-inputs/aliases.vive"
+  for name in ["walk","aliases","window_at"] do
+    discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) windows name)
+
+  -- The two checked windows in window_at justify reading their
+  -- first bytes unconditionally. An invocation on whole views can
+  -- supply an empty argument to the same helper body.
+  let whole ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) windows "aliases")
+  let defs := whole.product.unit.definitions.map (·.replace "if (!(UINT64_C(0) < a0.len)) goto L9; " "")
+  let altered := {whole.product.unit with definitions := defs}
+  if (Native.ViewC.Group.inspect whole.graph "aliases" whole.header.wrapper.target altered).isOk then
+    throwError "accepted unchecked access through a possibly empty view"
 
   -- A valid-looking check names the first pointer twice, leaving a
   -- potential alias between the second result and the input bytes.

@@ -16,6 +16,7 @@ theorem callee (im : Image p root sym unit) (caller : f ∈ im.all)
   obtain ⟨_,_,rule⟩ := im.call caller hit
   cases rule with
   | plain h => have := atomic h; contradiction
+  | access _ h => have := byteAtom h.1; contradiction
   | scalar h => cases h
   | call f mem path => exact ⟨f,mem,rfl,rfl⟩
 

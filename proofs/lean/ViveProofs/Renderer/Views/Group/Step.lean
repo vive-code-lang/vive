@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Calls
+import ViveProofs.Renderer.Views.Group.Access
 
 /-! Match one instruction of the original machine with the labeled
     C block and its complete call stack. Direct edits preserve the
@@ -18,17 +19,17 @@ private theorem advanced {get : C.Views.Program.Resolver} {w : Worker} {block : 
   case call => cases eval
   all_goals simp [C.Views.Program.advance,fetch,C.Views.step,eval]
 
-private theorem jump {k : Nat} (rule : Rule all f pc (.jump k) b) : b = .jump (C.label k) := by
+private theorem jump {k : Nat} (rule : Rule root all f pc (.jump k) b) : b = .jump (C.label k) := by
   cases rule with
   | plain h => cases b <;> first | contradiction | cases h; rfl
   | scalar h => cases h
 
-private theorem returnAt {flag : Bool} (rule : Rule all f pc (.ret flag) b) : b = .ret flag := by
+private theorem returnAt {flag : Bool} (rule : Rule root all f pc (.ret flag) b) : b = .ret flag := by
   cases rule with
   | plain h => cases b <;> first | contradiction | cases h; rfl
   | scalar h => cases h
 
-private theorem noFault (rule : Rule all f pc .fault b) : False := by
+private theorem noFault (rule : Rule root all f pc .fault b) : False := by
   cases rule with
   | plain h => cases b <;> contradiction
   | scalar h => cases h
@@ -78,6 +79,7 @@ theorem step : Advances cur stack edits := by
   | step op y n =>
     cases rule with
     | plain h => exact transfer typed cur stack edits site fetch (atomic h) (fun _ => follows cur.storage h)
+    | access plan h => exact transfer typed cur stack edits site fetch (byteAtom h.1) (fun _ => guarded cur stack plan h)
     | scalar h => exact transfer typed cur stack edits site fetch (scalarAtom h) (fun _ => scalar cur.storage h cur.history)
     | call child known path =>
       obtain ⟨src,tgt,ran,actual,post⟩ := invoking typed path site known cur stack edits
