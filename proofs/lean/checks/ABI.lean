@@ -19,7 +19,7 @@ private def direct : IO Unit := do
       let source ← IO.ofExcept (Routes.origin p {name,byValue})
       for mode in [Vive.Surface.CallPlan.Mode.inline, .shared] do
         let route ← IO.ofExcept (Routes.certify source mode)
-        if name == "named_echo" || name == "combine" then
+        if mode == .shared || name == "named_echo" || name == "combine" then
           let code ← IO.ofExcept route.result.render
           if let .intermediate _ gap := code then
             throw (IO.userError s!"{name}: missing original worker correspondence: {gap.reason}")
@@ -49,9 +49,9 @@ private def packageChecks : IO Unit := do
     let input ← IO.ofExcept (Packages.host index.types m logical request recipe)
     let result ← IO.ofExcept (Packages.emit input)
     let header ← IO.ofExcept result.atHeader
+    discard <| IO.ofExcept (header.attach graph)
     if logical == "named_echo" || logical == "combine" then
       discard <| IO.ofExcept (result.attach graph)
-      discard <| IO.ofExcept (header.attach graph)
     let text := result.code.code
     let accepts := fun candidate =>
       (Tuple.inspect candidate symbol false input.schema.shape.width result.output.width
