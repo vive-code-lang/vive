@@ -122,7 +122,8 @@ def clientSignature (d : Proc) : Proc := Id.run do
   let rename := fun n => names.getD n n
   let args := d.args.map fun s => {s with
     name := rename s.name, location := none, origins := s.origins.map (·.map rename)
-    binding := s.binding.map fun | .value n => .value (rename n) | .result n => .result (rename n)}
+    binding := s.binding.map fun
+      | .value n => .value (rename n) | .edit n => .edit (rename n) | .result n => .result (rename n)}
   return {d with
     origin, location := origin, sourceSlots := [], args, yes := d.yes.map rename, no := d.no.map rename
     valueInputs := d.valueInputs.map rename, stagedResults := d.stagedResults.map rename}
@@ -216,11 +217,19 @@ private def describeMember (p : Checked) (dependencies : List Unit) (names : Lis
 def admit (identity : String) (modules : List Source.Module) (dependencies : List Unit)
     (previous : List (String × Previous)) (origins : Std.HashMap String String := {})
     (hidden : Std.HashSet String := {})
-    (refine : CheckedProc → Std.HashSet String → Result CheckedProc := fun p _ => pure p) : Result Product := do
+    (refine : CheckedProc → Std.HashSet String → Result CheckedProc := fun p _ => pure p)
+    (edits : Std.HashMap String (List Nat) := {}) : Result Product := do
   let dependencies := [← coalesce dependencies]
   let (source,headers) ← Frontend.packageDeclarations modules (dependencies.flatMap (·.headers))
   let program := if origins.isEmpty then source.program else
-    {source.program with procs := source.program.procs.map fun p => {p with linkageOrigin := origins[p.name]?}}
+    {source.program with procs := source.program.procs.map fun p =>
+      let args := match edits[p.name]? with
+        | none => p.args
+        | some positions =>
+          let slots := positions.foldl (fun (args : Array Slot) i =>
+            args.modify i fun s => {s with binding := some (.edit s.name)}) p.args.toArray
+          slots.toList
+      {p with linkageOrigin := origins[p.name]?, args}}
   let deps ← imported dependencies
   let saved := Std.HashMap.ofList previous
   let memo : Admission.Memo := {package := identity, refine, restore := fun key calls => do

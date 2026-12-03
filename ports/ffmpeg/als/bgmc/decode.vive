@@ -36,7 +36,7 @@ private fn als_bgmc_cache lut tags:mutbytes delta big -> base
     tags.u32le[tag] = delta
   return offset
 
-fn als_bgmc_start src:bytes edit pos, limit -> next high low value
+fn als_bgmc_start src:bytes val pos, limit -> next high low value
   guard pos <= limit, limit - pos >= 18
   raw = av_msb_get(src, edit pos, limit, 18)?
   return pos, 262143, 0, raw
@@ -48,7 +48,7 @@ fn als_bgmc_end pos -> next
 # All interval updates use the pinned codec's unsigned 32-bit arithmetic.
 # get_bits1 still reads the padded byte at the cursor when the logical end is
 # reached. Only the committed cursor stops advancing at limit + 8.
-fn als_bgmc_decode src:bytes dst lut tags:mutbytes edit pos, limit count delta sx edit high low value, big -> next next_high next_low next_value
+fn als_bgmc_decode src:bytes dst lut tags:mutbytes val pos, limit count delta sx val high low value, big -> next next_high next_low next_value
   guard count <= dst.len >> 2, sx < 16, limit <= 2147483135
   bank = als_bgmc_cache(lut, tags, delta, big)?
   row = als_bgmc_row(sx)?

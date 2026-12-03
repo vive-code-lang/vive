@@ -8,7 +8,7 @@ open Ownership
     An offset must exist for every product field. -/
 private def representation (rs : List Record) (obj : ObjectShape) (expected : Layout) : Bool :=
   match obj,expected with
-  | .scalar _,.scalar => true
+  | .scalar t,k => layout rs t == k
   | .array n e,.product ts => n == ts.length && ts.all (fun t => representation rs e (layout rs t))
   | .product _ fs,.product ts =>
     fs.length == ts.length && fs.length ≤ obj.layout.offsets.length &&
@@ -46,7 +46,7 @@ private theorem collect {xs : List α} {f : α → Option Value} {ts : List Ty}
         · cases eq; exact head
         · exact items k y hit
 
-private theorem scalar_read (ran : readObject (.scalar t) bytes offset = some v) : Shaped rs .scalar v := by
+private theorem scalar_read (ran : readObject (.scalar t) bytes offset = some v) : Shaped rs (layout rs t) v := by
   rw [readObject.eq_def] at ran
   obtain ⟨bits,_,ran⟩ := Option.bind_eq_some.mp ran
   dsimp only at ran
@@ -54,17 +54,18 @@ private theorem scalar_read (ran : readObject (.scalar t) bytes offset = some v)
   · cases ran; exact .fp
   · obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp ran
     cases done; exact .word
-  · obtain ⟨_,_,next⟩ := Option.bind_eq_some.mp ran
+  · obtain ⟨d,domain,next⟩ := Option.bind_eq_some.mp ran
     obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp next
     cases done
-    unfold integerValue
-    split <;> constructor
+    rw [layout_integer domain]
+    exact Shaped.integer _ _
 
 private theorem read_shape (fit : representation rs obj k)
     (read : readObject obj bytes offset = some v) : Shaped rs k v := by
   rw [representation.eq_def] at fit
   split at fit <;> try contradiction
-  · exact scalar_read read
+  · rw [← beq_iff_eq.mp fit]
+    exact scalar_read read
   · rename_i n element ts
     obtain ⟨size,each⟩ := Bool.and_eq_true_iff.mp fit
     rw [readObject.eq_def] at read

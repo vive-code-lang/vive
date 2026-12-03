@@ -14,7 +14,7 @@ private fn alac_field src edit pos, width sign -> value
   return ((raw ^ sign) - sign) & 0xffffffff
 
 # Check the complete bit range before committing any uncompressed samples.
-fn alac_unpack src edit left right edit pos, limit channels count width signed -> next bad
+fn alac_unpack src edit left right val pos, limit channels count width signed -> next bad
   guard channels >= 1, channels <= 2, width >= 1, width <= 32
   bits = count * channels * width
   if pos > limit return pos, 1
@@ -100,7 +100,7 @@ fn alac_scale scratch edit frame, count depth big
     value = frame.u32le[at]
     frame.u32(big)[at] = (value << shift) & 0xffffffff
 
-fn alac_channel src params edit errors samples coeffs edit pos, limit channel count bps histmult initial maximum -> next reason badrun badindex unknown
+fn alac_channel src params edit errors samples coeffs val pos, limit channel count bps histmult initial maximum -> next reason badrun badindex unknown
   at = (channel << 4) + 8
   read params[at] u32le(kind, quant, multiplier, order)
   multiplier = (multiplier * histmult) >> 2

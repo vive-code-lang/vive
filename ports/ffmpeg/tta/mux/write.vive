@@ -84,7 +84,7 @@ private fn start_table take table:TTASeekTable
   invoke begin_output job ?
   return
 
-fn tta_mux_header edit job, extra:bytes, edit channels depth hz, prefix:mutbytes, external -> status
+fn tta_mux_header edit job, extra:bytes, val channels depth hz, prefix:mutbytes, external -> status
   let table:TTASeekTable, h code
   invoke table_open job code ?
   guard code == 0 else denied

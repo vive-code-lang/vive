@@ -111,6 +111,6 @@ fn write_header edit dst:mutbytes palette:bytes w h depth kind big
   until i >= 256
   done:
 
-fn finish edit dst:mutbytes start edit end
+fn finish edit dst:mutbytes start val end
   end -%= start
   bytes.write dst RasterHeader.length end ?

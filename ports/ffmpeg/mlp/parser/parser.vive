@@ -23,7 +23,7 @@ private fn append_input ctx -> used
     log_combine(ctx)?
   return size
 
-fn mlp_parser ctx, src:bytes, complete sync edit left, saved state -> used output new_sync new_left
+fn mlp_parser ctx, src:bytes, complete sync val left, saved state -> used output new_sync new_left
   size = src.len
   if size == 0 return 0, 0, sync, left
   if complete != 0 return size, 1, sync, left

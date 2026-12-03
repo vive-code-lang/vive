@@ -55,9 +55,49 @@ def sobel_frames():
 
 
 def map_frames():
+    # A store feeds the next row only in the forward order.
+    dst = b"!" + bytes(34)
+    full = 2**64 - 1
+    yield Frame("mark_rows", (), dst, (1, 2, 1, 33), True, bytes([32, *range(34)]))
+    yield Frame("mark_rows", (), dst, (33, 2, full, 33), True, bytes([32, 0]) + bytes([1]) * 33)
+    # The third increment no longer fits a byte. Keep both writes and the pending row marker.
+    yield Frame("mark_rows", (), b"!\xfdabc", (1, 2, 1, 3), False, b"\x02\xfd\xfe\xffc")
+    # Invalid geometry refuses after the first marker. Empty windows ignore the displacement.
+    yield Frame("mark_rows", (), dst, (1, 2, 1 << 63, 3), False, bytes(len(dst)))
+    yield Frame("mark_rows", (), dst, (full, 0, 1 << 63, 3), True, b"\x02" + dst[1:])
+    yield Frame("mark_rows", (), dst, (full, 2, 1, 0), True, dst)
+
+    yield Frame("add_ratio", (), struct.pack("<9Q", *range(9)), (), True, struct.pack("<9Q", *range(2, 11)))
+    for name, read, write, offset in (("shrink", 4, 2, 0), ("shifted", 4, 2, 3), ("expand", 2, 4, 0)):
+        src = bytes((i * 37) % 256 for i in range(4 * 67 + 1))
+        after = bytearray(src)
+        for i in range(67):
+            x = int.from_bytes(after[i*read:(i+1)*read], "big")
+            value = (x ^ (x >> 16)) & 0xffff
+            start = offset + i * write
+            after[start:start+write] = value.to_bytes(write, "little")
+        for count in (67, 68):
+            yield Frame(name, (), src, (count,), count == 67, bytes(after))
+
+    words = [0x93f106ad8000ffc0 | k for k in range(65)]
+    shifted = []
+    for x in words:
+        y = x & 0xffffffff
+        shifted.append(((x >> (x & 31)) ^ (y >> (x & 31)) ^ (y >> (x & 63))) & 0xffffffff)
+    src = struct.pack(f"<{len(words)}Q", *words)
+    after = struct.pack(f"<{len(words)}I", *shifted)
+    yield Frame("shift_fields", (src,), bytes(len(after)), (len(words),), True, after)
+
+    words = [0, 1, 1 << 32, 1 << 61, (1 << 63) - 1, 1 << 63, (1 << 64) - 1] * 8 + [1 << 62]
+    folded = [x + (x >> 32) if (5*x) & (1 << 63) else (x << 31) ^ (x >> 31) for x in words]
+    src = struct.pack(f"<{len(words)}Q", *words)
+    after = struct.pack(f"<{len(words)}I", *(y & 0xffffffff for y in folded))
+    yield Frame("fold_words", (src,), bytes(len(after)), (len(words),), True, after)
+
     deltas = [257 * i + 1 for i in range(49)]
     src = struct.pack(">49H", *deltas)
     initial = [i / 2 for i in range(49)]
+    initial[3] = -float("inf")
     initial[34] = float("inf")
     dst = b"!" + struct.pack("<49f", *initial)
     after = b"!" + struct.pack("<49f", *(x + d for x, d in zip(initial, deltas)))
@@ -245,7 +285,11 @@ def main():
         sobel.write_text(sobel.read_text().replace("sobel_clip", "pack_result")
                          .replace("sobel_pixel", "edge_magnitude"))
         run(sobel, list(sobel_frames()), work, args.bin_dir, args.lake, args.cc)
-        run(HERE / "maps.vive", [*map_frames(), *packed_frames(), *interleaved_frames(), *planar_frames()], work, args.bin_dir, args.lake, args.cc)
+        maps = [*map_frames(), *packed_frames(), *interleaved_frames(), *planar_frames()]
+        run(HERE / "maps.vive", maps, work, args.bin_dir, args.lake, args.cc)
+        if sys.platform == "linux" and platform.machine() == "x86_64":
+            run(HERE / "maps.vive", list(map_frames()), work, args.bin_dir, args.lake, args.cc,
+                ("-march=x86-64", '-DVIVE_TARGET_CLONES="avx512f"', "-Werror=psabi"))
 
 
 if __name__ == "__main__":

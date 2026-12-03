@@ -103,13 +103,13 @@ variable {proc : CheckedProc}
 private theorem step_member (pcStep : proc.code[pc]? = some (.step op yes no))
     (taken : effect f ok op plan = some after) :
     ((if ok then yes else no), after) ∈ advance proc.code plan pc f := by
-  cases ok <;> simp [advance, pcStep, taken]
+  cases ok <;> simp [advance, Analysis.Flat.edges, outcomes, pcStep, taken]
 
 private theorem edge_valid (valid : Holds f before)
     (edge : CallFrame.Step plan proc policy pc before dst after) :
     ∃ g, (dst, g) ∈ advance proc.code plan pc f ∧ Holds g after := by
   cases edge with
-  | jump atPC => exact ⟨f, by simp [advance, atPC], valid⟩
+  | jump atPC => exact ⟨f, by simp [advance, Analysis.Flat.edges, outcomes, atPC], valid⟩
   | op atPC raw =>
     obtain ⟨g, transferred, good⟩ := run_effect valid raw
     exact ⟨g, step_member atPC transferred, good⟩
@@ -123,22 +123,14 @@ private theorem edge_valid (valid : Holds f before)
   | call atPC ok same =>
     exact ⟨_,step_member (ok := ok) atPC rfl,frame valid same⟩
 
-private theorem join_valid {old incoming : Option Fact} (merged : common old incoming == old)
-    (valid : Holds incoming s) : Holds old s := by
-  by_cases same : old = incoming
-  · simpa only [same] using valid
-  · have empty : none = old := by simpa only [common, if_neg same] using beq_iff_eq.mp merged
-    rw [← empty]
-    trivial
-
 /-- If the checker omits a put's ordinary refusal, that instruction succeeds
     on every finite reference-machine prefix that reaches it. -/
 theorem Certificate.onHistory (c : Certificate proc.code plan) (validated : CallFrame.validates p plan = true)
     (path : Provider.History p policy supplied proc start pc s)
     (hit : c.provesPut pc (.sput table ix elem) = true)
     (raw : runOp policy s m (.sput table ix elem) = .ok out) : out.ok = true := by
-  obtain ⟨f, found, valid⟩ := Analysis.facts_on_visit (meaning := Holds)
-    c.closed (by trivial) (fun merged good => join_valid merged good)
+  obtain ⟨f, found, valid⟩ := Analysis.Flat.facts_on_visit (meaning := Holds)
+    c.closed (fun _ => trivial)
     (fun good edge => edge_valid good edge) (CallFrame.suppliedVisit validated path)
   change (c.states[pc]?).join = some f at found
   unfold Certificate.provesPut at hit
@@ -182,8 +174,8 @@ private theorem raw_edge (valid : Holds f before) (edge : RawStep proc policy pc
 theorem Certificate.onRaw (c : Certificate proc.code) (path : Analysis.Visit (RawStep proc policy) start pc s)
     (hit : c.provesPut pc (.sput table ix elem)) (raw : runOp policy s m (.sput table ix elem) = .ok out) :
     out.ok = true := by
-  obtain ⟨f,found,valid⟩ := Analysis.facts_on_visit (meaning := Holds)
-    c.closed (by trivial) (fun merged good => join_valid merged good) (fun good edge => raw_edge good edge) path
+  obtain ⟨f,found,valid⟩ := Analysis.Flat.facts_on_visit (meaning := Holds)
+    c.closed (fun _ => trivial) (fun good edge => raw_edge good edge) path
   change (c.states[pc]?).join = some f at found
   unfold Certificate.provesPut at hit
   rw [found] at hit

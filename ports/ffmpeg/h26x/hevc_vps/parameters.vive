@@ -61,7 +61,7 @@ private fn profile src edit pos, end cap context profiles base -> decoded
     profiles[base + 49] = flag
   return 1
 
-fn hevc_ptl src edit pos, end cap context present layers edit profiles profile_flags level_flags -> final error detail
+fn hevc_ptl src val pos, end cap context present layers edit profiles profile_flags level_flags -> final error detail
   if present != 0
     ok = profile(src, edit pos, end, cap, context, profiles, 0)?
     guard ok != 0 else short_general
@@ -136,7 +136,7 @@ private fn cpb src edit pos, cap data layer count subpic big
     old = data.u32le[at]
   native32(data, at, big, old | flags)?
 
-fn hevc_hrd src edit pos, cap common layers big edit hdr counts duration nal vcl -> final error detail
+fn hevc_hrd src val pos, cap common layers big edit hdr counts duration nal vcl -> final error detail
   if common != 0
     n = vps_bits(src, edit pos, cap, 1)?
     v = vps_bits(src, edit pos, cap, 1)?

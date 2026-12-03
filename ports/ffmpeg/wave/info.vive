@@ -15,7 +15,7 @@ arithmetic wrapping
 # chunk cannot invalidate audio already admitted by the demuxer.
 namespace wav_info
 
-fn next src edit pos, dataAt dataBytes -> start end next
+fn next src val pos, dataAt dataBytes -> start end next
   n = src.len
   magic = src.u32be[0]
   scan:

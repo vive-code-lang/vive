@@ -74,7 +74,7 @@ arithmetic wrapping
 # The primary, correction and DSD fields can recur. Installing each valid
 # field at its own cursor preserves the last such record, and a damaged
 # optional field can no longer consume its successor.
-fn wv_scan_fields job data edit pred entropy:mutbytes logical stereo hybrid bitrate pcm_mode modulation samples edit float_flags float_shift float_max, padding invalid -> channels mask custom factor mode dsd status
+fn wv_scan_fields job data edit pred entropy:mutbytes logical stereo hybrid bitrate pcm_mode modulation samples val float_flags float_shift float_max, padding invalid -> channels mask custom factor mode dsd status
   let raw begin size padded next code extent crc c flag why detail kept short_side
   available = data.len
   guard logical <= available, 12 <= logical

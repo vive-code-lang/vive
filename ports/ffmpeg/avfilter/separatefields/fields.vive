@@ -24,7 +24,7 @@ private foreign trusted nounwind proc set_pts c ff_vive_separatefields_pts in ra
 private foreign trusted nounwind proc row c ff_vive_separatefields_row in raw:word plane:word base?:word stride?:word ok = base stride err =
 private foreign trusted nounwind proc project c ff_vive_separatefields_project in job:word raw:word plane:word base:word stride:word ok = err =
 
-fn separate_config(edit job w h tn td fn fd:word, invalid:word) -> status:word
+fn separate_config(val job w h tn td fn fd:word, invalid:word) -> status:word
   let parity:word
   parity = h & 1
   guard parity == 0 else odd

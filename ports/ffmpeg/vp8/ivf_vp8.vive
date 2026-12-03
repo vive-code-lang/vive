@@ -38,7 +38,7 @@ fn packet src pos -> timestamp data size next
 
 # Inspect all packet headers before exposing any output. Coded dimensions
 # can change at a keyframe and remain inherited by subsequent interframes.
-fn count src start edit w h -> frames keys shown first last pixels
+fn count src start val w h -> frames keys shown first last pixels
   let pts data size next key ver show iw ih off part
   pos = start
   cap = src.len

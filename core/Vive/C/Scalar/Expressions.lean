@@ -1,0 +1,121 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Execution
+import Vive.C.Scalar.Lexer
+
+/-!
+# Reading scalar C expressions
+
+The binding powers are ordered by the C11 expression grammar (A.2.1).
+The binary levels associate left, the conditional associates right.
+Parentheses and casts are distinguished by the target's type names.
+A projection or dereference denotes a place, whose address the
+enclosing frame supplies. No side effects occur in this expression
+grammar.
+-/
+
+namespace Vive.C.Scalar.Parser
+
+abbrev Scope := List String
+
+private def lookup (scope : Scope) (id : String) : Object :=
+  if let some i := scope.idxOf? id then .temp i else .outer (.name id)
+
+private def fields (value : Expr) : Tokens → Option (Expr × Tokens)
+  | .symbol "." :: .name id :: rest => do
+    guard (Lexer.identifier id)
+    let .load (.outer obj) := value | none
+    fields (.load (.outer (.field obj id))) rest
+  | .symbol "->" :: .name id :: rest => do
+    guard (Lexer.identifier id)
+    let .load (.outer obj) := value | none
+    fields (.load (.outer (.field (.deref obj) id))) rest
+  | rest => some (value,rest)
+
+private def primary (scope : Scope) : Tokens → Option (Expr × Tokens)
+  | .name "UINT64_C" :: .symbol "(" :: .number n :: .symbol ")" :: rest =>
+    fields (.literal .u64 n) rest
+  | .name "INT64_C" :: .symbol "(" :: .number n :: .symbol ")" :: rest =>
+    fields (.literal .i64 n) rest
+  | .name "true" :: rest => some (.literal .int 1,rest)
+  | .name "false" :: rest => some (.literal .int 0,rest)
+  | .name id :: rest => do
+    guard (Lexer.identifier id)
+    fields (.load (lookup scope id)) rest
+  | .number n :: rest =>
+    fields (.literal (if n < 2^31 then .int else .i64) n) rest
+  | _ => none
+
+private def infix? : String → Option (Nat × (Expr → Expr → Expr))
+  | "||" => some (2,.orElse)
+  | "&&" => some (3,.andAlso)
+  | "|" => some (4,.binary .bor)
+  | "^" => some (5,.binary .xor)
+  | "&" => some (6,.binary .band)
+  | "==" => some (7,.binary .eq) | "!=" => some (7,.binary .ne)
+  | "<" => some (8,.binary .lt) | "<=" => some (8,.binary .le)
+  | ">" => some (8,.binary .gt) | ">=" => some (8,.binary .ge)
+  | "<<" => some (9,.binary .shl) | ">>" => some (9,.binary .shr)
+  | "+" => some (10,.binary .add) | "-" => some (10,.binary .sub)
+  | "*" => some (11,.binary .mul) | "/" => some (11,.binary .div)
+  | "%" => some (11,.binary .rem)
+  | _ => none
+
+private def unary? : String → Option Unary
+  | "-" => some .negate | "~" => some .invert | "!" => some .logicalNot
+  | _ => none
+
+mutual
+  private def head : Nat → Scope → Tokens → Option (Expr × Tokens)
+    | 0,_,_ => none
+    | k+1,scope,.symbol "(" :: ts => do
+      if let .name ty :: .symbol ")" :: rest := ts then
+        if let some t := CType.parse? ty then
+          let (x,ts) ← head k scope rest
+          return (.cast t x,ts)
+      let (x,.symbol ")" :: rest) ← read k scope 1 ts | none
+      fields x rest
+    | k+1,scope,.symbol "*" :: ts => do
+      let (.load (.outer obj),ts) ← head k scope ts | none
+      return (.load (.outer (.deref obj)),ts)
+    | k+1,scope,.symbol name :: ts => do
+      let op ← unary? name
+      let (x,ts) ← head k scope ts
+      return (.unary op x,ts)
+    | _+1,scope,ts => primary scope ts
+
+  private def read : Nat → Scope → Nat → Tokens → Option (Expr × Tokens)
+    | 0,_,_,_ => none
+    | k+1,scope,threshold,ts => do
+      let (x,rest) ← head k scope ts
+      suffix k scope threshold x rest
+
+  private def suffix : Nat → Scope → Nat → Expr → Tokens → Option (Expr × Tokens)
+    | 0,_,_,_,_ => none
+    | k+1,scope,threshold,x,ts => do
+      let .symbol name :: tail := ts | return (x,ts)
+      if name == "?" && threshold ≤ 1 then
+        let (yes,.symbol ":" :: rest) ← read k scope 1 tail | none
+        let (no,rest) ← read k scope 1 rest
+        return (.cond x yes no,rest)
+      let some (prec,f) := infix? name | return (x,ts)
+      if prec < threshold then return (x,ts)
+      let (y,rest) ← read k scope (prec+1) tail
+      suffix k scope threshold (f x y) rest
+end
+
+def expression (scope : Scope) (tokens : Tokens) : Option (Expr × Tokens) :=
+  read (2*tokens.length+1) scope 1 tokens
+
+def object (scope : Scope) (tokens : Tokens) : Option (Object × Tokens) := do
+  let (.load p,rest) ← expression scope tokens | none
+  return (p,rest)
+
+def parseExpr (text : String) : Option Expr := do
+  let (x,[]) ← expression [] (← Lexer.tokenize text) | none
+  return x
+
+def parsePlace (text : String) : Option Place := do
+  let .load (.outer p) ← parseExpr text | none
+  return p
+
+end Vive.C.Scalar.Parser
