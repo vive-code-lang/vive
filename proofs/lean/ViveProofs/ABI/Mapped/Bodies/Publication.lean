@@ -64,7 +64,7 @@ theorem workers_agree {types : Body.Products}
   | ordinary group => exact agreementFor group size entry_ fuel
   | ordered cert => exact Ordered.agreement cert size entry_ fuel
 
-theorem observed (c : Entry u name w) (same : Status u.schema c.group.root.proc space mem source state)
+theorem publish (form : Form w ctx) (same : Status schema ctx.proc space mem source state)
     (objects : ¬w.byValue → Tuple.Writable (w.destinations h) caller w.count)
     (apart : ¬w.byValue → Tuple.Distinct (w.destinations h) w.count) :
     Tuple.Behavior w.byValue (w.destinations h) caller w.arity w.count mem source (w.observe h caller state) := by
@@ -77,8 +77,14 @@ theorem observed (c : Entry u name w) (same : Status u.schema c.group.root.proc 
     cases ok with
     | false => exact .refused run_
     | true =>
-      obtain ⟨done,values⟩ := collected c.form held
+      obtain ⟨done,values⟩ := collected form held
       rw [if_pos rfl,values]
       exact .returned run_ done (Tuple.publish _ (by simp [Tuple.values]) objects apart)
+
+theorem observed (c : Entry u name w) (same : Status u.schema c.group.root.proc space mem source state)
+    (objects : ¬w.byValue → Tuple.Writable (w.destinations h) caller w.count)
+    (apart : ¬w.byValue → Tuple.Distinct (w.destinations h) w.count) :
+    Tuple.Behavior w.byValue (w.destinations h) caller w.arity w.count mem source (w.observe h caller state) :=
+  publish c.form same objects apart
 
 end ViveProofs.ABI.Mapped.Bodies

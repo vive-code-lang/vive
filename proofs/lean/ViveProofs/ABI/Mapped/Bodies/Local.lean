@@ -13,7 +13,7 @@ open Body (Space Datum Cells Block)
 variable {schema : Schema} {space : Space} {mem : Memory} {r : Row} {c : Cells} {s : Slots}
 variable {w : Context} {p : Checked} {policy : RunPolicy}
 
-private theorem ordinary (site : w.proc.code[pc]? = some (.step op yes no))
+theorem ordinary (site : w.proc.code[pc]? = some (.step op yes no))
     (ok : runOp policy s mem op = .ok e) :
     advance p policy ⟨w.proc,pc,s⟩ stack mem = .ok (.next ⟨w.proc,if e.ok then yes else no,e.slots⟩ stack e.mem) ∧
     RawStep w.proc policy pc s (if e.ok then yes else no) e.slots := by
@@ -34,8 +34,8 @@ theorem transition (sized : s.size = w.proc.decl.slots.length) (current : Holds 
     refine ⟨_,_,c,ordinary site (show runOp _ _ _ _ = .ok ⟨true,_,mem⟩ from rfl),rfl,at_.1,?_,?_⟩
     · simpa using sized
     · exact Holds.restrict (current.lost none) at_.2
-  | drop live at_ =>
-    exact ⟨_,_,c,ordinary site (dropped current live),rfl,at_.1,by simpa using sized,
+  | drop passive live at_ =>
+    exact ⟨_,_,c,ordinary site (dropped passive current live),rfl,at_.1,by simpa using sized,
       Holds.restrict (current.lost none) at_.2⟩
   | product rule target =>
     obtain ⟨logical,physical,ran,ok,sz,paired⟩ := product_step sized current rule

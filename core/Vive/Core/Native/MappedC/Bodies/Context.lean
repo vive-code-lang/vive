@@ -18,6 +18,7 @@ namespace Vive.Core.Native.MappedC.Bodies
 open Vive.C.Mapped.Body (Function CType)
 
 def storage (s : Schema) : Logical → Option CType
+  | .owner _ => some .owner
   | .product _ => none
   | .word => some .word
   | .flag => some .flag

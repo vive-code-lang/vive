@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Effects.Package.Claims.Table
+import ViveProofs.Effects.Package.Prototypes.Selection
 
 /-! The actual per-file claim map contains exactly the implementing
     declarations of locally resolved shared members. -/
@@ -23,6 +24,12 @@ def claims (i : Inputs) := i.units.toList.flatMap (collect i.scope)
 theorem recording {file : InputFile} (ok : record m file.disk defs d = .ok out) :
     Writes defs.claims (one m file d) out.claims := by
   unfold record at ok
+  cases cand : Prototype.candidate? m d <;> simp only [cand,pure_bind] at ok
+  case some f =>
+    obtain ⟨_,_,ok⟩ := bind_ok ok
+    cases ok
+    simp [one,marked,Prototypes.declaration_only (Prototypes.candidate_iff.mp cand)]
+    exact .refl
   cases hit : m.members[d.name.text]? <;> rw [hit] at ok
   · cases ok
     simp [one,marked,Std.HashMap.contains_eq_isSome_getElem?,hit]
@@ -41,8 +48,8 @@ theorem appended (ok : LocalUnits.append i env deps acc file = .ok out) :
   · cases ok; simp [collect,opt]; exact .refl
   obtain ⟨m,mod,ok⟩ := bind_ok ok
   obtain ⟨_,_,ok⟩ := bind_ok ok
-  obtain ⟨_,_,ok⟩ := bind_ok ok
   obtain ⟨defs,mark_,ok⟩ := bind_ok ok
+  obtain ⟨_,_,ok⟩ := bind_ok ok
   cases ok
   simp only [collect,opt,mod]
   exact writes_fold LocalUnits.Definitions.claims (one m file) (fun _ _ _ hit => recording hit) mark_

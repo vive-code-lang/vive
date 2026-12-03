@@ -72,23 +72,25 @@ private theorem dense_index (h : Dense g) :
       rw [same] at entry
       exact List.mem_of_getElem? (by simpa using entry)
 
+theorem numbered_names (h : Schema d layout) (numbered : Codes.Numbered (Codes.names (vocabulary d).body) entries)
+    (filled : ∀ row ∈ d.body.toList.drop 1, row.words ≠ []) :
+    entries.map Prod.fst = (d.body.toList.drop 1).map memberName := by
+  obtain ⟨_,_,raw⟩ := numbered
+  have keys := key_list raw
+  rw [vocabulary_names h,rowKeys _ filled] at keys
+  exact keys
+
 theorem keys_eq (h : Schema d layout)
     (read : CodeGroup.read (vocabulary d).header (vocabulary d).body = .ok g)
     (emitted : elaborate codes d locate = .ok decls) :
     g.members.toList.map Prod.fst = (d.body.toList.drop 1).map memberName := by
-  have group := Codes.read_sound read
-  obtain ⟨_,_,raw⟩ := group.numbered
-  have keys := key_list raw
-  rw [vocabulary_names h] at keys
   obtain ⟨_,parsed,_⟩ := bind_ok emitted
   obtain ⟨rows,valid,_⟩ := materialized h parsed emitted
-  have nonempty : ∀ row ∈ d.body.toList.drop 1, row.words ≠ [] := by
-    intro row mem
-    rw [←valid.1] at mem
-    obtain ⟨m,hit,rfl⟩ := List.mem_map.mp mem
-    exact (valid.2 m hit).1
-  rw [rowKeys _ nonempty] at keys
-  exact keys
+  apply numbered_names h (Codes.read_sound read).numbered
+  intro row mem
+  rw [←valid.1] at mem
+  obtain ⟨m,hit,rfl⟩ := List.mem_map.mp mem
+  exact (valid.2 m hit).1
 
 private theorem unmarked (valid : Grammar.Lexical.Name k) : k.contains '=' = false := by
   apply Bool.eq_false_iff.mpr
