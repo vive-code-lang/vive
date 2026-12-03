@@ -29,7 +29,7 @@ fn weave_query(edit job:word, pal hw:word) -> status:word
   invoke formats(job, rejected, status) ?
   return
 
-fn weave_config(edit job:word, double:word, edit w h:word, shift:word, edit tn td fn fd:word) -> status:word
+fn weave_config(edit job:word, double:word, edit w h:word, shift:word, val tn td fn fd:word) -> status:word
   let out chroma high tmp:word
   guard double == 0 else geometry
   tn = tn *% 2

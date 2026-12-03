@@ -37,18 +37,6 @@ private theorem Matches.windowStart (seen : Matches rs args row s)
     obtain ⟨_,i⟩ := seen.word valid.2.2
     simp [readWindowStart,a,p,r,i,bind,Except.bind,pure,Except.pure]
 
-private theorem sweep (xs : List α) (s : β) {f : α → β → Result (ForInStep β)}
-    (take : ∀ x ∈ xs, ∀ s, ∃ y, f x s = .ok y) :
-    ∃ t, forIn xs s f = .ok t := by
-  induction xs generalizing s with
-  | nil => exact ⟨s,rfl⟩
-  | cons a rest ih =>
-    obtain ⟨b,one⟩ := take a List.mem_cons_self s
-    rw [List.forIn_cons,one]
-    cases b with
-    | done x => exact ⟨x,rfl⟩
-    | yield x => exact ih x (fun y hy => take y (.tail _ hy))
-
 private theorem octets {cells : Array Value} (typed : ∀ v ∈ cells, Shaped rs .octet v) (i : Nat) (inRange : i < cells.size) :
     ∃ v, cells[i]? = some (.octet v) := by
   generalize hx : cells[i] = item
@@ -101,7 +89,7 @@ theorem Matches.runsBytes (seen : Matches rs args row s) (ok : ByteOperands row 
         generalize eq : (forIn (_ : List Nat) _ _ : Result UInt64) = result
         have success : ∃ word, result = .ok word := by
           rw [←eq]
-          apply sweep
+          apply traverseList
           intro lane inside s
           simp [List.mem_range'] at inside
           obtain ⟨b,h⟩ := octets items (lo+n.toNat+lane) (by omega)

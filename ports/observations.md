@@ -126,7 +126,7 @@ arguments and independent expectation. [Artifact guide](../docs/artifacts/README
    as `Package.observer`. Use the package feature as the capture's adapter
    name so the replay dispatcher finds the same provider.
 
-See the [shared operations](observations.py), [dispatch](replay.py),
+See the [shared operations](../core/tools/observations.py), [dispatch](replay.py),
 [planner implementation](defradb/tests/integration/point_plan.py) and
-[reducer test](tests/test_observations.py). Run the reducer test with
-`python3 -m unittest ports.tests.test_observations`.
+[reducer test](../tests/test_observations.py). Run the reducer test with
+`python3 -m unittest discover -s tests -p test_observations.py`.

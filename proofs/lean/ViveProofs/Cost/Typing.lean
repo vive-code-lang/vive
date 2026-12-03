@@ -17,7 +17,7 @@ def height (s : Nat) := s * (s+2) + 2
 
 def budget (n s : Nat) := max 1 (n * height s)
 
-private theorem arity (g : Env) : Propagation.Arity (Flow.rules g) 3 := by
+theorem arity (g : Env) : Propagation.Arity (Flow.rules g) 3 := by
   intro pc x ins
   cases ins with
   | fault | ret _ => exact Nat.zero_le _
@@ -28,7 +28,7 @@ private theorem arity (g : Env) : Propagation.Arity (Flow.rules g) 3 := by
       (if preflight op then [(n,x)] else [])).length ≤ 3
     split <;> split <;> simp
 
-private theorem initial (g : Env) : (Flow.rules g).domain.le none (some (Flow.rules g).initial) := by
+theorem initial (g : Env) : (Flow.rules g).domain.le none (some (Flow.rules g).initial) := by
   change (entry g).size = g.slots.size
   simp [entry]
 

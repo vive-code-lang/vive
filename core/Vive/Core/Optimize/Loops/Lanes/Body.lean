@@ -175,6 +175,14 @@ def compile? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Ar
 def Plan.wordCap (plan : Plan p) (value : Value) : Nat :=
   (value.range plan.ranges.get.facts).upper
 
+/-- A used input is invariant or a unit cursor. Only an invariant keeps
+    its header value at every ordinal. Computed terms use the lane DAG. -/
+def Plan.operandCap (plan : Plan p) (stored : StoredWord.Plan p) (v : Value) : Nat :=
+  match v with
+  | .input i => if plan.cursors.contains i then plan.wordCap v
+    else (stored.upper? plan.header (.reg i)).getD StoredWord.wordMax
+  | _ => plan.wordCap v
+
 def Plan.signed32 (plan : Plan p) (value : Value) : Bool :=
   (value.range plan.ranges.get.facts).signed32
 

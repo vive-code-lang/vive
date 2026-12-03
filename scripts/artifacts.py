@@ -13,7 +13,8 @@ import sys
 import tarfile
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[1]
+# A port can link this script from its pinned compiler and keep its own catalog.
+ROOT = Path(__file__).parents[1].resolve()
 CATALOG = ROOT / 'docs/artifacts/catalog.json'
 REPO = 'vive-code-lang/vive'
 CACHE_FORMAT = 'evidence-cache-v1'
@@ -242,7 +243,8 @@ def restore(entry, source):
         inventory = paths + entry.get('tracked_members', [])
         archive = download(entry, inventory, Path(temp), source)
         with tarfile.open(archive) as tar:
-            files = {member.name: member for member in tar if member.isfile()}
+            prefix = entry['directory'] + '/' if entry.get('relative_members') else ''
+            files = {prefix + member.name: member for member in tar if member.isfile()}
             if set(files) != set(inventory):
                 raise ValueError(f'{entry["asset"]} differs from its inventory')
             for path in sorted(missing):

@@ -13,50 +13,54 @@ theorem Shaped.field {i : Nat} (product : Shaped rs (.product ts) (.record vs))
     rw [List.getElem_zip] at member
     exact each _ _ member
 
-private def fields (rs : List Record) : Layout → List Nat → Option Layout
+def selectFields (rs : List Record) : Layout → List Nat → Option Layout
   | shape, [] => some shape
-  | .product ts, i::rest => ts[i]?.bind fun t => fields rs (layout rs t) rest
+  | .product ts, i::rest => ts[i]?.bind fun t => selectFields rs (layout rs t) rest
   | _, _ => none
 
 def selected (rs : List Record) (a : Fact) (path : PlacePath) : Option Layout := do
   let k ← a.kind
   if path.indirect then
     let .reference t := k | none
-    fields rs (layout rs t) path.fieldsRev.reverse
-  else fields rs k path.fieldsRev.reverse
+    selectFields rs (layout rs t) path.fieldsRev.reverse
+  else selectFields rs k path.fieldsRev.reverse
 
-private theorem fields_sound (typed : Shaped rs shape value) (ok : fields rs shape indices = some k)
-    (read : indices.foldlM (init := value) (fun (row : Value) (i : Nat) => do
-      let .record vs := row | throw "reference: expected a record"
-      let some v := vs[i]? | throw "reference: invalid field"
-      return v) = (Except.ok out : Result Value)) : Shaped rs k out := by
+/-- A path admitted by the layout reader projects a concrete value of
+    the selected layout. Product arity supplies each physical index. -/
+theorem Shaped.projects {value : Value} (typed : Shaped rs shape value) (path : selectFields rs shape indices = some k) :
+    ∃ out, readFields value indices = .ok out ∧ Shaped rs k out := by
   induction indices generalizing shape value with
-  | nil => simp [fields] at ok; cases ok; cases read; exact typed
+  | nil =>
+    simp [selectFields] at path
+    subst k
+    exact ⟨_, rfl, typed⟩
   | cons i rest ih =>
     cases shape <;> try contradiction
     rename_i ts
-    obtain ⟨t,atT,next⟩ := Option.bind_eq_some.mp ok
+    obtain ⟨t, atT, next⟩ := Option.bind_eq_some.mp path
     cases typed with
-    | product width each =>
-      obtain ⟨x,fromField,more⟩ := Result.bind_ok read
-      dsimp only at fromField
-      split at fromField <;> cases fromField
-      exact ih (Shaped.field (.product width each) atT ‹_›) next more
+    | @product _ vs width each =>
+      have atV := getElem?_pos vs i (width ▸ (List.getElem?_eq_some_iff.mp atT).1)
+      obtain ⟨v, read, shape⟩ := ih (Shaped.field (.product width each) atT atV) next
+      refine ⟨v, ?_, shape⟩
+      simpa [readFields, List.foldlM_cons, atV, bind, Except.bind, pure, Except.pure] using read
 
-theorem Matches.selected (seen : Matches rs args a s) (valid : selected rs a[i]! path = some k)
-    (read : readPlace s i path = .ok out) : Shaped rs k out := by
-  obtain ⟨kind,src,selection⟩ := Option.bind_eq_some.mp valid
-  obtain ⟨root,found,rest⟩ := Result.bind_ok read
-  obtain ⟨value,held,chosen⟩ := Result.bind_ok found
-  have typed := seen.value (.inr src) held
-  cases indirect : path.indirect <;> simp only [indirect,Bool.false_eq_true,↓reduceIte] at selection chosen
-  · cases chosen
-    exact fields_sound typed selection rest
+theorem Matches.projects (seen : Matches rs args a s) (valid : selected rs a[i]! path = some k) :
+    ∃ out, readPlace s i path = .ok out ∧ Shaped rs k out := by
+  obtain ⟨kind, src, selection⟩ := Option.bind_eq_some.mp valid
+  obtain ⟨v, held, typed⟩ := seen.operand (.inr src)
+  cases indirect : path.indirect <;> simp only [indirect, Bool.false_eq_true, ↓reduceIte] at selection
+  · simpa [readPlace, readRoot, held, indirect, bind, Except.bind, pure, Except.pure] using typed.projects selection
   · cases kind <;> try contradiction
     cases typed with
     | reference item =>
-      cases chosen
-      exact fields_sound item selection rest
+      simpa [readPlace, readRoot, held, indirect, bind, Except.bind, pure, Except.pure] using item.projects selection
+
+theorem Matches.selected (seen : Matches rs args a s) (valid : selected rs a[i]! path = some k)
+    (read : readPlace s i path = .ok out) : Shaped rs k out := by
+  obtain ⟨_, got, shape⟩ := seen.projects valid
+  cases Except.ok.inj (got.symm.trans read)
+  exact shape
 
 def elements (t : Ty) : Layout → Bool
   | .product ts => ts.all (· == t)

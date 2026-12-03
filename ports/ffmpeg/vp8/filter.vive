@@ -107,7 +107,7 @@ private fn filter_sample(edit img, edge step threshold interior hev simple outer
 
 arithmetic wrapping
 
-fn filter_edge edit img edit edge, normal along length threshold interior hev simple outer -> written
+fn filter_edge edit img val edge, normal along length threshold interior hev simple outer -> written
   i = 0
   while i != length
     filter_sample(edit img, edge, normal, ..)?

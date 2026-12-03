@@ -63,7 +63,7 @@ private fn running_rate size total count -> sum blocks rate
 
 # The first three little-endian words return the offset, duration and bitrate.
 # The remaining four belong to Vive: channel, carry, accumulated bytes, frames.
-fn packet src:bytes wide channels complete missing edit rate, state:mutbytes
+fn packet src:bytes wide channels complete missing val rate, state:mutbytes
   let next channel carry duration
   guard 56 <= state.len
   read state[24] u64le(cursor, saved)

@@ -19,7 +19,7 @@ private fn append32: wav_signature
 
 # Write the 22-byte WAVEFORMATEXTENSIBLE extension.
 # The GUID is <format>-0000-0010-8000-00AA00389B71, in WAVE byte order.
-private fn extensible edit dst edit cursor, format edit mask, bits
+private fn extensible edit dst edit cursor, format val mask, bits
   field = 22
   static for field in [field, bits]
     append16 .. field ?

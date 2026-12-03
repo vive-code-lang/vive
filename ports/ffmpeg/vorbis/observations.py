@@ -5,7 +5,7 @@ from pathlib import Path
 import struct
 import wave
 
-from ports.observations import Difference, first_difference
+from core.tools.observations import Difference, first_difference
 from ports.ffmpeg.ogg.pages import packets, split
 
 

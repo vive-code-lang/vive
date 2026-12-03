@@ -169,12 +169,12 @@ private theorem pruned (image : ConcreteImage)
   · cases done; exact (scope _ visible).workers search
   · cases done; exact visible.workers search
 
-private theorem lowered (h : lowerInstances p entry all false others = .ok (graph,named))
+private theorem lowered (h : KeyLower.lowerInstances p entry all false others = .ok (graph,named))
     (available : ∀ n ∈ others, concrete n ∈ all) :
     named.map Prod.fst = all ∧ workerName named entry = entry ∧ Workers graph (translated named (entry::others)) := by
   have facts : Result.Ensures (fun pair => pair.2.map Prod.fst = all ∧ workerName pair.2 entry = entry ∧
-      Workers pair.1 (translated pair.2 (entry::others))) (lowerInstances p entry all false others) := by
-    unfold lowerInstances
+      Workers pair.1 (translated pair.2 (entry::others))) (KeyLower.lowerInstances p entry all false others) := by
+    unfold KeyLower.lowerInstances
     simp only [Bool.false_and, Bool.false_eq_true, ↓reduceIte, pure_bind, Result.ensures_bind]
     intro rs _ image made
     obtain ⟨names,first⟩ := original_instances made

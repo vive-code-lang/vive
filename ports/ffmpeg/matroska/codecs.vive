@@ -142,7 +142,7 @@ arithmetic wrapping
 # Stream-copy starts AVC at an IDR picture in this profile. An explicitly
 # marked non-IDR recovery picture needs codec-parser state we do not model.
 # Once started, every selected packet is copied without interpreting it.
-fn data_views src private:bytes edit pos, size privateAt privateLen key started codec -> emit
+fn data_views src private:bytes val pos, size privateAt privateLen key started codec -> emit
   if codec != 3
     guard codec == 5, started == 0 else emit_packet
     # Initial FFV1 range is 0xff00, split at state 128 for the first key bit.
@@ -179,4 +179,4 @@ fn data_views src private:bytes edit pos, size privateAt privateLen key started 
   emit_packet:
   emit = 1
 
-fn data_copy src edit pos, size privateAt privateLen key started codec -> emit = data_views(src, src, edit pos, size, privateAt, privateLen, key, started, codec)?
+fn data_copy src pos, size privateAt privateLen key started codec -> emit = data_views(src, src, pos, size, privateAt, privateLen, key, started, codec)?

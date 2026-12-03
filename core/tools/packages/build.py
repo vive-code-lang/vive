@@ -50,6 +50,50 @@ def exported_member(pkg, image, name):
     raise ValueError(f'{pkg.path}: unknown or private export {name}')
 
 
+def unit_filename(symbol):
+    return "unit_" + sha256(symbol.encode()).hexdigest() + ".c"
+
+
+def loop_report(link, plan_key, entry, packages, images, installed, store, work, compiler):
+    # Follow the selected export only after planning the whole library.
+    # Removing other roots before planning could change worker placement.
+    pending = [entry] if entry else list(link["order"])
+    units, paths, relevant = {}, [], set()
+    while pending:
+        name = pending.pop()
+        if name in units:
+            continue
+        if name in link["units"]:
+            unit = link["units"][name]
+            units[name] = {key: unit[key] for key in ("root", "host", "imports", "calls")}
+            units[name]["file"] = unit_filename(name)
+            path = work / f"loops-{len(paths)}.input"
+            path.write_text(store.get("plan-unit", planning.unit_key(plan_key, name)))
+            paths.append(str(path))
+            relevant.add(unit["root"])
+            relevant.update(unit["uses"]["bodies"])
+            relevant.update(unit["imports"])
+        else:
+            archive, _, record = installed[name]
+            units[name] = dict(archive=str(archive), calls=record["calls"])
+            relevant.add(name)
+        pending.extend(units[name]["calls"])
+    output = work / "loops.json"
+    compiler("loops", write(work / "loops-request", paths), output)
+    for name, profiles in json.loads(output.read_bytes()).items():
+        units[name]["profiles"] = profiles
+        relevant.update(p["plan"]["instance"] for p in profiles)
+    declarations = {m["signature"]["name"]: m["signature"]
+                    for pkg in packages for m in images.header(pkg)["members"]}
+    sources = {}
+    for name in sorted(relevant):
+        source = link["nodes"].get(name, {}).get("source")
+        if source in declarations:
+            decl = declarations[source]
+            sources[name] = dict(name=decl["sourceName"], location=decl["location"])
+    return dict(units=units, sources=sources)
+
+
 def native_toolchain(args):
     cc = shutil.which(args.cc)
     if not cc:
@@ -131,7 +175,7 @@ def build(args, packages, store, work, compiler, compiler_id):
         sources["program"] = (["-DVV_STATUS"] if formals else []) + (["-DVV_OS"] if "os" in sources else [])
     runtime = CORE / "runtime"
     emit_only = args.action == "emit"
-    cc, flags, native_config = (None, [], None) if emit_only else native_toolchain(args)
+    cc, flags, native_config = (None, [], None) if emit_only or args.action == "loops" else native_toolchain(args)
     index = images.call_index(packages) if args.action == "pack" else None
     archive_workers = index.archive_workers() if index else []
     source_dirs = [[p.identity, str(p.path.parent)] for p in packages if not p.binary] if args.debug_info else []
@@ -155,7 +199,7 @@ def build(args, packages, store, work, compiler, compiler_id):
     selection = [plan_base, prior.get("versions"), provider_stamps, file_stamps(
         runtime / (name + ".c") for name in [*sources, "runtime"])]
     last = store.json("selection", output_key)
-    if args.action != "pack" and not args.emit_dir and valid_plan and last == selection:
+    if args.action not in ("pack", "loops") and not args.emit_dir and valid_plan and last == selection:
         stats["cache_hit"] = True
         return stats, output_key
     if valid_plan:
@@ -188,6 +232,10 @@ def build(args, packages, store, work, compiler, compiler_id):
         store.save("plan-reads", plan_key, encode(dict(base=plan_base, versions=versions)))
         stats["plan_rebuilt"] = True
         stats["plan_seconds"] = time.perf_counter() - started
+    if args.action == "loops":
+        if args.entry and args.entry not in entries:
+            raise ValueError(f"{root.path}: unknown export {args.entry!r}")
+        return loop_report(link, plan_key, entries.get(args.entry), packages, images, installed, store, work, compiler), None
     plan = [link["units"][n] for n in link["order"]]
     objects, tasks, object_keys = [], [], []
     for i, unit in enumerate(plan):
@@ -299,7 +347,7 @@ def build(args, packages, store, work, compiler, compiler_id):
                         for p in packages for m in images.header(p)["members"]}
         units, origins = {}, {}
         for r, (key, _) in zip(plan, object_keys):
-            filename = "unit_" + sha256(r["symbol"].encode()).hexdigest() + ".c"
+            filename = unit_filename(r["symbol"])
             units[filename] = store.get("c", key).encode()
             source = link["nodes"][r["root"]]["source"]
             if source is not None and (not r["host"] or r["uses"]["bodies"]):
@@ -442,14 +490,14 @@ def compile_project(args, packages, binary, compiler, outputs):
         out = args.output or root.path.parent / ".vive-build" / (root.name + ".vpkg")
         publish(out, product)
         result.update(output=str(out), binary_bytes=len(product))
-    if args.action not in ("interface", "contract", "signature", "run", "inspect"):
+    if args.action not in ("interface", "contract", "signature", "run", "inspect", "loops"):
         result["seconds"] = time.perf_counter() - args.started
     return result
 
 
 def main(args=None):
     p = argparse.ArgumentParser(prog="vive package")
-    p.add_argument("action", choices=("build", "emit", "check", "interface", "contract", "signature", "lock", "pack", "run", "test", "deps", "inspect"))
+    p.add_argument("action", choices=("build", "emit", "check", "interface", "contract", "signature", "lock", "pack", "run", "test", "deps", "inspect", "loops"))
     p.add_argument("manifest", type=Path, nargs="?", default=Path("."))
     p.add_argument("--cache", type=Path, default=Path(os.getenv("XDG_CACHE_HOME", Path.home()/".cache"))/"vive"/"packages")
     p.add_argument("--feature", action="append", default=[])

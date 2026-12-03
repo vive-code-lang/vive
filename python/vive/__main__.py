@@ -14,6 +14,7 @@ def main():
         return
     if not args or args[0] in ("--help", "-h"):
         print("vive check FILE | run FILE | export FILE PROCEDURE SYMBOL | export-many ...\n"
+              "vive loops FILE PROCEDURE [--proc INSTANCE] [--json]\n"
               "vive package --help | build PROJECT | test PROJECT | run PROJECT")
         return
     cmd = args[0]

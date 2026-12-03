@@ -17,9 +17,7 @@ places: word
 
 namespace bmp
 
-fn encode_depth edit fmt -> depth
-  fmt = bmp_bit_depth[fmt]
-  depth = fmt
+fn encode_depth fmt -> depth = bmp_bit_depth[fmt]
 
 fn encode_layout fmt width height -> row stride header packet
   static for field in [width, height]
@@ -105,7 +103,7 @@ fn encode_palette src:bytes edit dst, fmt big
 
 # Both views name the same input plane with the output packet excluded. A
 # codec allocator can put that packet in a stride gap between the input rows.
-fn encode_rows prefix suffix:bytes edit dst, origin edit pitch, suffix_at row stride height big16
+fn encode_rows prefix suffix:bytes edit dst, origin val pitch, suffix_at row stride height big16
   first = origin + ((height - 1) * pitch)
   pitch = 0 - pitch
   left = prefix.len

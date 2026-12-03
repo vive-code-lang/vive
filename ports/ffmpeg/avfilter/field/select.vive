@@ -40,7 +40,7 @@ private fn discard(take owner:SelectedField)
   done:
   return
 
-fn fieldselect_frame(edit job raw bottom:word, planes:word, edit h flags:word, interlaced invalid:word) -> status:word
+fn fieldselect_frame(edit job raw bottom:word, planes:word, val h flags:word, interlaced invalid:word) -> status:word
   let frame:SelectedField, token i mask base stride first pitch:word
   token = raw
   pack(frame, token)

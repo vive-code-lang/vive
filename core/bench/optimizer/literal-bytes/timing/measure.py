@@ -27,7 +27,7 @@ def table(path,columns):
     writer.writerow(columns)
     return out,writer
 
-def build(args, exports=EXPORTS, controls=HERE, clock_source=HERE/"clock.c", per_core_std=False):
+def build(args, exports=EXPORTS, controls=HERE, clock_source=HERE/"clock.c", per_core_std=False, adapter=None):
     out=args.out
     flags=('-O3','-march=x86-64-v3','-ffunction-sections')
     layout_file,layout=table(out/'layout.tsv',
@@ -43,7 +43,11 @@ def build(args, exports=EXPORTS, controls=HERE, clock_source=HERE/"clock.c", per
                 if per_core_std:
                     source=core/'std'/filename
                 unit=obj.with_suffix('.c')
-                unit.write_text(run(core/'.lake/build/bin/nativeC','export',source,name,'vive_entry'))
+                entry,root=source,name
+                if adapter:
+                    entry,root=obj.with_suffix('.vive'),adapter.stem
+                    entry.write_text(f'import {os.path.relpath(source,entry.parent)}\n'+adapter.read_text())
+                unit.write_text(run(core/'.lake/build/bin/nativeC','export',entry,root,'vive_entry'))
                 run(args.cc,'-std=c11',*flags,'-I',core/'runtime','-c',unit,'-o',obj)
             elif arm=='cpp':
                 run(args.cxx,'-std=c++20',*flags,f'-DTARGET={kind}','-c',controls/'controls.cpp','-o',obj)
@@ -64,7 +68,7 @@ def build(args, exports=EXPORTS, controls=HERE, clock_source=HERE/"clock.c", per
                 layout.writerow((arm,name,pad,hex(address),int(entry[1],16),size))
     layout_file.close()
 
-def main(exports=EXPORTS, modes=MODES, controls=HERE, clock_source=HERE/"clock.c", per_core_std=False):
+def main(exports=EXPORTS, modes=MODES, controls=HERE, clock_source=HERE/"clock.c", per_core_std=False, adapter=None):
     p=argparse.ArgumentParser(description=__doc__)
     for arg in ('parent-core','candidate-core','ports','out'):
         p.add_argument('--'+arg,type=Path,required=True)
@@ -80,7 +84,7 @@ def main(exports=EXPORTS, modes=MODES, controls=HERE, clock_source=HERE/"clock.c
     args=p.parse_args()
     args.out=args.out.resolve()
     args.out.mkdir(exist_ok=True,parents=True)
-    build(args, exports, controls, clock_source, per_core_std)
+    build(args, exports, controls, clock_source, per_core_std, adapter)
     if args.build_only:return
     os.sched_setaffinity(0,{args.cpu})
     (args.out/'environment.json').write_text(json.dumps(dict(

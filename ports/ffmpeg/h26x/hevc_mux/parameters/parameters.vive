@@ -72,7 +72,7 @@ private fn vps_extension src edit pos, cap job maximum internal sublayers
         save_alpha job layer ?
     i += 1
 
-fn mux_hevc_vps src edit pos, end cap job -> next bad
+fn mux_hevc_vps src val pos, end cap job -> next bad
   id = vps_bits(src, edit pos, cap, 4)?
   save_nal_id job id ?
   internal = vps_bits(src, edit pos, cap, 1)?
@@ -119,7 +119,7 @@ fn mux_hevc_vps src edit pos, end cap job -> next bad
     vps_extension(src, edit pos, cap, job, maximum, internal, layers)?
   return pos, 0
 
-fn mux_hevc_sps src edit pos, end cap job -> next bad
+fn mux_hevc_sps src val pos, end cap job -> next bad
   vps_id = vps_bits(src, edit pos, cap, 4)?
   layers = vps_bits(src, edit pos, cap, 3)?
   layer, count = context(job)?
@@ -199,7 +199,7 @@ fn mux_hevc_sps src edit pos, end cap job -> next bad
     mux_vui(src, edit pos, cap, job, layers)?
   return pos, 0
 
-fn mux_hevc_pps src edit pos, end cap job -> next bad
+fn mux_hevc_pps src val pos, end cap job -> next bad
   id = h26x_ue_long(src, edit pos, cap)?
   save_nal_id job id ?
   sps_id = h26x_ue_long(src, edit pos, cap)?

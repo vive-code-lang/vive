@@ -79,6 +79,23 @@ Look up an offer's `kind` in the [recipe definitions](../Vive/Core/Optimize/Loop
 | `version`, `strip`, `affine` | Clone under stronger bounds, fit an inclusive strided read, or reorder a nest after checking its dependencies. |
 | `counterCycle`, `countShifts`, `linearFold`, `record` | Summarize a counter exit, shift count, linear byte transition, or words observable on record validation and refusal. |
 
+### Checking a whole range at loop entry
+
+A `counted` loop can check the last address once and keep the original
+iteration order. For example, [this scatter](../tests/integration/ordered_loops/transfers.vive)
+writes two bytes at `i * pitch`. For a nonempty loop ending just before
+`stop`, the guard checks `(stop - 1) * pitch + 2 <= len(data)` in wide
+arithmetic. If it passes, each write fits and the high word of each
+multiplication is zero. The source reads have their own guard.
+
+For a [series of byte windows](../tests/integration/typed_lanes/maps.vive),
+`mark_rows` uses the loop index to open each row. When the layout stays
+fixed, one test covers the first and last window, even with a negative
+pitch. Rows may overlap. The loop still opens, edits and closes them in
+order. If a guard fails, the original loop runs, so a write before a
+refused access still takes effect. Empty windows also use the original
+loop. [Entry guards and proofs](../Vive/Core/CountedAccessBounds.lean)
+
 ### Reading a lane schedule
 
 For a shrinking conversion within one buffer, look for `forwardOnly` and
@@ -87,10 +104,22 @@ later inputs begin. It reads a group into temporary results before writing
 them back. The last incomplete group runs in source order. Expanding or
 shifted writes that can reach a later input still need an overlap check.
 
+When a group stages several fields, each record's fields sit together in
+the temporary buffer. On success the worker writes them in source order,
+leaving gaps untouched. On refusal it replays the group from its first
+iteration so earlier writes remain visible.
+
+For a shift, the compiler uses the [bound at the loop header](../Vive/Core/Optimize/Loops/Lanes/WidthProof.lean)
+if the operand stays fixed. The same slot can supply a 32-bit value to
+one loop and a full word to another. A moving cursor needs a bound that
+covers its value in each lane.
+
 A packed floating-point map may need to replay operations to preserve
 exception flags or `errno`. It restores the state from before the group,
 executes that group in order, then resumes packed execution. A single
 exceptional value need not slow the rest of the row.
+[Independent binary32 arithmetic](ieee/README.md#independent-packed-arithmetic)
+can commit the whole group even when a result is infinite or NaN.
 
 ## What additional loop structure buys
 

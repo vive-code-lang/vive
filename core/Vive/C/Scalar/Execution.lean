@@ -56,6 +56,12 @@ def State.write (s : State) (addr : Address) (dst : Object) (v : Int) : Option S
   | .outer p => return { s with store := put s.store (addr p) cell }
   | .temp i => return { s with locals := put s.locals i cell }
 
+/-- Values after initialization of an immutable C array. -/
+structure Table where
+  ty : CType
+  elements : Array Int
+  deriving DecidableEq, Repr
+
 inductive Expr where
   | load (src : Object)
   | literal (ty : CType) (n : Int)
@@ -65,6 +71,7 @@ inductive Expr where
   | andAlso (x y : Expr)
   | orElse (x y : Expr)
   | cond (c yes no : Expr)
+  | index (table : Table) (atIndex : Expr)
   deriving DecidableEq, Repr
 
 /-- Conditional evaluation requires both result types even though only
@@ -76,6 +83,7 @@ def Expr.type (get : Lookup) : Expr → Option CType
   | .unary _ x => (x.type get).map CType.promote
   | .binary op x y => do return op.type (← x.type get) (← y.type get)
   | .cond _ x y => do return (← x.type get).common (← y.type get)
+  | .index table _ => some table.ty
 
 def Expr.eval (get : Lookup) : Expr → Option Number
   | .load src => do
@@ -95,6 +103,10 @@ def Expr.eval (get : Lookup) : Expr → Option Number
     let t := (← yes.type get).common (← no.type get)
     let v ← if (← c.eval get).val != 0 then yes.eval get else no.eval get
     return converted t v.val
+  | .index table atIndex => do
+    let i := (← atIndex.eval get).val
+    if i < 0 then none
+    return ⟨table.ty,← table.elements[i.toNat]?⟩
 
 inductive Action where
   | assign (dst : Object) (expr : Expr)

@@ -182,7 +182,7 @@ family Chroma(operation, frame, input, output, separate)
     out = width * height
 
 # Distinct reference and output planes keep their original borrow modes.
-signature disjoint_chroma source edit target edit so doff, stride depth width height x y avg big -> out
+signature disjoint_chroma source edit target val so doff, stride depth width height x y avg big -> out
 instantiate Chroma(h264_mc_chroma, disjoint_chroma, source, target, true)
 
 # Interleaved field views can share an allocation. A single exclusive plane

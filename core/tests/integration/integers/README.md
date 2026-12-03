@@ -62,7 +62,7 @@ Reference checks operations on mathematical integers. Generated C uses overflow 
 Run the statement reader on the [integer fixture](kernels.vive) from `core/`.
 
 ```sh
-lake build Vive.Core.Native.ScalarC.Emission
+lake build Vive.Core.Native.ScalarC.Emission Vive.Core.Native.ScalarC
 lake env lean --run tests/integration/integers/Rendered.lean
 ```
 
@@ -71,3 +71,17 @@ For each selected checked integer instruction, the reader invokes the ordinary e
 The [parser](../../../Vive/C/Scalar/Parser.lean) consumes one statement fragment. Its [integer semantics](../../../Vive/C/Scalar/Values.lean) uses a 32-bit `int`, exact-width types, two’s-complement narrowing, arithmetic signed right shift and signed `__int128`. It applies integer promotions and usual arithmetic conversions, including to both result types of a conditional. Undefined arithmetic has no result. The [store semantics](../../../Vive/C/Scalar/Execution.lean) tracks initialized objects and gives block locals separate storage. The native overflow builtins write the converted result before returning their flag. [C11 draft, §§6.3.1, 6.5 and 6.8](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf), [GCC integer implementation](https://gcc.gnu.org/onlinedocs/gcc/Integers-implementation.html), [GCC overflow builtins](https://gcc.gnu.org/onlinedocs/gcc/Integer-Overflow-Builtins.html), [Clang checked arithmetic](https://clang.llvm.org/docs/LanguageExtensions.html#checked-arithmetic-builtins)
 
 The C frontend’s interpretation of the admitted syntax and standard macros, pointer validity, `restrict`, and the target compiler and runtime are assumptions. The statement theorem stops at its outgoing label. The surrounding function, export adapter and optimized machine code have separate obligations.
+
+## Check a complete rendered worker
+
+From the repository root, query the refined addition and cast.
+
+```sh
+./dev coverage core/tests/integration/integers/kernels.vive update
+```
+
+Read `exports[0].proofs.renderedWorker`. For `update`, it reports `proved` with four paired blocks. The [reader](../../../Vive/Core/Native/ScalarC.lean) obtains the native translation unit, finds the worker by its selected C symbol and parses its entire definition. It compares the signature and the control flow against the Core procedure **before optimization**. Every outgoing edge has a paired block. A changed guard, destination or return status invalidates the certificate.
+
+[Worker agreement](../../../../proofs/lean/ViveProofs/Renderer/Workers.lean) holds for every instruction fuel. A return gives the same status and live values. If the Reference execution is still running, the C worker is also running. In either case, the typed proof excludes modeled undefined operations. Start with the declared inputs initialized, and with distinct writable objects matching the logical slots. A slot may be read and updated in the same expression. This profile accepts checked integer operations, literal tables, scalar copies and moves, clears, jumps and status returns. The query identifies the first unsupported site or layout. The [C worker semantics](../../../Vive/C/Scalar/Worker.lean) starts at the worker's entry jump. Its scope ends at the status return, before publication by the public wrapper.
+
+For a literal table the reader parses the generated static array, converts every initializer to the declared C element type and compares the resulting elements with the Core words in order. At an in-bounds index, the worker replaces the index with the selected element. At an out-of-bounds index, it takes the refusal edge before evaluating the subscript. Try `./dev coverage core/std/sha512_rounds.vive sha512_constant`. The [regression](Rendered.lean) checks that changing the C bound from `<` to `<=` makes the one-past-end case undefined in the model and invalidates the certificate. [Table proof](../../../../proofs/lean/ViveProofs/Renderer/Workers/Tables.lean)

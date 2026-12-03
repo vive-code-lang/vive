@@ -110,10 +110,10 @@ include cert
 /-- For every concrete execution of the linked graph there is an allowed
     execution of the expanded source with the abstract host. Specifying
     typed replies, resource accounting and receipt retention for the host
-    model suffices. The caller's visible slots and newly appended receipts
-    account for all resources on success, refusal or synchronous fault. -/
+    model suffices. The returned frame, remaining pool contents and newly
+    appended receipts account for assets under the selected discipline. -/
 theorem sound (found : t.graph.findProc? root = some proc)
-    (inputs : Inputs t.graph.records proc.decl args) (world : cert.storage.Initial args m)
+    (inputs : Inputs t.graph.records proc.decl args) (world : cert.storage.Initial t.graph.records proc.decl args m)
     (sim : Providers.Implements impl model related) (hosts : related s u)
     (accounted : cert.storage.Accounted t.graph model) (receipts : Ownership.Durable model)
     (ran : Completed t.graph root policy impl args m s result n s') :
@@ -132,7 +132,7 @@ theorem sound (found : t.graph.findProc? root = some proc)
     respond whenever the model can. The public ownership contract then
     holds alongside the postcondition at every terminal state. -/
 theorem total_sound (found : t.graph.findProc? root = some proc)
-    (inputs : Inputs t.graph.records proc.decl args) (world : cert.storage.Initial args m)
+    (inputs : Inputs t.graph.records proc.decl args) (world : cert.storage.Initial t.graph.records proc.decl args m)
     (sim : Providers.Implements impl model related)
     (avail : Providers.PreservesAvailability impl model related) (hosts : related s u)
     (accounted : cert.storage.Accounted t.graph model) (receipts : Ownership.Durable model)
@@ -152,7 +152,7 @@ theorem total_sound (found : t.graph.findProc? root = some proc)
 /-- The executable Reference runner dispatches to the scheduler or the
     serial machine. Both paths satisfy the public resource contract. -/
 theorem callable (found : t.graph.findProc? root = some proc)
-    (inputs : Inputs t.graph.records proc.decl args) (world : cert.storage.Initial args m)
+    (inputs : Inputs t.graph.records proc.decl args) (world : cert.storage.Initial t.graph.records proc.decl args m)
     (run : Scheduler.callable t.graph proc args policy fuel m = .ok (stop, n)) :
     cert.storage.Post t.graph.records proc.decl args m (Vive.Compiler.Correspondence.Link.outcome stop) n :=
   cert.covered.callable found inputs world run

@@ -61,7 +61,7 @@ fn ogg_probe_header(prefix:bytes) -> accept:word
 
 # Consume only the already buffered bytes up to the first capture or the
 # original search limit. Returning the last window preserves split captures.
-fn ogg_capture_chunk(edit window:word, src:bytes, scanned:word) -> used:word, next:word
+fn ogg_capture_chunk(val window:word, src:bytes, scanned:word) -> used:word, next:word
   let n left limit i ch moved found:word
   i = 0
   guard 65307 < scanned -> done, room

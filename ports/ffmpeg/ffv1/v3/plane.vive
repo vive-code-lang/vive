@@ -59,7 +59,7 @@ private fn range_row src:bytes edit dst rc:mutbytes table q:bytes edit bank, row
 
 # Input and reconstructed planar samples live in caller-owned, little-endian
 # planes. start is the first byte in this slice; stride spans the whole picture.
-fn plane src:bytes edit dst rc:mutbytes table q:bytes edit bank, image:mutbytes edit row top older:mutbytes w h edit start, stride bits coder write edit pos, stop -> end
+fn plane src:bytes edit dst rc:mutbytes table q:bytes edit bank, image:mutbytes edit row top older:mutbytes w h val start, stride bits coder write val pos, stop -> end
   let last next syms
   guard 0 < w, 0 < h
   static for field in [w, h]

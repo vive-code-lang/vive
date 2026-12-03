@@ -91,7 +91,7 @@ private fn predict src:bytes history:mutbytes coeffs:bytes edit pos, limit cmd w
 
 # The signed and clamped GetBitContext cursor is visible even when an invalid
 # residual width (1) or predictor order (2) rejects this channel.
-fn shn_channel src:bytes history means coeffs:mutbytes edit pos, limit cmd version block wrap nmean shift -> next reason detail
+fn shn_channel src:bytes history means coeffs:mutbytes val pos, limit cmd version block wrap nmean shift -> next reason detail
   guard 1 <= block, block <= 65535, 3 <= wrap, wrap <= 1024, shift <= 32
   if nmean != 0xffffffff
     guard nmean <= 32768

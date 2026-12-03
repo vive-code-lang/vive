@@ -111,7 +111,7 @@ structure Previous where
   unwind : Array (List Nat)
   occupied : Array Nat
   forgets : List (Nat × Ty)
-  deriving ToJson, FromJson
+  deriving ToJson, FromJson, Inhabited
 
 /-- Callers depend on positional formals. Source origins and local binder spellings
     still belong to the checked definition and its diagnostics. -/
@@ -134,20 +134,32 @@ private def logical (k : Admission.Inputs) : Json :=
     location := "", sourceSlots := [], args := fields d.args, locals := fields d.locals
     body := d.body.map fun (l : Core.Line) => {l with location := ""}
     tabulate := d.tabulate.map fun (t : TableSpec) => {t with location := ""}}
-  toJson {k with
+  let key := toJson {k with
     decl := decl k.decl, body := decl k.body
     calls := k.calls.map fun (d,b) => (decl (clientSignature d),b)
     records := k.records.map fun (r : Record) => {r with fields := r.fields.map fun (f : Field) => {f with location := none}}}
+  -- Both normalized procedures are objects. Null denotes an exact copy of decl.
+  if (key.getObjVal? "body").toOption == (key.getObjVal? "decl").toOption then
+    key.setObjVal! "body" .null
+  else key
 
-structure Product where
+structure MemberReads where
+  calls : List String
+  records : List String
+  deriving ToJson
+
+structure AdmissionReport where
   image : Unit
-  cache : List (String × Previous)
+  dependencies : List (String × MemberReads)
   checked : List String
   reused : List String
   reads : List String
   applications : List (String × List Ty)
   overrides : List (String × Option Ty)
   deriving ToJson
+
+structure Product extends AdmissionReport where
+  cache : List (String × Previous)
 
 /-- Include actual selections through a generic, including a private implementation
     whose obligation or effects can change independently of the method header. -/
@@ -257,10 +269,15 @@ def admit (identity : String) (modules : List Source.Module) (dependencies : Lis
     let image := {headers, slices, members, methods, residents, records := p.records.filter (own.contains ·.origin)}
     let cache := rows.map fun row =>
       let q := row.member.checked
-      (q.decl.name, (⟨logical row.inputs,q.unwind,q.occupied,q.implicitForgets⟩ : Previous))
+      let key := if row.reused then saved[row.inputs.decl.name]!.key else logical row.inputs
+      (q.decl.name, (⟨key,q.unwind,q.occupied,q.implicitForgets⟩ : Previous))
+    let dependencies := rows.map fun row =>
+      (row.member.checked.decl.name, {
+        calls := row.inputs.calls.map (·.1.name)
+        records := row.inputs.records.map (·.name) : MemberReads})
     let (reads, applications, overrides) ← reads p members
     return {
-      image, cache, reads, applications, overrides, checked := (rows.filter (!·.reused)).map (·.member.signature.name),
+      image, cache, dependencies, reads, applications, overrides, checked := (rows.filter (!·.reused)).map (·.member.signature.name),
       reused := (rows.filter (·.reused)).map (·.member.signature.name)})
 
 def link (units : List Unit) : Result Checked := do

@@ -55,6 +55,18 @@ def sobel_frames():
 
 
 def map_frames():
+    # A store feeds the next row only in the forward order.
+    dst = b"!" + bytes(34)
+    full = 2**64 - 1
+    yield Frame("mark_rows", (), dst, (1, 2, 1, 33), True, bytes([32, *range(34)]))
+    yield Frame("mark_rows", (), dst, (33, 2, full, 33), True, bytes([32, 0]) + bytes([1]) * 33)
+    # The third increment no longer fits a byte. Keep both writes and the pending row marker.
+    yield Frame("mark_rows", (), b"!\xfdabc", (1, 2, 1, 3), False, b"\x02\xfd\xfe\xffc")
+    # Invalid geometry refuses after the first marker. Empty windows ignore the displacement.
+    yield Frame("mark_rows", (), dst, (1, 2, 1 << 63, 3), False, bytes(len(dst)))
+    yield Frame("mark_rows", (), dst, (full, 0, 1 << 63, 3), True, b"\x02" + dst[1:])
+    yield Frame("mark_rows", (), dst, (full, 2, 1, 0), True, dst)
+
     yield Frame("add_ratio", (), struct.pack("<9Q", *range(9)), (), True, struct.pack("<9Q", *range(2, 11)))
     for name, read, write, offset in (("shrink", 4, 2, 0), ("shifted", 4, 2, 3), ("expand", 2, 4, 0)):
         src = bytes((i * 37) % 256 for i in range(4 * 67 + 1))
@@ -67,17 +79,26 @@ def map_frames():
         for count in (67, 68):
             yield Frame(name, (), src, (count,), count == 67, bytes(after))
 
-    words = [0x93f106ad8000ffc0 | k for k in range(65)]
-    shifted = []
-    for x in words:
-        y = x & 0xffffffff
-        shifted.append(((x >> (x & 31)) ^ (y >> (x & 31)) ^ (y >> (x & 63))) & 0xffffffff)
+    words = [0, *(1 << i for i in range(64)), 0xfedcba9887654321]
     src = struct.pack(f"<{len(words)}Q", *words)
-    after = struct.pack(f"<{len(words)}I", *shifted)
-    yield Frame("shift_fields", (src,), bytes(len(after)), (len(words),), True, after)
+    after = bytes(64 - part.bit_length() for x in words for part in (x, x & 0xffffffff))
+    yield Frame("count_prefix", (src,), bytes(len(after)), (), True, after)
+    yield Frame("count_prefix", (src,), bytes(len(after) - 1), (), False, after[:-2] + b"\0")
 
-    words = [0, 1, 1 << 32, (1 << 63) - 1, 1 << 63, (1 << 64) - 1] * 8 + [1 << 62]
-    folded = [((x << 31) ^ (x >> 31)) if x < 1 << 63 else x + (x >> 32) for x in words]
+    words = [0x93f106ad8000ffc0 | k for k in range(65)]
+    src = struct.pack(f"<{len(words)}Q", *words)
+    for width, count in ((4, 15), (8, 63)):
+        bias = int.from_bytes(src[:width], "little") >> 16
+        shifted = []
+        for x in words:
+            y = x & 0xffffffff
+            value = (x >> (x & 31)) ^ (y >> (x & 31)) ^ (y >> (x & 63))
+            shifted.append((value ^ bias ^ (y >> count)) & 0xffffffff)
+        after = struct.pack(f"<{len(words)}I", *shifted)
+        yield Frame("shift_fields", (src,), bytes(len(after)), (len(words), width), True, after)
+
+    words = [0, 1, 1 << 32, 1 << 61, (1 << 63) - 1, 1 << 63, (1 << 64) - 1] * 8 + [1 << 62]
+    folded = [x + (x >> 32) if (5*x) & (1 << 63) else (x << 31) ^ (x >> 31) for x in words]
     src = struct.pack(f"<{len(words)}Q", *words)
     after = struct.pack(f"<{len(words)}I", *(y & 0xffffffff for y in folded))
     yield Frame("fold_words", (src,), bytes(len(after)), (len(words),), True, after)
@@ -136,6 +157,18 @@ def packed_frames():
 
 
 def interleaved_frames():
+    # The late read can see the preceding record, the current stamp, or a disjoint stream.
+    for base, size in ((2, 136), (5, 136), (136, 268), (136, 228)):
+        dst = bytes(i % 256 for i in range(size))
+        after = bytearray(dst)
+        for i in range(33):
+            pos = 4*i
+            after[pos+4:pos+6] = bytes([0x71, i])
+            if pos + base >= size:
+                break
+            after[pos+6] = after[pos+base]
+        yield Frame("stamp_pairs", (), dst, (base, 33), base + 32*4 < size, bytes(after))
+
     src = bytes(range(1, 34))
     for size, reject in ((264, 0), (264, 19), (167, 0)):
         # A call validates all eight bytes before its first store. A marker

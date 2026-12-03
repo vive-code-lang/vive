@@ -35,7 +35,7 @@ private fn exp_repeat dst:mutbytes edit pos count value, big
 # gain is FFmpeg's adjusted global gain, including its possible MS-only
 # -2 adjustment. The ranges below admit -2..255 as a signed word. With a
 # mixed short block the long prefix covers 36 lines, or 72 at 8 kHz.
-fn exponents sf:bytes edit dst:mutbytes rate block mixed edit gain scale, pre g0 g1 g2 big -> written
+fn exponents sf:bytes edit dst:mutbytes rate block mixed val gain scale, pre g0 g1 g2 big -> written
   guard rate <= 8, block <= 3, mixed <= 1
   n = gain + 2
   guard n <= 257, scale <= 1, pre <= 1

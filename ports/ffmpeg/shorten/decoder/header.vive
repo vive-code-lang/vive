@@ -84,7 +84,7 @@ private fn aiff src:bytes -> rate bits swap fields reason detail
 
 # The bridge applies just the context fields read before a format error.
 # Codec fields and the FFmpeg channel layout have separate commit points.
-fn shn_header src:bytes header layout:mutbytes edit pos, limit outside -> reason observed
+fn shn_header src:bytes header layout:mutbytes val pos, limit outside -> reason observed
   let rate bits swapped updates why note
   guard layout.len >= 52
   version = typ = channels = wrap = hz = depth = swap = size = channel_update = fields = code = info = 0

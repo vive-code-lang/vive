@@ -144,7 +144,7 @@ def initial (records : List Record) (d : Proc) (s : Live) : Facts :=
         else Fact.store shape
       else .bytes
 
-theorem Matches.initial (inputs : Inputs records proc.decl args) (entered : Realizes live (entrySlots proc args)) :
+theorem Matches.initial {live : Live} (inputs : Inputs records proc.decl args) (entered : Realizes live (entrySlots proc args)) :
     Matches records args (initial records proc.decl live) (entrySlots proc args) := by
   refine ⟨by simp [Composition.initial,entered.size_eq], fun i => ?_⟩
   by_cases inside : i < live.size

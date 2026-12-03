@@ -120,7 +120,7 @@ fn video_rate nanos -> num den
 # Sample clocks with no physical duration may gain the first known duration
 # when FFmpeg finishes collecting stream information. Later untimed samples
 # only gain a timestamp if their own duration can advance the audio clock.
-fn audio_fill edit stamp dt, initial leading edit clock -> pts duration next
+fn audio_fill val stamp dt, initial leading val clock -> pts duration next
   if dt == 0
     guard leading != 0 else publish
     dt = initial
