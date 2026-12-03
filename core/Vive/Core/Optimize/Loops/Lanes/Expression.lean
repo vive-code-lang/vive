@@ -81,6 +81,10 @@ def Stores.add? (stores : Array Stores) (s : Span) (v : Value) : Option (Array S
     none
   else return stores.push (Stores.single s v)
 
+inductive FloatMode where
+  | ordinary | ambient | predicated
+  deriving Inhabited, BEq, Repr
+
 structure Body where
   terms : Array Term := #[]
   tests : Array Test := #[]
@@ -89,8 +93,10 @@ structure Body where
   windows : Array Span := #[]
   stores : Array Stores := #[]
   readsAfterStore : Bool := false
-  ambient : Bool := false
+  floatMode : FloatMode := .ordinary
   deriving Repr
+
+def Body.ambient (body : Body) := body.floatMode != .ordinary
 
 instance : Inhabited Body := ⟨{}⟩
 

@@ -52,6 +52,9 @@ def grouping (plan : Plan p) : Grouping :=
 def group? (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
     (count : String) (mask : Option (Nat × Value) := none)
     (place : Nat → String := e.place) (schedule : Grouping := grouping plan) : Option (Array String) := Id.run do
+  -- Keep the original branches unless the target preserves explicit
+  -- selection of neutral operands before performing arithmetic.
+  if plan.body.floatMode == .predicated then return none
   let arg := e.arg
   let mut lines := #[]
   let ⟨groupWidth,fitted,validating,effects⟩ := schedule

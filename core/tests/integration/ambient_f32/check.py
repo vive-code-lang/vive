@@ -19,6 +19,7 @@ def main():
             ("half", "half_bits", [HERE / "half.vive"]),
             ("wide", "evaluate64", [CORE / "std/ambient_f32.vive", CORE / "std/ambient_f64.vive", HERE / "wide.vive"]),
             ("wide", "row_ratio", [CORE / "std/ambient_f64.vive"]),
+            ("wide", "row_choice", [CORE / "std/ambient_f32.vive", CORE / "std/ambient_f64.vive"]),
             ("wide", "row_cost", [CORE / "std/ambient_f64.vive"]),
             ("wide", "row_integer", [CORE / "std/ambient_f64.vive"]),
             *(("wide", "row_" + rep, [CORE / "std/ambient_f32.vive", CORE / "std/ambient_f64.vive"])

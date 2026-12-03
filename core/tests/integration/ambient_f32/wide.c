@@ -156,7 +156,7 @@ void check_wide(void) {
 extern bool vive_row_cost(const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
 typedef bool integer_row(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
 
-extern integer_row vive_row_integer, vive_row_i32, vive_row_u32;
+extern integer_row vive_row_choice, vive_row_integer, vive_row_i32, vive_row_u32;
 
 enum { LANES = 33 };
 typedef uint8_t lane[8];
@@ -239,4 +239,15 @@ void check_cost(void) {
         encode(a[17], upper+1);
         compare_row(op,a,b,33,33,17);
     }
+
+    for (unsigned i=0; i<LANES; ++i) {
+        encode(a[i], i%3);
+        encode(b[i], raw64(i%3 == 0 ? 0.5 : 2));
+    }
+    encode(b[18], UINT64_C(0x7ff0000000000001)); /* Neither operation executes. */
+    encode(b[2], 0); /* Untaken division by zero. */
+    compare_row(vive_row_choice,a,b,33,33,33);
+    encode(b[17], (uint64_t)raw32(0x1p31f) << 32); /* Taken, refusing cast. */
+    encode(b[19], 0); /* The later divide must not affect status. */
+    compare_row(vive_row_choice,a,b,33,33,17);
 }

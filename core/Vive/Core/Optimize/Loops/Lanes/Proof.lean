@@ -91,6 +91,15 @@ def Term.eval? (input : Inputs) (terms : Array UInt64) : Term → Option UInt64
     let v := if ← test.eval? input terms then a else b
     v.eval? input terms
 
+/-- An inactive arm satisfies the bound without reading its operand. -/
+theorem conditional_bound (branch : Test) (x : Value) (cap : UInt64)
+    (got : branch.eval? input terms = some active) :
+    ((Term.select branch x (.literal cap)).eval? input terms).map
+      (fun w => IR.Cmp.le.eval w cap) =
+    if active then (x.eval? input terms).map (fun w => IR.Cmp.le.eval w cap)
+    else some true := by
+  cases active <;> simp [Term.eval?, got, Value.eval?, IR.Cmp.eval]
+
 /-- Below the encoding of 2^63 the signed and unsigned casts truncate to
     the same nonnegative integer. This bounds the magnitude before narrowing. -/
 theorem truncWord_below_limit (p : IEEE.Precision) (x : Value)

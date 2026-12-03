@@ -139,3 +139,27 @@ static for rep in [i32, u32]
       fp.from_bits fraction bits
       whole = ambient_f64_trunc_{rep}(fraction)?
       out.u64le[offset] = whole ^ number.bits
+
+private fn choose(mode, bits) -> result
+  let x y:f64
+  fp.from_bits x bits
+  if mode != 0
+    if mode == 1
+      y = ambient_f64_div(1.0, x)?
+      result = y.bits ^ x.bits
+    else
+      let narrow:f32
+      high = bits >> 32
+      fp.from_bits narrow high ?
+      whole = ambient_f32_trunc_i32(narrow)?
+      result = whole ^ x.bits
+  else
+    result = bits
+
+fn row_choice(a:bytes, b:bytes, edit out:mutbytes, count:word)
+  for i in 0..count
+    offset = i <<% 3
+    mode = a.u64le[offset]
+    bits = b.u64le[offset]
+    result = choose(mode, bits)?
+    out.u64le[offset] = result
