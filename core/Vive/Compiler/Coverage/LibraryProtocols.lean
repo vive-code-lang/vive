@@ -118,12 +118,22 @@ private def taskPair (p : Checked) (q : CheckedProc) : Result Details := do
     | throw "the pair needs checked token clone and release wrappers, disjoint worker calls, and matching success/error layouts in both attempts"
   let ns := "Vive.Core.Reference.Library.TaskPair."
   let targets := [c.share.proc,c.release.proc,c.left.proc,c.right.proc,c.left.run_.method.proc,c.right.run_.method.proc]
-  return ⟨targets.map (·.decl.sourceName),
+  let basic : Details := ⟨targets.map (·.decl.sourceName),
     (["Pair.executed","Pair.journal","Attempt.responded"] : List String).map (ns ++ ·),
     ["A refused fork restores both jobs and releases the cloned token",
      "A completed fork calls each selected task with its own job and the shared token, then publishes each callback’s exact tagged result. A failing task signals the token it returns",
      "The parent releases the token returned by the right task and returns the left task’s token. The journal records the selected interleaving of both attempts"],
     ["The native atomic wrappers publish their declared ABI replies. Each completed callback consumes its job and returns a cancellation handle with its selected success or error value"]⟩
+  let some linked := Reference.Library.TaskPair.Cooperative.link? c | return basic
+  let means := ["Linked.executed","Primary.run","Closure.run","Poll.ran","Checks.trigger"]
+  return {basic with
+    theorems := basic.theorems ++ means.map (ns ++ "Cooperative." ++ ·)
+    claims := basic.claims ++ [
+      s!"The left task returns its original word record, failing exactly on zero. The right task returns {linked.right.poll.hit} on a nonzero capture or fails with {linked.right.poll.miss} after observing a set token on a zero capture",
+      "For a completed wait on a clear token the journal consists of clear loads, the left error signal, a load of one and the right error signal, all between clone and release",
+      "The pair restores memory, all token reference counts and other token values. A failure from either launched callback sets the token to one"]
+    assumptions := [
+      "The token is live and both jobs are one-word records. At reached requests the provider stages its declared ABI replies and performs their atomic registry changes. Replies preserve caller memory and suspensions preserve the token registry"] }
 
 private def taskGroup (p : Checked) (q : CheckedProc) : Result Details := do
   let some l := Reference.Library.TaskGroup.Group.link? (Inspect.declarations p) p q
