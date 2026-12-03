@@ -43,6 +43,7 @@ def group (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   let extent := fun view => s!"(uint64_t){place view}.len"
   let narrow := SignedLanes.ranges? plan
   let exprs : Syntax := {
+    zeros := C.countZeros,
     word := arg, binary := fun op x y => C.binary op ("(uint64_t)(" ++ x ++ ")") ("(uint64_t)(" ++ y ++ ")") e.layout.namePrefix, compare := C.compare,
     choose := fun c x y => s!"{c} ? {x} : {y}",
     narrow := fun width x => s!"(uint{width}_t)({x})",
@@ -82,11 +83,15 @@ def group (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
   let bounds := plan.wordBounds.get
   for (node,i) in plan.body.terms.toList.zipIdx do
     unless used[i]! do continue
-    if let .read span := node then
-      if [2, 4, 8].contains span.layout.bytes then
-        let src := s!"{place span.view}.data + {exprs.index span (some "lane")}"
-        lines := lines ++ #[s!"        uint{span.layout.bytes * 8}_t lv{i};", "        {"] ++
-          (readElement span.layout src).toArray ++ #[s!"          lv{i} = value;", "        }"]
+    let read? := match node with
+      | .read span => some (span.layout, span.view, exprs.index span (some "lane"))
+      | .gather view layout index => some (layout, view, exprs.value plan index)
+      | _ => none
+    if let some (layout,view,index) := read? then
+      if [2, 4, 8].contains layout.bytes then
+        let src := s!"{place view}.data + {index}"
+        lines := lines ++ #[s!"        uint{layout.bytes * 8}_t lv{i};", "        {"] ++
+          (readElement layout src).toArray ++ #[s!"          lv{i} = value;", "        }"]
         continue
     lines := lines.push (SignedLanes.bind narrow exprs plan cap bounds i node choices[i]!)
   if validating then

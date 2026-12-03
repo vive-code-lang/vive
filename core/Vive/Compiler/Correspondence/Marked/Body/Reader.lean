@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Marked.Body.Expression
+import Vive.Compiler.Correspondence.Marked.Body.Interface
 import Vive.Compiler.Correspondence.Marked.Body.Transfer
 import Vive.Compiler.Correspondence.Marked.Body.Loop
 
@@ -16,12 +17,8 @@ private def use (c : Expression.Source) (pol name : Surface.Token) (expr : Surfa
   let finish ← readResult (finalizer c owner)
   let select ← readResult (policy pol)
   let v ← active c expr.site .acquisition (← eval c expr)
-  own name ⟨← word v, finish, select⟩
+  own name (.named owner) ⟨← give (.named owner) v, finish, select⟩
 
-private def returns (c : Expression.Source) (site : Surface.Site) (out : Datum) : Action Unit := do
-  let .result ok payload := out | missing "requires a Result return value"
-  let w ← word payload
-  if ok then success w else refuse c site .errorReturn w
 
 private theorem listSize (xs : Array Surface.Stmt) : sizeOf xs.toList < sizeOf xs := by cases xs; simp
 
@@ -43,8 +40,8 @@ def block (c : Expression.Source) (stmts : List Surface.Stmt) : Action Unit := d
     if ← truth (← eval c expr) then inScope <| block c y.toList
     else inScope <| block c n.toList
   | .matchValue _ e arms =>
-    let value ← eval c e
     inScope do
+      let value ← eval c e
       let mut hit := false
       for arm in arms.toList.attach do
         if ← pattern c.types arm.val.1 arm.val.2.1 value then
@@ -69,38 +66,28 @@ decreasing_by
       simp at sm ⊢
       omega
 
-private def entry (c : Expression.Source) (params : Array Surface.ParamDecl) : Action Unit := do
-  for (param, i) in params.zipIdx do
-    let (_, ty) := c.fn.params[i]!
-    let value := Atom.input i
-    unless ty == .view .bytes do
-      checked param.name.toSite (← readResult (domain c.types ty)) value
-    bindName param.name (.atom value)
 
 structure Procedure where
   ports : Ports
   script : Script
 
-def read (c : Expression.Source) : Result Procedure := do
+def read (c : Expression.Source) (records : List Record := []) : Result Procedure := do
   let .function fn := c.fn.decl.value | throw "requires a function"
   let .statements stmts := fn.body | throw "requires a statement body"
-  let .result good bad := c.fn.result | throw "requires a scalar Result"
-  discard <| domain c.types good
-  discard <| domain c.types bad
-  let n := fn.params.size
+  let frame ← interface c
   let body := do
-    entry c fn.params
+    entry c frame
     block c stmts.toList
-  return ⟨⟨n, n+1⟩, body.run {} (fun _ _ => .unsupported "body without return")⟩
+  return ⟨frame.ports, body.run {records} (fun _ _ => .unsupported "body without return")⟩
 
 structure Certificate (c : Expression.Source) (q : CheckedProc) (scope : Scope := none) where
   body : Procedure
-  parsed : read c = .ok body
+  parsed : read c scope.records = .ok body
   checked : Validation q (body.script.protocol body.ports 0) scope
 
 /-- Every covered path checks the caller's prefix and its exit. -/
 def certify (c : Expression.Source) (q : CheckedProc) (scope : Scope := none) : Result (Certificate c q scope) := do
-  match h : read c with
+  match h : read c scope.records with
   | .error why => throw why
   | .ok body =>
     let valid ← validate q (body.script.protocol body.ports 0) scope

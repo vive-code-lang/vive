@@ -96,6 +96,11 @@ private def checkPayloads (scope : TransferScope) (s : Live) (root : Nat) (field
     if (scope.slot i).ty.isLoan && !CoveredBy.accepts s [root] i then
       throw s!"{kind} payload must derive from '{(scope.slot root).name}'"
 
+/-- A view is named by a field actually present in the payload. -/
+@[inline] def Check.pairedField? (d : Proc) (fields : List Nat) (i : Nat) : Option (Nat × String) := do
+  let member ← fields[i]?
+  return (member, ← (slotAt d member).exactRoot?)
+
 /-- Packing and unpacking route each nested position through its own declared
     view. The order comes from the two named fields, not their nominal types. -/
 def Check.pairedMembers (p : Program) (d : Proc) (wrapper left right : Nat)
@@ -103,8 +108,7 @@ def Check.pairedMembers (p : Program) (d : Proc) (wrapper left right : Nat)
   let .named name _ := (slotAt d wrapper).ty | throw "expected paired record"
   let some roles := (← findRecord p name).productBindings left right | throw "expected paired fields"
   roles.mapM fun (i,root) => do
-    let member := fields[i]!
-    let some view := (slotAt d member).exactRoot? | throw "paired field must name its exact view"
+    let some (member,view) := pairedField? d fields i | throw "paired field must name its exact view"
     unless (← slotIndex d view) == root do throw "paired field belongs to a different view"
     return (member,root)
 
@@ -286,6 +290,10 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
   | .object (.fill dst elem _) => unchanged do fresh dst; read elem; pure (mark s dst true)
   | .object (.read dst view idx _) => unchanged do fresh dst; read view; word idx; pure (mark s dst true)
   | .object (.write view idx src _) => unchanged do need view; word idx; read src; pure s
+  | .object (.project dst src index _) => unchanged do
+    fresh dst; read src; word index
+    if (slot dst).ty.isExclusiveView then available src
+    pure (s.set! dst (← borrowState d s dst src))
   | .object (.view dst src first count _) => unchanged do
     fresh dst; read src; word first; word count
     if (slot dst).ty.isExclusiveView then available src

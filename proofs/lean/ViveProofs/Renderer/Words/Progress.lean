@@ -35,24 +35,42 @@ theorem pair_reads (lhs : WordArg w x) (rhs : WordArg w y) (both : Uses held x y
   obtain ⟨b,r⟩ := word_read live rhs (fun i h => ready i (both i (by simp [ids,h])))
   exact ⟨a,b,l,r⟩
 
+/-- Each register used by a formula must already be live, including
+    both possible results of a selection. -/
+theorem formula_inputs (reads : Typing.Reads g held (f.source dst)) (mem : (.reg i : Arg) ∈ f.args) :
+    Typing.Holds held i true := by
+  have need : ∀ j ∈ f.args.reverse.flatMap ids, Typing.Holds held j true := by
+    cases f with
+    | word x | zeros _ x => cases x <;> exact reads.1
+    | binary op x y => cases x <;> cases y <;> exact reads.1
+    | select op x y t n => cases x <;> cases y <;> cases t <;> cases n <;> exact reads.1
+  apply need
+  exact List.mem_flatMap.mpr ⟨.reg i,List.mem_reverse.mpr mem,.head _⟩
+
+abbrev Readable (slots : Slots) (f : Formula) := ∀ arg ∈ f.args, ∃ v, readArg slots arg = .ok v
+
+/-- Read all source operands before evaluating a word formula. -/
+theorem formula_reads_of (available : Readable slots f) : ∃ n, value slots f = .ok n := by
+  cases f with
+  | word x => exact available x (.head _)
+  | zeros side x =>
+    obtain ⟨a,got⟩ := available x (.head _)
+    exact ⟨side.count a,by simp [value,got,bind,Except.bind,pure,Except.pure]⟩
+  | binary op x y =>
+    obtain ⟨a,hx⟩ := available x (.head _)
+    obtain ⟨b,hy⟩ := available y (.tail _ (.head _))
+    exact ⟨op.eval a b,by simp [value,hx,hy,bind,Except.bind,pure,Except.pure]⟩
+  | select op x y t n =>
+    obtain ⟨a,hx⟩ := available x (by simp [Formula.args])
+    obtain ⟨b,hy⟩ := available y (by simp [Formula.args])
+    obtain ⟨u,ht⟩ := available t (by simp [Formula.args])
+    obtain ⟨v,hn⟩ := available n (by simp [Formula.args])
+    exact ⟨if op.eval a b then u else v,by simp [value,hx,hy,ht,hn,bind,Except.bind,pure,Except.pure]⟩
+
 theorem formula_reads (types : f.typed w) (reads : Typing.Reads g held (f.source dst))
     (ready : Supplied held slots) (live : Aligned w addr store slots) :
-    ∃ n, value slots f = .ok n := by
-  cases f with
-  | word x =>
-    exact word_read live (types x (.head _)) (by rintro i rfl; exact ready i (reads.1 i (.head _)))
-  | binary op x y =>
-    have both : Uses held x y := by cases x <;> cases y <;> exact reads.1
-    obtain ⟨a,b,left,right⟩ := pair_reads (types x (.head _)) (types y (.tail _ (.head _))) both ready live
-    exact ⟨op.eval a b,by simp [value,left,right,bind,Except.bind,pure,Except.pure]⟩
-  | select op x y t n =>
-    have allReads : ∀ i ∈ ids n ++ ids t ++ ids y ++ ids x, Typing.Holds held i true := by
-      cases x <;> cases y <;> cases t <;> cases n <;> exact reads.1
-    have xy : Uses held x y := fun i hit => allReads i (by simpa only [List.append_assoc] using List.mem_append_right (ids n ++ ids t) hit)
-    have tn : Uses held t n := fun i hit => allReads i (List.mem_append_left _ (List.mem_append_left _ hit))
-    obtain ⟨a,b,hx,hy⟩ := pair_reads (types x (by simp [Formula.args])) (types y (by simp [Formula.args])) xy ready live
-    obtain ⟨u,v,ht,hn⟩ := pair_reads (types t (by simp [Formula.args])) (types n (by simp [Formula.args])) tn ready live
-    exact ⟨if op.eval a b then u else v,by simp [value,hx,hy,ht,hn,bind,Except.bind,pure,Except.pure]⟩
+    ∃ n, value slots f = .ok n :=
+  formula_reads_of (fun arg mem => word_read live (types arg mem) (fun i eq => ready i (formula_inputs reads (eq ▸ mem))))
 
 theorem retire_formula : Typing.retire g held (f.source dst) = held := by cases f <;> rfl
 
@@ -60,7 +78,7 @@ private theorem supplies_formula (h : Supplied held slots) :
     Supplied (Typing.result g (Typing.retire g held (f.source dst)) (f.source dst) true)
       (slots.set! dst (some v)) := by
   cases f with
-  | word x => cases x <;> exact h.write
+  | word x | zeros _ x => cases x <;> exact h.write
   | binary op x y => cases x <;> cases y <;> exact h.write
   | select op x y t n => cases x <;> cases y <;> cases t <;> cases n <;> exact h.write
 
@@ -72,25 +90,36 @@ private theorem cmp_refusal (op : Cmp) : Typing.refuses g pc s (.cmp op x y) := 
   obtain ⟨_,vacancy⟩ := s
   cases vacancy <;> rfl
 
+theorem write_ready (typed : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
+    (hit : q.code[pc]? = some (.step (f.source dst) yes no)) :
+    Ready graph root notes q yes (slots.set! dst (some v)) :=
+  ready.next typed hit .success (supplies_formula ready.supplied)
+
+theorem compare_ready (typed : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
+    (hit : q.code[pc]? = some (.step (.cmp op x y) yes no)) (ok : Bool) :
+    Ready graph root notes q (if ok then yes else no) slots := by
+  have stay := cmp_supplied (g := environment graph q notes) (x := x) (y := y) ready.supplied op
+  cases ok
+  · exact ready.next typed hit (.refusal (cmp_refusal op)) (stay false)
+  · exact ready.next typed hit .success (stay true)
+
+theorem compare_uses (typed : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
+    (hit : q.code[pc]? = some (.step (.cmp op x y) yes no)) :
+    Uses (point notes q pc).frame x y := by
+  have reads := ready.reads typed hit
+  cases x <;> cases y <;> exact reads.1
+
 theorem progress (typed : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
-    (live : Aligned w addr store slots) (hit : q.code[pc]? = some i) (rule : WordRule w pcs i blk) :
+    (live : Aligned w addr store slots) (hit : q.code[pc]? = some i) (rule : WordRule q pc w pcs i blk) :
     Progress graph root notes policy q pc slots m := by
   cases rule with
   | @assign _ dst _ yes _ f types _ var _ _ =>
     have reads := ready.reads typed hit
     rw [retire_formula] at reads
     obtain ⟨n,ok⟩ := formula_reads types reads ready.supplied live
-    refine ⟨.next ⟨q,yes,slots.set! dst (some (.word n))⟩ [] m,?_,
-      ready.next typed hit .success (supplies_formula ready.supplied)⟩
-    exact formula_advance hit ok
-  | @branch x y _ _ yes no op lhs rhs _ _ _ _ =>
-    have reads := ready.reads typed hit
-    have both : Uses (point notes q pc).frame x y := by cases x <;> cases y <;> exact reads.1
-    obtain ⟨a,b,l,r⟩ := pair_reads lhs rhs both ready.supplied live
-    have stay := cmp_supplied (g := environment graph q notes) (x := x) (y := y) ready.supplied op
-    refine ⟨_,branch_advance hit l r,?_⟩
-    cases op.eval a b
-    · exact ready.next typed hit (.refusal (cmp_refusal op)) (stay false)
-    · exact ready.next typed hit .success (stay true)
+    exact ⟨_,formula_advance hit ok,write_ready typed ready hit⟩
+  | @branch x y op yes no _ lhs rhs _ =>
+    obtain ⟨a,b,l,r⟩ := pair_reads lhs rhs (compare_uses typed ready hit) ready.supplied live
+    exact ⟨_,branch_advance hit l r,compare_ready typed ready hit (op.eval a b)⟩
 
 end ViveProofs.Renderer.Words

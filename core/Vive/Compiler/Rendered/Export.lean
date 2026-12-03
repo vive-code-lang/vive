@@ -56,33 +56,48 @@ def Path.isDirect : Path source root target → Bool
   | .optimized _ => false
 
 /-- Evidence about the complete functions returned by a particular emitter. -/
-structure Artifact (source : Checked) (root : String) (output : Result C.Export) where
+structure Artifact (source : Checked) (root : String) (output : Result C.Export) (family : BodyFamily := Bodies) where
   product : C.Export
   emitted : output = .ok product
   original : CheckedProc
   found : source.findProc? root = some original
   target : Checked
   path : Path source root target
-  call : PublicImage target root product
+  call : PublicImage target root product family
   typed : ∃ notes, Typing.WellTyped target root notes
+
+abbrev Inspector (family : BodyFamily) (name : String) :=
+  ∀ (p : Checked) (sym : String) (u : C.TranslationUnit) (n : Typing.Notes),
+    Result (Typing.WellTyped p name n → Image p name sym u (family p name sym u))
+
+abbrev Layout (family : BodyFamily) :=
+  ∀ {p name sym u q w}, family p name sym u q w → Workers.Signature q w
 
 /-- Read the complete definitions. If the input graph does not already
     describe the C worker, try the graph after optimization. -/
-def readArtifact (source : Checked) (root : String) (output : Result C.Export)
-    (optimized : Thunk (Result Checked)) (types := Typing.certify source root) :
-    Result (Artifact source root output) := do
+def readArtifactWith (source : Checked) (root : String) (output : Result C.Export)
+    (optimized : Thunk (Result Checked)) (reader : Inspector family root) (layout : Layout family)
+    (types := Typing.certify source root) : Result (Artifact source root output family) := do
   match output with
   | .error why => throw why
   | .ok product =>
     let w ← wrapper product
-    if let .ok direct := inspectUnit source root w.adapter.target product.unit then
-      if let .ok t := types then
-        let call ← w.attach direct
+    let inspect := fun graph n => reader graph w.adapter.target product.unit n
+    if let .ok t := types then
+      if let .ok direct := inspect source t.val then
+        let img := direct t.property
+        let call ← w.attachWith img (layout img.certificate)
         return ⟨product,rfl,call.image.proc,call.image.selected,source,.direct,call,t.val,t.property⟩
-    let chain ← compose source (← optimized.get) root w.adapter.target product.unit
-    let call ← w.attach chain.image
+    let chain ← composeWith source (← optimized.get) root w.adapter.target product.unit inspect
+    let img := chain.image chain.target.checked.typed
+    let call ← w.attachWith img (layout img.certificate)
     return ⟨product,rfl,chain.original,chain.selected,chain.target.graph,.optimized chain.optimization,
       call,_,chain.target.checked.typed⟩
+
+def readArtifact (source : Checked) (root : String) (output : Result C.Export)
+    (optimized : Thunk (Result Checked)) (types := Typing.certify source root) :
+    Result (Artifact source root output) :=
+  readArtifactWith source root output optimized (inspectBodies · root) Bodies.signature types
 
 abbrev ExportCall (input source : Checked) (root : String) (req : Request) :=
   Artifact source root (req.emit input root)

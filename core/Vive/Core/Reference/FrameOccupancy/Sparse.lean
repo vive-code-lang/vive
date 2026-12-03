@@ -4,6 +4,8 @@ import Vive.Core.IndexedBuffer
 
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 
+variable {resources : Resources}
+
 private theorem resident_mem {xs : Array (Option Value)} {i : Nat} (atI : xs[i]?.join = some v) :
     some v ∈ xs := by
   cases get : xs[i]? <;> simp [get] at atI

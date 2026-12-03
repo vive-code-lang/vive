@@ -7,7 +7,7 @@ private def domain (t : Ty) : Result IntDomain :=
   t.intDomain?.elim (.error s!"expected an integer, found {t.spelling}") .ok
 
 def intLiteral? (s : String) : Result (Option Int) := do
-  if s.startsWith "-" then return s.toInt?
+  if s.startsWith "-" then return decimalInt? s
   return (← wordLiteral? s).map (Int.ofNat ·.toNat)
 
 /-- Slot operands agree exactly. Literal operands have the selected integer

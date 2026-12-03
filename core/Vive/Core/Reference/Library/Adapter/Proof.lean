@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.Adapter.State
+import Vive.Core.Reference.Library.Adapter.Binding
 
 /-! Paths through a selected adapter. Steps use the same primitive
     semantics as Machine.advance. A call runs its worker under the real
@@ -114,10 +114,11 @@ def step (here : q.code[pc]? = some (.step op y n)) (effect : Effect env op s m)
     rw [Cost.next_bound]
     exact ⟨slots,(Library.step here (effect.sound x)).trans h,values⟩
 
-def call (here : q.code[pc]? = some (.step (.call name types args []) y n))
+def call (here : q.code[pc]? = some (.step (.call name types args windows) y n))
     (found : findProc p name = .ok callee) (plain : callee.decl.nativeLeaf.isSome = false)
-    (worker : Summary env p (entry env callee (s.gather args)) m) (covers : args.length ≤ worker.out.size)
-    (rest : Summary env p (site env q (if worker.ok then y else n) (s.restore args worker.out)) worker.final) :
+    (b : Binding env s args windows)
+    (worker : Summary env p (entry env callee b.passed) m) (covers : args.length ≤ worker.out.size)
+    (rest : Summary env p (site env q (if worker.ok then y else n) (b.resumed worker.out)) worker.final) :
     Summary env p (site env q pc s) m where
   ok := rest.ok
   out := rest.out
@@ -125,18 +126,11 @@ def call (here : q.code[pc]? = some (.step (.call name types args []) y n))
   cost := worker.cost.call rest.cost
   guardOnly := false
   preflight := by intro h; contradiction
-  returns := by
-    intro x
-    obtain ⟨slots,done,values⟩ := worker.returns x
-    rw [entry,Env.args] at done
-    obtain ⟨unused,_,resume⟩ := ParallelReturn.whole_argument_call_exec
-      (arm := ⟨name,args,[]⟩) ⟨q,pc,(env x).slots s⟩ here callee found plain _ _ (.returned _ slots) _ done []
-    let extra := rest.cost.bound (env x).units
-    obtain ⟨out,h,g⟩ := (rest.returns x).extend (fuel := unused + extra) (by omega)
-    rw [site,Env.restore _ _ _ _ covers values] at h
+  returns := fun x => by
     dsimp only
     rw [Cost.call_bound]
-    exact ⟨out,(resume extra).trans h,g⟩
+    exact invoke here (b.prepare x) found plain (worker.returns x)
+      (b.resume x worker.out covers) (rest.returns x)
 
 def enter (vacant : VacantLocals q count) (body : Summary env p (site env q 0 (s.enter count)) m) :
     Summary env p (entry env q s) m := by

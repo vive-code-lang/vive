@@ -83,9 +83,7 @@ def entries (name : Token) : DeclValue → Array Token
   | _ => #[name]
 
 def claimNames (seen : Std.HashSet String) (names : Array Token) : Parse (Std.HashSet String) :=
-  names.foldlM (init := seen) fun prior name => do
-    if prior.contains name.text then duplicate name s!"duplicate declaration {name.text}"
-    return prior.insert name.text
+  claimBy seen names id fun n => s!"duplicate declaration {n.text}"
 
 def located (start : Nat) (pub : Bool) (n : Token) (value : DeclValue) (opening : Option Token) (after : Cursor) : Decl :=
   let last := after.tokens[after.pos-1]!

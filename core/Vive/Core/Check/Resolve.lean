@@ -108,11 +108,6 @@ private def resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Str
     unless (d.slot j).ty.isByteView do throw s!"'{n}' is not a byte view"
     pure j
   let buffer := bufferSlot d
-  if let name :: _ := words then
-    if name.contains '.' && (Vive.Std.Library.resolve (name.splitOn ".").head!).isOk then
-      return .protocol (← Vive.Std.Primitives.lower d.decl.imports (d.decl.slots.map (·.name)) words)
-  if ["save","restore","copy","views","cleanup"].contains (words.headD "") then
-    return .bank (← Frontend.bankOperation (d.decl.slots.map (·.name)) words)
   match words with
   | ["return octets", view, root] =>
     let dst ← i view
@@ -254,6 +249,14 @@ private def resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Str
     let target ← d.loan a (.view writable elem)
     let shape ← ObjectShape.ofType p.records elem
     return .object (.view target src (← w offset) (← w count) shape.layout)
+  | "view.project" :: a :: b :: index :: path =>
+    let src ← i b
+    let .view mutableParent outer := (d.slot src).ty | throw "expected a typed view source"
+    let .view writable elem := (d.slot (← i a)).ty | throw "expected a typed view destination"
+    if writable && !mutableParent then throw "view.project requires a mutable parent for a mutable projection"
+    let dst ← d.loan a (.view writable elem)
+    let field ← ObjectShape.projection p.records outer elem path
+    return .object (.project dst src (← w index) field)
   | ["view.len", a, b] =>
     let src ← i b
     unless (d.slot src).ty matches .view .. do throw "expected a typed view"
@@ -367,6 +370,11 @@ def Check.resolveOp (p : Program) (d : OperandScope) (words : List String) : Res
     if let some fn := IntFn.parse? name then return ← resolveInteger d fn target args
     if let some op := IR.LaneOp.parse? name then return ← resolveLane d target op args
     if name.startsWith "fp." then return ← resolveScalar d name target args
+  if let name :: _ := words then
+    if name.contains '.' && (Vive.Std.Library.resolve (name.splitOn ".").head!).isOk then
+      return .protocol (← Vive.Std.Primitives.lower d.decl.imports (d.decl.slots.map (·.name)) words)
+  if ["save","restore","copy","views","cleanup"].contains (words.headD "") then
+    return .bank (← Frontend.bankOperation (d.decl.slots.map (·.name)) words)
   resolveOrdinaryOp p d words
 
 def Check.resolveLine (p : Program) (d : OperandScope) (labels : Std.HashMap String Nat) (sourceSize pc : Nat) (line : Line)

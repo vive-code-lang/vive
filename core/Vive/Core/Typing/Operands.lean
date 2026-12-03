@@ -172,6 +172,10 @@ def Object (g : Env) : ObjectOp Nat Arg → Prop
   | .fill d a n => g.ty d = .array n (g.ty a)
   | .view d a .. => (g.ty d).isTypedView ∧ (g.ty a).isByteView ∧
       ((g.ty d).isExclusiveView → g.ty a = .mutbytes)
+  | .project d a _ pr => (g.ty d).isTypedView ∧ (g.ty a).isTypedView ∧
+      ((g.ty d).isExclusiveView → (g.ty a).isExclusiveView) ∧
+      (ObjectShape.projection g.records ((element (g.ty a)).getD .word)
+        ((element (g.ty d)).getD .word) pr.path).toOption = some pr
   | .read d a _ shape => (g.ty a).isTypedView ∧ element (g.ty a) = some (g.ty d) ∧
       shape.describes g.records (g.ty d)
   | .write a _ v shape => g.ty a = .view true (g.ty v) ∧ shape.describes g.records (g.ty v)

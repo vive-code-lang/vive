@@ -278,6 +278,18 @@ fn count_prefix(src:bytes, edit dst:mutbytes)
     clz low x
     dst.u16le[i *% 2] = full | (low <<% 8)
 
+fn zero_counts(src:bytes, edit dst:mutbytes)
+  for i in 0..(dst.len >> 2)
+    raw = src.u64le[8 *% i]
+    low = raw & 0xffffffff
+    clz a raw
+    clz b low
+    ctz c raw
+    code = a +% (b <<% 7) +% (c <<% 14)
+    let value:f32
+    fp.of_word value code
+    dst.u32le[4 *% i] = value.bits
+
 family ResizeFields(name, source, dest, stride, step, offset)
   fn name(edit dst:mutbytes, stop:word)
     for i in 0..stop
@@ -363,6 +375,20 @@ fn lookup_scale src table:bytes edit dst:mutbytes
     fp.from_bits x raw ?
     x = x + x
     dst.u32le[i *% 4] = x.bits
+
+# Clearing a sign preserves the NaN class. Clearing the quiet bit does not.
+static for (name, mask) in [(magnitude_chain, 0x7fffffffffffffff), (payload_chain, 0x7ff7ffffffffffff)]
+  fn name(src:bytes, edit dst:mutbytes)
+    let x two:f64
+    two = 2.0
+    for i in 0..(src.len >> 3)
+      raw = src.u64le[8 *% i]
+      fp.from_bits x raw
+      x = x + two
+      mag = x.bits & mask
+      fp.from_bits x mag
+      x = x * two
+      dst.u64le[8 *% i] = x.bits
 
 fn wide_fma(src:bytes, edit dst:mutbytes, scale:word, bias:word)
   let factor offset:f64

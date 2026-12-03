@@ -111,7 +111,7 @@ private def byteOrder (s : Span) (name : String) : Array String :=
 
 private def expression (plan : Plan p) (place : Nat → String) (arg : Arg → String)
     (r : WordRep) : Term → Option String
-  | .read _ | .gather .. => none
+  | .read _ | .gather .. | .zeros .. => none
   | .extent v => some (literal r (place v ++ ".len"))
   | .scalar op => scalar plan arg op
   | .select t yes no => Id.run do
@@ -169,6 +169,13 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
     unless used[i]! do continue
     let n := s!"lv{i}"
     let width := representation plan (.term i)
+    if let .zeros side x := node then
+      let narrow := plan.wordCap x < UInt32.size
+      let value := inWidth plan arg (if narrow then .unsigned32 else .word) x
+      let count := C.countZeros side narrow s!"({value})[j]"
+      body := body ++ #[s!"      {ctype width} {n};",
+        s!"      for (unsigned j = 0; j < VV_IEEE_LANES; ++j) {n}[j] = {count};"]
+      continue
     if let .gather view layout index := node then
       let offset := s!"({inWidth plan arg .word index})[j]"
       body := body ++ #[s!"      {ctype width} {n};", "      for (unsigned j = 0; j < VV_IEEE_LANES; ++j) {"] ++

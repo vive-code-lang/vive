@@ -53,6 +53,8 @@ def main():
         reject(path, DIMS.replace("ok = w h", "ok = w w h"), "duplicate exit slot")
         reject(path, DIMS.replace("ok = w h", "ok = w missing"), "unknown exit slot 'missing'")
         reject(path, DIMS.replace("  shr h packed 8\n", ""), "'h' is not definitely live")
+        reject(path, "proc f in - ok - err -\n  branch ?\n  return err\nelse:\n  return ok\nend\n",
+               "malformed instruction 'branch ?'")
         for place, operands in [("with", " with with out"), ("else", "")]:
             path.write_text(f"""proc get in first:word result?:word ok = result err =
   set result first

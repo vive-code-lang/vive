@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Tuple
+import Vive.Compiler.ValueABI.Rendered.Adapter
 
 /-! A pointer wrapper checks each result's extent and every later
 partner before the call. The single-result ABI expects its caller
@@ -8,9 +8,7 @@ namespace ViveProofs.ABI.Tuple
 open Vive.C.Scalar
 open Vive.Core.ByteRanges
 
-def checks : List Nat → List RangeTest
-  | [] => []
-  | i::tail => .valid i :: tail.map (.apart i) ++ checks tail
+export Vive.Compiler.ValueABI.Rendered (checks required)
 
 def Lives (dst : Destinations) (i : Nat) := (dst i).toNat > 0 ∧ (dst i).toNat + 8 ≤ 2^64
 
@@ -42,9 +40,6 @@ theorem checks_iff (is : List Nat) :
       exact ⟨⟨live,bs⟩,fun j hj => (apart_iff live (bs j hj)).mp (pairs j hj),other⟩
     · rintro ⟨⟨a,bs⟩,pairs,other⟩
       exact ⟨⟨lives_iff.mpr a,fun j hj => (apart_iff a (bs j hj)).mpr (pairs j hj)⟩,bs,other⟩
-
-def required (a : TupleAdapter) :=
-  if a.byValue ∨ a.count = 1 then [] else checks (List.range a.count)
 
 def DestinationsOK (a : TupleAdapter) (dst : Destinations) :=
   ¬a.byValue → a.count ≠ 1 → (∀ i < a.count, Lives dst i) ∧

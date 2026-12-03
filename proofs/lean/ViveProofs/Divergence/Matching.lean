@@ -68,19 +68,27 @@ theorem matchProductive (forward : Certificate p q root) (backward : Certificate
   exact ⟨other, forget step, out, back⟩
 
 open Vive.Compiler.Correspondence in
+theorem alignedEntry (forward : Alignment.Certificate p q root) (backward : Alignment.Certificate q p root)
+    (local_ : (q.findProc? root).any (·.decl.nativeLeaf.isNone) = true)
+    (before : p.findProc? root = some a) (after : q.findProc? root = some b) (args : Slots) :
+    Site p q forward.names a b 0 0 ∧ Site q p backward.names b a 0 0 ∧
+      entrySlots a args = entrySlots b args := by
+  have left : Alignment.Body p q forward.names a b := by
+    simpa [Covered, -Checked.findProc?_eq, before, after] using forward.lookup root forward.rootMem
+  have right : Alignment.Body q p backward.names b a := by
+    simpa [Covered, -Checked.findProc?_eq, before, after] using backward.lookup root backward.rootMem
+  have entered : b.decl.nativeLeaf = none := by
+    simpa only [after, Option.any_some, Option.isNone_iff_eq_none] using local_
+  exact ⟨left.enter (left.header.2.1.trans entered), right.enter entered, Link.entrySlots_eq left.header.1 args⟩
+
+open Vive.Compiler.Correspondence in
 /-- A whole-program certificate enters the same argument frame in both
     graphs, with a pair of sites at the original entry instructions. -/
 theorem pairedEntry {validation : Selection.Validation src linked graph named root}
     (v : Whole.Certificate catalog validation)
     (before : v.meaning.findProc? root = some a) (after : graph.findProc? root = some b) (args : Slots) :
     Site v.meaning graph v.forward.names a b 0 0 ∧ Site graph v.meaning v.backward.names b a 0 0 ∧
-      entrySlots a args = entrySlots b args := by
-  have left : Alignment.Body v.meaning graph v.forward.names a b := by
-    simpa [Covered, -Checked.findProc?_eq, before, after] using v.forward.lookup root v.forward.rootMem
-  have right : Alignment.Body graph v.meaning v.backward.names b a := by
-    simpa [Covered, -Checked.findProc?_eq, before, after] using v.backward.lookup root v.backward.rootMem
-  have local_ : b.decl.nativeLeaf = none := by
-    simpa only [after, Option.any_some, Option.isNone_iff_eq_none] using validation.local_
-  exact ⟨left.enter (left.header.2.1.trans local_), right.enter local_, Link.entrySlots_eq left.header.1 args⟩
+      entrySlots a args = entrySlots b args :=
+  alignedEntry v.forward v.backward validation.local_ before after args
 
 end ViveProofs.Divergence

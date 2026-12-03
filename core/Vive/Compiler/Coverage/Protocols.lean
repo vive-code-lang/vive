@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.ProofReport
+import Vive.Compiler.Coverage.LibraryProtocols
 import Vive.Compiler.Service
 import Vive.Core.Reference.Interleaving.Authority.Check
 import Vive.Core.Reference.Interleaving.Waiting.Network.Completion
@@ -96,6 +96,7 @@ private def retirement (p : Checked) : Value :=
 /-- Report the grant claim for a graph with protocols or joined work.
     Service retirement additionally requires a grant-bearing main. -/
 def protocolReports (graph : Checked) (name : String) : List (String × Value) :=
+  libraryProtocolReports graph ++
   if !Typing.protocols graph then [] else
   let p := graph.declineAssembly
   let main := name == "main" && (p.findProc? "main").any (·.decl.capabilities.used)

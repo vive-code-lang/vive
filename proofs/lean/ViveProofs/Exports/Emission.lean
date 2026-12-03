@@ -40,7 +40,7 @@ private theorem rendered_defs (l : Native.Lowering)
 theorem emission {r : Request} {p : Checked} (issued : r.emit p root = .ok product) :
     ∃ graph named entry, p.reachableNamed root = .ok (graph,named) ∧ Emission r p graph root entry product := by
   unfold Request.emit Vive.Compiler.exporter prepareExports at issued
-  simp only [Surface.RootSelection.cached_eq, ite_self, pure_bind] at issued
+  simp only [Surface.RootSelection.reader_eq, ite_self, pure_bind] at issued
   obtain ⟨⟨graph,named⟩,selected,issued⟩ := Result.bind_ok issued
   obtain ⟨_,foreign,issued⟩ := Result.bind_ok issued
   obtain ⟨_,native,issued⟩ := Result.bind_ok issued

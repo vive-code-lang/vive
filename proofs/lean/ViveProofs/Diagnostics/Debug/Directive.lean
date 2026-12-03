@@ -48,6 +48,37 @@ theorem generated (e : Emitter) (enabled : e.debugInfo = some info) (invalid : s
   rw [literal] at result
   exact result
 
+/-- Valid source coordinates are translated to a local directory.
+    Generated locations are attributed to the dedicated synthetic file. -/
+def destination (info : DebugInfo) (location : String) :=
+  match sourceLine? location with
+  | none => ("<vive-generated>",1)
+  | some (path,n) => (info.sourcePath path,n)
+
+theorem destination_source (info : DebugInfo) (path : String) (pos : n > 0) :
+    destination info s!"{path}:{n}" = (info.sourcePath path,n) := by
+  simp only [destination,sourceLine,if_neg (Nat.ne_of_gt pos)]
+
+theorem resolved (e : Emitter) (enabled : e.debugInfo = some info) (location : String) :
+    readDirective (e.directive location) = some (destination info location) := by
+  cases site : sourceLine? location with
+  | none => simpa [destination,site] using generated e enabled site
+  | some coord =>
+    obtain ⟨path,n⟩ := coord
+    simp only [Emitter.directive,enabled,site,destination]
+    apply read
+
+theorem nonempty (e : Emitter) (enabled : e.debugInfo = some info) (location : String) :
+    (e.directive location).isEmpty = false := by
+  have info_ := resolved e enabled location
+  cases data : (e.directive location).data with
+  | cons c cs =>
+    simp only [String.isEmpty,beq_eq_false_iff_ne]
+    have h : Text.Suffix (e.directive location) 0 (c::cs) := data ▸ Text.Suffix.start _
+    intro empty
+    exact Nat.ne_of_gt h.inside (congrArg String.Pos.byteIdx empty)
+  | nil => simp [readDirective,data] at info_
+
 theorem disabled (e : Emitter) (off : e.debugInfo = none) :
     e.atPC pc statement = statement := by simp [Emitter.atPC,off]
 

@@ -1,0 +1,125 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Logical.CallSyntax
+
+/-! Logical prefixes and primaries, including conditionals, grouped
+    values, quoted bytes, physical names and numeric literals. -/
+namespace ViveProofs.Parser.Logical.Shapes
+open Grammar (Rule Rules)
+open Grammar.Rule (ref literal)
+open Grammar.Angles (Supplies Grants)
+
+theorem lit (kw : keyword s = word) (text : word ≠ "") : AngleSyntax g (literal word) s (advance s) :=
+  .literal (keyword_text kw text)
+
+theorem unary (read : Children g body child) (scope : Scope g body s)
+    (kw : keyword s = word) (text : word ≠ "") (op : Grants g "prefix-op" (literal word))
+    (child : child 12 (advance s) e t) : Span s t ∧ Prefix g s t := by
+  obtain ⟨span,tree⟩ := read.chain 12 (by decide) scope.advance child
+  exact ⟨Span.advance.trans span,.unary ((lit kw text).grant op) tree.only⟩
+
+private theorem choose_syntax (read : Children g body child) (forms : Supplies g shapes) (scope : Scope g body s)
+    (kw : keyword s = "if") (h : Choose child s e t) : Span s t ∧ Prefix g s t := by
+  obtain ⟨_,_,cond,then_,_,_,yes,else_,_,no,_⟩ := h
+  obtain ⟨a,test⟩ := read.full forms scope.advance cond
+  have first := (Span.advance.trans a).trans .advance
+  obtain ⟨b,left⟩ := read.full forms (scope.next first) yes
+  have second := (first.trans b).trans .advance
+  obtain ⟨c,right⟩ := read.full forms (scope.next second) no
+  have pair := (AngleSyntax.literal then_).seq (left.seq ((AngleSyntax.literal else_).seq right))
+  have form := (lit kw (by decide)).seq (test.seq pair)
+  exact ⟨second.trans c,.start (form.grant (forms.get _ choose (by simp [shapes])))⟩
+
+private theorem boolean (forms : Supplies g shapes)
+    (kw : keyword s = word) (text : word ≠ "") (include_ : Grants g "atom" (literal word)) :
+    Span s (advance s) ∧ Prefix g s (advance s) :=
+  ⟨.advance,.atom forms ((lit kw text).grant include_)⟩
+
+theorem head_syntax (read : Children g body child) (forms : Supplies g shapes) (scope : Scope g body s)
+    (h : Head child body (keyword s) s e t) : Span s t ∧ Prefix g s t := by
+  unfold Head at h
+  split at h
+  · rename_i kw
+    exact choose_syntax read forms scope kw h
+  · contradiction
+  all_goals rename_i kw
+  all_goals try simp only [kw,Initial] at h
+  all_goals try solve
+    | obtain ⟨_,v,_⟩ := h
+      exact unary read scope kw (by decide) ((common forms).get _ _ (by simp [expressionShapes])) v
+  · obtain ⟨name,_,b,_⟩ := h
+    obtain ⟨span,id,block⟩ := scope.spawned .refl kw name b
+    have valid : AngleSyntax g (Rule.token "IDENT") _ _ := .lexical id
+    have form := (lit kw (by decide)).seq (valid.seq block)
+    exact ⟨(Span.advance.trans .advance).trans span,
+      .atom forms (form.grant ((common forms).get _ ValueShapes.spawn (by simp [expressionShapes])))⟩
+  all_goals try solve
+    | obtain ⟨_,rfl⟩ := h
+      exact boolean forms kw (by decide) ((common forms).get _ _ (by simp [expressionShapes]))
+  · obtain ⟨_,v,close,rfl⟩ := h
+    obtain ⟨span,tree⟩ := read.full forms scope.advance v
+    have list := tree.grant (forms.get "logical-values" value (by simp [shapes]))
+    have form := (lit kw (by decide)).seq (list.seq (AngleSyntax.literal close))
+    exact ⟨(Span.advance.trans span).trans .advance,.start (form.grant (forms.get _ group (by simp [shapes])))⟩
+  split at h
+  · rename_i quote
+    obtain ⟨_,rfl⟩ := h
+    have v : AngleSyntax g bytes s (advance s) := .lexical (scope.bytes .refl quote)
+    exact ⟨.advance,.start (v.grant (forms.get _ bytes (by simp [shapes])))⟩
+  split at h
+  · rename_i mark
+    obtain ⟨_,rfl⟩ := h
+    have fl : AngleSyntax g (Rule.token "FLOAT") s (advance s) :=
+      .lexical ((Grammar.Lexical.float_iff _).mpr (scope.decimals.at mark))
+    exact ⟨.advance,.atom forms (fl.grant ((common forms).get _ _ (by simp [expressionShapes])))⟩
+  split at h
+  · obtain ⟨n,v,_,rfl⟩ := h
+    have num : AngleSyntax g (Rule.token "INT") s (advance s) :=
+      .lexical ((Grammar.Lexical.integer_iff _).mpr ⟨n,v⟩)
+    exact ⟨.advance,.atom forms (num.grant ((common forms).get _ _ (by simp [expressionShapes])))⟩
+  · exact callee_syntax read forms scope h
+
+private theorem indexing (start : (token s).text = "[") (expr : AngleSyntax g value (advance s) u)
+    (stop : (token u).text = "]") : Series g suffix s (advance u) :=
+  Series.single ((AngleSyntax.literal start).seq (expr.seq (AngleSyntax.literal stop))).left.right.right
+
+private theorem selectors (read : Children g body child) (forms : Supplies g shapes)
+    (scope : Scope g body s) (h : Steps (Selector child) x s y t) : Span s t ∧ Series g suffix s t := by
+  induction h with
+  | done stop =>
+    cases stop with
+    | stop _ => exact ⟨.refl,Series.empty⟩
+    | window start lo dots hi close =>
+      obtain ⟨a,left⟩ := read.chain 1 (by decide) scope.advance lo
+      obtain ⟨b,right⟩ := read.chain 1 (by decide) (scope.advance.next a).advance hi
+      exact ⟨(((Span.advance.trans a).trans .advance).trans b).trans .advance,
+        indexing start ((Chain.window forms left dots right).syntax forms) close⟩
+  | more step tail ih =>
+    cases step with
+    | field dot name =>
+      have label : AngleSyntax g core _ _ := .lexical (scope.names .advance name)
+      have field : AngleSyntax g suffix _ _ := ((AngleSyntax.literal dot).seq label).left.right
+      obtain ⟨span,ops⟩ := ih scope.advance.advance
+      exact ⟨(Span.advance.trans .advance).trans span,(Series.single field).append ops⟩
+    | index start val close =>
+      obtain ⟨a,first⟩ := read.full forms scope.advance val
+      obtain ⟨b,ops⟩ := ih (scope.advance.next a).advance
+      exact ⟨((Span.advance.trans a).trans .advance).trans b,(indexing start first close).append ops⟩
+
+private theorem questions (h : Steps Question x s y t) : Span s t ∧ Series g suffix s t := by
+  induction h with
+  | done stop => cases stop; exact ⟨.refl,Series.empty⟩
+  | more step tail ih =>
+    cases step with
+    | add question =>
+      have op : AngleSyntax g suffix _ _ := (AngleSyntax.literal question).right.right.right
+      exact ⟨Span.advance.trans ih.1,(Series.single op).append ih.2⟩
+
+theorem atom_syntax (read : Children g body child) (forms : Supplies g shapes) :
+    Yields g body (Atom child body) (Prefix g) := by
+  rintro s x t scope ⟨_,_,start,_,_,pick,mark⟩
+  obtain ⟨a,term⟩ := head_syntax read forms scope start
+  obtain ⟨b,ops⟩ := selectors read forms (scope.next a) pick
+  obtain ⟨c,last⟩ := questions (g := g) mark
+  exact ⟨(a.trans b).trans c,term.append (ops.append last)⟩
+
+end ViveProofs.Parser.Logical.Shapes

@@ -90,6 +90,11 @@ def ScalarOp.inputs : ScalarInstr → List Nat
   | .binary _ _ a b => [a,b]
   | .fma _ a b c => [a,b,c]
 
+/-- The IEEE scalar instructions, including bit interchange and sign change. -/
+def ScalarOp.floating : ScalarOp S W → Bool
+  | .fromBits .. | .bits .. | .ofWord .. | .convert .. | .neg .. | .sqrt .. | .binary .. | .fma .. => true
+  | _ => false
+
 def ScalarOp.arithmetic : ScalarOp S W → Bool
   | .integer .. | .copy .. | .project .. | .boolSet .. | .boolXor .. | .wordOfBool .. => false
   | .octetOfWord .. | .wordOfOctet .. | .fromBits .. | .bits .. | .neg .. => false
@@ -99,12 +104,13 @@ def ScalarOp.arithmetic : ScalarOp S W → Bool
 inductive ObjectOp (Slot Word : Type) where
   | fill (dst elem : Slot) (count : Nat)
   | view (dst src : Slot) (first count : Word) (layout : ObjectShape.Layout)
+  | project (dst src : Slot) (index : Word) (projection : ObjectShape.Projection)
   | read (dst src : Slot) (index : Word) (shape : ObjectShape)
   | write (dst : Slot) (index : Word) (src : Slot) (shape : ObjectShape)
   deriving Repr, Inhabited
 
 def ObjectOp.destination : ObjectOp S W → S
-  | .fill dst .. | .view dst .. | .read dst .. | .write dst .. => dst
+  | .fill dst .. | .view dst .. | .project dst .. | .read dst .. | .write dst .. => dst
 
 /-- A reservation is an affine index bound to an exact view of an immovable arena. -/
 inductive DestinationOp (Slot Word : Type) where

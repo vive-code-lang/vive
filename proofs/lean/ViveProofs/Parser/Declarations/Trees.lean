@@ -65,7 +65,7 @@ private theorem Call.convert (h : Call a pub i role s out t) (to_ : Translate a 
   | lexical no binders dispatch tail => exact .lexical no binders dispatch tail
   | value body => exact .value (body.convert to_ ctx)
 
-private theorem Call.unframed (c : Call a pub i role s f t) : Unframed (.function f) := by
+theorem Call.unframed (c : Call a pub i role s f t) : Unframed (.function f) := by
   cases c with
   | value proc =>
     have ordinary := proc.ordinaryBody
@@ -76,7 +76,7 @@ private theorem Call.unframed (c : Call a pub i role s f t) : Unframed (.functio
     | operation _ _ _ _ tail => rw [tail.2]; trivial
     | forwarding => trivial
 
-private theorem Nominal.unframed (h : Nominal k s v t) : Unframed v := by
+theorem Nominal.unframed (h : Nominal k s v t) : Unframed v := by
   cases h with
   | domain r | record r | sum r | resource r => cases r; trivial
 

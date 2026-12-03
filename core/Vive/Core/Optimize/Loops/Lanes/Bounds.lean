@@ -80,6 +80,13 @@ theorem Term.bound_of_eval (term : Term) (bound : Bounded values bounds)
       exact UInt64.le_iff_toNat_le.mp (CopyBytes.value_fits view input.mem i.toNat span.layout)
   | extent => exact extent_bound w
   | scalar op => exact Term.scalar_bound op observed
+  | zeros side x =>
+    cases hx : x.eval? input values with
+    | none => simp [Term.eval?,hx] at observed
+    | some value =>
+      simp [Term.eval?,hx] at observed
+      subst w
+      exact side.count_le value
   | magnitude x =>
     cases hx : x.eval? input values with
     | none => simp [Term.eval?,hx] at observed

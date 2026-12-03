@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Export
 import Vive.C.Scalar.Adapter
-import Vive.Core.Native.ScalarC
+import Vive.Core.Native.ScalarC.Unit
 
 /-! Inspect a public scalar export against the selected Core signature.
     The parsed wrapper names its own worker. Read that definition from
@@ -61,16 +61,18 @@ def wrapper (unit : C.Export) : Result (Wrapper unit) := do
       if h : a.name = unit.symbol then return ⟨text,last,a,parsed,h⟩
       throw "wrapper name differs from the exported symbol"
 
-structure PublicImage (graph : Checked) (root : String) (unit : C.Export) extends Wrapper unit where
-  image : Image graph root adapter.target unit.unit
+structure PublicImage (graph : Checked) (root : String) (unit : C.Export) (family : BodyFamily := Bodies) extends Wrapper unit where
+  image : Image graph root adapter.target unit.unit (family graph root adapter.target unit.unit)
+  layout : Workers.Signature image.proc image.definition.worker
   called : adapter.Calls image.definition.worker
   inputs : List IntDomain
   result : Slot
   destination : image.proc.decl.args[inputs.length]? = some result
   shape : Signature image.proc adapter inputs result
 
-def Wrapper.attach (w : Wrapper unit) (image : Image graph name w.adapter.target unit.unit) :
-    Result (PublicImage graph name unit) := do
+def Wrapper.attachWith {family : BodyFamily} (w : Wrapper unit)
+    (image : Image graph name w.adapter.target unit.unit (family graph name w.adapter.target unit.unit))
+    (layout : Workers.Signature image.proc image.definition.worker) : Result (PublicImage graph name unit family) := do
   let inputs := image.proc.decl.args.filterMap fun s => if s.live then s.ty.intDomain? else none
   match dst : image.proc.decl.args[inputs.length]? with
   | none => throw "missing scalar output slot"
@@ -78,14 +80,27 @@ def Wrapper.attach (w : Wrapper unit) (image : Image graph name w.adapter.target
     let shape ← checkSignature image.proc w.adapter inputs result
     return {
       toWrapper := w
-      image, inputs, result
+      image, layout, inputs, result
       called := (← expect "wrapper invocation differs from the worker signature").down
       destination := dst
       shape := shape.down
     }
 
+def Wrapper.attachUnit (w : Wrapper unit) (image : UnitImage graph name w.adapter.target unit.unit) :
+    Result (PublicImage graph name unit) :=
+  w.attachWith image image.certificate.signature
+
+def Wrapper.attach (w : Wrapper unit) (image : Image graph name w.adapter.target unit.unit) :
+    Result (PublicImage graph name unit) :=
+  w.attachUnit (.isolated image)
+
 def inspectExport (graph : Checked) (root : String) (unit : C.Export) : Result (PublicImage graph root unit) := do
   let w ← wrapper unit
-  w.attach (← inspectUnit graph root w.adapter.target unit.unit)
+  match inspectUnit graph root w.adapter.target unit.unit with
+  | .ok direct => w.attach direct
+  | .error why =>
+    unless (graph.findProc? root).any Workers.hasCalls do throw why
+    let t ← (Typing.certify graph root).mapError (·.reason)
+    w.attachUnit (.linked (← Group.inspectUnit graph root w.adapter.target unit.unit t.val) t.property)
 
 end Vive.Core.Native.ScalarC

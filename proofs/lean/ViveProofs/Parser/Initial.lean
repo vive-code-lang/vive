@@ -36,7 +36,7 @@ def Initial (child : ExprRule) (body : BlockRule) (word : String) (s : Cursor) (
       ∃ n, Integer (token s).text n ∧ e = .literal (token s).toSite n ∧ t = advance s
     else Reference child s e t
 
-private theorem integer_read : Reads (number tok) s n t ↔ Integer tok.text n ∧ s = t := by
+theorem integer_read : Reads (number tok) s n t ↔ Integer tok.text n ∧ s = t := by
   rw [← finish_iff, number_iff]
 
 theorem initial_iff (value : s.logicalFrame = false) :
@@ -62,10 +62,18 @@ theorem initial_iff (value : s.logicalFrame = false) :
 def Term (child : ExprRule) (body : BlockRule) (s : Cursor) (e : Expr) (t : Cursor) : Prop :=
   ∃ a u, Initial child body (keyword s) s a u ∧ Suffix child a u e t
 
+def Floors (child other : ExprRule) (lo hi : Cursor) :=
+  ∀ n, 0 < n → n ≤ 12 → Lifts (child n) (other n) lo hi
+
 structure Substitution (child other : ExprRule) (body body' : BlockRule) (lo hi : Cursor) : Prop where
-  full : Lifts (child 1) (other 1) (advance lo) hi
-  operand : Lifts (child 12) (other 12) (advance lo) hi
+  floors : Floors child other (advance lo) hi
   block : Lifts body body' (advance lo) hi
+
+theorem Substitution.full (f : Substitution child other body body' lo hi) :
+    Lifts (child 1) (other 1) (advance lo) hi := f.floors 1 (by decide) (by decide)
+
+theorem Substitution.operand (f : Substitution child other body body' lo hi) :
+    Lifts (child 12) (other 12) (advance lo) hi := f.floors 12 (by decide) (by decide)
 
 theorem Substitution.initial (f : Substitution child other body body' lo hi) (word) :
     Lifts (Initial child body word) (Initial other body' word) lo hi := by

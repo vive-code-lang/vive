@@ -94,7 +94,7 @@ def carried (pending : List Held) (replies : List Exchange) (initial : Option UI
 
 def Published (ports : Ports) (ok : Bool) (out : Slots) : Option UInt64 → Prop
   | none => ok = false
-  | some value => ok = true ∧ out[ports.tag]! = some (.word 1) ∧ out[ports.payload]! = some (.word value)
+  | some value => ok = true ∧ ports.Written false (some (.word value)) out
 
 inductive HasError (env : Tape) : Failure Atom → Option UInt64 → Prop where
   | trap : HasError env .trap none
@@ -112,8 +112,7 @@ private theorem publication (seen : Accepts env ok out (Failure.publish ports mo
   | error value =>
     cases seen with
     | returns written =>
-      simp only [Ports.outputs, Fits, List.forall_mem_cons] at written
-      exact ⟨rfl, written.1, written.2.1.trans value⟩
+      exact ⟨rfl,value ▸ ports.written written⟩
 
 theorem publishes (seen : Accepts env ok out (settle ports i duties mode) calls)
     (tape : env.calls.drop i = calls) (failure_ : HasError env mode initial)

@@ -33,18 +33,6 @@ inductive EntryItem (token : String) : Bool → Field → Prop where
 private theorem start (s : String) (c : Char) :
     s.startsWith (String.singleton c) ↔ ∃ rest, s.toList = c :: rest := startsWith_iff s _
 
-private theorem filled (s : String) : s.isEmpty = false ↔ s.toList ≠ [] := by
-  simp only [Bool.eq_false_iff, String.isEmpty, ne_eq, beq_iff_eq]
-  constructor
-  · intro ne empty
-    apply ne
-    change (⟨width s.toList⟩ : String.Pos) = 0
-    rw [empty]; rfl
-  · intro ne eq
-    have pos := width_pos ne
-    have zero : width s.toList = 0 := String.Pos.mk.inj eq
-    omega
-
 private theorem noMark {token : String} (known : Name name)
     (src : token.toList = name.toList ++ after) (bad : ¬ Initial c) :
     token.startsWith (String.singleton c) = false := by
