@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.WorkerExecution
-import ViveProofs.Renderer.Floating.Flow.Transfers
+import ViveProofs.Renderer.Floating.Flow.Division
 import ViveProofs.Renderer.Floating.Flow.Objects
 import ViveProofs.Arithmetic.Floating.Sequence
 
@@ -124,6 +124,21 @@ theorem step_of (point : FloatingC.Flow.Point c.proc c.worker c.body.pcs pc) (he
     obtain ⟨final, run, obj⟩ := assign (host := platform) here.objects (here.inside place) place type_ expr got target
     rw [run]
     exact .next fetch on_yes (.ordinary (Words.formula_advance fetch got)) ⟨covered _ on_yes, after, obj⟩
+  | @div x lhs_ y rhs_ q quo r rem yes no lx ry first second qtype rtype =>
+    obtain ⟨a,b,left,right,after⟩ := division c.typed here.physical fetch
+    have ran := Words.Division.advance_div (graph := p) (policy := policy) (m := m) fetch left right
+    have done := Words.Division.worker_eval_of (ok := Vive.C.label yes) (fail := Vive.C.label no)
+      (room here.objects first qtype) (room here.objects second rtype)
+      (Words.Division.compatible right) (outer here.objects lx left) (outer here.objects ry right)
+    simp only [Worker.step,target,done,Words.Division.effect]
+    by_cases z : b = 0
+    · simp only [if_pos z] at ran after ⊢
+      have edge := zero_divisor (x := x) (i := q) (j := r) (right.trans (congrArg Except.ok z))
+      exact .next fetch (on_no edge) (.ordinary ran) ⟨covered _ (on_no edge),after,here.objects⟩
+    · simp only [if_neg z] at ran after ⊢
+      have first_ := saving here.objects first qtype (here.inside first) (a/b)
+      have second_ := saving first_ second rtype (by simpa [Array.set!_eq_setIfInBounds] using here.inside second) (a%b)
+      exact .next fetch on_yes (.ordinary ran) ⟨covered _ on_yes,after,second_⟩
   | fp floating place type_ matched =>
     obtain ⟨pred, _, input, _, _, preserves⟩ :=
       reachable_floating (policy := policy) (stack := []) (mem := m) c.typed here.physical fetch floating
