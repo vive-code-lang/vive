@@ -26,15 +26,22 @@ theorem Chain.map {R : α → α → Prop} {S : β → β → Prop} (c : Chain R
 
 theorem Chain.zero (h : Chain R a 0 b) : a = b := by cases h; rfl
 
-theorem Chain.remove (h : Chain R a k x) (diamond : Diamond R) (terminal : Normal R x) (take : R a b) :
+/-- A preferred transition can move ahead of any competing step.
+    Its residual remains preferred until the same transition occurs. -/
+def Priority (S R : α → α → Prop) := ∀ {a b c}, S a b → R a c → b = c ∨ ∃ d, R b d ∧ S c d
+
+theorem Chain.prefer (h : Chain R a k x) (square : Priority S R) (terminal : Normal S x) (take : S a b) :
     ∃ n, k = n+1 ∧ Chain R b n x := by
   induction h generalizing b with
   | stop => exact (terminal take).elim
   | next step tail ih =>
-    rcases diamond step take with rfl | ⟨_,ab,ba⟩
+    rcases square take step with rfl | ⟨_,ba,ab⟩
     · exact ⟨_,rfl,tail⟩
     · obtain ⟨_,rfl,rest⟩ := ih terminal ab
       exact ⟨_,rfl,.next ba rest⟩
+
+theorem Chain.remove (h : Chain R a k x) (diamond : Diamond R) (terminal : Normal R x) (take : R a b) :
+    ∃ n, k = n+1 ∧ Chain R b n x := h.prefer diamond terminal take
 
 theorem Chain.remaining (finish : Chain R a k x) (diamond : Diamond R) (terminal : Normal R x) (run : Chain R a n b) :
     ∃ l, k = n+l ∧ Chain R b l x := by

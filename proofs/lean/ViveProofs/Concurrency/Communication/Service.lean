@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Concurrency.Communication.Service.Stock
-import Vive.Compiler.Inspect
+import ViveProofs.Concurrency.Communication.Service.Static
 
 /-! # Service results under arbitrary worker orders
 
@@ -31,17 +30,9 @@ def certify (p : Checked) : Result (Certificate p) :=
     match entry : Vive.Compiler.Service.entry g with
     | .error why => .error why
     | .ok (q,_) => do
-      let r ← Communication.plan (Vive.Compiler.Inspect.declarations g) g "main"
-      let some b := r.network.budget? | throw "unable to bound the service control graph"
-      if enough : b.fuel ≤ 100000 then
-        have root : q = r.scope.proc := Option.some.inj ((Authority.entry_spec entry).root.symm.trans r.scope.resolved)
-        have ready : Vive.Compiler.Service.entry g = .ok (r.scope.proc,grants r.scope.proc) := by
-          rw [entry,(entry_inputs entry).1,root]
-        let checked ← check r b (entry_inputs ready).2
-        return ⟨graph,reached,_,ready,fun cfg => by
-          obtain ⟨_,ok⟩ := checked.down cfg
-          exact agreement ready (b.complete r.ready r.closed) enough ok⟩
-      throw "the network bound exceeds the stock service budget"
+      have ready : Vive.Compiler.Service.entry g = .ok (q,grants q) := by rw [entry,(entry_inputs entry).1]
+      let result ← assess graph q ready
+      return ⟨graph,reached,q,ready,result.down⟩
 
 theorem Certificate.reference (c : Certificate p) (read : RunOptions.parse {} flags = .ok cfg) :
     ∃ report, Vive.Compiler.reference p ("--observe"::flags) = .ok report ∧ Agreement c.graph c.root cfg report := by

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Concurrency.Communication.Service.Choices
+import ViveProofs.Concurrency.Communication.Service.Priority
 
 /-! Choose one candidate terminal observation for each class of
     options. Confirm it by traversing every productive transition
@@ -20,6 +20,9 @@ private def verify [DecidableEq α] (x : Input α) (val : α) (fuel : Nat) (s : 
   | none => match fuel with
     | 0 => .error "a productive path exceeds the service bound"
     | n+1 => do
+      if let some u := prefer? x.graph s then
+        let more ← verify x val n u.val h
+        return ⟨fun cfg ok => preferred end_ u.property (more.down cfg ok)⟩
       let all ← Ownership.Arena.each (P := fun k => Applicable h (Rest x val k)) (fun k => branch h k.query fun sample hs same =>
         match move : k.take sample with
         | .error msg =>
@@ -56,12 +59,12 @@ private def find [DecidableEq α] (x : Input α) (bound fuel : Nat) (s : Stock) 
 def Unique (x : Input α) (cfg : RunOptions) (val : α) :=
   ∀ {ticks s h b w}, (x.source cfg).run ticks = .ok (.returned s h b,w) → x.observe (Scheduler.report s h b w) = val
 
-def infer [DecidableEq α] (x : Input α) (bound : Nat) (valid : ∀ cfg, Permission (x.source cfg)) :
+def infer [DecidableEq α] (x : Input α) (bound : Nat) (valid : ∀ cfg, Permission (x.source cfg) ∧ Safe (x.source cfg)) :
     Result (PLift (∀ cfg, ∃ val, Unique x cfg val)) := do
   let result ← find x bound bound x.initial empty
   return ⟨by
     intro cfg
     obtain ⟨val,seen⟩ := Applicable.start result.down cfg
-    exact ⟨val,fun ran => seen (Permission.path (valid cfg) ran) rfl⟩⟩
+    exact ⟨val,fun ran => seen (valid cfg).2 (Permission.path (valid cfg).1 ran) rfl⟩⟩
 
 end ViveProofs.Concurrency.Communication.Service

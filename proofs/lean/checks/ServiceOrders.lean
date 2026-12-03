@@ -55,4 +55,6 @@ private def witness : Result (PLift Different) :=
 run_cmd
   let files ← Vive.Source.load "../../core/examples/service.vive"
   discard <| IO.ofExcept (certifyFiles files)
+  let recursive ← Vive.Source.load "../../core/bench/optimizer/scratch/fixtures/nested.vive"
+  discard <| IO.ofExcept (certifyFiles recursive)
   discard <| IO.ofExcept witness

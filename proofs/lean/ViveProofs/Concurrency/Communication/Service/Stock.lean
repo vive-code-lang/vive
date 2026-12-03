@@ -32,9 +32,11 @@ def encode (q : CheckedProc) (out : Scheduler.Outcome) : Result String :=
 def input (p : Checked) (q : CheckedProc) : Input (Result String) :=
   ⟨p,Runnable.boot q (args q) (memory p),encode q⟩
 
-private theorem permits (r : Plan src p name) (cfg : RunOptions) : Permission ((input p r.scope.proc).source cfg) := by
-  rintro _ _ ⟨_,seen⟩
-  exact ⟨_,_,_,_,(Authority.after_schedule r.ready.authority r.ready.member r.ready.fresh (memory p) (args r.scope.proc) 17 seen).1⟩
+private theorem permits (r : Plan src p name) (typed : Inputs p.records r.scope.proc.decl (args r.scope.proc)) (cfg : RunOptions) :
+    Permission ((input p r.scope.proc).source cfg) ∧ Safe ((input p r.scope.proc).source cfg) := by
+  constructor <;> rintro _ _ ⟨_,seen⟩
+  · exact ⟨_,_,_,_,(Authority.after_schedule r.ready.authority r.ready.member r.ready.fresh (memory p) (args r.scope.proc) 17 seen).1⟩
+  · exact Interference.Full.safe (Routing.activeTree (Confluence.visits (scope := r.scope) typed seen))
 
 private theorem raw (c : Communication.Certificate src p name) (b : Budget c.network)
     (typed : Inputs p.records c.scope.proc.decl (args c.scope.proc)) (cfg : RunOptions) :
@@ -48,7 +50,7 @@ private instance : DecidableEq (Result String) := fun a b => by
 def check (r : Plan src p name) (b : Budget r.network) (typed : Inputs p.records r.scope.proc.decl (args r.scope.proc)) :
     Result (PLift (∀ cfg, ∃ val, Unique (input p r.scope.proc) cfg val)) :=
   if ok : r.network.states.all (compatible p) then .ok ⟨raw ⟨r,ok⟩ b typed⟩
-  else infer (input p r.scope.proc) b.fuel (permits r)
+  else infer (input p r.scope.proc) b.fuel (permits r typed)
 
 def publishes (p : Checked) (q : CheckedProc) (cfg : RunOptions) (ts : List Nat) (report : String) :=
   ∃ s h k w, ((input p q).source cfg).run ts = .ok (.returned s h k,w) ∧ encode q (Scheduler.report s h k w) = .ok report
