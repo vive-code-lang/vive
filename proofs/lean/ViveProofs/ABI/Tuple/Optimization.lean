@@ -45,7 +45,7 @@ def Represents (n k : Nat) (slots : List (Option Value)) (words : List Int) :=
   words.length = k ∧ ∀ i < k, ∃ v : UInt64, slots[n+i]? = some (some (.word v)) ∧
     words[i]? = some (v.toNat : Int)
 
-private theorem represented (h : Complete n k slots) :
+theorem represented (h : Complete n k slots) :
     Represents n k ((List.range (n+k)).map fun j => slots[j]!) (values n k slots) := by
   refine ⟨by simp [values],fun i hi => ?_⟩
   have got := h i hi

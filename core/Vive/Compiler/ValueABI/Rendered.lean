@@ -18,8 +18,9 @@ open Core
 open Vive.C.Scalar
 open Vive.Compiler.Rendered.Groups (Mode)
 
-structure Body (a : TupleAdapter) (n k : Nat) (graph : Checked) (root : String) (u : C.TranslationUnit) (mode : Mode := .single) where
-  image : Native.ScalarC.UnitImage graph root a.target u mode.rules
+structure Body (a : TupleAdapter) (n k : Nat) (graph : Checked) (root : String) (u : C.TranslationUnit) (mode : Mode := .single)
+    (family : Native.ScalarC.BodyFamily := mode.family) where
+  image : Native.ScalarC.Image graph root a.target u (family graph root a.target u)
   called : a.Calls image.definition.worker
   frame : WordFrame image.proc.decl n k
   vacant : ∀ v ∈ image.proc.decl.locals, v.live = false ∧ v.byteSource.isNone

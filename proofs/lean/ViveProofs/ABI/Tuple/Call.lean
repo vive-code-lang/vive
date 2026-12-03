@@ -43,12 +43,10 @@ inductive Behavior (byValue : Bool) (dst : Destinations) (caller : Store) (n k :
       (copied : Delivered byValue dst (values n k slots) caller result) :
       Behavior byValue dst caller n k m source result
 
-variable (pub_ : Image text symbol byValue n k tests) (body : Body pub_.adapter n k graph root unit mode)
-include body pub_
-
-private theorem results (out : SuppliedExit body.image.proc true slots)
-    (live : Aligned body.image.definition.worker body.image.definition.worker.address work
-      (represent body.image.certificate slots)) :
+theorem results_as (pub_ : Image text symbol byValue n k tests) (body : Body pub_.adapter n k graph root unit mode family)
+    (out : SuppliedExit body.image.proc true slots)
+    (live : Aligned body.image.definition.worker body.image.definition.worker.address work projected)
+    (equal : ∀ i < body.image.proc.decl.args.length, projected[i]? = slots[i]?) :
     Complete n k slots ∧ ∀ i < k, TupleAdapter.read work (n+i) = some ((word slots (n+i)).toNat : Int) := by
   have one (i : Nat) (inside : i < k) :
       slots[n+i]? = some (some (.word (word slots (n+i)))) ∧
@@ -60,13 +58,28 @@ private theorem results (out : SuppliedExit body.image.proc true slots)
     have declared : body.image.proc.decl.args[n+i]? = some formal := getElem?_pos ..
     have role := body.frame.2 (formal,n+i) (List.mem_zipIdx_iff_getElem?.mpr declared)
     obtain ⟨u,held⟩ := out _ _ declared (role.2.2 (by omega)).1
-    have same := (parameter body.image.certificate upper).trans held
+    have same := (equal _ upper).trans held
     obtain ⟨x,cell,fit,payload⟩ := live.readParam (indexed body.image) found same
     rw [ty] at cell fit payload
     rw [payload.2 (by decide)] at held
     have data : word slots (n+i) = intWord x := by simp [word,held,raw]
     exact ⟨by rw [data,held],by simp [TupleAdapter.read,cell,guard,data,decoded x fit,Renderer.convert_id fit]⟩
   exact ⟨fun i h => (one i h).1,fun i h => (one i h).2⟩
+
+theorem publish_as (pub_ : Image text symbol byValue n k tests) (body : Body pub_.adapter n k graph root unit mode family)
+    (objects : Objects pub_.adapter dst caller) (ranges : DestinationsOK pub_.adapter dst)
+    (out : SuppliedExit body.image.proc true slots)
+    (live : Aligned body.image.definition.worker body.image.definition.worker.address work projected)
+    (equal : ∀ i < body.image.proc.decl.args.length, projected[i]? = slots[i]?) :
+    Complete n k slots ∧ Delivered byValue dst (values n k slots) caller (pub_.adapter.finish dst caller (.returned true work)) := by
+  obtain ⟨all,read⟩ := results_as pub_ body out live equal
+  have h := delivered pub_.adapter objects ranges (work := work) (fun i => (word slots (n+i)).toNat)
+    (by simpa only [pub_.shape.outputs, Shape.arity pub_.shape] using read)
+  rw [pub_.shape.resultStyle,pub_.shape.outputs] at h
+  exact ⟨all,h⟩
+
+variable (pub_ : Image text symbol byValue n k tests) (body : Body pub_.adapter n k graph root unit mode)
+include body pub_
 
 private theorem finish (objects : Objects pub_.adapter dst caller) (ranges : DestinationsOK pub_.adapter dst)
     (agree : AgreementFor (represent body.image.certificate)
@@ -83,12 +96,9 @@ private theorem finish (objects : Objects pub_.adapter dst caller) (ranges : Des
       rw [TupleAdapter.finish,Shape.refused pub_.shape]
       exact .refused ran
     | true =>
-      obtain ⟨all,read⟩ := results pub_ body (produces _ _ _ ran) live
-      refine .returned ran all ?_
-      have h := delivered pub_.adapter objects ranges (work := work) (fun i => (word slots (n+i)).toNat)
-        (by simpa only [pub_.shape.outputs, Shape.arity pub_.shape] using read)
-      rw [pub_.shape.resultStyle,pub_.shape.outputs] at h
-      exact h
+      obtain ⟨all,sent⟩ := publish_as pub_ body objects ranges (produces _ _ _ ran) live
+        (fun _ h => parameter body.image.certificate h)
+      exact .returned ran all sent
 
 private theorem worker_run (w : Vive.Compiler.ValueABI.Words) (fuel : Nat) :
     let worker := body.image.definition.worker
@@ -109,7 +119,7 @@ theorem behavior_within (raw : admitted (pub_.adapter.lookup (args w n)) pub_.ad
       (runTuple text body.image.definition.text (args w n) dst caller fuel unit.definitions) := by
   have pass := (range_decision _ pub_.shape.ranges).mpr ranges
   obtain ⟨i,lo,hi,step,produces⟩ := worker_run (policy := policy) (m := m) pub_ body w fuel
-  simp only [runTuple,pub_.parsed,body.image.definition.parsed,TupleAdapter.invoke,
+  simp only [runTuple,pub_.parsed,body.image.definition.parsed,TupleAdapter.invoke,TupleAdapter.start,
     if_pos body.called,raw,if_pos pass,Renderer.Shared.Tuple.work_eq body.called]
   exact ⟨i,lo,hi,finish pub_ body objects ranges step produces⟩
 
@@ -120,9 +130,9 @@ theorem refusal (raw : admitted (pub_.adapter.lookup (args w n)) pub_.adapter.ch
     runTuple text body.image.definition.text (args w n) dst caller fuel unit.definitions = declined byValue k caller := by
   obtain ⟨i,lo,_,step,_⟩ := worker_run (policy := policy) (m := m) pub_ body w fuel
   rw [Library.more ref lo] at step
-  simp only [runTuple,pub_.parsed,body.image.definition.parsed,TupleAdapter.invoke,
+  simp only [runTuple,pub_.parsed,body.image.definition.parsed,TupleAdapter.invoke,TupleAdapter.start,
     if_pos body.called,raw,Renderer.Shared.Tuple.work_eq body.called]
-  split
+  by_cases allow : pub_.adapter.ranges.all (·.passes dst) = true <;> simp only [allow,Bool.false_eq_true,↓reduceIte,Renderer.Shared.Tuple.work_eq body.called]
   · generalize Program.inUnit _ _ _ _ = status at *
     cases status with
     | undefined => exact step.elim
