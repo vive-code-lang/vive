@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Signal
+import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Grants
 import Vive.Compiler.Correspondence.Lexical.Owned.Meaning
 
 /-!
@@ -20,7 +21,10 @@ structure Program extends Owned.Program where
 def Program.plan (p : Program) (name : String) : Option Protocol := do
   let decl ← p.source name
   let body ← (Body.read decl p.records).toOption
-  return body.script.protocol body.ports 0
+  let frame ← (Body.interface decl).toOption
+  let roles := loans decl frame
+  if roles.isEmpty then return body.script.protocol body.ports 0
+  return withGrants roles body.ports 0 body.script
 
 def Program.next (p : Program) (name : String) (args : Slots) (earlier : List Exchange) :=
   (p.plan name).bind fun body => ask p.contracts (p.contracts name) args body earlier

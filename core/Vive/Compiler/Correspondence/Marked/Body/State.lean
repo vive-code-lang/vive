@@ -20,13 +20,6 @@ inductive Motion where
   | ordinary | nextIteration | finish
   deriving BEq
 
-/-- An incoming retained reference or editable place gives access.
-Its owner lives in the caller. The returned grant is carried forward. -/
-structure Grant where
-  ty : Surface.Ty
-  borrowed : Bool
-  value : Atom
-
 /-- One lexical loan keeps the returned resident and a shared adapter
 for its parent. The outermost producer opens the adapter when needed. -/
 structure Resident where
@@ -114,16 +107,16 @@ def State.unwind (s : State) :=
   Unwind.sequence (refs ++ s.pending.map (fun (_,o) => o.dispose o.owner))
 
 def leave (site : Surface.Site) (cause : Cause) (why : Failure Atom) : Action α :=
-  ⟨fun s _ => if s.canLeave why then .stop (.cleanup site cause s.duties why)
-    else if why matches .trap then .stop (.unwind site cause s.unwind)
+  ⟨fun s _ => if s.canLeave why then .stop (.cleanup site cause s.duties why) s.grants
+    else if why matches .trap then .stop (.unwind site cause s.unwind) s.grants
     else .unsupported "failure requires explicit disposition of a live owner"⟩
 
 theorem leave_duties (can : State.canLeave s why) :
-    (leave site cause why).run s k = .stop (.cleanup site cause s.duties why) := by simp [leave,can]
+    (leave site cause why).run s k = .stop (.cleanup site cause s.duties why) s.grants := by simp [leave,can]
 
 def publish (out : Exit) : Action α := do
   closeResidents
-  ⟨fun s _ => if s.pending.isEmpty then .stop out else .unsupported "return with a live owner"⟩
+  ⟨fun s _ => if s.pending.isEmpty then .stop out s.grants else .unsupported "return with a live owner"⟩
 
 def test (p : Test) : Action Bool := ⟨fun s k => .test p fun b => k b s⟩
 

@@ -52,17 +52,23 @@ run_cmd do
     unless tested do throwError "missing original literal"
 
   -- The converse reconstructs each request from public operands.
+  let vector := "inference/private-resource-view-results/candidate/application.vive"
+  let vectorLib := "../../core/std/vector_transfer.vive"
   let scopedDir := "context/scoped-recovery/"
   let outcomes := dir ++ "resources/finalizer-owned-results/provider.vive"
   for (path,lib,name) in [
       ("numeric/shifts/host.vive",host,"run"),
-      ("inference/private-resource-view-results/candidate/application.vive","../../core/std/vector_transfer.vive","is_empty"),
+      (vector,vectorLib,"is_empty"),
+      (vector,vectorLib,"same_pop"),
+      ("pattern-scope-composition/normal-tools/after.vive",provider,"via_read"),
       (scopedDir ++ "candidate-main.vive",dir ++ scopedDir ++ "core-controls/provider.vive","worker"),
       ("resources/finalizer-owned-results/copyable-nonzero-payload.vive",outcomes,"run")] do
     let files ← Coverage.loadFile (dir ++ path) (some lib)
     let .client cat := files.evidence | throwError "missing lexical catalogue"
     let local_ ← IO.ofExcept (ViveProofs.Ownership.Lexical.certify files.program cat name)
     let verified ← IO.ofExcept local_.equivalence
+    if path == vector then
+      unless (verified.source.contracts name).grants == [0] do throwError "missing public grant in vector reply"
     if path == scopedDir ++ "candidate-main.vive" then
       let worker := verified.worker
       let mut found := false
