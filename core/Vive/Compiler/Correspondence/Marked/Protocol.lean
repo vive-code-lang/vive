@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Marked.Value
+import Vive.Compiler.Correspondence.Marked.Bounds
 
 /-!
 # An observable contract for the caller
@@ -46,40 +46,6 @@ inductive Accepts (env : Tape) (ok : Bool) (out : Slots) : Protocol → List Exc
       Accepts env ok out (.call name inputs next) (reply :: tail)
   | test {guard : Test} (value : guard.value env = some answer) (rest : Accepts env ok out (next answer) trace) :
       Accepts env ok out (.test guard next) trace
-
-abbrev Facts := List (Test × Bool)
-def Holds (env : Tape) (facts : Facts) := ∀ t ∈ facts, t.1.value env = some t.2
-
-theorem Holds.add (prior : Holds env fs) (given : Test.value t env = some bit) :
-    Holds env ((t, bit) :: fs) :=
-  List.forall_mem_cons.mpr ⟨given, prior⟩
-
-def Test.known (t : Test) (facts : Facts) :=
-  match t.lhs, t.rhs with
-  | .literal a, .literal b => some (t.cmp.eval a b)
-  | _, _ => facts.lookup t
-
-private theorem known_fact (valid : Holds env facts) (hit : facts.lookup t = some answer) :
-    Test.value t env = some answer := by
-  induction facts with
-  | nil => contradiction
-  | cons head rest ih =>
-    obtain ⟨k, b⟩ := head
-    obtain ⟨here, tail⟩ := List.forall_mem_cons.mp valid
-    by_cases same : t = k
-    · subst k
-      have : b = answer := by simpa [List.lookup] using hit
-      exact this ▸ here
-    · have diff : (t == k) = false := by simpa using same
-      exact ih tail (by simpa [List.lookup, diff] using hit)
-
-theorem Test.known_sound (valid : Holds env facts) (hit : known t facts = some answer) :
-    t.value env = some answer := by
-  unfold known at hit
-  split at hit
-  · rename_i a b lhs rhs
-    simpa [value, lhs, rhs, Atom.word?, Atom.value] using hit
-  · exact known_fact valid hit
 
 /-- Reduce just those source conditions decided by the path already taken
 or by literal comparisons. -/
