@@ -5,6 +5,7 @@ import ViveProofs.CoreSyntax.Body.Internal
 import ViveProofs.CoreSyntax.Call.Normalize
 import ViveProofs.CoreSyntax.Call.Reify
 import ViveProofs.CoreSyntax.Refusal.Graph
+import ViveProofs.CoreSyntax.View.Resolve
 
 /-!
 # Physical Core syntax
@@ -30,5 +31,7 @@ destinations lie inside the body from the bounds on that table.
 `Decode.code_iff` lifts the relation to every PC in an admitted resolver
 graph and accounts for the projected-field read-only check. For an
 ordinary refusal suffix, `Refusal.raw_request` and `Refusal.call_request`
-identify both graph destinations in that body.
+identify both graph destinations in that body. For finite view terms,
+`View.complete_iff` characterizes the recursive tree of accesses and
+child loans. `view_instruction_iff` links it to the checked opcode.
 -/
