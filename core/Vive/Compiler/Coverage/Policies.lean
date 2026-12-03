@@ -24,7 +24,7 @@ private theorem concrete_iff (p : Checked) :
 private theorem permitted_iff (concrete : Concrete p) (issued : p.callRestrictions [] policy = .ok r) :
     Permitted p root policy ↔ r.blocked.contains root = false := by
   simp only [Permitted,concrete,true_and,
-    ← Checked.restrictions_exact concrete.1 issued,Std.HashSet.mem_iff_contains,Bool.not_eq_true]
+    ← Checked.restrictions_exact issued,Std.HashSet.mem_iff_contains,Bool.not_eq_true]
 
 theorem callPolicy_iff {report : Value} (run : callPolicy graph root policy = .ok report) :
     field? report "status" = some (.string "proved") ↔ Permitted graph root policy := by
