@@ -30,13 +30,7 @@ private theorem resume (model : Model vars tbl slots) (site : q.code[pc]? = some
     (compute : action? tbl op = some a) :
     Machine.exec p policy (fuel+1) ⟨q, pc, slots⟩ stack m =
       Machine.exec p policy fuel (if pass vars a then ⟨q, y, commit vars slots a⟩ else ⟨q, n, slots⟩) stack m := by
-  have ran := model.effect (policy := policy) (m := m) compute
-  have advance : Machine.advance p policy ⟨q, pc, slots⟩ stack m =
-      .ok (.next (if pass vars a then ⟨q, y, commit vars slots a⟩ else ⟨q, n, slots⟩) stack m) := by
-    cases op <;> try contradiction
-    all_goals
-      cases h : pass vars a <;> simp [Machine.advance, site, ran, effect, h, pure, Except.pure, bind, Except.bind]
-  rw [Machine.exec, advance]
+  rw [Machine.exec, advance_action site compute (model.effect compute)]
   rfl
 
 /-- A successful return publishes the computed value in the chosen
@@ -71,11 +65,7 @@ theorem follows (path : Walk find out n q pc tbl parked_ tree)
     simpa [Nat.add_succ, Machine.exec, Machine.advance, site, runOp, model.live live,
       pure, Except.pure, bind, Except.bind] using ih ((model.clear _).put _ _) pending
   | @call pc name child n tbl xs q y z ks t ts site found local_ _ ih =>
-    have prep : prepareCall slots xs [] = .ok (some (FrameOccupancy.Composition.gather slots xs, [])) := rfl
-    have got := okLookup _ _ found
-    have noNative := Option.isNone_iff_eq_none.mp local_
-    simp only [Nat.add_succ, Machine.exec, Machine.advance, site, prep, Machine.findProc, got, noNative,
-      Option.isSome_none, Bool.false_eq_true, ↓reduceIte, pure, Except.pure, bind, Except.bind]
+    rw [Nat.add_succ, Machine.exec, enter_call site (okLookup _ _ found) local_]
     exact ih (model.child ..) (.cons (model.move _) pending)
   | return_ site k _ ih =>
     cases pending with

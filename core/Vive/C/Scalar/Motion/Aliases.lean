@@ -45,6 +45,6 @@ def copyRequests (w : Worker) (expressions : List Memo) : Requests Memo :=
     let needs := (sources m.expr).filterMap fun dep => copies.find? (·.key == dep)
     guard (!needs.isEmpty)
     return (pc,needs)
-  requirements w (copied? w) seeds
+  requirements w (fun b _ m => copied? w b == some m) seeds
 
 end Vive.C.Scalar.Motion

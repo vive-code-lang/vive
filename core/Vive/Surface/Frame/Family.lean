@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Header
+import Vive.Surface.Frame.Family.Directive
 import Vive.Surface.Frame.Family.Template
 import Vive.Surface.Frame.Operands
 import Vive.Surface.Frame.CodeColumns
@@ -66,7 +67,7 @@ structure DeclarationFamily where
 abbrev DeclarationFamilies := Std.HashMap String DeclarationFamily
 
 def arithmeticMode? (line : Substring) : Option Source.WordArithmetic :=
-  if (line.dropPrefix? "arithmetic ".toSubstring).isNone then none else
+  if !FamilyDirective.starts line "arithmetic" then none else
     match Source.lineTokens line with
     | ["arithmetic", "checked"] => some .checked
     | ["arithmetic", "wrapping"] => some .wrapping
@@ -121,7 +122,7 @@ private def StaticBlock.arithmetic? (block : StaticBlock) (lines : Array String)
   let mut candidates := []
   for j in [block.first:block.stop] do
     let row := lines[j]!.drop block.indent
-    let head := row.takeWhile (· != ' ')
+    let head := row.takeWhile (!·.isWhitespace)
     if head == "arithmetic" || block.family.names.contains head || head.contains '{' then
       candidates := row :: candidates
   if candidates.isEmpty then return none
@@ -141,15 +142,15 @@ private def collectFamilies (path : String) (lines : Array String) (hidden : Std
       i := i+1
       continue
     let header := lines[i]!
-    if header.startsWith "static for " then
+    if FamilyDirective.selection header.toSubstring then
       let block ← staticBlock path lines i
       arithmetic := (block.arithmetic? lines).getD arithmetic
       i := block.stop
       continue
     arithmetic := (arithmeticMode? header.toSubstring).getD arithmetic
     i := i+1
-    let statements := header.startsWith "fragment "
-    unless statements || header.startsWith "family " do continue
+    unless FamilyDirective.defines header.toSubstring do continue
+    let statements := FamilyDirective.starts header.toSubstring "fragment"
     let read := do
       Surface.expect (if statements then "fragment" else "family")
       let n ← Surface.identifier
@@ -164,8 +165,8 @@ private def collectFamilies (path : String) (lines : Array String) (hidden : Std
     let indent ← bodyIndent path (i+1) body
     for j in [:body.size] do
       let line := body[j]!.drop indent
-      if ["import ","family ","fragment ","instantiate "].any line.startsWith ||
-          (!statements && line.startsWith "static for ") then
+      if ["import","family","fragment","instantiate"].any (FamilyDirective.starts line.toSubstring) ||
+          (!statements && FamilyDirective.selection line.toSubstring) then
         failAt path (Site.atPosition (i+j+1) 1) "S_SYNTAX" "unexpected module directive in a template"
     families := families.insert n.text ⟨args,body,path,i+1,indent,statements,arithmetic⟩
     i := stop
@@ -255,7 +256,7 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
   let mut rows : Array ExpandedRow := #[]
   let lines := (source.splitOn "\n").toArray
   let hidden := Source.Comments.hidden source
-  let defines := fun (s : String) => s.startsWith "family " || s.startsWith "fragment "
+  let defines := fun (s : String) => FamilyDirective.defines s.toSubstring
   let families ← if lines.any defines then do
     let own ← collectFamilies path lines hidden
     pure (own.fold (fun env n f => env.insert n f) imports)
@@ -276,7 +277,7 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
     else if defines line then
       expanded := true
       i := bodyEnd lines (i+1)
-    else if line.startsWith "instantiate " then
+    else if FamilyDirective.starts line.toSubstring "instantiate" then
       let (_,family,bindings) ← application path line (i+1) families
       let mut mode := family.arithmetic
       if mode != arithmetic then
@@ -289,7 +290,7 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
         rows := rows.push ⟨modeLine arithmetic,{number := i+1}⟩
       expanded := true
       i := i+1
-    else if !line.startsWith "static for " then
+    else if !FamilyDirective.selection line.toSubstring then
       arithmetic := (arithmeticMode? line.toSubstring).getD arithmetic
       rows := rows.push ⟨line,{number := i+1}⟩
       i := i+1
@@ -303,7 +304,7 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
           let row ← expandLine path {number := j+1} lines[j]! indent bindings
           arithmetic := (arithmeticMode? row.text.toSubstring).getD arithmetic
           rows := rows.push row
-  let invokes := fun (row : ExpandedRow) => row.text.front.isWhitespace && row.text.trimLeft.startsWith "expand "
+  let invokes := fun (row : ExpandedRow) => FamilyDirective.invokes row.text.toSubstring
   if rows.any invokes then
     -- Family instantiation changes physical row numbers. Route fragment
     -- calls against the emitted text while retaining each original site.

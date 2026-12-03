@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Queries
 import Vive.Compiler.Correspondence.Lexical.Measured
-import Vive.Compiler.Correspondence.Lexical.Dispatch
+import Vive.Compiler.Correspondence.Lexical.Hosted.Dispatch
 
 /-! Calls and primitive accesses both consume one source request and
     continue with the appropriate returned words and world. The
@@ -49,11 +49,6 @@ private theorem marked {v : Valuation} {kind : Access} (h : State.Valid s (v.nex
 def Query.next (q : Query proc pc s root kind ts) (mode : Option Row) :=
   Node.here (if mode.isSome then q.yes else q.no) (mark (s.received q.dst mode) kind root mode)
 
-def receipt (q : CheckedProc) (modes : List (Option Row)) (next : Option Row → Node)
-    (v : Valuation) (value : Option Packet) (x : World σ) (y : Region.Reference.State σ) :=
-  ∃ r ∈ modes, fitsReply r value ∧ ∃ slots,
-    (next r).state.Valid (v.next value) slots q.decl.slots.length ∧ y = (next r).site.pack q slots x
-
 private theorem ordinary {q : CheckedProc} (loc : q.code[pc]? = some (.step op y n))
     (run : runOp policy slots m op = .ok out) :
     Machine.advance p policy ⟨q,pc,slots⟩ [] m =
@@ -91,16 +86,6 @@ theorem Query.issue (q : Query proc pc s root kind ts) (allow : Imports.access i
   · intro tr y h
     obtain ⟨rfl,rfl⟩ := Local.unique actual loc.zero h
     exact ⟨rfl,out.1,state,(a.access allow known).mpr ⟨rfl,rfl⟩,receive⟩
-
-structure Interaction (w : Worker) (pc : Nat) (s : State) (key : Request) (ts : Terms) where
-  modes : List (Option Row)
-  next : Option Row → Node
-  issue : ∀ {σ α : Type} {oracle : Provider.Oracle σ} {k : Option Packet → Computation α}
-    {meaning p policy calls v slots world post cost},
-    Agreement w.imports p policy oracle calls meaning (Valuation.roots v) → s.Valid v slots w.proc.decl.slots.length →
-    (∀ {out x y}, receipt w.proc modes next v out x y → Follows (activation p policy oracle calls) meaning (k out) x y post (cost-1)) →
-    Follows (activation p policy oracle calls) meaning (.ask key (ts.eval v) k)
-      world ((Site.here pc).pack w.proc slots world) post cost
 
 private def launchMode (allowed : Bool) : Option Row := if allowed then some [] else none
 
@@ -146,6 +131,7 @@ def Interaction.read (w : Worker) (pc : Nat) (s : State) (key : Request) (ts : T
         .ok (launch g n w pc s h.1 (by simpa [Denials.gate,h.2,denyOp] using site))
       else .error "unexpected launch denial"
     | _,_ => .error "expected a task admission"
+  | .foreign target => HostFrame.interaction w pc s target ts
   | .procedure name ports => do
     let d ← Dispatch.read w pc s (.procedure name ports) ts
     return ⟨d.modes,d.next,d.issue⟩

@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Scheduling.Admission.Files
+import ViveProofs.Scheduling.Admission.Declarations
+import ViveProofs.Scheduling.Admission.Divergence
+import ViveProofs.Scheduling.Admission.Horizon
 import ViveProofs.Scheduling.Admission.Memory
 
 /-! S-TASK-001 and S-TASK-002. The selected graph admits a single
@@ -14,4 +16,10 @@ import ViveProofs.Scheduling.Admission.Memory
     body and selected graph. `Catalog.completed` locates each
     decision in the actual visits. `files_iff` and `text_iff`
     state equality of the possible results over all host policies
-    for an initial memory satisfying the interference plan. -/
+    for an initial memory satisfying the interference plan.
+
+    `Catalog.total_iff` and `Catalog.diverges_iff` relate finite
+    source evaluations to actual termination and divergence.
+    `Catalog.horizon` measures the worst-case number of scheduler
+    turns for one invocation, with a tight bound for every
+    combination of host choices and worker selections. -/

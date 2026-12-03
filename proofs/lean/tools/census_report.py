@@ -57,6 +57,11 @@ def summary(rows):
             continue
         if g := row.get('grammar'):
             group['grammar'][grammar_profile(g)][g['status']] += 1
+        for task in row.get('sourceTasks', {}).values():
+            tasks = group.setdefault('sourceTasks', Counter())
+            tasks['parents'] += 1
+            tasks[task['status']] += 1
+            tasks['unrestricted'] += task.get('unrestricted', False)
         if module := row.get('moduleCertificate'):
             group['modules'][module['status']] += 1
             if module.get('roots') == []:
@@ -83,6 +88,9 @@ def summary(rows):
                 group['claims']['query']['unsupported'] += 1
             for name, claim in public.get('proofs', {}).items():
                 group['claims'][name][claim['status']] += 1
+                if direction := claim.get('direction'):
+                    directions = group.setdefault('directions', {}).setdefault(name, defaultdict(Counter))
+                    directions[direction][claim['status']] += 1
         inputs['withRoots' if with_roots else 'noConcreteRoot'] += 1
     return groups
 
@@ -96,7 +104,10 @@ def print_totals(summary):
 
 
 def context(req):
-    return (req['kind'], req['path'], req.get('provider', ''))
+    key = (req['kind'], req['path'], req.get('provider', ''))
+    if req['kind'] == 'staged':
+        return (*key, req['entry'], tuple(sorted(req['copies'].items())))
+    return key
 
 
 def claim(status, assumptions=(), evidence=()):
@@ -114,6 +125,8 @@ def verdicts(entry, client_reader):
     for name, value in coverage.get('proofs', {}).items():
         gap = value.get('firstUnsupported') or {}
         evidence = [*value.get('theorems', []), *value.get('claims', []), gap.get('reason', '')]
+        if value.get('direction'):
+            evidence.append(f"direction={value['direction']}")
         claims[name] = claim(value['status'], value.get('assumptions', []), evidence)
     return claims
 
@@ -122,6 +135,7 @@ def snapshot(path):
     contexts = {}
     syntax = {}
     modules = {}
+    tasks = {}
     entries = {}
     with tarfile.open(path) as archive:
         meta = json.load(archive.extractfile('meta.json'))
@@ -134,17 +148,24 @@ def snapshot(path):
                 syntax[ctx] = (grammar_profile(g), g['status'])
             if module := row.get('moduleCertificate'):
                 modules[ctx] = module
+            for parent, task in row.get('sourceTasks', {}).items():
+                tasks[(*ctx, parent)] = task
             direct = 'Specification.check' if row['input'].get('provider') else ''
             reader = row.get('supplied', {}).get('reader', direct)
             for entry in row.get('local', []):
                 if 'specification' in entry:
                     entries[(*ctx, entry['procedure'])] = verdicts(entry, reader)
-    return meta, contexts, entries, syntax, modules
+    return meta, contexts, entries, syntax, modules, tasks
+
+
+def differences(before, after):
+    return [dict(context=k, before=before.get(k), after=after.get(k))
+            for k in sorted(before.keys() | after.keys()) if before.get(k) != after.get(k)]
 
 
 def compare(before, after):
-    a, contexts, entries, syntax, modules = snapshot(before)
-    b, other, candidates, other_syntax, other_modules = snapshot(after)
+    a, contexts, entries, syntax, modules, tasks = snapshot(before)
+    b, other, candidates, other_syntax, other_modules, other_tasks = snapshot(after)
     common = entries.keys() & candidates.keys()
     changes = defaultdict(list)
     details = defaultdict(Counter)
@@ -163,13 +184,10 @@ def compare(before, after):
     return dict(
         before=a, after=b,
         pairedEntries=dict(Counter(k[0] for k in common)),
-        contextChanges=[dict(context=k, before=contexts.get(k), after=other.get(k))
-                        for k in sorted(contexts.keys() | other.keys()) if contexts.get(k) != other.get(k)],
-        grammarChanges=[dict(context=k, before=syntax.get(k), after=other_syntax.get(k))
-                        for k in sorted(syntax.keys() | other_syntax.keys())
-                        if syntax.get(k) != other_syntax.get(k)],
-        moduleChanges=[dict(context=k, before=modules.get(k), after=other_modules.get(k))
-                       for k in sorted(modules.keys() | other_modules.keys()) if modules.get(k) != other_modules.get(k)],
+        contextChanges=differences(contexts, other),
+        grammarChanges=differences(syntax, other_syntax),
+        moduleChanges=differences(modules, other_modules),
+        sourceTaskChanges=differences(tasks, other_tasks),
         addedEntries=sorted(candidates.keys() - entries.keys()),
         removedEntries=sorted(entries.keys() - candidates.keys()),
         statusChanges=[dict(kind=k, claim=name, before=l, after=r, count=len(rows), entries=rows)

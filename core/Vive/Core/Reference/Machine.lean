@@ -50,7 +50,7 @@ inductive Next where
   | .fault =>
     let mem := stack.foldl (fun m k => releaseFrame k.caller m) (releaseFrame f mem)
     let loc := (f.proc.decl.body[f.pc]?.map (·.location)).getD f.proc.decl.location
-    return .stop (.fault s!"{loc}: fault in procedure '{f.proc.decl.name}'") mem
+    return .stop (.fault s!"{loc}: fault in procedure '{f.proc.decl.sourceName}'") mem
   | .ret ok =>
     match stack with
     | [] => return .stop (.returned ok f.slots) mem

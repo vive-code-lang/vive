@@ -11,9 +11,9 @@ namespace ViveProofs.Renderer.Motion
 open Vive.C.Scalar Vive.C.Scalar.Motion
 variable {p : Plan} {w : Worker} {s t : Store} {n d : Need}
 
-private theorem retains (keep : Retains p w n d b) (ready : Ready p.keys n w.address s)
+private theorem retains (keep : Retains p w n d b label) (ready : Ready p.keys n w.address s)
     (copy : ∀ m, Established w b n m → Stored w.address t m)
-    (fresh : ∀ x, Produced w b x → Set w.address t x)
+    (fresh : ∀ x, produces w b label x → Set w.address t x)
     (same : ∀ i, Vive.C.Scalar.Peeling.Stable w.address i b → t i = s i) : Ready p.keys d w.address t := by
   obtain ⟨reserves,before,uses⟩ := keep
   refine ⟨?_,?_,?_⟩
@@ -47,7 +47,7 @@ theorem lends (keep : p.keeps w pc (.call site)) (ok : Ready p.keys (p.need pc) 
     cases h with
     | inl cp => cases cp.1
     | inr inc => obtain ⟨_,_,h⟩ := renews inc; cases h
-  · intro i h; cases h.1
+  · intro i h; cases h
   · intro i hit
     change site.referent w.address i = none at hit
     simp [Invocation.restore,hit]

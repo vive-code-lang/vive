@@ -38,8 +38,10 @@ def Expansion.inlined (plan : InlineAccess.Expansion p name args size) :
     obtain ⟨f,stack,opened,seq⟩ := plan.expand (f := ⟨q,pc,s⟩) (stack := ks) valid site run
     exact ⟨f,stack,m,opened,seq⟩
 
-def selection (sel : LiteralBranches.Select q y n) (fn : Cmp) (a b : Arg) : Op :=
-  .select fn sel.onTrue.dst a b (.lit sel.onTrue.value) (.lit sel.onFalse.value)
+variable {form : LiteralBranches.Form}
+
+def selection (sel : LiteralBranches.Select q y n form) (fn : Cmp) (a b : Arg) : Op :=
+  .select fn sel.onTrue.dst a b (form.arg sel.onTrue.value) (form.arg sel.onFalse.value)
 
 def selected (sel : LiteralBranches.Select q y n) (fn : Cmp) (a b : Arg) : Instr :=
   .step (selection sel fn a b) sel.onTrue.finish sel.onTrue.finish
@@ -52,14 +54,13 @@ private theorem last (hop : LiteralBranches.Hop q pc finish) :
     refine .cons ?_ .nil
     simp only [advance,hit,pure,Except.pure]
 
-private theorem written (arm : LiteralBranches.Arm q pc) :
-    Segment p policy ⟨q,pc,s⟩ ks m ⟨q,arm.finish,s.set! arm.dst (some (.word arm.value))⟩ ks m := by
+private theorem written (arm : LiteralBranches.Arm q pc form) (read : readArg s (form.arg arm.value) = .ok x) :
+    Segment p policy ⟨q,pc,s⟩ ks m ⟨q,arm.finish,s.set! arm.dst (some (.word x))⟩ ks m := by
   obtain ⟨next,_,site,tail⟩ := arm.source
   refine .cons ?_ (last tail)
-  simp only [advance,site]
-  rfl
+  simp [advance,site,runOp,read,pure,Except.pure,bind,Except.bind]
 
-def Expansion.literals (sel : LiteralBranches.Select q y n) :
+def Expansion.literals (sel : LiteralBranches.Select q y n form) :
     Expansion p q size (.step (.cmp fn a b) y n) where
   action := selection sel fn a b
   yes := sel.onTrue.finish
@@ -74,8 +75,10 @@ def Expansion.literals (sel : LiteralBranches.Select q y n) :
       simp [advance,site,runOp,left,right,j,bind,Except.bind,pure,Except.pure]
     refine ⟨_,_,_,first,?_⟩
     dsimp only at pick
-    cases h : fn.eval u v <;> simp only [h,Bool.false_eq_true,↓reduceIte,readArg,bind,Except.bind,pure,Except.pure] at pick <;> cases pick
-    · simpa [j,h,sel.sameSlot,sel.sameFinish] using (written (p := p) (s := s) sel.onFalse)
-    · simpa [j,h] using (written (p := p) (s := s) sel.onTrue)
+    obtain ⟨_,read,ret⟩ := Result.bind_ok pick
+    cases ret
+    cases h : fn.eval u v <;> simp only [h,Bool.false_eq_true,↓reduceIte] at read
+    · simpa [j,h,sel.sameSlot,sel.sameFinish] using (written (p := p) (s := s) sel.onFalse read)
+    · simpa [j,h] using (written (p := p) (s := s) sel.onTrue read)
 
 end Vive.Compiler.Optimization

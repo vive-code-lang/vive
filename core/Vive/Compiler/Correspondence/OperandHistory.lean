@@ -14,7 +14,7 @@ theorem Valid.point (v : Valid r p size) (member : r ∈ p.script.reads) :
   refine Lifetime.Valid.point v ?_
   intro i op permit active
   have safe := of_decide_eq_true (Bool.and_eq_true_iff.mp permit).2
-  exact safe _ member active
+  exact safe _ (List.mem_append_right _ member) active
 
 abbrev Active (p : Order.Program) (i : Nat) (r : ReadUse) := r ∈ p.script.reads ∧ during r i
 

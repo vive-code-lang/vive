@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Exports.Profiles
 import ViveProofs.Renderer.Motion.Source
-import ViveProofs.Renderer.Motion.Wrapped
+import ViveProofs.Renderer.Motion.Combined.Wrapped
 
 /-!
 # The public output of a loop with hoisted calculations
@@ -42,13 +42,13 @@ theorem returns (c : Public p root action) (macros : Macros)
     (bound : Carriers c.cold.call.inputs xs) :
     (∃ n, call c macros xs dst caller n = .returned ok out) ↔
       ∃ n, Artifact.run c.cold xs dst caller n = .returned ok out :=
-  Profiles.returns c macros (fun u p => Renderer.Motion.fits u p (carried c.cold.call bound))
+  Profiles.returns c macros (fun u p => Renderer.Motion.Combined.fits u p (carried c.cold.call bound))
 
 theorem served (c : PublicHosted p root action) (macros : Macros) (service : Service σ)
     (bound : Carriers c.cold.call.inputs xs) :
     (∃ n, Target.serviceCall macros action service xs dst caller n start = (.returned ok out,final)) ↔
       ∃ n, Hosted.run c.cold service xs dst caller n start = (.returned ok out,final) :=
-  Profiles.served c macros service (fun u p => Renderer.Motion.fits u p (carried c.cold.call bound))
+  Profiles.served c macros service (fun u p => Renderer.Motion.Combined.fits u p (carried c.cold.call bound))
 
 variable {s : Surface.Selected input src registry root} {r : Request}
 
@@ -56,7 +56,7 @@ theorem source_iff (c : Closed s r) (bound : Carriers c.cold.call.inputs xs)
     (good : valid c.cold.call.inputs xs) (dstReady : Writable c.cold.call.adapter.result dst caller) (macros : Macros) :
     (∃ n out, call c macros xs dst caller n = .returned ok out ∧ hostResult dst ok out = bits) ↔
       Answer s.whole.meaning root policy (Exports.arguments c.cold.call.inputs xs) m c.cold.call.inputs.length ok bits :=
-  Profiles.source_iff c bound good dstReady macros (fun u p => Renderer.Motion.fits u p (carried c.cold.call bound))
+  Profiles.source_iff c bound good dstReady macros (fun u p => Renderer.Motion.Combined.fits u p (carried c.cold.call bound))
 
 theorem hosted_iff (c : Open s r) (host : Supplies (catalog s.graph) (responses service))
     (bound : Carriers c.cold.call.inputs xs) (good : valid c.cold.call.inputs xs)
@@ -65,6 +65,6 @@ theorem hosted_iff (c : Open s r) (host : Supplies (catalog s.graph) (responses 
       hostResult dst ok out = bits) ↔
       AnswerWith (Hosted.serviceOracle s.graph service) start final s.whole.meaning root policy
         (Exports.arguments c.cold.call.inputs xs) m c.cold.call.inputs.length ok bits :=
-  Profiles.hosted_iff c host bound good dstReady macros (fun u p => Renderer.Motion.fits u p (carried c.cold.call bound))
+  Profiles.hosted_iff c host bound good dstReady macros (fun u p => Renderer.Motion.Combined.fits u p (carried c.cold.call bound))
 
 end ViveProofs.Exports.Motion

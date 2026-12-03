@@ -10,6 +10,19 @@ private def request (value : Bool) : Request :=
 
 run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  for big in [false,true] do
+    let order := if big then "4321" else "1234"
+    let endian := [("__ORDER_LITTLE_ENDIAN__","1234"),("__ORDER_BIG_ENDIAN__","4321"),("__BYTE_ORDER__",order)]
+    for exposed in [false,true] do
+      for swap in [false,true] do
+        let defs := [("__has_builtin","1"),("__clang__","1"),("__clang_major__","18")] ++ (if exposed then endian else [])
+        let env : Vive.C.Views.Runtime.Environment := ⟨defs,fun _ => swap⟩
+        let some rt := Vive.C.Views.Runtime.active? env big header | throwError "unrecognized byte macros"
+        let want : Vive.C.ByteIO.Host := if exposed then ⟨some big,swap⟩ else ⟨none,false⟩
+        unless rt.host = want do throwError "unexpected byte-order selection"
+        let text := header.replace "__builtin_bswap##bits(value)" "(value)"
+        if swap && exposed && (Vive.C.Views.Runtime.active? env big text).isSome then throwError "accepted a missing byte reversal"
+
   for clang in [false,true] do
     unless (Vive.C.Views.Runtime.inspect? clang header).isSome do throwError "unproved range helpers"
   let altered := header.replace "y + tail - x < width" "y + tail - x <= width"
@@ -18,6 +31,25 @@ run_cmd
   -- A four-range cached preflight, two of them read-only.
   let program ← Vive.Compiler.load "../../core/bench/utf8-mutate/replace.vive"
   discard <| IO.ofExcept (certify (request false) program "replace_history")
+
+  -- Four adjacent result words can share one address check. A
+  -- shorter block would miss an overlap at the last result.
+  let bundle ← Vive.Compiler.load "../../core/bench/optimizer/result-ranges/publish.vive"
+  let grouped ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) bundle "publish")
+  let text := grouped.header.text.replace "result_group, UINT64_C(32)" "result_group, UINT64_C(24)"
+  let product := {grouped.product with unit := {grouped.product.unit with definitions := [text]}}
+  if (Native.ViewC.inspect grouped.original "vive_bytes" false product).isOk then throwError "accepted incomplete result group"
+
+  -- Sign extension uses a width-specific C helper. The complete
+  -- worker proof requires its actual declaration in the same unit.
+  let math ← Vive.Compiler.load "../../core/bench/optimizer/word-narrow/words.vive"
+  -- The local in fields holds a 32-bit mask and the results of
+  -- three different packed byte reads, including their short edges.
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) math "fields")
+  let signs ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) math "product_call")
+  let missing := {signs.product.unit with declarations := []}
+  if (Native.ViewC.Group.inspect signs.graph "product_call" signs.header.wrapper.target missing).isOk then
+    throwError "accepted missing shift helper"
 
   -- The output lanes use both the pointer and struct return forms.
   let dir := "../../surface/tests/libraries/"
@@ -79,3 +111,15 @@ run_cmd
   for (before,after) in [("a0.data[a1]","a0.data[a2]"),("return false;","return true;")] do
     let u := { a.product.unit with definitions := [a.image.definition.text.replace before after] }
     if (Native.ViewC.inspectUnit a.graph name a.header.wrapper.target u).isOk then throwError "accepted altered byte worker"
+
+  -- Named fields commit the kind byte before the count can refuse.
+  -- The native copy and portable stores must encode the same order.
+  let named ← Vive.Compiler.load "../../core/spec/examples/named-byte-fields.vive"
+  let packet ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) named "header_write")
+  let defs := packet.product.unit.definitions.map (·.replace "VV_BIG_WORD" "VV_LITTLE_WORD")
+  let altered := {packet.product.unit with definitions := defs}
+  if (Native.ViewC.Group.inspect packet.graph "header_write" packet.header.wrapper.target altered).isOk then
+    throwError "accepted host-dependent field order"
+
+  let pairs ← Vive.Compiler.load "../../core/spec/examples/storage-u48.vive"
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request true) pairs "swap_field")

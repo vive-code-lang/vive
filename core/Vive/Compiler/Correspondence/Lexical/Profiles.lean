@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Denials
-import Vive.Compiler.Correspondence.Lexical.Scalar
+import Vive.Compiler.Correspondence.Lexical.Hosted.Reply
 import Vive.Compiler.Correspondence.Lexical.Publication
-import Vive.Compiler.Correspondence.Lexical.EmptyViews
+import Vive.Compiler.Correspondence.Lexical.Borrowed.InputDomains
 import Vive.Compiler.Correspondence.Lexical.ReturnSites
 import Vive.Compiler.Correspondence.Regions.Interpretation
 
@@ -28,10 +28,14 @@ structure Profile where
   params : Borrowed.Formals
   result : Shape
   exits : Routes.Exits
+  requires : Option Shape := none
+
+def Profile.accepts (sig : Profile) := Borrowed.admitted sig.requires
 
 structure Imports where
   lookup : Request → Option Profile
   routes : Routes.Table := Routes.empty
+  native : HostFrame.Table := HostFrame.empty
   region : Nat := 0
   tasks : Bool := false
   denials : Denials := []
@@ -56,6 +60,7 @@ structure Agreement (imports : Imports) (p : Checked) (policy : RunPolicy)
     (oracle : Provider.Oracle σ) (calls : Contract σ) (accepts : Responses σ) (roots := Roots.empty) : Prop where
   exits : ∀ {name sig args a ok slots z}, imports name = some sig →
     Invoked p oracle calls sig.symbol args a (.returned ok slots) z → sig.exits ok
+  native : HostFrame.delegates imports.native p oracle accepts
   routes : Routes.Transparent imports.routes p policy oracle calls
   launch : imports.tasks → ∀ {g n v a b}, accepts ⟨.launch g n,[],v⟩ a b ↔ v = Task.answer (imports.denials.allow policy g n) ∧ b = a
   access : ∀ {name op d args before after_ value}, imports.access name op → roots name = some d →
@@ -63,18 +68,19 @@ structure Agreement (imports : Imports) (p : Checked) (policy : RunPolicy)
       Access.apply op d before.1 args = (value,after_.1) ∧ after_.2 = before.2)
   runs : entails calls (actual p policy oracle)
   produce : ∀ {name sig args logical actuals a value b}, imports name = some sig →
-    sig.params.provide roots name args = some logical → Borrowed.EquivalentArgs logical actuals →
+    sig.params.provide roots name args = some logical → Borrowed.EquivalentArgs logical actuals → sig.accepts actuals →
     accepts ⟨name,args,value⟩ a b → ∃ slots,
       Invoked p oracle calls sig.symbol (Borrowed.callArgs actuals sig.result.width) a (.returned value.isSome slots) b ∧
       published sig.arity sig.result value slots ∧ Borrowed.returned actuals slots
   observe : ∀ {name sig args logical actuals a stop b}, imports name = some sig →
-    sig.params.provide roots name args = some logical → Borrowed.EquivalentArgs logical actuals →
+    sig.params.provide roots name args = some logical → Borrowed.EquivalentArgs logical actuals → sig.accepts actuals →
     Invoked p oracle calls sig.symbol (Borrowed.callArgs actuals sig.result.width) a stop b → ∃ value slots,
       accepts ⟨name,args,value⟩ a b ∧ stop = .returned value.isSome slots ∧
       published sig.arity sig.result value slots ∧ Borrowed.returned actuals slots
 
 theorem Agreement.isolated : Agreement Lexical.isolated p policy oracle (actual p policy oracle) accepts where
   exits := fun h => by cases h
+  native := HostFrame.no_calls
   routes := Routes.transparent_empty
   launch := fun h => by cases h
   access := fun h => by cases h

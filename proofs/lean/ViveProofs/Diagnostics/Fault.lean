@@ -6,18 +6,19 @@ import Vive.Core.Reference.Provider.Prefix
 namespace ViveProofs.Diagnostics
 open Vive.Core Reference Reference.Machine
 
-/-- The procedure symbol and location visible to the Reference caller. -/
+/-- The internal worker, recorded location and authored name of the procedure. -/
 structure Site where
   worker : String
   location : String
+  procedure : String := worker
   deriving DecidableEq, Repr
 
 def Site.message (site : Site) :=
-  s!"{site.location}: fault in procedure '{site.worker}'"
+  s!"{site.location}: fault in procedure '{site.procedure}'"
 
 /-- When the declaration has no line at this PC, the runtime uses its header. -/
 def siteAt (q : CheckedProc) (pc : Nat) : Site :=
-  ⟨q.decl.name, (q.decl.body[pc]?.map (·.location)).getD q.decl.location⟩
+  ⟨q.decl.name,(q.decl.body[pc]?.map (·.location)).getD q.decl.location,q.decl.sourceName⟩
 
 private theorem ordinary_fault (ran : advance p policy f stack m = .ok (.stop (.fault why) n)) :
     f.proc.code[f.pc]? = some .fault := by
