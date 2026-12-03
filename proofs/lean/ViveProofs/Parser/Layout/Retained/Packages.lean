@@ -19,7 +19,7 @@ def Indexed (a : Admitted) (file proc : String) (s : Frame.Source) :=
 def PackageBody (a : Admitted) (file proc : String) (s : Frame.Source) :=
   (∃ text, a.sources.direct[file]? = some text ∧ FromText text file proc s) ∨ Indexed a file proc s
 
-private theorem package_read (ok : packageSource schemas env a q proc resolve = .ok (some (.framed worker)))
+private theorem package_read (ok : packageSource schemas a q proc resolve = .ok (some (.framed worker)))
     (logical : Logical worker) (same : bare worker = bare s) : PackageBody a q.decl.origin proc s := by
   unfold packageSource at ok
   dsimp only at ok
@@ -95,7 +95,6 @@ theorem package_origin (ok : (packageCatalog sources p units).lookup n = .ok (so
     · cases cell
     obtain ⟨_,_,cell⟩ := bind_ok cell
     obtain ⟨slices,_,cell⟩ := bind_ok cell
-    obtain ⟨vocab,_,cell⟩ := bind_ok cell
     obtain ⟨proc,resolve,worker,name,isLogical,same,body⟩ := projection cell logical
     exact ⟨q,member,rfl,a,first,proc,name,package_read body isLogical same⟩
   · cases cell

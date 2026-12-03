@@ -173,6 +173,18 @@ def map_frames():
     src = struct.pack("<I", 0x3f800001) * 33
     yield Frame("wide_fma", (src,), bytes(132), (0x3fefffffffffe000, 0xbff000001ffff000),
                 True, struct.pack("<f", -(2**-63)) * 33)
+    # Two output streams can overlap later laps or refuse partway through a lap.
+    values = [-0.0, 7.0, -2.5] * 11
+    src = struct.pack("<33d", *values)
+    for base, size in ((265, 397), (265, 358), (57, 264)):
+        dst = bytes([173]) * size
+        after = bytearray(dst)
+        for i, value in enumerate(values):
+            struct.pack_into("<d", after, 8*i, value / 2.0)
+            if base + 4*(i+1) > size:
+                break
+            after[base+4*i:base+4*(i+1)] = src[8*i+4:8*(i+1)][::-1]
+        yield Frame("split_half", (src,), dst, (33, base), base+132 <= size, bytes(after))
     # Rounding sqrt(6) before the reciprocal would change the final bit.
     for length in (33, 19):
         src = struct.pack("<f", 6) * length

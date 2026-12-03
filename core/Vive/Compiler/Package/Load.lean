@@ -105,13 +105,14 @@ private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option
       if let some frame := files.frames[path]? then
         let own ← IO.ofExcept (Source.FrameInterface.ofModule frame.unit)
         associated ← IO.ofExcept (Surface.Frame.Interface.index (calls.withLocals own.calls) own.calls.associated associated)
-      let visible := env.shapes.fold (fun all name shape => all.insert name shape) shapes
+      let visible := {env.shapes with direct := shapes.direct.insertMany env.shapes.direct.toList}
       frameImports := frameImports.insert path {env with calls,shapes := visible}
   if !associated.isEmpty then
     frameImports := frameImports.map fun _ env => {env with calls := {env.calls with associated}}
   let files := {files with frameImports}
   paths := paths ++ files.sourcePaths
   let mut direct := prepared.direct
+  let mut lexical := prepared.lexical
   let mut compiled := prepared.compiled
   let locate := fun path (d : Source.Declaration) =>
     let site := fun (l : Source.Line) => {l with file := path}
@@ -128,12 +129,19 @@ private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option
       let m := {m with declarations := m.declarations ++ values.map (locate m.file)}
       modules := modules.push m
     else modules := modules.push m
-    if overlay.isSome && !files.frames.contains path then
-      let raw := files.preparedFrames.getD path {}
-      if !raw.headers.isEmpty || Source.hasEmbedded src then
-        let imports := files.frameImports.getD path {}
-        direct := direct.insert (origin path)
-          (.ofFile src raw (files.names.getD path {}) imports.tables ((logical[path]?).map Prod.snd))
+    if overlay.isSome then
+      -- Replay uses the same source scope that chose fresh worker names.
+      -- The compiled headers also contain those generated workers.
+      let imports := files.frameImports.getD path {}
+      if let some frame := files.frames[path]? then
+        let own ← IO.ofExcept (Source.FrameInterface.ofModule frame.unit)
+        lexical := lexical.insert (origin path) (imports.includeProvider own)
+      else
+        let raw := files.preparedFrames.getD path {}
+        if !raw.headers.isEmpty || Source.hasEmbedded src then
+          lexical := lexical.insert (origin path) (imports.includeProvider raw.scope)
+          direct := direct.insert (origin path)
+            (.ofFile src raw (files.names.getD path {}) imports.tables ((logical[path]?).map Prod.snd))
   for info in prepared.infos do
     if let some m := compiled[info.disk]? then
       let path := some (r.identity ++ "/" ++ info.disk)
@@ -145,7 +153,7 @@ private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option
     unless seen.contains p do
       seen := seen.insert p
       distinct := distinct.push p
-  return (modules.toList,distinct.toList,{prepared with direct})
+  return (modules.toList,distinct.toList,{prepared with direct,lexical})
 
 structure Admitted where
   product : Product

@@ -128,6 +128,11 @@ def Backing.apart (a b : Backing) : Bool :=
     ((fun x n y => decide (x+n ≤ y)) <$> a.offset <*> a.size <*> b.offset).getD false ||
     ((fun x n y => decide (x+n ≤ y)) <$> b.offset <*> b.size <*> a.offset).getD false)
 
+def Backing.apartByLoan (d : Proc) (x y : Backing) : Bool :=
+  match x.root, y.root with
+  | .formal a, .formal b => ByteRanges.separateArgs d a b || ByteRanges.separateArgs d b a
+  | _, _ => false
+
 inductive Separation where
   | proved
   | guard (left right : Nat)
@@ -155,10 +160,7 @@ def Backings.windowSeparationAt (b : Backings p) (pc : Nat)
     if let some y := b.at? pc right.slot then
       if x.root == y.root && x.offset.isSome && x.offset == y.offset && relative then return .proved
       if (x.project p pc left.range).apart (y.project p pc right.range) then return .proved
-      if byteViews && admittedByteLoans then
-        if let .formal a := x.root then
-          if let .formal c := y.root then
-            if ByteRanges.separateArgs p.decl a c || ByteRanges.separateArgs p.decl c a then return .proved
+      if byteViews && admittedByteLoans && x.apartByLoan p.decl y then return .proved
   if left.slot != right.slot && byteViews then return .guard left.slot right.slot
   return .unknown
 

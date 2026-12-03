@@ -285,12 +285,6 @@ private def mixedSources (files : Source.Files) (names : Definitions) (file : St
   let (layouts,_) ← front.physical targets
   return valueSources front.toPipeline layouts (names.resolve file ∘ scope.symbol)
 
-private def environment (shared own : Source.FrameInterface) : Source.FrameInterface :=
-  {shared with calls := shared.calls.withLocals own.calls
-               codes := shared.codes.includeDirect own.codes
-               shapes := shared.shapes.insertMany own.shapes.toList
-               tables := shared.tables.insertMany own.tables.toList}
-
 /-- An external worker has a declared ABI but no Surface body. Resolve
     its name against the captured declaration, including vtable members. -/
 private def declaredProvider (layouts : Thunk (Result Layouts)) (names : Definitions) (p : Checked)
@@ -339,7 +333,7 @@ def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
         return some (.value c)
       let imports := files.frameImports.getD origin {}
       if let some unit := files.frames[origin]? then
-        let env := environment imports (← Source.FrameInterface.ofModule unit.unit)
+        let env := imports.includeProvider (← Source.FrameInterface.ofModule unit.unit)
         if let some source ← frameSource layouts env unit origin n scope.types resolve then return some source
         let some module := mixed[origin]? | missing
         let some c := (← module.get) n | missing
@@ -347,7 +341,7 @@ def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
       let some src := files.texts.lookup origin | return none
       let prepared := files.preparedFrames.getD origin {}
       if prepared.headers.isEmpty && !Source.hasEmbedded src then return none
-      let env := environment imports prepared.scope
+      let env := imports.includeProvider prepared.scope
       directSource layouts env origin n (.ofFile src prepared scope imports.tables) resolve
 
 /-- Keep the client's admitted lexical types and provider call plans.
@@ -371,32 +365,15 @@ def clientCatalog (files : Source.Files) (front : Surface.Frontend) (p : Checked
 def fileSources (files : Source.Files) (p : Checked) : Sources :=
   (fileCatalog files p).retained
 
-/-- Rebuild only the lexical vocabulary. Worker bodies and resolved PCs
-    from the linked image are never a source of expression or control syntax. -/
-private def vocabulary (units : List Package.Unit) :
-    Result (Source.FrameInterface × Std.HashMap String Source.FrameInterface) := do
-  let mut shared : Source.FrameInterface := {}
-  let mut files := {}
-  for u in units do
-    for m in u.headers do
-      let own ← Source.FrameInterface.ofModule m
-      let calls := {own.calls with directImports := .ofList m.dependencies}
-      files := files.insert (m.file.getD "") {own with calls}
-      shared := {environment shared own with calls := shared.calls.publish own.calls}
-  return ({shared with calls := shared.calls.bindAliases}, files)
-
-def packageSource (layouts : Thunk (Result Layouts)) (v : Source.FrameInterface × Std.HashMap String Source.FrameInterface)
+def packageSource (layouts : Thunk (Result Layouts))
     (a : Package.Admitted) (q : CheckedProc) (n : String) (resolve : String → Option String) : Result (Option Authored) := do
-  let own := v.2.getD q.decl.origin {}
-  let shared := {v.1 with calls := {v.1.calls with directImports := own.calls.directImports}}
-  let env := environment shared own
+  let env := a.sources.lexical.getD q.decl.origin {}
   let inModule := fun (ctx : Surface.Package.Names) name => do
     let target ← (ctx.resolve ((Surface.Site.atPosition 0 0).token name)).toOption
     resolve target.text
   if let some captured := a.sources.direct[q.decl.origin]? then
     if let some ctx := captured.owner? then
-      let calls := a.sources.frameScope ctx v.1.calls env.calls
-      return ← directSource layouts {env with calls} q.decl.origin n captured (inModule ctx ∘ captured.names.symbol)
+      return ← directSource layouts env q.decl.origin n captured (inModule ctx ∘ captured.names.symbol)
     return ← directSource layouts env q.decl.origin n captured (resolve ∘ captured.names.symbol)
   let some index := a.sources.index? | return none
   let checked : Surface.CheckedModule := {types := index.types,functions := index.functions}
@@ -408,8 +385,7 @@ def packageSource (layouts : Thunk (Result Layouts)) (v : Source.FrameInterface 
     let ctx ← info.names a.sources.scope
     if q.decl.origin != ctx.owner.package ++ "/" ++ file.disk then continue
     let ctx := {ctx with privateNames := a.sources.privateNames.getD file.disk {}}
-    let calls := a.sources.frameScope ctx v.1.calls env.calls
-    let some definition ← frameSource layouts {env with calls} unit q.decl.origin n ctx.typeNames (inModule ctx) | missing
+    let some definition ← frameSource layouts env unit q.decl.origin n ctx.typeNames (inModule ctx) | missing
     return some definition
   return none
 
@@ -422,7 +398,6 @@ private def packageSlices (a : Package.Admitted) : Result Slices.Index := do
 def packageCatalog (sources : List Package.Admitted) (p : Checked)
     (units : List Package.Unit := sources.map (·.product.image)) : Catalog :=
   let names := Definitions.index p
-  let vocab := Thunk.mk fun _ => vocabulary units
   let admitted := sources.flatMap (·.modules)
   let tables : Tables.Pool := {names,modules := Thunk.pure (.ok admitted)}
   let layouts := Thunk.mk fun _ => frameLayouts p tables <|
@@ -434,7 +409,7 @@ def packageCatalog (sources : List Package.Admitted) (p : Checked)
       unit.1.product.image.members.any (·.signature.name == q.decl.name)) | return none
     if ← declaredProvider layouts names p q then return none
     if Frame.providerForwarder p q then return none
-    withProjection names (← children.get) q (packageSource layouts (← vocab.get) a q)
+    withProjection names (← children.get) q (packageSource layouts a q)
 
 def packageSources (sources : List Package.Admitted) (p : Checked)
     (units : List Package.Unit := sources.map (·.product.image)) : Sources :=
