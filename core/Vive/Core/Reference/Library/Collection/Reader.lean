@@ -4,6 +4,7 @@ import Vive.Core.Reference.Library.Collection.Arithmetic
 import Vive.Core.Reference.Library.Collection.Release
 import Vive.Core.Reference.Library.Collection.Allocation.Create
 import Vive.Core.Reference.Library.Collection.Allocation.Resize
+import Vive.Core.Reference.Library.Collection.Mutation.Reader
 
 /-! The reader validates every result of a declarative collection
     contract by symbolically following the selected graph. -/
@@ -37,7 +38,7 @@ def reader (p : Checked) (b : Branch c) : Adapter.Reader (world b) p where
   calculate := calculate b
   primitive op f m := measure? b op f m <|> access? b op f m <|> release? b op f m <|>
     Arithmetic.effect? b op f m <|> Load.effect? b op f m <|> Project.effect? b op f m <|>
-    acquire? b op f m <|> Adapter.structured? (symbols b) op f m
+    acquire? b op f m <|> Mutation.effect? b op f m <|> Adapter.structured? (symbols b) op f m
 
 def Contract.paths (c : Contract) (p : Checked) : Adapter.Cases c.spec (Branch c) Scalar Term p where
   all := c.result.leaves.attach

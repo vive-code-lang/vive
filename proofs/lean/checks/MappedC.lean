@@ -4,6 +4,7 @@ import Vive.Compiler.Load
 import ViveProofs.ABI.Aggregates
 import ViveProofs.ABI.Mapped.Host.Profile
 import ViveProofs.ABI.Mapped.Owners.Words.Receipts
+import ViveProofs.Renderer.Copying.Words
 
 namespace ViveChecks.Mapped
 open ViveProofs.ABI.Mapped
@@ -98,6 +99,9 @@ run_cmd
 
 run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  unless Vive.C.Copying.Checked header do throwError "missing disjoint copy helpers"
+  if Vive.C.Copying.Checked (header.replace "8 * element);" "7 * element);") then
+    throwError "accepted disjoint copies with a gap at count 16"
   for mode in [true,false] do
     unless (Host.runtime? ⟨mode,mode,mode⟩ ⟨mode,mode⟩ header).isSome do throwError "missing mapped runtime"
   for (path,name,token,changed) in [
@@ -194,11 +198,17 @@ run_cmd
 open Vive.Core in
 run_cmd
   let files ← Vive.Source.load "../../core/tests/integration/initialization/owners.vive"
-  for name in ["filled","partial","gap","mostly_zero"] do
+  for name in ["filled","partial","gap","mostly_zero","large"] do
     let file ← IO.ofExcept (Owners.Words.verifyFiles files name)
     let im := file.image
     unless (Reference.FrameOccupancy.Composition.certify (Vive.Compiler.Inspect.declarations im.selected.target) im.selected.target name).isOk do
       throwError "owner identity check failed"
+    if name == "large" then
+      let (.returned false _,l) := Vive.C.Mapped.Owners.run .specified (fun _ _ _ => true) .specified
+        Vive.C.Mapped.Owners.vacant (Owners.Words.unit im).unit 10 (Owners.Words.start im [])
+        | throwError "expected size refusal"
+      unless l.attempts == 1 && l.events.isEmpty && l.created == 0 do
+        throwError "oversized owner reached allocator"
     if name == "gap" then
       let original := im.product.unit
       let shorter := original.definitions.map (·.replace "UINT64_C(2) * sizeof(uint64_t)" "UINT64_C(1) * sizeof(uint64_t)")

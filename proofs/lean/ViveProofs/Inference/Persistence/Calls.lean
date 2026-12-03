@@ -17,6 +17,14 @@ open ViveProofs.Effects.Generation (Relates)
   unfold viewArgument
   retains_types
 
+@[infer_steps] theorem checkValue_keeps (arg ty mode) : Preserving (checkValue arg ty mode) := by
+  unfold checkValue
+  retains_types
+
+@[infer_steps] theorem reserve_keeps (call arg roots ty) : Preserving (reserve call arg roots ty) := by
+  unfold reserve
+  retains_types
+
 theorem argument_keeps (a p m) (value place : Solve Var)
     (v : Preserving value) (q : Preserving place) :
     Preserving (argument a p m value place) := by
@@ -65,7 +73,7 @@ theorem generate_keeps (t : Token) (args : Array Expr) (expected : Option Var)
     (v : ∀ a mem ctx, Preserving (value a mem ctx))
     (p : ∀ a mem, Preserving (place a mem)) :
     Preserving (generate t args expected value place) := by
-  unfold generate
+  unfold generate procedure
   simp only [bind_pure]
   apply Relates.bind Relates.get
   intro q

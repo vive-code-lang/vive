@@ -70,10 +70,10 @@ theorem AtFrame.comparison (at_ : (here c pc).instruction = .step (.cmp cmp a b)
 
 /-- A selected decision determines the actual next edge of the
 reference machine at every visit, including a loop backedge. -/
-theorem AtFrame.decision (acc : Accurate c cache) (chosen : (decisions c cache).1[pc]? = some direction)
+theorem AtFrame.selected (tag : Tagged c pc direction)
     (site : c.p.code[pc]? = some (.step op i j)) (raw : Reference.runOp policy s m op = .ok out) :
     out.ok = direction := by
-  obtain ⟨cmp,a,b,_,_,ins,known⟩ := (decisions_sound c _ acc).2 _ _ chosen
+  obtain ⟨cmp,a,b,_,_,ins,known⟩ := tag
   obtain ⟨u,fetch,body⟩ := Option.map_eq_some.mp ins
   rw [SSA.fetch,fetch] at site
   have eq := lowered body (Option.some.inj site)
@@ -81,5 +81,9 @@ theorem AtFrame.decision (acc : Accurate c cache) (chosen : (decisions c cache).
   obtain ⟨_,x,y,left,right,took⟩ := Range.cmp_values raw
   rw [←located fetch] at body left right
   exact took.trans (here_.take body known rfl left right)
+
+theorem AtFrame.decision (acc : Accurate c cache) (chosen : (decisions c cache).1[pc]? = some direction)
+    (site : c.p.code[pc]? = some (.step op i j)) (raw : Reference.runOp policy s m op = .ok out) :
+    out.ok = direction := here_.selected ((decisions_sound c _ acc).2 _ _ chosen) site raw
 
 end ViveProofs.Optimization.WordFacts.Physical

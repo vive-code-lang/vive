@@ -512,6 +512,38 @@ both literals in `1 + 2`. A Bool result leaves the operand domain of
 [Scalar generation](../../proofs/lean/ViveProofs/Inference/Source.lean) ·
 [Return statements](../../proofs/lean/ViveProofs/Inference/Returns.lean)
 
+A call to a monomorphic helper shares one input type at each position
+and one result type across all its occurrences. The declarative
+`Bodies.Typed` judgment reads these types from a ground procedure
+table alongside the lexical locals. It includes nested procedure
+calls, scalar reads, literals, unary operators, arithmetic, bitwise
+operators and ordered comparisons. Its argument rule requires the
+same arity and checks each position against its formal type. Every
+operand demand carries its source site and follows lexical order.
+
+`Bodies.consistent` identifies successful generation with existence
+of a source typing. `Bodies.principal` proves that resolving the free
+classes of the returned store gives exactly all compatible source
+typings, including their inputs, result and demands. `parameters`
+characterizes each formal and result slot individually. A known type
+is the one all source typings require. An undetermined slot permits
+every choice before restriction checking. For instance, passing a
+Boolean in a nested call fixes that input to Bool, and passing
+another helper’s result connects it to that helper’s result slot.
+`Bodies.infer_ground_iff` and `infer_ascribed_iff` include production
+restriction checking and the final lookup.
+
+This profile starts with a valid store of ordinary named types,
+allocated lexical and procedure slots, and call heads that select a
+declared procedure. Open formal inputs are supported in resource-free
+environments. In environments declaring resources, each consulted
+formal must already be determined to have a copyable type. The
+closure theorems start with a fresh monomorphic constraint problem.
+[Ground judgments](../../proofs/lean/ViveProofs/Inference/Bodies/Syntax.lean) ·
+[Generation and closure](../../proofs/lean/ViveProofs/Inference/Bodies/Term.lean) ·
+[Principal contracts](../../proofs/lean/ViveProofs/Inference/Bodies/Principal.lean) ·
+[Positional consequences](../../proofs/lean/ViveProofs/Inference/Bodies/Consequences.lean)
+
 ## Solver theorems
 
 The [equality engine](../../core/Vive/Surface/Elaboration/Unification.lean)
@@ -852,6 +884,24 @@ that origin is available in the consumer registry.
 [Declaration shapes](../../proofs/lean/ViveProofs/Inference/Package/Nominal/Shape.lean) ·
 [Source entries](../../proofs/lean/ViveProofs/Inference/Package/Nominal/Names.lean) ·
 [Archive transfer](../../proofs/lean/ViveProofs/Inference/Package/Nominal/Transfer.lean)
+
+`Consumer.package_transfer` compares a producer and a separately
+prepared consumer. Its premise `Reads` concerns the manifest entries
+and dependency documents. The consumer takes the issued document at
+the callable’s module origin. For each saved lexical qualifier or
+exact origin, it takes the corresponding provider document. These
+origins belong to external modules. The loader uses the last document
+supplied at each origin. Short names can resolve differently in the
+two packages. From those inputs Lean derives the installed provider
+relation `Supplies` and the concrete decoded header. Both compilers
+install the same signature at the same physical symbol for every
+public callable. This includes parameter names, nominal types,
+modes, result and the ordered effect names. Each side checks its
+implementation against the installed contract.
+[Dependency documents](../../proofs/lean/ViveProofs/Effects/Package/Consumer/Documents.lean) ·
+[Provider relation](../../proofs/lean/ViveProofs/Effects/Package/Consumer/Registry.lean) ·
+[Type resolution](../../proofs/lean/ViveProofs/Effects/Package/Consumer/Resolution.lean) ·
+[Consumer installation](../../proofs/lean/ViveProofs/Effects/Package/Consumer/Transfer.lean)
 
 The logical package resolver carries a token array in each member
 signature. `Package.member_name_iff` proves that its physical keys

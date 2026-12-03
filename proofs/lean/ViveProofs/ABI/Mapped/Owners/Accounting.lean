@@ -23,7 +23,19 @@ def policyAllocator (policy : RunPolicy) : Allocator := fun l _ n =>
   l.held + n ≤ policy.maxElements && policy.denyAttempt != some l.attempts
 
 def Agrees (policy : RunPolicy) (alloc : Allocator) (l : Ledger) (mode : Flavor) (n : UInt64) :=
-  n.toNat ≠ 0 → alloc l mode n.toNat = policyAllocator policy l mode n.toNat
+  n.toNat ≠ 0 → (if Vive.C.Mapped.Owners.limit < n.toNat then false else alloc l mode n.toNat) =
+    policyAllocator policy l mode n.toNat
+
+def Realizable (p : RunPolicy) := p.maxElements ≤ Vive.C.Mapped.Owners.limit
+
+theorem ordinary : Realizable {} := by unfold Realizable; decide
+
+theorem policy_agrees (fits : Realizable policy) : Agrees policy (policyAllocator policy) l kind n := by
+  intro _
+  split
+  · have bad : ¬l.held + n.toNat ≤ policy.maxElements := by unfold Realizable at fits; omega
+    simp [policyAllocator,bad]
+  · rfl
 
 def grant (ok : Bool) (m : Memory) := if ok then {m with owners := m.owners+1} else m
 
@@ -37,19 +49,24 @@ structure Granted (mode : Flavor) (n : UInt64) (prior after_ : Ledger) (m mid : 
 
 variable {policy : RunPolicy} {alloc : Allocator} {l : Ledger} {m : Memory} {kind : Flavor} {n : UInt64}
 
-theorem request (before : Paired l m) (same : Agrees policy alloc l kind n) (limit : n.toNat ≤ Vive.C.Mapped.Owners.limit) :
+theorem request (before : Paired l m) (same : Agrees policy alloc l kind n) :
     ∃ ok mid after_, Reference.request policy m n.toNat = (ok,mid) ∧
       Vive.C.Mapped.Owners.allocate alloc l kind n =
         (if ok then some (Vive.C.Mapped.Owners.fresh kind mid.owners n.toNat) else none,after_) ∧
       Granted kind n l after_ m mid ok := by
   obtain ⟨attempts,owners,released,held⟩ := before
-  simp only [Reference.request,Vive.C.Mapped.Owners.allocate,Vive.C.Mapped.Owners.ask,
-    if_neg (Nat.not_lt.mpr limit)]
+  by_cases large : Vive.C.Mapped.Owners.limit < n.toNat
+  · have nz : n.toNat ≠ 0 := by omega
+    have no := (same nz).symm
+    simp only [large,↓reduceIte,policyAllocator,held,attempts] at no
+    simp only [Reference.request,Vive.C.Mapped.Owners.allocate,beq_iff_eq,nz,large,no,Bool.false_eq_true,↓reduceIte]
+    exact ⟨false,_,_,rfl,rfl,⟨⟨congrArg (·+1) attempts,owners,released,held⟩,rfl,rfl,rfl,rfl,rfl⟩⟩
+  simp only [Reference.request,Vive.C.Mapped.Owners.allocate,Vive.C.Mapped.Owners.ask,if_neg large]
   by_cases z : n.toNat = 0
   · simp only [z,beq_self_eq_true,↓reduceIte,owners]
     exact ⟨true,m,_,rfl,rfl,⟨⟨attempts,congrArg (·+1) owners,released,held⟩,rfl,rfl,rfl,by simp [z,Vive.C.Mapped.Owners.issue],rfl⟩⟩
   have call := same z
-  simp only [policyAllocator,held,attempts] at call
+  simp only [if_neg large,policyAllocator,held,attempts] at call
   simp only [beq_iff_eq,z,↓reduceIte,call,owners]
   cases ((m.held + n.toNat ≤ policy.maxElements) && (policy.denyAttempt != some m.attempts))
   · exact ⟨false,_,_,rfl,rfl,⟨⟨congrArg (·+1) attempts,rfl,released,held⟩,rfl,rfl,owners.symm,rfl,rfl⟩⟩

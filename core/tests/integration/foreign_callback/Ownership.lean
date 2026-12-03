@@ -252,7 +252,7 @@ private def runCallbacks (p : Checked) (policy : RunPolicy := {}) (second : UInt
 private def callbacks : IO Unit := do
   let data := "a\nbb\nccc\n\nz\n".toUTF8
   let m : Memory := {regions := #[data]}
-  for (file,name) in [("lines","score"),("typed","weighted")] do
+  for (file,name) in [("lines","score"),("lines","cancel"),("typed","weighted")] do
     let prog ← Compiler.load ("tests/integration/foreign_callback/" ++ file ++ ".vive")
     let (p,_) ← IO.ofExcept (prog.prepareRoots name)
     let root ← IO.ofExcept (Machine.findProc p name)
@@ -263,6 +263,12 @@ private def callbacks : IO Unit := do
     let escaping := {leaf with decl := {leaf.decl with foreignMode := .localCall}}
     if (Provider.certify source p escaping).isOk then throw <| IO.userError "accepted escaping callback"
     checkFrame p root
+    if name == "cancel" then
+      let args : Slots := #[some (.byteView ⟨0,0,8⟩),none]
+      let (.fault _,_,1) ← IO.ofExcept ((runCallbacks p).run p {} 500 (Machine.frame root args) [] m 0)
+        | throw <| IO.userError "line fault entered an ordinary continuation"
+      IO.println "cancel propagated the first line fault."
+      continue
     let samples : List (Slots × Nat × Option UInt64) :=
       if file == "lines" then [
         (#[some (.byteView ⟨0,0,8⟩),some (.word 3),none],3,some 17),

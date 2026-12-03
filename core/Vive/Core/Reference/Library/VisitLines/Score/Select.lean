@@ -31,9 +31,7 @@ def candidates (p : Checked) (q : CheckedProc) : List Config :=
   starts.eraseDups.flatMap fun first => steps.eraseDups.flatMap fun step => [Config.mk false first step,Config.mk true first step]
 
 def select? (src : Program) (p : Checked) (q : CheckedProc) : Option (Plan src p q) := do
-  guard (q.code.any (fun ins => match ins with
-    | .step (.call name ..) .. => (p.findProc? name).any (·.decl.foreignSymbol == some symbol)
-    | _ => false))
+  guard (calls p q)
   (candidates p q).findSome? (selectAt? src p q)
 
 end Vive.Core.Reference.Library.VisitLines.Score

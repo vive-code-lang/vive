@@ -24,8 +24,8 @@ theorem allocate (site : w.proc.code[pc]? = some (.step (.alloc d (.lit size)) y
       some (.owner (.allocate mode d (.lit size) (Vive.C.label y) (Vive.C.label n))))
     (h : allocates w tbl pc d mode size y n) (decision : Agrees policy alloc l mode.flavor size) :
     Moves schema w tbl space base policy alloc graph defs pc slots mem cells l := by
-  obtain ⟨dst,limit,valid,yes,more,last,no,decline⟩ := h
-  obtain ⟨ok,mid,book,logical,actual,grant_⟩ := request c.paired decision limit
+  obtain ⟨dst,valid,yes,more,last,no,decline⟩ := h
+  obtain ⟨ok,mid,book,logical,actual,grant_⟩ := request c.paired decision
   let native := Vive.C.Mapped.Owners.Operation.allocate mode d (.lit size) (Vive.C.label y) (Vive.C.label n)
   cases ok with
   | false =>

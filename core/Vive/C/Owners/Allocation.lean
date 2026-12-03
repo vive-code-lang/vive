@@ -52,7 +52,7 @@ private def word : Tokens → Option (Nat × Tokens)
     if i < 2^64 then some (i,ts) else none
   | _ => none
 
-private def offset : Tokens → Option (Offset × Tokens)
+def offset : Tokens → Option (Offset × Tokens)
   | .name "vv_word_index" :: .symbol "(" :: ts => do
     let (i,.symbol ")" :: rest) ← word ts | none
     return (.native i,rest)

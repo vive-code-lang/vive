@@ -1,0 +1,113 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Service.Worker.Trace
+import Vive.Compiler.Service.Wrapper.Verify
+
+/-!
+# Public response at a fixed budget
+
+A live worker at the end of the requested budget is pending.
+A terminal worker reports either a decoded service value or the
+native fault exit. Invalid reads and unsupported calls have a
+separate failure result.
+-/
+namespace Vive.Compiler.Service.Worker
+open Core
+open C.Service (Response Inputs)
+open C.Service.Body (Driver)
+open Runtime.Service (RunOptions)
+open Launch (Domain Continue Build Profiles)
+abbrev Answer := Result (Option Response)
+def fuel := 100000
+def diagnostic := s!"execution has not returned after {fuel} steps"
+
+private def finish (q : CheckedProc) : Result Launch.Stock → Answer
+  | .ok (.returned stop h b,w) => (Wrapper.expected true (Launch.encode q (Reference.Scheduler.report stop h b w))).map some
+  | .ok _ => .ok none
+  | .error why => .error why
+
+def source (g : Checked) (cfg : RunOptions) : Answer :=
+  match entry g.declineAssembly with
+  | .error why => .error why
+  | .ok (q,grants) => finish q (Wrapper.stock g.declineAssembly q grants cfg)
+
+def Public (text : Result String) : Option Response → Prop
+  | none => text = .error diagnostic
+  | some out => Wrapper.expected true text = .ok out
+
+private theorem got (ok : finish q raw = .ok out) : Public (Launch.report q raw) out := by
+  cases raw with
+  | error why => cases ok
+  | ok state =>
+    obtain ⟨t,w⟩ := state
+    cases t
+    case active | joining => cases ok; rfl
+    case returned stop h b =>
+      change (Wrapper.expected true (Launch.report q (.ok (.returned stop h b,w)))).map some = .ok out at ok
+      cases result : Wrapper.expected true (Launch.report q (.ok (.returned stop h b,w))) <;>
+        simp only [result,Except.map] at ok <;> cases ok
+      exact result
+
+theorem public (seen : source g cfg = .ok out) : Public (run g cfg) out := by
+  unfold source at seen
+  split at seen
+  · cases seen
+  · rename_i q grants hit
+    rw [Launch.reads hit]
+    exact got seen
+
+theorem complete (term : Wrapper.completed g cfg = some info) :
+    source g cfg = (Wrapper.expected true info.text).map some := by
+  unfold source Wrapper.completed at *
+  split at term
+  · contradiction
+  · rename_i q grants issued
+    simp only [issued]
+    generalize Wrapper.stock _ _ _ _ = state at *
+    unfold Wrapper.completion at term
+    split at term
+    · cases term; rfl
+    · contradiction
+
+def cases (g : Checked) (s : Domain) (done : Continue s (source g) f) : Build s f :=
+  match found : entry g.declineAssembly with
+  | .error why => done s (.error why) (fun _ h => h) (fun _ _ => by simp only [source,found])
+  | .ok (q,grants) =>
+    let start := Wrapper.initial g.declineAssembly q grants
+    Launch.trace g.declineAssembly 0 fuel start.1 start.2 s fun t raw sub valid =>
+      done t (finish q raw) sub (fun cfg ok => by
+        simp only [source,found]
+        exact congrArg (finish q) (valid cfg ok))
+
+def publish (main : C.Service.Wrapper) (d : Driver α) (state : Option α) : Answer := do
+  let some s := state | throw "C worker reached an unsupported operation, undefined access or missing function"
+  let some w := d.result main.input.slots.length s | return none
+  return some (← main.finish w).answer
+
+def target (d : Driver α) (p : C.Service.Wrapper) (cfg : RunOptions) (budget : Nat) : Answer :=
+  publish p d (d.walk cfg 0 budget (d.start p.input))
+
+theorem received (ok : target d main cfg n = .ok (some result)) :
+    ∃ w, d.worker cfg main.input n = some w ∧ (main.finish w).map C.Service.Finished.answer = .ok result := by
+  unfold Driver.worker target publish at *
+  split at ok <;> try contradiction
+  rename_i s ran
+  split at ok <;> try contradiction
+  rename_i w out
+  obtain ⟨f,steps,reply⟩ := Result.bind_ok ok
+  cases reply
+  exact ⟨w,by rw [ran]; exact out,by rw [steps]; rfl⟩
+  all_goals cases ok
+
+theorem waiting (ok : target d main cfg n = .ok none) :
+    ∃ state, d.walk cfg 0 n (d.start main.input) = some state ∧ d.result main.input.slots.length state = none := by
+  unfold target publish at ok
+  split at ok <;> try contradiction
+  rename_i s ran
+  cases h : d.result main.input.slots.length s with
+  | none => exact ⟨s,ran,h⟩
+  | some w =>
+    simp only [h] at ok
+    obtain ⟨_,_,no⟩ := Result.bind_ok ok
+    cases no
+
+end Vive.Compiler.Service.Worker
