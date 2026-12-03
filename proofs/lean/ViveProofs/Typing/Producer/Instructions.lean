@@ -1,20 +1,21 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Typing.Producer.Homes
+import ViveProofs.Typing.Producer.Storage
 
 /-! Source-backed local typing in the fragment with direct operand
     checks and live reaching definitions. The requirements inspect
     declarations, instructions and allocation metadata. -/
 namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing
-open Check.Flow.AccessFacts (standard Guarded)
+open Check.Flow.AccessFacts (Guarded)
+open Allocated (direct)
 open Vacancies (PrincipalFacts)
 
-def Readable (d : Proc) (op : Op) := standard op || match op with
+def Readable (d : Proc) (op : Op) := direct op || match op with
   | .call .. => decide (Unrooted d) && d.childWindows.isEmpty
   | _ => false
 
 private theorem modes (op_ : Readable d op) :
-    standard op ∨ ∃ n ts args ws, op = .call n ts args ws ∧ Unrooted d ∧ d.childWindows = [] := by
+    direct op ∨ ∃ n ts args ws, op = .call n ts args ws ∧ Unrooted d ∧ d.childWindows = [] := by
   rcases Bool.or_eq_true_iff.mp op_ with one | call
   · exact .inl one
   split at call <;> try contradiction
@@ -22,7 +23,7 @@ private theorem modes (op_ : Readable d op) :
   exact .inr ⟨_,_,_,_,rfl,call⟩
 
 private theorem readable_map (d : Proc) (r : ReadMap) (raw : Op) : Readable d (r.operation raw) = Readable d raw := by
-  simp only [Readable,Allocated.standard_eq]
+  simp only [Readable,Allocated.direct_eq]
   cases raw <;> try rfl
   all_goals rename_i v; cases v <;> rfl
 
@@ -40,14 +41,14 @@ def Inspectable (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan := {}) :=
 
 instance : Decidable (Inspectable p q plan) := by unfold Inspectable; infer_instance
 
-private theorem standard_primitive (one : standard op) : primitive op := by
+private theorem direct_primitive (one : direct op) : primitive op := by
   unfold primitive
   split <;> first | contradiction | rfl
 
-private theorem LinkedBody.unrooted (h : LinkedBody q) (one : standard op) {pc : Nat}
+private theorem LinkedBody.unrooted (h : LinkedBody q) (one : direct op) {pc : Nat}
     (fetch : q.code[pc]? = some (.step op y n)) : Unrooted q.decl := by
   have op_ := h.2.2 _ _ _ _ fetch
-  simp only [linkedOp,standard_primitive one,Bool.not_true,Bool.false_or,Bool.and_eq_true,decide_eq_true_eq] at op_
+  simp only [linkedOp,direct_primitive one,Bool.not_true,Bool.false_or,Bool.and_eq_true,decide_eq_true_eq] at op_
   exact op_.1.1
 
 def LocalAt (g : Env) (q : CheckedProc) (labels : Flow.AtPC) :=
@@ -85,7 +86,7 @@ theorem Inspectable.checked (ok : Inspectable p q plan) (made : Issued q c t) (l
   rw [←map_.selected] at types guards ticket sep one ⊢
   rw [readable_map] at one
   rcases modes one with simple_ | ⟨name,ts,args,windows,rfl,_,none_⟩
-  · exact Allocated.primitive_reads r simple_ ticket map_.slots map_.words (made.unplaced places) roots.locals
+  · exact Allocated.direct_reads r simple_ ticket map_.slots map_.words (made.unplaced places) roots.locals
       (made.reuse legal) legal.1 made.ty types guards sep ran
   exact Allocated.call_reads links made roots none_ legal r map_.slots map_.words types guards sep ran
 
