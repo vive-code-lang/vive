@@ -40,6 +40,8 @@ def main():
         for packed, expected in [(773, {"status": "ok", "result": 15}), (0, {"status": "err", "result": None})]:
             actual = subprocess.check_output([VIVE, "run", path, "area", str(packed)], text=True)
             assert json.loads(actual) == expected, actual
+        reject(path, "places ? x:word\nfn f(take x) -> x\n  return\n", "expected a place name")
+        reject(path, "places: word\nfn f()\n  let a b = =\n  return\n", "expected ;, found =")
         reject(path, DIMS.replace("w?:word", "w??:word"), "invalid name 'w?'")
         reject(path, DIMS.replace("ok = w h", "ok = packed w h"), "duplicate exit slot")
         reject(path, DIMS.replace("ok = w h", "ok = w w h"), "duplicate exit slot")
