@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Declarations.Data
 import ViveProofs.Parser.Declarations.Domain
-import ViveProofs.Parser.Declarations.Functions
+import ViveProofs.Parser.Declarations.Forwarding
 import ViveProofs.Parser.Declarations.Parts
 
 /-! Declaration dispatch. The value reader treats proc followed by an
@@ -30,17 +30,17 @@ inductive Nominal : String → Cursor → DeclValue → Cursor → Prop
   | sum (read : SumDecl s v t) : Nominal "sum" s v t
   | resource (read : Resource s v t) : Nominal "resource" s v t
 
-inductive Body (path : String) (role : ModuleRole) (pub : Bool) (start : Nat) (s : Cursor) :
+inductive Body (forms : BodyRules) (path : String) (role : ModuleRole) (pub : Bool) (start : Nat) (s : Cursor) :
     BodyResult → Cursor → Prop
   | nominal (kw : (token s).text = k) (n : Named (advance s) (token (advance s)).text)
-      (read : Nominal k (advance (advance s)) v t) : Body path role pub start s (token (advance s),v,none) t
-  | projection (private_ : pub = false) (read : Projection s v t) : Body path role pub start s (token s,v,none) t
+      (read : Nominal k (advance (advance s)) v t) : Body forms path role pub start s (token (advance s),v,none) t
+  | projection (private_ : pub = false) (read : Projection s v t) : Body forms path role pub start s (token s,v,none) t
   | callable (ok : Callable role s) (name : Named s (token s).text)
-      (read : Reads (functionDecl pub start role) (advance s) f t) :
-      Body path role pub start s (token s,.function f,none) t
-  | implementation (pkg : role = .implementation) (read : Implementation s v t) : Body path role pub start s v t
-  | frame (use_ : IsFrame s) (read : Reads (framedFunction path) s (n,v) t) :
-      Body path role pub start s (n,v,none) t
+      (read : Call forms pub start role (advance s) f t) :
+      Body forms path role pub start s (token s,.function f,none) t
+  | implementation (pkg : role = .implementation) (read : Implementation forms s v t) : Body forms path role pub start s v t
+  | frame (use_ : IsFrame s) (read : forms.frame path s (n,v) t) :
+      Body forms path role pub start s (n,v,none) t
 
 private theorem nominal_iff : Reads (nominal p) s v t ↔
     Named (advance s) (token (advance s)).text ∧
@@ -57,10 +57,10 @@ private theorem projection_prefix (r : Projection s v t) : IsProjection s := by
   cases r with
   | group kw op => exact ⟨kw,op⟩
 
-private theorem impl_prefix (r : Implementation s v t) : (token s).text = "implements" := by
+private theorem impl_prefix (r : Implementation parserBodies s v t) : (token s).text = "implements" := by
   cases r; assumption
 
-theorem body_sound (read : Reads (itemBody path role pub start) s v t) : Body path role pub start s v t := by
+theorem body_sound (read : Reads (itemBody path role pub start) s v t) : Body parserBodies path role pub start s v t := by
   simp only [itemBody,reads_bind,reads_peek,reads_peekAt,reads_ite,reads_error,reads_pure,
     Bool.and_eq_true,bne_iff_ne,beq_iff_eq,and_assoc,exists_and_left,exists_eq_left',and_false,false_or] at read
   simp [and_assoc,exists_and_left] at read
@@ -86,10 +86,10 @@ theorem body_sound (read : Reads (itemBody path role pub start) s v t) : Body pa
     simp [reads_ite,and_assoc,exists_and_left,projection_iff] at read
     rcases read with ⟨_,_,priv,d,body,rfl⟩ | ⟨no,allowed,n,f,body,rfl⟩
     · exact .projection priv body
-    · refine .callable ?_ n body
+    · refine .callable ?_ n (call_iff.mp body)
       simpa [Callable, IsFrame, IsProjection, IsImplementation] using And.intro plain ⟨normal,no,allowed⟩
 
-theorem Body.read (r : Body path role pub start s v t) : Reads (itemBody path role pub start) s v t := by
+theorem Body.read (r : Body parserBodies path role pub start s v t) : Reads (itemBody path role pub start) s v t := by
   cases r with
   | nominal kw n form =>
     cases form <;> simp [itemBody,kw,nominal_iff,n,domain_iff,record_iff,sum_iff,resource_iff,and_assoc,exists_and_left] <;> assumption
@@ -102,15 +102,16 @@ theorem Body.read (r : Body path role pub start s v t) : Reads (itemBody path ro
     unfold IsFrame at noFrame
     unfold IsImplementation at noImpl
     unfold IsProjection at noProj
-    simp [itemBody,noFrame,noImpl,noProj,early,dom,rec_,sum_,res,unreserved,name,read,and_assoc,exists_and_left]
+    simp [itemBody,noFrame,noImpl,noProj,early,dom,rec_,sum_,res,unreserved,name,call_iff,read,and_assoc,exists_and_left]
   | implementation pkg read =>
     have kw := impl_prefix read
     simp [itemBody,kw,pkg,implementation_iff,read,and_assoc,exists_and_left]
   | frame use_ read =>
     obtain ⟨kw,look⟩ := use_
-    simp [itemBody,kw,look,read,and_assoc,exists_and_left]
+    simp [itemBody,kw,look,and_assoc,exists_and_left]
+    exact read
 
-theorem body_iff : Reads (itemBody path role pub start) s v t ↔ Body path role pub start s v t :=
+theorem body_iff : Reads (itemBody path role pub start) s v t ↔ Body parserBodies path role pub start s v t :=
   ⟨body_sound,Body.read⟩
 
 end ViveProofs.Parser.Declarations

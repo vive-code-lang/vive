@@ -1,9 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Visibility.Cleanup
+import Vive.Compiler.Optimization.Replacements
+import Vive.Compiler.Optimization.LoadResult
+import Vive.Core.Reference.Refusal
 import Vive.Core.Reference.Machine
 import Vive.Core.Reference.FrameOccupancy.Ready.Operands
 import Vive.Compiler.Correspondence.Homes
 import Vive.Compiler.Optimization.LoanValues
+import Vive.Compiler.Optimization.Cells
 
 /-! One-step validation for ordinary primitive instructions and jumps.
 The criterion is equality of the next PC, memory and visible slots. A
@@ -19,18 +22,18 @@ structure Point where
   shape : Thunk FrameOccupancy.Composition.Facts
   copies : Thunk Homes.Facts
   loans : Thunk Loans.Facts
+  cells : Thunk Cells.Facts
 
 structure Holds (facts : Point) (s : Slots) : Prop where
   typed : ∃ args, FrameOccupancy.Composition.Matches facts.records args facts.shape.get s
   words : Homes.Holds facts.copies.get s
   places : Loans.Holds facts.loans.get s
+  cells : Cells.Holds facts.cells.get s
 
 structure After where
   pc : Nat
   slots : Slots
   mem : Memory
-
-def After.visible (m : Mask) (a : After) := {a with slots := erase m a.slots}
 
 def ordinary : Instr → Bool
   | .step (.call ..) .. => false
@@ -60,58 +63,179 @@ theorem performed (site : f.proc.code[f.pc]? = some i) (action : ordinary i) :
     dsimp only [perform]
     cases runOp policy f.slots mem op <;> rfl
 
-/-- The two actions commute with the projection at a frame satisfying
-the independently checked source facts. Both retain the cleanup invariant. -/
-structure Local (m : Mask) (shape : Point) (before after : Instr) : Prop where
+/-- Each reached continuation may have a different set of live temporaries. -/
+abbrev Positions := Nat → Hidden
+
+def Covers (positions : Positions) (changed : Hidden) (i : Instr) :=
+  ∀ pc ∈ i.successors, changed.covered (positions pc)
+
+instance (positions changed i) : Decidable (Covers positions changed i) := by unfold Covers; infer_instance
+
+inductive Together (positions : Positions) : Result After → Result After → Prop where
+  | error : Together positions (.error msg) (.error other)
+  | done (slots : Agree (positions pc) a b) : Together positions (.ok ⟨pc,a,m⟩) (.ok ⟨pc,b,m⟩)
+
+theorem Together.result (both : Together positions (.ok post) rhs) :
+    ∃ target, rhs = .ok ⟨post.pc,target,post.mem⟩ ∧ Agree (positions post.pc) post.slots target := by
+  cases both
+  exact ⟨_,rfl,by assumption⟩
+
+structure Local (m : Hidden) (next : Positions) (shape : Point) (before after : Instr) : Prop where
   left : ordinary before
   right : ordinary after
-  step : ∀ {s mem policy}, Holds shape s → Clean m s →
-    perform after policy (erase m s) mem = (perform before policy s mem).map (After.visible m)
-  clean : ∀ {s mem policy post}, Holds shape s → Clean m s →
-    perform before policy s mem = .ok post → Clean m post.slots
+  step : ∀ {s t mem policy}, Holds shape s → Agree m s t →
+    Together next (perform before policy s mem) (perform after policy t mem)
 
-theorem Local.jump : Local m shape (.jump dst) (.jump dst) :=
-  ⟨rfl,rfl,fun _ _ => rfl,fun _ clean h => by cases h; exact clean⟩
+theorem Local.jump (arrives : m.covered (next dst)) : Local m next shape (.jump dst) (.jump dst) :=
+  ⟨rfl,rfl,fun _ eq => .done (eq.widen arrives)⟩
 
-theorem Local.same (ord : ordinary (.step op y n)) (safe : exposed m op) :
-    Local m shape (.step op y n) (.step op y n) := by
-  refine ⟨ord,ord,?_,?_⟩
-  · intro s mem policy _ _
-    dsimp only [perform,erase]
-    rw [primitive safe]
-    cases runOp policy s mem op <;> rfl
-  · intro s mem policy post _ clean ran
-    dsimp only [perform] at ran
-    cases h : runOp policy s mem op <;> rw [h] at ran
-    · contradiction
-    · cases ran
-      exact clean.primitive safe h
+theorem Local.same (ord : ordinary (.step op y n)) (safe : exposed (updated m op).visible op)
+    (arrives : Covers next (updated m op) (.step op y n)) : Local m next shape (.step op y n) (.step op y n) := by
+  refine ⟨ord,ord,?_⟩
+  intro s t mem policy _ eq
+  have effects := eq.operation (policy := policy) (mem := mem) safe
+  cases lhs : runOp policy s mem op <;> cases rhs : runOp policy t mem op <;>
+    simp only [lhs,rhs,Except.map] at effects <;> try contradiction
+  · simp only [perform,lhs,rhs,Except.map]
+    exact .error
+  · rename_i left right
+    have cover := arrives _ (runOp_successor lhs)
+    have identical := Except.ok.inj effects
+    have slots : Agree (updated m op) left.slots right.slots := congrArg Effect.slots identical
+    have outcome := congrArg Effect.ok identical
+    have memory := congrArg Effect.mem identical
+    change left.ok = right.ok at outcome
+    change left.mem = right.mem at memory
+    simp only [perform,lhs,rhs,Except.map,←outcome,←memory]
+    exact .done (slots.widen cover)
 
-/-- The removed write reads a live word at the original PC. Its target
-is a private position whose value has no destructor. -/
-theorem Local.omit (hidden : m d = false) (ready : FrameOccupancy.Composition.WordOperand shape.shape.get x) :
-    Local m shape (.step (.set d x) y n) (.jump y) := by
-  refine ⟨rfl,rfl,?_,?_⟩
-  · rintro s mem policy ⟨⟨_,valid⟩,_,_⟩ clean
-    obtain ⟨v,read⟩ := valid.word ready
-    simp only [perform,runOp,read,bind,Except.bind,pure,Except.pure,Except.map,After.visible,erase_write hidden]
-    rfl
-  · rintro s mem policy post ⟨⟨_,valid⟩,_,_⟩ clean ran
-    obtain ⟨v,read⟩ := valid.word ready
-    simp only [perform,runOp,read,bind,Except.bind,pure,Except.pure,Except.map] at ran
-    cases ran
-    exact clean.write (by funext m; simp [release])
+open FrameOccupancy.Composition in
+private def light : Layout → Bool
+  | .word | .octet | .fp _ | .reference _ => true
+  | _ => false
 
-def checkLocal (mask : Mask) (shape : Point) (i j : Instr) : Option (PLift (Local mask shape i j)) :=
+open FrameOccupancy.Composition in
+private theorem forgetLight (h : Shaped records k v) (safe : light k) : Hidden.forget v = none := by
+  have clean : release v = id := by
+    cases h <;> try contradiction
+    all_goals funext m; simp [release]
+  simp [Hidden.forget,clean]
+
+open FrameOccupancy.Composition in
+def inactive : Fact → Bool
+  | .vacant => true
+  | .possible k | .data k | .input _ k | .loan _ k => light k
+  | _ => false
+
+open FrameOccupancy.Composition in
+private theorem inert (h : Fact.Holds records args value f) (safe : inactive f) : Hidden.Inert value := by
+  cases f <;> try contradiction
+  case vacant => rw [h]; rfl
+  case possible =>
+    cases value
+    · rfl
+    · exact forgetLight (h _ rfl) safe
+  case data => obtain ⟨_,rfl,shape⟩ := h; exact forgetLight shape safe
+  case input => obtain ⟨_,_,rfl,shape⟩ := h; exact forgetLight shape safe
+  case loan => obtain ⟨_,rfl,shape,_⟩ := h; exact forgetLight shape safe
+
+def Removed (m out : Hidden) (shape : Point) (d : Nat) :=
+  m.covered out ∧ d ∈ out ∧ inactive shape.shape.get[d]!
+
+instance (m out shape d) : Decidable (Removed m out shape d) := by unfold Removed; infer_instance
+
+/-- The erased write, its previous value, and the value that remains
+in the other frame are all inert during a fault unwind. -/
+theorem Local.skip (h : Removed m (next y) facts d) (ord : ordinary (.step op y n))
+    (write : ∀ {s mem policy}, Holds facts s → ∃ v, release v = id ∧ runOp policy s mem op = .ok ⟨true,s.set! d (some v),mem⟩) :
+    Local m next facts (.step op y n) (.jump y) := by
+  refine ⟨ord,rfl,?_⟩
+  intro s t mem policy known eq
+  obtain ⟨v,clean,run⟩ := write (policy := policy) (mem := mem) known
+  obtain ⟨_,typed⟩ := known.typed
+  simp only [perform,run,Except.map,↓reduceIte]
+  exact .done (eq.omit h.1 h.2.1 clean (inert (typed.slot d) h.2.2))
+
+theorem Local.assign (removed : Removed m (next y) shape d) (ready : FrameOccupancy.Composition.WordOperand shape.shape.get x) :
+    Local m next shape (.step (.set d x) y n) (.jump y) := by
+  apply Local.skip removed rfl
+  rintro s mem policy ⟨⟨_,valid⟩,_,_,_⟩
+  obtain ⟨v,read⟩ := valid.word ready
+  exact ⟨.word v,by funext m; simp [release],by simp only [runOp,read,bind,Except.bind,pure,Except.pure]⟩
+
+/-- A successful checked load replaces its destination, and a refusal
+leaves it intact. The two continuations can have different live slots. -/
+private def permitsLoad (m : Hidden) (positions : Positions) (src : Nat) (index : Arg) (d y n : Nat) :=
+  m.visible src && Visibility.argument m.visible index && (m.reveal d).covered (positions y) && m.covered (positions n)
+
+open InlineAccess (load sample) in
+private theorem Local.load (ready : permitsLoad m positions src index d y n) :
+    Local m positions facts (.step (load fmt src index d) y n) (.step (load fmt src index d) y n) := by
+  have regular : ordinary (.step (InlineAccess.load fmt src index d) y n) := by cases fmt <;> rfl
+  refine ⟨regular,regular,?_⟩
+  intro s t mem policy _ eq
+  simp only [permitsLoad,Bool.and_eq_true] at ready
+  obtain ⟨⟨⟨view,pos⟩,done⟩,refused⟩ := ready
+  have data := eq.live view
+  have key := eq.word pos
+  dsimp only [perform]
+  cases left : runOp policy s mem (InlineAccess.load fmt src index d) with
+  | error msg =>
+    cases right : runOp policy t mem (InlineAccess.load fmt src index d) with
+    | error reason => exact .error
+    | ok post =>
+      obtain ⟨v,k,val,read,idx,_,again⟩ := sample right
+      have conflict := again (dst := d) (data.trans read) (key.trans idx)
+      rw [left] at conflict
+      cases conflict
+  | ok post =>
+    obtain ⟨v,k,val,read,idx,rfl,again⟩ := sample left
+    rw [again (dst := d) (data.symm.trans read) (key.symm.trans idx)]
+    cases val with
+    | none => exact .done (eq.widen refused)
+    | some word => exact .done ((eq.set d (some (.word word))).widen done)
+
+private def permitsDivision (m : Hidden) (positions : Positions) (q r : Nat) (x z : Arg) (y n : Nat) :=
+  Visibility.argument m.visible x && Visibility.argument m.visible z &&
+    ((m.reveal q).reveal r).covered (positions y) && m.covered (positions n)
+
+private theorem Local.divide (ready : permitsDivision m positions q r x z y n) :
+    Local m positions facts (.step (.divmod q r x z) y n) (.step (.divmod q r x z) y n) := by
+  refine ⟨rfl,rfl,?_⟩
+  intro s t mem policy _ eq
+  simp only [permitsDivision,Bool.and_eq_true] at ready
+  obtain ⟨⟨⟨a,b⟩,yes⟩,no⟩ := ready
+  simp only [perform,runOp,eq.word a,eq.word b]
+  cases readArg t x <;> cases readArg t z <;> try exact .error
+  simp only [bind,Except.bind]
+  split
+  · exact .done (eq.widen no)
+  · exact .done (((eq.set q _).set r _).widen yes)
+
+private def checkSame (m : Hidden) (positions : Positions) (shape : Point) (op : Op) (y n : Nat) :
+    Option (PLift (Local m positions shape (.step op y n) (.step op y n))) :=
+  match op with
+  | .divmod q r x z =>
+    if h : permitsDivision m positions q r x z y n then some ⟨Local.divide h⟩ else none
+  | .load d src index =>
+    if h : permitsLoad m positions src index d y n then some ⟨Local.load (fmt := none) h⟩ else none
+  | .byteLoad d src index fmt =>
+    if h : permitsLoad m positions src index d y n then some ⟨Local.load (fmt := some fmt) h⟩ else none
+  | op =>
+    if h : ordinary (.step op y n) ∧ exposed (updated m op).visible op ∧ Covers positions (updated m op) (.step op y n) then
+      some ⟨.same h.1 h.2.1 h.2.2⟩
+    else none
+
+def checkLocal (m : Hidden) (next : Positions) (shape : Point) (i j : Instr) : Option (PLift (Local m next shape i j)) :=
   match i, j with
-  | .jump a,.jump b => if same : a = b then some ⟨by subst b; exact .jump⟩ else none
-  | .step (.set d x) y n, .jump dst =>
-    if valid : y = dst ∧ mask d = false ∧ FrameOccupancy.Composition.WordOperand shape.shape.get x then
-      some ⟨by rw [← valid.1]; exact .omit valid.2.1 valid.2.2⟩
+  | .jump a,.jump b =>
+    if same : a = b ∧ m.covered (next a) then some ⟨by rw [←same.1]; exact .jump same.2⟩ else none
+  | .step (.set d x) y _, .jump dst =>
+    if valid : y = dst ∧ Removed m (next y) shape d ∧ FrameOccupancy.Composition.WordOperand shape.shape.get x then
+      some ⟨by rw [←valid.1]; exact .assign valid.2.1 valid.2.2⟩
     else none
   | .step op y n, other =>
-    if valid : ordinary (.step op y n) ∧ exposed mask op ∧ other = .step op y n then
-      some ⟨by rw [valid.2.2]; exact .same valid.1 valid.2.1⟩
+    if h : other = .step op y n then (checkSame m next shape op y n).map fun v => ⟨by rw [h]; exact v.down⟩
     else none
   | _,_ => none
 

@@ -2,7 +2,38 @@
 import Vive.Compiler.Correspondence.Marked.Graph
 
 /-!
-# S-OWNER-012 through S-OWNER-016 · marked ownership
+# S-OWNER-001 through S-OWNER-006 and S-OWNER-012 through S-OWNER-016
+
+The ordinary `certifyBody` reader follows each live nominal resource
+through acquisition, borrow, edit, taking calls, return and modeled
+trap. The taking operands transfer together, after the last operand
+has been evaluated. `Marked.Body.State.transferredPrefix` identifies
+the surviving duties and `give_once` checks the nominal identity at
+return. `ownerLifecycle` reports this local claim for unmarked bodies.
+
+Opening a product or the active arm of a variant installs all its
+owning fields before evaluating scalar guards. `Marked.Body.State.installed`
+gives their order. On a trap the protocol visits the aggregate's
+owning fields in reverse declaration order, recursively resolving
+active tags. `Marked.Unwind.finalized` gives their ordered values on
+a return. `Marked.Body.Issues.unwindRequest` identifies the next
+terminal after the observed cleanup replies with only the tags
+encountered so far.
+
+At a recurrent `while` condition, `Marked.Body.Procedure.visits`
+decomposes an observation into complete visits and a final phase
+under the same procedure contract. Every completed visit consumes a
+direct reply or release. `Marked.Body.handoff_preserves` gives the
+exact current owner values, nominal roles and policies, in order,
+across the checked assignment. The validator checks any shared homes
+and range bounds used at the first entry and each backedge. These
+theorems describe finite prefixes, including the request preceding a
+suspended provider. `Marked.Body.count_preserves` gives the exact
+increment and retained endpoint for a counted loop carrying an owner.
+The separate counted profile also bounds complete visits by the captured
+endpoint. `Marked.Body.Issues.copiedWord` identifies the exact element
+reference released after copying its word from a successful iterator
+reply.
 
 Suppose a function starts with consecutive `using keep` or `using replace`
 bindings. At the first refused acquisition, the caller settles the owners
@@ -17,12 +48,18 @@ providers and scalar inputs and errors. It covers partial acquisition and
 the resulting cleanup through a completed serial return. Names and reply
 projections come from resolved declarations and provider interfaces. The
 all-acquired body has its own `certifyBody` reader. Each completed
-history splits into direct calls during source evaluation and the
-implicit terminals at its exit. This covers explicit errors, postfix
+history records direct calls, nominal releases and the implicit
+terminals at its exit. `Marked.Body.Issues.residentsFirst` locates the
+releases of active loans before the first such terminal. This covers explicit errors, postfix
 propagation and guard traps within the supported statement bodies.
-`certifyWorkers` checks all the marked bodies in one selected graph.
-Its theorem applies at each reached worker return, even while a caller
-is suspended. Physical provider effects have separate obligations.
+`certifyWorkers` checks all marked bodies in one selected graph. With
+`.owners` it covers every retained brace worker whose expressions,
+parameters or result involve an owner, including those with no marks.
+The `ownerWorkers` claim lists exactly these workers.
+Its theorems apply at each prepared call and each reached worker
+return, even while a caller is suspended. The counted protocol checks the
+initial frame and the transfer of each live binding between iterations.
+Physical provider effects have separate obligations.
 See `checks/Ownership.lean` for the real clients.
 -/
 
@@ -61,12 +98,12 @@ def certify (input : Checked) (catalog : Catalog) (root : String) : Result (Cert
   return ⟨s, ← Marked.certify s.source s.proc⟩
 
 structure Body (input : Checked) (catalog : Catalog) (root : String) extends Selection input catalog root where
-  protocol : Marked.Body.Certificate (Marked.selectProviders named authored) proc
+  protocol : Marked.Body.Certificate (Marked.selectProviders named authored) proc (some graph)
 
 /-- Validate the entire marked procedure through the return or cleanup point. -/
 def certifyBody (input : Checked) (catalog : Catalog) (root : String) : Result (Body input catalog root) := do
   let s ← select input catalog root
-  return ⟨s, ← Marked.Body.certify s.source s.proc⟩
+  return ⟨s, ← Marked.Body.certify s.source s.proc (some s.graph)⟩
 
 /-- Split a completed invocation at its lexical return or failure. The
 ordered cleanup starts with the duties held there, including the updates
@@ -118,37 +155,69 @@ theorem Certificate.execution (c : Certificate input catalog root)
   obtain ⟨trace, history⟩ := Marked.History.ofExecution ran
   exact ⟨trace, history, c.partialFailure count history⟩
 
-structure Workers (input : Checked) (catalog : Catalog) (root : String) where
+structure Workers (input : Checked) (catalog : Catalog) (root : String) (profile : Marked.Graph.Profile := .marked) where
   graph : Checked
   named : Vive.Compiler.Correspondence.Selection.Names
   prepared : input.prepareRoots root = .ok (graph, named)
   proc : CheckedProc
   selected : graph.findProc? root = some proc
-  protocols : Marked.Graph.Certificate catalog named graph
+  protocols : Marked.Graph.Certificate catalog named graph profile
 
-def certifyWorkers (input : Checked) (catalog : Catalog) (root : String) : Result (Workers input catalog root) := do
+def certifyWorkers (input : Checked) (catalog : Catalog) (root : String) (profile : Marked.Graph.Profile := .marked) :
+    Result (Workers input catalog root profile) := do
   match prepared : input.prepareRoots root with
   | .error why => throw why
   | .ok (graph, named) =>
     match selected : graph.findProc? root with
     | none => throw s!"missing worker '{root}'"
     | some proc =>
-      let scan := Marked.Graph.scan catalog named graph
+      let scan := Marked.Graph.scan catalog named graph profile
       let proof ← scan.checked
       return ⟨graph, named, prepared, proc, selected, proof.down⟩
 
 /-- On each finite serial prefix from this root, every reached return of
-a marked worker follows that worker's authored protocol. Its `actual`
+a covered worker follows that worker's authored protocol. Its `actual`
 values are those of the entry or dispatch on this invocation stack. -/
-theorem Workers.atReturn (w : Workers input catalog root) (size : args.size = w.proc.decl.args.length)
+theorem Workers.atReturn (w : Workers input catalog root profile) (size : args.size = w.proc.decl.args.length)
     (run : Provider.Prefix w.graph policy oracle w.proc args m₀ h₀ f ks m h)
-    (source : Whole.read catalog w.named f.proc.decl.name = .ok (some (.value c))) (marked : Marked.count c ≠ 0)
+    (source : Whole.read catalog w.named f.proc.decl.name = .ok (some (.value c))) (covered : profile.includes c)
     (fetch : f.proc.code[f.pc]? = some (.ret ok)) :
-    ∃ actual before host trace procedure,
+    ∃ actual before host trace, ∃ meaning : Marked.Invocation.Meaning,
       Marked.Started w.graph policy oracle w.proc args m₀ h₀ f.proc actual before host ks ∧
       Marked.History w.graph policy oracle f.proc 0 (entrySlots f.proc actual) before host trace ok f.slots m h ∧
-      Marked.Body.read (Marked.selectProviders w.named c) = .ok procedure ∧
-      Marked.Body.Responds ⟨entrySlots f.proc actual,trace⟩ procedure.script procedure.ports ok f.slots :=
-  w.protocols.atReturn (List.mem_of_find?_eq_some (by simpa using w.selected)) size run source marked fetch
+      meaning.Read (Marked.selectProviders w.named c) w.graph.records ∧
+      meaning.Conforms ⟨entrySlots f.proc actual,trace⟩ (.returned ok f.slots) :=
+  w.protocols.atReturn (List.mem_of_find?_eq_some (by simpa using w.selected)) size run source covered fetch
+
+/-- The protocol gives the prepared call's name and arguments before
+the provider or child replies. In cleanup `Body.Issues.terminal` locates
+the next duty after the already settled owners. -/
+theorem Workers.atRequest (w : Workers input catalog root profile) (size : args.size = w.proc.decl.args.length)
+    (run : Provider.Prefix w.graph policy oracle w.proc args m₀ h₀ f ks m h)
+    (source : Whole.read catalog w.named f.proc.decl.name = .ok (some (.value c))) (covered : profile.includes c)
+    (fetch : f.proc.code[f.pc]? = some (.step (.call name ts xs ws) y n))
+    (prepared : prepareCall f.slots xs ws = .ok (some (given,parents))) :
+    ∃ actual before host trace, ∃ meaning : Marked.Invocation.Meaning,
+      Marked.Started w.graph policy oracle w.proc args m₀ h₀ f.proc actual before host ks ∧
+      Marked.Observes w.graph policy oracle f.proc 0 (entrySlots f.proc actual) before host trace
+        (.request name given) m h ∧
+      meaning.Read (Marked.selectProviders w.named c) w.graph.records ∧
+      meaning.Conforms ⟨entrySlots f.proc actual,trace⟩ (.request name given) :=
+  w.protocols.atRequest (List.mem_of_find?_eq_some (by simpa using w.selected)) size run source covered fetch prepared
+
+/-- A live nominal drop reached in a selected owner worker has the
+value of the lexical loan or pending release at this point. -/
+theorem Workers.atRelease (w : Workers input catalog root profile) (size : args.size = w.proc.decl.args.length)
+    (run : Provider.Prefix w.graph policy oracle w.proc args m₀ h₀ f ks m h)
+    (source : Whole.read catalog w.named f.proc.decl.name = .ok (some (.value c))) (covered : profile.includes c)
+    (fetch : f.proc.code[f.pc]? = some (.step op y n)) (mark : Marked.releaseAt f.proc op = some slot)
+    (available : liveAt f.slots slot = .ok v) :
+    ∃ actual before host trace, ∃ meaning : Marked.Invocation.Meaning,
+      Marked.Started w.graph policy oracle w.proc args m₀ h₀ f.proc actual before host ks ∧
+      Marked.Observes w.graph policy oracle f.proc 0 (entrySlots f.proc actual) before host trace
+        (.request .release #[f.slots[slot]!]) m h ∧
+      meaning.Read (Marked.selectProviders w.named c) w.graph.records ∧
+      meaning.Conforms ⟨entrySlots f.proc actual,trace⟩ (.request .release #[f.slots[slot]!]) :=
+  w.protocols.atRelease (List.mem_of_find?_eq_some (by simpa using w.selected)) size run source covered fetch mark available
 
 end ViveProofs.Ownership

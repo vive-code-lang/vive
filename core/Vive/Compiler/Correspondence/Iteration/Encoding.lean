@@ -29,10 +29,10 @@ structure Literal where
   words : Array UInt64
   deriving Repr
 
-def Literal.matchesWorker (a : Literal) (graph : Checked) :=
-  (Table.read graph a.name).map Table.words = some a.words
+def Literal.matchesWorker (a : Literal) (graph : Checked) (symbol := a.name) :=
+  (Table.read graph symbol).map Table.words = some a.words
 
-instance : Decidable (Literal.matchesWorker a g) := by unfold Literal.matchesWorker; infer_instance
+instance : Decidable (Literal.matchesWorker a g n) := by unfold Literal.matchesWorker; infer_instance
 
 structure Row where
   dst : Nat
@@ -48,12 +48,16 @@ def Row.bounds (row : Row) (key : Nat) : Option (Nat × Nat) := do
 def Row.contents (row : Row) (key : Nat) : Option (List UInt64) :=
   (row.bounds key).map fun (lo,hi) => (row.payload.words.toList.drop lo).take (hi-lo)
 
-def Row.decode (raw : Vive.Source.Declaration) : Result (List (List UInt64)) := do
+def Row.parse (raw : Vive.Source.Declaration) : Result (WordWidth × List (List UInt64)) := do
   let ["table",name,layout] := raw.words | throw "expected a literal table declaration"
   let width ← tableWidth layout
-  raw.body.toList.mapM fun row => do
+  let rows ← raw.body.toList.mapM fun row => do
     let words ← WordTable.decodeRow name width {location := row.location,content := row.content}
     return words.toList
+  return (width,rows)
+
+def Row.decode (raw : Vive.Source.Declaration) : Result (List (List UInt64)) :=
+  (Row.parse raw).map Prod.snd
 
 def endpoints (start : Nat) : List (List α) → List Nat
   | [] => [start]

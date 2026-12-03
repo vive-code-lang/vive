@@ -94,7 +94,8 @@ theorem field_type (hit : checkField p (findRecord p) r f = .ok ()) : Typing.Fie
     split at hit
     · trivial
     · exact (validTy_iff p).mp hit
-    · exact (validTy_iff p).mp hit
+    · rename_i elem
+      cases elem <;> first | trivial | exact (validTy_iff p).mp hit
     · rename_i _ noRef noSlice
       have simple : (t matches .bytes | .ref _ | .slice _) = false := by
         cases t <;> first | rfl | contradiction | exact (noRef _ rfl).elim | exact (noSlice _ rfl).elim
@@ -132,7 +133,7 @@ private theorem SameLookup.pair (same : SameLookup rs ts) (r : Record) :
     r.pairRoots? rs args = r.pairRoots? ts args := by
   simp only [Record.pairRoots?,same.root]
 
-private theorem SameLookup.roots (same : SameLookup rs ts) (ty : Ty) : ty.scopedRoots? rs = ty.scopedRoots? ts := by
+theorem SameLookup.roots (same : SameLookup rs ts) (ty : Ty) : ty.scopedRoots? rs = ty.scopedRoots? ts := by
   cases ty <;> try rfl
   rename_i n args
   simp only [Ty.scopedRoots?,same.pair]

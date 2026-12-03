@@ -10,37 +10,37 @@ open Core Core.Reference
 
 open Region.Reference (World activation)
 
-def Endpoint.rep (w : Worker) (p : Checked) (policy : RunPolicy) (end_ : Endpoint)
+def Endpoint.rep (w : Worker) (p : Checked) (policy : RunPolicy) (roots : Roots) (end_ : Endpoint)
     (world : World σ) (x : Region.Reference.State σ) :=
-  end_.presence w world x ∧ Reached p policy w.proc x.1
+  end_.presence w roots world x ∧ Reached p policy w.proc x.1
 
 def Implements (w : Worker) (start : α → Endpoint) (source : Region Event α β) (post : β → Endpoint)
     (minimum := 0) :=
-  ∀ (σ : Type) p policy (oracle : Provider.Oracle σ) calls meaning, Agreement w.imports p policy oracle calls meaning →
-    Region.Tracks (activation p policy oracle calls) meaning ((Endpoint.rep w p policy) ∘ start)
-      source ((Endpoint.rep w p policy) ∘ post) minimum
+  ∀ (σ : Type) p policy (oracle : Provider.Oracle σ) calls meaning roots, Agreement w.imports p policy oracle calls meaning roots →
+    Region.Tracks (activation p policy oracle calls) meaning ((Endpoint.rep w p policy roots) ∘ start)
+      source ((Endpoint.rep w p policy roots) ∘ post) minimum
 
 namespace Implements
 
 variable {w : Worker} {pre : α → Endpoint} {mid : β → Endpoint} {post : γ → Endpoint}
 
 theorem pure {f : α → β} (h : ∀ a, pre a = mid (f a)) : Implements w pre (.pure f) mid :=
-  fun _ _ _ _ _ _ _ => Region.Tracks.pure fun {a} _ _ ready => by dsimp; rwa [←h a]
+  fun _ _ _ _ _ _ _ _ => Region.Tracks.pure fun {a} _ _ ready => by dsimp; rwa [←h a]
 
 theorem seq (a : Implements w pre r mid k) (b : Implements w mid s post j) :
     Implements w pre (.seq r s) post (k+j) :=
-  fun _ p policy oracle c m ok => Region.Tracks.seq (a _ p policy oracle c m ok) (b _ p policy oracle c m ok)
+  fun _ p policy oracle c m roots ok => Region.Tracks.seq (a _ p policy oracle c m roots ok) (b _ p policy oracle c m roots ok)
 
 theorem cases (a : Implements w pre r post) (b : Implements w mid s post) :
     Implements w (Sum.elim pre mid) (.cases r s) post := by
-  intro _ p policy oracle c m ok
-  have rel := Region.Tracks.cases (a _ p policy oracle c m ok) (b _ p policy oracle c m ok)
+  intro _ p policy oracle c m roots ok
+  have rel := Region.Tracks.cases (a _ p policy oracle c m roots ok) (b _ p policy oracle c m roots ok)
   apply rel.consequence _ (fun x => x) (Nat.le_refl _)
   rintro ⟨u|v,w⟩ _ x <;> exact x
 
 theorem loop (a : Implements w pre r (Sum.elim pre mid) 1) : Implements w pre (.Repeat r) mid := by
-  intro _ p policy oracle c m ok
-  have rel := a _ p policy oracle c m ok
+  intro _ p policy oracle c m roots ok
+  have rel := a _ p policy oracle c m roots ok
   apply Region.Tracks.loop
   apply rel.consequence (fun x => x) _ (Nat.le_refl _)
   rintro ⟨u|v,w⟩ _ x <;> exact x
@@ -74,18 +74,23 @@ end Implements
 def check {β} (w : Worker) (knowledge : Knowledge w.proc) (pos : Position) (ends : List Destination)
     (f : Scope → Computation β) (post : β → Endpoint) (reify : Reify f post) (minimum := 0) :
     Result (PLift (Implements w (Destination.of pos).accept (Computation.action f) post minimum)) := do
-  let state := ((pos.layout.state w.output).vacancies (w.vacancies pos.pc)).known knowledge pos.pc
+  let init := (pos.layout.initial w.proc.decl.slots.length).pin w.ports
+  let base := ((init.vacancies w.outputs).vacancies (w.vacancies pos.pc)).known knowledge pos.pc
   let stops := ends.filterMap (fun d => d.position.map (·.pc))
-  let checked ← search w reify stops w.proc.code.size minimum {vars := pos.layout.terms} (.here pos.pc state)
+  let journal := fun (s : State) => Journal.mk (pos.layout.terms s.bank) []
+  let checked ← verifyAll (P := fun s => Delivers w f post minimum (journal s) (.here pos.pc s))
+    (fun s => search w reify stops w.proc.code.size minimum (journal s) (.here pos.pc s)) (pos.layout.states base)
   return ⟨by
-    intro σ p policy oracle calls meaning ok
+    intro σ p policy oracle calls meaning roots ok
     apply Follows.tracks
-    rintro vars world x ⟨⟨site,slots,start,rfl⟩,seen⟩
+    rintro vars world x ⟨⟨site,slots,held,start,rfl⟩,seen⟩
     rw [Destination.of_accept] at start
     obtain ⟨rfl,size,fresh,vacs,loc⟩ := start
-    have initial := seen.known knowledge ((loc.state size fresh).vacancies vacs)
-    have runs := checked.down σ p policy oracle calls meaning world ok initial
-    simp only [Journal.resume,Replies.values,List.map_nil,Computation.resume,loc.terms] at runs
+    have prior : base.Valid (.ofSlots slots roots) slots w.proc.decl.slots.length :=
+      seen.known knowledge ((((loc.initial (roots := roots) size).pin held).vacancies fresh).vacancies vacs)
+    obtain ⟨s,mem,initial⟩ := loc.states prior
+    have runs := checked.down s mem (v := Valuation.ofSlots slots roots) σ p policy oracle calls meaning world ok initial
+    simp only [journal,Journal.resume,Replies.values,List.map_nil,Computation.resume,Valuation.ofSlots,loc.terms initial.bank] at runs
     apply runs.strengthen
     intro n y b a path out
     obtain ⟨_,_,replay⟩ := Region.Reference.expanded ok.runs path

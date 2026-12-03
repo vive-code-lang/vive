@@ -51,16 +51,59 @@ typedef struct {
     bool failed;
 } vv_slot_state;
 
-static inline void vv_slot_state_dispose(vv_slot_state *state) {
+#ifdef __cplusplus
+extern "C++" inline
+#else
+static inline
+#endif
+void vv_slot_state_dispose(vv_slot_state *state) {
     if (state->drop) state->drop(&state->slots);
     const vv_slot_state empty = {{NULL, NULL, 0, 0}, NULL, false};
     *state = empty;
 }
 
+/* Typed, translation-unit-local entry for a selected package export. */
+#define VIVE_INLINE_FN(symbol) vv_inline_##symbol
+
 #ifdef __cplusplus
 #define VV_RESTRICT __restrict
+#define VV_LITERAL(T) T
+extern "C++" {
+namespace vive {
+class slot_state {
+    vv_slot_state state_{};
+
+public:
+    slot_state() noexcept = default;
+    slot_state(const slot_state&) = delete;
+    slot_state& operator=(const slot_state&) = delete;
+
+    slot_state(slot_state&& other) noexcept : state_(other.state_) {
+        other.state_ = {};
+    }
+    slot_state& operator=(slot_state&& other) noexcept {
+        if (this != &other) {
+            reset();
+            state_ = other.state_;
+            other.state_ = {};
+        }
+        return *this;
+    }
+    ~slot_state() { reset(); }
+
+    vv_slot_state* get() noexcept { return &state_; }
+    const vv_slot_state* get() const noexcept { return &state_; }
+    void reset() noexcept { vv_slot_state_dispose(&state_); }
+};
+}
+
+/* A temporary call operand stays live through the full call expression. */
+template <typename T> static inline T *vv_arg_address(T &&value) { return &value; }
+}
 #else
 #define VV_RESTRICT restrict
+#define VV_LITERAL(T) (T)
+#define vv_arg_address(...) (&(__VA_ARGS__))
 #endif
 
 #ifdef __has_builtin
@@ -94,6 +137,37 @@ static inline void vv_slot_state_dispose(vv_slot_state *state) {
 #ifdef VV_SWAP_WORD
 #define VV_LITTLE_WORD VV_SWAP_WORD
 #endif
+#endif
+
+/* Pack at most 64 consecutive bytes, each known to be 0 or 1. */
+static inline uint64_t vv_pack_flags(const unsigned char *used, uint64_t n) {
+    uint64_t mask = 0, i = 0;
+#ifdef VV_LITTLE_WORD
+    for (; i + 8 <= n; i += 8) {
+        uint64_t word;
+        memcpy(&word, used + i, sizeof(word));
+        uint64_t byte = (VV_LITTLE_WORD(64, word) * UINT64_C(0x0102040810204080)) >> 56;
+        mask |= byte << i;
+    }
+#endif
+    for (; i < n; ++i) mask |= (uint64_t)(used[i] != 0) << i;
+    return mask;
+}
+
+/* Dense boolean vectors let the compiler keep predicates in mask registers.
+   The caller supplies a width of 8, 16, 32 or 64 and its matching integer. */
+#if defined(__clang__) && __clang_major__ >= 16 && !defined(VV_LANES_PORTABLE) && \
+    defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+#define VV_PACK_FLAGS(bits, src, dst) do { \
+    typedef uint8_t vv_flags __attribute__((ext_vector_type(bits))); \
+    typedef bool vv_mask __attribute__((ext_vector_type(bits))); \
+    vv_flags lanes; \
+    (memcpy)(&lanes, src, sizeof(lanes)); \
+    vv_mask packed = __builtin_convertvector(lanes, vv_mask); \
+    (memcpy)(&(dst), &packed, sizeof(dst)); \
+} while (0)
+#else
+#define VV_PACK_FLAGS(bits, src, dst) ((dst) = vv_pack_flags(src, bits))
 #endif
 
 typedef struct { uint64_t hi, lo; } vv_product_words;
@@ -391,7 +465,6 @@ static inline bool vv_loop_span(uint64_t count, uint64_t extent, uint64_t width,
 
 /* With width <= n <= 2*width, the two fixed-size transfers cover every byte.
    The source and destination are disjoint. Overlapping writes copy the same bytes. */
-#ifndef __cplusplus
 static inline void vv_copy_ends(uint8_t *dst, const uint8_t *src, size_t n, size_t width) {
     (memcpy)(dst, src, width);
     (memcpy)(dst + n - width, src + n - width, width);
@@ -401,8 +474,8 @@ static inline void vv_copy_ends(uint8_t *dst, const uint8_t *src, size_t n, size
    Up to 16 elements take at most two fixed-size transfers. Longer runs use libc. */
 static inline void vv_copy_disjoint_elements(void *target, const void *source,
                                             size_t count, size_t element) {
-    uint8_t *dst = target;
-    const uint8_t *src = source;
+    uint8_t *dst = (uint8_t *)target;
+    const uint8_t *src = (const uint8_t *)source;
     size_t n = count * element;
     if (count > 16) (memcpy)(dst, src, n);
     else if (count >= 8) vv_copy_ends(dst, src, n, 8 * element);
@@ -476,6 +549,7 @@ static inline bool vv_word_slices_equal(const vv_slice *left, const vv_slice *ri
         (!left->len || memcmp(left->data, right->data, left->len * sizeof(uint64_t)) == 0);
 }
 
+#ifndef __cplusplus
 /* New owners have zeroed words. A successful empty owner needs no storage. */
 static inline bool vv_owner_allocate(vv_owner *out, uint64_t words, bool overwritten) {
     if (words > SIZE_MAX / sizeof(uint64_t)) return false;
@@ -920,23 +994,10 @@ static inline uint64_t vv_slots_find(const vv_slots *s, uint64_t start, uint64_t
     return start < end ? start : limit;
 }
 
-/* Each occupancy byte is 0 or 1. Pack up to 64 consecutive flags into a word. */
 static inline uint64_t vv_slots_mask(const vv_slots *s, uint64_t start) {
     if (start >= s->cap) return 0;
     uint64_t n = s->cap - start;
-    if (n > 64) n = 64;
-    const unsigned char *used = s->used + start;
-    uint64_t mask = 0, i = 0;
-#ifdef VV_LITTLE_WORD
-    for (; i + 8 <= n; i += 8) {
-        uint64_t word;
-        memcpy(&word, used + i, sizeof(word));
-        uint64_t byte = (VV_LITTLE_WORD(64, word) * UINT64_C(0x0102040810204080)) >> 56;
-        mask |= byte << i;
-    }
-#endif
-    for (; i < n; ++i) mask |= (uint64_t)(used[i] != 0) << i;
-    return mask;
+    return vv_pack_flags(s->used + start, n < 64 ? n : 64);
 }
 
 static inline bool vv_slots_vacant_runs(const vv_slots *s, uint64_t i) {

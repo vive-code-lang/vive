@@ -44,13 +44,33 @@ def main():
         exercise(root, 'unsigned', [u64, u64], u64, [(2**64 - 1, 1, 2**64 - 1), (2**63, 2, None)])
         exercise(root, 'quotient', [i64, i64], i64, [(-9, 2, -4), (-2**63, -1, None), (1, 0, None)])
         exercise(root, 'remainder', [i64, i64], i64, [(-9, 2, -1), (-2**63, -1, 0)])
+        for name, width in [('signed_divmod', 64), ('signed_divmod32', 32)]:
+            minimum = -2**(width-1)
+            cases = [(1, (1 << width) % 2**64, 0, None)]
+            for a, b, q, r in [(minimum, -1, minimum, 0), (-9, 2, -4, -1), (9, -2, -4, 1)]:
+                for part, value in enumerate((q, r)):
+                    cases.append((a % 2**width, b % 2**width, part, value % 2**64))
+            exercise(root, 'result_' + name, [u64, u64, u64], u64, cases)
+        cases = [(0, 1, 0, 0, None), (7, 0, 7, 0, None)]
+        # Exercise normalization and the two-step correction of a trial digit.
+        for d in [1, 3, 2**32, 0x80000000ffffffff, 2**64 - 1]:
+            for lo in (0, 2**64 - 1):
+                hi = d - 1
+                for part, value in enumerate(divmod((hi << 64) + lo, d)):
+                    cases.append((hi, lo, d, part, value))
+        exercise(root, 'result_wide_divmod', [u64]*4, u64, cases)
         exercise(root, 'shift', [i32, i32], i32, [(-1, 31, -2**31), (1, 31, None), (0, -1, None)])
         exercise(root, 'magnitude', [i8], u8, [(127, 127), (-1, None)])
         exercise(root, 'negative', [u32], i8, [(127, 127), (128, None)])
         exercise(root, 'ranked', [i32, i32], u64, [(-4, 0, 0), (3, -2, 2), (-7, -7, 1)])
         exercise(root, 'same_on_overflow', [i8, i8], i8, [(125, 3, 125), (125, 2, 127)])
         example = root / 'invalid.vive'
-        for text in ['type Bad = range<0,256,u8>', 'fn bad(x:i16) -> y:i8 = x',
+        # The sign must have a magnitude in both source and command-line input.
+        argument = subprocess.run([VIVE, 'run', SOURCE, 'difference', '-', '1'], capture_output=True)
+        assert argument.returncode == 1 and b'expected a decimal' in argument.stderr
+        for text in ['proc bad in x?:range<-,1> ok x err -\n  int.set x 0\n  return ok\nend',
+                     'proc bad in x?:i16 ok x err -\n  int.set x -\n  return ok\nend',
+                     'type Bad = range<0,256,u8>', 'fn bad(x:i16) -> y:i8 = x',
                      'fn bad() -> y:i8 = 128', 'fn bad(x:range<0,9>) -> y:range<0,9> = x +% 1']:
             example.write_text(text + '\n')
             check = subprocess.run([VIVE, 'check', example], capture_output=True)

@@ -1,0 +1,89 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Aliases
+import ViveProofs.CoreSyntax.Types.Expression
+
+/-! Interpret a storage-type expression in a scope. The application
+    rule supplies the resolved children in their written order to the
+    scope's constructor lookup. That lookup handles bound parameters,
+    builtins, host records and prepared alias templates. -/
+namespace ViveProofs.CoreSyntax.Types
+open Vive.Core
+open Header (bind_iff)
+
+inductive Meaning (ctor : String → List Ty → Result Ty) : TypeExpr → Ty → Prop where
+  | array (child : Meaning ctor t x) : Meaning ctor (.array n t) (.array n x)
+  | integer : Meaning ctor (.integer d) (.ofIntDomain d)
+  | app (children : Each (Meaning ctor) args tys) (lookup : ctor name tys = .ok ty) :
+      Meaning ctor (.app name args) ty
+
+theorem resolveExpr_iff (scope : TypeScope) (expr : TypeExpr) :
+    scope.resolveExpr bound expr = .ok ty ↔ Meaning (scope.resolveApp bound) expr ty := by
+  cases expr with
+  | integer d =>
+    rw [TypeScope.resolveExpr]
+    constructor <;> intro h <;> cases h
+    · exact .integer
+    · rfl
+  | array n t =>
+    rw [TypeScope.resolveExpr,bind_iff]
+    constructor
+    · rintro ⟨_,child,eq⟩
+      cases eq
+      exact .array ((resolveExpr_iff scope t).mp child)
+    · intro h; cases h with | array child => exact ⟨_,(resolveExpr_iff scope t).mpr child,rfl⟩
+  | app n ts =>
+    rw [TypeScope.resolveExpr,bind_iff]
+    constructor
+    · rintro ⟨_,children,lookup⟩
+      exact .app (((each_iff _).mp children).imp (fun t _ _ ok => (resolveExpr_iff scope t).mp ok)) lookup
+    · intro h
+      cases h with
+      | app children lookup =>
+        exact ⟨_,(each_iff _).mpr (children.imp (fun t _ _ ok => (resolveExpr_iff scope t).mpr ok)),lookup⟩
+termination_by sizeOf expr
+decreasing_by
+  all_goals simp_wf
+  all_goals first | omega | have := List.sizeOf_lt_of_mem (a := t) (as := args) (by assumption); omega
+
+def Denotes (scope : TypeScope) (params : List String) (source : String) (ty : Ty) :=
+  ∃ tree, Form source tree ∧ Meaning (scope.resolveApp (params.map fun n => (n,.var n))) tree ty
+
+theorem resolve_iff (scope : TypeScope) : scope.resolve params spelling = .ok ty ↔ Denotes scope params spelling ty := by
+  simp only [TypeScope.resolve,bind_iff,read_iff,resolveExpr_iff,Denotes]
+
+theorem parseTy_iff : parseTy params spelling = .ok ty ↔ Denotes {} params spelling ty := resolve_iff {}
+
+theorem range_iff (scope : TypeScope) (app : Application s "range" args) (full : args ≠ []) :
+    scope.resolve params s = .ok ty ↔ ∃ d, Arithmetic.RangeAdmission args d ∧ ty = Ty.ofIntDomain d := by
+  rw [resolve_iff]
+  constructor
+  · rintro ⟨_,term,meaning⟩
+    cases term with
+    | array a => have := app.unique a; simp at this
+    | named a kind => obtain ⟨rfl,rfl⟩ := app.unique a; exact (full (kind.2 rfl)).elim
+    | range a ann =>
+      cases meaning
+      have eq := (app.unique a).2
+      rw [eq]
+      exact ⟨_,ann,rfl⟩
+  · rintro ⟨_,rep,rfl⟩
+    exact ⟨_,.range app rep,.integer⟩
+
+theorem array_iff (scope : TypeScope) (app : Application s "array" args) :
+    scope.resolve params s = .ok ty ↔ ∃ elem size n t, args = [elem,size] ∧ Text.Natural size n ∧ 0 < n ∧
+      scope.resolve params elem = .ok t ∧ ty = Ty.array n t := by
+  rw [resolve_iff]
+  constructor
+  · rintro ⟨_,term,meaning⟩
+    cases term with
+    | range a => have := app.unique a; simp at this
+    | named a kind => exact (kind.1 (app.unique a).1.symm).elim
+    | array a count pos child =>
+      cases meaning with
+      | array t =>
+        exact ⟨_,_,_,_,(app.unique a).2,count,pos,(resolve_iff _).mpr ⟨_,child,t⟩,rfl⟩
+  · rintro ⟨_,_,_,_,rfl,count,pos,child,rfl⟩
+    obtain ⟨_,term,meaning⟩ := (resolve_iff _).mp child
+    exact ⟨_,.array app count pos term,.array meaning⟩
+
+end ViveProofs.CoreSyntax.Types

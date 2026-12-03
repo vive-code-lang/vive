@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Packages.Enumeration
 import Vive.Core.Instantiation
 import Vive.Core.Instantiation.ReachProof
 import Vive.Core.Typing.Contracts
@@ -66,30 +67,11 @@ private theorem selection {p : Checked} (xs : List ProcInstance) :
     | cons i xs ih => simp [List.mapM_cons,self,←ih,pure,Except.pure,bind,Except.bind]
   · rfl
 
-private theorem map_iff {f : α → Result β} {xs : List α} {ys : List β} (ran : xs.mapM f = .ok ys) :
-    y ∈ ys ↔ ∃ x ∈ xs, f x = .ok y := by
-  induction xs generalizing ys with
-  | nil => cases ran; simp
-  | cons x xs ih =>
-    rw [List.mapM_cons] at ran
-    obtain ⟨v,first,rest⟩ := Result.bind_ok ran
-    obtain ⟨vs,more,done⟩ := Result.bind_ok rest
-    cases done
-    simp [ih more,first,eq_comm,or_and_right,exists_or]
-
-private theorem map_exists {f : α → Result β} {xs : List α} :
-    (∃ ys, xs.mapM f = .ok ys) ↔ ∀ x ∈ xs, ∃ y, f x = .ok y := by
-  induction xs with
-  | nil => simp [pure,Except.pure]
-  | cons x xs ih =>
-    rw [List.forall_mem_cons,←ih,List.mapM_cons]
-    cases f x <;> cases xs.mapM f <;> simp [bind,Except.bind,pure,Except.pure]
-
 private theorem targets_iff (ran : targets p i = .ok cs) :
     j ∈ cs ↔ Edge p i j := by
   obtain ⟨_,req,selected⟩ := Result.bind_ok ran
   rw [selection] at selected
-  rw [map_iff selected]
+  rw [mapM_iff selected]
   simp only [requests_iff req,Edge]
 
 private theorem targets_ok : (∃ cs, targets p i = .ok cs) ↔ Resolved p i := by
@@ -100,7 +82,7 @@ private theorem targets_ok : (∃ cs, targets p i = .ok cs) ↔ Resolved p i := 
     obtain ⟨q,found,sites⟩ := Result.bind_ok req
     obtain ⟨calls,env,_⟩ := Result.bind_ok sites
     have ready := (CheckedProc.callSites_ok_iff q).mp (by rw [env]; rfl)
-    exact ⟨⟨q,lookup.mp found,ready⟩,fun x h => map_exists.mp ⟨_,selected⟩ x ((requests_iff req).mpr h)⟩
+    exact ⟨⟨q,lookup.mp found,ready⟩,fun x h => mapM_exists.mp ⟨_,selected⟩ x ((requests_iff req).mpr h)⟩
   · rintro ⟨⟨q,found,ready⟩,allowed⟩
     have sites : ∃ xs, requests p i = .ok xs := by
       have ok := (CheckedProc.callSites_ok_iff q).mpr ready
@@ -108,8 +90,17 @@ private theorem targets_ok : (∃ cs, targets p i = .ok cs) ↔ Resolved p i := 
       · rw [calls] at ok; contradiction
       · simp [requests,lookup.mpr found,CheckedProc.calleesAt,calls,bind,Except.bind,pure,Except.pure]
     obtain ⟨xs,req⟩ := sites
-    obtain ⟨cs,selected⟩ := map_exists.mpr (fun x h => allowed x ((requests_iff req).mp h))
+    obtain ⟨cs,selected⟩ := mapM_exists.mpr (fun x h => allowed x ((requests_iff req).mp h))
     exact ⟨cs,by simp [targets,req,selection,selected,bind,Except.bind]⟩
+
+/-- Every resolved instance reads the feasible requests of its declaration. -/
+theorem Resolved.sites (h : Resolved p i) :
+    ∃ q xs, p.findProc? i.name = some q ∧ q.calleesAt i.types = .ok xs ∧
+      ∀ req, req ∈ xs ↔ Requested p i req := by
+  obtain ⟨_,hit⟩ := targets_ok.mpr h
+  obtain ⟨xs,got,_⟩ := Result.bind_ok hit
+  obtain ⟨q,read,sites⟩ := Result.bind_ok got
+  exact ⟨q,xs,lookup.mp read,sites,fun _ => requests_iff got⟩
 
 private theorem instances_eq {p : Checked} :
     p.instancesFrom roots = reachableFromRoots roots (targets p) := by

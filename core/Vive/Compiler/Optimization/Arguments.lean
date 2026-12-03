@@ -28,10 +28,9 @@ private def plain (facts : Point) (args : List Nat) (ws : List CallWindow) (para
 
 private theorem literal (known : Homes.Holds facts s) (hit : Homes.original facts (.reg i) = .lit v) :
     s[i]! = some (.word v) := by
-  have read : readArg s (.reg i) = .ok v := by rw [←(Homes.original_reads known _).1,hit]; rfl
-  obtain ⟨x,at_,tag⟩ := Result.bind_ok read
-  cases x <;> cases tag
-  exact FrameOccupancy.Composition.source_slot at_
+  have value := Homes.original_value (a := .reg i) known
+  rw [hit] at value
+  exact FrameOccupancy.Composition.source_slot value.symm
 
 private theorem instantiated (w : Worker) (h : w.parameters.all (plain facts args ws)) :
     Installs facts args ws w.seed := by

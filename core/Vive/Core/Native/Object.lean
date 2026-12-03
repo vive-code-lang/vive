@@ -81,6 +81,7 @@ def inputChecks (p : Checked) (s : Slot) (i : Nat) (failure : String) : Result (
     if isInterface p elem then return []
     return ← check elem s!"(*x{i})"
   match s.ty with
+  | .slice .bytes => return []
   | .slice elem =>
     let body ← check elem s!"p{i}[at]"
     if body.isEmpty then return []
@@ -95,6 +96,7 @@ private def aggregates (p : Checked) (roots : List Ty) : Result (List Ty) := do
 def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat)) :
     Result (List String × List String) := do
   let roots := args.filterMap fun (s,_) => match s.ty with
+    | .slice .bytes => none
     | .view _ e | .slice e | .ref e => some e
     | .array .. | .named .. => some s.ty
     | _ => none

@@ -1,4 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Storage
+import Vive.Compiler.Correspondence.Framed.Copies
+import Vive.Compiler.Correspondence.Framed.Constructors
 import Vive.Compiler.Correspondence.Framed.Membership
 
 namespace Vive.Compiler.Correspondence.Framed
@@ -16,7 +19,8 @@ private def builtin (site : Site) (target : String) (args : List String) (dst : 
   | _, _ => effect site target (out :: args)
   return out
 
-private def application (token : Token) (args : List Input) (dst : Option String) : Read String := do
+private def application (token : Token) (args : List Input) (expected dst : Option String) : Read String := do
+  if let some out ← copyBytes? token args dst then return out
   let ctx ← read
   let target := resolveTarget ctx token.text
   if (← fixed target) && !ctx.calls.contains target then
@@ -37,7 +41,7 @@ private def application (token : Token) (args : List Input) (dst : Option String
     if dst.isSome then return d else return ← boolWord token.toSite d
   if intrinsic ctx target then
     return ← builtin token.toSite target (← inputWords args) dst
-  let some callee ← callee? token | throw s!"unknown value constructor '{token.text}'"
+  let some callee ← callee? token | construct token.toSite target args expected dst
   match ← callee.bind args (dst.map (fun n => [.place n])) with
   | [out] => return out
   | [] => return ""
@@ -51,7 +55,7 @@ private def invokeTerm (e : Expr) (t : Token) (args : List Term) : Term :=
     scalar e fun dst => do
       let [test, yes, no] := args | throw "expected a ternary conditional"
       conditional t.toSite test yes.toInput no.toInput dst
-  else scalar e (application t inputs)
+  else {scalar e (application t inputs none) with produce? := some (fun expected => application t inputs expected none)}
 
 private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
   if t.text == "&&" || t.text == "||" then shortCircuit e (t.text == "&&") lhs rhs
@@ -74,9 +78,12 @@ private def unary (e : Expr) (t : Token) (x : Term) : Term :=
     | "&" => borrow t.toSite x.term dst
     | "move" => move t.toSite x.term dst
     | "-" =>
+      if let .name n := x.term then
+        if n.isDecimal then return ← decimal n true dst
       if let some number := negative? e then
         if (← fixedDestination? dst).isSome then return ← put t.toSite dst number
-      minus t (← x.toInput.word) dst
+      let v ← if decimals x.term then x.toInput.number x.term dst else x.toInput.word
+      minus t v dst
     | other => throw s!"unsupported unary operator '{other}'"
 
 private def readPacked (site : Site) (path : String) (args : List Input) (index : Input)
@@ -93,15 +100,19 @@ private def readPacked (site : Site) (path : String) (args : List Input) (index 
     term. Arithmetic and calls capture inputs in their written order. -/
 def term (e : Expr) : Term :=
   match e with
-  | .propagate _ arg => scalar e (term arg).eval
-  | .name n => scalar e fun dst => do put n.toSite dst (← name n.text)
+  | .propagate _ arg =>
+    let x := term arg
+    {scalar e x.eval with produce? := x.produce?}
+  | .name n => scalar e fun dst => do
+    if n.isDecimal then return ← decimal n false dst
+    put n.toSite dst (← name n.text)
   | .literal site n => scalar e fun dst => put site dst (toString n)
   | .boolean site b => scalar e fun dst => assignBool site dst b
-  | .field .. => scalar e (projection e)
+  | .field base _ => selection e (term base) none
   | .index (.call t args) site i =>
     let given := args.map fun a => (term a).toInput
     scalar e (readPacked site t.text given.toList (term i).toInput)
-  | .index base site i => scalar e (load site base (term i).toInput.word)
+  | .index base _ i => selection e (term base) (some (term i).toInput)
   | .unary t arg => unary e t (term arg)
   | .binary t lhs rhs => binary e t (term lhs) (term rhs)
   | .call t args => invokeTerm e t (args.map term).toList
@@ -135,5 +146,42 @@ def applyCall? (e : Expr) (dest : Option (List Destination)) : Read Bool := do
   let given := args.toList.map fun e => (term e).toInput
   discard <| callee.bind given dest
   return true
+
+theorem term_written (e : Expr) : (term e).term = e := by
+  rw [term.eq_def]
+  split <;> try rfl
+  all_goals
+    first | unfold unary | unfold binary | unfold invokeTerm
+    dsimp only
+    repeat' first | rfl | split
+
+
+def PlacePath.coordinates : PlacePath → List Expr
+  | .root .. => []
+  | .index p _ i _ => p.coordinates ++ [i]
+
+private theorem PlacePath.project_indices (p : PlacePath) : (p.project f).coordinates = p.coordinates := by
+  cases p <;> rfl
+
+private theorem index_coordinates (hit : PlacePath.parse e = some path) :
+    (term (.index e at_ i)).coordinates = (term e).coordinates.push (term i).toInput := by
+  rw [term.eq_def]
+  cases e <;> first | rfl | contradiction
+
+/-- Nested reads and writes take their coordinates in the original
+    lexical order, before deciding which required a saved value. -/
+theorem path_coordinates (hit : PlacePath.parse e = some path) :
+    (term e).coordinates.toList.map Input.term = path.coordinates := by
+  induction e using PlacePath.parse.induct generalizing path with
+  | case1 n => cases hit; rw [term.eq_def]; rfl
+  | case2 e k ih =>
+    obtain ⟨p,seen,rfl⟩ := Option.map_eq_some'.mp hit
+    rw [PlacePath.project_indices,term.eq_def]
+    exact ih seen
+  | case3 e s i ih =>
+    obtain ⟨p,seen,rfl⟩ := Option.map_eq_some'.mp hit
+    rw [index_coordinates seen]
+    simp [PlacePath.coordinates,ih seen,term_written]
+  | case4 => simp [PlacePath.parse] at hit
 
 end Vive.Compiler.Correspondence.Framed

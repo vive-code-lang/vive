@@ -64,7 +64,7 @@ private partial def discover (rs : List Record) (expanded : List String) (seen :
     | some name => if name ∈ expanded then group else discover rs (name::expanded) group child) (k::seen)
 
 private def allowed (rs : List Record) (group : List Layout) : Layout → Bool
-  | .value | .bytes => false
+  | .value | .bytes | .text => false
   | .reference t | .slice t | .buffer t | .indexed t | .cell t | .cursor t => group.contains (layout rs t)
   | .product ts => ts.all fun t => group.contains (layout rs t)
   | .choice tags => tags.all fun ts => group.contains (.product ts)
@@ -82,6 +82,7 @@ private theorem without {value : Value} (shaped : Shaped rs k value) {group : Li
   have check : ∀ t, group.contains t = true → allowed rs group t := fun _ h => List.all_eq_true.mp closed _ (List.contains_iff_mem.mp h)
   induction shaped with
   | value => have h := check _ on; contradiction
+  | text => have h := check _ on; contradiction
   | bytes => have h := check _ on; contradiction
   | @product ts vs len fields ih =>
     intro seen

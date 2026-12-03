@@ -89,45 +89,61 @@ theorem Suffix.all {i : String.Pos} (h : Suffix s i.byteIdx cs) (p : Char → Bo
     rw [String.anyAux.eq_1, dif_pos inside, here]
     simp [ih h.next_tail]
 
-private theorem extract_prefix (xs ys : List Char) (pos : Nat) :
-    String.extract.go₂ (xs ++ ys) ⟨pos⟩ ⟨pos + width xs⟩ = xs := by
+theorem contains_false (s : String) (c : Char) : s.contains c = false ↔ c ∉ s.toList := by
+  have none := Suffix.all (i := 0) (Suffix.start s) (· != c)
+  simp only [bne,Bool.not_not,Bool.not_eq_true',beq_eq_false_iff_ne] at none
+  change s.contains c = false ↔ _ at none
+  rw [none]
+  exact ⟨fun h mem => h c mem rfl, fun no _ mem eq => no (eq ▸ mem)⟩
+
+private theorem extract_prefix (xs ys : List Char) (pos pad : Nat) (past : pad = 0 ∨ ys = []) :
+    String.extract.go₂ (xs ++ ys) ⟨pos⟩ ⟨pos + width xs + pad⟩ = xs := by
   induction xs generalizing pos with
-  | nil => cases ys <;> simp [String.extract.go₂]
+  | nil =>
+    rcases past with rfl | rfl
+    · cases ys <;> simp [String.extract.go₂]
+    · rfl
   | cons a xs ih =>
-    have ne : pos ≠ pos + width (a :: xs) := by
+    have ne : pos ≠ pos + width (a :: xs) + pad := by
       have h := width_pos (xs := a :: xs) (by simp)
       omega
     rw [List.cons_append, String.extract.go₂, if_neg (fun h => ne (String.Pos.mk.inj h)),
-      shift_pos, width_cons, ← Nat.add_assoc, ih]
+      shift_pos, width_cons, ← Nat.add_assoc pos, ih]
 
-private theorem extract_after (before xs ys : List Char) (pos : Nat) :
+private theorem extract_after (before xs ys : List Char) (pos pad : Nat) (past : pad = 0 ∨ ys = []) :
     String.extract.go₁ (before ++ (xs ++ ys)) ⟨pos⟩ ⟨pos + width before⟩
-      ⟨pos + width before + width xs⟩ = xs := by
+      ⟨pos + width before + width xs + pad⟩ = xs := by
   induction before generalizing pos with
   | nil =>
     simp only [width_nil, List.nil_append, Nat.add_zero]
-    have e : String.extract.go₁ (xs ++ ys) ⟨pos⟩ ⟨pos⟩ ⟨pos + width xs⟩ =
-        String.extract.go₂ (xs ++ ys) ⟨pos⟩ ⟨pos + width xs⟩ := by
+    have e : String.extract.go₁ (xs ++ ys) ⟨pos⟩ ⟨pos⟩ ⟨pos + width xs + pad⟩ =
+        String.extract.go₂ (xs ++ ys) ⟨pos⟩ ⟨pos + width xs + pad⟩ := by
       cases xs ++ ys <;> simp [String.extract.go₁, String.extract.go₂]
-    exact e.trans (extract_prefix ..)
+    exact e.trans (extract_prefix xs ys pos pad past)
   | cons a as ih =>
     have ne : pos ≠ pos + width (a :: as) := by
       have h := width_pos (xs := a :: as) (by simp)
       omega
     rw [List.cons_append, String.extract.go₁, if_neg (fun h => ne (String.Pos.mk.inj h)),
-      shift_pos, width_cons, ← Nat.add_assoc, ih]
+      shift_pos, width_cons, ← Nat.add_assoc pos, ih]
 
-theorem Suffix.extract (h : Suffix s i (xs ++ ys)) :
-    s.extract ⟨i⟩ ⟨i + width xs⟩ = String.mk xs := by
+/-- At EOF a cursor can have advanced past the final character.
+    Extracting to that position still returns the exact suffix. -/
+theorem Suffix.extract_pad (h : Suffix s i (xs ++ ys)) (past : pad = 0 ∨ ys = []) :
+    s.extract ⟨i⟩ ⟨i + width xs + pad⟩ = String.mk xs := by
   obtain ⟨before, rfl, rfl⟩ := h
   unfold String.extract
-  by_cases nil : xs = []
-  · cases nil; simp
-  · have pos := width_pos nil
-    dsimp only
-    rw [if_neg (by omega)]
-    congr 1
-    simpa using extract_after before xs ys 0
+  dsimp only
+  split
+  · by_cases empty : xs = []
+    · rw [empty]
+    · have := width_pos empty
+      omega
+  · congr 1
+    simpa using extract_after before xs ys 0 pad past
+
+theorem Suffix.extract (h : Suffix s i (xs ++ ys)) :
+    s.extract ⟨i⟩ ⟨i + width xs⟩ = String.mk xs := h.extract_pad (pad := 0) (.inl rfl)
 
 /-- First byte of a scalar in its UTF-8 encoding. -/
 def lead (c : Char) : UInt8 :=
@@ -151,6 +167,11 @@ theorem Suffix.not_end (h : Suffix s 0 (c :: cs)) : (0 : String.Pos) ≠ s.endPo
   intro e
   rw [← e] at inside
   contradiction
+
+theorem filled (s : String) : s.isEmpty = false ↔ s.toList ≠ [] := by
+  rcases s with ⟨_ | ⟨c,cs⟩⟩
+  · decide
+  · simp [String.isEmpty,(Suffix.start (String.mk (c :: cs))).not_end.symm]
 
 theorem Suffix.drop_one (h : Suffix s 0 (c :: cs)) :
     s.toSubstring.drop 1 = ⟨s, s.next 0, s.endPos⟩ := by
@@ -176,5 +197,13 @@ theorem Suffix.foldl {i : String.Pos} (h : Suffix s i.byteIdx cs) (f : α → Ch
     have first : s.get i = c := h.char
     rw [String.foldlAux.eq_1, dif_pos inside, first, ih h.next_tail]
     rfl
+
+theorem contains_iff (s : String) (ch : Char) : s.contains ch = true ↔ ch ∈ s.toList := by
+  have h := Suffix.all (i := 0) (Suffix.start s) (fun c => !(c == ch))
+  have absent : s.contains ch = false ↔ ch ∉ s.toList := by
+    simp only [Bool.not_not,Bool.not_eq_true',beq_eq_false_iff_ne] at h
+    rw [String.contains,String.any,h]
+    exact ⟨fun none mem => none ch mem rfl, fun none _ mem eq => none (eq ▸ mem)⟩
+  cases test : s.contains ch <;> simp_all
 
 end ViveProofs.Text

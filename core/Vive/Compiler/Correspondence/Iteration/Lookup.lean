@@ -51,23 +51,12 @@ end Vive.Core.TableScans
 namespace Vive.Compiler.Correspondence.Iteration
 open Core Reference Frame.Order
 
-private theorem slot_of_read (read : readArg s (.reg i) = .ok index) : s[i]! = some (.word index) := by
-  obtain ⟨v,held,done⟩ := Result.bind_ok read
-  cases v <;> cases done
-  simp only [liveAt] at held
-  split at held
-  · cases held
-    by_cases fits : i < s.size
-    · simp_all [getElem!_pos]
-    · simp [Array.getElem?_eq_none (Nat.le_of_not_gt fits)] at *
-  · contradiction
-
 theorem Table.reply (a : Table g n) (read : readArg s (.reg i) = .ok index)
     (response : Reply g policy (invocation s n [] [i] []) ok out) :
     let value := a.words[index.toNat]?
     ok = value.isSome ∧ out[0]! = some (.word (value.getD index)) := by
   obtain ⟨_,pc,path,ret⟩ := response.plain a.target a.accessor.ordinary
-  have held := slot_of_read read
+  have held := word_slot read
   let slots := entrySlots a.worker #[some (.word index)]
   have pick : readArg slots (.reg 0) = .ok index := by
     simp [slots,entrySlots,readArg,liveAt,bind,Except.bind,pure,Except.pure]
@@ -90,11 +79,11 @@ theorem Table.call (a : Table g n) (read : readArg s (.reg i) = .ok index) (fits
     refine ⟨outcome,?_⟩
     simpa [moveArgs,restoreArgs,List.zipIdx,held] using read_index fits (a.words[index.toNat]?.getD index)
 
-theorem Literal.call (a : Literal) (known : a.matchesWorker g) (read : readArg s (.reg i) = .ok index)
-    (fits : i < s.size) (ran : Performs g dec policy s (.call a.name [] [i] []) sample ok t) :
+theorem Literal.call (a : Literal) (known : a.matchesWorker g symbol_) (read : readArg s (.reg i) = .ok index)
+    (fits : i < s.size) (ran : Performs g dec policy s (.call symbol_ [] [i] []) sample ok t) :
     let value := a.words[index.toNat]?
     ok = value.isSome ∧ readArg t (.reg i) = .ok (value.getD index) := by
-  cases worker : Table.read g a.name with
+  cases worker : Table.read g symbol_ with
   | none => simp [matchesWorker,worker] at known
   | some table =>
     simp only [matchesWorker,worker,Option.map_some,Option.some.injEq] at known

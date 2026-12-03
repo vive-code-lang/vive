@@ -31,10 +31,10 @@ inductive Projection (s : Cursor) : DeclValue → Cursor → Prop
       (arrow : (token (advance u)).text = "->") (ty : TypeForm (advance (advance u)) a v)
       (semi : (token v).text = ";") : Projection s (.projection names a) (advance v)
 
-inductive Implementation (s : Cursor) : (Token × DeclValue × Option Token) → Cursor → Prop
+inductive Implementation (forms : BodyRules) (s : Cursor) : (Token × DeclValue × Option Token) → Cursor → Prop
   | defined (kw : (token s).text = "implements") (name : Name (advance s) n u)
-      (params : Parens Name u ns.toList v) (body : Reads block v stmts t) :
-      Implementation s (n,.implements ns stmts,some (token v)) t
+      (params : Parens Name u ns.toList v) (body : forms.block v stmts t) :
+      Implementation forms s (n,.implements ns stmts,some (token v)) t
 
 theorem import_iff : Reads importDecl s imp t ↔ Import s imp t := by
   simp [importDecl,reference_iff,name_iff,-reads_identifier,and_assoc,exists_and_left]
@@ -67,7 +67,7 @@ theorem projection_iff : Reads parseProjection s val t ↔ Projection s val t :=
   · rintro ⟨kw,op,members,cl,arrow,ty,semi⟩
     exact ⟨kw,op,_,_,members,cl,arrow,_,_,ty,semi,rfl,rfl⟩
 
-theorem implementation_iff : Reads implementation s item t ↔ Implementation s item t := by
+theorem implementation_iff : Reads implementation s item t ↔ Implementation parserBodies s item t := by
   simp [implementation,name_iff,-reads_identifier,namesInParens_iff,and_assoc,exists_and_left]
   constructor
   · rintro ⟨kw,n,u,name,ns,v,ps,stmts,body,rfl⟩
@@ -93,10 +93,10 @@ theorem Projection.span (h : Projection s val t) : Span s t := by
   have start := (Span.advance.trans .advance).trans (members.span (fun a => a.span))
   exact (((start.trans .advance).trans .advance).trans ty.span.1).trans .advance
 
-theorem Implementation.span (h : Implementation s item t) (blocks : Blocks g s) : Span s t := by
+theorem Implementation.span (h : Implementation parserBodies s item t) : Span s t := by
   obtain ⟨_,n,ps,read⟩ := h
   have start := (Span.advance.trans n.span).trans (ps.span (fun a => a.span))
-  exact start.trans (blocks start read).1
+  exact start.trans (readBlock_framed read)
 
 private def ident := Rule.token "IDENT"
 private def labelShape (w : String) := optional (literal w ⋅ ident)
@@ -138,7 +138,7 @@ theorem Projection.syntax (h : Projection s val t) (ok : Supplies g partShapes) 
   exact ((Syntax.literal kw).seq ((Syntax.literal op).seq (names.seq tail))).grant
     (ok "projection-group" projectionShape (by simp [partShapes]))
 
-theorem Implementation.syntax (h : Implementation s item t) (blocks : Blocks g s)
+theorem Implementation.syntax (h : Implementation parserBodies s item t) (blocks : Blocks g s)
     (ok : Supplies g partShapes) (plain : PlainNames s) : Syntax g (ref "package-definition") s t := by
   obtain ⟨kw,n,ps,read⟩ := h
   have after := Span.advance.trans n.span

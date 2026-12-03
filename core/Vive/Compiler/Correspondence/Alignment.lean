@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Link
 import Vive.Analysis.Reachable
+import Vive.Core.Reference.Refusal
 
 /-! Check reachable pairs of instructions. Specialization can insert
     unconditional jumps and remove dead blocks or unreachable refusals. -/
@@ -31,7 +32,7 @@ private theorem prepend (steps : Nat)
 /-- A call can use either edge on a failed window or an external return.
     For a local call, returning false needs a refusal PC on both sides. -/
 def refusal (left right : Checked) : Op → Bool
-  | .divmod _ _ _ (.lit d) => d == 0
+  | op@(.scalar ..) | op@(.divmod ..) => op.canTakeFailure
   | .call n _ _ [] =>
     match left.findProc? n,right.findProc? n with
     | some a,some b => a.decl.nativeLeaf.isSome || b.decl.nativeLeaf.isSome ||
@@ -116,29 +117,38 @@ structure Site (p q : Checked) (names : List String) (a b : CheckedProc) (i j : 
   local_ : a.decl.nativeLeaf = none
   reached : Point p q a b i j
 
-/-- Reachability includes both step edges, even when the selected
-    implementation cannot refuse. -/
-private def targets (code : Array Instr) (pc : Nat) : Result (List Nat) :=
-  .ok ((code[pc]?.getD .fault).mapEdges () (fun _ _ => ()) |>.map Prod.fst)
+private def targets (code : Array Instr) (can : Op → Bool) (pc : Nat) : Result (List Nat) :=
+  match code[pc]? with
+  | some (.step op y n) => .ok (if can op then [y,n] else [y])
+  | some (.jump dst) => .ok [dst]
+  | _ => .ok []
 
-abbrev Live (code : Array Instr) := Reach [0] (targets code)
+/-- Raw instructions have both exits. A resolved schedule can use
+    a proof of its selected worker's refusal policy. -/
+abbrev Live (code : Array Instr) (pc : Nat) (can : Op → Bool := fun _ => true) :=
+  Reach [0] (targets code can) pc
 
-theorem Live.entry : Live code 0 := .root (by simp)
+theorem Live.entry : Live code 0 can := .root (by simp)
 
-theorem Live.jump (h : Live code i) (hit : code[i]? = some (.jump j)) : Live code j :=
-  .step h (show targets code i = .ok [j] by simp [targets,hit]) (by simp)
+theorem Live.jump (h : Live code i can) (hit : code[i]? = some (.jump j)) : Live code j can :=
+  .step h (show targets code can i = .ok [j] by simp [targets,hit]) (by simp)
+
+theorem Live.choose (h : Live code i can) (hit : code[i]? = some (.step op y n))
+    (next : j = y ∨ can op ∧ j = n) : Live code j can := by
+  have edges : targets code can i = .ok (if can op then [y,n] else [y]) := by simp [targets,hit]
+  apply Reach.step h edges
+  cases ok : can op <;> simpa [ok] using next
 
 theorem Live.branch (h : Live code i) (hit : code[i]? = some (.step op y n))
-    (next : j = y ∨ j = n) : Live code j :=
-  .step h (show targets code i = .ok [y,n] by simp [targets,hit]) (by simpa using next)
+    (next : j = y ∨ j = n) : Live code j := h.choose hit (by simpa using next)
 
 /-- Needed only for a command whose worker has no selected instance. -/
-def unreachable (code : Array Instr) (pc : Nat) : Bool :=
-  (reachableFromRoots [0] (targets code)).toOption.any fun reached => !reached.contains pc
+def unreachable (code : Array Instr) (pc : Nat) (can : Op → Bool := fun _ => true) : Bool :=
+  (reachableFromRoots [0] (targets code can)).toOption.any fun reached => !reached.contains pc
 
-theorem unreachable_sound (h : unreachable code i = true) : ¬ Live code i := by
+theorem unreachable_sound (h : unreachable code i can = true) : ¬ Live code i can := by
   unfold unreachable at h
-  cases found : reachableFromRoots [0] (targets code) <;> simp [found,Except.toOption] at h
+  cases found : reachableFromRoots [0] (targets code can) <;> simp [found,Except.toOption] at h
   intro visit
   exact h (((reachableFromRoots_exact found).2.1 _).mpr visit)
 
@@ -212,16 +222,9 @@ theorem Site.calls (s : Site p q names a b i j)
 
 theorem refused (ran : runOp policy slots m op = .ok e) (fail : e.ok = false) :
     refusal p q op = true := by
+  have possible := (runOp_outcome ran).resolve_left (by simp [fail])
   unfold refusal
-  split
-  · rename_i dst rem val d _
-    obtain ⟨n,_,more⟩ := Result.bind_ok ran
-    simp only [readArg,pure,Except.pure,bind,Except.bind] at more
-    split at more
-    · assumption
-    · cases more; contradiction
-  · cases ran
-  · rfl
+  split <;> first | exact possible | rfl | cases ran
 
 theorem preflight (bad : prepareCall slots args ws = .ok none) :
     refusal p q (.call name ts args ws) = true := by

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Lanes.Render
 import Vive.C.Word
+import Vive.IEEE
 import Vive.Core.WordNarrow.Shift
 
 namespace Vive.Core.Native.SignedLanes
@@ -79,21 +80,36 @@ def choices (s : Syntax) (plan : Plan p) (cap : Value → Nat) (used : Array Boo
   let mut candidates := #[]
   for (node,i) in plan.body.terms.toList.zipIdx do
     if let .select t a b := node then
-      if used[i]! && StoredWord.decode bounds[i]! < UInt32.size then
+      if used[i]! then
         candidates := candidates.push (i,t,a,b)
   let mut choices := Array.replicate used.size none
   if candidates.isEmpty then return (used, choices)
   let mut uses := Array.replicate used.size 0
   let count := fun (ns : Array Nat) v => match v with
     | Value.term i => ns.set! i (ns[i]! + 1) | _ => ns
-  for node in plan.body.terms do uses := node.operands.foldl count uses
+  let mut masked := Array.replicate used.size false
+  for node in plan.body.terms do
+    uses := node.operands.foldl count uses
+    if let .binary .band x y := node then
+      if let .term i := x then
+        if cap y < UInt32.size then masked := masked.set! i true
+      if let .term i := y then
+        if cap x < UInt32.size then masked := masked.set! i true
   for t in plan.body.tests do uses := count (count uses t.left) t.right
   for (_,v) in plan.body.fields do uses := count uses v
   for (_,v) in plan.writebacks do uses := count uses v
   for r in plan.reductions do uses := count uses r.value
   let mut live := used
   for (i,t,a,b) in candidates do
-    let (expr, rest) := (choice s plan cap uses t a b).run live
+    -- A sole narrow mask after the choice discards the high bits of either
+    -- arm. Any other observer, including a live writeback, needs the word.
+    let fits := decide (StoredWord.decode bounds[i]! < UInt32.size)
+    unless fits || (uses[i]! == 1 && masked[i]!) do continue
+    -- For a wide choice, keep evaluation of both truncated arms outside
+    -- the conditional so a shift does not need a branch around each lane.
+    let select := if fits then s else
+      {s with choose := fun test yes no => s!"vv_select({test}, {yes}, {no})"}
+    let (expr, rest) := (choice select plan cap uses t a b).run live
     live := rest
     choices := choices.set! i expr
   return (live, choices)
@@ -108,8 +124,21 @@ private def shift32? (plan : Plan p) (node : Term) : Option (Value × UInt64) :=
 def needsShift32 (plan : Plan p) : Bool :=
   (ranges? plan).isSome && plan.body.terms.any ((·.isSome) ∘ shift32? plan)
 
+/-- Every integer up to twice the implicit leading bit is exact in binary64.
+    Prefer a signed input when the proven nonnegative bound fits it. -/
+def binary64Input? (upper : Nat) : Option WordRep :=
+  if upper < 2^31 then some .signed32
+  else if upper < UInt32.size then some .unsigned32
+  else if upper ≤ 2 * IEEE.Precision.binary64.unit then some .word
+  else none
+
 private def narrow? (s : Syntax) (plan : Plan p) (cap : Value → Nat)
     (rep : WordRep) (node : Term) : Option String := do
+  if let .scalar (.ofWord .binary64 a) := node then
+    let repr ← binary64Input? (cap a)
+    let ty := match repr with
+      | .signed32 => "int32_t" | .unsigned32 => "uint32_t" | .word => "int64_t"
+    return s.scalar (.ofWord .binary64 s!"(({ty})({s.value plan a}))")
   let .binary op a b := node | none
   if op matches .shr then
     guard (fitsShift32 cap a b)

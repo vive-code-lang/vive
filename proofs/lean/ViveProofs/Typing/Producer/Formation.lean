@@ -1,0 +1,118 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Join.Writes
+import ViveProofs.Typing.Producer.Linked
+import ViveProofs.Typing.Producer.Reach
+
+/-! A static condition on entries, destinations and signatures suffices
+    for the formation of every frame of the actual admission walk. -/
+namespace ViveProofs.Typing.Producer
+
+open Vive.Core Vive.Core.Typing Vive.Analysis
+open Check (MergeableFrame)
+open Vacancies (PrincipalFacts)
+
+def forms (g : Env) (op : Op) := decide (Applicable g op ∧ Check.Produces g op)
+
+def FormedBody (p : Checked) (q : CheckedProc) (plan : CallFrame.Plan := {}) :=
+  let g := env p q.decl plan
+  LinkedBody q ∧ MergeableFrame g.slots (entry g) ∧ Every q.code (forms g)
+
+theorem formed_plan (p : Checked) (q : CheckedProc) (a b : CallFrame.Plan) :
+    FormedBody p q a = FormedBody p q b := rfl
+
+instance : Decidable (FormedBody p q plan) := by unfold FormedBody; infer_instance
+
+theorem FormedBody.instruction {pc : Nat} (h : FormedBody p q plan) (op_ : q.code[pc]? = some (.step op y n)) :
+    Applicable (env p q.decl plan) op ∧ Check.Produces (env p q.decl plan) op :=
+  of_decide_eq_true (h.2.2 _ _ _ _ op_)
+
+private theorem home_mergeable (s : Slot) :
+    Check.Mergeable (Admission.home s) n v ↔ Check.Mergeable s n v := by
+  unfold Admission.home Admission.unpool
+  split <;> constructor <;> intro h <;> exact ⟨h.bound,h.forget,h.projected⟩
+
+theorem Issued.form_iff (made : Issued q c t) : MergeableFrame (env p q.decl plan).slots f ↔ MergeableFrame c.slots f := by
+  have size := (made.aligned (p:=p) (plan:=plan)).width
+  have place (i : Nat) : Admission.home (env p q.decl plan).slots[i]! = Admission.home c.slots[i]! := by
+    simpa [env,made.slots,getElem!_def] using Admission.layout_home made.layout i
+  have same (i : Nat) : Check.Mergeable (env p q.decl plan).slots[i]! c.slots.size f[i]! ↔
+      Check.Mergeable c.slots[i]! c.slots.size f[i]! := by
+    rw [←home_mergeable,place,home_mergeable]
+  simp only [MergeableFrame,size,same]
+
+abbrev Facts := Flat.AtPC VacantSuffix.Fact
+
+def Formed (g : Env) (code : Array Instr) (facts : Facts) (pc : Nat) (f : Frame) :=
+  pc < code.size ∧ (facts pc).isSome ∧ MergeableFrame g.slots f
+
+theorem Formed.width (h : Formed g code facts pc f) : f.size = g.slots.size := h.2.2.1
+
+theorem Issued.discipline (made : Issued q c t) :
+    let g := env p q.decl plan
+    Discipline g c.slots (Formed g q.code facts) := by
+  let g := env p q.decl plan
+  have slot := made.aligned (p:=p) (plan:=plan)
+  refine ⟨Formed.width,?_⟩
+  intro pc a b u left right hit
+  have l := made.form_iff.mp left.2.2
+  have r := made.form_iff.mp right.2.2
+  obtain ⟨yes,no,_⟩ := Check.joinLive_principal l r hit
+  exact ⟨⟨left.1,left.2.1,made.form_iff.mpr (l.weaken yes)⟩,slot.typed_le l.1 yes,slot.typed_le r.1 no⟩
+
+def view (facts : Facts) (pc : Nat) (f : Frame) : Point := ⟨f,(facts pc).join⟩
+
+theorem Formed.view (h : Formed g code facts pc f) : facts pc = some (Producer.view facts pc f).vacancy := by
+  obtain ⟨v,hv⟩ := Option.isSome_iff_exists.mp h.2.1
+  simp [Producer.view,hv]
+
+private def uniform (facts : Facts) (f : Frame) (pc : Nat) : Option Point :=
+  (facts pc).map (Point.mk f)
+
+private theorem uniform_fact (h : uniform facts f pc = some pt) : facts pc = some pt.vacancy := by
+  obtain ⟨v,hit,rfl⟩ := Option.map_eq_some'.mp h
+  exact hit
+
+private theorem FormedBody.uniform (ok : FormedBody p q plan) (sent : Issued q c t) (links : Links p q c)
+    (best : PrincipalFacts (env p q.decl plan) q.code facts) (f : Frame) :
+    Agreement c (env p q.decl plan) q.code (Producer.uniform facts f) := by
+  constructor
+  · intro s hit; exact sent.start ok.1.1 hit
+  · intro pc s op r y n at_ raw map
+    exact links.feasible sent ok.1.2.1 best (uniform_fact at_) r raw map
+  intro pc s op r y n row held a b _ _ map _ ran
+  exact ok.1.action sent links r map (ok.instruction map).1 s row ran
+
+theorem next_fact (best : PrincipalFacts g code facts) (at_ : facts pc = some pt.vacancy)
+    (fetch : code[pc]? = some ins) (next : Next g pc pt ins k out) :
+    k < code.size ∧ Flat.Accepts facts k out.vacancy := by
+  obtain ⟨v,move,fit⟩ := Vacancies.to_fact fetch next (.inr rfl)
+  obtain ⟨bound,holds⟩ := best.1.next _ _ at_ _ _ move
+  exact ⟨bound,holds.of_fits fit⟩
+
+private theorem FormedBody.follows (ok : FormedBody p q plan) (best : PrincipalFacts (env p q.decl plan) q.code facts)
+    (valid : Formed (env p q.decl plan) q.code facts pc f) (at_ : q.code[pc]? = some ins) :
+    Follows (env p q.decl plan) (Formed (env p q.decl plan) q.code facts) pc (view facts pc f) ins := by
+  intro k out next
+  obtain ⟨bound,_,active,_⟩ := next_fact best valid.view at_ next
+  refine ⟨bound,by simp [active],?_⟩
+  cases next with
+  | jump | preflight => exact valid.2.2
+  | success | refusal =>
+    have op := ok.instruction at_
+    have act := ok.1.ordinary (p:=p) (plan:=plan) (f:=f) at_
+    simp only [advance,view,act.2]
+    exact op.2.run valid.2.2 act.1
+
+theorem FormedBody.sending (ok : FormedBody p q plan) (sent : Issued q c t) (links : Links p q c)
+    (best : PrincipalFacts (env p q.decl plan) q.code facts)
+    (valid : Formed (env p q.decl plan) q.code facts pc row.live)
+    (at_ : q.code[pc]? = some ins) (issue : Check.Flow.Issues c pc row xs) :
+    Sending (env p q.decl plan) (Formed (env p q.decl plan) q.code facts) pc (view facts pc row.live) ins xs := by
+  have ctx : Producer.uniform facts row.live pc = some (view facts pc row.live) := by
+    unfold Producer.uniform
+    rw [valid.view]
+    rfl
+  exact (ok.uniform sent links best row.live).sending sent.discipline sent.graph ctx at_ (Fits.refl valid.width)
+    issue (ok.follows best valid at_)
+
+end ViveProofs.Typing.Producer

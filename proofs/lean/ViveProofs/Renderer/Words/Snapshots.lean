@@ -102,7 +102,7 @@ theorem store_result (live : Aligned w addr store slots) (typed : IsWord (Scalar
     obtain ⟨_,cell⟩ := live.allocated var
     have ty : v.ty = .u64 := by simpa [IsWord,var] using typed
     unfold WordVal Eval at eval
-    simp [write,execute,Action.exec,eval,State.write,State.lookup,cell,save,writeVar,ty,word_cast,guard]
+    simp [write,execute,executeWith,Action.exec,eval,State.write,State.lookup,cell,save,writeVar,ty,word_cast,guard]
 
 theorem aligned_save (live : Aligned w addr store slots) (sep : Distinct w addr)
     (typed : IsWord (ScalarC.Workers.binding w i)) (a : UInt64) :

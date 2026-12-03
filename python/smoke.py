@@ -18,6 +18,10 @@ Word = C.c_uint64
 def exercise(work):
     package = work / "packet"
     shutil.copytree(FIXTURES / "packages/mixed", package)
+    # The C++ caller embeds the same export that ctypes uses by address.
+    # Editing its Surface callee must rebuild the caller in the same Ninja run.
+    with (package / "vive.toml").open("a") as manifest:
+        manifest.write('\n[native]\ninline = ["vive_packet_accept"]\n')
     product = work / "packet.so"
 
     def build():
@@ -53,6 +57,7 @@ def stage_native(work, package, src):
 
     stage("map", src, "run=vive_index")
     assert "std/map.vive" in (work / "map.d").read_text()
+    stage("objects", FIXTURES / "object_views/access.vive", "nested_edit=vive_edit")
     rows = work / "rows.vive"
     rows.write_text("""module rows;
 import std.bfloat16 as bf;
@@ -63,7 +68,7 @@ pub fn convert(edit dst:mutbytes, src:bytes) {
     stage("rows", rows, "convert=vive_convert")
     ieee = FIXTURES.parents[1] / "bench/ieee"
     stage("ieee", ieee / "binary_rows.vive",
-          *(f"row_{op}=vive_row_{op}" for op in ("add", "sub", "mul", "div")))
+          *(f"row_{op}=vive_row_{op}" for op in ("add", "sub", "mul", "div", "chain", "ratio")))
     shutil.copyfile(ieee / "binary_rows.c", bundle / "binary_rows.c")
     report = json.loads(subprocess.check_output(
         [sys.executable, "-I", "-m", "vive", "loops", rows, "convert", "--json"]))
@@ -79,6 +84,7 @@ pub fn convert(edit dst:mutbytes, src:bytes) {
     (bundle / "main.cc").write_text("""#include "vive_index.abi.h"
 #include "package.h"
 #include "vive_convert.abi.h"
+#include "vive_edit.abi.h"
 extern "C" void binary_rows(void);
 int main(int argc, char**) {
     binary_rows();
@@ -87,6 +93,8 @@ int main(int argc, char**) {
     if (!vive_packet_accept(input, 4, 0, &result) || result != unsigned(argc - 1)) return 1;
     uint8_t row[4 * 33] = {0, 128, 129, 63}, out[2 * 33];
     if (!vive_convert(out, sizeof out, row, sizeof row) || out[0] != 130 || out[1] != 63) return 2;
+    alignas(uint64_t) uint8_t records[32] = {0, 171};
+    if (!vive_edit(records, sizeof records, 0, 1, &result) || result != 19 || records[1] != 171) return 3;
     return !(vive_index(91, &result) && result == 91);
 }
 """)
@@ -100,7 +108,7 @@ if(VIVE_MODULE)
   vive_generate("../packet" "${CMAKE_CURRENT_SOURCE_DIR}/packet")
   vive_generate("../rows.vive" "${CMAKE_CURRENT_SOURCE_DIR}/rows" convert=vive_convert)
 endif()
-foreach(group packet map rows ieee)
+foreach(group packet map rows ieee objects)
   include(${group}/sources.cmake)
   if(NOT VIVE_MODULE AND group STREQUAL "packet"
      AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")

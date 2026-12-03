@@ -1,5 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Arithmetic.Floating.Machine
+import ViveProofs.Arithmetic.Floating.Worker
+import ViveProofs.Arithmetic.Floating.Typed
+import ViveProofs.Arithmetic.Floating.Signed
+import ViveProofs.Arithmetic.Floating.Unsigned
 
 /-!
 # VC-007 · Binary32 and binary64
@@ -19,7 +22,13 @@ theorem that allows any quiet NaN when the exact result is invalid.
 up to 24 magnitude bits in binary32 and 53 in binary64.
 `widen_exact` preserves the exact dyadic value across widening, and
 `convert_roundtrip` describes the bits after conversion back to the
-source precision.
+source precision. `signedConvert_iff` gives nearest-even rounding on
+every two’s-complement input, with positive zero and normal nonzero
+results. `signedConvert_exact` identifies an exact representation
+for inputs with a magnitude fitting the significand. `Unsigned.result`
+interprets a signed dyadic value as an exact ratio and specifies its
+unsigned ceiling or truncation. `Unsigned.domain` and `result_bound`
+characterize the admissible encodings and guarantee a 64-bit result.
 
 `sqrt_iff` and `sqrt_agrees` specify each square root by its squared
 midpoints. `sqrt_positive_normal` covers every positive finite operand.
@@ -27,4 +36,16 @@ midpoints. `sqrt_positive_normal` covers every positive finite operand.
 `advance_iff` characterizes the operands, reference result and full
 successor of each floating instruction. `refusal_iff` and
 `permitted_iff` specify raw bit limits and arithmetic NaN choices.
+`machine_permitted_iff` gives the corresponding transition under the
+language’s NaN rule. `Inputs.export_choice` tracks the selected
+payload to a later raw-bit export.
+
+`Sequence.certifyFile` validates straight-line floating workers of a
+selected source graph. `Sequence.Worker.exec` gives termination and the
+mathematical results for every declared input tuple. The corresponding
+`completion_iff` characterizes all permitted choices throughout a run.
+
+`reachable_floating` derives the mathematical prediction from typed
+operands and preserves the complete physical frame invariant for
+all permitted successors.
 -/

@@ -39,7 +39,7 @@ private theorem indexed {i : Nat} : lookup t i = some s ↔ t[i]? = some (some s
   unfold lookup
   cases t[i]? <;> simp
 
-private theorem fits (w : Weaker g a b) (scope : Scoped g b) : Scoped g a := by
+theorem scoped_of_weaker (w : Weaker g a b) (scope : Scoped g b) : Scoped g a := by
   refine ⟨w.1.1,?_⟩
   intro x hx
   obtain ⟨i,hi⟩ := List.mem_iff_getElem?.mp hx
@@ -116,7 +116,7 @@ private theorem narrower (s : Solution g code atPC) (le : (tables g).le a (norma
 private theorem bounded_by (h : Finer g code a b) (ok : Bounded g code b) : Bounded g code a := by
   intro i hi x hx
   obtain ⟨y,hy,le⟩ := h i (List.mem_range.mp hi) x (by simpa using hx)
-  exact fits le (ok i hi y (by simp [hy]))
+  exact scoped_of_weaker le (ok i hi y (by simp [hy]))
 
 /-- A solution bounds every layer, including intermediate arrivals that
     carry additional projections, fewer loan parents or a vacancy fact. -/

@@ -23,8 +23,15 @@ structure Call where
   grants : List String
   deriving Repr, Inhabited
 
-def Call.words (c : Call) :=
-  (if c.operands == some [] then ["with","-"] else c.operands.getD []) ++ c.grants
+/-- The explicit marker disambiguates both an empty operand list and
+    a list whose first place is itself named `with`. -/
+def Call.operandWords : Option (List String) → List String
+  | none => []
+  | some [] => ["with","-"]
+  | some args@("with" :: _) => "with" :: args
+  | some args => args
+
+def Call.words (c : Call) := Call.operandWords c.operands ++ c.grants
 
 /-- A call before physical places are numbered. Names retain the lexical
     identity chosen by the caller and exits stay symbolic through insertion. -/

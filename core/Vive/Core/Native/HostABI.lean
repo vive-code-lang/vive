@@ -90,7 +90,7 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
       continue
     match s.ty with
     | .view _ elem | .slice elem =>
-      sizeGuards := sizeGuards.push (reject s!"{n} > SIZE_MAX / sizeof *{p} || ({n} && (uintptr_t){p} % _Alignof({layout.ctype elem}))")
+      sizeGuards := sizeGuards.push (reject s!"{n} > SIZE_MAX / sizeof *{p} || ({n} && (uintptr_t){p} % alignof({layout.ctype elem}))")
       footprints := footprints.push (s.ty.isExclusiveView, s!"{p}, {n} * sizeof *{p}")
     | .host (.record name) =>
       let root := x ++ ", sizeof *" ++ x
@@ -142,6 +142,15 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
           return ["  if (n" ++ toString i ++ ") {"] ++ checks.map ("  " ++ ·) ++ ["  }"]
     return checks
   let separate := guards ++ viewGuards (results.map wordRange)
+  let slices := views.filter (fun (s,_) => s.ty == .slice .bytes)
+  unless slices.isEmpty do
+    let writes := results.map wordRange ++ (regions.filter Prod.fst).map Prod.snd
+    let nested := slices.flatMap fun (_,i) =>
+      let extent := s!"p{i}[at].data, p{i}[at].len"
+      let checks := invalid extent :: writes.map (overlaps extent)
+      [s!"  for (size_t at = 0; at < n{i}; ++at) " ++ "{",
+       reject (String.intercalate " || " checks), "  }"]
+    return separate ++ nested
   if regions.length ≥ 2 && pairs > regions.length + results.length then return cached ()
   let [_] := regions | return separate
   if !wordResults || results.length < 3 then return separate
@@ -203,10 +212,34 @@ def bankFrame (n : Nat) : List String × String :=
     String.intercalate ", " ((List.range n).map fun i => s!"&rows[{i}]") ++ "}"
   ([s!"  struct vive_row rows[{max 1 n}];",s!"  vive_init(rows, {n});"], banks)
 
+private def acquisition (banked workspace : Bool) : String × List String :=
+  let acquire := if workspace then "vv_workspace_snapshot(&x0, workspace, data, count)" else "vv_owner_from(&x0, data, count)"
+  if banked then
+    ("!vive_allocation_allowed(&rows[0], count) || !" ++ acquire, ["  vv_issue_owner(&rows[0], &x0);"])
+  else if workspace then
+    ("!vv_admits_allocation(0, 0) || !" ++ acquire, ["#ifdef VV_OBSERVE_OWNERS", "  x0.issued = true;", "#endif"])
+  else ("!vv_copy_entry_owner(&x0, data, count)", [])
+
+def copiedRegion (call : String) (mayFault banked workspace : Bool) (dispose : List String) : Mask.Region where
+  refusal := some (acquisition banked workspace).1
+  prepare := (acquisition banked workspace).2
+  invoke := "  int status = " ++ call ++ ";"
+  retire :=
+    ((if mayFault then "  if (status >= 0) " else "  ") ++
+     (if workspace then "vv_owner_receipt(&x0);" else "vv_owner_drop(&x0);")) :: dispose
+  publish := ["  ok = status == 1;", "  if (ok) *result = x1;"]
+
+def copiedFinish (call : String) (protect mayFault banked workspace : Bool) (dispose : List String) :=
+  let region := copiedRegion call mayFault banked workspace dispose
+  if protect then Mask.render (Mask.parent "false" "ok" region)
+  else String.intercalate "\n" (["  if (" ++ (acquisition banked workspace).1 ++ ") return false;"] ++
+    region.prepare ++ [region.invoke] ++ region.retire ++
+    ["  if (status != 1) return false;", "  *result = x1;", "  return true;"])
+
 /-- The copied-owner ABI lends a private word buffer to the procedure and
     publishes its word only on success. Either ordinary exit returns custody. -/
-private def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : String)
-    (mayFault ieee embedded byValue workspace : Bool) (frames : Frames) : Result Wrapper := do
+def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : String)
+    (protect mayFault ieee embedded byValue workspace : Bool) (frames : Frames) : Result Wrapper := do
   let banked := frames.banked entry.name
   if byValue then throw "copied-buffer exports publish one word through a result pointer"
   entry.checkHostEntry (entry.args.take 2)
@@ -223,26 +256,15 @@ private def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : Strin
     else ([], [])
   let actuals := bankArgs ++ args.map (fun (_,i) => s!"&x{i}")
   let invoke := target ++ "(" ++ String.intercalate ", " actuals ++ ")"
-  let acquire := if workspace then "vv_workspace_snapshot(&x0, workspace, data, count)" else "vv_owner_from(&x0, data, count)"
-  let copy := if banked then
-      ["  if (!vive_allocation_allowed(&rows[0], count) || !" ++ acquire ++ ") return false;",
-       "  vv_issue_owner(&rows[0], &x0);"]
-    else if workspace then
-      ["  if (!vv_admits_allocation(0, 0) || !" ++ acquire ++ ") return false;",
-       "#ifdef VV_OBSERVE_OWNERS", "  x0.issued = true;", "#endif"]
-    else ["  if (!vv_copy_entry_owner(&x0, data, count)) return false;"]
+  let dispose := if banked then frames.dispose entry.name "rows" 0 args.length else []
+  let finish := copiedFinish invoke protect mayFault banked workspace dispose
   let lines := ["  if (!result || (count && !data)) return false;"] ++
     (if ieee then ["  if (!vv_ieee_admitted()) return false;"] else []) ++ bankInit ++
-    args.map (fun (s,i) => "  " ++ layout.ctype s.ty ++ s!" x{i};") ++
-    copy ++
-    ["  int status = " ++ invoke ++ ";",
-     (if mayFault then "  if (status >= 0) " else "  ") ++ (if workspace then "vv_owner_receipt(&x0);" else "vv_owner_drop(&x0);")] ++
-    (if banked then frames.dispose entry.name "rows" 0 args.length else []) ++
-    ["  if (status != 1) return false;", "  *result = x1;", "  return true;"]
+    args.map (fun (s,i) => "  " ++ layout.ctype s.ty ++ s!" x{i};")
   let signature := (if embedded then "static inline " else "") ++ "bool " ++ symbol ++ "(" ++ (if workspace then "vv_word_workspace *workspace, " else "") ++ "const uint64_t *data, size_t count, uint64_t *result)"
   let typedHeader := if workspace then
     some (hostHeaderStart symbol ++ "#include \"vive_frame.h\"\n" ++ cLinkage (signature ++ ";") ++ "#endif\n") else none
-  return {code := definition entry embedded signature ++ " {\n" ++ String.intercalate "\n" lines ++ "\n}",
+  return {code := definition entry embedded signature ++ " {\n" ++ String.intercalate "\n" lines ++ "\n" ++ finish ++ "\n}",
           signature, typedHeader, emitHeader := !embedded}
 
 def checkSymbol (symbol : String) (runtimeLinked : Bool) : Result Unit := do
@@ -280,7 +302,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   if entry.args.head?.any (fun s => s.live && s.ty == .owner) then
     if workspace && (mayFault || !OwnerHeaders.fixed proc 0) then
       throw "workspace input requires a stable owner header and ordinary exits"
-    return ← copiedBuffer layout entry symbol target mayFault module.fpEnvironment embedded byValue workspace module.frames
+    return ← copiedBuffer layout entry symbol target protectCancellation mayFault module.fpEnvironment embedded byValue workspace module.frames
   if workspace then throw "workspace export requires a copied owner input"
   let state := stateSlot? entry
   if let some s := state then
@@ -328,7 +350,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let binding := state.toList.map fun s => "  if (!vv_slot_state_bind(state, " ++ layout.dropName s.ty ++ ")) return false;"
   let code := typeDecl ++ definition entry embedded signature ++ " {\n" ++
     String.intercalate "\n" (guards ++ binding ++ (if banked then bankInit else []) ++ descriptors ++ locals) ++ "\n" ++ finish
-  let needsHostTypes := state.isSome || inputs.any fun i => i matches .host ..
+  let needsHostTypes := state.isSome || inputs.any fun i => i matches .host .. | .object _ (.slice .bytes)
   let typedHeader := if byValue || needsHostTypes || !objects.isEmpty then
     let hostIncludes := if needsHostTypes then
       let hostTypes := HostView.C.declarations layout.namePrefix layout.hostViews layout.viewABI.cBinding?

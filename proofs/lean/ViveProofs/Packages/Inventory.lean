@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Retention
+import ViveProofs.Packages.Naming
 import ViveProofs.Surface.RootSelection
 
 /-! Recover the source instance inventory from the graph and symbol table
@@ -170,31 +171,56 @@ private theorem pruned (image : ConcreteImage)
   · cases done; exact visible.workers search
 
 private theorem lowered (h : KeyLower.lowerInstances p entry all false others = .ok (graph,named))
-    (available : ∀ n ∈ others, concrete n ∈ all) :
-    named.map Prod.fst = all ∧ workerName named entry = entry ∧ Workers graph (translated named (entry::others)) := by
-  have facts : Result.Ensures (fun pair => pair.2.map Prod.fst = all ∧ workerName pair.2 entry = entry ∧
-      Workers pair.1 (translated pair.2 (entry::others))) (KeyLower.lowerInstances p entry all false others) := by
+    (unique : all.Nodup) (available : ∀ n ∈ others, concrete n ∈ all) :
+    named.map Prod.fst = all ∧ (named.map Prod.snd).Nodup ∧
+      workerName named entry = entry ∧ Workers graph (translated named (entry::others)) := by
+  have facts : Result.Ensures (fun pair => pair.2.map Prod.fst = all ∧ (pair.2.map Prod.snd).Nodup ∧
+      workerName pair.2 entry = entry ∧ Workers pair.1 (translated pair.2 (entry::others))) (KeyLower.lowerInstances p entry all false others) := by
     unfold KeyLower.lowerInstances
     simp only [Bool.false_and, Bool.false_eq_true, ↓reduceIte, pure_bind, Result.ensures_bind]
     intro rs _ image made
     obtain ⟨names,first⟩ := original_instances made
+    have numbered := Naming.numbered made unique
     have keep (g : Checked) (f : Checked) (ok : image.prune p g entry others = .ok f) :=
       pruned image first (by rw [names]; exact available) ok
     repeat' first
       | intro _
       | simp only [Result.ensures_bind,Result.ensures_pure,Result.ensures_throw,pure_bind]
-      | exact ⟨names,first,keep _ _ (by assumption)⟩
+      | exact ⟨names,numbered,first,keep _ _ (by assumption)⟩
       | split
   unfold Result.Ensures at facts
   exact facts _ h
 
+/-- With an entry, generation would name at least the root instance.
+    An empty symbol table therefore identifies the reused source graph. -/
+theorem reuse_of_unnamed {p : Checked} (h : p.specializeRoots (entry :: rest) = .ok (graph,[])) :
+    ∃ all, p.instancesFrom ((entry :: rest).map concrete) = .ok all ∧ sourceGraph? p all = .ok (some graph) := by
+  obtain ⟨_,_,h⟩ := Result.bind_ok h
+  obtain ⟨all,hit,h⟩ := Result.bind_ok h
+  change p.instancesFrom ((entry :: rest).map concrete) = .ok all at hit
+  obtain ⟨choice,selected,done⟩ := Result.bind_ok h
+  cases choice with
+  | some g =>
+    cases done
+    exact ⟨all,hit,selected⟩
+  | none =>
+    have c := covers hit
+    have root := c.roots (concrete entry) (by simp)
+    obtain ⟨names,_⟩ := lowered done (instances_exact hit).1 fun n m =>
+      c.roots (concrete n) (List.mem_map.mpr ⟨n,List.mem_cons_of_mem _ m,rfl⟩)
+    simp [←names] at root
+
+theorem reused_entry {p : Checked} (h : p.reachableNamed entry = .ok (graph,[])) :
+    ∃ all, p.reachableInstances entry = .ok all ∧ sourceGraph? p all = .ok (some graph) :=
+  reuse_of_unnamed ((Surface.RootSelection.singleton_iff p entry).mpr h)
+
 private theorem traversals {p : Checked} (h : p.specializeRoots roots = .ok (graph,named)) :
     p.instancesFrom (roots.map concrete) = .ok (inventory graph named) ∧
-    roots.head?.map (workerName named) = roots.head? ∧ Workers graph (translated named roots) := by
+    (named.map Prod.snd).Nodup ∧ roots.head?.map (workerName named) = roots.head? ∧ Workers graph (translated named roots) := by
   cases roots with
   | nil =>
     cases h
-    exact ⟨Vive.Analysis.Reachable.result_of_scan .finish,rfl,[],Vive.Analysis.Reachable.result_of_scan .finish,rfl⟩
+    exact ⟨Vive.Analysis.Reachable.result_of_scan .finish,by simp,rfl,[],Vive.Analysis.Reachable.result_of_scan .finish,rfl⟩
   | cons entry rest =>
     obtain ⟨_,_,h⟩ := Result.bind_ok h
     obtain ⟨all,hit,h⟩ := Result.bind_ok h
@@ -204,15 +230,15 @@ private theorem traversals {p : Checked} (h : p.specializeRoots roots = .ok (gra
     | some g =>
       cases done
       obtain ⟨names,same,r⟩ := reused ran
-      refine ⟨by change p.instancesFrom _ = .ok (graph.procs.map localInstance); rw [names]; exact hit,rfl,?_⟩
+      refine ⟨by change p.instancesFrom _ = .ok (graph.procs.map localInstance); rw [names]; exact hit,by simp,rfl,?_⟩
       rw [same]
       exact r.workers hit
     | none =>
       have c := covers hit
       have root := c.roots (concrete entry) (by simp)
-      obtain ⟨names,first,workers⟩ := lowered done fun n m =>
+      obtain ⟨names,numbered,first,workers⟩ := lowered done (instances_exact hit).1 fun n m =>
         c.roots (concrete n) (List.mem_map.mpr ⟨n,List.mem_cons_of_mem _ m,rfl⟩)
-      refine ⟨?_,congrArg some first,workers⟩
+      refine ⟨?_,numbered,congrArg some first,workers⟩
       cases named with
       | nil => simp [←names] at root
       | cons q qs =>
@@ -238,14 +264,15 @@ structure Inventory (p : Checked) (roots : List String) (graph : Checked)
   resolved : Covers p (roots.map concrete) (inventory graph named)
   needed : ∀ i, i ∈ inventory graph named ↔ Needed p (roots.map concrete) i
   count : (inventory graph named).length = if named.isEmpty then graph.procs.length else named.length
+  symbols : (named.map Prod.snd).Nodup
   entry : roots.head?.map (workerName named) = roots.head?
   workers : Workers graph (translated named roots)
 
 theorem native {p : Checked} (ran : p.specializeRoots roots = .ok (graph,named)) :
     Inventory p roots graph named := by
-  obtain ⟨found,first,live⟩ := traversals ran
+  obtain ⟨found,numbered,first,live⟩ := traversals ran
   obtain ⟨distinct,needed⟩ := instances_exact found
-  exact ⟨distinct,covers found,needed,(by unfold inventory; split <;> simp),first,live⟩
+  exact ⟨distinct,covers found,needed,(by unfold inventory; split <;> simp),numbered,first,live⟩
 
 /-- The public coverage reader exposes the same source dependency set
     as a native link of this one export. -/

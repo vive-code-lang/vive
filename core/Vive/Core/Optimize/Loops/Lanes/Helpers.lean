@@ -54,10 +54,13 @@ private def descriptor (ty : Ty) := ty == .bytes || ty == .mutbytes
 private structure Context where
   effects : EffectPlan
   accepts : Ty → Bool
+  ambientBinary : Bool
 
 private def Context.procedure? (c : Context) (name : String) : Option CheckedProc := do
   let p ← c.effects.procedure? name
-  guard (p.decl.nativeLeaf.isNone && p.decl.slots.all fun slot => c.accepts slot.ty)
+  guard (p.decl.slots.all fun slot => c.accepts slot.ty)
+  if let some leaf := p.decl.nativeLeaf then
+    guard (c.ambientBinary && (leaf matches .ambient (.binary .binary32 _)))
   return p
 
 mutual
@@ -137,7 +140,12 @@ private partial def enter (context : Context) (stack : List String) (speculative
   let post := Thunk.mk fun _ => do
     guard (p.code.size ≤ caller.mapperSteps)
     joins p
-  state ← walk context stack p slots post speculative 0 p.code.size state
+  if let some (.ambient (.binary .binary32 op)) := p.decl.nativeLeaf then
+    guard (!speculative)
+    state ← state.scalar (fun i => slots[i]!.ty) (.scalar 2 (.binary .binary32 op 0 1))
+    state := {state with body := {state.body with ambientBinary := true}}
+  else
+    state ← walk context stack p slots post speculative 0 p.code.size state
   let mut result := {caller with body := state.body, mapperSteps := state.mapperSteps}
   for (actual,formal) in args.zipIdx do
     if slots[formal]!.ty.isScalar then
@@ -149,8 +157,8 @@ end
 /-- Expand a demanded checked call into the enclosing lap's expression DAG.
     Scalar outputs return to their own actuals and byte views keep their root. -/
 def expand (effects : EffectPlan) (name : String) (caller : Lap) (args : List Nat)
-    (windows : List CallWindow := []) : Option Lap := do
-  let context : Context := ⟨effects, fun ty => ty.isScalar || descriptor ty⟩
+    (windows : List CallWindow := []) (ambientBinary := false) : Option Lap := do
+  let context : Context := ⟨effects, fun ty => ty.isScalar || descriptor ty, ambientBinary⟩
   enter context [name] false (← context.procedure? name) caller args windows
 
 /-- Evaluate a demanded ordinary word call with known live inputs. All results
@@ -158,7 +166,7 @@ def expand (effects : EffectPlan) (name : String) (caller : Lap) (args : List Na
     counts executed instructions across calls and loop iterations. -/
 def wordOutputs? (effects : EffectPlan) (name : String) :
     Option (Array (Option UInt64) → Option (Array (Option UInt64))) := do
-  let context : Context := ⟨effects, (· == .word)⟩
+  let context : Context := ⟨effects, (· == .word), false⟩
   let p ← context.procedure? name
   let actuals := List.range p.decl.args.length
   return fun inputs => do
@@ -167,7 +175,7 @@ def wordOutputs? (effects : EffectPlan) (name : String) :
       frame := inputs.map (·.map Value.literal), views := #[], cursors := #[], mapperSteps := 256 }
     let result ← enter context [name] false p start actuals []
     guard (result.body.terms.isEmpty && result.body.tests.isEmpty &&
-      result.body.reads.isEmpty && result.body.store.isNone)
+      result.body.reads.isEmpty && result.body.stores.isEmpty)
     result.frame.mapM fun
       | none => some none
       | some (.literal n) => some (some n)

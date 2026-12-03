@@ -16,7 +16,10 @@ inductive Position where
 private def position (x : Expr) : Read Position := do
   if let .literal _ n := x then return .literal n
   if let .unary t (.name k) := x then
-    if t.text == "edit" then return .cursor k (← name k.text)
+    if t.text == "edit" then
+      let place ← name k.text
+      request place .edit
+      return .cursor k place
   let s ← temporary
   discard <| value x (some s)
   return .relative s 0

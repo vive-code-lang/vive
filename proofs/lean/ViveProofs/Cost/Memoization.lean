@@ -193,4 +193,21 @@ theorem bounded (ok : g.Sparse) (pos : 0 < g.height) (local_ : g.Conforms visit)
   rw [run.result]
   exact ⟨hist,run,time,space⟩
 
+/-- The same transition conditions preserve the shape of every state
+    that the traversal handles, including the returned state on success. -/
+theorem states (local_ : g.Conforms visit) (start : g.state s) (ready : ∀ x ∈ todo, g.Ready x)
+    (run : Run visit todo s history out) :
+    (∀ f ∈ history, g.state f.state ∧ ∀ x ∈ f.input :: f.rest, g.Ready x) ∧
+      (∀ t, out = .ok t → g.state t) := by
+  induction run with
+  | empty => simp [start]
+  | failed bad => simp only [List.forall_mem_singleton]; exact ⟨⟨start,ready⟩,by simp⟩
+  | step ok run ih =>
+    obtain ⟨current,others⟩ := List.forall_mem_cons.mp ready
+    have step := local_ _ _ _ _ _ current start ok
+    have more := match step with
+      | .inl ⟨a,b⟩ => ih (b.symm ▸ start) (a.symm ▸ others)
+      | .inr ⟨_,eq,sent⟩ => ih sent.valid (eq.symm ▸ List.forall_mem_append.mpr ⟨sent.ready,others⟩)
+    exact ⟨List.forall_mem_cons.mpr ⟨⟨start,ready⟩,more.1⟩,more.2⟩
+
 end ViveProofs.Cost.Memoization

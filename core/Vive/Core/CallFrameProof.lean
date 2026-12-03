@@ -68,7 +68,7 @@ private theorem visited (path : Analysis.Visit (Step plan proc policy) start pc 
       exact ⟨_,.step seen rfl (edge atPC),fun kept => (same _ (Bool.and_eq_true_iff.mp kept).2).trans
         (valid (Bool.and_eq_true_iff.mp kept).1)⟩
 
-private theorem on_exit {proc : CheckedProc} (checksKey : checks (bodies p) plan (name,i,ok) = true)
+theorem on_exit {proc : CheckedProc} (checksKey : checks (bodies p) plan (name,i,ok) = true)
     (found : p.procs.find? (·.decl.name == name) = some proc)
     (path : Analysis.Visit (Step plan proc policy) start pc slots)
     (exits : proc.code[pc]? = some (.ret ok)) :

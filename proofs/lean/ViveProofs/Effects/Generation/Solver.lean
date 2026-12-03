@@ -48,7 +48,7 @@ attribute [effect_steps] Records.pure Records.get Records.lift Records.error
   intro q x z h
   unfold Reads equate at h
   split at h <;> cases h
-  exact Change.fixed rfl rfl rfl
+  exact Change.fixed rfl rfl
 
 @[effect_steps] theorem specify_records (s v t) : Records False (specify s v t) :=
   equate_records ..
@@ -89,7 +89,7 @@ private theorem no_atSite : ¬Reads (atSite s code msg) q (v : α) z := by intro
   intro q x z h
   simp [ViveProofs.Parser.reads_ite, no_atSite, reads_set, and_assoc, exists_eq_left', exists_and_left] at h
   obtain ⟨_,rfl⟩ := h
-  exact Change.fixed rfl rfl rfl
+  exact Change.fixed rfl rfl
 
 @[effect_steps] theorem bindObservation_records (t) : Records False (bindObservation t) := by
   unfold bindObservation
@@ -99,7 +99,7 @@ private theorem no_atSite : ¬Reads (atSite s code msg) q (v : α) z := by intro
   intro q x z h
   simp [ViveProofs.Parser.reads_ite, no_atSite, reads_set, and_assoc, exists_eq_left', exists_and_left] at h
   obtain ⟨_,rfl,_⟩ := h
-  exact Change.fixed rfl rfl rfl
+  exact Change.fixed rfl rfl
 
 @[effect_steps] theorem awaitObservation_records (t) : Records False (awaitObservation t) := by
   constructor
@@ -107,23 +107,34 @@ private theorem no_atSite : ¬Reads (atSite s code msg) q (v : α) z := by intro
   simp only [awaitObservation, reads_bind, ViveProofs.Parser.reads_get, and_assoc, exists_eq_left'] at h
   cases found : q.locals[t.text]? <;> simp [found, ViveProofs.Parser.reads_ite, no_atSite, reads_set, and_assoc, exists_eq_left', exists_and_left] at h
   obtain ⟨_,_,_,rfl,_⟩ := h
-  exact Change.fixed rfl rfl rfl
+  exact Change.fixed rfl rfl
 
 /-- Writing a procedure annotation is sound once the invocation has
     established its edge. Every other annotation can be written directly. -/
 theorem note_change (read : Reads (note site var target) q x z)
-    (edge : ∀ n, target = some (.procedure n) → n ∈ q.calls) : Change q z False := by
+    (edge : ∀ n, target = some (.procedure n) → n ∈ q.calls)
+    (request : ∀ n, target = some (.procedure n) → n ∈ q.templates →
+      Request q.templateCalls q.functionName site.key n) : Change q z False := by
   unfold note at read
   obtain ⟨_,u,first,write⟩ := (reads_bind ..).mp read
-  have prefix_ := (track_records _).success first
+  have step := (track_records _).success first
   cases write
-  refine ⟨prefix_.task, prefix_.calls, ?_⟩
-  intro old key v name hit
-  simp only [Std.HashMap.getElem?_insert] at hit
-  split at hit
-  · cases hit
-    exact prefix_.calls _ (edge name rfl)
-  · exact prefix_.covered old key v name hit
+  refine ⟨step.task,step.eligibility,False.elim,step.calls,?_,step.owner,⟨step.queue.templates,step.queue.ordered⟩,?_⟩
+  · intro old key v name hit
+    simp only [Std.HashMap.getElem?_insert] at hit
+    split at hit
+    · cases hit
+      exact step.calls _ (edge name rfl)
+    · exact step.covered old key v name hit
+  · intro old key v name hit mem
+    simp only [Std.HashMap.getElem?_insert] at hit
+    split at hit
+    next same =>
+      cases hit
+      have atKey := beq_iff_eq.mp same
+      subst key
+      exact step.carries (request _ rfl (step.queue.templates ▸ mem))
+    next => exact step.queued old key v name hit mem
 
 @[effect_steps] def procedure? : Option CallTarget → Option String
   | some (.procedure name) => some name
@@ -133,9 +144,7 @@ theorem note_change (read : Reads (note site var target) q x z)
     Records False (note site v target) := by
   constructor
   intro q x z h
-  apply note_change h
-  rintro n rfl
-  cases plain
+  apply note_change h <;> rintro n rfl <;> cases plain
 
 @[effect_steps] theorem physical_records (e bound code) : Records False (physical e bound code) := by
   unfold physical
@@ -146,40 +155,40 @@ theorem branches_no_scope (site : Site) (arms : Array α) (action : α → Solve
   unfold branches nested
   preserves_scopes
 
-private theorem Change.insert (sameTask : z.task = q.task) (sameExprs : z.exprs = q.exprs)
-    (added : z.calls = q.calls.insert n) : Change q z False := by
+private theorem Change.insert (sameTask : z.task = q.task) (eligibility : eligible z = eligible q) (sameExprs : z.exprs = q.exprs)
+    (added : z.calls = q.calls.insert n) (owner : z.functionName = q.functionName) (queue : Queue q z) :
+    Change q z False := by
   have grows (name : String) (mem : name ∈ q.calls) : name ∈ z.calls := by simp [added, mem]
-  exact ⟨by simp [sameTask], grows, fun h k v n hit => grows n (h k v n (sameExprs ▸ hit))⟩
+  refine ⟨by simp [sameTask],eligibility,False.elim,grows, fun h k v n hit => grows n (h k v n (sameExprs ▸ hit)), owner, queue, ?_⟩
+  unfold Queued
+  rw [queue.templates,owner,sameExprs]
+  exact fun h => h.grow queue.ordered
 
 @[effect_steps] theorem record_name (n : String) : Records False (modify fun q => {q with calls := q.calls.insert n}) := by
   apply Records.modify
   intro q
-  exact Change.insert rfl rfl rfl
+  exact Change.insert rfl rfl rfl rfl rfl (.same rfl rfl)
 
 /-- Register the selected name before annotating its site. In a template
     invocation the result slot is determined between these two updates. -/
-theorem procedure_records {read : Solve Var} (payload : Records False read) (put : Problem → Problem)
-    (sameTask : ∀ q, (put q).task = q.task) (sameExprs : ∀ q, (put q).exprs = q.exprs)
-    (added : ∀ q, (put q).calls = q.calls.insert n) :
-    Records False (do modify put; note site (← read) (some (.procedure n))) := by
-  constructor
-  intro q x z h
-  obtain ⟨_,_,update,read⟩ := (reads_bind ..).mp h
+theorem procedure_change {read : Solve Var} (payload : Records False read) (put : Problem → Problem)
+    (task : (put q).task = q.task) (eligibility : eligible (put q) = eligible q)
+    (sites : (put q).exprs = q.exprs) (added : (put q).calls = q.calls.insert n)
+    (owner : (put q).functionName = q.functionName) (queue : Queue q (put q))
+    (claimed : n ∈ (put q).templates → Request (put q).templateCalls (put q).functionName site.key n)
+    (h : Reads (do modify put; note site (← read) (some (.procedure n))) q x z) : Change q z False := by
+  obtain ⟨_,_,update,rest⟩ := (reads_bind ..).mp h
   cases update
-  obtain ⟨_,_,slot,write⟩ := (reads_bind ..).mp read
-  have first := Change.insert (sameTask q) (sameExprs q) (added q)
+  obtain ⟨_,_,slot,write⟩ := (reads_bind ..).mp rest
+  have first := Change.insert task eligibility sites added owner queue
   have mid := payload.success slot
   have last := note_change write (by
     rintro _ eq
     cases eq
-    exact mid.calls _ (by simp [added]))
+    exact mid.calls _ (by simp [added])) (by
+    rintro _ eq mem
+    cases eq
+    exact mid.carries (claimed (mid.queue.templates ▸ mem)))
   simpa only [false_or] using (first.then mid).then last
-
-@[effect_steps] theorem call_records (site : Site) (v : Var) (name : String) :
-    Records False (do
-      modify fun q => {q with calls := q.calls.insert name}
-      note site v (some (.procedure name))) :=
-  procedure_records (Records.pure v) (fun q => {q with calls := q.calls.insert name})
-    (fun _ => rfl) (fun _ => rfl) (fun _ => rfl)
 
 end ViveProofs.Effects.Generation

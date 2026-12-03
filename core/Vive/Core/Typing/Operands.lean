@@ -45,7 +45,7 @@ instance : Decidable (Formed (findDecl? rs Record.name) ps localOK t) :=
 
 def SlotType (rs : List Record) (params : List String) : Ty → Prop
   | .host (.record n) | .host (.slice (.record n)) => Found (findDecl? rs Record.name n) (·.isHostView = true)
-  | .host .text | .host (.slice .text) | .span | .bytes | .mutbytes => True
+  | .host .text | .host (.slice .text) | .span | .bytes | .mutbytes | .slice .bytes => True
   | .ref t | .slice t | .view _ t => Formed (findDecl? rs Record.name) params false t
   | t => Formed (findDecl? rs Record.name) params true t
 
@@ -145,14 +145,10 @@ private def element : Ty → Option Ty
 private def sized (t : Ty) := t.referent matches .array .. | .buf _ | .compact _ | .owner |
   .span | .bytes | .mutbytes | .view .. | .slice _ | .host (.slice _)
 
-private def hostElement : Ty → Option Ty
-  | .host (.slice e) => some (.host e.type)
-  | _ => none
-
 def Host (g : Env) : HostView.Op → Prop
   | .field d a n f i => g.ty a = .host (.record n) ∧ Found (g.record n) fun r =>
       r.isHostView ∧ Found r.fields[i]? fun field => field.name = f ∧ field.ty = g.ty d
-  | .get d a _ => hostElement (g.ty a) = some (g.ty d)
+  | .get d a _ => (g.ty a).hostElement? = some (g.ty d)
   | .textEq a b => g.ty a = .host .text ∧ g.ty b = .host .text
 
 instance : Decidable (Host g op) := by unfold Host; split <;> infer_instance
@@ -176,6 +172,10 @@ def Object (g : Env) : ObjectOp Nat Arg → Prop
   | .fill d a n => g.ty d = .array n (g.ty a)
   | .view d a .. => (g.ty d).isTypedView ∧ (g.ty a).isByteView ∧
       ((g.ty d).isExclusiveView → g.ty a = .mutbytes)
+  | .project d a _ pr => (g.ty d).isTypedView ∧ (g.ty a).isTypedView ∧
+      ((g.ty d).isExclusiveView → (g.ty a).isExclusiveView) ∧
+      (ObjectShape.projection g.records ((element (g.ty a)).getD .word)
+        ((element (g.ty d)).getD .word) pr.path).toOption = some pr
   | .read d a _ shape => (g.ty a).isTypedView ∧ element (g.ty a) = some (g.ty d) ∧
       shape.describes g.records (g.ty d)
   | .write a _ v shape => g.ty a = .view true (g.ty v) ∧ shape.describes g.records (g.ty v)

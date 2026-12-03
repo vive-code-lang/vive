@@ -139,11 +139,17 @@ open Vive.C.Scalar
 
 /-- Finite executions in the scalar fragment stay in one procedure.
     The outer Reference memory is carried through every step. -/
-inductive Related (q : CheckedProc) (w : Worker) (pcs : List Nat) (addr : Address) (mem : Memory) :
+inductive RelatedBy (view : Slots → Slots) (q : CheckedProc) (w : Worker) (pcs : List Nat) (addr : Address) (mem : Memory) :
     Next → Status → Prop where
-  | next (atPC : pc ∈ pcs) (aligned : Aligned w addr store slots) :
-    Related q w pcs addr mem (.next ⟨q,pc,slots⟩ [] mem) (.running ⟨Vive.C.label pc,store⟩)
-  | done (aligned : Aligned w addr store slots) :
-    Related q w pcs addr mem (.stop (.returned ok slots) mem) (.returned ok store)
+  | next (atPC : pc ∈ pcs) (aligned : Aligned w addr store (view slots)) :
+    RelatedBy view q w pcs addr mem (.next ⟨q,pc,slots⟩ [] mem) (.running ⟨Vive.C.label pc,store⟩)
+  | done (aligned : Aligned w addr store (view slots)) :
+    RelatedBy view q w pcs addr mem (.stop (.returned ok slots) mem) (.returned ok store)
+
+abbrev Related := RelatedBy id
+
+namespace Related
+export RelatedBy (next done)
+end Related
 
 end ViveProofs.Renderer.Workers

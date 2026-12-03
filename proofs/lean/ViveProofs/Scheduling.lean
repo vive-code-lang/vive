@@ -1,7 +1,10 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Surface.Frontend
+import ViveProofs.Scheduling.Scope
+import ViveProofs.Scheduling.Workers
 import ViveProofs.Scheduling.Fault
 import Vive.Compiler.Correspondence.Scheduling
+import Vive.Compiler.Correspondence.Tasks.History
 
 /-!
 VC-008, VC-015. The Reference scheduler chooses a leaf using the

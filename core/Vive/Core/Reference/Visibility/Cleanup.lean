@@ -59,9 +59,9 @@ def dispose (v : Option Value) (mem : Memory) := v.elim mem (fun x => release x 
 
 /-- Unwinding the projected frame releases exactly the same owners, in
 the same order. This also holds for a caller parked across a nested call. -/
-theorem Clean.unwind (clean : Clean m s) (mem : Memory) :
-    (erase m s).foldr dispose mem = s.foldr dispose mem := by
-  have same : (erase m s).map dispose = s.map dispose := by
+theorem project_unwind {m : Mask} {s : Slots} {edit : Value → Option Value} (safe : ∀ i v, m i = false → s[i]? = some (some v) → dispose (edit v) = release v) (mem : Memory) :
+    (project m edit s).foldr dispose mem = s.foldr dispose mem := by
+  have same : (project m edit s).map dispose = s.map dispose := by
     apply Array.ext_getElem?
     intro i
     simp only [Array.getElem?_map,erase,project,Array.getElem?_mapIdx]
@@ -73,11 +73,12 @@ theorem Clean.unwind (clean : Clean m s) (mem : Memory) :
       | false =>
         cases cell with
         | none => rfl
-        | some v =>
-          have eq := clean.inert visible h
-          change some (dispose none) = some (dispose (some v))
-          exact congrArg some eq.symm
+        | some v => exact congrArg some (safe i v visible h)
   simpa only [Array.foldr_map] using
     congrArg (fun (effects : Array (Memory → Memory)) => effects.foldr (fun f v => f v) mem) same
+
+theorem Clean.unwind (clean : Clean m s) (mem : Memory) :
+    (erase m s).foldr dispose mem = s.foldr dispose mem :=
+  project_unwind (edit := fun _ => none) (fun _ _ hidden slot => (clean.inert hidden slot).symm) mem
 
 end Vive.Core.Reference.Visibility

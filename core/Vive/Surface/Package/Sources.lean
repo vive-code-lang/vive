@@ -157,6 +157,7 @@ def FramedText.ofFile (src : String) (prepared : Source.FrameSource)
 
 structure Prepared where
   direct : Std.HashMap String FramedText := {}
+  lexical : Std.HashMap String Source.FrameInterface := {}
   index? : Option SourceIndex := none
   scope : Scope := {}
   infos : Array SourceInfo := #[]

@@ -159,6 +159,13 @@ use `cpu.avx cpu.fma` for VEX-encoded FMA because some runtimes report FMA
 without checking whether the OS saves AVX state. Build the surrounding code
 for the minimum supported CPU so the fallback can run there.
 
+In a declaration family, static expansion or fragment, begin an assembly
+line with `|>` to substitute braced parameters. For example,
+`|> movq ${width}, %[result]` with `width` bound to `16` supplies the
+x86 immediate `$16`. Bind an integer or a bare identifier. Bare words on
+the line remain literal. Ordinary `|` lines preserve all assembly text.
+Review the expanded instructions and clobbers for every granted variant.
+
 Select a module with `--use-module FROM TO` and grant the declaring module with `--trust-asm-module FILE`. DefraDB’s UUIDv5 worker selects the [native SHA-1 adapter](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/sha1/native_block.vive). The adapter imports the [instruction module](../std/native/sha1.vive), so the grant names that module.
 
 In the [byte reversal example](../tests/integration/native_assembly/main.vive), the entry and its assembly helper share one file. Grant it when exporting the C worker.

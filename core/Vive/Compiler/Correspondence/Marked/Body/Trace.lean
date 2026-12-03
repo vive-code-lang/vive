@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Marked.Outcome
+import Vive.Compiler.Correspondence.Marked.Unwind
 
 /-!
 # The point where the source starts cleanup
@@ -24,10 +24,18 @@ inductive Cause where
 
 inductive Exit where
   | success (v : Atom)
+  | output (values : List Binding)
+  | again (values : List Binding)
+  | enter (site : Surface.Site) (inputs : SavedInputs) (round : List Placement → Protocol)
+  | unwind (site : Surface.Site) (cause : Cause) (work : Unwind)
   | cleanup (site : Surface.Site) (cause : Cause) (pending : List Duty) (mode : Failure Atom)
 
 def Exit.protocol (ports : Ports) (i : Nat) : Exit → Protocol
+  | .output values => .returns true values
+  | .again values => .again values
+  | .enter _ xs next => .enter xs next
   | .success v => .returns true (ports.outputs true v)
+  | .unwind _ _ work => work.protocol
   | .cleanup _ _ pending mode => settle ports i pending mode
 
 /-- Control before a source return or cleanup. The conditional branches
@@ -35,7 +43,7 @@ are delayed so a run only constructs the continuations it visits. -/
 inductive Script where
   | unsupported (why : String)
   | stop (exit_ : Exit)
-  | call (name : String) (inputs : List Binding) (next : Bool → Script)
+  | call (name : Target) (inputs : List Binding) (next : Bool → Script)
   | test (pred : Test) (next : Bool → Script)
 
 def Script.protocol (ports : Ports) (index : Nat) : Script → Protocol
@@ -96,7 +104,11 @@ theorem split (seen : Accepts env ok out (Script.protocol ports i script) calls)
 binding's current value. The resulting publication is the primary error
 folded through the selected policies, or the modeled trap. -/
 def Disposition (env : Tape) (ports : Ports) (calls : List Exchange) (ok : Bool) (out : Slots) : Exit → Prop
-  | .success value => calls = [] ∧ ok = true ∧ out[ports.tag]! = some (.word 0) ∧ out[ports.payload]! = value.value env
+  | .again _ => False
+  | .enter _ xs next => Accepts env ok out (.enter xs next) calls
+  | .output values => calls = [] ∧ ok = true ∧ Fits env values out
+  | .success value => calls = [] ∧ ok = true ∧ ports.Written true (value.value env) out
+  | .unwind _ _ work => ok = false ∧ ∃ owners, work.active env = some owners ∧ Finalized owners calls
   | .cleanup _ _ pending mode =>
     let live := pending.map (·.held env)
     Finalized live calls ∧ ∀ initial, HasError env mode initial → ReadableReplies live calls →
@@ -105,11 +117,15 @@ def Disposition (env : Tape) (ports : Ports) (calls : List Exchange) (ok : Bool)
 theorem disposition (ok_ : Accepts env ok out (Exit.protocol ports i stop) calls)
     (current : env.calls.drop i = calls) : Disposition env ports calls ok out stop := by
   cases stop with
+  | again _ => cases ok_
+  | enter _ _ _ => exact ok_
+  | output values =>
+    cases ok_ with
+    | returns written => exact ⟨rfl,rfl,written⟩
   | success atom =>
     cases ok_ with
-    | returns same =>
-      simp only [Ports.outputs, Fits, List.forall_mem_cons] at same
-      exact ⟨rfl, rfl, same.1, same.2.1⟩
+    | returns same => exact ⟨rfl,rfl,ports.written same⟩
+  | unwind _ _ _ => exact Unwind.finalized ok_
   | cleanup site why pending mode =>
     exact ⟨ok_.finalized, fun _ initial readable => publishes ok_ current initial readable⟩
 

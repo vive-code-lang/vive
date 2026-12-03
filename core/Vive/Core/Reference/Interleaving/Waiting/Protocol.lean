@@ -62,6 +62,10 @@ private theorem channelWait (wait : runtime.prim (.inl (.channel op)) x g (event
   change (Link.runtime System.runtime (Channel.runtime 1)).prim (.inr op) x.1 g.1 (event cfg).1 = some .wait at raw
   exact queueWait (rightWait raw)
 
+theorem publication_wait (wait : runtime.prim (.inr (.inl op)) x g (event cfg) = some .wait) :
+    (Frame.runtime (AtomicLibrary.runtime Standard.ticket)).prim op x.2.1 g.2.1 1 = some .wait :=
+  leftWait (rightWait wait)
+
 private theorem publicationWait (wait : runtime.prim (.inr (.inl op)) x g (event cfg) = some .wait) : op = .poll := by
   obtain ⟨_,_,raw⟩ := localWait (leftWait (rightWait wait))
   cases op <;> first | rfl | (simp only [AtomicLibrary.runtime] at raw; split at raw <;> cases raw)

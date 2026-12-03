@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Provider.Prefix
+import Vive.Core.Reference.Provider.World
 
 /-! Derive an activation invariant on the actual sequential interpreter.
     A local call proves the invariant at its entry and a resumption rule
@@ -17,12 +17,6 @@ theorem Prefix.of_reachable (h : Reachable p policy root args initial proc pc sl
   induction run with
   | entry => exact .begin
   | step _ ran ih => exact .next ih (.ordinary ran)
-
-/-- Relate the initial and current slots of one activation at its PC. -/
-abbrev Invariant := CheckedProc → Slots → Nat → Slots → Prop
-
-def Invariant.Exit (holds : Invariant) (q : CheckedProc) (start : Slots) (ok : Bool) (s : Slots) :=
-  ∃ pc, holds q start pc s ∧ q.code[pc]? = some (.ret ok)
 
 structure Simulation (p : Checked) (policy : RunPolicy) (supply : Supply) (holds : Invariant) : Prop where
   jump : ∀ {q input pc s dst}, holds q input pc s → q.code[pc]? = some (.jump dst) → holds q input dst s
@@ -49,71 +43,33 @@ namespace Simulation
 
 variable {holds : Invariant}
 
-private def Resumes (holds : Invariant) (root : CheckedProc) (initial : Slots) (q : CheckedProc) (input : Slots) :
-    List Machine.Continuation → Prop
-  | [] => q = root ∧ input = initial
-  | k :: rest => ∀ ok slots, holds.Exit q input ok slots → ∃ caller,
-      holds k.caller.proc caller (if ok then k.yes else k.no)
-        (restoreArgs k.caller.slots k.args (restoreParents k.parents slots)) ∧
-      Resumes holds root initial k.caller.proc caller rest
+private def constant (h : Invariant) : World Unit :=
+  ⟨fun _ _ => True, fun _ => True.intro, fun _ _ => True.intro, fun _ _ => True, fun _ => h⟩
 
-private def State (holds : Invariant) (root : CheckedProc) (initial : Slots) (f : Machine.Frame)
-    (stack : List Machine.Continuation) :=
-  ∃ input, holds f.proc input f.pc f.slots ∧ Resumes holds root initial f.proc input stack
-
-private def Next (holds : Invariant) (root : CheckedProc) (initial : Slots) : Machine.Next → Prop
-  | .next f stack _ => State holds root initial f stack
-  | .stop (.returned ok slots) _ => holds.Exit root initial ok slots
-  | .stop (.fault _) _ => True
-
-private theorem step (sim : Simulation p policy supply holds) (given : Supplies p oracle supply)
-    (h : State holds root initial f stack) (ran : Step p policy oracle f stack m host out final) :
-    Next holds root initial out := by
-  obtain ⟨input, active, suspended⟩ := h
-  cases ran with
-  | foreign invoke =>
-    cases invoke with
-    | dispatch site prepared found native answer =>
-      exact ⟨_, sim.foreign active site prepared (resolved found) native (given _ _ _ found native _ _ _ _ _ answer),
-        suspended⟩
-  | ordinary move =>
-    cases InstructionStep.observed move with
-    | fault _ => trivial
-    | jump site => exact ⟨_, sim.jump active site, suspended⟩
-    | op site raw => exact ⟨_, sim.op active site raw, suspended⟩
-    | refused site no => exact ⟨_, sim.preflight active site no, suspended⟩
-    | call site prepared found ordinary =>
-      obtain ⟨entered, resume⟩ := sim.call active site prepared found ordinary
-      exact ⟨_, entered, fun ok result exit => ⟨_, resume ok result exit, suspended⟩⟩
-    | ret site =>
-      cases stack with
-      | nil =>
-        obtain ⟨rfl, rfl⟩ := suspended
-        exact ⟨_, active, site⟩
-      | cons k rest => exact suspended _ _ ⟨_, active, site⟩
+private theorem rules (sim : Simulation p policy supply holds) (given : Supplies p oracle supply) :
+    (constant holds).Rules p policy oracle where
+  jump h site := sim.jump h site
+  op h site _ ran := ⟨(), True.intro, True.intro, sim.op h site ran⟩
+  preflight h site prep := sim.preflight h site prep
+  call h site prep found ordinary _ := by
+    obtain ⟨child, save⟩ := sim.call h site prep found ordinary
+    exact ⟨child, fun _ _ => save⟩
+  foreign h site prep found native _ observed :=
+    ⟨(), True.intro, True.intro, sim.foreign h site prep (resolved found) native (given _ _ _ found native _ _ _ _ _ observed)⟩
 
 theorem prefix_ (sim : Simulation p policy supply holds) (given : Supplies p oracle supply)
     (entered : holds root (entrySlots root args) 0 (entrySlots root args))
     (run : Prefix p policy oracle root args m host f stack mem state) :
     ∃ input, holds f.proc input f.pc f.slots := by
-  have kept : State holds root (entrySlots root args) f stack := by
-    induction run with
-    | begin => exact ⟨_, entered, rfl, rfl⟩
-    | next _ move ih => exact sim.step given ih move
-  obtain ⟨start, valid, _⟩ := kept
-  exact ⟨start, valid⟩
+  obtain ⟨_, _, _, active⟩ := (sim.rules given).prefix_ (start := ()) True.intro entered run
+  exact active
 
 theorem returned (sim : Simulation p policy supply holds) (given : Supplies p oracle supply)
     (entered : holds root (entrySlots root args) 0 (entrySlots root args))
     (run : Execution p policy oracle (Machine.frame root args) [] m host (.returned ok result) mem state) :
     holds.Exit root (entrySlots root args) ok result := by
-  have all {f stack m u out n v} (move : Execution p policy oracle f stack m u out n v)
-      (valid : State holds root (entrySlots root args) f stack) :
-      Next holds root (entrySlots root args) (.stop out n) := by
-    induction move with
-    | stop last => exact sim.step given valid last
-    | next first _ ih => exact ih (sim.step given valid first)
-  exact all run ⟨_, entered, rfl, rfl⟩
+  obtain ⟨_, _, _, ret⟩ := (sim.rules given).returned (start := ()) True.intro entered run
+  exact ret
 
 end Simulation
 end Vive.Core.Reference.Provider

@@ -68,6 +68,23 @@ failed:
   return err
 end
 
+proc copied_array in x:word result?:word ok = result err =
+  locals data:array<word,2> copy:array<word,2> view:slice<word> a:ref<word> b:ref<word> next:word
+  array.fill data x
+  dup copy data
+  slice.open view copy 0 1 ?
+  array.get b copy 1 ?
+  set next 99
+  array.exchange data 0 next ?
+  set next 42
+  array.exchange data 1 next ?
+  slice.get a view 0 ?
+  dup next a
+  dup result b
+  add result result next
+  return ok
+end
+
 proc owners in x:word result?:word ok = result err =
   locals a:owner b:owner cells:array<owner,2> item:ref<owner>
   owner.from a x ?

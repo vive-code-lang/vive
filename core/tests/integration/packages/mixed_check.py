@@ -229,6 +229,128 @@ fn score(x) -> out
         'status': 'ok', 'result': 34}
 
 
+def package_codes(tmp):
+    """A C enum and Vive dispatch share ordinals even without provider bodies."""
+    tags, app, cache = tmp/'tags', tmp/'dispatch', tmp/'dispatch-cache'
+    tags.mkdir()
+    app.mkdir()
+    (tags/'vive.toml').write_text('[package]\nname="tags"\nversion="1"\n')
+    (tags/'codes.vive').write_text('record EntrySize Large:u8 derive copy forget\n'
+                                  'namespace kind\ncodes Kind c VIVE_CODES_KIND lookup decode\n'
+                                  '  Other ITEM\n  Small=0x21 Large Sqall\n'
+                                  '  FirstTag MultiwordTestCase=65535 MultiwordTestCode\nend\n')
+    (tags/'getter.vive').write_text("""import codes.vive
+codes Channel c VIVE_CODES_CHANNEL lookup channel by label
+  columns kind:u8 label:bytes
+  First Kind::Small "one"
+  Second Kind::Large "\\xffA\\07"
+end
+codes Sample c VIVE_CODES_SAMPLE
+  columns gain:f32 delay:f64
+  Zero -0.0 -5e-324
+  Near 1.00000005960464477539062500001 -1.00000000000000011102230246251565404236316680908203126
+  Far 1e999 -0.0
+end
+type Size = EntrySize
+family Select(operation)
+  fn operation() -> result:word
+    let tag:u8
+    tag = Kind::Small
+    let Kind:Size
+    pack Kind tag
+    return Word(Kind.Large)
+""")
+    (tags/'lib.vive').write_text("""import getter.vive
+instantiate Select(selected)
+""")
+    assert command('run', tags, cache, '--entry', 'selected') == {'status': 'ok', 'result': 33}
+    command('pack', tags, cache, '-o', tmp/'tags.vpkg')
+    (app/'vive.toml').write_text('[package]\nname="dispatch"\nversion="1"\n'
+        '[dependencies]\ntags={artifact="../tags.vpkg"}\n[exports]\nsize="vive_size"\n'
+        'read_kind="vive_read"\nknown="vive_known"\nrank="vive_rank"\nroute="vive_route"\nsample="vive_sample"\n')
+    (app/'lib.vive').write_text("""family Choose(big)
+  fn size tag:word -> value:word
+    match tag
+      Kind::ITEM | Kind::Small => 4
+      big => 8
+      _ => fail
+instantiate Choose(Kind::Large)
+fn read_kind name:bytes -> tag:word = kind_decode(name)?
+fn known tag:word -> yes:word = tag in Kind::*
+fn rank tag:word -> position:word
+  i = 0
+  static for member in Kind
+    if tag == Kind::{member}
+      return i
+    i = i +% 1
+  fail
+fn route name:bytes -> kind:word
+  id = channel(name)?
+  return Channel_kind[id]
+fn sample(id:word) -> gain:word, delay:word
+  x = Sample_gain[id]
+  y = Sample_delay[id]
+  return x.bits, y.bits
+""")
+    command('build', app, cache, '--kind', 'static', '--header', tmp/'tags.h', '-o', tmp/'libtags.a')
+    (tmp/'use.c').write_text("""#include "tags.h"
+#include <string.h>
+#define SAMPLE(name, id, a, b) {a, b},
+static const struct { float gain; double delay; } values[] = { VIVE_CODES_SAMPLE(SAMPLE) };
+#define ENTRY(name, id) name = id,
+enum Kind { VIVE_CODES_KIND(ENTRY) };
+#define ROW(name, id, kind, label) {kind, label},
+static const struct { int kind; const char *label; } channels[] = { VIVE_CODES_CHANNEL(ROW) };
+int main(void) {
+    uint64_t n;
+    const uint32_t gains[] = {0x80000000, 0x3f800001, 0x7f800000};
+    const uint64_t delays[] = {0x8000000000000001, 0xbff0000000000001, 0x8000000000000000};
+    for (unsigned i = 0; i < 3; ++i) {
+        uint32_t gain;
+        uint64_t delay, a, b;
+        memcpy(&gain, &values[i].gain, sizeof gain);
+        memcpy(&delay, &values[i].delay, sizeof delay);
+        if (gain != gains[i] || delay != delays[i]) return 1;
+        if (!vive_sample(i, &a, &b) || a != gain || b != delay) return 1;
+    }
+    uint64_t a = 1, b = 2;
+    if (vive_sample(3, &a, &b) || a != 1 || b != 2) return 1;
+    if (Large != 34 || MultiwordTestCode != 65536) return 1;
+    if (!vive_known(Large, &n) || !n || !vive_known(32, &n) || n) return 1;
+    const unsigned char *label = (const unsigned char *)channels[1].label;
+    if (!vive_route(label, 4, &n) || n != Large || n != channels[1].kind) return 1;
+    if (vive_route((const uint8_t *)"Second", 6, &n) || n != Large) return 1;
+    if (label[0] != 255 || label[1] != 'A' || label[2] || label[3] != '7') return 1;
+    #define CHECK(name, id) if (!vive_read((const uint8_t *)#name, sizeof(#name)-1, &n) || n != id) return 1;
+    VIVE_CODES_KIND(CHECK)
+    uint64_t index = 0;
+    #define RANK(name, id) if (!vive_rank(id, &n) || n != index++) return 1;
+    VIVE_CODES_KIND(RANK)
+    const uint8_t *name = (const uint8_t *)" MultiwordTestCode" + 1;
+    if (!vive_read(name, 17, &n) || n != MultiwordTestCode) return 1;
+    n = 17;
+    if (vive_read(name, 0, &n) || vive_read(name, 16, &n) || n != 17) return 1;
+    if (vive_read((const uint8_t *)"MultiwordTestCade", 17, &n) || n != 17) return 1;
+    if (vive_read((const uint8_t *)"S\\0all", 5, &n) || n != 17) return 1;
+    return !(vive_size(Large, &n) && n == 8 && vive_size(ITEM, &n) && n == 4);
+}
+""")
+    for cc in ('cc', 'c++'):
+        subprocess.run([cc, tmp/'use.c', tmp/'libtags.a', '-o', tmp/'use'], check=True)
+        subprocess.run([tmp/'use'], check=True)
+
+    getter = tags/'getter.vive'
+    original = getter.read_text()
+    for key, error in ((r'"\xff\x41\07"', "duplicate"), ('""', "empty")):
+        getter.write_text(original.replace('"one"', key))
+        command('check', tags, cache, error=error + " lookup key")
+    for invalid in ('1e-', '2147483648'):
+        getter.write_text(original.replace('Zero -0.0', 'Zero ' + invalid))
+        command('check', tags, cache, error="Sample_gain: expected a decimal f32 literal")
+    getter.write_text(original.replace('First Kind::Small', 'First Kind::MultiwordTestCode'))
+    command('check', tags, cache, error="line 4: Channel_kind: 'Kind::MultiwordTestCode' does not fit u8")
+
+
 def framed_windows(tmp):
     """A window has its own extent. Its lifetime ends on either call exit."""
     source = tmp/'windows.vive'
@@ -309,6 +431,7 @@ def main():
         signed_view(tmp)
         package_framed_peer(tmp)
         package_generated_peer(tmp)
+        package_codes(tmp)
         framed_windows(tmp)
         checked_offsets(tmp)
         p=tmp/'lib'

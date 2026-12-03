@@ -91,7 +91,7 @@ def suite(work):
 
     cold, lib = build("cold", "--emit-dir", work/"c")
     readers(lib, "little", 4)
-    assert len(cold["checked"]) == 5 and len(cold["objects"]) == 6
+    assert len(cold["checked"]) == 5 and len(cold["objects"]) == 4, cold
     assert len([s for s in cold["objects"] if "wire_5f_copy" in s]) == 1
     assert any(cold["imported_bodies"].values())
     sites = json.loads((work/"c/bounds.json").read_bytes())
@@ -569,15 +569,35 @@ def propagated_effect(work):
     assert changed["checked"] == ["touch"] and changed["refreshed_packages"] == ["forwarder@1"], changed
     after = invoke(client,cache,"interface")["optimization"]["forward"]["during"]
     assert after["writes"] == 1
+    # Reopening a refreshed body can reuse its frame. Moving it must still
+    # update the located declaration that an archive consumer opens.
+    path = client/"lib.vive"
+    forward = path.read_text()
+    sibling = forward.replace("proc forward ", "proc sibling ")
+    archive = work/"forward.vpkg"
+    for line, text in ((2, forward + sibling), (6, sibling + forward)):
+        path.write_text(text)
+        report = invoke(client,cache,"pack","--body","forward","-o",str(archive))
+        assert "forward" in report["reused"]
+        with ZipFile(archive) as z:
+            members = json.loads(z.read("interface.json"))["members"]
+            i = next(i for i, m in enumerate(members) if m["signature"]["name"] == "forward")
+            body = json.loads(z.read(f"bodies/{i}.json"))
+            assert body["decl"]["body"][0]["location"] == f"forwarder@1/lib.vive:{line}"
 
 
 def resident_queue(work):
-    src = HERE/"queue"
-    archive = invoke(src, work/"queue-cache", "build", "--header", work/"queue.h", "--kind", "static",
-                     "-o", work/"queue.a")
-    subprocess.run(["c++", "-std=c++20", "-I", work, "-I", ROOT/"core/runtime", src/"client.cc",
-                    archive["output"], "-o", work/"queue"], check=True)
-    subprocess.run([work/"queue"], check=True)
+    src = shutil.copytree(HERE/"queue", work/"queue-source")
+    source = src/"lib.vive"
+    original = source.read_text()
+    # A signature edit joins and leaves the group while the other workers stay cached.
+    for shared in (False, True, False):
+        source.write_text(original.replace("slots<Other>", "slots<Queue>") if shared else original)
+        archive = invoke(src, work/"queue-cache", "build", "--header", work/"queue.h", "--kind", "static",
+                         "-o", work/"queue.a")
+        subprocess.run(["c++", "-std=c++20", "-I", work, "-I", ROOT/"core/runtime", src/"client.cc",
+                        archive["output"], "-o", work/"queue"], check=True)
+        subprocess.run([work/"queue", *(["shared"] if shared else [])], check=True)
 
 
 def saved_move(work):
@@ -628,18 +648,32 @@ fn rotate(a b:f32) -> result:f32
     assert result.value == 0x7f800001
 
     # A host starts with empty banks. Editing the caller to save a word
-    # changes the move in its unchanged callee too.
+    # changes its shared callee's move. The state entry also calls `answer`,
+    # which carries no banks and must not connect the two entries.
     class Item(ctypes.Structure):
         _fields_ = [("value", ctypes.c_uint64)]
 
+    with (src/"vive.toml").open("a") as manifest:
+        manifest.write('remember="vive_remember"\nrelay="vive_relay"\n')
     product = """places: word
 record Item repr C value:word derive copy forget
-private fn relay(take src:Item) -> dst:Item
+fn answer -> value
+  value = 42
+proc remember in state:slots<word> ok = err =
+  locals value:word
+  call answer value ?
+  slots.reserve state 1 ?
+  slots.put state 0 value ?
+  return ok
+end
+fn relay(take src:Item) -> dst:Item
   move src dst
 fn rotate(take src:Item) -> dst:Item
+  let marker:word
+  invoke answer marker ?
 """
     call = "  invoke relay src dst ?\n"
-    saved = "  save src 42\n" + call + """  let got:word
+    saved = "  save src marker\n" + call + """  let got:word
   restore got dst else undo
   eq got 42 else undo
   return
@@ -647,7 +681,7 @@ fn rotate(take src:Item) -> dst:Item
   drop(dst)
   fail
 """
-    for name, body in [("plain", call), ("saved", saved)]:
+    for name, body in [("plain", call), ("saved", saved), ("restored", call)]:
         (src/"lib.vive").write_text(product + body)
         report = invoke(src, work/"banks-cache", "emit", "-o", work/f"{name}-product")
         assert bool(report["runtime"]) == (name == "saved"), report
@@ -719,7 +753,12 @@ def helper_objects(work):
 
     observe(src, "one-caller", (9, 17))
     source.write_text(source.read_text().replace("add out n 1\n", "add out n 2\n"))
-    assert observe(src, "local-edit", (11, 17)) == {symbol["compute"]}
+    assert observe(src, "local-edit", (11, 17)) == {"vive_compute"}
+    local = source.read_text()
+    source.write_text(local.replace("add out n 10", "call compute n out ?"))
+    assert symbol["compute"] in observe(src, "shared-entry", (11, 11))
+    source.write_text(local)
+    observe(src, "private-entry", (11, 17))
     one = wrapper_package("single", ["compute"])
     invoke(one, cache, "pack", "-o", work/"single.vpkg")
     source.write_text(source.read_text().replace("add out n 10", "call bump n out ?"))
@@ -935,25 +974,51 @@ def codecs(work):
 def inline_exports(work):
     app = work / "inline"
     app.mkdir()
-    (app / "vive.toml").write_text("""[package]
+    shutil.copy(HERE.parent / "native_assembly/lanes.vive", app)
+    manifest = """[package]
 name = "ratios"
 version = "1"
+sources = ["lib.vive", "lanes.vive"]
 [exports]
+main = "vive_lanes"
 ratio = "vive_ratio"
 scale = "vive_scale"
 typed = "vive_typed"
 ambient_bits = "vive_ambient"
 accumulate = "vive_add"
+mix = "vive_mix"
+lookup = "vive_lookup"
+segment = "vive_segment"
 [native]
-inline = ["vive_ratio", "vive_scale", "vive_typed", "vive_ambient", "vive_add"]
-""")
+inline = ["vive_lanes", "vive_ratio", "vive_scale", "vive_typed", "vive_ambient", "vive_add", "vive_mix", "vive_lookup", "vive_segment"]
+"""
     src = app / "lib.vive"
     src.write_text("""places: word
 record Counter repr C value:word derive copy forget
+record Key repr C align 8 index:range<0,5> derive copy forget
+fn segment(parts:slice<bytes>, index) -> value
+  let row:bytes
+  slice.get row parts index ?
+  value = row.u32le[0]
+fn lookup(keys:slice<Key>, src:view<Key>, dst:mutview<Key>)
+  let key:ref<Key>, item:Key, idx:range<0,5>, i:word
+  slice.get key keys 0 ?
+  idx = key.index
+  int.cast i idx ?
+  item = src[i]
+  view.write dst 0 item ?
 fn accumulate(edit dst:Counter, src:ref<Counter>)
   dst.value = dst.value +% src.value
+private fn first(src:bytes) -> x = src[0]?
+fn mix(edit dst:mutbytes, src:bytes)
+  invoke first(src[1,1],x)?
+  dst[0] = dst[0] ^ x
+record Multiplier factor:word derive copy forget
+private fn multiplier x -> result:Multiplier
+  result = Multiplier(x)
 fn scale(val x) -> y
-  y = x *% 3
+  m = multiplier(x)?
+  y = m.factor *% 3
 fn ratio(x, d) -> q, r
   scaled = scale(x)?
   divmod q r scaled d ?
@@ -967,23 +1032,54 @@ fn ambient_bits a b -> bits
   z = plus(x, y)?
   return z.bits
 """)
-    error = invoke(app, work/"cache", "build", success=False)
-    assert "requires --trust-foreign-module" in error, error
-    with (app/"vive.toml").open("a") as manifest:
-        manifest.write('trust = ["ratios@1/lib.vive"]\n')
+    ambient, assembly = "ratios@1/lib.vive", "asm:ratios@1/lanes.vive"
+    for grant, missing in ((assembly, "foreign"), (ambient, "asm")):
+        (app/"vive.toml").write_text(manifest + f'trust = ["{grant}"]\n')
+        error = invoke(app, work/"cache", "build", success=False)
+        assert f"requires --trust-{missing}-module" in error, error
+    (app/"vive.toml").write_text(manifest + f'trust = ["{ambient}", "{assembly}"]\n')
     client = app / "client.c"
     client.write_text("""#include "api.h"
 #include <fenv.h>
+#ifdef __cplusplus
+template<auto f> uint64_t scaled(uint64_t x) {
+    uint64_t y;
+    return f(x, &y) ? y : 0;
+}
+#endif
 int main(void) {
     uint64_t q = 42, r = 43;
+    uint64_t width, expected = 1;
+#if defined(__x86_64__) && !defined(VIVE_DISABLE_ASM)
+    if (__builtin_cpu_supports("avx512f") && __builtin_cpu_supports("avx512cd")) expected = 16;
+    else if (__builtin_cpu_supports("avx2")) expected = 8;
+#endif
+    if (!vive_lanes(&width) || width != expected) return 15;
+    const uint8_t bytes[] = {1, 2, 3, 4};
+    vv_bytes parts[] = {{bytes, 4}, {(const uint8_t *)&width, sizeof width}};
+    if (vive_segment(parts, 2, 0, &width) || width != expected) return 16;
+    if (!vive_segment(parts, 1, 0, &width) || width != 0x04030201) return 17;
+    vv_obj_Key key[2], rows[2], dst_key;
+    key[0].f0 = 1;
+    key[1].f0 = rows[0].f0 = 6;
+    rows[1].f0 = 5;
+    dst_key.f0 = 0;
+    // The slice validates all initialized elements. The raw view validates only reads.
+    if (vive_lookup(key, 2, rows, 2, &dst_key, 1) || dst_key.f0 != 0) return 12;
+    if (!vive_lookup(key, 1, rows, 2, &dst_key, 1) || dst_key.f0 != 5) return 13;
+    key[0].f0 = 0;
+    if (vive_lookup(key, 1, rows, 2, &dst_key, 1) || dst_key.f0 != 5) return 14;
     vv_obj_Counter a, b;
     a.f0 = 4;
     b.f0 = 3;
     if (vive_add(&a, &a) || !vive_add(&a, &b) || a.f0 != 7) return 9;
+    uint8_t dst = 4, src[] = {0, 5};
+    if (vive_mix(src, 1, src, 2) || !vive_mix(&dst, 1, src, 2) || dst != 1) return 10;
     if (vive_ratio(5, 0, &q, &r) || q != 42 || r != 43) return 1;
     if (!vive_ratio(5, 2, &q, &r) || q != EXPECT || r != 1) return 2;
 #ifdef EXTERNAL
     if (!(&vive_ratio)(5, 2, &q, &r) || q != EXPECT || r != 1) return 3;
+    if (scaled<VIVE_INLINE_FN(vive_scale)>(5) != 2 * EXPECT + 1) return 11;
 #endif
     volatile uint32_t one = 0x3f800000, half_ulp = 0x33800000;
     uint32_t bits;
@@ -999,7 +1095,7 @@ int main(void) {
         if factor == 5:
             src.write_text(src.read_text().replace("*% 3", "*% 5"))
         archive = invoke(app, work/"cache", "build", "--header", app/"api.h", "--kind", "static")
-        for cc, options in (("cc", []), ("c++", ["-std=c++20", "-DEXTERNAL", archive["output"]])):
+        for cc, options in (("cc", ["-DVIVE_DISABLE_ASM"]), ("c++", ["-std=c++20", "-DEXTERNAL", archive["output"]])):
             subprocess.run([cc, "-O2", "-I", ROOT/"core/runtime", f"-DEXPECT={5*factor//2}",
                             client, *options, "-lm", "-o", app/"client"], check=True)
             subprocess.run([app/"client"], check=True)

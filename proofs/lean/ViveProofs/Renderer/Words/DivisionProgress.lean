@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Words.Progress
+import ViveProofs.Renderer.Words.Division
 
 /-! Definite initialization after the quotient and remainder step. -/
 namespace ViveProofs.Renderer.Words.Division

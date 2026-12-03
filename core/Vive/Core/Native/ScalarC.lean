@@ -1,4 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Header.Counters
+import Vive.C.Scalar.Header.Product
+import Vive.C.Scalar.Header.SignedShift
+import Vive.C.Scalar.Definitions
 import Vive.Core.Native.Lowering
 import Vive.Core.Native.Prepare
 import Vive.Core.Typing
@@ -10,36 +14,33 @@ import Vive.Core.Native.ScalarC.Workers
 namespace Vive.Core.Native.ScalarC
 open Vive.C.Scalar
 
-structure Definition (texts : List String) (symbol : String) where
-  text : String
-  worker : Worker
-  member : text ∈ texts
-  parsed : Parser.parseWorker text = some worker
-  named : worker.name = symbol
+abbrev Definition := Worker.Definition
 
-private def locate (symbol : String) : (texts : List String) → Option (Definition texts symbol)
-  | [] => none
-  | text :: texts => do
-    match parsed : Parser.parseWorker text with
-    | some w =>
-      if same : w.name = symbol then return ⟨text,w,.head _,parsed,same⟩
-    | none => pure ()
-    let d ← locate symbol texts
-    return ⟨d.text,d.worker,.tail _ d.member,d.parsed,d.named⟩
-
-structure Image (p : Checked) (name symbol : String) (u : C.TranslationUnit) where
+structure Image (p : Checked) (name symbol : String) (u : C.TranslationUnit)
+    (Rules : CheckedProc → Worker → Type := Workers.Certificate) where
   proc : CheckedProc
   selected : p.findProc? name = some proc
   definition : Definition u.definitions symbol
-  certificate : Workers.Certificate proc definition.worker
+  certificate : Rules proc definition.worker
+  shifts : SignedShift.Linked u.declarations definition.worker.shifts
 
-def inspectUnit (p : Checked) (name symbol : String) (u : C.TranslationUnit) : Result (Image p name symbol u) := do
+def Image.withRules (img : Image p name symbol u rules) {other : CheckedProc → Worker → Type}
+    (e : other img.proc img.definition.worker) : Image p name symbol u other :=
+  ⟨img.proc,img.selected,img.definition,e,img.shifts⟩
+
+def inspectWith {rules : CheckedProc → Worker → Type} (certify : ∀ q w, Result (rules q w))
+    (p : Checked) (name symbol : String) (u : C.TranslationUnit) : Result (Image p name symbol u rules) := do
   match selected : p.findProc? name with
   | none => throw s!"missing worker '{name}'"
   | some q =>
-    let some d := locate symbol u.definitions
+    let some d := Worker.locate symbol u.definitions
       | throw s!"'{name}' has no complete definition in the scalar C grammar"
-    return ⟨q,selected,d,← Workers.certify q d.worker⟩
+    if links : SignedShift.Linked u.declarations d.worker.shifts then
+      return ⟨q,selected,d,← certify q d.worker,links⟩
+    throw s!"'{name}' requires a matching signed shift definition"
+
+def inspectUnit (p : Checked) (name symbol : String) (u : C.TranslationUnit) : Result (Image p name symbol u) :=
+  inspectWith Workers.certify p name symbol u
 
 structure Issued (p : Checked) (l : Lowering) (name : String) where
   unit : C.TranslationUnit

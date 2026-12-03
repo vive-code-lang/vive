@@ -56,6 +56,14 @@ Only the first resolution of a class can enqueue subscribers. A temporary
 created during a scan has no subscribers of its own. The lexicographic
 measure uses both counts and is erased during compilation.
 
+A known field supplies its declared type to the right side of a field
+replacement. When a whole variable is replaced before its type is
+known, discovery records the two slots. After resolving independent
+caller and body contexts, it considers the pending equalities together.
+For allocated pairs with a common solution, Lean proves that this step
+adds exactly their forced scalar types. An aggregate input needs an
+independent entry contract. [Replacement theorem](../../proofs/lean/ViveProofs/Inference/Discovery/Replacement/Finish.lean)
+
 An outcome's tag has priority when the call has that outcome as its
 context. Otherwise the name can denote a record, a conversion, a numeric
 scheme or a procedure. Consider this pair of declarations.
@@ -72,6 +80,100 @@ from its result. A call such as `less(1,2)` needs an operand with a known
 numeric type. Repeated occurrences of `T` at one call share one variable.
 Separate calls may request different domains, including domains with the
 same bounds.
+
+### Numeric declaration and substitution
+
+For the one-binder Surface profile, `Templates.headers_iff` proves that
+header collection succeeds exactly for the permitted authored forms. Each
+scheme has a statement body, an omitted effect annotation, and explicit
+value parameters. A parameter can name the lexical binder or a closed
+scalar. A public scheme’s fixed types must be visible or intrinsic Bool.
+The result names the binder or intrinsic Bool. A binder named `Bool`
+takes precedence. The returned plans contain exactly the positions
+read from the source. `Templates.collected` identifies the source unit
+and declaration for each entry in the table. [Positions](../../proofs/lean/ViveProofs/Inference/Templates/Slots.lean) · [Header decision](../../proofs/lean/ViveProofs/Inference/Templates/Gather.lean)
+
+`Templates.instantiate_iff` describes the private declaration produced
+by substituting one argument. The lexical rewrite changes the binder’s
+type and call references. It preserves local names, patterns, child
+order and source positions, including in nested match arms. For every
+collected plan and declared numeric argument, `Templates.specialize`
+proves the substitution succeeds, every binder position names that
+argument, and every fixed position keeps its type. These results end
+at the closed declaration, before its body is checked. [Lexical relation](../../proofs/lean/ViveProofs/Surface/Rewrite/Tree.lean) · [Substitution](../../proofs/lean/ViveProofs/Inference/Templates/Substitution.lean) · [Instance signature](../../proofs/lean/ViveProofs/Inference/Templates/Instances.lean)
+
+### Private signatures by source position
+
+For a resolved group of helpers, assign a nominal type to each parameter
+and result by declaration name and position. An assignment must respect
+the written and imported contracts and satisfy the lexical equations of
+every body. Calls to a helper share its contract. Each template call
+chooses its own binder. The grammar covers literals, names, operators,
+ordinary calls, record construction, conversions, numeric templates,
+packed lane operations, typed bindings, aliases, branches, loops and returns. A fallible launch
+introduces the worker result type and await reads it. For `lane.add(a,b,8)`,
+the discovery equations give every operand the same type as the result.
+A public scheme can use this intrinsic even before its first request.
+The compiler checks the arity and literal width at preflight and the
+wrapping domain at specialization. An import under the alias `lane`
+selects its members. Importing the same module under `other` allows
+both `other.add` and `lane.add` in one body. The intrinsic’s resolved
+key differs from every lexical declaration key, and lowering retrieves
+its authored operation. The source-position theorem requires each call
+head to be unambiguous under every expected type. [Lane recognition](../../proofs/lean/ViveProofs/Inference/Templates/Packed.lean) · [Source model](../../proofs/lean/ViveProofs/Inference/Headers/Equations.lean)
+
+`prepare_iff` states the conditions on parameter names, origins, modes
+and return annotations that make the production header pass succeed.
+Given legal headers and one compatible assignment, `infer_positions`
+proves that an eligible hole has type `T` after private discovery exactly
+when every assignment gives it `T`. The compiler establishes the bounds
+and creates a distinct cell for each hole. For the same distinct
+declarations in different orders, `infer_order` proves equal answers at
+every source position, including positions whose cells get different
+numbers. This includes recursive and unused helpers. [Preparation and
+discovery](../../proofs/lean/ViveProofs/Inference/Headers/Decide.lean) ·
+[Template examples](../../proofs/lean/ViveProofs/Inference/Discovery/Examples.lean)
+
+For a successfully checked module, `Templates.checkProgram_output`
+uses the plans derived from the written headers. It follows these
+declared and inferred positions through body checking, solving,
+numeric specialization and finalization. Each authored monomorphic
+declaration outside the reserved instance namespace has a checked
+function at its source path with all the specified types. The return
+type supplied to the body checker agrees with the emitted result for
+every supported statement form. Conversion hints can determine
+additional inputs during ordinary solving. [Checked signatures](../../proofs/lean/ViveProofs/Inference/Templates/Sources.lean) ·
+[Body return type](../../proofs/lean/ViveProofs/Inference/Persistence/Result.lean)
+
+Installation admits copyable scalars, records and outcomes. A resource
+hole requires an eligible private `view` position and a prepared
+nominal whose finalizer takes that exact resource and returns a scalar
+`Result`. The typed CPU profile applies these checks per position.
+The historical S-INFER-008/009 examples used one view and narrower
+helper results. [Source position](../../proofs/lean/ViveProofs/Inference/Headers/Origins.lean) ·
+[Resource and finalizer](../../proofs/lean/ViveProofs/Inference/Discovery/Views.lean) ·
+[S-MODULE-023](../spec/SPEC.md#s-module-023)
+
+Before checking a body, the compiler needs its result type. A result
+inferred without an inherited signature must be scalar, and every
+parameter must have a known scalar type. Each omitted private view in
+an eligible header needs a known resource with the finalizer above.
+For legal distinct headers in the source profile, `contracts_iff`
+proves these exact conditions in terms of the declared and forced
+position types after discovery. Once the contract is ready, processing
+other bodies preserves its readiness. For every ordinary name outside
+the instance namespace, `checkProgram_policy` proves the emitted
+signature satisfies the two policies after successful elaboration,
+including for bodies outside this profile. [Admission decision](../../proofs/lean/ViveProofs/Inference/Persistence/Admission.lean) · [Emitted contracts](../../proofs/lean/ViveProofs/Inference/Persistence/Result.lean)
+
+The ordinary body solver then checks operation restrictions. In the
+scalar expression grammar, `infer_ground_iff` connects this solver to
+source equations and operator demands. `return_iff` includes the
+expected type from a return annotation. A numeric result can anchor
+both literals in `1 + 2`. A Bool result leaves the operand domain of
+`1 < 2` open. The theorem ends before constant evaluation.
+[Scalar generation](../../proofs/lean/ViveProofs/Inference/Source.lean) ·
+[Return statements](../../proofs/lean/ViveProofs/Inference/Returns.lean)
 
 ## Solver theorems
 
@@ -117,6 +219,17 @@ each originally public function through projection expansion and admission.
 It can become a private worker in the linked graph. Its resolved declaration
 still has to carry the authority that its checked body needs.
 
+For a uniquely named, non-template procedure in the input graph,
+ordinary admission yields a checked function at its original path
+and declaration site. `Link.publish` identifies its exact linked
+name and preserves lexical scopes. For a public or annotated body,
+`Published.tokens` shows that its reported effects equal the names
+of the original annotation tokens for every accepted annotation form.
+`Published.forwarded` follows a public alias to its terminal bound.
+A terminal getter generated from a projection has an empty mask.
+[Declaration provenance](../../proofs/lean/ViveProofs/Effects/Link.lean) ·
+[Reported effects](../../proofs/lean/ViveProofs/Effects/Publication.lean)
+
 A forwarding declaration such as `pub run = lib.work();` inherits the
 target's result and effect annotation. [`Forward.collect_iff`](../../proofs/lean/ViveProofs/Effects/Memo.lean)
 proves the linker resolves all requests exactly when each has a finite
@@ -132,11 +245,81 @@ the grant. [`statements_records`](../../proofs/lean/ViveProofs/Effects/Generatio
 accounts for task scopes in both arms of a branch, all outcome arms, loop
 bodies and pattern failures. [`infer_finish`](../../proofs/lean/ViveProofs/Effects/Generation/Rows.lean)
 connects one generated body to its initial effect and call list. The effect
-is `spawn` exactly when the body contains a task scope. Each procedure
-target in the inferred site map belongs to the call list. The module
-checker specializes template calls before propagating effects through
-that list. Worker capture, dispatch and scheduler progress have separate rules.
+is `spawn` exactly when the body contains a task scope. [`finish_sites`](../../proofs/lean/ViveProofs/Effects/Generation/Rows.lean)
+preserves every site’s selected target through type resolution and
+[constant folding](../../proofs/lean/ViveProofs/Effects/Generation/Folding.lean),
+so each solved procedure target belongs to the call list.
+
+[`expanded`](../../proofs/lean/ViveProofs/Effects/Generation/Expansion.lean)
+traces the instance queue. Every resolved template call queues a request
+at the calling function’s site. Successful expansion gives that site a
+replacement even when the request came from another new instance.
+[`check_prepared`](../../proofs/lean/ViveProofs/Effects/Generation/Prepared.lean)
+proves that all authored monomorphic declarations survive in order.
+Each row given to the effect checker, including a specialized instance,
+has the initial task flag of its own body and a call edge for each
+typed procedure target. [`check_lexical`](../../proofs/lean/ViveProofs/Effects/Source.lean)
+gives the acceptance condition over these rows. A path to a scope, a
+declared grant or an unshadowed external grant requires each bounded
+caller to declare `spawn`.
+
+[`frontend_effects`](../../proofs/lean/ViveProofs/Effects/Authority.lean)
+states the result directly on the frontend’s returned value functions.
+A function reports `spawn` exactly when a path in that module’s graph
+reaches one of these sources. `CheckedEffects.typed_call` propagates
+the requirement through any typed procedure target. `public_pure`
+excludes such a path for an originally public function whose resolved
+bound omits `spawn`. `CheckedEffects.inferred` retrieves the successful
+solver run for any selected row, including its work item, declaration
+and source path. Worker capture, dispatch and scheduler progress have
+separate rules.
 See the [recursive helper example](../tests/component/test_spawn_authority.py).
+
+The [worker check](../../proofs/lean/ViveProofs/Scheduling/Workers/Policy.lean)
+requires a closed statement body, a copyable result and permissible
+formals at every reached helper. `validate_closed` characterizes
+acceptance in terms of the root queue and its transitive calls.
+[`walk_eq`](../../proofs/lean/ViveProofs/Scheduling/Workers/Traversal.lean)
+identifies the first diagnostic in breadth-first order. The queue keys
+a helper by its name and the calling scope’s access mode, so a shared
+helper reached in both modes is checked under both policies.
+[`frontend_workers`](../../proofs/lean/ViveProofs/Scheduling/Workers/Frontend.lean)
+covers every child and foreground worker at every nested scope in the
+returned module. Rechecking tasks after the frontend annotates resident
+loans yields the same result. [Validation replay](../../proofs/lean/ViveProofs/Scheduling/Workers/Agreement.lean)
+`frontend_worker_pure` rules out a path from its reported target to
+spawn authority in the returned graph. [S-TASK-001](../spec/SPEC.md#s-task-001)
+
+A positive payload check has a finite derivation. Each node is absent
+from the owner table. Its shape is a Boolean, declared domain, nonempty
+record, named outcome or Result. Each field in every alternative has
+its own derivation. [Payload rules](../../proofs/lean/ViveProofs/Scheduling/Workers/Payload.lean)
+
+An authored function with a lexical scope returns a Result with a
+copyable success and an error domain of exactly `0..0`. The proof
+follows its result slot from the statement check to the emitted row.
+It requires a name outside the reserved `$instance` namespace.
+Canonicalizing lexical module and member names satisfies that premise.
+`source_parent` starts at the unambiguous declaration in the input graph.
+[Published parent result](../../proofs/lean/ViveProofs/Scheduling/Workers/Parent.lean) ·
+[Canonical names](../../proofs/lean/ViveProofs/Inference/Persistence/Names.lean)
+
+At each scope with readonly captures, every view operand names the
+same parent formal by binding site. Bytes can be repeated. With Words,
+each worker, including the foreground, takes exactly one view operand.
+The theorem uses the returned frontend’s type and binding tables.
+[Capture theorem](../../proofs/lean/ViveProofs/Scheduling/Workers/Readers.lean) ·
+[Root identity and operand counts](../../proofs/lean/ViveProofs/Scheduling/Workers/Sharing.lean)
+
+Every reachable helper satisfies the read and write rules through all
+branches, loops and match arms. A worker has no nested scope. Its
+indexed stores, if any, all resolve to one original edit formal.
+In the parent, setup through the first mutable partition can read
+that root’s length. Later statements may use its bytes. A continuation
+uses editable mode if its own scope partitions a mutable view.
+[Expressions](../../proofs/lean/ViveProofs/Scheduling/Workers/Expressions.lean) ·
+[Statements](../../proofs/lean/ViveProofs/Scheduling/Workers/Statements.lean) ·
+[Parent controls and worker stores](../../proofs/lean/ViveProofs/Scheduling/Workers/Control.lean)
 
 ## Proof for one source body
 

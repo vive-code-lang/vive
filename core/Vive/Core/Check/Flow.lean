@@ -1,3 +1,4 @@
+import Vive.Core.Check.Flow.Masks
 import Vive.Analysis.Worklist
 import Vive.Core.Check.Refusals
 import Vive.Core.Requirements.Structural
@@ -12,13 +13,19 @@ namespace Vive.Core
 
 open Check
 
+/-- An operation can use a refusal suffix. Direct control instructions
+    carry their complete set of operands, including any named targets. -/
+def Check.refusalRequest (line : Line) :=
+  match line.words with
+  | "return" :: _ | "fault" :: _ | "jump" :: _ | "branch" :: _ => false
+  | words => words.getLast? == some "?"
+
 /-- A standalone final `?` branches to an ordinary refusal. Share one return
     block, including an existing source `return err` when one is present. -/
 def Check.expandRefusals (d : Proc) : Proc := Id.run do
-  let propagates := fun (line : Line) => line.words.getLast? == some "?"
-  let some first := d.body.find? propagates | return d
+  let some first := d.body.find? refusalRequest | return d
   let target := d.body.findIdx? (·.words == ["return", "err"])
-  let body := d.body.map fun line => if propagates line then
+  let body := d.body.map fun line => if refusalRequest line then
     { line with content := line.words.dropLast ++ ["else", refusalLabel] } else line
   return { d with
     labels := (refusalLabel, target.getD d.body.size) :: d.labels
@@ -29,21 +36,9 @@ def Check.expandRefusals (d : Proc) : Proc := Id.run do
   if let some origins := slot.origins then return .loan (← declaredLoan d origins)
   return .live
 
-private def occupancyOf (live : Live) (includePartitions := false) : Occupancy := Id.run do
-  let mut state := if live.size ≤ 64 then Occupancy.narrow 0 else Occupancy.wide {}
-  for h : i in [:live.size] do
-    if live[i].present == some true || (includePartitions && (live[i] matches .partitioned _ true)) then state := state.set i true
-  return state
+namespace Check.Flow
 
-/-- A primitive can change occupancy only at its destination, transferred
-    actuals or an explicitly cleared slot. Bulk cleanup visits the frame. -/
-private def afterOccupancy (before : Occupancy) (state : Live) (op : Op) (includePartitions := false) : Occupancy :=
-  if op matches .bank .cleanup then occupancyOf state includePartitions else
-    op.foldOperands before (fun current role i => match role with
-      | .read | .address => current
-      | _ => current.set i (state[i]!.present == some true || (includePartitions && (state[i]! matches .partitioned _ true)))) (fun current _ => current)
-
-private def remainingParents (live : Live) (ending : List Nat) (parents : List Nat) : List Nat := Id.run do
+def remainingParents (live : Live) (ending : List Nat) (parents : List Nat) : List Nat := Id.run do
   let mut pending := parents
   let mut visited : Std.HashSet Nat := {}
   let mut kept := []
@@ -59,7 +54,7 @@ private def remainingParents (live : Live) (ending : List Nat) (parents : List N
 /-- An outgoing window keeps its immediate loans through the body. When
     intermediate local descriptors expire, transfer their outstanding
     result loans to the nearest surviving parents before ending them. -/
-private def retireWindows (results : List Nat) (live : Live) (op : Op) :
+def retireWindows (results : List Nat) (live : Live) (op : Op) :
     Option {out : Live // out.size = live.size} := Id.run do
   if results.isEmpty then return none
   let ending ← match op with
@@ -74,8 +69,6 @@ private def retireWindows (results : List Nat) (live : Live) (op : Op) :
         let prior := updated.getD ⟨live, rfl⟩
         updated := some ⟨prior.val.set! i (.fromOrigins first rest), by simpa [Array.set!] using prior.property⟩
   return updated
-
-namespace Check.Flow
 
 structure Payload where
   live : Live
@@ -276,42 +269,19 @@ def Check.flowStates (p : Program) (d : Proc) (code : Array Instr)
     (withoutErr : Std.HashSet String := {}) (plan : CallFrame.Plan := {}) : Result (Array (Option Live)) := do
   return (← Flow.walkStates p d code withoutErr plan (fun _ _ _ _ => ()) true).1
 
-private structure Snapshot where
-  cleanup : Occupancy
-  occupied : Occupancy
-  forgets : List Ty
-
-private def collectForgets (rows : Array (Option Snapshot)) : List (Nat × Ty) := Id.run do
-  let mut forgets := #[]
-  let mut known : Std.HashSet Ty := {}
-  for h : pc in [:rows.size] do
-    for ty in (rows[pc].map (·.forgets)).getD [] do
-      unless known.contains ty do
-        known := known.insert ty
-        forgets := forgets.push (pc,ty)
-  return forgets.toList
-
 def Check.flow (p : Program) (d : Proc) (code : Array Instr)
-    (withoutErr : Std.HashSet String := {}) (plan : CallFrame.Plan := {}) : Result (Cleanup × Array Occupancy × List (Nat × Ty)) := do
-  -- At a fault, registers that were moved are vacant and must not be dropped.
-  -- At a faulting call, the callee handles the transferred arguments itself.
-  let slots := d.slots.toArray
-  let owners := Check.ownerOrder d slots
-  let conditional := d.slots.zipIdx.filterMap fun (s,i) =>
-    if (s.ty matches .var _) || s.derivedForget.any (!·.isEmpty) then some (i,s.ty) else none
-  let capture : Nat → Live → Occupancy → Occupancy → Snapshot := fun pc states occupancy cleanup => Id.run do
-    let ins := code[pc]!
-    let written := fun i => match ins with
-      | .step op .. => op.foldOperands false (fun used role k => used || (role == IR.Role.write && k == i)) (fun used _ => used)
-      | _ => false
-    let obligations := conditional.filterMap fun (i,ty) =>
-      if states[i]! == .maybeScalar || (states[i]!.present == some true &&
-          (written i || (i ≥ d.args.length && (ins matches .ret _)))) then some ty else none
-    return ⟨cleanup,occupancy,obligations⟩
+    (withoutErr : Std.HashSet String := {}) (plan : CallFrame.Plan := {}) : Result Flow.Report := do
+  let capture := Flow.capture d.args.length code (Flow.conditions d)
   let (_,snapshot) ← Flow.walkStates p d code withoutErr plan capture false
-  let occupied := snapshot.map fun s => (s.map (·.occupied)).getD (.narrow 0)
-  let cleanup := if slots.any (·.placeHome.isSome) then
-    snapshot.map (fun s => (s.map (·.cleanup)).getD (.narrow 0)) else occupied
-  return (.masks owners cleanup,occupied,collectForgets snapshot)
+  return Flow.report d snapshot
+
+/-- Recover the exact worklist result whose summaries supply the output masks. -/
+theorem Check.flow_iff :
+    flow p d code quiet plan = .ok report ↔
+      ∃ rows, Flow.walkStates p d code quiet plan (Flow.capture d.args.length code (Flow.conditions d)) false =
+        .ok rows ∧ Flow.report d rows.2 = report := by
+  unfold flow
+  cases eq : Flow.walkStates p d code quiet plan (Flow.capture d.args.length code (Flow.conditions d)) false <;>
+    simp [eq,bind,Except.bind,pure,Except.pure]
 
 end Vive.Core

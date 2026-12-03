@@ -3,11 +3,13 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 import json
+import math
 import os
 from pathlib import Path
 import platform
 import shutil
 import sqlite3
+import struct
 import subprocess
 import sys
 import tempfile
@@ -23,6 +25,64 @@ from compiler import execute, package_compiler, write
 from manifest import encode, lock, resolve
 
 CORE = Path(__file__).resolve().parents[2]
+GENERATED_INPUT = ("-x", "c", "-")
+
+
+def code_number(n):
+    return str(n) if n < 2**63 else hex(n)
+
+
+def code_string(encoded):
+    # A fixed-width octal escape cannot consume a following digit.
+    return '"' + ''.join(chr(b) if 32 <= b < 127 and b not in b'"?\\'
+                         else f'\\{b:03o}' for b in bytes.fromhex(encoded)) + '"'
+
+
+def code_attribute(ty, value):
+    if ty == "bytes":
+        return code_string(value)
+    if ty in ("f32", "f64"):
+        # The checked header contains IEEE bits. Binary32 widens exactly
+        # here and a hexadecimal literal keeps that value in C and C++.
+        single = ty == "f32"
+        raw = int(value).to_bytes(4 if single else 8, "little")
+        number, = struct.unpack("<f" if single else "<d", raw)
+        if math.isinf(number):
+            return ("-" if number < 0 else "") + ("HUGE_VALF" if single else "HUGE_VAL")
+        return number.hex() + ("f" if single else "")
+    return code_number(int(value))
+
+
+def code_rows(body):
+    head = body[0]["words"]
+    if head[0] == "columns" and any(":" in field for field in head[1:]):
+        types = [field.split(":")[1] for field in head[1:]]
+        for n, row in enumerate(body[1:]):
+            name, *values = row["words"]
+            attrs = [code_attribute(ty, v) for ty, v in zip(types, values, strict=True)]
+            yield name, code_number(n), *attrs
+    else:
+        for i, member in enumerate(name for row in body for name in row["words"]):
+            name, _, ordinal = member.partition("=")
+            yield name, code_number(int(ordinal) if ordinal else i)
+
+
+def code_macros(headers):
+    for module in headers:
+        for declaration in module["declarations"]:
+            words = declaration["header"]["words"]
+            if words[:1] != ["codes"] or len(words) != 4:
+                continue
+            rows = list(code_rows(declaration["body"]))
+            if any(v in ("HUGE_VALF", "HUGE_VAL", "-HUGE_VALF", "-HUGE_VAL") for row in rows for v in row[2:]):
+                yield b"#include <math.h>\n"
+            members = {row[0] for row in rows}
+            parameter = "ITEM"
+            while parameter in members:
+                parameter += "_"
+            lines = [f"#define {words[3]}({parameter})"]
+            lines.extend(f"  {parameter}({', '.join(row)})" for row in rows)
+            yield (" \\\n".join(lines) + "\n").encode()
 
 
 def apple_target(target):
@@ -58,6 +118,8 @@ def loop_report(link, plan_key, entry, packages, images, installed, store, work,
     # Follow the selected export only after planning the whole library.
     # Removing other roots before planning could change worker placement.
     pending = [entry] if entry else list(link["order"])
+    files = {name: unit_filename(obj["symbol"]) for obj in planning.objects(link)
+             for name in obj.get("members", [obj["symbol"]])}
     units, paths, relevant = {}, [], set()
     while pending:
         name = pending.pop()
@@ -66,7 +128,7 @@ def loop_report(link, plan_key, entry, packages, images, installed, store, work,
         if name in link["units"]:
             unit = link["units"][name]
             units[name] = {key: unit[key] for key in ("root", "host", "imports", "calls")}
-            units[name]["file"] = unit_filename(name)
+            units[name]["file"] = files[name]
             path = work / f"loops-{len(paths)}.input"
             path.write_text(store.get("plan-unit", planning.unit_key(plan_key, name)))
             paths.append(str(path))
@@ -242,11 +304,11 @@ def build(args, packages, store, work, compiler, compiler_id):
         if args.entry and args.entry not in entries:
             raise ValueError(f"{root.path}: unknown export {args.entry!r}")
         return loop_report(link, plan_key, entries.get(args.entry), packages, images, installed, store, work, compiler), None
-    plan = [link["units"][n] for n in link["order"]]
+    plan = list(planning.objects(link))
     objects, tasks, object_keys = [], [], []
     for i, unit in enumerate(plan):
         name = unit["symbol"]
-        key = encode([name, native_config])
+        key = encode([name, native_config, GENERATED_INPUT])
         previous = store.json("recipe", key, {})
         obj = work / f"unit{i}.o"
         objects.append(obj)
@@ -257,7 +319,11 @@ def build(args, packages, store, work, compiler, compiler_id):
         same_compiler = previous.get("compiler") == compiler_id
         if same_compiler and previous["input"] == reference:
             continue
-        recipe = store.get("plan-unit", planning.unit_key(plan_key, name))
+        if "members" in unit:
+            recipe = "[" + ",".join(store.get("plan-unit", planning.unit_key(plan_key, n))
+                                    for n in unit["members"]) + "]"
+        else:
+            recipe = store.get("plan-unit", planning.unit_key(plan_key, name))
         # Another target of this project may have rendered the same worker.
         if same_compiler and store.get("rendered-input", key) == recipe:
             continue
@@ -271,7 +337,10 @@ def build(args, packages, store, work, compiler, compiler_id):
         code = c.read_text()
         changed = code != store.get("c", key)
         if changed and not emit_only:
-            execute([cc, *flags, "-c", c, "-o", obj])
+            # The same worker can occur at different positions in two archives.
+            # Its object must not record the temporary unit number as its source.
+            with c.open("rb") as source:
+                execute([cc, *flags, "-c", *GENERATED_INPUT, "-o", obj], stdin=source)
         if plan[i]["host"]:
             store.save("entry-header", key, Path(str(c) + ".h").read_bytes())
         return task, code, Path(str(c) + ".remarks").read_text(), changed
@@ -333,7 +402,8 @@ def build(args, packages, store, work, compiler, compiler_id):
         objects.append(member)
         object_keys.append([name, file_stamps([installed[name][0]])])
     fragments = (store.get("entry-header", key) for recipe, (key, _) in zip(plan, object_keys) if recipe["host"])
-    header = b"#pragma once\n" + b"\n".join(fragments)
+    codes = code_macros(m for pkg in packages for m in images.header(pkg)["headers"])
+    header = b"#pragma once\n" + b"\n".join([*fragments, *codes])
     if args.program:
         (work / "program-entry.h").write_bytes(header)
     if any(r["runtime"] for r in plan) or any(row[2] for row in native_deps.values()):

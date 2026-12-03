@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Parser
+import Vive.Surface.Frame.Operations
 
 /-! The lexical environment of a framed call. An opened field is a
     distinct place. A nested binding can shadow an enclosing declaration. -/
@@ -221,5 +221,58 @@ theorem scope_restored (body : Compile α) (ran : withScope body s = .ok value t
     cases ran
     exact ⟨child, got, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   · contradiction
+
+def Names.operands (env : Names) (words : List String) :=
+  let op := words.headD ""
+  let targets := Source.Targets.indices words
+  words.zipIdx.map fun (w, i) =>
+    if i == 0 || targets.contains i || Source.selector op i then w else env.argument w
+
+theorem operands_read (words : List String) : Reads (resolveOperands words) (·.operands words) := by
+  unfold resolveOperands Names.operands
+  apply Reads.mapM
+  rintro ⟨w, i⟩
+  dsimp only
+  split
+  · exact Reads.pure w
+  · exact argument_reads w
+
+/-- A source-selected field, tag or layout survives lexical resolution,
+    including when its spelling is also bound as a shadowed local. -/
+theorem selector_kept (keep : Source.selector (words.headD "") i = true)
+    (run : resolveOperands words s = .ok args t) : args[i]? = words[i]? := by
+  obtain ⟨u, result, _⟩ := operands_read words s
+  rw [result] at run
+  cases run
+  simp only [Names.operands, List.getElem?_map, List.getElem?_zipIdx]
+  simp at keep
+  cases words[i]? <;> simp [keep]
+
+theorem ref_field_read (dst src field : String) :
+    Reads (resolveOperands ["ref.field",dst,src,field])
+      (fun env => ["ref.field",env.argument dst,env.argument src,field]) :=
+  operands_read _
+
+structure Requests where
+  outer : Std.HashSet String := {}
+  modes : Std.HashMap String CallMode := {}
+
+def Requests.add (r : Requests) (place : String) (request : CallMode) : Requests :=
+  let old := r.modes[place]?
+  let mode := merged old request
+  if r.outer.contains place ∧ old != some mode then
+    {r with modes := r.modes.insert place mode}
+  else r
+
+def requests (s : State) : Requests := ⟨s.outer, s.captures⟩
+
+/-- Registering a use in the source reader has the same effect on
+    lexical capture modes as the production lookup. -/
+theorem requests_eq (run : captureUse place mode s = .ok () t) :
+    requests t = (requests s).add place mode := by
+  rw [capture] at run
+  cases (EStateM.Result.ok.inj run).2
+  simp only [note, requests, Requests.add]
+  split <;> rfl
 
 end Vive.Compiler.Correspondence.Framed

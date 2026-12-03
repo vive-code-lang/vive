@@ -60,11 +60,11 @@ private theorem indexSucc {values : Array UInt64} {key : UInt64} (fits : values.
   exact Nat.mod_eq_of_lt (by omega)
 
 theorem Valid.rowStep (valid : Valid r p width) (here : r.rowAt pc = some (row,point)) (enter : point.entered phase)
-    (fits : s.size = width) (ran : Performs p.graph dec policy s (point.op r row) sample ok t)
+    (fits : s.size = width) (ran : Performs p.graph dec policy s (point.op r row p.context.named) sample ok t)
     (inv : r.tracks phase s cursor) :
     ∃ next, Chain cursor (point.trace r row s ok t) next ∧ r.tracks (point.after ok) t next := by
   have found := Range.rowAt_mem here
-  obtain ⟨_,offsets,values,small,_,_,hi,dst,_,di,db,ai,ab,_,_⟩ := valid.rows row (by simp [found])
+  obtain ⟨_,offsets,values,small,_,_,hi,dst,di,db,ai,ab,_,_⟩ := valid.rows row (by simp [found])
   have idx := valid.reserved.1
   have ib := valid.reserved.2.1
   rw [←fits] at idx hi dst

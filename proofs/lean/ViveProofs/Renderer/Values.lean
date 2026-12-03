@@ -15,16 +15,16 @@ local macro "cases_rep " r:ident : tactic =>
 theorem convert_range (t : CType) (n : Int) : t.Fits (t.convert n) := by
   cases t with
   | fixed r => exact represent_range r n
-  | wide =>
+  | wide | uwide =>
     simp [CType.Fits, CType.lower, CType.upper, CType.convert, CType.bits, CType.signed]
-    split <;> omega
+    all_goals (try split) <;> omega
 
 theorem convert_id {t : CType} (h : t.Fits n) : t.convert n = n := by
   cases t with
   | fixed r => exact represent_id r n h
-  | wide =>
+  | wide | uwide =>
     simp [CType.Fits, CType.lower, CType.upper, CType.convert, CType.bits, CType.signed] at h ⊢
-    split <;> omega
+    all_goals (try split) <;> omega
 
 theorem convert_eq_iff (t : CType) (n : Int) : t.convert n = n ↔ t.Fits n :=
   ⟨fun eq => eq ▸ convert_range t n, convert_id⟩
@@ -34,7 +34,7 @@ theorem fits_fixed (r : IntRep) (n : Int) : (CType.fixed r).Fits n ↔ InRange r
 theorem fits_zero (t : CType) : t.Fits 0 := by
   cases t with
   | fixed r => cases_rep r <;> decide
-  | wide => decide
+  | wide | uwide => decide
 
 theorem fits_promote {r : IntRep} (h : InRange r n) : (CType.fixed r).promote.Fits n := by
   cases_rep r <;>
@@ -65,20 +65,20 @@ theorem common_self (t : CType) : t.common t = t.promote := by simp [CType.commo
 theorem common_int (t : CType) : t.common .int = t.promote := by
   cases t with
   | fixed r => cases_rep r <;> decide
-  | wide => decide
+  | wide | uwide => decide
 
 theorem common_cond (t : CType) : CType.int.common t.promote = t.promote := by
   cases t with
   | fixed r => cases_rep r <;> decide
-  | wide => decide
+  | wide | uwide => decide
 
 theorem common_signed {r : IntRep} (s : r.signed) : (CType.fixed r).common .i64 = .i64 := by
   cases_rep r <;> first | contradiction | decide
 
-theorem common_wide (t : CType) : CType.wide.common t = .wide := by
+theorem common_wide (t : CType) : CType.wide.common t = if t = .uwide then .uwide else .wide := by
   cases t with
   | fixed r => cases_rep r <;> decide
-  | wide => decide
+  | wide | uwide => decide
 
 theorem u64_convert (n : Int) : CType.u64.convert n = (intWord n).toNat := by
   rw [encode_nat]

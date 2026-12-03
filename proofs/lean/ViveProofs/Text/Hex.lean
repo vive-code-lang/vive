@@ -1,0 +1,76 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.ByteLiterals
+
+namespace ViveProofs.Text.Hex
+open Vive.Core.ByteLiterals (hex)
+
+private theorem nibble (h : d < 16) : hex d.digitChar = some d := by
+  have cases : d = 0 ∨ d = 1 ∨ d = 2 ∨ d = 3 ∨ d = 4 ∨ d = 5 ∨ d = 6 ∨ d = 7 ∨
+      d = 8 ∨ d = 9 ∨ d = 10 ∨ d = 11 ∨ d = 12 ∨ d = 13 ∨ d = 14 ∨ d = 15 := by omega
+  rcases cases with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+
+private theorem head (h : n < 16) (fuel : Nat) (acc : List Char) :
+    Nat.toDigitsCore 16 (fuel+1) n acc = Nat.digitChar n :: acc := by
+  rw [Nat.toDigitsCore,if_pos (Nat.div_eq_of_lt h),Nat.mod_eq_of_lt h]
+
+private theorem large (lo : 16 ≤ n) (hi : n < 256) :
+    Nat.toDigits 16 n = [(n/16).digitChar,(n%16).digitChar] := by
+  cases n with
+  | zero => contradiction
+  | succ n =>
+    rw [Nat.toDigits,Nat.toDigitsCore,if_neg (by omega),head (by omega)]
+
+def digits (b : UInt8) : List Char := [(b.toNat/16).digitChar,(b.toNat%16).digitChar]
+
+theorem two_digits (b : UInt8) : b.toBitVec.toHex = String.mk (digits b) := by
+  have bound := b.toNat_lt
+  change (List.replicate (2 - (Nat.toDigits 16 b.toNat).asString.length) '0').asString ++
+    (Nat.toDigits 16 b.toNat).asString = _
+  by_cases small : b.toNat < 16
+  · rw [Nat.toDigits,head small]
+    simp [digits,Nat.mod_eq_of_lt small,Nat.div_eq_of_lt small]
+    rfl
+  · rw [large (by omega) bound]
+    rfl
+
+def decode : List Char → Option (List UInt8)
+  | [] => some []
+  | hi::lo::cs => do
+    let a ← hex hi
+    let b ← hex lo
+    return (a*16+b).toUInt8 :: (← decode cs)
+  | [_] => none
+
+def encode (data : List UInt8) := String.mk (data.flatMap digits)
+
+theorem roundtrip (data : List UInt8) : decode (encode data).toList = some data := by
+  induction data with
+  | nil => rfl
+  | cons b tail ih =>
+    have bound := b.toNat_lt
+    have hi := nibble (d := b.toNat/16) (by omega)
+    have lo := nibble (d := b.toNat%16) (by omega)
+    have same : b.toNat/16*16+b.toNat%16 = b.toNat := by omega
+    change decode ((b.toNat/16).digitChar :: (b.toNat%16).digitChar :: (encode tail).toList) = _
+    rw [decode,hi]
+    simp only [lo,ih,same,bind,Option.bind,pure]
+    simp
+
+theorem injective {xs ys} (h : encode xs = encode ys) : xs = ys := by
+  have eq := congrArg (fun s : String => decode s.toList) h
+  simpa only [roundtrip,Option.some.injEq] using eq
+
+private theorem folded (data : List UInt8) (acc : String) :
+    data.foldl (fun prefix_ b => prefix_ ++ b.toBitVec.toHex) acc = acc ++ encode data := by
+  induction data generalizing acc with
+  | nil => simp [encode]
+  | cons b bs ih =>
+    rw [List.foldl_cons,ih,two_digits,String.append_assoc]
+    rfl
+
+theorem encoded (data : Array UInt8) :
+    data.foldl (fun out b => out ++ b.toBitVec.toHex) "" = encode data.toList := by
+  rw [← Array.foldl_toList,folded,String.empty_append]
+
+end ViveProofs.Text.Hex

@@ -27,7 +27,7 @@ private def readWord (d : Proc) (slot : Nat → Slot) (s : Live) : Arg → Resul
   | .lit _ => pure ()
   | .reg i => do expectTy (slot i) .word; requireState d s i true
 
-private def mark (s : Live) (i : Nat) (live : Bool) : Live := s.set! i (if live then .live else .vacant)
+def Check.mark (s : Live) (i : Nat) (live : Bool) : Live := s.set! i (if live then .live else .vacant)
 
 @[simp] private theorem mark_size (s : Live) (i : Nat) (live : Bool) :
     (mark s i live).size = s.size := by simp [mark,Array.set!]
@@ -56,7 +56,7 @@ private def updateMark (s : Live) (i : Nat) (live : Bool) : Live :=
 def Check.declaredLoan (d : Proc) (origins : LoanOrigin String) : Result (LoanOrigin Nat (Option Nat)) :=
   origins.mapM (slotIndex d) (fun _ => none)
 
-private def borrowState (d : Proc) (s : Live) (dst src : Nat) (field : Option Nat := none)
+def Check.borrowState (d : Proc) (s : Live) (dst src : Nat) (field : Option Nat := none)
     (otherSources : List Nat := []) : Result SlotState := do
   let slot := slotAt d dst
   let some declared := slot.origins | return .fromOrigins src otherSources field
@@ -71,7 +71,7 @@ private def borrowState (d : Proc) (s : Live) (dst src : Nat) (field : Option Na
 
 /-- A nested position retains the wrapper's exact view or its declared field
     projection. Both associations are checked before native code is emitted. -/
-private def nestedPositions (p : Program) (d : Proc) (s : Live) (wrapper root : Nat)
+def Check.nestedPositions (p : Program) (d : Proc) (s : Live) (wrapper root : Nat)
     (fields : List Nat) : Result (List (Nat × Nat)) := do
   -- An ordinary payload has no scope origin. This also avoids resolving
   -- the record for the common case of a plain anchored position.
@@ -96,17 +96,89 @@ private def checkPayloads (scope : TransferScope) (s : Live) (root : Nat) (field
     if (scope.slot i).ty.isLoan && !CoveredBy.accepts s [root] i then
       throw s!"{kind} payload must derive from '{(scope.slot root).name}'"
 
+/-- A view is named by a field actually present in the payload. -/
+@[inline] def Check.pairedField? (d : Proc) (fields : List Nat) (i : Nat) : Option (Nat × String) := do
+  let member ← fields[i]?
+  return (member, ← (slotAt d member).exactRoot?)
+
 /-- Packing and unpacking route each nested position through its own declared
     view. The order comes from the two named fields, not their nominal types. -/
-private def pairedMembers (p : Program) (d : Proc) (wrapper left right : Nat)
+def Check.pairedMembers (p : Program) (d : Proc) (wrapper left right : Nat)
     (fields : List Nat) : Result (List (Nat × Nat)) := do
   let .named name _ := (slotAt d wrapper).ty | throw "expected paired record"
   let some roles := (← findRecord p name).productBindings left right | throw "expected paired fields"
   roles.mapM fun (i,root) => do
-    let member := fields[i]!
-    let some view := (slotAt d member).exactRoot? | throw "paired field must name its exact view"
+    let some (member,view) := pairedField? d fields i | throw "paired field must name its exact view"
     unless (← slotIndex d view) == root do throw "paired field belongs to a different view"
     return (member,root)
+
+/-- Open the payload fields and retain a resource or scoped partition
+    in its original home when the fields occupy that home's places. -/
+def Check.openPayload (scope : TransferScope) (s : Live) (src : Nat) (fields : List Nat) (inplace : Bool) :
+    Result Live := do
+  let slot := scope.slot
+  let p := scope.program
+  let mut state := mark s src false
+  if inplace then
+    if let .named n _ := (slot src).ty then
+      let r ← findRecord p n
+      if r.isResource || r.isScoped then
+        state := state.set! src (.partitioned ((List.range s.size).filter (s[src]!.retains ·)) r.isResource)
+  return fields.foldl (fun a i => mark a i true) state
+
+/-- Establish the retained origins of positions and borrowed fields. -/
+def Check.openPositions (scope : TransferScope) (s opened : Live) (src : Nat) (fields : List Nat) :
+    Result Live := do
+  let slot := scope.slot
+  let p := scope.program
+  let d := scope.decl
+  if let some named := (slot src).origins then
+    let origins ← declaredLoan d named
+    let parent := origins.first
+    if let .product _ second := origins then
+      ScopedRecords.checkPair s[src]! parent second
+      let bindings ← pairedMembers p d src parent second fields
+      return bindings.foldl (fun held (member,root) => held.set! member (.borrowed root)) opened
+    let nested ← nestedPositions p d s src parent fields
+    let borrowed := fields.filter fun i => (slot i).ty.isLoan
+    unless nested.isEmpty && borrowed.isEmpty do ScopedRecords.checkSource s[src]! parent
+    let opened := nested.foldl (fun live (inner,child) => live.set! inner (.borrowed child)) opened
+    return ← borrowed.foldlM (init := opened) fun live i => do return live.set! i (← borrowState d s i parent)
+  pure opened
+
+/-- Resolve a formal origin into the caller's argument slots. -/
+def Check.actualRoots (d : Proc) (args : List Nat) (ns : LoanOrigin String) :
+    Result (LoanOrigin Nat (Option Nat)) :=
+  ns.mapM (fun n => do return args[← slotIndex d n]!) (fun _ => none)
+
+/-- A scoped position retains exactly its named view. A returned
+    reference may lend through an intermediate descriptor. -/
+@[inline] def Check.callLoan (scope : TransferScope) (s : Live) (available : Nat → Result Unit)
+    (callee : Proc) (args : List Nat) (actual : Nat) (formal : Slot) (named : LoanOrigin String) : Result SlotState := do
+  let origins ← actualRoots callee args named
+  let parent := origins.first
+  if (formal.ty.scopedRoots? scope.program.records).isNone then
+    return ← borrowState scope.decl s actual parent (otherSources := origins.roots.tail)
+  let some actualRoots := (scope.slot actual).origins | throw "scoped actual must name its view"
+  let actualOrigins ← declaredLoan scope.decl actualRoots
+  if actualOrigins != origins then
+    throw (if origins matches .product .. then "paired position belongs to a different ordered pair of views"
+           else "scoped record belongs to a different view")
+  if formal.live then
+    match origins with
+    | .product a b => ScopedRecords.checkPair s[actual]! a b
+    | _ => ScopedRecords.checkSource s[actual]! parent
+  available actual
+  return .loan origins
+
+@[inline] def Check.mutableLoans (scope : TransferScope) (pc : Nat) (s : Live)
+    (bindings : List (Nat × Slot)) (actual : Nat) (formal : Slot) : Result Unit := do
+  if formal.ty == .mutbytes && SlotState.hasLoan s actual then
+    let passed := bindings.filterMap fun (i,arg) =>
+      if arg.live && arg.ty.scopeRoot? scope.program.records == some .mutbytes then some i else none
+    unless ScopedRecords.coversMutableLoans s actual passed.contains do
+      throw (s!"mutable byte call would bypass a live record position on '{(scope.slot actual).name}'" ++
+        scope.loanNote pc s (fun j st => st.retains actual && !passed.contains j))
 
 def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live) (op : Op) : Result (Live × Live) := do
   let p := scope.program
@@ -134,6 +206,8 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
     access.reads.forM read
     if let some dst := access.destination then
       fresh dst
+      if let .get _ src _ := access then
+        if (slot dst).ty == .bytes then return s.set! dst (← borrowState d s dst src)
       return mark s dst true
     return s
   | .lendOctets dst src => unchanged do
@@ -250,6 +324,10 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
   | .object (.fill dst elem _) => unchanged do fresh dst; read elem; pure (mark s dst true)
   | .object (.read dst view idx _) => unchanged do fresh dst; read view; word idx; pure (mark s dst true)
   | .object (.write view idx src _) => unchanged do need view; word idx; read src; pure s
+  | .object (.project dst src index _) => unchanged do
+    fresh dst; read src; word index
+    if (slot dst).ty.isExclusiveView then available src
+    pure (s.set! dst (← borrowState d s dst src))
   | .object (.view dst src first count _) => unchanged do
     fresh dst; read src; word first; word count
     if (slot dst).ty.isExclusiveView then available src
@@ -294,26 +372,8 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
       read src; fields.forM (newValue d slot s)
     else
       need src; fields.forM fresh
-    let mut state := mark s src false
-    if inplace then
-      if let .named n _ := (slot src).ty then
-        let r ← findRecord p n
-        if r.isResource || r.isScoped then
-          state := state.set! src (.partitioned ((List.range s.size).filter (s[src]!.retains ·)) r.isResource)
-    let opened := fields.foldl (fun a i => mark a i true) state
-    if let some named := (slot src).origins then
-      let origins ← declaredLoan d named
-      let parent := origins.first
-      if let .product _ second := origins then
-        ScopedRecords.checkPair s[src]! parent second
-        let bindings ← pairedMembers p d src parent second fields
-        return bindings.foldl (fun held (member,root) => held.set! member (.borrowed root)) opened
-      let nested ← nestedPositions p d s src parent fields
-      let borrowed := fields.filter fun i => (slot i).ty.isLoan
-      unless nested.isEmpty && borrowed.isEmpty do ScopedRecords.checkSource s[src]! parent
-      let opened := nested.foldl (fun live (inner,child) => live.set! inner (.borrowed child)) opened
-      return ← borrowed.foldlM (init := opened) fun live i => do return live.set! i (← borrowState d s i parent)
-    pure opened
+    let opened ← openPayload scope s src fields inplace
+    openPositions scope s opened src fields
   | .alloc dst n | .init dst n | .sinit dst n => unchanged do fresh dst; word n; pure (mark s dst true)
   | .fromWords dst values => unchanged do fresh dst; values.forM word; pure (mark s dst true)
   | .store owner idx val => unchanged do need owner; word idx; word val; pure s
@@ -381,32 +441,11 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
     let mut no := s
     for (actual, formal) in bindings do
       requireState d s actual formal.live
-      if formal.ty == .mutbytes && SlotState.hasLoan s actual then
-        let passed := bindings.filterMap fun (i, arg) =>
-          if arg.live && arg.ty.scopeRoot? p.records == some .mutbytes then some i else none
-        unless ScopedRecords.coversMutableLoans s actual passed.contains do
-          throw (s!"mutable byte call would bypass a live record position on '{(slot actual).name}'" ++
-            scope.loanNote pc s (fun j st => st.retains actual && !passed.contains j))
+      mutableLoans scope pc s bindings actual formal
       if let some named := formal.origins then
-        let origins ← named.mapM (fun n => do return args[← slotIndex callee n]!) (fun _ => none)
-        let parent := origins.first
-        let mut held := SlotState.loan origins
-        let isPosition := (formal.ty.scopedRoots? p.records).isSome
-        if isPosition then
-          let some actualRoots := (slot actual).origins | throw "scoped actual must name its view"
-          let actualOrigins ← declaredLoan d actualRoots
-          if actualOrigins != origins then
-            throw (if origins matches .product .. then "paired position belongs to a different ordered pair of views"
-                   else "scoped record belongs to a different view")
-          if formal.live then
-            match origins with
-            | .product a b => ScopedRecords.checkPair s[actual]! a b
-            | _ => ScopedRecords.checkSource s[actual]! parent
-          available actual
-        else
-          held ← borrowState d s actual parent (otherSources := origins.roots.tail)
-        if callee.liveOnExit true formal then yes := yes.set! actual held else if isPosition then yes := yes.set! actual .vacant
-        if callee.liveOnExit false formal then no := no.set! actual held else if isPosition then no := no.set! actual .vacant
+        let held ← callLoan scope s available callee args actual formal named
+        yes := if callee.liveOnExit true formal then yes.set! actual held else mark yes actual false
+        no := if callee.liveOnExit false formal then no.set! actual held else mark no actual false
       else if !formal.ty.isBorrowed then
         if callee.args.head?.any (·.name == formal.name) then
           availableIn actual (ChildLoans.callWindows? d callee args)

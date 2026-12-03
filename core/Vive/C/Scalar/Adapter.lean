@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.Worker
+import Vive.C.Scalar.Program
 
 /-!
 # A public C function with one scalar output
@@ -40,7 +40,8 @@ private def preflight (scope : Scope) : Nat → Tokens → List Expr × Tokens
 /-- Read the initial sequence of scalar guards returning false on rejection. -/
 def checks (scope : Scope) (ts : Tokens) := preflight scope ts.length ts
 
-private def arguments : List Variable → Tokens → Option (List Variable × Tokens)
+/-- Match each input to its worker argument, followed by the result arguments. -/
+def arguments : List Variable → Tokens → Option (List Variable × Tokens)
   | [], ts => some ([], ts)
   | v :: xs, ts => do
     let (pointer, ts) := match ts with
@@ -81,9 +82,11 @@ def Variable.mode (v : Variable) := (v.ty, v.pointer)
 abbrev Adapter.Calls (a : Adapter) (w : Worker) :=
   a.target = w.name ∧ w.params.map Variable.mode = a.inputs.map Variable.mode ++ [(a.result, true)]
 
-def Adapter.lookup (a : Adapter) (xs : List Int) : Lookup
-  | .temp i => (a.inputs[i]?).map fun v => ⟨v.ty, xs[i]?, true⟩
+@[simp] def lookupInputs (inputs : List Variable) (xs : List Int) : Lookup
+  | .temp i => (inputs[i]?).map fun v => ⟨v.ty, xs[i]?, true⟩
   | .outer _ => none
+
+def Adapter.lookup (a : Adapter) (xs : List Int) : Lookup := lookupInputs a.inputs xs
 
 /-- Tests execute left to right and the first true test refuses the call. -/
 def admitted (get : Lookup) : List Expr → Option Bool
@@ -109,19 +112,27 @@ def Adapter.finish (a : Adapter) (dest : Nat) (caller : Store) : Status → Stat
     | none => .undefined
   | other => other
 
-/-- Execute one modeled wrapper call. Inputs are the mathematical values
-    of its C parameters after argument conversion. Fuel counts worker blocks. -/
-def Adapter.invoke (a : Adapter) (w : Worker) (xs : List Int) (dest : Nat) (caller : Store) (fuel : Nat) : Status :=
+/-- A preflight either returns immediately or initializes the worker frame. -/
+def Adapter.start (a : Adapter) (w : Worker) (xs : List Int) (caller : Store) : Except Status Store :=
   if a.Calls w then
     match admitted (a.lookup xs) a.checks with
-    | none => .undefined
-    | some false => .returned false caller
-    | some true => a.finish dest caller (w.run w.address fuel ⟨w.entry, w.storage xs⟩)
-  else .undefined
+    | none => .error .undefined
+    | some false => .error (.returned false caller)
+    | some true => .ok (w.storage xs)
+  else .error .undefined
 
-def runExport (wrapper worker : String) (xs : List Int) (dest : Nat) (caller : Store) (fuel : Nat) : Status :=
-  match Parser.parseAdapter wrapper, Parser.parseWorker worker with
-  | some a, some w => a.invoke w xs dest caller fuel
+/-- Execute one modeled wrapper call. Inputs are the mathematical values
+    of its C parameters after argument conversion. Fuel counts worker blocks. -/
+def Adapter.invoke (a : Adapter) (w : Worker) (xs : List Int) (dest : Nat) (caller : Store) (fuel : Nat)
+    (texts : List String := []) (read := Worker.resolve texts) : Status :=
+  match a.start w xs caller with
+  | .error status => status
+  | .ok initial => a.finish dest caller (Program.inUnit texts w fuel initial read)
+
+def runExport (wrapper worker : String) (xs : List Int) (dest : Nat) (caller : Store) (fuel : Nat)
+    (texts : List String := []) (read := Parser.parseWorker) : Status :=
+  match Parser.parseAdapter wrapper, read worker with
+  | some a, some w => a.invoke w xs dest caller fuel texts (Worker.resolveWith read texts)
   | _, _ => .undefined
 
 end Vive.C.Scalar

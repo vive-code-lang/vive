@@ -36,7 +36,7 @@ private def choice (arms : List Layout) : Layout where
   width := 1 + (arms.map (·.width)).foldl max 0
   inspect := fun site lanes => do
     let tag :: rest := lanes | missing "missing alternative tag"
-    checked site ⟨0, (arms.length-1).toUInt64⟩ tag
+    checked site (.natural 0 (arms.length-1).toUInt64) tag
     let arm ← dispatch tag 0 arms
     arm.inspect site (rest.take arm.width)
     for v in rest.drop arm.width do
@@ -62,18 +62,19 @@ termination_by (available, sizeOf ty)
 
 /-- Along an acyclic layout path each nominal declaration is visited
 at most once. A Result descends into its syntactic parameter types. -/
-private def layout (types : TypeEnv) (ty : Ty) :=
-  readResult (describe types (types.records.size + types.sums.size) ty)
+def layoutOf (types : TypeEnv) (ty : Ty) := describe types (types.records.size + types.sums.size) ty
+
+private def layout (types : TypeEnv) (ty : Ty) := readResult (layoutOf types ty)
 
 def width (types : TypeEnv) (ty : Ty) : Action Nat := Layout.width <$> layout types ty
 
-private def tagged (n tag : Nat) (payload : List Atom) :=
+def tagged (n tag : Nat) (payload : List Atom) :=
   .literal tag.toUInt64 :: payload ++ List.replicate (n - 1 - payload.length) (.literal 0)
 
 def lanes (types : TypeEnv) (ty : Ty) : Datum → Action (List Atom)
   | .atom a => pure [a]
   | .packed _ values => pure values
-  | .owner _ => missing "requires copyable fields"
+  | .owner _ | .grant _ | .resident _ | .window .. => missing "requires copyable fields"
   | .result ok v => do
     let .result good bad := ty | missing "Result value in another layout"
     let fields ← lanes types (if ok then good else bad) v
@@ -105,7 +106,13 @@ def variant (types : TypeEnv) (ty : Ty) (tag : Nat) (values : List Datum) : Acti
   let args ← flatten types fields.toList values
   return .packed ty (tagged (← width types ty) tag args)
 
-private def unpack (types : TypeEnv) (fields : List Ty) (values : List Atom) : Action (List Datum) := do
+def activeCopy (c : Expression.Source) (site : Site) (cause : Cause) (value : Datum) : Action Datum := do
+  let data ← match value with
+    | .packed ty vs => decode c.types ty vs
+    | other => pure other
+  activeResult c site cause data
+
+def unpack (types : TypeEnv) (fields : List Ty) (values : List Atom) : Action (List Datum) := do
   let mut rest := values
   let mut result := []
   for t in fields do
@@ -133,6 +140,11 @@ def field (types : TypeEnv) (name : String) : Datum → Action Datum
   | .packed ty fields => do
     let (offset, t, n) ← position types ty name
     decode types t ((fields.drop offset).take n)
+  | .resident key => do
+    let some r := (← current).residents.find? (·.key == key) | missing "missing resident"
+    unless name == "value" && types.residents[r.ty.spelling]?.any (·.kind == .word) do
+      missing "requires a projected word resident"
+    return .atom (.deref r.value)
   | _ => missing "field access requires a record"
 
 def setField (types : TypeEnv) (name : String) (root : Datum) (value : Datum) : Action Datum := do

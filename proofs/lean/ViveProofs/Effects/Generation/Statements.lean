@@ -70,20 +70,18 @@ private theorem match_records (site : Site) (arms : Array (Token × Array Token 
   rw [← eq]
   exact branches_attach (event := fun a => InBlock a.2.2) site arms f h
 
-private theorem marks (i : Nat) : Records True (modify fun q => {q with task := true, taskDepth := i}) := by
-  refine Records.modify _ fun q => ?_
-  exact ⟨by simp, fun _ h => h, id⟩
-
-private theorem marks_then {next : Unit → Solve α} {p : Prop} (i : Nat) (h : ∀ x, Records p (next x)) :
-    Records True (modify (fun q => {q with task := true, taskDepth := i}) >>= next) := by
-  simpa using Records.combine (marks i) h
+private theorem after_mark {next : Unit → Solve α} (i : Nat) (p : Prop)
+    (grant : eligible q) (ok : Reads (modify (fun q => {q with task := true,taskDepth := i}) >>= next) q x z)
+    (h : ∀ x, Records p (next x)) : Change q z True := by
+  obtain ⟨_,_,set_,rest⟩ := (reads_bind ..).mp ok
+  cases set_
+  have start : Change q {q with task := true,taskDepth := i} True := .copy (by simp) rfl (fun _ => grant)
+  simpa using start.then ((h ()).success rest)
 
 local macro "tracks_scopes" : tactic => `(tactic|
   repeat' first
     | with_reducible apply pair_records
     | with_reducible apply match_records
-    | (with_reducible apply marks_then
-       case p => rename_i spec; exact InBlock spec.val.tail)
     | with_reducible apply nested_records
     | with_reducible apply Records.reject
     | (with_reducible apply Records.before
@@ -98,6 +96,26 @@ theorem statement_records (st : Stmt) (prefix_ : Bool)
   cases st <;> simp [scope_iff,subblocks]
   case' ret s value => cases value
   all_goals unfold Elaboration.statement
+  case taskScope group body =>
+    constructor
+    intro q x z ok
+    obtain ⟨_,_,get_,run⟩ := (reads_bind ..).mp ok
+    cases get_
+    obtain ⟨_,u,settled_,run⟩ := (reads_bind ..).mp run
+    have prior := Records.success (e := False) (by preserves_scopes) settled_
+    dsimp only at run
+    split at run <;> try contradiction
+    rename_i grant
+    simp only [pure_bind] at run
+    obtain ⟨spec,v,parsed,run⟩ := (reads_bind ..).mp run
+    have second := Records.success (e := False) (by preserves_scopes) parsed
+    have reached : eligible v := by rw [second.eligibility,prior.eligibility]; exact grant
+    have last : Change v z True := by
+      obtain ⟨plan,hsize⟩ := spec
+      apply after_mark _ (InBlock plan.tail) reached run
+      intro _
+      tracks_scopes
+    simpa using (prior.then second).then last
   all_goals first
     | (preserves_scopes; done)
     | tracks_scopes

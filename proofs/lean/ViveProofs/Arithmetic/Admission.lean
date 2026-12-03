@@ -1,10 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Integer
+import ViveProofs.Text.Signed
 
 /-!
 The fixed-integer part of VC-001 chooses a representation for an inclusive interval.
 `RangeAdmission` specifies this choice after the type arguments have been split
-into strings. It uses Lean's decimal decoder for each endpoint.
+into strings. Each endpoint has a signed decimal spelling with at least one digit.
 -/
 
 namespace ViveProofs.Arithmetic
@@ -25,7 +26,7 @@ def Narrowest (d : IntDomain) : Prop :=
 def RangeAdmission (args : List String) (d : IntDomain) : Prop :=
   match args with
   | a :: b :: rest =>
-    a.toInt? = some d.lo ∧ b.toInt? = some d.hi ∧ Representable d ∧
+    Text.Signed a d.lo ∧ Text.Signed b d.hi ∧ Representable d ∧
     match rest with
     | [] => Narrowest d
     | [name] => name = d.rep.spelling
@@ -104,10 +105,11 @@ theorem parseRange_iff (args : List String) (d : IntDomain) :
   rcases args with _ | ⟨a, _ | ⟨b, rest⟩⟩
   · simp [IntDomain.parseRange, RangeAdmission, throw]
   · simp [IntDomain.parseRange, RangeAdmission, throw]
-  cases hl : a.toInt? with
+  simp only [RangeAdmission,←Text.decimalInt_iff]
+  cases hl : decimalInt? a with
   | none => simp [IntDomain.parseRange, RangeAdmission, throw, hl]
   | some lo =>
-    cases hh : b.toInt? with
+    cases hh : decimalInt? b with
     | none => simp [IntDomain.parseRange, RangeAdmission, throw, hl, hh]
     | some hi =>
       by_cases empty : hi < lo
@@ -144,7 +146,7 @@ theorem parseRange_representable (ok : IntDomain.parseRange args = .ok d) : Repr
     if that witness has a different signedness from the selected one. -/
 theorem parseRange_inferred_iff (a b : String) :
     (∃ d, IntDomain.parseRange [a, b] = .ok d) ↔
-      ∃ d, a.toInt? = some d.lo ∧ b.toInt? = some d.hi ∧ Representable d := by
+      ∃ d, Text.Signed a d.lo ∧ Text.Signed b d.hi ∧ Representable d := by
   simp only [parseRange_iff, RangeAdmission]
   constructor
   · rintro ⟨d, low, high, fits, _⟩

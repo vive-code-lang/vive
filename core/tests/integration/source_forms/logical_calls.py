@@ -126,6 +126,18 @@ fn caller(edit lane:mutbytes, val n) -> x y end
     assert list(data) == [5, 1, 2, 2, 4], list(data)
 
 
+def check_return_order(work):
+    fn = export(work, """places: word
+fn bump edit pos -> result
+  result = pos
+  pos +%= 1
+fn caller val n -> pos result input
+  pos = n
+  return pos, bump(edit pos)?, pos
+""", [WORD])
+    assert observe(fn, 5) == (5, 5, 6)
+
+
 def check_window_expressions(work):
     fn = export(work, """places: word
 fn first(src:bytes) -> n = src[0]?
@@ -159,6 +171,8 @@ fn caller [wrapping] (src:bytes, val x) -> a b checked
 def main():
     with tempfile.TemporaryDirectory() as directory:
         check_scalar_order(Path(directory))
+    with tempfile.TemporaryDirectory() as directory:
+        check_return_order(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         check_window_expressions(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
@@ -309,6 +323,47 @@ fn caller(x) -> low high original
         assert observe(fn, 7) == (7, 12, 7)
 
     with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """codes Op
+  compare_lt compare_le
+end
+codes Relation
+  LessEqual Less
+end
+places: word
+private fn relation_lt() -> value = Relation::Less
+private fn relation_le() -> value = Relation::LessEqual
+fn caller(tag) -> op relation strict
+  static for (suffix, kind, first) in [(lt, Less, Op::compare_lt), (le, LessEqual, Op::compare_lt)]
+    static for check in [first]
+      if tag == Op::compare_{suffix}
+        value = relation_{suffix}()?
+        guard value == Relation::{kind}
+        return tag, value, tag == check
+  fail
+""", [WORD])
+        assert observe(fn, 0) == (0, 1, 1)
+        assert observe(fn, 1) == (1, 0, 0)
+
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """codes Op
+  cheap costly
+end
+places: word
+static for name in [cheap, costly]
+  private fn score_{name}(x) -> y = x + Op::name
+fn caller(code) -> tag value okbit
+  static for name in [
+    cheap, costly
+  ]
+    if Op::name == code
+      v = score_{name}(42)?
+      return code, v, 1
+  fail
+""", [WORD])
+        assert observe(fn, 0) == (0, 42, 1)
+        assert observe(fn, 1) == (1, 43, 1)
+
+    with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         (work / "family.vive").write_text("""family Check(name)
   fn name x:word -> y:word
@@ -347,30 +402,9 @@ fn caller(x select_check) -> low high rest
 
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
-        (work / "data.vive").write_text('table values u16 offsets starts u8\n  257 2\n  5 8 13\nend\n')
-        fn = export(work, """import data.vive
-places: word
-private table letters u8 offsets boundaries u8
-  "x"
-  ""
-  "ab"
-end
-private fn visit(index, edit seen total)
-  for value in values.rows[index]
-    seen +%= 1
-    if value == 2 continue
-    total +%= value
-private fn read(index, edit byte)
-  byte = letters[index]
-fn caller(index) -> seen total byte
-  seen, total, byte = 0, 0, 99
-  on fail goto done
-  visit(index, edit seen, edit total)?
-  for value in letters.rows[index]
-    total +%= value
-  read(index *% 4, edit byte)?
-  done:
-""", [WORD])
+        fixtures = Path(__file__).with_name("table_rows")
+        (work / "data.vive").write_text((fixtures / "data.vive").read_text())
+        fn = export(work, (fixtures / "caller.vive").read_text(), [WORD])
         for index, expected in [(0, (2, 377, 120)), (1, (3, 26, 99)),
                                 (2, (0, 0, 99)), (2**64 - 1, (0, 0, 99))]:
             assert observe(fn, index) == expected

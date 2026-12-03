@@ -142,7 +142,7 @@ def original : Facts → Arg → Arg
   | [],a => a
   | (dst,src)::rest,a => original rest (if a = .reg dst then src else a)
 
-private theorem original_value (held : Holds facts s) :
+theorem original_value (held : Holds facts s) :
     meaning s (original facts a) = meaning s a := by
   induction facts generalizing a with
   | nil => rfl
@@ -302,13 +302,13 @@ private theorem read_match (h : matchesReads facts a b = true) :
   · rename_i e; rw [e]
   · exact of_decide_eq_true (Bool.and_eq_true_iff.mp h).2
 
-private def windows (facts : Facts) : List CallWindow → List CallWindow → Bool
+def windows (facts : Facts) : List CallWindow → List CallWindow → Bool
   | [],[] => true
   | w::ws,v::vs => w.position == v.position && sameWord facts w.start v.start &&
       sameWord facts w.count v.count && windows facts ws vs
   | _,_ => false
 
-private theorem window_inputs (held : Holds facts s) (h : windows facts a b = true) :
+theorem window_inputs (held : Holds facts s) (h : windows facts a b = true) :
     a.map (windowRead s) = b.map (windowRead s) := by
   induction a generalizing b with
   | nil => cases b <;> simp_all [windows]

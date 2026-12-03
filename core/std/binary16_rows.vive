@@ -1,0 +1,225 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import binary16.vive
+places: word
+
+# A nonempty prefix of complete 16-element groups. SAE suppresses floating
+# exceptions. Immediate zero selects round-to-nearest, ties-to-even.
+fragment NarrowHalfGroup(source)
+  target x86_64 cpu.avx512f
+  clobber rax zmm0 zmm1 zmm2 k1
+  | mov $0x7fc00000, %%eax
+  | vpbroadcastd %%eax, %%zmm1
+  | vpbroadcastd %k[upper], %%zmm2
+  | xor %%eax, %%eax
+  | .macro narrow_words boxed
+  |> 1: vmovdqu32 (%[{source}],%%rax,4), %%zmm0
+  | vcmpps $3, %{sae%}, %%zmm0, %%zmm0, %%k1
+  | vmovdqa32 %%zmm1, %%zmm0%{%%k1%}
+  | vcvtps2ph $0, %{sae%}, %%zmm0, %%ymm0
+  | .if \boxed
+  | vpmovzxwd %%ymm0, %%zmm0
+  | vpord %%zmm2, %%zmm0, %%zmm0
+  | vmovdqu32 %%zmm0, (%[dst],%%rax,4)
+  | .else
+  | vmovdqu %%ymm0, (%[dst],%%rax,2)
+  | .endif
+  | add $16, %%rax
+  | cmp %[count], %%rax
+  | jb 1b
+  | .endm
+  | test %[box], %[box]
+  | jnz 2f
+  | narrow_words 0
+  | jmp 3f
+  | 2: narrow_words 1
+  | 3:
+  | .purgem narrow_words
+
+private asm proc narrow16 in dst:mutbytes src:bytes count:word box:word upper:word ok = err =
+  expand NarrowHalfGroup(src)
+end
+
+private asm proc narrow16_inplace in dst:mutbytes count:word box:word upper:word ok = err =
+  expand NarrowHalfGroup(dst)
+end
+
+# The masked load touches only the selected halfwords.
+# The conversion quiets NaNs. Raw widening reconstructs their original bits.
+fragment WidenHalfGroup(source)
+  target x86_64 cpu.avx512f cpu.avx512bw
+  clobber rax zmm0 zmm1 zmm2 k1 k2
+  | mov $0x55555555, %%eax
+  | kmovd %%eax, %%k2
+  | mov $0x7f800000, %%eax
+  | cmp $2, %[mode]
+  | jne 1f
+  | mov $0x7fc00000, %%eax
+  | 1: vpbroadcastd %%eax, %%zmm2
+  | xor %%eax, %%eax
+  | .macro widen_words stride,mode
+  | 2:
+  | .if \stride == 4
+  |> vmovdqu16 (%[{source}],%%rax,4), %%zmm0%{%%k2%}%{z%}
+  | vpmovdw %%zmm0, %%ymm0
+  | .else
+  |> vmovdqu (%[{source}],%%rax,2), %%ymm0
+  | .endif
+  | vcvtph2ps %{sae%}, %%ymm0, %%zmm1
+  | .if \mode != 1
+  | vcmpps $3, %{sae%}, %%zmm1, %%zmm1, %%k1
+  | .if \mode == 0
+  | vpmovsxwd %%ymm0, %%zmm0
+  | vpslld $13, %%zmm0, %%zmm0
+  | vpord %%zmm2, %%zmm0, %%zmm1%{%%k1%}
+  | .else
+  | vmovdqa32 %%zmm2, %%zmm1%{%%k1%}
+  | .endif
+  | .endif
+  | vmovdqu32 %%zmm1, (%[dst],%%rax,4)
+  | add $16, %%rax
+  | cmp %[count], %%rax
+  | jb 2b
+  | jmp 9f
+  | .endm
+  | .macro widen_mode stride
+  | cmp $1, %[mode]
+  | je 4f
+  | jb 5f
+  | widen_words \stride,2
+  | 4: widen_words \stride,1
+  | 5: widen_words \stride,0
+  | .endm
+  | cmp $4, %[stride]
+  | je 3f
+  | widen_mode 2
+  | 3: widen_mode 4
+  | 9:
+  | .purgem widen_mode
+  | .purgem widen_words
+
+private asm proc widen16 in dst:mutbytes src:bytes count:word stride:word mode:word ok = err =
+  expand WidenHalfGroup(src)
+end
+
+private asm proc widen16_inplace in dst:mutbytes count:word stride:word mode:word ok = err =
+  expand WidenHalfGroup(dst)
+end
+
+family WidenHalf(name, convert, policy)
+  fn name(edit dst:mutbytes, src:bytes, stride:word)
+    count = dst.len >> 2
+    guard dst.len & 3 == 0
+    if count == 0 return
+    extent = (count - 1) * stride + 2
+    guard src.len >= extent
+    i = 0
+    prefix = count & 0xfffffffffffffff0
+    if prefix && (stride == 2 || stride == 4)
+      invoke widen16 dst src prefix stride policy else tail
+      i = prefix
+    tail:
+    while i < count
+      bits = src.u16le[i *% stride]
+      wide = convert(bits)?
+      dst.u32le[i <<% 2] = wide
+      i +%= 1
+
+instantiate WidenHalf(f16_to_f32_row, f16_bits_to_f32_bits, 0)
+instantiate WidenHalf(f16_to_quiet_f32_row, f16_bits_to_quiet_f32_bits, 1)
+instantiate WidenHalf(f16_to_canonical_f32_row, f16_bits_to_canonical_f32_bits, 2)
+
+fn f16_to_f32_words(edit dst:mutbytes)
+  guard dst.len & 3 == 0
+  count = dst.len >> 2
+  prefix = count & 0xfffffffffffffff0
+  i = 0
+  if prefix
+    invoke widen16_inplace dst prefix 4 0 else tail
+    i = prefix
+  tail:
+  while i < count
+    bits = dst.u16le[i <<% 2]
+    wide = f16_bits_to_f32_bits(bits)?
+    dst.u32le[i <<% 2] = wide
+    i +%= 1
+
+fragment NarrowHalfTail(source, boxed)
+  tail:
+  while i < count
+    bits = source.u32le[i <<% 2]
+    narrow = f32_bits_to_f16_bits(bits)?
+    if boxed
+      dst.u32le[i <<% 2] = narrow | upper
+    else
+      dst.u16le[i <<% 1] = narrow
+    i +%= 1
+
+private fn narrow_row(edit dst:mutbytes, src:bytes, box upper:word)
+  count = src.len >> 2
+  guard src.len & 3 == 0, dst.len == count <<% (1 +% box)
+  prefix = count & 0xfffffffffffffff0
+  i = 0
+  if prefix
+    invoke narrow16 dst src prefix box upper else tail
+    i = prefix
+  expand NarrowHalfTail(src, box)
+
+fn f32_to_f16_row(edit dst:mutbytes, src:bytes)
+  narrow_row(edit dst, src, 0, 0)?
+
+fn f32_to_f16_words(edit dst:mutbytes, src:bytes, upper:word)
+  guard upper <= 0xffff
+  narrow_row(edit dst, src, 1, upper <<% 16)?
+
+fn f32_to_f16_words_inplace(edit dst:mutbytes, val upper:word)
+  guard dst.len & 3 == 0, upper <= 0xffff
+  upper = upper <<% 16
+  count = dst.len >> 2
+  prefix = count & 0xfffffffffffffff0
+  i = 0
+  if prefix
+    invoke narrow16_inplace dst prefix 1 upper else tail
+    i = prefix
+  expand NarrowHalfTail(dst, 1)
+
+# Each input word contributes one halfword to each output row.
+private asm proc split_half16 in dst:mutbytes src:bytes count:word pitch:word ok = err =
+  target x86_64 cpu.avx512f
+  clobber rax rcx zmm0 zmm1 zmm2 k1
+  | mov $0x7fc00000, %%eax
+  | vpbroadcastd %%eax, %%zmm2
+  | lea (%[dst],%[pitch]), %%rcx
+  | xor %%eax, %%eax
+  | 1: vmovdqu32 (%[src],%%rax,4), %%zmm0
+  | vpsrld $16, %%zmm0, %%zmm1
+  | .irp lane,0,1
+  | vpmovdw %%zmm\lane, %%ymm\lane
+  | vcvtph2ps %{sae%}, %%ymm\lane, %%zmm\lane
+  | vcmpps $3, %{sae%}, %%zmm\lane, %%zmm\lane, %%k1
+  | vmovdqa32 %%zmm2, %%zmm\lane%{%%k1%}
+  | .endr
+  | vmovdqu32 %%zmm0, (%[dst],%%rax,4)
+  | vmovdqu32 %%zmm1, (%%rcx,%%rax,4)
+  | add $16, %%rax
+  | cmp %[count], %%rax
+  | jb 1b
+end
+
+fn f16_pairs_to_canonical_f32_rows(edit dst:mutbytes, src:bytes)
+  count = dst.len >> 3
+  pitch = dst.len >> 1
+  guard dst.len & 7 == 0, src.len == pitch
+  prefix = count & 0xfffffffffffffff0
+  i = 0
+  if prefix
+    invoke split_half16 dst src prefix pitch else tail
+    i = prefix
+  tail:
+  while i < count
+    off = i <<% 2
+    bits = src.u32le[off]
+    low = f16_bits_to_canonical_f32_bits(bits)?
+    high = f16_bits_to_canonical_f32_bits(bits >> 16)?
+    dst.u32le[off] = low
+    dst.u32le[pitch +% off] = high
+    i +%= 1

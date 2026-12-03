@@ -16,7 +16,7 @@ open Grammar.Rule (many ref)
 open Std (HashSet)
 
 abbrev Imports := Series (fun s => (token s).text = "import") Import
-abbrev Items path role := Series (fun s => (token s).text ≠ "<eof>") (Item path role)
+abbrev Items (forms : BodyRules) path role := Series (fun s => (token s).text ≠ "<eof>") (Item forms path role)
 
 def declaredNames (decls : List Decl) := decls.flatMap namesOf
 def Distinct (decls : List Decl) := ("Bool" :: declaredNames decls).Nodup
@@ -52,7 +52,7 @@ private abbrev State := Pending × HashSet String
 
 private def Link (a : State) (decl : Decl) (b : State) := a.1 = b.1 ∧ Claims a.2 (namesOf decl) b.2
 
-private theorem item_published : Publishes (itemStep path role false scalar) (Item path role) Link := by
+private theorem item_published : Publishes (itemStep path role false scalar) (Item parserBodies path role) Link := by
   rintro ⟨places,used⟩ s v ⟨next,after⟩ t
   simp [itemStep,item_iff,Prod.exists,and_assoc,exists_and_left,Link]
   constructor
@@ -83,7 +83,7 @@ private theorem distinct_iff : (∃ used, Claims {"Bool"} (declaredNames xs) use
     cases all.claims with | cons _ tail => exact ⟨_,tail⟩
 
 theorem items_iff : Reads (readItems path role false places) s (ds,rest) t ↔
-    Items path role s ds.toList t ∧ Distinct ds.toList ∧ places = rest := by
+    Items parserBodies path role s ds.toList t ∧ Distinct ds.toList ∧ places = rest := by
   simp [readItems,collect_visible item_published,update_iff,Prod.exists,and_assoc,exists_and_left,Items]
   constructor
   · rintro ⟨_,body,claims,rfl,eq⟩; exact ⟨body,distinct_iff.mp claims,eq⟩
@@ -101,24 +101,39 @@ theorem Imports.syntax (h : Imports s xs t) (ok : Supplies g declShapes) (plain 
   | next _ head _ ih =>
     exact (head.syntax (decl_rules ok).2.1 (decl_types ok) plain).more (ih (plain.span head.span))
 
-theorem Items.eof (h : Items path role s xs t) : (token t).text = "<eof>" := by simpa using h.end_
+theorem Items.eof (h : Items parserBodies path role s xs t) : (token t).text = "<eof>" := by simpa using h.end_
 
-theorem Items.span (h : Items path role s xs t) (plain : Plain xs) (blocks : Blocks g s) : Span s t := by
+theorem Items.span (h : Items parserBodies path role s xs t) (plain : Plain xs) : Span s t := by
   induction h with
   | stop => exact .refl
   | next _ head _ ih =>
     obtain ⟨proc,tail⟩ := List.forall_mem_cons.mp plain
-    have first := head.span proc blocks
-    exact first.trans (ih tail (blocks.at_ first))
+    have first := head.span proc.unframed
+    exact first.trans (ih tail)
 
-theorem Items.syntax (h : Items path .source s xs t) (forms : Supplies g declShapes)
-    (ordinary : Plain xs) (blocks : Blocks g s) (plain : PlainNames s) :
+/-- The grammar production of one reader result, interpreted in any
+    cursor reached from the beginning of the module. -/
+def ProjectionAt (g : Grammar.Rules) (path : String) (start : Cursor) (d : Decl) :=
+  ∀ {u v}, Span start u → Item parserBodies path .source u d v → Span u v ∧ Syntax g (ref "declaration") u v
+
+theorem Items.project (h : Items parserBodies path .source s xs t)
+    (before : Span start s) (view : ∀ d ∈ xs, ProjectionAt g path start d) :
     Syntax g (many (ref "declaration")) s t := by
   induction h with
   | stop => exact .none
   | next _ head _ ih =>
-    obtain ⟨proc,tail⟩ := List.forall_mem_cons.mp ordinary
-    have first := head.span proc blocks
-    exact (head.syntax proc blocks forms plain).more (ih tail (blocks.at_ first) (plain.span first))
+    obtain ⟨first,tail⟩ := List.forall_mem_cons.mp view
+    obtain ⟨span,decl⟩ := first before head
+    exact decl.more (ih (before.trans span) tail)
+
+theorem projection_plain (ok : OrdinaryValue d.value) (forms : Supplies g declShapes)
+    (blocks : Blocks g s) (plain : PlainNames s) (mode : s.logicalFrame = false) : ProjectionAt g path s d := by
+  intro u v before item
+  exact ⟨item.span ok.unframed,item.syntax ok (blocks.at_ before) forms (plain.span before) (before.logical.trans mode)⟩
+
+theorem Items.syntax (h : Items parserBodies path .source s xs t) (forms : Supplies g declShapes)
+    (ordinary : Plain xs) (blocks : Blocks g s) (plain : PlainNames s) (mode : s.logicalFrame = false) :
+    Syntax g (many (ref "declaration")) s t :=
+  h.project .refl (fun d member => projection_plain (ordinary d member) forms blocks plain mode)
 
 end ViveProofs.Parser.Declarations

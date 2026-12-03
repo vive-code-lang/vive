@@ -149,6 +149,32 @@ private def independentScalars (destinations : List String) (es : List Expr) :
     if value != dst then written := written.insert dst
   return some args
 
+/-- Evaluate each return operand before publishing the tuple. A scalar
+    already in its output position can still need a snapshot. -/
+private def stageReturn (destinations : List String) (values : List Expr) :
+    Compile (Array (String × String)) := Observe.group do
+  if destinations.length > 1 then
+    if let some args ← independentScalars destinations values then
+      return (destinations.zip args.toList).toArray
+  let mut staged := #[]
+  let mut edits := values.countP mayEdit
+  for (n,e) in destinations.zip values do
+    if mayEdit e then edits := edits - 1
+    if let .name src := e then
+      if (← resolve src.text) == n then
+        let saved ← hold e n (edits > 0)
+        staged := staged.push (n,saved)
+        continue
+    let ty := (← placeType n).getD "word"
+    if destinations.length == 1 || isBorrowedPlace (ty.splitOn "@").head! then
+      expressionTo n e
+      staged := staged.push (n,n)
+    else
+      let tmp ← freshSlot (callPlaceType ty id)
+      expressionTo tmp e
+      staged := staged.push (n,tmp)
+  return staged
+
 private def logicalExit (t : Token) (exits : LogicalExits) : Compile Unit := do
   let failing := t.text == "fail"
   let destinations := if failing then exits.failure else exits.success
@@ -163,25 +189,7 @@ private def logicalExit (t : Token) (exits : LogicalExits) : Compile Unit := do
       while ← accept "," do values := values.push (← syntaxP Surface.expression)
       expect ";"
       unless destinations.length == values.size do problem t s!"expected {destinations.length} return values"
-      let mut staged := #[]
-      let direct ← if destinations.length > 1 then independentScalars destinations values.toList else pure none
-      for ((n,e),i) in (destinations.zip values.toList).zipIdx do
-        if let some vs := direct then
-          staged := staged.push (n,vs[i]!)
-          continue
-        if let .name src := e then
-          if (← resolve src.text) == n then
-            staged := staged.push (n,n)
-            continue
-        let ty := (← placeType n).getD "word"
-        if destinations.length == 1 || isBorrowedPlace (ty.splitOn "@").head! then
-          expressionTo n e
-          staged := staged.push (n,n)
-        else
-          let tmp ← freshSlot (callPlaceType ty id)
-          expressionTo tmp e
-          staged := staged.push (n,tmp)
-      for (dst,src) in staged do
+      for (dst,src) in ← stageReturn destinations values.toList do
         if dst != src then
           emit t.toSite (if (← placeType dst) == some "word" then ["set",dst,src] else ["move",src,dst])
   for record in (← get).opened do
@@ -559,6 +567,12 @@ mutual
       modify fun s => {s with retryLabel := outer}
     else if logical.isSome && t.text == "with" then
       discard take
+      if ← accept "ambient" then
+        let outer := (← get).ambientArithmetic
+        modify fun s => {s with ambientArithmetic := true}
+        block
+        modify fun s => {s with ambientArithmetic := outer}
+        return
       let consume ← accept "move"
       unless consume do expect "edit"
       let t ← name
@@ -625,6 +639,7 @@ def elaborate (path : String) (file : Option String) (declaration : Source.Decla
   let reserved := tokens.foldl (fun occupied t => occupied.insert (symbolText t)) scope
   let (_,s) ← Pass.finish (compileBody contents) {
     cursor := {path,tokens,placeNames := scope,logicalFrame := logical.isSome}
+    procedure := proc.name
     signature,file,types,scope,reserved,logical,shapes,calls,tables,placeTypes
     observed := if observe then some {} else none}
   return s
@@ -642,11 +657,11 @@ namespace Logical
 def lower (path : String) (file : Option String) (h : Header) (source : String)
     (firstLine : Nat) (shapes : RecordShapes) (calls : Callables)
     (framePlaces : Std.HashMap String (List Source.Formal) := {}) (defaults : PlaceTypes := {})
-    (arithmetic : WordArithmetic := .checked) (tables : Tables := {}) (qualifier := "") : Except String (Array Source.Declaration) := do
+    (arithmetic : WordArithmetic := .checked) (tables : Tables := {}) (qualifier := "") (codes : Codes := {}) : Except String (Array Source.Declaration) := do
   let procedure := h.declaration.procedure.get!
   let sig := procedure.frame
   let logical ← h.exits arithmetic qualifier
-  let tokens ← h.body path source firstLine
+  let tokens ← h.body path source firstLine codes
   let groupFormals := sig.entry.flatMap fun field => match field with
     | .group marker => framePlaces.getD ((marker.drop 1).splitOn ".").head! []
     | _ => []

@@ -25,7 +25,7 @@ run_cmd
       ("surface/tests/count-iteration/full-word/source.vive","capture"),
       ("surface/tests/numeric/full-word/count-limit.vive","run"),
       ("core/tests/integration/ordered_loops/transfers.vive","decimal_window"),
-      ("ports/defradb/natural_collection_metadata/json_tokens.vive","metadata_literal"),
+      ("core/tests/integration/source_forms/table_rows/caller.vive","caller"),
       ("core/std/crc32_portable.vive","crc32_ieee_update_portable")] do
     let files ← Vive.Source.load ("../../" ++ path)
     let result ← IO.ofExcept (ViveProofs.Traversal.certify files root)
@@ -48,16 +48,29 @@ fn total xs:span -> answer
   if (Iteration.certify {range with first := .lit 1} body width).isOk then
     throwError "accepted the wrong initial index for sum_before"
 
-  let file := "../../ports/defradb/natural_collection_metadata/json_tokens.vive"
-  let (range,body,width) ← soleRange file "metadata_literal"
+  let file := "../../core/tests/integration/source_forms/table_rows/caller.vive"
+  -- Specialization gives the helpers and their table workers private symbols.
+  let dir ← IO.FS.realPath "../../core/tests/integration/source_forms/table_rows"
+  let path := dir / "generic.vive"
+  let text := "import caller.vive
+places: word
+private fn pass<T>(x) -> result = x
+fn wrapped(index) -> seen total byte
+  key = pass<word>(index)?
+  return caller(key)?"
+  let named ← Vive.Source.load path [(path.toString,text)]
+  let visits ← IO.ofExcept (ViveProofs.Traversal.certify named "wrapped")
+  unless visits.2.val.sum == 2 do throwError "missing specialized table rows"
+
+  let (range,body,width) ← soleRange file "caller"
   let some row := range.row | throwError "expected a table row"
-  -- Token 11 encodes the empty JSON array and its newline.
-  unless row.contents 11 == some [91,93,10] && (row.contents 13).isNone do
+  -- The empty row lies between "x" and "ab".
+  unless row.contents 1 == some [] && row.contents 2 == some [97,98] && (row.contents 3).isNone do
     throwError "wrong row endpoints or contents"
   let declarations := body.script.literals
   let some raw := declarations[row.payload.name]? | throwError "missing authored rows"
   if row.issued (declarations.insert row.payload.name {raw with body := raw.body.reverse}) then
     throwError "accepted a reordered literal declaration"
   let wrong := {row with payload := {row.payload with words := #[0]}}
-  if (Iteration.certify {range with row := some wrong} body width).isOk then
+  if (Iteration.certify {range with delivery := .row wrong} body width).isOk then
     throwError "accepted different table contents from the selected worker"

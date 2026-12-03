@@ -136,14 +136,40 @@ private theorem fields_iff (plain : s.logicalFrame = false) :
   · intro h
     simpa using h.complete #[] plain
 
-private def arg (xs : Array Expr) : Parse (ForInStep (Array Expr)) := do
-  let e ← expression
+/-- The logical call reader recognizes the rest argument in place
+    of an ordinary value expression. -/
+def CallActual (logical : Bool) (child : ExprRule) : ExprRule := fun m s e t =>
+  if logical && (token s).text == ".." then e = .name (token s) ∧ t = advance s else child m s e t
+
+theorem Lifts.callActual {child other : ExprRule} (f : Lifts (child 1) (other 1) lo hi) (mode) :
+    Lifts (CallActual mode child 1) (CallActual mode other 1) lo hi := by
+  intro s x t h
+  unfold CallActual at h ⊢
+  split
+  · split at h
+    · obtain ⟨value,rfl⟩ := h
+      exact .known .advance ⟨value,rfl⟩
+    · contradiction
+  · split at h
+    · contradiction
+    · exact f h
+
+private def readActual (logical : Bool) : Parse Expr := do
+  if logical && (← peek).text == ".." then pure (Expr.name (← take)) else expression
+
+private theorem actual_iff : Reads (readActual mode) s e t ↔ CallActual mode ReadExpr 1 s e t := by
+  unfold readActual CallActual
+  simp only [reads_bind,reads_peek,and_assoc,exists_and_left,exists_eq_left']
+  split <;> simp [ReadExpr,reads_bind,and_assoc,exists_and_left,eq_comm,and_comm]
+
+private def arg (logical : Bool) (xs : Array Expr) : Parse (ForInStep (Array Expr)) := do
+  let e ← readActual logical
   if ← accept "," then return .yield (xs.push e)
   return .done (xs.push e)
 
-private theorem arg_iff (xs s y t) : Reads (arg xs) s y t ↔ Argument ReadExpr xs s y t := by
+private theorem arg_iff (mode xs s y t) : Reads (arg mode xs) s y t ↔ Argument (CallActual mode ReadExpr) xs s y t := by
   rw [arg, reads_bind]
-  simp only [accept_bind, reads_pure, pure_bind, ↓reduceIte, Bool.false_eq_true]
+  simp only [actual_iff, accept_bind, reads_pure, pure_bind, ↓reduceIte, Bool.false_eq_true]
   constructor
   · rintro ⟨_, _, value, ⟨comma,rfl,rfl⟩ | ⟨end_,rfl,rfl⟩⟩
     · exact .more value comma
@@ -153,16 +179,16 @@ private theorem arg_iff (xs s y t) : Reads (arg xs) s y t ↔ Argument ReadExpr 
     | more value comma => exact ⟨_, _, value, .inl ⟨comma, rfl, rfl⟩⟩
     | last value end_ => exact ⟨_, _, value, .inr ⟨end_, rfl, rfl⟩⟩
 
-private def parseArguments : Parse (Array Expr) := do
+private def parseArguments (logical : Bool) : Parse (Array Expr) := do
   if ← accept ")" then return #[]
-  let result ← loop arg #[]
+  let result ← loop (arg logical) #[]
   expect ")"
   return result
 
-private theorem arguments_iff : Reads parseArguments s xs t ↔ Arguments ReadExpr s xs t := by
+private theorem arguments_iff : Reads (parseArguments mode) s xs t ↔ Arguments (CallActual mode ReadExpr) s xs t := by
   rw [parseArguments, accept_bind]
   simp only [reads_bind, reads_expect, reads_pure, pure_bind, ↓reduceIte,
-    Bool.false_eq_true, loop_iff, Steps.congr arg_iff]
+    Bool.false_eq_true, loop_iff, Steps.congr (arg_iff mode)]
   simp [and_assoc, exists_and_left]
   constructor
   · rintro (⟨close, rfl, rfl⟩ | ⟨start, _, _, items, close, rfl, rfl⟩)
@@ -173,29 +199,26 @@ private theorem arguments_iff : Reads parseArguments s xs t ↔ Arguments ReadEx
     | empty close => exact .inl ⟨close, rfl, rfl⟩
     | nonempty start items close => exact .inr ⟨start, _, _, items, close, rfl, rfl⟩
 
-private theorem ignore_peek (p : Parse α) : (peek >>= fun _ => p) = p := by
-  funext s
-  simp [bind, EStateM.bind, peek_eq]
-
 private theorem ite_bind {cond : Prop} (p q : Parse α) (f : α → Parse β) [Decidable cond] :
     ((if cond then p else q) >>= f) = (if cond then p >>= f else q >>= f) := by
   split <;> rfl
 
 def headWords := ["if", "!", "-", "match", "await", "spawn", "true", "false", "("]
 
-private theorem implementation {word : String} (name : word ∉ headWords) (digit : tok.text.front.isDigit = false) :
-    primary tok false word = (do
+private theorem implementation {word : String} (name : word ∉ headWords) (digit : tok.text.front.isDigit = false)
+    (plain : (mode && tok.text.startsWith "\"") = false) :
+    primary tok mode word = (do
       let root ← applicationName (← identifier)
       let xs ← loop field #[]
       if ← accept "(" then
         let fn := callName root xs
         recordCall fn
-        return .call fn (← parseArguments)
+        return .call fn (← parseArguments mode)
       return xs.foldl Expr.field (.name root)) := by
   rw [primary] <;> try solve | intro h; subst word; simp [headWords] at name
-  unfold field parseArguments arg
-  simp only [digit, Bool.false_and, Bool.false_eq_true, ↓reduceIte, bind_assoc, ite_bind,
-    pure_bind, forIn_eq, ignore_peek]
+  unfold field parseArguments arg readActual
+  simp only [Token.isDecimal, digit, plain, Bool.false_and, Bool.false_eq_true, ↓reduceIte, bind_assoc, ite_bind,
+    pure_bind, forIn_eq]
 
 private theorem reads_record {u : Unit} : Reads (recordCall name) s u t ↔ recording name s = t := by
   cases u
@@ -207,7 +230,7 @@ theorem primary_reference_iff {word : String} (value : s.logicalFrame = false) (
   have app (u v t) : Reads (applicationName u) (advance s) v t ↔ u = v ∧ advance s = t := by
     simp [Reads, ordinary (s := advance s) value]
   have fields (names t) := fields_iff (xs := names) (t := t) (s := advance s) value
-  rw [implementation ordinaryName digit]
+  rw [implementation ordinaryName digit (by rfl)]
   simp only [reads_bind, reads_identifier, reads_pure, reads_record, reads_ite, pure_bind,
     and_assoc, exists_and_left, exists_eq_left', app, fields, arguments_iff]
   simp [and_assoc, exists_and_left]
@@ -224,5 +247,76 @@ theorem primary_reference_iff {word : String} (value : s.logicalFrame = false) (
       exact ⟨root, names.toArray, _, by simpa using links, .inl ⟨stop, by simp, rfl⟩⟩
     | @call names u args t root links start values =>
       exact ⟨root, names.toArray, _, by simpa using links, .inr ⟨start, _, values, rfl⟩⟩
+
+
+namespace Applications
+
+/-- A name component may attach a balanced type argument slice. -/
+def Component (s : Cursor) (n : Token) (t : Cursor) :=
+  Named s (token s).text ∧ Applied (token s) (advance s) n t
+
+inductive Member (xs : Array Token) (s : Cursor) : ForInStep (Array Token) → Cursor → Prop
+  | done (stop : (token s).text ≠ ".") : Member xs s (.done xs) s
+  | more (dot : (token s).text = ".") (read : Component (advance s) n t) : Member xs s (.yield (xs.push n)) t
+
+inductive Qualified (mode : Bool) (child : ExprRule) (s : Cursor) : Expr → Cursor → Prop
+  | fields (root : Component s n u) (rest : Steps Member #[] u xs t) (end_ : (token t).text ≠ "(") :
+      Qualified mode child s (xs.foldl Expr.field (.name n)) t
+  | call (root : Component s n u) (rest : Steps Member #[] u xs v) (open_ : (token v).text = "(")
+      (args : Arguments (CallActual mode child) (recording (callName n xs) (advance v)) vals t) :
+      Qualified mode child s (.call (callName n xs) vals) t
+
+theorem members_span (h : Steps Member xs s ys t) : Span s t := by
+  induction h with
+  | done stop => cases stop; exact .refl
+  | more first _ ih =>
+    cases first with
+    | more _ n => exact ((Span.advance.trans .advance).trans n.2.span).trans ih
+
+theorem substitute {child other : ExprRule} (f : Lifts (child 1) (other 1) (advance lo) hi) :
+    Lifts (Qualified mode child) (Qualified mode other) lo hi := by
+  intro s x t h
+  cases h with
+  | fields root rest stop =>
+    exact .known ((Span.advance.trans root.2.span).trans (members_span rest)) (.fields root rest stop)
+  | call root rest start vals =>
+    have before := (root.2.span.trans (members_span rest)).trans .advance
+    have pass : Lifts (CallActual mode child 1) (CallActual mode other 1) (advance lo) hi := f.callActual mode
+    exact ((pass.arguments vals).before (before.trans (recording_span _ _))).lead.map
+      fun args => .call root rest start args
+
+private theorem member_iff (xs s y t) : Reads (field xs) s y t ↔ Member xs s y t := by
+  unfold field
+  rw [accept_bind]
+  simp only [reads_bind,reads_identifier,application_iff,reads_pure,pure_bind,↓reduceIte,
+    Bool.false_eq_true,and_assoc,exists_and_left,exists_eq_left']
+  simp [and_assoc,exists_and_left]
+  constructor
+  · rintro (⟨dot,id,_,app,rfl⟩ | ⟨end_,rfl,rfl⟩)
+    · exact .more dot ⟨id,app⟩
+    · exact .done end_
+  · intro h
+    cases h with
+    | done end_ => exact .inr ⟨end_,rfl,rfl⟩
+    | more dot part => exact .inl ⟨dot,part.1,_,part.2,rfl⟩
+
+theorem qualified_iff {word : String} (ordinaryName : word ∉ headWords)
+    (digit : (token s).text.front.isDigit = false) (plain : (mode && (token s).text.startsWith "\"") = false) :
+    Reads (primary (token s) mode word) s e t ↔ Qualified mode ReadExpr s e t := by
+  rw [implementation ordinaryName digit plain]
+  simp only [reads_bind,reads_identifier,application_iff,loop_iff,Steps.congr member_iff,reads_record,arguments_iff,
+    reads_ite,reads_pure,pure_bind,and_assoc,exists_and_left,exists_eq_left']
+  simp [and_assoc,exists_and_left]
+  constructor
+  · rintro ⟨id,_,_,app,_,_,rest,⟨stop,rfl,rfl⟩ | ⟨start,_,vals,rfl⟩⟩
+    · exact .fields ⟨id,app⟩ rest stop
+    · exact .call ⟨id,app⟩ rest start vals
+  · intro h
+    cases h with
+    | fields root rest stop => exact ⟨root.1,_,_,root.2,_,_,rest,.inl ⟨stop,rfl,rfl⟩⟩
+    | call root rest start vals => exact ⟨root.1,_,_,root.2,_,_,rest,.inr ⟨start,_,vals,rfl⟩⟩
+
+end Applications
+
 
 end ViveProofs.Parser
