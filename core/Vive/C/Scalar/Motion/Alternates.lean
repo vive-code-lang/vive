@@ -13,7 +13,7 @@ def smallMask : Expr → Bool
 def alternate : Expr → Expr
   | .binary op x y =>
     if op = .band ∧ (smallMask x ∨ smallMask y) then .binary .band (.cast .u32 x) (.cast .u32 y)
-    else .binary op x y
+    else if op = .add ∧ y = .literal .u64 0 then x else .binary op x y
   | .cond c x y => .wordSelect c x y
   | e => e
 
