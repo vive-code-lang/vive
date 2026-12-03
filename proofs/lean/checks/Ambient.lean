@@ -73,9 +73,10 @@ run_cmd do
   IO.println s!"Certified {count} expression handlers across {formulaClients.length} maintained clients."
 
 run_cmd do
-  let files ← Vive.Source.load "../../core/tests/integration/ambient_groups/groups.vive"
-  for name in ["position_bits","envelope_bits"] do
+  let clients := [("ambient_f32/operations","evaluate")] ++ formulaClients.filter (·.1 == "ambient_groups/groups")
+  for (path,name) in clients do
+    let files ← Vive.Source.load s!"../../core/tests/integration/{path}.vive"
     let t ← IO.ofExcept (ViveProofs.Renderer.Floating.Hosted.certifyFile files name)
     let image := t.issued.image
     unless image.primitives.isEmpty && decide image.Forward do throwError "{name} needs ordinary floating arithmetic or a loop"
-    IO.println s!"Certified grouped results in {name} with at most {image.budget} transitions."
+    IO.println s!"Certified {name} across {image.members.length} workers with at most {image.budget} transitions."
