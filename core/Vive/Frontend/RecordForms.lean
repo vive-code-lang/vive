@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Frontend
 import Vive.Core.Result
+import Vive.Core.IR.RecordForms
 
 /-! Every record in a parsed module comes from a header and its
     declaration under the lexical type resolver. -/
@@ -57,7 +58,9 @@ private theorem collected {xs : List RecordSource} {step : RecordSource → Head
     obtain ⟨_, work, more⟩ := Vive.Core.Result.bind_ok made
     obtain ⟨_, _, good, rfl⟩ := keep _ _ _ (typed _ (.head _)) work
     apply ih (fun y h => typed y (.tail _ h)) more
-    simpa using (List.forall_mem_append.mpr ⟨initial, List.forall_mem_cons.mpr ⟨good, by simp⟩⟩ : ∀ r ∈ begin_.snd.toList ++ [_], RecordSource.Issued r)
+    have all : ∀ r ∈ begin_.snd.toList ++ [_], RecordSource.Issued r :=
+      List.forall_mem_append.mpr ⟨initial, List.forall_mem_cons.mpr ⟨good, by simp⟩⟩
+    simpa using all
 
 theorem linked_issued (ran : parseLinked modules = .ok decls) :
     ∀ r ∈ decls.program.records, RecordSource.Issued r := by
@@ -97,5 +100,69 @@ theorem package_issued (done : packageDeclarations modules imports = .ok (decls,
   obtain ⟨_, parsed, eq⟩ := Vive.Core.Result.bind_ok done
   cases eq
   exact linked_issued parsed
+
+private def HostHeader (r : RecordSource) : Prop :=
+  r.isHostView = true → r.isHostOwned = false
+
+private theorem hostHeader (ok : RecordSource.header origin line = .ok raw) : HostHeader raw := by
+  unfold RecordSource.header at ok
+  generalize Vive.Source.recordModifiers line.words = parts at ok
+  obtain ⟨_, _, words⟩ := parts
+  cases words with
+  | nil => cases ok
+  | cons kind tail =>
+    cases tail with
+    | nil => cases ok
+    | cons name rest =>
+      obtain ⟨⟨_, _⟩, _, ok⟩ := Vive.Core.Result.bind_ok ok
+      obtain ⟨_, _, ok⟩ := Vive.Core.Result.bind_ok ok
+      split at ok <;> cases ok
+      intro isHost
+      change (kind == "host") = true at isHost
+      cases eq_of_beq isHost
+      change ("host" == "opaque") = false
+      decide
+
+private theorem recordForm (header : HostHeader raw) (ok : RecordSource.declaration resolve raw = .ok r) : Record.Form r := by
+  unfold RecordSource.declaration at ok
+  simp only [pure_bind] at ok
+  split at ok
+  · split at ok
+    · obtain ⟨_, _, ok⟩ := Result.bind_ok ok
+      cases ok
+      constructor <;> exact fun h => by contradiction
+    · cases ok
+  · generalize Vive.Source.recordMembers raw.fields = members at ok
+    by_cases valid : (raw.isHostView || raw.isHostOwned || raw.isVariant) &&
+        (members.reprC || members.alignment.isSome || members.allocator.isSome)
+    · rw [if_pos valid] at ok
+      cases ok
+    · rw [if_neg valid] at ok
+      have extract : members.reprC → raw.isHostOwned = false := by
+        intro repr
+        simp [repr] at valid
+        exact valid.1.2
+      repeat' first
+        | obtain ⟨_, _, ok⟩ := Result.bind_ok ok
+        | solve
+          | cases ok
+            constructor <;> first
+              | exact fun _ => rfl
+              | exact fun h => ⟨header h, rfl⟩
+              | exact fun h => ⟨extract h, rfl⟩
+              | exact fun h => by contradiction
+        | split at ok
+        | dsimp only at ok
+
+theorem RecordSource.Issued.form (source : RecordSource.Issued r) : Record.Form r := by
+  obtain ⟨_, _, _, _, header, built⟩ := source
+  exact recordForm (hostHeader header) built
+
+theorem declaration_forms (done : declarations modules = .ok decls) : RecordForms decls.program.records :=
+  fun r hit => (declarations_issued done r hit).form
+
+theorem package_forms (done : packageDeclarations modules imports = .ok (decls, headers)) :
+    RecordForms decls.program.records :=
+  fun r hit => (package_issued done r hit).form
 
 end Vive.Frontend
