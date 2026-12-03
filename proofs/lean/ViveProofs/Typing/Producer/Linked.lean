@@ -29,23 +29,46 @@ theorem LocalBody.linked (h : LocalBody q) : LinkedBody q := by
   intro pc op y n hit
   simp [linkedOp,h.roots,h.operations _ _ _ _ hit,h.bounds _ _ _ _ hit]
 
-theorem LinkedBody.agrees (h : LinkedBody q) (sent : Issued q c t) (links : Links p q c)
-    (best : PrincipalAssignment (env p q.decl plan) q.code a) (typed : Resolved p root plan)
-    (mem : q ∈ p.procs) (impl : body q) : Agreement c (env p q.decl plan) q.code a := by
+theorem LinkedBody.ordinary {pc : Nat} (h : LinkedBody q) (hit : q.code[pc]? = some (.step op y n)) :
+    op ≠ .bank .cleanup ∧ retire (env p q.decl plan) f op = f := by
+  have allowed := h.2.2 _ _ _ _ hit
+  by_cases prim : primitive op
+  · simp only [linkedOp,prim,Bool.not_true,Bool.false_or,Bool.and_eq_true,decide_eq_true_eq] at allowed
+    exact ⟨fun eq => by rw [eq] at allowed; exact Bool.noConfusion allowed.1.2,allowed.1.1.retired⟩
+  unfold primitive at prim
+  split at prim <;> try contradiction
+  exact ⟨by intro e; contradiction,rfl⟩
+
+theorem LinkedBody.action {pc : Nat} (h : LinkedBody q) (sent : Issued q c t) (links : Links p q c) (r : ReadMap)
+    (map : q.code[pc]? = some (.step (r.operation op) y n))
+    (ready : Applicable (env p q.decl plan) (r.operation op)) (pt : Point) (row : Check.Flow.Payload)
+    (ran : Check.transfer c.scope pc held (Check.Flow.promote c (.step op y n) row).live op = .ok (a,b)) :
+    a = (advance (env p q.decl plan) {pt with frame := row.live} (r.operation op) true).frame ∧
+    b = (advance (env p q.decl plan) {pt with frame := row.live} (r.operation op) false).frame := by
+  have allowed := h.2.2 _ _ _ _ map
+  by_cases prim : primitive op
+  · simp only [linkedOp,primitive_eq,prim,Bool.not_true,Bool.false_or,Bool.and_eq_true,decide_eq_true_eq] at allowed
+    exact sent.effect allowed.1.1 links.records r allowed.1.2 allowed.2 ready.1 pt row ran
+  unfold primitive at prim
+  split at prim <;> try contradiction
+  exact links.invokes sent h.1 r rfl ready.2 pt row ran
+
+theorem LinkedBody.agree (h : LinkedBody q) (sent : Issued q c t) (links : Links p q c)
+    (best : PrincipalAssignment (env p q.decl plan) q.code a)
+    (valid : ∀ pc s op y n, a pc = some s → q.code[pc]? = some (.step op y n) → Applicable (env p q.decl plan) op) :
+    Agreement c (env p q.decl plan) q.code a := by
   constructor
   · intro s hit
     exact sent.start h.1 hit
   · intro pc s op r y n hit raw map
     exact links.branch sent h.2.1 best hit r raw map
   intro pc s op r y n row held a b hit _ map _ ran
-  have shape := shape_of_resolved typed mem impl best hit map
-  have allowed := h.2.2 _ _ _ _ map
-  by_cases prim : primitive op
-  · simp only [linkedOp,primitive_eq,prim,Bool.not_true,Bool.false_or,Bool.and_eq_true,decide_eq_true_eq] at allowed
-    exact sent.effect allowed.1.1 links.records r allowed.1.2 allowed.2 shape s row ran
-  unfold primitive at prim
-  split at prim <;> try contradiction
-  exact links.invokes sent h.1 typed r rfl shape s row ran
+  exact h.action sent links r map (valid _ _ _ _ _ hit map) s row ran
+
+theorem LinkedBody.agrees (h : LinkedBody q) (sent : Issued q c t) (links : Links p q c)
+    (best : PrincipalAssignment (env p q.decl plan) q.code a) (typed : Resolved p root plan)
+    (mem : q ∈ p.procs) (impl : body q) : Agreement c (env p q.decl plan) q.code a :=
+  h.agree sent links best (fun _ _ _ _ _ hit map => applicable_shape (shape_of_resolved typed mem impl best hit map))
 
 theorem Published.linked_masks (made : Published p) (typed : Resolved p root plan) (mem : q ∈ p.procs) (impl : body q)
     (linked : LinkedBody q) (inside : pc < q.code.size) (needed : RequiredSite (env p q.decl plan) q.code pc) :
