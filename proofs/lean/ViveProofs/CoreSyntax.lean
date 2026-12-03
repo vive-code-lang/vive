@@ -6,7 +6,7 @@ import ViveProofs.CoreSyntax.File.Names.Position
 import ViveProofs.CoreSyntax.Preamble.Format
 import ViveProofs.CoreSyntax.Linked.Physical
 import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
-import ViveProofs.CoreSyntax.Layouts.Rules.Parameter
+import ViveProofs.CoreSyntax.Frame.Origin
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Body.Internal
 import ViveProofs.CoreSyntax.Call.Normalize
@@ -83,6 +83,16 @@ the declaration group returned by frame elaboration. `File.coreBodies_iff`
 combines all routes in a walk over the original row indices, with
 the alignment premise for externally supplied interface endpoints. `File.prepared_iff`
 includes the final source remapping of a prepared expansion.
+
+`Schemas.parse_iff` recognizes precisely a named field with an optional
+vacant, word or owner kind. `Schemas.frames_iff` characterizes the
+ordered collection of named layouts from physical declarations, with
+unique frame names and exact source clauses. `Collection.origin` and
+`Collection.declared` relate each schema and its defining file in both
+directions. `Proper.exposure` restricts exposed fields to word storage,
+and `Ready.separate` identifies a differing live member between any
+two distinct explicit states. `Schemas.inferred_iff` connects physical
+parameter inference to layout resolution for frame-free module sets.
 
 `Layouts.Index.signatures_grounded` finds the declared slot or first
 non-vacant typed exit for every signature seed used by physical type

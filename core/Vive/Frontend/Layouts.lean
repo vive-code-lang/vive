@@ -7,20 +7,23 @@ namespace Vive.Frontend.Layouts
 
 open Source (Formal Signature)
 
-/-- Resolve named layouts in their defining file. Hidden fields receive an
-    internal binding that an instruction in another file cannot spell. -/
+def schema (origin : String) (prior : List FrameSyntax.Frame) (d : Source.Declaration) :
+    Except String (List FrameSyntax.Frame) := do
+  match d.words with
+  | ["frame"] => d.header.problem "a frame needs a name and at least one field"
+  | "frame" :: name :: fields =>
+    if prior.any (fun f => f.name == name) then d.header.problem s!"duplicate frame '{name}'"
+    if d.isPrivate then d.header.problem "a frame declares private fields through its layout"
+    let f ← (FrameSyntax.declare origin name fields).mapError fun e => s!"{d.header.location}: {e}"
+    let f ← d.body.foldlM (fun f line => (FrameSyntax.clause f line.words).mapError fun e => s!"{line.location}: {e}") f
+    f.checkLayouts
+    return f :: prior
+  | _ => return prior
+
+/-- Resolve named layouts in their defining files, in declaration order. -/
 def frames (modules : List Source.Module) : Except String (List FrameSyntax.Frame) := do
-  let mut frames := []
-  for m in modules do
-    for d in m.declarations do
-      if let "frame" :: name :: fields := d.words then
-        if frames.any (fun f : FrameSyntax.Frame => f.name == name) then d.header.problem s!"duplicate frame '{name}'"
-        if d.isPrivate then d.header.problem "a frame declares private fields through its layout"
-        let f ← (FrameSyntax.declare (m.file.getD "") name fields).mapError fun e => s!"{d.header.location}: {e}"
-        let f ← d.body.foldlM (fun f line => (FrameSyntax.clause f line.words).mapError fun e => s!"{line.location}: {e}") f
-        f.checkLayouts
-        frames := f :: frames
-  return frames.reverse
+  let all ← modules.foldlM (fun seen m => m.declarations.foldlM (schema (m.file.getD "")) seen) []
+  return all.reverse
 
 private def nameOf (field : FrameCalls.Slot) (visible : String) :=
   if visible.isEmpty then s!"(private field {field.name})" else field.name
