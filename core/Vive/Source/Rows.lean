@@ -71,4 +71,28 @@ decreasing_by
   simp only [row,Cursor.row,Row.after,Cursor.advance]
   omega
 
+def collect (source : String) (c : Cursor) (out : Array Row) : Array Row :=
+  if _h : c.byte < source.utf8ByteSize then
+    let row := c.row source
+    collect source row.after (out.push row)
+  else out
+termination_by source.utf8ByteSize - c.byte
+decreasing_by
+  have := lineEnd_ge source c.byte
+  simp only [row,Cursor.row,Row.after]
+  omega
+
+/-- Physical rows in file order, each referencing its original substring. -/
+def all (source : String) := collect source {} #[]
+
+def topLevel (row : Substring) := !row.trim.isEmpty && !row.front.isWhitespace && row.front != '#'
+
+/-- The exact source after an indented declaration's header and before
+    the next top-level row or EOF. A separating LF belongs to the body. -/
+def indented (header : Row) : String × Cursor :=
+  let source := header.slice.str
+  let start := header.after
+  let (stop,_) := seek source topLevel start
+  (source.extract ⟨start.byte⟩ ⟨stop.byte⟩,stop)
+
 end Vive.Source.Rows

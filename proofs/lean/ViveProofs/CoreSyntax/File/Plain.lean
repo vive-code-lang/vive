@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Module
 import ViveProofs.CoreSyntax.File.Bodies
-import ViveProofs.CoreSyntax.File.Location
+import ViveProofs.CoreSyntax.File.Index
 
 /-! The physical file path in the public Core reader. The source
     selects this path when the declaration pass needs no logical
