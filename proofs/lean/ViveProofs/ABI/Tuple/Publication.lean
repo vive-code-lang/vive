@@ -100,17 +100,21 @@ inductive Delivered (byValue : Bool) (dst : Destinations) (values : List Int) (c
   | copied (style : ¬byValue) (writes : Stores dst 0 values caller updated) :
       Delivered byValue dst values caller (.returned true none updated)
 
+theorem publish {style : Bool} (values : List Int) (bound : values.length = k)
+    (objects : ¬style → Writable dst caller k) (separate : ¬style → Distinct dst k) :
+    Delivered style dst values caller (TupleAdapter.publish style dst caller values) := by
+  unfold TupleAdapter.publish
+  by_cases flag : style
+  · simp only [if_pos flag]
+    exact .fields flag
+  obtain ⟨u,transferred,posted⟩ := copy values (objects flag) (separate flag) (base := 0) (by simp [bound])
+  simp only [if_neg flag,transferred]
+  exact .copied flag posted
+
 theorem delivered (a : TupleAdapter) (objects : Objects a dst caller) (ok : DestinationsOK a dst)
     (f : Nat → Int) (all : ∀ j < a.count, TupleAdapter.read work (a.inputs.length+j) = some (f j)) :
     Delivered a.byValue dst ((List.range a.count).map f) caller (a.finish dst caller (.returned true work)) := by
   rw [TupleAdapter.finish,read_fields a f all]
-  unfold TupleAdapter.success
-  by_cases flag : a.byValue
-  · simp only [if_pos flag]
-    exact .fields flag
-  obtain ⟨u,transferred,published⟩ := copy ((List.range a.count).map f) (objects flag)
-    (fun hi hj eq => ok.unique flag hi hj eq) (base := 0) (by simp)
-  simp only [if_neg flag,transferred]
-  exact .copied flag published
+  exact publish (k := a.count) _ (by simp) objects (fun flag _ _ hi hj same => ok.unique flag hi hj same)
 
 end ViveProofs.ABI.Tuple
