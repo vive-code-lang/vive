@@ -17,9 +17,7 @@ structure ReturnedPlace where
 
 def exitNames (e : Surface.Frame.LogicalExits) (ok : Bool) := if ok then e.success else e.failure
 
-structure ExitScope where
-  names : Names
-  types : Std.HashMap String String
+abbrev ExitScope := PlaceScope
 
 /-- A scalar identity or word literal denotes its original operand.
     Computed results are observed once their expression has finished. -/

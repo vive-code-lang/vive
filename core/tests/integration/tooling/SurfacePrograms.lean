@@ -489,6 +489,31 @@ fn refusal val n -> pos old ! pos old
     if (Framed.Capture.certify (Frame.Expansion.source b) q row.spec.1 last lost).isOk then
       throw (IO.userError s!"{n}: accepted an operand overwritten by a later call")
 
+/-- Moving a lexical read marker after an editing operand changes
+    the value the callee receives. The checked slot trace rejects it. -/
+private def inputOrder : IO Unit := do
+  let (files,p) ← unit "places: word
+fn bump edit pos -> old
+  old = pos
+  pos +%= 1
+fn plus left right -> out
+  return left +% right
+fn caller val n -> out
+  return plus(n,bump(edit n)?)?"
+  let (g, names) ← IO.ofExcept (p.prepareRoots "caller")
+  let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names "caller")
+  let .ok (some (.framed s)) := fileCatalog files p "caller" | throw (IO.userError "missing caller")
+  let q ← IO.ofExcept (g.procedure "caller")
+  let ⟨b,_⟩ ← IO.ofExcept (Framed.Body.certify s v.context g q)
+  let plan ← IO.ofExcept (Framed.readProgram s q.decl.origin)
+  let some site := plan.calls.find? (·.target.text == "plus") | throw (IO.userError "missing plus")
+  let inv ← IO.ofExcept (site.call b.script)
+  let some x := site.arguments.inputs.head? | throw (IO.userError "missing first argument")
+  let some r := x.read? | throw (IO.userError "missing first read")
+  let late := {x with read? := some {r with first := site.first}}
+  if (Framed.Invocation.all (Frame.Expansion.source b) q inv site.signature [late]).isOk then
+    throw (IO.userError "accepted a lexical read after the second operand's edit")
+
 private def callSyntax := "places: word
 
 fn bump edit x -> previous
@@ -578,6 +603,7 @@ pub echo(value:Reply) -> Reply { return value; }"
 def main : IO Unit := do
   framedCalls
   returnOrder
+  inputOrder
   framedSyntax
   recordABI
   mixed

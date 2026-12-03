@@ -57,7 +57,7 @@ def Admission.expandInput (rechecking : Bool) (source : Proc) : Result Proc :=
   match d.byteMap with
   | some spec =>
     if d.floatFamily then pure d
-    else pure (spec.elaborate d.name d.origin d.location d.isPrivate)
+    else pure { (spec.elaborate d.name d.origin d.location d.isPrivate) with sourceName := d.sourceName }
   | none => atSource d.location (ValueInputs.expand d)
 
 def Admission.callScope (scope : ProcedureScope) (imports : Admission.Imports)

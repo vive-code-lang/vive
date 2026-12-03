@@ -74,13 +74,13 @@ theorem Carries.trans (a : Carries x y) (b : Carries y z) : Carries x z :=
   ⟨b.location.trans a.location,fun l m => a.trace (b.rows l m)⟩
 
 open ControlFlow in
-theorem loop {xs : List α} {step : α → β → Result (ForInStep β)} (P : β → Prop)
-    (run : forIn xs init step = .ok out) (start : P init)
-    (each : ∀ x ∈ xs, ∀ v, P v → Result.Ensures (Yields P) (step x v)) : P out := by
+theorem loop' {xs : List α} {step : (x : α) → x ∈ xs → β → Result (ForInStep β)} (P : β → Prop)
+    (run : forIn' xs init step = .ok out) (start : P init)
+    (each : ∀ x h v, P v → Result.Ensures (Yields P) (step x h v)) : P out := by
   induction xs generalizing init with
   | nil => cases Except.ok.inj run; exact start
   | cons x xs ih =>
-    rw [List.forIn_cons] at run
+    rw [List.forIn'_cons] at run
     obtain ⟨head,hit,tail⟩ := Result.bind_ok run
     have rule := each x (by simp) init start
     unfold Result.Ensures at rule
@@ -88,6 +88,12 @@ theorem loop {xs : List α} {step : α → β → Result (ForInStep β)} (P : β
     cases head with
     | done => contradiction
     | yield y => exact ih tail next (fun a h => each a (List.mem_cons_of_mem _ h))
+
+open ControlFlow in
+theorem loop {xs : List α} {step : α → β → Result (ForInStep β)} (P : β → Prop)
+    (run : forIn xs init step = .ok out) (start : P init)
+    (each : ∀ x ∈ xs, ∀ v, P v → Result.Ensures (Yields P) (step x v)) : P out :=
+  loop' (step := fun x _ v => step x v) P run start each
 
 /-- Fault has a unique token encoding, even for rows created
     programmatically with a structured invocation as their content. -/

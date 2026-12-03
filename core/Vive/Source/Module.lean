@@ -233,24 +233,7 @@ private def Snapshot.resolve (input : Snapshot) (choices : Implementations)
   if requested == selected then return (input, selected)
   return ({input with aliases := input.aliases.push requested.toString}, selected)
 
-def isSurface (text : String) := Id.run do
-  let mut pos : String.Pos := 0
-  while !text.atEnd pos do
-    let c := text.get pos
-    let next := text.next pos
-    if c.isWhitespace then pos := next
-    else if c == '#' || (c == '/' && text.get next == '/') then
-      pos := ⟨lineEnd text next.byteIdx⟩
-    else if c == '/' && text.get next == '*' then
-      pos := text.next next
-      while !text.atEnd pos && !(text.get pos == '*' && text.get (text.next pos) == '/') do pos := text.next pos
-      if text.atEnd pos then return true
-      pos := text.next (text.next pos)
-    else
-      let start := pos
-      while !text.atEnd pos && (text.get pos).isAlpha do pos := text.next pos
-      return text.extract start pos == "module" && !(text.get pos).isDigit && text.get pos != '_'
-  return false
+def isSurface (text : String) := Surface.Preamble.value text
 
 /-- Recognize physical and indented declarations. Incomplete scalar input
     still belongs to the scalar parser for source-local diagnostics. -/

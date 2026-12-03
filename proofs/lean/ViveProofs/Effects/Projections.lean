@@ -131,7 +131,7 @@ structure Expands (u v : UnitSource) : Prop where
   kept : ∀ d ∈ u.parsed.declarations, Unprojected d → d ∈ v.parsed.declarations
   source : ∀ d ∈ v.parsed.declarations, Derived u.parsed d
 
-private theorem expands_unit (ok : expand provider opts u = .ok v) : Expands u v := by
+theorem expands_unit (ok : expand provider opts u = .ok v) : Expands u v := by
   obtain ⟨m,done,eq⟩ := bind_ok ok
   cases Except.ok.inj eq
   obtain ⟨name,input⟩ := derived done

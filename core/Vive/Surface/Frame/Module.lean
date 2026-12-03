@@ -1,38 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Entry
+import Vive.Surface.Preamble
 
 namespace Vive.Surface.Frame
 
 def Declaration.lower (d : Declaration) (path : String) (file : Option String) : Except String Source.Declaration := do
   return (← Frame.lower path file {header := d.header, procedure := some d.procedure} d.body)[0]!
-
-private def trivia (s : String) (pos : String.Pos) : String.Pos := Id.run do
-  let mut p := pos
-  while !s.atEnd p do
-    if (s.get p).isWhitespace then p := s.next p
-    else if s.get p == '#' || (s.get p == '/' && s.get (s.next p) == '/') then
-      p := ⟨Source.lineEnd s p.byteIdx⟩
-    else if s.get p == '/' && s.get (s.next p) == '*' then
-      p := s.next (s.next p)
-      while !s.atEnd p && !(s.get p == '*' && s.get (s.next p) == '/') do p := s.next p
-      if !s.atEnd p then p := s.next (s.next p)
-    else break
-  return p
-
-/-- A Core frame declaration may itself be named `module`. The semicolon
-    distinguishes the Surface preamble from that declaration. -/
-private def preambleName? (s : String) (framed := true) : Option String := Id.run do
-  let mut pos := trivia s 0
-  for keyword in (if framed then ["frame","module"] else ["module"]) do
-    for c in keyword.toList do
-      if s.atEnd pos || s.get pos != c then return none
-      pos := s.next pos
-    if (s.get pos).isAlphanum || s.get pos == '_' then return none
-    pos := trivia s pos
-  let start := pos
-  while !s.atEnd pos && ((s.get pos).isAlphanum || s.get pos == '_' || s.get pos == '.') do pos := s.next pos
-  unless pos != start && s.get (trivia s pos) == ';' do return none
-  return some (s.extract start pos)
 
 def headPosition (ts : Array Token) (start : Nat) :=
   if ts[start]!.text == "pub" then start+1 else start
@@ -80,14 +53,14 @@ where
 
 def typedHeads (ts : Array Token) := hasPlaceHead ts true
 
-def explicitModule (source : String) := (preambleName? source).isSome
+def explicitModule (source : String) := (Preamble.name? source).isSome
 
 def isModule (source : String) : Bool :=
   explicitModule source ||
-    ((preambleName? source false).isSome && (lexFrame "" source 1).toOption.any typedHeads)
+    ((Preamble.name? source false).isSome && (lexFrame "" source 1).toOption.any typedHeads)
 
 def moduleName (path source : String) : Except String String :=
-  match preambleName? source <|> preambleName? source false with
+  match Preamble.name? source <|> Preamble.name? source false with
   | some name => pure name
   | none => pure (((_root_.System.FilePath.mk path).fileStem).getD path)
 

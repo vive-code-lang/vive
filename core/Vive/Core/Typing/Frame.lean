@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Typing.Indexed
 import Vive.Core.Typing.Operands
 import Vive.Core.Check.ChildLoans
 import Vive.Core.Check.PlaceState
@@ -75,7 +76,9 @@ def Fits (g : Env) (a b : Frame) : Prop :=
   a.size = g.slots.size ∧ b.size = g.slots.size ∧ ∀ i ∈ List.range g.slots.size,
     Weakens (g.slot i) (a[i]?.getD .vacant) (b[i]?.getD .vacant)
 
-instance : Decidable (Fits g a b) := by unfold Fits; infer_instance
+instance : Decidable (Fits g a b) := by
+  unfold Fits
+  repeat' first | exact decideRange _ _ | refine @instDecidableAnd _ _ inferInstance ?_
 
 def Holds (f : Frame) (i : Nat) (live : Bool) : Prop :=
   if live then Found f[i]? fun s => occupied s else f[i]? = some .vacant
@@ -154,7 +157,11 @@ def Separates (g : Env) (f : Frame) (op : Op) : Prop :=
     (∀ b ∈ ops, placeOverlap (Slot.addresses g.slots) a.2 b.2 = false) ∧
     (∀ t ∈ f.toList, ∀ i ∈ t.parents, placeOverlap (Slot.addresses g.slots) a.2 i = false))
 
-instance : Decidable (Separates g f op) := by unfold Separates; infer_instance
+instance : Decidable (Separates g f op) := by
+  unfold Separates
+  refine @instDecidableAnd _ _ ?_ inferInstance
+  refine @instDecidableOr _ _ inferInstance ?_
+  exact decideIndexed f _
 
 def cleanSlot (g : Env) (i : Nat) :=
   !ValueInputs.retained g.caller i && (g.ty i == .word || g.ty i == .owner)
@@ -340,6 +347,9 @@ def Returns (g : Env) (f : Frame) (ok : Bool) : Prop :=
             ∀ j ∈ (f[i]?.getD .vacant).parents, (g.ty j).isExclusiveView → (g.roots j).isNone))
     else forgettable s ∨ s.byteSource.isSome ∨ Holds f i false
 
-instance : Decidable (Returns g f ok) := by unfold Returns; infer_instance
+instance : Decidable (Returns g f ok) := by
+  unfold Returns
+  generalize g.caller.args.length = arity
+  exact decideIndexed g.slots _
 
 end Vive.Core.Typing

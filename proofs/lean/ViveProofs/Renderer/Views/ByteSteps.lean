@@ -19,7 +19,7 @@ private theorem room (bound : Encodes d v) (loaded : C.Views.getView vars c t.vi
 private theorem refused {cond : Option C.Scalar.Expr} (h : Storage vars.length m s c) (failure : t.failure = some (C.label no))
     (fail : C.Views.enabled (C.Views.lookup vars c) cond = some false) :
     Follows (.byte cond t) vars m c yes no ⟨false,s,m⟩ := by
-  refine ⟨_,?_,h,Interleaving.Confined.refl⟩
+  refine ⟨_,?_,h,.refl⟩
   simp [Block.eval,C.Views.access,fail,failure]
 
 theorem byteSteps (h : Storage vars.length m s c) (source : ViewC.byte vars test t op)
@@ -42,7 +42,7 @@ theorem byteSteps (h : Storage vars.length m s c) (source : ViewC.byte vars test
     cases res
     by_cases hit : x.toNat < v.length
     · simp only [p,Probe.readable,hit,decide_true,↓reduceIte]
-      refine ⟨_,?_,h.updated (word_bound target) .word,Interleaving.Confined.refl⟩
+      refine ⟨_,?_,h.updated (word_bound target) .word,.assign _ _⟩
       simp [Block.eval,C.Views.access,C.Views.enabled,check,hit,integer expr,action,found,enc.read (backed.live hit) hit,
         h.target target,success,Probe.prior]
     · simp only [p,Probe.readable,hit,decide_false,Bool.false_eq_true,↓reduceIte]
@@ -68,7 +68,7 @@ theorem byteSteps (h : Storage vars.length m s c) (source : ViewC.byte vars test
     · have ok : x.toNat < v.length := (of_decide_eq_true hit).1
       have edit := (p.edited (backed.live ok) hit).confined
       simp only [hit,↓reduceIte]
-      refine ⟨_,?_,h.after edit,edit.weaken (fun _ _ _ => True.intro)⟩
+      refine ⟨_,?_,h.after edit,.write (confined ptr editable enc edit)⟩
       simp [Block.eval,C.Views.access,C.Views.enabled,check,hit,integer expr,integer rhs,action,editable,
         enc.store (backed.live ok) ok,success,Probe.after,p]
     · simp only [Bool.eq_false_iff.mpr hit,Bool.false_eq_true,↓reduceIte]
