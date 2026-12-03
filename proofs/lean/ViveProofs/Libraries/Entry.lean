@@ -39,13 +39,14 @@ abbrev Entry.meaning (e : Entry s root) := e.translation.selected.whole.meaning
 /-- Check the roles of the resolved parameter and variant types independently
     of nominal names that can change during qualification. -/
 inductive Kind where
-  | word | span | byte | bytes | boolean | other
+  | word | span | byte | bytes | mutbytes | boolean | other
   deriving DecidableEq
 
 def kind (types : Vive.Surface.TypeEnv) (ty : Vive.Surface.Ty) : Kind :=
   match ty with
   | .view .words => .span
   | .view .bytes => .bytes
+  | .view .mutableBytes => .mutbytes
   | .named "Bool" => .boolean
   | _ => match types.domain ty with
     | some d =>
@@ -96,4 +97,22 @@ theorem Entry.resultAt (e : Entry s root)
     exact Specification.correct_of_exec e.translation.selected.whole e.found exec ⟨rfl,rfl,slots,rfl,pref⟩
   · refine ⟨slots,pref,fun fuel bound => ?_⟩
     simp [Scheduler.callable,show e.graph.procs.any Capabilities.usesSchedule = false from e.serial,Library.more exec bound]
+/-- A source operation with the expected argument types, scalar result
+    and a proof about the particular worker selected by its compiler. -/
+structure Scalar (s : Supplied.Snapshot) (root : String) (args : List Kind) (result : Kind)
+    (proof : Checked → CheckedProc → Type) where
+  entry : Entry s root
+  parameters : entry.arguments = args
+  output : entry.result = result
+  worker : proof entry.graph entry.proc
+
+def scalar (s : Supplied.Snapshot) (root : String) (args : List Kind) (result : Kind)
+    {proof : Checked → CheckedProc → Type} (certify : (p : Checked) → (q : CheckedProc) → Option (proof p q)) :
+    Result (Scalar s root args result proof) := do
+  let e ← entry s root
+  if types : e.arguments = args ∧ e.result = result then
+    let some w := certify e.graph e.proc | throw s!"'{root}' does not implement the requested operation"
+    return ⟨e,types.1,types.2,w⟩
+  else throw s!"'{root}' has a different declaration from the requested operation"
+
 end ViveProofs.Libraries
