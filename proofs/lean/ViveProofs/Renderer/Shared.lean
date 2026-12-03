@@ -2,6 +2,7 @@
 import ViveProofs.Renderer.Shared.External.Source
 import ViveProofs.Renderer.Shared.External.Wrapper
 import ViveProofs.Renderer.Shared.Source
+import ViveProofs.Renderer.Shared.Tuple
 import ViveProofs.Renderer.Shared.Values
 import ViveProofs.Renderer.Shared.Wrapper
 
