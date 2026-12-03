@@ -11,13 +11,13 @@ private theorem declared (rs) (d : Proc) : Clone.Header d (Admission.declaredCon
   unfold Admission.declaredContract
   split <;> exact ⟨rfl,rfl,rfl⟩
 
-private theorem header {o : Admission.Origin} {s : Sites.Path o} (frame : o.Frame worker s.candidate) :
-    Clone.Header s.input worker.decl := by
-  have named := (s.placed.elaborate_contract (callees := o.batch.callees) (quiet := o.batch.withoutErr)).trans
-    (Admission.resolveBody_contract s.read)
+private theorem header {o : Admission.Origin} (run : Admission.resolveBody o.source o.scope o.raw.methods d = .ok b)
+    (frame : o.Frame worker (o.candidate b)) : Clone.Header d worker.decl := by
+  have named := (b.elaborate_contract (callees := o.batch.callees) (quiet := o.batch.withoutErr)).trans
+    (Admission.resolveBody_contract run)
   have last := congrArg Admission.contract frame.decl
-  have eq : Admission.contract worker.decl = Admission.declaredContract o.source.records s.input := last.trans named
-  have src := declared o.source.records s.input
+  have eq : Admission.contract worker.decl = Admission.declaredContract o.source.records d := last.trans named
+  have src := declared o.source.records d
   rw [←eq] at src
   exact src
 
@@ -33,7 +33,15 @@ private theorem rows {o : Admission.Origin} {s : Sites.Path o} (frame : o.Frame 
 
 theorem linked {o : Admission.Origin} {s : Sites.Path o} (accepted : o.Produces p concrete excluded graph)
     (frame : o.Frame worker s.candidate) : Linked p.procs worker.decl :=
-  (sources accepted _ s.member).after (.carried (header frame) (rows frame))
+  (sources accepted _ s.member).after (.carried (header s.read frame) (rows frame))
+
+theorem member {o : Admission.Origin} (accepted : o.Produces p concrete excluded graph)
+    (hit : q ∈ graph.procs) : Linked p.procs q.decl := by
+  obtain ⟨d,src,b,run,frame⟩ := accepted.frame hit
+  rcases Sites.resolvedPath src run with ⟨_,same⟩|⟨s,rfl⟩
+  · have old := congrArg Proc.body frame.decl
+    exact (sources accepted _ src).after (.same (header run frame) (old.trans same))
+  · exact linked accepted frame
 
 /-- The original declaration and instruction position that supplied
     the allocated fault. The source and allocated rows agree on their

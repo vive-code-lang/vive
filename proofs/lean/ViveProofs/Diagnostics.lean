@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Diagnostics.Host
+import ViveProofs.Diagnostics.Specialization.Host
 import ViveProofs.Diagnostics.Admission
 import ViveProofs.Diagnostics.Bindings
 import ViveProofs.Diagnostics.Expansion
@@ -45,6 +45,16 @@ source PC. The reported error contains the source location and the
 failure from resolving the arms and continuations. On success,
 `Dispatch.original_location` and `Dispatch.generated_location`
 recover the site of each emitted instruction.
+
+`Specialization.fromFiles` starts with successful `Compiler.fromFiles`
+and `runHostObserved` results and a fault in the report. It recovers
+the issuing activation and its exact declaration and fault PC in the
+frontend program for the submitted files or the embedded structural-key
+library. `Specialization.Located.message` derives the full runtime
+diagnostic from that original row and the issuing worker's symbol.
+`Specialization.words` gives the exact error seen by `runWords`.
+`Specialization.reachable` identifies the original reachable fault
+and its new label position for each reified fault in a generic clone.
 
 `hostSite` starts directly with a fault in a successful `runHostObserved`
 report. It identifies the actual specialized graph, initialized arguments,
