@@ -1,6 +1,6 @@
 # DefraDB as the final acceptance workload
 
-The original acceptance plan asked whether Vive could reduce installed size while preserving database behavior and throughput. The baseline pins below identify the engines used to define equivalent features. For the components that run through DefraDB's callers, see the [port guide](../../ports/defradb/README.md). For the stock-engine comparison developed from the workflow below, use the [indexed reopen protocol](../../ports/defradb/tests/upstream/INDEXED-REOPEN.md).
+The original acceptance plan asked whether Vive could reduce installed size while preserving database behavior and throughput. The baseline pins below identify the engines used to define equivalent features. For the components that run through DefraDB's callers, see the [port guide](https://github.com/vive-code-lang/defradb). For the stock-engine comparison developed from the workflow below, use the [indexed reopen protocol](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/tests/upstream/INDEXED-REOPEN.md).
 
 ## Baseline identity
 
@@ -15,7 +15,7 @@ The [pinned Rust manifest](https://github.com/sourcenetwork/defradb.rs/blob/5398
 
 ## Proposed first workflow for #25
 
-Use the existing [write and reopen history](../../ports/defradb/tests/upstream/storage_reopen.py)
+Use the existing [write and reopen history](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/tests/upstream/storage_reopen.py)
 as the starting corpus for [the joint oracle decision](https://github.com/vive-code-lang/vive/issues/25).
 It creates `Entries { seq: Int, label: String }`, inserts `(1, before)` and
 creates an index on `label`. After closing and reopening, it updates that
@@ -39,28 +39,28 @@ retain both results and ask the owners to resolve the expected behavior before
 using the history to grade a candidate.
 
 The existing Rust fixture cross-opens one Regolith store between the original
-and a [partially ported Rust CLI](../../ports/defradb/README.md) at pin
+and a [partially ported Rust CLI](https://github.com/vive-code-lang/defradb) at pin
 `76e33a06a85d4e5108a59f2aac92070df70e51de`. It exercises collection ID 240,
 checks `indexFetches`, and compares rendered postings from `server-dump`.
 Keep that storage-format control. The first Go/Rust comparison uses separate
 stores until cross-engine file compatibility has its own agreed contract.
 The historical pins above and the Rust-port pin refer to different builds.
 
-The [bounded Vive document service](../../ports/defradb/natural_rest_server/README.md)
+The [bounded Vive document service](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/natural_rest_server/README.md)
 provides a separate write/reopen control with checked schema, document
 operations and query projection behind a C HTTP and journal host. It has no
 public secondary-index route or indexed predicate. Use it to trace the
 available Surface, Core and host behavior while the baseline owners decide
 whether to extend it or use the indexed Rust-hosted port for the first slice.
 The selected common history, pins and corpus owner are pending joint approval.
-The [stock evidence map](../../ports/defradb/tests/upstream/INDEXED-REOPEN.md)
+The [stock evidence map](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/tests/upstream/INDEXED-REOPEN.md)
 maps the existing Rust cross-open assertions to the observations each stock
 engine needs to supply.
 
 At Vive `6bc97b910`, the Lean 4.19.0 compiler build and the service build with
-Clang 18.1.8 exited 0. The [configured document example](../../ports/defradb/natural_rest_server/example.py),
-[batch example](../../ports/defradb/natural_rest_server/batch_example.py) and
-[registry group example](../../ports/defradb/natural_rest_server/registry_group_reopen.py)
+Clang 18.1.8 exited 0. The [configured document example](https://github.com/vive-code-lang/vive/blob/6bc97b9104878d72937d7152fdc2b979cfb842a6/ports/defradb/natural_rest_server/example.py),
+[batch example](https://github.com/vive-code-lang/vive/blob/6bc97b9104878d72937d7152fdc2b979cfb842a6/ports/defradb/natural_rest_server/batch_example.py) and
+[registry group example](https://github.com/vive-code-lang/vive/blob/6bc97b9104878d72937d7152fdc2b979cfb842a6/ports/defradb/natural_rest_server/registry_group_reopen.py)
 each exited 0 against that service. They observed a stable ID and updated
 value after reopen, no journal change after a refused batch, successful batch
 values after reopen, and rejection of duplicate physical collection ownership.

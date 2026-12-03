@@ -34,12 +34,11 @@ def main():
     ffmpeg=args.ffmpeg_builds.resolve();libraries=args.libraries.resolve();receiver=args.receiver.resolve()
     out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     pin=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
-    assert not subprocess.check_output(['git','status','--porcelain','--','core','surface/compiler',str(HERE.relative_to(ROOT)),
-        'ports/ffmpeg/av1_obu'],cwd=ROOT,text=True).strip()
+    assert not subprocess.check_output(['git','status','--porcelain','--','core','surface/compiler',str(HERE.relative_to(ROOT))],cwd=ROOT,text=True).strip()
     library=json.loads((libraries/'report.json').read_text())
     assert library['status']=='passed' and library['packet_execution'] is False
     assert not subprocess.check_output(['git','diff',library['source_revision'],pin,'--','core','surface/compiler',
-        'ports/ffmpeg/av1_obu',str((HERE/'bridge.c').relative_to(ROOT)),str((HERE/'driver.c').relative_to(ROOT))],cwd=ROOT,text=True).strip()
+        str((HERE/'bridge.c').relative_to(ROOT)),str((HERE/'driver.c').relative_to(ROOT))],cwd=ROOT,text=True).strip()
     sources=json.loads((ffmpeg/'work-manifest.json').read_text())
     assert (receiver/'packets.c').read_bytes()==(HERE/'original.c').read_bytes()
     assert (receiver/'packet-media/cases.json').read_bytes()==(HERE/'media.json').read_bytes()
@@ -54,6 +53,7 @@ def main():
         records[name]=json.loads((HERE/'expected.json').read_text())
     for rows in records.values():assert len(rows)==72
     data=dict(status='running',route='actual-source-av1-packet-receiver-v1',source_revision=pin,
+        applications=library.get('applications',{}),
         core_tools_built_from=library['core_tools_built_from'],source_dirty=False,normal_admission=False,
         library_source=library['source_revision'],sources=[],builds=[],commands=[],runs=[],histories=0,
         exact_packet_records=0,source_header_calls=0,

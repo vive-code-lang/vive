@@ -22,13 +22,13 @@ For a field at a known byte offset, use `read_le16` or `read_le32` and the corre
 
 `byte_cursor_peek` and `bit_cursor_peek` inspect the next field. `cursor_consume` advances by a checked width. The corresponding `read` combines both steps. Append `_back` to work from the suffix in the field's original bit or byte order. A refused read preserves both offsets.
 
-For example, the bytes `81 a5 ef 42` contain a 24-bit packet at bit offsets `[3, 27)`. With an MSB-first cursor, a 25-bit read refuses. Reading 11 bits from the front then yields `0x69`, and reading 13 from the back yields `0xf7a`. The offsets meet at 14. [Executable case for both bit orders](../bench/bit-reader/cursor.vive) · [Vorbis setup parser](../../ports/ffmpeg/vorbis/parser.vive)
+For example, the bytes `81 a5 ef 42` contain a 24-bit packet at bit offsets `[3, 27)`. With an MSB-first cursor, a 25-bit read refuses. Reading 11 bits from the front then yields `0x69`, and reading 13 from the back yields `0xf7a`. The offsets meet at 14. [Executable case for both bit orders](../bench/bit-reader/cursor.vive) · [Vorbis setup parser](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/vorbis/parser.vive)
 
 For a speculative parse, `cursor_fork` the interval, read fields on the trial and drop it to roll back. `cursor_commit` consumes the trial and adopts its remaining interval if it fits inside the parent's **current** bounds. If the parent has advanced past the trial's start, the commit refuses and retains both cursors.
 
 ### Read a unary prefix across fragments
 
-The MSB-first reader supports unsigned and signed fields and counts zeros through a terminating one. `bits_unary_bounded` advances only after finding the terminator within the bound. For cumulative input, keep the bit offset `pos` and zero count `zeros` between calls to `bits_unary_continue`. Pass the full input received so far each time. [MSB-first reader](bit_reader.vive) · [Fragment and bound checks](../bench/bit-reader/check.py) · [FLAC framing cases](../../ports/ffmpeg/flac_framing_check.py)
+The MSB-first reader supports unsigned and signed fields and counts zeros through a terminating one. `bits_unary_bounded` advances only after finding the terminator within the bound. For cumulative input, keep the bit offset `pos` and zero count `zeros` between calls to `bits_unary_continue`. Pass the full input received so far each time. [MSB-first reader](bit_reader.vive) · [Fragment and bound checks](../bench/bit-reader/check.py) · [FLAC framing cases](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/flac_framing_check.py)
 
 | Outcome | What the caller does |
 | --- | --- |
@@ -44,7 +44,7 @@ Pass the previous register to `crc32_ieee_update` for each borrowed buffer. The 
 
 ## Work with strided rows
 
-`byte_plane(data, origin, pitch, width, rows)` borrows a descriptor. Row `y` starts at byte `origin + y * pitch` and spans `width` bytes. The pitch is signed. Construction checks both extreme rows, so reversed, repeated and overlapping rows are valid when their extents fit. Use `byte_plane_row` to borrow one row. For writes, use `byte_plane_mut` and `byte_plane_row_mut`. An exclusive row suspends access through its parent until the row's last use. [Plane source](byte_plane.vive) · [ProRes pixel writer](../../ports/ffmpeg/prores/dsp/pixels.vive)
+`byte_plane(data, origin, pitch, width, rows)` borrows a descriptor. Row `y` starts at byte `origin + y * pitch` and spans `width` bytes. The pitch is signed. Construction checks both extreme rows, so reversed, repeated and overlapping rows are valid when their extents fit. Use `byte_plane_row` to borrow one row. For writes, use `byte_plane_mut` and `byte_plane_row_mut`. An exclusive row suspends access through its parent until the row's last use. [Plane source](byte_plane.vive) · [ProRes pixel writer](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/prores/dsp/pixels.vive)
 
 For example, three five-byte rows at origin 16 with pitch −8 occupy `[16, 21)`, `[8, 13)` and `[0, 5)`. The minimum backing span is 21 bytes. A 20-byte allocation falls short on row zero. [Signed 128-bit reference](../bench/strided-range/check.c)
 

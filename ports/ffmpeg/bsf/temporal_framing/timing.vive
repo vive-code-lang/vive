@@ -1,9 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-places: word
-
-# The first packet carries the file position when a unit has no timestamps.
-# Prefer the first timestamped packet once one arrives.
-fn temporal_select_props buffered incoming_pts buffered_pts -> select
-  if buffered == 0 return 1
-  if buffered_pts != 0 return 0
-  return incoming_pts

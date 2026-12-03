@@ -1,3 +1,4 @@
+application = "defradb"
 source = "ports/defradb/genesis_block/lww.vive"
 procedure = "genesis_lww"
 description = "Write the two canonical last-writer-wins field blocks in the DefraDB Users genesis fixture."

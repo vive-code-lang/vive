@@ -93,7 +93,7 @@
     "typed_library_guide": "core/std/README.md",
     "traversal_replay": "surface/tests/libraries/scoped-traversal-bridge/README.md",
     "authoring_acceptance": "surface/authoring/acceptance/README.md",
-    "application_history": "ports/defradb/tests/upstream/INDEXED-REOPEN.md"
+    "application_history": "https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/tests/upstream/INDEXED-REOPEN.md"
   },
   "implemented_feature_catalogue": "surface/spec/SPEC.md",
   "updated_at": "2026-12-02",

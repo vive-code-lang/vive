@@ -11,6 +11,8 @@ import sys
 HERE=Path(__file__).resolve().parent
 AV1=HERE.parent
 ROOT=HERE.parents[5]
+sys.path.insert(0,str(ROOT))
+from benchmarks.inputs import provenance
 
 
 def main():
@@ -23,9 +25,9 @@ def main():
     pin=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     built=subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
     assert not subprocess.check_output(['git','diff',built,pin,'--','core'],cwd=ROOT,text=True).strip()
-    assert not subprocess.check_output(['git','status','--porcelain','--','core','surface/compiler',str(AV1.relative_to(ROOT)),
-        'ports/ffmpeg/av1_obu'],cwd=ROOT,text=True).strip()
+    assert not subprocess.check_output(['git','status','--porcelain','--','core','surface/compiler',str(AV1.relative_to(ROOT))],cwd=ROOT,text=True).strip()
     data=dict(status='running',route='surface-core-packet-library-preflight-v1',source_revision=pin,
+        applications=provenance(['ffmpeg']),
         core_tools_built_from=built,source_dirty=False,normal_admission=False,commands=[],headers=[],surface=None,
         packet_execution=False)
     def norm(s):return str(s).replace(str(out),'$RUNS').replace(str(ROOT),'$VIVE_ROOT')

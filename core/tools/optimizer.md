@@ -4,11 +4,11 @@ Use `./dev opt inspect` to explain a compiler decision, `./dev opt compare` to i
 
 ## Explain a missing bounds check
 
-The [Opus parser](../../ports/ffmpeg/opus/packet.vive) reads the channel count at byte offset 9. Check which earlier operations make that read safe, then compare its generated C with the difference-bounds pass disabled.
+The [Opus header fixture](../tests/fixtures/media/opus.vive) reads the channel count at byte offset 9. Check which earlier operations make that read safe, then compare its generated C with the difference-bounds pass disabled.
 
 ```sh
-./dev opt inspect ports/ffmpeg/opus/packet.vive opus_head --at 'bytes.load channels'
-./dev opt compare ports/ffmpeg/opus/packet.vive opus_head --without difference-bounds --emit c
+./dev opt inspect core/tests/fixtures/media/opus.vive opus_head --at 'bytes.load channels'
+./dev opt compare core/tests/fixtures/media/opus.vive opus_head --without difference-bounds --emit c
 ```
 
 Look for the requirement `0 + 10 <= extent(header)`. The successful `bytes.window` establishes a window containing `size` bytes. The parser then checks `size == 19`, so every path to the channel load has at least 19 bytes available. In the C diff, the experimental arm adds a length comparison before the load of byte 9. The compiler report explains the decision before Clang optimizes the C.
@@ -20,10 +20,10 @@ For a retained check, inspect the guaranteed gap on each incoming edge. A null g
 Use `--at` with a program counter (PC), source location or instruction fragment. Use `--proc` with a reachable worker's symbol, unique source name or concrete spelling such as `'copy<word>'`. The graph report lists the instances and their symbols. The selected export determines which callers contribute facts about a worker. To inspect a helper in its caller's context, keep the caller as the root.
 
 ```sh
-./dev opt inspect ports/ffmpeg/pixblockdsp/blocks.vive pixblock_diff --proc residual_row --json
+./dev opt inspect core/tests/integration/typed_lanes/maps.vive scatter --proc put_record --json
 ```
 
-An `incoming byte extent` is a bound established by every call to the worker. A checked window supplies its count. A successful field access establishes a prefix that later calls can read. At a join only the shorter common prefix is available. Inspect the helper as the export root to start with unknown host lengths. A [package](../design/packages.md) may publish a helper's exact field access when every return agrees. The compiler follows copies and transparent calls to use that access in bounds, width and initialization analyses. A helper with an earlier write before refusal keeps its ordered effects.
+Here `scatter` lends an eight-byte window of its destination to `put_record` on each call. An `incoming byte extent` is a bound established by every call to the worker. A checked window supplies its count. A successful field access establishes a prefix that later calls can read. At a join only the shorter common prefix is available. Inspect the helper as the export root to start with unknown host lengths. A [package](../design/packages.md) may publish a helper's exact field access when every return agrees. The compiler follows copies and transparent calls to use that access in bounds, width and initialization analyses. A helper with an earlier write before refusal keeps its ordered effects.
 
 | `--through` | What to inspect |
 | --- | --- |
@@ -57,7 +57,7 @@ Capture the Opus example to investigate it on another checkout. Reduce it to a s
 
 ```sh
 out=$(mktemp -d)
-./dev opt repro ports/ffmpeg/opus/packet.vive opus_head --out "$out/opus.vir"
+./dev opt repro core/tests/fixtures/media/opus.vive opus_head --out "$out/opus.vir"
 ./dev opt replay "$out/opus.vir" --at 'bytes.load channels' --json
 ./dev opt reduce "$out/opus.vir" --at 'bytes.load channels' --keep proved --out "$out/short.vir"
 ./dev opt replay "$out/short.vir" --emit c --out "$out/short.c"
@@ -83,8 +83,8 @@ Probe the same parser with a 19-byte header, then shorten the requested window t
 <!-- vive:run -->
 ```sh
 packet=hex:4f707573486561640102380180bb0000000000
-./dev probe ports/ffmpeg/opus/packet.vive opus_head "$packet" 0 19 --expect '{"status":"ok","result":[2,312,48000,0]}'
-./dev probe ports/ffmpeg/opus/packet.vive opus_head "$packet" 0 18 --expect '{"status":"err","result":null}'
+./dev probe core/tests/fixtures/media/opus.vive opus_head "$packet" 0 19 --expect '{"status":"ok","result":[2,312,48000,0]}'
+./dev probe core/tests/fixtures/media/opus.vive opus_head "$packet" 0 18 --expect '{"status":"err","result":null}'
 ```
 
 For 19 bytes, both executors should return `[2, 312, 48000, 0]`. For 18 bytes, the result is null. In both reports, `match` should be true. The probe compares the reference interpreter with a public C entry compiled by `CC`. Inputs are decimal words, `hex:` byte pairs or `span:` comma-separated decimal words. Observations cover the exit, fresh success words and mutable bytes on either exit. Refusal also checks the caller's output sentinels. An application with external providers may need its own oracle.
@@ -95,7 +95,7 @@ Pass `--expect JSON` to check the reference result against an independent expect
 
 ```sh
 out=$(mktemp -d)
-./dev opt probe ports/ffmpeg/opus/packet.vive opus_head \
+./dev opt probe core/tests/fixtures/media/opus.vive opus_head \
   --save-case "$out/opus.vir" --expect '{"status":"ok","result":[2,313,48000,0]}' \
   -- hex:4f707573486561640102380180bb0000000000 0 19
 ```

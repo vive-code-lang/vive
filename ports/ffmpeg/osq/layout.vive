@@ -1,4 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-# The decoder stores its persistent state in little-endian words.
-bytefields OsqStream 32 buffered:u64le@0 packet_offset:u32le@8 frame_samples:u16le@12 channels:u8@14 depth:u8@15 remaining:u64le@16 capacity:u32le@24 decorrelated:u8@28
-bytefields OsqChannel 48 prediction:u32le@0 mode:u32le@4 parameter:u32le@8 width:u32le@12 previous:u32le@16 cursor:u8@20 history:u32le@24 count:u32le@36 sum:u64le@40

@@ -52,6 +52,7 @@ with a constant zero and was rejected by Surface. The public writer explicitly
 returns the field’s error. Replay with
 
 ```sh
+./benchmarks/bench inputs defradb
 python3 surface/tests/algorithms/storage-uvarint/host.py /path/to/defradb.rs inline --be
 ```
 
@@ -62,7 +63,7 @@ The [FORM policy](aiff.vive) reads the magic, declared size and kind as big-endi
 four, and reports how many declared bytes follow the kind. Eleven independent
 headers passed in both call modes via Reference and Clang O0/O3.
 
-The [checked AIFF demuxer](../../../../ports/ffmpeg/aiff/stream.c) called the
+The [checked AIFF demuxer](https://github.com/vive-code-lang/vive/blob/e14a1edf678e2342fc93dfb5c19f37f14ded74a7/ports/ffmpeg/aiff/stream.c) called the
 Surface FORM function in place of its existing Core leaf. Six audio files ran through file and pipe inputs, with and
 without generated timestamps. The two Surface tools and original Core tool
 matched the fresh pinned FFprobe’s stream, packet and format JSON in all 72

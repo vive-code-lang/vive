@@ -1,3 +1,0 @@
-The FMOD and RedSpark demuxers are ported from FFmpeg 8.1.1 libavformat/fsb.c,
-Copyright (c) 2015 Paul B Mahol, and libavformat/redspark.c, Copyright
-(c) 2013 James Almer. Licensed under LGPL-2.1-or-later.
