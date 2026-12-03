@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Arithmetic.Floating.Completion
-import Vive.Core.Reference.FrameOccupancy.Ready.Scalar
-import Vive.Core.Reference.FrameOccupancy.Scalar
+import Vive.Core.Reference.FloatingSequence
 
 /-!
 # VC-007 · Sequences of floating-point operations
@@ -26,7 +25,9 @@ open Vive.Core Vive.Core.Reference
 open FrameOccupancy.Composition (Facts Matches ScalarInputs scalarPlace refuses scalar_refused)
 namespace Sequence
 
-abbrev Action := Nat × ScalarInstr
+abbrev Action := FloatingSequence.Action
+abbrev Path := FloatingSequence.Path
+abbrev read := FloatingSequence.read
 abbrev Choose := Prediction → Option Value → Prop
 
 /-- Interpret a sequence using the specified choice at each result. -/
@@ -63,16 +64,6 @@ theorem Evaluation.unique (v : Evaluation Prediction.reference code slots ok out
     | next j r' tail =>
       cases Option.some.inj (same i j r r')
       exact ih tail
-
-/-- Every possible refusal goes to a failure return. The success path
-    performs all remaining operations and terminates. -/
-inductive Path (q : CheckedProc) (rs : List Record) : Nat → Facts → List Action → Prop where
-  | done (site : q.code[pc]? = some (.ret true)) : Path q rs pc row []
-  | step (site : q.code[pc]? = some (.step (.scalar dst op) yes no)) (fp : floating op)
-      (ready : ScalarInputs rs row op) (bound : dst < row.size)
-      (fail : refuses op → q.code[no]? = some (.ret false))
-      (next : Path q rs yes (row.set! dst (scalarPlace rs row op)) rest) :
-      Path q rs pc row ((dst, op) :: rest)
 
 theorem Path.total (path : Path q rs pc row code) (matched : Matches rs args row slots) :
     ∃ ok out, Evaluation Prediction.reference code slots ok out := by
@@ -124,6 +115,9 @@ private theorem choice_none (allow : Prediction.permitted pred none) : pred.refe
   | fixed => exact allow
   | rounded => obtain ⟨_, bad, _⟩ := allow; contradiction
 
+theorem refused (input : Inputs slots op pred) (allow : pred.permitted none) : refuses op :=
+  scalar_refused (input.result_iff.mpr (choice_none allow))
+
 private theorem ending (site : q.code[pc]? = some (.ret ok)) :
     Completion p policy oracle ⟨q, pc, slots⟩ [] mem host result final state ↔
       result = .returned ok slots ∧ final = mem ∧ state = host :=
@@ -149,7 +143,7 @@ theorem Path.completion_iff (path : Path q rs pc row code) :
     · rintro ⟨pred, v, i, c, rest⟩
       cases v with
       | none =>
-        have refused := fail (scalar_refused (i.result_iff.mpr (choice_none c)))
+        have refused := fail (refused i c)
         exact ⟨false, slots, .refuse i c, (ending refused).mp rest⟩
       | some x =>
         obtain ⟨ok, out, ev, h⟩ := ih.mp rest
@@ -157,34 +151,10 @@ theorem Path.completion_iff (path : Path q rs pc row code) :
     · rintro ⟨_, _, ev, h⟩
       cases ev with
       | refuse i c =>
-        have refused := fail (scalar_refused (i.result_iff.mpr (choice_none c)))
+        have refused := fail (refused i c)
         exact ⟨_, none, i, c, (ending refused).mpr h⟩
       | next i c tail =>
         exact ⟨_, _, i, c, ih.mpr ⟨_, _, tail, h⟩⟩
-
-private def failEdge? (q : CheckedProc) (op : ScalarInstr) (no : Nat) :
-    Option (PLift (refuses op → q.code[no]? = some (.ret false))) :=
-  if ref : refuses op then
-    match q.code[no]? with
-    | some (.ret false) => some ⟨fun _ => rfl⟩
-    | _ => none
-  else some ⟨fun h => (ref h).elim⟩
-
-/-- Follow the success path and validate the failure exit wherever
-    required. A cycle cannot form a finite path to a return. -/
-def read (q : CheckedProc) (rs : List Record) :
-    Nat → (pc : Nat) → (row : Facts) → Option {code // Path q rs pc row code}
-  | 0, _, _ => none
-  | n + 1, pc, row =>
-    match site : q.code[pc]? with
-    | some (.ret true) => some ⟨[], .done site⟩
-    | some (.step (.scalar dst op) yes no) =>
-      if h : floating op ∧ ScalarInputs rs row op ∧ dst < row.size then do
-        let fail ← failEdge? q op no
-        let tail ← read q rs n yes (row.set! dst (scalarPlace rs row op))
-        return ⟨_, .step site h.1 h.2.1 h.2.2 fail.down tail.property⟩
-      else none
-    | _ => none
 
 end Sequence
 

@@ -54,13 +54,14 @@ theorem reference_platform : IEEEPlatform canonical := fun p call => Root.allows
 /-- Parametrize the simulation by the reference or permitted result
     relation. Fixed results include integer branches and raw transport. -/
 structure Contract (host : Platform) (choose : Prediction → Option Vive.Core.Reference.Value → Prop) : Prop where
+  allows : ∀ {pred v}, choose pred v → pred.permitted v
   fixed : ∀ v, choose (.fixed v) v
   rounded : ∀ p call, choose (.rounded p (meaning p call)) (some (.fp p (host p call)))
 
 theorem IEEEPlatform.contract (ok : IEEEPlatform host) : Contract host Prediction.permitted :=
-  ⟨fun _ => rfl, fun p call => ⟨_, rfl, ok p call⟩⟩
+  ⟨fun h => h, fun _ => rfl, fun p call => ⟨_, rfl, ok p call⟩⟩
 
 theorem reference_contract : Contract canonical Prediction.reference :=
-  ⟨fun _ => rfl, fun p call => ⟨_, rfl, reference_implements p call⟩⟩
+  ⟨Prediction.allows, fun _ => rfl, fun p call => ⟨_, rfl, reference_implements p call⟩⟩
 
 end ViveProofs.Renderer.Floating
