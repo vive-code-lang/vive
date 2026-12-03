@@ -549,8 +549,11 @@ objects, headers and the calling convention are unaffected.
 
 For a replan, the driver streams the selected checked bodies from the
 cache. Lean returns a linkage index and an ordered file of native
-recipes. The driver compares and caches each recipe in the form the
-renderer reads. Only the renderer needs the instructions inside it.
+recipes. The driver stores each recipe once per plan. A rendered object
+records which revisions of those recipes it used. Two targets can share
+a render when the saved revisions are still available and the ordered
+recipes match. If a revision has changed, the driver renders again.
+It recompiles only if the generated C changes.
 The [staging report](../../python/README.md#stage-sources-for-a-c-or-c-build)
 separates checking, planning and rendering from native compilation.
 
