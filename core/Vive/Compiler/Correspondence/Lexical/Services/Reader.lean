@@ -19,32 +19,58 @@ def Declarations.script (d : Declarations) (key : String) : Result Frame.Script 
   let some q := d.scope.procs.find? (·.name == key) | throw s!"missing declared provider '{key}'"
   Frame.scriptOf d.scope d.methods q q.origin
 
-def provider (env : Declarations) (types : Surface.TypeEnv) (sig : Surface.FunctionType)
-    (plan : Surface.Provider.CallPlan) (key : String) (loans : List Loan) : Result Scalar := do
-  let script ← env.script key
-  let (args,_) ← inputs types sig (some plan.inputs.toList) loans
-  interpret script args (packed types sig.result plan)
+def provider (script : Frame.Script) (types : Surface.TypeEnv) (sig : Surface.FunctionType)
+    (loans : List Loan) : Result Scalar := do
+  let (args,_) ← inputs types sig (some (← order sig script.frame)) loans
+  interpret script args (packed types sig.result script.frame)
 
-def supplied (f : Surface.Frontend) (env : Declarations) : Contracts := fun _ name loans => do
-  let plan ← f.providers[name]?
-  let sig ← f.checked.types.signatures[name]?
-  (provider env f.checked.types sig plan plan.callee loans).toOption
+def target? (decl : Surface.Decl) : Option String :=
+  match decl.value with
+  | .function {body := .signature,..} => (decl.name.text.splitOn ".").getLast?
+  | .function {body := .provider n args,..} => if args.isEmpty then some n.text else none
+  | _ => none
 
-def read (c : Catalog) (env : Declarations) (owner name : String) (loans : List Loan) : Result Scalar := do
+def targets (f : Surface.Frontend) := Id.run do
+  let mut keys : Std.HashMap String String := {}
+  for (_,m) in f.units do
+    for d in m.declarations do
+      if let some n := target? d then keys := keys.insert d.name.text n
+  return keys
+
+def supplied (f : Surface.Frontend) (env : Declarations) : Contracts :=
+  let raw := targets f
+  fun _ name loans => do
+    let key ← raw[name]?
+    let sig ← f.checked.types.signatures[name]?
+    let script ← (env.script key).toOption
+    (provider script f.checked.types sig loans).toOption
+
+private def framedScript (p : Core.Checked) (source : Frame.Source) (n : String) := do
+  let proc ← p.procedure n
+  Frame.readScript source p n proc.decl.origin
+
+private def script (c : Catalog) (p : Core.Checked) (env : Thunk Declarations) (key : String) : Result Frame.Script := do
+  match ← c key with
+  | some (.framed s) => framedScript p s key
+  | none => env.get.script key
+  | some (.value _) => throw "expected a declared service"
+
+def read (c : Catalog) (p : Core.Checked) (env : Thunk Declarations) (owner name : String) (loans : List Loan) : Result Scalar := do
   let .value s ← c.retained owner | throw "expected a value caller"
   let some ty := s.types.signatures[name]? | throw s!"missing signature for '{name}'"
   if let some plan := s.providers[name]? then
     let key := (s.resolve plan.callee).getD plan.callee
-    return ← provider env s.types ty plan key loans
+    return ← provider (← script c p env key) s.types ty loans
   let some key := s.names[name]? | throw s!"missing local procedure '{name}'"
-  let .framed _ ← c.retained key | throw "expected a framed implementation"
+  let .framed f ← c.retained key | throw "expected a framed implementation"
   let (args,count) ← inputs s.types ty none loans
   let shape ← Shape.read s.types ty.result
   let ret := projected shape (List.range' count shape.width)
-  interpret (← env.script key) args ret
+  interpret (← framedScript p f key) args ret
 
-def declared (c : Catalog) (env : Declarations) : Contracts := fun owner name loans =>
-  (read c env owner name loans).toOption
+def declared (c : Catalog) (p : Core.Checked) : Contracts :=
+  let env := Thunk.mk fun _ => Declarations.ofProgram p
+  fun owner name loans => (read c p env owner name loans).toOption
 
 end Services
 

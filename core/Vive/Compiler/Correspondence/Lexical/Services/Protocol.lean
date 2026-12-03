@@ -13,16 +13,38 @@ abbrev Return := Bool → Result Scalar
 
 def slot (i : Nat) := Scalar.var (.slot i)
 
-def packed (t : Surface.TypeEnv) (ty : Surface.Ty) (plan : Surface.Provider.CallPlan) : Return := fun ok => do
+def payload (types : Surface.TypeEnv) (out : Array Surface.Ty) (positions : List Nat) : Result (List Scalar) := do
+  if out.size = positions.length then return positions.map slot
+  if let (#[ty],[]) := (out,positions) then
+    if let some d := types.domain ty then
+      if d.lower = d.upper then return [.lit (SignedWord.encode d.lower)]
+  throw "expected the declared output words or a singleton payload"
+
+def publish (shape : Shape) (ord : Nat) (fields : List Scalar) :=
+  Scalar.restrict shape (.variant ord (shape.width-1) fields)
+
+theorem publish_value (h : Scalar.operands vars fields = .done (some payloadWords)) :
+    let packet := Packet.pack (shape.width-1) ord.toUInt64 0 payloadWords
+    (publish shape ord fields).value vars = .done (if shape.contains packet then some packet else none) := by
+  simp only [publish,Scalar.value,h]
+  rfl
+
+def packed (t : Surface.TypeEnv) (ty : Surface.Ty) (raw : Core.Proc) : Return := fun ok => do
   let shape ← Shape.read t ty
   let tag := if ok then "Ok" else "Err"
-  let some ord := (t.alternatives ty).findIdx? (·.1 == tag) | throw s!"missing result alternative '{tag}'"
-  if plan.stored.isSome then throw "expected a word payload protocol"
-  let edge := plan.edge ok
-  let payload := match edge.singleton with
-    | some w => [Scalar.lit w.toUInt64]
-    | none => edge.outputs.toList.map slot
-  return .restrict shape (.variant ord (shape.width-1) payload)
+  let arms := t.alternatives ty
+  let some ordinal := arms.findIdx? (·.1 == tag) | throw s!"missing result alternative '{tag}'"
+  let live := if ok then raw.yes else raw.no
+  let homes := raw.args.zipIdx.filterMap fun (x,i) =>
+    if !x.live && live.contains x.name then some i else none
+  let words ← payload t arms[ordinal]!.2 homes
+  return publish shape ordinal words
+
+def order (sig : Surface.FunctionType) (raw : Core.Proc) : Result (List Nat) :=
+  sig.params.toList.mapM fun (n,_) => do
+    let some i := raw.args.findIdx? (fun slot => slot.live && slot.name == n)
+      | throw s!"missing live input '{n}'"
+    return i
 
 def projected (result : Shape) (locations : List Nat) : Return := fun ok =>
   .ok (if ok then .restrict result (.tuple (locations.map slot)) else .refuse)

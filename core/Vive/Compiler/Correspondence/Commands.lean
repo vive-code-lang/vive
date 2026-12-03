@@ -226,7 +226,8 @@ private def statement (p : Program) (scope : Check.OperandScope) (line : Core.Li
     records and methods visible at its binding site. -/
 def scriptOf (p : Program) (methods : MethodTable) (d : Proc) (origin : String)
     (uses : Array Surface.Frame.Calculation := #[]) (reads : Array Surface.Frame.ScalarRead := #[])
-    (predicates : Array Surface.Frame.Predicate := #[]) (counts : Array Surface.Frame.CountLoop := #[]) : Result Script := do
+    (predicates : Array Surface.Frame.Predicate := #[]) (counts : Array Surface.Frame.CountLoop := #[])
+    (literals : Std.HashMap String Vive.Source.Declaration := {}) : Result Script := do
   let procs := p.procs
   let scope : ProcedureScope := {procs,publics := Std.HashMap.ofList (procs.map fun q => (q.name,q))}
   let prepared ← Check.Elaboration.prepare p scope methods d {}
@@ -262,8 +263,7 @@ def scriptOf (p : Program) (methods : MethodTable) (d : Proc) (origin : String)
     return (⟨u.operator,u.wrapping,← operands.word u.left,← operands.word u.right,
       ← operands.index u.result,start,stop,refusal,u.framed⟩ : WordUse)
   let d := {d with labels := d.labels.filter fun (label,_) => !label.startsWith "(expression "}
-  return {frame := d,forms,products := prepared.places,scope,calculations,reads,predicates,counts := counts.toList,
-          literals := s.literals}
+  return {frame := d,forms,products := prepared.places,scope,calculations,reads,predicates,counts := counts.toList,literals}
 
 def scriptFrom (s : Source) (input : Checked) (name origin : String) (locals : Array String)
     (lines : Array Vive.Source.Line) (uses : Array Surface.Frame.Calculation := #[])
@@ -279,7 +279,7 @@ def scriptFrom (s : Source) (input : Checked) (name origin : String) (locals : A
       p.expand s.inst name body
   let procs := input.procs.map (·.decl)
   let p : Program := {records := input.records,procs}
-  scriptOf p input.methods d origin uses reads predicates counts
+  scriptOf p input.methods d origin uses reads predicates counts s.literals
 
 /-- Elaborate tokens in the defining lexical environment. No checked body,
     PC, slot index or instruction is an input to the source reader. -/

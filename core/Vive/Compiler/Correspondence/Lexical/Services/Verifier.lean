@@ -30,12 +30,12 @@ def certifyLinked (front : Surface.Frontend) (env : Services.Declarations) (grap
   let (reader,symbol) ← frontendVerifier front named
   verify (Verifier.supply p reader (Services.supplied front env)) graph symbol root target
 
-def Program.client (c : Catalog) (env : Services.Declarations) :=
-  (Program.catalog c).supply (Services.declared c env)
+def Program.client (c : Catalog) (input : Checked) :=
+  (Program.catalog c).supply (Services.declared c input)
 
-def certifyClient (c : Catalog) (env : Services.Declarations) (graph : Checked) (named : Selection.Names) (root : String) :
-    Result (Certificate (Program.client c env) graph root root) :=
-  certifyContracts c (Services.declared c env) graph named root
+def certifyClient (c : Catalog) (input : Checked) (graph : Checked) (named : Selection.Names) (root : String) :
+    Result (Certificate (Program.client c input) graph root root) :=
+  certifyContracts c (Services.declared c input) graph named root
 
 end Borrowed
 
