@@ -15,19 +15,6 @@ structure SignatureRequest where
   entry : Option String := none
   deriving FromJson
 
-structure LinkRequest where
-  packages : List String
-  exports : List Export
-  trusted : List String := []
-  optimize : Bool := true
-  debugInfo : Option Bool := none
-  sourceDirs : Option (List (String × String)) := none
-  objectCalls : List (String × List String) := []
-  executable : Option Bool := none
-  archiveWorkers : List String := []
-  selection : Option Selection := none
-  deriving FromJson
-
 structure RunRequest where
   packages : List String
   root : String
@@ -144,11 +131,7 @@ private def run (mode input output : String) : IO PUnit := do
     | "plan" => do
       let r : LinkRequest ← read input
       let units ← r.packages.mapM (fun f => read (α := Unit) f)
-      let checked ← IO.ofExcept (link units)
-      let facts := Std.HashMap.ofList <| (units.flatMap (·.members)).filterMap fun m => m.effects.map (m.abi.symbol,·)
-      let result ← IO.ofExcept (plan checked r.exports r.trusted facts r.optimize (.ofList r.objectCalls)
-        (.ofList r.archiveWorkers) (if r.debugInfo == some true then some (r.sourceDirs.getD []) else none)
-        (r.executable == some true && r.optimize) r.selection)
+      let result ← IO.ofExcept (r.compile units)
       pure (toJson result)
     | "loops" => do
       let paths : List String ← read input
