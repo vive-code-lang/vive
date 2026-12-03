@@ -1,0 +1,122 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.MappedC.Bodies.Local
+import Vive.Core.Native.MappedC.Bodies.Calls
+import Vive.Core.Native.ScalarC.Workers
+
+/-!
+# A closed group of mapped workers
+
+The public call selects the first pair of names. Each pair of call
+sites identifies a further pair. A certificate checks every proposed
+pair against the selected Core graph and the complete C definitions,
+including the entry, formal and local types, and both call successors.
+-/
+namespace Vive.Core.Native.MappedC.Bodies
+open Vive.C.Mapped
+open Body (Block)
+
+abbrev Key := String × String
+
+structure Inventory where
+  graph : Checked
+  schema : Schema
+  unit : Body.Unit
+
+def inventory (graph : Checked) (binding : HostView.C.Binding) (texts : List String) : Inventory :=
+  ⟨graph,⟨graph.records,binding⟩,Body.parseUnit texts⟩
+
+def Inventory.lookup (u : Inventory) (k : Key) : Option Context := do
+  return Context.prepare (← u.graph.findProc? k.1) (← Body.find u.unit k.2)
+
+theorem Inventory.contains {u : Inventory} (hit : u.lookup k = some c) :
+    u.graph.findProc? k.1 = some c.proc ∧ Body.find u.unit k.2 = some c.worker := by
+  obtain ⟨q,src,rest⟩ := Option.bind_eq_some.mp hit
+  obtain ⟨w,fn,done⟩ := Option.bind_eq_some.mp rest
+  cases done
+  exact ⟨src,fn⟩
+
+inductive Rule (u : Inventory) (keys : List Key) (w : Context) (r : Row) : Instr → Block → Prop where
+  | returned (has : results w.proc ok ⊆ r) : Rule u keys w r (.ret ok) (.ret ok)
+  | invoke (key : (target,call.symbol) ∈ keys) (child : u.lookup (target,call.symbol) = some dest)
+      (transfer : binds w dest r args call y n) :
+      Rule u keys w r (.step (.call target [] args []) y n) (.call call)
+  | ordinary (matched : Local u.schema w r i b) : Rule u keys w r i b
+
+private def rule? (u : Inventory) (keys : List Key) (w : Context) (r : Row) :
+    (i : Instr) → (b : Block) → Option (PLift (Rule u keys w r i b))
+  | .ret ok,b =>
+    if h : results w.proc ok ⊆ r ∧ b = .ret ok then some ⟨h.2.symm ▸ .returned h.1⟩ else none
+  | .step (.call name [] args []) y n, .call a =>
+    match hit : u.lookup (name,a.symbol) with
+    | some dest =>
+      if h : (name,a.symbol) ∈ keys ∧ binds w dest r args a y n then some ⟨.invoke h.1 hit h.2⟩ else none
+    | none => none
+  | i,b => (local? u.schema w r b i).map fun t => ⟨.ordinary t.down⟩
+
+def PairAt (u : Inventory) (keys : List Key) (w : Context) (pc : Nat) :=
+  ∃ i b, w.proc.code[pc]? = some i ∧ w.worker.fetch (C.label pc) = some b ∧ Rule u keys w (w.row pc) i b
+
+def checkPair (u : Inventory) (keys : List Key) (w : Context) (pc : Nat) : Result (PLift (PairAt u keys w pc)) :=
+  match src : w.proc.code[pc]?, dst : w.worker.fetch (C.label pc) with
+  | some i,some b =>
+    match rule? u keys w (w.row pc) i b with
+    | some h => .ok ⟨i,b,src,dst,h.down⟩
+    | none => .error s!"{w.proc.decl.name}: unsupported C worker transition at PC {pc}"
+  | _,_ => .error s!"{w.proc.decl.name}: missing Core instruction or C label at PC {pc}"
+
+structure Valid (u : Inventory) (keys : List Key) (w : Context) : Prop where
+  declared : w.layout u.schema
+  internal : w.proc.decl.nativeLeaf.isNone
+  start : w.worker.entry = C.label 0
+  accepts : w.next 0 (inputs w.proc)
+  sites : ∀ pc, pc < w.proc.code.size → PairAt u keys w pc
+
+def validate (u : Inventory) (keys : List Key) (w : Context) : Result (PLift (Valid u keys w)) := do
+  if h : w.layout u.schema ∧ w.proc.decl.nativeLeaf.isNone ∧ w.worker.entry = C.label 0 ∧ w.next 0 (inputs w.proc) then
+    let table ← ScalarC.Workers.each (checkPair u keys w) (List.range w.proc.code.size)
+    return ⟨⟨h.1,h.2.1,h.2.2.1,h.2.2.2,fun i inside => table.down i (List.mem_range.mpr inside)⟩⟩
+  else throw s!"{w.proc.decl.name}: unsupported C worker signature or entry"
+
+private def callees (w : Context) : List Key :=
+  w.proc.code.toList.zipIdx.filterMap fun (i,pc) => do
+    let .step (.call name ..) .. := i | none
+    let .call site ← w.worker.fetch (C.label pc) | none
+    return (name,site.symbol)
+
+private partial def collect (u : Inventory) (pending seen : List Key) : List Key :=
+  match pending with
+  | [] => seen
+  | k::ks =>
+    if seen.contains k then collect u ks seen else
+      let rest := (u.lookup k).elim ks (fun w => callees w ++ ks)
+      collect u rest (k::seen)
+
+structure Group (u : Inventory) (start : Key) where
+  keys : List Key
+  root : Context
+  selected : u.lookup start = some root
+  member : start ∈ keys
+  verified : ∀ k ∈ keys, ∀ w, u.lookup k = some w → Valid u keys w
+
+private def check (u : Inventory) (keys : List Key) (k : Key) :
+    Result (PLift (∀ w, u.lookup k = some w → Valid u keys w)) := do
+  match at_ : u.lookup k with
+  | none => throw s!"{k.1}: missing worker for C symbol '{k.2}'"
+  | some w =>
+    let h ← validate u keys w
+    return ⟨by intro w' eq; cases eq; exact h.down⟩
+
+def group (u : Inventory) (key : Key) : Result (Group u key) := do
+  match hit : u.lookup key with
+  | none => throw s!"{key.1}: missing public worker '{key.2}'"
+  | some root =>
+    let members := collect u [key] []
+    if has : key ∈ members then
+      let checked ← ScalarC.Workers.each (check u members) members
+      return ⟨members,root,hit,has,checked.down⟩
+    else throw "missing root in the selected C worker group"
+
+def inspect (p : Checked) (binding : HostView.C.Binding) (texts : List String) (name symbol : String) :=
+  group (inventory p binding texts) (name,symbol)
+
+end Vive.Core.Native.MappedC.Bodies

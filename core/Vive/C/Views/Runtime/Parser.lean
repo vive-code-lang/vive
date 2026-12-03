@@ -83,6 +83,7 @@ private def layout (header name fields : String) : Option Unit := do
   guard (actual == decl)
 
 def library (clang : Bool) (header : String) : Option Library := do
+  layout header "vv_slice" "const void *data; size_t len;"
   layout header "vv_bytes" "const uint8_t *data; size_t len;"
   layout header "vv_mutbytes" "uint8_t *data; size_t len;"
   layout header "vv_addr_range" "uintptr_t first,last;"
