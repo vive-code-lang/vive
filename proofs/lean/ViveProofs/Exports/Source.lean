@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Exports.Call
+import ViveProofs.Exports.Projection
 import ViveProofs.Exports.Emission
 import ViveProofs.Specification.Refinement
 
@@ -12,12 +12,12 @@ open Vive.C.Scalar
 open Vive.Compiler.Correspondence
 
 abbrev Certified (s : Surface.Selected input src catalog root) (r : Request) :=
-  PublicCall s.graph root (r.emit input root)
+  Vive.Compiler.Rendered.ExportCall input s.graph root r
 
 /-- Emit using the ordinary group exporter, inspect the complete definitions
     and obtain the selected worker's typing. -/
 def certify (s : Surface.Selected input src catalog root) (r : Request) : Result (Certified s r) :=
-  inspectCall s.graph root (r.emit input root)
+  Vive.Compiler.Rendered.readExport input s.graph root r
 
 variable {s : Surface.Selected input src catalog root} (c : Certified s r)
 
@@ -39,12 +39,12 @@ theorem Certified.refuses_input (bound : Carriers c.call.inputs xs) (bad : valid
 theorem Certified.agreement (bound : Carriers c.call.inputs xs) (good : valid c.call.inputs xs)
     (dstReady : Writable c.call.adapter.result dst caller) (fuel : Nat) :
     Behavior c.call.adapter.result c.call.inputs.length dst caller m
-      (Machine.exec s.graph policy fuel (Machine.frame c.call.image.proc (arguments c.call.inputs xs)) [] m)
+      (Machine.exec c.target policy fuel (Machine.frame c.call.image.proc (arguments c.call.inputs xs)) [] m)
       (c.run xs dst caller fuel) := by
   obtain ⟨_, typed⟩ := c.typed
   exact behavior c.call typed bound good dstReady fuel
 
-private theorem completed {p : Checked} (found : p.findProc? root = some q) :
+theorem completed_iff_exec {p : Checked} (found : p.findProc? root = some q) :
     Specification.Completed p root policy Provider.closed args m () (some (ok,slots)) n () ↔
       ∃ fuel, Machine.exec p policy fuel (Machine.frame q args) [] m = .ok (.returned ok slots,n) := by
   constructor
@@ -58,15 +58,11 @@ private theorem completed {p : Checked} (found : p.findProc? root = some q) :
   · rintro ⟨fuel, ran⟩
     exact ⟨q,_,found,Provider.Execution.of_exec ran,rfl⟩
 
-/-- A public status and the published word are possible in the emitted C
-    exactly when the expanded source returns that status and scalar result.
-    The two executions have their own instruction budgets. -/
-theorem Certified.source_iff (bound : Carriers c.call.inputs xs) (good : valid c.call.inputs xs)
+private theorem Certified.target_iff (bound : Carriers c.call.inputs xs) (good : valid c.call.inputs xs)
     (dstReady : Writable c.call.adapter.result dst caller) :
     (∃ fuel out, c.run xs dst caller fuel = .returned ok out ∧ hostResult dst ok out = bits) ↔
-      ∃ slots, Specification.Completed s.whole.meaning root policy Provider.closed
-        (arguments c.call.inputs xs) m () (some (ok,slots)) m () ∧ sourceResult c.call.inputs.length ok slots = bits := by
-  simp only [Specification.completed_iff s.whole, completed c.call.image.selected]
+      Answer c.target root policy (arguments c.call.inputs xs) m c.call.inputs.length ok bits := by
+  simp only [Answer, completed_iff_exec c.call.image.selected]
   have agree := c.agreement (m := m) (policy := policy) bound good dstReady
   constructor
   · rintro ⟨fuel, out, ran, observed⟩
@@ -77,6 +73,22 @@ theorem Certified.source_iff (bound : Carriers c.call.inputs xs) (good : valid c
   · rintro ⟨slots, ⟨fuel,done⟩, observed⟩
     obtain ⟨out,ran,actual⟩ := (agree fuel).returned done
     exact ⟨fuel,out,ran,actual.same.trans observed⟩
+
+theorem Certified.selected_iff (bound : Carriers c.call.inputs xs) (good : valid c.call.inputs xs)
+    (dstReady : Writable c.call.adapter.result dst caller) :
+    (∃ fuel out, c.run xs dst caller fuel = .returned ok out ∧ hostResult dst ok out = bits) ↔
+      Answer s.graph root policy (arguments c.call.inputs xs) m c.call.inputs.length ok bits := by
+  exact (c.target_iff bound good dstReady).trans (answers_iff c bound).symm
+
+/-- A public status and the published word are possible in the emitted C
+    exactly when the expanded source returns that status and scalar result.
+    The two executions have their own instruction budgets. -/
+theorem Certified.source_iff (bound : Carriers c.call.inputs xs) (good : valid c.call.inputs xs)
+    (dstReady : Writable c.call.adapter.result dst caller) :
+    (∃ fuel out, c.run xs dst caller fuel = .returned ok out ∧ hostResult dst ok out = bits) ↔
+      ∃ slots, Specification.Completed s.whole.meaning root policy Provider.closed
+        (arguments c.call.inputs xs) m () (some (ok,slots)) m () ∧ sourceResult c.call.inputs.length ok slots = bits := by
+  simpa only [Answer, Specification.completed_iff s.whole] using c.selected_iff bound good dstReady
 
 def Occurs (text source : String) := ∃ before after_ : String, source = before ++ text ++ after_
 
