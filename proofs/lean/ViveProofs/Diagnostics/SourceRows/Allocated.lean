@@ -4,6 +4,7 @@ import ViveProofs.Diagnostics.SourceRows.Patterns
 import ViveProofs.Diagnostics.SourceRows.Elaborate
 import ViveProofs.Diagnostics.SourceRows.Refusals
 import ViveProofs.Diagnostics.Sites.FaultRow
+import ViveProofs.Diagnostics.Clone.Worker
 
 /-! VC-018. Connect each allocated row and each reported host fault to the selected signature. -/
 namespace ViveProofs.Diagnostics.SourceRows
@@ -34,6 +35,46 @@ private theorem field (assignment : Fields.Origin plan scope d code i item) : So
     rcases written with rfl|⟨op,rfl⟩
     · exact .body pc at_ (.refl _)
     · exact .body pc at_ (.new (transfer ..))
+
+/-- Every row fed to flow checking belongs to a signature before
+    resolving calls, inserting field transfers and ending loans.
+    This includes rejected bodies and imported callee environments. -/
+theorem candidate (ok : Admission.resolveBody p scope methods d = .ok b) :
+    Carries d (b.elaborate callees quiet).input := by
+  unfold Admission.resolveBody at ok
+  by_cases foreign_ : d.nativeLeaf.isSome || d.isMethod
+  · simp only [if_pos foreign_] at ok
+    repeat' split at ok
+    all_goals
+      cases Except.ok.inj ok
+      simp only [Admission.Body.elaborate,foreign_,if_true]
+      exact ⟨rfl,(Carries.refl d).rows⟩
+  simp only [if_neg foreign_,pure_bind] at ok
+  obtain ⟨sent,send,ok⟩ := Result.bind_ok ok
+  obtain ⟨⟨worker,names⟩,patterns,ok⟩ := Result.bind_ok ok
+  obtain ⟨prep,ready,ok⟩ := Result.bind_ok ok
+  obtain ⟨code,read_,ok⟩ := Result.bind_ok ok
+  let r := Admission.resolution p scope prep
+  have old := (((dispatched send).trans (matched patterns)).trans (prepared ready)).trans (expanded prep.decl)
+  have prior : Carries d r.decl := ⟨old.location,old.rows⟩
+  let moved := PlaceOperands.lower prep.places scope r.decl code
+  let body : Admission.Body := ⟨moved.1,moved.2,r.input,[]⟩
+  have same : body = b := Except.ok.inj ok
+  rw [←same]
+  refine ⟨(Clone.scope r.decl).1.2.2.trans prior.location,?_⟩
+  intro row found
+  let final := body.elaborate callees quiet
+  change row ∈ final.decl.body at found
+  obtain ⟨i,line⟩ := Array.mem_iff_getElem?.mp found
+  have width := (CoreSyntax.Decode.decoded r read_).length
+  have placed : body.code.size = body.decl.body.size := (Fields.placed width prep.places scope).1
+  obtain ⟨size,origin⟩ := Sites.elaborated placed callees quiet
+  have inside : i < final.code.size := by rw [size]; exact (Array.getElem?_eq_some_iff.mp line).1
+  apply prior.trace
+  cases origin _ _ (Sites.get (getElem?_pos final.code i inside) line) with
+  | original before => exact field (Fields.atIndex width before)
+  | inserted _ _ _ _ _ ins src _ made =>
+    exact (field (Fields.atIndex width (Sites.get ins src))).new (release made)
 
 theorem route (r : Route s idx item) : Source s.input item.2 := by
   apply (resolver s).trace

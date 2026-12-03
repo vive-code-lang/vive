@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Supplied
-import Vive.Core.Reference.Library.Bytes.Walk.Public.Reader
+import ViveProofs.Traversal.Bytes.Rendered
 
 /-! # Scoped byte visitor effects
 
@@ -33,7 +32,14 @@ import Vive.Core.Reference.Library.Bytes.Walk.Public.Reader
     first byte, then a read of its complete length. The return carries
     `length * 100 + code`. `Walk.Public.Certificate.exec` identifies
     the full final memory and all result lanes, including vacancy on a
-    scalar trap. [Source checks](../../checks/TraversalBytes.lean) -/
+    scalar trap.
+
+    [Rendered.certify](Bytes/Rendered.lean) follows a captured client
+    and provider through the actual public C export. Given the same
+    request and admissible caller storage, its theorem identifies the
+    result variant and every final caller byte in both public return
+    modes. A scalar trap preserves the written prefix and both old
+    result words. [Source checks](../../checks/TraversalBytes.lean) -/
 namespace ViveProofs.Traversal.Bytes
 open Vive.Core Vive.Compiler.Correspondence Reference.Library.Bytes
 variable (t : Supplied.Translation s root)
