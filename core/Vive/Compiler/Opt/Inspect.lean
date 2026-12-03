@@ -178,7 +178,7 @@ private def wordGuards (w : Procedure) (r : Request) := Id.run do
       return Json.mkObj [("upper",toJson upper),("origins",toJson origins)]
     rows := rows.push <| Json.mkObj [("pc",toJson pc),
       ("location",toJson (p.decl.body[pc]?.map (·.location))),
-      ("left",operand x),("right",operand y),("decision",toJson (w.wordDecisions[pc]? <|> (if w.wordGuards then w.storedWords.comparison? pc cmp x y else none)))]
+      ("left",operand x),("right",operand y),("decision",toJson (w.wordDecision? pc cmp x y))]
   return Json.mkObj [("boundsAvailableInProduction",toJson w.storedWords.isSome),("guards",toJson rows)]
 
 def report (source : Checked) (r : Request) : Result Json := do
