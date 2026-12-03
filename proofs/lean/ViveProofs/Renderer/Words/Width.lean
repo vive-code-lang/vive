@@ -36,6 +36,20 @@ theorem lowered (ran : Lowering.prepare graph entry names observe fresh loans la
 
 variable {store : Store} {addr : Address} {slots : Slots} {a b : UInt64}
 
+theorem still_writable (hi : Writable store addr h r) (lo : Writable store addr l t) :
+    Writable (written store addr h r n) addr l t := by
+  obtain ⟨u,first⟩ := hi
+  obtain ⟨v,last⟩ := lo
+  by_cases same : addr h = addr l
+  · rw [same,last] at first
+    have eq := congrArg Cell.ty (Option.some.inj first)
+    cases CType.fixed.inj eq
+    exact ⟨some n,by simp [written,put,same]⟩
+  · exact ⟨v,by simp [written,put,same,last]⟩
+
+def save (store : Store) (addr : Address) (p : Place) (small : Bool) (v : UInt64) :=
+  written store addr p (rep small) (kept small v)
+
 theorem assign {s : State} (h : Agrees low (s.lookup addr) rhs a)
     (destination : Writable s.store addr slot (rep low)) :
     (Action.assign (.outer slot) rhs).exec addr k s =
