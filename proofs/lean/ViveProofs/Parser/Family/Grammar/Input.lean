@@ -1,0 +1,97 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Bindings
+import ViveProofs.Parser.Application.Trail
+import ViveProofs.Parser.Syntax
+import ViveProofs.Text.Pattern
+
+/-! A prebound code symbol can occur in a substituted token, while
+    an authored group and member are separate tokens. Every authored
+    literal belongs to its corresponding numeric or byte class. -/
+namespace ViveProofs.Parser.Family
+open Vive.Surface
+open Grammar
+open Grammar.Lexer (Lexeme)
+open Grammar.Lexical (vocabulary)
+open Frame (Codes)
+open Vive.Core.ByteLiterals (decode)
+
+namespace Form
+
+private theorem generated {word : String} (h : (Codes.qualified? word).isSome) :
+    ∃ c cs, word.toList = c::cs ∧ Lexical.Initial c ∧ ':' ∈ word.toList := by
+  unfold Codes.qualified? at h
+  by_cases colon : word.contains ':'
+  · simp [guard,colon] at h
+    split at h
+    next group member fields =>
+      have eq := Text.Pattern.two fields
+      have valid : Vive.Identifier.valid group := by
+        by_cases hit : Vive.Identifier.valid group
+        · exact hit
+        · simp [guard,hit] at h; contradiction
+      have name := (Lexical.name_iff _).mp valid
+      rcases group with ⟨_ | ⟨c,cs⟩⟩
+      · contradiction
+      · subst word
+        refine ⟨c,cs ++ [':',':'] ++ member.toList,rfl,name.1,?_⟩
+        change ':' ∈ (c :: cs) ++ [':',':'] ++ member.toList
+        simp
+    next => contradiction
+  · simp [guard,colon] at h; contradiction
+
+theorem unbound {word : String} (atom : word = "<eof>" ∨ Lexeme mode word.toList) :
+    Codes.qualified? word = none := by
+  cases read : Codes.qualified? word with
+  | none => rfl
+  | some v =>
+    obtain ⟨c,cs,eq,first,sep⟩ := generated (word:=word) (by simp [read])
+    rcases atom with rfl | atom
+    · exact False.elim ((by decide : ':' ∉ "<eof>".toList) sep)
+    · rw [eq] at atom
+      have n : Lexical.Name (String.mk (c::cs)) := atom.as_name first
+      have miss : ¬Lexical.Subsequent ':' false := by unfold Lexical.Subsequent Lexical.Initial; decide
+      rw [eq] at sep
+      exact False.elim (n.excludes miss sep)
+
+structure Atom (t : Token) : Prop where
+  bytes : (decode t.text).isOk → vocabulary.token "BYTE-STRING" t
+  number : NumericOrBound t.text → vocabulary.token "INT" t ∨ vocabulary.token "FLOAT" t
+
+structure Input (s : Cursor) : Prop where
+  plain : PlainNames s
+  at_ : ∀ {t : Cursor}, t.tokens = s.tokens → Atom (token t)
+
+theorem Input.span (h : Input s) (move : Span s t) : Input t :=
+  ⟨h.plain.span move,fun eq => h.at_ (eq.trans move.tokens)⟩
+
+theorem Input.advance (h : Input s) : Input (advance s) := h.span .advance
+
+theorem input (h : Scanned path row lineNum ts) : Input {path,tokens:=ts} := by
+  have got := Grammar.Lexer.lexMixed_located (scanned_iff.mpr h)
+  refine ⟨?_,?_⟩
+  · intro n named
+    simpa [Named,Cursor.hasPlace] using named
+  intro s eq
+  have same : s.tokens = ts := eq
+  have terminal := h.terminal
+  have mem : token s ∈ ts.toList := by rw [←same]; exact Terminal.member (same.symm ▸ terminal)
+  have atom := got.member mem
+  refine ⟨?_,?_⟩
+  · intro ok
+    have lf : Grammar.Lexer.SingleLine (token s).text.toList := by
+      rcases atom with eof | real
+      · rw [eof]
+        change ∀ c ∈ ['<','e','o','f','>'], c ≠ '\n'
+        simp
+      · exact real.line
+    cases r : decode (token s).text with
+    | error e => rw [r] at ok; contradiction
+    | ok bs => exact (Lexical.byte_string_iff _).mpr ⟨_,lf,Grammar.ByteLiterals.decode_iff.mp r⟩
+  · intro num
+    rcases num with digit | codepoint
+    · exact Applications.Numbers.located got _ mem digit
+    · rw [unbound atom] at codepoint; contradiction
+
+end Form
+
+end ViveProofs.Parser.Family
