@@ -38,7 +38,7 @@ abbrev Indexed (w : Worker) := ∀ (i : Nat) v, w.vars[i]? = some v → w.addres
 theorem indexed_definition (d : Worker.Definition texts symbol) : Indexed d.worker :=
   fun _ _ hit => variable_index (parsed_unique d.parsed) hit
 
-theorem indexed (image : ScalarC.Image graph name symbol product) : Indexed image.definition.worker :=
+theorem indexed (image : ScalarC.Image graph name symbol product rules) : Indexed image.definition.worker :=
   indexed_definition image.definition
 
 private theorem param {w : Worker} {i : Nat} (hit : w.params[i]? = some v) : w.vars[i]? = some v := by

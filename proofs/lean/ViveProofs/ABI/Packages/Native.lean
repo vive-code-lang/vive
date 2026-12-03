@@ -23,43 +23,57 @@ def Host.schema (c : Host types m n request recipe) :
     PackageInput types (memberName m.package m.name n) recipe.entryRanges :=
   { c.input.schema with rules := (c.stored.trans c.requested).trans c.input.schema.rules }
 
-structure Emitted (c : Host types m n request recipe) where
+structure Emitted (c : Host types m n request recipe) (header : Bool := false) where
   output : ValueABI.Shape
   result : Describes types c.schema.fn.result output
   product : Package.NativeProduct
   rendered : Package.render recipe = .ok product
+  unit : Vive.C.TranslationUnit
   code : Vive.Core.Native.HostABI.Wrapper
-  built : product.host? = some code
+  located : location product header = some (unit,code)
   image : Tuple.Image code.code request.symbol false c.schema.shape.width output.width
     (recipe.entryRanges.map GuardC.rejects)
 
-def emit (c : Host types m n request recipe) : Except String (Emitted c) := do
+private def readSite (c : Host types m n request recipe) (header : Bool)
+    (product : Package.NativeProduct) (rendered : Package.render recipe = .ok product) :
+    Except String (Emitted c header) := do
   let ⟨output,result⟩ ← reader types c.schema.fn.result
-  let ⟨product,rendered⟩ ← Inputs.get (Package.render recipe)
-  match built : product.host? with
-  | none => throw "missing package host adapter"
-  | some code =>
+  match located : location product header with
+  | none => throw "missing the selected host adapter"
+  | some (unit,code) =>
     let image ← Tuple.inspect code.code request.symbol false c.schema.shape.width output.width
       (recipe.entryRanges.map GuardC.rejects)
-    return ⟨output,result,product,rendered,code,built,image⟩
+    return ⟨output,result,product,rendered,unit,code,located,image⟩
+
+def emit (c : Host types m n request recipe) (header := false) : Except String (Emitted c header) := do
+  let ⟨product,rendered⟩ ← Inputs.get (Package.render recipe)
+  readSite c header product rendered
 
 namespace Emitted
-variable {c : Host types m n request recipe} (p : Emitted c)
-include p
+variable {c : Host types m n request recipe}
 
-theorem definition :
-    p.code.code ∈ p.product.unit.definitions ∧ Parser.Tuple.parse p.code.code = some p.image.adapter :=
-  ⟨wrapper_included recipe c.selected.2.1 p.rendered p.built, p.image.parsed⟩
+def atHeader (p : Emitted c) := readSite c true p.product p.rendered
 
-theorem external_header (no : p.product.inline? = none) :
+theorem built (p : Emitted c) : p.product.host? = some p.code ∧ p.unit = p.product.unit := by
+  obtain ⟨w,found,same⟩ := Option.map_eq_some'.mp (show p.product.host?.map _ = _ from p.located)
+  obtain ⟨left,right⟩ := Prod.mk.inj same
+  exact ⟨right ▸ found,left.symm⟩
+
+theorem external_header (p : Emitted c) (no : p.product.inline? = none) :
     p.product.header = some p.code.publicHeader := by
-  simp [Package.NativeProduct.header,p.built,no]
+  simp [Package.NativeProduct.header,p.built.1,no]
 
-theorem embedded_header (found : p.product.inline? = some embedded) :
+theorem embedded_header (p : Emitted c) (found : p.product.inline? = some embedded) :
     p.product.header = some (p.code.publicHeader ++ embedded.definition) ∧
       embedded.wrapper.code ∈ embedded.unit.definitions := by
-  exact ⟨by simp [Package.NativeProduct.header,p.built,found],
+  exact ⟨by simp [Package.NativeProduct.header,p.built.1,found],
     (embedded_included recipe c.selected.2.1 p.rendered found).2⟩
+
+variable {header : Bool} (p : Emitted c header)
+include p
+
+theorem definition : p.code.code ∈ p.unit.definitions ∧ Parser.Tuple.parse p.code.code = some p.image.adapter :=
+  ⟨at_location recipe c.selected.2.1 p.rendered p.located, p.image.parsed⟩
 
 theorem admission (w : Words) :
     admitted (p.image.adapter.lookup (Tuple.args w c.schema.shape.width)) p.image.adapter.checks =

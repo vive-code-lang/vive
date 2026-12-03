@@ -49,3 +49,17 @@ run_cmd
     let doc ← IO.ofExcept (Expressions.Document.certifyText text "main")
     let e ← IO.ofExcept (Exports.Executable.read doc.input doc.graph)
     unless e.execute 50 == expected do throwError "incorrect main observation for {body}"
+
+run_cmd
+  let source ← IO.FS.readFile "../../surface/spec/examples/checked-division.vive"
+  let text := source ++ "\npub divide(x:Count,y:Count)->Count { return quotient(x,y); }"
+  let c ← IO.ofExcept (Exports.Document.certifyText text "divide" {symbol := "vive_divide"})
+  let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 (some 99) true)
+  for (den,status,answer) in [(4,true,5),(0,false,99)] do
+    let .returned flag out := c.code.run [23,den] 0 caller 30 | throwError "missing nested division return"
+    unless flag == status && (out 0).bind (·.contents) == some answer do throwError "incorrect nested division"
+
+  let input ← Vive.Compiler.load "../../core/spec/examples/literal-divmod.vive"
+  let (graph,_) ← IO.ofExcept (input.prepareRoots "main")
+  let e ← IO.ofExcept (Exports.Executable.read input graph)
+  unless e.execute 30 == .exited 0 "31\n" do throwError "incorrect main result after the table call"

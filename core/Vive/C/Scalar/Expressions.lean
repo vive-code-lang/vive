@@ -42,6 +42,7 @@ private def primary (scope : Scope) : Tokens → Option (Expr × Tokens)
     fields (.literal .u64 n) rest
   | .name "INT64_C" :: .symbol "(" :: .number n :: .symbol ")" :: rest =>
     fields (.literal .i64 n) rest
+  | .name "CHAR_BIT" :: rest => some (.literal .int 8,rest)
   | .name "UINT16_MAX" :: rest => some (.literal .int 65535,rest)
   | .name "true" :: rest => some (.literal .int 1,rest)
   | .name "false" :: rest => some (.literal .int 0,rest)
@@ -75,12 +76,18 @@ private def unary? : String → Option Unary
 mutual
   private def head : Nat → Scope → Tokens → Option (Expr × Tokens)
     | 0,_,_ => none
+    | _+1,_,.name "sizeof" :: .symbol "(" :: .name "unsigned" :: .name "long" :: .name "long" :: .symbol ")" :: rest =>
+      some (.literal .u64 8,rest)
     | k+1,scope,.name "vv_select" :: .symbol "(" :: ts => do
       let (test,.symbol "," :: ts) ← read k scope 1 ts | none
       let (yes,.symbol "," :: ts) ← read k scope 1 ts | none
       let (no,.symbol ")" :: rest) ← read k scope 1 ts | none
       return (.wordSelect test yes no,rest)
     | k+1,scope,.name id :: .symbol "(" :: ts => do
+      if let some fn := Counter.builtin? id then
+        guard scope.intrinsics
+        let (arg,.symbol ")" :: rest) ← read k scope 1 ts | none
+        return (.builtinCount fn arg,rest)
       if let some fn := Counter.parse? id then
         let (arg,.symbol ")" :: rest) ← read k scope 1 ts | none
         return (.wordCount fn arg,rest)

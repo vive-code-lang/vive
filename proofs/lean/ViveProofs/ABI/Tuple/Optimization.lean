@@ -10,8 +10,8 @@ open Vive.C.Scalar
 open Vive.Core Reference Reference.Machine
 open Vive.Compiler.Optimization (observed)
 open Vive.Compiler.ValueABI (Signature WordFrame entryArgs)
-open Vive.Compiler.ValueABI.Rendered (Link Lowered)
-open Renderer.Optimization (Completed Observation completed_optimized_iff)
+open Vive.Compiler.ValueABI.Rendered (Body Link Lowered Origin)
+open Renderer.Optimization (Completed Observation completed_certificate)
 
 private theorem word_arg (raw : WordFrame d n k) (hit : d.args[i]? = some v) :
     v.ty = .word ∧ v.live = decide (i<n) := by
@@ -81,32 +81,51 @@ private theorem Behavior.completed (h : Behavior style dst caller n k m source r
   | refused h => exact ⟨_,h,rfl⟩
   | returned h ready wrote => exact ⟨_,h,_,represented ready,wrote⟩
 
-variable {sig : Signature env fn} {code : Lowered sig graph root style action}
-variable (link : Link code source)
+variable (path : Origin source target root n k)
 
-private theorem optimized (w : Vive.Compiler.ValueABI.Words) :
-    Completed source link.proc policy (sig.args w) m result final ↔
-      Completed code.target.graph code.call.body.image.proc policy (sig.args w) m result final :=
-  completed_optimized_iff link.chain (word_inputs link.physical w)
+private theorem origin_iff (selected : target.findProc? root = some proc) (w : Vive.Compiler.ValueABI.Words) :
+    Completed source path.proc policy (entryArgs n (n+k) w) m result final ↔
+      Completed target proc policy (entryArgs n (n+k) w) m result final := by
+  obtain ⟨original,left,physical,same⟩ := path
+  cases same with
+  | direct => cases Option.some.inj (selected.symm.trans left); rfl
+  | optimized c => exact completed_certificate c left selected (word_inputs physical w)
 
-theorem source_to_c (ranges : DestinationsOK code.call.public_.adapter dst)
-    (objects : Objects code.call.public_.adapter dst caller)
-    (done : Completed source link.proc policy (sig.args w) m result final) :
-    final = m ∧ ∃ fuel, Receipt style dst caller sig.inputs.width sig.output.width
-      (run code.call w dst caller fuel) result := by
-  obtain ⟨fuel,out,ran,seen⟩ := (optimized link w).mp done
-  obtain ⟨same,effect⟩ := (direct code.call objects ranges fuel).receipt ran
-  rw [code.call.body.frame.1] at seen
+variable (body : Body a n k target root unit) {code : Nat → TupleResult}
+
+theorem reference_receipt (all : ∀ fuel, Behavior style dst caller n k m
+    (exec target policy fuel (frame body.image.proc (entryArgs n (n+k) w)) [] m) (code fuel))
+    (done : Completed source path.proc policy (entryArgs n (n+k) w) m result final) :
+    final = m ∧ ∃ fuel, Receipt style dst caller n k (code fuel) result := by
+  obtain ⟨fuel,out,ran,seen⟩ := (origin_iff path body.image.selected w).mp done
+  obtain ⟨same,effect⟩ := (all fuel).receipt ran
+  rw [body.frame.1] at seen
   exact ⟨same,fuel,seen ▸ effect⟩
 
-theorem c_to_source (ranges : DestinationsOK code.call.public_.adapter dst)
-    (objects : Objects code.call.public_.adapter dst caller)
-    (ran : run code.call w dst caller fuel = .returned ok fields store) :
-    ∃ result, Completed source link.proc policy (sig.args w) m result m ∧
-      Receipt style dst caller sig.inputs.width sig.output.width (.returned ok fields store) result := by
-  have r := direct code.call (policy := policy) (m := m) (w := w) objects ranges fuel
-  obtain ⟨out,done,h⟩ := r.completed ran
+theorem receipt_reference (executes : Behavior style dst caller n k m
+    (exec target policy fuel (frame body.image.proc (entryArgs n (n+k) w)) [] m) actual)
+    (ran : actual = .returned ok fields store) :
+    ∃ result, Completed source path.proc policy (entryArgs n (n+k) w) m result m ∧
+      Receipt style dst caller n k (.returned ok fields store) result := by
+  obtain ⟨out,done,h⟩ := executes.completed ran
   rw [ran] at h
-  exact ⟨_,(optimized link w).mpr ⟨fuel,out,done,by rw [code.call.body.frame.1]⟩,h⟩
+  exact ⟨_,(origin_iff path body.image.selected w).mpr ⟨fuel,out,done,by rw [body.frame.1]⟩,h⟩
+
+variable {sig : Signature env fn} {c : Lowered sig graph root style action}
+variable (link : Link c source)
+
+theorem source_to_c (ranges : DestinationsOK c.call.public_.adapter dst)
+    (objects : Objects c.call.public_.adapter dst caller)
+    (done : Completed source link.proc policy (sig.args w) m result final) :
+    final = m ∧ ∃ fuel, Receipt style dst caller sig.inputs.width sig.output.width
+      (run c.call w dst caller fuel) result :=
+  reference_receipt link c.call.body (direct c.call objects ranges) done
+
+theorem c_to_source (ranges : DestinationsOK c.call.public_.adapter dst)
+    (objects : Objects c.call.public_.adapter dst caller)
+    (ran : run c.call w dst caller fuel = .returned ok fields store) :
+    ∃ result, Completed source link.proc policy (sig.args w) m result m ∧
+      Receipt style dst caller sig.inputs.width sig.output.width (.returned ok fields store) result :=
+  receipt_reference link c.call.body (direct c.call objects ranges fuel) ran
 
 end ViveProofs.ABI.Tuple

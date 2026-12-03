@@ -48,8 +48,8 @@ private def reserved : List String := [
   "float","for","goto","if","inline","int","long","register","restrict","return","short","signed",
   "sizeof","static","struct","switch","typedef","union","unsigned","void","volatile","while",
   "_Alignas","_Alignof","_Atomic","_Bool","_Complex","_Generic","_Imaginary","_Noreturn",
-  "_Static_assert","_Thread_local","bool","true","false","NULL","INT64_C","UINT64_C","UINT16_MAX",
-  "vv_select","vv_word_min","vv_word_max","vv_clz64","vv_ctz64","vv_clz64_from32"]
+  "_Static_assert","_Thread_local","bool","true","false","NULL","INT64_C","UINT64_C","UINT16_MAX","VV_RESTRICT",
+  "CHAR_BIT","vv_select","vv_word_min","vv_word_max","vv_clz64","vv_ctz64","vv_clz64_from32"]
 
 /-- Name tokens include C keywords. Only unreserved names name objects. -/
 def identifier (s : String) : Bool :=
@@ -60,11 +60,11 @@ private def decimal (chars : List Char) : Option Nat :=
   | '0' :: _ :: _ => none
   | _ => (String.mk chars).toNat?
 
-private def pairTokens := ["<<",">>","<=",">=","==","!=","&&","||","->"]
+private def pairTokens := ["++","<<",">>","<=",">=","==","!=","&&","||","->"]
 
 -- Reject longer punctuators and transformations that could otherwise
 -- be interpreted as two independently accepted tokens.
-private def outside := ["++","--","+=","-=","*=","/=","%=","^=","|=","&=",
+private def outside := ["--","+=","-=","*=","/=","%=","^=","|=","&=",
   "<:",":>","<%","%>","%:","/*","//","??",".."]
 
 private def symbol (x : Char) (tail : List Char) : Option (Token × List Char) := do
@@ -72,7 +72,8 @@ private def symbol (x : Char) (tail : List Char) : Option (Token × List Char) :
     let pair := String.mk [x,y]
     if outside.contains pair then none
     if pairTokens.contains pair then
-      if (pair == "<<" || pair == ">>") && rest.head? == some '=' then none
+      if (pair == "<<" || pair == ">>") then
+        if let '=' :: more := rest then return (.symbol (pair ++ "="),more)
       return (.symbol pair,rest)
   guard ("{}[](),.?:;~!+-*/%<>=^|&".contains x)
   return (.symbol (String.singleton x),tail)
@@ -88,7 +89,7 @@ private def scan : Nat → List Char → Tokens → Option Tokens
     else if x.isDigit then
       let n ← decimal (x :: xs.takeWhile Char.isDigit)
       let (t,rest) := match xs.dropWhile Char.isDigit with
-        | 'U' :: 'L' :: 'L' :: rest => (Token.unsigned n,rest)
+        | 'U' :: 'L' :: 'L' :: rest | 'U' :: 'L' :: rest => (Token.unsigned n,rest)
         | rest => (Token.number n,rest)
       guard (!rest.head?.any fun c => continuesName c || c == '.')
       scan k rest (t :: acc)

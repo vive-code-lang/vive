@@ -25,33 +25,33 @@ private def condition (p : Profile) : String → Option Bool
   | "#if __has_builtin(__builtin_elementwise_max)" => some p.elementMax
   | _ => none
 
-private def preprocessing (p : Profile) (stack : List Bool) (selected : List String) :
+private def preprocessing (condition : String → Option Bool) (stack : List Bool) (selected : List String) :
     List String → Option String
   | [] => if stack.isEmpty then some (String.intercalate "\n" selected.reverse) else none
   | line :: lines => do
-    if let some b := condition p line then return ← preprocessing p (b :: stack) selected lines
+    if let some b := condition line then return ← preprocessing condition (b :: stack) selected lines
     match line with
     | "#else" =>
       let b :: outer := stack | none
-      preprocessing p ((!b) :: outer) selected lines
+      preprocessing condition ((!b) :: outer) selected lines
     | "#endif" =>
       let _ :: outer := stack | none
-      preprocessing p outer selected lines
+      preprocessing condition outer selected lines
     | _ =>
       guard (!line.startsWith "#")
-      preprocessing p stack (if stack.all id then line :: selected else selected) lines
+      preprocessing condition stack (if stack.all id then line :: selected else selected) lines
 
-private def source (p : Profile) (header name : String) : Option String := do
+private def source (condition : String → Option Bool) (header name : String) : Option String := do
   let lines := header.splitOn "\n"
   let start := s!"static inline uint64_t {name}("
   let body := lines.dropWhile (!·.startsWith start)
   guard (!body.isEmpty)
   let chunk := body.takeWhile (· != "}")
   guard (chunk.length < body.length)
-  preprocessing p [] [] (chunk ++ ["}"])
+  preprocessing condition [] [] (chunk ++ ["}"])
 
 inductive Formal where
-  | word | flag
+  | word | u32 | flag
   deriving Repr, DecidableEq
 
 /-- Represent a C bool by its integer promotion. -/
@@ -59,6 +59,7 @@ def Formal.assign (ty : Formal) (arg : Number) : Number :=
   match ty with
   | .flag => truth (arg.val != 0)
   | .word => converted .u64 arg.val
+  | .u32 => converted .u32 arg.val
 
 abbrev Bindings := List (String × Number)
 
@@ -70,32 +71,52 @@ inductive Body where
   | done (value : Expr)
   | bind (name : String) (ty : CType) (value : Expr) (more : Body)
   | branch (test : Expr) (taken next : Body)
+  | loop (test : Expr) (steps : List (String × Expr)) (next : Body)
   deriving Repr, DecidableEq
 
-def Body.eval (helpers : Helpers) (values : Bindings) : Body → Option Number
+def mutate (helpers : Helpers) (values : Bindings) : List (String × Expr) → Option Bindings
+  | [] => some values
+  | (id,rhs) :: steps => do
+    let dest ← values.lookup id
+    let value ← rhs.eval (environment values) helpers
+    mutate helpers ((id,converted dest.ty value.val) :: values) steps
+
+/-- Each unit of fuel evaluates one while condition, including the
+    last test that exits the loop. Assignments execute in source order. -/
+def iterate (helpers : Helpers) (test : Expr) (steps : List (String × Expr)) : Nat → Bindings → Option Bindings
+  | 0,_ => none
+  | k+1,values => do
+    let flag ← test.eval (environment values) helpers
+    if flag.val = 0 then return values
+    iterate helpers test steps k (← mutate helpers values steps)
+
+def Body.eval (helpers : Helpers) (values : Bindings) (b : Body) (fuel := 0) : Option Number :=
+  match b with
   | .done x => do return converted .u64 (← x.eval (environment values) helpers).val
   | .bind id ty x more => do
     let rhs ← x.eval (environment values) helpers
-    more.eval helpers ((id,converted ty rhs.val) :: values)
+    more.eval helpers ((id,converted ty rhs.val) :: values) fuel
   | .branch test taken next => do
     let flag ← test.eval (environment values) helpers
-    if flag.val = 0 then next.eval helpers values else taken.eval helpers values
+    if flag.val = 0 then next.eval helpers values fuel else taken.eval helpers values fuel
+  | .loop test steps next => do next.eval helpers (← iterate helpers test steps fuel values) fuel
 
 structure Function where
   params : List (String × Formal)
   body : Body
   deriving Repr, DecidableEq
 
-def Function.apply (f : Function) (helpers : Helpers) (args : List Number) : Option Number := do
+def Function.apply (f : Function) (helpers : Helpers) (args : List Number) (fuel := 0) : Option Number := do
   guard (f.params.length == args.length)
   let values := List.zipWith (fun (name,ty) x => (name,ty.assign x)) f.params args
-  f.body.eval helpers values
+  f.body.eval helpers values fuel
 
 namespace Parser
 
 private def formal : String → Option Formal
   | "bool" | "_Bool" => some .flag
   | "uint64_t" => some .word
+  | "uint32_t" => some .u32
   | _ => none
 
 private def params : Tokens → Option (List (String × Formal) × Tokens)
@@ -112,6 +133,28 @@ private def params : Tokens → Option (List (String × Formal) × Tokens)
 
 private def expr := Scalar.Parser.expression {intrinsics := true}
 
+private def assignment : Tokens → Option ((String × Expr) × Tokens)
+  | .symbol "++" :: .name id :: .symbol ";" :: ts => do
+    guard (Lexer.identifier id)
+    return ((id,.binary .add (.load (.outer (.name id))) (.literal .int 1)),ts)
+  | .name id :: .symbol op :: ts => do
+    guard (Lexer.identifier id)
+    let (x,.symbol ";" :: rest) ← expr ts | none
+    let current := Expr.load (.outer (.name id))
+    match op with
+    | "<<=" => return ((id,.binary .shl current x),rest)
+    | ">>=" => return ((id,.binary .shr current x),rest)
+    | _ => none
+  | _ => none
+
+private def assignments : Nat → Tokens → Option (List (String × Expr) × Tokens)
+  | _,.symbol "}" :: ts => some ([],ts)
+  | k+1,ts => do
+    let (x,ts) ← assignment ts
+    let (more,tail) ← assignments k ts
+    return (x :: more,tail)
+  | 0,_ => none
+
 private def body : Nat → Tokens → Option (Body × Tokens)
   | _+1,.name "return" :: ts => do
     let (x,.symbol ";" :: tail) ← expr ts | none
@@ -126,6 +169,11 @@ private def body : Nat → Tokens → Option (Body × Tokens)
       | _ => none
     let (next,tail) ← body n tail
     return (.branch test taken next,tail)
+  | n+1,.name "while" :: .symbol "(" :: ts => do
+    let (test,.symbol ")" :: .symbol "{" :: ts) ← expr ts | none
+    let (steps,ts) ← assignments n ts
+    let (next,tail) ← body n ts
+    return (.loop test steps next,tail)
   | n+1,.name ty :: .name name :: .symbol "=" :: ts => do
     guard (Lexer.identifier name)
     let t ← CType.parse? ty
@@ -143,8 +191,10 @@ def parse (text name : String) : Option Function := do
 
 end Parser
 
-def read (p : Profile) (header name : String) : Option Function := do
-  Parser.parse (← source p header name) name
+def readIf (condition : String → Option Bool) (header name : String) : Option Function := do
+  Parser.parse (← source condition header name) name
+
+def read (p : Profile) (header name : String) : Option Function := readIf (condition p) header name
 
 structure Library where
   choose : Function
