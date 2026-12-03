@@ -5,7 +5,7 @@ import ViveProofs.CoreSyntax.Body.Internal
 import ViveProofs.CoreSyntax.Call.Normalize
 import ViveProofs.CoreSyntax.Call.Reify
 import ViveProofs.CoreSyntax.Refusal.Graph
-import ViveProofs.CoreSyntax.View.Resolve
+import ViveProofs.CoreSyntax.Ebnf.Reference
 
 /-!
 # Physical Core syntax
@@ -34,4 +34,11 @@ ordinary refusal suffix, `Refusal.raw_request` and `Refusal.call_request`
 identify both graph destinations in that body. For finite view terms,
 `View.complete_iff` characterizes the recursive tree of accesses and
 child loans. `view_instruction_iff` links it to the checked opcode.
+`Ebnf.link` reads both EBNF blocks in the Core reference and witnesses
+selected productions. `Ebnf.search_views` equates the grammar recognizer
+with the complete production view parser. `Ebnf.resolved_view_included`
+and `Ebnf.control_included` give derivations of the shown instruction
+forms with ordinary names. `Ebnf.edges_iff`, `Ebnf.storage_edges_iff`,
+`Ebnf.provider_mode_iff` and `Ebnf.table_width_iff` relate the reference
+alternatives to their concrete representations.
 -/

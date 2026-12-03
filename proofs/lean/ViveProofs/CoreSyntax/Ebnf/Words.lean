@@ -1,0 +1,100 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Grammar.Derivation
+import ViveProofs.CoreSyntax.Header.Names
+import ViveProofs.Text.Natural
+
+/-! The lexical classes used by complete view programs and control
+    edges. The ordinary lexer supplies these tokens without splitting
+    punctuation inside an identifier or decimal numeral. -/
+namespace ViveProofs.CoreSyntax.Ebnf
+open Grammar (Rules Rule)
+open Text (Natural)
+
+def vocabulary : Grammar.Vocabulary String where
+  literal := (· == ·)
+  token kind text := match kind with
+    | "NAT" => text.toNat?.isSome
+    | "NAME" | "LABEL" => Vive.Identifier.valid text true
+    | _ => false
+
+abbrev Accepts (g : Rules) := Grammar.Derives g vocabulary
+
+theorem literal_iff : Accepts g (.literal s) ws ↔ ws = [s] := by
+  constructor
+  · intro h
+    cases h with
+    | literal e => rw [eq_of_beq e]
+  · rintro rfl; exact .literal (beq_self_eq_true s)
+
+theorem number_iff : Accepts g (.token "NAT") ws ↔ ∃ text n, ws = [text] ∧ Natural text n := by
+  constructor
+  · intro h
+    cases h with
+    | token t =>
+      obtain ⟨n,read⟩ := Option.isSome_iff_exists.mp t
+      exact ⟨_,n,rfl,(Text.toNat_iff _).mp read⟩
+  · rintro ⟨t,n,rfl,val⟩
+    exact .token (Option.isSome_iff_exists.mpr ⟨n,(Text.toNat_iff t).mpr val⟩)
+
+theorem name_iff : Accepts g (.token "NAME") ws ↔ ∃ text, ws = [text] ∧ Header.Name text := by
+  constructor
+  · intro h
+    cases h with | token t => exact ⟨_,rfl,(Grammar.Lexical.name_iff _ true).mp t⟩
+  · rintro ⟨text,rfl,h⟩
+    exact .token ((Grammar.Lexical.name_iff _ true).mpr h)
+
+theorem reference (found : g.lookup n = some term) : Accepts g (.ref n) ws ↔ Accepts g term ws := by
+  constructor
+  · intro d
+    cases d with
+    | ref hit body =>
+      cases Option.some.inj (hit.symm.trans found)
+      exact body
+  · exact .ref found
+
+theorem choice : Accepts g (.alt a b) ws ↔ Accepts g a ws ∨ Accepts g b ws := by
+  constructor
+  · intro h; cases h with
+    | left a => exact .inl a
+    | right b => exact .inr b
+  · rintro (a | b)
+    · exact .left a
+    · exact .right b
+
+theorem sequence : Accepts g (.seq a b) ws ↔ ∃ xs ys, ws = xs ++ ys ∧ Accepts g a xs ∧ Accepts g b ys := by
+  constructor
+  · intro h; cases h with | seq x y => exact ⟨_,_,rfl,x,y⟩
+  · rintro ⟨_,_,rfl,a,b⟩; exact .seq a b
+
+theorem keyword : Accepts g (.seq (.literal s) right) ws ↔ ∃ rest, ws = s :: rest ∧ Accepts g right rest := by
+  rw [sequence]
+  simp only [literal_iff]
+  exact ⟨fun ⟨_,ys,eq,rfl,rest⟩ => ⟨ys,eq,rest⟩, fun ⟨ys,eq,rest⟩ => ⟨[s],ys,eq,rfl,rest⟩⟩
+
+theorem number_first : Accepts g (.seq (.token "NAT") right) ws ↔
+    ∃ text n rest, ws = text :: rest ∧ Natural text n ∧ Accepts g right rest := by
+  rw [sequence]
+  simp only [number_iff]
+  constructor
+  · rintro ⟨_,_,rfl,⟨t,n,rfl,val⟩,d⟩; exact ⟨t,n,_,rfl,val,d⟩
+  · rintro ⟨t,n,_,rfl,val,d⟩; exact ⟨[t],_,rfl,⟨t,n,rfl,val⟩,d⟩
+
+theorem optional : Accepts g (.optional shape) ws ↔ ws = [] ∨ Accepts g shape ws := by
+  constructor
+  · intro h
+    cases h with
+    | absent => exact .inl rfl
+    | present d => exact .inr d
+  · rintro (rfl | shape)
+    · exact .absent
+    · exact .present shape
+
+theorem name_first : Accepts g (.seq (.token "NAME") right) ws ↔
+    ∃ name rest, ws = name :: rest ∧ Header.Name name ∧ Accepts g right rest := by
+  rw [sequence]
+  simp only [name_iff]
+  constructor
+  · rintro ⟨_,_,rfl,⟨t,rfl,val⟩,d⟩; exact ⟨t,_,rfl,val,d⟩
+  · rintro ⟨t,_,rfl,val,d⟩; exact ⟨[t],_,rfl,⟨t,rfl,val⟩,d⟩
+
+end ViveProofs.CoreSyntax.Ebnf
