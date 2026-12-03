@@ -8,9 +8,6 @@ namespace ViveProofs.Grammar.Lexer
 open Vive.Surface (Site)
 open Vive.Surface.Lexer
 
-def linePosition (line : Nat) (p : Offset start × Nat) : Nat × Site :=
-  (p.1.val, .atPosition line p.2)
-
 theorem lineEnd_longest (i : Offset start) (h : Suffix s i.val cs) (line col : Nat) :
     Consumed SingleLine cs i.val (.atPosition line col) (linePosition line (lineEnd s i col)) := by
   induction cs generalizing i col with

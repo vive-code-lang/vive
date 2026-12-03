@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Grammar.Lexer.Comments
+import ViveProofs.Grammar.Lexer.Position
 
 /-! Mixed syntax quotes a string or a physical symbol. This grammar
     describes the lexical span up to the first unescaped delimiter.

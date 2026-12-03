@@ -18,6 +18,15 @@ def advance (site : Site) (text : List Char) : Site := text.foldl tick site
 @[simp] theorem advance_append : advance site (xs ++ ys) = advance (advance site xs) ys :=
   List.foldl_append
 
+theorem advance_origin (line col : Nat) (cs : List Char) :
+    let end_ := advance (.atPosition line col) cs
+    Site.atPosition end_.line end_.column = end_ := by
+  induction cs generalizing line col with
+  | nil => rfl
+  | cons c cs ih =>
+    rw [advance_cons, tick]
+    split <;> exact ih _ _
+
 def SingleLine := Run (· ≠ '\n')
 
 theorem advance_line (site : Site) (xs : List Char) :
@@ -42,6 +51,9 @@ theorem advance_same (line col : Nat) (same : SingleLine xs) :
 theorem advance_plain (line col : Nat) (plain : Run Plain xs) :
     advance (.atPosition line col) xs = .atPosition line (col + width xs) := by
   rw [advance_same _ _ (fun c in_ => (plain c in_).2), Run.ascii_width (fun c in_ => (plain c in_).1)]
+
+def linePosition (line : Nat) (p : Vive.Surface.Lexer.Offset start × Nat) : Nat × Site :=
+  (p.1.val, .atPosition line p.2)
 
 /-- The bytes and source coordinates agree with the same maximal prefix. -/
 def Consumed (form : Spelling) (src : List Char) (pos : Nat) (site : Site) (endAt : Nat × Site) :=

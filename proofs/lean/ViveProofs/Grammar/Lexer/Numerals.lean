@@ -143,7 +143,7 @@ theorem Numeral.with_hex (h : Numeral ('0' :: 'x' :: w)) : Digits true w := by
     cases d.2 with
     | digit bad _ => exact ((by decide : ¬Digit false 'x') bad).elim
 
-private theorem digit_not_letter (d : Digit false c) : ¬letter (lead c) := by
+theorem digit_not_letter (d : Digit false c) : ¬letter (lead c) := by
   rw [lead_letter]
   intro initial
   unfold Digit at d

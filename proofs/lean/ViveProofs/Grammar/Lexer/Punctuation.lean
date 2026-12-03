@@ -51,7 +51,7 @@ private theorem shift_pair (s : shift c) : (c,c) ∈ doubles := by rcases s with
 private theorem extra_shape (e : extra mixed c) : Plain c ∧ c ∉ singles := by
   rcases e.2 with rfl | rfl <;> decide
 
-private theorem Punctuation.begins (h : Punctuation mixed (c :: cs)) : c ∈ singles ∨ extra mixed c := by
+theorem Punctuation.begins (h : Punctuation mixed (c :: cs)) : c ∈ singles ∨ extra mixed c := by
   cases h with
   | one g => exact g
   | two g => exact .inl (pair_shape g).1
