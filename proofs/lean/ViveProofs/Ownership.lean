@@ -28,8 +28,12 @@ exact current owner values, nominal roles and policies, in order,
 across the checked assignment. The validator checks any shared homes
 and range bounds used at the first entry and each backedge. These
 theorems describe finite prefixes, including the request preceding a
-suspended provider. The separate counted profile also bounds complete
-visits by the captured endpoint.
+suspended provider. `Marked.Body.count_preserves` gives the exact
+increment and retained endpoint for a counted loop carrying an owner.
+The separate counted profile also bounds complete visits by the captured
+endpoint. `Marked.Body.Issues.copiedWord` identifies the exact element
+reference released after copying its word from a successful iterator
+reply.
 
 Suppose a function starts with consecutive `using keep` or `using replace`
 bindings. At the first refused acquisition, the caller settles the owners
