@@ -42,7 +42,7 @@ name = "viveProofs"
 path = {json.dumps(str(lib), ensure_ascii=False)}
 [[lean_lib]]
 name = "CensusSupport"
-roots = ["CensusGrammar","CensusBatch","CensusTasks","CensusKeys","CensusResident","CensusSlices","CensusText","CensusComposition"]
+roots = ["CensusGrammar","CensusBatch","CensusTasks","CensusKeys","CensusResident","CensusSlices","CensusText","CensusComposition","CensusCommands"]
 moreLeanArgs = ["--error=hasSorry"]
 [[lean_exe]]
 name = "census"
@@ -61,26 +61,23 @@ root = "CensusProviders"
     else:
         # Build the shared per-file reader on compilers preceding the module API.
         shutil.copyfile(HERE.parent / module.with_name('FileReader.lean'), support)
-    task_reader = lib / 'tools/CensusTasks.lean'
-    if task_reader.is_file():
-        shutil.copyfile(task_reader, work / task_reader.name)
-    else:
-        (work / task_reader.name).write_text(
-            'import Vive.Compiler.Coverage.File\n'
-            'def Census.sourceTasks (_ : Vive.Compiler.Coverage.FileInput) : List (String × Vive.JsonOutput.Value) := []\n')
+    staged = {
+        'CensusTasks': ['sourceTasks (_ : Vive.Compiler.Coverage.FileInput)'],
+        'CensusText': ['fileText (_ : α)', 'clientText (_ : α) (_ : β)', 'packageText (_ : α) (_ : String)'],
+        'CensusCommands': ['sourceCommands (_ : α) (_ : String)'],
+    }
+    for module, signatures in staged.items():
+        implementation = lib / f'tools/{module}.lean'
+        destination = work / implementation.name
+        if implementation.exists():
+            shutil.copyfile(implementation, destination)
+        else:
+            stubs = [f'def Census.{fn} : List (String × Vive.JsonOutput.Value) := []\n' for fn in signatures]
+            destination.write_text('import Vive.Compiler.Coverage.File\n' + ''.join(stubs))
     if not (lib / 'ViveProofs/CoreSyntax/Composition/Prepared.lean').is_file():
         (work / 'CensusComposition.lean').write_text(
             'import Vive.Compiler.Coverage.File\n'
             'def Census.composition (_ : Vive.Compiler.Coverage.FileInput) : IO (List (String × Vive.JsonOutput.Value)) := pure []\n')
-    text_reader = lib / 'tools/CensusText.lean'
-    if text_reader.is_file():
-        shutil.copyfile(text_reader, work / text_reader.name)
-    else:
-        (work / text_reader.name).write_text(
-            'import Vive.Compiler.Coverage.File\n'
-            'def Census.fileText (_ : α) : List (String × Vive.JsonOutput.Value) := []\n'
-            'def Census.clientText (_ : α) (_ : β) : List (String × Vive.JsonOutput.Value) := []\n'
-            'def Census.packageText (_ : α) (_ : String) : List (String × Vive.JsonOutput.Value) := []\n')
     readers = [('CensusKeys', 'StructuralKeys', 'keyClaims'),
                ('CensusResident', 'Resident/Sort/Contract', 'residentClaims'),
                ('CensusSlices', 'Slices', 'sliceClaims')]

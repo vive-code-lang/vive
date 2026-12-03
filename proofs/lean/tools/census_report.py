@@ -71,7 +71,8 @@ def summary(rows):
                 revised['rewritten'] += prepared.get('rewritten', False)
                 revised['compared'] += 'matchesCapturedText' in prepared
                 revised['matched'] += prepared.get('matchesCapturedText', False)
-        for key, unit in [('sourceTasks', 'parents'), ('sourceHost', 'entries'), ('sourceText', 'entries')]:
+        for key, unit in [('sourceTasks', 'parents'), ('sourceHost', 'entries'), ('sourceText', 'entries'),
+                          ('sourceCommand', 'entries')]:
             for item in row.get(key, {}).values():
                 totals = group.setdefault(key, Counter())
                 totals[unit] += 1
@@ -165,7 +166,7 @@ def snapshot(path):
     contexts = {}
     syntax = {}
     modules = {}
-    captures = {'composition': {}, 'sourceTasks': {}, 'sourceHost': {}, 'sourceText': {}}
+    captures = {'composition': {}, 'sourceTasks': {}, 'sourceHost': {}, 'sourceText': {}, 'sourceCommand': {}}
     entries = {}
     with tarfile.open(path) as archive:
         meta = json.load(archive.extractfile('meta.json'))
@@ -224,6 +225,7 @@ def compare(before, after):
         grammarChanges=differences(syntax, other_syntax),
         moduleChanges=differences(modules, other_modules),
         sourceTaskChanges=differences(captures['sourceTasks'], other_captures['sourceTasks']),
+        sourceCommandChanges=differences(captures['sourceCommand'], other_captures['sourceCommand']),
         sourceTextChanges=differences(captures['sourceText'], other_captures['sourceText']),
         sourceHostChanges=differences(captures['sourceHost'], other_captures['sourceHost']),
         addedEntries=sorted(candidates.keys() - entries.keys()),
