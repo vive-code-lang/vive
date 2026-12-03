@@ -33,7 +33,7 @@ Here `scatter` lends an eight-byte window of its destination to `put_record` on 
 | `accesses` | SSA after access simplification and pruning |
 | `calls` | Graph after call planning and context specialization |
 | `bounds` (default) | Ordinary, guarded and full worker decisions for each access |
-| `guards` | Unsigned bounds on a comparison's operands and the instructions that establish them |
+| `guards` | The outcome selected for a folded ordinary word comparison, operand bounds and their origins |
 | `frontier` | Experimental predecessor, descriptor, SSA index and gap table for the typed byte access selected with `--at`. See the [experiment](../../docs/research/math-corpus-coverage/experiments.md). |
 | `loops` | Candidate loop implementations, selections and reasons |
 | `c` | Complete C translation unit for the reachable export named `vive_probe` |

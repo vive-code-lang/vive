@@ -3,7 +3,7 @@ import ViveProofs.Diagnostics.Instructions
 import ViveProofs.Text.Prefix
 
 /-! VC-018. Characterize every rejection during operand elaboration
-    by the source PC that failed, or a reserved temporary name found
+    by the source PC that failed, or a generated declaration that conflicts
     after all instructions were processed. -/
 namespace ViveProofs.Diagnostics.Preparation
 open Vive.Core Check.Elaboration
@@ -68,22 +68,23 @@ theorem lines_error_iff :
   · rintro ⟨pc,line,state,_,failed⟩
     exact ⟨pc,line,state,failed.first⟩
 
-def Failure (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc) (matches_ : Names)
+def Failure (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc) (matches_ : Check.MatchResults)
     (msg : String) :=
-  needsPreparation d ∧
-  ((∃ pc line state cause, At p scope methods d matches_ pc line state cause msg) ∨
-    ∃ b starts cause, prepareLines p scope methods d matches_ = .ok (b,starts) ∧
-      b.conflict? d = some cause ∧ msg = s!"{d.location}: {cause}")
+  needsPreparation d matches_ ∧
+  ((∃ pc line state cause, At p scope methods d matches_.names pc line state cause msg) ∨
+    ∃ b starts cause, prepareLines p scope methods d matches_.names = .ok (b,starts) ∧
+      b.validate p d (b.finish d (matches_.originals d) starts) = .error cause ∧ msg = s!"{d.location}: {cause}")
 
 theorem error_iff : prepare p scope methods d matches_ = .error msg ↔ Failure p scope methods d matches_ msg := by
   simp only [Failure,←lines_error_iff,prepare]
-  by_cases needed : needsPreparation d
+  by_cases needed : needsPreparation d matches_
   · simp only [needed,if_pos, true_and]
-    cases prepareLines p scope methods d matches_ with
+    cases prepareLines p scope methods d matches_.names with
     | error e => simp [bind,Except.bind,pure,Except.pure]
     | ok state =>
       obtain ⟨b,starts⟩ := state
-      cases hit : b.conflict? d <;> simp [hit,bind,Except.bind,pure,Except.pure,throw,eq_comm]
+      cases hit : b.validate p d (b.finish d (matches_.originals d) starts) <;>
+        simp [and_assoc,hit,bind,Except.bind,pure,Except.pure,Except.mapError] <;> exact eq_comm
   · simp [needed,pure,Except.pure]
 
 end ViveProofs.Diagnostics.Preparation

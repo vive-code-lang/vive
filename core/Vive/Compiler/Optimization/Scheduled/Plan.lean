@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Scheduled.Visibility
-import Vive.Compiler.Optimization.Scheduled.Knowledge
+import Vive.Compiler.Optimization.Scheduled.Support
 
 /-! Inspect the proposed slot differences and local operations. Bank
 copies require visible owners and operands, calls preserve the projected
@@ -8,12 +8,8 @@ slots, and a return exposes the entire frame. -/
 namespace Vive.Compiler.Optimization.Scheduled
 open Core Reference
 open Correspondence.Scheduling (metadata Header)
-abbrev Names := List (String × Nat)
 
-def plain : Instr → Bool
-  | .jump _ => true
-  | .step op .. => Banks.scalar op
-  | _ => false
+abbrev plain := Banks.ordinaryInstruction
 
 abbrev Covered (m : Hidden) (next : Positions) (y n : Nat) := m.covered (next y) ∧ m.covered (next n)
 abbrev Exposed (m : Hidden) (dst : Nat) (off : Arg) (src : Nat) (start count : Arg) :=
@@ -24,10 +20,14 @@ def Resource (names : Names) (a b : CheckedProc) (pc : Nat) (m : Hidden) (next :
   | .ret _ => m = []
   | .step .choice y n => Covered m next y n
   | .step (.bank .cleanup) y _ => (swept b.decl m).covered (next y)
+  | .step (.bank (.save k x)) y _ =>
+    k < a.decl.slots.length ∧ Visibility.argument m.visible x ∧ m.covered (next y)
+  | .step (.bank (.restore d k)) y n =>
+    k < a.decl.slots.length ∧ d < a.decl.slots.length ∧ Covered m next y n
   | .step (.bank (.copy dst off src start len)) y n =>
     dst < a.decl.slots.length ∧ src < a.decl.slots.length ∧ Exposed m dst off src start len ∧ Covered m next y n
   | .step (.call name _ args []) y n =>
-    (name,args.length) ∈ names ∧ (∀ i ∈ args, m.visible i) ∧ Covered m next y n ∧
+    (name,args.length) ∈ names.entries ∧ (∀ i ∈ args, m.visible i) ∧ Covered m next y n ∧
       (metadata a pc).grantCut = (metadata b pc).grantCut ∧ (metadata a pc).tailCall = (metadata b pc).tailCall
   | _ => False
 
@@ -68,17 +68,17 @@ abbrev Here (b : CheckedProc) (pc : Nat) := ∃ full, Banks.Visits {} b pc full
 theorem Here.entry : Here b 0 := ⟨_,.entry⟩
 theorem Here.next {next : Nat} (prior : Here b pc) (site : b.code[pc]? = some ins) (edge : next ∈ ins.successors) : Here b next := by
   obtain ⟨_,v⟩ := prior
-  exact ⟨_,v.next site edge⟩
+  exact ⟨_,v.next site edge (Banks.allDirect rfl)⟩
 
 def Pointwise (p : Checked) (names : Names) (a b : CheckedProc) (pc : Nat) :=
-  ∃ i j, a.code[pc]? = some i ∧ b.code[pc]? = some j ∧ Rule names a b pc (positions p a b) (readings p a pc) i j
+  ∃ i j, a.code[pc]? = some i ∧ b.code[pc]? = some j ∧ Rule names a b pc (positions p a b) (validated p names a pc) i j
 
 def node (sites : Sites) (next : Positions) (names : Names) (a b : CheckedProc) (pc : Nat) :=
   match a.code[pc]?,b.code[pc]? with
   | some i,some j => (check names a b pc next (sites pc) i j).isSome
   | _,_ => false
 
-theorem checked (hit : node (readings p a) (positions p a b) names a b pc) : Pointwise p names a b pc := by
+theorem checked (hit : node (validated p names a) (positions p a b) names a b pc) : Pointwise p names a b pc := by
   unfold node at hit
   split at hit
   · rename_i i j l r
@@ -93,8 +93,8 @@ def checkBody (p : Checked) (names : Names) (a b : CheckedProc) : Option (PLift 
   if layout : Header a b then
     match found : Banks.solve {} b with
     | some table =>
-      let facts := readings p a
-      let masks := Flow.row (differences a b facts (update b.decl))
+      let facts := validated p names a
+      let masks := positions p a b
       if valid : ∀ i : Fin table.size, table[i.val].isSome → node facts masks names a b i.val then
         some ⟨layout,by
           rintro pc ⟨_,seen⟩

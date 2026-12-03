@@ -55,7 +55,7 @@ theorem operation (source : Source base site) (start : All (Source base) b.befor
 
 /-- Normalizing a projected path preserves the location of its parent. -/
 theorem normalized (d : Proc) (prior : All (Source base) lines) :
-    All (Source base) (PlaceOperands.finish d b names lines).body := by
+    All (Source base) (PlaceOperands.finish d b lines).decl.body := by
   simp only [PlaceOperands.finish,Id.run,pure]
   split
   · exact prior

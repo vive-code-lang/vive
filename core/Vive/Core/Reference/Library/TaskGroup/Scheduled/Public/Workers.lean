@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.TaskGroup.Scheduled.Public.Selection
+import Vive.Core.Reference.Library.TaskGroup.Scheduled.Resident
 
 /-! Transfer the settled team into the public caller's
     work journal. Its returned result arena is exactly
@@ -49,7 +50,8 @@ private theorem fresh (x : Group.Input) : Inventory.Fresh x.prepared := by
 
 def result (l : Group.Linked source p q) (x : Group.Input) := Written l.dispatch.lane.method x.lanes
 
-theorem Plan.work {x : Group.Input} {u : Scope} (s : Plan l) (sup : Supplies l.dispatch u.id d)
+theorem Plan.work {x : Group.Input} {u : Scope} (s : Plan l) (sup : Publication p d)
+    (valid : l.valid x.prepared)
     (provide : ProviderEffects d load) (ready : u.ready id x.buffer flag before)
     (ran : Interleaving.CallTree.Returned d load p x.policy l.workers.proc (Workers.actual u x.pool x.lanes)
         x.pending before out after) :
@@ -57,8 +59,10 @@ theorem Plan.work {x : Group.Input} {u : Scope} (s : Plan l) (sup : Supplies l.d
   obtain ⟨record_,accepted,chain_⟩ := ran
   have self_ : Machine.findProc p l.workers.proc.decl.name = .ok l.workers.proc := by
     rw [Provider.Calls.name_of l.workers.selected]; exact l.workers.found
-  obtain ⟨ok,seen,log⟩ := s.workers.visited sup self_ x.lanes _ _ _ (accepted.observe observe)
-  obtain ⟨scene,done_⟩ := log.settled (fresh x) ready (physical provide chain_)
+  have old := resident_ ready (f := l.dispatch.lane.method) ⟨x.prepared,rfl,valid⟩
+  have sequence := physical provide chain_
+  obtain ⟨ok,seen,log⟩ := s.workers.checked sup self_ old (accepted.observe observe) sequence
+  obtain ⟨scene,done_⟩ := log.settled (fresh x) ready sequence
   let t := remaining x.prepared out.mem scene done_.unstarted
   refine ⟨⟨out.slots,by rw [ok],seen⟩,observe.log record_,t,scene.flag,?_,stopped done_.toCollected,done_.retired,rfl,rfl,rfl⟩
   exact ⟨u,after,scene,log,done_,rfl,rfl,rfl,rfl,rfl⟩

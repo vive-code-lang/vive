@@ -17,13 +17,13 @@ private def member (p : Program) (g : Checked) (name : String) (q : CheckedProc)
   else if local_ : q.decl.nativeLeaf.isSome = false then
     if exec : q.code.all (enabled g q) then
       match authored : p.plan name with
-      | none => .error "missing a direct source protocol"
+      | none => .error "missing the lexical source protocol"
       | some body => do
-        let distance ← rank q
+        let finish ← progress g q
         let roles := completeRoles p.contracts (p.contracts name) [] body
         let ok ← Marked.validate q roles (some g)
-        return ⟨sel,local_,body,authored,ok.down,exec,distance⟩
-    else .error "unsupported operation in a direct continuation"
+        return ⟨sel,local_,body,authored,ok.down,exec,finish.down⟩
+    else .error "unsupported operation in a lexical continuation"
   else .error "missing local implementation"
 
 private def CheckedName (p : Program) (g : Checked) (name : String) :=
@@ -110,7 +110,7 @@ def worker := cert.original.worker
 theorem projection :
     ∃ f n, Marked.Body.interface cert.original.decl = .ok f ∧
       Marked.Body.arity cert.original.decl.types cert.original.decl.fn.result = .ok n ∧
-      (cert.source.contracts root).projection = ⟨f.ports.tag,f.ports.tag+n⟩ := by
+      (cert.source.contracts root).projection = ⟨f.ports.tag,f.ports.tag+n,loanSlots cert.original.decl f⟩ := by
   obtain ⟨f,n,frame,width,visible⟩ := result_layout cert.layout
   refine ⟨f,n,frame,width,?_⟩
   have eq : cert.source.contracts root = cert.sig := authored cert.original.authored cert.layout

@@ -9,12 +9,12 @@ namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing
 
 def Fragment (p : Checked) (plan : CallFrame.Plan := CallFrame.infer p) :=
-  Static p plan ∧ ∀ q ∈ p.procs, body q → Unrooted q.decl ∧ Inspectable p q plan
+  Static p plan ∧ ∀ q ∈ p.procs, body q → Inspectable p q plan
 
 instance : Decidable (Fragment p plan) := by unfold Fragment; infer_instance
 
 theorem Fragment.bodies (f : Fragment p plan) (pub : Published p) : Bodies p plan :=
-  fun q mem impl => pub.recognized mem impl (f.2 q mem impl).1 (f.2 q mem impl).2
+  fun q mem impl => pub.recognized mem impl (f.2 q mem impl)
 
 theorem Fragment.implicit (f : Fragment p) (pub : Published p) (source : Capabilities.Source p) (nominal : ViveProofs.Typing.Nominals p.records)
     (unique : (p.procs.map (·.decl.name)).Nodup) (mem : q ∈ p.procs) (impl : body q) :

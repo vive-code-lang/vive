@@ -22,7 +22,7 @@ private theorem original_graph : Mask.graph [] p = p := by
 abbrev Votes := Nat → Activation → Bool
 
 namespace Catalog
-variable (c : Catalog src compiled root target) {driver : Hosted.Driver σ}
+variable (c : Catalog src compiled root target nominal) {driver : Hosted.Driver σ}
 
 abbrev run (driver : Hosted.Driver σ) (cfg : RunOptions) (policy : RunPolicy) (host : σ)
     (xs : Actuals) (mem : Memory) (vote : Votes) (ticks : List Nat) :=

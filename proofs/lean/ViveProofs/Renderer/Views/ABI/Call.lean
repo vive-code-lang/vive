@@ -45,11 +45,11 @@ def finish (w : Wrapper) (h : Caller) : Views.Status → Result
 def invoke (w : Wrapper) (texts : List String) (fuel : Nat) (h : Caller) (heap : Heap)
     (host : Vive.C.ByteIO.Host := Vive.C.Views.Packed.portable) : Views.Status :=
   let idx := Views.Program.index texts
-  let find := idx.get (·.name)
+  let find := idx.get Callable.name
   match find w.target with
-  | some worker =>
-    if worker.params.map Variable.mode = w.modes then
-      Views.Program.execute find fuel worker (initial worker (h.actuals w.outputs.length) heap) [] host
+  | some f =>
+    if f.worker.params.map Variable.mode = w.modes then
+      Views.Program.launch find (some f) fuel (h.actuals w.outputs.length) heap host
     else .undefined
   | none => .undefined
 

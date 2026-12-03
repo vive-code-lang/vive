@@ -55,4 +55,11 @@ theorem Issued.exec (c : Issued r input name) (frame : f ∈ c.artifact.callable
   obtain ⟨s⟩ := c.artifact.captures.site frame flow hit
   exact ⟨s,s.exec inputs⟩
 
+theorem Artifact.step (c : Artifact req graph root action) (frame : f ∈ c.callable.lowering.workerFrames)
+    (code : f.proc.reachable = .ok rows) (site : (.step (.object op) y n,pc) ∈ rows)
+    (inputs : Operands (Native.ScalarC.homes (c.callable.lowering.emitter f)) env slots m op) :
+    Paired policy (Native.ScalarC.homes (c.callable.lowering.emitter f)) (C.label y) (C.label n) slots m op
+      (Vive.C.Objects.step c.product.unit (c.callable.lowering.toModule.symbol f.proc.decl.name) (C.label pc) env m.regions) :=
+  c.captures.step frame code site inputs
+
 end Vive.Compiler.Rendered.Objects

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.StructuralKeys.Capture
+import ViveProofs.Libraries.StructuralKeys.Sites
 
 /-! # Structural keys
 
@@ -16,4 +16,13 @@ numbers, owned word sequences and nominal fields. Projected ordering
 selects marked fields in declaration order. `Witness.compare_equal` ties
 the comparison tag to structural equality and the sequence of words
 fed into the hash. `Witness.hash_agreement` compares owned and borrowed
-operations even across separately selected roots. -/
+operations even across separately selected roots.
+
+`Site.locate` follows a finite path to an original instruction and
+gives the corresponding selected instruction. For matching input
+shapes and destinations, `Site.Query.eval` computes the operation's
+result from its operands. `Site.Query.correct` gives the exact visible
+slot file and successor in both graphs, including self-comparisons
+and hashes into their own operand. The path is finite and ordinary for
+any caller stack. `Site.Query.continuations` characterizes all remaining
+executions under an arbitrary external provider. -/

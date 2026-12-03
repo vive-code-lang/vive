@@ -13,11 +13,11 @@ open Order (Chain decisions denialKey)
 open Interleaving
 
 namespace Catalog
-variable (c : Catalog src compiled root target) {driver : Hosted.Driver σ}
+variable (c : Catalog src compiled root target nominal) {driver : Hosted.Driver σ}
 
 abbrev start (xs) (mem) := boot c.original xs mem
 
-def events (c : Catalog src compiled root target) (log : List Stamp) :=
+def events (c : Catalog src compiled root target nominal) (log : List Stamp) :=
   named c.keys c.plan.rank (decisions log)
 
 theorem sorted (run : Recorded (driven driver c.original.graph cfg policy vote) Prod.fst
@@ -41,7 +41,7 @@ theorem identified (run : Recorded (driven driver c.original.graph cfg policy vo
 /-- Recover the lexical program's answer under the actual
     sequence of decisions. The original words, borrowed views
     and final memory determine the complete caller observation. -/
-theorem actual (align : aligned c.worker xs) (valid : c.memory xs mem)
+theorem actual (align : aligned c.worker xs) (valid : c.assumptions xs mem)
     (run : Recorded (driven driver c.original.graph cfg policy vote) Prod.fst
       (c.start xs mem).1 ((c.start xs mem).2,host) ticks log (.returned stop hs bs) (w,last)) :
     Launches c.keys (c.events log) ∧ Answer c.original (denied (c.events log)) policy xs mem stop w.memory ∧ last = host := by
@@ -50,7 +50,7 @@ theorem actual (align : aligned c.worker xs) (valid : c.memory xs mem)
   rw [events,remap]
   exact Instance.observed (c.instances _ present) align (valid _ present) run same
 
-theorem completed (align : aligned c.worker xs) (valid : c.memory xs mem)
+theorem completed (align : aligned c.worker xs) (valid : c.assumptions xs mem)
     (run : Hosted.run driver c.original.graph cfg policy (c.start xs mem).1 ((c.start xs mem).2,host)
       ticks vote = .ok (.returned stop hs bs,w,last)) :
     ∃ log, Recorded (driven driver c.original.graph cfg policy vote) Prod.fst

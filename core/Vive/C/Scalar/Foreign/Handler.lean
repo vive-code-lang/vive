@@ -27,20 +27,20 @@ def Handler.writes (h : Handler) (ok : Bool) : Copies := if ok then h.success el
 
 namespace Parser
 
-private def operand (params locals : List Variable) (arg : Actual) : Option (Option Nat) := do
+def operand (params locals : List Variable) (arg : Actual) : Option (Option Nat) := do
   if arg.pointer then
     guard (locals.any fun v => v.place == arg.place)
     return none
   return some (← params.findIdx? fun v => v.place == arg.place)
 
-private def copy (params : List Variable) (host : List Actual) (ts : Tokens) : Option ((Nat × Nat) × Tokens) := do
+def copy (params : List Variable) (host : List Actual) (ts : Tokens) : Option ((Nat × Nat) × Tokens) := do
   let (.outer dest,.symbol "=" :: rest) ← Scalar.Parser.object {} ts | none
   let (.outer src,.symbol ";" :: tail) ← Scalar.Parser.object {} rest | none
   let i ← params.findIdx? fun v => v.pointer && v.place == dest
   let j ← host.findIdx? fun a => a.pointer && a.place == src
   return ((i,j),tail)
 
-private def branch (params : List Variable) (actuals : List Actual) : Nat → Tokens → Option (Copies × Tokens)
+def branch (params : List Variable) (actuals : List Actual) : Nat → Tokens → Option (Copies × Tokens)
   | _,.symbol "}" :: ts => some ([],ts)
   | n+1,ts => do
     let (head,tail) ← copy params actuals ts
@@ -48,7 +48,7 @@ private def branch (params : List Variable) (actuals : List Actual) : Nat → To
     return (head :: body,rest)
   | _,_ => none
 
-private def copies (params : List Variable) (actuals : List Actual) (ts : Tokens) : Option (Copies × Tokens) := do
+def copies (params : List Variable) (actuals : List Actual) (ts : Tokens) : Option (Copies × Tokens) := do
   let .symbol "{" :: ts := ts | none
   let (writes,rest) ← branch params actuals ts.length ts
   guard (writes.map Prod.fst).Nodup

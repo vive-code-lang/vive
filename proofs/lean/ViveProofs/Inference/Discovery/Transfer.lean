@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Elaboration.PrivateInputs
+import ViveProofs.Inference.Discovery.Watching.Actions
 import ViveProofs.Inference.Generation
 
 /-! Discovery may allocate fresh lexical cells and revisit a body. A
@@ -37,35 +37,24 @@ theorem join_todo (p : Pending old) (i j : Var) :
   split <;> rfl
 
 theorem wake_todo (p : Pending old) (i : Var) :
-    p.queue.todo ⊆ (p.wake i).queue.todo := by
-  unfold Pending.wake
-  dsimp only
-  split
-  · exact fun _ h => h
-  · dsimp only
-    rw [Std.HashSet.fold_eq_foldl_toList]
-    apply List.foldlRecOn (motive := fun pair : List Nat × Array Bool => p.queue.todo ⊆ pair.1)
-    · exact fun _ h => h
-    · rintro ⟨xs, flags⟩ prior k _
-      dsimp only
-      split
-      · exact prior
-      · exact fun _ h => List.mem_cons_of_mem _ (prior h)
+    p.queue.todo ⊆ (p.wake i).queue.todo := (Watching.ready p i).todo
 
 structure Growth (q z : Snapshot old) : Prop where
   language : language z = language q
   size : width q ≤ width z
   bounded : bounded z
   replacements : z.deferred = q.deferred
-  todo : q.pending.queue.todo ⊆ z.pending.queue.todo
+  tracking : Watching.Tracking q z
   retains : ∀ σ, fits z σ → fits q σ
 
+theorem Growth.todo (h : Growth q z) : q.pending.queue.todo ⊆ z.pending.queue.todo := h.tracking.todo
+
 theorem Growth.refl {q : Snapshot old} (h : Discovery.bounded q) : Growth (old := old) q q :=
-  ⟨rfl, Nat.le_refl _, h, rfl, fun _ hx => hx, fun _ hx => hx⟩
+  ⟨rfl, Nat.le_refl _, h, rfl, .still rfl rfl, fun _ hx => hx⟩
 
 theorem Growth.then (h : Growth q z) (k : Growth z w) : Growth q w :=
   ⟨k.language.trans h.language, Nat.le_trans h.size k.size, k.bounded, k.replacements.trans h.replacements,
-    fun _ hx => k.todo (h.todo hx), fun _ hx => h.retains _ (k.retains _ hx)⟩
+    h.tracking.then k.tracking h.size, fun _ hx => h.retains _ (k.retains _ hx)⟩
 
 abbrev Relation (α : Type) := Assignment → α → Prop
 def Possible (q : Data) (rule : Relation α) := ∃ σ a, fits q σ ∧ rule σ a

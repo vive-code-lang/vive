@@ -9,22 +9,22 @@ namespace Vive.Compiler.Correspondence.Lexical
 open Core Core.Reference
 namespace Borrowed
 
-def Declaration.worker (d : Declaration) (q : CheckedProc) (imports : Imports) : Worker :=
-  ⟨q,d.params.length,d.body.result,imports,Initial.expanded q (d.params.ports 0)⟩
+def Declaration.worker (d : Declaration) (q : CheckedProc) (imports : Imports) (encoding := Encoding.packet) : Worker :=
+  ⟨q,d.params.length,d.body.result,imports,Initial.expanded q (d.params.ports 0),encoding⟩
 
 def Declaration.entry (d : Declaration) (nominal := false) : Position :=
   let slots := d.params.words 0
   ⟨0,if nominal then [(.named "",⟨slots.map IR.Arg.reg,d.inputs⟩)] else rawAt slots⟩
 
-structure Verified (d : Declaration) (q : CheckedProc) (imports : Imports) (nominal := false) : Prop where
+structure Verified (d : Declaration) (q : CheckedProc) (imports : Imports) (nominal := false) (encoding := Encoding.packet) : Prop where
   carriers : fits d.params q
-  abi : ABI q d.params.length d.body.result.width
-  sound : Implements (d.worker q imports) (Destination.of (d.entry nominal)).accept (invocation d.body) ({} : Edges).resolve
+  abi : ABI q d.params.length (encoding.width d.body.result)
+  sound : Implements (d.worker q imports encoding) (Destination.of (d.entry nominal)).accept (invocation d.body) ({} : Edges).resolve
 
-def validate (hints : Hints) (d : Declaration) (q : CheckedProc) (imports : Imports) (nominal := false) :
-    Result (PLift (Verified d q imports nominal)) := do
-  if h : fits d.params q ∧ ABI q d.params.length d.body.result.width then
-    let proof ← deriveProcedure hints (d.worker q imports) d.body (d.entry nominal)
+def validate (hints : Hints) (d : Declaration) (q : CheckedProc) (imports : Imports) (nominal := false) (encoding := Encoding.packet) :
+    Result (PLift (Verified d q imports nominal encoding)) := do
+  if h : fits d.params q ∧ ABI q d.params.length (encoding.width d.body.result) then
+    let proof ← deriveProcedure hints (d.worker q imports encoding) d.body (d.entry nominal)
     return ⟨⟨h.1,h.2,proof.down⟩⟩
   throw "physical occupancy differs from the supplied signature"
 
@@ -63,18 +63,18 @@ theorem Given.returned (h : Given roots ps xs ws) (ports : (ps.ports k).hold roo
       exact loc
     · simpa only [Nat.add_assoc,Nat.add_comm 1 i] using ih tail i b hit
 
-theorem Verified.initial {d : Declaration} (ok : Verified d q imports nominal) (h : Given roots d.params xs words)
+theorem Verified.initial {d : Declaration} (ok : Verified d q imports nominal encoding) (h : Given roots d.params xs words)
     (domains : admitted (d.requires nominal) xs) :
-    ((Destination.of (d.entry nominal)).accept (rawVars words)).rep (d.worker q imports) graph policy roots (m,host)
-      (.next (start q xs d.body.result.width) [] m,host) := by
-  let w := d.worker q imports
-  let args := callArgs xs d.body.result.width
+    ((Destination.of (d.entry nominal)).accept (rawVars words)).rep (d.worker q imports encoding) graph policy roots (m,host)
+      (.next (start q xs (encoding.width d.body.result)) [] m,host) := by
+  let w := d.worker q imports encoding
+  let args := callArgs xs (encoding.width d.body.result)
   let slots := entrySlots q args
   have count := h.count
   have arity := ok.abi.arity
-  have n : args.size = xs.length + d.body.result.width := by simp [args,callArgs]
+  have n : args.size = xs.length + (encoding.width d.body.result) := by simp [args,callArgs]
   have size : slots.size = q.decl.slots.length := by simp [slots,entrySlots,Proc.slots,n,count,arity]
-  have read (i) (inside : i < xs.length+d.body.result.width) : slots[i]? = args[i]? :=
+  have read (i) (inside : i < xs.length+(encoding.width d.body.result)) : slots[i]? = args[i]? :=
     Array.getElem?_append_left (by omega)
   have supplied_ : supplied slots 0 xs := by
     intro i x here
@@ -94,12 +94,12 @@ theorem Verified.initial {d : Declaration} (ok : Verified d q imports nominal) (
       exact .cons l ((Shape.row_iff _).mpr (raw_words words)) .nil
   have fresh : vacant slots w.outputs := by
     intro i mem
-    simp [w,Worker.outputs,Declaration.worker] at mem
+    simp [w,Worker.outputs,Declaration.worker,Worker.width] at mem
     rw [read _ (by omega)]
     dsimp only [args,callArgs]
     rw [List.getElem?_toArray,List.getElem?_append_right (by simp; omega)]
-    simp [show i-xs.length < d.body.result.width by omega]
-  have holes : vacant slots (w.vacancies 0) := Worker.holes (by simpa [w,Declaration.worker,count] using n)
+    simp [show i-xs.length < (encoding.width d.body.result) by omega]
+  have holes : vacant slots (w.vacancies 0) := Worker.holes (by simpa [w,Declaration.worker,Worker.width,count] using n)
   have kept : w.ports.hold roots slots := Initial.expand (by rw [n,count,arity]) ports
   rw [Destination.of_accept]
   exact ⟨⟨.here 0,slots,kept,⟨rfl,size,fresh,holes,loc⟩,rfl⟩,Reached.initial size⟩

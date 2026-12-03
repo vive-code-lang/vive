@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
+import Vive.C.Scalar.Shared.Program
+import Vive.Compiler.Optimization.WordDecisions
 import Vive.Compiler.Rendered.Groups
 import Vive.Core.Native.ScalarC
 import Vive.Core.Native.ScalarC.Emission
@@ -133,7 +135,7 @@ private def pairedCase : IO Unit := do
   let checked ← IO.ofExcept (Vive.Compiler.Rendered.Groups.verify g l name .paired)
   let symbol := l.toModule.symbol name
   let store := checked.chain.image.root.worker.storage
-  let run := fun x => Program.invoke checked.unit.definitions symbol 20 (store [x,2,17])
+  let run := fun x => Shared.call checked.unit.definitions symbol 20 (store [x,2,17])
   let .returned true out := run (2^63-1) | throw (IO.userError "expected the product to fit")
   unless (out 2).bind Cell.contents == some (2^64-2) do throw (IO.userError "incorrect low product")
   let .returned false old := run (2^63) | throw (IO.userError "expected the product to overflow")
@@ -159,6 +161,14 @@ private def specializedCase : IO Unit := do
   let .returned false b := run l u w | throw (IO.userError "expected mode one to refuse")
   unless (a 0).bind Cell.contents == some 0 && (b 0).bind Cell.contents == some 4 do
     throw (IO.userError "wrong loop effect after specializing the helper")
+  let audit := Vive.Compiler.Optimization.WordDecisions.certify
+  let .ok (n,_) := audit l "outer" | throw (IO.userError "unproved specialized branch")
+  let stale := l.workerFrames.map fun f =>
+    match l₀.workerFrames.find? (·.proc.decl.name == f.proc.decl.name) with
+    | none => f
+    | some old => {f with wordDecisions := old.wordDecisions}
+  if n == 0 || (audit {l with workerFrames := stale} "outer").isOk then
+    throw (IO.userError "accepted word decisions from a different caller")
   let sym := l.toModule.symbol "spend"
   let selected := fun d => (Parser.parseWorker d).any (·.name == sym)
   let some stale := u₀.definitions.find? selected | throw (IO.userError "missing helper")
@@ -175,7 +185,7 @@ private def groupCase : IO Unit := do
   let checked ← IO.ofExcept (Vive.Compiler.Rendered.Groups.verify g l name)
   let w := checked.chain.image.root.worker
   let symbol := l.toModule.symbol name
-  let run := fun den => Program.invoke checked.unit.definitions symbol 100 (w.storage [24,den,111,222])
+  let run := fun den => Shared.call checked.unit.definitions symbol 100 (w.storage [24,den,111,222])
   let .returned true out := run 18 | throw (IO.userError "expected fraction to return")
   unless (out 2).bind Cell.contents == some 4 && (out 3).bind Cell.contents == some 3 do
     throw (IO.userError "incorrect fraction after GCD call")
@@ -190,10 +200,13 @@ private def groupCase : IO Unit := do
   let (g,_) ← IO.ofExcept (source.prepareRoots "recursive")
   let l ← IO.ofExcept (Lowering.prepare g "recursive" "" false)
   let checked ← IO.ofExcept (Vive.Compiler.Rendered.Groups.verify g l "recursive")
-  let run := fun fuel => Program.invoke checked.unit.definitions (l.toModule.symbol "recursive") fuel
+  let run := fun fuel => Shared.call checked.unit.definitions (l.toModule.symbol "recursive") fuel
     (checked.chain.image.root.worker.storage [9])
-  let .running _ _ stack := run 20 | throw (IO.userError "expected a pending recursive call")
-  unless stack.length > 1 do throw (IO.userError "missing nested continuations")
+  let .running _ frame cur stack := run 20 | throw (IO.userError "expected a pending recursive call")
+  unless stack.length > 1 && frame.slot 0 == 0 && stack.all (fun s => s.frame.slot 0 == 0) do
+    throw (IO.userError "lost the original address in a recursive borrow")
+  unless ((cur.store 0).bind Cell.contents).any (· < 9) do
+    throw (IO.userError "nested decrement is missing from the caller's cell")
   let .returned true out := run 100 | throw (IO.userError "expected recursive return")
   unless (out 0).bind Cell.contents == some 0 do throw (IO.userError "lost the recursively updated object")
 

@@ -17,9 +17,9 @@ structure Selected (p q : Checked) (root : String) extends Certificate p q root 
   original : scheduled p
   model : scheduled q = false → serial q methods after
 
-def select (p q : Checked) (root : String) : Option (Selected p q root) := do
+def select (p q : Checked) (root : String) (choices : List Worker := []) : Option (Selected p q root) := do
   if h : scheduled p then
-    let checked ← inspect p q root
+    let checked ← inspect p q root choices
     if target : scheduled q = false → serial q checked.methods checked.after then return ⟨checked,h,target⟩
   none
 
@@ -28,7 +28,7 @@ private theorem same_data (pair : Whole methods policy i j before after) : obser
   | error => rfl
   | tree h => cases h <;> rfl
 
-private theorem complete_data (c : Certificate p q root) (arity : args.size = c.before.decl.args.length) :
+theorem complete_data (c : Certificate p q root) (arity : args.size = c.before.decl.args.length) :
     Completes p c.before args grants cfg policy mem data out ↔ Completes q c.after args grants cfg policy mem data out :=
   completion (tracks c.linked) (c.initial arity) same_data
 

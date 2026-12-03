@@ -2,6 +2,8 @@
 import ViveProofs.Renderer.Views.Access
 import ViveProofs.Renderer.Views.ABI.Linked
 import ViveProofs.Renderer.Views.Document
+import ViveProofs.Renderer.Views.Services.UTF8
+import ViveProofs.Renderer.Views.Services.RoundTrip
 
 /-! # Byte views in emitted C
 
@@ -21,7 +23,10 @@ import ViveProofs.Renderer.Views.Document
     from the active runtime header. The typed [worker group](Views/Group/Execution.lean)
     matches every Reference fuel budget. Recursion, omitted prefix
     checks, empty windows and either return edge use the original
-    array objects. Each completed worker returns the exact shared
+    array objects. [Range dispatch](Views/Group/Dispatch.lean)
+    reads each entry test and follows the selected worker, using
+    its tested bounds to justify unchecked accesses on backedges.
+    Each completed worker returns the exact shared
     heap and every live slot. An empty view can carry a null pointer.
 
     `Artifact.source_to_c` and `Artifact.c_to_source` transfer a
@@ -42,4 +47,11 @@ import ViveProofs.Renderer.Views.Document
     for every C budget.
     [Provider contracts](Views/Access.lean) identify the length,
     load, store and write-then-refuse effects of the supplied
-    mutable-byte library for arbitrary admitted inputs. -/
+    mutable-byte library for arbitrary admitted inputs.
+    [UTF-8 validation](Views/Services/UTF8.lean) returns the length
+    of the longest complete Unicode scalar prefix and identifies the
+    first malformed or truncated encoding in the original C view.
+    [Field codecs](Views/Services/RoundTrip.lean) prove both
+    round trips through consecutive public function calls on the
+    resulting host heap, even across different publication modes.
+    The maintained replay instantiates these results on std.be. -/

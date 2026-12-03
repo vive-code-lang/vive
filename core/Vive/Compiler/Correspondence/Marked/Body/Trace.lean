@@ -38,22 +38,29 @@ def Exit.protocol (ports : Ports) (i : Nat) : Exit → Protocol
   | .unwind _ _ work => work.protocol
   | .cleanup _ _ pending mode => settle ports i pending mode
 
+/-- An incoming retained reference or editable place gives access.
+Its owner lives in the caller. The returned grant is carried forward. -/
+structure Grant where
+  ty : Surface.Ty
+  borrowed : Bool
+  value : Atom
+
 /-- Control before a source return or cleanup. The conditional branches
 are delayed so a run only constructs the continuations it visits. -/
 inductive Script where
   | unsupported (why : String)
-  | stop (exit_ : Exit)
+  | stop (exit_ : Exit) (grants : Surface.SiteMap Grant := {})
   | call (name : Target) (inputs : List Binding) (next : Bool → Script)
   | test (pred : Test) (next : Bool → Script)
 
 def Script.protocol (ports : Ports) (index : Nat) : Script → Protocol
   | .unsupported why => .unsupported why
-  | .stop exit_ => exit_.protocol ports index
+  | .stop exit_ _ => exit_.protocol ports index
   | .call name inputs next => .call name inputs fun bit => (next bit).protocol ports (index+1)
   | .test pred next => .test pred fun bit => (next bit).protocol ports index
 
 inductive Evaluates (env : Tape) : Script → List Exchange → Exit → Prop where
-  | stop : Evaluates env (.stop stop) [] stop
+  | stop : Evaluates env (.stop stop grants) [] stop
   | call (target : r.name = name) (given : Fits env inputs r.args)
       (rest : Evaluates env (next r.ok) tail stop) :
       Evaluates env (.call name inputs next) (r :: tail) stop

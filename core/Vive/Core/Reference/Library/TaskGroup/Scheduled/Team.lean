@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.TaskGroup.Scheduled.Pass
+import Vive.Core.Reference.Library.TaskGroup.Scheduled.Exposure
 import Vive.Core.Reference.Library.Dialogue.Scheduled.Dispatch
 
 /-! A dispatcher retains both handles before its fork and
@@ -41,6 +42,8 @@ structure Supplies (l : Workers.Linked prog p q) (id : Lane.Handles) (d : Driver
   retain : SharedCell.Operation.retain.answers (oracle d) id.queue (.word 0)
   release : SharedCell.Operation.release.answers (oracle d) id.queue (.word 0)
 
+variable {id : Lane.Handles}
+
 def retain (id : Lane.Handles) := [Mark.retain id.queue,.atomic (.cloned id.token)]
 def retire (id : Lane.Handles) := [Mark.atomic (.released id.token),.release id.queue]
 
@@ -52,11 +55,25 @@ inductive TeamLog (f : Method p dst) (id : Lane.Handles) (policy : RunPolicy) (p
       (right : TeamLog f id policy pool (n-half n) ys) (order : Interleave xs ys merged) :
     TeamLog f id policy pool n (retain id ++ merged ++ retire id)
 
-abbrev Sees (d : Driver σ) (p : Checked) (policy : RunPolicy) :=
-  Needs (Dialogue.Scheduled.calls observe d p policy)
+theorem honest_retain : Honest f (retain id) := by simp [Honest,Proper,retain]
+theorem honest_retire : Honest f (retire id) := by simp [Honest,Proper,retire]
+
+theorem TeamLog.honest (ran : TeamLog f id policy pool count log) : Honest f log := by
+  induction ran with
+  | single _ one => exact one.honest
+  | denied _ one => exact (honest_retain.append honest_retire).append one.honest
+  | forked _ _ _ order ih ih' => exact (honest_retain.append (Honest.interleave order ih ih')).append honest_retire
+
+abbrev Sees (d : Driver σ) (p : Checked) (policy : RunPolicy) (r : Route) (e : Env)
+    (post : Dialogue.Scheduled.Post Mark) (except : Dialogue.Scheduled.Exception Mark) :=
+  Needs (Dialogue.Scheduled.calls observe d p policy) r e post except
 
 def Visited (l : Workers.Linked prog p q) (u : Scope) (d : Driver σ) (policy : RunPolicy) (pool : Nat) (n : UInt64) :=
   ∀ log tag out, run d p policy q (actual u pool n) log tag out →
+    tag = true ∧ Prefix (actual u pool n) out ∧ TeamLog l.lane.method u.id policy pool n log
+
+def Probed (l : Workers.Linked prog p q) (u : Scope) (d : Driver σ) (policy : RunPolicy) (pool : Nat) (n : UInt64) :=
+  ∀ log tag out, run d p policy q (actual u pool n) log tag out → Disrupted l.lane.method u.id d log ∨
     tag = true ∧ Prefix (actual u pool n) out ∧ TeamLog l.lane.method u.id policy pool n log
 
 theorem recursive (l : Workers.Linked prog p q) (self_ : Machine.findProc p q.decl.name = .ok q) : Dialogue.Scheduled.calls observe d p policy l.bindings.recurse args log ok out ↔

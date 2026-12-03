@@ -6,9 +6,10 @@ import ViveProofs.CoreSyntax.File.Names.Position
 import ViveProofs.CoreSyntax.Preamble.Format
 import ViveProofs.CoreSyntax.Linked.Physical
 import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
-import ViveProofs.CoreSyntax.Frame.Mask
-import ViveProofs.CoreSyntax.Frame.Exit
+import ViveProofs.CoreSyntax.Linked.PublicFields
+import ViveProofs.CoreSyntax.Linked.CapturedFields
 import ViveProofs.CoreSyntax.Frame.Cut
+import ViveProofs.CoreSyntax.Frame.Original
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Body.Internal
 import ViveProofs.CoreSyntax.Call.Normalize
@@ -93,6 +94,10 @@ reader, and every resolved percent reference satisfies the reference
 production. `Ebnf.Reference.readFrames` certifies every named frame
 in a standalone physical file with the linked grammar and its schema.
 
+`File.frame_site` records the exact authored interval, header and
+clause rows of a physical frame read with nominal imports.
+`Schemas.Original.member`, `exposure` and `state` locate each field,
+exposure and state declaration in the original UTF-8 source.
 `Schemas.parse_iff` recognizes precisely a named field with an optional
 vacant, word or owner kind. `Schemas.frames_iff` characterizes the
 ordered collection of named layouts from physical declarations, with
@@ -109,6 +114,23 @@ token and live bit. `visibility` and `foreign_word` enforce visibility
 by origin or word exposure. `exit_contains` requires the whole branded
 layout for a grouped exit. `exit_public` excludes hidden names from
 individual exits. `takes_all` covers every field in an explicit cut.
+`Schemas.Groups.groups_iff` gives the complete physical signature plan
+for a named-frame use. Each member keeps its type, nominal identity,
+ordinal and selected live bit. Group exits list exactly their live
+fields. `Groups.unspellable` excludes internal private bindings from
+the physical lexer, and `Expansion.requirement` follows each original
+read-only requirement to the same formal when expanded names are
+unique. `Linked.declarations_visible` traces any source-spellable
+branded parameter in a foreign ordinary worker to its exposed word
+field in the original frame. The final signature supplies uniqueness
+and resolves its word type in the worker’s own scope.
+`declarations_imported` derives the field-spelling premise from the
+physical reader with arbitrary nominal imports and an original cache.
+`Linked.fromFiles_visible` carries the property for ordinary workers
+in the program produced by the frontend during captured-file admission.
+`Diagnostics.Captured.restored_visibility` covers every file in a
+restored snapshot of standalone physical texts. The guarantee refers
+to the program supplied to the caller’s configuration function.
 `Schemas.inferred_iff` connects physical
 parameter inference to layout resolution for frame-free module sets.
 
@@ -229,4 +251,15 @@ and ordered target sections. `requirement_iff` describes architecture
 macros, CPU feature queries and bounded CPUID coordinates. `Section.first`,
 `.clobbers` and `.instructions` identify each alternative’s source rows.
 `inventory` locates the corresponding worker in the frontend.
+`Physical.Assembly.template_iff` characterizes named input and output
+references with an optional register modifier and a closing bracket.
+`checked` traces operand names and live slots from Core admission to
+the checked worker. `checked_output` locates a complete reference for
+each fresh result on every target and gives its exit occupancy.
+
+`Physical.Bindings.binding_iff` specifies the method reference, target
+parameters, concrete arguments and open receiver positions. `collected`
+and `member_iff` relate the published binding list pointwise to its
+original module paths and headers. `Linked.RowKind.inventory` gives the
+source order of aliases, layout families, bytefields and bindings.
 -/

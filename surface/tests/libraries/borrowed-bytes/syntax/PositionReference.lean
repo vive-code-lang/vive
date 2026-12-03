@@ -21,7 +21,7 @@ def main (args : List String) : IO UInt32 := do
         let [original] := origins | throw (IO.userError "ambiguous fault source anchor")
         let some line := proc.decl.body[pc]? | throw (IO.userError "missing fault source line")
         sites := sites.push (Json.mkObj [
-          ("source_procedure",toJson original.decl.name),
+          ("source_procedure",toJson original.decl.sourceName),
           ("procedure",toJson proc.decl.name), ("location",toJson line.location)])
   let rows ← IO.ofExcept ((← IO.ofExcept (Json.parse (← IO.FS.readFile cases))).getArr?)
   let prepared ← IO.ofExcept (prepareHostEntry program entry)

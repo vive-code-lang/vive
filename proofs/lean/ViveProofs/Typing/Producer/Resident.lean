@@ -182,11 +182,11 @@ theorem at_site (stable : Stable prop c.slots i) (ok : FormedBody p q plan) (fla
   let g := env p q.decl plan
   have bound : i < g.slots.size := of_decide_eq_true (Bool.and_eq_true_iff.mp ready).1
   have hi : i < c.slots.size := (sent.aligned (p:=p) (plan:=plan)).width ▸ bound
-  have valid : Preserved g c.slots q.code (Status prop g q.code i) := by
+  have valid : Preserved g c.slots q.code values (Status prop g q.code i) := by
     constructor
     · exact ⟨_,.root List.mem_cons_self,id⟩
-    · exact Status.merge stable hi
-    intro pc pt ins width old fetch k out next
+    · exact fun left _ => Status.merge stable hi left.1
+    intro pc pt ins width _ old fetch k out next
     exact Status.next ok.1 flat (width ▸ bound) old fetch next
   obtain ⟨_,walk,held⟩ := ((ok.closedWith sent links facts valid).1 _ _ active).2
   exact held (defined ready walk)

@@ -156,6 +156,51 @@ theorem Context.report (c : Context g h a.code) (same : unhide a = unhide b) (r 
   · intro pc hi hit
     rw [←occ,←unwind]; exact r.blank (code ▸ hi) hit
 
+namespace Context
+
+open Vive.Analysis
+
+private theorem domain (same : Producer.Context g h code) :
+    (Flow.rules g).domain.le = (Flow.rules h).domain.le := by
+  have eq := same.slots
+  cases g
+  cases h
+  cases eq
+  funext x y
+  cases x <;> cases y <;> rfl
+
+private theorem order (same : Producer.Context g h code) :
+    (Flow.tables g).le = (Flow.tables h).le := by
+  funext a b
+  simp only [Flow.tables,Propagation.tables,Domain.arrays_iff,same.domain]
+
+private theorem edge (same : Producer.Context g h code) (s : Propagation.ClosedInto (Flow.rules g) code a b) :
+    Propagation.ClosedInto (Flow.rules h) code a b := by
+  intro pc point ins hit fetch k out step
+  obtain ⟨v,hit,le⟩ := s pc point ins hit fetch k out (same.symm.next fetch step)
+  exact ⟨v,hit,same.domain ▸ le⟩
+
+private theorem layer (same : Producer.Context g h code) (s : Propagation.Layer (Flow.rules g) code a b) :
+    Propagation.Layer (Flow.rules h) code a b := by
+  have eq : (Propagation.tables (Flow.rules g)).le = (Propagation.tables (Flow.rules h)).le := same.order
+  refine ⟨eq ▸ s.includes,same.edge s.edges,fun c le closed => ?_⟩
+  rw [←eq] at le ⊢
+  exact s.least c le (same.symm.edge closed)
+
+private theorem saturates (same : Producer.Context g h code) (s : Propagation.Saturates (Flow.rules g) code a b) :
+    Propagation.Saturates (Flow.rules h) code a b := by
+  induction s with
+  | stable s => exact .stable (same.edge s)
+  | grow l neq _ ih => exact .grow (same.layer l) neq ih
+
+theorem table (same : Producer.Context g h code) (ok : Flow.Inferred g code t) : Flow.Inferred h code t := by
+  have start : Propagation.start (Flow.rules g) code = Propagation.start (Flow.rules h) code := by
+    simp only [Propagation.start,Flow.rules,same.entry]
+  have run := same.saturates ok
+  rwa [start] at run
+
+end Context
+
 theorem Context.inferred (c : Context g h a.code) (same : unhide a = unhide b)
     (r : Inferred g a) : Inferred h b := by
   obtain ⟨_,_,reports⟩ := r

@@ -5,27 +5,9 @@ import Vive.Compiler.Optimization.Scheduled.State
 on the scheduled pair. The current slots can differ under their mask. -/
 namespace Vive.Compiler.Optimization.Scheduled
 open Core Reference
-open Banks (Context state tick Rows keys)
+open Banks (Context state tick Rows keys ordinary_tick unchanged)
 variable {p q : Checked} {a b : Context} {cfg : Runtime.Service.RunOptions} {policy : RunPolicy}
 variable {i pc y n d : Nat} {s t : Slots} {ls rs : Rows} {held : Standard.Local} {w : Scheduler.World}
-
-def changes (a : CheckedProc) (rows : Rows) : Instr → Rows
-  | .step op .. => Banks.changes a rows op
-  | _ => rows
-
-theorem unchanged : keys (changes a.proc ls ins) = keys ls := by
-  cases ins <;> first | rfl | exact Banks.changes_keeps
-
-theorem ordinary_tick (site : a.proc.code[pc]? = some ins) (ord : plain ins) :
-    tick p cfg policy i (state a pc s held ls w) =
-      (perform ins policy s w.memory).toOption.bind fun e => state a e.pc e.slots held (changes a.proc ls ins) {w with memory := e.mem} := by
-  cases ins with
-  | ret _ | fault => contradiction
-  | jump k => exact Banks.jump_tick site
-  | step op y n =>
-    rw [Banks.plain_tick site ord]
-    simp only [perform]
-    cases runOp policy s w.memory op <;> rfl
 
 theorem Here.performed (site : f.code[pc]? = some ins) (h : Here f pc)
     (ran : perform ins policy s mem = .ok out) : Here f out.pc := by
@@ -38,9 +20,10 @@ theorem Here.performed (site : f.code[pc]? = some ins) (h : Here f pc)
 
 theorem ordinary (path : Chain p policy names a b) (live : Live p policy a.proc b.proc pc s t ls rs)
     (site₁ : a.proc.code[pc]? = some ins) (site₂ : b.proc.code[pc]? = some out)
-    (ord₁ : plain ins) (ord₂ : plain out) (local_ : Local (positions p a.proc b.proc pc) (positions p a.proc b.proc) (readings p a.proc pc) ins out) :
+    (ord₁ : plain ins) (ord₂ : plain out) (local_ : Local (positions p a.proc b.proc pc) (positions p a.proc b.proc) (validated p names a.proc pc) ins out)
+    (facts : Holds (validated p names a.proc pc) s) :
     Moves p q names cfg policy i a b pc s t held ls rs w := by
-  have pair := local_.step (mem := w.memory) (policy := policy) live.past.holds live.agree
+  have pair := local_.step (mem := w.memory) (policy := policy) facts live.agree
   unfold Moves
   rw [ordinary_tick site₁ ord₁,ordinary_tick site₂ ord₂]
   generalize l : perform ins policy s w.memory = x at pair ⊢

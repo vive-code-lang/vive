@@ -22,12 +22,14 @@ structure Import (p : Checked) (out : LinkPlan) (standalone : Bool) (symbol name
   fp : abi.fp ↔ Feature p name 1
   workers : abi.parallel ↔ Feature p name 2
   banked : abi.banks ↔ Banked p out standalone name symbol
+  ordered : Grants.Ordered abi.grants
   grants : ∀ grant, grant ∈ abi.grants ↔ Requires p [name] grant
   minimum : ∀ trust saved, (∃ w, Workers.prepare p [name] trust saved = .ok w) ↔ abi.grants ⊆ trust
 
 structure Facts (p : Checked) (out : LinkPlan) (standalone : Bool) (symbol name : String) (src : CheckedProc) (b : Boundary) : Prop where
   source : Binding p out symbol name src
   flags : ∀ bit, b.flags.testBit bit ↔ Feature p name bit
+  provided : src.decl.nativeLeaf.isSome → b.body.decl.nativeLeaf = src.decl.nativeLeaf
   imported : src.decl.nativeLeaf = none →
     ∃ abi, b.body.decl.nativeLeaf = some (.linked abi) ∧ Import p out standalone symbol name abi
 
@@ -57,7 +59,12 @@ theorem fact (m : (sym,v) ∈ out.facts) :
   have live : n ∈ l.workers.reads := h.units.sources ▸ src.1
   have flag bit : Environment.Requires l.workers.graph sym bit ↔ Feature p n bit := by
     rw [←eq,feature b empty mono live]
-  refine ⟨n,q,src,fun bit => (h.features m).trans (flag bit),?_⟩
+  have emitted := (h.fact.mp m).2
+  refine ⟨n,q,src,fun bit => (h.features m).trans (flag bit),?_,?_⟩
+  · intro available
+    obtain ⟨_,_,lookup⟩ := h.layout.facts
+    rw [←emitted,(lookup sym).installed (leaf.symm ▸ available)]
+    exact leaf
   intro unit
   obtain ⟨abi,body,key,required,_,fp,par,banks⟩ := h.grants m (leaf.trans unit)
   have all k : k ∈ abi.grants ↔ Requires p [n] k := by
@@ -69,8 +76,12 @@ theorem fact (m : (sym,v) ∈ out.facts) :
   have banked : abi.banks ↔ Banked p out (hostOnly closed es archive) n sym := by
     rw [banks,h.layout.banked,←h.units.banks,flag]
     rfl
+  have ordered : Grants.Ordered abi.grants := by
+    have made : (l.facts.read sym).body = Body.pack (opaqueBody l.workers.byName[sym]! abi) := emitted ▸ body
+    have selected_ : (l.facts.read sym).body.decl.nativeLeaf = some (.linked ⟨abi,_⟩) := congrArg (fun q : Body => q.decl.nativeLeaf) made
+    exact h.layout.ordered (leaf.trans unit) selected_
   rw [body]
-  exact ⟨_,rfl,key,fp.trans (flag _),par.trans (flag _),banked,all,min⟩
+  exact ⟨_,rfl,key,fp.trans (flag _),par.trans (flag _),banked,ordered,all,min⟩
 
 include mono in
 theorem internal {r : Recipe} (mem : r ∈ out.units) (worker : r.host = false) :

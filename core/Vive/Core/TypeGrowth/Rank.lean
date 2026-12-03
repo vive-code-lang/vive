@@ -103,4 +103,51 @@ theorem path_bound (ok : check es = .ok ()) (path : Path es x y count) : count �
   have cap := rank_le es y
   omega
 
+/-- A specialization needs a new pool only at a component receiving
+    a growing edge. Count such components once, including all tied
+    destinations, to omit arbitrarily long chains of bare forwarding. -/
+def stages (es : List Edge) :=
+  let selected := Std.HashSet.ofList ((es.filter Edge.grows).map (fun e => rank es e.dst))
+  ((List.range (index es).size).map Nat.succ).filter selected.contains
+
+def stage (es : List Edge) (v : Vertex) :=
+  (stages es).countP (fun i => decide (i ≤ rank es v))
+
+theorem stages_le (es) : (stages es).length ≤ (index es).size := by
+  unfold stages
+  exact Nat.le_trans (List.length_filter_le ..) (by simp)
+
+theorem stage_le (es) (v) : stage es v ≤ (stages es).length := List.countP_le_length
+
+private theorem points (xs : List Nat) (le : a ≤ b) :
+    let at_ := fun k => xs.countP (fun i => decide (i ≤ k))
+    at_ a ≤ at_ b ∧ (a < b → b ∈ xs → at_ a < at_ b) := by
+  dsimp only
+  induction xs with
+  | nil => simp
+  | cons x rest ih =>
+    simp only [List.countP_cons,List.mem_cons,decide_eq_true_eq]
+    obtain ⟨weak,strong⟩ := ih
+    constructor
+    · split <;> split <;> omega
+    rintro lt (eq | later)
+    · split <;> split <;> omega
+    have more := strong lt later
+    split <;> split <;> omega
+
+theorem stage_supports (ok : check es = .ok ()) (mem : e ∈ es) : Supports (stage es) e := by
+  have law := supports ok mem
+  unfold Supports at *
+  have both := points (stages es) (a := rank es e.src) (b := rank es e.dst) (by omega)
+  cases h : e.grows
+  · exact both.1
+  simp only [h,if_true] at law
+  apply both.2 law
+  have hi := rank_le es e.dst
+  apply List.mem_filter.mpr
+  constructor
+  · exact List.mem_map.mpr ⟨rank es e.dst-1,List.mem_range.mpr (by omega),by omega⟩
+  · rw [Std.HashSet.contains_ofList,List.contains_iff_mem]
+    exact List.mem_map_of_mem (List.mem_filter.mpr ⟨mem,h⟩)
+
 end Vive.Core.TypeGrowth

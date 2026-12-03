@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.Captured
+import Vive.Compiler.Correspondence.Framed.FieldLoans
 
 /-! Locate a logical call in its typed lexical schedule. For a retained
     scalar operand, follow the evaluated value through its snapshot and
@@ -8,8 +8,23 @@ namespace Vive.Compiler.Correspondence.Framed
 open Core Core.Reference
 open Frame (Lifetime)
 
-def inputMode (shared : Bool) : Lifetime.Mode := if shared then .borrow {} else .value
-def InputRead.mode (x : InputRead) := inputMode x.shared
+def input (p : Frame.Order.Program) (place : String) : Option (List String) → Result (Arg × Lifetime.Mode)
+  | none => (Capture.operand p.script place).map (·, .value)
+  | some fields => do
+    let .reg root ← Capture.operand p.script place | throw "reference operand requires storage"
+    let (base,path) ← FieldLoan.locate p root fields
+    return (.reg base, .borrow path)
+
+theorem input.loan (sample : input p place (some fields) = .ok (arg,mode)) :
+    ∃ owner base path, Capture.operand p.script place = .ok (.reg owner) ∧
+      FieldLoan.locate p owner fields = .ok (base,path) ∧ arg = .reg base ∧ mode = .borrow path := by
+  obtain ⟨x,hit,rest⟩ := Result.bind_ok sample
+  cases x with
+  | lit _ => contradiction
+  | reg i =>
+    obtain ⟨⟨base,path⟩,part,eq⟩ := Result.bind_ok rest
+    cases eq
+    exact ⟨i,base,path,hit,part,rfl,rfl⟩
 
 namespace Invocation
 def Argument (i : Invocation) (sig : Source.Signature) (name : String) (j slot : Nat) : Prop :=
@@ -44,17 +59,17 @@ private def publication (s : Frame.Order.Program) (i : Invocation) (initial : Na
       | _ => false).getD i.pc
 
 def resolve (s : Frame.Order.Program) (i : Invocation) (arg : NamedInput) (r : InputRead)
-    (actual : Nat) : Result Capture := do
-  let src ← Capture.operand s.script r.place
+    (actual : Nat) : Result (Capture × Lifetime.Mode) := do
+  let (src,mode) ← input s r.place r.fields?
   let held ← Capture.operand s.script arg.actual
   let first ← Capture.lookup s.script r.first
   let commit := publication s i first held actual
-  return ⟨src,held,actual,actual,0,first,commit⟩
+  return (⟨src,held,actual,actual,0,first,commit⟩,mode)
 
-theorem resolve_source (h : resolve s i arg r actual = .ok c) :
-    Capture.operand s.script r.place = .ok c.value ∧ Capture.operand s.script arg.actual = .ok c.held ∧
+theorem resolve_source (h : resolve s i arg r actual = .ok (c,mode)) :
+    input s r.place r.fields? = .ok (c.value,mode) ∧ Capture.operand s.script arg.actual = .ok c.held ∧
       Capture.lookup s.script r.first = .ok c.readAt ∧ c.destination = actual := by
-  obtain ⟨_,src,rest⟩ := Result.bind_ok h
+  obtain ⟨⟨_,_⟩,src,rest⟩ := Result.bind_ok h
   obtain ⟨_,saved,rest⟩ := Result.bind_ok rest
   obtain ⟨_,at_,eq⟩ := Result.bind_ok rest
   cases eq
@@ -63,7 +78,7 @@ theorem resolve_source (h : resolve s i arg r actual = .ok c) :
 def Holds (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : Source.Signature)
     (arg : NamedInput) :=
   ∃ pos slot, inv.Argument sig arg.formal pos slot ∧ ∀ r, arg.read? = some r →
-    ∃ c, resolve s inv arg r slot = .ok c ∧ c.Valid s q inv.pc r.mode ∧ ∀ w ∈ inv.windows, w.position ≠ pos
+    ∃ c mode, resolve s inv arg r slot = .ok (c,mode) ∧ c.Valid s q inv.pc mode ∧ ∀ w ∈ inv.windows, w.position ≠ pos
 
 private def checked (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : Source.Signature)
     (arg : NamedInput) : Result (PLift (Holds s q inv sig arg)) := do
@@ -75,11 +90,11 @@ private def checked (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocatio
     | some r =>
       match hc : resolve s inv arg r slot with
       | .error e => throw e
-      | .ok c =>
-        if valid : c.Valid s q inv.pc r.mode ∧ ∀ w ∈ inv.windows, w.position ≠ pos then
+      | .ok (c,mode) =>
+        if valid : c.Valid s q inv.pc mode ∧ ∀ w ∈ inv.windows, w.position ≠ pos then
           return ⟨pos,slot,position h,fun r' eq => by
             cases Option.some.inj (eq.symm.trans item)
-            exact ⟨c,hc,valid⟩⟩
+            exact ⟨c,mode,hc,valid⟩⟩
         else throw s!"operand '{arg.formal}' may change before invocation"
 
 def all (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : Source.Signature) :

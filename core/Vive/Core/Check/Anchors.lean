@@ -32,6 +32,10 @@ theorem projection_anchors (checked : checkProjections p r = .ok ()) : Typing.An
     cases eq : r.anchor <;> try rfl
     simp only [pair,eq,Option.isNone_some,Bool.and_false,Bool.false_and,Bool.false_eq_true,↓reduceIte] at checked
     repeat' first | contradiction | split at checked
+  · intro pair
+    cases flag : r.cases.isEmpty <;> try rfl
+    simp only [pair,flag,Bool.false_eq_true,↓reduceIte] at checked
+    repeat' first | contradiction | split at checked
 
 theorem declaration_anchors (done : checkDeclarations p locals concrete = .ok rs) (member : r ∈ rs) : Typing.Anchors r := by
   obtain ⟨_,checked⟩ := records_checked done

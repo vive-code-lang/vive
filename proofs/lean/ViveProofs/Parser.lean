@@ -4,7 +4,7 @@ import ViveProofs.Parser.Total.Diagnostics
 import ViveProofs.Parser.Layout.Retained.Physical
 import ViveProofs.Parser.Layout.Template.Binding
 import ViveProofs.Parser.Layout.Calls.Holes
-import ViveProofs.Parser.Family.Header
+import ViveProofs.Parser.Family.Block.Read
 import ViveProofs.Parser.Family.Directive.File
 import ViveProofs.Parser.Layout.Stack
 import ViveProofs.Parser.Layout.Locations
@@ -94,12 +94,23 @@ elaborating that parent with the same tokens and enclosing signature.
 Package lookup selects the first image publishing the name.
 `file_origin` and `package_origin` specialize this result to logical
 bodies.
+`Family.Directive.requested_iff` relates template preprocessing to the
+visible directive that triggers it. `CoreSyntax.Comments.intervals`
+locates every masked block at a maximal lexical comment in the file,
+in source order. `Comments.scalar` determines the exact character
+visible to template substitution at every position. `widths_agree`
+preserves every physical row number and width in Unicode scalars.
 `Family.header_iff` specifies the cursor after a static family
 selection and the exact bound names and rows. A literal table
 retains its cells in source order, including maximal dotted
 symbols and qualified code members. A named code table supplies
 one row per member from the selected scope. `Family.Header.width`
 guarantees every row has one cell per distinct bound name.
+`Family.Block.read_iff` specifies the bounded header scan, complete
+consumption of its tokens, and the maximal following template body.
+`Family.Body.result_iff` also identifies the first row with insufficient
+indentation or the location of an empty template. `Body.authored`
+locates every member at a physical row of the original source.
 `Captured.authored` identifies the exact indexed LF-delimited source
 interval. `AuthoredAt.step` shows that the forward loader at this row
 and header uses precisely the tokens in the retained catalog.

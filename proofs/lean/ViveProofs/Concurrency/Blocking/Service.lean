@@ -23,7 +23,7 @@ open External (Session)
 variable {σ : Type} {driver : Hosted.Driver σ} {rel : Relation σ}
   {p : Checked} {plan : Plan p name src} {env : Handles} {bond : σ → External.Credit} {host : σ}
 
-private theorem recurs (fair : Waiting.Recurrent choose_) (safe : Routing.clean t) (start : Nat) :
+theorem recurs (fair : Waiting.Recurrent choose_) (safe : Routing.clean t) (start : Nat) :
     Sweeps (fun i => ∃ k, choose_ (start+k) = i) t := by
   intro id child here live
   let xs := path id
@@ -32,7 +32,7 @@ private theorem recurs (fair : Waiting.Recurrent choose_) (safe : Routing.clean 
   rw [Nat.mod_eq_of_lt (Fairness.lane_lt xs)] at hit
   exact ⟨_,⟨k,rfl⟩,Fairness.selects safe here live hit⟩
 
-private theorem bounded (safe : Routing.clean t) (start : Nat) :
+theorem bounded (safe : Routing.clean t) (start : Nat) :
     Sweeps (fun i => i ∈ List.range' start (2^Waiting.depth t)) t := by
   intro _ _ here live_
   obtain ⟨i,⟨lo,hi⟩,pick⟩ := window_sweeps safe start here live_

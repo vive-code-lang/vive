@@ -101,7 +101,7 @@ def run (entry wrapper worker : String) (fuel : Nat) (texts : List String := [])
   match Parser.parseAdapter wrapper with
   | none => .undefined
   | some a =>
-    if entry = driver ∧ Signature a then finish (runExport wrapper worker [] 0 storage fuel texts)
+    if entry = driver ∧ Signature a then finish (Shared.runExport wrapper worker [] 0 storage fuel texts)
     else .undefined
 
 private theorem observation_inj {v w} (eq : observation v = observation w) : v = w := by
@@ -139,7 +139,7 @@ private theorem bound : Carriers e.code.call.inputs [] := by
   exact ⟨rfl,by simp⟩
 
 private theorem operates (fuel) : e.execute fuel = finish (e.code.run [] 0 storage fuel) := by
-  simp [execute,run,e.code.call.parsed,e.matched,unit,program,Artifact.append e.code e.bound]
+  simp [execute,run,Renderer.Shared.export_eq,e.code.call.parsed,e.matched,unit,program,Artifact.append e.code e.bound]
 
 private theorem good : valid e.code.call.inputs [] := by
   rw [e.inputs]
