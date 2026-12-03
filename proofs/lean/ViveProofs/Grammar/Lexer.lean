@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Grammar.Lexer.Spans
-import ViveProofs.Grammar.Lexer.Locations
+import ViveProofs.Grammar.Lexer.Programs
+import ViveProofs.Grammar.Lexer.ParserInput
 
 /-!
 # Surface lexical semantics
