@@ -147,6 +147,8 @@ private def arenaReport (graph : Checked) (name : String) : Result (ArenaProof g
          "Vive.Core.Reference.Ownership.Arena.Linear.Certificate.returned",
          "Vive.Core.Reference.Ownership.Arena.Linear.Certificate.execute",
          "Vive.Core.Reference.Ownership.Arena.Linear.Certificate.retains","Vive.Core.Reference.Ownership.Arena.Linear.Certificate.delivers",
+         "Vive.Core.Reference.Ownership.Arena.Linear.Certificate.serialPrefix",
+         "Vive.Core.Reference.Ownership.Arena.Linear.Certificate.provider",
          "Vive.Core.Reference.Ownership.Arena.Linear.Certificate.serial","Vive.Core.Reference.Ownership.Arena.Linear.Reserved.tickets"]
       else ["Vive.Core.Reference.Ownership.Arena.Access.worker","Vive.Core.Reference.Ownership.Arena.Access.joined"]
     let custody := if a.linear.isOk then
