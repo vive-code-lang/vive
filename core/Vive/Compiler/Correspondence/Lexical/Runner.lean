@@ -110,8 +110,12 @@ def count (name : String) (bound : Scalar) (body : Runner r) (rest : Runner s) :
   after (compute (Count.setup name bound))
     (after (iteration Count.condition pass).loop ((Runner.pure Count.exitScope).seq rest))
 
-def labels (first : Scalar) (steps : Array Scalar) : Runner (Labels.run first steps) :=
-  let step := fun (i : Fin steps.size) => compute (Labels.segment steps.size steps[i])
+private def label (n : Nat) : (e : Option Scalar) → Runner (Labels.body n e)
+  | some e => compute (Labels.segment n e)
+  | none => ⟨fun _ _ => .done none,(fun h => by cases h),fun h => h.elim⟩
+
+def labels (first : Scalar) (steps : Array (Option Scalar)) : Runner (Labels.run first steps) :=
+  let step := fun (i : Fin steps.size) => label steps.size steps[i]
   let work : Runner (Labels.pass steps) :=
     ⟨fun n c => (step c.1).task n c.2,fun {_ c _ _} h => (step c.1).sound h,
       fun {c _ _} h => (step c.1).enough h⟩

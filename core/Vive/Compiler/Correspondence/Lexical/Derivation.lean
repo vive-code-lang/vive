@@ -14,6 +14,7 @@ structure Hints where
   parameter : String → Result (List Arg)
   count : Surface.Token → Result Count.Places := fun _ => .error "missing range"
   label : Nat → Result Position := fun _ => .error "missing provider label"
+  impossible : Labels.CheckFault := fun _ _ => none
 
 def Hints.position (h : Hints) (s : Surface.Site) (layout : Layout) : Result Position := do
   return ⟨← h.pc s,layout⟩
@@ -35,7 +36,7 @@ def derive (w : Worker) (knowledge : Knowledge w.proc) (hints : Hints) (layout :
   | .labels first steps => do
     let pos := Position.mk 0 layout
     let sites ← tabulate (n := steps.size) fun i => hints.label i.val
-    let proof ← Labels.validate w knowledge pos first steps sites edges
+    let proof ← Labels.validate hints.impossible w knowledge pos first steps sites edges
     return ⟨.of pos,proof.down⟩
   | .done => .ok ⟨edges.next, Implements.pure (fun _ => rfl)⟩
   | .ret site e => do

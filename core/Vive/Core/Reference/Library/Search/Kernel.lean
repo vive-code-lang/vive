@@ -8,7 +8,7 @@ import Vive.Core.Reference.Library.Search.Model
 namespace Vive.Core.Reference.Library.Search
 open Machine
 
-private def code : List Instr :=
+def Kernel.code : List Instr :=
   [.step (.set 3 (.lit 0)) 1 1,
    .step (.len 5 0) 2 2,
    .step (.cmp .eq (.reg 5) (.lit 0)) 15 3,
@@ -27,13 +27,13 @@ private def code : List Instr :=
    .ret true, .fault]
 
 structure Kernel (proc : CheckedProc) : Prop where
-  shape : proc.code.toList = code
+  shape : proc.code.toList = Kernel.code
   vacant : VacantLocals proc 5
 
 def kernel? [DecidableEq Instr] (proc : CheckedProc) : Option (PLift (Kernel proc)) :=
-  if h : proc.code.toList = code ∧ VacantLocals proc 5 then some ⟨⟨h.1,h.2⟩⟩ else none
+  if h : proc.code.toList = Kernel.code ∧ VacantLocals proc 5 then some ⟨⟨h.1,h.2⟩⟩ else none
 
-private theorem Kernel.site (k : Kernel proc) (i : Nat) : proc.code[i]? = code[i]? := by
+theorem Kernel.site (k : Kernel proc) (i : Nat) : proc.code[i]? = Kernel.code[i]? := by
   rw [← Array.getElem?_toList,k.shape]
 
 def Side.limit : Side → UInt64 | .lower => 1 | .upper => 2
