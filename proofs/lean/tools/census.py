@@ -42,7 +42,7 @@ name = "viveProofs"
 path = {json.dumps(str(lib), ensure_ascii=False)}
 [[lean_lib]]
 name = "CensusSupport"
-roots = ["CensusGrammar","CensusBatch","CensusTasks","CensusKeys","CensusResident","CensusSlices","CensusText"]
+roots = ["CensusGrammar","CensusBatch","CensusTasks","CensusKeys","CensusResident","CensusSlices","CensusText","CensusComposition"]
 moreLeanArgs = ["--error=hasSorry"]
 [[lean_exe]]
 name = "census"
@@ -68,6 +68,10 @@ root = "CensusProviders"
         (work / task_reader.name).write_text(
             'import Vive.Compiler.Coverage.File\n'
             'def Census.sourceTasks (_ : Vive.Compiler.Coverage.FileInput) : List (String × Vive.JsonOutput.Value) := []\n')
+    if not (lib / 'ViveProofs/CoreSyntax/Composition/Prepared.lean').is_file():
+        (work / 'CensusComposition.lean').write_text(
+            'import Vive.Compiler.Coverage.File\n'
+            'def Census.composition (_ : Vive.Compiler.Coverage.FileInput) : IO (List (String × Vive.JsonOutput.Value)) := pure []\n')
     text_reader = lib / 'tools/CensusText.lean'
     if text_reader.is_file():
         shutil.copyfile(text_reader, work / text_reader.name)
@@ -175,6 +179,15 @@ def run(args, work):
     if grammar != revision:
         path = 'surface/spec/grammar.ebnf'
         (source / path).write_bytes(subprocess.check_output(['git', 'show', f'{grammar}:{path}'], cwd=compiler))
+    edition = None
+    if (compiler / 'proofs/lean/ViveProofs/CoreSyntax/Composition/Prepared.lean').is_file():
+        pinned = meta.get('compositionRevision') if previous else None
+        edition = inputs.git(compiler, 'rev-parse', args.composition_revision or pinned or current)
+        pair = work / 'grammars'
+        for path in ('surface/spec/grammar.ebnf', 'core/spec/SPEC.md'):
+            (pair / path).parent.mkdir(parents=True, exist_ok=True)
+            (pair / path).write_bytes(subprocess.check_output(['git', 'show', f'{edition}:{path}'], cwd=compiler))
+        os.environ['VIVE_CENSUS_COMPOSITION_DIR'] = str(pair)
     applications = inputs.applications(source, projects)
     if not previous:
         cohort = inputs.contexts(source)
@@ -219,7 +232,7 @@ def run(args, work):
                 shutil.copyfileobj(f, output)
             path.unlink()
 
-    meta = dict(sourceRevision=revision, grammarRevision=grammar, applications=applications,
+    meta = dict(sourceRevision=revision, grammarRevision=grammar, compositionRevision=edition, applications=applications,
                 compilerRevision=current, fixtureCompiler=built,
                 harnessRevision=harness, trackedCompilerChanges=changes,
                 toolchain=version, machine=platform.machine())
@@ -250,6 +263,7 @@ def main():
     choice.add_argument('--repeat', type=Path, help='replay the source revision, queries and fixtures from this archive')
     choice.add_argument('--imports', type=Path, help='promote imported modules of supplied clients to entries with the same provider')
     choice.add_argument('--discover', type=Path, help='try supplied providers for unadmitted files in this archive')
+    p.add_argument('--composition-revision', help='Git revision of the paired Surface and Core grammars for composition queries')
     p.add_argument('--grammar-revision', help='use the Surface EBNF from this Git revision for recognition')
     p.add_argument('--select', action='append', help='include sources or manifests matching this glob')
     p.add_argument('--kind', choices=['file', 'package', 'client', 'binding', 'vendored', 'host', 'forwarding', 'trial', 'family', 'dependency', 'staged'], action='append',
