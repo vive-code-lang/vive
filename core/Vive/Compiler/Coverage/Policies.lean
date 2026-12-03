@@ -15,7 +15,7 @@ def Concrete (p : Checked) : Prop :=
 /-- No feasible invocation chain from the concrete root reaches a
     violating declaration, including any reachable provider. -/
 def Permitted (p : Checked) (root : String) (policy : Core.CallPolicy) : Prop :=
-  Concrete p ∧ ∃ native, policy.native p = .ok native ∧ ¬ policy.Excludes p.procs native root
+  Concrete p ∧ ¬ policy.Excludes p root
 
 private theorem concrete_iff (p : Checked) :
     (p.methods.isEmpty && p.procs.all (fun q => q.decl.params.isEmpty && !q.decl.isMethod)) = true ↔ Concrete p := by
@@ -23,8 +23,7 @@ private theorem concrete_iff (p : Checked) :
 
 private theorem permitted_iff (concrete : Concrete p) (issued : p.callRestrictions [] policy = .ok r) :
     Permitted p root policy ↔ r.blocked.contains root = false := by
-  have native := (Checked.restrictions_bodies concrete.1 issued).1
-  simp only [Permitted,concrete,native,Except.ok.injEq,exists_eq_left',true_and,
+  simp only [Permitted,concrete,true_and,
     ← Checked.restrictions_exact concrete.1 issued,Std.HashSet.mem_iff_contains,Bool.not_eq_true]
 
 theorem callPolicy_iff {report : Value} (run : callPolicy graph root policy = .ok report) :
