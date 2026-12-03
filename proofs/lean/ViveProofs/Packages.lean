@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Packages.Retained
+import ViveProofs.Packages.Memo
 import ViveProofs.Packages.Pipeline
 import ViveProofs.Packages.Permission
 import ViveProofs.Packages.Resolution.Winner
