@@ -93,16 +93,13 @@ def claims (c : Expression.Source) (q : CheckedProc) (scope : Scope := none) : L
 /-- Quickly rule out graphs with only Core or framed definitions before
 specializing the retained bodies and validating their protocols. -/
 private def candidate (catalog : Catalog) (named : Selection.Names) (graph : Checked) :=
-  let marked := fun name => match catalog name with
-    | .ok (some (.value c)) => count c != 0
+  let eligible := fun name => match catalog name with
+    | .ok (some (.value c)) => count c != 0 || involves c
     | _ => false
-  if named.isEmpty then graph.procs.any fun p => marked p.decl.name
-  else named.any fun (i, _) => marked i.name
+  if named.isEmpty then graph.procs.any fun p => eligible p.decl.name
+  else named.any fun (i, _) => eligible i.name
 
-def graphClaim (catalog : Catalog) (named : Selection.Names) (p : Checked) (q : CheckedProc) :
-    List (String × Value) := Id.run do
-  unless candidate catalog named p do return []
-  let result := Graph.scan catalog named p
+private def graphResult (key : String) (q : CheckedProc) (result : Graph.Scan P) : List (String × Value) := Id.run do
   if result.workers.isEmpty then return []
   let claim := match result.checked with
     | .error why => ProofReport.unsupportedAt q.decl.name (some q.decl) none why
@@ -113,15 +110,24 @@ def graphClaim (catalog : Catalog) (named : Selection.Names) (p : Checked) (q : 
        "Vive.Compiler.Correspondence.Marked.Body.Issues.residentsFirst",
        "Vive.Compiler.Correspondence.Marked.Body.Issues.terminal",
        "Vive.Compiler.Correspondence.Marked.Body.Responds.disposition"]
-      ["At each prepared call in a marked worker, the target and arguments follow the lexical body or take the next owner to its terminal, before the callee replies",
-       "At each reached return of a marked worker, its calls follow the worker's own lexical evaluation and cleanup protocol with the actual arguments of that invocation",
+      ["At each prepared call in a listed worker, the target and arguments follow the lexical body or take the next owner to its terminal, before the callee replies",
+       "At each reached return of a listed worker, its calls follow the worker's own lexical evaluation and cleanup protocol with the actual arguments of that invocation",
        "Active residents and locally opened adapters are released before owner cleanup, in lexical order",
-       "Pending owners reach their finalizers in reverse acquisition order with the specified error precedence. The rule applies at any call depth, including while another marked caller is suspended"]
+       "Pending owners reach their finalizers in reverse acquisition order with the specified error precedence. The rule applies at any call depth, including while another caller is suspended"]
       ["Retained, resolved brace definitions and declared provider contracts with the selected helper layouts and active word shapes",
        "Any finite ordinary serial Reference prefix from a selected root with the declared arity. The claim applies at a prepared call or reached worker return"]
   let .object fields := claim | return []
   let workers := result.workers.map fun w => object [("name",encode w.name),("markedBindings",encode w.bindings),
     ("protocol",encode w.method)]
-  return [("markedWorkers",object (fields ++ [("workers",.array workers)]))]
+  return [(key,object (fields ++ [("workers",.array workers)]))]
+
+def graphClaim (catalog : Catalog) (named : Selection.Names) (p : Checked) (q : CheckedProc) :
+    List (String × Value) := Id.run do
+  unless candidate catalog named p do return []
+  let all_ := Graph.scan catalog named p .owners
+  let broad := graphResult "ownerWorkers" q all_
+  if all_.workers.any (·.bindings > 0) then
+    return broad ++ graphResult "markedWorkers" q (Graph.marked all_)
+  return broad
 
 end Vive.Compiler.Correspondence.Marked

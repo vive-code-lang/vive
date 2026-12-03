@@ -98,6 +98,17 @@ theorem surface_iff (at_ : Suffix first.slice.str first.after.byte src) :
     cases skip
     simp [Vive.Source.Rows.Cursor.extent,Vive.Source.Rows.Cursor.advance,Nat.add_sub_cancel_left]
 
+theorem surface_at_iff (loc : File.Authored text first) (ctx : Context) :
+    ctx.surface first s d = .ok (t,skip) ↔ ∃ src, Suffix text first.after.byte src ∧ EmbeddedStep ctx first src s d t skip := by
+  constructor
+  · intro h
+    obtain ⟨_,_,form⟩ := shape ctx h
+    obtain ⟨_,_,read⟩ := paired form ctx h
+    obtain ⟨src,start⟩ := following_source loc read
+    exact ⟨src,start,(surface_iff (by rwa [loc.source])).mp h⟩
+  · rintro ⟨_,start,h⟩
+    exact (surface_iff (by rwa [loc.source])).mpr h
+
 /-- A declared procedure awaiting its first body row enters the
     braced path at the Core surface introducer. -/
 theorem step_iff (loc : File.Authored text first) (ctx : Context) (s : State) (d : Declaration)
@@ -107,13 +118,6 @@ theorem step_iff (loc : File.Authored text first) (ctx : Context) (s : State) (d
   have chosen : Vive.Source.Bodies.directive ctx.interfaces first s.blocks.current = some (.surface d) := by
     simp [Vive.Source.Bodies.directive,cur,proc,empty,intro_,Id.run]
   simp only [Context.step,chosen]
-  constructor
-  · intro h
-    obtain ⟨_,_,form⟩ := shape ctx h
-    obtain ⟨_,_,read⟩ := paired form ctx h
-    obtain ⟨src,start⟩ := following_source loc read
-    exact ⟨src,start,(surface_iff (by rwa [loc.source])).mp h⟩
-  · rintro ⟨_,start,h⟩
-    exact (surface_iff (by rwa [loc.source])).mpr h
+  exact surface_at_iff loc ctx
 
 end ViveProofs.CoreSyntax.Embedded

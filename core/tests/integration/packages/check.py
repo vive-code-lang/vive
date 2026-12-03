@@ -91,7 +91,7 @@ def suite(work):
 
     cold, lib = build("cold", "--emit-dir", work/"c")
     readers(lib, "little", 4)
-    assert len(cold["checked"]) == 5 and len(cold["objects"]) == 6
+    assert len(cold["checked"]) == 5 and len(cold["objects"]) == 4, cold
     assert len([s for s in cold["objects"] if "wire_5f_copy" in s]) == 1
     assert any(cold["imported_bodies"].values())
     sites = json.loads((work/"c/bounds.json").read_bytes())
@@ -753,7 +753,12 @@ def helper_objects(work):
 
     observe(src, "one-caller", (9, 17))
     source.write_text(source.read_text().replace("add out n 1\n", "add out n 2\n"))
-    assert observe(src, "local-edit", (11, 17)) == {symbol["compute"]}
+    assert observe(src, "local-edit", (11, 17)) == {"vive_compute"}
+    local = source.read_text()
+    source.write_text(local.replace("add out n 10", "call compute n out ?"))
+    assert symbol["compute"] in observe(src, "shared-entry", (11, 11))
+    source.write_text(local)
+    observe(src, "private-entry", (11, 17))
     one = wrapper_package("single", ["compute"])
     invoke(one, cache, "pack", "-o", work/"single.vpkg")
     source.write_text(source.read_text().replace("add out n 10", "call bump n out ?"))

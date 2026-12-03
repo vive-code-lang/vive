@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Operands.Rules
+import ViveProofs.Parser.Syntax
 
 /-! The production operand reader takes precisely these delimiter steps. -/
 namespace ViveProofs.Parser.Operands
@@ -59,19 +60,52 @@ private theorem reader (stops : List String) : ∃ step finish, Reader stops ste
     cases stack <;> simp only [look, pure_bind, bail]
     all_goals first | rfl | (split <;> rfl)
 
+private theorem segment_head (h : Segment s.tokens s.pos (tok :: xs) i) :
+    token s = tok ∧ Segment (advance s).tokens (advance s).pos xs i := by
+  cases h; exact ⟨rfl,by assumption⟩
+
+private theorem segment_of_input {tok : Token} (h : input s = xs ++ tok :: tail) :
+    Segment s.tokens s.pos xs (s.pos + xs.length) := by
+  have n := congrArg List.length h
+  simp [input] at n
+  have span := Segment.extract s.tokens s.pos (s.pos + xs.length) (by omega) (by omega)
+  change Segment _ _ ((input s).take _) _ at span
+  simpa [h,show s.pos+xs.length-s.pos=xs.length by omega] using span
+
 private theorem Reader.walk (h : Reader stops step finish) (w : Walk stops stack xs last)
-    (at_ : input s = xs ++ rest) (vals : Array String) :
+    (at_ : Segment s.tokens s.pos xs i) (vals : Array String) :
     loop step ⟨stack,vals⟩ s =
       loop step ⟨last,vals ++ (xs.map Frame.symbolText).toArray⟩ (forward s xs.length) := by
   induction w generalizing s vals with
   | empty => simp
   | next read moved more ih =>
-    simp only [List.cons_append] at at_
+    obtain ⟨head,rest⟩ := segment_head at_
     rw [loop]
-    simp only [bind, EStateM.bind, h.read, head at_, if_neg read, moved]
-    rw [ih (by rw [input_advance, at_]; rfl)]
+    simp only [bind, EStateM.bind, h.read, head, if_neg read, moved]
+    rw [ih rest]
     rw [List.map_cons, List.toArray_cons, ←Array.append_assoc, Array.append_singleton,
       List.length_cons, forward_advance]
+
+private theorem at_cursor {next : Token} (segment : Segment s.tokens s.pos xs i) (hit : token (forward s xs.length) = next) (walk : Walk stops [] xs stack)
+    (last : Terminal stops stack next) :
+    (Frame.parseWord stops).finish s =
+      (outcome stops s.path xs stack next).map (fun v => (v,forward s xs.length)) := by
+  obtain ⟨step,finish,h⟩ := reader stops
+  rw [Pass.finish, h.code]
+  simp only [look, bind, EStateM.bind, peek_eq]
+  rw [h.walk walk segment, loop]
+  simp only [bind, EStateM.bind, h.read, hit, Array.empty_append]
+  by_cases done : Stop stops stack next
+  · simp only [if_pos done, pure, EStateM.pure, h.emit, hit, outcome]
+    cases stack with
+    | cons want final => rfl
+    | nil =>
+      cases xs with
+      | nil => simp only [List.length_nil,forward_zero] at hit; rw [hit]; rfl
+      | cons x xs => simp [render, Except.map]
+  · have mismatch := last.resolve_left done
+    simp only [outcome, if_neg done, mismatch]
+    rfl
 
 /-- Given a prefix that runs up to its first boundary, the reader
     returns its precise result. A successful cursor points at the
@@ -80,22 +114,7 @@ theorem at_boundary {next : Token} (split : input s = xs ++ next :: rest) (walk 
     (last : Terminal stops stack next) :
     (Frame.parseWord stops).finish s =
       (outcome stops s.path xs stack next).map (fun v => (v,forward s xs.length)) := by
-  obtain ⟨step,finish,h⟩ := reader stops
-  rw [Pass.finish, h.code]
-  simp only [look, bind, EStateM.bind, peek_eq]
-  rw [h.walk walk split, loop]
-  simp only [bind, EStateM.bind, h.read, after split, Array.empty_append]
-  by_cases done : Stop stops stack next
-  · simp only [if_pos done, pure, EStateM.pure, h.emit, after split, outcome]
-    cases stack with
-    | cons want final => rfl
-    | nil =>
-      cases xs with
-      | nil => rw [head split]; rfl
-      | cons x xs => simp [render, Except.map]
-  · have mismatch := last.resolve_left done
-    simp only [outcome, if_neg done, mismatch]
-    rfl
+  exact at_cursor (segment_of_input split) (after split) walk last
 
 theorem result_iff (h : Ended (input s)) :
     (Frame.parseWord stops).finish s = r ↔
@@ -154,25 +173,53 @@ theorem Word.cursor (h : Word stops s text t) :
   · rw [after split]
     exact done
 
-/-- Successful compound reads advance even for a cursor supplied
-    without a final marker. This only needs the finite loop trace. -/
-theorem progress (ok : Reads (Frame.parseWord stops) s text t) : Span s t ∧ s.pos < t.pos ∧ t = {s with pos := t.pos} := by
+/-- The same compound grammar expressed on the cursor's consumed
+    segment. It composes with enclosing readers before requiring any
+    assumption about the input stream or its final marker. -/
+def Operand (stops : List String) (s : Cursor) (text : String) (t : Cursor) :=
+  ∃ xs, Segment s.tokens s.pos xs t.pos ∧ Compound stops xs (token t) ∧
+    render xs = text ∧ t = forward s xs.length
+
+private theorem Reader.trace (r : Reader stops step finish) (h : Steps (fun a => Reads (step a)) x s y t) :
+    ∃ xs, Segment s.tokens s.pos xs t.pos ∧ t = forward s xs.length ∧ Walk stops x.fst xs y.fst ∧
+      Stop stops y.fst (token t) ∧ y.snd.toList = x.snd.toList ++ xs.map Frame.symbolText := by
+  induction h with
+  | @done x s y t seen =>
+    obtain ⟨stack,vals⟩ := x
+    rw [Reads,r.read] at seen
+    split at seen
+    · rename_i stop
+      cases seen
+      exact ⟨[],.nil,rfl,.empty,stop,by simp⟩
+    · split at seen <;> cases seen
+  | @more x s y t z u seen _ ih =>
+    obtain ⟨stack,vals⟩ := x
+    rw [Reads,r.read] at seen
+    split at seen
+    · cases seen
+    · rename_i more
+      split at seen
+      · rename_i next move
+        cases seen
+        obtain ⟨xs,seg,eq,scan,stop,parts⟩ := ih
+        exact ⟨token s :: xs, .next seg, by simpa using eq, .next more move scan, stop, by simpa using parts⟩
+      · cases seen
+
+theorem Operand.reads (w : Operand stops s text t) : Reads (Frame.parseWord stops) s text t := by
+  obtain ⟨xs,seg,⟨full,walk,done⟩,rfl,rfl⟩ := w
+  rw [←finish_iff,at_cursor seg rfl walk (.inl done)]
+  simp [outcome,done,full,Except.map]
+
+theorem operand_iff : Reads (Frame.parseWord stops) s text t ↔ Operand stops s text t := by
+  refine ⟨?_,Operand.reads⟩
+  intro ok
   obtain ⟨step,finish,h⟩ := reader stops
   rw [h.code, reads_bind] at ok
   obtain ⟨_,_,first,result⟩ := ok
   obtain ⟨rfl,rfl⟩ := reads_peek.mp first
   obtain ⟨⟨stack,vals⟩,end_,ran,emit⟩ := (reads_bind ..).mp result
-  have used : end_ = forward s vals.size := by
-    apply ((loop_iff step).mp ran).invariant (fun x u => u = forward s x.snd.size) rfl
-    rintro ⟨st,v⟩ u y u' rfl read
-    rw [Reads, h.read] at read
-    split at read
-    · cases read
-      rfl
-    · split at read
-      · cases read
-        simp [Parser.next, advance, forward, Nat.add_assoc]
-      · contradiction
+  obtain ⟨xs,seg,eq,scan,stop,parts⟩ := h.trace ((loop_iff step).mp ran)
+  have same : vals.toList = xs.map Frame.symbolText := parts
   rw [Reads, h.emit] at emit
   cases stack with
   | cons => contradiction
@@ -182,11 +229,22 @@ theorem progress (ok : Reads (Frame.parseWord stops) s text t) : Span s t ∧ s.
     · contradiction
     · rename_i full
       cases emit
-      rw [used]
-      refine ⟨⟨rfl, Nat.le_add_right ..⟩, ?_, rfl⟩
-      change s.pos < s.pos + vals.size
-      change ¬ (vals.size == 0) = true at full
-      simp only [beq_iff_eq] at full
-      omega
+      have source : xs ≠ [] := by
+        rintro rfl
+        have nil_ : vals = #[] := by simpa using same
+        simp [nil_] at full
+      exact ⟨xs,seg,⟨source,scan,stop⟩,congrArg String.join same.symm,eq⟩
+
+theorem operand_word (live : Ended (input s)) : Operand stops s text t ↔ Word stops s text t :=
+  operand_iff.symm.trans (word_iff live)
+
+/-- Successful compound reads advance even for a cursor supplied
+    without a final marker. -/
+theorem progress (ok : Reads (Frame.parseWord stops) s text t) : Span s t ∧ s.pos < t.pos ∧ t = {s with pos := t.pos} := by
+  obtain ⟨xs,_,⟨full,_⟩,_,rfl⟩ := operand_iff.mp ok
+  have size : 0 < xs.length := by cases xs <;> first | contradiction | simp
+  exact ⟨⟨rfl,Nat.le_add_right ..⟩,Nat.lt_add_of_pos_right size,rfl⟩
+
+theorem Operand.span (h : Operand stops s x t) : Span s t := (progress h.reads).1
 
 end ViveProofs.Parser.Operands

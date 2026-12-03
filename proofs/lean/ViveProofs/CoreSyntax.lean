@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.File.Label
-import ViveProofs.CoreSyntax.Embedded.Opening
-import ViveProofs.CoreSyntax.Logical.Dispatch
+import ViveProofs.CoreSyntax.File.Mixed
 import ViveProofs.CoreSyntax.Resolved.Header
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Body.Internal
@@ -33,7 +32,10 @@ For an indented logical declaration, `Logical.indexed_iff` recovers
 the exact authored body text and cursor from its row number.
 `Logical.step_iff` relates the dispatch of its prepared header to
 that source span, its mixed lexical tokens and offside layout, and
-the declaration group returned by frame elaboration.
+the declaration group returned by frame elaboration. `File.coreBodies_iff`
+combines all routes in a walk over the original row indices, with
+an alignment premise for cached interface endpoints. `File.prepared_iff`
+includes the final source remapping of a prepared expansion.
 
 For C-LEX-001, `CoreSyntax.physicalLine` gives the unique line boundary
 and source intervals whose spellings the module reader sees. Its

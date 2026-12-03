@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Logical.Certificate
 import ViveProofs.Parser.Total.Diagnostics
-import ViveProofs.Parser.Layout.Retained.Packages
+import ViveProofs.Parser.Layout.Retained.Replay
 import ViveProofs.Parser.Layout.Stack
 
 /-!
@@ -65,4 +65,7 @@ derivation. A prepared mixed module retains the same body at the
 declaration's line and column. A lifted worker is a helper produced
 by elaborating that source, with the same tokens and enclosing
 signature. Package lookup selects the first image publishing the name.
+`Captured.authored` identifies the exact indexed LF-delimited source
+interval. `AuthoredAt.step` shows that the forward loader at this row
+and header uses precisely the tokens in the retained catalog.
 -/

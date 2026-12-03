@@ -2,7 +2,7 @@
 import Vive.Source.Procedure
 import Vive.Surface.Frame.Declaration
 import Vive.Surface.Frame.Statements
-import Lean.Data.Json.Parser
+import Vive.Surface.Frame.Data
 
 namespace Vive.Surface.Frame
 
@@ -94,44 +94,7 @@ def moduleName (path source : String) : Except String String :=
   | some name => pure name
   | none => pure (((_root_.System.FilePath.mk path).fileStem).getD path)
 
-private def stringValue (t : Token) (raw : String) : Parse String := do
-  match (Lean.Json.parse raw).bind Lean.Json.getStr? with
-  | .ok s => return s
-  | .error _ => Surface.syntaxError t "expected a quoted string"
-
-private def declarationLine (file : Option String) (at_ : Token) (words : List String) : Source.Line :=
-  ⟨at_.line,words,file,at_.column⟩
-
-private def dataDeclaration (file : Option String) (modifier : List String) : Parse Source.Declaration := do
-  let head ← Surface.peek
-  if head.text == "import" && (← Surface.peekAt 1).text != "(" then
-    discard Surface.take
-    let t ← Surface.peek
-    let dep ← parseWord ["as",";"]
-    let dep ← if dep.startsWith "\"" then stringValue t dep else pure dep
-    let alias ← if ← Surface.accept "as" then pure ["as",← parseWord [";"]] else pure []
-    Surface.expect ";"
-    return {header := declarationLine file head (["import",dep] ++ alias)}
-  let op ← parseWord ["("]
-  let args ← parseArguments
-  let args ← match op,args with
-    | "import",[dep] => if dep.startsWith "\"" then pure [← stringValue head dep] else pure args
-    | _,_ => pure args
-  let header := declarationLine file head (modifier ++ op :: args)
-  if ← Surface.accept ";" then return {header}
-  Surface.expect "{"
-  let mut body := #[]
-  while !(← Surface.accept "}") do
-    let t ← Surface.peek
-    let tag ← parseWord ["("]
-    let args ← parseArguments
-    Surface.expect ";"
-    let words ← match op,tag,args with
-      | "table","row",xs => pure xs
-      | "asm","assembly",[line] => pure ["|",← stringValue t line]
-      | _,_,_ => pure (tag :: args)
-    body := body.push (declarationLine file t words)
-  return {header,body}
+open Data (declarationLine dataDeclaration)
 
 /-- Braced data declarations enter the same nominal table, including its
     representation visibility, storage, disposal and mobility requirements. -/

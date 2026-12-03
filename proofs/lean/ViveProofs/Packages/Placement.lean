@@ -67,8 +67,8 @@ private theorem made (abi : _root_.Unit → LinkedWorker) (h : Linked w c grants
   ⟨rfl,rfl,rfl,fun present => by simp [boundary,present],
     fun absent => ⟨abi (),h,by simp [boundary,absent]⟩⟩
 
-def initial (w : Workers) (exports : List Export) (objects : Links) (closed : Bool) (selection : Option Selection) :=
-  candidates w (deps w) exports objects closed selection
+def initial (w : Workers) (c : Convention) (exports : List Export) (objects : Links) (closed : Bool) (selection : Option Selection) :=
+  candidates w c (deps w) exports objects closed selection
 
 structure Derived (l : Placement) (p : Checked) (exports : List Export) (trusted : List String)
     (summaries : Summaries) (objects : Links) (archive : Names) (closed : Bool) (selection : Option Selection) : Prop where
@@ -79,9 +79,9 @@ structure Derived (l : Placement) (p : Checked) (exports : List Export) (trusted
   nodes : l.nodes = describeNodes l.workers closed (hostOnly closed exports archive)
   convention : BankRoots.Describes l.convention (flags l.workers) (hostOnly closed exports archive)
     l.nodes (BankRoots.sources l.workers objects) selection
-  boundaries : l.boundaries = .ofList (initial l.workers exports objects closed selection)
+  boundaries : l.boundaries = .ofList (initial l.workers l.convention exports objects closed selection)
   mask : l.mask = Selection.mask selection
-  entries : l.entries = (initial l.workers exports objects closed selection).filter (wanted l.mask)
+  entries : l.entries = (initial l.workers l.convention exports objects closed selection).filter (wanted l.mask)
   prices : l.prices = .ofList (l.nodes.map fun (n,node) => (n,node.price))
   facts : ∃ table, originGrants l.workers.graph = .ok table ∧
     ∀ n, Fact l.workers l.convention summaries table n (l.facts.read n)
@@ -111,29 +111,29 @@ def Requested : Option Selection → String → Prop
 theorem wanted_iff : wanted (Selection.mask selection) n ↔ Requested selection n := by
   cases selection <;> simp [Selection.mask,wanted,Requested,Std.HashSet.contains_ofList]
 
-def divide (w : Workers) (exports : List Export) :=
-  exports.partition fun e => e.host && scalarLeaf w.graph (deps w) w.byName[w.exportRoot e]!
+def divide (w : Workers) (c : Convention) (exports : List Export) :=
+  divideHosts w (deps w) c exports
 
-def Separate (w : Workers) (exports : List Export) (objects : Links) (closed : Bool) (n : String) (q : CheckedProc) :=
-  let (values,others) := divide w exports
+def Separate (w : Workers) (c : Convention) (exports : List Export) (objects : Links) (closed : Bool) (n : String) (q : CheckedProc) :=
+  let (values,others) := divide w c exports
   Objects.Separate w.byName w.index.definitions (w.index.published ++ others.map w.exportRoot)
     (values.map w.exportRoot) objects closed (deps w) n q
 
 /-- A slice retains previous object boundaries that still resolve. Full
     planning chooses among materialized workers using caller ownership. -/
-def Candidate (w : Workers) (exports : List Export) (objects : Links) (closed : Bool) (s : Option Selection) (name : String) :=
+def Candidate (w : Workers) (c : Convention) (exports : List Export) (objects : Links) (closed : Bool) (s : Option Selection) (name : String) :=
   ∃ q, w.byName[name]? = some q ∧ match s with
-    | none => name ∈ w.index.definitions ∧ Separate w exports objects closed name q
+    | none => name ∈ w.index.definitions ∧ Separate w c exports objects closed name q
     | some s => name ∈ s.boundaries
 
 theorem initial_iff (covered : ∀ n ∈ w.index.definitions, ∃ q, w.byName[n]? = some q) :
-    n ∈ initial w exports objects closed selection ↔ Candidate w exports objects closed selection n := by
+    n ∈ initial w c exports objects closed selection ↔ Candidate w c exports objects closed selection n := by
   cases selection with
   | some s =>
     simp [initial,candidates,Candidate,Std.HashMap.contains_eq_isSome_getElem?,Option.isSome_iff_exists,and_comm]
   | none =>
-    let exported := w.index.published ++ (divide w exports).2.map w.exportRoot
-    let values := (divide w exports).1.map w.exportRoot
+    let exported := w.index.published ++ (divide w c exports).2.map w.exportRoot
+    let values := (divide w c exports).1.map w.exportRoot
     change n ∈ objectRoots w.byName w.index.definitions exported values (deps w) objects closed ↔ _
     constructor
     · intro hit
@@ -163,15 +163,15 @@ theorem entry (m : name ∈ rootsFor selection exports) :
   obtain ⟨q,body,original,symbol,_,resolved⟩ := w.root m
   exact ⟨q,body,original,symbol,resolved⟩
 
-theorem proposed : n ∈ initial l.workers exports objects closed selection ↔
-    Candidate l.workers exports objects closed selection n := by
+theorem proposed : n ∈ initial l.workers l.convention exports objects closed selection ↔
+    Candidate l.workers l.convention exports objects closed selection n := by
   obtain ⟨_,_,w⟩ := h.sources
   exact initial_iff (fun _ => w.definition)
 
-theorem boundary : n ∈ l.boundaries ↔ Candidate l.workers exports objects closed selection n := by
+theorem boundary : n ∈ l.boundaries ↔ Candidate l.workers l.convention exports objects closed selection n := by
   rw [h.boundaries,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList,List.contains_iff_mem,h.proposed]
 
-theorem selected : n ∈ l.entries ↔ Candidate l.workers exports objects closed selection n ∧ Requested selection n := by
+theorem selected : n ∈ l.entries ↔ Candidate l.workers l.convention exports objects closed selection n ∧ Requested selection n := by
   rw [h.entries,List.mem_filter,h.proposed,h.mask,wanted_iff]
 
 theorem installed (m : n ∈ l.entries) : ∃ q, l.workers.graph.findProc? n = some q := by

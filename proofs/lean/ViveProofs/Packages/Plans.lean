@@ -83,7 +83,7 @@ theorem worker_request : Worker out n ↔ n ∈ l.entries := by
     obtain ⟨r,u,order,hit,cert⟩ := h.units.worker mem
     exact ⟨r,hit.1,cert.internal,cert.symbol⟩
 
-theorem workers : Worker out n ↔ Layout.Candidate l.workers exports objects closed selection n ∧ Layout.Requested selection n :=
+theorem workers : Worker out n ↔ Layout.Candidate l.workers l.convention exports objects closed selection n ∧ Layout.Requested selection n :=
   h.worker_request.trans h.layout.selected
 
 theorem host_request : e ∈ l.hosts exports ↔ Selected exports selection e := by
@@ -119,7 +119,7 @@ theorem runtime : l.convention.runtime n ↔ Runtime l.workers.graph (hostOnly c
   rw [Runtime,h.units.banks,h.layout.runtime]
 
 theorem native (mem : r ∈ out.units) (internal : r.host = false) :
-    Layout.Candidate l.workers exports objects closed selection r.symbol ∧ Layout.Requested selection r.symbol ∧
+    Layout.Candidate l.workers l.convention exports objects closed selection r.symbol ∧ Layout.Requested selection r.symbol ∧
       (r.runtime ↔ Runtime l.workers.graph (hostOnly closed exports archive) out.bankRoots r.symbol) ∧
       (r.freshBanks ↔ hostOnly closed exports archive ∧ r.symbol ∉ out.bankRoots) ∧
       ∃ u order, Included out r u ∧ WorkerRecipe.Certificate l o r.symbol r u order := by
