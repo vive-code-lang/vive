@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Service.Body.Parser.Control
+import Vive.C.Service.Body.Parser.Recursive
 import Vive.C.TranslationUnit
 import Vive.C.Service.Body.Parser.Cleanup
 import Vive.C.Service.Body.Parser.Forwarding
@@ -109,7 +109,17 @@ def catalog (declarations : List String) : Storage.Catalog :=
   declarations.foldl (fun seen raw =>
     if let some ts := lex raw then Cleanup.declarations seen ts else seen) {}
 
-def translation (u : C.TranslationUnit) := unit u.definitions (catalog u.declarations)
+def hasWalker (u : C.TranslationUnit) :=
+  u.declarations.any (fun t => (t.splitOn "static void vv_drop_walk(").length > 1)
+
+def linked (u : C.TranslationUnit) (context : Storage.Catalog) : Definitions :=
+  let workers := unit u.definitions context
+  if hasWalker u then
+    let extra := u.declarations.flatMap (fun d => (lex d).elim [] (Recursive.helpers context))
+    (workers++extra).map Recursive.link
+  else workers
+
+def translation (u : C.TranslationUnit) := linked u (catalog u.declarations)
 
 theorem found (h : find? (unit texts context) name = some f) :
     ∃ text ∈ texts, ∃ fs, family text context = some fs ∧ f ∈ fs ∧ f.symbol = name := by

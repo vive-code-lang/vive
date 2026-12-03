@@ -65,7 +65,7 @@ def destructor : Parse Destructor := fun ts => do
   return (⟨name,ty,actions⟩,tail)
 
 /-- Skip a complete top-level C declaration or function. -/
-private def skip (level : Nat) : Tokens → Tokens
+def skip (level : Nat) : Tokens → Tokens
   | [] => []
   | .symbol ";" :: ts => if level == 0 then ts else skip level ts
   | .symbol "{" :: ts => skip (level+1) ts

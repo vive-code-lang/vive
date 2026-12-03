@@ -49,6 +49,7 @@ def storageType : Mapped.Body.CType → Storage.Ty
   | .text => .named "vv_bytes"
   | .sequence => .named "vv_slice"
   | .owner => .named "vv_owner"
+  | .object "void *" => .ptr .void false
   | .object t | .product t _ => .named t
 
 inductive Datum where
