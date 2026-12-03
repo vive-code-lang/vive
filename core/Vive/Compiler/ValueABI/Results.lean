@@ -54,8 +54,8 @@ theorem whole (p : Preflight sig q)
     cases k <;> simp [exec,Point.frame,advance,ret,pure,Except.pure,bind,Except.bind,throw] at finish
 
 def postflight (graph : Checked) (p : Preflight sig q) (available : Contracts graph := {}) :
-     Verdict (PLift (Returns graph sig q)) := do
-  let proof ← check graph q sig.output sig.result.valid sig.inputs.width (site sig.inputs p.continuation) available
+    Verdict (PLift (Returns graph sig q)) := do
+  let proof ← check graph q sig.output sig.result.valid sig.inputs.width (site sig.inputs p.continuation) available sig.inputs
   return ⟨whole p proof.down⟩
 
 /-- A packaged worker receives a value prevalidated by its wrapper.
@@ -65,7 +65,7 @@ def conditional (graph : Checked) (q : CheckedProc) (inputs output : Shape)
     (raw : WordFrame q.decl inputs.width output.width) (available : Contracts graph := {}) :
     Verdict (PLift (∀ w, inputs.legal w 0 → OnSuccess graph q inputs.width output w)) := do
   let s := site inputs (initial q.decl inputs.width)
-  let proof ← check graph q output result inputs.width s available
+  let proof ← check graph q output result inputs.width s available inputs
   return ⟨by
     intro w valid policy m fuel final slots done
     rw [← raw.1] at done

@@ -12,7 +12,7 @@ variable {entry : Plan} {s : Site entry}
 def Delegates (g : Checked) (q : CheckedProc) (s : Site entry) (next : List (Site entry)) :=
   ∀ {w slots}, Known s.bound slots w → ∀ {pol m fuel out final},
     exec g pol fuel ⟨q,s.pc,slots⟩ [] m = .ok (.returned true out,final) →
-      ∃ t ∈ next, ∃ k later m', Covers t.bound later ∧ exec g pol k ⟨q,t.pc,later⟩ [] m' = .ok (.returned true out,final)
+      ∃ t ∈ next, ∃ k later m', k < fuel ∧ Covers t.bound later ∧ exec g pol k ⟨q,t.pc,later⟩ [] m' = .ok (.returned true out,final)
 
 theorem delegates (c : Contract g)
     (loc : q.code[s.pc]? = some (.step (.call name tys args []) yes no))
@@ -22,12 +22,12 @@ theorem delegates (c : Contract g)
     (after : resume? s.bound args c.layout = some known) :
     Delegates g q s [⟨yes,known⟩,⟨no,s.bound.park args⟩] := by
   intro w slots h pol m fuel out final run
-  obtain ⟨flag,vals,k,mid,j,finished,rest⟩ := split_call loc (same ▸ c.resolved) ordinary run
+  obtain ⟨flag,vals,k,mid,j,small,finished,rest⟩ := split_call loc (same ▸ c.resolved) ordinary run
   cases flag
-  · exact ⟨_,.tail _ (.head _),j,_,mid,⟨w,h.park args vals⟩,rest⟩
+  · exact ⟨_,.tail _ (.head _),j,_,mid,small,⟨w,h.park args vals⟩,rest⟩
   · have supplied := proves_sound _ c.layout.parameters ok (projected h.env call.inside) h.context h.path
     have enc := c.holds (by simpa using call.size) supplied finished
-    exact ⟨_,.head _,j,_,mid,resumed h call after enc,rest⟩
+    exact ⟨_,.head _,j,_,mid,small,resumed h call after enc,rest⟩
 
 private def member (available : Contracts g) (name : String) (pc : Nat) : Verdict (Contract g) :=
   match available[name]? with
