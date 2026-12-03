@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.ByteAccess.Demand
 import ViveProofs.Renderer.ByteAccess.Parsing
+import ViveProofs.Renderer.ByteAccess.Reparse
 
 /-!
 # Guarded byte access in emitted C
@@ -28,6 +29,11 @@ from the scalar C token stream. Its guards use those same operands.
 `Parsing.Parsed.branch` interprets the C expressions under a scalar
 lookup, and `Parsing.Parsed.reads` and `Parsing.writes` yield the
 reference effect for a corresponding byte view.
+
+`Reparse.read/write` establish this readback for every emitted generic
+u8 block with an original cursor. `Reparse.load/store` recover the
+original homes and equate the reparsed action, status and control label
+with the reference transition at a justified site.
 -/
 namespace ViveProofs.Renderer.ByteAccess
 open Vive.Core
@@ -35,11 +41,6 @@ open Vive.Core
 open Reference
 open Native (Emitter)
 open Renderer.Statement (plain)
-
-theorem expression (e : Emitter) (body : Optimizer.Body) (op : Op) (idx : Arg) (pc : Nat) :
-    (index e pc op idx body none).expression = e.arg idx := by
-  unfold index Native.GuardedAccess.resolve
-  cases Optimizer.Elision.sameAddress e.proc pc op <;> rfl
 
 theorem Justified.reads {e : Emitter} (reach : Justified e.toProcedure pc body s)
     (made : Native.Instructions.emitOp e plans pc (.byteLoad dst src idx l) yes no body none fp win = .ok stmt)
