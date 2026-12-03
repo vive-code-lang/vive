@@ -25,7 +25,7 @@ structure Gate (p : Checked) (q : CheckedProc) (forward : Bool) (n : Nat) where
   child : Body p site.right.name
   split : Capabilities.forkCut dispatch.proc site next.proc.decl child.proc.decl = plainCut
 
-private def ordinary (p : Checked) (name : String) : Result (Body p name) :=
+def ordinary (p : Checked) (name : String) : Result (Body p name) :=
   match eq : Machine.findProc p name with
   | .error why => .error why
   | .ok q => if h : q.decl.nativeLeaf.isSome = false then .ok ⟨q,eq,h⟩ else .error s!"'{name}' needs a provider"

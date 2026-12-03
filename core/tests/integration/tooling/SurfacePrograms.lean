@@ -145,6 +145,30 @@ pub fn joined(edit left:mutbytes,edit right:mutbytes) {
 
 /-- Toggling total dispatch changes which workers start when admission
     refuses a conditional launch. The serial instruction graph is intact. -/
+private def partitions : IO Unit := do
+  let source := "module cuts;
+domain Index = 0..127;
+domain Failure = 0..0;
+worker(edit part:Bytes)->Index { return Index(part.len); }
+pub run(edit data:Bytes,a:Index,b:Index)->Result[Index,Failure] !{spawn} {
+  extent := Index(data.len);
+  scope jobs {
+    x := (spawn jobs { return worker(data[0..a]); })?;
+    y := (spawn jobs { return worker(data[a..b]); })?;
+    z := worker(data[b..extent]);
+    return Ok((await x)+(await y)+z);
+  }
+}"
+  let (files,p) ← unit source
+  let (g,named) ← IO.ofExcept (p.prepareRoots "run")
+  let .ok (some (.value c)) := fileCatalog files p "run" | throw (IO.userError "missing scope")
+  discard <| IO.ofExcept (Tasks.Prefix.certify (c.concrete named) g "run")
+  let swapped := ((source.replace "0..a" "0..b").replace "a..b" "b..a").replace "b..extent" "a..extent"
+  let (changed,_) ← unit swapped
+  let .ok (some (.value other)) := fileCatalog changed p "run" | throw (IO.userError "missing edited scope")
+  if (Tasks.Prefix.certify (other.concrete named) g "run").isOk then
+    throw (IO.userError "accepted launch windows from different input endpoints")
+
 private def scheduling : IO Unit := do
   let (files,p) ← unit providerJoin
   let root := "joined"
@@ -318,5 +342,6 @@ def main : IO Unit := do
   packages
   forwarding
   scheduling
+  partitions
   skippedCleanup
   IO.println "Mixed controls, scalar and host reads, windows, specialized layouts and numeric packages passed."
