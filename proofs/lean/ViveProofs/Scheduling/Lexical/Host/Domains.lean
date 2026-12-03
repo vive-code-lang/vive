@@ -44,7 +44,7 @@ def accepted (src : Result Borrowed.Program) (name : String) (inputs : List Host
 
 variable {α : Type} [Origin α] {src : Result α}
 
-theorem domains (c : Certificate src compiled name target nominal)
+theorem domains (c : Certificate src compiled name target nominal layout)
     (valid : nominal → accepted (src.map Origin.program) name inputs)
     (init : start data c.lexical.entry.defn.decl.params inputs = some (args,mem)) :
     Domains nominal c.lexical.entry.defn.decl args := by

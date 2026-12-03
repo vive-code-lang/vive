@@ -8,19 +8,19 @@ open Vive.Core Reference
 
 open ViveProofs.Scheduling.Admission (Origin)
 open ViveProofs.HostEntry (Prepared)
-open Vive.Compiler.Correspondence.Lexical (resolveText resolveFiles)
+open Vive.Compiler.Correspondence.Lexical (resolveText resolveFiles Encoding)
 
 variable {α : Type} [Origin α]
 
 /-- The lexical derivation targets the graph selected by the
     public reference runner, including its specialized callees. -/
-structure Certificate (src : Result α) (compiled : Result Checked) (name target : String) (nominal := false) where
+structure Certificate (src : Result α) (compiled : Result Checked) (name target : String) (nominal := false) (layout := Encoding.packet) where
   original : α
   resolved : src = .ok original
   input : Checked
   built : compiled = .ok input
   graph : Checked
-  lexical : Vive.Compiler.Correspondence.Lexical.Borrowed.Certificate (Origin.program original) graph name target [] false nominal
+  lexical : Vive.Compiler.Correspondence.Lexical.Borrowed.Certificate (Origin.program original) graph name target [] false nominal layout
   prepared : Prepared input target graph lexical.entry.proc
   route : Route graph target
 
@@ -28,8 +28,8 @@ private def names (p : Checked) (target : String) : Result (List (ProcInstance �
   let all ← KeyLower.concreteInstances p target
   return (← KeyLower.ConcreteImage.build p target all (← KeyLower.requests p all)).named
 
-def certify (src : Result α) (compiled : Result Checked) (name : String) (target := name) (nominal := false) :
-    Result (Certificate src compiled name target nominal) :=
+def certify (src : Result α) (compiled : Result Checked) (name : String) (target := name) (nominal := false)
+    (layout := Encoding.packet) : Result (Certificate src compiled name target nominal layout) :=
   match src with
   | .error why => .error why
   | .ok original =>
@@ -39,7 +39,7 @@ def certify (src : Result α) (compiled : Result Checked) (name : String) (targe
       match made : prepareHostEntry input target with
       | .error why => .error why
       | .ok entry => do
-        let root ← Origin.check original entry.program (← names input target) name target [] nominal
+        let root ← Origin.check original entry.program (← names input target) name target [] nominal layout
         have prep := Prepared.checked made
         have same := Option.some.inj (prep.resolved.symm.trans root.selected)
         return ⟨original,rfl,input,rfl,entry.program,root,same ▸ prep,← route entry.program target⟩

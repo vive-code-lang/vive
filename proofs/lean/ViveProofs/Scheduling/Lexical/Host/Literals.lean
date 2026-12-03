@@ -15,10 +15,11 @@ private theorem report_pool (d : Proc) (bs : Array ByteArray) (v : Option Packet
 
 /-- The lexical evaluator observes exactly the same replies and
     host bytes when external regions start at index zero. -/
-theorem literal_pool (program : Result Borrowed.Program) (pool : Array (Array UInt8)) :
-    evaluate program name header pool inputs n policy = evaluate program name header #[] inputs n policy := by
+theorem external (program : Result Borrowed.Program) (pool : Array (Array UInt8)) {finish public_ : Presentation}
+    (exposes : ∀ v m, finish v ((prepend (pool.map ByteArray.mk)).mem m) = public_ v m) :
+    present finish program name pool inputs n policy = present public_ program name #[] inputs n policy := by
   let x := prepend (pool.map ByteArray.mk)
-  unfold evaluate
+  unfold present
   cases program.toOption with
   | none => rfl
   | some p =>
@@ -38,7 +39,12 @@ theorem literal_pool (program : Result Borrowed.Program) (pool : Array (Array UI
         | none => rfl
         | some pair =>
           obtain ⟨log,v,fin⟩ := pair
-          change some (report header pool.size v (x.mem fin)) = some (report header 0 v fin)
-          simpa [x] using report_pool header (pool.map ByteArray.mk) v fin
+          exact congrArg some (exposes v fin)
+
+theorem literal_pool (program : Result Borrowed.Program) (pool : Array (Array UInt8)) :
+    evaluate program name header pool inputs n policy = evaluate program name header #[] inputs n policy := by
+  apply external
+  intro v m
+  simpa using report_pool header (pool.map ByteArray.mk) v m
 
 end ViveProofs.Scheduling.Lexical.Host

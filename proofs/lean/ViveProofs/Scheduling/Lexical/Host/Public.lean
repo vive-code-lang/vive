@@ -50,7 +50,7 @@ private theorem interpreted {p : Borrowed.Program} (lookup : p.find name = some 
     (abi : named header (names d.decl.body.result.width)) :
     evaluate (.ok p) name header data xs n policy = interpret (.ok p) name xs n policy := by
   rw [literal_pool]
-  simp [evaluate,interpret,Except.toOption,lookup,eq_respond abi]
+  simp [evaluate,present,interpret,Except.toOption,lookup,eq_respond abi]
 
 variable {α : Type} [Origin α] {src : Result α}
 
