@@ -15,8 +15,16 @@ structure Contents where
   deriving Repr, DecidableEq, Inhabited
 
 def Contents.new (flavor : Flavor) (n : Nat) : Contents := ⟨n,flavor == .zeroed,[]⟩
-def Contents.store (p : Contents) (i : Nat) : Contents := {p with filled := i :: p.filled}
+def Contents.store (p : Contents) (i : Nat) : Contents := {p with filled := (i :: p.filled).mergeSort (· ≤ ·)}
 def Contents.knows (p : Contents) (i : Nat) := p.all || p.filled.contains i
+
+def Contents.complete (p : Contents) :=
+  p.all || (p.count ≤ p.filled.length && (List.range p.count).all p.knows)
+
+theorem Contents.known {p : Contents} (ok : p.complete) (inside : i < p.count) : p.knows i := by
+  rcases Bool.or_eq_true_iff.mp ok with all | found
+  · simp [knows,all]
+  · exact List.all_eq_true.mp (Bool.and_eq_true_iff.mp found).2 i (List.mem_range.mpr inside)
 
 structure Contents.Supplied (p : Contents) (data : Data) (words : Array UInt64) : Prop where
   physical : data.size = p.count

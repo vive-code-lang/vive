@@ -35,16 +35,20 @@ private def fresh (b : Block) := match b with
 private def choices (h : Hint) (b : Block) : Instr → Table
   | .step (.alloc d (.lit size)) y n =>
     [(y,h.put d (.new (fresh b) size.toNat)),(n,h.reset)]
+  | .step (.move src dst) y _ =>
+    match h.live.lookup src with
+    | none => [(y,h.reset)]
+    | some p => [(y,(h.forget src).put dst p)]
   | .step (.drop d) y _ => [(y,h.forget d)]
   | .step (.store d (.lit i) x) y n =>
     match h.live.lookup d with
     | none => []
     | some p =>
-      if i.toNat < p.count then [(y,h.put d (p.store i.toNat) (some ⟨d,i,x⟩))] else [(n,h.reset)]
+      if i.toNat < p.count then [(y,h.put d (p.store i.toNat) (some ⟨d,i,x⟩)),(n,h.reset)] else [(n,h.reset)]
   | .step (.load _ d (.lit i)) y n =>
     match h.live.lookup d with
     | none => []
-    | some p => [(if i.toNat < p.count then y else n,h.reset)]
+    | some p => if i.toNat < p.count then [(y,h.reset),(n,h.reset)] else [(n,h.reset)]
   | .step _ y n => [(y,h.reset),(n,h.reset)]
   | .jump y => [(y,h.reset)]
   | _ => []

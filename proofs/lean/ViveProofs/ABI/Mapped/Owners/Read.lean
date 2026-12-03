@@ -12,7 +12,7 @@ open Vive.C.Mapped.Body (Cells Space Point Block)
 open Vive.C.Mapped.Owners (Flavor Buffer Data Ledger Allocator)
 open ABI.Mapped.Bodies (Holds Rep)
 
-private theorem view (xs : Array UInt64) (i : Nat) (hit : xs[i]? = some v) : xs.toSubarray[i]? = some v := by
+theorem view (xs : Array UInt64) (i : Nat) (hit : xs[i]? = some v) : xs.toSubarray[i]? = some v := by
   obtain ⟨valid,rfl⟩ := Array.getElem?_eq_some_iff.mp hit
   have bound : i < xs.toSubarray.size := by simpa [Array.toSubarray,Subarray.size] using valid
   rw [getElem?_pos xs.toSubarray i bound]

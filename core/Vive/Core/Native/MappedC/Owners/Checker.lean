@@ -52,6 +52,16 @@ private def special (schema : Schema) (w : Context) (t : Table) (pc : Nat) (b : 
       let read ← read? t pc dst d i y b
       return ⟨.load ok read.down⟩
     else none
+  | .step (.load dst d i) y n => do
+    let p ← (plans t pc).live.lookup d
+    if ok : checks w t pc p dst d i y n ∧ b = .owner (.load dst d i (C.label y) (some (C.label n))) then
+      return ⟨ok.2.symm ▸ .checked ok.1⟩
+    else none
+  | .step (.move src dst) y _ => do
+    let p ← (plans t pc).live.lookup src
+    if ok : transfers w t pc p src dst y ∧ b = .assign dst (.value (.reg src)) (C.label y) then
+      return ⟨ok.2.symm ▸ .move ok.1⟩
+    else none
   | .step (.drop d) y _ => do
     let p ← (plans t pc).live.lookup d
     if eq : b = .owner (.drop d (C.label y)) ∧ releases w t pc p d y then
