@@ -117,12 +117,15 @@ def imported (units : List Unit) : Result Admission.Imports := do
     methods := ← mergeMethods units
     residents := units.flatMap (·.residents) }
 
-structure Previous where
-  key : Json
+structure SavedFrame where
   unwind : Array (List Nat)
   occupied : Array Nat
   forgets : List (Nat × Ty)
   deriving ToJson, FromJson, Inhabited
+
+structure Previous extends SavedFrame where
+  key : String
+  deriving Inhabited
 
 /-- Callers depend on positional formals. Source origins and local binder spellings
     still belong to the checked definition and its diagnostics. -/
@@ -149,7 +152,9 @@ def Body.details? (b : Body) : Option Json := do
     toJson excluded, toJson (d.tabulate.map (·.location)),
     toJson ((d.args ++ d.locals).map (·.location)), toJson (d.body.map (·.location))]
 
-private def logical (k : Admission.Inputs) : Json :=
+/-- Compare the full normalized input encoding. A large edit need not keep
+    two sets of decoded instructions and declarations alive at once. -/
+private def logical (k : Admission.Inputs) : String :=
   let fields := fun (ss : List Slot) => ss.map fun s => {s with location := none}
   let decl := fun (d : Proc) => {d with
     location := "", sourceSlots := [], args := fields d.args, locals := fields d.locals
@@ -160,9 +165,8 @@ private def logical (k : Admission.Inputs) : Json :=
     calls := k.calls.map fun (d,b) => (decl (clientSignature d),b)
     records := k.records.map fun (r : Record) => {r with fields := r.fields.map fun (f : Field) => {f with location := none}}}
   -- Both normalized procedures are objects. Null denotes an exact copy of decl.
-  if (key.getObjVal? "body").toOption == (key.getObjVal? "decl").toOption then
-    key.setObjVal! "body" .null
-  else key
+  let same := (key.getObjVal? "body").toOption == (key.getObjVal? "decl").toOption
+  (if same then key.setObjVal! "body" .null else key).compress
 
 structure MemberReads where
   calls : List String
@@ -308,7 +312,7 @@ def admit (identity : String) (modules : List Source.Module) (dependencies : Lis
     let cache := rows.map fun row =>
       let q := row.member.checked
       let key := if row.reused then saved[row.inputs.decl.name]!.key else logical row.inputs
-      (q.decl.name, (⟨key,q.unwind,q.occupied,q.implicitForgets⟩ : Previous))
+      (q.decl.name, (⟨⟨q.unwind,q.occupied,q.implicitForgets⟩,key⟩ : Previous))
     let dependencies := rows.map fun row =>
       (row.member.checked.decl.name, {
         calls := row.inputs.calls.map (·.1.name)
