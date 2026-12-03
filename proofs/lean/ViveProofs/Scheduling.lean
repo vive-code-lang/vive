@@ -6,7 +6,7 @@ import ViveProofs.Scheduling.Copies.Run
 import ViveProofs.Scheduling.Copies.Table
 import ViveProofs.Scheduling.Admission
 import ViveProofs.Scheduling.Lexical.Source
-import ViveProofs.Scheduling.Lexical.Host.Owned.Observed
+import ViveProofs.Scheduling.Lexical.Host.Owned.Diagnostic
 import ViveProofs.Scheduling.Lexical.Host.Client
 import ViveProofs.Scheduling.Lexical.Host.Cost
 import ViveProofs.Scheduling.Lexical.Host.Guards.Linked

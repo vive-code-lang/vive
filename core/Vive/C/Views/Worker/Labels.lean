@@ -10,6 +10,7 @@ def Block.targets : Block → List String
   | .tiled s => [s.loop.head,s.loop.gate.no]
   | .counted t => [t.head,t.gate.no]
   | .product p => [p.finish]
+  | .capacity c => [c.trip.yes,c.trip.no]
   | .bounded b => [b.edges.yes,b.edges.no]
   | .gate t => [t.yes,t.no]
   | .jump l | .assign _ _ l => [l]

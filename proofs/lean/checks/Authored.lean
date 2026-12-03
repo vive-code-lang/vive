@@ -54,3 +54,7 @@ run_cmd
   let lib ← IO.ofExcept (discover src)
   for exact_ in [false,true] do
     discard <| IO.ofExcept (ChunkFamily.certify lib nested exact_)
+
+  let src ← Vive.Source.load "../../core/std/boxed_slice.vive"
+  let lib ← IO.ofExcept (discover src)
+  discard <| IO.ofExcept (Boxed.certify lib nested)

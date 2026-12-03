@@ -33,7 +33,10 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     [Inside a worker](Views/Group/Bounded.lean), comparisons of the
     remaining trips with the remaining bytes establish the exact
     extent assumptions for a bounded copy. Every incoming edge
-    must supply the assumptions used by its destination.
+    must supply the assumptions used by its destination. An
+    [ordered copy](Views/Group/Capacity.lean) can also check the
+    space available after an offset for a positive byte stride.
+    A later domain refusal retains the bytes already written.
     [Fused multiplication](Views/Group/Products.lean) retains the
     full product between its two assignment steps. The two fields
     agree with both implementations in the supplied runtime header.

@@ -86,6 +86,12 @@ run_cmd
   if (Native.ViewC.Group.readGroup exchange.graph "swap_after" exchange.header.wrapper.target bypass).isOk then
     throwError "accepted an unguarded entry to a bounded copy"
 
+  -- The capacity guard permits the fast body when its view is
+  -- large enough. The source can still refuse after several edits
+  -- when the next counter exceeds its declared domain.
+  let prefix_ ← Vive.Source.load "../../surface/tests/control-flow/direct-conditions/source.vive"
+  discard <| IO.ofExcept (Document.certifyFiles prefix_ "partial" (request true) (profile := some true))
+
   -- Four calls share a helper whose shifted 32-bit locals are
   -- justified by the field widths supplied by every caller.
   let base64 ← Vive.Compiler.load "../../core/std/base64.vive"

@@ -26,6 +26,7 @@ private theorem advanced {get : C.Views.Program.Resolver} {w : Worker} {block : 
   case product => cases eval
   case counted => cases eval
   case bounded => cases eval
+  case capacity => cases eval
   case tiled => cases eval
   all_goals simp [C.Views.Program.ordinary,fetch,C.Views.step,eval]
 

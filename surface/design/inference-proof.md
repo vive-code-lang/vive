@@ -799,6 +799,12 @@ origin, a saved archive binding or a lexical qualifier.
 module. For a visible nominal under its simple declared name,
 `reexport_nominal` proves that reading the rewritten type in the
 receiving module recovers the exact original declaration.
+A built-in `view Bytes` or `view Words` uses the defining module’s
+origin when a receiving module has a nominal with the same spelling.
+A later forward into a module where the name is free can use its
+short spelling again. `reexport_builtin` proves that the selected
+built-in and its type at the given access mode survive this rewrite.
+[Built-in contracts](../../proofs/lean/ViveProofs/Effects/Package/Types/Builtin.lean) ·
 [Bound qualifiers](../../proofs/lean/ViveProofs/Effects/Package/Types/Binding.lean) ·
 [Nominal reexport](../../proofs/lean/ViveProofs/Effects/Package/Types.lean)
 
@@ -813,6 +819,23 @@ a qualifier and origin exactly when a reachable type has that
 qualifier and its lookup selects that origin in the producer.
 [Type closure](../../proofs/lean/ViveProofs/Inference/Package/Nominal/Graph.lean) ·
 [Owner selection](../../proofs/lean/ViveProofs/Inference/Package/Nominal/Bindings.lean)
+
+The consumer’s decoded type table has an exact source interpretation.
+`Nominal.source_reload` ties each entry to a reachable declaration
+in the parsed shared header or implementation files acquired for
+that module. Its visibility, domain endpoints, ordered record fields,
+sum variants with their payloads and resource finalizer are
+preserved, with tokens placed at the archive position.
+`Nominal.input_snapshot` supplies the logical document from successful
+file acquisition and preparation, and characterizes every successful
+reload. For each used lexical qualifier or explicit defining origin,
+`Snapshot.rebind` proves that a coherent consumer looks up the
+provider’s saved origin, including when the consumer has a local
+module with a colliding name. The lookup succeeds precisely when
+that origin is available in the consumer registry.
+[Declaration shapes](../../proofs/lean/ViveProofs/Inference/Package/Nominal/Shape.lean) ·
+[Source entries](../../proofs/lean/ViveProofs/Inference/Package/Nominal/Names.lean) ·
+[Archive transfer](../../proofs/lean/ViveProofs/Inference/Package/Nominal/Transfer.lean)
 
 The logical package resolver carries a token array in each member
 signature. `Package.member_name_iff` proves that its physical keys

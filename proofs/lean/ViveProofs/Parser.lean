@@ -8,8 +8,7 @@ import ViveProofs.Parser.Family.Checked
 import ViveProofs.Parser.Family.Scope.Interface
 import ViveProofs.Parser.Family.Output.Source
 import ViveProofs.Parser.Family.Pass.Origin
-import ViveProofs.Parser.Family.Pass.Determinism
-import ViveProofs.Parser.Family.Pass.Refusal
+import ViveProofs.Parser.Family.Expansion.Source
 import ViveProofs.Parser.Family.Collection.Determinism
 import ViveProofs.Parser.Family.Directive.File
 import ViveProofs.Parser.Layout.Stack
@@ -175,6 +174,15 @@ and offset. `Document.provider` identifies the original declaration
 and mapped rows of an imported instance. `ordinal` locates a static
 selection in its table and template. `worker` connects a lookup event
 to a selected worker with the same captured vocabulary.
+`Family.Fragment.drain_iff` relates the pending stack of fragment
+calls to a recursive forest. Descent consumes an unused template
+name. `outcome` proves a finite forest or refusal for any initial
+stack, including recursive calls. `rejected_iff` characterizes
+its exact diagnostic. `Family.Expansion.source_iff`, `original_iff`
+and `error_iff` specify every result of `Vive.Source.expandFrame`.
+The declaration events and recursive trees determine the unique
+sequence of emitted rows, its joined text and all origin entries.
+Any invocation left among those rows came from a masked source line.
 `Captured.authored` identifies the exact indexed LF-delimited source
 interval. `AuthoredAt.step` shows that the forward loader at this row
 and header uses precisely the tokens in the retained catalog.

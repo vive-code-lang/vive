@@ -31,4 +31,29 @@ theorem lengthAvailable (cur : Current im notes policy scope m f start pc s cs l
   obtain ⟨_,n,_,h,_⟩ := lengthRetained cur reads
   exact ⟨n,h⟩
 
+theorem firstBound (cur : Current im notes policy scope m f start pc s cs loc) (limit : FirstLimit f j)
+    (read : readArg s (.reg j) = .ok n) : Range.word start j ≤ n.toNat := by
+  cases limit with
+  | retained h =>
+    have eq := h.kept (Provider.History.lift cur.history) (h.seed (.head [])) f.found
+    rw [←Range.word_eq eq,Range.seen read]
+    exact Nat.le_refl _
+  | vacant h =>
+    obtain ⟨args,given,rfl⟩ := cur.received
+    have empty : (entrySlots f.proc args)[j]?.join = none := by
+      cases hit : f.proc.decl.args[j]? with
+      | none =>
+        have large : args.size ≤ j := by rw [given.arity]; exact List.getElem?_eq_none_iff.mp hit
+        rw [Reference.entry_vacant_locals f.layout.2.2.2.1,Array.getElem?_append_right large,Array.getElem?_replicate]
+        split <;> rfl
+      | some slot =>
+        have small : j < args.size := by rw [given.arity]; exact (List.getElem?_eq_some_iff.mp hit).1
+        simp only [entrySlots,Array.getElem?_append_left small]
+        have missing := given.present j slot hit
+        have unset : slot.live = false := by simpa [hit] using h
+        rw [unset] at missing
+        cases seen : args[j]?.join <;> simp only [seen] at missing <;> first | rfl | contradiction
+    simp only [Range.word,readArg,liveAt,empty]
+    exact Nat.zero_le _
+
 end ViveProofs.Renderer.Views.Group

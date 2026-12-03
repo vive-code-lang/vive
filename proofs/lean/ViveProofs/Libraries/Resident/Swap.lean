@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Resident.Window
+import ViveProofs.Libraries.Resident.Fuel
 
 namespace ViveProofs.Libraries.Resident
 
@@ -62,29 +63,33 @@ def Worker (p : Checked) (q : CheckedProc) (w : Window) :=
     ∃ fuel ys, Returns p pol fuel (Machine.frame q (w.swapArgs xs i j)) m true (w.swapArgs ys i j) m ∧
       w.Valid ys ∧ w.read ys = swap (w.read xs) i j
 
-theorem worker (body : Body q code 2) : Worker p q w := by
-  intro pol m xs current i j left right
+theorem six {w : Window} (body : Body q code 2) (current : w.Valid xs) (left : i < w.n) (right : j < w.n) :
+    ∃ ys, Returns p pol 6 (Machine.frame q (w.swapArgs xs i j)) m true (w.swapArgs ys i j) m ∧
+      w.Valid ys ∧ w.read ys = swap (w.read xs) i j := by
   obtain ⟨ys,swap_,valid,changed⟩ := w.swap xs current left right
-  have out : Produces p pol (Machine.frame q (w.swapArgs xs i j)) m
-      (fun ok slots after => ok = true ∧ slots = w.swapArgs ys i j ∧ after = m) := by
-    let s := ((w.bank xs Bank.empty).set 3 (reg i)).set 4 (reg j)
-    let u := w.first + i.toUInt64
-    let v := w.first + j.toUInt64
-    let t := (s.put 5 u).put 6 v
-    refine Produces.start body (n := 7) (s := s) ?_ rfl
-    refine At.lt (body.site 0) (Nat.lt_trans left w.sized) w.sized rfl rfl ?_ (by omega)
-    intro _
-    refine At.lt (body.site 1) (Nat.lt_trans right w.sized) w.sized rfl rfl ?_ (by omega)
-    intro _
-    refine At.write (body.site 2) 5 u rfl ?_
-    refine At.write (body.site 3) 6 v rfl ?_
-    have step_ := swap_buffer_at (policy := pol) (mem := m) (slots := packed 7 t)
-      (buf := 0) (cap := w.cap) (cells := xs) (left := .reg 5) (right := .reg 6) (i := u) (j := v) rfl rfl rfl
-    rw [swap_] at step_
-    refine At.advance (body.site 4) (ok := true) (t := t.set 0 (w.root ys)) (after := m) step_ ?_
-    exact At.finish (body.site 5) (w.swapArgs ys i j) rfl ⟨rfl,rfl,rfl⟩
-  obtain ⟨fuel,_,_,_,run_,rfl,rfl,rfl⟩ := out
-  exact ⟨fuel,ys,run_,valid,changed⟩
+  refine ⟨ys,?_,valid,changed⟩
+  let s := w.swapArgs xs i j ++ #[none,none]
+  let u := w.first + i.toUInt64
+  let v := w.first + j.toUInt64
+  let mid := s.set! 5 (word u)
+  let t := mid.set! 6 (word v)
+  simp only [Machine.frame,entry_vacant_locals body.vacant]
+  change Returns p pol 6 ⟨q,0,s⟩ m true _ _
+  have hi : IR.Cmp.lt.eval i.toUInt64 w.n.toUInt64 = true := by rw [cmp_lt (Nat.lt_trans left w.sized) w.sized]; simp [left]
+  have hj : IR.Cmp.lt.eval j.toUInt64 w.n.toUInt64 = true := by rw [cmp_lt (Nat.lt_trans right w.sized) w.sized]; simp [right]
+  refine Fuel.test (body.site 0) rfl rfl hi ?_
+  refine Fuel.test (body.site 1) rfl rfl hj ?_
+  refine Fuel.next (body.site 2) (ok := true) (t := mid) rfl ?_
+  refine Fuel.next (body.site 3) (ok := true) (t := t) rfl ?_
+  have step_ := swap_buffer_at (policy := pol) (mem := m) (slots := t)
+    (buf := 0) (cap := w.cap) (cells := xs) (left := .reg 5) (right := .reg 6) (i := u) (j := v) rfl rfl rfl
+  rw [swap_] at step_
+  refine Fuel.next (body.site 4) (ok := true) (t := t.set! 0 (w.root ys)) step_ ?_
+  exact Fuel.finish (body.site 5) rfl
+
+theorem worker (body : Body q code 2) : Worker p q w := by
+  intro pol m xs valid i j left right
+  exact ⟨6,six body valid left right⟩
 
 end Exchange
 

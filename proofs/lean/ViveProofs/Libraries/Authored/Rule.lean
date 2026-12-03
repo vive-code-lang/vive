@@ -44,6 +44,20 @@ theorem Certificate.executed (c : Certificate q r) (x : r.Input) :
       (Reference.Machine.frame c.selected.proc call.args) call.initial call.ok call.out call.final :=
   c.proof.executes x
 
+/-- Bind a typed functional contract to a public declaration and its concrete type tuple. -/
+structure Worker (lib : Inventory files) (name : String) (types : List Ty) (r : Rule) where
+  query : Query lib
+  requested : lib.query name types=.ok query
+  certificate : Certificate query r
+def Worker.read (lib : Inventory files) (name : String) (types : List Ty) (r : Rule) : Result (Worker lib name types r) :=
+  match h : lib.query name types with
+  | .error err => .error err
+  | .ok q => (r.certify q).map (Worker.mk q h)
+
+def Worker.runs (w : Worker lib name types r) (x : Call) :=
+  x.runs w.certificate.selected.graph w.certificate.selected.proc (w.certificate.proof.cost.bound x.units)
+theorem Worker.executes (w : Worker lib name types r) (x : r.Input) : w.runs (r.spec x) := w.certificate.proof.executes x
+
 abbrev Registry := (name : String) → (types : List Ty) → Option Rule
 def chooseRule (registry : Registry) (q : Query lib) := registry q.proc.sourceName q.types
 
