@@ -47,22 +47,36 @@ def Request.lower (r : Request) (graph : Checked) (name : String) (proc : Checke
   Native.Lowering.prepare graph name names copied (admittedByteLoans := true)
     (policy := r.policy) (options := r.options.optimizer) (viewABI := r.abi)
 
-inductive Path (source : Checked) (root : String) : Checked → Type where
-  | direct : Path source root source
-  | optimized (proof : Optimization.Certificate source target root) : Path source root target
+/-- The graph and call contexts come from one deferred lowering.
+    A direct proof can skip preparation altogether. -/
+structure Candidate where
+  graph : Thunk (Result Checked)
+  choices : Thunk (List Optimization.Worker)
 
-def Path.isDirect : Path source root target → Bool
+def Candidate.from (l : Thunk (Result Native.Lowering)) : Candidate where
+  graph := Thunk.mk fun _ => l.get.map (·.graph)
+  choices := Thunk.mk fun _ => l.get.toOption.elim [] Optimization.choices
+
+def Request.candidate (r : Request) (source : Checked) (root : String) :=
+  Candidate.from (Thunk.mk fun _ => (r.prepare source root).map (·.lowering))
+
+inductive Path (source : Checked) (root : String) : Checked → (mode : Optimization.Assumptions := .frame) → Type where
+  | direct : Path source root source mode
+  | optimized (proof : Optimization.Certificate source target root mode) : Path source root target mode
+
+def Path.isDirect : Path source root target mode → Bool
   | .direct => true
   | .optimized _ => false
 
 /-- Evidence about the complete functions returned by a particular emitter. -/
-structure Artifact (source : Checked) (root : String) (output : Result C.Export) (family : BodyFamily := Bodies) where
+structure Artifact (source : Checked) (root : String) (output : Result C.Export) (family : BodyFamily := Bodies)
+    (mode : Optimization.Assumptions := .frame) where
   product : C.Export
   emitted : output = .ok product
   original : CheckedProc
   found : source.findProc? root = some original
   target : Checked
-  path : Path source root target
+  path : Path source root target mode
   call : PublicImage target root product family
   typed : ∃ notes, Typing.WellTyped target root notes
 
@@ -77,7 +91,8 @@ abbrev Layout (family : BodyFamily) :=
     describe the C worker, try the graph after optimization. -/
 def readArtifactWith (source : Checked) (root : String) (output : Result C.Export)
     (optimized : Thunk (Result Checked)) (reader : Inspector family root) (layout : Layout family)
-    (types := Typing.certify source root) : Result (Artifact source root output family) := do
+    (types := Typing.certify source root) (choices : Thunk (List Optimization.Worker) := Thunk.pure [])
+    (mode := Optimization.Assumptions.frame) : Result (Artifact source root output family mode) := do
   match output with
   | .error why => throw why
   | .ok product =>
@@ -88,22 +103,24 @@ def readArtifactWith (source : Checked) (root : String) (output : Result C.Expor
         let img := direct t.property
         let call ← w.attachWith img (layout img.certificate)
         return ⟨product,rfl,call.image.proc,call.image.selected,source,.direct,call,t.val,t.property⟩
-    let chain ← composeWith source (← optimized.get) root w.adapter.target product.unit inspect
+    let chain ← composeWith source (← optimized.get) root w.adapter.target product.unit inspect choices.get mode
     let img := chain.image chain.target.checked.typed
     let call ← w.attachWith img (layout img.certificate)
     return ⟨product,rfl,chain.original,chain.selected,chain.target.graph,.optimized chain.optimization,
       call,_,chain.target.checked.typed⟩
 
 def readArtifact (source : Checked) (root : String) (output : Result C.Export)
-    (optimized : Thunk (Result Checked)) (types := Typing.certify source root) :
+    (optimized : Thunk (Result Checked)) (types := Typing.certify source root)
+    (choices : Thunk (List Optimization.Worker) := Thunk.pure []) :
     Result (Artifact source root output) :=
-  readArtifactWith source root output optimized (inspectBodies · root) Bodies.signature types
+  readArtifactWith source root output optimized (inspectBodies · root) Bodies.signature types choices
 
 abbrev ExportCall (input source : Checked) (root : String) (req : Request) :=
   Artifact source root (req.emit input root)
 
 def readExport (input source : Checked) (root : String) (req : Request)
     (types := Typing.certify source root) : Result (ExportCall input source root req) :=
-  readArtifact source root (req.emit input root) (Thunk.mk fun _ => do return (← req.prepare source root).lowering.graph) types
+  let plan := req.candidate source root
+  readArtifact source root (req.emit input root) plan.graph types plan.choices
 
 end Vive.Compiler.Rendered

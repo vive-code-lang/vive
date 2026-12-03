@@ -220,3 +220,28 @@ run_cmd
   let edited := {raw with unit := {raw.unit with definitions := skip}}
   if (Vive.Compiler.Rendered.Motion.readArtifact t.selected.graph "mix" (.ok edited)
       (Thunk.pure (.ok c.cold.target))).isOk then throwError "accepted a load before its declaration"
+
+private def retained := "private foreign trusted nounwind proc pulse c vv_pulse in value:word ok = err =
+proc retain in x:word result?:word ok = result err =
+  locals mode:word
+  set mode 11
+  call pulse mode else refused
+  add result x mode
+  return ok
+refused:
+  return err
+end"
+
+run_cmd
+  let files : Vive.Source.Files := {texts := [("retain.vive",retained)]}
+  let t ← IO.ofExcept (Surface.certify files "retain")
+  let req : Exports.Request := {symbol := "vive_retain", options := {trusted := ["retain.vive"]}}
+  let c ← IO.ofExcept (Exports.Hosted.certify t.selected req)
+  let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 (some 99) true)
+  for accept in [true,false] do
+    let host : Vive.C.Scalar.Foreign.Service Bool := fun sym xs _ =>
+      (⟨accept,#[]⟩,sym == "vv_pulse" && xs == #[some 11])
+    let (.returned flag out,true) := Exports.Hosted.run c host [18446744073709551615] 0 caller 20 false
+      | throwError "wrong by-value argument"
+    unless flag == accept && (out 0).bind (·.contents) == some (if accept then 10 else 99) do
+      throwError "lost a retained word"

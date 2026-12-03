@@ -50,17 +50,17 @@ def renderedExport (input graph : Checked) (q : CheckedProc) (types : TypeProof 
   let d := q.decl
   guard (!d.isPrivate && !d.isMethod && d.params.isEmpty && d.nativeLeaf.isNone &&
     d.args.countP (!·.live) == 1)
-  let optimized := Thunk.mk fun _ => units.lowering.get.map (·.graph)
-  if let some result := floatingExport? graph q units.external optimized then return result
+  let plan := Rendered.Candidate.from units.lowering
+  if let some result := floatingExport? graph q units.external plan.graph then return result
   guard (d.args.all (·.ty.intDomain?.isSome))
   if let some (pc, why) := Native.ScalarC.Workers.outside? q true then
     return unsupported graph d.name pc why
   let code := units.external.get
   if code.toOption.any (C.Scalar.Preprocessor.sensitive ·.unit) then
-    if let .ok cold := Rendered.readArtifact graph d.name (Rendered.Target.output false code) optimized types then
+    if let .ok cold := Rendered.readArtifact graph d.name (Rendered.Target.output false code) plan.graph types plan.choices then
       if let some method := Variant.find? (fun strategy => (Rendered.Profiles.second strategy cold).isOk) then
         return publicReport cold (some method)
-  match Rendered.readArtifact graph d.name code optimized types with
+  match Rendered.readArtifact graph d.name code plan.graph types plan.choices with
   | .error why => return unsupported graph d.name none why
   | .ok checked => return publicReport checked none
 
