@@ -9,9 +9,9 @@ open ViveProofs.HostEntry (Reported Status resultValues)
 
 private theorem read (ss : List Slot) (names : List String) (enc : Encoding) (ws : Packet)
     (abi : ss.map Slot.live = List.replicate n true ++ List.replicate names.length false)
-    (dest : (ss.filter (!·.live)).map (fun a => (a.name,d.liveOnExit true a)) = destinations enc j names)
-    (ready : ∀ k < names.length, Encoding.restored (enc.position true (j+k)) ws slots[i+n+k]?) :
-    readFields d slots i ss = .ok (outputs enc ws j names) := by
+    (dest : (ss.filter (!·.live)).map (fun a => (a.name,d.liveOnExit true a)) = destinations enc base j names)
+    (ready : ∀ k < names.length, Encoding.restored (enc.position true base (base+(j+k))) ws slots[i+n+k]?) :
+    readFields d slots i ss = .ok (outputs enc base ws j names) := by
   induction ss generalizing i n names j with
   | nil => cases names <;> first | rfl | cases dest
   | cons s ss ih =>
@@ -35,7 +35,7 @@ private theorem read (ss : List Slot) (names : List String) (enc : Encoding) (ws
           intro k h
           simpa [Nat.add_assoc,Nat.add_comm 1] using ready (k+1) (by simp [h]))
         have loc := ready 0 (by simp)
-        cases pos : enc.position true j
+        cases pos : enc.position true base (base+j)
         · simpa [readFields,outputs,vacantParams,vacant,vis,pos] using next
         · simp only [Nat.add_zero,pos,Encoding.restored] at loc
           obtain ⟨w,source,h⟩ := loc
@@ -46,18 +46,19 @@ private theorem read (ss : List Slot) (names : List String) (enc : Encoding) (ws
 
 theorem ready {s : Signature} (abi : ABI q i k) (out : s.encoding.exposed i k answer slots)
     (ok : agrees s q.decl) (pub : s.encoding.flag answer) :
-    resultValues q.decl slots = .ok (outputs s.encoding (answer.getD []) 0 s.names) := by
+    resultValues q.decl slots = .ok (outputs s.encoding s.inputs (answer.getD []) 0 s.names) := by
   have len : k = s.names.length := abi.width.symm.trans (width ok)
   subst k
-  apply read _ _ _ _ abi ok
+  have base : s.inputs = i := Nat.add_right_cancel (ok.1.symm.trans abi.arity)
+  apply read _ _ _ _ abi ok.2
   intro j h
-  simpa [pub] using Encoding.cell out h
+  simpa [pub,base] using Encoding.cell out h
 
 private theorem status_iff {s : Signature} (abi : ABI q i k) (out : s.encoding.exposed i k answer slots)
     (ok : agrees s q.decl) :
     Status q.decl (.returned (s.encoding.flag answer) slots) flag fields fault ↔
       flag = s.encoding.flag answer ∧
-        fields = (if s.encoding.flag answer then outputs s.encoding (answer.getD []) 0 s.names else []) ∧ fault = none := by
+        fields = (if s.encoding.flag answer then outputs s.encoding s.inputs (answer.getD []) 0 s.names else []) ∧ fault = none := by
   cases pub : s.encoding.flag answer
   · constructor
     · intro h; cases h; simp

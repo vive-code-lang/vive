@@ -60,6 +60,19 @@ theorem prepare_iff (work : Array Work) (env : TypeEnv) (ext : Std.HashSet Strin
   change Succeeds (Pass.finish (registerSignatures work) q >>= fun p => pure (BodyChecker.mk p.2)) ↔ _
   cases Pass.finish (registerSignatures work) q <;> simp [Succeeds, Bind.bind, Except.bind, pure, Except.pure]
 
+/-- Preparation followed by private type installation succeeds for
+    exactly the legal headers, regardless of statement forms. -/
+theorem setup_iff (work : Array Work) (env : TypeEnv) (ext : Std.HashSet String) (ts : Templates) :
+    (∃ checker z, prepare work env ext ts = .ok checker ∧ privateInputs (declarations work) checker.problem = .ok () z) ↔
+      LegalHeaders work env ext := by
+  rw [←prepare_iff work env ext ts]
+  constructor
+  · rintro ⟨c,_,ok,_⟩
+    exact ⟨c,ok⟩
+  · rintro ⟨c,ok⟩
+    obtain ⟨_,run,_⟩ := (prepared ok).catalog.frame.installs (declarations work)
+    exact ⟨c,_,ok,run⟩
+
 /-- A legal set of headers and one compatible source derivation suffice.
     The answer for each position is its declared type or its eligible
     uniquely determined type. This phase precedes body validation. -/

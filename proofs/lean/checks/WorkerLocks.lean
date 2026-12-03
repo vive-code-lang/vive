@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import ViveProofs.Concurrency.Blocking
-import ViveProofs.Concurrency.Locking
+import ViveProofs.Concurrency.Locking.Cells
 
 /-! Both workers contend for one lock. The first acquisition makes
     the other worker wait. The release lets both finish. Replacing
@@ -126,4 +126,12 @@ run_cmd
   for (file,name) in [("bench/concurrency/destinations/group.vive","group"), ("std/tests/sync/tasks.vive","grouped"),
       ("std/tests/sync/store.vive","workers"), ("std/tests/sync/store.vive","run")] do
     let files ← Vive.Source.load ("../../core/" ++ file)
-    discard <| IO.ofExcept (Locking.certifyFiles files name)
+    discard <| IO.ofExcept (Locking.Cells.certifyFiles files name)
+
+  -- The mobile channel carries files. Its send and receive follow
+  -- the declared channel policy; opening and finishing a file
+  -- requires service from the opaque file provider.
+  let files ← Vive.Source.load "../../core/bench/concurrency/mobile-buffer/client.vive"
+  discard <| IO.ofExcept (Blocking.certifyFiles files "files" (Blocking.supplement ["open_raw","finish_raw"]))
+  if (Blocking.certifyFiles files "files" (Blocking.supplement ["open_raw"])).isOk then
+    throwError "file channel progress requires service at finish_raw"

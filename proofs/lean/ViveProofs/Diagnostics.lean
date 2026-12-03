@@ -1,6 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
+import ViveProofs.Diagnostics.Editor.Report
+import ViveProofs.Diagnostics.Editor.Reply
+import ViveProofs.Diagnostics.Editor.Lexical.View
 import ViveProofs.Diagnostics.Admission
 import ViveProofs.Diagnostics.Bindings
 import ViveProofs.Diagnostics.FlowIssues.Position
@@ -9,6 +12,7 @@ import ViveProofs.Diagnostics.Substitution
 import ViveProofs.Diagnostics.Clone.Image
 import ViveProofs.Diagnostics.KeySources.Origin
 import ViveProofs.Diagnostics.Linking.Reports
+import ViveProofs.Diagnostics.SliceIssues.Origin
 import ViveProofs.Diagnostics.Signatures.Checked
 import ViveProofs.Diagnostics.SourceRows.Rejection
 import ViveProofs.Diagnostics.Debug.Source
@@ -29,6 +33,65 @@ reason from all three parser formats given the file being read.
 `Substitution.situated` identifies the original span behind any
 character produced by the template scanner. `Substitution.binding`
 recovers the exact parameter or interpolation that supplied its value.
+
+`Editor.direct` and `Editor.imported` recover the reported URI, diagnostic
+and token range from an addressed compiler error for a known, open
+document. `Editor.selected_iff` characterizes the longest known path
+with a parseable address suffix. This rule resolves filenames that
+contain colons, spaces and numbers. `Editor.publication` recovers the
+URI, diagnostics and current open version from the outgoing payload.
+`Editor.Buffers.texts` identifies the exact text of each open buffer
+in the validation snapshot.
+
+`Editor.Capture.loadRoots` follows the production filesystem reader
+through canonical path resolution, implementation selection, recursive
+imports and lexical binding. A successful result includes each root
+under its selected path, with distinct physical names. For every
+captured physical file present in the overlay, its stored text is
+the supplied text. `Capture.physical` recovers a successful public
+`Compiler.fromFiles` check on that actual snapshot from a successful
+physical editor validation. `Accepted.buffer` identifies the open
+text in the snapshot. `Capture.validate` distinguishes a package
+index, a checked Surface program and physical Core admission.
+`Capture.proposal` applies this result to the draft used to validate
+an edit. Its target uses the replacement and other open physical
+inputs use their current buffers when captured. Path selection uses
+the actual results of filesystem canonicalization.
+
+`Editor.Lexical.loaded` covers the Surface filesystem traversal.
+It reconstructs a finite sequence of actual reader steps and the
+resolve, read and parse actions behind every unit. Physical paths and
+module names are unique, and each recorded logical label has a unit.
+`Loaded.first` identifies the explicit entry text. `Loaded.preferred`
+and `.buffer` describe supplied imports, whose lookup checks the
+virtual label, full logical path and canonical path in that order.
+An imported open buffer supplies the parser text, with no disk copy
+in the freshness table. `Lexical.document` and `.edit` connect these
+results to the graph used in successful lexical editor validation.
+
+`Editor.bodyEdit_iff` characterizes a successful versioned proposal.
+The compiler parses the replacement fragment, refreshes the project
+and validates the revised document against the draft overlay. Both
+validations consult the same proposed text. `Editor.bodyEdit` recovers
+the unique replacement and its document URI, version, body range and
+new text from the reply fields. `Editor.stale_edit` rejects a stale or
+absent requested version before a draft reaches validation. These
+results describe the returned JSON and the sequence of IO actions.
+The filesystem and transport execute those actions externally.
+
+`SliceIssues.fromFiles` follows the public compiler's rejection through
+input expansion, parallel-provider forwarding, and exclusive-slice
+lowering. Given successful scope installation, `SliceIssues.selected`
+locates a failed adapter request at a signature, body row or method
+binding of the frontend input and carries its exact diagnostic to the
+caller. Pair discovery precedes resident discovery and method bindings.
+`Issue.unique` identifies the rejected procedure, instruction and both
+successful prefix states. `Pair.causeOf`, `Edit.causeOf` and
+`Bound.causeOf` expose the malformed target, failed name lookup or
+incompatible resident signature. `RowProblem.causeOf` identifies a
+failure during subsequent rewriting at the first invalid instruction.
+`ExclusiveSlices.editTargets_produced` locates the source request
+responsible for each generated resident adapter on success.
 
 `Bindings.fromFiles_instruction` connects the exact issued PC and
 reason to the final file-loader error. `Bindings.prepare_error_iff`

@@ -33,19 +33,19 @@ theorem Available.noFinish (available : Available p) (typed : Typing.WellTyped p
   have allowed := Array.all_eq_true'.mp (available.2.2.2.2 q selected) _ (Array.mem_of_getElem? fetch)
   contradiction
 
-private theorem shaped (active : Typed.Active p name notes policy q input pc slots) : Words q slots := by
-  intro i v word live
-  have ty : (Typing.env p q.decl notes.plan).ty i = .word := by
-    simpa [wordAt,Typing.env,Typing.Env.ty,Typing.Env.slot,List.getElem!_eq_getElem?_getD] using word
+private theorem shaped (active : Typed.Active p name notes policy q input pc slots) : Inert q slots := by
+  intro i v harmless live m
+  let ty := (Typing.env p q.decl notes.plan).ty i
+  have kind : ty = .word ∨ ty = .bytes ∨ ty = .mutbytes := by
+    simpa [ty,borrowedOrWord,Typing.env,Typing.Env.ty,Typing.Env.slot,List.getElem!_eq_getElem?_getD] using harmless
   have seen := (active.physical.slot i).typed v (source_slot live)
-  rw [ty] at seen
-  cases seen
-  exact ⟨_,rfl⟩
+  unfold ty at kind
+  rcases kind with eq | eq | eq <;> rw [eq] at seen <;> cases seen <;> simp [Reference.release]
 
-theorem Available.words (available : Available p) (typed : Typing.WellTyped p name notes)
+theorem Available.inert (available : Available p) (typed : Typing.WellTyped p name notes)
     (lookup : p.findProc? name = some q) (inputs : Inputs p.records q.decl args)
     (supplied : Provider.Supplies p oracle (Typed.Reply p.records)) :
-    WordInputs p policy oracle q args m state := by
+    InertInputs p policy oracle q args m state := by
   intro f stack mem h path
   have concrete : Typed.Instantiated p name notes := available.1.instantiated typed
   obtain ⟨_,active⟩ := Typed.prefix_typed typed (available.2.1.dispatch typed concrete)

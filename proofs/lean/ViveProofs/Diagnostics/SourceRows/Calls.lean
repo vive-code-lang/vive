@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Elaboration.Target
 import ViveProofs.Diagnostics.SourceRows.Actual
 import ViveProofs.Diagnostics.SourceRows.Builder
 
@@ -24,28 +25,11 @@ local macro "complete " parent:term : tactic => `(tactic|
       | apply CallsOnly.insert
       | exact Source.new $parent ⟨rfl,by simp [Line.words,Vive.Source.Instruction.words]⟩)
 
-/-- All three target spellings enter the same argument elaborator.
-    Establish its source invariant once for the selected pair. -/
-private theorem target {f : String × List Ty → Result Builder} {site : Line} {spec : String}
-    (ok : (match site.resolvedCall with
-      | some [] => pure (spec,[]) >>= f
-      | some ts => pure (spec.takeWhile (· != '<'),ts) >>= f
-      | none => do
-        let (name,spellings) ← nameArg spec
-        pure (name, ← spellings.mapM (parseTy params)) >>= f) = .ok value) : ∃ a, f a = .ok value := by
-  split at ok
-  case' h_3 =>
-    obtain ⟨_,_,ok⟩ := Result.bind_ok ok
-    obtain ⟨_,_,ok⟩ := Result.bind_ok ok
-  all_goals
-    obtain ⟨_,_,ok⟩ := Result.bind_ok ok
-    exact ⟨_,ok⟩
-
 theorem call (parent : Source d site) (ready : Ready d b)
     (hit : prepareCall p scope methods d visible b site pc inv names = .ok out) : Ready d out := by
   unfold prepareCall at hit
   obtain ⟨spec,src,edge⟩ := inv
-  obtain ⟨⟨key,spelled⟩,rest⟩ := target hit
+  obtain ⟨⟨key,spelled⟩,rest⟩ := target_selected hit
   obtain ⟨callee,_,rest⟩ := Result.bind_ok rest
   obtain ⟨tokens,_,rest⟩ := Result.bind_ok rest
   obtain ⟨⟨firstB,bounds⟩,first,rest⟩ := Result.bind_ok rest

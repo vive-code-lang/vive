@@ -44,7 +44,7 @@ private def worker [DecidableEq Instr] (p : Checked) : (s : Bool) → Summarize 
       x.val.valid.wrap _ (Nat.le_trans (Nat.le_of_lt (inside x)) x.val.valid.bound)
   | false => fun _ _ _ => none
 
-private def reader [DecidableEq Instr] (p : Checked) (s : Bool) : Reader (env (s := s)) p where
+def reader [DecidableEq Instr] (p : Checked) (s : Bool) : Reader (env (s := s)) p where
   worker := worker p s
   primitive op f m := special s op f m <|> metrics.effect? op f m <|> structured? values op f m
   compare op a b := match op,a,b with
@@ -55,7 +55,7 @@ private def reader [DecidableEq Instr] (p : Checked) (s : Bool) : Reader (env (s
       change x.val.deq.head.toUInt64+x.val.a = (x.val.deq.head+x.val.a.toNat).toUInt64; simp⟩
     | _,_,_ => none
 
-private def cases_ [DecidableEq Instr] (p : Checked) (q : Query) : Cases q.spec Bool Mark (Payload Mark Unit) p where
+def cases_ [DecidableEq Instr] (p : Checked) (q : Query) : Cases q.spec Bool Mark (Payload Mark Unit) p where
   all := [false,true]
   covers := by intro s; cases s <;> decide
   classify := hit

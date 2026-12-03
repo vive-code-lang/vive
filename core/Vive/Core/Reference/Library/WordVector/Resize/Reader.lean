@@ -64,7 +64,7 @@ private def pattern (s : Change) : Pattern Mark State where
     #[.object state,reg .target,reg .value,lit (if s = .denied then 1 else 0),lit 0]
   final := if s.growing then 1 else 0
 
-private def cases_ [DecidableEq Instr] (p : Checked) : Cases spec Change Mark State p where
+def cases_ [DecidableEq Instr] (p : Checked) : Cases spec Change Mark State p where
   all := [.same,.truncate,.denied,.grow]
   covers := by intro s; cases s <;> decide
   classify := classify

@@ -11,7 +11,7 @@ open Lean (Json toJson fromJson?)
 open Lean.Lsp (Location)
 open _root_.System (FilePath)
 
-private structure OpenFile where
+structure OpenFile where
   uri : String
   version : Nat
   index : Index
@@ -19,17 +19,23 @@ private structure OpenFile where
   diagnostic : Option (String × Json) := none
   deriving Inhabited
 
-private structure Server where
+structure Server where
   docs : Std.HashMap String OpenFile := {}
   published : Std.HashMap String (Array Json) := {}
   provider : Option FilePath := none
   project : Option Project := none
 
-private def Server.findDoc (s : Server) (uri : String) : Except String OpenFile := do
+def Server.findDoc (s : Server) (uri : String) : Except String OpenFile := do
   let some (_,file) := s.docs.toList.find? (·.2.uri == uri) | throw s!"document is not open: {uri}"
   return file
 
-private def validate (doc : Document) (files : Std.HashMap String String) (s : Server) : IO Index := do
+def Server.texts (s : Server) := s.docs.map fun _ item => item.index.doc.map.source
+
+def Server.publication (s : Server) (uri : String) (diagnostics : Array Json) : Json :=
+  Json.mkObj <| [("uri",toJson uri),("diagnostics",toJson diagnostics)] ++
+    (s.findDoc uri).toOption.toList.map fun f => ("version",toJson f.version)
+
+def validate (doc : Document) (files : Std.HashMap String String) (s : Server) : IO Index := do
   try
     if let some idx := s.project.bind (·.index? doc) then return idx
     if Source.isSurface doc.map.source || Surface.Frame.explicitModule doc.map.source then
@@ -39,11 +45,9 @@ private def validate (doc : Document) (files : Std.HashMap String String) (s : S
     return ← physical doc files
   catch e => return {doc,error := some e.toString}
 
-private def report (idx : Index) (s : Server) (error : String) : IO (String × Json) := do
-  let p := Problem.read error
-  let root := idx.doc.path
-  let path := if p.file.isEmpty then root else
-    idx.files.getD p.file (((FilePath.mk root).parent.getD ".") / p.file).toString
+def report (idx : Index) (s : Server) (error : String) : IO (String × Json) := do
+  let p := Problem.inFiles (idx.paths ++ s.docs.keys) error
+  let path := idx.pathFor p
   if let some doc := s.docs[path]? then return (doc.uri,p.report doc.index.doc)
   -- This diagnostic may belong to an unopened imported file.
   let data ← try Source.readRegularFile path catch _ => pure ByteArray.empty
@@ -53,7 +57,7 @@ private def report (idx : Index) (s : Server) (error : String) : IO (String × J
 /-- All open buffers, including unsaved providers, shadow disk. Refresh the
     affected import closures and clear any diagnostics whose last owner closed. -/
 private def Server.refresh (server : Server) (out : IO.FS.Stream) (changed : Option String) : IO Server := do
-  let texts := server.docs.map fun _ f => f.index.doc.map.source
+  let texts := server.texts
   let project ← server.project.mapM (·.refresh texts changed)
   let mut s := {server with project}
   let mut publish : Std.HashSet String := {}
@@ -73,9 +77,7 @@ private def Server.refresh (server : Server) (out : IO.FS.Stream) (changed : Opt
   for uri in uris do
     let diagnostics := issues.getD uri #[]
     if publish.contains uri || s.published.getD uri #[] != diagnostics then
-      let params := Json.mkObj <| [("uri",toJson uri),("diagnostics",toJson diagnostics)] ++
-        (s.findDoc uri).toOption.toList.map fun f => ("version",toJson f.version)
-      out.writeLspNotification ⟨"textDocument/publishDiagnostics",params⟩
+      out.writeLspNotification ⟨"textDocument/publishDiagnostics",s.publication uri diagnostics⟩
   return {s with published := issues}
 
 private def Server.notify (s : Server) (out : IO.FS.Stream) (method : String) (params : Json) : IO Server := do
@@ -116,7 +118,7 @@ private def Server.references (s : Server) (target : Symbol) (includeDecl : Bool
         if sym.location == target.location && loc != definition then found := found.push loc
   return toJson found
 
-private def Server.query (s : Server) (method : String) (params : Json) : Except String Json := do
+def Server.query (s : Server) (method : String) (params : Json) : Except String Json := do
   let doc ← params.getObjValAs? Lean.Lsp.TextDocumentIdentifier "textDocument"
   let f ← s.findDoc doc.uri
   let idx := f.index
@@ -132,13 +134,11 @@ private def Server.query (s : Server) (method : String) (params : Json) : Except
   | _ => return Json.mkObj [("range",toJson range),("contents",Json.mkObj [
       ("kind","plaintext"),("value",toJson target.detail)])]
 
-private def Server.versioned (s : Server) (params : Json) : IO (Lean.Lsp.VersionedTextDocumentIdentifier × OpenFile) := do
+def Server.versioned (s : Server) (params : Json) : IO (Lean.Lsp.VersionedTextDocumentIdentifier × OpenFile) := do
   let arg ← IO.ofExcept (params.getObjValAs? Lean.Lsp.VersionedTextDocumentIdentifier "textDocument")
   let f ← IO.ofExcept (s.findDoc arg.uri)
   unless arg.version? == some f.version do throw (IO.userError "source version changed")
   return (arg,f)
-
-private def Server.texts (s : Server) := s.docs.map fun _ item => item.index.doc.map.source
 
 private def Server.holes (s : Server) (params : Json) : IO Json := do
   let (arg,f) ← s.versioned params
@@ -179,7 +179,7 @@ private def Server.inspectSite (s : Server) (params : Json) : IO Json := do
 
 /-- Validate a body replacement in the current editor overlay. The client
     receives a versioned WorkspaceEdit. This request never writes a file. -/
-private def Server.bodyEdit (s : Server) (params : Json) : IO Json := do
+def Server.bodyEdit (s : Server) (params : Json) : IO Json := do
   let (arg, f) ← s.versioned params
   let name ← IO.ofExcept (params.getObjValAs? String "entry")
   let text ← IO.ofExcept (params.getObjValAs? String "text")

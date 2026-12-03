@@ -58,7 +58,7 @@ private theorem evaluates (src : Inputs rs proc.decl args) (st : Storage n m arg
     simpa [←enc.length,UInt64.le_iff_toNat_le] using eval
   | both _ _ l r => simpa using eval_and l r
 
-theorem choice (im : Image p root sym unit) (mem : f ∈ im.all) (no : f.gates = [])
+theorem choice (im : Image p root sym unit cfg) (mem : f ∈ im.all) (no : f.gates = [])
     (src : Inputs rs f.proc.decl args) (st : Storage f.worker.params.length m args c) :
     ∃ g ∈ im.all, C.Views.Program.select (C.Views.Program.resolve unit.definitions) f.definition.func c = some g.worker ∧
       Interface f g ∧ Allowed g.gates (entrySlots f.proc args) := by

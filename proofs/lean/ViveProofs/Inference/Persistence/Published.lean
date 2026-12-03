@@ -15,26 +15,30 @@ open Unification
 
 open Vive.Core.Result (bind_ok)
 
-def KeepsAnswers (work : Array Work) (env : TypeEnv) (templates : Headers.Templates) (f : CheckedFunction) :=
-  ∀ i ty, Headers.Answer (Headers.specification work env templates) (Headers.declarations work) (f.decl.name.text, i) ty →
-    (positions f)[i]? = some ty
+def Keeps (answer : Headers.Address → Ty → Prop) (f : CheckedFunction) :=
+  ∀ i ty, answer (f.decl.name.text,i) ty → (positions f)[i]? = some ty
+
+def KeepsAnswers (work : Array Work) (env : TypeEnv) (ts : Headers.Templates) :=
+  Keeps (Headers.Answer (Headers.specification work env ts) (Headers.declarations work))
+
+theorem checkPrepared_keeps (ok : checkPrepared units env ext pub = .ok out)
+    (plans : Templates.collect units env pub = .ok ts) (h : Headers.Supplies (workList units) env ts answer)
+    (mem : f ∈ out.functions) (orig : Original f.decl.name.text) : Keeps answer f := by
+  obtain ⟨_,checker,u,z,collected,prep,solve,later,records,_⟩ := prepared_rows ok
+  cases Except.ok.inj (plans.symm.trans collected)
+  intro i ty spec
+  have proposed := (h prep solve _ _).mpr spec
+  have retained := later.position (pos := (f.decl.name.text,i)) orig proposed
+  exact (records f (Array.mem_toList.mpr mem)).atPosition i retained
 
 theorem checkPrepared_positions (ok : checkPrepared units env ext pub = .ok out)
     (plans : Templates.collect units env pub = .ok templates)
     (recognized : Headers.Recognized (Headers.specification (workList units) env templates)
       (Headers.declarations (workList units))) (mem : f ∈ out.functions) (orig : Original f.decl.name.text) :
-    KeepsAnswers (workList units) env templates f := by
-  obtain ⟨ts, checker, u, z, collected, prep, solve, later, records, _⟩ := prepared_rows ok
-  cases Except.ok.inj (plans.symm.trans collected)
-  obtain ⟨before, installed, ans⟩ := Headers.prepared_inputs prep recognized
-  have eq : before = u := (EStateM.Result.ok.inj (installed.symm.trans solve)).2
-  rw [eq] at ans
-  intro i ty spec
-  have proposed := (ans _ _).mpr spec
-  have retained := later.position (pos := (f.decl.name.text, i)) orig proposed
-  exact (records f (Array.mem_toList.mpr mem)).atPosition i retained
+    KeepsAnswers (workList units) env templates f :=
+  checkPrepared_keeps ok plans recognized.supplies mem orig
 
-private theorem emitted (ok : checkPrepared units env ext pub = .ok out) (mem : w ∈ workList units) :
+theorem checkPrepared_emitted (ok : checkPrepared units env ext pub = .ok out) (mem : w ∈ workList units) :
     ∃ f ∈ out.functions, f.decl = w.decl ∧ f.path = w.path := by
   have kept := (ViveProofs.Effects.Generation.check_prepared ok).1.order
   have hit := kept.subset (List.mem_map.mpr ⟨w, Array.mem_toList.mpr mem, rfl⟩)
@@ -53,7 +57,7 @@ theorem checkPrepared_output (ok : checkPrepared units env ext pub = .ok out)
     (recognized : Headers.Recognized (Headers.specification (workList units) env templates)
       (Headers.declarations (workList units))) : Output (workList units) env templates out.functions := by
   intro w mem orig
-  obtain ⟨f, hit, decl, path⟩ := emitted ok mem
+  obtain ⟨f, hit, decl, path⟩ := checkPrepared_emitted ok mem
   have name : Original f.decl.name.text := by rw [decl]; exact orig
   exact ⟨f, hit, decl, path, checkPrepared_result ok hit name, checkPrepared_positions ok plans recognized hit name⟩
 

@@ -1,0 +1,105 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family.Header
+import Vive.Source.Comments
+
+/-! A declaration template extends to the next declaration at the
+    left margin. Its first content row sets the indentation removed
+    from every member. Physical ordinals include all intervening
+    blank and comment rows. -/
+namespace Vive.Surface.Frame
+
+structure FamilyBody where
+  first : Nat
+  stop : Nat
+  indent : Nat
+  rows : Array String
+
+namespace FamilyBody
+
+def note (line : String) :=
+  let text := line.toSubstring.trimLeft
+  text.front == '#' || (text.dropPrefix? "//".toSubstring).isSome
+
+def content (line : String) := !line.trim.isEmpty && !note line
+
+def margin (line : String) := !line.front.isWhitespace && !line.trim.isEmpty
+
+def padding (line : String) := line.length - line.trimLeft.length
+
+@[specialize] def next (lines : Array String) (p : String → Bool) (i : Nat) : Nat :=
+  if h : i < lines.size then
+    if p lines[i] then i else next lines p (i+1)
+  else i
+termination_by lines.size - i
+
+theorem next_ge (lines : Array String) (p : String → Bool) (i : Nat) : i ≤ next lines p i := by
+  rw [next]
+  split
+  · split
+    · exact Nat.le_refl _
+    · exact Nat.le_trans (by omega) (next_ge lines p (i+1))
+  · exact Nat.le_refl _
+termination_by lines.size - i
+
+/-- An unindented note belongs to the template when its next content
+    line is indented. Trailing notes remain at their own module sites. -/
+def limit (lines : Array String) (first : Nat) : Nat :=
+  let stop := next lines margin first
+  if _h : stop < lines.size then
+    if note lines[stop] then
+      let resume := next lines content (stop+1)
+      if lines[resume]?.any (·.front.isWhitespace) then limit lines (resume+1) else stop
+    else stop
+  else stop
+termination_by lines.size - first
+decreasing_by
+  have := next_ge lines margin first
+  have := next_ge lines content (next lines margin first + 1)
+  dsimp [stop] at _h
+  omega
+
+/-- Deindentation may truncate a note's marker or move a Surface
+    comment to the left margin of emitted Core. Keep its width. -/
+def visible (indent : Nat) (line : String) :=
+  if !note line then line else
+    let pad := padding line
+    if pad < indent || (pad == indent && line.toSubstring.trimLeft.front == '/') then
+      Source.Comments.blanks line
+    else line
+
+def read (path : String) (lines : Array String) (first : Nat) : Except String FamilyBody := do
+  let stop := limit lines first
+  let rows := lines.extract first stop
+  let some initial := rows.find? content
+    | failAt path (Site.atPosition (first+1) 1) "S_SYNTAX" "empty declaration family"
+  let indent := padding initial
+  if let some j := rows.findIdx? (fun line => content line && padding line < indent) then
+    failAt path (Site.atPosition (first+1+j) 1) "S_SYNTAX" "inconsistent family indentation"
+  return ⟨first,stop,indent,rows.map (visible indent)⟩
+
+end FamilyBody
+
+structure StaticBlock where
+  family : Family
+  body : FamilyBody
+
+namespace StaticBlock
+
+def closing (line : String) := line.trimLeft.startsWith "]"
+
+def header (path : String) (lines : Array String) (start : Nat) : Except String (Array Token × Nat) := do
+  let number := start+1
+  let tokens ← lexFrame path lines[start]! number
+  unless tokens[tokens.size-2]?.any (·.text == "[") do return (tokens,number)
+  let stop := FamilyBody.next lines closing number
+  if stop == lines.size then failAt path (Site.atPosition number 1) "S_SYNTAX" "unterminated family rows"
+  let text := String.intercalate "\n" (lines.extract start (stop+1)).toList
+  return (← lexFrame path text number,stop+1)
+
+def read (path : String) (lines : Array String) (start : Nat) : Except String StaticBlock := do
+  let (tokens,first) ← header path lines start
+  let (f,_) ← Pass.finish (familyHeader none <* Surface.expect "<eof>") {path,tokens}
+  return ⟨f,← FamilyBody.read path lines first⟩
+
+end StaticBlock
+end Vive.Surface.Frame

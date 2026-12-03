@@ -57,11 +57,12 @@ def summary(rows):
             continue
         if g := row.get('grammar'):
             group['grammar'][grammar_profile(g)][g['status']] += 1
-        for task in row.get('sourceTasks', {}).values():
-            tasks = group.setdefault('sourceTasks', Counter())
-            tasks['parents'] += 1
-            tasks[task['status']] += 1
-            tasks['unrestricted'] += task.get('unrestricted', False)
+        for key, unit in [('sourceTasks', 'parents'), ('sourceHost', 'entries')]:
+            for item in row.get(key, {}).values():
+                totals = group.setdefault(key, Counter())
+                totals[unit] += 1
+                totals[item['status']] += 1
+                totals['unrestricted'] += item.get('unrestricted', False)
         if module := row.get('moduleCertificate'):
             group['modules'][module['status']] += 1
             if module.get('roots') == []:
@@ -83,6 +84,10 @@ def summary(rows):
                 group['roots']['parallelGates'] += spec['parallelGates']
                 group['roots']['usesSchedule'] += spec['usesSchedule']
                 group['storage'][spec['storage']] += 1
+            if keys := spec.get('structuralKeys'):
+                key_counts = group.setdefault('structuralKeys', dict(entries=Counter(), workers=Counter()))
+                key_counts['entries'][keys['status']] += 1
+                key_counts['workers'][keys['status']] += len(keys['workers'])
             public = entry['coverage']
             if 'error' in public:
                 group['claims']['query']['unsupported'] += 1
@@ -119,6 +124,9 @@ def verdicts(entry, client_reader):
     spec = entry['specification']
     premises = [spec.get('storage', ''), *spec.get('providers', ())]
     claims = dict(specification=claim(spec['status'], premises, (client_reader, spec.get('error', ''))))
+    if keys := spec.get('structuralKeys'):
+        evidence = [keys.get('theorem', ''), keys.get('firstUnsupported', ''), json.dumps(keys['workers'], sort_keys=True)]
+        claims['specification.structuralKeys'] = claim(keys['status'], keys.get('assumptions', []), evidence)
     coverage = entry['coverage']
     if 'error' in coverage:
         claims['query'] = claim('unsupported', evidence=[coverage['error']])
@@ -135,7 +143,7 @@ def snapshot(path):
     contexts = {}
     syntax = {}
     modules = {}
-    tasks = {}
+    captures = {'sourceTasks': {}, 'sourceHost': {}}
     entries = {}
     with tarfile.open(path) as archive:
         meta = json.load(archive.extractfile('meta.json'))
@@ -148,14 +156,15 @@ def snapshot(path):
                 syntax[ctx] = (grammar_profile(g), g['status'])
             if module := row.get('moduleCertificate'):
                 modules[ctx] = module
-            for parent, task in row.get('sourceTasks', {}).items():
-                tasks[(*ctx, parent)] = task
+            for key, store in captures.items():
+                for name, record in row.get(key, {}).items():
+                    store[(*ctx, name)] = record
             direct = 'Specification.check' if row['input'].get('provider') else ''
             reader = row.get('supplied', {}).get('reader', direct)
             for entry in row.get('local', []):
                 if 'specification' in entry:
                     entries[(*ctx, entry['procedure'])] = verdicts(entry, reader)
-    return meta, contexts, entries, syntax, modules, tasks
+    return meta, contexts, entries, syntax, modules, captures
 
 
 def differences(before, after):
@@ -164,8 +173,8 @@ def differences(before, after):
 
 
 def compare(before, after):
-    a, contexts, entries, syntax, modules, tasks = snapshot(before)
-    b, other, candidates, other_syntax, other_modules, other_tasks = snapshot(after)
+    a, contexts, entries, syntax, modules, captures = snapshot(before)
+    b, other, candidates, other_syntax, other_modules, other_captures = snapshot(after)
     common = entries.keys() & candidates.keys()
     changes = defaultdict(list)
     details = defaultdict(Counter)
@@ -187,7 +196,8 @@ def compare(before, after):
         contextChanges=differences(contexts, other),
         grammarChanges=differences(syntax, other_syntax),
         moduleChanges=differences(modules, other_modules),
-        sourceTaskChanges=differences(tasks, other_tasks),
+        sourceTaskChanges=differences(captures['sourceTasks'], other_captures['sourceTasks']),
+        sourceHostChanges=differences(captures['sourceHost'], other_captures['sourceHost']),
         addedEntries=sorted(candidates.keys() - entries.keys()),
         removedEntries=sorted(entries.keys() - candidates.keys()),
         statusChanges=[dict(kind=k, claim=name, before=l, after=r, count=len(rows), entries=rows)

@@ -23,27 +23,41 @@ theorem OpenSlot.bound (h : OpenSlot q i) : i < q.store.size := h.choose
 theorem Satisfies.installed (h : Satisfies q ds σ) : Installed q ds (Forced q ds) σ :=
   ⟨h.1, fun _ _ _ _ forced => forced σ h⟩
 
-/-- Discovery and installation together. The original store gains
-    exactly the permitted equations forced by the lexical bodies. -/
-theorem private_inputs (profile : Profile q ds) (valid : Valid q.store) (compatible : ∃ σ, Satisfies q ds σ) :
+/-- Convert any exact interpretation of private discovery into
+    the store actually returned after the eligibility filter. -/
+theorem install_model (valid : Valid q.store) (base : Conditional.Implies models (Model q.store))
+    (res : Conditional.Resolution q.store.size models (discover q ds)) :
     ∃ s, privateInputs ds q = .ok () {q with store := s} ∧ s.size = q.store.size ∧
-      Represents s (Installed q ds (Forced q ds)) := by
-  have transfer := (privateInputs_correct valid ds).congr (r := Installed q ds (Forced q ds)) (by
+      Represents s (Installed q ds (Conditional.Forced models)) := by
+  have transfer := (privateInputs_correct valid ds).congr (r := Installed q ds (Conditional.Forced models)) (by
     intro σ
-    have eqv (i ty) (slot : OpenSlot q i) : Report (discover q ds) i ty ↔ Forced q ds i ty :=
-      inferred_iff profile valid.bounded compatible slot.bound ty
+    have eqv (i ty) (slot : OpenSlot q i) : Report (discover q ds) i ty ↔ Conditional.Forced models i ty :=
+      res.principal slot.bound ty
     exact ⟨fun ⟨sat, extra⟩ => ⟨sat, fun i t slot allow forced => extra i t slot allow ((eqv _ _ slot).mpr forced)⟩,
       fun ⟨sat, extra⟩ => ⟨sat, fun i t slot allow got => extra i t slot allow ((eqv _ _ slot).mp got)⟩⟩)
-  obtain ⟨σ, model⟩ := compatible
-  obtain ⟨z, eq⟩ := transfer.success_iff.mpr ⟨σ, model.installed⟩
+  let σ := (discover q ds).resolve (fun _ => .rawWord)
+  have model : models σ := res.sound σ (resolve_fits ..)
+  have ready : Installed q ds (Conditional.Forced models) σ :=
+    ⟨base σ model,fun _ _ _ _ forced => forced σ model⟩
+  obtain ⟨z, eq⟩ := transfer.success_iff.mpr ⟨σ, ready⟩
   rw [eq] at transfer
   exact ⟨z.store, by rw [eq, ← transfer.1], transfer.2⟩
 
-theorem obtains (profile : Profile q ds) (valid : Valid q.store) (compatible : ∃ σ, Satisfies q ds σ) :
-    Obtains q ds i t ↔ ∀ σ, Installed q ds (Forced q ds) σ → σ i = t := by
-  obtain ⟨s, ok, _, rep⟩ := private_inputs profile valid compatible
+theorem obtains_model (valid : Valid q.store) (base : Conditional.Implies models (Model q.store))
+    (res : Conditional.Resolution q.store.size models (discover q ds)) :
+    Obtains q ds i t ↔ ∀ σ, Installed q ds (Conditional.Forced models) σ → σ i = t := by
+  obtain ⟨s, ok, _, rep⟩ := install_model valid base res
   simp only [Obtains, ok, EStateM.Result.ok.injEq, true_and, exists_eq_left']
   exact rep.typeOf i t
+
+theorem private_inputs (profile : Profile q ds) (valid : Valid q.store) (compatible : ∃ σ, Satisfies q ds σ) :
+    ∃ s, privateInputs ds q = .ok () {q with store := s} ∧ s.size = q.store.size ∧
+      Represents s (Installed q ds (Forced q ds)) :=
+  install_model valid (fun _ h => h.1) (module_exact profile valid.bounded compatible).resolution
+
+theorem obtains (profile : Profile q ds) (valid : Valid q.store) (compatible : ∃ σ, Satisfies q ds σ) :
+    Obtains q ds i t ↔ ∀ σ, Installed q ds (Forced q ds) σ → σ i = t :=
+  obtains_model valid (fun _ h => h.1) (module_exact profile valid.bounded compatible).resolution
 
 theorem obtains_sound (profile : Profile q ds) (valid : Valid q.store) (compatible : ∃ σ, Satisfies q ds σ)
     (found : Obtains q ds i t) : Forced q ds i t :=
@@ -74,7 +88,7 @@ theorem independent_of_fixed (slot : OpenSlot q i) (roots : ∀ v, Fixed q.store
       simp [Unification.cell, b, no] at hit
     · exact (if_neg e).trans (model.typed root hit)
 
-private theorem Installed.required (all : ∀ σ, Installed q ds chosen σ → σ i = t)
+theorem Installed.required (all : ∀ σ, Installed q ds chosen σ → σ i = t)
     (exists_ : ∃ σ, Installed q ds chosen σ) (independent : Independent q.store i) :
     OpenSlot q i ∧ Permits q ds i t ∧ chosen i t := by
   obtain ⟨σ, model⟩ := exists_

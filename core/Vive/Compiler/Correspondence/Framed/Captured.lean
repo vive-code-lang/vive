@@ -156,7 +156,7 @@ theorem Valid.observed (v : c.Valid p q last mode) (visit : Record p q policy in
 theorem Valid.initialized (v : c.Valid p q last mode) (size : initial.size = q.decl.slots.length)
     (visit : Record p q policy initial out events last seen) :
     mode.Initialized (seen c.readAt).slots c.value := by
-  intro path eq
+  intro kind path eq
   subst mode
   obtain ⟨at_,_,same⟩ := v.observed visit true
   obtain ⟨_,_,lexical⟩ := v.observed visit false

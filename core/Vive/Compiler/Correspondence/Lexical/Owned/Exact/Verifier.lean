@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Forward
+import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Sequence
 import Vive.Compiler.Correspondence.Lexical.Owned.Reader
 
 /-! Check public headers and lexical continuation protocols for all
@@ -10,29 +11,33 @@ open Core Reference
 open FrameOccupancy.Composition (Inputs)
 variable {g : Checked} {prog : Program}
 
+private def validateScripts (p : Program) (name : String) (g : Checked) (q : CheckedProc) (s : Scripts) :
+    Result (PLift (Marked.Validation q (completeRoles p.contracts (p.contracts name) [] (s.protocol (p.contracts name))) (some g))) :=
+  match s with
+  | .body plan => Marked.validate q (completeRoles p.contracts (p.contracts name) [] plan) (some g)
+  | .series target parts => Joins.validate (some g) q p.contracts (p.contracts name) target parts
+
 private def member (p : Program) (g : Checked) (name : String) (q : CheckedProc) (sel : g.findProc? name = some q) :
     Result (Member p g name q) :=
-  if (p.source name).any (fun body => (Marked.Series.candidate body).isSome) then
-    .error "requires a proof at successive joins"
-  else if local_ : q.decl.nativeLeaf.isSome = false then
+  if local_ : q.decl.nativeLeaf.isSome = false then
     if exec : q.code.all (enabled g q) then
-      match authored : p.plan name with
-      | none => .error "missing a direct source protocol"
-      | some body => do
-        let distance ← rank g q
-        let roles := completeRoles p.contracts (p.contracts name) [] body
-        let ok ← Marked.validate q roles (some g)
-        return ⟨sel,local_,body,authored,ok.down,exec,distance⟩
-    else .error "unsupported operation in a direct continuation"
+      match authored : p.scripts name with
+      | none => .error "missing the lexical source protocol"
+      | some scripts => do
+        let finish ← progress g q
+        let ok ← validateScripts p name g q scripts
+        let body := scripts.protocol (p.contracts name)
+        return ⟨sel,local_,body,by simp [Program.plan,authored,body],ok.down,exec,finish.down⟩
+    else .error "unsupported operation in a lexical continuation"
   else .error "missing local implementation"
 
 private def CheckedName (p : Program) (g : Checked) (name : String) :=
   ∀ q, g.findProc? name = some q → Compatible (p.contracts name) q.decl ∧
-    ((p.source name).isSome → Nonempty (Member p g name q))
+    ((p.definition name).isSome → Nonempty (Member p g name q))
 
 private def cover (p : Program) (g : Checked) (name : String) (q : CheckedProc) (selected : g.findProc? name = some q) :
-    Result (PLift ((p.source name).isSome → Nonempty (Member p g name q))) :=
-  if yes : (p.source name).isSome then do
+    Result (PLift ((p.definition name).isSome → Nonempty (Member p g name q))) :=
+  if yes : (p.definition name).isSome then do
     let checked ← member p g name q selected
     return ⟨fun _ => ⟨checked⟩⟩
   else .ok ⟨fun h => (yes h).elim⟩
@@ -89,7 +94,7 @@ def Emits (prog : Program) (name : String) (g : Checked) (policy : RunPolicy) (o
     (args : Slots) (m : Memory) (h : σ) (ok : Bool) (out : Slots) (n : Memory) (k : σ) :=
   ∃ raw, Provider.Execution g policy oracle (Machine.frame q args) [] m h (.returned ok raw) n k ∧ prog.publicSlots name raw = out
 
-theorem Family.emits_iff (f : Family prog g) (ctx : Session g σ) (own : (prog.source ctx.root).isSome) :
+theorem Family.definition_iff (f : Family prog g) (ctx : Session g σ) (own : (prog.definition ctx.root).isSome) :
     Produces prog (prog.environment ctx) ctx.root ctx.args ctx.mem ctx.host bit slots n k ↔
       Emits prog ctx.root g ctx.policy ctx.oracle ctx.proc ctx.args ctx.mem ctx.host bit slots n k := by
   obtain ⟨member⟩ := f.covered ctx.selected own
@@ -100,6 +105,11 @@ theorem Family.emits_iff (f : Family prog g) (ctx : Session g σ) (own : (prog.s
   · rintro ⟨raw,seen,rfl⟩
     obtain ⟨_,body⟩ := Marked.History.ofExecution seen
     exact f.backwardAt body rfl member (Running.root ctx)
+
+theorem Family.emits_iff (f : Family prog g) (ctx : Session g σ) (own : (prog.source ctx.root).isSome) :
+    Produces prog (prog.environment ctx) ctx.root ctx.args ctx.mem ctx.host bit slots n k ↔
+      Emits prog ctx.root g ctx.policy ctx.oracle ctx.proc ctx.args ctx.mem ctx.host bit slots n k := by
+  exact f.definition_iff ctx (prog.value own)
 
 namespace Certificate
 variable (cert : Certificate catalog g named root)

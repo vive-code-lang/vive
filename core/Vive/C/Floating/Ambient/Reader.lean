@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Floating.Ambient.Adapter
 import Vive.C.Floating.Parser
+import Vive.C.Floating.Ambient.Lexer
 
 /-!
 # Reading ambient C argument and guard syntax
@@ -143,11 +144,8 @@ def parameters : Read (String × List Variable) := do
   set tail
   return (f,vs)
 
-def tokenize (text : String) :=
-  Scalar.Lexer.functionTokens (text.replace "UINT64_C(0x80000000)" "UINT64_C(2147483648)")
-
 def complete (read : Read α) (text : String) : Option α := do
-  let (a, []) ← read.run (← tokenize text) | none
+  let (a, []) ← read.run (← Lexer.tokenize text) | none
   return a
 
 end Reader

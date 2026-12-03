@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordMap.Iteration.Slots
 import Vive.Core.Reference.Library.WordMap.Iteration.Next
-import Vive.Core.Reference.Library.Adapter.Partition
+import Vive.Core.Reference.Library.Adapter.Cases
 
 /-! Certify each one-call lifecycle operation using its physical input,
     output and memory terms. The next-step summary crosses the actual
@@ -79,23 +79,28 @@ def reader [DecidableEq Instr] (p : Checked) (t : Task) : Readers t p := fun s =
     | _,_,_ => none
   primitive := primitive t s }
 
-private def Correct (p : Checked) (proc : CheckedProc) (t : Task) (s : Bool) (n fuel : Nat) :=
-  ∀ d : Sample s, t.units d.cur = n → Returns p d.policy fuel (Machine.frame proc (t.args d.cur)) d.mem
-    (t.ok d.cur.head.isSome) (t.output d.cur) (t.final d.cur d.mem)
+structure Request where
+  cur : Cursor
+  ready : cur.Ready
+  policy : RunPolicy
+  mem : Memory
+def spec (t : Task) (x : Request) : Call :=
+  ⟨t.args x.cur,x.mem,x.policy,t.units x.cur,t.ok x.cur.head.isSome,t.output x.cur,t.final x.cur x.mem⟩
 
-private def validate (readers : Readers t p) (proc : CheckedProc) (s : Bool) : Option (Plan (Correct p proc t s)) := do
-  let proof ← (readers s).check proc (input t) (out s t) (t.ok s) (final := final s t)
-  return ⟨proof.cost,fun _ _ budget x h => by
-    rw [←h] at budget
-    have run := (proof.executes x).extend budget
-    rw [entry,inputs,outputs,memory] at run
-    rw [x.has]
-    exact run⟩
+def paths (r : Readers t p) : Family (spec t) Bool Mark Part p where
+  all := [false,true]
+  covers := by intro b; cases b <;> decide
+  input := Sample
+  request _ x := ⟨x.cur,x.valid,x.policy,x.mem⟩
+  complete x := ⟨_,Sample.of x.cur x.ready x.policy x.mem,rfl⟩
+  world _ := env t
+  pattern s := ⟨input t,t.ok s,out s t,final s t⟩
+  meaning _ x := by simp only [Pattern.eval,inputs,outputs,memory,spec,x.has]; rfl
+  reader := r
 
 def check (readers : Readers t p) (proc : CheckedProc) : Option (CheckedEffect p proc t) := do
-  let plan ← Plan.partition [false,true] (fun i => by cases i <;> decide) (validate readers proc)
-  return ⟨plan.cost,fun c ready policy m =>
-    plan.proves _ _ (Nat.le_refl _) _ (Sample.of c ready policy m) rfl⟩
+  let c ← (paths readers).certify? proc
+  return ⟨c.cost,fun cur ready policy m => c.executes ⟨cur,ready,policy,m⟩⟩
 
 def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (t : Task) := check (reader p t) proc
 

@@ -3,7 +3,7 @@
 Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.353 / contract 366.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `c7fa0708df3fcc990e2c339f3fba5323539a8535`.
+> **Paired edition 0.1-draft.355 / contract 368.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `eb189069af63f3a047626a602c51eb406a6bc30f`.
 <!-- edition:end -->
 
 Use a value function to compute a result from its inputs. Use a logical procedure (`fn`) to specify which of the caller’s places it reads, edits, consumes or initializes. A *place* is a typed location, such as a parameter or a field of a record. The frontend lowers both forms to Core, which checks every continuation before interpreting the procedure graph or compiling it for a native caller.
@@ -97,6 +97,8 @@ pub fn payload<T>(row:ref<Row<T>>) -> item:ref<T>@row {
 
 <a id="s-module-023"></a>
 **S-MODULE-023 - Composition by procedure.** Calls can recurse, including across source forms and package implementations. Inference must establish one consistent contract for every function in a recursive component. Calls may run indefinitely. Lexical imports must form an acyclic graph. The loader checks all declarations in each unit, including unused ones. A public function exposes a closed signature, and forwarding derives its types, modes, outcomes and effects from the imported target.
+
+A local module owns its exact declared name even when another local module has the same generated package-qualified spelling. For a package `owner` containing both `owner.a` and `a`, `import owner.a as q` selects the authored `owner.a` in either manifest order. A forward to `q.id()` retains that member’s callable grant and result. [Local scope proof](../../proofs/lean/ViveProofs/Effects/Package/Scope.lean)
 
 The checker determines admissible values, modes and capabilities at the point of use. Each procedure’s inputs, grants, effects, cleanup and export eligibility depend on that procedure and its calls. A signed value keeps its interpretation beside a byte or word view, provider, host input or opaque resource. Each projected provider formal must match its selected Core declaration. The selected entry’s contract determines the available ABI. Native grants and target requirements include reachable callees.
 
@@ -345,7 +347,7 @@ An inline array supports `batch.entries[i].row.on = batch.entries[j].row.on`. Th
 
 A logical buffer element supports the same field paths through a checked callback. In `groups[index].samples[i] = mark_group(edit groups, edit index)?` the two indices are evaluated before the call. The editor opens the current resident at the saved index, checks the inner index and writes the selected sample. Other changes the call made to the group persist. On a read, evaluating an inner index that edits the group uses a snapshot of the enclosing array. A stored buffer field can be reached through its owning record. [Buffer examples](../../core/tests/integration/objects/storage.vive) · [Callback rules](../../core/spec/SPEC.md#vc-004)
 
-A storage place exposes its element count as `.len`. Growable buffers and sparse slots also expose `.capacity` in elements. The receiver's checked type chooses the operation. A type alias such as `type Backing<T> = slots<T>` therefore has both properties. A record with fields named `len` or `capacity` reads its declared fields. A mutable slice child reports its own window length. The same property expression applies to a borrowed buffer or sparse store and to a store opened from a record. A nested selection such as `drain.entries.cells.len` measures the resident store. An expression such as `&entry.state.key` borrows the original key. Inside `with edit`, a nested path starts at the opened field. Core checks visibility and loan origin for the entire path.
+A storage place exposes its element count as `.len`. Growable buffers and sparse slots also expose `.capacity` in elements. The receiver's checked type chooses the operation. A type alias such as `type Backing<T> = slots<T>` therefore has both properties. A record with fields named `len` or `capacity` reads its declared fields. After moving `b.left.spare`, the disjoint fields `b.left.len` and `b.left.capacity` remain available. A mutable slice child reports its own window length. The same property expression applies to a borrowed buffer or sparse store and to a store opened from a record. A nested selection such as `drain.entries.cells.len` measures the resident store. An expression such as `&entry.state.key` borrows the original key. Inside `with edit`, a nested path starts at the opened field. Core checks visibility and loan origin for the entire path.
 
 `pack(tree, ..)` and `unpack(tree, ..)` use the record's field names as the local places in declaration order. Explicit operands before and after the range supply their corresponding places. When unpacking a local record or an open record from a direct import, a fresh destination acquires its field’s type. A provider can export an alias of an open record declared earlier in that provider. An existing destination retains its place, including a declared borrow origin.
 
@@ -468,11 +470,17 @@ A row can supply a floating literal such as `1.25`. It can also supply a dotted 
 
 Inside a literal family table, the brackets delimit the rows across physical lines. A comma separates successive rows and can precede a line break between tuple cells. In a procedure body the first or last cell can share its line with the adjacent bracket. At declaration level a multiline header ends the first line with `[` and begins the closing line with `]`. A trailing comma is allowed when the first row starts after the opening line and the closing bracket follows on its own line. Indentation after the table resumes from the header.
 
+Block comments in template declarations, tables and bodies can contain apparent brackets and import lines. The prepasses mask the full lexical comment while retaining each line break and scalar column, so only visible tokens delimit the table or introduce declarations. [Comment interval proof](../../proofs/lean/ViveProofs/CoreSyntax/Comments/Region.lean)
+
+For an indented declaration template, the first content row determines the indentation. A left-margin `#` or `//` comment between indented members belongs to the template. A trailing comment before the next module-level declaration retains its original site. [Template extent](../../proofs/lean/ViveProofs/Parser/Family/Block/Read.lean)
+
 A static declaration template can bind the precision in `private ambient scale_{p} p.native_expr x0*x1` from `static for p in [f32,f64]`. Expansion supplies a concrete precision and a distinct procedure name for each instance, for example when the procedure is named `scale_{p}`. A template provider effect can also include the parameter in its name. [Template grammar](grammar.ebnf)
 
 `static for shift in [4,2,1]` instantiates a scoped body for each listed literal or named place. A statement such as `drop key, pair, needle` releases its places in the written order.
 
 A static family can use a qualified operation name, such as `buffer.put`, wherever a row supplies a symbol. The substituted operation resolves normally in its defining scope. A named declaration family, such as `family AnnexB(codec)`, has an indented body of declarations. `instantiate AnnexB(hevc)` emits those declarations in the instantiating module using the same symbol and `{parameter}` substitutions as a static row. A direct import makes its named families available. The instantiating module owns the generated procedures, records and host leaves. A change to an imported family invalidates its consumers through the ordinary module dependency.
+
+Family and fragment names and their parameters are ordinary identifiers. A parameterless declaration family `family Probe()` is instantiated with `instantiate Probe()`. In a template, `expand Write_{op}({group}::{member})` substitutes the fragment name and qualified argument before expansion. [Header and application derivations](../../proofs/lean/ViveProofs/Parser/Family/Grammar/Declared.lean)
 
 A declaration family starts in the [word arithmetic mode](#select-word-arithmetic-and-floating-precision) in effect at its definition. If a preceding static loop emits several arithmetic directives, the last one determines that mode. For example, a family defined under `arithmetic wrapping` computes `0 - 1` as the maximum word even when the importing file uses checked arithmetic. A directive inside the family applies to subsequent declarations in that instance. After instantiation, the importing module resumes its own mode. A statement fragment uses the mode of the procedure that expands it. [Importer and family cases](../../core/tests/integration/source_forms/logical_calls.py)
 
@@ -586,12 +594,12 @@ ambient-term = { "!" | "-" }, ( FLOAT | "bits", "(", ambient-bits, ")" | "(", am
 ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;
 logical-declaration = ambient-declaration | logical-type-decl | code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
                     | "namespace", [ CORE-NAME ], NEWLINE
-                    | "fragment", CORE-NAME, "(", [ CORE-NAME, { ",", CORE-NAME } ], ")", NEWLINE,
+                    | fragment-header, NEWLINE,
                       INDENT, logical-statements, DEDENT
                     | family-member
-                    | "family", CORE-NAME, "(", CORE-NAME, { ",", CORE-NAME }, ")", NEWLINE,
+                    | family-header, NEWLINE,
                       INDENT, family-member, { family-member }, DEDENT
-                    | "instantiate", CORE-NAME, "(", family-constant, { ",", family-constant }, ")", NEWLINE
+                    | family-instance, NEWLINE
                     | "static", "for", family-parameters, "in", family-rows,
                       NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT ;
 (* The precision in a static template can name a parameter. Its expansion
@@ -620,7 +628,14 @@ family-member = logical-procedure | logical-provider | "arithmetic", ( "checked"
                     | "places", ( ":", frame-word | typed-names, { ",", typed-names } ), NEWLINE
                     | "signature", CORE-NAME, logical-signature, NEWLINE ;
 typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;
-family-parameters = CORE-NAME | "(", CORE-NAME, { ",", CORE-NAME }, ")" ;
+family-header = "family", template-head ;
+fragment-header = "fragment", template-head ;
+template-head = IDENT, "(", [ family-names ], ")" ;
+family-names = IDENT, { ",", IDENT } ;
+family-parameters = IDENT | "(", family-names, ")" ;
+family-instance = "instantiate", IDENT, template-arguments ;
+fragment-call = "expand", ( IDENT | family-name ), template-arguments ;
+template-arguments = "(", [ family-constant, { ",", family-constant } ], ")" ;
 (* Brackets delimit a table. Its physical lines contribute NEWLINE,
    and the first line after the table resumes the header's indentation. *)
 family-rows = "[", [ family-row, { ",", family-row } ], "]"
@@ -633,8 +648,8 @@ family-row = family-constant | "(", family-constant, { ",", family-constant }, "
 (* In template bodies the pieces of an interpolated name are adjacent.
    Each braced parameter supplies its spelling before name resolution. *)
 family-name = [ code-name ], "{", CORE-NAME, "}", { code-name | INT | "{", CORE-NAME, "}" } ;
-family-symbol = code-name, ".", IDENT, { ".", IDENT }, [ ":", ":", ( code-name | family-name | "*" ) ] ;
-family-constant = CORE-NAME | family-name | family-symbol | code-number | code-set | FLOAT | BYTE-STRING ;
+family-symbol = ( code-name | family-name ), { ".", ( IDENT | family-name ) }, [ ":", ":", ( code-name | family-name | "*" ) ] ;
+family-constant = family-symbol | INT | FLOAT | BYTE-STRING ;
 value-program = "module", path, ";", { import-decl }, { declaration } ;
 (* Package interfaces and implementation files accept these additional declarations. *)
 package-definition = "implements", IDENT, "(", [ IDENT, { ",", IDENT } ], ")", block ;
@@ -796,7 +811,7 @@ logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME } ;
 (* Each initialized local binds one destination. *)
 logical-local = logical-group | ( CORE-NAME | family-name ), [ "?" ], [ ":", frame-word ], "=", logical-value ;
 logical-line = ( "let", logical-local, { ",", logical-local } | parallel-call, [ frame-successors | "either" ] | [ call-policy ], logical-operation, logical-operand, { logical-operand }, [ frame-successors ]
-                 | "expand", CORE-NAME, "(", [ family-constant, { ",", family-constant } ], ")"
+                 | fragment-call
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
                  | frame-assignment, [ "or", "return", [ logical-values ] ]
                  | CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value
@@ -927,6 +942,8 @@ transports it.
 | [Floating place](#floating-values-in-logical-frames), e.g. `f32` | The precision of each operation in a logical frame. Private ambient operations select a host floating-point policy. | Conversions specify their own checks. See the [Core floating-point interface](../../core/spec/SPEC.md#vc-013). |
 
 #### Prelude and library types
+
+The [standard library proof](../../proofs/lean/ViveProofs/Libraries.lean) lists the operations of each maintained `surface/std` module and its documented Core provider. `Standard.load` captures the source closure. `Standard.certify` verifies each public declaration in that capture, deriving its functional contract for the expanded source and selected serial Reference worker. The checked inventory has 118 public operations across 11 modules. The integer ordering client instantiates the full unsigned word range. Collection laws assume their representation invariants and quantify over the indicated allocator policy. The deque iterator and range clients observe the loan’s length inside its scope. [Inventory and reader](../../proofs/lean/ViveProofs/Libraries/Standard.lean)
 
 The S0 prelude defines `Unit` with its sole value `()`, `Bool` with
 `true` and `false`, `Text` for valid UTF-8, and `Bytes` for octets.
@@ -1644,6 +1661,8 @@ Monomorphic inference determines one type for a parameter or result across all u
 
 <a id="s-infer-001"></a>
 **S-INFER-001 - Private scalar parameters.** In scalar-0, a private parameter may omit `: Type` when the module's calls and bodies determine its exact type. Conflicting nominal domains, conflicting Boolean and numeric uses, and unconstrained parameters all reject, including in an unused function. The compiler resolves conversion contexts after call and body constraints. Declaration order cannot choose the domain. Multiple incompatible contexts for an unresolved conversion operand require an annotation. Ordinary public value functions specify parameter and result types. [S-MODULE-004](#s-module-004) derives an entire forwarding signature from a selected imported public contract.
+
+An expected type on a record field or a propagated `Result` is retained while the receiver’s type is unresolved. In `drive(item) -> A { return item.field + sink(Read(item)); }`, the return type constrains the arithmetic and the field. The call can then resolve the procedure whose parameter gives `item` its record type. An annotated local `value:A := item?;` supplies the corresponding constraint for propagation. [Delayed projection](../../proofs/lean/ViveProofs/Inference/Discovery/Projection.lean)
 
 A replacement of a scalar local can constrain the result of a private helper. The checker also uses the declared type of a record field being assigned and revisits the assignment once the receiver’s type becomes known. Independently inferred scalar components propagate through chains of replacements at the end of an inference round. [Inference examples](../../core/tests/unit/SurfaceInference.lean)
 
@@ -4251,6 +4270,8 @@ Stripping removes ordinary symbol and debug information while retaining the dyna
 <a id="vc-018"></a>
 ### VC-018 - Errors retain the source cause
 
+In an editor diagnostic, a file name can contain colons, spaces or digits. The server uses the longest known path with a valid source address after it and publishes a diagnostic for an open file against its current text and version. [Document choice](../../proofs/lean/ViveProofs/Diagnostics/Editor/Choice.lean)
+
 Native [debug information](../../core/design/debugging.md) maps selected instructions to their authored file and line through specialization. `--debug` retains worker frames except for explicit tail transfers. `--debug-info` permits inlining. Combined instructions can share a source site, eliminated instructions may have no address, and columns and variable types can refer to generated C. Public export names and ABI remain unchanged.
 
 The [language server](../../editors/vive/README.md) resolves visible symbols through checked declarations. With `--project DIR` it uses the package's modules, features, selected implementations and archived contracts. Unsaved editor contents take precedence over disk. A versioned edit proposal does not write the file or buffer. An archive can supply a signature without a navigable definition.
@@ -4258,6 +4279,8 @@ The [language server](../../editors/vive/README.md) resolves visible symbols thr
 Diagnostics identify an originating source span, rule/contract ID, relevant prior declaration/transition and a stable error category. Generated Core errors are mapped back to the Surface operation and preserved as diagnostic detail. A suggestion is not an automatic semantic change. Structured edits must preserve comments, names, visibility and the canonical source meaning.
 
 A Reference fault reports the recorded file and line and the procedure’s source name. Import qualification and generic specialization retain the lexical name for this message. The issuing frame also identifies the selected worker symbol. [Source of the name](../../proofs/lean/ViveProofs/Diagnostics/Specialization/Restored.lean)
+
+Adapter selection for an exclusive slice or resident edit reports a missing procedure at the requesting instruction or binding. A signature diagnostic uses the declaration site, and a rejected operation uses its own site. [Selection diagnostics](../../proofs/lean/ViveProofs/Diagnostics/SliceIssues/Origin.lean)
 
 The CLI must distinguish syntax, type and admission errors, unsupported capabilities, Reference limits, runtime outcomes and host failures. Use `./surface/vive` for standalone Surface modules and `./vive` for project directories. The [build guide](../BUILDING.md) lists the commands for each source form.
 

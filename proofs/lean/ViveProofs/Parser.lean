@@ -4,7 +4,9 @@ import ViveProofs.Parser.Total.Diagnostics
 import ViveProofs.Parser.Layout.Retained.Physical
 import ViveProofs.Parser.Layout.Template.Binding
 import ViveProofs.Parser.Layout.Calls.Holes
-import ViveProofs.Parser.Family.Header
+import ViveProofs.Parser.Family.Checked
+import ViveProofs.Parser.Family.Mode.Selected
+import ViveProofs.Parser.Family.Grammar.Declared
 import ViveProofs.Parser.Family.Directive.File
 import ViveProofs.Parser.Layout.Stack
 import ViveProofs.Parser.Layout.Locations
@@ -106,6 +108,27 @@ retains its cells in source order, including maximal dotted
 symbols and qualified code members. A named code table supplies
 one row per member from the selected scope. `Family.Header.width`
 guarantees every row has one cell per distinct bound name.
+`Family.Block.read_iff` specifies the bounded header scan, complete
+consumption of its tokens, and the maximal following template body.
+`Family.Body.result_iff` also identifies the first row with insufficient
+indentation or the location of an empty template. `Body.authored`
+locates every member at a physical row of the original source.
+`Family.Declared.header_iff` and `application_iff` specify complete
+reads of named family and fragment headers and their applications.
+The resulting document fixes the template and context. For distinct
+formal names, `Document.bindings` recovers a one-to-one association
+between formal and actual positions with an exact environment lookup.
+`Family.Form.header_syntax` and `application_syntax` project the
+entire consumed stream onto its maintained EBNF production under
+one per-edition schema. Every argument retains its lexical class,
+including the member of a qualified symbol. A scanned code reference
+consists of separate tokens before substitution.
+`signature_checked` and `application_checked` give located diagnostics
+for malformed inputs.
+`Family.Mode.selected_iff` identifies the last pair of selection
+and body indices whose substituted text sets the arithmetic mode.
+`candidate_of_emission` proves the candidate search retains every
+emitted directive under arbitrary bindings.
 `Captured.authored` identifies the exact indexed LF-delimited source
 interval. `AuthoredAt.step` shows that the forward loader at this row
 and header uses precisely the tokens in the retained catalog.

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Concurrency.Blocking.Service
+import ViveProofs.Concurrency.Blocking.Supplement
 
 /-! # Deadlock freedom for a compiled worker entry
 
@@ -15,23 +15,23 @@ open Effects.Progress (Actor Actors Cursor)
 open Effects.Control (Live)
 open Reference.Scheduler (Task Activation World)
 
-def certify (p : Checked) (name : String) : Result (Plan p name) := do
-  let effects ← Effects.Control.certify p name
+def certify (p : Checked) (name : String) (contracts : Effects.Control.Contracts := Proc.providerEffect) : Result (Plan p name (contracts := contracts)) := do
+  let effects ← Effects.Control.certify p name contracts
   let worker ← External.certify (Vive.Compiler.Inspect.declarations p) p name
   return ⟨worker,effects⟩
 
-def Verified (files : Vive.Source.Files) (name : String) :=
+def Verified (files : Vive.Source.Files) (name : String) (contracts : Effects.Control.Contracts := Proc.providerEffect) :=
   ∃ program p deps, Vive.Compiler.fromFiles files = .ok program ∧
-    program.prepareRoots name = .ok (p,deps) ∧ Nonempty (Plan p name)
+    program.prepareRoots name = .ok (p,deps) ∧ Nonempty (Plan p name (contracts := contracts))
 
-def certifyFiles (files : Vive.Source.Files) (name : String) : Result (PLift (Verified files name)) :=
+def certifyFiles (files : Vive.Source.Files) (name : String) (contracts : Effects.Control.Contracts := Proc.providerEffect) : Result (PLift (Verified files name contracts)) :=
   match loaded : Vive.Compiler.fromFiles files with
   | .error why => .error why
   | .ok program =>
     match roots : program.prepareRoots name with
     | .error why => .error why
     | .ok (p,deps) => do
-      let plan ← certify p name
+      let plan ← certify p name contracts
       return ⟨program,p,deps,loaded,roots,⟨plan⟩⟩
 
 end ViveProofs.Concurrency.Blocking

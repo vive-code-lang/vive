@@ -35,6 +35,24 @@ run_cmd
     for mode in [false,true] do
       discard <| IO.ofExcept (Services.UTF8.certify text op.name (request mode) op)
 
+  -- These two C functions form both directions of a field round trip.
+  let be ← ViveProofs.Supplied.Snapshot.loadSurface "../../surface/std/be.vive"
+  for op in Reference.Library.Endian.Operation.all do
+    for mode in [false,true] do
+      discard <| IO.ofExcept (Services.Endian.certify be op.name (request mode) .big op)
+
+  -- The complete emitted text selects a loop with macros. The
+  -- size and unoptimized branches retain the scalar worker.
+  let le ← ViveProofs.Supplied.Snapshot.loadSurface "../../surface/std/le.vive"
+  discard <| IO.ofExcept (Services.Endian.certify le "write" (request true) .little .write (some false))
+  let varint ← Vive.Source.load "../../surface/tests/algorithms/storage-uvarint/source.vive"
+  discard <| IO.ofExcept (Document.certifyFiles varint "window" (request false) (profile := some false))
+
+  -- Four calls share a helper whose shifted 32-bit locals are
+  -- justified by the field widths supplied by every caller.
+  let base64 ← Vive.Compiler.load "../../core/std/base64.vive"
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) base64 "base64_encode_four")
+
   -- The range version tests stop <= length once. Each loop
   -- iteration loads start and then chases the byte it just read.
   let loops ← Vive.Compiler.load "../../core/bench/optimizer/byte-loops/loops.vive"
@@ -152,3 +170,12 @@ run_cmd
       let cut : BitDemand.Flow.Reads := fun _ _ l => (BitDemand.window? l 0xff000).getD (.full l)
       if (BitDemand.Flow.audit prepared.lowering.graph name cut).isSome then
         throwError "accepted a shortened field whose full value is returned"
+
+  -- This displacement and its matching shift select a valid big-endian
+  -- field inside the logical read. They lose the low four required bits.
+  let cut ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request true) masks "header_through_calls")
+  let defs := cut.product.unit.definitions.map fun text =>
+    (text.replace "+ 5" "+ 4").replace "(value << 8)" "(value << 16)"
+  let wrong := {cut.product.unit with definitions := defs}
+  if (Native.ViewC.Group.readGroup cut.graph "header_through_calls" cut.header.wrapper.target wrong).isOk then
+    throwError "accepted an incorrect field across a helper call"

@@ -2,6 +2,7 @@
 import Vive.Source.Instruction
 import Std
 import Vive.Source.Signature
+import Vive.Source.RecordSyntax
 
 namespace Vive.Source
 
@@ -65,48 +66,6 @@ def lineEnd (s : String) (i : Nat) : Nat :=
     if s.getUtf8Byte i h == '\n'.toNat.toUInt8 then i else lineEnd s (i+1)
   else i
 termination_by s.utf8ByteSize - i
-
-/-- Record modifiers shared by declaration admission and field projection. -/
-def recordModifiers (source : List String) : Bool × Bool × List String :=
-  let (isPrivate, words) := match source with
-    | "sealed" :: "variant" :: rest => (true, "variant" :: rest)
-    | "private" :: rest => (true, rest)
-    | rest => (false, rest)
-  match words with
-  | "mobile" :: rest => (isPrivate, true, rest)
-  | rest => (isPrivate, false, rest)
-
-/-- Split the optional borrow origin and derivations from the record's
-    field declarations. Both the checked frontend and Surface place lookup
-    consume this spelling. -/
-structure RecordMembers where
-  anchor : Option String := none
-  viaField : Option String := none
-  paired : Option (String × String) := none
-  fields : List String
-  derives : List String := []
-  reprC : Bool := false
-  alignment : Option String := none
-  allocator : Option (String × String) := none
-  deriving Inhabited
-
-def recordMembers (source : List String) : RecordMembers := Id.run do
-  let (reprC,source) := match source with
-    | "repr" :: "C" :: rest => (true, rest)
-    | rest => (false, rest)
-  let (alignment,source) := match source with
-    | "align" :: n :: rest => (some n, rest)
-    | rest => (none, rest)
-  let (allocator,source) := match source with
-    | "allocator" :: "c" :: allocate :: release :: rest => (some (allocate,release), rest)
-    | rest => (none, rest)
-  let (anchor,viaField,paired,body) := match source with
-    | "anchored" :: root :: "via" :: field :: rest => (some root, some field, none, rest)
-    | "anchored" :: root :: rest => (some root, none, none, rest)
-    | "paired" :: lhs :: rhs :: rest => (none, none, some (lhs,rhs), rest)
-    | rest => (none, none, none, rest)
-  let (fields,derives) := body.span (· != "derive")
-  return ⟨anchor,viaField,paired,fields,derives,reprC,alignment,allocator⟩
 
 inductive WordArithmetic where
   | checked | wrapping

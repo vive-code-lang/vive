@@ -19,7 +19,7 @@ private abbrev jump := literal "jump" ⋅ name
 private abbrev branch := literal "branch" ⋅ name ⋅ name
 private abbrev ret := literal "return" ⋅ Rule.alt (literal "ok") (literal "err")
 
-def instructions : Rules := [("primitive",views),("instruction",step),
+def instructions : Rules := [("primitive",views),("primitive",ref "library-op"),("instruction",step),
   ("instruction",jump),("instruction",branch),("instruction",ret)]
 
 private theorem word (s : String) : Accepts g (literal s) [s] := literal_iff.mpr rfl

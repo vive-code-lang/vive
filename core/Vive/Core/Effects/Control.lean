@@ -138,10 +138,14 @@ def Thread.callback (t : Thread) (cb : CheckedProc) : Thread :=
   let args := (Array.replicate cb.decl.args.length .opaque).set! 0 t.active.slots[0]!
   t.call cb [0] args 0 0
 
+/-- Interaction metadata used to interpret a native invocation. The
+    declaration itself is the default for every compiler check. -/
+abbrev Contracts := Proc → Option Provider
+
 /-- A callback can run any number of times. Before its next invocation,
     restore the driver's context from the exit that actually ran. -/
-def provider (p : Checked) (q : Proc) (t : Thread) : Result (Action Thread) := do
-  let some c := q.providerEffect | throw s!"'{q.sourceName}' has no provider interaction contract"
+def provider (p : Checked) (q : Proc) (t : Thread) (contracts : Contracts := Proc.providerEffect) : Result (Action Thread) := do
+  let some c := contracts q | throw s!"'{q.sourceName}' has no provider interaction contract"
   match t.active.pc, q.callback with
   | 2, _ => return t.returned true
   | 3, _ => return t.returned false
@@ -173,31 +177,31 @@ def instruction (p : Checked) (q : CheckedProc) (t : Thread) : Instr → Result 
   | .step (.protocol _) .. | .step .choice .. => throw "external protocol choice"
   | .step op yes no => pure (primitive t op yes no)
 
-def observe (p : Checked) (t : Thread) : Result (Action Thread) := do
+def observe (p : Checked) (t : Thread) (contracts : Contracts := Proc.providerEffect) : Result (Action Thread) := do
   let q ← p.procedure t.active.name
-  if q.decl.nativeLeaf.isSome then return ← provider p q.decl t
+  if q.decl.nativeLeaf.isSome then return ← provider p q.decl t contracts
   let some op := q.code[t.active.pc]? | throw "missing instruction"
   instruction p q t op
 
 def initial (q : CheckedProc) : Slots :=
   q.decl.args.toArray.mapIdx fun i a => if a.live then .atom (.input i []) else .opaque
 
-def network (p : Checked) (q : CheckedProc) : Network Thread where
+def network (p : Checked) (q : CheckedProc) (contracts : Contracts := Proc.providerEffect) : Network Thread where
   start := {active := enter q (initial q)}
-  head t := match observe p t with
+  head t := match observe p t contracts with
     | .ok a => a
     | .error msg => .unknown msg
   resume := resume p
 
-structure Certificate (p : Checked) (entry : String) where
+structure Certificate (p : Checked) (entry : String) (contracts : Contracts := Proc.providerEffect) where
   proc : CheckedProc
   found : p.procedure entry = .ok proc
-  closed : Progress.certify (network p proc) = .ok ()
+  closed : Progress.certify (network p proc contracts) = .ok ()
 
-def certify (p : Checked) (entry : String) : Result (Certificate p entry) :=
+def certify (p : Checked) (entry : String) (contracts : Contracts := Proc.providerEffect) : Result (Certificate p entry contracts) :=
   match found : p.procedure entry with
   | .error why => .error why
-  | .ok q => match ok : Progress.certify (network p q) with
+  | .ok q => match ok : Progress.certify (network p q contracts) with
     | .error why => .error why
     | .ok () => .ok ⟨q,found,ok⟩
 

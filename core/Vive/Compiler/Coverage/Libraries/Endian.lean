@@ -18,7 +18,7 @@ def endian? (p : Checked) (proc : CheckedProc) : Option Value := do
           ["Vive.Core.Reference.Library.Adapter.Implementation.executes","Vive.Core.Reference.Library.Endian.read_after_write",
            "Vive.Core.Reference.Library.Endian.write_after_read"]
           [meaning,"Widths outside 1..8 fail without publishing a result. A short view returns Error(0) before checking the value"]
-          ["A backed byte view of length below 2^64, the input words and vacant result slots"]
+          ["An empty or backed byte view of length below 2^64, the input words and vacant result slots"]
   none
 
 end Vive.Compiler.Coverage.Libraries

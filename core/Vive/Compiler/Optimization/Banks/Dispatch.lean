@@ -28,7 +28,7 @@ private theorem same_data (pair : Whole methods policy i j before after) : obser
   | error => rfl
   | tree h => cases h <;> rfl
 
-private theorem complete_data (c : Certificate p q root) (arity : args.size = c.before.decl.args.length) :
+theorem complete_data (c : Certificate p q root) (arity : args.size = c.before.decl.args.length) :
     Completes p c.before args grants cfg policy mem data out ↔ Completes q c.after args grants cfg policy mem data out :=
   completion (tracks c.linked) (c.initial arity) same_data
 

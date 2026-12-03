@@ -24,7 +24,7 @@ def usage := "vive coverage FILE [PROCEDURE [--waits] | --typing | --entries] [-
 
 open ProofReport
 
-private def typing (graph : Checked) (root : String) (proof : TypeProof graph root) : Value :=
+def typingReport (graph : Checked) (root : String) (proof : TypeProof graph root) : Value :=
   match proof with
   | .error e => unsupported graph e.procedure e.pc e.reason
   | .ok _ => proved
@@ -52,7 +52,7 @@ def declaredTyping (graph : Checked) : Value :=
   let bodies := graph.procs.filter Typing.body
   let verdict := match bodies.head? with
     | none => object [("status",encode "no bodies")]
-    | some first => typing graph first.decl.name (Typing.certify graph first.decl.name)
+    | some first => typingReport graph first.decl.name (Typing.certify graph first.decl.name)
   object [("bodies",encode bodies.length),("typing",verdict)]
 
 private def projectedProgress (graph : Checked) (root : String) : Result Value := do
@@ -139,7 +139,7 @@ def waits (p : Checked) (name : String) : Result Value := do
 def recorded : String → Bool
   | "status" | "direction" | "comparison" | "firstUnsupported" | "counts" | "workers" | "requiresTicketEvidence" => true
   | "stage" | "stageTheorem" | "loweringError" | "semantics" | "preparedSemantics" | "inputClaims" => true
-  | "sourceEngine" | "targetEngine" | "sourceCallable" | "targetCallable" | "sourceDenial" | "targetDenial" | "callableComparison" => true
+  | "scheduleOptions" | "sourceEngine" | "targetEngine" | "sourceCallable" | "targetCallable" | "sourceDenial" | "targetDenial" | "callableComparison" => true
   | _ => false
 
 def compact : Value → Value
@@ -188,7 +188,7 @@ def proofRows (p graph : Checked) (correspondence : Correspondence.Reader) (d : 
   let packet := Correspondence.Lexical.packetCheck correspondence.catalog graph named name
   let units := products p graph name
   let links := correspondence.claims graph named target checks packet
-  return [("typing",typing graph name checks.types),("scheduler",schedule),
+  return [("typing",typingReport graph name checks.types),("scheduler",schedule),
     ("workerSafety",← callPolicy graph d.name .concurrent), ("isolation",← callPolicy graph d.name .isolated)] ++
     (if concrete then [("instanceClosure",instanceClosure graph named)] else []) ++
     executionReports graph name checks ++ nativeReports graph name concrete checks correspondence.catalog units named packet links ++

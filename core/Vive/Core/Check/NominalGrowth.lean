@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Nominals
 import Vive.Core.Typing.Growth
-import Vive.Core.TypeGrowth.Sources
+import Vive.Core.TypeGrowth.Terms
 import Vive.ControlFlow.Levels.Complete
 
 /-! The complete field dependency order supplies a strict level for
@@ -28,31 +28,6 @@ theorem named (m : .named n ts ∈ terms t) : n ∈ recordDeps t := by
   exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨_,h,named hit⟩)
 termination_by sizeOf t
 decreasing_by exact Typing.Nominals.smaller h
-
-private def ownVar (outer : Bool) : Ty → List (String × Bool)
-  | .var n => [(n,outer)]
-  | _ => []
-
-private theorem occurs (t : Ty) (outer) :
-    TypeGrowth.variables t outer = ownVar outer t ++ (parts t).flatMap (fun s => TypeGrowth.variables s true) := by
-  cases t <;> simp [TypeGrowth.variables,ownVar,parts]
-
-private theorem used (m : .var x ∈ terms t) (outer) : ∃ b, (x,b) ∈ TypeGrowth.variables t outer := by
-  rw [occurs]
-  rcases mem_terms.mp m with rfl | ⟨c,h,hit⟩
-  · exact ⟨_,List.mem_append_left _ List.mem_cons_self⟩
-  obtain ⟨b,hb⟩ := used hit true
-  exact ⟨b,List.mem_append_right _ (List.mem_flatMap.mpr ⟨_,h,hb⟩)⟩
-termination_by sizeOf t
-decreasing_by exact Typing.Nominals.smaller h
-
-theorem marked (m : .var x ∈ terms t) : (x,t != .var x) ∈ TypeGrowth.variables t := by
-  obtain ⟨b,hit⟩ := used m false
-  by_cases v : ∃ n, t = Ty.var n
-  · obtain ⟨n,rfl⟩ := v
-    simp_all [TypeGrowth.variables]
-  have other : t ≠ .var x := fun bad => v ⟨_,bad⟩
-  rw [bne_iff_ne.mpr other]; simpa [TypeGrowth.under v hit] using hit
 
 abbrev Records := Std.HashMap String Record
 
@@ -121,7 +96,7 @@ theorem covered (names : Named rs ns) : Typing.Nominals.dependencies rs ⊆ edge
     intro prev
     apply supplies ns r.name site prev
     rw [names]
-    exact TypeGrowth.emits (swap slot) (marked used)
+    exact TypeGrowth.emits (swap slot) (TypeGrowth.term_marked used)
 
 theorem recursive (names : Named rs ns) (ok : TypeGrowth.check (edges rs ns) = .ok ()) :
     Ranked rs (TypeGrowth.rank (edges rs ns)) :=

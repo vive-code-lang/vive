@@ -5,9 +5,17 @@ import Vive.Core.FieldProjection
 
 namespace Vive.Core.Check
 
+/-- The original local prefix and the generated results whose loan
+    origins are resolved with the actual call operands. -/
+structure MatchResults where
+  originals? : Option (List Slot) := none
+  names : Std.HashSet String := {}
+
+def MatchResults.originals (r : MatchResults) (d : Proc) := r.originals?.getD d.locals
+
 /-- A result which is immediately matched belongs to the call expression. The
     caller can instead supply an ordinary slot to store the identical result. -/
-def matchCalls (records : List Record) (scope : ProcedureScope) (d : Proc) : Result (Proc × Std.HashSet String) := do
+def matchCalls (records : List Record) (scope : ProcedureScope) (d : Proc) : Result (Proc × MatchResults) := do
   unless d.body.any (fun l => l.words.head? == some "match call") do return (d,{})
   let mut out := {d with body := #[], labels := []}
   let mut starts := #[]
@@ -59,6 +67,6 @@ def matchCalls (records : List Record) (scope : ProcedureScope) (d : Proc) : Res
         origins := result.origins.bind (·.mapM actualOf id) }
       let call := {line with content := ["call",spec] ++ actuals ++ edge}
       Syntax.Variants.matchValue records {out with locals := out.locals ++ [slot], body := out.body.push call} line held arms
-  return ({out with labels := out.labels ++ d.labels.map fun (n,i) => (n,starts[i]!)},results)
+  return ({out with labels := out.labels ++ d.labels.map fun (n,i) => (n,starts[i]!)},⟨some d.locals,results⟩)
 
 end Vive.Core.Check

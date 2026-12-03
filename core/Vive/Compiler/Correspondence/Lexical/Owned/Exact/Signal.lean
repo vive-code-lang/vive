@@ -1,54 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Packet
-import Vive.Compiler.Correspondence.Marked.Protocol
+import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Preparation
 
 /-!
-# The next lexical observation
+# The physical observation is the next lexical action
 
-Given the replies received so far, the source protocol determines a
-single next request or return. Each test reads the initial parameters
-and earlier public replies. A caller adds one reply at a time.
+The chosen placements recover the captured values on arrival and
+at each backedge. A return or request after the final visit has the
+same public operands as the source action after those visits.
 -/
 namespace Vive.Compiler.Correspondence.Lexical.Owned.Exact
 open Core Reference Marked
-
-def received (env : Tape) (r : Exchange) := {env with calls := env.calls ++ [r]}
-
-def signal (sigs : Contracts) (sig : Signature) (env : Tape) : Protocol → List Exchange → Option Observation
-  | .returns b bs, [] => some (.returned b ((outputs sig b bs).values env))
-  | .call target bs _, [] => some (.request target ((inputs sigs target bs).values env))
-  | .call _ _ next, r :: tail => signal sigs sig (received env r) (next r.ok) tail
-  | .test t next, rest => (t.value env).bind fun b => signal sigs sig env (next b) rest
-  | _,_ => none
-
-def ask (sigs : Contracts) (sig : Signature) (args : Slots) (plan : Protocol) (history : List Exchange) :=
-  signal sigs sig ⟨args,[]⟩ plan history
-
-private def available (width : Nat) (prior : List Projection) (t : Test) :=
-  visible width prior t.lhs && visible width prior t.rhs
-
-private theorem tested {read : Responses} {prior future : List Exchange} {t : Test}
-    (ok : available width (ranges read prior) t) :
-    t.value (initial width read s prior) = t.value ⟨s,prior ++ future⟩ := by
-  obtain ⟨a,b⟩ := Bool.and_eq_true_iff.mp ok
-  simp only [Test.value,Atom.word?,same (future := future) a,same (future := future) b]
-
-/-- Expand each handoff to the occupied public positions of its
-declared mask. A read of a private position fails validation. -/
-def completeRoles (sigs : Contracts) (sig : Signature) (previous : List Projection) : Protocol → Protocol
-  | .returns ok bs =>
-    let values := outputs sig ok bs
-    if values.visible sig.width previous then .returns ok values.bindings else .unsupported "private output operand"
-  | .call target bs next =>
-    let values := inputs sigs target bs
-    if values.visible sig.width previous then
-      .call target values.bindings fun ok => completeRoles sigs sig (previous ++ [responses sigs target]) (next ok)
-    else .unsupported "private call operand"
-  | .test t next =>
-    if available sig.width previous t then .test t fun ok => completeRoles sigs sig previous (next ok)
-    else .unsupported "private condition operand"
-  | .unsupported why => .unsupported why
-  | _ => .unsupported "requires a direct lexical protocol"
 
 def Acceptable (sigs : Contracts) (sig : Signature) : Observation → Prop
   | .returned bit out => (sig.exit bit).accepts out
@@ -59,47 +20,66 @@ def observe (sigs : Contracts) (sig : Signature) : Observation → Observation
   | .request n args => .request n ((request sigs n).projection.project args)
 
 private theorem identify {sigs : Contracts} {sig : Signature} {plan : Protocol}
-    (ok : Allows ⟨whole,earlier ++ calls⟩ point (completeRoles sigs sig (ranges (responses sigs) earlier) plan) calls)
+    (ok : Allows ⟨whole,earlier ++ calls⟩ point (prepare sigs sig ps (ranges (responses sigs) earlier) plan) calls)
     (fits : Acceptable sigs sig point) :
-    signal sigs sig (initial sig.width (responses sigs) whole earlier) plan (calls.map (project (responses sigs))) =
-      some (observe sigs sig point) := by
-  induction plan generalizing earlier calls point with
-  | unsupported | free | again | enter => cases ok
+    Seeks sigs sig loop (localTape ps whole (responses sigs) earlier) plan (calls.map (project (responses sigs)))
+      (observe sigs sig point) := by
+  induction plan generalizing loop ps whole earlier calls point with
+  | unsupported | free => cases ok
+  | again =>
+    simp only [prepare] at ok
+    split at ok <;> try contradiction
+    split at ok <;> cases ok
+  | enter xs k ih =>
+    simp only [prepare] at ok
+    split at ok <;> try contradiction
+    rename_i visible_
+    cases ok with
+    | enter retained travel more =>
+      have saved := captured visible_ retained
+      apply Seeks.enter
+      rw [saved]
+      apply visits (hold := round xs k) travel
+      exact ih _ (earlier := []) more fits
   | returns b bs =>
-    simp only [completeRoles] at ok
+    simp only [prepare] at ok
     split at ok <;> try contradiction
     rename_i enough
     cases ok with
     | returns result =>
-      simp only [List.map_nil,signal]
-      rw [Packet.agrees _ enough result fits]
-      rfl
+      simp only [observe,List.map_nil]
+      have eq := Packet.actual _ enough result fits
+      change _ = sig.projection.project _ at eq
+      rw [←eq]
+      exact .returns
   | test t next ih =>
-    simp only [completeRoles] at ok
+    simp only [prepare] at ok
     split at ok <;> try contradiction
     rename_i can
     cases ok with
     | test pred more =>
-      rw [signal,tested can,pred]
-      exact ih _ more fits
+      exact .test ((tested can).trans pred) (ih _ more fits)
   | call name bs next ih =>
-    simp only [completeRoles] at ok
+    simp only [prepare] at ok
     split at ok <;> try contradiction
     rename_i enough
     cases ok with
     | request bound =>
-      simp only [List.map_nil,signal]
-      rw [Packet.agrees _ enough bound fits]
-      rfl
+      simp only [observe,List.map_nil]
+      have eq := Packet.actual _ enough bound fits
+      change _ = (request sigs name).projection.project _ at eq
+      rw [←eq]
+      exact .request
     | @call _ _ _ _ _ _ reply target _ more =>
-      have sub := ih reply.ok (earlier := earlier ++ [reply]) (by simpa [ranges,target] using more) fits
-      simpa [signal,received,initial,project] using sub
+      apply Seeks.call (reply := project (responses sigs) reply) target
+      have sub := ih reply.ok (loop := loop) (earlier := earlier ++ [reply]) (by simpa [ranges,target] using more) fits
+      simpa [received,localTape,project] using sub
 
 theorem ask_selected {sigs : Contracts} {sig : Signature}
     (ok : Allows ⟨frame,calls⟩ point (completeRoles sigs sig [] plan) calls) (fits : Acceptable sigs sig point)
     (entered : (entire sig.width).project frame = args) :
-    ask sigs sig args plan (calls.map (project (responses sigs))) = some (observe sigs sig point) := by
-  have answer := identify (earlier := []) ok fits
-  simpa [ask,initial,entered] using answer
+    asks sigs sig args plan (calls.map (project (responses sigs))) (observe sigs sig point) := by
+  have answer := identify (earlier := []) (loop := none) ok fits
+  simpa [asks,localTape,snapshot_homes,entered] using answer
 
 end Vive.Compiler.Correspondence.Lexical.Owned.Exact

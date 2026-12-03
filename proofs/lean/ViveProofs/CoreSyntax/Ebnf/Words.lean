@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.WordLiteral
+import Vive.Core.TypeSyntax
+import Vive.Core.Foreign
 import ViveProofs.Grammar.Derivation
 import ViveProofs.CoreSyntax.Header.Names
 import ViveProofs.Text.Natural
@@ -15,6 +17,8 @@ def vocabulary : Grammar.Vocabulary String where
   literal := (· == ·)
   token kind text := match kind with
     | "NAT" => text.toNat?.isSome
+    | "C-SYMBOL" => Vive.Core.Foreign.isCSymbol text
+    | "GENERIC-NAME" => (Vive.Core.nameArg text).isOk || (Vive.Core.declaredProc text).isOk
     | "WORD-LITERAL" => if let .ok (some _) := Vive.Core.wordLiteral? text then true else false
     | "NL" => text == "\n"
     | "NAME" | "LABEL" => Vive.Identifier.valid text true

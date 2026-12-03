@@ -162,7 +162,7 @@ private theorem view_symbol (built : view dispatch bodies (inst,symbol) = .ok pa
     cases eq
     rfl
 
-private theorem view_names {entries : List (ProcInstance × String)}
+theorem view_names {entries : List (ProcInstance × String)}
     (built : entries.mapM (view dispatch bodies) = .ok rows) :
     rows.map (fun pair => pair.1.decl.name) = entries.map Prod.snd := by
   induction entries generalizing rows with

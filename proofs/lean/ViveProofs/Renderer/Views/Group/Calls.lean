@@ -8,7 +8,7 @@ namespace ViveProofs.Renderer.Views.Group
 open Vive Vive.Core Reference Native ViewC.Group
 open Interleaving (Addresses Confined)
 open C.Views.Call (Site)
-variable {p : Checked} {unit : C.TranslationUnit} {im : Image p root sym unit}
+variable {p : Checked} {unit : C.TranslationUnit} {cfg : Fields p root} {im : Image p root sym unit cfg}
 variable {f g : Member p unit.definitions} {scope : Addresses} {m initial : Memory}
 variable {site : Site} {xs : List Nat} {ws : List CallWindow} {y n pc : Nat}
 variable (typed : Core.Typing.WellTyped p root notes)

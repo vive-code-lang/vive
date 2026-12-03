@@ -85,7 +85,7 @@ private def reader [DecidableEq Instr] (p : Checked) (q : Operation) (s : Bool) 
         some ⟨true,(f.set! i (.object .skipped)).set! j (reg .item),m,fun x => skipped x h⟩ else none
     | _,_ => none
 
-private def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) : Cases q.spec Bool Mark State p where
+def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) : Cases q.spec Bool Mark State p where
   all := [false,true]
   covers := by intro s; cases s <;> decide
   classify := eligible
