@@ -5,7 +5,7 @@ import ../../../../core/std/byte_ranges.vive
 places: word
 arithmetic wrapping
 
-fn shn_append storage:mutbytes packet:bytes edit index, used maximum capacity padding -> next size consumed
+fn shn_append storage:mutbytes packet:bytes val index, used maximum capacity padding -> next size consumed
   guard used <= maximum
   let written
   count = min(packet.len, maximum - used)
@@ -19,7 +19,7 @@ fn shn_append storage:mutbytes packet:bytes edit index, used maximum capacity pa
 # Decoder actions are 0 stop, 1 continue, 2 emit a channel and 3 quit.
 # Unsupported commands preserve the current packet position and return a
 # diagnostic separately, exactly as the native registered decoder does.
-fn shn_command src:bytes edit pos, limit version block shift -> next nextblock nextshift action command reason observed
+fn shn_command src:bytes val pos, limit version block shift -> next nextblock nextshift action command reason observed
   if pos > limit || limit - pos < 5 return pos, block, shift, 0, 0, 0, 0
   cmd = shn_ur(src, edit pos, limit, 2)?
   if cmd <= 3 || cmd == 7 || cmd == 8 return pos, block, shift, 2, cmd, 0, 0

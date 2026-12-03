@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from avutil.local_exports import NativeLibrary
-    from ports.observations import Observer
+    from core.tools.observations import Observer
 
 ConfigFlags = str | tuple[str, ...]
 

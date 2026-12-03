@@ -55,6 +55,18 @@ def sobel_frames():
 
 
 def map_frames():
+    # A store feeds the next row only in the forward order.
+    dst = b"!" + bytes(34)
+    full = 2**64 - 1
+    yield Frame("mark_rows", (), dst, (1, 2, 1, 33), True, bytes([32, *range(34)]))
+    yield Frame("mark_rows", (), dst, (33, 2, full, 33), True, bytes([32, 0]) + bytes([1]) * 33)
+    # The third increment no longer fits a byte. Keep both writes and the pending row marker.
+    yield Frame("mark_rows", (), b"!\xfdabc", (1, 2, 1, 3), False, b"\x02\xfd\xfe\xffc")
+    # Invalid geometry refuses after the first marker. Empty windows ignore the displacement.
+    yield Frame("mark_rows", (), dst, (1, 2, 1 << 63, 3), False, bytes(len(dst)))
+    yield Frame("mark_rows", (), dst, (full, 0, 1 << 63, 3), True, b"\x02" + dst[1:])
+    yield Frame("mark_rows", (), dst, (full, 2, 1, 0), True, dst)
+
     yield Frame("add_ratio", (), struct.pack("<9Q", *range(9)), (), True, struct.pack("<9Q", *range(2, 11)))
     for name, read, write, offset in (("shrink", 4, 2, 0), ("shifted", 4, 2, 3), ("expand", 2, 4, 0)):
         src = bytes((i * 37) % 256 for i in range(4 * 67 + 1))

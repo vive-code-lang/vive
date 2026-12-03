@@ -25,7 +25,7 @@ private fn set_duration ctx final standard flags set_key
   key = (flags >> 1) & 1
   metadata(ctx, duration, key, set_key)?
 
-fn tak_parser ctx size complete maximum available edit cursor started -> used output next_cursor next_started
+fn tak_parser ctx size complete maximum available val cursor started -> used output next_cursor next_started
   if complete != 0
     status, count, final, standard, flags = header(ctx, 0, 1, 0)?
     if status == 0

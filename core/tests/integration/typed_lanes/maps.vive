@@ -211,6 +211,18 @@ instantiate ResizeFields(shrink, u32be, u16le, 4, 2, 0)
 instantiate ResizeFields(shifted, u32be, u16le, 4, 2, 3)
 instantiate ResizeFields(expand, u16be, u32le, 2, 4, 0)
 
+private fn advance_row(edit row:mutbytes)
+  if row.len != 0
+    row[1] = row[0] + 1
+
+fn mark_rows(edit dst:mutbytes, first:word, width:word, pitch:word, rows:word)
+  for i in 0..rows
+    dst[0] = i & 255
+    let row:mutbytes
+    bytes.window row dst first width pitch rows i ?
+    advance_row(edit row)?
+    drop(row)
+
 fn add_ratio(edit dst:mutbytes)
   for i in 0..9
     x = dst.u64le[8 *% i]

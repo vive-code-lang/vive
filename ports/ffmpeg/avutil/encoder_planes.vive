@@ -9,7 +9,7 @@ arithmetic wrapping
 # Referenced input must fit its AVBufferRef. A bare AVFrame supplies its
 # own readable rows. Either form can repeat or overlap input rows, but the
 # packet and its required padding may not occupy any of those bytes.
-fn encoder_readable_plane address base capacity borrowed pitch edit width rows, packet length
+fn encoder_readable_plane address base capacity borrowed pitch val width rows, packet length
   static for field in [address, width, rows]
     guard 0 < field
   address_ok = byte_rows_within(address, 0xffffffffffffffff, width, rows, pitch)?

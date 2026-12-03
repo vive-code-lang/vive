@@ -55,7 +55,7 @@ private fn fill_frame take frame:SHNFrame, count
   drop_frame(job)?
   fail
 
-fn shn_receive job packet_size has_data edit maximum, parsed quit bit missing invalid external -> status
+fn shn_receive job packet_size has_data val maximum, parsed quit bit missing invalid external -> status
   let channels:SHNChannels, frame:SHNFrame, reserved
   on fail goto unexpected
   if !maximum

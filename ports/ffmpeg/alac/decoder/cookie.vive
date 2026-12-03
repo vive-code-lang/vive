@@ -40,7 +40,7 @@ fn alac_cookie cookie:bytes edit layout:mutbytes fallback narrow wide_fmt -> for
   return fmt, 0, 0
 
 # Return an END (1), audio element (2) or exhausted packet (0).
-fn alac_element src offsets edit pos, limit declared channel -> next action channels index why detail
+fn alac_element src offsets val pos, limit declared channel -> next action channels index why detail
   if pos > limit return pos, 0, 0, 0, 0, 0
   if limit - pos < 3 return pos, 0, 0, 0, 0, 0
   tag = av_msb_get(src, edit pos, limit, 3)?
@@ -54,7 +54,7 @@ fn alac_element src offsets edit pos, limit declared channel -> next action chan
   if offset + count > declared return pos, 0, count, offset, 2, 0
   return pos, 2, count, offset, 0, 0
 
-fn alac_prefix src edit pos, limit ch depth maximum previous -> next count extra bps compressed field_width why detail
+fn alac_prefix src val pos, limit ch depth maximum previous -> next count extra bps compressed field_width why detail
   av_msb_skip(edit pos, limit, 16)?
   explicit = av_msb_get(src, edit pos, limit, 1)?
   low = av_msb_get(src, edit pos, limit, 2)?
@@ -77,7 +77,7 @@ fn alac_prefix src edit pos, limit ch depth maximum previous -> next count extra
 
 # Stereo parameters precede per-channel predictor settings. Coefficients
 # arrive in reverse predictor order, before any Rice-coded sample data.
-fn alac_describe src edit params coeffs:mutbytes edit pos, limit channels maximum rice -> next why
+fn alac_describe src edit params coeffs:mutbytes val pos, limit channels maximum rice -> next why
   if !rice return pos, 2
   shift = av_msb_get(src, edit pos, limit, 8)?
   weight = av_msb_get(src, edit pos, limit, 8)?

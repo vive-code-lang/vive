@@ -98,7 +98,7 @@ fn pick src:bytes start end track video audio allTracks stamp -> emit
 
 # State is (cursor, clusterEnd, clusterTime), starting at (mediaStart, 0, 0).
 # EOF succeeds with track zero. Ticks are in Segment.TimestampScale units.
-fn packet_detail src:bytes segmentEnd edit cursor clusterEnd clusterTime, video audio tracksStart tracksEnd allTracks -> next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode discardNs
+fn packet_detail src:bytes segmentEnd val cursor clusterEnd clusterTime, video audio tracksStart tracksEnd allTracks -> next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode discardNs
   let tn stamp keyval blk at stop dt mode pad
   guard segmentEnd <= src.len, cursor <= segmentEnd, allTracks <= 1, video != audio
   top = open = b = a = tag = 0
@@ -160,6 +160,6 @@ fn block src:bytes start end simple clusterTime -> track pts key blockAt payload
   let pad
   track, pts, key, blockAt, payloadAt, payloadEnd, blockDuration, laceMode, pad = block_detail(..)?
 
-fn packet src:bytes segmentEnd edit cursor clusterEnd clusterTime, video audio tracksStart tracksEnd allTracks -> next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode
+fn packet src:bytes segmentEnd cursor clusterEnd clusterTime video audio tracksStart tracksEnd allTracks -> next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode
   let pad
   next, bound, base, track, pts, key, blockAt, payloadAt, payloadEnd, blockDuration, laceMode, pad = packet_detail(..)?
