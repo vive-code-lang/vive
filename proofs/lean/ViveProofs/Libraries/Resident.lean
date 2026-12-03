@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Resident.Select.Contract
+import ViveProofs.Libraries.Resident.Sort.Contract
 
-/-! # Selecting a rank in a mutable slice
+/-! # Sorting and selecting a rank in a mutable slice
 
 `Select.certify files root` checks every specialization of
 `slice_select_nth_unstable` and `slice_select_nth_unstable_by`
@@ -22,4 +23,12 @@ need representable lengths.
 reordered. It still consists of the same complete residents. The range
 proof covers endpoint scans, median-of-three decisions, the recursive
 median-of-medians fallback and insertion. `Gather.Groups` records each
-group and its median. The boundary is the selected worker's call frame. -/
+group and its median.
+
+`Unstable.certify files root` checks both corresponding in-place sort
+workers. `Unstable.NaturalWorker.correct` proves a terminating,
+successful invocation and a sorted permutation. `Unstable.byOrder`
+includes partial progress on refusal. The proof follows the initial
+direction scan, sampling, reversal, limited insertion, introsort
+and heap fallback. These results start at the selected worker's call
+frame in the serial Reference engine. -/

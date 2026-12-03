@@ -19,6 +19,45 @@ open Vive.Compiler.Optimization Selected
 open Vive.Compiler.Correspondence.Link (SameFrame)
 open FrameOccupancy.Composition (Inputs)
 
+private theorem lowering_admits (ran : Native.Lowering.prepare p root names observe (admittedByteLoans := loans)
+      (hostLayout := layout) (inputs := inputs) (policy := policy) (separate := separate) = .ok l)
+    (permit : directGate l.graph = .ok ()) :
+    gate p root = .ok () ∧ gate l.graph root = .ok () ∧ directGate l.graph = .ok () := by
+  refine ⟨?_,?_,permit⟩
+  · rw [public_gate]
+    cases raw : Capabilities.checkCallable p with
+    | ok u => exact Capabilities.checkCallableRoot_valid raw
+    | error why => rw [callable_admission ran raw]; exact permit
+  · rw [public_gate]; exact Capabilities.checkCallableRoot_valid permit
+
+/-- An issued native callable under the default optimizer and direct host
+ABI also admits invocation on the original linked graph. This includes
+all loop policies, public symbols and ordinary placement modes. -/
+theorem callable_issued (prepared : Native.prepareCallable p root symbol embedded byValue policy {} workspace = .ok entry) :
+    gate p root = .ok () ∧ gate entry.lowering.graph root = .ok () ∧ directGate entry.lowering.graph = .ok () := by
+  unfold Native.prepareCallable at prepared
+  obtain ⟨_,_,prepared⟩ := Result.bind_ok prepared
+  obtain ⟨_,abi,prepared⟩ := Result.bind_ok prepared
+  cases abi
+  obtain ⟨l,lower,prepared⟩ := Result.bind_ok prepared
+  dsimp only at prepared
+  repeat' first
+    | obtain ⟨_,_,prepared⟩ := Result.bind_ok prepared
+    | (cases Except.ok.inj prepared; exact lowering_admits lower (by assumption))
+    | (change Except.error _ = .ok entry at prepared; cases prepared)
+    | split at prepared
+
+/-- If the retained workers still need service capabilities, a rejected
+call returns the same diagnostic at every input and budget. -/
+theorem retained_denied (ran : Native.Lowering.prepare p root names observe (admittedByteLoans := loans)
+      (hostLayout := layout) (inputs := inputs) (policy := policy) (separate := separate) = .ok l)
+    (raw : directGate p = .error previous) (needs : directGate l.graph = .error why)
+    (found : p.findProc? root = some proc) :
+    Scheduler.callable p proc args request fuel memory = .error why := by
+  apply reject
+  rw [Provider.Calls.name_of found,public_gate,callable_admission ran raw]
+  exact needs
+
 variable {source : Surface.Selected input src catalog root}
 
 structure Pipeline (source : Surface.Selected input src catalog root) (target : Checked) where
@@ -63,11 +102,29 @@ theorem runWith (options : path.arbitrary = true ∨ cfg = {}) (typed : Inputs s
   rw [path.link.runWith left typed,path.connected]
   exact path.optimize.runWith right (path.linked_input typed)
 
-theorem callable (a : gate source.whole.meaning = .ok ()) (b : gate target = .ok ())
+theorem callable (a : gate source.whole.meaning path.link.before.decl.name = .ok ()) (b : gate target path.optimize.after.decl.name = .ok ())
     (typed : Inputs source.whole.meaning.records path.link.before.decl args) :
     Calls source.whole.meaning path.link.before args policy mem out ↔ Calls target path.optimize.after args policy mem out := by
   rw [Selected.allowed a,Selected.allowed b]
   exact path.runWith (.inr rfl) typed
+
+/-- The public preflight operates on the selected linked workers, whose
+analyses include the physical call graph. The interpretation supplies
+the independently selected source steps after that preflight. -/
+theorem public_source (typed : Inputs source.whole.meaning.records path.link.before.decl args) :
+    Public (gate source.graph root) (Runs source.whole.meaning path.link.before args {} policy mem) obs ↔
+      Public (gate source.graph root) (Calls source.graph path.link.after args policy mem) obs := by
+  rw [public_call path.link.target]
+  cases obs with
+  | denied => rfl
+  | completed r => simp only [Public,path.link.run typed]
+
+theorem public (gates : GateAgreement source.graph target root)
+    (typed : Inputs source.whole.meaning.records path.link.before.decl args) :
+    Public (gate source.graph root) (Runs source.whole.meaning path.link.before args {} policy mem) obs ↔
+      Public (directGate target) (Calls target path.optimize.after args policy mem) obs := by
+  rw [path.public_source typed,path.connected,←gates.2]
+  exact path.optimize.public gates (path.linked_input typed)
 
 /-- Retain the successful production result with its graph comparison. -/
 structure Product (source : Surface.Selected input src catalog root) (actual : Result α) (graph : α → Checked) where

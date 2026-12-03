@@ -5,14 +5,6 @@ namespace ViveProofs.Libraries.Resident
 
 open Vive.Core Reference Library IndexedSort
 
-theorem restore_two (fst : i ∈ args) (snd : j ∈ args)
-    (received : (args.map fun k => (packed n ((Bank.set s i a).set j b))[k]!).toArray = out) :
-    restoreArgs (moveArgs (packed n s) args) args out = packed n ((Bank.set s i a).set j b) :=
-  restore_bank received fun k absent => by
-    have left : i ≠ k := fun eq => absent (eq ▸ fst)
-    have right : j ≠ k := fun eq => absent (eq ▸ snd)
-    simp [Bank.set,left,right]
-
 theorem testEq (site : q.code[pc]? = some (.step (.cmp .eq a b) y z))
     (a_ : readArg (packed n s) a = .ok i.toUInt64) (b_ : readArg (packed n s) b = .ok j.toUInt64)
     (hi : i < UInt64.size) (hj : j < UInt64.size)
@@ -45,5 +37,17 @@ theorem restore_three (fst : i ∈ args) (snd : j ∈ args) (thd : k ∈ args)
     have y : j ≠ t := fun eq => absent (eq ▸ snd)
     have z : k ≠ t := fun eq => absent (eq ▸ thd)
     simp [Bank.set,x,y,z]
+
+theorem selectMin (site : q.code[pc]? = some (.step (.select .lt i a b a b) y z))
+    (low : left < UInt64.size) (high : right < UInt64.size)
+    (one : readArg (packed n s) a = .ok left.toUInt64) (two : readArg (packed n s) b = .ok right.toUInt64)
+    (next : At p pol q n y m (Bank.set s i (reg (min left right))) P) : At p pol q n pc m s P := by
+  refine At.write site i _ ?_ next
+  have cmp := Library.cmp_lt low high
+  by_cases smaller : left < right
+  · rw [Nat.min_eq_left (by omega)]
+    simp [runOp,one,two,cmp,smaller,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
+  · rw [Nat.min_eq_right (by omega)]
+    simp [runOp,one,two,cmp,smaller,bind,pure,Except.bind,Except.pure,Keys.packed_set,-Array.set!_eq_setIfInBounds]
 
 end ViveProofs.Libraries.Resident

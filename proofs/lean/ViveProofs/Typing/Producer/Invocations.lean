@@ -19,7 +19,7 @@ theorem Issued.parents (made : Issued q c t) (names : Names q.decl) :
   exact fun i ns v o h => made.declared names o h
 
 def arityMatches (g : Env) : Op → Prop
-  | .call n _ args _ => ∀ d ∈ (g.callee n).toList, args.length = d.args.length
+  | .call n _ args _ => Found (g.callee n) fun d => args.length = d.args.length
   | _ => True
 
 instance : Decidable (arityMatches g op) := by unfold arityMatches; split <;> infer_instance
@@ -34,7 +34,7 @@ theorem applicable_shape (h : Shape g op) : Applicable g op := by
   unfold arityMatches
   split <;> try trivial
   obtain ⟨d,at_,app⟩ := h
-  simpa [at_] using app.2.1
+  exact ⟨d,at_,app.2.1⟩
 
 theorem found_mem {d : Proc} (lookup : Check.findProc raw name = .ok d) : d ∈ raw.procs := by
   unfold Check.findProc at lookup
@@ -43,14 +43,16 @@ theorem found_mem {d : Proc} (lookup : Check.findProc raw name = .ok d) : d ∈ 
   exact (findDecl?_member hit).1
 
 theorem Links.formal {args : List Nat} (h : Links p q c)
-    (arity : ∀ d ∈ ((env p q.decl plan).callee n).toList, args.length = d.args.length)
+    (arity : Found ((env p q.decl plan).callee n) fun d => args.length = d.args.length)
     (found : Check.findProc c.scope.program n = .ok candidate) :
     (∃ d, (env p q.decl plan).callee n = some d ∧ Admission.callBoundary d = Admission.callBoundary candidate) ∧
     Described c.scope.program.records candidate ∧ args.length = candidate.args.length := by
   obtain ⟨target,lookup,same⟩ := h.calls.find found
   have at_ : (env p q.decl plan).callee n = some target.decl := by simp only [env,lookup,Option.map]
   refine ⟨⟨target.decl,at_,same⟩,h.inputs candidate (found_mem found),?_⟩
-  exact (arity _ (by simp [at_])).trans (Admission.arity_eq same)
+  obtain ⟨d,read,len⟩ := arity
+  cases Option.some.inj (read.symm.trans at_)
+  exact len.trans (Admission.arity_eq same)
 
 private theorem arriving :
     Check.Flow.promote c (.step (.call name ts args ws) y n) row = row := by
