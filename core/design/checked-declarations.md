@@ -199,7 +199,7 @@ size, alignment and destructor symbol. The destructor is trusted.
 | `sourceProgram` | Do the retained definitions and linked Core agree on completed calls, faults, memory and provider state through the whole reachable graph? |
 | `sourceSchedule` | For an entry with a worker split or scheduler operation, do the two graphs have the [same worker tree and world](../Vive/Compiler/Correspondence/Scheduling.lean) after each tick? |
 | `sourceInterleaving` | Can either graph [replay all worker actions](../Vive/Compiler/Correspondence/Scheduling/Recording.lean) with the other graph’s state after each action, allowing extra ticks for jumps? |
-| `sourceTaskWindows` | For a mutable scope, do the [selected caller and its launch helpers](../Vive/Compiler/Correspondence/Tasks/Prefix.lean) check the lexical bounds and send each worker its exact byte range? |
+| `sourceTaskWindows` | For a mutable scope, do the [selected caller and its launch helpers](../Vive/Compiler/Correspondence/Tasks/Prefix.lean) check the lexical bounds and send each worker its exact byte range and scalar arguments? |
 | `sourceSafety` | Do the [execution guarantees](../Vive/Compiler/Correspondence/Safety.lean) carry over to the authored procedure? |
 
 The [qualification report](../../benchmarks/results/2026-12-02-formal/README.md) counts the results for local entries, package members and clients with an explicit Core provider.
@@ -224,7 +224,8 @@ Surface declaration. It follows the selected caller symbolically and checks
 every nested partition and fork. The Reference scheduler returns false at
 a failed check. With valid bounds and permission to launch, a schedule
 visiting each left continuation first issues all workers before their
-bodies run. Each nonempty window starts at the requested address, every
+bodies run. Worker slots contain their authored scalar arguments, including
+literals, input values and the converted extent. Each nonempty window starts at the requested address, every
 window has its requested length, and each byte of the original view belongs
 to one worker. Launch preserves memory. The inputs are an editable byte
 view of length below 2⁶⁴ and one word per remaining parameter.
