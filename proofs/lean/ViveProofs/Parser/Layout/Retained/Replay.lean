@@ -21,7 +21,12 @@ structure AuthoredAt (capturedText : FramedText) (file : String) (codes : Frame.
   ordinary : h.declaration.words.head? ≠ some "foreign"
   extent : CoreSyntax.Logical.Capture capturedText.text row (indented row).1 (indented row).2
   parsed : Body h file (indented row).1 (row.number+1) codes body.tokens
-  metadata : ∃ mode ns exits, h.exits mode ns = .ok exits ∧ body.logical = some exits
+  ambientExits : ∃ exits, h.exits (ambient capturedText.text row.number) (prefixAt file capturedText.text row.number) = .ok exits ∧
+    body.logical = some exits
+
+theorem AuthoredAt.metadata (source : AuthoredAt capturedText file codes row h body) :
+    ∃ mode ns exits, h.exits mode ns = .ok exits ∧ body.logical = some exits :=
+  ⟨_,_,source.ambientExits⟩
 
 theorem Captured.authored (capture : Captured capturedText file proc codes resolve s) :
     ∃ row h, AuthoredAt capturedText file codes row h s.body := by
@@ -32,7 +37,7 @@ theorem Captured.authored (capture : Captured capturedText file proc codes resol
   refine ⟨row,h,by rwa [number],by rwa [number],at_.ordinary,?_,?_,?_⟩
   · rw [←exact_]; exact (numbered key).2
   · rw [←exact_,number,body]; exact at_.source
-  · rw [body]; exact at_.exits
+  · rw [number,body]; exact at_.ambientExits
 
 theorem AuthoredAt.present (source : AuthoredAt capturedText file codes row h body)
     (matches_ : ctx.headers = capturedText.headers) : headerAt ctx row = h := by
@@ -66,5 +71,20 @@ theorem AuthoredAt.step (source : AuthoredAt capturedText ctx.path ctx.codes row
     ctx.step row s = run ctx s row h body := by
   simp only [Context.step,chosen]
   exact source.forward (source.present headers)
+
+/-- When the ambient directives agree, the forward pass consumes
+    both the token stream and the exit metadata of the retained body. -/
+theorem AuthoredAt.lower {ctx : Context} {s : State} (source : AuthoredAt capturedText ctx.path ctx.codes row h body)
+    (headers : ctx.headers = capturedText.headers)
+    (chosen : directive ctx.interfaces row s.blocks.current = some .logical)
+    (mode : s.arithmetic = ambient capturedText.text row.number)
+    (ns : s.qualifier = prefixAt ctx.path capturedText.text row.number) :
+    ctx.step row s = (do
+      let ds ← Frame.lower ctx.path ctx.file h.declaration body.tokens body.logical s.blocks.shapes ctx.calls
+        (groups h s.blocks.framePlaces) s.defaults ctx.tables
+      return (s.append ds,row.after.extent (indented row).2)) := by
+  obtain ⟨e,read,ok⟩ := source.ambientExits
+  rw [source.step headers chosen,run,mode,ns,read,ok]
+  rfl
 
 end ViveProofs.Parser.Layout.Retained

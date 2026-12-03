@@ -5,6 +5,7 @@ import Vive.Compiler.Correspondence.Tables.Source
 import Vive.Compiler.Correspondence.Definitions
 import Vive.Compiler.Correspondence.Framed.Phrases
 import Vive.Compiler.Package.Load
+import Vive.Source.Comments
 
 namespace Vive.Compiler.Correspondence
 open Core
@@ -132,33 +133,36 @@ structure Scope where
   defaults : Surface.Frame.PlaceTypes
   qualifier : String
 
+def visible (hidden : Std.HashSet Nat) (row : Source.Rows.Row) :=
+  !hidden.contains row.number && Source.Rows.topLevel row.slice
+
+/-- Read the same directives as the forward loader. The header
+    inventory exposes public shapes, and prior private records are
+    also visible inside their defining file. -/
+def Scope.observe (environment : Source.FrameInterface) (file : String) (hidden : Std.HashSet Nat)
+    (s : Scope) (row : Source.Rows.Row) : Result Scope := do
+  unless visible hidden row do return s
+  let header : Source.Line := ⟨row.number,Source.lineTokens row.slice,some file,1⟩
+  let words := (environment.calls.nominals.declaration {header}).words
+  let library := match words with
+    | ["import",name] => (Vive.Std.Library.resolve name).toOption
+    | _ => none
+  let places := if Source.Bodies.isPlaceDeclaration row.slice then
+    Surface.Frame.Logical.placeTypes file row.number row.slice.toString s.defaults else .ok s.defaults
+  let namespace_ := if Source.Bodies.isNamespace row.slice then
+    Source.Bodies.namespacePrefix file row.number row.slice else .ok s.qualifier
+  return {
+    arithmetic := (Surface.Frame.arithmeticMode? row.slice).getD s.arithmetic
+    imports := library.toList ++ s.imports
+    shapes := s.shapes.add words
+    defaults := ← places
+    qualifier := ← namespace_}
+
 def preceding (schemas : Thunk (Result Layouts)) (environment : Source.FrameInterface)
-    (file : String) (prior : Array Source.Rows.Row) : Result Scope := do
-  let mut arithmetic := Source.WordArithmetic.checked
-  let mut imports := []
+    (file : String) (hidden : Std.HashSet Nat) (prior : Array Source.Rows.Row) : Result Scope := do
   let variants := (← schemas.get).privateVariants.getD file []
-  let mut shapes := variants.foldl Surface.Frame.RecordShapes.add environment.shapes
-  let mut defaults := {}
-  let mut qualifier := ""
-  for row in prior do
-    let text := row.slice.toString
-    match text.trim with
-    | "arithmetic checked" => arithmetic := .checked
-    | "arithmetic wrapping" => arithmetic := .wrapping
-    | _ => pure ()
-    -- The header inventory exposes public shapes. Earlier private
-    -- records are also visible inside the file that defines them.
-    if !text.isEmpty && !text.front.isWhitespace && text.front != '#' then
-      let header : Source.Line := ⟨row.number,Source.lineTokens row.slice,some file,1⟩
-      let words := (environment.calls.nominals.declaration {header}).words
-      shapes := shapes.add words
-      if let ["import",library] := words then
-        if let .ok lib := Vive.Std.Library.resolve library then imports := lib :: imports
-    if text.startsWith "places " || text.startsWith "places:" then
-      defaults ← Surface.Frame.Logical.placeTypes file row.number text defaults
-    if text.trimRight == "namespace" then qualifier := ""
-    if text.startsWith "namespace " then qualifier := (text.drop 10).trim ++ "_"
-  return ⟨arithmetic,imports,shapes,defaults,qualifier⟩
+  let shapes := variants.foldl Surface.Frame.RecordShapes.add environment.shapes
+  prior.foldlM (Scope.observe environment file hidden) ⟨.checked,[],shapes,{},""⟩
 
 /-- The retained inventory is keyed by one-based physical line numbers. -/
 def row? (rows : Array Source.Rows.Row) : Nat → Option Source.Rows.Row
@@ -167,7 +171,7 @@ def row? (rows : Array Source.Rows.Row) : Nat → Option Source.Rows.Row
 
 def candidate (schemas : Thunk (Result Layouts)) (environment : Source.FrameInterface)
     (file proc : String) (captured : Surface.Package.FramedText) (resolve : String → Option String)
-    (rows : Array Source.Rows.Row) (own : Bool) (item : Nat × Header) : Result (Option Authored) := do
+    (rows : Array Source.Rows.Row) (hidden : Std.HashSet Nat) (own : Bool) (item : Nat × Header) : Result (Option Authored) := do
   let (line,h) := item
   let some d := h.declaration.procedure | return none
   let sig ← declaredProc d.name
@@ -176,7 +180,7 @@ def candidate (schemas : Thunk (Result Layouts)) (environment : Source.FrameInte
   let body := (Source.Rows.indented row).1
   if !own && (body.splitOn "fn").length ≤ 1 then return none
   let tokens ← h.body file body (row.number+1) environment.codes
-  let scope ← preceding schemas environment file (rows.extract 0 (line-1))
+  let scope ← preceding schemas environment file hidden (rows.extract 0 (line-1))
   let logical ← h.exits scope.arithmetic scope.qualifier
   let source : Frame.Source := {
     signature := d.frame,body := ⟨tokens,logical⟩,types := captured.names.types,resolve,params := sig.params
@@ -197,7 +201,8 @@ def find (schemas : Thunk (Result Layouts)) (environment : Source.FrameInterface
     (resolve : String → Option String) : Result (Option Authored) :=
   let environment := {environment with tables := captured.tables}
   let headers := captured.headers.toList
-  let read := candidate schemas environment file proc captured resolve (Source.Rows.all captured.text)
+  let hidden := Source.Comments.hidden captured.text
+  let read := candidate schemas environment file proc captured resolve (Source.Rows.all captured.text) hidden
   match headers.find? (targets resolve proc) with
   | some item => read true item
   | none => headers.findSomeM? (read false)
