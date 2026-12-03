@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.Traversals
+import Vive.Compiler.Correspondence.Framed.Publications
 import Vive.Compiler.Correspondence.Whole
 
 /-! Replace every retained framed definition by its interpretation
@@ -20,7 +20,7 @@ def retained : Option Authored → Option Frame.Source
 inductive Reading (m : Whole.Member catalog v) : CheckedProc → Prop
   | original (h : retained m.authored = none) : Reading m m.proc
   | authored (h : retained m.authored = some s) (body : Body s v.context graph m.actual)
-      (loops : Body.Traversals body) : Reading m body.proc
+      (checked : body.Properties) : Reading m body.proc
 
 structure Worker (catalog : Catalog) (v : Selection.Validation src linked graph named root) where
   original : Whole.Member catalog v
@@ -32,11 +32,8 @@ def worker (m : Whole.Member catalog v) : Result (Worker catalog v) := do
   | none => return ⟨m, m.proc, .original h⟩
   | some s =>
     let q := m.actual
-    let commands := script s linked q.decl.name q.decl.origin
-    let body : Body s v.context graph q ← (Frame.certifyCommands v.context graph q commands).mapError
-      (fun reason => s!"{q.decl.sourceName}: {reason}")
-    let checked ← (Iteration.checkBody body).mapError (fun reason => s!"{q.decl.sourceName}: {reason}")
-    return ⟨m, body.proc, .authored h body (Body.traversals (s := s) body checked.property)⟩
+    let b ← (Body.certify s v.context graph q).mapError (fun reason => s!"{q.decl.sourceName}: {reason}")
+    return ⟨m, b.val.proc, .authored h b.val b.property⟩
 
 theorem Reading.name {m : Whole.Member catalog v} (r : Reading m q) : q.decl.name = m.proc.decl.name := by
   cases r with
@@ -58,8 +55,7 @@ private def workers : (ms : List (Whole.Member catalog v)) →
         unfold worker at made
         split at made
         · cases made; rfl
-        · obtain ⟨_, _, rest⟩ := Result.bind_ok made
-          obtain ⟨_, _, tail⟩ := Result.bind_ok rest
+        · obtain ⟨_, _, tail⟩ := Result.bind_ok made
           cases tail
           rfl
       let rest ← workers ms
@@ -94,9 +90,9 @@ theorem member (cert : Certificate c) (hit : cert.meaning.findProc? n = some q) 
   have same := w.reading.name.symm.trans eq
   exact ⟨w.original, cert.all ▸ List.mem_map_of_mem mem, same, same ▸ w.original.checked, w.reading⟩
 
-theorem traversals (cert : Certificate c) (hit : cert.meaning.findProc? n = some q)
+theorem properties (cert : Certificate c) (hit : cert.meaning.findProc? n = some q)
     (selected : (Whole.read catalog named n).map retained = .ok (some s)) :
-    ∃ actual, graph.findProc? n = some actual ∧ ∃ b : Body s v.context graph actual, q = b.proc ∧ Body.Traversals b := by
+    ∃ actual, graph.findProc? n = some actual ∧ ∃ b : Body s v.context graph actual, q = b.proc ∧ b.Properties := by
   obtain ⟨m, _, key, found, source⟩ := cert.member hit
   rw [←key, m.source] at selected
   have read := Except.ok.inj selected
@@ -105,6 +101,12 @@ theorem traversals (cert : Certificate c) (hit : cert.meaning.findProc? n = some
   | authored h body proof =>
     cases Option.some.inj (h.symm.trans read)
     exact ⟨m.actual, found, body, rfl, proof⟩
+
+theorem traversals (cert : Certificate c) (hit : cert.meaning.findProc? n = some q)
+    (selected : (Whole.read catalog named n).map retained = .ok (some s)) :
+    ∃ actual, graph.findProc? n = some actual ∧ ∃ b : Body s v.context graph actual, q = b.proc ∧ Body.Traversals b := by
+  obtain ⟨a,ha,b,eq,checked⟩ := cert.properties hit selected
+  exact ⟨a,ha,b,eq,checked.ranges⟩
 
 theorem framed (cert : Certificate c) (hit : cert.meaning.findProc? n = some q)
     (selected : (Whole.read catalog named n).map retained = .ok (some s)) :
