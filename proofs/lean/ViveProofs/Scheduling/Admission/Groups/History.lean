@@ -64,6 +64,17 @@ private theorem selected_site : pt ∈ positions (chosen jobs log) ↔ pt ∈ po
   · rintro ⟨⟨j,h,rfl⟩,no⟩
     exact ⟨j,List.mem_filter.mpr ⟨h,by simpa using no⟩,rfl⟩
 
+theorem deniedKey : key ∈ keys (chosen jobs log) ↔ ∃ a, (key,point a) ∈ jobs ∧ Saw log a false := by
+  constructor
+  · intro hit
+    obtain ⟨⟨_,pt⟩,on,rfl⟩ := List.mem_map.mp hit
+    obtain ⟨mem,no⟩ := List.mem_filter.mp on
+    obtain ⟨a,seen,rfl⟩ := missed_iff.mp (show pt ∈ missed log by simpa using no)
+    exact ⟨a,mem,seen⟩
+  · rintro ⟨a,mem,seen⟩
+    have hit : point a ∈ missed log := missed_iff.mpr ⟨a,seen,rfl⟩
+    exact List.mem_map.mpr ⟨(key,point a),List.mem_filter.mpr ⟨mem,by simpa⟩,rfl⟩
+
 theorem Coherent.vote (stable : Coherent p log) (all : covers jobs p) (hit : Saw log a b) :
     (!(mask (chosen jobs log)).rejects a.frame.proc a.frame.pc) = b := by
   obtain ⟨member,option_⟩ := stable.linked hit

@@ -4,7 +4,7 @@ import Vive.Core.Reference.WorkerExecution
 
 namespace Vive.Core.Native.ObjectC.Group
 open Reference
-variable {f g : Member p u} {inv : C.Scalar.Invocation} {xs : List Nat} {needed : List Nat} {y n : Nat}
+variable {f g : Member p u} {inv : C.Objects.Group.Invocation} {xs : List Nat} {needed : List Nat} {y n : Nat}
 variable (e : Edge f g needed inv xs y n) {s : Slots} {a : Argument} {j : Nat}
 
 theorem Edge.direct (pos : e.plan[j]? = some a) : a.window = none := (e.input.place _ _ pos).2

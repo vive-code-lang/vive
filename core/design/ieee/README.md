@@ -55,6 +55,12 @@ Before truncating a group, the worker checks the float encodings against [proved
 
 If a group needs replay, the worker restores the initial flags and `errno`, executes the group in order and resumes packed execution. The [Lean proofs](../../Vive/Core/Optimize/Loops/Lanes/FrontierProof.lean) cover the arithmetic chain, the replay predicates and two mask rules. Let `q` contain the exponent and quiet bit. A mask `m` preserves the quiet class if `(q & m) == q`. A conditional mask applied only when `(v & m) < t` leaves all quiet NaNs intact if `t ≤ (q & m)`. These rules cover clearing a sign and replacing subnormal results with signed zero. Native instructions and flags remain trusted. The [row comparison](../../bench/ieee/binary_rows.c) checks packed and scalar results, flags and `errno`.
 
+On x86-64, a callback can arrive with an unmasked x87 exception pending.
+Vive can switch to the export's saved controls and restore the caller's
+controls without triggering that exception. The sticky flags remain visible.
+If the controls are already correct, the runtime leaves them alone.
+See the [reentry example](../../bench/ieee/pending-x87.c).
+
 ## Ordinary machine and native tests
 
 For a quick regression, build Core and run the following from `core/` on Linux with Python 3, Clang, GCC, pthreads and libm. The harness exercises endian-aware byte transfers, generic storage, checked rejections, thread controls and callbacks. It saves the subprocess statuses in `commands.json` under the temporary directory. [Boundary runner](../../bench/ieee/check.py)

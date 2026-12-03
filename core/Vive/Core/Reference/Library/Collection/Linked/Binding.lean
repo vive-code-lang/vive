@@ -14,7 +14,8 @@ structure Context extends State where
   iter : Iter := ⟨0,0,0⟩
   node : UInt64 := 0
   arg : UInt64 := 0
-def State.bind (x : State) (i : Iter := ⟨0,0,0⟩) := Context.mk x i 0 0
+  incoming : Value := default
+def State.bind (x : State) (i : Iter := ⟨0,0,0⟩) := Context.mk x i 0 0 default
 
 namespace Context
 def word (r : Context) : String → UInt64
@@ -26,7 +27,7 @@ def storage (r : Context) : (f : Form) → Store f
   | .sparse => r.arena.rows | .owner => (r.arena.id,r.arena.links)
   | f => Store.blank f
 def input (r : Context) : Input :=
-  {policy:=r.policy,mem:=r.mem,scalar:=r.word,store:=fun s => r.storage s.kind}
+  {policy:=r.policy,mem:=r.mem,scalar:=r.word,object:=fun _ => r.incoming,store:=fun s => r.storage s.kind}
 variable (r : Context)
 @[simp] theorem list : value r.input Code.list=r.arena.pack := rfl
 @[simp] theorem token : value r.input Code.iter=r.iter.pack := rfl

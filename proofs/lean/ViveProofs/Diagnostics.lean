@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
+import ViveProofs.Diagnostics.Editor.Navigation.Supply
+import ViveProofs.Inference.Origins.Published
 import ViveProofs.Diagnostics.Editor.State.Changes
 import ViveProofs.Diagnostics.Editor.Reply
 import ViveProofs.Diagnostics.Editor.Lexical.View
@@ -91,6 +93,31 @@ ranged changes on scalars in client order. `State.changed` derives
 the text, version and outgoing notification from an actual didChange.
 `State.inspected` and `State.splice` identify the exact source slice
 validated by a versioned body replacement.
+
+`Editor.Navigation.response_iff` specifies the definition response at
+each live cursor. `Navigation.definition` follows that response to
+the protocol stream, and `requested_index` recovers validation of
+the live index under its own URI and version. `selected_iff` identifies
+the complete source token under the cursor. An indexed use takes
+priority. Named lookup reads the maximal qualifier from the source,
+considers the last visible local and then globals, and follows the
+declared record fields of a place. `checked_definition` traces each
+typed use to the binding token and type in its actual checked worker.
+`Navigation.Supplies` identifies the direct module, the mixed value
+frontend, or the admitted project image and source member that supplied
+that worker. `Navigation.named` locates the full, single-line spelling
+of a selected frame name.
+
+`Inference.Origins.frontend_origin` traces every binding recorded
+in an admitted Surface worker to its actual input formals or its own
+statement syntax. `Origins.Expression` and `Origins.Block` resolve
+each reference to the nearest same-named declaration in that lexical
+scope. They include outcome patterns, loops, task launches, nested
+blocks and declarations preceding a use. `Origins.generated` derives
+the scope judgment from the production solver. `Generated.edges`
+carries it through specialization, effect publication and finishing.
+The initial scope consists of the parameter tokens of the signature
+selected for this inference run.
 
 `Editor.Capture.loadRoots` follows the production filesystem reader
 through canonical path resolution, implementation selection, recursive

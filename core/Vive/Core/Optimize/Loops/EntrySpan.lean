@@ -175,9 +175,10 @@ private def obligation (p : CheckedProc) (r : Region) (t : Trip) (s : Span) : Op
     else if t.step == 1 && t.relation == .less then entryValue? p r t.limit else none
   return .window s.view base count s.step.toNat
 
-def covered (context : Thunk (Context p)) (r : Region) (f : Facts p) (already : Nat → Bool) : Array Nat := Id.run do
-  let some trip := f.trip | return #[]
-  if trip.postTest || !f.guards.isEmpty || r.entries.isEmpty then return #[]
+private def survey (context : Thunk (Context p)) (r : Region) (f : Facts p) (already : Nat → Bool) :
+    Array GapPlan.Demand × (GapPlan.Plan p → Array Nat) := Id.run do
+  let some trip := f.trip | return (#[], fun _ => #[])
+  if trip.postTest || !f.guards.isEmpty || r.entries.isEmpty then return (#[], fun _ => #[])
   let action := fun (context : Thunk (Context p)) => show StateM Memo (Array Nat) from do
     let mut out := #[]
     for s in f.accesses do
@@ -194,14 +195,34 @@ def covered (context : Thunk (Context p)) (r : Region) (f : Facts p) (already : 
     let c := context.get
     if c.gaps.additional.isNone then c else {c with gaps := {c.gaps with additional := none}}
   let (out,memo) := (action preliminary).run start
-  if memo.answers.isEmpty then return out
+  if memo.answers.isEmpty then return (#[], fun _ => out)
   let c := context.get
-  if c.gaps.additional.isNone then return out
+  if c.gaps.additional.isNone then return (#[], fun _ => out)
   let uses := memo.answers.toArray.filterMap fun ((pc,g),_) => demand? p pc g
-  let gaps := c.gaps.atSites uses
-  -- An exhausted walk may have asked a question without entering it in
-  -- the memo. New paths and those questions still get exact replay.
-  if memo.remaining != 0 && !uses.any gaps.proves then return out
-  return (action (Thunk.pure {c with gaps})).run' start
+  let exhausted := memo.remaining == 0
+  return (uses, fun gaps =>
+    -- Exhaustion can leave a query outside the memo. Replay also covers new paths.
+    if !exhausted && !uses.any gaps.proves then out
+    else (action (Thunk.pure {c with gaps})).run' start)
+
+/-- Share predecessor queries across the procedure while each walk keeps
+    its own entry obligations, cycle detection and remaining work. -/
+def covered (p : CheckedProc) (effects : EffectPlan) (gaps : GapPlan.Plan p)
+    (regions : Array (Region × Facts p)) (already : Nat → Bool) : Std.HashSet Nat := Id.run do
+  if regions.isEmpty then return {}
+  let context := Thunk.mk fun _ => prepare p effects gaps
+  let walks := regions.map fun (r,f) => survey context r f already
+  let mut answers := gaps.atSites (walks.flatMap Prod.fst)
+  let mut found : Std.HashSet Nat := {}
+  for (r,f) in regions, (_,finish) in walks do
+    -- An enclosing region can discharge an access that would otherwise
+    -- consume this walk's budget. Revisit only the overlapping walk.
+    let mut resume := finish
+    if !found.isEmpty && f.accesses.any (fun s => found.contains s.pc) then
+      let (uses,next) := survey context r f (fun pc => already pc || found.contains pc)
+      answers := answers.atSites uses
+      resume := next
+    for pc in resume answers do found := found.insert pc
+  return found
 
 end Vive.Core.Loops.EntrySpan

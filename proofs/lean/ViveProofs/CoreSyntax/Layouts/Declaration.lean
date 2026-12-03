@@ -18,11 +18,13 @@ structure SameDecl (a b : Declaration) : Prop where
   info : meta b = meta a
   identity : b.procedure.map mark = a.procedure.map mark
   lines : Matches Authored a.body.toList b.body.toList
+  unindexed : a.procedure = none → b = a
 
-theorem SameDecl.refl (d : Declaration) : SameDecl d d := ⟨rfl,rfl,.refl Authored.refl _⟩
+theorem SameDecl.refl (d : Declaration) : SameDecl d d := ⟨rfl,rfl,.refl Authored.refl _,fun _ => rfl⟩
 
 theorem SameDecl.trans (h : SameDecl a b) (g : SameDecl b c) : SameDecl a c :=
-  ⟨g.info.trans h.info,g.identity.trans h.identity,h.lines.trans g.lines (fun _ _ _ => Authored.trans)⟩
+  ⟨g.info.trans h.info,g.identity.trans h.identity,h.lines.trans g.lines (fun _ _ _ => Authored.trans),
+    fun no => let same := h.unindexed no; (g.unindexed (same.symm ▸ no)).trans same⟩
 
 theorem SameDecl.header (h : SameDecl a b) : b.header = a.header := by
   have eq := congrArg Declaration.header h.info
@@ -60,13 +62,13 @@ theorem declaration (h : expandDeclaration frames path a = .ok b) : SameDecl a b
     have tag := groups_mark (origin parsed)
     obtain ⟨rows,map,h⟩ := Result.bind_ok h
     cases h
-    exact ⟨rfl, by simp [first,tag], Matches.array (fun _ _ => binding) map⟩
+    exact ⟨rfl, by simp [first,tag], Matches.array (fun _ _ => binding) map,by simp [first]⟩
 
 theorem annotated_decl (facts) (path) (d : Declaration) : SameDecl d (annotate facts path d) := by
   unfold annotate
   cases e : d.procedure
   · exact .refl _
-  · exact ⟨rfl, by simp [e,mark], .refl Authored.refl _⟩
+  · exact ⟨rfl, by simp [e,mark], .refl Authored.refl _,by simp [e]⟩
 
 structure SameUnit (a b : Module) : Prop where
   file : b.file = a.file

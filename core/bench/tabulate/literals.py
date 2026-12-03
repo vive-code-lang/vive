@@ -62,6 +62,7 @@ def check(bins):
         lib.write_text("private table hidden u8\n  7\nend\n")
         assert not subprocess.check_output([bins / "nativeC", "tables", lib], text=True).strip()
         invalid(bins, src, "import data.vive\n" + wrapper("hidden"), 3, "is private")
+        invalid(bins, lib, "policy table data u8 offsets ends u8\n  12 34\nend\n", 1, "expected an import")
         lib.write_text('table bytes u8 offsets ends u16\n  0 "é # "\n  ""\n  "\\xFF\\0"\nend\n')
         rows = subprocess.check_output([bins / "nativeC", "tables", lib], text=True).splitlines()
         assert rows[0].split() == ["bytes", "8", "0", "195", "169", "32", "35", "32", "255", "0"]

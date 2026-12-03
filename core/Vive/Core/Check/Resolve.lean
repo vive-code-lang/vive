@@ -120,7 +120,7 @@ def Check.resolveLane (scope : OperandScope) (target : String) (op : IR.LaneOp)
   let use ← op.arguments args "0" IR.LaneWidth.parse?
   return .bin (.lanes op use.width) (← scope.typed target .word) (← scope.word use.left) (← scope.word use.right)
 
-private def resolveWordOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
+def Check.resolveWordOp (p : Program) (d : OperandScope) (words : List String) : Result Op := do
   let w := d.word
   let dst := fun n => d.typed n .word
   match words with

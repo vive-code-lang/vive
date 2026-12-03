@@ -8,7 +8,7 @@ namespace Vive.Core.Native.ObjectC.Group
 open Machine (Scope)
 open C.Objects.Machine (Code)
 open C.Objects.Group (Statement Route)
-open C.Scalar (Invocation)
+open C.Objects.Group (Invocation)
 open Analysis.Reachable
 
 abbrev Key := String × String
@@ -98,11 +98,11 @@ def edge (site : Invocation) (xs : List Nat) (y n : Nat) : Result (Edge caller c
       else throw "different argument cells or passing modes"
   else throw "different callee, arity or return labels"
 
-def Edge.permits {f g : Member p u} {inv : C.Scalar.Invocation} (e : Edge f g req inv xs y n) (pc : Nat) :=
+def Edge.permits {f g : Member p u} {inv : C.Objects.Group.Invocation} (e : Edge f g req inv xs y n) (pc : Nat) :=
   available (f.scope req) (guards f.anchors pc) e.plan ∧
     ∀ ok : Bool, guards f.anchors pc ⊆ guards f.anchors (if ok then y else n)
 
-instance {f g : Member p u} {inv : C.Scalar.Invocation} {e : Edge f g req inv xs y n} : Decidable (e.permits pc) := by
+instance {f g : Member p u} {inv : C.Objects.Group.Invocation} {e : Edge f g req inv xs y n} : Decidable (e.permits pc) := by
   unfold Edge.permits; infer_instance
 
 end Vive.Core.Native.ObjectC.Group

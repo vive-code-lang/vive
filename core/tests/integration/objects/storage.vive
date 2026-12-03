@@ -231,18 +231,19 @@ private fn replace_value(edit item:word, value:word) -> old:word
   old = saved
 
 private fn replace_at(edit items:buffer<word>, index:word, value:word) -> old:word
-  edit.call(replace_value, items, index, value, old) ?
+  edit.call(replace_value, items, index, ..) ?
 
 fn edit_buffer() -> result:word
   let holder:slots<buffer<word>>, items:buffer<word>
-  let previous old:word
   slots.init holder 1 ?
   on fail drop(holder)
   buffer.init items 2 ?
   first = 7
   buffer.put items first else refused
   slots.put holder 0 items else refused
-  edit.call(replace_at, holder, 0, 0, 4, previous) ?
+  index = 0
+  value = 4
+  edit.call replace_at holder 0 .. previous ?
   guard previous == 7
   if try edit.call(replace_at, holder, 0, 1, 9, old)
     drop holder
@@ -260,6 +261,9 @@ fn edit_buffer() -> result:word
 
 private record Sample index:word value:f32 derive copy forget
 
+private fn snapshot<T>(edit item:T) -> saved:T
+  dup saved item
+
 fn repeat_sample(count bits:word) -> result:word
   let value:f32, samples:buffer<Sample>, observed:word
   fp.from_bits value bits ?
@@ -275,7 +279,8 @@ fn repeat_sample(count bits:word) -> result:word
   last = count - 1
   if last > 0
     guard samples[last].index == 0
-  value = samples[last].value
+  edit.call snapshot samples last .. ?
+  value = saved.value
   fp.bits observed value
   drop samples
   return observed

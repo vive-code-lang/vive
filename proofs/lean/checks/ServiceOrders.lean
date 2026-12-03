@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
+import Vive.Compiler.Service.Worker.Schedules
 import ViveProofs.Concurrency.Communication.Service
 
 /-! A transaction waits for a word from a nested publisher. The
@@ -52,9 +53,72 @@ private def witness : Result (PLift Different) :=
       then return ⟨p,compiled,x,hit⟩
     throw "unexpected FIFO receipts"
 
+namespace NativeBankOrder
+open Vive.Compiler.Service
+
+/-- Both arms begin without private rows. The first nested call to issue
+    receives the denied identity, so the result identifies that arm. -/
+private def program := "private proc issue cold in result:word ok result err result
+  locals data:owner
+  owner.from data 11 else refused
+  drop data
+  set result 11
+  return ok
+refused:
+  set result 0
+  return err
+end
+private proc forward cold in result:word ok result err result
+  call issue result -> next next
+next:
+  add result result 1
+  return ok
+end
+proc main in left?:word right?:word ok left right err left right
+  set left 0
+  set right 0
+  fork forward forward with left -> done done
+done:
+  return ok
+end"
+
+private def deny : Vive.Runtime.Service.RunOptions := {deny := some (2^63,0)}
+private def first := List.replicate 30 0
+private def second := List.replicate 30 1
+
+private def words (r : Vive.C.Service.Response) := r.report.map (·.rows.map (·.word))
+
+private def Disagreement :=
+  ∃ p, Vive.Compiler.fromSource program = .ok p ∧ ∃ c, product p = .ok c ∧
+    ∃ conflict : Worker.Schedules.Conflict c deny first second,
+      words conflict.first = some [some 1,some 12] ∧ words conflict.second = some [some 12,some 1] ∧
+        ¬Nonempty (Worker.Schedules.Certificate c)
+
+def witness : Result (PLift Disagreement) :=
+  match source : Vive.Compiler.fromSource program with
+  | .error e => .error e
+  | .ok p => match issued : product p with
+    | .error e => .error e
+    | .ok c => do
+      let conflict ← Worker.Schedules.conflict c deny first second
+      if hit : words conflict.first = some [some 1,some 12] ∧ words conflict.second = some [some 12,some 1]
+        then return ⟨p,source,c,issued,conflict,hit.1,hit.2,conflict.refutes⟩
+      throw "unexpected nested allocation identities"
+
+end NativeBankOrder
+
+private def native (files : Vive.Source.Files) : IO Unit := do
+  let p ← IO.ofExcept (Vive.Compiler.fromFiles files)
+  let product ← IO.ofExcept (Vive.Compiler.Service.product p)
+  discard <| IO.ofExcept (Vive.Compiler.Service.Worker.Schedules.certify product)
+
 run_cmd
   let files ← Vive.Source.load "../../core/examples/service.vive"
   discard <| IO.ofExcept (certifyFiles files)
   let recursive ← Vive.Source.load "../../core/bench/optimizer/scratch/fixtures/nested.vive"
   discard <| IO.ofExcept (certifyFiles recursive)
   discard <| IO.ofExcept witness
+  native files
+  native recursive
+  native (← Vive.Source.load "../../core/tests/integration/linked_calls/private-banks.vive")
+  discard <| IO.ofExcept NativeBankOrder.witness

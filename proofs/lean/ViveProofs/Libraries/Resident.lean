@@ -1,10 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Resident.Directional
-import ViveProofs.Libraries.Resident.Stable.Apply.Contract
-import ViveProofs.Libraries.Resident.Stable.IndexPlan.Worker
-import ViveProofs.Libraries.Resident.Stable.RunEnd.Worker
-import ViveProofs.Libraries.Resident.Stable.RunIndices.Worker
-import ViveProofs.Libraries.Resident.Stable.InPlace.Worker
+import ViveProofs.Libraries.Resident.Stable.Contract
+import ViveProofs.Libraries.Resident.KeySort
 
 /-! # Sorting and selecting a rank in a mutable slice
 
@@ -42,34 +39,24 @@ recognizes a configured comparison whose policy field selects the
 declared order or its reverse. `Directional.select` and `.sort`
 then discharge the comparator premise for every flag and typed key.
 
-`Stable.Apply.correct` covers the cycle walk shared by stable and
-cached-key slice sorting. Given a destination-to-source permutation,
-each resident ends at its prescribed destination, and the plan
-becomes the identity in the selected range. The bound of `4 + 19n`
-Reference instructions includes the nested exchange workers. If the
-plan orders keys with ties in source order, `Applied.stable` proves
-that the resulting slice has the same stable order.
+`Stable.certify files root` checks the selected `slice_sort` and
+`slice_sort_by` specializations. `Stable.NaturalWorker.correct`
+proves successful termination and a sorted permutation whose ties
+keep their original order, for every allocation policy. It has the
+same typed window and key requirements as the unstable sort.
+`Stable.byOrder` uses an exact three-way read-only comparator;
+on a permitted refusal the complete residents still form a
+permutation with ties in their original order.
 
-`Stable.IndexPlan.worker` checks the bottom-up plan on two scratch
-buffers and a nonempty view. It starts with the identity map and
-merges adjacent runs, choosing the left index when keys tie. On
-success it produces a permutation ordered by key and original
-position. It preserves the residents, policy, scratch allocation
-identities and memory on both outcomes. The comparator must give
-the exact three-way code, or a permitted refusal. `Stable.natural`
-discharges that premise for the declared structural order.
-
-`Stable.RunEnd.worker` finds a maximal nondecreasing or strictly
-decreasing natural run. A tie ends a descending run. The positions
-written by `Stable.RunIndices.worker` enumerate the original run
-forward or backward, and `Filling.full` gives their stable order.
-
-`Stable.InPlace.worker` proves termination and sortedness of the
-allocation-free fallback on a nonempty window. Binary lower and
-upper bounds choose cuts such that each rotation moves residents
-across strictly unequal keys. `Splice.worker` composes recursive
-merges and `Motion.positions` identifies an original position for
-every resident. Equal keys retain their relative order, including
-when a later comparison refuses. Both outcomes preserve memory.
+The proof follows maximal natural runs, the two-run shortcut and
+bottom-up index planning. `Stable.Apply.correct` applies any
+destination-to-source permutation within `4 + 19n` Reference
+instructions including nested exchanges. The allocation-free
+`Stable.InPlace.worker` uses lower and upper bounds so rotations
+cross strictly unequal keys. The public worker takes this fallback
+for short mixed runs or a scratch allocation refusal. A comparator
+refusal on the planned path preserves the original array. The
+exact `Scratch.Path.after` accounts for each attempt, issued
+identity and release. Held capacity is restored on every return.
 
 These results start at the selected worker's serial Reference frame. -/
