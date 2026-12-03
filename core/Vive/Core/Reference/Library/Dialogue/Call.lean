@@ -15,18 +15,18 @@ theorem Replies.length {r : Replies} (h : r.covers n) (ok : Bool) : (r.on ok).si
   · exact h.1
 
 abbrev Resume (p : Checked) (q : CheckedProc) (s : Cells) (args : List Nat) (y n : Nat) (stack : List Saved)
-    (r : Replies) (ok : Bool) :=
-  Plan p q (if ok then y else n) ((r.on ok).restore s args) (stack.map Saved.prior)
+    (r : Replies) (ok : Bool) (ending : Ending := returned) :=
+  Plan p q (if ok then y else n) ((r.on ok).restore s args) (stack.map Saved.prior) ending
 
-variable {r : Replies} {q : CheckedProc} {s : Cells} {args : List Nat} {e : Env}
+variable {r : Replies} {q : CheckedProc} {s : Cells} {args : List Nat} {e : Env} {ending : Ending}
 
-theorem Resume.continues (body : Resume p q s args y n stack r ok) (size : r.covers args.length)
+theorem Resume.continues (body : Resume p q s args y n stack r ok ending) (size : r.covers args.length)
     (valid : (r.on ok).holds (e.slots (s.gather args)) slots)
     (supplied : Supplied p oracle body.script (e.bind slots m) host) :
     Continues p e.policy oracle (Provider.save (site q pc s e) args [] y n) (e.stack stack)
         (.returned ok slots) m host stop mem final ↔
-      Runs p oracle body.script (e.bind slots m) host stop mem final := by
-  have h := body.sound (stop := stop) (mem := mem) (final := final) supplied
+      Then ending p oracle body.script (e.bind slots m) host stop mem final := by
+  have h := body.follows (stop := stop) (mem := mem) (final := final) supplied
   rw [Env.older] at h
   change Execution p e.policy oracle ⟨q,if ok then y else n,(e.bind slots m).slots ((r.on ok).restore s args)⟩
     (e.stack stack) m host stop mem final ↔ _ at h
@@ -35,10 +35,10 @@ theorem Resume.continues (body : Resume p q s args y n stack r ok) (size : r.cov
 
 def Plan.call (loc : q.code[pc]? = some (.step (.call name types args []) y n))
     (found : findProc p name = .ok callee) (size : r.covers args.length)
-    (after : ∀ ok, Resume p q s args y n stack r ok) :
-    Plan p q pc s stack where
+    (after : ∀ ok, Resume p q s args y n stack r ok ending) :
+    Plan p q pc s stack ending where
   script := .call (target name callee) (s.gather args) r (after true).script (after false).script
-  sound := by
+  follows := by
     intro σ oracle e host stop mem final given
     have selected (ok : Bool) : (if ok then (after true).script else (after false).script) =
         (after ok).script := by cases ok <;> rfl
@@ -47,7 +47,7 @@ def Plan.call (loc : q.code[pc]? = some (.step (.call name types args []) y n))
           Supplied p oracle (after ok).script (e.bind slots m) k := by
       obtain ⟨ok,slots,eq,h,more⟩ := given _ _ _ ran
       exact ⟨ok,slots,eq,h,by cases ok <;> exact more⟩
-    rw [Execution.invoked (f := site q pc s e) loc (prepared e s args) found, Runs.call]
+    rw [Execution.invoked (f := site q pc s e) loc (prepared e s args) found, Then.call]
     simp only [selected]
     constructor
     · rintro ⟨reply,m,k,call,rest⟩
