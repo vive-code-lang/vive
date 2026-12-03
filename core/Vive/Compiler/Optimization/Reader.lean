@@ -57,7 +57,7 @@ private def checkRule (graph : Checked) (proc : CheckedProc) (hints : ExitHints)
     checkExpansion views pc (.inlined (y := y) (n := n) summary) exit workers mask positions j
   | .step (.cmp fn x z) y n,.step (.select op d a b t f) yes no => do
     let j : Instr := .step (.select op d a b t f) yes no
-    let sel ← LiteralBranches.find? proc y n
+    let sel ← LiteralBranches.assignments? proc y n
     checkExpansion views pc (.literals (fn := fn) (a := x) (b := z) sel) exit workers mask positions j
   | .step (.cmp fn x z) y n,.jump dst => do
     if let some h := checkPlaces mask positions facts (.step (.cmp fn x z) y n) (.jump dst) then
