@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Typing.Objects
 import Vive.Core.Check.Operands
 import Vive.Core.Check.Refusals
 import Vive.Core.CallFrame
@@ -70,17 +71,19 @@ def Nominal (rs : List Record) (r : Record) : Prop :=
 
 instance : Decidable (Nominal rs r) := by unfold Nominal; infer_instance
 
+def Env.projectField (g : Env) (t : Ty) (j : Nat) : Option Ty := do
+  let .named n args := t | none
+  let r ← g.record n
+  let f ← (r.fieldsAt args)[j]?
+  guard (r.cases.isEmpty && r.canReadFieldFrom (some g.caller.origin) f.name)
+  return f.ty
+
 /-- Projection follows the actual indices from the outer record inwards. -/
 def Env.project (g : Env) (i : Nat) (path : PlacePath) : Option Ty := do
   let base ← g.slots[i]?
   guard (!path.indirect || base.ty matches .ref _)
   let root := if path.indirect then base.ty.referent else base.ty
-  path.fieldsRev.reverse.foldlM (init := root) fun t j => do
-    let .named n args := t | none
-    let r ← g.record n
-    let f ← (r.fieldsAt args)[j]?
-    guard (r.cases.isEmpty && r.canReadFieldFrom (some g.caller.origin) f.name)
-    return f.ty
+  path.fieldsRev.reverse.foldlM g.projectField root
 
 private def intSource (g : Env) (dst : Ty) (op : IntFn) (a b : Arg) : Option Ty :=
   if op.compares || op == .cast || op == .bits then
@@ -89,11 +92,11 @@ private def intSource (g : Env) (dst : Ty) (op : IntFn) (a b : Arg) : Option Ty 
     | _,_ => none
   else some dst
 
-private def intArg (g : Env) (ty : Ty) (src : IntDomain) (assign : Bool) : Arg → Prop
+def Env.intArg (g : Env) (ty : Ty) (src : IntDomain) (assign : Bool) : Arg → Prop
   | .reg i => i < g.slots.size ∧ g.ty i = ty
   | .lit n => intWord (src.rep.decode n) = n ∧ (assign = true → src.contains (src.rep.decode n))
 
-private instance : Decidable (intArg g ty src assign a) := by cases a <;> unfold intArg <;> infer_instance
+instance (g : Env) : Decidable (g.intArg ty src assign a) := by cases a <;> unfold Env.intArg <;> infer_instance
 
 def Scalar (g : Env) (dst : Ty) : ScalarInstr → Prop
   -- An integer domain need not identify a distinct slot type. Raw
@@ -103,8 +106,8 @@ def Scalar (g : Env) (dst : Ty) : ScalarInstr → Prop
     (if i.fn.compares then dst = .boolean ∧ i.dst = .word else dst.intDomain? = some i.dst) ∧
     (i.fn.checked ∨ i.fn == .set ∨ i.dst.unrestricted) ∧
     Found (intSource g dst i.fn a b) fun ty => Found ty.intDomain? fun src =>
-      src.rep = i.src ∧ intArg g ty src (i.fn == .set) a ∧
-      ((i.fn.unary ∧ b = .lit 0) ∨ (!i.fn.unary ∧ intArg g ty src false b))
+      src.rep = i.src ∧ g.intArg ty src (i.fn == .set) a ∧
+      ((i.fn.unary ∧ b = .lit 0) ∨ (!i.fn.unary ∧ g.intArg ty src false b))
   | .copy a => dst = g.ty a
   | .project a path => g.project a path = some dst
   | .boolSet _ => dst = .boolean
@@ -121,14 +124,14 @@ def Scalar (g : Env) (dst : Ty) : ScalarInstr → Prop
 
 instance : Decidable (Scalar g t op) := by unfold Scalar; split <;> infer_instance
 
-private def fields (g : Env) (t : Ty) : Option (List Ty) := do
+def Env.fields (g : Env) (t : Ty) : Option (List Ty) := do
   if let .array n elem := t then return List.replicate n elem
   let .named n args := t | none
   let r ← g.record n
   guard (r.cases.isEmpty && r.canOpenFrom (some g.caller.origin))
   return (r.fieldsAt args).map (·.ty)
 
-private def payload (g : Env) (t : Ty) (tag : Nat) (opening borrowed : Bool) : Option (List Ty) := do
+def Env.payload (g : Env) (t : Ty) (tag : Nat) (opening borrowed : Bool) : Option (List Ty) := do
   guard ((t matches .ref _) == borrowed)
   let .named n args := t.referent | none
   let r ← g.record n
@@ -173,8 +176,9 @@ def Object (g : Env) : ObjectOp Nat Arg → Prop
   | .fill d a n => g.ty d = .array n (g.ty a)
   | .view d a .. => (g.ty d).isTypedView ∧ (g.ty a).isByteView ∧
       ((g.ty d).isExclusiveView → g.ty a = .mutbytes)
-  | .read d a .. => (g.ty a).isTypedView ∧ element (g.ty a) = some (g.ty d)
-  | .write a _ v _ => g.ty a = .view true (g.ty v)
+  | .read d a _ shape => (g.ty a).isTypedView ∧ element (g.ty a) = some (g.ty d) ∧
+      shape.describes g.records (g.ty d)
+  | .write a _ v shape => g.ty a = .view true (g.ty v) ∧ shape.describes g.records (g.ty v)
 
 instance : Decidable (Object g op) := by unfold Object; split <;> infer_instance
 
@@ -234,9 +238,9 @@ def Shape (g : Env) : Op → Prop
   | .divmod q r .. => g.ty q = .word ∧ g.ty r = .word ∧ q ≠ r
   | .move a d => a ≠ d ∧ g.ty d = g.ty a ∧ (g.ty a).isBorrowed = false
   | .drop i => (g.ty i).isBorrowed → g.caller.args.length ≤ i ∨ (g.slot i).origins.isSome
-  | .pack a ids | .unpack a ids => (a :: ids).Nodup ∧ fields g (g.ty a) = some (ids.map g.ty)
-  | .inject d tag ids => (d :: ids).Nodup ∧ payload g (g.ty d) tag false false = some (ids.map g.ty)
-  | .caseOf s tag ids borrowed => (s :: ids).Nodup ∧ payload g (g.ty s) tag true borrowed = some (ids.map g.ty)
+  | .pack a ids | .unpack a ids => (a :: ids).Nodup ∧ g.fields (g.ty a) = some (ids.map g.ty)
+  | .inject d tag ids => (d :: ids).Nodup ∧ g.payload (g.ty d) tag false false = some (ids.map g.ty)
+  | .caseOf s tag ids borrowed => (s :: ids).Nodup ∧ g.payload (g.ty s) tag true borrowed = some (ids.map g.ty)
   | .alloc d _ | .fromWords d _ | .store d .. => g.ty d = .owner
   | .load d a _ => g.ty d = .word ∧ g.ty a ∈ [.owner, .span, .ref .owner]
   | .byteLoad d a .. => g.ty d = .word ∧ (g.ty a).isByteView
@@ -255,7 +259,7 @@ def Shape (g : Env) : Op → Prop
   | .relateRefs _ d a b => g.ty d = .word ∧ (g.ty a matches .ref _) ∧ g.ty a = g.ty b
   | .cellNew a e | .cellTake a e => g.ty a = .cell (g.ty e)
   | .exchangeField a _ f e => a ≠ e ∧ (g.ty a matches .slots (.named ..)) ∧
-      (element (g.ty a) >>= fields g >>= (·[f]?)) = some (g.ty e)
+      (element (g.ty a) >>= g.fields >>= (·[f]?)) = some (g.ty e)
   | .init a _ | .shrinkTo a _ | .swap a .. | .copyWithin a .. | .extendWithin a .. | .reverseRange a .. =>
       (g.ty a matches .buf _)
   | .reserve a _ => (g.ty a matches .owner | .buf _ | .slots _)
