@@ -2,6 +2,7 @@
 import ViveProofs.Packages.Loaded
 import Vive.Core.Typing.Contracts
 import ViveProofs.Packages.Grants
+import ViveProofs.Packages.Grants.Order
 
 /-! VC-012. The package producer publishes a checked body and a
     calling contract for each row admitted by the Core checker. -/
@@ -53,6 +54,7 @@ def markBody (hidden : Bool) (q : CheckedProc) := {q with decl := mark hidden q.
 
 structure ABI (producer selected : Checked) (n : String) (q : CheckedProc) (a : LinkedWorker) : Prop where
   symbol : a.symbol = workerSymbol producer.records q ⟨n,[]⟩
+  ordered : Grants.Ordered a.grants
   grants : ∀ k, k ∈ a.grants ↔ Grants.Requires selected n k
   banks : a.banks ↔ Environment.Requires selected n 0
   fp : a.fp ↔ Environment.Requires selected n 1
@@ -87,7 +89,7 @@ theorem described {get : DescribeMember} (ran : describeMember p deps names = .o
   obtain ⟨isolated,isolation,done⟩ := Result.bind_ok more
   cases done
   refine ⟨g,selected,fun source q without needs => ⟨rfl,rfl,?_,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩⟩
-  exact ⟨rfl,fun k => Grants.originGrants_iff computed,Environment.environment_iff _ _ _,
+  exact ⟨rfl,Grants.ordered _,fun k => (Grants.ordered_mem _).trans (Grants.originGrants_iff computed),Environment.environment_iff _ _ _,
     Environment.environment_iff _ _ _,Environment.environment_iff _ _ _,rfl,rfl,⟨faulty,faults,rfl⟩,
     ⟨unsafe_,safety,rfl⟩,⟨isolated,isolation,rfl⟩⟩
 

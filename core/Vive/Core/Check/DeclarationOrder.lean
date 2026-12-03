@@ -1,41 +1,22 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.TypeGrowth
+import Vive.ControlFlow.Levels
 
 /-! Order original nominal declarations by their dependency levels.
     For recursive storage, only inline prerequisites determine a level.
     Both analyses produce ranks, leaving the declaration rows intact. -/
 namespace Vive.Core.Check
 
-private partial def recordDeps : Ty → List String
+def recordDeps : Ty → List String
   | .named n args => n :: args.flatMap recordDeps
   | .view _ e | .array _ e | .destinations e | .destination e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e => recordDeps e
   | _ => []
 
 /-- The level of a declaration follows its deepest prerequisite. -/
-private def dependencyLevels (records : List Record) : Option (Array Nat) := Id.run do
+def dependencyLevels (records : List Record) : Option (Array Nat) :=
   let rows := records.toArray
   let ids := Std.HashMap.ofList ((records.map (·.name)).zipIdx)
-  let mut users : Array (List Nat) := Array.replicate rows.size []
-  let mut counts := Array.replicate rows.size 0
-  let mut ready := #[]
-  for h : i in [:rows.size] do
-    let deps := rows[i].fields.flatMap (fun f => recordDeps f.ty)
-    for name in deps do
-      let some j := ids[name]? | return none
-      users := users.modify j (i :: ·)
-    counts := counts.set! i deps.length
-    if deps.isEmpty then ready := ready.push i
-  let mut rank := Array.replicate rows.size 0
-  let mut head := 0
-  while head < ready.size do
-    let i := ready[head]!
-    head := head+1
-    for j in users[i]! do
-      counts := counts.modify j (·-1)
-      rank := rank.modify j (max (rank[i]!+1))
-      if counts[j]! == 0 then ready := ready.push j
-  if ready.size != rows.size then return none
-  return some rank
+  ControlFlow.Levels.solve (fun i => rows[i]!.fields.flatMap (fun f => recordDeps f.ty)) (fun n => ids[n]?) rows.size
 
 /-- Size dependencies of one field. An inline generic record needs the size
     only of the arguments it actually stores inline. -/
@@ -78,7 +59,7 @@ private def inlineLevels (records : List Record) : Result (Array Nat) := do
     throw s!"cyclic record layout: {String.intercalate ", " (blocked.map (·.name))}"
   return rank
 
-private partial def fieldInstances (records : Std.HashMap String Record) (caller : String) (edges : List TypeGrowth.Edge) : Ty → List TypeGrowth.Edge
+def fieldInstances (records : Std.HashMap String Record) (caller : String) (edges : List TypeGrowth.Edge) : Ty → List TypeGrowth.Edge
   | .named name args =>
     let params := (records[name]?).map Record.params
     let edges := TypeGrowth.add edges caller name (params.getD []) args

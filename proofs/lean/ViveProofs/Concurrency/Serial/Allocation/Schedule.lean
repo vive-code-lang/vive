@@ -2,6 +2,7 @@
 import ViveProofs.Concurrency.Serial.Allocation.Instruction
 import ViveProofs.Concurrency.Serial.Left
 import ViveProofs.Concurrency.Interference.Full
+import Vive.Core.Reference.Interleaving.Bridge.Allocation
 
 /-! The entry and continuation checks preserve issuer freshness at
     every reached worker. Thus projection transports full-state
@@ -63,15 +64,15 @@ private theorem liveClean (live : Scheduling.phase t = .live) (ok : Interference
   | returned s _ _ => cases s <;> contradiction
   | joining => exact ⟨clean ok.1,clean ok.2⟩
 
-def Profile (p : Checked) (q : CheckedProc) := shape p ∧ Entry q q.decl.args.length
-instance (p q) : Decidable (Profile p q) := by unfold Profile; infer_instance
+abbrev Profile := Vive.Core.Reference.Interleaving.Bridge.Allocation.Profile
 
 theorem Profile.linear (schema : Profile p q) (found : p.findProc? name = some q) (arity : args.size = q.decl.args.length)
     (conn : Interference.Full.Connection (Interference.Source.entry p {} policy q args m)) :
     Serial.Linear (Interference.Source.entry p {} policy q args m) := by
   have start : State p (Interleaving.Runnable.boot q args m).1 := by
-    refine Current.enter (name := name) (by simp only [Machine.findProc,found]) schema.2 rfl rfl rfl ?_ (by simp [Stack])
-    simpa [Vive.System.initial] using arity
+    let g := Interleaving.Runnable.grants q
+    have alloc := beginning (base := {protocols := g.shared, memory := m}) (grants := g.initial 17) schema.2 arity
+    exact ⟨List.mem_of_find?_eq_some (Checked.findProc?_eq p name ▸ found),alloc,by simp [Stack]⟩
   refine ⟨⟨conn.ready,?_⟩,fun h => (conn.result h h).1 rfl,fun h len => ⟨_,_,_,conn.run h len,rfl⟩⟩
   intro ticks t w u z prior live move
   have all := State.schedule start schema.1 prior

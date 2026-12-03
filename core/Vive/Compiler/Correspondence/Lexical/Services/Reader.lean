@@ -65,11 +65,16 @@ def read (c : Catalog) (p : Core.Checked) (env : Thunk Declarations) (owner name
     let key := (s.resolve plan.callee).getD plan.callee
     return ← provider nested s.fn (← script c p env key) s.types ty loans
   let some key := s.names[name]? | throw s!"missing local procedure '{name}'"
-  let .framed f ← c.retained key | throw "expected a framed implementation"
+  let body ← script c p env key
   let (args,count) ← inputs s.fn s.types ty none loans
   let shape ← Shape.read s.types ty.result
-  let ret := projected shape (List.range' count shape.width)
-  interpret nested (← framedScript p f key) args ret
+  let layout := s.layouts[name]?.bind (Encoding.ofLayout · |>.toOption)
+  let ret := match layout with
+    | some (.split l) => fun ok =>
+      let edge := l.edge ok
+      .ok (publish shape edge.tag.toNat (edge.fields.map (fun k => slot (count+k))))
+    | _ => projected shape (List.range' count shape.width)
+  interpret nested body args ret
 
 def declared (c : Catalog) (p : Core.Checked) : Contracts :=
   let env := Thunk.mk fun _ => Declarations.ofProgram p

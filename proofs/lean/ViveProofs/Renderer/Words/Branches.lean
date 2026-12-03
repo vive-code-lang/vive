@@ -33,13 +33,17 @@ private theorem unpack (has : addend plan pred left right ins) :
 
 private theorem addition (visit : Visit (RawStep q policy) start pred s) (fits : fitsSum plan pred x y)
     (left : readArg s x = .ok a) (right : readArg s y = .ok b) : (a+b).toNat = a.toNat+b.toNat := by
-  unfold fitsSum at fits
-  split at fits <;> try contradiction
-  rename_i cap1 cap2 h1 h2
-  have first := plan.upper_on_visit visit h1 left
-  have last := plan.upper_on_visit visit h2 right
-  simp only [decide_eq_true_eq] at fits
-  rw [UInt64.toNat_add,Nat.mod_eq_of_lt (by omega)]
+  rw [UInt64.toNat_add]
+  apply Nat.mod_eq_of_lt
+  rcases Bool.or_eq_true_iff.mp fits with cap | gap
+  · unfold intervals at cap
+    split at cap <;> try contradiction
+    rename_i cap1 cap2 h1 h2
+    have first := plan.upper_on_visit visit h1 left
+    have last := plan.upper_on_visit visit h2 right
+    simp only [decide_eq_true_eq] at cap
+    omega
+  · exact GapPlan.Comparison.fits visit left right gap
 
 private theorem after (site : q.code[pred]? = some (.step (.bin .add dst x y) yes no))
     (step : RawStep q policy pred s pc t) :
@@ -100,10 +104,11 @@ theorem decided (cert : decision plan pc cmp x y = some flag) (visit : Visit (Ra
     exact cert ▸ plan.comparison_on_visit visit first left right
   | none =>
     simp only [decision,first] at cert
-    split at cert <;> try contradiction
-    rename_i h
-    cases cert
-    rw [h.1,IR.Cmp.eval,decide_eq_true_eq]
-    exact monotone h.2 visit left right
+    split at cert
+    · rename_i h
+      cases cert
+      rw [h.1,IR.Cmp.eval,decide_eq_true_eq]
+      exact monotone h.2 visit left right
+    · exact GapPlan.Comparison.decides visit left right cert
 
 end ViveProofs.Renderer.Words.Branches

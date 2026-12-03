@@ -9,26 +9,26 @@ import Vive.Compiler.Correspondence.Lexical.Borrowed.Congruence
 namespace Vive.Compiler.Correspondence.Lexical.Borrowed
 open Core Core.Reference Region.Reference
 
-def Family.bounded (b : Family enabled nominal) (policy : RunPolicy) (oracle : Provider.Oracle σ) (behavior : Behavior (World σ)) :=
+def Family.bounded (b : Family enabled) (policy : RunPolicy) (oracle : Provider.Oracle σ) (behavior : Behavior (World σ)) :=
   Nested.closed b.graph policy oracle (b.restrict behavior)
 
-theorem Family.bounded_mono {b : Family enabled nominal} {oracle : Provider.Oracle σ} {r s : Behavior (World σ)} (h : includes r s) :
+theorem Family.bounded_mono {b : Family enabled} {oracle : Provider.Oracle σ} {r s : Behavior (World σ)} (h : includes r s) :
     entails (b.bounded policy oracle r) (b.bounded policy oracle s) := by
   intro f m a ret out z x
   exact Nested.mono (Family.restrict_mono h) x
 
-theorem Family.transparent {b : Family enabled nominal} : Routes.Transparent b.routes b.graph policy oracle (b.bounded policy oracle r) := by
+theorem Family.transparent {b : Family enabled} : Routes.Transparent b.routes b.graph policy oracle (b.bounded policy oracle r) := by
   apply Routes.transparent Nested.decompose
   intro f m a ret s z fresh call
   refine Nested.compose ?_ call
-  rintro key v xs _ _ rfl
+  rintro key _ v xs _ _ rfl
   apply False.elim
   apply fresh
   change v.proc.decl.name ∈ b.members.map b.symbol
   rw [Routes.memberName v.selected]
   exact List.mem_map.mpr ⟨_,v.listed,rfl⟩
 
-theorem Family.Closed.agree {b : Family enabled nominal} {oracle : Provider.Oracle σ} {r : Behavior (World σ)} (ok : b.Closed) (host : b.admits oracle) (permit : b.program.agrees policy b.denials)
+theorem Family.Closed.agree {b : Family enabled} {oracle : Provider.Oracle σ} {r : Behavior (World σ)} (ok : b.Closed) (host : b.admits oracle) (permit : b.program.agrees policy b.denials)
     (equiv : congruent r) (lower : b.offers (b.bounded policy oracle r) r) :
     Agreement (b.imports d) b.graph policy oracle (b.bounded policy oracle r) ((b.model oracle).reply r d ctx) ctx where
   native := by

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Bytes.Reverse.Contents
+import Vive.Core.Reference.Library.Bytes.Paint
 import Vive.Core.Reference.Library.Body
 
 /-! Validate the generated two-cursor loop, including its checked
@@ -130,7 +131,7 @@ private theorem done (k : Certificate proc) (size : sized v) (within : i ≤ v.l
     _ = run p policy proc mem 1 17 out := step (ok := true) (k.site 16) rfl
     _ = _ := ret (k.site 17)
 
-private theorem loop (k : Certificate proc) (backed : valid mem v) (size : sized v)
+private theorem loop (k : Certificate proc) (backed : Backed mem v) (size : sized v)
     (left : Nat) (remaining : i+left = (v.length+1)/2) (partial_ : Stage v mem current i) (t : Temp) :
     ∃ final, Edited v mem final (content v mem) ∧
       Returns p policy (13*left+3) ⟨proc,3,head v i t⟩ current true (outputs v) final := by
@@ -144,7 +145,7 @@ private theorem loop (k : Certificate proc) (backed : valid mem v) (size : sized
     by_cases pair : i < mirror v i
     · obtain ⟨t',swapped⟩ := exchange (n := 13*n+3+4) (mem := current) (p := p) (policy := policy) k size pair t
       obtain ⟨u,again⟩ := repeat_ (n := 13*n+3) (mem := swap v current i) (p := p) (policy := policy) k size inside t'
-      obtain ⟨final,changed,slots,run_,pref⟩ := ih (by omega) (partial_.swap backed pair) u
+      obtain ⟨final,changed,slots,run_,pref⟩ := ih (by omega) (partial_.swap (backed.nonempty inside) pair) u
       exact ⟨final,changed,slots,((prepare k size active t).trans swapped).trans (again.trans run_),pref⟩
     · have last : mirror v i = i := by unfold mirror at *; omega
       obtain ⟨u,again⟩ := repeat_ (n := 13*n+3) (mem := current) (p := p) (policy := policy) k size inside t
@@ -154,11 +155,16 @@ private theorem loop (k : Certificate proc) (backed : valid mem v) (size : sized
 
 /-- Reverse every selected byte in its original backing and return the
     view length. In the odd case, the middle byte stays in place. -/
-theorem Certificate.reverses (k : Certificate proc) (backed : valid mem v) (size : sized v) :
+theorem Certificate.forView (k : Certificate proc) (backed : Backed mem v) (size : sized v) :
     ∃ final, Edited v mem final (content v mem) ∧
       Returns p policy (steps v) (frame proc (inputs v)) mem true (outputs v) final := by
   obtain ⟨final,changed,slots,ran,pref⟩ := loop (p := p) (policy := policy) k backed size
     ((v.length+1)/2) (by omega) Stage.start {}
   exact ⟨final,changed,slots,(setup k v).trans ran,pref⟩
+
+theorem Certificate.reverses (k : Certificate proc) (backed : valid mem v) (size : sized v) :
+    ∃ final, Edited v mem final (content v mem) ∧
+      Returns p policy (steps v) (frame proc (inputs v)) mem true (outputs v) final :=
+  k.forView (.inr backed) size
 
 end Vive.Core.Reference.Library.Bytes.Reverse

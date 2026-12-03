@@ -96,18 +96,37 @@ private theorem transition (valid : Holds fs s) (edge : CallFrame.Step plan.get 
     exact other site (ok := ok) rfl (by cases obs <;> rfl) (by cases obs <;> rfl) (fun _ k => Flow.scheduled obs k)
   | call site ok same => exact other site (ok := ok) rfl rfl rfl same
 
+abbrev Table := Array (Option Row)
+
+def solve (plan : Thunk CallFrame.Plan) (q : CheckedProc) (initial : Row) : Option Table :=
+  Analysis.forward q.code.size initial join (advance plan q)
+
+/-- A missing solution carries an empty set of facts. In a checked
+    solution, an absent row proves that its location is unreachable. -/
+def atPC (solution : Option Table) (pc : Nat) : Option Row :=
+  match solution with
+  | none => some []
+  | some table => table[pc]?.join
+
+theorem merged (same : join old other == old) (h : Holds other s) : Holds old s := by
+  rw [←beq_iff_eq.mp same]
+  exact incoming h
+
+theorem reached (path : Analysis.Visit (CallFrame.SizedStep plan.get q policy) start pc slots) (given : Holds fs start) :
+    ∃ row, atPC (solve plan q fs) pc = some row ∧ Holds row slots := by
+  cases found : solve plan q fs
+  · exact ⟨[],rfl,empty slots⟩
+  · exact Analysis.closed_facts_on_visit (Analysis.forward_closed found) given merged
+      (fun h step => transition h step.1) path
+
 def infer (plan : Thunk CallFrame.Plan) (q : CheckedProc) (params : Correspondence.Frame.Homes.Facts) :=
-  Analysis.forward q.code.size (seed params) join (advance plan q)
+  solve plan q (seed params)
 
 theorem onVisit (path : Analysis.Visit (CallFrame.SizedStep plan.get q policy) start pc slots)
     (arity : start.size = q.decl.slots.length) (initial : Correspondence.Frame.Homes.Holds params start) :
     Holds (Flow.row (infer plan q params) pc) slots := by
-  have merge {old other s} (same : join old other == old) (in_ : Holds other s) : Holds old s := by
-    rw [←beq_iff_eq.mp same]
-    exact incoming in_
-  refine Flow.onVisit empty merge ?_ path arity (started initial)
-  intro _ _ _ _ _ _ h step
-  obtain ⟨f,found,valid⟩ := transition h.2 step.1
-  exact ⟨f,found,step.2.trans h.1,valid⟩
-
+  obtain ⟨row,found,h⟩ := reached path (started initial)
+  have lookup : Flow.row (infer plan q params) pc = (atPC (solve plan q (seed params)) pc).getD [] := by
+    unfold infer; cases solve plan q (seed params) <;> rfl
+  rwa [lookup,found]
 end Vive.Compiler.Optimization.Intervals

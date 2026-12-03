@@ -51,7 +51,8 @@ theorem ordinary (select_ : Selection p f.name serial) (plain : f.proc.decl.nati
 
 structure Service (l : Group.Linked source p q) (x : Group.Input) (d : Driver σ) (load : σ → Store) : Prop where
   ports : Group.Supply l x (projectedOracle d load) id
-  workers : ∀ id_, Supplies l.dispatch ⟨id_,x.token⟩ d
+  valid : l.valid x.prepared
+  published : Publication p d
   effects : ProviderEffects d load
 
 end Vive.Core.Reference.Library.TaskGroup.Scheduled.Public

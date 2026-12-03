@@ -281,7 +281,7 @@ different tick to the next action.
 
 | Query field | What to inspect |
 | --- | --- |
-| `librarySemantics` | The exact result of a recognized library operation and the maximum number of serial Reference instructions. For [sorted search](../../surface/spec/SPEC.md#s-library-044), use `./dev coverage surface/std/search.vive bounds --core-library core/std/search.vive`. The [library proofs](../../proofs/lean/ViveProofs/Libraries.lean) connect each result to the supplied source and the selected Reference runner. |
+| `librarySemantics` | The exact result of a recognized library operation and the maximum number of serial Reference instructions. For [sorted search](../../surface/spec/SPEC.md#s-library-044), use `./dev coverage surface/std/search.vive bounds --core-library core/std/search.vive`. The [functional contracts](../../proofs/lean/ViveProofs/Libraries.lean) connect each result to the supplied source and the selected Reference runner. [Standard.certify](../../proofs/lean/ViveProofs/Libraries/Standard.lean) checks all 118 public functions in 11 authored Surface modules through clients, including the two scoped iterator observations. |
 | `referenceFrame` | Live and suspended slots, nested storage, exact loan roots, and release records through calls and faults. |
 | `scheduledOwnership`, `hostedExecution` | Ownership and storage in all workers and their parked callers after any successful finite sequence of scheduler steps. A hosted run includes resources held outside the task tree. |
 | `byteAuthority` | Backing of original storage and confinement of writes to the mutable entry ranges, including typed views. A serial proof can also cover explicit faults. |

@@ -35,7 +35,7 @@ theorem extent (l : ByteLayout) (host : Host) : (layout l).addresses host = List
 
 def fetch (v : ByteView) (m : Memory) (i k : Nat) := m.regions[v.region]![v.start+i+k]!
 
-private theorem portable (l : ByteLayout) (v : ByteView) (m : Memory) (i : Nat) :
+theorem assembled (l : ByteLayout) (v : ByteView) (m : Memory) (i : Nat) :
     assemble (lanes l) (fetch v m i) = v.wordAt m i l := by
   cases l <;> simp [assemble,lanes,ByteView.wordAt,ByteLayout.bytes,fetch,List.range,List.range.loop,
     Std.Range.forIn_eq_forIn_range',List.range',Id.run,bind,pure]
@@ -44,7 +44,7 @@ theorem read_eq (l : ByteLayout) (host : Host) (v : ByteView) (m : Memory) (i : 
     (layout l).read host (fetch v m i) = v.wordAt m i l := by
   unfold Program.read
   cases hit : host.select _ with
-  | none => exact portable l v m i
+  | none => exact assembled l v m i
   | some copy =>
     dsimp only
     rw [copy.load_eq (sample_length _),(field hit).1,(field hit).2]

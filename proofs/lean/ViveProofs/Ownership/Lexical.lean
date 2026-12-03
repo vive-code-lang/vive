@@ -31,6 +31,8 @@ field, including a helper call used to calculate the position.
 `Effects.textDecision` identifies the text views at a comparison and
 its response in the current memory. `Marked.equalText_iff` gives
 equality of their byte ranges, including views in different regions.
+`Marked.compareTextRun` reconstructs the physical comparison from
+those ranges and preserves the entire memory and slot vector.
 Unsigned division checks the divisor. A shift checks the count,
 and a left shift checks whether the result fits the word.
 
@@ -41,10 +43,16 @@ public part of each earlier reply. A source helper runs recursively.
 External calls use their supplied response. The visible result lanes
 of a value definition start after its parameter lanes. Their full
 width comes from the source result type, as stated by
-`Exact.Certificate.projection`.
+`Exact.Certificate.projection`. The same public reply includes each
+nominal view or edit grant in its original position. The lexical
+state retains the current grant at the binding site through an
+ordinary return or cleanup, as checked by `Exact.granted_value`.
 
 `Certificate.equivalence` checks the stronger protocol for the whole
 family. A rank decreases on the intervening silent transitions.
+`Exact.exhaustive_passes` discharges the self-edge at a final variant
+test when every other tag was excluded on arrival. The active tag
+belongs to the declared alternatives by physical slot typing.
 `Exact.Member.locate` finds the physical request or return matching
 the next source action. `Exact.Certificate.emits_iff` equates
 `Exact.Produces` with the existence of a serial Reference return with

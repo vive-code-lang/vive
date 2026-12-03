@@ -31,8 +31,11 @@ theorem lock (f : Endpoint p dst take_) (r : Selection p f.name)
   rw [ok,←f.binding.body.arity true] at reply
   obtain ⟨yes,ret⟩ := visible_prefix (expected := acquired id v) reply
   refine ⟨v,⟨_,_,_,_,issued,ok,rfl⟩,yes,ret,?_⟩
-  unfold v received SharedCell.Operation.receive
-  rw [ok]; rfl
+  have content : out.slots[2]! = some (SharedCell.full v) := by
+    have slots_ : out.slots = take_.raw id v out.ok := answers _ _ _ _ issued
+    rw [slots_,ok]; rfl
+  change (if out.ok then [takeMark id out.slots[2]!] else []) = _
+  rw [ok,content]; rfl
 
 theorem unlock (f : Endpoint p dst .unlock) (r : Selection p f.name)
     (answers : SharedCell.Operation.unlock.answers (oracle d) id v)

@@ -129,6 +129,7 @@ theorem ABI.width (h : ABI q ins outs) : resultWidth q = outs := by
 
 structure Valid (p : Procedure) (w : Worker) : Prop where
   plain : w.ports = []
+  vector : w.encoding = .packet
   output : w.output = p.arity
   abi : ABI w.proc w.output w.result.width
   sound : Implements w (Destination.of (origin w.output)).accept (invocation p) ({} : Edges).resolve
@@ -136,7 +137,7 @@ structure Valid (p : Procedure) (w : Worker) : Prop where
 theorem Valid.arity (h : Valid p w) : w.proc.decl.args.length = w.output+w.result.width := h.abi.arity
 
 def Procedure.worker (p : Procedure) (q : CheckedProc) (imports : Imports := isolated) : Worker :=
-  ⟨q,p.arity,p.result,imports,[]⟩
+  ⟨q,p.arity,p.result,imports,[],.packet⟩
 
 def deriveProcedure (hints : Hints) (w : Worker) (p : Procedure) (pos : Position) :
     Result (PLift (Implements w (Destination.of pos).accept (invocation p) ({} : Edges).resolve)) := do
@@ -152,7 +153,7 @@ def validate (hints : Hints) (p : Procedure) (q : CheckedProc) (imports : Import
   if arity : ABI q p.arity p.result.width then
     let w := p.worker q imports
     let r ← deriveProcedure hints w p (origin w.output)
-    return ⟨⟨rfl,rfl,arity,r.down⟩⟩
+    return ⟨⟨rfl,rfl,rfl,arity,r.down⟩⟩
   throw "argument places differ from the declared input and result widths"
 
 end Vive.Compiler.Correspondence.Lexical

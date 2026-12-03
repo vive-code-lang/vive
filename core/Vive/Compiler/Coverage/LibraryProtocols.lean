@@ -133,7 +133,7 @@ private def taskGroup (p : Checked) (q : CheckedProc) : Result Details := do
      "Capacity accounting requires funding the input frame. Identity uniqueness requires an initially valid ownership inventory"]⟩
   if (Reference.Library.TaskGroup.Scheduled.Public.plan? l).isSome then
     let scheduled := ["Public.Plan.output","Public.Report.success","Public.Report.storage","Public.Report.arenas",
-      "Team.settles","Settlement.order","Settlement.after_signal"]
+      "Team.settles","Settlement.order","Settlement.after_signal","Public.Contract.service"]
     return {serial with
       theorems := serial.theorems ++ scheduled.map (ns ++ "Scheduled." ++ ·)
       claims := serial.claims ++ [
@@ -141,7 +141,7 @@ private def taskGroup (p : Checked) (q : CheckedProc) : Result Details := do
         "Claims descend by original index. At most one job can be claimed after a failure signals cancellation. All outstanding tickets are filled before the group returns",
         "Either return restores the shared bank, reference counts and other storage. Success retains exactly the capacity of the indexed result"]
       assumptions := serial.assumptions ++ [
-        "Hosted waits preserve the projection of shared cells, counts and cancellation tokens. Completed replies obey the declared synchronization effects, and each successful lock returns a typed queue with a word-sized length"] }
+        "The hosted contract concerns only reached requests. Each suspension preserves the projection of shared cells, counts and cancellation tokens"] }
   return serial
 
 private def body (row : CheckedProc × Result Details) : Value :=

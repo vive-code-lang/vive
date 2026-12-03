@@ -16,7 +16,7 @@ structure Request where
   mem : Memory
   policy : RunPolicy
   sized : Bytes.sized view
-  backed : Interleaving.valid mem view
+  backed : view.length = 0 ∨ Interleaving.valid mem view
 abbrev Request.len (r : Request) := r.view.length
 def Request.data (r : Request) := Bytes.byte r.mem r.view
 def Request.answer (r : Request) := scan r.data r.len

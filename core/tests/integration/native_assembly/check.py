@@ -72,6 +72,9 @@ def check():
         bad.write_text(SOURCE.read_text().replace("bswapq %[y]", "bswapq %[absent]"))
         refused = subprocess.run([ISSUER, bad, "--trust-asm-module", bad], capture_output=True)
         assert refused.returncode and b"unknown assembly operand 'absent'" in refused.stderr
+        bad.write_text(SOURCE.read_text().replace("movq %[x], %[y]\n  | bswapq %[y]", "movq %[x], %[y"))
+        refused = subprocess.run([ISSUER, bad, "--trust-asm-module", bad], capture_output=True)
+        assert refused.returncode and b"unterminated named assembly operand" in refused.stderr
     print("Typed assembly, scoped grant, native execution and portable refusal passed.")
 
 

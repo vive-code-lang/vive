@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Denials
 import Vive.Compiler.Correspondence.Lexical.Hosted.Reply
-import Vive.Compiler.Correspondence.Lexical.Publication
+import Vive.Compiler.Correspondence.Lexical.Encoding
 import Vive.Compiler.Correspondence.Lexical.Borrowed.InputDomains
 import Vive.Compiler.Correspondence.Lexical.ReturnSites
 import Vive.Compiler.Correspondence.Regions.Interpretation
@@ -29,6 +29,9 @@ structure Profile where
   result : Shape
   exits : Routes.Exits
   requires : Option Shape := none
+  encoding : Encoding := .packet
+
+def Profile.width (s : Profile) := s.encoding.width s.result
 
 def Profile.accepts (sig : Profile) := Borrowed.admitted sig.requires
 
@@ -51,8 +54,11 @@ structure Worker where
   result : Shape
   imports : Imports
   ports : Ports
+  encoding : Encoding := .packet
 
-def Worker.outputs (w : Worker) := List.range' w.output w.result.width
+def Worker.width (w : Worker) := w.encoding.width w.result
+
+def Worker.outputs (w : Worker) := List.range' w.output w.width
 
 abbrev Responses (σ : Type) := Region.Meaning Event (World σ)
 
@@ -70,13 +76,13 @@ structure Agreement (imports : Imports) (p : Checked) (policy : RunPolicy)
   produce : ∀ {name sig args logical actuals a value b}, imports name = some sig →
     sig.params.provide roots name args = some logical → Borrowed.EquivalentArgs logical actuals → sig.accepts actuals →
     accepts ⟨name,args,value⟩ a b → ∃ slots,
-      Invoked p oracle calls sig.symbol (Borrowed.callArgs actuals sig.result.width) a (.returned value.isSome slots) b ∧
-      published sig.arity sig.result value slots ∧ Borrowed.returned actuals slots
+      Invoked p oracle calls sig.symbol (Borrowed.callArgs actuals sig.width) a (.returned (sig.encoding.flag value) slots) b ∧
+      sig.encoding.present sig.arity sig.result value slots ∧ Borrowed.returned actuals slots
   observe : ∀ {name sig args logical actuals a stop b}, imports name = some sig →
     sig.params.provide roots name args = some logical → Borrowed.EquivalentArgs logical actuals → sig.accepts actuals →
-    Invoked p oracle calls sig.symbol (Borrowed.callArgs actuals sig.result.width) a stop b → ∃ value slots,
-      accepts ⟨name,args,value⟩ a b ∧ stop = .returned value.isSome slots ∧
-      published sig.arity sig.result value slots ∧ Borrowed.returned actuals slots
+    Invoked p oracle calls sig.symbol (Borrowed.callArgs actuals sig.width) a stop b → ∃ value slots,
+      accepts ⟨name,args,value⟩ a b ∧ stop = .returned (sig.encoding.flag value) slots ∧
+      sig.encoding.present sig.arity sig.result value slots ∧ Borrowed.returned actuals slots
 
 theorem Agreement.isolated : Agreement Lexical.isolated p policy oracle (actual p policy oracle) accepts where
   exits := fun h => by cases h

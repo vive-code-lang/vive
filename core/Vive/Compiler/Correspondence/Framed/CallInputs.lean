@@ -81,15 +81,14 @@ private def argument (c : Callable) (f : Source.Formal) (arg : Input) (later : B
         let ty ← if c.typeParams.isEmpty then pure (f.type.getD "") else borrowType e
         let first ← checkpoint marker.toSite
         let loan ← borrow marker.toSite e (some (← temporary ty))
-        let read := if fields.isEmpty then some (InputRead.mk base first true) else none
-        return (⟨f.name,loan,read⟩,none)
+        return (⟨f.name,loan,some ⟨base,first,some fields⟩⟩,none)
       return (⟨f.name,".".intercalate (base :: fields),none⟩,none)
   let value ← match c.mode f, arg.produce? with
     | .take, some make => make f.type
     | _, _ => pass arg (f.type.getD "word")
   let ty := f.type <|> (← typeOf value)
   let copy := !c.logical && !f.byValue && ty.all (fun t => t.isEmpty || t == "word")
-  let trace ← if copy || (← scalarType? value).isSome then pure (some (InputRead.mk value (← checkpoint arg.term.site) false))
+  let trace ← if copy || (← scalarType? value).isSome then pure (some (InputRead.mk value (← checkpoint arg.term.site) none))
     else pure none
   if copy then
     let start := (← get).program.commands.size

@@ -52,7 +52,7 @@ theorem Issued.discipline (made : Issued q c t) :
     Discipline g c.slots (Formed g q.code facts) := by
   let g := env p q.decl plan
   have slot := made.aligned (p:=p) (plan:=plan)
-  refine ⟨Formed.width,?_⟩
+  refine ⟨Fits.refl,Formed.width,?_⟩
   intro pc a b u left right hit
   have l := made.form_iff.mp left.2.2
   have r := made.form_iff.mp right.2.2
@@ -107,8 +107,8 @@ theorem FormedBody.sendingWith (ok : FormedBody p q plan) (sent : Issued q c t) 
     (best : PrincipalFacts (env p q.decl plan) q.code facts)
     (valid : Formed (env p q.decl plan) q.code facts pc row.live)
     (at_ : q.code[pc]? = some ins) (issue : Check.Flow.Issues c pc row xs) :
-    ∀ good, Discipline (env p q.decl plan) c.slots good → Follows (env p q.decl plan) good pc (view facts pc row.live) ins →
-      Sending (env p q.decl plan) good pc (view facts pc row.live) ins xs := by
+    ∀ good, Discipline (env p q.decl plan) c.slots good rel → Follows (env p q.decl plan) good pc (view facts pc row.live) ins →
+      Sending (env p q.decl plan) good pc (view facts pc row.live) ins xs rel := by
   intro good order next
   have ctx : Producer.uniform facts row.live pc = some (view facts pc row.live) := by
     unfold Producer.uniform

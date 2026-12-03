@@ -339,8 +339,16 @@ family\tF(n,v)
   fn n() -> out:word
     expand\tSet(v)
 instantiate\tF(probe,7)"
-  let selected := "static\tfor(n,v) in [(probe,7)]
-  fn n() -> out:word = v"
+  let selected := "static\tfor(n,v) in [ /* rows
+] inside comment
+  */
+  (probe,7)
+]
+  fn n() -> out:word
+    /* ignored
+import missing.vive
+    */
+    out = v"
   for source in [family,table,call,named,selected] do
     let (members,program) ← unit source
     framedEdits (fileCatalog members program) program [("probe","7","8")]
@@ -356,6 +364,17 @@ fn probe(val x:word) -> y:word
   let p ← IO.ofExcept (Compiler.fromFiles files)
   framedEdits (fileCatalog files p) p
     [("tagged", "-%", "+%"), ("split", "7", "8"), ("increment", "!=", "==")]
+  let (borrowed,holders) ← unit "places: word
+record Pair x:word z:word
+record Box left:Pair y:word
+fn bump edit y -> old
+  old = y
+  y +%= 1
+fn inspect(input:ref<word>, ignored:word) -> out
+  ref.word(out,input)
+fn coupled edit b:Box -> out
+  return inspect(&b.left.x,bump(edit b.y)?)?"
+  framedEdits (fileCatalog borrowed holders) holders [("coupled","x","z")]
   let (loops,q) ← unit "places: word
 fn count val first last -> n
   n = 0

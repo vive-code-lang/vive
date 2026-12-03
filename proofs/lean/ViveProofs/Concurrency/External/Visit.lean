@@ -69,4 +69,25 @@ theorem suspended (ran : inspect p cfg policy i w t admit = .ok (u,z,some r)) :
   cases interaction ran with
   | call call hit => exact ⟨rfl,rfl,(Uses.supply hit none).trans (congrArg Except.ok call.suspended)⟩
 
+theorem probe {d : Driver σ} (ran : Hosted.step d p cfg policy i (w,h) t admit = .ok (u,z,k)) :
+    ∃ out, inspect p cfg policy i w t admit = .ok out := by
+  induction t generalizing i u with
+  | active a => exact active_probe ran
+  | returned => exact ⟨_,rfl⟩
+  | joining a site cut l r il ir =>
+    cases turn : Scheduling.turn i l r with
+    | child side =>
+      cases side
+      · let b : Branch := ⟨a,site,cut,.left,r⟩
+        obtain ⟨child,_,move⟩ := Routing.moved b turn ran
+        obtain ⟨⟨_,_⟩,step⟩ := il move
+        exact ⟨_,Interference.Full.nested (b := b) turn step⟩
+      · let b : Branch := ⟨a,site,cut,.right,l⟩
+        obtain ⟨child,_,move⟩ := Routing.moved b turn ran
+        obtain ⟨⟨_,_⟩,step⟩ := ir move
+        exact ⟨_,Interference.Full.nested (b := b) turn step⟩
+    | collect | propagate =>
+      obtain ⟨_,all⟩ := Interference.Full.settled (fun _ => by rw [turn]; simp) ran
+      exact ⟨_,all _ _ _⟩
+
 end ViveProofs.Concurrency.External

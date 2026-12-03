@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Flow.Products.Mutable
+import Vive.Core.Check.Flow.Products.Variants
 import ViveProofs.Typing.Producer.Invocations
 
 /-! A procedure issued by the compiler uses the same anchored product

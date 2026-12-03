@@ -40,7 +40,7 @@ private theorem same : renameCall id = id := by
   split <;> rfl
 
 private theorem symbol : (renameWorker id sigs q).decl = q.decl := by
-  simp [renameWorker]
+  simp [renameWorker,workerDecl]
 
 private theorem graph : (renameWorker id sigs q).graph = (reopen q sigs).graph := by
   unfold renameWorker

@@ -29,7 +29,7 @@ private theorem member {plan : InvocationPlan} (h : pair ∈ plan.reads) :
 
 def position (s : Frame.Script) (r : InputRead) := (Capture.lookup s r.first).toOption.getD 0
 
-private theorem position_eq (got : Invocation.resolve s i arg r actual = .ok c) :
+private theorem position_eq (got : Invocation.resolve s i arg r actual = .ok (c,mode)) :
     position s.script r = c.time false := by
   have h := (Invocation.resolve_source got).2.2.1
   simp [position,Capture.time,h,Except.toOption]
@@ -83,7 +83,7 @@ theorem Targets.selected {plan : InvocationPlan} (has : plan.Targets src p inv) 
   exact ⟨name,spelled,target,callee,ts,origin,bound,found,types,op⟩
 
 def Valid (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) :=
-  ∃ i, plan.call p.script = .ok i ∧ plan.Targets src p i ∧ CallOutputs.Valid plan p q i ∧ Address.Valid plan i p.script q.decl.slots.length ∧ plan.Ordered p.script ∧
+  ∃ i, plan.call p.script = .ok i ∧ plan.Targets src p i ∧ CallOutputs.Valid plan p q i ∧ Address.Valid plan i p q.decl.slots.length ∧ plan.Ordered p.script ∧
     ∀ x ∈ plan.arguments.inputs, Invocation.Holds p q i plan.signature x
 
 theorem Valid.target {plan : InvocationPlan} (v : plan.Valid src p q) (call : plan.call p.script = .ok inv) :
@@ -99,7 +99,7 @@ theorem Valid.outputs {plan : InvocationPlan} (v : plan.Valid src p q) (call : p
   exact out
 
 theorem Valid.address {plan : InvocationPlan} (v : plan.Valid src p q) (call : plan.call p.script = .ok inv) :
-    Address.Valid plan inv p.script q.decl.slots.length := by
+    Address.Valid plan inv p q.decl.slots.length := by
   obtain ⟨i,hit,_,_,addr,_⟩ := v
   cases Except.ok.inj (hit.symm.trans call)
   exact addr
@@ -113,7 +113,7 @@ def certify (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Progra
       if h : plan.Ordered p.script then
         let claims ← Invocation.all p q i plan.signature plan.arguments.inputs
         let outputs ← CallOutputs.check plan p q i
-        if addr : Address.Valid plan i p.script q.decl.slots.length then return ⟨i,got,named,outputs.down,addr,h,claims.down⟩
+        if addr : Address.Valid plan i p q.decl.slots.length then return ⟨i,got,named,outputs.down,addr,h,claims.down⟩
         else throw "changed an edited or moved place in the invocation"
       else throw "the scalar reads differ from the source order"
     else
@@ -130,10 +130,10 @@ def Timeline (plan : InvocationPlan) (p : Frame.Order.Program) (q : CheckedProc)
     ∀ (k : Nat) e, plan.arguments.expanded[k]? = some e →
       ∃ x f pos slot, plan.arguments.inputs[k]? = some x ∧ plan.arguments.formals[k]? = some f ∧
         x.formal = f.name ∧ i.Argument plan.signature x.formal pos slot ∧ ∀ r, x.read? = some r →
-          ∃ src, Capture.operand p.script r.place = .ok src ∧
+          ∃ src mode, input p r.place r.fields? = .ok (src,mode) ∧
             let at_ := position p.script r
-            Projected p q policy start at_ (seen at_).slots (seen at_).events ∧
-              (seen at_).events <+: events ∧ liveAt out slot = r.mode.load (seen at_).slots src ∧
+            Capture.lookup p.script r.first = .ok at_ ∧ Projected p q policy start at_ (seen at_).slots (seen at_).events ∧
+              (seen at_).events <+: events ∧ mode.Initialized (seen at_).slots src ∧ liveAt out slot = mode.load (seen at_).slots src ∧
               ∀ w ∈ i.windows, w.position ≠ pos
 
 /-- Every operand supplied or forwarded to the call has a live formal
@@ -151,8 +151,8 @@ theorem Valid.timeline {plan : InvocationPlan} {start : Slots}
     intro a b ha hb le
     obtain ⟨_,_,_,left⟩ := ok _ (member ha).1
     obtain ⟨_,_,_,right⟩ := ok _ (member hb).1
-    obtain ⟨c,got,cv,_⟩ := left _ (member ha).2
-    obtain ⟨d,found,dv,_⟩ := right _ (member hb).2
+    obtain ⟨c,_,got,cv,_⟩ := left _ (member ha).2
+    obtain ⟨d,_,found,dv,_⟩ := right _ (member hb).2
     rw [position_eq got,position_eq found] at le ⊢
     exact cv.ordered dv h le
   · intro k e source
@@ -160,12 +160,12 @@ theorem Valid.timeline {plan : InvocationPlan} {start : Slots}
     obtain ⟨j,slot,arg,holds⟩ := ok _ (List.mem_of_getElem? actual)
     refine ⟨x,f,j,slot,actual,formal,name,arg,?_⟩
     intro r obs
-    obtain ⟨c,got,cv,plain⟩ := holds r obs
-    obtain ⟨key,_,_,dest⟩ := Invocation.resolve_source got
-    refine ⟨c.value,key,?_⟩
+    obtain ⟨c,mode,got,cv,plain⟩ := holds r obs
+    obtain ⟨key,_,marker,dest⟩ := Invocation.resolve_source got
+    refine ⟨c.value,mode,key,?_⟩
     rw [position_eq got,←dest]
     obtain ⟨past,pre,same⟩ := cv.observed h false
-    exact ⟨past,pre,same,plain⟩
+    exact ⟨marker,past,pre,cv.initialized size h,same,plain⟩
 
 def all (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) :
     (xs : List InvocationPlan) → Result (PLift (∀ x ∈ xs, x.Valid src p q))

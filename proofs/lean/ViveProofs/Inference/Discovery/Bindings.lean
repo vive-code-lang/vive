@@ -72,7 +72,7 @@ theorem Reads.introduce {q : Snapshot old} (h : Reads q p rule) (ins : Inputs la
       (fun σ Γ => ∃ ty, rule σ ty ∧ Γ = bindName (named q σ) t.text ty) := by
   let z := Discovery.introduce p.2 t p.1
   have g := h.grows
-  have step : Growth q z := ⟨g.language, g.size, g.bounded, g.replacements, g.todo, g.retains⟩
+  have step : Growth q z := ⟨g.language, g.size, g.bounded, g.replacements, g.tracking.replace rfl rfl, g.retains⟩
   have after (σ) : named z σ = bindName (named q σ) t.text (σ p.1) := by
     rw [introduce_named, named_eq h.locals]
   refine ⟨⟨step, ?_, ?_⟩, introduce_inputs (ins.after g h.locals) t h.allocated⟩
@@ -94,6 +94,7 @@ theorem Establishes.keeps {q z : Snapshot old} (h : Establishes q z rule)
 
 theorem Establishes.restore {q z : Snapshot old} (h : Establishes q z rule) (locals : Std.HashMap String Var) :
     Establishes q {z with locals} rule :=
-  ⟨⟨h.grows.language, h.grows.size, h.grows.bounded, h.grows.replacements, h.grows.todo, h.grows.retains⟩, h.complete, h.sound⟩
+  ⟨⟨h.grows.language, h.grows.size, h.grows.bounded, h.grows.replacements, h.grows.tracking.replace rfl rfl,
+    h.grows.retains⟩, h.complete, h.sound⟩
 
 end ViveProofs.Inference.Discovery

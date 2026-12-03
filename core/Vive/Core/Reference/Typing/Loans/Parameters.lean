@@ -87,7 +87,7 @@ private theorem no_action (sig : Signature g) (nom : ∀ r ∈ g.records, Nomina
   case pack =>
     exact unconsumed sig nom bounds.2 (.inl shape.2) reads.2.2.2.1 loan orig used
   case inject =>
-    exact unconsumed sig nom bounds.2 (.inr ⟨_,shape.2⟩) reads.2.2.2 loan orig used
+    exact unconsumed sig nom bounds.2 (.inr ⟨_,shape.2⟩) reads.2.2.2.1 loan orig used
   case drop =>
     rcases shape (loan_borrowed loan) with late | scoped_
     · have early := given.formal; omega

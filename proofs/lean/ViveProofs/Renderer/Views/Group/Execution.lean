@@ -30,12 +30,21 @@ theorem validated (im : Image p root sym unit) (typed : Core.Typing.WellTyped p 
     (inputs : Inputs p.records im.proc.decl s) (st : Storage im.definition.worker.params.length m s c) (fuel : Nat) :
     Outcome p im.proc im.definition.worker m (footprint im.definition.worker.params c)
       (Machine.exec p policy fuel (Machine.frame im.proc s) [] m) (C.Views.Program.invoke unit.definitions sym fuel c m.regions) := by
-  let w := im.top.worker
-  let start := entrySlots im.proc s
-  have cur : Current im notes policy (footprint w.params c) m im.top start 0 start (c ++ Array.replicate w.locals.length none) :=
-    ⟨im.first,startLabel im.top,.enter typed (.enter im.found) inputs,.entry,C.Views.Normalized.initial im.top.params st.size,frameEntry im.top.layout st,fun _ _ => initialFootprint st.size⟩
-  simp only [C.Views.Program.invoke,C.Views.Program.resolved,im.resolved]
-  simp only [C.Views.initial,show im.definition.worker.entry = C.label 0 from im.top.layout.1]
-  exact execution typed cur .root .refl fuel
+  obtain ⟨f,member,pick,form,allowed⟩ := choice im im.first im.direct inputs st
+  have found : p.findProc? root = some f.proc := by rw [form.proc]; exact im.found
+  have valid : Inputs p.records f.proc.decl s := by rwa [form.proc]
+  have storage : Storage f.worker.params.length m s c := by rwa [form.params]
+  rw [←form.proc] at allowed
+  let start := entrySlots f.proc s
+  have cur : Current im notes policy (footprint f.worker.params c) m f start 0 start (c ++ Array.replicate f.worker.locals.length none) :=
+    ⟨member,allowed,startLabel f,.enter typed (.enter found) valid,.entry,C.Views.Normalized.initial f.params storage.size,
+      frameEntry f.layout storage,fun _ _ => initialFootprint storage.size⟩
+  have done := execution typed cur (.root form) .refl fuel
+  change Outcome _ _ _ _ _ (Machine.exec p policy fuel (Machine.frame f.proc s) [] m) _ at done
+  rw [form.proc,form.params] at done
+  unfold C.Views.Program.resolve at pick
+  simp only [C.Views.Program.invoke,C.Views.Program.launch,C.Views.Program.resolved,im.resolved,Option.some_bind,pick]
+  simp only [C.Views.initial,f.layout.1]
+  exact done
 
 end ViveProofs.Renderer.Views.Group
