@@ -163,8 +163,10 @@ theorem Spine.fitted (ready : CountedAccess.Loop.ofSpine? spine stored region tr
   split at picked
   · cases picked; rfl
   · simp only [pure_bind] at picked
-    split at picked <;> try contradiction
-    obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp picked
-    cases done; rfl
+    split at picked
+    · cases picked; rfl
+    · split at picked <;> try contradiction
+      obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp picked
+      cases done; rfl
 
 end Vive.Core.Loops

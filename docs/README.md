@@ -20,7 +20,7 @@
 | Compile a library from Python or stage sources for a C or C++ build | [Python wheel](../python/README.md) |
 | Call a Core procedure from C or Rust | [Native workers and bindings](../core/tools/native.md) |
 | Investigate a native failure or slow operation | [Debugging and profiling](../core/design/debugging.md), [benchmark suite](../benchmarks/README.md) |
-| Check compatibility or adapt an existing application | [CPU targets](spec/CPU.md), [application ports](../ports/README.md) |
+| Check compatibility or adapt an existing application | [CPU targets](spec/CPU.md), [application ports](ports.md) |
 
 ## Develop the compiler
 

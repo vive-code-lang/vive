@@ -1,20 +1,10 @@
-import Vive.Core.Requirements.Structural
-import Vive.Core.SSA.Build
-import Vive.Core.Check.Admission
-import Vive.Core.Check.Dispatch
+import Vive.Core.Check.Bodies
 import Vive.Core.Check.Capabilities
 import Vive.Core.ByteMap
-import Vive.Core.Check.Flow
-import Vive.Core.Check.LoanLiveness
-import Vive.Core.Check.PlaceOperands
-import Vive.Core.Check.MatchCalls
-import Vive.Core.Check.Resolve
 import Vive.Core.ExclusiveSlices
 import Vive.Core.ScalarInputs
-import Vive.Core.Check.Elaboration
 import Vive.Core.Requirements
 import Vive.Core.TableCheck
-import Vive.Core.Methods
 import Vive.Core.KeyLower.Concrete
 import Vive.Core.AdmissionInstances
 
@@ -43,9 +33,22 @@ structure Admission.Prepared where
   rows : List Admission.Row
   slices : List SliceInterface
 
-private def prepareBindings (p : Program) (rechecking : Bool)
-    (imports : Admission.Imports) (memo : Option Admission.Memo)
-    (excludedFaults : Std.HashSet String) : Result Admission.Prepared := do
+/-- The linked declarations and scope at the start of body checking.
+    The original scope is retained for projecting the public interface. -/
+structure Admission.BoundBodies where
+  source : Program
+  locals : List Proc
+  calls : ProcedureScope
+  methods : MethodTable
+  records : List Record
+  residentEdits : List (String × ResidentCall)
+  sourceScope : ProcedureScope
+  sourceMethods : MethodTable
+  scope : ProcedureScope
+  authored : Option ExclusiveSlices.Authored
+
+def Admission.bindBodies (p : Program) (rechecking : Bool)
+    (imports : Admission.Imports) (memo : Option Admission.Memo) : Result Admission.BoundBodies := do
   -- Child windows come only from checked split lowering, including for
   -- programmatic input. A map's definition is its canonical loop.
   let sources ← p.procs.mapM fun source => do
@@ -98,99 +101,40 @@ private def prepareBindings (p : Program) (rechecking : Bool)
   let methods ← match authored with
     | none => pure sourceMethods
     | some source => source.linkMethods scope sourceMethods
-  -- Resolve each body once. Retain errors in declaration order while making
-  -- the actual exits of a later callee available to an earlier caller.
-  let callees := Std.HashMap.ofList (p.procs.map fun q => (q.name,q))
-  let resolved := localBodies.map fun d => show Result (Proc × Array Instr × Proc) from do
-    if d.nativeLeaf.isSome || d.isMethod then
-      if let some (n,ts) := d.callback then
-        if let some target := methods.target? n ts then
-          let d := {d with callback := some (target,[])}
-          return (d,#[],d)
-      return (d, #[], d)
-    let d ← Check.dispatch bodyCalls d
-    let (d, matchResults) ← matchCalls p.records bodyCalls d
-    let prepared ← Elaboration.prepare p bodyCalls methods d matchResults
-    let d := prepared.decl
-    let sourceSize := d.body.size -- success cannot fall through into an appended refusal
-    let d := Check.expandRefusals d
-    let resolvedUses := Slot.resolveUses p.records
-    let d := {d with args := d.args.map resolvedUses, locals := d.locals.map resolvedUses}
-    let body := ValueInputs.bodyScope d
-    let projected := body.locals.any (FieldProjection.isActual ·.name)
-    let operands := Check.OperandScope.ofProc body
-    let labels := body.labels.foldr (fun (name,pc) table => table.insert name pc) ({} : Std.HashMap String Nat)
-    let mut code := #[]
-    for h : pc in [:d.body.size] do
-      let line := d.body[pc]
-      let ins ← atStatement bodyCalls d.origin line (resolveLine p operands labels sourceSize pc line (prepared.callAt pc))
-      if let .step op .. := ins then
-        if projected && !["read.place","borrow.place"].contains (line.words.headD "") then
-          let bad := op.foldOperands none (fun found role i =>
-            if (role matches .write | .update | .take) && FieldProjection.isActual (operands.slot i).name then
-              some (operands.slot i).name else found) (fun f _ => f)
-          if let some field := bad then throw s!"{line.location}: {field} is read-only"
-      code := code.push ins
-    let (placed, graph) := PlaceOperands.lower prepared.places bodyCalls d code
-    return (placed, graph, body)
-  let mut withoutErr := Std.HashSet.ofList ((imports.members.filter (·.withoutRefusal)).map (·.signature.name))
-  for result in resolved do
-    if let .ok (decl, code, _) := result then
-      -- Shared package declarations promise both continuations; callers can
-      -- retain their checked frame when another implementation takes either.
-      if decl.fixedExit code then
-        withoutErr := withoutErr.insert decl.name
-  withoutErr := methods.fixedExits withoutErr
-  let resolved := resolved.map fun result => result.map fun (decl,code,body) =>
-    let (decl,code) := if decl.nativeLeaf.isSome || decl.isMethod then (decl,code) else
-      LoanLiveness.elaborate callees withoutErr decl code
-    let sparse := fun (v : Slot) => v.ty matches .slots _
-    let needs := if decl.args.any sparse || decl.locals.any sparse then CallFrame.demands code else []
-    (decl,code,body,needs)
-  -- A body used as typing evidence must belong to this admission unit.
-  -- Optional optimizer summaries in an archive cannot strengthen its API.
-  let framePlan := Thunk.mk fun _ =>
-    let inputs := resolved.filterMap Except.toOption
-    let byName := Std.HashMap.ofList (inputs.map fun (d,code,_,_) => (d.name,d,code))
-    let lookup := fun name => byName[name]?.bind fun (d,code) => CallFrame.body? methods d code
-    CallFrame.inferFrom lookup (inputs.flatMap fun (_,_,_,needs) => needs)
-  let signatures := SSA.signatures p.procs
-  let admit := fun (decl : Proc) (code : Array Instr) (body : Proc) (plan : CallFrame.Plan) => do
-    if decl.nativeLeaf.isSome || decl.isMethod then return CheckedProc.ofCode decl code #[] #[] signatures
-    let (unwind, occupied, implicitForgets) ← Check.flow p {body with body := decl.body} code withoutErr plan
-    return {(CheckedProc.ofFrame decl code unwind occupied signatures) with implicitForgets}
-  let mut procs := #[]
-  let mut rows := #[]
-  for (signature, result) in localBodies.zip resolved do
-    let (decl,code,body,needs) ← result
-    let plan := if needs.isEmpty then {} else framePlan.get
-    if let some cache := memo then
-      let used := CallFrame.projected plan needs
-      let key := Admission.inputs p callees withoutErr decl body code used
-      let old := cache.restore key signatures
-      let proc ← cache.refine (← old.elim (admit decl code body plan) pure) withoutErr
-      rows := rows.push ⟨⟨signature, proc, withoutErr.contains signature.name⟩, key, old.isSome⟩
-      procs := procs.push proc
-    else
-      let q ← admit decl code body plan
-      procs := procs.push {q with excludesExplicitFault := excludedFaults.contains decl.name}
+  return {
+    source := p, locals := localBodies, calls := bodyCalls, methods, records, residentEdits,
+    sourceScope, sourceMethods, scope, authored}
+
+def Admission.BoundBodies.batch (b : BoundBodies) (imports : Admission.Imports) :=
+  prepareBodies b.source b.locals b.calls b.methods imports
+
+def Admission.BoundBodies.check (b : BoundBodies) (imports : Admission.Imports) (memo : Option Admission.Memo)
+    (excludedFaults : Std.HashSet String) : Result Admission.Prepared := do
+  let (procs,rows) ← (b.batch imports).check b.locals memo excludedFaults
   let checked := Methods.inheritPromises <| ByteLiterals.intern {
-    records, procs := procs.toList ++ imports.members.map (·.checked),
-    methods, residentEdits := residentEdits ++ imports.residents}
+    records := b.records, procs := procs ++ imports.members.map (·.checked),
+    methods := b.methods, residentEdits := b.residentEdits ++ imports.residents}
+  let scope := b.scope
+  let authored := b.authored
   let slices := if memo.isSome then (authored.map (·.interfaces scope)).getD [] else []
-  return ⟨sourceScope,sourceMethods,checked,p.procs,
+  return ⟨b.sourceScope,b.sourceMethods,checked,b.source.procs,
     (fun requirements => authored.elim requirements fun a => sourceRequirements a scope requirements),
-    rows.toList,slices⟩
+    rows,slices⟩
+
+def Admission.prepareBindings (p : Program) (rechecking : Bool)
+    (imports : Admission.Imports) (memo : Option Admission.Memo)
+    (excludedFaults : Std.HashSet String) : Result Admission.Prepared := do
+  (← Admission.bindBodies p rechecking imports memo).check imports memo excludedFaults
 
 /-- Defaults and nominal implementations can introduce obligations at the selected type instance. -/
 def MethodTable.preparesInstances (methods : MethodTable) : Bool :=
   methods.any fun (_, b) => b.hasDefault || !b.receivers.isEmpty || !b.families.isEmpty
 
-private def checkBindings (p : Program) (rechecking : Bool)
+def Admission.checkBindings (p : Program) (rechecking : Bool)
     (finish : ProcedureScope → MethodTable → Checked → (Unit → Requirements.Table) → List Admission.Row → List SliceInterface → α)
     (imports : Admission.Imports := {}) (memo : Option Admission.Memo := none)
     (excludedFaults : Std.HashSet String := {}) : Result α := do
-  let unit ← prepareBindings p rechecking imports memo excludedFaults
+  let unit ← Admission.prepareBindings p rechecking imports memo excludedFaults
   let checked := unit.checked
   let logicalInstances := checked.needsLogicalInstances
   let specialized := checked.methods.preparesInstances || logicalInstances
@@ -215,20 +159,20 @@ private def checkBindings (p : Program) (rechecking : Bool)
     Global method selection and requirement discharge still see the linked declarations. -/
 def checkPackage (p : Program) (imports : Admission.Imports) (memo : Admission.Memo)
     (finish : Checked → Requirements.Table → List Admission.Row → List SliceInterface → α) : Result α :=
-  checkBindings p false (fun _ _ checked rows localRows slices => finish checked (rows ()) localRows slices) imports (some memo)
+  Admission.checkBindings p false (fun _ _ checked rows localRows slices => finish checked (rows ()) localRows slices) imports (some memo)
 
 /-- A source program earns all child bounds during exclusive-slice lowering. -/
 def withCheckedBindings (p : Program) (finish : ProcedureScope → MethodTable → Checked → α) : Result α :=
-  checkBindings p false fun scope methods checked _ _ _ => finish scope methods checked
+  Admission.checkBindings p false fun scope methods checked _ _ _ => finish scope methods checked
 
 /-- Declaration tools receive the requirements inferred during the same admission. -/
 def withRequirements (p : Program) (finish : ProcedureScope → MethodTable → Checked → Requirements.Table → α) :
-    Result α := checkBindings p false fun scope methods checked rows _ _ => finish scope methods checked (rows ())
+    Result α := Admission.checkBindings p false fun scope methods checked rows _ _ => finish scope methods checked (rows ())
 
 /-- Concrete instances retain the certified bounds of the checked bodies from
     which their instructions were rebuilt. User input cannot construct an image. -/
 def KeyLower.ConcreteImage.recheck (image : KeyLower.ConcreteImage) : Result Checked :=
-  checkBindings image.program true (fun _ _ checked _ _ _ => checked) (excludedFaults := image.excludedFaults)
+  Admission.checkBindings image.program true (fun _ _ checked _ _ _ => checked) (excludedFaults := image.excludedFaults)
 
 /-- Use the source name bindings and checked program from the same check. -/
 def withChecked (p : Program) (finish : ProcedureScope → Checked → α) : Result α :=

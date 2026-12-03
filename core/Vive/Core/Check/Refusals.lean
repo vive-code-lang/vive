@@ -3,6 +3,12 @@ import Vive.Core.IR.Program
 
 namespace Vive.Core
 
+/-- Ordinary refusal edges before considering a known sparse vacancy. -/
+def Proc.mayRefuse (d : Proc) (withoutErr : String → Bool) (pc : Nat) : Op → Bool
+  | .joinStart => !d.body[pc]?.any (·.totalFork)
+  | .call name _ _ [] => !withoutErr name
+  | op => op.canTakeFailure
+
 /-- An external policy can replace its generic default after admission.
     A selected concrete worker has no type parameters left to bind. -/
 def Proc.fixedExit (d : Proc) (code : Array Instr) : Bool :=

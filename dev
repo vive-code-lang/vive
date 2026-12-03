@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Build, inspect and test Vive from one checkout with its pinned Core toolchain."""
 import argparse
-import importlib
 import json
 import os
 from pathlib import Path
@@ -80,17 +79,7 @@ def main():
     signature.add_argument('name', nargs='?', help='select a procedure')
     signature.add_argument('--core-library', type=Path, help='Core provider for the Surface source')
     probe = commands.add_parser('probe', add_help=False, help='compare Reference and native host results')
-    consumer = commands.add_parser('consumer', help='incrementally rebuild and exercise a public consumer')
-    ports = consumer.add_subparsers(required=True)
-    ffmpeg = ports.add_parser('ffmpeg', add_help=False, help='rebuild a package in a configured FFmpeg build')
-    ffmpeg.set_defaults(driver='ports.ffmpeg.upstream.consumer')
-    defradb = ports.add_parser('defradb', add_help=False, help='rebuild the DefraDB point planner')
-    defradb.set_defaults(driver='ports.defradb.consumer')
-    replay = commands.add_parser('replay', add_help=False, help='replay or reduce a saved public consumer case')
-    replay.set_defaults(driver='ports.replay')
     args, rest = parser.parse_known_args()
-    if args.command in ('consumer', 'replay'):
-        return importlib.import_module(args.driver).main(rest)
     if args.command == 'probe':
         parse_probe(probe.prog, args, rest)
     elif args.command == 'edit':

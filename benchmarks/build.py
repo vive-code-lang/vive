@@ -13,6 +13,7 @@ import tempfile
 import tomllib
 
 from .catalog import MODULE, ROOT, case_rows
+from .inputs import provenance
 from .toolchain_sources import issuer_lock
 
 
@@ -115,7 +116,11 @@ def prepare(out, kernels, cases, after, before, lake, jobs=4, after_without=()):
     meta = {"suite_revision": revision(ROOT), "cases": case_rows(cases), "kernels": {}, "compilers": {},
             "stream_samples": True, "batch_checks": True}
     # Controls and transitive Core imports may live outside the case directory.
-    meta["workload_dirty"] = bool(command(["git", "-C", ROOT, "status", "--porcelain"]))
+    projects = {kernels[case.kernel].application for case in cases} - {None}
+    meta["applications"] = provenance(projects)
+    meta["workload_dirty"] = bool(command(["git", "-C", ROOT, "status", "--porcelain"])) or any(
+        app["dirty"] for app in meta["applications"].values()
+    )
     shutil.copytree(MODULE / "native", out / "driver", dirs_exist_ok=True)
     checkouts = {"before": before, "after": after} if before else {"after": after}
     lakes = {arm: lake_for(checkout.resolve() / "core", lake) for arm, checkout in checkouts.items()}

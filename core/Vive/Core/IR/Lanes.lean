@@ -15,6 +15,10 @@ def LaneWidth.parse? : String → Option LaneWidth
   | "8" => some .b8 | "16" => some .b16 | "32" => some .b32
   | _ => none
 
+def LaneWidth.ofBits? : Nat → Option LaneWidth
+  | 8 => some .b8 | 16 => some .b16 | 32 => some .b32
+  | _ => none
+
 inductive LaneOp where
   | add | sub | mul | addSat | subSat | min | max | absdiff | avg | avgUp
   | shl | shr | splat | widenLo | widenHi | pack | sum | dot
@@ -29,16 +33,61 @@ def LaneOp.name : LaneOp → String
   | .widenLo => "widen_lo" | .widenHi => "widen_hi" | .pack => "pack"
   | .sum => "reduce_add" | .dot => "dot"
 
-def LaneOp.parse? (name : String) : Option LaneOp := do
-  guard (name.startsWith "lane.")
-  let suffix := name.drop 5
-  let ops : List LaneOp := [.add,.sub,.mul,.addSat,.subSat,.min,.max,.absdiff,.avg,
-    .avgUp,.shl,.shr,.splat,.widenLo,.widenHi,.pack,.sum,.dot]
-  ops.find? fun op => op.name == suffix
+def LaneOp.spelling (op : LaneOp) : String := "lane." ++ op.name
+
+private def laneOps : List LaneOp := [.add,.sub,.mul,.addSat,.subSat,.min,.max,.absdiff,.avg,
+  .avgUp,.shl,.shr,.splat,.widenLo,.widenHi,.pack,.sum,.dot]
+
+private def laneNames := laneOps.map fun op => (op.spelling, op)
+
+private def byName := Std.HashMap.ofList laneNames
+
+def LaneOp.parse? (name : String) : Option LaneOp := byName[name]?
+
+private theorem by_spelling (op : LaneOp) : LaneOp.parse? op.spelling = some op := by
+  apply Std.HashMap.getElem?_ofList_of_mem (beq_self_eq_true _)
+  · decide
+  · apply List.mem_map.mpr
+    exact ⟨op, by cases op <;> simp [laneOps], rfl⟩
+
+theorem LaneOp.parse?_iff (name : String) (op : LaneOp) :
+    LaneOp.parse? name = some op ↔ name = op.spelling := by
+  constructor
+  · intro found
+    have hits : byName.contains name := by
+      rw [Std.HashMap.contains_eq_isSome_getElem?, ← LaneOp.parse?, found]
+      rfl
+    rw [byName, Std.HashMap.contains_ofList] at hits
+    simp only [List.contains_iff_mem, laneNames, List.map_map, List.mem_map] at hits
+    obtain ⟨o, _, key⟩ := hits
+    change o.spelling = name at key
+    subst name
+    rw [by_spelling] at found
+    cases found
+    rfl
+  · rintro rfl
+    exact by_spelling op
 
 def LaneOp.unary : LaneOp → Bool
   | .splat | .widenLo | .widenHi | .sum => true
   | _ => false
+
+structure LaneArgs (α : Type) where
+  width : LaneWidth
+  left : α
+  right : α
+
+/-- Extract the width and the ordered data operands of a packed call.
+    The static width is last. Unary operations use zero as their second
+    binary operand in the allocated graph. -/
+def LaneOp.arguments (op : LaneOp) (args : List α) (zero : α) (width? : α → Option LaneWidth) :
+    Except String (LaneArgs α) := do
+  let (a, b, bits) ← match op.unary, args with
+    | true, [a, bits] => pure (a, zero, bits)
+    | false, [a, b, bits] => pure (a, b, bits)
+    | _, _ => throw s!"wrong operand count for {op.spelling}"
+  let some width := width? bits | throw "expected a static lane width of 8, 16 or 32"
+  return ⟨width, a, b⟩
 
 /-- The element width describes the narrow side of both widening and packing.
     Reduction sums use the whole wrapping word, including every product bit. -/

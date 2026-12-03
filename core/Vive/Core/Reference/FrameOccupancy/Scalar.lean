@@ -9,7 +9,10 @@ namespace Vive.Core.Reference.FrameOccupancy.Composition
 def scalarPlace (rs : List Record) (a : Facts) : ScalarInstr → Fact
   | .copy i => a[i]!
   | .project i p => ((selected rs a[i]! p).map Fact.store).getD .unknown
-  | _ => .data .scalar
+  | .integer op .. => .data (.integer op.dst)
+  | .octetOfWord _ => .data .octet
+  | .convert _ p _ | .fromBits p _ | .ofWord p _ | .neg p _ | .sqrt p _ | .binary p .. | .fma p .. => .data (.fp p)
+  | .boolSet .. | .boolXor .. | .wordOfBool .. | .wordOfOctet .. | .bits .. => .data .word
 
 def refuses : ScalarInstr → Bool
   | .fromBits p (.lit n) => !(n.toNat < 2^p.width)
@@ -69,14 +72,13 @@ theorem Matches.scalar (seen : Matches rs args a slots) (valid : Ownership.dispo
     cases kind : Composition.selected rs a[i]! path <;> simp only [scalarPlace,kind,Option.map_some,Option.getD_some] at valid ⊢
     · contradiction
     · exact Fact.stored (seen.selected kind read)
-  all_goals apply Fact.stored (shape := .scalar)
+  all_goals refine ⟨x,rfl,?_⟩
   case integer =>
     obtain ⟨_,_,next⟩ := Result.bind_ok ran
     obtain ⟨_,_,done⟩ := Result.bind_ok next
     have ⟨_,_,eq⟩ := Option.map_eq_some.mp (Except.ok.inj done)
     rw [← eq]
-    unfold integerValue
-    split <;> constructor
+    exact Shaped.integer _ _
   case boolSet => cases ran; exact .word
   case wordOfOctet =>
     obtain ⟨v,_,done⟩ := Result.bind_ok ran

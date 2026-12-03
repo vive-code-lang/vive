@@ -5,6 +5,7 @@ import Vive.Compiler.Package.Refinements
 import Vive.Core.Native
 import Vive.Core.Optimize.ImportBody
 import Vive.Compiler.Package.LoopBodies
+import Vive.Compiler.Package.Objects
 
 namespace Vive.Compiler.Package
 open Core Lean
@@ -101,53 +102,6 @@ private def rename (q : CheckedProc) (names : Std.HashMap String String)
     | ins => ins
   {q with decl, graph := SSA.build decl code sigs}
 
-/-- The ordinary call graph ends at a precompiled worker. Its object index
-    names the native symbols that still need a separately linkable definition. -/
-private def nativeReferences (byName : Std.HashMap String CheckedProc) (workers : Std.HashSet String)
-    (objects : Std.HashMap String (List String)) : Std.HashSet String := Id.run do
-  if objects.isEmpty then return {}
-  let mut pending := []
-  for (_,q) in byName do
-    if let some (.linked w) := q.decl.nativeLeaf then pending := w.symbol :: pending
-  let mut seen := {}
-  while !pending.isEmpty do
-    let n := pending.head!
-    pending := pending.tail!
-    if seen.contains n then continue
-    seen := seen.insert n
-    unless workers.contains n do pending := objects.getD n [] ++ pending
-  return seen
-
-/-- Count distinct owning procedures before optional body imports. Several
-    calls from one procedure and a helper's own recursion keep the same owner. -/
-private def objectRoots (byName : Std.HashMap String CheckedProc) (workers exports hostLeaves : List String)
-    (dependencies : CheckedProc → List String) (objects : Std.HashMap String (List String))
-    (closed : Bool) : List String := Id.run do
-  let materialized := Std.HashSet.ofList workers
-  let mut required := (nativeReferences byName materialized objects).insertMany exports
-  let mut leaves : Std.HashSet String := {}
-  for n in hostLeaves do
-    if leaves.contains n then required := required.insert n
-    leaves := leaves.insert n
-  -- Compiler-generated local bodies inherit their concrete caller. A second
-  -- caller changes their owner to none, which propagates sharing to their callees.
-  let mut callers : Std.HashMap String (Option String) := {}
-  let mut pending := workers.map fun n => (n, some n)
-  while !pending.isEmpty do
-    let (name, owner) := pending.head!
-    pending := pending.tail!
-    for n in dependencies byName[name]! do
-      if owner == some n then continue
-      let mut next := owner
-      if let some previous := callers[n]? then
-        if previous.isNone || previous == owner then continue
-        next := none
-      callers := callers.insert n next
-      unless materialized.contains n do pending := (n,next) :: pending
-  return workers.filter fun n =>
-    if leaves.contains n then required.contains n || callers.contains n
-    else (!closed && !byName[n]!.decl.isPrivate) || required.contains n || callers[n]?.join.isNone
-
 private def recordsFor (program : Checked) (roots : List Ty) : Result (List Record) := do
   let types ← Native.reachableTypes program roots
   let required := Std.HashSet.ofList ((types.filterMap fun | .named n _ => some n | _ => none) ++
@@ -234,7 +188,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
          providers := bindings.getD n [],
          privateWorker := q.decl.isPrivate, materialized := q.decl.nativeLeaf.isNone,
          scalarLeaf := scalarLeaf q,
-         price := if q.decl.cold || q.decl.nativeLeaf.isSome then none else some q.code.size,
+         price := importPrice q,
          saves := closed && saves q, calls := dependencies q : Node})
   let entries := match selection with
     | some s => s.boundaries.filter byName.contains
@@ -255,9 +209,11 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
   let fact := fun n => (facts.getD n (Thunk.mk fun _ => boundary n)).get
   let mut recipes := []
   let mut uses := []
+  let prices := Std.HashMap.ofList (nodes.map fun (n, node) => (n, node.price))
   for member in entries do
-    let (copies, examined) := if optimize then (loopBodies byName dependencies boundaries member).run {} else ({}, {})
-    let mut reads : Std.HashSet String := {}
+    let (copies, examined) := if optimize then
+      (loopBodies byName dependencies (prices.getD · none) boundaries member).run {} else ({}, {})
+    let mut reads := examined.bodies
     let mut contacts : Std.HashSet String := {}
     let mut seen := ({} : Std.HashSet String)
     let mut pending := [member]
@@ -293,7 +249,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
         pending := dependencies localBody ++ pending
     let records ← recordsFor g (body.toList.flatMap fun q => q.decl.slots.map (·.ty))
     let locals := g.residentEdits.filter (seen.contains ·.1)
-    let prices := examined.toList.filter (!reads.contains ·)
+    let prices := examined.prices.toList.filter (!reads.contains ·)
     uses := (member,⟨reads.toList,contacts.toList,prices⟩) :: uses
     recipes := {
       symbol := member, roots := [(member,member)], host := false, freshBanks, optimize, debugDirs?, runtime := (env.getD member 0) &&& 9 != 0,
@@ -347,12 +303,12 @@ structure NativeProduct where
   header : Option String
   remarks : Array AccessRemark
 
-def render (recipe : Recipe) : Result NativeProduct := do
+def Recipe.prepare (recipe : Recipe) : Result (Checked × Native.Lowering) := do
   let sigs := SSA.signatures (recipe.bodies.map (·.decl))
   let graph := ByteLiterals.intern {
     records := recipe.records, procs := recipe.bodies.map (·.open sigs),
     residentEdits := recipe.residents}
-  let (root, symbol) := recipe.roots.head!
+  let root := recipe.roots.head!.1
   let effects := Std.HashMap.ofList recipe.effects
   let options : Optimizer.Options := if recipe.optimize then {} else
     {contexts := false, variants := false, differenceBounds := false, loopLowering := false, accesses := false}
@@ -361,6 +317,11 @@ def render (recipe : Recipe) : Result NativeProduct := do
   let l ← Native.Lowering.prepare graph root "vv_" (!recipe.freshBanks) (freshBanks := recipe.freshBanks)
     (admittedByteLoans := true) (separate := true) (options := options)
     (imported := fun n k => (effects[n]?).getD (CallSummary.unknown k))
+  return (graph, l)
+
+def render (recipe : Recipe) : Result NativeProduct := do
+  let (graph, l) ← recipe.prepare
+  let (root, symbol) := recipe.roots.head!
   let mut decls := [Native.exportHeader l.fpEnvironment]
   if l.frames.runtime || recipe.runtime then decls := "#include \"vive_frame.h\"" :: decls
   let concurrent := graph.procs.any fun q => Parallel.hasGate q || q.decl.threadSafeForeign ||
@@ -368,7 +329,6 @@ def render (recipe : Recipe) : Result NativeProduct := do
   if concurrent then decls := "#include <pthread.h>" :: decls
   let providers ← Native.checkForeignSymbols l symbol
   let prototypes := providers.map fun (name,shape) => Native.foreignPrototype name shape
-  let unit ← l.render (if recipe.host then none else some root)
   let (wrappers, header) ← if recipe.host then do
     let q ← graph.procedure root
     let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol concurrent false false
@@ -377,12 +337,13 @@ def render (recipe : Recipe) : Result NativeProduct := do
   else do
     let workers ← recipe.roots.mapM fun (n,s) => publicWorker l n s
     pure (workers, none)
+  let unit ← l.render (some ⟨root, true⟩) (wrappers := wrappers)
   let mut remarks := #[]
   for worker in l.workerFrames do
     for h : pc in [:worker.proc.code.size] do
       if let some a := Optimizer.Access.atInstr worker.proc.code[pc] then
         remarks := remarks.push ⟨worker.proc.decl.name,pc,worker.proc.decl.body[pc]!.location,a.width,worker.toProcedure.inBounds pc⟩
-  let code := {unit with declarations := decls ++ unit.declarations ++ prototypes, definitions := unit.definitions ++ wrappers}
+  let code := {unit with declarations := decls ++ unit.declarations ++ prototypes}
   return ⟨code.render, header, remarks⟩
 
 end Vive.Compiler.Package

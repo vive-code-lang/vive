@@ -43,6 +43,22 @@ done: set last value
   return ok
 end
 
+proc scatter in data:mutbytes start:word stop:word pitch:word last?:word ok = last err =
+  locals src:word dst:word value:word high:word
+  set src 0
+  set high 0
+loop: lt start stop else done
+  mulhi high start pitch
+  mul dst pitch start
+  bytes.read value data src u16le ?
+  bytes.write data dst u16le value ?
+  add src src 2
+  add start start 1
+  jump loop
+done: set last high
+  return ok
+end
+
 proc fill in data:mutbytes start:word stop:word value:word ok = err =
 loop: lt start stop else done
   bytes.store data start value ?

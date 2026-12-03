@@ -267,11 +267,12 @@ inductive ByteSource where
     survives specialization after the entry copy has already been emitted. -/
 inductive FormalBinding where
   | value (source : String)
+  | edit (source : String)
   | result (source : String)
   deriving Repr, Inhabited
 
 def FormalBinding.name : FormalBinding → String
-  | .value source | .result source => source
+  | .value source | .edit source | .result source => source
 
 structure Slot extends Field where
   binding : Option FormalBinding := none

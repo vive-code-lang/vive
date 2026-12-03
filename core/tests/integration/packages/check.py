@@ -327,7 +327,11 @@ fn observe(n) -> first second count
     manifest = '[package]\nname="counter"\nversion="1"\n[exports]\nobserve="vive_observe"\n[dependencies]\n'
     invoke(provider, cache, "pack", "-o", work/"update.vpkg")
     for mode, dependency in (("source", 'path="../update"'), ("archive", 'artifact="../update.vpkg"')):
-        (app/"vive.toml").write_text(manifest + 'update={' + dependency + '}\n')
+        config = manifest + 'update={' + dependency + '}\n'
+        (app/"vive.toml").write_text(config.replace('observe="vive_observe"', 'step="vive_step"'))
+        error = invoke(app, cache, "build", "-o", work/"step.so", success=False)
+        assert "edit input" in error, error
+        (app/"vive.toml").write_text(config)
         out = work/(mode+"-counter.so")
         invoke(app, cache, "build", "-o", out)
         fn = ctypes.CDLL(str(out)).vive_observe
@@ -580,6 +584,30 @@ end
     exe = work/"saved"
     invoke(src, work/"banks-cache", "build", "--bin", "saved", "-o", exe)
     subprocess.run([exe], check=True)
+
+    # Swapping private values alone cannot observe a caller's saved stack.
+    (src/"vive.toml").write_text('[package]\nname="banks"\nversion="1"\n[exports]\nrotate="vive_rotate"\n')
+    (src/"lib.vive").write_text("""private fn swap(a b:f32) -> x y:f32
+  x = b
+  y = a
+
+fn rotate(a b:f32) -> result:f32
+  let x y:f32
+  x, y = swap(a, b)?
+  x, y = swap(x, y)?
+  result = x
+""")
+    report = invoke(src, work/"banks-cache", "emit", "-o", work/"rotated")
+    assert not report["runtime"], report
+    library = work/"rotated.so"
+    invoke(src, work/"banks-cache", "build", "-o", library)
+    rotate = ctypes.CDLL(str(library)).vive_rotate
+    bits = ctypes.c_uint32
+    rotate.argtypes = [bits, bits, ctypes.POINTER(bits)]
+    rotate.restype = ctypes.c_bool
+    result = bits()
+    assert rotate(0x7f800001, 0x80000000, ctypes.byref(result))
+    assert result.value == 0x7f800001
 
 
 def loop_helpers(work):

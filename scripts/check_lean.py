@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """Build and audit the Vive formal specification, then check the source examples."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -44,7 +45,11 @@ def main():
     if missing := sorted(expected - audited):
         raise SystemExit('Add missing imports to ViveProofs.lean: ' + ', '.join(missing))
 
-    print(lean('CheckExamples.lean'), end='')
+    clients = [Path('CheckExamples.lean'), *sorted(p.relative_to(PROJECT) for p in (PROJECT / 'checks').glob('*.lean'))]
+    with ThreadPoolExecutor(max_workers=len(clients)) as pool:
+        for client, output in zip(clients, pool.map(lean, clients)):
+            print(f'Checked {client}')
+            print(output, end='')
     for key in ('modules', 'theorems', 'transitive_axioms'):
         report[key].sort()
     print(f"Checked {report['declarations']} declarations in {len(audited)} spec modules "
@@ -56,6 +61,7 @@ def main():
         report['git_base'] = subprocess.check_output(
             ['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
         report['source_paths'] = [str(p.relative_to(ROOT)) for p in sources]
+        report['clients'] = [str((PROJECT / p).relative_to(ROOT)) for p in clients]
         args.report.write_text(json.dumps(report, indent=2) + '\n')
 
 

@@ -149,26 +149,14 @@ theorem Weaker.trans (h : Weaker g a b) (k : Weaker g b c) : Weaker g a c := by
   · exact .inl empty
   rw [eq]; exact h.2
 
-private theorem fact_weaker (h : y = none ∨ y = x) :
-    (VacantSuffix.effect y ok op plan).join = none ∨
-    (VacantSuffix.effect y ok op plan).join = (VacantSuffix.effect x ok op plan).join := by
-  rcases h with rfl | rfl
-  · unfold VacantSuffix.effect
-    split
-    · exact .inr rfl
-    · exact .inl rfl
-    · exact .inl rfl
-  · exact .inr rfl
-
 private theorem refuses_weaker (h : Weaker g a b) (can : refuses g pc a op) : refuses g pc b op := by
   unfold refuses at *
-  split <;> simp_all
   rcases h.2 with eq | eq <;> simp_all [VacantSuffix.put?]
 
 private theorem advance_weaker (h : Weaker g a b) (op : Op) (ok : Bool) :
     Weaker g (advance g a op ok) (advance g b op ok) := by
   have before := h.1.retired op
-  refine ⟨?_,fact_weaker h.2⟩
+  refine ⟨?_,VacantSuffix.fact_weaker h.2⟩
   simp only [advance,result,before.writes]
   exact write_all _ before
 
