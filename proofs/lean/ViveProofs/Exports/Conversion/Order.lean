@@ -1,0 +1,30 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Exports.Conversion
+import ViveProofs.Arithmetic.Order.Result
+import ViveProofs.Arithmetic.Order.Policy
+
+/-!
+# Public C result of the IEEE order library
+
+`ieee_order` binds the ten selected comparisons and extrema
+to their mathematical results in the complete caller store.
+The operands are word carriers of raw binary32 or binary64
+encodings, so the computation uses integer operations throughout.
+The comparison keys from selected private workers are part of
+the verified result expression.
+-/
+
+namespace ViveProofs.Exports.Conversion
+
+open Arithmetic.Order (comparison comparison_law output)
+
+/-- For either precision and all operand patterns, the exported
+    function terminates successfully and writes exactly the
+    numerical predicate or selected IEEE number to the destination. -/
+theorem ieee_order (c : CertifiedFile files name req (comparison p op)) (x y : UInt64)
+    (ready : Writable .u64 dst caller) :
+    (∃ fuel, c.code.run (incomingPair x y) dst caller fuel = .returned ok out) ↔
+      ok = true ∧ out = publication caller dst (output p op x y) :=
+  pair_iff c (comparison_law p op) x y ready
+
+end ViveProofs.Exports.Conversion

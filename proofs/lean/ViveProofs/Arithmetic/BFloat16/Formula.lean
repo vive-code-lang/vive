@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Arithmetic.BFloat16.Round
-import ViveProofs.Arithmetic.Conversion.Scale
+import ViveProofs.Arithmetic.Conversion.Word
 import Vive.Compiler.Correspondence.Conversion.BFloat16
 
 /-!
@@ -19,7 +19,7 @@ namespace ViveProofs.Arithmetic.BFloat16
 
 open Vive.Compiler.Correspondence.Lexical (Term)
 open Vive.Compiler.Correspondence.Conversion.BFloat16 (chooseNaN lift widened odd biased narrowed)
-open Conversion.Scaling (natural divide times)
+open Conversion.Scaling (natural divide times mask)
 
 variable {env : Vive.Compiler.Correspondence.Lexical.Inputs} {x y : Term}
 
@@ -27,11 +27,6 @@ abbrev low16 (x : UInt64) := BitVec.ofNat 16 x.toNat
 abbrev low32 (x : UInt64) : Single := BitVec.ofNat 32 x.toNat
 
 def wide (canonical : Bool) (x : Raw) := if canonical then widenCanonical x else widen x
-
-private theorem mask (h : UInt64.toNat m = 2^n-1) :
-    natural env (.bin .band x (.lit m)) = natural env x % 2^n := by
-  change (x.eval env &&& m).toNat = _
-  rw [UInt64.toNat_and, h, Nat.and_two_pow_sub_one_eq_mod]
 
 private theorem add (x y : Term) :
     natural env (.bin .add x y) = (natural env x + natural env y) % 2^64 :=

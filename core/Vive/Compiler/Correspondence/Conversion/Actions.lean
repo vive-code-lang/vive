@@ -48,6 +48,7 @@ def scalar? (tbl : Table) (d : Nat) : ScalarInstr → Option Action
 
 def action? (tbl : Table) : Op → Option Action
   | .scalar d op => scalar? tbl d op
+  | .countZeros side d a => do return assign d (.word (.count side (← tbl.word? a)))
   | .set d a => do return assign d (.word (← tbl.word? a))
   | .bin op d x y => do return assign d (.word (.bin op (← tbl.word? x) (← tbl.word? y)))
   | .cmp op x y => do return ⟨none, some (Test.ofCmp op (← tbl.word? x) (← tbl.word? y))⟩
