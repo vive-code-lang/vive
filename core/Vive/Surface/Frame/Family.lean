@@ -117,6 +117,47 @@ private def bodyIndent (path : String) (first : Nat) (body : Array String) : Exc
       failAt path (Site.atPosition (first+j) 1) "S_SYNTAX" "inconsistent family indentation"
   return indent
 
+private structure StaticBlock where
+  family : Family
+  first : Nat
+  stop : Nat
+  indent : Nat
+
+private def staticBlock (path : String) (lines : Array String) (start : Nat) :
+    Except String StaticBlock := do
+  let mut i := start
+  let line := lines[i]!
+  let lineNumber := i+1
+  let mut tokens ← lexFrame path line lineNumber
+  if tokens[tokens.size-2]?.any (·.text == "[") then
+    i := i+1
+    while i < lines.size && !lines[i]!.trimLeft.startsWith "]" do i := i+1
+    if i == lines.size then failAt path (Site.atPosition lineNumber 1) "S_SYNTAX" "unterminated family rows"
+    let header := String.intercalate "\n" (lines.extract (lineNumber-1) (i+1)).toList
+    tokens ← lexFrame path header lineNumber
+  let (f,_) ← Pass.finish (familyHeader <* Surface.expect "<eof>") {path,tokens}
+  let first := i+1
+  let stop := bodyEnd lines first
+  let indent ← bodyIndent path (first+1) (lines.extract first stop)
+  return ⟨f,first,stop,indent⟩
+
+/-- Only the last generated arithmetic directive affects subsequent definitions.
+    A template can substitute the directive name as well as its argument. -/
+private def StaticBlock.arithmetic? (block : StaticBlock) (lines : Array String) :
+    Option Source.WordArithmetic := Id.run do
+  let mut candidates := []
+  for j in [block.first:block.stop] do
+    let row := lines[j]!.drop block.indent
+    let head := row.takeWhile (· != ' ')
+    if head == "arithmetic" || block.family.names.contains head || head.contains '{' then
+      candidates := row :: candidates
+  if candidates.isEmpty then return none
+  for values in block.family.rows.reverse do
+    let bindings := Std.HashMap.ofList (block.family.names.toList.zip values.toList)
+    for row in candidates do
+      if let some mode := arithmeticMode? (instantiate row bindings).toSubstring then return some mode
+  return none
+
 /-- A declaration family contributes code only when instantiated in a module.
     Its parameters occupy complete symbols or explicit name interpolations. -/
 def declarationFamilies (path source : String) : Except String DeclarationFamilies := do
@@ -126,6 +167,11 @@ def declarationFamilies (path source : String) : Except String DeclarationFamili
   let mut i := 0
   while i < lines.size do
     let header := lines[i]!
+    if header.startsWith "static for " then
+      let block ← staticBlock path lines i
+      arithmetic := (block.arithmetic? lines).getD arithmetic
+      i := block.stop
+      continue
     arithmetic := (arithmeticMode? header.toSubstring).getD arithmetic
     i := i+1
     let statements := header.startsWith "fragment "
@@ -212,21 +258,9 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
       arithmetic := (arithmeticMode? line.toSubstring).getD arithmetic
       rows := rows.push line; origins := origins.push (i+1); i := i+1
     else
-      let lineNumber := i+1
-      let mut tokens ← lexFrame path line lineNumber
-      if tokens[tokens.size-2]?.any (·.text == "[") then
-        i := i+1
-        while i < lines.size && !lines[i]!.trimLeft.startsWith "]" do i := i+1
-        if i == lines.size then failAt path (Site.atPosition lineNumber 1) "S_SYNTAX" "unterminated family rows"
-        let header := String.intercalate "\n" (lines.extract (lineNumber-1) (i+1)).toList
-        tokens ← lexFrame path header lineNumber
-      let (f,_) ← Pass.finish (familyHeader <* Surface.expect "<eof>") {path,tokens}
+      let ⟨f,first,stop,indent⟩ ← staticBlock path lines i
       expanded := true
-      let first := i+1
-      i := first
-      while i < lines.size && (lines[i]!.trim.isEmpty || lines[i]!.front.isWhitespace) do i := i+1
-      let content := lines.extract first i
-      let indent ← bodyIndent path (first+1) content
+      i := stop
       for values in f.rows do
         let bindings := Std.HashMap.ofList (f.names.toList.zip values.toList)
         for j in [first:i] do

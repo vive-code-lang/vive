@@ -308,7 +308,8 @@ fn caller(x) -> low high original
         (work / "family.vive").write_text("""family Check(name)
   fn name x:word -> y:word
     expand Dec()
-arithmetic wrapping
+static for mode in [checked, wrapping]
+  arithmetic mode
 fragment Dec()
   y = x - 1
 family Wrap(name)

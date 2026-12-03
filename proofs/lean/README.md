@@ -45,6 +45,8 @@ Read `exports[0].proofs.sourceProgram` for the first query and the top-level res
 
 ## Find a language contract
 
+The [obligation inventory](COVERAGE.md) identifies what still needs a proof for each shared contract, named Surface rule and operation. It distinguishes a theorem for one certified artifact from a guarantee for every program in a profile.
+
 Follow a declaration to its exact hypotheses. For a link under `core/Vive/`, import the corresponding `Vive` module directly. The [manifest](../../docs/spec/compatibility.json) lists the profiles and conformance fixtures for each paired clause.
 
 | Clause | Declaration | Scope |

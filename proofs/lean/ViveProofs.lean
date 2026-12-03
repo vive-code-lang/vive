@@ -9,9 +9,12 @@ import ViveProofs.Execution
 import ViveProofs.Expressions
 import ViveProofs.Grammar
 import ViveProofs.Grammar.Lexer
+import ViveProofs.HostEntry
+import ViveProofs.Libraries
 import ViveProofs.Optimization
 import ViveProofs.Packages
 import ViveProofs.Protocols
+import ViveProofs.Renderer
 import ViveProofs.Specification
 import ViveProofs.Surface
 import ViveProofs.Turing
