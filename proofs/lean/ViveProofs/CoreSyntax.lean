@@ -2,7 +2,7 @@
 import ViveProofs.CoreSyntax.Import.Discover
 import ViveProofs.CoreSyntax.Comments.Spans
 import ViveProofs.CoreSyntax.File.Label
-import ViveProofs.CoreSyntax.File.Complete
+import ViveProofs.CoreSyntax.Preamble.Format
 import ViveProofs.CoreSyntax.Resolved.Header
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Body.Internal
@@ -13,6 +13,14 @@ import ViveProofs.CoreSyntax.Ebnf.Reference
 
 /-!
 # Physical Core syntax
+
+`Preamble.skip_spec` gives the first visible scalar suffix after maximal
+comment and whitespace spans. `Preamble.name_iff` recognizes the
+optional `frame` keyword, the `module` keyword, a qualified spelling
+and the semicolon. `Preamble.framed_iff`, `scalar_iff` and `physical_iff`
+describe source dispatch, including the complete mixed scan and its
+place-head test. `Preamble.physical_parse` selects the two-pass Core
+reader from that lexical grammar.
 
 `Import.list_iff` and `Import.member_iff` derive the full dependency
 list or one import from its authored physical row, with path syntax,
