@@ -1,4 +1,5 @@
 import Vive.Core.Native.Scan
+import Vive.Core.Native.Mask
 import Vive.Core.Native.Scalar
 import Vive.Core.Native.ObjectAccess
 import Vive.Core.ValueInputs
@@ -95,6 +96,11 @@ def Instructions.tableDeclaration (words : Array UInt64) (width : WordWidth) : S
 private def Emitter.joinName (e : Emitter) (pc : Nat) : String :=
   e.toModule.symbol e.proc.decl.name ++ "_joined_" ++ toString pc
 
+def trampoline (channel : Bool) (call : String) : Mask.Region where
+  prepare := if channel then ["  vive_channel_local = frame->channel;"] else []
+  invoke := "  frame->ok = " ++ call ++ ";"
+  publish := if channel then ["  frame->channel = vive_channel_local;"] else []
+
 def Emitter.joinTrampoline (e : Emitter) (s : Parallel.Site) : Result String := do
   let name := e.joinName s.gate
   let callee ← lookupProc e.graph s.right.name
@@ -107,10 +113,9 @@ def Emitter.joinTrampoline (e : Emitter) (s : Parallel.Site) : Result String := 
   let args := s.right.slots.zipIdx.map fun (_,j) => "frame->s" ++ toString j
   let invoke := e.toModule.symbol s.right.name ++ "(" ++ String.intercalate ", "
     ((if e.frames.banked s.right.name then ["frame->banks"] else []) ++ args) ++ ")"
-  return String.intercalate "\n" (["typedef struct {"] ++ (if e.frames.banked s.right.name then ["  struct vive_row *const *banks;"] else []) ++ fields ++ (if channel then ["  struct vive_channel_observation channel;"] else []) ++ ["  bool ok;", "} " ++ name ++ "_frame;",
-    "static void *" ++ name ++ "(void *arg) {", "  " ++ name ++ "_frame *frame = arg;",
-    "  if (pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, NULL)) abort();",
-    (if channel then "  vive_channel_local = frame->channel;\n" else "") ++ "  frame->ok = " ++ invoke ++ ";"] ++ (if channel then ["  frame->channel = vive_channel_local;"] else []) ++ ["  return NULL;", "}"])
+  let head := String.intercalate "\n" (["typedef struct {"] ++ (if e.frames.banked s.right.name then ["  struct vive_row *const *banks;"] else []) ++ fields ++ (if channel then ["  struct vive_channel_observation channel;"] else []) ++ ["  bool ok;", "} " ++ name ++ "_frame;",
+    "static void *" ++ name ++ "(void *arg) {", "  " ++ name ++ "_frame *frame = arg;"])
+  return head ++ "\n" ++ Mask.render (Mask.child (trampoline channel invoke)) ++ "\n}"
 
 def Emitter.joined (e : Emitter) (s : Parallel.Site) : Result Statement := do
   let name := e.joinName s.gate

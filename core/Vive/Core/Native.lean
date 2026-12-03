@@ -113,10 +113,9 @@ def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValu
     unless libs.linked.isEmpty do throw s!"word-buffer export cannot call library operations ({String.intercalate ", " (libs.linked.map (·.name))})"
   Capabilities.checkCallable l.graph
   let providers ← Native.checkForeignSymbols l symbol
-  let concurrent := p.procs.any fun q => Parallel.hasGate q || q.decl.threadSafeForeign ||
-    (match q.decl.nativeLeaf with | some (.linked w) => w.parallel | _ => false)
+  let concurrent := Native.Mask.required p
   let wrapper ← match binding with
-    | some b => Native.BorrowedABI.render l.toModule decl symbol b
+    | some b => Native.BorrowedABI.render l.toModule decl symbol b concurrent
     | none => Native.HostABI.exportWrapper l.toModule decl symbol concurrent embedded byValue workspace
   let header := if embedded then [] else [Native.exportHeader l.fpEnvironment]
   let runtime := copied || l.frames.runtime

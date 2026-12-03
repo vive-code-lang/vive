@@ -363,8 +363,7 @@ def render (recipe : Recipe) : Result NativeProduct := do
     (imported := fun n k => (effects[n]?).getD (CallSummary.unknown k))
   let mut decls := [Native.exportHeader l.fpEnvironment]
   if l.frames.runtime || recipe.runtime then decls := "#include \"vive_frame.h\"" :: decls
-  let concurrent := graph.procs.any fun q => Parallel.hasGate q || q.decl.threadSafeForeign ||
-    (match q.decl.nativeLeaf with | some (.linked w) => w.parallel | _ => false)
+  let concurrent := Native.Mask.required graph
   if concurrent then decls := "#include <pthread.h>" :: decls
   let providers ← Native.checkForeignSymbols l symbol
   let prototypes := providers.map fun (name,shape) => Native.foreignPrototype name shape

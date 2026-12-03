@@ -131,7 +131,17 @@ private def entryViews (layout : Layout) (decl : Proc) (members : List Member) :
     guard (!layout.hostViews.any (fun parent => parent.fields.any (fun slot => slot.ty == ty || slot.ty == .host (.slice (.record r.name)))))
     return (r.name, Projection.field layout.hostViews r.name f.name)
 
-def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Request := {}) : Result HostABI.Wrapper := do
+def region (prefix_ : List String) (target ty yes no : String) : Mask.Region where
+  prepare := "  bool ok;" :: prefix_
+  invoke := "  ok = " ++ target ++ ";"
+  publish := ["  " ++ ty ++ " reply = ok ? " ++ yes ++ " : " ++ no ++ ";"]
+
+def finish (protect : Bool) (prefix_ : List String) (target ty yes no : String) :=
+  if protect then Mask.render (Mask.parent ("(" ++ ty ++ "){0}") "reply" (region prefix_ target ty yes no))
+  else String.intercalate "\n" (prefix_ ++ ["  if (" ++ target ++ ") return " ++ yes ++ ";","  return " ++ no ++ ";"])
+
+def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Request := {})
+    (protect := Mask.required m.graph) : Result HostABI.Wrapper := do
   let concrete := request.host
   let decl := proc.decl
   HostABI.checkSymbol symbol m.frames.runtime
@@ -177,13 +187,15 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   let invalid := inputs.flatMap fun (s,i) => match s.ty with
     | .integer d => Integer.invalid d s!"x{i}"
     | _ => []
+  let inlineCall := if shapes.isEmpty then [] else ["#if defined(__clang__)", "  [[clang::always_inline]]", "#endif"]
+  let end_ := finish protect inlineCall target ("struct " ++ resultName) (ret true) (ret false)
   let wrapper := fun name useShape =>
     [(if useShape then "__attribute__((visibility(\"hidden\"))) " else "") ++ signature name ++ " {"] ++
     (if shapes.isEmpty then [] else ["  const bool shaped = " ++ toString useShape ++ ";"]) ++
     (if m.fpEnvironment then ["  if (!vv_ieee_admitted()) return (struct " ++ resultName ++ "){0};"] else []) ++
     (invalid.map fun test => "  if (" ++ test ++ ") return (struct " ++ resultName ++ "){0};") ++
     context ++ cs.flatMap Prod.snd ++ locals ++
-    (if shapes.isEmpty then [] else ["#if defined(__clang__)", "  [[clang::always_inline]]", "#endif"]) ++ ["  if (" ++ target ++ ") return " ++ ret true ++ ";", "  return " ++ ret false ++ ";", "}"]
+    [end_, "}"]
   let resultType := HostABI.resultType symbol fields
   let code := String.intercalate "\n" (foreigns ++ [resultType] ++
     wrapper symbol false ++ (if shapes.isEmpty then [] else wrapper shapedName true))
