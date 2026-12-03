@@ -15,11 +15,12 @@ open Mapped.Body (CType)
 
 inductive Passing where
   | address (ty : CType) (at_ : Nat)
-  | value (x : UInt64)
+  | value (x : Datum)
 
 def Actual.pass (a : Active) : Actual → Option Passing
   | .reference i => do return .address (← a.frame.vars.type? i) (← a.frame.at? i)
-  | .value x => do return .value (← eval a.frame a.world x)
+  | .read i => do return .value (← get a.world a.frame i)
+  | .value x => do return .value (.word (← eval a.frame a.world x))
 
 def Banks.pass (frame : Frame) : Banks → Option (Option (List Nat))
   | .none => some Option.none
@@ -45,12 +46,12 @@ def Definitions.bindArgs (defs : Definitions) (name : String) (w : World) (args 
       guard (formal.pointer && formal.ty == ty && address < w.cells.size)
       refs := refs.insert formal.slot address
     | .value v =>
-      guard (!formal.pointer && formal.ty == .word)
+      guard (!formal.pointer && v.hasType formal.ty)
       refs := refs.insert formal.slot cells.size
-      cells := cells.push (some (.word v))
+      cells := cells.push (some v)
   for x in fn.proc.locals do
     refs := refs.insert x.slot cells.size
-    cells := cells.push none
+    cells := cells.push ((fn.literals.lookup x.slot).map Datum.bytes)
   let banks := (rows.getD []).take args.length
   guard (!fn.banked || (banks.length == args.length && banks.all (· < w.rows.size)))
   let base := reserved.getD w.nextBank

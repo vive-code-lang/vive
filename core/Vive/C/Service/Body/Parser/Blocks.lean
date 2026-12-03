@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Body.Parser.Allocation
 import Vive.C.Service.Body.Parser.Calls
+import Vive.C.Service.Body.Parser.Bytes
 import Vive.C.Service.Parser
 import Vive.C.Scalar.Worker
 
@@ -24,6 +25,7 @@ def last (vs : Vars) (ts : Tokens) : Option (Last × Tokens) := do
   if let some k := invocation vs ts then return k
   if let some k := copyCells vs ts then return k
   if let some k := allocate vs ts then return k
+  if let some k := byteAccess vs ts then return k
   if vs.any (·.ty == .owner) then
     if let some (op,rest) := Mapped.Owners.Parser.operation vs ts then return (.access op,rest)
   let (f,rest) ← Scalar.Parser.fragment ts
