@@ -47,7 +47,7 @@ private def reader [DecidableEq Instr] (p : Checked) (q : Operation) (s : Bool) 
       else none
     | _,_,_ => none
 
-private def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) : Cases q.spec Bool Mark State p where
+def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) : Cases q.spec Bool Mark State p where
   all := [false,true]
   covers := by intro s; cases s <;> decide
   classify := q.ok

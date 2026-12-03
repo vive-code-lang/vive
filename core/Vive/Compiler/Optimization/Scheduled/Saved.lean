@@ -9,12 +9,12 @@ open Banks (Context Rows keys)
 variable {p q : Checked} {a b : Context} {cfg : Runtime.Service.RunOptions} {policy : RunPolicy}
 variable {i pc y n d k : Nat} {x : Arg} {s t : Slots} {ls rs : Rows} {held : Standard.Local} {w : Scheduler.World}
 
-theorem save (path : Chain p policy names a b) (live : Live p policy a.proc b.proc pc s t ls rs)
+theorem save (path : Chain p policy names total a b) (live : Live p policy a.proc b.proc pc s t ls rs)
     (site₁ : a.proc.code[pc]? = some (.step (.bank (.save k x)) y n))
     (site₂ : b.proc.code[pc]? = some (.step (.bank (.save k x)) y n))
     (ok : k < a.proc.decl.slots.length) (visible : Visibility.argument (positions p a.proc b.proc pc).visible x)
     (next : (positions p a.proc b.proc pc).covered (positions p a.proc b.proc y)) :
-    Moves p q names cfg policy i a b pc s t held ls rs w := by
+    Moves p q names total cfg policy i a b pc s t held ls rs w := by
   rw [←live.width] at ok
   have same := Banks.keys_size live.banks
   have size : s.size = ls.size := live.past.width.trans live.width.symm
@@ -27,12 +27,12 @@ theorem save (path : Chain p policy names a b) (live : Live p policy a.proc b.pr
     · simpa using live.width
     · rw [Banks.saved_keys,Banks.saved_keys,live.banks]
 
-theorem restore (path : Chain p policy names a b) (live : Live p policy a.proc b.proc pc s t ls rs)
+theorem restore (path : Chain p policy names total a b) (live : Live p policy a.proc b.proc pc s t ls rs)
     (site₁ : a.proc.code[pc]? = some (.step (.bank (.restore d k)) y n))
     (site₂ : b.proc.code[pc]? = some (.step (.bank (.restore d k)) y n))
     (ok : k < a.proc.decl.slots.length) (put : d < a.proc.decl.slots.length)
     (next : Covered (positions p a.proc b.proc pc) (positions p a.proc b.proc) y n) :
-    Moves p q names cfg policy i a b pc s t held ls rs w := by
+    Moves p q names total cfg policy i a b pc s t held ls rs w := by
   rw [←live.width] at ok put
   have same := Banks.keys_size live.banks
   have valid : k < (keys ls).length := by simpa using ok

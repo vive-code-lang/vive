@@ -22,20 +22,22 @@ structure Runtime (profile : Profile) (bits : Counters.Profile) (text : String) 
 def runtime? (profile : Profile) (bits : Counters.Profile) (text : String) : Option (Runtime profile bits text) := do
   return ⟨← Vive.C.Views.Runtime.inspect? profile.clang text,← Selection.inspect profile text,← Counters.inspect bits text⟩
 
-def linked (e : Export input name req) (profile : Profile) (bits : Counters.Profile) (text : String)
+def execute (product : Vive.C.Export) (args : List Vive.C.Mapped.Kind) (profile : Profile) (bits : Counters.Profile) (text : String)
     (hints : Vive.C.Scalar.Helpers) (heap : Heap) (space : Space) (caller : Store) (fuel : Nat) : Option TupleResult := do
   let choices ← readLibrary profile text
   let scans ← Counters.read bits text
   let actual := scans.link (choices.link hints.known) 64
-  Bodies.run e.product e.image.args text profile.clang hints heap space caller fuel actual
+  Bodies.run product args text profile.clang hints heap space caller fuel actual
 
-variable {profile : Profile} {e : Export input name req} {heap : Heap} {space : Space} {caller : Store}
+def linked (e : Export input name req issued_) := execute e.product e.image.args
+
+variable {profile : Profile} {e : Export input name req issued_} {heap : Heap} {space : Space} {caller : Store}
 
 theorem linked_eq (rt : Runtime profile bits text) :
     linked e profile bits text hints heap space caller fuel =
       Bodies.run e.product e.image.args text profile.clang hints heap space caller fuel := by
   have actual := Renderer.Header.runtime_link rt.choices rt.scans (Nat.le_refl 64) hints.known
-  simp [linked,rt.choices.parsed,rt.scans.parsed,actual]
+  simp [linked,execute,rt.choices.parsed,rt.scans.parsed,actual]
 
 theorem linked_answers_iff (rt : Runtime profile bits text) (hints : Vive.C.Scalar.Helpers)
     (sized : e.loans.Sized heap) (ok : e.loans.Admitted heap)

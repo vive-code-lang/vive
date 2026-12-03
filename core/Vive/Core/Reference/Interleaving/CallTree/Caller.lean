@@ -29,7 +29,11 @@ theorem Selection.serialized (select_ : Selection p name serial) (found : findPr
     refine .inr ⟨_,_,found,nat,fun _ _ _ _ _ h => ⟨q.decl,nat,?_⟩⟩
     simpa [ResultOf,nat] using h
 
-def stub (q : CheckedProc) := {q with decl := {q.decl with nativeLeaf := some (.external q.decl.name)}}
+-- Lean 4.19 omits a reference count increment when fusing the nested
+-- update with the projection of the same name into the new native leaf.
+@[noinline] private def externDecl (d : Proc) := {d with nativeLeaf := some (.external d.name)}
+
+def stub (q : CheckedProc) := {q with decl := externDecl q.decl}
 def boundary (p : Checked) := {p with procs := p.procs.map stub}
 def names (p : Checked) := p.procs.map (·.decl.name)
 def linear (p : Checked) (q : CheckedProc) := body (names p) q serial
@@ -57,6 +61,6 @@ theorem Returned.caller (here : linear p q) (actual : Returned d load p policy q
   apply tree.redirect _ init chain
   intro name q _ loc
   have eq : q.decl.name = name := by simpa using List.find?_some (Provider.resolved loc)
-  exact .inr ⟨_,.external name,find_stub loc,by simp [stub,eq],fun _ _ _ _ _ out => ⟨_,_,rfl,loc,out⟩⟩
+  exact .inr ⟨_,.external name,find_stub loc,by simp [stub,externDecl,eq],fun _ _ _ _ _ out => ⟨_,_,rfl,loc,out⟩⟩
 
 end Vive.Core.Reference.Interleaving.CallTree

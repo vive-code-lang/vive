@@ -13,15 +13,18 @@ private def offer (q : CheckedProc) : Instr → Option Instr
   | .step (.cmp fn a b) y n => (LiteralBranches.find? q y n).map fun sel => Optimization.selected sel fn a b
   | _ => none
 
-private def compact (q : CheckedProc) (w : Worker) : CheckedProc := Id.run do
+def assignments (q : CheckedProc) (written : Nat → Bool) : Option CheckedProc := Id.run do
   let mut code := q.code
   let mut changed := false
   for h : pc in [:q.code.size] do
     if let some ins := offer q q.code[pc] then
-      if ((w.fetch (C.label pc)).bind Workers.assigned).isSome then
+      if written pc then
         code := code.set! pc ins
         changed := true
-  return if changed then q.withCode code else q
+  return if changed then some (q.withCode code) else none
+
+private def compact (q : CheckedProc) (w : Worker) :=
+  (assignments q (fun pc => ((w.fetch (C.label pc)).bind Workers.assigned).isSome)).getD q
 
 private def symbols (p : Checked) (name symbol : String) (unit : C.TranslationUnit) : List (String × Worker) :=
   match Group.gather p unit.definitions name symbol with

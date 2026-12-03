@@ -30,12 +30,19 @@ private def cursor (table : Table g q) (pc : Nat) : Option (PLift (Settled g q p
   (checkHeader table ⟨pc,i,bound⟩).toOption
 
 private def extend (table : Table g q) (pc : Nat) : Table g q :=
+  if pc ∈ table.positions then table else
   match table.closed pc <|> cursor table pc with
   | none => table
   | some ok => ⟨pc :: table.positions,List.forall_mem_cons.mpr ⟨ok.down,table.known⟩⟩
 
+private def passes (indices : List Nat) : Nat → Table g q → Table g q
+  | 0, t => t
+  | fuel+1,t =>
+    let next := indices.foldl extend t
+    if next.positions.length == t.positions.length then t else passes indices fuel next
+
 def scan (g : Checked) (q : CheckedProc) : Table g q :=
-  (List.range q.code.size).reverse.foldl extend ⟨[],by simp [Covered]⟩
+  passes (List.range q.code.size).reverse q.code.size ⟨[],by simp [Covered]⟩
 
 end Progress
 

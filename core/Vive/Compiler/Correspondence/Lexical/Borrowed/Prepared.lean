@@ -102,7 +102,7 @@ theorem Verified.initial {d : Declaration} (ok : Verified d q imports nominal en
   have holes : vacant slots (w.vacancies 0) := Worker.holes (by simpa [w,Declaration.worker,Worker.width,count] using n)
   have kept : w.ports.hold roots slots := Initial.expand (by rw [n,count,arity]) ports
   rw [Destination.of_accept]
-  exact ⟨⟨.here 0,slots,kept,⟨rfl,size,fresh,holes,loc⟩,rfl⟩,Reached.initial size⟩
+  exact ⟨⟨.here 0,slots,kept,⟨rfl,size,Position.vacant fresh _,holes,loc⟩,rfl⟩,Reached.initial size⟩
 
 end Borrowed
 

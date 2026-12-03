@@ -121,7 +121,7 @@ private theorem inputs (form : Formula) :
   | binary _ x y => cases x <;> cases y <;> rfl
   | select _ x y a b => cases x <;> cases y <;> cases a <;> cases b <;> rfl
 
-private theorem readable (typed : Core.Typing.WellTyped p root notes) (here : Typed.Active p root notes policy q init pc s)
+theorem formulaReadable (typed : Core.Typing.WellTyped p root notes) (here : Typed.Active p root notes policy q init pc s)
     (form : Formula) (site : q.code[pc]? = some (.step (form.source dst) y n)) : Words.Readable s form := by
   obtain ⟨types,req⟩ := Typed.local_operands typed here.position.reached site
   have args := Typed.wordArgs types req (by cases form <;> rfl)
@@ -160,7 +160,7 @@ theorem scalarWith (correct : Accurate rows p policy q start) (typed : Core.Typi
     exact assignedWithin state bind_ fit (converted term)
   | assigned w plan permits expr bind_ =>
     obtain ⟨dst,form,rfl⟩ := w
-    obtain ⟨n,got⟩ := Words.formula_reads_of (readable typed here form site)
+    obtain ⟨n,got⟩ := Words.formula_reads_of (formulaReadable typed here form site)
     have values : Words.OperandValues (homes vars) (C.Views.lookup vars c) s form :=
       fun _ _ _ _ read val => state.arg val (operand read)
     have physical : Words.Narrow.Operands (raw vars) (C.Views.lookup vars c) s form := by

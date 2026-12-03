@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Package.Native
 import Vive.Compiler.Package.Load
-import Vive.Compiler.Opt.ProbeABI
+import Vive.Compiler.Package.Reference
 import Vive.JsonInput
 import Vive.Surface.Package.Signature
 
@@ -130,14 +130,8 @@ private def run (mode input output : String) : IO PUnit := do
           old := old.push (name,⟨frame,.stored key⟩)
           encoded := encoded.insert name (line,details)
       let ⟨result,modules,paths,prepared,_⟩ ← admitSources r deps old.toList
-      let rules := prepared.rules
-      let clients := result.image.members.filterMap fun m =>
-        m.signature.linkageOrigin.map fun _ =>
-          (m.signature.name,toJson (clientSignature m.signature))
-      let clientNames := Std.HashSet.ofList (clients.map Prod.fst)
-      let ranges := rules.filterMap fun c =>
-        let entry := c.ranges.filter (·.when == "entry")
-        if !entry.isEmpty && clientNames.contains c.name then some (c.name,toJson entry) else none
+      let clients := clientSignatures result.image
+      let ranges := entryRanges clients prepared.rules
       let mut missingCalls : Std.HashSet String := {}
       let mut moduleNames : Std.HashSet String := {}
       for info in prepared.infos do
@@ -150,7 +144,7 @@ private def run (mode input output : String) : IO PUnit := do
       let data ← publishAdmission output result encoded (request.reuseBodies.getD false)
       pure <| data.mergeObj (Json.mkObj [("files",toJson paths),("logical",prepared.logical),
         ("moduleNames",toJson moduleNames.toList),("interfaceTypes",toJson (interfaceTypes result.image)),
-        ("logicalUses",toJson prepared.uses),("missingCalls",toJson missingCalls.toList),("entryRanges",Json.mkObj ranges),("clientSignatures",Json.mkObj clients)])
+        ("logicalUses",toJson prepared.uses),("missingCalls",toJson missingCalls.toList),("entryRanges",ranges),("clientSignatures",Json.mkObj clients)])
     | "contract" => do
       let j ← JsonInput.readFile input
       let image ← IO.ofExcept (j.getObjValAs? Unit "image")
@@ -179,14 +173,7 @@ private def run (mode input output : String) : IO PUnit := do
     | "run" => do
       let r : RunRequest ← read input
       let units ← r.packages.mapM (fun f => read (α := Unit) f)
-      if let some m := (units.flatMap (·.members)).find? (·.body.isNone) then
-        throw (IO.userError s!"Reference requires a checked body for {m.signature.name}")
-      let checked ← IO.ofExcept (link units)
-      let abi ← IO.ofExcept (Opt.ProbeABI.prepare checked {root := r.root, inputs := r.inputs})
-      let words := abi.arguments.toArray.map fun a => match a.input with
-        | .word n => some n | _ => none
-      if r.entryRanges.any (!·.accepts words) then pure abi.refused
-      else IO.ofExcept (abi.reference checked r.root)
+      IO.ofExcept (invokeReference units r.root r.inputs r.entryRanges)
     | "inspect" => do
       let r : RunRequest ← read input
       let units ← r.packages.mapM (fun f => read (α := Unit) f)

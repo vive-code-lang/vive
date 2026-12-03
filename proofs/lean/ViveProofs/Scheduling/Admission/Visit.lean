@@ -17,7 +17,7 @@ namespace Mask
     its transition to either a pair of workers or a single parent. -/
 def compatible (ds : Mask) (policy : RunPolicy) (s : Stamp) :=
   match s.before with
-  | .active a => gate a → issued s.after = (!ds.rejects a.frame.proc && launch policy a true)
+  | .active a => gate a → issued s.after = (!ds.rejects a.frame.proc a.frame.pc && launch policy a true)
   | _ => True
 
 variable {ds : Mask} {driver : Hosted.Driver σ}

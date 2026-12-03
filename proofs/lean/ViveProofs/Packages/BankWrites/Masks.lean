@@ -75,14 +75,6 @@ noncomputable def positions (roots : List Formal) (next : Outgoing) (name : Stri
   classical
   exact roots.filterMap fun k => if k.1.name = name ∧ Conflict next k then some k.2 else none
 
-private theorem picks {xs : List α} {f g : α → Option β} (same : ∀ x ∈ xs, f x = g x) :
-    xs.filterMap f = xs.filterMap g := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih =>
-    obtain ⟨hit,rest⟩ := List.forall_mem_cons.mp same
-    rw [List.filterMap_cons,List.filterMap_cons,hit,ih rest]
-
 theorem ordered (ok : byteBankWrites p procs banked = .ok table) :
     table.getD name [] = positions (demand p banked) (outgoing p procs) name := by
   rw [run] at ok
@@ -92,7 +84,7 @@ theorem ordered (ok : byteBankWrites p procs banked = .ok table) :
   rw [list]
   classical
   unfold positions
-  apply picks
+  apply filterMap_agree
   intro k m
   have root : Reached (demand p banked) (outgoing p procs) k := .root m
   simp [Std.HashSet.contains_ofList,affected_iff h,root]

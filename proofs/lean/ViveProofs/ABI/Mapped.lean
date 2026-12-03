@@ -26,16 +26,16 @@ open Native
 def request (symbol : String) (byValue : Bool) (b : Binding) : Request :=
   {symbol,options := {cBinding := some b, valueRoots := if byValue then [symbol] else []}}
 
-abbrev Export (input : Checked) (name : String) (req : Request) :=
-  Vive.Compiler.Rendered.Host.Artifact input name req (req.emit input name)
+abbrev Export (input : Checked) (name : String) (req : Request) (issued := req.emit input name) :=
+  Vive.Compiler.Rendered.Host.Artifact input name req issued
 
 def certify (input : Checked) (name : String) (req : Request) : Result (Export input name req) :=
   Vive.Compiler.Rendered.Host.readArtifact input name req (req.emit input name)
 
-theorem Export.application {e : Export input name req} (spec : req.options.cBinding = some b) : e.binding = b := by
+theorem Export.application {e : Export input name req issued_} (spec : req.options.cBinding = some b) : e.binding = b := by
   rw [e.mapped,Vive.Compiler.Rendered.Host.mapping,spec]
 
-theorem Export.declarations {e : Export input name req} (default_ : req.options.cBinding = none)
+theorem Export.declarations {e : Export input name req issued_} (default_ : req.options.cBinding = none)
     (required : MappedC.Declarations.Required ⟨e.graph.records,e.binding⟩ (MappedC.Declarations.types e.proc) key) :
     ∃ r physical, MappedC.Declarations.lookup ⟨e.graph.records,e.binding⟩ key = some r ∧
       MappedC.Declarations.declaration ⟨e.graph.records,e.binding⟩ r = some physical ∧
@@ -81,14 +81,14 @@ def run (product : Vive.C.Export) (inputs : List Kind) (header : String) (clang 
   return wrap.run rt heap worker caller
 
 namespace Export
-variable (c : Export input name req)
+variable (c : Export input name req issued_)
 
 def image := c.result.image
 def wrapper := c.image.wrapper
 def loans := c.wrapper.footprints
-def byValue (_c : Export input name req) := req.options.valueRoots.contains req.symbol
+def byValue (_c : Export input name req issued_) := req.options.valueRoots.contains req.symbol
 
-theorem definition : req.emit input name = .ok c.product ∧ Exports.Occurs c.result.text c.product.code ∧
+theorem definition (c : Export input name req) : req.emit input name = .ok c.product ∧ Exports.Occurs c.result.text c.product.code ∧
     Vive.C.Mapped.Parser.parse c.image.args c.result.text = some c.wrapper ∧ c.wrapper.head.name = req.symbol := by
   obtain ⟨_,_,_,_,pub_⟩ := Exports.emission c.emitted
   exact ⟨c.emitted,Exports.inUnit _ (List.mem_of_getLast? c.result.last),c.image.parsed,c.image.name.trans pub_.symbol⟩

@@ -14,6 +14,19 @@ inductive Scan {α : Type} [BEq α] (callees : α → Except String (List α)) :
       (rest : Scan callees (children ++ pending) (current :: seen) found) :
       Scan callees (current :: pending) seen found
 
+/-- A failed traversal records distinct inspection order through the first
+    refused transfer. Repeated contexts are skipped by the same membership
+    test as a successful scan. -/
+inductive Refusal {α : Type} [BEq α] (next : α → Except String (List α)) :
+    List α → List α → List α → α → String → Prop
+  | stop (fresh : seen.contains x = false) (why : next x = .error message) :
+      Refusal next (x::pending) seen (x::seen).reverse x message
+  | skip (known : seen.contains x = true) (tail : Refusal next pending seen tried culprit message) :
+      Refusal next (x::pending) seen tried culprit message
+  | visit (fresh : seen.contains x = false) (called : next x = .ok children)
+      (tail : Refusal next (children ++ pending) (x :: seen) tried culprit message) :
+      Refusal next (x::pending) seen tried culprit message
+
 variable {α β σ : Type} [BEq α] [Hashable α]
 
 /-- The visited facts and the value assembled in discovery order. -/
@@ -371,5 +384,75 @@ theorem foldFromRoots_replay {other : α → β} (ran : foldFromRoots roots insp
   unfold foldFromRoots
   rw [scan.replay (start := start) reached empty]
   exact ran
+
+private theorem Refusal.exec (failed : Refusal (getCalls ∘ inspect) pending seen tried culprit message)
+    (prior : (Collected.mk idx acc).Matches inspect add start seen.reverse) :
+    walk inspect getCalls add pending idx acc = some (.error message) := by
+  induction failed generalizing idx acc with
+  | stop fresh why =>
+    rw [walk,if_neg (by simpa [prior.1] using fresh)]
+    dsimp only [Function.comp_apply] at why
+    simp only [why]
+  | skip known _ ih =>
+    rw [walk,if_pos (by simpa [prior.1] using known)]
+    exact ih prior
+  | visit fresh called _ ih =>
+    rw [walk,if_neg (by simpa [prior.1] using fresh)]
+    dsimp only [Function.comp_apply] at called
+    simp only [called]
+    exact ih (extend prior _)
+
+theorem fold_refused (failed : Refusal (getCalls ∘ inspect) roots [] tried culprit message) :
+    foldFromRoots roots inspect getCalls add start = .error message := by
+  have run := failed.exec (add := add) (start := start) empty
+  simp only [foldFromRoots,run,Option.getD_some]
+
+theorem result_of_refusal (failed : Refusal callees roots [] tried culprit message) :
+    reachableFromRoots roots callees = .error message := by
+  unfold reachableFromRoots
+  rw [fold_refused (inspect := id) failed]
+  rfl
+
+omit [Hashable α] [LawfulBEq α] in
+theorem Refusal.first (failed : Refusal callees pending seen tried culprit message)
+    (complete : ∀ i ∈ seen, ∃ cs, callees i = .ok cs) :
+    ∃ prior, tried = prior ++ [culprit] ∧ (∀ i ∈ prior, ∃ cs, callees i = .ok cs) ∧ callees culprit = .error message := by
+  induction failed with
+  | stop _ why => exact ⟨_,List.reverse_cons,by simpa using complete,why⟩
+  | skip _ _ ih => exact ih complete
+  | visit _ called _ ih => exact ih (List.forall_mem_cons.mpr ⟨⟨_,called⟩,complete⟩)
+
+omit [Hashable α] [LawfulBEq α] in
+theorem Scan.precedes (run : Scan callees pending seen found) : seen.reverse <+: found := by
+  induction run with
+  | finish => exact ⟨[],List.append_nil _⟩
+  | skip _ _ ih => exact ih
+  | visit _ _ _ ih => rw [List.reverse_cons] at ih; exact (List.prefix_append ..).trans ih
+
+/-- Continue the discovery after a failed transfer by treating it as a
+    sink. This graph gives a finite comparison order for a failing scan. -/
+def withSinks (next : α → Except String (List α)) (x : α) : Except String (List α) :=
+  .ok ((next x).toOption.getD [])
+
+theorem sinks (allowed : List α) (seed : roots ⊆ allowed)
+    (closed : ∀ i ∈ allowed, ∀ cs, callees i = .ok cs → cs ⊆ allowed) :
+    ∃ xs, reachableFromRoots roots (withSinks callees) = .ok xs := by
+  apply admits_iff_finite_solution.mpr
+  refine ⟨allowed,fun _ m => seed m,fun i h => ?_⟩
+  unfold withSinks
+  cases hit : callees i
+  · exact ⟨_,rfl,by simp [Except.toOption]⟩
+  · exact ⟨_,rfl,fun _ m => closed _ h _ hit m⟩
+
+omit [BEq α] [Hashable α] [LawfulBEq α] in
+theorem sinks_reach (path : Reach roots (withSinks callees) x) : Reach roots callees x := by
+  induction path with
+  | root m => exact .root m
+  | @step i cs j _ called member ih =>
+    unfold withSinks at called
+    cases h : callees i <;> rw [h] at called
+    · cases Except.ok.inj called; contradiction
+    cases Except.ok.inj called
+    exact .step ih h member
 
 end Vive.Analysis.Reachable

@@ -7,9 +7,9 @@ open Vive.Core Reference
 
 open Machine (Next)
 open Scheduler (Activation)
-variable {plan : Plan p}
+variable {plan : Plan p watch}
 
-def movement (plan : Plan p) (limit : Nat) : Next → Prop
+def movement (plan : Plan p watch) (limit : Nat) : Next → Prop
   | .next f ks _ => Focus plan f ks limit
   | .stop .. => True
 
@@ -43,7 +43,7 @@ theorem follow (focus : Focus plan f ks limit) (other : ordinary f) (step : Inst
 theorem Cursor.fetched (cur : Cursor plan q pc ks limit) : q.code[pc]? = some q.code[pc]! := by
   simp [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,cur.live]
 
-private theorem rejected (r : routes rank q pc ins) (h : Scheduler.allocation? q.decl ins = some (i,n,next_)) :
+private theorem rejected (r : routes rank q pc ins watch) (h : Scheduler.allocation? q.decl ins = some (i,n,next_)) :
     within rank q n (level rank q pc) := by
   unfold Scheduler.allocation? at h
   split at h <;> try contradiction

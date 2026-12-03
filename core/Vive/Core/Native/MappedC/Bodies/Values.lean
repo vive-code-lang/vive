@@ -18,30 +18,31 @@ def home (vs : Vars) (i : Nat) := (destination vs i).map Vive.C.Scalar.Variable.
 
 def homes (vs : Vars) : ScalarC.Homes := ⟨home vs,fun _ => false⟩
 
-inductive Computes (vs : Vars) (s : Schema) (r : Row) : Op → Nat → Logical → Expr → Prop where
-  | set (arg : hasWord r x) : Computes vs s r (.set d x) d .word (.value x)
-  | copy (arg : (i,t) ∈ r) : Computes vs s r (.scalar d (.copy i)) d t (.value (.reg i))
-  | flag (arg : (i,.flag) ∈ r) : Computes vs s r (.scalar d (.wordOfBool i)) d .word (.fromFlag i)
-  | literal : Computes vs s r (.scalar d (.boolSet b)) d .flag (.literal b)
+inductive Computes (w : Context) (pc : Nat) (s : Schema) (r : Row) : Op → Nat → Logical → Expr → Prop where
+  | set (arg : hasWord r x) : Computes w pc s r (.set d x) d .word (.value x)
+  | copy (arg : (i,t) ∈ r) : Computes w pc s r (.scalar d (.copy i)) d t (.value (.reg i))
+  | flag (arg : (i,.flag) ∈ r) : Computes w pc s r (.scalar d (.wordOfBool i)) d .word (.fromFlag i)
+  | literal : Computes w pc s r (.scalar d (.boolSet b)) d .flag (.literal b)
   | different (a : (x,.flag) ∈ r) (b : (y,.flag) ∈ r) :
-      Computes vs s r (.scalar d (.boolXor x y)) d .flag (.different x y)
-  | numeric (f : Formula) (reads : ∀ x ∈ f.args, hasWord r x) (target : f.targetAt (homes vs) = some e) :
-      Computes vs s r (f.source d) d .word (.numeric e)
-  | length (arg : (i,t) ∈ r) (extent : hasLength t) : Computes vs s r (.len d i) d .word (.length i)
+      Computes w pc s r (.scalar d (.boolXor x y)) d .flag (.different x y)
+  | numeric (f : Formula) (reads : ∀ x ∈ f.args, hasWord r x)
+      (target : ScalarC.Workers.Rendered w.proc pc (homes w.worker.vars) (homes w.worker.vars) f e) :
+      Computes w pc s r (f.source d) d .word (.numeric e)
+  | length (arg : (i,t) ∈ r) (extent : hasLength t) : Computes w pc s r (.len d i) d .word (.length i)
   | field (arg : (i,.host (.record name)) ∈ r) (mapping : s.field name j = some f) :
-      Computes vs s r (.host (.field d i name f.name j)) d f.ty (.field i f.select)
+      Computes w pc s r (.host (.field d i name f.name j)) d f.ty (.field i f.select)
 
-structure Assignment (vs : Vars) (s : Schema) (r : Row) (op : Op) where
+structure Assignment (w : Context) (pc : Nat) (s : Schema) (r : Row) (op : Op) where
   dst : Nat
   sort : Logical
   rhs : Expr
-  computes : Computes vs s r op dst sort rhs
+  computes : Computes w pc s r op dst sort rhs
 
 def typed (r : Row) (i : Nat) : Option {t // (i,t) ∈ r} := do
   let t ← r.lookup i
   if h : (i,t) ∈ r then some ⟨t,h⟩ else none
 
-def assignment? (vs : Vars) (s : Schema) (r : Row) : (op : Op) → Option (Assignment vs s r op)
+def assignment? (w : Context) (pc : Nat) (actual : Vive.C.Mapped.Body.Block) (s : Schema) (r : Row) : (op : Op) → Option (Assignment w pc s r op)
   | .set d x => if h : hasWord r x then some ⟨d,_,_,.set h⟩ else none
   | .scalar d (.copy i) => do
     let ⟨t,h⟩ ← typed r i
@@ -63,9 +64,12 @@ def assignment? (vs : Vars) (s : Schema) (r : Row) : (op : Op) → Option (Assig
   | op => do
     let ⟨dst,f,original⟩ ← ScalarC.Workers.writes op
     if reads : ∀ x ∈ f.args, hasWord r x then
-      match target : f.targetAt (homes vs) with
-      | some e => return ⟨dst,.word,.numeric e,original ▸ .numeric f reads target⟩
-      | none => none
+      let slots := homes w.worker.vars
+      let term ← match actual with
+        | .assign _ (.numeric e) _ => some e
+        | _ => f.targetAt slots
+      let target ← ScalarC.Workers.checkTarget w.words pc slots slots f term
+      return ⟨dst,.word,.numeric term,original ▸ .numeric f reads target.down⟩
     else none
 
 inductive Decides (r : Row) : Op → Test → Prop where

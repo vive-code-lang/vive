@@ -13,7 +13,7 @@ namespace Vive.Compiler.Correspondence.Lexical.Owned.Exact
 open Core Reference Marked
 
 def silent (q : CheckedProc) : Op → Bool
-  | .call .. | .host (.textEq ..) => false
+  | .call .. | .exchange .. | .host (.textEq ..) => false
   | op => (Marked.releaseAt q op).isNone
 
 def edges (g : Checked) (q : CheckedProc) (pc : Nat) : Instr → List Nat

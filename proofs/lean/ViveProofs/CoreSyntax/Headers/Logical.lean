@@ -15,7 +15,7 @@ open Header (bind_iff)
 
 abbrev LogicalHeader := Vive.Surface.Frame.Logical.Header
 
-def isPrivate (r : Row) := (r.slice.dropPrefix? "private fn ".toSubstring).isSome
+def isPrivate (r : Row) := Vive.Source.RowHead.begins r.slice ["private","fn"]
 
 def Authored (ctx : Context) (s : Scope) (r : Row) (overlay : Overlays) (h : LogicalHeader) :=
   header ctx.path ctx.file r.number r.slice.toString s.signatures
@@ -48,7 +48,7 @@ def renamed (ctx : Context) (h : LogicalHeader) : LogicalHeader :=
 
 def declare (ctx : Context) (r : Row) (scope : Scope) (name : String) (c : Callable) : Callables :=
   let calls := scope.calls.declare name c ctx.exportedOnly
-  if (r.slice.dropPrefix? "extern ".toSubstring).isSome then calls.hide name (ctx.line r) else calls
+  if Vive.Source.RowHead.begins r.slice ["extern"] then calls.hide name (ctx.line r) else calls
 
 def Logical (ctx : Context) (r : Row) (s t : Scope) (entry : Entry) : Prop :=
   if ctx.exportedOnly && isPrivate r then

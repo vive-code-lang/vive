@@ -39,7 +39,7 @@ theorem batch_contracts (p : Program) (locals : List Proc)
     rw [same]
     exact b.elaborate_contract.trans (resolveBody_contract eq)
 
-private theorem final_contracts (raw : Checked) :
+theorem final_contracts (raw : Checked) :
     (Methods.inheritPromises (ByteLiterals.intern raw)).procs.map (fun q => contract q.decl) =
       raw.procs.map (fun q => contract q.decl) := by
   have same := (inherit_undecorated (ByteLiterals.intern raw)).trans (intern_undecorated raw)

@@ -15,17 +15,17 @@ private theorem enters (step : RawStep q policy pred s pc t) :
     ∃ ins, q.code[pred]? = some ins ∧ reaches pc ins := by
   cases step <;> refine ⟨_,by assumption,?_⟩ <;> simp [reaches] <;> split <;> simp
 
-private theorem incoming (cert : afterAdd plan pc left right)
-    (hit : q.code[pred]? = some ins) (at_ : reaches pc ins) : addend plan pred left right ins := by
+private theorem incoming (cert : followsAdd q fits pc left right)
+    (hit : q.code[pred]? = some ins) (at_ : reaches pc ins) : addend fits pred left right ins := by
   have member : (ins,pred) ∈ q.code.toList.zipIdx :=
     List.mem_zipIdx_iff_getElem?.mpr (by simpa using hit)
   have all := (Bool.and_eq_true_iff.mp cert).2
   have h := List.all_eq_true.mp all (ins,pred) member
   simpa [at_] using h
 
-private theorem unpack (has : addend plan pred left right ins) :
+private theorem unpack (has : addend fits pred left right ins) :
     ∃ dst x y yes no, ins = .step (.bin .add dst x y) yes no ∧
-      right = .reg dst ∧ (left = x ∨ left = y) ∧ fitsSum plan pred x y := by
+      right = .reg dst ∧ (left = x ∨ left = y) ∧ fits pred x y := by
   unfold addend at has
   split at has <;> try contradiction
   simp only [Bool.and_eq_true,Bool.or_eq_true,beq_iff_eq] at has
@@ -77,24 +77,29 @@ private theorem kept (different : x ≠ .reg dst) : readArg (s.set! dst (some (.
     have neq : dst ≠ i := fun h => different (by rw [h])
     simp [readArg,liveAt,Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne neq]
 
-theorem monotone (cert : afterAdd plan pc x y) (visit : Visit (RawStep q policy) start pc t)
+theorem monotoneStep (cert : followsAdd q fits pc x y) (step : RawStep q policy pred s pc t)
+    (safe : ∀ u v a b, fits pred u v → readArg s u = .ok a → readArg s v = .ok b → (a+b).toNat = a.toNat+b.toNat)
     (left : readArg t x = .ok a) (right : readArg t y = .ok b) : a ≤ b := by
   by_cases same : x = y
   · subst y
     cases Except.ok.inj (left.symm.trans right)
     exact UInt64.le_refl _
+  obtain ⟨ins,hit,edge⟩ := enters step
+  obtain ⟨dst,u,v,yes,no,rfl,rfl,either,fit⟩ := unpack (incoming cert hit edge)
+  obtain ⟨first,last,rx,ry,rfl⟩ := after hit step
+  rw [kept same] at left
+  have sum := safe _ _ _ _ fit rx ry
+  rw [wrote right,UInt64.le_iff_toNat_le,sum]
+  rcases either with rfl | rfl
+  · cases Except.ok.inj (left.symm.trans rx); omega
+  · cases Except.ok.inj (left.symm.trans ry); omega
+
+theorem monotone (cert : afterAdd plan pc x y) (visit : Visit (RawStep q policy) start pc t)
+    (left : readArg t x = .ok a) (right : readArg t y = .ok b) : a ≤ b := by
   cases visit with
-  | entry => simp [afterAdd] at cert
+  | entry => simp [afterAdd,followsAdd] at cert
   | next path step =>
-    obtain ⟨ins,hit,edge⟩ := enters step
-    obtain ⟨dst,u,v,yes,no,rfl,rfl,either,fits⟩ := unpack (incoming cert hit edge)
-    obtain ⟨first,last,rx,ry,rfl⟩ := after hit step
-    rw [kept same] at left
-    have sum := addition path fits rx ry
-    rw [wrote right,UInt64.le_iff_toNat_le,sum]
-    rcases either with rfl | rfl
-    · cases Except.ok.inj (left.symm.trans rx); omega
-    · cases Except.ok.inj (left.symm.trans ry); omega
+    exact monotoneStep cert step (fun _ _ _ _ fit a b => addition path fit a b) left right
 
 theorem decided (cert : decision plan pc cmp x y = some flag) (visit : Visit (RawStep q policy) start pc t)
     (left : readArg t x = .ok a) (right : readArg t y = .ok b) : cmp.eval a b = flag := by

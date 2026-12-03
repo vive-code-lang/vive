@@ -33,36 +33,31 @@ theorem namedRoots (found : findDecl? rs Record.name n = some r) :
   simp
 
 theorem Representation.scope (ty : Representation rs ps t) (nom : ∀ r ∈ rs, Nominal rs r)
-    (flags : ∀ r ∈ rs, Anchors r) (bind_ : BindsTypes (findDecl? rs Record.name) ps qs bs) :
+    (bind_ : BindsTypes (findDecl? rs Record.name) ps qs bs) :
     ((t.subst bs).scopeRoot? rs).isSome = (t.scopeRoot? rs).isSome ∧
       ((t.subst bs).scopedRoots? rs).isSome = (t.scopedRoots? rs).isSome := by
   have given := ty.substitute bind_
   cases t <;> simp only [Ty.subst] at given ⊢ <;> try exact ⟨rfl,rfl⟩
   case var n =>
     obtain ⟨v,found,valid⟩ := bind_ _ ty.param
-    simp only [found,Option.getD_some,valid.unscoped]
-    refine ⟨?_,rfl⟩
-    cases eq : v.scopeRoot? rs
-    · rfl
-    have yes := Anchors.single flags eq
-    rw [valid.unscoped] at yes
-    contradiction
+    simp only [found,Option.getD_some,valid.unscoped,valid.unanchored]
+    exact ⟨rfl,rfl⟩
   case named name ts =>
     obtain ⟨r,found,before⟩ := ty.instanceOf
     obtain ⟨r',new,after⟩ := given.instanceOf
     cases Option.some.inj (found.symm.trans new)
     have mem := List.mem_of_find?_eq_some (show rs.find? (·.name == name) = some r from by simpa [findDecl?] using found)
     refine ⟨by rw [namedRoot found,namedRoot found],Bool.eq_iff_iff.mpr ?_⟩
-    rw [namedRoots found,namedRoots found,(nom _ mem).pairing flags before,(nom _ mem).pairing flags after]
+    rw [namedRoots found,namedRoots found,(nom _ mem).pairRoles before,(nom _ mem).pairRoles after]
 
   all_goals trivial
 
 theorem Nominal.variantSingle {r : Record} {f : Field} (nom : ∀ r ∈ rs, Nominal rs r)
-    (flags : ∀ r ∈ rs, Anchors r) (carrier : r ∈ rs) (variant : r.cases.isEmpty = false) (host : r.isHostView = false)
+    (carrier : r ∈ rs) (variant : r.cases.isEmpty = false) (host : r.isHostView = false)
     (anchored : r.anchor.isSome) (field : f ∈ r.fields) (bind_ : BindsTypes (findDecl? rs Record.name) r.params qs bs)
     (scope_ : ((f.ty.subst bs).scopedRoots? rs).isSome) : ((f.ty.subst bs).scopeRoot? rs).isSome := by
   have shape := (nom r carrier).2.2.2 f field
-  obtain ⟨one,all⟩ := shape.representation.scope nom flags bind_
+  obtain ⟨one,all⟩ := shape.representation.scope nom bind_
   rw [all] at scope_
   rw [one]
   simp only [FieldType,host,anchored,variant,Bool.false_eq_true,↓reduceIte,Bool.true_and,Bool.not_false] at shape

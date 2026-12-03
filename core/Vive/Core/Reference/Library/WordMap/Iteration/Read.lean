@@ -16,7 +16,7 @@ private def dispose {s : Bool} (w : Discard.Certificate p proc k) :
     have done := w.disposes (policy := x.policy) (m := x.mem) x.valid
     cases k <;> exact done,by intro h; contradiction⟩
 
-private def reader [DecidableEq Instr] (p : Checked) : (op : Operation) → Inspect.Readers (.public_ op) p
+def reader [DecidableEq Instr] (p : Checked) : (op : Operation) → Inspect.Readers (.public_ op) p
   | .release k => fun s =>
     { Inspect.reader p (.public_ (.release k)) s with
       worker := fun proc args from_ => do

@@ -21,9 +21,7 @@ def ProcInstance.reachableFrom (root : ProcInstance) (callees : ProcInstance →
     Each traversal indexes its own checked revision once. -/
 def Checked.instancesFrom (p : Checked) (roots : List ProcInstance) : Result (List ProcInstance) :=
   let byName := p.proceduresByName
-  ProcInstance.reachableFromRoots roots fun inst => do
-    let some proc := byName[inst.name]? | throw s!"unknown procedure '{inst.name}'"
-    p.selectCallees (← proc.calleesAt inst.types)
+  ProcInstance.reachableFromRoots roots (p.indexedCallees byName)
 
 def Checked.reachableInstances (p : Checked) (entry : String) : Result (List ProcInstance) :=
   p.instancesFrom [⟨entry,[]⟩]

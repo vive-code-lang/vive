@@ -38,8 +38,8 @@ theorem record_checked (hit : checkRecords p = .ok rs) (member : r ∈ p.records
   rw [names] at out
   exact out
 
-theorem record_fields (hit : checkRecord p find r = .ok ()) :
-    r.params.Nodup ∧ (r.fields.map Field.name).Nodup ∧ ∀ f ∈ r.fields, checkField p find r f = .ok () := by
+private theorem layout (hit : checkRecord p find r = .ok ()) :
+    checkCases r = .ok () ∧ r.params.Nodup ∧ (r.fields.map Field.name).Nodup ∧ ∀ f ∈ r.fields, checkField p find r f = .ok () := by
   unfold checkRecord at hit
   split at hit <;> try contradiction
   simp only [pure_bind] at hit
@@ -47,10 +47,15 @@ theorem record_fields (hit : checkRecord p find r = .ok ()) :
   obtain ⟨_,_,hit⟩ := bind_ok hit
   obtain ⟨_,fields,hit⟩ := bind_ok hit
   obtain ⟨_,_,hit⟩ := bind_ok hit
-  refine ⟨params_distinct params,(unique_iff _).mp fields,?_⟩
+  obtain ⟨_,counted,hit⟩ := bind_ok hit
+  refine ⟨counted,params_distinct params,(unique_iff _).mp fields,?_⟩
   intro f h
   have ok := forM_ok hit h
   exact atSource_ok ok
+
+theorem record_fields (hit : checkRecord p find r = .ok ()) :
+    r.params.Nodup ∧ (r.fields.map Field.name).Nodup ∧ ∀ f ∈ r.fields, checkField p find r f = .ok () :=
+  (layout hit).2
 
 private theorem scoped_single (hit : Ty.scopedRoots? ty rs = some (.single root)) :
     ty.scopeRoot? rs = some root := by
@@ -111,6 +116,27 @@ theorem field_type (hit : checkField p (findRecord p) r f = .ok ()) : Typing.Fie
 def CaseShape (r : Record) :=
   r.cases.isEmpty ∨ ((r.cases.map Prod.fst).Nodup ∧ (r.cases.map Prod.snd).sum = r.fields.length)
 
+theorem checkCases_iff (r : Record) : checkCases r = .ok () ↔ CaseShape r := by
+  by_cases empty : r.cases.isEmpty
+  · simp [checkCases,CaseShape,empty,pure,Except.pure]
+  simp only [checkCases,CaseShape,empty,Bool.false_eq_true,if_false,false_or,pure_bind]
+  constructor
+  · intro ok
+    obtain ⟨_,names,shape⟩ := bind_ok ok
+    split at shape <;> try contradiction
+    exact ⟨(unique_iff _).mp names,eq_of_beq (by assumption)⟩
+  rintro ⟨names,shape⟩
+  rw [(unique_iff _).mpr names,shape]
+  simp [bind,Except.bind,pure,Except.pure]
+
+theorem case_shape (ok : checkRecord p find r = .ok ()) : CaseShape r :=
+  (checkCases_iff r).mp (layout ok).1
+
+theorem variant_shapes (done : checkDeclarations p locals concrete = .ok rs) :
+    ∀ r ∈ p.records, CaseShape r := by
+  obtain ⟨_,checked⟩ := records_checked done
+  exact fun _ h => case_shape (record_checked checked h)
+
 theorem record_nominal (hit : checkRecords p = .ok rs) (h : r ∈ p.records) (shape : CaseShape r) :
     Typing.Nominal p.records r := by
   obtain ⟨params,names,fields⟩ := record_fields (record_checked hit h)
@@ -129,7 +155,7 @@ theorem SameLookup.root (same : SameLookup rs ts) (ty : Ty) : ty.scopeRoot? rs =
   change (findDecl? rs Record.name n).bind _ = (findDecl? ts Record.name n).bind _
   rw [same]
 
-private theorem SameLookup.pair (same : SameLookup rs ts) (r : Record) :
+theorem SameLookup.pair (same : SameLookup rs ts) (r : Record) :
     r.pairRoots? rs args = r.pairRoots? ts args := by
   simp only [Record.pairRoots?,same.root]
 

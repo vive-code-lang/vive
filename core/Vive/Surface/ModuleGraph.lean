@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.IOOrder
 import Vive.Surface.ModuleGraph.Traversal
 import ViveSourceIO
 
@@ -26,12 +27,10 @@ def bundledFile (label : String) : IO (Option FilePath) := do
   if ← path.pathExists then return some (← IO.FS.realPath path)
   return none
 
-/-- Load and parse a lexical import closure. An editor or another source loader may supply
-    a complete file overlay; those inputs belong to that caller rather than the filesystem. -/
-def load (path : FilePath) (source : Option String := none) (files : Std.HashMap String String := {})
-    (standalone := false) (entryRead : Option String := none) : IO ModuleGraph := do
-  let requested := (← IO.currentDir) / path
-  let entry ← overlayPath requested
+/-- The lexical reader keeps the source selected for the parser and
+    any independently read disk contents used for freshness checks. -/
+def filesystem (entry : FilePath) (source : Option String) (files : Std.HashMap String String)
+    (standalone : Bool) (entryRead : Option String) : Traversal.Reader (ExceptT String IO) :=
   let root := entry.parent.getD "."
   let entryLabel := entry.fileName.getD entry.toString
   let resolve := fun atFile (site : Site) label => do
@@ -53,7 +52,17 @@ def load (path : FilePath) (source : Option String := none) (files : Std.HashMap
       | some text => if label == entryLabel then pure text else readDocument actual label atFile site
       | none => readDocument actual label atFile site
     return ⟨replacement.getD original,some original⟩
-  let graph ← IO.ofExcept (← (Traversal.collect (m := ExceptT String IO) ⟨resolve,read,standalone⟩ entryLabel).run)
+  ⟨resolve,read,standalone⟩
+
+open scoped Vive.Analysis.IOOrder in
+/-- Load and parse a lexical import closure. An editor or another source loader may supply
+    a complete file overlay; those inputs belong to that caller rather than the filesystem. -/
+def load (path : FilePath) (source : Option String := none) (files : Std.HashMap String String := {})
+    (standalone := false) (entryRead : Option String := none) : IO ModuleGraph := do
+  let requested := (← IO.currentDir) / path
+  let entry ← overlayPath requested
+  let reader := filesystem entry source files standalone entryRead
+  let graph ← IO.ofExcept (← (Traversal.collect reader (entry.fileName.getD entry.toString)).run)
   return {graph with requested}
 
 def capture (g : ModuleGraph) : ModuleCapture := ⟨g.modules[0]!.label,g.logicalFiles⟩

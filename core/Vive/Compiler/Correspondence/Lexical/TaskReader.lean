@@ -59,8 +59,8 @@ structure Plan where
   arm : Arm
   group : Scalar
 
-def read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (name : Surface.Token) (block : Array Surface.Stmt) :
-    Result Plan := do
+def read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (name : Surface.Token) (block : Array Surface.Stmt)
+    (scopeKey : Surface.Token → String := (·.text)) : Result Plan := do
   let scope ← Surface.Concurrency.scope fn.path name block
   let children ← scope.children.toList.mapM (worker types fn)
   let next ← scope.foreground.toList.mapM (worker types fn)
@@ -69,7 +69,7 @@ def read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (name : Surfac
   let .result ok err := fn.result | throw "expected a Result from a task parent"
   let propagate : Propagation := ⟨payload,← Shape.read types ok,← Shape.read types err⟩
   let active := Scalar.tuple (.lit 0 :: next.map Captured.work)
-  let launches := children.foldr (fun c rest => .queued name.text c.name.text rest c.work) active
+  let launches := children.foldr (fun c rest => .queued (scopeKey name) c.name.text rest c.work) active
   let flow := workers.foldr (fun c tail => .withVar (.snapshot c.name.text) c.capture tail) (.propagate propagate launches)
   let names := (workers.flatMap Captured.extents).eraseDups
   let flow := names.foldr (fun n tail => .withVar (.extent n) (.invoke (.access n .length) []) tail) flow

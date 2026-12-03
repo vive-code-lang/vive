@@ -1,66 +1,78 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordMap.Iteration.Discard.Body
 
-/-! Discarding every pair is linear in the unvisited width plus the
-    live count. Each successful next advances the cursor and removes
-    one pair. The empty step releases precisely the held backing. -/
+/-! Compose the selected scan and finish calls at a single loop
+    boundary. Each successful scan consumes a distinct pair and
+    advances past the probed slots. -/
 namespace Vive.Core.Reference.Library.WordMap
 
-namespace Iteration
+namespace Iteration.Discard
+open Adapter
+open Inspect (Sample Frame)
+variable {q : Mode}
 
-namespace Discard
-open Machine Adapter
-variable {k : Kind} {cur : Cursor}
+private abbrev next (q : Mode) := Task.next q.kind
+private def advanced (q : Mode) (s : Bool) := if s then Inspect.out s (next q) else Inspect.input (next q)
+private theorem physical (x : Sample s) : (env q s x).slots (advanced q s)= (next q).output x.cur := by
+  cases s
+  · change (Inspect.env (next q) x).slots (Inspect.input (next q)) = _
+    rw [Inspect.inputs]
+    have e : x.cur.head=none := x.head
+    simp only [next,Task.args,Task.output,Iteration.output,x.cur.rest_none e,e]
+    rfl
+  · exact Inspect.outputs x (next q) (next q)
 
-def units (c : Cursor) := c.width-c.pos+c.len
-def Certificate.cost (d : Certificate p q k) : Cost :=
-  ⟨d.take.cert.cost.fixed+d.last.cert.cost.fixed+4,max d.take.cert.cost.rate (d.take.cert.cost.fixed+4)⟩
+private def pull (c : CheckedEffect p proc (next q)) (s : Bool) :
+    Summary (env q s) p (entry (env q s) proc (Inspect.input (next q))) 0 :=
+  ⟨s,advanced q s,0,c.cost,false,fun x => by
+    have run := c.runs x.cur x.valid x.policy x.mem
+    change Returns _ _ _ (Machine.frame proc _) _ x.cur.head.isSome _ _ at run
+    rw [x.has,←Inspect.inputs x (next q) (next q),←physical (q:=q) x] at run
+    exact run,by intro h; contradiction⟩
 
-private theorem charge (d : Certificate p q k) (v : cur.Ready) (e : cur.head = some x) :
-    d.take.cert.cost.bound cur.skip+1+(d.cost.bound (units cur.rest)+3) ≤ d.cost.bound (units cur) := by
-  have travel := v.circuit e
-  have count := v.count e
-  have sustain : units cur = units cur.rest + cur.skip + 2 := by unfold units; omega
-  have skip_ : d.take.cert.cost.rate * cur.skip ≤ d.cost.rate * cur.skip :=
-    Nat.mul_le_mul_right _ (Nat.le_max_left ..)
-  have next_ : d.take.cert.cost.fixed + 4 ≤ d.cost.rate := Nat.le_max_right ..
-  simp only [Cost.bound,sustain,Nat.mul_add]
-  omega
+private theorem dropMap (x : Sample s) (f : Frame) (h : f.object? i=some Inspect.map) :
+    runOp policy ((env q s x).slots f) x.mem (.drop i) =
+      .ok ⟨true,(env q s x).slots (f.set! i .vacant),x.cur.table.disposed x.mem⟩ := by
+  have src : liveAt ((env q s x).slots f) i = .ok x.cur.table.owner := (env q s x).held h
+  simp only [runOp,src,Table.release_owner,Env.put,Env.value,bind,Except.bind,pure,Except.pure]
 
-private theorem loop (d : Certificate p q k) (v : cur.Ready) (len : cur.len = n) :
-    Returns p policy (d.cost.bound (units cur)) ⟨q,0,start k cur⟩ m true out (cur.table.disposed m) := by
-  induction n generalizing cur with
-  | zero =>
-    have none_ := cur.empty.mpr len
-    let budget := d.last.cert.cost.fixed + 3
-    have rest : Returns p policy budget ⟨q,if cur.head.isSome then 1 else 4,ready k cur⟩ m true out (cur.table.disposed m) := by
-      rw [none_]
-      exact finish d v none_
-    have run_ := pull d v rest
-    exact run_.extend (by rw [Cursor.skip_none none_]; unfold Cost.bound Certificate.cost budget; dsimp only; omega)
-  | succ n ih =>
-    cases head_ : cur.head with
-    | none => have := cur.empty.mp head_; omega
-    | some x =>
-      let budget := d.cost.bound (units cur.rest)
-      have dec := v.count head_
-      have run_ := ih v.next (show cur.rest.len = n by omega)
-      have same : cur.rest.table.disposed m = cur.table.disposed m := by
-        unfold Table.disposed
-        rw [show cur.rest.table.width = cur.table.width from cur.rest_width]
-      rw [same] at run_
-      have rest : Returns p policy (budget+3) ⟨q,if cur.head.isSome then 1 else 4,ready k cur⟩ m true out (cur.table.disposed m) := by
-        rw [head_]
-        exact run_.before (skip d head_)
-      exact (pull d v rest).extend (charge d v head_)
+private def release (q : Mode) (s : Bool) (op : Op) (f : Frame) (m : Nat) :
+    Option (Adapter.Effect (env q s) op f m) :=
+  match op,m with
+  | .drop i,0 => if h : f.object? i=some Inspect.map then
+      some ⟨true,f.set! i .vacant,1,fun x => dropMap x f h⟩ else none
+  | _,_ => none
 
-theorem Certificate.disposes (d : Certificate p q k) (v : cur.Ready) :
-    Returns p policy (d.cost.bound (units cur)) (frame q (args k cur)) m true out (cur.table.disposed m) := by
-  rw [setup d]
-  exact loop d v rfl
+private def reader [DecidableEq Instr] (p : Checked) (q : Mode) (s : Bool) : Reader (env q s) p :=
+  let r := Inspect.reader p (next q) s
+  { r with
+    primitive op f m := release q s op f m <|> r.primitive op f m
+    worker proc f m := do
+      if h : f = Inspect.input (next q) ∧ m=0 then
+        let c ← Inspect.certify? p proc (next q)
+        return h.1 ▸ h.2 ▸ pull c s
+      none }
+private def check [DecidableEq Instr] (p : Checked) (q : Mode) : Flow.Check (scheme q) p :=
+  ⟨[false,true],by intro s; cases s <;> decide,reader p q,sound q⟩
 
-end Discard
+private def run (v : VacantLocals proc q.locals) (c : Flow.Proof (scheme q).invariant p proc) :
+    Implementation q.spec p proc where
+  cost := ⟨c.rate,c.rate⟩
+  executes r := by
+    change Returns p r.policy (c.rate+c.rate*units r.cur) (Machine.frame proc (q.args r.cur))
+      r.mem true (q.output r.cur) (q.final r.cur r.mem)
+    rw [Machine.frame,entry_vacant_locals v,Nat.add_comm,←Nat.mul_succ]
+    have proof := c.runs ⟨_,Sample.of r.cur r.ready r.policy r.mem⟩
+    rcases q with (_ | _) | _ <;> exact proof
 
-end Iteration
+def Mode.certify? [DecidableEq Instr] (q : Mode) (p : Checked) (proc : CheckedProc) : Option (Implementation q.spec p proc) :=
+  if h : VacantLocals proc q.locals then ((check p q).certify? proc).map (run h) else none
+
+abbrev Certificate (p : Checked) (proc : CheckedProc) (k : Kind) := Implementation (Mode.dispose k).spec p proc
+def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (k : Kind) := (Mode.dispose k).certify? p proc
+theorem Certificate.disposes (c : Certificate p proc k) (v : cur.Ready) :
+    Returns p policy (c.cost.bound (units cur)) (Machine.frame proc #[some (cur.value k)]) m true #[none] (cur.table.disposed m) :=
+  c.executes ⟨cur,v,policy,m⟩
+end Iteration.Discard
 
 end Vive.Core.Reference.Library.WordMap

@@ -25,7 +25,7 @@ theorem instances (done : KeyLower.lowerInstances p root all false extra = .ok r
   obtain ⟨image,built,done⟩ := Result.bind_ok done
   obtain ⟨graph,accepted,done⟩ := Result.bind_ok done
   refine ⟨⟨keys,req,image,built,graph,accepted⟩,?_⟩
-  have finish (g t : Checked) (ran : image.prune p g root extra = .ok t) (same : g.procs = graph.procs) :
+  have finish (g t : Checked) (ran : image.prune g root extra = .ok t) (same : g.procs = graph.procs) :
       Retains graph.procs t.procs := by rw [← same]; exact pruned ran
   cases edits : p.residentEdits.isEmpty <;> simp only [edits,Bool.false_eq_true,↓reduceIte] at done
   all_goals

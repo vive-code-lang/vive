@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Arithmetic
 import Vive.Compiler.Correspondence.Sound
 import Vive.Compiler.Correspondence.Link
+import Vive.Surface.Lanes
 import Vive.Surface.Lowering.Emit
 import Vive.Surface.Frame.Family
 
@@ -114,8 +115,8 @@ private def applyCall (c : Source) (n : String) (args : Array Surface.Expr)
     procedure from a primitive with the same spelling. -/
 def Source.packed? (c : Source) (token : Surface.Token) : Option IR.LaneOp :=
   match (c.fn.exprs[token.toSite.key]?).bind (·.call) with
-  | some .lanes => IR.LaneOp.parse? token.text
-  | none => if c.frame?.isSome && !c.names.contains token.text then IR.LaneOp.parse? token.text else none
+  | some .lanes => Surface.Lanes.parse? token
+  | none => if c.frame?.isSome && !c.names.contains token.text then Surface.Lanes.parse? token else none
   | _ => none
 
 def packed (op : IR.LaneOp) (values : List Symbol) : Build Symbol := do

@@ -92,24 +92,17 @@ def NoPlaces (g : Env) := g.slots.any (fun s => s.placeHome.isSome) = false
 
 instance : Decidable (NoPlaces g) := by unfold NoPlaces; infer_instance
 
-theorem Issued.unplaced (made : Issued q c t) (flat : NoPlaces (env p q.decl plan)) :
-    Check.Flow.AccessFacts.Unplaced c.scope := by
-  let g := env p q.decl plan
-  intro i
-  have place := congrArg (fun x : Slot => x.placeHome) (made.home (p:=p) (plan:=plan) i)
-  simp only [home_place] at place
-  rw [←place]
-  change (g.slot i).placeHome = none
+theorem NoPlaces.unplaced (flat : NoPlaces g) (i : Nat) : (g.slot i).placeHome = none := by
+  unfold Env.slot
   by_cases hi : i < g.slots.size
   · have no := Array.any_eq_false.mp flat i hi
-    rw [at_ _ hi] at no
-    simpa using no
-  rw [Env.slot,getElem?_neg g.slots i hi]; rfl
+    simpa [hi] using no
+  rw [getElem?_neg g.slots i hi]; rfl
 
-theorem Issued.separates (made : Issued q c t) (tracking : WindowIndex (env p q.decl plan))
-    (flat : NoPlaces (env p q.decl plan)) (width : s.size = (env p q.decl plan).slots.size)
-    (checked : Inspection c pc s op) : Separates (env p q.decl plan) s op := by
-  refine ⟨?_,.inr (.inl (by simp only [show (env p q.decl plan).slots.any _ = false from flat,Bool.not_false]))⟩
+theorem Issued.exclusiveReads (made : Issued q c t) (tracking : WindowIndex (env p q.decl plan))
+    (width : s.size = (env p q.decl plan).slots.size)
+    (checked : Inspection c pc s op) : ExclusiveReads (env p q.decl plan) s op := by
+  unfold ExclusiveReads
   cases restoration : restoresOctets op
   case true => exact .inl rfl
   right

@@ -84,7 +84,7 @@ def Index.frameTypes (index : Index) (docs : Std.HashMap String Document)
       idx := {idx with fields := idx.fields.insert name fields}
   return idx
 
-private def Index.headers (idx : Index) (docs : Std.HashMap String Document)
+def Index.headers (idx : Index) (docs : Std.HashMap String Document)
     (sigs : Array Surface.Driver.SignatureInfo) := Id.run do
   let mut idx := idx
   for s in sigs do

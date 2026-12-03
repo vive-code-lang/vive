@@ -11,11 +11,11 @@ open Vive.C.Scalar.Scoped (frame)
 open Profiles (entered)
 variable {h c : Worker} {a : Adapter}
 
-theorem fits (u : Units hs cs) (p : Pair h c) (range : Carried a args) : Profiles.FitsWrapper hs cs h c a args := by
+theorem fits (u : Units hs cs) (p : Pair h c (providers hs)) (range : Carried a args) : Profiles.FitsWrapper hs cs h c a args := by
   refine ⟨called p,?_⟩
   intro calls _ provider s t i caller b out
   have valid := arguments p (parameters calls range)
-  have start : Profiles.Driver.Together (Coupled (frame h c)) (entered c args,s) (entered h args,s) := by
+  have start : Profiles.Driver.Together (Coupled (providers hs) (frame h c)) (entered c args,s) (entered h args,s) := by
     unfold entered
     rw [←Scoped.allocation p.extends_]
     exact ⟨⟨frames p .empty (allocated p valid),Peeling.fresh h args⟩,rfl⟩

@@ -46,6 +46,7 @@ theorem previous (ok : Facts n a s) (found : n.previous key filter = some m) :
 theorem substitute (facts : Facts n a s) (e : Expr) : (n.substitute e).eval (get a s) = e.eval (get a s) := by
   induction e with
   | cast t x ih => rw [Need.substitute,Expr.eval,Expr.eval,ih]
+  | wordExtreme greater x y l r => rw [Need.substitute,Expr.eval,Expr.eval,l,r]
   | wordSelect c x y cond ihx ihy => rw [Need.substitute,Expr.eval,Expr.eval,cond,ihx,ihy]
   | binary op x y ihx ihy => rw [Need.substitute,Expr.eval,Expr.eval,ihx,ihy]
   | load obj =>

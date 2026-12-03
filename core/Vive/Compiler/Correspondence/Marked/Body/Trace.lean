@@ -47,19 +47,31 @@ structure Grant where
 
 /-- Control before a source return or cleanup. The conditional branches
 are delayed so a run only constructs the continuations it visits. -/
+structure Enrollment where
+  name : Surface.Token
+  ty : Surface.Ty
+  duty : Duty
+  prior : List Duty
+
 inductive Script where
+  | enroll (mark : Enrollment) (next : Script)
+  | phase (ports : Ports) (site : Surface.Site) (xs : SavedInputs) (round : List Placement → Script)
   | unsupported (why : String)
   | stop (exit_ : Exit) (grants : Surface.SiteMap Grant := {})
   | call (name : Target) (inputs : List Binding) (next : Bool → Script)
   | test (pred : Test) (next : Bool → Script)
 
 def Script.protocol (ports : Ports) (index : Nat) : Script → Protocol
+  | .enroll _ next => next.protocol ports index
+  | .phase p _ xs round => .enter xs fun layout => (round layout).protocol p 0
   | .unsupported why => .unsupported why
   | .stop exit_ _ => exit_.protocol ports index
   | .call name inputs next => .call name inputs fun bit => (next bit).protocol ports (index+1)
   | .test pred next => .test pred fun bit => (next bit).protocol ports index
 
 inductive Evaluates (env : Tape) : Script → List Exchange → Exit → Prop where
+  | enroll (seen : Evaluates env next calls stop) : Evaluates env (.enroll mark next) calls stop
+  | phase : Evaluates env (.phase ports site xs round) [] (.enter site xs fun ps => (round ps).protocol ports 0)
   | stop : Evaluates env (.stop stop grants) [] stop
   | call (target : r.name = name) (given : Fits env inputs r.args)
       (rest : Evaluates env (next r.ok) tail stop) :
@@ -73,7 +85,8 @@ terminal as an ordinary call on the same history. -/
 theorem Evaluates.unique (a : Evaluates env script xs left) (b : Evaluates env script ys right)
     (combined : xs ++ tail = ys ++ rest) : xs = ys ∧ left = right ∧ tail = rest := by
   induction a generalizing ys right with
-  | stop => cases b; exact ⟨rfl, rfl, combined⟩
+  | enroll _ ih => cases b; apply ih <;> assumption
+  | phase | stop => cases b; exact ⟨rfl, rfl, combined⟩
   | test value _ ih =>
     cases b with
     | test val other =>
@@ -92,6 +105,10 @@ theorem split (seen : Accepts env ok out (Script.protocol ports i script) calls)
   induction script generalizing i calls with
   | unsupported => cases seen
   | stop x => exact ⟨[], calls, x, rfl, .stop, seen⟩
+  | phase => exact ⟨[],calls,_,rfl,.phase,seen⟩
+  | enroll mark next ih =>
+    obtain ⟨a,b,x,eq,visit,valid⟩ := ih seen
+    exact ⟨a,b,x,eq,.enroll visit,valid⟩
   | test t k ih =>
     cases seen with
     | test choice rest =>

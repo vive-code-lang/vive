@@ -25,7 +25,7 @@ structure Prepared (p : Checked) (name : String) (graph : Checked) (proc : Check
   specialized : ∃ g, lowerKeys p name = .ok g ∧ g.declineAssembly = graph
   closed : graph.procs.find? (·.decl.nativeLeaf.isSome) = none
   resolved : graph.findProc? name = some proc
-  capabilities : Capabilities.checkCallable graph = .ok ()
+  capabilities : Capabilities.checkCallableRoot graph proc.decl.name = .ok ()
   signature : proc.decl.hostEntryResults (byteSlices := true) = .ok (vacantParams proc.decl.args.zipIdx)
 
 private theorem success {action : Result α} {f : α → Result β} :
@@ -201,7 +201,7 @@ theorem reported (make : prepareHostEntry p name = .ok entry) :
 private theorem Prepared.behavior (prep : Prepared p name graph proc) :
     Behavior graph proc inputs fuel policy (runHostObserved p name inputs fuel policy) := by
   obtain ⟨e, made, rfl, rfl⟩ := prep.made
-  simp only [runHostObserved, made, bind, Except.bind, Vive.Core.HostEntry.runObserved]
+  simp only [runHostObserved, made, bind, Except.bind, Vive.Core.HostEntry.runObserved, Vive.Core.HostEntry.invokes made]
   constructor
   · intro report regions
     constructor

@@ -81,7 +81,13 @@ private theorem packed_step {t : Packed} (h : C.Views.packed host vars s m t = s
 theorem Block.successor (run_ : b.eval vars s heap = some (.running u)) :
     u.label ∈ b.targets ∧ Update vars s b u.slots := by
   cases b with
-  | call _ => cases run_
+  | gate t =>
+    obtain ⟨l,decl,eq⟩ := Option.bind_eq_some.mp run_
+    obtain ⟨k,_,edge⟩ := Option.bind_eq_some.mp decl
+    cases eq
+    cases edge
+    exact ⟨by cases t.takes k <;> simp [Block.targets],.same⟩
+  | call _ | counted _ | product _ => cases run_
   | ret _ => cases run_
   | jump l => cases run_; exact ⟨.head _,.same⟩
   | borrow p q l =>

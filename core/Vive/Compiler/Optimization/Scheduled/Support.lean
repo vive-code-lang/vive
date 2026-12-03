@@ -13,6 +13,7 @@ variable {p : Checked} {args : Slots}
 structure Names where
   entries : List (String × Nat)
   typed : Bool := false
+  replay : Bool := false
 
 def validated (p : Checked) (names : Names) (proc : CheckedProc) : Sites :=
   if names.typed then

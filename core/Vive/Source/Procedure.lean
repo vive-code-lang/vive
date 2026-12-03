@@ -64,6 +64,17 @@ def Declaration.mapCallback (d : Declaration) (resolve : String → Except Strin
   return {d with header := {d.header with content := .text (words.set (i+1) target)}}
 
 /-- The header index and body loader parse the same physical declaration. -/
+def Declaration.readSignature (d : Declaration) (name : String) (cold : Bool) (words : List String) :
+    Except String Procedure := do
+  let frame ← (Signature.parse words).mapError fun e => s!"{d.header.location}: {name}: {e}"
+  return ⟨name, frame, cold⟩
+
+/-- Assembly signatures begin at the entry clause. Indexing the frame
+    lets physical schema references expand before the native leaf is typed. -/
+def Declaration.parseAssembly (d : Declaration) : Except String Procedure := do
+  let "asm" :: "proc" :: name :: words := d.words | d.header.problem "expected private asm proc NAME in ..."
+  d.readSignature name false words
+
 def Declaration.parseProcedure (d : Declaration) : Except String Procedure := do
   match d.words with
   | "foreign" :: _ => return (← d.foreignBinding).procedure
@@ -71,8 +82,7 @@ def Declaration.parseProcedure (d : Declaration) : Except String Procedure := do
     let cold := raw.head? == some "cold"
     let signature := if cold then raw.drop 1 else raw
     let signature := if signature.head? == some "deadlock_free" then signature.drop 1 else signature
-    let frame ← (Signature.parse signature).mapError fun e => s!"{d.header.location}: {name}: {e}"
-    return ⟨name, frame, cold⟩
+    d.readSignature name cold signature
   | _ => d.header.problem "expected a procedure declaration"
 
 def Declaration.procedure? (d : Declaration) : Except String (Option Procedure) := do

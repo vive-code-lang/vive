@@ -176,6 +176,15 @@ private def specializedCase : IO Unit := do
   if (Vive.Compiler.Rendered.Groups.compose g l.graph "outer" (l.toModule.symbol "outer") wrong).isOk then
     throw (IO.userError "accepted a helper specialized for a different caller")
 
+private def earlyExit : IO Unit := do
+  let program := "module counter; pub domain Count=0..18446744073709551615;\n" ++
+    "pub short(n:Count)->Count {seen:Count:=0;for i in 0..n {seen=seen+1;if i==2 {break;}}return seen;}"
+  let raw ← IO.ofExcept (Vive.Compiler.fromSource program)
+  let (g,_) ← IO.ofExcept (raw.prepareRoots "short")
+  let l ← IO.ofExcept (Lowering.prepare g "short" "" false)
+  let .ok (1,.unrestricted) := Vive.Compiler.Optimization.WordDecisions.certify l "short" |
+    throw (IO.userError "unproved increment before the loop's early exit")
+
 private def groupCase : IO Unit := do
   let path := "std/rational.vive"
   let name := "word_fraction"
@@ -308,6 +317,7 @@ def main : IO Unit := do
   countCase
   groupCase
   specializedCase
+  earlyExit
   selectionCase
   literalCase
   productCase

@@ -35,3 +35,40 @@ run_cmd
     let files ← Vive.Source.load ("../../surface/tests/concurrency/scopes/" ++ name ++ ".vive")
     let n ← IO.ofExcept (prove files args)
     Lean.logInfo m!"{name} has an exact threshold of {n.val} turns over all admissions and schedules."
+
+private def twoGroups : String := "
+module successive;
+domain Word = 0..63;
+domain SpawnError = 0..0;
+step(n:Word)->Word { return n+1; }
+first(n:Word)->Result[Word,SpawnError] !{spawn} {
+  scope a {
+    x := (spawn a { return step(n); })?;
+    left := step(n);
+    right := await x;
+    return Ok(left+right);
+  }
+}
+second(n:Word)->Result[Word,SpawnError] !{spawn} {
+  scope b {
+    y := (spawn b { return step(n); })?;
+    left := step(n);
+    right := await y;
+    return Ok(left+right);
+  }
+}
+pub run(n:Word)->Result[Word,SpawnError] !{spawn} {
+  a := first(n)?;
+  return second(a);
+}
+"
+
+run_cmd
+  let c ← IO.ofExcept (Groups.certifyText twoGroups "run")
+  if h : c.unrestricted then
+    have _ : ∀ args m v final,
+        Groups.Produces (Vive.Compiler.Correspondence.Lexical.resolveText twoGroups) "run" c.parents policy args m v final ↔
+          HostResult (Vive.Compiler.fromSource twoGroups) "run" policy Hosted.closed {} () args m v final :=
+      fun _ _ _ _ => c.results (c.valid (by simp [ViveProofs.Scheduling.Lexical.Domains]) h)
+    Lean.logInfo m!"Verified lexical reports and final memory for both groups over all admissions and schedules."
+  else throwError "unexpected interference requirements"

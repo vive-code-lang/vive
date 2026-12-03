@@ -10,7 +10,7 @@ namespace Vive.Core.Reference.Library.TaskPair
 open Dialogue (Env Method Cell Cells Target Script Replies itemAt)
 open Dialogue.Scheduled (Summary Route Needs calls prior return_)
 open TaskGroup (Atomic atomic?)
-open TaskGroup.Scheduled (Mark observe quiet Publication)
+open TaskGroup.Scheduled (Mark Publication)
 open Interleaving.CallTree (Selection select?)
 open Interleaving.Hosted (Driver)
 open Cancellation (packed)

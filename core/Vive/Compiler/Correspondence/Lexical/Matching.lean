@@ -41,9 +41,9 @@ def Arms.branch (arms : Arms) (subject : Scalar) (out : Edges) (enter : Fin arms
       | some i => return ⟨(enter i).accept (arms[i].scope ws vars),fun v hv => by
           simp [route,optional,ok v hv,Arms.enter]⟩
 
-private theorem indexed {start : ι → Scope → Endpoint} {body : ι → Action}
-    (work : ∀ i, Implements w (start i) (body i) out) :
-    Implements w (fun (a : ι × Scope) => start a.1 a.2) (fun a => body a.1 a.2) out := by
+theorem Implements.indexed {start : ι → Scope → Endpoint} {body : ι → Region Event Scope α}
+    (work : ∀ i, Implements w (start i) (body i) out k) :
+    Implements w (fun (a : ι × Scope) => start a.1 a.2) (fun a => body a.1 a.2) out k := by
   intro σ p policy oracle calls meaning roots ok
   have one := fun i => work i σ p policy oracle calls meaning roots ok
   constructor

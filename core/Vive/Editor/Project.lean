@@ -162,7 +162,7 @@ private def context (r : SourceRequest) (a : Admitted) (disk : String) : Option 
   let owner ← (sources.scope.module? m.name).toOption
   return ⟨sources.scope,owner,disk,{}⟩
 
-private def qualified (idx : Index) (ctx : Surface.Package.Names) (symbols : Symbols) : Index := Id.run do
+def qualified (idx : Index) (ctx : Surface.Package.Names) (symbols : Symbols) : Index := Id.run do
   let mut idx := idx
   let aliases := ("",ctx.owner.name) :: (ctx.owner.name,ctx.owner.name) :: ctx.owner.imports.toList
   for (alias,key) in aliases do
@@ -184,7 +184,7 @@ private def qualified (idx : Index) (ctx : Surface.Package.Names) (symbols : Sym
       idx := idx.add target sym
   return idx
 
-private def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : List PackageImage)
+def index (doc : Document) (spec : PackageInput) (img : PackageImage) (deps : List PackageImage)
     (a : Admitted) : Index := Id.run do
   let disk := doc.path.drop (spec.request.directory.length+1)
   let mut idx : Index := {doc}

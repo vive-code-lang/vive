@@ -47,7 +47,7 @@ private theorem isVar : name ∈ variables t ↔ Ty.var name ∈ terms t := by
     · contradiction
   · exact fun hit => ⟨_,hit,rfl⟩
 
-private theorem subst_parts (h : ∀ n, t ≠ .var n) :
+theorem subst_parts (h : ∀ n, t ≠ .var n) :
     parts (t.subst bindVars) = (parts t).map (·.subst bindVars) := by
   cases t <;> simp_all [parts,Ty.subst]
 

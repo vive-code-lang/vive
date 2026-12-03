@@ -80,9 +80,10 @@ def session(work):
     ask(9, "definition", "middle", 3, col)
     calls.append(message("textDocument/didClose", {"textDocument": doc("arithmetic")}))
     ask(10, "definition", "middle", 3, col)
-    open_file("raw", "proc f in output?:word ok output err -\n  return ok\nend\n")
-    change("raw", 2, "proc f in output?:word ok output err -\n  set output 17\n  return ok\nend\n")
-    calls.append(message("vive/inspect", {"textDocument": {**doc("raw"), "version": 2},
+    physical = "raw:7: α"
+    open_file(physical, "proc f in output?:word ok output err -\n  return ok\nend\n")
+    change(physical, 2, "proc f in output?:word ok output err -\n  set output 17\n  return ok\nend\n")
+    calls.append(message("vive/inspect", {"textDocument": {**doc(physical), "version": 2},
                                          "entry": "f", "pc": 0, "trials": ["return ok"]}, 15))
     calls += [message("shutdown", id=11), message("exit")]
     proc = subprocess.run([SERVER], input=b"".join(calls), capture_output=True)
@@ -111,7 +112,8 @@ def session(work):
                for r in middle_reports if r["diagnostics"]), middle_reports
     assert any(r["version"] == 3 and r["diagnostics"] for r in middle_reports)
     assert not middle_reports[-1]["diagnostics"]
-    raw = next(r for r in reports if r["uri"] == doc("raw")["uri"])
+    raw = next(r for r in reports if r["uri"] == doc(physical)["uri"])
+    assert raw["version"] == 1
     assert raw["diagnostics"][0]["range"]["start"]["line"] == 1, raw
     print("LSP navigation, completion, UTF-16 edits, dependency refresh and Core diagnostics passed")
 

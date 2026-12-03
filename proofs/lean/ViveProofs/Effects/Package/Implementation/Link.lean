@@ -79,7 +79,7 @@ theorem separate (sel : Separate ctx.owner d fn shared) (pass : linkDeclaration 
     Compatible shared fn ∧ Link ctx d shared fn.effects fn.typeParameters out := by
   obtain ⟨eq,priv,ordinary,hit⟩ := sel
   have member : ctx.owner.members.contains d.name.text := by simp [Std.HashMap.contains_eq_isSome_getElem?,hit]
-  simp [linkDeclaration,eq,priv,hit,member,ordinary] at pass
+  simp [linkDeclaration,linkFunction,eq,priv,hit,member,ordinary] at pass
   obtain ⟨g,sel,pass⟩ := bind_ok pass
   obtain ⟨fit,rfl⟩ := shared_iff.mp sel
   obtain ⟨n,res,pass⟩ := bind_ok pass
@@ -90,7 +90,7 @@ theorem separate (sel : Separate ctx.owner d fn shared) (pass : linkDeclaration 
 
 theorem implements (impl : d.value = .implements ps body) (pass : linkDeclaration ctx d = .ok out) :
     ∃ shared, ctx.owner.members[d.name.text]? = some shared ∧ Link ctx d shared none #[] out := by
-  simp only [linkDeclaration,impl] at pass
+  simp only [linkDeclaration,linkFunction,impl] at pass
   split at pass <;> try contradiction
   rename_i shared eq
   split at pass <;> try contradiction

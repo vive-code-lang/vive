@@ -63,8 +63,15 @@ def read (w : Worker) (pc : Nat) (s : State) (name : Request) (terms : List Term
 
 variable (d : Dispatch w pc s name terms)
 
+def carried (r : Option Row) (i : Nat) :=
+  let args := d.inputs ++ d.outputs
+  let index := args.idxOf i
+  if i < w.proc.decl.slots.length ∧ args.Nodup ∧ i ∈ args ∧ index < d.inputs.length ∧ Windows.plain d.windows index then
+    d.profile.encoding.position (d.profile.encoding.status r) d.inputs.length index
+  else none
+
 def next (r : Option Row) :=
-  Node.here (if d.profile.encoding.status r then d.yes else d.no) (s.reply d.inputs d.outputs r d.profile.encoding)
+  Node.here (if d.profile.encoding.status r then d.yes else d.no) (s.reply d.inputs d.outputs r d.profile.encoding (d.carried r))
 
 def modes := (d.profile.encoding.options d.profile.result).filter (fun r => d.profile.exits (d.profile.encoding.status r))
 
@@ -83,9 +90,26 @@ theorem outcome_of_published (seen : s.Valid v slots w.proc.decl.slots.length)
   obtain ⟨r,hit,mode,flag⟩ := Encoding.reply got d.tags
   have out : d.profile.encoding.exposed d.inputs.length d.outputs.length value returned := by rw [d.places,d.width]; exact got.1
   have stays := keptViews.writeback (wires_.restored prep lends) (d.fresh seen)
+  have passed {i j} (picked : d.carried r i = some j) :
+      Encoding.restored (some j) (value.getD []) (writeback slots d.inputs d.outputs (restoreParents parents returned))[i]? := by
+    unfold carried at picked; dsimp at picked; split at picked
+    · rename_i ok
+      let inputs := d.inputs ++ d.outputs
+      let k := inputs.idxOf i
+      obtain ⟨inside,distinct,used,index,plain⟩ := ok
+      rw [flag] at picked
+      obtain ⟨x,lane,present⟩ := Encoding.carried out index picked
+      have got : (restoreParents parents returned)[k]? = some (some (.word x)) := by
+        rw [restoreParents_other parents returned (prepare_plain prep plain).2]; exact present
+      have room : i < (moveArgs slots inputs).size := by rw [moveArgs_size,seen.size]; exact inside
+      have placed := Lexical.restored (ins := []) (outs := inputs) (returned := restoreParents parents returned) room distinct used
+      simp only [List.nil_append,List.length_nil,Nat.zero_add] at placed
+      change (writeback slots d.inputs d.outputs (restoreParents parents returned))[i]? = some ((restoreParents parents returned)[k]!) at placed
+      exact ⟨x,lane,by simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,got] using placed⟩
+    · cases picked
   have h := seen.reply (d.fresh seen) d.once stays d.profile.encoding (r := r) (value := value) (fun j size => by
     rw [flag,restoreParents_other parents returned (prepare_plain prep (d.scope.plain (by omega))).2]
-    exact Encoding.cell out size) mode
+    exact Encoding.cell out size) passed mode
   refine ⟨r,List.mem_filter.mpr ⟨hit,by simpa [flag] using can⟩,mode,_,h,?_⟩
   rw [next,flag]; rfl
 

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.TaskGroup.Scheduled.Atomic
+import Vive.Core.Reference.Library.TaskPair.Observe
 import Vive.Core.Reference.Library.Dialogue.Scheduled.Dispatch
 
 /-! A cooperative task returns either its value or its error
@@ -10,13 +10,13 @@ namespace Vive.Core.Reference.Library.TaskPair
 open Dialogue (Env Method Cell Cells Target Script Replies itemAt)
 open Dialogue.Scheduled (Summary Route Needs calls prior return_)
 open TaskGroup (Atomic atomic?)
-open TaskGroup.Scheduled (Mark observe quiet Publication)
+open TaskGroup.Scheduled (Mark Publication)
 open Interleaving.CallTree (Selection select?)
 open Interleaving.Hosted (Driver)
 open Cancellation (packed)
 open TaskGroup.Lane (outcome)
 
-abbrev visit (d : Driver σ) := TaskGroup.Scheduled.run d
+abbrev visit (d : Driver σ) := TaskGroup.Scheduled.observedCall observe d
 
 def attempt (job : Value) (id_ : UInt64) : Slots := #[some job,packed id_,none]
 def args (job : Value) (id_ : UInt64) : Slots := #[some job,packed id_,none,none]

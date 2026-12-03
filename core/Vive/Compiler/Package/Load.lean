@@ -26,7 +26,7 @@ def declarations (units : List Unit) : Result Declarations.Interface := do
 
 /-- Feed dependency declarations into the same signature scope as source files.
     Final package visibility includes the shared module interface's restrictions. -/
-private def dependencyCalls (deps : List Unit) : Result Surface.Frame.Callables := do
+def dependencyCalls (deps : List Unit) : Result Surface.Frame.Callables := do
   let mut calls := {}
   for dep in deps do
     let publicNames := Std.HashSet.ofList (dep.members.filterMap fun m =>
@@ -183,13 +183,7 @@ def admitSources (r : SourceRequest) (deps : List Unit) (old : List (String × P
   let hidden := Std.HashSet.ofList (infos.flatMap (·.privateMembers))
   let contracts := Std.HashMap.ofList (rules.map fun c => (c.name,c))
   let surface := Std.HashSet.ofList (infos.flatMap fun o => if o.authoredSurface then o.functions else [])
-  let refine := fun (q : CheckedProc) (total : Std.HashSet String) => show Result CheckedProc from do
-    if surface.contains q.decl.name then
-      if let some c := contracts[q.decl.name]? then
-        if c.split then
-          checkSplit q c (SSA.WordFacts.contextOf q #[]) total contracts
-          return {q with excludesExplicitFault := true}
-    return q
+  let refine := refineMember surface contracts
   let result ← IO.ofExcept (admit r.identity modules deps old origins hidden refine (editPositions prepared))
   unless rules.isEmpty do
     let members := result.image.members ++ deps.flatMap (·.members)

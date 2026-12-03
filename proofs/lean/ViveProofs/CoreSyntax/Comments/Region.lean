@@ -14,19 +14,13 @@ open Vive.Surface.Lexer (continued mayOpenBlock LineInfo lineInfo)
 open Text (Suffix window width)
 open File (Document Authored)
 
-private theorem rowWindow (h : Authored text r) :
-    window text r.slice.startPos.byteIdx r.slice.toString.toList = r.slice := by
-  unfold window
-  have end_ : r.slice.stopPos.byteIdx = r.slice.startPos.byteIdx + width r.slice.toString.toList := h.width
-  rw [←end_,←h.source]
-
 def Group (text : String) (r : Row) (n : Nat) :=
   let start := r.slice.startPos.byteIdx
   let part := r.slice.toString.toList
   ∃ after, Suffix text start (part ++ after) ∧ Extra part after n
 
 theorem group_iff (h : Authored text r) : Group text r n ↔ continued r.slice = n := by
-  have eq := rowWindow h
+  have eq := h.window
   constructor
   · rintro ⟨_,s,span⟩
     rw [←eq]
@@ -41,7 +35,7 @@ def Observed (text : String) (r : Row) (table : Bool) (info : LineInfo) :=
   ∃ after, Suffix text start (part ++ after) ∧ Summary part after start table info
 
 theorem observed_iff (h : Authored text r) : Observed text r table info ↔ lineInfo r.slice table = info := by
-  have eq := rowWindow h
+  have eq := h.window
   constructor
   · rintro ⟨_,s,span⟩
     rw [←eq]
