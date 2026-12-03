@@ -21,8 +21,8 @@ def target (name : String) (callee : CheckedProc) : Target :=
 
 structure Condition where
   test : IR.Cmp
-  lhs : Adapter.Number Key
-  rhs : Adapter.Number Key
+  lhs : Adapter.Number Scalar
+  rhs : Adapter.Number Scalar
   deriving DecidableEq
 
 def Condition.holds (c : Condition) (e : Env) :=

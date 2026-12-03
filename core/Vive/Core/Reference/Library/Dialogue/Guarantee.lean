@@ -43,4 +43,15 @@ theorem Guarantees.then_ (g : Guarantees p oracle script e h post)
   obtain ⟨r,m,h,trace,more⟩ := run
   exact ⟨r,m,h,g.holds trace,more⟩
 
+theorem Guarantees.branch {c : Condition} (g : Guarantees p oracle (if c.holds e then y else n) e h post) :
+    Guarantees p oracle (.branch c y n) e h post := by
+  constructor
+  · unfold Supplied
+    split <;> rename_i when_ <;> simpa [when_] using g.supplied
+  · intro _ _ _ ran; exact g.holds (Runs.branch.mp ran)
+
+theorem Guarantees.map (g : Guarantees p oracle script e h post)
+    (f : ∀ {stop m k}, post stop m k → other stop m k) : Guarantees p oracle script e h other :=
+  ⟨g.supplied,fun run => f (g.holds run)⟩
+
 end Vive.Core.Reference.Library.Dialogue
