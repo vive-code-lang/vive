@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.Public
 import Vive.Compiler.Rendered.Views
-import Vive.Compiler.Correspondence.Lexical.Borrowed.Frontend
+import Vive.Compiler.Correspondence.Lexical.Services.Verifier
 
 /-! The declaration report checks one external byte-view export.
     Successful preflight remains visible when the worker proof
@@ -40,23 +40,18 @@ private def describe (c : Rendered.Views.Artifact req graph name output)
     [("inputs",encode w.inputs.length),("resultWords",encode w.outputs.length),("regions",encode w.regions.length),
      ("lexicalWorkers",encode (lexical.elim 0 (·.members.length))),("workers",encode c.image.all.length),("blocks",encode (c.image.all.map (·.worker.blocks.length)).sum)]
 
-private def renderedViews (catalog : Catalog) (graph : Checked) (name : String) (types : TypeProof graph name)
-    (units : Products) (named : Correspondence.Selection.Names) : Value :=
+def renderedViews (catalog : Catalog) (input graph : Checked) (q : CheckedProc) (types : TypeProof graph q.decl.name)
+    (units : Products) (named : Correspondence.Selection.Names) : Option Value := do
+  let d := q.decl
+  guard (!d.isPrivate && !d.isMethod && d.params.isEmpty && d.nativeLeaf.isNone && (Native.ViewC.shape q).isSome)
+  let name := d.name
   let request : Rendered.Request := {symbol := "vive_entry"}
   match Rendered.Views.emission request graph name units.external.get with
-  | .error why => unsupported graph name none why
+  | .error why => return unsupported graph name none why
   | .ok e =>
     let target := Thunk.mk fun _ => units.lowering.get.map (·.graph)
     match Rendered.Views.inspect e target types with
-    | .error why => withField (unsupported graph name none why) "established" (proved preflight ranges header)
-    | .ok c => describe c (Correspondence.Lexical.Borrowed.certifyProgram catalog graph named name).toOption
-
-def viewReports (catalog : Catalog) (graph : Checked) (name : String) (types : TypeProof graph name)
-    (units : Products) (named : Correspondence.Selection.Names) : List (String × Value) :=
-  match graph.findProc? name with
-  | none => []
-  | some q =>
-    if q.decl.isPrivate || q.decl.isMethod || q.decl.nativeLeaf.isSome || (Native.ViewC.shape q).isNone then []
-    else [("renderedViews",renderedViews catalog graph name types units named)]
+    | .error why => return withField (unsupported graph name none why) "established" (proved preflight ranges header)
+    | .ok c => return describe c (Correspondence.Lexical.Borrowed.certifyClient catalog input graph named name).toOption
 
 end Vive.Compiler.Coverage

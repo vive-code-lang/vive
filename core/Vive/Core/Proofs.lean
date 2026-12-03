@@ -11,6 +11,7 @@ import Vive.Core.ForeignWords
 import Vive.Core.CallBounds
 import Vive.Core.Difference.Reference
 import Vive.Core.SSA.Correctness
+import Vive.Core.SSA.WordFacts.Transfer
 import Vive.Core.Optimize.Loops.EffectProof
 import Vive.Core.Optimize.Loops.AccessSummaryProof
 import Vive.Core.Optimize.Loops.BulkProof

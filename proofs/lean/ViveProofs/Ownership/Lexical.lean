@@ -2,7 +2,7 @@
 import Vive.Compiler.Correspondence.Lexical.Owned.Reader
 
 /-!
-# Lexical derivations for an ownership-bearing call graph
+# Lexical derivations for owners and host views
 
 `Lexical.Owned.program` reads the retained value definitions under
 their selected names. `program_authored` identifies each original
@@ -23,6 +23,16 @@ premise follows from `Provider.closed_supplies`. The reader checks
 the selected graph's typing and all implementation conditions of
 `Typed.prefix_typed`. In particular a temporary word removed by
 the compiler has its declared physical representation.
+
+A captured host record supplies its fields by declared position.
+A checked index into a captured host slice uses its original bounds.
+The lexical protocol evaluates the subscript before inspecting the
+field, including a helper call used to calculate the position.
+`Effects.textDecision` identifies the text views at a comparison and
+its response in the current memory. `Marked.equalText_iff` gives
+equality of their byte ranges, including views in different regions.
+Unsigned division checks the divisor. A shift checks the count,
+and a left shift checks whether the result fits the word.
 
 The `equivalence` direction identifies lexical profiles with both
 implications. The converse for owning declarations calls for

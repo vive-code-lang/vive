@@ -45,19 +45,19 @@ private def declared (ts : Tokens) (w : Worker B V) :=
   {w with helpers := WordHelper.references ts}
 
 private def readFunction (decls : Declarations V) (entries : List V → Tokens → Option (Contents B V))
-    (text : String) (expand : Tokens → Tokens := id) : Option (Worker B V) :=
-  let w := (Lexer.functionTokens text).bind fun ts => (definition? decls entries (expand ts)).map (declared ts)
+    (text : String) (expand : Tokens → Tokens := id) (lex := Lexer.functionTokens) : Option (Worker B V) :=
+  let w := (lex text).bind fun ts => (definition? decls entries (expand ts)).map (declared ts)
   w.filter fun worker => decide ((worker.vars.map decls.name).Nodup ∧ (worker.blocks.map Prod.fst).Nodup)
 
 /-- The statement grammar can resolve identifiers in the original
     parameter and local declaration order. -/
 def parseWorkerIn (decls : Declarations V) (readBlock : List V → Tokens → Option (B × Tokens))
-    (text : String) (expand : Tokens → Tokens := id) : Option (Worker B V) :=
-  readFunction decls (fun vars ts => (blocks (readBlock vars) ts.length ts).map ([],·)) text expand
+    (text : String) (expand : Tokens → Tokens := id) (lex := Lexer.functionTokens) : Option (Worker B V) :=
+  readFunction decls (fun vars ts => (blocks (readBlock vars) ts.length ts).map ([],·)) text expand lex
 
 def parseWorkerAs (decls : Declarations V) (readBlock : Tokens → Option (B × Tokens))
-    (text : String) (expand : Tokens → Tokens := id) : Option (Worker B V) :=
-  parseWorkerIn decls (fun _ => readBlock) text expand
+    (text : String) (expand : Tokens → Tokens := id) (lex := Lexer.functionTokens) : Option (Worker B V) :=
+  parseWorkerIn decls (fun _ => readBlock) text expand lex
 
 /-- Parse the complete definition, including its signature, prologue
     and labels. The ordinary scalar profile has one fallthrough-free
@@ -80,14 +80,14 @@ theorem unique (h : parseWorker text = some w) : (w.vars.map Variable.name).Nodu
   rw [Worker.vars,← (Control.valid p).params, ← (Control.valid p).locals]
   exact raw
 
-private theorem references (read : readFunction decls entries text expand = some w) :
-    ∃ ts, Lexer.functionTokens text = some ts ∧ w.helpers = WordHelper.references ts := by
+private theorem references (read : readFunction decls entries text expand lex = some w) :
+    ∃ ts, lex text = some ts ∧ w.helpers = WordHelper.references ts := by
   obtain ⟨ts,hit,got⟩ := Option.bind_eq_some.mp (Option.filter_eq_some.mp read).1
   obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp got
   exact ⟨ts,hit,rfl⟩
 
-theorem helper_referencesIn (read : parseWorkerIn decls readBlock text expand = some w) :
-    ∃ ts, Lexer.functionTokens text = some ts ∧ w.helpers = WordHelper.references ts :=
+theorem helper_referencesIn (read : parseWorkerIn decls readBlock text expand lex = some w) :
+    ∃ ts, lex text = some ts ∧ w.helpers = WordHelper.references ts :=
   references read
 
 theorem helper_referencesWith (read : parseWorkerWith readBlock text expand = some w) :

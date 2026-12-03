@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Outputs
+import Vive.Compiler.Correspondence.Framed.Addresses
 
 /-! The named scalar inputs at one logical call can all be traced
     back to their original places in one sequence of lexical visits. -/
@@ -72,7 +73,7 @@ theorem Targets.selected {plan : InvocationPlan} (has : plan.Targets src p inv) 
   exact ⟨name,spelled,callee,ts,origin,found,types,op⟩
 
 def Valid (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) :=
-  ∃ i, plan.call p.script = .ok i ∧ plan.Targets src p i ∧ CallOutputs.Valid plan p q i ∧ plan.Ordered p.script ∧
+  ∃ i, plan.call p.script = .ok i ∧ plan.Targets src p i ∧ CallOutputs.Valid plan p q i ∧ Address.Valid plan i p.script q.decl.slots.length ∧ plan.Ordered p.script ∧
     ∀ x ∈ plan.arguments.inputs, Invocation.Holds p q i plan.signature x
 
 theorem Valid.target {plan : InvocationPlan} (v : plan.Valid src p q) (call : plan.call p.script = .ok inv) :
@@ -87,6 +88,12 @@ theorem Valid.outputs {plan : InvocationPlan} (v : plan.Valid src p q) (call : p
   cases Except.ok.inj (hit.symm.trans call)
   exact out
 
+theorem Valid.address {plan : InvocationPlan} (v : plan.Valid src p q) (call : plan.call p.script = .ok inv) :
+    Address.Valid plan inv p.script q.decl.slots.length := by
+  obtain ⟨i,hit,_,_,addr,_⟩ := v
+  cases Except.ok.inj (hit.symm.trans call)
+  exact addr
+
 def certify (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) :
     Result (PLift (plan.Valid src p q)) := do
   match got : plan.call p.script with
@@ -96,7 +103,8 @@ def certify (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Progra
       if h : plan.Ordered p.script then
         let claims ← Invocation.all p q i plan.signature plan.arguments.inputs
         let outputs ← CallOutputs.check plan p q i
-        return ⟨i,got,named,outputs.down,h,claims.down⟩
+        if addr : Address.Valid plan i p.script q.decl.slots.length then return ⟨i,got,named,outputs.down,addr,h,claims.down⟩
+        else throw "changed an edited or moved place in the invocation"
       else throw "the scalar reads differ from the source order"
     else throw s!"'{plan.symbol}' differs from the source call to '{i.name}'"
 
@@ -122,7 +130,7 @@ def Timeline (plan : InvocationPlan) (p : Frame.Order.Program) (q : CheckedProc)
 theorem Valid.timeline {plan : InvocationPlan} {start : Slots}
     (proof : plan.Valid src p q) (at_ : plan.call p.script = .ok inv) (size : start.size = q.decl.slots.length)
     (visit : Projected p q policy start inv.pc out events) : plan.Timeline p q inv policy start out events := by
-  obtain ⟨_,located,_,_,order,ok⟩ := proof
+  obtain ⟨_,located,_,_,_,order,ok⟩ := proof
   cases Except.ok.inj (located.symm.trans at_)
   obtain ⟨seen,h⟩ := visit.points
   rw [size] at h

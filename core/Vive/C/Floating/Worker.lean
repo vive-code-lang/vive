@@ -17,6 +17,7 @@ namespace Vive.C.Floating
 open Scalar (Tokens Address Store Exit Status)
 
 inductive Block where
+  | call (site : Scalar.Invocation)
   | transfer (fragment : Fragment)
   | control (test : Option (Scalar.Expr × String)) (next : String)
   | ret (ok : Bool)
@@ -28,6 +29,7 @@ private def Parser.block : Tokens → Option (Block × Tokens)
   | .name "return" :: .name "true" :: .symbol ";" :: rest => some (.ret true, rest)
   | .name "return" :: .name "false" :: .symbol ";" :: rest => some (.ret false, rest)
   | ts => do
+    if let some (site, tail) := Scalar.Parser.invocation ts then return (.call site, tail)
     if let some (f, tail) := Parser.fragment ts then return (.transfer f, tail)
     let (test, tail) ← Parser.branch ts
     let (next, tail) ← Scalar.Parser.jump tail
@@ -38,7 +40,7 @@ def Parser.parseWorker (text : String) : Option Worker :=
 
 def Worker.step (w : Worker) (host : Platform) (addr : Address) (state : Exit) : Status :=
   match w.fetch state.label with
-  | none => .undefined
+  | none | some (.call _) => .undefined
   | some (.ret ok) => .returned ok state.store
   | some (.control test next) =>
     match redirect ((Scalar.State.enter [] state.store).lookup addr) test with

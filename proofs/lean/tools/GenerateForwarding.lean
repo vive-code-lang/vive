@@ -7,7 +7,7 @@ open ViveProofs Lean
 
 private def client (path : String) : IO Json := do
   let graph ← Vive.Surface.ModuleGraph.load path
-  let declarations ← IO.ofExcept (Libraries.Forwarding.parse (Supplied.Snapshot.ofGraph {} graph))
+  let declarations ← IO.ofExcept (Libraries.Forwarding.parse (Supplied.Snapshot.ofSurface graph))
   return Json.mkObj [
     ("source", toJson declarations.source),
     ("names", toJson declarations.names),

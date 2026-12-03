@@ -36,20 +36,22 @@ theorem member_parts (pkg mod name : String) :
   rw [eq,add_eq,add_eq,add_eq]
   simp [List.append_assoc]
 
-private theorem alphabet : ∀ i : Fin 16, digit i ≠ '_' := by decide
+private theorem alphabet : ∀ i : Fin 16, digit i ∈ "0123456789abcdef".toList := by decide
 private theorem digits_inj : ∀ i j : Fin 16, digit i = digit j → i = j := by decide
 
 private theorem high_bound (b : UInt8) : b.toNat / 16 < 16 := by
   have h : b.toNat < 256 := b.toNat_lt_size
   omega
 
-theorem separator (s : String) : '_' ∉ component s := by
-  intro h
+theorem encoded_digit {s : String} (h : c ∈ component s) : c ∈ "0123456789abcdef".toList := by
   obtain ⟨b,_,key⟩ := List.mem_flatMap.mp h
   simp only [hex,List.mem_cons,List.not_mem_nil,or_false] at key
-  rcases key with h|h
-  · exact alphabet ⟨_,high_bound b⟩ h.symm
-  · exact alphabet ⟨b.toNat % 16,by omega⟩ h.symm
+  rcases key with rfl|rfl
+  · exact alphabet ⟨_,high_bound b⟩
+  · exact alphabet ⟨b.toNat % 16,by omega⟩
+
+theorem separator (s : String) : '_' ∉ component s := fun h =>
+  (by decide : '_' ∉ "0123456789abcdef".toList) (encoded_digit h)
 
 private theorem byte (a b : UInt8) (h : high a = high b) (l : low a = low b) : a = b := by
   have upper := digits_inj ⟨_,high_bound a⟩ ⟨_,high_bound b⟩ h

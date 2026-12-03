@@ -33,7 +33,7 @@ private def calculate : (f : IR.Bin) → (a b : Number Scalar) → Option (Calcu
   | .sub, .ref .count, .lit v => if h : v = 1 then some ⟨.ref .index,by cases h; intro; rfl⟩ else none
   | _, _, _ => none
 
-private theorem reserve (r : Request) (more_ : r.more) (got : liveAt slots p = .ok (view r.pool))
+theorem reserve (r : Request) (more_ : r.more) (got : liveAt slots p = .ok (view r.pool))
     (pos : readArg slots idx = .ok r.index) :
     runOp r.policy slots r.memory (.destination (.claim dst p idx)) =
       .ok ⟨r.ok,if r.ok then slots.set! dst (word r.index) else slots,r.final⟩ := by

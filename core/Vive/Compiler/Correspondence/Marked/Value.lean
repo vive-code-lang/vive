@@ -24,6 +24,7 @@ inductive Atom where
   | reply (index slot : Nat)
   | literal (word : UInt64)
   | binary (op : IR.Bin) (lhs rhs : Atom)
+  | division (remainder : Bool) (lhs rhs : Atom)
   | alternative (tag : UInt64) (payload : Atom)
   | emptyRecord
   | consField (head tail : Atom)
@@ -45,6 +46,10 @@ def Atom.value (env : Tape) : Atom → Option Value
     let .word a ← lhs.value env | none
     let .word b ← rhs.value env | none
     return .word (op.eval a b)
+  | .division rem lhs rhs => do
+    let .word a ← lhs.value env | none
+    let .word b ← rhs.value env | none
+    if b == 0 then none else some (.word (if rem then a % b else a / b))
   | .alternative tag payload => (payload.value env).map fun v => .record [.word tag, v]
   | .emptyRecord => some (.record [])
   | .consField head tail => do

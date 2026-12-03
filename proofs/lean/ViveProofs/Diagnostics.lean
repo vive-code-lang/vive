@@ -96,6 +96,13 @@ instruction required by that case. `physical_submitted` excludes it
 when the selected instances have no reachable key operand.
 `single_file` takes this condition directly from the supplied
 graph's `noKeys` test and recovers the literal line in that file.
+`Captured.restored` derives the physical row correspondence for
+multi-file snapshots of standalone Core restored against their
+supplied import edges, including populated nominal scopes.
+`Specialization.restored` locates a fault at its original file
+ordinal and literal row in those snapshots without any selected
+reachable key operand. `Specialization.textual` includes the key
+library case and allows imported nominal types.
 
 `Specialization.lowered` and `reachableNamed` trace every PC of
 the two production root selectors. `Recorded.pc` yields its actual

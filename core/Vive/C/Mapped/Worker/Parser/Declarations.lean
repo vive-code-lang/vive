@@ -30,18 +30,23 @@ def declaration (param : Bool) (ts : Tokens) : Option (Variable × Tokens) := do
     | tail => (false,tail)
   let .name id :: rest := rest | none
   guard ((param || !ptr) && Scalar.Lexer.identifier id)
-  return (⟨id,ty,ptr⟩,rest)
+  return (⟨0,id,ty,ptr⟩,rest)
 
 private def locals : Nat → Tokens → Vars × Tokens
   | 0,ts => ([],ts)
   | n+1,ts => match declaration false ts with
     | some (x,.symbol ";" :: rest) =>
-      let (vs,rest) := locals n rest
-      (x :: vs,rest)
+      match if x.name.startsWith "s" then (x.name.drop 1).toNat? else none with
+      | some slot =>
+        let (vs,rest) := locals n rest
+        ({x with slot} :: vs,rest)
+      | none => ([],ts)
     | _ => ([],ts)
 
 private def signature : Tokens → Option (String × Vars × Tokens)
-  | .name "bool" :: ts => Scalar.Parser.functionHeadWith (declaration true) ts
+  | .name "bool" :: ts => do
+    let (name,params,rest) ← Scalar.Parser.functionHeadWith (declaration true) ts
+    return (name,params.zipIdx.map (fun (v,i) => {v with slot := i}),rest)
   | _ => none
 
 def declarations : Scalar.Parser.Declarations Variable :=

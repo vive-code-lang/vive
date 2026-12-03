@@ -109,14 +109,11 @@ private def resolveOrdinaryOp (p : Program) (d : OperandScope) (words : List Str
     pure j
   let buffer := bufferSlot d
   match words with
-  | ["return octets", view, root] =>
+  | [op@"lend octets", view, src] | [op@"return octets", view, src] =>
+    let root ← i src
     let dst ← i view
-    return .returnOctets dst (← i root) ((d.slot dst).ty == .mutbytes)
-  | ["lend octets", dst, src] =>
-    let a ← i src
-    let b ← i dst
-    unless (d.slot a).ty.lendsOctets (d.slot b).ty do throw "incompatible octet loan"
-    return .lendOctets b a
+    unless (d.slot root).ty.lendsOctets (d.slot dst).ty do throw "incompatible octet loan"
+    return if op == "lend octets" then .lendOctets dst root else .returnOctets dst root ((d.slot dst).ty == .mutbytes)
   | "end loans" :: loans => return .endLoans (← loans.mapM i)
   | ["clear", src] => return .clear (← i src)
   | ["dup", out, src] =>

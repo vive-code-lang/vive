@@ -40,13 +40,8 @@ theorem optimized (chain : Chain p t root symbol u mode) (inputs : Inputs chain 
 theorem within (chain : Chain p t root symbol u mode) (init : Initial chain store args) (fuel : Nat) :
     ∃ n, fuel ≤ n ∧ n ≤ fuel*mode.width ∧ Agreement chain.image m
       (exec chain.target.graph policy n (frame chain.image.root.proc args) [] m)
-      (Program.invoke u.definitions symbol fuel store) := by
-  cases mode with
-  | single =>
-    exact ⟨fuel,by omega,by simp [Mode.width],
-      validated_result chain.image chain.target.checked.typed init.initialized init.aligned fuel⟩
-  | paired =>
-    exact Product.validated_result chain.image chain.target.checked.typed init.initialized init.aligned fuel
+      (Program.invoke u.definitions symbol fuel store) :=
+  group_within mode chain.image chain.target.checked.typed init.initialized init.aligned fuel
 
 theorem source_to_c (chain : Chain p t root symbol u mode) (inputs : Inputs chain args)
     (init : Initial chain store args) (done : Completed p chain.original policy args m out final) :

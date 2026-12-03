@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.ScalarC.Group
+import Vive.Core.Native.ScalarC.Product
 import Vive.Core.Native.ScalarC.Hosted.Adapter
 import Vive.C.Scalar.Foreign.Program
 
@@ -80,8 +80,9 @@ inductive Bound (registry : Catalog) (decls : Option (List String)) :
     Typing.Notes → Group.Member p texts → Nat → Instr → Block → Prop where
   | checked (b : Bridge registry p texts) (valid : b.Valid decls n) :
       Bound registry decls n b.caller b.pc b.instruction (.call b.site)
+  | pair (proof : Product.rule n f pc i b) : Bound registry decls n f pc i b
 
-private def readCall (registry : Catalog) (decls : Option (List String)) (workers : Worker.Index texts)
+private def readBlock (registry : Catalog) (decls : Option (List String)) (workers : Worker.Index texts)
     (handlers : DefinitionIndex Vive.C.Scalar.Foreign.Parser.read texts) : Group.Reader (Bound registry (p := p) (texts := texts) decls) :=
   fun n f pc i block => match i,block with
     | .step (.call name types args []) yes no,.call site => do
@@ -92,7 +93,7 @@ private def readCall (registry : Catalog) (decls : Option (List String)) (worker
       if h : (workers.get (·.name) site.symbol).isNone ∧ b.Handles decls n then
         return some ⟨.checked b ⟨by simpa only [Worker.indexed] using h.1,h.2⟩⟩
       throw s!"{name}: unproved external argument transfer or return path"
-    | _,_ => .ok none
+    | ins,body => .ok ((Product.check f.proc f.worker f.pcs ins body).map fun valid => ⟨.pair valid.down⟩)
 
 abbrev Image (registry : Catalog) (p : Checked) (name symbol : String) (u : C.TranslationUnit) (notes : Typing.Notes)
     (decls : Option (List String) := none) :=
@@ -102,6 +103,6 @@ def inspectUnit (registry : Catalog) (p : Checked) (name symbol : String) (u : C
     (decls : Option (List String) := none) : Result (Image registry p name symbol u notes decls) :=
   let workers := DefinitionIndex.prepare Parser.parseWorker u.definitions
   let handlers := DefinitionIndex.prepare Vive.C.Scalar.Foreign.Parser.read u.definitions
-  Group.inspectUnitWith p name symbol u notes (readCall registry decls workers handlers) workers
+  Group.inspectUnitWith p name symbol u notes (readBlock registry decls workers handlers) workers
 
 end Vive.Core.Native.ScalarC.Hosted

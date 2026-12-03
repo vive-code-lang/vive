@@ -84,3 +84,17 @@ run_cmd
     [wire.product.image] []
   let sources := [wire, client]
   discard <| IO.ofExcept (Specification.certifyPackage (sources.map (·.product.image)) sources "direct_read")
+
+-- Both copies agree on the exact word implementation. They disagree
+-- about the default needed by the nominal Stamp call.
+open Vive.Compiler.Package in
+run_cmd
+  let lib ← admitSources {
+    identity := "scores"
+    directory := "../../core/bench/static-methods"
+    sources := ["default_client.vive","default.vive"]} [] []
+  let original := lib.product.image
+  let some row := original.methods.lookup "score" | throwError "missing generic score"
+  let changed := {original with methods := [("score",{row with hasDefault := false})]}
+  for copies in [[original,changed],[changed,original]] do
+    if (link copies).isOk then throwError "conflicting defaults linked for score"

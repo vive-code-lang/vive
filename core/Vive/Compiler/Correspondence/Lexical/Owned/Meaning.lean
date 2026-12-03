@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Marked.Invocation
+import Vive.Compiler.Correspondence.Marked.Text
 
 /-!
 # Lexical execution of a family of owning declarations
@@ -35,6 +36,8 @@ inductive Effects (p : Program) (supplied : Supply σ) : Memory → σ → List 
   | external (outside : p.source name = none) (ran : supplied name args m h ok slots next u)
       (later : Effects p supplied next u rest n k) :
       Effects p supplied m h (⟨.procedure name,args,ok,slots⟩ :: rest) n k
+  | text (same : equalText m x y = some bit) (later : Effects p supplied m h rest n k) :
+      Effects p supplied m h (Exchange.textEq x y bit :: rest) n k
   | release (later : Effects p supplied (Reference.release v m) h rest n k) :
       Effects p supplied m h (Exchange.release (some v) :: rest) n k
 
@@ -55,6 +58,11 @@ theorem Effects.answer (seen : Effects p supplied m h (⟨.procedure name,args,o
   | external outside run rest =>
     exact ⟨_,_,by simpa [Responds,outside] using run,rest⟩
 
+theorem Effects.textDecision (seen : Effects p supplied m h (Exchange.textEq x y bit :: tail) n k) :
+    equalText m x y = some bit ∧ Effects p supplied m h tail n k := by
+  cases seen
+  exact ⟨by assumption,by assumption⟩
+
 theorem Effects.sequence (seen : Effects p supplied m h (xs ++ ys) n k) :
     ∃ mid host, Effects p supplied m h xs mid host ∧ Effects p supplied mid host ys n k := by
   induction xs generalizing m h with
@@ -67,6 +75,9 @@ theorem Effects.sequence (seen : Effects p supplied m h (xs ++ ys) n k) :
     | external outside run later =>
       obtain ⟨_,_,first,rest⟩ := ih later
       exact ⟨_,_,.external outside run first,rest⟩
+    | text eq later =>
+      obtain ⟨_,_,first,rest⟩ := ih later
+      exact ⟨_,_,.text eq first,rest⟩
     | release later =>
       obtain ⟨_,_,first,rest⟩ := ih later
       exact ⟨_,_,.release first,rest⟩

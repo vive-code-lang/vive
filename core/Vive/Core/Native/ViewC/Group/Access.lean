@@ -62,4 +62,9 @@ abbrev permitted (a : AccessPlan p root q) (pc : Nat) (vars : C.Views.Vars)
   t.success = C.label yes ∧ (cond_.isSome → t.failure = some (C.label no)) ∧
   (bounds t = false → a.position pc op) ∧ (t.checks.size = false → a.fits pc op)
 
+abbrev permittedField (a : AccessPlan p root q) (pc : Nat) (vars : C.Views.Vars)
+    (op : Op) (yes no : Nat) (t : C.Views.Packed) :=
+  ∃ bounds size, packedWith bounds size vars yes no t op ∧
+    (bounds = false → a.position pc op) ∧ (size = false → a.fits pc op)
+
 end Vive.Core.Native.ViewC.Group

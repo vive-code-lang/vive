@@ -24,6 +24,33 @@ private theorem access_label (h : C.Views.access vars cond_ t s m = some u) :
       cases e
       exact .head _
 
+private theorem packed_label {t : Packed} (h : C.Views.packed host vars s m t = some u) :
+    u.label ∈ t.success :: (t.refusal.map Prod.snd).toList := by
+  obtain ⟨i,_,rest⟩ := Option.bind_eq_some.mp h
+  obtain ⟨v,_,tail⟩ := Option.bind_eq_some.mp rest
+  obtain ⟨test_,found,res⟩ := Option.bind_eq_some.mp tail
+  cases test_ with
+  | some label =>
+    cases res
+    cases check : t.refusal with
+    | none => simp [Packed.failure,check] at found
+    | some test_ =>
+      obtain ⟨cond_,dst⟩ := test_
+      simp only [Packed.failure,check] at found
+      obtain ⟨b,_,eq⟩ := Option.map_eq_some.mp found
+      cases b <;> cases eq
+      simp
+  | none =>
+    change t.apply _ _ _ _ _ _ = _ at res
+    unfold Packed.apply at res
+    split at res
+    all_goals
+      obtain ⟨_,_,more⟩ := Option.bind_eq_some.mp res
+      obtain ⟨_,_,last⟩ := Option.bind_eq_some.mp more
+      obtain ⟨_,_,eq⟩ := Option.bind_eq_some.mp last
+      cases eq
+      exact .head _
+
 private theorem target (run_ : b.eval vars slots heap = some (.running u)) : u.label ∈ b.targets := by
   cases b with
   | call _ => cases run_
@@ -42,6 +69,10 @@ private theorem target (run_ : b.eval vars slots heap = some (.running u)) : u.l
     obtain ⟨_,access_,eq⟩ := Option.bind_eq_some.mp run_
     cases eq
     exact access_label access_
+  | packed t =>
+    obtain ⟨_,packed_,eq⟩ := Option.bind_eq_some.mp run_
+    cases eq
+    exact packed_label packed_
 
 theorem startLabel (f : Member p texts) : labeled f 0 := by
   have initial := f.linked.1

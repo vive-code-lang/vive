@@ -1,9 +1,16 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Floating.Conversion.Signed
 import ViveProofs.Renderer.Floating.Conversion.Unsigned
+import ViveProofs.Renderer.Floating.Group.Worker
 
 /-!
 # VC-007 · IEEE instructions in emitted C
+
+`Group.issued_required` follows the private workers reached by
+ordinary calls, including their argument routing and result writes.
+`Group.Paired.terminates` bounds the entire execution, including
+nested calls, using the checked costs at each site. Cyclic control
+flow is covered by the prefix and completed-result theorems.
 
 `Vive.Core.Native.FloatingC.inspect?` reads the actual text from the
 scalar instruction emitter and validates the operands, operations,

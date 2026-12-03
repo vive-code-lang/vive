@@ -16,8 +16,8 @@ open Core Reference Native.Transfers Analysis.Reachable
 
 private def closed (p : Checked) := p.procs.all (·.decl.nativeLeaf.isNone)
 
-private def scalarInput (p : Checked) (name : String) (i : Nat) :=
-  ((p.findProc? name).bind fun q => q.decl.args[i]?).any fun s => s.live && s.ty == .word
+private def immutableInput (p : Checked) (name : String) (i : Nat) :=
+  ((p.findProc? name).bind fun q => q.decl.args[i]?).any fun s => s.live && (s.ty matches .word | .host _)
 
 private def internal (p : Checked) (i : Nat) : Instr → Bool
   | .step (.call name _ args _) .. => !args.contains i || (p.findProc? name).any (·.decl.nativeLeaf.isNone)
@@ -43,7 +43,7 @@ private theorem verified (kept : preservesInput p name i) :
 def Scope.retains (scope : Scope) (name : String) (n i : Nat) :=
   match scope with
   | none => false
-  | some p => i < n && scalarInput p name i && closed p &&
+  | some p => i < n && immutableInput p name i && closed p &&
     (reachableFromRoots [(name,i)] (children p)).isOk
 
 private theorem localOnly (all_ : closed p) (found : p.findProc? name = some q) : q.decl.nativeLeaf = none := by
@@ -111,7 +111,11 @@ private theorem localEffect (member : r ∈ effects q op slots out) : r.retains 
     subst r
     intro name i impossible
     cases impossible
-  · unfold items at item
+  · rcases interaction_kind item with text | item
+    · intro name i impossible
+      rw [text] at impossible
+      cases impossible
+    unfold items at item
     split at item
     · simp only [List.mem_singleton] at item
       subst r

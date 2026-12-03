@@ -1,17 +1,18 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Export
 import Vive.C.Floating.Adapter
-import Vive.Core.Native.FloatingC.Flow
+import Vive.Core.Native.FloatingC.Group.Budget
 
 /-!
-# Validating the public C wrapper and its mixed scalar worker
+# Validating the public C wrapper and its mixed scalar workers
 
 The public adapter is located by its exported symbol, including
 when a closing strict-scope marker follows it. The reader then
 locates the named private worker in the same translation unit.
-Its typed flow certificate covers all reachable control labels.
+The group certificate follows every ordinary call in that unit
+and covers each reached control label and argument transfer.
 The wrapper has live positional inputs and one fresh output with
-the declared carrier, and a primitive-using worker requires an
+the declared carrier, and a group using IEEE primitives requires an
 environment admission test at entry.
 -/
 
@@ -36,12 +37,10 @@ def locate? (u : C.Export) : Option (Wrapper u) :=
 abbrev Wrapper.arity (w : Wrapper u) := w.adapter.call.inputs.length
 
 abbrev Instance (w : Wrapper u) (p : Checked) (name : String) :=
-  Flow.Image p name w.adapter.call.target (.ok u.unit)
+  Group.Image p name w.adapter.call.target u.unit
 
-def instanceOf (w : Wrapper u) (p : Checked) (root : String) : Result (Instance w p root) := do
-  let some definition := Workers.locate? u.unit w.adapter.call.target
-    | throw s!"'{root}' has no complete mixed worker definition at the public call target"
-  Flow.inspectImage p root w.adapter.call.target u.unit rfl definition
+def instanceOf (w : Wrapper u) (p : Checked) (root : String) : Result (Instance w p root) :=
+  Group.inspect p root w.adapter.call.target u.unit
 
 structure Signature (q : Proc) (arity : Nat) (result : Slot) : Prop where
   modes : q.args.map Slot.live = List.replicate arity true ++ [false]
@@ -73,12 +72,12 @@ def inspect (p : Checked) (root : String) (u : C.Export) : Result (Public p root
 def parameters (d : Proc) (n : Nat) := (d.args.take n).map (·.ty)
 
 structure Binding (c : Public p root product) (profile : C.Floating.Header.Profile) (text : String) where
-  worker : C.Floating.Header.Binding product.unit c.image.definition.text c.image.worker profile text
+  worker : c.image.Binding profile text
   wrapper : c.adapter.strict → C.Floating.Header.Scoped product.unit c.text
 
 def Public.withHeader? (c : Public p root product) (h : C.Floating.Header.Certificate profile text) :
     Option (Binding c profile text) := do
-  let worker ← C.Floating.Header.bind? _ _ _ h
+  let worker ← c.image.withHeader? h
   if protected_ : c.adapter.strict → C.Floating.Header.Scoped product.unit c.text then return ⟨worker, protected_⟩ else none
 
 end Vive.Core.Native.FloatingC.Export

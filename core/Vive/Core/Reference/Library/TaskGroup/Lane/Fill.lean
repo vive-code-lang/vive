@@ -42,7 +42,7 @@ private theorem arena (slots : Slots) : Reference.arena slots i = .ok id_ ↔ id
     | reference w => cases w <;> simp [bind,Except.bind,throw,identity,pure,Except.pure]
     | _ => simp [bind,Except.bind,throw,identity,pure,Except.pure]
 
-private theorem effect {slots : Slots} :
+theorem fill_effect {slots : Slots} :
     runOp policy slots m (.destination (.fill view ticket item)) = .ok out ↔
       ∃ id_ i value, selects slots[view]! slots[ticket]! slots[item]! id_ i value ∧
         out = ⟨true,(slots.set! ticket none).set! item none,settle m id_ i value⟩ := by
@@ -68,11 +68,15 @@ theorem fill {f : Machine.Frame} (site : f.proc.code[f.pc]? = some (.step (.dest
     | ordinary run =>
       simp [Machine.advance,site] at run
       obtain ⟨out,raw,eq⟩ := Result.bind_ok run
-      obtain ⟨pool,pos,val,reads,rfl⟩ := effect.mp raw
+      obtain ⟨pool,pos,val,reads,rfl⟩ := fill_effect.mp raw
       cases eq
       exact ⟨pool,pos,val,reads,suffix⟩
   · rintro ⟨pool,pos,val,reads,rest⟩
-    have run := (effect (policy := policy) (m := m)).mpr ⟨pool,pos,val,reads,rfl⟩
+    have run := (fill_effect (policy := policy) (m := m)).mpr ⟨pool,pos,val,reads,rfl⟩
     exact .next (.ordinary (Library.advance_step site run)) rest
+
+theorem reads {slots : Slots} (sel : selects slots[v]! slots[i]! slots[j]! pool n val) :
+    Reference.arena slots v = .ok pool ∧ readArg slots (.reg i) = .ok n ∧ liveAt slots j = .ok val :=
+  ⟨(arena slots).mpr sel.1,(index slots).mpr sel.2.1,(live slots).mpr sel.2.2⟩
 
 end Vive.Core.Reference.Library.TaskGroup.Lane

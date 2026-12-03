@@ -48,9 +48,10 @@ def composeWith (source optimized : Checked) (root symbol : String) (unit : C.Tr
       | some folded => attempt folded (.inr eq) (Decisions.arguments optimized root choices)
       | none => initial
 
-def compose (source optimized : Checked) (root symbol : String) (unit : C.TranslationUnit) :
+def compose (source optimized : Checked) (root symbol : String) (unit : C.TranslationUnit)
+    (choices : List Optimization.Worker := []) :
     Result (Chain source optimized root symbol unit) :=
-  composeWith source optimized root symbol unit (fun p _ => Native.ScalarC.inspectBody p root symbol unit)
+  composeWith source optimized root symbol unit (fun p _ => Native.ScalarC.inspectBody p root symbol unit) choices
 
 /-- Capture one rendering to share its text between validators. -/
 structure Emitted (l : Native.Lowering) where
@@ -79,6 +80,6 @@ def verify (source : Checked) (l : Native.Lowering) (root : String) (product := 
   let symbol := l.toModule.symbol root
   if let .ok image := Native.ScalarC.inspectUnit source root symbol u then
     if let .ok proof := (Native.ScalarC.Issued.mk u h image).verify then return .direct proof
-  return .optimized ⟨u,h,← compose source l.graph root symbol u⟩
+  return .optimized ⟨u,h,← compose source l.graph root symbol u (Optimization.choices l)⟩
 
 end Vive.Compiler.Rendered

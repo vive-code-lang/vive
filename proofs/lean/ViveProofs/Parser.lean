@@ -5,6 +5,8 @@ import ViveProofs.Parser.Layout.Retained.Physical
 import ViveProofs.Parser.Layout.Template.Binding
 import ViveProofs.Parser.Family.Header
 import ViveProofs.Parser.Layout.Stack
+import ViveProofs.Parser.Layout.Locations
+import ViveProofs.Parser.Layout.Emission.Update
 
 /-!
 # Production Surface parsing
@@ -69,7 +71,13 @@ diagnostic for the same path. `Layout.Prepared.sites` gives each token reaching
 layout its original line and ordinal and bounds its translated column.
 After static expansion, `Layout.Rows` describes the exact
 sequence of located tokens produced by stack alignment, code-family
-resolution, line emission and final closure. `Layout.Printed.opens_iff`
+resolution, line emission and final closure. `Layout.Emission.emit_iff`
+specifies the selected line form, exact spelling and final delimiter.
+`Layout.Conditional.boundary_iff` locates the first outer delimiter
+through nested conditional values. `Body.physical_sites` traces every
+braced token to a token in the input scalar scan. `Body.inline_sites`
+does the same for the original expression in an inline header.
+`Layout.Printed.opens_iff`
 and `.shift` connect pending blocks with the EBNF offside rule.
 `Layout.lower_iff` supplies these tokens to the production frame
 lowerer with the selected header and exit names.

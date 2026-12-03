@@ -124,5 +124,16 @@ def all (s : Frame.Order.Program) (q : CheckedProc) (inv : Invocation) (sig : So
     let head ← checked s q inv sig x
     let rest ← all s q inv sig xs
     return ⟨List.forall_mem_cons.mpr ⟨head.down,rest.down⟩⟩
+theorem restored (inv : Invocation) {slots : Slots} {pos : Nat}
+    (position : inv.args[pos]? = some slot) (inside : slot < slots.size)
+    (last : slot ∉ inv.args.drop (pos+1)) (reply : Slots) :
+    (restoreArgs (moveArgs slots inv.args) inv.args reply)[slot]? = some reply[pos]! := by
+  obtain ⟨bound,hit⟩ := List.getElem?_eq_some_iff.mp position
+  have parts : inv.args.take pos ++ slot :: inv.args.drop (pos+1) = inv.args := by
+    rw [←hit,←List.drop_eq_getElem_cons bound,List.take_append_drop]
+  have ok := Range.restore_last_actual (moveArgs slots inv.args) reply (inv.args.take pos) (inv.args.drop (pos+1))
+    slot (by rw [moveArgs_size]; exact inside) last
+  simpa [parts,List.length_take,Nat.min_eq_left (Nat.le_of_lt bound)] using ok
+
 end Invocation
 end Vive.Compiler.Correspondence.Framed

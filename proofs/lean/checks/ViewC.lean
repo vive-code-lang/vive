@@ -19,6 +19,22 @@ run_cmd
   let program ← Vive.Compiler.load "../../core/bench/utf8-mutate/replace.vive"
   discard <| IO.ofExcept (certify (request false) program "replace_history")
 
+  -- Four adjacent result words can share one address check. A
+  -- shorter block would miss an overlap at the last result.
+  let bundle ← Vive.Compiler.load "../../core/bench/optimizer/result-ranges/publish.vive"
+  let grouped ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) bundle "publish")
+  let text := grouped.header.text.replace "result_group, UINT64_C(32)" "result_group, UINT64_C(24)"
+  let product := {grouped.product with unit := {grouped.product.unit with definitions := [text]}}
+  if (Native.ViewC.inspect grouped.original "vive_bytes" false product).isOk then throwError "accepted incomplete result group"
+
+  -- Sign extension uses a width-specific C helper. The complete
+  -- worker proof requires its actual declaration in the same unit.
+  let math ← Vive.Compiler.load "../../core/bench/optimizer/word-narrow/words.vive"
+  let signs ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) math "product_call")
+  let missing := {signs.product.unit with declarations := []}
+  if (Native.ViewC.Group.inspect signs.graph "product_call" signs.header.wrapper.target missing).isOk then
+    throwError "accepted missing shift helper"
+
   -- The output lanes use both the pointer and struct return forms.
   let dir := "../../surface/tests/libraries/"
   let client ← ViveProofs.Supplied.Snapshot.load (dir ++ "scoped-byte-traversal/source.vive") (dir ++ "mutable-bytes/provider.vive")
@@ -59,6 +75,11 @@ run_cmd
     for mode in [false,true] do
       discard <| IO.ofExcept (Document.certifyFiles files name (request mode))
 
+  -- The provider changes a byte before returning failure. The
+  -- client recovers with an authored error packet.
+  let service ← ViveProofs.Supplied.Snapshot.load (dir ++ "mutable-bytes/candidate.vive") (dir ++ "mutable-bytes/provider.vive")
+  discard <| IO.ofExcept (Document.certifyClient service "refuse" (request false))
+
   let raw ← Vive.Compiler.load (dir ++ "mutable-bytes/provider.vive")
   let ops : List (String × Reference.Library.Bytes.Access.Operation) := [
     ("byte_length",.length),("load_byte",.load),("store_byte",.store),("write_then_refuse",.writeThenRefuse)]
@@ -74,3 +95,15 @@ run_cmd
   for (before,after) in [("a0.data[a1]","a0.data[a2]"),("return false;","return true;")] do
     let u := { a.product.unit with definitions := [a.image.definition.text.replace before after] }
     if (Native.ViewC.inspectUnit a.graph name a.header.wrapper.target u).isOk then throwError "accepted altered byte worker"
+
+  -- Named fields commit the kind byte before the count can refuse.
+  -- The native copy and portable stores must encode the same order.
+  let named ← Vive.Compiler.load "../../core/spec/examples/named-byte-fields.vive"
+  let packet ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) named "header_write")
+  let defs := packet.product.unit.definitions.map (·.replace "VV_BIG_WORD" "VV_LITTLE_WORD")
+  let altered := {packet.product.unit with definitions := defs}
+  if (Native.ViewC.Group.inspect packet.graph "header_write" packet.header.wrapper.target altered).isOk then
+    throwError "accepted host-dependent field order"
+
+  let pairs ← Vive.Compiler.load "../../core/spec/examples/storage-u48.vive"
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request true) pairs "swap_field")

@@ -1,11 +1,30 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Libraries.IndexedSort.Capture
+import ViveProofs.Libraries.IndexedSort.Typed
 
 /-!
 # VC-007 · Sorting an exclusive object view
 
-`certifyWords files root` checks a captured forwarding client and the
-selected specialization of `core/std/view_sort.vive`. On any backed
+`certify files root` checks a captured forwarding client and the
+selected specialization of `core/std/view_sort.vive`. The reader uses
+the element type in the selected signature, its concrete layout and
+the order fields of the graph’s nominal record. `Keys.positions_fields`
+identifies the exact declared key list. Projected keys can contain
+nested records and signed or unsigned integers of any supported
+width. `Keys.inspect` checks each generated field comparator, including
+sign extension and bias for signed keys. It proves that the three-way
+result matches lexicographic order on the mathematical values.
+
+`certify files "order_rows" .opened` applies to the [record
+client](../../../../core/tests/integration/object_views/access.vive).
+The key of `Event` is `(page, line)` in unsigned order. Its restricted
+`stamp` is part of the record carried by each exchange.
+`Typed.opened` includes capacity and alignment preflight. If preflight
+succeeds and the requested count is greater than one, sorting succeeds
+exactly when every record decodes. The count is returned on success.
+A rejected preflight preserves the input memory. A refusal during the
+sort keeps malformed elements in position and may retain earlier edits.
+
+`certifyWords files root` specializes to a word view. On any backed
 view of 64-bit words with a word-sized element count, `Capture.orderedWords`
 gives total correctness of the expanded source and the actual callable
 Reference result with sufficient fuel. The worker returns the original

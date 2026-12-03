@@ -37,6 +37,11 @@ structure Retention (p : Checked) (seeds : List Formal) where
   claims : List Formal
   checked : reachableFromRoots seeds (children p) = .ok claims
 
+def Retention.inspect (p : Checked) (needed : List Formal) : Result (Retention p needed) :=
+  match h : reachableFromRoots needed (children p) with
+  | .ok claims => .ok ⟨claims,h⟩
+  | .error why => .error why
+
 theorem Retention.seed (c : Retention p seeds) (h : item ∈ seeds) : item ∈ c.claims :=
   ((reachableFromRoots_exact c.checked).2.1 item).mpr (.root h)
 
@@ -53,7 +58,7 @@ theorem Retention.accepted (c : Retention p seeds) (claim : (n,i) ∈ c.claims)
     exact ⟨fun h => by simpa [h] using ifLeaf,local_,covered⟩
   · contradiction
 
-private theorem Retention.called (c : Retention p seeds) (claim : (n,i) ∈ c.claims)
+theorem Retention.called (c : Retention p seeds) (claim : (n,i) ∈ c.claims)
     (found : p.findProc? n = some q) {pc : Nat}
     (site : q.code[pc]? = some (.step (.call name ts args ws) yes no))
     (pos : (i,j) ∈ args.zipIdx) (whole : ∀ w ∈ ws, w.position ≠ j) : (name,j) ∈ c.claims := by
@@ -79,7 +84,7 @@ theorem Retention.staged {staged : Slots} (c : Retention p seeds) (found : p.fin
   rw [Provider.commit_at slot]
   cases ok <;> simp [live.1.1,live.1.2,live.2]
 
-private theorem primitive (safe : preserves i (.step op y z) = true)
+theorem primitive (safe : preserves i (.step op y z) = true)
     (ran : runOp policy slots m op = .ok out) : out.slots[i]? = slots[i]? := by
   unfold preserves at safe
   split at safe
@@ -93,7 +98,7 @@ private theorem primitive (safe : preserves i (.step op y z) = true)
   · rename_i impossible
     exact (impossible _ _ _ rfl).elim
 
-private theorem caller (prepared : prepareCall s xs ws = .ok (some (actual,parents)))
+theorem caller (prepared : prepareCall s xs ws = .ok (some (actual,parents)))
     (cover : i ∈ xs → actual.size ≤ returned.size ∧ ∀ j : Nat, (i,j) ∈ xs.zipIdx →
       (∀ w ∈ ws, w.position ≠ j) → returned[j]! = actual[j]!) :
     (restoreArgs (moveArgs s xs) xs (restoreParents parents returned))[i]? = s[i]? := by

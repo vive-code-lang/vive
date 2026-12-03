@@ -3,6 +3,7 @@ import Vive.Compiler.Coverage.Libraries.Order
 import Vive.Compiler.Coverage.Libraries.WordMap
 import Vive.Compiler.Coverage.Libraries.WordVector
 import Vive.Compiler.Coverage.Libraries.WordDeque
+import Vive.Compiler.Coverage.Libraries.UTF8
 import Vive.Compiler.Coverage.Libraries.Endian
 import Vive.Compiler.Coverage.Libraries.WordSpan
 import Vive.Core.Reference.Library.Search.Window.Adapter
@@ -83,7 +84,7 @@ def librarySemantics (p : Checked) (proc : CheckedProc) (catalog? : Option Corre
   match proc.decl.args.head?.map (fun s => s.ty) with
   | some Ty.span => search p proc <|> Libraries.words? p proc
   | some Ty.mutbytes => byteEdit proc <|> Libraries.endian? p proc
-  | some Ty.bytes => byteRead p proc <|> Libraries.endian? p proc
+  | some Ty.bytes => byteRead p proc <|> Libraries.endian? p proc <|> Libraries.utf8? p proc
   | _ => Libraries.map? p proc <|> Libraries.vector? p proc <|> Libraries.deque? p proc <|>
     Libraries.order? p proc catalog?
 

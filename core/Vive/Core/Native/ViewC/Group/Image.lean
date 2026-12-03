@@ -2,6 +2,7 @@
 import Vive.Core.Native.ViewC.Group.Routing
 import Vive.Core.Native.ViewC.Group.Access
 import Vive.Core.Native.ViewC.Group.Scalars
+import Vive.C.Scalar.Header.WordHelper
 import Vive.Core.Native.ScalarC.Workers
 
 /-! Read the ordinary workers reachable from the actual public call
@@ -28,6 +29,8 @@ inductive Rule (name : String) (members : List (Member p texts)) (f : Member p t
   | scalar (h : Scalar f.proc pc f.worker.vars ins b) : Rule name members f pc ins b
   | access (plan : AccessPlan p name f.proc) (h : permitted plan pc f.worker.vars op y n cond_ t) :
       Rule name members f pc (.step op y n) (.byte cond_ t)
+  | field (plan : AccessPlan p name f.proc) (h : permittedField plan pc f.worker.vars op y n t) :
+      Rule name members f pc (.step op y n) (.packed t)
   | call (child : Member p texts) (known : child ∈ members) (path : Bridge f child site xs ws y n) :
       Rule name members f pc (.step (.call child.key.1 [] xs ws) y n) (.call site)
 
@@ -45,6 +48,9 @@ private def check (all : List (Member p texts)) (f : Member p texts) (plan : Acc
   | .step op y n,.byte cond_ t =>
     if h : permitted plan pc f.worker.vars op y n cond_ t then .ok ⟨.access plan h⟩
     else .error "unproved byte access"
+  | .step op y n,.packed t =>
+    if h : permittedField plan pc f.worker.vars op y n t then .ok ⟨.field plan h⟩
+    else .error "unproved packed access"
   | ins,b =>
     if matched : ViewC.block f.worker.vars ins b then .ok ⟨.plain matched⟩
     else if let some h := inspectScalar plan.stored pc f.worker.vars ins b then .ok ⟨.scalar h.down⟩
@@ -70,6 +76,7 @@ structure Image (p : Checked) (name symbol : String) (unit : C.TranslationUnit) 
   top : Member p unit.definitions
   first : top ∈ all
   key : top.key = (name,symbol)
+  helpers : ∀ f ∈ all, C.Scalar.WordHelper.Linked unit.declarations f.worker.helpers
   proofs : ∀ f ∈ all, ∀ pc ∈ positions f, Point name all f pc
 
 def inspect (p : Checked) (name symbol : String) (unit : C.TranslationUnit) : Result (Image p name symbol unit) := do
@@ -81,7 +88,9 @@ def inspect (p : Checked) (name symbol : String) (unit : C.TranslationUnit) : Re
     let rules ← ScalarC.Workers.each (fun f =>
       let plan := accessPlan ctx (ScalarC.Workers.bounds f.proc)
       ScalarC.Workers.each (point all f plan) (positions f)) all
-    return ⟨all,top,List.mem_of_find?_eq_some found,by simpa using List.find?_some found,rules.down⟩
+    if links : ∀ f ∈ all, C.Scalar.WordHelper.Linked unit.declarations f.worker.helpers then
+      return ⟨all,top,List.mem_of_find?_eq_some found,by simpa using List.find?_some found,links,rules.down⟩
+    throw "missing or unproved C word helper"
 
 variable (im : Image p name symbol unit)
 
