@@ -17,9 +17,7 @@ theorem input {c : Interference.Certificate src graph name} (bound : Initial gra
     (types : Typing.WellTyped graph name notes) (forms : HostProducts graph.records) : c.input slots m := by
   refine ⟨bound.typed forms types c.scope.resolved,?_⟩
   cases c.plan <;> try trivial
-  refine ⟨bound.exclusive,Interference.Occupied.host ?_⟩
-  obtain ⟨_,_,rfl⟩ := bound
-  rfl
+  exact bound.exclusive
 
 inductive Workers (src : Program) (p : Checked) (name : String) where
   | ordinary (cert : Interference.Certificate src p name)
