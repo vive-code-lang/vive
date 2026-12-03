@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Package.Core
+import Vive.Surface.Package.Schemes
 import Vive.Source.Module
 import Vive.Surface.Provider.Model
 import Vive.Surface.Elaboration.Environment
@@ -32,6 +33,10 @@ structure Inputs where
   units : Array InputFile
   paths : Array String
   frameCalls : Std.HashMap String Frame.Callable
+
+def Inputs.localModules (inputs : Inputs) := Std.HashSet.ofList (inputs.modules.toList.map (·.origin))
+
+def Inputs.consumer (inputs : Inputs) := (inputs.modules[0]?.map (·.package)).getD ""
 
 def Inputs.usesProvider (inputs : Inputs) := inputs.units.any fun unit =>
   unit.parsed.any fun m => m.declarations.any fun d =>
@@ -241,19 +246,13 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) (retainSyntax
   let inherited := inputs.scope.modules.fold (init := ({} : Std.HashMap String String)) fun all _ m =>
     m.carriers.fold (init := all) fun acc k v => acc.insert k v
   let imported ← addSignatures inputs.scope (← Elaboration.environment types {ownerTypes := inherited})
-  let mut sources := #[]
+  let localNames := inputs.localModules
+  let required ← RequiredUnits.load inputs.scope localNames
+  let mut sources := required.units
   let mut infos := #[]
   let mut privateNames : Std.HashMap String (Std.HashMap String String) := {}
   let mut targets : Std.HashMap String String := {}
   let mut claims := {}
-  let localModules := Std.HashSet.ofList (inputs.modules.toList.map (·.origin))
-  let mut publicSchemes : Std.HashSet String := {}
-  for (_,m) in inputs.scope.modules do
-    for (name,scheme) in m.schemes do
-      publicSchemes := publicSchemes.insert (memberName m.package m.name name)
-      unless localModules.contains m.origin do
-        let path := m.origin ++ "/" ++ name ++ ".vive"
-        sources := sources.push (path,← linked inputs.scope m path scheme.unit)
   for unit in inputs.units do
     let some parsed := unit.parsed | continue
     let m ← inputs.scope.module? unit.module
@@ -308,7 +307,7 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) (retainSyntax
     for (_,u) in units do
       for d in u.declarations do
         if d.value matches .function {body := .provider ..,..} then external := external.erase d.name.text
-    let checked ← Pipeline.checkUnits units imported provider publicSchemes external (externalParams := externalParams)
+    let checked ← Pipeline.checkUnits units imported provider required.names external (externalParams := externalParams)
     for scheme in checked.checked.numericSchemes do
       unless scheme.calls.isEmpty do
         failAt scheme.path scheme.decl.name.toSite "S_UNSUPPORTED" "package schemes cannot depend on helper procedures"
@@ -345,7 +344,6 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) (retainSyntax
     for n in m.order do
       unless claims.contains (memberName m.package m.name n) do
         throw s!"{m.path}:{m.members[n]!.name.line}: {m.name}.{n}: missing implementation"
-  let localNames := Std.HashSet.ofList (inputs.modules.toList.map (·.origin))
   let imports := used.toList.filter (!localNames.contains ·)
   let mut rules := #[]
   for k in localNames.union (Std.HashSet.ofList imports) do
@@ -392,16 +390,7 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) (retainSyntax
     for (n,abi) in layouts do
       if let some producer := abi.producer then providers := providers.insert n producer
     let adapterNames := Std.HashSet.ofList (adapters.toList.map (·.decl.name.text))
-    -- Source instance identities are deliberately unspellable in authored code.
-    -- Only their private physical workers need an injective Core identifier.
-    -- Instantiations belong to this consumer, not the archive's original graph.
-    -- Two independent consumers must not publish colliding instance workers.
-    let consumer := (inputs.modules[0]?.map (·.package)).getD ""
-    let symbol := fun f : CheckedFunction =>
-      if let some origin := f.templateOrigin then
-        let owner := if publicSchemes.contains origin.declaration then Identifier.component consumer ++ "_" else ""
-        "mixed_instance_" ++ owner ++ Identifier.component f.decl.name.text
-      else targets.getD f.decl.name.text f.decl.name.text
+    let symbol := required.symbol inputs.consumer targets
     let mut sourceNames := Std.HashMap.ofList <| inputs.scope.modules.toList.flatMap fun (_,m) =>
       (m.order.toList ++ m.schemes.toList.map Prod.fst).map fun n =>
         (memberName m.package m.name n, m.name ++ "." ++ n)
