@@ -30,6 +30,8 @@ The first query returns `true`. The next two print the theorem with its premises
 
 Inspect `certificate.storage` to see the input and return conditions. The reader selects `.frame` whenever the ordinary resource proof applies. A `.scopedPool` entry, such as `scatter`, starts with an empty destination store. A provider must preserve that store across its calls. While the pool is open, each reserved cell has exactly one ticket. Both return edges recover the pool and establish the public frame ledger. [Storage contracts](ViveProofs/Execution/Storage.lean) · [Example](../../core/std/tests/sync/destinations.vive)
 
+The `.sharedPools` contract covers a procedure such as `write` that accepts a view and a ticket from its caller. `Scoped.Available` checks that each passed ticket owns the specified reserved cell in the right pool. The incoming store must hold typed contents and fund both passed and pending payloads. `PoolLedger.accounts` preserves the caller’s credits for every cell held outside the call. Its asset ledger includes the returned frame, pending payloads, pool handles and new release receipts. These conclusions apply to serial execution and to the Reference scheduler. [Input condition](../../core/Vive/Core/Reference/FrameOccupancy/Arena/Scoped/Inputs.lean) · [Exit contract](ViveProofs/Execution/Storage.lean)
+
 The source interpretation uses the frontend’s [lexical expansion](../../core/Vive/Compiler/Correspondence/Values.lean) and the selected Core or archive definitions. Equivalence of the production parser to the full grammar, independent validation of the expansion and proofs for the remaining optimizer rewrites are open. File I/O, C rendering, downstream compilation and physical providers are trusted.
 
 ## Prove a property of an entry
