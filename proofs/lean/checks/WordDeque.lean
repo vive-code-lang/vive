@@ -28,3 +28,6 @@ run_cmd
   for q in Swap.Operation.all do
     discard <| IO.ofExcept <| select q.name >>= fun selected => Libraries.WordDeque.inspectSwap selected q
     IO.println s!"std.deque.{q.name}: logical exchange and optional endpoint removal"
+  for q in Reserve.Operation.all do
+    discard <| IO.ofExcept <| select q.name >>= fun selected => Libraries.WordDeque.inspectReserve selected q
+    IO.println s!"std.deque.{q.name}: exact allocation and logical order through overlapping moves"
