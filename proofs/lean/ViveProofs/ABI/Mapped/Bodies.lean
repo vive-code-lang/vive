@@ -21,12 +21,12 @@ open Vive.C.Scalar (Store TupleResult)
 open Vive.Compiler.Rendered (Request)
 variable {input : Checked} {name : String} {req : Request}
 
-def program (e : Export input name req) :=
+def program (e : Export input name req issued_) :=
   inventory e.graph e.binding e.product.unit.definitions
 
-abbrev CheckedBody (e : Export input name req) := Entry (program e) name e.wrapper
+abbrev CheckedBody (e : Export input name req issued_) := Entry (program e) name e.wrapper
 
-def check (e : Export input name req) : Result (CheckedBody e) :=
+def check (e : Export input name req issued_) : Result (CheckedBody e) :=
   attach (program e) name e.wrapper
 
 structure Files (files : Vive.Source.Files) (spec name symbol : String) (style : Bool) where
@@ -44,7 +44,7 @@ def run (product : Vive.C.Export) (inputs : List Kind) (header : String) (clang 
   let (wrap,rt) ← Mapped.parse product inputs header clang hints
   return wrap.runBody product.unit.definitions rt heap space caller fuel words
 
-variable (e : Export input name req) (c : CheckedBody e)
+variable (e : Export input name req issued_) (c : CheckedBody e)
 variable (runtime : Vive.C.Views.Runtime.Checked clang header) (hints : Vive.C.Scalar.Helpers)
 variable {space : Space} {mem : Memory} {heap : Heap} {caller : Store} {xs : List Value} {policy : RunPolicy}
 
@@ -78,7 +78,7 @@ theorem refusal (sized : e.loans.Sized heap) (bad : ¬e.loans.Admitted heap) (fu
   simp [run,e.parsed runtime hints,Wrapper.runBody,eq,Wrapper.refusal,Tuple.declined,Export.wrapper,
     e.image.style,e.image.output,Export.byValue]
 
-def source (e : Export input name req) (policy : RunPolicy) (xs : List Value) (mem : Memory) (fuel : Nat) :=
+def source (e : Export input name req issued_) (policy : RunPolicy) (xs : List Value) (mem : Memory) (fuel : Nat) :=
   exec e.graph policy fuel (frame e.proc (arguments xs e.image.count)) [] mem
 
 include runtime in
