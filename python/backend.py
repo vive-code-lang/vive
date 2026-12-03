@@ -22,7 +22,13 @@ def target():
     if sys.platform == "darwin" and arch == "arm64":
         return "macosx_15_0_arm64", ["-mmacosx-version-min=15.0"], ["-Wl,-dead_strip,-S,-x"]
     if sys.platform == "linux" and arch in ("x86_64", "aarch64"):
-        return "linux_" + arch, [], ["-Wl,--gc-sections,--icf=safe,-s"]
+        link = ["-Wl,--gc-sections,--icf=safe,-s"]
+        if arch == "aarch64":
+            # glibc exports __stack_chk_guard from the dynamic loader here.
+            # The host-compiled file reader needs it, but Lean's sysroot
+            # omits the loader normally supplied by the libc linker script.
+            link.append("-Wl,--as-needed,/lib/ld-linux-aarch64.so.1")
+        return "linux_" + arch, [], link
     raise RuntimeError(f"unsupported Vive wheel host: {sys.platform}/{arch}")
 
 
