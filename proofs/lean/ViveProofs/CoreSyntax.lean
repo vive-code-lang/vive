@@ -215,4 +215,10 @@ references with an optional register modifier and a closing bracket.
 `checked` traces operand names and live slots from Core admission to
 the checked worker. `checked_output` locates a complete reference for
 each fresh result on every target and gives its exit occupancy.
+
+`Physical.Bindings.binding_iff` specifies the method reference, target
+parameters, concrete arguments and open receiver positions. `collected`
+and `member_iff` relate the published binding list pointwise to its
+original module paths and headers. `Linked.RowKind.inventory` gives the
+source order of aliases, layout families, bytefields and bindings.
 -/
