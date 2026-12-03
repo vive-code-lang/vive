@@ -11,5 +11,6 @@ scope and moves its cursor only forward. `reference_iff` and `typeRef_iff` speci
 references with their source locations. `Infix.parse_iff` gives a
 declarative tree for binary grouping and the exact stopping boundary of
 an ordinary value expression. It treats each prefix and its postfixes
-as one operand. Parentheses make their interior a new grouping context.
+as one operand. `Infix.lexed_iff` uses the explicit S-EXPR-001 table
+for every input array supplied by the lexer.
 -/
