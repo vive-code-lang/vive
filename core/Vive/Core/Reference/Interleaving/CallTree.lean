@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Interleaving.CallTree.Execution
+import Vive.Core.Reference.Interleaving.CallTree.Projected
 
 /-! An ordinary hosted return projects to a tree of actual prepared
     calls and a chronological stream of state changes. Each local

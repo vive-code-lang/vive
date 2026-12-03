@@ -119,7 +119,7 @@ def imported (units : List Unit) : Result Admission.Imports := do
 
 structure SavedFrame where
   unwind : Array (List Nat)
-  occupied : Array Nat
+  occupied : FrameMasks
   forgets : List (Nat × Ty)
   deriving ToJson, FromJson, Inhabited
 

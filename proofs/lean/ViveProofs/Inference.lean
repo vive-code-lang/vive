@@ -10,7 +10,7 @@ import ViveProofs.Inference.Persistence.Published
 import ViveProofs.Inference.Templates.Packed
 import ViveProofs.Inference.Templates.Original
 import ViveProofs.Inference.Templates.Purity.Sites
-import ViveProofs.Inference.Package.Intervals.Promises
+import ViveProofs.Inference.Package.Intervals.Domain
 import ViveProofs.Inference.Templates.Origins
 import ViveProofs.Inference.Templates.Termination
 
@@ -137,6 +137,13 @@ import ViveProofs.Inference.Templates.Termination
     decision on recovered required definitions. The first stage of
     `Package.Intervals.trace` identifies exactly the domains permitted
     by the generated operations at their unique solved types.
+
+    `Package.Intervals.archive_domains` gives the exact set of
+    legal domains represented by any recovered requirement. The
+    typed body condition combines generated operations at their
+    unique types with carrier and range checks on literals and
+    computed constants. `Folding.constants_iff` characterizes
+    the whole compiler constant pass by this tree condition.
 
     `Discovery.Replacement.finishScan_iff` characterizes the batch
     of unresolved replacements at the end of a discovery round.
