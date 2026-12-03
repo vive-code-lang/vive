@@ -60,7 +60,7 @@ def checkExecutable (p : Checked) : Frontend.Result (Executable p) := do
       else throw "both main exits must release owners, close FIFO ends, observe a granted publication and settle a granted transaction"
     else throw "main must start with vacant slots and only fresh grants (@tx, @rx, @pub:root, @txn:fresh)"
 
-private theorem initialized (a : Grants) (id : Nat) :
+theorem initialized (a : Grants) (id : Nat) :
     (Standard.model 1 Standard.ticket id).rep a.territory a.entry (a.initial id) a.shared := by
   refine ⟨⟨System.initial_rep _, ⟨rfl, ?_, fun _ _ => rfl, ?_⟩⟩, ?_, ?_⟩
   · intro side _; cases side <;> rfl
@@ -72,7 +72,7 @@ private theorem initialized (a : Grants) (id : Nat) :
       Grants.initial, granted, present, Bool.false_eq_true, ↓reduceIte] <;>
       first | exact Frame.Rep.empty | exact Frame.Rep.held ⟨rfl, rfl, rfl, rfl⟩
 
-private theorem validWorld (a : Grants) (id : Nat) :
+theorem validWorld (a : Grants) (id : Nat) :
     (Standard.model 1 Standard.ticket id).world a.shared := by
   exact ⟨⟨True.intro, by constructor <;> simp [Grants.shared]⟩,
     Publish.empty_valid _, ⟨by change 0 ≤ 1; decide, Or.inl rfl⟩⟩
@@ -119,12 +119,21 @@ private theorem untouched_run {p : Checked} {a : Grants} {id : Nat}
     exact ⟨fun m => (first.publication m).trans (last.publication m),
       fun m => (first.transaction m).trans (last.transaction m)⟩
 
-theorem absent_unchanged {p : Checked} (e : Executable p) (id : Nat)
-    (ran : run (Standard.runtime 1 Standard.ticket) p.image
-      (.active e.mainId 0 (e.initial id)) e.shared turns = some (s,g)) : Untouched e.grants e.shared g := by
+/-- The entry certificate supplies the initial tree and world invariants
+    used by library-specific proofs of the checked schedule. -/
+theorem Executable.initial_typed {p : Checked} (e : Executable p) (id : Nat) :
+    let model := Standard.model 1 Standard.ticket id
+    Typed Standard.rules model p.core e.grants.territory e.shared e.decl.exits
+      (.active e.mainId 0 (e.initial id)) ∧ model.world e.shared := by
   obtain ⟨_,_,start,typed,world,_⟩ := checked_run (Standard.laws 1 Standard.ticket id)
     p.admitted e.lookup (e.fresh ▸ initialized e.grants id) (validWorld e.grants id) []
   cases start
+  exact ⟨typed,world⟩
+
+theorem absent_unchanged {p : Checked} (e : Executable p) (id : Nat)
+    (ran : run (Standard.runtime 1 Standard.ticket) p.image
+      (.active e.mainId 0 (e.initial id)) e.shared turns = some (s,g)) : Untouched e.grants e.shared g := by
+  obtain ⟨typed,world⟩ := e.initial_typed id
   exact untouched_run typed world ran
 
 /-- The runtime observations on either return depend on what this entry received. -/

@@ -7,3 +7,4 @@ import ViveProofs.Compiler
 import ViveProofs.Execution
 import ViveProofs.Surface
 import ViveProofs.Packages
+import ViveProofs.Protocols
