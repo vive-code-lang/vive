@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Exports.Source
+import ViveProofs.Exports.Lexical
 
 /-! Guarantees for a public C export of one concrete Vive procedure.
     `Exports.emission` traces every successful export. On scalar
