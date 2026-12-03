@@ -11,7 +11,7 @@ inductive Variant where
 
 def Variant.find? (check : C.Scalar.Profiles.Strategy → Bool) : Option Variant :=
   if check C.Scalar.Peeling.strategy then some .peeling
-  else if check C.Scalar.Motion.strategy then some .motion
+  else if check C.Scalar.Motion.Combined.strategy then some .motion
   else none
 
 def Variant.workerClaims (v : Variant) (hosted : Bool) :=

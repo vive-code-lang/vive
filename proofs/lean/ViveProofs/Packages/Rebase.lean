@@ -95,7 +95,7 @@ theorem calls_eq : calls (renameWorker f sigs q) = (calls q).map f := by
   rw [sites]
   cases q.callSites <;> simp [Except.map,Except.toOption,Function.comp_def]
 
-private theorem gather (take : Instr → α)
+theorem gather (take : Instr → α)
     (stable : ∀ r : ReadMap, ∀ ins, take (r.instruction (renameCall f ins)) = take ins) :
     (renameWorker f sigs q).code.map take = q.code.map take := by
   apply Array.ext

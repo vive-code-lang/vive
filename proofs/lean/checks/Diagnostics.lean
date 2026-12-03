@@ -61,9 +61,9 @@ run_cmd
 
 run_cmd
   -- A snapshot with imports derives and populates the frame tables
-  -- while preserving the physical position in the selected file.
-  let main := "import dep.vive\nproc main in - ok - err -\n  call stop ?\n  return ok\nend"
-  let dep := "proc stop in - ok - err -\n\n  # a note\n  doomed: fault\nend"
+  -- while retaining the name and position of a generic callee.
+  let main := "import dep.vive\nproc main in - ok - err -\n  call stop<word> ?\n  return ok\nend"
+  let dep := "proc stop<T> in - ok - err -\n\n  # a note\n  doomed: fault\nend"
   let raw := Diagnostics.Captured.snapshot [("main.vive",main),("dep.vive",dep)]
     (Std.HashMap.ofList [("main.vive",["dep.vive"])])
   let files ← IO.ofExcept (raw.restore #[])
@@ -72,7 +72,7 @@ run_cmd
   let g ← IO.ofExcept (Vive.Compiler.fromFiles files)
   let (report,_) ← IO.ofExcept (runHostObserved g "main" [])
   let (_,names) ← IO.ofExcept (Diagnostics.lowerKeysNamed g "main")
-  let some stop := Selection.symbolOf names ⟨"stop",[]⟩ | throwError "missing imported worker"
+  let some stop := Selection.symbolOf names ⟨"stop",[.word]⟩ | throwError "missing imported worker"
   unless stop != "stop" do throwError "expected a specialized imported worker"
   unless report.fault == some "dep.vive:4: fault in procedure 'stop'" do
     throwError "incorrect prepared fault {reprStr report.fault}"

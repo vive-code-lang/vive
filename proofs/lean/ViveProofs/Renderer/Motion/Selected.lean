@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Rendered.Motion
 import ViveProofs.Renderer.Profiles.Selection
-import ViveProofs.Renderer.Motion.Called
+import ViveProofs.Renderer.Motion.Combined.Called
 
 /-! Select the active C macro branch and its actual worker storage.
     The physical execution projects onto the ordinary unit used
@@ -21,7 +21,7 @@ theorem call_iff (c : Selected action proof) (flags : Macros)
       ∃ store, (frame h w).cut store = dest ∧
         ∃ n, Target.call flags c.original sym n (h.storage args) = .returned ok store := by
   simp only [Target.call,Profiles.active]
-  have eq := called_iff (ok := ok) (dest := dest) (Profiles.units c flags) current ordinary inputs
+  have eq := Combined.called_iff (ok := ok) (dest := dest) (Profiles.units c flags) current ordinary inputs
   simpa only [Control.invoke,Control.returned] using eq
 
 theorem exec_iff (c : Selected action proof) (flags : Macros)
@@ -31,6 +31,6 @@ theorem exec_iff (c : Selected action proof) (flags : Macros)
       ∃ store, (frame h w).cut store = dest ∧
         Target.exec flags c.original sym (h.storage args) service st ok store final := by
   simp only [Target.exec,Profiles.active,Option.some.injEq,exists_eq_left',← Control.linked_iff]
-  exact linked_iff (Profiles.units c flags) current ordinary inputs
+  exact Combined.linked_iff (Profiles.units c flags) current ordinary inputs
 
 end ViveProofs.Renderer.Motion
