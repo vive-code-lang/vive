@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Ebnf.Reader
-import ViveProofs.CoreSyntax.Ebnf.Storage
+import ViveProofs.CoreSyntax.Ebnf.Provider.Shapes
 import ViveProofs.CoreSyntax.Ebnf.Library
 import ViveProofs.CoreSyntax.Ebnf.Cut
 import ViveProofs.CoreSyntax.Ebnf.Slots
@@ -22,6 +22,7 @@ structure Reference (markdown : String) where
   views : Views rules
   edges : Edges rules
   storage : Storage rules
+  providers : Grammar.Supplies rules Provider.shapes
   forms : Grammar.Supplies rules instructions
   numbers : Numbers rules
   types : Grammar.Supplies rules constructors
@@ -44,6 +45,7 @@ def link (markdown : String) : Except String (Reference markdown) := do
     let v ← witness "view program or access mode" (Views rules)
     let e ← witness "continuation syntax" (Edges rules)
     let s ← witness "foreign mode or table width" (Storage rules)
+    let prov ← Grammar.supply rules Provider.shapes
     let f ← Grammar.supply rules instructions
     let n ← witness "signed bound or fixed integer" (Numbers rules)
     let t ← Grammar.supply rules constructors
@@ -55,7 +57,7 @@ def link (markdown : String) : Except String (Reference markdown) := do
     let cut ← witness "named argument and capability cuts" (CutRule rules)
     let schemas ← witness "frame declarations" (FrameRules rules)
     let methods ← witness "procedure headers and method bindings" (MethodRules rules)
-    return ⟨rules,read_iff.mp result,v.down,e.down,s.down,f.down,n.down,t.down,slots.down,records.down,b.down,library.down,capability.down,cut.down,schemas.down,methods.down⟩
+    return ⟨rules,read_iff.mp result,v.down,e.down,s.down,prov.down,f.down,n.down,t.down,slots.down,records.down,b.down,library.down,capability.down,cut.down,schemas.down,methods.down⟩
 
 namespace Reference
 open Vive.Core
