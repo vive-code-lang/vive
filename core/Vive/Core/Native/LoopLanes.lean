@@ -37,11 +37,15 @@ private def group (plan : Plan p) (writes : Array (Nat × Value))
   let total := plan.fittedMap || plan.fittedReduction
   let fitted := total && compact.isNone
   let period? := plan.samplePeriod?
-  let fields := plan.body.fields.toList.zipIdx
-  let staged := fun i => if i == 0 then "lane_bytes" else s!"lane_bytes_{i}"
-  unless fitted do
-    for ((span,_),i) in fields do
-      lines := lines.push s!"      uint8_t {staged i}[{groupWidth * span.layout.bytes}];"
+  -- Keep one lap's fields adjacent. The commit loop visits them in
+  -- source order, so native compilers can combine neighboring stores.
+  let mut fields := #[]
+  let mut width := 0
+  for field in plan.body.fields do
+    fields := fields.push (field, width)
+    width := width + field.1.layout.bytes
+  if !fitted && !fields.isEmpty then
+    lines := lines.push s!"      uint8_t lane_bytes[{groupWidth}][{width}];"
   let validating := !total && !plan.body.tests.isEmpty
   if validating then lines := lines.push "      uint8_t lane_ok = 1;"
   for (i,_) in writes do lines := lines ++ #[s!"      uint64_t last{i} = 0;"]
@@ -67,29 +71,31 @@ private def group (plan : Plan p) (writes : Array (Nat × Value))
     lines := lines.push (SignedLanes.bind narrow exprs plan bounds i node choices[i]!)
   if validating then
     for t in plan.body.tests do lines := lines.push s!"        lane_ok &= (uint8_t){exprs.test plan bounds t};"
-  for ((span,v),i) in fields do
+  for ((span,v),offset) in fields do
     let out := exprs.value plan v
     if span.layout == .u8 then
-      let dst := if fitted then s!"{place span.view}.data[{exprs.index span (some "lane")}]" else s!"{staged i}[lane]"
+      let dst := if fitted then s!"{place span.view}.data[{exprs.index span (some "lane")}]" else s!"lane_bytes[lane][{offset}]"
       lines := lines.push s!"        {dst} = (uint8_t){out};"
     else
       let dst := if fitted then s!"{place span.view}.data + {exprs.index span (some "lane")}"
-        else s!"{staged i} + lane * {span.layout.bytes}"
-      if plan.body.fields.size > 1 then lines := lines.push "        {"
+        else s!"lane_bytes[lane] + {offset}"
+      if fields.size > 1 then lines := lines.push "        {"
       lines := lines ++ #[s!"        const uint64_t value = {out};"] ++ (writeElement span.layout dst).toArray
-      if plan.body.fields.size > 1 then lines := lines.push "        }"
+      if fields.size > 1 then lines := lines.push "        }"
   for r in plan.reductions do
     lines := lines ++ #[s!"        part{r.slot} = {C.binary r.op.binary (s!"part{r.slot}") (exprs.value plan r.value)};"]
   for (i,v) in writes do lines := lines ++ #[s!"        last{i} = {exprs.value plan v};"]
   lines := lines ++ #["      }"]
   if validating then lines := lines.push "      if (!lane_ok) break;"
-  unless fitted do
-    for ((span,_),i) in fields do
-      if span.contiguous then
-        lines := lines.push s!"      (memcpy)({place span.view}.data + {exprs.index span none}, {staged i}, sizeof {staged i});"
-      else
-        lines := lines ++ #[s!"      for (uint64_t lane = 0; lane < {groupWidth}; ++lane)",
-          s!"        (memcpy)({place span.view}.data + {exprs.index span (some "lane")}, {staged i} + lane * {span.layout.bytes}, {span.layout.bytes});"]
+  if !fitted && !fields.isEmpty then
+    let first := fields[0]!.1.1
+    if fields.size == 1 && first.contiguous then
+      lines := lines.push s!"      (memcpy)({place first.view}.data + {exprs.index first none}, lane_bytes, sizeof lane_bytes);"
+    else
+      lines := lines.push (s!"      for (uint64_t lane = 0; lane < {groupWidth}; ++lane)" ++ " {")
+      for ((span,_),offset) in fields do
+        lines := lines.push s!"        (memcpy)({place span.view}.data + {exprs.index span (some "lane")}, lane_bytes[lane] + {offset}, {span.layout.bytes});"
+      lines := lines.push "      }"
   for (i,_) in writes do lines := lines ++ #[s!"      {place i} = last{i};"]
   for r in plan.reductions do
     lines := lines ++ #[s!"      {place r.slot} = {C.binary r.op.binary (arg (.reg r.slot)) (s!"part{r.slot}")};"]

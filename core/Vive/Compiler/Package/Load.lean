@@ -145,6 +145,14 @@ structure Admitted where
   /-- Only a retained source unit needs its exact slice import environment. -/
   sliceImports? : Option (String × List Unit) := none
 
+/-- A Core implementation may rename the slots of a typed interface.
+    Resolve edit positions after expanding logical parameters into carriers. -/
+def editPositions (p : Surface.Package.Prepared) : Std.HashMap String (List Nat) :=
+  p.signatures.fold (init := {}) fun edits name call =>
+    let positions := call.frame.formals.zipIdx.filterMap fun (f,i) =>
+      if call.mode f == .edit then some i else none
+    if positions.isEmpty then edits else edits.insert name positions
+
 /-- The package builder and editor admit the same units and check the same
     refinements. Only an editor supplies an overlay and retains located syntax. -/
 def admitSources (r : SourceRequest) (deps : List Unit) (old : List (String × Previous))
@@ -164,7 +172,7 @@ def admitSources (r : SourceRequest) (deps : List Unit) (old : List (String × P
           checkSplit q c (SSA.WordFacts.contextOf q #[]) total contracts
           return {q with excludesExplicitFault := true}
     return q
-  let result ← IO.ofExcept (admit r.identity modules deps old origins hidden refine)
+  let result ← IO.ofExcept (admit r.identity modules deps old origins hidden refine (editPositions prepared))
   unless rules.isEmpty do
     let members := result.image.members ++ deps.flatMap (·.members)
     let sigs := SSA.signatures (members.map (·.signature))

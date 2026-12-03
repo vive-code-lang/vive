@@ -147,6 +147,13 @@ done:
   return ok
 end
 
+fn stamp_pairs(edit dst:mutbytes, base:word, count:word)
+  for i in 0..count
+    pos = i *% 4
+    dst.u16be[pos +% 4] = 0x7100 | (i & 255)
+    sample = dst[pos +% base]
+    dst[pos +% 6] = sample
+
 proc magnitude in dst:mutbytes raw:word ok = err =
   locals x:f64 xx:f64 r:f64 bits:word
   fp.from_bits x raw

@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.344",
+  "edition": "0.1-draft.345",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 357,
-  "core_reviewed_commit": "ca3802140b85997a67a21c916b7bdbb732252fa8",
+  "contract_revision": 358,
+  "core_reviewed_commit": "91d679bda17b72f8f747b28c4a85a4161d7fdeed",
   "surface_implementation": "value-and-typed-procedures",
   "automatic_surface_lowering": "checked-core-profiles",
   "contracts": [
@@ -13662,7 +13662,9 @@
         "VC-002",
         "VC-003",
         "VC-012",
-        "VC-015"
+        "VC-013",
+        "VC-015",
+        "VC-017"
       ]
     },
     {
@@ -13966,6 +13968,17 @@
         "VC-003",
         "VC-005",
         "VC-012"
+      ]
+    },
+    {
+      "id": "family-arithmetic",
+      "path": "core/tests/integration/source_forms/logical_calls.py",
+      "contracts": [
+        "VC-001",
+        "VC-002",
+        "VC-012",
+        "VC-015",
+        "VC-017"
       ]
     }
   ]

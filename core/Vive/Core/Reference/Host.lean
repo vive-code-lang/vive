@@ -77,7 +77,7 @@ def prepareHostEntry (p : Checked) (name : String) : Result HostEntry := do
 
 /-- Bind a host value against its checked declaration. Nested strings share
     the call's byte-region table, and record fields follow declaration order. -/
-private partial def bindHostInput (p : Checked) (ty : Ty) (input : HostInput)
+def bindHostInput (p : Checked) (ty : Ty) (input : HostInput)
     (regions : Array ByteArray) : Result (Value × Array ByteArray) := do
   let bytes := fun (data : ByteArray) => (Value.byteView ⟨regions.size,0,data.size⟩, regions.push data)
   match ty, input with
@@ -96,8 +96,8 @@ private partial def bindHostInput (p : Checked) (ty : Ty) (input : HostInput)
     unless name == actual && fields.length == r.fields.length do throw s!"expected the fields of '{name}'"
     let mut values := []
     let mut memory := regions
-    for (f,item) in r.fields.zip fields do
-      let (v,next) ← bindHostInput p f.ty item memory
+    for pair in r.fields.zip fields do
+      let (v,next) ← bindHostInput p pair.1.ty pair.2 memory
       values := v :: values
       memory := next
     return (.reference (.record values.reverse),memory)
@@ -110,6 +110,14 @@ private partial def bindHostInput (p : Checked) (ty : Ty) (input : HostInput)
       memory := next
     return (.slice values 0 values.size,memory)
   | _, _ => throw s!"expected {ty.spelling} host input"
+termination_by sizeOf input
+decreasing_by
+  · simp_wf
+    have := List.sizeOf_lt_of_mem (List.of_mem_zip ‹(pair.1, pair.2) ∈ r.fields.zip fields›).2
+    omega
+  · simp_wf
+    have := List.sizeOf_lt_of_mem ‹item ∈ items›
+    omega
 
 /-- Run with fresh external byte regions, allocation policy, custody and fuel. A region
     outlives all callee frames, so preceding writes remain visible on refusal or fault. -/

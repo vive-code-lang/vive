@@ -10,4 +10,4 @@ from measure import main
 if __name__ == "__main__":
     main(exports=(("bits_unary_bounded", "bit_reader.vive", "unary", 4),),
          modes=("short", "long", "truncated", "mixed"), controls=UNARY / "wordwise",
-         clock_source=UNARY / "clock.c", per_core_std=True)
+         adapter=UNARY / "read_unary.inc", clock_source=UNARY / "clock.c", per_core_std=True)

@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.344 / contract 357.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `ca3802140b85997a67a21c916b7bdbb732252fa8`.
+> **Paired edition 0.1-draft.345 / contract 358.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `91d679bda17b72f8f747b28c4a85a4161d7fdeed`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -219,6 +219,8 @@ same length procedure.
 Recursive components undergo ordinary admission after linking. An inference hole needs consistent ground constraints. In a private positional component a cycle propagates equalities without choosing a default type. A recursive call preserves the same obligations as any other call, including both exit masks, required read-only access, loans and inherited effects. A successful check does not imply termination.
 
 #### File-authored procedures
+
+An imported [declaration family](../../surface/spec/SPEC.md#expand-declarations-at-compile-time) carries the logical word arithmetic mode at its definition. A directive within the family changes the mode for subsequent declarations in that instance. The importing module then resumes its own mode. A statement fragment inherits the mode of its expanding procedure. These choices determine the checked or wrapping operations in the generated Core body.
 
 The file loader supports ordinary Core declarations, complete Surface modules and Surface bodies within a Core declaration. File imports resolve relative to the declaring file. Packages resolve logical module imports through their shared interfaces. Value-oriented Surface bodies use the Lean expression parser and elaborator. Physical frame modules and bodies name places and exits explicitly. Both routes feed located declarations to ordinary Core admission. [Source and Core entry points](../../surface/CORE_INTERFACE.md#boundary-and-entry-paths)
 
@@ -1645,6 +1647,8 @@ Banked wrappers and copied-owner wrappers must also avoid runtime symbols
 such as `vive_allocation_policy`. Choose the exported C name independently
 of the Core procedure name.
 
+Both native value ABIs reject an explicitly edited C product or inline array because the caller passes a copy. An edited scalar may cross this boundary when both ordinary exits preserve its original value. The mode follows the logical formal to its physical input position, including a renamed parameter after a flattened product and a declaration loaded from a package archive. [Mixed implementation](../tests/integration/packages/mixed_check.py) A wrapper can take a `val` input, edit a local copy and return the new value explicitly. Handle a refusal in the wrapper to return its status and the value together. Borrowed views still refer to caller-owned storage. [Native admission](../Vive/Core/Native/HostABI.lean) · [Source and archive cases](../tests/integration/packages/check.py)
+
 ##### Result publication and visible writes
 
 | Point reached | C status | Result pointers | Mutable views |
@@ -2462,6 +2466,8 @@ For example, `map reorder_{I}_{O} I:U16Order O:U16Order increment` imports the t
 
 #### Inspecting a native plan
 
+The `optimizedGraph` field of `./dev coverage FILE PROCEDURE` compares the linked Core graph with the graph prepared for native emission. When the alignment succeeds, completed serial Reference executions correspond in both directions under the same provider, preserving the outcome, final memory and provider state. An unsupported report identifies the first unmatched claim. The theorem’s target is the prepared graph. [Alignment theorem](../Vive/Compiler/Optimization.lean)
+
 The Core optimizer applies constant propagation, access and owner-cell analysis, saved-word analysis and call-graph refinement to each concrete checked procedure. A bounds fact identifies the descriptor, index and complete access width. Each ordinary incoming edge must establish the fact, or a guarded body must establish it at its entry and preserve it to the use. Calls invalidate facts about writable actual slots and preserve facts about unpassed slots and retained formals. Byte stores retain their independent value-range refusal. The C emitter consumes the selected decisions for every native caller. Rust borrows reach the same bounds checks and optimized instructions. Native rendering and host toolchains remain in the trusted boundary. [Optimizer](../Vive/Core/Optimize/Pipeline.lean) · [Width and call-footprint proofs](../Vive/Analysis/Bounds.lean)
 
 Run `vive loops FILE ROOT --json` or `vive opt inspect FILE ROOT --through loops --json`
@@ -2698,7 +2704,7 @@ The [release checks](../../docs/spec/CPU.md#release-checks) run these clients. T
 | Executable client | Shared contracts |
 | --- | --- |
 | [value-composition](../../surface/tests/component/test_composable_modules.py) | [VC-001](#vc-001), [VC-002](#vc-002), [VC-003](#vc-003), [VC-004](#vc-004), [VC-005](#vc-005), [VC-011](#vc-011), [VC-012](#vc-012), [VC-015](#vc-015) |
-| [mixed-packages](../tests/integration/packages/mixed_check.py) | [VC-001](#vc-001), [VC-002](#vc-002), [VC-003](#vc-003), [VC-012](#vc-012), [VC-015](#vc-015) |
+| [mixed-packages](../tests/integration/packages/mixed_check.py) | [VC-001](#vc-001), [VC-002](#vc-002), [VC-003](#vc-003), [VC-012](#vc-012), [VC-013](#vc-013), [VC-015](#vc-015), [VC-017](#vc-017) |
 | [private-duty-units](../../surface/tests/component/test_operation_units.py) | [VC-004](#vc-004), [VC-005](#vc-005), [VC-011](#vc-011), [VC-012](#vc-012) |
 | [owned-records](../../surface/tests/component/test_owned_records.py) | [VC-003](#vc-003), [VC-004](#vc-004), [VC-007](#vc-007), [VC-012](#vc-012) |
 | [private-recursive-inputs](../../surface/tests/component/test_private_call_graph.py) | [VC-001](#vc-001), [VC-002](#vc-002), [VC-012](#vc-012), [VC-015](#vc-015) |
@@ -2730,6 +2736,7 @@ The [release checks](../../docs/spec/CPU.md#release-checks) run these clients. T
 | [export-promises](../tests/integration/packages/scoped_imports.py) | [VC-005](#vc-005), [VC-012](#vc-012) |
 | [return-bounds](../tests/integration/packages/returned_indices.py) | [VC-005](#vc-005), [VC-012](#vc-012) |
 | [typed-holes](../tests/integration/tooling/holes.py) | [VC-003](#vc-003), [VC-005](#vc-005), [VC-012](#vc-012) |
+| [family-arithmetic](../tests/integration/source_forms/logical_calls.py) | [VC-001](#vc-001), [VC-002](#vc-002), [VC-012](#vc-012), [VC-015](#vc-015), [VC-017](#vc-017) |
 <!-- compatibility:end -->
 
 ## Running the reference tools
@@ -2800,10 +2807,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/ca3802140b85997a67a21c916b7bdbb732252fa8/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/91d679bda17b72f8f747b28c4a85a4161d7fdeed/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show ca3802140b85997a67a21c916b7bdbb732252fa8:core/Vive/Core/Check.lean
+git show 91d679bda17b72f8f747b28c4a85a4161d7fdeed:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 
