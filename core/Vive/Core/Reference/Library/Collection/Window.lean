@@ -9,11 +9,11 @@ variable {c : Contract} {b : Branch c}
 
 def borrowable (k : Form) (shared : Bool) := k=.sparse || k=.buffer || (k=.slice && !shared)
 def viewable (k : Form) (shared : Bool) := k=.compact || k=.buffer || (k=.slice && !shared)
-private def borrowed (slots : Slots) (m : Memory) (dst : Nat) : Option Value → Result Reference.Effect
+def borrowed (slots : Slots) (m : Memory) (dst : Nat) : Option Value → Result Reference.Effect
   | some v => .ok ⟨true,slots.set! dst (some (.reference v)),m⟩
   | _ => .ok ⟨false,slots,m⟩
 
-private theorem borrow {d : Store k} (h : borrowable k share) (e : liveAt slots src = .ok (held share (Store.raw d)))
+theorem borrow {d : Store k} (h : borrowable k share) (e : liveAt slots src = .ok (held share (Store.raw d)))
     (idx : readArg slots a = .ok w) :
     runOp policy slots m (.borrowCell dst src a)=borrowed slots m dst (Store.get d w.toNat) := by
   cases k <;> cases share <;> try contradiction
