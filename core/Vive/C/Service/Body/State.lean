@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Body.Syntax
 import Vive.C.Service.Body.Finite
+import Vive.C.Storage.Value
 import Vive.C.Service.Banks
 import Vive.Runtime.Observation
 
@@ -21,7 +22,6 @@ structure Buffer where
   count : Nat
   initial : Fin count → Option UInt64 := fun _ => none
   words : Std.HashMap Nat UInt64 := {}
-  stamp : Option Tag := none
   deriving DecidableEq
 
 def Buffer.get (buf : Buffer) (i : Nat) : Option UInt64 := do
@@ -30,10 +30,32 @@ def Buffer.get (buf : Buffer) (i : Nat) : Option UInt64 := do
     buf.initial ⟨i,h⟩
   else none
 
+structure Handle where
+  ptr : Option Nat := none
+  count : Nat := 0
+  stamp : Option Tag := none
+  deriving DecidableEq, Repr
+
+structure Region where
+  elem : Storage.Ty
+  count : Nat
+  data : Std.HashMap Nat Storage.Data := {}
+  flags : Bool := false
+  deriving DecidableEq
+
+def storageType : Mapped.Body.CType → Storage.Ty
+  | .word => .u64
+  | .flag => .named "bool"
+  | .text => .named "vv_bytes"
+  | .sequence => .named "vv_slice"
+  | .owner => .named "vv_owner"
+  | .object t | .product t _ => .named t
+
 inductive Datum where
   | word (bits : UInt64)
   | bytes (data : Array UInt8)
-  | owner (address : Option Nat)
+  | owner (handle : Handle)
+  | stored (ty : Storage.Ty) (bytes : Storage.Data)
   deriving DecidableEq, Repr
 
 def Datum.scalar : Datum → Option UInt64
@@ -42,9 +64,10 @@ def Datum.scalar : Datum → Option UInt64
 
 def prepare : InitialSlot → Datum
   | .word w => .word w
-  | .owner => .owner none
+  | .owner => .owner {}
 
 def Datum.hasType : Datum → Mapped.Body.CType → Bool
+  | .stored t _,ty => storageType ty == t
   | .bytes _,.text => true
   | .owner _,.owner | .word _,.word => true
   | _,_ => false
@@ -55,6 +78,9 @@ structure Local where
 
 structure World where
   cells : Array (Option Datum) := #[]
+  life : Array Nat := #[]
+  serial : Nat := 2
+  regions : Array (Option Region) := #[]
   rows : Array Row := #[]
   nextBank : UInt64 := Vive.C.Service.Banks.first
   released : Array Tag := #[]
@@ -67,7 +93,7 @@ structure World where
 
 def setup (input : Inputs) : World :=
   let (tx,rx) := input.channel.getD (false,false)
-  {cells := input.slots.toArray.map (some ∘ prepare),rows := input.rows.toArray,tx,libraries := {fifo := {rx}}}
+  {cells := input.slots.toArray.map (some ∘ prepare),life := Array.replicate input.slots.length 1,rows := input.rows.toArray,tx,libraries := {fifo := {rx}}}
 
 def World.output (w : World) (count : Nat) (status : Int) : Worker :=
   ⟨status,(w.cells.toList.take count).map (fun x => x.bind Datum.scalar),w.rows.toList.take count,w.released.toList,w.libraries⟩
@@ -103,12 +129,15 @@ def setBank (w : World) (f : Frame) (i : Nat) (r : Row) : Option World := do
 
 def buffer (w : World) (f : Frame) (x : Nat) : Option Buffer := do
   let .owner a ← get w f x | none
-  match a with
-  | none => return {count := 0}
-  | some i => w.heap[i]?.join
+  let b ← match a.ptr with
+    | none => some {count := 0 : Buffer}
+    | some i => w.heap[i]?.join
+  guard (b.count == a.count)
+  return b
 
 def storeBuffer (w : World) (f : Frame) (x : Nat) (b : Buffer) : Option World := do
-  let .owner (some i) ← get w f x | none
+  let .owner a ← get w f x | none
+  let i ← a.ptr
   guard (w.heap[i]?.join.isSome)
   return {w with heap := w.heap.set! i (some b)}
 

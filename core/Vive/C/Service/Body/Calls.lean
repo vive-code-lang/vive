@@ -59,7 +59,9 @@ def Definitions.bindArgs (defs : Definitions) (name : String) (w : World) (args 
   let nextBank := if reserved.isSome then w.nextBank else after_
   let bankIds := banks ++ List.range' w.rows.size fn.privateRows
   let frame := Frame.mk fn fn.proc.entry refs bankIds w.cells.size cells.size w.rows.size
-  return {frame,seen,world := {w with cells,rows := w.rows ++ fresh.toArray,nextBank}}
+  let life := w.life ++ Array.replicate (cells.size-w.cells.size) w.serial
+  let serial := if w.cells.size == cells.size then w.serial else w.serial+1
+  return {frame,seen,world := {w with cells,life,serial,rows := w.rows ++ fresh.toArray,nextBank}}
 
 /-- Resolve a child's actuals without pushing the current continuation.
 A fork may supply the first identity from an already reserved pair. -/
@@ -85,7 +87,9 @@ def Definitions.start (defs : Definitions) (input : Inputs) : Option Active := d
 def Frame.close (f : Frame) (w : World) : World :=
   let cells := if f.endCell == w.cells.size then w.cells.extract 0 f.base else w.cells
   let rows := if f.rowBase+f.fn.privateRows == w.rows.size then w.rows.extract 0 f.rowBase else w.rows
-  {w with cells,rows}
+  let life := if f.endCell == w.cells.size then w.life.extract 0 f.base else
+    (List.range' f.base (f.endCell-f.base)).foldl (fun ls i => ls.set! i 0) w.life
+  {w with cells,rows,life}
 
 def Call.target (site : Call) (code : Int) : String :=
   if code = 0 then site.no else if code < 0 then site.fault.getD site.yes else site.yes

@@ -2,6 +2,8 @@
 import Vive.C.Service.Banks.Calling
 import Vive.C.Mapped.Owners.Parser
 import Vive.C.Service.Execution
+import Vive.C.Storage.Syntax
+import Vive.C.Storage.Cleanup
 
 /-!
 # C labels in a closed service worker
@@ -117,6 +119,7 @@ inductive ByteOp where
 inductive Last where
   | ret (code : Int)
   | raw (block : Scalar.Fragment)
+  | structured (block : Storage.Block)
   | invoke (call : Call)
   | fork (site : Fork)
   | bytes (op : ByteOp)
@@ -140,8 +143,11 @@ structure Function where
   banked : Bool
   privateRows : Nat := 0
   reserved : Bool := false
+  catalog : Storage.Catalog := {}
   literals : List (Nat × Array UInt8) := []
   deriving DecidableEq, Repr
+
+abbrev Function.types (f : Function) := f.catalog.types
 
 abbrev Definitions := List Function
 
