@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Interleaving.Waiting.Network.Budget
+import Vive.Core.Reference.Interleaving.Waiting.Network.Fair
 import Vive.Core.Reference.Interleaving.Authority.Service
 
 /-! Combine physical operands, protocol authority, scheduler progress
@@ -8,26 +8,38 @@ import Vive.Core.Reference.Interleaving.Authority.Service
 namespace Vive.Core.Reference.Interleaving.Waiting.Network
 open Runtime.Service (RunOptions)
 
-def Completion (p : Checked) (q : CheckedProc) (bound : Nat) :=
-  ∀ (cfg : RunOptions) (policy : RunPolicy) (args : Slots) (mem : Memory) (fuel : Nat),
+def Declared (p : Checked) (q : CheckedProc) (args : Slots) (stop : Machine.Stop) :=
+  ∃ tag slots, stop = .returned tag slots ∧ FrameOccupancy.Composition.Outputs p.records q.decl args tag slots
+
+structure Completion (p : Checked) (q : CheckedProc) (bound : Nat) : Prop where
+  stock : ∀ (cfg : RunOptions) (policy : RunPolicy) (args : Slots) (mem : Memory) (fuel : Nat),
     FrameOccupancy.Composition.Inputs p.records q.decl args → bound ≤ fuel →
-    ∃ out, Scheduler.execute p q args (Runnable.grants q) cfg policy fuel mem = .ok out ∧
-      ∃ tag slots, out.stop = .returned tag slots ∧ FrameOccupancy.Composition.Outputs p.records q.decl args tag slots
+    ∃ out, Scheduler.execute p q args (Runnable.grants q) cfg policy fuel mem = .ok out ∧ Declared p q args out.stop
+  recurrent : ∀ (cfg : RunOptions) (policy : RunPolicy) (args : Slots) (mem : Memory) (turn : Nat → Nat),
+    FrameOccupancy.Composition.Inputs p.records q.decl args → Recurrent turn →
+    let boot := Runnable.boot q args mem
+    ∃ n stop held banks w, Schedule.run p cfg policy boot.1 boot.2 ((List.range n).map turn) = .ok (.returned stop held banks,w) ∧
+      Declared p q args stop
 
 variable {p : Checked} {q : CheckedProc}
 
 theorem Budget.complete {scope : Hosted.Certificate src p name} {c : Covered p scope.proc}
     (budget : Budget c) (ok : Runnable.Certificate src p scope.proc scope.frame.names)
     (local_ : p.procs.all (·.decl.nativeLeaf.isNone)) : Completion p scope.proc budget.fuel := by
-  intro cfg policy args mem fuel typed enough
   obtain ⟨answers,accepts⟩ := Runnable.localProviders (driver := Hosted.closed) (names := scope.frame.names) local_
-  have progress := Runnable.ordinary (mem := mem) (cfg := cfg) (policy := policy) (host := ())
-    (admit := fun _ _ => true) scope ok typed answers accepts
-  obtain ⟨out,ran⟩ := budget.execute ok progress enough
-  obtain ⟨stop,held,banks,w,run,report⟩ := Schedule.executed_iff.mp ran
-  have active := (Hosted.prefixes (c := scope) typed answers (Hosted.ordinarySchedule (host := ()) run)).1
-  obtain ⟨tag,slots,exit,stored⟩ := active.returned
-  exact ⟨out,ran,tag,slots,by rw [report]; exact exit,stored⟩
+  have outputs {cfg policy args mem ticks stop held banks w} (typed : FrameOccupancy.Composition.Inputs p.records scope.proc.decl args)
+      (run : Schedule.run p cfg policy (Runnable.boot scope.proc args mem).1 (Runnable.boot scope.proc args mem).2 ticks =
+        .ok (.returned stop held banks,w)) : Declared p scope.proc args stop :=
+    (Hosted.prefixes (c := scope) typed answers (Hosted.ordinarySchedule (host := ()) run)).1.returned
+  constructor <;> intro cfg policy args mem request typed enough
+  all_goals
+    have progress := Runnable.ordinary (mem := mem) (cfg := cfg) (policy := policy) (host := ())
+      (admit := fun _ _ => true) scope ok typed answers accepts
+  · obtain ⟨out,ran⟩ := budget.execute ok progress enough
+    obtain ⟨_,_,_,_,run,report⟩ := Schedule.executed_iff.mp ran
+    exact ⟨out,ran,by rw [report]; exact outputs typed run⟩
+  · obtain ⟨_,_,_,_,_,run⟩ := budget.fair ok progress enough
+    exact ⟨_,_,_,_,_,run,outputs typed run⟩
 
 /-- Each returned bound is certified for all declared inputs. -/
 def bound? (src : Program) (p : Checked) (name : String) (q : CheckedProc) (resolved : p.findProc? name = some q)
@@ -78,7 +90,7 @@ theorem Completion.service (done : Completion p.declineAssembly q bound)
   obtain ⟨rfl,typed⟩ := prepare ready
   let policy : RunPolicy := {maxElements := if cfg.allocation then ({} : RunPolicy).maxElements else 0}
   let mem : Memory := {regions := p.declineAssembly.byteData.map ByteArray.mk}
-  obtain ⟨out,run,tag,slots,ok,_⟩ := done cfg policy _ mem 100000 typed enough
+  obtain ⟨out,run,tag,slots,ok,_⟩ := done.stock cfg policy _ mem 100000 typed enough
   dsimp only [policy,mem] at run
   simp only [Compiler.Service.run,ready,run,ok,bind,Except.bind]
   exact ⟨_,rfl⟩

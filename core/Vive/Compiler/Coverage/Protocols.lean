@@ -57,9 +57,11 @@ private def internalProgress (p : Checked) (name : String) (auth : Authority.Pla
           | some fuel =>
             let service := name == "main" && (Service.entry p).isOk && fuel.val ≤ 100000
             let report := body
-              (["Vive.Core.Reference.Interleaving.Waiting.Network.Budget.complete"] ++
+              (["Vive.Core.Reference.Interleaving.Waiting.Network.Budget.complete",
+                "Vive.Core.Reference.Interleaving.Waiting.Network.Completion.recurrent"] ++
                 if service then ["Vive.Core.Reference.Interleaving.Waiting.Network.Completion.service"] else [])
-              ([s!"For any fixed configuration and allocator, the Reference scheduler returns a declared outcome with fuel at least {fuel.val}"] ++
+              ([s!"For any fixed configuration and allocator, the Reference scheduler returns a declared outcome with fuel at least {fuel.val}",
+                "Any tick stream whose every suffix visits every possible selector residue eventually reaches a declared return"] ++
                 if service then ["The service runner returns its observation for every service configuration"] else [])
               ["The completion bound applies to entry values with the declared occupancy and physical layouts"]
             counted report (counts ++ [("sufficientTicks",encode fuel.val)])
