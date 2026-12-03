@@ -60,6 +60,12 @@ def select (cond : Scalar) (a : Interpreter r) (b : Interpreter s) : Interpreter
 def iteration (cond : Scalar) (b : Interpreter r) : Interpreter (Lexical.iteration cond r) :=
   (select cond b (.pure (fun (s : Scope) => (.inr (.leave s) : Flow)))).seq (.pure Flow.recur)
 
+def count (name : String) (bound : Scalar) (body : Interpreter r) (rest : Interpreter s) :
+    Interpreter (Count.run name bound r s) :=
+  let pass := after (body.seq (.pure Count.finish)) (compute (Count.advance name))
+  after (compute (Count.setup name bound))
+    (after (iteration Count.condition pass).loop ((Region.Evaluator.pure Count.exitScope).seq rest))
+
 end Interpreter
 
 open Interpreter (compute) in
@@ -69,6 +75,7 @@ def Block.interpreter : (b : Block) → Interpreter b.run
   | .assign n d e b => Interpreter.after (compute (enter false n.text d e)) b.interpreter
   | .branch _ e y n b => Interpreter.after (Interpreter.select e y.interpreter n.interpreter) b.interpreter
   | .loop _ e body b => Interpreter.after (Interpreter.iteration e body.interpreter).loop b.interpreter
+  | .count n _ v a b => Interpreter.count n.text v a.interpreter b.interpreter
   | .transfer _ again => .pure fun (s : Scope) => (.inr (if again then .again s else .leave s) : Flow)
   | .ret _ v => compute (returnValue v)
 
