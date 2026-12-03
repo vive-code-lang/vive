@@ -22,7 +22,7 @@ private theorem at_return (at_ : f.proc.code[f.pc]? = some (.ret ok)) :
 
 theorem Active.advance (table : ∀ name ∈ workers, Covered source p q workers name)
     (at_ : Active source p workers n f ks g ls) (ready : Ready source p workers n f ks ls) :
-    Steps source p workers n (Machine.advance p policy f ks m) (Machine.advance q policy g ls m) := by
+    Steps source p workers n policy (Machine.advance p policy f ks m) (Machine.advance q policy g ls m) := by
   cases at_ with
   | @pair params a b pc s _ _ body local_ reached clean saved =>
     obtain ⟨i,j,l,r,rule⟩ := body.sites local_ pc reached
@@ -31,7 +31,7 @@ theorem Active.advance (table : ∀ name ∈ workers, Covered source p q workers
     cases rule with
     | fault =>
       simp only [Machine.advance,l,r,pure,Except.pure]
-      change Steps source p workers n (.ok (.stop _ (ks.foldl unwind (s.foldr dispose m))))
+      change Steps source p workers n policy (.ok (.stop _ (ks.foldl unwind (s.foldr dispose m))))
         (.ok (.stop _ (ls.foldl unwind ((erase body.mask s).foldr dispose m))))
       rw [clean.unwind,saved.unwind_eq]
       exact .ok (.done rfl)
@@ -54,6 +54,19 @@ theorem Active.advance (table : ∀ name ∈ workers, Covered source p q workers
         rw [target]
         have visit := reached.performed r target
         exact .ok (.next (.pair body local_ visit (step.clean known clean raw) saved))
+    | @inlined name args y z j plan reads matched =>
+      have known := ready _ saved
+      obtain ⟨_,slots⟩ := known.typed
+      obtain ⟨out,ran⟩ := slots.runs (policy := policy) (mem := m) reads
+      obtain ⟨entered,stack,open_,path⟩ := plan.expand (f := f) (stack := ks) slots.size.symm l ran
+      let post := After.mk (if out.ok then y else z) out.slots out.mem
+      have done : perform (.step plan.action y z) policy s m = .ok post := by
+        simp only [perform,ran,post,Except.map]
+      have same := matched.step (policy := policy) (mem := m) known clean
+      rw [done] at same
+      have target : perform j policy (erase body.mask s) m = .ok (post.visible body.mask) := same
+      rw [open_, performed (f := g) r matched.right, target]
+      exact .ok (.later path (.pair body local_ (reached.performed r target) (matched.clean known clean done) saved))
     | @call ts xs ws yes no w member visible fits entered =>
       obtain ⟨c,d,src,dst,⟨callee⟩⟩ := table w member
       have len := arity_eq fits src
@@ -77,23 +90,35 @@ theorem Active.advance (table : ∀ name ∈ workers, Covered source p q workers
             rw [len]
             exact .cons body local_ (clean.move _) (actuals visible) (reached.branch r) (passing l entered) saved
 
+private def external (p : Checked) (name : String) := (p.findProc? name).any (·.decl.nativeLeaf.isSome)
+
+private theorem external_of (found : findProc p name = .ok c) (provider : c.decl.nativeLeaf = some leaf) :
+    external p name := by
+  simp [external,Provider.resolved found,provider]
+
 private theorem Rule.called {instr : Instr} (site : instr = .step (.call name ts args ws) y z)
-    (rp : Rule p workers m shape i j) (one : i = instr ∨ j = instr) :
+    (rp : Rule p workers m shape i j) (one : (i = instr ∧ external p name) ∨ j = instr) :
     ∃ w ∈ workers, i = .step (.call w.source ts args ws) y z ∧ j = .step (.call w.name ts args ws) y z ∧
       exposed m (.call w.source ts args ws) := by
   subst instr
   cases rp with
   | local_ same =>
-    rcases one with rfl|rfl
+    rcases one with ⟨rfl,_⟩|rfl
     · have := same.left; contradiction
     · have := same.right; contradiction
+  | inlined plan _ step =>
+    rcases one with ⟨hit,foreign⟩|rfl
+    · cases hit
+      simp only [external,plan.resolved,plan.local_,Option.any_some] at foreign
+      contradiction
+    · have := step.right; contradiction
   | call w mem visible _ _ =>
-    rcases one with hit|hit <;> cases hit <;> exact ⟨w,mem,rfl,rfl,visible⟩
-  | ret _ | fault => rcases one with h|h <;> cases h
+    rcases one with ⟨hit,_⟩|hit <;> cases hit <;> exact ⟨w,mem,rfl,rfl,visible⟩
+  | ret _ | fault => rcases one with ⟨h,_⟩|h <;> cases h
 
 private theorem Active.invocation (table : ∀ w ∈ workers, Covered source p q workers w)
     (active : Active source p workers n f ks g ls)
-    (hit : f.proc.code[f.pc]? = some (.step (.call name ts args ws) y z) ∨
+    (hit : (f.proc.code[f.pc]? = some (.step (.call name ts args ws) y z) ∧ external p name) ∨
       g.proc.code[g.pc]? = some (.step (.call name ts args ws) y z)) :
     ∃ w : Worker, f.proc.code[f.pc]? = some (.step (.call w.source ts args ws) y z) ∧
       g.proc.code[g.pc]? = some (.step (.call w.name ts args ws) y z) ∧
@@ -119,7 +144,7 @@ variable (table : ∀ name ∈ workers, Covered source p q workers name)
 include table active ready
 
 theorem forward (step : Provider.Step p policy oracle f ks m host next state) :
-    ∃ other, Provider.Step q policy oracle g ls m host other state ∧ Related source p workers n next other := by
+    ∃ other, Provider.Step q policy oracle g ls m host other state ∧ Related source p workers n policy next other := by
   cases step with
   | ordinary raw =>
     have both := active.advance (policy := policy) (m := m) table ready
@@ -129,14 +154,14 @@ theorem forward (step : Provider.Step p policy oracle f ks m host next state) :
   | foreign call =>
     cases call with
     | dispatch site prep found native provider =>
-      obtain ⟨w,src,dst,same,⟨_,_,left,right,leaf⟩,resume⟩ := active.invocation table (.inl site)
+      obtain ⟨w,src,dst,same,⟨_,_,left,right,leaf⟩,resume⟩ := active.invocation table (.inl ⟨site,external_of found native⟩)
       cases src.symm.trans site
       cases Except.ok.inj (left.symm.trans found)
       exact ⟨_,.foreign (.dispatch dst (same.symm.trans prep) right (leaf.symm.trans native) provider),
         .next (resume _ _)⟩
 
 theorem backward (step : Provider.Step q policy oracle g ls m host next state) :
-    ∃ other, Provider.Step p policy oracle f ks m host other state ∧ Related source p workers n other next := by
+    ∃ other, Provider.Step p policy oracle f ks m host other state ∧ Related source p workers n policy other next := by
   cases step with
   | ordinary raw =>
     have both := active.advance (policy := policy) (m := m) table ready

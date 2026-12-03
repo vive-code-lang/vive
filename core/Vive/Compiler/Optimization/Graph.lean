@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Arguments
+import Vive.Compiler.Optimization.Inlined
 import Vive.Compiler.Optimization.LoanFlow
 import Vive.Compiler.Correspondence.Link
 import Vive.Core.Reference.Refusal
@@ -75,6 +76,10 @@ def Arity (p : Checked) (name : String) (args : List Nat) :=
 
 inductive Rule (graph : Checked) (workers : List Worker) (mask : Mask) (shape : Point) : Instr → Instr → Prop where
   | local_ (step : Local mask shape i j) : Rule graph workers mask shape i j
+  | inlined (plan : InlineAccess.Expansion graph name args shape.shape.get.size)
+      (reads : Composition.Ready shape.records shape.shape.get plan.action)
+      (step : Local mask shape (.step plan.action y n) j) :
+      Rule graph workers mask shape (.step (.call name [] args []) y n) j
   | ret (ok) : Rule graph workers mask shape (.ret ok) (.ret ok)
   | fault : Rule graph workers mask shape .fault .fault
   | call (w : Worker) (member : w ∈ workers) (visible : exposed mask (.call w.source ts xs ws))

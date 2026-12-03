@@ -22,7 +22,9 @@ implicit terminals at its exit. This covers explicit errors, postfix
 propagation and guard traps within the supported statement bodies.
 `certifyWorkers` checks all the marked bodies in one selected graph.
 Its theorems apply at each prepared call and each reached worker
-return, even while a caller is suspended. Physical provider effects have separate obligations.
+return, even while a caller is suspended. The counted protocol checks the
+initial frame and the transfer of each live binding between iterations.
+Physical provider effects have separate obligations.
 See `checks/Ownership.lean` for the real clients.
 -/
 
@@ -144,11 +146,11 @@ theorem Workers.atReturn (w : Workers input catalog root) (size : args.size = w.
     (run : Provider.Prefix w.graph policy oracle w.proc args m₀ h₀ f ks m h)
     (source : Whole.read catalog w.named f.proc.decl.name = .ok (some (.value c))) (marked : Marked.count c ≠ 0)
     (fetch : f.proc.code[f.pc]? = some (.ret ok)) :
-    ∃ actual before host trace procedure,
+    ∃ actual before host trace, ∃ meaning : Marked.Invocation.Meaning,
       Marked.Started w.graph policy oracle w.proc args m₀ h₀ f.proc actual before host ks ∧
       Marked.History w.graph policy oracle f.proc 0 (entrySlots f.proc actual) before host trace ok f.slots m h ∧
-      Marked.Body.read (Marked.selectProviders w.named c) = .ok procedure ∧
-      Marked.Body.Responds ⟨entrySlots f.proc actual,trace⟩ procedure.script procedure.ports ok f.slots :=
+      meaning.Read (Marked.selectProviders w.named c) w.graph.records ∧
+      meaning.Conforms ⟨entrySlots f.proc actual,trace⟩ (.returned ok f.slots) :=
   w.protocols.atReturn (List.mem_of_find?_eq_some (by simpa using w.selected)) size run source marked fetch
 
 /-- The protocol gives the prepared call's name and arguments before
@@ -159,12 +161,12 @@ theorem Workers.atRequest (w : Workers input catalog root) (size : args.size = w
     (source : Whole.read catalog w.named f.proc.decl.name = .ok (some (.value c))) (marked : Marked.count c ≠ 0)
     (fetch : f.proc.code[f.pc]? = some (.step (.call name ts xs ws) y n))
     (prepared : prepareCall f.slots xs ws = .ok (some (given,parents))) :
-    ∃ actual before host trace procedure,
+    ∃ actual before host trace, ∃ meaning : Marked.Invocation.Meaning,
       Marked.Started w.graph policy oracle w.proc args m₀ h₀ f.proc actual before host ks ∧
       Marked.Observes w.graph policy oracle f.proc 0 (entrySlots f.proc actual) before host trace
         (.request name given) m h ∧
-      Marked.Body.read (Marked.selectProviders w.named c) = .ok procedure ∧
-      Marked.Body.Issues ⟨entrySlots f.proc actual,trace⟩ procedure.script trace name given :=
+      meaning.Read (Marked.selectProviders w.named c) w.graph.records ∧
+      meaning.Conforms ⟨entrySlots f.proc actual,trace⟩ (.request name given) :=
   w.protocols.atRequest (List.mem_of_find?_eq_some (by simpa using w.selected)) size run source marked fetch prepared
 
 end ViveProofs.Ownership

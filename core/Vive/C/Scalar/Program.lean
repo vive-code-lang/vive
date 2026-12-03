@@ -54,4 +54,14 @@ def start (texts : List String) (symbol : String) (store : Store) : State :=
 def invoke (texts : List String) (symbol : String) (fuel : Nat) (store : Store) (helpers : Helpers := .specified) :=
   run texts fuel (start texts symbol store) helpers
 
+/-- Status observed by a public caller. A continuing state exposes
+    the active label and its objects, including inside a nested call. -/
+def State.view : State → Status
+  | .running _ current _ => .running current
+  | .returned ok store => .returned ok store
+  | .undefined => .undefined
+
+def inUnit (texts : List String) (w : Worker) (fuel : Nat) (store : Store) : Status :=
+  (run texts fuel (.running w ⟨w.entry,store⟩ [])).view
+
 end Vive.C.Scalar.Program

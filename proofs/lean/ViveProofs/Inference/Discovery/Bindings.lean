@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Inference.Discovery.Expressions
+import ViveProofs.Inference.Discovery.Rules
 
 /-! Local aliases carry the same constraints as their initializers.
     A type annotation adds its exact nominal type. A later binding
@@ -24,27 +24,6 @@ theorem Yields.then {next : Assignment → Names → Names → Prop} (h : Yields
 
 theorem Yields.discard (h : Yields lang keys q z rule) : Establishes q z (fun σ => ∃ Γ, rule σ Γ) :=
   (h.toTransfer.map (fun _ => ())).congr (by simp)
-
-theorem Generates.freshRead {q : Snapshot old} (gen : Generates lang keys e) (ins : Inputs lang keys q)
-    (ty : Option Ty) (defer : Bool) :
-    let p := allocate ty q
-    Reads q (probe e (some p.1) defer p.2) (fun σ t => wanted lang q e σ t ∧ FromAnchor ty t) := by
-  have mark := allocate_reads ins.bounded ty
-  have arg := gen (allocate ty q).2 (ins.after mark.grows mark.locals) (some (allocate ty q).1)
-    (by simpa [Allocated] using mark.allocated) defer
-  have same : wanted lang (allocate ty q).2 e = wanted lang q e := rfl
-  rw [same] at arg
-  have arg' := arg.congr (r := fun σ t => wanted lang q e σ t ∧ σ (allocate ty q).1 = t) (by simp [Matches])
-  have both := mark.then (next := fun σ x y => wanted lang q e σ y ∧ x = y) arg' (by
-    intro σ τ agree
-    dsimp only
-    rw [ins.wanted e _ _ agree])
-  exact both.congr (by
-    intro σ t
-    constructor
-    · rintro ⟨a, value, h, rfl⟩
-      exact ⟨h, value⟩
-    · exact fun ⟨h, value⟩ => ⟨t, value, h, rfl⟩)
 
 def initialized (e : Expr) (ann : Option Token) (q : Snapshot old) :=
   let mark := annotate ann q

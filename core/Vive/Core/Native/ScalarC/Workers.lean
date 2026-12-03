@@ -110,6 +110,10 @@ def certify (q : CheckedProc) (w : Worker) : Result (Certificate q w) := do
     return ⟨h.1,pcs,h.2.1,h.2.2,sites.down⟩
   else throw "unsupported C slot layout or entry label"
 
+def hasCalls (q : CheckedProc) := q.code.any fun i => match i with
+  | .step (.call ..) .. => true
+  | _ => false
+
 /-- Find the first source form outside the scalar rules before paying
     to render a translation unit for a coverage query. -/
 def outside? (q : CheckedProc) (calls := false) : Option (Option Nat × String) := Id.run do

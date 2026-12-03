@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.BankLifetime.Single
-import Vive.Core.Reference.BankLifetime.Receipts
+import Vive.Core.Reference.BankLifetime.Certificate
 
 /-!
 # Retained locators and the Core scheduler
@@ -42,4 +42,14 @@ array extent can grow. `Linked.Covered.released` additionally uses
 the ownership certificate and valid input account to relate rejection
 to the actual global release log. `Linked.Covered.outputIdentity`
 connects an observed prefix to the concrete budgeted report.
+
+`Linked.certify` and `Linked.Certificate.prefix` also support open
+arguments and explicit provider responses. `Linked.Tracked.observations`
+isolates the only possible ambiguity between two matching observations.
+A direct owner supplied at boot has epoch and cursor zero. Its bank's
+first allocation can reuse epoch zero with the cursor advanced. The
+earlier token then comes from the original argument position.
+`ClosedInputs.ready` rules out that case from declared input layouts.
+A provider's returned direct owner must retain its incoming token and
+at least its incoming extent in the same parameter.
 -/

@@ -56,7 +56,7 @@ theorem Translation.definition (t : Translation units sources root)
   exact ⟨raw, m, Selection.read_member origin.read, member, source, target, origin⟩
 
 private theorem catalog_origin {p : Checked} {read : CheckedProc → Result (Option Authored)}
-    (found : Catalog.ofProgram p read n = .ok authored) :
+    (found : (Catalog.ofProgram p read tables).lookup n = .ok authored) :
     ∃ q ∈ p.procs, q.decl.name = n ∧ read q = .ok authored := by
   let put := fun (m : Std.HashMap String (Thunk (Result (Option Authored)))) (q : CheckedProc) =>
     m.insert q.decl.name (Thunk.mk fun _ => read q)
@@ -72,7 +72,6 @@ private theorem catalog_origin {p : Checked} {read : CheckedProc → Result (Opt
           exact .inr ⟨q,by simp,eq,by rw [←here];rfl⟩
         · exact .inl (by simpa [put,Std.HashMap.getElem?_insert,eq] using here)
       · exact .inr ⟨u,by simp [inside],hit⟩
-  change Catalog.lookup (Catalog.ofProgram p read) n = _ at found
   simp only [Catalog.lookup,Catalog.ofProgram] at found
   split at found
   · rename_i hit

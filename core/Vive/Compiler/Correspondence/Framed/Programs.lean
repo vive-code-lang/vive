@@ -49,8 +49,10 @@ structure Context where
   calls : Surface.Frame.Callables
   clearSuccess : List String
   clearFailure : List String
+  shared : Thunk (Std.HashSet String)
 
 structure Scope where
+  inner : Bool := false
   names : Names := {}
   declared : Std.HashSet String := {}
   opened : List Surface.Frame.OpenRecord := []
@@ -80,7 +82,7 @@ def initial (source : Frame.Source) (origin : String) : Context × Environment :
   let clearSuccess := source.body.logical.elim [] (fun l => l.clearSuccess.filter scalar)
   let clearFailure := source.body.logical.elim [] (fun l => l.clearFailure.filter scalar)
   let calls := source.environment.calls.enter source.declaration.procedure.get!.name
-  return (⟨source, origin, calls, clearSuccess, clearFailure⟩,
+  return (⟨source, origin, calls, clearSuccess, clearFailure, Thunk.pure {}⟩,
           {types, implicitPlaces := Std.HashSet.ofList (declared.map (·.name))})
 
 def syntaxContext : Read SyntaxContext := do
@@ -109,7 +111,8 @@ def temporary (ty : String := "word") : Read String := do
   slot s!"(slot {(← get).program.locals.size})" ty
 
 def introduce (key ty : String) : Read String := do
-  let place ← temporary ty
+  let env ← get
+  let place ← if !env.scope.inner && !env.types.contains key then slot key ty else temporary ty
   modify fun e =>
     let bound := e.scope.names.bindings.insert key place
     {e with scope := {e.scope with names := {e.scope.names with bindings := bound},
@@ -121,6 +124,11 @@ def ensure (key ty : String) : Read String := do
   if (← get).types.contains dst then return dst
   modify fun st => {st with implicitPlaces := st.implicitPlaces.insert key}
   slot dst ty
+
+def inferOutput (key ty : String) : Read String := do
+  if (← get).scope.inner then
+    if (← read).shared.get.contains key then return ← ensure key ty
+  introduce key ty
 
 def label : Read String := do
   let n := (← get).labelCount
@@ -189,8 +197,12 @@ def endBody (site : Site) : Read Unit := do
     mark site "(ordinary refusal)"
     exit site false
 
+def Environment.inside (s : Environment) : Environment :=
+  {s with scope := {s.scope with inner := true}}
+
 def nested (action : Read α) : Read α := do
   let outer := (← get).scope
+  modify Environment.inside
   let a ← action
   modify fun s => {s with scope := outer}
   return a

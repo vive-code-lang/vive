@@ -14,6 +14,8 @@ open Core Reference
 
 abbrev Scope := Option Checked
 
+def Scope.records (scope : Scope) := (scope.map (·.records)).getD []
+
 def Scope.Includes (scope : Scope) (p : Checked) := scope = none ∨ scope = some p
 
 private def present (q : CheckedProc) (bit : Bool) := q.code.any fun

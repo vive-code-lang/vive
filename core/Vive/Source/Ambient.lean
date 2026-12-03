@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Declarations
 import Vive.Surface.Syntax
+import Vive.IEEE
 
 /-! Signatures and checked expressions for private native floating declarations. -/
 namespace Vive.Core
@@ -61,7 +62,9 @@ private def inputIndex (name : String) : Result Nat := do
   return n
 
 private def ambientExpr (p : IEEE.Precision) : Vive.Surface.Expr → Result IEEE.Expression
-  | .name t => return .input (← inputIndex t.text)
+  | .name t => do
+    if t.isDecimal then return .bits (IEEE.ofDecimal p t.text).toNat.toUInt64
+    return .input (← inputIndex t.text)
   | .call t args => do
     if let some kind := IEEE.InputKind.conversion? t.text then
       let #[.name n] := args | throw s!"expected {t.text}(positional input)"

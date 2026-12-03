@@ -268,10 +268,18 @@ fn swap bytes:mutbytes, big i j -> result
 fn includes val x -> result
   guard x in 0..255
   y = x in \"abcd\" || x in [3, 4]
-  return if y then 1 else 0"
+  return if y then 1 else 0
+fn literal dst:mutbytes, pos -> result
+  return dst.write(pos, \"abcdefghijk\")?"
   framedEdits (fileCatalog loops q) q
     [("count", "break", "continue"), ("count", "last", "first"), ("swap", "big", "j"),
-      ("includes", "255", "254"), ("includes", "||", "&&")]
+      ("includes", "255", "254"), ("includes", "||", "&&"),
+      ("literal", "\"abcdefghijk\"", "\"abcdefghijl\"")]
+  let (views,host) ← unit scalars
+  framedEdits (fileCatalog views host) host [("lookup", "before", "after")]
+  let cells ← Source.load "tests/integration/objects/packets.vive"
+  let storage ← IO.ofExcept (Compiler.fromFiles cells)
+  framedEdits (fileCatalog cells storage) storage [("sample", "index", "0")]
 
   let (owners,r) ← unit "private record Cell value:word
 places: word
@@ -342,7 +350,16 @@ fn forward edit x y
 fn times val x y:f64 -> result:f64
   result = x * y
 fn plus val x y:i64 -> result:i64
-  result = x +% y"
+  result = x +% y
+
+fn echo val x -> result = x
+fn local_result val x -> result
+  if x
+    echo x item ?
+    result = item
+  else
+    echo 2 item ?
+    result = item"
 
 /-- The left operand must already be saved when the call edits x. The
     tuple-returning call separately publishes its first result on refusal. -/
@@ -350,7 +367,7 @@ private def framedCalls : IO Unit := do
   let (files,p) ← unit callSyntax
   let catalog := fileCatalog files p
   framedEdits catalog p [("write_next", "u16be", "u16le"), ("times", "*", "+"), ("plus", "+%", "-%")]
-  for name in ["result","observed","tail","forward"] do
+  for name in ["result","observed","tail","forward","local_result"] do
     let (g,names) ← IO.ofExcept (p.prepareRoots name)
     let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names name)
     discard <| IO.ofExcept (Framed.certify (← IO.ofExcept (Whole.certify catalog v)))

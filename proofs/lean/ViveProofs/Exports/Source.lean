@@ -36,7 +36,13 @@ variable (c : Artifact source root action)
 /-- Run the complete C definitions witnessed in the product. The result
     carries the caller's memory for success and refusal. -/
 def Artifact.run (xs : List Int) (dst : Nat) (caller : Store) (fuel : Nat) : Status :=
-  runExport c.call.text c.call.image.definition.text xs dst caller fuel
+  runExport c.call.text c.call.image.definition.text xs dst caller fuel c.product.unit.definitions
+
+theorem Artifact.append (bound : Carriers c.call.inputs xs) :
+    runExport c.call.text c.call.image.definition.text xs dst caller fuel (c.product.unit.definitions ++ more) =
+      c.run xs dst caller fuel := by
+  obtain ⟨_, typed⟩ := c.typed
+  exact extension c.call typed bound
 
 theorem Artifact.refuses_input (bound : Carriers c.call.inputs xs) (bad : valid c.call.inputs xs = false) :
     c.run xs dst caller fuel = .returned false caller :=

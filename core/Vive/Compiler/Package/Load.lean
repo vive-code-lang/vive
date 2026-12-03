@@ -92,8 +92,9 @@ private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option
     for d in p.unit.declarations do shapes := shapes.add d.header.words
   let mut associated := files.publicCalls.associated
   let mut frameImports := files.frameImports
-  if !codes.isEmpty then
-    frameImports := frameImports.map fun _ env => {env with codes := codes.insertMany env.codes.toList}
+  if !codes.direct.isEmpty then
+    frameImports := frameImports.map fun _ env =>
+      {env with codes := {env.codes with direct := codes.direct.insertMany env.codes.direct.toList}}
   for (path,_,ctx) in logical do
     if let some env := frameImports[path]? then
       let calls := prepared.frameScope ctx files.publicCalls env.calls

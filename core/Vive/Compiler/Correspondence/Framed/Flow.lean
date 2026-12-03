@@ -172,8 +172,32 @@ def readFlow (source : Frame.Source) : Core.Result (List Flow) := do
   let some rows := block source.body.tokens | throw "expected a retained framed block"
   shape rows
 
+def Statement.assigned : Statement → List String
+  | .assign n false _ => [n.text]
+  | .chain ns _ | .tuple ns _ => ns.map (·.text)
+  | .fields _ _ items => items.filterMap fun (_, field) =>
+    match field with | .read n => some n.text | .write _ => none
+  | .operation op _ => op.operands.take (Surface.Frame.wordResults op.target)
+  | _ => []
+
+/-- An implicit output mentioned in an assignment belongs to the
+    procedure. A fresh result confined to one arm stays in that arm. -/
+def assignments (ctx : SyntaxContext) : List Flow → List String
+  | [] => []
+  | head :: rest =>
+    let assigned := match head with
+      | .atom p => ((Statement.parse ctx p).toOption.map Statement.assigned).getD []
+      | .choose _ _ yes no => assignments ctx yes ++ assignments ctx no
+      | .scope body | .openRecord _ _ body | .arm _ body | .dispatch _ _ body
+      | .repeatBody _ _ body | .each _ _ body | .loop _ _ body | .retry _ body
+      | .handler _ body => assignments ctx body
+      | _ => []
+    assigned ++ assignments ctx rest
+
 def meaning (source : Frame.Source) (origin : String) (flow : List Flow) : Core.Result Program := do
   let (ctx, state) := initial source origin
+  let parser := SyntaxContext.mk origin source.body.logical.isSome state.implicitPlaces
+  let ctx := {ctx with shared := Thunk.mk fun _ => Std.HashSet.ofList (assignments parser flow)}
   let site := source.body.tokens[0]!.toSite
   let (_, out) ← ((interpret flow *> endBody site).run ctx).run state
   return out.program

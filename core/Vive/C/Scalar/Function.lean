@@ -42,7 +42,8 @@ private def variable? (form : PointerForm) : Tokens → Option (Variable × Toke
   | .name ty :: rest => do
     let t ← CType.parse? ty
     let (pointer, tail) := match form, rest with
-      | .restricted, .symbol "*" :: .name "restrict" :: tail => (true, tail)
+      | .restricted, .symbol "*" :: .name "restrict" :: tail
+      | .restricted, .symbol "*" :: .name "VV_RESTRICT" :: tail => (true, tail)
       | .ordinary, .symbol "*" :: tail => (true, tail)
       | _, _ => (false, rest)
     let .name id :: tail := tail | none

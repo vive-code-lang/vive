@@ -52,8 +52,8 @@ theorem canTakeFailure_eq (r : ReadMap) (op : Op) :
   case destination op | object op | host op | protocol op | bank op => cases op <;> rfl
   case scalar _ expr =>
     cases expr <;> try rfl
-    rename_i precision _
-    cases precision <;> rfl
+    case octetOfWord a => cases a <;> rfl
+    case fromBits precision a => cases precision <;> cases a <;> rfl
   case divmod _ _ _ divisor | compactOpen _ _ divisor => cases divisor <;> rfl
 
 theorem map_call (r : ReadMap) :

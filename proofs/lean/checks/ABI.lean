@@ -19,6 +19,10 @@ private def direct : IO Unit := do
       let source ← IO.ofExcept (Routes.origin p {name,byValue})
       for mode in [Vive.Surface.CallPlan.Mode.inline, .shared] do
         let route ← IO.ofExcept (Routes.certify source mode)
+        if name == "named_echo" || name == "combine" then
+          let code ← IO.ofExcept route.result.render
+          if let .intermediate _ gap := code then
+            throw (IO.userError s!"{name}: missing original worker correspondence: {gap.reason}")
         let image ← IO.ofExcept route.result.adapter
         if byValue then
           if let first :: second :: _ := image.adapter.outputs then
@@ -39,11 +43,15 @@ private def packageChecks : IO Unit := do
     let name := Vive.Surface.Package.memberName m.package m.name logical
     let symbol := "vive_" ++ logical
     let some contract := p.sources.rules.find? (·.name == name) | throw (IO.userError "missing entry contract")
-    let request := {symbol,name,entryRanges := Packages.entryRanges contract : Vive.Compiler.Package.Export}
+    let request := {symbol,name,headerInline:=true,entryRanges := Packages.entryRanges contract : Vive.Compiler.Package.Export}
     let plan ← IO.ofExcept (Vive.Compiler.Package.plan graph [request] [])
     let some recipe := plan.units.find? (·.host) | throw (IO.userError "missing host recipe")
     let input ← IO.ofExcept (Packages.host index.types m logical request recipe)
     let result ← IO.ofExcept (Packages.emit input)
+    let header ← IO.ofExcept result.atHeader
+    if logical == "named_echo" || logical == "combine" then
+      discard <| IO.ofExcept (result.attach graph)
+      discard <| IO.ofExcept (header.attach graph)
     let text := result.code.code
     let accepts := fun candidate =>
       (Tuple.inspect candidate symbol false input.schema.shape.width result.output.width

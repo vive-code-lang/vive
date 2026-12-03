@@ -122,3 +122,30 @@ run_cmd
   if (Marked.Body.certify {source with types} c.proc (some c.graph)).isOk then
     throwError "accepted a retained view in place of the edited owner"
 
+  -- The helper accepts the full unsigned word as its count. Its temp
+  -- belongs to one iteration and the captured endpoint stays fixed.
+  let ws ← IO.ofExcept (ViveProofs.Ownership.certifyWorkers file.program catalog "compute")
+  let workers := (Marked.Graph.scan catalog ws.named ws.graph).workers
+  let some helper := workers.find? (·.method == some "counted") | throwError "missing recurrent helper proof"
+  let some proc := ws.graph.findProc? helper.name | throwError "missing helper"
+  let .ok (some (.value src)) := Whole.read catalog ws.named helper.name | throwError "missing stored definition"
+  let source := Marked.selectProviders ws.named src
+  let loop ← IO.ofExcept (Marked.Counted.certify source ws.graph proc)
+  let loc := loop.location
+  let wrong := {loc with positions := {loc.positions with index := loc.positions.endpoint}}
+  if (Marked.Counted.certifyAt source ws.graph proc wrong).isOk then
+    throwError "accepted the captured endpoint as the current index"
+
+  -- Sample has different arm orders in the provider and its client.
+  let records := ws.graph.records.map fun record => {record with cases := record.cases.reverse}
+  if (Marked.Counted.certify source {ws.graph with records} proc).isOk then
+    throwError "accepted reversed provider case identities"
+
+  let .function fn := source.fn.decl.value | throwError "missing imported function"
+  let .statements stmts := fn.body | throwError "missing imported statements"
+  let .count name bound body := stmts[1]! | throwError "missing loop"
+  let stmts := stmts.set! 1 (.count name bound body.pop)
+  let decl := {source.fn.decl with value := .function {fn with body := .statements stmts}}
+  if (Marked.Counted.certify {source with fn := {source.fn with decl}} ws.graph proc).isOk then
+    throwError "accepted an iteration without the consuming close"
+
