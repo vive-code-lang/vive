@@ -83,6 +83,9 @@ def summary(rows):
                 group['claims']['query']['unsupported'] += 1
             for name, claim in public.get('proofs', {}).items():
                 group['claims'][name][claim['status']] += 1
+                if direction := claim.get('direction'):
+                    directions = group.setdefault('directions', {}).setdefault(name, defaultdict(Counter))
+                    directions[direction][claim['status']] += 1
         inputs['withRoots' if with_roots else 'noConcreteRoot'] += 1
     return groups
 
@@ -96,7 +99,10 @@ def print_totals(summary):
 
 
 def context(req):
-    return (req['kind'], req['path'], req.get('provider', ''))
+    key = (req['kind'], req['path'], req.get('provider', ''))
+    if req['kind'] == 'staged':
+        return (*key, req['entry'], tuple(sorted(req['copies'].items())))
+    return key
 
 
 def claim(status, assumptions=(), evidence=()):
@@ -114,6 +120,8 @@ def verdicts(entry, client_reader):
     for name, value in coverage.get('proofs', {}).items():
         gap = value.get('firstUnsupported') or {}
         evidence = [*value.get('theorems', []), *value.get('claims', []), gap.get('reason', '')]
+        if value.get('direction'):
+            evidence.append(f"direction={value['direction']}")
         claims[name] = claim(value['status'], value.get('assumptions', []), evidence)
     return claims
 
