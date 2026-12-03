@@ -1001,12 +1001,14 @@ storage-record = [ "private" ], [ "mobile" ], "record", GENERIC-NAME, record-lay
 storage-resource = [ "private" | "mobile" ], "resource", GENERIC-NAME, { typed-slot }, NL ;
 storage-opaque = "opaque", NAME, NL ;
 storage-alias = "type", GENERIC-NAME, "=", storage-type, NL ;
-storage-proc = [ "private" ], "proc", GENERIC-NAME, "in", TYPED-SLOTS,
-               "ok", LIVE-NAMES, "err", LIVE-NAMES, NL,
+storage-signature = "in", TYPED-SLOTS, "ok", LIVE-NAMES, "err", LIVE-NAMES, NL ;
+storage-header = GENERIC-NAME, [ "cold" ], [ "deadlock_free" ], storage-signature ;
+storage-proc = [ "private" ], "proc", storage-header,
                { storage-directive }, { STORAGE-LINE }, "end", NL ;
+storage-method = [ "private" ], "method", storage-header ;
+storage-binding = "bind", GENERIC-NAME, GENERIC-NAME, NL ;
 storage-foreign = [ "private" ], "foreign", "trusted", foreign-mode, "proc", GENERIC-NAME,
-                  "c", C-SYMBOL, [ "via", GENERIC-NAME ], "in", TYPED-SLOTS,
-                  "ok", LIVE-NAMES, "err", LIVE-NAMES, NL ;
+                  "c", C-SYMBOL, [ "via", GENERIC-NAME ], storage-signature ;
 foreign-mode = [ "threadsafe" ], "nounwind", [ "noescape" ] | "transfer", "nounwind" ;
 storage-parallel = "parallel", GENERIC-NAME, { NAME }, "|", GENERIC-NAME, { NAME },
                    "->", LABEL, LABEL, LABEL, LABEL, LABEL, NL ;
