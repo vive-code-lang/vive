@@ -8,18 +8,21 @@ import Vive.Compiler.Package.Dependencies
 
 namespace Vive.Compiler.Package
 open Core
-private partial def nominalIdentities (records : List Record) : Ty → List String
+def nominalIdentities (records : List Record) : Ty → List String
   | .named n ts =>
     let record := records.find? (·.name == n)
     let provider := (record.bind (·.hostBinding)).toList.flatMap fun h =>
       [h.typeIdentity,h.dropSymbol,toString h.size,toString h.alignment]
     let pool := (record.bind (·.allocator)).toList.flatMap fun a => [a.allocate, a.release]
-    (record.map (·.origin)).toList ++ provider ++ pool ++ ts.flatMap (nominalIdentities records)
+    (record.map (·.origin)).toList ++ provider ++ pool ++ ts.flatMap (fun ty => nominalIdentities records ty)
   | .array _ t | .view _ t | .destinations t | .destination t | .cell t | .buf t | .slots t | .slice t | .compact t | .ref t => nominalIdentities records t
   | _ => []
+termination_by t => sizeOf t
+
+def typeComponents (records : List Record) (t : Ty) := t.spelling :: nominalIdentities records t
 
 def workerSymbol (records : List Record) (p : CheckedProc) (i : ProcInstance) (providers : List String := []) :=
-  let types := i.types.flatMap fun t => t.spelling :: nominalIdentities records t
+  let types := i.types.flatMap (typeComponents records)
   "vive_pkg_" ++ String.join ((p.decl.linkageOrigin.getD p.decl.origin :: i.name :: (types ++ providers)).map Vive.Identifier.component)
 
 /-- Direct method bindings and selected callees of a typed worker. -/
