@@ -63,7 +63,8 @@ private def member (names : Names) (scope : Scope) (t : Token) : Except String (
     -- A caller-local projection carries this module's full-word domain.
     if let some d := scope.declarations[t.text]? then return (scope,t.text,some d)
     let some target := scope.imports[alias]? | scope.problem t "S_IMPORT" "qualified name requires an imported qualifier and member"
-    let target := names.modules.get! target
+    let some target := names.modules[target]? |
+      scope.problem t "S_IMPORT" s!"imported module '{target}' is unavailable"
     let some d := target.declarations[n]? |
       scope.problem t "S_VISIBILITY" s!"member '{n}' is unavailable in module '{target.unit.parsed.name.text}' ({target.unit.label})"
     unless d.isPublic do
