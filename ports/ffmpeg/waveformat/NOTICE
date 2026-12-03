@@ -1,7 +1,0 @@
-The checked WAVEFORMAT reader, writer and native hosts adapt RIFF code in
-FFmpeg 8.1.1 libavformat/riffdec.c and riffenc.c, copyright (c) 2000
-Fabrice Bellard. They are licensed under the GNU Lesser General Public
-License, version 2.1 or later.
-
-The public descriptor, container media and custom layout tests build on the
-project's WaveFormatEx work at a8a2e0dd3acf11e9aec66296d569c1103a82d1f4.

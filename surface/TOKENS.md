@@ -220,6 +220,6 @@ measured actual requests on one edit. The Surface/Core usage ratio was 0.965
 with full source and 1.132 with focused context. All four first submissions
 passed. The focused Surface packet included extra origin and authority facts.
 
-For other baselines, the [PCM24](../ports/ffmpeg/authoring/README.md) and
-[PNG Paeth](../ports/ffmpeg/authoring/paeth/README.md) pilots compare C11
+For other baselines, the [PCM24](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/authoring/README.md) and
+[PNG Paeth](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/authoring/paeth/README.md) pilots compare C11
 with direct Core on published codec tasks.

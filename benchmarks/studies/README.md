@@ -23,6 +23,8 @@ From the repository root, list the studies in this checkout. Pass driver options
 | Can two authors implement and review a conditional write faster at the same token budget? | [KV authoring](kv_authoring/README.md) |
 | How do complete single-threaded programs compare with C++ and Rust? | [Benchmarks Game](../../examples/benchmarks-game/README.md) |
 
+For a study that compiles a current application source under `ports/ffmpeg/` or `ports/defradb/`, fetch it from the pinned project revision with `./benchmarks/bench inputs ffmpeg` or `./benchmarks/bench inputs defradb`. Historical studies identify their own source revisions in their guides.
+
 The [suite manifest](../suite.toml) records each registered study's ID and command. Some studies also have a direct driver. For example, the [Surface lift](core/surface_lift/README.md) compares matched Surface and Core programs, [module checking](surface/module_graph/README.md) compares a fresh CLI process with a persistent compiler after edits, and the [native export-group study](surface/native_groups_lto/README.md) uses a pinned compiler to measure link-time optimization on a C consumer. Follow the guide's working directory and toolchain instructions for these drivers.
 
 ## Read or repeat an earlier result

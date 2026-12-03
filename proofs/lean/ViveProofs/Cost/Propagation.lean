@@ -64,7 +64,7 @@ theorem infer_trace (g : Rules α ι ε) (code : Array ι) :
     ∃ history, Trace g code (first g code) history (answer (infer g code)) :=
   solve_trace g code _ _ _ _
 
-private theorem completed (ran : round g code w = .ok u) : Batch g w.table (requests g code w) u := by
+theorem completed (ran : round g code w = .ok u) : Batch g w.table (requests g code w) u := by
   unfold round at ran
   cases hit : scan g w.table (requests g code w) with
   | failed _ _ => simp [hit,answer] at ran

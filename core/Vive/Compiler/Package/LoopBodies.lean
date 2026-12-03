@@ -4,13 +4,18 @@ import Vive.Core.Optimize.Loops.Info
 namespace Vive.Compiler.Package
 open Core
 
-/-- Literal word expressions assigned to locals can be substituted at their
-    uses. Charge the consuming operations and any control transfer. -/
+/-- Estimate the extra work in an inlined body. Local word copies, lengths
+    carried by byte arguments and loan cleanup need no new computation.
+    Only literal expressions propagate as constants. -/
 def importPrice (p : CheckedProc) : Option Nat := Id.run do
   if p.decl.nativeLeaf.isSome || p.decl.cold then return none
-  let args := p.decl.args.length
+  let args := p.decl.args.toArray
   let mut folded : Std.HashSet Nat := {}
+  let mut price := p.code.size
   for h : pc in [:p.code.size] do
+    if p.code[pc] matches .ret _ then
+      price := price - 1
+      continue
     let .step op next _ := p.code[pc] | continue
     if next != pc+1 then continue
     let known : Arg → Bool
@@ -20,11 +25,17 @@ def importPrice (p : CheckedProc) : Option Nat := Id.run do
         | some (.result atPc _ true) => folded.contains atPc
         | _ => false
     let constant := match op with
-      | .set d a | .countZeros _ d a => d >= args && known a
-      | .bin _ d a b => d >= args && known a && known b
+      | .set d a | .countZeros _ d a => d >= args.size && known a
+      | .bin _ d a b => d >= args.size && known a && known b
       | _ => false
     if constant then folded := folded.insert pc
-  return some (p.code.size - folded.size)
+    let alias := match op with
+      | .set d _ => d >= args.size
+      | .len d i => d >= args.size && args[i]?.any (·.ty.isByteView)
+      | .clear _ | .endLoans _ | .returnOctets .. => true
+      | _ => false
+    if constant || alias then price := price - 1
+  return some (max price 1)
 
 private structure Copies where
   localNames : Std.HashSet String := {}

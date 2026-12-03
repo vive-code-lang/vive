@@ -1,8 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Interleaving.History
-import Vive.Core.Typing.Rules
-import Vive.Compiler.Service
-import Vive.Model.Scheduler
+import Vive.Core.Reference.Interleaving.Authority
 
 /-! VC-009 and VC-010. Transaction instructions in the Core Reference
 interpreter. Each step uses the configured delivery, acknowledgment and
@@ -195,22 +192,6 @@ theorem transaction_prefix {a : Activation} {id : Nat}
     · exact ⟨[], _, a, w, rfl, .empty, rfl, valid, .inr (fun _ _ _ h => here ⟨_, _, _, h⟩)⟩
 
 
-private theorem entry_grants (entry : Compiler.Service.entry p = .ok (q, g)) :
-    p.findProc? "main" = some q ∧ q.decl.capabilities.entry.model = g.entry ∧ g.slots = 0 := by
-  unfold Compiler.Service.entry at entry
-  obtain ⟨root, lookup, rest⟩ := Core.Result.bind_ok entry
-  unfold Core.Reference.Machine.findProc at lookup
-  split at lookup <;> rename_i found <;> cases lookup
-  dsimp only at rest
-  split at rest <;> try contradiction
-  split at rest <;> try contradiction
-  split at rest <;> try contradiction
-  rename_i fresh
-  simp only [pure_bind] at rest
-  obtain ⟨_, _, done⟩ := Core.Result.bind_ok rest
-  cases done
-  exact ⟨found, eq_of_beq fresh, rfl⟩
-
 /-- Service entry supplies the initial representation used by
 `transaction_prefix`. The parameters are the data slots and memory
 passed to `Scheduler.execute`; the interpreter initializes the protocol
@@ -222,7 +203,9 @@ theorem initial_valid (typed : Core.Typing.WellTyped p "main" notes)
       (System.initial args.size).toArray q.decl.locals.length
     let a := {frame := Core.Reference.Machine.frame q args, held := g.initial 17, banks := boot.1 : Activation}
     q ∈ p.procs ∧ Valid (notes.grants.getD q.decl.name {}) 17 g.territory a boot.2 := by
-  obtain ⟨found, fresh, empty⟩ := entry_grants entry
+  have spec := Core.Reference.Interleaving.Authority.entry_spec entry
+  have empty := spec.slot_count
+  obtain ⟨found, fresh, _⟩ := spec
   obtain ⟨member, _, bound, _⟩ := Core.Typing.reachable_typed typed (.enter found)
   obtain ⟨_, t, atPC, fits⟩ := (typed.grants enabled q member).2.1 bound
   rw [fresh] at fits
@@ -233,4 +216,3 @@ theorem initial_valid (typed : Core.Typing.WellTyped p "main" notes)
   exact held
 
 end ViveProofs.Protocols.Reference
-

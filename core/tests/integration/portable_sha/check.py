@@ -8,7 +8,6 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
-PORT = CORE.parent / "ports/defradb"
 
 
 def native_entries(tmp, file, worker, compiler, cc):
@@ -77,23 +76,17 @@ def main():
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="vive-sha-frames-") as name:
         root = Path(name)
-        (root / "core").mkdir()
-        (root / "core/std").symlink_to(CORE / "std", target_is_directory=True)
-        port = root / "ports/defradb"
+        directory = root / HERE.relative_to(CORE)
+        directory.mkdir(parents=True)
+        # Preserve relative imports while editing a private copy of the stream.
+        shutil.copytree(CORE / "std", root / "std")
+        source = (HERE / "contexts.vive").read_text()
         for family in ("sha1", "sha256"):
-            directory = port / family
-            directory.mkdir(parents=True)
-            source = (PORT / family / "rounds.vive").read_text()
-            (directory / "rounds.vive").write_text(source)
             check_variant(directory, family, source, family + "_compress_portable",
                           args.native_c.resolve(), args.cc, family)
 
-        directory = port / "sha256"
-        family = (CORE / "std/sha_stream.vive").read_text()
-        stream = (PORT / "sha256/sha256.vive").read_text()
-        shutil.copyfile(PORT / "sha256/block.vive", directory / "block.vive")
-        # Point the isolated caller at the stream variant under test.
-        stream = stream.replace("../../../core/std/sha_stream.vive", "../sha_stream.vive")
+        stream = root / "std/sha_stream.vive"
+        family = stream.read_text()
         reset = "    pos = blockAt\n"
         traces = []
         for variant, body in (
@@ -101,8 +94,8 @@ def main():
             ("shifted-reset", family.replace(reset, "    pos = blockAt + 1\n", 1)),
             ("observable-write", family.replace(reset, reset + "    context.u32be[countAt] = 235\n", 1)),
         ):
-            (port / "sha_stream.vive").write_text(body.replace("import byte_copy.vive", "import ../../core/std/byte_copy.vive"))
-            traces.append(check_stream(directory, variant, stream, args.native_c.resolve(), args.cc))
+            stream.write_text(body)
+            traces.append(check_stream(directory, variant, source, args.native_c.resolve(), args.cc))
         if len(set(traces)) != 3:
             raise ValueError("the stream controls must produce distinct observed frame states")
     print("Both portable compressions matched all 48 reference frames at -O2 and -Os.")

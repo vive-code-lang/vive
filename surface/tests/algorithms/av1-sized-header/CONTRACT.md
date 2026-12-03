@@ -44,7 +44,7 @@ selected APIs and dependency context. The expected selected schemas are in
 tools and compare the selected schemas with those of the existing client.
 
 The ported policy retains the FFmpeg Core kernel's
-[LGPL-2.1-or-later terms](../../../../ports/ffmpeg/upstream/licenses/COPYING.LGPLv2.1).
+[LGPL-2.1-or-later terms](../../../../docs/third-party/ffmpeg-8.1.1/COPYING.LGPLv2.1).
 Keep the notice on the Source implementation and include the upstream license
 with raw evidence. Root project tooling retains its own license. This slice
 makes no claim for a complete FFmpeg packet, distribution size, timing, new

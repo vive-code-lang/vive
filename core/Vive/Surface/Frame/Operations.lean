@@ -57,7 +57,8 @@ def physicalArguments (callee : Callable) : Compile Bool := do
     i := i+1
   return false
 
-private def wordResults : String → Nat
+/-- Number of implicit word destinations in the logical operation spelling. -/
+def wordResults : String → Nat
   | "divmod" => 2
   | "set" | "shl" | "shr" | "clz" | "ctz" | "sext" | "sar" | "mulhi"
   | "bytes.load" | "bytes.read" | "span.load"
@@ -130,7 +131,7 @@ private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
 
 /-- A field passed as a whole input has its own formal position. Strip
     that actual's prefix before checking any deeper projection. -/
-private def permitActual (args : List String) (item : String) : Except String Core.Effects.Permit := do
+def permitActual (args : List String) (item : String) : Except String Core.Effects.Permit := do
   if let [label,path] := item.splitOn "@" then
     for (actual,i) in args.zipIdx do
       if actual.contains '.' && (path == actual || path.startsWith (actual ++ ".")) then

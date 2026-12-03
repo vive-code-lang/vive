@@ -5,9 +5,10 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+driver = Path(__file__).resolve().parents[4] / "vive"
+
 
 def build(work, stage):
-    driver = Path(__file__).resolve().parents[4] / "vive"
     result = subprocess.check_output([driver, "build", work, "--cache", work/"cache", "-o", work/f"{stage}.so"])
     return json.loads(result)
 
@@ -83,6 +84,11 @@ proc delta in n:word out?:word ok = out err =
         if step == 2:
             assert len(result["planned"]) == 1, result
         assert any(result["imported_bodies"].values()) == (size == 1)
+        report = json.loads(subprocess.check_output(
+            [driver, "package", "loops", work, "--cache", work/"cache", "--entry", "total"]))
+        caller = next(unit for unit in report["units"].values() if unit["profiles"])
+        callees = caller["imports"] if size == 1 else caller["calls"]
+        assert any(report["sources"][name]["name"] == "delta" for name in callees)
         assert value(ctypes.CDLL(result["output"]), "total", 5) == (True, 10 + step * size * 5)
 
     # Making offsets constant changes the import cost at the same graph size.
@@ -101,12 +107,13 @@ proc delta in n:word out?:word ok = out err =
     sum += i * i
   return sum
 fn row""")
-    # The row fits alone. Shrinking its inner callee allows both to fit.
-    for size in (12, 1):
+    # The row fits alone. The smaller group fits once the planner discounts
+    # the local copies and cleanup introduced by the source loop and call.
+    for size, expected in ((17, [1]), (12, [1, 2])):
         source.write_text(nested + "  add out out 1\n" * size + "  return ok\nend\n")
         result = build(work, f"nested{size}")
         groups = sorted(len(v) for v in result["imported_bodies"].values() if v)
-        assert groups == ([1] if size == 12 else [1, 2]), result
+        assert groups == expected, result
         assert value(ctypes.CDLL(result["output"]), "total", 5) == (True, 40 + 10 * size)
 
 

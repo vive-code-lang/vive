@@ -99,13 +99,62 @@ structure Work (α : Type) where
 def Covers (g : Rules α ι ε) (a : Table α) (es : List (Demand α)) (b : Table α) : Prop :=
   (tables g).le a b ∧ ∀ e ∈ es, Includes g b e
 
+/-- Every scheduled occurrence records a strict update of that cell.
+    The indices are in reverse chronological order, as in `collect`. -/
+inductive Revisions (g : Rules α ι ε) : Table α → List Nat → Table α → Prop where
+  | empty : Revisions g a [] a
+  | put (prior : Revisions g a changed b) (i : Nat) (hi : i < b.size)
+      (grow : g.domain.le b[i] v) (diff : b[i] ≠ v) :
+      Revisions g a (i :: changed) (b.set i v)
+
+private theorem Revisions.append (h : Revisions g a xs b) (k : Revisions g b ys c) :
+    Revisions g a (ys ++ xs) c := by
+  induction k with
+  | empty => exact h
+  | put _ i hi grow diff ih => exact .put ih i hi grow diff
+
+private theorem set_extends (b : Table α) (i : Nat) (hi : i < b.size) (grow : g.domain.le b[i] v) :
+    (tables g).le b (b.set i v) := by
+  refine (Domain.arrays_iff _).mpr ⟨by simp,?_⟩
+  intro j x y hx hy
+  by_cases h : i = j
+  · subst j
+    simp [hi] at hx hy
+    simpa [hx,hy] using grow
+  simp [h,hx] at hy
+  subst y
+  exact g.domain.refl _
+
+private theorem Revisions.rank (h : Revisions g a xs b) :
+    (tables g).rank b + xs.length ≤ (tables g).rank a := by
+  induction h with
+  | empty => simp
+  | @put _ b v _ i hi grow diff ih =>
+    have smaller := ((tables g).growth (set_extends b i hi grow)).resolve_left fun eq => by
+      have same := congrArg (fun (t : Table α) => t[i]?) eq
+      simp [hi,diff] at same
+    simp only [List.length_cons]
+    omega
+
+private theorem Revisions.same (h : Revisions g a xs b) : ∀ i ∉ xs, a[i]? = b[i]? := by
+  induction h with
+  | empty => exact fun _ _ => rfl
+  | put _ pc _ _ _ ih =>
+    intro i missed
+    simp only [List.mem_cons,not_or] at missed
+    simpa [Ne.symm missed.1] using ih i missed.2
+
 structure Batch (g : Rules α ι ε) (a : Table α) (es : List (Demand α)) (w : Work α) : Prop where
   covers : Covers g a es w.table
   least : ∀ b, Covers g a es b → (tables g).le w.table b
-  same : ∀ i ∉ w.changed, a[i]? = w.table[i]?
-  /-- Each scheduled occurrence consumes at least one unit of rank,
-      including repeated updates of a single site in the same batch. -/
-  charge : (tables g).rank w.table + w.changed.length ≤ (tables g).rank a
+  revisions : Revisions g a w.changed w.table
+
+theorem Batch.same (h : Batch g a es w) : ∀ i ∉ w.changed, a[i]? = w.table[i]? :=
+  h.revisions.same
+
+theorem Batch.charge (h : Batch g a es w) :
+    (tables g).rank w.table + w.changed.length ≤ (tables g).rank a :=
+  h.revisions.rank
 
 theorem Batch.progress (h : Batch g a es w) (same : a = w.table) : w.changed = [] := by
   have cost := h.charge
@@ -129,24 +178,13 @@ private def revise (g : Rules α ι ε) (a : Table α) (e : Demand α) :
       if eq : a[i] = next then
         .found ⟨a,[]⟩ ⟨⟨(tables g).refl _,by
           simp only [List.forall_mem_singleton]
-          exact ⟨_,getElem?_pos a i hi,eq ▸ incoming⟩⟩,fun _ h => h.1,fun _ _ => rfl,by simp⟩
+          exact ⟨_,getElem?_pos a i hi,eq ▸ incoming⟩⟩,fun _ h => h.1,.empty⟩
       else
         let b := a.set i next
         have here : b[i]? = some next := by simp [b]
         have other : ∀ j ≠ i, a[j]? = b[j]? := by intro j ne; simp [b,Ne.symm ne]
-        have enlarged : (tables g).le a b := by
-          refine (Domain.arrays_iff _).mpr ⟨by simp [b],?_⟩
-          intro j x y hx hy
-          by_cases h : j = i
-          · subst j
-            rw [getElem?_pos a i hi] at hx
-            cases Option.some.inj hx
-            cases Option.some.inj (here.symm.trans hy)
-            exact old
-          cases Option.some.inj (hx.symm.trans ((other _ h).trans hy))
-          exact g.domain.refl _
         .found ⟨b,[i]⟩ (by
-          refine ⟨⟨enlarged,?_⟩,?_,?_,?_⟩
+          refine ⟨⟨set_extends a i hi old,?_⟩,?_,.put .empty i hi old eq⟩
           · simp only [List.forall_mem_singleton]; exact ⟨next,here,incoming⟩
           · rintro c ⟨le,cs⟩
             obtain ⟨size,atPC⟩ := (Domain.arrays_iff _).mp le
@@ -158,10 +196,7 @@ private def revise (g : Rules α ι ε) (a : Table α) (e : Demand α) :
               obtain ⟨z,hz,inc⟩ := cs e (by simp)
               cases Option.some.inj (hy.symm.trans hz)
               exact best _ (atPC i _ _ (getElem?_pos a i hi) hy) inc
-            exact atPC j x y ((other _ h).trans hx) hy
-          · simpa using other
-          · exact ((tables g).growth enlarged).resolve_left fun same =>
-              eq (Option.some.inj ((getElem?_pos a i hi).symm.trans (same ▸ here))))
+            exact atPC j x y ((other _ h).trans hx) hy)
   else .failed (g.missing i) (by
     rintro b ⟨le,cs⟩
     obtain ⟨_,hit,_⟩ := cs e (by simp)
@@ -170,26 +205,19 @@ private def revise (g : Rules α ι ε) (a : Table α) (e : Demand α) :
 omit [DecidableEq α] in
 private theorem Batch.then (first : Batch g a [e] w) (rest : Batch g w.table es t) :
     Batch g a (e :: es) ⟨t.table,t.changed ++ w.changed⟩ := by
-  refine ⟨⟨(tables g).trans first.covers.1 rest.covers.1,?_⟩,?_,?_,?_⟩
+  refine ⟨⟨(tables g).trans first.covers.1 rest.covers.1,?_⟩,?_,first.revisions.append rest.revisions⟩
   · simp only [List.forall_mem_cons]
     exact ⟨includes_weaken rest.covers.1 (first.covers.2 _ (by simp)),rest.covers.2⟩
   · intro c cs
     rw [Covers,List.forall_mem_cons] at cs
     exact rest.least c ⟨first.least c ⟨cs.1,by simpa using cs.2.1⟩,cs.2.2⟩
-  · intro i missed
-    simp only [List.mem_append,not_or] at missed
-    exact (first.same _ missed.2).trans (rest.same _ missed.1)
-  · have h := first.charge
-    have k := rest.charge
-    simp only [List.length_append]
-    omega
 
 private def collect {answer : Work α → Prop} {failure : Prop} (g : Rules α ι ε) (a : Table α) (es : List (Demand α)) (changed : List Nat)
     (done : ∀ w, Batch g a es w → answer ⟨w.table,w.changed ++ changed⟩)
     (bad : (∀ b, ¬Covers g a es b) → failure) : Decision ε answer failure :=
   match es with
   | [] => .found ⟨a,changed⟩ (done ⟨a,[]⟩
-      ⟨⟨(tables g).refl a,by simp⟩,fun _ h => h.1,fun _ _ => rfl,by simp⟩)
+      ⟨⟨(tables g).refl a,by simp⟩,fun _ h => h.1,.empty⟩)
   | e :: es =>
     match revise g a e with
     | .failed why no => .failed why (bad fun b h => no b ⟨h.1,by simpa using h.2 e (by simp)⟩)

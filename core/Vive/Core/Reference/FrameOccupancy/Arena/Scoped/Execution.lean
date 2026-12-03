@@ -24,7 +24,7 @@ theorem Scheduled.returned (s : Scheduled c policy args outside tags (.returned 
   obtain ⟨forest,rights,store⟩ := s
   cases forest with | done _ ret _ => exact ⟨store,_,_,rfl,ret.2,rights.ledger⟩
 
-private theorem Certificate.start (law : Certificate c) (typed : Inputs p.records c.root.decl args)
+theorem Certificate.start (law : Certificate c) (typed : Inputs p.records c.root.decl args)
     (initial : Initial tags c.root.decl args m outside) (store : Valid p.records tags m) :
     Scheduled c policy args outside tags (Execution.start c.root args banks) m := by
   have first : Began c c.root args := ⟨⟨_,c.included,c.resolved⟩,by simpa using c.local_,typed⟩
@@ -32,7 +32,7 @@ private theorem Certificate.start (law : Certificate c) (typed : Inputs p.record
     .active ⟨first,first.enter,⟨_,.root,.entry⟩⟩
   exact ⟨live,⟨by simpa [holdings,Execution.start,worker,pile,Machine.frame,law.entered typed] using initial.1,initial.2⟩,store⟩
 
-private theorem Scheduled.step (s : Scheduled c policy args outside tags task w.memory) (law : Certificate c)
+theorem Scheduled.step (s : Scheduled c policy args outside tags task w.memory) (law : Certificate c)
     (event : Hosted.Event driver p cfg policy task w host last v after) (accounted : Hosted.Accounted driver p bond)
     (funds : Hosted.total bond task host .capacity + pending .capacity w.memory ≤ w.memory.held) :
     ∃ later, Extends w.memory tags v.memory later ∧ Scheduled c policy args outside later last v.memory ∧
@@ -42,7 +42,7 @@ private theorem Scheduled.step (s : Scheduled c policy args outside tags task w.
     (grow.needs s.store (s.access law)) (grow.valid s.store) (by omega)
   exact ⟨next,grow,⟨forest,⟨ledger,tree⟩,stored⟩,held⟩
 
-private theorem Scheduled.path (s : Scheduled c policy args outside tags task w.memory) (law : Certificate c)
+theorem Scheduled.path (s : Scheduled c policy args outside tags task w.memory) (law : Certificate c)
     (answers : Hosted.Respondent p c.names driver) (accounted : Hosted.Accounted driver p bond)
     (funds : Hosted.total bond task host .capacity + pending .capacity w.memory ≤ w.memory.held)
     (ran : Hosted.run driver p cfg policy task (w,host) ticks admit = .ok (last,v,after)) :

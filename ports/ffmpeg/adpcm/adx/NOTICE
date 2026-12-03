@@ -1,6 +1,0 @@
-The checked ADX codec and parser are adapted from FFmpeg 8.1.1
-libavcodec/adx.c, adxdec.c, adxenc.c and adx_parser.c.
-Copyright (c) 2001,2003 BERO and (c) 2011 Justin Ruggles.
-These files and the retained upstream patch context are licensed under
-the GNU Lesser General Public License, version 2.1 or later. FFmpeg's
-COPYING.LGPLv2.1 accompanies the pinned source archive.

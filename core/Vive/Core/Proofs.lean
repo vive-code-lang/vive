@@ -1,4 +1,5 @@
 import Vive.ControlFlow.LoopEntry
+import Vive.Core.Instantiation.ReachProof
 import Vive.IEEE.SqrtBounds
 import Vive.Core.CursorReference
 import Vive.Core.ExclusiveSliceBounds
@@ -70,10 +71,9 @@ import Vive.Core.Reference.FrameOccupancy.Lifetime
 import Vive.Core.Reference.FrameOccupancy.Backing
 import Vive.Core.Reference.Interleaving.UnwindProof
 import Vive.Core.Reference.Interleaving.Authority
-import Vive.Core.Reference.Refusal
 import Vive.Core.Reference.Interleaving.Serial
 import Vive.Core.Reference.FrameOccupancy.Arena.Execution
-import Vive.Core.Reference.FrameOccupancy.Arena.Scoped.Execution
+import Vive.Core.Reference.FrameOccupancy.Arena.Scoped
 import Vive.Core.Reference.FrameOccupancy.Arena.Persistence
 import Vive.Core.Reference.FrameOccupancy.Arena.Explore
 import Vive.Core.Reference.FrameOccupancy.Arena.Grants
@@ -93,6 +93,7 @@ import Vive.Core.Optimize.ElisionProof
 import Vive.Core.Effects.Execution
 import Vive.Core.Reference.Provider
 import Vive.Core.Reference.Interleaving.Projected
+import Vive.Core.Reference.Interleaving.Runnable.Execute
 
 /-! The full Core library builds these standalone proofs, and `Audit.lean`
 checks the axioms they use. -/

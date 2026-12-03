@@ -303,12 +303,12 @@ structure NativeProduct where
   header : Option String
   remarks : Array AccessRemark
 
-def render (recipe : Recipe) : Result NativeProduct := do
+def Recipe.prepare (recipe : Recipe) : Result (Checked × Native.Lowering) := do
   let sigs := SSA.signatures (recipe.bodies.map (·.decl))
   let graph := ByteLiterals.intern {
     records := recipe.records, procs := recipe.bodies.map (·.open sigs),
     residentEdits := recipe.residents}
-  let (root, symbol) := recipe.roots.head!
+  let root := recipe.roots.head!.1
   let effects := Std.HashMap.ofList recipe.effects
   let options : Optimizer.Options := if recipe.optimize then {} else
     {contexts := false, variants := false, differenceBounds := false, loopLowering := false, accesses := false}
@@ -317,6 +317,11 @@ def render (recipe : Recipe) : Result NativeProduct := do
   let l ← Native.Lowering.prepare graph root "vv_" (!recipe.freshBanks) (freshBanks := recipe.freshBanks)
     (admittedByteLoans := true) (separate := true) (options := options)
     (imported := fun n k => (effects[n]?).getD (CallSummary.unknown k))
+  return (graph, l)
+
+def render (recipe : Recipe) : Result NativeProduct := do
+  let (graph, l) ← recipe.prepare
+  let (root, symbol) := recipe.roots.head!
   let mut decls := [Native.exportHeader l.fpEnvironment]
   if l.frames.runtime || recipe.runtime then decls := "#include \"vive_frame.h\"" :: decls
   let concurrent := graph.procs.any fun q => Parallel.hasGate q || q.decl.threadSafeForeign ||

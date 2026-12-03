@@ -1,7 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-# MPEG-2 linear and nonlinear quantizer steps from FFmpeg mpegvideodata.c.
-places: word
-arithmetic wrapping
-fn mpeg12_qscale code nonlinear -> scale
-  if nonlinear return ((8 + (code & 7)) << (code >> 3)) - 8
-  return code << 1

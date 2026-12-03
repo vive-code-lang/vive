@@ -1,8 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-# The class objects have public, stable C addresses.
-table class_context u8
-  "AVCodecContext"
-end
-table class_subtitle u8
-  "AVSubtitleRect"
-end

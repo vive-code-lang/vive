@@ -7,6 +7,7 @@ Use the loop study when a change to an optimizer pass affects compilation time. 
 Build each checkout with `./dev build` using its pinned Lean toolchain. Run the commands from the repository root, with the two built Core directories as arguments. `--stage loops` selects the loop fixtures. Omitting `--stage` selects the [historical indexing experiment](#indexed-range-planning) and prepares its original compilers.
 
 ```sh
+./benchmarks/bench inputs ffmpeg
 before=/path/to/before/core
 after=/path/to/after/core
 work=$(mktemp -d)

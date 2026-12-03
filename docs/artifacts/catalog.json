@@ -42,15 +42,6 @@
       "bytes": 16230527
     }
   ],
-  "ports": [
-    {
-      "tag": "evidence-2026-11-05",
-      "asset": "ports.tar.gz",
-      "git_source": "024f6d58d2060cc162b623c38ca296cfc50fe370",
-      "directory": "ports/ffmpeg/results",
-      "bytes": 833383
-    }
-  ],
   "research": [
     {
       "tag": "evidence-2026-11-05",
@@ -148,17 +139,6 @@
       "directory": "docs/research/results",
       "bytes": 1539738,
       "source_revision": "e271d4dfe740fa8d1e8f69b334180666f5c2f911"
-    }
-  ],
-  "defradb-indexed-reopen-development": [
-    {
-      "tag": "evidence-2026-11-05",
-      "asset": "defradb-indexed-reopen-development-20261124.tar.gz",
-      "bytes": 201827,
-      "directory": ".research-cache/evidence/pattern-in-scope/defradb-indexed-reopen-development-20261124",
-      "inventory": "docs/artifacts/inventories/defradb-indexed-reopen-development-20261124.json",
-      "restore_format": "evidence-cache-v1",
-      "source_revision": "8da00dc575cd8f9b58e26c610fedf8bd8f3bf3cf"
     }
   ],
   "defradb-ordering-durability": [
@@ -4157,33 +4137,6 @@
       "restore_format": "evidence-cache-v1"
     }
   ],
-  "ffmpeg-811-surface-functional-checkpoint": [
-    {
-      "tag": "evidence-2026-11-05",
-      "asset": "ffmpeg-811-surface-functional-checkpoint-20261117.tar.gz",
-      "directory": "ports/ffmpeg/checkpoints/2026-11-17/receipts",
-      "bytes": 6224977,
-      "source_revision": "5d987402c84957f9859a67caa149c4b697d7b605"
-    }
-  ],
-  "ffmpeg-811-linux-software-fate": [
-    {
-      "tag": "evidence-2026-11-05",
-      "asset": "ffmpeg-811-linux-software-fate-20261117.tar.gz",
-      "directory": "ports/ffmpeg/checkpoints/2026-11-17/linux-receipts",
-      "bytes": 14013234,
-      "source_revision": "863d1dd73dcda7df1e7c50cabc5e5e44451a6b89"
-    }
-  ],
-  "vorbis-811-registered-20261117": [
-    {
-      "tag": "evidence-2026-11-05",
-      "asset": "vorbis-811-registered-20261117.tar.gz",
-      "directory": "ports/ffmpeg/vorbis/receipts",
-      "bytes": 1575206,
-      "source_revision": "596aa968f8764249ea82844578e0cac0650caba7"
-    }
-  ],
   "scalar-match-value-linux-20261118": [
     {
       "tag": "evidence-2026-11-05",
@@ -4319,24 +4272,6 @@
       "directory": ".research-cache/evidence/pattern-in-scope/copyable-outcome-matches-linux-20261118",
       "inventory": "docs/artifacts/inventories/copyable-outcome-matches-linux-20261118.json",
       "restore_format": "evidence-cache-v1"
-    }
-  ],
-  "ffmpeg-811-combined-969": [
-    {
-      "tag": "evidence-2026-11-05",
-      "asset": "ffmpeg-811-combined-969-20261118.tar.gz",
-      "directory": "ports/ffmpeg/checkpoints/2026-11-18/combined-969",
-      "bytes": 11589939,
-      "source_revision": "e62b9fd94c63e8eb4c32779f34d2d74e72ffe420"
-    }
-  ],
-  "ffmpeg-811-combined-988": [
-    {
-      "tag": "evidence-2026-11-05",
-      "asset": "ffmpeg-811-combined-988-20261118.tar.gz",
-      "directory": "ports/ffmpeg/checkpoints/2026-11-18/combined-988",
-      "bytes": 29880368,
-      "source_revision": "451d9f652deca892c712e3b9ecdf8dcef554b2b9"
     }
   ],
   "cpu-applications-20261122": [

@@ -31,12 +31,12 @@ def main():
     args=parser.parse_args()
     out=args.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     core=ROOT/'core';native=core/'.lake/build/bin/nativeC';lake=args.lake.absolute()
-    provider=ROOT/'ports/ffmpeg/av1_obu/header.vive'
+    provider=AV1/'header.vive'
     pin=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
     built=subprocess.check_output(['git','rev-parse',args.core_tools_built_from],cwd=ROOT,text=True).strip()
     assert not subprocess.check_output(['git','diff',built,pin,'--','core'],cwd=ROOT,text=True).strip()
     assert not subprocess.check_output(['git','status','--porcelain','--','core','surface/compiler',
-        str(AV1.relative_to(ROOT)),'ports/ffmpeg/av1_obu'],cwd=ROOT,text=True).strip()
+        str(AV1.relative_to(ROOT))],cwd=ROOT,text=True).strip()
     data=dict(status='running',route='matched-av1-header-costs-v1',source_revision=pin, storage_compiler_revision=LAST_PYTHON,
         core_tools_built_from=built,source_dirty=False,control_freeze='4725452c',guard_freeze='2c047996',
         normal_admission=False,whole_agent_gate=False,application_comparison=False,

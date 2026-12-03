@@ -13,10 +13,11 @@ private theorem Active.live (a : Active c policy q args f) (control : Hosted.Con
   obtain ⟨typed,parked⟩ := a.now.typed a.start.valid
   have known := Hosted.stays control a.start.proc a.past.choose_spec.1
   obtain ⟨_,here,_⟩ := a.now
-  refine ⟨a.past,⟨known,typed,?_,?_⟩,parked,a.start.valid⟩
+  have inside := Hosted.currentPC (control.body known) (Hosted.plain a.start.body a.past.choose_spec.1) a.past.choose_spec.2
+  refine ⟨a.past,inside,⟨known,typed,?_,?_⟩,parked,a.start.valid⟩
   · intro _ _ _ _ _ _ _ _ _ site target prep
     obtain ⟨member,cap,_⟩ := here.called site target prep
-    exact ⟨⟨_,member,Hosted.found target⟩,cap.typed.arity⟩
+    exact ⟨⟨_,member,Hosted.found target⟩,cap.typed⟩
   · intro _ _ _ site l r
     obtain ⟨first,last⟩ := here.workers site l r
     exact ⟨⟨first.proc,first.valid⟩,last.proc,last.valid⟩
