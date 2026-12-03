@@ -308,8 +308,10 @@ fn probe() -> out:word
   for header in ["k, in Kind","k in [Kind::+]"] do
     if (Source.parse (family.replace "k in Kind" header)).isOk then
       throw (IO.userError s!"accepted invalid static family header 'for {header}'")
-  let (members,program) ← unit family
-  framedEdits (fileCatalog members program) program [("probe","7","8")]
+  let table := (family.replace "k in Kind" "k in [\n    7,\n  ]").replace "invoke copy 7" "invoke copy k"
+  for source in [family,table] do
+    let (members,program) ← unit source
+    framedEdits (fileCatalog members program) program [("probe","7","8")]
   let (scope,workers) ← unit "namespace ns # local calls
 arithmetic wrapping # increment modulo the word width
 fn increment(val x:word) -> y:word
