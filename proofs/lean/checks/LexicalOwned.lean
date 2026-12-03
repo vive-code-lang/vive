@@ -8,7 +8,12 @@ open Vive.Core Vive.Compiler Vive.Compiler.Correspondence
 run_cmd do
   let dir := "../../surface/tests/"
   let provider := dir ++ "resources/count-iteration/preserved/provider.vive"
+  let host := dir ++ "host-fields/captures/provider.vive"
   for (path,lib,name) in [
+      ("host-fields/captures/indexed/candidate.vive",host,"called"),
+      ("numeric/shifts/host.vive",host,"run"),
+      ("numeric/bitwise/host.vive",host,"selected"),
+      ("numeric/division/host.vive",host,"run"),
       ("collections/counted/candidate.vive","../../core/std/owned_vector.vive","run"),
       ("pattern-in-scope/sources/helper/keep.vive",provider,"read_work"),
       ("pattern-scope-composition/sources/modules/entry.vive",provider,"run")] do
