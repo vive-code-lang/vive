@@ -27,9 +27,10 @@ def Mode.inspect (p : Checked) (root symbol : String) (unit : C.TranslationUnit)
 abbrev Chain (source optimized : Checked) (root symbol : String) (unit : C.TranslationUnit) (mode : Mode := .single) :=
   Rendered.Chain source optimized root symbol unit (fun p notes => Group.Image p root symbol unit notes mode.rules)
 
-def compose (source optimized : Checked) (root symbol : String) (unit : C.TranslationUnit) (mode : Mode := .single) :
+def compose (source optimized : Checked) (root symbol : String) (unit : C.TranslationUnit) (mode : Mode := .single)
+    (choices : List Optimization.Worker := []) :
     Result (Chain source optimized root symbol unit mode) :=
-  composeWith source optimized root symbol unit (fun p notes => mode.inspect p root symbol unit notes)
+  composeWith source optimized root symbol unit (fun p notes => mode.inspect p root symbol unit notes) choices
 
 structure Issued (source : Checked) (l : Native.Lowering) (root : String) (mode : Mode := .single) where
   unit : C.TranslationUnit
@@ -40,6 +41,6 @@ def verify (source : Checked) (l : Native.Lowering) (root : String) (mode : Mode
     (product := Emitted.read l) :
     Result (Issued source l root mode) := do
   let ⟨u,h⟩ ← product
-  return ⟨u,h,← compose source l.graph root (l.toModule.symbol root) u mode⟩
+  return ⟨u,h,← compose source l.graph root (l.toModule.symbol root) u mode (Optimization.choices l)⟩
 
 end Vive.Compiler.Rendered.Groups

@@ -40,11 +40,17 @@ def exercise(work):
         raw[0] = first
         assert accept(data, len(data), index, C.byref(result)) and result.value == expected
 
+    queue = FIXTURES / "packages/queue"
+    vive.build(queue, work / "queue.a", kind="static", cc=CC, cache=work / "cache", header=work / "queue.h")
+    subprocess.run([os.environ.get("CXX", "c++"), "-std=c++11", "-I", work, "-I", vive.runtime,
+                    queue / "client.cc", work / "queue.a", "-o", work / "queue"], check=True)
+    subprocess.run([work / "queue"], check=True)
+
     src = work / "index.vive"
     shutil.copyfile(FIXTURES / "typed_modules/std_map.vive", src)
     subprocess.run([sys.executable, "-I", "-m", "vive", "check", src], check=True)
     stage_native(work, package, src)
-    print("Mixed package, warm cache, borrowed bytes, staged C++ build, installed map and IEEE rows passed.")
+    print("Mixed package, warm cache, borrowed bytes, C++ ownership, staged build, installed map and IEEE rows passed.")
 
 
 def stage_native(work, package, src):

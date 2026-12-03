@@ -34,3 +34,12 @@ fn row_chain(a:bytes, b:bytes, edit out:mutbytes, val count:word)
     mag = bits & 0x7fffffff
     select.lt bits 0x7f800000 mag 0x7fc00000 bits
     out.u32le[offset] = bits
+
+fn row_shift(edit data:mutbytes, start count:word)
+  let x one:f32
+  one = 1.0
+  for i in 0..count
+    raw = data.u32le[i *% 4]
+    fp.from_bits x raw ?
+    y = ambient_f32_add(x, one)?
+    data.u32le[start +% i *% 4] = y.bits & 0x7fffffff

@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.Unseen
+import Vive.Core.Result
 import Vive.Surface.Document
 import Vive.Surface.Declarations
 import Vive.Surface.Elaboration
@@ -88,27 +90,29 @@ def Interface.insertMember (m : Interface) (f : Member) : Result Interface := do
   if m.members.contains f.name.text || m.forwards.contains f.name.text || m.schemes.contains f.name.text then throw s!"{m.path}:{f.name.line}: duplicate shared declaration {f.name.text}"
   return {m with members := m.members.insert f.name.text f, order := m.order.push f.name.text}
 
+def singleton? (xs : Array α) : Option α :=
+  if h : xs.size = 1 then some xs[0] else none
+
+def schemeSlot (binder : Token) : Option TypeRef → Bool
+  | some (.named n) => n.text == binder.text || n.text == "Bool"
+  | _ => false
+
+def schemeForm (d : Decl) (f : FunctionDecl) (binder : Token) :=
+  d.isPublic && f.effects.isNone && f.exits.isEmpty && (f.body matches .statements _) &&
+    schemeSlot binder f.result && f.params.all (fun p => p.mode == .value && schemeSlot binder p.type)
+
 /-- Each required payload contains one self-contained numeric definition with
     value inputs in its binder or intrinsic Bool. -/
 def schemeHeader (path : String) (source : ParsedModule) : Result Decl := do
   unless source.imports.isEmpty do throw s!"{path}: package schemes must be self-contained"
-  let [d] := source.declarations.toList | throw s!"{path}: a package scheme unit must contain one definition"
+  let some d := singleton? source.declarations | throw s!"{path}: a package scheme unit must contain one definition"
   let .function f := d.value | throw s!"{path}: expected a Source scheme definition"
-  let [binder] := f.typeParameters.toList | throw s!"{path}: expected one numeric binder"
-  unless d.isPublic && f.effects.isNone && f.exits.isEmpty && (f.body matches .statements _) &&
-      f.result.any (fun t => match t with
-        | .named n => n.text == binder.text || n.text == "Bool"
-        | _ => false) &&
-      f.params.all (fun p => p.mode == .value &&
-        p.type.any (fun t => match t with
-          | .named n => n.text == binder.text || n.text == "Bool"
-          | _ => false)) do
+  let some binder := singleton? f.typeParameters | throw s!"{path}: expected one numeric binder"
+  unless schemeForm d f binder do
     throw s!"{path}: package schemes require a pure public Source definition with binder/Bool inputs and result"
   return d
 
-def sourceScheme (path : String) (document : Authoring.Document) (unit : ParsedModule) (d : Decl) : Result SourceScheme := do
-  let isolated := {unit with imports := #[], declarations := #[d]}
-  discard <| schemeHeader path isolated
+def schemeText (path : String) (document : Authoring.Document) (unit : ParsedModule) (d : Decl) : Result String := do
   let some first := document.characterOffset? d.span.1.toSite |
     throw s!"{path}: invalid authored scheme declaration coordinates"
   let some last := document.characterOffset? d.span.2.toSite |
@@ -117,50 +121,60 @@ def sourceScheme (path : String) (document : Authoring.Document) (unit : ParsedM
   unless first <= last && stop <= document.characterLength do
     throw s!"{path}: invalid authored scheme declaration extent"
   let definition := document.extractCharacters first stop
-  let source := "module " ++ unit.name.text ++ ";\n" ++ definition ++ "\n"
+  return "module " ++ unit.name.text ++ ";\n" ++ definition ++ "\n"
+
+def isolatedScheme (unit : ParsedModule) (d : Decl) := {unit with imports := #[], declarations := #[d]}
+
+def sourceScheme (path : String) (document : Authoring.Document) (unit : ParsedModule) (d : Decl) : Result SourceScheme := do
+  let isolated := isolatedScheme unit d
+  discard <| schemeHeader path isolated
+  let source ← schemeText path document unit d
   return ⟨source,isolated,← Elaboration.checkScheme path isolated d⟩
+
+def Interface.collectImport (path : String) (m : Interface) (i : ImportDecl) : Result Interface := do
+  if let some prior := m.imports[i.alias.text]? then
+    if prior != i.path.text then failAt path i.alias.toSite "S_IMPORT" s!"ambiguous shared type qualifier {i.alias.text}"
+  return {m with imports := m.imports.insert i.alias.text i.path.text}
+
+/-- Numeric declarations in the same unit share a lazily indexed document. -/
+def Interface.collectDeclaration (source : ParsedModule) (path : String) (body : Bool) (sourceText : String)
+    (state : Interface × Option Authoring.Document) (d : Decl) : Result (Interface × Option Authoring.Document) := do
+  let (m,document) := state
+  match d.value with
+  | .implements .. | .projection .. => return state
+  | .function f =>
+    let m := m.noteProcedure d.name.text path d.name.toSite (!d.isPublic)
+    if body && !d.isPublic then return (m,document)
+    if !f.typeParameters.isEmpty then
+      unless body && !sourceText.isEmpty do
+        failAt path d.name.toSite "S_UNSUPPORTED" "a package scheme requires an authored Source definition"
+      if m.schemes.contains d.name.text || m.members.contains d.name.text ||
+          m.types.contains d.name.text || m.core.contains d.name.text || m.forwards.contains d.name.text then
+        failAt path d.name.toSite "S_DUPLICATE" "duplicate shared scheme declaration"
+      let doc := match document with
+        | some doc => doc
+        | none => Authoring.Document.ofString sourceText
+      let payload ← sourceScheme path doc source d
+      return ({m with schemes := m.schemes.insert d.name.text payload},some doc)
+    if !body && !(f.body matches .signature) then
+      failAt path d.name.toSite "S_SIGNATURE" "a package interface declares procedures without bodies"
+    if f.body matches .forwarding .. then
+      if m.members.contains d.name.text || m.forwards.contains d.name.text then
+        failAt path d.name.toSite "S_DUPLICATE" s!"duplicate shared declaration {d.name.text}"
+      return ({m with forwards := m.forwards.insert d.name.text d,order := m.order.push d.name.text},document)
+    let some result := f.result | failAt path d.name.toSite "S_SIGNATURE" "a shared procedure needs a result contract"
+    if f.params.any (·.type.isNone) then failAt path d.name.toSite "S_SIGNATURE" "a shared parameter requires an explicit type"
+    let m ← m.insertMember ⟨d.name,d.isPublic,f.params,result,f.effects.getD #[],f.exits⟩
+    return (m,document)
+  | _ =>
+    if m.types.contains d.name.text || m.schemes.contains d.name.text then failAt path d.name.toSite "S_DUPLICATE" s!"duplicate shared type {d.name.text}"
+    return ({m with types := m.types.insert d.name.text d},document)
 
 def Interface.collect (m : Interface) (source : ParsedModule) (path : String) (body : Bool)
     (sourceText : String := "") : Result Interface := do
   if source.name.text != m.name then failAt path source.name.toSite "S_MODULE" s!"expected module {m.name}, found {source.name.text}"
-  let mut m := m
-  let mut document : Option Authoring.Document := none
-  for i in source.imports do
-    if let some prior := m.imports[i.alias.text]? then
-      if prior != i.path.text then failAt path i.alias.toSite "S_IMPORT" s!"ambiguous shared type qualifier {i.alias.text}"
-    m := {m with imports := m.imports.insert i.alias.text i.path.text}
-  for d in source.declarations do
-    match d.value with
-    | .implements .. | .projection .. => continue
-    | .function f =>
-      m := m.noteProcedure d.name.text path d.name.toSite (!d.isPublic)
-      if body && !d.isPublic then continue
-      if !f.typeParameters.isEmpty then
-        unless body && !sourceText.isEmpty do
-          failAt path d.name.toSite "S_UNSUPPORTED" "a package scheme requires an authored Source definition"
-        if m.schemes.contains d.name.text || m.members.contains d.name.text ||
-            m.types.contains d.name.text || m.core.contains d.name.text || m.forwards.contains d.name.text then
-          failAt path d.name.toSite "S_DUPLICATE" "duplicate shared scheme declaration"
-        let doc := match document with
-          | some doc => doc
-          | none => Authoring.Document.ofString sourceText
-        document := some doc
-        let payload <- sourceScheme path doc source d
-        m := {m with schemes := m.schemes.insert d.name.text payload}
-        continue
-      if !body && !(f.body matches .signature) then
-        failAt path d.name.toSite "S_SIGNATURE" "a package interface declares procedures without bodies"
-      if f.body matches .forwarding .. then
-        if m.members.contains d.name.text || m.forwards.contains d.name.text then
-          failAt path d.name.toSite "S_DUPLICATE" s!"duplicate shared declaration {d.name.text}"
-        m := {m with forwards := m.forwards.insert d.name.text d,order := m.order.push d.name.text}
-        continue
-      let some result := f.result | failAt path d.name.toSite "S_SIGNATURE" "a shared procedure needs a result contract"
-      if f.params.any (·.type.isNone) then failAt path d.name.toSite "S_SIGNATURE" "a shared parameter requires an explicit type"
-      m ← m.insertMember ⟨d.name,d.isPublic,f.params,result,f.effects.getD #[],f.exits⟩
-    | _ =>
-      if m.types.contains d.name.text || m.schemes.contains d.name.text then failAt path d.name.toSite "S_DUPLICATE" s!"duplicate shared type {d.name.text}"
-      m := {m with types := m.types.insert d.name.text d}
+  let m ← source.imports.foldlM (Interface.collectImport path) m
+  let (m,_) ← source.declarations.foldlM (Interface.collectDeclaration source path body sourceText) (m,none)
   return m
 
 def textToken (text : String) : Token := (Site.atPosition 0 0).token text
@@ -217,7 +231,7 @@ def Member.api (f : Member) : Json :=
     ("params",toJson (f.params.map fun p => Json.arr #[.str p.name.text,.str p.mode.spelling,typeToJson p.type.get!])),
     ("result",typeToJson f.result),("exits",exits)]
 
-private def memberFrom (j : Json) : Result Member := do
+def memberFrom (j : Json) : Result Member := do
   let name ← j.getObjValAs? String "name"
   let params ← (← j.getObjValAs? (Array Json) "params").mapM fun v => do
     let #[.str n,.str mode,ty] ← v.getArr? | throw "invalid shared parameter"
@@ -355,45 +369,117 @@ def Scope.type (s : Scope) (m : Interface) (name : String) : Result (Interface �
   if let some d := m.types[name]? then return (m,d)
   throw s!"{m.path}: unknown or private shared type {name}"
 
-private def reexported (scope : Scope) (source from_ : Interface) (t : TypeRef) : Result TypeRef := do
-  let reference := fun (n : Token) => do
-    if ["Bool","Bytes","Words"].contains n.text && !from_.types.contains n.text then return n
-    let (owner,d) ← scope.type from_ n.text
-    if owner.origin == source.origin then return {n with text := d.name.text}
-    let pkg := (owner.package.splitOn "@").head!
-    return {n with text := pkg ++ "." ++ owner.name ++ "." ++ d.name.text}
+def reexportName (scope : Scope) (source from_ : Interface) (n : Token) : Result Token := do
+  if ["Bool","Bytes","Words"].contains n.text && !from_.types.contains n.text then return n
+  let (owner,d) ← scope.type from_ n.text
+  if owner.origin == source.origin then return {n with text := d.name.text}
+  let pkg := (owner.package.splitOn "@").head!
+  return {n with text := pkg ++ "." ++ owner.name ++ "." ++ d.name.text}
+
+def reexported (scope : Scope) (source from_ : Interface) (t : TypeRef) : Result TypeRef := do
+  let reference := reexportName scope source from_
   match t with
   | .named n => return .named (← reference n)
   | .result ok err => return .result (← reference ok) (← reference err)
   | .host _ => return t
 
-private structure ExportState where
+structure ExportState where
   signatures : Std.HashMap String Member := {}
   active : Std.HashSet String := {}
 
-private partial def forwarded (scope : Scope) (m : Interface) (name : String) :
-    StateT ExportState (Except String) Member := do
-  if let some f := m.members[name]? then return f
-  let key := memberName m.package m.name name
-  if let some f := (← get).signatures[key]? then return f
-  let some d := m.forwards[name]? | throw s!"{m.path}: unknown or private member {m.name}.{name}"
-  if (← get).active.contains key then throw s!"{m.path}:{d.name.line}: cyclic forwarding declarations are unsupported"
+structure ForwardTarget where
+  owner : Interface
+  callee : String
+  bindings : Array (Token × Expr)
+
+def forwardTarget (scope : Scope) (m : Interface) (name : String) (d : Decl) : Result ForwardTarget := do
   let .function {body := .forwarding t bindings,..} := d.value | throw "invalid forwarding declaration"
   let some (qualifier,callee) := qualified t.text | throw s!"{m.path}:{t.line}: forwarding requires an imported public function"
   let some targetName := m.imports[qualifier]? | throw s!"{m.path}:{t.line}: qualification requires an import of {qualifier}"
   let owner ← scope.module? targetName
-  modify fun s => {s with active := s.active.insert key}
   owner.checkVisibility callee (m.procedureSite name).1 t.toSite true
-  let target ← forwarded scope owner callee
-  let bound := Std.HashSet.ofList (bindings.toList.map (·.1.text))
+  return ⟨owner,callee,bindings⟩
+
+def forwardMember (scope : Scope) (m : Interface) (d : Decl) (route : ForwardTarget) (target : Member) : Result Member := do
+  let bound := Std.HashSet.ofList (route.bindings.toList.map (·.1.text))
   let mut params := #[]
   for p in target.params do
     unless bound.contains p.name.text do
-      params := params.push {p with type := some (← reexported scope m owner p.type.get!)}
-  let f := {name := d.name,public := true,params,result := ← reexported scope m owner target.result,
-            effects := target.effects,exits := #[] : Member}
-  modify fun s => {s with active := s.active.erase key,signatures := s.signatures.insert key f}
-  return f
+      params := params.push {p with type := some (← reexported scope m route.owner p.type.get!)}
+  return {name := d.name,public := true,params,result := ← reexported scope m route.owner target.result,
+          effects := target.effects,exits := #[]}
+
+private def owners (s : Scope) := default :: s.modules.toList.map Prod.snd
+
+private theorem imported_owner {s : Scope} (run : s.module? n = .ok m) : m ∈ owners s := by
+  unfold Scope.module? at run
+  split at run <;> try contradiction
+  rename_i key _
+  cases Except.ok.inj run
+  rw [Std.HashMap.getElem!_eq_getD_default,Std.HashMap.getD_eq_getD_getElem?]
+  cases hit : s.modules[key]? with
+  | none => exact .head _
+  | some module => exact .tail _ (List.mem_map.mpr ⟨(key,module),Std.HashMap.mem_toList_iff_getElem?_eq_some.mpr hit,rfl⟩)
+
+private theorem target_owner (run : forwardTarget scope m n d = .ok r) : r.owner ∈ owners scope := by
+  unfold forwardTarget at run
+  repeat' first
+    | (cases Except.ok.inj run; apply imported_owner; assumption)
+    | obtain ⟨_,_,run⟩ := Vive.Core.Result.bind_ok run
+    | split at run
+    | contradiction
+
+private def candidates (s : Scope) := (owners s).flatMap fun m => m.forwards.keys.map (memberName m.package m.name)
+
+open Classical in
+private noncomputable def remaining (s : Scope) (m : Interface) (seen : Std.HashSet String) :=
+  (if m ∈ owners s then 0 else 1, (Analysis.unseen (candidates s) seen).length)
+
+private theorem smaller (here : m.forwards[name]? = some d) (fresh : ¬seen.contains (memberName m.package m.name name))
+    (path : forwardTarget scope m name d = .ok r) :
+    Prod.Lex (· < ·) (· < ·) (remaining scope r.owner (seen.insert (memberName m.package m.name name)))
+      (remaining scope m seen) := by
+  unfold remaining
+  rw [if_pos (target_owner path)]
+  by_cases owner : m ∈ owners scope
+  · rw [if_pos owner]
+    have claimed : name ∈ m.forwards.keys := by
+      simp [Std.HashMap.mem_iff_contains,Std.HashMap.contains_eq_isSome_getElem?,here]
+    have key : memberName m.package m.name name ∈ candidates scope :=
+      List.mem_flatMap.mpr ⟨m,owner,List.mem_map.mpr ⟨name,claimed,rfl⟩⟩
+    exact .right _ (Analysis.unseen_insert_lt key fresh)
+  · rw [if_neg owner]
+    exact .left _ _ (by decide)
+
+/-- Each import enters the finite module table with one more alias active.
+    Completed signatures are shared by later requests. -/
+def forwarded (scope : Scope) (m : Interface) (name : String) :
+    StateT ExportState (Except String) Member := fun st => do
+  if let some f := m.members[name]? then return (f,st)
+  let key := memberName m.package m.name name
+  if let some f := st.signatures[key]? then return (f,st)
+  match here : m.forwards[name]? with
+  | none => throw s!"{m.path}: unknown or private member {m.name}.{name}"
+  | some d =>
+    if busy : st.active.contains key then throw s!"{m.path}:{d.name.line}: cyclic forwarding declarations are unsupported"
+    else
+      match path : forwardTarget scope m name d with
+      | .error e => throw e
+      | .ok route =>
+        have _decreases := smaller here busy path
+        let (target,next) ← forwarded scope route.owner route.callee {st with active := st.active.insert key}
+        let f ← forwardMember scope m d route target
+        return (f,{next with active := next.active.erase key,signatures := next.signatures.insert key f})
+termination_by st => remaining scope m st.active
+decreasing_by exact _decreases
+
+/-- Resolve each local forwarding against the original import scope,
+    sharing the memo with later modules. -/
+def closeMembers (s : Scope) (m : Interface) (state : ExportState) : Result (Interface × ExportState) := do
+  let (members,next) ← m.forwards.foldM (fun (members,prior) name _ => do
+    let (f,next) ← forwarded s m name prior
+    return (members.insert name f,next)) (m.members,state)
+  return ({m with members},next)
 
 /-- A public forwarding has the same interface as its imported target, minus
     arguments supplied by the alias. Types keep their defining module's identity. -/
@@ -402,12 +488,8 @@ def closeExports (s : Scope) (modules : Array Interface) : Result (Scope × Arra
   let mut closed := #[]
   let mut state : ExportState := {}
   for m in modules do
-    let mut members := m.members
-    for (name,_) in m.forwards do
-      let (f,next) ← (forwarded s m name).run state
-      members := members.insert name f
-      state := next
-    let m := {m with members}
+    let (m,next) ← closeMembers s m state
+    state := next
     result := {result with modules := result.modules.insert m.origin m}
     closed := closed.push m
   return (result,closed)

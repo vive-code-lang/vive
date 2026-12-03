@@ -11,7 +11,7 @@ open Vive.Surface (Parse Cursor Token)
 open Vive.Surface.Frame hiding name Declaration
 open Vive.Source (Declaration Line)
 open Declarations (name_iff names_iff Separated)
-open Operands (Operand operand_iff)
+open Operands (Operand)
 open Data (declarationLine)
 
 inductive Parameters (s : Cursor) : List String → Cursor → Prop
@@ -50,7 +50,7 @@ def Assignment (file : Option String) (s : Cursor) (value : Line) (t : Cursor) :
 
 theorem assignment_iff : Reads (Interface.assignment file) s value t ↔ Assignment file s value t := by
   by_cases b : (token s).text = "type" <;>
-    simp [b,Interface.assignment,Assignment,Kind,accept_bind,←name_iff,operand_iff,and_assoc,exists_and_left]
+    simp [b,Interface.assignment,Assignment,Kind,accept_bind,←name_iff,Operands.operand_iff,and_assoc,exists_and_left]
 
 theorem Assignment.span (h : Assignment file s x t) : Span s t := by
   obtain ⟨_,_,kind,_,_,name,_,_,target,_⟩ := h
@@ -62,7 +62,7 @@ def Implementation (file : Option String) (s : Cursor) (decl : Declaration) (t :
       {header := declarationLine file n (["impl",n.text,ty] ++ params),body} = decl
 
 theorem implementation_iff : Reads (Interface.implementation file) s d t ↔ Implementation file s d t := by
-  simp [Implementation,Interface.implementation,parameters_iff,reference_iff,operand_iff,
+  simp [Implementation,Interface.implementation,parameters_iff,reference_iff,Operands.operand_iff,
     braced_iff assignment_iff,and_assoc,exists_and_left]
 
 theorem Implementation.span (h : Implementation file s d t) : Span s t := by
@@ -74,7 +74,7 @@ def Alternative (file : Option String) (s : Cursor) (value : Line) (t : Cursor) 
     ∃ ty, Operand [",",";","}"] (advance u) ty t ∧ declarationLine file n [n.text,ty] = value
 
 theorem alternative_iff : Reads (Interface.alternative file) s line t ↔ Alternative file s line t := by
-  simp [Alternative,Interface.alternative,←name_iff,operand_iff,and_assoc,exists_and_left]
+  simp [Alternative,Interface.alternative,←name_iff,Operands.operand_iff,and_assoc,exists_and_left]
 
 theorem Alternative.span (h : Alternative file s x t) : Span s t := by
   obtain ⟨_,_,n,_,_,ty,_⟩ := h
@@ -98,7 +98,7 @@ def Dynamic (file : Option String) (vis : List String) (s : Cursor) (ds : Array 
       Interface.dynamicDeclarations file vis n ty rows = ds
 
 theorem dynamic_iff : Reads (Interface.dynamic file vis) s ds t ↔ Dynamic file vis s ds t := by
-  simp [Dynamic,Interface.dynamic,←name_iff,operand_iff,cases_iff,and_assoc,exists_and_left]
+  simp [Dynamic,Interface.dynamic,←name_iff,Operands.operand_iff,cases_iff,and_assoc,exists_and_left]
 
 theorem Dynamic.span (h : Dynamic file vis s ds t) : Span s t := by
   obtain ⟨_,_,n,_,_,_,ty,_,rows,_⟩ := h

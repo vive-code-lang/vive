@@ -96,6 +96,7 @@ import Vive.Core.Optimize.ElisionProof
 import Vive.Core.Effects.Execution
 import Vive.Core.Reference.Provider
 import Vive.Core.Reference.Interleaving.Projected
+import Vive.Core.Reference.Interleaving.CallTree
 import Vive.Core.Reference.Interleaving.Runnable.Execute
 import Vive.Core.Reference.BankLifetime
 import Vive.Core.Reference.Interleaving.Waiting.Network.Completion

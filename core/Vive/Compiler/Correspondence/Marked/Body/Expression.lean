@@ -38,13 +38,26 @@ private def binary (c : Expression.Source) (site left : Surface.Site) (op : Stri
     | _ => missing s!"unsupported operator '{op}'"
   return boolean value
 
+private def bindFields (names : Array Surface.Token) (fields : List Datum) : Action Unit := do
+  for (n, data) in names.toList.zip fields do
+    if n.text != "_" then bindName n data
+
 def pattern (c : Expression.Source) (tag : Surface.Token) (names : Array Surface.Token)
     (v : Datum) : Action Bool := do
   if let .owner key := v then return ← matchOwner c tag.tagName names key
   let (label, fields) ← arm c.types v
   if tag.tagName != label then return false
-  for (n, data) in names.toList.zip fields do
-    if n.text != "_" then bindName n data
+  bindFields names fields
+  return true
+
+/-- A refutable binding compares its one named constructor with the
+active tag. All other tags take its authored failure continuation. -/
+def refutable (c : Expression.Source) (tag : Surface.Token) (names : Array Surface.Token) (v : Datum) : Action Bool := do
+  let .packed ty (value :: fields) := v | return ← pattern c tag names v
+  let cases_ := c.types.alternatives ty
+  let some pos := cases_.findIdx? (·.1 == tag.tagName) | missing s!"unknown constructor '{tag.text}'"
+  unless ← test ⟨.eq,value,.literal pos.toUInt64⟩ do return false
+  bindFields names (← unpack c.types cases_[pos]!.2.toList fields)
   return true
 
 /-- Evaluate subexpressions and actuals from left to right. Propagation
@@ -66,7 +79,20 @@ def eval (c : Expression.Source) (expr : Surface.Expr) : Action Datum := do
     unless ← test ⟨.le, lo, hi⟩ do leave site .guard .trap
     unless ← test ⟨.le, hi, .length p⟩ do leave site .guard .trap
     return .window site (.window p lo (.apply .sub hi lo))
-  | .field root t => member c.types t (← eval c root)
+  | .field root t =>
+    let parent ← eval c root
+    if let some (Surface.Ty.host name) := (c.fn.exprs[root.site.key]?).map (·.type) then
+      let some fields := c.types.hosts[name]? | missing s!"missing host record '{name}'"
+      let some pos := fields.findIdx? (·.1 == t.text) | missing s!"missing host field '{t.text}'"
+      return .atom (.field (.deref (← word parent)) pos)
+    member c.types t parent
+  | .index parent site pos =>
+    let some (Surface.Ty.hostSlice _) := (c.fn.exprs[parent.site.key]?).map (·.type) | missing "requires a host slice"
+    let slice_ ← word (← eval c parent)
+    let index ← word (← eval c pos)
+    let item := Atom.element slice_ index
+    unless ← test (Test.present item) do leave site .guard .trap
+    return .atom item
   | .binary op lhs rhs =>
     let x ← eval c lhs
     if op.text == "&&" then

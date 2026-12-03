@@ -9,13 +9,13 @@ namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing
 open KeyLower (unhide)
 
-private def name? : Op → Option String
+def name? : Op → Option String
   | .call n .. => some n
   | _ => none
 
 def header (d : Proc) : Proc := { d with isPrivate := false, nativeLeaf := none }
 
-private def focus (g : Env) (op : Op) : Env :=
+def focus (g : Env) (op : Op) : Env :=
   { g with
     caller := header g.caller
     callee := fun _ => ((name? op).bind g.callee).map header
@@ -60,7 +60,7 @@ structure Context (g h : Env) (code : Array Instr) : Prop where
   plan : g.plan = h.plan
   calls : ∀ n, Mentions code n → (g.callee n).map header = (h.callee n).map header ∧ g.withoutErr n = h.withoutErr n
 
-private theorem Context.focus (c : Context g h code) {pc : Nat} (read : code[pc]? = some (.step op y n)) :
+theorem Context.focus (c : Context g h code) {pc : Nat} (read : code[pc]? = some (.step op y n)) :
     Producer.focus g op = Producer.focus h op := by
   simp only [Producer.focus,c.records,c.caller,c.slots,c.plan]
   unfold name?
@@ -68,6 +68,18 @@ private theorem Context.focus (c : Context g h code) {pc : Nat} (read : code[pc]
   rename_i name ts args ws
   obtain ⟨sig,policy⟩ := c.calls name ⟨_,_,_,_,_,_,read⟩
   simp only [Option.bind,Option.any_some,sig,policy]
+
+theorem Context.effects (c : Context g h code) {pc : Nat} (hit : code[pc]? = some (.step op y n)) :
+    updates g f op b = updates h f op b := by
+  rw [←focused_updates,c.focus hit,focused_updates]
+
+theorem Context.policy (c : Context g h code) {pc : Nat} (hit : code[pc]? = some (.step op y n)) :
+    g.caller.mayRefuse g.withoutErr pc op = h.caller.mayRefuse h.withoutErr pc op := by
+  have reduced (g : Env) : (Producer.focus g op).caller.mayRefuse (Producer.focus g op).withoutErr pc op =
+      g.caller.mayRefuse g.withoutErr pc op := by
+    unfold Proc.mayRefuse
+    split <;> rfl
+  rw [←reduced g,c.focus hit,reduced]
 
 theorem Context.symm (c : Context g h code) : Context h g code :=
   ⟨c.records.symm,c.caller.symm,c.slots.symm,c.plan.symm,fun n m => ⟨(c.calls n m).1.symm,(c.calls n m).2.symm⟩⟩

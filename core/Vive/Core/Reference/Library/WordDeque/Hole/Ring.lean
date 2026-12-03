@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordDeque.Ends
+import Vive.Core.Reference.Library.WordDeque.Hole.Width
 
 /-! An image with a hole at logical position k encodes the same
     words on either side. Moving an adjacent word into the hole
@@ -26,24 +27,23 @@ theorem Valid.neighbor_live (h : v.Valid) (spare : v.len < v.cap) (a : i ≤ v.l
   rw [h.hole_read _ (by omega),neighbor _ adj]
   apply get_eq; unfold adjacent at adj; omega
 
+theorem hole_eq_spread (v : Ring) (k) : v.hole k = v.spread 1 k := by
+  apply congrArg (Image.mk v.cap v.len)
+  funext i
+  change v.entry k (v.offset i) = v.spaced 1 k (v.offset i)
+  unfold entry spaced
+  by_cases e : k = v.offset i
+  · simp [e]
+  · by_cases lt : v.offset i < k
+    · simp [e,lt]
+    · simp [e,lt,show ¬v.offset i < k+1 by omega]
+
 theorem Valid.moving_hole (h : v.Valid) (a : i < v.cap) (b : j < v.cap) (adj : adjacent i j) :
     ((v.hole i).move (v.pos j) (v.pos i)).storage = (v.hole j).storage := by
-  apply h.same
-  · rfl
-  · rfl
-  · rfl
-  intro k lt
-  rw [h.moved b a lt,h.hole_read _ lt,h.hole_read _ b,h.hole_read _ lt]
-  by_cases from_ : i = k
-  · subst k
-    have edge : adjacent j i := adj.elim Or.inr Or.inl
-    rw [if_pos rfl,neighbor v adj,neighbor v edge,Nat.min_comm]
-  rw [if_neg from_]
-  by_cases to_ : j = k
-  · subst k; simp [entry]
-  rw [if_neg to_]
-  have cmp : k < i ↔ k < j := by unfold adjacent at adj; omega
-  simp only [entry,from_,to_,cmp]
+  rw [hole_eq_spread,hole_eq_spread]
+  rcases adj with rfl | rfl
+  · exact h.gap_right (Nat.zero_lt_one) b
+  · exact h.gap_left (Nat.zero_lt_one) a
 
 def insert (v : Ring) (i : Nat) (x : UInt64) := {v with items := v.items.insertIdx i x}
 def erase (v : Ring) (i : Nat) := {v with items := v.items.eraseIdx i}

@@ -215,33 +215,36 @@ def prepareBodies (path : String) (headers : Array Decl) (env : TypeEnv) : Excep
     | _ => unreachable!
   prepare work env {}
 
+def Work.solveBody (w : Work) : Solve CheckedFunction := do
+  let row ← infer w
+  solveConstraints
+  finish row
+
 def BodyChecker.check (c : BodyChecker) (path : String) (header : Decl) (stmts : Array Stmt) : Except String CheckedFunction := do
   let .function f := header.value | unreachable!
   let f := {f with body := .statements stmts}
-  let body : Solve CheckedFunction := do
-    let row ← infer ⟨path,{header with value := .function f},f,{}⟩
-    solveConstraints
-    finish row
-  return (← Pass.finish body c.problem).1
+  let w : Work := ⟨path,{header with value := .function f},f,{}⟩
+  return (← Pass.finish w.solveBody c.problem).1
+
+def NumericTemplate.rigid (t : NumericTemplate) := Ty.named s!"numeric parameter '{t.binder.text}'"
 
 /-- A transported scheme has one numeric binder and no callee environment.
     Check with a fresh rigid identity distinct even from intrinsic Bool. Only
     requirements escape this pass. Closed instances use the original source. -/
-def checkScheme (path : String) (source : ParsedModule) (d : Decl) : Except String NumericRequirements := do
+def schemeWork (path : String) (source : ParsedModule) (d : Decl) : Except String (Work × Ty) := do
   let templates ← Templates.collect #[(path,source)] {} (.ofList [d.name.text])
   let scheme := templates.get! d.name.text
   unless (← Templates.calls {} scheme templates.contains).isEmpty do
     failAt path d.name.toSite "S_UNSUPPORTED" "package schemes cannot depend on helper procedures"
-  let binder := Ty.named s!"numeric parameter '{scheme.binder.text}'"
+  let binder := scheme.rigid
   let decl ← Templates.instantiate scheme binder d.name.text
   let .function fn := decl.value | unreachable!
-  let w : Work := ⟨path,decl,fn,source.statementHeads⟩
+  return (⟨path,decl,fn,source.statementHeads⟩, binder)
+
+def checkScheme (path : String) (source : ParsedModule) (d : Decl) : Except String NumericRequirements := do
+  let (w,binder) ← schemeWork path source d
   let checker ← prepare #[w] {} {}
-  let body : Solve Unit := do
-    let row ← infer w
-    solveConstraints
-    discard <| finish row
-  let (_,q) ← Pass.finish body {checker.problem with binder? := some binder}
+  let (_,q) ← Pass.finish w.solveBody {checker.problem with binder? := some binder}
   unless q.needs.possible do
     failAt path d.name.toSite "S_TYPE" s!"no numeric domain satisfies the requirements of {d.name.text}"
   return q.needs
@@ -339,10 +342,7 @@ def checkPrepared (sources : Array (String × ParsedModule)) (env : TypeEnv) (ex
   let checked := assemble env functions
   Templates.checkPure checked.types checked.functions instances
   Templates.checkPublicPure checked.types checked.functions templates publicNames
-  let mut numericSchemes : Array NumericScheme := #[]
-  for (name,template) in templates do
-    if publicNames.contains name then
-      numericSchemes := numericSchemes.push {path := template.path,decl := template.decl,calls := ← Templates.calls checked.types template templates.contains}
+  let numericSchemes ← Templates.exported checked.types templates publicNames
   return {checked with numericSchemes}
 
 def checkProgram (sources : Array (String × ParsedModule)) (imports : TypeEnv := {}) : Except String CheckedModule := do

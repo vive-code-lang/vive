@@ -16,7 +16,13 @@ inductive Access where
   | element
   | packed (layout : Core.ByteLayout)
   | store
+  | within (op : Access)
   deriving Repr, DecidableEq, Inhabited
+
+def Access.editing : Access → Bool
+  | .store => true
+  | .within op => op.editing
+  | _ => false
 
 inductive Request where
   | procedure (name : String) (loans : List Loan)

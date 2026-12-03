@@ -9,6 +9,12 @@ namespace Vive.Core.Native
 def HostABI.cParameters (parameters : List String) : String :=
   if parameters.isEmpty then "void" else String.intercalate ", " parameters
 
+/-- A native build may ask its compiler to specialize a definition.
+    Keep the public declaration and the mandatory baseline independent of the target list. -/
+def HostABI.specialize (signature : String) : String :=
+  "#if defined(VIVE_TARGET_CLONES) && !defined(VIVE_DISABLE_ASM)\n" ++
+  "__attribute__((target_clones(VIVE_TARGET_CLONES, \"default\")))\n#endif\n" ++ signature
+
 private def recordTag (symbol : String) (position : Nat) : String :=
   s!"vv_foreign_{symbol}_out{position}"
 

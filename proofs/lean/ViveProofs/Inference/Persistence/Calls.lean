@@ -50,14 +50,14 @@ private theorem request_keeps (t : Token) (caller path : String) (i : Var) (args
   intro q x z read
   let r : TemplateCall := ⟨t, caller, path, t.toSite, i⟩
   obtain ⟨_, a, add, read⟩ := (ViveProofs.Parser.reads_bind ..).mp read
-  have first := (require_keeps _).success add
+  have first := (require_keeps _).building add
   have used : Required a r := by cases add; exact required q r
   obtain ⟨_, b, inner, read⟩ := (ViveProofs.Parser.reads_bind ..).mp read
-  have next := actuals.success inner
+  have next := actuals.building inner
   have needed := used.grow next.carries
   obtain ⟨_, c, report, read⟩ := (ViveProofs.Parser.reads_bind ..).mp read
-  have recorded : Progress b c := by cases report; exact ⟨.refl _, rfl, rfl, .posted needed⟩
-  exact (first.then next).then (recorded.then (tail.success read))
+  have recorded : Building b c := by cases report; exact ⟨⟨.refl _, rfl, rfl, .posted needed⟩,rfl⟩
+  exact (first.then next).then (recorded.then (tail.building read))
 
 theorem generate_keeps (t : Token) (args : Array Expr) (expected : Option Var)
     (value : (a : Expr) → a ∈ args → Option Var → Solve Var)

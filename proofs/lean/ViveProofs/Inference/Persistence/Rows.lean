@@ -48,7 +48,7 @@ private theorem list_fold (xs : List α) (action : β → α → Solve β) (h : 
   apply list_fold
   retains_types
 
-@[infer_steps] theorem finish_keeps (row : Inferred) : Preserving (Elaboration.finish row) := by
+@[infer_steps] theorem finish_keeps (row : Inferred) : Closing (Elaboration.finish row) := by
   unfold Elaboration.finish
   simp only [Std.HashMap.forIn_eq_forIn_toList]
   retains_types

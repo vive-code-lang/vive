@@ -30,6 +30,14 @@ theorem header_names (captured : AuthoredAt snapshot file codes row header src.b
   rw [direct,header_results captured] at names
   exact Option.some.inj names
 
+theorem header_singleton (captured : AuthoredAt snapshot file codes row header src.body)
+    (checked : b.Properties) (plan : readProgram src q.decl.origin = .ok p)
+    (direct : p.origin = .authored) (member : site ∈ p.exits.toList) (name : destinations header ok = [dst])
+    (parsed : Statement.parse site.parser site.header = .ok (.returnValues ok [e])) :
+    ∃ result : Returned ok [e], site.tuple? = some ⟨(ok,[e]),result⟩ ∧
+      result.values.map ReturnedPlace.destination = [dst] :=
+  checked.singleton plan member (by rw [direct,header_results captured,name]) parsed
+
 /-- The original header supplies the ordered destinations on the
     selected exit. Each operand value is recovered from the same
     sequence of observations of the concrete provider execution. -/

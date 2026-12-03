@@ -51,33 +51,41 @@ theorem first (name : α → String) (sym : String) :
     t.get name sym = texts.findSome? fun text => (read text).filter (fun w => name w == sym) := by
   rw [get,find,t.complete,scan]
 
+def worker {read : String → Option (Worker B V)} (index : DefinitionIndex read texts) (sym : String) :
+    Option {d : Worker.DefinitionWith read texts sym // index.get (·.name) sym = some d.worker} :=
+  match h : index.find (·.name) sym with
+  | none => none
+  | some row =>
+    let proof := index.selected h
+    let d : Worker.DefinitionWith read texts sym := ⟨row.1,row.2,proof.1,proof.2.1,proof.2.2⟩
+    some ⟨d,by rw [get,h]; rfl⟩
+
 end DefinitionIndex
 
 namespace Worker
 abbrev Index := DefinitionIndex Parser.parseWorker
-variable {texts : List String} (t : Index texts)
+variable {read : String → Option (Worker B V)} {texts : List String} (t : DefinitionIndex read texts)
 
 private theorem first (texts : List String) :
-    resolve texts sym = texts.findSome? fun text => (Parser.parseWorker text).filter (·.name == sym) := by
-  change resolveWith Parser.parseWorker texts sym = _
+    resolveWith read texts sym = texts.findSome? fun text => (read text).filter (·.name == sym) := by
   induction texts with
   | nil => rfl
   | cons text xs ih =>
     rw [resolveWith_cons,ih]
-    cases h : (Parser.parseWorker text).filter (·.name == sym) <;> simp [h]
+    cases h : (read text).filter (·.name == sym) <;> simp [h]
 
-theorem indexed (sym : String) : t.get (·.name) sym = resolve texts sym := by
+theorem indexedWith (sym : String) : t.get (·.name) sym = resolveWith read texts sym := by
   rw [first,DefinitionIndex.first]
 
-def locateIndexed (sym : String) :
+def locateIndexedWith (sym : String) :
+    Option {d : DefinitionWith read texts sym // resolveWith read texts sym = some d.worker} :=
+  (t.worker sym).map fun ⟨d,h⟩ => ⟨d,(indexedWith t sym).symm.trans h⟩
+
+theorem indexed (t : Index texts) (sym : String) : t.get (·.name) sym = resolve texts sym := indexedWith t sym
+
+def locateIndexed (t : Index texts) (sym : String) :
     Option {d : Definition texts sym // resolve texts sym = some d.worker} :=
-  match h : t.find (·.name) sym with
-  | none => none
-  | some row =>
-    let proof := t.selected h
-    let d : Definition texts sym := ⟨row.1,row.2,proof.1,proof.2.1,proof.2.2⟩
-    have same : resolve texts sym = some d.worker := by rw [← indexed t,DefinitionIndex.get,h]; rfl
-    some ⟨d,same⟩
+  locateIndexedWith t sym
 
 end Worker
 end Vive.C.Scalar

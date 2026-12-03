@@ -4,23 +4,29 @@ import Vive.Core.Reference.ByteOrigin.Provider
 namespace Vive.Core.Reference.ByteOrigin
 open FrameOccupancy.Composition (Failure)
 
-private def reason (q : CheckedProc) (row : Row) : Instr → String
+private def reason [Measure] (p : Checked) (q : CheckedProc) (row : Row) : Instr → String
   | .ret _ => "a returned byte descriptor has an unresolved argument origin"
-  | .step op .. => match (uses op).find? (fun i => (roots row i).contains .unresolved) with
-    | some i => s!"unresolved backing for byte descriptors in '{q.decl.slots[i]!.name}'"
-    | none => "unresolved transfer of byte descriptors through this instruction"
+  | .step op .. =>
+    if Measure.physical && !dimensions p q op then "the object instruction has an incompatible field layout or slot stride"
+    else match (uses op).find? (fun i => (roots row i).contains .unresolved) with
+      | some i => s!"unresolved backing for byte descriptors in '{q.decl.slots[i]!.name}'"
+      | none => "unresolved transfer of byte descriptors through this instruction"
   | _ => "unresolved transfer of byte descriptors on this edge"
 
-def certify (p : Checked) : Except Failure (PLift (Plan p)) := do
+def certify [Measure] (p : Checked) : Except Failure (PLift (Plan p)) := do
   let loans ← OctetLifetime.certify p
   if proof : Covers p then return ⟨⟨proof,loans.down⟩⟩
   for q in p.procs do
     unless native p q do throw ⟨q.decl.name,none,"provider may stage a new byte descriptor"⟩
-    unless q.decl.locals.all (literalMatches p) do throw ⟨q.decl.name,none,"literal extent does not match its region"⟩
+    unless q.decl.locals.all (initialMatches p) do throw ⟨q.decl.name,none,"initial descriptor has an incompatible slot or literal extent"⟩
     let t := analyze p q
     for pc in [:q.code.size] do
       let op := q.code[pc]!
-      unless inspect p q t pc op do throw ⟨q.decl.name,some pc,reason q (here t pc) op⟩
+      unless inspect p q t pc op do throw ⟨q.decl.name,some pc,reason p q (here t pc) op⟩
   throw ⟨"",none,"unresolved byte origins at frame entry"⟩
+
+abbrev PhysicalPlan (p : Checked) := @Plan Measure.bytes p
+
+def certifyPhysical (p : Checked) : Except Failure (PLift (PhysicalPlan p)) := @certify Measure.bytes p
 
 end Vive.Core.Reference.ByteOrigin

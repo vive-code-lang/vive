@@ -5,6 +5,34 @@ import Vive.Core.Typing
 
 open Vive.Core
 
+/-- A forged restoration freed the materialized region before the read.
+    Both operands were live, so occupancy alone admitted this program. -/
+private def forgedRestoration : Bool := Id.run do
+  let .ok src := Vive.Source.parse "proc probe in a:word result?:word ok = result err =
+  locals view:mutbytes data:buffer<u8> item:u8
+  u8.from_word item a ?
+  buffer.init data 1 ?
+  buffer.put data item -> ready failed
+ready:
+  set result 1
+  set result 2
+  bytes.read result view 0 u8 -> finish failed
+finish:
+  drop data
+  return ok
+failed:
+  fault
+end" | return false
+  let inject (p : Program) := {p with procs := p.procs.map fun d =>
+    {d with body := d.body.map fun line =>
+      match line.words with
+      | ["set","result","1"] => {line with content := ["lend octets","view","data"]}
+      | ["set","result","2"] => {line with content := ["return octets","view","data"]}
+      | _ => line}}
+  return !(Vive.Compiler.check [src] (pure ∘ inject)).isOk
+
+#guard forgedRestoration
+
 /-- A recursive component preserves its argument on refusal. A write
     before success invalidates the promise for both callers on that exit. -/
 private def retained : Bool := Id.run do
@@ -117,8 +145,8 @@ private def swappedParents : Bool := Id.run do
 -- A cycle cannot justify its own missing parent. An explicit second root
 -- breaks that cycle and justifies both alternatives.
 private def loans : Array SlotState := #[.live,.alternatives 0 2 [],.borrowed 1,.borrowed 1]
-#guard !CoveredBy.check loans [0] 3
-#guard CoveredBy.check loans [0,2] 3
+#guard !CoveredBy.check (fun _ => true) loans [0] 3
+#guard CoveredBy.check (fun _ => true) loans [0,2] 3
 
 private def choose := "proc choose<T> in flag:word a:ref<T> b:ref<T> value?:T ok = value err =
   locals selected:ref<T>
@@ -280,4 +308,3 @@ private def stableFamilies (origin : String) : Bool :=
 
 #guard stableFamilies "other"
 #guard !(stableFamilies "family@f32")
-

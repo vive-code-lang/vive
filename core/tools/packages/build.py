@@ -243,10 +243,11 @@ def build(args, packages, store, work, compiler, compiler_id):
         return json.loads(dest.read_bytes()), None
     if args.action == "interface":
         header = images.header(root)
+        public = {m["signature"]["name"]: m for m in header["members"] if not m["signature"]["isPrivate"]}
         return {"package": root.identity, "contracts": public_contracts(indices[root.key], indices.values()),
                 **({"modules":header["logical"]} if header.get("logical") else {}),
-                "optimization": {m["signature"]["name"]: m["effects"] for m in
-                                 images.header(root)["members"] if not m["signature"]["isPrivate"]}}, None
+                "requires_default_fp": sorted(n for n, m in public.items() if m["abi"]["fp"]),
+                "optimization": {n: m["effects"] for n, m in public.items()}}, None
     entries = {args.program: "vive_program"} if args.program else root.exports
     local = set(root.local)
     inline = set(root.inline)
@@ -294,17 +295,21 @@ def build(args, packages, store, work, compiler, compiler_id):
     # Persist the exact reachable definitions from the preceding successful link.
     plan_key = encode([root.key, args.action == "pack", args.program, args.profile, args.debug_info])
     prior = store.json("plan-reads", plan_key, {})
-    def reads(names):
+    # Breakpoints, loop profiles and bounds remarks use physical sites.
+    # Keep a separate receipt for reports that share the ordinary native plan.
+    report_sites = not args.debug_info and (args.action == "loops" or bool(args.emit_dir))
+
+    def reads(names, sites=args.debug_info):
         versions = {n: body_versions.get(n) for n in names}
-        if args.debug_info:
-            # A line-only edit preserves admission but moves a breakpoint.
+        if sites:
             for n, v in versions.items():
                 if v:
                     versions[n] = [*v, store.expected("body", encode([v[0], n]))]
         return versions
-    shared = prior.get("base") == plan_base
-    current = reads(prior["versions"]) if shared else {}
-    valid_plan = shared and prior["versions"] == current
+    observed = prior.get("sites" if report_sites else "versions")
+    shared = prior.get("base") == plan_base and observed is not None
+    current = reads(observed, args.debug_info or report_sites) if shared else {}
+    valid_plan = shared and observed == current
     selection = [plan_base, prior.get("versions"), provider_stamps, file_stamps(
         runtime / (name + ".c") for name in [*sources, "runtime"])]
     last = store.json("selection", output_key)
@@ -328,17 +333,20 @@ def build(args, packages, store, work, compiler, compiler_id):
                        objectCalls=[(name, record["calls"]) for name, (_, _, record) in installed.items() if record["calls"]])
             dest = work / "plan.json"
             compiler("plan", write(work / "link-request", req), dest)
-            return json.loads(dest.read_bytes())
+            return planning.read(dest)
 
         changed = None
         if shared:
-            names = {n for n, v in prior["versions"].items() if v != current[n]}
+            names = {n for n, v in observed.items() if v != current[n]}
             if names <= body_versions.keys():
                 changed = names
         link = planning.update(store, plan_key, compile_plan, changed, stats)
         versions = reads(link["reads"])
         selection[1] = versions
-        store.save("plan-reads", plan_key, encode(dict(base=plan_base, versions=versions)))
+        receipt = dict(base=plan_base, versions=versions)
+        if report_sites:
+            receipt["sites"] = reads(link["reads"], True)
+        store.save("plan-reads", plan_key, encode(receipt))
         stats["plan_rebuilt"] = True
         stats["plan_seconds"] = time.perf_counter() - started
     if args.action == "loops":
@@ -391,7 +399,9 @@ def build(args, packages, store, work, compiler, compiler_id):
         paths = [(str(objects[i].with_suffix(".input")), str(objects[i].with_suffix(".c")))
                  for i, *_ in tasks]
         boundaries = work / "inline-boundaries"
+        started = time.perf_counter()
         compiler("emit-many", write(work / "emit-request", paths), boundaries)
+        stats["render_seconds"] = time.perf_counter() - started
         sizes = dict(json.loads(boundaries.read_bytes()))
     with ThreadPoolExecutor() as pool:
         for task, code, remarks, changed in pool.map(compile_unit, tasks):

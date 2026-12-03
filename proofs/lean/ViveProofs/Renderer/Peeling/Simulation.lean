@@ -10,22 +10,13 @@ open Vive.C.Scalar Vive.C.Scalar.Peeling
 open Foreign (BlockEffect)
 variable {w h c : Worker} {cur : Exit}
 
-private def progressed (w : Worker) (ps : List Program.Saved) (next : Option Exit) : BlockEffect :=
-  .pure (match next with | none => .undefined | some s => .running w s ps)
-
-private theorem transfer_ (site : w.fetch cur.label = some (.transfer f)) :
-    Foreign.effect xs w cur ps = progressed w ps (f.exec w.address cur.store) := by
-  simp only [Foreign.effect,Program.step,Foreign.offer,site,progressed]
-  cases f.exec w.address cur.store <;> rfl
+open Profiles (progressed transfer_ missing)
 
 private theorem related (p : Pair h c) (stack : Parents hs cs) (flow : Flow p.plan h.address x y) :
     Joint (progressed h hs x) (progressed c cs y) := by
   cases flow with
   | missing => exact .pure .undefined
   | next ready => exact .pure (.active p ready stack)
-
-private theorem missing (no : w.fetch cur.label = none) : Foreign.effect xs w cur ps = .pure .undefined := by
-  simp [Foreign.effect,Foreign.offer,Program.step,no]
 
 theorem paired (link : Units xs ys) (p : Pair h c) (stack : Parents hs cs)
     (type_ : Declared h cur.store) (held : Required p.plan h.address cur.label cur.store) :
@@ -47,38 +38,32 @@ theorem paired (link : Units xs ys) (p : Pair h c) (stack : Parents hs cs)
       exact .once (related p stack flow)
     | @peel head _ _ jump_ finish =>
       rw [transfer_ read,transfer_ found,jump]
-      apply Macro.twice
+      apply Profiles.Macro.twice
       change Joint _ (Foreign.effect ys c ⟨head,cur.store⟩ cs)
       change c.fetch (Exit.mk head cur.store).label = some _ at jump_
       rw [transfer_ jump_,address p]
       exact related p stack finish
 
-variable {host : Foreign.Host σ} {a b : BlockEffect}
+abbrev Coupled (hot cold : Program.State) := Typed hot ∧ Related hot cold
 
-theorem forward (same : Joint a b) (fired : Foreign.Step host a s next final) :
-    ∃ out, Foreign.Step host b s out final ∧ Related next out := by
-  cases fired with
-  | pure eq =>
-    cases eq; cases same
-    rename_i after_
-    exact ⟨_,.pure rfl,after_⟩
-  | query eq response =>
-    cases eq; cases same
-    rename_i q name args after_
-    rw [name,args] at response
-    exact ⟨_,.query rfl response,after_ _⟩
+private theorem enriched (ok : Ready a) (rel : Joint a b) : Profiles.Joint Coupled a b := by
+  cases rel with
+  | pure pair => exact .pure ⟨ok,pair⟩
+  | query name args replies => exact .query name args (fun r => ⟨ok r,replies r⟩)
 
-theorem backward (same : Joint a b) (fired : Foreign.Step host b s next final) :
-    ∃ out, Foreign.Step host a s out final ∧ Related out next := by
-  cases fired with
-  | pure eq =>
-    cases eq; cases same
-    rename_i after_
-    exact ⟨_,.pure rfl,after_⟩
-  | query eq response =>
-    cases eq; cases same
-    rename_i q name args after_
-    rw [←name,←args] at response
-    exact ⟨_,.query rfl response,after_ _⟩
+private theorem strengthened (ok : Ready a) (rel : Macro ys a b) : Profiles.Macro Coupled ys a b := by
+  cases rel with
+  | once sync => exact .once (enriched ok sync)
+  | twice sync => exact .twice (enriched ok sync)
+
+theorem system (u : Units xs ys) : Profiles.System Coupled id xs ys := by
+  refine ⟨⟨.intro,.undefined⟩,?_⟩
+  rintro _ _ ⟨typed,rel⟩
+  cases rel with
+  | done => exact .done
+  | undefined => exact .stuck
+  | active p held stack => exact .active (strengthened (ready typed) (paired u p stack typed.1 held))
+
+export Profiles (forward backward)
 
 end ViveProofs.Renderer.Peeling

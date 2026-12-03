@@ -2,6 +2,7 @@
 import ViveProofs.Renderer.ByteAccess.Parsing.Sequence
 import ViveProofs.Renderer.ByteAccess.Syntax
 import ViveProofs.Renderer.Operands
+import ViveProofs.Renderer.Operands.Control
 
 /-! Tokenize and read a generated direct byte assignment and
     its final jump while preserving the enclosing worker’s suffix. -/
@@ -24,17 +25,10 @@ structure Spelled (names : Names) (op : Transfer.Operands) : Prop where
     | .load dst => ∃ ts, ObjectCode names.dst ts dst
     | .store val => ∃ ts, WordCode names.value ts val
 
-def labels (pc : Nat) : Tokens := [.name "goto",.name (label pc),.symbol ";"]
+export Operands (labels target)
+open Operands (semicolon)
 
-private theorem semicolon (h : Lexer.Lexed s ts) : Lexer.Lexed (s ++ ";") (ts ++ [.symbol ";"]) :=
-  h.terminated (Lexer.tokenize_iff.mp rfl) (c := ';') (by decide) rfl
-
-theorem control (pc : Nat) : Lexer.Lexed (jump pc) (labels pc) := by
-  have key : Lexer.Lexed "goto" [.name "goto"] := Lexer.tokenize_iff.mp rfl
-  exact semicolon (key.spaced (Lexer.name (Operands.label pc).name))
-
-theorem target (pc : Nat) (rest : Tokens) : Vive.C.Scalar.Parser.jump (labels pc ++ rest) = some (label pc,rest) := by
-  simp [Vive.C.Scalar.Parser.jump,labels,guard,(Operands.label pc).ok]
+theorem control (pc : Nat) : Lexer.Lexed (jump pc) (labels pc) := Operands.control pc
 
 private def indexed (v i : Tokens) := v ++ [.symbol ".",.name "data",.symbol "["] ++ i ++ [.symbol "]"]
 private def lookup (v i : String) := v ++ ".data[" ++ i ++ "]"

@@ -51,7 +51,7 @@ arithmetic wrapping
 # either comparison outcome. Once a tie appears, keep [lo,hi) equal and
 # [hi,i) greater. A smaller item then rotates through the two boundaries.
 private fn partition<T> edit vec, first end edit pivot lo hi
-  expand Partition(vec, buffer.swap, first, lo, hi, false)
+  expand Partition(vec, vector_order_at, buffer.swap, first, lo, hi, false)
 
 arithmetic checked
 

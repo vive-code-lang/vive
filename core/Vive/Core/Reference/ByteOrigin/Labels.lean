@@ -35,6 +35,9 @@ def literalMatches (p : Checked) (arg : Slot) := match arg.byteSource with
   | some (.literal b) => (p.byteData[b.region]?.map Array.size) == some b.data.size
   | _ => true
 
+def initialMatches [Measure] (p : Checked) (arg : Slot) :=
+  literalMatches p arg && (arg.byteSource.isNone || ordinary arg)
+
 def depends (s : Slot) (names : List String) := names.contains s.name ||
   s.origins.any fun origin => origin.roots.any names.contains
 
@@ -68,10 +71,9 @@ def call (p : Checked) (row : Row) (name : String) (ids : List Nat) (i : Nat) : 
 
 def sources (dst src i : Nat) := if i = dst then [src,i] else [i]
 
-def routed (p : Checked) (q : CheckedProc) (tag : Bool) (i : Nat) : Op → Option (List Nat)
+def plainRoute (p : Checked) (q : CheckedProc) (tag : Bool) (i : Nat) : Op → Option (List Nat)
   | .scalar dst (.copy src) => some (sources dst src i)
   | .host (.field dst src ..) | .host (.get dst src _) => some (sources dst src i)
-  | .object (.view dst src _ _ repr) => if repr.size > 0 then some (sources dst src i) else none
   | .endLoans ids => some (if i ∈ ids then [] else [i])
   | .clear dst | .drop dst => some (if i = dst then [] else [i])
   | .move src dst => some (if i = dst then [src] else if i = src then [] else [i])
@@ -83,12 +85,25 @@ def routed (p : Checked) (q : CheckedProc) (tag : Bool) (i : Nat) : Op → Optio
     some (if !tag then [i] else if i ∈ fields then [src,i] else if !borrowed && i == src then [] else [i])
   | op => if Schedule.preserves p q.decl i (.step op 0 0) then some [i] else none
 
+def compatible [Measure] (p : Checked) (q : CheckedProc) (i : Nat) (ids : List Nat) :=
+  ids.all (fun j => decide (stride p q i ≤ stride p q j))
+
+/-- Ordinary transfers compose interval inclusions. Object projection
+    first interprets the parent count at its declared stride. -/
+def routed [Measure] (p : Checked) (q : CheckedProc) (tag : Bool) (i : Nat) : Op → Option (List Nat)
+  | .object (.view dst src _ _ repr) =>
+    if stride p q dst ≤ repr.size then some (sources dst src i) else none
+  | .object (.project dst src _ pr) =>
+    if pr.parent.layout.size ≤ stride p q src ∧ stride p q dst ≤ pr.layout.size ∧
+        pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size then some (sources dst src i) else none
+  | op => (plainRoute p q tag i op).filter (compatible p q i)
+
 def expire (slot : Nat) (l : Label) := if l = .loan slot then Label.unresolved else l
 
-def fromSlots (p : Checked) (q : CheckedProc) (row : Row) (tag : Bool) (i : Nat) (op : Op) : Roots :=
+def fromSlots [Measure] (p : Checked) (q : CheckedProc) (row : Row) (tag : Bool) (i : Nat) (op : Op) : Roots :=
   ((routed p q tag i op).map (combine row)).getD [.unresolved]
 
-def after (p : Checked) (q : CheckedProc) (row : Row) (tag : Bool) (i : Nat) : Op → Roots
+def after [Measure] (p : Checked) (q : CheckedProc) (row : Row) (tag : Bool) (i : Nat) : Op → Roots
   | .lendOctets j _ => if i = j then [.loan j] else roots row i
   | .returnOctets j .. => (roots row i).map (expire j)
   | .call name _ ids _ => call p row name ids i

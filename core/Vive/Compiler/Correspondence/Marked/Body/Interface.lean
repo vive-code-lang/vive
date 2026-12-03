@@ -13,8 +13,12 @@ with an owning payload uses one nominal alternative.
 namespace Vive.Compiler.Correspondence.Marked.Body
 open Core
 
+private def view : Surface.Ty → Bool
+  | .view _ | .host _ | .hostSlice _ => true
+  | _ => false
+
 def arity (types : Surface.TypeEnv) (ty : Surface.Ty) : Result Nat :=
-  if physical types ty || ty matches .view _ then .ok 1
+  if physical types ty || view ty then .ok 1
   else (layoutOf types ty).map (·.width)
 
 structure Parameter where
@@ -55,7 +59,7 @@ def entry (c : Expression.Source) (frame : Interface) : Action Unit := do
     if physical c.types p.ty then place c p
   for p in frame.params do
     if physical c.types p.ty then continue
-    if p.ty matches .view _ then
+    if view p.ty then
       bindName p.token (.atom (.input p.slot))
     else
       let inputs := (List.range' p.slot p.width).map Atom.input

@@ -10,24 +10,53 @@ open Vive.Core Vive.Core.Typing
 open Vacancies (PrincipalFacts)
 open Check.Flow (Arrivals FrameOrder Includes)
 
+/-- A frame invariant can follow the real producer when the declared
+    transitions and the producer's pairwise joins preserve it. -/
+structure Preserved (g : Env) (slots : Array Slot) (code : Array Instr) (valid : Nat → Frame → Prop) : Prop where
+  start : valid 0 (entry g)
+  merge : ∀ {pc a b u}, a.size = slots.size → valid pc a → valid pc b → Check.joinLive slots a b = .ok u → valid pc (u.getD a)
+  step : ∀ {pc pt ins}, pt.frame.size = g.slots.size → valid pc pt.frame → code[pc]? = some ins → Follows g valid pc pt ins
+
 private def checking (ok : FormedBody p q plan) (sent : Issued q c t) (links : Links p q c)
-    (best : PrincipalFacts (env p q.decl plan) q.code facts) : FrameOrder c where
-  valid := Formed (env p q.decl plan) q.code facts
-  le := Fits (env p q.decl plan)
-  refl h := Fits.refl h.width
-  trans := Fits.trans
-  merge := sent.discipline.merge
-  sends valid run := (ok.sending sent links best valid (getElem?_pos q.code _ valid.1) run).forward
+    (best : PrincipalFacts (env p q.decl plan) q.code facts) (holds : Preserved (env p q.decl plan) c.slots q.code valid) :
+    FrameOrder c :=
+  let g := env p q.decl plan
+  let good := fun pc f => Formed g q.code facts pc f ∧ valid pc f
+  have order : Discipline g c.slots good := ⟨fun h => h.1.width,by
+    intro pc a b u left right join
+    obtain ⟨formed,fit⟩ := sent.discipline.merge left.1 right.1 join
+    have width := left.1.width.trans (sent.aligned (p:=p) (plan:=plan)).width
+    exact ⟨⟨formed,holds.merge width left.2 right.2 join⟩,fit⟩⟩
+  { valid := good
+    le := Fits g
+    refl h := Fits.refl (order.width h)
+    trans := Fits.trans
+    merge := order.merge
+    sends := by
+      intro pc row xs here run
+      have fetch := getElem?_pos q.code pc here.1.1
+      refine (ok.sendingWith sent links best here.1 fetch run _ order ?_).forward
+      intro k out edge
+      exact ⟨ok.follows best here.1 fetch _ _ edge,holds.step here.1.width here.2 fetch _ _ edge⟩ }
+
+theorem FormedBody.closedWith (ok : FormedBody p q plan) (sent : Issued q c t) (links : Links p q c)
+    (best : PrincipalFacts (env p q.decl plan) q.code facts) (holds : Preserved (env p q.decl plan) c.slots q.code valid) :
+    (∀ pc v, t pc = some v → Formed (env p q.decl plan) q.code facts pc v.live ∧ valid pc v.live) ∧
+      Includes c (Fits (env p q.decl plan)) t := by
+  apply sent.recorded.trace.includes (links.bounded sent) (checking ok sent links best holds)
+  intro s init
+  obtain ⟨v,here,_⟩ := best.1.entry links.graph.entry
+  have aligned := sent.start ok.1.1 init (p:=p) (plan:=plan)
+  rw [aligned]
+  exact ⟨⟨links.graph.entry,by simp [here],ok.2.1⟩,holds.start⟩
 
 theorem FormedBody.closed (ok : FormedBody p q plan) (sent : Issued q c t) (links : Links p q c)
     (best : PrincipalFacts (env p q.decl plan) q.code facts) :
     (∀ pc v, t pc = some v → Formed (env p q.decl plan) q.code facts pc v.live) ∧
       Includes c (Fits (env p q.decl plan)) t := by
-  apply sent.recorded.trace.includes (links.bounded sent) (checking ok sent links best)
-  intro s init
-  obtain ⟨v,here,_⟩ := best.1.entry links.graph.entry
-  have aligned := sent.start ok.1.1 init (p:=p) (plan:=plan)
-  exact ⟨links.graph.entry,by simp [here],aligned ▸ ok.2.1⟩
+  obtain ⟨valid,included⟩ := ok.closedWith sent links best (valid:=fun _ _ => True)
+    ⟨trivial,fun _ _ _ _ => trivial,fun _ _ _ _ _ _ => trivial⟩
+  exact ⟨fun _ _ hit => (valid _ _ hit).1,included⟩
 
 /-- Contexts recovered from the actual source worklist and sparse facts. -/
 def assignment (facts : Facts) (table : Arrivals) (pc : Nat) :=

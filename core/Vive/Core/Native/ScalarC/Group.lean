@@ -37,11 +37,6 @@ private def seeds (members : List (Member p texts)) : List Transfers.Formal :=
     f.worker.params.zipIdx.filterMap fun (v,j) => if v.pointer then none else some (f.key.1,j)
     else []
 
-private def retention (p : Checked) (needed : List Transfers.Formal) : Result (Transfers.Retention p needed) :=
-  match h : reachableFromRoots needed (Transfers.children p) with
-  | .ok claims => .ok ⟨claims,h⟩
-  | .error why => .error why
-
 variable {notes : Typing.Notes} {claims : List Transfers.Formal} {members : List (Member p texts)}
 
 inductive Rule (notes : Typing.Notes) (claims : List Transfers.Formal) (members : List (Member p texts)) :
@@ -129,7 +124,7 @@ def inspectUnitWith (p : Checked) (name symbol : String) (u : C.TranslationUnit)
   match h : members.find? (·.key == (name,symbol)) with
   | none => throw s!"missing root worker '{name}'"
   | some root =>
-    let r ← retention p (seeds members)
+    let r ← Transfers.Retention.inspect p (seeds members)
     let blocks ← Workers.each (checkBody read (name,symbol) notes r.claims members) members
     if links : ∀ f ∈ members, WordHelper.Linked u.declarations f.worker.helpers then
       return ⟨members,root,List.mem_of_find?_eq_some h,by simpa using List.find?_some h,r,blocks.down,links⟩

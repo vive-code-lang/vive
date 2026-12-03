@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Pipeline
 import ViveProofs.Packages.Permission
-import ViveProofs.Packages.Resolution
+import ViveProofs.Packages.Resolution.Compatibility
 import ViveProofs.Packages.Origins
 import ViveProofs.Packages.Calls
 import ViveProofs.Packages.BodyGrants
@@ -9,6 +9,10 @@ import ViveProofs.Packages.Runtime
 import ViveProofs.Packages.Publication
 import ViveProofs.Packages.Promises
 import ViveProofs.Packages.Replay
+import ViveProofs.Packages.Slice
+import ViveProofs.Packages.Receipts
+import ViveProofs.Packages.Reselection.Authority
+import ViveProofs.Packages.Symbol
 import ViveProofs.Packages.Colocation
 
 /-! VC-012/015/017. What can a linked entry observe? The decoded units

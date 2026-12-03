@@ -320,7 +320,7 @@ private def framedEdits (catalog : Catalog) (p : Checked)
       throw (IO.userError s!"{name}: accepted stale code after changing {before} to {after}")
 
 private def framedSyntax : IO Unit := do
-  let (members,program) ← unit "codes Kind
+  let family := "codes Kind
   Red
 end
 fn copy x:word -> y:word = x
@@ -328,7 +328,13 @@ fn probe() -> out:word
   static for k in Kind
     invoke copy 7 out ?
   return out"
-  framedEdits (fileCatalog members program) program [("probe","7","8")]
+  for header in ["k, in Kind","k in [Kind::+]"] do
+    if (Source.parse (family.replace "k in Kind" header)).isOk then
+      throw (IO.userError s!"accepted invalid static family header 'for {header}'")
+  let table := (family.replace "k in Kind" "k in [\n    7,\n  ]").replace "invoke copy 7" "invoke copy k"
+  for source in [family,table] do
+    let (members,program) ← unit source
+    framedEdits (fileCatalog members program) program [("probe","7","8")]
   let (scope,workers) ← unit "namespace ns # local calls
 arithmetic wrapping # increment modulo the word width
 fn increment(val x:word) -> y:word
@@ -466,6 +472,9 @@ private def returnOrder : IO Unit := do
 fn tick edit pos -> old
   old = pos
   pos +%= 1
+fn scalar val n -> out
+  stage(results)
+  return n
 fn staged val n -> pos old last
   stage(results)
   pos = n
@@ -475,7 +484,7 @@ fn refusal val n -> pos old ! pos old
   if n == 0
     fail pos, tick(edit pos)?
   return tick(edit pos)?, pos"
-  for n in ["staged", "refusal"] do
+  for n in ["scalar", "staged", "refusal"] do
     let (g, names) ← IO.ofExcept (p.prepareRoots n)
     let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names n)
     let .ok (some (.framed s)) := fileCatalog files p n | throw (IO.userError s!"missing {n}")
@@ -487,18 +496,25 @@ fn refusal val n -> pos old ! pos old
     let last ← IO.ofExcept (row.result.returnPC b.script)
     let lost := {x with saved := x.place}
     if (Framed.Capture.certify (Frame.Expansion.source b) q row.spec.1 last lost).isOk then
-      throw (IO.userError s!"{n}: accepted an operand overwritten by a later call")
+      throw (IO.userError s!"{n}: accepted an operand without its declared staging copy")
 
 /-- Moving a lexical read marker after an editing operand changes
     the value the callee receives. The checked slot trace rejects it. -/
+private def beforeIssue (xs : Framed.CallOutputs) : Framed.CallOutputs :=
+  ⟨xs.actions,xs.first,xs.first⟩
+
 private def inputOrder : IO Unit := do
   let (files,p) ← unit "places: word
-fn bump edit pos -> old
+fn bump edit pos -> old ! old
   old = pos
+  guard pos < 16
   pos +%= 1
 fn plus left right -> out
   return left +% right
 fn caller val n -> out
+  guard n in 0..32
+  if n == 0 || n == bump(edit n)?
+    return n
   return plus(n,bump(edit n)?)?"
   let (g, names) ← IO.ofExcept (p.prepareRoots "caller")
   let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names "caller")
@@ -506,6 +522,20 @@ fn caller val n -> out
   let q ← IO.ofExcept (g.procedure "caller")
   let ⟨b,_⟩ ← IO.ofExcept (Framed.Body.certify s v.context g q)
   let plan ← IO.ofExcept (Framed.readProgram s q.decl.origin)
+  let some interval := plan.members[0]? | throw (IO.userError "missing membership test")
+  let .call op args := interval.token | throw (IO.userError "missing interval")
+  let changed := {interval with token := .call op (args.set! 2 (.literal op.toSite 33))}
+  if (changed.certify (Frame.Expansion.source b) q).isOk then
+    throw (IO.userError "accepted a different upper bound")
+  let some guard_ := plan.conditions[0]? | throw (IO.userError "missing condition")
+  let .binary t left right := guard_.term | throw (IO.userError "missing disjunction")
+  let wrong := Framed.Condition.Site.mk (.binary {t with text := "&&"} left right) guard_.atoms guard_.yes guard_.no
+  if (wrong.check (Frame.Expansion.source b)).isOk then
+    throw (IO.userError "accepted the wrong branch for the editing operand")
+  let .binary eq lhs rhs := right | throw (IO.userError "missing comparison")
+  let other := Framed.Condition.Site.mk (.binary t left (.binary eq (.literal lhs.site 0) rhs)) guard_.atoms guard_.yes guard_.no
+  if (other.check (Frame.Expansion.source b)).isOk then
+    throw (IO.userError "accepted a different lexical value before the edit")
   let some site := plan.calls.find? (·.target.text == "plus") | throw (IO.userError "missing plus")
   let inv ← IO.ofExcept (site.call b.script)
   let some x := site.arguments.inputs.head? | throw (IO.userError "missing first argument")
@@ -513,6 +543,15 @@ fn caller val n -> out
   let late := {x with read? := some {r with first := site.first}}
   if (Framed.Invocation.all (Frame.Expansion.source b) q inv site.signature [late]).isOk then
     throw (IO.userError "accepted a lexical read after the second operand's edit")
+  let early := {site with success := beforeIssue site.success}
+  if (Framed.CallOutputs.check early (Frame.Expansion.source b) q inv).isOk then
+    throw (IO.userError "accepted a reply before its value reached the caller's result")
+  let some inner := plan.calls.find? (·.target.text == "bump") | throw (IO.userError "missing bump")
+  let inv ← IO.ofExcept (inner.call b.script)
+  let some refused := inner.failure? | throw (IO.userError "missing refusal")
+  let early := {inner with failure? := some (beforeIssue refused)}
+  if (Framed.CallOutputs.check early (Frame.Expansion.source b) q inv).isOk then
+    throw (IO.userError "accepted a refusal before disposing of the unbound result")
 
 private def callSyntax := "places: word
 
