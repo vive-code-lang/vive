@@ -129,10 +129,9 @@ theorem step_owner (event : File.Event text ctx r s t skip) (found : t.blocks.cu
     contradiction
   · exact .inl (by rwa [(logical event).2] at found)
   · exact .inl (by rwa [(declarations ctx _ event.1).2] at found)
-  · obtain ⟨rfl,_⟩ := event; exact .inl found
-  · obtain ⟨_,_,rfl,_⟩ := event; exact .inl found
-  · obtain ⟨_,_,rfl,_⟩ := event; exact .inl found
-  · obtain ⟨_,_,rfl,_⟩ := event; exact .inl found
+  all_goals first
+    | obtain ⟨rfl,_⟩ := event; exact .inl found
+    | obtain ⟨_,_,rfl,_⟩ := event; exact .inl found
 
 theorem Recorded.owner (record : Recorded text ctx rows index item i start) :
     ∃ j row state, i ≤ j ∧ rows[j]? = some row ∧ Written text ctx row state index item ∧

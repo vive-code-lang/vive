@@ -67,7 +67,7 @@ theorem AuthoredAt.forward (source : AuthoredAt capturedText ctx.path ctx.codes 
 
 theorem AuthoredAt.step (source : AuthoredAt capturedText ctx.path ctx.codes row h body)
     (headers : ctx.headers = capturedText.headers)
-    (chosen : directive ctx.interfaces row s.blocks.current = some .logical) :
+    (chosen : directive ctx.interfaces row s.blocks.current ctx.surfaceNotes = some .logical) :
     ctx.step row s = run ctx s row h body := by
   simp only [Context.step,chosen]
   exact source.forward (source.present headers)
@@ -76,7 +76,7 @@ theorem AuthoredAt.step (source : AuthoredAt capturedText ctx.path ctx.codes row
     both the token stream and the exit metadata of the retained body. -/
 theorem AuthoredAt.lower {ctx : Context} {s : State} (source : AuthoredAt capturedText ctx.path ctx.codes row h body)
     (headers : ctx.headers = capturedText.headers)
-    (chosen : directive ctx.interfaces row s.blocks.current = some .logical)
+    (chosen : directive ctx.interfaces row s.blocks.current ctx.surfaceNotes = some .logical)
     (mode : s.arithmetic = ambient capturedText.text row.number)
     (ns : s.qualifier = prefixAt ctx.path capturedText.text row.number) :
     ctx.step row s = (do

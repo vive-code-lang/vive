@@ -1,15 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Declared.Representation
+import Vive.Core.Check.Declared.HomeProducts
 
 /-! An opened product supplies a type and physical home for each
     generated field. The parent precedes the child in the slot array. -/
 namespace Vive.Core.Check.Homes
 open Typing Result
-
-abbrev Cell := Ty × Option (Nat × Nat)
-abbrev cell (s : Slot) : Cell := (s.ty,s.placeHome)
-abbrev Frame := List Cell
-abbrev frame (slots : Array Slot) := slots.toList.map cell
 
 def field (rs : List Record) (origin : String) :=
   (env {records := rs,procs := []} {(default : Proc) with origin} {}).projectField
@@ -51,19 +47,25 @@ theorem valid_plain {xs : Frame} (all : ∀ c ∈ xs, c.2 = none) : Valid rs ori
   rw [all c (List.mem_of_getElem? mem)] at some_
   contradiction
 
-structure Appends (rs : List Record) (origin : String) (xs ys : Frame) : Prop where
+structure Appends (rs : List Record) (origin : String) (xs ys : Frame)
+    (before after : PlaceOperands.Plan := {}) : Prop where
   pref : xs <+: ys
   keeps : Valid rs origin xs → Valid rs origin ys
+  groups : ∀ {g}, Agrees rs origin ys g → Groups g before → Groups g after
 
-theorem Appends.refl (xs : Frame) : Appends rs origin xs xs := ⟨by simp,id⟩
+theorem Appends.refl (xs : Frame) : Appends rs origin xs xs plan plan := ⟨by simp,id,fun _ => id⟩
 
-theorem Appends.trans (a : Appends rs origin xs ys) (b : Appends rs origin ys zs) : Appends rs origin xs zs :=
-  ⟨a.pref.trans b.pref,fun v => b.keeps (a.keeps v)⟩
+theorem Appends.trans (a : Appends rs origin xs ys before mid) (b : Appends rs origin ys zs mid after) :
+    Appends rs origin xs zs before after :=
+  ⟨a.pref.trans b.pref,fun v => b.keeps (a.keeps v),fun h p => b.groups h (a.groups (h.prefix b.pref) p)⟩
+
+theorem Appends.frames (a : Appends rs origin xs ys before after) : Appends rs origin xs ys :=
+  ⟨a.pref,a.keeps,fun _ => id⟩
 
 theorem Appends.add (xs ys : Frame)
     (links : ∀ c ∈ ys, ∀ parent, c.2 = some parent →
-      parent.1 < xs.length ∧ read rs origin xs parent = some c.1) : Appends rs origin xs (xs ++ ys) := by
-  refine ⟨List.prefix_append ..,?_⟩
+      parent.1 < xs.length ∧ read rs origin xs parent = some c.1) : Appends rs origin xs (xs ++ ys) plan plan := by
+  refine ⟨List.prefix_append ..,?_,fun _ => id⟩
   intro ok i c hit parent link
   by_cases old : i < xs.length
   · obtain ⟨prior,read_⟩ := ok i c (by rwa [List.getElem?_append_left old] at hit) parent link
@@ -72,14 +74,14 @@ theorem Appends.add (xs ys : Frame)
   obtain ⟨prior,read_⟩ := links c (List.mem_of_getElem? hit) parent link
   exact ⟨by omega,by simpa [read,List.getElem?_append_left prior] using read_⟩
 
-theorem Appends.plain (xs ys : Frame) (none_ : ∀ c ∈ ys, c.2 = none) : Appends rs origin xs (xs ++ ys) := by
+theorem Appends.plain (xs ys : Frame) (none_ : ∀ c ∈ ys, c.2 = none) : Appends rs origin xs (xs ++ ys) plan plan := by
   apply add
   intro c mem p hit
   rw [none_ c mem] at hit
   contradiction
 
 theorem Appends.push (xs : Array Slot) (s : Slot) (none_ : s.placeHome = none) :
-    Appends rs origin (frame xs) (frame (xs.push s)) := by
+    Appends rs origin (frame xs) (frame (xs.push s)) plan plan := by
   rw [show frame (xs.push s) = frame xs ++ [cell s] by simp [frame]]
   exact plain _ _ (by simp [none_])
 
@@ -94,8 +96,29 @@ private theorem project {slots : Array Slot} {idx j : Nat} {r : Record} (slot : 
   have none_ : r.cases = [] := by simpa using empty
   simp [guard,none_,read,frame,ok,field,env,Env.projectField,Env.record,ty,lookup,f,empty,Record.canReadFieldFrom,allowed]
 
+private theorem Appends.opened {children : List Slot} {n : String} {args : List Ty} {r : Record}
+    (parent : slots[root]?.map (·.ty) = some (.named n args))
+    (found : records.find? (·.name == n) = some r)
+    (opened : (r.canOpenFrom (some origin) && r.cases.isEmpty) = true)
+    (types : children.map (·.ty) = (r.fieldsAt args).map Field.ty)
+    {fresh : ∀ i ∈ List.range' slots.size (r.fieldsAt args).length, root < i}
+    (base : Appends records origin (frame slots) (frame (slots ++ children.toArray))) :
+    Appends records origin (frame slots) (frame (slots ++ children.toArray)) plan
+      (plan.append ⟨root,List.range' slots.size (r.fieldsAt args).length⟩ fresh) := by
+  refine ⟨base.pref,base.keeps,fun compatible valid p mem => ?_⟩
+  obtain prior | now := List.mem_append.mp mem
+  · exact valid _ prior
+  cases List.mem_singleton.mp now
+  simp only [frame,Array.toList_append,List.map_append,List.toList_toArray] at compatible
+  have item : (frame slots)[root]?.map Prod.fst = some (.named n args) := by
+    simpa [frame,List.getElem?_map,Function.comp_def] using parent
+  rw [←findDecl?_eq] at found
+  have result := compatible.fresh item found opened (by simpa [Function.comp_def] using types)
+  have size : children.length = (r.fieldsAt args).length := by simpa using congrArg List.length types
+  simpa [size] using result
+
 theorem expose {b out : PlaceOperands.Builder} (ok : b.expose rs d root = .ok (out,indices)) :
-    Appends rs d.origin (frame b.slots) (frame out.slots) := by
+    Appends rs d.origin (frame b.slots) (frame out.slots) b.plan out.plan := by
   simp only [PlaceOperands.Builder.expose,pure_bind] at ok
   split at ok
   · cases ok; exact .refl _
@@ -114,6 +137,10 @@ theorem expose {b out : PlaceOperands.Builder} (ok : b.expose rs d root = .ok (o
     rw [getElem?_pos b.slots root bound,←getElem!_pos b.slots root bound]
     exact congrArg some named
   cases Except.ok.inj ok
+  apply Appends.opened (fresh := PlaceOperands.fieldAfter named) parent found opened
+  · apply List.ext_getElem (by simp)
+    intro j hj hj'
+    simp
   simp only [frame,Array.toList_append,List.map_append,List.toList_toArray]
   apply Appends.add
   intro c mem pos h
@@ -123,7 +150,7 @@ theorem expose {b out : PlaceOperands.Builder} (ok : b.expose rs d root = .ok (o
   exact ⟨by simpa using bound,project parent found opened (List.mem_zipIdx_iff_getElem?.mp field_)⟩
 
 theorem place {b out : PlaceOperands.Builder} (ok : b.place rs d root fields = .ok (out,i)) :
-    Appends rs d.origin (frame b.slots) (frame out.slots) := by
+    Appends rs d.origin (frame b.slots) (frame out.slots) b.plan out.plan := by
   induction fields generalizing b root with
   | nil => cases Except.ok.inj ok; exact .refl _
   | cons n fs ih =>
@@ -135,7 +162,7 @@ theorem place {b out : PlaceOperands.Builder} (ok : b.place rs d root fields = .
     exact (expose added).trans (ih rest)
 
 theorem actual (ok : PlaceOperands.actual rs d line b n formal byValue = .ok (out,k)) :
-    Appends rs d.origin (frame b.slots) (frame out.slots) := by
+    Appends rs d.origin (frame b.slots) (frame out.slots) b.plan out.plan := by
   simp only [PlaceOperands.actual,pure_bind] at ok
   repeat' first
     | cases Except.ok.inj ok; exact .refl _
@@ -149,7 +176,7 @@ private theorem bindNames {cmd : String} {args : List (String × Nat)} {state : 
     (ok : args.foldlM (init := state) (fun (b,ns) (n,i) => do
       let (next,name) ← PlaceOperands.actual rs d line b n none ((cmd == "set" || cmd == "dup") && i == 1)
       return (next,name :: ns)) = .ok out) :
-    Appends rs d.origin (frame state.1.slots) (frame out.1.slots) := by
+    Appends rs d.origin (frame state.1.slots) (frame out.1.slots) state.1.plan out.1.plan := by
   induction args generalizing state with
   | nil => cases Except.ok.inj ok; exact .refl _
   | cons n fs ih =>
@@ -161,7 +188,7 @@ private theorem bindNames {cmd : String} {args : List (String × Nat)} {state : 
 
 set_option maxHeartbeats 800000 in
 theorem operation (ok : PlaceOperands.operation rs d line b = .ok (out,k)) :
-    Appends rs d.origin (frame b.slots) (frame out.slots) := by
+    Appends rs d.origin (frame b.slots) (frame out.slots) b.plan out.plan := by
   unfold PlaceOperands.operation at ok
   repeat' first
     | (cases Except.ok.inj ok
@@ -184,7 +211,7 @@ private theorem fresh_literal (sz : (ByteLiterals.bind pool data loc).2.size ≠
   · simp only [Array.back!_push]
 
 theorem literal {b out : Builder} (ok : b.literal d line token = .ok (out,name)) :
-    Appends rs d.origin (frame b.slots) (frame out.slots) := by
+    Appends rs d.origin (frame b.slots) (frame out.slots) b.plan out.plan := by
   simp only [Builder.literal,pure_bind] at ok
   split at ok
   · obtain ⟨v,_,ok⟩ := bind_ok ok
