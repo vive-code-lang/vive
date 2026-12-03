@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 
-from check import CORE, HERE, run
+from check import CORE, HERE, revision, run
 
 
 def qualify(issuer, out):
@@ -60,7 +60,7 @@ def qualify(issuer, out):
     tape = out/"reference.tsv"
     tape.write_text("".join(" ".join(map(str, row))+"\n" for row in reference))
     observed = run(["lean", "--run", HERE/"Reference.lean", plain, tape, "deny"]).strip()
-    facts = dict(source=run(["git", "-C", CORE, "rev-parse", "HEAD"]).strip(), rust=version,
+    facts = dict(source=revision(CORE), issuer=revision(issuer), rust=version,
                  collections=stats, reference=observed)
     (out/"qualification.json").write_text(json.dumps(facts, indent=2)+"\n")
     print(json.dumps(facts), flush=True)

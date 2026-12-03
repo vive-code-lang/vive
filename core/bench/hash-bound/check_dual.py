@@ -1,7 +1,7 @@
 """Interleave actual generic map instances and compare their original policies with Rust."""
 import argparse,itertools,json,os,re
 from pathlib import Path
-from check import CORE,HERE,run
+from check import CORE, HERE, revision, run
 
 
 def qualify(out,issuer):
@@ -14,7 +14,7 @@ def qualify(out,issuer):
         exe=out/flavor;run([cc,*opts,*flags,unit,HERE/'history.c','-o',exe]);actual=run([exe],tape);assert actual==gold;(out/(flavor+'.tsv')).write_text(actual)
     obj=out/'dual.o';run([cc,'-O3','-march=x86-64-v3',*flags,'-c',unit,'-o',obj]);asm=run(['objdump','-dr',obj]);assert not re.search(r'\bcallq?\s+\*',asm);(out/'dual.asm').write_text(asm)
     ref=[('simultaneous_history',*row,int(g)) for row,g in zip(cases,gold.split(),strict=True) if row[0] in (0,7) and row[3] in (0,7)];t=out/'reference.tsv';t.write_text(''.join(' '.join(map(str,row))+'\n' for row in ref));observed=run(['lean','--run',HERE/'Reference.lean',src,t]).strip()
-    result=dict(source=run(['git','-C',CORE,'rev-parse','HEAD']).strip(),issuer=run(['git','-C',issuer,'rev-parse','HEAD']).strip(),cases=len(cases),reference=observed,indirect_calls=0,rust=ver)
+    result=dict(source=revision(CORE),issuer=revision(issuer),cases=len(cases),reference=observed,indirect_calls=0,rust=ver)
     (out/'qualification.json').write_text(json.dumps(result,indent=2)+'\n');print(json.dumps(result),flush=True)
 
 if __name__=='__main__':

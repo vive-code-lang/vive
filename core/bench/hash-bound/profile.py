@@ -6,7 +6,7 @@ import os
 import re
 import subprocess
 
-from check import HERE, history_cases, run
+from check import CORE, HERE, history_cases, revision, run
 
 
 def controls(out, clang):
@@ -66,8 +66,8 @@ def profile(issuer, out, clang):
             row['digest'] = values[0]
             cases.append(row)
             print(row,flush=True)
-    report=dict(source=run(['git','-C',HERE,'rev-parse','HEAD']).strip(),
-                issuer=run(['git','-C',issuer,'rev-parse','HEAD']).strip(),**versions,
+    report=dict(source=revision(CORE),
+                issuer=revision(issuer),**versions,
                 metric='Callgrind guest instructions around one complete policy map or set history',rows=cases)
     if clang:
         report['functional_histories'] = len(histories) * 4

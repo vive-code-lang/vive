@@ -12,6 +12,13 @@ def run(args,data=None):
     return p.stdout
 
 
+def revision(core):
+    root = core.resolve().parent
+    if not (root / ".git").exists() and (root / "revision").is_file():
+        return (root / "revision").read_text().strip()
+    return run(["git", "-C", core, "rev-parse", "HEAD"]).strip()
+
+
 def history_cases():
     return list(itertools.product((0,1,6,7,16,37,129),(17,23,2**64-1),(0,1,7,64),(0,1)))
 
@@ -54,7 +61,7 @@ def qualify(out,issuer):
 end
 ''');v=subprocess.run([tools/'vive','check',bad],text=True,capture_output=True);assert v.returncode and 'expected ConstantBuilder, found RotateBuilder' in v.stderr,v.stderr
     (out/'crossed.stderr').write_text(v.stderr)
-    result=dict(source=run(['git','-C',CORE,'rev-parse','HEAD']).strip(),issuer=run(['git','-C',issuer,'rev-parse','HEAD']).strip(),tools={n:(tools/n).stat().st_size for n in ('vive','nativeC')},rust=version,cases=4*len(cases),reference=observed,indirect_calls=indirect,crossed=v.stderr.strip())
+    result=dict(source=revision(CORE),issuer=revision(issuer),tools={n:(tools/n).stat().st_size for n in ('vive','nativeC')},rust=version,cases=4*len(cases),reference=observed,indirect_calls=indirect,crossed=v.stderr.strip())
     (out/'qualification.json').write_text(json.dumps(result,indent=2)+'\n');print(json.dumps(result),flush=True)
 
 if __name__=='__main__':

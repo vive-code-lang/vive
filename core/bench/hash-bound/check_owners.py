@@ -1,7 +1,7 @@
 """Follow original resident, duplicate, query, and builder allocations through a bound hash map."""
 import argparse,itertools,json,os,subprocess
 from pathlib import Path
-from check import CORE,HERE,run
+from check import CORE, HERE, revision, run
 
 
 def qualify(out,issuer,collection):
@@ -57,7 +57,7 @@ def qualify(out,issuer,collection):
     negative=subprocess.run([tools/'vive','check',bad],text=True,capture_output=True)
     (out/'query-lifetime.stderr').write_text(negative.stderr)
     assert negative.returncode and "reference result 'value' must derive from 'query'" in negative.stderr,negative.stderr
-    stats.update(collection=collection,source=run(['git','-C',CORE,'rev-parse','HEAD']).strip(),issuer=run(['git','-C',issuer,'rev-parse','HEAD']).strip(),rust=ver)
+    stats.update(collection=collection,source=revision(CORE),issuer=revision(issuer),rust=ver)
     (out/'qualification.json').write_text(json.dumps(stats,indent=2)+'\n');print(json.dumps(stats),flush=True)
 
 if __name__=='__main__':
