@@ -1,10 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Family.Collection
-import Vive.Surface.Frame.Family.Output
+import Vive.Surface.Frame.Family.Fragment
 import Vive.Surface.Frame.Operands
-import Vive.Surface.Frame.CodeColumns
-import Vive.Core.ByteLiterals
-import ViveCodeLookup
 
 namespace Vive.Surface.Frame
 
@@ -17,121 +13,8 @@ def bindRow (names values : Array String) (removed : Nat) (template : Array Toke
   let bindings := Substitution.environment names values
   template.map fun t => {t with text := bindName bindings t.text,column := t.column-removed}
 
-def hasCodeLookup (line : Substring) : Bool :=
-  (line.dropPrefix? "codes ".toSubstring).isSome &&
-    ((Source.lineTokens line).drop 2).contains "lookup"
-
-private def lookupKeys (d : Source.Declaration) (field : Option String) :
-    Except String (Array (Array UInt8 × Nat)) := do
-  let codes ← CodeGroup.read d.header (CodeColumns.vocabulary d).body
-  let some field := field | return codes.members.map fun (name,n) => (name.toUTF8.data,n)
-  let columns ← CodeColumns.columns d id
-  let name := d.header.words[1]! ++ "_" ++ field
-  let some index := columns.findIdx? (fun c => c.name == name && (c.encoding matches .bytes))
-    | d.header.problem s!"lookup requires a bytes column named '{field}'"
-  let mut seen : Std.HashSet (Array UInt8) := {}
-  let mut keys := #[]
-  for row in d.body.extract 1 d.body.size do
-    let some raw := row.words[index+1]? | row.problem s!"missing lookup key '{field}'"
-    let key ← (Core.ByteLiterals.decode raw).mapError (row.location ++ ": " ++ ·)
-    if key.isEmpty then row.problem s!"empty lookup key in '{field}'"
-    if seen.contains key then row.problem s!"duplicate lookup key in '{field}'"
-    seen := seen.insert key
-    keys := keys.push (key,codes.members[keys.size]!.2)
-  return keys
-
-/-- Instantiate the ordinary search family beside private tables. Keep the
-    original code vocabulary independent of the generated procedure. -/
-private def codeLookup (path : String) (lines : Array String) (i : Nat) :
-    Except String (Array String) := do
-  let header := Source.tokens lines[i]!
-  let (operation,field,rest) ← match header.reverse with
-    | col :: "by" :: op :: "lookup" :: rest => pure (op,some col,rest)
-    | op :: "lookup" :: rest => pure (op,none,rest)
-    | _ => failAt path (Site.atPosition (i+1) 1) "S_SYNTAX" "expected lookup NAME [by COLUMN]"
-  unless Identifier.valid operation do
-    failAt path (Site.atPosition (i+1) 1) "S_SYNTAX" "invalid lookup procedure name"
-  let mut members : Array Source.Line := #[]
-  for j in [i+1:lines.size] do
-    let row := lines[j]!
-    let words := Source.tokens row
-    if !row.front.isWhitespace && words == ["end"] then break
-    if !words.isEmpty then members := members.push ⟨j+1,.text words,some path,1⟩
-  let keys ← lookupKeys {header := ⟨i+1,.text header,some path,1⟩,body := members} field
-  let group := "_codes_" ++ header[1]!
-  let (tables,longest,mask) := CodeLookup.tables group keys
-  let families ← declarationFamilies "std/code_lookup.vive" CodeLookup.source
-  let some family := families["CodeLookup"]? | throw "missing standard CodeLookup family"
-  let bindings := Std.HashMap.ofList (family.parameters.toList.zip [operation,group,toString longest,toString mask])
-  let body := (Array.range family.body.size).map fun j => (family.row j bindings).text
-  return (tables ++ body).push (String.intercalate " " rest.reverse)
-
 /-- Emit each row together with the template and columns it came from. -/
 def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) : Except String (Option Expansion) := do
-  let mut out : FamilyOutput.Buffer := {}
-  let (lines,hidden) := Source.Comments.templateRows source
-  let defines := fun (s : String) => FamilyDirective.defines s.toSubstring
-  let families ← Collection.scope path lines hidden imports
-  let mut expanded := false
-  let mut i := 0
-  while h : i < lines.size do
-    let line := lines[i]
-    if hidden.contains (i+1) then
-      out := {out with rows:=out.rows.push ⟨line,{number := i+1}⟩}
-      i := i+1
-    else if hasCodeLookup line.toSubstring then
-      let generated ← codeLookup path lines i
-      out := {out with rows:=out.rows ++ generated.map (fun text => ⟨text,{number := i+1}⟩)}
-      expanded := true
-      i := i+1
-    else if defines line then
-      expanded := true
-      i := FamilyBody.limit lines (i+1)
-    else if FamilyDirective.starts line.toSubstring "instantiate" then
-      let use ← DeclarationFamily.application path line (i+1) families
-      out ← FamilyOutput.named use (i+1) out
-      expanded := true
-      i := i+1
-    else if FamilyDirective.selection line.toSubstring then
-      let block ← StaticBlock.read path lines i
-      out ← FamilyOutput.selected path block out
-      expanded := true
-      i := block.body.stop
-    else
-      out := out.add ⟨line,{number := i+1}⟩
-      i := i+1
-  let mut rows := out.rows
-  let invokes := fun (row : ExpandedRow) => FamilyDirective.invokes row.text.toSubstring
-  if rows.any invokes then
-    -- Family instantiation changes physical row numbers. Route fragment
-    -- calls against the emitted text while retaining each original site.
-    let hidden := if expanded then Source.Comments.hidden (Expansion.pack rows).source else hidden
-    let mut output := #[]
-    for h : j in [:rows.size] do
-      let row := rows[j]
-      if hidden.contains (j+1) then
-        output := output.push row
-        continue
-      let mut stack := [(row,([] : List String))]
-      while !stack.isEmpty do
-        let (current,active) := stack.head!
-        stack := stack.tail!
-        if invokes current then
-          expanded := true
-          let origin := current.origin
-          let file := origin.file.getD path
-          let text := current.text
-          let remap := LocatedMessage.locate (fun line => if line == origin.number then some origin else none) (some file)
-          let ⟨n,fragment,bindings⟩ ← (DeclarationFamily.application file text origin.number families true).mapError remap
-          let indentation := text.take (text.length-text.trimLeft.length)
-          if active.contains n then
-            let col := origin.column (indentation.length+1)
-            failAt file (Site.atPosition origin.number col) "S_SYNTAX" s!"recursive statement fragment '{n}'"
-          for k in (Array.range fragment.body.size).reverse do
-            let part ← fragment.expandRow k bindings indentation
-            stack := (part,n::active) :: stack
-        else output := output.push current
-    rows := output
-  return if expanded then some (Expansion.pack rows) else none
+  FamilyFragment.finish path (← FamilyPass.prepare path source imports)
 
 end Vive.Surface.Frame

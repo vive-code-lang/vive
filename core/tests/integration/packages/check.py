@@ -233,6 +233,12 @@ proc header in value:word data:mutbytes ok = err =
   call field data value ?
   return ok
 end
+proc mark in row:mutbytes mode:word ok = err =
+  bytes.store row 0 42 else failed
+  eq mode 0 -> done failed
+done: return ok
+failed: fault
+end
 """)
     manifest = ('''[package]
 name="observer"
@@ -240,6 +246,7 @@ version="1"
 [exports]
 observe="vive_observe"
 copy="vive_copy_header"
+stamp="vive_stamp"
 [dependencies]
 getter={SOURCE}
 ''')
@@ -266,6 +273,12 @@ proc copy in src:bytes dst:mutbytes x:word ok = err =
 discard: drop slot
   return err
 end
+proc stamp in row:mutbytes off:word mode:word ok = err =
+  call mark row[off,1] mode -> done missed
+done: bytes.store row 0 91 ?
+  return ok
+missed: return ok
+end
 """)
     cache = work/"getter-cache"
     invoke(provider, cache, "pack", "-o", work/"getter.vpkg")
@@ -291,6 +304,13 @@ end
             assert data.value == result
         sites = json.loads((emitted/"bounds.json").read_bytes())
         assert any("copy" in row["procedure"] and row["width"] == 2 for row in sites)
+        # A failed window skips the worker. A fault keeps its write and skips both caller exits.
+        stamp = image.vive_stamp
+        stamp.argtypes = [ctypes.c_void_p, ctypes.c_size_t, word, word]
+        stamp.restype = ctypes.c_bool
+        for offset, fail, ok, expected in [(1, 0, True, [91, 42]), (2, 0, True, [7, 8]), (1, 1, False, [7, 42])]:
+            row = (ctypes.c_uint8 * 2)(7, 8)
+            assert stamp(row, 2, offset, fail) == ok and list(row) == expected
 
 
 def name_lookup(work):

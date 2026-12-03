@@ -18,7 +18,7 @@ open Flow (Request)
 variable {p : Checked} {u : C.TranslationUnit}
 
 abbrev Resolve (p : Checked) (u : C.TranslationUnit) :=
-  (n sym : String) → Result (Ambient.Leaf p u.definitions n sym)
+  (n sym : String) → Result (Leaf p u n sym)
 
 private def connect (members : List (Member p u)) (claims : List Transfers.Formal)
     (bodies : Member.Index u.definitions) (read : Resolve p u) (caller : Member p u) (pc : Nat) :
@@ -47,7 +47,7 @@ def inspect (p : Checked) (name sym : String) (u : C.TranslationUnit) : Result (
   | none => throw "missing mixed root in the C unit"
   | some first =>
     let r ← Transfers.Retention.inspect p (Member.seeds ms)
-    let read := Ambient.lookup p u.definitions
+    let read := lookup p u
     let cs ← Group.all (fun f => Group.all (connect ms r.claims bodies read f) f.pcs) ms
     return ⟨ms,first,List.mem_of_find?_eq_some hit,by simpa using List.find?_some hit,r,cs.down⟩
 

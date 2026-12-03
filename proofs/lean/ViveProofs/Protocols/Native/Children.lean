@@ -49,7 +49,7 @@ theorem emitted_child {w : WorkerPlan} {l : Lowering} {tables : PreparedTables} 
     (member : w ∈ (l.planWorkers (tables.words l.graph) prepared).workers)
     (ordinary : w.proc.decl.nativeLeaf = none) (gate : pc ∈ Parallel.gates w.proc) :
     ∃ site intro_ args, Parallel.site w.proc pc = .ok site ∧
-      let body := trampoline w.frames.channel (call (w.toModule.symbol site.right.name) args)
+      let body := trampoline w.frames.channel (w.toEmitter.forkCall site true "frame->pair" args)
       let code := intro_ ++ Mask.render (Mask.child body) ++ "\n}"
       w.toEmitter.joinTrampoline site = .ok code ∧
         Includes (w.toEmitter.sourceHelper code (some site.gate)) unit.render ∧

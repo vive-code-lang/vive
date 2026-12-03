@@ -42,7 +42,7 @@ name = "viveProofs"
 path = {json.dumps(str(lib), ensure_ascii=False)}
 [[lean_lib]]
 name = "CensusSupport"
-roots = ["CensusGrammar","CensusBatch","CensusTasks","CensusKeys","CensusResident"]
+roots = ["CensusGrammar","CensusBatch","CensusTasks","CensusKeys","CensusResident","CensusSlices"]
 moreLeanArgs = ["--error=hasSorry"]
 [[lean_exe]]
 name = "census"
@@ -68,7 +68,9 @@ root = "CensusProviders"
         (work / task_reader.name).write_text(
             'import Vive.Compiler.Coverage.File\n'
             'def Census.sourceTasks (_ : Vive.Compiler.Coverage.FileInput) : List (String × Vive.JsonOutput.Value) := []\n')
-    readers = [('CensusKeys', 'StructuralKeys', 'keyClaims'), ('CensusResident', 'Resident/Sort/Contract', 'residentClaims')]
+    readers = [('CensusKeys', 'StructuralKeys', 'keyClaims'),
+               ('CensusResident', 'Resident/Sort/Contract', 'residentClaims'),
+               ('CensusSlices', 'Slices', 'sliceClaims')]
     for module, library, check in readers:
         if not (lib / f'ViveProofs/Libraries/{library}.lean').is_file():
             (work / f'{module}.lean').write_text(

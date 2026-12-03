@@ -84,7 +84,7 @@ private def intervalStores (graph : Checked) (root : String) (layout : Layout) :
   return stores.filter (!exposed.contains ·)
 
 def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layout) (inputs : InputPlan)
-    (observe freshBanks admittedByteLoans : Bool) : Result Module := do
+    (observe freshBanks admittedByteLoans : Bool) (reportBanks := false) : Result Module := do
   let graph := optimized.graph
   let mut widths := #[]
   let mut lanes := #[]
@@ -111,7 +111,7 @@ def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layou
         | .lanes plan => SignedLanes.needsShift32 plan | _ => false) then
     widths := widths.push .u32
   let faulty ← graph.faultingProcs
-  let frames := Frames.lower optimized inputs faulty observe freshBanks
+  let frames := Frames.lower optimized inputs faulty observe freshBanks reportBanks
   let interacting ← if graph.procs.any (fun q => q.decl.body.any (·.totalFork)) then
       pure (← graph.callRestrictions [] .isolated).blocked
     else pure {}

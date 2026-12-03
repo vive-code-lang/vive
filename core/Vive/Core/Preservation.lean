@@ -91,25 +91,30 @@ theorem forwards_iff : (name,j) ∈ forwards code f ↔ ∃ ts args ws y n i,
 
 /-- Every fresh demand is a named argument at an actual call site. This
     bounds discovery even for a forged graph or a recursive SCC. -/
-theorem discovered (p : Checked) (roots : List Formal) :
-    ∃ found, discovery (bodies p) roots = .ok found := by
-  let vertices := p.procs.flatMap fun q => forwards q.code (fun _ => true)
+theorem discoverable (lookup : Bodies) (roots : List Formal) (rows : List (Array Instr))
+    (owned : ∀ name code, lookup name = some code → code ∈ rows) :
+    ∃ found, discovery lookup roots = .ok found := by
+  let vertices := rows.flatMap fun code => forwards code (fun _ => true)
   apply admits_iff_finite_solution.mpr
   refine ⟨roots ++ vertices,fun _ h => List.mem_append_left _ h,?_⟩
   intro key _
   refine ⟨_,rfl,?_⟩
   rintro ⟨name,j⟩ h
   unfold children at h
-  cases code : bodies p key.1 with
+  cases code : lookup key.1 with
   | none => simp [code] at h
   | some c =>
     simp only [code,Option.elim_some] at h
-    obtain ⟨q,place,rfl⟩ := body_of code
     obtain ⟨_,_,_,_,_,_,site,pair,_⟩ := forwards_iff.mp h
     apply List.mem_append_right
-    exact List.mem_flatMap.mpr ⟨q,List.mem_of_find?_eq_some place,
+    exact List.mem_flatMap.mpr ⟨c,owned _ _ code,
       forwards_iff.mpr ⟨_,_,_,_,_,_,site,pair,rfl⟩⟩
 
+theorem discovered (p : Checked) (roots : List Formal) : ∃ found, discovery (bodies p) roots = .ok found := by
+  apply discoverable _ _ (p.procs.map CheckedProc.code)
+  intro name code hit
+  obtain ⟨q,place,rfl⟩ := body_of hit
+  exact List.mem_map_of_mem (List.mem_of_find?_eq_some place)
 
 /-- Only forwarded inputs on a route out of this procedure can affect
     the rule. A stronger set of callee facts can only retain more values. -/
@@ -213,6 +218,22 @@ private theorem solve_greatest (good : closed lookup a)
     rw [solve,dif_neg h]
     exact ih initial
 
+theorem inferFrom_greatest (discovery_ : discovery lookup needs = .ok work) (asked : formal k ∈ needs)
+    (valid : closed lookup plan) (contains : k ∈ plan) : k ∈ inferFrom lookup needs := by
+  obtain ⟨_,exact_,more⟩ := reachableFromRoots_exact discovery_
+  have nonempty : needs.isEmpty = false := by cases needs <;> simp_all
+  have initial : Extends work plan (Std.HashSet.ofList (work.flatMap exits)) := by
+    rintro ⟨name,i,side⟩ needed _
+    simp only [Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList,List.contains_iff_mem,List.mem_flatMap]
+    exact ⟨(name,i),needed,by cases side <;> simp [exits]⟩
+  have closed_ : ∀ f ∈ work, children lookup f ⊆ work := by
+    intro f h
+    obtain ⟨_,ok,subs⟩ := more _ h
+    cases Except.ok.inj ok
+    exact subs
+  simp only [inferFrom,nonempty,Bool.false_eq_true,↓reduceIte,discovery_,Except.toOption,Option.getD_some]
+  exact solve_greatest valid closed_ initial _ ((exact_ _).mpr (.root asked)) contains
+
 /-- A promise survives the worklist exactly when *some* closed set of
     preservation facts establishes it. This includes mutually recursive
     forwarding; there is no iteration or call-depth bound. -/
@@ -222,23 +243,10 @@ theorem inferFrom_iff (asked : formal k ∈ needs) :
   · exact fun h => ⟨_,inferredFrom_valid _ _,h⟩
   · rintro ⟨plan,valid,contains⟩
     obtain ⟨work,discovery_⟩ := discovered p needs
-    obtain ⟨_,exact_,more⟩ := reachableFromRoots_exact discovery_
-    have nonempty : needs.isEmpty = false := by cases needs <;> simp_all
-    have initial : Extends work plan (Std.HashSet.ofList (work.flatMap exits)) := by
-      rintro ⟨name,i,side⟩ needed _
-      simp only [Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList,List.contains_iff_mem,List.mem_flatMap]
-      exact ⟨(name,i),needed,by cases side <;> simp [exits]⟩
-    have closed_ : ∀ f ∈ work, children (bodies p) f ⊆ work := by
-      intro f h
-      obtain ⟨_,ok,subs⟩ := more _ h
-      cases Except.ok.inj ok
-      exact subs
-    simp only [inferFrom,nonempty,Bool.false_eq_true,↓reduceIte,discovery_,Except.toOption,Option.getD_some]
-    exact solve_greatest valid closed_ initial _ ((exact_ _).mpr (.root asked)) contains
+    exact inferFrom_greatest discovery_ asked valid contains
 
 theorem infer_iff (site : q ∈ p.procs) (needed : formal k ∈ demands q.code) :
     k ∈ infer p ↔ ∃ plan, validates p plan ∧ k ∈ plan :=
   inferFrom_iff (List.mem_flatMap.mpr ⟨q,site,needed⟩)
 
 end Vive.Core.CallFrame
-

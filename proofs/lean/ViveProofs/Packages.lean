@@ -6,7 +6,8 @@ import ViveProofs.Packages.Pipeline
 import ViveProofs.Packages.Permission
 import ViveProofs.Packages.Resolution.Winner
 import ViveProofs.Packages.Origins
-import ViveProofs.Packages.Instances.Permission
+import ViveProofs.Packages.Instances.Dispatch
+import ViveProofs.Packages.Instances.Witness.Decision
 import ViveProofs.Packages.Calls
 import ViveProofs.Packages.Grants.Sites
 import ViveProofs.Packages.BodyGrants

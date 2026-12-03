@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import ViveProofs.CoreSyntax.Ebnf.Original.Snapshot
+import ViveProofs.CoreSyntax.Ebnf.Provider.Reference
+import ViveProofs.CoreSyntax.Ebnf.Assembly.Reference
 import ViveProofs.CoreSyntax.File.Source
 
 open ViveProofs
@@ -20,7 +22,13 @@ run_cmd
   let some words := lines.find? (·.head? == some "views") | throwError "missing split-view instruction"
   let some _ := Grammar.search reference.rules CoreSyntax.Ebnf.vocabulary (.ref "instruction") words
     | throwError "split-view instruction does not derive from the Core EBNF"
-  let service ← source "../../core/examples/service.vive"
+  let servicePath := "../../core/examples/service.vive"
+  let service ← source servicePath
+  discard <| IO.ofExcept (reference.readOriginal (← IO.FS.readFile servicePath))
+  for name in ["reader","writer"] do
+    let some d := service.declarations.find? (fun d => d.procedure.map (·.name) == some name)
+      | throwError "missing protocol worker {name}"
+    discard <| IO.ofExcept (reference.readProcedure d)
   for input in ← IO.ofExcept (Vive.Frontend.parseInputs [service]) do
     for proc in input.procs do
       if let some frame := proc.frame then discard <| IO.ofExcept (reference.readGrants input.imports frame)
@@ -42,8 +50,22 @@ run_cmd
   let layout ← IO.ofExcept (reference.readByteFields first)
   let schema := "../../core/spec/examples/structural-frame.vive"
   let frames ← IO.ofExcept (reference.readFrames (← IO.FS.readFile schema) (some schema))
-  let imported ← Vive.Source.load "../../core/tests/integration/place_values/policy.vive"
-  discard <| IO.ofExcept (reference.readSnapshot imported)
+  let file := "../../core/tests/integration/native_assembly/main.vive"
+  let asm ← source file
+  let some d := asm.declarations.find? (·.words.head? == some "asm") | throwError "missing assembly leaf"
+  let locate := Vive.Frontend.locatedLine file
+  discard <| IO.ofExcept (reference.readAssembly (locate d.header) (d.body.map locate))
+  let mut providers := 0
+  for path in ["../../core/std/sync.vive","../../core/tests/integration/open_interface/decoder.vive"] do
+    let snapshot ← Vive.Source.load path
+    for unit in ← IO.ofExcept snapshot.modules do
+      for d in unit.declarations do
+        if d.words.head? == some "foreign" then
+          discard <| IO.ofExcept (reference.readProvider d.header)
+          providers := providers + 1
+  if providers == 0 then throwError "missing provider headers"
+  for path in ["../../core/tests/integration/place_values/policy.vive", "../../core/spec/examples/structural-frame-cleanup.vive"] do
+    discard <| IO.ofExcept (reference.readSnapshot (← Vive.Source.load path))
   let pair := "../../core/bench/slice-chunks/mutable/pair-binding.vive"
   let text ← IO.FS.readFile pair
   discard <| IO.ofExcept (reference.readOriginal text)
@@ -53,4 +75,4 @@ run_cmd
   let some binding := heads.find? (·.header.words.head? == some "bind") | throwError "missing binding"
   discard <| IO.ofExcept (reference.readMethod method)
   discard <| IO.ofExcept (reference.readBinding {} pair (Vive.Frontend.locatedLine pair binding.header))
-  IO.println s!"Checked nominal headers ({nominal.val.records.length}), method and binding syntax, named frame declarations ({frames.val.length}), {layout.val.fields.length} byte fields, split-view syntax, {protocol.length} protocol instructions and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."
+  IO.println s!"Checked {providers} providers, nominal headers ({nominal.val.records.length}), method and binding syntax, named frame declarations ({frames.val.length}), {layout.val.fields.length} byte fields, split-view syntax, two complete service workers, {protocol.length} protocol instructions and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."

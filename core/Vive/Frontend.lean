@@ -4,6 +4,7 @@ import Vive.Frontend.Inputs
 import Vive.Frontend.Layouts
 import Vive.Source.Module
 import Vive.Frontend.Nominal
+import Vive.Frontend.Provider
 import Vive.Core.Aliases
 import Vive.Core.ByteFields
 import Vive.Core.ByteMap
@@ -21,29 +22,6 @@ open Vive.Core
 open Vive.Core.Syntax (RawProc)
 
 open Header (Resolve distinct)
-
-private def providerEffect (p : Proc) (nowait : Bool) (spec : String) : Result Core.Effects.Provider := do
-  if spec == "pure" then return ⟨"pure",none,.immediate,none⟩
-  let arg := fun (name : String) => do
-    let some i := p.args.findIdx? (·.name == name) | throw s!"unknown provider operand '{name}'"
-    return i
-  let [label,subject] := spec.splitOn "@" | throw "expected effect@input"
-  unless label != "pure" && (label.splitOn ".").all (Identifier.valid ·) do throw s!"invalid effect '{label}'"
-  let kind := Core.Effects.Wait.parse label
-  if nowait && kind != .unknown then throw "a protocol transition defines its own wait behavior"
-  let (slot,mode) ← match subject.splitOn ":" with
-    | [id] => pure (← arg id, none)
-    | [id,flag] => pure (← arg id, some (← arg flag))
-    | _ => throw "expected effect@slot or effect@slot:wait"
-  let target := p.args[slot]!
-  if kind == .newLock || kind == .open then
-    unless target.ty == .word && p.isFreshSuccessResult target do throw "creation requires a fresh word identity"
-  else if kind != .unknown then
-    unless target.live && target.ty == .word do throw "a protocol transition requires a live word identity"
-  if let some i := mode then
-    unless (kind == .lock || kind == .send || kind == .receive) && p.args[i]!.live && p.args[i]!.ty == .word do
-      throw "a wait mode requires a lock or channel operation and a live word"
-  return ⟨label, some slot, if nowait then .immediate else kind, mode⟩
 
 def rawSignature (raw : RawProc) : Result Vive.Source.Signature :=
   match raw.frame with
@@ -68,10 +46,8 @@ def procedure (resolve : Resolve) (records : List Record) (fields : List ByteFie
   let p := decorate raw (← problemAt loc (Header.read resolve imports loc file raw.name raw.isPrivate signature))
   if raw.isMethod then return {p with isMethod := true, interfaceMember := signature.member}
   if let some leaf := raw.nativeLeaf then
-    let callback ← raw.callback.mapM fun spec => problemAt loc do
-      let (name,args) ← nameArg spec
-      return (name,← args.mapM (resolve p.params))
-    let effect ← raw.effect.mapM fun (instant,spec) => problemAt loc (providerEffect p instant spec)
+    let callback ← raw.callback.mapM fun spec => problemAt loc (Provider.callback resolve p.params spec)
+    let effect ← raw.effect.mapM fun (instant,spec) => problemAt loc (Provider.read p instant spec)
     return {p with nativeLeaf := some leaf, foreignMode := raw.foreignMode, callback, providerEffect := effect}
   Body.read resolve records fields loc p raw.body
 

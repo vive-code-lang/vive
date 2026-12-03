@@ -1,42 +1,31 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.Collection.Storage
-import Vive.Core.Reference.Library.Adapter.Formula.Reader
+import Vive.Core.Reference.Library.Collection.Allocation.Model
 import Vive.Core.Reference.Library.Adapter.Structure
 
 /-! A collection contract describes values in the public frame using
     named inputs and operations on their contents. The result tree
-    specifies the exit, output slots and ordered releases. -/
+    specifies the exit, output slots and ordered memory effects. -/
 namespace Vive.Core.Reference.Library.Collection
 
 open Adapter (Payload Formula Diagram)
-
-inductive Metric where
-  | arg (name : String)
-  | length (s : Source)
-  | capacity (s : Source)
-  deriving DecidableEq
-def Metric.value (r : Input) : Metric → UInt64
-  | .arg n => r.scalar n
-  | .length s => (s.len r).toUInt64
-  | .capacity s => (s.cap r).toUInt64
-abbrev Scalar := Formula Metric
-def evaluate (r : Input) (x : Scalar) := x.eval (Metric.value r)
-def index (r : Input) (x : Scalar) := (evaluate r x).toNat
-def length (s : Source) : Scalar := .var (.length s)
-def capacity (s : Source) : Scalar := .var (.capacity s)
-def arg (n : String) : Scalar := .var (.arg n)
 
 inductive Object where
   | arg (name : String)
   | source (s : Source)
   | item (s : Source) (i : Scalar)
   | part (s : Source) (i n : Scalar)
+  | wordPart (s : Source) (i n : Scalar)
+  | bytePart (s : Source) (i n : Scalar)
+  | acquired (plan : Demand) (stamp : Nat)
   deriving DecidableEq
 def Object.value (r : Input) : Object → Value
   | .arg n => r.object n
   | .source s => s.encode r
   | .item s i => (s.get r (index r i)).getD default
   | .part s i n => Store.part (r.store s) (index r i) (index r n)
+  | .wordPart s i n => Store.wordPart (r.store s) (index r i) (index r n)
+  | .bytePart s i n => Store.bytePart (r.store s) (index r i) (index r n)
+  | .acquired d stamp => d.build r (r.mem.owners+stamp)
 abbrev Term := Payload Scalar Object
 def bits (v : Scalar) : Term := .word v.asNumber
 def object (id : String) : Term := .atom (.arg id)
@@ -51,26 +40,32 @@ def base (r : Input) : Adapter.Env Scalar Object where
   policy := r.policy
 def value (r : Input) (t : Term) := t.value (base r)
 
+inductive Action where
+  | drop (t : Term)
+  | free (s : Source)
+  | request (plan : Demand) (granted : Bool)
+  deriving DecidableEq
+def Action.apply (r : Input) (m : Memory) : Action → Memory
+  | .drop t => Reference.release (value r t) m
+  | .free s => {m with held := m.held-s.cap r}
+  | .request d granted => d.paid r m granted
+def effect (r : Input) (trace : List Action) (n : Nat) := (trace.take n).foldl (Action.apply r) r.mem
+
 inductive Question where
   | cmp (op : IR.Cmp) (a b : Scalar)
   | has (s : Source) (i : Scalar)
   | range (s : Source) (i n : Scalar)
+  | fits (s : Source) (i n : Scalar)
   | empty (s : Source)
+  | admit (before : List Action) (plan : Demand)
   deriving DecidableEq
 def Question.test (r : Input) : Question → Bool
   | .cmp op a b => op.eval (evaluate r a) (evaluate r b)
   | .has s i => (s.get r (index r i)).isSome
   | .range s i n => Store.inside (r.store s) (index r i) (index r n)
+  | .fits s i n => decide (index r i + index r n ≤ s.len r)
   | .empty s => decide (s.len r = 0)
-
-inductive Action where
-  | drop (t : Term)
-  | free (s : Source)
-  deriving DecidableEq
-def Action.apply (r : Input) (m : Memory) : Action → Memory
-  | .drop t => Reference.release (value r t) m
-  | .free s => {m with held := m.held-s.cap r}
-def effect (r : Input) (trace : List Action) (n : Nat) := (trace.take n).foldl (Action.apply r) r.mem
+  | .admit before d => (d.ask r (before.foldl (Action.apply r) r.mem)).1
 
 abbrev Slot := Adapter.Symbol Scalar Term
 abbrev Frame := Adapter.Structured Scalar Object

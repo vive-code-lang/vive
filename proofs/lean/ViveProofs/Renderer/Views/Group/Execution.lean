@@ -28,7 +28,7 @@ private theorem fromRelated (typed : Core.Typing.WellTyped p root notes) (rel : 
   | zero =>
     cases rel with
     | done returned held edit => exact ⟨_,_,rfl,returned,rfl,held,edit⟩
-    | next | writing => rfl
+    | next | inside | writing => rfl
   | succ n ih =>
     cases rel with
     | done returned held edit => exact ⟨_,_,rfl,returned,rfl,held,edit⟩
@@ -36,6 +36,10 @@ private theorem fromRelated (typed : Core.Typing.WellTyped p root notes) (rel : 
       obtain ⟨out,step_,follow⟩ := selectedStep typed cur stack edits
       rw [fromSource_next step_]
       exact ih follow
+    | inside cur stack edits track =>
+      obtain ⟨out,step_,follow⟩ := selectedStep typed cur stack edits
+      rw [fromSource_next step_]
+      exact ih (follow.follow (CountedLoop.interior track))
     | writing more follow =>
       rw [fromSource_next more]
       exact ih follow
@@ -57,7 +61,7 @@ theorem validatedWith (im : Image p root sym unit cfg) (typed : Core.Typing.Well
   rw [←form.proc] at allowed
   let start := entrySlots f.proc s
   have cur : Current im notes policy (footprint f.worker.params c) m f start 0 start (C.Views.inherit c ++ Array.replicate f.worker.locals.length none) f.worker.entry :=
-    ⟨member,allowed,startLabel f,.enter typed (.enter found) valid,.entry,Loans.initial _ _ _,C.Views.Normalized.initial f.params storage.inherit.size,
+    ⟨member,initialScope allowed,⟨_,valid,rfl⟩,startLabel f,.enter typed (.enter found) valid,.entry,Loans.initial _ _ _,C.Views.Normalized.initial f.params storage.inherit.size,
       frameEntry f.layout storage.inherit,fun _ _ h => inheritedFootprint (initialFootprint storage.inherit.size h)⟩
   have done := executionWith typed cur (.root form) .refl fuel
   change Outcome _ _ _ _ _ (ViveProofs.Optimization.BitDemand.exec cfg.read p policy fuel (Machine.frame f.proc s) [] m) _ at done

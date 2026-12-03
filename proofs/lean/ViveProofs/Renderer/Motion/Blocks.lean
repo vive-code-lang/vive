@@ -38,12 +38,13 @@ theorem aligns (same : Align p h c pc raw dest) (typed : Peeling.Declared h s)
     cases matched
     exact .call allowed (lends retained ready)
   case transfer.transfer f g =>
-    let tested := Vive.C.Scalar.Ordered.restoreTest (p.time pc) f
+    let tested := (p.need pc).checked (.transfer g) (Vive.C.Scalar.Ordered.restoreTest (p.time pc) f)
     have layout : p.layout.body ((p.need pc).body (wanted (.transfer g)) tested) = (Control.Layout.mapped id).body g := Block.transfer.inj eq
     change (Scoped.frame h c).Contains (.transfer ((p.need pc).body (wanted (.transfer g)) tested)) at allowed
-    have sameTest : tested.exec (Scoped.frame h c).inner s = f.exec (Scoped.frame h c).inner s := Ordered.same ready.2
+    have sameTest : tested.exec (Scoped.frame h c).inner s = f.exec (Scoped.frame h c).inner s :=
+      (fixed_test ready.ready.2).trans (Ordered.same ready.time)
     apply Blocks.transfer
-    rw [Control.translated layout,Scoped.flow allowed,body (a := (Scoped.frame h c).inner) ready.1.2,sameTest]
+    rw [Control.translated layout,Scoped.flow allowed,body (a := (Scoped.frame h c).inner) ready.ready.2,sameTest]
     cases got : f.exec (Scoped.frame h c).inner s with
     | none => exact .missing
     | some e => exact .next (reaches typed retained ready got)

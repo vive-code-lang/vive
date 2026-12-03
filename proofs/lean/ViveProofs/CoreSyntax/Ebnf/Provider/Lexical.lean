@@ -1,0 +1,66 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Ebnf.Provider.Effects
+
+/-! Name roles in a physical provider distinguish the declaration,
+    its C symbol or vtable member and an optional callback application. -/
+namespace ViveProofs.CoreSyntax.Ebnf.Provider
+open Vive.Source (ForeignBinding)
+open Vive.Core (NativeLeaf nameArg declaredProc)
+open Vive.Core.Foreign (isCSymbol)
+open Grammar.Rule (ref)
+
+def Target : NativeLeaf → Prop
+  | .external s => isCSymbol s
+  | .indirect member => Header.Name member
+  | _ => False
+
+def Applies (s : String) := ∃ n args, Types.NameArgs s n args
+
+def ValidCallback (cb : Option String) := ∀ s, cb = some s → Applies s
+
+structure Lexical (b : ForeignBinding) : Prop where
+  declaration : ∃ n, Types.Declaration b.procedure.name n
+  target : Target b.target
+  callback : ValidCallback b.callback
+  effect : ValidEffect b.effect
+
+def targetValid : NativeLeaf → Bool
+  | .external s => isCSymbol s
+  | .indirect member => Vive.Identifier.valid member true
+  | _ => false
+
+theorem targetValid_iff : targetValid leaf ↔ Target leaf := by
+  cases leaf <;> simp [targetValid,Target,Grammar.Lexical.name_iff]
+
+def valid (b : ForeignBinding) :=
+  (declaredProc b.procedure.name).isOk && targetValid b.target && b.callback.all (nameArg · |>.isOk) &&
+    b.effect.all (Physical.Provider.spelling ·.2)
+
+private theorem applies (w : String) : (nameArg w).isOk ↔ Applies w := by
+  simp only [isOk_iff,Prod.exists,Types.nameArgs_iff,Applies]
+
+theorem valid_iff (b : ForeignBinding) : valid b ↔ Lexical b := by
+  have cb (c : Option String) : c.all (nameArg · |>.isOk) ↔ ValidCallback c := by
+    cases c <;> simp [ValidCallback,applies]
+  have ef (e : Option (Bool × String)) : e.all (Physical.Provider.spelling ·.2) ↔ ValidEffect e := by
+    cases e <;> simp [ValidEffect,Physical.Provider.spelling_iff]
+  simp only [valid,Bool.and_eq_true,targetValid_iff,cb,ef,isOk_iff,Types.declaredProc_iff]
+  exact ⟨fun ⟨⟨⟨a,t⟩,c⟩,e⟩ => ⟨a,t,c,e⟩,fun h => ⟨⟨⟨h.declaration,h.target⟩,h.callback⟩,h.effect⟩⟩
+
+def targetWords : NativeLeaf → List String
+  | .external s => ["c",s]
+  | .indirect member => ["vtable",member]
+  | _ => []
+
+theorem Rules.target (r : Rules g) (h : Target leaf) : Written g (ref "foreign-target") (targetWords leaf) := by
+  cases leaf with
+  | external s => exact ((Written.lit "c").seq (Written.symbol h)).grant (r.forms _ direct (by simp [shapes]))
+  | indirect s => exact ((Written.lit "vtable").seq (Written.name h)).grant (r.forms _ indirect (by simp [shapes]))
+  | _ => contradiction
+
+theorem via (h : ValidCallback cb) : Written g callback (Header.callbackWords cb) := by
+  cases cb with
+  | none => exact Written.absent
+  | some s => exact ((Written.lit "via").seq (Written.generic (.inl (h _ rfl)))).present
+
+end ViveProofs.CoreSyntax.Ebnf.Provider

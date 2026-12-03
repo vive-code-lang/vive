@@ -1,0 +1,38 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Service.Product
+import ViveProofs.Surface.Frontend
+
+/-!
+# Service reports of the interpreted source and its issued artifact
+
+The service runner consumes the selected, linked worker graph. Its
+ordinary and explicit observation routes share the input parser.
+The source interpretation and the graph prepared for the emitted
+service produce the same text or diagnostic under every option.
+-/
+namespace ViveProofs.Optimization.Service
+open Vive.Core
+open Vive.Runtime.Service (RunOptions)
+open Vive.Compiler.Service (Product product Same compare run)
+variable {p : Checked} {trusted : List String} {opts : Optimizer.Options}
+
+/-- The source interpretation has the same complete response as the
+graph used by the two public routes. -/
+structure Interpreted (s : Surface.Selected p src catalog "main") (trusted : List String) (opts : Optimizer.Options) where
+  built : Product p trusted opts
+  interpreted : Same s.whole.meaning built.graph
+
+def fromSource (s : Surface.Selected p src catalog "main") (trusted : List String := []) (options : Optimizer.Options := {}) :
+    Result (Interpreted s trusted options) := do
+  let c ← product p trusted options
+  return ⟨c,(← compare s.whole.meaning c.graph).down⟩
+
+theorem Interpreted.lowered {s : Surface.Selected p src catalog "main"} (cert : Interpreted s trusted opts) :
+    Same s.whole.meaning cert.built.workers.lowering.graph := cert.built.interpreted cert.interpreted
+
+theorem Interpreted.reference {s : Surface.Selected p src catalog "main"} (cert : Interpreted s trusted opts)
+    (selected : Vive.Compiler.Service.flags? p args = some flags) :
+    Vive.Compiler.reference p args = (RunOptions.parse {} flags >>= fun cfg => run s.whole.meaning cfg) :=
+  cert.built.source_reference cert.interpreted selected
+
+end ViveProofs.Optimization.Service

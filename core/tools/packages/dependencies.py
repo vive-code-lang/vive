@@ -44,10 +44,14 @@ def module_aliases(module):
 def module_references(module):
     # Imports used only in an implementation have disappeared from the
     # published signatures. Follow the qualifiers that remain in types.
+    bindings = module.get("typeBindings", {})
+
     def types(value):
         if isinstance(value, str):
             prefix, dot, _ = value.rpartition(".")
-            if dot:
+            if dot and prefix in bindings:
+                yield "module/" + bindings[prefix]
+            elif dot:
                 yield "lookup/" + module["imports"].get(prefix, prefix)
         elif isinstance(value, list):
             for item in value:
@@ -235,14 +239,20 @@ def observations(product, lookup, edges, full):
         used.update(("proc/" + name, "impl/" + name, ("full/" if full else "body/") + name))
 
     # A signature can mention a nominal declared in another logical module.
+    visited = set()
     pending = list(product["logicalUses"])
     while pending:
         key = pending.pop()
-        if key not in used:
-            used.add(key)
-            for alias in module_references(lookup(key)):
-                used.add(alias)
-                pending.extend(lookup(alias))
+        if key in visited:
+            continue
+        visited.add(key)
+        used.add(key)
+        for ref in module_references(lookup(key)):
+            if ref.startswith("module/"):
+                pending.append(ref)
+            else:
+                used.add(ref)
+                pending.extend(lookup(ref))
     observed = {key: value for key in used if (value := lookup(key)) is not None}
 
     # Keep the original spelling as well as the resolved module. Another

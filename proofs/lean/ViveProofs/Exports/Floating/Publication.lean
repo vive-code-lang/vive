@@ -27,7 +27,7 @@ open Renderer.Floating (representation initial fits_carrier)
 open Renderer.Floating.Group (AtRoot observe Paired)
 open Arithmetic.Floating (Prediction Completion)
 
-variable {c : Public p root product} {caller : Store} {xs : List Datum} {dst : Nat}
+variable {c : Public p root product links} {caller : Store} {xs : List Datum} {dst : Nat}
 
 inductive Staged (i : Nat) (out : Slots) : Bool → Option Datum → Prop where
   | refusal : Staged i out false none
@@ -47,7 +47,7 @@ def publish (caller : Store) (dst : Nat) : Option Datum → Store
 
 def reports (caller : Store) (dst : Nat) (v : Option Datum) := Status.returned v.isSome (publish caller dst v)
 
-abbrev Ready (c : Public p root product) (dst : Nat) (caller : Store) := Writable c.adapter.call.result dst caller
+abbrev Ready (c : Public p root product links) (dst : Nat) (caller : Store) := Writable c.adapter.call.result dst caller
 
 theorem preserves (v : Option Datum) (other : j ≠ dst) : publish caller dst v j = caller j := by
   cases v <;> simp [publish, put, other, Ne.symm other]

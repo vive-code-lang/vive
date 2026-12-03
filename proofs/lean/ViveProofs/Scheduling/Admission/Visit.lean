@@ -47,23 +47,12 @@ theorem place (ds : Mask) (b : Branch) (t : Task) : ds.task (b.place t) = (ds.br
   obtain ⟨_,_,_,side,_⟩ := b
   cases side <;> rfl
 
-private theorem nest {b : Branch} (select_ : b.selected tick t)
-    (one : Scheduler.visit action_ (tick/2) w (ds.task t) = .ok (ds.task u,v)) :
-    Scheduler.visit action_ tick w (ds.task (b.place t)) = .ok (ds.task (b.place u),v) := by
-  have picked : (ds.branch b).selected tick (ds.task t) := by
-    simpa [branch,Branch.selected,turn] using select_
-  rw [place,place,(ds.branch b).visit picked,one]
-  rfl
-
 private theorem direct (ready : ∀ side, turn tick l r ≠ .child side)
     (run : Scheduler.visit next₁ tick (w,h) (.joining a site c l r) = .ok (t,v,z)) :
     Scheduler.visit next₂ tick w (ds.task (.joining a site c l r)) = .ok (ds.task t,v) ∧ z = h := by
-  induction l using forms <;> induction r using forms
-  all_goals try exact (ready _ rfl).elim
-  all_goals rw [Scheduler.visit.eq_def] at run
-  all_goals first
-    | (cases run; exact ⟨rfl,rfl⟩)
-    | (obtain ⟨_,merge,done⟩ := Result.bind_ok run; cases done; simp only [task,Scheduler.visit,merge]; exact ⟨rfl,True.intro⟩)
+  obtain ⟨same,step_⟩ := ds.relabel.direct (next₂ := next₂) (z := w) ready run
+  cases same
+  exact ⟨step_,rfl⟩
 
 /-- Replay the chosen visit at its original tick. The tree,
     returns, allocation records and shared world all correspond. -/
@@ -82,12 +71,12 @@ theorem step (closed : Closed p)
         obtain ⟨u,one,rfl⟩ := child (b := ⟨a,site,c,.left,r⟩) take run
         simp only [Branch.place,stamp,take] at fits
         obtain ⟨first,host⟩ := lh one fits
-        exact ⟨nest (b := ⟨a,site,c,.left,r⟩) take first,host⟩
+        exact ⟨ds.relabel.nest (c := ⟨a,site,c,.left,r⟩) take first,host⟩
       | right =>
         obtain ⟨u,one,rfl⟩ := child (b := ⟨a,site,c,.right,l⟩) take run
         simp only [Branch.place,stamp,take] at fits
         obtain ⟨first,host⟩ := rh one fits
-        exact ⟨nest (b := ⟨a,site,c,.right,l⟩) take first,host⟩
+        exact ⟨ds.relabel.nest (c := ⟨a,site,c,.right,l⟩) take first,host⟩
     | propagate | collect => exact direct (by simp [take]) run
 
 end Mask

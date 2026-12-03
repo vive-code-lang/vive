@@ -7,6 +7,7 @@ import CensusGrammar
 import CensusTasks
 import CensusKeys
 import CensusResident
+import CensusSlices
 
 /-! Capture the original execution and source witnesses, including failures.
 Each query starts from the same inputs as the compiler's coverage command.
@@ -47,7 +48,7 @@ private def selected (cert : ViveProofs.Specification.Certificate t) : Value :=
     ("providers",encode providers),("storage",encode (storage cert)),
     ("usesSchedule",encode (t.graph.procs.any Capabilities.usesSchedule)),
     ("parallelGates",encode (t.graph.procs.any Parallel.hasGate))] ++
-    keyClaims t.selection ++ residentClaims t.selection
+    keyClaims t.selection ++ residentClaims t.selection ++ sliceClaims t.selection
 
 private def failure (why : String) : Value :=
   object [("status",encode "unsupported"),("error",encode why)]

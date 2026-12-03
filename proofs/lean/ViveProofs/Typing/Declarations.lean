@@ -2,6 +2,7 @@
 import Vive.Compiler.Load
 import Vive.Frontend.VariantShapes
 import Vive.Core.Check.Signatures
+import Vive.Core.Typing.CaseFields
 import Vive.Core.KeyLower.Provenance
 
 /-! The file, module and text frontends establish the declarative
@@ -25,14 +26,20 @@ theorem Nominals.perm (valid : Nominals rs) (same : ts.Perm rs) : Nominals ts :=
 theorem Nominals.lowered (valid : Nominals p.records) (done : lowerKeys p root keep = .ok q) :
     Nominals q.records := valid.perm (lowerKeys_records done)
 
-/-- The input text establishes the variant metadata assumed by the
-    Core declaration checker. Ordinary admission then supplies all
-    of the field, anchor, parameter and layout rules. -/
-theorem modules_nominal (done : Vive.Compiler.check modules = .ok p) : Nominals p.records := by
-  obtain ⟨_,source,checked⟩ := Result.bind_ok done
-  exact ⟨check_records_distinct checked, (check_nominals_iff checked).mpr (Vive.Frontend.declarations_shape source)⟩
+theorem admitted_nominal (done : Vive.Core.check raw = .ok p) : Nominals p.records :=
+  ⟨check_records_distinct done,check_nominal_types done⟩
 
-theorem files_nominal (done : Vive.Compiler.fromFiles files = .ok p) : Nominals p.records := by
+theorem rechecked_nominal {image : KeyLower.ConcreteImage} (done : image.recheck = .ok p) : Nominals p.records :=
+  ⟨image.recheck_records_distinct done,image.recheck_nominal_types done⟩
+
+/-- Both lexical declarations and their configured forms have unique
+    variant tags and a complete partition of the flattened fields. -/
+theorem modules_nominal (done : Vive.Compiler.check modules cfg = .ok p) : Nominals p.records := by
+  obtain ⟨_,_,done⟩ := Result.bind_ok done
+  obtain ⟨_,_,done⟩ := Result.bind_ok done
+  exact admitted_nominal done
+
+theorem files_nominal (done : Vive.Compiler.fromFiles files cfg = .ok p) : Nominals p.records := by
   obtain ⟨_,_,checked⟩ := Result.bind_ok done
   exact modules_nominal checked
 
@@ -42,7 +49,7 @@ theorem source_nominal (done : Vive.Compiler.fromSource text = .ok p) : Nominals
 
 /-- The exact graph used by the sequential reference runner retains
     the nominal types established by file loading. -/
-theorem selected_nominal (done : Vive.Compiler.fromFiles files = .ok p) (lower : lowerKeys p root = .ok q) :
+theorem selected_nominal (done : Vive.Compiler.fromFiles files cfg = .ok p) (lower : lowerKeys p root = .ok q) :
     Nominals q.declineAssembly.records := by
   have retained := (files_nominal done).lowered lower
   exact retained

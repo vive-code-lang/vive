@@ -10,17 +10,7 @@ namespace Vive.Core.Reference.Library.TaskGroup.Checksum
 open Repeated (batch batch_size batch_item)
 variable (x : Request)
 
-theorem batch_push (f : Nat → α) : (batch n f).push (f n) = batch (n+1) f := by
-  apply Array.ext_getElem?
-  intro i
-  rw [Array.getElem?_push,batch_size]
-  by_cases eq : i = n
-  · subst i
-    rw [if_pos rfl,batch_item _ (by omega)]
-  rw [if_neg eq]
-  by_cases lt : i < n
-  · rw [batch_item _ lt,batch_item _ (by omega)]
-  rw [Array.getElem?_eq_none (by rw [batch_size]; omega),Array.getElem?_eq_none (by rw [batch_size]; omega)]
+theorem batch_push (f : Nat → α) : (batch n f).push (f n) = batch (n+1) f := Repeated.batch_push _
 
 theorem Request.pushed : (x.tasks i).push (x.job i) = x.tasks (i+1) := batch_push _
 
@@ -30,15 +20,7 @@ theorem Request.pushed : (x.tasks i).push (x.job i) = x.tasks (i+1) := batch_pus
 theorem Request.current (fit : i < x.size) : (x.rows i)[i]? = some (some (x.result i)) := by
   rw [rows,batch_item _ fit,if_neg (by omega)]
 
-theorem Request.cleared : (x.rows i).set! i none = x.rows (i+1) := by
-  apply Array.ext_getElem?
-  intro k
-  by_cases fit : k < x.size
-  · rw [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds]
-    unfold rows
-    simp only [batch_item _ fit,batch_size]
-    split <;> split <;> first | rfl | omega | (split <;> first | rfl | omega)
-  rw [Array.getElem?_eq_none (by simp; omega),Array.getElem?_eq_none (by simp; omega)]
+theorem Request.cleared : (x.rows i).set! i none = x.rows (i+1) := Repeated.cleared _
 
 theorem Request.done_ : x.rows x.size = Array.replicate x.size none := by
   apply Array.ext_getElem?

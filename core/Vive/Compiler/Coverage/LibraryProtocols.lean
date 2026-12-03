@@ -164,6 +164,35 @@ private def preserving (t : Reference.Library.TaskGroup.Preserving.Plan p q) (in
       "On any successful group each input record appears exactly once at its original index across the remaining queue and the tagged result array. Combining them recovers the original array for every schedule",
       s!"A live token ends set exactly when it started set or the jobs include {t.bad}. An initially set token preserves the entire queue. A newly set token has an error from a matching job in the processed suffix"] }
 
+private def lineScore (s : Reference.Library.VisitLines.Score.Plan src p q) : Details :=
+  let ns := "Vive.Core.Reference.Library.VisitLines."
+  ⟨[s.root.visit.call.callee.decl.sourceName,s.binding.proc.decl.sourceName],
+    ["split","Partition.position","backed","selected","Score.Handler.scanned","Score.Plan.replay","Score.accepts",
+      "Score.nth","Score.rejected"].map (ns ++ ·),
+    ["The synchronous line model visits LF-free windows in source order. Empty input gives zero calls. A trailing LF terminates its current line, and consecutive LF bytes yield empty lines",
+     s!"The selected callback starts the row counter at {s.config.first}, increments it by {s.config.step} for each accepted line and returns its length times the new counter modulo 2^64. The whole caller returns the sum of these weights plus the final counter",
+     "The first line longer than the limit refuses before updating its receiver. The trace ends there and the caller returns failure with its original inputs. Both ordinary exits preserve memory",
+     "The checked reference driver terminates and its trace contains the exact callback receiver, window, reply and weight at each turn"],
+    ["The payload is a backed byte view with a word-representable length. The foreign provider follows the synchronous visit_lines scan and staged publication model"]⟩
+
+private def aggregate (s : Reference.Library.TaskGroup.Aggregate.Plan src p q) : Details :=
+  let ns := "Vive.Core.Reference.Library.TaskGroup.Aggregate."
+  let c := s.c
+  let jobs := [s.f.fresh.method.proc,s.f.signal.method.proc,s.f.submit.proc,s.f.query.method.proc,s.f.release.method.proc]
+  let info : Details := ⟨jobs.map (·.decl.sourceName),
+    ["Plan.executed","Read.finish","Drain.result","Request.same"].map (ns ++ ·),
+    [s!"The public caller creates {c.count} one-based job identifiers. Input {c.selector} replaces the identifier at zero-based index {c.position} with {c.value}. Input {c.stop} signals the token before dispatch",
+     "Each public success sums every original identifier times its one-based position modulo 2^64 across the returned table and remaining queue. The result is independent of the division between them",
+     s!"A completed group adds {c.count} for a prior signal. A refused group adds {c.offset}. Either path adds {c.penalty} for a set token. The token becomes set exactly on prior cancellation or when a successful group includes a job with identifier {c.bad}",
+     "On token creation or input allocation refusal the caller returns failure with its original inputs. All returns restore the provider store and held capacity"],
+    ["The reached shared-cell and atomic operations obey the group’s raw ABI, storage and publication contracts, and suspensions preserve the provider store. Preservation of prior arena entries requires a fresh arena identity"]⟩
+  if c = Reference.Library.TaskGroup.Aggregate.sync then
+    {info with
+      theorems := info.theorems ++ [ns ++ "Answer.sync_value"]
+      claims := info.claims ++ [
+        "For inputs 1, 2 and all other values the public count after a successful group is 304, 394 and 285 respectively. After a group refusal the corresponding counts are 1204, 1385 and 1285"] }
+  else info
+
 private def checksum (s : Reference.Library.TaskGroup.Checksum.Plan src p q) : Details :=
   let f := s.methods
   let jobs := [f.fresh.method.proc,f.submit.proc,f.linked.group_.methods.dispatch.lane.method.proc,f.release.method.proc]
@@ -220,6 +249,8 @@ def libraryProtocolReports (p : Checked) : List (String × Value) :=
   let rows := p.procs.filterMap fun q =>
     if q.decl.sourceName == "task_group" then some (q,taskGroup p q)
     else if q.decl.sourceName == "task_pair" then some (q,taskPair p q)
+    else if let some s := Reference.Library.VisitLines.Score.select? src p q then some (q,.ok (lineScore s))
+    else if let some s := Reference.Library.TaskGroup.Aggregate.select? src p q then some (q,.ok (aggregate s))
     else if let some s := Reference.Library.TaskGroup.Checksum.select? src p q then some (q,.ok (checksum s))
     else if let some client := Reference.Library.TaskPair.Client.select? p q then some (q,.ok (pairClient client))
     else if let some outcome := Reference.Library.SharedCell.Creation.assess p q then some (q,outcome.map fun _ => created)

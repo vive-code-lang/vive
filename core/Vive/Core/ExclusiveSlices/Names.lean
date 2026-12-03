@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.ExclusiveSlices
-import Vive.Core.SourceScope.Bindings
+import Vive.Core.ExclusiveSlices.Parameters
+import Vive.Core.SourceScope.Visibility
 
 /-! The authored-to-lowered mapping retains one primary worker for each
 original declaration. Their final linked names occur in source order
@@ -58,35 +58,64 @@ private theorem renamed (auth : Authored) (lex : Lexical scope raw)
       exact ih (by simpa using len) (fun n k mem => stored n k (.tail _ mem))
         (fun g mem => emitted g (.tail _ mem))
 
-private theorem image {a : Authored} (lex : Lexical scope (ops ++ groups.flatMap Group.members))
-    (len : a.scope.procs.length = groups.length) (auth : a.scope.WellNamed)
-    (targets : a.targets = Group.targets a.scope.procs groups) :
-    ((a.scope.procs.map Proc.name).map (Authored.rename a scope)).Sublist (scope.procs.map Proc.name) := by
+private theorem paired {f : α → String} {g : β → String} {h : α → List String} {k : β → List String}
+    {ds : List α} {ws : List β} (names : ds.map f = ws.map g) (params : ds.map h = ws.map k) :
+    ds.map (fun d => (f d,h d)) = ws.map (fun w => (g w,k w)) := by
+  induction ds generalizing ws with
+  | nil => cases ws <;> simp_all
+  | cons x xs ih =>
+    cases ws with
+    | nil => contradiction
+    | cons y ys =>
+      simp only [List.map_cons,List.cons.injEq] at names params
+      simp only [List.map_cons,names.1,params.1,ih names.2 params.2]
+
+def header (d : Proc) := (d.name,d.params)
+
+def authoredHeader (a : Authored) (scope : ProcedureScope) (d : Proc) := (a.rename scope d.name,d.params)
+
+private theorem claimed (link : ProcedureScope.bind ps stable = .ok scope) (mem : d ∈ ps) :
+    (scope.installed d).params = d.params := by rw [installed_shape link mem]
+
+private theorem image {a : Authored} {groups : List Group}
+    (link : ProcedureScope.bind (ops ++ groups.flatMap Group.members) stable = .ok scope)
+    (auth : a.scope.WellNamed) (targets : a.targets = Group.targets a.scope.procs groups)
+    (shape : a.scope.procs.map Proc.params = (groups.map Group.worker).map Proc.params) :
+    (a.scope.procs.map (authoredHeader a scope)).Sublist (scope.procs.map header) := by
+  have lex := bind_lexical link
+  have len : a.scope.procs.length = groups.length := by simpa using congrArg List.length shape
   have sub := (primary groups).trans (List.sublist_append_right ops _)
   have stored (n k) (mem : (n,k) ∈ entries a.scope.procs groups) : a.targets[n]? = some k := by
     rw [targets]
     exact entry_lookup len auth.unique mem
-  rw [renamed a lex len stored (fun g mem => sub.subset (List.mem_map.mpr ⟨g,mem,rfl⟩)), lex.ordered]
-  simpa only [List.map_map] using sub.map (Proc.name ∘ scope.installed)
+  have ns := renamed a lex len stored (fun g mem => sub.subset (List.mem_map.mpr ⟨g,mem,rfl⟩))
+  rw [List.map_map] at ns
+  have ps : a.scope.procs.map Proc.params = (groups.map Group.worker).map (fun w => (scope.installed w).params) := by
+    rw [shape]
+    exact List.map_congr_left (fun _ h => (claimed link (sub.subset h)).symm)
+  have erase := paired ns ps
+  change a.scope.procs.map (authoredHeader a scope) = (groups.map Group.worker).map (header ∘ scope.installed) at erase
+  rw [erase,lex.ordered]
+  simpa only [List.map_map] using sub.map (header ∘ scope.installed)
 
-private theorem length_map {xs : List α} {f : α → Result β} (ok : xs.mapM f = .ok ys) :
-    ys.length = xs.length := by
-  induction xs generalizing ys with
+private theorem parameters {f : Proc → Result Group} {xs : List Proc} (ok : xs.mapM f = .ok gs)
+    (keep : ∀ d g, f d = .ok g → g.worker.params = d.params) :
+    (gs.map Group.worker).map Proc.params = xs.map Proc.params := by
+  induction xs generalizing gs with
   | nil => cases ok; rfl
   | cons x xs ih =>
     rw [List.mapM_cons] at ok
-    obtain ⟨_,_,rest⟩ := bind_ok ok
+    obtain ⟨_,first,rest⟩ := bind_ok ok
     obtain ⟨_,tail,eq⟩ := bind_ok rest
     cases Except.ok.inj eq
-    simp [ih tail]
+    simp only [List.map_cons,keep _ _ first,ih tail]
 
-/-- In a directly checked unit, every authored spelling resolves and its
-    target is an actual worker in the complete list of lowered declarations. -/
-theorem lower_names (done : lower p [] [] name retain = .ok (q,workers,some authored,resident))
+/-- Each relocated source name identifies a worker with the same type
+    parameters in the final lexical scope. -/
+theorem lower_headers (done : lower p [] [] name retain = .ok (q,workers,some authored,resident))
     (linked : ProcedureScope.bind q.procs stable = .ok scope) :
     authored.scope.Lexical p.procs ∧ authored.scope.WellNamed ∧
-      ((authored.scope.procs.map Proc.name).map (authored.rename scope)).Sublist
-        (scope.procs.map Proc.name) := by
+      (authored.scope.procs.map (authoredHeader authored scope)).Sublist (scope.procs.map header) := by
   simp only [lower,pure_bind] at done
   split at done
   · obtain ⟨raw,start,done⟩ := bind_ok done
@@ -98,10 +127,21 @@ theorem lower_names (done : lower p [] [] name retain = .ok (q,workers,some auth
     cases Except.ok.inj done
     have lex := bind_lexical start
     have original := bind_wellNamed start
-    have len : raw.procs.length = groups.length := by
-      rw [lex.ordered,List.length_map,length_map emitted]
-    exact ⟨lex,original,image (bind_lexical linked) len original rfl⟩
+    have parms := parameters emitted (fun _ _ h => worker_params h)
+    have shape : raw.procs.map Proc.params = (groups.map Group.worker).map Proc.params := by
+      rw [parms,lex.ordered,List.map_map]
+      exact List.map_congr_left (fun _ h => claimed start h)
+    exact ⟨lex,original,image linked original rfl shape⟩
   · cases done
+
+theorem lower_names (done : lower p [] [] name retain = .ok (q,workers,some authored,resident))
+    (linked : ProcedureScope.bind q.procs stable = .ok scope) :
+    authored.scope.Lexical p.procs ∧ authored.scope.WellNamed ∧
+      ((authored.scope.procs.map Proc.name).map (authored.rename scope)).Sublist
+        (scope.procs.map Proc.name) := by
+  obtain ⟨lex,names,sub⟩ := lower_headers done linked
+  refine ⟨lex,names,?_⟩
+  simpa only [List.map_map,Function.comp_def,header,authoredHeader] using sub.map Prod.fst
 
 theorem Authored.linkMethods_keys {scope : ProcedureScope} (ok : Authored.linkMethods a scope methods = .ok final) :
     final.map Prod.fst = (methods.map Prod.fst).map (a.rename scope) := by

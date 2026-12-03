@@ -7,34 +7,39 @@ import Vive.Core.IR.WordEquality
     supplies the branch outcomes for one class of inputs. -/
 namespace Vive.Core.Reference.Library.Adapter
 
-inductive Formula (A : Type) where
+inductive Formula (A : Type) (F : Type := Empty) where
   | lit (x : UInt64)
   | var (k : A)
-  | bin (f : IR.Bin) (x y : Formula A)
-  | zeros (end_ : Vive.BitEnd) (x : Formula A)
+  | bin (f : IR.Bin) (x y : Formula A F)
+  | zeros (end_ : Vive.BitEnd) (x : Formula A F)
+  | invoke (fn : F) (x y : Formula A F)
   deriving DecidableEq
 
 namespace Formula
-variable {A : Type}
-def eval (val : A → UInt64) : Formula A → UInt64
+variable {A F : Type}
+def evalWith (val : A → UInt64) (fn : F → UInt64 → UInt64 → UInt64) : Formula A F → UInt64
   | .lit x => x
   | .var i => val i
-  | .bin f a b => f.eval (eval val a) (eval val b)
-  | .zeros s a => s.count (eval val a)
-def binary (f : IR.Bin) (a b : Formula A) := match a,b with
+  | .bin f a b => f.eval (evalWith val fn a) (evalWith val fn b)
+  | .zeros s a => s.count (evalWith val fn a)
+  | .invoke f a b => fn f (evalWith val fn a) (evalWith val fn b)
+def eval (val : A → UInt64) : Formula A → UInt64 := evalWith val Empty.elim
+def binary (f : IR.Bin) (a b : Formula A F) := match a,b with
   | .lit x,.lit y => lit (f.eval x y)
   | _,_ => bin f a b
-theorem eval_apply (f : IR.Bin) (u) (a b : Formula A) : (binary f a b).eval u = f.eval (a.eval u) (b.eval u) := by
+theorem evalWith_binary (f : IR.Bin) (u) (fn) (a b : Formula A F) :
+    (binary f a b).evalWith u fn = f.eval (a.evalWith u fn) (b.evalWith u fn) := by
   cases a <;> cases b <;> rfl
+theorem eval_apply (f : IR.Bin) (u) (a b : Formula A) : (binary f a b).eval u = f.eval (a.eval u) (b.eval u) := evalWith_binary ..
 
-instance (n : Nat) : OfNat (Formula A) n := ⟨lit n.toUInt64⟩
-instance : Add (Formula A) := ⟨binary .add⟩
-instance : Sub (Formula A) := ⟨binary .sub⟩
-instance : AndOp (Formula A) := ⟨binary .band⟩
-instance : OrOp (Formula A) := ⟨binary .bor⟩
-instance : Xor (Formula A) := ⟨binary .xor⟩
-instance : ShiftRight (Formula A) := ⟨binary .shr⟩
-instance : ShiftLeft (Formula A) := ⟨binary .shl⟩
+instance (n : Nat) : OfNat (Formula A F) n := ⟨lit n.toUInt64⟩
+instance : Add (Formula A F) := ⟨binary .add⟩
+instance : Sub (Formula A F) := ⟨binary .sub⟩
+instance : AndOp (Formula A F) := ⟨binary .band⟩
+instance : OrOp (Formula A F) := ⟨binary .bor⟩
+instance : Xor (Formula A F) := ⟨binary .xor⟩
+instance : ShiftRight (Formula A F) := ⟨binary .shr⟩
+instance : ShiftLeft (Formula A F) := ⟨binary .shl⟩
 @[simp] theorem eval_num (n : Nat) (u : A → UInt64) : (OfNat.ofNat n : Formula A).eval u = n.toUInt64 := rfl
 @[simp] theorem eval_lit (n : UInt64) (u : A → UInt64) : (lit n).eval u = n := rfl
 @[simp] theorem eval_add (u) (a b : Formula A) :
@@ -52,8 +57,8 @@ instance : ShiftLeft (Formula A) := ⟨binary .shl⟩
 @[simp] theorem eval_shl (u) (a b : Formula A) :
     (a <<< b).eval u = IR.Bin.shl.eval (a.eval u) (b.eval u) := eval_apply ..
 
-def asNumber (x : Formula A) : Number (Formula A) := match x with | .lit n => .lit n | _ => .ref x
-def get : Number (Formula A) → Formula A | .lit n => lit n | .ref x => x
+def asNumber (x : Formula A F) : Number (Formula A F) := match x with | .lit n => .lit n | _ => .ref x
+def get : Number (Formula A F) → Formula A F | .lit n => lit n | .ref x => x
 
 structure Test (A : Type) where
   op : IR.Cmp

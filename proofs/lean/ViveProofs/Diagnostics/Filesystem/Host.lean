@@ -43,6 +43,18 @@ theorem original_iff (mem : (key,text) ∈ h.files.texts) :
 theorem grants (raw : Captured.standalone h.files.texts) : CoreSyntax.Linked.Authority h.files pure g :=
   CoreSyntax.Linked.fromFiles_grants (fun path text mem => h.original mem (raw path text mem)) h.checked
 
+/-- The program submitted to the checker by the file loader has
+    source-backed protocol grants for each physical Core worker.
+    The condition concerns the worker's file alone. -/
+theorem protocols :
+    ∃ modules out, Surface.OrderedModules h.files modules ∧ Vive.Frontend.declarations modules = .ok out ∧
+      CoreSyntax.Protocol.Sourced h.files (fun _ text => CoreSyntax.File.standalone text) modules out ∧
+      Vive.Core.check out.program = .ok g := by
+  obtain ⟨ms,out,_,ordered,front,origins,config,ok⟩ :=
+    CoreSyntax.Protocol.admit (select := fun _ text => CoreSyntax.File.standalone text) h.checked (fun _ _ => h.original)
+  cases Except.ok.inj config
+  exact ⟨ms,out,ordered,front,origins,ok⟩
+
 theorem document (src : Specialization.Capture h.files site) (chosen : src.snapshot = h.files) :
     Bytes src.path src.text ∧ (CoreSyntax.File.standalone src.text → Captured.Textual src.snapshot src.path src.text) := by
   have mem := List.mem_of_getElem? src.captured

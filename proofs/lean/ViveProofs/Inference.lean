@@ -11,7 +11,9 @@ import ViveProofs.Inference.Persistence.Frontend
 import ViveProofs.Inference.Templates.Packed
 import ViveProofs.Inference.Templates.Original
 import ViveProofs.Inference.Templates.Purity.Sites
-import ViveProofs.Inference.Package.Implementation.Forwarding
+import ViveProofs.Inference.Package.Implementation.Paired
+import ViveProofs.Inference.Package.Implementation.Transfer.Source
+import ViveProofs.Inference.Package.Nominal.Transfer
 import ViveProofs.Inference.Package.Archive.Producer
 import ViveProofs.Inference.Package.Workers.Publication
 import ViveProofs.Inference.Templates.Termination

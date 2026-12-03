@@ -33,6 +33,7 @@ abbrev Link (source target : Checked) (root symbol : String) (u : C.TranslationU
     selected graph through a checked optimizing transformation. -/
 structure Certificate (source : Checked) (l : Native.Lowering) (root : String) (u : C.TranslationUnit) where
   link : Link source l.graph root (l.toModule.symbol root) u
+  passable : link.image.scope.passable link.image.proc.decl.args.length
   records : source.records = link.target.graph.records
   slots : signature link.original.decl = signature link.image.proc.decl
 
@@ -48,7 +49,9 @@ def inspect (graph : Checked) (l : Native.Lowering) (root : String) (u : C.Trans
     (fun p _ => Native.ObjectC.Group.inspect p root sym u)
     (Optimization.choices l)
   if params : graph.records = link.target.graph.records ∧ signature link.original.decl = signature link.image.proc.decl then
-    return ⟨link,params.1,params.2⟩
+    if noItems : link.image.scope.passable link.image.proc.decl.args.length then
+      return ⟨link,noItems,params.1,params.2⟩
+    throw "result tuple includes non-scalar, non-descriptor objects"
   throw "source and worker input types differ"
 
 structure Emission (graph : Checked) (l : Native.Lowering) (root : String) where

@@ -3,7 +3,7 @@ import ViveProofs.CoreSyntax.Ebnf.Original.Issued
 import ViveProofs.CoreSyntax.File.Immediate.Loaded
 
 /-! A successful snapshot check gives grammar and location facts
-    for every immediate declaration of each original physical file
+    for immediate declarations and ordinary headers in each physical file
     in the import closure. -/
 namespace ViveProofs.CoreSyntax.Ebnf
 open Vive.Source (Files Module)
@@ -20,7 +20,8 @@ def Snapshot (g : Rules) (files : Files) (out : Checked) :=
   ∃ modules ds, files.modules = .ok modules ∧ declarations modules = .ok ds ∧ Vive.Core.check ds.program = .ok out ∧
     Nominal.Conforms g modules out.records ∧
     ∀ path text, (path,text) ∈ files.texts → originalFile files path text →
-      ∃ m ∈ modules, files.moduleAt path text = .ok m ∧ m.file = some path ∧ SourceRows g path text m ds out
+      ∃ m ∈ modules, files.moduleAt path text = .ok m ∧ m.file = some path ∧
+        Ordinary.Headers g text (some path) modules m ds ∧ SourceRows g path text m ds out
 
 theorem Reference.snapshot (r : Reference md) (ok : Vive.Compiler.fromFiles files = .ok out) :
     Snapshot r.rules files out := by
@@ -31,7 +32,7 @@ theorem Reference.snapshot (r : Reference md) (ok : Vive.Compiler.fromFiles file
   intro path text src fmt
   obtain ⟨m,unit,parsed⟩ := Linked.loaded ((Surface.modules_iff _ _).mp read) src
   have same := (Linked.moduleAt_local (File.Immediate.textual fmt) parsed).1
-  refine ⟨m,unit,parsed,same,?_⟩
+  refine ⟨m,unit,parsed,same,r.loaded_headers fmt parsed typed unit,?_⟩
   intro d mem single
   obtain ⟨row,pos⟩ := File.Immediate.loaded fmt parsed mem single
   have facts := Original.issued r typed run unit mem pos
