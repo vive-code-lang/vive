@@ -63,7 +63,8 @@ theorem Binding.shaped (bound : Binding rs ty x start v added) (forms : HostProd
   case octet => exact .octet
   case integer => exact Shaped.integer _ _
   case span => exact .span
-  case bytes | mutable | text => exact .bytes
+  case bytes | mutable => exact .bytes
+  case text => exact .text True.intro
   case nil => exact .product rfl (by simp)
   case cons head tail ih it ps valid =>
     exact shape_cons (ih (valid _ (.head _))) (it ps (fun p h => valid p (.tail _ h)))

@@ -9,23 +9,31 @@ namespace Vive.Core.Reference.Typed
 open Typing
 open FrameOccupancy.Composition (Inputs)
 
+section
+variable {resources : Resources}
+
 def Instantiated (p : Checked) (root : String) (notes : Notes) : Prop :=
   ∀ {q pc name ts xs ws y z}, Reached p root notes q pc →
     q.code[pc]? = some (.step (.call name ts xs ws) y z) → ts = []
 
-def Preservation (p : Checked) (root : String) (notes : Notes) : Prop :=
+def Preservation [Resources] (p : Checked) (root : String) (notes : Notes) : Prop :=
   ∀ {q pc op y z}, Reached p root notes q pc → q.code[pc]? = some (.step op y z) →
     Preserves (env p q.decl notes.plan) op
 
 /-- A native implementation is responsible for its declared exit and
     the physical types of its public return parameters on valid inputs. -/
-def Reply (rs : List Record) : Provider.Supply := fun d args ok slots =>
+def Reply [Resources] (rs : List Record) : Provider.Supply := fun d args ok slots =>
   Inputs rs d args → PromisedExit d args ok slots ∧ Parameters rs d (d.liveOnExit ok) slots
 
-structure Active (p : Checked) (root : String) (n : Notes) (policy : RunPolicy)
+structure Active [Resources] (p : Checked) (root : String) (n : Notes) (policy : RunPolicy)
     (q : CheckedProc) (input : Slots) (pc : Nat) (slots : Slots) : Prop where
   position : Position p root n policy q input pc slots
   physical : Realizes (env p q.decl n.plan) (context n q pc).frame slots
+
+theorem Active.extend {a b : Resources} (h : @Active a p root n policy q start pc s) (weak : a.Extension b) :
+    @Active b p root n policy q start pc s := by
+  obtain ⟨position, physical⟩ := h
+  exact ⟨position, physical.extend weak⟩
 
 theorem local_rule (typed : WellTyped p root n) (reachable : Reached p root n q pc) (fetch : q.code[pc]? = some ins) :
     Local (env p q.decl n.plan) (context n q pc) ins := by
@@ -40,10 +48,11 @@ theorem local_operands (typed : WellTyped p root n) (reachable : Reached p root 
   cases local_rule typed reachable fetch with
   | step types reads => exact ⟨types, reads⟩
 
-theorem Active.enter (typed : WellTyped p root n) (reach : Reached p root n q 0) (input : Inputs p.records q.decl args) :
+theorem Active.enter (typed : WellTyped p root n) (reach : Reached p root n q 0) (input : Inputs p.records q.decl args)
+    (literals : Literals q.decl := by unfold Literals; intros; trivial) :
     Active p root n policy q (entrySlots q args) 0 (entrySlots q args) :=
   ⟨Position.enter typed reach,
-    (initial (typed.atProc q (reachable_typed typed reach).1).1.1 input).weaken (begins typed reach).1⟩
+    (initial (typed.atProc q (reachable_typed typed reach).1).1.1 input literals).weaken (begins typed reach).1⟩
 
 theorem Active.outputs (h : Active p root n policy q start pc s) (typed : WellTyped p root n)
     (fetch : q.code[pc]? = some (.ret ok)) : Parameters p.records q.decl (q.decl.liveOnExit ok) s := by
@@ -78,6 +87,8 @@ private theorem restore {ok : Bool} (typed : WellTyped p root n) (h : Active p r
   have sig := (typed.atProc _ (List.mem_of_find?_eq_some lookup)).1.1
   have after := h.physical.resume sig app callee read prep out
   exact after.weaken (flows typed h.position.reached fetch (call_next (find_callee lookup) promise)).1
+
+end
 
 theorem physical_simulation (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
     (concrete : Instantiated p root n) (preserves : Preservation p root n) :

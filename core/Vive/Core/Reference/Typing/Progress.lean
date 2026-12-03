@@ -8,6 +8,9 @@ namespace Vive.Core.Reference.Typed
 open Typing
 open FrameOccupancy.Composition (Inputs)
 
+section
+variable {resources : Resources}
+
 /-- The reachable code is in the instruction set of the value machine.
     Calls have a separate transition from direct primitive operations. -/
 def machineOp (op : Op) := direct op || (op matches .call ..)
@@ -22,7 +25,7 @@ def LocalCalls (p : Checked) (root : String) (n : Notes) :=
 def TextAt (f : Machine.Frame) (m : Memory) :=
   ∀ {op y z}, f.proc.code[f.pc]? = some (.step op y z) → TextRegions f.slots m op
 
-inductive Progress (p : Checked) (policy : RunPolicy) (f : Machine.Frame) (ks : List Machine.Continuation)
+inductive Progress [Resources] (p : Checked) (policy : RunPolicy) (f : Machine.Frame) (ks : List Machine.Continuation)
     (m : Memory) : Prop where
   | step (ran : Machine.advance p policy f ks m = .ok next)
   | request (site : f.proc.code[f.pc]? = some (.step (.call name [] xs ws) y z))
@@ -30,7 +33,7 @@ inductive Progress (p : Checked) (policy : RunPolicy) (f : Machine.Frame) (ks : 
       (found : Machine.findProc p name = .ok target) (native : target.decl.nativeLeaf = some leaf)
       (args : Inputs p.records target.decl values)
 
-def Responds (p : Checked) (oracle : Provider.Oracle σ) (m : Memory) (state : σ) :=
+def Responds [Resources] (p : Checked) (oracle : Provider.Oracle σ) (m : Memory) (state : σ) :=
   ∀ name target leaf args, Machine.findProc p name = .ok target → target.decl.nativeLeaf = some leaf →
     Inputs p.records target.decl args → ∃ out final, oracle leaf args m state out final
 
@@ -104,6 +107,8 @@ theorem Active.progress {f : Machine.Frame} (h : Active p root n policy f.proc i
       exact call f fetch h.physical types reads
 
 
+end
+
 /-- The active site on any actual prefix can take a reference step or
     issue its declared provider request. The pending request carries
     the actual checked operands after completing window preflight. -/
@@ -139,7 +144,7 @@ private theorem only_exhaustion {initial : Memory}
       · exact ih (reach.next (.ordinary ran)) err
   exact valid fuel .begin run
 
-inductive Outcome (records : List Record) (proc : Proc) : Result (Machine.Stop × Memory) → Prop where
+inductive Outcome [Resources] (records : List Record) (proc : Proc) : Result (Machine.Stop × Memory) → Prop where
   | exhausted : Outcome records proc (.error "value execution exhausted its instruction fuel")
   | fault : Outcome records proc (.ok (.fault msg, m))
   | returned : Parameters records proc (proc.liveOnExit ok) slots → Outcome records proc (.ok (.returned ok slots, m))
