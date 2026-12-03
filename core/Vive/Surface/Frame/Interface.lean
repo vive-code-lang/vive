@@ -1,13 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Logical
 import Vive.Source.Procedure
+import Vive.Source.HeaderKinds
 
 /-! An interface introduces ordinary logical methods. Their first parameter
     selects an implementation and the remaining parameters name its associated
     types. Core checks the substituted signatures and specializes the calls. -/
 namespace Vive.Surface.Frame.Interface
-
-def keywords := ["interface", "impl", "dynamic"]
 
 def applied (name : String) (args : List String) :=
   if args.isEmpty then name else name ++ "<" ++ String.intercalate "," args ++ ">"
@@ -97,10 +96,6 @@ def parse (file : Option String) (isPrivate : Bool) : Parse (Array Source.Declar
   | "impl" => return #[← implementation file]
   | "dynamic" => dynamic file vis
   | _ => Surface.syntaxError t "expected an interface declaration"
-
-def starts (s : Substring) :=
-  let row := (s.dropPrefix? "private ".toSubstring).getD s
-  (row.dropPrefix? "impl<".toSubstring).isSome || keywords.any fun k => (row.dropPrefix? (k ++ " ").toSubstring).isSome
 
 /-- Line modules share the braced declaration grammar. Indentation supplies
     the opening delimiter and line ends separate members. -/

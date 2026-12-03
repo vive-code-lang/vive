@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Procedure
+import Vive.Source.Comments
 import Vive.Source.Targets
 import Vive.Surface.Frame.CallScope
 
@@ -29,13 +30,14 @@ def FileImport.parse? (line : Nat) : List String → Option FileImport
 def fileImports (source : String) (unit : Option Module) : Array FileImport := Id.run do
   if let some m := unit then
     return m.declarations.filterMap fun d => FileImport.parse? d.header.number d.words
+  let hidden := Comments.hidden source
   let mut start : String.Pos := 0
   let mut number := 1
   let mut imports := #[]
   while !source.atEnd start do
     let stop : String.Pos := ⟨lineEnd source start.byteIdx⟩
     let line : Substring := ⟨source,start,stop⟩
-    if (line.trimLeft.dropPrefix? "import".toSubstring).isSome then
+    if (line.trimLeft.dropPrefix? "import".toSubstring).isSome && !hidden.contains number then
       if let some dep := FileImport.parse? number (lineTokens line) then imports := imports.push dep
     if source.atEnd stop then break
     start := source.next stop

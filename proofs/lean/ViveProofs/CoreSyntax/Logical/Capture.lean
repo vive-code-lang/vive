@@ -22,6 +22,7 @@ def Capture (text : String) (r : Row) (code : String) (stop : Cursor) :=
     code = String.mk body ∧ stop = endpoint r.after body pad
 
 private theorem empty_span (h : Span [] body after pad) : body = [] ∧ pad = 0 := by
+  unfold Span at h
   generalize eq : ([] : List Char) = src at h
   cases h <;> simp_all
 
@@ -34,13 +35,13 @@ private theorem captured (auth : File.Authored text r) (input : Capture text r c
   · have seek := included.seeks h
     rw [included.split] at h
     let end_ := endpoint r.after body pad
-    change (text.extract ⟨r.after.byte⟩ ⟨(Vive.Source.Rows.seek text _ r.after).1.byte⟩,_) = _
+    change (text.extract ⟨r.after.byte⟩ ⟨(Vive.Source.Rows.endIndented text r.after).byte⟩,Vive.Source.Rows.endIndented text r.after) = _
     rw [seek]
     exact congrArg (fun contents => (contents,end_)) (h.extract_pad included.past)
   · obtain ⟨rfl,rfl⟩ := empty_span included
     have over : ¬ r.after.byte < text.utf8ByteSize := by simp [Row.after,limit]
     have nil (i : Nat) : text.extract ⟨i⟩ ⟨i⟩ = "" := by unfold String.extract; simp
-    simp [Vive.Source.Rows.seek,over,nil,endpoint]
+    simp [Vive.Source.Rows.endIndented,Vive.Source.Rows.seekBy,over,nil,endpoint]
 
 theorem indented_iff (auth : File.Authored text r) : indented r = (code,stop) ↔ Capture text r code stop := by
   constructor
@@ -61,7 +62,7 @@ theorem Capture.bounds (x : Capture text r code stop) : r.after.byte ≤ stop.by
   obtain ⟨_,_,_,_,_,_,_,rfl⟩ := x
   simp only [endpoint]; omega
 
-theorem Span.pad (x : Span src body rest n) : n = 0 ∨ n = 1 := by induction x <;> simp [*]
+theorem Span.pad (x : Span src body rest n) : n = 0 ∨ n = 1 := SpanFrom.padded x
 
 theorem Capture.coordinates (x : Capture text r code stop) :
     ∃ pad, (pad = 0 ∨ pad = 1) ∧ stop.byte = r.after.byte + code.utf8ByteSize + pad ∧

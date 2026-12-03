@@ -126,6 +126,7 @@ structure FrameSource where
 
 def frameHeaders (source : String) (file : Option String) (exportedOnly := false)
     (types : Surface.Frame.TypeNames := {}) (locate : Line → Line := id) : Except String FrameSource := do
+  let hidden := Comments.hidden source
   let mut privateTypes : Std.HashMap Nat Surface.Frame.PlaceTypes := {}
   let mut headers := {}
   let mut interfaces := {}
@@ -144,7 +145,7 @@ def frameHeaders (source : String) (file : Option String) (exportedOnly := false
     let slice : Substring := ⟨source,pos,stop⟩
     pos := ⟨stop.byteIdx+1⟩
     line := line+1
-    if slice.front.isWhitespace || slice.front == '#' then continue
+    if slice.front.isWhitespace || slice.front == '#' || hidden.contains line then continue
     if (slice.dropPrefix? "import proc ".toSubstring).isSome then
       let ["import","proc",name] := lineTokens slice | throw "expected import proc NAME"
       calls := {calls with bindings := calls.bindings.insert name}
@@ -170,7 +171,7 @@ def frameHeaders (source : String) (file : Option String) (exportedOnly := false
       continue
     if Surface.Frame.Interface.starts slice then
       let first := line
-      let (next,_) := Rows.seek source Rows.topLevel ⟨pos.byteIdx,line⟩
+      let next := Rows.endIndented source ⟨pos.byteIdx,line⟩
       pos := ⟨next.byte⟩
       line := next.number
       let ds ← Surface.Frame.Interface.indented file (source.extract slice.startPos pos) first
