@@ -66,7 +66,7 @@ theorem task_group {a : Activation} {w : World}
   rw [←projected] at raw
   exact body.protocol.plan.output (raw.service valid (waiting paused)) initial outer frame memory replay
 
-def boot (body : Body files root name ScheduledGroup) (x : Input) (seed : Nat) :=
+def boot (body : Body files root name kind) (x : Input) (seed : Nat) :=
   Scheduler.boot body.proc x.args (Vive.Runtime.Service.Grants.ofEntry body.proc.decl.capabilities.entry.model) x.memory seed
 
 theorem from_source
@@ -80,6 +80,28 @@ theorem from_source
     ∃ out, Vive.Core.Reference.Library.Prefix out slots ∧
       Report body.protocol.methods x (load before) clones flag (.returned ok out) v.memory (load after) :=
   task_group body raw valid paused initial rfl rfl rfl run
+
+section Repeated
+open Vive.Core.Reference.Library.TaskGroup.Repeated (batch items full)
+open Vive.Core.Reference.Library.TaskGroup.Scheduled.Public (charged)
+open ViveProofs.Protocols.Library (RepeatedGroup)
+
+theorem repeatedGroup (b : Body files root name RepeatedGroup)
+    (raw : Contract b.protocol.group_.methods x (replies (context b.program cfg x.policy admit)
+      d load (boot b x seed).1 ((boot b x seed).2,before) ticks))
+    (paused : waits (context b.program cfg x.policy admit) d load (boot b x seed).1 ((boot b x seed).2,before) ticks)
+    (live : Vive.Core.Reference.Library.TaskGroup.Group.live x (load before) clones false)
+    (jobs : x.jobs = batch n (items inputs counts))
+    (run : Interleaving.Hosted.run d b.program cfg x.policy (boot b x seed).1 ((boot b x seed).2,before) ticks admit =
+      .ok (.returned (.returned true slots) grants banks,v,after)) :
+    Vive.Core.Reference.Library.Prefix (full x (b.protocol.task.output inputs counts)) slots ∧ load after = load before ∧
+      {v.memory with arenas := x.memory.arenas} = charged x false ∧
+      (x.memory.arenas[x.pool]? = none → ∀ i : Nat, v.memory.arenas[i]? = x.memory.arenas[i]?) := by
+  let e : Session σ := context b.program cfg x.policy admit
+  rw [←projected] at raw
+  exact b.protocol.executed raw (waiting paused) live jobs rfl rfl rfl (observed_run (e := e) run)
+
+end Repeated
 
 section Cooperative
 open Vive.Core.Reference.Library.Cancellation (Registry)
