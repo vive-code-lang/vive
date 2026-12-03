@@ -571,6 +571,15 @@ def propagated_effect(work):
     assert after["writes"] == 1
 
 
+def resident_queue(work):
+    src = HERE/"queue"
+    archive = invoke(src, work/"queue-cache", "build", "--header", work/"queue.h", "--kind", "static",
+                     "-o", work/"queue.a")
+    subprocess.run(["c++", "-std=c++20", "-I", work, "-I", ROOT/"core/runtime", src/"client.cc",
+                    archive["output"], "-o", work/"queue"], check=True)
+    subprocess.run([work/"queue"], check=True)
+
+
 def saved_move(work):
     src = work/"saved-move"
     src.mkdir()
@@ -942,6 +951,7 @@ if __name__ == "__main__":
         shared_banks(Path(directory))
         propagated_effect(Path(directory))
         saved_move(Path(directory))
+        resident_queue(Path(directory))
         loop_helpers(Path(directory))
         helper_objects(Path(directory))
         receiver_methods(Path(directory))

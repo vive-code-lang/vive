@@ -167,10 +167,9 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
   let hostOnly := exports.all (·.host) && archiveWorkers.isEmpty
   let saves := fun (q : CheckedProc) =>
     (match q.decl.nativeLeaf with | some (.linked w) => w.banks | _ => false) ||
-    (!closed && q.decl.args.any (·.ty == .owner)) ||
+    (!closed && q.decl.slots.any (·.ty == .owner)) ||
     q.code.any fun ins => match ins with
-      | .step (.bank (.save ..)) .. | .step (.bank (.restore ..)) .. => true
-      | .step (.alloc ..) .. | .step (.fromWords ..) .. | .step (.reserve ..) .. => !closed
+      | .step op .. => BankEffects.needsBank q.decl.args.length false false op
       | _ => false
   let freshBanks := selection.elim ((closed || hostOnly) && !g.procs.any saves) (·.freshBanks)
   let runtimeMask := if freshBanks then 8 else 9
