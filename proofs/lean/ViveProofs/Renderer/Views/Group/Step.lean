@@ -25,6 +25,7 @@ private theorem advanced {get : C.Views.Program.Resolver} {w : Worker} {block : 
   case call => cases eval
   case product => cases eval
   case counted => cases eval
+  case tiled => cases eval
   all_goals simp [C.Views.Program.ordinary,fetch,C.Views.step,eval]
 
 private theorem jump {k : Nat} (rule : Rule root all f pc (.jump k) b) : b = .jump (C.label k) := by
@@ -70,7 +71,7 @@ private theorem continuing {e : Effect} (fetch : f.worker.fetch loc = some rawBl
   obtain ⟨edge,upd⟩ := C.Views.Block.successor eval
   have pinned := Loans.changed fetch edge cur.pins (Member.anchors fetch) upd
   have current : Current im notes policy scope e.mem f start (if e.ok then y else n) e.slots out physical :=
-    ⟨cur.member,cur.gates,nextLabel fetch eval mark,act,history,pinned,C.Views.Normalized.statement cur.normalized eval,st,fun r j h => cur.permits r j (change_.permits _ _ h)⟩
+    ⟨cur.member,cur.gates,cur.received,nextLabel fetch eval mark,act,history,pinned,C.Views.Normalized.statement cur.normalized eval,st,fun r j h => cur.permits r j (change_.permits _ _ h)⟩
   refine ⟨_,go,?_⟩
   rw [advanced fetch eval]
   exact .next current (stack.after modified) (edits.trans modified)
@@ -99,7 +100,7 @@ private theorem regular (site : f.proc.code[pc]? = some ins) (fetch : f.worker.f
     obtain ⟨l,ran,mark⟩ := Targets.running src
     have live := nextLabel fetch ran mark
     have next : Current im notes policy scope m f start k s c l :=
-      ⟨cur.member,cur.gates,live,cur.typed.jump typed (dispatch im) site,.jump cur.history site,
+      ⟨cur.member,cur.gates,cur.received,live,cur.typed.jump typed (dispatch im) site,.jump cur.history site,
         Loans.stay fetch (Block.successor ran).1 cur.pins,cur.normalized,cur.storage,cur.permits⟩
     refine ⟨.next ⟨f.proc,k,s⟩ ks m,by simp [Machine.advance,site,pure,Except.pure],?_⟩
     rw [advanced fetch ran]
@@ -189,7 +190,7 @@ theorem selectedStep : AdvancesWith cur stack edits := by
     exact match_
   | choose t fetch ready yes no y n =>
     obtain ⟨l,taken,physical⟩ := selectBranch (get:=C.Views.Program.resolve unit.definitions) (ls:=ls)
-      typed (dispatch im) cur.typed site cur.storage fetch ready
+      typed cur site fetch ready
     have edge : l ∈ [t.yes,t.no] := by simpa using taken
     rw [←ready.edges] at edge
     obtain ⟨here,proof⟩ : C.Views.Control.Attached f.worker l pc ∧ At cfg im.all f pc ins l := by

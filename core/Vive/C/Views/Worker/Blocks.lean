@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Route
-import Vive.C.Views.Counted.Syntax
+import Vive.C.Views.Tiling.Syntax
 import Vive.C.Views.Worker.Product
 import Vive.C.Views.Packed.Memory
 import Vive.C.Scalar.Definitions
@@ -13,6 +13,7 @@ open Scalar (Expr Place Tokens)
 
 inductive Block where
   | counted (t : Counted.Loop)
+  | tiled (s : Tiling.Strip)
   | gate (t : Ordered)
   | product (p : Product)
   | call (site : Call.Site)
@@ -39,13 +40,17 @@ def Counted.Loop.proposal (t : Counted.Loop) (l : String) (b : Counted.Statement
 
 def uniqueLabels (w : Worker) : Bool :=
   let scope := w.blocks.flatMap fun (_,b) => match b with
+    | .tiled s => s.labels
     | .counted t => (t.next :: t.rows.map Prod.fst).map (·.drop 1)
     | _ => []
   scope.isEmpty || decide ((scope ++ w.blocks.map Prod.fst).Nodup)
 
+def Counted.Loop.entries (t : Counted.Loop) := t.rows.map fun (l,b) => (l,t.proposal l b)
+
 def proposals (w : Worker) : Worker :=
   let extra := w.blocks.flatMap fun (_,b) => match b with
-    | .counted t => t.rows.map fun (l,b) => (l,t.proposal l b)
+    | .counted t => t.entries
+    | .tiled s => s.loop.entries
     | _ => []
   {w with blocks := w.blocks ++ extra}
 
@@ -58,6 +63,7 @@ private def block : Tokens → Option (Block × Tokens)
   | .name "return" :: .name "false" :: .symbol ";" :: ts => some (.ret false,ts)
   | ts => do
     if let some (t,tail) := Ordered.parse ts then return (.gate t,tail)
+    if let some (s,tail) := Tiling.Strip.parse ts then return (.tiled s,tail)
     if let some (t,tail) := Counted.Loop.parse ts then return (.counted t,tail)
     if let some (op,rest) := Counted.Statement.bytes ts then return (op.block,rest)
     if let some (site,tail) := Call.Parser.call ts then return (.call site,tail)
@@ -139,7 +145,7 @@ def packed (profile : ByteIO.Host) (vars : Vars) (s : Slots) (m : Heap) (t : Pac
 def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) (host : ByteIO.Host := Packed.portable) : Option Status := do
   match b with
   | .gate t => return .running ⟨← t.choose (lookup vars s),s,m⟩
-  | .call _ | .counted _ | .product _ => none
+  | .call _ | .tiled _ | .counted _ | .product _ => none
   | .ret ok => return .returned ok s m
   | .jump l => return .running ⟨l,s,m⟩
   | .borrow dst src l => return .running ⟨l,← capture vars s dst src,m⟩

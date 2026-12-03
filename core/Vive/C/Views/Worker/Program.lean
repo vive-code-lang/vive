@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Dispatch
-import Vive.C.Views.Counted.Run
+import Vive.C.Views.Tiling.Run
 
 /-! Interpret calls in a supplied unit. Each activation owns its
     local words and descriptors. The heap is shared across the
@@ -60,15 +60,19 @@ def inside (w : Worker) (f : Frame) (c : Counted.Cursor) (stack : List Saved) (h
   | some (next,none) => .go w next stack
   | none => .undefined
 
+def startLoop (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host)
+    (loop : Counted.Loop) (opened : Option (Option Counted.Cursor)) : Next :=
+  match opened with
+  | none => .undefined
+  | some none => ordinary find w {f with label := loop.gate.no} stack host
+  | some (some c) => inside w {f with label := loop.head} c stack host
+
 /-- One instruction includes any dispatch at its entry. The
     selected physical label executes with the same frame and heap. -/
 def advance (find : Resolver) (w : Worker) (f : Frame) (stack : List Saved) (host : ByteIO.Host := Packed.portable) : Next :=
   match w.fetch f.label with
-  | some (.counted t) =>
-    match t.open? (lookup w.vars f.slots) with
-    | none => .undefined
-    | some none => ordinary find w {f with label := t.gate.no} stack host
-    | some (some c) => inside w {f with label := t.head} c stack host
+  | some (.tiled s) => startLoop find w f stack host s.loop (s.open? (lookup w.vars f.slots))
+  | some (.counted t) => startLoop find w f stack host t (t.open? (lookup w.vars f.slots))
   | some (.gate t) =>
     match t.choose (lookup w.vars f.slots) with
     | none => .undefined

@@ -11,7 +11,7 @@ def name (l : String) : String :=
   if !l.contains '_' then l else
     match l.splitOn "_" with
     | [head,"entry"] => head
-    | [_,"ordered",_,pc] => "L" ++ pc
+    | [_,"tile",pc] | [_,"ordered",_,pc] => "L" ++ pc
     | [head,"lap",_] => head
     | _ => l
 
@@ -27,6 +27,7 @@ def target : Block → Block
   | .byte cond t => .byte cond (byte t)
   | .packed t => .packed (packed t)
   | .gate t => .gate (gate t)
+  | .tiled s => .tiled s
   | .counted t => .counted t
   | .product p => .product p
   | .call site => .call site

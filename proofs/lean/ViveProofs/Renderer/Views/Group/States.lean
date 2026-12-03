@@ -37,10 +37,14 @@ def input (b : Bridge f g site xs ws y n) (s : Slots) := entrySlots g.proc (Tran
 
 end
 
+def Received (p : Checked) (q : CheckedProc) (start : Slots) :=
+  ∃ args, FrameOccupancy.Composition.Inputs p.records q.decl args ∧ start = entrySlots q args
+
 structure Current (im : Image p root sym unit cfg) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses)
     (m : Memory) (f : Member p unit.definitions) (start : Slots) (pc : Nat) (s : Slots) (c : C.Views.Slots) (loc : String := C.label pc) : Prop where
   member : f ∈ im.all
   gates : Allowed f.gates start
+  received : Received p f.proc start
   live : C.Views.Control.Attached f.worker loc pc
   typed : Typed.Active p root notes policy f.proc start pc s
   history : Reference.History p policy f.proc start pc s
@@ -85,7 +89,7 @@ theorem Related.follow (h : Related im notes policy scope m src base) (link : Co
 
 theorem Current.after (cur : Current im notes policy scope m f start pc s c loc) (edit : Confined scope m next) :
     Current im notes policy scope next f start pc s c loc :=
-  ⟨cur.member,cur.gates,cur.live,cur.typed,cur.history,cur.pins,cur.normalized,cur.storage.after edit,cur.permits⟩
+  ⟨cur.member,cur.gates,cur.received,cur.live,cur.typed,cur.history,cur.pins,cur.normalized,cur.storage.after edit,cur.permits⟩
 
 theorem Stack.after (stack : Stack im notes policy scope m f start ks ls) (edit : Confined scope m next) :
     Stack im notes policy scope next f start ks ls := by

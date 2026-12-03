@@ -35,7 +35,7 @@ theorem invoking (b : Bridge f g site xs ws y n) (ins : Invocation b pc)
     | nil => cases no
     | cons w ws =>
       let state : Current im notes policy scope m f start n s c site.refusal :=
-        ⟨cur.member,cur.gates,b.refused,cur.typed.preflight typed (dispatch im) ins no,.windowRefused cur.history ins no,
+        ⟨cur.member,cur.gates,cur.received,b.refused,cur.typed.preflight typed (dispatch im) ins no,.windowRefused cur.history ins no,
           Loans.stay fetch (by simp [C.Views.Block.targets]) cur.pins,cur.normalized,cur.storage,cur.permits⟩
       refine ⟨_,_,?_,?_,.next state stack edits⟩
       · simp [Machine.advance,ins,no,pure,Except.pure,bind,Except.bind]
@@ -46,7 +46,9 @@ theorem invoking (b : Bridge f g site xs ws y n) (ins : Invocation b pc)
     let target := C.Views.inherit args ++ Array.replicate h.worker.locals.length none
     have held : Storage h.worker.params.length m (Transfers.enter s b.plan) args := by rwa [form.params]
     have ok : Current im notes policy scope m h (input b s) 0 (input b s) target h.worker.entry := by
-      refine ⟨belongs,test_,startLabel h,?_,.entry,Loans.initial _ _ _,C.Views.Normalized.initial h.params held.inherit.size,?_,?_⟩
+      refine ⟨belongs,test_,?_,startLabel h,?_,.entry,Loans.initial _ _ _,C.Views.Normalized.initial h.params held.inherit.size,?_,?_⟩
+      · rw [form.proc]
+        exact ⟨_,inputs,rfl⟩
       · rw [form.proc]
         exact .enter typed (.call cur.typed.position.reached ins g.found g.body) inputs
       · unfold input
@@ -88,7 +90,7 @@ private theorem resume (b : Bridge f g site xs ws y n) (ins : Invocation b pc)
   have pinned := Loans.restore before.pins cur.pins count b.placed fetch edge
   let parent : Current im notes policy scope m f start (if ok then y else n) (restored s xs parents out)
       (C.Views.Call.restore c dest b.routes) (site.toInvocation.exit ok) :=
-    ⟨before.member,before.gates,by cases ok <;> first | exact b.no | exact b.yes,act,hist,pinned,C.Views.Normalized.restore before.normalized b.placed,st,use_⟩
+    ⟨before.member,before.gates,before.received,by cases ok <;> first | exact b.no | exact b.yes,act,hist,pinned,C.Views.Normalized.restore before.normalized b.placed,st,use_⟩
   simp only [C.Views.Program.leave,saved]
   refine ⟨_,?_,.next parent earlier edits⟩
   simp [Machine.advance,point,parked,restored,pure,Except.pure]
