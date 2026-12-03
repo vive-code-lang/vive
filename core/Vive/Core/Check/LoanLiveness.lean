@@ -29,7 +29,7 @@ private def Edge.after (e : Edge) (bits : Nat) : Nat :=
 private def Edge.define (e : Edge) (i : Nat) (live : Bool) : Edge :=
   ⟨e.written ||| bit i, if live then e.live ||| bit i else e.live⟩
 
-private def uses (callees : Std.HashMap String Proc) (d : Proc) (slots : Array Slot) : Instr → Uses
+def uses (callees : Std.HashMap String Proc) (d : Proc) (slots : Array Slot) : Instr → Uses
   | .ret ok => {read := d.args.zipIdx.foldl (fun bits (s,i) =>
       if d.liveOnExit ok s then bits ||| bit i else bits) 0}
   | .step (.call name _ args windows) .. => Id.run do
@@ -67,7 +67,7 @@ private def uses (callees : Std.HashMap String Proc) (d : Proc) (slots : Array S
     {info with parents := parents.filter fun (i,_) => slots[i]!.ty.isLoan && slots[i]!.origins.isNone}
   | _ => {}
 
-private def parentsOf (slots : Array Slot) (info : Array Uses) : Array (List Nat) := Id.run do
+def parentsOf (slots : Array Slot) (info : Array Uses) : Array (List Nat) := Id.run do
   let byName := Std.HashMap.ofList ((slots.toList.map (·.name)).zipIdx.reverse)
   let mut parents := Array.replicate slots.size []
   for (s,i) in slots.toList.zipIdx do
@@ -79,7 +79,7 @@ private def parentsOf (slots : Array Slot) (info : Array Uses) : Array (List Nat
 
 /-- A live scoped value retains its root even on a path that only unwinds.
     Project its possible occupancy forwards before computing backwards uses. -/
-private def retainPositions (canRefuse : Op → Bool) (d : Proc) (slots : Array Slot) (mask : Nat)
+def retainPositions (canRefuse : Op → Bool) (d : Proc) (slots : Array Slot) (mask : Nat)
     (code : Array Instr) (info : Array Uses) : Array Uses := Id.run do
   let positions := slots.toList.zipIdx.foldl (fun bits (s,i) =>
     if mask.testBit i && !s.ty.isLoan && s.origins.isSome then bits ||| bit i else bits) 0
@@ -125,7 +125,7 @@ def liveBefore (canRefuse : Op → Bool) (code : Array Instr) (info : Array Uses
 
 /-- A dispatch and its worker calls form one borrow scope. Carry lifetime
     ends across its internal edges to the four joined continuations. -/
-private def holdUntilJoin (code : Array Instr) (info : Array Uses) (live : Array Nat) :
+def holdUntilJoin (code : Array Instr) (info : Array Uses) (live : Array Nat) :
     Array Nat × Std.HashSet Nat := Id.run do
   let mut live := live
   let mut first := {}
@@ -177,31 +177,47 @@ def canRefuse (withoutErr : Std.HashSet String) : Op → Bool
   | .call name _ _ [] => !withoutErr.contains name
   | op => op.canTakeFailure
 
-def plan (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet String) (d : Proc)
-    (code : Array Instr) : Plan := Id.run do
-  let body := ValueInputs.bodyScope d
-  let slots := body.slots.toArray
-  let locals := slots.toList.zipIdx.filterMap fun (s,i) =>
-    if i ≥ d.args.length && s.ty.isLoan && s.byteSource.isNone then some i else none
-  let mask := locals.foldl (fun b i => b ||| bit i) 0
-  let octets := code.foldl (init := ({} : Std.HashMap Nat Nat)) fun loans ins =>
-    if let .step (.lendOctets dst src) .. := ins then loans.insert dst src else loans
-  let info := code.map (uses callees body slots)
-  let parents := parentsOf slots info
-  let mut children := Array.replicate slots.size []
+def localLoans (d : Proc) (slots : Array Slot) := slots.toList.zipIdx.filterMap fun (s,i) =>
+  if i ≥ d.args.length && s.ty.isLoan && s.byteSource.isNone then some i else none
+
+def maskOf (indices : List Nat) := indices.foldl (fun b i => b ||| bit i) 0
+
+def childrenOf (size : Nat) (parents : Analysis.Links) : Analysis.Links := Id.run do
+  let mut children := Array.replicate size []
   for (roots,i) in parents.toList.zipIdx do
     for root in roots do children := children.modify root (i :: ·)
-  -- Children can keep a local loan alive. Resolve the parent links of those
-  -- children during the backwards solve, without admitting unrelated parents.
-  let tracked := close children mask
-  let parents := parents.mapIdx fun i roots =>
-    if tracked.testBit i then roots.filter tracked.testBit else []
-  let canRefuse := canRefuse withoutErr
-  let info := retainPositions canRefuse d slots tracked code info
+  return children
+
+def restrictParents (tracked : Nat) (parents : Analysis.Links) : Analysis.Links :=
+  parents.mapIdx fun i roots => if tracked.testBit i then roots.filter tracked.testBit else []
+
+def Uses.narrow (tracked : Nat) (u : Uses) : Uses :=
   let narrow := fun (e : Edge) => {written := e.written &&& tracked, live := e.live &&& tracked : Edge}
-  let info := info.map fun u => {u with read := u.read &&& tracked, yes := narrow u.yes, no := narrow u.no}
+  {u with read := u.read &&& tracked, yes := narrow u.yes, no := narrow u.no}
+
+/-- Children can keep a local loan alive. Resolve the parent links of
+    those children, then restrict masks and links to the tracked values. -/
+@[inline] def dependencies (can : Op → Bool) (d : Proc) (slots : Array Slot) (mask : Nat)
+    (code : Array Instr) (raw : Array Uses) : Array Uses × Analysis.Links :=
+  let parents := parentsOf slots raw
+  let tracked := close (childrenOf slots.size parents) mask
+  let links := restrictParents tracked parents
+  let info := retainPositions can d slots tracked code raw
+  (info.map (Uses.narrow tracked),links)
+
+def plan (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet String) (d : Proc)
+    (code : Array Instr) : Plan :=
+  let body := ValueInputs.bodyScope d
+  let slots := body.slots.toArray
+  let locals := localLoans d slots
+  let mask := maskOf locals
+  let octets := code.foldl (init := ({} : Std.HashMap Nat Nat)) fun loans ins =>
+    if let .step (.lendOctets dst src) .. := ins then loans.insert dst src else loans
+  let canRefuse := canRefuse withoutErr
+  let raw := code.map (uses callees body slots)
+  let (info,parents) := dependencies canRefuse d slots mask code raw
   let (live,first) := holdUntilJoin code info (liveBefore canRefuse code info parents)
-  return {slots,locals,mask,octets,canRefuse,info,live,first}
+  {slots,locals,mask,octets,canRefuse,info,live,first}
 
 /-- Prepend a release at the end of the current graph, pointing to
     the previous destination. A returned octet descriptor points to
