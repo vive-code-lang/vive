@@ -5,4 +5,4 @@ import ViveProofs.Cost.Vacancy
 import ViveProofs.Cost.Replay
 import ViveProofs.Cost.Issuance
 import ViveProofs.Cost.Cache.Typed
-import Vive.Core.TypeBindingsProof
+import ViveProofs.Cost.Generics.Parameters
