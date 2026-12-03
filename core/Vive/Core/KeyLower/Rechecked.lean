@@ -28,6 +28,10 @@ private theorem value (h : ValueInputs.expand d = .ok r) : r.params = d.params :
   cases h
   rfl
 
+private theorem recheck (h : ValueInputs.recheck d = .ok r) : r.params = d.params := by
+  unfold ValueInputs.recheck at h
+  split at h <;> first | exact staged h | exact value h
+
 private def Pending (d : Proc) := d.params = [] ∨ (d.floatFamily ∧ d.nativeLeaf = none)
 private def Forward (ds : List Proc) := ∀ d ∈ ds, Pending d
 
@@ -122,9 +126,9 @@ private theorem bound_params (initial : Headers p)
       · cases made
         exact .inl rfl
     · rename_i missing
-      cases expanded : ValueInputs.expand d <;> simp [atSource, Except.mapError, expanded] at made
+      cases expanded : ValueInputs.recheck d <;> simp [atSource, Except.mapError, expanded] at made
       cases made
-      exact .inl ((value expanded).trans ((initial _ original).resolve_right (fun ⟨ty, _⟩ => by
+      exact .inl ((recheck expanded).trans ((initial _ original).resolve_right (fun ⟨ty, _⟩ => by
         cases eq : d.byteMap <;> simp [eq] at *)))
   obtain ⟨parallel, prov, done⟩ := bind_ok done
   obtain ⟨⟨input,workers,authored,residents⟩, lower, done⟩ := bind_ok done

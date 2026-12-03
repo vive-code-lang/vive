@@ -20,13 +20,13 @@ private theorem named {entry : String} {p : Checked} (hit : p.instancesFrom ((en
   contradiction
 
 def AvailableScope (p : Checked) (names : List (ProcInstance × String)) (b : CheckedProc) :=
-  names.isEmpty = false → LinkedAt p Ordinary b
+  names.isEmpty = false → LinkedAt p b
 
 instance : Decidable (AvailableScope p names b) := by unfold AvailableScope; infer_instance
 
 /-- The syntactic requirements for a worker. Reused bodies require
-    only formation. On a pruned recheck the caller and its direct
-    targets use their ordinary declaration scopes. -/
+    only formation. On a pruned recheck the declared direct
+    targets resolve in the retained program. -/
 def Worker (p : Checked) (names : List (ProcInstance × String)) (b : CheckedProc) :=
   FormedBody p b ∧ AvailableScope p names b
 
