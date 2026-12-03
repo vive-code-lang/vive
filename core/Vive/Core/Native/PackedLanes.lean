@@ -3,6 +3,7 @@ import Vive.Core.Optimize.Loops.Lanes.Render
 import Vive.Core.Optimize.Loops.Lanes.Prefix
 import Vive.Core.Native.LaneAccess
 import Vive.C.Word
+import Vive.Core.CByteIO
 
 namespace Vive.Core.Native.PackedLanes
 
@@ -109,7 +110,7 @@ private def byteOrder (s : Span) (name : String) : Array String :=
 
 private def expression (plan : Plan p) (place : Nat → String) (arg : Arg → String)
     (r : WordRep) : Term → Option String
-  | .read _ => none
+  | .read _ | .gather .. => none
   | .extent v => some (literal r (place v ++ ".len"))
   | .scalar op => scalar plan arg op
   | .select t yes no => Id.run do
@@ -163,6 +164,11 @@ def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Str
     unless used[i]! do continue
     let n := s!"lv{i}"
     let width := representation plan (.term i)
+    if let .gather view layout index := node then
+      let offset := s!"({inWidth plan arg .word index})[j]"
+      body := body ++ #[s!"      {ctype width} {n};", "      for (unsigned j = 0; j < VV_IEEE_LANES; ++j) {"] ++
+        (readElement layout s!"{place view}.data + {offset}").toArray ++ #[s!"        {n}[j] = value;", "      }"]
+      continue
     if let .read src := node then
       let ty ← streamType? src
       let raw := s!"raw{i}"

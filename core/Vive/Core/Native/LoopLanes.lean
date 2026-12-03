@@ -186,8 +186,10 @@ def render (e : Emitter) (plan : Plan e.proc) (minimum := 0) : String := Id.run 
   let start := e.place plan.counter
   let stop := e.arg plan.limit
   let minimum := max minimum (plan.compactionWidth?.getD 0)
-  let guardLength := fun (body : String) => if minimum ≤ 1 then body else
-    s!"if ({start} < {stop} && {stop} - {start} >= UINT64_C({minimum})) " ++ "{" ++ "\n" ++ body ++ "\n}"
+  let tests := if minimum ≤ 1 then [] else [s!"{start} < {stop} && {stop} - {start} >= UINT64_C({minimum})"]
+  let tests := tests ++ plan.cGatherTests e.place e.arg
+  let guardLength := fun (body : String) => if tests.isEmpty then body else
+    "if (" ++ String.intercalate " && " tests ++ ") " ++ "{" ++ "\n" ++ body ++ "\n}"
   return guardLength <| if plan.hasFloat then
     let replay := fun () => group e plan writes "VV_IEEE_LANES"
     match PackedLanes.render? plan writes e.place e.arg e.admittedByteLoans replay with

@@ -28,6 +28,7 @@ structure Test where
 
 inductive Term where
   | read (span : Span)
+  | gather (view : Nat) (layout : ByteLayout) (index : Value)
   | scalar (op : ScalarOp Value Value)
   | extent (view : Nat)
   | binary (op : Bin) (left right : Value)
@@ -132,6 +133,7 @@ def scalarCap : ScalarOp S W → Nat
 
 def Term.upperBound (bounds : StoredWord.Bounds) : Term → Nat
   | .read s => s.layout.maxValue.toNat
+  | .gather _ l _ => l.maxValue.toNat
   | .scalar op => scalarCap op
   | .extent _ => StoredWord.wordMax
   | .magnitude x => StoredWord.argBound bounds (x.boundArg bounds)
@@ -140,6 +142,9 @@ def Term.upperBound (bounds : StoredWord.Bounds) : Term → Nat
     let a := StoredWord.argBound bounds (yes.boundArg bounds)
     let b := StoredWord.argBound bounds (no.boundArg bounds)
     if test.isMinimum yes no then min a b else max a b
+
+def gatherExtent (bounds : StoredWord.Bounds) (layout : ByteLayout) (index : Value) : Nat :=
+  StoredWord.argBound bounds (index.boundArg bounds) + layout.bytes
 
 def Body.upperBounds (body : Body) : StoredWord.Bounds :=
   body.terms.foldl (fun bounds node => bounds.push (StoredWord.encode (node.upperBound bounds))) #[]
@@ -177,6 +182,7 @@ def Term.changesFPStatus : Term → Bool
 
 def Term.operands : Term → List Value
   | .read _ | .extent _ => []
+  | .gather _ _ i => [i]
   | .binary _ a b => [a,b]
   | .magnitude x => [x]
   | .select test a b => [test.left,test.right,a,b]

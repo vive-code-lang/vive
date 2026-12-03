@@ -199,7 +199,7 @@ private theorem range_valid (old : Ranged values facts) (node : Term)
     (got : node.eval? input values = some w) (bound : w.toNat ≤ upper) :
     Valid (node.range facts upper) w := by
   cases node with
-  | read | scalar | extent => exact unsigned_valid bound
+  | read | gather | scalar | extent => exact unsigned_valid bound
   | magnitude x =>
     cases hx : x.eval? input values with
     | none => simp [Term.eval?,hx] at got

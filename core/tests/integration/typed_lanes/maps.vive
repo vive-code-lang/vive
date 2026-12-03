@@ -327,3 +327,13 @@ fn wide_root(src:bytes, edit dst:mutbytes, count:word)
     wide = unity / wide
     fp.convert result wide
     dst.u32le[4 *% i] = result.bits
+
+fn lookup_scale src table:bytes edit dst:mutbytes
+  for i in 0..src.len
+    code = src[i]
+    index = (code & 15) *% 8 +% 4
+    raw = table.u32be[index]
+    let x:f32
+    fp.from_bits x raw ?
+    x = x + x
+    dst.u32le[i *% 4] = x.bits

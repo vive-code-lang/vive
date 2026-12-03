@@ -62,7 +62,17 @@ private def scalarBits : ScalarOp UInt64 UInt64 → Option UInt64
   | .binary p op x y => some (op.apply p (raw p x) (raw p y)).toNat.toUInt64
   | .fma p x y z => some (IEEE.fma p (raw p x) (raw p y) (raw p z)).toNat.toUInt64
 
+def gatherAddress? (input : Inputs) (terms : Array UInt64) (slot : Nat)
+    (layout : ByteLayout) (index : Value) : Option (ByteView × UInt64) := do
+  let view ← (readByteView input.slots slot).toOption
+  let offset ← index.eval? input terms
+  guard (offset.toNat + layout.bytes ≤ view.length)
+  return (view, offset)
+
 def Term.eval? (input : Inputs) (terms : Array UInt64) : Term → Option UInt64
+  | .gather slot layout index => do
+    let (view, offset) ← gatherAddress? input terms slot layout index
+    return view.wordAt input.mem offset.toNat layout
   | .read span => do
     let (view, index) ← span.address? input
     return view.wordAt input.mem index.toNat span.layout

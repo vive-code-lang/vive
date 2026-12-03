@@ -56,6 +56,14 @@ def sobel_frames():
 
 
 def map_frames():
+    codes = bytes([0x81] * 17 + list(range(16)))
+    table = b"".join(struct.pack(">ff", -1, i + 0.5) for i in range(16))
+    initial = b"!" * (len(codes) * 4)
+    expected = b"".join(struct.pack("<f", 2 * (code & 15) + 1) for code in codes)
+    yield Frame("lookup_scale", (codes, table), initial, (), True, expected)
+    # A short table still commits all iterations before the first missing field.
+    yield Frame("lookup_scale", (codes, table[:-1]), initial, (), False, expected[:-4] + b"!!!!")
+
     src = bytes((37*i) % 256 for i in range(65))
     seed = 2**64 - 1
     for start in (0, 17):
