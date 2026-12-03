@@ -1,16 +1,31 @@
-# JSON number projection for DefraDB
+# Check DefraDB’s JSON number conversion
 
-DefraDB’s numeric `OrderBy` converts each `serde_json::Number` to binary64. The pinned Rust implementation uses `Number::as_f64()`. This fixture runs that exact method and compares its result with three checked Vive procedures. Rust supplies the actual stored variant and payload via `deserialize_any`. Vive converts unsigned and signed integers and preserves the bits of a stored float. [DefraDB caller](https://github.com/sourcenetwork/defradb.rs/blob/76e33a06a85d4e5108a59f2aac92070df70e51de/crates/query/src/plan/orderby.rs) · [Vive source](../../../../core/design/ieee/consumers/number.vive)
+DefraDB sorts numeric fields by converting each stored `serde_json::Number` to a binary64 value. This fixture checks the exact bits produced by three implementations of that conversion. Rust’s `Number::as_f64()` supplies the expected result. The runner gives the same stored variant and payload to the Core reference executor and a generated native C function. The test covers conversion at the boundary of `OrderBy`. [Pinned DefraDB caller](https://github.com/sourcenetwork/defradb.rs/blob/76e33a06a85d4e5108a59f2aac92070df70e51de/crates/query/src/plan/orderby.rs) · [Rust oracle](oracle.rs) · [Core procedures](../../../../core/design/ieee/consumers/number.vive)
 
-The reproducer uses ordinary `nativeC` exports and the Core reference executor. Both matched `serde_json` on 3,376 x86-64 cases with Clang and GCC at `f48c20c`. The Rust factories cover 1,710 positive integers, 626 negative integers and 1,040 floats, including rounding ties near 2⁵³, extrema, signed zero and subnormals. A positive `i64` reaches the unsigned stored variant. Under upward rounding, both integer conversions refused and preserved the caller’s output. Float transport returned the exact negative-zero bits. [Corrected Core results](results-ordinary-f48.json)
+## Run the component check
 
-The earlier `4a1b8c3` runtime could trap during admission if an unmasked x87 exception was already pending. `f48c20c` fixes that case. The Core physical regression exercises the pending exception, while this Rust fixture starts with a clean environment and changes rounding. The earlier arm64 experiment used the scalar-region compiler and a different ABI. [Physical regression](../../../../core/bench/ieee/check.py) · [Earlier ordinary results](results-ordinary.json) · [Earlier arm64 results](results.json)
-
-The stock DefraDB node calls Rust. A separate opt-in stored-query build exercised the earlier scalar-region implementation through its public endpoint. This component runner checks the ordinary implementation independently of storage, sorting and query dispatch.
-
-Run from the repository root with a built Core and Lean 4.19. Use a fresh work directory. It receives the three generated translation units, the Rust and checked-machine rows, and the rounding observations. Pass `--core` to select a different built Core tree and `--cc` to select a C compiler.
+Start in the Vive repository root with Python 3.11+, Cargo, Clang, `ar` and the [pinned Core toolchain](../../../../core/README.md#try-it). Cargo needs access to the packages in [Cargo.lock](Cargo.lock). The runner uses the selected Lean installation’s libraries and the compiled modules from the Core build.
 
 ```sh
+(cd core && lake build nativeC)
+lean_prefix=$(cd core && lean --print-prefix)
+work=$(mktemp -d)
 python3 ports/defradb/bench/number_projection/check.py \
-  --lean "$LEAN/bin/lean" --work "$WORK/number-projection"
+  --lean "$lean_prefix/bin/lean" --work "$work"
 ```
+
+A successful run prints a JSON summary with `cases` equal to `3376`. The `by_entry` counts identify the **stored variant** that Rust passed through `deserialize_any`. For example, a positive value made with the `i64` factory reaches `number_positive`.
+
+| Core entry | Conversion | Expected cases |
+| --- | --- | ---: |
+| `number_positive` | Unsigned integer to binary64 | 1,710 |
+| `number_negative` | Negative integer to binary64 | 626 |
+| `number_float` | Preserve the stored binary64 bits | 1,040 |
+
+If the comparison fails, inspect the corresponding rows in `$work/rust.tsv` and `$work/reference.tsv`. The Rust row contains the factory, raw value, selected entry, payload, expected bits and native bits. The matching reference row contains the Core result. `rounding.tsv` records three separate checks under upward rounding. Use a fresh work directory for a second compiler (`--cc gcc`) or a different built tree (`--core PATH`). [Runner](check.py) · [Inputs](fixtures.py) · [Rounding helper](rounding.c)
+
+## Recorded runs
+
+At Core `f48c20c`, the x86-64 Linux runs with Clang and GCC matched all 3,376 inputs, including rounding ties near 2⁵³, integer extrema, signed zero and subnormals. Under upward rounding both integer conversions refused and preserved the caller’s output. The float entry returned the negative-zero bits. [Corrected ordinary exports and reference execution](results-ordinary-f48.json)
+
+Core `4a1b8c3` could trap on admission with an unmasked x87 exception already pending. The physical regression covers that initial condition. This Rust fixture starts with a clean floating-point environment and changes rounding. The earlier arm64 study and opt-in stored-query build used the scalar-region compiler with a different ABI. [Pending-exception regression](../../../../core/bench/ieee/check.py) · [Earlier ordinary exports](results-ordinary.json) · [Earlier arm64 result](results.json)
