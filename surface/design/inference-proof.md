@@ -154,6 +154,35 @@ expansion, including layout, constant folding, signed representations
 and omitted guards. It doesn't independently derive every instruction
 from source text, show termination or validate native execution.
 
+## Clients with a Core library
+
+Use the same provider file as `surface/vive check`. For example, from
+the repository root run
+
+```sh
+./dev coverage surface/tests/operations/retire/candidate.vive retire --core-library core/bench/resource/owned-read/protocol.vive
+./dev coverage surface/tests/stdlib/vector-views/candidate/application.vive --entries --core-library core/std/vector_transfer.vive
+```
+
+The query checks the library and its imports, exposes its public
+declarations to the ordinary Surface frontend, and checks the combined
+Core graph. `--entries` selects concrete client bodies, including
+private helpers. The detail view accepts an authored or physical
+procedure name. `--typing` checks the Core annotations across the
+combined graph. No provider path or host layout grant is inferred.
+
+Brace functions keep their provider call plans and can receive
+`sourceTyping`. Private operations use their elaborated roles and
+continuations for the framed proof. They have no brace annotations.
+For either form, `sourceProgram.workers` distinguishes retained
+sources, Core bodies, generated workers and external leaves. The proof
+assumes the chosen provider contract and the same oracle for external
+calls. It does not establish the behavior of an external library.
+
+Framed modules use their ordinary import declarations. For a project,
+`./dev coverage path/to/vive.toml --entries` selects dependencies from
+the manifest.
+
 ## Reproduce
 
 From `core/`, run

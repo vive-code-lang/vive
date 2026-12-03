@@ -77,7 +77,8 @@ def physical (p : Frontend) (targets : Std.HashMap String String := {}) :
     Except String (Std.HashMap String ProcedureLayout × AuthoredNames) := do
   let graph := p.graph
   let linked := p.linked
-  let mut used : Std.HashSet String := {}
+  let reserved := p.provider.elim {} fun api => api.procedures
+  let mut used := Std.HashSet.ofList reserved.keys
   for (name,origin) in linked.origins do
     if origin.moduleName == graph.root then used := used.insert name
   let mut authoredNames : AuthoredNames := {}
@@ -91,7 +92,7 @@ def physical (p : Frontend) (targets : Std.HashMap String String := {}) :
       continue
     let mut symbol := name
     let localMember := origin.moduleName == graph.root
-    if !localMember || f.templateOrigin.isSome then
+    if !localMember || f.templateOrigin.isSome || reserved.contains name then
       repeat
         symbol := s!"surface_link_{serial}"
         serial := serial+1

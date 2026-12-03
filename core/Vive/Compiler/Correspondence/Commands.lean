@@ -291,7 +291,23 @@ private def observed (s : Source) (st : Surface.Frame.State) : Result Surface.Fr
     | _ => (#[],adapter.body)
   return ⟨locals,lines,{},{}⟩
 
+/-- A provider operation unit carries the authored site of each labelled
+    command. Preserve those sites from the header through both exits. -/
+def operation (u : Surface.Operations.Unit) (path : String) : Result Vive.Source.Declaration := do
+  let lines := u.lines.map fun l =>
+    ({file := some path,number := l.origin.line,column := l.origin.column
+      content := .ofWords (Vive.Source.lineTokens l.text.toSubstring)} : Vive.Source.Line)
+  let d : Vive.Source.Declaration := {
+    header := lines[0]!,body := lines.extract 1 (lines.size - 1),sourceName? := some u.name.text}
+  return {d with procedure := some (← d.parseProcedure)}
+
 def readScript (s : Source) (input : Checked) (name origin : String) : Result Script := do
+  if let some u := s.operation? then
+    let d ← operation u origin
+    let (locals,lines) := match d.body[0]?.map (·.words) with
+      | some ("locals" :: locals) => (locals.toArray,d.body.extract 1 d.body.size)
+      | _ => (#[],d.body)
+    return ← scriptFrom s input name origin locals lines
   if s.slice?.any (·.original?.isNone) then return ← scriptFrom s input name origin #[] #[]
   let body ← observed s (← s.elaborate origin)
   let o := body.expressions

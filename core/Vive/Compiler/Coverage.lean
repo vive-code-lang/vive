@@ -14,7 +14,7 @@ namespace Vive.Compiler.Coverage
 open Core
 open JsonOutput (Value encode object)
 
-def usage := "vive coverage FILE [PROCEDURE [--waits] | --typing | --entries] [--host-types METADATA]"
+def usage := "vive coverage FILE [PROCEDURE [--waits] | --typing | --entries] [--core-library PROVIDER] [--host-types METADATA]"
 
 open ProofReport
 
@@ -139,6 +139,7 @@ private def direct (graph : Checked) (name : String) : Result Checked := do
 
 inductive Evidence where
   | standalone (files : Option Source.Files)
+  | client (catalog : Correspondence.Catalog)
   | package (units : List Package.Unit) (sources : List Package.Admitted)
 
 def waits (p : Checked) (name : String) : Result Value := do
@@ -154,6 +155,7 @@ private def compact : Value → Value
 def entries (p : Checked) (roots : List CheckedProc) (evidence : Evidence) (brief := false) : Result Value := do
   let correspondence := match evidence with
     | .standalone files => Correspondence.report files p
+    | .client catalog => ⟨false,catalog,Correspondence.Selection.standalone p,p⟩
     | .package units sources => Correspondence.reportPackage units sources p
   let prepare := p.prepareRoots
   let exports ← roots.mapM fun q => do

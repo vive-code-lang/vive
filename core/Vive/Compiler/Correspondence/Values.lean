@@ -21,9 +21,13 @@ def lower (c : Expression.Source) : Result (Surface.ProcedureLayout × Surface.C
 
 /-- Only the checked Surface declaration, lexical names and ABI determine
     the typed body. Generated adapters belong to the same elaboration. -/
-def read (c : Expression.Source) : Result Body := do
+def read (c : Expression.Source) (records : List Record) : Result Body := do
   let (layout,compiled) ← lower c
-  let frame : Frame.Source := {signature := layout.frame,body := ⟨#[],none⟩,resolve := c.resolve}
+  let scope := if c.types.hosts.isEmpty then none else some <| Thunk.mk fun _ =>
+    TypeScope.prepare [] (records.map fun r => (r.name,r.params.length)) c.types.hosts.keys
+  let frame : Frame.Source := {
+    signature := layout.frame,body := ⟨#[],none⟩,
+    resolve := c.resolve,environment := {calls := {aliasScope := scope}}}
   if let some i := c.adapter? then
     let some helper := compiled.helpers[i]? | throw "missing generated worker"
     let some proc := helper.procedure | throw "worker has no signature"
@@ -40,7 +44,7 @@ def Body.commands (b : Body) (input : Checked) (name origin : String) : Result F
 structure Translation (c : Expression.Source) (ctx : Selection.Context) (graph : Checked) (q : CheckedProc) where
   typed : Surface.Annotation.Certificate c.types c.templates c.fn
   body : Body
-  expanded : read c = .ok body
+  expanded : read c ctx.source.records = .ok body
   contract : Frame.Contract body.frame q
   checked : Frame.Expansion (body.commands ctx.linked q.decl.name q.decl.origin) ctx graph q
 
@@ -48,7 +52,7 @@ def translate (c : Expression.Source) (ctx : Selection.Context) (graph : Checked
     Result (Translation c ctx graph q) := do
   let typing ← (Surface.Annotation.certify c.types c.templates c.fn).mapError fun f =>
     s!"{c.fn.path}:{f.site.line}:{f.site.column}: {f.reason}"
-  match h : read c with
+  match h : read c ctx.source.records with
   | .error why => throw why
   | .ok body =>
     let contract ← Frame.contract body.frame q

@@ -300,6 +300,24 @@ def fileCatalog (files : Source.Files) (p : Checked) : Catalog :=
       let env := environment imports prepared.scope
       direct layouts env origin n (.ofFile src prepared scope imports.tables) resolve
 
+/-- Keep the client's admitted lexical types and provider call plans.
+    Workers from the library still use their own defining files. -/
+def clientCatalog (files : Source.Files) (front : Surface.Frontend) (p : Checked) : Result Catalog := do
+  let origin := front.graph.modules[0]!.path
+  let resolve := (Definitions.index p).resolve origin
+  let (layouts,_) ← front.physical
+  let values := valueSources front.toPipeline layouts resolve
+  let provider := fileCatalog files p
+  return Catalog.ofProgram p fun q => do
+    if q.decl.origin != origin then return ← provider q.decl.name
+    if let some units := front.operations then
+      let u ← units.member q.decl.sourceName
+      let d ← Frame.operation u origin
+      return some (.framed {signature := d.procedure.get!.frame,body := ⟨#[],none⟩,
+                            declaration := d,operation? := some u,resolve})
+    let some c := values q.decl.name | missing
+    return some (.value c)
+
 def fileSources (files : Source.Files) (p : Checked) : Sources :=
   (fileCatalog files p).retained
 

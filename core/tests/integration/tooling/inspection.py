@@ -19,7 +19,37 @@ def inspect(file, procedure, statement, *trials):
                  *(arg for trial in trials for arg in ("--try", trial)))
 
 
+def provider_clients():
+    fixtures = CORE.parent / "surface/tests"
+    protocol = CORE / "bench/resource/owned-read/protocol.vive"
+    for source, provider, entry in (
+        ("operations/composition/continuation-candidate", protocol, "finish"),
+        ("operations/retire/candidate", protocol, "retire"),
+        ("host-fields/captures/indexed/candidate", fixtures / "host-fields/captures/provider.vive", "pair"),
+    ):
+        row, = query("coverage", fixtures / (source + ".vive"), entry, "--core-library", provider)["exports"]
+        claims = row["proofs"]
+        assert claims["selectedLink"]["status"] == claims["sourceProgram"]["status"] == "proved", row
+        if entry != "finish":
+            assert claims["sourceTyping"]["status"] == "proved", row
+
+    with tempfile.TemporaryDirectory() as tmp:
+        client, provider = (Path(tmp) / f"{n}.vive" for n in ("client", "provider"))
+        client.write_text("module app; domain Byte = 0..255; domain Code = 0..31; "
+                          "load_byte(edit input:Bytes,index:Byte)->Result[Byte,Code]; "
+                          "pub byte_length(edit input:Bytes,i:Byte)->Result[Byte,Code] { return load_byte(input,i); }")
+        library = (fixtures / "libraries/mutable-bytes/provider.vive").read_text()
+        provider.write_text(library)
+        args = ("coverage", client, "--core-library", provider, "byte_length")
+        own, = query(*args)["exports"]
+        assert own["proofs"]["sourceProgram"]["workers"]["core"] == ["load_byte"], own
+        provider.write_text(library.replace("proc load_byte", "private proc load_byte"))
+        refused = subprocess.run([VIVE, *args], cwd=CORE, capture_output=True, text=True)
+        assert refused.returncode == 1 and "load_byte: no public Core procedure" in refused.stderr, refused
+
+
 def check():
+    provider_clients()
     reads = "bench/sequence-reads/deque_reads.vive"
     point = inspect(reads, "deque_reads_run", "call deque_back<owner> view last else broken",
                     "call deque_front<owner> view last else broken",

@@ -23,6 +23,8 @@ structure Source where
   imports : List Vive.Std.Library := []
   /-- A lifted worker replays the lexical body in its enclosing scope. -/
   enclosing : Option (Vive.Source.Declaration × Vive.Source.Signature) := none
+  /-- Private continuation syntax after role and exit elaboration. -/
+  operation? : Option Surface.Operations.Unit := none
 
 def Source.deadlockFree (s : Source) :=
   (s.slice?.map (·.worker.deadlockFree)).getD <|
