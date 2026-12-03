@@ -7,10 +7,10 @@ namespace Vive.Compiler.Correspondence.Scheduling
 open Core Reference
 open Scheduler (Activation World Task)
 
-theorem protocol (s : Activations p names a b)
-    (yes : Site p names a.frame.proc b.frame.proc i j)
-    (no : Site p names a.frame.proc b.frame.proc k l) :
-    Advance p names Eq (Scheduler.runProtocol cfg a w op i k) (Scheduler.runProtocol cfg b w op j l) := by
+theorem protocol (s : Activations p scope a b)
+    (yes : Site p scope a.frame.proc b.frame.proc i j)
+    (no : Site p scope a.frame.proc b.frame.proc k l) :
+    Advance p scope Eq (Scheduler.runProtocol cfg a w op i k) (Scheduler.runProtocol cfg b w op j l) := by
   cases s with
   | at_ here saved =>
     unfold Scheduler.runProtocol
@@ -49,10 +49,10 @@ private theorem mappedLoop {α β σ : Type} {xs ys : List α} {f g : α → β}
       rw [List.forIn_cons,List.forIn_cons,step _ _ _ h]
       simp only [ih t]
 
-theorem bank (s : Activations p names a b)
-    (yes : Site p names a.frame.proc b.frame.proc i j)
-    (no : Site p names a.frame.proc b.frame.proc k l) :
-    Advance p names Eq (Scheduler.runBank cfg a w op i k) (Scheduler.runBank cfg b w op j l) := by
+theorem bank (s : Activations p scope a b)
+    (yes : Site p scope a.frame.proc b.frame.proc i j)
+    (no : Site p scope a.frame.proc b.frame.proc k l) :
+    Advance p scope Eq (Scheduler.runBank cfg a w op i k) (Scheduler.runBank cfg b w op j l) := by
   cases s with
   | at_ here saved =>
     unfold Scheduler.runBank
@@ -65,7 +65,7 @@ theorem bank (s : Activations p names a b)
         cases op
         case cleanup =>
           apply Results.same
-          · apply mappedLoop here.body.header.2.2.2
+          · apply mappedLoop here.header.2.2.2
             rintro ⟨u,h⟩ ⟨v,t⟩ state eq
             simp only [Prod.mk.injEq] at eq
             obtain ⟨rfl,ty,keep⟩ := eq

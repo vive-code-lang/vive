@@ -16,8 +16,8 @@ theorem Advance.observe {σ : Type} {x y : Result (Scheduler.Task × σ)}
     (both : Advance p names Eq x y) : x.map observation = y.map observation :=
   both.projection observation observation fun _ _ h => Prod.ext h.1.snapshot_eq h.2
 
-theorem run (cert : Certificate p q root) (pair : Tasks p cert.names a b) :
-    Advance p cert.names Eq (Schedule.run p cfg policy a w ticks) (Schedule.run q cfg policy b w ticks) := by
+theorem run (cert : Certificate p q root) (pair : Tasks p cert.scope a b) :
+    Advance p cert.scope Eq (Schedule.run p cfg policy a w ticks) (Schedule.run q cfg policy b w ticks) := by
   induction ticks generalizing w a b with
   | nil => exact ⟨pair,rfl⟩
   | cons i rest ih =>
@@ -28,12 +28,12 @@ theorem run (cert : Certificate p q root) (pair : Tasks p cert.names a b) :
     subst y
     exact ih trees
 
-theorem start (cert : Certificate p q root) (one : p.findProc? root = some a)
+theorem start (cert : Certificate p q root pace) (one : p.findProc? root = some a)
     (two : q.findProc? root = some b) :
-    Tasks p cert.names (Execution.start a args banks) (Execution.start b args banks) := by
+    Tasks p cert.scope (Execution.start a args banks) (Execution.start b args banks) := by
   have site := cert.root one two
   unfold Execution.start
-  rw [site.body.header.capabilities]
+  rw [site.header.capabilities]
   exact site.start _ _ _
 
 theorem schedule (cert : Certificate p q root)
@@ -46,7 +46,7 @@ theorem schedule (cert : Certificate p q root)
     data. Corresponding dispatches then make the same decision. -/
 def admit (policy : Nat → Worker → Bool) (tick : Nat) (a : Scheduler.Activation) := policy tick (worker a)
 
-theorem admitted (c : Certificate p q root) (policy : Nat → Worker → Bool) (tick : Nat) :
+theorem admitted (c : Certificate p q root pace) (policy : Nat → Worker → Bool) (tick : Nat) :
     Policies c (admit policy tick) (admit policy tick) :=
   fun _ _ h _ => congrArg (policy tick) h.worker_eq
 
