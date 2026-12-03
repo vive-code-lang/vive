@@ -52,7 +52,7 @@ theorem Program.exchange {p : Program} (left : p a = some l) (right : p b = some
   · rintro ⟨s,g,h⟩; exact Writes.exchange sep.areas.symm (p.locality right g) (p.locality left h)
 
 namespace Certificate
-variable (c : Certificate p g name target)
+variable (c : Certificate p g name target denials)
 
 def reads (args : Actuals) := footprint false c.entry.profile.params args
 def writes (args : Actuals) := footprint true c.entry.profile.params args
@@ -73,7 +73,7 @@ theorem noninterference (same : agree (c.reads xs) m s) :
     (∃ final, emits g c.entry.proc policy xs m value final) ↔ (∃ final, emits g c.entry.proc policy xs s value final) :=
   ⟨c.another same,c.another fun r i h => (same r i h).symm⟩
 
-theorem exchange (d : Certificate p' g' name' target') (sep : separate c.entry.profile.params xs d.entry.profile.params ys) :
+theorem exchange (d : Certificate p' g' name' target' denials') (sep : separate c.entry.profile.params xs d.entry.profile.params ys) :
     (∃ s, emits g c.entry.proc policy xs m v s ∧ emits g' d.entry.proc policy' ys s w final) ↔
       (∃ s, emits g' d.entry.proc policy' ys m w s ∧ emits g c.entry.proc policy xs s v final) := by
   constructor
