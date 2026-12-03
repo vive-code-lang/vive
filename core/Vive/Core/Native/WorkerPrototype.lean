@@ -26,7 +26,11 @@ def WorkerPlan.prototype (w : WorkerPlan) (v : WorkerVariant := .ordinary)
   let e := variantFrame v w.toEmitter
   let qualifier := if e.proc.decl.cold then "static __attribute__((cold, noinline)) "
     else if outlined || e.debugInfo.any (·.stepping) then "static __attribute__((noinline)) "
-    else if inlineRoot then "static inline\n#if (defined(__GNUC__) || defined(__clang__)) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)\n__attribute__((always_inline))\n#endif\n"
+    else if inlineRoot then
+      -- Each target clone needs the root body, even when it exceeds the inlining budget.
+      let clones := if e.layout.separate then " && defined(VIVE_TARGET_CLONES) && !defined(VIVE_DISABLE_ASM)" else ""
+      "static inline\n#if (defined(__GNUC__) || defined(__clang__)) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)" ++
+        clones ++ "\n__attribute__((always_inline))\n#endif\n"
     else "static inline "
   qualifier ++ e.signature suffix
 
@@ -36,7 +40,8 @@ def workerPrototypes (workers : List WorkerPlan) (inlineRoot : Option String) :
     w.proc.code.any fun | .step (.call name ..) .. => name == root | _ => false
   workers.map fun e =>
     let name := e.proc.decl.name
-    let inlineEntry := inlineRoot == some name && e.proc.decl.nativeLeaf.isNone
+    let inlineEntry := inlineRoot == some name && e.proc.decl.nativeLeaf.isNone &&
+      (!e.layout.separate || (!e.banked && !e.frames.privateBanks.contains name))
     (e, e.prototype (outlined := CallPlacement.relocation e.proc) (inlineRoot := inlineEntry))
 
 end Vive.Core.Native

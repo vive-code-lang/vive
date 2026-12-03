@@ -170,6 +170,27 @@ find_package(Threads REQUIRED)
 target_link_libraries(client PRIVATE Threads::Threads m)
 ```
 
+### Select CPU variants in a native build
+
+On Linux x86-64 with Clang or GCC, add the following after loading the
+source list to build an AVX2 variant alongside the baseline.
+
+```cmake
+set_source_files_properties(${VIVE_SOURCES} PROPERTIES
+  COMPILE_DEFINITIONS [=[VIVE_TARGET_CLONES="avx2"]=])
+```
+
+Keep the compiler flags compatible with the oldest CPU you support.
+The C compiler emits a resolver that selects a variant on the host.
+A separately compiled package worker owns its variants, so callers keep
+the same ABI. An optimized build inlines eligible root bodies into those
+variants. Shared callees may still run separately.
+
+Leave `VIVE_TARGET_CLONES` undefined for a single build. Defining
+`VIVE_DISABLE_ASM` also disables cloning. Other targets and linkers may
+lack resolver support. Compare executable size and runtime on representative
+inputs before enabling variants for a group of workers.
+
 ### Ship the staged directory
 
 On the machine with the wheel, stage the package.
