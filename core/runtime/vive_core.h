@@ -275,6 +275,9 @@ static inline uint64_t vv_word_max(uint64_t x, uint64_t y) {
 #ifndef VV_MALLOC
 #define VV_MALLOC malloc
 #endif
+#if defined(VV_REALLOC) && !defined(VV_CALLOC)
+#define VV_BUFFER_ZERO_VIA_REALLOC
+#endif
 #ifndef VV_CALLOC
 #define VV_CALLOC calloc
 #endif
@@ -620,6 +623,24 @@ static inline bool vv_buffer_reserve(vv_buffer *buf, uint64_t count, size_t elem
     if (!data) return false;
     buf->data = data;
     buf->cap = (size_t)count;
+    return true;
+}
+
+/* Called with a validated all-zero element using the ordinary buffer allocator. */
+static inline bool vv_buffer_zeroed(vv_buffer *out, uint64_t count, size_t stride) {
+    if (count > SIZE_MAX / stride) return false;
+    size_t n = (size_t)count;
+    void *data = NULL;
+    if (n) {
+#ifdef VV_BUFFER_ZERO_VIA_REALLOC
+        data = vv_allocation_result(VV_REALLOC(NULL, n * stride));
+        if (data) memset(data, 0, n * stride);
+#else
+        data = vv_allocation_result(VV_CALLOC(n, stride));
+#endif
+        if (!data) return false;
+    }
+    *out = (vv_buffer){data, n, n};
     return true;
 }
 

@@ -57,6 +57,8 @@ def lowerLine (records : List Record) (scope : ProcedureScope) (ids : List (Stri
   let get := fun name => (spans.find? (·.name == name)).elim
     (throw s!"expected an exclusive slice parameter, found '{name}'") pure
   match line.words with
+  | "buffer.repeat" :: dst :: count :: seed :: tail =>
+    return {line with content := ["call",n.root ++ "_repeat",dst,count,seed] ++ tail}
   | "edit.call" :: target :: parent :: index :: tail =>
     let kind := editOwner records d parent
     let (name,_) ← nameArg target

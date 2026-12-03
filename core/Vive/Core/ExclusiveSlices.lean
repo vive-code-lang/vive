@@ -2,6 +2,7 @@ import Vive.Core.SourceScope
 import Vive.Core.Aliases
 import Vive.Core.ExclusiveSlices.Lines
 import Vive.Core.IR.ResidentCall
+import Vive.Core.BufferRepeat
 import Vive.Core.ValueInputs
 
 /-! A synchronous split lends two disjoint mutable slices to a checked callee.
@@ -337,7 +338,7 @@ def lower (p : Program) (headers : List Proc := []) (external : List SliceInterf
   let hasChild := p.procs.any fun d => d.args.any fun a => (element? a.ty).isSome
   let usesWorker := p.procs.any fun d => d.body.any fun line =>
     let op := line.words.headD ""
-    op == "edit.call" || (!external.isEmpty && ["split.call","ranges.call"].contains op)
+    op == "buffer.repeat" || op == "edit.call" || (!external.isEmpty && ["split.call","ranges.call"].contains op)
   unless hasChild || usesWorker do return (p,[],none,[])
   let locals ← ProcedureScope.bind p.procs
   let scope ← locals.addImports (headers ++ external.map (·.source))
@@ -363,6 +364,9 @@ def lower (p : Program) (headers : List Proc := []) (external : List SliceInterf
   let operations := exchange n.exchange :: ((if usesSwap then [swap n.swap] else []) ++ editWorkers.map Prod.fst)
   let operations := if packageName.isEmpty then operations else operations.map fun d =>
     if d.origin == "<mutslice>" then {d with origin := packageName ++ "/<mutslice>"} else d
+  let operations := if p.procs.any (fun d => d.body.any (fun l => l.words.head? == some "buffer.repeat")) then
+      BufferRepeat.worker (n.root ++ "_repeat") (packageName ++ "/<buffer.repeat>") :: operations
+    else operations
   let targets := Group.targets locals.procs groups
   let replay := if retain then some (fun d => (emit d).map Group.members) else none
   let residents := editWorkers.filterMap fun (worker,edit) => edit.map (worker,·)
