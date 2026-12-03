@@ -4,6 +4,7 @@ import ViveProofs.Libraries.Resident.Stable.Apply.Contract
 import ViveProofs.Libraries.Resident.Stable.IndexPlan.Worker
 import ViveProofs.Libraries.Resident.Stable.RunEnd.Worker
 import ViveProofs.Libraries.Resident.Stable.RunIndices.Worker
+import ViveProofs.Libraries.Resident.Stable.InPlace.Worker
 
 /-! # Sorting and selecting a rank in a mutable slice
 
@@ -62,5 +63,13 @@ discharges that premise for the declared structural order.
 decreasing natural run. A tie ends a descending run. The positions
 written by `Stable.RunIndices.worker` enumerate the original run
 forward or backward, and `Filling.full` gives their stable order.
+
+`Stable.InPlace.worker` proves termination and sortedness of the
+allocation-free fallback on a nonempty window. Binary lower and
+upper bounds choose cuts such that each rotation moves residents
+across strictly unequal keys. `Splice.worker` composes recursive
+merges and `Motion.positions` identifies an original position for
+every resident. Equal keys retain their relative order, including
+when a later comparison refuses. Both outcomes preserve memory.
 
 These results start at the selected worker's serial Reference frame. -/
