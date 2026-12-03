@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Flow.MaskProof
+import Vive.Core.Check.Flow.Saturation
 import Vive.Core.Check.Origin
 
 /-! The body-visible frame and the final public declaration share

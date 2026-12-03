@@ -63,9 +63,21 @@ private theorem marks {d : Proc} {v : Payload}
     exact carries.shape.placed.cleanup (setup_layout _) places carries.occupied i
   rw [full]
 
+abbrev summary (c : Config) := capture c.scope.decl.args.length c.code (conditions c.scope.decl)
+
+def Configured (c : Config) : Prop := ∃ p d code quiet plan, c = config p d code quiet plan
+
+/-- The input table and report come from one actual worklist run. -/
+structure Trace (c : Config) (out : Report) (inputs : Arrivals) : Prop where
+  configured : Configured c
+  run : ∃ live rows history, c.slots.mapM (entrySlot c.scope.decl) = .ok live ∧
+    Analysis.Worklist.Run (visit c (summary c)) [initial c live] (empty c.code.size) history (.ok rows) ∧
+    inputs = latest c history ∧ out = report c.scope.decl rows.2
+
 /-- The witness table stores the latest input, before retiring any
     outgoing window. Membership is exactly feasible graph reachability. -/
 structure Recorded (c : Config) (out : Report) (inputs : Arrivals) : Prop where
+  trace : Trace c out inputs
   size : out.2.1.size = c.code.size
   active : ∀ pc, (inputs pc).isSome ↔ Reaches c pc
   checked : ∀ pc v, inputs pc = some v → Confirmed c pc v
@@ -82,7 +94,9 @@ theorem recorded_run (d : Proc)
   have observations := observes run
   have validated (pc v) (hit : latest c history pc = some v) :=
     confirmed (setup_layout d) (initial_carries d entry) run hit
-  refine ⟨(report_size d _).trans observations.size,fun _ => reaches_iff run,validated,?_,?_⟩
+  have trace : Trace c (report d rows.2) (latest c history) :=
+    ⟨⟨_,_,_,_,_,rfl⟩,live,rows,history,entry,run,rfl,rfl⟩
+  refine ⟨trace,(report_size d _).trans observations.size,fun _ => reaches_iff run,validated,?_,?_⟩
   · intro pc h v seen
     have summary := observations.snapshot h
     rw [seen] at summary
