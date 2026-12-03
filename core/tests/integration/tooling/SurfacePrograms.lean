@@ -371,6 +371,8 @@ fn copy edit x y
 fn forward edit x y
   copy(.., edit y)?
 
+fn decimal val x:f32 -> value:f32
+  value = x * (1.5 + -0.25)
 fn times val x y:f64 -> result:f64
   result = x * y
 fn plus val x y:i64 -> result:i64
@@ -390,7 +392,8 @@ fn local_result val x -> result
 private def framedCalls : IO Unit := do
   let (files,p) ← unit callSyntax
   let catalog := fileCatalog files p
-  framedEdits catalog p [("cut", "src", "other"), ("write_next", "u16be", "u16le"), ("times", "*", "+"), ("plus", "+%", "-%")]
+  framedEdits catalog p [("cut", "src", "other"), ("write_next", "u16be", "u16le"), ("times", "*", "+"),
+    ("decimal", "1.5", "1.25"), ("plus", "+%", "-%")]
   for name in ["result","observed","tail","forward","local_result"] do
     let (g,names) ← IO.ofExcept (p.prepareRoots name)
     let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names name)

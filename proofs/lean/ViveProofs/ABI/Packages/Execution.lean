@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.ABI.Packages.Native
-import ViveProofs.ABI.Tuple.Optimization
+import ViveProofs.ABI.Tuple.Canonical
 
 /-!
 # Calling a package member from C
@@ -89,6 +89,25 @@ theorem c_to_source (ran : cert.run w dst caller fuel = .returned success fields
     ∃ result, Completed cert.source cert.origin.proc policy (arguments p w) mem result mem ∧
       Tuple.Receipt false dst caller c.schema.shape.width p.output.width (.returned success fields store) result :=
   Tuple.receipt_reference cert.origin cert.body (cert.behavior ok ranges objects fuel) ran
+
+end Call
+namespace Call
+open Vive.Compiler.ValueABI.Results (OnSuccess conditional)
+variable {p : Emitted c header} (cert : Call p input)
+
+def results := conditional cert.source cert.origin.proc c.schema.shape p.output
+  c.schema.parameters.valid p.result.valid cert.origin.physical
+
+theorem canonical (proof : ∀ w, c.schema.shape.legal w 0 →
+    OnSuccess cert.source cert.origin.proc c.schema.shape.width p.output w)
+    (objects : Tuple.Objects p.image.adapter dst caller)
+    (ran : cert.run w dst caller fuel = .returned true fields store) :
+    Tuple.Canonical p.output false dst caller (.returned true fields store) := by
+  by_cases valid : c.schema.shape.legal w 0 ∧ Tuple.DestinationsOK p.image.adapter dst
+  · obtain ⟨_,done,receipt⟩ := cert.c_to_source (policy := {}) (mem := {}) valid.1 valid.2 objects ran
+    exact Tuple.canonical_receipt (proof _ valid.1) cert.origin.physical.1 done receipt
+  · rw [cert.malformed (Classical.not_and_iff_not_or_not.mp valid)] at ran
+    cases ran
 
 end Call
 end ViveProofs.ABI.Packages

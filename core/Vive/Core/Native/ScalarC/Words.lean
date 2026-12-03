@@ -50,13 +50,15 @@ def Formula.args : Formula → List Arg
   | .binary _ a b => [a,b]
   | .select _ x y t n => [x,y,t,n]
 
-def Formula.target (w : Worker) : Formula → Option Expr
-  | .word x => (layout w).arg x
+def Formula.targetAt (homes : Homes) : Formula → Option Expr
+  | .word x => homes.arg x
   | .zeros side (.lit n) => some (.literal .u64 (side.count n).toNat)
-  | .zeros side (.reg i) => ((layout w).arg (.reg i)).map (.wordCount (.full side))
-  | .binary f a b => do wordBinary f (← (layout w).arg a) (← (layout w).arg b)
+  | .zeros side (.reg i) => (homes.arg (.reg i)).map (.wordCount (.full side))
+  | .binary f a b => do wordBinary f (← homes.arg a) (← homes.arg b)
   | .select cmp x y t n => do
-    return selection cmp x y t n (← (layout w).arg x) (← (layout w).arg y) (← (layout w).arg t) (← (layout w).arg n)
+    return selection cmp x y t n (← homes.arg x) (← homes.arg y) (← homes.arg t) (← homes.arg n)
+
+abbrev Formula.target (w : Worker) := Formula.targetAt (layout w)
 
 abbrev Formula.typed (w : Worker) (f : Formula) := ∀ arg ∈ f.args, WordArg w arg
 

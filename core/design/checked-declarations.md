@@ -299,7 +299,11 @@ reachable actions. For [substitutions and constant folding](../Vive/Compiler/Opt
 it relates registers holding the same value at the reached source instruction.
 The [analysis](../Vive/Compiler/Optimization/WordFlow.lean) records
 equalities established by successful comparisons, copies and folded
-arithmetic. A fact at a join must follow from every incoming edge.
+arithmetic. A projection from a whole borrowed slot can record its base
+register as the source. The analysis tracks the original register when
+folding a copy or an arithmetic identity, so that its value can remain
+equal across a loop even when individual iterations carry different
+literals. A fact at a join must follow from every incoming edge.
 It survives a call when its registers retain their values on the
 selected exit. The operand shapes justify removing a read, and the
 folded operation produces the same next instruction and memory.

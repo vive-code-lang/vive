@@ -69,7 +69,7 @@ private theorem same_step (h : Agrees w a b) : w.step a addr s = w.step b addr s
   | none => rfl
   | some block =>
     cases block with
-    | ret => rfl
+    | ret | control => rfl
     | transfer f =>
       have eq : f.exec a addr s.store = f.exec b addr s.store := by
         simp only [Fragment.exec, same_formula h site]
@@ -109,6 +109,24 @@ private theorem uses_host (w : Worker) (host : Platform) : Agrees w (extendPlatf
   intro p call used
   simp [extendPlatform, used]
 
+theorem Requires.witness (h : Requires w host) :
+    ∃ other, Contract other Arithmetic.Floating.Prediction.permitted ∧ Agrees w other host :=
+  ⟨extendPlatform w host, (extended h).contract, uses_host w host⟩
+
+theorem Agrees.of_empty (raw : Worker.primitives w = []) (a b : Platform) : Agrees w a b := by
+  intro p call used
+  simp [raw] at used
+
+private theorem single_result (p : Vive.IEEE.Precision) (call : Invocation p) {out : Vive.IEEE.Raw p}
+    (one : (call.primitive p).singleResult) (h : (meaning p call).permitted p out) :
+    canonical p call = out := by
+  cases call <;> try contradiction
+  exact (Arithmetic.Floating.pack_iff Nat.zero_lt_one).mpr h
+
+theorem Agrees.unique (one : Worker.singleResult w) (required : Requires w host) : Agrees w canonical host := by
+  intro p call used
+  exact single_result p call (List.all_eq_true.mp one _ used) (required p call used)
+
 /-- The numerical target assumptions involve only operations occurring
     in the body of the selected C worker, with their exact precisions. -/
 theorem issued_required (cert : Issued p l name) (h : Requires cert.image.definition.worker host)
@@ -126,10 +144,7 @@ theorem issued_bits (cert : Issued p l name) (raw : Worker.primitives cert.image
       ∀ extra, Reference.Machine.exec p policy (extra + cert.image.source.actions.length + 1)
         (Reference.Machine.frame cert.image.proc args) [] mem = .ok (.returned ok out, mem) := by
   obtain ⟨ok, out, ran, source⟩ := issued_canonical cert inputs
-  have agrees : Agrees cert.image.definition.worker canonical host := by
-    intro p call used
-    simp [raw] at used
-  exact ⟨ok, out, same_returns agrees ran, source⟩
+  exact ⟨ok, out, same_returns (.of_empty raw _ _) ran, source⟩
 
 theorem required_status (cert : Issued p l name) (conforms : Requires cert.image.definition.worker platform) (inputs : Arguments cert args)
     (fuel : Nat) :
