@@ -25,7 +25,7 @@ def claims (c : Expression.Source) (graph : Checked) (q : CheckedProc) : List (S
           ["The selected caller tests the declared input and extent domains and each authored window in lexical order",
            "On a failed check the caller returns false before dispatch with the original world",
            "When the checks pass, one Reference schedule starts all children and the optional foreground before running their bodies",
-           "Each worker receives its specified byte range. Every byte of the parent belongs to exactly one worker, with memory preserved through launch"]
+           "Each worker receives its specified byte range and scalar arguments. Every byte of the parent belongs to exactly one worker, with memory preserved through launch"]
           ["Resolved Surface declaration, lexical origins, nominal domains and ABI layouts",
            "Declared frame width, one editable byte view of length below 2^64 and a word per other input",
            "The Reference scheduler permits parallel launch and visits the left continuation first"]

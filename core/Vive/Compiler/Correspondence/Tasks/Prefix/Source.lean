@@ -17,6 +17,14 @@ private def endpoint (c : Expression.Source) (extent ref_ : Surface.Token) : Res
   if origin c.fn ref_ == some extent.toSite.key then return .extent
   return .input (← formal c ref_)
 
+private def capture (c : Expression.Source) (extent : Surface.Token) : Surface.Expr → Result (Option Term)
+  | .window .. => .ok none
+  | .name t => (endpoint c extent t).map some
+  | .literal _ n =>
+    if n < UInt64.size then .ok (some (.literal n.toUInt64)) else .error "expected a word literal"
+  | .boolean _ b => .ok (some (.literal (if b then 1 else 0)))
+  | _ => .error "expected a scalar task capture"
+
 private def demand (c : Expression.Source) (root : Nat) (extent : Surface.Token) (worker : Worker) :
     Result Demand := do
   let some (base,lo,hi) := window? worker | throw "expected one editable window per worker"
@@ -28,8 +36,9 @@ private def demand (c : Expression.Source) (root : Nat) (extent : Surface.Token)
   let some target := c.resolve layout.name | throw s!"missing selected worker '{layout.name}'"
   let .call _ args := worker.call | throw "expected a direct call"
   let some pos := args.findIdx? (· matches .window ..) | throw "missing window argument"
-  let slot := (layout.inputs.extract 0 pos).foldl (fun n x => n+x.size) 0
-  return ⟨⟨target,slot⟩,⟨start,stop⟩⟩
+  unless layout.inputs.size == args.size && layout.inputs.all (fun slots => slots.size == 1) do
+    throw "expected one slot per worker input"
+  return ⟨⟨target,pos⟩,⟨start,stop⟩,←args.toList.mapM (capture c extent)⟩
 
 /-- Comparisons for an unsigned declared domain, omitting the
     endpoints already guaranteed by the word representation. -/

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Tasks.Partition.Tree
+import Vive.Compiler.Correspondence.Tasks.Partition.Captures
 import Vive.Core.Reference.Interleaving.Context
 
 namespace Vive.Compiler.Correspondence.Tasks.Partition
@@ -66,23 +66,23 @@ private theorem Started.live (h : Started last front jobs views task) : ongoing 
 /-- Select the left continuation of each join to launch every
     child before scheduling any worker body. Each gate needs five
     visits, and the launch phase preserves the complete memory. -/
-theorem Tree.launch (shape : Tree p dir jobs front q argc) (bounds : root.length < UInt64.size)
+theorem Tree.launchInputs (shape : Tree p dir jobs front q argc) (bounds : root.length < UInt64.size)
     (parts : Parts dir root pivots views last) (inputs : Inputs jobs front argc root args pivots)
     (allowed : policy.admitParallel) :
     ∃ active w, run p cfg policy (.active (original q args stack banks saved)) world
         (List.replicate (5*jobs.length) 0) = .ok (active,w) ∧
-      Started last front jobs views active ∧ w.memory = world.memory := by
+      Started last front jobs views active ∧ shape.received args active ∧ w.memory = world.memory := by
   induction shape generalizing root args pivots views last world stack banks saved with
   | idle ready =>
     have len := inputs.count
     cases pivots <;> simp at len
     cases parts
-    exact ⟨_,_,rfl,.idle ⟨rfl,ready⟩,rfl⟩
+    exact ⟨_,_,rfl,.idle ⟨rfl,ready⟩,Tree.receivedIdle ready,rfl⟩
   | front target =>
     have len := inputs.count
     cases pivots <;> simp at len
     cases parts
-    exact ⟨_,_,rfl,.front ⟨target,rfl,entered (inputs.storage _ rfl)⟩,rfl⟩
+    exact ⟨_,_,rfl,.front ⟨target,rfl,entered (inputs.storage _ rfl)⟩,Tree.receivedFront target,rfl⟩
   | more g target captured root_ cuts subtree ih =>
     have len := inputs.count
     cases pivots with
@@ -95,16 +95,26 @@ theorem Tree.launch (shape : Tree p dir jobs front q argc) (bounds : root.length
         obtain ⟨parked,lb,rb,v,entered_,initial⟩ := g.launched (cfg := cfg) (world := world)
           (stack := stack) (banks := banks) (saved := saved) (i := 0) (j := 0) (m := 0) (n := 0) (k := 0)
           bounds fits allowed
-        obtain ⟨leaves,w,run_,children,store⟩ := ih (world := v) (stack := []) (banks := lb) (saved := [])
+        obtain ⟨leaves,w,run_,children,payloads,store⟩ := ih (world := v) (stack := []) (banks := lb) (saved := [])
           (Nat.lt_of_le_of_lt (remainder fits) bounds) next (Inputs.next g root_ cuts inputs)
         let child := original g.child.proc (g.childArgs root pivot rest) [] rb []
         have chosen := under_join (a := parked) (site := g.site) (cut := Interleaving.plainCut) (sibling := child)
           run_ children.live
         have view_ := entered (q := g.child.proc) (g.childWindow (parent := root) (pivot := pivot) (rest := rest) captured)
         refine ⟨.joining parked g.site Interleaving.plainCut leaves (.active child),w,?_,
-          .fork ⟨target,rfl,view_⟩ children,store.trans initial⟩
+          .fork ⟨target,rfl,view_⟩ children,Tree.receivedFork payloads,store.trans initial⟩
         simp only [List.length_cons,Nat.mul_succ]
         rw [show List.replicate (_ + 5) 0 = [0,0,0,0,0] ++ List.replicate _ 0 from rfl,run_append,entered_]
         exact chosen
+
+theorem Tree.launch (shape : Tree p dir jobs front q argc) (bounds : root.length < UInt64.size)
+    (parts : Parts dir root pivots views last) (inputs : Inputs jobs front argc root args pivots)
+    (allowed : policy.admitParallel) :
+    ∃ active w, run p cfg policy (.active (original q args stack banks saved)) world
+        (List.replicate (5*jobs.length) 0) = .ok (active,w) ∧
+      Started last front jobs views active ∧ w.memory = world.memory := by
+  obtain ⟨active,w,run_,tasks,_,memory⟩ := shape.launchInputs (cfg := cfg) (stack := stack) (banks := banks)
+    (saved := saved) (world := world) bounds parts inputs allowed
+  exact ⟨active,w,run_,tasks,memory⟩
 
 end Vive.Compiler.Correspondence.Tasks.Partition

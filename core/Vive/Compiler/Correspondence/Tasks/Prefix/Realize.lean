@@ -39,7 +39,7 @@ theorem Setup.enter (c : Setup s p q) (args : Provided v q s.inputs s.root slots
     ∃ n w supplied stack bs saved, run p cfg policy (start q slots banks) world (List.replicate n 0) =
         .ok (.active (Partition.original c.helper.proc supplied stack bs saved),w) ∧
       Partition.Inputs (targets s.children) (finalJob s.foreground) c.path.exit.args.length v.base supplied
-        ((ranges v s.children).map (Partition.threshold s.dir)) ∧ w.memory = world.memory := by
+        ((ranges v s.children).map (Partition.threshold s.dir)) ∧ c.path.exit.retains v supplied ∧ w.memory = world.memory := by
   obtain ⟨n,t,ran,h⟩ := c.arrives (cfg := cfg) (policy := policy) (banks := banks) (world := world) args
   rw [fits] at h
   cases h with
@@ -51,7 +51,7 @@ theorem Setup.enter (c : Setup s p q) (args : Provided v q s.inputs s.root slots
     rw [←List.replicate_append_replicate,run_append,ran]
     simp only [List.replicate_succ,List.replicate_zero,run,Scheduler.step,Scheduler.visit,atPC,
       bind,Except.bind,call]
-    exact ⟨_,bs,_,rfl,inputs,mem⟩
+    exact ⟨_,bs,_,rfl,inputs,fun _ _ sent => c.path.exit.read known sent,mem⟩
 
 /-- From the selected entry, the lexical checks suffice to launch
     all workers under a policy allowing forks. One concrete order
@@ -60,12 +60,12 @@ theorem Setup.realizes (c : Setup s p q) (args : Provided v q s.inputs s.root sl
     (fits : s.fits v) (size : v.base.length < UInt64.size) (allowed : policy.admitParallel) :
     ∃ n t w, run p cfg policy (start q slots banks) world (List.replicate n 0) = .ok (t,w) ∧
       s.issued v t ∧ w.memory = world.memory := by
-  obtain ⟨k,w,inputs,stack,bs,saved,ran,sent,mem⟩ := c.enter (cfg := cfg) (policy := policy) (banks := banks)
+  obtain ⟨k,w,inputs,stack,bs,saved,ran,sent,read,mem⟩ := c.enter (cfg := cfg) (policy := policy) (banks := banks)
     (world := world) args fits
-  obtain ⟨task,u,loaded,issued,kept⟩ := c.tree.realizes (cfg := cfg) (world := w) (stack := stack)
+  obtain ⟨task,u,loaded,issued,payloads,kept⟩ := c.tree.delivers (cfg := cfg) (world := w) (stack := stack)
     (banks := bs) (saved := saved) (Plan.tiles c.linked_ size fits)
     (by simp [remaining,finalJob]) sent size allowed
-  refine ⟨k+5*(targets s.children).length,task,u,?_,issued,kept.trans mem⟩
+  refine ⟨k+5*(targets s.children).length,task,u,?_,⟨issued,c.records.captured read payloads⟩,kept.trans mem⟩
   rw [←List.replicate_append_replicate,run_append,ran]
   exact loaded
 
