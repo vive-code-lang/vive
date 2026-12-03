@@ -5,6 +5,8 @@ import ViveProofs.Exports.Peeling
 import ViveProofs.Exports.Conversion.BFloat16
 import ViveProofs.Exports.Conversion.Binary16
 import ViveProofs.Exports.Conversion.Order
+import ViveProofs.Exports.Floating.Integer
+import ViveProofs.Exports.Floating.SquareRoot
 import ViveProofs.Exports.Target
 
 /-! Guarantees for a public C export of one concrete Vive procedure.
@@ -14,4 +16,8 @@ import ViveProofs.Exports.Target
     `Exports.Document` establishes the same result for the independent
     lexical interpreter of an original text or file graph.
     `Exports.Conversion.bfloat_widen` and `bfloat_narrow` give the exact
-    caller store of public bfloat16 conversions on every input word. -/
+    caller store of public bfloat16 conversions on every input word.
+    `Exports.Floating.linked_reference` gives source equivalence for
+    a mixed scalar export linked to the reference IEEE primitives.
+    `Exports.Floating.linked_forward` gives its bounded return and
+    permitted source values under an admitted numerical host. -/

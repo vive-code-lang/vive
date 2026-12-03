@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Driver.Wire
 import Vive.Surface.Driver.Fingerprint
+import Vive.Surface.Effects
 import Vive.Surface.Layout
 import Vive.Surface.Host
 import Vive.Surface.SyntaxJson
@@ -55,9 +56,9 @@ def originFields (env : TypeEnv) (fn : CheckedFunction) : List (String × Json) 
     (fn.params[loan.residentInput]!.1,toJson fn.params[loan.parentInput]!.1)
   if origins.isEmpty then [] else [("origins",json origins)]
 
-private def signature (env : TypeEnv) (fn : CheckedFunction) : Json := json <|
+def apiSignature (env : TypeEnv) (fn : CheckedFunction) : Json := json <|
   [("parameters",parameters fn),("result",typeJson fn.result)] ++ originFields env fn ++
-  ((functionDecl fn).bind (·.effects)).toList.map fun e => ("effects",toJson (e.map (·.text)))
+  (Effects.annotation fn).toList.map fun e => ("effects",toJson (e.map (·.text)))
 
 private def defSites (fn : CheckedFunction) : Json := .arr <| (fn.exprs.toList.filter (fun (site,_) => site.1 != 0)).toArray.map fun ((ln,col),v) =>
   json ([("line",toJson ln),("column",toJson col),("type",typeJson v.type)] ++
@@ -147,8 +148,9 @@ private def schemeRoots (env : TypeEnv) (scheme : NumericScheme) : Array Ty := I
     let ref ← p.type
     if binders.contains ref.spelling then none else some (env.resolve ref)
 
-def Interface.api (i : Interface) (entry : Option String := none) : Except String Json := do
-  let env := i.checked.types
+/-- Resolve the request to named checked functions and numeric schemes. -/
+def Interface.selectApi (i : Interface) (entry : Option String) :
+    Except String (Array (String × CheckedFunction) × Array (String × NumericScheme)) := do
   let mut functions := #[]
   let mut schemes : Array (String × NumericScheme) := #[]
   let schemeIndex := Std.HashMap.ofList (i.checked.numericSchemes.toList.map fun s => (s.decl.name.text,s))
@@ -163,16 +165,17 @@ def Interface.api (i : Interface) (entry : Option String := none) : Except Strin
     for (localName,canonical) in i.publicNames do
       if let some fn := byName[canonical]? then functions := functions.push (localName,fn)
       if let some scheme := schemeIndex[canonical]? then schemes := schemes.push (localName,scheme)
-  let fs := functions.map (·.2)
-  let roots := (fs.flatMap fun fn => (fn.params.map (·.2)).push fn.result) ++
-    schemes.flatMap (schemeRoots env ·.2)
-  let roots := if entry.isSome then roots else roots ++ i.publicTypes.toArray.map Ty.named
-  let used := selectedTypes env roots
-  let mut fields : Object := [("profile",toJson (profile fs i.internalBytes)),("module",i.moduleName)]
+  return (functions,schemes)
+
+/-- Describe each selected procedure and collect the record names whose
+    native layout is part of its interface. -/
+def Interface.definitions (i : Interface) (functions : Array (String × CheckedFunction)) :
+    Array (String × Json) × Std.HashSet String := Id.run do
+  let env := i.checked.types
   let mut definitions := #[]
   let mut nativeRecords : Std.HashSet String := {}
   for (n,fn) in functions do
-    let mut defn := signature env fn
+    let mut defn := apiSignature env fn
     let contract := (fn.params.map (·.2)).push fn.result
     let onlySurface := sourceOnly i fn
     if nativeRecord i fn then
@@ -183,29 +186,44 @@ def Interface.api (i : Interface) (entry : Option String := none) : Except Strin
     if (onlySurface || contract.any (fun t => t matches .view _ | .host _)) && modes != json [] then
       defn := defn.setObjVal! "access" modes
     definitions := definitions.push (n,defn)
-  fields := ("functions",json definitions.toList) :: fields
-  unless schemes.isEmpty do
-    fields := ("schemes",json <| schemes.toList.map fun (name,scheme) => (name,SyntaxJson.numericScheme scheme.decl)) :: fields
-  fields := ("domains",json (env.domains.toList.filterMap fun (n,d) => if used.contains n then some (n,domainJson d) else none)) :: fields
+  return (definitions,nativeRecords)
+
+/-- The selected semantic contract supplied to the fingerprint. -/
+def Interface.contract (i : Interface) (entry : Option String) : Except String Json := do
+  let env := i.checked.types
+  let (functions,schemes) ← i.selectApi entry
+  let fs := functions.map (·.2)
+  let roots := (fs.flatMap fun fn => (fn.params.map (·.2)).push fn.result) ++
+    schemes.flatMap (schemeRoots env ·.2)
+  let roots := if entry.isSome then roots else roots ++ i.publicTypes.toArray.map Ty.named
+  let used := selectedTypes env roots
+  let (definitions,nativeRecords) := i.definitions functions
+  let fields : Object := [("functions",json definitions.toList),("profile",toJson (profile fs i.internalBytes)),("module",i.moduleName)]
+  let fields := if schemes.isEmpty then fields else
+    ("schemes",json <| schemes.toList.map fun (name,scheme) => (name,SyntaxJson.numericScheme scheme.decl)) :: fields
+  let fields := ("domains",json (env.domains.toList.filterMap fun (n,d) => if used.contains n then some (n,domainJson d) else none)) :: fields
   let records := env.records.toList.filterMap fun (n,r) => if used.contains n then some (n,recordJson r) else none
-  if !records.isEmpty then fields := ("records",json records) :: fields
+  let fields := if records.isEmpty then fields else ("records",json records) :: fields
   let recordWords := nativeRecords.toList.map fun n => (n,Json.arr <| (Layout.recordFields env (.named n)).map fun f =>
     .arr #[toJson f.name,toJson f.offset,toJson f.width])
-  if !recordWords.isEmpty then fields := ("record_words",json recordWords) :: fields
+  let fields := if recordWords.isEmpty then fields else ("record_words",json recordWords) :: fields
   let sums := env.sums.toList.filterMap fun (n,s) => if used.contains n then some (n,sumJson s) else none
-  if !sums.isEmpty then fields := ("sums",json sums) :: fields
+  let fields := if sums.isEmpty then fields else ("sums",json sums) :: fields
   let resources := (env.resources.toList.map (·.1)).filter used.contains |>.mergeSort
-  if !resources.isEmpty then fields := ("resources",toJson resources) :: fields
+  let fields := if resources.isEmpty then fields else ("resources",toJson resources) :: fields
   let hosts ← hostSchemas i fs
-  if !hosts.isEmpty then fields := ("hosts",.arr hosts) :: fields
-  let contract := json fields
+  let fields := if hosts.isEmpty then fields else ("hosts",.arr hosts) :: fields
+  return json fields
+
+def Interface.api (i : Interface) (entry : Option String := none) : Except String Json := do
+  let contract ← i.contract entry
   return contract.setObjVal! "fingerprint" (apiFingerprint contract)
 
 def Interface.inspect (i : Interface) (observations := false) : Except String Json := do
   let publicSymbols := Std.HashSet.ofList (i.publicNames.toList.map (·.2))
   let functions := i.checked.functions.toList.map fun f =>
     let n := f.decl.name.text
-    let data := (signature i.checked.types f).mergeObj (json [("public",toJson (publicSymbols.contains n)),("access",access f),
+    let data := (apiSignature i.checked.types f).mergeObj (json [("public",toJson (publicSymbols.contains n)),("access",access f),
       ("effects",toJson f.effects),("calls",toJson f.calls),
       ("parameter_widths",toJson (f.params.map (fun p => i.checked.types.width p.2))),("result_width",toJson (i.checked.types.width f.result))])
     let data := match f.templateOrigin with

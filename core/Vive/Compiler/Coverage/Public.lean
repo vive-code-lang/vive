@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Rendered.Peeling
+import Vive.Compiler.Coverage.FloatingPublic
 import Vive.Compiler.ProofReport
 import Vive.Core.Native.ScalarC.Export
 
@@ -40,17 +41,19 @@ private def publicReport (checked : Rendered.Artifact p name action) (variants :
     ("workers", encode checked.call.image.certificate.workerCount),
     ("inputs", encode checked.call.inputs.length), ("guards", encode checked.call.adapter.checks.length)]
 
-/-- Query concrete public definitions with integer parameters and one
+/-- Query concrete public definitions with numerical parameters and one
     initially vacant parameter. The reader reports the first gap in
     the chosen worker or the actual exported definition. -/
 def renderedExport (input graph : Checked) (q : CheckedProc) (types : TypeProof graph q.decl.name)
     (units := products input graph q.decl.name) : Option Value := do
   let d := q.decl
   guard (!d.isPrivate && !d.isMethod && d.params.isEmpty && d.nativeLeaf.isNone &&
-    d.args.all (·.ty.intDomain?.isSome) && d.args.countP (!·.live) == 1)
+    d.args.countP (!·.live) == 1)
+  let optimized := Thunk.mk fun _ => units.lowering.get.map (·.graph)
+  if let some result := floatingExport? graph q units.external optimized then return result
+  guard (d.args.all (·.ty.intDomain?.isSome))
   if let some (pc, why) := Native.ScalarC.Workers.outside? q true then
     return unsupported graph d.name pc why
-  let optimized := Thunk.mk fun _ => units.lowering.get.map (·.graph)
   let code := units.external.get
   if code.toOption.any (C.Scalar.Preprocessor.sensitive ·.unit) then
     if let .ok pair := Rendered.Peeling.readArtifact graph d.name code optimized types then return publicReport pair.cold true
