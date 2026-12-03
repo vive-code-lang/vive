@@ -59,18 +59,20 @@ private def remainingParents (live : Live) (ending : List Nat) (parents : List N
 /-- An outgoing window keeps its immediate loans through the body. When
     intermediate local descriptors expire, transfer their outstanding
     result loans to the nearest surviving parents before ending them. -/
-private def retireWindows (results : List Nat) (live : Live) (op : Op) : Option Live := Id.run do
+private def retireWindows (results : List Nat) (live : Live) (op : Op) :
+    Option {out : Live // out.size = live.size} := Id.run do
   if results.isEmpty then return none
   let ending ← match op with
     | .endLoans slots => pure slots
     | .drop i => pure [i]
     | _ => return none
-  let mut updated := none
+  let mut updated : Option {out : Live // out.size = live.size} := none
   for i in results do
     let parents := live[i]!.parents
     if parents.any ending.contains then
       if let first :: rest := remainingParents live ending parents then
-        updated := some ((updated.getD live).set! i (.fromOrigins first rest))
+        let prior := updated.getD ⟨live, rfl⟩
+        updated := some ⟨prior.val.set! i (.fromOrigins first rest), by simpa [Array.set!] using prior.property⟩
   return updated
 
 namespace Check.Flow
@@ -149,11 +151,21 @@ def empty (size : Nat) : Tables α := (Array.replicate size none, Array.replicat
   match ins with
   | .step op .. =>
     match retireWindows c.returnedWindows input.live op with
-    | some s => { input with live := s, loans := PlaceLoans.ofState c.places c.slots s }
+    | some s => { input with live := s.val, loans := PlaceLoans.ofState c.places c.slots s.val }
     | none => input
   | _ => input
 
-def outcomes (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) : Result (Live × Live) := do
+theorem promote_width (c : Config) (ins : Instr) (input : Payload) :
+    (promote c ins input).live.size = input.live.size := by
+  unfold promote
+  split
+  · split
+    · rename_i v _
+      exact v.property
+    · rfl
+  · rfl
+
+@[inline] def access (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) : Result Unit := do
   let d := c.scope.decl
   if let some ps := c.places then d.atInstruction pc (checkPlaceAccess c.scope pc ps s loans op)
   -- Reference reconciles typed storage immediately before ending the
@@ -166,6 +178,10 @@ def outcomes (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) :
       if loans.mutableRoots.contains i then
         let note := c.scope.loanNote pc s (fun j st => c.slots[j]!.ty.isExclusiveView && st.retains i)
         d.atInstruction pc (throw s!"'{c.slots[i]!.name}' has a live mutable window{note}")
+
+def outcomes (c : Config) (pc : Nat) (s : Live) (loans : PlaceLoans) (op : Op) : Result (Live × Live) := do
+  access c pc s loans op
+  let d := c.scope.decl
   let held := if c.loanStates then loans.roots.contains else fun _ => false
   let (onYes,onNo) ← d.atInstruction pc (transfer c.scope pc held s op)
   -- A failed window preflight hasn't transferred any arguments. The shared
