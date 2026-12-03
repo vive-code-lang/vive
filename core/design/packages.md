@@ -349,18 +349,35 @@ own arithmetic too.
 
 ### Keep private state between C or C++ calls
 
-Use a leading `slots<T>` input for an unbanked procedure that returns
-the store on both ordinary exits. Residents must support disposal and
-contain no call-scoped loans. The [queue example](../tests/integration/packages/queue/)
-keeps a deque inside a private record. C++ zero-initializes a
-`vv_slot_state`, passes its address to separate push and pop operations,
-and calls `vv_slot_state_dispose` before unloading the library.
+Use a leading `edit state:slots<T>` input for an unbanked procedure.
+The store must stay live on both ordinary exits. Its residents must
+support disposal and contain no call-scoped loans.
 
-Exports built together can share a handle when their resident types
-match. Their wrappers share a private disposer that identifies the type
-within that build. Keep the handle exclusive and its storage disjoint
-from call inputs and results. After a fault, dispose the handle before
-using it again.
+For a single resident, include `slot_state` in the standard modules.
+The [queue example](../tests/integration/packages/queue/) uses a private
+constructor and editor for a record owning a deque.
+
+```vive
+fn queue(edit state:slots<Queue>, push value:word) -> out:word
+  if state.len == 0
+    state_install(edit state, new_queue()?)?
+  edit.call operate state 0 push value out ?
+```
+
+The constructor runs before `state_install`, which consumes the new
+item. If allocation fails or slot zero is occupied, installation drops
+the new item and preserves any resident. A failed initialization can
+be retried. The editor retains the resident on both ordinary exits.
+Refusal keeps edits already made and leaves the caller’s scalar result
+pointers untouched.
+
+Zero-initialize a `vv_slot_state` and pass its address to each export.
+Exports in the same build with the same resident type share a private
+disposer. Keep the handle exclusive and disjoint from inputs and results.
+Do not copy it. A fault unwinds the live owners and marks the handle
+failed. Call `vv_slot_state_dispose(&state)` to release any remaining
+storage and reset the handle, including after a fault. Dispose every
+handle before unloading its library.
 
 ## Pin a public promise
 
