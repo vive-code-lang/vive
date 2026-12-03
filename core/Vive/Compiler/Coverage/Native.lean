@@ -179,10 +179,10 @@ private def scheduledGraph (p q : Checked) (root : String) (error : Reference.Fr
 
 private def serial := fun (v : Value) => withField v "semantics" (encode "serial")
 
-private def optimizedGraph (p : Checked) (l : Native.Lowering) (root : String) (checks : EntryChecks p root) : Value :=
+private def optimizedGraph (p q : Checked) (picks : List Optimization.Worker) (root : String) (checks : EntryChecks p root) : Value :=
   let frames := Thunk.mk fun _ => checks.hosted.getD (checks.frame.map Reference.Interleaving.Hosted.allowProviders)
-  match Optimization.inspectLowering p l root frames with
-  | .error e => scheduledGraph p l.graph root e
+  match Optimization.inspectGraph p q root frames picks with
+  | .error e => scheduledGraph p q root e
   | .ok ⟨_,.exact _⟩ => serial <| proved ["Vive.Compiler.Optimization.Exact.run"]
       ["Every completed serial execution of the selected graph corresponds in both directions to a run of the graph prepared for native lowering",
        "The return status, returned slots, final memory and provider state agree, including memory after a fault"]
@@ -201,6 +201,15 @@ private def optimizedGraph (p : Checked) (l : Native.Lowering) (root : String) (
       (["Typed inputs and the same run policy and provider relation. The comparison uses Reference execution of both graphs and erases fault text"]
         ++ inputs)
     serial (if retention then byValue p result else result)
+
+private def beforeLayout (p : Checked) (root : String) (checks : EntryChecks p root) (why : String) : Value :=
+  match Optimization.beforeLayout p root with
+  | .error message => unsupported p root none message
+  | .ok result =>
+    let graph := optimizedGraph p result.graph (Optimization.selectedChoices result) root checks
+    let report := withField graph "stage" (encode "optimizer")
+    let report := withField report "stageTheorem" (encode "Vive.Compiler.Optimization.graph_before_layout")
+    withField report "loweringError" (encode why)
 
 private def cancellation (graph : Checked) (root : String) (units : Products) : List (String × Value) :=
   if !Native.Mask.required graph then [] else
@@ -225,10 +234,11 @@ def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : 
     viewReports catalog graph root checks.types units named ++ match units.lowering.get with
     | .error why =>
       let gap := unsupported graph root none why
-      [("optimizedGraph",gap),("nativeTransfers",gap),("nativeBounds",gap),("renderedWorker",gap)]
+      [("optimizedGraph",beforeLayout graph root checks why),("nativeTransfers",gap),("nativeBounds",gap),("renderedWorker",gap)]
     | .ok l =>
       let report := Native.Bounds.inspect l
-      [("optimizedGraph",optimizedGraph graph l root checks),
+      let rewrite := optimizedGraph graph l.graph (Optimization.choices l) root checks
+      [("optimizedGraph",withField rewrite "stage" (encode "lowering")),
         ("nativeTransfers",transfers l root),("nativeBounds",bounds l root report),
         ("renderedWorker",renderedWorker graph l root)] ++
         (scheduledBounds l root report).toList.map ("scheduledBounds", ·)

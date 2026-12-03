@@ -265,10 +265,10 @@ theorem choices_eq (claims : Projected code a b) (ok : Calls code old new) :
   have bound : i < code.size := by simpa using hi
   have same := clear (pc := i) d ok (Array.getElem_mem bound)
   rw [Array.getElem_mapIdx,Array.getElem_mapIdx]
-  cases e : code[i] <;> try rfl
-  case step op y n =>
-    rw [e] at same
-    unfold atSite at same
-    simp only [atSite,expression,solve_eq claims ok,same]
+  apply atSite_congr
+  intro op y n e
+  rw [e] at same
+  simp only [atSite] at same
+  simp only [expression,solve_eq (d := d) claims ok,same]
 
 end ViveProofs.Cost.Cache.Policy

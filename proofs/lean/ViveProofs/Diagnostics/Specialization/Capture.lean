@@ -35,13 +35,14 @@ structure Capture (files : Vive.Source.Files) (site : Signatures.FaultAt p d pc)
   captured : snapshot.texts[ordinal]? = some (path,text)
   loaded : snapshot.moduleAt path text = .ok original.unit
 
-private theorem capture (site : Signatures.FaultAt p d pc) (input : FileSource files p) : Nonempty (Capture files site) := by
-  obtain ⟨snapshot,decls,allowed,parsed,eq⟩ := input
+theorem Capture.make {snapshot : Vive.Source.Files} (site : Signatures.FaultAt p d pc) (allowed : snapshot = files ∨ snapshot = KeySources.files)
+    (parsed : Vive.Frontend.fromFiles snapshot = .ok decls) (eq : decls.program = p) :
+    ∃ c : Capture files site, c.snapshot = snapshot := by
   obtain ⟨modules,read,linked⟩ := Result.bind_ok parsed
   have in_ : site.declaration ∈ decls.program.procs := by rw [eq]; exact site.member
   obtain ⟨origin⟩ := CoreSyntax.Linked.declarations_fault linked in_ site.inputRow site.spelling
   obtain ⟨i,path,text,has,src,loaded⟩ := selected read origin.member
-  exact ⟨⟨snapshot,allowed,modules,read,decls,linked,eq,origin,i,path,text,has,src,loaded⟩⟩
+  exact ⟨⟨snapshot,allowed,modules,read,decls,linked,eq,origin,i,path,text,has,src,loaded⟩,rfl⟩
 
 structure Authored (files : Vive.Source.Files) (g : Checked) (name : String) (args : List HostInput)
     (fuel : Nat) (policy : RunPolicy) (msg : String) where
@@ -50,7 +51,8 @@ structure Authored (files : Vive.Source.Files) (g : Checked) (name : String) (ar
 
 theorem Located.authored (r : Located (FileSource files) g name args fuel policy msg) :
     Nonempty (Authored files g name args fuel policy msg) := by
-  obtain ⟨orig⟩ := capture r.source r.supplied
+  obtain ⟨snapshot,decls,allowed,parsed,eq⟩ := r.supplied
+  obtain ⟨orig,_⟩ := Capture.make r.source allowed parsed eq
   exact ⟨⟨r,orig⟩⟩
 
 theorem Authored.message (r : Authored files g name args fuel policy msg) :

@@ -1,8 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Diagnostics.Specialization.Copies
-import ViveProofs.Diagnostics.Clone.Image
-import ViveProofs.Diagnostics.KeySources.Origin
-import ViveProofs.Diagnostics.Signatures.Checked
+import ViveProofs.Diagnostics.Specialization.Image
 
 /-! Declaration provenance across cloning, structural-key generation, rechecking and pruning. -/
 namespace ViveProofs.Diagnostics.Specialization
@@ -33,44 +30,25 @@ private theorem original {p : Program} (h : Linked p.procs out) : Linked (catalo
   | ordinary h => exact .ordinary h
   | derived parent mem keep => exact .derived parent (List.mem_append_left _ mem) keep
 
-private theorem fromTemplate (t : KeySources.Renamed d q targets) : Retains d q := by
-  refine ⟨⟨t.origin,t.lexical,t.location⟩,?_⟩
-  intro row member
-  obtain ⟨i,hit⟩ := Array.mem_iff_getElem?.mp member
-  refine ⟨?_,fun fault => ⟨i,row,t.fault hit fault,rfl⟩⟩
-  obtain ⟨src,read,rfl⟩ := t.site hit
-  refine .inr ⟨i,_,read,?_⟩
-  unfold Keys.renameCall
-  split <;> rfl
-
-private theorem templates (built : Keys.generate records requests name helpers = .ok out) : Links (catalog p) out := by
-  intro worker mem
-  obtain ⟨lib,read,role⟩ := KeySources.source built mem
-  rcases role with ⟨_,_,direct⟩ | ⟨d,parent,_,t⟩
-  · apply Linked.ordinary
-    intro row member
-    obtain ⟨i,hit⟩ := Array.mem_iff_getElem?.mp member
-    exact direct.noFault hit
-  · exact .derived d (List.mem_append_right _ (by simpa [library,read] using parent)) (fromTemplate t)
-
-private theorem assigned {o : Admission.Origin} (accepted : o.Produces p concrete excluded g)
-    (made : Clone.InstanceRows g image copies) : Links (catalog p) copies := by
-  intro worker mem
-  obtain ⟨i,hit⟩ := List.mem_iff_getElem?.mp mem
-  have b : i < image.named.length := made.1 ▸ (List.getElem?_eq_some_iff.mp hit).1
-  let val := image.named[i]
-  obtain ⟨q,found,_,present,done⟩ := made.2 i val.1 val.2 (getElem?_pos image.named i b)
-  have member : q ∈ g.procs := by
-    rw [Checked.findProc?_eq] at found
-    exact List.mem_of_find?_eq_some found
-  cases Option.some.inj (present.symm.trans hit)
-  exact original ((Signatures.member accepted member).after (copy accepted member done))
-
 theorem image {o : Admission.Origin} (accepted : o.Produces p concrete excluded g)
     (built : KeyLower.ConcreteImage.build g root inst requests = .ok img) : Links (catalog p) img.program.procs := by
-  obtain ⟨copies,generated,eq,ins,keys⟩ := Clone.image built
-  rw [eq,Links.append]
-  exact ⟨assigned accepted ins,templates keys⟩
+  intro w member
+  cases producer accepted built member with
+  | copy source => exact original source.linked
+  | template _ read parent shape => exact .derived _ (List.mem_append_right _ (by simpa [library,read] using parent)) shape
+  | direct _ shape =>
+    apply Linked.ordinary
+    intro row mem
+    obtain ⟨i,hit⟩ := Array.mem_iff_getElem?.mp mem
+    exact shape.noFault hit
+
+theorem keyless {o : Admission.Origin} (accepted : o.Produces p concrete excluded g)
+    (site : Sites.FaultRow g root target pc) (no : site.recheck.keys = []) : Nonempty (FaultAt p target.decl pc) := by
+  obtain ⟨raw⟩ := Signatures.concrete site
+  have built := site.recheck.built
+  rw [no] at built
+  have src := keylessImage accepted built _ raw.member
+  exact (src.after raw.related).linked.faultAt site.current site.words
 
 /-- The host fault belongs to a declaration in its original checker
     input or the bundled library, with the same source identity. -/
