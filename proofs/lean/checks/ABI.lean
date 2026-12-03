@@ -22,7 +22,7 @@ private def direct : IO Unit := do
         if name == "named_echo" || name == "combine" then
           let code ← IO.ofExcept route.result.render
           if let .intermediate _ gap := code then
-            throw (IO.userError s!"{name}: missing original worker correspondence: {gap}")
+            throw (IO.userError s!"{name}: missing original worker correspondence: {gap.reason}")
         let image ← IO.ofExcept route.result.adapter
         if byValue then
           if let first :: second :: _ := image.adapter.outputs then
