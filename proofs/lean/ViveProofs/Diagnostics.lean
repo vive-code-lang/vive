@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Host
 import ViveProofs.Diagnostics.Admission
-import ViveProofs.Diagnostics.Dispatch
+import ViveProofs.Diagnostics.Bodies
 import ViveProofs.Diagnostics.Expansion
 import ViveProofs.Diagnostics.Substitution
 
@@ -20,6 +20,13 @@ reason from all three parser formats given the file being read.
 `Substitution.situated` identifies the original span behind any
 character produced by the template scanner. `Substitution.binding`
 recovers the exact parameter or interpolation that supplied its value.
+
+`Bodies.error_iff` identifies the first rejected declaration in an
+uncached batch. `Bodies.resolve_error_iff` locates the rejection
+within dispatch, pattern matching, operand preparation or instruction
+resolution. `Preparation.At` and `Resolution.At` identify the exact
+instruction, the builder from its successfully checked prefix, and
+the cause rendered at its source location.
 
 `Dispatch.reported` identifies the first rejected dispatch by its
 source PC. The reported error contains the source location and the
