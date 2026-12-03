@@ -152,45 +152,59 @@ private def preflight (env : TypeEnv) (definitions : Std.HashMap String Function
   unless ← scopedStatements env definitions template.path template.binder.text locals locals {} 0 body do
     failAt template.path template.decl.name.toSite "S_RETURN" "function can finish without returning a value"
 
+def resultType (env : TypeEnv) (path : String) (binder : Token) (result : Option TypeRef) :
+    Except String (Option Ty) :=
+  match result with
+  | some (.named name) =>
+    if name.text == binder.text then pure none
+    else if name.text == "Bool" && !env.declared name.text then pure (some (.named "Bool"))
+    else failAt path name.toSite "S_UNSUPPORTED" "numeric template result must be its type parameter or intrinsic Bool"
+  | _ => failAt path binder.toSite "S_UNSUPPORTED" "numeric template result must be its type parameter or intrinsic Bool"
+
+def inputType (env : TypeEnv) (path : String) (binder : Token) (publicNames : Std.HashSet String)
+    (exported : Bool) (p : ParamDecl) : Except String (Option Ty) := do
+  let some ref := p.type | unreachable!
+  if let .named name := ref then
+    if name.text == binder.text then return none
+  -- Check the written type before its scalar kind, for the ordinary
+  -- unknown-name diagnostic. The lexical binder takes precedence.
+  let closed := env.resolve ref
+  validateType env path p.name.toSite closed
+  unless env.isScalar closed do
+    failAt path p.name.toSite "S_UNSUPPORTED" "numeric template auxiliary parameters require closed scalar contracts"
+  if exported then
+    if let .named name := closed then
+      unless (name == "Bool" && !env.declared name) || publicNames.contains name do
+        failAt path p.name.toSite "S_VISIBILITY" s!"public signature exposes private type {name}"
+  return some closed
+
+def headerForm (fn : FunctionDecl) :=
+  fn.typeParameters.size == 1 && fn.effects.isNone && (fn.result matches some (.named _)) &&
+    (fn.body matches .statements _) && fn.params.all (fun p => p.mode == .value && p.type.isSome)
+
+/-- Record which positions share a fresh binder at each request. -/
+def header (env : TypeEnv) (publicNames : Std.HashSet String) (path : String) (decl : Decl) :
+    Except String (Option NumericTemplate) := do
+  let .function fn := decl.value | return none
+  let some binder := fn.typeParameters[0]? | return none
+  unless headerForm fn do
+    failAt path binder.toSite "S_UNSUPPORTED" "numeric templates require one numeric binder and explicit value contracts"
+  let resultType ← resultType env path binder fn.result
+  let parameterTypes ← fn.params.mapM (inputType env path binder publicNames (publicNames.contains decl.name.text))
+  return some {path,decl,binder,arity := fn.params.size,parameterTypes,resultType}
+
+def register (env : TypeEnv) (publicNames : Std.HashSet String) (path : String)
+    (table : Std.HashMap String NumericTemplate) (decl : Decl) : Except String (Std.HashMap String NumericTemplate) := do
+  let some template ← header env publicNames path decl | return table
+  return table.insert decl.name.text template
+
+def headers (sources : Array (String × ParsedModule)) (env : TypeEnv) (publicNames : Std.HashSet String) :
+    Except String (Std.HashMap String NumericTemplate) :=
+  sources.foldlM (fun table (path, m) => m.declarations.foldlM (register env publicNames path) table) {}
+
 def collect (sources : Array (String × ParsedModule)) (env : TypeEnv)
     (publicNames : Std.HashSet String := {}) : Except String (Std.HashMap String NumericTemplate) := do
-  let mut templates := {}
-  for (path,m) in sources do
-    for decl in m.declarations do
-      let .function fn := decl.value | continue
-      let some binder := fn.typeParameters[0]? | continue
-      unless fn.typeParameters.size == 1 && fn.effects.isNone &&
-          (fn.result matches some (.named _)) && (fn.body matches .statements _) &&
-          fn.params.all (fun p => p.mode == .value && p.type.isSome) do
-        failAt path binder.toSite "S_UNSUPPORTED" "numeric templates require one numeric binder and explicit value contracts"
-      let resultType : Option Ty <- match fn.result with
-        | some (.named name) =>
-          if name.text == binder.text then pure none
-          else if name.text == "Bool" && !env.declared name.text then pure (some (.named "Bool"))
-          else failAt path name.toSite "S_UNSUPPORTED" "numeric template result must be its type parameter or intrinsic Bool"
-        | _ => failAt path binder.toSite "S_UNSUPPORTED" "numeric template result must be its type parameter or intrinsic Bool"
-      let mut parameterTypes := #[]
-      for p in fn.params do
-        let some ref := p.type | unreachable!
-        if let .named name := ref then
-          if name.text == binder.text then
-            parameterTypes := parameterTypes.push none
-            continue
-        -- Unknown names keep their ordinary diagnostic before the supported
-        -- closed-scalar kind check. A same-spelled global binder is not read.
-        let closed := env.resolve ref
-        validateType env path p.name.toSite closed
-        unless env.isScalar closed do
-          failAt path p.name.toSite "S_UNSUPPORTED" "numeric template auxiliary parameters require closed scalar contracts"
-        if publicNames.contains decl.name.text then
-          -- Single scalar modules do not run linked resource closure. Reuse
-          -- canonical declaration authority for these fixed contracts too.
-          if let .named name := closed then
-            unless (name == "Bool" && !env.declared name) || publicNames.contains name do
-              failAt path p.name.toSite "S_VISIBILITY" s!"public signature exposes private type {name}"
-        parameterTypes := parameterTypes.push (some closed)
-      let template : NumericTemplate := {path,decl,binder,arity := fn.params.size,parameterTypes,resultType}
-      templates := templates.insert decl.name.text template
+  let templates ← headers sources env publicNames
   -- Instantiation cannot retroactively choose monomorphic helper contracts.
   -- Direct ordinary callees must already have explicit argument contracts.
   let mut definitions : Std.HashMap String FunctionDecl := {}
@@ -206,24 +220,24 @@ def collect (sources : Array (String × ParsedModule)) (env : TypeEnv)
           failAt template.path template.binder.toSite "S_SIGNATURE" "numeric template callees require explicit parameter contracts"
   return templates
 
-private def substitute (binder : String) (argument : Ty) (t : Token) : Token :=
+def substitute (binder : String) (argument : Ty) (t : Token) : Token :=
   if t.text == binder then {t with text := argument.spelling,constructorName := none} else t
 
-private def typeRef (binder : String) (argument : Ty) : TypeRef → TypeRef
+def typeRef (binder : String) (argument : Ty) : TypeRef → TypeRef
   | .named n => .named (substitute binder argument n)
   | .result a b => .result (substitute binder argument a) (substitute binder argument b)
   | t => t
+
+def rewrite (binder : String) (argument : Ty) : NameRewrite := {
+  call := fun t => pure (substitute binder argument t)
+  annotation := fun t => pure (substitute binder argument t)
+}
 
 /-- A closed instance preserves authored sites; only lexical type references change. -/
 def instantiate (template : NumericTemplate) (argument : Ty) (name : String) : Except String Decl := do
   let .function fn := template.decl.value | unreachable!
   let .statements body := fn.body | unreachable!
-  let replace := substitute template.binder.text argument
-  let rewrite : NameRewrite := {
-    call := fun t => pure (replace t)
-    annotation := fun t => pure (replace t)
-  }
-  let body ← body.mapM rewrite.stmt
+  let body ← body.mapM (rewrite template.binder.text argument).stmt
   let fn := {fn with
     typeParameters := #[]
     params := fn.params.map (fun p => {p with type := p.type.map (typeRef template.binder.text argument)})

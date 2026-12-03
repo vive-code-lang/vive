@@ -81,6 +81,27 @@ numeric type. Repeated occurrences of `T` at one call share one variable.
 Separate calls may request different domains, including domains with the
 same bounds.
 
+### Numeric declaration and substitution
+
+For the one-binder Surface profile, `Templates.headers_iff` proves that
+header collection succeeds exactly for the permitted authored forms. Each
+scheme has a statement body, an omitted effect annotation, and explicit
+value parameters. A parameter can name the lexical binder or a closed
+scalar. A public scheme’s fixed types must be visible or intrinsic Bool.
+The result names the binder or intrinsic Bool. A binder named `Bool`
+takes precedence. The returned plans contain exactly the positions
+read from the source. `Templates.collected` identifies the source unit
+and declaration for each entry in the table. [Positions](../../proofs/lean/ViveProofs/Inference/Templates/Slots.lean) · [Header decision](../../proofs/lean/ViveProofs/Inference/Templates/Gather.lean)
+
+`Templates.instantiate_iff` describes the private declaration produced
+by substituting one argument. The lexical rewrite changes the binder’s
+type and call references. It preserves local names, patterns, child
+order and source positions, including in nested match arms. For every
+collected plan and declared numeric argument, `Templates.specialize`
+proves the substitution succeeds, every binder position names that
+argument, and every fixed position keeps its type. These results end
+at the closed declaration, before its body is checked. [Lexical relation](../../proofs/lean/ViveProofs/Surface/Rewrite/Tree.lean) · [Substitution](../../proofs/lean/ViveProofs/Inference/Templates/Substitution.lean) · [Instance signature](../../proofs/lean/ViveProofs/Inference/Templates/Instances.lean)
+
 ### Private signatures by source position
 
 For a resolved group of helpers, assign a nominal type to each parameter
@@ -113,14 +134,15 @@ numbers. This includes recursive and unused helpers. [Preparation and
 discovery](../../proofs/lean/ViveProofs/Inference/Headers/Decide.lean) ·
 [Template examples](../../proofs/lean/ViveProofs/Inference/Discovery/Examples.lean)
 
-For a successfully checked module, `checkProgram_output` follows
-these declared and inferred positions through body checking, solving,
+For a successfully checked module, `Templates.checkProgram_output`
+uses the plans derived from the written headers. It follows these
+declared and inferred positions through body checking, solving,
 numeric specialization and finalization. Each authored monomorphic
 declaration outside the reserved instance namespace has a checked
 function at its source path with all the specified types. The return
 type supplied to the body checker agrees with the emitted result for
 every supported statement form. Conversion hints can determine
-additional inputs during ordinary solving. [Checked signatures](../../proofs/lean/ViveProofs/Inference/Persistence/Published.lean) ·
+additional inputs during ordinary solving. [Checked signatures](../../proofs/lean/ViveProofs/Inference/Templates/Sources.lean) ·
 [Body return type](../../proofs/lean/ViveProofs/Inference/Persistence/Result.lean)
 
 Installation admits copyable scalars, records and outcomes. A resource
