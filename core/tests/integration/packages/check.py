@@ -628,18 +628,32 @@ fn rotate(a b:f32) -> result:f32
     assert result.value == 0x7f800001
 
     # A host starts with empty banks. Editing the caller to save a word
-    # changes the move in its unchanged callee too.
+    # changes its shared callee's move. The state entry also calls `answer`,
+    # which carries no banks and must not connect the two entries.
     class Item(ctypes.Structure):
         _fields_ = [("value", ctypes.c_uint64)]
 
+    with (src/"vive.toml").open("a") as manifest:
+        manifest.write('remember="vive_remember"\nrelay="vive_relay"\n')
     product = """places: word
 record Item repr C value:word derive copy forget
-private fn relay(take src:Item) -> dst:Item
+fn answer -> value
+  value = 42
+proc remember in state:slots<word> ok = err =
+  locals value:word
+  call answer value ?
+  slots.reserve state 1 ?
+  slots.put state 0 value ?
+  return ok
+end
+fn relay(take src:Item) -> dst:Item
   move src dst
 fn rotate(take src:Item) -> dst:Item
+  let marker:word
+  invoke answer marker ?
 """
     call = "  invoke relay src dst ?\n"
-    saved = "  save src 42\n" + call + """  let got:word
+    saved = "  save src marker\n" + call + """  let got:word
   restore got dst else undo
   eq got 42 else undo
   return
@@ -647,7 +661,7 @@ fn rotate(take src:Item) -> dst:Item
   drop(dst)
   fail
 """
-    for name, body in [("plain", call), ("saved", saved)]:
+    for name, body in [("plain", call), ("saved", saved), ("restored", call)]:
         (src/"lib.vive").write_text(product + body)
         report = invoke(src, work/"banks-cache", "emit", "-o", work/f"{name}-product")
         assert bool(report["runtime"]) == (name == "saved"), report
@@ -944,14 +958,28 @@ scale = "vive_scale"
 typed = "vive_typed"
 ambient_bits = "vive_ambient"
 accumulate = "vive_add"
+mix = "vive_mix"
+lookup = "vive_lookup"
 [native]
-inline = ["vive_ratio", "vive_scale", "vive_typed", "vive_ambient", "vive_add"]
+inline = ["vive_ratio", "vive_scale", "vive_typed", "vive_ambient", "vive_add", "vive_mix", "vive_lookup"]
 """)
     src = app / "lib.vive"
     src.write_text("""places: word
 record Counter repr C value:word derive copy forget
+record Key repr C align 8 index:range<0,5> derive copy forget
+fn lookup(keys:slice<Key>, src:view<Key>, dst:mutview<Key>)
+  let key:ref<Key>, item:Key, idx:range<0,5>, i:word
+  slice.get key keys 0 ?
+  idx = key.index
+  int.cast i idx ?
+  item = src[i]
+  view.write dst 0 item ?
 fn accumulate(edit dst:Counter, src:ref<Counter>)
   dst.value = dst.value +% src.value
+private fn first(src:bytes) -> x = src[0]?
+fn mix(edit dst:mutbytes, src:bytes)
+  invoke first(src[1,1],x)?
+  dst[0] = dst[0] ^ x
 fn scale(val x) -> y
   y = x *% 3
 fn ratio(x, d) -> q, r
@@ -974,16 +1002,35 @@ fn ambient_bits a b -> bits
     client = app / "client.c"
     client.write_text("""#include "api.h"
 #include <fenv.h>
+#ifdef __cplusplus
+template<auto f> uint64_t scaled(uint64_t x) {
+    uint64_t y;
+    return f(x, &y) ? y : 0;
+}
+#endif
 int main(void) {
     uint64_t q = 42, r = 43;
+    vv_obj_Key key[2], rows[2], dst_key;
+    key[0].f0 = 1;
+    key[1].f0 = rows[0].f0 = 6;
+    rows[1].f0 = 5;
+    dst_key.f0 = 0;
+    // The slice validates all initialized elements. The raw view validates only reads.
+    if (vive_lookup(key, 2, rows, 2, &dst_key, 1) || dst_key.f0 != 0) return 12;
+    if (!vive_lookup(key, 1, rows, 2, &dst_key, 1) || dst_key.f0 != 5) return 13;
+    key[0].f0 = 0;
+    if (vive_lookup(key, 1, rows, 2, &dst_key, 1) || dst_key.f0 != 5) return 14;
     vv_obj_Counter a, b;
     a.f0 = 4;
     b.f0 = 3;
     if (vive_add(&a, &a) || !vive_add(&a, &b) || a.f0 != 7) return 9;
+    uint8_t dst = 4, src[] = {0, 5};
+    if (vive_mix(src, 1, src, 2) || !vive_mix(&dst, 1, src, 2) || dst != 1) return 10;
     if (vive_ratio(5, 0, &q, &r) || q != 42 || r != 43) return 1;
     if (!vive_ratio(5, 2, &q, &r) || q != EXPECT || r != 1) return 2;
 #ifdef EXTERNAL
     if (!(&vive_ratio)(5, 2, &q, &r) || q != EXPECT || r != 1) return 3;
+    if (scaled<VIVE_INLINE_FN(vive_scale)>(5) != 2 * EXPECT + 1) return 11;
 #endif
     volatile uint32_t one = 0x3f800000, half_ulp = 0x33800000;
     uint32_t bits;

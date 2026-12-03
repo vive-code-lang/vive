@@ -212,6 +212,21 @@ fn shift_fields(src:bytes, edit dst:mutbytes, stop:word, width:word)
         shifted = (bias >> 16) & 0xffffffff
         dst.u32le[i *% 4] = high ^ low ^ other ^ shifted ^ (y >> by)
 
+private fn shifted_mix(raw:word) -> out:word
+  x = raw >> 32
+  count = raw & 0xffffffff
+  moved = x <<% (count & 31)
+  select.lt field count 32 moved 0
+  square = x *% x
+  select.eq product count 0 x square
+  out = (field & 0xffffffff) ^ (product & 0xffffffff) ^ (product >> 32)
+
+fn mix_fields(src:bytes, edit dst:mutbytes)
+  for i in 0..(src.len >> 3)
+    raw = src.u64le[i *% 8]
+    mixed = shifted_mix(raw)?
+    dst.u32le[i *% 4] = mixed
+
 fn count_prefix(src:bytes, edit dst:mutbytes)
   for i in 0..(src.len >> 3)
     x = src.u64le[i *% 8]
@@ -261,8 +276,8 @@ fn extrema(src:bytes, edit dst:mutbytes, val limit:word)
   dst.u32le[0] = low
   dst.u32le[4] = high
 
-# Update unaligned f32 records in place with a separate stream of unsigned deltas.
-proc add_deltas in src:bytes dst:mutbytes stop:word ok = err =
+# Add unsigned deltas to unaligned f32 records in the same backing store.
+proc add_deltas in src:bytes dst:mutbytes stop:word start:word ok = err =
   locals i:word pos:word offset:word x:word d:word value:f32 delta:f32
   set i 0
 head: lt i stop else done
@@ -275,6 +290,8 @@ head: lt i stop else done
   fp.of_word delta d
   fp.add value value delta
   fp.bits x value
+  mul pos i 4
+  add pos pos start
   bytes.write dst pos u32le x ?
   add i i 1
   jump head

@@ -56,6 +56,8 @@ def Plan.cSeparationTests (plan : Plan p) (count : String) (place : Nat → Stri
   return (plan.separationRules admitted).filterMap fun (src, rule) => match rule with
     | .disjointViews | .admittedLoans | .sameLane | .forwardOnly => none
     | .disjointPrefix => some (apart src count)
+    | .identicalOrDisjointPrefix =>
+      some s!"(({src.indexExpr arg}) == ({dst.first.indexExpr arg}) || {apart src count})"
     | .disjointGroup => some (apart src width)
     | .identicalOrDisjointGroup =>
       some s!"(({address src}) == ({address dst.first}) || {apart src width})"

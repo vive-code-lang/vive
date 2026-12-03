@@ -44,6 +44,13 @@ def main():
         exercise(root, 'unsigned', [u64, u64], u64, [(2**64 - 1, 1, 2**64 - 1), (2**63, 2, None)])
         exercise(root, 'quotient', [i64, i64], i64, [(-9, 2, -4), (-2**63, -1, None), (1, 0, None)])
         exercise(root, 'remainder', [i64, i64], i64, [(-9, 2, -1), (-2**63, -1, 0)])
+        for name, width in [('signed_divmod', 64), ('signed_divmod32', 32)]:
+            minimum = -2**(width-1)
+            cases = [(1, (1 << width) % 2**64, 0, None)]
+            for a, b, q, r in [(minimum, -1, minimum, 0), (-9, 2, -4, -1), (9, -2, -4, 1)]:
+                for part, value in enumerate((q, r)):
+                    cases.append((a % 2**width, b % 2**width, part, value % 2**64))
+            exercise(root, 'result_' + name, [u64, u64, u64], u64, cases)
         exercise(root, 'shift', [i32, i32], i32, [(-1, 31, -2**31), (1, 31, None), (0, -1, None)])
         exercise(root, 'magnitude', [i8], u8, [(127, 127), (-1, None)])
         exercise(root, 'negative', [u32], i8, [(127, 127), (128, None)])

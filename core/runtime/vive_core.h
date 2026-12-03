@@ -57,10 +57,20 @@ static inline void vv_slot_state_dispose(vv_slot_state *state) {
     *state = empty;
 }
 
+/* Typed, translation-unit-local entry for a selected package export. */
+#define VIVE_INLINE_FN(symbol) vv_inline_##symbol
+
 #ifdef __cplusplus
 #define VV_RESTRICT __restrict
+#define VV_LITERAL(T) T
+/* A temporary call operand stays live through the full call expression. */
+extern "C++" {
+template <typename T> static inline T *vv_arg_address(T &&value) { return &value; }
+}
 #else
 #define VV_RESTRICT restrict
+#define VV_LITERAL(T) (T)
+#define vv_arg_address(...) (&(__VA_ARGS__))
 #endif
 
 #ifdef __has_builtin
@@ -391,7 +401,6 @@ static inline bool vv_loop_span(uint64_t count, uint64_t extent, uint64_t width,
 
 /* With width <= n <= 2*width, the two fixed-size transfers cover every byte.
    The source and destination are disjoint. Overlapping writes copy the same bytes. */
-#ifndef __cplusplus
 static inline void vv_copy_ends(uint8_t *dst, const uint8_t *src, size_t n, size_t width) {
     (memcpy)(dst, src, width);
     (memcpy)(dst + n - width, src + n - width, width);
@@ -401,8 +410,8 @@ static inline void vv_copy_ends(uint8_t *dst, const uint8_t *src, size_t n, size
    Up to 16 elements take at most two fixed-size transfers. Longer runs use libc. */
 static inline void vv_copy_disjoint_elements(void *target, const void *source,
                                             size_t count, size_t element) {
-    uint8_t *dst = target;
-    const uint8_t *src = source;
+    uint8_t *dst = (uint8_t *)target;
+    const uint8_t *src = (const uint8_t *)source;
     size_t n = count * element;
     if (count > 16) (memcpy)(dst, src, n);
     else if (count >= 8) vv_copy_ends(dst, src, n, 8 * element);
@@ -476,6 +485,7 @@ static inline bool vv_word_slices_equal(const vv_slice *left, const vv_slice *ri
         (!left->len || memcmp(left->data, right->data, left->len * sizeof(uint64_t)) == 0);
 }
 
+#ifndef __cplusplus
 /* New owners have zeroed words. A successful empty owner needs no storage. */
 static inline bool vv_owner_allocate(vv_owner *out, uint64_t words, bool overwritten) {
     if (words > SIZE_MAX / sizeof(uint64_t)) return false;

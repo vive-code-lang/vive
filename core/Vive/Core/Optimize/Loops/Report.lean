@@ -146,6 +146,7 @@ def LaneOutput.guards (o : LaneOutput) (slot : Nat → String) : List String :=
   o.rules.filterMap fun (src,rule) => do
     let requirement ← match rule with
       | .disjointPrefix => some "disjoint byte envelopes across the fitted prefix"
+      | .identicalOrDisjointPrefix => some "identical or disjoint windows across the fitted prefix"
       | .disjointGroup => some "disjoint byte envelopes per group"
       | .identicalOrDisjointGroup => some "identical or disjoint windows per group"
       | .disjointViews | .admittedLoans | .sameLane | .forwardOnly => none
@@ -165,7 +166,7 @@ private def LaneOutput.evidence (o : LaneOutput) (slot : Nat → String) : List 
       | .admittedLoans => some "disjoint by admitted byte loans"
       | .sameLane => some "share a record isolated from neighboring iterations"
       | .forwardOnly => some "compact forward with staged writes"
-      | .disjointPrefix | .disjointGroup | .identicalOrDisjointGroup => none
+      | .disjointPrefix | .identicalOrDisjointPrefix | .disjointGroup | .identicalOrDisjointGroup => none
     return s!"    {slot src.view} and {slot w.first.view} {evidence}"
   return lines ++ proofs.eraseDups
 
