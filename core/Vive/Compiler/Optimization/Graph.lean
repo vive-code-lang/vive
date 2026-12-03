@@ -29,9 +29,10 @@ when a proposed rewrite needs its result. -/
     (plan : Thunk CallFrame.Plan := Thunk.mk fun _ => CallFrame.infer p)
     (kept : Thunk CallFrame.Plan := preserved p) (seed : Homes.Facts := []) : Information :=
   let cells := Cells.table kept a
+  let loans := Loans.table kept a
   { rows := Thunk.mk fun _ => (Check.flowStates source a.decl a.code p.withoutErr plan.get).toOption.getD #[]
-    copies := Thunk.mk fun _ => WordFlow.infer kept a seed cells
-    loans := Thunk.mk fun _ => Loans.infer kept a
+    copies := Thunk.mk fun _ => WordFlow.infer kept a seed cells loans
+    loans
     cells }
 
 def Information.site (f : Information) (records : List Record) (proc : Proc) (pc : Nat) : Point where
