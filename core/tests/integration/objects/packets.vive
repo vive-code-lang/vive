@@ -12,8 +12,7 @@ private fn center(edit p:Packet, index:word)
   p.values[index] = 42
 
 fn mark(edit p:Packet, other:ref<Packet>, index:word) -> value:i16
-  serial = other.serial
-  p.serial = serial
+  p.serial = other.serial
   return p.values[index]
 
 fn make(x:i16) -> packet:Packet
