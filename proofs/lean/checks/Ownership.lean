@@ -42,3 +42,22 @@ run_cmd
     if (Marked.validate c.proc wrong.protocol).isOk then
       throwError "{root} accepted the wrong slot as the first acquired owner"
 
+  -- The same two owners are live while a helper produces a record. Its
+  -- field order determines the arithmetic and the primary error.
+  let path := "../../surface/tests/resources/compound-failure-scopes/record-control.vive"
+  let client ← Coverage.loadFile path (some provider)
+  let .client catalog := client.evidence | throwError "missing provider catalog"
+  let cert ← IO.ofExcept <| ViveProofs.Ownership.certifyBody client.program catalog "run_replace"
+  let source := cert.toSelection.source
+  let some fields := source.types.records["Pair"]? | throwError "missing pair"
+  let types := {source.types with records := source.types.records.insert "Pair" fields.reverse}
+  if (Marked.Body.certify {source with types} cert.proc).isOk then
+    throwError "the body accepted a reversed record projection"
+
+  -- Explicit generic vector providers are specialized by the linker.
+  let path := "../../surface/tests/records/field-scopes/source.vive"
+  let client ← Coverage.loadFile path (some "../../core/std/owned_vector.vive")
+  let .client catalog := client.evidence | throwError "missing provider catalog"
+  for root in ["keep", "replace"] do
+    discard <| IO.ofExcept (ViveProofs.Ownership.certifyBody client.program catalog root)
+
