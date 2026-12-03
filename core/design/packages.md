@@ -257,6 +257,14 @@ environment or explicitly trusted ambient policy. The package compiler
 rejects unsupported selections. Add the runtime header directory to the
 caller's include path, or use `VIVE_INCLUDE_DIRS` from the staged package.
 
+Each reachable assembly leaf requires the declaring module's `asm:` grant.
+The header uses the caller's target and compiler flags. CPU checks still
+run before entering a function that requires those features. If no variant
+qualifies or the caller defines `VIVE_DISABLE_ASM`, the leaf refuses without
+writing any result. The checked caller can take its portable fallback.
+Assembly authors must declare every clobber, including implicit writes to
+parts of registers, and use labels that tolerate duplication by the compiler.
+
 A function-like macro routes `vive_scale(x, &result)` to a private
 `static inline` implementation. The host compiler decides whether to inline
 the call. `&vive_scale` and `(vive_scale)(x, &result)` use the external

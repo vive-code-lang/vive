@@ -296,7 +296,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
       let closure ← Analysis.Reachable.reachableFromRoots [root] fun n => pure (dependencies byName[n]!)
       closure.mapM fun n => do
         let member := byName[n]!
-        let localBody := member.decl.nativeLeaf.all (· matches .ambient _)
+        let localBody := member.decl.nativeLeaf.all (· matches .ambient _ | .assembly _)
         let plain := member.decl.slots.all fun s => match s.ty with
           | .slice t | .view _ t | .ref t => plainValue t
           | ty => ty.isByteView || plainValue ty

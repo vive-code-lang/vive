@@ -949,10 +949,13 @@ def codecs(work):
 def inline_exports(work):
     app = work / "inline"
     app.mkdir()
-    (app / "vive.toml").write_text("""[package]
+    shutil.copy(HERE.parent / "native_assembly/lanes.vive", app)
+    manifest = """[package]
 name = "ratios"
 version = "1"
+sources = ["lib.vive", "lanes.vive"]
 [exports]
+main = "vive_lanes"
 ratio = "vive_ratio"
 scale = "vive_scale"
 typed = "vive_typed"
@@ -961,8 +964,8 @@ accumulate = "vive_add"
 mix = "vive_mix"
 lookup = "vive_lookup"
 [native]
-inline = ["vive_ratio", "vive_scale", "vive_typed", "vive_ambient", "vive_add", "vive_mix", "vive_lookup"]
-""")
+inline = ["vive_lanes", "vive_ratio", "vive_scale", "vive_typed", "vive_ambient", "vive_add", "vive_mix", "vive_lookup"]
+"""
     src = app / "lib.vive"
     src.write_text("""places: word
 record Counter repr C value:word derive copy forget
@@ -995,10 +998,12 @@ fn ambient_bits a b -> bits
   z = plus(x, y)?
   return z.bits
 """)
-    error = invoke(app, work/"cache", "build", success=False)
-    assert "requires --trust-foreign-module" in error, error
-    with (app/"vive.toml").open("a") as manifest:
-        manifest.write('trust = ["ratios@1/lib.vive"]\n')
+    ambient, assembly = "ratios@1/lib.vive", "asm:ratios@1/lanes.vive"
+    for grant, missing in ((assembly, "foreign"), (ambient, "asm")):
+        (app/"vive.toml").write_text(manifest + f'trust = ["{grant}"]\n')
+        error = invoke(app, work/"cache", "build", success=False)
+        assert f"requires --trust-{missing}-module" in error, error
+    (app/"vive.toml").write_text(manifest + f'trust = ["{ambient}", "{assembly}"]\n')
     client = app / "client.c"
     client.write_text("""#include "api.h"
 #include <fenv.h>
@@ -1010,6 +1015,12 @@ template<auto f> uint64_t scaled(uint64_t x) {
 #endif
 int main(void) {
     uint64_t q = 42, r = 43;
+    uint64_t width, expected = 1;
+#if defined(__x86_64__) && !defined(VIVE_DISABLE_ASM)
+    if (__builtin_cpu_supports("avx512f") && __builtin_cpu_supports("avx512cd")) expected = 16;
+    else if (__builtin_cpu_supports("avx2")) expected = 8;
+#endif
+    if (!vive_lanes(&width) || width != expected) return 15;
     vv_obj_Key key[2], rows[2], dst_key;
     key[0].f0 = 1;
     key[1].f0 = rows[0].f0 = 6;
@@ -1046,7 +1057,7 @@ int main(void) {
         if factor == 5:
             src.write_text(src.read_text().replace("*% 3", "*% 5"))
         archive = invoke(app, work/"cache", "build", "--header", app/"api.h", "--kind", "static")
-        for cc, options in (("cc", []), ("c++", ["-std=c++20", "-DEXTERNAL", archive["output"]])):
+        for cc, options in (("cc", ["-DVIVE_DISABLE_ASM"]), ("c++", ["-std=c++20", "-DEXTERNAL", archive["output"]])):
             subprocess.run([cc, "-O2", "-I", ROOT/"core/runtime", f"-DEXPECT={5*factor//2}",
                             client, *options, "-lm", "-o", app/"client"], check=True)
             subprocess.run([app/"client"], check=True)
