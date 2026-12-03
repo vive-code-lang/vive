@@ -1,6 +1,6 @@
 # Choosing an allocator
 
-A record can select a pair of C functions for storage that holds its instances. A generic single-field record shares a pool across payload types.
+A record can name the C functions used to allocate and release blocks of its instances. The [pool module](pool.vive) uses the same functions for cells holding words and for cells holding rows.
 
 ```vive
 pub record Cell<T> align 64 allocator c pool_alloc pool_free {
@@ -8,25 +8,53 @@ pub record Cell<T> align 64 allocator c pool_alloc pool_free {
 }
 ```
 
-The same declaration in line-oriented Core is `record Cell<T> align 64 allocator c pool_alloc pool_free value:T`. Both `align` and `repr C` are optional. The resident type determines the allocator at compile time. There is no allocator field in a buffer, sparse table or box. A buffer of an inline array of cells inherits their alignment and uses the default allocator. A buffer of cells uses the selected allocator. Nested owned blocks each retain their own policy.
+The line-oriented Core declaration is `record Cell<T> align 64 allocator c pool_alloc pool_free value:T`. Both `align` and `repr C` are optional. The compiler chooses an allocator from the resident type, so a buffer, sparse table or box needs no allocator field. A buffer of cells uses their allocator. A buffer of inline arrays of cells inherits their alignment and uses the default allocator for the arrays. Each nested owned block follows its own policy. See [object layout](../objects/README.md#allocation).
+
+## See what survives a refused resize
+
+From the repository root, run `./dev build` with the [Core toolchain](../../../README.md#try-it). Then run the [consumer](client.vive) with and without an allocation failure.
+
+<!-- vive:run -->
+```sh
+core/.lake/build/bin/vive run core/tests/integration/allocators/client.vive inspect 42
+core/.lake/build/bin/vive run core/tests/integration/allocators/client.vive inspect 42 --deny-allocation 3
+```
+
+```text
+{"status":"ok","result":50}
+{"status":"ok","result":46}
+```
+
+`inspect` adds the first resident value to the capacities of the table and its row. The producer starts with three table slots, inserts a row at slot 1 and shrinks the row to capacity 1 before returning the table. The consumer tries to grow the table to seven slots. Both runs report `"status":"ok"` because the consumer handles either outcome.
+
+| Run | Resident + table capacity + row capacity | Result |
+| --- | --- | --- |
+| All allocations succeed | 42 + 7 + 1 | 50 |
+| Reference refuses attempt 3 (counting from zero) | 42 + 3 + 1 | 46 |
+
+Reference models the allocation and refusal. To exercise the real [C provider](arena.c) after the build, run `python3 core/tests/integration/allocators/check.py` with Clang and an archiver installed. The provider varies the number of simultaneously live blocks, so it can refuse a replacement while the original is still held. The [runner](check.py) tests direct exports and a package archive without optimization summaries, including recursive destruction. A separate C state entry retains its destructor across calls.
+
+## Implement the provider
 
 ```c
 void *pool_alloc(size_t bytes, size_t alignment);
 void pool_free(void *data);
 ```
 
-Allocation returns fresh writable storage or NULL for ordinary refusal. The requested byte count includes any sparse membership flags and can be a non-multiple of the required alignment. Zero capacity needs no block. Shrinking and growing acquire a replacement before releasing the previous block. Refusal leaves the original capacity, residents and occupancy intact. The allocator must keep each successful block valid until release, accept its original pointer, preserve the floating-point environment and never unwind. If workers use the provider, it must support concurrent calls and release on another thread.
+Return fresh aligned writable storage, or `NULL` to refuse. The byte count includes sparse membership flags and may need rounding up to use `aligned_alloc`. Zero capacity requires no block. Shrinking and growing acquire a replacement before releasing the original. Refusal preserves capacity, residents and occupancy.
 
-From `core/`, grant the declaring module when exporting an entry. The generated provider header declares both functions.
+Keep a successful allocation live until release, accept the original pointer on release, preserve the floating-point environment and never unwind across the call. Providers used by workers must support concurrent allocation and release on a different thread.
+
+## Grant the declaring module
+
+From the root after the build, export the consumer and inspect the generated declarations.
 
 ```sh
-lake build vive nativeC packageCore
-.lake/build/bin/nativeC export-many tests/integration/allocators/client.vive \
-  /tmp/entries inspect vive_inspect \
-  --trust-foreign-module tests/integration/allocators/pool.vive
-python3 tests/integration/allocators/check.py
+out=$(mktemp -d)
+core/.lake/build/bin/nativeC export-many core/tests/integration/allocators/client.vive \
+  "$out" inspect vive_inspect \
+  --trust-foreign-module core/tests/integration/allocators/pool.vive
+cat "$out/vive_inspect.providers.h"
 ```
 
-For a package, list the declaring file under `[native]` as `trust=["pool@1/pool.vive"]`. The consumer must repeat that grant if a reachable precompiled worker uses the pool. Reference execution models allocation and refusal without loading the C implementation.
-
-The [producer](pool.vive) initializes one of three sparse positions with a partly filled row. The [consumer](client.vive) grows and releases the table. The [provider](arena.c) varies the available blocks to exercise allocation failure, refused relocation and recursive destruction. The table and recursive examples run directly and through an archive without optimization summaries. A separate unbanked C state entry keeps its selected destructor across calls.
+The header declares both functions. The grant names `pool.vive` because it declares the allocator. For a package, set `trust = ["pool@1/pool.vive"]` under `[native]`. A consumer of a precompiled worker that can reach the pool must repeat that grant. See [package builds](../../../design/packages.md).

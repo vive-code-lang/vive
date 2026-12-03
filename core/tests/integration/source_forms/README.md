@@ -1,23 +1,57 @@
 # Core source forms
 
-Build the Core tools with `lake build` from `core/`. Run
-`python3 tests/integration/source_forms/check.py` there for the additive exit
-declaration checker/reference fixture. The focused runners below cover separate
-source forms and native routes.
+Use this suite when changing how the compiler reads a procedure, passes values to a callee or handles a refusal. From the repository root, run `./dev check source` with the [Core toolchain](../../../README.md#try-it), C and C++ compilers, an archiver and Rust. The [suite runner](../../run.py) builds the required tools together, runs the clients and reports their individual exit codes. `make test-core-source-forms` selects the same group.
 
-On a fallible Core instruction, a trailing standalone `?` continues on success and returns the procedure’s declared error state on refusal.
+## Propagate a refusal or clean up first
+
+A standalone `?` after a fallible instruction continues on success and returns the procedure’s declared error state on refusal. The [work procedure](propagate.vive) uses both forms of the failure edge.
 
 ```vive
-proc read_header in src:bytes value?:word ok = value err =
-  bytes.read value src 0 u32be ?
+proc work in mode:word result?:word ok = result err =
+  locals owned:owner
+  call acquire mode owned ?
+  call retain owned mode else cleanup
+  owner.load result owned 0 else cleanup
+  drop owned
   return ok
+cleanup:
+  drop owned
+  return err
 end
 ```
 
-The elaborator uses the same ordinary failure edge and `return err` as a hand-written block. An owned local must be transferred or discharged before that edge. An argument listed on the error exit must still be live. Use an explicit failure label when a caller must clean up, retain a local for recovery, or choose another result. A native fault still takes the normal fault path. A successful final instruction still needs a valid successor.
+If `acquire` refuses, it has produced no owner, so the caller can return immediately. Once acquisition succeeds, `owned` must be transferred or discharged on every ordinary exit. `retain` leaves the owner live even when it refuses, so its failure jumps to `cleanup`. Any argument promised on the error exit must still be live there. The elaborator checks `?` as an ordinary failure edge to `return err`, and the success edge still needs a valid successor. A fault follows the fault path.
 
-Run `python3 tests/integration/source_forms/propagate.py` from `core/` with the pinned Core tools built. The fixture covers clean refusal, retained and consumed owners, invalid propagated exits and a callee fault.
+From the repository root, build the interpreter with `./dev build vive` and run the checked fixture.
+
+<!-- vive:run -->
+```sh
+core/.lake/build/bin/vive run core/tests/integration/source_forms/propagate.vive work 1
+core/.lake/build/bin/vive run core/tests/integration/source_forms/propagate.vive work 3
+```
+
+```text
+{"status":"ok","result":17}
+{"status":"err","result":null}
+```
+
+Mode 1 reads the value 17 from the owner. Mode 3 acquires the owner and takes the cleanup edge. Mode 0 gives the same error result via the earlier `?`. Mode 2 faults inside `acquire`, so the interpreter reports a source location and exits with code 1. See the [outcome contract](../../../spec/SPEC.md#operations-and-outcome-edges).
 
 ## Word masks
 
-`or dst a b` combines the bits of two unsigned 64-bit words. The reference executor, C emitter and Rust emitter consume the same checked operation. A word stays within 32 bits when both inputs do. Run `python3 tests/integration/source_forms/word_or.py` from `core/` to compare the reference and compiled results, including overlapping masks and bit 63.
+`or dst a b` combines the bits of two unsigned 64-bit words. When both inputs fit in 32 bits, so does the result. The [word mask fixture](word_or.vive) uses the same checked operation in Reference, C and a Rust caller. Its runner checks overlapping masks and bit 63.
+
+## Choose a focused runner
+
+After `./dev build`, run one file from the repository root with `python3 core/tests/integration/source_forms/NAME.py`. Each script creates its own temporary inputs or build products.
+
+| Change | Runner and observation |
+| --- | --- |
+| Additive exit declarations | [check.py](check.py) reads two results on success, takes a clean refusal and checks invalid names or missing initialization. |
+| Propagated refusals | [propagate.py](propagate.py) follows owner transfer, cleanup, native faults and a long chain of guards. |
+| Calling a procedure with separate output sets | [logical_calls.py](logical_calls.py) reads tuple or partial results inside the caller before crossing the C ABI. |
+| Generics and loans across the Surface–Core boundary | [frame_places.py](frame_places.py) checks split outputs, owner transfer and borrow origins across calls and packages. |
+| Hexadecimal literals | [hex.py](hex.py) exercises masks, maximum-word arithmetic and invalid literals. |
+| Bitwise union | [word_or.py](word_or.py) compares Reference with compiled C and its Rust binding. |
+
+The same source suite includes [integer ranges](../integers/README.md), [objects](../objects/README.md), [typed views](../object_views/README.md), [allocators](../allocators/README.md), [C providers](../object_providers/README.md), [callbacks](../foreign_callback/README.md) and [plugin interfaces](../open_interface/README.md). For a generated corpus, use the [differential suite](../differential/README.md).

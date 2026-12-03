@@ -1,54 +1,45 @@
 # Differential compiler tests
 
-Run `make test-core-differential` from the repository root. The suite builds
-the required tools, exercises the linked-call and foreign byte-view fixtures,
-and runs a reproducible corpus of generated frame programs. It needs the
-Core Lean toolchain, Python 3.11+ and a C compiler. Set `CC` to choose a
-compiler. To run a larger or instrumented corpus after building the tools,
-use the runner directly.
+Run this suite when a change could affect the result of a checked word operation, the bytes written through a mutable view or the exit taken after a provider call. The [runner](check.py) compares each observation against an independent Python model.
+
+From the repository root, install the [Core toolchain](../../../README.md#try-it), Python 3.11+ and a C compiler, then run the suite.
+
+```sh
+./dev check differential
+```
+
+The suite builds its tools and runs linked calls, the generated corpus and the read-only and writable foreign-view fixtures. `make test-core-differential` selects the same clients. Set `CC` to choose a compiler. On success the corpus prints the input count and one observation count for each of the three execution paths.
+
+## Read the three results
+
+| Stage in a failure report | What runs |
+| --- | --- |
+| `reference` | The [Lean driver](Reference.lean) runs the ordinary [Vive provider](put.vive) through the [optimizer probe ABI](../../../tools/optimizer.md). |
+| `native` | A C export of the caller and the same Vive provider, compiled at `-O3`. |
+| `foreign` | The same caller with a [scoped C declaration](foreign.vive) and [C implementation](driver.c). Only the declaring module receives a foreign grant. |
+
+For each input the model predicts the exit, result and entire mutable region. For example, the first program with input byte `08`, one step and seed 5 computes `8 ^ 5 = 13`. The provider stores `0d` and then refuses because its low four bits equal 13. All three paths must report refusal with the updated byte still visible. The native caller must also preserve its output sentinel. This case tests the concrete provider’s contract.
+
+## Vary the corpus
+
+Each generated loop reads a byte and branches between arithmetic sequences, mixing checked and wrapping operations. Programs alternate between whole views and subwindows. The first two use fixed operator sequences. Subsequent programs draw operators and operands from a random state determined by the seed and program number. Every program gets boundary inputs plus `--cases` random inputs.
+
+After building the tools, run the corpus directly from the root with the pinned `lake` on `PATH`. The first command generates a larger reproducible corpus. The second instruments both compiled paths and requires a C compiler with the matching AddressSanitizer and UndefinedBehaviorSanitizer runtimes.
 
 ```sh
 python3 core/tests/integration/differential/check.py --seed 19 --programs 16 --cases 256
-python3 core/tests/integration/differential/check.py --cc clang --sanitize address,undefined
+python3 core/tests/integration/differential/check.py --cc gcc --sanitize address,undefined
 ```
-
-Each program reads and writes a mutable byte view in a loop. A branch selects
-one of two arithmetic sequences. The corpus mixes checked and wrapping
-operations, whole views, and subwindows that can fail their bounds check.
-The first two programs exercise fixed cases. The remaining programs vary the
-operators and operands. Every program gets fixed boundary inputs and the
-requested number of random inputs. The generator's random state depends on
-the seed and program number.
-
-For each input, a Python integer model predicts the exit, result and final
-bytes. Three executions must agree with it.
-
-1. Reference runs the ordinary Vive provider through the
-   [optimizer probe ABI](../../../tools/optimizer.md).
-2. The native export uses the same Vive provider, compiled at `-O3`.
-3. The same caller uses a C implementation through a trusted `noescape`
-   declaration and the generated C header. Only that declaration receives a
-   foreign grant.
-
-The provider can write bytes and then refuse. The native caller checks that
-the output sentinel survives refusal and that earlier byte writes remain
-visible. The generated corpus tests this provider's contract. It cannot
-establish the behavior of an arbitrary foreign library.
 
 ## Reproduce a failure
 
-The runner stops at the first failure, exits unsuccessfully and prints the
-temporary directory it preserved. That directory contains the source, inputs,
-independent expectations and commands. A mismatch adds `failure.json` with
-the disagreeing stage and case. A failed subprocess leaves its output streams.
-Repeat with the same compiler, instrumentation and saved source.
+On the first failure, the runner exits unsuccessfully and prints the directory it kept. Successful runs remove their temporary products.
+
+1. For a disagreement, read `failure.json` for the stage, case index, inputs, expected observation and actual observation. For a failed subprocess, read `stdout`, `stderr` and the last line of `commands.txt`.
+2. Keep `run.vive`, `put.vive` and `cases.json` together. Replay copies them into fresh scratch and uses the saved expectations. Replace the path below with the printed directory and repeat any compiler or sanitizer flags from the failing run.
 
 ```sh
 python3 core/tests/integration/differential/check.py --replay /path/to/saved-program
 ```
 
-For a mismatch with the ordinary provider, pass the recorded inputs and
-expectation to `vive opt probe --save-case` and use the
-[optimizer reducer](../../../tools/optimizer.md). For a foreign-only mismatch,
-keep the selected provider and generated header with the reproducer. Successful
-runs remove their temporary products.
+For an ordinary provider mismatch, pass the inputs and expectation to `vive opt probe --save-case` and use the [optimizer reducer](../../../tools/optimizer.md). For a failure confined to the foreign path, retain the selected C provider, generated header and compiler command with the reproducer.

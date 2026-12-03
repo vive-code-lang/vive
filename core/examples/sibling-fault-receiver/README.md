@@ -1,60 +1,62 @@
 # A callback fault with live sibling views
 
-The receiver holds a shared view of the left half of a buffer while a callback
-edits an owned element in the right half. The callback then succeeds, ordinarily
-refuses, or faults. [Callback](callback.vive) · [Sibling client](siblings.vive) ·
-[Distinct-backing control](distinct.vive) · [True overlap](overlap.vive)
+A caller holds a shared view of the left half of a buffer while a
+[callback](callback.vive) edits an owned element in the right half. On
+ordinary refusal, the caller can still read through the left view. On a
+modeled fault, execution unwinds through the caller and releases its owners.
+The exported C function returns `false` in both cases. Its trace shows which
+path ran.
 
-On issuer `f5551dfd306629c3c6decf6c91daa1833be03f9c`, the sibling and distinct
-clients both check and execute under GCC 13.3 AddressSanitizer and
-UndefinedBehaviorSanitizer. The unchanged host [audit](audit.c) observes every
-release and checks that each allocation is released once.
+## Run both clients
 
-| Callback outcome | Source observer/caller continuation | Native output |
-| --- | --- | --- |
-| Success | Reads the left payload and records success | `true`, 911 |
-| Ordinary refusal | Reads the left payload and records refusal | `false`, output sentinel unchanged |
-| Modeled fault | Neither source continuation executes; host release callbacks still run | `false`, output sentinel unchanged |
-
-The sibling fault releases the edited right payload, the other right payload,
-both left payloads and finally their backing allocation. All five allocations
-are released once. True overlap still rejects through both checker and native
-export. The earlier `8cb65a78` baseline rejected both sibling disjointness and
-overlap; its distinct-backing control already distinguished refusal from fault.
-
-This is finite receiver evidence, not a general native-safety proof. The model
-stops after fault unwinding; it does not resume an ordinary library cleanup
-continuation. A library requiring transaction settlement must express that
-obligation through the resource rules. The baseline parked-duty control rejects
-a reachable fault that would abandon that duty; its ordinary-record control
-rejects storing a borrowed slice. These constraints are separate from observable
-host release work during unwinding.
-
-The library defines the callback, edits and ordinary outcome behavior. The
-compiler must preserve borrow/disjointness facts through calls and specialization,
-check ownership on every exit, and implement fault propagation and destruction.
-It has no special knowledge of `Cloner` or database transactions. No language
-syntax, compiler source, library implementation or host ABI is changed by these
-receiver files.
-
-From the repository root, reproduce the sibling native run with the existing
-selected issuer; generated files stay outside the checkout:
+Use the [Core toolchain](../../README.md#try-it) and Clang on Linux. From
+`core/`, export the [sibling client](siblings.vive) and the
+[separate-buffer client](distinct.vive) against the same [C harness](audit.c).
+Each executable runs all three callback modes and exits 0 if the checks pass.
 
 ```sh
-receiver_issuer=/tmp/vive-core-sibling-loans-01a16eb3/source/core
-receiver_dir="$PWD/core/examples/sibling-fault-receiver"
-receiver_out=$(mktemp -d /tmp/vive-sibling-receiver.XXXXXX)
-export VIVE_STDLIB="$receiver_issuer/std"
-"$receiver_issuer/.lake/build/bin/vive" check "$receiver_dir/siblings.vive"
-"$receiver_issuer/.lake/build/bin/nativeC" export "$receiver_dir/siblings.vive" run vive_receiver > "$receiver_out/siblings.c"
-gcc -std=c11 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -I"$receiver_issuer/runtime" "-DGENERATED=\"$receiver_out/siblings.c\"" "$receiver_dir/audit.c" -o "$receiver_out/siblings"
-"$receiver_out/siblings"
-"$receiver_issuer/.lake/build/bin/vive" check "$receiver_dir/overlap.vive"
+case_dir=examples/sibling-fault-receiver
+out=$(mktemp -d)
+for client in siblings distinct; do
+  lake exe nativeC export "$case_dir/$client.vive" run vive_receiver > "$out/$client.c"
+  clang -std=c11 -O1 -g \
+    -Iruntime "-DGENERATED=\"$out/$client.c\"" "$case_dir/audit.c" -o "$out/$client"
+  "$out/$client"
+done
 ```
 
-The last command intentionally exits 1 with a live-read-span diagnostic.
-Repeat the export/host compilation with `distinct.vive` for the separate-backing
-control. The [full report](RESULT.md), [actual commands](evidence/commands.json)
-and [sibling release trace](evidence/siblings.native.stdout) retain the measured
-functional outcomes and source/build-attribution limits. The witness sources
-were frozen before the new issuer was supplied and were not edited for replay.
+Read the `end mode=` lines. The four trace bytes record the callback's
+edit, the caller's read of the left payload, the wrapper's ordinary outcome
+and the outer caller's continuation.
+
+| Mode | Result | Trace | What ran |
+| --- | --- | --- | --- |
+| 0, success | `ok=1 answer=911` | `171,9,1,201` | The callback edited the right payload. The caller read 9 from the left and published the answer. |
+| 1, ordinary refusal | `ok=0 answer=1234567` | `171,9,2,202` | The caller read 9 and took its refusal edge. The answer still holds the host's initial value. |
+| 2, modeled fault | `ok=0 answer=1234567` | `171,0,0,0` | The edit completed. Unwinding skipped both ordinary continuations and ran the host release callbacks. |
+
+The harness records five allocations and five releases per mode for the
+sibling client. The separate-buffer client holds two backing allocations,
+so it records six of each. Read the `free` lines in sibling mode 2 to
+follow destruction of the four payloads and then their shared backing.
+
+To see the admission boundary, run
+`lake exe vive check examples/sibling-fault-receiver/overlap.vive`.
+Expect exit 1 with a live-read-span diagnostic. This
+[client](overlap.vive) takes a shared view of the same child it tries to
+edit. The [joined-worker example](../joined-sibling-fault-receiver/README.md)
+holds a disjoint view while the parent waits for two workers.
+
+## Recorded qualification
+
+The [original report](RESULT.md) used the frozen client sources with
+compiler `f5551dfd306629c3c6decf6c91daa1833be03f9c` and GCC 13.3
+with AddressSanitizer and UndefinedBehaviorSanitizer. It records three
+modes for each accepted client and rejection of true overlap during both
+checking and export. At the earlier baseline `8cb65a78`, both the sibling
+and overlap clients failed checking. [Recorded commands](evidence/commands.json) · [Sibling release trace](evidence/siblings.native.stdout) · [Separate-buffer trace](evidence/distinct.native.stdout)
+
+These observations cover synchronous calls and the three selected outcomes.
+A protocol that requires settlement on every exit needs explicit
+[resource rules](../../std/resource.md). The host's release callback frees
+storage during unwinding. Settlement requires an operation of its own.

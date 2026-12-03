@@ -1,21 +1,25 @@
 # Generic host text comparison
 
-From the repository root, build the exporter with `make core-native-c`, then run
-`python3 core/tests/integration/host_text/check.py`. A working Rust compiler is
-also required.
-The `core/tools/rust_host.py` driver emits C workers and their Rust bindings.
-The host-integration Make target includes this test. Direct Rust outputs live in
-a temporary directory and are removed after execution; no Cargo cache is used.
+The [Core procedure](equal.vive) reads two string fields from a Rust record and returns 1 for equal bytes or 0 for different bytes. The generated Rust binding borrows both fields for the call. The C worker checks their lengths and selects a comparison by byte count. Embedded NULs are ordinary bytes. For instance, the strings `"a\0b"` and `"a\0c"` differ at their third byte.
 
-The independent driver compares complete bytes for 4,490 histories under both
-the default `Host::INLINE_TEXT = false` and the opted-in policy: 8,980 observations.
-It covers lengths 0–40 and longer fallback boundaries, unequal lengths in both
-orders, a mismatch or NUL at every byte, and valid multibyte strings. Expectations
-use complete equality rather than the generated chunk-selection algorithm.
+## Run the check
 
-The canonical host record is deliberately named `INLINE_TEXT`. Both the equality
-fixture and a separate record without comparisons implement its escaped Rust
-associated type. The latter catches name drift even when no policy constant is
-generated. Canonical Core names and ordinary accessor spellings remain unchanged.
+From the repository root, use the [Core toolchain](../../../README.md#try-it), Python 3.11+, Clang, `ar` and `rustc`. Build the exporter and run the [fixture](check.py).
 
-These finite checks establish neither getter purity nor a speed or size advantage.
+```sh
+./dev build nativeC
+(
+  set -e
+  libs=$(mktemp -d)
+  trap 'rm -rf "$libs"' EXIT
+  VIVE_RUST_LIB_DIR="$libs" python3 core/tests/integration/host_text/check.py
+)
+```
+
+The [Rust host driver](../../../tools/rust_host.py) compiles C workers into static archives and links them to the Rust clients. `VIVE_RUST_LIB_DIR` directs the archives to scratch space. The runner removes its temporary Rust modules and binaries. Success prints `Generic host text policies and the reserved record name passed.` Run `./dev check host` for the surrounding host integration suite.
+
+## What the clients compare
+
+The [equality client](driver.rs) uses Rust's complete byte-slice equality as the expected result for 4,490 input pairs. It runs every pair with the default `Host::INLINE_TEXT = false` and with the constant set to `true`, for 8,980 observations. Both settings call the same [native comparison](../../../runtime/host_text.h). Inputs cover lengths 0–40 and the boundaries around 64, 128 and 256 bytes, unequal lengths in both orders, a mismatch or NUL at each position, and multibyte UTF-8 across the 16-byte boundary.
+
+The host record is named `INLINE_TEXT`, which is also the name of the generated trait constant. To avoid the collision, the [binding generator](../../../Vive/HostView/Rust.lean) escapes the Rust associated type. The [second client](record_driver.rs) uses the same escaped name for a [record with a single word](record.vive), whose binding omits the constant. The two clients check that adding a text comparison preserves the associated type and ordinary accessor spellings. See the [host export contract](../../../spec/SPEC.md#vc-013) for the generated names and caller obligations.
