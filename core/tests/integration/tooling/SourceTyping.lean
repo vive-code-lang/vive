@@ -63,7 +63,7 @@ private def program (root : FilePath) (candidates : List String) (details : Bool
   let mut unread := 0
   let mut rejected := 0
   let mut admitted := 0
-  let mut unidentified := 0
+  let mut declarations := 0
   let mut proved := 0
   let mut adapters := 0
   let mut unsupported := 0
@@ -81,11 +81,14 @@ private def program (root : FilePath) (candidates : List String) (details : Bool
       let catalog := fileCatalog files p
       let prepare := p.prepareRoots
       for q in p.procs do
+        unless Typing.body q do
+          declarations := declarations + 1
+          continue
         let n := q.decl.name
         match catalog n with
         | .error why =>
-          if details then IO.println s!"unclassified\t{path}\t{n}\t{why}"
-          unidentified := unidentified+1
+          IO.println s!"unclassified\t{path}\t{n}\t{why}"
+          unsupported := unsupported+1
         | .ok (some (.value c)) =>
           let check : Except String Unit := do
             let (g,named) ← prepare n
@@ -99,7 +102,7 @@ private def program (root : FilePath) (candidates : List String) (details : Bool
             unsupported := unsupported+1
         | _ => pure ()
   IO.println s!"Roots: {candidates.length} candidates, {unread} load errors, {rejected} admission errors, {admitted} admitted"
-  IO.println s!"Checked workers without a unique Surface classification: {unidentified}"
+  IO.println s!"External and method declarations without a body: {declarations}"
   IO.println s!"Value entry graphs (imports counted per root): {proved} bodies and {adapters} adapters proved, {unsupported} unsupported"
   return if proved > 0 && unsupported == 0 then 0 else 1
 

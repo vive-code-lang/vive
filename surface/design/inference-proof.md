@@ -210,10 +210,11 @@ In the third command, Core loads the same candidates with its ordinary
 standalone imports. This includes mixed framed and brace modules and
 gives a different set of admitted roots. For each retained brace entry
 and its generated adapters, the reader checks the entire selected graph.
-It lists how many other workers lack a unique source classification.
-Those workers have no separate entry result. If a selected graph needs
-one and cannot interpret it, that graph fails.
+The report counts external and abstract method declarations separately.
+If a worker with a body cannot be classified, the scan reports the
+definition and fails. Any external reply is still a premise of a program
+that uses it.
 
 Both scans count imports once per root. Append `details` for the
-individual load, admission and classification errors. Unsupported
+individual load and admission errors. Unsupported
 proofs always report their cause and fail the scan.
