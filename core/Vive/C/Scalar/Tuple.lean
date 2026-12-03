@@ -31,7 +31,7 @@ namespace TupleAdapter
 abbrev count (a : TupleAdapter) := a.outputs.length
 abbrev byValue (a : TupleAdapter) := a.resultType.isSome
 def lookup (a : TupleAdapter) (xs : List Int) : Lookup := lookupInputs a.inputs xs
-abbrev Calls (a : TupleAdapter) (w : Worker) :=
+abbrev Calls (a : TupleAdapter) (w : Worker B) :=
   a.target = w.name ∧ w.params.map Variable.mode = a.inputs.map Variable.mode ++ List.replicate a.count (.u64,true)
 
 def refused (a : TupleAdapter) (caller : Store) : TupleResult :=
@@ -73,7 +73,7 @@ def finish (a : TupleAdapter) (dst : Destinations) (caller : Store) : Status →
     | none => .undefined
   | .undefined => .undefined
 
-def start (a : TupleAdapter) (w : Worker) (xs : List Int) (dst : Destinations) (caller : Store) : Except TupleResult Store :=
+def start (a : TupleAdapter) (w : Worker B) (xs : List Int) (dst : Destinations) (caller : Store) : Except TupleResult Store :=
   if a.Calls w then
     match admitted (a.lookup xs) a.checks with
     | none => .error .undefined
