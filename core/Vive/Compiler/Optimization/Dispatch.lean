@@ -1,0 +1,104 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Optimization.Arguments
+import Vive.Core.Optimize.Calls
+import Vive.Compiler.Optimization.Transport
+
+/-! A callee with a known return bit can rule out a caller edge. Window
+preflight may refuse before entry. A native provider may supply either
+outcome. The caller must agree at every remaining continuation. -/
+
+namespace Vive.Compiler.Optimization
+open Core Reference Visibility Correspondence.Frame
+
+structure Arm where
+  ws : List CallWindow
+  yes : Nat
+  no : Nat
+
+def Arm.dest (side : Arm) (ok : Bool) := if ok then side.yes else side.no
+def Arm.ins (side : Arm) (name : String) (ts : List Ty) (args : List Nat) : Instr :=
+  .step (.call name ts args side.ws) side.yes side.no
+
+abbrev ExitHints := Std.HashMap String Bool
+
+def accepts (hints : ExitHints) (proc : CheckedProc) (ok : Bool) :=
+  hints[proc.decl.name]?.all (· == ok)
+
+def returns (proc : CheckedProc) (ok : Bool) := proc.code.any fun i => match i with
+  | .ret b => b == ok
+  | _ => false
+
+def exits (p : Checked) (proc : CheckedProc) (ok : Bool) :=
+  accepts (Optimizer.silentReturns p) proc ok && returns proc ok
+
+theorem exits_at {proc : CheckedProc} {pc : Nat} (hint : accepts (Optimizer.silentReturns p) proc ok)
+    (site : proc.code[pc]? = some (.ret ok)) : exits p proc ok := by
+  refine Bool.and_eq_true_iff.mpr ⟨hint,?_⟩
+  obtain ⟨h,hit⟩ := Array.getElem?_eq_some_iff.mp site
+  exact Array.any_eq_true.mpr ⟨pc,h,by simp [hit]⟩
+
+def allowed (hints : ExitHints) (p : Checked) (name : String) (ws : List CallWindow) (ok : Bool) :=
+  (!ok && !ws.isEmpty) || (p.findProc? name).any fun q => q.decl.nativeLeaf.isSome || (accepts hints q ok && returns q ok)
+
+abbrev allows (p : Checked) := allowed (Optimizer.silentReturns p) p
+
+theorem allows_return (lookup : p.findProc? name = some q) (ret : exits p q ok) : allows p name ws ok := by
+  unfold exits at ret
+  simp only [allows,allowed,lookup,Option.any_some,ret,Bool.or_true]
+
+theorem allows_preflight (pre : prepareCall s args ws = .ok none) : allows p name ws false := by
+  cases ws
+  · rw [Transport.prepared] at pre
+    cases pre
+  · rfl
+
+theorem allows_native (lookup : p.findProc? name = some q) (leaf : q.decl.nativeLeaf.isSome) : allows p name ws ok := by
+  simp only [allows,allowed,lookup,Option.any_some,leaf,Bool.true_or,Bool.or_true]
+
+def Arity (p : Checked) (name : String) (args : List Nat) :=
+  (p.findProc? name).any (·.decl.args.length == args.length)
+
+theorem arity_eq (valid : Arity p name args) (found : p.findProc? name = some proc) :
+    proc.decl.args.length = args.length := by
+  simpa only [Arity,found,Option.any_some,beq_iff_eq] using valid
+
+def windows (facts : Point) (a b : List CallWindow) := decide (a = b) || Homes.windows facts.copies.get a b
+
+def Routes (hints : ExitHints) (p : Checked) (name : String) (src dst : Arm) :=
+  ∀ ok, allowed hints p name src.ws ok → src.dest ok = dst.dest ok
+
+instance (hints p name src dst) : Decidable (Routes hints p name src dst) := by
+  unfold Routes
+  infer_instance
+
+structure Invocation (p : Checked) (workers : List Worker) (mask : Mask) (facts : Point)
+    (w : Worker) (src dst : Arm) (ts : List Ty) (args : List Nat) : Prop where
+  member : w ∈ workers
+  visible : exposed mask (.call w.name ts args dst.ws)
+  bounds : windows facts src.ws dst.ws
+  route : Routes (Optimizer.silentReturns p) p w.source src dst
+  count : Arity p w.source args
+  input : Installs facts args src.ws w.seed
+
+theorem Invocation.actual (r : Invocation p workers m facts w src dst ts args) : ∀ i ∈ args, m i = true :=
+  List.all_eq_true.mp (Bool.and_eq_true_iff.mp r.visible).1
+
+theorem Invocation.inputs (r : Invocation p workers m facts w src dst ts args) (held : Holds facts s) :
+    prepareCall (erase m s) args dst.ws = prepareCall s args src.ws := by
+  rw [show prepareCall (erase m s) args dst.ws = prepareCall s args dst.ws from call r.visible]
+  rcases Bool.or_eq_true_iff.mp r.bounds with eq|agree
+  · rw [of_decide_eq_true eq]
+  · exact (prepare_congr _ _ (Homes.window_inputs held.words agree)).symm
+
+def invocation? (p : Checked) (hints : ExitHints) (read : hints = Optimizer.silentReturns p)
+    (workers : List Worker) (mask : Mask) (facts : Point) (w : Worker) (member : w ∈ workers) (src dst : Arm) (ts : List Ty) (args : List Nat) :
+    Option (PLift (Invocation p workers mask facts w src dst ts args)) := do
+  if ok : exposed mask (.call w.name ts args dst.ws) ∧ windows facts src.ws dst.ws ∧ Arity p w.source args then
+    let entered ← w.check facts args src.ws
+    if same : src.yes = dst.yes ∧ src.no = dst.no then
+      have route : Routes (Optimizer.silentReturns p) p w.source src dst := fun _ _ => by simp only [Arm.dest,same.1,same.2]
+      return ⟨member,ok.1,ok.2.1,route,ok.2.2,entered.down⟩
+    if route : Routes hints p w.source src dst then return ⟨member,ok.1,ok.2.1,read ▸ route,ok.2.2,entered.down⟩
+  none
+
+end Vive.Compiler.Optimization

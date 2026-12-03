@@ -305,6 +305,12 @@ retain their values. A nested projection can then read the fields
 directly from that base. Removing a borrow requires a readable path
 in the source frame, and ending a reference releases no owner.
 
+The [call check](../Vive/Compiler/Optimization/Dispatch.lean) compares the
+values of window bounds before either graph moves its arguments. A proposed
+return bit must hold at every reached return site before it can rule
+out a continuation. Window preflight can still refuse, and the provider
+can still select either ordinary exit.
+
 The prepared [worker choices](../Vive/Compiler/Optimization/Lowering.lean)
 identify the source procedure and constants used to specialize its body.
 [Each call site](../Vive/Compiler/Optimization/Arguments.lean) must supply
