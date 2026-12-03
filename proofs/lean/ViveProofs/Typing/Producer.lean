@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.Visible
+import Vive.Core.SSA.Identity
 import ViveProofs.Typing.Allocation
 
 /-! Masks on the graph emitted by ordinary admission are those of
@@ -13,6 +14,7 @@ open Vive.Core.Check.Flow
 
 structure Issued (q : CheckedProc) (c : Config) (table : Arrivals) : Prop where
   graph : Allocation.Allocates c.code q.code
+  encoded : SSA.Encodes q.graph c.code
   slots : c.slots = c.scope.decl.slots.toArray
   layout : Admission.layout q.decl = Admission.layout c.scope.decl
   visible : Admission.frameDecl (ValueInputs.bodyScope q.decl) = Admission.frameDecl c.scope.decl
@@ -25,7 +27,18 @@ theorem emitted {o : Admission.Origin} (done : o.Produces p concrete excluded ch
   obtain ⟨decl,h,b,resolve,frame⟩ := done.frame member
   obtain ⟨leaf,method⟩ := Bool.and_eq_true_iff.mp body
   obtain ⟨table,report⟩ := frame.recorded leaf (by simpa using method)
-  exact ⟨decl,h,b,table,resolve,frame.reads,rfl,frame.layout resolve,frame.visible resolve body,report⟩
+  refine ⟨decl,h,b,table,resolve,frame.reads,?_,rfl,frame.layout resolve,frame.visible resolve body,report⟩
+  rw [frame.graph]
+  exact SSA.build_encodes _ _ _ _
+
+theorem Issued.original (sent : Issued q c t) (here : SSA.original q.graph pc) : q.code[pc]? = c.code[pc]? := by
+  obtain ⟨r,map_⟩ := sent.graph pc
+  cases h : c.code[pc]?
+  · rw [map_,h]; rfl
+  rename_i ins
+  cases ins
+  case step => exact sent.encoded.step here h
+  all_goals rw [map_,h]; rfl
 
 theorem check_issued (done : check p = .ok checked) (member : q ∈ checked.procs) (body : Vive.Core.Typing.body q) :
     ∃ c table, Issued q c table := by

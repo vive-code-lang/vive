@@ -51,7 +51,7 @@ theorem report_mask {pc : Nat} {snap : Snapshot} (hit : rows[pc]? = some (some s
 theorem report_cleanup (hit : rows[pc]? = some (some snap)) :
     (report d rows).1.at? pc = some ((ownerOrder d d.slots.toArray).filter
       (if d.slots.toArray.any (·.placeHome.isSome) then snap.cleanup else snap.occupied).contains) := by
-  simp only [report,Cleanup.at?]
+  simp only [report,Cleanup.at?_masks]
   split <;> simp [hit]
 
 end Flow

@@ -20,10 +20,14 @@ def Check.requireState (d : Proc) (s : Live) (i : Nat) (want : Bool) : Result Un
     let reason := if want then "is not definitely live (possibly moved, dropped, or uninitialized)" else "must be vacant"
     throw s!"'{(slotAt d i).name}' {reason}"
 
-private def newValue (d : Proc) (slot : Nat → Slot) (s : Live) (i : Nat) : Result Unit := do
+theorem Check.requireState_iff : requireState d s i want = .ok () ↔ s[i]!.present = some want := by
+  unfold requireState
+  split <;> simp_all [pure,Except.pure]
+
+def Check.newValue (d : Proc) (slot : Nat → Slot) (s : Live) (i : Nat) : Result Unit := do
   unless (slot i).canForget do requireState d s i false
 
-private def readWord (d : Proc) (slot : Nat → Slot) (s : Live) : Arg → Result Unit
+def Check.readWord (d : Proc) (slot : Nat → Slot) (s : Live) : Arg → Result Unit
   | .lit _ => pure ()
   | .reg i => do expectTy (slot i) .word; requireState d s i true
 
@@ -457,7 +461,7 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
 def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) :=
   transfer {program := p, decl := d, slot := slotAt d} 0 (SlotState.hasLoan s) s op
 
-private def checkReturnOrigin (d : Proc) (s : Live) (ok : Bool) (i : Nat) (arg : Slot) : Result Unit := do
+def Check.checkReturnOrigin (d : Proc) (s : Live) (ok : Bool) (i : Nat) (arg : Slot) : Result Unit := do
   if let some named := arg.origins then
     let expected ← declaredLoan d named
     if d.liveOnExit ok arg && s[i]! != .loan expected then

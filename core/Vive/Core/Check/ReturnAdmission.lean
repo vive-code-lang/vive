@@ -36,24 +36,19 @@ private theorem visit {items : List α} {start stop : Nat} {body : α → Nat �
         simpa [Nat.add_assoc, Nat.add_comm 1 j] using duties j x atJ'
 
 private theorem checked_slots (d : Proc) (s : Live) (ok : Bool) (accepted : checkReturn d s ok = .ok ()) :
-    (∀ (j : Nat) (arg : Slot), d.args[j]? = some arg → s[j]!.present = some (d.liveOnExit ok arg)) ∧
+    (∀ (j : Nat) (arg : Slot), d.args[j]? = some arg →
+      s[j]!.present = some (d.liveOnExit ok arg) ∧ checkReturnOrigin d s ok j arg = .ok ()) ∧
     (∀ (j : Nat) (slot : Slot), d.locals[j]? = some slot → slot.canForget = false → slot.byteSource.isSome = false →
       s[d.args.length + j]!.present = some false) := by
   unfold checkReturn at accepted
   obtain ⟨base, args, rest⟩ := Result.bind_ok accepted
   obtain ⟨finish, locals, _⟩ := Result.bind_ok rest
-  have ⟨nArgs, formals⟩ := visit (duty := fun arg i => s[i]!.present = some (d.liveOnExit ok arg))
-      (ran := args) (by
+  have ⟨nArgs, formals⟩ := visit (duty := fun arg i =>
+      s[i]!.present = some (d.liveOnExit ok arg) ∧ checkReturnOrigin d s ok i arg = .ok ()) (ran := args) (by
     intro arg i next ran
-    obtain ⟨u, required, ran⟩ := Result.bind_ok ran
-    have present : s[i]!.present = some (d.liveOnExit ok arg) := by
-      by_cases known : s[i]!.present = some (d.liveOnExit ok arg)
-      · exact known
-      · change ((if s[i]!.present == some (d.liveOnExit ok arg) then pure () else throw _) : Result Unit) = .ok u at required
-        simp [known] at required
-    refine ⟨?_, present⟩
-    obtain ⟨_,_,ran⟩ := Result.bind_ok ran
-    simpa [bind, Except.bind, pure, Except.pure] using ran.symm)
+    obtain ⟨_, required, ran⟩ := Result.bind_ok ran
+    obtain ⟨_, origin, ran⟩ := Result.bind_ok ran
+    exact ⟨(Except.ok.inj ran).symm, requireState_iff.mp required, origin⟩)
   have ⟨_, duties⟩ := visit (duty := fun item i => item.canForget = false → item.byteSource.isSome = false → s[i]!.present = some false)
       (ran := locals) (by
     intro item i next ran
@@ -63,14 +58,8 @@ private theorem checked_slots (d : Proc) (s : Live) (ok : Bool) (accepted : chec
       intro scalar lit
       simp [scalar,lit] at skip
     · simp only [if_neg skip] at ran
-      obtain ⟨u, required, ran⟩ := Result.bind_ok ran
-      refine ⟨?_, ?_⟩
-      · simpa [bind, Except.bind, pure, Except.pure] using ran.symm
-      · intro _ _
-        by_cases known : s[i]!.present = some false
-        · exact known
-        · change ((if s[i]!.present == some false then pure () else throw _) : Result Unit) = .ok u at required
-          simp [known] at required)
+      obtain ⟨_, required, ran⟩ := Result.bind_ok ran
+      exact ⟨(Except.ok.inj ran).symm, fun _ _ => requireState_iff.mp required⟩)
   constructor
   · simpa using formals
   · simpa [nArgs] using duties
@@ -79,7 +68,7 @@ private theorem checked_slots (d : Proc) (s : Live) (ok : Bool) (accepted : chec
 theorem formal_present {j : Nat} {arg : Slot} (d : Proc) (s : Live) (ok : Bool)
     (accepted : checkReturn d s ok = .ok ()) (formal : d.args[j]? = some arg) :
     s[j]!.present = some (d.liveOnExit ok arg) :=
-  (checked_slots d s ok accepted).1 j arg formal
+  ((checked_slots d s ok accepted).1 j arg formal).1
 
 /-- A non-scalar local without a byte literal must be vacant at either admitted return. -/
 theorem local_vacant {j : Nat} {slot : Slot} (d : Proc) (s : Live) (ok : Bool) (accepted : checkReturn d s ok = .ok ())
@@ -87,5 +76,48 @@ theorem local_vacant {j : Nat} {slot : Slot} (d : Proc) (s : Live) (ok : Bool) (
     s[d.args.length + j]! = .vacant := by
   have absent := (checked_slots d s ok accepted).2 j slot slotAt owning literal
   cases state : s[d.args.length+j]! <;> simp [state, SlotState.present] at absent ⊢
+
+private def shared (d : Proc) (j : Nat) := (slotAt d j).ty.isExclusiveView → (slotAt d j).origins.isNone
+
+private theorem unshared {diagnostic : Nat → String} {items : List Nat}
+    (ran : forIn items () (fun j _ => do
+      if (slotAt d j).ty.isExclusiveView && (slotAt d j).origins.isSome then throw (diagnostic j)
+      return ForInStep.yield ()) = (.ok () : Result Unit)) : ∀ j ∈ items, shared d j := by
+  induction items with
+  | nil => simp
+  | cons j js ih =>
+    rw [List.forIn_cons] at ran
+    obtain ⟨step,first,rest⟩ := Result.bind_ok ran
+    split at first
+    · contradiction
+    rename_i valid
+    cases first
+    refine List.forall_mem_cons.mpr ⟨?_,ih rest⟩
+    simpa [shared] using valid
+
+/-- The published origin either matches the returned loan exactly
+    or covers its transitive parents through a window. A returned
+    window cannot still borrow an exclusive result. -/
+theorem formal_origin {j : Nat} (d : Proc) (s : Live) (ok : Bool) (accepted : checkReturn d s ok = .ok ())
+    (formal : d.args[j]? = some arg) (named : arg.origins = some ns) (live_ : d.liveOnExit ok arg) :
+    ∃ want, declaredLoan d ns = .ok want ∧ (s[j]! = .loan want ∨
+      (arg.ty.isWindow ∧ CoveredBy s want.roots j ∧
+        ∀ i ∈ s[j]!.parents, (slotAt d i).ty.isExclusiveView → (slotAt d i).origins.isNone)) := by
+  have h := ((checked_slots d s ok accepted).1 j arg formal).2
+  unfold checkReturnOrigin at h
+  rw [named] at h
+  obtain ⟨want,found,h⟩ := Result.bind_ok h
+  refine ⟨want,found,?_⟩
+  by_cases exact_ : s[j]! = .loan want
+  · exact .inl exact_
+  have diff : (d.liveOnExit ok arg && s[j]! != .loan want) = true := by simp [live_,exact_]
+  simp only [if_pos diff] at h
+  split at h <;> try contradiction
+  rename_i allow
+  obtain ⟨window,covered⟩ := Bool.and_eq_true_iff.mp allow
+  right
+  refine ⟨window,CoveredBy.accepts_sound covered,?_⟩
+  obtain ⟨_,parents,_⟩ := Result.bind_ok h
+  exact unshared parents
 
 end Vive.Core.Check.ReturnAdmission
