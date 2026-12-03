@@ -72,14 +72,14 @@ private theorem banks {a b : Activation} (ran : Scheduler.runBank cfg a w .clean
     · cases change; exact ⟨_,rfl,rfl⟩)
   exact ⟨size,fun i => by simpa [row?] using old i⟩
 
-theorem cleaned {a b : Activation} (all : Cleans a.frame.proc.decl a.banks.size)
+theorem cleanedSlots {a b : Activation} (all : Cleans a.frame.proc.decl a.banks.size)
     (ran : Scheduler.runBank cfg a w .cleanup y n = .ok (.active b,z)) :
-    b.banks.size = a.banks.size ∧ Later a b := by
+    b.banks.size = a.banks.size ∧ Fixed a.frame.slots a.banks b.frame.slots b.banks := by
   obtain ⟨length,state⟩ := banks ran
   have slots : b.frame.slots = moveArgs a.frame.slots (Provider.cleanup a.frame.proc.decl) := by
     cases Interleaving.Hosted.bank_step ran with
     | advance observed _ _ => cases observed; rfl
-  refine ⟨length,Evolution.pointwise ?_⟩
+  refine ⟨length,?_⟩
   intro i t found
   have room := (Array.getElem?_eq_some_iff.mp found).1
   rw [length] at room
@@ -91,12 +91,18 @@ theorem cleaned {a b : Activation} (all : Cleans a.frame.proc.decl a.banks.size)
   by_cases keep : kept a.frame.proc.decl a.frame.proc.decl.slots.zipIdx i
   · simp [keep,old] at found
     subst t
-    split <;> first | exact .same _ _ | exact ⟨rfl,Nat.le_refl _,by simp⟩
+    split <;> first | exact .same _ _ | exact ⟨rfl,rfl,by simp⟩
   · have gone := (all ⟨i,room⟩).resolve_left keep
     simp only [keep,if_false,row?,physical_at,old,Option.map_some'] at found
     cases Option.some.inj found
     rw [if_pos gone]
     obtain ⟨name,ptr⟩ := overlay_name row a.frame.slots[i]!
-    exact ⟨name.symm,Nat.le_of_eq ptr.symm,by simp⟩
+    exact ⟨name.symm,ptr.symm,by simp⟩
+
+theorem cleaned {a b : Activation} (all : Cleans a.frame.proc.decl a.banks.size)
+    (ran : Scheduler.runBank cfg a w .cleanup y n = .ok (.active b,z)) :
+    b.banks.size = a.banks.size ∧ Later a b := by
+  obtain ⟨size,fixed⟩ := cleanedSlots all ran
+  exact ⟨size,fixed.evolution⟩
 
 end Vive.Core.Reference.BankLifetime

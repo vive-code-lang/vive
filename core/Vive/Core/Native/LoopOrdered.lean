@@ -104,7 +104,7 @@ private def initialWord (e : Emitter) (name : Nat → String) (value : Motion.In
     | .temp i => name i
   match value with
   | .binary f x y => binExpr e.layout.namePrefix f (operand x) (operand y)
-  | .zeros side x => (if side == .high then "vv_clz64(" else "vv_ctz64(") ++ operand x ++ ")"
+  | .zeros side x => C.countZeros side false (operand x)
   | .select cmp a b x y => "(" ++ Vive.C.compare cmp (operand a) (operand b) ++
       " ? " ++ operand x ++ " : " ++ operand y ++ ")"
   | .linear base scale offset => "(" ++ e.arg base ++ " * " ++ word scale.toNat ++

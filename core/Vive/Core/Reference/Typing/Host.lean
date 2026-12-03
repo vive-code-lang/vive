@@ -8,6 +8,8 @@ namespace Vive.Core.Reference.Typed
 open Typing
 open FrameOccupancy.Composition (layout Shaped source_slot)
 
+variable {resources : Resources}
+
 theorem host_field_layout (forms : RecordForms g.records) (shape : Host g (.field d i name member j)) :
     ∃ ts, layout g.records (.named name []) = .product ts ∧ ts[j]? = some (g.ty d) := by
   obtain ⟨_, r, hit, view, field, pos, _, kind⟩ := shape
@@ -19,12 +21,12 @@ theorem host_field_layout (forms : RecordForms g.records) (shape : Host g (.fiel
   simp only [layout, found, owned, Bool.false_eq_true, ↓reduceIte, empty, ts]
 
 theorem host_element (shape : Host g (.get d i x)) : layout g.records (g.ty i) = .slice (g.ty d) := by
-  simp only [Host] at shape
-  cases src : g.ty i <;> rw [src] at shape <;> try contradiction
-  rename_i host
-  cases host <;> try contradiction
-  rw [← Option.some.inj shape]
-  rfl
+  simp only [Host, Ty.hostElement?] at shape
+  split at shape <;> try contradiction
+  all_goals
+    rename_i kind
+    rw [kind, ← Option.some.inj shape]
+    rfl
 
 theorem Realizes.hostSlots (forms : RecordForms g.records) (st : Realizes g f s) (shape : Host g op)
     (ran : runOp policy s m (.host op) = .ok out) (pass : out.ok) :
@@ -62,7 +64,7 @@ theorem Realizes.hostSlots (forms : RecordForms g.records) (st : Realizes g f s)
       rw [getElem!_pos cells (lo+n.toNat) inside]
       exact items _ (Array.getElem_mem inside)
 
-private theorem byte_view (h : Ty.isTypedView t) : layout rs t = .bytes := by cases t <;> first | rfl | contradiction
+theorem typed_view_layout (h : Ty.isTypedView t) : layout rs t = .bytes := by cases t <;> first | rfl | contradiction
 
 theorem Realizes.objects (st : Realizes g f s) (shape : Typing.Object g op)
     (ran : runOp policy s m (.object op) = .ok out) (pass : out.ok) :
@@ -81,13 +83,20 @@ theorem Realizes.objects (st : Realizes g f s) (shape : Typing.Object g op)
     cases pair
     exact (st.slot src).typed _ (source_slot held)
   case view =>
-    obtain ⟨_, _, next⟩ := Result.bind_ok ran
+    obtain ⟨parent, held, next⟩ := Result.bind_ok ran
     obtain ⟨_, _, next⟩ := Result.bind_ok next
     obtain ⟨_, _, done⟩ := Result.bind_ok next
     dsimp only at done
     split at done <;> try (cases done; contradiction)
+    rename_i child formed
     split at done <;> cases done <;> try contradiction
-    exact st.write (writeState_occupied _ _ _) (by rw [byte_view shape.1]; constructor)
+    have valid := st.byteRegion (byte_layout shape.2.1) held
+    apply st.write (writeState_occupied _ _ _)
+    rw [typed_view_layout shape.1]
+    constructor
+    dsimp only
+    rw [(ByteView.window_within formed).1]
+    exact valid
   case read =>
     obtain ⟨_, _, next⟩ := Result.bind_ok ran
     obtain ⟨_, _, done⟩ := Result.bind_ok next

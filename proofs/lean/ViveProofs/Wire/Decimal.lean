@@ -20,7 +20,7 @@ private theorem digit (h : d < 10) :
       d = 6 ∨ d = 7 ∨ d = 8 ∨ d = 9 := by omega
   rcases cases with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 
-private theorem Numeral.nonempty (h : Numeral n cs) : cs ≠ [] := by
+theorem Numeral.nonempty (h : Numeral n cs) : cs ≠ [] := by
   cases h <;> simp
 
 theorem Numeral.digits (h : Numeral n cs) : ∀ c ∈ cs, c.isDigit = true := by
@@ -76,6 +76,11 @@ private theorem Numeral.render (h : Numeral n cs) : toString n = String.mk cs :=
   change String.mk (Nat.toDigitsCore 10 (n+1) n []) = _
   rw [h.renderAux (by omega), List.append_nil]
 
+theorem Numeral.rendered (n : Nat) : Numeral n (toString n).toList := by
+  obtain ⟨_,h⟩ := Numeral.exists_for n
+  rw [h.render]
+  exact h
+
 /-- A single optional minus sign followed by a numeral. Its magnitude must be
     positive when the sign is present. -/
 def Decimal : Int → String → Prop
@@ -89,10 +94,7 @@ theorem decimal_iff (n : Int) (text : String) : Decimal n text ↔ text = toStri
     · intro h
       exact (Numeral.render h).symm
     · rintro rfl
-      obtain ⟨cs, h⟩ := Numeral.exists_for n
-      change Numeral n (toString n).toList
-      rw [h.render]
-      exact h
+      exact Numeral.rendered n
   | negSucc n =>
     change (∃ cs, text = String.mk ('-' :: cs) ∧ Numeral (n+1) cs) ↔ text = "-" ++ toString (n+1)
     constructor

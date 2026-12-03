@@ -19,30 +19,23 @@ theorem validated : CallFrame.validates p (retention p) = true := CallFrame.infe
 def survives (plan : Thunk CallFrame.Plan) (op : Op) (ok : Bool) (i : Nat) : Bool :=
   match op with
   | .call .. => CallFrame.keeps plan.get i ok op
-  | .bank (.save ..) | .choice => true
+  | .protocol (.recvWord _ d) | .bank (.restore d _) | .bank (.views d _) | .bank (.copy d ..) => !ok || d != i
+  | .protocol _ | .bank (.save ..) | .choice => true
   | _ => Homes.stable op i || CallFrame.keeps {} i ok op
 
 theorem keeps (raw : runOp policy s mem op = .ok out) (survived : survives plan op out.ok i = true) :
     out.slots[i]? = s[i]? := by
   unfold survives at survived
-  split at survived
-  · cases raw
-  · cases raw
-  · cases raw
+  split at survived <;> try contradiction
   · rcases Bool.or_eq_true_iff.mp survived with known|kept
     · exact Homes.sameSlot raw known
     · exact CallFrame.primitive_frame raw kept
 
 theorem scheduled (obs : Provider.Observed d op s ok t) (survived : survives plan op ok i = true) :
     t[i]? = s[i]? := by
-  unfold survives at survived
-  split at survived
-  · cases obs
-  · cases obs; rfl
-  · cases obs; rfl
-  · rcases Bool.or_eq_true_iff.mp survived with known|kept
-    · exact Homes.sameScheduled obs known
-    · exact CallFrame.scheduled_frame obs kept
+  cases obs <;> try rfl
+  case cleared => contradiction
+  all_goals apply Range.set_other; simpa [survives,ne_comm] using survived
 
 def Valid (holds : List α → Slots → Prop) (q : CheckedProc) (fs : List α) (s : Slots) :=
   s.size = q.decl.slots.length ∧ holds fs s

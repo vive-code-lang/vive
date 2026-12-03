@@ -8,10 +8,16 @@ open Vive.Surface Vive.Surface.Effects
 
 private def row (f : CheckedFunction) := (bodyView f, f.effects)
 
+def typeView (env : TypeEnv) := {env with residentInputs := {}}
+
 /-- The pipeline may annotate resident sites after effect admission.
     It retains the declared bounds, resolved callees and inferred effects. -/
 def Same (initial final : CheckedModule) :=
-  initial.types.signatures = final.types.signatures ∧ initial.functions.map row = final.functions.map row
+  typeView initial.types = typeView final.types ∧ initial.functions.map row = final.functions.map row
+
+theorem Same.signatures (h : Same a b) : a.types.signatures = b.types.signatures := by
+  have eq := congrArg TypeEnv.signatures h.1
+  exact eq
 
 theorem Same.refl (m : CheckedModule) : Same m m := ⟨rfl,rfl⟩
 theorem Same.trans (h : Same a b) (j : Same b c) : Same a c := ⟨h.1.trans j.1,h.2.trans j.2⟩
@@ -46,7 +52,7 @@ private theorem resolved (ok : Ownership.Signatures.resolved m = .ok out) : Same
 
 def Admits (units : Array (String × ParsedModule)) (externals exports : Names) (out : CheckedModule) :=
   ∃ env raw checked, Elaboration.checkPrepared units env externals exports = .ok raw ∧
-    check raw exports = .ok checked ∧ Same checked out
+    check raw exports = .ok checked ∧ Concurrency.validate checked = .ok () ∧ Same checked out
 
 theorem pipeline (ok : Pipeline.checkUnits units imports provider pub ext one refusal params = .ok p) :
     Admits units ext pub p.checked := by
@@ -57,8 +63,8 @@ theorem pipeline (ok : Pipeline.checkUnits units imports provider pub ext one re
   obtain ⟨e,_,ok⟩ := bind_ok ok
   obtain ⟨raw,made,ok⟩ := bind_ok ok
   obtain ⟨after,done,ok⟩ := bind_ok ok
-  obtain ⟨_,_,ok⟩ := bind_ok ok
-  refine ⟨e,raw,after,made,done,?_⟩
+  obtain ⟨_,validation,ok⟩ := bind_ok ok
+  refine ⟨e,raw,after,made,done,validation,?_⟩
   dsimp only at ok
   split at ok
   · obtain ⟨state,res,ok⟩ := bind_ok ok
@@ -78,7 +84,7 @@ theorem Admits.function (h : Admits units ext pub out) (found : f ∈ out.functi
     ∃ env m g, Elaboration.checkPrepared units env ext pub = .ok m ∧
       g ∈ m.functions ∧ g.decl = f.decl ∧ g.calls = f.calls ∧
       ("spawn" ∈ f.effects ↔ Required m f.decl.name.text) ∧ Authorized m pub := by
-  obtain ⟨env,m,after,made,ok,same⟩ := h
+  obtain ⟨env,m,after,made,ok,_,same⟩ := h
   obtain ⟨body,seen,eq,effect⟩ := same.member found
   obtain ⟨decl,calls⟩ := body_fields eq
   have exact_ := functions ok seen

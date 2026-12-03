@@ -11,10 +11,10 @@ variable {i : Nat} {w : World} {rs : Array Row} {args : Slots}
 
 theorem extended_size : (privateBanks w rs k).1.size = rs.size+k := by simp [privateBanks]
 
-private theorem untouched (room : i < rs.size) : (privateBanks w rs k).1[i]? = rs[i]? := by
+theorem untouched (room : i < rs.size) : (privateBanks w rs k).1[i]? = rs[i]? := by
   simp [privateBanks,Array.getElem?_append,room]
 
-private theorem local_name (outside : rs.size ≤ i) (at_ : (privateBanks w rs k).1[i]? = some r) :
+theorem local_name (outside : rs.size ≤ i) (at_ : (privateBanks w rs k).1[i]? = some r) :
     r.bank = w.nextBank + (i-rs.size) := by
   have inside := (Array.getElem?_eq_some_iff.mp at_).1
   rw [extended_size] at inside
@@ -23,7 +23,7 @@ private theorem local_name (outside : rs.size ≤ i) (at_ : (privateBanks w rs k
   cases at_
   rfl
 
-private theorem unowned {q : CheckedProc} (local_ : args.size ≤ i) (r : Row) :
+theorem unowned {q : CheckedProc} (local_ : args.size ≤ i) (r : Row) :
     Minted r (entrySlots q args)[i]! := by
   intro token xs held
   have bound := Ownership.inFrame held
@@ -33,20 +33,17 @@ private theorem unowned {q : CheckedProc} (local_ : args.size ≤ i) (r : Row) :
   obtain ⟨_,bad⟩ := entry_local_byte q args i local_ live
   contradiction
 
-private structure Born (base prefixLen count i : Nat) (y : Resident) : Prop where
+structure Born (base prefixLen count i : Nat) (y : Resident) : Prop where
   first : prefixLen ≤ i
   last : i < prefixLen+count
   name : y.name = base+(i-prefixLen)
   minted : y.minted
 
-/-- A new frame gathers bank identities in actual order and gives each
-    local slot a fresh name from the private interval. -/
-theorem enter (q : CheckedProc) (width : rs.size = args.size) :
-    Flow (frame args rs) w.nextBank
-      (frame (entrySlots q args) (privateBanks w rs q.decl.locals.length).1)
-      (w.nextBank+q.decl.locals.length) := by
-  apply Flow.extend (s := frame args rs) (t := frame (entrySlots q args) (privateBanks w rs q.decl.locals.length).1)
-    (n := w.nextBank) (m := w.nextBank+q.decl.locals.length) (by omega) id (fun _ _ h => h) (Born w.nextBank rs.size q.decl.locals.length)
+theorem Born.extend {base width count : Nat} {src dst : Nat → Option Resident}
+    (source : ∀ i y, dst i = some y → (∃ x, src i = some x ∧ x.since y) ∨ Born base width count i y) :
+    Flow ⟨Nat,src⟩ base ⟨Nat,dst⟩ (base+count) := by
+  apply Flow.extend (s := ⟨Nat,src⟩) (t := ⟨Nat,dst⟩) (n := base) (m := base+count)
+    (by omega) id (fun _ _ h => h) (Born base width count)
   · intro i j x y a b eq
     change Nat at i j
     obtain ⟨_,_,_,_⟩ := a
@@ -57,6 +54,16 @@ theorem enter (q : CheckedProc) (width : rs.size = args.size) :
     change Nat at i
     obtain ⟨_,_,_,ok⟩ := a
     exact ⟨by omega,by omega,ok⟩
+  · exact source
+
+/-- A new frame gathers bank identities in actual order and gives each
+    local slot a fresh name from the private interval. -/
+theorem enter (q : CheckedProc) (width : rs.size = args.size) :
+    Flow (frame args rs) w.nextBank
+      (frame (entrySlots q args) (privateBanks w rs q.decl.locals.length).1)
+      (w.nextBank+q.decl.locals.length) := by
+  apply Born.extend (width := rs.size) (src := (frame args rs).get)
+    (dst := (frame (entrySlots q args) (privateBanks w rs q.decl.locals.length).1).get)
   · intro i y got
     change Nat at i
     obtain ⟨_,at_,slot⟩ := Table.frame_get.mp got

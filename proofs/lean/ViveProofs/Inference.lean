@@ -2,6 +2,9 @@
 import ViveProofs.Inference.Anchors
 import ViveProofs.Inference.Shadowing
 import ViveProofs.Inference.Discovery.Examples
+import ViveProofs.Inference.Discovery.Replacement.Finish
+import ViveProofs.Inference.Headers.Decide
+import ViveProofs.Inference.Persistence.Published
 
 /-! Surface constraint generation for the scalar expression fragment of
     S-INFER-001. The source judgment `Equations` gives each expression
@@ -21,12 +24,27 @@ import ViveProofs.Inference.Discovery.Examples
     between two unanchored literals. Constant evaluation and the rest of
     declaration admission occur later.
 
+    `Headers.infer_positions` uses a declaration name and a parameter
+    or result position as the source identity. Its ground assignments
+    interpret the declared headers, imports, record constructors,
+    numeric templates and lexical bodies. `Headers.prepare_iff` states
+    the source conditions on parameter names, modes, origins and
+    result annotations. Given those conditions and one compatible
+    derivation with unambiguous calls,
+    the production private-input pass returns exactly the written or
+    eligible forced types. Preparation itself establishes allocation,
+    separation of holes and correspondence with source positions.
+    `Headers.infer_order` compares separate preparations of the same
+    distinct declarations in different orders, including the
+    renumbering of all their slots.
+
     For S-INFER-001/002/004, `Discovery.inferred_iff` proves that
     the production worklist determines an original input or result slot
     exactly when the prepared annotations and all lexical body equations
     force its type. The source profile covers literals, names, unary
     and binary operators, calls whose heads are independent of context,
-    aliases, typed bindings, guards, loops and returns. A call can be a
+    aliases, typed bindings, guards, loops and returns. A fallible launch
+    introduces the worker result type and await reads that slot. A call can be a
     procedure, record constructor, conversion or numeric template.
     `Discovery.pick_installed` derives the two omitted inputs of a
     helper returning `pick(flag,x)` from the fixed Bool parameter and
@@ -44,6 +62,24 @@ import ViveProofs.Inference.Discovery.Examples
     and its consuming finalizer with a scalar Result. It describes a
     resource hole initially independent of the other slots. The
     ordinary body checks follow this pass.
+
+    `Persistence.statements_keep` covers all successful statement
+    traversals, including task scopes. Each model after the traversal
+    satisfies the initial equations. `Persistence.solve_keeps`
+    includes defaults and operation checks. For every authored name
+    outside the reserved instance namespace, `Persistence.checkPrepared_result`
+    shows the return type supplied to body generation agrees with
+    the emitted result. `Persistence.checkProgram_output` carries the
+    source-position answers into each successfully checked function
+    across the entire instance queue. Its premise is a compatible
+    source derivation with unambiguous call heads.
+
+    `Discovery.Replacement.finishScan_iff` characterizes the batch
+    of unresolved replacements at the end of a discovery round.
+    Given allocated endpoints and a common assignment, the new
+    answers are exactly the scalar types forced by their equalities.
+    Existing answers come from the independently acquired contracts.
+    This batch result takes the recorded pairs as input.
 
     For S-INFER-002, `Shadowing.observed_field` specifies field binding
     in the private-input worklist. Before the aggregate type is known,

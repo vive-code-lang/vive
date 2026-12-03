@@ -173,23 +173,28 @@ private theorem no_seed (noneStart : code.any VacantSuffix.seeds = false)
 
 /-- The admission pass skips procedures without a literal initialization.
     This shortcut preserves its answer at every declared site. -/
-theorem suppressed_put (best : PrincipalAssignment g code a) (bound : pc < code.size) (hit : a pc = some s) :
+theorem suppressed_fact (best : PrincipalFacts g code a) (bound : pc < code.size) (hit : a pc = some f) :
     (VacantSuffix.analyze code g.plan (g.caller.mayRefuse g.withoutErr)).any (·.provesPut pc op) =
-      (put? s.vacancy op).isSome := by
+      (put? f op).isSome := by
   by_cases seeded : code.any VacantSuffix.seeds
   · simp only [VacantSuffix.analyze, seeded, if_true, pure_bind]
-    obtain ⟨rows, run, equal⟩ := solve_project best (by omega)
+    obtain ⟨rows, run, _⟩ := Flat.solve_finer VacantSuffix.outcomes_monotone best.1 (by omega)
+    have equal := (Flat.principal VacantSuffix.outcomes_monotone run).unique best bound
+    change VacantSuffix.solve code _ _ = _ at run
     split <;> rename_i computed
     · cases Option.some.inj (run.symm.trans computed)
-      have atPC := equal pc bound
-      simp only [project, hit, Option.map_some] at atPC
+      have atPC := equal.trans hit
       change (put? (Flat.lookup rows pc).join op).isSome = _
       rw [atPC]; rfl
     · rw [run] at computed; contradiction
   · simp only [VacantSuffix.analyze, if_neg seeded]
-    have empty := (principal_facts best).unseeded (fun _ _ _ e => no_seed (Bool.eq_false_iff.mpr seeded) e)
-      bound (show project a pc = some s.vacancy by simp [project, hit])
+    have empty := best.unseeded (fun _ _ _ e => no_seed (Bool.eq_false_iff.mpr seeded) e) bound hit
     rw [empty]; rfl
+
+theorem suppressed_put (best : PrincipalAssignment g code a) (bound : pc < code.size) (hit : a pc = some s) :
+    (VacantSuffix.analyze code g.plan (g.caller.mayRefuse g.withoutErr)).any (·.provesPut pc op) =
+      (put? s.vacancy op).isSome :=
+  suppressed_fact (principal_facts best) bound (by simp [project,hit])
 
 /-- The predicate used in the production slot walk returns exactly the
     refusal bit of the joint declarative solution, on the same graph and

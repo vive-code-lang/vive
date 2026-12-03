@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Analysis.BitClosure
 import Vive.Core.IR.Program
 import Vive.Core.ValueInputs
 import Vive.Core.SourceScope
@@ -7,12 +8,12 @@ namespace Vive.Core.Check.LoanLiveness
 
 /-- Reads before an operation and definitions on each exit. Failure of a primitive
     preserves its inputs. Calls use the callee's two occupancy signatures. -/
-private structure Edge where
+structure Edge where
   written : Nat := 0
   live : Nat := 0
   deriving Inhabited
 
-private structure Uses where
+structure Uses where
   read : Nat := 0
   yes : Edge := {}
   no : Edge := {}
@@ -57,9 +58,11 @@ private def uses (callees : Std.HashMap String Proc) (d : Proc) (slots : Array S
       | .take => {(read u i) with yes := u.yes.define i false}
       | .clear => {u with yes := u.yes.define i false}) (fun u _ => u)
     let parents := match op with
-      | .lendOctets dst src | .object (.view dst src ..) | .borrow dst src _ | .borrowCell dst src _
+      | .lendOctets dst src | .object (.view dst src ..) | .object (.project dst src ..)
+      | .borrow dst src _ | .borrowCell dst src _
       | .openSlice dst src .. | .openSpan dst src .. | .openWindow ⟨dst,src,_,_,_⟩
       | .compactLast dst src | .move src dst => [(dst,src)]
+      | .host (.get dst src _) => if slots[dst]!.ty == Ty.bytes then [(dst,src)] else []
       | .caseOf src _ fields _ | .unpack src fields => fields.map (·,src)
       | _ => []
     {info with parents := parents.filter fun (i,_) => slots[i]!.ty.isLoan && slots[i]!.origins.isNone}
@@ -102,20 +105,7 @@ private def retainPositions (canRefuse : Op → Bool) (d : Proc) (slots : Array 
     | _ => pure ()
   return info.mapIdx fun pc u => {u with read := u.read ||| seen[pc]!.getD 0}
 
-/-- Expand possible parent links only from live values. A seed or a parent
-    reached twice is scheduled once, including through cyclic reborrows. -/
-private def close (parents : Array (List Nat)) (seed : Nat) : Nat := Id.run do
-  let mut bits := seed
-  let mut pending := seed
-  while pending != 0 do
-    let lowest := pending - (pending &&& (pending-1))
-    pending := pending - lowest
-    let i := lowest.log2
-    for j in parents[i]?.getD [] do
-      unless bits.testBit j do
-        bits := bits ||| bit j
-        pending := pending ||| bit j
-  return bits
+open Vive.Analysis.BitClosure (close)
 
 private def liveBefore (canRefuse : Op → Bool) (code : Array Instr) (info : Array Uses)
     (parents : Array (List Nat)) : Array Nat :=
@@ -166,11 +156,20 @@ def bindingSites (p : Program) (d : Proc) (code : Array Instr) (pc holder : Nat)
       sites := sites.insert d.body[i]!.location
   return sites.toList
 
-/-- Insert edge-local lifetime ends in the executable graph. A dead reference
-    has no destructor. The checker still verifies that every surviving child
-    keeps its parent, including on a refusal or backedge. -/
-def elaborate (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet String) (d : Proc) (code : Array Instr) : Proc × Array Instr := Id.run do
-  if !d.locals.any (·.ty.isLoan) then return (d,code)
+/-- Decisions for the original instruction positions. Inserting an
+    edge-local lifetime end uses these facts at the source and target. -/
+structure Plan where
+  slots : Array Slot
+  locals : List Nat
+  mask : Nat
+  octets : Std.HashMap Nat Nat
+  canRefuse : Op → Bool
+  info : Array Uses
+  live : Array Nat
+  first : Std.HashSet Nat
+
+def plan (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet String) (d : Proc)
+    (code : Array Instr) : Plan := Id.run do
   let body := ValueInputs.bodyScope d
   let slots := body.slots.toArray
   let locals := slots.toList.zipIdx.filterMap fun (s,i) =>
@@ -195,34 +194,53 @@ def elaborate (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet Stri
   let narrow := fun (e : Edge) => {written := e.written &&& tracked, live := e.live &&& tracked : Edge}
   let info := info.map fun u => {u with read := u.read &&& tracked, yes := narrow u.yes, no := narrow u.no}
   let (live,first) := holdUntilJoin code info (liveBefore canRefuse code info parents)
+  return {slots,locals,mask,octets,canRefuse,info,live,first}
+
+/-- Prepend a release at the end of the current graph, pointing to
+    the previous destination. A returned octet descriptor points to
+    the lifetime end or a previously inserted return. -/
+def Plan.edge (p : Plan) (d : Proc) (pc dst : Nat) (e : Edge)
+    (ops : Array Instr) (lines : Array Line) : Nat × Array Instr × Array Line :=
+  let ends := p.mask &&& without (e.after p.live[pc]!) p.live[dst]!
+  if ends == 0 then (dst,ops,lines) else
+    let loans := p.locals.filter (ends.testBit ·)
+    let line := {location := d.body[pc]!.location, content := "end loans" :: loans.map (p.slots[·]!.name) : Line}
+    let next := (ops.size,ops.push (.step (.endLoans loans) dst dst),lines.push line)
+    if p.octets.isEmpty then next else
+      loans.foldl (init := next) fun (pc,ops,lines) i =>
+        match p.octets[i]? with
+        | none => (pc,ops,lines)
+        | some root =>
+          let op : Op := .returnOctets i root (p.slots[i]!.ty == .mutbytes)
+          let release := {line with content := ["return octets", p.slots[i]!.name, p.slots[root]!.name]}
+          (ops.size,ops.push (.step op pc pc),lines.push release)
+
+@[inline] def Plan.insert (p : Plan) (d : Proc) (pc : Nat) (ins : Instr)
+    (ops : Array Instr) (lines : Array Line) : Array Instr × Array Line :=
+  let u := p.info[pc]!
+  match ins with
+  | .step op yes no =>
+    let (a,body,source) := p.edge d pc yes u.yes ops lines
+    let (b,body,source) := if p.canRefuse op then p.edge d pc no u.no body source
+      else if yes != no && p.first.contains pc then (no,body,source)
+      else (a,body,source)
+    (body.set! pc (.step op a b),source)
+  | _ => (ops,lines)
+
+def Plan.apply (p : Plan) (d : Proc) (code : Array Instr) : Proc × Array Instr := Id.run do
   let mut ops := code
   let mut lines := d.body
   for h : pc in [:code.size] do
-    let ins := code[pc]
-    let u := info[pc]!
-    let edge := fun (dst : Nat) (e : Edge) (ops : Array Instr) (lines : Array Line) =>
-      let ends := mask &&& without (e.after live[pc]!) live[dst]!
-      if ends == 0 then (dst,ops,lines) else
-        let loans := locals.filter (ends.testBit ·)
-        let line := {location := d.body[pc]!.location, content := "end loans" :: loans.map (slots[·]!.name) : Line}
-        let next := (ops.size,ops.push (.step (.endLoans loans) dst dst),lines.push line)
-        if octets.isEmpty then next else
-          loans.foldl (init := next) fun (pc,ops,lines) i =>
-            match octets[i]? with
-            | none => (pc,ops,lines)
-            | some root =>
-              let op : Op := .returnOctets i root (slots[i]!.ty == .mutbytes)
-              let release := {line with content := ["return octets", slots[i]!.name, slots[root]!.name]}
-              (ops.size,ops.push (.step op pc pc),lines.push release)
-    match ins with
-    | .step op yes no =>
-      let (a,body,source) := edge yes u.yes ops lines
-      let (b,body,source) := if canRefuse op then edge no u.no body source
-        else if yes != no && first.contains pc then (no,body,source)
-        else (a,body,source)
-      ops := body.set! pc (.step op a b)
-      lines := source
-    | _ => pure ()
+    let result := p.insert d pc code[pc] ops lines
+    ops := result.1
+    lines := result.2
   return ({d with body := lines},ops)
+
+/-- Insert edge-local lifetime ends in the executable graph. A dead reference
+    has no destructor. The checker still verifies that every surviving child
+    keeps its parent, including on a refusal or backedge. -/
+def elaborate (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet String) (d : Proc) (code : Array Instr) : Proc × Array Instr :=
+  if !d.locals.any (·.ty.isLoan) then (d,code)
+  else (plan callees withoutErr d code).apply d code
 
 end Vive.Core.Check.LoanLiveness

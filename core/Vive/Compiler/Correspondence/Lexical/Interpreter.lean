@@ -7,7 +7,7 @@ import Vive.Compiler.Correspondence.Regions.Evaluator
     iterations along a nested path. The relational specification covers
     all finite paths. -/
 namespace Vive.Compiler.Correspondence.Lexical
-abbrev Answerer := String → List UInt64 → Option (Option UInt64)
+abbrev Answerer := String → List UInt64 → Option (Option Packet)
 def permits (p : Answerer) (e : Event) := p e.name e.args = some e.answer
 abbrev Interpreter (r : Region Event α β) := Region.Evaluator permits r
 
@@ -57,6 +57,16 @@ def after (a : Interpreter r) (b : Interpreter s) : Interpreter (Lexical.after r
 def select (cond : Scalar) (a : Interpreter r) (b : Interpreter s) : Interpreter (Lexical.select cond r s) :=
   (compute (choice cond)).seq ((a.cases b).cases (.pure Sum.inr))
 
+private def handlers (arms : Arms) {r : Fin arms.size → Action} (cases_ : ∀ i, Interpreter (r i)) :
+    Interpreter (fun (x : Fin arms.size × Scope) tr out => arms.handler r x.1 x.2 tr out) :=
+  let one := fun (i : Fin arms.size) => (cases_ i).seq (.pure (Flow.remove arms[i].names.length))
+  ⟨fun n p a => (one a.1).exec n p a.2,fun {_ _ a _ _} h => (one a.1).sound h,
+    fun {a _ _} h => (one a.1).enough h⟩
+
+def inspect (arms : Arms) (e : Scalar) {r : Fin arms.size → Action} (cases_ : ∀ i, Interpreter (r i)) :
+    Interpreter (arms.run e r) :=
+  (compute (arms.subject e)).seq ((handlers arms cases_).cases (.pure Sum.inr))
+
 def iteration (cond : Scalar) (b : Interpreter r) : Interpreter (Lexical.iteration cond r) :=
   (select cond b (.pure (fun (s : Scope) => (.inr (.leave s) : Flow)))).seq (.pure Flow.recur)
 
@@ -73,6 +83,7 @@ def Block.interpreter : (b : Block) → Interpreter b.run
   | .done => .pure Sum.inl
   | .declare n d e b => Interpreter.after (compute (enter true n.text d e)) (b.interpreter.seq (.pure Flow.pop))
   | .assign n d e b => Interpreter.after (compute (enter false n.text d e)) b.interpreter
+  | .inspect _ e arms cases_ b => Interpreter.after (Interpreter.inspect arms e (fun i => (cases_ i).interpreter)) b.interpreter
   | .branch _ e y n b => Interpreter.after (Interpreter.select e y.interpreter n.interpreter) b.interpreter
   | .loop _ e body b => Interpreter.after (Interpreter.iteration e body.interpreter).loop b.interpreter
   | .count n _ v a b => Interpreter.count n.text v a.interpreter b.interpreter
@@ -82,7 +93,7 @@ def Block.interpreter : (b : Block) → Interpreter b.run
 def Procedure.interpreter (p : Procedure) : Interpreter p.run :=
   (Region.Evaluator.pure (arguments p)).seq (p.body.interpreter.cases (.pure Sum.inr))
 
-abbrev Output := List Event × Option UInt64
+abbrev Output := List Event × Option Packet
 
 private def publish : Option (List Event × Flow) → Option Output
   | some (log,.inr (.answer r)) => some (log,r)

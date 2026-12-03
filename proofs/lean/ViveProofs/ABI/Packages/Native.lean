@@ -93,7 +93,7 @@ theorem preflight (w : Words) (input : Contracts.supplied w a c.schema.shape.wid
 geometry refuse before any worker step, even with zero worker fuel. -/
 theorem rejected (calls : p.image.adapter.Calls worker)
     (bad : ¬c.schema.shape.legal w 0 ∨ ¬Tuple.DestinationsOK p.image.adapter dst) :
-    p.image.adapter.invoke worker (Tuple.args w c.schema.shape.width) dst caller fuel =
+    p.image.adapter.invoke worker (Tuple.args w c.schema.shape.width) dst caller fuel p.unit.definitions =
       .returned false none caller := by
   unfold TupleAdapter.invoke
   rw [if_pos calls,p.admission]
@@ -111,8 +111,8 @@ declared linkage, with the raw arguments in order. -/
 theorem entered (calls : p.image.adapter.Calls worker) (ok : c.schema.shape.legal w 0)
     (ranges : Tuple.DestinationsOK p.image.adapter dst) :
     let xs := Tuple.args w c.schema.shape.width
-    p.image.adapter.invoke worker xs dst caller fuel =
-      p.image.adapter.finish dst caller (worker.run worker.address fuel ⟨worker.entry,worker.storage xs⟩) := by
+    p.image.adapter.invoke worker xs dst caller fuel p.unit.definitions =
+      p.image.adapter.finish dst caller (Program.inUnit p.unit.definitions worker fuel (worker.storage xs)) := by
   have good := (c.schema.shape.plan_iff c.schema.parameters.valid).mpr ok
   have pass := (Tuple.range_decision _ p.image.shape.ranges).mpr ranges
   simp only [TupleAdapter.invoke,if_pos calls,p.admission,good,if_pos pass]
@@ -121,11 +121,10 @@ theorem entered (calls : p.image.adapter.Calls worker) (ok : c.schema.shape.lega
 initialized, the caller observes those exact words in order. -/
 theorem publishes (calls : p.image.adapter.Calls worker) (ok : c.schema.shape.legal w 0)
     (ranges : Tuple.DestinationsOK p.image.adapter dst) (objects : Tuple.Objects p.image.adapter dst caller)
-    (ran : worker.run worker.address fuel
-      ⟨worker.entry,worker.storage (Tuple.args w c.schema.shape.width)⟩ = .returned true work)
+    (ran : Program.inUnit p.unit.definitions worker fuel (worker.storage (Tuple.args w c.schema.shape.width)) = .returned true work)
     (f : Nat → Int) (ready : ∀ j < p.output.width, TupleAdapter.read work (c.schema.shape.width+j) = some (f j)) :
     Tuple.Delivered false dst ((List.range p.output.width).map f) caller
-      (p.image.adapter.invoke worker (Tuple.args w c.schema.shape.width) dst caller fuel) := by
+      (p.image.adapter.invoke worker (Tuple.args w c.schema.shape.width) dst caller fuel p.unit.definitions) := by
   have h := Tuple.delivered p.image.adapter (work := work) objects ranges f
     (by simpa only [p.image.shape.outputs,Tuple.Shape.arity p.image.shape] using ready)
   rw [p.image.shape.resultStyle,p.image.shape.outputs] at h

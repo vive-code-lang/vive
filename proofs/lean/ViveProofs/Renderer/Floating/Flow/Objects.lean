@@ -1,0 +1,68 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.FloatingC.Flow
+import ViveProofs.Renderer.Floating.Objects
+import ViveProofs.Renderer.Words.Formula
+
+/-!
+# Word expressions in a floating worker's physical store
+
+The unsigned value of each input comes from its logical word slot
+or literal. The common word-expression lemma interprets the parsed
+expression using these operand values. A destination write preserves
+the complete physical relation, including all neighboring IEEE slots.
+A conditional jump selects the same label as the Core comparison.
+-/
+
+namespace ViveProofs.Renderer.Floating.Flow
+
+open Vive.Core Native Reference
+open Vive.C.Floating (Worker Fragment Platform)
+open Vive.C.Scalar (Variable Address Store)
+open Native.FloatingC.Workers (layout Signature)
+open Native.ScalarC.Workers (Formula)
+open Arithmetic.Floating (read_word_iff)
+open Renderer.Workers (WordVal)
+
+variable {w : Worker} {addr : Address} {store : Store} {slots : Slots} {form : Formula}
+
+theorem size (sig : Signature q w) : w.vars.length = q.decl.slots.length := by
+  have params := congrArg List.length sig.1
+  have locals := congrArg List.length sig.2
+  simp only [List.length_map] at params locals
+  simp [Vive.C.Scalar.Worker.vars, Proc.slots, params, locals]
+
+theorem arg {arg : Arg} (obj : Objects w addr store slots) (actual : (layout w).arg arg = some e)
+    (read : readArg slots arg = .ok v) : WordVal (lookup addr store) e v := by
+  obtain ⟨_, emitted, val⟩ := obj.values.word ((read_word_iff ..).mp read)
+  cases Option.some.inj (emitted.symm.trans actual)
+  exact val
+
+theorem assign (obj : Objects w addr store slots) (inside : dst < slots.size) (place : w.vars[dst]? = some var)
+    (type_ : var.ty = .u64) (expression : form.targetAt (layout w) = some e) (value : Words.value slots form = .ok n)
+    (site : w.fetch label = some (FloatingC.Flow.assignment var e next)) :
+    ∃ after, w.step host addr ⟨label, store⟩ = .running ⟨Vive.C.label next, after⟩ ∧
+      Objects w addr after (slots.set! dst (some (.word n))) := by
+  obtain ⟨cell, exists_, kind, writable⟩ := obj.allocated dst var place
+  have ops : Words.OperandValues (layout w) (lookup addr store) slots form := fun _ _ {_ _} => arg obj
+  obtain ⟨t, eval⟩ := Words.formula_eval_of ops expression value
+  let f : Fragment := ⟨none, var.place, .integer e, Vive.C.label next⟩
+  have computed : Performs host (lookup addr store) f.rhs f.branch "" .u64 (some (.word n)) :=
+    .assign rfl eval rfl
+  have ran := Performs.exec computed exists_ (kind.trans type_) writable
+  refine ⟨install addr store var.place (some (.word n)), ?_, obj.install place inside type_ rfl⟩
+  change w.fetch label = some (.transfer f) at site
+  simp only [Worker.step, site, ran]
+  rfl
+
+theorem test (obj : Objects w addr store slots)
+    (lhs : (layout w).arg x = some a) (rhs : (layout w).arg y = some b)
+    (left : readArg slots x = .ok u) (right : readArg slots y = .ok v)
+    (site : w.fetch label = some (FloatingC.Flow.branch cmp a b yes no)) :
+    w.step host addr ⟨label, store⟩ = .running ⟨Vive.C.label (if cmp.eval u v then yes else no), store⟩ := by
+  have eval := Words.cmp cmp (arg obj lhs left) (arg obj rhs right)
+  unfold Test at eval
+  simp only [Worker.step, site, FloatingC.Flow.branch, Vive.C.Floating.redirect]
+  rw [eval]
+  cases cmp.eval u v <;> rfl
+
+end ViveProofs.Renderer.Floating.Flow

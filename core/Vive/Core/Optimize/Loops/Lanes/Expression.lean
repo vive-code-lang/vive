@@ -33,6 +33,7 @@ inductive Term where
   | extent (view : Nat)
   | binary (op : Bin) (left right : Value)
   | magnitude (word : Value)
+  | zeros (side : BitEnd) (word : Value)
   | select (test : Test) (yes no : Value)
   deriving Inhabited, Repr
 
@@ -136,6 +137,7 @@ def Term.upperBound (bounds : StoredWord.Bounds) : Term → Nat
   | .gather _ l _ => l.maxValue.toNat
   | .scalar op => scalarCap op
   | .extent _ => StoredWord.wordMax
+  | .zeros .. => 64
   | .magnitude x => StoredWord.argBound bounds (x.boundArg bounds)
   | .binary op x y => StoredWord.binBound bounds op (x.boundArg bounds) (y.boundArg bounds)
   | .select test yes no =>
@@ -184,7 +186,7 @@ def Term.operands : Term → List Value
   | .read _ | .extent _ => []
   | .gather _ _ i => [i]
   | .binary _ a b => [a,b]
-  | .magnitude x => [x]
+  | .magnitude x | .zeros _ x => [x]
   | .select test a b => [test.left,test.right,a,b]
   | .scalar op =>
     let collect := fun (v : Value) => (modify (v :: ·) : StateM (List Value) Unit)
@@ -247,6 +249,7 @@ private def Lap.scalarOp (lap : Lap) (d : Nat) (op : ScalarInstr) : Option Lap :
 
 def Lap.scalar (lap : Lap) (ty : Nat → Ty) : Op → Option Lap
   | .set d x => do return lap.bind d (← lap.read x)
+  | .countZeros side d x => do return lap.term d (.zeros side (← lap.read x))
   | .bin op d x y => do
     return lap.term d (.binary op (← lap.read x) (← lap.read y))
   | .select cmp d x y a b => do

@@ -51,6 +51,7 @@ theorem Faithful.history (ok : Faithful oracle live reports)
     History reports (live host) ops (live last) := by
   induction path generalizing ops with
   | done => cases seen; rfl
+  | branch _ ih => exact ih seen
   | call ran _ _ ih =>
     rw [observed,List.mapM_cons] at seen
     obtain ⟨_,issued,rest⟩ := Option.bind_eq_some.mp seen

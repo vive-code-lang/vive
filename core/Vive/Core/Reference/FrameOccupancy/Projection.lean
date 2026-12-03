@@ -3,6 +3,8 @@ import Vive.Core.Reference.FrameOccupancy.Storage
 
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 
+variable {resources : Resources}
+
 theorem Shaped.field {i : Nat} (product : Shaped rs (.product ts) (.record vs))
     (declared : ts[i]? = some ty) (selected : vs[i]? = some v) : Shaped rs (layout rs ty) v := by
   cases product with

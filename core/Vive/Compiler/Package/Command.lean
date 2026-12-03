@@ -64,8 +64,10 @@ private def interfaceTypes (u : Unit) : List String := Id.run do
   return names.toList
 
 private def emit (input output : String) : IO PUnit := do
-  let r : Recipe ← read input
-  let product ← IO.ofExcept (render r)
+  let request ← JsonInput.readFile input
+  let product ← IO.ofExcept <| match request with
+    | .arr _ => fromJson? request >>= renderState
+    | _ => (fromJson? request >>= render).map NativeProduct.files
   IO.FS.writeFile output product.code
   IO.FS.writeFile (output ++ ".remarks") (toJson product.remarks).compress
   if let some header := product.header then IO.FS.writeFile (output ++ ".h") header
@@ -75,8 +77,14 @@ private def run (mode input output : String) : IO PUnit := do
     | "admit" => do
       let r : SourceRequest ← read input
       let deps ← r.imports.mapM (fun f => read (α := Unit) f)
-      let old ← r.previous.elim (pure []) (fun f => read f)
-      let ⟨result,modules,paths,prepared,_⟩ ← admitSources r deps old
+      let mut old := #[]
+      let mut encoded : Std.HashMap String String := {}
+      if let some f := r.previous then
+        for line in ← IO.FS.lines f do
+          let row : String × Previous ← IO.ofExcept (JsonInput.parse line >>= fromJson?)
+          old := old.push row
+          encoded := encoded.insert row.1 line
+      let ⟨result,modules,paths,prepared,_⟩ ← admitSources r deps old.toList
       let rules := prepared.rules
       let clients := result.image.members.filterMap fun m =>
         m.signature.linkageOrigin.map fun _ =>
@@ -94,7 +102,11 @@ private def run (mode input output : String) : IO PUnit := do
           if let "import" :: name :: _ := d.words then moduleNames := moduleNames.insert name
           for name in d.missingCalls?.getD [] do
             missingCalls := missingCalls.insert name
-      IO.FS.writeFile (output ++ ".memo") (toJson result.cache).compress
+      -- A hit restored this exact key and its frame facts. Keep their encoding.
+      let hits := Std.HashSet.ofList result.reused
+      IO.FS.withFile (output ++ ".memo") .write fun h => do
+        for row in result.cache do
+          h.putStrLn (if hits.contains row.1 then encoded[row.1]! else (toJson row).compress)
       pure <| (toJson result.toAdmissionReport).mergeObj (Json.mkObj [("files",toJson paths),("logical",prepared.logical),
         ("moduleNames",toJson moduleNames.toList),("interfaceTypes",toJson (interfaceTypes result.image)),
         ("logicalUses",toJson prepared.uses),("missingCalls",toJson missingCalls.toList),("entryRanges",Json.mkObj ranges),("clientSignatures",Json.mkObj clients)])

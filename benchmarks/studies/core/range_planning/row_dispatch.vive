@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+places: word
+arithmetic wrapping
+
+fn visit(edit dst:mutbytes, a:bytes, b:bytes, which size)
+  static for (stride, read) in [(1,u8), (2,u16le), (4,u32le), (8,u64le)]
+    if size == stride
+      static for k in [1,2,3,4]
+        if which == k
+          for i in 0..(dst.len / stride)
+            x = a.read[i * stride]
+            y = b.read[i * stride]
+            dst.read[i * stride] = (x >> k) ^ y

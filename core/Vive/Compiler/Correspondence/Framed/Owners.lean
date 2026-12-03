@@ -55,6 +55,7 @@ def openRecord (site : Site) (header : Phrase) (body : Read Unit) : Read Unit :=
   unless consume || kind.val.text == "edit" do throw "expected edit or move"
   let key := Surface.Frame.symbolText token.val
   let root ← name key
+  request root (if consume then .take else .edit)
   let parts ← fields key words
   let owner := OpenRecord.mk root parts consume
   effect site "unpack" (root :: parts)

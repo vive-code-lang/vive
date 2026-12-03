@@ -78,9 +78,12 @@ private def unary (e : Expr) (t : Token) (x : Term) : Term :=
     | "&" => borrow t.toSite x.term dst
     | "move" => move t.toSite x.term dst
     | "-" =>
+      if let .name n := x.term then
+        if n.isDecimal then return ← decimal n true dst
       if let some number := negative? e then
         if (← fixedDestination? dst).isSome then return ← put t.toSite dst number
-      minus t (← x.toInput.word) dst
+      let v ← if decimals x.term then x.toInput.number x.term dst else x.toInput.word
+      minus t v dst
     | other => throw s!"unsupported unary operator '{other}'"
 
 private def readPacked (site : Site) (path : String) (args : List Input) (index : Input)
@@ -100,7 +103,9 @@ def term (e : Expr) : Term :=
   | .propagate _ arg =>
     let x := term arg
     {scalar e x.eval with produce? := x.produce?}
-  | .name n => scalar e fun dst => do put n.toSite dst (← name n.text)
+  | .name n => scalar e fun dst => do
+    if n.isDecimal then return ← decimal n false dst
+    put n.toSite dst (← name n.text)
   | .literal site n => scalar e fun dst => put site dst (toString n)
   | .boolean site b => scalar e fun dst => assignBool site dst b
   | .field base _ => scalar e (readPlace e (term base).toInput none)

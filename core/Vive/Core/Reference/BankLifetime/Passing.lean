@@ -10,7 +10,7 @@ instance (width ids) : Decidable (Passable width ids) := by unfold Passable; inf
 
 variable {ids skip : List Nat} {ss args parked : Slots} {rs : Array Row} {i j : Nat}
 
-private def route (ids : List Nat) (i : Nat) : Nat ⊕ Nat → Prop
+def route (ids : List Nat) (i : Nat) : Nat ⊕ Nat → Prop
   | .inl j => ids[j]? = some i
   | .inr k => k = i ∧ i ∉ ids
 
@@ -21,7 +21,7 @@ private theorem forward (unique : ids.Nodup) (p : route ids i x) (q : route ids 
   · exact (p.2 (List.mem_of_getElem? q)).elim
   · exact congrArg Sum.inr (p.1.trans q.1.symm)
 
-private theorem backward (p : route ids i x) (q : route ids j x) : i = j := by
+theorem backward (p : route ids i x) (q : route ids j x) : i = j := by
   cases x
   · exact Option.some.inj (p.symm.trans q)
   · exact p.1.symm.trans q.1
@@ -56,7 +56,7 @@ theorem dispatch (allowed : Passable rs.size ids) (apart : ∀ i ∈ ids, i ∉ 
     simp only [List.mem_append,not_or] at keep
     exact ⟨i,⟨r,v⟩,frame_get.mpr ⟨keep.1,bank,same.symm.trans slot⟩,⟨rfl,keep.2⟩,.same _ _⟩
 
-private theorem received {vals kept : Slots} (retains : Retains vals kept)
+theorem received {vals kept : Slots} (retains : Retains vals kept)
     (unique : ids.Nodup) (actual : ids[j]? = some i) :
     Grows vals[j]! (CallSlots.restore ss ids kept)[i]! := by
   intro token ys owner

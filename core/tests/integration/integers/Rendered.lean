@@ -19,7 +19,7 @@ private def exercise (text : String) (t : CType) (x y : Int) (dst : Nat) (expect
   unless (exit.store dst).bind Cell.contents == some expected do
     throw (IO.userError s!"unexpected store after {text}")
 
-private def worker (image : ScalarC.Image p name symbol u) (x y : Int) (value : Option Int) : IO Unit := do
+private def worker (image : ScalarC.Image p name symbol u rules) (x y : Int) (value : Option Int) : IO Unit := do
   let w := image.definition.worker
   let address := fun place => (w.vars.map Variable.place).idxOf place
   let store : Store := fun i => (w.vars[i]?).map fun v => ⟨v.ty,[x,y,73][i]?,true⟩
@@ -131,14 +131,66 @@ private def groupCase : IO Unit := do
   unless (out 0).bind Cell.contents == some 0 do throw (IO.userError "lost the recursively updated object")
 
 private def countCase : IO Unit := do
+  let header ← IO.FS.readFile "runtime/vive_core.h"
   let (proc,w,text) ← readImage "std/word_byte_lanes.vive" "word_byte_matching_lane"
-  for (mask,rev,expected) in [(0,0,8),(0,1,18446744073709551615),(0x0000800000008000,0,2),(0x0000800000008000,1,6)] do
-    let .returned true store := runWorker text w.address w.blocks.length (w.storage [mask,rev])
-      | throw (IO.userError "expected the lane lookup to return")
-    unless (store 2).bind Cell.contents == some expected do throw (IO.userError "incorrect matching lane")
+  for profile in [Header.Counters.Profile.mk false false, ⟨true,true⟩] do
+    let some calls := Header.Counters.inspect profile header | throw (IO.userError "failed to inspect count helpers")
+    let helpers := calls.library.link .specified 64
+    for (mask,rev,expected) in [(0,0,8),(0,1,18446744073709551615),(1,0,7),(2^63,1,0),
+                                (0x0000800000008000,0,2),(0x0000800000008000,1,6)] do
+      let .returned true store := runWorker text w.address w.blocks.length (w.storage [mask,rev]) helpers
+        | throw (IO.userError "expected the lane lookup to return")
+      unless (store 2).bind Cell.contents == some expected do throw (IO.userError "incorrect matching lane")
   let wrong := text.replace "vv_ctz64" "vv_clz64"
   let some parsed := Parser.parseWorker wrong | throw (IO.userError "expected a valid worker definition")
   if (ScalarC.Workers.certify proc parsed).isOk then throw (IO.userError "validated a reversed bit scan")
+  if (Header.Counters.inspect ⟨false,false⟩ (header.replace "word >>= 1;" "word <<= 1;")).isSome then
+    throw (IO.userError "validated an incorrect portable shift")
+
+private def signExtendCase : IO Unit := do
+  let name := "word_sign_extend"
+  let source ← Vive.Compiler.load "std/signed_arithmetic.vive"
+  let (graph,_) ← IO.ofExcept (source.prepareRoots name)
+  let l ← IO.ofExcept (Lowering.prepare graph name "signed_" false)
+  let unit ← IO.ofExcept l.render
+  let inspect := ScalarC.inspectBody l.graph name (l.toModule.symbol name)
+  let img ← IO.ofExcept (inspect unit)
+  worker img 0x180 8 (some (2^64-128))
+  worker img (2^63) 64 (some (2^63))
+  worker img (2^63) 0 (some 0)
+  worker img 3 65 none
+  for (before,after) in [("ashr64","other_ashr64"), ("value >> k","value >> 1"), ("return -1 -","return 0 -")] do
+    let declarations := unit.declarations.map (·.replace before after)
+    if (inspect {unit with declarations}).isOk then
+      throw (IO.userError s!"accepted a shifted result after changing {before} to {after}")
+
+private def popcountCase : IO Unit := do
+  let source := "std/bit_count.vive"
+  let run := fun (w : Worker) (text : String) (x : Int) =>
+    runWorker text w.address w.blocks.length (w.storage [x])
+  let (_,w,text) ← readImage source "bits_count_ones32"
+  for (x,n) in [(2^64-1,32),(2^63,0),(0xfedcba9876543210,12)] do
+    let .returned true out := run w text x | throw (IO.userError "low-word popcount failed")
+    unless (out 1).bind Cell.contents == some n do throw (IO.userError "incorrect low-word popcount")
+  let (q,_,full) ← readImage source "bits_count_ones"
+  -- This version observes the highest byte of the product.
+  let some dst := q.code.toList.findSome? (fun | .step (.bin .mul i ..) .. => some i | _ => none)
+    | throw (IO.userError "expected the final byte sum")
+  let wrong := full.replace s!"uint64_t s{dst};" s!"uint32_t s{dst};"
+  let some parsed := Parser.parseWorker wrong | throw (IO.userError "expected a valid worker definition")
+  let .returned true out := run parsed wrong (2^64-1) | throw (IO.userError "expected a defined truncated return")
+  unless (out 1).bind Cell.contents == some 0 do throw (IO.userError "expected a lost high byte")
+  if (ScalarC.certifyBody q parsed).isOk then throw (IO.userError "validated a truncated full-word popcount")
+
+private def sumCase : IO Unit := do
+  let (_,w,text) ← readImage "../surface/spec/examples/sum.vive" "sum_to"
+  for n in List.range 22 do
+    let .returned ok out := runWorker text w.address (w.blocks.length * (n+2)) (w.storage [n])
+      | throw (IO.userError "expected the triangular sum to return")
+    let result := (out 1).bind Cell.contents
+    if n ≤ 20 then
+      unless ok && result == some (n*(n+1)/2 : Int) do throw (IO.userError "incorrect triangular sum")
+    else if ok then throw (IO.userError "expected the input bound to refuse")
 
 -- The counter can be reset on every lap, making termination depend on
 -- its input mask. Check both physical and projected control graphs.
@@ -156,6 +208,9 @@ private def loopCase : IO Unit := do
 
 def main : IO Unit := do
   loopCase
+  signExtendCase
+  popcountCase
+  sumCase
   countCase
   groupCase
   selectionCase

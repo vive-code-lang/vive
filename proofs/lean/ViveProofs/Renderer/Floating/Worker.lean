@@ -108,16 +108,22 @@ theorem issued_status (cert : Issued p l name) (conforms : IEEEPlatform platform
     cases bounded
     exact ⟨out, objects, done⟩
 
-structure FileCertificate (files : Vive.Source.Files) (name : String) where
+structure FileCertificate (files : Vive.Source.Files) (name : String)
+    (cert : Checked → Lowering → String → Type := Issued) where
   translation : ViveProofs.Surface.Translation files name
   lowering : Lowering
   prepared : Lowering.prepare translation.selected.graph name "" false = .ok lowering
-  issued : Issued translation.selected.graph lowering name
+  issued : cert translation.selected.graph lowering name
 
-def certifyFile (files : Vive.Source.Files) (name : String) : Result (FileCertificate files name) := do
+def certifyFileWith {cert : Checked → Lowering → String → Type}
+    (inspect : ∀ graph lowering name, Result (cert graph lowering name)) (files : Vive.Source.Files) (name : String) :
+    Result (FileCertificate files name cert) := do
   let tr ← ViveProofs.Surface.certify files name
   match prepared : Lowering.prepare tr.selected.graph name "" false with
-  | .error reason => throw reason
-  | .ok l => return ⟨tr, l, prepared, ← FloatingC.inspect tr.selected.graph l name⟩
+  | .error why => throw why
+  | .ok l => return ⟨tr, l, prepared, ← inspect tr.selected.graph l name⟩
+
+def certifyFile (files : Vive.Source.Files) (name : String) : Result (FileCertificate files name) :=
+  certifyFileWith FloatingC.inspect files name
 
 end ViveProofs.Renderer.Floating

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Check.Flow.MaskProof
+import Vive.Core.Check.Flow.Saturation
 import Vive.Core.Check.Origin
 
 /-! The body-visible frame and the final public declaration share
@@ -83,11 +83,14 @@ theorem layout_types (eq : layout d = layout t) : d.slots.map (·.ty) = t.slots.
 theorem layout_size (eq : layout d = layout t) : d.slots.length = t.slots.length := by
   simpa [layout] using congrArg List.length eq
 
-theorem layout_ty (eq : layout d = layout t) (i : Nat) : d.slots[i]!.ty = t.slots[i]!.ty := by
-  have here := congrArg (fun xs : List Ty => xs[i]?) (layout_types eq)
-  simp only [List.getElem?_map] at here
+theorem layout_home (eq : layout d = layout t) (i : Nat) : home d.slots[i]! = home t.slots[i]! := by
+  have here := congrArg (fun xs : List Slot => xs[i]?) eq
+  simp only [layout,List.getElem?_map] at here
   rw [getElem!_def,getElem!_def]
   cases left : d.slots[i]? <;> cases right : t.slots[i]? <;> simp_all
+
+theorem layout_ty (eq : layout d = layout t) (i : Nat) : d.slots[i]!.ty = t.slots[i]!.ty := by
+  simpa only [home_ty] using congrArg (fun s : Slot => s.ty) (layout_home eq i)
 
 def Origin.config (o : Origin) (b : Body) := Flow.config o.source b.input b.code o.batch.withoutErr (o.batch.plan b)
 

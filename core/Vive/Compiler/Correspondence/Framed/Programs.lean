@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Boundaries
-import Vive.Compiler.Correspondence.Framed.Names
+import Vive.Compiler.Correspondence.Framed.ClosureFrames
 import Vive.Compiler.Correspondence.Framed.Places
 import Vive.Compiler.Correspondence.Framed.Phrases
 import Vive.Compiler.Correspondence.Commands
@@ -28,6 +28,7 @@ def Command.instruction : Command → Source.Instruction
   | .finish ok => .text ["return", if ok then "ok" else "err"]
 
 structure Program where
+  origin : FrameOrigin := .authored
   locals : Array (String × String) := #[]
   commands : Array (Site × Command) := #[]
   calculations : Array Surface.Frame.Calculation := #[]
@@ -40,6 +41,7 @@ def Program.lines (p : Program) (file : String) : Array Source.Line :=
 /-- Core resolves the primitive operands, indexed fields, call grants
     and frame layouts of the interpreted actions in the ordinary way. -/
 def Program.script (p : Program) (s : Frame.Source) (input : Core.Checked) (name origin : String) :=
+  let s := {s with signature := p.origin.signature s.signature}
   Frame.scriptFrom s input name origin (p.locals.map fun (n, ty) => n ++ ":" ++ ty) (p.lines origin)
     p.calculations {} p.reads p.predicates
 
@@ -50,6 +52,7 @@ structure Context where
   clearSuccess : List String
   clearFailure : List String
   shared : Thunk (Std.HashSet String)
+  localCalls : Std.HashMap String Surface.Frame.LocalCall
 
 structure Scope where
   inner : Bool := false
@@ -67,6 +70,9 @@ structure Environment where
   labelCount : Nat := 0
   propagated : Bool := false
   pending : Array (String × Rescue) := #[]
+  uses : Requests := {}
+  workers : Array (String × Program) := #[]
+  helperCount : Nat := 0
   program : Program := {}
 
 abbrev Read := ReaderT Context (StateT Environment (Except String))
@@ -82,7 +88,7 @@ def initial (source : Frame.Source) (origin : String) : Context × Environment :
   let clearSuccess := source.body.logical.elim [] (fun l => l.clearSuccess.filter scalar)
   let clearFailure := source.body.logical.elim [] (fun l => l.clearFailure.filter scalar)
   let calls := source.environment.calls.enter source.declaration.procedure.get!.name
-  return (⟨source, origin, calls, clearSuccess, clearFailure, Thunk.pure {}⟩,
+  return (⟨source, origin, calls, clearSuccess, clearFailure, Thunk.pure {}, {}⟩,
           {types, implicitPlaces := Std.HashSet.ofList (declared.map (·.name))})
 
 def syntaxContext : Read SyntaxContext := do
@@ -90,7 +96,19 @@ def syntaxContext : Read SyntaxContext := do
   let s ← get
   return ⟨c.origin, c.source.body.logical.isSome, s.implicitPlaces.insertMany s.scope.declared⟩
 
-def name (place : String) : Read String := do return (← get).scope.names.place place
+def request (place : String) (mode : Surface.Frame.CallMode) : Read Unit := do
+  unless (← get).uses.outer.isEmpty do
+    modify fun s => {s with uses := s.uses.add place mode}
+
+private def mention (place : String) : Read Unit := do
+  unless (← get).uses.outer.isEmpty do
+    let root := (place.splitOn "[").head!
+    request (root.splitOn ".").head! .read
+
+def name (place : String) : Read String := do
+  let n := (← get).scope.names.place place
+  mention n
+  return n
 
 def typeOf (place : String) : Read (Option String) := do
   let place ← name place
@@ -121,6 +139,7 @@ def introduce (key ty : String) : Read String := do
 
 def ensure (key ty : String) : Read String := do
   let dst ← name key
+  request dst .edit
   if (← get).types.contains dst then return dst
   modify fun st => {st with implicitPlaces := st.implicitPlaces.insert key}
   slot dst ty
@@ -160,11 +179,39 @@ def failure : Read String := do
   modify fun u => {u with pending := u.pending.push (entry, rescue)}
   return entry
 
+/-- Free operands identify the enclosing places visible to a local
+    function. Its direct calls also request all transitively captured
+    inputs in the modes of their originating closure. -/
+private def captureModes (op : String) (args : List String) : Read Unit := do
+  let callees := Source.Targets.indices (op :: args)
+  for (arg, i) in args.zipIdx do
+    unless callees.contains (i+1) || Source.selector op (i+1) do mention arg
+  match op, args with
+  | "move", x :: _ | "drop", x :: _ | "clear", x :: _ => request x .take
+  | "pack", _ :: fields | "inject", _ :: _ :: fields =>
+    for x in fields do request x .take
+  | "call", target :: actuals =>
+    let ctx ← read
+    if let some sig := ctx.calls.find? (Source.Targets.name target) then
+      for (f, n) in sig.frame.formals.zip actuals do request n (sig.mode f)
+    if let some worker := ctx.localCalls[target]? then
+      for (n, mode) in worker.actuals do request n mode
+  | _, _ => pure ()
+
+private def liftedOperands (ctx : Context) (op : String) (args : List String) :=
+  match op, args with
+  | "call", target :: actuals =>
+    match ctx.localCalls[target]? with
+    | none => args
+    | some worker => worker.target :: actuals ++ worker.actuals.map Prod.fst
+  | _, _ => args
+
 def effect (site : Site) (op : String) (operands : List String) (edge : Continuation := .next) : Read Unit := do
   let route ← match edge with
     | .propagate => do pure (Continuation.otherwise (← failure))
     | other => pure other
-  append site (.effect op operands route)
+  unless (← get).uses.outer.isEmpty do captureModes op operands
+  append site (.effect op (liftedOperands (← read) op operands) route)
 
 def pack (site : Site) (r : Surface.Frame.OpenRecord) : Read Unit :=
   effect site "pack" (r.root :: r.parts)
@@ -208,6 +255,7 @@ def nested (action : Read α) : Read α := do
   return a
 
 def resolveTarget (ctx : Context) (spelling : String) : String := Id.run do
+  if ctx.localCalls.contains spelling then return spelling
   let named := ctx.calls.nominals.call spelling
   if let some member := ctx.calls.memberTarget? named then return member
   if let some l := ctx.source.body.logical then

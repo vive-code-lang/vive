@@ -8,10 +8,10 @@ open Scheduler (boot)
 open Interleaving.Hosted (Driver run)
 open FrameOccupancy.Composition (Inputs Failure)
 
-structure Certificate (p : Checked) (name : String) where
+structure Certificate (p : Checked) (name : String) (rule : Classifier := defaultRule) where
   root : CheckedProc
   found : p.findProc? name = some root
-  plan : Covered p
+  plan : Covered p rule
   size : root.decl.args.length ≤ 2^63
 
 private def unsupported (q : CheckedProc) (ins : Instr) : String :=
@@ -24,26 +24,26 @@ private def unsupported (q : CheckedProc) (ins : Instr) : String :=
     | .step op .. => s!"unresolved direct owner origin through {reprStr op}"
     | _ => "unresolved bank transfer"
 
-private def firstGap (p : Checked) (name : String) : Failure := Id.run do
+private def firstGap (p : Checked) (name : String) (rule : Classifier) : Failure := Id.run do
   for q in p.procs do
-    if q.code.isEmpty then return ⟨q.decl.name,none,"empty procedure in bank schedule"⟩
+    if q.code.isEmpty && q.decl.nativeLeaf.isNone then return ⟨q.decl.name,none,"empty procedure in bank schedule"⟩
     for pc in [:q.code.size] do
-      if !allows p q q.code[pc]! then return ⟨q.decl.name,some pc,unsupported q q.code[pc]!⟩
+      if !allows p q q.code[pc]! rule then return ⟨q.decl.name,some pc,unsupported q q.code[pc]!⟩
   return ⟨name,none,"unresolved bank positions"⟩
 
-def certify (p : Checked) (name : String) : Except Failure (Certificate p name) := do
+def certify (p : Checked) (name : String) (rule : Classifier := defaultRule) : Except Failure (Certificate p name rule) := do
   match selected : p.findProc? name with
   | none => throw ⟨name,none,"unknown bank entry"⟩
   | some q =>
     if size : q.decl.args.length ≤ 2^63 then
-      if valid : Covered p then return ⟨q,selected,valid,size⟩
-      throw (firstGap p name)
+      if valid : Covered p rule then return ⟨q,selected,valid,size⟩
+      throw (firstGap p name rule)
     throw ⟨name,none,"argument names overlap the private bank namespace"⟩
 
 variable {args : Slots} {driver : Driver σ}
 
-theorem Certificate.initial (c : Certificate p name) (arity : args.size = c.root.decl.args.length) :
-    Tracked p args (boot c.root args grants mem 17).1 (boot c.root args grants mem 17).2 :=
+theorem Certificate.initial (c : Certificate p name rule) (arity : args.size = c.root.decl.args.length) :
+    Tracked p args (boot c.root args grants mem 17).1 (boot c.root args grants mem 17).2 rule :=
   c.plan.host c.found arity (arity ▸ c.size)
 
 theorem Certificate.prefix (c : Certificate p name) (arity : args.size = c.root.decl.args.length)

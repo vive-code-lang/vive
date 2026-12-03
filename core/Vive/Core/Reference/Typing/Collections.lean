@@ -8,6 +8,8 @@ namespace Vive.Core.Reference.Typed
 open Typing
 open FrameOccupancy.Composition (layout Fact storage storage_sound sparse sparse_sound growth growth_sound octets octets_sound)
 
+variable {resources : Resources}
+
 def collectionOp : Op → Bool
   | .init .. | .sinit .. | .sput .. | .stake .. | .put .. | .take .. | .smove .. | .exchangeField ..
   | .smoveWithin .. | .srotate .. | .reserve .. | .returnOctets .. => true

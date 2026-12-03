@@ -9,6 +9,7 @@ open Core Reference
 comparisons have their own rules because they can consume source actions. -/
 def transfer (regs : Registers) : Op → Option (Bool × Registers)
   | .clear dst | .drop dst => some (true, regs.set! dst .vacant)
+  | .scalar dst (.project src ⟨true,[]⟩) => some (true, regs.set! dst (.deref regs[src]!))
   | .borrow dst src ⟨false,[]⟩ => some (true, regs.set! dst (.reference regs[src]!))
   | .len dst src => some (true, regs.set! dst (.length regs[src]!))
   | .set dst a => some (true, regs.set! dst (regs.read a))
@@ -59,6 +60,18 @@ private theorem opened (match_ : Agrees env regs slots)
 theorem Agrees.transfer (agree : Agrees env regs slots) (step : transfer regs op = some (ok, next))
     (ran : runOp policy slots m op = .ok out) : out.ok = ok ∧ Agrees env next out.slots := by
   cases op <;> try contradiction
+  case scalar dst op =>
+    cases op <;> try contradiction
+    case project src path =>
+      match path with
+      | ⟨true,[]⟩ =>
+        cases step
+        obtain ⟨_,raw,done⟩ := Result.bind_ok ran
+        obtain ⟨v,read,val⟩ := Result.bind_ok raw
+        cases val
+        cases done
+        exact ⟨rfl,agree.put (agree.deref read) dst⟩
+      | ⟨false,_⟩ | ⟨true,_::_⟩ => contradiction
   case borrow dst src path =>
     match path with
     | ⟨false,[]⟩ =>

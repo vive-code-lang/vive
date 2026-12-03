@@ -24,7 +24,7 @@ open Vive.C.Floating (Invocation Platform)
 open Arithmetic.Floating
 
 /-- The mathematical result of the typed C primitive. -/
-def meaning (p : Precision) : Invocation p → Root
+def meaning (p : Precision) {method : Type} : Invocation p method → Root
   | .ofInt n => .known (.rational (decide (n < 0)) n.natAbs 1 0)
   | .convert src x => .known (operand src x)
   | .sqrt _ x => root p x
@@ -33,14 +33,14 @@ def meaning (p : Precision) : Invocation p → Root
 
 def IEEEPlatform (host : Platform) := ∀ p call, (meaning p call).permitted p (host p call)
 
-def canonical : Platform
+def canonical {method : Type} : (p : Precision) → Invocation p method → Raw p
   | p, .ofInt n => pack p (decide (n < 0)) n.natAbs 1 0
   | p, .convert src x => convert src p x
   | p, .sqrt _ x => sqrt p x
   | p, .binary op x y => op.apply p x y
   | p, .fma x y z => fma p x y z
 
-theorem reference_implements (p : Precision) (call : Invocation p) :
+theorem reference_implements (p : Precision) (call : Invocation p method) :
     (meaning p call).bits p (canonical p call) := by
   cases call with
   | ofInt => exact pack_spec _ _ _ _ _ Nat.zero_lt_one

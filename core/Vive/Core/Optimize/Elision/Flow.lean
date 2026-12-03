@@ -128,6 +128,20 @@ private def search (p : CheckedProc) (inputs : Frames) (scope : Scope) (hints : 
       if scope.member dst then
         incoming := incoming.modify dst ((pc,e) :: ·)
         if dst ≤ pc then headers := headers.insert dst
+  -- At a join, try a shortest path from the scope entry before exploring
+  -- longer paths and loop backedges. Keep all predecessor obligations.
+  let mut queue := #[scope.start]
+  let mut visited := (Array.replicate p.code.size false).set! scope.start true
+  for i in [:p.code.size] do
+    if i == queue.size then break
+    let pc := queue[i]!
+    for dst in p.code[pc]!.successors do
+      unless scope.member dst && !visited[dst]! do continue
+      visited := visited.set! dst true
+      queue := queue.push dst
+      incoming := incoming.modify dst fun edges =>
+        let (first,rest) := edges.partition (·.1 == pc)
+        first ++ rest
   return ⟨scope,hints,incoming,headers⟩
 
 /-- Failed searches share an antichain by program counter and linear

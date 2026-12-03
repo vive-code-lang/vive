@@ -84,7 +84,7 @@ theorem lexeme_priority (h : Lexeme mode xs) : power (String.mk xs) = priority (
   | cons c cs =>
     cases h with
     | name n => exact priority_initial (fun bad => (different c bad).1 n.1)
-    | integer n => exact priority_initial (fun bad => (different c bad).2.1 n.first)
+    | number n => exact priority_initial (fun bad => (different c bad).2.1 n.first)
     | punctuation p => exact on_punctuation p
     | quoted _ mark _ => exact priority_initial (fun bad => (different c bad).2.2 mark)
 

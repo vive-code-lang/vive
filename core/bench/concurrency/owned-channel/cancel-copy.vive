@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+private foreign trusted threadsafe nounwind proc pause_raw c mask_pause in value:word ok = err =
+proc masked in data:owner result?:word ok = result err = result
+  set result 71
+  call pause_raw result -> done done
+done:
+  load result data 0 else failed
+  return ok
+failed:
+  return err
+end

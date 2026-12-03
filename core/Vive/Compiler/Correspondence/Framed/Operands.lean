@@ -48,6 +48,12 @@ def indexed? (base : Expr) : Read (Option (String × String)) := do
   let some ty ← typeOf (".".intercalate parts) | return none
   return (← read).source.environment.shapes.indexed? ty
 
+def decimals : Expr → Bool
+  | .name t => t.isDecimal
+  | .unary _ x => decimals x
+  | .binary _ x y => decimals x && decimals y
+  | _ => false
+
 def typeFor : Expr → Read String
   | .propagate _ e => typeFor e
   | .unary op arg => do
@@ -58,8 +64,9 @@ def typeFor : Expr → Read String
     if op.text == "-" then return ← typeFor arg
     return "word"
   | .name n => do
+    if n.isDecimal then return "f64"
     let ty := (← typeOf n.text).getD "word"
-    if (← fixed ty) || ((← read).source.environment.shapes.hostType? ty).isSome then return ty
+    if (← floating ty) || (← fixed ty) || ((← read).source.environment.shapes.hostType? ty).isSome then return ty
     return "word"
   | e@(.field ..) => do
     if let some ty ← hostStorage? e then return ty
@@ -74,6 +81,8 @@ def typeFor : Expr → Read String
       if ← fixed left then return left
       let right ← typeFor b
       if ← fixed right then return right
+      if left == "f32" || right == "f32" then return "f32"
+      if left == "f64" || right == "f64" then return "f64"
     return "word"
   | .call t _ => do
     let target := resolveTarget (← read) t.text

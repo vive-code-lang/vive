@@ -16,7 +16,7 @@ theorem tokens_of_lex (h : lex path text 1 = .ok ts) : valueTokens path text p =
 
 theorem strict_of_untyped (h : valueTokens path text places = .ok ts) (untyped : ¬typedHeads ts) :
     lex path text 1 = .ok ts := by
-  rcases (valueTokens_iff.mp h).2 with strict | fallback
+  rcases valueTokens_iff.mp h with strict | ⟨_,_,fallback⟩
   · exact lex_ok_iff.mpr strict
   · exact (untyped fallback.typed).elim
 
@@ -60,7 +60,7 @@ def GraphValue (path text : String) (out : ParsedModule) : Prop :=
 theorem graph_tree_iff : readGraphUnit path text file = .ok (m,none) ∧ WithoutFrames m.declarations.toList ↔
     GraphValue path text m := by
   rw [raw]
-  have ordinary {ts} (lexed : lex path text 1 = .ok ts) : Parser.Ordinary (start path ts) := ⟨rfl,lex_ranked lexed⟩
+  have ordinary {ts} (lexed : lex path text 1 = .ok ts) : Parser.Ordinary (start path ts) := Parser.Ordinary.ofLex lexed rfl
   constructor
   · rintro ⟨⟨ex,ts,t,lexed,untyped,form⟩,valid⟩
     exact ⟨ex,ts,t,lex_ok_iff.mp lexed,untyped,(module_tree (ordinary lexed)).mp ⟨form,valid⟩⟩

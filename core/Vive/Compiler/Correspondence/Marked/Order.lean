@@ -179,7 +179,7 @@ theorem Certificate.partialOrder (cert : Certificate source q) (count : args.siz
 
 /-- The completed cleanup exchanges settle exactly the first duties.
 The current request transfers the next duty to its designated terminal. -/
-def NextTerminal (live : List Held) (calls : List Exchange) (name : String) (args : Slots) :=
+def NextTerminal (live : List Held) (calls : List Exchange) (name : Target) (args : Slots) :=
   ∃ d, live[calls.length]? = some d ∧ Finalized (live.take calls.length) calls ∧
     name = d.finish.name ∧ args[d.finish.input]! = d.owner
 

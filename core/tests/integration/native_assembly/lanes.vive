@@ -10,8 +10,16 @@ family LaneProbe(instruction, wide)
 
 instantiate LaneProbe(movq, 16)
 
+# A target-only declaration probes the same alternatives without executing asm.
+private asm proc supported in - ok - err -
+  target x86_64 cpu.avx512f cpu.avx512cd
+  target x86_64 cpu.avx2
+end
+
 proc main in result?:word ok result err -
-  call lanes result -> done scalar
+  call supported -> vector scalar
+vector: call lanes result ?
+  return ok
 scalar: set result 1
-done: return ok
+  return ok
 end

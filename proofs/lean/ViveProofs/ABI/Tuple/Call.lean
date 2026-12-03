@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.ABI.Tuple.Arguments
+import ViveProofs.Renderer.Groups.Unit
 
 /-!
 # Complete worker and host execution
@@ -86,19 +87,17 @@ private theorem worker_run (w : Vive.Compiler.ValueABI.Words) (fuel : Nat) :
     let worker := body.image.definition.worker
     let start := worker.storage (args w n)
     let ref := exec graph policy fuel (frame body.image.proc (entryArgs n (n+k) w)) [] m
-    Agreement worker worker.address m ref (worker.run worker.address fuel ⟨worker.entry,start⟩) ∧
+    Agreement worker worker.address m ref (Program.inUnit unit.definitions worker fuel start) ∧
       Publishes body.image.proc ref := by
   obtain ⟨_,typed⟩ := body.typed
-  have h := validated_result (policy := policy) (m := m) body.image typed
-    (indexed body.image).distinct (initialized body w) (aligned pub_.shape body w) fuel
-  simpa only [runWorker,body.image.definition.parsed] using h
+  exact Renderer.Groups.unit_result body.image typed (initialized body w) (aligned pub_.shape body w) fuel
 
 /-- Whenever the wrapper admits its inputs and destinations, the two
 emitted definitions agree with Reference for every worker budget. -/
 theorem behavior (raw : admitted (pub_.adapter.lookup (args w n)) pub_.adapter.checks = some true)
     (objects : Objects pub_.adapter dst caller) (ranges : DestinationsOK pub_.adapter dst) (fuel : Nat) :
     Behavior byValue dst caller n k m (exec graph policy fuel (frame body.image.proc (entryArgs n (n+k) w)) [] m)
-      (runTuple text body.image.definition.text (args w n) dst caller fuel) := by
+      (runTuple text body.image.definition.text (args w n) dst caller fuel unit.definitions) := by
   have pass := (range_decision _ pub_.shape.ranges).mpr ranges
   obtain ⟨step,produces⟩ := worker_run (policy := policy) (m := m) pub_ body w fuel
   simp only [runTuple,pub_.parsed,body.image.definition.parsed,TupleAdapter.invoke,if_pos body.called,raw,if_pos pass]
@@ -108,12 +107,12 @@ theorem behavior (raw : admitted (pub_.adapter.lookup (args w n)) pub_.adapter.c
 payload follow the failure convention even when the outputs lack values. -/
 theorem refusal (raw : admitted (pub_.adapter.lookup (args w n)) pub_.adapter.checks = some true)
     (ref : exec graph policy fuel (frame body.image.proc (entryArgs n (n+k) w)) [] m = .ok (.returned false slots,m)) :
-    runTuple text body.image.definition.text (args w n) dst caller fuel = declined byValue k caller := by
+    runTuple text body.image.definition.text (args w n) dst caller fuel unit.definitions = declined byValue k caller := by
   obtain ⟨step,_⟩ := worker_run (policy := policy) (m := m) pub_ body w fuel
   rw [ref] at step
   simp only [runTuple,pub_.parsed,body.image.definition.parsed,TupleAdapter.invoke,if_pos body.called,raw]
   split
-  · generalize body.image.definition.worker.run _ _ _ = status at *
+  · generalize Program.inUnit _ _ _ _ = status at *
     cases status with
     | undefined => exact step.elim
     | running => cases step

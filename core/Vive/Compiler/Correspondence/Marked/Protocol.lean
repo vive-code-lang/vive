@@ -36,7 +36,7 @@ inductive Protocol where
   | unsupported (reason : String)
   | again (values : List Binding)
   | returns (ok : Bool) (outputs : List Binding)
-  | call (target : String) (inputs : List Binding) (next : Bool → Protocol)
+  | call (target : Target) (inputs : List Binding) (next : Bool → Protocol)
   | test (guard : Test) (next : Bool → Protocol)
 
 inductive Allows (env : Tape) : Observation → Protocol → List Exchange → Prop where

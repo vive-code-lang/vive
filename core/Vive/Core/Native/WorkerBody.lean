@@ -139,7 +139,7 @@ private def Emitter.versionBody (e : Emitter) (v : Optimizer.Version e.proc)
 private def versionGate (v : Optimizer.Version p) (n : Nat) : Nat :=
   (match v.guard with | .iteration _ => n | .entry _ => 2*n) + v.header
 
-private structure WorkerCode where
+structure WorkerCode where
   declarations : Statement
   first : Statement
   blocks : List Statement
@@ -147,7 +147,7 @@ private structure WorkerCode where
 
 private def entryGate (pc : Nat) := label pc ++ "_entry"
 
-private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
+def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
     (sites : List Parallel.Site) (plans : List (List Nat)) (mode : Optimizer.Body)
     (choice : Loops.Selection e.proc e.storedWords) : Result WorkerCode := do
   let mut counted := #[]
@@ -185,10 +185,10 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
     else #[]
   let opens := Std.HashSet.ofList (nests.toList.map Prod.fst)
   let closes := Std.HashSet.ofList (nests.toList.map Prod.snd)
-  let mut body := #[]
-  let mut next := 0
-  for (ins,i) in code do
-    if sites.any (fun s => s.inside i) then continue
+  -- Choose the scalar or optimized statement for this PC. A fused
+  -- load group also records the first PC outside its covered range.
+  let block := fun (ins : Instr) (i next : Nat) => do
+    let mut next := next
     let implementation := choice.implementationAt? i
     let latch := latches[i]?
     let stmt : Statement ← match ins with
@@ -263,7 +263,14 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
       | some (.lap (.peeled trip)) => do
         pure (gate ++ (← e.shortLap plans mode trip) ++ "\n" ++ original)
       | _ => pure original
-    body := body.push (e.atPC i (redirect i text))
+    return (redirect i text,next)
+  let mut body := #[]
+  let mut next := 0
+  for (ins,i) in code do
+    if sites.any (fun s => s.inside i) then continue
+    let (text,cursor) ← block ins i next
+    body := body.push (e.atPC i text)
+    next := cursor
   let countedBodies ← counted.toList.mapM (e.countedBody plans mode redirect)
   let fast ← versions.toList.mapM (fun v => e.versionBody v code plans redirect)
   return ⟨Statement.join "\n" declarations.toList, .jump (enter none (label 0)), body.toList,
@@ -271,15 +278,14 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
 
 /-- Conditional code shares ordinary blocks, fallbacks and cleanup labels
     across target profiles. Label use is tracked through the alternatives. -/
-private def WorkerCode.under (test : String) (a b : WorkerCode) : WorkerCode :=
+def WorkerCode.under (test : String) (a b : WorkerCode) : WorkerCode :=
   let branch := fun x y => if x == y then x else Statement.target test x y
   ⟨branch a.declarations b.declarations, branch a.first b.first, a.blocks.zipWith branch b.blocks,
     branch a.auxiliary b.auxiliary⟩
 
-private def Emitter.emitBody (e : Emitter) (tableWords : TableReader) (code : List (Instr × Nat))
-    (sites : List Parallel.Site) (plans : List (List Nat)) (frame : SelectedFrame e.proc e.storedWords)
-    (declaration : String) (entry : List String := []) :
-    Result String := do
+def Emitter.mergedCode (e : Emitter) (code : List (Instr × Nat))
+    (sites : List Parallel.Site) (plans : List (List Nat)) (frame : SelectedFrame e.proc e.storedWords) :
+    Result WorkerCode := do
   let (_,base) :: alternatives := frame.targets | unreachable!
   let lower := e.bodyCode code sites plans frame.variant.mode
   let blocks ← lower base
@@ -287,6 +293,13 @@ private def Emitter.emitBody (e : Emitter) (tableWords : TableReader) (code : Li
   for (target,choice) in alternatives do
     if choice.chosenIds != base.chosenIds then
       body := (← lower choice).under (if target == .speed then Target.speed else "") body
+  return body
+
+def Emitter.emitBody (e : Emitter) (tableWords : TableReader) (code : List (Instr × Nat))
+    (sites : List Parallel.Site) (plans : List (List Nat)) (frame : SelectedFrame e.proc e.storedWords)
+    (declaration : String) (entry : List String := []) :
+    Result String := do
+  let body ← e.mergedCode code sites plans frame
   let entry := entry.map Statement.text
   let entry := (e.finiteCaller.map e.finitePrelude).toList ++ entry
   let entry := match e.bytePrefix with
@@ -310,7 +323,7 @@ private def Emitter.emitBody (e : Emitter) (tableWords : TableReader) (code : Li
   let prelude := prelude ++ present body.declarations ++ entry ++ ["  " ++ body.first]
   return e.sourceFunction declaration prelude (body.blocks ++ present body.auxiliary) exits
 
-private def WorkerPlan.emitWorker (w : WorkerPlan) (read : LinearByteFold.ReadTable)
+def WorkerPlan.emitWorker (w : WorkerPlan) (read : LinearByteFold.ReadTable)
     (prototype : String) (code : List (Instr × Nat))
     (sites : List Parallel.Site) (region : Option Region.Emission) : Result String := do
   let e := w.toEmitter
@@ -348,23 +361,29 @@ private def WorkerPlan.emitWorker (w : WorkerPlan) (read : LinearByteFold.ReadTa
 -- A checked resident procedure returns the selected item on both ordinary
 -- exits. Lend its initialized C slot directly. A fault may instead discharge
 -- the other parked owners, so faulting workers retain the cursor/unwind body.
-private def Emitter.residentBody? (e : Emitter) (prototype : String) :
+def Emitter.residentBody? (e : Emitter) (prototype : String) :
     Result (Option String) := do
   if e.banked then return none
   let some edit := e.graph.residentEdits.lookup e.proc.decl.name | return none
   if e.faulty.contains e.proc.decl.name then return none
-  let .buf elem ← e.typeAt edit.root | return none
   let root := e.place edit.root
-  let first := e.place edit.first
-  let count := e.place edit.count
   let index := e.place edit.index
-  let cell := e.layout.typedCell elem root (first ++ " + " ++ index)
+  let (invalid,cell) ← match ← e.typeAt edit.root, edit.window with
+    | .slots elem, none =>
+      pure ("!" ++ e.layout.slotFunction elem "has" ++ "(&" ++ root ++ ", " ++ index ++ ")",
+        e.layout.typedCell elem root index)
+    | .buf elem, some (start,size) =>
+      let first := e.place start
+      let count := e.place size
+      pure (first ++ " > " ++ root ++ ".len || " ++ count ++
+        " > " ++ root ++ ".len - " ++ first ++ " || " ++ index ++ " >= " ++ count,
+        e.layout.typedCell elem root (first ++ " + " ++ index))
+    | _, _ => throw "invalid resident edit owner"
   let values := e.inputs[edit.target]?.getD []
   let actual := fun pos value => (if values.contains pos then "" else "&") ++ value
   let arguments := actual 0 cell :: edit.stateArgs.zipIdx.map (fun (i,j) => actual (j+1) (e.place i))
   let symbol := e.toModule.symbol edit.target
-  return some (prototype ++ " {\n  if (" ++ first ++ " > " ++ root ++ ".len || " ++ count ++
-    " > " ++ root ++ ".len - " ++ first ++ " || " ++ index ++ " >= " ++ count ++
+  return some (prototype ++ " {\n  if (" ++ invalid ++
     ") return false;\n  return " ++ symbol ++ "(" ++ String.intercalate ", " arguments ++ ");\n}")
 
 /-- Private banks are owned by this activation. The body borrows their
@@ -381,7 +400,7 @@ private def Emitter.activation (e : Emitter) (prototype body : String) (count : 
     s!"  int status = {call};"] ++ cleanup ++ ["  return status;"]
   body ++ "\n\n" ++ e.sourceHelper (C.function prototype (lines.map Statement.text))
 
-private def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
+def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
     (prototype : String) (sites : List Parallel.Site) :
     Result String := do
   let e := w.toEmitter

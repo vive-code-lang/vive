@@ -1,4 +1,5 @@
 import Vive.Core.Native.Scan
+import Vive.Core.Native.Mask
 import Vive.Core.Native.Scalar
 import Vive.Core.Native.ObjectAccess
 import Vive.Core.ValueInputs
@@ -95,6 +96,11 @@ def Instructions.tableDeclaration (words : Array UInt64) (width : WordWidth) : S
 private def Emitter.joinName (e : Emitter) (pc : Nat) : String :=
   e.toModule.symbol e.proc.decl.name ++ "_joined_" ++ toString pc
 
+def trampoline (channel : Bool) (call : String) : Mask.Region where
+  prepare := if channel then ["  vive_channel_local = frame->channel;"] else []
+  invoke := "  frame->ok = " ++ call ++ ";"
+  publish := if channel then ["  frame->channel = vive_channel_local;"] else []
+
 def Emitter.joinTrampoline (e : Emitter) (s : Parallel.Site) : Result String := do
   let name := e.joinName s.gate
   let callee ← lookupProc e.graph s.right.name
@@ -107,10 +113,9 @@ def Emitter.joinTrampoline (e : Emitter) (s : Parallel.Site) : Result String := 
   let args := s.right.slots.zipIdx.map fun (_,j) => "frame->s" ++ toString j
   let invoke := e.toModule.symbol s.right.name ++ "(" ++ String.intercalate ", "
     ((if e.frames.banked s.right.name then ["frame->banks"] else []) ++ args) ++ ")"
-  return String.intercalate "\n" (["typedef struct {"] ++ (if e.frames.banked s.right.name then ["  struct vive_row *const *banks;"] else []) ++ fields ++ (if channel then ["  struct vive_channel_observation channel;"] else []) ++ ["  bool ok;", "} " ++ name ++ "_frame;",
-    "static void *" ++ name ++ "(void *arg) {", "  " ++ name ++ "_frame *frame = arg;",
-    "  if (pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, NULL)) abort();",
-    (if channel then "  vive_channel_local = frame->channel;\n" else "") ++ "  frame->ok = " ++ invoke ++ ";"] ++ (if channel then ["  frame->channel = vive_channel_local;"] else []) ++ ["  return NULL;", "}"])
+  let head := String.intercalate "\n" (["typedef struct {"] ++ (if e.frames.banked s.right.name then ["  struct vive_row *const *banks;"] else []) ++ fields ++ (if channel then ["  struct vive_channel_observation channel;"] else []) ++ ["  bool ok;", "} " ++ name ++ "_frame;",
+    "static void *" ++ name ++ "(void *arg) {", "  " ++ name ++ "_frame *frame = arg;"])
+  return head ++ "\n" ++ Mask.render (Mask.child (trampoline channel invoke)) ++ "\n}"
 
 def Emitter.joined (e : Emitter) (s : Parallel.Site) : Result Statement := do
   let name := e.joinName s.gate
@@ -253,6 +258,9 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       let expr := e.layout.viewABI.readField e.layout.hostViews (r src) record member ty
       return success (s!"{r dst} = {expr};")
     | .get dst src idx =>
+      if (← e.typeAt src) == .slice .bytes then
+        let cell := e.layout.typedCell .bytes (r src) (position idx) true
+        return elementAccess (s!"{position idx} < {r src}.len") s!"{r dst} = {cell};"
       let .host (.slice elem) ← e.typeAt src | throw "expected a host slice"
       let cell := e.layout.viewABI.element e.layout.namePrefix e.layout.hostViews (r src) (position idx) elem
       let assign := s!"{r dst} = {cell};"
@@ -280,10 +288,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let expr := match x with
       | .lit v => a (.lit (side.count v))
       | .reg slot =>
-        let count := if side == .low then "vv_ctz64"
-          else if (e.storedWords.bound? pc slot).any (· < UInt32.size) then "vv_clz64_from32"
-          else "vv_clz64"
-        s!"{count}({a x})"
+        C.countZeros side ((e.storedWords.bound? pc slot).any (· < UInt32.size)) (a x)
     return success (r i ++ " = " ++ expr ++ ";")
   | .bin f i x y =>
     let scalar := fun () => success (r i ++ " = " ++ binExpr e.layout.namePrefix f (a x) (a y) ++ ";")

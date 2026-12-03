@@ -11,8 +11,10 @@ private theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.
     ∃ w, product.host? = some w ∧ w.code ∈ product.unit.definitions ∧
       r.inlineHost? = .ok product.inline? := by
   unfold Vive.Compiler.Package.render at emitted
-  simp only [host,if_true,pure_bind] at emitted
   obtain ⟨⟨g,l⟩,_,emitted⟩ := Result.bind_ok emitted
+  obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
+  unfold Vive.Compiler.Package.renderUnit at emitted
+  simp only [host,if_true,pure_bind] at emitted
   split at emitted <;> split at emitted
   all_goals
     obtain ⟨_,_,emitted⟩ := Result.bind_ok emitted
@@ -22,7 +24,7 @@ private theorem assembled (r : Recipe) (host : r.host) (emitted : Vive.Compiler.
     obtain ⟨_,rendered,emitted⟩ := Result.bind_ok emitted
     obtain ⟨_,_,last⟩ := Result.bind_ok emitted
     cases last
-    have present := Exports.rendered_wrapper l rendered (List.mem_cons_self ..)
+    have present := Exports.wrapper_included l rendered _ (List.mem_cons_self ..)
     exact ⟨w,rfl,present,embedded⟩
 
 /-- A successful host emission includes the external wrapper as one

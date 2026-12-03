@@ -27,7 +27,7 @@ structure Positions where
 private structure Local where
   name : Surface.Token
   slot : Nat
-  grant? : Option Bool
+  grant? : Option (Surface.Ty × Bool)
 
 private structure Loop where
   before : List Surface.Stmt
@@ -48,7 +48,7 @@ private def locals (c : Expression.Source) (params : Array Surface.ParamDecl)
   let mut out := []
   for (param, slot) in params.zipIdx do
     let ty := c.fn.params[slot]!.2
-    let grant? := if c.types.isResource ty then some (param.mode == .view) else none
+    let grant? := if c.types.isResource ty then some (ty,param.mode == .view) else none
     out := ⟨param.name,slot,grant?⟩ :: out
   for (st, i) in before.zipIdx do
     let .bind name _ _ := st | throw "requires local bindings before the loop"
@@ -59,15 +59,15 @@ private def locals (c : Expression.Source) (params : Array Surface.ParamDecl)
 private def load (bindings : List Local) : Body.Action Unit := do
   for l in bindings do
     match l.grant? with
-    | some access => grant l.name access (.input l.slot)
+    | some (ty,access) => grant l.name ty access (.input l.slot)
     | none => bindName l.name (.atom (.input l.slot))
 
 private def capture (l : Local) : Body.Action Binding := do
   match ← lookup l.name.text, l.grant? with
   | .atom value, none => return ⟨l.slot,value⟩
-  | .grant key, some view =>
+  | .grant key, some (ty,view) =>
     let some saved := (← current).grants[key]? | missing "missing incoming grant"
-    unless saved.borrowed == view do missing "grant mode changed"
+    unless saved.ty == ty && saved.borrowed == view do missing "grant mode changed"
     return ⟨l.slot,saved.value⟩
   | _, _ => missing s!"unsupported carried value '{l.name.text}'"
 
@@ -100,20 +100,18 @@ private def visit (c : Expression.Source) (loop : Loop) (pos : Positions) (bindi
 def read (c : Expression.Source) (records : List Record) (pos : Positions) : Result Plan := do
   let .function fn := c.fn.decl.value | throw "requires a function"
   let .statements stmts := fn.body | throw "requires a statement body"
-  let .result good bad := c.fn.result | throw "requires a scalar Result"
-  discard <| domain c.types good
-  discard <| domain c.types bad
+  let frame ← Body.interface c
   let loop ← split stmts.toList
   let some info := c.fn.exprs[loop.limit.site.key]? | throw "missing endpoint type"
   if (← domain c.types info.type).signed then throw "requires a nonnegative endpoint"
   let bindings ← locals c fn.params loop.before pos
   let start := do
-    entry c fn.params
+    entry c frame
     block c loop.before
     let stop ← word (← eval c loop.limit)
     again pos bindings (.literal 0) stop
   let phase := fun (body : Body.Action Unit) =>
-    Procedure.mk ⟨fn.params.size,fn.params.size+1⟩ (body.run {records} fun _ _ => .unsupported "body without return")
+    Procedure.mk frame.ports (body.run {records} fun _ _ => .unsupported "body without return")
   return ⟨⟨pos.index,pos.endpoint⟩,phase start,phase (visit c loop pos bindings)⟩
 
 end Vive.Compiler.Correspondence.Marked.Counted

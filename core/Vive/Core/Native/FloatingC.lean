@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.FloatingC.Workers
+import Vive.C.Floating.Header
 import Vive.Core.Native.Lowering
 import Vive.Core.Native.Prepare
 
@@ -47,5 +48,15 @@ def inspect (p : Checked) (l : Lowering) (name : String) : Result (Issued p l na
   match rendered : l.render with
   | .error why => .error why
   | .ok u => (inspectUnit p name (l.toModule.symbol name) u).map fun image => ⟨u, rendered, image⟩
+
+/-- Numerical primitives read from the emitted function body. -/
+def Issued.primitives (cert : Issued p l name) := C.Floating.Worker.primitives cert.image.definition.worker
+
+abbrev Link (cert : Issued p l name) :=
+  C.Floating.Header.Binding cert.unit cert.image.definition.text cert.image.definition.worker
+
+def Issued.withHeader? (cert : Issued p l name) (header : C.Floating.Header.Certificate profile text) :
+    Option (Link cert profile text) :=
+  C.Floating.Header.bind? _ _ _ header
 
 end Vive.Core.Native.FloatingC

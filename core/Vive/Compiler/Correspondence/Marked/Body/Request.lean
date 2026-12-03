@@ -15,7 +15,7 @@ open Core Reference
 
 /-- One source call after the given sequence of replies, reached before
 the source has initiated a return or implicit cleanup. -/
-inductive Requests (env : Tape) (name : String) (args : Slots) : Script → List Exchange → Prop where
+inductive Requests (env : Tape) (name : Target) (args : Slots) : Script → List Exchange → Prop where
   | request (given : Fits env inputs args) : Requests env name args (.call name inputs next) []
   | call (target : r.name = callee) (given : Fits env inputs r.args)
       (rest : Requests env name args (next r.ok) tail) :
@@ -36,7 +36,7 @@ private theorem Evaluates.after (stop : Evaluates env script before exit_)
 
 /-- A prepared request belongs to the current source expression or to
 the finalizer at the head of its remaining cleanup stack. -/
-def Issues (env : Tape) (script : Script) (calls : List Exchange) (name : String) (args : Slots) :=
+def Issues (env : Tape) (script : Script) (calls : List Exchange) (name : Target) (args : Slots) :=
   Requests env name args script calls ∨
   ∃ before tail site why pending mode, calls = before ++ tail ∧
     Evaluates env script before (.cleanup site why pending mode) ∧
@@ -48,7 +48,7 @@ private theorem issues (seen : Allows env (.request name args) (Script.protocol 
   | unsupported => cases seen
   | stop x =>
     cases x with
-    | success | again => cases seen
+    | success | output | again => cases seen
     | cleanup site why pending mode => exact .inr ⟨[],calls,site,why,pending,mode,rfl,.stop,seen.nextTerminal⟩
   | test t k ih =>
     cases seen with

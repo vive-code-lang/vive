@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Floating.Worker
+import ViveProofs.Renderer.Floating.Flow.Optimized
 
 /-!
 # VC-007 · IEEE instructions in emitted C
@@ -17,4 +17,21 @@ observes the raw result bits and the store.
 captured source files. `issued_refinement` and `issued_canonical` give
 termination and result agreement for every declared input, with either
 permitted or canonical NaNs. `issued_status` covers every finite prefix.
+
+`issued_required` and `required_status` restrict the numerical
+assumptions to the primitives in the selected definition. `issued_bits`
+proves deterministic results for any platform when the function only
+operates on encodings. `Header.linked_refinement` and `linked_reference`
+compose these results with the parsed `ieee.h` helpers and their scope
+in the rendered C unit, including byte-exact bitcasts and concrete
+selection of the library or builtin square root.
+
+`Flow.certifyFile` also supports word computations, comparisons,
+jumps and cycles between floating operations. `Flow.issued_required`
+tracks every finite execution prefix and `Flow.Paired.terminates`
+proves a fuel bound when all control-flow edges advance. If the
+arithmetic consists of integer-to-float conversions, each permitted
+result is unique and `Flow.issued_unique` gives deterministic agreement.
+`Flow.Optimized.certifyFile` connects such a worker through optimizer
+correspondence to the original procedure’s public observations.
 -/

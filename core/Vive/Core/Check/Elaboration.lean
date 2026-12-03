@@ -23,10 +23,10 @@ private def Builder.frame (b : Builder) (visible : Proc) : Proc :=
   if b.slots.size == b.originalArity then visible else
     {visible with locals := b.slots.extract visible.args.length b.slots.size |>.toList}
 
-private def Builder.addLine (b : Builder) (line : Line) :=
+def Builder.addLine (b : Builder) (line : Line) :=
   {b with lines := (b.lines ++ b.before).push line, before := #[]}
 
-private def Builder.literal (b : Builder) (d : Proc) (line : Line) (token : String) : Result (Builder × String) := do
+def Builder.literal (b : Builder) (d : Proc) (line : Line) (token : String) : Result (Builder × String) := do
   if token.front == '"' then
     let (name,pool) := ByteLiterals.bind b.byteLiterals (← ByteLiterals.decode token) line.location
     if pool.size == b.byteLiterals.size then return (b,name)
@@ -46,7 +46,7 @@ private inductive Operand where
 private def Operand.actual? : Operand → Option (Nat × Option CallWindow)
   | .discard => none | .place _ i w => some (i,w)
 
-private def call (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d visible : Proc)
+def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d visible : Proc)
     (b : Builder) (line : Line) (pc : Nat) (invocation : Vive.Source.Invocation)
     (matchResults : Std.HashSet String) : Result Builder := do
   let ⟨spec,source,edge⟩ := invocation
@@ -158,7 +158,7 @@ def needsPreparation (d : Proc) :=
 def prepareLine (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d visible : Proc)
     (matchResults : Std.HashSet String) (b : Builder) (pc : Nat) (line : Line) : Result Builder := do
   if let some invocation ← line.content.call? then
-    return ← call p scope methods d visible b line pc invocation matchResults
+    return ← prepareCall p scope methods d visible b line pc invocation matchResults
   let mut b := b
   let mut resolved := line
   for i in byteLiteralOperands line do

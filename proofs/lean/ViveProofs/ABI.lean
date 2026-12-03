@@ -19,4 +19,7 @@ checks a complete word wrapper and its worker in the issued C unit.
 `Tuple.source_to_c` and `Tuple.c_to_source` relate its published results
 to the original graph when the optimizer link succeeds. For a package
 member, `Packages.Emitted.attach` proves the same correspondence for
-the external definition or the selected inline header body. -/
+the external definition or the selected inline header body.
+`ValueABI.Results.postflight` checks the encoding of every successful
+result. `Tuple.direct_encoding`, `Tuple.optimized_encoding` and
+`Packages.Call.canonical` transfer it to the actual C return or stores. -/
