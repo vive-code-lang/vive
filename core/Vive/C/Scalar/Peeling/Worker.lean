@@ -15,7 +15,7 @@ structure Pair (hot cold : Worker) where
   named : hot.name = cold.name
   params : hot.params = cold.params
   locals : hot.locals = cold.locals
-  shifts : hot.shifts ⊆ cold.shifts
+  helpers : hot.helpers ⊆ cold.helpers
   entry : plan.label hot.entry = cold.entry
   fresh : plan.need hot.entry = none
   checked : ∀ pc src, hot.fetch pc = some src → CheckedPoint hot cold plan pc src
@@ -26,7 +26,7 @@ def plain (w : Worker) : Pair w w :=
     named := rfl
     params := rfl
     locals := rfl
-    shifts := fun _ h => h
+    helpers := fun _ h => h
     entry := rfl
     fresh := rfl
     checked := fun _ b hit => ⟨b,hit,.same ⟨rfl,by simp [Plan.Keeps]⟩⟩
@@ -47,8 +47,8 @@ def validate (hot cold : Worker) : Except String (Pair hot cold) := do
   if e : hot = cold then return e ▸ plain hot
   let p := propose hot
   if h : hot.name = cold.name ∧ hot.params = cold.params ∧ hot.locals = cold.locals ∧
-      hot.shifts ⊆ cold.shifts ∧ p.label hot.entry = cold.entry ∧ p.need hot.entry = none ∧ cold.fetch "" = none then
-    let ⟨named,params,locals,shifts,entry,fresh,unknown⟩ := h
+      hot.helpers ⊆ cold.helpers ∧ p.label hot.entry = cold.entry ∧ p.need hot.entry = none ∧ cold.fetch "" = none then
+    let ⟨named,params,locals,helpers,entry,fresh,unknown⟩ := h
     let ok ← all hot cold p hot.blocks
     have present : ∀ pc b, hot.fetch pc = some b → CheckedPoint hot cold p pc b := by
       intro l b hit
@@ -57,7 +57,7 @@ def validate (hot cold : Worker) : Except String (Pair hot cold) := do
     have absent : ∀ pc, hot.fetch pc = none → cold.fetch (p.label pc) = none := by
       intro l hit
       simpa only [p,propose,names,hit,Option.isSome_none,Bool.false_eq_true,↓reduceIte] using unknown
-    return ⟨p,named,params,locals,shifts,entry,fresh,present,absent⟩
+    return ⟨p,named,params,locals,helpers,entry,fresh,present,absent⟩
   throw s!"{hot.name}: incompatible worker frames"
 
 end Vive.C.Scalar.Peeling
