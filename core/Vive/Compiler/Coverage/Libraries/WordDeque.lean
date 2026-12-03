@@ -10,6 +10,7 @@ import Vive.Core.Reference.Library.WordDeque.Swap.Reader
 import Vive.Core.Reference.Library.WordDeque.Reserve.Reader
 import Vive.Core.Reference.Library.WordDeque.Insert.Reader
 import Vive.Core.Reference.Library.WordDeque.Remove.Reader
+import Vive.Core.Reference.Library.WordDeque.Rotate.Reader
 
 namespace Vive.Compiler.Coverage.Libraries
 open Core Reference.Library ProofReport
@@ -145,10 +146,22 @@ private def dequeRemove (p : Checked) (proc : CheckedProc) : Option Value := do
   let cost := s!"{c.worker.cost.fixed} + {c.worker.cost.rate} per word on the shorter side"
   return operation "S-LIBRARY-040" "deque.remove" (withField spec "referenceInstructionBound" (encode cost))
 
+private def dequeRotate (p : Checked) (proc : CheckedProc) : Option Value := do
+  for q in WordDeque.Rotate.Operation.all do
+    if let some c := WordDeque.Rotate.certify? p proc q then
+      let meaning := match q with
+        | .left => "Rotates left by the given count, preserving the owner on invalid counts and all physical slots of a full ring"
+        | .right => "Rotates right by the given count, preserving the owner on invalid counts and all physical slots of a full ring"
+      let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+        "Vive.Core.Reference.Library.WordDeque.Rotate.Operation.properties"] [meaning] dequeAssumptions
+      let cost := s!"{c.worker.cost.fixed} + {c.worker.cost.rate} per position on the shorter side of a sparse ring"
+      return operation "S-LIBRARY-041" ("deque." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
+  none
+
 def deque? (p : Checked) (proc : CheckedProc) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with
   | some (Ty.ref (.named "Deque" [.word])) => dequeRead p proc <|> dequeAcquire p proc <|> dequeIter p proc
-  | some (Ty.named "Deque" [.word]) => dequeRead p proc <|> dequePop p proc <|> dequeInto p proc <|> dequeSwap p proc <|> dequeReserve p proc <|> dequeInsert p proc <|> dequeRemove p proc
+  | some (Ty.named "Deque" [.word]) => dequeRead p proc <|> dequePop p proc <|> dequeInto p proc <|> dequeSwap p proc <|> dequeReserve p proc <|> dequeInsert p proc <|> dequeRemove p proc <|> dequeRotate p proc
   | some (Ty.named "DequeIntoIter" [.word]) => dequePop p proc <|> dequeInto p proc
   | some Ty.word => dequeInit p proc
   | _ => none
