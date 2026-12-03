@@ -59,8 +59,15 @@ static inline void vv_slot_state_dispose(vv_slot_state *state) {
 
 #ifdef __cplusplus
 #define VV_RESTRICT __restrict
+#define VV_LITERAL(T) T
+/* A temporary call operand stays live through the full call expression. */
+extern "C++" {
+template <typename T> static inline T *vv_arg_address(T &&value) { return &value; }
+}
 #else
 #define VV_RESTRICT restrict
+#define VV_LITERAL(T) (T)
+#define vv_arg_address(...) (&(__VA_ARGS__))
 #endif
 
 #ifdef __has_builtin
@@ -391,7 +398,6 @@ static inline bool vv_loop_span(uint64_t count, uint64_t extent, uint64_t width,
 
 /* With width <= n <= 2*width, the two fixed-size transfers cover every byte.
    The source and destination are disjoint. Overlapping writes copy the same bytes. */
-#ifndef __cplusplus
 static inline void vv_copy_ends(uint8_t *dst, const uint8_t *src, size_t n, size_t width) {
     (memcpy)(dst, src, width);
     (memcpy)(dst + n - width, src + n - width, width);
@@ -401,8 +407,8 @@ static inline void vv_copy_ends(uint8_t *dst, const uint8_t *src, size_t n, size
    Up to 16 elements take at most two fixed-size transfers. Longer runs use libc. */
 static inline void vv_copy_disjoint_elements(void *target, const void *source,
                                             size_t count, size_t element) {
-    uint8_t *dst = target;
-    const uint8_t *src = source;
+    uint8_t *dst = (uint8_t *)target;
+    const uint8_t *src = (const uint8_t *)source;
     size_t n = count * element;
     if (count > 16) (memcpy)(dst, src, n);
     else if (count >= 8) vv_copy_ends(dst, src, n, 8 * element);
@@ -454,6 +460,7 @@ static inline void vv_copy_ordered(uint8_t *dst, const uint8_t *src, size_t n,
     }
 }
 
+#ifndef __cplusplus
 static inline bool vv_span_open(vv_span *out, const uint64_t *data, size_t len,
                                 uint64_t start, uint64_t count) {
     if (start > len || count > len - start) return false;

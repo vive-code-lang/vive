@@ -944,14 +944,19 @@ scale = "vive_scale"
 typed = "vive_typed"
 ambient_bits = "vive_ambient"
 accumulate = "vive_add"
+mix = "vive_mix"
 [native]
-inline = ["vive_ratio", "vive_scale", "vive_typed", "vive_ambient", "vive_add"]
+inline = ["vive_ratio", "vive_scale", "vive_typed", "vive_ambient", "vive_add", "vive_mix"]
 """)
     src = app / "lib.vive"
     src.write_text("""places: word
 record Counter repr C value:word derive copy forget
 fn accumulate(edit dst:Counter, src:ref<Counter>)
   dst.value = dst.value +% src.value
+private fn first(src:bytes) -> x = src[0]?
+fn mix(edit dst:mutbytes, src:bytes)
+  invoke first(src[1,1],x)?
+  dst[0] = dst[0] ^ x
 fn scale(val x) -> y
   y = x *% 3
 fn ratio(x, d) -> q, r
@@ -980,6 +985,8 @@ int main(void) {
     a.f0 = 4;
     b.f0 = 3;
     if (vive_add(&a, &a) || !vive_add(&a, &b) || a.f0 != 7) return 9;
+    uint8_t dst = 4, src[] = {0, 5};
+    if (vive_mix(src, 1, src, 2) || !vive_mix(&dst, 1, src, 2) || dst != 1) return 10;
     if (vive_ratio(5, 0, &q, &r) || q != 42 || r != 43) return 1;
     if (!vive_ratio(5, 2, &q, &r) || q != EXPECT || r != 1) return 2;
 #ifdef EXTERNAL

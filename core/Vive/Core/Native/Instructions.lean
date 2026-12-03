@@ -440,7 +440,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .octetFind dst src needle reverse =>
     let view := r src
     let k := if reverse then Scan.Kernel.rfind else .find
-    let args := "(vv_bytes){" ++ view ++ ".data, " ++ view ++ ".len}, " ++
+    let args := "VV_LITERAL(vv_bytes){" ++ view ++ ".data, " ++ view ++ ".len}, " ++
       (if reverse then "" else "0, ") ++ r needle ++ ", &at"
     return "{ uint64_t at; " ++ guarded (k.symbol e.toModule ++ "(" ++ args ++ ") && at != " ++ view ++ ".len")
       (r dst ++ " = at;") ++ " }"

@@ -162,8 +162,9 @@ inline = ["vive_scale"]
 ```
 
 The generated header includes the checked procedure and its callees. Each
-may use scalars, fixed arrays, `repr C` products and references to those
-values. It cannot require external providers, saved state or concurrent
+may use scalars, fixed arrays, `repr C` products, references to those
+values and borrowed byte views. Inline calls retain the ordinary alignment
+and overlap checks. They cannot require external providers, saved state or concurrent
 execution. Floating-point procedures retain their checked IEEE
 environment or explicitly trusted ambient policy. The package compiler
 rejects unsupported selections. Add the runtime header directory to the
