@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Service.Worker.Status
 import Vive.C.Service.Body.Parser
-import Vive.C.Service.Body.Execution
+import Vive.C.Service.Body.Scheduling
 
 /-!
 # Comparing a service with its complete parsed C execution
@@ -55,6 +55,6 @@ def read (c : Product p trusted opts) (engine : Engine α) : Result (Certificate
     obtain ⟨x,mem,eq⟩ := rows.complete cfg
     exact eq.symm ▸ ok.down x mem⟩
 
-def serial (c : Product p trusted opts) := read c C.Service.Body.serial
+def stock (c : Product p trusted opts) := read c C.Service.Body.Scheduling.stock
 
 end Vive.Compiler.Service.Worker

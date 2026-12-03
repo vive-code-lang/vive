@@ -56,7 +56,7 @@ private def wrapperClaim (c : Service.Product p trusted opts) : Value :=
        "The C compiler and runtime realize the modeled configuration, storage, collection and reporting operations. JSON object fields are compared by name, and array order is observed"]
 
 private def preparedWorker (c : Service.Product p trusted opts) : Value :=
-  match Service.Worker.serial c with
+  match Service.Worker.stock c with
   | .error why => unsupported c.graph "main" none why
   | .ok cert =>
     let report := proved ["Vive.C.Service.Body.Parser.found","Vive.C.Service.Body.Driver.worker_more",
@@ -67,12 +67,12 @@ private def preparedWorker (c : Service.Product p trusted opts) : Value :=
        "Every successful Reference service report decodes to the structured output of the complete C model. A terminating fault takes process exit 2",
        "Every completed C outcome persists at all larger label budgets. A pending Reference observation at its public tick budget corresponds to a live or waiting modeled C state at its label budget"]
       ["Any common launch options under a successful runtime and applicable IEEE preflight. The comparison starts with vacant entry slots and its supplied grants",
-       "The stock interpreter has 100000 ticks and the parsed worker has 100000 C label visits. An automatic bank-frame adapter is part of the worker invocation",
+       "The stock interpreter has 100000 ticks and the parsed worker has 100000 C label visits. The schedule offers the label index as selector at every turn and pthread creation succeeds",
        "Portable LP64 scalar C and the modeled bank, protocol and owner helper contracts, including successful storage for an admitted in-range allocation. The compiler, runtime and operating system implement these operations"]
     let values := cert.launches.values
     let pending := values.countP (fun x => (x.2.1.toOption.join).isNone)
     let faults := values.countP (fun x => (x.2.1.toOption.join).any (·.status == 2))
-    let report := withField report "workerSchedule" (encode "serial")
+    let report := withField report "workerSchedule" (encode "stock")
     let report := withField report "launchProfiles" (encode values.length)
     withField (withField report "pendingProfiles" (encode pending)) "faultProfiles" (encode faults)
 
