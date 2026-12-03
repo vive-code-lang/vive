@@ -130,11 +130,30 @@ void vive_retire(struct vive_row *row) {
 #endif
 }
 
-void vive_init_private(struct vive_row *rows, size_t count) {
+uint64_t vive_reserve_private(size_t count) {
     static _Atomic uint64_t next = UINT64_C(1) << 63;
-    uint64_t first = atomic_fetch_add_explicit(&next, count, memory_order_relaxed);
+    return atomic_fetch_add_explicit(&next, count, memory_order_relaxed);
+}
+
+void vive_init_private_at(struct vive_row *rows, size_t count, uint64_t first) {
     for (size_t i = 0; i < count; ++i)
         rows[i].bank = first + i;
+}
+
+void vive_init_private(struct vive_row *rows, size_t count) {
+    vive_init_private_at(rows, count, vive_reserve_private(count));
+}
+
+uint64_t vive_pair_first(struct vive_bank_pair *pair) {
+    static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+    pthread_mutex_lock(&lock);
+    if (pair->pending) {
+        pair->first = vive_reserve_private(pair->pending);
+        pair->pending = 0;
+    }
+    uint64_t first = pair->first;
+    pthread_mutex_unlock(&lock);
+    return first;
 }
 
 bool vive_allocate(struct vive_row *row, uint64_t count) {

@@ -13,7 +13,7 @@ open Vive.Compiler.ValueABI (Signature WordFrame entryArgs)
 open Vive.Compiler.ValueABI.Rendered (Body Link Lowered Origin Schema)
 open Renderer.Optimization (Completed Observation completed_certificate)
 
-private theorem word_arg (raw : WordFrame d n k) (hit : d.args[i]? = some v) :
+private theorem word_arg (raw : WordFrame d n k vacantOnRefusal) (hit : d.args[i]? = some v) :
     v.ty = .word ∧ v.live = decide (i<n) := by
   obtain ⟨ty,live,_⟩ := raw.2 (v,i) (List.mem_zipIdx_iff_getElem?.mpr hit)
   refine ⟨?_,live⟩
@@ -23,7 +23,7 @@ private theorem word_arg (raw : WordFrame d n k) (hit : d.args[i]? = some v) :
 
 /-- Every raw word frame meets the optimizer's initial shape and
 occupancy assumptions, including malformed nominal inputs. -/
-theorem word_inputs (raw : WordFrame d n k) (w : Vive.Compiler.ValueABI.Words) :
+theorem word_inputs (raw : WordFrame d n k vacantOnRefusal) (w : Vive.Compiler.ValueABI.Words) :
     FrameOccupancy.Composition.Inputs records d (entryArgs n (n+k) w) := by
   refine ⟨by simp [entryArgs,raw.1],?_,?_,?_⟩
   · intro i v hit
@@ -45,7 +45,7 @@ def Represents (n k : Nat) (slots : List (Option Value)) (words : List Int) :=
   words.length = k ∧ ∀ i < k, ∃ v : UInt64, slots[n+i]? = some (some (.word v)) ∧
     words[i]? = some (v.toNat : Int)
 
-private theorem represented (h : Complete n k slots) :
+theorem represented (h : Complete n k slots) :
     Represents n k ((List.range (n+k)).map fun j => slots[j]!) (values n k slots) := by
   refine ⟨by simp [values],fun i hi => ?_⟩
   have got := h i hi

@@ -22,7 +22,9 @@ run_cmd
   let some words := lines.find? (·.head? == some "views") | throwError "missing split-view instruction"
   let some _ := Grammar.search reference.rules CoreSyntax.Ebnf.vocabulary (.ref "instruction") words
     | throwError "split-view instruction does not derive from the Core EBNF"
-  let service ← source "../../core/examples/service.vive"
+  let servicePath := "../../core/examples/service.vive"
+  let service ← source servicePath
+  discard <| IO.ofExcept (reference.readOriginal (← IO.FS.readFile servicePath))
   for name in ["reader","writer"] do
     let some d := service.declarations.find? (fun d => d.procedure.map (·.name) == some name)
       | throwError "missing protocol worker {name}"
@@ -62,8 +64,8 @@ run_cmd
           discard <| IO.ofExcept (reference.readProvider d.header)
           providers := providers + 1
   if providers == 0 then throwError "missing provider headers"
-  let imported ← Vive.Source.load "../../core/tests/integration/place_values/policy.vive"
-  discard <| IO.ofExcept (reference.readSnapshot imported)
+  for path in ["../../core/tests/integration/place_values/policy.vive", "../../core/spec/examples/structural-frame-cleanup.vive"] do
+    discard <| IO.ofExcept (reference.readSnapshot (← Vive.Source.load path))
   let pair := "../../core/bench/slice-chunks/mutable/pair-binding.vive"
   let text ← IO.FS.readFile pair
   discard <| IO.ofExcept (reference.readOriginal text)

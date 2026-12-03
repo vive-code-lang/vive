@@ -37,7 +37,7 @@ structure Initial (c : Certificate p l root u) (base : Bases) (args : Slots) (m 
 theorem Initial.entry {c : Certificate p l root u} (h : Initial c base args m) :
     Group.Entry c.link.image base m args (arguments args) := by
   have init := c.inputs h.typed
-  refine ⟨init,?_⟩
+  refine ⟨init,?_,ObjectC.Locals.initial⟩
   rw [←c.link.image.top.layout.2.1,←init.arity]
   apply Backed.store h.backing
   rw [init.arity]; exact c.passable
@@ -53,19 +53,16 @@ theorem activations (c : Certificate p l root u) (init : Initial c base args m) 
       (C.Objects.Group.state u (l.toModule.symbol root) base fuel (arguments args) m.regions) :=
   Group.state c.link.image c.link.target.checked.typed init.entry fuel
 
-/-- At a reached local dereference the designated backing slot
-    still contains the bytes present when its pointer was taken. -/
-theorem referent (c : Certificate p l root u) (init : Initial c base args m)
+/-- Each physical local pointer, at any prefix, still denotes the
+    original bytes in its owner slot. The owning activation can be
+    the current one or any of its suspended callers. -/
+theorem referent {i : Nat} (c : Certificate p l root u) (init : Initial c base args m)
     (at_ : C.Objects.Group.state u (l.toModule.symbol root) base fuel (arguments args) m.regions = .go code f stack)
-    (step : C.Objects.Group.lookup code f.label = some (.local_ b)) (need : b.needs = some i)
-    (ptr : f.slots[i]?.join = some (.loan a)) : f.slots[a.slot]?.join = some (.inline a.captured) := by
+    (ptr : f.slots[i]?.join = some (.loan a)) :
+    C.Objects.Machine.slot f.slots (stack.map C.Objects.Group.Saved.slots) a.depth a.slot = some (.inline a.captured) := by
   obtain ⟨_,pair,_⟩ := activations c init {} fuel
   rw [at_] at pair
-  cases pair with
-  | active cur _ =>
-    have live := cur.signal
-    rw [ObjectC.Group.needs,step] at live
-    exact (live _ need _ ptr).2
+  cases pair with | active cur _ => exact (cur.frozen _ _ ptr).2.2
 
 /-- Each fuel-limited prefix of the emitted worker reaches the exact
     reference continuation in the validated optimized graph. -/

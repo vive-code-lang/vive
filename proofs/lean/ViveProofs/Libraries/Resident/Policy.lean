@@ -103,13 +103,19 @@ structure CheckedOrder (p : Checked) (q : CheckedProc) (plan : StructuralKeys.Pl
   order_ : Body refs.proc (keysCode key.name) 1
   callback_ : Body q (orderCode refs.name) 0
 
+theorem CheckedOrder.exact (a : CheckedOrder p q plan) (x_ : plan.Ready x) (y_ : plan.Ready y) :
+    ∃ n r, Returns p pol n (Machine.frame q (callback policy x y none)) m true
+      (callback policy x y (some r)) m ∧ Rank plan.order x y r := by
+  obtain ⟨_,r,ran,answer⟩ := a.relation pol m x y x_ y_
+  obtain ⟨_,pack⟩ := keys a.key a.order_ ran
+  obtain ⟨n,done⟩ := forward a.refs a.callback_ policy pack
+  exact ⟨n,r,done,answer⟩
+
 theorem CheckedOrder.policy (a : CheckedOrder p q plan) (allowed : w.allowed = plan.Ready) (ordered : w.order = plan.order) :
     Policy p q w := by
   intro pol m x y hx hy
   rw [allowed] at hx hy
-  obtain ⟨_,r,run_,answer⟩ := a.relation pol m x y hx hy
-  obtain ⟨_,pack⟩ := keys a.key a.order_ run_
-  obtain ⟨n,done⟩ := forward a.refs a.callback_ w.policy pack
+  obtain ⟨n,r,done,answer⟩ := a.exact (policy := w.policy) (pol := pol) (m := m) hx hy
   exact ⟨n,some r,done,by unfold Response; rw [ordered]; exact answer.three⟩
 
 def inspect [DecidableEq Instr] (p : Checked) (q : CheckedProc) (plan : StructuralKeys.Plan) :

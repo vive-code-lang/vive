@@ -11,6 +11,9 @@ private def request (value : Bool) : Request :=
 
 run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  unless (Vive.C.Scalar.Ordered.Span.inspect? header).isSome do throwError "unresolved strided span helper"
+  let reversed := header.replace "(down ? first : extent - first - width)" "(down ? extent - first - width : first)"
+  if (Vive.C.Scalar.Ordered.Span.inspect? reversed).isSome then throwError "accepted reversed span directions"
   for big in [false,true] do
     let order := if big then "4321" else "1234"
     let endian := [("__ORDER_LITTLE_ENDIAN__","1234"),("__ORDER_BIG_ENDIAN__","4321"),("__BYTE_ORDER__",order)]
@@ -85,6 +88,12 @@ run_cmd
   let bypass := {exchange.product.unit with definitions := defs}
   if (Native.ViewC.Group.readGroup exchange.graph "swap_after" exchange.header.wrapper.target bypass).isOk then
     throwError "accepted an unguarded entry to a bounded copy"
+
+  -- The capacity guard permits the fast body when its view is
+  -- large enough. The source can still refuse after several edits
+  -- when the next counter exceeds its declared domain.
+  let prefix_ ← Vive.Source.load "../../surface/tests/control-flow/direct-conditions/source.vive"
+  discard <| IO.ofExcept (Document.certifyFiles prefix_ "partial" (request true) (profile := some true))
 
   -- Four calls share a helper whose shifted 32-bit locals are
   -- justified by the field widths supplied by every caller.

@@ -182,16 +182,31 @@ abbrev Issued (p : Checked) (l : Lowering) (name : String) := Image p name (l.to
 
 abbrev Image.worker (c : Image p name symbol output openCalls) : Worker := c.definition.worker
 
+/-- All entries in a group use one validation of the common graph and local annotations. -/
+abbrev Typed (p : Checked) := (name : String) → Result { n // Typing.WellTyped p name n }
+
+def types (p : Checked) : Typed p := fun name => (Typing.certify p name).mapError (fun err => err.reason)
+
+def family (p : Checked) (root : String) : Typed p :=
+  let initial := Thunk.mk fun _ => types p root
+  fun name => do
+    let evidence ← initial.get
+    let some ⟨q,hit⟩ := (p.findProc? name).attach | throw s!"missing worker '{name}'"
+    if h : Typing.body q then
+      return ⟨evidence.val,{ evidence.property with entry := ⟨q,hit,h⟩ }⟩
+    else throw s!"'{name}' has no ordinary worker"
+
 def inspectImage (p : Checked) (name symbol : String) (unit : C.TranslationUnit)
-    (rendered : output = .ok unit) (d : Workers.Definition unit symbol) (openCalls := false) :
+    (rendered : output = .ok unit) (d : Workers.Definition unit symbol) (openCalls := false)
+    (check : Typed p := types p) :
     Result (Image p name symbol output openCalls) := do
   let some ⟨q, selected⟩ := (p.findProc? name).attach | throw s!"missing worker '{name}'"
   let body ← certify q d.worker openCalls
-  let t ← (Typing.certify p name).mapError (fun err => err.reason)
+  let t ← check name
   return ⟨t.val, t.property, q, selected, unit, rendered, d, body⟩
 
-theorem worker_at {d : Workers.Definition unit symbol} {v : Image p name symbol output allow}
-    (h : inspectImage p name symbol unit issued d allow = .ok v) : v.worker = d.worker := by
+theorem worker_at {check : Typed p} {d : Workers.Definition unit symbol} {v : Image p name symbol output allow}
+    (h : inspectImage p name symbol unit issued d allow check = .ok v) : v.worker = d.worker := by
   unfold inspectImage at h
   split at h
   · rename_i q hit

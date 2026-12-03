@@ -174,6 +174,10 @@ inputs with zero schemas by absence of group references.
 `Schemas.inferred_iff` connects physical
 parameter inference to layout resolution for frame-free module sets.
 
+`Ebnf.Reference.headers` and `.loaded_headers` recover the storage
+header and all three ordinary C0 clause derivations of every indexed
+physical proc in an admitted original file. `Ordinary.HeaderProof.derives`
+combines those clauses with a simple name and admissible body rows.
 `Ebnf.Ordinary.Syntax.physical` derives a complete lexical Core procedure
 from its header, admissible fields and body rows in the ordinary vocabulary.
 `Ebnf.Reference.readProcedure` searches the actual grammar for the whole
