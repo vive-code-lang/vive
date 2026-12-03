@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Demonstrates the std.bytes facade: fill, reverse, equal and compare.
+// Fill an eight-byte window with 0xAA, then reverse the window in place.
 module stdlib_bytes;
 import std.bytes as b;
 

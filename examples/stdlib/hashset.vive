@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Demonstrates the std.hashset facade: construction, membership,
-// insertion, removal, resident transfer, capacity management and
-// clearing.
+// Insert three values, take one out by key, then remove another.
 module stdlib_hashset;
 import std.hashset as s;
 

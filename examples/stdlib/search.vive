@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-// Demonstrates the std.search facade: bounds, find and the insertion index.
+// Find a key's half-open range or its insertion index in sorted words.
 module stdlib_search;
 import std.search as s;
 
