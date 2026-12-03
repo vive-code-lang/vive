@@ -7,7 +7,7 @@ namespace Vive.Core.Typing
 
 variable {g : Env} {a b : Frame} {i : Nat}
 
-private theorem Fits.position (incl : Fits g a b) (bound : i < g.slots.size) (owns : (g.ty i).isLoan = false)
+theorem Fits.position (incl : Fits g a b) (bound : i < g.slots.size) (owns : (g.ty i).isLoan = false)
     (active : Holds b i true) : a[i]? = b[i]? := by
   have hi : i < a.size := incl.1.symm ▸ bound
   have hj : i < b.size := incl.2.1.symm ▸ bound
