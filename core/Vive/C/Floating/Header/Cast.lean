@@ -68,7 +68,7 @@ private def builtin (source : Source) (text : String) : Option Cast := do
   guard (Scalar.Lexer.identifier arg && arg == x)
   return ⟨← Kind.parse? src, ← Kind.parse? dst, .builtin⟩
 
-private def functionText (src : Source) (name : String) : Option String := do
+def Source.functionText (src : Source) (name : String) : Option String := do
   let starts := fun line => match Scalar.Lexer.tokenize line with
     | some (.name "static" :: .name "inline" :: .name _ :: .name key :: .symbol "(" :: _) => key == name
     | _ => false

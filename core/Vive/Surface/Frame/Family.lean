@@ -1,4 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family.Header
+import Vive.Surface.Frame.Family.Directive
+import Vive.Surface.Frame.Family.Template
 import Vive.Surface.Frame.Operands
 import Vive.Surface.Frame.CodeColumns
 import Vive.Core.ByteLiterals
@@ -8,97 +11,17 @@ import ViveCodeLookup
 
 namespace Vive.Surface.Frame
 
-structure Family where
-  names : Array String
-  rows : Array (Array String)
-
-private def familyValue : Parse String := do
-  let t ← Surface.take
-  if t.text.startsWith "\"" then
-    if let .error e := Core.ByteLiterals.decode t.text then Surface.syntaxError t e
-    return t.text
-  if Identifier.valid t.text then
-    let mut symbol := t.text
-    while ← Surface.accept "." do symbol := symbol ++ "." ++ (← Surface.identifier).text
-    if ← Surface.accept ":" then
-      Surface.expect ":"
-      symbol := symbol ++ "::" ++ (← Surface.take).text
-    return symbol
-  -- An enclosing static row may forward an already qualified code.
-  if t.text.front.isDigit || (Codes.qualified? t.text).isSome then return t.text
-  Surface.syntaxError t "expected a symbol, integer, or byte literal"
-
-private def parameters (tuple : Bool) : Parse (Array String) := do
-  let mut names := #[]
-  repeat
-    names := names.push (← Surface.identifier).text
-    if !tuple || !(← Surface.accept ",") then break
-  if tuple then Surface.expect ")"
-  unless Vive.allDistinct names.toList do Surface.syntaxError (← Surface.peek) "duplicate family parameter"
-  return names
-
-def familyHeader (scope : Option Codes) : Parse Family := do
-  Surface.expect "static"; Surface.expect "for"
-  let tuple ← Surface.accept "("
-  let names ← parameters tuple
-  Surface.expect "in"
-  if let some codes := scope then
-    unless (← Surface.peek).text == "[" do
-      let group ← Surface.identifier
-      if tuple then Surface.syntaxError group "a code family binds one name"
-      let some rows := codes.group? group.text
-        | Surface.syntaxError group s!"unknown code family '{group.text}'"
-      return ⟨names,rows.members.map fun (name,_) => #[name]⟩
-  Surface.expect "["
-  let mut rows := #[]
-  unless ← Surface.accept "]" do
-    repeat
-      if tuple then Surface.expect "("
-      let mut row := #[]
-      for i in [:names.size] do
-        if i > 0 then Surface.expect ","
-        row := row.push (← familyValue)
-      if tuple then Surface.expect ")"
-      rows := rows.push row
-      if ← Surface.accept "]" then break
-      Surface.expect ","
-  return ⟨names,rows⟩
-
-private def nameChar (c : Char) := c.isAlphanum || c == '_'
-
 private def instantiate (row : String) (bindings : Std.HashMap String String) : String :=
   (Substitution.scan row bindings 0 0 ⟨"",{number := 0}⟩).text
 
-/-- A procedure body is already tokenized. Rejoin adjacent pieces of an
-    interpolated name once, before expanding rows that can change their width. -/
-def rowTemplate (tokens : Array Token) : Array Token := Id.run do
-  unless tokens.any (·.text == "{") do return tokens
-  let adjacent := fun (i : Nat) => tokens[i+1]?.any fun t =>
-    t.line == tokens[i]!.line && t.column == tokens[i]!.column + tokens[i]!.text.length
-  let hole := fun (i : Nat) => tokens[i]!.text == "{" && adjacent i &&
-    Identifier.valid tokens[i+1]!.text && adjacent (i+1) && tokens[i+2]!.text == "}"
-  let mut body := #[]
-  let mut i := 0
-  while h : i < tokens.size do
-    let t := tokens[i]
-    if !hole i && !(adjacent i && hole (i+1) && Identifier.valid t.text) then
-      body := body.push t
-      i := i+1
-      continue
-    let mut text := ""
-    repeat
-      if hole i then
-        text := text ++ "{" ++ tokens[i+1]!.text ++ "}"
-        i := i+3
-      else
-        text := text ++ tokens[i]!.text
-        i := i+1
-      unless adjacent (i-1) && (hole i || tokens[i]!.text.toSubstring.all nameChar) do break
-    body := body.push {t with text}
-  return body
-
 def bindName (bindings : Std.HashMap String String) (name : String) : String :=
   if name.contains '{' then instantiate name bindings else bindings.getD name name
+
+/-- Instantiate one row while translating columns into the containing
+    scope. Token line numbers and constructor metadata stay intact. -/
+def bindRow (names values : Array String) (removed : Nat) (template : Array Token) :=
+  let bindings := Std.HashMap.ofList (names.toList.zip values.toList)
+  template.map fun t => {t with text := bindName bindings t.text,column := t.column-removed}
 
 /-- Only an explicit |> row interpolates assembly. Do not tokenize macros,
     operands, registers or comments as Vive identifiers. -/
@@ -118,7 +41,7 @@ private def expandLine (file : String) (origin : RowOrigin) (row : String) (inde
       out := {out with text := out.text.push c}
       continue
     let first := i
-    i := row.nextWhile nameChar i
+    i := row.nextWhile Template.nameChar i
     let name := row.extract first i
     if row.get i != '}' || !Identifier.valid name then
       out := {out with text := out.text.push '{' ++ name}
@@ -144,7 +67,7 @@ structure DeclarationFamily where
 abbrev DeclarationFamilies := Std.HashMap String DeclarationFamily
 
 def arithmeticMode? (line : Substring) : Option Source.WordArithmetic :=
-  if (line.dropPrefix? "arithmetic ".toSubstring).isNone then none else
+  if !FamilyDirective.starts line "arithmetic" then none else
     match Source.lineTokens line with
     | ["arithmetic", "checked"] => some .checked
     | ["arithmetic", "wrapping"] => some .wrapping
@@ -199,7 +122,7 @@ private def StaticBlock.arithmetic? (block : StaticBlock) (lines : Array String)
   let mut candidates := []
   for j in [block.first:block.stop] do
     let row := lines[j]!.drop block.indent
-    let head := row.takeWhile (· != ' ')
+    let head := row.takeWhile (!·.isWhitespace)
     if head == "arithmetic" || block.family.names.contains head || head.contains '{' then
       candidates := row :: candidates
   if candidates.isEmpty then return none
@@ -219,20 +142,20 @@ private def collectFamilies (path : String) (lines : Array String) (hidden : Std
       i := i+1
       continue
     let header := lines[i]!
-    if header.startsWith "static for " then
+    if FamilyDirective.selection header.toSubstring then
       let block ← staticBlock path lines i
       arithmetic := (block.arithmetic? lines).getD arithmetic
       i := block.stop
       continue
     arithmetic := (arithmeticMode? header.toSubstring).getD arithmetic
     i := i+1
-    let statements := header.startsWith "fragment "
-    unless statements || header.startsWith "family " do continue
+    unless FamilyDirective.defines header.toSubstring do continue
+    let statements := FamilyDirective.starts header.toSubstring "fragment"
     let read := do
       Surface.expect (if statements then "fragment" else "family")
       let n ← Surface.identifier
       Surface.expect "("
-      let args ← if ← Surface.accept ")" then pure #[] else parameters true
+      let args ← if ← Surface.accept ")" then pure #[] else Family.parameters true
       Surface.expect "<eof>"
       return (n,args)
     let ((n,args),_) ← Pass.finish read {path,tokens := ← lexFrame path header i}
@@ -242,8 +165,8 @@ private def collectFamilies (path : String) (lines : Array String) (hidden : Std
     let indent ← bodyIndent path (i+1) body
     for j in [:body.size] do
       let line := body[j]!.drop indent
-      if ["import ","family ","fragment ","instantiate "].any line.startsWith ||
-          (!statements && line.startsWith "static for ") then
+      if ["import","family","fragment","instantiate"].any (FamilyDirective.starts line.toSubstring) ||
+          (!statements && FamilyDirective.selection line.toSubstring) then
         failAt path (Site.atPosition (i+j+1) 1) "S_SYNTAX" "unexpected module directive in a template"
     families := families.insert n.text ⟨args,body,path,i+1,indent,statements,arithmetic⟩
     i := stop
@@ -264,7 +187,7 @@ private def application (path line : String) (number : Nat) (families : Declarat
     let mut bindings := {}
     for i in [:family.parameters.size] do
       if i > 0 then Surface.expect ","
-      bindings := bindings.insert family.parameters[i]! (← familyValue)
+      bindings := bindings.insert family.parameters[i]! (← Family.value)
     Surface.expect ")"; Surface.expect "<eof>"
     return (name.text,family,bindings)
   return (← Pass.finish read {path,tokens := ← lexFrame path line number}).1
@@ -333,7 +256,7 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
   let mut rows : Array ExpandedRow := #[]
   let lines := (source.splitOn "\n").toArray
   let hidden := Source.Comments.hidden source
-  let defines := fun (s : String) => s.startsWith "family " || s.startsWith "fragment "
+  let defines := fun (s : String) => FamilyDirective.defines s.toSubstring
   let families ← if lines.any defines then do
     let own ← collectFamilies path lines hidden
     pure (own.fold (fun env n f => env.insert n f) imports)
@@ -354,7 +277,7 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
     else if defines line then
       expanded := true
       i := bodyEnd lines (i+1)
-    else if line.startsWith "instantiate " then
+    else if FamilyDirective.starts line.toSubstring "instantiate" then
       let (_,family,bindings) ← application path line (i+1) families
       let mut mode := family.arithmetic
       if mode != arithmetic then
@@ -367,7 +290,7 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
         rows := rows.push ⟨modeLine arithmetic,{number := i+1}⟩
       expanded := true
       i := i+1
-    else if !line.startsWith "static for " then
+    else if !FamilyDirective.selection line.toSubstring then
       arithmetic := (arithmeticMode? line.toSubstring).getD arithmetic
       rows := rows.push ⟨line,{number := i+1}⟩
       i := i+1
@@ -381,7 +304,7 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
           let row ← expandLine path {number := j+1} lines[j]! indent bindings
           arithmetic := (arithmeticMode? row.text.toSubstring).getD arithmetic
           rows := rows.push row
-  let invokes := fun (row : ExpandedRow) => row.text.front.isWhitespace && row.text.trimLeft.startsWith "expand "
+  let invokes := fun (row : ExpandedRow) => FamilyDirective.invokes row.text.toSubstring
   if rows.any invokes then
     -- Family instantiation changes physical row numbers. Route fragment
     -- calls against the emitted text while retaining each original site.

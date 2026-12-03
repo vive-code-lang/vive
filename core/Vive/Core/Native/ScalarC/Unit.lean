@@ -11,35 +11,37 @@ open Vive.C.Scalar
 /-- A body certificate is indexed by the selected procedure and its parsed definition. -/
 abbrev BodyFamily := Checked → String → String → C.TranslationUnit → CheckedProc → Worker → Type
 
-inductive Bodies (p : Checked) (name symbol : String) (u : C.TranslationUnit) (q : CheckedProc) (w : Worker) where
+inductive Bodies (p : Checked) (name symbol : String) (u : C.TranslationUnit) (q : CheckedProc) (w : Worker)
+    (extra : Group.Extra p u.definitions := Group.Closed) where
   | isolated (proof : Body q w)
-  | linked (g : Group.Image p name symbol u notes) (typed : Typing.WellTyped p name notes)
+  | linked (g : Group.Image p name symbol u notes extra) (typed : Typing.WellTyped p name notes)
       (source : g.root.proc = q) (target : g.root.worker = w)
 
 namespace Bodies
 variable {p : Checked} {name symbol : String} {u : C.TranslationUnit} {q : CheckedProc} {w : Worker}
 
-theorem signature (e : Bodies p name symbol u q w) : Workers.Signature q w := by
+theorem signature (e : Bodies p name symbol u q w extra) : Workers.Signature q w := by
   cases e with
   | isolated proof => exact proof.signature
   | linked g _ src dst => rw [←src,←dst]; exact g.root.entry.2.1
 
-def pcs : Bodies p name symbol u q w → List Nat
+def pcs : Bodies p name symbol u q w extra → List Nat
   | .isolated proof => proof.pcs
   | .linked g .. => g.root.pcs
 
-def blockCount : Bodies p name symbol u q w → Nat
+def blockCount : Bodies p name symbol u q w extra → Nat
   | .isolated proof => proof.pcs.length
   | .linked g .. => (g.members.map (·.pcs.length)).sum
 
-def workerCount : Bodies p name symbol u q w → Nat
+def workerCount : Bodies p name symbol u q w extra → Nat
   | .isolated _ => 1
   | .linked g .. => g.members.length
 
 end Bodies
 
-abbrev UnitImage (p : Checked) (name symbol : String) (u : C.TranslationUnit) :=
-  Image p name symbol u (Bodies p name symbol u)
+abbrev UnitImage (p : Checked) (name symbol : String) (u : C.TranslationUnit)
+    (extra : Group.Extra p u.definitions := Group.Closed) :=
+  Image p name symbol u (fun q w => Bodies p name symbol u q w extra)
 
 def UnitImage.isolated (v : Image p name symbol u) : UnitImage p name symbol u :=
   v.withRules (.isolated (.exact v.certificate))
@@ -51,8 +53,8 @@ def Group.Image.asImage (g : Group.Image p name symbol u notes extra) {evidence 
   ⟨g.root.proc,found,⟨d.text,d.worker,d.member,d.parsed,d.named.trans (congrArg Prod.snd g.requested)⟩,
     rules,g.helpers g.root g.first⟩
 
-def UnitImage.linked (g : Group.Image p name symbol u notes) (typed : Typing.WellTyped p name notes) :
-    UnitImage p name symbol u :=
+def UnitImage.linked (g : Group.Image p name symbol u notes extra) (typed : Typing.WellTyped p name notes) :
+    UnitImage p name symbol u extra :=
   g.asImage (.linked g typed rfl rfl)
 
 /-- Preserve individual worker certificates and consult the group

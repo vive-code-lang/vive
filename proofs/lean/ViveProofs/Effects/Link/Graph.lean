@@ -19,12 +19,14 @@ private theorem disjoint {α β : Type} {x y : α} {k : β} (emit : α → List 
     · exact (apart _ b _ (List.mem_flatMap.mpr ⟨_,lx,a⟩) rfl).elim
     · exact ih more lx ry
 
+theorem unique_key {α β : Type} {a b : α} (key : α → β) (xs : List α) (distinct : (xs.map key).Nodup)
+    (left : a ∈ xs) (right : b ∈ xs) (eq : key a = key b) : a = b := by
+  rw [List.map_eq_flatMap] at distinct
+  exact disjoint _ xs distinct left right (k := key a) (by simp) (by simp [eq])
+
 private theorem same_unit {xs : Array UnitSource} (distinct : (ViveProofs.Parser.Capture.names xs).Nodup)
-    (x : u ∈ xs) (y : v ∈ xs) (eq : u.parsed.name.text = v.parsed.name.text) : u = v := by
-  let name := fun (w : UnitSource) => [w.parsed.name.text]
-  have h : (xs.toList.flatMap name).Nodup := by simpa only [name,ViveProofs.Parser.Capture.names,List.map_eq_flatMap] using distinct
-  exact disjoint name _ h (Array.mem_toList.mpr x) (Array.mem_toList.mpr y) (k := u.parsed.name.text)
-    (by simp [name]) (by simp [name,eq])
+    (x : u ∈ xs) (y : v ∈ xs) (eq : u.parsed.name.text = v.parsed.name.text) : u = v :=
+  unique_key _ _ distinct (Array.mem_toList.mpr x) (Array.mem_toList.mpr y) eq
 
 private theorem claimed (label : t ∈ symbols d) : t.text ∈ namesOf d := by
   cases shape : d.value <;> simp [symbols,shape] at label

@@ -31,6 +31,7 @@ structure Dispatch (w : Worker) (pc : Nat) (s : State) (name : Request) (terms :
   once : outputs.Nodup
   site : ∃ types, w.proc.code[pc]? = some (.step (.call profile.symbol types (inputs++outputs) windows) yes no)
   gathers : givenAt s profile.params name windows inputs terms
+  domains : ∀ {v ctx xs}, s.facts.holds v → profile.params.provide ctx name (Terms.eval v terms) = some xs → profile.accepts xs
   fresh : ∀ {v slots width}, s.Valid v slots width → vacant slots outputs
 
 namespace Dispatch
@@ -52,9 +53,10 @@ def read (w : Worker) (pc : Nat) (s : State) (name : Request) (terms : List Term
           if h : Windows.shapes windows inputs.length then .ok ⟨h⟩ else .error "invalid projection layout"
         let scope ← check
         let prep ← s.preflight profile.params name windows inputs terms
+        let bounds ← Borrowed.validateInput s.facts profile.requires profile.params name terms
         let fresh ← checkVacant s outputs
         return ⟨inputs,outputs,yes,no,profile,imp,ok.2.1,ok.2.2.1,windows,scope.down,ok.2.2.2,
-          ⟨types,by simpa [inputs,outputs,ok.1] using h⟩,prep.down,fresh.down⟩
+          ⟨types,by simpa [inputs,outputs,ok.1] using h⟩,prep.down,bounds.down,fresh.down⟩
       throw s!"expected '{name}' ({profile.arity} inputs), found '{n}' ({inputs.length} inputs)"
   | _ => throw s!"expected a value call at PC {pc}"
 
@@ -91,17 +93,18 @@ theorem issue (a : Agreement w.imports p policy oracle calls meaning (Valuation.
   obtain ⟨ty,site⟩ := d.site
   let f := Machine.Frame.mk w.proc pc slots
   have at_ : f.proc.code[f.pc]? = some (.step (.call d.profile.symbol ty (d.inputs++d.outputs) d.windows) d.yes d.no) := site
-  obtain ⟨_,given,wired⟩ := d.gathers seen
+  obtain ⟨_,_,given,same,wired⟩ := d.gathers seen
+  have eligible := Borrowed.admitted.transport (d.domains seen.facts given) same
   obtain ⟨parents,prep⟩ := wired.prepared d.scope (d.fresh seen)
   rw [d.width] at prep
 
   refine Follows.ask (P := d.outcome v) (k := k) (fun h => h) ?_ ?_ rest
   · intro x state r
-    obtain ⟨s,ran,out,lends⟩ := a.produce d.imported given r
+    obtain ⟨s,ran,out,lends⟩ := a.produce d.imported given same eligible r
     exact ⟨_,ran.step at_ prep,d.outcome_of_published seen wired prep lends (a.exits d.imported ran) out⟩
   · intro tr y step
     obtain ⟨rfl,stop,state,observed,rfl⟩ := Region.Reference.invoked at_ prep step
-    obtain ⟨val,ret,called,rfl,output,lends⟩ := a.observe d.imported given observed
+    obtain ⟨val,ret,called,rfl,output,lends⟩ := a.observe d.imported given same eligible observed
     exact ⟨rfl,val,state,called,d.outcome_of_published seen wired prep lends (a.exits d.imported observed) output⟩
 
 end Dispatch

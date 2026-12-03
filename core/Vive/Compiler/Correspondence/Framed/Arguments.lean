@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.Invocations
+import Vive.Compiler.Correspondence.Framed.Outputs
+import Vive.Compiler.Correspondence.Framed.Addresses
 
 /-! The named scalar inputs at one logical call can all be traced
     back to their original places in one sequence of lexical visits. -/
@@ -41,11 +42,19 @@ def Invocation.actuals (i : Invocation) :=
 
 def Invocation.operation (i : Invocation) : Op := .call i.name i.types i.args i.windows
 
+/-- Exclusive-slice workers bind their calls in the original
+    module before searching the assembled package graph. -/
+def localTarget (src : Frame.Source) (origin name : String) : Result String :=
+  match src.slice? with
+  | none => .ok name
+  | some projection => (projection.callee origin name).map Proc.name
+
 /-- Resolve the lexical call, including inferred parameters and
     method bindings, using the positions in its typed frame. -/
 def resolved (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Program) (i : Invocation) : Result Op := do
   let (name,spelled) ← src.invocation plan.symbol
-  let callee ← p.script.scope.resolve p.script.frame.origin name
+  let target ← localTarget src p.script.frame.origin name
+  let callee ← p.script.scope.resolve p.script.frame.origin target
   let methods := p.context.linked.methods
   let frame := ValueInputs.bodyScope p.script.frame
   let actuals := Invocation.actuals i
@@ -56,8 +65,9 @@ abbrev Targets (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Pro
   (plan.resolved src p i).toOption = some (Invocation.operation i)
 
 theorem Targets.selected {plan : InvocationPlan} (has : plan.Targets src p inv) :
-    ∃ name spelled callee types, src.invocation plan.symbol = .ok (name,spelled) ∧
-      p.script.scope.resolve p.script.frame.origin name = .ok callee ∧
+    ∃ name spelled target callee types, src.invocation plan.symbol = .ok (name,spelled) ∧
+      localTarget src p.script.frame.origin name = .ok target ∧
+      p.script.scope.resolve p.script.frame.origin target = .ok callee ∧
       let methods := p.context.linked.methods
       let frame := ValueInputs.bodyScope p.script.frame
       Check.callTypes callee frame spelled ((Invocation.actuals inv).map some) methods = .ok types ∧
@@ -67,12 +77,13 @@ theorem Targets.selected {plan : InvocationPlan} (has : plan.Targets src p inv) 
     cases eq : plan.resolved src p inv <;> simp [Targets,eq,Except.toOption] at has
     simp [has]
   obtain ⟨⟨name,spelled⟩,origin,h⟩ := Result.bind_ok ok
+  obtain ⟨target,bound,h⟩ := Result.bind_ok h
   obtain ⟨callee,found,h⟩ := Result.bind_ok h
   obtain ⟨ts,types,op⟩ := Result.bind_ok h
-  exact ⟨name,spelled,callee,ts,origin,found,types,op⟩
+  exact ⟨name,spelled,target,callee,ts,origin,bound,found,types,op⟩
 
 def Valid (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) :=
-  ∃ i, plan.call p.script = .ok i ∧ plan.Targets src p i ∧ plan.Ordered p.script ∧
+  ∃ i, plan.call p.script = .ok i ∧ plan.Targets src p i ∧ CallOutputs.Valid plan p q i ∧ Address.Valid plan i p.script q.decl.slots.length ∧ plan.Ordered p.script ∧
     ∀ x ∈ plan.arguments.inputs, Invocation.Holds p q i plan.signature x
 
 theorem Valid.target {plan : InvocationPlan} (v : plan.Valid src p q) (call : plan.call p.script = .ok inv) :
@@ -80,6 +91,18 @@ theorem Valid.target {plan : InvocationPlan} (v : plan.Valid src p q) (call : pl
   obtain ⟨i,hit,name,_⟩ := v
   cases Except.ok.inj (hit.symm.trans call)
   exact name
+
+theorem Valid.outputs {plan : InvocationPlan} (v : plan.Valid src p q) (call : plan.call p.script = .ok inv) :
+    CallOutputs.Valid plan p q inv := by
+  obtain ⟨i,hit,_,out,_⟩ := v
+  cases Except.ok.inj (hit.symm.trans call)
+  exact out
+
+theorem Valid.address {plan : InvocationPlan} (v : plan.Valid src p q) (call : plan.call p.script = .ok inv) :
+    Address.Valid plan inv p.script q.decl.slots.length := by
+  obtain ⟨i,hit,_,_,addr,_⟩ := v
+  cases Except.ok.inj (hit.symm.trans call)
+  exact addr
 
 def certify (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) :
     Result (PLift (plan.Valid src p q)) := do
@@ -89,9 +112,13 @@ def certify (plan : InvocationPlan) (src : Frame.Source) (p : Frame.Order.Progra
     if named : plan.Targets src p i then
       if h : plan.Ordered p.script then
         let claims ← Invocation.all p q i plan.signature plan.arguments.inputs
-        return ⟨i,got,named,h,claims.down⟩
+        let outputs ← CallOutputs.check plan p q i
+        if addr : Address.Valid plan i p.script q.decl.slots.length then return ⟨i,got,named,outputs.down,addr,h,claims.down⟩
+        else throw "changed an edited or moved place in the invocation"
       else throw "the scalar reads differ from the source order"
-    else throw s!"'{plan.symbol}' differs from the source call to '{i.name}'"
+    else
+      discard <| plan.resolved src p i
+      throw s!"'{plan.symbol}' differs from the source call to '{i.name}'"
 
 abbrev InOrder (plan : InvocationPlan) (s : Frame.Script) (seen : Nat → Visit) :=
   plan.reads.Pairwise (fun a b => (seen (position s a.2)).events <+: (seen (position s b.2)).events)
@@ -106,7 +133,7 @@ def Timeline (plan : InvocationPlan) (p : Frame.Order.Program) (q : CheckedProc)
           ∃ src, Capture.operand p.script r.place = .ok src ∧
             let at_ := position p.script r
             Projected p q policy start at_ (seen at_).slots (seen at_).events ∧
-              (seen at_).events <+: events ∧ liveAt out slot = Frame.Lifetime.content (seen at_).slots src ∧
+              (seen at_).events <+: events ∧ liveAt out slot = r.mode.load (seen at_).slots src ∧
               ∀ w ∈ i.windows, w.position ≠ pos
 
 /-- Every operand supplied or forwarded to the call has a live formal
@@ -115,7 +142,7 @@ def Timeline (plan : InvocationPlan) (p : Frame.Order.Program) (q : CheckedProc)
 theorem Valid.timeline {plan : InvocationPlan} {start : Slots}
     (proof : plan.Valid src p q) (at_ : plan.call p.script = .ok inv) (size : start.size = q.decl.slots.length)
     (visit : Projected p q policy start inv.pc out events) : plan.Timeline p q inv policy start out events := by
-  obtain ⟨_,located,_,order,ok⟩ := proof
+  obtain ⟨_,located,_,_,_,order,ok⟩ := proof
   cases Except.ok.inj (located.symm.trans at_)
   obtain ⟨seen,h⟩ := visit.points
   rw [size] at h
@@ -137,7 +164,7 @@ theorem Valid.timeline {plan : InvocationPlan} {start : Slots}
     obtain ⟨key,_,_,dest⟩ := Invocation.resolve_source got
     refine ⟨c.value,key,?_⟩
     rw [position_eq got,←dest]
-    obtain ⟨past,pre,same⟩ := cv.record h false
+    obtain ⟨past,pre,same⟩ := cv.observed h false
     exact ⟨past,pre,same,plain⟩
 
 def all (src : Frame.Source) (p : Frame.Order.Program) (q : CheckedProc) :

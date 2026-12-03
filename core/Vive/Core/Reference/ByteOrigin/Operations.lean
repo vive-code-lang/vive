@@ -1,20 +1,19 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.ByteOrigin.Products
 import Vive.Core.Reference.ByteOrigin.Host
+import Vive.Core.Reference.ByteOrigin.Scales
 
 namespace Vive.Core.Reference.ByteOrigin
 open FrameOccupancy.Composition (source_slot)
 variable {s : Slots} {i : Nat}
 
-theorem paths (selected : routed p q out.ok i op = some ids) (ran : runOp policy s m op = .ok out) :
+private theorem pathsRaw (selected : plainRoute p q out.ok i op = some ids) (ran : runOp policy s m op = .ok out) :
     Routed s out.slots i ids := by
-  unfold routed at selected
+  unfold plainRoute at selected
   split at selected
   · cases selected; exact .copy ran
   · cases selected; exact .hostField ran
   · cases selected; exact .hostGet ran
-  · split at selected <;> cases selected
-    exact .object (by assumption) ran
   · cases selected; cases ran; exact .ended _ _ _
   · cases selected; cases ran; exact .cleared _ _ _
   · obtain ⟨_,_,done⟩ := Result.bind_ok ran
@@ -29,5 +28,16 @@ theorem paths (selected : routed p q out.ok i op = some ids) (ran : runOp policy
   · split at selected <;> cases selected
     rename_i permit
     exact .kept (Interleaving.Schedule.primitive_kept permit ran)
+
+theorem paths [Measure] (selected : routed p q out.ok i op = some ids) (ran : runOp policy s m op = .ok out) :
+    ScaledRoute p q s out.slots i ids := by
+  unfold routed at selected
+  split at selected
+  · split at selected <;> cases selected
+    exact .opened ran (by assumption)
+  · split at selected <;> cases selected
+    exact .projected ran (by assumption)
+  · obtain ⟨route, fits⟩ := Option.filter_eq_some.mp selected
+    exact (pathsRaw route ran).scales fits
 
 end Vive.Core.Reference.ByteOrigin

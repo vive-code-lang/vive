@@ -13,7 +13,7 @@ run_cmd
   let (result,_) ← IO.ofExcept (runHostObserved proof.input "host" [.word 2])
   let (path,txt) := files.texts.head!
   let number := (txt.splitOn "\n").findIdx (·.trim == "fault") + 1
-  let site : Diagnostics.Site := ⟨acquire,s!"{path}:{number}"⟩
+  let site : Diagnostics.Site := ⟨acquire,s!"{path}:{number}","acquire"⟩
   unless result.fault == some site.message do
     throwError "expected {site.message}, got {reprStr result.fault}"
 
@@ -31,7 +31,9 @@ run_cmd
   let renamed := {proof.graph with procs := proof.graph.procs.map fun q =>
     if q.decl.name == acquire then {q with decl := {q.decl with sourceName := "forged"}} else q}
   let sel ← IO.ofExcept (Selection.validate (Selection.standalone proof.input) proof.input renamed proof.named "host")
-  if (Diagnostics.checkOrigins files sel).isOk then throwError "accepted a forged lexical worker name"
+  let translation ← IO.ofExcept (Whole.certify proof.catalog sel)
+  if (Diagnostics.check translation).isOk || (Diagnostics.checkOrigins files sel).isOk then
+    throwError "accepted a forged lexical worker name"
 
   -- The lexical fault lies inside a lifted closure on the same physical
   -- line as its declaration. Check the recorded token column as well.
@@ -42,6 +44,43 @@ run_cmd
   -- family changes its position in the intermediate source text.
   let algebra ← Vive.Source.load "../../core/bench/set-algebra/trace.vive"
   discard <| IO.ofExcept (Diagnostics.certify algebra "set_trace")
+
+run_cmd
+  -- A lexical rename changes the selected entry symbol while
+  -- CRLF, a Unicode comment and an inline label determine its site.
+  let path := "Δ: module.vive"
+  let text := "proc original in - ok - err -\r\n  # 三\r\n  doomed: fault\r\nend\r\n"
+  let names : Vive.Source.FileNames := {procedures := Std.HashMap.ofList [("original","linked_entry")]}
+  let files : Vive.Source.Files := {texts := [(path,text)], names := Std.HashMap.ofList [(path,names)]}
+  unless CoreSyntax.File.standalone text do throwError "expected physical Core text"
+  let g ← IO.ofExcept (Vive.Compiler.fromFiles files)
+  unless Diagnostics.Specialization.noKeys g do throwError "unexpected structural key dependency"
+  let (report,_) ← IO.ofExcept (runHostObserved g "linked_entry" [])
+  unless report.fault == some "Δ: module.vive:3: fault in procedure 'original'" do
+    throwError "incorrect physical source fault {reprStr report.fault}"
+
+run_cmd
+  -- A snapshot with imports derives and populates the frame tables
+  -- while retaining the name and position of a generic callee.
+  let main := "import dep.vive\nproc main in - ok - err -\n  call stop<word> ?\n  return ok\nend"
+  let dep := "proc stop<T> in - ok - err -\n\n  # a note\n  doomed: fault\nend"
+  let raw := Diagnostics.Captured.snapshot [("main.vive",main),("dep.vive",dep)]
+    (Std.HashMap.ofList [("main.vive",["dep.vive"])])
+  let files ← IO.ofExcept (raw.restore #[])
+  unless files.preparedFrames.contains "dep.vive" && files.frameImports.contains "dep.vive" &&
+      raw.texts.all (fun (_,s) => CoreSyntax.File.standalone s) do throwError "expected prepared physical files"
+  let g ← IO.ofExcept (Vive.Compiler.fromFiles files)
+  let (report,_) ← IO.ofExcept (runHostObserved g "main" [])
+  let (_,names) ← IO.ofExcept (Diagnostics.lowerKeysNamed g "main")
+  let some stop := Selection.symbolOf names ⟨"stop",[.word]⟩ | throwError "missing imported worker"
+  unless stop != "stop" do throwError "expected a specialized imported worker"
+  unless report.fault == some "dep.vive:4: fault in procedure 'stop'" do
+    throwError "incorrect prepared fault {reprStr report.fault}"
+  let request : Vive.Compiler.Rendered.Request := {
+    symbol := "vive_main", options := {optimizer := {debugInfo := some {stepping := true}}}}
+  let unit ← IO.ofExcept (request.emit g "main")
+  unless (unit.code.splitOn "\n").contains "#line 4 \"dep.vive\"" do
+    throwError "missing source position for the imported fault in the debug export"
 
 run_cmd
   let dispatch ← Vive.Source.load "../../core/examples/dispatch.vive"
@@ -90,7 +129,7 @@ run_cmd
     throwError "expected a scheduled entry with a joined pair"
   let some fail := Selection.symbolOf proof.named ⟨"fail",[]⟩ | throwError "missing faulting worker"
   let (report,_) ← IO.ofExcept (runHostObserved proof.input "main" [])
-  let expected := (Diagnostics.Site.mk fail "fork.vive:4").message
+  let expected := (Diagnostics.Site.mk fail "fork.vive:4" "fail").message
   unless report.fault == some expected do
     throwError "expected {expected} after join, got {reprStr report.fault}"
 
@@ -136,3 +175,54 @@ run_cmd
   let .error msg := checkPackage decls.program {} memo (fun _ _ _ _ => ())
     | throwError "reused an invalid edit"
   unless msg == "cache.vive:2: unknown procedure 'missing'" do throwError "masked resolution error {msg}"
+
+run_cmd
+  -- Moving a faulting callee changes both the source position and
+  -- the runtime symbol. The corresponding issuing PC is the same.
+  let text := String.intercalate "\n" [
+    "private proc stop in - ok - err -", "  fault", "end",
+    "proc main in - ok - err -", "  call stop ?", "  return ok", "end"]
+  let moved := "\n\n" ++ text.replace "stop" "moved"
+  let name := fun s => if s == "stop" then "moved" else s
+  let p ← IO.ofExcept (Vive.Compiler.fromFiles {texts := [("left.vive",text)]})
+  let q ← IO.ofExcept (Vive.Compiler.fromFiles {texts := [("right.vive",moved)]})
+  discard <| IO.ofExcept (Link.certify p q name "main")
+  discard <| IO.ofExcept (Move.certify p q name "main")
+  let run (graph : Checked) := do
+    let main ← graph.procedure "main"
+    Reference.Machine.exec graph {} 8 (Reference.Machine.frame main #[]) [] {}
+  let .ok (.fault original,_) := run p | throwError "missing source fault"
+  let .ok (.fault linked,_) := run q | throwError "missing relocated fault"
+  let src ← IO.ofExcept (p.procedure "stop")
+  let predicted := Diagnostics.Linking.relocated q name (Reference.Machine.frame src #[])
+  unless original == "left.vive:2: fault in procedure 'stop'" &&
+      linked == "right.vive:4: fault in procedure 'moved'" && predicted == some linked do
+    throwError "incorrect linked fault diagnostics {original} {linked}"
+
+run_cmd
+  -- The entry-state builder uses the slot location, falling back to the
+  -- procedure header for slots without their own source location.
+  let text := "proc main in - ok - err -\n  return ok\nend"
+  let graph ← IO.ofExcept (Vive.Compiler.fromFiles {texts := [("entry.vive",text)]})
+  let d := (← IO.ofExcept (graph.procedure "main")).decl
+  for (loc,expected) in [(some "bindings:3","bindings:3"),(none,"entry.vive:1")] do
+    let slot : Slot := {
+      name := "sample", ty := .bytes, live := true, location := loc, origins := some (.exact "absent" ())}
+    let .error msg := Check.entrySlot d slot | throwError "accepted an unknown initial loan"
+    unless msg == s!"{expected}: unknown slot 'absent' (initial loan of 'sample' in procedure 'main')" do
+      throwError "incorrect initial loan location {msg}"
+
+run_cmd
+  -- Both branches read an uninitialized result. The refusal edge
+  -- is visited first, even when its label follows the success label.
+  let missing := "'x' is not definitely live (possibly moved, dropped, or uninitialized)"
+  let branch := ["proc main in x ok x:word err x:word","  branch good bad","good: return ok","bad: return err","end"]
+  -- A question mark propagates refusal before the subsequent set.
+  let propagated := ["proc main in v:word x ok v:word x:word err v:word x:word","  lt v 1 ?",
+    "  set x 3","  return ok","end"]
+  for (source,expected) in [
+      (branch,s!"flow.vive:4: {missing} (main/bad: return err)"),
+      (propagated,s!"flow.vive:2: {missing} when '?' returns err from procedure 'main' (main/0: lt v 1 else return err)")] do
+    let files : Vive.Source.Files := {texts := [("flow.vive",String.intercalate "\n" source)]}
+    let .error msg := Vive.Compiler.fromFiles files | throwError "accepted a missing result"
+    unless msg == expected do throwError "incorrect flow diagnostic {msg}"

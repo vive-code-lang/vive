@@ -8,7 +8,7 @@ namespace ViveProofs.Effects.Forward
 open Vive.Surface Vive.Surface.Resolve
 open Vive.Core.Result (bind_ok)
 
-private theorem annotation (typed : declaration ns owner d = .ok renamed)
+theorem renamed_annotation (typed : declaration ns owner d = .ok renamed)
     (function_ : renamed.value = .function f) :
     ∃ original, d.value = .function original ∧ f.effects = original.effects := by
   unfold declaration at typed
@@ -82,7 +82,7 @@ private theorem issued (h : Origin g before) (unit : u ∈ g.modules) (d_ : d �
   by_cases yes : name = key
   · simp [name,yes] at found
     cases found
-    obtain ⟨val,eq,same⟩ := annotation typed func
+    obtain ⟨val,eq,same⟩ := renamed_annotation typed func
     have : t = d.name := by simpa [members,eq] using label
     refine ⟨u,unit,d,d_,val,eq,?_,?_,same⟩
     · simpa [name,this,eq,isType] using yes
@@ -142,7 +142,7 @@ theorem linked (ok : linkGraph g hasLibrary = .ok out) (qualified : (Names.colle
 
 theorem replaces (done : state.resolved[d.name.text]? = some f) :
     (replace root moduleName (state : ForwardState) (d : Decl)).value = .function f := by
-  unfold replace
+  unfold replace forwardedDecl
   simp only [done]
   split <;> rfl
 

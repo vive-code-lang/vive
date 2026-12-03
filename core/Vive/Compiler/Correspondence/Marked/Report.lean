@@ -33,6 +33,10 @@ private def bodyClaim (c : Expression.Source) (q : CheckedProc) (scope : Scope) 
       | .body _ =>
         ["Vive.Compiler.Correspondence.Marked.Body.Certificate.execution",
          "Vive.Compiler.Correspondence.Marked.Body.Certificate.issues"]
+      | .series _ =>
+        ["Vive.Compiler.Correspondence.Marked.Series.Certificate.execution",
+         "Vive.Compiler.Correspondence.Marked.Series.Certificate.performs",
+         "Vive.Compiler.Correspondence.Marked.Series.pieces_exact"]
       | .counted _ =>
         ["Vive.Compiler.Correspondence.Marked.Counted.Certificate.execution",
          "Vive.Compiler.Correspondence.Marked.Counted.Certificate.performs",
@@ -63,6 +67,7 @@ private def bodyClaim (c : Expression.Source) (q : CheckedProc) (scope : Scope) 
      "Vive.Compiler.Correspondence.Marked.Body.signedSub_exact",
      "Vive.Compiler.Correspondence.Marked.Domain.signed_range",
      "Vive.Compiler.Correspondence.Marked.Atom.window_value",
+     "Vive.Compiler.Correspondence.Marked.Atom.element_value",
      "Vive.Compiler.Correspondence.Marked.Body.iteration",
      "Vive.Compiler.Correspondence.Marked.Body.Procedure.visits",
      "Vive.Compiler.Correspondence.Marked.Observes.sized",
@@ -93,7 +98,7 @@ def claims (c : Expression.Source) (q : CheckedProc) (scope : Scope := none) : L
 
 /-- Quickly rule out graphs with only Core or framed definitions before
 specializing the retained bodies and validating their protocols. -/
-private def candidate (catalog : Catalog) (named : Selection.Names) (graph : Checked) :=
+def hasOwners (catalog : Catalog) (named : Selection.Names) (graph : Checked) :=
   let eligible := fun name => match catalog name with
     | .ok (some (.value c)) => count c != 0 || involves c
     | _ => false
@@ -124,7 +129,7 @@ private def graphResult (key : String) (q : CheckedProc) (result : Graph.Scan P)
 
 def graphClaim (catalog : Catalog) (named : Selection.Names) (p : Checked) (q : CheckedProc) :
     List (String × Value) := Id.run do
-  unless candidate catalog named p do return []
+  unless hasOwners catalog named p do return []
   let all_ := Graph.scan catalog named p .owners
   let broad := graphResult "ownerWorkers" q all_
   if all_.workers.any (·.bindings > 0) then

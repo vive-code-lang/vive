@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Views.Worker.Variables
-import Vive.C.Views.Transfer
+import Vive.C.Views.Worker.Route
+import Vive.C.Views.Packed.Memory
 import Vive.C.Scalar.Definitions
 
 /-! Read an individual labeled C worker with mixed word and byte
@@ -10,9 +10,11 @@ namespace Vive.C.Views
 open Scalar (Expr Place Tokens)
 
 inductive Block where
+  | call (site : Call.Site)
   | jump (target : String)
   | assign (dst : Place) (value : Expr) (target : String)
   | branch (test : Expr) (yes no : String)
+  | packed (t : Packed)
   | byte (guard : Option Expr) (transfer : Transfer)
   | ret (success : Bool)
   deriving DecidableEq, Repr
@@ -24,9 +26,11 @@ private def block : Tokens → Option (Block × Tokens)
   | .name "return" :: .name "true" :: .symbol ";" :: ts => some (.ret true,ts)
   | .name "return" :: .name "false" :: .symbol ";" :: ts => some (.ret false,ts)
   | ts => do
+    if let some (p,tail) := Packed.parse ts then return (.packed p,tail)
     if let some (t,tail) := Transfer.parse ts then
       let (guard,_) ← Transfer.preamble ts
       return (.byte (guard.map Prod.fst) t,tail)
+    if let some (site,tail) := Call.Parser.call ts then return (.call site,tail)
     let (f,tail) ← Scalar.Parser.fragment ts
     match f with
     | ⟨[],[],l⟩ => return (.jump l,tail)
@@ -34,7 +38,20 @@ private def block : Tokens → Option (Block × Tokens)
     | ⟨[],[.branch cond y],n⟩ => return (.branch cond y n,tail)
     | _ => none
 
-def worker (text : String) : Option Worker := Scalar.Parser.parseWorkerAs declarations block text
+/-- Each block ends in a jump or return. Further statements before
+    the next label occupy unreachable positions in the function. -/
+private def unlabeled : Nat → Tokens → Tokens
+  | 0,ts => ts
+  | _+1,.name label :: .symbol ":" :: rest => .name label :: .symbol ":" :: rest
+  | n+1,ts => match block ts with
+    | some (_,rest) => unlabeled n rest
+    | none => ts
+
+private def labeled (ts : Tokens) : Option (Block × Tokens) := do
+  let (b,rest) ← block ts
+  return (b,unlabeled rest.length rest)
+
+def worker (text : String) : Option Worker := Scalar.Parser.parseWorkerAs declarations labeled text (lex := Packed.tokens)
 end Parser
 
 abbrev Definition := Scalar.Worker.DefinitionWith Parser.worker
@@ -68,8 +85,33 @@ def access (vars : Vars) (guard : Option Expr) (t : Transfer) (s : Slots) (m : H
     let byte := (← value get val).toUInt8
     return ⟨t.success,s,← view.store? m i byte⟩
 
-def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) : Option Status := do
+def Packed.arg (t : Packed) (get : Scalar.Lookup) (offset : UInt64) : Option (Option UInt64) :=
+  match t.action with
+  | .load _ => some none
+  | .store x => (value (locals get offset none) x).map some
+
+def Packed.apply (t : Packed) (profile : ByteIO.Host) (vars : Vars) (s : Slots) (m : Heap)
+    (offset : UInt64) (arg : Option UInt64) : Option Frame := do
+  match t.action with
+  | .load dst =>
+    let view ← getView vars s t.view
+    let n ← Packed.load profile view m offset t.displacement t.layout
+    return ⟨t.success,← putWord vars s dst (n <<< t.shift.toUInt64),m⟩
+  | .store _ =>
+    let view ← getView vars s t.view true
+    return ⟨t.success,s,← Packed.store profile view m offset t.displacement t.layout (← arg)⟩
+
+
+def packed (profile : ByteIO.Host) (vars : Vars) (s : Slots) (m : Heap) (t : Packed) : Option Frame := do
+  let get := lookup vars s
+  let offset ← value get t.index
+  let arg ← t.arg get offset
+  match ← Packed.failure t.refusal (Packed.locals get offset arg) with
+  | some label => return ⟨label,s,m⟩
+  | none => t.apply profile vars s m offset arg
+def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) (host : ByteIO.Host := Packed.portable) : Option Status := do
   match b with
+  | .call _ => none
   | .ret ok => return .returned ok s m
   | .jump l => return .running ⟨l,s,m⟩
   | .assign p e l =>
@@ -78,10 +120,11 @@ def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) : Option Status 
   | .branch e y n =>
     let ok ← test (lookup vars s) e
     return .running ⟨if ok then y else n,s,m⟩
+  | .packed t => return .running (← Views.packed host vars s m t)
   | .byte guard t => return .running (← access vars guard t s m)
 
-def step (w : Worker) (current : Frame) : Status :=
-  ((w.fetch current.label).bind (Block.eval w.vars current.slots current.heap)).getD .undefined
+def step (w : Worker) (current : Frame) (host : ByteIO.Host := Packed.portable) : Status :=
+  ((w.fetch current.label).bind (fun b => Block.eval w.vars current.slots current.heap b host)).getD .undefined
 
 def run (w : Worker) (fuel : Nat) (f : Frame) : Status := match fuel with
   | 0 => .running f

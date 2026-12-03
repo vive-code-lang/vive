@@ -206,10 +206,10 @@ theorem opened {layout : ObjectShape.Layout} (raw : runOp policy s mem (.object 
   · exact .inl same
   · exact .inr ⟨p,v,view,write,by unfold scale covers; dsimp only; omega⟩
 
-theorem projected (raw : runOp policy s mem (.object (.project dst src index pr)) = .ok out)
+theorem projectedRange (raw : runOp policy s mem (.object (.project dst src index pr)) = .ok out)
     (room : pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size) :
     out.slots = s ∨ ∃ p v, readByteView s src = .ok p ∧ out.slots = s.set! dst (some (.byteView v)) ∧
-      ∀ r i, covers (scale v pr.layout.size) r i → covers (scale p pr.parent.layout.size) r i := by
+      v.region = p.region ∧ p.start ≤ v.start ∧ v.start + v.length * pr.layout.size ≤ p.start + p.length * pr.parent.layout.size := by
   obtain ⟨p,read,next⟩ := Result.bind_ok raw
   obtain ⟨idx,_,done⟩ := Result.bind_ok next
   dsimp only at done
@@ -219,6 +219,14 @@ theorem projected (raw : runOp policy s mem (.object (.project dst src index pr)
   split at done <;> cases done
   · exact .inl rfl
   · simp only [Nat.add_mul,Nat.one_mul] at bound
-    exact .inr ⟨p,_,read,rfl,by unfold scale covers; dsimp only; omega⟩
+    exact .inr ⟨p,_,read,rfl,rfl,by dsimp only; omega,by dsimp only; omega⟩
+
+theorem projected (raw : runOp policy s mem (.object (.project dst src index pr)) = .ok out)
+    (room : pr.offset + pr.count * pr.layout.size ≤ pr.parent.layout.size) :
+    out.slots = s ∨ ∃ p v, readByteView s src = .ok p ∧ out.slots = s.set! dst (some (.byteView v)) ∧
+      ∀ r i, covers (scale v pr.layout.size) r i → covers (scale p pr.parent.layout.size) r i := by
+  rcases projectedRange raw room with same | ⟨p,v,view,write,region,lower,upper⟩
+  · exact .inl same
+  · exact .inr ⟨p,v,view,write,by unfold scale covers; dsimp only; omega⟩
 
 end Vive.Core.Reference.Interleaving.Objects

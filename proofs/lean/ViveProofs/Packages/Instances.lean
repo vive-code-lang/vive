@@ -39,17 +39,17 @@ private def requests (p : Checked) (i : ProcInstance) : Result (List ProcInstanc
   let q ← p.procedure i.name
   q.calleesAt i.types
 
-private def targets (p : Checked) (i : ProcInstance) : Result (List ProcInstance) :=
+def targets (p : Checked) (i : ProcInstance) : Result (List ProcInstance) :=
   requests p i >>= p.selectCallees
 
-private theorem lookup {p : Checked} : p.procedure n = .ok q ↔ p.findProc? n = some q := by
+theorem procedure_iff {p : Checked} : p.procedure n = .ok q ↔ p.findProc? n = some q := by
   unfold Checked.procedure
   cases p.findProc? n <;> simp
 
 private theorem requests_iff (ran : requests p i = .ok xs) :
     x ∈ xs ↔ Requested p i x := by
   obtain ⟨q,found,read⟩ := Result.bind_ok ran
-  rw [lookup] at found
+  rw [procedure_iff] at found
   simp only [Requested,found,Option.some.injEq,exists_eq_left']
   exact CheckedProc.calleesAt_iff read
 
@@ -82,13 +82,13 @@ private theorem targets_ok : (∃ cs, targets p i = .ok cs) ↔ Resolved p i := 
     obtain ⟨q,found,sites⟩ := Result.bind_ok req
     obtain ⟨calls,env,_⟩ := Result.bind_ok sites
     have ready := (CheckedProc.callSites_ok_iff q).mp (by rw [env]; rfl)
-    exact ⟨⟨q,lookup.mp found,ready⟩,fun x h => mapM_exists.mp ⟨_,selected⟩ x ((requests_iff req).mpr h)⟩
+    exact ⟨⟨q,procedure_iff.mp found,ready⟩,fun x h => mapM_exists.mp ⟨_,selected⟩ x ((requests_iff req).mpr h)⟩
   · rintro ⟨⟨q,found,ready⟩,allowed⟩
     have sites : ∃ xs, requests p i = .ok xs := by
       have ok := (CheckedProc.callSites_ok_iff q).mpr ready
       cases calls : q.callSites
       · rw [calls] at ok; contradiction
-      · simp [requests,lookup.mpr found,CheckedProc.calleesAt,calls,bind,Except.bind,pure,Except.pure]
+      · simp [requests,procedure_iff.mpr found,CheckedProc.calleesAt,calls,bind,Except.bind,pure,Except.pure]
     obtain ⟨xs,req⟩ := sites
     obtain ⟨cs,selected⟩ := mapM_exists.mpr (fun x h => allowed x ((requests_iff req).mp h))
     exact ⟨cs,by simp [targets,req,selection,selected,bind,Except.bind]⟩
@@ -100,7 +100,7 @@ theorem Resolved.sites (h : Resolved p i) :
   obtain ⟨_,hit⟩ := targets_ok.mpr h
   obtain ⟨xs,got,_⟩ := Result.bind_ok hit
   obtain ⟨q,read,sites⟩ := Result.bind_ok got
-  exact ⟨q,xs,lookup.mp read,sites,fun _ => requests_iff got⟩
+  exact ⟨q,xs,procedure_iff.mp read,sites,fun _ => requests_iff got⟩
 
 private theorem instances_eq {p : Checked} :
     p.instancesFrom roots = reachableFromRoots roots (targets p) := by
@@ -152,17 +152,29 @@ theorem instances_exact (chosen : p.instancesFrom roots = .ok xs) :
   | root hit => exact .root hit
   | step _ target child ih => exact .call ih ((targets_iff target).mp child)
 
+theorem Needed.then_ (prefix_ : Needed p roots i) (path : Needed p [i] j) : Needed p roots j := by
+  induction path with
+  | root m => cases List.mem_singleton.mp m; exact prefix_
+  | call _ edge ih => exact .call ih edge
+
 theorem Needed.widen (more : left ⊆ right) (path : Needed p left i) : Needed p right i := by
   induction path with
   | root member => exact .root (more member)
   | call _ e ih => exact .call ih e
 
-/-- Restricting an admitted package to fewer roots always succeeds. -/
-theorem subset (more : small ⊆ roots) (full : p.instancesFrom roots = .ok xs) :
+/-- Any reached instance can itself serve as a root. Reordering roots or
+    repeating one still selects only instances in the original closure. -/
+theorem reselect (full : p.instancesFrom roots = .ok xs) (selected : small ⊆ xs) :
     ∃ ys, p.instancesFrom small = .ok ys ∧ ys ⊆ xs := by
   have c := covers full
-  obtain ⟨ys,ok⟩ := admits.mpr ⟨xs,fun i hi => c.roots i (more hi),c.resolved,c.closed⟩
-  exact ⟨ys,ok,fun {_} hi => c.needed (Needed.widen more (((instances_exact ok).2 _).mp hi))⟩
+  have sub : Covers p small xs := ⟨fun _ hi => selected hi,c.resolved,c.closed⟩
+  obtain ⟨ys,ok⟩ := admits.mpr ⟨xs,sub⟩
+  exact ⟨ys,ok,fun {_} hi => sub.needed (((instances_exact ok).2 _).mp hi)⟩
+
+/-- Restricting an admitted package to fewer roots always succeeds. -/
+theorem subset (more : small ⊆ roots) (full : p.instancesFrom roots = .ok xs) :
+    ∃ ys, p.instancesFrom small = .ok ys ∧ ys ⊆ xs :=
+  reselect full (fun {_} hi => (covers full).roots _ (more hi))
 
 theorem needed_append : Needed p (left ++ right) i ↔ Needed p left i ∨ Needed p right i := by
   constructor
@@ -202,17 +214,6 @@ private theorem map_agree {f g : α → Result β} {as : List α} {bs : List β}
     have tail := ih more (fun a b got used => same a b got (List.mem_cons_of_mem _ used))
     simp [head,tail,bind,Except.bind,pure,Except.pure]
 
-private theorem replay {f g : ProcInstance → Result (List ProcInstance)} {all : List ProcInstance}
-    (h : Scan f todo seen xs) (mem : todo ⊆ all)
-    (edges : ∀ x ∈ all, ∀ ys, f x = .ok ys → g x = .ok ys ∧ ys ⊆ all) : Scan g todo seen xs := by
-  induction h with
-  | finish => exact .finish
-  | skip found _ ih => exact .skip found (ih (fun {_} m => mem (List.mem_cons_of_mem _ m)))
-  | visit fresh next _ ih =>
-    obtain ⟨found,children⟩ := edges _ (mem List.mem_cons_self) _ next
-    exact .visit fresh found (ih fun {_} m =>
-      (List.mem_append.mp m).elim (fun k => children k) (fun k => mem (List.mem_cons_of_mem _ k)))
-
 /-- A pruned graph can use the same selection if it keeps each needed
     worker's calls and the resolutions of all needed instances. -/
 theorem transport {p q : Checked} (ran : p.instancesFrom roots = .ok xs)
@@ -222,16 +223,38 @@ theorem transport {p q : Checked} (ran : p.instancesFrom roots = .ok xs)
     q.instancesFrom roots = .ok xs := by
   have c := covers ran
   rw [instances_eq] at ran ⊢
-  apply result_of_scan
-  apply replay (all := xs) (reachableFromRoots_scan ran) (fun {_} h => c.roots _ h)
+  apply reachableFromRoots_transport ran
   intro i mem ys hit
   have sub : ys ⊆ xs := fun {_} h => c.closed i mem _ ((targets_iff hit).mp h)
-  refine ⟨?_,sub⟩
   obtain ⟨a,b,left,right,eq⟩ := sites i mem
   have alike : requests p i = requests q i := by simp only [requests,left,right,bind,Except.bind,eq]
   obtain ⟨_,found,more⟩ := Result.bind_ok hit
   rw [selection] at more
   have calls := map_agree more fun x y done h => picked x y done (sub h)
   simp only [targets,←alike,found,bind,Except.bind,selection,calls]
+
+theorem direct_targets {p : Checked} (member : p.procedure i.name = .ok q)
+    (called : q.calleesAt i.types = .ok cs) (plain : ∀ j ∈ cs, p.selectMethod j = .ok j) :
+    targets p i = .ok cs := by
+  have mapped (xs : List ProcInstance) (ok : ∀ i ∈ xs, p.selectMethod i = .ok i) :
+      xs.mapM p.selectMethod = .ok xs := by
+    induction xs with
+    | nil => rfl
+    | cons i is ih =>
+      obtain ⟨first,others⟩ := List.forall_mem_cons.mp ok
+      simp [List.mapM_cons,first,ih others,bind,Except.bind,pure,Except.pure]
+  simp only [targets,requests,member,called,bind,Except.bind,selection,mapped cs plain]
+
+theorem rename {p q : Checked} (chosen : p.instancesFrom roots = .ok xs)
+    (f : ProcInstance → ProcInstance) (one : ∀ a ∈ xs, ∀ b ∈ xs, f a = f b → a = b)
+    (edges : ∀ i ∈ xs, ∃ cs, targets p i = .ok cs ∧ targets q (f i) = .ok (cs.map f)) :
+    q.instancesFrom (roots.map f) = .ok (xs.map f) := by
+  rw [instances_eq] at chosen ⊢
+  apply reachableFromRoots_rename f chosen one
+  intro i m ys hit
+  obtain ⟨cs,ok,read⟩ := edges i m
+  rw [ok] at hit
+  cases hit
+  exact read
 
 end ViveProofs.Packages.Instances

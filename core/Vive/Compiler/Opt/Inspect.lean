@@ -122,6 +122,46 @@ def concreteWorker (source : Checked) (r : Request) : Result (Checked × String 
     | hits => throw ("ambiguous instance: " ++ String.intercalate ", " (hits.map fun (i,_) => i.spelling))
   return (graph,resolved,names.map fun (i,n) => (i.spelling,n))
 
+private structure FPSite where
+  procedure : String
+  location : String
+  operation : String
+  pc : Option Nat
+  deriving ToJson
+
+/-- A shortest path to reachable strict arithmetic in the selected graph.
+    Reverse paths share their tails. Only the returned path is serialized. -/
+private def defaultFPPath (g : Checked) (root : String) : Result (List FPSite) := do
+  let workers := g.proceduresByName
+  let mut seen : Std.HashSet String := {root}
+  let mut queue : Array (String × List FPSite) := #[(root,[])]
+  for i in [:workers.size] do
+    let some (name,path) := queue[i]? | break
+    let p := workers[name]!
+    let lines := p.decl.body
+    let site := fun (pc : Option Nat) (operation : String) =>
+      let line := pc.bind fun k => lines[k]?
+      {procedure := p.decl.sourceName, location := (line.map (·.location)).getD p.decl.location,
+       operation, pc : FPSite}
+    if let some (.linked w) := p.decl.nativeLeaf then
+      if w.fp then return (site none "compiled dependency" :: path).reverse
+    if let some (callee,_) := p.decl.callback then
+      unless seen.contains callee do
+        seen := seen.insert callee
+        queue := queue.push (callee, site none "callback" :: path)
+    for (ins,pc) in ← p.reachable do
+      match ins with
+      | .step (.scalar _ op) .. =>
+        if op.arithmetic then
+          let words := (lines[pc]?.map (·.words)).getD []
+          return (site (some pc) (String.intercalate " " words) :: path).reverse
+      | .step (.call callee ..) .. =>
+        unless seen.contains callee do
+          seen := seen.insert callee
+          queue := queue.push (callee, site (some pc) "call" :: path)
+      | _ => pure ()
+  return []
+
 private def wordGuards (w : Procedure) (r : Request) := Id.run do
   let p := w.proc
   let table : StoredWord.Plan p := w.storedWords.orElse fun _ => StoredWord.analyze p true
@@ -176,7 +216,9 @@ def report (source : Checked) (r : Request) : Result Json := do
   let ir := p.graph.format p.decl
   let ir := if r.site.isNone then ir else String.intercalate "\n" <|
     (ir.splitOn "\n").filter fun line => selected.any fun pc => line.startsWith s!"  [{pc}]"
-  return Json.mkObj ([("stage",toJson stage),("worker",toJson resolved),("ssa",toJson ir),
+  let fp ← if r.json && stage == "input" then
+    pure [("default_fp_path", toJson (← defaultFPPath graph resolved))] else pure []
+  return Json.mkObj (fp ++ [("stage",toJson stage),("worker",toJson resolved),("ssa",toJson ir),
     ("accesses",toJson rows),("solver",if stage == "frontier" then Json.null else stats),
     ("instances",toJson instances)] ++
     (if stage == "frontier" then [("frontier",stats)] else []))

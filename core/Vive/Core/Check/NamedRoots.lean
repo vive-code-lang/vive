@@ -62,8 +62,12 @@ theorem entrySlot_eq {slot : Slot} (hit : entrySlot d slot = .ok v)
   · simp [hl,ho,bind,Except.bind,pure,Except.pure,initialState,origins] at hit ⊢
     exact hit.symm
   simp only [hl,Bool.not_true,Bool.false_eq_true,↓reduceIte,ho,pure_bind] at hit
+  rename_i roots
   obtain ⟨o,h,hit⟩ := bind_ok hit
-  rw [initialState,hl,if_pos rfl,declaredLoan_eq ho h (by simpa [Slot.roots,ho] using eq)]
+  have found : declaredLoan d roots = .ok o := by
+    cases got : declaredLoan d roots <;> simp [got,Except.mapError] at h
+    rw [h]
+  rw [initialState,hl,if_pos rfl,declaredLoan_eq ho found (by simpa [Slot.roots,ho] using eq)]
   exact (Except.ok.inj hit).symm
 
 theorem entry_eq {g : Env} : entry g = g.slots.map (initialState (names g.caller)) := by

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Borrowed.Validation
+import Vive.Compiler.Correspondence.Lexical.Borrowed.FrameLaw
 import Vive.Compiler.Correspondence.Lexical.Frontend
 
 /-! Read the original checked functions with their named view and value
@@ -31,7 +31,7 @@ private def catalogSource (c : Catalog) : Sources := fun key => do
   return ⟨s.types,s.fn,(s.names[·]?)⟩
 
 private def define (s : Authored) := (Declaration.read s.types s.fn).map (fun v => Definition.mk v s.resolve)
-private def program (sources : Sources) : Program := fun k => ((sources k).bind define).toOption
+private def program (sources : Sources) : Program := {find := fun k => ((sources k).bind define).toOption}
 
 def Program.ofModule (m : Surface.CheckedModule) : Program := program (moduleSource m)
 
@@ -70,17 +70,23 @@ private def verifier (reader : Sources) (hint : String → Authored → CheckedP
   calls := fun key => (reader key).toOption.elim [] (fun s => Verifier.targets s.fn s.resolve)
   size := size
 
-def certifyFrontend (f : Surface.Frontend) (graph : Checked) (named : Selection.Names) (name target : String) :
-    Result (Certificate (Program.ofModule f.checked) graph name target) := do
+def frontendVerifier (f : Surface.Frontend) (named : Selection.Names) :
+    Result (Verifier (Program.ofModule f.checked) × (String → String)) := do
   let (plan,symbol) ← frontendHints f named
-  let read := verifier (moduleSource f.checked) (fun _ s => plan s.fn) f.checked.functions.size
-  verify read graph symbol name target
+  return (verifier (moduleSource f.checked) (fun _ s => plan s.fn) f.checked.functions.size,symbol)
 
-def certifyProgram (catalog : Catalog) (graph : Checked) (named : Selection.Names) (root : String) :
-    Result (Certificate (Program.catalog catalog) graph root root) := do
+def certifyFrontend (f : Surface.Frontend) (graph : Checked) (named : Selection.Names) (name target : String)
+    (denials : Denials := []) (nominal := false) : Result (Certificate (Program.ofModule f.checked) graph name target denials false nominal) := do
+  let (read,symbol) ← frontendVerifier f named
+  verify read graph symbol name target denials false nominal
+
+def catalogVerifier (catalog : Catalog) : Verifier (Program.catalog catalog) :=
   let hint := fun key (_ : Authored) q => do hints (← catalogValue catalog key) q
-  let read := verifier (catalogSource catalog) hint catalog.bodies.size
-  verify read graph (physical named) root root
+  verifier (catalogSource catalog) hint catalog.bodies.size
+
+def certifyProgram (catalog : Catalog) (graph : Checked) (named : Selection.Names) (root : String)
+    (denials : Denials := []) (nominal := false) : Result (Certificate (Program.catalog catalog) graph root root denials false nominal) :=
+  verify (catalogVerifier catalog) graph (physical named) root root denials false nominal
 
 def Program.resolved (source : Result Surface.Frontend) : Result Program :=
   source.map (fun front => ofModule front.checked)

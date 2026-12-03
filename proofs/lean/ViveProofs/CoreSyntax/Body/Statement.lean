@@ -19,7 +19,7 @@ private theorem marked (p : Proc) (line : Line) (name : String) (generated : Int
   simp [Generated]
   exact generated
 
-theorem matchValue_expands (h : Syntax.Variants.matchValue records p line name args = .ok q) : Expansion p q := by
+theorem matchValue_emits (h : Syntax.Variants.matchValue records p line name args = .ok q) : Emission line p q := by
   unfold Syntax.Variants.matchValue at h
   simp only [pure_bind,bind_pure] at h
   split at h <;> try contradiction
@@ -27,10 +27,13 @@ theorem matchValue_expands (h : Syntax.Variants.matchValue records p line name a
   split at h <;> try contradiction
   obtain ⟨arms,_,h⟩ := Result.bind_ok h
   split at h <;> try contradiction
-  apply forIn_keeps (inv := Expansion p) (.refl _) _ h
+  apply forIn_keeps (inv := Emission line p) (.same _) _ h
   intro x state prev tr ok
   cases ok
-  exact prev.trans (marked _ _ _ (arm ..))
+  exact prev.trans ⟨marked _ _ _ (arm ..),.one (.generated rfl (different "case" (by decide)))⟩
+
+theorem matchValue_expands (h : Syntax.Variants.matchValue records p line name args = .ok q) : Expansion p q :=
+  (matchValue_emits h).toExpansion
 
 private theorem tail (start : Nat) (q : Proc) (yes no : Line) :
     Expansion q {q with
@@ -41,45 +44,52 @@ private theorem tail (start : Nat) (q : Proc) (yes no : Line) :
   refine ⟨?_,?_,by simp⟩
   all_goals exact ⟨by apply Internal.tail,by simp,by simp⟩
 
-theorem appendStatement_expands (h : appendStatement resolve records p line = .ok q) : Expansion p q := by
+theorem appendStatement_emits (h : appendStatement resolve records p line = .ok q) : Emission line p q := by
   unfold appendStatement at h
   simp only [pure_bind,bind_pure] at h
   split at h
-  · obtain ⟨_,_,h⟩ := Result.bind_ok h
+  · obtain ⟨_,read,h⟩ := Result.bind_ok h
     cases h
-    exact Expansion.push ..
-  · exact matchValue_expands h
+    exact .push _ ((resolve_stamp read).source (.generated rfl (different "match call" (by decide))))
+  · exact matchValue_emits h
   · cases h
-    exact .straight rfl (by simp [List.append_assoc]) rfl
-  · exact appendInstruction_expands h
-  · exact appendParallel_expands h
+    refine .straight rfl ?_ rfl
+    apply Writes.push
+    · exact .one (.generated rfl (different "inject" (by decide)))
+    · exact .generated rfl (different "return" (by decide))
+  · exact (appendInstruction_emits h).source (.generated rfl (different "call" (by decide)))
+  · exact appendParallel_emits h
   · obtain ⟨⟨_,_⟩,_,h⟩ := Result.bind_ok h
     dsimp only at h
     split at h
     · obtain ⟨_,_,h⟩ := Result.bind_ok h
-      exact appendParallel_expands h
+      exact (appendParallel_emits h).source ⟨rfl,id⟩
     · cases h
   · obtain ⟨called,first,h⟩ := Result.bind_ok h
     cases h
-    exact (appendInstruction_expands first).trans (tail ..)
+    have begin_ : Emission line p called := (appendInstruction_emits first).source (.generated rfl (different "call" (by decide)))
+    refine begin_.trans ⟨tail ..,.pair ?_ ?_⟩ <;> exact .generated rfl (different "return" (by decide))
   · split at h
     · cases h
     split at h
     · split at h
       · obtain ⟨_,_,h⟩ := Result.bind_ok h
         split at h <;> cases h
-        exact .straight rfl List.prefix_rfl rfl
+        exact .straight rfl (.nil _) rfl
       · cases h
     · cases h
   · contradiction
   · split at h
     · split at h
       · obtain ⟨_,_,h⟩ := Result.bind_ok h
-        exact appendInstruction_expands h
+        exact (appendInstruction_emits h).source (.generated rfl (different "call" (by decide)))
       · cases h
     · split at h
       · cases h
-      · exact appendInstruction_expands h
-  · cases h; exact .refl _
+      · exact appendInstruction_emits h
+  · cases h; exact .same _
+
+theorem appendStatement_expands (h : appendStatement resolve records p line = .ok q) : Expansion p q :=
+  (appendStatement_emits h).toExpansion
 
 end ViveProofs.CoreSyntax.Body

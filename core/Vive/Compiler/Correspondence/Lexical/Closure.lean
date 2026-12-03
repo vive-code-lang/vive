@@ -15,23 +15,25 @@ include ok in
 private theorem backwards (runs : entails calls (actual b.graph policy oracle)) (correct : entails calls b.correct) :
     Agreement (b.imports d) b.graph policy oracle calls
       (fun e x y => b.answers d e x y ∧ Offered (b.imports d) b.graph oracle calls e x y) where
+  native := fun h => by cases h
   exits := fun h _ => by
     obtain ⟨_,_,m,rfl⟩ := ok.imported h
     rfl
-  routes := fun h => by
-    obtain ⟨_,_,m,rfl⟩ := ok.imported h
-    exact Routes.transparent_empty
+  routes := Routes.transparent_empty
+  launch := fun h => by cases h
   access := fun h => by cases h
   runs := runs
   produce := by
-    intro key sig args xs a val z imp prepared answer
+    intro key sig args logical xs a val z imp prepared same _ answer
     obtain ⟨_,rfl⟩ := ok.plain imp prepared
+    cases same.onlyWords
     rw [callArgs_words]
     obtain ⟨s,ran,out⟩ := Offered.get imp answer.2
     exact ⟨s,ran,out,Borrowed.returned_words args⟩
   observe := by
-    intro name sig args xs a stop z imported supplied_ ran
+    intro name sig args logical xs a stop z imported supplied_ same _ ran
     obtain ⟨arity,rfl⟩ := ok.plain imported supplied_
+    cases same.onlyWords
     rw [callArgs_words] at ran
     obtain ⟨key,resolved,m,rfl⟩ := ok.imported imported
     obtain ⟨v,slots,returns,out,rfl,same⟩ := m.invoked correct arity ran
@@ -76,17 +78,18 @@ private theorem forwards {b : Family} (ok : b.Closed) (d : Definition) (log : Li
       m.realizes policy oracle x e.args e.answer) :
     Agreement (b.imports d) b.graph policy oracle (actual b.graph policy oracle)
       (fun e x y => (e ∈ log ∧ x = y) ∨ Offered (b.imports d) b.graph oracle (actual b.graph policy oracle) e x y) where
+  native := fun h => by cases h
   exits := fun h _ => by
     obtain ⟨_,_,m,rfl⟩ := ok.imported h
     rfl
-  routes := fun h => by
-    obtain ⟨_,_,m,rfl⟩ := ok.imported h
-    exact Routes.transparent_empty
+  routes := Routes.transparent_empty
+  launch := fun h => by cases h
   access := fun h => by cases h
   runs := fun h => h
   produce := by
-    intro n sig args xs a value z imp prepared offer
+    intro n sig args logical xs a value z imp prepared same _ offer
     obtain ⟨_,rfl⟩ := ok.plain imp prepared
+    cases same.onlyWords
     rw [callArgs_words]
     rcases offer with ⟨mem,rfl⟩|seen
     · obtain ⟨key,resolved,m,rfl⟩ := ok.imported imp
@@ -95,8 +98,9 @@ private theorem forwards {b : Family} (ok : b.Closed) (d : Definition) (log : Li
     · obtain ⟨s,ran,out⟩ := Offered.get imp seen
       exact ⟨s,ran,out,Borrowed.returned_words args⟩
   observe := by
-    intro n sig args xs a stop z imported supplied_ ran
+    intro n sig args logical xs a stop z imported supplied_ same _ ran
     obtain ⟨arity,rfl⟩ := ok.plain imported supplied_
+    cases same.onlyWords
     rw [callArgs_words] at ran
     obtain ⟨key,_,m,rfl⟩ := ok.imported imported
     obtain ⟨v,slots,_,out,rfl,_⟩ := m.invoked ok.correct arity ran

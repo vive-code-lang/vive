@@ -65,7 +65,7 @@ def Check.borrowState (d : Proc) (s : Live) (dst src : Nat) (field : Option Nat 
   let slot := slotAt d dst
   let some declared := slot.origins | return .fromOrigins src otherSources field
   let origins ← declaredLoan d declared
-  unless (src :: otherSources).all (CoveredBy.accepts s origins.roots) do
+  unless (src :: otherSources).all (CoveredBy.accepts (fun i => (slotAt d i).ty.isLoan) s origins.roots) do
     throw s!"reference result '{slot.name}' must derive from '{String.intercalate "|" declared.roots}'"
   -- Preserve the *immediate* descriptor while it is live. The declared
   -- root establishes where this result may escape, but lending through
@@ -94,10 +94,10 @@ def Check.nestedPositions (p : Program) (d : Proc) (s : Live) (wrapper root : Na
 
 /-- A payload may borrow through an intermediate projection. Every path
     must reach the one view that remains live when this value changes hands. -/
-private def checkPayloads (scope : TransferScope) (s : Live) (root : Nat) (fields : List Nat)
+def Check.checkPayloads (scope : TransferScope) (s : Live) (root : Nat) (fields : List Nat)
     (kind : String) : Result Unit := do
   for i in fields do
-    if (scope.slot i).ty.isLoan && !CoveredBy.accepts s [root] i then
+    if (scope.slot i).ty.isLoan && !CoveredBy.accepts (fun i => (scope.slot i).ty.isLoan) s [root] i then
       throw s!"{kind} payload must derive from '{(scope.slot root).name}'"
 
 /-- A view is named by a field actually present in the payload. -/
@@ -218,7 +218,11 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
     fresh dst; read src
     if (slot dst).ty == .mutbytes then available src
     pure (s.set! dst (← borrowState d s dst src))
-  | .returnOctets .. => return (s,s)
+  | .returnOctets view root _ =>
+    unless s[view]! == .borrowed root do
+      throw s!"'{(slot view).name}' must hold the octet loan of '{(slot root).name}'"
+    read root
+    return (s,s)
   | .endLoans loans => unchanged do
     let rest := loans.foldl (fun live i => mark live i false) s
     for i in loans do
@@ -465,7 +469,7 @@ def Check.checkReturnOrigin (d : Proc) (s : Live) (ok : Bool) (i : Nat) (arg : S
   if let some named := arg.origins then
     let expected ← declaredLoan d named
     if d.liveOnExit ok arg && s[i]! != .loan expected then
-      if arg.ty.isWindow && CoveredBy.accepts s expected.roots i then
+      if arg.ty.isWindow && CoveredBy.accepts (fun i => (slotAt d i).ty.isLoan) s expected.roots i then
         for j in s[i]!.parents do
           let parent := slotAt d j
           if parent.ty.isExclusiveView && parent.origins.isSome then

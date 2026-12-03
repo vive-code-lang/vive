@@ -15,7 +15,7 @@ def Calls.reachable (p : Checked) (root : String) : Result Checked := do
   let live := Std.HashSet.ofList (instances.map (·.name))
   return {p with procs := p.procs.filter fun q => live.contains q.decl.name}
 
-private def savedSlots (p : Checked) (ids : Std.HashMap String Nat) (root : String) (fresh : Bool) : SavedSlots.Plan := Id.run do
+def savedSlots (p : Checked) (ids : Std.HashMap String Nat) (root : String) (fresh : Bool) : SavedSlots.Plan := Id.run do
   let mut seeds : SavedSlots.Slots := {}
   for (q,id) in p.procs.zipIdx do
     let linkedSaves := match q.decl.nativeLeaf with | some (.linked w) => w.banks | _ => false

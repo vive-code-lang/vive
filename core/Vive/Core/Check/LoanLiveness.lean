@@ -170,18 +170,22 @@ def holdUntilJoin (code : Array Instr) (info : Array Uses) (live : Array Nat) :
     live := live.modify no (· ||| info[left]!.no.after both)
   return (live,first)
 
-/-- Reconstruct the reaching bindings for a rejected access using the same
-    per-exit effects as the lifetime solve. Carry one demand backwards until
-    the slot is bound or vacated. Successful admission keeps no history. -/
-def bindingSites (p : Program) (d : Proc) (code : Array Instr) (pc holder : Nat) : List String := Id.run do
+/-- For a rejected slot, each successor records whether the edge
+    binds the holder, vacates it or preserves its incoming binding. -/
+def bindingEffects (p : Program) (d : Proc) (code : Array Instr) (holder : Nat) :
+    Array (List (Nat × Option Bool)) :=
   let slots := d.slots.toArray
   let callees := Std.HashMap.ofList (p.procs.map fun q => (q.name,q))
-  let edges := code.map fun ins =>
+  code.map fun ins =>
     let u := uses callees d slots ins
     ins.edges none fun _ ok =>
       let e := if ok then u.yes else u.no
       if e.live.testBit holder then (if u.read.testBit holder then none else some true)
       else if e.written.testBit holder then some false else none
+
+def locateBindings (d : Proc) (code : Array Instr) (pc holder : Nat) (edges : Array (List (Nat × Option Bool))) :
+    List String := Id.run do
+  let slots := d.slots.toArray
   let reaches := backwardBits code fun i live =>
     if i == pc || edges[i]!.any (fun (dst,change) => change.isNone && live[dst]! != 0) then 1 else 0
   let slot := slots[holder]!
@@ -191,6 +195,12 @@ def bindingSites (p : Program) (d : Proc) (code : Array Instr) (pc holder : Nat)
     if edges[i].any (fun (dst,change) => change == some true && reaches[dst]! != 0) then
       sites := sites.insert d.body[i]!.location
   return sites.toList
+
+/-- Reconstruct the reaching bindings for a rejected access using the same
+    per-exit effects as the lifetime solve. Carry one demand backwards until
+    the slot is bound or vacated. Successful admission keeps no history. -/
+def bindingSites (p : Program) (d : Proc) (code : Array Instr) (pc holder : Nat) : List String :=
+  locateBindings d code pc holder (bindingEffects p d code holder)
 
 /-- Decisions for the original instruction positions. Inserting an
     edge-local lifetime end uses these facts at the source and target. -/

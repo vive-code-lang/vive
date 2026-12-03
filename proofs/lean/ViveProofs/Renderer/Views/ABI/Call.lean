@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.ABI.Caller
-import Vive.C.Views.Worker.Blocks
+import Vive.C.Views.Worker.Program
 import Vive.C.Views.Runtime.Expected
 import Vive.C.Export
 
@@ -42,23 +42,28 @@ def finish (w : Wrapper) (h : Caller) : Views.Status → Result
   | .undefined => .undefined
   | .running _ => .running
 
-def invoke (w : Wrapper) (texts : List String) (fuel : Nat) (h : Caller) (heap : Heap) : Views.Status :=
-  match Views.locate w.target texts with
-  | some d =>
-    if d.worker.params.map Variable.mode = w.modes then
-      Views.run d.worker fuel (initial d.worker (h.actuals w.outputs.length) heap)
+def invoke (w : Wrapper) (texts : List String) (fuel : Nat) (h : Caller) (heap : Heap)
+    (host : Vive.C.ByteIO.Host := Vive.C.Views.Packed.portable) : Views.Status :=
+  let idx := Views.Program.index texts
+  let find := idx.get (·.name)
+  match find w.target with
+  | some worker =>
+    if worker.params.map Variable.mode = w.modes then
+      Views.Program.execute find fuel worker (initial worker (h.actuals w.outputs.length) heap) [] host
     else .undefined
   | none => .undefined
 
-def call (texts : List String) (w : Wrapper) (helpers : Helpers) (fuel : Nat) (h : Caller) (heap : Heap) : Result :=
-  if passed h.addresses w.tests helpers then finish w h (invoke w texts fuel h heap)
+def call (texts : List String) (w : Wrapper) (helpers : Helpers) (fuel : Nat) (h : Caller) (heap : Heap)
+    (host : Vive.C.ByteIO.Host := Vive.C.Views.Packed.portable) : Result :=
+  if allowed h.addresses w.grouped w.tests helpers then finish w h (invoke w texts fuel h heap host)
   else .returned (decline w) heap
 
 def run (product : Export) (clang : Bool) (header : String) (macros : Scalar.Helpers)
-    (fuel : Nat) (h : Caller) (heap : Heap) : Result :=
+    (fuel : Nat) (h : Caller) (heap : Heap)
+    (host : Vive.C.ByteIO.Host := Vive.C.Views.Packed.portable) : Result :=
   let texts := product.unit.definitions
   match texts.getLast?.bind Public.Parser.parse,Views.Runtime.Parser.library clang header with
-  | some w,some lib => call texts w (lib.link macros) fuel h heap
+  | some w,some lib => call texts w (lib.link macros) fuel h heap host
   | _,_ => .undefined
 
 end ViveProofs.Renderer.Views.ABI

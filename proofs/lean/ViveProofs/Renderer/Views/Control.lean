@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Views.ByteSteps
+import ViveProofs.Renderer.Views.Packed
 
 namespace ViveProofs.Renderer.Views
 open Vive Vive.Core Reference Native
@@ -22,12 +22,13 @@ theorem follows (h : Storage vars.length m s c) (rule : ViewC.operation vars y n
   · rw [rule.1,rule.2.1]
     exact branch h rule.2.2 ran
   · exact byteSteps h rule.2.2 rule.1 rule.2.1 ran
+  · exact (Packed.transfer h rule (by simp) (by simp) ran).follows
   · contradiction
 
 private theorem plain (rule : ViewC.operation vars y n op b) :
     ∀ name sig args wins, op ≠ .call name sig args wins := by
   rintro name sig args wins rfl
-  cases b <;> simp [ViewC.operation,ViewC.assignments,ViewC.byte] at rule
+  cases b <;> simp [ViewC.operation,ViewC.assignments,ViewC.byte,ViewC.byteWith,ViewC.packedWith,ViewC.field] at rule
 
 private theorem primitive (site : q.code[pc]? = some (.step op y n))
     (ordinary : ∀ name sig args wins, op ≠ .call name sig args wins) :

@@ -85,4 +85,40 @@ theorem reply (emits : Lexical.emitted n k packet slots)
       simpa [found] using emits.2 i (by omega)) copy
     exact ⟨size,data ▸ done⟩
 
+/-- The fresh logical slots observed on success. A failed public call
+keeps any private result of the worker private. -/
+def answer (n k : Nat) (ok : Bool) (slots : Slots) : Option Lexical.Packet :=
+  if ok then some ((List.range k).map (fun i => word slots (n+i))) else none
+
+def Answered (n k : Nat) (mem : Memory) (source : Result (Machine.Stop × Memory)) (packet : Option Lexical.Packet) :=
+  ∃ ok slots, source = .ok (.returned ok slots,mem) ∧ (ok = true → Complete n k slots) ∧
+    packet = answer n k ok slots
+
+private theorem answer_iff (sourceEq : source = .ok (.returned ok slots,mem))
+    (done : ok = true → Complete n k slots) (pub_ : Reply style k dst caller result (answer n k ok slots)) :
+    Reply style k dst caller result packet ↔ Answered n k mem source packet := by
+  constructor
+  · intro received
+    exact ⟨_,_,sourceEq,done,received.unique pub_⟩
+  · rintro ⟨_,_,eq,_,rfl⟩
+    cases eq.symm.trans sourceEq
+    exact pub_
+
+theorem Behavior.packet_iff (h : Behavior style dst caller n k mem source actual) :
+    Reply style k dst caller actual packet ↔ Answered n k mem source packet := by
+  cases h with
+  | running fuel =>
+    constructor
+    · intro p
+      obtain ⟨_,_,eq⟩ := p.status
+      cases eq
+    · rintro ⟨_,_,h,_⟩
+      rw [fuel] at h
+      cases h
+  | refused eq => exact answer_iff eq (by simp) rfl
+  | returned eq complete sent =>
+    apply answer_iff eq (fun _ => complete)
+    refine ⟨by simp,?_⟩
+    simpa [values,Function.comp_def,transport] using sent
+
 end ViveProofs.ABI.Tuple

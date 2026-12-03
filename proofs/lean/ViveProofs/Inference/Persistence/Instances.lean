@@ -73,7 +73,7 @@ private theorem advance (steps : Steps (fun plan => Reads (Instances.step units 
 theorem expanded (read : Reads (Pass.Recursion.loop (Instances.step units ts) a) q b z) :
     Advance q z a b := advance ((ViveProofs.Parser.loop_iff _).mp read)
 
-@[infer_steps] theorem emit_keeps (plan : Instances) (ts row) : Preserving (plan.emit ts row) := by
+@[infer_steps] theorem emit_keeps (plan : Instances) (ts row) : Closing (plan.emit ts row) := by
   unfold Instances.emit
   retains_types
 

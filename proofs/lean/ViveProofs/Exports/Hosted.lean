@@ -74,7 +74,7 @@ theorem selected_iff (host : Supplies (catalog p) (responses service)) (bound : 
       AnswerWith (serviceOracle p service) start final p root policy
         (Exports.arguments c.call.inputs xs) m c.call.inputs.length ok bits :=
   (target_iff c host bound good dstReady).trans
-    (answers_with_iff c.toArtifact bound (Renderer.Hosted.supplies c.covered host)).symm
+    (answers_with_iff c.toArtifact bound (Renderer.Hosted.supplies_values c.covered host)).symm
 
 abbrev Certified (s : Surface.Selected input src registry root) (req : Request) :=
   Artifact s.graph root (req.emit input root)

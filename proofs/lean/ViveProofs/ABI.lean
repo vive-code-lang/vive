@@ -3,7 +3,8 @@ import ViveProofs.ABI.Publication
 import ViveProofs.ABI.Routes
 import ViveProofs.ABI.Exports
 import ViveProofs.ABI.Document
-import ViveProofs.ABI.Mapped
+import ViveProofs.ABI.Aggregates
+import ViveProofs.ABI.Mapped.Host.Runtime
 import ViveProofs.ABI.Packages.Execution
 
 /-! # Public native calling conventions
@@ -32,4 +33,22 @@ full packet published by that export, including ordinary refusal.
 files. `Mapped.Export.allows` checks the wrapper's ordered root and
 count guards and its interval policy against a certified runtime
 header. `Mapped.Export.refusal`, `.invoke` and `.stores` describe the
-effects on each side of its call to a supplied worker. -/
+effects on each side of its call to a supplied worker.
+`Aggregates.inspect` checks automatically stored word records and
+resources in a worker group. `Aggregates.agreement` includes the
+ordered transfers of member values through helper calls.
+`Mapped.Bodies.certifyFiles` attaches the parsed worker and each
+called helper. `Mapped.Bodies.packet_iff` equates the entire public
+reply with the selected Reference result at each budget, under the
+application’s representation of its records, arrays and bytes.
+`Mapped.Host.certifyFiles` checks the same unit against the public
+Reference entry. `Host.witness?` relates physical input storage to
+`HostInput` values. `Host.packet_iff` proves the replies of the C
+wrapper and `runHostObserved` agree on those inputs.
+`Mapped.Host.certifyGenerated` applies to the default C layout.
+`Export.declarations` locates each required member declaration in
+the unit and its public header, including recursively reached
+records. `Host.verifyFiles` also tries a checked optimizer link,
+and `Host.answers_iff` compares finite replies with independent
+budgets. `Host.linked_answers_iff` executes the selection, count
+and range helpers from one checked runtime header. The coverage report uses `renderedHost`. -/

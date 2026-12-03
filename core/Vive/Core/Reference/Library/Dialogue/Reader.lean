@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.Dialogue.Call
+import Vive.Core.Reference.Library.Dialogue.Primitive
 
 /-! Derive a dialogue from the selected compiled procedure. The
     reader follows local instructions and inlines acyclic calls until
@@ -17,7 +18,11 @@ abbrev Local (p : Checked) (q : CheckedProc) (ending : Ending) :=
 
 private abbrev Boundary (p : Checked) (ending : Ending) := (q : CheckedProc) → Local p q ending
 
-private def localReader (p : Checked) : Adapter.Reader world p where
+def localReader (p : Checked) : Adapter.Reader world p where
+  calculate := fun f a b => match f with
+    | .sub => some ⟨.ref (.sub (.of a) (.of b)),by intro; cases a <;> cases b <;> rfl⟩
+    | .shr => some ⟨.ref (.shr (.of a) (.of b)),by intro; cases a <;> cases b <;> rfl⟩
+    | _ => none
   primitive := Adapter.structured? parameters
 
 variable {ending : Ending}
@@ -50,9 +55,16 @@ private def one (ports : Ports) (p : Checked) (child resume : Boundary p ending)
             return .enter loc found ordinary vacant body
         none
   | some (.step op y n) =>
-    if let some eff := (localReader p).effect? op s 0 then
+    if let some eff := (localReader p).effect? op s 0 <|> select? s op then
       return .step loc eff (← next (if eff.ok then y else n) eff.out stack)
+    if let some a := action? s op then
+      if (ports (.primitive a.prim)).isSome then
+        let old := stack.map Saved.prior
+        let yes ← next y (a.after true) old
+        let no ← next n (a.after false) old
+        return .action loc a (fun | true => yes | false => no)
     match op with
+    | .joinStart => return .workers loc (← next y s stack) (← next n s stack)
     | .cmp _ a b =>
       let ⟨_,left⟩ ← Adapter.Reader.number s a
       let ⟨_,right⟩ ← Adapter.Reader.number s b

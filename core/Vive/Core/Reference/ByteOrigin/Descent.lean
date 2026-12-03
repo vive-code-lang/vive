@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.OctetLifetime
+import Vive.Core.Reference.ByteOrigin.Measure
 
 namespace Vive.Core.Reference.ByteOrigin
 open FrameOccupancy.Composition (Shaped Layout layout)
@@ -37,14 +38,40 @@ theorem Within.backed (part : Within v w) (prior : Interleaving.valid m v) : Int
   obtain ⟨_,seen,fit⟩ := OctetLifetime.valid_extent.mp prior
   exact OctetLifetime.valid_extent.mpr ⟨_,by rwa [part.region],Nat.le_trans part.upper fit⟩
 
-def Derived (slot : Option Value) (v : ByteView) := ∃ src, Present slot src ∧ Within src v
+theorem Within.scale (h : Within v w) (a b : Nat) (pos : 0 < a) (bound : b ≤ a) :
+    Within (extent v a) (extent w b) := by
+  simp only [extent_scale]
+  refine ⟨h.region, h.lower, ?_⟩
+  have lower := h.lower
+  have upper := h.upper
+  change w.start + w.length * b ≤ v.start + v.length * a
+  have limit := Nat.mul_le_mul_left w.length bound
+  cases a with
+  | zero => contradiction
+  | succ n =>
+    have scaled := Nat.mul_le_mul_right n (show w.length ≤ v.length by omega)
+    simp only [Nat.mul_succ] at limit ⊢
+    omega
 
-theorem Derived.same (seen : Present slot v) : Derived slot v := ⟨_,seen,.refl _⟩
+theorem Within.unscaled [Measure] (v : ByteView) (p : Checked) (q : CheckedProc) (i : Nat) :
+    Within (span p q i v) v :=
+  (Within.refl v).scale _ 1 (positive p q i) (positive p q i)
 
-theorem Derived.then (h : Derived slot v) (subset : Within v w) : Derived slot w := by
-  obtain ⟨src,origin,within⟩ := h
-  exact ⟨src,origin,within.then subset⟩
+def Derived (slot : Option Value) (v : ByteView) (w : Nat := 1) :=
+  ∃ src, Present slot src ∧ Within (extent src w) v
 
+theorem Derived.same (seen : Present slot v) : Derived slot v := ⟨_, seen, .refl _⟩
+
+theorem Derived.sized (seen : Present slot v) (n : Nat) : Derived slot (extent v n) n := ⟨_, seen, .refl _⟩
+
+theorem Derived.scale (seen : Derived slot v) (a b : Nat) (pos : 0 < a) (bound : b ≤ a) :
+    Derived slot (extent v b) a := by
+  obtain ⟨src, origin, within⟩ := seen
+  exact ⟨src, origin, within.scale a b pos bound⟩
+
+theorem Derived.then (h : Derived slot v n) (subset : Within v w) : Derived slot w n := by
+  obtain ⟨src, origin, within⟩ := h
+  exact ⟨src, origin, within.then subset⟩
 
 private def edge (rs : List Record) (t : Ty) := ((match t with
   | .named name _ | .host (.record name) => some name

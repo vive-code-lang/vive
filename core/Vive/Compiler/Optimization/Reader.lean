@@ -57,13 +57,15 @@ private def checkRule (graph : Checked) (proc : CheckedProc) (hints : ExitHints)
     checkExpansion views pc (.inlined (y := y) (n := n) summary) exit workers mask positions j
   | .step (.cmp fn x z) y n,.step (.select op d a b t f) yes no => do
     let j : Instr := .step (.select op d a b t f) yes no
-    let sel ← LiteralBranches.find? proc y n
+    let sel ← LiteralBranches.assignments? proc y n
     checkExpansion views pc (.literals (fn := fn) (a := x) (b := z) sel) exit workers mask positions j
   | .step (.cmp fn x z) y n,.jump dst => do
     if let some h := checkPlaces mask positions facts (.step (.cmp fn x z) y n) (.jump dst) then
       return ⟨.local_ h.down⟩
-    let path ← Convergence.check proc views mask (positions dst) pc x z y n dst
-    return ⟨.converged path.down⟩
+    if let some path := Convergence.check proc views mask (positions dst) pc x z y n dst then
+      return ⟨.converged path.down⟩
+    let step ← Intervals.check mask positions facts fn x z y n dst
+    return ⟨.local_ step.down⟩
   | i,j => (checkPlaces mask positions facts i j).map fun step => ⟨.local_ step.down⟩
 
 private def erased : Instr → Instr → Option Nat
@@ -74,7 +76,7 @@ private def erased : Instr → Instr → Option Nat
 
 /-- Propose different positions after each write. Each call, return and
 ordinary instruction checks its own consequences in the proposed table. -/
-@[noinline] private def differences (a b : CheckedProc) (views : Sites) : Option (Array (Option Hidden)) := Id.run do
+@[noinline] def differences (a b : CheckedProc) (views : Sites) (update : Hidden → Op → Hidden := updated) : Option (Array (Option Hidden)) := Id.run do
   let omitted := b.code.mapIdx fun pc target => (a.code[pc]?).elim [] fun source =>
     match erased source target with
     | some d => [d]
@@ -84,7 +86,7 @@ ordinary instruction checks its own consequences in the proposed table. -/
   let table := Analysis.forward b.code.size [] join fun pc m =>
     let i := b.code[pc]!
     let after := match i with
-      | .step op .. => updated m op
+      | .step op .. => update m op
       | _ => omitted[pc]!.foldl (fun held d => held.insert d) m
     match i with
     | .step (.divmod q r ..) y n => [(y,Hidden.reveal (Hidden.reveal m q) r),(n,m)]

@@ -21,7 +21,7 @@ private def emit (loc : String) (words : List String) : Line := {location := loc
 
 private def valid (items : List Block) := items.all fun blk => blk.2.all multiple
 
-private def filled (body : Array Line) := body.toList.all fun row => multiple row.words
+private def filled (loc : String) (body : Array Line) := SourceRows.All (fun row => row.location = loc ∧ multiple row.words) body
 
 
 private theorem walk {xs : List α} {step : α → β → Id (ForInStep β)} (P : β → Prop) (start : P init)
@@ -36,20 +36,18 @@ private theorem walk {xs : List α} {step : α → β → Id (ForInStep β)} (P 
     · exact ih next (fun a m => each a (List.mem_cons_of_mem _ m))
 
 private theorem write (loc : String) (rows : List (List String)) (safe : rows.all multiple)
-    (before : filled start) :
-    filled (forIn (m := Id) rows start fun ws body => pure (.yield (body.push (emit loc ws)))).run := by
-  refine walk (fun x => filled x) before ?_
+    (before : filled loc start) :
+    filled loc (forIn (m := Id) rows start fun ws body => pure (.yield (body.push (emit loc ws)))).run := by
+  refine walk (filled loc) before ?_
   intro x mem body prior
   have row := List.all_eq_true.mp safe x mem
-  change filled (body.push (emit loc x))
-  simp only [filled,Array.push_toList,List.all_append,List.all_cons,List.all_nil,Bool.and_true,Bool.and_eq_true]
-  exact ⟨prior,row⟩
+  exact SourceRows.All.push.mpr ⟨prior,rfl,row⟩
 
 private theorem packed {step : Block → Acc → Id (ForInStep Acc)} {items : List Block}
-    (step_ : ∀ label lines a, lines.all multiple → filled a.1 →
-      ControlFlow.Yields (fun v : Acc => filled v.1) (step (label,lines) a).run)
-    (safe : valid items) : filled (forIn items ⟨#[],[]⟩ step).run.1 := by
-  exact walk (fun v : Acc => filled v.1) rfl (by
+    (step_ : ∀ label lines a, lines.all multiple → filled loc a.1 →
+      ControlFlow.Yields (fun v : Acc => filled loc v.1) (step (label,lines) a).run)
+    (safe : valid items) : filled loc (forIn items ⟨#[],[]⟩ step).run.1 := by
+  exact walk (fun v : Acc => filled loc v.1) SourceRows.All.empty (by
     rintro ⟨label,lines⟩ mem a
     exact step_ label lines a (List.all_eq_true.mp safe _ mem))
 
@@ -63,7 +61,7 @@ private theorem packed {step : Block → Acc → Id (ForInStep Acc)} {items : Li
 @[simp] private theorem word : (MapCapture.word == MapCapture.bytes) = false := rfl
 
 private theorem safe (spec : MapSpec) (name origin loc private_) :
-    filled (spec.elaborate name origin loc private_).body := by
+    filled loc (spec.elaborate name origin loc private_).body := by
   unfold MapSpec.elaborate MapSpec.procedure
   dsimp only [Id.run,pure,bind,Id.instMonad]
   simp only [if_true]
@@ -77,6 +75,22 @@ private theorem safe (spec : MapSpec) (name origin loc private_) :
       cases spec.inPlace <;> cases spec.reverseInput <;> simp [valid,load,store]
 
 theorem mapped (spec : MapSpec) (name origin loc private_) :
-    NoFaultSite (spec.elaborate name origin loc private_) := ordinary (safe ..)
+    NoFaultSite (spec.elaborate name origin loc private_) := by
+  intro row mem fault
+  have len := (safe spec name origin loc private_ row mem).2
+  simp [fault,multiple] at len
+
+theorem mappedSource (spec : MapSpec) (d : Proc) :
+    Retains d {(spec.elaborate d.name d.origin d.location d.isPrivate) with sourceName := d.sourceName} := by
+  refine ⟨⟨?_,rfl,?_⟩,?_⟩
+  · unfold MapSpec.elaborate MapSpec.procedure
+    simp only [Id.run,pure,bind,Id.instMonad]
+    rfl
+  · unfold MapSpec.elaborate MapSpec.procedure
+    simp only [Id.run,pure,bind,Id.instMonad]
+    rfl
+  intro row mem
+  exact .new (.inl (safe spec d.name d.origin d.location d.isPrivate row mem).1)
+    (mapped spec d.name d.origin d.location d.isPrivate row mem)
 
 end ViveProofs.Diagnostics.Signatures

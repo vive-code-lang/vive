@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Coverage.Host
 import Vive.Compiler.Correspondence
 import Vive.Core.Typing
 import Vive.Core.Destination.Certificate
@@ -8,6 +9,7 @@ import Vive.Core.Effects.Control
 import Vive.Compiler.Coverage.Execution
 import Vive.Compiler.Coverage.Native
 import Vive.Compiler.Coverage.Public
+import Vive.Compiler.Coverage.Views
 import Vive.Compiler.Coverage.Libraries
 import Vive.Compiler.Coverage.Protocols
 import Vive.Compiler.Coverage.CallPolicy
@@ -134,8 +136,14 @@ def waits (p : Checked) (name : String) : Result Value := do
   let (graph,_) ← p.prepareRoots name
   return interaction graph name
 
-private def compact : Value → Value
-  | .object fields => object (fields.filter fun (k,_) => k == "status" || k == "comparison" || k == "firstUnsupported" || k == "counts" || k == "workers" || k == "requiresTicketEvidence")
+private def recorded : String → Bool
+  | "status" | "direction" | "comparison" | "firstUnsupported" | "counts" | "workers" | "requiresTicketEvidence" => true
+  | "stage" | "stageTheorem" | "loweringError" | "semantics" | "preparedSemantics" | "inputClaims" => true
+  | "sourceEngine" | "targetEngine" | "sourceCallable" | "targetCallable" | "sourceDenial" | "targetDenial" | "callableComparison" => true
+  | _ => false
+
+def compact : Value → Value
+  | .object fields => object (fields.filter fun (k,_) => recorded k)
   | v => v
 
 /-- Count source instances and the bodies retained after specialization. -/
@@ -151,13 +159,16 @@ private def instanceClosure (graph : Checked) (named : List (ProcInstance × Str
   counted result [("sourceInstances", encode (if named.isEmpty then graph.procs.length else named.length)),
     ("specializedWorkers", encode graph.procs.length)]
 
+def Evidence.reader (evidence : Evidence) (p : Checked) : Correspondence.Reader :=
+  match evidence with
+  | .standalone files => Correspondence.report files p
+  | .client catalog => ⟨false,catalog,Correspondence.Selection.standalone p,p⟩
+  | .package units sources => Correspondence.reportPackage units sources p
+
 /-- Share source loading and the specialization index across the selected
     roots. Compact inventories retain individual refusal sites. -/
 def entries (p : Checked) (roots : List CheckedProc) (evidence : Evidence) (brief := false) : Result Value := do
-  let correspondence := match evidence with
-    | .standalone files => Correspondence.report files p
-    | .client catalog => ⟨false,catalog,Correspondence.Selection.standalone p,p⟩
-    | .package units sources => Correspondence.reportPackage units sources p
+  let correspondence := evidence.reader p
   let reader := p.rootReader
   let exports ← roots.mapM fun q => do
     let d := q.decl
@@ -183,13 +194,16 @@ def entries (p : Checked) (roots : List CheckedProc) (evidence : Evidence) (brie
       else pure [("progress",unsupported graph name none "select a concrete worker to check its waits")]
     let packet := Correspondence.Lexical.packetCheck correspondence.catalog graph named name
     let units := products p graph name
+    let links := correspondence.claims graph named target checks packet
     let proofs := [("typing",typing graph name checks.types),("scheduler",schedule),
       ("workerSafety",← callPolicy graph d.name .concurrent), ("isolation",← callPolicy graph d.name .isolated)] ++
       (if concrete then [("instanceClosure",instanceClosure graph named)] else []) ++
-      executionReports graph name checks ++ nativeReports graph name concrete checks correspondence.catalog units named packet ++
+      executionReports graph name checks ++ nativeReports graph name concrete checks correspondence.catalog units named packet links ++
       (renderedExport p graph target checks.types units).toList.map ("renderedExport", ·) ++
+      (renderedViews correspondence.catalog correspondence.input graph target checks.types units named).toList.map ("renderedViews", ·) ++
+      (renderedHost p graph target units).toList.map ("renderedHost", ·) ++
       (librarySemantics graph target (some correspondence.catalog)).toList.map ("librarySemantics", ·) ++
-      correspondence.claims graph named target checks packet ++ protocolReports graph name ++
+      links ++ protocolReports graph name ++
       waits ++ (destinationWorker graph target).toList.map ("destinationWorker", ·)
     let label := [("procedure",encode d.name),("sourceName",encode d.sourceName),("location",encode d.location)]
     if brief then

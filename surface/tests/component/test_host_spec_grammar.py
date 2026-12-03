@@ -14,6 +14,77 @@ class HostSpecGrammar(unittest.TestCase):
     def setUpClass(cls):
         cls.grammar = Grammar((ROOT/'surface/spec/grammar.ebnf').read_text())
 
+    def test_private_ambient_formulas_and_packed_store(self):
+        self.grammar.accepts("""private ambient scalar f32.expr x0 + x1
+private ambient strict f64.call_expr sqrt(x0 + bits((0)))
+private ambient stable f64.region_expr ordered x0*x0
+private ambient phase f64.native_expr [sin(x0), cos(x0)]
+private ambient widen f32.from_f16_bits
+fn store(dst:mutbytes, big:word)
+  dst.u32(big)[0] = 1
+""")
+        for text in ("private ambient pair f32.call_expr [x0,x1]", "fn store(dst:mutbytes)\n  dst.u32()[0] = 1"):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                self.grammar.accepts(text)
+
+    def test_logical_else_if_tuple_arms_and_template_binding(self):
+        self.grammar.accepts("""places: word
+static for op in [first, second]
+  extern c leaf_{op}(x) -> y = vive_{op}
+fn classify tag -> y
+  if tag == 1
+    return 2
+  else if tag == 2
+    return 3
+  else
+    return 4
+fn pair tag -> left right
+  match tag
+    1 => 1, 2
+    _ => 3, 4
+""")
+
+    def test_nominal_fields_and_substituted_precision_and_effect(self):
+        self.grammar.accepts("""static for p in [f32,f64]
+  private ambient twice_{p} p.native_expr x0 + x0
+record Cursor order read key:word
+private record Pos anchored bytes offset:word
+private record PairPos paired left right left:Pos right:Pos
+resource Frame read owner:word
+sealed variant Choice = Empty | Present value:word derive copy forget
+places: word
+static for op in [exchange, fetch_add]
+  extern c threadsafe {op}_raw id operand -> old ! old = vv_atomic_{op} nowait atomic.{op}@id
+""")
+        self.grammar.accepts("frame module demo; record Cursor { read order key: word; }")
+        for text in ("record Cursor order order key:word", "private ambient twice p.native_expr x0 + x0"):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                self.grammar.accepts(text)
+
+    def test_indented_closure_and_shifted_call_operand(self):
+        self.grammar.accepts("""places: word
+fn consume(x)
+  return
+fn convert(x) -> y
+  let get = fn() -> out:word
+    return x
+  consume x>>1 ?
+  return get()?
+""")
+
+    def test_fragment_transfers_and_variant_bindings(self):
+        self.grammar.accepts("""places: word
+variant Choice = Left x:word | Right
+fragment Scan()
+  for i in 0..n
+    if i == 1 break
+fn pick(take choice:Choice,n:word) -> out:word
+  expand Scan()
+  match choice
+    Left(x) => x
+    Right => 0
+""")
+
     def test_canonical_grammar_covers_every_admitted_frozen_source_file(self):
         for case in PLAN['cases']:
             if case['candidate']['status'] != 'checked': continue

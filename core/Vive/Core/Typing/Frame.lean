@@ -94,7 +94,7 @@ instance : Decidable (Available f i w) := by unfold Available; infer_instance
 /-- Unlike a union of possible read roots, a scoped position carries a
     specific view or an ordered pair of views. -/
 def From (g : Env) (f : Frame) (dst : Nat) (src : Roots) : Prop :=
-  ∀ expected ∈ (g.roots dst).toList, ∀ parent ∈ src.roots, CoveredBy f expected.roots parent
+  ∀ expected ∈ (g.roots dst).toList, ∀ parent ∈ src.roots, CoveredBy (fun i => (g.ty i).isLoan) f expected.roots parent
 
 instance : Decidable (From g f dst src) := by unfold From; infer_instance
 
@@ -300,7 +300,7 @@ def Product (g : Env) (f : Frame) (a : Nat) (ids : List Nat) (packing : Bool) : 
     (∀ parent ∈ src.roots, Holds f parent true ∧ parent ∉ ids) ∧
     (!packing → f[a]? = some (.loan src)) ∧
     ∀ pair ∈ ids.zipIdx, let i := pair.1
-      if (g.ty i).isLoan then packing → CoveredBy f src.roots i
+      if (g.ty i).isLoan then packing → CoveredBy (fun i => (g.ty i).isLoan) f src.roots i
       else (g.roots i).isSome → Position g f a pair.2 i src ∧
         (packing → f[i]? = (g.roots i).map SlotState.loan)
 
@@ -343,7 +343,7 @@ def Returns (g : Env) (f : Frame) (ok : Bool) : Prop :=
       Holds f i (g.caller.liveOnExit ok s) ∧
       (g.caller.liveOnExit ok s → ∀ want ∈ (g.roots i).toList,
         f[i]? = some (.loan want) ∨
-          (s.ty.isWindow ∧ CoveredBy f want.roots i ∧
+          (s.ty.isWindow ∧ CoveredBy (fun i => (g.ty i).isLoan) f want.roots i ∧
             ∀ j ∈ (f[i]?.getD .vacant).parents, (g.ty j).isExclusiveView → (g.roots j).isNone))
     else forgettable s ∨ s.byteSource.isSome ∨ Holds f i false
 

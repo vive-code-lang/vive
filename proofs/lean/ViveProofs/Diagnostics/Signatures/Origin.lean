@@ -2,7 +2,7 @@
 import ViveProofs.Diagnostics.SourceRows.Origin
 import ViveProofs.Diagnostics.Clone.Worker
 
-/-! VC-018. Fault-producing declarations after lexical binding, generation and specialization. -/
+/-! VC-018. Positions of declarations and their faults after binding, generation and specialization. -/
 namespace ViveProofs.Diagnostics.Signatures
 open Vive.Core Check
 
@@ -16,7 +16,31 @@ def lexical (line : Line) := {line with resolvedCall := none}
 def Match (base : Proc) (line : Line) :=
   ∃ (i : Nat) (source : Line), base.body[i]? = some source ∧ lexical source = lexical line
 
+/-- A declaration header or a particular instruction position.
+    A row inserted to initialize the frame can cite its header. -/
+def Position (d : Proc) (loc : String) :=
+  loc = d.location ∨ ∃ (i : Nat) (row : Line), d.body[i]? = some row ∧ loc = row.location
+
+theorem Position.row (mem : line ∈ d.body) : Position d line.location := by
+  obtain ⟨idx,read⟩ := Array.mem_iff_getElem?.mp mem
+  exact .inr ⟨idx,line,read,rfl⟩
+
+theorem Position.source (h : SourceRows.Source d line) : Position d line.location := by
+  cases h with
+  | header made => exact .inl made.location
+  | body i found from_ => exact .inr ⟨i,_,found,from_.location⟩
+
 def Preserved (base : Proc) (row : Line) := row.words = ["fault"] → Match base row
+
+structure Positioned (base : Proc) (row : Line) : Prop where
+  position : Position base row.location
+  fault : Preserved base row
+
+theorem Match.retained (h : Match d line) : Positioned d line := by
+  refine ⟨?_,fun _ => h⟩
+  obtain ⟨idx,row,hit,eq⟩ := h
+  have same := congrArg Line.location eq.symm
+  exact .inr ⟨idx,row,hit,same⟩
 
 def Ordinary (row : Line) := row.words ≠ ["fault"]
 
@@ -25,13 +49,20 @@ def NoFaultSite (d : Proc) := All Ordinary d.body
 
 structure Retains (base out : Proc) : Prop where
   header : Clone.Header base out
-  rows : All (Preserved base) out.body
+  positions : All (Positioned base) out.body
 
-theorem Preserved.same (found : row ∈ base.body) : Preserved base row := by
+theorem Positioned.same (found : row ∈ base.body) : Positioned base row := by
   obtain ⟨pc,here⟩ := Array.mem_iff_getElem?.mp found
-  exact fun _ => ⟨pc,_,here,rfl⟩
+  exact Match.retained ⟨pc,_,here,rfl⟩
+
+theorem Positioned.new (site : Position base row.location) (ordinary : Ordinary row) : Positioned base row :=
+  ⟨site,fun fault => (ordinary fault).elim⟩
+
+theorem Preserved.same (found : row ∈ base.body) : Preserved base row := (Positioned.same found).fault
 
 theorem Preserved.new (ordinary : Ordinary row) : Preserved base row := fun fault => (ordinary fault).elim
+
+theorem Retains.rows (kept : Retains d p) : All (Preserved d) p.body := fun row mem => (kept.positions row mem).fault
 
 theorem Retains.same (hdr : Clone.Header d p) (rows : p.body = d.body) : Retains d p :=
   ⟨hdr,fun _ hit => .same (rows ▸ hit)⟩
@@ -40,15 +71,22 @@ theorem Retains.refl (d : Proc) : Retains d d := .same ⟨rfl,rfl,rfl⟩ rfl
 
 theorem Retains.carried (header : Clone.Header d p) (old : All (SourceRows.Source d) p.body) : Retains d p := by
   refine ⟨header,?_⟩
-  intro row found fault
+  intro row found
+  refine ⟨.source (old _ found),fun fault => ?_⟩
   obtain ⟨i,h⟩ := (old _ found).fault fault
   exact ⟨i,_,h,rfl⟩
+
+theorem Retains.position (r : Retains d q) (found : Position q loc) : Position d loc := by
+  rcases found with rfl|⟨i,row,hit,rfl⟩
+  · exact .inl r.header.2.2
+  · exact (r.positions _ (Array.mem_of_getElem? hit)).position
 
 theorem Retains.trans (first : Retains x y) (second : Retains y z) : Retains x z := by
   obtain ⟨a,b,c⟩ := first.header
   obtain ⟨u,v,w⟩ := second.header
   refine ⟨⟨u.trans a,v.trans b,w.trans c⟩,?_⟩
-  intro row found fault
+  intro row found
+  refine ⟨first.position (second.positions _ found).position,fun fault => ?_⟩
   obtain ⟨i,middle,hit,rel⟩ := second.rows _ found fault
   have original : middle.words = ["fault"] := (congrArg Line.words rel).trans fault
   obtain ⟨n,source,src,prior⟩ := first.rows _ (Array.mem_of_getElem? hit) original

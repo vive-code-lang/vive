@@ -27,7 +27,7 @@ structure Reads (store : Store) (addr : Address) (args : ScalarC.Operands)
   right : Eval ((initial store dst).lookup addr) (.cast (.fixed src) args.right) (.fixed src) b
   writable : Writable store addr args.dst dst
 
-private theorem cast_range {get : Lookup} (read : Eval get (.cast (.fixed r) x) (.fixed r) a) :
+theorem cast_range {get : Lookup} (read : Eval get (.cast (.fixed r) x) (.fixed r) a) :
     InRange r a := by
   unfold Eval at read
   rw [Expr.eval] at read

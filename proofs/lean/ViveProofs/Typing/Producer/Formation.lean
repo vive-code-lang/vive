@@ -89,7 +89,7 @@ theorem next_fact (best : PrincipalFacts g code facts) (at_ : facts pc = some pt
   obtain ⟨bound,holds⟩ := best.1.next _ _ at_ _ _ move
   exact ⟨bound,holds.of_fits fit⟩
 
-private theorem FormedBody.follows (ok : FormedBody p q plan) (best : PrincipalFacts (env p q.decl plan) q.code facts)
+theorem FormedBody.follows (ok : FormedBody p q plan) (best : PrincipalFacts (env p q.decl plan) q.code facts)
     (valid : Formed (env p q.decl plan) q.code facts pc f) (at_ : q.code[pc]? = some ins) :
     Follows (env p q.decl plan) (Formed (env p q.decl plan) q.code facts) pc (view facts pc f) ins := by
   intro k out next
@@ -103,16 +103,24 @@ private theorem FormedBody.follows (ok : FormedBody p q plan) (best : PrincipalF
     simp only [advance,view,act.2]
     exact op.2.run valid.2.2 act.1
 
-theorem FormedBody.sending (ok : FormedBody p q plan) (sent : Issued q c t) (links : Links p q c)
+theorem FormedBody.sendingWith (ok : FormedBody p q plan) (sent : Issued q c t) (links : Links p q c)
     (best : PrincipalFacts (env p q.decl plan) q.code facts)
     (valid : Formed (env p q.decl plan) q.code facts pc row.live)
     (at_ : q.code[pc]? = some ins) (issue : Check.Flow.Issues c pc row xs) :
-    Sending (env p q.decl plan) (Formed (env p q.decl plan) q.code facts) pc (view facts pc row.live) ins xs := by
+    ∀ good, Discipline (env p q.decl plan) c.slots good → Follows (env p q.decl plan) good pc (view facts pc row.live) ins →
+      Sending (env p q.decl plan) good pc (view facts pc row.live) ins xs := by
+  intro good order next
   have ctx : Producer.uniform facts row.live pc = some (view facts pc row.live) := by
     unfold Producer.uniform
     rw [valid.view]
     rfl
-  exact (ok.uniform sent links best row.live).sending sent.discipline sent.graph ctx at_ (Fits.refl valid.width)
-    issue (ok.follows best valid at_)
+  exact (ok.uniform sent links best row.live).sending order sent.graph ctx at_ (Fits.refl valid.width) issue next
+
+theorem FormedBody.sending (ok : FormedBody p q plan) (sent : Issued q c t) (links : Links p q c)
+    (best : PrincipalFacts (env p q.decl plan) q.code facts)
+    (valid : Formed (env p q.decl plan) q.code facts pc row.live)
+    (at_ : q.code[pc]? = some ins) (issue : Check.Flow.Issues c pc row xs) :
+    Sending (env p q.decl plan) (Formed (env p q.decl plan) q.code facts) pc (view facts pc row.live) ins xs :=
+  ok.sendingWith sent links best valid at_ issue _ sent.discipline (ok.follows best valid at_)
 
 end ViveProofs.Typing.Producer

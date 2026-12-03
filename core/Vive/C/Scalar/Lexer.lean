@@ -15,7 +15,9 @@ require a preprocessor and fall outside these blocks.
 namespace Vive.C.Scalar
 
 def CType.parse? : String → Option CType
+  | "_Bool" | "bool" => some .boolean
   | "int" => some .int
+  | "unsigned" => some (.fixed ⟨false,.u32⟩)
   | "int8_t" => some (.fixed ⟨true,.u8⟩)
   | "uint8_t" => some (.fixed ⟨false,.u8⟩)
   | "int16_t" => some (.fixed ⟨true,.u16⟩)
@@ -31,6 +33,7 @@ def CType.parse? : String → Option CType
 inductive Token where
   | name (s : String)
   | number (n : Nat)
+  | unsignedInt (n : Nat)
   | unsigned (n : Nat)
   | symbol (s : String)
   deriving DecidableEq, Repr
@@ -49,7 +52,7 @@ def reserved : List String := [
   "float","for","goto","if","inline","int","long","register","restrict","return","short","signed",
   "sizeof","static","struct","switch","typedef","union","unsigned","void","volatile","while",
   "_Alignas","_Alignof","_Atomic","_Bool","_Complex","_Generic","_Imaginary","_Noreturn",
-  "_Static_assert","_Thread_local","bool","true","false","NULL","INT64_C","UINT64_C","UINT8_MAX","UINT16_MAX","VV_RESTRICT",
+  "_Static_assert","_Thread_local","bool","true","false","NULL","INT64_C","UINT64_C","UINT32_C","UINT8_MAX","UINT16_MAX","VV_RESTRICT",
   "CHAR_BIT","vv_select","vv_word_min","vv_word_max","vv_clz64","vv_ctz64","vv_clz64_from32"]
 
 /-- Name tokens include C keywords. Only unreserved names name objects. -/
@@ -67,13 +70,14 @@ def decimal (chars : List Char) : Option Nat :=
     if !rest.head?.any (fun c => continuesName c || c == '.') then some (t,rest) else none
   match chars with
   | 'U' :: 'L' :: 'L' :: rest | 'U' :: 'L' :: rest => done (.unsigned n) rest
+  | 'u' :: rest | 'U' :: rest => done (.unsignedInt n) rest
   | rest => done (.number n) rest
 
-def pairTokens := ["++","<<",">>","<=",">=","==","!=","&&","||","->"]
+def pairTokens := ["++","+=","<<",">>","<=",">=","==","!=","&&","||","->"]
 
 -- Reject longer punctuators and transformations that could otherwise
 -- be interpreted as two independently accepted tokens.
-def outside := ["--","+=","-=","*=","/=","%=","^=","|=","&=",
+def outside := ["--","-=","*=","/=","%=","^=","|=","&=",
   "<:",":>","<%","%>","%:","/*","//","??",".."]
 
 def singles := "{}[](),.?:;~!+-*/%<>=^|&".toList

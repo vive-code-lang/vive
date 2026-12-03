@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Replay
+import Vive.Compiler.Correspondence.Lexical.ReplayTasks
 import Vive.Compiler.Correspondence.Lexical.Signed
 
 /-! Evaluate the lexical tree with symbolic inputs. A successful derivation
@@ -131,6 +131,23 @@ def Scalar.symbolicValue (f : Facts) (vars : Scope Terms) (rs : Replies) :
     Shown.thenSome? (k := fun v x => if x = 1 then a.value (vars.eval v) else b.value (vars.eval v))
       (Shown.asWord? (test.symbolicValue f vars rs)) fun t rest =>
       choose? f t (fun _ => a.symbolicValue f vars rest) (fun _ => b.symbolicValue f vars rest)
+  | .wordOp op a b =>
+    Shown.thenSome? (k := fun v x => (b.eval (vars.eval v)).thenSome fun y => .done (some [op.eval x y]))
+      (Shown.asWord? (a.symbolicValue f vars rs)) fun x rest =>
+      Shown.thenSome? (k := fun v y => .done (some [op.eval (x.eval v) y]))
+        (Shown.asWord? (b.symbolicValue f vars rest)) fun y _ =>
+        some (.finish (some [Term.binary op x y]) fun _ _ => by simp [optional,Terms.eval])
+  | .isolated args body =>
+    Shown.thenSome? (k := fun _ w => body.value [(.actuals,w)]) (args.symbolicValue f vars rs)
+      fun w rest => body.symbolicValue f [(.actuals,w)] rest
+  | .recover key expr yes no =>
+    Shown.bind? (k := fun v w => match w with | none => no.value (vars.eval v) | some t => yes.value ((key,t)::vars.eval v))
+      (expr.symbolicValue f vars rs) fun result rest =>
+      match result with
+      | none => no.symbolicValue f vars rest
+      | some xs => yes.symbolicValue f ((key,xs)::vars) rest
+  | .queued g n back child =>
+    Shown.queue? g n rs (back.symbolicValue f vars ·) (child.symbolicValue f vars ·)
   | .invoke n args =>
     Shown.thenSome? (k := fun _ xs => .ask n xs .done)
       (Scalar.symbols f vars rs args) fun xs rest => some (.ask n xs rest)

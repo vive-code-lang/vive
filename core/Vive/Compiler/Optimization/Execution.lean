@@ -55,6 +55,7 @@ private theorem Evidence.atSite (prior : Provider.Prefix p policy oracle a args 
   · exact WordFlow.onVisit (visited path) count (cert.parameters left inputs saved paired)
   · exact Loans.onVisit (visited path) count
   · exact Cells.onVisit (visited path) count
+  · exact Intervals.onVisit (visited path) count (cert.parameters left inputs saved paired)
 
 theorem Evidence.holds (prior : Provider.Prefix p policy oracle a args mem host f ks m t) :
     Ready source p cert.workers.entries n f ks ls policy m := by

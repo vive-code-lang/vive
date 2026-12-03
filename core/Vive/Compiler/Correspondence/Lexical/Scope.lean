@@ -44,7 +44,7 @@ theorem Update.weaken (h : Update seen s t) (sub : more ⊆ seen) : Update more 
     · left
       cases k with
       | named n => exact fun hit => h (sub hit)
-      | first | stop | subject | cursor | limit => cases h
+      | actuals | slot _ | extent _ | snapshot _ | first | stop | subject | cursor | limit => cases h
     · exact .inr e
 
 theorem Update.tail (h : Update [] (a::s) t) : Update [] s t.tail := by

@@ -1,0 +1,139 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Scalar.Expressions
+
+/-! Select active declarations and macro definitions at an inclusion
+    site in the supplied runtime headers. Conditions cover defined
+    names, builtin availability and comparisons of decimal constants.
+    Each nested branch contributes at most one active arm. System
+    includes and their predefined values are supplied by the target. -/
+namespace Vive.C.Preprocessor
+open Scalar (Token Tokens)
+
+abbrev Defines := List (String × String)
+
+structure Settings where
+  builtin : String → Option Bool
+  ordinary : Defines → String → Option String := fun _ line => some line
+
+private inductive Mode where
+  | code | line | block | quote (delim : Char)
+
+private def strip : List Char → Mode → List Char → Option (List Char)
+  | [], .code, acc | [], .line, acc => some acc.reverse
+  | [], _, _ => none
+  | '/' :: '*' :: rest, .code, acc => strip rest .block (' ' :: acc)
+  | '/' :: '/' :: rest, .code, acc => strip rest .line (' ' :: acc)
+  | c :: rest, .code, acc => strip rest (if c == '"' || c == '\'' then .quote c else .code) (c :: acc)
+  | '\n' :: rest, .line, acc => strip rest .code ('\n' :: acc)
+  | _ :: rest, .line, acc => strip rest .line acc
+  | '*' :: '/' :: rest, .block, acc => strip rest .code acc
+  | '\n' :: rest, .block, acc => strip rest .block ('\n' :: acc)
+  | _ :: rest, .block, acc => strip rest .block acc
+  | '\\' :: c :: rest, .quote q, acc => strip rest (.quote q) (c :: '\\' :: acc)
+  | '\n' :: _, .quote _, _ => none
+  | c :: rest, .quote q, acc => strip rest (if c == q then .code else .quote q) (c :: acc)
+
+private def bit (v : Bool) : Token := .number (if v then 1 else 0)
+
+private def conditions (p : Settings) (defs : Defines) : Tokens → Option Tokens
+  | [] => some []
+  | .name "defined" :: .symbol "(" :: .name key :: .symbol ")" :: ts
+  | .name "defined" :: .name key :: ts => do return bit (defs.lookup key).isSome :: (← conditions p defs ts)
+  | .name query :: .symbol "(" :: .name key :: .symbol ")" :: ts => do
+    let enabled ← if query == "__has_builtin" then p.builtin key else
+      match defs.lookup query with
+      | some "(op) __has_builtin(op)" => p.builtin key
+      | some "(op) 0" => some false
+      | _ => none
+    return bit enabled :: (← conditions p defs ts)
+  | .name a :: .symbol "==" :: .name b :: ts => do
+    let x ← ((defs.lookup a).getD "0").trim.toNat?
+    let y ← ((defs.lookup b).getD "0").trim.toNat?
+    return bit (x == y) :: (← conditions p defs ts)
+  | .name key :: .symbol ">=" :: .number limit :: ts => do
+    let n ← ((defs.lookup key).getD "0").trim.toNat?
+    return bit (decide (limit ≤ n)) :: (← conditions p defs ts)
+  | .name key :: ts => do
+    let n ← ((defs.lookup key).getD "0").trim.toNat?
+    return bit (n != 0) :: (← conditions p defs ts)
+  | .number n :: ts => do return bit (n != 0) :: (← conditions p defs ts)
+  | .symbol s :: ts => do
+    guard (["(", ")", "&&", "||", "!"].contains s)
+    return .symbol s :: (← conditions p defs ts)
+  | _ => none
+
+private def test (p : Settings) (defs : Defines) (expr : String) : Option Bool := do
+  let ts ← conditions p defs (← Scalar.Lexer.tokenize expr)
+  let (e, []) ← Scalar.Parser.expression {} ts | none
+  return (← e.eval (fun _ => none)).val != 0
+
+private structure Branch where
+  outer : Bool
+  taken : Bool
+  active : Bool
+  last : Bool := false
+
+structure Source where
+  macros : List (String × String)
+  lines : List String
+  names : List String
+  includes : List (String × Defines) := []
+
+private structure Scan where
+  defs : Defines
+  names : List String := []
+  linesRev : List String := []
+  branches : List Branch := []
+  includes : List (String × Defines) := []
+
+private def Scan.active (s : Scan) := (s.branches.head?.map Branch.active).getD true
+
+def identifier (s : String) : String × String :=
+  let name := s.takeWhile (fun c => c.isAlpha || c.isDigit || c == '_')
+  (name, s.drop name.length)
+
+private def Scan.open (s : Scan) (take : Bool) : Scan :=
+  { s with branches := {outer := s.active, taken := take, active := s.active && take} :: s.branches }
+
+private def Scan.step (p : Settings) (s : Scan) (text : String) : Option Scan := do
+  let line := text.trim
+  if !line.startsWith "#" then
+    if !s.active || line.isEmpty then return s
+    let decl ← p.ordinary s.defs line
+    return { s with linesRev := decl :: s.linesRev }
+  let (directive, tail) := identifier (line.drop 1).trimLeft
+  let arg := tail.trim
+  match directive with
+  | "if" =>
+    let take ← if s.active then test p s.defs arg else some false
+    return s.open take
+  | "ifdef" => return s.open (s.defs.lookup arg).isSome
+  | "ifndef" => return s.open (s.defs.lookup arg).isNone
+  | "elif" | "else" =>
+    let b :: rest := s.branches | none
+    guard (!b.last)
+    let last := directive == "else"
+    let take ← if !b.outer || b.taken then some false else if last then some true else test p s.defs arg
+    return { s with branches := ⟨b.outer, b.taken || take, take, last⟩ :: rest }
+  | "endif" =>
+    let _ :: rest := s.branches | none
+    return { s with branches := rest }
+  | _ =>
+    if !s.active then return s
+    match directive with
+    | "define" =>
+      let (key, expansion) := identifier arg
+      return { s with defs := (key, expansion) :: s.defs, names := key :: s.names }
+    | "undef" => return { s with defs := s.defs.filter (·.1 != arg) }
+    | "include" => return {s with includes := (arg, s.defs) :: s.includes}
+    | _ => none
+
+/-- Process a header with the definitions active at its inclusion site. -/
+def selectFrom (p : Settings) (defines : Defines) (header : String) : Option Source := do
+  let unspliced := (header.replace "\r\n" "\n").replace "\\\n" ""
+  let lines := (String.mk (← strip unspliced.toList .code [])).splitOn "\n"
+  let s ← lines.foldlM (Scan.step p) { defs := defines, names := defines.map Prod.fst }
+  guard s.branches.isEmpty
+  return ⟨s.defs, s.linesRev.reverse, s.names, s.includes.reverse⟩
+
+end Vive.C.Preprocessor

@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Standard
 import ViveProofs.Libraries.SearchWindow
+import ViveProofs.Libraries.IndexedSort
+import ViveProofs.Libraries.StructuralKeys
 
 /-!
 # Functional specifications of authored libraries

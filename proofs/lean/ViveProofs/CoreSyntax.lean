@@ -2,14 +2,20 @@
 import ViveProofs.CoreSyntax.Import.Discover
 import ViveProofs.CoreSyntax.Comments.Spans
 import ViveProofs.CoreSyntax.File.Label
+import ViveProofs.CoreSyntax.File.Names.Position
 import ViveProofs.CoreSyntax.Preamble.Format
-import ViveProofs.CoreSyntax.Resolved.Header
+import ViveProofs.CoreSyntax.Linked.Physical
+import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
+import ViveProofs.CoreSyntax.Frame.Mask
+import ViveProofs.CoreSyntax.Frame.Exit
+import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Body.Internal
 import ViveProofs.CoreSyntax.Call.Normalize
 import ViveProofs.CoreSyntax.Call.Reify
 import ViveProofs.CoreSyntax.Refusal.Graph
 import ViveProofs.CoreSyntax.Ebnf.Reference
+import ViveProofs.CoreSyntax.Physical
 
 /-!
 # Physical Core syntax
@@ -19,7 +25,10 @@ comment and whitespace spans. `Preamble.name_iff` recognizes the
 optional `frame` keyword, the `module` keyword, a qualified spelling
 and the semicolon. `Preamble.framed_iff`, `scalar_iff` and `physical_iff`
 describe source dispatch, including the complete mixed scan and its
-place-head test. `Preamble.physical_parse` selects the two-pass Core
+declaration heads. `Grammar.Lexer.placeDeclaration_iff` characterizes
+these heads, including physical record markers and type evidence
+before the first closing brace. `hasPlaceHead_iff` locates one at
+a top-level declaration boundary. `Preamble.physical_parse` selects the two-pass Core
 reader from that lexical grammar.
 
 `Import.list_iff` and `Import.member_iff` derive the full dependency
@@ -44,7 +53,13 @@ exact line tokens to the declaration, header and body reader. `File.Document.ind
 recovers every source row number and interval. `File.procedure_site`
 locates each ordinary procedure’s contiguous header, body and closing
 `end`. `File.Site.positions` identifies its header and all instructions
-at their original line numbers. `File.Interval.labels_iff` relates
+at their original line numbers. `File.procedure_named` gives the authored
+site and exact nominal substitution for physical Core in any imported
+scope. `File.Original.prepared` applies to a cache prepared from that
+text. `File.NamedSite.original` traces every instruction at its body
+index, preserving its file, line, column, label and opcode. `File.NamedSite.fault`
+recovers the complete authored tokens of a literal fault.
+`File.Interval.labels_iff` relates
 the first expansion of a body label to its original row. Table offset expansion
 uses the production table builder. `File.parseCore_iff` also handles
 physical rows under an imported lexical context.
@@ -71,6 +86,83 @@ the declaration group returned by frame elaboration. `File.coreBodies_iff`
 combines all routes in a walk over the original row indices, with
 the alignment premise for externally supplied interface endpoints. `File.prepared_iff`
 includes the final source remapping of a prepared expansion.
+
+`Ebnf.FrameRules.frame_iff` characterizes the complete maintained frame
+production. Its packed fields correspond exactly to the physical field
+reader, and every resolved percent reference satisfies the reference
+production. `Ebnf.Reference.readFrames` certifies every named frame
+in a standalone physical file with the linked grammar and its schema.
+
+`Schemas.parse_iff` recognizes precisely a named field with an optional
+vacant, word or owner kind. `Schemas.frames_iff` characterizes the
+ordered collection of named layouts from physical declarations, with
+unique frame names and exact source clauses. `Collection.origin` and
+`Collection.declared` relate each schema and its defining file in both
+directions. `Proper.exposure` restricts exposed fields to word storage,
+and `Ready.separate` identifies a differing live member between any
+two distinct explicit states. `Schemas.selected_masks` shows that
+these states expand to the same physical slots and different masks,
+with each requested live member set at its original field ordinal. `Schemas.resolve_iff` resolves each percent reference to a unique
+source frame and its full, empty or declared state. `entry_iff` and
+`placed` give every physical slot its exact ordinal, brand, printed
+token and live bit. `visibility` and `foreign_word` enforce visibility
+by origin or word exposure. `exit_contains` requires the whole branded
+layout for a grouped exit. `exit_public` excludes hidden names from
+individual exits. `takes_all` covers every field in an explicit cut.
+`Schemas.inferred_iff` connects physical
+parameter inference to layout resolution for frame-free module sets.
+
+`Layouts.Index.signatures_grounded` finds the declared slot or first
+non-vacant typed exit for every signature seed used by physical type
+inference. `Index.selected_iff` identifies the precise declaration
+chosen at each call, giving same-file names priority over exports.
+`Index.host_iff` and `Index.member_origin` identify hosts and qualified
+fields by their declaration tokens. `Layouts.Rules.Deduces` defines
+inference directly over source signatures and instructions, including
+host/owner operations, slice reads, moves, positional/explicit calls
+and fork partitions. `Rules.parameter` identifies a finite source
+derivation for every changed formal at its exact position. Under
+consistent source constraints `Rules.inferred_iff` and `resolved_iff`
+characterize all solutions to a bare parameter without typed exits.
+The latter applies when the file set needs no frame expansion.
+`Rules.hole_stays_bare` leaves ungrounded components, including recursive
+call cycles, unannotated at the end of the layout pass. In the subsequent
+header reader, `Resolved.spelling` uses `word` for a formal with no
+annotation or typed exit.
+`Layouts.Inference.close_spec` gives finite derivations for the physical
+type solver, preservation of initial facts and saturation of reachable
+keys. For a coherent constraint graph, `close_iff` and
+`order_independent` establish exact lookup and queue-order independence.
+`Inference.publishes` connects the graph to every changed physical
+parameter, preserving its role and existing annotations. The graph
+supplied by `Layouts.constraints` is the starting point of this theorem.
+
+`Layouts.resolve` preserves module and declaration order, lexical
+identities, labels, and the exact source coordinates of every body
+row through layout expansion and inferred parameter types.
+`Linked.declarations_physical` obtains a typed worker for each ordinary
+declaration in the initial module set. `Worker.pc_iff`, `unique` and
+`site` recover its unique original row and location from each emitted
+PC. `Linked.declarations_fault` recovers an explicit source fault
+for every such instruction in the resulting program. Given standalone
+physical Core text, `Linked.standalone_fault` recovers its one-based
+position, lexical token sentence, optional label and literal command.
+
+`Linked.parseLinked_iff` describes the linked declaration stage after
+layout resolution. `Linked.inventory` preserves the order of the raw
+procedure roots selected from each source module. `Plan.members` and
+`Plan.each` trace each published worker to its declaration and include
+every selected instance. `Plan.physical` yields a typed worker for
+every ordinary procedure. `Typed.lexical`, `signature` and `labels`
+recover its file, location, lexical name and slot names, the resolved
+type parameters, arguments and exits, and the authored labels and
+their in-bounds positions. `Typed.pc_iff` assigns every emitted PC to a
+unique input row and its exact interval in the expanding body. `AtPC.origin`
+recovers the authored file and line. `Typed.fault` recovers the explicit
+fault command after its optional label. `Linked.parseLinked_fault`
+recovers the containing module, declaration, typed worker and original
+row for any linked fault, including when the program also contains
+maps, tables, methods and providers.
 
 For C-LEX-001, `CoreSyntax.physicalLine` gives the unique line boundary
 and source intervals whose spellings the module reader sees. Its
@@ -112,4 +204,29 @@ alternatives to their concrete representations. `Ebnf.source_type` and
 whitespace removed. `Ebnf.rendered_type` covers all canonicalized
 types, including dotted slice inputs. `Ebnf.signed_bound_iff` and
 `Ebnf.integer_type_iff` give exact equivalence for numeric terminals.
+
+`Physical.word_iff` specifies unsigned word literals using decimal or
+hexadecimal accumulation. `Physical.outcome_iff` also describes the
+malformed-hex and overflow diagnostics and the register operand case.
+`Physical.Bytes.source_iff` starts from the actual declaration text.
+`ByteDeclaration.by_byte` and `.by_name` give unique fields and
+`Fits.within` bounds every occupied byte. `Ebnf.ByteRules.notation_iff`
+characterizes the byte declaration’s grammar terminals, and
+`Ebnf.Reference.readByteFields` recovers them from an accepted layout.
+The five terminals of each field concatenate to its original word.
+`Physical.Bytes.collection` connects the published byte-layout list to
+all matching original headers in module and declaration order. The
+layouts have distinct names. `member_iff` recovers a declaration in
+either direction across inference and layout expansion.
+`Physical.Bytes.resolve_iff` gives the exact substitution of named fields
+and extent operands. `read_field`, `write_field` and `set_extent` use
+the layouts recovered from original declarations. A field access
+expands to its offset and layout while retaining the source label
+and continuation. `ambiguous` identifies an extent/record name conflict.
+
+`Physical.Assembly.declaration_iff` gives the raw assembly leaf, signature
+and ordered target sections. `requirement_iff` describes architecture
+macros, CPU feature queries and bounded CPUID coordinates. `Section.first`,
+`.clobbers` and `.instructions` identify each alternative’s source rows.
+`inventory` locates the corresponding worker in the frontend.
 -/

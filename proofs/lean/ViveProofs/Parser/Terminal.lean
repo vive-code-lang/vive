@@ -8,6 +8,9 @@ namespace ViveProofs.Parser
 open Vive.Surface
 open Grammar.Lexer
 
+/-- The final token supplies the EOF spelling for cursor lookahead. -/
+def EndMarker (tokens : Array Token) := tokens.back?.map (·.text) = some "<eof>"
+
 structure Terminal (tokens : Array Token) : Prop where
   last : tokens.back?.map (·.text) = some "<eof>"
   unique : ∀ {t} {i : Nat}, tokens[i]? = some t → (t.text = "<eof>" ↔ i + 1 = tokens.size)
@@ -17,12 +20,23 @@ theorem lex_terminal (h : lex path source line = .ok ts) : Terminal ts := ⟨lex
 theorem mixed_terminal (h : lexMixed path source line = .ok ts) : Terminal ts :=
   ⟨lexMixed_back h,lexMixed_eof_iff h⟩
 
-theorem Terminal.back (h : Terminal ts) : ts.back!.text = "<eof>" := by
-  have last := h.last
+theorem EndMarker.back (last : EndMarker ts) : ts.back!.text = "<eof>" := by
+  unfold EndMarker at last
   unfold Array.back? at last
   by_cases at_ : ts.size - 1 < ts.size
   · simpa [Array.back!, getElem!_pos ts (ts.size - 1) at_, at_] using last
   · simp [Array.getElem?_eq_none (Nat.le_of_not_gt at_)] at last
+
+theorem Terminal.back (h : Terminal ts) : ts.back!.text = "<eof>" := EndMarker.back h.last
+
+theorem EndMarker.before (h : EndMarker ts) (valid : i < ts.size) (other : ts[i]!.text ≠ "<eof>") : i+1 < ts.size := by
+  by_cases last : i = ts.size-1
+  · rw [last] at other
+    exact False.elim (other h.back)
+  · omega
+
+theorem EndMarker.next (h : EndMarker s.tokens) (span : Span s t) : EndMarker t.tokens :=
+  span.tokens.symm ▸ h
 
 /-- The cursor's fallback beyond the array is the final marker as well. -/
 theorem Terminal.marker (h : Terminal s.tokens) :
@@ -55,13 +69,19 @@ theorem Span.available (span : Span s t) : remaining t ≤ remaining s := by
   rw [span.tokens]
   exact Nat.sub_le_sub_left span.forward _
 
-theorem Terminal.smaller (h : Terminal s.tokens) (live : (token s).text ≠ "<eof>")
+theorem EndMarker.smaller (h : EndMarker s.tokens) (live : (token s).text ≠ "<eof>")
     (span : Span (advance s) t) : remaining t < remaining s := by
-  have valid : s.pos+1 < s.tokens.size := Nat.lt_of_not_ge (mt h.marker.mpr live)
+  have valid : s.pos < s.tokens.size := by
+    by_cases pos : s.pos < s.tokens.size
+    · exact pos
+    · simp [token,Array.getElem?_eq_none (Nat.le_of_not_gt pos),h.back] at live
   have same := (Span.advance.trans span).tokens
   have forward : s.pos+1 ≤ t.pos := span.forward
   unfold remaining
   rw [same]
   omega
+
+theorem Terminal.smaller (h : Terminal s.tokens) (live : (token s).text ≠ "<eof>")
+    (span : Span (advance s) t) : remaining t < remaining s := EndMarker.smaller h.last live span
 
 end ViveProofs.Parser

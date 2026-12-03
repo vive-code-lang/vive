@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Grammar.Lexical
 
-/-! Check the reserved-word production in the grammar being read. Its
-    alternatives can be regrouped or reordered without changing which
-    token spellings are reserved by the value parser. -/
+/-! Check literal tables in the grammar being read. Alternatives can
+    be regrouped or reordered without changing the admitted token
+    spellings. The reserved-word check connects to name resolution. -/
 
 namespace ViveProofs.Grammar
 open Vive.Surface (Token reserved)
@@ -14,15 +14,16 @@ private def alternatives : Rule → Option (List String)
   | .alt l r => do return (← alternatives l) ++ (← alternatives r)
   | _ => none
 
-/-- The declared alternatives and the parser's hard words have the same
-    membership. A missing rule or a non-literal alternative fails. -/
-def DeclaredKeywords (g : Rules) : Prop :=
-  ((g.lookup "reserved-word").bind alternatives).any fun ws =>
-    decide (ws ⊆ keywords ∧ keywords ⊆ ws)
+/-- The named production consists of literal alternatives with the
+    same membership as the supplied table. -/
+def DeclaredWords (g : Rules) (name : String) (expected : List String) : Prop :=
+  ((g.lookup name).bind alternatives).any fun ws => decide (ws ⊆ expected ∧ expected ⊆ ws)
 
-instance (g : Rules) : Decidable (DeclaredKeywords g) := by
-  unfold DeclaredKeywords
-  infer_instance
+instance : Decidable (DeclaredWords g name expected) := by unfold DeclaredWords; infer_instance
+
+def DeclaredKeywords (g : Rules) := DeclaredWords g "reserved-word" keywords
+
+instance (g : Rules) : Decidable (DeclaredKeywords g) := by unfold DeclaredKeywords; infer_instance
 
 private theorem alternatives_iff (r : Rule) (words : alternatives r = some ws) :
     Derives g vocabulary r xs ↔ ∃ t : Token, xs = [t] ∧ t.text ∈ ws := by
@@ -54,27 +55,30 @@ private theorem alternatives_iff (r : Rule) (words : alternatives r = some ws) :
       | inr h => exact .right ((lb right).mpr ⟨t, same, h⟩)
   | token _ | ref _ | seq _ _ | optional _ | many _ => contradiction
 
-/-- The production derives exactly a single token whose spelling is
-    reserved by the production parser. -/
-theorem DeclaredKeywords.derives (valid : DeclaredKeywords g) :
-    Derives g vocabulary (.ref "reserved-word") xs ↔ ∃ t : Token, xs = [t] ∧ reserved t.text := by
-  cases rule : g.lookup "reserved-word" with
-  | none => simp [DeclaredKeywords, rule] at valid
+theorem DeclaredWords.derives (valid : DeclaredWords g name expected) :
+    Derives g vocabulary (.ref name) xs ↔ ∃ t : Token, xs = [t] ∧ t.text ∈ expected := by
+  cases rule : g.lookup name with
+  | none => simp [DeclaredWords,rule] at valid
   | some r =>
     cases words : alternatives r with
-    | none => simp [DeclaredKeywords, rule, words] at valid
+    | none => simp [DeclaredWords,rule,words] at valid
     | some ws =>
-      simp only [DeclaredKeywords, rule, Option.bind, words, Option.any_some, decide_eq_true_eq] at valid
+      simp only [DeclaredWords,rule,Option.bind,words,Option.any_some,decide_eq_true_eq] at valid
       constructor
       · intro d
         cases d with
         | ref h e =>
           cases Option.some.inj (h.symm.trans rule)
-          obtain ⟨t, same, ins⟩ := (alternatives_iff _ words).mp e
-          exact ⟨t, same, by rw [Lexical.reserved_eq]; exact List.contains_iff_mem.mpr (valid.1 ins)⟩
-      · rintro ⟨t, same, h⟩
-        rw [Lexical.reserved_eq, List.contains_iff_mem] at h
-        exact .ref rule ((alternatives_iff _ words).mpr ⟨t, same, valid.2 h⟩)
+          obtain ⟨t,same,ins⟩ := (alternatives_iff _ words).mp e
+          exact ⟨t,same,valid.1 ins⟩
+      · rintro ⟨t,same,h⟩
+        exact .ref rule ((alternatives_iff _ words).mpr ⟨t,same,valid.2 h⟩)
+
+/-- The production derives exactly a single token whose spelling is
+    reserved by the production parser. -/
+theorem DeclaredKeywords.derives (valid : DeclaredKeywords g) :
+    Derives g vocabulary (.ref "reserved-word") xs ↔ ∃ t : Token, xs = [t] ∧ reserved t.text := by
+  simpa [Lexical.reserved_eq] using (DeclaredWords.derives valid (xs:=xs))
 
 theorem DeclaredKeywords.reserved_iff (valid : DeclaredKeywords g) (t : Token) :
     Derives g vocabulary (.ref "reserved-word") [t] ↔ reserved t.text := by

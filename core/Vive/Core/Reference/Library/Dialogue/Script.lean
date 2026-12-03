@@ -9,7 +9,20 @@ namespace Vive.Core.Reference.Library.Dialogue
 
 open Machine (Stop findProc)
 
+/-- A storage instruction observed at its value boundary. The
+    canonical frame holds its sole input and result in slot zero. -/
+inductive Primitive
+  | length | initialize | prepare | finish
+  deriving Repr, DecidableEq
+
+def Primitive.code : Primitive → Op
+  | .length => .len 0 0
+  | .initialize => .sinit 0 (.reg 0)
+  | .prepare => .destination (.prepare 0 (.reg 0))
+  | .finish => .destination (.finish 0 0)
+
 inductive Target
+  | primitive (op : Primitive)
   | procedure (name : String)
   | external (symbol : String)
   deriving DecidableEq, Repr
@@ -21,8 +34,8 @@ def target (name : String) (callee : CheckedProc) : Target :=
 
 structure Condition where
   test : IR.Cmp
-  lhs : Adapter.Number Key
-  rhs : Adapter.Number Key
+  lhs : Adapter.Number Scalar
+  rhs : Adapter.Number Scalar
   deriving DecidableEq
 
 def Condition.holds (c : Condition) (e : Env) :=
@@ -37,6 +50,9 @@ inductive Script
 def Target.invoke (dst : Target) (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ)
     (args : Slots) (before : Memory) (host : σ) (result : Stop) (m : Memory) (next : σ) : Prop :=
   match dst with
+  | .primitive op =>
+    ∃ out, runOp policy args before op.code = .ok out ∧
+      result = .returned out.ok out.slots ∧ m = out.mem ∧ next = host
   | .procedure name =>
     ∃ callee, findProc p name = .ok callee ∧
       Provider.Invocation p policy oracle callee args before host result m next
@@ -48,13 +64,17 @@ def Invoked (p : Checked) (oracle : Provider.Oracle σ) (e : Env) (host : σ)
     (dst : Target) (args : Cells) (result : Stop) (m : Memory) (next : σ) : Prop :=
   dst.invoke p e.policy oracle (e.slots args) e.mem host result m next
 
-theorem invoked_at (found : findProc p name = .ok callee) :
-    Invoked p oracle e host (target name callee) args result m next ↔
-      Provider.Invocation p e.policy oracle callee (e.slots args) e.mem host result m next := by
+theorem invoke_at (found : findProc p name = .ok callee) :
+    (target name callee).invoke p policy oracle args before host result m next ↔
+      Provider.Invocation p policy oracle callee args before host result m next := by
   unfold target
   split
-  · rename_i sym ext; simp [Invoked,Target.invoke,Provider.Invocation,ext]
-  · simp [Invoked,Target.invoke,found]
+  · rename_i sym ext; simp [Target.invoke,Provider.Invocation,ext]
+  · simp [Target.invoke,found]
+
+theorem invoked_at (found : findProc p name = .ok callee) :
+    Invoked p oracle e host (target name callee) args result m next ↔
+      Provider.Invocation p e.policy oracle callee (e.slots args) e.mem host result m next := invoke_at found
 
 /-- The reply obligations concern invocations made with the actual
     preceding inputs and host state. The predicate also holds for a

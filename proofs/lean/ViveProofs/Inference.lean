@@ -9,7 +9,12 @@ import ViveProofs.Inference.Persistence.Admission
 import ViveProofs.Inference.Persistence.Published
 import ViveProofs.Inference.Templates.Packed
 import ViveProofs.Inference.Templates.Original
-import ViveProofs.Inference.Templates.Origins
+import ViveProofs.Inference.Templates.Purity.Sites
+import ViveProofs.Inference.Package.Archive.Producer
+import ViveProofs.Inference.Package.Workers.Linked
+import ViveProofs.Inference.Package.Workers.Generated
+import ViveProofs.Inference.Package.Workers.Placement
+import ViveProofs.Inference.Package.Workers.Local
 import ViveProofs.Inference.Templates.Termination
 
 /-! Surface constraint generation for the scalar expression fragment of
@@ -93,6 +98,12 @@ import ViveProofs.Inference.Templates.Termination
     binder positions before ordinary body checking. These authored
     plans supply the positional model in `Templates.checkProgram_output`.
 
+    `Templates.Lexical.collect_iff` characterizes all of template
+    collection from source. The declaration rules cover each
+    signature, the lexical references in each body, and the argument
+    contracts of direct ordinary helpers. Exported schemes must admit
+    a full derivation of binding scopes and terminal control flow.
+
     `Templates.checkPrepared_finite` proves the actual specialization
     queue ends, with a checked result or a diagnostic, whenever the
     ordinary compiler reaches it. `Templates.checkProgram_instances`
@@ -103,6 +114,70 @@ import ViveProofs.Inference.Templates.Termination
     connects the final origin table to the complete ordered list of
     requesting sites. `Complete.same_worker` states the precise sharing
     rule. The claims cover every accepted body form.
+
+    `Templates.Purity.accepts` identifies the remaining obligations
+    after the ordinary compiler generates the closed rows. Every
+    checked function reachable from a worker or ordinary helper
+    of an exported scheme must satisfy the scalar purity policy.
+    `Templates.Purity.checkPrepared_reachable` follows the actual
+    procedure annotations and excludes lexical task scopes.
+    `Templates.checkPrepared_exports` describes the public signature
+    table and its source references, including unused schemes.
+    `Templates.checkPrepared_scheme_name` and `Exports.unique` give
+    exact membership and uniqueness of the emitted names.
+
+    `Package.archive_entry` gives each required definition its
+    actual parsed source, module identity and declared header.
+    `Package.Required.authored` describes the exact retained text
+    using Unicode coordinates, and `Package.Required.typed` gives
+    a checked function at the rigid numeric identity, including
+    the independent fixed Bool positions. `Package.payload_iff`
+    characterizes the production payload constructor.
+
+    `Package.parsed_payload` identifies the exact source window
+    from the first consumed public keyword to the last closing
+    brace of each parsed numeric definition. The compiler can
+    always extract this span. `Package.Required.window` gives
+    the same result for a recovered logical interface row.
+
+    `Package.Archive.present` identifies every required row of
+    `Interface.api` by its origin, name and source text. Its
+    names are sorted and distinct. `Archive.changed` guarantees
+    the logical input changes when a required definition changes.
+    `Archive.issue` identifies a row for each public generic declaration
+    in the original source implementation. `Issued.differs` shows
+    that editing any character within its source window changes the
+    logical API. `Issued.readback` connects that exact declaration
+    text with its parser derivation on a successful consumer reload.
+
+    `Package.Workers.load_iff` identifies exactly which external
+    units join the consumer's sources and which public schemes
+    receive consumer-specific symbols. `Workers.transmitted` follows the
+    original archived declaration through this load, proving its
+    complete header is preserved at the canonical package key.
+    `Templates.checkUnits_instances`
+    carries the entire typed instance report through the ordinary
+    effects and ownership pipeline. `Workers.arguments_iff` shows
+    that its physical naming function distinguishes exactly the
+    declaration and nominal argument keys within a consumer.
+    `Workers.consumer_apart` separates public instances across
+    consumer packages. `Workers.Requests.lowered` locates the
+    primary declaration with this symbol in the emitted unit
+    of every request after body lowering and helper sharing.
+
+    `Package.Intervals.checkScheme_canonical` proves the published
+    requirements are normalized and satisfiable on legal intervals.
+    `archive_implies_iff` characterizes the actual compatibility
+    decision on recovered required definitions. The first stage of
+    `Package.Intervals.trace` identifies exactly the domains permitted
+    by the generated operations at their unique solved types.
+
+    `Package.Intervals.archive_domains` gives the exact set of
+    legal domains represented by any recovered requirement. The
+    typed body condition combines generated operations at their
+    unique types with carrier and range checks on literals and
+    computed constants. `Folding.constants_iff` characterizes
+    the whole compiler constant pass by this tree condition.
 
     `Discovery.Replacement.finishScan_iff` characterizes the batch
     of unresolved replacements at the end of a discovery round.

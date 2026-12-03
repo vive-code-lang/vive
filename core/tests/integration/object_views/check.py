@@ -53,7 +53,8 @@ def main():
         records = [(2**32 - 1, 0, 7)] + [(1, n, n) for n in reversed(range(13))]
         def encoded(rows):
             return b''.join(struct.pack('<IIQ', *row) for row in rows)
-        sort(encoded(records), (14,), 14, encoded(sorted(records)))
+        for rows in (records, sorted(records * 2, reverse=True), records * 3):
+            sort(encoded(rows), (len(rows),), len(rows), encoded(sorted(rows)))
         bad = (0, 0, 8000000001)
         sort(encoded(records[:2] + [bad]), (3,), None, encoded(records[1::-1] + [bad]))
         replace = byte_probe(dll, 'replace', short, word, word, short)
