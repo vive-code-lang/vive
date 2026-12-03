@@ -60,6 +60,11 @@ order and locates each inserted delimiter at an original site.
 interpolated names. Their spellings consist of exact contiguous
 token intervals on the same physical row. `Template.row_iff` then
 derives each substitution and column shift under the row bindings.
+`Layout.Static.expand_iff` derives the complete recursive expansion
+of static directives. Its maximal indented intervals, adjusted
+columns and one lexical block per selected row determine the
+emitted tokens. `Layout.Prepared.sites` gives each token reaching
+layout its original line and ordinal and bounds its translated column.
 After static expansion, `Layout.Rows` describes the exact
 sequence of located tokens produced by stack alignment, code-family
 resolution, line emission and final closure. `Layout.Printed.opens_iff`
