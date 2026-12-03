@@ -141,7 +141,10 @@ def Header.expressionBody (h : Header) (path : String) (codes : Codes := {}) : E
   prepareBody path (body.push (s.token "<eof>")) codes
 
 def Header.body (h : Header) (path source : String) (firstLine : Nat) (codes : Codes := {}) : Except String (Array Token) := do
-  if h.expression.isEmpty then prepareBody path (← lexFrame path source firstLine) codes
+  let tokens ← lexFrame path source firstLine
+  if h.expression.isEmpty then prepareBody path tokens codes
+  else if _extra : tokens.size > 1 then
+    failAt path tokens[0].toSite "S_SYNTAX" "unexpected indented text after an inline body"
   else h.expressionBody path codes
 
 end Vive.Surface.Frame.Logical
