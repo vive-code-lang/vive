@@ -17,7 +17,7 @@ def Admitted (rs : List Record) : Prop :=
 
 private def pairs (es : List Edge) := es.map fun e => (e.src,e.dst)
 
-private theorem reaches (es : List Edge) (target : Vertex) :
+theorem reaches (es : List Edge) (target : Vertex) :
     ∃ xs, dependents (pairs es) [target] = .ok xs ∧ ∀ src, src ∈ xs ↔ Path es src target := by
   classical
   let allowed := (target :: es.map Edge.src).filter fun src => decide (Path es src target)
