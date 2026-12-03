@@ -107,14 +107,16 @@ private theorem length {p : Checked} (ran : Schedule.run p cfg policy t w ticks 
       cases ran
       contradiction
 
-theorem Connection.result (h : Connection c) (first : c.run xs = .ok (.returned result_ hs bs,w))
-    (run : c.run ys = .ok (u,z)) :
+theorem compare {c : Source} {R : α → α → Prop} {observe : Task → World → α}
+    (diamond : Diamond R) (end_ : ∀ s h b w, Normal R (observe (.returned s h b) w))
+    (path : ∀ {ticks u z}, c.run ticks = .ok (u,z) → Chain R (observe c.start c.world) (c.time ticks) (observe u z))
+    (first : c.run xs = .ok (.returned result_ hs bs,w)) (run : c.run ys = .ok (u,z)) :
     (∀ {s held banks}, u = .returned s held banks → c.time xs ≤ ys.length) ∧
-      (c.time xs ≤ ys.length → (∃ held banks, u = .returned result_ held banks) ∧ z.memory = w.memory) := by
-  obtain ⟨k,count,rest⟩ := (h.path first).remaining h.diamond terminal (h.path run)
+      (c.time xs ≤ ys.length → observe u z = observe (.returned result_ hs bs) w) := by
+  obtain ⟨k,count,rest⟩ := (path first).remaining diamond (end_ _ _ _ _) (path run)
   constructor
   · rintro _ _ _ rfl
-    have zero := (rest.terminal terminal).1
+    have zero := (rest.terminal (end_ _ _ _ _)).1
     have paid : c.time ys ≤ ys.length := (Confluence.project (P := fun _ => True) (fun _ _ => trivial) run).1.within
     omega
   · intro enough
@@ -123,9 +125,16 @@ theorem Connection.result (h : Connection c) (first : c.run xs = .ok (.returned 
       · have paid : c.time ys = ys.length := length run live
         omega
       · cases u <;> try contradiction
-        exact (rest.terminal terminal).1
+        exact (rest.terminal (end_ _ _ _ _)).1
     rw [zero] at rest
-    exact ⟨job.done (congrArg Prod.fst rest.zero),congrArg Prod.snd rest.zero⟩
+    exact rest.zero
+
+theorem Connection.result (h : Connection c) (first : c.run xs = .ok (.returned result_ hs bs,w))
+    (run : c.run ys = .ok (u,z)) :
+    (∀ {s held banks}, u = .returned s held banks → c.time xs ≤ ys.length) ∧
+      (c.time xs ≤ ys.length → (∃ held banks, u = .returned result_ held banks) ∧ z.memory = w.memory) := by
+  have pair := Interference.compare (observe := state) h.diamond (fun _ _ _ _ => terminal) h.path first run
+  exact ⟨pair.1,fun budget => ⟨job.done (congrArg Prod.fst (pair.2 budget)),congrArg Prod.snd (pair.2 budget)⟩⟩
 
 theorem Connection.run (h : Connection c) (first : c.run xs = .ok (.returned result_ hs bs,w)) (budget : c.time xs ≤ ys.length) :
     ∃ held banks z, c.run ys = .ok (.returned result_ held banks,z) ∧ z.memory = w.memory := by

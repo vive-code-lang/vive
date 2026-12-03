@@ -101,13 +101,17 @@ theorem Move.swap (left : Move f i l m u n) (right : Move f j r m v z) (ok : Bet
     obtain ⟨w,s,h⟩ := ih right (fun a ha => ok a (List.mem_append_right _ ha))
     exact ⟨w,s,.right chosen h⟩
 
-private theorem stillLeft (lrun : phase l = .live) (rrun : phase r = .live)
-    (chosen : turn tick l r = .child .left) (end_ : phase v ≠ .fault) : turn tick l v = .child .left := by
-  cases x : phase v <;> simp_all [turn,Vive.Compiler.Correspondence.Scheduling.choose]
+open Vive.Compiler.Correspondence
 
-private theorem stillRight (lrun : phase l = .live) (rrun : phase r = .live)
-    (chosen : turn tick l r = .child .right) (end_ : phase u ≠ .fault) : turn tick u r = .child .right := by
-  cases x : phase u <;> simp_all [turn,Vive.Compiler.Correspondence.Scheduling.choose]
+theorem stillLeft {l r v : Phase} (lrun : l = .live) (rrun : r = .live)
+    (chosen : Scheduling.choose tick l r = .child .left) (end_ : v ≠ .fault) :
+    Scheduling.choose tick l v = .child .left := by
+  cases v <;> simp_all [Scheduling.choose]
+
+theorem stillRight {l r u : Phase} (lrun : l = .live) (rrun : r = .live)
+    (chosen : Scheduling.choose tick l r = .child .right) (end_ : u ≠ .fault) :
+    Scheduling.choose tick u r = .child .right := by
+  cases u <;> simp_all [Scheduling.choose]
 
 private theorem cross (lc : turn i l r = .child .left) (rc : turn j l r = .child .right)
     (ls : Move f (i/2) l m u n) (rs : Move f (j/2) r m v z) (ok : Between f l r m) (left : Clean u) (right : Clean v) :
