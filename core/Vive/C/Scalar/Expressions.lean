@@ -81,6 +81,9 @@ mutual
       let (no,.symbol ")" :: rest) ← read k scope 1 ts | none
       return (.wordSelect test yes no,rest)
     | k+1,scope,.name id :: .symbol "(" :: ts => do
+      if let some fn := Counter.parse? id then
+        let (arg,.symbol ")" :: rest) ← read k scope 1 ts | none
+        return (.wordCount fn arg,rest)
       if scope.intrinsics && (id == "__builtin_constant_p" || id == "__builtin_unpredictable") then
         let (arg,.symbol ")" :: rest) ← read k scope 1 ts | none
         return ((if id == "__builtin_constant_p" then .compileTime arg else .unpredictable arg),rest)

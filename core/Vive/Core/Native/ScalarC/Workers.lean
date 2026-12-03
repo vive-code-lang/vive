@@ -117,7 +117,7 @@ def outside? (q : CheckedProc) : Option (Option Nat × String) := Id.run do
   for (ins,pc) in q.reachable.toOption.getD [] do
     let supported := match ins with
       | .ret _ | .jump _ | .step (.scalar _ (.copy _)) .. | .step (.move ..) .. | .step (.clear _) .. => true
-      | .step (.lookup ..) .. | .step (.divmod ..) .. => true
+      | .step (.lookup ..) .. | .step (.divmod ..) .. | .step (.countZeros ..) .. => true
       | .step (.set ..) .. | .step (.bin ..) .. | .step (.cmp ..) .. | .step (.select ..) .. => true
       | .step (.scalar _ (.integer op ..)) .. => op.fn.checked
       | _ => false
