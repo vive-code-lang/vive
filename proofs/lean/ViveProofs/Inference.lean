@@ -10,7 +10,7 @@ import ViveProofs.Inference.Persistence.Published
 import ViveProofs.Inference.Templates.Packed
 import ViveProofs.Inference.Templates.Original
 import ViveProofs.Inference.Templates.Purity.Sites
-import ViveProofs.Inference.Package.Archive.Inputs
+import ViveProofs.Inference.Package.Archive.Producer
 import ViveProofs.Inference.Templates.Origins
 import ViveProofs.Inference.Templates.Termination
 
@@ -141,8 +141,11 @@ import ViveProofs.Inference.Templates.Termination
     `Interface.api` by its origin, name and source text. Its
     names are sorted and distinct. `Archive.changed` guarantees
     the logical input changes when a required definition changes.
-    `Archive.readback` connects those emitted bytes with parsing
-    and checking the corresponding definition on reload.
+    `Archive.issue` identifies a row for each public generic declaration
+    in the original source implementation. `Issued.differs` shows
+    that editing any character within its source window changes the
+    logical API. `Issued.readback` connects that exact declaration
+    text with its parser derivation on a successful consumer reload.
 
     `Package.Intervals.checkScheme_canonical` proves the published
     requirements are normalized and satisfiable on legal intervals.

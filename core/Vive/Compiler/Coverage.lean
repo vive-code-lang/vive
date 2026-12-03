@@ -9,6 +9,7 @@ import Vive.Core.Effects.Control
 import Vive.Compiler.Coverage.Execution
 import Vive.Compiler.Coverage.Native
 import Vive.Compiler.Coverage.Public
+import Vive.Compiler.Coverage.Views
 import Vive.Compiler.Coverage.Libraries
 import Vive.Compiler.Coverage.Protocols
 import Vive.Compiler.Coverage.CallPolicy
@@ -192,6 +193,7 @@ def entries (p : Checked) (roots : List CheckedProc) (evidence : Evidence) (brie
       (if concrete then [("instanceClosure",instanceClosure graph named)] else []) ++
       executionReports graph name checks ++ nativeReports graph name concrete checks correspondence.catalog units named packet ++
       (renderedExport p graph target checks.types units).toList.map ("renderedExport", ·) ++
+      (renderedViews correspondence.catalog correspondence.input graph target checks.types units named).toList.map ("renderedViews", ·) ++
       (renderedHost p graph target units).toList.map ("renderedHost", ·) ++
       (librarySemantics graph target (some correspondence.catalog)).toList.map ("librarySemantics", ·) ++
       correspondence.claims graph named target checks packet ++ protocolReports graph name ++

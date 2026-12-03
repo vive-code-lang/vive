@@ -5,7 +5,9 @@ import ViveProofs.Renderer.Views.Document
 /-! # Byte views in emitted C
 
     `certify` reads the preflight of a public function, including direct
-    and cached range guards. [Helper linkage](Views/Preflight.lean)
+    and cached range guards. Adjacent result pointers in ascending
+    or descending order can be checked as one combined interval.
+    [Helper linkage](Views/Preflight.lean)
     identifies the exact mathematical address and overlap conditions.
 
     `inspect` follows the actual calls through a closed group of

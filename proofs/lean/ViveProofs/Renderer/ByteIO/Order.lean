@@ -1,28 +1,20 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.FieldSlice
+import Vive.C.ByteIO
 
 /-! The relation between a fixed-width unsigned integer and its
     physical representation as a sequence of octets. -/
 namespace ViveProofs.Renderer.ByteIO
 open Vive.Core
 
-open FieldSlice (packLE)
+export Vive.C.ByteIO (order decode digits encode swap)
 
-def order (big : Bool) (bytes : List α) := if big then bytes.reverse else bytes
+open FieldSlice (packLE)
 
 @[simp] theorem length_order (big : Bool) (bytes : List α) : (order big bytes).length = bytes.length := by
   cases big <;> simp [order]
 
 @[simp] theorem order_order (big : Bool) (bytes : List α) : order big (order big bytes) = bytes := by
   cases big <;> simp [order]
-
-def decode (big : Bool) (bytes : List UInt8) : Nat := packLE (order big bytes)
-
-/-- Extract low-order bytes after the usual unsigned narrowing. -/
-def digits (n value : Nat) : List UInt8 :=
-  List.ofFn fun i : Fin n => (value / 256^i.val).toUInt8
-
-def encode (big : Bool) (n value : Nat) : List UInt8 := order big (digits n value)
 
 @[simp] theorem digits_length (n value : Nat) : (digits n value).length = n := by simp [digits]
 
@@ -66,9 +58,6 @@ theorem decode_bound (big : Bool) (bytes : List UInt8) : decode big bytes < 256^
 
 theorem encode_mod (big : Bool) (n value : Nat) : encode big n (value % 256^n) = encode big n value := by
   simpa [decode_encode] using encode_decode big (encode big n value)
-
-/-- Fixed-width reversal of all byte positions in an unsigned integer. -/
-def swap (n value : Nat) : Nat := decode false (encode true n value)
 
 theorem swap_decode (big : Bool) (bytes : List UInt8) : swap bytes.length (decode big bytes) = decode (!big) bytes := by
   have d := digits_pack (order big bytes)
