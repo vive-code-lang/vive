@@ -42,7 +42,7 @@ name = "viveProofs"
 path = {json.dumps(str(lib), ensure_ascii=False)}
 [[lean_lib]]
 name = "CensusSupport"
-roots = ["CensusGrammar","CensusBatch"]
+roots = ["CensusGrammar","CensusBatch","CensusTasks"]
 moreLeanArgs = ["--error=hasSorry"]
 [[lean_exe]]
 name = "census"
@@ -61,6 +61,13 @@ root = "CensusProviders"
     else:
         # Build the shared per-file reader on compilers preceding the module API.
         shutil.copyfile(HERE.parent / module.with_name('FileReader.lean'), support)
+    task_reader = lib / 'tools/CensusTasks.lean'
+    if task_reader.is_file():
+        shutil.copyfile(task_reader, work / task_reader.name)
+    else:
+        (work / task_reader.name).write_text(
+            'import Vive.Compiler.Coverage.File\n'
+            'def Census.sourceTasks (_ : Vive.Compiler.Coverage.FileInput) : List (String × Vive.JsonOutput.Value) := []\n')
     # ModuleGraph.bundled looks three levels above the executable for std.
     (work / 'std').symlink_to(source / 'core/std', target_is_directory=True)
     targets = ['census', 'suppliers'] if discover else ['census']
