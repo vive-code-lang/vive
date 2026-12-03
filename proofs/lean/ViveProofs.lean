@@ -7,6 +7,7 @@ import ViveProofs.Examples
 import ViveProofs.Execution
 import ViveProofs.Expressions
 import ViveProofs.Grammar
+import ViveProofs.Optimization
 import ViveProofs.Packages
 import ViveProofs.Protocols
 import ViveProofs.Specification

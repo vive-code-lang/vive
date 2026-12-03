@@ -127,7 +127,8 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
         s!"{window t.source} and {window t.destination} cover the prefix",
         "the final lap runs in source order with the live backing and scalar outputs"])
     let fitted := v.fittedMap || v.fittedReduction
-    let mut guards := [if fitted then "nonempty fitted prefix" else s!"at least {o.cost.lanes} complete lanes"] ++
+    let minimum := v.compactionWidth?.getD (if fitted then 1 else o.cost.lanes)
+    let mut guards := [if fitted && minimum == 1 then "nonempty fitted prefix" else s!"at least {minimum} complete lanes"] ++
       v.spans.map (fun span => s!"{window span} covers the prefix")
     let laneOutput := Report.LaneOutput.ofPlan? v view.admittedByteLoans
     if let some output := laneOutput then guards := guards ++ output.guards slot

@@ -10,9 +10,11 @@ import Vive.Core.Native
 import Vive.Core.Run
 import Vive.Core.Loans
 import Vive.Core.Proofs
+import Vive.Core.Reference.Refusal
 import Vive.Examples.DurableKV.Journal
 import Vive.Compiler.Correspondence
 import Vive.Compiler.Correspondence.Safety
+import Vive.Compiler.Optimization
 import Vive.Surface.Elaboration.Inference
 import Vive.Surface.Annotation.Decision
 import Vive.Core.RangeReference

@@ -196,11 +196,25 @@ def Plan.stridedMapCandidate (plan : Plan p) : Bool :=
     (!out.window.first.unitByte || plan.body.reads.any fun src => !src.unitByte) &&
     !plan.hasFloat && plan.fittedMap
 
+/-- Earlier stores end before later reads. Later stores may destroy earlier
+    inputs, so the complete group's reads must precede its commit. -/
+def Span.compacts (dst src : Span) : Bool :=
+  dst.view == src.view && dst.base == src.base && dst.cursor == src.cursor &&
+    dst.contiguous && src.contiguous && dst.offset ≤ src.offset && dst.scale < src.scale
+
+/-- Stage 64 bytes of contiguous output for an infallible prefix. This
+    batch can contain several groups of the cost model's SIMD width.
+    Other reads retain their separation requirements over the prefix. -/
+def Plan.compactionWidth? (plan : Plan p) : Option Nat := do
+  let (dst,_) ← plan.body.singleStore?
+  guard (plan.body.reads.any dst.compacts && plan.stridedMapCandidate)
+  return 64 / dst.layout.bytes
+
 /-- Advancing all cursors by this period advances each sampled read by a
 constant number of records, even when its starting phase differs. Group only
 when the common period fits one natural batch, bounding the scalar tail. -/
 def Plan.samplePeriod? (plan : Plan p) : Option Nat := do
-  guard (plan.body.reads.any (·.divisor > 1) && plan.stridedMapCandidate)
+  guard (plan.body.reads.any (·.divisor > 1) && plan.stridedMapCandidate && plan.compactionWidth?.isNone)
   let batch := plan.naturalBatch
   let mut period := 1
   for src in plan.body.reads do
@@ -217,7 +231,7 @@ def Plan.needsBacking (plan : Plan p) : Bool :=
 
 /-- A dependency between a read stream and the record written each lap. -/
 inductive SeparationRule where
-  | disjointViews | admittedLoans | sameLane
+  | disjointViews | admittedLoans | sameLane | forwardOnly
   | disjointPrefix | disjointGroup | identicalOrDisjointGroup
   deriving Repr
 
@@ -228,10 +242,12 @@ def Plan.separationRules (plan : Plan p) (admitted : Bool) : List (Span × Separ
   unless plan.needsBacking do return []
   let dst := stores.window.first
   let unitGroup := !plan.fittedMap && stores.fields.size == 1 && dst.unitByte
+  let compact := plan.compactionWidth?.isSome
   let rule := fun (src : Span) => match plan.separated.lookup src.view with
     | some .always => SeparationRule.disjointViews
     | scope =>
       if scope.isSome && admitted then .admittedLoans
+      else if compact && dst.compacts src then .forwardOnly
       else if !plan.body.readsAfterStore && stores.window.containsInStride src then .sameLane
       else if !unitGroup || !src.unitByte then .disjointPrefix
       else if plan.body.readsAfterStore then .disjointGroup

@@ -292,6 +292,10 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
           | .word32 n => "(uint32_t)(" ++ r j ++ ") >> " ++ toString n
           | .zero => "UINT64_C(0)"
         return success (r i ++ " = " ++ expr ++ ";")
+    if let (.shr, .reg _) := (f,y) then
+      let cap := fun v => (e.storedWords.upper? pc v).getD StoredWord.wordMax
+      if WordNarrow.fitsShift32 (cap x) (cap y) then
+        return success s!"{r i} = (uint32_t)({a x}) >> (uint32_t)({a y});"
     let scalar := scalar ()
     if let some rotate := MaskedRotate.afterShift? e.proc f i x y yes then
       let fast := Statement.whenTarget

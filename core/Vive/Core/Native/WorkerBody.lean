@@ -254,7 +254,7 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
       | some (.ordered plan) => do
         pure (gate ++ (← LoopOrdered.render e plans mode plan (choice.minimumTrips i)) ++ "\n" ++ original)
       | some (.lanes plan) => do
-        pure (gate ++ Statement.text (LoopLanes.render plan e.place e.arg e.admittedByteLoans e.layout.namePrefix (choice.minimumTrips i)) ++ "\n" ++ original)
+        pure (gate ++ Statement.text (LoopLanes.render plan e.discardedDivResults e.place e.arg e.admittedByteLoans e.layout.namePrefix (choice.minimumTrips i)) ++ "\n" ++ original)
       | some (.channels plan) => do
         pure (gate ++ ChannelLoop.render e plan ++ "\n" ++ original)
       | some (.affine plan) => do
@@ -408,8 +408,8 @@ private def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
     code sites region
   return privateBanks.elim body (e.activation prototype body)
 
-def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option String)
-    (scanDefinitions : List Scan.Kernel → Result (List String)) : Result (List String) := do
+def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option InlineRoot)
+    (scanDefinitions : List Scan.Kernel → Result (List String)) (wrappers : List String := []) : Result (List String) := do
   let ⟨read,workers⟩ := plan
   let signatures := workerPrototypes workers inlineRoot
   let strict := workers.any fun w => w.fpEnvironment || match w.proc.decl.nativeLeaf with
@@ -458,8 +458,9 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option String)
   let packedDefs := if packed.isEmpty then [] else ["#if VV_HAS_BUILTIN(__builtin_shufflevector)"] ++ packed.toList ++ ["#endif"]
   let headers := (if strict || driverInline then ["#include \"ieee.h\""] else []) ++
     (if strict then ["VV_IEEE_STRICT_BEGIN"] else [])
+  -- Matching FP modes let target-specific entries inline the same checked workers.
   let closing := if strict then ["VV_IEEE_STRICT_END"] else []
-  return String.intercalate "\n" (headers ++ kernels ++ packedDefs ++ declarations ++ helpers) :: definitions ++ closing
+  return String.intercalate "\n" (headers ++ kernels ++ packedDefs ++ declarations ++ helpers) :: definitions ++ wrappers ++ closing
 
 end Native
 end Vive.Core
