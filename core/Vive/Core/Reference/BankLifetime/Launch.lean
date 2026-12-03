@@ -6,11 +6,11 @@ namespace Vive.Core.Reference.BankLifetime
 namespace Linked
 open Scheduler (Activation)
 open Interleaving (hit)
-variable {a : Activation}
+variable {a : Activation} {rule : Classifier}
 
-theorem Active.launch (all : Covered p) (h : Active p need a) (site : a.frame.proc.code[a.frame.pc]? = some (.step .joinStart y n))
+theorem Active.launch (all : Covered p rule) (h : Active p need a rule) (site : a.frame.proc.code[a.frame.pc]? = some (.step .joinStart y n))
     (ran : Scheduler.active p cfg policy a w = .ok (t,z)) :
-    Admitted p need t ∧ Transition (.active a) w t z := by
+    Admitted p need t rule ∧ Transition (.active a) w t z := by
   simp only [Scheduler.active,hit site] at ran
   split at ran
   · cases ran

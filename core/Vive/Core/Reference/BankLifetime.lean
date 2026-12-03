@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.BankLifetime.Single
-import Vive.Core.Reference.BankLifetime.Certificate
+import Vive.Core.Reference.BankLifetime.Typed
 
 /-!
 # Retained locators and the Core scheduler
@@ -52,4 +52,9 @@ earlier token then comes from the original argument position.
 `ClosedInputs.ready` rules out that case from declared input layouts.
 A provider's returned direct owner must retain its incoming token and
 at least its incoming extent in the same parameter.
+
+`Linked.Typed.Recorded.observations` uses the checked types of the
+actual selected frames to justify aggregate and scalar transfers whose
+destinations have non-owner layouts. Ordinary and fault-unwind frame
+certificates establish these types from the input contract.
 -/
