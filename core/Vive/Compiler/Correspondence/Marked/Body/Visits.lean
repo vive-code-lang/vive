@@ -41,7 +41,8 @@ private theorem settled (seen : Arrives env values (settle ports index pending m
 theorem reached (seen : Arrives env values (Script.protocol ports index script) trace) :
     Evaluates env script trace (.again values) := by
   induction script generalizing trace index with
-  | unsupported => cases seen
+  | unsupported | phase => cases seen
+  | enroll _ _ ih => exact .enroll (ih seen)
   | stop x =>
     cases x with
     | success | output | enter => cases seen
