@@ -37,17 +37,23 @@ private theorem completed_iff (found : p.findProc? root = some q) :
     obtain ⟨_,fuel,done⟩ := ran.closed
     exact ⟨fuel,out,done,seen⟩
 
-abbrev Inputs (chain : Chain p t root symbol unit) (args : Slots) :=
+abbrev Inputs (chain : Chain p t root symbol unit I) (args : Slots) :=
   FrameOccupancy.Composition.Inputs p.records chain.original.decl args
 
-private theorem optimized (chain : Chain p t root symbol unit) (inputs : Inputs chain args) :
+theorem transfer (chain : Chain p t root symbol unit I) (selected : chain.target.graph.findProc? root = some q)
+    (inputs : Inputs chain args) :
     Completed p chain.original policy args m result final ↔
-      Completed chain.target.graph chain.image.proc policy args m result final := by
+      Completed chain.target.graph q policy args m result final := by
   have supply : Provider.Supplies p (Provider.closed (σ := Unit)) (FrameOccupancy.Composition.Supply p.records) := by
     intro _ _ _ _ _ _ _ _ _ _ reply
     exact reply.elim
-  rw [completed_iff chain.selected, completed_iff chain.image.selected]
+  rw [completed_iff chain.selected, completed_iff selected]
   exact chain.optimization.outcomes (chain.optimization.requires_of chain.selected inputs supply)
+
+private theorem optimized (chain : Chain p t root symbol unit) (inputs : Inputs chain args) :
+    Completed p chain.original policy args m result final ↔
+      Completed chain.target.graph chain.image.proc policy args m result final :=
+  transfer chain chain.image.selected inputs
 
 /-- The parameter projection of an aligned target frame is the exact
     observable source outcome. Private locals can differ. -/
