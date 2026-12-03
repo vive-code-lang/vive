@@ -190,6 +190,10 @@ private theorem Laps.products {loop : Loop p ranges} (laps : Laps loop policy en
     (ran.keptArg stable).trans stride⟩
 
 def Need.Satisfied (entry : Slots) (count : Nat) : Need → Prop
+  | .series view start width pitch rows => ∃ parent first bytes stride limit,
+      readByteView entry view = .ok parent ∧ readArg entry start = .ok first ∧
+      readArg entry width = .ok bytes ∧ readArg entry pitch = .ok stride ∧ readArg entry rows = .ok limit ∧
+      bytes ≠ 0 ∧ ByteRanges.RowWindows.Fits parent.length.toUInt64 first bytes stride limit
   -- A covered endpoint fits in a word because native view lengths are words.
   | .product view width limit stride => ∃ stop step, readArg entry limit = .ok stop ∧
       readArg entry stride = .ok step ∧ (stop.toNat-1)*step.toNat + width ≤ Range.extent entry view ∧
@@ -197,6 +201,41 @@ def Need.Satisfied (entry : Slots) (count : Nat) : Need → Prop
   | .extent view bytes => bytes ≤ Range.extent entry view
   | .cursor view slot stride => ∃ base, readArg entry (.reg slot) = .ok base ∧
       base.toNat ≤ Range.extent entry view ∧ count ≤ (Range.extent entry view - base.toNat) / stride
+
+/-- The series guard at entry and the current header test suffice at the
+    certified site. The borrowed descriptor is stable even across byte writes. -/
+theorem Window.on_visit (loop : Loop proc ranges) (w : Window proc loop.toSpine) {width pitch : UInt64}
+    (laps : Laps loop policy entry j current) (test : loop.active current)
+    (before : Loops.Runs proc policy w.pc (loop.body.take w.ordinal) current s)
+    (backing : readByteView entry w.view = .ok parent)
+    (first : readArg entry w.start = .ok origin) (count : readArg entry w.width = .ok width)
+    (step : readArg entry w.pitch = .ok pitch) (limit : readArg entry loop.limit = .ok rows)
+    (fit : w.need.Satisfied entry remaining) :
+    ∃ i, readArg s (.reg loop.index) = .ok i ∧ readByteView s w.view = .ok parent ∧
+      readArg s w.width = .ok width ∧
+      readWindowStart s w.start parent.length.toUInt64 width (some ⟨w.pitch,loop.limit,.reg loop.index⟩) =
+        .ok (some (origin + i*pitch)) ∧
+      (origin + i*pitch).toNat + width.toNat ≤ parent.length := by
+  simp [Window.need, Need.Satisfied, backing, first, count, step, limit] at fit
+  obtain ⟨nonempty, fits⟩ := fit
+  have kept (k : Arg) (stable : Loops.keepsArg proc loop.head loop.body k) :
+      readArg s k = readArg entry k := by
+    cases k with
+    | lit => rfl
+    | reg =>
+      exact readArg_reg_congr ((before.kept (Loops.keeps_take w.atPC stable)).trans (laps.kept stable))
+  obtain ⟨i,n,index,stop,lt⟩ := test
+  have same : readArg s (.reg loop.index) = .ok i := by simpa using w.sameIndex.follow before index
+  rw [laps.limit,limit] at stop
+  cases stop
+  refine ⟨i,same,?_,(kept _ w.stableWidth).trans count,?_,?_⟩
+  · have unchanged := (before.kept (Loops.keeps_take w.atPC w.stableView)).trans (laps.kept w.stableView)
+    simpa only [readByteView,liveAt,unchanged] using backing
+  · simp only [readWindowStart,kept _ w.stableStart,kept _ w.stablePitch,kept _ loop.trip.stable,
+      first,step,limit,same]
+    change Except.ok (ByteRanges.RowWindows.offset? parent.length.toUInt64 origin width pitch rows i) = _
+    simp only [ByteRanges.RowWindows.offset?,lt,fits,and_self,if_true,if_neg nonempty]
+  · exact Nat.le_trans (ByteRanges.RowWindows.member_exact nonempty fits lt).1 (Nat.mod_le _ _)
 
 /-- On the fitted copy, both orders of the same product have zero high word.
     The active header and unchanged operands identify the exact current lap. -/

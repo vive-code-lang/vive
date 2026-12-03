@@ -165,6 +165,8 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
     let bound := arg v.limit
     let remaining := s!"({bound} - {slot v.index})"
     let needs := v.needs.flatMap fun need => match need with
+      | .series owner start width pitch rows =>
+        [s!"{arg rows} nonempty windows in {slot owner} fit from {arg start}, width {arg width}, pitch {arg pitch}"]
       | .extent owner bytes => [s!"extent({slot owner}) >= {bytes}"]
       | .product owner width limit stride =>
         [s!"({arg limit} - 1) * {arg stride} + {width} <= extent({slot owner})"]

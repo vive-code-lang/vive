@@ -9,6 +9,7 @@ inductive Need where
   | extent (view bytes : Nat)
   | cursor (view index stride : Nat)
   | product (view width : Nat) (limit stride : Arg)
+  | series (view : Nat) (start width pitch rows : Arg)
   deriving BEq, Hashable
 
 /-- Track products of the original lap counter with an invariant candidate. -/
@@ -88,9 +89,31 @@ def Field.need (f : Field p ranges spine) : Need :=
   | .scaled _ _ scale .. => .product f.view f.layout.bytes spine.limit scale
   | .strided slot _ stride .. => .cursor f.view slot stride.toNat
 
+/-- The member index still equals the tested counter when this window
+    opens. Only the backing descriptor stays fixed, not the bytes it names. -/
+structure Window (p : CheckedProc) (spine : Loops.Spine p) where
+  pc : Nat
+  ordinal : Nat
+  atPC : spine.body[ordinal]? = some pc
+  view : Nat
+  start : Arg
+  width : Arg
+  pitch : Arg
+  source : ∃ dst yes no, p.code[pc]? = some (.step
+    (.openWindow ⟨dst,view,start,width,some ⟨pitch,spine.limit,.reg spine.index⟩⟩) yes no)
+  stableView : Loops.keeps p view spine.head spine.body
+  stableStart : Loops.keepsArg p spine.head spine.body start
+  stableWidth : Loops.keepsArg p spine.head spine.body width
+  stablePitch : Loops.keepsArg p spine.head spine.body pitch
+  sameIndex : Loops.Advances p spine.index pc (spine.body.take ordinal) 0
+
+def Window.need (w : Window p spine) : Need :=
+  .series w.view w.start w.width w.pitch spine.limit
+
 structure Loop (p : CheckedProc) (ranges : StoredWord.Plan p) extends Loops.Spine p where
   trip : Loops.UnitTrip toSpine
   fields : List (Field p ranges toSpine)
+  windows : List (Window p toSpine) := []
   rows : Option IndexedRows.Plan := none
   checked : ∀ r, rows = some r → IndexedRows.analyze p head index toSpine.body = some r ∧ r.Checked toSpine
 
@@ -102,8 +125,7 @@ def Field.scale? (f : Field p ranges spine) : Option Arg :=
 def Loop.needs (l : Loop p ranges) : List Need := Id.run do
   let mut seen : Std.HashSet Need := {}
   let mut needs := []
-  for field in l.fields do
-    let need := field.need
+  for need in l.fields.map Field.need ++ l.windows.map Window.need do
     if seen.contains need then continue
     seen := seen.insert need
     needs := need :: needs
@@ -182,6 +204,41 @@ private def writes? (p : CheckedProc) (stop : Nat) :
       | none => none
     | _ => none
 
+private def stableArgs? (p : CheckedProc) (head : Nat) (body : List Nat) :
+    Option ((k : Arg) → Option (PLift (Loops.keepsArg p head body k))) := do
+  let writes ← writes? p head body
+  let occupied := p.occupiedAt head
+  return fun (k : Arg) => show Option (PLift (Loops.keepsArg p head body k)) from
+    match k with
+    | .lit _ => some ⟨rfl⟩
+    | .reg i => if h : i ∉ writes.val then
+        if occupied i then some ⟨writes.property i h⟩ else none
+      else none
+
+private def windows? (p : CheckedProc) (s : Loops.Spine p) : Option (List (Window p s)) := do
+  let pcs := s.body.toArray
+  guard (pcs.any fun pc => p.code[pc]! matches .step (.openWindow ..) ..)
+  let stable? ← stableArgs? p s.head s.body
+  let cursor ← Loops.Cursor.read? p s.index s.head s.body
+  let mut windows := []
+  for h : ordinal in [:pcs.size] do
+    let pc := pcs[ordinal]
+    have atPC : s.body[ordinal]? = some pc := by simp [pcs,pc]
+    match edge : p.code[pc]? with
+    | some (.step (.openWindow ⟨dst,view,start,width,some ⟨pitch,rows,index⟩⟩) yes no) =>
+      if member : rows = s.limit ∧ index = .reg s.index ∧ (cursor.phases[ordinal]?).getD 0 = 0 then
+        let some v := stable? (.reg view) | continue
+        let some a := stable? start | continue
+        let some n := stable? width | continue
+        let some k := stable? pitch | continue
+        let same := cursor.atSite ordinal pc atPC
+        windows := ⟨pc,ordinal,atPC,view,start,width,pitch,
+          ⟨dst,yes,no,by simpa [member.1,member.2.1] using edge⟩,
+          v.down,a.down,n.down,k.down,member.2.2 ▸ same⟩ :: windows
+    | _ => pure ()
+  guard (!windows.isEmpty)
+  return windows.reverse
+
 private def ordinaryFields? (p : CheckedProc) (ranges : StoredWord.Plan p) (spine : Loops.Spine p) :
     Option (List (Field p ranges spine)) := do
   let head := spine.head
@@ -193,14 +250,7 @@ private def ordinaryFields? (p : CheckedProc) (ranges : StoredWord.Plan p) (spin
     | _ => false
   let sites ← sites? p body
   let states := Thunk.mk fun _ => products spine
-  let writes ← writes? p head body
-  let occupied := p.occupiedAt head
-  let stable? := fun (k : Arg) => show Option (PLift (Loops.keepsArg p head body k)) from
-    match k with
-    | .lit _ => some ⟨rfl⟩
-    | .reg i => if h : i ∉ writes.val then
-        if occupied i then some ⟨writes.property i h⟩ else none
-      else none
+  let stable? ← stableArgs? p head body
   let scaled := dynamic && sites.any fun site =>
     match (states.get[site.ordinal]?).join with
     | some (.reg i) => (stable? (.reg i)).isSome
@@ -230,14 +280,15 @@ private def ordinaryFields? (p : CheckedProc) (ranges : StoredWord.Plan p) (spin
 def Loop.ofSpine? (s : Loops.Spine p) (ranges : StoredWord.Plan p) (r : Loops.Region)
     (unit : Thunk (Option (PLift (Loops.UnitTrip s)))) : Option (Loop p ranges) := do
   guard (r.contains s.first && !r.contains s.finish)
-  guard <| r.members.any fun pc => p.code[pc]! matches .step (.byteLoad ..) .. | .step (.byteStore ..) ..
+  guard <| r.members.any fun pc => p.code[pc]! matches .step (.byteLoad ..) .. | .step (.byteStore ..) .. | .step (.openWindow ..) ..
   let trip ← unit.get
   let body := s.body
-  if let some fields := ordinaryFields? p ranges s then return ⟨s,trip.down,fields,none,by simp⟩
+  if let some windows := windows? p s then return ⟨s,trip.down,[],windows,none,by simp⟩
+  if let some fields := ordinaryFields? p ranges s then return ⟨s,trip.down,fields,[],none,by simp⟩
   match ok : IndexedRows.analyze p s.head s.index body with
   | none => none
   | some rows =>
     let certified ← rows.verify s
-    return ⟨s,trip.down,[],some rows,fun _ eq => by cases eq; exact ⟨ok,certified.down⟩⟩
+    return ⟨s,trip.down,[],[],some rows,fun _ eq => by cases eq; exact ⟨ok,certified.down⟩⟩
 
 end Vive.Core.CountedAccess
