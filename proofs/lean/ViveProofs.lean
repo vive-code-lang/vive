@@ -25,6 +25,7 @@ import ViveProofs.Grammar
 import ViveProofs.HostEntry.ByteOrigins
 import ViveProofs.Imports
 import ViveProofs.Grammar.Lexer
+import ViveProofs.Concurrency.Communication.Agreement
 import ViveProofs.Concurrency.Communication.Service
 import ViveProofs.HostEntry.Confluence
 import ViveProofs.HostEntry.ObjectCodec

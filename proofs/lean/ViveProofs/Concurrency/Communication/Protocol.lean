@@ -14,6 +14,7 @@ open Authority (action resolve runtime event response)
 open Waiting (blocks)
 open Interference.Full (Commutes)
 open Vive.Std (Operation)
+export Vive.Core.Reference.Interleaving.Agreement (pair)
 
 variable {a b : Activation} {w : World} {op : Operation}
 
@@ -49,12 +50,6 @@ theorem commands (ar : a.held.1.1 = []) (br : b.held.1.1 = [])
   cases done
   cases more
   exact ⟨{w with protocols := g},(occurs br r).mpr ⟨j,jy,jv,g,t,next,rfl⟩,(occurs ar l).mpr ⟨i,ix,iu,g,s,back,rfl⟩⟩
-
-def pair (p : Checked) (g : Vive.Publish.Raw 3) (s t : Waiting.Network.Reader) (l r : Instr) :=
-  Interference.Full.isolated p l || Interference.Full.isolated p r ||
-    match l,r with
-    | .step (.protocol x) ..,.step (.protocol y) .. => Operators.pair g s t (Typing.authority x) (Typing.authority y)
-    | _,_ => false
 
 theorem local_action (pc : a.frame.proc.code[a.frame.pc]? = some i) (local_ : Interference.Full.isolated p i) :
     Interference.Full.Free (productive p cfg policy) a := by
