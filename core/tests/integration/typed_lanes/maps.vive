@@ -363,3 +363,17 @@ fn lookup_scale src table:bytes edit dst:mutbytes
     fp.from_bits x raw ?
     x = x + x
     dst.u32le[i *% 4] = x.bits
+
+fn wide_fma(src:bytes, edit dst:mutbytes, scale:word, bias:word)
+  let factor offset:f64
+  fp.from_bits factor scale
+  fp.from_bits offset bias
+  for i in 0..(src.len >> 2)
+    raw = src.u32le[4 *% i]
+    let sample result:f32
+    let wide:f64
+    fp.from_bits sample raw ?
+    fp.convert wide sample
+    fp.fma wide wide factor offset
+    fp.convert result wide
+    dst.u32le[4 *% i] = result.bits

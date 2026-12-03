@@ -155,6 +155,10 @@ def map_frames():
     prefix = dst[:5] + struct.pack("<48f", *accumulate(deltas[:-1]))
     yield Frame("add_deltas", (src,), dst, (49, 5), False, prefix)
 
+    # (1 + 2^-23) * (1 - 2^-40) cancels to zero if rounded before adding.
+    src = struct.pack("<I", 0x3f800001) * 33
+    yield Frame("wide_fma", (src,), bytes(132), (0x3fefffffffffe000, 0xbff000001ffff000),
+                True, struct.pack("<f", -(2**-63)) * 33)
     # Rounding sqrt(6) before the reciprocal would change the final bit.
     for length in (33, 19):
         src = struct.pack("<f", 6) * length

@@ -3,6 +3,7 @@ import Vive.Core.Optimize.Loops.Lanes.Render
 import Vive.Core.Optimize.Loops.Lanes.Prefix
 import Vive.Core.Native.LaneAccess
 import Vive.C.Word
+import Vive.IEEE
 import Vive.Core.CByteIO
 
 namespace Vive.Core.Native.PackedLanes
@@ -71,8 +72,7 @@ private def scalar (plan : Plan p) (arg : Arg → String) (op : ScalarOp Value V
   | .binary p op a b =>
     let symbol := match op with | .add => "+" | .sub => "-" | .mul => "*" | .div => "/"
     some (bits p s!"({f p a} {symbol} {f p b})")
-  | .fma .binary32 a b c =>
-    some (bits .binary32 s!"__builtin_elementwise_fma({f .binary32 a}, {f .binary32 b}, {f .binary32 c})")
+  | .fma p a b c => some (bits p s!"__builtin_elementwise_fma({f p a}, {f p b}, {f p c})")
   | _ => none
 
 private def binary (plan : Plan p) (arg : Arg → String) (r : WordRep) (op : Bin) (a b : Value) : Option String := do
@@ -138,12 +138,16 @@ private def replayTest (plan : Plan p) (arg : Arg → String) (n : String) : Sca
   | .ofWord .binary32 a =>
     if representation plan a == .unsigned32 then [] else
       [s!"      replay |= __builtin_convertvector(({inWidth plan arg .word a} > UINT32_MAX), vv_ieee_lane_u32);"]
-  | .fma _ a b c =>
-    let mag := fun x => s!"({inWidth plan arg .unsigned32 x} & UINT32_C(0x7fffffff))"
-    let edge := s!"(({n} & UINT32_C(0x7fffffff)) - UINT32_C(0x01000000) >= UINT32_C(0x7e000000))"
+  | .fma p a b c =>
+    let word := fun (v : Nat) => s!"UINT{p.width}_C({v})"
+    let mask := word (2^(p.width-1)-1)
+    let mag := fun x => s!"({inWidth plan arg (bitWidth p) x} & {mask})"
+    -- Keep results in the first and last normal binades on the libm path.
+    let edge := s!"(({n} & {mask}) - {word (2*p.unit)} >= {word ((p.special-3)*p.unit)})"
     let exactZero := s!"((({mag a} == 0) | ({mag b} == 0)) & ({mag c} == 0))"
+    let test := convert s!"({edge} & !{exactZero})" "vv_ieee_lane_u32"
     ["#if !defined(__NO_MATH_ERRNO__)",
-     s!"      if (math_errhandling & MATH_ERRNO) replay |= (vv_ieee_lane_u32)({edge} & !{exactZero});", "#endif"]
+     s!"      if (math_errhandling & MATH_ERRNO) replay |= {test};", "#endif"]
   | _ => []
 
 /-- The fitted prefix has no refusing laps. Restore speculative effects before
