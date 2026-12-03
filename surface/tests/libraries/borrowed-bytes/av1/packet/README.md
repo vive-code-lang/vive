@@ -8,6 +8,9 @@ byte-identical and retained once as `expected.json`. The caller records packet p
 metadata fields. Its wrapper adds counters so a successful comparison cannot
 accidentally bypass the Source header call.
 
+Run `./benchmarks/bench inputs ffmpeg` from the Vive root to fetch the pinned
+FFmpeg port sources for the [packet archive builder](build_libraries.py).
+
 Build matched stock, checked Core and internal Source variants from FFmpeg
 8.1.1's official release and the upstream `n8.1.1` commit
 `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`. The exact Core-team Git base remains

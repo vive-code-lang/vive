@@ -45,4 +45,4 @@ for seed in 13 59; do
 done
 ```
 
-For the compiler clock, run `vive check FILE` and `nativeC export FILE PROCEDURE vive_probe`, discarding standard output. The three inputs and entries are [borrowed_header](../../../core/tests/integration/checked_optimizer/accesses.vive), [lifecycle](../../cases/stdlib/ordered/std_btree_bulk/lifecycle.vive) and [png_encode_row](../../../ports/ffmpeg/png_encode.vive).
+For the compiler clock, run `vive check FILE` and `nativeC export FILE PROCEDURE vive_probe`, discarding standard output. The three inputs and entries are [borrowed_header](../../../core/tests/integration/checked_optimizer/accesses.vive), [lifecycle](../../cases/stdlib/ordered/std_btree_bulk/lifecycle.vive) and [png_encode_row](https://github.com/vive-code-lang/vive/blob/3599b2de763b4cc3128f89cf1895a9ef890e9344/ports/ffmpeg/png_encode.vive).

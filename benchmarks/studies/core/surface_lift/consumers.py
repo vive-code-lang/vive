@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[4]
 sys.path.insert(0,str(ROOT))
 from benchmarks.studies.core.compiler_exports.mixed_packages import instructions
-from benchmarks.studies.core.surface_lift.qualify import BASE, PROC, git
+from benchmarks.studies.core.surface_lift.qualify import BASE, PROC, git, production_sources
 from benchmarks.studies.core.surface_lift.compile import procedures
 from concurrent.futures import ThreadPoolExecutor
 
@@ -26,7 +26,7 @@ def baseline(base, directory):
 
 
 def caller_targets(base, paths=None):
-    all_paths=git('ls-files','core/std/*.vive','ports/**/*.vive').splitlines()
+    all_paths=production_sources()
     moved=procedures(all_paths,base)
     changes={name for path,name,_,_ in moved}
     # Select real direct callers from the owning file and its file importers.

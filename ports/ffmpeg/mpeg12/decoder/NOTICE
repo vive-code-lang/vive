@@ -1,3 +1,0 @@
-The decoder derives from FFmpeg libavcodec/mpeg12dec.c, copyright Fabrice
-Bellard and Michael Niedermayer. It retains LGPL-2.1-or-later. See
-../../upstream/licenses/COPYING.LGPLv2.1.

@@ -16,6 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT))
+from benchmarks.inputs import tracked_paths
 from benchmarks.studies.core.compiler_exports.mixed_packages import instructions
 
 BASE = '2d03dfdce'
@@ -29,6 +30,14 @@ INPUTS = [0,1,2,3,4,7,8,12,15,16,23,24,31,32,40,63,64,127,128,255,256,4095,65535
 
 def git(*args):
     return subprocess.check_output(['git','-C',ROOT,*args],text=True)
+
+
+def production_sources(authored=None):
+    if authored:
+        paths = git('ls-tree', '-r', '--name-only', authored, '--', 'core/std', 'ports').splitlines()
+        return sorted(path for path in paths if path.endswith('.vive'))
+    paths = git('ls-files', 'core/std/*.vive').splitlines()
+    return sorted([*paths, *tracked_paths(('defradb', 'ffmpeg'), '*.vive')])
 
 
 def candidates(base, paths):
@@ -248,7 +257,7 @@ def main():
     p.add_argument('--repeat-built',help='time these comma-separated symbols again using the existing work directory')
     p.add_argument('--compiler',type=Path,default=ROOT/'core/.lake/build/bin/nativeC')
     a=p.parse_args()
-    paths=a.paths or git('ls-files','core/std/*.vive','ports/**/*.vive').splitlines()
+    paths=a.paths or production_sources()
     rows=candidates(a.base,paths)
     for row in rows:
         row['base']=a.base

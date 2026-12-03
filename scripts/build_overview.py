@@ -190,7 +190,7 @@ def render_atlas(*, kernel_available):
 <section class="defra-lab" id="defradb" aria-labelledby="defra-title">
   <div class="defra-intro"><h2 id="defra-title">DefraDB baselines</h2><p>The study chose DefraDB to test whether Vive could reduce installed size while preserving database behavior. It measured upstream builds and exercised one counter operation.</p><a class="button" href="docs/10-defradb-parity.html">Read the acceptance plan {ARROW}</a></div>
   <div class="defra-road"><div class="defra-stop inspected"><span class="road-node" aria-hidden="true"></span><span>{baseline_label}</span><h3>{baseline_heading}</h3><p>{baseline_copy}</p></div><div class="defra-stop{primitive_class}"><span class="road-node" aria-hidden="true"></span><span>{primitive_label}</span><h3>{primitive_heading}</h3><p>{primitive_copy}</p></div></div>
-  <div class="lens-insight"><span>Port status</span><p>The port guide lists the operations implemented since the original study and the fixtures that exercise them.</p><a href="docs/ports/defradb/README.html">Open the DefraDB port guide {ARROW}</a></div>
+  <div class="lens-insight"><span>Port status</span><p>The port guide lists the operations implemented since the original study and the fixtures that exercise them.</p><a href="https://github.com/vive-code-lang/defradb">Open the DefraDB port guide {ARROW}</a></div>
 </section>
 
 <section class="overview-section compiler-demo" id="try-it" aria-labelledby="demo-title">

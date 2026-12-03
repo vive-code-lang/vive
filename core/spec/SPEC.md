@@ -135,7 +135,7 @@ third file gives each its own scope. To supply a procedure at composition
 time, put `import proc NAME` in the file that uses it. The selected provider's
 actual signature determines argument modes and both continuations. The call
 requires a public definition when the program is linked. For example, the
-[shared AAC coupling pass](../../ports/ffmpeg/aac/coupling/apply.vive) declares
+[shared AAC coupling pass](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/aac/coupling/apply.vive) declares
 `import proc aac_cce_span`. Its fixed and floating roots each supply a
 definition. Package implementations use their package binding environment.
 
@@ -309,7 +309,7 @@ exhaustive `match`. A hit binds a shared `ref<T>` to each active payload of
 type `T`. A miss binds nothing. Both exits retain the variant. Each returned
 payload reference derives from the scrutinee, and its last use releases that
 loan. For example, matching `Text bytes` on a borrowed DefraDB field gives the
-reader a `ref<PackedBytes>` into the original field. [Field readers](https://github.com/vive-code-lang/vive/blob/13a8e1e5aaf14e72d87e4106f231248f366d8b12/ports/defradb/bootstrap_typed_fields/fields.vive)
+reader a `ref<PackedBytes>` into the original field. [Shared field readers](examples/shared-field-readers.vive)
 
 A stored value holds one discriminant and the active payload. Moving the value transfers that payload. An implicit disposal requires a disposer for every possible arm. Matching recovers each arm's own permissions, including a key or ticket that requires explicit settlement. An anchored variant can carry a shared borrow of its declared root. A stored position that uses offsets relative to a descriptor requires that exact descriptor at construction and extraction.
 
@@ -1362,7 +1362,7 @@ controls when the finished object becomes visible to the host. For instance,
 the FFmpeg stream constructor adds a stream to its context after initializing
 the stream. An earlier failure passes the partially initialized stream to its
 disposer. [Construction library](../std/construction.vive) ·
-[Stream constructor](../../ports/ffmpeg/avformat/context/context.vive)
+[Stream constructor](https://github.com/vive-code-lang/ffmpeg/blob/main/ports/ffmpeg/avformat/context/context.vive)
 
 #### Frame states and protocol obligations
 

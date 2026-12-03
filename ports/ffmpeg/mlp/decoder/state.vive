@@ -1,6 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-# Private decoder storage. Multi-byte fields in this storage are little endian.
-# Each substream carries eight 128-byte channel records after its matrix weights.
-bytefields MlpDecoder 40 valid:u8@0 empty_step:u8@1 streams:u8@2 selected:u8@3 matrix_group:u8@4 subinfo:u8@5 reorder:u8@6 samples:u16le@8 power:u16le@10 matrix_changes:u8@20 filter_changes:u8@24
-bytefields MlpSub 1376 restart:u8@0 eos:u8@1 noise_type:u8@2 first:u8@3 last:u8@4 matrix_last:u8@5 check_sizes:u8@6 presence:u8@7 encoding:u8@8 previous_encoding:u8@9 layout:u64le@16 coded:u64le@24 check:u32le@32 seed:u32le@36 block:u16le@40 position:u16le@42 noise_shift:u8@44 matrices:u8@45 assign:u8@48 out_shift:u8@56 quant:u8@64 matrix_out:u8@72 bypass:u8@80 matrix_noise:u8@88 weights:u32le@96 channels:u8@352
-bytefields MlpChannel 128 fir_order:u8@0 iir_order:u8@1 fir_shift:u8@2 iir_shift:u8@3 book:u8@4 suffix:u8@5 huff_offset:u16le@6 sign_offset:u32le@8 coeff:u32le@12 history:u32le@76
