@@ -1,152 +1,195 @@
 # Generic maps and borrowed fields
 
-Use `std.map` when keys or values have their own types. The standard
-[owned hash map](owned_hash_map.vive) implements storage, lookup, resizing
-and cleanup. [std.map](map.vive) publishes its operations with named inputs,
-results and refusal contracts. For a standalone
-program, `import std.map as table;` selects the library shipped with the
-compiler unless a project copy is available. In a package, select the
-module in `vive.toml`.
+Import `std.map` to store values such as records, buffers, and other collections
+under typed keys. For example, a catalog can store rows under byte strings and
+lend a field of a row to a reader. The map owns the row throughout the read.
+Use `put` to replace it, `borrow_get` to inspect it, and `take_key` to remove it.
+[Surface interface](map.vive) · [Core storage and key rules](owned-collections.md) · [Word-to-word interface](../../surface/std/hashmap.vive)
+
+## Try a text lookup
+
+From the repository root, build the compiler with the [pinned Lean toolchain](../README.md#try-it) and run the [text lookup example](../tests/integration/typed_modules/std_map.vive).
+
+```sh
+./dev build vive
+core/.lake/build/bin/vive run core/tests/integration/typed_modules/std_map.vive run 83
+```
+
+Expect `{"status":"ok","result":83}`. The program offers a row containing
+`83` under the invalid UTF-8 key `"\xff"`. The write refuses and returns the row
+to the caller. The caller retries with `"café"`, looks it up with a separately
+owned string, drops that string, and reads `83` through the borrowed row.
+
+## Import the module
+
+In a standalone file, `import std.map as table;` resolves to a project copy
+when one is available, otherwise to the compiler's library. For a package,
+add `map` to the selected `std` modules in `vive.toml`. This manifest builds
+the [store module](../tests/integration/typed_modules/store.vive) from a file
+named `store.vive` next to the manifest. [Package guide](../design/packages.md)
 
 ```toml
 [package]
-name = "catalog"
+name = "store"
 version = "1"
 
 [dependencies]
 std = { modules = ["map"] }
 
 [[module]]
-name = "catalog"
-surface = ["catalog.vive"]
+name = "store"
+surface = ["store.vive"]
 ```
 
-A generic value can own a buffer, a collection or another record. This
-lookup lends one field to the caller. The function can finish while the loan
-remains live because its result names the incoming map view.
+The store defines a record, names its map type, and exports a lookup that lends
+the payload. These declarations come from the provider.
 
 ```vive
-module catalog;
+module store;
 import std.map as table;
 
-pub record Row<T> {
+pub record Item<T> {
   revision:word;
-  value:T;
+  payload:T;
 }
 
-pub fn lookup<T>(rows:ref<table.Map<PackedBytes,Row<T>>>, key:bytes)
-    -> value:ref<T>@rows {
-  invoke table.borrow_bytes(rows,key,row)?;
-  value = &row.value;
+pub type Index<T> = table.Map<PackedBytes,Item<T>>;
+
+pub fn payload<T>(map:ref<Index<T>>, query:bytes)
+    -> value:ref<T>@map {
+  invoke table.borrow_bytes(map,query,row)?;
+  value = &row.payload;
 }
 ```
 
-Use `import catalog as db;` in a consuming package. Its row type is
-`db.Row<buffer<u8>>`, for example. Each package module owns its nominal
-declarations even if two packages choose the same record name. A procedure
-may explicitly specialize a call with `db.lookup<buffer<u8>>`. Place types
-usually determine the arguments. Core checks their inferred requirements.
-A returned loan protects the map through the last use of the borrowed
-field. The caller may discard or reuse the query immediately.
+`@map` ties the returned reference to the incoming map view. The caller can
+release the query immediately and must keep the map available for shared
+reads through the last use of the payload. The `?` propagates a miss to the
+caller's refusal exit.
 
-| Operation | Success | Refusal |
+A consumer imports `store as db` and can name `db.Index<owner>` and
+`db.Item<owner>`. The declaring module determines the identity of each record,
+even if another module uses the same name. A call such as `db.init<owner>`
+supplies a type argument explicitly. When the types of the arguments determine
+it, the compiler infers it and checks the resulting call.
+[Consumer source](../tests/integration/typed_modules/consumer.vive)
+
+## Choose a write or lookup
+
+The table lists inputs and results separately. An `invoke` places the result
+arguments after the inputs, as in `invoke table.borrow_bytes(map,query,row)?;`.
+On an ordinary refusal, an edited map stays with the caller. A signature such
+as `! key,value` names the additional owned inputs returned on that exit.
+[Full signatures](map.vive) · [Hash map implementation](owned_hash_map.vive)
+
+| Operation and inputs | On success | On refusal |
 | --- | --- | --- |
-| `init(reserve)` | New, empty map | No map |
-| `insert(map,key,value)` | Consume both inputs, retain existing entry on duplicate, return insertion flag | Keep key and value |
-| `put(map,key,value)` | Consume both inputs, replace any old value | Keep key and value |
-| `put_bytes(map,key,value)` | Store an owned packed key and consume value | Keep value |
-| `put_text(map,key,value)` | Validate UTF-8, then perform the same write | Keep value, including for invalid UTF-8 |
-| `get(map,query)` | Copy a value whose type permits duplication | Key absent |
-| `borrow_get(map,query)` | Lend the resident value using a shared key of type `K` | Key absent |
-| `borrow_bytes(map,query)` | Lend the resident value using a byte descriptor | Key absent |
-| `borrow_text(map,query)` | Lend the resident value using a shared `Utf8String` | Key absent |
-| `take_key`, `take_bytes` | Remove and return the owned value | Key absent |
-| `next(map,cursor)` | Advance the cursor and lend a key and value | End of scan |
-| `disjoint(map,queries)` | Transfer the map into a handle and separate value slots | Keep the map |
-| `restore(held,values)` | Reassemble the map | Keep the handle and slots |
+| `init(reserve)` | Return an empty map with the requested reservation. | The output is vacant. |
+| `len(view)` | Return the number of entries as a word. | — |
+| `insert(map,key,value)` | For a new key, store the pair and return `1`. For an equal key, drop the offered pair, keep the resident pair and return `0`. | Keep both offered inputs. |
+| `put(map,key,value)` | Store the pair. On replacement, retain the resident key and drop the offered key and old value. | Keep both offered inputs. |
+| `put_bytes(map,key,value)`, `put_text(map,key,value)` | Copy the key bytes and move the value into the map. `put_text` validates UTF-8 first. | Keep the value, including when validation fails. |
+| `get(view,query)` | Copy the resident value. Its type must allow duplication. | Key absent. |
+| `borrow_get(view,query)` | Lend the resident value for a shared query of type `ref<K>`. | Key absent. |
+| `borrow_bytes(view,query)`, `borrow_text(view,query)` | Lend the resident value for a byte descriptor or a shared `Utf8String`, respectively. | Key absent. |
+| `take_key(map,query)`, `take_bytes(map,query)` | Remove the entry, dispose of its stored key, and transfer the value to the caller. | Key absent. |
 
-The byte and text operations use `Map<PackedBytes,V>`. Each key stores its
-own bytes, including their length. Text matching uses exact UTF-8 bytes.
-Use `put_text` for unvalidated input. A map also admits arbitrary byte keys
-through `put_bytes`. Both lookup forms avoid allocation. `borrow_text`
-borrows the query's octets without constructing a temporary key. A
-`slice<u8>` or `ref<buffer<u8>>` can also supply `borrow_bytes`.
-The [word façade](../../surface/std/hashmap.vive) retains its copied lookup.
+Byte and text operations address the same `Map<PackedBytes,V>`. Equality
+compares the exact length and bytes. Use `put_bytes` for arbitrary binary
+keys or `put_text` when a write must validate the proposed text. A
+`slice<u8>` or `ref<buffer<u8>>` can supply the byte query. Both borrowed
+lookups read the query without allocating a temporary key.
 
 ## Carrying a loan
 
-A record or variant that carries a reference or typed slice declares its
-root type after `anchored`. Each place holding that type names its particular
-root after `@`. The anchor itself takes no storage.
+To return a field together with its revision, the store declares the type
+of the shared map after `anchored`. Its `search` procedure returns
+`Search<T>@map`, naming the specific view from which the field came.
 
 ```vive
-pub record Hit<T> anchored table.Map<PackedBytes,Row<T>> {
+pub record Hit<T> anchored Index<T> {
   value:ref<T>;
   revision:word;
 }
 
-pub variant Search<T> anchored table.Map<PackedBytes,Row<T>> {
+pub variant Search<T> anchored Index<T> {
   Found(row:Hit<T>),
   Missing
 }
 ```
 
-The declaring module constructs either case and opens the anchored record.
-A consumer can open a public anchored variant with an exhaustive match.
-Each arm gets a fresh lexical binding with the specialized payload type.
-Matching an owning variant transfers its selected fields. Matching a reference
-to a variant lends references to those fields.
+The provider constructs `Found` with a reference to the stored payload and
+a copied revision, or returns `Missing` on a miss. The consumer matches both
+cases. In the `Found(hit)` arm, `db.read_hit(view,hit,field,version)` unpacks
+the record and returns the field still tied to `view`. The checker traces
+each packed loan back to the declared view. The anchor occupies no runtime
+storage. A match on an owned variant transfers the fields bound in that arm.
+A match on a reference lends them.
+[Construct and unpack the hit](../tests/integration/typed_modules/store.vive) · [Match the result](../tests/integration/typed_modules/consumer.vive)
 
-```vive
-match result {
-  Found(hit) => { invoke db.read_hit(view,hit,field,revision)?; }
-  Missing => { fail; }
-}
-```
+## Edit several entries together
 
-A consumer may pass the selected payload to a helper. That helper can return the field as `ref<T>@rows`. Packing requires
-every loan to derive from the declared view. Unpacking restores that
-dependency. A record with owning fields transfers them along with the loan.
-A stored owner cannot contain a loan with an untracked lifetime.
+`disjoint(map,queries)` takes the map and returns a handle plus `slots<V>`
+in query order. A hit moves the resident value into its slot. A miss leaves
+the slot vacant. For example, querying keys `[a, missing, b]` gives values
+at positions 0 and 2. Repeated hits on the same entry or an allocation
+failure return the original map. Repeated misses are allowed.
+
+Swap or replace the selected values, then call `restore(held,values)` with
+exactly the original positions occupied. If the example has a value at
+position 1 and a hole at 2, `restore` returns both the handle and slots for
+correction. Successful restoration returns the map with its original keys.
+[Batch lookup and recovery examples](../bench/hash-disjoint/README.md)
 
 ## Iteration and draining
 
-`iter(view,cursor)` creates an iterator anchored to the shared map view.
-`iter_len(view,cursor,left)` reports the number of remaining entries.
-`iter_next(view,cursor,key,value)` lends a key and value until their last use.
-They borrow the map, so the caller can advance the cursor while keeping
-an earlier result. Release the cursor before releasing its view. The
-map cannot be edited while these loans are live.
+For a shared scan, create a cursor with `iter(view,cursor)`. Use
+`iter_len(view,cursor,left)` to read the exact remainder and
+`iter_next(view,cursor,key,value)` to borrow a pair. Keep using the same view.
+Each pair borrows the map, so an earlier pair can stay live while the cursor
+advances. End the cursor and its loans before editing the map. For a scan
+using a word position, initialize the position to zero and call
+`next(view,position,key,value)` until it refuses. Scan order depends on the
+table layout. [Shared iteration guide](borrowed-iteration.md)
 
-`drain(map,held)` takes ownership of the map. Each successful
-`drain_next(held,key,value)` transfers one key and value to the caller.
-`drain_finish_empty(held,map)` returns the original backing when empty
-and retains the drain on refusal. `drain_close(held,map)` also disposes
-of any unvisited entries. The key and value types must support disposal
-for early close. The [iteration example](../tests/integration/typed_modules/map_iteration.vive)
-opens a map with two owners, reads a borrowed value, attempts to finish a
-nonempty drain, takes one value, then closes early and verifies the
-restored map is empty.
+To transfer entries out, call `drain(map,held)`. Each successful
+`drain_next(held,key,value)` gives you both owners. Choose the close that
+matches the remaining entries.
+
+| Close | What happens to unread pairs |
+| --- | --- |
+| `drain_finish_empty(held,map)` | If any remain, the call refuses and you keep the drain. Transfer or settle each pair and retry. |
+| `drain_close(held,map)` | Dispose of the unread pairs. Both types must permit disposal. |
+
+Both successful closes return an empty map with its backing storage. The
+[iteration example](../tests/integration/typed_modules/map_iteration.vive)
+reads one of two entries, attempts an empty-only close, takes one pair from
+the returned drain, then closes early and checks the restored length.
 
 ## Running the examples
 
-The [provider](../tests/integration/typed_modules/store.vive) and
-[consumer](../tests/integration/typed_modules/consumer.vive) show both
-ordinary exits, sibling field edits and repeated borrowed text lookups.
-The package test compiles the provider, deletes its sources and links
-a C caller to the consumer. It compares allocation attempts with zero,
-one and 64 lookups of the same prepared string. The
-[text example](../tests/integration/typed_modules/std_map.vive) reuses the
-value retained after invalid UTF-8 and releases the successful query before
-reading the stored field.
-
-The [numeric reader](../tests/integration/typed_modules/reader.vive) calls
-a public procedure with one word result, then narrows it explicitly to a
-decimal digit. The [Core reader](../tests/integration/typed_modules/places.vive)
-uses qualified types in a nested record and returns a loan through a generic
-helper. Run the following from `core/`.
+After the build above, run the consumer and drain examples from the
+repository root. The consumer adds a payload of `40` and a revision of `2`
+three times, returning `126`. The drain example returns its input, `83`.
 
 ```sh
-python3 tests/integration/typed_modules/check.py
-python3 tests/integration/typed_modules/packages.py
+core/.lake/build/bin/vive run core/tests/integration/typed_modules/consumer.vive exercise 3
+core/.lake/build/bin/vive run core/tests/integration/typed_modules/map_iteration.vive run 83
 ```
+
+For changes to map contracts, run the integration drivers with Python 3.11+
+and a C compiler from the repository root.
+
+```sh
+./dev build
+python3 core/tests/integration/typed_modules/check.py
+python3 core/tests/integration/typed_modules/packages.py
+```
+
+The first driver compares reference and native results and checks that
+invalidating a live loan is rejected. The package driver builds a provider
+archive, removes the provider sources, and links a C caller to its consumer.
+It checks that 0, 1, and 64 lookups of a prepared string have equal total
+allocation counts. It also exercises a numeric reader that narrows a word
+to a decimal digit and a Core reader that returns a field through a generic
+helper. [Source checks](../tests/integration/typed_modules/check.py) · [Package checks](../tests/integration/typed_modules/packages.py) · [Numeric reader](../tests/integration/typed_modules/reader.vive) · [Core reader](../tests/integration/typed_modules/places.vive)

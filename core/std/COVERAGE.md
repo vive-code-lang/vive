@@ -1,3 +1,62 @@
 # Standard library coverage
 
-The living [coverage and gaps reference](README.md#coverage-and-gaps) is part of the Core library guide. Pinned historical citations retain this path.
+Choose a container by how the caller needs to access its elements. A shared lookup borrows a resident. A consuming iterator transfers each returned value to the caller. A mutable cursor may hold the entire collection while it lends one element to a visitor. For an element with a protocol obligation, follow the value through both success and refusal until its owner settles it or transfers it again. The [library quick start](README.md#follow-an-owned-value) shows these ownership changes in a small program.
+
+## Choose a container
+
+| Need | Container | Where to look |
+| --- | --- | --- |
+| Indexed access and a contiguous slice | `Vector<T>` | [Vector guide](owned-vector.md) |
+| Push and pop at either end | `Deque<T>` | [Deque guide](owned-collections.md) |
+| A cursor for editing adjacent nodes | `LinkedList<T>` | [List guide](linked-list.md) |
+| Find a key and return its associated value | `HashMap<K,V>` | [Map API](map.md), [owned hash collections](owned-collections.md) |
+| Check membership or combine sets | `HashSet<K>` | [Set operations](owned-collections.md), [lazy set algebra](../bench/set-algebra/README.md) |
+| Visit entries in key order, including bounded ranges | `BTreeMap<K,V>`, `BTreeSet<K>` | [Ordered collections](btree.md), [borrowed iteration](borrowed-iteration.md) |
+| Repeatedly remove the highest priority | `BinaryHeap<T>` | [Heap implementation](binary_heap.vive), [heap client](../bench/algorithms/heap.vive) |
+
+## Move, edit, and recover a sequence
+
+**Vectors.** Use a shared slice for overlapping reads. Use indexed exchange or swap for edits that preserve the number of residents. Ordered insertion and removal shift the suffix, and swap removal fills a gap from the end. Truncate and clear dispose of the removed elements while keeping capacity. A drain transfers elements in a half-open range and returns the survivors in order. A splice replaces such a range with a finite vector. A consuming iterator can lend its unread slice, recover the remaining vector, or close when empty. [Indexed moves](../bench/vector-shifts/README.md) · [Truncate and clear](../bench/vector-truncate/README.md) · [Drain](../bench/vector-drain/README.md) · [Splice](../bench/vector-splice/README.md) · [Unread slice](../bench/vector-cursor-slice/README.md) · [Consuming iterator](../bench/vector-iteration/README.md)
+
+Reserve takes an additional element count. Append, split, and shrink preserve element order and return the original inputs on refused allocation. Resizing from a seed moves that seed into the last new slot. Extending from a range in the same vector borrows the original range. When a clone or generator stops, check the contract for the completed prefix. A vector of fixed-width rows can transfer its backing to a flat vector in constant time. For predicate edits, use the retain, extract, or conditional pop operation. [Transfers](../bench/vector-transfer/README.md) · [Shrink](../bench/sequence-shrink/README.md) · [Resize](../bench/sequence-resize/README.md) · [Self-extension](../bench/vector-extend-within/README.md) · [Flatten](../bench/vector-flatten/README.md) · [Retain](../bench/vector-retain/check.py) · [Extract](../bench/vector-extract/README.md) · [Conditional pop](../bench/vector-pop-if/README.md)
+
+**Deques.** The logical front can lie in the middle of the physical allocation. A shared range or a mutable cursor traverses across the wrap in logical order. For paired mutable access, a single handle holds both physical runs and finishes one indexed visit before the next. Make the deque contiguous to put all residents in the first run. Ordered edits shift the shorter side. Either end can fill a gap in constant time when order is immaterial. [Wrapped reads and growth](../bench/deque-gap/README.md) · [Shared ranges](../bench/deque-range/README.md) · [Mutable visits](../bench/deque-mut/README.md) · [Contiguous conversion](../bench/deque-contiguous/README.md) · [Indexed edits](../bench/deque-index-shifts/README.md) · [Swap removal](../bench/deque-swap/README.md)
+
+Append, split, reserve, and shrink preserve resident order across relocation. Truncate and clear dispose of the logical suffix. A bounded drain or consuming iterator transfers elements from either end. Return the deque on close or explicitly discard its disposable contents. A sorted ring can perform lower-bound, upper-bound, and first-equal queries across the wrap. [Transfers](../bench/deque-transfer/README.md) · [Truncate](../bench/deque-truncate/README.md) · [Drain](../bench/deque-drain/README.md) · [Consuming iterator](../bench/deque-iteration/README.md) · [Comparator search](../bench/deque-search/README.md#caller-comparisons-and-predicates)
+
+**Linked lists.** Shared and consuming iterators count remaining elements exactly. A mutable iteration step takes the resident out of its node, then returns it or a replacement to advance. Splitting and appending operate on arena-backed nodes. Appending two nonempty lists moves the shorter sequence and can refuse growth. [List operations](linked-list.md) · [Sequence and ownership checks](../bench/linked-list/README.md) · [Mutable iteration](../bench/linked-extract/check_mut.py)
+
+## Look up and edit a key
+
+**Hash collections.** A borrowed query can return a reference to the original resident. Packed keys support byte-window queries. For a map, insertion on a duplicate and replacement have different ownership contracts. An occupied or vacant ticket records which branch the caller must close. Disjoint lookup transfers a batch of values at distinct present keys, with vacant slots for missing keys. Returning the values restores the map. An ordinary mutable iterator visits one value at a time. A set can return the stored key, exchange it for the caller's candidate, or traverse a lazy set operation. [Map API](map.md) · [Resident reads](../bench/borrowed-hash/check_collections.py) · [Disjoint lookup](../bench/hash-disjoint/README.md) · [Mutable visits](../bench/map-mut/README.md) · [Set replacement](../bench/hash-set-replace/README.md) · [Set algebra](../bench/set-algebra/README.md)
+
+Reserve and shrink preserve residents as their slots move. Clear disposes of residents and keeps the allocation. A drain transfers the residents and returns the empty table at its previous capacity. A filter lets the caller decide which residents to keep or take. A collection using a caller-selected hash policy owns the builder and can lend it for inspection. [Storage](../bench/hash-storage/README.md) · [Resize](../bench/hash-resize/README.md) · [Drain](../bench/hash-drain/README.md) · [Filter](../bench/hash-filter/README.md) · [Hash policies](../bench/hash-bound/README.md)
+
+**Ordered collections.** B-trees support exact lookup, extrema, lower and upper bounds, and double-ended bounded ranges. A cloned read cursor traverses independently. A mutable map cursor visits one value at a time, and a retain cursor can keep or remove the current resident. Set algebra borrows both trees and reports bounds on the number of results remaining. Opening a nonempty traversal can require path storage. An interior split moves the smaller partition, and appending two nonempty trees rebuilds an arena. Follow the refusal path for those allocations. [Bounds and ranges](borrowed-iteration.md) · [Ordered APIs](btree.md) · [Iteration](../bench/btree-iteration/README.md) · [Mutable ranges](../bench/btree-mut/README.md) · [Consuming iteration](../bench/btree-into/README.md) · [Retain](../bench/btree-retain/README.md) · [Set relations](../bench/btree-relations/README.md) · [Set algebra](../bench/btree-set-algebra/README.md) · [Append and split](../bench/btree-order/README.md)
+
+## Maintain a priority queue
+
+The max-heap borrows priorities for comparisons and swaps complete elements. `heap_push` preserves the incoming item on refused allocation. `heap_pop` transfers the largest item and refuses on an empty heap. Each needs O(log n) comparisons. Build from a vector in O(n), borrow the root, or use a root guard to change its priority or remove it. A shared slice exposes heap order. Converting to a sorted vector yields ascending order. [Implementation](binary_heap.vive) · [Storage](../bench/heap-storage/README.md) · [Root edits](../bench/heap-peek-mut/README.md) · [Priority declarations](../bench/priority-algorithms/README.md)
+
+Append retains both heaps on refusal. Drain transfers elements from either end of the backing and returns the original allocation. Retain restores heap order after the caller chooses what to remove. Shrinking preserves priority and backing order. [Append](../bench/heap-append/README.md) · [Drain](../bench/heap-drain/README.md) · [Retain](../bench/heap-retain/README.md) · [Shrink](../bench/sequence-shrink/README.md)
+
+## Search and reorder a range
+
+| Operation | Result and boundary |
+| --- | --- |
+| [Sorted search](search.vive) | Lower and upper bounds are relative to the span. Binary search returns the first equal index or the insertion position on a miss. A sorted range takes O(log n) comparisons. See [typed vector queries](../bench/vector-search/README.md) and [caller-supplied comparisons](../bench/slice-search-by/check.py). |
+| [Reverse or rotate](rearrange.vive) | Reverse `[first,end)` or rotate it around `middle` in O(n) time and constant space. Invalid bounds preserve the original order. |
+| [Stable sort by structural key](stable_sort.vive) | Equal keys retain payload order. A sorted vector takes one scan. Other inputs use O(n log n) comparisons and two O(n) index arrays. Refused scratch allocation preserves the original vector. [Ownership checks](../bench/algorithms/check_stable.py) |
+| [Sort or select by comparator](../bench/slice-bound-sort/README.md) | A nominal policy compares borrowed residents of a mutable child. A cached projection can compute a key once per resident and settle acquired keys. See the [ordering type](ordering.vive) and [cached-key checks](../bench/slice-bound-sort/check_cached_owners.py). |
+| [Unstable sort and rank selection](../bench/order-statistics/README.md) | An in-place selection partitions around a child-relative rank. An invalid rank preserves the input. The structural vector operations have bounded fallbacks and need no scratch allocation. |
+| [Adjacent deduplication](../bench/vector-dedup/README.md) | Keep the first resident of each run. A [caller-supplied policy](../bench/vector-dedup-by/README.md) can compare borrowed neighbors and settle removed values. |
+
+For typed slices, choose between shared views and a scoped mutable visitor. Shared windows, chunks, prefix matches, and iterators preserve the original backing. A visitor can take two disjoint regions, walk groups from either end, or split around a predicate. The [slice guide](coverage/SLICE.md) explains when a result can outlive the cursor and which edits survive refusal.
+
+For text, validate an immutable byte descriptor or transfer a byte vector into an owned string. Substring boundaries and search indices are byte offsets. Character iteration yields Unicode scalars, and byte iteration can stop within a scalar. Owned strings support insertion, replacement, case conversion, and encoding conversion. [Text guide and examples](coverage/TEXT.md)
+
+## Read the comparison evidence
+
+The comparison target is the eight container families in Rust 1.88. Each method row records the inspected operation and its limits. Use the [five-family inventory](coverage/README.md) alongside the [vector](../bench/vector-truncate/results/rust-vec-1.88.tsv), [deque](../bench/deque-transfer/results/rust-vecdeque-1.88.tsv), and [ordered set](../bench/btree-order/results/rust-btreeset-1.88.tsv) inventories. [Slices](coverage/SLICE.md) and [text](coverage/TEXT.md) have separate method populations. [Rust collection reference](https://doc.rust-lang.org/1.88.0/std/collections/index.html)
+
+A method row documents API coverage at the specified revision. The linked clients exercise concrete ownership histories, including allocation refusal. Timing reports identify the workload, toolchain, and measurement interval. The checker tracks moves, loans, and obligations on both call exits. Formal results apply to the modeled operations specified in the [Core reference](../spec/SPEC.md). A proof covering the container algorithms through generated native code remains open. [Earlier family table and evidence links](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/core/std/README.md#coverage-and-gaps)

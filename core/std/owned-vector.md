@@ -1,68 +1,72 @@
 # Moving owned records through a vector
 
-A vector owns each initialized element until it transfers or disposes of that element. Import [owned_vector.vive](owned_vector.vive), declare your record, and use the same vector procedures for each concrete element type. The [runnable example](../examples/owned-records.vive) stores a `Reading` with a sensor ID and an owned allocation of samples. It pushes the reading, pops it, and returns `42`. Run it with `lake exe vive run examples/owned-records.vive` from `core/`.
+Use `Vector<T>` for a contiguous sequence whose elements may own other allocations. Pushing transfers an element into the vector. Popping transfers the same element back to the caller. A shared lookup lends it in place. Import [owned_vector.vive](owned_vector.vive) to use these operations with a record of your own.
 
-```vive
-record Reading sensor:word samples:owner
+## Follow one record through both exits
+
+After [building Core](../README.md#try-it), run the [sensor example](../examples/owned-records.vive) from `core/`.
+
+```sh
+.lake/build/bin/vive run examples/owned-records.vive
+.lake/build/bin/vive run examples/owned-records.vive --deny-allocation 1
 ```
 
-The signature of push tells you who holds the record on **both** exits:
+The first command prints `{"status":"ok","result":42}`. The program packs a sensor ID of `7` and an allocation holding `35` into a `Reading`. It pushes the record, pops it, unpacks the fields and adds the sample to the ID. Pushing and popping move the sample allocation with the record.
+
+The second command prints `{"status":"err","result":null}`. The vector starts with zero capacity. The sample takes allocation attempt `0`, and the first push needs attempt `1` to grow the vector. The client's branch at the push shows who owns the reading on refusal.
 
 ```vive
-proc vector_push<T> in vec:Vector<T> item:T ok vec err vec item
+call vector_push<Reading> readings entry -> pop drop_entry
 ```
 
-| Operation | Success | Failure |
+On `pop` the vector holds the record and `entry` is vacant. On `drop_entry` the caller still holds `entry` and the empty vector. That path drops the record and then the vector. A caller that wants to retry can reuse both. The procedure declaration expresses this as `edit vec take item ! item`. `edit` keeps the vector live across the call, `take` transfers the item on success and `! item` gives it back on refusal. In a Core `proc`, `item:T` denotes a live input and `item?:T` a vacant slot.
+
+The [reference runner](../Vive/Core/Reference/WordEntry.lean) counts nonempty allocations and growth requests from zero. Use `--deny-allocation 0` to refuse the sample itself. `--max-elements N` changes the reference memory budget, which defaults to 1,048,576 live owner words and storage slots. Exceeding it takes the program's allocation-refusal edge. `--fuel N` changes the instruction budget, which defaults to 100,000 across calls. Exhaustion there reports an interpreter error. Native executables use the host allocator.
+
+## Choose an edit
+
+A vector holds an initialized prefix of length `len` in a buffer of at least that capacity. Insertion accepts an index through `len`, inclusive. Reading, removing or replacing a resident requires an index below `len`. An insertion takes a live input item. A removal writes to a vacant output.
+
+| Operation | Success | Refusal |
 | --- | --- | --- |
-| `vector_insert<T> vec i item` | Moves the item into position `i`, shifting the live suffix right. Inserting at the length appends. | An invalid boundary or refused growth preserves the vector and incoming item. |
-| `vector_insert_reserved<T> vec i item` | The same ordered insertion using existing spare capacity; never allocates. | An invalid boundary or full buffer preserves the vector and incoming item. |
-| `vector_remove<T> vec i item` | Moves the original resident into the vacant output and shifts the following elements left. | An invalid index leaves the vector unchanged and the output vacant. |
-| `vector_swap_remove<T> vec i item` | Moves the original resident out and fills its position with the last element. | An invalid index leaves the vector unchanged and the output vacant. |
-| `vector_exchange<T> vec i item` | Exchanges the caller's item with the resident at `i`. | Both remain in their original positions. |
-| `vector_swap<T> vec i j` | Exchanges two initialized elements. Equal indices leave the element in place. | An index outside the initialized prefix leaves the vector unchanged. |
-| `vector_truncate<T> vec length` | Keeps the first `length` elements and the original capacity. A length at or above the current size succeeds unchanged. | Every valid vector and length succeeds. |
-| `vector_clear<T> vec` | Disposes every element in forward order and keeps the allocation for refill. | Every valid vector succeeds. |
-| `vector_init<T> vec cap` | Creates an empty vector with the requested capacity. | `vec` stays vacant. |
-| `vector_push<T> vec item` | `vec` owns the item; the input slot is vacant. | The caller still owns the original item and the vector keeps its previous contents. |
-| `vector_pop<T> vec item` | Moves the last item into the vacant output slot. | The vector was empty; the output stays vacant. |
-| `vector_len<T> vec size` | Writes the length into a vacant word argument. | No failure for a live vector. |
-| `vector_drop<T> vec` | Destroys the remaining items, then releases the backing allocation. | No failure for a live vector. |
+| `vector_init` | Create an empty vector with the requested capacity. | The vector slot stays vacant. |
+| `vector_push` / `vector_pop` | Move an item into the last position or take the last resident out. | Growth refusal preserves both the vector and incoming item. Popping an empty vector leaves the output vacant. |
+| `vector_insert` / `vector_insert_reserved` | Shift the suffix right and move the item into its position. The reserved form uses existing capacity. | An invalid boundary, refused growth or full reserved buffer preserves both inputs. |
+| `vector_remove` / `vector_swap_remove` | Return the indexed resident. Ordered removal shifts the suffix left. Swap removal fills the vacancy with the last resident. | An invalid index preserves the vector and leaves the output vacant. |
+| `vector_exchange` / `vector_swap` | Exchange a resident with a live caller item, or exchange two residents. Swapping a position with itself succeeds. | Invalid indices preserve the inputs. |
+| `vector_truncate` / `vector_clear` | Dispose of the suffix from front to back and retain capacity. Clear truncates to zero. A requested length at or above `len` retains all elements. | Always succeeds for disposable elements. |
+| `vector_drop` / `vector_release_empty` | Drop disposable residents from back to front and free storage, or release an already empty vector. | Empty-only release returns a populated vector to the caller. |
 
-Truncation and clear require elements that can be disposed of implicitly. For elements with outstanding obligations, a consuming iterator transfers each owner to the caller for explicit settlement. [Suffix ownership and timing checks](../bench/vector-truncate/README.md)
-
-Import `vector_resize.vive` to resize with a caller-supplied producer. Opening the edit shrinks a disposable suffix or reserves room for every requested value. The edit reports how many values to produce. Each successful put transfers one owner. Finishing after a producer stops returns the original prefix and every accepted value. [Producer and allocation checks](../bench/vector-resize/README.md)
-
-
-A bounded drain takes ownership of a vector for a half-open range. Each front or back step transfers one item. After the range is exhausted, `vector_drain_finish_empty` returns the original allocation with its prefix and tail in order. For disposable elements, `vector_drain_close` drops unread items and returns the same vector early. Invalid bounds return the original vector. The checker requires the drain itself to be settled even for word elements. [Bounded drain and ownership examples](../bench/vector-drain/README.md)
-
-`vector_into_slice<T>` and `vector_drain_slice<T>` lend a `slice<T>` through a shared reference to the iterator or drain. After taking the front and back of `[a, b, c, d]`, the view contains `[b, c]`. End all loans before advancing again. The exhausted view has length zero. Native opens use the existing backing and allocate nothing. [Unread views and Rust comparisons](../bench/vector-cursor-slice/README.md)
-
-Import `vector_transfer.vive` to append or split move-only elements. `vector_append<T> receiver donor` appends in order and leaves the donor empty with its original backing. `vector_split_off<T> vec at suffix` returns the suffix and keeps the prefix in the original backing. Both reserve before transferring the first owner. A refused allocation preserves the inputs, including every payload. `vector_reserve<T>` and `vector_reserve_exact<T>` request space relative to the current length. [Transfer and reserve checks](../bench/vector-transfer/README.md)
-
-A procedure declares live and vacant inputs (`item:T` and `item?:T`), and which arguments are live at each return. `pack` moves fields into a nominal record; `unpack` moves them back out. The checker checks generic bodies with `T` abstract, follows both edges of each fallible instruction, and rejects reusing a moved value, duplicating ownership through an aliased call, mismatched record types, or returning with an undisposed owned local. Two records with the same fields are still distinct types. An explicit `drop` destroys record fields in reverse declaration order and buffer elements from back to front.
-
-**Where the code lives.** `Vector<T>` is a source alias for `buffer<T>`. The alias is transparent; a client can also use the checked buffer primitives directly. The library implements growth from zero to four, doubling, overflow refusal, insertion, removal, and destruction. The language supplies typed storage for an initialized prefix, bounds checks, moves, and structural destruction. Only the reachable concrete procedures are emitted as C. Records are stored inline; when the outer allocation grows, moving a record transfers its owned pointer and length without copying the payload. Push takes amortized O(1) element transfers. Pop and swap removal take O(1). Ordered insertion and removal move the following suffix in O(n) worst-case time. An insertion that grows the vector may also relocate the backing allocation.
-
-**Current scope.** The Core CLI selects the typed value checker for a module importing `storage`, directly or through the library. Records and procedures can have multiple parameters. Nested applications are checked and specialize to concrete native layouts. A record can own children of its own type through a buffer, sparse slots or compaction storage, including through a generic record that wraps those descriptors. Inline fields must have finite size and recursive type arguments must reach finitely many specializations. Dropping a recursive store uses no new allocation, and its native traversal stack is independent of the number of descendants. `buffer.borrow` opens a scoped read-only reference to an initialized element. Indexed exchange transfers ownership when an element needs replacement. [Typed references](../bench/read-ref/README.md) · [Generic deques, maps and sets](owned-collections.md)
-
-The [Lean model](../Vive/OwnedStorage.lean) proves that push and pop conserve every owned field and that disposal accounts for the initialized prefix. It does not prove that the checker or generated C refines that model. [Public CLI and native tests](../bench/owned-vector/check.py) separately exercise invalid source, failed growth, payload address stability and exactly-once destruction.
-
-`buffer.exchange vec index item` requires a live item of the buffer's element type. `buffer.swap vec left right` needs two initialized indices. Both instructions have an explicit failure edge, leave length and capacity intact, and perform no allocation or disposal. [Permutation proofs for indexed moves](../Vive/Core/IndexedBuffer.lean) · [Move-only resource traces](../bench/algorithms/indexed.vive)
-
-`buffer.copy_within vec first stop dest` copies the original half-open range to `dest` within the same exclusive buffer. It accepts word, f32 and f64 elements. Both extents must fit even when the range is empty or the positions coincide. On refusal the buffer retains its original contents. On success the native operation copies the element representation, so floating-point payload bits survive overlap. Each reference execution charges one instruction for the primitive. [Range and bit-pattern fixtures](../bench/slice-range-transforms/README.md)
-
-Ordered insertion and removal are ordinary Vive procedures. Insertion exchanges an incoming item through the suffix, then appends the final resident. Removal takes the tail and carries it backward through exchanges until the requested element is returned. Each step writes one resident rather than swapping two cells. These loops use checked typed transfers; the compiler and C runtime have no dedicated insertion/removal operation. The library validates the index before requesting growth. The checker forbids these calls while a reference into the buffer remains live, and removal requires a vacant output. The separate Lean array model proves conservation for the specified edits; the [original-pointer and refusal traces](../bench/vector-shifts/README.md) check the actual library implementation.
-
-Native lowering compiles these loops through the ordinary instruction emitter. The earlier adjacent-loop recognizer substituted a separate C bulk-move algorithm; it has been removed. Historical timings from that compiler do not establish the performance of the current Vive implementation.
-
-For `vive run`, the reference interpreter defaults to 100,000 instructions across all calls and 1,048,576 live owner words plus buffer slots. `--fuel N` changes the instruction limit; exhausting it reports an interpreter error. `--max-elements N` changes the memory budget; exceeding it takes the program’s ordinary allocation-failure edge. `--deny-allocation N` forces that edge at a particular nonempty allocation or growth, counted from zero. For example, `lake exe vive run examples/owned-records.vive --deny-allocation 0` returns `{"status":"err","result":null}`. Native executables use the real allocator and have neither reference limit.
-
-A `compact<T>` cursor can move elements out of a vector one at a time and keep selected items in the original allocation. The checked `compact_finish<T>` procedure transfers unread owners into vacancies until `compact.close` can return the backing vector. Closing an already contiguous cursor needs no element moves. The checker tracks the cursor, local owners and outstanding loans through each exit. [Compaction operations and ownership examples](../bench/vector-compact/README.md)
+Use `vector_release_empty` after taking all elements that require explicit settlement. A record's implicit destructor drops its fields in reverse declaration order. [Disposal and suffix checks](../bench/vector-truncate/README.md)
 
 ## Borrowed elements
 
-`vector_get<T>` accepts a `ref<Vector<T>>` and an index. Success returns a `ref<T>` tied to that vector view. An out-of-bounds index returns with the result vacant. The caller can hold several element references at once. Drop them and the vector view before moving or editing the vector. A vector view also supports `buffer.len` and `buffer.capacity`. The same signature rule lets `heap_peek<T>` borrow a maximum through the heap’s private backing vector. [Checked examples and lifetime tests](../bench/borrow-results/README.md)
+`vector_get` takes a `ref<Vector<T>>` and an index. It returns a `ref<T>` tied to that view, or refuses with the item slot vacant. Several item references can coexist. End all loans and the vector view before editing or moving the vector. `vector_len`, `vector_is_empty` and `vector_capacity` inspect the same shared view. `vector_read_word` copies a word. The same lifetime rule lets `heap_peek` lend the maximum from its private vector. [Borrowed results and lifetime checks](../bench/borrow-results/README.md)
 
-A vector view can also lend a `slice<T>` covering a half-open interval of initialized elements. Clients may hold overlapping windows and split them at either end. Searching a slice returns a position relative to its start. The vector search functions return absolute positions in the original vector. [Slice operations and tests](../bench/slices/README.md)
+A `slice<T>` borrows a half-open interval. You can hold overlapping windows and split them at either end. Slice search reports an index relative to the window. [Vector search](vector_search.vive) reports an index in the original vector. For a walk from either end, open `vector_iter` on the shared view and pass that view to each step. [Typed slices](../bench/slices/README.md) · [Borrowed iteration](borrowed-iteration.md)
 
-Use the retention cursor for stateful read-only predicates or bounded mutable extraction. A mutable visit owns the element until the caller refills or releases its vacancy. [Vector retention and extraction](../bench/vector-extract/README.md)
+## Move or replace a range
+
+| Task | How to finish | Source and checks |
+| --- | --- | --- |
+| Reserve or shrink | `vector_reserve` and `vector_reserve_exact` take an **additional** element count. `vector_shrink_to` takes a capacity floor and `vector_shrink_to_fit` targets the current length. Refused allocation preserves every resident. | [Reserve](owned_vector.vive) · [Shrink](vector_transfer.vive) · [Shrink checks](../bench/sequence-shrink/README.md) |
+| Append or split | `vector_append` leaves the donor empty with its backing. `vector_split_off` retains the prefix in place and returns the suffix. Both reserve the destination before moving the first element. | [Transfer](vector_transfer.vive) · [Refusal checks](../bench/vector-transfer/README.md) |
+| Resize with a producer | `vector_resize_with` truncates a disposable suffix or reserves for the target length. `vector_resize_put` moves one item and reports how many remain. `vector_resize_finish` recovers the vector with every completed put if production stops early. | [Resize](vector_resize.vive) · [Producer checks](../bench/vector-resize/README.md) |
+| Consume both ends | `vector_into_iter` takes the vector. Each `vector_into_next` or `vector_into_next_back` transfers one owner. `vector_into_remaining` recovers unread elements in order. `vector_into_release_empty` frees exhausted storage. | [Consuming iterator](vector_into_iter.vive) · [Checks](../bench/vector-iteration/README.md) |
+| Drain an interval | `vector_drain` takes the vector for `[first, end)`. Take from either end, then `vector_drain_finish_empty` returns the original allocation with survivors in order. `vector_drain_close` drops unread disposable items for an early finish. Invalid bounds return the vector. Every successful open requires a finish or close, even for words. | [Drain](vector_into_iter.vive) · [Ownership checks](../bench/vector-drain/README.md) |
+| Replace an interval | `vector_splice` also takes a replacement vector. Take the displaced elements, then use `vector_splice_finish_empty`, or `vector_splice_close` for disposable elements. Invalid bounds or refused growth return both vectors. | [Splice](vector_splice.vive) · [Checks](../bench/vector-splice/README.md) |
+| Filter or edit in place | `vector_retain` scans the whole vector. `vector_extract_if` selects an interval. Probe with a shared reference, or take an item and a visit. Refill or omit the item before advancing. `vector_retain_finish` recovers the prefix, retained items and unread suffix. | [Retention](vector_retain.vive) · [Extraction checks](../bench/vector-extract/README.md) |
+
+`vector_into_slice` and `vector_drain_slice` lend the unread interval through a shared iterator or drain view. After taking both ends of `[a, b, c, d]`, the slice contains `[b, c]`. It becomes empty after exhaustion. End the loan before advancing again. Native code opens the view over the existing storage. [Unread views](../bench/vector-cursor-slice/README.md)
+
+## Storage, costs and evidence
+
+`Vector<T>` is an alias for `buffer<T>`. The [library](owned_vector.vive) chooses growth from zero to four and doubles capacity for successive pushes, subject to checked arithmetic. Records sit inline. Relocating the buffer transfers their owned descriptors and preserves the payload allocations. Push takes amortized O(1) element transfers. Pop, exchange, swap and swap removal take O(1).
+
+Ordered insertion validates the index before requesting growth. It carries the incoming item forward through the suffix with `buffer.exchange` and puts the last displaced item into spare space. Ordered removal opens a `compact<T>` at the index, transfers the requested item out and calls `compact_finish` to move unread owners forward into the gap. Both edits take O(n) worst-case time. A contiguous compaction cursor closes immediately. The current native emitter lowers these library loops. The [indexed edit study](../bench/vector-shifts/README.md) identifies the compiler used for its historical timings. [Compaction source](compaction.vive) · [Compaction checks](../bench/vector-compact/README.md)
+
+`buffer.exchange` and `buffer.swap` preserve length and capacity and perform no allocation or disposal. `buffer.copy_within vec first stop dest` copies the original half-open interval into the same exclusive buffer. Both extents must fit even for empty or identical ranges. Refusal preserves the buffer. Overlapping native copies preserve representation bits, including floating-point payloads. Reference charges one instruction. [Indexed resource traces](../bench/algorithms/indexed.vive) · [Copy fixtures](../bench/slice-range-transforms/README.md)
+
+Core checks generic bodies with abstract element types and follows both exits. It rejects uses of moved slots, aliased ownership transfers, nominal type mismatches and abandoned owned locals. Records with identical fields have distinct nominal types. `pack` moves fields in and `unpack` moves them out. Recursive records can own children through buffers, sparse slots or compaction storage, including through generic wrappers. Inline layouts must be finite, and type arguments must reach a finite set of specializations. Native output contains reachable concrete procedures. Recursive disposal uses existing storage with stack usage independent of descendant count. [Recursive clients](../bench/owned-vector/recursive.vive) · [Typed references](../bench/read-ref/README.md) · [Other owning collections](owned-collections.md)
+
+The [storage model](../Vive/OwnedStorage.lean) proves conservation for modeled push, pop and disposal. The [array model](../Vive/Core/IndexedBuffer.lean) covers indexed moves. [Compiler and native checks](../bench/owned-vector/check.py) exercise invalid programs, refused growth, payload addresses and exactly-once destruction through the implementation. Refinement from the full compiler to these models remains open.

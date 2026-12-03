@@ -1,40 +1,48 @@
 # Word collections
 
-These are ordinary procedures in Vive Core. Import the file relative to your source. The interpreter and native compiler link each file once and check the whole program, including both exits of every call.
+Use these collections for unsigned 64-bit keys and values in a Core procedure. Each collection owns its storage and exchanges words with the caller through named fields. For a collection of records, resources or other owned values, see [owned vectors](owned-vector.md) and [owned collections](owned-collections.md).
 
-| Import | Public procedures | Behavior |
-| --- | --- | --- |
-| [vector.vive](vector.vive) | `vec_init`, `vec_with_capacity`, `vec_push`, `vec_pop`, `vec_get`, `vec_set`, `vec_len`, `vec_drop` | Contiguous vector. Push and pop at the back also implement a stack. |
-| [sequence.vive](sequence.vive) | `seq_init`, `seq_with_capacity`, `seq_push_front/back`, `seq_pop_front/back`, `seq_get`, `seq_set`, `seq_len`, `seq_drop` | Ring deque. Push at the back and pop at the front for a FIFO queue. |
-| [hash_map.vive](hash_map.vive) | `map_init`, `map_with_capacity`, `map_put`, `map_get`, `map_erase`, `map_len`, `map_drop` | Word keys and values. Put replaces an existing value; get and erase return its value. |
-| [hash_set.vive](hash_set.vive) | `set_init`, `set_with_capacity`, `set_insert`, `set_contains`, `set_erase`, `set_len`, `set_drop` | Duplicate inserts leave the count unchanged. Membership and erase return one for a present key. |
+## Push and pop a word
 
-The [runnable example](../examples/collections.vive) pushes two words, pops the last and checks its value. From `core/`, run `lake exe vive run examples/collections.vive`.
+From the repository root, after [building Core](../README.md#try-it), run the [vector example](../examples/collections.vive).
 
-```vive
-import ../std/vector.vive
-
-proc main in %Vector.empty ok - err -
-  call vec_init else failed_init
-  set value 42
-  call vec_push else failed
-  call vec_pop else failed
-  eq value 42 -> done failed
-done:
-  call vec_drop else failed_init
-  return ok
-failed:
-  cleanup
-failed_init:
-  return err
-end
+```sh
+core/.lake/build/bin/vive run core/examples/collections.vive
 ```
 
-**Calling convention.** Start a fresh collection with `%Vector.empty`, `%Deque.empty`, `%Map.empty` or `%Set.empty` in the procedure's input signature. A collection occupies a prefix of the caller's frame. Other variables declared after it stay with the caller, including when `*_drop` releases the collection. The four names denote distinct types: a deque cannot be passed to vector operations even though they share storage code. The library exposes only `value` and `index` for sequences, and `key` and `value` for maps and sets. Its storage, length and scratch slots are private. Helpers such as probing and growth are private procedures.
+Look for `"status":"ok"` in the JSON. The example starts with a vacant frame, initializes a vector, then pushes 41 and 73. `vec_pop` removes 73 and writes it to `value`. The procedure checks `value` and releases the vector before returning. This is why the result reports the exit status even though the caller has no live word to inspect.
 
-Call `*_init` to construct an empty collection. For `*_with_capacity`, first set `index` (vector/deque) or `key` (map/set) to the requested element count. That prepares the library's `capacity` state. For example, `proc map_with_capacity in %Map.capacity ok %Map err %Map.capacity` returns a live map on success and the requested capacity on refusal. A failed constructor has no owner to release. Get, pop, erase and length return through `value`. Out-of-range indices, empty pops, absent keys and failed allocations take the error edge. A failed insertion preserves existing entries and their count. Call `*_drop` when done; `cleanup` instead releases the entire current frame, including any other owners it contains.
+| Step | Frame after success | What to do on refusal |
+| --- | --- | --- |
+| `call vec_init else failed_init` | `%Vector` owns an empty allocation. | Return from `failed_init` with no owner. |
+| Set `value` and call `vec_push`. | The word is the last element. | Existing elements and length survive. The example jumps to `failed` and cleans up. |
+| Call `vec_pop`. | `value` holds the removed word. | An empty pop leaves the vector live. |
+| Call `vec_drop`. | The frame is vacant again. | Its declared error exit also has a vacant frame. |
 
-**Defining a frame.** An imported Vive file can declare a new representation without changing the compiler. For example:
+## Choose an import
+
+Import a file relative to the calling source, as in `import ../std/vector.vive` from `core/examples/`. The interpreter and native compiler link each file once and check both exits of every call.
+
+| Import and frame | Public operations | Inputs and results |
+| --- | --- | --- |
+| [vector.vive](vector.vive), `%Vector` | `vec_push`, `vec_pop`, `vec_get`, `vec_set` | Push and pop at the back for a stack. Set `index` for indexed access and `value` for writes. |
+| [sequence.vive](sequence.vive), `%Deque` | `seq_push_front`, `seq_push_back`, `seq_pop_front`, `seq_pop_back`, `seq_get`, `seq_set` | Push at the back and pop at the front for a FIFO queue. Index zero is the front element. |
+| [hash_map.vive](hash_map.vive), `%Map` | `map_put`, `map_get`, `map_erase` | Set `key` for all three. Put inserts or replaces `value`. Get and erase return the resident value. |
+| [hash_set.vive](hash_set.vive), `%Set` | `set_insert`, `set_contains`, `set_erase` | Set `key`. Inserting a duplicate preserves the count. Contains and erase set `value` to 1 for a present key and take the error edge for an absent key. |
+
+All four prefixes (`vec_`, `seq_`, `map_`, `set_`) also provide `init`, `with_capacity`, `len` and `drop`. For example, `map_len` writes the count to `value`. Out-of-range indices, empty pops, absent keys and refused allocations take the error edge. Read `value` as a result only on success.
+
+## Calling convention
+
+Start with `%Vector.empty`, `%Deque.empty`, `%Map.empty` or `%Set.empty` in the caller's signature. Here `.empty` means every frame slot is vacant. A live collection of length zero already owns an allocation. Call `*_init` to make that transition.
+
+To request capacity for a particular number of elements, set `index` for a vector or deque, or `key` for a map or set. That single live field places the frame in its `.capacity` state. Then call `*_with_capacity`. For example, `map_with_capacity` takes `%Map.capacity`, produces `%Map` on success and returns `%Map.capacity` with the requested count on refusal. Only a successful constructor creates an owner to drop.
+
+A collection occupies a prefix of the caller's frame. Its public fields are `index` and `value` for sequences, or `key` and `value` for maps and sets. Storage, length, scratch fields and implementation helpers are private. The frame name identifies the type even when two collections share a layout. Use `*_drop` to release just the collection and keep the caller's remaining slots. Use `cleanup` to release all owners in the current frame.
+
+## Defining a frame
+
+A library can declare a frame, expose selected fields and provide operations on it. In this example the caller can inspect `value`, while the defining file controls `count`.
 
 ```vive
 frame Counter value:word count:word
@@ -54,13 +62,14 @@ proc counter_next in %Counter ok = err =
 end
 ```
 
-Only the defining file can name `count` in an operation or call one of its `private proc` helpers. A client may use `value` and call the public operations. Calls, tails, both sides of a fork and every dispatch target check the declared frame; a raw slot list or a second frame with the same layout cannot stand in for it. Explicit cuts can name the whole frame, as in `call counter_next with %Counter else failed`. Files share one namespace for frame names; a duplicate declaration is an error.
+`%Counter` requires the declared slot kinds. A declaration like `state capacity key` names a layout with only `key` live. Each named state must select a distinct set of live fields. Field order alone does not distinguish states. To represent protocol phases with identical live fields, use a type argument on a [nominal resource](resource.md).
 
-`%Counter.empty` means every slot is vacant. `%Counter` uses the declared kinds. A declaration such as `state capacity key` names the layout with only `key` live. Each explicitly named state in one frame must select a different set of live fields. Changing their order does not create another layout. To distinguish protocol phases with the same fields, declare a nominal resource and use a type argument for its phase. [Resource phases](resource.md) Source visibility is checked before erasure. The native word-buffer ABI accepts public procedures with raw argument and result slots. Such wrappers can construct and discard a library frame in their private scratch. A producer of raw machine instructions does not get the source-level guarantee. The [frame conformance suite](../bench/collections/frames.py) exercises an independent library, invalid callers, and native code erasure.
+Frame names share one namespace across linked files. Calls, tail calls, both branches of a fork and dispatch targets require the declared frame identity. An explicit cut can select a whole frame with `call counter_next with %Counter else failed`. The checker enforces field visibility and access to `private proc` helpers before it lowers frames to ordinary slots. A public wrapper for the native word-buffer ABI takes raw argument and result slots and can manage a frame in its private scratch. Raw machine instructions fall outside these source visibility checks. The [frame conformance suite](../bench/collections/frames.py) exercises an independent library, invalid callers and native erasure.
 
-**Cost and safety.** Vector indexing and deque access at either end take O(1), with amortized O(1) pushes. Capacity doubles on growth. The deque moves only the wrapped prefix; a vector has no wrapped prefix. A grow may move the backing allocation, but only the existing owner can access it. New cells are zeroed. Word copies check both ranges before writing and support overlap.
+## Cost and safety
 
-Map operations take expected O(1) under a well-distributed hash and O(n) in the worst case. The table groups eight key/value pairs with two metadata words: eight fingerprint bytes and a count of entries displaced beyond the group. One word operation tests all eight fingerprints; a full key comparison resolves matches. Lookup stops when the overflow count is zero or it has traversed every group. Erase decrements the counts on the removed key's probe path, so deletions leave no tombstones. Capacity doubles at a 3/4 load factor. The table stores a reversible 64-bit mix instead of the original key, so rehashing reuses the mixed key; [Lean proves that distinct keys have distinct encodings](../Vive/WordHash.lean). Occupancy is separate from keys and values, so zero and all other 64-bit words are usable. This fixed hash is for trusted inputs; it has no secret seed.
+Vector indexing and deque endpoint access take O(1) time. Push takes amortized O(1) because capacity doubles on growth. The deque moves the wrapped prefix into the new half of its buffer. The vector keeps its head at zero. Growth can relocate the backing allocation under the same owner and zeroes new cells. Word copies check both ranges before writing and permit overlap.
 
-These frame-based collections hold unsigned 64-bit words. The Core source frontend checks named frames and field access, then erases them to ordinary slots. The underlying Core machine checks ownership and memory bounds. Borrowed element references and a proof of the full collection algorithms remain open. The [model tests](../bench/collections/check.py) compare behavior with independent lists, dictionaries and expected set membership. The [native benchmarks](../bench/collections/RESULTS.md) record the same workloads in C++ and Rust.
+Map and set operations take expected O(1) time with well-distributed keys and O(n) in the worst case. Each group holds eight key/value pairs, eight fingerprint bytes in a control word and a count of entries displaced past the group. Lookup tests all eight fingerprints together, compares full encoded keys for candidates and stops at zero overflow or after a full traversal. Erase decrements overflow counts along the probe path, so deletions leave no tombstones. Growth doubles capacity at a load factor of 3/4 and reuses the stored mixed keys. The hash is fixed and unseeded, for trusted inputs. Separate occupancy metadata permits every word, including zero, as a key or value.
 
+The [Lean hash proof](../Vive/WordHash.lean) establishes that distinct 64-bit keys have distinct encodings. The Core machine checks ownership and memory bounds. Borrowing resident elements from these four word frames and proving the complete collection algorithms remain open. The [model checks](../bench/collections/check.py) compare operations with independent lists, dictionaries and set membership. The [recorded native benchmarks](../bench/collections/RESULTS.md) compare matched workloads with C++ and Rust.

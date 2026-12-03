@@ -1,16 +1,36 @@
 # Packed integer lanes
 
-A word can carry eight unsigned bytes, four 16-bit integers or two 32-bit integers. A lane is one of these fields. Its width is the final, literal argument to each operation. Lane zero occupies the least significant bits. Read a little-endian field to place the first byte in lane zero.
+Use `lane.*` to do the same unsigned operation on several fields of one 64-bit word. The width `k` is the final argument and must be a literal. Choose 8 for eight bytes, 16 for four halfwords or 32 for two integers. Lane zero occupies the least significant bits, so a little-endian load places the first byte in lane zero.
+
+## Sum the absolute differences between bytes
+
+Save this complete Surface module as `pixels.vive`. Its domain covers the full unsigned word, allowing any packed byte pattern as an argument.
 
 ```vive
 module pixels;
 domain Word = 0..18446744073709551615;
-pub distance(a:Word,b:Word)->Word {
-  return lane.reduce_add(lane.absdiff(a,b,8),8);
-}
+pub main(a:Word,b:Word)->Word { return lane.reduce_add(lane.absdiff(a,b,8),8); }
 ```
 
-The same expression works in a logical frame. When the interface uses the fixed integer `u64`, convert each packed input to `word` and convert the result back.
+From the repository root, after [building the compiler](../../surface/README.md), run the module. Adjust the path if you saved it elsewhere.
+
+```sh
+./surface/vive run pixels.vive --inputs '[255,256]'
+```
+
+The JSON reports `"value":256`. The inputs are only one apart as whole words, but their low two bytes both differ. The [source-form check](../tests/integration/source_forms/frame_places.py) exercises these inputs and checks that using a variable as the width is rejected.
+
+| From least to most significant | Lane 0 | Lane 1 | Lanes 2–7 |
+| --- | ---: | ---: | ---: |
+| `a = 255` | 255 | 0 | 0 |
+| `b = 256` | 0 | 1 | 0 |
+| `lane.absdiff(a,b,8)` | 255 | 1 | 0 |
+
+`lane.reduce_add` adds all eight differences into a single word, so the result is 255 + 1 = 256. For a pixel block, [motion comparison](../../ports/ffmpeg/me_cmp/pixels.vive) uses the same two operations on successive loads.
+
+## Use a framed procedure
+
+In a logical frame with fixed `u64` inputs, convert each packed input to `word` and convert the reduced result back to `u64`.
 
 ```vive
 fn distance(a:u64,b:u64) -> score:u64
@@ -18,7 +38,7 @@ fn distance(a:u64,b:u64) -> score:u64
   return u64(lane.reduce_add(delta,8))
 ```
 
-In a physical Core frame, write the destination first and the width last.
+In a physical Core frame, give the destination first and the lane width last.
 
 ```vive
 proc distance in a:word b:word out?:word ok = out err =
@@ -29,20 +49,26 @@ proc distance in a:word b:word out?:word ok = out err =
 end
 ```
 
-The packed value has the ordinary word calling convention. An ordinary domain must span the full unsigned word. Operations are total and leave memory alone. Loads and stores still check the declared field extent, and stores still check the value width. A grouped store publishes one field. If a short row must publish a partial prefix, lend the group as a checked call window and process a refused window one element at a time.
+## Choose the operation
 
 | Operation | Result at width `k` |
 | --- | --- |
-| `lane.add(a,b,k)`, `lane.sub(a,b,k)`, `lane.mul(a,b,k)` | Arithmetic modulo 2ᵏ in each field |
-| `lane.add_sat(a,b,k)`, `lane.sub_sat(a,b,k)` | Clamp each result to [0, 2ᵏ − 1] |
-| `lane.min(a,b,k)`, `lane.max(a,b,k)`, `lane.absdiff(a,b,k)` | Unsigned minimum, maximum or absolute difference |
-| `lane.avg(a,b,k)`, `lane.avg_up(a,b,k)` | Exact mean rounded down or up |
-| `lane.shl(a,n,k)`, `lane.shr(a,n,k)` | Logical shift by the same scalar count `n mod k` in each lane |
-| `lane.splat(x,k)` | Broadcast the low `k` bits |
-| `lane.widen_lo(a,k)`, `lane.widen_hi(a,k)` | Zero-extend the lower or upper half of the fields to width `2k` |
-| `lane.pack(a,b,k)` | Truncate each `2k`-bit field to `k` bits. Place the fields from `a` below those from `b`. |
-| `lane.reduce_add(a,k)`, `lane.dot(a,b,k)` | Sum the fields or their full-width pairwise products into a word modulo 2⁶⁴ |
+| `lane.add(a,b,k)`, `lane.sub(a,b,k)`, `lane.mul(a,b,k)` | Wrap each field modulo 2ᵏ. |
+| `lane.add_sat(a,b,k)`, `lane.sub_sat(a,b,k)` | Clamp each result to [0, 2ᵏ − 1]. |
+| `lane.min(a,b,k)`, `lane.max(a,b,k)`, `lane.absdiff(a,b,k)` | Take the unsigned minimum, maximum or absolute difference in each field. |
+| `lane.avg(a,b,k)`, `lane.avg_up(a,b,k)` | Round the exact mean down or up. |
+| `lane.shl(a,n,k)`, `lane.shr(a,n,k)` | Shift all lanes logically by the same scalar count `n mod k`. |
+| `lane.splat(x,k)` | Broadcast the low `k` bits. |
+| `lane.widen_lo(a,k)`, `lane.widen_hi(a,k)` | Select the lower or upper half of the fields and zero-extend each to width `2k`. |
+| `lane.pack(a,b,k)` | Keep the low `k` bits of each `2k`-bit field. Place the fields from `a` below those from `b`. |
+| `lane.reduce_add(a,k)`, `lane.dot(a,b,k)` | Sum the fields or their full-width products modulo 2⁶⁴. |
 
-The reference interpreter and constant folder share one element model. On little-endian Clang targets, emitted C uses vector operations and copies bits between words and vectors. Clang chooses the instructions. Other targets use unsigned C shifts and arithmetic. Define `VV_LANES_PORTABLE` when compiling to exercise that path. Neither form requires extra alignment.
+When an intermediate sum needs more than `k` bits, widen before adding, then pack once the result fits. The [half-pixel predictor](../../ports/ffmpeg/hpel/rows.vive) widens inputs before averaging and packing them. For a dot product, `lane.dot` preserves each full product until the word reduction. Multiplying first with `lane.mul` truncates each product to `k` bits.
 
-The [half-pixel predictor](../../ports/ffmpeg/hpel/rows.vive) widens four rows before summing and packing them. [Motion comparison](../../ports/ffmpeg/me_cmp/pixels.vive) uses absolute differences and reductions. Run `python3 tests/integration/typed_lanes/check.py` from `core/` to compare the interpreter and both C paths with independent integer calculations, including short destinations.
+## Load, store and check the result
+
+A packed value uses the ordinary word calling convention. The lane operations are total and act on words. Loads and stores check the extent of the whole field, and a store also checks its value width. A grouped store publishes one complete field. If a short row must publish its valid prefix, first try a checked call window for the group, then process one element at a time if the window is refused.
+
+The interpreter and constant folder share the [lane model](../Vive/Core/IR/Lanes.lean). The [C emitter](../Vive/C/Lanes.lean) uses vector operations on little-endian Clang targets and unsigned shifts and arithmetic on other targets. Clang chooses the machine instructions. Both paths use ordinary word alignment. Defining `VV_LANES_PORTABLE` selects the scalar C implementation.
+
+From the repository root, run `python3 core/tests/integration/typed_lanes/check.py` with the Core tools built and Lake available. It checks the [word fixture](../tests/integration/typed_lanes/words.vive) at all three widths, including short destinations, against independent integer calculations, the interpreter and both C paths.

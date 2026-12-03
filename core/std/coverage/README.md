@@ -1,8 +1,22 @@
 # Collection methods
 
-This is a pinned method inventory, not a fresh qualification of the active compiler. The table maps 134 stable inherent methods in Rust 1.88 to the Vive library. Each row links the Rust declaration and records the inspected Vive file and line. Vec, VecDeque and BTreeSet have separate inventories; trait methods, unstable allocator methods, iterator adapters and primitive-slice algorithms are excluded.
+Use the [Rust 1.88 method table](rust-collections-1.88.tsv) to find the Vive procedures for a Rust collection method. Look up `rust_type` and `rust_method` together. Read `scope` for differences in inputs, ownership and failure behavior before translating the call. For the current library, start with the [collection guides](../README.md) and [coverage by family](../COVERAGE.md).
 
-The opt-in builder constructors and anchored builder accessors cite the policy implementation at `c7f1c96e`. Mutable ordered-map iteration cites `42ed841f`, disjoint hash-map lookup cites `8648cf8d`, mutable linked-list iteration cites `19c0c5c6`, mutable hash-map iteration cites `0499782b`, hash drains cite `6c3e19c1`, map filtering cites `a7875a9c`, hash-set filtering cites `8db2f8b1`, other hash methods cite `9aa25596`, ordered map retain cites `20d3d2da`, heap retain cites `bb221c1f`, the two heap shrink entries cite `d87d4b9a`, hash removal and projected iterators cite their implementation revisions below, borrowed ordered removal cites `4e1275bc3`, and the remaining entries cite `a9944a03`. [Method table](rust-collections-1.88.tsv) · [Vec methods](../../bench/vector-truncate/results/rust-vec-1.88.tsv) · [VecDeque methods](../../bench/deque-transfer/results/rust-vecdeque-1.88.tsv) · [BTreeSet methods](../../bench/btree-order/results/rust-btreeset-1.88.tsv)
+## Read a row against its source
+
+For `HashMap::get_disjoint_mut`, the row names two Vive operations. `map_get_disjoint_mut` opens a batch of edits. `map_disjoint_close` returns the edited map. The `vive_definitions` line numbers refer to the commit in that row’s `vive_source` column. From the repository root with the cited commit available, print both declarations.
+
+```sh
+git show 8648cf8d159f10c70ad1821a7e3661d5c4a35149:core/std/owned_hash_map.vive | sed -n '959p;1008p'
+```
+
+Suppose the map holds `2 → A` and `5 → B`. Opening a batch for `[5, 9, 2, 9]` yields a ticket holding the map and four value slots in query order, `[B, vacant, A, vacant]`. Both misses for `9` are valid. Asking for `[5, 5]` would try to transfer `B` twice, so the call refuses and returns the original map. Allocation refusal also returns the original map.
+
+Swap the two values and close with `[A, vacant, B, vacant]` to recover `2 → B` and `5 → A`. Closing with a value at a previously vacant position returns the ticket and slots for correction. The caller can use the map again after a successful close. This transfer and return of ownership accounts for the **limited** classification. The [example client](../../bench/hash-disjoint/receiver.vive) exercises swaps and retries. See the [current implementation](../owned_hash_map.vive) and [recorded comparison](../../bench/hash-disjoint/README.md).
+
+## Interpret the counts
+
+The table covers 134 stable inherent methods on five collections. Each row links its Rust declaration. The Vive definitions span several revisions, so the counts summarize the inspected APIs. The linked studies give the workload, compiler and results for each measured operation.
 
 | Rust collection | Direct | Limited | Composable | Missing | Unsafe Rust only | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -13,26 +27,35 @@ The opt-in builder constructors and anchored builder accessors cite the policy i
 | HashSet | 9 | 21 | 0 | 0 | 0 | 30 |
 | Total | 51 | 80 | 2 | 0 | 1 | 134 |
 
-Lists, hash maps and hash sets expose emptiness through a shared reference. Clearing a list releases disposable elements from front to back, retains both arenas, and leaves the list ready for new pushes. [List ownership histories](../../bench/linked-list/README.md)
+- **Direct** means a checked Vive procedure exposes the behavior.
+- **Limited** means the key types, result, lifetime, allocation or error behavior differ. Read the row’s `scope` for the specific difference.
+- **Composable** means the client combines public operations. Both rows are map insertions that return a displaced value.
+- **Missing** counts methods without a corresponding checked operation in the inspected source.
+- **Unsafe Rust only** records Rust’s `get_disjoint_unchecked_mut`, whose caller must guarantee distinct keys.
 
-Ordered maps expose separate key and value projections. Their yielded references retain the original map independently of the iterator and its clones. Opening or cloning may refuse path storage. [Rust and ownership comparisons](../../bench/btree-iteration/README.md)
+Separate inventories cover [Vec](../../bench/vector-truncate/results/rust-vec-1.88.tsv), [VecDeque](../../bench/deque-transfer/results/rust-vecdeque-1.88.tsv), [BTreeSet](../../bench/btree-order/results/rust-btreeset-1.88.tsv), [generic slices](SLICE.md) and [text](TEXT.md). Trait methods, unstable allocator methods and iterator adapters fall outside the five-collection count.
 
-A direct operation exposes the behavior through Vive's checked calling convention. A limited operation differs in a property such as the supported key types, the return value, who owns an input while a cursor lives, or allocation behavior. BTreeMap range and shared iteration can refuse while constructing nonempty path stacks. The default hash collections start with zero capacity and allocate backing when a reservation or insertion needs it. The opt-in policy constructors can start with no buckets. Composable means a client can express the indicated behavior with the listed public operations. Missing means the library lacks the operation with the stated semantics. The unsafe Rust row records the unchecked disjoint mutable-lookup API separately from checked multi-key lookup. These counts describe API coverage. Performance measurements and ownership evidence belong to the implementation reports.
+## Choose an operation by what the caller needs back
 
-The heap exposes shared capacity and a shared slice of its live cells. Clearing releases its elements while retaining that storage. Both reserve variants preserve the original heap on failure and return an ordinary refusal. A client can visit the shared elements in heap order using an index. A double-ended drain transfers original elements and returns the empty heap with its storage on closure. Shrinking keeps the original priority and backing order without another comparison. The retain cursor lends each original resident to the caller and can transfer a rejected value before restoring heap order. [Predicate retention](../../bench/heap-retain/README.md) [Sequence shrink](../../bench/sequence-shrink/README.md) · [Heap implementation](../binary_heap.vive) · [Ownership and allocation checks](../../bench/heap-storage/README.md) · [Drain and recovery](../../bench/heap-drain/README.md)
+### Insert a key and keep the old value
 
-Maps and sets expose entry capacity through a shared reference. Clearing a map releases each stored pair and retains the bucket allocation. Clearing a set also resets its bucket directory, dense insertion position and free list. Both operations require disposable residents. Maps and sets can reserve additional entries and shrink their backing after construction. All eight rows are limited because the ordinary error exit differs from the Rust API. [Checked hash storage](../../bench/hash-storage/README.md) · [Reserve and shrink](../../bench/hash-resize/README.md)
+`map_insert` keeps the resident pair when the key already exists. To replace its value and recover the previous one, use `map_entry`. An occupied entry gives the caller the old value and a ticket. Pass the ticket and new value to `map_close`. For a vacant entry, pass the ticket and value to `map_vacant_insert`. For a set, `set_replace` returns the displaced resident on a hit and the candidate on a growth refusal. [Entry guide](../owned-collections.md) · [Map source](../owned_hash_map.vive) · [Set source](../owned_hash_set.vive)
 
-Hash map and set drains transfer original residents and return the retained table when the caller closes the cursor. Mandatory map values must be explicitly settled. [Drain histories](../../bench/hash-drain/README.md)
+### Visit, edit or remove residents
 
-Mutable hash-map iterators lend the stored key when requested and permit either in-place edits or replacement of the value. The caller returns the value before advancing or recovering the map. Rust allows mutable references to distinct entries to remain live together. [Mutable map visits](../../bench/map-mut/README.md)
+- **Ordered maps** yield separate key and value references that borrow the map and survive disposal of the iterator and its clones. Opening a range or cloning a cursor can refuse allocation for the path through a nonempty tree. [Ordered iteration](../../bench/btree-iteration/README.md)
+- **Mutable hash-map iteration** lends the stored key on request. The caller can edit or replace the value and must return it before advancing or recovering the map. For several simultaneous edits, use the batch above. [Mutable map visits](../../bench/map-mut/README.md)
+- **Hash-set filtering** lends each key in its original slot. Keep it, take it or close early to recover the set. Set algebra takes both inputs for the duration of the scan and returns both on close. [Filtering](../../bench/hash-filter/README.md) · [Set algebra](../../bench/set-algebra/README.md)
+- **Heap traversal** exposes an indexed shared slice in heap order. A retain cursor lends each resident and can transfer a rejected value before restoring heap order. [Heap implementation](../binary_heap.vive) · [Predicate retention](../../bench/heap-retain/README.md)
 
-A disjoint hash-map lookup transfers the values at distinct present keys into an ordered projection. Duplicate present keys refuse the whole batch. Repeated missing keys remain ordinary misses. The original map becomes usable when the caller returns the occupied positions. [Simultaneous value edits and owned-key evidence](../../bench/hash-disjoint/README.md)
+### Reuse storage after removing entries
 
-For example, two nonempty Rust linked lists can append by relinking their nodes. Vive's arena-backed list moves the smaller sequence and can refuse a reserve. In a hash map, `map_insert` keeps the resident pair on a duplicate. A caller that needs Rust's displaced value uses the occupied entry, closes it with the new value and keeps the old one. Hash-set replacement returns the original resident on a hit and the uninserted candidate on a growth refusal. Hash-set algebra returns both inputs on close. Its iterators have exclusive custody even while the caller only reads them. [List implementation](../linked_list.vive) · [Hash map](../owned_hash_map.vive) · [Hash set](../owned_hash_set.vive)
+| Collection | Clear, drain and capacity |
+| --- | --- |
+| Linked list | Check emptiness through a shared reference. Clear disposes of elements from front to back and retains both arenas for subsequent pushes. Appending two nonempty lists moves the shorter sequence and can refuse growth. [Source](../linked_list.vive) · [Clear and refill example](../../bench/linked-list/clear.vive) · [Ownership checks](../../bench/linked-list/README.md) |
+| Heap | Read capacity through a shared reference. Both reserve operations return the original heap on refusal. Clear retains storage, and a double-ended drain transfers elements and returns an empty heap with its storage on close. Shrinking preserves priority and backing order without another comparison. [Storage](../../bench/heap-storage/README.md) · [Drain](../../bench/heap-drain/README.md) · [Shrink](../../bench/sequence-shrink/README.md) |
+| Hash map and set | Read emptiness and capacity through a shared reference. Clear disposes of residents and retains backing allocations. Set clear also resets the directory, insertion position and free list. A drain transfers residents and returns the table on close. Values with outstanding resource obligations need explicit settlement. The eight reserve and shrink rows are limited because of their failure behavior. [Storage](../../bench/hash-storage/README.md) · [Drain](../../bench/hash-drain/README.md) · [Resize](../../bench/hash-resize/README.md) |
 
-The [generic slice method inventory](SLICE.md) separately covers 109 stable inherent methods on Rust 1.88 `[T]`. Its scope and checked source differ from this five-collection snapshot.
+### Supply a hash procedure
 
-A hash-set filter lends the key at its original slot. The caller can keep it, take ownership, or close the scan early and recover the set. [Predicate filtering](../../bench/hash-filter/README.md)
-
-The opt-in `hash_policy.vive` module gives maps and sets their own builder. Both collections lend it through `hasher`. The checked hash method takes the builder and a borrowed key directly. Rust’s `BuildHasher` creates a fresh hasher and feeds it the key. A refused positive-capacity constructor returns the original builder. [Choosing a hash procedure](../owned-collections.md) · [Policy coverage and performance](../../bench/hash-bound/README.md)
+A zero-capacity map or set allocates buckets on reservation or insertion. A collection with a custom policy owns its builder and lends it through `hasher`. Its checked hash procedure receives the builder and a borrowed key in one call. Rust’s `BuildHasher` creates a hasher for each key. If a positive-capacity constructor refuses allocation, the caller recovers the original builder. [Policy source](../hash_policy.vive) · [Choosing a hash procedure](../owned-collections.md) · [Constructor and lookup checks](../../bench/hash-bound/README.md)

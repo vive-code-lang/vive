@@ -1,74 +1,79 @@
 # Scoped tasks, shared owners and cancellation
 
-In a Surface `fn`, use `parallel` with two ordinary worker calls. Each call lists its input and result places in frame order. The worker signatures determine the types of new result places. The right call runs on a new pthread and the left runs on the current thread. A successful launch always joins both calls before the parent continues.
+Use a joined scope when the parent needs results or resources back from its workers. The parent can continue once every launched worker has returned, including when one worker fails. Cancellation is cooperative. A worker can finish before it observes a request, and its earlier writes persist. Choose the scope by what the caller needs to recover.
+
+| My workers need to… | Use | What the parent gets |
+| --- | --- | --- |
+| Run two ordinary calls | [`parallel`](#join-two-calls) | A continuation for the two outcomes, or both inputs if launch fails |
+| Request cancellation when either job fails | [`task_pair`](#return-both-typed-results) | Two independently typed results after join, or both unstarted jobs |
+| Process a buffer with a chosen worker count | [`task_group`](#schedule-independent-jobs) | Results at the original indices and a prefix of unstarted jobs |
+| Take turns editing the same payload | [`shared_with` or a guard](#share-one-owner) | The updated payload when the root closes |
+
+## Join two calls
+
+The `outcomes` example starts with jobs 29 and 10. Each call to `arm` consumes its job and produces `Accepted` when its rejection flag is zero, or `Rejected` otherwise. From `core/`, after [setting up Core](../README.md#try-it), inspect the case where only the right worker rejects.
+
+```sh
+lake exe nativeC reference std/tests/sync/results.vive outcomes 0 1
+```
+
+The JSON reports `status` as `ok` and `result` as `19`. The caller takes the `first` branch, unpacks the accepted job and rejected job, and returns their difference (29 − 10). Setting both flags to zero takes `both` and returns their sum (39). Reference evaluates the joined control flow sequentially. The native implementation starts the right call on a pthread, runs the left call on the current thread, then joins. [Source](tests/sync/results.vive) · [Native expectations and launch refusal](tests/sync/main.c)
 
 ```vive
 parallel arm(a, left, w, e) | arm(b, right, v, f) -> both, first, second, neither, refused
 ```
 
-Suppose `arm(take job:Job, reject:word) -> ok:Accepted ! error:Rejected`. Each label owns a different pair.
+Each call lists its input and result places in frame order. The worker signature determines the types of new places. The parent gets exactly the following pair for each label.
 
-| Label | Live places |
-|---|---|
-| `both` | `w:Accepted`, `v:Accepted` |
-| `first` | `w:Accepted`, `f:Rejected` |
-| `second` | `e:Rejected`, `v:Accepted` |
-| `neither` | `e:Rejected`, `f:Rejected` |
-| `refused` | `a:Job`, `b:Job` because neither worker started |
+| Label | Left | Right |
+| --- | --- | --- |
+| `both` | `w:Accepted` | `v:Accepted` |
+| `first` | `w:Accepted` | `f:Rejected` |
+| `second` | `e:Rejected` | `v:Accepted` |
+| `neither` | `e:Rejected` | `f:Rejected` |
+| `refused` | `a:Job` (unstarted) | `b:Job` (unstarted) |
 
-Use `if try parallel ... | ...`, `?`, `else label`, `either` or two labels when the same continuation can handle several outcomes. Core checks each incoming path. Calls can dispatch further work, including recursively. No task can detach. A successful sibling's writes persist if the other sibling fails.
+When one continuation can handle several outcomes, use `if try parallel ... | ...`, `?`, `else label`, `either` or two labels. Core checks each incoming path. Workers may create nested scopes or recurse. Each scope joins its children before returning.
 
-Logical scalar inputs get separate snapshots. Shared references and slices can expose scalars, public records, variants and typed stores if every reachable field or element permits sharing. Private records and resources opt in with `derive share`. Core checks their fields too. Opaque host storage, scoped positions and untyped owners do not grant shared access. The [point example](tests/sync/results.vive) lends two workers the same record. An edited or consumed owner needs a distinct slot. Transferring a private record or resource to a worker requires `mobile`, and its stored fields must qualify recursively. Public structural records inherit mobility. Worker calls must be free of reachable faults and use only providers with a concurrent-call contract. See [Core worker admission](../spec/SPEC.md#vc-008) for view captures.
+### Choose which places each worker can access
 
-Byte windows separate access to payload bytes. Repeated uses of one descriptor still share its auxiliary stack of saved words. Every receiving formal and its selected callees must leave that stack untouched. This includes saving, restoring, moving and bulk cleanup. A generic call can leave a `sharedBank` requirement for each shared argument. Core checks the selected implementation at instantiation. A separately compiled worker publishes the argument positions whose stacks may change. A worker can still use its own private stack while sharing a caller's byte descriptor.
-
-A [lexical worker](tests/sync/closures.vive) can capture surrounding places. Both closures can read the same scalar. Two closures cannot edit or take the same place. If a closure captures a mandatory job by move, launch refusal leaves that closure ready to run. The parent can invoke it synchronously on the refusal path.
+- Each use of a logical scalar gets its own snapshot. Both workers can read the same record through shared references when every reachable field permits sharing. The same rule covers slices, variants and typed stores. Private records and resources opt in with `derive share`, which also checks their fields. Opaque host storage, scoped positions and untyped owners cannot be shared. [Shared point example](tests/sync/results.vive)
+- Editing or consuming an owner requires a distinct slot. Transferring a private record or resource requires `mobile`, checked recursively on its fields. Public structural records inherit mobility. A worker must be free of reachable faults and call only providers with a concurrent-call contract. [Worker admission](../spec/SPEC.md#vc-008)
+- Two closures can capture the same scalar for reading. Editing or taking the same place in both closures is rejected. If a closure takes a mandatory job, launch refusal leaves the closure available for a synchronous retry. [Lexical workers](tests/sync/closures.vive)
+- Distinct byte windows can still share the descriptor’s auxiliary stack of saved words. Both workers and their selected callees must leave that stack untouched, including during bulk cleanup. They may use their own private stacks. An open generic call records a `sharedBank` requirement for each shared argument and checks the selected implementation at instantiation. A separately compiled worker reports the argument positions whose stacks it may change. [Capture and stack checks](tests/sync/check.py)
 
 ## Return both typed results
 
-Import [tasks.vive](tasks.vive) for automatic cancellation on ordinary worker refusal. Implement `Task` for the nominal job type. The associated types determine its two outcomes.
+Import `tasks.vive` and implement `Task` for a nominal job type. Its associated types describe what `run` returns on success and refusal. In the example below, `primary` takes the request, edits a cancellation token and returns the request on either exit. [Task library](tasks.vive) · [Complete client](tests/sync/tasks.vive)
 
 ```vive
-impl Task for Job
-  type Value = Receipt
-  type Error = Job
-  run = submit
+impl Task for Request
+  type Value = Request
+  type Error = Request
+  run = primary
 ```
 
-In this example, `submit` takes the job, edits the token and returns a receipt on success or the job on error. Call `task_pair(token, left, right, first, second)` with a token from `cancel_new`. Each job can use its own value and error types. A closure declared as `Task<Value,Error>` may serve as either job when its captures are mobile. Declare each destination as `TaskResult<Value,Error>`. Launch refusal preserves both jobs. Once launched, both jobs run and each result is either `Finished(value)` or `Failed(error)`. Both payloads can own resources. A worker returning an error requests cancellation before publishing its result. Its sibling may already have completed or may check its token and return a cancellation error. The pair retains the caller's token, so it can extend cancellation across nested scopes. [Example](tests/sync/tasks.vive)
+Create a token with `cancel_new`, then call `task_pair(token, left, right, first, second)`. Each job can have its own value and error types, including payloads that own resources. Declare each result place as `TaskResult<Value,Error>`. A closure with mobile captures and type `Task<Value,Error>` can supply either job. Core infers a worker-safety requirement for the callback and checks the selected implementation at specialization.
 
-The compiler infers a worker-safety obligation for an open generic callback. Each concrete selection must satisfy it. An unrelated implementation using a thread-affine provider does not prevent the safe one from running.
+A launch refusal preserves both jobs. After a successful launch, each result is `Finished(value)` or `Failed(error)`. A failing worker requests cancellation before publishing its result. Its sibling can check the token and take its own error path, or complete successfully. Match both results. The caller retains the token for nested scopes and releases it when finished.
 
 ## Schedule independent jobs
 
-Use `task_group` when the number of jobs is known at run time and none needs to wait for another. Each job implements `IndependentTask` and consumes only its own inputs. Here `Request` is a mobile resource that has to be settled on every path.
+Use `task_group` for a runtime-sized batch when each job can complete using only its own inputs. Implement `IndependentTask` and pass the scheduler a cancellation token, a buffer of jobs and a positive worker count. In the nine-request example, each request is a mobile resource returned on either outcome. The caller reads results over `jobs.len..9` and recovers the requests still in the buffer. [Batch client](tests/sync/tasks.vive) · [Scheduler](tasks.vive)
 
-```vive
-impl IndependentTask for Request
-  type Value = Request
-  type Error = Request
-  run = perform
+| Outcome | What to process |
+| --- | --- |
+| Construction refused, including zero workers | The caller retains the token and all original jobs. The result place is vacant. |
+| Joined with `k` of the original `n` jobs still in the buffer | Retry or settle `jobs[0..k)`. Take one `Finished` or `Failed` result at each original index in `[k,n)`. The caller retains the token. |
+| Token already cancelled, construction succeeds | All jobs remain in the buffer and all result slots are vacant. |
 
-fn batch(edit token:Cancellation, edit jobs:buffer<Request>, workers:word) -> results:slots<TaskResult<Request,Request>>
-  invoke task_group<Request,Request,Request> token jobs workers results ?
-```
+Workers claim from the end of the buffer. Under the job lock a worker checks the token, reserves the output at the original index, and takes the job. It releases the lock before running the callback and fills its reserved slot directly. A failed job requests cancellation. A claim racing with the request may still run, so use the returned buffer length to locate the results. Retry an unstarted prefix with a fresh token.
 
-Give the group a positive worker count. It claims jobs from the end of the buffer. Under the job lock, a worker reserves the result slot at the original job index. It releases the lock before running the job and writes the result directly to its reserved slot. Each thread runs many jobs. Splitting the workers into two subgroups keeps launch depth logarithmic. If a thread cannot start, the current thread runs that subgroup's lane. This policy affects the amount of parallelism, never the ownership contract.
-
-| Outcome | What the caller owns |
-|---|---|
-| Construction refused | The token and original jobs. No results or running work. |
-| Joined, including cancellation | The token, the unstarted prefix of `jobs` and one occupied result for each original index from `jobs.len` to the original length, exclusive. |
-
-A failed job requests cancellation. A claim that raced with cancellation may still run. The group checks the token before claiming work and never interrupts a job. Each claimed job publishes either `Finished` or `Failed` at its original index. No result exists for an unclaimed job. The caller can retry that prefix with a fresh token. See [a client that accounts for every payload](tests/sync/tasks.vive). The driver tests refusal at the first and a nested launch, pre-cancellation, and cancellation racing with a claim.
+The scheduler uses at most one worker per job and splits the worker count in two recursively. Launch depth is logarithmic. If a subgroup cannot launch, the current thread runs its lane. A lane can claim multiple jobs. The native checks exercise initial and nested launch refusal, pre-cancellation and a cancellation race. [Native checks](tests/sync/main.c)
 
 ### Reserve a result slot
 
-`destinations<T>` owns fixed storage. Its shared view can issue a
-`destination<T>@view` for any vacant index. The ticket carries that index and
-requires this exact view, including across calls. The only operations that
-settle it are `slots.fill` and `slots.cancel`. The former moves one item into
-the reserved slot. The latter makes it vacant again. Neither can refuse.
+Use `destinations<T>` when workers know where each result belongs. Allocate with `slots.prepare pool capacity ?`, then borrow `out = &pool`. A claim at a vacant index returns a single-use `destination<T>@out` tied to that exact view, including across calls. An invalid, reserved or filled index refuses the claim. Use the ticket to fill one slot or cancel its reservation. Both operations consume the ticket and always succeed.
 
 ```vive
 fn write<T>(out:ref<destinations<T>>, index:word, take item:T) ! item
@@ -77,137 +82,76 @@ fn write<T>(out:ref<destinations<T>>, index:word, take item:T) ! item
   slots.fill out ticket item
 ```
 
-Start with `slots.prepare pool capacity ?`, then borrow `out = &pool`. A bad
-index, an outstanding claim or a filled slot refuses a new claim. Distinct
-workers can use separate views of the same arena if the payload is mobile.
-A claim sets one atomic membership byte. Reserved and filled slots both
-refuse another claim. Filling writes only the payload. Cancellation clears
-the byte. No worker reads a resident or updates a shared count. After join
-the [same byte identifies filled cells](../Vive/Core/Destination/History.lean).
+Separate workers can hold distinct views of one arena if the payload is mobile. Claim sets one atomic membership byte. Fill writes the payload, and cancel clears the byte. Workers have no access to resident reads or a shared count. After join and the last loan, `slots.finish results pool` consumes the arena, counts the filled cells by their membership bytes and returns ordinary `slots<T>` over the original allocation. [Worked collisions and cancellation](tests/sync/destinations.vive) · [Membership model](../Vive/Core/Destination/History.lean) · [Task-group benchmark](../bench/concurrency/destinations/README.md)
 
-Once the last loan ends, `slots.finish results pool` consumes the arena,
-counts its filled slots and returns ordinary `slots<T>` with the original
-allocation. The [examples](tests/sync/destinations.vive) exercise colliding
-claims, cancellation, helper refusal and transfer to joined workers.
-The [task-group benchmark](../bench/concurrency/destinations/README.md)
-compares the complete operation across library revisions.
-
-Inspect `destinationOwnership` to see which proof applies. For one active
-arena, the [Reference proof](../Vive/Core/Reference/FrameOccupancy/Arena/Persistence.lean)
-tracks each reserved index and its one live ticket through every worker
-step. A deposited payload remains there until recovery returns it at that
-index. Either ordinary exit closes the arena. The [worker proof](../Vive/Core/Destination/Steps.lean)
-can also check a worker with a supplied view and ticket. It assumes calls
-without either preserve the arena. Neither proof guarantees termination
-or verifies native synchronization.
-
-## Resource-scoped calls
-
-A lock holder sometimes needs to wait for one particular effect. The
-[KV server](../../examples/durable-kv/service/server.vive) needs to sync the
-journal before unlocking. Its call gives permission for two effects.
-
-```vive
-if try permit[write@store.file,sync@store.file] log.execute(store,view,req,response,n) {
-  invoke shared_unlock(held,store,share) either;
-  // Reply to the client after releasing the lock.
-}
-```
-
-Each permission names an input or one of its fields and covers that path’s
-descendants. Naming a private field gives no access to its value. In Core,
-write `call.permit[write@0.file,sync@0.file]` if the store is argument zero.
-The same effect on a socket or a different file fails the check. Projections,
-moves, repacking, selected methods, callbacks and both outcomes carry
-resource identities. A merge keeps only identities common to all paths.
-
-A trusted C declaration can add `effect sync@fd` after the symbol and optional
-callback. `effect pure` promises no effects from the provider itself.
-`nowait atomic.load@id` promises a named nonblocking effect. A callback
-contributes its own effects, even on a repeated invocation after refusal.
-The target must also be worker-safe. An unclassified provider cannot satisfy
-a restricted call. Use `isolated` for callbacks that need no interaction.
-
-### Check for deadlock
-
-Use `fn run [deadlock_free](...)` or Core `proc run deadlock_free in ...`
-on an entry or method. Each selected implementation inherits the promise.
-The checker explores a finite projection of the waits in all branches,
-including both exits, cancellation and failure to launch. Ordinary procedures
-incur no schedule exploration. [Try two channel orders](../bench/concurrency/network-effects/README.md).
-
-The model knows lock creation, acquisition and release, and one-slot channels
-with open, send, receive, selection and close. Unknown waits, possibly
-aliased lock orders, blocking channel operations under a held mutex, and
-recursion with unknown interactions prevent certification. External locks
-share one ordering class. A handle created at an unresolved repeated site
-cannot establish two distinct identities.
-
-Use `./dev coverage FILE PROCEDURE --waits` to check a concrete entry,
-even without a promise. [The verifier](../Vive/Core/Effects/Control.lean)
-reads the checked instructions and identities of the actual provider
-arguments. It follows both exits, transfers, callbacks, forks and joins
-without using an inferred procedure summary. In a promised entry's
-report, `projectedProgress` describes the admission model and `progress`
-gives the independent result. Opaque waits and recursive calls can be
-unsupported by the independent verifier.
-
-[The execution proof](../Vive/Core/Effects/Execution.lean) rules out a
-state where every worker is blocked on a declared wait or pending join.
-[Lock dependencies increase in rank](../Vive/Core/Effects/Traces.lean).
-Consecutive **interaction** steps with a channel blocked decrease a
-second rank. Local instructions can still loop indefinitely.
-
-The model assumes valid handles and input layouts, distinct resources
-where their identities differ, private creations, no locks already held
-at entry and a provider that obeys the declared wait and return rules.
-An external participant can hold a mutex indefinitely. Termination,
-starvation, fairness and OS waits are outside the proof.
-
-## What isolation buys
-
-`isolated f(inputs, outputs)?` asks the Core checker for a stronger property than worker safety. A worker-safe provider can be called concurrently and may still wait. An isolated call must have no reachable fault, protocol interaction, unmodeled foreign effects or native storage provider. It can edit the places it receives, allocate ordinary Vive storage, make other isolated computations, and return a typed failure. Slot and loan checks still apply. The inference engine propagates unresolved requirements through generic calls. A package carries the inferred result, including for an opaque worker. Replacing that worker can invalidate isolation even when its C signature and thread-safety declaration stay the same.
-
-Two library policies use this difference. An independent job cannot poll a sibling, reacquire a mutex, or wait for a channel. It never receives the group's cancellation handle. The callback of `shared_with` must also be isolated, so it cannot acquire a second lock or call back into host synchronization while the first lock is held. If the application needs a protected effect such as journal synchronization, use an explicit guard and take responsibility for blocking and lock order. A total Core `fork` may run serially on launch failure only when both actual workers are independent. A fallible `parallel` always retains its unstarted continuation.
-
-The [effect solver](../Vive/Core/CallEffects.lean) propagates exclusions from callees to callers. For a resolved graph, Lean proves that a permitted worker passes the local policy and all its checked call sites retain that permission. Run `./dev coverage FILE ENTRY` to request separate results for worker safety and isolation. The theorem assumes the compiler's reachability and local effect rules, including imported promises. It establishes neither termination nor correctness of the native runtime. [Coverage fields](../design/checked-declarations.md)
-
-## Design sources
-
-- [Concurrent separation logic](https://www.sciencedirect.com/science/article/pii/S0304397506009248) separates the resources each branch may change. Vive represents that distinction with disjoint mutable places, shared reads and checked window splits.
-- [Scoped threads](https://doc.rust-lang.org/stable/std/thread/fn.scope.html) give children a bounded borrowing lifetime. Vive's Surface scope also requires each observation to be consumed exactly once. The join is a barrier before the continuation.
-- [Scheduling fully strict computations](https://doi.org/10.1145/324133.324234) motivates separating nested lifetimes from worker counts. This library uses a shared queue. It does not implement work stealing or inherit that paper's cost bounds.
-- [Ownership types and lock discipline](https://doi.org/10.1145/582419.582440) distinguish safe access from deadlock prevention. Vive uses the stronger local restriction of no nested synchronization in `shared_with`. Arbitrary explicit guard protocols can deadlock.
-- [Affine multiparty session types](https://mrg.cs.ox.ac.uk/publications/affine-rust-programming-with-multiparty-session-types/main.pdf) motivate accounting for failure at all peers. Vive supplies [typed two-party sessions](duplex_session.vive) and explicit cancellation outcomes. It has no general multiparty progress or cancellation-termination guarantee.
+Inspect `destinationOwnership` in the [coverage report](../design/checked-declarations.md#check-proof-coverage). For one active arena the Reference proof tracks each reserved index and its one live ticket across worker steps. A deposited payload stays at that index until recovery. Both ordinary exits close the arena. The worker proof can also check a worker supplied with a view and ticket, assuming calls without either preserve the arena. Termination and native synchronization are outside these proofs. [Reference proof](../Vive/Core/Reference/FrameOccupancy/Arena/Persistence.lean) · [Worker proof](../Vive/Core/Destination/Steps.lean)
 
 ## Share one owner
 
-Import [sync.vive](sync.vive). The root keeps responsibility for recovering the current value. Each worker gets a separate handle. The payload may itself require explicit settlement.
+Import `sync.vive` to share a mobile payload, including one that requires settlement. Keep the root for recovery. Give each worker a separate handle and release those handles before closing the root. [Shared-owner library](sync.vive) · [Shared map](tests/sync/store.vive)
 
-| Operation | Effect |
-|---|---|
-| `shared_new(value, root, share)` | Moves a mobile `T` into a mutex-protected cell. Returns `SharedRoot<T>` and `Shared<T>`. Allocation refusal retains `value`. |
-| `shared_clone(share, other)` or `shared_acquire(root, other)` | Creates an additional handle. |
-| `shared_lock(share, held, value)` | Waits for access, then exchanges the handle for a `SharedGuard<T>` and the current value. |
-| `shared_try_lock(share, held, value)` | Same exchange without waiting. Refusal retains `share`. |
-| `shared_unlock(held, value, share)` | Publishes the supplied value, consumes the guard and restores the handle. |
-| `shared_release(share)` | Consumes one handle. |
-| `shared_close(root, value)` | Recovers the payload and destroys the cell once every handle is released. Otherwise retains `root` and refuses. |
+| Operation | Ownership and refusal |
+| --- | --- |
+| `shared_new(value, root, share)` | Move `T` into a mutex-protected cell. Receive `SharedRoot<T>` and `Shared<T>`. Allocation refusal retains `value`. |
+| `shared_clone(share, other)` or `shared_acquire(root, other)` | Create an additional handle. |
+| `shared_lock(share, held, value)` | Wait for access, then exchange the handle for a `SharedGuard<T>` and the payload. |
+| `shared_try_lock(share, held, value)` | Attempt the exchange without waiting. Refusal retains `share`. |
+| `shared_unlock(held, value, share)` | Publish the payload, consume the guard and restore the handle. |
+| `shared_release(share)` | Consume one handle. |
+| `shared_close(root, value)` | Recover the payload and destroy the cell. If a handle or guard is live, retain `root` and refuse. |
 
-For automatic unlock around an isolated callback, implement `SharedEdit` for a context type. Set `Value = T` and bind `apply` to a procedure taking `edit context:Context, edit value:T`. Then call `shared_with(edit share, edit context)`. Both ordinary exits restore the value, retain edits and unlock. The caller sees the same outcome as the callback. [Example](tests/sync/lock.vive)
+For automatic unlock, implement `SharedEdit` for a context, set `Value = T`, and bind `apply` to a procedure that edits both context and payload. Call `shared_with(edit share, edit context)`. The callback must satisfy [isolation](#what-isolation-buys). Both ordinary exits preserve edits, unlock and propagate the callback’s outcome. In `after_error(11)`, the callback adds 11 to a cell starting at 11 and then refuses. The caller successfully locks the cell again, adds its error-path bias of 10, and recovers 32. [Client](tests/sync/lock.vive) · [Native expectation](tests/sync/main.c)
 
-A guard stays on the thread that locked the mutex and counts as a handle until unlock. Lock and unlock allocate nothing. Settle each guard on both worker exits and release handles before closing the root. Explicit guards are non-reentrant and have no global lock order or fairness guarantee.
+For protected I/O, use an explicit guard and settle it on both exits. The guard stays on the thread that locked the mutex and counts as a handle until unlock. Lock and unlock allocate nothing. Explicit guards are non-reentrant. The caller is responsible for lock order. Scheduling fairness depends on the provider.
 
 ## Atomics and cancellation
 
-`atomic_new(initial, atom)` creates an `AtomicWord`. Create independent handles with `atomic_clone` and retire them with `atomic_release`. The last release destroys the allocation. Use `atomic_load`, `atomic_store`, `atomic_exchange`, or `atomic_fetch_add/sub/and/or/xor`. Read-modify-write returns the old word. Arithmetic wraps modulo 2⁶⁴. `atomic_compare_exchange(atom, expected, desired, old)` changes the value exactly when `old == expected`.
+`atomic_new(initial, atom)` creates an `AtomicWord`. Use `atomic_clone` for each extra handle and `atomic_release` to retire it. The last release destroys the allocation. `atomic_load` reads the word and `atomic_store` replaces it. `atomic_exchange` and `atomic_fetch_add/sub/and/or/xor` return the previous word. Arithmetic wraps modulo 2⁶⁴. `atomic_compare_exchange(atom, expected, desired, old)` updates the value exactly when `old == expected`.
 
-`cancel_new` creates a `Cancellation` token. Any clone may call `cancel_request`. A request stays set. `cancel_requested` reads it and `cancel_check` refuses when set. For example, a worker can install an `on fail` cleanup and use `cancel_check(edit token)?` inside its loop. Release each handle with `cancel_release`. A cancellation request cannot interrupt a blocking call. Only the completed join establishes that the worker and its cleanup have finished. Host pthread cancellation remains deferred through protected native entry and join.
+Create a `Cancellation` with `cancel_new` and distribute handles with `cancel_clone`. A call to `cancel_request` on any handle sets the token permanently. `cancel_requested` reads the flag. `cancel_check` refuses when set. A worker can register `on fail` cleanup and call `cancel_check(edit token)?` inside its loop. Release each handle with `cancel_release`. Blocking calls run until they return. Join establishes that the worker and its cleanup have finished. Host pthread cancellation stays deferred through protected native entry and join. [Cancellation with cleanup](tests/sync/stop.vive)
+
+## Resource-scoped calls
+
+The key-value server syncs its journal while holding the store lock. Its `permit[write@store.file,sync@store.file]` call restricts `log.execute` to two effects on the journal. The server unlocks on both exits and replies to the client after unlocking. An attempt to write to the socket inside the restricted call would fail admission. [Server call and both unlock paths](../../examples/durable-kv/service/server.vive)
+
+Each permission names an input or a field and covers that path’s descendants. A private field name identifies the resource without exposing its value. In Core write `call.permit[write@0.file,sync@0.file]` for argument zero. Projections, moves, repacking, selected methods, callbacks and both outcomes carry resource identities. A merge retains identities common to all paths.
+
+A trusted C declaration can add `effect sync@fd` after the symbol and optional callback. `effect pure` promises a provider free of effects. `nowait atomic.load@id` declares a nonblocking effect. A callback contributes its own effects on every invocation, including retries. The target must also be worker-safe. An unclassified provider fails restricted-call admission.
+
+### Check for deadlock
+
+To make progress part of a checked contract, declare `fn run [deadlock_free](...)` or `proc run deadlock_free in ...` on an entry or method. Each selected implementation inherits the promise. The checker explores a finite model of waits across both exits, cancellation and launch refusal. Ordinary procedures skip this exploration. To inspect one concrete entry, even without a promise, run from the repository root. [Two channel orders](../bench/concurrency/network-effects/README.md)
+
+```sh
+./dev coverage core/std/tests/sync/results.vive outcomes --waits
+```
+
+For a promised entry, `projectedProgress` describes the admission model and `progress` reports the independent verifier’s result. The verifier follows checked instructions and actual provider arguments through both exits, transfers, callbacks, forks and joins. It can report unsupported opaque waits or recursive calls. [Instruction verifier](../Vive/Core/Effects/Control.lean) · [Coverage fields](../design/checked-declarations.md#check-proof-coverage)
+
+The model covers lock creation, acquisition and release, and opening, sending, receiving, selecting and closing one-slot channels. Unknown waits, possibly aliased lock orders, blocking channel operations under a held mutex and recursion with unknown interactions prevent certification. External locks share an ordering class. Repeated creation at an unresolved site cannot establish distinct identities.
+
+The execution proof rules out a state in which every worker is blocked on a declared wait or pending join. Lock dependencies increase in rank. Consecutive interaction steps with a blocked channel decrease a second rank. Local computation can still loop. The model assumes valid handles and layouts, distinct resources where identities differ, private creations, no lock held at entry and providers obeying their wait and return rules. An external participant can hold a lock indefinitely. Termination, starvation, fairness and OS waits are outside the proof. [Execution proof](../Vive/Core/Effects/Execution.lean) · [Ranks](../Vive/Core/Effects/Traces.lean)
+
+## What isolation buys
+
+A worker-safe provider can run concurrently and may wait. Use `isolated f(inputs, outputs)?` for a callback that can finish using its own inputs. Isolation excludes reachable faults, protocol interactions, unmodeled foreign effects and native storage providers. The callback may edit its arguments, allocate ordinary Vive storage, perform other isolated computations and return a typed failure. Slot and loan rules still apply.
+
+An independent job receives no scheduler token and cannot poll a sibling, acquire a mutex or wait for a channel. The callback of `shared_with` cannot acquire a second lock while holding the first one. A total Core `fork` can fall back to serial execution on launch refusal only when both selected workers are independent. A fallible `parallel` retains its unstarted continuation.
+
+The solver propagates unresolved requirements through generic calls. Packages carry inferred permissions for opaque workers. Replacing a worker can invalidate isolation even if its C signature and thread-safety declaration match. For a resolved graph, Lean proves that a permitted worker satisfies the local policy and that every checked call site retains the permission. The theorem assumes compiler reachability and local effect rules, including imported promises. Native runtime correctness and termination are outside its scope. The coverage report lists `workerSafety` and `isolation` separately. [Effect solver](../Vive/Core/CallEffects.lean) · [Check coverage](../design/checked-declarations.md#check-proof-coverage)
 
 ## Memory ordering and trust
 
-Writes before launch happen before the child starts. Each worker's writes happen before the parent continues after join. An unlock synchronizes with the next successful lock on the same cell. Successful root close observes all released handles. Public atomic and cancellation operations are sequentially consistent across cells. Concurrent unsynchronized access to the same mutable Vive storage is forbidden. There is no ordering between independent workers beyond these operations and any additional provider contract.
+Writes before launch happen before the child starts. Each worker’s writes happen before the parent continues after join. Unlock synchronizes with the next successful lock on the same cell. A successful root close observes all handle releases. Public atomics and cancellation use sequential consistency across cells. Other ordering between independent workers must come from a provider contract. Concurrent unsynchronized access to the same mutable Vive storage is forbidden.
 
-In a package, list `sync` or `tasks` in the standard modules and grant `std@1/sync.vive` in `[native].trust`. For raw native exports, grant `--trust-foreign-module std/sync.vive` to the declaring module, compile [runtime/sync.c](../runtime/sync.c) and link with `-pthread`. The trusted provider manages counts and transports complete buffer descriptors. Vive owns and edits the elements. The reference interpreter can execute the joined control flow sequentially but cannot execute the foreign synchronization provider.
+In a package, select `sync` or `tasks` in the standard modules and grant `std@1/sync.vive` in `[native].trust`. For raw native exports, grant `--trust-foreign-module std/sync.vive`, compile `runtime/sync.c` and link with `-pthread` using paths relative to `core/`. The provider manages reference counts and transfers complete buffer descriptors. Vive owns and edits the elements. The foreign provider requires native execution. [Package manifest](../../examples/durable-kv/service/vive.toml) · [C provider](../runtime/sync.c)
 
-From `core/`, run `python3 std/tests/sync/check.py` after building `vive` and `nativeC`. The [typed results](tests/sync/results.vive), [shared map](tests/sync/store.vive) and [cancellation](tests/sync/stop.vive) examples run with real pthreads and injected launch refusal.
+From `core/`, run `python3 std/tests/sync/check.py` with `vive` and `nativeC` built and a C compiler with pthread support available. The driver checks typed results, shared updates, cancellation and launch refusal using real pthreads and injected failures. [Driver](tests/sync/check.py)
+
+## Design sources
+
+- Disjoint mutable places, shared reads and checked window splits express which resources each branch may change. [Concurrent separation logic](https://www.sciencedirect.com/science/article/pii/S0304397506009248)
+- Joined scopes bound the lifetime of a child’s borrow. Surface also requires each observation to be consumed exactly once. [Scoped threads](https://doc.rust-lang.org/stable/std/thread/fn.scope.html)
+- Strict scheduling separates nested lifetimes from worker counts. Vive’s task group uses a shared job queue, so work-stealing bounds are outside its contract. [Scheduling fully strict computations](https://doi.org/10.1145/324133.324234)
+- Safe memory access and deadlock prevention require distinct arguments. Vive excludes nested synchronization inside `shared_with`, while arbitrary guard protocols can deadlock. [Ownership types and lock discipline](https://doi.org/10.1145/582419.582440)
+- Session types account for peer failure. Vive supplies typed two-party sessions and explicit cancellation outcomes. General multiparty progress and cancellation termination are outside that contract. [Two-party sessions](duplex_session.vive) · [Affine multiparty session types](https://mrg.cs.ox.ac.uk/publications/affine-rust-programming-with-multiparty-session-types/main.pdf)

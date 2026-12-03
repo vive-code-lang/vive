@@ -1,33 +1,62 @@
 # Linked list
 
-Use `linked_list.vive` for a generic doubly linked `LinkedList<T>`. A live node contains one typed element and two word links. The root and every node handle are private. Freed slots can be reused by either end or by a cursor insertion. Growing storage can relocate the arena; it preserves the original owned payloads.
+Use `LinkedList<T>` when you need to insert or remove elements around a moving position. A cursor follows links in either direction and can edit a node without searching from the head again. For indexed access, see the [owned vector](owned-vector.md). Import [linked_list.vive](linked_list.vive) for the list, its cursors and shared or mutable iteration. Import [list_into_iter.vive](list_into_iter.vive) to consume it.
 
-| Operations | Behavior |
-|---|---|
-| `list_init`, `list_len`, `list_reserve` | Create an empty list with a requested capacity, read its length, or reserve space for at least a given total length. |
-| `list_push_front/back`, `list_pop_front/back` | Insert or transfer an element at either end. Failed insertion returns the list and incoming element. |
-| `list_front`, `list_back`, `list_len_ref` | Read either end and the length from the same shared list. An empty list has no end element. |
-| `list_cursor_current` | Borrow the resident at a live cursor without moving it. An exhausted cursor has no current element. End the loan before stepping, closing or editing the cursor. |
-| `list_contains` | Compare a structural search key with each resident in forward order. The caller keeps the query. |
-| `list_cursor`, `list_cursor_step`, `list_cursor_close` | Open at the front or back, move one link in either direction, or recover the list. A step past an end returns an exhausted cursor. Further steps stay exhausted. |
-| `list_cursor_insert`, `list_cursor_remove` | Insert before or after the current node without moving the cursor. Removal transfers that node's element and moves to its successor. Before an exhausted cursor, insertion appends. After it, insertion prepends. |
-| `list_cursor_open`, `list_visit_close` | Take the resident element with a visit, inspect it or replace it, then return a value of the same type to recover the cursor. The list cannot be used while the visit is open. |
-| `list_append`, `list_split_off` | Append a donor in order, leaving it empty, or split at an index. Allocation refusal occurs before element transfer. An index beyond the length returns the original list. |
-| `list_drop`, `list_release_empty` | Drop a list of disposable elements, or release empty storage after explicitly settling resource elements. |
+## Run two traversals
 
-Cursor steps, pops and removal take constant time. An insertion takes amortized constant time with geometric arena growth. A resize takes time proportional to the backing capacity. Splitting at zero or appending to an empty receiver exchanges arena owners in constant time. A general split moves the shorter of its prefix and suffix. Appending two nonempty lists transfers the shorter list and can resize the larger arena. Rust’s `LinkedList::append` can link independent node chains in constant time. [Behavior and custody checks](../bench/linked-list/README.md)
+After [building Core](../README.md#try-it), run these commands from `core/`. The first argument to `list_iterate_run` is the number of two-word payloads. The second chooses the traversal.
+
+```sh
+.lake/build/bin/vive run bench/linked-list/list_iterate.vive list_iterate_run 2 1
+.lake/build/bin/vive run bench/linked-list/list_iterate.vive list_iterate_run 2 4
+```
+
+Both print `{"status":"ok","result":9147048702}`. Mode `1` borrows each payload from the front, reads it and drops the reference. The list still owns both payloads when the walk ends. Mode `4` moves the list into an iterator, takes a payload from the front and then one from the back, and drops each after reading it. With two elements the two walks observe the same payloads in the same order and fold the same remaining counts into their result. In the [client](../bench/linked-list/list_iterate.vive), compare `read_pass` with `consume`.
+
+## Build, read and empty a list
+
+| Task | Operations and ownership |
+| --- | --- |
+| Allocate storage | `list_init` creates an empty list with the requested capacity. A refusal leaves the output vacant. `list_reserve` requests space for a **total** number of elements. |
+| Add or take an endpoint | `list_push_front` and `list_push_back` take the incoming item on success. A refusal leaves the caller holding the item and the list. `list_pop_front` and `list_pop_back` transfer the item out. An empty list refuses the pop and leaves the output vacant. |
+| Read through a shared view | `list_front` and `list_back` lend the corresponding item and refuse on an empty list. `list_len`, `list_len_ref` and `list_is_empty` inspect size. |
+| Test membership | `list_contains` compares a structural key with each resident in forward order. The caller keeps the query. |
+| Join or split | `list_append` transfers the donor's elements in order and leaves the donor empty. `list_split_off` keeps the prefix before an index and returns the suffix starting there. Refused allocation or an invalid split preserves the original sequences. |
+| Reuse or release storage | `list_clear` drops disposable elements from front to back and keeps the arena for refill. `list_drop` destroys a disposable list. If elements require explicit settlement, transfer them out first, then call `list_release_empty`. An early release returns the list on refusal. |
+
+## Edit at a cursor
+
+`list_cursor` takes the list. Pass `0` to start at the front or `1` to start at the back. `list_cursor_step` takes a direction on *each* call, so a walk can reverse while positioned on a node. Stepping past either end takes the refusal exit with an exhausted cursor. Further steps stay exhausted. `list_cursor_close` returns the list at any position.
+
+| At the current node | Result |
+| --- | --- |
+| `list_cursor_current` | Borrow the item through a cursor view. End the loan before stepping, closing or editing. An exhausted cursor has no current item. |
+| `list_cursor_insert` | Set `before` to `1` to insert before the node or `0` to insert after it. The cursor stays on its node. At exhaustion, inserting before appends and inserting after prepends. |
+| `list_cursor_remove` | Take the item and move to its successor. Removing the last node leaves the cursor exhausted. |
+| `list_cursor_open` | Receive the item and a visit that holds the list. Return the edited item or a replacement of the same type through `list_visit_close` to recover the cursor on that node. |
+
+The [payload client](../bench/linked-list/payload.vive) opens, edits and closes each visit before stepping. The [resource client](../bench/linked-list/custody.vive) uses elements with explicit settlement obligations.
 
 ## Iteration
 
-`list_iter` creates a shared `ListIter<T>` tied to its incoming list view. `list_iter_next` and `list_iter_next_back` return resident references in logical order across arena reuse. Both ends share one remaining count. A caller may keep an item and another iterator live over the same view. Dropping either iterator leaves the resident elements in the list. [Shared iteration source](linked_list.vive) · [Rust order, faults and lifetime checks](../bench/shared-iteration/check.py)
+Each iterator can advance from either end. The two ends share one remaining count, so alternating ends visits each element once.
 
-Import `list_into_iter.vive` for `ListIntoIter<T>`. Each successful `list_into_next` or `list_into_next_back` transfers one owned element to the caller, and `list_into_len` gives the exact remainder. `list_into_remaining` returns the original arena and surviving nodes in constant time. `list_into_release_empty` preserves a nonempty iterator on refusal. Elements with an outstanding obligation require explicit settlement or transfer. [Consuming iterator](list_into_iter.vive) · [Allocation, disposal and Rust comparisons](../bench/linked-list/into_check.py)
-
-For setup-only, repeated shared traversal, and consuming workloads, see the [matched Rust and C++ timings](../bench/linked-list/ITERATION.md).
-
+| Access | Step | Finish |
+| --- | --- | --- |
+| Shared | Open `list_iter` with a shared list view. `list_iter_next` and `list_iter_next_back` return references tied to that view. `list_iter_len` gives the remainder. | Drop the iterator. Returned references can outlive the iterator while the original view remains live. See [borrowed iteration](borrowed-iteration.md). |
+| Mutable | `list_iter_mut` takes the list. `list_iter_mut_next` and `list_iter_mut_next_back` yield a visit and one owned item. `list_iter_mut_put` restores the edited item or a replacement before either end can advance. `list_iter_mut_len` reads the remainder. | After restoring the item, `list_iter_mut_close` returns the whole list, including any edits. See the [mutable client and checks](../bench/linked-extract/README.md#double-ended-mutable-iteration). |
+| Consuming | `list_into_iter` takes the list. `list_into_next` and `list_into_next_back` transfer owners out. `list_into_len` reads the remainder. | `list_into_remaining` returns the arena with its surviving nodes in constant time. `list_into_release_empty` releases empty storage or returns the nonempty iterator for retry. Settle or transfer any resource you take. |
 
 ## Lazy extraction
 
-Open a forward walk with `list_extract_if`. Each `list_extract_next` moves the current element to the caller and returns its visit. After inspecting or mutating the element, `list_extract_keep` restores it at the same node and advances. `list_extract_take` unlinks the node, advances to the successor and leaves the caller holding the element. Neither decision allocates. A later insertion may reuse the freed slot.
+`list_extract_if` starts a forward walk. `list_extract_next` gives you the current item and a visit. Inspect or mutate the item, then choose how to continue.
 
-`list_extract_close` returns the list with its unvisited suffix intact. If a predicate stops while holding an item, `list_visit_close` restores its current value and `list_cursor_close` returns the list. This also preserves a mutation made before the predicate stopped. Rust performs the predicate call and early iterator drop implicitly. [Exact Rust and ownership replay](../bench/linked-extract/README.md)
+- `list_extract_keep` returns the item to its node and advances.
+- `list_extract_take` unlinks the node and advances. You already own the item. Both decisions use the existing arena.
+- Between visits, `list_extract_close` returns the list with the unvisited suffix intact. To stop *during* a visit, return the current item through `list_visit_close`, then call `list_cursor_close`. This preserves edits made before stopping. [Predicate and early-stop checks](../bench/linked-extract/README.md)
+
+## Storage and costs
+
+Each live node has a typed slot and two link words. The list keeps the handles private and reuses freed slots. Cursor steps, pops and removal at a cursor take constant time. Insertion takes amortized constant time. Geometric growth can relocate the arena in time proportional to its capacity while preserving the owned payloads.
+
+Splitting at zero or appending to an empty receiver exchanges arena owners in constant time. An interior split moves the shorter partition. Appending two nonempty lists moves the shorter sequence and may resize the larger arena. Growth happens before transferring any element. Rust's `LinkedList::append` links independent node chains in constant time. [Sequence, custody and clear checks](../bench/linked-list/README.md) · [Shared lifetime checks](../bench/shared-iteration/check.py) · [Consuming ownership checks](../bench/linked-list/into_check.py) · [Recorded traversal timings](../bench/linked-list/ITERATION.md)

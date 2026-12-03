@@ -1,62 +1,72 @@
 # Generic slice methods
 
-This is a pinned Rust method inventory. Its classifications describe the inspected Vive source, not a fresh runtime qualification. The table covers 109 stable inherent methods on generic Rust 1.88 `[T]` in the core and alloc slice modules. It includes the deprecated `connect` alias. Specialized methods for strings or particular primitive element types, trait methods, and the methods of iterator objects are outside this count. Every row links its Rust declaration and records the checked Vive source that was inspected. [Method table](rust-slice-1.88.tsv) · [Rust core slice source](https://github.com/rust-lang/rust/blob/1.88.0/library/core/src/slice/mod.rs) · [Rust alloc slice source](https://github.com/rust-lang/rust/blob/1.88.0/library/alloc/src/slice.rs)
+Use a shared `slice<T>` to read elements and keep references into the original storage. To edit a range, lend a `mutslice<T>` to a callback. The caller regains the range when the callback returns, including on refusal. For a traversal that spans several calls, an owning cursor can hold the buffer until you close it. [Core reference rules](../../spec/SPEC.md#validity-and-references) · [Library coverage](../COVERAGE.md) · [Rust method inventory](#rust-188-method-inventory)
 
-| Coverage | Methods |
+## Edit two ranges and recover the buffer
+
+After [building Core](../../README.md#try-it), run the partial-edit example from the repository root.
+
+```sh
+./core/.lake/build/bin/vive run core/spec/examples/storage-lexical-split.vive
+```
+
+The example splits `[10, 20, 30]` at index 1. The left child contains `[10]` and the right child contains `[20, 30]`. Exchanging left index 0 with `100` gives the caller the displaced `10`. Right index 2 is past the end of its child, so the second exchange refuses and the caller keeps its incoming `200`. The callback returns the buffer with the first edit in place. The program checks both replacement slots and the first buffer element before reporting `{"status":"ok","result":1}`. [Example](../../spec/examples/storage-lexical-split.vive) · [Expected result](../../../docs/spec/compatibility.json)
+
+| To edit | Use | What the visitor receives |
+| --- | --- | --- |
+| Two halves at a cut | `split.call` | Both children for one synchronous call. A second split measures its cut from the selected child's start. `slice.swap`, `slice_reverse_mut` and rotations operate within that child. [Child operations](../mutable_slice.vive) · [Swap checks](../../bench/typed-slice-loans/lexical/check_swap.py) · [Nested splits and rotation](../../bench/typed-slice-loans/lexical/README.md#nested-splits-and-rotation) |
+| An endpoint and the rest | `slice_split_first_mut`, `slice_split_last_mut` | The singleton first, then the remainder. The visitor can exchange values in both. [Owning example](../../bench/typed-slice-loans/lexical/end_exchanges.vive) |
+| Two disjoint ranges or indices | `slice_get_disjoint_mut` and its inclusive and index variants | Exactly two children in request order. Invalid bounds or overlap refuse before the callback runs. [Implementation](../slice_disjoint_mut.vive) · [Checks and costs](../../bench/slice-disjoint/README.md) |
+| One element at a time | `slice_first_mut`, `slice_last_mut`, `slice_get_mut`, `slice_iter_mut` | The original element for a scoped edit. A forward or reverse walk puts the edited element back before propagating a refusal. [Element visits](../../bench/slice-edit/README.md) |
+
+For repeated takes from one end, `slice_split_off_mut` lends the requested range and keeps the rest in the cursor. Invalid bounds preserve the remainder. A valid empty range still calls the visitor. The endpoint forms take a single element. Closing returns the whole buffer and the bounds of the remainder. [Implementation](../slice_take_mut.vive) · [Range checks](../../bench/slice-split/mutable/README.md#one-sided-mutable-ranges)
+
+## Keep a reference while advancing a cursor
+
+`slice_iter` traverses a shared slice from either end. Elements and the unread suffix borrow the original slice descriptor, so they can outlive the cursor. The held-element example drops the cursor, reads a field through the yielded reference, then ends the borrow before releasing the owners. Matching works the same way. For example, `slice_strip_prefix` returns a subslice of the haystack. [Iterator](../slice_iter.vive) · [Held element](../../bench/slice-iter/held.vive) · [Iterator checks](../../bench/slice-iter/README.md) · [Matching checks](../../bench/slice-match/README.md)
+
+## Choose windows, chunks or indexed rows
+
+- Use shared windows for overlapping intervals and chunks for consecutive pieces. Both traverse from either end without copying. Exact chunks expose the short remainder separately. A zero traversal width takes the ordinary refusal exit. [Windows](../../bench/slice-windows/README.md) · [Chunks](../../bench/slice-chunks/README.md)
+- A mutable chunk cursor holds the buffer, reports its exact remaining count and lends one chunk per visit from either end. Taking the exact remainder consumes the cursor and returns the buffer, including edits made before a visitor refused. [Mutable chunks](../../bench/slice-chunks/mutable/README.md)
+- To access a row by index, use `slice_as_chunks` with a runtime width. For five elements and width two, `slice_as_rchunks` puts the single leftover element at the front and keeps both full rows in source order. The mutable visitor borrows the rows and remainder together and may revisit a row. [Row views](../slice_chunk_rows.vive) · [Examples and Rust comparisons](../../bench/slice-chunks/rows/README.md)
+- To visit just the first or last chunk of a mutable child, the endpoint operations accept width zero and visit an empty chunk. Excess width refuses before the visit. Their split variants lend the chunk and its complement in source order. [Implementation](../slice_chunks_mut.vive) · [Endpoint checks](../../bench/slice-chunks/mutable/README.md#first-and-last-chunks)
+
+## Split on a separator or group neighbors
+
+For a shared split, the caller inspects each borrowed probe and returns a predicate answer. Unbounded splitters can alternate ends. Count-limited splitters yield the final remainder without testing it. Inclusive splitting keeps the separator at the end of its piece. Forward traversal tests the last element. Reverse traversal starts one element earlier because the last element already belongs to the piece being returned. An empty inclusive input yields no pieces. [Predicate splits](../../bench/slice-split/README.md) · [Inclusive implementation](../slice_split_inclusive.vive) · [Rust comparison](../../bench/slice-split-inclusive/stock.rs)
+
+Mutable split cursors own the buffer and predicate. Each step lends one piece and returns the visitor on both exits. Predicate refusal preserves the unread interval and the updated predicate state. A bounded cursor spends one attempt even when its predicate refuses. Closing returns the buffer and predicate. [Implementation](../slice_split_mut.vive) · [Five mutable split variants](../../bench/slice-split/mutable/README.md)
+
+`slice_chunk_by` passes neighboring elements to its predicate in left-to-right order even when scanning backward. Shared groups stay usable while the cursor advances. To check sortedness with a stateful boolean predicate, accept empty input or check whether the first forward group covers the slice. For mutable groups, an owning cursor can alternate ends and a nested child can visit forward or backward. Predicate refusal preserves the unread range. Visitor refusal consumes the group and retains the edits. [Shared groups](../slice_chunk_by.vive) · [Held references](../../bench/slice-chunk-by/held.vive.in) · [Rust comparison](../../bench/slice-chunk-by/stock.rs) · [Mutable groups](../slice_chunk_by_mut.vive) · [Refusal checks](../../bench/slice-chunk-by/README.md#mutable-groups)
+
+## Search, sort or select by rank
+
+For binary search, compare the probed element or its projected key with the target in the caller. For a partition point, answer each probe with the predicate result. The checks compare the sequence of probes and the final position with Rust 1.88. [Search implementation](../slice_search_by.vive) · [Comparison cases](../../bench/slice-search-by/check.py)
+
+For a mutable child, `slice_sort`, `slice_sort_unstable` and `slice_select_nth_unstable` use the element type's declared order. A key can exclude fields whose ownership still moves with the whole element. The `_by` forms accept a policy whose comparison borrows two elements and returns `Ordering`. The policy can also check sortedness on a shared slice. End any shared view of a child before writing to it. [Declared order](../slice_natural_order.vive) · [Shared sortedness](../slice_order_by.vive) · [Ordering checks](../../bench/slice-bound-sort/README.md)
+
+- Rank selection leaves the pivot at the requested child-relative position and keeps the sibling intact. An invalid rank refuses before an edit. A comparator refusal can follow earlier swaps, but every original element remains in the child. [Selection](../slice_unstable_by.vive) · [Ownership checks](../../bench/slice-bound-sort/check_select_owners.py)
+- Stable comparator sorting recognizes ascending and strictly descending runs. For mixed runs it can merge indices and then permute elements. If scratch allocation fails, it merges in place. Equal keys retain encounter order on success and comparator refusal. [Stable sort](../slice_stable_by.vive) · [Comparison checks](../../bench/slice-bound-sort/README.md#stable-comparator-sorting)
+- `slice_sort_by_cached_key` projects each key at most once. The `_with_settlement` form settles every acquired key, including after a settlement refuses. Projection, allocation and settlement finish before the original elements move. [Cached keys](../slice_stable_by.vive) · [Allocation and settlement checks](../../bench/slice-bound-sort/check_cached_owners.py)
+
+## Clone, join or transfer storage
+
+Cloning from a shared slice requires an equal-length destination. The vector cursor hands back each displaced element for settlement. The mutable-child provider can reuse the destination slot's allocation. Interruption retains the completed prefix. Use separate storage for the source. The recorded checks at `8cb65a78` also rejected a source borrowed from a disjoint sibling of the destination. [Vector cursor](../slice_clone.vive) · [Child provider](../slice_clone_by.vive) · [Loan checks](../../bench/clone-from-slice/README.md)
+
+`slice_concat` and `slice_join` produce a vector from a shared slice of owned vectors. Joining inserts the borrowed separator between rows, including empty rows. The generic caller supplies each clone and can recover the completed prefix on interruption. A word provider supplies the copies directly. To transfer an owned boxed slice into a vector, use `boxed_slice_into_vec`. It keeps the allocation and sets capacity to the slice length. [Join provider](../slice_join.vive) · [Join checks](../../bench/slice-join/README.md) · [Boxed-slice conversion](../../bench/boxed-slice/README.md)
+
+## Rust 1.88 method inventory
+
+The TSV maps 109 stable inherent methods on generic Rust `[T]` to the Vive revisions recorded in its `vive_source` column. It covers the core and alloc slice modules, including the deprecated `connect` alias. Type-specific, trait and iterator-object methods sit outside this count. Look up a Rust method in `rust_method`, read `scope` for the supported behavior, then follow `vive_definitions` at the listed revision. [Method table](rust-slice-1.88.tsv) · [Rust core](https://github.com/rust-lang/rust/blob/1.88.0/library/core/src/slice/mod.rs) · [Rust alloc](https://github.com/rust-lang/rust/blob/1.88.0/library/alloc/src/slice.rs)
+
+| Classification at the inspected revision | Methods |
 | --- | ---: |
 | Direct | 18 |
-| Limited by input type, output type or failure behavior | 78 |
+| Limited by input, output or failure behavior | 78 |
 | Composable from existing operations | 0 |
 | Missing | 0 |
 | Safe Rust method returning raw pointers | 4 |
 | Unsafe Rust method | 9 |
 
-A lexical mutable child can sort stably, sort unstably or select an interior or endpoint rank by the caller’s declared element order. Projected order may exclude a mandatory payload field. The payload moves with its resident. Rank selection leaves the partition in the child and returns through an ordinary exit. [Natural ordering](../slice_natural_order.vive) · [Rust and ownership comparisons](../../bench/slice-bound-sort/README.md)
-
-An equal-length shared slice can replace a vector interval or fill a checked mutable child in separate storage. Both interfaces preserve the completed prefix when the provider stops. The vector cursor transfers each old item for settlement. The mutable-child provider updates the original slot and can reuse its allocation. The compiler rejects source and destination loans from the same child. On this compiler it also rejects copying from one split child into its disjoint sibling. [Vector cursor](../slice_clone.vive) · [Checked provider](../slice_clone_by.vive) · [Rust ownership comparison](../../bench/clone-from-slice/README.md)
-
-Chunk-row views support indexed access without traversing earlier rows. The shared view is anchored to its source slice. The mutable visitor borrows the full-row region and remainder together and may edit the same row more than once. The reverse partition preserves row order after the short prefix. Rust exposes statically sized arrays and panics on zero width. [Implementation](../slice_chunk_rows.vive) · [Rust comparisons](../../bench/slice-chunks/rows/README.md)
-
-The first and last mutable chunk operations borrow a width-checked part of an existing mutable child. Their split variants lend both parts at once, in source order. Zero width visits an empty chunk. An oversized width refuses before calling the visitor. Rust encodes the width in its array type. [Implementation](../slice_chunks_mut.vive) · [Owning comparisons and costs](../../bench/slice-chunks/mutable/README.md#first-and-last-chunks)
-
-Two mutable range requests can now lend both selected regions of one buffer or existing child to a single checked callback. The callback receives the two ranges in the requested order, even when the second comes earlier in memory. A refusal leaves earlier visitor edits in place. The first library overloads accept exactly two ranges or indices. [Implementation](../slice_disjoint_mut.vive) · [Rust ownership histories and costs](../../bench/slice-disjoint/README.md)
-
-A mutable child can lend its first, last or indexed resident to a checked visitor. Forward and reverse walks restore the current resident before stopping on a refusal. These four rows use a scoped visitor; Rust returns exclusive references or an iterator. [Mutable resident visits](../../bench/slice-edit/README.md)
-
-An immutable slice of owned vectors can produce a concatenated vector, or a vector with a borrowed separator inserted between adjacent rows. Empty rows still have boundaries. Generic callers supply one clone for each borrowed item and can recover their completed prefix on interruption. A word provider supplies those copies directly. Arbitrary `Borrow` receivers and string joins remain outside this entry. [Provider](../slice_join.vive) · [Rust and custody comparison](../../bench/slice-join/README.md)
-
-For example, `slice_strip_prefix` returns a shared range anchored to its haystack. A Vive vector can reverse an interval in place, while Rust `reverse` also accepts an arbitrary mutable subslice. The table records that as limited. Generic mutable element and disjoint-range loans and several borrowed iterator adapters account for many missing entries. [Ownership and tests](../../bench/slice-match/README.md)
-
-Shared windows, chunks and reverse chunks iterate from either end without copying elements. The exact chunk iterators return the original short remainder. A zero width takes Vive’s ordinary refusal exit. Rust panics on that input, so all five constructors count as limited. [Checked windows](../../bench/slice-windows/README.md) · [Checked chunks](../../bench/slice-chunks/README.md)
-
-Mutable chunks own the original buffer until close. Forward, reverse and exact cursors have an exact remaining length and can visit from either end. The visitor borrows one chunk for the duration of the call. Taking the exact remainder consumes the cursor and returns the buffer, including any edits the visitor made before refusing. Rust lets a caller retain several yielded mutable borrows. Fixed-array chunk views remain separate. [Mutable chunks and Rust comparison](../../bench/slice-chunks/mutable/README.md)
-
-A standalone shared slice can now create a double-ended iterator. Its elements and unread suffix borrow the original descriptor, so a caller can keep an element reference after dropping the cursor. [Iterator implementation](../slice_iter.vive) · [Ownership and Rust checks](../../bench/slice-iter/README.md)
-
-The four shared predicate splitters return borrowed chunks of the original slice. Unbounded cursors can advance from either end. Bounded cursors yield the final remainder without invoking the predicate. The caller evaluates the predicate on each borrowed probe and passes its answer back, so these four methods count as limited. [Predicate splitting](../../bench/slice-split/README.md)
-
-Mutable predicate splitters own both their input and their predicate. Each visit lends an original bounded piece and returns the visitor on either exit. The unbounded and inclusive cursors accept alternating ends, while bounded cursors skip the predicate on their last piece. A predicate refusal keeps the unread interval and any state already updated by the predicate. [Five mutable split methods and Rust comparisons](../../bench/slice-split/mutable/README.md)
-
-Inclusive splitting keeps a separator at the end of its chunk. Forward traversal tests the final element. Reverse traversal begins its search one element earlier because the last element already belongs to the chunk being returned. Empty input yields no chunk. The Rust and Vive receivers compare predicate calls, chunk bounds and addresses in the original backing. [Checked implementation](../slice_split_inclusive.vive) · [Rust receiver](../../bench/slice-split-inclusive/stock.rs)
-
-An owning mutable slice cursor can take a one-sided range or either endpoint and keep the complementary interval. An invalid request leaves the remainder available. A valid empty range is still visited. On close, the cursor returns the whole buffer and the bounds of the remaining slice. [One-sided range implementation](../slice_take_mut.vive) · [Rust and cost comparisons](../../bench/slice-split/mutable/README.md#one-sided-mutable-ranges)
-
-Mutable adjacent grouping passes each pair to the predicate in its original left-to-right order, including when advancing from the back. Its owning cursor can mix directions and lends one mutable group at a time. An already-borrowed child can visit its groups in either direction, leaving the rest of the parent untouched. A predicate refusal retains the unread range. A visitor refusal keeps its edits and consumes the group. [Checked grouping](../slice_chunk_by_mut.vive) · [Rust and cost comparisons](../../bench/slice-chunk-by/README.md#mutable-groups)
-
-Adjacent grouping asks the caller about two neighboring elements in their original order, even during reverse traversal. The caller may retain a completed group or an earlier element reference while asking for the next group. An empty slice is sorted. For a nonempty slice, `is_sorted_by` needs only the first forward group and succeeds when that group covers the whole input. The receiver compares each predicate call and result with Rust for stateful and stateless predicates. [Checked implementation](../slice_chunk_by.vive) · [Rust receiver](../../bench/slice-chunk-by/stock.rs) · [Held-reference client](../../bench/slice-chunk-by/held.vive.in)
-
-A caller can supply the ordering or partition predicate for each borrowed resident. A projected-key search uses the same probe and computes its key in the caller. The search table cites `56a166fc` for these three rows. Its checks compare each comparison ordinal and the final position with Rust 1.88. [Checked search](../slice_search_by.vive) · [Rust comparison cases](../../bench/slice-search-by/check.py)
-
-An owning boxed slice can transfer its backing allocation to a vector. The resulting capacity equals the slice length. [Boxed-slice conversions](../../bench/boxed-slice/README.md)
-
-A synchronous `split.call` lends the two checked halves of one initialized vector and restores the owner after the callback. Within a child, `slice.swap` checks child-relative positions and `slice_reverse_mut<T>` reverses its original residents. Both halves stay tied to the call. [Exclusive child implementation](../mutable_slice.vive) · [Owning-element receiver](../../bench/typed-slice-loans/lexical/check_swap.py)
-
-A nominal comparator compares borrowed neighbors using the opaque three-valued `Ordering`. The same method sorts a mutable child in place. A temporary shared view of that child must end before the next write, and a refused comparison keeps every original element in the vector. The method table counts both operations as limited because Rust accepts mutable closures. [Scoped sorting and Rust comparison](../../bench/slice-bound-sort/README.md) · [Shared sortedness](../slice_order_by.vive)
-
-Rank selection places the pivot at its requested child-relative index. The checked operation preserves both the full set of residents and the untouched sibling. Rust returns three mutable borrows, while the Vive caller continues with its lexical child and can borrow a shared view before its next write. [Rank implementation](../slice_unstable_by.vive) · [Owning selection and comparator refusals](../../bench/slice-bound-sort/check_select_owners.py)
-
-A stable sort of the child also accepts a nominal comparator. It recognizes ascending and strictly descending runs, merges original indices, then applies the permutation after comparison finishes. If either scratch allocation fails, it merges the original residents in place. Equal keys retain encounter order on ordinary comparator refusal as well as success. [Stable implementation](../slice_stable_by.vive) · [Rust and ownership comparisons](../../bench/slice-bound-sort/README.md#stable-comparator-sorting)
-
-A mutable child can be split again at a relative cut. `slice_split_first_mut` and `slice_split_last_mut` pass the selected endpoint first and the remainder second. A visitor can edit both ranges before returning or refusing. The endpoint receiver exchanges both original residents with supplied owning values. A child can also rotate left or right in place. [Checked endpoint exchanges](../../bench/typed-slice-loans/lexical/end_exchanges.vive) · [Rotation and measurements](../../bench/typed-slice-loans/lexical/README.md#nested-splits-and-rotation)
-
-A cached projection runs at most once per resident. A separate entry accepts keys that must be explicitly settled. It settles every acquired key on success or refusal, including after a settlement declines. The original child stays in encounter order until projection, scratch allocation and settlement finish. [Cached-key implementation](../slice_stable_by.vive) · [Rust, ownership and allocation comparison](../../bench/slice-bound-sort/check_cached_owners.py)
+For example, Rust's `iter_mut` lets callers retain several disjoint mutable references. Vive lends one element per callback, so the TSV classifies the method as limited. The counts describe API correspondence. Each linked comparison records the compiler and inputs used for its own behavioral checks.
