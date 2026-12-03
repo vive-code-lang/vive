@@ -5,9 +5,9 @@ import ViveProofs.Inference.Shadowing
 import ViveProofs.Inference.Discovery.Examples
 import ViveProofs.Inference.Discovery.Replacement.Finish
 import ViveProofs.Inference.Discovery.Conditional.Aliases
-import ViveProofs.Inference.Headers.Decide
+import ViveProofs.Inference.Headers.Guarded.Paths
 import ViveProofs.Inference.Persistence.Admission
-import ViveProofs.Inference.Persistence.Published
+import ViveProofs.Inference.Persistence.Frontend
 import ViveProofs.Inference.Templates.Packed
 import ViveProofs.Inference.Templates.Original
 import ViveProofs.Inference.Templates.Purity.Sites
@@ -59,6 +59,20 @@ import ViveProofs.Inference.Templates.Termination
     receivers are anchored, `ground_obtains` uses ordinary
     pointwise lexical equations. `inputs_order` permits any
     reordering of the bodies in one prepared signature table.
+
+    `Headers.Guarded.Has` and `Typed` describe ground nominal typing
+    with fields, Result propagation, ordered calls and lexical aliases.
+    `WellTyped.equations` derives compatible guarded equations at
+    declaration names and parameter positions. `typed_order` gives
+    allocation-independent answers with just one such typing.
+    When every read has a determined receiver providing the selected
+    member, `typed_principal` proves that choosing a type for each free
+    discovery class generates exactly all joint source typings.
+    `Anchored.covered` gives a path criterion for this case.
+    `Persistence.restored_authored` carries the answers through the
+    ordinary frontend of a restored module graph. `Published.exact`
+    identifies the final environment signature of any fully settled
+    monomorphic declaration with its header in every ground typing.
 
     For S-INFER-001/002/004, `Discovery.inferred_iff` proves that
     the production worklist determines an original input or result slot

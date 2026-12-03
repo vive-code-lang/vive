@@ -122,6 +122,32 @@ derives the relevant clause through arbitrary local aliases.
 private-input pass. [Dependency
 paths](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Paths.lean) · [Aliases](../../proofs/lean/ViveProofs/Inference/Discovery/Conditional/Aliases.lean)
 
+`Headers.Guarded.Has` and `Typed` give ground nominal typing rules
+for this grammar. A local use reads its binding. Each actual of a
+monomorphic call has the type of the formal at the same position.
+A field requires the member on the receiver's type, and propagation
+requires a Result with the chosen success type. `WellTyped.equations`
+derives compatible guarded equations from a single such typing.
+`installed_sound` proves that every ground typing agrees with
+every slot the pass installs. Given legal headers and distinct
+declarations, `typed_order` also proves that separate preparations
+in different orders give the same types by name and position.
+[Ground typing](../../proofs/lean/ViveProofs/Inference/Headers/Guarded/Typing.lean) · [Equation generation](../../proofs/lean/ViveProofs/Inference/Headers/Guarded/Derivation.lean)
+
+If the equations determine the receiver of each projection and its
+type provides the selected component, `typed_principal` gives a
+principal substitution. Assigning a nominal type to each free
+class of the discovery forest generates exactly all joint ground
+typings of the resolved declarations. An eligible omitted slot
+gets type `T` exactly when every typing assigns it `T`. This
+criterion includes the constraints shared among recursive helpers.
+`Anchored.covered` establishes the receiver condition from paths
+starting at annotations or ordinary equations. Those paths can
+cross any number of caller arguments and earlier projections.
+These judgments express discovery's nominal type requirements.
+Subsequent compiler passes check arithmetic, effects and ownership.
+[Principal substitution](../../proofs/lean/ViveProofs/Inference/Headers/Guarded/Principal.lean) · [Source paths](../../proofs/lean/ViveProofs/Inference/Headers/Guarded/Paths.lean)
+
 A known field supplies its declared type to the right side of a field
 replacement. When a whole variable is replaced before its type is
 known, discovery records the two slots. After resolving independent
@@ -422,6 +448,8 @@ head to be unambiguous under every expected type. [Lane recognition](../../proof
 
 `prepare_iff` states the conditions on parameter names, origins, modes
 and return annotations that make the production header pass succeed.
+`setup_iff` gives the same criterion through private type installation
+for all statement forms.
 Given legal headers and one compatible assignment, `infer_positions`
 proves that an eligible hole has type `T` after private discovery exactly
 when every assignment gives it `T`. The compiler establishes the bounds
@@ -442,6 +470,17 @@ type supplied to the body checker agrees with the emitted result for
 every supported statement form. Conversion hints can determine
 additional inputs during ordinary solving. [Checked signatures](../../proofs/lean/ViveProofs/Inference/Templates/Sources.lean) ·
 [Body return type](../../proofs/lean/ViveProofs/Inference/Persistence/Result.lean)
+
+For a restored module graph admitted by the ordinary frontend,
+`Persistence.restored_authored` identifies each monomorphic procedure
+at its source path and its entry in the final type environment.
+Linking establishes distinct names, and the emitted row keeps the
+authored parameter names in order. `Published.guarded` follows any
+written or eligible forced type to that environment entry. If the
+source equations settle the whole header under the principal
+substitution criterion, `Published.exact` identifies the entire
+published signature with its name, parameter types and result
+in every ground typing. [Emitted contract](../../proofs/lean/ViveProofs/Inference/Persistence/Authored.lean) · [Frontend table](../../proofs/lean/ViveProofs/Inference/Persistence/Frontend.lean)
 
 Installation admits copyable scalars, records and outcomes. A resource
 hole requires an eligible private `view` position and a prepared
