@@ -390,13 +390,15 @@ own arithmetic too.
 
 ### Keep private state between C or C++ calls
 
-Use a leading `edit state:slots<T>` input for an unbanked procedure.
+Use a leading `edit state:slots<T>` input. The handle owns the store
+across calls. Any auxiliary banks the worker needs belong to one call.
 The store must stay live on both ordinary exits. Its residents must
 support disposal and contain no call-scoped loans.
 
 For a single resident, include `slot_state` in the standard modules.
-The [queue example](../tests/integration/packages/queue/) uses a private
-constructor and editor for a record owning a deque.
+The [queue example](../tests/integration/packages/queue/) keeps a deque
+of heap owners. Resetting the handle releases any items left in the
+queue. Use `Deque<word>` to store scalar values directly.
 
 ```vive
 fn queue(edit state:slots<Queue>, push value:word) -> out:word

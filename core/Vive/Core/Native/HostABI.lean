@@ -274,6 +274,15 @@ def checkSymbol (symbol : String) (runtimeLinked : Bool) : Result Unit := do
 def stateSlot? (entry : Proc) :=
   entry.args.head?.filter fun s => s.live && (s.ty matches .slots _)
 
+/-- Only the store survives a call. Its worker can use the usual fresh banks. -/
+private def checkState (graph : Checked) (entry : Proc) (s : Slot) (byValue : Bool) : Result Unit := do
+  entry.checkHostEntry [s]
+  if byValue then throw "a state export requires the status ABI"
+  unless entry.liveOnExit true s && entry.liveOnExit false s && (s.ty.dropParams graph.records).isSome do
+    throw "a state export must return its disposable slot store on both ordinary exits"
+  if (← reachableTypes graph [s.ty]).any Ty.isBorrowed then
+    throw "persistent state cannot contain a call-scoped borrow"
+
 def workerCall (m : Module) (name : String) (persistent : Bool) (exposed : List (Slot × Nat))
     (banks : String) : String :=
   let values := m.inputs.getD name []
@@ -299,13 +308,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     return ← copiedBuffer layout entry symbol target protectCancellation mayFault module.fpEnvironment embedded byValue workspace module.frames
   if workspace then throw "workspace export requires a copied owner input"
   let state := stateSlot? entry
-  if let some s := state then
-    entry.checkHostEntry [s]
-    unless !byValue && !banked && entry.liveOnExit true s && entry.liveOnExit false s &&
-      (s.ty.dropParams module.graph.records).isSome do
-      throw "a state export must return its disposable slot store on both ordinary exits"
-    if (← reachableTypes module.graph [s.ty]).any Ty.isBorrowed then
-      throw "persistent state cannot contain a call-scoped borrow"
+  if let some s := state then checkState module.graph entry s byValue
   let args := entry.args.zipIdx
   let exposed := if state.isSome then args.drop 1 else args
   let outputs ← if state.isNone then entry.hostSuccessResults true else do
