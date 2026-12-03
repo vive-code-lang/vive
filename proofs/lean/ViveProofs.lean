@@ -73,6 +73,7 @@ import ViveProofs.Traversal.Scheduled
 import ViveProofs.Traversal.Stores
 import ViveProofs.Turing
 import ViveProofs.Typing
+import ViveProofs.Typing.Producer.Induction
 import ViveProofs.Typing.Producer.Positions
 import ViveProofs.Typing.Producer.Products
 import ViveProofs.Wire
