@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Family.Block
+import Vive.Surface.Frame.Family.Named
 import Vive.Surface.Frame.Family.Directive
 import Vive.Surface.Frame.Family.Template
 import Vive.Surface.Frame.Operands
@@ -54,17 +55,6 @@ private def expandLine (file : String) (origin : RowOrigin) (row : String) (inde
     i := row.next i
   return out
 
-structure DeclarationFamily where
-  parameters : Array String
-  body : Array String
-  file : String
-  firstLine : Nat
-  indent : Nat
-  statements : Bool
-  arithmetic : Source.WordArithmetic
-
-abbrev DeclarationFamilies := Std.HashMap String DeclarationFamily
-
 def arithmeticMode? (line : Substring) : Option Source.WordArithmetic :=
   if !FamilyDirective.starts line "arithmetic" then none else
     match Source.lineTokens line with
@@ -112,14 +102,7 @@ private def collectFamilies (path : String) (lines : Array String) (hidden : Std
     i := i+1
     unless FamilyDirective.defines header.toSubstring do continue
     let statements := FamilyDirective.starts header.toSubstring "fragment"
-    let read := do
-      Surface.expect (if statements then "fragment" else "family")
-      let n ← Surface.identifier
-      Surface.expect "("
-      let args ← if ← Surface.accept ")" then pure #[] else Family.parameters true
-      Surface.expect "<eof>"
-      return (n,args)
-    let ((n,args),_) ← Pass.finish read {path,tokens := ← lexFrame path header i}
+    let (n,args) ← DeclarationFamily.readLine (DeclarationFamily.header statements) path header i
     if families.contains n.text then failAt path n.toSite "S_SYNTAX" s!"duplicate family '{n.text}'"
     let ⟨_,stop,indent,body⟩ ← FamilyBody.read path lines i
     for j in [:body.size] do
@@ -136,21 +119,6 @@ private def collectFamilies (path : String) (lines : Array String) (hidden : Std
 def declarationFamilies (path source : String) : Except String DeclarationFamilies :=
   let (lines,hidden) := Source.Comments.templateRows source
   collectFamilies path lines hidden
-
-private def application (path line : String) (number : Nat) (families : DeclarationFamilies) (statements := false) : Except String (String × DeclarationFamily × Std.HashMap String String) := do
-  let read := do
-    Surface.expect (if statements then "expand" else "instantiate")
-    let name ← Surface.identifier
-    let some family := families[name.text]? | Surface.syntaxError name s!"unknown declaration family '{name.text}'"
-    if family.statements != statements then Surface.syntaxError name "template used in the wrong context"
-    Surface.expect "("
-    let mut bindings := {}
-    for i in [:family.parameters.size] do
-      if i > 0 then Surface.expect ","
-      bindings := bindings.insert family.parameters[i]! (← Family.value)
-    Surface.expect ")"; Surface.expect "<eof>"
-    return (name.text,family,bindings)
-  return (← Pass.finish read {path,tokens := ← lexFrame path line number}).1
 
 def DeclarationFamily.row (family : DeclarationFamily) (j : Nat)
     (bindings : Std.HashMap String String) (indentation := "") : ExpandedRow :=
@@ -237,7 +205,7 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
       expanded := true
       i := FamilyBody.limit lines (i+1)
     else if FamilyDirective.starts line.toSubstring "instantiate" then
-      let (_,family,bindings) ← application path line (i+1) families
+      let ⟨_,family,bindings⟩ ← DeclarationFamily.application path line (i+1) families
       let mut mode := family.arithmetic
       if mode != arithmetic then
         rows := rows.push ⟨modeLine mode,{number := i+1}⟩
@@ -284,7 +252,7 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
           let file := origin.file.getD path
           let text := current.text
           let remap := LocatedMessage.locate (fun line => if line == origin.number then some origin else none) (some file)
-          let (n,fragment,bindings) ← (application file text origin.number families true).mapError remap
+          let ⟨n,fragment,bindings⟩ ← (DeclarationFamily.application file text origin.number families true).mapError remap
           let indentation := text.take (text.length-text.trimLeft.length)
           if active.contains n then
             let col := origin.column (indentation.length+1)

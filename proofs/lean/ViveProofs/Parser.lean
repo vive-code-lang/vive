@@ -4,7 +4,7 @@ import ViveProofs.Parser.Total.Diagnostics
 import ViveProofs.Parser.Layout.Retained.Physical
 import ViveProofs.Parser.Layout.Template.Binding
 import ViveProofs.Parser.Layout.Calls.Holes
-import ViveProofs.Parser.Family.Block.Read
+import ViveProofs.Parser.Family.Checked
 import ViveProofs.Parser.Family.Directive.File
 import ViveProofs.Parser.Layout.Stack
 import ViveProofs.Parser.Layout.Locations
@@ -111,6 +111,13 @@ consumption of its tokens, and the maximal following template body.
 `Family.Body.result_iff` also identifies the first row with insufficient
 indentation or the location of an empty template. `Body.authored`
 locates every member at a physical row of the original source.
+`Family.Declared.header_iff` and `application_iff` specify complete
+reads of named family and fragment headers and their applications.
+The resulting document fixes the template and context. For distinct
+formal names, `Document.bindings` recovers a one-to-one association
+between formal and actual positions with an exact environment lookup.
+`signature_checked` and `application_checked` give located diagnostics
+for malformed inputs.
 `Captured.authored` identifies the exact indexed LF-delimited source
 interval. `AuthoredAt.step` shows that the forward loader at this row
 and header uses precisely the tokens in the retained catalog.
