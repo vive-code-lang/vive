@@ -126,6 +126,18 @@ fn caller(edit lane:mutbytes, val n) -> x y end
     assert list(data) == [5, 1, 2, 2, 4], list(data)
 
 
+def check_return_order(work):
+    fn = export(work, """places: word
+fn bump edit pos -> result
+  result = pos
+  pos +%= 1
+fn caller val n -> pos result input
+  pos = n
+  return pos, bump(edit pos)?, pos
+""", [WORD])
+    assert observe(fn, 5) == (5, 5, 6)
+
+
 def check_window_expressions(work):
     fn = export(work, """places: word
 fn first(src:bytes) -> n = src[0]?
@@ -159,6 +171,8 @@ fn caller [wrapping] (src:bytes, val x) -> a b checked
 def main():
     with tempfile.TemporaryDirectory() as directory:
         check_scalar_order(Path(directory))
+    with tempfile.TemporaryDirectory() as directory:
+        check_return_order(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         check_window_expressions(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
