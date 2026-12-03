@@ -17,27 +17,32 @@ open Waiting.Network (Covered Budget)
 open Interference (Source)
 open FrameOccupancy.Composition (Inputs)
 
-structure Certificate (src : Program) (graph : Checked) (name : String) where
+structure Plan (src : Program) (graph : Checked) (name : String) where
   scope : Hosted.Certificate src graph name
   ready : Runnable.Certificate src graph scope.proc scope.frame.names
   closed : graph.procs.all (·.decl.nativeLeaf.isNone)
   network : Covered graph scope.proc
-  squares : network.states.all (compatible graph)
 
-def certify (src : Program) (p : Checked) (name : String) : Result (Certificate src p name) := do
+def plan (src : Program) (p : Checked) (name : String) : Result (Plan src p name) := do
   if closed : p.procs.all (·.decl.nativeLeaf.isNone) then
     let scope ← (Hosted.certify src p name).mapError reprStr
     let network ← Waiting.Network.certify p scope.proc
-    if squares : network.states.all (compatible p) then
-      let grants ← (Authority.certify p).mapError reprStr
-      let ready ← (Runnable.certify src p name scope.proc scope.frame.names scope.resolved grants).mapError reprStr
-      return ⟨scope,ready,closed,network,squares⟩
-    throw "the network admits a pair of worker actions without a commutation proof"
+    let grants ← (Authority.certify p).mapError reprStr
+    let ready ← (Runnable.certify src p name scope.proc scope.frame.names scope.resolved grants).mapError reprStr
+    return ⟨scope,ready,closed,network⟩
   throw "the graph has native providers"
+
+structure Certificate (src : Program) (graph : Checked) (name : String) extends Plan src graph name where
+  squares : network.states.all (compatible graph)
+
+def certify (src : Program) (p : Checked) (name : String) : Result (Certificate src p name) := do
+  let c ← plan src p name
+  if squares : c.network.states.all (compatible p) then return ⟨c,squares⟩
+  throw "the network admits a pair of worker actions without a commutation proof"
 
 theorem Certificate.connection (cert : Certificate src p name) (typed : Inputs p.records cert.scope.proc.decl args) :
     Connection (Source.entry p cfg policy cert.scope.proc args m) := by
-  obtain ⟨scope,run,closed,network,squares⟩ := cert
+  obtain ⟨⟨scope,run,closed,network⟩,squares⟩ := cert
   obtain ⟨answers,accepts⟩ := Runnable.localProviders (driver := Hosted.closed) (names := scope.frame.names) closed
   obtain ⟨held,world⟩ := Authority.start run.authority scope.proc run.member (Runnable.grants scope.proc) run.fresh args m 17
   refine ⟨Runnable.ordinary scope run typed answers accepts,?_,?_⟩

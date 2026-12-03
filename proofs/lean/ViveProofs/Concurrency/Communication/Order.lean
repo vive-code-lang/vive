@@ -19,9 +19,11 @@ def count (c : Source) := turns c.graph c.cfg c.policy c.start c.world
 
 def Governed (p : Checked) (w : World) (t : Task) := ∃ (plan : Authority.Plan p) (id : Nat) (d : Vive.Standard.Territory) (q : CheckedProc), Authority.Ready plan id w.protocols d q t
 
+abbrev Permission (c : Source) := ∀ {t w}, Reached c (t,w) → Governed c.graph w t
+
 structure Connection (c : Source) : Prop where
   progress : Runnable.Throughout c.graph c.cfg c.policy Hosted.closed c.start c.world () (fun _ _ => true)
-  grants : ∀ {t w}, Reached c (t,w) → Governed c.graph w t
+  grants : Permission c
   legal : ∀ {t w}, Reached c (t,w) → Interference.Full.Safe t ∧ Interference.Full.Independent (productive c.graph c.cfg c.policy) w t
 
 theorem Connection.diamond (h : Connection c) : Diamond (Edge c) := by
@@ -36,7 +38,7 @@ theorem terminal {c : Source} : Normal (Edge c) (.returned stop hs bs,w) := by
   rintro _ ⟨_,no,_⟩
   cases stop <;> contradiction
 
-private theorem Connection.walk {c : Source} (conn : Connection c) (prior : Reached c (t,w))
+private theorem walk {c : Source} (permit : Permission c) (prior : Reached c (t,w))
     (ran : Schedule.run c.graph c.cfg c.policy t w ticks = .ok (u,z)) :
     Chain (Edge c) (t,w) (turns c.graph c.cfg c.policy t w ticks) (u,z) := by
   induction ticks generalizing t w with
@@ -46,7 +48,7 @@ private theorem Connection.walk {c : Source} (conn : Connection c) (prior : Reac
     · obtain ⟨⟨s,v⟩,one,tail⟩ := Result.bind_ok ran
       simp only [turns,live,ne_eq,not_true_eq_false,if_false,one]
       by_cases wait : Waiting.blocked c.cfg w.protocols t i
-      · obtain ⟨_,_,_,_,held⟩ := conn.grants prior
+      · obtain ⟨_,_,_,_,held⟩ := permit prior
         cases (Waiting.blocked_step held wait).symm.trans one
         simpa [wait] using ih prior tail
       · rw [if_neg wait]
@@ -57,9 +59,13 @@ private theorem Connection.walk {c : Source} (conn : Connection c) (prior : Reac
       simp only [turns,if_pos live]
       exact .stop
 
+theorem Permission.path (permit : Permission c) (ran : c.run ticks = .ok (u,z)) :
+    Chain (Edge c) (c.start,c.world) (count c ticks) (u,z) :=
+  walk permit ⟨[],rfl⟩ ran
+
 theorem Connection.path (conn : Connection c) (ran : c.run ticks = .ok (u,z)) :
     Chain (Edge c) (c.start,c.world) (count c ticks) (u,z) :=
-  conn.walk ⟨[],rfl⟩ ran
+  Permission.path conn.grants ran
 
 theorem Connection.unique (conn : Connection c) (first : c.run xs = .ok (.returned stop hs bs,w))
     (second : c.run ys = .ok (.returned s h b,z)) :
