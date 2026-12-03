@@ -18,17 +18,28 @@ def Decision.both {a b : Inputs → Prop} (l : Option (Decision f a)) (r : Optio
 def Decision.iff {a b : Inputs → Prop} (r : Decision f a) (eq : ∀ v, a v ↔ b v) : Decision f b :=
   ⟨r.val, fun v h => (eq v).symm.trans (r.property v h)⟩
 
+def Term.bias (x : Term) := Term.binary .xor x (.lit SignedWord.sign)
+
+@[simp] theorem Term.eval_bias : (Term.bias x).eval v = SignedWord.bias (x.eval v) := by
+  simp [Term.bias,SignedWord.bias,Term.eval,Bin.eval]
+
+def Domain.term (d : Domain) (x : Term) := if d.signed then x.bias else x
+
+@[simp] theorem Domain.eval_term (d : Domain) (x : Term) : (d.term x).eval v = d.carrier (x.eval v) := by
+  unfold term carrier; split <;> simp
+
 def Domain.tests (d : Domain) (x : Term) : List Test :=
-  [⟨.atMost,.lit d.lo,x⟩,⟨.atMost,x,.lit d.hi⟩]
+  [⟨.atMost,.lit d.lo,d.term x⟩,⟨.atMost,d.term x,.lit d.hi⟩]
 
 theorem Domain.tests_iff (d : Domain) (x : Term) :
     Facts.holds (d.tests x) v ↔ d.contains (x.eval v) := by
-  simp [Facts.holds,tests,Test.holds,Term.eval,WordRelation.holds,contains,UInt64.le_iff_toNat_le]
+  simp [Facts.holds,tests,Test.holds,Term.eval,WordRelation.holds,between,UInt64.le_iff_toNat_le]
 
 def within? (f : Facts) (x : Term) (d : Domain) :
     Option (Decision f fun v => d.contains (x.eval v)) := do
-  let ok ← Decision.both (f.decide? ⟨.atMost,.lit d.lo,x⟩) (f.decide? ⟨.atMost,x,.lit d.hi⟩)
-  return ok.iff fun _ => by simp [Domain.contains,Test.holds,Term.eval,WordRelation.holds,UInt64.le_iff_toNat_le]
+  let w := d.term x
+  let ok ← Decision.both (f.decide? ⟨.atMost,.lit d.lo,w⟩) (f.decide? ⟨.atMost,w,.lit d.hi⟩)
+  return ok.iff fun _ => by simp [w,Domain.between,Test.holds,Term.eval,WordRelation.holds,UInt64.le_iff_toNat_le]
 
 private def guard (k : Arithmetic) (x y : Term) : Test :=
   match k with

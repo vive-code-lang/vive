@@ -151,7 +151,7 @@ def Block.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (returns
   | .count name endpoint a :: tail =>
     let d ← scalarDomain types fn endpoint.site
     let value ← Scalar.read types fn endpoint
-    let body ← read types fn returns ((name.text,⟨0,d.hi⟩)::locals) a.toList
+    let body ← read types fn returns ((name.text,⟨0,d.hi,false⟩)::locals) a.toList
     return .count name d value body (← read types fn returns locals tail)
   | s :: _ => throw s!"unsupported lexical statement at {s.site.line}:{s.site.column}"
 termination_by sizeOf xs

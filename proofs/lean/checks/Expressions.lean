@@ -27,3 +27,11 @@ run_cmd
   let model := Program.ofModule counted.front.checked
   unless model.execute 6 (some "capture_bound") [4,0,0] == some ([],some 4) do
     throwError "expected four visits to the captured range"
+
+  -- The remainder can be published when the mathematical quotient
+  -- exceeds the signed carrier. Each operation has its own guard.
+  let divided ← Vive.Source.load "../../surface/tests/numeric/signed/divmod/source.vive"
+  for (name, expected) in [("quotient",none),("remainder",some (0 : UInt64))] do
+    let division ← IO.ofExcept (Document.certifyFiles divided name)
+    let actual := (Program.ofModule division.front.checked).execute 1 (some name) [UInt64.ofNat (2^63),-1]
+    unless actual == some ([],expected) do throwError "unexpected signed {name} at min / −1"

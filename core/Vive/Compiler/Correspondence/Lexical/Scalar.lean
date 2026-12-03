@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Computation
-import Vive.Compiler.Correspondence.Word
-import Vive.Core.IR.Comparison
-import Vive.Surface.Types
+import Vive.Compiler.Correspondence.Lexical.Domain
+import Vive.Compiler.Correspondence.SignedWord.Operations
 
 /-! Scalar expressions in a resolved lexical scope. Reading a name uses
     its nearest binding. An operator's mathematical result must satisfy
@@ -55,34 +54,6 @@ theorem Scope.assign_map (f : α → β) (xs : Scope α) (name : Binding) (value
     rcases pair with ⟨k,v⟩
     by_cases h : name = k <;> simp_all [mapValues,assign]
 
-structure Domain where
-  lo : UInt64
-  hi : UInt64
-  deriving DecidableEq, Repr, Inhabited
-
-def Domain.word : Domain := ⟨0, UInt64.ofNat (2^64-1)⟩
-def Domain.boolean : Domain := ⟨0,1⟩
-
-def Domain.unsigned (d : Surface.NumericDomain) := 0 ≤ d.lower ∧ d.lower ≤ d.upper ∧ d.upper < 2^64
-instance : Decidable (Domain.unsigned d) := by unfold Domain.unsigned; infer_instance
-
-def Domain.of (d : Surface.NumericDomain) : Domain := ⟨d.lower.toNat.toUInt64,d.upper.toNat.toUInt64⟩
-
-def Domain.read (types : Surface.TypeEnv) (ty : Surface.Ty) : Result Domain := do
-  if ty == .named "Bool" then return .boolean
-  let some dom := types.domain ty | throw s!"expected a scalar, found {ty.spelling}"
-  if unsigned dom then return .of dom
-  throw s!"expected an unsigned domain, found {ty.spelling}"
-
-def Domain.contains (d : Domain) (w : UInt64) := d.lo ≤ w ∧ w ≤ d.hi
-instance : Decidable (Domain.contains d w) := by unfold Domain.contains; infer_instance
-
-theorem Domain.contains_iff (d : Surface.NumericDomain) (h : unsigned d) :
-    (of d).contains w ↔ d.lower ≤ (w.toNat : Int) ∧ (w.toNat : Int) ≤ d.upper := by
-  simp only [of,contains,UInt64.le_iff_toNat_le,UInt64.toNat_ofNat']
-  unfold unsigned at h
-  omega
-
 def relation : String → Option WordRelation
   | "<" => some .less | "<=" => some .atMost | ">" => some .greater | ">=" => some .atLeast
   | "==" => some .equal | "!=" => some .different | _ => none
@@ -92,12 +63,19 @@ instance (r : WordRelation) (a b : Nat) : Decidable (r.holds a b) := by
 
 def boolWord (x : Bool) : UInt64 := if x then 1 else 0
 
+def operation (signed : Bool) (token : String) (x y : UInt64) :=
+  if signed then SignedWord.calculate token x y else Word.applyWord token false x y
+
+def comparison (signed : Bool) (r : WordRelation) (x y : UInt64) :=
+  if signed then boolWord (SignedWord.holds r (SignedWord.integer x) (SignedWord.integer y))
+  else boolWord (r.holds x.toNat y.toNat)
+
 inductive Scalar where
   | lit (w : UInt64)
   | var (name : Binding)
   | restrict (range : Domain) (arg : Scalar)
-  | binary (token : String) (a b : Scalar)
-  | compare (op : WordRelation) (a b : Scalar)
+  | binary (token : String) (a b : Scalar) (signed : Bool := false)
+  | compare (op : WordRelation) (a b : Scalar) (signed : Bool := false)
   | choose (test yes no : Scalar)
   | invoke (name : String) (args : List Scalar)
   deriving Inhabited
@@ -109,10 +87,10 @@ def Scalar.eval (vars : Scope) : Scalar → Computation (Option UInt64)
   | .var name => .done (vars.lookup name)
   | .restrict range a => (eval vars a).thenSome fun x =>
     .done (if range.contains x then some x else none)
-  | .binary op a b => (eval vars a).thenSome fun x =>
-    (eval vars b).thenSome fun y => .done (Word.applyWord op false x y)
-  | .compare r a b => (eval vars a).thenSome fun x =>
-    (eval vars b).thenSome fun y => .done (some (boolWord (r.holds x.toNat y.toNat)))
+  | .binary op a b signed => (eval vars a).thenSome fun x =>
+    (eval vars b).thenSome fun y => .done (operation signed op x y)
+  | .compare r a b signed => (eval vars a).thenSome fun x =>
+    (eval vars b).thenSome fun y => .done (some (comparison signed r x y))
   | .choose test yes no => (eval vars test).thenSome fun x =>
     if x = 1 then eval vars yes else eval vars no
   | .invoke name args => (Scalar.operands vars args).thenSome fun xs => .ask name xs .done
@@ -123,6 +101,10 @@ def Scalar.operands (vars : Scope) : List Scalar → Computation (Option (List U
     (Scalar.operands vars xs).thenSome fun ws => .done (some (w::ws))
 
 end
+
+def Scalar.cast (fromSigned : Bool) (toDomain : Domain) (e : Scalar) :=
+  let inner := if fromSigned = toDomain.signed then e else e.restrict .nonnegative
+  inner.restrict toDomain
 
 def scalarDomain (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (s : Surface.Site) : Result Domain := do
   let some info := fn.exprs[s.key]? | throw s!"missing type at {s.line}:{s.column}"
@@ -139,24 +121,33 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
   | .boolean _ b => return .lit (boolWord b)
   | .name token => return .var (.named token.text)
   | .unary op arg =>
-    let arg ← read types fn arg
-    if op.text == "!" then return .choose arg (.lit 0) (.lit 1)
+    let value ← read types fn arg
+    if op.text == "!" then return .choose value (.lit 0) (.lit 1)
     if op.text == "-" then
-      return .restrict (← scalarDomain types fn op.toSite) (.binary "-" (.lit 0) arg)
+      let d ← scalarDomain types fn op.toSite
+      if d.signed then
+        if let .literal _ n := arg then
+          if n ≤ 2^63 then return .lit (SignedWord.encode (-(n : Int)))
+          throw "negative literal exceeds the signed carrier"
+      return .restrict d (.binary "-" (.lit 0) value d.signed)
     throw s!"unsupported unary operator '{op.text}'"
   | .binary op a b =>
     let lhs ← read types fn a
     let rhs ← read types fn b
     if op.text == "&&" then return .choose lhs rhs (.lit 0)
     if op.text == "||" then return .choose lhs (.lit 1) rhs
-    if let some r := relation op.text then return .compare r lhs rhs
-    return .restrict (← scalarDomain types fn op.toSite) (.binary op.text lhs rhs)
+    if let some r := relation op.text then
+      let d ← scalarDomain types fn a.site
+      return .compare r lhs rhs d.signed
+    let d ← scalarDomain types fn op.toSite
+    return .restrict d (.binary op.text lhs rhs d.signed)
   | .propagate _ arg => read types fn arg
   | .call op args =>
     match (fn.exprs[op.toSite.key]?).bind (·.call) with
     | some (.convert ty) =>
       if arity : args.size = 1 then
-        return .restrict (← Domain.read types ty) (← read types fn args[0])
+        let d ← scalarDomain types fn args[0].site
+        return .cast d.signed (← Domain.read types ty) (← read types fn args[0])
       throw "conversion requires one operand"
     | some (.procedure n) =>
       let operands ← args.mapM (read types fn)
