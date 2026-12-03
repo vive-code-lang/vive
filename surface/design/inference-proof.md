@@ -213,6 +213,23 @@ hold before the consumer requests any workers. The rigid contract
 includes successful ordinary body inference and the numeric requirements
 it returned. [Payload decision](../../proofs/lean/ViveProofs/Inference/Package/Payload.lean) · [Required rows](../../proofs/lean/ViveProofs/Inference/Package/Load.lean)
 
+`Package.Workers.load_iff` describes consumption of the scheme
+tables throughout a package's module scope. Each definition
+contributes its canonical public name. Each external definition
+also contributes one linked source unit in table traversal order.
+`Templates.checkUnits_instances` retains the entire instance
+report, including exact nominal types and request locations, after
+effects and ownership checking. `Workers.request` identifies the
+physical symbol assigned to a public request from that report.
+`Workers.arguments_iff` says that within a consumer two symbols
+coincide exactly when both requests select the same declaration
+and nominal domain. `Workers.consumer_apart` distinguishes a
+public instance from workers in every other consumer package.
+`Workers.apart_member` separates these symbols from every ordinary
+member. The physical name contains a length-prefixed, escaped
+consumer identity followed by the encoded worker. [Imported
+units](../../proofs/lean/ViveProofs/Inference/Package/Workers/Sources.lean) · [Pipeline](../../proofs/lean/ViveProofs/Inference/Templates/Pipeline.lean) · [Physical names](../../proofs/lean/ViveProofs/Inference/Package/Workers/Names.lean) · [Requested worker](../../proofs/lean/ViveProofs/Inference/Package/Workers/Required.lean)
+
 `Package.Intervals.check_iff_domain` proves that after the isolated
 header, lexical and rigid body checks, the final admission condition
 is the existence of a legal signed or unsigned interval satisfying the

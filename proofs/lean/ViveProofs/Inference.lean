@@ -11,7 +11,8 @@ import ViveProofs.Inference.Templates.Packed
 import ViveProofs.Inference.Templates.Original
 import ViveProofs.Inference.Templates.Purity.Sites
 import ViveProofs.Inference.Package.Archive.Producer
-import ViveProofs.Inference.Templates.Origins
+import ViveProofs.Inference.Package.Workers.Inputs
+import ViveProofs.Inference.Package.Workers.Required
 import ViveProofs.Inference.Templates.Termination
 
 /-! Surface constraint generation for the scalar expression fragment of
@@ -146,6 +147,16 @@ import ViveProofs.Inference.Templates.Termination
     that editing any character within its source window changes the
     logical API. `Issued.readback` connects that exact declaration
     text with its parser derivation on a successful consumer reload.
+
+    `Package.Workers.load_iff` identifies exactly which external
+    units join the consumer's sources and which public schemes
+    receive consumer-specific symbols. `Templates.checkUnits_instances`
+    carries the entire typed instance report through the ordinary
+    effects and ownership pipeline. `Workers.arguments_iff` shows
+    that its physical naming function distinguishes exactly the
+    declaration and nominal argument keys within a consumer.
+    `Workers.consumer_apart` separates public instances across
+    consumer packages.
 
     `Package.Intervals.checkScheme_canonical` proves the published
     requirements are normalized and satisfiable on legal intervals.
