@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
-import Vive.Compiler.Rendered
+import Vive.Compiler.Rendered.Groups
 import Vive.Core.Native.ScalarC
 import Vive.Core.Native.ScalarC.Emission
 
@@ -99,7 +99,39 @@ private def selectionCase : IO Unit := do
   unless (dest 3).bind Cell.contents == some 42 do throw (IO.userError "incorrect selected event")
   let .undefined := run [1,1,42] | throw (IO.userError "expected a read of the unchosen uninitialized argument")
 
+private def groupCase : IO Unit := do
+  let path := "std/rational.vive"
+  let name := "word_fraction"
+  let source ← Vive.Compiler.load path
+  let (g,_) ← IO.ofExcept (source.prepareRoots name)
+  let l ← IO.ofExcept (Lowering.prepare g name "" false)
+  let checked ← IO.ofExcept (Vive.Compiler.Rendered.Groups.verify g l name)
+  let w := checked.chain.image.root.worker
+  let symbol := l.toModule.symbol name
+  let run := fun den => Program.invoke checked.unit.definitions symbol 100 (w.storage [24,den,111,222])
+  let .returned true out := run 18 | throw (IO.userError "expected fraction to return")
+  unless (out 2).bind Cell.contents == some 4 && (out 3).bind Cell.contents == some 3 do
+    throw (IO.userError "incorrect fraction after GCD call")
+  let .returned false old := run 0 | throw (IO.userError "expected fraction to refuse")
+  unless (old 2).bind Cell.contents == some 111 && (old 3).bind Cell.contents == some 222 do
+    throw (IO.userError "fraction wrote outputs on refusal")
+  let wrong := checked.unit.definitions.map (·.replace "(a0, a1, &" "(a0, a0, &")
+  if (Vive.Compiler.Rendered.Groups.compose g l.graph name symbol {checked.unit with definitions := wrong}).isOk then
+    throw (IO.userError "validated a call with the wrong second value")
+
+  let source ← Vive.Compiler.load "spec/examples/borrowed-rust-boundaries.vive"
+  let (g,_) ← IO.ofExcept (source.prepareRoots "recursive")
+  let l ← IO.ofExcept (Lowering.prepare g "recursive" "" false)
+  let checked ← IO.ofExcept (Vive.Compiler.Rendered.Groups.verify g l "recursive")
+  let run := fun fuel => Program.invoke checked.unit.definitions (l.toModule.symbol "recursive") fuel
+    (checked.chain.image.root.worker.storage [9])
+  let .running _ _ stack := run 20 | throw (IO.userError "expected a pending recursive call")
+  unless stack.length > 1 do throw (IO.userError "missing nested continuations")
+  let .returned true out := run 100 | throw (IO.userError "expected recursive return")
+  unless (out 0).bind Cell.contents == some 0 do throw (IO.userError "lost the recursively updated object")
+
 def main : IO Unit := do
+  groupCase
   selectionCase
   divisionCase
   let path := "../surface/spec/examples/checked-division.vive"

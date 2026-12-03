@@ -84,13 +84,13 @@ private def checkPoint (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat
   | some i,some f => (checkRule w pcs i f).map fun r => ⟨i,f,a,b,r.down⟩
   | _,_ => none
 
-private def checkAll (q : CheckedProc) (w : Worker) (pcs : List Nat) :
-    (rest : List Nat) → Result (PLift (∀ pc ∈ rest, Point q w pcs pc))
+def each {P : α → Prop} (inspect : (x : α) → Result (PLift (P x))) :
+    (xs : List α) → Result (PLift (∀ x ∈ xs, P x))
   | [] => .ok ⟨by simp⟩
-  | pc :: tail => do
-    let some pair := checkPoint q w pcs pc | throw s!"PC {pc}: unproved C block or successor"
-    let rest ← checkAll q w pcs tail
-    return ⟨List.forall_mem_cons.mpr ⟨pair.down,rest.down⟩⟩
+  | x :: xs => do
+    let h ← inspect x
+    let rest ← each inspect xs
+    return ⟨List.forall_mem_cons.mpr ⟨h.down,rest.down⟩⟩
 
 structure Certificate (q : CheckedProc) (w : Worker) where
   signature : Signature q w
@@ -105,18 +105,22 @@ def positions (q : CheckedProc) (w : Worker) :=
 def certify (q : CheckedProc) (w : Worker) : Result (Certificate q w) := do
   let pcs := positions q w
   if h : Signature q w ∧ w.entry = C.label 0 ∧ 0 ∈ pcs then
-    return ⟨h.1,pcs,h.2.1,h.2.2,(← checkAll q w pcs pcs).down⟩
+    let sites ← each (fun pc => match checkPoint q w pcs pc with
+      | some pair => .ok pair
+      | none => .error s!"PC {pc}: unproved C block or successor") pcs
+    return ⟨h.1,pcs,h.2.1,h.2.2,sites.down⟩
   else throw "unsupported C slot layout or entry label"
 
 /-- Find the first source form outside the scalar rules before paying
     to render a translation unit for a coverage query. -/
-def outside? (q : CheckedProc) : Option (Option Nat × String) := Id.run do
+def outside? (q : CheckedProc) (calls := false) : Option (Option Nat × String) := Id.run do
   if q.decl.nativeLeaf.isSome then return some (none, "external worker")
   for s in q.decl.slots do
     if (storage s.ty).isNone then return some (none, s!"scalar C worker has a {s.ty.spelling} slot")
   for (ins,pc) in q.reachable.toOption.getD [] do
     let supported := match ins with
       | .ret _ | .jump _ | .step (.scalar _ (.copy _)) .. | .step (.move ..) .. | .step (.clear _) .. => true
+      | .step (.call _ _ _ []) .. => calls
       | .step (.lookup ..) .. | .step (.divmod ..) .. => true
       | .step (.set ..) .. | .step (.bin ..) .. | .step (.cmp ..) .. | .step (.select ..) .. => true
       | .step (.scalar _ (.integer op ..)) .. => op.fn.checked

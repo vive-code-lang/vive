@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport
-import Vive.Compiler.Rendered
+import Vive.Compiler.Rendered.Groups
 
 namespace Vive.Compiler.Coverage
 open Core ProofReport
@@ -17,12 +17,38 @@ private def execution := [
   "The entire emitted C worker definition parses and executes in the scalar C model",
   "For every instruction fuel its execution avoids modeled undefined operations"]
 
+private def completed := [
+  "Every completed original Reference run has a matching C return and conversely",
+  "The status and public parameter values agree. Private locals and fuel may differ"]
+
+private def original := "Ordinary Reference execution with typed arguments and the closed provider"
+
+private def group (graph : Checked) (l : Native.Lowering) (root : String) : Value :=
+  match Rendered.Groups.verify graph l root with
+  | .error why => unsupported graph root none why
+  | .ok checked =>
+    let body := proved
+      ["ViveProofs.Renderer.Groups.source_to_c","ViveProofs.Renderer.Groups.c_to_source",
+       "ViveProofs.Renderer.Groups.defined","ViveProofs.Renderer.Groups.validated_result"]
+      (execution ++ completed ++ ["Each direct call resolves to a parsed definition in the same unit",
+        "Borrowed cells return to the caller on both exits. Each retained value argument is proved unchanged"])
+      ([original, "Synchronous calls with private scalar storage, separate pointer arguments and no pointer escape",
+        "The C implementation supplies a call stack for the execution depth"] ++ target)
+    let members := checked.chain.image.members
+    counted body [("blocks",encode ((members.map (·.pcs.length)).sum)),("workers",encode members.length),
+      ("optimized",encode true)]
+
+private def calls (proc : CheckedProc) := proc.code.any fun i => match i with
+  | .step (.call ..) .. => true
+  | _ => false
+
 /-- Compare the original specialized source graph to the complete
     emitted worker, either directly or using an optimization certificate. -/
 def renderedWorker (graph : Checked) (l : Native.Lowering) (root : String) : Value := Id.run do
-  let outside := fun (g : Checked) => (g.findProc? root).bind Native.ScalarC.Workers.outside?
+  let outside := fun (g : Checked) => (g.findProc? root).bind (Native.ScalarC.Workers.outside? · true)
   if let some (pc,why) := outside graph then
     if (outside l.graph).isSome then return unsupported graph root pc why
+  if (l.graph.findProc? root).any calls then return group graph l root
   match Rendered.verify graph l root with
   | .error why => return unsupported graph root none why
   | .ok (.direct checked) =>
@@ -35,9 +61,8 @@ def renderedWorker (graph : Checked) (l : Native.Lowering) (root : String) : Val
     let body := proved
       ["ViveProofs.Renderer.Optimization.source_to_c","ViveProofs.Renderer.Optimization.c_to_source",
        "ViveProofs.Renderer.Optimization.defined"]
-      (execution ++ ["Every completed original Reference run has a matching C return and conversely",
-        "The status and public parameter values agree. Private locals and fuel may differ"])
-      (["Ordinary Reference execution with typed arguments and the closed provider"] ++ target)
+      (execution ++ completed)
+      (original :: target)
     return counted body [("blocks",encode checked.chain.image.certificate.pcs.length),("optimized",encode true)]
 
 end Vive.Compiler.Coverage
