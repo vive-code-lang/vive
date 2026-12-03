@@ -1,12 +1,8 @@
 # Generated control flow has a compiler budget
 
-The count-iteration trial exposed a practical backend limit: accepted Source and
-checked Core can still produce Rust that exhausts the downstream compiler's
-parser stack. Treat generated syntax depth as a compilation budget alongside
-slots, instructions and specialization. This is a cross-layer implementation
-finding, not a new source semantic or a performance result.
+The original count-iteration trial emitted a deeply nested Rust body for a 222-slot Core program. On Linux x86-64, rustc 1.87.0 exhausted its parser stack with the default settings. A 16 MiB compiler stack let the same Rust source compile. The [follow-up](../../benchmarks/results/2026-11-06-core-followups/README.md#rust-default-stack-compilation-on-linux) also tested Rust 1.99.1 and the C-backed Rust interface. With the body compiled in C, the maximum delimiter depth in the generated Rust fell from 1,080 to 4. Both Rust versions passed all 480 archived native observations with the default stack.
 
-The [default-stack Linux replay](../../benchmarks/results/2026-11-06-core-followups/README.md#rust-default-stack-compilation-on-linux) records the outcome for the current C-backed Rust interface and the original failure on rustc 1.87.
+For current exports, use the [native worker guide](../../core/tools/native.md). The original failure and proposed remedies below show how a program can pass source admission and exceed a limit in the downstream compiler.
 
 ## Observed boundary
 

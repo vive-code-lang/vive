@@ -1,8 +1,8 @@
 # Full-word checked arithmetic and exact tool values
 
-Candidate selected after indexed captures at `abab1ab8e`. No widened Surface
-numeric implementation is included in this note. The [independent contract](../../surface/tests/numeric/full-word/CONTRACT.md)
-connects it to the next Surface milestone; Core implementation stays unchanged.
+A nonnegative Surface domain can use the entire range from zero to 2⁶⁴ − 1. In the [Tick example](../../surface/spec/SPEC.md#s-numeric-001), adding one to the largest tick traps. The [full-word fixture](../../surface/tests/numeric/full-word/README.md) checks arithmetic, the native word representation and exact values in tool replies.
+
+The design below follows indexed captures at `abab1ab8e`. The [independent contract](../../surface/tests/numeric/full-word/CONTRACT.md) defines the cases used to test the later implementation.
 
 Core already supplies low/high word multiplication, unsigned comparison and
 ordinary wrapping word arithmetic. Inspected sources at reviewed Core revision
@@ -34,9 +34,3 @@ Keep named numeric range separate from count-loop, adapter and storage budgets.
 Full-word domains do not establish valid physical extents or purity. Broader
 lexical host views, signed/exact integers, default representation and complete
 agent-task costs remain separate design work.
-
-The later [bounded qualification](../../surface/tests/numeric/full-word/README.md)
-now passes actual Source/Core/Reference/native/portable and public tool gates.
-This is evidence for the stated finite corpus, not a new native theorem or
-performance result. The original numeric/transport and profile-limit distinctions
-remain in force.
