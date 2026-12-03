@@ -97,6 +97,30 @@ pub main(x:Word)->Word { return twice(x); }
     assert refused.returncode and b"y" in refused.stderr
 
 
+def selector_shadowing(work):
+    path = work / 'selector.vive'
+    path.write_text("""private record Cell item:word _frame2:word
+places: word
+fn inspect edit cell:ref<Cell> val code -> result
+  if code
+    let item:ref<word>
+    ref.field item cell item
+    ref.word result item
+    return
+  return 0
+fn caller val code -> result
+  packed = Cell(7, 99)
+  place = &packed
+  on fail
+    drop packed
+    fail
+  value = inspect(edit place, code)?
+  drop packed
+  return value
+""")
+    run_cases(path, 'caller', work, [(1, 7), (0, 0)])
+
+
 def packed_words(work):
     path = work / 'lanes.vive'
     source = SOURCE.with_name('packed_words.vive').read_text()
@@ -168,6 +192,31 @@ end
         assert json.loads(response) == {'result':expected,'status':'ok'}
 
 
+def embedded_markers(work):
+    source = work / 'markers.vive'
+    source.write_text("""proc value in val end:word result?:word ok = result err =
+  surface\t{
+    /* The next line belongs to this comment.
+end
+    */
+    return
+end
+    ;
+  } # done
+end # next procedure
+
+proc physical in val end:word result?:word ok = result err =
+  surface\tframe {
+    return ok(result =
+end
+    );
+  }
+end
+""")
+    for name in ('value', 'physical'):
+        run_cases(source, name, work, [(7, 7), (2**64 - 1, 2**64 - 1)])
+
+
 def main():
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
@@ -183,7 +232,9 @@ def main():
         run_cases(caller, 'client', work)
         edit_origins(work)
         imported_split(work)
+        embedded_markers(work)
         mixed_calls(work)
+        selector_shadowing(work)
         packed_words(work)
         package_calls(work)
         # Consuming an affine input on both paths invalidates a later release.

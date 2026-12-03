@@ -17,6 +17,8 @@ abbrev Contracts := Token → List Ty → Ty → Prop
 
 def actualTypes (σ : Assignment) (f : Signature) := f.params.toList.map (fun p => σ p.2.1)
 
+def arity (op : Vive.Core.IR.LaneOp) := if op.unary then 2 else 3
+
 inductive Contract (lang : Language) (σ : Assignment) (name : Token) : List Ty → Ty → Prop where
   | procedure (head : Calls.Named lang.calls name (.procedure f)) :
       Contract lang σ name (actualTypes σ f) (σ f.result)
@@ -26,6 +28,8 @@ inductive Contract (lang : Language) (σ : Assignment) (name : Token) : List Ty 
       Contract lang σ name ((lang.calls.env.fields t).toList.map Prod.snd) t
   | conversion (head : Calls.Named lang.calls name (.conversion t)) (fromTy : Ty) :
       Contract lang σ name [fromTy] t
+  | lanes (head : Calls.Named lang.calls name .unknown) (named : Lanes.parse? name = some op) (t : Ty) :
+      Contract lang σ name (List.replicate (arity op) t) t
 
 def HeaderSlots (n : Nat) (f : Signature) := f.result < n ∧ ∀ p ∈ f.params, p.2.1 < n
 
@@ -52,6 +56,7 @@ theorem Headers.contracts (h : Headers n lang) : Captures n (Contract lang) := b
     | template head binder => exact .template head binder
     | record head => exact .record head
     | conversion head fromTy => exact .conversion head fromTy
+    | lanes head found _ => exact .lanes head found _
   funext name slots result
   exact propext ⟨holds τ σ (fun i hi => (same i hi).symm) name slots result, holds σ τ same name slots result⟩
 
@@ -69,6 +74,7 @@ theorem Contract.of_procedure (h : Contract lang σ name inputs result)
   | template found _ => cases named_unique found head
   | record found => cases named_unique found head
   | conversion found _ => cases named_unique found head
+  | lanes found _ _ => cases named_unique found head
 
 /-- Any expected type chooses the same call head. The profile excludes
     spellings that can name a contextual outcome constructor. -/
@@ -150,9 +156,14 @@ inductive Value (hs : Contracts) (scope : Names) : Expr → Ty → Prop where
       Value hs scope (.unary op e) ty
   | binary (lhs : Value hs scope x a) (rhs : Value hs scope y b) (common : (kind op.text).agrees a b ty) :
       Value hs scope (.binary op x y) ty
+  | launch (worker : Value hs scope (.call n args) ty) :
+      Value hs scope (.propagate mark (.spawn group #[.ret site (some (.call n args))])) ty
+  | await (observation : Value hs scope (.name t) ty) : Value hs scope (.awaitTask mark (.name t)) ty
   | call (signature : hs name inputs result) (arity : args.size = inputs.length)
       (ordered : ∀ pair ∈ args.toList.zip inputs, Value hs scope pair.1 pair.2) :
       Value hs scope (.call name args) result
+
+def PackedArity (t : Token) (args : Array Expr) := ∃ op, Lanes.parse? t = some op ∧ args.size = arity op
 
 /-- Calls and lexical uses whose selection can be justified before
     discovering any omitted slot. -/
@@ -162,6 +173,9 @@ inductive Static (lang : Language) (keys : List String) : Expr → Prop where
   | boolean : Static lang keys (.boolean s b)
   | unary (e : Static lang keys arg) : Static lang keys (.unary op arg)
   | binary (x : Static lang keys lhs) (y : Static lang keys rhs) : Static lang keys (.binary op lhs rhs)
+  | launch (worker : Static lang keys (.call n args)) :
+      Static lang keys (.propagate mark (.spawn group #[.ret site (some (.call n args))]))
+  | await (observation : Static lang keys (.name t)) : Static lang keys (.awaitTask mark (.name t))
   | procedure (single : Unambiguous lang t) (head : Calls.Named lang.calls t (.procedure f))
       (arity : args.size = f.params.size) (children : ∀ a ∈ args, Static lang keys a) :
       Static lang keys (.call t args)
@@ -173,6 +187,8 @@ inductive Static (lang : Language) (keys : List String) : Expr → Prop where
       Static lang keys (.call t args)
   | conversion (single : Unambiguous lang t) (head : Calls.Named lang.calls t (.conversion r))
       (arg : Static lang keys a) : Static lang keys (.call t #[a])
+  | lanes (single : Unambiguous lang t) (head : Calls.Named lang.calls t .unknown) (valid : PackedArity t args)
+      (children : ∀ a ∈ args, Static lang keys a) : Static lang keys (.call t args)
 
 def wanted (lang : Language) (q : Data) (e : Expr) (σ : Assignment) := Value (Contract lang σ) (named q σ) e
 

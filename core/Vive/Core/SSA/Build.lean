@@ -220,7 +220,7 @@ private def nameValues (cfg : CFG) (size : Nat) : Values × Array Parameter := r
   return (values, params)
 
 private def assign (fixed : Array Bool) (returns : Core.Instr → List Nat) (row : Std.TreeMap Nat Value)
-    (info : SiteEffects) (reachable : Bool) (ins : Core.Instr) : Site := Id.run do
+    (info : SiteEffects) (reachable snapshot : Bool) (ins : Core.Instr) : Site := Id.run do
   let lookup := valueIn fixed row
   let atSlot := fun i => (lookup i).getD .vacant
   let use := fun i => (⟨i,atSlot i⟩ : Use)
@@ -233,18 +233,26 @@ private def assign (fixed : Array Bool) (returns : Core.Instr → List Nat) (row
       | _ => none
     let homes := info.reads.map fun i =>
       let v := atSlot i
-      let home := v.home?.filter fun j => j == i || lookup j == some v
+      let home := if snapshot then none else v.home?.filter fun j => j == i || lookup j == some v
       (v,home.getD i)
     return ⟨.step (op.mapOperands binding word) yes no, homes, [], results⟩
   | .jump dst => return ⟨.jump dst, [], [], []⟩
   | .ret ok => return ⟨.ret ok, info.reads.map (fun i => (atSlot i,i)), (returns ins).map use, []⟩
   | .fault => return ⟨.fault, [], [], []⟩
 
-private def assemble (cfg : CFG) (live : Array Bool) (returns : Core.Instr → List Nat)
+/-- Host indexing keeps the receiver's address for loan provenance.
+Read the extent from that same home so its guard refers to the descriptor
+that the access will actually use. -/
+private def preserveHome (body : Array Line) (slots : Array Slot) (pc : Nat) : Core.Instr → Bool
+  | .step (.set ..) .. => body[pc]?.any (·.keySnapshot)
+  | .step (.len _ i) .. => slots[i]?.any (fun s => s.ty.hostElement?.isSome)
+  | _ => false
+
+private def assemble (preserve : Nat → Core.Instr → Bool) (cfg : CFG) (live : Array Bool) (returns : Core.Instr → List Nat)
     (code : Array Core.Instr) (calls : Signatures) : Graph :=
   let named := nameValues cfg code.size
   let sites := code.mapIdx fun pc ins =>
-    assign cfg.fixedInputs returns named.1[pc]! cfg.effects[pc]! (live[pc]?.getD false) ins
+    assign cfg.fixedInputs returns named.1[pc]! cfg.effects[pc]! (live[pc]?.getD false) (preserve pc ins) ins
   Graph.ofSites sites cfg.heads named.2 named.1 calls cfg.fixedInputs
 
 /-- Name slot contents independently of their storage. An address operand
@@ -276,11 +284,11 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
       effects := effects.push (footprint pc ins (returns ins) cleanup calls retained)
       for (dst,exit) in successors ins do preds := preds.modify dst (.from pc exit :: ·)
     return CFG.index (slots.map (·.live)) code effects (preds.modify 0 (.entry :: ·))
-  return assemble cfg live returns code calls
+  return assemble (preserveHome d.body slots) cfg live returns code calls
 
 private theorem assign_reads :
-    ∃ r : ReadMap, (assign fixed returns row info reachable ins).lower = r.instruction ins := by
-  let site := assign fixed returns row info reachable ins
+    ∃ r : ReadMap, (assign fixed returns row info reachable snapshot ins).lower = r.instruction ins := by
+  let site := assign fixed returns row info reachable snapshot ins
   let binding := info.bindSlot fixed row reachable
   let word := bindWord fixed row reachable
   let r : ReadMap :=
@@ -300,9 +308,9 @@ private theorem assign_reads :
   rfl
 
 private theorem assemble_reads {pc : Nat} :
-    ∃ r : ReadMap, (assemble cfg live returns code calls).frame[pc]? = code[pc]?.map r.instruction := by
+    ∃ r : ReadMap, (assemble preserve cfg live returns code calls).frame[pc]? = code[pc]?.map r.instruction := by
   let named := nameValues cfg code.size
-  let make := fun (pc : Nat) ins => assign cfg.fixedInputs returns named.1[pc]! cfg.effects[pc]! (live[pc]?.getD false) ins
+  let make := fun (pc : Nat) ins => assign cfg.fixedInputs returns named.1[pc]! cfg.effects[pc]! (live[pc]?.getD false) (preserve pc ins) ins
   change ∃ r : ReadMap, ((code.mapIdx make).map Site.lower)[pc]? = _
   rw [Array.getElem?_map, Array.getElem?_mapIdx]
   cases code[pc]? with

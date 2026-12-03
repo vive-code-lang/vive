@@ -11,6 +11,18 @@ pub echo(x:R)->R { return x; }" (some "client.vive") with
   | .error msg => msg.startsWith "client.vive:3:18: S_IMPORT:"
   | .ok _ => false
 
+-- The parenthesized right operand of a shift follows a single
+-- comparison opener. Both operators belong to the expression.
+#guard (Source.parse "fn less(x:word, y:word, z:word) -> r:bool
+  return x < y >> (z)
+" (some "shift.vive")).isOk
+
+#guard (Source.parse "fn id<T>(x:T) -> r:T
+  return x
+fn run(x:ref<word>) -> r:ref<word>
+  return id<ref<word>>(x)
+" (some "nested.vive")).isOk
+
 private def unit (source : String) : IO (Source.Files × Checked) := do
   let file := (← IO.currentDir) / "source.vive"
   let files ← Source.load file [(file.toString,source)]
@@ -270,11 +282,9 @@ private def skippedCleanup : IO Unit := do
 
 /-- Compare the selected worker with a changed *authored* exit or guard.
     The fixture still resolves to a framed command program in either case. -/
-private def framedSyntax : IO Unit := do
-  let files ← Source.load "tests/integration/source_forms/frame_places.vive"
-  let p ← IO.ofExcept (Compiler.fromFiles files)
-  let catalog := fileCatalog files p
-  for (name, before, after) in [("tagged", "-%", "+%"), ("split", "7", "8"), ("increment", "!=", "==")] do
+private def framedEdits (catalog : Catalog) (p : Checked)
+    (changes : List (String × String × String)) : IO Unit := do
+  for (name, before, after) in changes do
     let (g, names) ← IO.ofExcept (p.prepareRoots name)
     let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names name)
     discard <| IO.ofExcept (Framed.certify (← IO.ofExcept (Whole.certify catalog v)))
@@ -285,6 +295,154 @@ private def framedSyntax : IO Unit := do
     let commands ← IO.ofExcept (Framed.script wrong p name q.decl.origin)
     if (Frame.certifyCommands v.context g q (.ok commands)).isOk then
       throw (IO.userError s!"{name}: accepted stale code after changing {before} to {after}")
+
+private def framedSyntax : IO Unit := do
+  let files ← Source.load "tests/integration/source_forms/frame_places.vive"
+  let p ← IO.ofExcept (Compiler.fromFiles files)
+  framedEdits (fileCatalog files p) p
+    [("tagged", "-%", "+%"), ("split", "7", "8"), ("increment", "!=", "==")]
+  let (loops,q) ← unit "places: word
+fn count val first last -> n
+  n = 0
+  for i in first..last
+    if i == 9
+      break
+    n +%= i
+fn swap bytes:mutbytes, big i j -> result
+  x = bytes.u16(big)[i]?
+  bytes.u16(big)[j] = x
+  return x
+fn includes val x -> result
+  guard x in 0..255
+  y = x in \"abcd\" || x in [3, 4]
+  return if y then 1 else 0
+fn literal dst:mutbytes, pos -> result
+  return dst.write(pos, \"abcdefghijk\")?"
+  framedEdits (fileCatalog loops q) q
+    [("count", "break", "continue"), ("count", "last", "first"), ("swap", "big", "j"),
+      ("includes", "255", "254"), ("includes", "||", "&&"),
+      ("literal", "\"abcdefghijk\"", "\"abcdefghijl\"")]
+  let (views,host) ← unit scalars
+  framedEdits (fileCatalog views host) host [("lookup", "before", "after")]
+  let cells ← Source.load "tests/integration/objects/packets.vive"
+  let storage ← IO.ofExcept (Compiler.fromFiles cells)
+  framedEdits (fileCatalog cells storage) storage [("sample", "index", "0")]
+
+  let sync ← Source.load "std/tests/sync/results.vive"
+  let workers ← IO.ofExcept (Compiler.fromFiles sync)
+  framedEdits (fileCatalog sync workers) workers [("outcomes", "*%", "+%"), ("read_pair", "first", "second")]
+  for (file, edits_) in [("closure", [("sum", "+%", "-%"), ("_closure_3_sum_0", "+%", "-%")]),
+                          ("implement", [("_closure_4_mask_0", "^", "|")])] do
+    let input ← Source.load (System.FilePath.mk ("tests/integration/callable/" ++ file ++ ".vive"))
+    let app ← IO.ofExcept (Compiler.fromFiles input)
+    framedEdits (fileCatalog input app) app edits_
+  let (nested, ranges) ← unit "module ranges;
+
+pub fn run(n:word) -> result:word {
+  let add = fn(x:word) -> value:word {
+    let total:word = 0;
+    for i in 1..x { total = total +% i; }
+    return total;
+  };
+  let total:word = 0;
+  for j in 2..n {
+    total = total +% add(j)?;
+  }
+  return total;
+}"
+  framedEdits (fileCatalog nested ranges) ranges [("run", "2", "3"), ("_closure_3_run_0", "1", "2")]
+  let input ← Source.load "tests/integration/object_views/access.vive"
+  let views ← IO.ofExcept (Compiler.fromFiles input)
+  framedEdits (fileCatalog input views) views [("update_batch", "1", "0"), ("nested_edit", "inner", "0")]
+  let (editor, r) ← unit "module resident;
+record Cell { stamp:word; }
+pub fn put(edit groups:buffer<Cell>, index:word) -> out:word {
+  let bump = fn(x:word) -> new:word { return x +% 1; };
+  groups[index].stamp = bump(17)?;
+  return groups[index].stamp;
+}"
+  framedEdits (fileCatalog editor r) r [("put", "17", "18")]
+  let input ← Source.load "tests/integration/objects/storage.vive"
+  let buffers ← IO.ofExcept (Compiler.fromFiles input)
+  framedEdits (fileCatalog input buffers) buffers [("set_item", "17", "18")]
+  let input ← Source.load "tests/integration/ambient_f32/policy.vive"
+  let floats ← IO.ofExcept (Compiler.fromFiles input)
+  framedEdits (fileCatalog input floats) floats [("policy", "+", "/")]
+  let entries ← Source.load "tests/integration/native_assembly/segments.vive"
+  let segments ← IO.ofExcept (Compiler.fromFiles entries)
+  framedEdits (fileCatalog entries segments) segments [("read_word", "u32le", "u32be")]
+
+  let rows ← Source.load "tests/integration/source_forms/table_rows/caller.vive"
+  let tables ← IO.ofExcept (Compiler.fromFiles rows)
+  framedEdits (fileCatalog rows tables) tables [("caller", "letters", "values")]
+
+  let (owners,r) ← unit "private record Cell value:word
+places: word
+fn change edit left right:Cell val amount
+  with edit left as a
+    on fail
+      a = 8
+      fail
+    with edit right as b
+      guard amount != 0
+      a = b
+      b = amount"
+  framedEdits (fileCatalog owners r) r [("change", "edit", "move"), ("change", "8", "9")]
+
+  let (match_, cases) ← unit "private variant Choice = Full item:word | Empty
+places: word
+fn choose val x -> result:Choice
+  return Full(x)
+fn unpacked take item:Choice -> result
+  match item
+    Full(x) => x
+    Empty => 0
+fn category val x -> result
+  match x
+    70 => 1
+    71 | 72 => 2
+    73 => 3
+    75 => 4
+    78 => 5
+    81 => 6
+    _ => 7
+fn kind data:bytes -> result
+  match data
+    \"XY\" => 1
+    \"Z\" => 2
+    _ => 3"
+  framedEdits (fileCatalog match_ cases) cases [
+    ("choose", "x", "1"), ("unpacked", "0", "1"), ("category", "73", "74"), ("kind", "1", "0")]
+
+/-- The old value of pos must survive the nested call in both exits.
+    Reject the proposed shortcut that reads pos again at publication. -/
+private def returnOrder : IO Unit := do
+  let (files,p) ← unit "places: word
+fn tick edit pos -> old
+  old = pos
+  pos +%= 1
+fn staged val n -> pos old last
+  stage(results)
+  pos = n
+  return pos, tick(edit pos)?, pos +% 5
+fn refusal val n -> pos old ! pos old
+  pos = n
+  if n == 0
+    fail pos, tick(edit pos)?
+  return tick(edit pos)?, pos"
+  for n in ["staged", "refusal"] do
+    let (g, names) ← IO.ofExcept (p.prepareRoots n)
+    let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names n)
+    let .ok (some (.framed s)) := fileCatalog files p n | throw (IO.userError s!"missing {n}")
+    let q ← IO.ofExcept (g.procedure n)
+    let ⟨b,_⟩ ← IO.ofExcept (Framed.Body.certify s v.context g q)
+    let plan ← IO.ofExcept (Framed.readProgram s q.decl.origin)
+    let some row := plan.exits.toList.findSome? (·.tuple?) | throw (IO.userError "missing return tuple")
+    let some x := row.result.values.head? | throw (IO.userError "missing first operand")
+    let last ← IO.ofExcept (row.result.returnPC b.script)
+    let lost := {x with saved := x.place}
+    if (Framed.Capture.certify (Frame.Expansion.source b) q row.spec.1 last lost).isOk then
+      throw (IO.userError s!"{n}: accepted an operand overwritten by a later call")
 
 private def callSyntax := "places: word
 
@@ -301,14 +459,47 @@ fn result edit x -> low high ! low
   low, high = read_pair(edit x)?
 
 fn observed edit x -> out
-  out = x +% bump(edit x)?"
+  out = x +% bump(edit x)?
+
+fn tail edit x -> result
+  return bump(edit x)?
+
+fn read_first(src:bytes) -> value = src[0]?
+fn cut(src other:bytes, edit pos) -> value
+  invoke read_first(src[pos,bump(edit pos)?],value)?
+
+fn write_next edit dst:mutbytes edit pos
+  write dst[edit pos] u8(bump(edit pos)?) u16be(pos)
+
+fn copy edit x y
+  x = y
+fn forward edit x y
+  copy(.., edit y)?
+
+fn decimal val x:f32 -> value:f32
+  value = x * (1.5 + -0.25)
+fn times val x y:f64 -> result:f64
+  result = x * y
+fn plus val x y:i64 -> result:i64
+  result = x +% y
+
+fn echo val x -> result = x
+fn local_result val x -> result
+  if x
+    echo x item ?
+    result = item
+  else
+    echo 2 item ?
+    result = item"
 
 /-- The left operand must already be saved when the call edits x. The
     tuple-returning call separately publishes its first result on refusal. -/
 private def framedCalls : IO Unit := do
   let (files,p) ← unit callSyntax
   let catalog := fileCatalog files p
-  for name in ["result","observed"] do
+  framedEdits catalog p [("cut", "src", "other"), ("write_next", "u16be", "u16le"), ("times", "*", "+"),
+    ("decimal", "1.5", "1.25"), ("plus", "+%", "-%")]
+  for name in ["result","observed","tail","forward","local_result"] do
     let (g,names) ← IO.ofExcept (p.prepareRoots name)
     let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names name)
     discard <| IO.ofExcept (Framed.certify (← IO.ofExcept (Whole.certify catalog v)))
@@ -341,6 +532,7 @@ pub echo(value:Reply) -> Reply { return value; }"
 
 def main : IO Unit := do
   framedCalls
+  returnOrder
   framedSyntax
   recordABI
   mixed

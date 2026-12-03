@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Layout
-import Vive.Compiler.Correspondence.Homes
+import Vive.Compiler.Correspondence.Lexical.Dominance
 import Vive.Core.Reference.Provider.Execution
 import Vive.Core.Difference.Reference
 
@@ -19,15 +18,18 @@ theorem Reached.initial (size : (entrySlots q args).size = q.decl.slots.length) 
     Reached p policy q (.next (Machine.frame q args) [] m) :=
   ⟨_,size,_,.root,.entry⟩
 
-theorem Reached.more (seen : Reached p policy q x) (span : Region.Reference.Span p policy n x y) :
-    Reached p policy q y := by
+theorem Reached.walk (seen : Reached p policy q x.1)
+    (span : Region.Walk (Region.Reference.step p policy oracle) n x ev y) :
+    Reached p policy q y.1 := by
   induction span with
   | nil => exact seen
-  | next ran _ ih =>
-    obtain ⟨s,h,prior⟩ := seen
-    apply ih
-    have step := Provider.Step.ordinary (oracle := Provider.closed) (host := ()) ran
-    exact ⟨s,h,step.valid (by unfold Provider.Supplies supplied; intros; trivial) prior⟩
+  | @cons x _ y _ _ _ ran _ ih =>
+    rcases x with ⟨x,a⟩; rcases y with ⟨y,b⟩
+    cases x with
+    | stop _ _ => cases ran
+    | next _ _ _ =>
+      obtain ⟨s,h,prior⟩ := seen
+      exact ih ⟨s,h,ran.2.valid (by unfold Provider.Supplies supplied; intros; trivial) prior⟩
 
 theorem Reached.visit (seen : Reached p policy q (.next ⟨q,pc,slots⟩ [] m)) :
     ∃ s : Slots, s.size = q.decl.slots.length ∧ Analysis.Visit (RawStep q policy) s pc slots := by
@@ -47,48 +49,58 @@ private theorem home_iff : content slots a = .ok (.word w) ↔ atHome slots w a 
     | none => simp [atHome,content,liveAt,h,throw]
     | some val => cases val <;> simp [atHome,content,liveAt,h,throw]
 
-private def learn (b : Bank) (i : Nat) (a : Arg) : Bank :=
-  match b.get i, b.arg a with
-  | none, some t => b.put i (.word t)
+private def learn (s : State) (i : Nat) (a : Arg) : State :=
+  match s.bank.get i, s.bank.arg a with
+  | none, some t => s.put i t
   | some t, none =>
     match a with
-    | .reg j => b.put j (.word t)
-    | .lit _ => b
-  | _, _ => b
+    | .reg j => s.put j t
+    | .lit _ => s
+  | some t, some u => if t = u then s else (s.assume ⟨.equal,t,u⟩).put i u
+  | _, _ => s
 
 private theorem hold_put {b : Bank} (h : b.holds v slots) (home : atHome slots (Term.eval v t) (.reg i)) :
     (b.put i (.word t)).holds v slots := by
   intro k
   by_cases eq : k = i
   · subst k
-    simpa [Bank.put,Cell.holds,atHome] using home
-  · simpa [Bank.put,eq] using h k
+    simpa [Bank.put_at,Cell.holds,atHome] using home
+  · simpa [Bank.put_at,eq] using h k
 
-private theorem learn_valid {b : Bank} (h : b.holds v slots)
-    (same : content slots (.reg i) = content slots a) : (learn b i a).holds v slots := by
+private theorem learn_valid {s : State} (h : s.Valid v slots width)
+    (same : content slots (.reg i) = content slots a) : (learn s i a).Valid v slots width := by
   unfold learn
   split
   · rename_i t _ hit
-    exact hold_put h (home_iff.mp (same.trans (home_iff.mpr (Bank.home h hit))))
+    have known := home_iff.mp (same.trans (home_iff.mpr (Bank.home h.bank hit)))
+    exact ⟨h.facts,hold_put h.bank known,h.size⟩
   · rename_i t hit _
     cases a with
-    | reg j => exact hold_put h (home_iff.mp (same.symm.trans (home_iff.mpr (Bank.value h hit))))
+    | reg j =>
+      have known := home_iff.mp (same.symm.trans (home_iff.mpr (Bank.value h.bank hit)))
+      exact ⟨h.facts,hold_put h.bank known,h.size⟩
     | lit _ => exact h
+  · rename_i t u l r
+    split
+    · exact h
+    · have known := home_iff.mp (same.trans (home_iff.mpr (Bank.home h.bank r)))
+      rw [home_iff.mpr (show atHome slots _ (.reg i) from Bank.value h.bank l),home_iff.mpr (Bank.home h.bank r)] at same
+      have eq : Test.holds v ⟨.equal,t,u⟩ := congrArg UInt64.toNat (Value.word.inj (Except.ok.inj same))
+      exact ⟨(h.assume eq).facts,hold_put h.bank known,h.size⟩
   · exact h
 
-private def copies (b : Bank) : Frame.Homes.Facts → Bank
-  | [] => b
-  | (i,arg)::xs => copies (learn b i arg) xs
+private def copies (s : State) : Frame.Homes.Facts → State
+  | [] => s
+  | (i,arg)::xs => copies (learn s i arg) xs
 
-private theorem copies_valid {b : Bank} (h : b.holds v slots) (copy : Frame.Homes.Holds xs slots) :
-    (copies b xs).holds v slots := by
-  induction xs generalizing b with
+private theorem copies_valid {s : State} (h : s.Valid v slots width) (copy : Frame.Homes.Holds xs slots) :
+    (copies s xs).Valid v slots width := by
+  induction xs generalizing s with
   | nil => exact h
   | cons pair _ ih =>
     rcases pair with ⟨i,a⟩
     obtain ⟨head,tail⟩ := List.forall_mem_cons.mp copy
     exact ih (learn_valid h (by cases a <;> exact head)) tail
-
 
 private def subtraction (q : CheckedProc) (pc : Nat) : Option (Nat × Arg) :=
   match q.code[pc]? with
@@ -103,12 +115,13 @@ structure Knowledge (q : CheckedProc) where
   copies : Option (Array (Option Frame.Homes.Facts))
   known : copies = Frame.Homes.infer q
   order : GapPlan.Plan q
+  comparisons : Dominance.Plan q
 
 def Knowledge.infer (q : CheckedProc) : Knowledge q :=
   let inputs := (Array.range q.code.size).filterMap fun pc => do
     let (hi,lo) ← subtraction q pc
     return demand pc hi lo
-  ⟨Frame.Homes.infer q,rfl,GapPlan.analyze q inputs⟩
+  ⟨Frame.Homes.infer q,rfl,GapPlan.analyze q inputs,Dominance.infer q⟩
 
 private def ordered (order : GapPlan.Plan q) (pc : Nat) (s : State) : State :=
   match subtraction q pc with
@@ -145,7 +158,7 @@ private theorem ordered_valid (order : GapPlan.Plan q) (path : Analysis.Visit (R
 
 def State.known (hints : Knowledge q) (pc : Nat) (s : State) :=
   let aliases := (hints.copies.bind (fun table => table[pc]?.join)).getD []
-  ordered hints.order pc {s with bank := copies (copies s.bank aliases) aliases.reverse}
+  hints.comparisons.use pc (ordered hints.order pc (copies (copies s aliases) aliases.reverse))
 
 theorem Reached.known (seen : Reached p policy q (.next ⟨q,pc,slots⟩ [] m)) (hints : Knowledge q)
     (hv : State.Valid s v slots q.decl.slots.length) :
@@ -154,7 +167,8 @@ theorem Reached.known (seen : Reached p policy q (.next ⟨q,pc,slots⟩ [] m)) 
   have copy := Frame.Homes.knowledge size path
   unfold Frame.Homes.known at copy
   rw [←hints.known] at copy
+  apply hints.comparisons.established path
   apply ordered_valid _ path
-  exact ⟨hv.facts,copies_valid (copies_valid hv.bank copy) (fun eq h => copy eq (List.mem_reverse.mp h)),hv.size⟩
+  exact copies_valid (copies_valid hv copy) (fun eq h => copy eq (List.mem_reverse.mp h))
 
 end Vive.Compiler.Correspondence.Lexical

@@ -116,6 +116,9 @@ decreasing_by
 def reader (env : TypeEnv) : Reader env :=
   resolve (named env (Std.HashSet.ofList (env.records.keys ++ env.sums.keys)))
 
+def parameterShape (env : TypeEnv) (ps : Array (String × Ty)) :=
+  row (reader env) (ps.toList.map Prod.snd)
+
 structure Signature (env : TypeEnv) (fn : CheckedFunction) where
   inputs : Shape
   output : Shape

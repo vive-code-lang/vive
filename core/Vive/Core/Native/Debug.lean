@@ -4,7 +4,7 @@ import Vive.Core.Native.Emitter
 
 namespace Vive.Core.Native
 
-private def quotePath (path : String) : String :=
+def quotePath (path : String) : String :=
   let path := ((path.replace "\\" "\\\\").replace "\"" "\\\"").replace "?" "\\?"
   "\"" ++ ((path.replace "\r" "\\r").replace "\n" "\\n") ++ "\""
 

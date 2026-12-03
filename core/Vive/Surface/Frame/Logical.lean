@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Parser
 import Vive.Surface.Frame.Family
+import Vive.Surface.Frame.Codes
 
 namespace Vive.Surface.Frame.Logical
 
@@ -329,7 +330,7 @@ private def conditionalArms (path : String) (tokens assign : Array Token) : Exce
 
 /-- Select statically known branches and instantiate literal rows before
     allocating locals or lowering runtime control flow. -/
-private partial def expandStatic (path : String) (tokens : Array Token) : Except String (Array Token) := do
+partial def expandStatic (codes : Codes) (path : String) (tokens : Array Token) : Except String (Array Token) := do
   unless tokens.any (·.text == "static") do return tokens
   let mut result := #[]
   let mut active : List (Nat × Nat) := []
@@ -351,7 +352,7 @@ private partial def expandStatic (path : String) (tokens : Array Token) : Except
         | _ => failAt path t.toSite "S_SYNTAX" "static if expects true or false"
       pure (⟨#[],#[]⟩,at_+1,value != negated)
     else do
-      let (f,c) ← Pass.finish familyHeader {path,tokens,pos := i}
+      let (f,c) ← Pass.finish (familyHeader (some codes)) {path,tokens,pos := i}
       pure (f,c.pos,true)
     if first >= tokens.size-1 || tokens[first]!.column <= head.column || tokens[first]!.line == tokens[first-1]!.line then
       failAt path head.toSite "S_SYNTAX" "expected an indented static body"
@@ -366,13 +367,14 @@ private partial def expandStatic (path : String) (tokens : Array Token) : Except
         i := first
       else i := stop
       continue
+    let template := rowTemplate (tokens.extract first stop)
     for row in family.rows do
       let bindings := Std.HashMap.ofList (family.names.toList.zip row.toList)
       -- A synthetic block scopes each copy, including single-line template bodies.
       result := result.push ({head with column := head.column-removed}.toSite.token "{")
-      let rowTokens := (tokens.extract first stop).map fun t =>
-        {t with text := bindings.getD t.text t.text, column := t.column-shift-removed}
-      let body ← expandStatic path (rowTokens.push tokens.back!)
+      let rowTokens := template.map fun t =>
+        {t with text := bindName bindings t.text, column := t.column-shift-removed}
+      let body ← expandStatic codes path (rowTokens.push tokens.back!)
       result := result ++ body.pop
       result := result.push ({head with column := head.column-removed}.toSite.token "}")
     i := stop
@@ -382,12 +384,18 @@ private partial def expandStatic (path : String) (tokens : Array Token) : Except
     place, literal, or forwarded range. Keep selectors, windows and generic
     arguments attached to their root. The normal call binder owns the modes,
     fresh results and failure continuation in either spelling. -/
-private def placeCalls (tokens : Array Token) : Array Token := Id.run do
+def placeCalls (tokens : Array Token) : Array Token := Id.run do
   let mut result := #[]
   let mut copied := 0
   let mut i := 0
   while i+1 < tokens.size do
     let first := tokens[i]!
+    -- A static list may span physical lines. Leave every row intact for
+    -- familyHeader, even when the first two symbols look like a call.
+    if first.text == "static" && tokens[i+1]!.text == "for" then
+      while i+1 < tokens.size && tokens[i]!.text != "]" do i := i+1
+      i := i+1
+      continue
     let start := i
     i := i+1
     while i+1 < tokens.size && tokens[i]!.line == first.line do i := i+1
@@ -433,92 +441,183 @@ private def placeCalls (tokens : Array Token) : Array Token := Id.run do
 
 private def transfers := ["return","fail","goto","break","continue"]
 
-private def layout (path : String) (tokens : Array Token) : Except String (Array Token) := do
-  let mut result := #[tokens[0]!.toSite.token "{"]
-  let mut levels := [tokens[0]!.column]
-  let mut i := 0
-  while i < tokens.size - 1 do
-    let first := tokens[i]!
-    while !levels.tail!.isEmpty && levels.head! > first.column do
-      result := result.push (first.toSite.token "}")
-      levels := levels.tail!
-    unless levels.head! == first.column do
-      return ← failAt path first.toSite "S_SYNTAX"
-        s!"inconsistent indentation, align this statement at column {levels.head!}"
-    if first.text == "{" || first.text == "}" then
-      result := result.push first
-      i := i+1
-      continue
-    let start := i
-    while i < tokens.size - 1 && tokens[i]!.line == first.line do i := i+1
-    let line := tokens.extract start i
-    let arm := if line[1]?.any (·.text == "=>") then some 1
-      else if line[1]?.any (fun t => t.text == "|" || t.text == "(") then line.findIdx? (·.text == "=>") else none
-    let assigned := line[1]?.any (fun t => ["=",":="].contains t.text) || line[2]?.any (·.text == "=")
-    let indented := i < tokens.size - 1 && tokens[i]!.column > first.column
-    let pending := (!assigned && ["if","else","while","for","with","match","retry","repeat"].contains first.text && !(first.text == "match" && line[1]?.any (·.text == "(")) && line.back!.text != ":") || arm == some (line.size-1) ||
-      (indented && first.text == "let" && line.any (·.text == "fn")) ||
-      (first.text == "on" && line.size == 2 && line.back!.text == "fail")
-    if let some recovery := line.findIdx? (·.text == "or") then
-      if line[recovery+1]?.any (·.text == "return") && !pending then
-        let site := line[recovery]!.toSite
-        result := result ++ #[site.token "{",site.token "on",site.token "fail"] ++ line.extract (recovery+1) line.size ++
-          #[site.token ";"] ++ line.extract 0 recovery ++ #[site.token ";",site.token "}"]
-        continue
-    if let some eq := line.findIdx? (·.text == "=") then
-      if line[eq+1]?.any (·.text == "if") &&
-          (eq == 1 || line[1]?.any (·.text == ",") || line[1]?.any (·.text == ".")) then
-        result := result ++ (← conditionalArms path (line.extract (eq+1) line.size) (line.extract 0 (eq+1)))
-        continue
-    if pending && first.text == "if" then
-      -- With an indented body a transfer name may occur as a place in the condition.
-      let exits := if indented then ["return","fail"] else transfers
-      if let some at_ := statementBoundary line ("then" :: exits) then
-        if line[at_]!.text == "then" then result := result ++ (← conditionalArms path line #[first.toSite.token "return"])
-        else
-          result := result ++ line.extract 0 at_ ++ #[first.toSite.token "{"] ++ line.extract at_ line.size ++
-            #[first.toSite.token ";",first.toSite.token "}"]
-        continue
-    if let some arrow := arm then
-      -- A constant return needs no shared computation. Keeping that exit at
-      -- each byte match lets the extent dispatch specialize its own bucket.
-      if first.text.startsWith "\"" && arrow > 1 && line.size == arrow+2 && line.back!.text.front.isDigit then
-        let alternatives := line.extract 0 arrow
-        if alternatives.size % 2 == 1 && alternatives.toList.zipIdx.all (fun (key,i) =>
-            if i % 2 == 0 then key.text.startsWith "\"" else key.text == "|") then
-          for key in alternatives do
-            if key.text == "|" then continue
-            result := result ++ #[key.toSite.token "case",key,line[arrow]!,key.toSite.token "{",
-              key.toSite.token "return",line.back!,key.toSite.token ";",key.toSite.token "}"]
-          continue
-      result := result.push (first.toSite.token "case") ++ line.extract 0 (arrow+1)
-      if !pending then
-        let body := line.extract (arrow+1) line.size
-        let value := !transfers.contains body[0]!.text && !body[1]?.any (·.text == "=")
-        result := result.push (first.toSite.token "{")
-        if body[0]!.text == "if" then
-          result := result ++ (← conditionalArms path body #[first.toSite.token "return"])
-        else
-          if value then result := result.push (body[0]!.toSite.token "return")
-          result := result ++ body
-          result := result.push (line.back!.toSite.token ";")
-        result := result.push (line.back!.toSite.token "}")
-        continue
-    else if line.size ≥ 3 && line[2]!.text == "=" &&
-        ["+","-","*","/","%","+%","-%","*%","&","|","^","<<",">>","<<%",">>%"].contains line[1]!.text then
-      result := result ++ #[first,line[2]!,first,line[1]!,first.toSite.token "("] ++ line.extract 3 line.size
-      result := result.push (line.back!.toSite.token ")")
-    else result := result ++ line
-    if pending then
-      unless indented do
-        return ← failAt path first.toSite "S_SYNTAX"
-          s!"expected an indented block after '{first.text}', start its body beyond column {first.column}"
-      levels := tokens[i]!.column :: levels
+namespace Layout
+
+/-- Close deeper blocks at the first token of the next line. The
+    current column and its parents form a nonempty indentation stack. -/
+def align (path : String) (first : Token) (level : Nat) (parents : List Nat) (out : Array Token) :
+    Except String (Array Token × List Nat) :=
+  if level == first.column then .ok (out,parents)
+  else match parents with
+    | above :: rest =>
+      if first.column < level then align path first above rest (out.push (first.toSite.token "}"))
+      else mismatch
+    | [] => mismatch
+where
+  mismatch := failAt path first.toSite "S_SYNTAX" s!"inconsistent indentation, align this statement at column {level}"
+
+/-- Find the next physical line, stopping before the final marker.
+    The flag records a possible qualified code name in this line. -/
+def scan (tokens : Array Token) (row : Nat) (codes : Bool) (pos : Nat) (qualified : Bool) : Nat × Bool :=
+  if h : pos+1 < tokens.size then
+    let tok := tokens[pos]
+    if tok.line == row then
+      let found := if codes && !qualified then
+        if tok.text == ":" then tokens[pos+1].text == ":" else tok.text.contains ':'
+      else qualified
+      scan tokens row codes (pos+1) found
+    else (pos,qualified)
+  else (pos,qualified)
+termination_by tokens.size-pos
+
+theorem scan_forward (tokens row codes pos qualified) : pos ≤ (scan tokens row codes pos qualified).1 := by
+  rw [scan]
+  split
+  · dsimp only
+    split
+    · exact Nat.le_trans (Nat.le_succ _) (scan_forward _ _ _ _ _)
+    · exact Nat.le_refl _
+  · exact Nat.le_refl _
+termination_by tokens.size-pos
+
+theorem scan_progress (active : pos+1 < tokens.size) :
+    pos < (scan tokens tokens[pos].line codes pos false).1 := by
+  rw [scan,dif_pos active]
+  simp only [beq_self_eq_true,↓reduceIte]
+  exact scan_forward _ _ _ _ _
+
+inductive Ending where
+  | complete
+  | semi (site : Site)
+  | block (header : Token)
+
+structure Emission where
+  tokens : Array Token
+  ending : Ending
+
+/-- Expand one logical line. A complete form already carries its own
+    terminators. An ordinary statement needs a semicolon, and a block
+    header contributes an opening brace at its authored site. -/
+def emit (path : String) (line : Array Token) (indented : Bool) : Except String Emission := do
+  let mut result := #[]
+  let first := line[0]!
+  let arm := if line[1]?.any (·.text == "=>") then some 1
+    else if line[1]?.any (fun t => t.text == "|" || t.text == "(") then line.findIdx? (·.text == "=>") else none
+  let assigned := line[1]?.any (fun t => ["=",":="].contains t.text) || line[2]?.any (·.text == "=")
+  let pending := (!assigned && ["if","else","while","for","with","match","retry","repeat"].contains first.text && !(first.text == "match" && line[1]?.any (·.text == "(")) && line.back!.text != ":") || arm == some (line.size-1) ||
+    (indented && first.text == "let" && line.any (·.text == "fn")) ||
+    (first.text == "on" && line.size == 2 && line.back!.text == "fail")
+  if let some recovery := line.findIdx? (·.text == "or") then
+    if line[recovery+1]?.any (·.text == "return") && !pending then
+      let site := line[recovery]!.toSite
+      result := #[site.token "{",site.token "on",site.token "fail"] ++ line.extract (recovery+1) line.size ++
+        #[site.token ";"] ++ line.extract 0 recovery ++ #[site.token ";",site.token "}"]
+      return ⟨result,.complete⟩
+  if let some eq := line.findIdx? (·.text == "=") then
+    if line[eq+1]?.any (·.text == "if") &&
+        (eq == 1 || line[1]?.any (·.text == ",") || line[1]?.any (·.text == ".")) then
+      result ← conditionalArms path (line.extract (eq+1) line.size) (line.extract 0 (eq+1))
+      return ⟨result,.complete⟩
+  if pending && first.text == "if" then
+    -- With an indented body a transfer name may occur as a place in the condition.
+    let exits := if indented then ["return","fail"] else transfers
+    if let some at_ := statementBoundary line ("then" :: exits) then
+      if line[at_]!.text == "then" then result ← conditionalArms path line #[first.toSite.token "return"]
+      else
+        result := line.extract 0 at_ ++ #[first.toSite.token "{"] ++ line.extract at_ line.size ++
+          #[first.toSite.token ";",first.toSite.token "}"]
+      return ⟨result,.complete⟩
+  if let some arrow := arm then
+    -- A constant return needs no shared computation. Keeping that exit at
+    -- each byte match lets the extent dispatch specialize its own bucket.
+    if first.text.startsWith "\"" && arrow > 1 && line.size == arrow+2 && line.back!.text.front.isDigit then
+      let alternatives := line.extract 0 arrow
+      if alternatives.size % 2 == 1 && alternatives.toList.zipIdx.all (fun (key,i) =>
+          if i % 2 == 0 then key.text.startsWith "\"" else key.text == "|") then
+        for key in alternatives do
+          if key.text == "|" then continue
+          result := result ++ #[key.toSite.token "case",key,line[arrow]!,key.toSite.token "{",
+            key.toSite.token "return",line.back!,key.toSite.token ";",key.toSite.token "}"]
+        return ⟨result,.complete⟩
+    result := result.push (first.toSite.token "case") ++ line.extract 0 (arrow+1)
+    if !pending then
+      let body := line.extract (arrow+1) line.size
+      let value := !transfers.contains body[0]!.text && !body[1]?.any (·.text == "=")
       result := result.push (first.toSite.token "{")
-    else if line.back!.text != ":" then result := result.push (first.toSite.token ";")
-  let last := tokens.back!
-  for _ in levels.drop 1 do result := result.push (last.toSite.token "}")
-  return (result.push (last.toSite.token "}")).push last
+      if body[0]!.text == "if" then
+        result := result ++ (← conditionalArms path body #[first.toSite.token "return"])
+      else
+        if value then result := result.push (body[0]!.toSite.token "return")
+        result := result ++ body
+        result := result.push (line.back!.toSite.token ";")
+      result := result.push (line.back!.toSite.token "}")
+      return ⟨result,.complete⟩
+  else if line.size ≥ 3 && line[2]!.text == "=" &&
+      ["+","-","*","/","%","+%","-%","*%","&","|","^","<<",">>","<<%",">>%"].contains line[1]!.text then
+    result := #[first,line[2]!,first,line[1]!,first.toSite.token "("] ++ line.extract 3 line.size
+    result := result.push (line.back!.toSite.token ")")
+  else result := line
+  if pending then return ⟨result,.block first⟩
+  if line.back!.text != ":" then return ⟨result,.semi first.toSite⟩
+  return ⟨result,.complete⟩
+
+def finish (eof : Token) (parents : List Nat) (out : Array Token) :=
+  let close := eof.toSite.token "}"
+  let out := parents.foldl (fun xs _ => xs.push close) out
+  (out.push close).push eof
+
+/-- Resolve any family labels, and require a deeper child for a block
+    header. The pending delimiter still carries the header's location. -/
+def render (path : String) (tokens : Array Token) (codes : Codes) (start stop : Nat)
+    (qualified : Bool) : Except String Emission := do
+  let line := tokens.extract start stop
+  let input := if qualified then codes.resolve path line else .ok line
+  let line ← input
+  let indented := stop+1 < tokens.size && tokens[stop]!.column > line[0]!.column
+  let emission ← emit path line indented
+  if let .block first := emission.ending then
+    unless indented do
+      return ← failAt path first.toSite "S_SYNTAX"
+        s!"expected an indented block after '{first.text}', start its body beyond column {first.column}"
+  return emission
+
+def Emission.write (e : Emission) (out : Array Token) :=
+  let out := out ++ e.tokens
+  match e.ending with
+  | .complete => out
+  | .semi site => out.push (site.token ";")
+  | .block first => out.push (first.toSite.token "{")
+
+def Ending.opens : Ending → Bool
+  | .block _ => true
+  | _ => false
+
+/-- Assemble braced syntax from consecutive input lines. An explicit
+    brace at a line head passes through at its original location. -/
+def walk (path : String) (tokens : Array Token) (codes : Codes) (hasCodes : Bool)
+    (pos level : Nat) (parents : List Nat) (out : Array Token) : Except String (Array Token) := do
+  if active : pos+1 < tokens.size then
+    let head := tokens[pos]
+    let (out,parents) ← align path head level parents out
+    if head.text == "{" || head.text == "}" then
+      walk path tokens codes hasCodes (pos+1) head.column parents (out.push head)
+    else
+      have progress : pos < (scan tokens tokens[pos].line hasCodes pos false).1 := scan_progress active
+      let row := scan tokens head.line hasCodes pos false
+      let stop := row.1
+      let emission ← render path tokens codes pos stop row.2
+      let level := if emission.ending.opens then tokens[stop]!.column else head.column
+      let parents := if emission.ending.opens then head.column :: parents else parents
+      walk path tokens codes hasCodes stop level parents (emission.write out)
+  else return finish tokens.back! parents out
+termination_by tokens.size-pos
+decreasing_by all_goals omega
+
+def read (path : String) (tokens : Array Token) (codes : Codes) : Except String (Array Token) :=
+  let first := tokens[0]!
+  walk path tokens codes (!codes.direct.isEmpty || codes.indirect.isSome) 0 first.column [] #[first.toSite.token "{"]
+
+end Layout
 
 def Header.exits (h : Header) (arithmetic : WordArithmetic := .checked)
     (qualifier := "") : Except String LogicalExits := do
@@ -539,16 +638,18 @@ def Header.exits (h : Header) (arithmetic : WordArithmetic := .checked)
     readOnly := (h.inputs.filter fun p => p.mode.isEmpty).map (·.name)
   }
 
-def Header.expressionBody (h : Header) (path : String) : Except String (Array Token) := do
+def prepareBody (path : String) (tokens : Array Token) (codes : Codes) := do
+  let expanded ← expandStatic codes path (placeCalls tokens)
+  Layout.read path expanded codes
+
+def Header.expressionBody (h : Header) (path : String) (codes : Codes := {}) : Except String (Array Token) := do
   let s := h.expression[0]!.toSite
   let body := if h.expression[0]!.text == "if" || h.outputs.isEmpty then h.expression
     else #[s.token "return"] ++ h.expression
-  layout path (← expandStatic path (placeCalls (body.push (s.token "<eof>"))))
+  prepareBody path (body.push (s.token "<eof>")) codes
 
-def Header.body (h : Header) (path source : String) (firstLine : Nat) : Except String (Array Token) := do
-  if h.expression.isEmpty then do
-      let tokens ← lexFrame path source firstLine
-      layout path (← expandStatic path (placeCalls tokens))
-    else h.expressionBody path
+def Header.body (h : Header) (path source : String) (firstLine : Nat) (codes : Codes := {}) : Except String (Array Token) := do
+  if h.expression.isEmpty then prepareBody path (← lexFrame path source firstLine) codes
+  else h.expressionBody path codes
 
 end Vive.Surface.Frame.Logical

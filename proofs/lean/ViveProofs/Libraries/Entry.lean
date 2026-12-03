@@ -17,8 +17,7 @@ structure Entry (s : Supplied.Snapshot) (root : String) where
   origin : proc.decl.origin = translation.input.root
   serial : translation.selected.graph.procs.any Capabilities.usesSchedule = false
 
-def entry (s : Supplied.Snapshot) (root : String) : Result (Entry s root) := do
-  let t ← Supplied.certify s root
+def Entry.ofSelection (t : Supplied.Translation s root) : Result (Entry s root) := do
   let graph := t.selected.graph
   match retained : t.catalog root with
   | .ok (some (.value source)) =>
@@ -32,6 +31,9 @@ def entry (s : Supplied.Snapshot) (root : String) : Result (Entry s root) := do
       else throw s!"'{root}' requires scheduled execution"
   | .error e => throw e
   | _ => throw s!"'{root}' has no retained Surface value definition"
+
+def entry (s : Supplied.Snapshot) (root : String) : Result (Entry s root) := do
+  Entry.ofSelection (← Supplied.certify s root)
 
 abbrev Entry.graph (e : Entry s root) := e.translation.selected.graph
 abbrev Entry.meaning (e : Entry s root) := e.translation.selected.whole.meaning
@@ -106,13 +108,18 @@ structure Scalar (s : Supplied.Snapshot) (root : String) (args : List Kind) (res
   output : entry.result = result
   worker : proof entry.graph entry.proc
 
-def scalar (s : Supplied.Snapshot) (root : String) (args : List Kind) (result : Kind)
+def scalarFrom (t : Supplied.Translation s root) (args : List Kind) (result : Kind)
     {proof : Checked → CheckedProc → Type} (certify : (p : Checked) → (q : CheckedProc) → Option (proof p q)) :
     Result (Scalar s root args result proof) := do
-  let e ← entry s root
+  let e ← Entry.ofSelection t
   if types : e.arguments = args ∧ e.result = result then
     let some w := certify e.graph e.proc | throw s!"'{root}' does not implement the requested operation"
     return ⟨e,types.1,types.2,w⟩
   else throw s!"'{root}' has a different declaration from the requested operation"
+
+def scalar (s : Supplied.Snapshot) (root : String) (args : List Kind) (result : Kind)
+    {proof : Checked → CheckedProc → Type} (certify : (p : Checked) → (q : CheckedProc) → Option (proof p q)) :
+    Result (Scalar s root args result proof) := do
+  scalarFrom (← Supplied.certify s root) args result certify
 
 end ViveProofs.Libraries

@@ -73,6 +73,12 @@ python3 benchmarks/studies/core/range_planning/artifact_costs.py --built /tmp/vi
 
 Use `--full` for 32 paired observations, or `--case` to inspect one loop. The acyclic, nested, many-loop and irreducible controls expose compile costs as loop structure changes. Native workload cases retain the actual PCM, guarded-sum, Sobel, planar and IDCT procedures. Compare native runtime with `./benchmarks/bench run` against the two Vive compilers, Clang++ and Rust.
 
+Use `--case row-dispatch --phase compiler` to measure a chain of loops
+selected by element width and shift. A bound that holds on a backedge
+may be missing on entry. Searching the backedges first can make export
+many times slower without proving another access. Compare emitted C
+and proof coverage when changing predecessor order.
+
 The decision phase reads the normal `vive loops` report from each unified compiler. For the pre-cutover baseline `794e55638`, it builds the historical observer against that revision's own modules. Its rows identify candidate producers and original PCs, including candidates considered during worker construction or rendering. Its export status and byte count come from the normal target preparation. The unified report records which competing candidates the target selected.
 
 The stage clock also isolates fresh-owner default analysis and channel-recurrence discovery for the requested worker, and call specialization and demanded bits for its reachable graph. A stage's witness counts selected allocation sites, carried values plus projected terms, priced sites plus residual instructions, or narrowed loads plus folded branches respectively. Record a zero witness when the analysis runs and safely finds no transformation. These stage samples are distinct from the complete optimizer, loaded native export, downstream compilation and execution clocks.

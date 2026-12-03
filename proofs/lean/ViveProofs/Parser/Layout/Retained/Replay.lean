@@ -1,0 +1,70 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Logical.Dispatch
+import ViveProofs.Parser.Layout.Retained.Packages
+
+/-! The retained catalog and the forward source loader agree on a
+    physical header's full indented span, including its separating
+    LF. In matching lexical scope the loader lowers exactly the
+    located tokens carried by the selected worker. -/
+namespace ViveProofs.Parser.Layout.Retained
+open Vive.Surface.Package (FramedText)
+open Vive.Source.Rows (Row all indented)
+open Vive.Source.Bodies (Context State Step directive)
+open Vive.Compiler.Correspondence.LogicalSource (Header row?)
+open Vive.Surface
+open CoreSyntax.Logical (headerAt)
+
+structure AuthoredAt (capturedText : FramedText) (file : String) (codes : Frame.Codes)
+    (row : Row) (h : Header) (body : Frame.Body) : Prop where
+  header : capturedText.headers[row.number]? = some h
+  indexed : row? (all capturedText.text) row.number = some row
+  ordinary : h.declaration.words.head? ≠ some "foreign"
+  extent : CoreSyntax.Logical.Capture capturedText.text row (indented row).1 (indented row).2
+  parsed : Body h file (indented row).1 (row.number+1) codes body.tokens
+  metadata : ∃ mode ns exits, h.exits mode ns = .ok exits ∧ body.logical = some exits
+
+theorem Captured.authored (capture : Captured capturedText file proc codes resolve s) :
+    ∃ row h, AuthoredAt capturedText file codes row h s.body := by
+  obtain ⟨line,h,owner,stored,at_,route⟩ := capture
+  obtain ⟨row,_,key,number,_⟩ := at_.interval
+  have exact_ : contents capturedText.text line = (indented row).1 := by simp [contents,key]
+  have body : s.body = owner.body := route.body
+  refine ⟨row,h,by rwa [number],by rwa [number],at_.ordinary,?_,?_,?_⟩
+  · rw [←exact_]; exact (numbered key).2
+  · rw [←exact_,number,body]; exact at_.source
+  · rw [body]; exact at_.exits
+
+theorem AuthoredAt.present (source : AuthoredAt capturedText file codes row h body)
+    (matches_ : ctx.headers = capturedText.headers) : headerAt ctx row = h := by
+  simp [CoreSyntax.Logical.headerAt,matches_,Std.HashMap.getElem!_eq_get!_getElem?,source.header]
+
+/-- Elaborate a procedure using its catalog tokens and the lexical
+    surroundings of the forward pass. -/
+def run (ctx : Context) (s : State) (row : Row) (h : Header) (body : Frame.Body) : Step := do
+  let exits ← h.exits s.arithmetic s.qualifier
+  let ds ← Frame.lower ctx.path ctx.file h.declaration body.tokens (some exits) s.blocks.shapes ctx.calls
+    (groups h s.blocks.framePlaces) s.defaults ctx.tables
+  return (s.append ds,row.after.extent (indented row).2)
+
+theorem AuthoredAt.forward (source : AuthoredAt capturedText ctx.path ctx.codes row h body)
+    (selected : CoreSyntax.Logical.headerAt ctx row = h) :
+    ctx.logical row s = run ctx s row h body := by
+  have parsed := (body_iff h).mpr source.parsed
+  unfold CoreSyntax.Logical.headerAt at selected
+  unfold Context.logical
+  rw [selected]
+  simp only [beq_iff_eq,source.ordinary,if_false,pure_bind]
+  cases eq : indented row with
+  | mk text stop =>
+    rw [eq] at parsed
+    simp only [Frame.Logical.lower,parsed,run,eq,groups,bind_assoc]
+    rfl
+
+theorem AuthoredAt.step (source : AuthoredAt capturedText ctx.path ctx.codes row h body)
+    (headers : ctx.headers = capturedText.headers)
+    (chosen : directive ctx.interfaces row s.blocks.current = some .logical) :
+    ctx.step row s = run ctx s row h body := by
+  simp only [Context.step,chosen]
+  exact source.forward (source.present headers)
+
+end ViveProofs.Parser.Layout.Retained

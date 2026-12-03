@@ -158,6 +158,12 @@ def Plan.materialize (plan : Plan q) (inputs : InputPlan) : CheckedProc := Id.ru
     return q.withCode coalesced (inputs.getD · [])
   return if changed then q.withCode code (inputs.getD · []) else q
 
+theorem Plan.materialize_decl (p : Plan q) (inputs : InputPlan) :
+    (p.materialize inputs).decl = q.decl := by
+  unfold Plan.materialize
+  dsimp only [Id.run,bind,pure,Id.instMonad]
+  split <;> first | rfl | (split <;> rfl)
+
 end Vive.Core.Optimizer.WordPropagation
 
 namespace Vive.Core.Optimizer

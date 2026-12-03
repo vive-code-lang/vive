@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Framed.Programs
+import Vive.Compiler.Correspondence.Framed.Windows
 
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Site)
@@ -34,7 +34,7 @@ private def freshResults (callee : Callable) (args : List String) : Read Unit :=
       let spelling := (f.type <|> callee.frame.resultType f.name).getD "word"
       let names := (← get).scope.names
       let ty := Surface.Frame.callPlaceType spelling (fun n => names.argument ((named.lookup n).getD n))
-      discard <| ensure key ty
+      discard <| inferOutput key ty
 
 def policyName (p : Policy) (args : List String) : Core.Result String := do
   match p with
@@ -42,16 +42,27 @@ def policyName (p : Policy) (args : List String) : Core.Result String := do
   | .isolated => return "call.isolated"
   | _ => return "call"
 
-private def invoke (site : Site) (op : Operation) (target : String) (edge : Continuation) : Read Unit := do
+structure Actuals where
+  signature : Option Callable
+  supplied : List String
+  places : List String
+
+def actuals (op : Operation) (target : String) : Read Actuals := do
   let c ← read
   let signature ← liftM (c.calls.lookup target)
   let formals := signature.elim [] (·.frame.formals)
-  let args ← liftM (forwarded op.operands (formals.map (·.name)) id)
+  let written ← match c.source.body.logical, op.windows? with
+    | some _, some xs => Windows.arguments xs
+    | _, _ => pure op.operands
+  let args ← liftM (forwarded written (formals.map (·.name)) id)
   if c.source.body.logical.isSome then
     if let some callee := signature then freshResults callee args
-  let actuals := args.map (← get).scope.names.argument
-  let kind ← liftM (policyName op.policy args)
-  effect site kind (target :: actuals) edge
+  return ⟨signature, args, args.map (← get).scope.names.argument⟩
+
+private def invoke (site : Site) (op : Operation) (target : String) (edge : Continuation) : Read Unit := do
+  let args ← actuals op target
+  let kind ← liftM (policyName op.policy args.supplied)
+  effect site kind (target :: args.places) edge
 
 private def parts (op : String) (args : List String) : Read (List String) := do
   if op != "pack" && op != "unpack" then return args
@@ -62,14 +73,17 @@ private def parts (op : String) (args : List String) : Read (List String) := do
   let expanded ← liftM (forwarded actual (fields.map Prod.fst) id)
   if op == "unpack" && source.body.logical.isSome then
     for (n, (_, field)) in expanded.zip fields do
-      if Identifier.valid n && (← typeOf n).isNone then discard <| ensure n field
+      if Identifier.valid n && (← typeOf n).isNone then discard <| inferOutput n field
   return root :: expanded
 
-/-- A name in a procedure-operand position denotes a target. All
-    ordinary operands denote lexical places, in their authored order. -/
+/-- A name in a procedure-operand position denotes a target. Declared
+    field, tag and layout selectors retain their written spelling. -/
 def arguments (ctx : Context) (env : Names) (op : String) (args : List String) :=
   let callees := Source.Targets.indices (op :: args)
-  args.zipIdx.map fun (n, i) => if callees.contains (i+1) then resolveTarget ctx n else env.argument n
+  args.zipIdx.map fun (n, i) =>
+    if callees.contains (i+1) then resolveTarget ctx n
+    else if Source.selector op (i+1) then n
+    else env.argument n
 
 def perform (site : Site) (op : Operation) (edge : Continuation) : Read Unit := do
   let c ← read

@@ -1,0 +1,155 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Codes
+import Vive.Surface.Frame.Tables
+import Vive.IEEE
+import Vive.Core.ByteLiterals
+import Vive.Source.Word
+
+namespace Vive.Surface.Frame.CodeColumns
+open Source (Line Declaration)
+
+/-- A family with attributes has one name per row. Collect names before
+    resolving attribute values so references follow normal import visibility. -/
+def schema? (d : Declaration) : Option (List String) := do
+  guard (d.header.words.head? == some "codes")
+  let "columns" :: fields := (← d.body[0]?).words | none
+  guard (fields.any (·.contains ':'))
+  return fields
+
+def vocabulary (d : Declaration) : Declaration :=
+  if (schema? d).isNone then d else
+  {d with body := (d.body.extract 1 d.body.size).map fun row =>
+    {row with content := .text (row.words.take 1)}}
+
+inductive Encoding where
+  | bytes
+  | unsigned (width : Core.IR.WordWidth)
+  | floating (precision : IEEE.Precision)
+  deriving Inhabited
+
+structure Column where
+  name : String
+  encoding : Encoding
+  deriving Inhabited
+
+def Column.width (col : Column) : Option Core.IR.WordWidth :=
+  match col.encoding with
+  | .bytes => none
+  | .unsigned w => some w
+  | .floating .binary32 => some .u32
+  | .floating .binary64 => some .u64
+
+def Column.parseEncoding (site : Line) (ty : String) : Except String Encoding :=
+  match ty with
+  | "bytes" => pure .bytes
+  | "f32" => pure (.floating .binary32)
+  | "f64" => pure (.floating .binary64)
+  | _ => do
+    let some bits := ty.dropPrefix? "u" | site.problem "expected an unsigned width, f32, f64 or bytes"
+    let w ← (Core.IR.WordWidth.parseBits bits.toString).mapError (site.location ++ ": " ++ ·)
+    pure (.unsigned w)
+
+def Column.read (family : String) (site : Line) (field : String) : Except String Column := do
+  let [name,ty] := field.splitOn ":" | site.problem "expected a named code column"
+  unless Identifier.valid name do site.problem s!"invalid column name '{name}'"
+  let encoding ← Column.parseEncoding site ty
+  return ⟨family ++ "_" ++ name,encoding⟩
+
+def columns (d : Declaration) (locate : Line → Line) : Except String (Array Column) := do
+  let some fields := schema? d | return #[]
+  let site := locate d.body[0]!
+  let mut result := #[]
+  for field in fields do
+    result := result.push (← Column.read d.header.words[1]! site field)
+  unless Vive.allDistinct (result.toList.map Column.name) do site.problem "duplicate code column"
+  return result
+
+def tables (d : Declaration) (locate : Line → Line := id) : Except String (List (String × TableKind)) := do
+  return (← columns d locate).toList.filterMap fun c => c.width.map fun _ =>
+    (c.name, match c.encoding with | .floating p => .floating p | _ => .word)
+
+def header (group : CodeGroup) (d : Declaration) (locate : Line → Line) : Except String Declaration := do
+  if (schema? d).isNone then return group.header d
+  for h : i in [:group.members.size] do
+    unless group.members[i].2 == i do
+      (locate d.body[i+1]!).problem "code columns use dense row numbers. Put a sparse wire code in a column"
+  return d
+
+/-- Lex the complete cell before rounding at the declared precision.
+    Normalized headers and the indexed table carry the same bit word. -/
+def decimalBits? (p : IEEE.Precision) (raw : String) : Option (IEEE.Raw p) := do
+  let negative := raw.startsWith "-"
+  let magnitude := if negative then raw.drop 1 else raw
+  let .ok #[t,_] := lexFrame "" magnitude 1 | none
+  guard (t.text == magnitude && t.isDecimal)
+  let bits := IEEE.ofDecimal p magnitude
+  return if negative then IEEE.negate p bits else bits
+
+def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : Except String String := do
+  let atRow := fun msg => site.location ++ ": " ++ col.name ++ ": " ++ msg
+  if let .floating p := col.encoding then
+    let some bits := decimalBits? p raw | throw (atRow s!"expected a decimal {p.spelling} literal, got '{raw}'")
+    return toString bits.toNat
+  let .unsigned width := col.encoding | do
+    let data ← (Core.ByteLiterals.decode raw).mapError atRow
+    -- A compiled header carries exact bytes, independent of the host's string escapes.
+    return data.foldl (fun out b => out ++ b.toBitVec.toHex) ""
+  let value ← if let some (family,member) := Codes.qualified? raw then do
+    let group := codes.group? family
+    let some n := group.bind (·.byName[member]?) | throw (atRow s!"unknown code '{raw}'")
+    pure n
+  else do
+    let some n ← (Core.wordLiteral? raw).mapError atRow | throw (atRow "expected a code or word literal")
+    pure n.toNat
+  unless value < 2^width.bits do throw (atRow s!"'{raw}' does not fit u{width.bits}")
+  return toString value
+
+abbrev Tables := Array (Array Line)
+
+structure Row where
+  values : Array String
+  tables : Tables
+
+structure Matrix where
+  rows : Array Line
+  tables : Tables
+
+def Row.append (codes : Codes) (fields : Array Column) (source site : Line) (row : Row)
+    (item : String × Nat) : Except String Row := do
+  let (raw,j) := item
+  let col := fields[j]!
+  let v ← cell codes site col raw
+  let tables := if col.width.isSome then row.tables.modify j (·.push {source with content := .text [v]})
+    else row.tables
+  return ⟨row.values.push v,tables⟩
+
+def Matrix.append (codes : Codes) (fields : Array Column) (locate : Line → Line) (m : Matrix)
+    (source : Line) : Except String Matrix := do
+  let site := locate source
+  let key :: items := source.words | site.problem "missing code name"
+  let name := (key.splitOn "=").head!
+  unless items.length == fields.size do site.problem s!"'{name}' needs {fields.size} column values"
+  let row ← items.zipIdx.foldlM (Row.append codes fields source site) ⟨#[name],m.tables⟩
+  return ⟨m.rows.push {source with content := .text row.values.toList},row.tables⟩
+
+def Column.table (column : Column) (site : Line) (values : Array Line) : Option Declaration :=
+  column.width.map fun width =>
+    let header := {site with content := .text ["table",column.name,s!"u{width.bits}"]}
+    {header,body := values}
+
+def Matrix.declarations (m : Matrix) (d : Declaration) (fields : Array Column) : Array Declaration :=
+  (fields.zip m.tables).foldl (fun result (column,values) =>
+    match column.table d.header values with
+    | none => result
+    | some table => result.push table) #[{d with body := m.rows}]
+
+/-- Numeric attributes use ordinary indexed tables. Keep the resolved columns
+    in the exported vocabulary so a header-only consumer sees the same rows. -/
+def elaborate (codes : Codes) (d : Declaration) (locate : Line → Line) : Except String (Array Declaration) := do
+  let fields ← columns d locate
+  if fields.isEmpty then return #[d]
+  let init : Matrix := ⟨#[d.body[0]!],Array.replicate fields.size #[]⟩
+  let result ← d.body.foldlM (Matrix.append codes fields locate) init (start := 1)
+  return result.declarations d fields
+
+end Vive.Surface.Frame.CodeColumns

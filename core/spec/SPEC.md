@@ -3,7 +3,7 @@
 How Core checks a procedure, tracks its resources and runs the resulting graph.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.345 / contract 358.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `91d679bda17b72f8f747b28c4a85a4161d7fdeed`.
+> **Paired edition 0.1-draft.348 / contract 361.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `cdc45ea65541cee7455ca4056328bdafa362774b`.
 <!-- edition:end -->
 
 A Core procedure declares what its caller supplies and what the caller gets back on success or refusal. Before execution, the checker follows each possible continuation and verifies that it receives the values and permissions it needs. [Surface](../../surface/spec/SPEC.md) lowers its procedures to this same graph.
@@ -129,6 +129,8 @@ Write `x:word`, `%Vector.live` and `@txn:fresh` without spaces inside a token. `
 
 Put imports before declarations. An unquoted path ending in `.vive` or containing `/` resolves relative to the importing file. The loader reads each resolved file once, including around a Core file-import cycle. A read failure is a tool error. A named import such as `import std.bfloat16 as bf` binds the public members of a Surface module under the qualifier `bf`. Protocol operations such as those in `channel` require an import in the file that uses them. [File imports and names](../Vive/Source/FileNames.lean) · [Module loading](../Vive/Source/Module.lean)
 
+The loader’s [file traversal](../Vive/Source/Reachable.lean) includes the root and every reachable dependency, even in a cycle. On the recorded adjacency lists it removes the root from the worklist once plus one item per edge from each reachable file. Repeated entries count as repeated edges. [Reachability](../../proofs/lean/ViveProofs/Imports/Closure.lean) · [Work bound](../../proofs/lean/ViveProofs/Imports/Cost.lean)
+
 In a file-based program, a procedure can call its own declarations and the
 public procedures in its transitive file imports. Importing two files from a
 third file gives each its own scope. To supply a procedure at composition
@@ -146,7 +148,13 @@ definition. Package implementations use their package binding environment.
 
 #### Words and full products
 
+A [code family](../../surface/spec/SPEC.md#s-frame-003) assigns word values to names, starting at zero and incrementing unless a member supplies an explicit value. In an indented logical body, `Color::Blue` supplies its assigned value as a word literal. An optional C macro exposes the same members and values in the generated package header. Choose the integer carrier for a field independently. [Code families in packages](../design/packages.md#share-integer-codes-with-a-c-or-c-caller)
+
+With a column schema, each tag identifies a dense row. An unsigned attribute generates a table of its declared width. A floating attribute generates a word table of directly rounded bits in `u32` for binary32 or `u64` for binary64. Both use source row order. Logical indexing returns the float at its declared precision. The header retains named codes, column metadata and literal byte attributes for C callers. [Attribute schema and example](../../surface/spec/SPEC.md#attach-columns-to-a-code-family) · [Emitted tables](../../proofs/lean/ViveProofs/CodeColumns/Projection.lean)
+
 A `word` is an unsigned 64-bit scalar. The System profile also tracks vacant slots and ownership of modeled allocations. `add`, `sub` and `mul` wrap modulo `2^64`. `lt` and `le` compare unsigned values. `and`, `or` and `xor` operate bitwise. `shl` and `shr` reduce the count modulo 64. `ctz 0` gives 64. Rust hosts represent words with `u64`. A Surface domain that can refuse overflow needs a guard or a proof that the result fits. For division, signed operations and floating point, see [typed storage](#vc-007).
+
+The [word product module](../std/word_product.vive) also supplies `wide_divmod hi lo divisor`. It divides `hi * 2^64 + lo` by an unsigned word. It returns a word quotient and remainder when `hi < divisor` and refuses when the divisor is zero or the quotient exceeds a word.
 
 In typed storage, `mulhi dst a b` reads both unsigned 64-bit word operands and writes the upper word of their mathematical product to `dst`. The result is `floor((a * b) / 2^64)` and is defined for every pair of words. The ordinary `mul` instruction supplies the lower word. The standard library's `product` procedure returns both. For example, squaring `0xffffffffffffffff` gives `0xfffffffffffffffe` in the high word and `1` in the low word. [Word product library](../std/word_product.vive) · [Executable example](examples/storage-word-product.vive)
 
@@ -155,6 +163,8 @@ In typed storage, `mulhi dst a b` reads both unsigned 64-bit word operands and w
 **Fixed integers.** The types `i8`, `i16`, `i32` and `i64` are signed. Their unsigned counterparts use `u`, including the octet `u8`. `word` remains distinct. `range<low,high>` selects the narrowest containing integer, signed when low is negative. `range<low,high,i32>` selects a particular containing representation. Endpoints are inclusive decimal integers. Empty and unrepresentable intervals refuse admission. Type identity includes the interval and representation. A full interval denotes its fixed integer.
 
 A typed literal must fit. Checked arithmetic, shifts and casts preserve the destination on refusal. A zero divisor, unrepresentable result or invalid shift count refuses. Signed quotient truncates toward zero. Right shift of a signed value extends its sign. Comparisons and ordering respect signedness. Wrapping arithmetic, masked shifts and bitwise operations require a full integer domain. A native scalar export uses the declared width and signedness and checks restricted arguments. [Integer operations and examples](../tests/integration/integers/README.md)
+
+A signed decimal operand consists of an optional minus sign followed by one or more decimal digits. A bare `-` is invalid as a range endpoint, signed immediate, framed numeric annotation or signed run argument. Spell zero as `0` or `-0`. [Reader](../Vive/Core/Decimal.lean) · [Exact signed grammar](../../proofs/lean/ViveProofs/Text/Signed.lean)
 
 Use `int.set` for assignments, `int.cast` for checked conversion and `int.bits` for conversion modulo the destination width.
 
@@ -174,6 +184,14 @@ encoding and clears the low half, preserving NaN payloads.
 and maps every NaN to `0x7fc0`. The corresponding row functions require
 complete little-endian elements and equal element counts. A length mismatch
 refuses before writing.
+
+The [binary16 module](../std/binary16.vive) converts IEEE half-precision encodings carried in words. Widening reads the low 16 bits and represents finite values and infinities exactly. `f16_bits_to_quiet_f32_bits` keeps a NaN’s sign and payload and sets the quiet bit. `f16_bits_to_canonical_f32_bits` maps every NaN to `0x7fc00000`. Narrowing with `f32_bits_to_f16_bits` reads the low 32 bits, rounds to nearest with ties to even and preserves subnormals. Overflow yields signed infinity and a NaN yields `0x7e00`. Each conversion preserves signed zero. [Native cases](../tests/integration/ieee_bits/check.py)
+
+The raw narrowings `f32_bits_to_raw_f16_bits` and `f64_bits_to_raw_f16_bits` keep a NaN’s sign and its ten high fraction bits. If these bits are all zero, the result has fraction 1. Finite inputs round once to nearest with ties to even. [Binary16 conversions](../std/primitives.md#convert-numeric-encodings)
+
+In the [ambient binary32](../std/ambient_f32.vive) and [binary64](../std/ambient_f64.vive) modules, `min_first` and `max_first` compare under the host’s floating-point environment. They keep the first operand on ties and unordered comparisons. A tie between signed zeros thus selects the first sign.
+
+On little-endian views, `f32_to_f16_words_inplace` narrows each binary32 word, placing the supplied halfword in its upper 16 bits. It checks the destination length and upper halfword before the first write. `f16_pairs_to_canonical_f32_rows` reads pairs of halfwords into two consecutive binary32 rows. The low halves fill the first row and the high halves the second. For n pairs the views have lengths 4n and 8n bytes. [Conversion contracts](../std/primitives.md#convert-numeric-encodings)
 
 ## Procedures, contexts and control
 
@@ -200,7 +218,18 @@ At `n = 8` the comparison succeeds, `set` writes `8` to `answer`, and both slots
 
 #### Branches and calls
 
+Direct `branch`, `jump`, `return` and `fault` instructions carry their complete operands. The final `?` on an operation with continuations propagates refusal. A direct control transfer is parsed with its ordinary syntax, including when a label is named `else`. [Expansion and resolution](../../proofs/lean/ViveProofs/CoreSyntax/Refusal/Resolve.lean)
+
 `jump` transfers to a label. `branch yes no` represents an external choice. A comparison selects an edge from its operands. `else no` falls through on success and jumps to `no` on refusal. `-> yes no` names both successors. A single `-> target` names a common successor where the operation permits it. An instruction without a suffix ordinarily continues to the next instruction. The final instruction needs a successor or a return.
+
+The checker permits fallthrough when the operands rule out refusal. For
+example, `value.eq k k` compares a live key with itself, and `divmod q r n 5`
+uses a nonzero literal divisor. Each proceeds to the next instruction.
+`value.eq k j` with distinct slots and `divmod q r n d` with a register
+divisor need a refusal successor even if the preceding instruction assigned
+a suitable value. The same distinction applies to [word literals imported
+as octets or binary32 encodings](#floating-point-in-typed-storage).
+[Feasible edges](../Vive/Core/IR/Operation.lean) · [Reference outcome proof](../Vive/Core/Reference/Refusal.lean)
 
 The typed Core checker resolves every instruction, including its operand names and labels. It then propagates slot states from the declared entry along reachable edges. Each possible ordinary outcome needs a continuation. Each reachable return must satisfy its declared exit, including the live formals, result origins and grants. An instruction that the flow analysis never visits has an empty occupancy mask. [Instruction resolution](../Vive/Core/Check.lean) · [Slot analysis](../Vive/Core/Check/Flow.lean) · [Outcome edges](#vc-003)
 
@@ -425,11 +454,13 @@ Each reference retains its immediate parent. A live descendant therefore prevent
 
 A local loan ends after its last reachable use on each control-flow edge. A surviving child or returned loan keeps every required parent live. An explicit `drop` still specifies a use. These rules apply across branches, loops and ordinary refusal.
 
-Core prints projected reads and borrows as `read.place` and `borrow.place`. A source-level transfer checks the selected subplace. It cannot edit a shared reference.
+Core spells projected reads and borrows as `read.place` and `borrow.place`. Both accept a writable record field as their destination. For example, `read.place p.serial other serial` reads the field `serial` through `other:ref<Packet>` and assigns it to `p.serial`. The checker verifies the destination type and, for a borrowed field, its declared origin. [Field resolution](../Vive/Core/Check/PlaceOperands.lean) · [Packet example](../tests/integration/objects/packets.vive)
 
 An owned field path such as `table.index.root` names a place. It may supply a vacancy, receive an update, or move into another place. The procedure must reinitialize a moved field before using the enclosing value as a whole. The checker distinguishes disjoint fields and tracks each field on both call exits. Opening a resource's fields retains its settlement duty. Passing a path to a `ref<T>` formal borrows the original field. Shared readers must have access to every component of a path. Writing or consuming a field requires permission to open its containing record.
 
 A vacant reference or typed-slice result can declare one or more incoming origins, as in `item?:ref<T>@left|right`. Every named origin MUST be a live shared reference or typed slice retained on both ordinary exits. The result is live only on its declared exits. The checker verifies that every possible origin path reaches a declared input and remaps those inputs to the caller's actual slots. While the result is live, every possible origin remains protected. Separate output slots on distinct exits can retain only the selected input. Other local references must close before returning. A returned [byte window](#byte-windows-and-call-arguments) names compatible incoming descriptors in the same way. Exporting borrowed results to C requires a supported [host interface](#vc-013).
+
+An exit may repeat the result type and its loan origin. If the formal is `found?:ref<word>@left`, both `ok = found` and `ok = found:ref<word>` inherit `@left`. An explicit annotation MUST match the formal, as in `ok = found:ref<word>@left`. The header checker rejects `ok = found:ref<word>@right` at that declaration. Use separate result slots when the two exits require different origins. [Header proof](../../proofs/lean/ViveProofs/CoreSyntax/Resolved/Header.lean) · [Accepted and rejected cases](../tests/integration/source_forms/check.py)
 
 When both incoming states hold live read loans, a local reference or typed-slice join retains the union of their immediate parents. A vacant incoming state cannot supply a live value. Forwarding follows field and slice projections and requires every alternative to be covered by a declared origin; finding one covered path is insufficient. The repeated-reference actual rule remains unchanged. [Returned-reference, slice and join examples](../bench/borrow-origins/README.md)
 
@@ -697,6 +728,10 @@ A checked callback can edit an initialized resident through `edit.call handler c
 
 On either exit, the child again owns the value the handler left in the selected slot. A refusal can therefore preserve changes made by that handler as well as earlier completed edits. The bounds check also applies to an empty child. A caller may retain a shared view of one checked child while editing the other. A read of the destination child or the whole backing excludes the edit. [Both exits and a child-relative bound](examples/storage-resident-edit.vive) · [Scoped slice operations](../std/slice_edit.vive) · [Resident restoration proof](../Vive/Core/ExclusiveSliceBounds.lean)
 
+The same handler can edit an occupied cell of `slots<T>`. In `edit.call handler slots index state ...`, the index is absolute. A vacancy or an index outside the capacity refuses before the handler runs. The owner regains the selected item on either ordinary exit, with the handler's edits to the item and state intact. A fault unwinds the handler and the remaining owners. The [storage proof](../Vive/Core/ExclusiveSliceBounds.lean) shows that taking and restoring the item preserves the live count and changes only that cell. [Fault and cleanup example](../bench/slice-edit/exception.vive)
+
+For a `mutview<T>` element, `edit.call` checks and reads a complete snapshot before invoking the handler. An invalid index or malformed representation refuses before the callback. Either ordinary exit writes the resulting fields back to the selected element, preserving its padding. An abrupt fault skips that writeback. [Example](../tests/integration/object_views/README.md)
+
 Inside the callback, `slice.view dst child` opens a shared `slice<T>` over exactly that child's initialized range. Index zero is the start of the child. An empty child produces a zero-length view. The operation uses the ordinary success and refusal edges of `slice.open`. A successful open fills `dst`. A refused open leaves it vacant. The callback may pass the shared slice to an ordinary synchronous helper.
 
 The view and its derived references keep the split buffer live. A checked worker may edit, swap, reverse or split only children disjoint from that read. Access to the same child or to the whole buffer requires the read to end. At a control-flow join, an ambiguous read continues to protect the backing. Reading a child’s saved length leaves resident values untouched. A view of the hidden backing cannot be returned from the scoped callback using `slice<T>@child`. [Read the right child, then swap](examples/storage-mutable-child-view.vive) · [Write through a sibling with a live view](examples/storage-live-sibling-view.vive) · [Returned view](../bench/slice-bound-sort/rejected/escape-view.vive)
@@ -794,6 +829,10 @@ Native disposal visits live elements of recursive stores in their ordinary rever
 `array<T,N>` holds a positive constant number of initialized elements inline. Pack and unpack transfer the elements in order. An array can lend one element or a bounded slice, exchange a resident with another live place, or fill every position by copying one value. Indexing an array, buffer or slice reads a copy. Assignment through exclusive access requires permission to forget the displaced resident. Copying, forgetting, disposing and transferring an array to a worker each require the corresponding permission on its elements.
 
 The array operations include `array.get`, `array.exchange` and `array.fill dst value`. An exchange leaves the index unchanged unless it is itself the exchanged scalar place. Write `view.open dst data offset count ?`, `view.read result view index ?` and `view.write view index value ?`. `view.len` gives the element count. C view inputs take typed pointers and element counts. Rust value bindings borrow shared or mutable slices.
+
+A loan from a copied inline array uses that copy’s backing address. After `dup copy cell` and `slice.open view copy 0 1 ?`, an exchange into `cell` can update its value while a read through `view` observes the earlier array. The same rule applies to an element reference. [Loan-source preservation](../../proofs/lean/ViveProofs/Typing/Allocation.lean) · [Reference and native regression](../tests/integration/objects/packets.vive)
+
+`view.project dst src index fields... ?` borrows a checked projection of one typed view element. The field path may be empty, or identify a nested field. An inline array field supplies a view of its elements. A single field supplies a one-element view. For example, `view.project entries rows i entries ?` opens the array and `view.project stamp entries j stamp ?` opens one field at its own index zero. Opening checks the index and the complete source element, including restricted siblings. The loan is anchored to the original backing. A mutable child requires a mutable source. The projection borrows its region in place and needs no copy permission. [Source examples](../tests/integration/object_views/access.vive) · [Typing, containment and access](../Vive/Core/Typing/Projection.lean)
 
 #### Object layout and allocation
 
@@ -902,15 +941,17 @@ reaches the label. On refusal the label sees the previous result.
 
 The ordinary library procedure [`bits_count_ones`](../std/bit_count.vive) counts the set bits of a word using existing wrapping word operations. It adds no instruction, numeric type or Surface default.
 
-`divmod quotient remainder dividend divisor else failed` computes unsigned word division and remainder together. The two destinations must differ and can be live or vacant word slots. Both inputs are read before either result is written, so a destination may reuse an input slot. A zero divisor takes the failure edge with both destinations unchanged. For a nonzero literal divisor, slot checking follows only the success edge. The refusal spelling is still required, and a named target must resolve. Read loans permit a word as input but prevent overwriting it as a result. The explicit two-edge form is `divmod q r a b -> done failed`.
+`divmod quotient remainder dividend divisor else failed` computes unsigned word division and remainder together. The two destinations must differ and can be live or vacant word slots. Both inputs are read before either result is written, so a destination may reuse an input slot. A zero divisor takes the failure edge with both destinations unchanged. For a nonzero literal divisor, `divmod q r n 5` falls through on success. An explicit refusal edge is also valid. If you name a refusal label, it must resolve even though execution can only take the success edge. Read loans permit a word as input but prevent overwriting it as a result. The explicit two-edge form is `divmod q r a b -> done failed`.
 
 `sext dst value width` interprets the low `width` bits as a two's-complement integer and sign-extends it to a 64-bit word. `sar dst value count width` shifts that signed value right by `count % width`, rounding toward negative infinity, and returns its 64-bit encoding. The width must be the literal `8`, `16`, `32` or `64`; values and counts may be word registers or literals. Operands are read before an aliased destination is assigned. These operations belong to typed storage and do not change the ordinary System word operations or choose a Surface numeric default.
 
 #### Floating point in typed storage
 
-Typed storage also admits distinct `f32` and `f64` scalar types in procedure slots, records, resources and generic storage. They carry binary32 and binary64 representations; no decimal floating literal, implicit numeric conversion, automatic narrow storage or floating ordering/hash contract is introduced. A floating field prevents structural `key` admission; an `order` projection may omit it while comparing other admitted fields. These scalars have no disposal duty, while a containing resource retains its explicit settlement policy.
+Typed storage also admits distinct `f32` and `f64` scalar types in procedure slots, records, resources and generic storage. They carry binary32 and binary64 representations. The compiler rounds an exact [decimal literal](../../surface/spec/SPEC.md#select-word-arithmetic-and-floating-precision) once at the selected precision to nearest with ties to even. A logical procedure loads the rounded bits with `fp.from_bits`. A private ambient formula embeds the rounded magnitude as a bit constant at its declared precision. Unary minus in the formula negates that value. Use explicit operations to convert a numeric value. A floating field prevents structural `key` admission; an `order` projection may omit it while comparing other admitted fields. These scalars have no disposal duty, while a containing resource retains its explicit settlement policy.
 
 `fp.from_bits dst word` imports an exact representation. For `f32`, a word above `2^32 - 1` refuses with every slot unchanged; `f64` accepts every word. `fp.bits dst value` exports the representation into a word. Moves, aggregate/storage transfers, bit import/export and `fp.neg dst value` preserve payload bits; negation toggles only the sign. Inputs are read before an aliased scalar destination is written.
+
+The continuation checker permits ordinary fallthrough for a binary32 import of a literal word below 2³², a binary64 import, or an octet import of a literal word below 256. A binary32 import or octet import from a word register needs a refusal successor. The source can still write `?` for a primitive that admits propagation when a particular operand makes refusal impossible. Operand liveness and typing apply on both forms. [Continuation admission](../Vive/Core/Check/Continuation.lean) · [Feasible scalar refusal](../Vive/Core/Reference/Refusal.lean)
 
 `fp.of_word dst word` converts an unsigned word; `fp.convert dst value` converts between different floating precisions. `fp.add`, `fp.sub`, `fp.mul` and `fp.div` take two floating operands of the destination precision; `fp.fma` takes three and rounds the exact product-plus-addition once. Arithmetic and conversions use round-to-nearest, ties-to-even with gradual underflow. A NaN-producing arithmetic instruction may choose any quiet NaN representation once; subsequent instructions observe its stored bits. No such choice applies to bit transport or sign changes. Division by zero and invalid floating arithmetic produce their IEEE values rather than an ordinary refusal. The reference interpreter uses exact integer intermediates and rounds the final result; it chooses a canonical arithmetic NaN.
 
@@ -990,7 +1031,9 @@ The two members of a private `paired` position may each be anchored to an immuta
 | Keys | `value.hash dst key`, `value.eq a b`, `value.cmp dst a b`, `ref.hash dst key`, `ref.eq dst a b`, `ref.cmp dst a b`; content semantics, never descriptor/address identity |
 | Calls/control | `call f<T> args...`, `jump`, `return ok/err`, explicit `fault` and `parallel` with two checked workers and five continuations. [Worker outcomes](#vc-008) |
 
-Each fallible typed operation requires checked success/failure successors: `-> yes no`, `else no` with success at the next instruction, or the final `?` shorthand. An infallible operation cannot use `?`. A failed insertion retains the original element and storage. A `buffer<T>` owns its initialized prefix; `slots<T>` owns each occupied cell. Moving between sparse slots checks source/destination before altering either. `buffer.exchange buf index item` swaps a live caller item with a resident; `buffer.swap buf left right` swaps residents, with equal valid indices leaving the element in place. Both preserve length/capacity, allocate and dispose nothing, and leave the original positions unchanged on refusal. Empty-storage release requires zero residents, not zero capacity.
+When a typed operation can refuse, specify `-> yes no`, `else no` with success at the next instruction, or the final `?` to propagate refusal. For the `divmod`, `value.eq` and bounded scalar imports whose operands [rule out refusal](#branches-and-calls), you can omit the suffix or keep `?`. An operation that never admits propagation, such as `fp.from_bits` into `f64`, rejects `?`.
+
+A failed insertion retains the original element and storage. A `buffer<T>` owns its initialized prefix; `slots<T>` owns each occupied cell. Moving between sparse slots checks source/destination before altering either. `buffer.exchange buf index item` swaps a live caller item with a resident; `buffer.swap buf left right` swaps residents, with equal valid indices leaving the element in place. Both preserve length/capacity, allocate and dispose nothing, and leave the original positions unchanged on refusal. Empty-storage release requires zero residents, not zero capacity.
 
 <a id="buffer-reverse-range"></a>
 #### Reversing an initialized interval
@@ -1312,6 +1355,8 @@ A frontend must not lower a linear result into an abandonable word merely becaus
 `SharedRoot<T>` owns recovery of a mobile value. A `Shared<T>` handle exchanges for a nonmobile mandatory guard and the exclusive payload until unlock. Close refuses with the root intact while a handle or guard remains live. Unlock synchronizes with the next lock on the same cell. `shared_with` restores the handle on both ordinary callback exits, preserving earlier edits. `AtomicWord` loads, stores, exchange, strong compare-and-exchange and fetch operations use sequential consistency, as do cancellation requests and checks. Word arithmetic wraps modulo 2⁶⁴. The [C11 and pthread provider](../std/sync.md) is trusted and has no Reference implementation.
 
 A native entry reaching joined work or a concurrent foreign provider disables pthread cancellation before entering that graph. A started child disables cancellation before calling its worker. The entry restores the caller’s prior cancellation state after the join, resource settlement and publication of successful scalar results. Pending cancellation can then take effect according to the host’s cancellation policy. [Parent, child and previously disabled cases](../bench/concurrency/owned-channel/cancel.py)
+
+Copied-owner and Rust borrowed exports apply the cancellation mask across acquisition, invocation, retirement and result staging. The wrapper restores the caller’s original cancellation state on either ordinary exit. Pending cancellation can be delivered after the protected region. [Host cancellation cases](../bench/concurrency/owned-channel/mask_host.c)
 
 #### Completion in the device and reactor models
 
@@ -1647,15 +1692,45 @@ Banked wrappers and copied-owner wrappers must also avoid runtime symbols
 such as `vive_allocation_policy`. Choose the exported C name independently
 of the Core procedure name.
 
-Both native value ABIs reject an explicitly edited C product or inline array because the caller passes a copy. An edited scalar may cross this boundary when both ordinary exits preserve its original value. The mode follows the logical formal to its physical input position, including a renamed parameter after a flattened product and a declaration loaded from a package archive. [Mixed implementation](../tests/integration/packages/mixed_check.py) A wrapper can take a `val` input, edit a local copy and return the new value explicitly. Handle a refusal in the wrapper to return its status and the value together. Borrowed views still refer to caller-owned storage. [Native admission](../Vive/Core/Native/HostABI.lean) · [Source and archive cases](../tests/integration/packages/check.py)
+For a public `repr C` product or a fixed array with a C object representation,
+the parameter mode determines how the caller supplies the object. The status
+wrapper and the [struct-returning wrapper](#returning-a-c-struct) use the same
+input convention. In the table, `T` denotes the corresponding generated type
+in each host language.
+
+| Source formal | C parameter | Rust value-root companion | Access during the call |
+| --- | --- | --- | --- |
+| `x:T` | `T` | `T` | A copy of the object |
+| `x:ref<T>` | `const T *` | `&T` | Shared access to the caller’s object |
+| `edit x:T` | `T *` | `&mut T` | Exclusive access to the caller’s object |
+
+Before entry, the wrapper checks pointer alignment, conflicting address ranges
+and field refinements. An edited object must be disjoint from every other
+borrowed input and each result pointer. The caller supplies a live object of
+the declared type for the duration of the call. [Object checks](../Vive/Core/Native/Object.lean) · [Wrapper generation](../Vive/Core/Native/HostABI.lean)
+
+Scalars pass by value. An edited scalar can cross this boundary when the
+compiler establishes that both ordinary exits preserve its original value.
+The mode follows the logical formal to its physical position, including after
+a flattened product or a rename and when loading a package archive. To publish
+a scalar edit, export a wrapper that takes a `val` input and returns the
+updated local. To publish it on refusal, handle the refusal in the wrapper and
+return a status and the value together. [Mixed implementation](../tests/integration/packages/mixed_check.py) · [Source and archive cases](../tests/integration/packages/check.py)
 
 ##### Result publication and visible writes
 
-| Point reached | C status | Result pointers | Mutable views |
+| Point reached | C status | Result pointers | Edited objects and mutable views |
 | --- | --- | --- | --- |
 | Entry checks refuse the call | `false` | Untouched | Untouched |
 | Worker returns `ok` | `true` | Written in formal order | All completed writes are visible |
 | Worker returns `err` or faults | `false` | Untouched, including slots live on the Core error exit | Completed writes are visible |
+
+In the [packet example](../tests/integration/objects/packets.vive), `mark`
+copies `other.serial` into `p.serial` and then reads `p.values[index]`.
+An invalid tag or overlapping packets causes refusal before the copy.
+With valid, disjoint packets and index 3, the copy completes before the
+three-element array refuses the read. The caller sees the new serial and
+the original value at the result pointer. [C caller](../tests/integration/objects/client.c)
 
 The worker stages its results until success. Stores through a mutable view
 take effect in program order. For example, if a byte store succeeds and the
@@ -1702,7 +1777,7 @@ matching `[A-Za-z_][A-Za-z0-9_]*`, or `outN` using its zero-based result
 index. A root with zero results has only the status field.
 
 Success sets `ok` and fills the result fields. Refusal or fault returns a
-zero-initialized struct. Mutable views follow the publication table above.
+zero-initialized struct. Edited objects and mutable views follow the publication table above.
 The struct can contain admitted value types. Borrowed references and owning
 handles require their own interfaces. `export-many` writes a matching header
 and removes its generated value header when the symbol returns to pointer
@@ -1711,7 +1786,8 @@ mode. `export-local` embeds the type in its generated unit.
 
 With `nativeC export-many --rust-bindings`, each value root also emits
 `SYMBOL.rs`. Its `call` returns a `#[repr(C)] Output` with the same status
-and payload fields as the C result. Words and inline objects pass by value.
+and payload fields as the C result. The [parameter modes](#native-c-wrapper)
+determine whether it takes each inline object by value, by `&T` or by `&mut T`.
 The companion lends read-only bytes as `&[u8]`, writable bytes as
 `&mut [u8]`, word spans as `&[u64]` and text as `&str`. Typed references
 and views use Rust references and slices of the generated type.
@@ -1737,7 +1813,9 @@ private copy. The caller retains the original allocation.
 
 A copied word input can select `--workspace-root SYMBOL`. Its first C argument is an exclusive `vv_word_workspace *` from `vive_frame.h`. Zero-initialize it, or supply disjoint caller-owned word storage with a capacity and a null release callback. Growth uses the export’s allocator. Call `vv_word_workspace_dispose` when the caller is finished. Every invocation copies the input into private storage. A warmed workspace can satisfy the copy without a fresh heap allocation. A denied admission or failed growth preserves the workspace and result. The compiler admits this ABI when the checked procedure preserves the input owner header and has ordinary exits. The input, result and workspace storage must be disjoint.
 
-A public procedure whose first formal is a live `slots<T>` store can carry that store across C calls. Both ordinary exits must return it. Its elements must support disposal and contain no call-scoped loans, including inside records and nested stores. The remaining inputs and results use the scalar and borrowed status ABI. Zero-initialize an exclusive `vv_slot_state`, pass its address to one exported operation and call `vv_slot_state_dispose` to release its residents. A fault releases live state and disables further calls on that handle until disposal. Keep the handle and its owned storage disjoint from the input and result buffers and dispose it before unloading the generated module. This boundary admits unbanked procedures.
+A public procedure whose first formal is a live `slots<T>` store can carry that store across C calls. Both ordinary exits must return it. Its elements must support disposal and contain no call-scoped loans, including inside records and nested stores. The remaining inputs and results use the scalar and borrowed status ABI. Zero-initialize an exclusive `vv_slot_state`, pass its address to one standalone export or to exports of the same built package that retain the same nominal store type. Their wrappers [share a disposer](../design/packages.md#keep-private-state-between-c-or-c-calls) within the package. Call `vv_slot_state_dispose` to release its residents. A fault releases live state and disables further calls on that handle until disposal. Keep the handle and its owned storage disjoint from the input and result buffers and dispose it before unloading the generated module. This boundary admits unbanked procedures.
+
+A `slice<bytes>` parameter borrows an array of immutable byte views. `slice.get block entries index ?` supplies the descriptor at that index, including an empty view. The selected descriptor retains its parent loan. The C entry takes a `const vv_bytes *` and an element count. Keep the descriptor array and every nonempty region live for the call. The wrapper checks their extents and separation from every writable argument and output. Read-only regions may overlap. A zero-length region can have a null pointer. An explicitly granted assembly leaf can consume the descriptor pointer and count. [Segmented inputs](../tests/integration/native_assembly/segments.vive) · [Native and inline clients](../tests/integration/packages/check.py)
 
 #### Reading a host record
 
@@ -1938,7 +2016,7 @@ The callback target follows `c SYMBOL via TARGET` before `in`. `threadsafe nounw
 
 #### Native floating-point environment
 
-An export whose reachable graph performs Core floating arithmetic or numeric conversion checks the thread's floating controls before any body effect. On supported x86-64/AArch64 targets it requires nearest-even rounding, gradual subnormals and masked exceptions; an unsupported target or incompatible controls refuse before writes. The generated code rejects fast-math compilation and disables implicit contraction; `fp.fma` remains explicitly fused. The admitted synchronous call owns those controls. Around a trusted foreign callback it saves and restores controls on both normal returns before continuing. On x86-64, admission must refuse incompatible controls even with a pending unmasked exception, without executing a waiting instruction first. Foreign-return restoration masks a pending x87 exception before restoring the saved control word; it does not clear the sticky exception flag. Bit-only graphs need no floating-environment admission. Floating status flags and exact arithmetic NaN payloads have no cross-backend equality guarantee. C rendering, compiler flags, platform control access and the foreign provider remain trusted boundaries. See the [ordinary numeric boundary fixture](../bench/ieee/boundary.vive).
+An export whose reachable graph performs ordinary Core floating arithmetic or numeric conversion checks the thread's floating controls before any body effect. On supported x86-64/AArch64 targets it requires nearest-even rounding, gradual subnormals and masked exceptions. An unsupported target or incompatible controls cause refusal before writes. The generated code rejects fast-math compilation and disables implicit contraction. `fp.fma` remains explicitly fused. The admitted synchronous call owns those controls. Around a trusted foreign callback it saves and restores controls on both normal returns before continuing. On x86-64, admission must refuse incompatible controls even with a pending unmasked exception, without executing a waiting instruction first. On return from a foreign call, the worker masks a pending x87 exception before restoring the saved control word. The sticky exception flag stays set. Bit-only graphs need no floating-environment admission. Floating status flags and exact arithmetic NaN payloads have no cross-backend equality guarantee. C rendering, compiler flags, platform control access and the foreign provider remain trusted boundaries. See the [ordinary numeric boundary fixture](../bench/ieee/boundary.vive).
 
 On RISC-V builds with `__riscv_flen >= 64`, the runtime reads the rounding
 mode with `frrm` and admits mode zero. It restores the mode with `fsrm` and
@@ -1980,7 +2058,28 @@ of an explicit `invoke`. This header convenience retains input occupancy,
 module-origin grants and existing floating-policy limits. It grants no new
 Surface scalar-0 floating family or resource authority.
 
-Export requires `--trust-foreign-module` for each declaring module. The reference executor and borrowed native binding reject reachable ambient instructions. [Binary32 library](../std/ambient_f32.vive) · [Binary64 library](../std/ambient_f64.vive) · [Native environment tests](../tests/integration/ambient_f32/check.py)
+For a direct native export, pass `--trust-foreign-module FILE` for each
+module that declares a reachable ambient operation. A package grants each
+origin in the final host manifest. For example, the rounding package
+selects `ambient_f32` from `std` and sets `trust = ["std@1/ambient_f32.vive"]`
+under `[native]`. [Package manifest](../tests/integration/packages/ambient/vive.toml)
+
+The reference executor and borrowed native binding reject reachable
+ambient instructions. [Binary32 library](../std/ambient_f32.vive) ·
+[Binary64 library](../std/ambient_f64.vive) · [Native environment tests](../tests/integration/ambient_f32/check.py)
+
+The package compiler tracks module grants and floating-point control
+requirements separately through calls and compiled dependencies. In
+the rounding package, `vive_sum` calls `ambient_f32_add` with the
+caller’s controls. Under `FE_TOWARDZERO` it rounds `1 + 3 × 2⁻²⁵` to
+`1` and sets `FE_INEXACT`, preserving the rounding mode. On x86-64 it
+also honors flush-to-zero. The `vive_double_sum` entry
+calls the same helper and then doubles its result with `fp.add`, which
+requires [deterministic controls](#native-floating-point-environment).
+With either incompatible setting, the wrapper refuses before executing
+the helper and leaves the destination and the caller’s controls intact.
+[Package procedures](../tests/integration/packages/ambient/client.vive) ·
+[C caller](../tests/integration/packages/ambient/client.c)
 
 ##### Converting and rounding values
 
@@ -2105,6 +2204,30 @@ the declaring module authority to use native arithmetic. The native compiler,
 floating environment and library determine the target behavior.
 [Region planner](../Vive/Core/Optimize/ArithmeticRegion/Plan.lean)
 
+A single comparison can produce a word during the data pass. For example,
+`private ambient below f32.region_expr x0 < x1` produces 1 when the first
+sample is less than the second and 0 otherwise. Both precisions support
+`==`, `!=`, `<`, `<=`, `>` and `>=` at the root of the expression.
+Operands can combine inputs, bit constants and explicit input conversions
+using unary minus and `+`, `-`, `*` or `/`. The planner treats the result
+as one bit of sample data. The loop can store it or use it as an input to
+another admitted expression. If a branch, index or loop bound in preflight
+depends on the result, the planner selects the ordinary checked worker.
+Comparisons with `ordered` or a scalar calling policy and formulas with
+short-circuit logic also use the ordinary worker.
+[Comparison row](../tests/integration/ambient_region/integers.vive) · [Eligible expressions](../Vive/Core/Optimize/ArithmeticRegion/Leaves.lean)
+
+Floating-point exception flags follow the generated target loop. With
+Clang 18 at `-O3` on x86-64, a vectorized less-than on a quiet NaN can
+set `FE_INVALID`. A scalar iteration of the same loop can leave the flag
+clear. Both produce the word 0. The [row check](../tests/integration/ambient_region/integers.c)
+compares result words and flags with a [C loop](../tests/integration/ambient_region/oracle.c)
+compiled with the same options. The short-input case checks that the
+ordinary worker writes the completed prefix and refuses before reading a
+later signaling NaN. To preserve the caller's flags when comparing
+binary32 or binary64 encodings or selecting extrema, including with
+signaling NaNs, use the [word operations in `ieee_order`](../std/primitives.md#compare-floating-point-encodings).
+
 The [region fixture](../tests/integration/ambient_region/check.py) exercises
 nested energy loops, rounding modes, flags, partial writes and overlap
 refusal. The historical region run used GCC at `-O3` with default
@@ -2114,6 +2237,8 @@ records GCC and Clang checks for separate ambient fixtures. Its
 policy-specific cases use binary64 and cover selected exception flags.
 
 #### Native assembly
+
+A private assembly procedure with no parameters or results can serve as a capability probe. Give it target alternatives containing only architecture and feature requirements. Every alternative omits instructions and clobbers. A granted probe succeeds when an alternative qualifies on the caller’s target. Reference execution and a caller defining `VIVE_DISABLE_ASM` take the refusal edge. [Probe example](../tests/integration/native_assembly/lanes.vive)
 
 A Core source module may declare a private instruction leaf with `private asm proc`, the ordinary `in ... ok ... err ...` frame, and an `end`. The frame accepts live words, call-scoped `bytes` and `mutbytes`, and fresh word results. Both exits retain the byte loans. Success publishes each fresh result. Refusal preserves every input and publishes nothing. A caller can supply a fitted window and route refusal to its checked implementation.
 
@@ -2127,11 +2252,46 @@ private asm proc swap_word in x:word y?:word ok = y err =
 end
 ```
 
-Each `target ARCH FEATURE...` starts an alternative in source order. ARCH can be `x86_64`, `aarch64`, or a toolchain-defined architecture macro beginning with `__`. A feature names a required compiler macro. On x86-64, `MACRO.LEAF.REGISTER.BIT` also permits selection at runtime when the specified CPUID bit is set. The leaf and bit are decimal. The compiler caches each runtime check. The first available alternative executes. Reference execution and native builds with `VIVE_DISABLE_ASM` take the refusal exit. A Rust binding follows its native worker’s target selection.
+Each `target ARCH FEATURE...` starts an alternative. `ARCH` can be `x86_64`,
+`aarch64` or a toolchain-defined architecture macro beginning with `__`.
+The first alternative in source order whose architecture and **all** feature
+requirements match executes. Each alternative uses the leaf's declared
+frame. A Rust binding follows its native worker's selection.
+
+| Feature spelling | When the requirement holds |
+| --- | --- |
+| `MACRO` | The C compiler defines the macro. |
+| `MACRO.LEAF.REGISTER.BIT` (x86-64) | If all such macros on the alternative are defined, they satisfy these requirements at compile time. Otherwise the worker checks all listed CPUID bits at subleaf 0 and caches the result. The leaf and bit are decimal. |
+| `cpu.NAME` (x86-64) | The C compiler's `__builtin_cpu_supports("NAME")` reports support at runtime. The test also applies in a target clone. |
+
+For example, the [lane selector](../tests/integration/native_assembly/lanes.vive)
+tries `target x86_64 cpu.avx512f cpu.avx512cd` first. It returns
+16 when both features are available. If either is missing,
+the next alternative, `target x86_64 cpu.avx2`, returns 8 when AVX2
+is available. If neither alternative qualifies, the leaf takes its
+ordinary refusal exit and the caller returns 1. Reference execution and a
+native build with `VIVE_DISABLE_ASM` take that refusal path. Declare every
+requirement explicitly. For VEX-encoded FMA, use `cpu.avx cpu.fma` so the
+worker checks AVX availability as well as FMA.
+[Selector tests](../tests/integration/native_assembly/check.py)
 
 A line beginning with `|` contains a GNU assembler template line. Named operands bind a word or view pointer as `%[name]` and a view's byte count as `%[name_len]`. The target may qualify the register, as in `%w[name]` on Arm. Inputs are read-only register operands. Fresh words occupy distinct early-clobber output registers. A `clobber REGISTER...` line declares additional modified registers. The emitter models condition-code effects and declares memory effects for borrowed views. The author must initialize outputs, respect the borrowed bounds and mutability, preserve the stack and other undeclared state, and fall through without unwinding. These are trusted machine-level obligations.
 
-Native emission requires `--trust-asm-module FILE` for each reachable assembly declaration, independently of module selection and C foreign-symbol grants. The integrated assembler checks opcode and register spelling for the selected target. Assembly stays inside its declaring Vive worker. Surface continues to lower its existing portable source and supplies no machine instructions or trust grants.
+For an alternative with both `cpu.NAME` requirements and explicit clobbers,
+Vive emits a private C function with a `target` attribute for those features.
+This lets the compiler accept a register such as `k1` in the clobber list.
+The worker checks the features before calling the function. The compiler
+must recognize each name in both the runtime query and the attribute.
+Compile the surrounding code for the minimum CPU you support so refusal
+and fallback can run there. [Native instructions](../tools/native.md#native-instructions-and-module-selection)
+
+Native emission requires an assembly grant for each module that declares a
+reachable assembly leaf. For a direct export, pass `--trust-asm-module FILE`.
+For a package, grant its `asm:` origin in `[native].trust`. Module selection
+chooses the implementation. Grant assembly separately from C foreign
+symbols. The assembler checks
+opcode and register spelling for the selected target.
+[Package grants](../design/packages.md#declare-dependencies-and-exports)
 
 #### Native export metadata
 
@@ -2151,6 +2311,50 @@ emitted as source.
 Generated export and provider headers declare functions with C linkage in
 C++ callers. Compile the generated units as C. C++ providers must respect
 the same layout, lifetime and non-unwinding rules as C providers.
+
+To include a checked export and its callees in the package header, select
+its public C symbol in the root manifest.
+
+```toml
+[exports]
+scale = "vive_scale"
+
+[native]
+inline = ["vive_scale"]
+```
+
+The compiler checks every procedure reachable from `scale`. Its parameters,
+results can use scalars (including `f32` and `f64`), fixed arrays and
+`repr C` products. A plain product used only inside checked workers
+can use the compiler’s internal layout. Workers can borrow `bytes`, `mutbytes`,
+or a `ref<T>`, `slice<T>`, `view<T>` or `mutview<T>` of a C value type.
+The wrapper checks alignment and separation for each borrow. It checks
+the refinements of every initialized slice element on entry. For a raw
+view, the worker checks an element's refinements when it reads the
+element. Each reachable worker needs a checked body or an explicitly
+granted ambient or assembly leaf. A reachable assembly leaf needs
+the exact `asm:origin` of its declaring module in `[native].trust`.
+The header compiles for the caller’s architecture and feature flags.
+Dispatch checks the declared features and selects the first eligible
+variant. With `VIVE_DISABLE_ASM` or no eligible variant, the leaf
+refuses before publishing a result. The author declares all clobbers
+and uses labels that tolerate duplication. An unknown symbol or a worker requiring an external provider, saved state,
+the frame runtime or concurrency fails header admission. Typed arithmetic
+keeps its floating-point environment checks. A granted ambient operation
+uses its declared policy in the caller's environment.
+[Package planner](../Vive/Compiler/Package/Native.lean)
+
+Include the generated header with `core/runtime` on the include path.
+A function-like macro routes `vive_scale(x, &out)` to a private
+`static inline` wrapper. The C or C++ compiler decides whether to inline
+the call. `&vive_scale` and `(vive_scale)(x, &out)` use the public
+symbol and require the matching library at link time. To pass the
+private wrapper to a C callback or C++ template, use
+`VIVE_INLINE_FN(vive_scale)`. Its address belongs to the current
+translation unit. Both wrappers have the same C signature, check the
+caller's inputs and publish results on the declared exits. Recompile
+the caller when an embedded callee changes.
+[Package example](../design/packages.md#inline-an-export-in-a-c-or-c-caller) · [C and C++ clients](../tests/integration/packages/check.py)
 
 `nativeC export-many --interface FILE SOURCE OUT_DIR (PROCEDURE C_SYMBOL)... [flags]` writes a JSON report and a `C_SYMBOL.abi.h` header for each root alongside its C unit. The header contains the public wrapper and reachable provider declarations. `export-local --interface FILE` writes the report for all source groups and sends the embedded C to standard output. The leading `--interface` option can appear in either order with other leading options. Each group supplies its own grants, module selections and C host binding.
 
@@ -2557,6 +2761,8 @@ For square root, the reference brackets the exact integer radicand between adjac
 
 #### Call frames and ownership
 
+Structural `value.eq`, `value.cmp` and `value.hash` read their operands from the declared slots. SSA allocation preserves those slot identities through lowering to key workers. When an in-place hash requires a generated snapshot, the compiler marks its defining copy so rechecking reads the original key slot. The package codec retains the optional `keySnapshot` flag on that line. A copy stays usable while its original is borrowed, and a comparison between distinct slots retains both control-flow edges even when an earlier copy gave them equal values. [Operand roles](../Vive/Core/IR/Operands.lean) · [Allocation and refusal proof](../../proofs/lean/ViveProofs/Typing/Allocation.lean) · [Borrowed-key regression](../tests/unit/CoreTyping.lean)
+
 The [loan-state proofs](../Vive/Core/Loans.lean) establish immediate-parent retention and the universal origin-coverage test. `SlotState.joinReads_retains` requires a valid parent index below the slot-table size; alternative-parent protection and successful coverage retain their stated premises. These results and `BorrowPath.protects_root` do not establish complete checker correctness, native pointer lifetimes or provider refinement. The origin union is checked metadata; the runtime still carries one reference or slice, with no additional origin tag or host ABI change.
 
 For a certified read-only call input, `readOnly_reference_slot` preserves the complete value and occupancy of its slot at every finite, reachable reference-machine visit. `readOnly_pair` preserves the equality of two certified inputs that start equal. `restore_pair` shows that writing back the two unchanged copies to a repeated caller slot has the same effect as writing once. These lemmas do not prove termination, whole-procedure purity or native-renderer refinement.
@@ -2807,10 +3013,10 @@ Full database parity, a full Surface compiler, every platform/driver adapter and
 Standalone Lean clients import `Vive.Compiler.Program` to load and check a Core program, `Vive.Source.Module` to read its source files, or `Vive.Core.SourceScope` for procedure lookup and diagnostics. `Vive.Core.ByteRanges.Guards` contains the host overlap rows and their coverage theorem. The full byte-range model is available from `Vive.Core.ByteRanges`.
 
 <!-- sources:start -->
-Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/91d679bda17b72f8f747b28c4a85a4161d7fdeed/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
+Browse the [Core tree at the reviewed revision](https://github.com/vive-code-lang/vive/tree/cdc45ea65541cee7455ca4056328bdafa362774b/core). To read a reviewed file locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). In a checkout containing that commit, use `git show` with the recorded revision and path. For example, this prints the Core checker as it stood at review time.
 
 ```sh
-git show 91d679bda17b72f8f747b28c4a85a4161d7fdeed:core/Vive/Core/Check.lean
+git show cdc45ea65541cee7455ca4056328bdafa362774b:core/Vive/Core/Check.lean
 ```
 <!-- sources:end -->
 

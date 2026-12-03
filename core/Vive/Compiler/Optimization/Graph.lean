@@ -1,5 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Optimization.Local
+import Vive.Compiler.Optimization.Dispatch
+import Vive.Compiler.Optimization.Convergence
+import Vive.Compiler.Optimization.Fusion
+import Vive.Compiler.Optimization.LoanFlow
+import Vive.Compiler.Optimization.Retention
 import Vive.Compiler.Correspondence.Link
 import Vive.Core.Reference.Refusal
 import Vive.Core.Reference.FrameOccupancy.Composition
@@ -11,43 +15,68 @@ private locals, and a call requires the actual operands to be visible. -/
 
 namespace Vive.Compiler.Optimization
 open Core Reference Visibility Correspondence
-open FrameOccupancy
+open FrameOccupancy Correspondence.Frame
 open Analysis.Reachable
 
 structure Information where
   rows : Thunk Composition.Rows
   copies : Thunk (Option (Array (Option Frame.Homes.Facts)))
+  loans : Thunk (Option (Array (Option Loans.Facts)))
+  cells : Thunk (Option (Array (Option Cells.Facts)))
 
-/-- Share both analyses across all sites of a procedure. Force one only
+/-- Share the analyses across all sites of a procedure. Force one only
 when a proposed rewrite needs its result. -/
 @[noinline] def information (source : Program) (p : Checked) (a : CheckedProc)
-    (plan : Thunk CallFrame.Plan := Thunk.mk fun _ => CallFrame.infer p) : Information where
-  rows := Thunk.mk fun _ => (Check.flowStates source a.decl a.code p.withoutErr plan.get).toOption.getD #[]
-  copies := Thunk.mk fun _ => Frame.Homes.infer a
+    (plan : Thunk CallFrame.Plan := Thunk.mk fun _ => CallFrame.infer p)
+    (kept : Thunk CallFrame.Plan := preserved p) (seed : Homes.Facts := []) : Information :=
+  let cells := Cells.table kept a
+  let loans := Loans.table kept a
+  { rows := Thunk.mk fun _ => (Check.flowStates source a.decl a.code p.withoutErr plan.get).toOption.getD #[]
+    copies := Thunk.mk fun _ => WordFlow.infer kept a seed cells loans
+    loans
+    cells }
 
 def Information.site (f : Information) (records : List Record) (proc : Proc) (pc : Nat) : Point where
+  records
   shape := Thunk.mk fun _ => Composition.factsAt records proc f.rows.get pc
-  copies := Thunk.mk fun _ => (f.copies.get.bind fun table => table[pc]?.join).getD []
+  copies := Thunk.mk fun _ => Flow.row f.copies.get pc
+  loans := Thunk.mk fun _ => Flow.row f.loans.get pc
+  cells := Thunk.mk fun _ => Flow.row f.cells.get pc
 
-def shapes (source : Program) (p : Checked) (a : CheckedProc) :=
-  (information source p a).site p.records a.decl
+def shapes (source : Scope) (p : Checked) (a : CheckedProc) (pc : Nat) (seed : Homes.Facts := []) :=
+  (information source.program p a (kept := preserved p source.mode) (seed := seed)).site p.records a.decl pc
 
-def edges (proc : CheckedProc) (pc : Nat) : Result (List Nat) :=
-  .ok <| (proc.code[pc]?).elim [] Instr.successors
+def sites (source : Scope) (p : Checked) (a : CheckedProc) (seed : Homes.Facts) : Sites :=
+  fun pc => shapes source p a pc seed
 
-abbrev Reached (proc : CheckedProc) := Reach [0] (edges proc)
+private def next (hints : ExitHints) (graph : Checked) (before : Option Instr) : Instr → List Nat
+  | .step (.call ..) y n =>
+    match before with
+    | some (.step (.call name _ _ ws) ..) =>
+      ([true,false].filter (allowed hints graph name ws)).map fun ok => if ok then y else n
+    | _ => [y,n]
+  | ins => ins.successors
 
-theorem Reached.entry : Reached proc 0 := .root (by simp)
+def edges (hints : ExitHints) (graph : Checked) (a b : CheckedProc) (pc : Nat) : Result (List Nat) :=
+  .ok <| (b.code[pc]?).elim [] (next hints graph a.code[pc]?)
 
-theorem Reached.jump (prior : Reached proc pc) (site : proc.code[pc]? = some (.jump dst)) : Reached proc dst :=
-  .step prior (by simp [edges,site,Instr.successors,Instr.edges] : edges proc pc = .ok [dst]) (by simp)
+abbrev Reached (graph : Checked) (a b : CheckedProc) := Reach [0] (edges (Optimizer.silentReturns graph) graph a b)
 
-theorem Reached.branch (prior : Reached proc pc) (site : proc.code[pc]? = some (.step (.call name ts args ws) y n)) (ok : Bool) :
-    Reached proc (if ok then y else n) :=
-  .step prior (by simp only [edges,site]; rfl : edges proc pc = .ok [y,n]) (by cases ok <;> simp)
+theorem Reached.entry : Reached p a b 0 := .root (by simp)
 
-theorem Reached.performed (prior : Reached proc pc) (site : proc.code[pc]? = some ins)
-    (ran : perform ins policy s mem = .ok out) : Reached proc out.pc := by
+theorem Reached.jump (prior : Reached p a b pc) (site : b.code[pc]? = some (.jump dst)) :
+    Reached p a b dst :=
+  .step prior (by simp [edges,site,next,Instr.successors,Instr.edges] : edges (Optimizer.silentReturns p) p a b pc = .ok [dst]) (by simp)
+
+theorem Reached.branch (prior : Reached p a b pc) (caller : a.code[pc]? = some (.step (.call name ts args ws) sy sn))
+    (target : b.code[pc]? = some (.step (.call worker ts args us) ty tn)) (legal : allows p name ws ok) :
+    Reached p a b (if ok then ty else tn) := by
+  let destinations := ([true,false].filter (allows p name ws)).map fun ok => if ok then ty else tn
+  apply Reach.step prior (show edges (Optimizer.silentReturns p) p a b pc = .ok destinations by simp only [edges,caller,target]; rfl)
+  exact List.mem_map.mpr ⟨ok,List.mem_filter.mpr ⟨by cases ok <;> simp,legal⟩,rfl⟩
+
+theorem Reached.performed (prior : Reached p a b pc) (site : b.code[pc]? = some ins)
+    (ran : perform ins policy s mem = .ok out) : Reached p a b out.pc := by
   cases ins with
   | ret _ | fault => cases ran
   | jump _ => cases ran; exact prior.jump site
@@ -56,37 +85,46 @@ theorem Reached.performed (prior : Reached proc pc) (site : proc.code[pc]? = som
     cases raw : runOp policy s mem op <;> rw [raw] at ran
     · contradiction
     · cases ran
-      exact .step prior (show edges proc pc = .ok (Instr.successors (.step op y n)) by simp [edges,site]) (runOp_successor raw)
+      have usual : edges (Optimizer.silentReturns p) p a b pc = .ok (Instr.successors (.step op y n)) := by
+        simp only [edges,site]
+        cases op <;> first | rfl | contradiction
+      exact .step prior usual (runOp_successor raw)
 
-def Arity (p : Checked) (name : String) (args : List Nat) :=
-  (p.findProc? name).any (·.decl.args.length == args.length)
+inductive Rule (exit : Bool → Bool) (graph : Checked) (proc : CheckedProc) (workers : List Worker) (mask : Hidden) (positions : Positions) (views : Sites) (pc : Nat) : Instr → Instr → Prop where
+  | local_ (step : Local mask positions (views pc) i j) : Rule exit graph proc workers mask positions views pc i j
+  | expanded (plan : Expansion graph proc (views pc).shape.get.size i)
+      (reads : Composition.Ready (views pc).records (views pc).shape.get plan.action)
+      (step : Local mask positions (views pc) (.step plan.action plan.yes plan.no) j) :
+      Rule exit graph proc workers mask positions views pc i j
+  | converged (path : Convergence.Fork proc views mask (positions dst) pc x z y n dst) :
+      Rule exit graph proc workers mask positions views pc (.step (.cmp fn x z) y n) (.jump dst)
+  | ret (ok) (accept : exit ok) : Rule exit graph proc workers mask positions views pc (.ret ok) (.ret ok)
+  | fault : Rule exit graph proc workers mask positions views pc .fault .fault
+  | call (w : Worker) (src dst : Arm) (transfer : Invocation graph workers mask positions (views pc) w src dst ts xs) :
+      Rule exit graph proc workers mask positions views pc (src.ins w.source ts xs) (dst.ins w.name ts xs)
 
-inductive Rule (graph : Checked) (names : List String) (mask : Mask) (shape : Point) : Instr → Instr → Prop where
-  | local_ (step : Local mask shape i j) : Rule graph names mask shape i j
-  | ret (ok) : Rule graph names mask shape (.ret ok) (.ret ok)
-  | fault : Rule graph names mask shape .fault .fault
-  | call (member : name ∈ names) (visible : exposed mask (.call name ts xs ws)) (arity : Arity graph name xs) :
-      Rule graph names mask shape (.step (.call name ts xs ws) yes no) (.step (.call name ts xs ws) yes no)
+def publishes (hints : ExitHints) (proc : CheckedProc) (m : Hidden) (ok : Bool) :=
+  accepts hints proc ok && m.all (proc.decl.args.length ≤ ·)
 
-abbrev Valid (source : Program) (p : Checked) (names : List String) (m : Mask) (a b : CheckedProc) (pc : Nat) :=
-  ∃ i j, a.code[pc]? = some i ∧ b.code[pc]? = some j ∧ Rule p names m (shapes source p a pc) i j
+abbrev Valid (source : Scope) (p : Checked) (workers : List Worker) (seed : Homes.Facts) (positions : Positions)
+    (a b : CheckedProc) (pc : Nat) :=
+  ∃ i j, a.code[pc]? = some i ∧ b.code[pc]? = some j ∧ Rule (publishes (Optimizer.silentReturns p) a (positions pc)) p a workers (positions pc) positions (sites source p a seed) pc i j
 
-structure Body (source : Program) (p : Checked) (names : List String) (a b : CheckedProc) where
-  mask : Mask
-  private_ : Private mask a
+structure Body (source : Scope) (p : Checked) (workers : List Worker) (seed : Homes.Facts) (a b : CheckedProc) where
+  positions : Positions
   layout : Link.SameFrame a.decl b.decl
   leaf : a.decl.nativeLeaf = b.decl.nativeLeaf
-  sites : a.decl.nativeLeaf = none → ∀ pc, Reached b pc → Valid source p names mask a b pc
+  sites : a.decl.nativeLeaf = none → ∀ pc, Reached p a b pc → Valid source p workers seed positions a b pc
 
-def Covered (source : Program) (p q : Checked) (names : List String) (name : String) : Prop :=
-  ∃ a b, p.findProc? name = some a ∧ q.findProc? name = some b ∧ Nonempty (Body source p names a b)
+def Covered (source : Scope) (p q : Checked) (workers : List Worker) (w : Worker) : Prop :=
+  ∃ a b, p.findProc? w.source = some a ∧ q.findProc? w.name = some b ∧ Nonempty (Body source p workers w.seed a b)
 
 /-- Every callee at an admitted site has its own corresponding worker,
 including recursive targets. External leaf identities agree. -/
-structure Projection (source : Program) (p q : Checked) (root : String) where
-  names : List String
-  rootMem : root ∈ names
+structure Projection (source : Scope) (p q : Checked) (root : String) where
+  entries : List Worker
+  rootMem : Worker.ordinary root ∈ entries
   local_ : (p.findProc? root).any (·.decl.nativeLeaf.isNone) = true
-  lookup : ∀ name ∈ names, Covered source p q names name
+  lookup : ∀ w ∈ entries, Covered source p q entries w
 
 end Vive.Compiler.Optimization

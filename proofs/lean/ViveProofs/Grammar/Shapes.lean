@@ -130,6 +130,16 @@ theorem grants_sound (h : grants g name shape) : Grants g name shape := by
 
 def Supplies (g needs : Rules) : Prop := ∀ n r, (n,r) ∈ needs → Grants g n r
 
+theorem supplies_append : Supplies g (xs ++ ys) ↔ Supplies g xs ∧ Supplies g ys := by
+  constructor
+  · intro h
+    exact ⟨fun n r m => h n r (List.mem_append_left _ m),
+      fun n r m => h n r (List.mem_append_right _ m)⟩
+  · rintro ⟨l,r⟩ n shape m
+    rcases List.mem_append.mp m with left | right
+    · exact l n shape left
+    · exact r n shape right
+
 def supply (g needs : Rules) : Except String (PLift (Supplies g needs)) := do
   if h : needs.all (fun p => grants g p.1 p.2) then
     return ⟨fun _ _ m => grants_sound (List.all_eq_true.mp h _ m)⟩

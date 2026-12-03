@@ -2,6 +2,7 @@
 import Vive.Compiler.Correspondence.Framed
 import Vive.Compiler.Correspondence.Whole
 import Vive.Compiler.Correspondence.Iteration.Report
+import Vive.Compiler.Correspondence.Tables.Report
 import Vive.Compiler.Correspondence.Move
 import Vive.Compiler.Correspondence.Progress
 import Vive.Compiler.Correspondence.Scheduling
@@ -10,7 +11,7 @@ import Vive.Compiler.Correspondence.Unpack
 import Vive.Compiler.Correspondence.Marked.Report
 import Vive.Compiler.ProofReport
 import Vive.Surface.Annotation
-import Vive.Compiler.Correspondence.Lexical
+import Vive.Compiler.Correspondence.Lexical.Borrowed.Frontend
 
 /-! Optional translation validation for the actual inputs of a coverage query.
     Keep the entry's source claims separate from the whole graph's link claim. -/
@@ -112,19 +113,35 @@ private def sourceSafety (checks : ProofReport.EntryChecks graph root) : Option 
 
 /-- The scalar statement model starts with the resolved source syntax.
     Its unbounded loop relation is independent of the generated commands. -/
-private def lexical (source : Expression.Source) (q : CheckedProc) : Value :=
-  match Lexical.certify source q with
-  | .error reason => unsupported q.decl reason
-  | .ok _ => proved ["Lexical.Certificate.exec_iff","Lexical.Certificate.backward"]
+private def lexical (catalog : Catalog) (graph : Checked) (named : Selection.Names) (q : CheckedProc)
+    (proof : Result (Lexical.ProgramCertificate catalog graph named q.decl.name .vector)) : Value :=
+  match proof with
+  | .error _ =>
+    match Lexical.Borrowed.certifyProgram catalog graph named q.decl.name with
+    | .error why => unsupported q.decl why
+    | .ok _ => proved ["Lexical.Borrowed.Certificate.emits_iff","Lexical.Borrowed.Certificate.backward"]
+      ["Each finite lexical result or refusal agrees with the selected worker, including the complete final memory",
+       "Lengths, span elements and packed byte reads use the named input view. Stores check the index and byte value",
+       "Calls pass their evaluated words and named views in declaration order. Each loan returns its original descriptor",
+       "A later refusal preserves preceding writes. Lexical scope and control transfers govern the remaining requests"]
+      ["Retained declarations with resolved names and nominal type annotations",
+       "Initial word and view arguments with the declared storage media, vacant outputs and supplied Reference memory"]
+  | .ok _ => proved ["Lexical.ProgramCertificate.emits_iff","Lexical.ProgramCertificate.observe"]
     ["Each finite lexical result or refusal is possible exactly when the selected Reference worker returns it",
-     "Domain checks, mutable bindings, lexical scopes, branches and while iterations follow the resolved statements",
-     "Each completed Reference run preserves memory and provider state. Refusal leaves the result slot vacant"]
-    ["Resolved scalar statements and their original nominal type annotations",
-     "One word per parameter, in declaration order, and a vacant result slot. Out-of-domain words refuse"]
+     "Records concatenate fields in declaration order. Tagged values carry the active payload and zero padding",
+     "Postfix propagation forwards the exact error immediately, padding it for the enclosing Result",
+     "Statement matches, pattern bindings and record unpacking evaluate the subject once and snapshot the chosen fields",
+     "Domain checks, mutable bindings, lexical scopes, branches and loops follow the resolved statements",
+     "Counted loops capture the endpoint once and visit consecutive indices below it until exhaustion or an early exit",
+     "Nested calls evaluate operands in source order and use the resolved definitions, including recursive calls",
+     "Each completed Reference run preserves memory and provider state. Refusal leaves every result slot vacant"]
+    ["Retained copyable declarations with their resolved names and nominal type annotations",
+     "Ordered input words and vacant result slots at entry. Values outside the declared shapes refuse"]
 
-private def sourceClaims (transitive : Bool) (source : Result Authored) (input graph : Checked)
-    (named : Selection.Names) (q : CheckedProc) (checks : ProofReport.EntryChecks graph q.decl.name) :
-    List (String × Value) := Id.run do
+private def sourceClaims (transitive : Bool) (catalog : Catalog) (input graph : Checked)
+    (named : Selection.Names) (q : CheckedProc) (checks : ProofReport.EntryChecks graph q.decl.name)
+    (packet := Lexical.packetCheck catalog graph named q.decl.name) : List (String × Value) := Id.run do
+  let source := catalog.retained q.decl.name
   let safe := if transitive && source.isOk then sourceSafety checks else none
   let pair := fun e o => [("sourceEvaluation",e),("sourceOwnership",o)] ++ safe.toList.map ("sourceSafety", ·)
   let fail := unsupported q.decl
@@ -150,8 +167,8 @@ private def sourceClaims (transitive : Bool) (source : Result Authored) (input g
         if transitive then expanded true else match Values.certify c input graph named q with
           | .ok _ => expanded false
           | .error e => bad e
-    return if c.adapter?.isSome then rows else ("sourceTyping",typed) :: ("sourceLexical",lexical c q) :: rows ++
-      Marked.claims (Marked.selectProviders named c) q ++ Tasks.claims c graph q
+    return if c.adapter?.isSome then rows else ("sourceTyping",typed) :: ("sourceLexical",lexical catalog graph named q packet.get) :: rows ++
+      Marked.claims (Marked.selectProviders named c) q (some graph) ++ Tasks.claims c graph q
   | .ok (.framed s) =>
     if let .error e := Frame.contract s q then return ("sourceContract",fail e) :: bad e
     let sig := match checks.types with
@@ -260,8 +277,13 @@ private def framed {v : Selection.Validation src linked graph named root}
   let status := match Framed.certify cert with
     | .ok _ =>
       proved ["Framed.Body.source","Framed.Certificate.replaces","Framed.Certificate.framed",
-        "Framed.Certificate.run","Frame.Expansion.operands","Frame.Expansion.word","Frame.Predicate.Valid.branch"]
+        "Framed.Certificate.run","Framed.Certificate.traversals","Framed.rangeHead_written",
+        "Framed.readProgram_resident","Framed.ResidentSource.arity","Framed.path_coordinates",
+        "Framed.Certificate.properties","Framed.Body.Publications.scope","Framed.Body.Publications.execution",
+        "Frame.Expansion.operands","Frame.Expansion.word","Frame.Predicate.Valid.branch"]
         ["Every retained framed worker has an independent interpretation from its whole block of source tokens",
+         "Each written for header in the active lexical body corresponds in order to a checked typed traversal",
+         "Each explicit logical return or fail with several operands has ordered evaluation and publication prefixes carrying its final named results",
          "The interpretation preserves both exits, faults, final memory and provider state across linked calls"]
         ["Retained tokens after lexing, indentation, family and static expansion, with the original lexical declarations and imports",
          "Expression parsing, types, record layouts and named Core primitive resolution",
@@ -277,7 +299,8 @@ structure Reader where
   input : Checked
 
 def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) (q : CheckedProc)
-    (checks : ProofReport.EntryChecks graph q.decl.name) : List (String × Value) := Id.run do
+    (checks : ProofReport.EntryChecks graph q.decl.name)
+    (packet := Lexical.packetCheck reader.catalog graph named q.decl.name) : List (String × Value) := Id.run do
   let ⟨packageInput,catalog,src,input⟩ := reader
   unless q.decl.params.isEmpty && !q.decl.isMethod && q.decl.nativeLeaf.isNone do
     let no := unsupported q.decl "requires a concrete local procedure"
@@ -286,7 +309,8 @@ def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) 
   let report_ := fun link program all (extra : Option (List (String × Value))) =>
     [("selectedLink",link),("sourceProgram",program)] ++
       (if scheduled then extra.getD [("sourceSchedule",program),("sourceInterleaving",program)] else []) ++
-      sourceClaims all (catalog.retained q.decl.name) input graph named q checks
+      sourceClaims all catalog input graph named q checks packet ++ Marked.graphClaim catalog named graph q ++
+      Tables.report catalog.tables graph named q.decl.name
   match Selection.validate src input graph named q.decl.name with
   | .error e => return report_ (unsupported q.decl e) (unsupported q.decl e) false none
   | .ok validation =>

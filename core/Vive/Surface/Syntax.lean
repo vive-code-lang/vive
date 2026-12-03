@@ -205,28 +205,72 @@ def Parser.closeBlock (opening : Token) : Parse Bool := do
     syntaxError t s!"expected '}}' before {where_} (block opened at {opening.line}:{opening.column})"
   accept "}"
 
-/-- Angle brackets introduce call type arguments only when the balanced
-    closing bracket is followed by an argument list. Otherwise < is comparison. -/
+/-- Read the items of a braced block, keeping the opening location
+    for errors at a missing close. -/
+@[inline] def Parser.braces (item : Parse α) : Parse (Array α) := do
+  let opening ← peek
+  expect "{"
+  let mut items := #[]
+  while !(← Parser.closeBlock opening) do items := items.push (← item)
+  return items
+
+/-- All three match forms have the same nonempty arm list and pattern
+    headers. Statement and value forms interpret their bodies separately. -/
+@[inline] def Parser.matchArms (body : Token → Array Token → Token → Parse α) : Parse (Array α) := do
+  let opening ← peek
+  let arms ← Parser.braces do
+    let tag ← identifier
+    let names ← Parser.patternPayloads
+    let arrow ← peek
+    expect "=>"
+    body tag names arrow
+  if arms.isEmpty then syntaxError opening "match requires at least one arm"
+  return arms
+
+open Lean.Order in
+@[partial_fixpoint_monotone] theorem Parser.braces_mono {γ α : Type} [PartialOrder γ]
+    (item : γ → Parse α) (hf : monotone item) : monotone (fun k => Parser.braces (item k)) := by
+  unfold Parser.braces
+  repeat' first | assumption | apply monotone_const | monotonicity
+
+open Lean.Order in
+@[partial_fixpoint_monotone] theorem Parser.matchArms_mono {γ α : Type} [PartialOrder γ]
+    (body : γ → Token → Array Token → Token → Parse α) (hf : monotone body) :
+    monotone (fun k => Parser.matchArms (body k)) := by
+  unfold Parser.matchArms
+  repeat' first | assumption | apply monotone_const | monotonicity
+  exact fun a b h => hf a b h _ _ _
+
+/-- Count each closing angle against an outstanding opener. A token
+    spelling a right shift can close two nested argument lists. -/
+def Parser.angleDepth (word : String) (depth : Nat) : Option Nat :=
+  match word with
+  | "<" => some (depth+1)
+  | ">" => match depth with | d+1 => some d | _ => none
+  | ">>" => match depth with | d+2 => some d | _ => none
+  | _ => if Identifier.valid word || word.front.isDigit || [",",".","-"].contains word then some depth else none
+
+/-- Look ahead through balanced arguments. A call begins exactly at
+    the first parenthesis following the last closing angle. -/
+def Parser.angleEnd (tokens : Array Token) (pos depth : Nat) : Option Nat :=
+  if h : pos < tokens.size then
+    match Parser.angleDepth tokens[pos].text depth with
+    | none => none
+    | some 0 => if tokens[pos+1]?.any (·.text == "(") then some (pos+1) else none
+    | some (n+1) => Parser.angleEnd tokens (pos+1) (n+1)
+  else none
+termination_by tokens.size - pos
+
+/-- Form a specialized callee from the consumed tokens, at the root
+    name's source location. Failed lookahead leaves the comparison
+    operator for the expression reader. -/
 def Parser.applicationName (root : Token) : Parse Token := do
   let c ← get
   if !c.logicalFrame || (← peek).text != "<" then return root
-  let mut pos := c.pos
-  let mut nesting := 0
-  let mut parts := #[root.text]
-  while pos < c.tokens.size do
-    let x := c.tokens[pos]!.text
-    if x == "<" then nesting := nesting+1
-    else if x == ">" then nesting := nesting-1
-    else if x == ">>" then nesting := nesting-2
-    else if !(Identifier.valid x || x.front.isDigit || [",",".","-"].contains x) then return root
-    parts := parts.push x
-    pos := pos+1
-    if nesting == 0 then
-      if c.tokens[pos]?.any (·.text == "(") then
-        set {c with pos}
-        return {root with text := String.join parts.toList}
-      return root
-  return root
+  let some pos := Parser.angleEnd c.tokens (c.pos+1) 1 | return root
+  let words := (c.tokens.extract c.pos pos).toList.map (·.text)
+  set {c with pos}
+  return {root with text := root.text ++ String.join words}
 
 @[inline] def Parser.recordCall (name : Token) : Parse Unit := do
   if let some calls := (← get).collectedCalls then
@@ -260,17 +304,10 @@ mutual
       if logical then parseError t "S_UNSUPPORTED" "scalar match values require ordinary Source expressions"
       discard take
       let value ← expression
-      let opening ← peek
-      expect "{"
-      let mut arms := #[]
-      while !(← Parser.closeBlock opening) do
-        let tag ← identifier
-        let names ← Parser.patternPayloads
-        let arrow ← take
-        unless arrow.text == "=>" do syntaxError arrow "expected '=>'"
+      let arms ← Parser.matchArms fun tag names arrow => do
         let arm ← expression
         expect ";"
-        arms := arms.push (tag,names,arrow,arm)
+        return (tag,names,arrow,arm)
       pure (.matchValue t value arms)
     | "await" => do discard take; pure (.awaitTask t (← expression 12))
     | "spawn" => do discard take; let group ← identifier; pure (.spawn group (← block))
@@ -278,6 +315,7 @@ mutual
     | "(" => do discard take; let e ← expression; expect ")"; pure e
     | _ => do
       if logical && t.text.startsWith "\"" then discard take; pure (.name t)
+      else if t.isDecimal then discard take; pure (.name t)
       else if t.text.front.isDigit then discard take; pure (.literal t.toSite (← number t))
       else
         let root ← Parser.applicationName (← identifier)
@@ -353,12 +391,7 @@ mutual
     return .call {op with text := "in .."} #[lhs,low,high]
   partial_fixpoint
 
-  def block : Parse (Array Stmt) := do
-    let opening ← peek
-    expect "{"
-    let mut stmts := #[]
-    while !(← Parser.closeBlock opening) do stmts := stmts.push (← statement)
-    return stmts
+  def block : Parse (Array Stmt) := Parser.braces statement
   partial_fixpoint
 
   def statement : Parse Stmt := do
@@ -377,21 +410,14 @@ mutual
       if (← peek).text == "match" then
         let matched ← take
         let value ← expression
-        let opening ← peek
-        expect "{"
-        let mut arms := #[]
-        while !(← Parser.closeBlock opening) do
-          let tag ← identifier
-          let payload ← Parser.patternPayloads
-          let arrow ← peek
-          expect "=>"
+        let arms ← Parser.matchArms fun tag payload arrow => do
           let result ← expression
           expect ";"
           -- Custody facts are keyed by statement site. Each arm needs its own
           -- authored site rather than sharing the outer return marker.
           if (← get).recordHeads then
             modify fun c => {c with statementHeads := c.statementHeads.insert (arrow.line,arrow.column) arrow}
-          arms := arms.push (tag,payload,#[.ret arrow.toSite (some result)])
+          return (tag,payload,#[Stmt.ret arrow.toSite (some result)])
         expect ";"
         -- statement records the outer return head for this actual match site.
         return .matchValue matched value arms
@@ -425,17 +451,16 @@ mutual
         liftM <| failAt (← get).path e.site "S_SCOPE" "failure scope requires a direct owner acquisition without postfix propagation"
       return .usingOwner policy n e
     | "match" =>
-      discard take; let e ← expression; let opening ← peek; expect "{"
-      let mut arms := #[]
-      while !(← Parser.closeBlock opening) do
-        let tag ← identifier; let payload ← Parser.patternPayloads; expect "=>"
+      discard take
+      let e ← expression
+      let arms ← Parser.matchArms fun tag payload _ => do
         let body ← if (← peek).text == "{" then block else do
           unless (← peek).text == "return" do
             syntaxError (← peek) "expected a block or explicit return after '=>'"
           -- The omitted braces still introduce the same logical arm scope.
           let terminal ← statement
           pure #[terminal]
-        arms := arms.push (tag,payload,body)
+        return (tag,payload,body)
       return .matchValue t e arms
     | "(" =>
       discard take
@@ -467,7 +492,8 @@ mutual
         if ty.isSome then syntaxError name "type annotation requires a binding"
         expect "="
       let e ← expression
-      if binding && ty.isNone && (← accept "else") then return .patternBind name #[] e (← block)
+      if binding && ty.isNone then
+        if ← accept "else" then return .patternBind name #[] e (← block)
       expect ";"; return if binding then .bind name ty e else .assign name e
   partial_fixpoint
 end
@@ -479,4 +505,3 @@ def parseBody (path source : String) (line : Nat) (collect := false) : Except St
   return (body,c.collectedCalls.getD [])
 
 end Vive.Surface
-

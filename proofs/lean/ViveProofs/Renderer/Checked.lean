@@ -44,7 +44,7 @@ private theorem block_exec (check : ValidCheck p.src p.precheck) (stage : ValidC
     (ScalarC.block p args yes no).exec addr store = result store addr args.dst p.dst.rep yes no (Compiler.run p a b) := by
   have ha := cast_range reads.left
   have hb := cast_range reads.right
-  simp only [Fragment.exec, ScalarC.block, List.append_assoc, List.singleton_append]
+  simp only [Fragment.exec_specified, ScalarC.block, List.append_assoc, List.singleton_append]
   rw [execute_append, checks_exec reads.left reads.right ha hb check]
   by_cases refuse : Compiler.rejects p.precheck a b
   · simp [Compiler.run,refuse,result,State.enter]

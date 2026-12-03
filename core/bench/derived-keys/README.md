@@ -12,7 +12,7 @@ The [word fixture](keys.vive) hashes each integer from 0 through 3,499 and combi
 .lake/build/bin/vive run bench/derived-keys/keys.vive repeated_word_hash 3500 --fuel 500000
 ```
 
-The JSON reports `"status":"ok"` and `"result":5211862044937575724`, matching the [independent Python digest](check.py). The original 26-case runner uses the default execution budget. At `6110b259` it stops at this call with `value execution exhausted its instruction fuel`.
+The JSON reports `"status":"ok"` and `"result":5211862044937575724`. Run `python3 bench/derived-keys/check.py` to check all 27 cases. The runner uses this fuel limit for the repeated hash and compares the Reference result, native result and allocation counts with the independent expectations. [Key checks](check.py)
 
 For collection clients of the key operations, run the [vector](../owned-vector/README.md) and [hash collection](../owned-collections/README.md) checks from `core/` with GCC and its ASan/UBSan runtimes installed.
 

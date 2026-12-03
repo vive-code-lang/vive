@@ -3,8 +3,10 @@
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
+import sys
 
 
 def git(dir, *args):
@@ -19,18 +21,37 @@ def extract(repo, rev, dest):
     archive.unlink()
 
 
-def providers(root, sources):
-    """Reproduce the explicit-provider cohort from the December 2 study.
+def applications(source, selected):
+    """Use the input tree's own benchmark resolver and application pins."""
+    if not selected:
+        return {}
+    script = """
+import json, sys
+from benchmarks.inputs import install, provenance
+
+for project in sys.argv[1:]:
+    install(project)
+print(json.dumps(provenance(sys.argv[1:])))
+"""
+    return json.loads(subprocess.check_output([sys.executable, '-c', script, *selected], cwd=source))
+
+
+def providers(root, sources, *, expanded=False):
+    """Recover provider bindings from tracked metadata.
 
     A metadata object binds its "provider" to the nested cases. References
     can be relative to the source checkout or the metadata file. Keep the
     first metadata location for each distinct pair of resolved paths.
     """
+    folder = Path('surface') if expanded else Path('surface/tests')
+    fields = ('provider', 'core_provider', 'core_library') if expanded else ('provider',)
     pairs = {}
 
     def resolve(metadata, name):
         if isinstance(name, dict):
             name = name.get('path')
+        if expanded and isinstance(name, str):
+            name = name.removeprefix('$VIVE_ROOT/')
         if not isinstance(name, str) or not name.endswith('.vive') or name.startswith(('/', '$')):
             return None
         for relative in (Path(), metadata.parent):
@@ -38,25 +59,110 @@ def providers(root, sources):
             if candidate in sources:
                 return candidate
 
+    def pair(metadata, client, key, provider, provider_key):
+        if Path(client).is_relative_to(folder) and client != provider:
+            evidence = dict(metadata=str(metadata), clientKey=key, providerKey=provider_key)
+            pairs.setdefault((client, provider), evidence)
+
+    def invocation(metadata, argv, key):
+        index = argv.index('--core-library') + 1
+        if index < len(argv) and (provider := resolve(metadata, argv[index])):
+            args = [(name, i) for i, arg in enumerate(argv) if i != index and (name := resolve(metadata, arg))]
+            if len(args) == 1:
+                client, i = args[0]
+                pair(metadata, client, (*key, i), provider, (*key, index))
+
     def visit(metadata, obj, key=(), provider=None, provider_key=None):
         if isinstance(obj, dict):
-            if here := resolve(metadata, obj.get('provider')):
-                provider, provider_key = here, (*key, 'provider')
+            for field in fields:
+                if here := resolve(metadata, obj.get(field)):
+                    provider, provider_key = here, (*key, field)
             for field, value in obj.items():
-                if field not in ('provider', 'providers'):
+                if field not in fields and field != 'providers':
                     visit(metadata, value, (*key, field), provider, provider_key)
         elif isinstance(obj, list):
+            if expanded and '--core-library' in obj:
+                invocation(metadata, obj, key)
             for i, value in enumerate(obj):
                 visit(metadata, value, (*key, i), provider, provider_key)
         elif provider and (client := resolve(metadata, obj)):
-            if client.startswith('surface/tests/') and client != provider:
-                evidence = dict(metadata=str(metadata), clientKey=key, providerKey=provider_key)
-                pairs.setdefault((client, provider), evidence)
+            pair(metadata, client, key, provider, provider_key)
 
-    for file in sorted((root / 'surface/tests').rglob('*.json')):
-        visit(file.relative_to(root), json.loads(file.read_text()))
-    return [dict(kind='client', path=path, provider=provider, evidence=evidence)
-            for (path, provider), evidence in sorted(pairs.items())]
+    directories = (folder, 'docs/spec', 'docs/research') if expanded else (folder,)
+    markers = [f'"{name}"'.encode() for name in (*fields, '--core-library')]
+    for directory in directories:
+        for file in sorted((root / directory).rglob('*.json')):
+            data = file.read_bytes()
+            if b'.vive"' in data and any(marker in data for marker in markers):
+                visit(file.relative_to(root), json.loads(data))
+    return pairs
+
+
+# The providers and vendoring recipe are documented in surface/std/README.md.
+PROVIDERS = dict(bytes='byte_order', deque='deque_into_iter', hashmap='owned_hash_map',
+                 hashset='owned_hash_set', search='search', utf8='utf8', vector='vector_transfer')
+
+
+def vendored_clients(root, sources):
+    """Find direct imports of standard modules missing in the client directory."""
+    for source in sorted(sources):
+        client = root / source
+        imports = re.findall(r'(?m)^\s*import\s+std\.([\w]+)\s*(?:as\s+\w+)?\s*;', client.read_text(errors='replace'))
+        modules = sorted({name for name in imports if (root / f'surface/std/{name}.vive').is_file()
+                          and not (client.parent / f'std/{name}.vive').is_file()})
+        if not modules:
+            continue
+        copies = {f'std/{name}.vive': f'surface/std/{name}.vive' for name in modules}
+        if source == 'surface/tests/algorithms/storage-uvarint/document-index/source.vive':
+            copies['be_storage_keys.vive'] = 'surface/tests/stdlib/be/keys.vive'
+        bindings = {f'core/std/{PROVIDERS[name]}.vive' for name in modules if name in PROVIDERS}
+        for provider in sorted(bindings) or [None]:
+            job = dict(kind='vendored', path=source, copies=copies)
+            if provider:
+                job['provider'] = provider
+            yield job
+
+
+def library_clients(sources):
+    for path in sorted(map(Path, sources)):
+        if path.parent == Path('surface/std'):
+            job = dict(kind='forwarding', path=str(path))
+            if provider := PROVIDERS.get(path.stem):
+                job['provider'] = f'core/std/{provider}.vive'
+            yield job
+
+
+def vendor(root, staging, job):
+    """Create a private client directory, retaining its existing import paths."""
+    client = root / job['path']
+    project = staging / job.get('provider', 'standalone') / job['path']
+    project.mkdir(parents=True)
+    for path in client.parent.rglob('*.vive'):
+        local = project / path.relative_to(client.parent)
+        local.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, local)
+    for relative, source in job['copies'].items():
+        local = project / relative
+        local.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(root / source, local)
+    if 'generated' in job:
+        client = project / 'library_client.vive'
+        client.write_text(job['generated']['source'])
+    return project / client.name
+
+
+# The shrink type uses the geometry required by its Rust fixture. The file
+# descriptors below deliberately model an opaque handle with a destructor.
+def layouts(sources):
+    shrink = 'core/bench/buffer-shrink/host.vive'
+    if shrink in sources:
+        yield dict(kind='host', path=shrink, authority='fixture',
+                   grants='HostValue $ORIGIN shrink_provider::Value 64 64 vive_drop_shrink_value')
+    for name in ('frame-occupancy', 'return-slots'):
+        path = f'core/bench/resource/fault-stack/{name}.vive'
+        if path in sources:
+            yield dict(kind='host', path=path, authority='symbolic',
+                       grants='File $ORIGIN fixture::File 8 8 vive_drop_file')
 
 
 def contexts(root):
@@ -64,7 +170,15 @@ def contexts(root):
     manifests = sorted(str(p.relative_to(root)) for p in root.rglob('vive.toml'))
     jobs = [dict(kind='file', path=path) for path in sorted(sources)]
     jobs += [dict(kind='package', path=manifest) for manifest in manifests]
-    jobs += providers(root, sources)
+    original = providers(root, sources)
+    extended = providers(root, sources, expanded=True)
+    for pair in sorted(original.keys() | extended.keys()):
+        kind = 'client' if pair in original else 'binding'
+        evidence = original.get(pair) or extended[pair]
+        jobs.append(dict(kind=kind, path=pair[0], provider=pair[1], evidence=evidence))
+    jobs.extend(vendored_clients(root, sources))
+    jobs.extend(layouts(sources))
+    jobs.extend(library_clients(sources))
     return jobs
 
 

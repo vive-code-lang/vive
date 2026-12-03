@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.WordOps
+import Vive.Compiler.Correspondence.Framed.Selections
 
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Site)
@@ -26,6 +27,29 @@ def floating (ty : String) : Read Bool := do
   let param := (← read).source.body.logical.bind (·.floatParam)
   return ["f32", "f64"].contains ty || param == some ty
 
+def constructorType? (key : String) (expected : Option String) : Read (Option (String × Option String)) := do
+  let c ← read
+  return Surface.Frame.constructorType? c.source.environment.shapes c.calls.nominals key expected
+
+def hostPath? (e : Expr) : Read (Option Surface.Host.Path) := do
+  let shapes := (← read).source.environment.shapes
+  let s ← get
+  let lookup := fun n => s.types[s.scope.names.place n]?.bind shapes.hostType?
+  let member := fun record field =>
+    match (shapes.hostField? record field).bind shapes.hostType? with
+    | some ty => .ok ty
+    | none => .error s!"unknown host field {record}.{field}"
+  liftM (Surface.Host.resolveWith member lookup e)
+
+def hostStorage? (e : Expr) : Read (Option String) :=
+  return (← hostPath? e).bind (Surface.Host.storage ·.type)
+
+def decimals : Expr → Bool
+  | .name t => t.isDecimal
+  | .unary _ x => decimals x
+  | .binary _ x y => decimals x && decimals y
+  | _ => false
+
 def typeFor : Expr → Read String
   | .propagate _ e => typeFor e
   | .unary op arg => do
@@ -36,34 +60,38 @@ def typeFor : Expr → Read String
     if op.text == "-" then return ← typeFor arg
     return "word"
   | .name n => do
-    let ty := (← typeOf n.text).getD "word"
-    if ← fixed ty then return ty
-    return "word"
+    if n.isDecimal then return "f64"
+    return (← typeOf n.text).getD "word"
   | e@(.field ..) => do
+    if let some ty ← hostStorage? e then return ty
+    if let some p ← selected? e then return p.ty
     let (root, fields) ← address e
     return (← typeOf (".".intercalate (root :: fields))).getD "word"
-  | .index base .. => do
-    let some keys := path base | return "word"
-    let ty := (← typeOf (".".intercalate keys)).getD ""
-    let shape := (← read).source.environment.shapes.indexed? ty
-    return (shape.map Prod.snd).getD "word"
+  | e@(.index ..) => do
+    if let some ty ← hostStorage? e then return ty
+    return ((← selected? e).map Selected.ty).getD "word"
   | .binary op a b => do
     if (Surface.comparison? op.text).isNone then
       let left ← typeFor a
       if ← fixed left then return left
       let right ← typeFor b
       if ← fixed right then return right
+      if left == "f32" || right == "f32" then return "f32"
+      if left == "f64" || right == "f64" then return "f64"
     return "word"
+  | .call t _ => do
+    let target := resolveTarget (← read) t.text
+    if (← fixed target) && !(← read).calls.contains target then return target
+    return ((← constructorType? t.text none).map Prod.fst).getD "word"
   | _ => pure "word"
 
 def put (site : Site) (target : Option String) (value : String) : Read String := do
   let some dst := target | return value
   let ty := (← typeOf dst).getD "word"
   let from_ := (← typeOf value).getD "word"
-  let scalar := (← floating from_) || ((← read).source.environment.shapes.hostType? from_).isSome
   let op := if ← fixed ty then "int.set"
     else if ty != "bool" && from_ == "bool" then "bool-word"
-    else if from_ != "word" && scalar then "dup" else "set"
+    else if from_ != "word" then "dup" else "set"
   effect site op [dst, value]
   return dst
 
@@ -75,7 +103,7 @@ def boolWord (site : Site) (src : String) : Read String := do
 
 def borrow (site : Site) (e : Expr) (target : Option String) : Read String := do
   let (root, fields) ← address e
-  let dst ← result target (← borrowType e)
+  let dst ← match target with | some n => pure n | none => temporary (← borrowType e)
   effect site (if fields.isEmpty then "ref.local" else "borrow.place") ([dst, root] ++ fields)
   return dst
 
@@ -119,6 +147,25 @@ def carrier (root : String) : Read String := do
   | some "bytes" | some "mutbytes" => return "bytes"
   | _ => throw s!"unsupported carrier at '{root}'"
 
+/-- A zero selector chooses little-endian byte order. Each arm issues
+    one read or write, using operands captured before the split. -/
+def packed (site : Site) (receiver selector : String)
+    (access : String → String → Read Unit) : Read Unit := do
+  let [base, width] := receiver.splitOn "." | throw "expected a view and packed width"
+  let root ← name base
+  let le := width ++ "le"
+  let be := width ++ "be"
+  if let some n := selector.toNat? then
+    return ← access root (if n == 0 then le else be)
+  let big ← label
+  let end_ ← label
+  effect site "eq" [selector, "0"] (.otherwise big)
+  access root le
+  goto site end_
+  mark site big
+  access root be
+  mark site end_
+
 def load (site : Site) (base : Expr) (index : Read String) (target : Option String) : Read String := do
   let (root, fields) ← address base
   let dst ← result target
@@ -148,22 +195,48 @@ private def aliasesPlace : Expr → Bool
   | .call n _ => ["word", "Word"].contains n.text
   | _ => false
 
+private def scalarType? (place : String) : Read (Option String) := do
+  let some ty ← typeOf place | return none
+  if ["word", "bool", "u8"].contains ty || (← fixed ty) || (← floating ty) then return some ty
+  return none
+
+def publishValue (site : Site) (src dst : String) : Read Unit := do
+  if src = dst then return
+  let ty ← typeOf src
+  if ty == some "word" || (ty == some "bool" && (← typeOf dst) == some "word") then
+    discard <| put site (some dst) src
+    effect site "clear" [src]
+  else effect site "move" [src, dst]
+
+/-- Vacate a call result so a later invocation can fill the slot. -/
+def scalarResult (site : Site) (src : String) (dst : Option String := none) : Read String := do
+  let some ty ← scalarType? src | return src
+  let out ← result dst ty
+  publishValue site src out
+  return out
+
 /-- Keep evidence of the read even when the source needs no copy. The
     validator checks stability over the entire intervening expression. -/
 def hold (e : Expr) (src : String) (needed : Bool) : Read Surface.Frame.ScalarRead := do
   let start := (← get).program.commands.size
   if needed && aliasesPlace e then
-    let some ty ← typeOf src | return {place := src, saved := src, start}
-    if ["word", "bool", "u8"].contains ty || (← fixed ty) || (← floating ty) then
+    if let some ty ← scalarType? src then
       let saved ← temporary ty
       effect e.site (if ty == "word" then "set" else "dup") [saved, src]
       return {place := src, saved, start}
   return {place := src, saved := src, start}
 
+def holdBefore (e : Expr) (src : String) (rhs : Expr) : Read Surface.Frame.ScalarRead := do
+  if let .unary t moved := rhs then
+    if t.text == "move" then
+      let (root, _) ← address moved
+      return ← hold e src ((src.splitOn ".").head? == some root)
+  hold e src (mayWrite rhs)
+
 def consumes (xs : List Surface.Frame.ScalarRead) : Read Unit := do
   let stop := (← get).program.commands.size
   for x in xs do
-    if x.start < stop && (← typeOf x.place).isSome then
+    if x.start < stop && (← scalarType? x.place).isSome then
       modify fun s => {s with program := {s.program with reads := s.program.reads.push {x with stop}}}
 
 end Vive.Compiler.Correspondence.Framed

@@ -8,7 +8,7 @@ namespace Vive.Core.Reference.FrameOccupancy.Composition
 def ObjectOperands (row : Facts) : ObjectOp Nat Arg → Prop
   | .fill _ src _ => row[src]!.present = some true
   | .view _ src off count _ => row[src]!.fits .bytes ∧ WordOperand row off ∧ WordOperand row count
-  | .read _ src index _ => row[src]!.fits .bytes ∧ WordOperand row index
+  | .read _ src index _ | .project _ src index _ => row[src]!.fits .bytes ∧ WordOperand row index
   | .write dst index src _ => row[dst]!.fits .bytes ∧ WordOperand row index ∧ row[src]!.present = some true
 
 instance (row op) : Decidable (ObjectOperands row op) := by
@@ -26,7 +26,7 @@ theorem Matches.runsObject (seen : Matches rs args row slots) (ok : ObjectOperan
     obtain ⟨_,len⟩ := seen.word ok.2.2
     simp only [runOp,objectOp,view,start,len,bind,Except.bind]
     repeat' first | exact ⟨_,rfl⟩ | split
-  | read =>
+  | read | project =>
     obtain ⟨_,view⟩ := seen.byteView ok.1
     obtain ⟨_,index⟩ := seen.word ok.2
     simp only [runOp,objectOp,view,index,bind,Except.bind,pure,Except.pure]

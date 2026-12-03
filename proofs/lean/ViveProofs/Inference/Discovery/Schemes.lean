@@ -74,7 +74,7 @@ theorem instance_reads {q : Snapshot old} (ins : Inputs lang keys q) (children :
     positions refer to one nominal type within that occurrence. -/
 theorem handles_template (head : Calls.Named lang.calls name (.template plan))
     (arity : args.size = plan.parameterTypes.size) (children : ∀ a ∈ args, Generates lang keys a) :
-    Handles lang keys (.template plan) (.call name args) args := by
+    Handles lang keys (.template plan) name args := by
   intro old q ins expected slot
   have mark := allocate_reads ins.bounded none
   have inst := instance_reads (ins.after mark.grows mark.locals) children (slot.grow mark.grows.size) mark.allocated plan

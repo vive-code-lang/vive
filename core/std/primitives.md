@@ -71,12 +71,31 @@ To include trailing padding, use `byte_plane_padded` or `byte_plane_mut_padded` 
 
 ## Compute with words
 
+- [Signed division](signed_divmod.vive) reads two's-complement words. `signed_divmod` uses all 64 bits and `signed_divmod32` uses the low 32. Both return sign-extended words. The quotient truncates toward zero and a nonzero remainder has the dividend's sign. A zero divisor refuses. Dividing the signed minimum by −1 returns the minimum and zero remainder.
 - `word_shift_left_exact` returns the exact unsigned shift or refuses with a vacant result. Counts of 64 or more refuse even for zero. Apply narrower domain limits after success. [Source](checked_word.vive)
 - `word_round_mask` computes `(value + mask) & ~mask` and refuses sums above `UINT64_MAX`. The mask can have any bit pattern. For example, value 7 and mask 4 produce 11. FFmpeg uses this rule in sample and frame layouts. [Source](word_align.vive) · [128-bit reference](../bench/word-align/check.c)
 - `word_gcd` computes the greatest common divisor of two unsigned words. `word_fraction` divides numerator and denominator by their GCD and refuses a zero denominator. [Source](rational.vive)
 - `clz dst src` and `ctz dst src` count leading and trailing zeros. Both return 64 for zero. `bits_count_ones` counts set bits across the full 64-bit word. `bits_count_ones32` counts set bits in the low 32 bits and ignores the upper half. `bits_reverse8` and `bits_reverse16` reverse the low octet or halfword. The octet operation has a checked 256-entry table. [Population count](bit_count.vive) · [Reversal](bit_reverse.vive) · [Packed lane operations](packed-words.md)
 
+## Compare floating-point encodings
+
+Use [ieee_order.vive](ieee_order.vive) for comparisons on raw words. `f32_bits_eq`, `f32_bits_lt` and `f32_bits_le` return 0 or 1. Both zeros compare equal. Any NaN makes the predicate false. `f32_bits_min_number` and `f32_bits_max_number` return the numeric operand if exactly one operand is NaN, including a signaling NaN. Two NaNs give the canonical positive quiet NaN. For opposite zeros the minimum is negative and the maximum positive.
+
+The `f32_bits_` functions use only the low 32 bits. The matching `f64_bits_` functions use the whole word. Both preserve subnormals and leave floating-point status flags untouched. [Behavioral checks](../tests/integration/ieee_bits/check.py)
+
+For native floating-point inputs, `private ambient below f32.region_expr x0 < x1` produces a 0/1 word. An eligible loop can store it directly. A predicate that controls loop geometry, a comparison marked `ordered` or a short-circuit formula keeps the scalar path. The native loop determines exception flags. For example, Clang 18 on x86 can raise `FE_INVALID` for a quiet NaN in a vectorized comparison and leave it clear in a scalar comparison. Use `call_expr` for strict scalar evaluation. [Loop example](../tests/integration/ambient_region/integers.vive)
+
 ## Convert numeric encodings
+
+Select the [binary16](binary16.vive) standard module for IEEE half-precision conversions. Inputs use the low 16 or 32 bits for binary16 and binary32, and the whole word for binary64. Widening is exact for finite values and infinities. `f16_bits_to_f32_bits` preserves NaN sign, payload and signaling. `f16_bits_to_quiet_f32_bits` also sets the quiet bit. `f16_bits_to_canonical_f32_bits` returns `0x7fc00000` for every NaN.
+
+`f32_bits_to_f16_bits` and `f64_bits_to_f16_bits` round once from the input precision to nearest with ties to even and gradual underflow. Overflow yields signed infinity and every NaN yields `0x7e00`. `f32_bits_to_raw_f16_bits` and `f64_bits_to_raw_f16_bits` preserve the NaN sign and high ten fraction bits. They set the fraction to 1 when all ten are zero. These helpers preserve signed zero and use integer operations independent of the host floating-point environment.
+
+The [binary16_rows](binary16_rows.vive) module uses little-endian views. `f16_to_f32_words(edit dst)` widens each low halfword in place, preserving signaling NaNs. `f32_to_f16_words_inplace(edit dst, upper)` narrows each word in place, filling its high half with `upper`. It rejects an incomplete word or an upper half greater than 65535 before writing. Other operations use disjoint views. `f16_to_f32_row(edit dst, src, stride)` widens one halfword per complete destination word. The input byte stride can be zero, and the final element needs only two readable bytes. The `f16_to_quiet_f32_row` and `f16_to_canonical_f32_row` variants use the corresponding NaN policies. `f32_to_f16_row(edit dst, src)` narrows a complete dense row. `f32_to_f16_words(edit dst, src, upper)` puts the half in the low 16 bits of each destination word and fills the high 16 bits with `upper`.
+
+`f16_pairs_to_canonical_f32_rows(edit dst, src)` splits pairs of halfwords into two consecutive rows of canonical binary32 values. For `n` pairs, supply exactly `4*n` source bytes and `8*n` destination bytes. The low halves fill the first row and the high halves fill the second. Invalid lengths leave the destination unchanged.
+
+Row exports require the assembly grant `asm:std@1/binary16_rows.vive`. On x86-64 the native path processes complete groups of 16 using AVX-512F with floating exceptions suppressed. Single-row widening also uses AVX-512BW and accepts strides 2 and 4 on that path. Other hosts, other strides and partial groups use the portable scalar helpers. [Native and portable checks](../tests/integration/ieee_bits/check.py)
 
 Use `import std.bfloat16 as bf;` for conversions on the low 16 or 32 bits of a word. These procedures operate on the stored bits independently of the host floating-point environment. [BF16 API](bfloat16.vive)
 
@@ -90,9 +109,26 @@ Narrowing preserves signed zero, supports gradual underflow and rounds overflow 
 
 `i64_to_f64` interprets a word as a two's-complement integer and rounds to the nearest binary64 value, ties to even. Zero produces +0. Modular subtraction gives the exact magnitude of `INT64_MIN`. Sign-extend narrower signed inputs to 64 bits first. Native callers use the IEEE export and environment requirements. [Source](int_float.vive) · [Bit-exact checks](../bench/ieee/signed64/check.py) · [IEEE execution profile](../design/ieee/README.md)
 
+Select the `float_int` standard module for checked binary64 conversions to unsigned words. `f64_ceil_u64(x)?` rounds toward positive infinity and `f64_trunc_u64(x)?` rounds toward zero. Both zeros and values strictly between −1 and 0 yield zero. NaNs, infinities, values at or below −1 and values at or above 2⁶⁴ refuse with no result. Both procedures read the stored bits and require no foreign grant or specific host rounding mode. [Source](float_int.vive) · [Native checks](../tests/integration/ieee_bits/check.py)
+
 ## Use the host floating-point environment
 
+`ambient_f32_max_first` and `ambient_f64_max_first` select `b` when `a < b`. The corresponding `min_first` functions select `b` when `b < a`. Each returns `a` on ties (including opposite signed zeros) and unordered comparisons (either input is NaN). The comparison observes the caller's floating environment. For a numeric result when exactly one input is NaN, use the [checked number extrema](ieee_order.vive).
+
 Use ambient arithmetic when a native caller observes the rounding mode, exception flags or subnormal controls. Both precisions support typed addition, subtraction, multiplication and division. Narrowing and widening casts observe the active environment. Existing exception flags stay set, and multiplying zero by infinity can trap when the host unmasks invalid operations. Grant the declaring module with `--trust-foreign-module` on export. [Binary32](ambient_f32.vive) · [Binary64](ambient_f64.vive) · [Executable host checks](../tests/integration/ambient_f32/check.py)
+
+In a logical frame, `with ambient` applies these native operations to infix `+`, `-`, `*`, `/` and all six comparisons on concrete `f32` or `f64` values. Grant the file containing the block. Each operator lowers to a separate private leaf in source expression order. Compile with contraction disabled when separate rounding matters.
+
+```vive
+fn lower_bound(x scale offset floor:f64) -> value:f64
+  with ambient
+    y = offset + scale * x
+    if y < floor
+      return floor
+    return y
+```
+
+Nested control flow inherits the block's mode. Called procedures, including locally declared functions, use their own mode. Conversions, explicit `fp.*` instructions and integer operators keep their usual semantics. A reachable ordinary floating arithmetic operation can still require the default environment at the native entry.
 
 | Conversion | Behavior |
 | --- | --- |

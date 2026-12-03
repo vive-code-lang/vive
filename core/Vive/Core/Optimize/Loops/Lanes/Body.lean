@@ -23,7 +23,7 @@ structure Plan (p : CheckedProc) where
   cursors : Array Nat
   reductions : Array Reduction
   writebacks : Array (Nat × Value)
-  separated : List (Nat × SeparationScope)
+  origins : Std.HashMap Nat Backing
   expandedInstructions : Nat
   testAt : ∃ cmp left right yes no,
     p.code[header]? = some (.step (.cmp cmp left right) yes no)
@@ -48,7 +48,7 @@ def Plan.withBatch (plan : Plan p) (requested : Nat) : Plan p :=
     over the entire fitted prefix. The checked header resumes at the first
     unfitted iteration. Fallible lane predicates need a group commit point. -/
 def Plan.fittedReduction (plan : Plan p) : Bool :=
-  plan.body.store.isNone && plan.body.tests.isEmpty && !plan.reductions.isEmpty
+  plan.body.stores.isEmpty && plan.body.tests.isEmpty && !plan.reductions.isEmpty
 
 def Reduction.upper (r : Reduction) (plan : Plan p) : Nat :=
   StoredWord.argBound plan.wordBounds.get (Value.boundArg plan.wordBounds.get r.value)
@@ -130,7 +130,7 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
         pc := other
       else return ← none
     | .step (.call name _ actuals windows) next _ =>
-      lap ← Helpers.expand effects name lap actuals windows
+      lap ← Helpers.expand effects name lap actuals windows (ambientBinary := true)
       pc := next
     | .step op next _ =>
       lap ← lap.primitive ty op
@@ -159,11 +159,14 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   guard (writes.all (fun w => ok w.2) && reductions.all (fun r => ok r.value) &&
     lap.body.tests.all (fun t => ok t.left && ok t.right) &&
     lap.body.fields.all (fun (_,v) => ok v))
-  guard (lap.body.store.isSome || !reductions.isEmpty || !lap.body.tests.isEmpty)
+  guard (!lap.body.stores.isEmpty || !reductions.isEmpty || !lap.body.tests.isEmpty)
   let body := lap.body
   let bounds := Thunk.mk fun _ => body.upperBounds
+  for term in body.terms do
+    if let .gather view layout index := term then
+      guard (ty view == .bytes && ok index && gatherExtent bounds.get layout index < UInt64.size)
   return ⟨head,counter,limit,body,bounds,rfl,Thunk.mk (fun _ => body.wordRanges),rfl,
-    cursors,reductions,writes,[],64+4*members.size-lap.mapperSteps,⟨cmp,left,right,yes,no,h⟩,none,
+    cursors,reductions,writes,{},64+4*members.size-lap.mapperSteps,⟨cmp,left,right,yes,no,h⟩,none,
     body.transfer? counter reductions bounds,rfl⟩
 
 def compile? (effects : EffectPlan) (p : CheckedProc) (head : Nat) (members : Array Nat)
@@ -194,12 +197,12 @@ def Plan.spans (plan : Plan p) : List Span :=
 
 /-- With every data test proved, the complete fitted prefix can execute in source order. -/
 def Plan.fittedMap (plan : Plan p) : Bool :=
-  plan.body.store.isSome && !plan.body.readsAfterStore && plan.body.tests.all (·.fitted plan.wordBounds.get)
+  !plan.body.stores.isEmpty && !plan.body.readsAfterStore && plan.body.tests.all (·.fitted plan.wordBounds.get)
 
 /-- Independent integer lanes can write a strided field only when successive
     destinations are disjoint. Source/destination overlap is checked separately. -/
 def Plan.stridedMapCandidate (plan : Plan p) : Bool :=
-  plan.body.store.any fun out =>
+  plan.body.stores.any fun out =>
     out.window.independentWrites && plan.reductions.isEmpty &&
     (!out.window.first.unitByte || plan.body.reads.any fun src => !src.unitByte) &&
     !plan.hasFloat && plan.fittedMap
@@ -235,42 +238,54 @@ def Plan.samplePeriod? (plan : Plan p) : Option Nat := do
 /-- Ordered maps need no alias solve. Group validation and independent packed
     maps can avoid a runtime envelope test when custody proves separation. -/
 def Plan.needsBacking (plan : Plan p) : Bool :=
-  plan.transfer.isNone && plan.body.store.isSome && (!plan.fittedMap || plan.hasFloat || plan.stridedMapCandidate)
+  plan.transfer.isNone && !plan.body.stores.isEmpty && (!plan.fittedMap || plan.hasFloat || plan.stridedMapCandidate)
 
 /-- A dependency between a read stream and the record written each lap. -/
 inductive SeparationRule where
   | disjointViews | admittedLoans | sameLane | forwardOnly
-  | disjointPrefix | disjointGroup | identicalOrDisjointGroup
+  | disjointPrefix | identicalOrDisjointPrefix | disjointGroup | identicalOrDisjointGroup
   deriving Repr
 
+/-- Packed stores may cross both reads and earlier stores of other laps.
+    Check each pair of output streams once. -/
+private def Plan.sources (plan : Plan p) (output : Nat) : List Span :=
+  plan.body.reads.toList.eraseDups ++
+    (plan.body.stores.extract 0 output).toList.flatMap fun out => out.fields.toList.map Prod.fst
+
 /-- Unit streams keep their relative displacement across commit groups.
-    Other streams need separation across the whole fitted prefix. -/
-def Plan.separationRules (plan : Plan p) (admitted : Bool) : List (Span × SeparationRule) := Id.run do
-  let some stores := plan.body.store | return []
+    A fitted map reads before it writes. Equal contiguous steps allow the
+    same element to supply an input throughout the prefix. -/
+def Plan.separationRules (plan : Plan p) (admitted : Bool) (output := 0) : List (Span × SeparationRule) := Id.run do
+  let some stores := plan.body.stores[output]? | return []
   unless plan.needsBacking do return []
   let dst := stores.window.first
+  let pointwise := plan.fittedMap && stores.fields.size == 1
   let unitGroup := !plan.fittedMap && stores.fields.size == 1 && dst.unitByte
   let compact := plan.compactionWidth?.isSome
-  let rule := fun (src : Span) => match plan.separated.lookup src.view with
-    | some .always => SeparationRule.disjointViews
-    | scope =>
-      if scope.isSome && admitted then .admittedLoans
-      else if compact && dst.compacts src then .forwardOnly
-      else if !plan.body.readsAfterStore && stores.window.containsInStride src then .sameLane
-      else if !unitGroup || !src.unitByte then .disjointPrefix
-      else if plan.body.readsAfterStore then .disjointGroup
-      else .identicalOrDisjointGroup
-  return plan.body.reads.toList.eraseDups.map fun src => (src, rule src)
+  let target := plan.origins[dst.view]?
+  let rule := fun (src : Span) => Id.run do
+    if let some x := plan.origins[src.view]? then
+      if let some y := target then
+        if x.apart y then return SeparationRule.disjointViews
+        if admitted && x.apartByLoan p.decl y then return .admittedLoans
+    if compact && dst.compacts src then return .forwardOnly
+    if !plan.body.readsAfterStore && stores.window.containsInStride src then return .sameLane
+    if pointwise && dst.sameStep src then return .identicalOrDisjointPrefix
+    if !unitGroup || !src.unitByte then return .disjointPrefix
+    if plan.body.readsAfterStore then return .disjointGroup
+    return .identicalOrDisjointGroup
+  return (plan.sources output).map fun src => (src, rule src)
 
+/-- Keep the header origins used by this map. Loan admission is a property
+    of the selected export and is consulted when resolving each dependency. -/
 def Plan.withBacking (plan : Plan p) (backing : Backings p) : Plan p := Id.run do
   unless plan.needsBacking do return plan
-  let some out := plan.body.store | return plan
-  let mut separated : List (Nat × SeparationScope) := []
-  for src in (plan.body.reads.toList.map (·.view)).eraseDups do
-    let separation := fun admitted => backing.separationAt plan.header admitted src out.window.first.view
-    if separation false == .proved then separated := (src, .always) :: separated
-    else if separation true == .proved then separated := (src, .admitted) :: separated
-  return {plan with separated}
+  let slots := p.decl.slots.toArray
+  let mut origins : Std.HashMap Nat Backing := {}
+  for s in plan.body.requiredSpans do
+    if slots[s.view]!.ty.isByteView then
+      if let some b := backing.at? plan.header s.view then origins := origins.insert s.view b
+  return {plan with origins}
 
 /-- Only emit DAG nodes that feed a guard, observable output or a reduction.
 Reads with dead values still contribute their required range to the preflight. -/

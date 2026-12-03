@@ -5,7 +5,7 @@ import Vive.Core.Destination.Reference
 namespace Vive.Core.Reference.Ownership.Arena
 open FrameOccupancy.Composition Destination
 
-def Typed (rs : List Record) (t : Ty) (xs : Cells) :=
+def Typed [Resources] (rs : List Record) (t : Ty) (xs : Cells) :=
   ∀ v, some v ∈ finish xs → Shaped rs (layout rs t) v
 
 abbrev Tags := Nat → Ty
@@ -72,7 +72,7 @@ theorem settled (cells : Cells) (i : Nat) (value : Option Value) :
     finish (settle cells i value) = (finish cells).set! i value := by
   cases value <;> simp [finish,settle,Array.set!_eq_setIfInBounds,Array.map_setIfInBounds]
 
-theorem Typed.settle (items : Typed rs t cells) (value : Option Value)
+theorem Typed.settle [Resources] (items : Typed rs t cells) (value : Option Value)
     (good : ∀ v, value = some v → Shaped rs (layout rs t) v) :
     Typed rs t (Destination.settle cells i value) := by
   intro v hit

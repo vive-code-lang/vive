@@ -41,9 +41,9 @@ theorem Exact.run (cert : Exact p q root)
     obtain ⟨other, match_, eq⟩ := cert.backward.run right left target ran
     exact ⟨other, match_, eq.symm.trans same⟩
 
-inductive Certificate (p q : Checked) (root : String) where
+inductive Certificate (p q : Checked) (root : String) (mode : Assumptions := .frame) where
   | exact (aligned : Exact p q root)
-  | projected (checked : Evidence (Inspect.declarations p) p q root)
+  | projected (checked : Evidence ⟨Inspect.declarations p, mode⟩ p q root)
 
 open FrameOccupancy
 
@@ -51,25 +51,26 @@ abbrev Frames (p : Checked) (root : String) :=
   Except Failure (Composition.Certificate (Inspect.declarations p) p root true)
 
 def validate (p q : Checked) (root : String)
-    (frames : Thunk (Frames p root) := Thunk.mk fun _ => Composition.certifySupplied (Inspect.declarations p) p root) :
-    Except Failure (Certificate p q root) := do
+    (frames : Thunk (Frames p root) := Thunk.mk fun _ => Composition.certifySupplied (Inspect.declarations p) p root)
+    (choices : List Worker := []) (mode : Assumptions := .frame) :
+    Except Failure (Certificate p q root mode) := do
   if let .ok aligned := align p q root then return .exact aligned
-  let workers ← checkProjection (Inspect.declarations p) p q root
+  let workers ← checkProjection ⟨Inspect.declarations p,mode⟩ p q root choices
   return .projected ⟨workers,← frames.get⟩
 
 /-- Alignment requires the same foreign replies. A projection can also
-rely on the provider's typed return contract to justify a deleted read. -/
-def Certificate.requires {p q : Checked} {root : String} (cert : Certificate p q root)
+rely on the selected reply contract to justify a deleted read or a substitution. -/
+def Certificate.requires {p q : Checked} {root : String} (cert : Certificate p q root mode)
     (args : Slots) (oracle : Provider.Oracle σ) : Prop :=
   match cert with
   | .exact _ => True
   | .projected _ =>
     (∀ proc, p.findProc? root = some proc → Composition.Inputs p.records proc.decl args) ∧
-      Provider.Supplies p oracle (Composition.Supply p.records)
+      Provider.Supplies p oracle (mode.grant p)
 
-theorem Certificate.requires_of (cert : Certificate p q root) (entry : p.findProc? root = some proc)
+theorem Certificate.requires_of (cert : Certificate p q root mode) (entry : p.findProc? root = some proc)
     (inputs : Composition.Inputs p.records proc.decl args)
-    (supply : Provider.Supplies p oracle (Composition.Supply p.records)) : cert.requires args oracle := by
+    (supply : Provider.Supplies p oracle (mode.grant p)) : cert.requires args oracle := by
   cases cert with
   | exact _ => trivial
   | projected _ => exact ⟨fun _ found => by cases Option.some.inj (found.symm.trans entry); exact inputs,supply⟩
@@ -108,12 +109,14 @@ theorem Exact.outcomes (cert : Exact p q root) :
 
 /-- Each graph permits exactly the same serial completions, including
 the entire public frame, the provider state and memory after cleanup. -/
-theorem Certificate.outcomes (cert : Certificate p q root) (req : cert.requires args oracle) :
+theorem Certificate.outcomes (cert : Certificate p q root mode) (req : cert.requires args oracle) :
     Outcome p root policy oracle args m s v n t ↔ Outcome q root policy oracle args m s v n t := by
   cases cert with
   | exact aligned => exact aligned.outcomes
   | projected checked =>
-    obtain ⟨a,b,l,r,⟨body⟩⟩ := checked.workers.lookup root checked.workers.rootMem
+    obtain ⟨a,b,l,r,⟨body⟩⟩ := checked.workers.lookup (.ordinary root) checked.workers.rootMem
+    change p.findProc? root = some a at l
+    change q.findProc? root = some b at r
     rw [ofOutcome l,ofOutcome r,←body.layout.1]
     exact checked.run l (req.1 a l) req.2 r
 

@@ -1,0 +1,284 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Packages.BankRoots
+import ViveProofs.Packages.Workers
+
+/-! VC-012/017. Placement and calling convention of a native package,
+    including the exported hosts, source workers and prebuilt objects. -/
+namespace ViveProofs.Packages.Layout
+open Vive.Core Vive.Compiler.Package
+
+abbrev Names := Std.HashSet String
+abbrev Links := Std.HashMap String (List String)
+abbrev Summaries := Std.HashMap String CallSummary
+
+variable {l : Placement} {p : Checked} {exports : List Export} {trusted : List String}
+  {summaries : Summaries} {objects : Links} {archive : Names} {closed : Bool} {selection : Option Selection}
+
+theorem cached (g : Checked) (read : String → Boundary) (n : String) :
+    (BoundaryCache.build g read).read n = read n := by
+  let value := fun k => Thunk.mk fun _ => read k
+  let add := fun (t : Std.HashMap String (Thunk Boundary)) (q : CheckedProc) => t.insert q.decl.name (value q.decl.name)
+  have eq (xs : List CheckedProc) : (xs.foldl add {}).getD n (value n) = value n := by
+    induction xs using fromLast with
+    | nil => simp
+    | append_singleton xs q ih =>
+      by_cases e : q.decl.name = n <;> simp [add,Std.HashMap.getD_insert,ih,e]
+  change ((g.procs.foldl add {}).getD n (value n)).get = read n
+  rw [eq]; rfl
+
+def deps (w : Workers) := dependencies (Std.HashMap.ofList w.graph.residentEdits)
+
+def flags (w : Workers) := environment w.graph
+
+def describeNodes (w : Workers) (closed standalone : Bool) :=
+  w.graph.procs.map fun q => (q.decl.name,describe w (deps w) (flags w) closed standalone q)
+
+def effects (g : Checked) (summaries : Summaries) :=
+  EffectPlan.build g (InputPlan.analyze g) {
+    lookup := fun n k => (summaries[n]?).getD (CallSummary.unknown k)
+    isCallback := (Vive.HostView.ABI.direct none).isCallback }
+
+/-- Facts installed on an opaque call when the provider keeps the body in its object. -/
+structure Linked (w : Workers) (c : Convention) (grants : Links) (name : String) (abi : LinkedWorker) : Prop where
+  symbol : abi.symbol = name
+  retained : abi.retained = (InputPlan.analyze w.graph).getD name []
+  readOnly : abi.readOnly = scalarPermissions w.graph w.byName[name]! abi.retained
+  mayFault : ∃ r, w.graph.callRestrictions [] .noFault = .ok r ∧ abi.mayFault = r.blocked.contains name
+  banks : abi.banks = c.banked name
+  writes : ∃ table, BankEffects.byteBankWrites w.graph w.byName c.banked = .ok table ∧
+    abi.byteBankWrites = table.getD name []
+  fp : abi.fp = ((flags w).getD name 0).testBit 1
+  parallel : abi.parallel = ((flags w).getD name 0).testBit 2
+  workers : ∃ r, w.graph.callRestrictions [] .concurrent = .ok r ∧ abi.workerSafe = !r.blocked.contains name
+  isolated : ∃ r, w.graph.callRestrictions [] .isolated = .ok r ∧ abi.isolated = !r.blocked.contains name
+  grants : abi.grants = grants.getD name []
+
+structure Fact (w : Workers) (c : Convention) (summaries : Summaries) (grants : Links)
+    (name : String) (fact : Boundary) : Prop where
+  summary : fact.effects = (effects w.graph summaries).published name name
+  flags : fact.flags = (Layout.flags w).getD name 0
+  outcome : fact.neverRefuses = w.byName[name]!.decl.withoutRefusal w.byName[name]!.code
+  installed : w.byName[name]!.decl.nativeLeaf.isSome → fact.body = Body.pack w.byName[name]!
+  defined : w.byName[name]!.decl.nativeLeaf = none →
+    ∃ abi, Linked w c grants name abi ∧ fact.body = Body.pack (opaqueBody w.byName[name]! abi)
+
+private theorem made (abi : _root_.Unit → LinkedWorker) (h : Linked w c grants n (abi ())) :
+    Fact w c summaries grants n (boundary w.byName[n]! abi ((flags w).getD n 0) ((effects w.graph summaries).published n n)) :=
+  ⟨rfl,rfl,rfl,fun present => by simp [boundary,present],
+    fun absent => ⟨abi (),h,by simp [boundary,absent]⟩⟩
+
+def initial (w : Workers) (c : Convention) (exports : List Export) (objects : Links) (closed : Bool) (selection : Option Selection) :=
+  candidates w c (deps w) exports objects closed selection
+
+structure Derived (l : Placement) (p : Checked) (exports : List Export) (trusted : List String)
+    (summaries : Summaries) (objects : Links) (archive : Names) (closed : Bool) (selection : Option Selection) : Prop where
+  prepared : Workers.prepare p (rootsFor selection exports) trusted archive = .ok l.workers
+  hosts : l.workers.checkHosts exports = .ok ()
+  deps : l.dependencies = Layout.deps l.workers
+  policy : l.closed = closed
+  nodes : l.nodes = describeNodes l.workers closed (hostOnly closed exports archive)
+  convention : BankRoots.Describes l.convention (flags l.workers) (hostOnly closed exports archive)
+    l.nodes (BankRoots.sources l.workers objects) selection
+  boundaries : l.boundaries = .ofList (initial l.workers l.convention exports objects closed selection)
+  mask : l.mask = Selection.mask selection
+  entries : l.entries = (initial l.workers l.convention exports objects closed selection).filter (wanted l.mask)
+  prices : l.prices = .ofList (l.nodes.map fun (n,node) => (n,node.price))
+  facts : ∃ table, originGrants l.workers.graph = .ok table ∧
+    ∀ n, Fact l.workers l.convention summaries table n (l.facts.read n)
+
+theorem derived (ran : Placement.prepare p exports trusted summaries objects archive closed selection = .ok l) :
+    Derived l p exports trusted summaries objects archive closed selection := by
+  obtain ⟨w,prepared,more⟩ := Result.bind_ok ran
+  obtain ⟨_,hosts,more⟩ := Result.bind_ok more
+  obtain ⟨faulty,failures,more⟩ := Result.bind_ok more
+  obtain ⟨permits,grants,more⟩ := Result.bind_ok more
+  obtain ⟨unsafe_,workers,more⟩ := Result.bind_ok more
+  obtain ⟨isolated,isolation,more⟩ := Result.bind_ok more
+  obtain ⟨c,banks,more⟩ := Result.bind_ok more
+  obtain ⟨writes,saved,done⟩ := Result.bind_ok more
+  cases done
+  refine ⟨prepared,hosts,rfl,rfl,rfl,BankRoots.prepared banks,rfl,rfl,rfl,rfl,permits,grants,fun n => ?_⟩
+  dsimp only
+  rw [cached]
+  apply made
+  exact ⟨rfl,rfl,rfl,⟨faulty,failures,rfl⟩,rfl,⟨writes,saved,rfl⟩,rfl,rfl,⟨unsafe_,workers,rfl⟩,
+    ⟨isolated,isolation,rfl⟩,rfl⟩
+
+def Requested : Option Selection → String → Prop
+  | none, _ => True
+  | some s, n => n ∈ s.selected
+
+theorem wanted_iff : wanted (Selection.mask selection) n ↔ Requested selection n := by
+  cases selection <;> simp [Selection.mask,wanted,Requested,Std.HashSet.contains_ofList]
+
+def divide (w : Workers) (c : Convention) (exports : List Export) :=
+  divideHosts w (deps w) c exports
+
+def Separate (w : Workers) (c : Convention) (exports : List Export) (objects : Links) (closed : Bool) (n : String) (q : CheckedProc) :=
+  let (values,others) := divide w c exports
+  Objects.Separate w.byName w.index.definitions (w.index.published ++ others.map w.exportRoot)
+    (values.map w.exportRoot) objects closed (deps w) n q
+
+/-- A slice retains previous object boundaries that still resolve. Full
+    planning chooses among materialized workers using caller ownership. -/
+def Candidate (w : Workers) (c : Convention) (exports : List Export) (objects : Links) (closed : Bool) (s : Option Selection) (name : String) :=
+  ∃ q, w.byName[name]? = some q ∧ match s with
+    | none => name ∈ w.index.definitions ∧ Separate w c exports objects closed name q
+    | some s => name ∈ s.boundaries
+
+theorem initial_iff (covered : ∀ n ∈ w.index.definitions, ∃ q, w.byName[n]? = some q) :
+    n ∈ initial w c exports objects closed selection ↔ Candidate w c exports objects closed selection n := by
+  cases selection with
+  | some s =>
+    simp [initial,candidates,Candidate,Std.HashMap.contains_eq_isSome_getElem?,Option.isSome_iff_exists,and_comm]
+  | none =>
+    let exported := w.index.published ++ (divide w c exports).2.map w.exportRoot
+    let values := (divide w c exports).1.map w.exportRoot
+    change n ∈ objectRoots w.byName w.index.definitions exported values (deps w) objects closed ↔ _
+    constructor
+    · intro hit
+      obtain ⟨q,found⟩ := covered n (List.mem_filter.mp hit).1
+      exact ⟨q,found,(Objects.objectRoots_exact found).mp hit⟩
+    · rintro ⟨q,found,needed⟩
+      exact (Objects.objectRoots_exact found).mpr needed
+
+namespace Derived
+variable (h : Derived l p exports trusted summaries objects archive closed selection)
+include h
+
+theorem sources : ∃ localGraph providers, NativeWorkers.Basis p (rootsFor selection exports) trusted archive
+    l.workers localGraph providers := NativeWorkers.basis h.prepared
+
+theorem grants : Exports.Authorized l.workers.graph trusted :=
+  let ⟨_,_,w⟩ := h.sources; w.grants
+
+theorem reads : n ∈ l.workers.reads ↔
+    ∃ i, Instances.Needed p ((rootsFor selection exports).map Instances.concrete) i ∧ i.name = n :=
+  let ⟨_,_,w⟩ := h.sources; w.reads_iff
+
+theorem entry (m : name ∈ rootsFor selection exports) :
+    ∃ q body, p.findProc? name = some q ∧
+      l.workers.root name = workerSymbol p.records q (Instances.concrete name) ∧ l.workers.byName[l.workers.root name]? = some body := by
+  obtain ⟨_,_,w⟩ := h.sources
+  obtain ⟨q,body,original,symbol,_,resolved⟩ := w.root m
+  exact ⟨q,body,original,symbol,resolved⟩
+
+theorem proposed : n ∈ initial l.workers l.convention exports objects closed selection ↔
+    Candidate l.workers l.convention exports objects closed selection n := by
+  obtain ⟨_,_,w⟩ := h.sources
+  exact initial_iff (fun _ => w.definition)
+
+theorem boundary : n ∈ l.boundaries ↔ Candidate l.workers l.convention exports objects closed selection n := by
+  rw [h.boundaries,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList,List.contains_iff_mem,h.proposed]
+
+theorem selected : n ∈ l.entries ↔ Candidate l.workers l.convention exports objects closed selection n ∧ Requested selection n := by
+  rw [h.entries,List.mem_filter,h.proposed,h.mask,wanted_iff]
+
+theorem installed (m : n ∈ l.entries) : ∃ q, l.workers.graph.findProc? n = some q := by
+  obtain ⟨⟨q,found,_⟩,_⟩ := h.selected.mp m
+  obtain ⟨_,_,w⟩ := h.sources
+  exact ⟨q,by simpa [w.lookup,Typing.Contracts.indexed] using found⟩
+
+theorem node {info : Node} : (n,info) ∈ l.nodes ↔ ∃ q ∈ l.workers.graph.procs, q.decl.name = n ∧
+    describe l.workers (Layout.deps l.workers) (flags l.workers) closed (hostOnly closed exports archive) q = info := by
+  simp [h.nodes,describeNodes]
+
+theorem required : n ∈ l.convention.bankRoots ↔ BankRoots.Required l.nodes
+    (BankRoots.sources l.workers objects) (hostOnly closed exports archive) selection n := h.convention.required n
+
+theorem fresh : l.convention.fresh n ↔ hostOnly closed exports archive ∧ n ∉ l.convention.bankRoots := by
+  rw [h.convention.fresh,h.required]
+
+theorem banked : l.convention.banked n ↔
+    (hostOnly closed exports archive = false ∨ n ∈ l.convention.bankRoots) ∧ Environment.Requires l.workers.graph n 0 := by
+  rw [h.convention.banked,h.required,flags,Environment.environment_iff]
+
+theorem runtime : l.convention.runtime n ↔
+    ((hostOnly closed exports archive = false ∨ n ∈ l.convention.bankRoots) ∧ Environment.Requires l.workers.graph n 0) ∨
+    Environment.Requires l.workers.graph n 3 := by
+  rw [h.convention.runtime,h.required,flags,Environment.environment_iff,Environment.environment_iff]
+
+theorem flags_exact : (l.facts.read n).flags.testBit bit ↔ Environment.Requires l.workers.graph n bit := by
+  obtain ⟨_,_,get⟩ := h.facts
+  rw [(get n).flags,flags,Environment.environment_iff]
+
+/-- A separately compiled worker exposes precisely the transitive
+    permissions and environment requirements of its selected body. -/
+theorem linked (defined : l.workers.byName[n]!.decl.nativeLeaf = none) :
+    ∃ abi, (l.facts.read n).body = Body.pack (opaqueBody l.workers.byName[n]! abi) ∧ abi.symbol = n ∧
+      (∀ k, k ∈ abi.grants ↔ Grants.Requires l.workers.graph n k) ∧ abi.grants ⊆ trusted ∧
+      (abi.fp ↔ Environment.Requires l.workers.graph n 1) ∧
+      (abi.parallel ↔ Environment.Requires l.workers.graph n 2) ∧ abi.banks = l.convention.banked n := by
+  obtain ⟨table,read,get⟩ := h.facts
+  obtain ⟨abi,auth,shape⟩ := (get n).defined defined
+  refine ⟨abi,shape,auth.symbol,fun k => ?_,?_,?_,?_,auth.banks⟩
+  · rw [auth.grants,Grants.originGrants_iff read]
+  · obtain ⟨_,same,ok⟩ := Grants.authorized h.grants
+    cases Except.ok.inj (same.symm.trans read)
+    rw [auth.grants]
+    exact ok n
+  · rw [auth.fp,flags,Environment.environment_iff]
+  · rw [auth.parallel,flags,Environment.environment_iff]
+
+end Derived
+
+theorem referenced (h : Derived l p exports trusted summaries objects archive closed none)
+    (m : n ∈ l.workers.index.definitions) (provided : objects.isEmpty = false)
+    (ref : Objects.Reference l.workers.byName (.ofList l.workers.index.definitions) objects n) :
+    n ∈ l.entries := by
+  obtain ⟨_,_,w⟩ := h.sources
+  obtain ⟨q,found⟩ := w.definition m
+  exact h.selected.mpr ⟨⟨q,found,m,.inr (.inl ⟨provided,ref⟩)⟩,True.intro⟩
+
+def ProtocolFree (q : CheckedProc) := q.decl.capabilities.used = false ∧
+  ∀ op yes no, IR.Instruction.step (.protocol op) yes no ∉ q.code.toList
+
+private def protocol (ins : Instr) := ins matches .step (.protocol _) ..
+
+private theorem protocol_iff (ins : Instr) : protocol ins ↔ ∃ op yes no, ins = .step (.protocol op) yes no := by
+  unfold protocol
+  split <;> simp_all
+
+theorem callable_iff (g : Checked) : Capabilities.checkCallable g = .ok () ↔ ∀ q ∈ g.procs, ProtocolFree q := by
+  let check := fun (q : CheckedProc) => q.decl.capabilities.used || q.code.any protocol
+  have safe (q : CheckedProc) : check q = false ↔ ProtocolFree q := by
+    simp [check,ProtocolFree,←Array.any_toList,List.any_eq_false,←Bool.not_eq_true,protocol_iff]
+    intro _
+    exact ⟨fun ok op yes no hit => ok _ hit op yes no rfl,fun ok _ hit op yes no eq => ok op yes no (eq ▸ hit)⟩
+  change (if g.procs.any check then Except.error _ else .ok ()) = .ok () ↔ _
+  simp [List.any_eq_false,safe]
+
+def hostRoots (w : Workers) (exports : List Export) :=
+  (exports.filter (·.host)).map fun e => Instances.concrete (w.exportRoot e)
+
+private theorem impossible (h : Instances.Needed graph [] i) : False := by
+  induction h with
+  | root m => cases m
+  | call _ _ ih => exact ih
+
+/-- For a mixed host-and-archive request, the host restriction follows
+    precisely those instances reachable from the host's public roots. -/
+theorem Derived.callable (h : Derived l p exports trusted summaries objects archive closed selection)
+    (needed : Instances.Needed l.workers.graph (hostRoots l.workers exports) i)
+    (found : l.workers.graph.findProc? i.name = some q) : ProtocolFree q := by
+  have hosts := h.hosts
+  unfold Workers.checkHosts at hosts
+  let graph := l.workers.graph
+  by_cases all : exports.all (·.host)
+  · simp only [all,↓reduceIte] at hosts
+    exact (callable_iff _).mp hosts q (List.mem_of_find?_eq_some (Checked.findProc?_eq _ _ ▸ found))
+  by_cases some_ : exports.any (·.host)
+  · simp only [all,some_,Bool.false_eq_true,↓reduceIte] at hosts
+    obtain ⟨reachable,ran,ok⟩ := Result.bind_ok hosts
+    have mem := (Instances.covers ran).needed needed
+    obtain ⟨_,_,w⟩ := h.sources
+    have index : l.workers.byName[i.name]? = some q := by rw [w.lookup,Typing.Contracts.indexed,found]
+    apply (callable_iff _).mp ok q
+    refine List.mem_map.mpr ⟨i,mem,?_⟩
+    simp [Std.HashMap.getElem!_eq_get!_getElem?,index]
+  · have none_ : hostRoots l.workers exports = [] := by
+      simp [hostRoots,List.filter_eq_nil_iff,List.any_eq_false] at *
+      assumption
+    exact (impossible (none_ ▸ needed)).elim
+
+end ViveProofs.Packages.Layout

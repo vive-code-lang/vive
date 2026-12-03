@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Grammar.Lexer.Profiles
+import ViveProofs.Grammar.Lexer.Heads
 import ViveProofs.Grammar.MixedParser
 
 /-! Connect the parser's choice of input to the complete scalar judgment.
@@ -8,32 +9,25 @@ import ViveProofs.Grammar.MixedParser
 namespace ViveProofs.Grammar.Lexer
 open Vive.Surface
 open Vive.Core (Result)
+open Vive.Surface.Parser (valueTokens)
 
-/-- The input accepted by the value reader, including its fallback.
-    The mixed-profile stream agrees exactly with an ordinary success. -/
+/-- A strict success supplies the ordinary stream. The fallback records
+    both the strict rejection and its separately scanned mixed stream. -/
 def ParserInput (path text : String) (places : Bool) (ts : Array Token) :=
-  Scan true path (.atPosition 1 1) text.toList (.ok ts.toList) ∧
-    (Scan false path (.atPosition 1 1) text.toList (.ok ts.toList) ∨
-      ts.any (·.text == "proc") ∨ places = true ∧ Frame.typedHeads ts)
+  Scan false path (.atPosition 1 1) text.toList (.ok ts.toList) ∨
+    (∃ e, Scan false path (.atPosition 1 1) text.toList (.error e)) ∧
+      Scan true path (.atPosition 1 1) text.toList (.ok ts.toList) ∧ Fallback ts places
 
-private def route (path text : String) (places : Bool) : Result (Array Token) :=
-  match lex path text 1 with
-  | .ok ts => .ok ts
-  | .error e => do
-    let ts ← lexMixed path text 1
-    unless ts.any (·.text == "proc") || (places && Frame.typedHeads ts) do throw e
-    return ts
-
-private theorem route_iff : route path text places = .ok ts ↔ ParserInput path text places ts := by
-  unfold route ParserInput
-  rw [←lexMixed_ok_iff, ←lex_ok_iff]
+theorem valueTokens_iff : valueTokens path text places = .ok ts ↔ ParserInput path text places ts := by
+  unfold valueTokens ParserInput
+  simp only [←lexMixed_ok_iff, ←lex_ok_iff, ←lex_error_iff, ←hasPlaceHead_iff]
   cases v : lex path text 1 with
-  | ok ordinary => simp [lexMixed_of_lex v]; exact Or.inl
+  | ok ordinary => simp [pure,Except.pure]
   | error e =>
     cases m : lexMixed path text 1 with
     | error _ => simp [bind, Except.bind]
     | ok mixed =>
-      simp only [bind, Except.bind, pure, Except.pure, Bool.or_eq_true, Bool.and_eq_true]
+      simp only [bind, Except.bind, pure, Except.pure]
       split <;> simp_all <;> rintro rfl <;> assumption
 
 private theorem bind_iff (r : Result α) (f : α → Result β) :
@@ -47,7 +41,7 @@ theorem value_parser_iff (path : String) (role : ModuleRole) :
       parseModule path text role = .ok output ↔
         ∃ ts, ParserInput path text false ts ∧ parse ts = .ok output := by
   have factor : ∃ parse : Array Token → Result ParsedModule, ∀ text,
-      parseModule path text role = (route path text false >>= parse) := by
+      parseModule path text role = (valueTokens path text false >>= parse) := by
     refine ⟨?_, ?_⟩
     rotate_left
     intro text
@@ -56,7 +50,7 @@ theorem value_parser_iff (path : String) (role : ModuleRole) :
   obtain ⟨parse, reader⟩ := factor
   refine ⟨parse, ?_⟩
   intro text output
-  simp only [reader, bind_iff, route_iff]
+  simp only [reader, bind_iff, valueTokens_iff]
 
 /-- The explicit-frame bit selects the parser for a source whose
     mixed token stream has the given scalar derivation. -/

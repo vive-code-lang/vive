@@ -45,6 +45,8 @@ theorem term_support (h : Value (clear lang (Contract lang σ)) Γ e ty) :
   | name hit => exact ⟨.name hit, fun _ scope => .name (scope _ _ hit)⟩
   | number => exact ⟨.number, fun _ _ => .number⟩
   | boolean => exact ⟨.boolean, fun _ _ => .boolean⟩
+  | launch _ ih => exact ⟨.launch ih.1, fun ks ok => .launch (ih.2 ks ok)⟩
+  | await _ ih => exact ⟨.await ih.1, fun ks ok => .await (ih.2 ks ok)⟩
   | unary _ op ih => exact ⟨.unary ih.1 op, fun ks ok => .unary (ih.2 ks ok)⟩
   | binary _ _ op lhs rhs => exact ⟨.binary lhs.1 rhs.1 op, fun ks ok => .binary (lhs.2 ks ok) (rhs.2 ks ok)⟩
   | @call _ inputs _ args signature arity _ children =>
@@ -55,6 +57,7 @@ theorem term_support (h : Value (clear lang (Contract lang σ)) Γ e ty) :
       obtain ⟨b, hit⟩ := zip_includes (ys := inputs) (by simpa using arity) (Array.mem_toList.mpr mem)
       exact (children (a,b) hit).2 ks bound
     cases sig with
+    | lanes head op _ => exact .lanes single head ⟨_, op, by simpa using arity⟩ each
     | procedure head => exact .procedure single head (by simpa [Discovery.actualTypes] using arity) each
     | template head _ => exact .template single head (by simpa using arity) each
     | record head => exact .record single head (by simpa using arity) each

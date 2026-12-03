@@ -1,0 +1,23 @@
+record Queue items:Deque<word>
+
+private fn new_queue() -> q:Queue
+  items = deque_init<word>(0)?
+  pack q items
+
+private fn operate(edit q:Queue, push value:word) -> out:word
+  if push == 0
+    return deque_pop_front(edit q.items)?
+  item = value
+  deque_push_back(edit q.items, move item)?
+  return value
+
+fn queue(edit state:slots<Queue>, push value:word) -> out:word
+  if state.len == 0
+    state_install(edit state, new_queue()?)?
+  edit.call operate state 0 push value out ?
+
+fn pop(edit state:slots<Queue>) -> out:word = queue(edit state, 0, 0)?
+
+record Other items:Deque<word>
+fn reserve(edit state:slots<Other>, count:word)
+  slots.reserve state count ?

@@ -40,8 +40,8 @@ private theorem normalized {x : UInt64} (fit : x.toNat < 2^32) : x.toUInt32.toUI
 
 /-- A high-bit observation has its exact source value, including reads reached
     by a refusal edge. -/
-theorem exact_operand (bounds : StoredWord.Plan p)
-    (reach : Reachable program policy root args initial p pc slots)
+theorem operand_on_visit (bounds : StoredWord.Plan p)
+    (reach : Analysis.Visit (RawStep p policy) start pc slots)
     (read : readArg slots a = .ok x)
     (allowed : permitted mask bounds pc (a,need) = true)
     (full : match need with | .full => True | .result dst => narrow mask dst = false) :
@@ -56,17 +56,17 @@ theorem exact_operand (bounds : StoredWord.Plan p)
       | none => simp [fits,hit] at bound
       | some cap =>
         have small : cap < 2^32 := by simpa [fits,hit] using bound
-        have hx := bounds.upper_bound reach (a := .reg i) hit read
+        have hx := bounds.upper_on_visit reach (a := .reg i) hit read
         simpa only [operand,stored,keep,if_true] using normalized (Nat.lt_of_le_of_lt hx small)
     · simp [operand,stored,keep]
 
-private def projectCell (mask : Mask) (i : Nat) : Option Value → Option Value
+def projectCell (mask : Mask) (i : Nat) : Option Value → Option Value
   | some (.word x) => some (.word (stored mask i x))
   | other => other
 
 def project (mask : Mask) (slots : Slots) := slots.mapIdx (projectCell mask)
 
-private theorem project_read (mask : Mask) (read : readArg s a = .ok x) :
+theorem project_read (mask : Mask) (read : readArg s a = .ok x) :
     readArg (project mask s) a = .ok (operand mask a x) := by
   cases a with
   | lit k => simpa [readArg,operand] using read
@@ -81,7 +81,7 @@ private theorem project_read (mask : Mask) (read : readArg s a = .ok x) :
         subst x
         simp [project,projectCell,readArg,liveAt,h,operand,bind,pure,Except.bind,Except.pure]
 
-private theorem project_set (mask : Mask) (s : Slots) (i : Nat) (v : Option Value) :
+theorem project_set (mask : Mask) (s : Slots) (i : Nat) (v : Option Value) :
     project mask (s.set! i v) = (project mask s).set! i (projectCell mask i v) := by
   apply Array.ext_getElem?
   intro j
@@ -135,8 +135,8 @@ private theorem masked_value (mask : Mask) (masked : LowWord.masked f a b = true
 /-- After storing its destination, each word operation agrees with the original
     instruction on an actual reachable frame. This includes full-width products,
     comparisons and large shift counts when those outputs are observed. -/
-theorem binary_result (bounds : StoredWord.Plan p)
-    (reach : Reachable prog policy root args initial p pc s)
+theorem binary_on_visit (bounds : StoredWord.Plan p)
+    (reach : Analysis.Visit (RawStep p policy) start pc s)
     (left : readArg s a = .ok x) (right : readArg s b = .ok y)
     (found : reads (.bin f dst a b) = some uses)
     (ok : ∀ use ∈ uses, permitted mask bounds pc use = true) :
@@ -151,7 +151,7 @@ theorem binary_result (bounds : StoredWord.Plan p)
     subst uses
     apply low_result (LowWord.modular_congr modular (low_operand mask a x) (low_operand mask b y))
     intro wide
-    rw [exact_operand bounds (need := .result dst) reach left (ok _ (by simp)) wide,exact_operand bounds (need := .result dst) reach right (ok _ (by simp)) wide]
+    rw [operand_on_visit bounds (need := .result dst) reach left (ok _ (by simp)) wide,operand_on_visit bounds (need := .result dst) reach right (ok _ (by simp)) wide]
   cases f with
   | add | sub | mul | bor | band | xor => exact False.elim (modular rfl)
   | shl =>
@@ -160,30 +160,30 @@ theorem binary_result (bounds : StoredWord.Plan p)
     simp only [IR.Bin.eval,count_eq]
     apply low_result (shl_low (low_operand mask a x))
     intro wide
-    rw [exact_operand bounds (need := .result dst) reach left (ok _ (by simp)) wide]
+    rw [operand_on_visit bounds (need := .result dst) reach left (ok _ (by simp)) wide]
   | shr =>
     have eq : [(a,Need.full)] = uses := by simpa [reads,masked,signed,modular] using found
     subst uses
-    rw [exact_operand bounds (need := .full) reach left (ok _ (by simp)) trivial]
+    rw [operand_on_visit bounds (need := .full) reach left (ok _ (by simp)) trivial]
     simp only [IR.Bin.eval,count_eq]
   | ashr width =>
     cases width <;> first | exact False.elim (signed rfl) | skip
     have eq : [(a,Need.full)] = uses := by simpa [reads,masked,signed,modular] using found
     subst uses
-    rw [exact_operand bounds (need := .full) reach left (ok _ (by simp)) trivial]
+    rw [operand_on_visit bounds (need := .full) reach left (ok _ (by simp)) trivial]
     have count := LowWord.mod_congr (low_operand mask b y) (show 64 ∣ 2^32 by decide)
     simp only [IR.Bin.eval,IR.WordWidth.signedShift,Id.run,IR.WordWidth.bits,count]
   | mulHi | order | lanes =>
     have eq : [(a,Need.full),(b,.full)] = uses := by simpa [reads,masked,signed,modular] using found
     subst uses
-    rw [exact_operand bounds (need := .full) reach left (ok _ (by simp)) trivial,exact_operand bounds (need := .full) reach right (ok _ (by simp)) trivial]
+    rw [operand_on_visit bounds (need := .full) reach left (ok _ (by simp)) trivial,operand_on_visit bounds (need := .full) reach right (ok _ (by simp)) trivial]
 
 private theorem stored_twice (mask : Mask) (i : Nat) (x : UInt64) :
     stored mask i (stored mask i x) = stored mask i x := by
   unfold stored
   split <;> simp only [UInt32.toUInt32_toUInt64]
 
-private theorem project_twice (mask : Mask) (s : Slots) : project mask (project mask s) = project mask s := by
+theorem project_twice (mask : Mask) (s : Slots) : project mask (project mask s) = project mask s := by
   apply Array.ext_getElem?
   intro i
   simp only [project,Array.getElem?_mapIdx]
@@ -237,8 +237,8 @@ private theorem project_length (mask : Mask) (read : readLength s src = .ok n) :
 
 /-- A successful primitive interpreter step on narrowed locals has the same
     edge, memory and projected output frame. This includes primitive refusal. -/
-theorem Certificate.reference_step (c : Certificate p bounds)
-    (reach : Reachable program policy root args initial p pc s)
+theorem Certificate.step_on_visit (c : Certificate p bounds)
+    (reach : Analysis.Visit (RawStep p policy) start pc s)
     (atPC : p.code[pc]? = some (.step op yes no))
     (run : runOp policy s mem op = .ok out) :
     ∃ alt, runOp policy (project c.mask s) mem op = .ok alt ∧
@@ -252,14 +252,14 @@ theorem Certificate.reference_step (c : Certificate p bounds)
     subst uses
     have used : (a, Need.result dst) ∈ [(a,Need.result dst)] := by simp
     have same := low_result (low_operand c.mask a x)
-      (fun wide => exact_operand bounds (need := .result dst) reach read (ok _ used) wide)
+      (fun wide => operand_on_visit bounds (need := .result dst) reach read (ok _ used) wide)
     exact ⟨⟨true,(project c.mask s).set! dst (some (.word (operand c.mask a x))),mem⟩,
       by simp [runOp,project_read c.mask read,bind,pure,Except.bind,Except.pure],rfl,rfl,updated _ _ _ same⟩
   case bin f dst a b =>
     obtain ⟨x,left,more⟩ := Result.bind_ok run
     obtain ⟨y,right,done⟩ := Result.bind_ok more
     cases done
-    have same := binary_result bounds reach left right found ok
+    have same := binary_on_visit bounds reach left right found ok
     refine ⟨⟨true,(project c.mask s).set! dst (some (.word (f.eval (operand c.mask a x) (operand c.mask b y)))),mem⟩,
       by simp [runOp,project_read c.mask left,project_read c.mask right,bind,pure,Except.bind,Except.pure],
       rfl,rfl,updated _ _ _ same⟩
@@ -269,7 +269,7 @@ theorem Certificate.reference_step (c : Certificate p bounds)
     have eq : [(a,Need.full)] = uses := by simpa [reads] using found
     subst uses
     have arg := project_read c.mask read
-    rw [exact_operand bounds (need := .full) reach read (ok _ (by simp)) trivial] at arg
+    rw [operand_on_visit bounds (need := .full) reach read (ok _ (by simp)) trivial] at arg
     exact ⟨⟨true,(project c.mask s).set! dst (some (.word (side.count x))),mem⟩,
       by simp [runOp,arg,bind,pure,Except.bind,Except.pure],rfl,rfl,updated _ _ _ rfl⟩
   case cmp f a b =>
@@ -280,8 +280,8 @@ theorem Certificate.reference_step (c : Certificate p bounds)
     subst uses
     have ra := project_read c.mask left
     have rb := project_read c.mask right
-    rw [exact_operand bounds (need := .full) reach left (ok _ (by simp)) trivial] at ra
-    rw [exact_operand bounds (need := .full) reach right (ok _ (by simp)) trivial] at rb
+    rw [operand_on_visit bounds (need := .full) reach left (ok _ (by simp)) trivial] at ra
+    rw [operand_on_visit bounds (need := .full) reach right (ok _ (by simp)) trivial] at rb
     exact ⟨⟨f.eval x y,project c.mask s,mem⟩,by simp [runOp,ra,rb,bind,pure,Except.bind,Except.pure],rfl,rfl,project_twice ..⟩
   case select f dst a b yesArg noArg =>
     obtain ⟨x,left,more⟩ := Result.bind_ok run
@@ -292,13 +292,13 @@ theorem Certificate.reference_step (c : Certificate p bounds)
     subst uses
     have ra := project_read c.mask left
     have rb := project_read c.mask right
-    rw [exact_operand bounds (need := .full) reach left (ok _ (by simp)) trivial] at ra
-    rw [exact_operand bounds (need := .full) reach right (ok _ (by simp)) trivial] at rb
+    rw [operand_on_visit bounds (need := .full) reach left (ok _ (by simp)) trivial] at ra
+    rw [operand_on_visit bounds (need := .full) reach right (ok _ (by simp)) trivial] at rb
     let selected := if f.eval x y then yesArg else noArg
     have read : readArg s selected = .ok v := picked
     have valid := ok (selected, .result dst) (by dsimp [selected]; split <;> simp)
     have same := low_result (low_operand c.mask selected v)
-      (fun wide => exact_operand bounds (need := .result dst) reach read valid wide)
+      (fun wide => operand_on_visit bounds (need := .result dst) reach read valid wide)
     have final := project_read c.mask read
     refine ⟨⟨true,(project c.mask s).set! dst (some (.word (operand c.mask selected v))),mem⟩,
       ?_,rfl,rfl,updated _ _ _ same⟩
@@ -315,7 +315,7 @@ theorem Certificate.reference_step (c : Certificate p bounds)
     have eq : [(idx,Need.full)] = uses := by simpa [reads] using found
     subst uses
     have arg := project_read c.mask read
-    rw [exact_operand bounds (need := .full) reach read (ok _ (by simp)) trivial] at arg
+    rw [operand_on_visit bounds (need := .full) reach read (ok _ (by simp)) trivial] at arg
     dsimp only at done
     split at done <;> rename_i edge <;> cases done
     · exact ⟨⟨false,project c.mask s,mem⟩,
@@ -330,7 +330,7 @@ theorem Certificate.reference_step (c : Certificate p bounds)
       have eq : [(idx,Need.full)] = uses := by simpa [reads] using found
       subst uses
       have arg := project_read c.mask read
-      rw [exact_operand bounds (need := .full) reach read (ok _ (by simp)) trivial] at arg
+      rw [operand_on_visit bounds (need := .full) reach read (ok _ (by simp)) trivial] at arg
       have view := project_live c.mask get rfl
       dsimp only at done
       split at done <;> rename_i edge
@@ -372,8 +372,8 @@ theorem Certificate.reference_step (c : Certificate p bounds)
     subst uses
     have ri := project_read c.mask index
     have ra := project_read c.mask read
-    rw [exact_operand bounds (need := .full) reach index (ok _ (by simp)) trivial] at ri
-    rw [exact_operand bounds (need := .full) reach read (ok _ (by simp)) trivial] at ra
+    rw [operand_on_visit bounds (need := .full) reach index (ok _ (by simp)) trivial] at ri
+    rw [operand_on_visit bounds (need := .full) reach read (ok _ (by simp)) trivial] at ra
     by_cases inside : off.toNat + layout.bytes ≤ v.length ∧ x ≤ layout.maxValue
     · rw [RepeatedStores.run_store_field get index read inside.1 inside.2] at run
       cases run
@@ -387,6 +387,33 @@ theorem Certificate.reference_step (c : Certificate p bounds)
       rw [FieldSlice.store_refusal get index read bad] at run
       cases run
       exact ⟨_,FieldSlice.store_refusal (project_view c.mask get) ri ra bad,rfl,rfl,project_twice ..⟩
+
+theorem exact_operand (bounds : StoredWord.Plan p)
+    (reach : Reachable program policy root args initial p pc slots)
+    (read : readArg slots a = .ok x)
+    (allowed : permitted mask bounds pc (a,need) = true)
+    (full : match need with | .full => True | .result dst => narrow mask dst = false) :
+    operand mask a x = x := by
+  obtain ⟨_,trace⟩ := reach.history
+  exact operand_on_visit bounds trace.toRaw read allowed full
+
+theorem binary_result (bounds : StoredWord.Plan p)
+    (reach : Reachable prog policy root args initial p pc s)
+    (left : readArg s a = .ok x) (right : readArg s b = .ok y)
+    (found : reads (.bin f dst a b) = some uses)
+    (ok : ∀ use ∈ uses, permitted mask bounds pc use = true) :
+    stored mask dst (f.eval (operand mask a x) (operand mask b y)) = stored mask dst (f.eval x y) := by
+  obtain ⟨_,trace⟩ := reach.history
+  exact binary_on_visit bounds trace.toRaw left right found ok
+
+theorem Certificate.reference_step (c : Certificate p bounds)
+    (reach : Reachable program policy root args initial p pc s)
+    (atPC : p.code[pc]? = some (.step op yes no))
+    (run : runOp policy s mem op = .ok out) :
+    ∃ alt, runOp policy (project c.mask s) mem op = .ok alt ∧
+      alt.ok = out.ok ∧ alt.mem = out.mem ∧ project c.mask alt.slots = project c.mask out.slots := by
+  obtain ⟨_,trace⟩ := reach.history
+  exact Certificate.step_on_visit c trace.toRaw atPC run
 
 theorem Certificate.formal (c : Certificate p bounds) (formal : i < p.decl.args.length) :
     narrow c.mask i = false := by
@@ -439,4 +466,3 @@ theorem Certificate.entry (c : Certificate p bounds) (arity : args.size = p.decl
         exact (entry_local_not_word p args i (Nat.le_of_not_gt formal) _ read).elim
 
 end Vive.Core.WordDemand
-

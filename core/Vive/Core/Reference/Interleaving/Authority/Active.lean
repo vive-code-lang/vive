@@ -13,12 +13,12 @@ open Standard (Ctx Territory Local)
 variable {id : Nat} {p : Checked} {plan : Plan p}
 
 private theorem fork {a : Activation} {w : World}
-    (stack : Stack plan id w.protocols base q d a.frame.proc a.stack a.saved)
-    (point : Point plan id w.protocols d a.frame.proc a.frame.pc a.held)
+    (stack : Stack plan id w.protocols base q d a.frame.proc a.stack a.saved cursor)
+    (point : Point plan id w.protocols d a.frame.proc a.frame.pc a.held cursor)
     (valid : (model id).world w.protocols)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step .joinStart yes no))
     (ran : Scheduler.active p cfg policy a w = .ok (task,v)) :
-    Steady plan id base q w.protocols task v.protocols := by
+    Steady plan id base q w.protocols task v.protocols cursor := by
   simp only [Scheduler.active,hit site] at ran
   split at ran
   · rename_i refused
@@ -43,11 +43,11 @@ private theorem bank_edge (h : Provider.Observed q (.bank op) xs ok ys) :
   cases h <;> first | exact .inl rfl | exact .inr rfl
 
 private theorem absent {a : Activation} {w : World}
-    (stack : Stack plan id w.protocols base q d a.frame.proc a.stack a.saved)
-    (point : Point plan id w.protocols d a.frame.proc a.frame.pc a.held)
+    (stack : Stack plan id w.protocols base q d a.frame.proc a.stack a.saved cursor)
+    (point : Point plan id w.protocols d a.frame.proc a.frame.pc a.held cursor)
     (site : a.frame.proc.code[a.frame.pc]? = none)
     (ran : Scheduler.active p cfg policy a w = .ok (task,v)) :
-    Steady plan id base q w.protocols task v.protocols := by
+    Steady plan id base q w.protocols task v.protocols cursor := by
   obtain ⟨member,t,held,body⟩ := point
   have empty : ¬0 < a.frame.proc.code.size := fun pos =>
     Nat.not_lt_of_ge (Array.getElem?_eq_none_iff.mp site) (body pos).1
@@ -65,9 +65,9 @@ private theorem absent {a : Activation} {w : World}
     contradiction
 
 theorem Ready.active_step {a : Activation} {w : World}
-    (state : Ready plan id w.protocols base q (.active a)) (valid : (model id).world w.protocols)
+    (state : Ready plan id w.protocols base q (.active a) cursor) (valid : (model id).world w.protocols)
     (ran : Scheduler.active p cfg policy a w = .ok (task,v)) :
-    Move plan id base q (action cfg a) w.protocols task v.protocols := by
+    Move plan id base q (action cfg a) w.protocols task v.protocols cursor := by
   cases state with | active stack point =>
   cases site : a.frame.proc.code[a.frame.pc]?
   · simp only [action,site]
