@@ -9,6 +9,7 @@ abbrev Key := Nat × Nat
 inductive Datum where
   | atom (value : Atom)
   | owner (key : Key)
+  | grant (key : Key)
   | window (site : Surface.Site) (value : Atom)
   | result (ok : Bool) (payload : Datum)
   | packed (ty : Surface.Ty) (lanes : List Atom)
@@ -18,7 +19,15 @@ inductive Motion where
   | ordinary | nextIteration | finish
   deriving BEq
 
+/-- An incoming retained reference or editable place gives access.
+Its owner lives in the caller. The returned grant is carried forward. -/
+structure Grant where
+  borrowed : Bool
+  value : Atom
+
 structure State where
+  records : List Core.Record := []
+  grants : Surface.SiteMap Grant := {}
   motion : Motion := .ordinary
   index : Nat := 0
   names : List (String × Key) := []
@@ -95,6 +104,10 @@ def own (name : Surface.Token) (d : Duty) : Action Unit := do
   let key := name.toSite.key
   changeState fun s => { (s.bind name (.owner key)) with pending := (key, d) :: s.pending }
 
+def grant (name : Surface.Token) (borrowed : Bool) (value : Atom) : Action Unit := do
+  let key := name.toSite.key
+  changeState fun s => { (s.bind name (.grant key)) with grants := s.grants.insert key ⟨borrowed,value⟩ }
+
 /-- Mode and position of an owning argument at the current call. -/
 structure Operand where
   actual : Binding
@@ -108,6 +121,12 @@ def prepare (pos : Nat) (mode : Surface.ParamMode) (v : Datum) : Action Operand 
     let some d := (← current).pending.lookup key | missing "the owner already left its lexical scope"
     let value := if mode == .view then Atom.reference d.owner else d.owner
     return ⟨⟨pos, value⟩, mode, some key⟩
+  | .grant key =>
+    let some g := (← current).grants[key]? | missing "missing grant"
+    if mode == .view && !g.borrowed then
+      return ⟨⟨pos,.reference g.value⟩,mode,none⟩
+    unless mode == .view || (mode == .edit && !g.borrowed) do missing "grant access differs"
+    return ⟨⟨pos,g.value⟩,mode,some key⟩
   | .window site child =>
     unless ← test (Test.present child) do leave site .guard .trap
     return ⟨⟨pos,child⟩,mode,none⟩
@@ -119,11 +138,21 @@ def transfer (index : Nat) (args : List Operand) (item : Key × Duty) : Option (
   | some {mode := .edit, actual, ..} => some (item.1, {item.2 with owner := .reply index actual.slot})
   | _ => some item
 
+private def restored (i : Nat) (grants : Surface.SiteMap Grant) (arg : Operand) :=
+  match arg.key with
+  | none => grants
+  | some key => match grants[key]? with
+    | none => grants
+    | some g => grants.insert key {g with value := .reply i arg.actual.slot}
+
 /-- Transfer occurs at dispatch, after the arguments finish evaluating.
 Both replies see the same set of remaining duties. An edit returns the
 updated value of the same binding in its declared input slot. -/
 def State.after (s : State) (args : List Operand) : State :=
-  { s with pending := s.pending.filterMap (transfer s.index args), index := s.index+1 }
+  { s with
+    pending := s.pending.filterMap (transfer s.index args)
+    grants := args.foldl (restored s.index) s.grants
+    index := s.index+1 }
 
 def ask (target : String) (args : List Operand) : Action (Nat × Bool) :=
   ⟨fun s k => .call target (args.map (·.actual)) fun ok => k (s.index, ok) (s.after args)⟩

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Marked.Views
+import Vive.Compiler.Correspondence.Marked.Stored
 
 namespace Vive.Compiler.Correspondence.Marked
 open Core Reference
@@ -114,6 +115,8 @@ theorem Agrees.transfer (agree : Agrees env regs slots) (step : transfer regs op
 /-- A branching operation tests these symbolic operands. Its success
 may create a view. Its refusal retains the original slots. -/
 def inspect (regs : Registers) : Op → Option (Test × Registers)
+  | .caseOf src tag fields false =>
+    if regs[src]! matches .alternative .. then none else regs.matchCase src tag fields
   | .cmp fn a b => some (⟨fn,regs.read a,regs.read b⟩,regs)
   | .openWindow ⟨dst,src,start,count,none⟩ =>
     let child := regs.child src start count
@@ -124,6 +127,11 @@ theorem Agrees.inspects (agree : Agrees env regs slots) (check : inspect regs op
     (ran : runOp policy slots m op = .ok out) :
     pred.value env = some out.ok ∧ Agrees env (if out.ok then next else regs) out.slots := by
   cases op <;> try contradiction
+  case caseOf src tag fields borrowed =>
+    cases borrowed <;> try contradiction
+    simp only [inspect] at check
+    split at check <;> try contradiction
+    exact agree.matchCase check ran
   case cmp =>
     cases check
     obtain ⟨v,eq⟩ := agree.cmp ran
