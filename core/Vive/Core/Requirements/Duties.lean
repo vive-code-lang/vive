@@ -97,12 +97,10 @@ theorem Inference.authorizes_needs (r : Inference p instances seeds table) (nomi
 
 theorem plain_effect {p : Checked} (plain : p.methods = []) (read_ : p.callRestrictions [] policy = .ok r) (name : String) (ts : List Ty) :
     r.callEffect name ts = if r.blocked.contains name then .excluded else .safe := by
-  unfold Checked.callRestrictions at read_
-  simp only [plain,List.isEmpty_nil,if_true,bind_pure] at read_
-  obtain ⟨g,_,run⟩ := Result.bind_ok read_
-  obtain ⟨names,_,out⟩ := Result.bind_ok run
-  cases Except.ok.inj out
-  simp [CallRestrictions.callEffect,CallRestrictions.contains,Id.run]
+  obtain ⟨_,_,_,_,_,_,table,index,profile⟩ := Checked.restrictions_graph read_
+  have empty : r.instances = [] := (Except.ok.inj table).symm
+  have none_ : r.openEffects = none := by simpa [CallPolicy.openEffects,plain,pure,Except.pure] using profile.symm
+  simp [CallRestrictions.callEffect,CallRestrictions.contains,Id.run,index,empty,none_]
 
 theorem Inference.settled (r : Inference p [] seeds table) (plain : p.methods = [])
     (subset : ∀ name ∈ n.faulty, name ∈ r.faults.blocked) : Settled r.ctx n := by
