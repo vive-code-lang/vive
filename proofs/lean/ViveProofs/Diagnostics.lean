@@ -58,8 +58,15 @@ first matching directory mapping and its relative path. `Debug.issuer`
 identifies the shared source declaration and physical row for an observed
 Reference fault and an emitter processing the same worker and PC.
 
-`Debug.Unit.translation` follows ordinary workers through `Lowering.render`
-with stepping enabled. For every selected variant, it identifies each
+`Debug.Optimization.source` traces every selected worker back through
+`Lowering.prepare` with arbitrary optimizer options. Every field of its
+declaration besides the private symbol comes from one input declaration.
+Context clones retain the entire body array, lexical name and definition
+site. `Debug.CallPruning.calls` proves that pruning keeps a subsequence
+of declarations in their original order.
+
+`Debug.Unit.prepared` follows these source declarations through the
+emitter’s `Lowering.render` with stepping enabled. For every selected variant, it identifies each
 reachable PC outside a parallel region by its index in the merged blocks.
 The final C text contains its independently decoded directive immediately
 before the complete block for each choice of target features.
