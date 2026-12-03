@@ -21,6 +21,13 @@ def _cmake(name: str, paths: list[str]) -> str:
     return f"set({name}\n{entries})\n"
 
 
+def _literal(value: str) -> str:
+    fence = "="
+    while f"]{fence}]" in value + "]":
+        fence += "="
+    return f"[{fence}[{value}]{fence}]"
+
+
 def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | None = None) -> list[Path]:
     wheel = distribution("vive-compiler")
     licenses = wheel.locate_file(f"vive_compiler-{wheel.version}.dist-info/licenses")
@@ -51,6 +58,10 @@ def stage(source: Path, output: Path, symbols: dict[str, str], depfile: Path | N
     cmake = (_cmake("VIVE_SOURCES", units)
              + _cmake("VIVE_RUNTIME_SOURCES", ["runtime/" + name for name in runtime])
              + _cmake("VIVE_INCLUDE_DIRS", [".", "runtime"]))
+    if not symbols:
+        for unit, origin in sorted(report["origins"].items()):
+            cmake += (f'set_source_files_properties("${{CMAKE_CURRENT_LIST_DIR}}/{unit}" PROPERTIES\n'
+                      f'  VIVE_PACKAGE {_literal(origin["package"])} VIVE_ORIGIN {_literal(origin["path"])})\n')
     publish_if_changed(fragment, cmake.encode())
     # Ninja collapses ".." lexically. Keep symlink spellings, but list each
     # build node only once when imports also name it through a relative path.

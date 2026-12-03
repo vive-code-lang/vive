@@ -295,9 +295,17 @@ def build(args, packages, store, work, compiler, compiler_id):
             inputs.add(str(root.path.with_name("vive.lock")))
         # Generic worker symbols can exceed the filename limit. Name each unit
         # by its linkage identity so edits and plan reorderings keep its path.
-        units = {"unit_" + sha256(r["symbol"].encode()).hexdigest() + ".c": store.get("c", key).encode()
-                 for r, (key, _) in zip(plan, object_keys)}
-        stats.update(sources=sorted(inputs), units=sorted(units),
+        declarations = {m["signature"]["name"]: (p.identity, m["signature"]["origin"])
+                        for p in packages for m in images.header(p)["members"]}
+        units, origins = {}, {}
+        for r, (key, _) in zip(plan, object_keys):
+            filename = "unit_" + sha256(r["symbol"].encode()).hexdigest() + ".c"
+            units[filename] = store.get("c", key).encode()
+            source = link["nodes"][r["root"]]["source"]
+            if source is not None and (not r["host"] or r["uses"]["bodies"]):
+                package, origin = declarations[source]
+                origins[filename] = {"package": package, "path": origin.removeprefix(package + "/")}
+        stats.update(sources=sorted(inputs), units=sorted(units), origins=origins,
                      runtime=[name + ".c" for name in sources])
         return stats, {**units, "package.h": header}
 

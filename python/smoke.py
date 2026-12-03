@@ -98,7 +98,15 @@ foreach(group packet map rows)
   endif()
   target_sources(consumer PRIVATE ${VIVE_SOURCES} ${VIVE_RUNTIME_SOURCES})
   target_include_directories(consumer PRIVATE ${VIVE_INCLUDE_DIRS})
+  foreach(unit IN LISTS VIVE_SOURCES)
+    get_source_file_property(package "${unit}" VIVE_PACKAGE)
+    get_source_file_property(origin "${unit}" VIVE_ORIGIN)
+    if(package STREQUAL "packets@1" AND origin STREQUAL "policy.vive")
+      list(APPEND policy_units "${unit}")
+    endif()
+  endforeach()
 endforeach()
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/policy_units" "${policy_units}")
 find_package(Threads REQUIRED)
 target_link_libraries(consumer PRIVATE Threads::Threads m)
 """)
@@ -120,10 +128,12 @@ target_link_libraries(consumer PRIVATE Threads::Threads m)
     run(build, "edited")
     updated = timestamps()
     assert updated.keys() == initial.keys()
-    assert sum(updated[k] != initial[k] for k in initial) == 1
+    changed, = (k for k in initial if updated[k] != initial[k])
+    assert Path((build / "policy_units").read_text()) == bundle / "packet" / changed
 
     bundle = bundle.rename(work / "native sources")
     configure(work / "offline")
+    assert Path((work / "offline/policy_units").read_text()) == bundle / "packet" / changed
     run(work / "offline", "edited")
 
 

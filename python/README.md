@@ -191,6 +191,24 @@ Leave `VIVE_TARGET_CLONES` undefined for a single build. Defining
 lack resolver support. Compare executable size and runtime on representative
 inputs before enabling variants for a group of workers.
 
+To specialize only the workers defined by one package file, use the
+source properties in the directory that included the fragment.
+
+```cmake
+foreach(unit IN LISTS VIVE_SOURCES)
+  get_source_file_property(package "${unit}" VIVE_PACKAGE)
+  get_source_file_property(origin "${unit}" VIVE_ORIGIN)
+  if(package STREQUAL "packet@1" AND origin STREQUAL "reader.vive")
+    set_property(SOURCE "${unit}" APPEND PROPERTY COMPILE_DEFINITIONS
+                 [=[VIVE_TARGET_CLONES="avx2"]=])
+  endif()
+endforeach()
+```
+
+The package emission report maps each worker filename to its defining
+package and relative path in `origins`. Inlined helpers share their
+worker’s flags. Forwarding wrappers and runtime files have no worker origin.
+
 ### Ship the staged directory
 
 On the machine with the wheel, stage the package.
