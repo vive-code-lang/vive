@@ -38,7 +38,7 @@ theorem comparable (c : Certificate src low name sym u ds) (inputs : Inputs c ar
       Outcome c.target name policy (oracle (catalog src) host) args m st obs endMem final := by
   cases c with
   | direct => rfl
-  | optimized covered chain =>
+  | optimized covered _ chain =>
     exact chain.optimization.outcomes (chain.optimization.requires_of chain.selected inputs (Renderer.Hosted.supplies_values covered sup))
 
 theorem source_to_c (c : Certificate src low name sym u ds) (inputs : Inputs c args)

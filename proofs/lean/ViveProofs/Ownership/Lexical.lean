@@ -65,9 +65,11 @@ family. `Exact.progress` checks accessibility of the intervening
 silent transitions. At a loop head, `Exact.Progress.Counter.decreases`
 uses the strict upper-bound test and an exact increment at the
 backedge. The increment advances the index in natural numbers. A
-static rank decreases on every remaining silent edge.
+static rank decreases on every remaining silent edge. Settling an
+outer loop may discharge a continuation of its inner loop.
 `Exact.exhaustive_passes` discharges the self-edge at a final variant
-test when every other tag was excluded on arrival. The active tag
+test when every other tag was excluded along the chain of failed
+tests leading to this location. The active tag
 belongs to the declared alternatives by physical slot typing.
 `Exact.Member.locate` finds the physical request or return matching
 the next source action. `Exact.Certificate.emits_iff` equates

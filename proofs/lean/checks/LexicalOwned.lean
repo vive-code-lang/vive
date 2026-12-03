@@ -61,6 +61,8 @@ run_cmd do
   for (path,lib,name) in [
       ("host-fields/captures/text-slice.vive",host,"run"),
       ("numeric/shifts/host.vive",host,"run"),
+      ("libraries/variant-results/owners.vive",dir ++ "libraries/variant-results/provider.vive","receive"),
+      ("resources/count-iteration/additional/nested/candidate.vive","../../surface/authoring/count-resource/control.vive","scan_nested"),
       (quiet,dir ++ "resources/stack-four/library.vive","probe"),
       (counted,"../../core/std/owned_vector.vive","run"),
       ("host-ordering/captured/candidate.vive",ordering,"run"),
