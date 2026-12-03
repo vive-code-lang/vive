@@ -3,6 +3,7 @@ import ViveProofs.ControlFlow.Declarations
 import ViveProofs.ControlFlow.Patterns
 import ViveProofs.ControlFlow.Preparation
 import ViveProofs.ControlFlow.Relocation
+import ViveProofs.ControlFlow.Frames
 
 /-! Integrity of control destinations from authored labels through
     the checked instruction array. -/
@@ -68,5 +69,60 @@ theorem resolution_worker (checked : checkDecl p d concrete = .ok ())
   · right
     simp at header
     exact resolved checked header.1 header.2 done
+
+theorem Worker.body (w : Worker d code) (leaf : d.nativeLeaf.isNone) (normal : d.isMethod = false) :
+    Aligned d code := by
+  rcases w with ⟨h,_⟩ | valid
+  · simp [Option.isNone_iff_eq_none.mp leaf,normal] at h
+  · exact valid
+
+theorem elaboration_worker (b : Admission.Body) (input : Worker b.decl b.code) :
+    let out := b.elaborate callees quiet
+    Worker out.decl out.code := by
+  by_cases h : b.decl.nativeLeaf.isSome || b.decl.isMethod
+  · simpa only [Admission.Body.elaborate,if_pos h]
+  · simp only [Admission.Body.elaborate,if_neg h]
+    rcases input with ⟨impossible,_⟩ | normal
+    · contradiction
+    · exact .inr (Lifetime.elaborated normal).1
+
+/-- Any local body presented to the production flow checker has an
+    in-range, source-aligned graph. This holds even if its subsequent
+    slot checking or package validation issues a diagnostic. -/
+theorem prepared_worker (checked : checkDeclarations p (some locals) concrete = .ok records)
+    (found : .ok b ∈ (Admission.prepareBodies p locals scope methods imports).resolved) : Worker b.decl b.code := by
+  obtain ⟨v,member,eq⟩ := List.mem_map.mp found
+  obtain ⟨d,local_,hit⟩ := List.mem_map.mp member
+  have valid := (local_decl (declaration_local checked local_)).1
+  cases v with
+  | error _ => contradiction
+  | ok raw =>
+    cases Except.ok.inj eq
+    exact elaboration_worker _ (resolution_worker valid hit)
+
+theorem candidate {o : Admission.Origin} (accepted : o.Produces p concrete excluded out)
+    (member : signature ∈ o.source.procs) (run : Admission.resolveBody o.source o.scope o.raw.methods signature = .ok b) :
+    Worker (o.candidate b).decl (o.candidate b).code :=
+  elaboration_worker _ (resolution_worker (local_decl (declaration_local accepted.declarations member)).1 run)
+
+theorem produced {o : Admission.Origin} (accepted : o.Produces p concrete excluded out)
+    (mem : q ∈ out.procs) (leaf : q.decl.nativeLeaf.isNone) (normal : q.decl.isMethod = false) :
+    Aligned q.decl q.code := by
+  obtain ⟨sig,here,b,run,frame⟩ := accepted.frame mem
+  obtain ⟨noLeaf,body⟩ := same_header frame leaf normal
+  exact aligned_frame frame ((candidate accepted here run).body noLeaf body)
+
+/-- The whole-program checker issues nonempty executable bodies with
+    source lines, named labels and both raw step targets in range.
+    This also covers the graph after SSA operand renaming. -/
+theorem checked (ok : Vive.Core.check p = .ok out) (mem : q ∈ out.procs)
+    (leaf : q.decl.nativeLeaf.isNone) (normal : q.decl.isMethod = false) : Aligned q.decl q.code := by
+  obtain ⟨origin,produces⟩ := check_bodies ok
+  exact produced produces mem leaf normal
+
+theorem rechecked {image : KeyLower.ConcreteImage} (ok : image.recheck = .ok out) (mem : q ∈ out.procs)
+    (leaf : q.decl.nativeLeaf.isNone) (normal : q.decl.isMethod = false) : Aligned q.decl q.code := by
+  obtain ⟨origin,produces⟩ := image.recheck_bodies ok
+  exact produced produces mem leaf normal
 
 end ViveProofs.ControlFlow
