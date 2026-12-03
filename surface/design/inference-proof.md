@@ -570,6 +570,22 @@ syntax. `Physical.unit_at` retains the exact input file and array
 position when every name in the unit is outside the request set.
 [Physical linker](../../proofs/lean/ViveProofs/Effects/Package/Physical.lean)
 
+A successful `Package.prepare` has the intermediate witnesses in
+`Preparation.stages`. Its source array starts with the loaded numeric
+definitions and adds one linked unit per parsed input file in order.
+`Run.active` recovers the exact physical forwarding pass and
+`Pipeline.checkUnits` call. `Run.implementation` and `Run.alias` give
+the checked effects for unshadowed linked members. `Run.targets`
+establishes that physical redirections use encoded file symbols.
+`Emission.prepared_field` identifies the resulting logical header at
+each module origin. Resident adjustments update parameter origins
+while preserving names, visibility and grants. If the input registry
+contains its listed modules under their origins, `prepared_query`
+traces a public grant through preparation to a successful matching
+compact signature query.
+[Preparation](../../proofs/lean/ViveProofs/Effects/Package/Preparation.lean) ·
+[Published header](../../proofs/lean/ViveProofs/Effects/Package/Emission.lean)
+
 The logical package header stores an ordered effect array for each
 public member. `Transport.public_roundtrip` proves that a successful
 import of this header recovers the member’s visibility, physical symbol,
