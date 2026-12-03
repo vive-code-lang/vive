@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Coverage
+import Vive.Compiler.Coverage.Inventory
 
 /-! The declaration-ordered runtime roots of the compiler's coverage query.
     A batch records the exact certificate returned by the individual reader
@@ -150,6 +150,25 @@ theorem Certificate.inventory (c : Certificate req) (e : Coverage.Evidence) :
     let procs := Coverage.inventoryEntries program owned
     Coverage.inventory program owned e = Coverage.entries program procs e true ∧
       c.roots = procs.map (·.decl.name) := ⟨rfl,rfl⟩
+
+/-- The procedures read back from the JSON report are exactly the roots
+    of this certificate, including order and multiplicity. -/
+theorem Certificate.reported (c : Certificate req)
+    (done : Coverage.inventory (req.program c.input) (req.owned c.input) evidence = .ok output) :
+    Coverage.procedures? output = some c.roots := Coverage.inventory_names done
+
+theorem Certificate.reported_eligible (c : Certificate req)
+    (done : Coverage.inventory (req.program c.input) (req.owned c.input) evidence = .ok output) :
+    label ∈ (Coverage.labels? output).getD [] ↔
+      ∃ q, Eligible (req.program c.input) (req.owned c.input) q ∧ Coverage.Label.ofProc q = label := by
+  rw [Coverage.entries_labels done]
+  simp [mem_entries]
+
+/-- Each reported label yields an individual witness with its reader equation. -/
+def Certificate.getReported (c : Certificate req)
+    (done : Coverage.inventory (req.program c.input) (req.owned c.input) evidence = .ok output)
+    (name : String) (member : name ∈ (Coverage.procedures? output).getD []) : Success req.read name :=
+  c.witnesses.get name (by rw [c.reported done] at member; exact member)
 
 def validate (req : Request α W) : Result (Certificate req) :=
   match h : req.admission with
