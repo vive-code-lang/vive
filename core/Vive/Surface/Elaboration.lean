@@ -133,15 +133,18 @@ def infer (w : Work) : Solve Inferred := do
         atSite name.toSite "S_UNSUPPORTED" "inferred private results require scalar value parameters"
   w.generate f result
 
+/-- Resolve each inference variable in the recorded site map. -/
+def Inferred.resolveSites (row : Inferred) : Solve (SiteMap ExprInfo) :=
+  row.exprs.foldM (fun exprs site (v,target) => do
+    let ty ← known (row.synthetic.getD site (Site.atPosition site.1 site.2)) v
+    return exprs.insert site ⟨ty,none,target⟩) {}
+
 def finish (row : Inferred) : Solve CheckedFunction := do
   let w := row.work
   modify fun q => {q with path := w.path}
   let q ← get
   let sig := q.signatures.get! w.decl.name.text
-  let mut exprs := {}
-  for (site,(v,target)) in row.exprs do
-    let ty ← known (row.synthetic.getD site (Site.atPosition site.1 site.2)) v
-    exprs := exprs.insert site ⟨ty,none,target⟩
+  let exprs ← row.resolveSites
   let mut bindings := {}
   for (site,v) in row.bindings do
     let ty ← known (row.synthetic.getD site (Site.atPosition site.1 site.2)) v
