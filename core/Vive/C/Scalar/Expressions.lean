@@ -23,10 +23,10 @@ structure Scope where
 def Scope.contains (scope : Scope) (id : String) : Bool :=
   scope.names.contains id || (scope.tables.lookup id).isSome
 
-private def lookup (scope : Scope) (id : String) : Object :=
+def lookup (scope : Scope) (id : String) : Object :=
   if let some i := scope.names.idxOf? id then .temp i else .outer (.name id)
 
-private def fields (value : Expr) : Tokens → Option (Expr × Tokens)
+def fields (value : Expr) : Tokens → Option (Expr × Tokens)
   | .symbol "." :: .name id :: rest => do
     guard (Lexer.identifier id)
     let .load (.outer obj) := value | none
@@ -37,7 +37,7 @@ private def fields (value : Expr) : Tokens → Option (Expr × Tokens)
     fields (.load (.outer (.field (.deref obj) id))) rest
   | rest => some (value,rest)
 
-private def primary (scope : Scope) : Tokens → Option (Expr × Tokens)
+def primary (scope : Scope) : Tokens → Option (Expr × Tokens)
   | .name "UINT64_C" :: .symbol "(" :: .number n :: .symbol ")" :: rest =>
     fields (.literal .u64 n) rest
   | .name "INT64_C" :: .symbol "(" :: .number n :: .symbol ")" :: rest =>
@@ -55,7 +55,7 @@ private def primary (scope : Scope) : Tokens → Option (Expr × Tokens)
   | .unsigned n :: rest => fields (.literal .u64 n) rest
   | _ => none
 
-private def infix? : String → Option (Nat × (Expr → Expr → Expr))
+def infix? : String → Option (Nat × (Expr → Expr → Expr))
   | "||" => some (2,.orElse)
   | "&&" => some (3,.andAlso)
   | "|" => some (4,.binary .bor)
@@ -75,7 +75,7 @@ private def unary? : String → Option Unary
   | _ => none
 
 mutual
-  private def head : Nat → Scope → Tokens → Option (Expr × Tokens)
+  def head : Nat → Scope → Tokens → Option (Expr × Tokens)
     | 0,_,_ => none
     | _+1,_,.name "sizeof" :: .symbol "(" :: .name "unsigned" :: .name "long" :: .name "long" :: .symbol ")" :: rest =>
       some (.literal .u64 8,rest)
@@ -121,13 +121,13 @@ mutual
       return (.unary op x,ts)
     | _+1,scope,ts => primary scope ts
 
-  private def read : Nat → Scope → Nat → Tokens → Option (Expr × Tokens)
+  def read : Nat → Scope → Nat → Tokens → Option (Expr × Tokens)
     | 0,_,_,_ => none
     | k+1,scope,threshold,ts => do
       let (x,rest) ← head k scope ts
       suffix k scope threshold x rest
 
-  private def suffix : Nat → Scope → Nat → Expr → Tokens → Option (Expr × Tokens)
+  def suffix : Nat → Scope → Nat → Expr → Tokens → Option (Expr × Tokens)
     | 0,_,_,_,_ => none
     | k+1,scope,threshold,x,ts => do
       let .symbol name :: tail := ts | return (x,ts)
