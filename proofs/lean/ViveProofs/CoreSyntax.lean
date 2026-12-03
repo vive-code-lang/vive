@@ -411,6 +411,17 @@ using the same imports. At this stage `Assembly.original` derives
 the concrete `storage-assembly` production including the closing
 row. The maintained replay checks both stages on the SHA-256 source.
 
+`Physical.Tables.procedure_iff` characterizes the literal table
+reader by the ordered contribution of every word on every source
+row. A numeric word fits its width, a quoted `u8` string supplies its
+decoded bytes, and a `be` literal fills one word in big-endian order.
+`big_value` gives its natural-number value. `Rows.origin` traces each
+stored word to a source token, and `Contents.check` proves the table
+passes the Core width and count checks. `linked` locates its lookup
+worker with those exact words after layout resolution for headers
+with no procedure signature. `Declared.lookup` identifies its two
+exits and its three instructions.
+
 `Physical.Assembly.declaration_iff` gives the raw assembly leaf, signature
 and ordered target sections. `requirement_iff` describes architecture
 macros, CPU feature queries and bounded CPUID coordinates. `Section.first`,

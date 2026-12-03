@@ -73,3 +73,7 @@ run_cmd
   let #[some (.record [.indexed 0 #[none,none],.owner 7 #[0,0,0,1],.word 0,.word 0,.word 2,.word 2]),
         some (.buffer 1 #[.owner 33 #[17]])] := out.val.slots
     | throwError "incorrect free chain or transferred nested owner"
+
+  let src ← Vive.Source.load "../../core/std/list_into_iter.vive"
+  let lib ← IO.ofExcept (discover src)
+  discard <| IO.ofExcept (Linked.consuming lib nested)
