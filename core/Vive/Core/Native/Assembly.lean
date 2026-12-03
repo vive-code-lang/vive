@@ -9,7 +9,9 @@ private def quoted (s : String) : String :=
 /-- A feature macro can carry a fallback CPUID leaf, register and bit for
     baseline x86 binaries. Statically targeted binaries omit the probe. -/
 private def dispatch (features : List Assembly.Feature) : List String := Id.run do
-  let probes := features.filterMap fun f => f.probe.map fun probe => (f.macroName, probe)
+  let probes := features.filterMap fun
+    | .compiler name (some bit) => some (name,bit)
+    | _ => none
   if probes.isEmpty then return []
   let leaves := (probes.map (·.2.leaf)).eraseDups
   let query := leaves.flatMap fun leaf =>
@@ -46,9 +48,14 @@ private def Emitter.assemblyVariant (e : Emitter) (v : Assembly.Variant) : List 
         if used.contains name then
           inputs := s!"[{name}] \"r\" ({expr})" :: inputs
   let guards := "!defined(VIVE_DISABLE_ASM)" :: ("defined(" ++ v.arch.macroName ++ ")") ::
-    (v.features.filterMap fun f => if f.probe.isSome then none else some ("defined(" ++ f.macroName ++ ")"))
+    (v.features.filterMap fun
+      | .compiler name none => some ("defined(" ++ name ++ ")")
+      | _ => none)
+  let cpu := v.features.filterMap fun
+    | .cpu name => some s!"  if (!__builtin_cpu_supports({quoted name})) break;"
+    | _ => none
   let clobbers := (["cc"] ++ (if e.proc.decl.args.any (·.ty.isByteView) then ["memory"] else []) ++ v.clobbers).eraseDups
-  return ["#if " ++ String.intercalate " && " guards, "  do {"] ++ dispatch v.features ++ declarations.reverse ++
+  return ["#if " ++ String.intercalate " && " guards, "  do {"] ++ cpu ++ dispatch v.features ++ declarations.reverse ++
     (if e.fpEnvironment then ["  vv_ieee_control saved_env = vv_ieee_save();"] else []) ++
     ["  __asm__ volatile ("] ++ (v.instructions.toList.map fun line => "    " ++ quoted line ++ " \"\\n\\t\"") ++
     ["    : " ++ String.intercalate ", " outputs.reverse, "    : " ++ String.intercalate ", " inputs.reverse,
@@ -56,7 +63,7 @@ private def Emitter.assemblyVariant (e : Emitter) (v : Assembly.Variant) : List 
     (if e.fpEnvironment then ["  vv_ieee_restore(saved_env);"] else []) ++ publish.reverse ++ ["  return true;", "  } while (0);", "#endif"]
 
 def Emitter.assemblyBody (e : Emitter) (prototype : String) (variants : List Assembly.Variant) : String :=
-  let includes := if variants.any (fun v => v.features.any (·.probe.isSome)) then
+  let includes := if variants.any (fun v => v.features.any (· matches .compiler _ (some _))) then
     "#if defined(__x86_64__)\n#include <cpuid.h>\n#endif\n" else ""
   includes ++ prototype ++ " {\n" ++ String.intercalate "\n" (variants.flatMap e.assemblyVariant) ++ "\n  return false;\n}"
 

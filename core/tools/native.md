@@ -145,6 +145,14 @@ Pass deployment CPU and optimization flags to Clang. The [optimizer report](opti
 
 A `private asm proc` binds word operands and borrowed byte views. Core checks both exits, the assembler checks target instructions and clobbers, and the author is responsible for memory accesses and register effects. The reference interpreter and targets without an applicable variant take the refusal exit, which can call a portable implementation. See [instruction syntax](../spec/SPEC.md#native-assembly) and a [one-word example](../tests/integration/native_assembly/main.vive).
 
+On x86-64, `target x86_64 cpu.avx512f cpu.avx512cd` requires both
+features at runtime. Each `cpu.NAME` uses the C compiler's
+`__builtin_cpu_supports("NAME")`, including in target clones. The compiler
+must recognize the name. Declare every requirement explicitly. For example,
+use `cpu.avx cpu.fma` for VEX-encoded FMA because some runtimes report FMA
+without checking whether the OS saves AVX state. Build the surrounding code
+for the minimum supported CPU so the fallback can run there.
+
 Select a module with `--use-module FROM TO` and grant the declaring module with `--trust-asm-module FILE`. The UUIDv5 example selects the [native SHA-1 adapter](../../ports/defradb/sha1/native_block.vive). The adapter imports the [instruction module](../std/native/sha1.vive), so the grant names that module.
 
 <!-- vive:run -->
