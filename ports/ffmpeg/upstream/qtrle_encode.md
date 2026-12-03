@@ -26,16 +26,20 @@ The public libavcodec client ran both encoders with positive and negative pitche
 
 Both builds passed the upstream generated `fate-vsynth1-qtrle` target. Substituting a refusing checked encoder stopped each of the four registered input formats before a packet was emitted. The standalone source also ran 280 direct cases and 200 exact-allocation ASan/UBSan calls involving undersized current, previous, scratch and destination spans. [Checker](../qtrle_encode_check.py) · [Sanitizer driver](qtrle_encode_guard.c)
 
-The experiments used FFmpeg commit `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`, Core compiler `fc5d5d5307b5efda65744ae73528238c06740a34`, Lean 4.19.0, Apple Clang 21.0.0 and arm64 macOS. The build applies the decoder and encoder patches from this tree. The optional `--initial` argument to the ownership checker takes a checked encoder build from `e96e56d4` to reproduce the middle row of the failure table. The standalone recipe below builds stock and the selected encoder in a fresh directory.
+The experiments used FFmpeg commit `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`, Core compiler `fc5d5d5307b5efda65744ae73528238c06740a34`, Lean 4.19.0, Apple Clang 21.0.0 and arm64 macOS. The build applies the decoder and encoder patches from this tree. The optional `--initial` argument to the ownership checker takes a checked encoder build from `e96e56d4` to reproduce the middle row of the failure table. To select the compiler from that run, use `--native-c` on the builder and `--vive-check` on the history checker.
+
+## Check the current encoder
+
+Complete the [shared source and compiler setup](README.md#prepare-the-source-and-compiler), then run the following from the Vive root. The history checker also uses Core's `vive` executable and reads the packet checker's report.
 
 ```sh
-python3 ports/ffmpeg/upstream/qtrle_encode_build.py --out .research-cache/ffmpeg/qtrle-encode-managed \
-  --native-c /path/to/fc5d5d53/core/.lake/build/bin/nativeC
-python3 ports/ffmpeg/qtrle_encode_check.py --stock .research-cache/ffmpeg/qtrle-encode-managed/stock \
-  --vive .research-cache/ffmpeg/qtrle-encode-managed/vive --sanitize --fate --report qtrle-encode.json
-python3 ports/ffmpeg/upstream/qtrle_encode_history_check.py --stock .research-cache/ffmpeg/qtrle-encode-managed/stock \
-  --checked .research-cache/ffmpeg/qtrle-encode-managed/vive --media-report qtrle-encode.json \
-  --vive-check /path/to/fc5d5d53/core/.lake/build/bin/vive --report qtrle-history.json
+(cd core && lake build vive)
+OUT=.research-cache/ffmpeg/qtrle-encode-managed
+python3 ports/ffmpeg/upstream/qtrle_encode_build.py --out "$OUT"
+python3 ports/ffmpeg/qtrle_encode_check.py --stock "$OUT/stock" --vive "$OUT/vive" \
+  --sanitize --fate --report "$OUT/encode.json"
+python3 ports/ffmpeg/upstream/qtrle_encode_history_check.py --stock "$OUT/stock" --checked "$OUT/vive" \
+  --media-report "$OUT/encode.json" --report "$OUT/history.json"
 ```
 
 The patch includes LGPL-licensed FFmpeg context. The optional build uses FFmpeg’s version 3 license mode. [Upstream license texts](licenses)

@@ -1,40 +1,54 @@
-# Checked media inside FFmpeg
+# Build and compare FFmpeg with Vive providers
 
-`media_build.py` builds stock and Surface-backed FFmpeg commands from the same pinned FFmpeg source with the same native compiler and component options. It builds `ffmpeg` and `ffprobe` on both sides and includes `ffplay` when SDL2 is available. The build report records each program, compares its registries and inspects the actual FFmpeg objects that call Surface. The port inventory records how much of each component runs in Surface. [Port inventory](../results/inventory.md)
+Use this build to test a provider inside FFmpeg's registered codecs, filters, formats or tools. It produces a stock executable and a patched executable for each enabled program. Both start from the pinned FFmpeg 8.1.1 source and use the same compiler and profile. The patched build also includes the FFmpeg fixes listed in the build report. [Build driver](media_build.py) · [Individual integrations](README.md#integration-guides) · [Standalone commands](../README.md)
 
-From the repository root, build the Core compiler and fetch the pinned FFmpeg archive with `reference.py`. Then run the paired build and file comparisons. `--profile checked` selects the dependencies used by the acceptance suite. `--profile builtin` keeps FFmpeg’s default built-in software components, with external library autodetection off. Each profile has its own ignored output directory. Pass `--out` to choose a different one and `--mode stock` or `--mode vive` to build one side separately.
+## Build and compare
 
-Use `--ffplay --sdl-prefix PATH` to build against a particular SDL2 installation. Add `--gpl` to exercise components FFmpeg puts behind its GPL configure option. `--mode prepare` applies the provider patches to the pinned source and reports source conflicts before building libraries.
-
-Each provider has its own include directory. FFmpeg includes that provider's public header, which resolves private headers alongside their owner. `--out` contains a `link` shortcut to the most recent complete set of native libraries. The compiler and linker use the specific set built for their invocation.
-
+Complete the [source and compiler setup](README.md#prepare-the-source-and-compiler) and install the zlib development headers. From the Vive root, choose a profile and a build directory. The `checked` profile configures the pipeline dependencies and the providers' native options. The `builtin` profile starts from FFmpeg's default built-in components. Both disable general library autodetection and use `pkg-config` for optional dependencies named by the providers.
 
 ```sh
-(cd core && lake build nativeC)
-python3 ports/ffmpeg/reference.py
-python3 ports/ffmpeg/upstream/media_build.py --profile checked
-python3 ports/ffmpeg/upstream/media_check.py
-python3 ports/ffmpeg/upstream/media_build.py --profile builtin
-python3 ports/ffmpeg/upstream/media_check.py \
-  --stock-build .research-cache/ffmpeg/vive-media-builtin/stock \
-  --vive-build .research-cache/ffmpeg/vive-media-builtin/vive
+profile=builtin
+OUT=.research-cache/ffmpeg/vive-media-builtin
+revision=$(git rev-parse HEAD)
+python3 ports/ffmpeg/upstream/media_build.py --profile "$profile" --out "$OUT" \
+  --vive-revision "$revision" --report "$OUT/build.json"
+python3 ports/ffmpeg/upstream/media_check.py --stock-build "$OUT/stock" --vive-build "$OUT/vive" \
+  --vive-revision "$revision" --driver-revision "$revision" --report "$OUT/media.json"
 ```
 
-The builder merges the feature registrations against the upstream `configure` and applies the component patches in dependency order. It reconstructs shared source files from stock so an interrupted build can resume after a dependent patch changed the context of an earlier one. It checks the actual Vive imports in each listed FFmpeg object and requires matching public component names from `ffmpeg` and `ffprobe` across both builds. `--report PATH` writes a machine-readable build or acceptance receipt. The original license terms and upstream notices apply. [Upstream notices](licenses/) · [Vive license](../../../LICENSE)
+Each side contains `ffmpeg` and `ffprobe`. With SDL2 available, it also contains `ffplay`. Run the checker after the build succeeds and keep the sources and provider installation beside the binaries. It inspects the caller objects, relinks probes and uses `$OUT/link/provider-delivery.json`. For a later check with a different driver, supply the build revision to `--vive-revision` and the checker's revision to `--driver-revision`.
 
-The Vive-backed build also carries a local FFmpeg 8.1.1 fix for two numbered-image read failures. On an unsuccessful format probe or an excessive packet size, the image2 demuxer returns the original error through its existing cleanup path and closes the image files it opened. The stock control uses the original pinned source. [FFmpeg source patch](img2dec-local-close.patch) · [Reproducer and per-query descriptor counts](../results/io/image2/)
+| To change the build | Builder option |
+| --- | --- |
+| Restrict enabled components | Set `profile=checked` and `OUT=.research-cache/ffmpeg/vive-media-suite` in the example. These are the builder defaults. |
+| Build one side in an existing profile | `--mode stock` or `--mode vive`. The default is `both`. |
+| Choose the player explicitly | `--ffplay --sdl-prefix PATH` for a particular SDL2 installation, or `--no-ffplay`. |
+| Enable components covered by FFmpeg's GPL configure option | `--gpl` on the paired build. Review the [upstream licenses](licenses/) and [Vive license](../../../LICENSE) for distribution. |
+| Set build inputs or parallelism | `--archive PATH`, `--native-c PATH`, `--cc COMPILER`, `-j JOBS`. |
+
+## Read the reports
+
+| Question | Report |
+| --- | --- |
+| Which programs and components did this configuration build? | `build.json` lists the programs, sizes, registration counts and provider imports. The builder compares names across enabled tools. The pair must include every stock name plus any explicitly declared additions. `additional_components` lists those additions. |
+| Did the example files behave alike? | `media.json` records each pipeline in `cases`. The driver compares complete files where the encoding is fixed, decoded PCM or pixels from both readers, and packet timing. It tests the MPEG-4/AAC MP4 pipeline in the builtin profile. [Pipeline driver](media_check.py) |
+| Did upstream regression targets pass? | Run the [FATE driver](fate/README.md) on the same pair. It records the configured targets, original verdicts and make exits. |
+| Did a particular input reach a provider? | Use the component's call trace or refusal test. An import identifies a possible call site. A trace identifies calls during a run. [Integration guides](README.md#integration-guides) |
+| How much upstream C does the product still compile? | Inspect the dependency inventory below, then compare preprocessed definitions. [Definition audit](../definition-audit.md#run-the-audit) |
+
+If a patch fails to apply, start with its path in the builder's conflict report. The builder composes overlapping patches against the pristine source and regenerates shared files before compiling. Its `upstream_fixes` field identifies changes to the C implementation, including the image2 cleanup fix that closes files when probing or packet size validation fails. [Patch](img2dec-local-close.patch) · [Failure reproducer](../results/io/image2/)
 
 ## Inspect native source inputs
 
-Run the object inventory against the exact pristine release, patched sources, compiled objects, and installed provider include directories used for the product.
+Use the same `OUT` as the build above. This compares each original C translation unit and the headers in its compiler dependency file to the pristine release.
 
 ```sh
-python3 ports/ffmpeg/inventory_objects.py --stock "$out/src-stock" --source "$out/src-vive" \
-  --build "$out/vive" --provider-root "$out/link" --provider-root ports/ffmpeg \
-  --out /tmp/vive-ffmpeg-objects.json
+python3 ports/ffmpeg/inventory_objects.py --stock "$OUT/src-stock" --source "$OUT/src-vive" \
+  --build "$OUT/vive" --provider-root "$OUT/link" --provider-root ports/ffmpeg \
+  --out "$OUT/objects.json"
 ```
 
-Each row names one original C translation unit in the build. The tool compares the source and headers listed by that object's compiler dependency file to their upstream versions. A provider header or changed source records a substitution. A local implementation with unchanged source can still call checked functions elsewhere. The inventory marks missing dependencies unknown. Assembly, platform objects and configurations excluded from this build need their own audit.
+Each row identifies upstream inputs, changed inputs or unknown inputs when the dependency file cannot identify the primary source. A caller with unchanged inputs can invoke a provider in another object. The [definition audit](../definition-audit.md) includes assembly and public declarations for its named configurations.
 
 ## Provider delivery
 
@@ -57,22 +71,13 @@ original external archive installed. [Delivery qualification](tests/provider_del
 
 ## Iterate on a configured provider
 
-Build the compiler with `(cd core && lake build nativeC)`. From the repository
-root, select an installed feature and its configured FFmpeg build.
-Supply the stock build to run the feature's focused public comparison after the rebuild.
+After editing the `url-registry` provider, use the same `OUT` and Core compiler as the paired build. This command refreshes the provider, invokes the configured FFmpeg Makefile to rebuild its callers, and compares the public operation with stock. [Provider registration](packages/protocol_registry.py) · [Consumer driver](consumer.py)
 
 ```sh
-./dev consumer ffmpeg url-registry --build "$BUILD" --stock "$STOCK" --report /tmp/registry.json
+./dev consumer ffmpeg url-registry --build "$OUT/vive" --stock "$OUT/stock" --report "$OUT/registry.json"
 ```
 
-The command finds the provider through the configured library search path. Use
-`--link DIR` to select among multiple installations. It refreshes that provider,
-then asks FFmpeg's own Makefile to update callers and relink the programs.
-The report names changed checked exports, affected callers, actual imports and
-co-compiled roots. Timings cover provider generation, the FFmpeg build, inspection
-and the public comparison. For providers with a replay adapter, `--case DIR` runs
-the saved input against the rebuilt candidate and stock. C probes track their
-headers and the libraries actually opened by the linker. [M5 and Xeon measurements](../../../benchmarks/results/2026-11-17-public-consumers/README.md)
+The report names changed exports, caller objects, imported symbols and locally compiled roots. It records elapsed time for generation, rebuilding, inspection and the public comparison. Use `--link DIR` to select a configured provider installation. For a provider with a replay adapter, `--case DIR` runs saved input against both products. Re-run the paired pipeline check after making the focused change. [M5 and Xeon consumer measurements](../../../benchmarks/results/2026-11-17-public-consumers/README.md)
 
 `archive_exports(..., generated_header=True)` composes the public header from
 the compiler's C declarations. Use `incremental=True` with a custom header,
@@ -85,35 +90,18 @@ those dependencies and the C compiler's depfiles. Generated products with
 identical contents keep their timestamps. As with Make, use a fresh build if
 a new file shadows a header earlier in the include search path.
 
-## Nine-library release at `c44f848`
+## Recorded builds
 
-| Pipeline | What is compared |
-|---|---|
-| FLAC → fixed-point volume → A-law and μ-law WAVE | Both WAVE files, independently modeled audio, packet timing, and CRC-damaged input |
-| Packed S24BE in MOV → S32LE | Packed bytes, signed PCM samples and MOV packet timing |
-| H.264 → YUV4MPEG2 → QOI | Three known YUV frames, their timestamps and first-frame RGBA pixels after the upstream color conversion |
-| H.264 with coded residuals → YUV4MPEG2 | Four I/P pictures, 6,144 decoded YUV bytes and packet timestamps from both writers and readers |
-| IMA WAV → fixed-point volume → FLAC | Both FLAC files, decoded PCM and timing |
-| MPEG-4 video and AAC audio in MP4 | Builtin profile only. Whole file, decoded audio/pixels, packet times and reordered video packets |
+The November 18 qualification at `451d9f652d` records three clean pairs, target-by-target software FATE results, focused codec reports, timings and remaining C bodies. Its reproduction section gives the host libraries and configuration flags. The earlier macOS releases below used smaller sets of providers. [Combined qualification](../checkpoints/2026-11-18/combined-988.md)
 
-Both profiles matched on seven complete files, and both readers decoded both writers’ files to the expected audio or pixels. The 32×32 H.264 residual stream produced one I and three P pictures. A private relink of the hybrid executable recorded 50 full transforms with nonzero AC coefficients and six DC-only transforms on that same decode-to-Y4M command. YUV-to-RGB color conversion, WAVE muxing and MOV multiplexing in the hybrid remain upstream. [Checked profile](../results/combined/checked-macos-pipelines.json)
+### Nine-library release at `c44f848`
 
-The builtin stock and hybrid executables both registered 480 decoders, 169 encoders, 359 demuxers, 181 muxers and 443 filters, with matching names. They produced an eighth byte-identical file, a 54,708-byte MP4 combining upstream MPEG-4 Part 2 video and AAC audio. Both readers agreed on all 60 packet timestamps, including five reordered video packets, and reproduced 55,296 YUV bytes and 192,512 PCM bytes. [Builtin profile](../results/combined/builtin-macos-pipelines.json)
+The pipeline tests covered G.711, PCM24, FLAC, IMA, H.264, Y4M and QOI. The builtin pair also compared an MPEG-4/AAC MP4. [Original analysis](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/ports/ffmpeg/upstream/media.md#nine-library-release-at-c44f848) · [Builtin pipelines](../results/combined/builtin-macos-pipelines.json) · [Restricted pipelines](../results/combined/checked-macos-pipelines.json)
 
-These macOS arm64 binaries use Vive `c44f848` and the acceptance driver at `739af72`. Each hybrid imports 27 distinct Vive functions from ten FFmpeg objects. Neither stock executable imports one. The builtin `ffmpeg` grew from 21,753,064 to 21,837,352 bytes. The small-profile executable grew from 5,476,168 to 5,543,896 bytes. These are executable file sizes with this compiler and configuration. [Builtin build](../results/combined/builtin-macos-build.json) · [Checked build](../results/combined/checked-macos-build.json)
+### Eleven-library release at `0c153df`
 
-## Eleven-library release at `0c153df`
+This build added zlib and PNG/APNG scanlines. The default FLAC encoders produced different files that decoded to identical PCM. [Original analysis](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/ports/ffmpeg/upstream/media.md#eleven-library-release-at-0c153df) · [Builtin pipelines](../results/combined/eleven/builtin-macos-pipelines.json) · [Restricted pipelines](../results/combined/eleven/checked-macos-pipelines.json)
 
-Both profiles now enable zlib and include the registered PNG/APNG scanline decoders, default PCM16 FLAC encoder and selected H.264 packed-store transform. The complete component lists matched between stock and hybrid. The builtin pair each registered 502 decoders, 176 encoders, 359 demuxers, 181 muxers and 443 filters. Its executable grew from 21,954,936 bytes to 22,055,912 bytes. The checked pair registered 14 decoders, 12 encoders, 16 demuxers, 16 muxers and 21 filters. Its executable grew from 5,527,560 bytes to 5,612,008 bytes. Each hybrid imported 30 distinct Vive functions across 12 FFmpeg objects. Comparing binary sizes across the two releases would also measure the addition of zlib. [Builtin build](../results/combined/eleven/builtin-macos-build.json) · [Checked build](../results/combined/eleven/checked-macos-build.json)
+### Twelve-library release at `e0ef85c`
 
-The regular PNG, Adam7 PNG and two-frame Adam7 APNG fixtures produced four byte-identical QOI frames from both writers. Both readers recovered independently computed pixels. The instrumented pipeline counted 11 ordinary rows, 22 interlaced rows and 37 interlaced animation rows. The default FLAC encode used fixed-point volume on 2,069 stereo samples. The stock file was 10,881 bytes and the Vive file was 11,145 bytes. Both readers decoded both versions to the same 8,276 PCM bytes. Their stream MD5 and five packet durations matched. The explicit level-5 encoder control still produced identical files. The separate multiplexed MPEG-4/AAC file also passed on the builtin configuration. The driver at `6016674` reran each profile independently. [Builtin pipelines](../results/combined/eleven/builtin-macos-pipelines.json) · [Checked pipelines](../results/combined/eleven/checked-macos-pipelines.json)
-
-## Twelve-library release at `e0ef85c`
-
-The Core compiler, checked sources and acceptance driver all came from the same Git archive. Both configurations include the selected packed PNG scanlines, the selected FLAC encoder and the RGB24 QuickTime Animation decoder. The builtin stock and hybrid registered identical names for 502 decoders, 176 encoders, 359 demuxers, 181 muxers and 443 filters. Their executables were 21,954,936 and 22,055,992 bytes. The restricted pair registered 15 decoders, 13 encoders, 16 demuxers, 16 muxers and 21 filters. Each hybrid imported 31 distinct Vive functions across 13 FFmpeg objects. The stock controls imported zero. [Builtin build](../results/combined/twelve/builtin-macos-build.json) · [Restricted build](../results/combined/twelve/checked-macos-build.json)
-
-Both MOV-to-PNG pipelines decoded three keyframes, seven partial-line deltas and three duplicates. Both PNG writers produced the same 4,213 bytes over the thirteen files, and both readers recovered the expected 15,873 RGB bytes. Replacing the checked QTRLE entry with a refusing function caused FFmpeg to emit no frame. The earlier H.264, PNG/APNG, PCM24, volume and FLAC cases were rerun. Both readers reproduced all 8,276 PCM bytes from each default FLAC file. The builtin pair also reproduced the 54,708-byte MPEG-4/AAC MP4 using upstream codecs. [Builtin pipelines](../results/combined/twelve/builtin-macos-pipelines.json) · [Restricted pipelines](../results/combined/twelve/checked-macos-pipelines.json)
-
-The standalone command built from the same archive produced a 42-byte FLAC header before receiving any PCM, then emitted a complete 11,482-byte stereo frame after 4,096 samples and before input EOF. FFmpeg and Xiph libFLAC independently decoded six streams. The ASan/UBSan build repeated the streams and ten refusal paths. [Standalone file and pipe results](../results/combined/twelve/standalone-flac-macos.json)
-
-Use `--profile` to select provider coverage and `--mode` to select stock or Vive. These choices are independent: a checked profile is not itself proof that the resulting binary used Vive providers.
+The QTRLE test decoded MOV keyframes, deltas and duplicates to PNG. Refusing the checked entry suppressed output. [Original analysis](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/ports/ffmpeg/upstream/media.md#twelve-library-release-at-e0ef85c) · [Builtin pipelines](../results/combined/twelve/builtin-macos-pipelines.json) · [Restricted pipelines](../results/combined/twelve/checked-macos-pipelines.json)

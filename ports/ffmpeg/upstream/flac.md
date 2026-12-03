@@ -8,22 +8,22 @@ On malformed input a reconstructed sample can exceed its declared precision. For
 
 ## Reproduce
 
-Build Core's `nativeC` and fetch the pinned release as described in the reference build. The following commands run from the Vive root. The default output directory is `.research-cache/ffmpeg/flac-wide-callback/`. `--samples` takes an official FATE sample tree containing the four files below. Without it, the checker runs the three self-contained codec and seek targets. [Reference build](../reference.py) · [FATE sample directory](https://fate-suite.ffmpeg.org/audio-reference/)
+Complete the [shared source and compiler setup](README.md#prepare-the-source-and-compiler), then run the following from the Vive root. This checks the local codec and seek targets and runs the registered callback under sanitizers.
 
 ```sh
-python3 ports/ffmpeg/upstream/flac_build.py
-python3 ports/ffmpeg/upstream/flac_upstream_check.py --samples "$FATE_SAMPLES" --sanitize \
-  --report .research-cache/ffmpeg/flac-wide-callback/check.json
+OUT=.research-cache/ffmpeg/flac-wide-callback
+python3 ports/ffmpeg/upstream/flac_build.py --out "$OUT"
+python3 ports/ffmpeg/upstream/flac_upstream_check.py --out "$OUT" --sanitize --report "$OUT/check.json"
 ```
 
-The remaining targets need `chorusnoise_2ch_44kHz_s16.wav`, `luckynight_2ch_44kHz_s16.wav`, `divertimenti_2ch_96kHz_s24.wav` and `drums_2ch_44kHz_s32_wastedbits.wav` in `audio-reference/`. `--out` chooses an independent build directory. `--vive-root` selects a source checkout and runtime. `--native-c` on the builder selects the compiler. Both FFmpeg builds use the same release, compiler, encoder and decoder options. The checked build additionally selects `--enable-version3 --enable-libvive-flac` and links `libvive_flac.a`.
+To add the sample-dependent cases, set `SAMPLES` to the [official sample tree](fate/README.md#add-the-official-samples) and pass `--samples "$SAMPLES"` to the checker. The remaining targets need `chorusnoise_2ch_44kHz_s16.wav`, `luckynight_2ch_44kHz_s16.wav`, `divertimenti_2ch_96kHz_s24.wav` and `drums_2ch_44kHz_s32_wastedbits.wav` in `audio-reference/`. `--out` chooses an independent build directory. `--vive-root` selects a source checkout and runtime. `--native-c` on the builder selects the compiler. Both FFmpeg builds use the same release, compiler, encoder and decoder options. The checked build additionally selects `--enable-version3 --enable-libvive-flac` and links `libvive_flac.a`.
 
 The registered tests compare the pinned header functions, public AVCodec packet handling, all sample depths from 4 to 32 bits, all eight channel counts, output planes, predictor compatibility, allocation failures and six CRC flag combinations. On M5 Max and Xeon, stock and Surface each passed all 13 FATE targets and decoded 1,276 precision and layout cases. The header workers matched 131,072 frame headers and 1,792 STREAMINFO inputs. ASan and UBSan passed on the registered callback and checked roots. Xeon passed the same 13 FATE targets and precision cases. Packed-S16 controls exercise malformed out-of-precision samples under native, scalar and SSE2-only dispatch. [Public API tests](flac_upstream_check.py) · [Header oracle](flac_decode_header_check.c)
 
-For a separate interoperability check, pass the two executables and an extracted IETF CELLAR corpus to the runner below. On M5 Max and Xeon all 97 exit-code and PCM comparisons matched across 86 files. Both decoders rejected the same midstream bit-depth change after returning 557,056 identical PCM bytes. [Corpus runner](flac_corpus_check.py) · [Test files at the measured revision](https://github.com/ietf-wg-cellar/flac-test-files/tree/aa7b0c6cf32994c106ae517a08134c28a96ff5b2)
+For a separate interoperability check, set `CELLAR` to the extracted IETF CELLAR corpus and use the two executables under `OUT` from the build above. On M5 Max and Xeon all 97 exit-code and PCM comparisons matched across 86 files. Both decoders rejected the same midstream bit-depth change after returning 557,056 identical PCM bytes. [Corpus runner](flac_corpus_check.py) · [Test files at the measured revision](https://github.com/ietf-wg-cellar/flac-test-files/tree/aa7b0c6cf32994c106ae517a08134c28a96ff5b2)
 
 ```sh
-python3 ports/ffmpeg/upstream/flac_corpus_check.py "$BUILD/stock/ffmpeg" "$BUILD/vive/ffmpeg" "$CELLAR"
+python3 ports/ffmpeg/upstream/flac_corpus_check.py "$OUT/stock/ffmpeg" "$OUT/vive/ffmpeg" "$CELLAR"
 ```
 
 ## Earlier bounded-profile results
@@ -62,7 +62,7 @@ patch -d "$REPLAY" -p1 < "$REPLAY/ports/ffmpeg/upstream/flac-baseline-source.pat
 python3 "$REPLAY/ports/ffmpeg/upstream/flac_build.py" --vive-root "$REPLAY" --out "$REPLAY/build" \
     --native-c "$REPLAY/core/.lake/build/bin/nativeC" --archive "$PWD/.research-cache/ffmpeg/n8.1.1.tar.gz"
 python3 "$REPLAY/ports/ffmpeg/upstream/flac_upstream_check.py" --vive-root "$REPLAY" --out "$REPLAY/build" \
-    --samples "$FATE_SAMPLES" --sanitize --profile --source-label pre-bounded-unary
+    --samples "$SAMPLES" --sanitize --profile --source-label pre-bounded-unary
 ```
 
 The benchmark kept a decoder open across eight stock-encoded packets and used FFmpeg's normal frame allocator. Each observation covered 1,048,576 samples per channel. Twelve pairs per case alternated which binary ran first, with the case order shuffled each round. File reads, decoder initialization and process startup were outside the timer. It covered real `avcodec_send_packet` and `avcodec_receive_frame` calls and sampled the first and last PCM values of each channel. The output format was packed S16. Both decoders used their default CRC behavior.

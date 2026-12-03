@@ -10,7 +10,7 @@ FFmpeg's demuxer calculates packet timestamps using the physical marker offset d
 
 ## Reproduce
 
-Build `nativeC` in `core/` and fetch the reference archive with `python3 ports/ffmpeg/reference.py`. From the repository root, run:
+Complete the [shared source and compiler setup](README.md#prepare-the-source-and-compiler), then run the following from the Vive root. The format checker compares container behavior. The callback probe tests dispatch and error handling. Keep both reports when changing the adapter.
 
 ```sh
 python3 ports/ffmpeg/upstream/y4m_build.py
@@ -23,5 +23,3 @@ To exercise the patched tree with Vive disabled, build it with `y4m_build.py --m
 The first check runs the unmodified upstream `fate-lavf-y4m` and `fate-seek-lavf-y4m` on both builds. The resulting 3,801,828-byte FATE file was byte-identical. Nine streams covered 33 packets, each checked over a file and a pipe, including packet data, PTS, DTS, duration and file position. Eighteen wrapped-frame and raw-packet mux cases compared complete output bytes. A linked AVFormat fixture also sent padded positive, negative and mixed-sign AVFrame strides through the actual muxer and checked every byte of its output.
 
 The second check relinks separate diagnostic binaries and exercises all eight Vive exports through FFmpeg's registered callbacks. It verifies refusal and incorrect output lengths, and checks that out-of-profile media still works with downstream Vive callbacks armed to fail. The actual LIMITED-range FATE file used the checked packet and seek paths. Denying its first packet returned `AVERROR_INVALIDDATA` with no packet bytes published.
-
-The format checker compares externally visible container behavior; the probe inspects callback dispatch. Keep both reports when changing registration or host adapters.

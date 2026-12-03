@@ -4,7 +4,7 @@ The optional `--enable-libvive-ima` setting selects Vive inside the registered `
 
 ## Reproduce
 
-Use the [upstream build prerequisites](README.md) and the pinned `.research-cache/ffmpeg/n8.1.1.tar.gz` archive. Build Core's `nativeC` before running these commands from the repository root.
+Complete the [shared source and compiler setup](README.md#prepare-the-source-and-compiler), then run the following from the Vive root. The fifth FATE target needs one external MOV. The recipe downloads that file into this build’s sample directory.
 
 ```sh
 python3 ports/ffmpeg/upstream/ima_build.py
@@ -33,4 +33,4 @@ The [portable result](ima-results.json) includes build settings, FATE cases, che
 
 `ima.patch` retains context from the pinned FFmpeg configure script and `libavcodec/adpcm.c`. The latter credits the FFmpeg project (2001–2003) and its named contributors. The configure script credits Fabrice Bellard (2000–2002), Diego Biurrun (2005–2008), and Mans Rullgard (2005–2008). The opt-in build uses FFmpeg's version 3 licensing option. The checked Vive port and its adapter use the [project license](../../../LICENSE). The original upstream terms remain available in [licenses](licenses). [FFmpeg license](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/LICENSE.md)
 
-The IMA builder supports stock and Vive configurations through `--mode`; use the same archive for both. The checker additionally needs the external FATE sample tree named in the reproduction command.
+The IMA builder uses the same archive for both configurations by default. Pass `--mode stock` or `--mode vive` to rebuild one side.

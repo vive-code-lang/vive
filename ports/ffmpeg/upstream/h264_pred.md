@@ -6,6 +6,20 @@ The same registered DSP table serves SVQ3, RV40, VP7 and VP8. FFmpeg selects eac
 
 On native M5 Max and Xeon, all 128 H.264 conformance inputs matched stock on frame checksums and exit status (13,808 frames and seven strict failures per host). On emulated big-endian PowerPC64, 37,440 direct predictor comparisons matched the pinned FFmpeg scalar table, including all five sample depths, both stride signs and separate or aliased top-right inputs. All 30 refused calls left the buffers and result unchanged. Stock and checked builds agreed on 19 inputs through both file and pipe (352 output frames, six matching strict failures). This set included 12- and 14-bit CAVLC, lossless 4:4:4 and field-coded 4:2:2.
 
+## Compare the prediction callbacks
+
+Complete the [shared source and compiler setup](README.md#prepare-the-source-and-compiler), then run the following from the Vive root. Build matched stock and prediction variants. The checker compares decoded frames and traces the actual callbacks. It saves the compared streams for a subsequent timing run.
+
+```sh
+OUT=.research-cache/ffmpeg/h264-pred-spatial
+python3 ports/ffmpeg/upstream/h264_pred_build.py stock --out "$OUT"
+python3 ports/ffmpeg/upstream/h264_pred_build.py vive --out "$OUT"
+python3 ports/ffmpeg/h264_pred_check.py --stock "$OUT/stock" --vive "$OUT/vive" \
+  --evidence "$OUT/evidence" --json "$OUT/check.json"
+```
+
+For additional chroma profiles, run the [reconstruction check](h264_idct.md#compare-the-reconstruction-callbacks) with a libx264 encoder. Pass the same `--encoder "$H264_ENCODER"` and `--extended .research-cache/ffmpeg/h264-idct-reconstruction/evidence` to the prediction checker. The [benchmark driver](../h264_pred_bench.py) uses streams from the extended comparison. The sections below give each measured callback set and its inputs. [Earlier benchmark instructions](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/ports/ffmpeg/upstream/h264_pred.md#whole-decoder-timing-with-nineteen-entries)
+
 ## Lossless prediction and residuals
 
 The final ten callbacks implement directional lossless reconstruction at 4×4 and 8×8, filtered 8×8, and groups of 4×4 blocks for 16×16 luma or 8×8/8×16 chroma. They accumulate each coefficient into the prior sample along a row or column and clear the consumed coefficient block. Arithmetic wraps at the native pixel storage width. Grouped blocks validate the signed offset table, plane and all coefficient storage before writing, then follow FFmpeg's block order. The 8×16 chroma table skips four offsets between upper and lower halves. [Ordinary source](../h264_pred.vive)
@@ -85,17 +99,6 @@ On an Intel Xeon Platinum 8573C, the checked build's median time ranged from 1.0
 | Intra 16×16, 10-bit | 1.184 | 1.135–1.201 |
 
 The compressed stream is demuxed into retained packets before each timer starts. FFmpeg handles entropy, motion compensation and all other paths outside these nineteen H.264 callbacks. The 8×8 filtered-luma and chroma predictor tables are outside this checkpoint. FFmpeg's original allocation and neighboring-pixel guarantees, the native C translation and the C compiler remain trusted. This registration can coexist with the separate residual-DSP patch. The timing isolates prediction by using the opt-out residual decoder in both arms.
-
-```sh
-python3 ports/ffmpeg/upstream/h264_idct_build.py --mode stock
-python3 ports/ffmpeg/upstream/h264_pred_build.py
-python3 ports/ffmpeg/h264_pred_check.py --stock .research-cache/ffmpeg/h264-idct-reconstruction/stock \
-  --extended .research-cache/ffmpeg/h264-idct-reconstruction/evidence --encoder "$H264_ENCODER" \
-  --evidence .research-cache/ffmpeg/h264-pred-spatial/evidence
-python3 ports/ffmpeg/h264_pred_bench.py --stock .research-cache/ffmpeg/h264-idct-reconstruction/stock \
-  --vive .research-cache/ffmpeg/h264-pred-spatial/vive --streams .research-cache/ffmpeg/h264-pred-spatial/evidence \
-  --work .research-cache/ffmpeg/h264-pred-spatial/bench --json .research-cache/ffmpeg/h264-pred-spatial/benchmark.json
-```
 
 ## Earlier seven-entry registration
 

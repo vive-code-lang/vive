@@ -6,11 +6,9 @@ The [adapter](qoi.patch) calls `vive_qoi_header` for dimensions, `vive_qoi_info`
 
 ## Reproduce
 
-From the repository root, build Core with its pinned Lean toolchain. The following commands build distinct stock and substituted binaries. Python 3.12+, Git, a C compiler, and GNU Make are required.
+Complete the [shared source and compiler setup](README.md#prepare-the-source-and-compiler), then run the following from the Vive root. The first checker runs the registered callbacks and generates the FATE images. The second loads those same images in the standalone packet checker.
 
 ```sh
-(cd core && lake build nativeC)
-python3 ports/ffmpeg/reference.py
 python3 ports/ffmpeg/upstream/qoi_build.py
 python3 ports/ffmpeg/upstream/qoi_upstream_check.py
 python3 ports/ffmpeg/qoi_check.py \
@@ -18,7 +16,7 @@ python3 ports/ffmpeg/qoi_check.py \
   --fate-images .research-cache/ffmpeg/vive-qoi-substitution/stock/tests/data/images/qoi
 ```
 
-The two checkers take `--report PATH` to write portable JSON; generated images and binaries stay in the ignored research cache. For the companion G.711 stock/substituted builds and FATE checks, use the [G.711 instructions](README.md). To exercise both substituted codecs in one executable, use the [combined build and checks](COMBINED.md).
+Pass `--report PATH` to either checker for a JSON receipt. The upstream builder supports `--mode stock`, `--mode vive` or `--mode both` (default) and `--out DIR` for an isolated build. Set the checker paths to that directory if you change it. [Two-codec G.711/QOI build](COMBINED.md)
 
 ## What passed
 
@@ -28,5 +26,3 @@ The two checkers take `--report PATH` to write portable JSON; generated images a
 - The standalone differential also covers each opcode, 62-pixel run boundaries, RGB-to-RGBA expansion, short output, malformed headers, incorrect markers, truncated chunks, and guarded padded or reverse-order destinations.
 
 The optional integration is configured with `--enable-version3` following FFmpeg’s external-library licensing rules. The [upstream notices](licenses/) and the [Vive project license](../../../LICENSE) apply to their respective sources.
-
-Use `qoi_build.py --mode` to select the build configuration and `--out` to isolate it from retained results. The upstream checker exercises registration; the standalone QOI checker exercises the codec independently.

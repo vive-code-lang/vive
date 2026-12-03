@@ -1,6 +1,6 @@
 # QuickTime Animation decoding
 
-With `--enable-libvive-qtrle`, FFmpeg 8.1.1 routes all eleven coded depths accepted by its QuickTime Animation decoder through checked Vive procedures. The enabled build excludes FFmpeg’s original pixel decoders. FFmpeg still selects the pixel format, allocates and retains AVFrames, reads palette side data and demuxes MOV. The QTRLE encoder remains upstream. [Indexed, RGB555 and ARGB decoder](../qtrle_depth.vive) · [RGB24 decoder](../qtrle.vive) · [Pinned FFmpeg source](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/qtrle.c)
+With `--enable-libvive-qtrle`, FFmpeg 8.1.1 routes all eleven coded depths accepted by its QuickTime Animation decoder through checked Vive procedures. The enabled build excludes FFmpeg’s original pixel decoders. FFmpeg still selects the pixel format, allocates and retains AVFrames, reads palette side data and demuxes MOV. For a build that also substitutes the encoder, see the [encoder guide](qtrle_encode.md). [Indexed, RGB555 and ARGB decoder](../qtrle_depth.vive) · [RGB24 decoder](../qtrle.vive) · [Pinned FFmpeg source](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/qtrle.c)
 
 | Coded depths | Display format | Run unit |
 | --- | --- | --- |
@@ -24,15 +24,15 @@ A truncated payload or run that crosses the logical row is refused before frame 
 
 ## Reproduction
 
-The qualification used FFmpeg 8.1.1 commit `239f2c733de417201d7ad3b3b8b0d9b63285b2b1` and Core compiler source `fc5d5d5307b5efda65744ae73528238c06740a34`, built with Lean 4.19.0 on arm64 macOS. Apple Clang 21.0.0 compiled the exported C. Pass that compiler’s `nativeC` executable to the build script. The official samples directory contains the seven MOVs listed in FFmpeg’s QTRLE FATE rules. [Upstream FATE targets](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/tests/fate/qtrle.mak) · [Official movie directory](https://fate-suite.ffmpeg.org/qtrle/)
+The qualification used FFmpeg 8.1.1 commit `239f2c733de417201d7ad3b3b8b0d9b63285b2b1` and Core compiler source `fc5d5d5307b5efda65744ae73528238c06740a34`, built with Lean 4.19.0 on arm64 macOS. Apple Clang 21.0.0 compiled the exported C. To select that compiler for a replay, pass its path as `--native-c` to the builder. The official samples directory contains the seven MOVs listed in FFmpeg’s QTRLE FATE rules. [Upstream FATE targets](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/tests/fate/qtrle.mak) · [Official movie directory](https://fate-suite.ffmpeg.org/qtrle/)
+
+Complete the [shared source and compiler setup](README.md#prepare-the-source-and-compiler), then run the following from the Vive root. Set `SAMPLES` to the [FATE sample tree](fate/README.md#add-the-official-samples) containing `qtrle/`. The first checker exercises RGB24 and the second tests all coded depths. For the generated cases alone, omit `--samples`.
 
 ```sh
-python3 ports/ffmpeg/upstream/qtrle_build.py --out .research-cache/ffmpeg/qtrle-depth \
-  --native-c /path/to/fc5d5d53/core/.lake/build/bin/nativeC
-python3 ports/ffmpeg/qtrle_check.py --out .research-cache/ffmpeg/qtrle-depth \
-  --sanitize --samples /path/to/fate-samples
-python3 ports/ffmpeg/qtrle_depth_check.py --sanitize --samples /path/to/fate-samples \
-  --report qtrle-depths.json
+OUT=.research-cache/ffmpeg/qtrle-depth
+python3 ports/ffmpeg/upstream/qtrle_build.py --out "$OUT"
+python3 ports/ffmpeg/qtrle_check.py --out "$OUT" --sanitize --samples "$SAMPLES"
+python3 ports/ffmpeg/qtrle_depth_check.py --stock "$OUT/stock" --vive "$OUT/vive" --sanitize --samples "$SAMPLES" --report "$OUT/depths.json"
 ```
 
 All seven upstream FATE targets passed on stock and checked FFmpeg. The 424 decoded frames matched across 101,433,344 bytes of native-format output, including indices and palettes. Substituting refusing planning callbacks made all seven MOV decodes exit with an error and zero bytes of video. The aliases 33/34/36/40 were exercised through the registered libavcodec API. On the little-endian qualification host, a separate direct test compared the RGB555 output for both endian choices. [All-depth checker](../qtrle_depth_check.py) · [All-depth results](../results/qtrle/depths.json)

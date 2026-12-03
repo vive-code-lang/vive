@@ -8,6 +8,17 @@ FFmpeg’s configured DSP table can select different intermediate precision for 
 
 On M5 Max and Xeon, stock and checked decoders produced identical frame checksums and exit statuses for 128 H.264 conformance inputs on each machine (13,808 frames and seven strict decoding failures). Both native machines matched 4,608 additional whole-buffer comparisons at 8 bits. Xeon matched another 4,608 comparisons at 10 bits. These calls cover the installed callbacks with full-range coefficients and independent nonzero flags. An emulated big-endian PowerPC64 build matched 13,440 direct transform comparisons, preserved all 18 refused buffers, and matched stock on 13 streams delivered through files and pipes. Ten streams decoded successfully on each transport. Three 4:4:4 CABAC streams failed identically in that stock configuration. An independent I_PCM fixture produced the original 1,152 sample bytes. These runs measured functional behavior.
 
+## Compare the reconstruction callbacks
+
+Complete the [shared source and compiler setup](README.md#prepare-the-source-and-compiler), then run the following from the Vive root. Set `H264_ENCODER` to an FFmpeg executable with 8- and 10-bit libx264 support to generate additional stream profiles. Omit `--encoder` to use the bundled cases. The evidence directory contains encoded inputs, raw stock frames and five-byte callback records. The [prediction test](h264_pred.md#compare-the-prediction-callbacks) can reuse the extended stream set.
+
+```sh
+python3 ports/ffmpeg/upstream/h264_idct_build.py --mode both
+python3 ports/ffmpeg/h264_idct_blocks_check.py --encoder "$H264_ENCODER" --sanitize \
+  --json .research-cache/ffmpeg/h264-idct-reconstruction/checked.json \
+  --evidence .research-cache/ffmpeg/h264-idct-reconstruction/evidence
+```
+
 ## Retained reconstruction measurements
 
 The stock, release and instrumented decoders produced identical output for 324 frames and 22,533,120 raw bytes across 12 streams. On the retained 48-frame High stream, FFmpeg called the direct full 8×8 function 1,222 times, the DC-only function 1,037 times and the grouped 8×8 function 1,394 times. The group inputs selected 2,458 full and 1,425 DC blocks. High 10 made 2,068 direct full calls, 68 direct DC calls and 2,251 group calls selecting 5,520 full and 2,072 DC blocks. The trace counts successful public calls. It classifies the incoming grouped blocks and checks the number of reconstructed samples returned by Vive. Each luma group counts once. The chroma boundary supplies two planes, so its rows count two public calls per grouped DSP invocation. Nested leaves do not add another callback record. [Per-stream callbacks, profiles and output sizes](h264_idct_blocks_results.json)
@@ -16,14 +27,7 @@ The independent x264 streams cover Baseline, High, High 10, High 4:2:2 at 8 and 
 
 The sanitized guard matched 5,760 leaf calls, 4,800 grouped calls and 2,880 DC dequantizations against FFmpeg's C implementations. Eighteen short-view, alias, extreme-stride and invalid-offset refusals preserved both input buffers and the scalar result. ASan and UBSan instrumented the checked units, guard and directly instantiated upstream bypass helpers. The prebuilt stock IDCT object and complete decoder binaries ran in their ordinary configuration. No throughput measurement has been made for this twelve-slot build.
 
-For that run, the six generated C translation units matched a fresh export from Core commit `9791ff06a823d48a2da45a1c500b3bc279f325f6`, built with pinned Lean 4.19.0. The retained macOS run used Apple Clang 21.0.0 and FFmpeg 8.1.1 at `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`. To reproduce from the repository root, set `H264_ENCODER` to an FFmpeg with 8- and 10-bit libx264. The optional evidence directory retains the encoded inputs, raw stock frames and five-byte callback records.
-
-```sh
-python3 ports/ffmpeg/upstream/h264_idct_build.py --mode both
-python3 ports/ffmpeg/h264_idct_blocks_check.py --encoder "$H264_ENCODER" --sanitize \
-  --json .research-cache/ffmpeg/h264-idct-reconstruction/checked.json \
-  --evidence .research-cache/ffmpeg/h264-idct-reconstruction/evidence
-```
+For that run, the six generated C translation units matched a fresh export from Core commit `9791ff06a823d48a2da45a1c500b3bc279f325f6`, built with pinned Lean 4.19.0. The retained macOS run used Apple Clang 21.0.0 and FFmpeg 8.1.1 at `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`.
 
 ## Earlier 8-bit 4×4 substitution
 

@@ -20,11 +20,9 @@ FFmpeg’s copyright and license. See [upstream notices](licenses/) and the
 
 ## Reproduce
 
-From the repository root with the Core `nativeC` executable built and system
-zlib headers installed, run:
+Complete the [shared source and compiler setup](README.md#prepare-the-source-and-compiler), then run the following from the Vive root. Install the zlib development headers. The first build creates a stock and checked pair. The second supplies a checked decoder with sanitizers for the same fixtures.
 
 ```sh
-python3 ports/ffmpeg/reference.py
 python3 ports/ffmpeg/upstream/png_build.py --out .research-cache/ffmpeg/png-packed
 python3 ports/ffmpeg/upstream/png_build.py --mode vive --sanitize \
   --out .research-cache/ffmpeg/png-packed-sanitized
@@ -35,9 +33,7 @@ python3 ports/ffmpeg/upstream/png_upstream_check.py \
   --report .research-cache/ffmpeg/png-packed/check.json
 ```
 
-The first command obtains the pinned archive and builds the shared stock
-reference. When the archive already exists, start with `png_build.py`. That
-script builds matched stock and checked PNG configurations. The result records
+The cross-decoding report records
 the FATE exit receipts, imported symbols, linked libraries, per-fixture decoded
 byte counts, traced calls and refusal controls. Generated images stay in the
 build cache or test temporary directory. [Selected macOS and Linux results, comparison, and row profiles](../results/png/packed/README.md).
