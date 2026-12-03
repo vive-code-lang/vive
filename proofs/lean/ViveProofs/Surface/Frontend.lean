@@ -82,6 +82,21 @@ private theorem alignment_names (h : Alignment.certify left right root = .ok cer
     rfl
   · contradiction
 
+private theorem selection_names {s : Selection.Validation src linked graph named root}
+    (done : Selection.validate src linked graph named root = .ok s) :
+    s.forward.names = s.meaning.procs.map (·.decl.name) ∧ s.backward.names = graph.procs.map (·.decl.name) := by
+  unfold Selection.validate at done
+  split at done <;> try contradiction
+  split at done <;> try contradiction
+  obtain ⟨_,_,done⟩ := Result.bind_ok done
+  split at done <;> try contradiction
+  obtain ⟨_,_,done⟩ := Result.bind_ok done
+  obtain ⟨_,_,done⟩ := Result.bind_ok done
+  obtain ⟨_,left,done⟩ := Result.bind_ok done
+  obtain ⟨_,right,done⟩ := Result.bind_ok done
+  cases done
+  exact ⟨alignment_names left,alignment_names right⟩
+
 private theorem whole_names {selection : Selection.Validation src input graph named root}
     {whole : Whole.Certificate catalog selection} (h : Whole.certify catalog selection = .ok whole) :
     whole.forward.names = whole.meaning.procs.map (·.decl.name) ∧
@@ -98,6 +113,13 @@ private theorem in_table {graph : Checked} (found : graph.findProc? name = some 
   rw [Checked.findProc?_eq] at found
   exact List.mem_map.mpr ⟨q, List.mem_of_find?_eq_some found, by simpa using List.find?_some found⟩
 
+private theorem membership (fwd : Alignment.Certificate p g root) (rev : Alignment.Certificate g p root)
+    (both : fwd.names = p.procs.map (·.decl.name) ∧ rev.names = g.procs.map (·.decl.name))
+    (found : g.findProc? name = some q) : name ∈ fwd.names ∧ name ∈ rev.names := by
+  have present : name ∈ rev.names := by rw [both.2]; exact in_table found
+  obtain ⟨_,_,_,source,_⟩ := rev.lookup name present
+  exact ⟨by rw [both.1]; exact in_table source,present⟩
+
 namespace Selected
 variable (t : Selected input src catalog root)
 
@@ -113,13 +135,20 @@ theorem reachable : input.reachable root = .ok t.graph := by
 theorem specializeRoots : input.specializeRoots [root] = .ok (t.graph, t.named) :=
   (RootSelection.singleton_iff input root).mpr t.reachableNamed
 
+/-- Membership in both alignments of the reconstructed Core specialization. -/
+theorem selection_covered (found : t.graph.findProc? name = some q) :
+    name ∈ t.selection.forward.names ∧ name ∈ t.selection.backward.names :=
+  membership _ _ (selection_names t.validated) found
+
+theorem reconstructed_covered (found : t.selection.meaning.findProc? name = some q) :
+    name ∈ t.selection.forward.names := by
+  rw [(selection_names t.validated).1]
+  exact in_table found
+
 /-- Both alignments cover every named procedure selected by the compiler. -/
 theorem covered (found : t.graph.findProc? name = some q) :
-    name ∈ t.whole.forward.names ∧ name ∈ t.whole.backward.names := by
-  have ⟨forward, backward⟩ := whole_names t.expanded
-  have member : name ∈ t.whole.backward.names := by rw [backward]; exact in_table found
-  obtain ⟨_, _, _, source, _⟩ := t.whole.backward.lookup name member
-  exact ⟨by rw [forward]; exact in_table source, member⟩
+    name ∈ t.whole.forward.names ∧ name ∈ t.whole.backward.names :=
+  membership _ _ (whole_names t.expanded) found
 
 /-- Each name in the selected graph has a source interpretation and an
     original specialized declaration or a generated key worker. The
