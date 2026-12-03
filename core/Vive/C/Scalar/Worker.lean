@@ -36,16 +36,22 @@ private def definition? (contents : Tokens → Option (List (String × B))) (ts 
   let (vars,rest) := localDecls rest
   let (first,rest) ← jump rest
   let body ← contents rest
-  return ⟨name,args,vars,first,body⟩
+  return ⟨name,args,vars,first,body,[]⟩
+
+private def declared (ts : Tokens) (w : Worker B) :=
+  {w with shifts := SignedShift.references ts}
+
+private def readFunction (entries : Tokens → Option (List (String × B))) (text : String)
+    (expand : Tokens → Tokens := id) : Option (Worker B) :=
+  let w := (Lexer.functionTokens text).bind fun ts => (definition? entries (expand ts)).map (declared ts)
+  w.filter fun worker => decide ((worker.vars.map Variable.name).Nodup ∧ (worker.blocks.map Prod.fst).Nodup)
 
 /-- Parse the complete definition, including its signature, prologue
     and labels. The ordinary scalar profile has one fallthrough-free
     function with uniquely named variables and control labels. -/
 def parseWorkerWith (readBlock : Tokens → Option (B × Tokens)) (text : String) (expand : Tokens → Tokens := id) :
     Option (Worker B) :=
-  let entries := fun ts => blocks readBlock ts.length ts
-  let w := (Lexer.functionTokens text).bind (definition? entries ∘ expand)
-  w.filter fun worker => decide ((worker.vars.map Variable.name).Nodup ∧ (worker.blocks.map Prod.fst).Nodup)
+  readFunction (fun ts => blocks readBlock ts.length ts) text expand
 
 private def loopHeader? : Tokens → Option Tokens
   | .name "for" :: .symbol "(" :: .symbol ";" :: .symbol ";" :: .symbol ")" :: .symbol "{" :: ts => some ts
@@ -76,15 +82,9 @@ private def flow : Nat → List String → Tokens → Option (List (String × Bl
     flow k loops ts
   | 0,_,_ => none
 
-private def hint :=
-  "\n#if defined(__clang__) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)\n#pragma clang loop unroll(enable)\n#endif\nfor (;;) {"
-
-/-- Read the physical C labels and transfers, including infinite loops.
-    Only the specific unroll hint on an infinite loop is elided. -/
+/-- Read the physical C labels and transfers, including infinite loops. -/
 def parsePhysical (text : String) : Option Worker :=
-  let source := if text.contains '#' then text.replace hint "\nfor (;;) {" else text
-  let w := (Lexer.functionTokens source).bind (definition? fun body => flow body.length [] body)
-  w.filter fun worker => decide ((worker.vars.map Variable.name).Nodup ∧ (worker.blocks.map Prod.fst).Nodup)
+  readFunction (fun ts => flow ts.length [] ts) text
 
 /-- Project the physical graph to labels used by the source certificate.
     If projection fails, `Control.choose` selects the original graph. -/
@@ -95,6 +95,22 @@ theorem unique (h : parseWorker text = some w) : (w.vars.map Variable.name).Nodu
   have raw := (of_decide_eq_true (Option.filter_eq_some.mp hit).2).1
   rw [Worker.vars,← (Control.valid p).params, ← (Control.valid p).locals]
   exact raw
+
+private theorem references (read : readFunction entries text expand = some w) :
+    ∃ ts, Lexer.functionTokens text = some ts ∧ w.shifts = SignedShift.references ts := by
+  obtain ⟨ts,hit,got⟩ := Option.bind_eq_some.mp (Option.filter_eq_some.mp read).1
+  obtain ⟨_,_,rfl⟩ := Option.map_eq_some'.mp got
+  exact ⟨ts,hit,rfl⟩
+
+theorem shift_referencesWith (read : parseWorkerWith readBlock text expand = some w) :
+    ∃ ts, Lexer.functionTokens text = some ts ∧ w.shifts = SignedShift.references ts :=
+  references read
+
+theorem shift_references (read : parseWorker text = some w) :
+    ∃ ts, Lexer.functionTokens text = some ts ∧ w.shifts = SignedShift.references ts := by
+  obtain ⟨p,raw,rfl⟩ := Option.map_eq_some'.mp read
+  rw [← (Control.valid p).shifts]
+  exact references raw
 
 end Parser
 
