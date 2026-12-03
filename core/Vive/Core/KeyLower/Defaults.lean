@@ -27,6 +27,13 @@ theorem ExclusiveSlices.lower_bindings (hit : lower p headers inputs pkg retain 
   simp only [pure_bind] at hit
   repeat' first | cases hit; rfl | obtain ⟨_,_,hit⟩ := bind_ok hit | split at hit | contradiction
 
+theorem Admission.lowerSlices_bindings (hit : lowerSlices mode p headers imports memo = .ok (raw,workers,authored,residents)) :
+    raw.bindings = p.bindings := by
+  cases mode
+  · exact ExclusiveSlices.lower_bindings hit
+  cases Except.ok.inj hit
+  rfl
+
 theorem Methods.link_noDefaults (hit : link p scope [] = .ok table) (h : p.bindings = []) : table.NoDefaults := by
   unfold link at hit
   simp only [h,List.forIn_nil,List.nil_append,pure_bind] at hit
@@ -56,7 +63,7 @@ theorem Admission.bound_noDefaults (empty : p.bindings = []) (done : bindBodies 
   obtain ⟨_,providers,done⟩ := bind_ok done
   obtain ⟨⟨raw,workers,authored,residents⟩,lowered,done⟩ := bind_ok done
   have providers_ := Check.parallel_bindings providers
-  have from_ := ExclusiveSlices.lower_bindings lowered
+  have from_ := lowerSlices_bindings lowered
   have bindings : raw.bindings = [] := from_.trans (providers_.trans empty)
   obtain ⟨_,_,done⟩ := bind_ok done
   obtain ⟨_,_,done⟩ := bind_ok done
