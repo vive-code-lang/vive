@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Operands.Syntax
+import ViveProofs.Text.Suffix
 
 /-! Local equations of the scalar C expression reader used
     when composing generated operands and guard expressions. -/
@@ -102,8 +103,16 @@ theorem cast (ty_ : CType.parse? spelling = some ty) (inner : head n {} ts = som
 theorem constant_head (i n : Nat) (ts : Tokens) :
     head (n+1) {} (.name "UINT64_C" :: .symbol "(" :: .number i :: .symbol ")" :: ts) =
       fields (.literal .u64 i) ts := by
-  change (fields (.literal .u64 i) ts >>= pure) = _
-  exact bind_pure _
+  have suffix (s p : String) : s.endsWith p ↔ List.IsSuffix p.toList s.toList := by
+    rw [Text.endsWith_iff]
+    exact exists_congr fun _ => eq_comm
+  have h : Vive.C.Scalar.SignedShift.width? "UINT64_C" = none := by
+    simp only [Vive.C.Scalar.SignedShift.width?,suffix]
+    decide
+  rw [head,h]
+  · change (fields (.literal .u64 i) ts >>= pure) = _
+    exact bind_pure _
+  all_goals simp
 
 theorem maximum (after : Standalone ts) : head (n+1) {} (.name "UINT8_MAX" :: ts) =
     some (.literal .int 255,ts) := by
