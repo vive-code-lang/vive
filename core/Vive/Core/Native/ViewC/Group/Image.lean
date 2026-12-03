@@ -54,19 +54,24 @@ private def point (all : List (Member p texts)) (f : Member p texts) (bounds : S
     return ⟨i,body,a,b,rule.down⟩
   | _,_ => .error s!"{f.key.1}:{pc}: missing block"
 
+private def needed (f : Member p texts) (pc : Nat) :=
+  labeled f pc || (f.proc.code[pc]? matches some (.step (.call ..) ..))
+
+def positions (f : Member p texts) := (List.range f.proc.code.size).filter (needed f)
+
 structure Image (p : Checked) (name symbol : String) (unit : C.TranslationUnit) where
   all : List (Member p unit.definitions)
   top : Member p unit.definitions
   first : top ∈ all
   key : top.key = (name,symbol)
-  proofs : ∀ f ∈ all, ∀ pc ∈ List.range f.proc.code.size, Point all f pc
+  proofs : ∀ f ∈ all, ∀ pc ∈ positions f, Point all f pc
 
 def inspect (p : Checked) (name symbol : String) (unit : C.TranslationUnit) : Result (Image p name symbol unit) := do
   let all ← members p unit.definitions (name,symbol)
   match found : all.find? (·.key == (name,symbol)) with
   | none => throw "missing root worker"
   | some top =>
-    let rules ← ScalarC.Workers.each (fun f => ScalarC.Workers.each (point all f (ScalarC.Workers.bounds f.proc)) (List.range f.proc.code.size)) all
+    let rules ← ScalarC.Workers.each (fun f => ScalarC.Workers.each (point all f (ScalarC.Workers.bounds f.proc)) (positions f)) all
     return ⟨all,top,List.mem_of_find?_eq_some found,by simpa using List.find?_some found,rules.down⟩
 
 variable (im : Image p name symbol unit)
@@ -78,10 +83,18 @@ theorem Image.found : p.findProc? name = some im.proc := by simpa [im.key] using
 theorem Image.resolved : C.Views.Program.resolve unit.definitions symbol = some im.definition.worker := by
   simpa [im.key] using im.top.resolved
 
-theorem Image.site {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? = some ins) :
+private theorem Image.body {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? = some ins) (need : needed f pc) :
     ∃ b, f.worker.fetch (C.label pc) = some b ∧ Rule im.all f pc ins b := by
-  obtain ⟨_,b,eq,got,rule⟩ := im.proofs f mem pc (List.mem_range.mpr (Array.getElem?_eq_some_iff.mp site).1)
+  obtain ⟨_,b,eq,got,rule⟩ := im.proofs f mem pc (List.mem_filter.mpr ⟨List.mem_range.mpr (Array.getElem?_eq_some_iff.mp site).1,need⟩)
   cases Option.some.inj (site.symm.trans eq)
   exact ⟨b,got,rule⟩
+
+theorem Image.site {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? = some ins) (live : labeled f pc) :
+    ∃ b, f.worker.fetch (C.label pc) = some b ∧ Rule im.all f pc ins b :=
+  im.body mem site (by simp [needed,live])
+
+theorem Image.call {pc : Nat} (mem : f ∈ im.all) (site : f.proc.code[pc]? = some (.step (.call target ts xs ws) y n)) :
+    ∃ b, f.worker.fetch (C.label pc) = some b ∧ Rule im.all f pc (.step (.call target ts xs ws) y n) b :=
+  im.body mem site (by simp [needed,site])
 
 end Vive.Core.Native.ViewC.Group

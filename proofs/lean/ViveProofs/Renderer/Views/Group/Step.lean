@@ -52,7 +52,7 @@ private theorem transfer (ins : f.proc.code[pc]? = some (.step op y n)) (fetch :
   obtain ⟨out,eval,st,change_⟩ := known e raw
   have modified := change_.bytes.weaken cur.permits
   have current : Current im notes policy scope e.mem f start (if e.ok then y else n) e.slots out :=
-    ⟨cur.member,act,cur.history.op ins raw,st,fun r j h => cur.permits r j (change_.permits _ _ h)⟩
+    ⟨cur.member,nextLabel fetch eval,act,cur.history.op ins raw,st,fun r j h => cur.permits r j (change_.permits _ _ h)⟩
   refine ⟨_,Library.advance_step ins raw,?_⟩
   rw [advanced fetch eval]
   exact .next current (stack.after modified) (edits.trans modified)
@@ -60,7 +60,7 @@ private theorem transfer (ins : f.proc.code[pc]? = some (.step op y n)) (fetch :
 include typed in
 theorem step : Advances cur stack edits := by
   obtain ⟨_,_,ins,site,_,_,_⟩ := Typed.site typed cur.typed.position.reached
-  obtain ⟨b,fetch,rule⟩ := im.site cur.member site
+  obtain ⟨b,fetch,rule⟩ := im.site cur.member site cur.live
   cases ins with
   | fault => exact (noFault rule).elim
   | ret flag =>
@@ -68,9 +68,10 @@ theorem step : Advances cur stack edits := by
     rw [returnAt rule] at fetch
     exact ⟨next,go,by simpa [C.Views.Program.advance,C.Views.step,fetch,Block.eval] using match_⟩
   | jump k =>
-    have next : Current im notes policy scope m f start k s c :=
-      ⟨cur.member,cur.typed.jump typed (dispatch im) site,.jump cur.history site,cur.storage,cur.permits⟩
     rw [jump rule] at fetch
+    have live : labeled f k := nextLabel (slots := c) (heap := m.regions) fetch rfl
+    have next : Current im notes policy scope m f start k s c :=
+      ⟨cur.member,live,cur.typed.jump typed (dispatch im) site,.jump cur.history site,cur.storage,cur.permits⟩
     refine ⟨.next ⟨f.proc,k,s⟩ ks m,by simp [Machine.advance,site,pure,Except.pure],?_⟩
     simp [C.Views.Program.advance,C.Views.step,fetch,Block.eval]
     exact .next next stack edits

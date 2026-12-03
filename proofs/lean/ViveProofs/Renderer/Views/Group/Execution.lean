@@ -33,7 +33,7 @@ theorem validated (im : Image p root sym unit) (typed : Core.Typing.WellTyped p 
   let w := im.top.worker
   let start := entrySlots im.proc s
   have cur : Current im notes policy (footprint w.params c) m im.top start 0 start (c ++ Array.replicate w.locals.length none) :=
-    ⟨im.first,.enter typed (.enter im.found) inputs,.entry,frameEntry im.top.layout st,fun _ _ => initialFootprint st.size⟩
+    ⟨im.first,startLabel im.top,.enter typed (.enter im.found) inputs,.entry,frameEntry im.top.layout st,fun _ _ => initialFootprint st.size⟩
   rw [C.Views.Program.invoke,im.resolved]
   simp only [C.Views.initial,show im.definition.worker.entry = C.label 0 from im.top.layout.1]
   exact execution typed cur .root .refl fuel
