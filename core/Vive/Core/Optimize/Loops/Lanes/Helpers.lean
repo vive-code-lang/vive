@@ -57,6 +57,14 @@ def ambientOperation? : NativeLeaf → Option (Lap → Option Lap)
     return s.term 2 (.scalar (.binary p op (← s.read (.reg 0)) (← s.read (.reg 1))))
   | .ambient (.fromU64 .binary64) => some fun s => do
     return s.term 1 (.scalar (.ofWord .binary64 (← s.read (.reg 0))))
+  | .ambient (.fromI32 p) => some fun s => do
+    return s.term 1 (.fromInt32 p true (← s.read (.reg 0)))
+  | .ambient (.fromU32 p) => some fun s => do
+    return s.term 1 (.fromInt32 p false (← s.read (.reg 0)))
+  | .ambient (.truncI32 p) => some fun s => do
+    return s.term 1 (.truncInt32 p true (← s.read (.reg 0)))
+  | .ambient (.truncU32 p) => some fun s => do
+    return s.term 1 (.truncInt32 p false (← s.read (.reg 0)))
   | .ambient (.truncU64 p) => some fun s => do
     return s.term 1 (.truncWord p (← s.read (.reg 0)))
   | _ => none

@@ -126,3 +126,16 @@ fn row_integer(a:bytes, b:bytes, edit out:mutbytes, count:word)
     rounded = ambient_f64_trunc_u64(value)?
     select.eq selected raw 3 raw rounded
     out.u64le[offset] = selected
+
+static for rep in [i32, u32]
+  fn row_{rep}(a:bytes, b:bytes, edit out:mutbytes, count:word)
+    let number:f32
+    let fraction:f64
+    for i in 0..count
+      offset = i <<% 3
+      raw = a.u64le[offset]
+      bits = b.u64le[offset]
+      number = ambient_f32_from_{rep}(raw)?
+      fp.from_bits fraction bits
+      whole = ambient_f64_trunc_{rep}(fraction)?
+      out.u64le[offset] = whole ^ number.bits

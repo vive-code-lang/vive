@@ -21,6 +21,8 @@ def main():
             ("wide", "row_ratio", [CORE / "std/ambient_f64.vive"]),
             ("wide", "row_cost", [CORE / "std/ambient_f64.vive"]),
             ("wide", "row_integer", [CORE / "std/ambient_f64.vive"]),
+            *(("wide", "row_" + rep, [CORE / "std/ambient_f32.vive", CORE / "std/ambient_f64.vive"])
+              for rep in ("i32", "u32")),
         ):
             source = work / (root + ".c")
             with source.open("wb") as output:
