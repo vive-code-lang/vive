@@ -13,7 +13,7 @@ def promises (g : Checked) (available : Contracts g) (q : CheckedProc) (c : Sche
     Verdict (PLift (Promises g q c)) := do
   if width : q.decl.args.length = c.inputs.width+c.output.width then
     let b := Bindings.initial (c.inputs.plan 0) (initial q.decl c.inputs.width).homes
-    let proof ← check g q c.output c.result c.inputs.width ⟨0,b⟩ available
+    let proof ← check g q c.output c.result c.inputs.width ⟨0,b⟩ available c.inputs
     return ⟨by
       intro args size enc pol mem fuel final slots done
       have env := enc.entry (size.trans width.symm) (by omega)
