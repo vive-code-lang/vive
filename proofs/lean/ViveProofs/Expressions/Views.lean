@@ -48,7 +48,7 @@ def Translation.check (meaning : α → Lexical.Borrowed.Program) (source : Resu
 
 abbrev Certificate := Translation (fun f : Vive.Surface.Frontend => Program.ofModule f.checked)
 
-private def check (source : Result Vive.Surface.Frontend) (compiled : Result Checked) (root target : String) :
+def check (source : Result Vive.Surface.Frontend) (compiled : Result Checked) (root target : String) :
     Result (Certificate source compiled root target) :=
   Translation.check _ source compiled root target (fun front graph names =>
     Lexical.Borrowed.certifyFrontend front graph names root target)
