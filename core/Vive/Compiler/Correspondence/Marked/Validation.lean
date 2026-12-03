@@ -404,7 +404,7 @@ private def enter (visit : (turn : Option Header) → Visit turn scope q true) (
   match goal with
   | .enter xs round =>
     if let some last := lastEdge q pc then some <| do
-      let (cs,ps) ← suggest q pc last regs facts xs
+      let (cs,ps) ← suggest q pc last regs facts xs scope
       match pinned : pin ps xs.values with
       | none => throw s!"PC {pc}: incomplete lexical placement"
       | some values =>

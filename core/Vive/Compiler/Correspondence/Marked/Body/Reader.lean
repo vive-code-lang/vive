@@ -46,7 +46,8 @@ def block (c : Expression.Source) (stmts : List Surface.Stmt) : Action Unit := d
     let n ← word v
     let ports := (← readResult (interface c)).ports
     let work := block c body.toList
-    loopCount ports name n (Surface.Lowering.writes body) work (iterations bound 0 n name work)
+    let direct := iterations bound 0 n name work
+    if singlePass body then direct else loopCount ports name n (Surface.Lowering.writes body) work direct
   | .assignField n name e =>
     let value ← eval c e
     assign n.text (← setField c.types name.text (← lookup n.text) value)
