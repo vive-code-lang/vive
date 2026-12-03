@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Trace
+import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Link
 
 /-!
 # Lexical derivations for owners, host views and framed calls
@@ -101,6 +101,22 @@ respectively. The tree theorem permits nondeterministic suppliers.
 `Exact.Certificate.history_iff` projects the direct replies of the
 root in order. `Exact.produces_recorded` and `Exact.emits_recorded`
 recover the ordinary results by existentially quantifying the tree.
+
+`Exact.Tree.demands` lists the opaque transitions in execution order.
+Each has the name and arguments, the states at the call, the outcome,
+the public role vector and both resumed states. For two graphs
+checked against the same lexical program, `Exact.Family.relink_iff`
+gives the necessary and sufficient condition for replaying a tree
+from the same inputs. The second supply must admit every transition
+on that list. `Exact.Family.relink_unique` gives a unique completed
+tree when those replies are fixed at their recorded inputs.
+`Exact.Family.comparison` and `Exact.Difference.location` identify
+a first differing opaque reply with the same target, arguments,
+memory and host state if the completed results or trees differ.
+`Exact.Certificate.deterministic` derives uniqueness from a
+single-valued native oracle. `Provider.Execution.comparison` gives
+the corresponding property for a shared physical program and its
+prepared native calls, including executions ending in faults.
 -/
 namespace ViveProofs.Ownership.Lexical
 open Vive.Core Reference Vive.Compiler.Correspondence
