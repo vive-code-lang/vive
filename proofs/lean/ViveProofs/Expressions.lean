@@ -2,10 +2,14 @@
 import ViveProofs.Expressions.Reader
 import ViveProofs.Expressions.Boolean
 import ViveProofs.Expressions.Structured
+import ViveProofs.Expressions.Document
 
 /-! VC-001, VC-002, VC-015 and S-EXPR-001. Start with an authored
     statement body and the selected Core worker.
 
+    * `Expressions.Document.text_iff` and `files_iff` relate the lexical
+      program of the resolved module to ordinary compilation, root
+      selection and Reference execution for every input and outcome.
     * `Expressions.structuredProgram` links calls between lexical blocks.
       `Lexical.ProgramCertificate.exec_iff` relates the source call tree
       to the selected worker for every result and refusal.

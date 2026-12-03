@@ -55,9 +55,10 @@ def Path.isDirect : Path source root target → Bool
   | .direct => true
   | .optimized _ => false
 
-structure ExportCall (input source : Checked) (root : String) (req : Request) where
+/-- Evidence about the complete functions returned by a particular emitter. -/
+structure Artifact (source : Checked) (root : String) (output : Result C.Export) where
   product : C.Export
-  emitted : req.emit input root = .ok product
+  emitted : output = .ok product
   original : CheckedProc
   found : source.findProc? root = some original
   target : Checked
@@ -65,22 +66,29 @@ structure ExportCall (input source : Checked) (root : String) (req : Request) wh
   call : PublicImage target root product
   typed : ∃ notes, Typing.WellTyped target root notes
 
-/-- Issue one export, read its public function and inspect the named
-    worker. Keep the input graph when it agrees at every fuel budget. -/
-def readExport (input source : Checked) (root : String) (req : Request)
-    (types := Typing.certify source root) : Result (ExportCall input source root req) := do
-  match emitted : req.emit input root with
+/-- Read the complete definitions. If the input graph does not already
+    describe the C worker, try the graph after optimization. -/
+def readArtifact (source : Checked) (root : String) (output : Result C.Export)
+    (optimized : Thunk (Result Checked)) (types := Typing.certify source root) :
+    Result (Artifact source root output) := do
+  match output with
   | .error why => throw why
   | .ok product =>
     let w ← wrapper product
     if let .ok direct := inspectUnit source root w.adapter.target product.unit then
       if let .ok t := types then
         let call ← w.attach direct
-        return ⟨product,emitted,call.image.proc,call.image.selected,source,.direct,call,t.val,t.property⟩
-    let prepared ← req.prepare source root
-    let chain ← compose source prepared.lowering.graph root w.adapter.target product.unit
+        return ⟨product,rfl,call.image.proc,call.image.selected,source,.direct,call,t.val,t.property⟩
+    let chain ← compose source (← optimized.get) root w.adapter.target product.unit
     let call ← w.attach chain.image
-    return ⟨product,emitted,chain.original,chain.selected,chain.target.graph,.optimized chain.optimization,
+    return ⟨product,rfl,chain.original,chain.selected,chain.target.graph,.optimized chain.optimization,
       call,_,chain.target.checked.typed⟩
+
+abbrev ExportCall (input source : Checked) (root : String) (req : Request) :=
+  Artifact source root (req.emit input root)
+
+def readExport (input source : Checked) (root : String) (req : Request)
+    (types := Typing.certify source root) : Result (ExportCall input source root req) :=
+  readArtifact source root (req.emit input root) (Thunk.mk fun _ => do return (← req.prepare source root).lowering.graph) types
 
 end Vive.Compiler.Rendered

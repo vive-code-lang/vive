@@ -11,8 +11,11 @@ open Vive.Core Reference Native.ScalarC
 open Vive.C.Scalar
 open Vive.Compiler.Correspondence
 
+abbrev Artifact (source : Checked) (root : String) (action : Result Vive.C.Export) :=
+  Vive.Compiler.Rendered.Artifact source root action
+
 abbrev Certified (s : Surface.Selected input src catalog root) (r : Request) :=
-  Vive.Compiler.Rendered.ExportCall input s.graph root r
+  Artifact s.graph root (r.emit input root)
 
 /-- Emit using the ordinary group exporter, inspect the complete definitions
     and obtain the selected worker's typing. -/
@@ -27,16 +30,19 @@ theorem Certified.definitions : c.call.text ∈ c.product.unit.definitions ∧
   obtain ⟨_, trace⟩ := selected (s := s) c.emitted
   exact ⟨List.mem_of_getLast? c.call.last,c.call.image.definition.member,c.call.named.trans trace.symbol,trace.allowed⟩
 
+section Artifact
+variable (c : Artifact source root action)
+
 /-- Run the complete C definitions witnessed in the product. The result
     carries the caller's memory for success and refusal. -/
-def Certified.run (xs : List Int) (dst : Nat) (caller : Store) (fuel : Nat) : Status :=
+def Artifact.run (xs : List Int) (dst : Nat) (caller : Store) (fuel : Nat) : Status :=
   runExport c.call.text c.call.image.definition.text xs dst caller fuel
 
-theorem Certified.refuses_input (bound : Carriers c.call.inputs xs) (bad : valid c.call.inputs xs = false) :
+theorem Artifact.refuses_input (bound : Carriers c.call.inputs xs) (bad : valid c.call.inputs xs = false) :
     c.run xs dst caller fuel = .returned false caller :=
   rejects c.call bound bad
 
-theorem Certified.agreement (bound : Carriers c.call.inputs xs) (good : valid c.call.inputs xs)
+theorem Artifact.agreement (bound : Carriers c.call.inputs xs) (good : valid c.call.inputs xs)
     (dstReady : Writable c.call.adapter.result dst caller) (fuel : Nat) :
     Behavior c.call.adapter.result c.call.inputs.length dst caller m
       (Machine.exec c.target policy fuel (Machine.frame c.call.image.proc (arguments c.call.inputs xs)) [] m)
@@ -58,7 +64,7 @@ theorem completed_iff_exec {p : Checked} (found : p.findProc? root = some q) :
   · rintro ⟨fuel, ran⟩
     exact ⟨q,_,found,Provider.Execution.of_exec ran,rfl⟩
 
-private theorem Certified.target_iff (bound : Carriers c.call.inputs xs) (good : valid c.call.inputs xs)
+private theorem Artifact.target_iff (bound : Carriers c.call.inputs xs) (good : valid c.call.inputs xs)
     (dstReady : Writable c.call.adapter.result dst caller) :
     (∃ fuel out, c.run xs dst caller fuel = .returned ok out ∧ hostResult dst ok out = bits) ↔
       Answer c.target root policy (arguments c.call.inputs xs) m c.call.inputs.length ok bits := by
@@ -74,11 +80,13 @@ private theorem Certified.target_iff (bound : Carriers c.call.inputs xs) (good :
     obtain ⟨out,ran,actual⟩ := (agree fuel).returned done
     exact ⟨fuel,out,ran,actual.same.trans observed⟩
 
-theorem Certified.selected_iff (bound : Carriers c.call.inputs xs) (good : valid c.call.inputs xs)
+theorem Artifact.selected_iff (bound : Carriers c.call.inputs xs) (good : valid c.call.inputs xs)
     (dstReady : Writable c.call.adapter.result dst caller) :
     (∃ fuel out, c.run xs dst caller fuel = .returned ok out ∧ hostResult dst ok out = bits) ↔
-      Answer s.graph root policy (arguments c.call.inputs xs) m c.call.inputs.length ok bits := by
+      Answer source root policy (arguments c.call.inputs xs) m c.call.inputs.length ok bits := by
   exact (c.target_iff bound good dstReady).trans (answers_iff c bound).symm
+
+end Artifact
 
 /-- A public status and the published word are possible in the emitted C
     exactly when the expanded source returns that status and scalar result.
@@ -111,7 +119,7 @@ private theorem serial (sep acc : String) (xs : List String) (h : Occurs text ac
     · exact .inl ⟨acc ++ sep, "", by simp [same]⟩
     · exact .inr rest
 
-private theorem inUnit (unit : Vive.C.TranslationUnit) (h : text ∈ unit.definitions) : Occurs text unit.render := by
+theorem inUnit (unit : Vive.C.TranslationUnit) (h : text ∈ unit.definitions) : Occurs text unit.render := by
   have member : text ∈ unit.declarations ++ unit.definitions := List.mem_append_right _ h
   unfold Vive.C.TranslationUnit.render
   apply Occurs.more
@@ -124,8 +132,9 @@ private theorem inUnit (unit : Vive.C.TranslationUnit) (h : text ∈ unit.defini
     · exact .inl (first _)
     · exact .inr rest
 
-theorem Certified.code (c : Certified s req) :
+theorem Artifact.code (c : Artifact graph root action) :
     Occurs c.call.text c.product.code ∧ Occurs c.call.image.definition.text c.product.code :=
-  ⟨inUnit _ c.definitions.1, inUnit _ c.definitions.2.1⟩
+  ⟨inUnit _ (List.mem_of_getLast? c.call.last), inUnit _ c.call.image.definition.member⟩
+
 
 end ViveProofs.Exports
