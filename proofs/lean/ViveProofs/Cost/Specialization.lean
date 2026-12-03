@@ -114,7 +114,7 @@ theorem closes {p : Checked} (plain : p.methods = []) (growth : Vive.Core.TypeGr
   obtain ⟨⟨dst,args⟩,mem,rfl⟩ := List.mem_map.mp h
   have seen := listed where_ ran mem
   have forms : args ⊆ v.forms := fun _ m => List.mem_flatMap.mpr ⟨_,seen,m⟩
-  obtain ⟨proc,hit,edges⟩ := calls _ mem
+  obtain ⟨proc,hit,edges⟩ := calls _ mem _ List.mem_cons_self
   rw [label] at edges
   have used := candidate valid seen forms
   refine ⟨?_,afterCall growth valid (dst,args) forms edges hit⟩
@@ -199,14 +199,14 @@ theorem branching {p : Checked} (hit : p.methodCallees x = .ok cs) : cs.length =
     exact List.length_map ..
 
 private def dispatch (p : Checked) (n : String) :=
-  if p.methods.isEmpty then outbound p n else fanout p
+  if (p.methods.lookup n).isNone then outbound p n else fanout p
 
 private theorem dispatch_le (p : Checked) (c : Call) (env) :
     outbound p (Inventory.target p c env).name ≤ dispatch p c.1 := by
   unfold dispatch
   split
   · rename_i none_
-    have empty := List.isEmpty_iff.mp none_
+    have empty := Option.isNone_iff_eq_none.mp none_
     simp [Inventory.target,MethodTable.select,ProcInstance.ofCall,empty,pure,Except.pure,Except.toOption]
   exact outbound_le ..
 
@@ -246,9 +246,8 @@ def Budget (v : Inventory) (p : Checked) (roots xs : List ProcInstance) :=
   ∃ ok : reachableFromRoots roots p.methodCallees = .ok xs,
     Worklist.Bounded ok (v.bill p roots 0) (v.bill p roots 1)
 
-theorem budget {v : Inventory} {p : Checked} (closed : v.Closed p) (seed : ∀ x ∈ roots, v.Admits p x) :
-    ∃ xs, Budget v p roots xs := by
-  obtain ⟨xs,run,every⟩ := v.reachable closed seed
+theorem accounted {v : Inventory} {p : Checked} (run : reachableFromRoots roots p.methodCallees = .ok xs)
+    (every : ∀ i ∈ xs, i ∈ roots ++ v.candidates p ∧ v.Admits p i) : Budget v p roots xs := by
   obtain ⟨unique,_,succs⟩ := reachableFromRoots_exact run
   have le (f : ProcInstance → Nat) : Worklist.weight f xs ≤ Worklist.weight f (v.candidates p roots) :=
     Worklist.within unique (fun x h _ => v.with_roots p roots (every x h).1)
@@ -263,7 +262,12 @@ theorem budget {v : Inventory} {p : Checked} (closed : v.Closed p) (seed : ∀ x
     exact Nat.le_trans (Nat.add_le_add_left (le _) _) (bill_le ..)
   have probes_ : w.probes ≤ v.bill p roots 0 := by rw [probes]; exact upper 0
   have total : xs.length ≤ v.visits p roots := by unfold Inventory.visits; omega
-  exact ⟨xs,unique,fun i h => (every i h).2.1,total,run,w,c,exact_,below,probes_,Nat.le_trans peak (upper 1)⟩
+  exact ⟨unique,fun i h => (every i h).2.1,total,run,w,c,exact_,below,probes_,Nat.le_trans peak (upper 1)⟩
+
+theorem budget {v : Inventory} {p : Checked} (closed : v.Closed p) (seed : ∀ x ∈ roots, v.Admits p x) :
+    ∃ xs, Budget v p roots xs := by
+  obtain ⟨xs,run,every⟩ := v.reachable closed seed
+  exact ⟨xs,accounted run every⟩
 
 /-- The type inventory uses seed types, raw call arguments, and the actual
     growth graph passed to the admission check. -/
@@ -277,17 +281,33 @@ def Named (p : Checked) (roots : List ProcInstance) := ∀ x ∈ roots, ∃ q, p
 theorem direct {p : Checked} (plain : p.methods = []) (ok : finiteNativeInstantiations p = .ok ())
     (init : Named p roots) : ∃ xs, Bounded p roots xs := by
   obtain ⟨raw,ran⟩ := extracted ok
-  refine budget (Inventory.closes plain ran (collected_direct plain raw)) (fun x hx => ?_)
+  refine budget (Inventory.closes plain ran (collected raw)) (fun x hx => ?_)
   obtain ⟨q,hit⟩ := init x hx
   exact Inventory.root (fun _ h => List.mem_flatMap.mpr ⟨_,hx,h⟩) hit
 
-private theorem same {p : Checked} (plain : p.methods = []) :
-    p.instancesFrom roots = reachableFromRoots roots p.methodCallees := by
-  unfold Checked.instancesFrom
-  apply congrArg (reachableFromRoots roots)
-  funext i
-  simp only [Typing.Contracts.indexed,Checked.methodCallees,Checked.selectCallees,plain]
-  cases p.findProc? i.name <;> rfl
+private def byName (p : Checked) (i : ProcInstance) : Result (List ProcInstance) := do
+  let some q := p.proceduresByName[i.name]? | throw s!"unknown procedure '{i.name}'"
+  p.selectCallees (← q.calleesAt i.types)
+
+private theorem same {p : Checked} : byName p i = .ok cs ↔ p.methodCallees i = .ok cs := by
+  simp only [byName,Typing.Contracts.indexed,Checked.methodCallees]
+  cases p.findProc? i.name
+  · rfl
+  rename_i q
+  dsimp only
+  cases q.calleesAt i.types
+  · rfl
+  rename_i cs
+  change p.selectCallees cs = .ok _ ↔ (p.selectCallees cs).mapError _ = .ok _
+  cases p.selectCallees cs <;> simp [Except.mapError]
+
+/-- The indexed reader and the diagnostic reader have the same successful
+    transfers, hence visit the same distinct instances in the same order. -/
+theorem indexed_iff {p : Checked} :
+    p.instancesFrom roots = .ok xs ↔ reachableFromRoots roots p.methodCallees = .ok xs := by
+  change reachableFromRoots roots (byName p) = .ok xs ↔ _
+  exact ⟨fun h => reachableFromRoots_transport h (fun _ _ _ => same.mp),
+    fun h => reachableFromRoots_transport h (fun _ _ _ => same.mpr)⟩
 
 /-- Ordinary procedures can share and recurse at arbitrary generic tuples.
     The growth test ensures that this compiler traversal succeeds for any
@@ -296,7 +316,7 @@ theorem instances {p : Checked} (plain : p.methods = []) (ok : finiteNativeInsta
     (init : Named p roots) : ∃ xs, p.instancesFrom roots = .ok xs ∧ Bounded p roots xs := by
   obtain ⟨xs,h⟩ := direct plain ok init
   obtain ⟨run,_⟩ := h.2.2.2
-  exact ⟨xs,(same plain).trans run,h⟩
+  exact ⟨xs,indexed_iff.mpr run,h⟩
 
 theorem entry {p : Checked} (plain : p.methods = []) (ok : finiteNativeInstantiations p = .ok ())
     (known : p.findProc? name = some q) :
