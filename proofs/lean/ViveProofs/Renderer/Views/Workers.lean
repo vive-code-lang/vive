@@ -31,7 +31,7 @@ theorem execute (fit : ViewC.Fits q w) (h : Storage w.vars.length m s c)
       obtain ⟨rfl,rfl,d,step,state,edit⟩ := step
       rw [C.Views.run,step]
       obtain ⟨returned,done,exit,writes⟩ := ih state ret
-      exact ⟨returned,done,exit,Interleaving.Confined.trans edit writes⟩
+      exact ⟨returned,done,exit,(edit.bytes.weaken (fun _ _ _ => True.intro)).trans writes⟩
 
 theorem entry (fit : ViewC.Fits q w) (h : Storage w.params.length m s c)
     (ran : Machine.exec p policy fuel (Machine.frame q s) [] m = .ok (.returned ok output,after)) :

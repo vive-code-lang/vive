@@ -34,9 +34,12 @@ run_cmd
   if (Native.ViewC.inspect e.original "vive_bytes" false product).isOk then throwError "accepted missing alias check"
 
   let raw ← Vive.Compiler.load (dir ++ "mutable-bytes/provider.vive")
-  for name in ["byte_length","load_byte","store_byte","write_then_refuse"] do
+  let ops : List (String × Reference.Library.Bytes.Access.Operation) := [
+    ("byte_length",.length),("load_byte",.load),("store_byte",.store),("write_then_refuse",.writeThenRefuse)]
+  for (name,op) in ops do
     for mode in [false,true] do
-      discard <| IO.ofExcept <| ViveProofs.Renderer.Views.inspect (request mode) raw name
+      let a ← IO.ofExcept <| ViveProofs.Renderer.Views.inspect (request mode) raw name
+      unless (Access.service? a op).isSome do throwError "unproved provider effect for {name}"
 
   -- This worker edits a byte before refusing. Changing the selected
   -- address or publishing the error code as success changes its effect.
