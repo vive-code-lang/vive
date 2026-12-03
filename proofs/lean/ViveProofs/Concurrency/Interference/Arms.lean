@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Concurrency.Interference.Calls
-import ViveProofs.Concurrency.Interference.Reads
+import ViveProofs.Concurrency.Interference.Release
 
 /-! Each pair of concurrent leaves has a nearest enclosing dispatch.
     One purely local arm can run beside any admitted arm. Two readers
@@ -9,16 +9,17 @@ namespace ViveProofs.Concurrency.Interference
 open Vive.Core Reference Interleaving
 open Confluence (Thread thread job)
 
-def Arms (stores : Bool) (ls rs : List CheckedProc) :=
+def Arms (stores : Bool) (ls rs : List CheckedProc) (records : List Record) :=
   part ls frameOnly = true ∨ part rs frameOnly = true ∨
     (part ls readOnly = true ∧ part rs readOnly = true) ∨
+    (group ls (releaseOnly records) = true ∧ group rs (releaseOnly records) = true) ∨
     (stores = true ∧ part ls Confluence.instruction = true ∧ part rs Confluence.instruction = true)
 
-instance (stores l r) : Decidable (Arms stores l r) := by unfold Arms; infer_instance
+instance (stores l r records) : Decidable (Arms stores l r records) := by unfold Arms; infer_instance
 
 def suitable (p : Checked) (stores : Bool) (site : Parallel.Site) :=
   match bodies p site.left.name, bodies p site.right.name with
-  | .ok ls, .ok rs => decide (Arms stores ls rs)
+  | .ok ls, .ok rs => decide (Arms stores ls rs p.records)
   | _, _ => false
 
 def gates (p : Checked) (stores : Bool) := p.procs.all fun q => (List.range q.code.size).all fun pc =>
@@ -26,7 +27,7 @@ def gates (p : Checked) (stores : Bool) := p.procs.all fun q => (List.range q.co
 
 theorem gates.armed {q : CheckedProc} (check : gates p stores) (known : Hosted.Registered p names q)
     (gate : Parallel.site q pc = .ok site) :
-    ∃ ls rs, bodies p site.left.name = .ok ls ∧ bodies p site.right.name = .ok rs ∧ Arms stores ls rs := by
+    ∃ ls rs, bodies p site.left.name = .ok ls ∧ bodies p site.right.name = .ok rs ∧ Arms stores ls rs p.records := by
   obtain ⟨name,_,found⟩ := known
   have member := List.mem_of_find?_eq_some (Checked.findProc?_eq _ _ ▸ found)
   have proc := List.all_eq_true.mp check q member
@@ -60,10 +61,12 @@ theorem gates.independent (whole : gates p stores) (tree : Hosted.Visits src p n
     refine ⟨il (fun h => Pairs.left (ok h)),ir (fun h => Pairs.right (ok h)),?_⟩
     obtain ⟨ls,rs,hl,hr,rule⟩ := gates.armed whole live.site.known site
     intro a ha b hb
-    rcases rule with localL | localR | ⟨readL,readR⟩ | ⟨write,writeL,writeR⟩
+    rcases rule with localL | localR | ⟨readL,readR⟩ | ⟨releaseL,releaseR⟩ | ⟨write,writeL,writeR⟩
     · exact Commute.only (part.schedule hl left l localL ha)
     · exact Commute.symm (Commute.only (part.schedule hr right r localR hb))
     · exact Commute.reads (part.schedule hl left l readL ha) (part.schedule hr right r readR hb)
+    · exact Commute.releases (group.schedule hl left l releaseL ha) (group.schedule hr right r releaseR hb)
+        (typed l _ ha) (typed r _ hb)
     · exact Commute.stores (part.schedule hl left l writeL ha) (part.schedule hr right r writeR hb) (Pairs.across (ok write) ha hb)
 
 theorem paired {scope : Hosted.Certificate src p name} (profile : inventory p allowed) (whole : gates p false)

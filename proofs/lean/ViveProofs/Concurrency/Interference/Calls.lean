@@ -55,15 +55,22 @@ private theorem Member.leaves (tree : Hosted.Visits src p names policy q args t)
     obtain ⟨_,_,⟨_,lhs⟩,_,rhs,_⟩ := ParallelReturn.site_calls _ _ _ site
     exact fun x hx => (List.mem_append.mp hx).elim (il (parent.invokes lhs l) x) (ir (parent.invokes rhs r) x)
 
-def part (arms : List CheckedProc) (mode : Instr → Bool) := arms.all fun q => q.code.all mode
+def group (arms : List CheckedProc) (mode : Proc → Instr → Bool) := arms.all fun q => q.code.all (mode q.decl)
 
-theorem part.schedule (taken : bodies p name = .ok qs) (first : Machine.findProc p name = .ok q)
-    (tree : Hosted.Visits src p names policy q args t) (ok : part qs mode) (here : a ∈ leaves (job t)) :
-    accepts a (fun _ => mode) := by
+theorem group.schedule (taken : bodies p name = .ok qs) (first : Machine.findProc p name = .ok q)
+    (tree : Hosted.Visits src p names policy q args t) (ok : group qs mode) (here : a ∈ leaves (job t)) :
+    accepts a mode := by
   have root : Member p name q := ⟨name,.root List.mem_cons_self,first⟩
   have rule := List.all_eq_true.mp ok _ ((Member.leaves tree root a here).included taken)
   have pc := ((known tree).2 a here).2
   simp only [accepts,getElem?_pos a.frame.proc.code a.frame.pc pc,Option.any_some]
   exact Array.all_eq_true.mp rule _ _
+
+def part (arms : List CheckedProc) (mode : Instr → Bool) := arms.all fun q => q.code.all mode
+
+theorem part.schedule (taken : bodies p name = .ok qs) (first : Machine.findProc p name = .ok q)
+    (tree : Hosted.Visits src p names policy q args t) (ok : part qs mode) (here : a ∈ leaves (job t)) :
+    accepts a (fun _ => mode) :=
+  group.schedule (mode := fun _ => mode) taken first tree ok here
 
 end ViveProofs.Concurrency.Interference
