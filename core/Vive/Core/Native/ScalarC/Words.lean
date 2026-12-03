@@ -12,20 +12,20 @@ abbrev WordArg (w : Worker) (a : Arg) := ArgType w IntDomain.word.rep a
 
 def masked (x : Expr) := Expr.binary .band x (.literal .int 63)
 
-def wordBinary (f : Bin) (x y : Expr) : Option Expr :=
+def wordBinary (f : Bin) (x y : Expr) : Expr :=
   match f with
-  | .add => some (.binary .add x y)
-  | .sub => some (.binary .sub x y)
-  | .mul => some (.binary .mul x y)
-  | .mulHi => some (WordProduct.high (WordProduct.full x y))
-  | .band => some (.binary .band x y)
-  | .bor => some (.binary .bor x y)
-  | .xor => some (.binary .xor x y)
-  | .shl => some (.binary .shl x (masked y))
-  | .shr => some (.binary .shr x (masked y))
-  | .order => some (.binary .add (.binary .ge x y) (.binary .gt x y))
-  | .ashr w => some (SignedShift.word w x y)
-  | _ => none
+  | .add => .binary .add x y
+  | .sub => .binary .sub x y
+  | .mul => .binary .mul x y
+  | .mulHi => WordProduct.high (WordProduct.full x y)
+  | .band => .binary .band x y
+  | .bor => .binary .bor x y
+  | .xor => .binary .xor x y
+  | .shl => .binary .shl x (masked y)
+  | .shr => .binary .shr x (masked y)
+  | .order => .binary .add (.binary .ge x y) (.binary .gt x y)
+  | .ashr w => SignedShift.word w x y
+  | .lanes op w => .wordLanes op w x y
 
 def compare (f : Cmp) (x y : Expr) : Expr :=
   .binary (match f with | .eq => .eq | .lt => .lt | .le => .le) x y
@@ -56,7 +56,7 @@ def Formula.targetAt (homes : Homes) : Formula → Option Expr
   | .word x => homes.arg x
   | .zeros side (.lit n) => some (.literal .u64 (side.count n).toNat)
   | .zeros side (.reg i) => (homes.arg (.reg i)).map (.wordCount (.full side))
-  | .binary f a b => do wordBinary f (← homes.arg a) (← homes.arg b)
+  | .binary f a b => do return wordBinary f (← homes.arg a) (← homes.arg b)
   | .select cmp x y t n => do
     return selection cmp x y t n (← homes.arg x) (← homes.arg y) (← homes.arg t) (← homes.arg n)
 

@@ -46,14 +46,6 @@ theorem plain_keeps : Keeps plain := by
   cases Except.ok.inj eq
   exact ⟨rfl,rfl⟩
 
-private theorem acquired (source_ : Genuine c saved (.ok b))
-    (done : obtainProc c (packageMemo identity saved f) b = .ok q) :
-    ∃ fresh, c.admit b (c.plan b) = .ok fresh ∧ q.decl = fresh.decl ∧ payload q = payload fresh := by
-  rcases (Diagnostics.Cache.obtain_eq ..).mp done with hit|⟨_,fresh⟩
-  · obtain ⟨fresh,valid,rfl⟩ := authentic source_ (identity := identity) (f := f) hit
-    exact ⟨_,valid,rfl,saved_payload _⟩
-  exact ⟨_,fresh,rfl,rfl⟩
-
 private theorem captured (source_ : Genuine c saved read_) (keeps : Keeps f)
     (done : c.cached (packageMemo identity saved f) sig read_ = .ok r) :
     ∃ b q, read_ = .ok b ∧ c.admit b (c.plan b) = .ok q ∧
@@ -68,10 +60,9 @@ private theorem captured (source_ : Genuine c saved read_) (keeps : Keeps f)
       rw [hit] at done
       cases Except.ok.inj done
       obtain ⟨first,got,ran⟩ := Result.bind_ok hit
-      obtain ⟨fresh,valid,same,data⟩ := acquired source_ (identity := "") (f := f) got
+      rw [obtained source_] at got
       obtain ⟨name_,payload_⟩ := keeps _ _ _ ran
-      have decl := same.trans (source valid).decl
-      exact ⟨b,fresh,rfl,valid,name_.trans (congrArg Proc.name decl),payload_.trans data⟩
+      exact ⟨b,first,rfl,got,name_.trans (congrArg Proc.name (source got).decl),payload_⟩
 
 private theorem named (h : body bound env d = .ok b) : b.decl.name = d.name := by
   unfold body at h

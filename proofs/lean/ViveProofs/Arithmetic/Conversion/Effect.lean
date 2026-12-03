@@ -88,7 +88,7 @@ theorem Model.effect (model : Model vars tbl slots) (step : action? tbl op = som
     rw [runOp, result]
     split <;> simp [Conversion.commit, e, bind, Except.bind, pure, Except.pure]
   all_goals simp [action?, bind, Option.bind_eq_some] at step
-  case set =>
+  case set | countZeros =>
     obtain ⟨_, got, rfl⟩ := step
     rw [runOp, model.word got]
     rfl

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Capture.Graph
 import ViveProofs.Parser.Declarations.Admission
+import ViveProofs.Parser.Modules.Graph
 
 /-! From captured files to a declaration derivation. Each unit has
     the source text supplied at its physical path. An admitted unit
@@ -9,6 +10,17 @@ namespace ViveProofs.Parser.Capture
 open Vive.Surface (UnitSource ModuleGraph Frontend)
 open Vive.Surface.ModuleGraph (restore)
 open Declarations (GraphValue ProgramRules admit_graph_value)
+
+def ParsedSource (graph : ModuleGraph) (u : UnitSource) :=
+  Modules.Document u.label u.source u.path u.parsed graph.frames[u.parsed.name.text]?
+
+theorem Provenance.document (files : Provenance c docs graph) (mem : u ∈ graph.modules) : ParsedSource graph u :=
+  Modules.readGraphUnit_iff.mp (files.origin _ mem).2.2
+
+theorem restore_document (loaded : restore c docs = .ok graph) (mem : u ∈ graph.modules) :
+    docs[u.path]? = some u.source ∧ ParsedSource graph u := by
+  have files := restore_provenance loaded
+  exact ⟨(files.origin _ mem).2.1,files.document mem⟩
 
 def ValueSource (g : Grammar.Rules) (u : UnitSource) :=
   GraphValue u.label u.source u.parsed ∧ Grammar.Lexer.Syntax g "program" u.label u.source .value

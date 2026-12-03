@@ -275,4 +275,15 @@ theorem requests_eq (run : captureUse place mode s = .ok () t) :
   simp only [note, requests, Requests.add]
   split <;> rfl
 
+/-- Lexical place bindings and their current declared types. -/
+structure PlaceScope where
+  names : Names
+  types : Std.HashMap String String
+
+def PlaceScope.word? (scope : PlaceScope) : Surface.Expr → Option String
+  | .name n =>
+    let key := scope.names.place n.text
+    if scope.types[key]? == some "word" then some key else none
+  | _ => none
+
 end Vive.Compiler.Correspondence.Framed

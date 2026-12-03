@@ -20,20 +20,37 @@ inductive Opening : List String → Bool → Option String → Prop where
   | target : Opening ["surface","->",name,"{"] false (some name)
   | frame : Opening ["surface","frame","{"] true none
 
-def pushed (s : State) (d : Declaration) (payload : Vive.Source.Embedded) : State :=
-  {s with blocks := {s.blocks.publish d with current := none},embedded := payload}
+def pushed (s : State) (group : Array Declaration) (payload : Vive.Source.Embedded) : State :=
+  {s.append group with blocks.current := none,embedded := payload}
 
 def Payload (ctx : Context) (r : Row) (s : State) (d : Declaration) (mixed : Bool) (dest : Option String)
     (code : String) (result : State) : Prop :=
   if mixed then
     ∃ ts : Array Vive.Surface.Token, Grammar.Lexer.Scan true ctx.path (.atPosition r.number 1) code.toList (.ok ts.toList) ∧
       if ctx.retain then
-        result = pushed s d {s.embedded with frames := s.embedded.frames.push (d,ts,s.blocks.shapes)}
+        result = pushed s #[d] {s.embedded with frames := s.embedded.frames.push (d,ts,s.blocks.shapes)}
       else
         ∃ ds, Vive.Surface.Frame.lower ctx.path ctx.file d ts (shapes := s.blocks.shapes)
-          (calls := ctx.calls) (tables := ctx.tables) = .ok ds ∧ result = pushed s ds[0]! s.embedded
+          (calls := ctx.calls) (tables := ctx.tables) = .ok ds ∧ result = pushed s ds s.embedded
   else
-    result = pushed s d {s.embedded with values := s.embedded.values.push (s.blocks.result.declarations.size,dest,r.number,code)}
+    result = pushed s #[d] {s.embedded with values := s.embedded.values.push (s.blocks.result.declarations.size,dest,r.number,code)}
+
+/-- The module publishes the lowered frame and every generated
+    helper in order, at the original declaration count plus its
+    index within the returned group. -/
+theorem Payload.frame_group (run : Payload ctx r s d true none code t) (emit : ctx.retain = false) :
+    ∃ ts : Array Vive.Surface.Token, ∃ ds : Array Declaration,
+      Grammar.Lexer.Scan true ctx.path (.atPosition r.number 1) code.toList (.ok ts.toList) ∧
+      Vive.Surface.Frame.lower ctx.path ctx.file d ts (shapes := s.blocks.shapes)
+        (calls := ctx.calls) (tables := ctx.tables) = .ok ds ∧
+      t.blocks.result.declarations = s.blocks.result.declarations ++ ds ∧
+      ∀ i, t.blocks.result.declarations[s.blocks.result.declarations.size+i]? = ds[i]? := by
+  simp only [Payload,emit,Bool.false_eq_true,if_true,if_false] at run
+  obtain ⟨ts,scan,ds,lower,rfl⟩ := run
+  refine ⟨ts,ds,scan,lower,rfl,?_⟩
+  intro i
+  change (s.blocks.result.declarations ++ ds)[s.blocks.result.declarations.size+i]? = ds[i]?
+  rw [Array.getElem?_append_right (by omega), Nat.add_sub_cancel_left]
 
 private theorem shape (ctx : Context) (h : ctx.surface row s d = .ok out) :
     ∃ m dest, Opening (lineTokens row.slice) m dest := by

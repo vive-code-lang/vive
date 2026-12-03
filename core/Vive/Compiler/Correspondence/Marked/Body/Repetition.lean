@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Marked.Body.Loop
 import Vive.Compiler.Correspondence.Marked.Body.Carry
+import Vive.Compiler.Correspondence.Marked.Markers
 
 /-!
 # A recurrent source while statement
@@ -41,10 +42,10 @@ theorem handoff_preserves (seen : Evaluates env ((handoff shape ps).run s k) tra
   exact State.ownersPreserved captured restore saved calls
 
 def singlePass (body : Array Surface.Stmt) :=
-  match body.toList with
-  | [.ret ..] => true
-  | [.transfer n] => n.text == "break"
-  | _ => false
+  !mayContinue body && match body.back? with
+    | some (.ret ..) => true
+    | some (.transfer n) => n.text == "break"
+    | _ => false
 
 def stepWhile (check : Action Bool) (body again : Action Unit) : Action Unit := do
   if ← check then
@@ -53,16 +54,33 @@ def stepWhile (check : Action Bool) (body again : Action Unit) : Action Unit := 
     proceed .ordinary
     if motion != .finish then again
 
+/-- For a loop inside a recurrent visit, propose a finite number of
+iterations from the tested domain. A true condition at the proposed
+bound rejects that path. The validator checks the condition each time. -/
+def whileBound (c : Expression.Source) (cond : Surface.Expr) : Nat := Id.run do
+  let .binary op _ rhs := cond | return 1
+  if op.text != "<" then return 1
+  let some info := c.fn.exprs[rhs.site.key]? | return 1
+  let .ok bounds := domain c.types info.type | return 1
+  if bounds.signed then return 1
+  return bounds.upper.toNat
+
+def finiteWhile (check : Action Bool) (body : Action Unit) : Nat → Action Unit
+  | 0 => do
+    if ← check then missing "nested loop exceeds the proposed bound"
+  | n+1 => stepWhile check body ⟨fun s k => (finiteWhile check body n).run s k⟩
+
 def resumeWhile (check : Action Bool) (body : Action Unit) (shape : State) (k : Unit → State → Script)
     (ps : List Placement) : Script :=
   match shape.restore ps with
   | .error why => .unsupported why
   | .ok restored => (stepWhile check body (handoff shape ps)).run restored k
 
-def loopWhile (ports : Ports) (site : Surface.Site) (written : Std.HashSet String) (check : Action Bool) (body : Action Unit) : Action Unit :=
+def loopWhile (ports : Ports) (site : Surface.Site) (written : Std.HashSet String)
+    (limit : Nat) (check : Action Bool) (body : Action Unit) : Action Unit :=
   ⟨fun s k =>
     if s.repeating then
-      (stepWhile check body (missing "nested recurrent loop")).run s k
+      (finiteWhile check body limit).run s k
     else
       match s.carry s with
       | .error why => .unsupported why
@@ -86,7 +104,7 @@ theorem count_preserves {idx bound : Placement}
   simp only [List.map_cons,List.cons.injEq,advance,n_] at values
   exact ⟨ids,owners,values.2.1,_,values.1,exact_⟩
 
-/-- A counted loop with an incoming owner can use the same recurrent
+/-- A counted loop with lexical bindings can use the same recurrent
 protocol as a while loop. Its two leading inputs hold the implicit
 index and the once-evaluated endpoint. -/
 def resumeCount (name : Surface.Token) (body : Action Unit) (shape : State) (k : Unit → State → Script)
@@ -103,10 +121,10 @@ def resumeCount (name : Surface.Token) (body : Action Unit) (shape : State) (k :
       (stepWhile (test ⟨.lt,index.atom,bound.atom⟩) visit advance).run restored k
   | _ => .unsupported "missing count cursor"
 
-def countOwners (ports : Ports) (name : Surface.Token) (bound : Atom) (written : Std.HashSet String)
+def loopCount (ports : Ports) (name : Surface.Token) (bound : Atom) (written : Std.HashSet String)
     (body direct : Action Unit) : Action Unit :=
   ⟨fun s k =>
-    if s.pending.isEmpty || s.repeating then direct.run s k
+    if s.counts == .expanded || s.repeating then direct.run s k
     else
       match s.carry s with
       | .error _ => direct.run s k
@@ -114,7 +132,6 @@ def countOwners (ports : Ports) (name : Surface.Token) (bound : Atom) (written :
         let xs := [Atom.literal 0,bound] ++ values
         let inputs := SavedInputs.mk xs ([true,false] ++ s.moving written)
         let round := fun ps => (resumeCount name body s k ps).protocol ports 0
-        let sample := (List.range xs.length).map Placement.home
-        if (round sample).guarded then .stop (.enter name.toSite inputs round) else direct.run s k⟩
+        .stop (.enter name.toSite inputs round)⟩
 
 end Vive.Compiler.Correspondence.Marked.Body

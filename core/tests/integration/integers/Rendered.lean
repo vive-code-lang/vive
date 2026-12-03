@@ -125,6 +125,23 @@ private def productCase : IO Unit := do
     if (Header.Product.inspect wide (header.replace shift altered)).isSome then
       throw (IO.userError "validated a misaligned product field")
 
+private def pairedCase : IO Unit := do
+  let name := "from_full_product"
+  let source ← Vive.Compiler.load "tests/integration/integers/wide-boundary.vive"
+  let (g,_) ← IO.ofExcept (source.prepareRoots name)
+  let l ← IO.ofExcept (Lowering.prepare g name "" false)
+  let checked ← IO.ofExcept (Vive.Compiler.Rendered.Groups.verify g l name .paired)
+  let symbol := l.toModule.symbol name
+  let store := checked.chain.image.root.worker.storage
+  let run := fun x => Program.invoke checked.unit.definitions symbol 20 (store [x,2,17])
+  let .returned true out := run (2^63-1) | throw (IO.userError "expected the product to fit")
+  unless (out 2).bind Cell.contents == some (2^64-2) do throw (IO.userError "incorrect low product")
+  let .returned false old := run (2^63) | throw (IO.userError "expected the product to overflow")
+  unless (old 2).bind Cell.contents == some 17 do throw (IO.userError "published a truncated product")
+  let wrong := checked.unit.definitions.map (·.replace "= product.hi;" "= product.lo;")
+  if (Vive.Compiler.Rendered.Groups.compose g l.graph name symbol {checked.unit with definitions := wrong} .paired).isOk then
+    throw (IO.userError "validated an altered product field")
+
 private def groupCase : IO Unit := do
   let path := "std/rational.vive"
   let name := "word_fraction"
@@ -172,6 +189,19 @@ private def countCase : IO Unit := do
   if (ScalarC.Workers.certify proc parsed).isOk then throw (IO.userError "validated a reversed bit scan")
   if (Header.Counters.inspect ⟨false,false⟩ (header.replace "word >>= 1;" "word <<= 1;")).isSome then
     throw (IO.userError "validated an incorrect portable shift")
+
+-- Averaging within each byte rounds up in both helper bodies.
+private def packedCase : IO Unit := do
+  let text := "places: word\nfn run a b -> value\n  value = lane.avg_up(a,b,8)\n"
+  let graph ← IO.ofExcept (Vive.Compiler.fromSource text)
+  let l ← IO.ofExcept (Lowering.prepare graph "run" "packed_" false)
+  let unit ← IO.ofExcept l.render
+  let inspect := ScalarC.inspectBody l.graph "run" (l.toModule.symbol "run")
+  worker (← IO.ofExcept (inspect unit)) 0xff03 0xfe02 (some 0xff03)
+  for (before,after) in [("packed_lane","other_lane"),("z = (x | y)","z = (x & y)"),("b >> (i * 8)","b >> 8")] do
+    let declarations := unit.declarations.map (·.replace before after)
+    if (inspect {unit with declarations}).isOk then
+      throw (IO.userError s!"validated a lane average after changing {before} to {after}")
 
 private def signExtendCase : IO Unit := do
   let name := "word_sign_extend"
@@ -235,6 +265,7 @@ private def loopCase : IO Unit := do
 def main : IO Unit := do
   loopCase
   signExtendCase
+  packedCase
   popcountCase
   sumCase
   countCase
@@ -242,6 +273,7 @@ def main : IO Unit := do
   selectionCase
   literalCase
   productCase
+  pairedCase
   divisionCase
   let path := "../surface/spec/examples/checked-division.vive"
   optimizedCase path "quotient" [(23,4,some 5),(1,0,none)]

@@ -33,7 +33,7 @@ def Blank (out : Report) (pc : Nat) := out.2.1[pc]? = some (.narrow 0) ∧ out.1
 
 private theorem blank (pc : Nat) (absent_ : rows[pc]? = some none) : Blank (report d rows) pc := by
   unfold Blank
-  simp only [report,Cleanup.at?]
+  simp only [report,Cleanup.at?_masks]
   split <;> simp [absent_]
 
 private theorem marks {d : Proc} {v : Payload}

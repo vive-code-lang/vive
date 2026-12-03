@@ -2,7 +2,7 @@
 import Vive.Compiler.Correspondence.Lexical.Scalar
 import Vive.Compiler.Correspondence.Lexical.Publication
 import Vive.Compiler.Correspondence.Lexical.Borrowed.Supply
-import Vive.Compiler.Correspondence.Regions.Invocation
+import Vive.Compiler.Correspondence.Lexical.ReturnSites
 import Vive.Compiler.Correspondence.Regions.Interpretation
 
 /-! A lexical call passes its input words in order and receives its
@@ -26,6 +26,8 @@ structure Profile where
   arity : Nat
   params : Borrowed.Formals
   result : Shape
+  routes : Routes.Table
+  exits : Routes.Exits
 
 abbrev Imports := Request → Option Profile
 
@@ -44,6 +46,9 @@ abbrev Responses (σ : Type) := Region.Meaning Event (World σ)
 
 structure Agreement (imports : Imports) (p : Checked) (policy : RunPolicy)
     (oracle : Provider.Oracle σ) (calls : Contract σ) (accepts : Responses σ) (roots := Roots.empty) : Prop where
+  exits : ∀ {name sig args a ok slots z}, imports name = some sig →
+    Invoked p oracle calls sig.symbol args a (.returned ok slots) z → sig.exits ok
+  routes : ∀ {name sig}, imports name = some sig → Routes.Transparent sig.routes p policy oracle calls
   access : ∀ {name op d args before after_ value}, roots name = some d →
     (accepts ⟨.access name op,args,value⟩ before after_ ↔
       Access.apply op d before.1 args = (value,after_.1) ∧ after_.2 = before.2)
@@ -60,6 +65,8 @@ structure Agreement (imports : Imports) (p : Checked) (policy : RunPolicy)
       published sig.arity sig.result value slots ∧ Borrowed.returned actuals slots
 
 theorem Agreement.isolated : Agreement Lexical.isolated p policy oracle (actual p policy oracle) accepts where
+  exits := fun h => by cases h
+  routes := fun h => by cases h
   access := fun h => by cases h
   runs := fun r => r
   produce := fun h => by cases h

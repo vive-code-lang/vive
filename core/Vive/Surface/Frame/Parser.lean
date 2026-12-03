@@ -110,11 +110,14 @@ structure State where
 
 abbrev Compile := Pass State
 
+/-- Prefix shared by worker generation and lookup of its lexical parent. -/
+def workerPrefix (kind base : String) := "_" ++ kind ++ "_" ++ Identifier.component base ++ "_"
+
 /-- Lift a worker in its caller's type scope. The declaration retains the
     bounds on parameters and the call supplies just their names. -/
 def State.workerName (s : State) (kind suffix : String) : WorkerName := Id.run do
   let name := s.procedure.takeWhile (· != '<')
-  let mut stem := "_" ++ kind ++ "_" ++ Identifier.component name ++ "_" ++ suffix
+  let mut stem := workerPrefix kind name ++ suffix
   while s.calls.contains stem do stem := stem ++ "_"
   let args := s.calls.parameters
   let target := if args.isEmpty then stem else stem ++ "<" ++ String.intercalate "," args ++ ">"

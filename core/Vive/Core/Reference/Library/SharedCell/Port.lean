@@ -59,37 +59,44 @@ private theorem route_key (h : op.route ty = some r) : r.key = 0 ∧ r.fresh = f
 
 private theorem key_at (op : Operation) : (op.raw id item false)[0]! = word id := by cases op <;> rfl
 
+def Route.identity (r : Route) (args slots : Slots) := if r.fresh then slots[r.key]! else args[r.key]!
+
+theorem Route.transfers {r : Route} (linked : (port? d).map Route.ofPort = some r)
+    (yes : out.ok) (key_ : r.identity args out.slots = word id)
+    (h : accepts d args out before after) :
+    (r.post id args out.slots).moves before after := by
+  obtain ⟨p,chosen,rfl⟩ := Option.map_eq_some'.mp linked
+  simp only [accepts,chosen,yes,if_true] at h
+  obtain ⟨key,actual,moves⟩ := h
+  have identity_ : p.key? args out = some id := by
+    change (if p.contract.fresh then out.slots[p.handle]! else args[p.handle]!) = word id at key_
+    simp [Port.key?,Provider.observe,p.resource,yes,key_,word]
+  cases Option.some.inj (actual.symm.trans identity_)
+  exact moves
+
 theorem Binding.transport (c : Binding p q op)
     (h : accepts c.body.callee.decl (op.raw id item false) out before after) :
     op.transfers c.element id item out before after := by
-  unfold accepts at h
   unfold Operation.transfers
   by_cases ok : out.ok
   rotate_left
-  · simpa [ok] using h
-  simp only [ok,if_true] at h ⊢
-  have link := c.port
-  rw [←link]
-  cases sel : port? c.body.callee.decl with
-  | none => simpa [sel] using h
-  | some port =>
-    rw [sel] at h link
-    obtain ⟨key,actual,moves⟩ := h
-    obtain ⟨pos,fresh⟩ := route_key (op := op) link.symm
-    change port.handle = 0 at pos
-    change port.contract.fresh = false at fresh
-    have identified : port.key? (op.raw id item false) out = some id := by
-      simp [Port.key?,Provider.observe,port.resource,pos,fresh,key_at,word]
-    cases Option.some.inj (actual.symm.trans identified)
-    exact moves
+  · simpa [accepts,ok] using h
+  rw [if_pos ok]
+  cases link : op.route c.element with
+  | none =>
+    have gone : port? c.body.callee.decl = none := by simpa using c.port.trans link
+    simpa [accepts,ok,gone] using h
+  | some route =>
+    obtain ⟨pos,fresh⟩ := route_key link
+    exact Route.transfers (c.port.trans link) ok (by simp [Route.identity,fresh,pos,key_at]) h
 
 /-- The linked port publishes through its own declared ABI and obeys
     the same raw transfer contract used by the hosted scheduler. -/
-structure Supply (c : Binding p q op) (oracle : Oracle σ) (bank : σ → Bank)
-    (id : UInt64) (item : Value) : Prop where
-  publish : ∀ m h out k, oracle (.external op.symbol) (op.raw id item false) m h out k →
-    Dialogue.Published c.body.callee.decl (op.raw id item false) out.ok out.slots
-  send : ∀ m h out k, oracle (.external op.symbol) (op.raw id item false) m h out k →
-    accepts c.body.callee.decl (op.raw id item false) out (bank h) (bank k)
+structure PortLaw (d : Proc) (symbol : String) (args : Slots) (oracle : Oracle σ) (bank : σ → Bank) : Prop where
+  publish : ∀ m h out k, oracle (.external symbol) args m h out k → Dialogue.Published d args out.ok out.slots
+  send : ∀ m h out k, oracle (.external symbol) args m h out k → accepts d args out (bank h) (bank k)
+
+abbrev Supply (c : Binding p q op) (oracle : Oracle σ) (bank : σ → Bank) (id : UInt64) (item : Value) :=
+  PortLaw c.body.callee.decl op.symbol (op.raw id item false) oracle bank
 
 end Vive.Core.Reference.Library.SharedCell

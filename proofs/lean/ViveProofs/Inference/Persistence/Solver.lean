@@ -18,26 +18,26 @@ attribute [infer_steps] Relates.pure Relates.get Relates.lift Preserving.error
   constructor
   intro q x z h
   cases h
-  exact ⟨.fresh q.store ty, rfl, rfl⟩
+  exact ⟨.fresh q.store ty, rfl, rfl, .fixed rfl⟩
 
 @[infer_steps] theorem typeOf_keeps (v) : Preserving (typeOf v) := by
   constructor
   intro q x z h
   cases h
-  exact ⟨.typeOf q.store v, rfl, rfl⟩
+  exact ⟨.typeOf q.store v, rfl, rfl, .fixed rfl⟩
 
 @[infer_steps] theorem root_keeps (v) : Preserving (Elaboration.root v) := by
   constructor
   intro q x z h
   cases h
-  exact ⟨.typeOf q.store v, rfl, rfl⟩
+  exact ⟨.typeOf q.store v, rfl, rfl, .fixed rfl⟩
 
 @[infer_steps] theorem equate_keeps (site e) : Preserving (equate site e) := by
   constructor
   intro q x z h
   unfold Reads equate at h
   cases step : q.store.solve e <;> rw [step] at h <;> cases h
-  exact ⟨.solve step, rfl, rfl⟩
+  exact ⟨.solve step, rfl, rfl, .fixed rfl⟩
 
 @[infer_steps] theorem unify_keeps (s a b) : Preserving (unify s a b) := equate_keeps ..
 @[infer_steps] theorem specify_keeps (s v t) : Preserving (specify s v t) := equate_keeps ..
@@ -70,8 +70,9 @@ theorem known_value (h : Reads (known site i msg) q t z) : (q.store.typeOf i).1 
   retains_types
 
 @[infer_steps] theorem require_keeps (c) : Preserving (require c) := by
-  unfold require
-  retains_types
+  apply Relates.modify
+  intro q
+  exact ⟨.refl _, rfl, rfl, .demanded q c⟩
 
 @[infer_steps] theorem stored_keeps (e) : Preserving (stored e) := by
   unfold stored
@@ -128,7 +129,7 @@ private theorem no_atSite : ¬Reads (atSite s code msg) q (v : α) z := by intro
   intro q x z h
   simp [ViveProofs.Parser.reads_ite, no_atSite, reads_set, and_assoc, exists_eq_left', exists_and_left] at h
   obtain ⟨_,rfl⟩ := h
-  exact Progress.fixed rfl rfl rfl
+  exact Progress.fixed rfl rfl rfl rfl
 
 @[infer_steps] theorem bindObservation_keeps (t) : Preserving (bindObservation t) := by
   unfold bindObservation
@@ -138,7 +139,7 @@ private theorem no_atSite : ¬Reads (atSite s code msg) q (v : α) z := by intro
   intro q x z h
   simp [ViveProofs.Parser.reads_ite, no_atSite, reads_set, and_assoc, exists_eq_left', exists_and_left] at h
   obtain ⟨_,rfl,_⟩ := h
-  exact Progress.fixed rfl rfl rfl
+  exact Progress.fixed rfl rfl rfl rfl
 
 @[infer_steps] theorem awaitObservation_keeps (t) : Preserving (awaitObservation t) := by
   constructor
@@ -146,16 +147,16 @@ private theorem no_atSite : ¬Reads (atSite s code msg) q (v : α) z := by intro
   simp only [awaitObservation, reads_bind, ViveProofs.Parser.reads_get, and_assoc, exists_eq_left'] at h
   cases found : q.locals[t.text]? <;> simp [found, ViveProofs.Parser.reads_ite, no_atSite, reads_set, and_assoc, exists_eq_left', exists_and_left] at h
   obtain ⟨_,_,_,rfl,_⟩ := h
-  exact Progress.fixed rfl rfl rfl
+  exact Progress.fixed rfl rfl rfl rfl
 
-private theorem checkConstraint_keeps (p c) : Preserving (checkConstraint p c) := by
+theorem checkConstraint_keeps (p c) : Preserving (checkConstraint p c) := by
   constructor
   intro q x z h
   unfold Reads checkConstraint at h
   dsimp only at h
-  have read := Retains.typeOf q.store c.subject.2
+  have read := Update.typeOf q.store c.subject.2
   repeat' first
-    | (cases h <;> exact ⟨read, rfl, rfl⟩)
+    | (cases h <;> exact ⟨read, rfl, rfl, .fixed rfl⟩)
     | split at h
 
 private theorem checkUses_keeps (uses) : Preserving (checkUses uses) := by
@@ -172,7 +173,7 @@ private theorem checkUses_keeps (uses) : Preserving (checkUses uses) := by
   | ok store =>
     rw [solved] at ok
     have check := (checkUses_keeps q.constraints).success ok
-    have start : Progress q {q with store} := ⟨.defaults solved, rfl, rfl⟩
+    have start : Progress q {q with store} := ⟨.defaults solved, rfl, rfl, .fixed rfl⟩
     exact start.then check
 
 end ViveProofs.Inference.Persistence

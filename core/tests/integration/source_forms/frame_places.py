@@ -212,9 +212,69 @@ end
     );
   }
 end
+
+fragment Complete()
+  return ok(result = end);
+
+proc generated in val end:word result?:word ok = result err =
+  surface\tframe {
+    /* These rows are hidden from import, family and header discovery.
+import missing.vive
+  expand Missing()
+family Broken
+fragment Bad
+instantiate Nothing
+codes Fake lookup missing
+static for name in nowhere
+fn broken
+proc broken
+signature bad
+    */
+    expand Complete()
+  }
+end
+
+private fn adjust(edit x)
+/* The closing row also contains a live update.
+private fn adjust(garbage)
+import missing.vive
+  */ x +%= 3
+
+proc inferred in val x:word value?:word ok = value err =
+  set value x
+  call adjust value -> good bad
+good:
+  return ok
+bad:
+  return err
+end
 """)
-    for name in ('value', 'physical'):
+    for name in ('value', 'physical', 'generated'):
         run_cases(source, name, work, [(7, 7), (2**64 - 1, 2**64 - 1)])
+    run_cases(source, 'inferred', work, [(4, 7), (2**64 - 1, 2)])
+
+
+def generated_exchange(work):
+    source = work / 'exchange.vive'
+    source.write_text("""private record Group stamp:word derive forget
+private proc mark in groups:buffer<Group> val x:word ok = err =
+  surface frame {
+    groups[0].stamp = x;
+    return ok;
+  }
+end
+
+fn stamped(x:word) -> result:word
+  let groups:buffer<Group>
+  buffer.init groups 1 ?
+  on fail drop(groups)
+  row = Group(0)
+  buffer.put groups row ?
+  invoke mark groups x ?
+  result = groups[0].stamp
+  drop groups
+""")
+    run_cases(source, 'stamped', work, [(7, 7), (2**64 - 1, 2**64 - 1)])
 
 
 def main():
@@ -233,6 +293,7 @@ def main():
         edit_origins(work)
         imported_split(work)
         embedded_markers(work)
+        generated_exchange(work)
         mixed_calls(work)
         selector_shadowing(work)
         packed_words(work)

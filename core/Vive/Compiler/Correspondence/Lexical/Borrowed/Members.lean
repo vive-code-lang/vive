@@ -14,17 +14,21 @@ structure Family where
   symbol : String → String
   members : List String
 
-def Definition.profile (d : Definition) (name : String) : Profile :=
-  ⟨name,d.decl.params.length,d.decl.params,d.decl.body.result⟩
+def Family.routes (b : Family) : Routes.Table := Routes.fromGraph b.graph (b.members.map b.symbol)
+
+def Definition.profile (d : Definition) (b : Family) (key : String) : Profile :=
+  let name := b.symbol key
+  ⟨name,d.decl.params.length,d.decl.params,d.decl.body.result,b.routes,Routes.admits b.graph name⟩
 
 def Family.imports (f : Family) (d : Definition) : Imports
   | .procedure n _ => do
     let key ← d.resolve n
-    if key ∈ f.members then return (← f.program key).profile (f.symbol key)
+    if key ∈ f.members then return (← f.program key).profile f key
     none
   | .access .. => none
 
 structure Member (b : Family) (key : String) where
+  listed : key ∈ b.members
   defn : Definition
   body : b.program key = some defn
   proc : CheckedProc
@@ -32,7 +36,7 @@ structure Member (b : Family) (key : String) where
   internal : proc.decl.nativeLeaf = none
   valid : Verified defn.decl proc (b.imports defn)
 
-abbrev Member.profile (m : Member b key) := m.defn.profile (b.symbol key)
+abbrev Member.profile (m : Member b key) := m.defn.profile b key
 def Family.Closed (b : Family) := ∀ key ∈ b.members, Nonempty (Member b key)
 
 theorem Family.Closed.imported {b : Family} (ok : b.Closed) (h : b.imports d req = some sig) :

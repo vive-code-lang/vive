@@ -23,16 +23,19 @@ theorem original_of_name (plain : '$' ∉ key.toList) : Original key := by
   simp [marker]
 
 structure Across (q z : Problem) : Prop where
-  store : Retains q.store z.store
+  update : Update q.store z.store
   env : z.env = q.env
+  carries : Carries q z
   source : ∀ key, Original key → z.signatures[key]? = q.signatures[key]?
 
-theorem Progress.across (h : Progress q z) : Across q z := ⟨h.store, h.env, by rw [h.signatures]; intros; rfl⟩
+theorem Across.store (h : Across q z) : Retains q.store z.store := h.update.retains
+
+theorem Progress.across (h : Progress q z) : Across q z := ⟨h.update, h.env, h.carries, by rw [h.signatures]; intros; rfl⟩
 
 theorem Across.refl (q : Problem) : Across q q := (Progress.refl q).across
 
 theorem Across.then (h : Across q z) (k : Across z u) : Across q u :=
-  ⟨h.store.then k.store, k.env.trans h.env, fun name orig => (k.source name orig).trans (h.source name orig)⟩
+  ⟨h.update.then k.update, k.env.trans h.env, h.carries.then k.carries, fun name orig => (k.source name orig).trans (h.source name orig)⟩
 
 theorem Across.signature (h : Across q z) (source : Original w.decl.name.text) :
     Persistence.signature z w = Persistence.signature q w := by
@@ -41,7 +44,7 @@ theorem Across.signature (h : Across q z) (source : Original w.decl.name.text) :
 
 theorem Across.add (q : Problem) (sig : Signature) (base : String) (i : Nat) :
     Across q {q with signatures := q.signatures.insert (base ++ "$instance" ++ toString i) sig} :=
-  ⟨.refl _, rfl, fun name orig => by
+  ⟨.refl _, rfl, .fixed rfl, fun name orig => by
     simp only [Std.HashMap.getElem?_insert, beq_iff_eq, orig base i, ↓reduceIte]⟩
 
 theorem Progress.signature (h : Progress q z) (w : Work) : Persistence.signature z w = Persistence.signature q w := by

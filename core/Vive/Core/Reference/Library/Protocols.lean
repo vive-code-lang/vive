@@ -2,6 +2,7 @@
 import Vive.Core.Reference.Library.Construction
 import Vive.Core.Reference.Library.SharedEdit
 import Vive.Core.Reference.Library.SharedCell
+import Vive.Core.Reference.Library.TaskGroup
 import Vive.Core.Reference.Library.Cancellation.Provider
 import Vive.Core.Reference.Library.ReadJobs.Provider
 

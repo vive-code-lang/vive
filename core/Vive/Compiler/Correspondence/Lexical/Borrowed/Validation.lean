@@ -13,7 +13,8 @@ private def member (b : Family) (verify : Verifier b.program) (key : String) : R
   let (⟨d,src⟩,hints) ← verify.read key
   let ⟨q,sym,internal⟩ ← Verifier.worker b.graph (b.symbol key)
   let checked ← validate (← hints q) d.decl q (b.imports d)
-  return ⟨d,src,q,sym,internal,checked.down⟩
+  if listed : key ∈ b.members then return ⟨listed,d,src,q,sym,internal,checked.down⟩
+  throw s!"unknown family member '{key}'"
 
 structure Certificate (program : Program) (graph : Checked) (name target : String) where
   symbol : String → String

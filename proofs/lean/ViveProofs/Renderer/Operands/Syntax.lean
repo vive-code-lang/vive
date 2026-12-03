@@ -50,17 +50,35 @@ theorem WordCode.atom (code : WordCode s ts expr) : Lexer.Atom s ts := by
     · exact obj.atom.start
   | constant n => exact Lexer.constant n
 
-theorem place (e : Emitter) (i : Nat) : ∃ ts p, ObjectCode (e.place i) ts p := by
-  apply Places.generated e i (P := fun s => ∃ ts p, ObjectCode s ts p)
+def root : Place → String
+  | .name name => name
+  | .deref p | .field p _ => root p
+
+/-- Variable references in emitted operands start from numbered
+    slot homes, avoiding the statement's unnumbered temporaries. -/
+def Uses (scope : String → Prop) : Expr → Prop
+  | .load (.outer p) => scope (root p)
+  | .cast _ x => Uses scope x
+  | .literal .. => True
+  | _ => False
+
+theorem place_issued (e : Emitter) (i : Nat) : ∃ ts p, ObjectCode (e.place i) ts p ∧ numbered? (root p) := by
+  apply Places.generated e i (P := fun s => ∃ ts p, ObjectCode s ts p ∧ numbered? (root p))
   · intro stem member n
-    exact ⟨_,_,.name (slot e (by simp at member; rcases member with rfl|rfl|rfl <;> decide) n)⟩
+    have valid : stem ∈ stems := by simp at member; rcases member with rfl|rfl|rfl <;> decide
+    exact ⟨_,_,.name (slot e valid n),issued_slot e valid n⟩
   · intro n
-    exact ⟨_,_,.indirect (.name (slot e (by decide) n))⟩
-  · rintro s ⟨ts,p,base⟩ n
+    have valid : "a" ∈ stems := by decide
+    exact ⟨_,_,.indirect (.name (slot e valid n)),issued_slot e valid n⟩
+  · rintro s ⟨ts,p,base,home⟩ n
     rw [show ".f" = "." ++ "f" from rfl,←String.append_assoc s "." "f",String.append_assoc (s++".")]
-    exact ⟨_,_,base.field (field n)⟩
-  · rintro s ⟨ts,p,base⟩
-    exact ⟨_,_,.group base⟩
+    exact ⟨_,_,base.field (field n),home⟩
+  · rintro s ⟨ts,p,base,home⟩
+    exact ⟨_,_,.group base,home⟩
+
+theorem place (e : Emitter) (i : Nat) : ∃ ts p, ObjectCode (e.place i) ts p := by
+  obtain ⟨ts,p,spelled,_⟩ := place_issued e i
+  exact ⟨ts,p,spelled⟩
 
 theorem contents {e : Emitter} (ok : e.contents slot_ = .ok view) : ∃ ts p, ObjectCode view ts p := by
   obtain ⟨ts,p,code⟩ := place e slot_
@@ -69,17 +87,20 @@ theorem contents {e : Emitter} (ok : e.contents slot_ = .ok view) : ∃ ts p, Ob
   · exact ⟨_,_,code.indirect⟩
   · exact ⟨_,_,code⟩
 
-theorem arg (e : Emitter) (a : Vive.Core.Arg) : ∃ ts x, WordCode (e.arg a) ts x := by
+theorem arg_issued (e : Emitter) (a : Vive.Core.Arg) :
+    ∃ ts x, WordCode (e.arg a) ts x ∧ Uses (fun s => numbered? s) x := by
   unfold Emitter.arg Vive.C.word
   cases a with
-  | lit n =>
-    change ∃ ts x, WordCode ("UINT64_C(" ++ toString n ++ ")") ts x
-    exact ⟨_,_,.constant n.toNat⟩
+  | lit n => exact ⟨_,_,.constant n.toNat,True.intro⟩
   | reg i =>
-    obtain ⟨ts,p,base⟩ := place e i
+    obtain ⟨ts,p,base,home⟩ := place_issued e i
     dsimp only
     split
-    · exact ⟨_,_,.widen base⟩
-    · exact ⟨_,_,.load base⟩
+    · exact ⟨_,_,.widen base,home⟩
+    · exact ⟨_,_,.load base,home⟩
+
+theorem arg (e : Emitter) (a : Vive.Core.Arg) : ∃ ts x, WordCode (e.arg a) ts x := by
+  obtain ⟨ts,x,spelled,_⟩ := arg_issued e a
+  exact ⟨ts,x,spelled⟩
 
 end ViveProofs.Renderer.Operands

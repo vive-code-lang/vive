@@ -16,7 +16,7 @@ structure Declaration (g : ModuleGraph) (u : UnitSource) (d : Decl) (src : Funct
   value : out.value = .function actual
   origin : Origin g u d src actual
 
-private theorem single {g : ModuleGraph} (ok : linkGraph g hasLibrary = .ok linked)
+theorem unqualified {g : ModuleGraph} (ok : linkGraph g hasLibrary = .ok linked)
     (direct : (Names.collect g).qualifiedTypes = false) : ∃ pre, Collect g pre ∧ linked = pre.linked := by
   unfold linkGraph at ok
   obtain ⟨_,_,ok⟩ := Vive.Core.Result.bind_ok ok
@@ -30,12 +30,13 @@ theorem linked (ok : linkGraph g hasLibrary = .ok out) (unit : u ∈ g.modules)
     ∃ r f, Placed u r out.units ∧ Declaration g u d fn out.publicDeclarations r f := by
   cases q : (Names.collect g).qualifiedTypes with
   | false =>
-    obtain ⟨pre,run,rfl⟩ := single ok q
+    obtain ⟨pre,run,rfl⟩ := unqualified ok q
     obtain ⟨r,made,place,req⟩ := collected run u unit d source
     simp [rename,q,pure,Except.pure] at made
     cases made
     have direct : ¬forwarding fn := fun h => by have := (req fn shape h).1; simp [q] at this
-    exact ⟨_,_,place,by simp [outputName,q],rfl,Or.inl,shape,.self direct⟩
+    have raw : Renamed g u d fn := ⟨d,by simp [rename,q,pure,Except.pure],shape⟩
+    exact ⟨_,_,place,by simp [outputName,q],rfl,Or.inl,shape,.self direct raw⟩
   | true =>
     obtain ⟨pre,state,run,checked,eq⟩ := Forward.member ok q
     obtain ⟨r,made,place,req⟩ := collected run u unit d source

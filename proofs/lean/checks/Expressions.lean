@@ -70,3 +70,18 @@ run_cmd
   let some (_,none,final) := (Borrowed.Program.ofModule edited.front.checked).evaluate 2 "ordered" args mem
     | throwError "expected an out-of-bounds store refusal"
   unless final.regions[0]!.data == #[99,9,11,71] do throwError "lost or reordered writes before the refused store"
+
+  -- The mutable window starts inside a borrowed subregion.
+  let slice ← IO.ofExcept (Views.certifyFiles bytes "window")
+  let args : Borrowed.Actuals := [.view (.bytes ⟨0,1,2⟩),.word 1,.word 2,.word 0,.word 7]
+  let some (_,some [7],final) := (Borrowed.Program.ofModule slice.front.checked).evaluate 2 "window" args mem
+    | throwError "expected a successful store inside the slice"
+  unless final.regions[0]!.data == #[99,8,7,71] do throwError "incorrect nested byte offset"
+
+  -- The imported callee checks the first word of the projected
+  -- interval. The generated frame restores the borrowed parent.
+  let words ← Vive.Source.load "../../surface/tests/libraries/word-spans/module-dag/right.vive"
+  let slice ← IO.ofExcept (Views.certifyFiles words "small")
+  let args : Borrowed.Actuals := [.view (.words #[256,23].toSubarray),.word 1,.word 2]
+  let some (_,some [23],_) := (Borrowed.Program.ofModule slice.front.checked).evaluate 2 "small" args {}
+    | throwError "incorrect projection into the imported callee"

@@ -239,23 +239,23 @@ theorem observed_iff {p : Checked} :
 /-- The conditions for interpreting this typed graph on the sequential
     machine. A reached call has already been instantiated, and the
     physical tag word can encode every declared alternative. -/
-structure Serial (g : Checked) (name : String) (n : Typing.Notes) (policy : RunPolicy) : Prop where
+structure Serial (g : Checked) (name : String) (n : Typing.Notes) : Prop where
   typed : Typing.WellTyped g name n
-  dispatch : Typed.Dispatch g name n policy
+  dispatch : Typed.Dispatch g name n
   concrete : Typed.Instantiated g name n
   tags : Typed.WordTags g.records
   instructions : Typed.Sequential g name n
   ordinary : g.procs.any Capabilities.usesSchedule = false
 
-theorem Serial.lowered (code : Typed.Lowered g) (typed : Typing.WellTyped g name n) (admit : policy.admitParallel)
-    (tags : Typed.WordTags g.records) (ordinary : Typed.Unscheduled g) : Serial g name n policy :=
-  ⟨typed, code.dispatch typed admit, code.mono.instantiated typed, tags, code.keys.sequential ordinary typed, ordinary⟩
+theorem Serial.lowered (code : Typed.Lowered g) (typed : Typing.WellTyped g name n)
+    (tags : Typed.WordTags g.records) (ordinary : Typed.Unscheduled g) : Serial g name n :=
+  ⟨typed, code.dispatch typed, code.mono.instantiated typed, tags, code.keys.sequential ordinary typed, ordinary⟩
 
 theorem Prepared.serial (prep : Prepared p name g proc) (typed : Typing.WellTyped g name n)
-    (admit : policy.admitParallel) (mono : Typed.Monomorphic g) (keys : Typed.NoKeys g)
-    (tags : Typed.WordTags g.records) (ordinary : Typed.Unscheduled g) : Serial g name n policy := by
+    (mono : Typed.Monomorphic g) (keys : Typed.NoKeys g)
+    (tags : Typed.WordTags g.records) (ordinary : Typed.Unscheduled g) : Serial g name n := by
   obtain ⟨_, done, rfl⟩ := prep.specialized
-  exact .lowered ⟨mono, (Typed.MethodArity.specialized done).decline typed, keys⟩ typed admit tags ordinary
+  exact .lowered ⟨mono, (Typed.MethodArity.specialized done).decline typed, keys⟩ typed tags ordinary
 
 theorem Prepared.interned (prep : Prepared p name g proc) : ByteLiterals.Interned g := by
   obtain ⟨_, made, rfl⟩ := prep.specialized
@@ -268,7 +268,7 @@ theorem Prepared.forms (prep : Prepared p name g proc) (forms : RecordForms p.re
 /-- Every prefix of the actual interpreter carries the original input
     interpretation and the types of resources minted since entry. -/
 theorem Prepared.prefix_ (prep : Prepared p name g proc) (forms : RecordForms p.records)
-    (serial : Serial g name n policy) (bound : Initial g proc.decl xs args m)
+    (serial : Serial g name n) (bound : Initial g proc.decl xs args m)
     (run : Provider.Prefix g policy oracle proc args m host f stack current state) :
     ∃ r, Typed.Later (context (table g xs)) r ∧ Typed.Stores r g m current ∧
       ∃ start, @Typed.Active r g name n policy f.proc start f.pc f.slots := by
@@ -278,7 +278,7 @@ theorem Prepared.prefix_ (prep : Prepared p name g proc) (forms : RecordForms p.
     prep.resolved (bound.inputs (host_products layouts) serial.typed prep.resolved) run
 
 theorem Prepared.comparison (prep : Prepared p name g proc) (forms : RecordForms p.records)
-    (serial : Serial g name n policy) (bound : Initial g proc.decl xs args m)
+    (serial : Serial g name n) (bound : Initial g proc.decl xs args m)
     (run : Provider.Prefix g policy oracle proc args m host f stack current state)
     (site : f.proc.code[f.pc]? = some (.step (.host (.textEq i j)) y z)) :
     Comparison g xs policy f.slots current i j := by
@@ -286,11 +286,11 @@ theorem Prepared.comparison (prep : Prepared p name g proc) (forms : RecordForms
   exact HostEntry.comparison bound later stored active serial.typed site
 
 theorem Prepared.callable (prep : Prepared p name g proc) (forms : RecordForms p.records)
-    (serial : Serial g name n policy) (bound : Initial g proc.decl xs args m) :
+    (serial : Serial g name n) (bound : Initial g proc.decl xs args m) :
     Typed.Outcome g.records proc.decl (Scheduler.callable g proc args policy fuel m) := by
   have layouts := prep.forms forms
   have values := bound.inputs (host_products layouts) serial.typed prep.resolved
-  have ready := Typed.execution_stores (fuel := fuel) serial.typed serial.dispatch serial.concrete layouts serial.tags
+  have ready := Typed.execution_stores (policy := policy) (fuel := fuel) serial.typed serial.dispatch serial.concrete layouts serial.tags
     serial.instructions (Typed.Internal.of_closed prep.closed).calls (bound.stores prep.interned) prep.resolved values
   simpa [Scheduler.callable, serial.ordinary] using ready
 
@@ -303,9 +303,9 @@ inductive Response (g : Checked) (q : CheckedProc) (inputs : List HostInput) (po
     complete public report. This includes allocation refusal and explicit
     fault. Each successful scalar read has its issued declaration type. -/
 theorem Prepared.response (prep : Prepared p name g proc) (forms : RecordForms p.records)
-    (serial : Serial g name n policy) (bound : Initial g proc.decl xs args m) :
+    (serial : Serial g name n) (bound : Initial g proc.decl xs args m) :
     Response g proc xs policy fuel (runHostObserved p name xs fuel policy) := by
-  have outcome := prep.callable (fuel := fuel) forms serial bound
+  have outcome := prep.callable (policy := policy) (fuel := fuel) forms serial bound
   cases done : Scheduler.callable g proc args policy fuel m with
   | error msg =>
     rw [done] at outcome
@@ -321,12 +321,12 @@ theorem Prepared.response (prep : Prepared p name g proc) (forms : RecordForms p
     exact .reported call
 
 theorem file_response (compiled : Vive.Compiler.fromFiles files = .ok p) (prep : Prepared p name g proc)
-    (serial : Serial g name n policy) (bound : Initial g proc.decl xs args m) :
+    (serial : Serial g name n) (bound : Initial g proc.decl xs args m) :
     Response g proc xs policy fuel (runHostObserved p name xs fuel policy) :=
   prep.response (Vive.Compiler.file_forms compiled) serial bound
 
 theorem source_response (compiled : Vive.Compiler.fromSource text = .ok p) (prep : Prepared p name g proc)
-    (serial : Serial g name n policy) (bound : Initial g proc.decl xs args m) :
+    (serial : Serial g name n) (bound : Initial g proc.decl xs args m) :
     Response g proc xs policy fuel (runHostObserved p name xs fuel policy) :=
   prep.response (Vive.Compiler.source_forms compiled) serial bound
 
@@ -334,15 +334,42 @@ theorem source_response (compiled : Vive.Compiler.fromSource text = .ok p) (prep
     The shape of the interpreter slots, ordered region table and initial
     store all follow from the host binding. -/
 theorem run_typed (prep : Prepared p name g proc) (forms : RecordForms p.records)
-    (serial : Serial g name n policy) (values : ValidInputs g.records proc.decl.args xs) :
+    (serial : Serial g name n) (values : ValidInputs g.records proc.decl.args xs) :
     Response g proc xs policy fuel (runHostObserved p name xs fuel policy) := by
   obtain ⟨_, _, bound⟩ := (initial_iff g proc.decl).mpr values
   exact prep.response forms serial bound
 
 theorem run_files (compiled : Vive.Compiler.fromFiles files = .ok p) (prep : Prepared p name g proc)
-    (serial : Serial g name n policy) (values : ValidInputs g.records proc.decl.args xs) :
+    (serial : Serial g name n) (values : ValidInputs g.records proc.decl.args xs) :
     Response g proc xs policy fuel (runHostObserved p name xs fuel policy) :=
   run_typed prep (Vive.Compiler.file_forms compiled) serial values
+
+theorem Serial.image (h : Execution.Image g name) (typed : Typing.WellTyped g name n)
+    (tags : Typed.WordTags g.records) (ordinary : Typed.Unscheduled g) :
+    Serial g name n :=
+  ⟨typed, h.dispatch typed, (h.code.executable typed).instantiated, tags,
+    (h.code.executable typed).sequential typed ordinary, ordinary⟩
+
+/-- A freshly named file selection and the public host runner force the
+    same specialization. The host then applies assembly refusal. -/
+theorem Prepared.generated {files : Vive.Source.Files} {t : Surface.Translation files name}
+    (prep : Prepared t.input name graph proc) (fresh : t.selected.named ≠ []) :
+    graph = t.selected.graph.declineAssembly := by
+  have forced := Checked.reachableNamed_forced t.selected.reachableNamed fresh
+  obtain ⟨_,done,rfl⟩ := prep.specialized
+  rw [Except.ok.inj (done.symm.trans forced)]
+
+theorem run_generated {files : Vive.Source.Files} (t : Surface.Translation files name)
+    (fresh : t.selected.named ≠ []) (helpers : Correspondence.Selection.ResolvedProgram t.selected.selection.keys.library)
+    (made : prepareHostEntry t.input name = .ok e) (typed : Typing.WellTyped e.program name n)
+    (tags : Typed.WordTags e.program.records) (ordinary : Typed.Unscheduled e.program)
+    (values : ValidInputs e.program.records e.proc.decl.args xs) :
+    Response e.program e.proc xs policy fuel (runHostObserved t.input name xs fuel policy) := by
+  have prep := Prepared.checked made
+  have same := prep.generated fresh
+  have selected := (Execution.Image.translation t helpers).decline (same ▸ typed)
+  rw [← same] at selected
+  exact run_files t.loaded prep (.image selected typed tags ordinary) values
 
 /-- Every ID in the owner count occurs once in the release stream. Release
 order may differ from creation order. No live capacity remains at the host. -/

@@ -16,6 +16,8 @@ open Core.IR (WordRelation)
 inductive Binding where
   | named (name : String)
   | subject
+  | first
+  | stop
   | cursor
   | limit
   deriving Repr, DecidableEq, Inhabited
@@ -25,6 +27,8 @@ instance : Coe String Binding := ⟨.named⟩
 instance : ToString Binding where
   toString
     | .named name => name
+    | .first => "window start"
+    | .stop => "window stop"
     | .subject => "match subject"
     | .cursor => "loop cursor"
     | .limit => "loop limit"
@@ -148,10 +152,22 @@ private def viewName? (fn : Surface.CheckedFunction) : Surface.Expr → Option S
     return n.text
   | _ => none
 
-private def actuals (name : String) (args : Array (Scalar ⊕ Loan)) :=
-  let values := args.toList.filterMap (Sum.elim some (fun _ => none))
-  let views := args.toList.filterMap (Sum.elim (fun _ => none) some)
-  Scalar.invoke (.procedure name views) values
+/-- Evaluate the endpoints once, in order. Check their order before
+    requesting the parent's length. Later operands run after both
+    checks have accepted this half-open range. -/
+def Scalar.window (root : String) (first stop : Scalar) : Scalar :=
+  let lo := Scalar.var .first
+  let hi := Scalar.var .stop
+  let size := Scalar.invoke (.access root .length) []
+  let fits := Scalar.choose (.compare .atMost hi size) (.tuple [lo,hi]) .refuse
+  .withVar .first first (.withVar .stop stop (.choose (.compare .atMost lo hi) fits .refuse))
+
+private def loan? (fn : Surface.CheckedFunction) : Surface.Expr → Option Loan
+  | .window base .. => (viewName? fn base).map fun n => ⟨n,true⟩
+  | expr => (viewName? fn expr).map fun n => ⟨n,false⟩
+
+private def actuals (name : String) (args : Array (Option Scalar × Option Loan)) :=
+  Scalar.invoke (.procedure name (args.toList.filterMap Prod.snd)) (args.toList.filterMap Prod.fst)
 
 def scalarDomain (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (s : Surface.Site) : Result Domain := do
   Domain.read types (← typeOf fn s)
@@ -198,6 +214,9 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
     let expr ← read types fn arg
     if types.isOutcome t then return .propagate (← Propagation.read types t fn.result) expr
     return expr
+  | .window base _ first stop =>
+    let some name := viewName? fn base | throw "expected a window on an incoming view"
+    return .window name (← read types fn first) (← read types fn stop)
   | .index root _ pos =>
     let index ← read types fn pos
     if let some n := viewName? fn root then return .invoke (.access n .element) [index]
@@ -227,8 +246,9 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
       throw "conversion requires one operand"
     | some (.procedure n) =>
       let operands ← args.mapM fun arg => do
-        if let some name := viewName? fn arg then return Sum.inr (Loan.mk name false)
-        return Sum.inl (← read types fn arg)
+        let loan := loan? fn arg
+        if loan.any (!·.window) then return (none,loan)
+        return (some (← read types fn arg),loan)
       return actuals n operands
     | some (.record ty) =>
       let fields ← args.mapM (read types fn)

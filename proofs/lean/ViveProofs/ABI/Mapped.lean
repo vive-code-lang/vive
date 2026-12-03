@@ -1,0 +1,116 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.ABI.Mapped.Publication
+import ViveProofs.ABI.Inputs
+import ViveProofs.Exports.Source
+import ViveProofs.Exports.Emission
+import ViveProofs.Renderer.Views.Runtime
+
+/-!
+# Borrowing application records from C (VC-013)
+
+Read the application mapping and issue the ordinary native export
+from the captured input. Its parsed guards decide exactly the sizes
+and loans declared for this boundary. Use the same runtime helper
+certificate as the public byte-view proof. The host supplies the
+physical C layout, initialized members and the actual worker behavior.
+-/
+namespace ViveProofs.ABI.Mapped
+open Vive.Core
+open Vive.Compiler.Rendered (Request)
+open Vive.C.Mapped (Heap Kind Wrapper Worker Footprints)
+open Vive.C.Scalar (Store TupleResult)
+open Vive.HostView.C (Binding)
+open Native
+
+def request (symbol : String) (byValue : Bool) (b : Binding) : Request :=
+  {symbol,options := {cBinding := some b, valueRoots := if byValue then [symbol] else []}}
+
+structure Export (input : Checked) (name : String) (req : Request) where
+  binding : Binding
+  mapped : req.options.cBinding = some binding
+  graph : Checked
+  selected : ∃ ns, input.prepareRoots name = .ok (graph,ns)
+  proc : CheckedProc
+  found : graph.procedure name = .ok proc
+  product : Vive.C.Export
+  emitted : req.emit input name = .ok product
+  result : MappedC.Public graph.records binding proc (req.options.valueRoots.contains req.symbol) product
+
+def certify (input : Checked) (name : String) (req : Request) : Result (Export input name req) := do
+  match b : req.options.cBinding with
+  | none => throw "missing C application mapping"
+  | some binding =>
+    let ⟨(graph,ns),selected⟩ ← Inputs.get (input.prepareRoots name)
+    let ⟨proc,found⟩ ← Inputs.get (graph.procedure name)
+    let ⟨unit,emitted⟩ ← Inputs.get (req.emit input name)
+    let proof ← MappedC.read graph.records binding proc (req.options.valueRoots.contains req.symbol) unit
+    return ⟨binding,b,graph,⟨ns,selected⟩,proc,found,unit,emitted,proof⟩
+
+structure Files (files : Vive.Source.Files) (spec name symbol : String) (style : Bool) where
+  input : Checked
+  built : Vive.Compiler.fromFiles files = .ok input
+  binding : Binding
+  parsed : Binding.parse spec = .ok binding
+  issued : Export input name (request symbol style binding)
+
+def certifyFiles (files : Vive.Source.Files) (spec name symbol : String) (style := false) :
+    Result (Files files spec name symbol style) := do
+  let ⟨input,built⟩ ← Inputs.get (Vive.Compiler.fromFiles files)
+  let ⟨binding,parsed⟩ ← Inputs.get (Binding.parse spec)
+  return ⟨input,built,binding,parsed,← certify input name (request symbol style binding)⟩
+
+def run (product : Vive.C.Export) (inputs : List Kind) (header : String) (clang : Bool)
+    (hints : Vive.C.Scalar.Helpers) (heap : Heap) (worker : Worker) (caller : Store) : Option TupleResult := do
+  let text ← product.unit.definitions.getLast?
+  let wrap ← Vive.C.Mapped.Parser.parse inputs text
+  let runtime ← Vive.C.Views.Runtime.Parser.library clang header
+  return wrap.run (runtime.link hints) heap worker caller
+
+namespace Export
+variable (c : Export input name req)
+
+def image := c.result.image
+def wrapper := c.image.wrapper
+def loans := c.wrapper.footprints
+def byValue (_c : Export input name req) := req.options.valueRoots.contains req.symbol
+
+theorem definition : req.emit input name = .ok c.product ∧ Exports.Occurs c.result.text c.product.code ∧
+    Vive.C.Mapped.Parser.parse c.image.args c.result.text = some c.wrapper ∧ c.wrapper.head.name = req.symbol := by
+  obtain ⟨_,_,_,_,pub_⟩ := Exports.emission c.emitted
+  exact ⟨c.emitted,Exports.inUnit _ (List.mem_of_getLast? c.result.last),c.image.parsed,c.image.name.trans pub_.symbol⟩
+
+variable (runtime : Vive.C.Views.Runtime.Checked clang header) (hints : Vive.C.Scalar.Helpers)
+include runtime hints
+
+private theorem linked : run c.product c.image.args header clang hints heap worker caller =
+    some (c.wrapper.run (runtime.library.link hints) heap worker caller) := by
+  simp [run,c.result.last,image,wrapper,c.result.image.parsed,runtime.parsed]
+
+variable (typed : c.loans.Sized heap)
+include typed
+
+theorem allows : Vive.C.Mapped.evaluate c.loans (runtime.library.link hints) heap c.wrapper.checks.sequence = some true ↔
+    c.loans.Admitted heap := permits c.image (Renderer.Views.Runtime.linked runtime hints) typed
+
+/-- Invalid extents, negative counts, null nonempty data or writable
+aliases refuse before the worker call and leave the caller cells alone. -/
+theorem refusal (invalid : ¬c.loans.Admitted heap) :
+    run c.product c.image.args header clang hints heap worker caller = some (Tuple.declined c.byValue c.image.count caller) := by
+  rw [c.linked runtime hints]
+  exact congrArg some (rejected c.image (Renderer.Views.Runtime.linked runtime hints) typed invalid worker caller)
+
+theorem invoke (ok : c.loans.Admitted heap) :
+    run c.product c.image.args header clang hints heap worker caller =
+      some (c.wrapper.finish heap (c.wrapper.invoke heap worker caller)) := by
+  rw [c.linked runtime hints]
+  exact congrArg some (admitted c.image (Renderer.Views.Runtime.linked runtime hints) typed ok worker caller)
+
+theorem stores (ok : c.loans.Admitted heap) (reply : c.wrapper.invoke heap worker caller = r)
+    (yes : c.wrapper.call.status.accepts r.status) (ready : c.wrapper.staged.mapM r.locals = some values)
+    (fields : ¬c.byValue → Tuple.Writable (c.wrapper.destinations heap) r.after_ c.image.count) :
+    ∃ result, run c.product c.image.args header clang hints heap worker caller = some result ∧
+      Tuple.Delivered c.byValue (c.wrapper.destinations heap) (values.map fun x => (x.toNat : Int)) r.after_ result :=
+  ⟨_,c.linked runtime hints,published c.image (Renderer.Views.Runtime.linked runtime hints) typed ok reply yes ready fields⟩
+
+end Export
+end ViveProofs.ABI.Mapped

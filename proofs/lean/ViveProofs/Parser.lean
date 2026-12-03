@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Logical.Certificate
 import ViveProofs.Parser.Total.Diagnostics
-import ViveProofs.Parser.Layout.Retained.Replay
+import ViveProofs.Parser.Layout.Retained.Physical
 import ViveProofs.Parser.Layout.Stack
 
 /-!
@@ -58,14 +58,23 @@ and `.shift` connect pending blocks with the EBNF offside rule.
 `Layout.lower_iff` supplies these tokens to the production frame
 lowerer with the selected header and exit names.
 
-`Layout.Retained.file_origin` and `package_origin` trace every logical
-worker returned by its catalog to a checked procedure and its original
-source. Captured text has a specific header map key and an exact body
-derivation. A prepared mixed module retains the same body at the
-declaration's line and column. A lifted worker is a helper produced
-by elaborating that source, with the same tokens and enclosing
-signature. Package lookup selects the first image publishing the name.
+The `Layout.Retained.file_frame` and `package_frame` theorems
+trace every framed catalog entry to its checked procedure. A window
+adapter with no original body retains its projection. Other entries
+identify a captured logical header, an embedded physical frame, or
+a prepared mixed-module declaration at the exact source site. A
+lifted worker, including a resident buffer edit, is a helper from
+elaborating that parent with the same tokens and enclosing signature.
+Package lookup selects the first image publishing the name.
+`file_origin` and `package_origin` specialize this result to logical
+bodies.
 `Captured.authored` identifies the exact indexed LF-delimited source
 interval. `AuthoredAt.step` shows that the forward loader at this row
 and header uses precisely the tokens in the retained catalog.
+The last visible arithmetic and namespace directives determine
+its exit metadata. `AuthoredAt.lower` reuses that metadata during
+forward lowering in the same ambient scope. `Embedded.authored` recovers
+the earlier Core procedure header and the later `surface frame`
+directive, with both indexed rows, the matched braced interval and
+the mixed scalar scan that produced the exact selected tokens.
 -/

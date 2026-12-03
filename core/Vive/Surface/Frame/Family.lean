@@ -3,6 +3,7 @@ import Vive.Surface.Frame.Operands
 import Vive.Surface.Frame.CodeColumns
 import Vive.Core.ByteLiterals
 import Vive.Surface.Frame.Substitution
+import Vive.Source.Comments
 import ViveCodeLookup
 
 namespace Vive.Surface.Frame
@@ -208,14 +209,15 @@ private def StaticBlock.arithmetic? (block : StaticBlock) (lines : Array String)
       if let some mode := arithmeticMode? (instantiate row bindings).toSubstring then return some mode
   return none
 
-/-- A declaration family contributes code only when instantiated in a module.
-    Its parameters occupy complete symbols or explicit name interpolations. -/
-def declarationFamilies (path source : String) : Except String DeclarationFamilies := do
-  let lines := (source.splitOn "\n").toArray
+private def collectFamilies (path : String) (lines : Array String) (hidden : Std.HashSet Nat) :
+    Except String DeclarationFamilies := do
   let mut families := {}
   let mut arithmetic := Source.WordArithmetic.checked
   let mut i := 0
   while i < lines.size do
+    if hidden.contains (i+1) then
+      i := i+1
+      continue
     let header := lines[i]!
     if header.startsWith "static for " then
       let block ← staticBlock path lines i
@@ -246,6 +248,11 @@ def declarationFamilies (path source : String) : Except String DeclarationFamili
     families := families.insert n.text ⟨args,body,path,i+1,indent,statements,arithmetic⟩
     i := stop
   return families
+
+/-- A declaration family contributes code only when instantiated in a module.
+    Its parameters occupy complete symbols or explicit name interpolations. -/
+def declarationFamilies (path source : String) : Except String DeclarationFamilies :=
+  collectFamilies path (source.splitOn "\n").toArray (Source.Comments.hidden source)
 
 private def application (path line : String) (number : Nat) (families : DeclarationFamilies) (statements := false) : Except String (String × DeclarationFamily × Std.HashMap String String) := do
   let read := do
@@ -325,9 +332,10 @@ private def codeLookup (path : String) (lines : Array String) (i : Nat) :
 def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) : Except String (Option Expansion) := do
   let mut rows : Array ExpandedRow := #[]
   let lines := (source.splitOn "\n").toArray
+  let hidden := Source.Comments.hidden source
   let defines := fun (s : String) => s.startsWith "family " || s.startsWith "fragment "
   let families ← if lines.any defines then do
-    let own ← declarationFamilies path source
+    let own ← collectFamilies path lines hidden
     pure (own.fold (fun env n f => env.insert n f) imports)
     else pure imports
   let mut arithmetic := Source.WordArithmetic.checked
@@ -335,7 +343,10 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
   let mut i := 0
   while h : i < lines.size do
     let line := lines[i]
-    if hasCodeLookup line.toSubstring then
+    if hidden.contains (i+1) then
+      rows := rows.push ⟨line,{number := i+1}⟩
+      i := i+1
+    else if hasCodeLookup line.toSubstring then
       let generated ← codeLookup path lines i
       rows := rows ++ generated.map (fun text => ⟨text,{number := i+1}⟩)
       expanded := true
@@ -372,13 +383,21 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
           rows := rows.push row
   let invokes := fun (row : ExpandedRow) => row.text.front.isWhitespace && row.text.trimLeft.startsWith "expand "
   if rows.any invokes then
+    -- Family instantiation changes physical row numbers. Route fragment
+    -- calls against the emitted text while retaining each original site.
+    let hidden := if expanded then Source.Comments.hidden (Expansion.pack rows).source else hidden
     let mut output := #[]
-    for row in rows do
+    for h : j in [:rows.size] do
+      let row := rows[j]
+      if hidden.contains (j+1) then
+        output := output.push row
+        continue
       let mut stack := [(row,([] : List String))]
       while !stack.isEmpty do
         let (current,active) := stack.head!
         stack := stack.tail!
         if invokes current then
+          expanded := true
           let origin := current.origin
           let file := origin.file.getD path
           let text := current.text
@@ -392,7 +411,7 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
             let part ← fragment.expandRow k bindings indentation
             stack := (part,n::active) :: stack
         else output := output.push current
-    return some (Expansion.pack output)
+    rows := output
   return if expanded then some (Expansion.pack rows) else none
 
 end Vive.Surface.Frame

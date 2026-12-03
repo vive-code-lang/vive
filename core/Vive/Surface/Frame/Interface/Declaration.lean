@@ -2,13 +2,12 @@
 import Vive.Surface.Frame.Logical
 import Vive.Surface.Frame.Data
 import Vive.Source.Procedure
+import Vive.Source.HeaderKinds
 
 /-! Readers for interface members, implementations and dynamic bindings. -/
 namespace Vive.Surface.Frame.Interface
 open Data (declarationLine)
 open Parser (takePrefix commaList manyWhile)
-
-def keywords := ["interface","impl","dynamic"]
 
 def applied (name : String) (args : List String) :=
   if args.isEmpty then name else name ++ "<" ++ String.intercalate "," args ++ ">"

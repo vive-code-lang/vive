@@ -297,6 +297,23 @@ private def framedEdits (catalog : Catalog) (p : Checked)
       throw (IO.userError s!"{name}: accepted stale code after changing {before} to {after}")
 
 private def framedSyntax : IO Unit := do
+  let (members,program) ← unit "codes Kind
+  Red
+end
+fn copy x:word -> y:word = x
+fn probe() -> out:word
+  static for k in Kind
+    invoke copy 7 out ?
+  return out"
+  framedEdits (fileCatalog members program) program [("probe","7","8")]
+  let (scope,workers) ← unit "namespace ns # local calls
+arithmetic wrapping # increment modulo the word width
+fn increment(val x:word) -> y:word
+  y = x + 1
+fn probe(val x:word) -> y:word
+  y = increment(x)
+  y = y + 1"
+  framedEdits (fileCatalog scope workers) workers [("ns_probe","1","2")]
   let files ← Source.load "tests/integration/source_forms/frame_places.vive"
   let p ← IO.ofExcept (Compiler.fromFiles files)
   framedEdits (fileCatalog files p) p
@@ -364,7 +381,12 @@ pub fn put(edit groups:buffer<Cell>, index:word) -> out:word {
   framedEdits (fileCatalog editor r) r [("put", "17", "18")]
   let input ← Source.load "tests/integration/objects/storage.vive"
   let buffers ← IO.ofExcept (Compiler.fromFiles input)
-  framedEdits (fileCatalog input buffers) buffers [("set_item", "17", "18")]
+  let catalog := fileCatalog input buffers
+  framedEdits catalog buffers [("set_item", "17", "18")]
+  for q in buffers.procs do
+    if q.decl.name.startsWith "_exchange_" then
+      let .framed body ← IO.ofExcept (catalog.retained q.decl.name) | throw (IO.userError q.decl.name)
+      discard <| IO.ofExcept (Framed.script body buffers q.decl.name q.decl.origin)
   let input ← Source.load "tests/integration/ambient_f32/policy.vive"
   let floats ← IO.ofExcept (Compiler.fromFiles input)
   framedEdits (fileCatalog input floats) floats [("policy", "+", "/")]
@@ -443,6 +465,31 @@ fn refusal val n -> pos old ! pos old
     let lost := {x with saved := x.place}
     if (Framed.Capture.certify (Frame.Expansion.source b) q row.spec.1 last lost).isOk then
       throw (IO.userError s!"{n}: accepted an operand overwritten by a later call")
+
+/-- Moving a lexical read marker after an editing operand changes
+    the value the callee receives. The checked slot trace rejects it. -/
+private def inputOrder : IO Unit := do
+  let (files,p) ← unit "places: word
+fn bump edit pos -> old
+  old = pos
+  pos +%= 1
+fn plus left right -> out
+  return left +% right
+fn caller val n -> out
+  return plus(n,bump(edit n)?)?"
+  let (g, names) ← IO.ofExcept (p.prepareRoots "caller")
+  let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names "caller")
+  let .ok (some (.framed s)) := fileCatalog files p "caller" | throw (IO.userError "missing caller")
+  let q ← IO.ofExcept (g.procedure "caller")
+  let ⟨b,_⟩ ← IO.ofExcept (Framed.Body.certify s v.context g q)
+  let plan ← IO.ofExcept (Framed.readProgram s q.decl.origin)
+  let some site := plan.calls.find? (·.target.text == "plus") | throw (IO.userError "missing plus")
+  let inv ← IO.ofExcept (site.call b.script)
+  let some x := site.arguments.inputs.head? | throw (IO.userError "missing first argument")
+  let some r := x.read? | throw (IO.userError "missing first read")
+  let late := {x with read? := some {r with first := site.first}}
+  if (Framed.Invocation.all (Frame.Expansion.source b) q inv site.signature [late]).isOk then
+    throw (IO.userError "accepted a lexical read after the second operand's edit")
 
 private def callSyntax := "places: word
 
@@ -533,6 +580,7 @@ pub echo(value:Reply) -> Reply { return value; }"
 def main : IO Unit := do
   framedCalls
   returnOrder
+  inputOrder
   framedSyntax
   recordABI
   mixed

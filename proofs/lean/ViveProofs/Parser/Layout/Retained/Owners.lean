@@ -58,8 +58,7 @@ private theorem select_iff :
 /-- The declaration and frame of a lifted worker come from one
     elaboration of its parent at the original file path. -/
 inductive Helper (file proc : String) (parent : Frame.Source) : Frame.Source → Prop
-  | picked (hasLocal : parent.body.tokens.any (·.text == "fn"))
-      (elaborated : parent.elaborate file = .ok state)
+  | picked (elaborated : parent.elaborate file = .ok state)
       (ordered : Reached (lifted.select proc parent) state.helpers.toList d)
       (callee : d.procedure = some p) (signature : declaredProc p.name = .ok sig)
       (named : parent.resolve sig.name = some proc) : Helper file proc parent (child parent d p sig)
@@ -73,30 +72,27 @@ theorem Helper.declaration (h : Helper file proc parent worker) :
       worker.declaration.procedure = some p ∧ declaredProc p.name = .ok sig ∧
       worker.signature = p.frame ∧ worker.params = sig.params ∧ worker.resolve sig.name = some proc := by
   cases h with
-  | picked _ e ordered callee sig name => exact ⟨_,_,_,e,ordered.member,callee,sig,rfl,rfl,name⟩
+  | picked e ordered callee sig name => exact ⟨_,_,_,e,ordered.member,callee,sig,rfl,rfl,name⟩
 
 theorem Helper.replay (h : Helper file proc parent worker) (first : parent.enclosing = none) :
     worker.elaborate file = parent.elaborate file := by
   cases h
   simp [Frame.Source.elaborate,child,first]
 
-theorem lifted_iff : lifted file proc parent = .ok (some a) ↔
-    ∃ worker, a = .framed worker ∧ Helper file proc parent worker := by
+theorem lifted_iff : lifted file target parent = .ok (some a) ↔
+    mayLift target parent ∧ ∃ worker, a = .framed worker ∧ Helper file target.name parent worker := by
   simp only [lifted]
   split
-  · rename_i hasLocal
-    change (do let state ← parent.elaborate file; state.helpers.findSomeM? (lifted.select proc parent)) = .ok (some a) ↔ _
-    simp only [bind_result,← Array.findSomeM?_toList,search,select_iff]
+  · rename_i eligible
+    change (do let state ← parent.elaborate file; state.helpers.findSomeM? (lifted.select target.name parent)) = .ok (some a) ↔ _
+    simp only [eligible,true_and,bind_result,← Array.findSomeM?_toList,search,select_iff]
     constructor
     · rintro ⟨state,e,d,order,p,sig,c,read,name,rfl⟩
-      exact ⟨_,rfl,.picked hasLocal e order c read name⟩
+      exact ⟨_,rfl,.picked e order c read name⟩
     · rintro ⟨worker,rfl,h⟩
       cases h with
-      | picked _ e order c read name => exact ⟨_,e,_,order,_,_,c,read,name,rfl⟩
+      | picked e order c read name => exact ⟨_,e,_,order,_,_,c,read,name,rfl⟩
   · rename_i no
-    constructor
-    · intro h; cases h
-    · rintro ⟨_,_,helper⟩
-      cases helper with | picked yes => exact False.elim (no yes)
+    simp [no,pure,Except.pure]
 
 end ViveProofs.Parser.Layout.Retained

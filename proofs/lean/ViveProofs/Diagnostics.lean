@@ -5,7 +5,9 @@ import ViveProofs.Diagnostics.Bindings
 import ViveProofs.Diagnostics.Expansion
 import ViveProofs.Diagnostics.Substitution
 import ViveProofs.Diagnostics.Clone.Image
-import ViveProofs.Diagnostics.SourceRows.Allocated
+import ViveProofs.Diagnostics.KeySources.Origin
+import ViveProofs.Diagnostics.Signatures.Checked
+import ViveProofs.Diagnostics.SourceRows.Rejection
 import ViveProofs.Diagnostics.Debug.Source
 import ViveProofs.Diagnostics.Debug.Unit
 
@@ -33,7 +35,10 @@ hide a resolution failure. `Bodies.resolve_error_iff` locates the rejection
 within dispatch, pattern matching, operand preparation or instruction
 resolution. `Preparation.At` and `Resolution.At` identify the exact
 instruction, the builder from its successfully checked prefix, and
-the cause rendered at its source location.
+the cause rendered at its source location. `SourceRows.rejected` proves
+that every resolver rejection begins at a position of its input signature.
+`SourceRows.fromFiles` carries the first such rejection through the
+file loader, with preceding declarations successfully inspected.
 
 `Dispatch.reported` identifies the first rejected dispatch by its
 source PC. The reported error contains the source location and the
@@ -77,6 +82,15 @@ matching calls, operand elaboration and refusal suffixes.
 there, including metadata. `SourceRows.signature` identifies this
 position for the issuing activation of `hostSite`.
 
+`Signatures.checked` and `Signatures.rechecked` trace each explicit
+fault all the way to a declaration and PC in the checker's **input
+program**. `Signatures.FaultAt` retrieves its lexical name, origin,
+header and complete row, allowing specialization of type arguments in
+the row's call metadata. The proof follows value slots, staged results,
+joined providers, exclusive slice workers, generated adapters, private
+renaming and float widths. `Signatures.concrete` applies directly to a
+`hostSite` witness and identifies the fault in its concrete image.
+
 `Clone.named` recovers every named generic instance and its original
 checked procedure at the same index in the image sent for rechecking.
 The lexical name, file and declaration site survive cloning. `Clone.Output.site`
@@ -86,6 +100,14 @@ reverse direction. Each reachable instruction reifies to one to three
 rows starting at its assigned label, including a key snapshot when
 needed. `Clone.Output.fault` identifies the single row for each reachable
 fault. Native leaves and byte maps retain their existing body rows.
+
+`KeySources.generated` identifies the actual structural-key library
+snapshot. Its requested workers are generated in input order, followed
+by helpers from the parsed library. `KeySources.source` distinguishes
+direct traversals with a fixed primitive vocabulary and concrete
+calls, and library workers whose exact source body is retargeted.
+`KeySources.fault` recovers the identical fault row from the library
+at the same PC for any fault in the generated closure.
 
 `Debug.atPC` recovers the local file and line from the native emitter’s
 actual directive. `Debug.sourceLine` separates the decimal line field

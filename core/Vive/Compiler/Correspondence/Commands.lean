@@ -7,7 +7,7 @@ import Vive.Compiler.Correspondence.Origins
 namespace Vive.Compiler.Correspondence.Frame
 open Core
 
-private def invocation (s : Source) (target : String) : Result (String × List Ty) := do
+def Source.invocation (s : Source) (target : String) : Result (String × List Ty) := do
   let (n,ts) ← Surface.Frame.qualifiedApplication (s.types.call target)
   let some callee := s.resolve n | throw s!"unknown lexical callee '{n}'"
   let scope ← s.environment.calls.aliasScope.elim (pure {}) (·.get)
@@ -53,10 +53,10 @@ private def appendResolved (d : Proc) (line : Core.Line) (target : String × Lis
 
 private def appendCall (s : Source) (d : Proc) (line : Core.Line) (words : List String) : Result Proc := do
   let target :: args := words | throw "missing framed target"
-  appendResolved d line (← invocation s target) args
+  appendResolved d line (← s.invocation target) args
 
 private def arm (s : Source) (input : Checked) (origin target : String) : Result (String × List Ty) := do
-  let (n,ts) ← invocation s target
+  let (n,ts) ← s.invocation target
   let leaf ← input.procedure n
   if leaf.decl.nativeLeaf.isNone then return (n,ts)
   return ((← providerArm input origin leaf).val,ts)
@@ -103,7 +103,7 @@ private def appendLine (s : Source) (input : Checked) (d : Proc) (line : Vive.So
     return {d with labels := (yes,d.body.size) :: (no,d.body.size+1) :: d.labels,
                    body := d.body ++ #[{raw with content := ["return","ok"]},{raw with content := ["return","err"]}]}
   | "split.call" :: target :: args | "ranges.call" :: target :: args | "edit.call" :: target :: args =>
-    let (name,types) ← invocation s target
+    let (name,types) ← s.invocation target
     let line := {raw with content := .text (words.head! :: name :: args),resolvedCall := some types}
     return {d with body := d.body.push line}
   | "call" :: args => appendCall s d raw args
@@ -308,7 +308,7 @@ def operation (u : Surface.Operations.Unit) (path : String) : Result Vive.Source
 def Source.resolveCounts (s : Source) (counts : Array Surface.Frame.CountLoop) : Result (Array Surface.Frame.CountLoop) :=
   counts.mapM fun loop => do
     let some (offsets,payload) := loop.tables | return loop
-    let tables := ((← invocation s offsets).1,(← invocation s payload).1)
+    let tables := ((← s.invocation offsets).1,(← s.invocation payload).1)
     return {loop with tables := some tables}
 
 def readScript (s : Source) (input : Checked) (name origin : String) : Result Script := do
@@ -343,11 +343,13 @@ def Script.raw (s : Script) : Package.Body :=
   {decl := s.frame, code := (Array.range s.forms.size).map fun i => (s.fetch i).getD .fault
    unwind := #[], occupied := #[], forgets := []}
 
+private def Script.actionFrom (s : Script) (ctx : Selection.Context) (raw : Package.Body) (i : Nat) :=
+  (s.fetch i).bind (ctx.expansion ⟨s.frame.name,[]⟩ raw i)
+
 /-- Resolve calls and structural key operations in the source frame.
     Semantic successors of an action follow its ordered assignments. -/
 def Script.action (s : Script) (ctx : Selection.Context) : Nat → Option Selection.Action :=
-  let raw := s.raw
-  fun i => (s.fetch i).bind (ctx.expansion ⟨s.frame.name,[]⟩ raw i)
+  s.actionFrom ctx s.raw
 
 private def returns : Instr → Option Bool
   | .ret ok => some ok
@@ -363,7 +365,7 @@ structure Schedule (s : Script) (c : Selection.Context) (graph : Checked) where
   exits : ∀ i ∈ List.range code.size, (code[i]?).bind returns = (s.forms[i]?).bind exit_
 
 def Script.schedule (s : Script) (c : Selection.Context) (graph : Checked) : Result (Schedule s c graph) := do
-  let action := s.action c
+  let action := s.actionFrom c s.raw
   let ops ← (Array.range s.forms.size).mapM fun i => do
     if let some a := action i then return a
     -- Check that the placeholder is unreachable once the callees are resolved.

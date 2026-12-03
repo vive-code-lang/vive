@@ -102,6 +102,36 @@ proves the substitution succeeds, every binder position names that
 argument, and every fixed position keeps its type. These results end
 at the closed declaration, before its body is checked. [Lexical relation](../../proofs/lean/ViveProofs/Surface/Rewrite/Tree.lean) · [Substitution](../../proofs/lean/ViveProofs/Inference/Templates/Substitution.lean) · [Instance signature](../../proofs/lean/ViveProofs/Inference/Templates/Instances.lean)
 
+### From requests to checked workers
+
+A template call puts a numeric requirement on a fresh variable, then
+checks its arguments and records a request. Lean proves that every
+request in the production queue has this requirement. After the solver
+succeeds, every assignment satisfying its equations gives the request
+variable the same declared numeric domain. This property holds for
+all accepted bodies, including requests introduced while checking
+an instance. [Numeric arguments](../../proofs/lean/ViveProofs/Inference/Templates/Numeric.lean)
+
+Once the compiler reaches the queue, `checkPrepared_finite` proves it
+reaches an actual stop or diagnostic in finitely many steps. A new
+instance consumes a previously unseen pair from the finite set of
+scheme names and domains. It can add requests. Reuse leaves the queue
+intact and advances the cursor. The termination proof uses these two
+counts lexicographically, including for recursive schemes. [Finite queue](../../proofs/lean/ViveProofs/Inference/Templates/Termination.lean)
+
+`Templates.checkProgram_instances` relates the actual queue to the
+checked module. Two requests share a worker exactly when both the
+declaration name and the nominal argument are equal. `Report.workers`
+gives one additional function per distinct pair, in first-request
+order. Its private declaration is the authored lexical substitution,
+and its checked input and result types match the closed header.
+`Report.origin_iff` identifies the original declaration, binder,
+argument and ordered requesting sites in the module’s instance table.
+Every private scheme needs a request. Public schemes can be unused.
+These theorems start from successful checking of the resolved units.
+The source model below describes the equations before ordinary body
+checking for its specified grammar. [Module theorem](../../proofs/lean/ViveProofs/Inference/Templates/Program.lean) · [Worker and origin queries](../../proofs/lean/ViveProofs/Inference/Templates/Origins.lean)
+
 ### Private signatures by source position
 
 For a resolved group of helpers, assign a nominal type to each parameter
@@ -229,6 +259,50 @@ of the original annotation tokens for every accepted annotation form.
 A terminal getter generated from a projection has an empty mask.
 [Declaration provenance](../../proofs/lean/ViveProofs/Effects/Link.lean) ·
 [Reported effects](../../proofs/lean/ViveProofs/Effects/Publication.lean)
+
+Restoration supplies distinct module names, and the module reader
+checks each procedure name and grouped getter claim. The linker can
+recover a lexical procedure and its declaring module from their
+canonical name. `restored_graph_names` combines these facts for every
+captured module, including units with frame companions. In the ordinary
+frontend, `GraphNames.effects` gives
+the exact token mask of each bound procedure. `GraphNames.scope` requires
+the singleton `spawn` mask on a public task parent. `graph_parent`
+establishes its emitted return type using the same graph certificate.
+[Captured module names](../../proofs/lean/ViveProofs/Effects/Link/Graph.lean)
+
+`restored_distinct` proves that all returned function names are unique
+after capture restoration and frontend admission. Projection expansion
+emits each claimed name in order. Qualification distinguishes same-named
+declarations in different modules, and specialization assigns distinct
+keys to the generated instances. `restored_index` identifies the exact
+worker-table entry of a published procedure. For each reachable helper
+with a non-template statement body, `restored_helper` establishes the
+access policy and absence of nested scopes on the authored body.
+`SourcePolicy.same_store` identifies the original edit parameter used by
+any two stores in that body.
+[Name uniqueness](../../proofs/lean/ViveProofs/Effects/Link/Identity.lean) ·
+[Worker identity](../../proofs/lean/ViveProofs/Scheduling/Workers/Identity.lean)
+
+The located group token also survives linking. At its original
+enclosing statement index, `source_location` gives the same enclosing
+site and group, with the scope body transformed by the exact module
+resolver. `Location.scopes` identifies every emitted scope with an
+original one. `source_workers` applies the checked worker policy
+at that location. [Body renaming](../../proofs/lean/ViveProofs/Effects/Link/Bodies.lean) ·
+[Scope locations](../../proofs/lean/ViveProofs/Scheduling/Workers/Location.lean)
+
+For each scope in a captured procedure, `restored_workers` derives the
+launch plan directly from its authored statements. The linked plan has
+the same child order, optional foreground binder, exact argument arrays
+and mutable partition. Each call at its authored site selects a checked
+target whose transitive helpers satisfy the worker policy. In a readonly
+scope, the original arguments meet the shared-root rule. The continuation
+obeys its scope’s read and write policy, and `authored_control` applies
+the parent’s setup and subsequent access modes to the original statements.
+These results cover non-template statement bodies in ordinary frontend admission.
+[Source workers](../../proofs/lean/ViveProofs/Scheduling/Workers/Source.lean) ·
+[Plan correspondence](../../proofs/lean/ViveProofs/Scheduling/Workers/Source/Plan.lean)
 
 A forwarding declaration such as `pub run = lib.work();` inherits the
 target's result and effect annotation. [`Forward.collect_iff`](../../proofs/lean/ViveProofs/Effects/Memo.lean)
