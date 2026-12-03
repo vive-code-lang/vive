@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.ByteAccess.Instruction
-import ViveProofs.Renderer.ByteAccess.Evidence
+import ViveProofs.Renderer.ByteAccess.Demand
 
 /-!
 # Guarded byte access in emitted C
@@ -18,6 +17,10 @@ backed, its length representable, and loads use the complete field.
 The machine model assumes ordinary byte storage and the indicated
 host macro behavior. `inspected` or `closed` justify the omitted
 checks from a prepared worker and a reachable reference state.
+
+`Demand.justified` allows a narrower read selected by the production
+window algorithm for a supplied mask. Its observable result and
+refusal coincide with the full read under that mask.
 -/
 namespace ViveProofs.Renderer.ByteAccess
 open Vive.Core
