@@ -185,7 +185,13 @@ theorem formal_roots {d : Proc} (hit : checkSlotDeclarations p d = .ok ()) (mem 
 theorem slot_origins (hit : checkSlotDeclarations p d = .ok ()) : Described p.records d := by
   intro s mem
   obtain ⟨held,names,product⟩ := formal_roots hit mem
-  refine ⟨?_,?_,product,fun h => (arguments hit _ mem (by simp [h])).2.2.1⟩
+  have shape (scoped : (s.ty.scopedRoots? p.records).isSome) : s.exactRoot?.isSome ∨ s.productRoots?.isSome := by
+    have roots := roots_match hit (List.mem_append_left _ mem)
+    obtain ⟨t,eq⟩ := Option.isSome_iff_exists.mp scoped
+    change s.ty.scopedRoots? (declarationEnv p d).records = some t at eq
+    simp only [RootsMatch,eq] at roots
+    cases t <;> obtain ⟨v,selected,_⟩ := roots <;> simp [selected]
+  refine ⟨?_,?_,product,shape,fun h => (arguments hit _ mem (by simp [h])).2.2.1⟩
   · intro borrow empty
     simpa [Proc.liveOnExit] using (held borrow empty).2
   intro n name

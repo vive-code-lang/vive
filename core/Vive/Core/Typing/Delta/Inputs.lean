@@ -10,6 +10,7 @@ structure InputLaw (rs : List Record) (d : Proc) (s : Slot) : Prop where
   retained : s.ty.isBorrowed → s.origins = none → d.liveOnExit true s ∧ d.liveOnExit false s
   names : ∀ n ∈ s.roots, n ∈ d.args.map (·.name)
   product : s.ty.scopedRoots? rs = none → s.productRoots? = none
+  position : (s.ty.scopedRoots? rs).isSome → s.exactRoot?.isSome ∨ s.productRoots?.isSome
   bare : s.ty.scopedRoots? rs = none → s.origins.isSome → s.ty.isBorrowed
 
 def Described (rs : List Record) (d : Proc) := ∀ s ∈ d.args, InputLaw rs d s
@@ -38,6 +39,13 @@ theorem Signature.described (h : Signature (env p d plan)) : Described p.records
     cases o : s.origins
     · simp [Slot.productRoots?,o]
     exact Option.isNone_iff_eq_none.mp (match_ (by simp [o])).2.2.1
+  · intro anchored
+    unfold RootsMatch at match_
+    cases eq : s.ty.scopedRoots? p.records with
+    | none => simp [eq] at anchored
+    | some t =>
+      simp only [env,eq] at match_
+      cases t <;> obtain ⟨_,hit,_⟩ := match_ <;> simp [hit]
   intro plain named
   unfold RootsMatch at match_
   simp only [env,plain] at match_

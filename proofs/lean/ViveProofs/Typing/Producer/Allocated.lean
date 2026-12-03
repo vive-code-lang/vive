@@ -88,7 +88,7 @@ private theorem guard_ (op : Op) (r : ReadMap) :
 theorem mapped (ok : Check.transfer c pc (SlotState.hasLoan f) f op = .ok out) (h : Queries c f op)
     (r : ReadMap) (s : Ready f r.slot) (w : Ready f r.word)
     (duty : Obligations g f (r.operation op)) (plain : restoresOctets op = false)
-    (roots : Typing.Plain.Unbound g) (reuse : Reuse c g) (width : f.size = g.slots.size)
+    (roots : Sources g f (r.operation op)) (reuse : Reuse c g) (width : f.size = g.slots.size)
     (ty : ∀ i, g.ty i = (c.slot i).ty) (types : HasOperands g (r.operation op))
     (guards : Guarded g (r.operation op)) (sep : Separates g f (r.operation op)) :
     Reads g f (r.operation op) := by
@@ -138,7 +138,7 @@ theorem primitive_reads (r : ReadMap) (one : standard op) (home : ticket (r.oper
     unfold restoresOctets
     split <;> first | contradiction | rfl
   have enough (queried : Queries c f op) (duties_ : Obligations g f (r.operation op)) :=
-    mapped ok queried r s w duties_ plain roots reuse width ty types guards apart
+    mapped ok queried r s w duties_ plain (.empty roots) reuse width ty types guards apart
   simp only [standard,Bool.or_eq_true] at one
   rcases one with (prim | group_) | end_
   · have checked := Check.Flow.AccessFacts.primitive (c:=c) (pc:=pc) (s:=f) prim
@@ -152,7 +152,7 @@ theorem primitive_reads (r : ReadMap) (one : standard op) (home : ticket (r.oper
   rw [end_eq] at apart ⊢
   exact end_reads ok apart
 
-theorem call_reads (links : Links p q c) (made : Issued q c t) (raw : Unrooted q.decl)
+theorem call_reads (links : Links p q c) (made : Issued q c t) (names : Names q.decl)
     (legal : Check.MergeableFrame (env p q.decl plan).slots f)
     (r : ReadMap) (s : Ready f r.slot) (w : Ready f r.word)
     (types : HasOperands (env p q.decl plan) (r.operation (.call n ts args ws)))
@@ -160,9 +160,11 @@ theorem call_reads (links : Links p q c) (made : Issued q c t) (raw : Unrooted q
     (sep : Separates (env p q.decl plan) f (r.operation (.call n ts args ws)))
     (ok : Check.transfer c.scope pc (SlotState.hasLoan f) f (.call n ts args ws) = .ok out) :
     Reads (env p q.decl plan) f (r.operation (.call n ts args ws)) := by
-  refine mapped ok (Check.Flow.AccessFacts.call ok) r s w ?_ rfl raw.locals (made.reuse legal) legal.1 made.ty types guards sep
+  have roots : Sources (env p q.decl plan) f (r.operation (.call n ts args ws)) := by
+    rw [Allocation.map_call]; exact .call
+  refine mapped ok (Check.Flow.AccessFacts.call ok) r s w ?_ rfl roots (made.reuse legal) legal.1 made.ty types guards sep
   rw [Allocation.map_call] at types ⊢
-  exact links.call_duties made raw legal types ok
+  exact links.call_duties made names legal types ok
 
 end Allocated
 end ViveProofs.Typing.Producer
