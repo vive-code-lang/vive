@@ -25,7 +25,7 @@ run_cmd
       ("surface/tests/count-iteration/full-word/source.vive","capture"),
       ("surface/tests/numeric/full-word/count-limit.vive","run"),
       ("core/tests/integration/ordered_loops/transfers.vive","decimal_window"),
-      ("ports/defradb/natural_collection_metadata/json_tokens.vive","metadata_literal"),
+      ("core/tests/integration/source_forms/table_rows/caller.vive","caller"),
       ("core/std/crc32_portable.vive","crc32_ieee_update_portable")] do
     let files ← Vive.Source.load ("../../" ++ path)
     let result ← IO.ofExcept (ViveProofs.Traversal.certify files root)
@@ -48,11 +48,11 @@ fn total xs:span -> answer
   if (Iteration.certify {range with first := .lit 1} body width).isOk then
     throwError "accepted the wrong initial index for sum_before"
 
-  let file := "../../ports/defradb/natural_collection_metadata/json_tokens.vive"
-  let (range,body,width) ← soleRange file "metadata_literal"
+  let file := "../../core/tests/integration/source_forms/table_rows/caller.vive"
+  let (range,body,width) ← soleRange file "caller"
   let some row := range.row | throwError "expected a table row"
-  -- Token 11 encodes the empty JSON array and its newline.
-  unless row.contents 11 == some [91,93,10] && (row.contents 13).isNone do
+  -- The empty row lies between "x" and "ab".
+  unless row.contents 1 == some [] && row.contents 2 == some [97,98] && (row.contents 3).isNone do
     throwError "wrong row endpoints or contents"
   let declarations := body.script.literals
   let some raw := declarations[row.payload.name]? | throwError "missing authored rows"
