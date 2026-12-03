@@ -72,7 +72,7 @@ theorem flow (eq : choices d code old a = choices d code new b) :
 def Calls (code : Array Instr) (old new : Std.HashSet String) :=
   ∀ key ts args yes no, .step (.call key ts args []) yes no ∈ code → old.contains key = new.contains key
 
-private theorem clear (d : Proc) (ok : Calls code old new) (mem : ins ∈ code) :
+theorem clear (d : Proc) (ok : Calls code old new) (mem : ins ∈ code) :
     atSite (d.mayRefuse old.contains) pc ins = atSite (d.mayRefuse new.contains) pc ins := by
   cases ins <;> try rfl
   case step op y n =>
