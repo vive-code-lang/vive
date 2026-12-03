@@ -1,0 +1,129 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.ObjectC.Machine.Image
+
+namespace Vive.Core.Native.ObjectC.Machine
+open Reference Reference.ObjectCodec
+open C.Objects (Storage View)
+open C.Objects.Machine (Datum Bases ctype)
+abbrev Cells := C.Objects.Machine.Slots
+
+/-- The pointer denotes its live element extent in a representable
+    allocation. Bases support the alignments required by this
+    worker's syntactic window openings. -/
+structure Live (alignments : List Nat) (base : Bases) (m : Memory) (d : View) (stride : Nat) : Prop where
+  resident : Resident m d stride
+  span : (base d.region).toNat + m.regions[d.region]!.size ≤ 2^64
+  alignment : ∀ n ∈ alignments, (base d.region).toNat % n = 0
+
+theorem Live.derived (h : Live alignments base m d stride) (same : next.region = d.region)
+    (valid : Interleaving.valid m (Interleaving.Objects.scale (logical next) width)) :
+    Live alignments base m next width :=
+  ⟨⟨valid,by rw [same]; exact h.resident.extent⟩,by rw [same]; exact h.span,by rw [same]; exact h.alignment⟩
+
+theorem Live.after (h : Live alignments base m d stride) : Live alignments base (rewritten t m v i val) d stride :=
+  ⟨h.resident.edited,by rw [rewritten_extent (show d.region < m.regions.size from h.resident.valid.1)]; exact h.span,h.alignment⟩
+
+def Normal (t : Storage) (bits : UInt64) := intWord ((ctype t).convert bits.toNat) = bits
+
+theorem word_cast (n : UInt64) : intWord n.toNat = n := by
+  have := intWord_nat (n.toNat : Int)
+  have := UInt64.toNat_lt n
+  apply UInt64.toNat_inj.mp
+  omega
+
+theorem convert_word (n : UInt64) : C.Scalar.CType.u64.convert (n.toNat : Int) = n.toNat := by
+  have := UInt64.toNat_lt n
+  change (n.toNat : Int) % (2^64) = n.toNat
+  omega
+
+theorem wide_word (x : UInt64) : Normal wide x := by
+  change intWord (C.Scalar.CType.u64.convert x.toNat) = x
+  rw [convert_word,word_cast]
+
+/-- Values represented in an actual C declaration. The physical
+    integer is normalized to its declared signed or unsigned type.
+    Descriptor strides are measured in bytes. -/
+inductive Holds (as : List Nat) (base : Bases) (m : Memory) : Kind → Value → Datum → Prop where
+  | number (value : Carrier v bits) (stored : Normal k bits) : Holds as base m (.number k) v (.number bits)
+  | view (live : Live as base m d stride) : Holds as base m (.view stride) (.byteView (logical d)) (.descriptor d)
+
+structure Store (n : Nat) (ctx : Scope) (bases : Bases) (m : Memory) (s : Slots) (c : Cells) : Prop where
+  width : s.size = n
+  size : c.size = n
+  has : ∀ {i : Nat} {v}, s[i]? = some (some v) →
+    ∃ u, c[i]? = some (some u) ∧ Holds ctx.alignments bases m (ctx.kind i) v u
+
+abbrev Match (ctx : Scope) := Store ctx.vars.length ctx
+
+namespace Store
+variable {n i : Nat} {ctx : Scope} {bases : Bases} {m : Memory} {c : Cells} {s : Slots}
+
+theorem after (h : Store n ctx bases m s c) : Store n ctx bases (rewritten t m v j x) s c := by
+  refine ⟨h.width,h.size,?_⟩
+  intro i item hit
+  obtain ⟨u,loc,stored⟩ := h.has hit
+  refine ⟨u,loc,?_⟩
+  generalize ctx.kind i = k at stored ⊢
+  cases stored with
+  | number v w => exact .number v w
+  | view d => exact .view d.after
+
+theorem updated (h : Store n ctx bases m s c) (bound : i < n) (item : Holds ctx.alignments bases m (ctx.kind i) x y) :
+    Store n ctx bases m (s.set! i (some x)) (c.set! i (some y)) := by
+  refine ⟨by simp [h.width],by simp [h.size],?_⟩
+  intro j value hit
+  by_cases eq : i = j
+  · subst j
+    simp [bound,h.width] at hit
+    subst value
+    exact ⟨_,by simp [bound,h.size],item⟩
+  · simp only [Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne eq] at hit ⊢
+    exact h.has hit
+
+theorem clear (h : Store n ctx bases m s c) (i : Nat) : Store n ctx bases m (s.set! i none) c := by
+  refine ⟨by simp [h.width],h.size,?_⟩
+  intro j value hit
+  by_cases eq : i = j
+  · subst j
+    have bound : i < s.size := by simpa using (Array.getElem?_eq_some_iff.mp hit).1
+    simp [bound] at hit
+  · exact h.has (by simpa [eq] using hit)
+
+theorem retire (h : Store n ctx bases m s c) (xs : List Nat) :
+    Store n ctx bases m (xs.foldl (fun slots i => slots.set! i none) s) c := by
+  induction xs generalizing s with
+  | nil => exact h
+  | cons i xs ih => exact ih (h.clear i)
+
+theorem enter (h : Store n ctx bases m s c) (layout : VacantLocals q k) :
+    Store (n+k) ctx bases m (entrySlots q s) (c ++ Array.replicate k none) := by
+  rw [entry_vacant_locals layout]
+  refine ⟨by simp [h.width],by simp [h.size],?_⟩
+  intro i val hit
+  by_cases arg : i < n
+  · rw [Array.getElem?_append_left (by rwa [h.width])] at hit
+    rw [Array.getElem?_append_left (by rwa [h.size])]
+    exact h.has hit
+  · rw [Array.getElem?_append_right (by rw [h.width]; omega),Array.getElem?_replicate] at hit
+    split at hit <;> cases hit
+
+theorem live (h : Store n ctx bases m s c) (present : liveAt s i = .ok value) :
+    ∃ u, c[i]? = some (some u) ∧ Holds ctx.alignments bases m (ctx.kind i) value u := by
+  apply h.has
+  unfold liveAt at present
+  split at present
+  · rename_i got
+    cases present
+    cases x : s[i]? <;> simp_all
+  · cases present
+
+theorem release (h : Store n ctx bases m s c) (present : liveAt s i = .ok value) : Reference.release value m = m := by
+  obtain ⟨_,_,holds⟩ := h.live present
+  generalize ctx.kind i = k at holds
+  cases holds with
+  | view => simp [Reference.release]
+  | number val _ => cases val <;> simp [Reference.release]
+
+end Store
+
+end Vive.Core.Native.ObjectC.Machine

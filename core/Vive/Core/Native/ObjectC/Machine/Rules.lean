@@ -1,0 +1,81 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.ObjectC.Machine.Scope
+import Vive.Core.Difference.Plan
+import Vive.Core.Native.ScalarC.Words
+
+namespace Vive.Core.Native.ObjectC.Machine
+open C.Objects.Machine (Block)
+open ScalarC.Workers (Write Rendered)
+open C.Scalar (Expr)
+
+def Scope.comparison (s : Scope) (cmp : Cmp) (x y : Arg) : Option Expr := do
+  return ScalarC.Workers.compare cmp (← s.words.arg x) (← s.words.arg y)
+
+def moves (label : String) : Instr → Prop
+  | .jump pc | .step (.drop _) pc _ | .step (.clear _) pc _ | .step (.endLoans _) pc _ => label = C.label pc
+  | _ => False
+
+instance : Decidable (moves l i) := by unfold moves; split <;> infer_instance
+
+def Scope.len (s : Scope) (a : Nat) (e : Expr) :=
+  (s.home a).map (fun p => Expr.load (.outer (.field p "len"))) = some e
+
+instance : Decidable (Scope.len s a x) := by unfold Scope.len; infer_instance
+
+def plain (s : Scope) : Instr → Block → Prop
+  | .ret x,.ret y => x = y
+  | ins,.jump l => moves l ins
+  | .step (.len d a) y _,.assign p x l => s.address d = some p ∧ s.len a x ∧ l = C.label y
+  | .step (.cmp f a b) y n,.branch x yes no => s.comparison f a b = some x ∧ yes = C.label y ∧ no = C.label n
+  | _,_ => False
+
+instance : Decidable (plain s i b) := by unfold plain; split <;> infer_instance
+
+def byte (s : Scope) (dst src : Nat) (idx : Arg) (y : Nat) (t : C.Views.Transfer) :=
+  (s.address dst).map C.Views.Transfer.Action.load = some t.action ∧
+    s.kind src = .view 1 ∧ s.home src = some t.view ∧ s.words.arg idx = some t.index ∧ t.success = C.label y
+
+instance : Decidable (byte s d a i y t) := by unfold byte; infer_instance
+
+/-- Validation of one block recovered from the C worker. Widths
+    describe the logical element count of each descriptor. A direct
+    octet load without a branch requires a checked index bound. -/
+inductive Rule (q : CheckedProc) (pc : Nat) (s : Scope) : Instr → Block → Prop where
+  | plain (ok : plain s i b) : Rule q pc s i b
+  | compute (w : Write op) (place : s.address w.dst = some p) (expr : Rendered q pc s.words s.words w.formula x) :
+      Rule q pc s (.step op y n) (.assign p x (C.label y))
+  | load (plan : GapPlan.Plan q) (bound : plan.proves (.indexed pc src arg 1)) (layout : byte s dst src arg y t) :
+      Rule q pc s (.step (.byteLoad dst src arg .u8) y n) (.byte none t)
+  | object (typed : s.object op) (valid : Inspectable op)
+      (parsed : expected s.homes op (C.label y) (C.label n) whole = some cmd) :
+      Rule q pc s (.step (.object op) y n) (.object cmd)
+
+structure Analysis (q : CheckedProc) where
+  bounds : ScalarC.Workers.Bounds q := ScalarC.Workers.bounds q
+  gaps : Thunk (GapPlan.Plan q) := Thunk.mk fun _ => GapPlan.planAccesses q
+
+private def specific (a : Analysis q) (pc : Nat) (s : Scope) : (i : Instr) → (b : Block) → Option (PLift (Rule q pc s i b))
+  | .step op y _,.assign target x label => do
+    let w ← ScalarC.Workers.writes op
+    if eq : s.address w.dst = some target ∧ C.label y = label then
+      let formula ← ScalarC.Workers.checkTarget a.bounds pc s.words s.words w.formula x
+      return ⟨eq.2 ▸ Rule.compute w eq.1 formula.down⟩
+    else none
+  | .step (.byteLoad dst src arg .u8) y _,.byte none t =>
+    if h : a.gaps.get.proves (.indexed pc src arg 1) ∧ byte s dst src arg y t then
+      some ⟨.load a.gaps.get h.1 h.2⟩
+    else none
+  | .step (.object op) y n,.object cmd =>
+    if shape : s.object op ∧ Inspectable op then
+      if have_ : expected s.homes op (C.label y) (C.label n) true = some cmd then
+        some ⟨.object shape.1 shape.2 have_⟩
+      else if have_ : expected s.homes op (C.label y) (C.label n) false = some cmd then
+        some ⟨.object shape.1 shape.2 have_⟩
+      else none
+    else none
+  | _,_ => none
+
+def rule (a : Analysis q) (pc : Nat) (s : Scope) (i : Instr) (b : Block) :=
+  if h : plain s i b then some (PLift.up (Rule.plain h)) else specific a pc s i b
+
+end Vive.Core.Native.ObjectC.Machine
