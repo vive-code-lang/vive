@@ -10,8 +10,7 @@ import ViveProofs.Inference.Persistence.Published
 import ViveProofs.Inference.Templates.Packed
 import ViveProofs.Inference.Templates.Original
 import ViveProofs.Inference.Templates.Purity.Sites
-import ViveProofs.Inference.Package.Intervals.Domain
-import ViveProofs.Inference.Package.Spans
+import ViveProofs.Inference.Package.Archive.Inputs
 import ViveProofs.Inference.Templates.Origins
 import ViveProofs.Inference.Templates.Termination
 
@@ -137,6 +136,13 @@ import ViveProofs.Inference.Templates.Termination
     brace of each parsed numeric definition. The compiler can
     always extract this span. `Package.Required.window` gives
     the same result for a recovered logical interface row.
+
+    `Package.Archive.present` identifies every required row of
+    `Interface.api` by its origin, name and source text. Its
+    names are sorted and distinct. `Archive.changed` guarantees
+    the logical input changes when a required definition changes.
+    `Archive.readback` connects those emitted bytes with parsing
+    and checking the corresponding definition on reload.
 
     `Package.Intervals.checkScheme_canonical` proves the published
     requirements are normalized and satisfiable on legal intervals.

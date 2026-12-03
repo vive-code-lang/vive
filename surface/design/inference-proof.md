@@ -181,6 +181,19 @@ intrinsic Bool, replaces the binder throughout the declaration.
 retain exactly these dependent and fixed positions, including when
 the binder itself is called `Bool`. [Header](../../proofs/lean/ViveProofs/Inference/Package/Header.lean) · [Rigid body](../../proofs/lean/ViveProofs/Inference/Package/Rigid.lean) · [Checked positions](../../proofs/lean/ViveProofs/Inference/Package/Admission.lean)
 
+`Package.Archive.present` identifies every required row of
+`Interface.api` by its name, declaring origin and source string.
+The compiler sorts the distinct names lexicographically. For the
+same origin and name-to-source map, `Archive.stable` proves the
+required field is identical regardless of map insertion order.
+A scheme-free interface omits the field. `Archive.changed` proves
+that changing any retained definition changes the logical input
+even with the same signature. `Archive.readback` connects the
+string emitted by the producer directly to the parser derivation
+on a successful consumer reload. These theorems concern the
+logical JSON value before storage or cache lookup. [Ordered
+rows](../../proofs/lean/ViveProofs/Inference/Package/Archive/Rows.lean) · [Logical field](../../proofs/lean/ViveProofs/Inference/Package/Archive/Fields.lean) · [Readback](../../proofs/lean/ViveProofs/Inference/Package/Archive/Inputs.lean)
+
 When the compiler loads a logical interface, `Package.archive_entry`
 identifies the declaration, canonical module origin, parser derivation
 and checked payload of every supplied scheme row. `Package.archive_scheme`
