@@ -4,6 +4,7 @@ import ViveProofs.CoreSyntax.Comments.Spans
 import ViveProofs.CoreSyntax.File.Label
 import ViveProofs.CoreSyntax.Preamble.Format
 import ViveProofs.CoreSyntax.Linked.Physical
+import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Body.Internal
 import ViveProofs.CoreSyntax.Call.Normalize
@@ -74,6 +75,14 @@ the declaration group returned by frame elaboration. `File.coreBodies_iff`
 combines all routes in a walk over the original row indices, with
 the alignment premise for externally supplied interface endpoints. `File.prepared_iff`
 includes the final source remapping of a prepared expansion.
+
+`Layouts.Inference.close_spec` gives finite derivations for the physical
+type solver, preservation of initial facts and saturation of reachable
+keys. For a coherent constraint graph, `close_iff` and
+`order_independent` establish exact lookup and queue-order independence.
+`Inference.publishes` connects the graph to every changed physical
+parameter, preserving its role and existing annotations. The graph
+supplied by `Layouts.constraints` is the starting point of this theorem.
 
 `Layouts.resolve` preserves module and declaration order, lexical
 identities, labels, and the exact source coordinates of every body

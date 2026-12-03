@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.FrameSyntax
+import Vive.Frontend.Layouts.Propagation
 import Vive.Source.Module
 import Vive.Source.Call
 
@@ -88,18 +89,17 @@ def bindingLines (frames : List FrameSyntax.Frame) (names : List (String × Stri
   let words ← bindWords frames names words
   return {line with content := (label.map (· ++ ":")).toList ++ words}
 
-abbrev Site := String × String
-abbrev SlotId := Site × String
-
-abbrev Facts := Std.HashMap SlotId String
+structure Constraints where
+  initial : Facts
+  graph : Graph
 
 def needsType (p : Source.Procedure) := p.frame.entry.any fun
   | .slot f => f.type.isNone && (p.frame.resultType f.name).isNone
   | _ => false
 
-/-- Word/owner and host uses constrain bare formals. Propagate
-    their known types across calls, forks, moves and slice reads. -/
-def collectFacts (modules : List Source.Module) : Facts := Id.run do
+/-- Collect annotation and body evidence and the edges along
+    which types can be propagated in a physical module set. -/
+def constraints (modules : List Source.Module) : Constraints := Id.run do
   let mut declarations : Std.HashMap Site Source.Procedure := {}
   let mut publicNames : Std.HashMap String Site := {}
   let mut facts : Std.HashMap SlotId String := {}
@@ -173,22 +173,11 @@ def collectFacts (modules : List Source.Module) : Facts := Id.run do
         for (x,y) in equal do
           adjacent := adjacent.alter x (fun v => some (y :: v.getD []))
           adjacent := adjacent.alter y (fun v => some (x :: v.getD []))
-  let mut work := facts.toList
-  while !work.isEmpty do
-    let (id,type) := work.head!
-    work := work.tail!
-    if type.startsWith "slice." then
-      for other in elements[id]?.getD [] do
-        unless facts.contains other do
-          let elem := type.drop 6
-          facts := facts.insert other elem
-          work := (other,elem) :: work
-    if !["word","owner","bool","str"].contains type && !hostNames.contains type && !type.startsWith "slice." then continue
-    for other in adjacent[id]?.getD [] do
-      unless facts.contains other do
-        facts := facts.insert other type
-        work := (other,type) :: work
-  return facts
+  return ⟨facts,{elements,adjacent,hostNames}⟩
+
+def collectFacts (modules : List Source.Module) : Facts :=
+  let c := constraints modules
+  c.graph.close c.initial
 
 def annotateField (facts : Facts) (site : Site) : Source.Field → Source.Field
   | .slot f => .slot {f with type := f.type.orElse (fun _ => facts[(site,f.name)]?)}
