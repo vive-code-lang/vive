@@ -1,0 +1,67 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Objects.Group.Restore
+import ViveProofs.Renderer.Objects.Group.Reach
+
+namespace ViveProofs.Renderer.Objects.Group
+open Vive Core Reference Native ObjectC.Group
+open ObjectC.Machine (Match Store Cells Keeps)
+open C.Objects.Machine (Bases)
+open C.Objects.Group (Saved)
+variable {p : Checked} {u : C.TranslationUnit}
+section
+variable {notes : Core.Typing.Notes} {f g : Member p u} {site : C.Scalar.Invocation}
+variable {xs req : List Nat} {y n pc : Nat} (e : Edge f g req site xs y n)
+
+abbrev invocation (_e : Edge f g req site xs y n) (pc : Nat) :=
+  f.proc.code[pc]? = some (.step (.call g.key.1 [] xs []) y n)
+
+def parent (_e : Edge f g req site xs y n) (pc : Nat) (s : Slots) (parents : List (Nat × ByteView)) : Machine.Continuation :=
+  ⟨⟨f.proc,pc,moveArgs s xs⟩,xs,parents,y,n⟩
+
+def saved (e : Edge f g req site xs y n) (c : Cells) : Saved := ⟨f.worker,c,e.plan.map route,site⟩
+
+def child (e : Edge f g req site xs y n) (s : Slots) := entrySlots g.proc (Transfers.enter s e.plan)
+
+end
+
+structure Current (im : Image p root sym u) (notes : Core.Typing.Notes) (policy : RunPolicy) (base : Bases)
+    (m : Memory) (f : Member p u) (start : Slots) (pc : Nat) (s : Slots) (c : Cells) : Prop where
+  member : f ∈ im.all
+  typed : Typed.Active p root notes policy f.proc start pc s
+  history : Reference.History p policy f.proc start pc s
+  store : Match (im.context f) base m s c
+
+/-- A suspended invocation retains its live storage with respect to
+    the *current* heap. Its values may describe byte ranges edited by
+    a more deeply nested worker. -/
+inductive Stack (im : Image p root sym u) (notes : Core.Typing.Notes) (policy : RunPolicy) (base : Bases) (m : Memory) :
+    Member p u → Slots → List Machine.Continuation → List Saved → Prop where
+  | root : Stack im notes policy base m im.top start [] []
+  | push (e : Edge f g (alignments im.all) inv xs y n) (at_ : invocation e pc)
+      (before : Current im notes policy base m f start pc s c)
+      (open_ : prepareCall s xs [] = .ok (some (Transfers.enter s e.plan,parents)))
+      (prev : Stack im notes policy base m f start ks ls) :
+      Stack im notes policy base m g (child e s) (parent e pc s parents :: ks) (saved e c :: ls)
+
+inductive Together (im : Image p root sym u) (notes : Core.Typing.Notes) (policy : RunPolicy) (base : Bases) :
+    Machine.Next → C.Objects.Group.Next → Prop where
+  | active (cur : Current im notes policy base m f start pc s c) (saved : Stack im notes policy base m f start ks ls) :
+      Together im notes policy base (.next ⟨f.proc,pc,s⟩ ks m) (.go f.worker ⟨C.label pc,c,m.regions⟩ ls)
+  | done (typed : Typed.Parameters p.records im.proc.decl (im.proc.decl.liveOnExit flag) s)
+      (st : Match im.scope base m s c) :
+      Together im notes policy base (.stop (.returned flag s) m) (.returned flag c m.regions)
+
+theorem Stack.after (st : Stack im notes policy base m f start ks ls) (valid : Keeps m m') :
+    Stack im notes policy base m' f start ks ls := by
+  induction st with
+  | root => exact .root
+  | push e site cur prep older ih =>
+    exact .push e site ⟨cur.member,cur.typed,cur.history,valid cur.store⟩ prep ih
+
+theorem frame (g : Member p u) (st : Store g.worker.worker.params.length (g.scope req) base m args c) :
+    Match (g.scope req) base m (entrySlots g.proc args) (c ++ Array.replicate g.worker.worker.locals.length none) := by
+  have out := st.enter g.layout.2.2.1
+  rw [←List.length_append] at out
+  exact out
+
+end ViveProofs.Renderer.Objects.Group

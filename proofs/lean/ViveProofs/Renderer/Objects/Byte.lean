@@ -43,7 +43,7 @@ private theorem load (h : ObjectC.Resident m d 1) (ok : i.toNat < (ObjectC.logic
 theorem byteLoad (history : Reference.History p policy q start pc s) (plan : GapPlan.Plan q)
     (gap : plan.proves (.indexed pc src idx 1)) (body : ObjectC.Machine.byte ctx dst src idx y t)
     (h : Match ctx base m s c) (ran : runOp policy s m (.byteLoad dst src idx .u8) = .ok out) :
-    Follows ctx base out (C.label y) no ((Block.byte none t).eval ctx.vars c m.regions base) := by
+    Follows ctx base m out (C.label y) no ((Block.byte none t).eval ctx.vars c m.regions base) := by
   obtain ⟨v,old,more⟩ := Result.bind_ok ran
   obtain ⟨i,read,_⟩ := Result.bind_ok more
   have hit := within history plan gap old read
@@ -60,7 +60,7 @@ theorem byteLoad (history : Reference.History p policy q start pc s) (plan : Gap
   have idx_ := ObjectC.Machine.Eval.word (base := base) (h.arg read index)
   have write_ := h.put addr x.prior
   simp only [Probe.prior,UInt8.toNat_toUInt64,x] at write_
-  refine ⟨_,?_,h.assigned addr x.prior⟩
+  refine ⟨_,?_,h.assigned addr x.prior,id⟩
   simp only [Block.eval,C.Objects.Machine.access,C.Objects.Machine.possible,view,idx_,←act,pc_,byte_,write_,
     bind,pure,Option.bind,if_true,Option.map_some']
   rfl
