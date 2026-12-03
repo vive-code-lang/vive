@@ -808,6 +808,22 @@ built-in and its type at the given access mode survive this rewrite.
 [Bound qualifiers](../../proofs/lean/ViveProofs/Effects/Package/Types/Binding.lean) ·
 [Nominal reexport](../../proofs/lean/ViveProofs/Effects/Package/Types.lean)
 
+`Types.input_signatures` traces each local member to its terminal
+declaration and the literal argument labels bound along the path.
+For a public terminal, it recovers a declaration in the acquired
+files or a decoded dependency. Given the terminal’s typed contract,
+the installed parameters are exactly its original inputs with those
+labels removed. Their order, modes and nominal types are preserved,
+along with the result and declared effects. `Types.Meaning` covers
+the built-ins at their supported modes, host types, both Result arms
+and nominal declarations visible under their simple registered
+names. Logical closure preserves every resolved signature in the
+registry. The finished implementation matches the resulting expected
+types, modes, arity and explicit parent origins.
+[Type interpretation](../../proofs/lean/ViveProofs/Effects/Package/Types/Meaning.lean) ·
+[Forwarding paths](../../proofs/lean/ViveProofs/Effects/Package/Types/Path.lean) ·
+[Installed signatures](../../proofs/lean/ViveProofs/Effects/Package/Types/Prepared.lean)
+
 The logical package resolver carries a token array in each member
 signature. `Package.member_name_iff` proves that its physical keys
 identify the full package, module and procedure names, including
