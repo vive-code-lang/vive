@@ -1,18 +1,58 @@
 # Surface cross-layer runners
 
-Run these from the repository root with the Core toolchain available:
+Use these runners when a change needs to be visible in a running program. The two scalar runners share source cases and independently specified answers. Their inputs enter the program at different points. [Corpus and expectations](../oracles.py)
 
-- `make test-surface-core` runs the scalar integration gate and the separate
-  variant-result checker. The scalar gate emits checked Core, executes the
-  reference route and compiles and runs native C against independent expectations.
-- `make test-surface-exports` builds the Core native C exporter and exercises
-  callable exports through the real reference and Rust/native routes.
-- For a report at a chosen location, run
-  `python3 surface/tests/cross_layer/integration.py --report /tmp/vive-scalar.json`.
-  Pass `--lake /path/to/lake` when Lake is not on `PATH`.
+| Runner | Where the input enters | What the test reads |
+| --- | --- | --- |
+| Standalone | Surface binds a row’s inputs while emitting a Core program. | Core Reference and two separately compiled executables publish a value or a trap. |
+| Callable | Surface emits a worker for each entry. The reference tool and a Rust caller supply each row at runtime. | The worker returns a success flag and writes a result on success. The caller checks that a trap preserves its output slot. |
 
-The other runners belong to specific bounded qualification packets. Use their
-owning fixture guides for required inputs, tool pins and evidence limits rather
-than treating every script here as a general suite. See
-[TESTING.md](../../TESTING.md) for the distinction between Source, reference and
-native checks.
+Run from the repository root with Python 3.11+, the pinned Core Lake on `PATH` and a system C compiler. With a standalone Lean distribution, append its `bin` directory to `PATH` so the native builds use the system compiler and headers. The commands below use `python3` explicitly. [Toolchain setup](../../../core/README.md#try-it) · [Surface test selection](../../TESTING.md)
+
+## Standalone programs
+
+```sh
+make test-surface-core PYTHON=python3
+```
+
+The scalar runner feeds the emitted file to `vive check-exe`, executes it with `vive run --observe`, emits C with `nativeC --observe` and links the Core runtime at `-O0` and `-O2`. Each route must match the oracle. The runner also tests the public CLI, edits the sum program and deliberately widens a guard in generated Core. Make prints the location of `report.json`, then runs the stored-variant check against a real provider. That second check builds shared libraries with Clang by default and exercises both call strategies. Set `CC` to choose the C compiler for both checks. [Scalar runner](integration.py) · [Variant runner](../libraries/variant-results/check.py)
+
+To keep the per-case Core, C and executables for inspection, run the scalar script directly. `--artifacts` creates a new directory. Use `--lake /path/to/lake` to select the pinned Lake executable.
+
+```sh
+./dev build
+run_dir=$(mktemp -d)
+python3 surface/tests/cross_layer/integration.py --report "$run_dir/report.json" --artifacts "$run_dir/cases"
+```
+
+Read `status` and `stage` in the report. If a case failed, `failed_case` identifies the source entry, inputs and expected answer. Inspect its generated files in the case directory. For a failure during setup or the mutation controls, start with `error`. The report also records the base revision and tool versions. [Recorded scalar qualification](../../../docs/spec/results/surface-scalar.json)
+
+## Callable exports
+
+```sh
+make test-surface-exports PYTHON=python3
+```
+
+This target needs `cc`, `ar` and `rustc`. The runner compiles each emitted C worker, archives the objects and links a Rust test caller. It checks the scalar corpus and two zero-argument entries, including a trap. The default run uses `--calls inline --opt 2`. Make prints a temporary directory containing `run/results.json` and `run/logs/`. Read the first failed command’s stderr for a tool failure, or compare the two observations for the failing case against `cases.json`. [Export runner](exports.py) · [Recorded export qualification](../../../docs/spec/results/surface-exports.json)
+
+To exercise shared calls, select the strategy explicitly. `--opt` chooses `0`, `2` or `s` for the C worker. This command saves the report at `$run_dir/shared/results.json`.
+
+```sh
+./dev build
+run_dir=$(mktemp -d)
+python3 surface/tests/cross_layer/exports.py --calls shared --opt 2 --artifacts "$run_dir/shared"
+```
+
+## Checked edits
+
+Use the edit replay when changing one-body edits or their lowering. It changes an increment from `n + 1` to `n + 2` in a helper that the caller invokes twice. It checks the stale retry and observes values and traps before and after the edit through both call strategies, Core Reference and native `-O0`/`-O2`. [Editor guide](../../EDITING.md) · [Replay](../edit_integration.py)
+
+```sh
+./dev build
+run_dir=$(mktemp -d)
+python3 surface/tests/edit_integration.py --report "$run_dir/report.json" --artifacts "$run_dir/edits"
+```
+
+## Reference tapes
+
+When replaying many rows against the same loaded program, call `prepareHostEntry` once per procedure and use `prepared.runObserved` for each row. Preparation checks the procedure and its public schema. Each call binds its own inputs, external memory, fuel and allocation policy. The span observer shows how to interleave procedures while keeping prepared entries local to that program. The AV1 comparison measures how much time preparation took in one recorded replay. [Span observer](../libraries/word-spans/SpanReference.lean) · [AV1 measurements](../algorithms/av1-sized-header/README.md#reference-receiver-cost)

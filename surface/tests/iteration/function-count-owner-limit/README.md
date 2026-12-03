@@ -1,22 +1,12 @@
 # Function-local count owner budgets
 
-The paired importer holds two ordinary owners and calls a readonly helper after
-its unchanged drains. Control uses while; candidate uses count. The root actors
-are identical. A count helper should keep its qualified budget without reducing
-the budget of an unrelated ordinary caller.
+The original test compared two identical callers holding a pair of vector owners. Each calls a helper after draining both vectors. One helper uses `while`, the other a counted loop. The experiment isolated an admission bug where a counted helper reduced the allowed number of owners in its caller. The ten runtime inputs reuse the transfer corpus. [Inputs](INPUTS.json) · [Original cases](REUSE.json) · [Recorded run and tool pins](QUALIFIED.md)
 
-Global lexical admission is unchanged. For global limit G and profile-relative
-count cap C, a real count body receives min(G,C); other bodies receive G.
-The existing failure-scope global one-owner route stays global. No supplied raw
-global limit is raised, even under a larger optional count cap.
+The language has since retired the numeric owner caps in that experiment. A counted body must preserve the required duties on its back edge and account for the owners at each exit. From the repository root after `./dev build`, exercise the paired programs and the current ownership rules. [Iteration rules](../../../spec/SPEC.md#s-iter-005) · [Compiler tests](../../component/test_function_count_owner_limit.py)
 
-[REUSE.json](REUSE.json) pins ten exact original transfer case objects, zero new
-histories. [FENCES.json](FENCES.json) and [RawCaps.lean](RawCaps.lean) exercise
-actual count-body and explicit raw-cap refusals. Sibling bag copies make the
-fence Source files self-contained. [INPUTS.json](INPUTS.json) fixes normal sources
-and unchanged provider/Reference/original physical observer dependencies.
+```sh
+python3 -m unittest surface.tests.component.test_function_count_owner_limit \
+  surface.tests.component.test_iteration_local_transitions
+```
 
-The original observer checks trap sentinels internally and prints physical
-allocation/free/live summaries; it does not print raw_words or free order.
-[Qualification](QUALIFIED.md) separates those facts and actual ordinary/sanitizer
-results. Full reachability-based profile scoping remains future architecture.
+For the earlier limits and the explicit raw-cap refusals, use the packet and tool revisions from the recorded run. The physical observer checks trap sentinels internally and reports allocation, free and live counts. [Original study design](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/tests/iteration/function-count-owner-limit/README.md) · [Refusal cases](FENCES.json) · [Raw-cap probe](RawCaps.lean)

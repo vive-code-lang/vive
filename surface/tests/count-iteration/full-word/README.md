@@ -41,8 +41,8 @@ sentinels. All 38 executables retired: 594,528 logical / 622,592 allocated bytes
 No Rust outputs. The producing base is `a27a3d20e` plus captured compiler/test
 files, not a clean-commit run. First runtime passes; Source RED remains separate.
 [Linux retention](EVIDENCE.md) preserves both original failures and completed
-receipts with verified private release restoration. Scratch paths remain in
-`surface/PROGRESS.json`.
+receipts with verified private release restoration. The scratch paths are recorded in the
+[original checkpoint](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/PROGRESS.json).
 
 ```sh
 python3 surface/tests/count-iteration/full-word/runtime.py /tmp/vive-full-count \

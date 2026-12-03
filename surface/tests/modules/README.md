@@ -1,100 +1,41 @@
 # Bounded module acceptance corpus
 
-The corpus was frozen before implementation at `b5cb22cf`. The initial loader
-passes all 36 cases through both call strategies, Core admission, Reference and
-native O0/O2/ASan+UBSan under Clang and GCC. The
-[retained observations](../../../docs/spec/results/surface-modules.json) identify
-source `4f458f95` and Core tools `9afe4767`. This finite profile is not a production
-module freeze or a general compiler-correctness proof.
+Use the [entry fixture](fixtures/entry.vive) to test how the loader resolves declarations across files. It imports [units](fixtures/units.vive) twice, as `u` and `again`. The public functions `run` and `alias` accept the same nominal type, `units.N`. The `diamond` function reaches the same declaration through two other modules. The declaration `other.N` has its own identity even when its bounds match. [Module lookup](../../spec/SPEC.md#s-module-001) · [Composition by procedure](../../spec/SPEC.md#s-module-023)
 
-The 36 literal cases cover qualified and aliased calls, one shared nominal through
-a diamond, private helper name isolation, equal-range explicit conversions,
-ordinary error zero and one, input guards and an imported narrowing trap. The
-eleven source refusals preserve privacy, nominal distinction, declaration paths,
-closed exported signatures, cycle rejection and whole-import validation.
-No oracle calls the compiler or derives expectations from emitted Core.
+## Check lookup and dependency edits
 
-The entry file's parent is the development module root. A dotted import
-resolves to the corresponding relative `.vive` path under that root; its declared
-module name must match. One canonical file is loaded once even through aliases
-or a diamond. Absolute roots do not enter nominal identities or public summaries.
-The initial fixtures use one directory; independent unit cases also cover nested
-paths and symlink escapes. This rule is an experiment, not a package
-manager, source include or production module freeze.
+From the repository root after [building the compiler](../../README.md), inspect the public contract and run the focused component tests.
 
-Filesystem and dependency-edit witnesses accompany these literal cases: they
-reject escape through symlinks, bound cycles/aggregate work, identify dependency
-diagnostics/source maps, and invalidate stale edit revisions after a dependency
-changes. A private body change can preserve the public contract fingerprint while
-changing execution. The module loader cannot erase that change. The six
-[tool contracts](edit-cases.json), frozen at `4f458f95` before tool support, are
-replayed by [the module edit tests](../component/test_module_edits.py).
+```sh
+./surface/vive api surface/tests/modules/fixtures/entry.vive --entry run
+python3 -m unittest surface.tests.component.test_modules \
+  surface.tests.component.test_module_edits surface.tests.component.test_module_io
+```
 
-For full-flow qualification, submit every generated client to Core, then compare
-Reference and native C at O0/O2 and with ASan/UBSan under both C compilers and both
-call strategies. Public traps leave output sentinels untouched. A separately
-admitted wrong private-helper/body mutation must fail the independent oracle.
-No foreign grant is needed by these pure modules; this corpus does not qualify
-resource finalizer imports, borrowed types, host views or cancellation.
+The API reports `n` as `units.N` and the result as `Result[units.N,units.E]`. An edit to the private `step` in `units.vive` can change `run(0)` from `Ok(1)` to `Ok(2)` without changing this API. The edit tests check the revision of the entire loaded graph so an earlier edit request becomes stale after that change. [Edit cases](edit-cases.json) · [Edit tests](../component/test_module_edits.py)
 
-`evidence.py` validates every retained observation against the literal corpus,
-including exact native output preservation, dependency diagnostic origins and
-the admitted body mutation. Corruption tests reject a missing sanitizer lane,
-duplicated reference case, wrong result, hidden source change or lost refusal.
-
-Existing single-file examples and APIs remain regression controls. Imported
-public boundaries require explicit public domains and closed signatures; private
-types cannot leak through those interfaces. Keep nominal identity independent of
-range equality or aliases, and keep the root's legacy behavior explicit during
-migration. Read the [experiment plan](../../authoring/modules/README.md).
-
-
-Implementation qualification uses `replay.py` and the independent `observer.c`.
-Independent unit groups also exercise alias-neutral API fingerprints, diamond reuse,
-private name isolation, dependency snapshot changes, file-aware maps and in-root
-nested imports. Development loading is bounded to 32 files, depth 16 and 256 KiB
-aggregate source, retaining the individual 64 KiB lexical limit. Filesystem
-escape and graph over-budget refusals are checked independently of code emission.
-Existing single-file behavior remains a separate regression control.
-
-A later holdout found that preloading a leaf could hide a depth-17 path from
-the recursive reader. Admission now checks the complete DAG depth independently
-of import order; depth 16 remains accepted. Snapshot rereads are bounded even
-when an outside writer grows a source file.
-
-The [current replay](../../../docs/spec/results/surface-modules-current.json)
-repeats all 36 cases after the depth fix with Surface and rebuilt Core tools at
-`9a2dd5ea`. The [edit replay](../../../docs/spec/results/surface-module-edits.json)
-uses six separately frozen output cases and the actual editor CLI. Clang/GCC
-each pass 12 reference /36 native observations across both strategies, then
-observe a dependency-body change and refuse the stale root edit. Source freshness
-is independent of the unchanged public API.
+For a lookup defect, inspect the declared module name and the path relative to the entry's parent. An import of `pkg.types` expects `pkg/types.vive` declaring `module pkg.types`. Check [lexical resolution](lexical/README.md) for shadowed names, [forwarders](forwarders/README.md) for bound literals, [named outcomes](outcomes/README.md) for constructor lookup, and [resources](resources/README.md) for provider and finalizer scope.
 
 ## Source file availability
 
-The separate [nine-case IO packet](io-cases.json), frozen at `3791ed6bd`, covers
-regular files, in-root symlinks, FIFO replacements before loading and during final
-freshness, equal-byte import retargets, directories and the existing size ceiling.
-The original reader blocks in all four FIFO cases; owned parent timeouts expose
-those failures rather than counting them as compiler refusals.
+The [filesystem test](../component/test_module_io.py) checks reads and later freshness checks separately in child processes. It exercises regular files, symlinks, FIFOs and directories. Initial FIFO or directory input returns `S_IMPORT`. Replacing a loaded file with a FIFO, or retargeting an import to another file with identical bytes, makes the earlier snapshot stale. A child timeout fails the test. FIFO coverage requires `os.mkfifo`.
 
-The reader now opens without waiting for a local FIFO writer and checks the
-opened descriptor is a regular file. Initial invalid file kinds produce normal
-`S_IMPORT`; final invalid replacements make `unchanged()` false. UTF-8, the
-65,536-byte file limit, graph budgets, canonical paths and nominal identities
-retain their meanings. `test_module_io.py` isolates each case in an owned child;
-its parent timeout remains a test failure.
+The [original packet](io-cases.json) records a size refusal for IO09. The current test accepts the oversized regular file. The [chain and diamond test](../component/test_modules.py) also exercises a 33-file graph with a leaf larger than 64 KiB. For current composition and size rules, use [S-MODULE-023](../../spec/SPEC.md#s-module-023). The [earlier guide](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/tests/modules/README.md#source-file-availability) records the reader fix and the pinned installation that preceded it.
 
-This is practical handling of the offered local filesystem cases, not a hard
-deadline for arbitrary regular filesystems or name resolution. Final rereads are
-not atomic hostile-filesystem snapshots. Core grammar, callable declarations,
-ABI and resource contracts are unaffected. The already qualified captured
-`80f26bfb8`/`eff28c083` tool still executes its old reader: a later installation
-must explicitly approve the new compiler object rather than silently repin it.
+## Replay reference and native behavior
+
+The [base cases](cases.json) and [refusals](rejections.json) cover 36 inputs and eleven source diagnostics. The runner checks each emitted Core client under `inline` and `shared`, compares reference results with literal expectations, then runs the C [observer](observer.c) at O0, O2 and with ASan/UBSan. It separately verifies that a private dependency edit changes the returned value. Run from a clean tracked checkout, with tools built at the revision you report, the pinned Lake and a system compiler with sanitizer runtimes.
 
 ```sh
-.venv/bin/python surface/tests/modules/replay.py --lake /path/to/pinned/lake \
-  --cc clang --core-tools-built-from REV --artifacts /tmp/vive-modules \
-  --report /tmp/vive-modules.json
-# Add --edited with a fresh artifact directory for the root edit/retry replay.
+./dev build
+work=$(mktemp -d)
+python3 surface/tests/modules/replay.py --lake lake --cc gcc \
+  --core-tools-built-from "$(git rev-parse HEAD)" \
+  --artifacts "$work/modules" --report "$work/modules.json"
 ```
+
+Use an absolute Lake path if needed. The [runner](replay.py) checks the tracked tree before and after the replay. An exit of zero and `passed: true` in the JSON identify a completed run. On failure, inspect `error` and the matching stage's `.stderr` in the artifact directory. For the [edited cases](edited-cases.json), add `--edited` and select fresh outputs. This path invokes `.venv/bin/python` for the editor.
+
+## Inspect retained results
+
+The initial corpus was frozen at `b5cb22cf`. The [first replay](../../../docs/spec/results/surface-modules.json) used Surface `4f458f95` and Core tools from `9afe4767`. The [post-fix replay](../../../docs/spec/results/surface-modules-current.json) used revision `9a2dd5ea`. The [edit replay](../../../docs/spec/results/surface-module-edits.json) used separately frozen edited inputs. Run `python3 -m unittest surface.tests.retained_evidence.test_module_evidence` to check these saved reports against their original cases and controls. [Historical module experiment](../../authoring/modules/README.md)

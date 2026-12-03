@@ -1,36 +1,62 @@
 # Conversion guard qualification
 
-The candidate removes only a redundant **conversion** guard after its operand
-has been fully evaluated. If the operand's declared numeric domain is `[a,b]`
-and the target is `[c,d]`, containment `c <= a` and `b <= d` implies the target
-check succeeds for every already-valid operand. The conversion still snapshots
-the value and preserves source evaluation order. Nominal types remain distinct.
+[The test program](program.vive) widens a `Small` value (0–255) to
+`Wide` (0–65,535). Every valid `Small` fits in `Wide`, so the conversion
+can skip a second range check. In `Wide(x + 1)`, the addition still uses
+the domain of `x`. When `x` is 255, the addition traps before conversion.
+This case catches an optimization that widens the addition prematurely.
 
-This is conditional on the existing emitter invariant: a successful numeric
-expression satisfies its declared domain. Entry checks, Core provider result
-checks, every arithmetic intermediate and narrowing conversions must establish
-that invariant before their value is used. A declaration about a raw provider
-word is not proof that the returned word is valid. The optimization does not
-cache facts about mutable locals, infer bounds from branch predicates, or widen
-an intermediate expression to match its eventual result type.
+For source domain `[a,b]` and destination domain `[c,d]`, the check is
+redundant when `c <= a` and `b <= d` **and** evaluation has already
+established membership in the source domain. Count entry checks, provider
+result checks, intermediate arithmetic and narrowing conversions when
+reviewing that assumption. Keep evaluation order, copies and nominal types
+intact. The [literal cases](cases.json) include reassignment and nested
+conversions, where a value can change after a previous check.
 
-`cases.json` froze 29 literal observations at `e1bb6ae1`, before the change.
-The public receiver exercises both call strategies through Core admission,
-Reference, native O0/O2 and fatal ASan/UBSan, including untouched output sentinels
-on traps. The mandatory companion runs are the unchanged normal failure-scope
-matrices, covering actual provider successes/refusals, malformed outputs,
-consumed owners and modeled-trap finalization. None is a proof of general native
-correctness or asynchronous resource completion.
+## Check the overflow boundary
+
+From the repository root, build the tools with the [pinned toolchain](../../../core/README.md#try-it).
+With input 254, the addition reaches the upper bound of `Small`. The
+command returns value 255 and exits successfully.
 
 ```sh
-.venv/bin/python surface/tests/conversions/check.py \
-  --artifacts /tmp/vive-conversions --core-tools-built-from HEAD
+./dev build
+./surface/vive run surface/tests/conversions/program.vive --entry intermediate --inputs '[254]'
 ```
 
-Build `vive` and `nativeC` from the same Core source first. Reports retain actual
-command outcomes and emitted/native sizes. Per-command elapsed time includes
-startup and is an observation, not a controlled speed benchmark. Instrumented
-fixture executables do not measure complete application deployment size.
+Increasing the input to 255 makes the addition overflow. Expect
+`{"status":"trap"}` and exit status 1.
+
+```sh
+./surface/vive run surface/tests/conversions/program.vive --entry intermediate --inputs '[255]'
+```
+
+## Replay the scalar cases
+
+The native replay also requires `clang-18`, its ASan/UBSan runtimes and GNU `size`. The [runner](check.py)
+checks for a clean Core and fixture directory and requires a build revision
+matching `HEAD`. Build and replay at the same commit.
+
+```sh
+./dev build
+run_dir=$(mktemp -d)
+python3 surface/tests/conversions/check.py \
+  --artifacts "$run_dir/scalar" --core-tools-built-from HEAD
+```
+
+The runner uses 29 literals frozen at `e1bb6ae1`. Each goes through inline
+and shared calls, Core admission, reference evaluation and native execution
+at `-O0`, `-O2` and with fatal sanitizer errors. A trapping call must
+preserve the caller's output sentinel. Inspect `$run_dir/scalar/report.json`
+for the status, 58 reference and 174 native observations, and sizes per
+export. Command durations include process startup.
+
+For changes affecting provider words, also run the [failure-scope
+matrix](../resources/failure-scope/README.md) with `--normal` for each
+`--source-suite` (`original` and `admission-neighbors`). These cases cover
+provider refusal, malformed outputs, owner consumption and finalization on
+a modeled trap.
 
 ## Recorded scalar result
 

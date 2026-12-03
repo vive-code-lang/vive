@@ -1,38 +1,26 @@
 # Checked-source context experiment
 
-The [selection corpus](formats.json) freezes seventeen existing tasks before
-adding response formats: all twelve prior scalar/policy/resource selections,
-three modular clients, and both roots of the lexical regression. It introduces
-no new source syntax, admission rule, runtime operation or Core ABI.
+Use these tests when changing what an agent receives after selecting a function. The structured reply describes the selection. The source reply includes every file in the loaded Surface graph, including unused private bodies. Both formats require the graph and the selection to pass checking. In `auto` mode the [inspector](../../tools/context.py) compares the serialized UTF-8 byte lengths and chooses the structured reply on a tie.
 
-Keep the existing structured JSON response as the default. Add explicit `source`
-and optional `auto` formats. A source reply contains the exact complete loaded
-Surface source graph, its revision, successful Surface-check status and the same
-trust-boundary limitations. It must preserve unused imports/private bodies;
-selected signatures are not a replacement for behavior. Core provider bytes and
-compiler versions remain outside that graph revision. The response does not
-certify Core admission, finalizer behavior or arbitrary native execution.
+## Check format selection
 
-Validate the whole graph and every selected/expanded function before choosing a
-reply; a fallback cannot hide an invalid selection or unrelated source error.
-Compare complete serialized UTF-8 reply lengths for `auto`, retaining structured
-on ties. This is a deterministic bounded heuristic without a tokenizer runtime
-dependency, not a token guarantee. Report both tiktoken encodings afterwards.
+From the repository root after [building the developer tools](../../BUILDING.md), inspect the sum fixture and run the [format tests](../component/test_context_formats.py). The tests reconstruct the returned files in a fresh directory and compare the selected API and emitted Core.
 
-Independent checks must recover exact files, preserve distinct nominal names,
-refuse invalid selections in every format, bind dependency-body changes, retain
-resource/provider limits and prove read-only operation. Reconstruct returned
-files in a fresh directory and compare API/lowering with the original snapshot.
-Unit checks also cover Unicode source and a large unrelated-body selection.
+```sh
+python3 -m surface.tools.context surface/spec/examples/sum.vive --entry sum_to --format source
+python3 -m unittest surface.tests.component.test_context_formats
+```
 
-Count exact requests and replies for all seventeen tasks. Compare with the same
-plain-source control and retain all losses; selected/body formats are not agent
-success measurements. Count any shared provider source equally. Keep old reports
-unchanged and pin new counting inputs separately. No token win, whole-agent
-saving or minimum Surface/Core gate follows merely from adding a format.
+The `files` field contains the source text and `revision` identifies the checked snapshot. Consult `boundaries` for the stages the inspection reached. Use the [editor guide](../../EDITING.md) for a revision-checked write.
 
-Implementation `15dc1dd2` passes seven dedicated regression groups and all 193
-Surface unit groups. The [seventeen-task measurements](../../authoring/context-cost.md#checked-source-format-follow-up)
-retain exact exchanges, byte choices, both tokenizers and all small-file losses.
-The source reconstruction check compares the resolved structured context from
-freshly written returned files; it does not claim a new native execution result.
+## Choose a related experiment
+
+| Question | Fixture |
+| --- | --- |
+| Can the same checked provider be observed after a file or import changes? | [Provider snapshots](checked-snapshot/README.md) and [captured queries](captured-query/README.md) |
+| What resource ownership information can a selected function expose? | [Custody inspection](custody-inspection/README.md) and [owned joins](custody-owned-join/README.md) |
+| Which source introduced a scoped obligation? | [Scope origins](scope-origins/README.md) and [scoped recovery](scoped-recovery/README.md) |
+| Can a focused edit preserve its dependencies? | [Focused edits](focused-edits/CONTRACT.md) and [provider-bound edits](../editing/provider-snapshot/README.md) |
+| How does the reader handle a changed installation? | [Refresh study](installed-refresh/README.md) |
+
+For the original cost comparison, the [selection corpus](formats.json) fixes 17 tasks. The [measurements](../../authoring/context-cost.md#checked-source-format-follow-up) count complete requests and replies under two tokenizers, including cases where the smaller byte response cost more tokens. See the [original protocol](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/tests/context/README.md) for the scope of the recorded tests.
