@@ -110,11 +110,13 @@ def Test.select (test : Test) (dst : Option String) (yes no : Nat) : Read String
 structure Term extends Input where
   test : Read Test
   branch : Decision
+  coordinates : Array Input := #[]
+  element? : Option Input := none
 
 def scalar (e : Expr) (eval : Option String → Read String) : Term :=
   let input := Input.mk e eval none
   let test := Test.nonzero input
-  ⟨input, test, fun ctx => do (← test).route ctx⟩
+  {toInput := input, test, branch := fun ctx => do (← test).route ctx}
 
 def decision (e : Expr) (branch : Decision) : Term :=
   {scalar e (materialize e.site branch) with branch}
@@ -127,7 +129,7 @@ def compareTerms (e : Expr) (token : Token) (cmp : Comparison) (a b : Input) : T
   let eval := fun dst => do
     if (← dst.mapM typeOf).join == some "bool" then return ← materialize e.site branch dst
     (← test).select dst 1 0
-  ⟨⟨e, eval, none⟩, test, branch⟩
+  {toInput := ⟨e, eval, none⟩, test, branch}
 
 def negation (e : Expr) (arg : Term) : Term :=
   let branch := fun ctx => arg.branch (.negate ctx)

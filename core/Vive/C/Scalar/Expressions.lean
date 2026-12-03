@@ -42,6 +42,7 @@ private def primary (scope : Scope) : Tokens → Option (Expr × Tokens)
   | .name "INT64_C" :: .symbol "(" :: .number n :: .symbol ")" :: rest =>
     fields (.literal .i64 n) rest
   | .name "CHAR_BIT" :: rest => some (.literal .int 8,rest)
+  | .name "UINT8_MAX" :: rest => some (.literal .int 255,rest)
   | .name "UINT16_MAX" :: rest => some (.literal .int 65535,rest)
   | .name "true" :: rest => some (.literal .int 1,rest)
   | .name "false" :: rest => some (.literal .int 0,rest)
