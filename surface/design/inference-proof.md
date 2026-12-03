@@ -343,6 +343,17 @@ actual JSON object's red-black tree rotations and field insertions.
 [Public API](../../proofs/lean/ViveProofs/Effects/Api/Report.lean) ·
 [Object lookup](../../proofs/lean/ViveProofs/Json/Object.lean)
 
+For a restored graph admitted by the ordinary frontend,
+`Api.public_selected` derives selection of every public concrete root
+procedure for a bulk query or a query for its authored name.
+`Link.restored_root` identifies that name’s checked key, and
+`Link.restored_separate` proves a numeric scheme cannot hide the
+procedure. On a successful driver query, `Api.authored_field` gives
+the original bound at the nested field `functions[name].effects`.
+`Api.public_field` also handles a forwarding declaration, tracing the
+field to a terminal bound in the original graph.
+[Source-to-API proof](../../proofs/lean/ViveProofs/Effects/Api/Frontend.lean)
+
 The located group token also survives linking. At its original
 enclosing statement index, `source_location` gives the same enclosing
 site and group, with the scope body transformed by the exact module
