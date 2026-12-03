@@ -33,9 +33,9 @@ def maskReduction? (plan : Plan p) : Option (Nat × Value) := do
 
 /-- Run a fitted or staged group and publish the last lap's register values.
     The caller advances the cursors once the group has committed. -/
-private def group (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
-    (count : String) (mask : Option (Nat × Value) := none) : Array String := Id.run do
-  let place := e.place
+def group (e : Emitter) (plan : Plan e.proc) (writes : Array (Nat × Value))
+    (count : String) (mask : Option (Nat × Value) := none)
+    (place : Nat → String := e.place) : Array String := Id.run do
   let arg := e.arg
   let mut lines := #[]
   let compact := plan.compactionWidth?

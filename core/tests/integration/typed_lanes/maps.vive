@@ -1,5 +1,31 @@
 import ../../fixtures/media/planar.vive
 
+# Every row subtracts from the same columns. The last lane can stop the loop.
+proc subtract_rows in src:bytes dst:mutbytes width:word pitch:word rows:word ok = err =
+  locals row:word col:word base:word pos:word index:word x:word y:word a:f32 b:f32
+  set row 0
+  set y 0
+next: lt row rows else done
+  mul base row pitch
+  set col 0
+head: lt col width else advance
+  mul pos col 4
+  add index base pos
+  bytes.read x dst pos u32le ?
+  bytes.read y src index u32be ?
+  fp.from_bits a x ?
+  fp.from_bits b y ?
+  fp.sub a a b
+  fp.bits x a
+  bytes.write dst pos u32le x ?
+  add col col 1
+  jump head
+advance: lt y 2147483648 else done
+  add row row 1
+  jump next
+done: return ok
+end
+
 proc mark_bits in src:bytes dst:mutbytes seed:word start:word ok = err =
   locals bit:word x:word flag:word value:word acc:word
   set bit start

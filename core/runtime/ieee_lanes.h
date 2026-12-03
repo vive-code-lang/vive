@@ -4,10 +4,11 @@
 
 /* The speculative group bounds how much work can be replayed. LLVM legalizes
    its logical lanes for the selected target. A scalar tail always exists. */
+#define VV_IEEE_GROUP 16
 #if defined(__clang__) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)
 #if __has_builtin(__builtin_convertvector) && __has_builtin(__builtin_reduce_or)
 #include <errno.h>
-#define VV_IEEE_LANES 16
+#define VV_IEEE_LANES VV_IEEE_GROUP
 #if __has_builtin(__builtin_elementwise_fma)
 #define VV_IEEE_LANES_FMA 1
 #endif

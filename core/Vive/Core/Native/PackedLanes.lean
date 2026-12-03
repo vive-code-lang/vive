@@ -148,8 +148,8 @@ private def replayTest (plan : Plan p) (arg : Arg → String) (n : String) : Sca
 
 /-- The fitted prefix has no refusing laps. Restore speculative effects before
     replaying an exceptional group in order, then resume packed execution. -/
-def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → String) (arg : Arg → String)
-    (admittedByteLoans : Bool) (replay : Unit → Array String) : Option (String × String) := do
+def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → String) (arg : Arg → String)
+    (replay : Unit → Array String) : Option (String × Array String) := do
   guard (plan.fittedMap && plan.reductions.isEmpty)
   let (dst, result) ← plan.body.singleStore?
   let outType ← streamType? dst
@@ -190,14 +190,7 @@ def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Str
   let target := if fma then "defined(VV_IEEE_LANES) && defined(VV_IEEE_LANES_FMA)" else "defined(VV_IEEE_LANES)"
   let target := if plan.spans.any (·.layout.bytes > 1) then
     target ++ " && defined(VV_LITTLE_WORD) && defined(VV_BIG_WORD)" else target
-  let start := arg (.reg plan.counter)
-  let limit := arg plan.limit
-  let mut lines := #["{", s!"  uint64_t lane_count = {start} < {limit} ? {limit} - {start} : 0;"]
-  for s in plan.spans do lines := lines.push (s.cClipPrefix arg (place s.view ++ ".len"))
-  let guards := plan.cSeparationTests "lane_count" place arg admittedByteLoans
-  let controls := if plan.body.ambientBinary then "vv_ieee_ambient_lanes()" else "vv_ieee_admitted()"
-  let test := String.intercalate " && " (["lane_count >= VV_IEEE_LANES", controls] ++ guards)
-  lines := lines ++ #[s!"  if ({test})" ++ " {", "    do {"]
+  let mut lines := #[]
   if mayReplay then
     lines := lines ++ #["      const vv_ieee_status status = vv_ieee_status_read(); const int saved_errno = errno;",
       "      vv_ieee_lane_u32 replay = 0;"] ++ body ++ #["      if (__builtin_reduce_or(replay)) {",
@@ -208,6 +201,20 @@ def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Str
   lines := lines.push s!"      (memcpy)({address dst}, &output, sizeof output);"
   for (i,v) in writes do lines := lines.push s!"      {place i} = ({inWidth plan arg .word v})[VV_IEEE_LANES - 1];"
   if mayReplay then lines := lines.push "      }"
+  return (target,lines)
+
+def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → String) (arg : Arg → String)
+    (admittedByteLoans : Bool) (replay : Unit → Array String) : Option (String × String) := do
+  let (target,body) ← group? plan writes place arg replay
+  let start := arg (.reg plan.counter)
+  let limit := arg plan.limit
+  let mut lines := #["{", s!"  uint64_t lane_count = {start} < {limit} ? {limit} - {start} : 0;"]
+  for s in plan.spans do lines := lines.push (s.cClipPrefix arg (place s.view ++ ".len"))
+  let guards := plan.cSeparationTests "lane_count" place arg admittedByteLoans
+  let controls := if plan.body.ambientBinary then "vv_ieee_ambient_lanes()" else "vv_ieee_admitted()"
+  let test := String.intercalate " && " (["lane_count >= VV_IEEE_LANES", controls] ++ guards)
+  lines := lines ++ #[s!"  if ({test})" ++ " {", "    do {"]
+  lines := lines ++ body
   for i in plan.cursors do lines := lines.push s!"      {place i} += VV_IEEE_LANES;"
   return (target, String.intercalate "\n" ((lines ++ #["      lane_count -= VV_IEEE_LANES;",
     "    } while (lane_count >= VV_IEEE_LANES);", "  }", "}"]).toList))

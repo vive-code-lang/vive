@@ -64,6 +64,15 @@ def map_frames():
     # A short table still commits all iterations before the first missing field.
     yield Frame("lookup_scale", (codes, table[:-1]), initial, (), False, expected[:-4] + b"!!!!")
 
+    # The first subtraction rounds back to -2**24. The negative
+    # last input of the second row must stop before the missing third.
+    for width in (15, 16, 17):
+        dst = struct.pack("<f", -2**24) * width
+        src = struct.pack(">f", 1) * width + b"pad" + struct.pack(">f", -2**24) * width
+        words = (width, 4 * width + 3, 3)
+        yield Frame("subtract_rows", (src,), dst, words, True, bytes(len(dst)))
+        yield Frame("subtract_rows", (src[:-1],), dst, words, False, bytes(len(dst) - 4) + dst[-4:])
+
     src = bytes((37*i) % 256 for i in range(65))
     seed = 2**64 - 1
     for start in (0, 17):
