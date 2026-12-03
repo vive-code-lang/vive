@@ -60,7 +60,6 @@ def Range.control (r : Range) (s : Order.Program) (pc : Nat) (phase : Phase) : P
     phase = .ready ∧ s.read pc = some (.step (.cmp .lt (.reg r.index) (.reg r.limit)) r.body r.stop)
   else if pc = r.advance then
     phase = .running ∧ s.read pc = some (.step (.bin .add r.index (.reg r.index) (.lit 1)) (pc+1) (pc+1))
-  else if pc = r.body then phase = .running
   else if pc = r.advance+1 then phase = .ready ∧ s.read pc = some (.jump r.test)
   else True
 
