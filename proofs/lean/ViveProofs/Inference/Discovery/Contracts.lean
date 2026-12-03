@@ -150,6 +150,9 @@ inductive Value (hs : Contracts) (scope : Names) : Expr → Ty → Prop where
       Value hs scope (.unary op e) ty
   | binary (lhs : Value hs scope x a) (rhs : Value hs scope y b) (common : (kind op.text).agrees a b ty) :
       Value hs scope (.binary op x y) ty
+  | launch (worker : Value hs scope (.call n args) ty) :
+      Value hs scope (.propagate mark (.spawn group #[.ret site (some (.call n args))])) ty
+  | await (observation : Value hs scope (.name t) ty) : Value hs scope (.awaitTask mark (.name t)) ty
   | call (signature : hs name inputs result) (arity : args.size = inputs.length)
       (ordered : ∀ pair ∈ args.toList.zip inputs, Value hs scope pair.1 pair.2) :
       Value hs scope (.call name args) result
@@ -162,6 +165,9 @@ inductive Static (lang : Language) (keys : List String) : Expr → Prop where
   | boolean : Static lang keys (.boolean s b)
   | unary (e : Static lang keys arg) : Static lang keys (.unary op arg)
   | binary (x : Static lang keys lhs) (y : Static lang keys rhs) : Static lang keys (.binary op lhs rhs)
+  | launch (worker : Static lang keys (.call n args)) :
+      Static lang keys (.propagate mark (.spawn group #[.ret site (some (.call n args))]))
+  | await (observation : Static lang keys (.name t)) : Static lang keys (.awaitTask mark (.name t))
   | procedure (single : Unambiguous lang t) (head : Calls.Named lang.calls t (.procedure f))
       (arity : args.size = f.params.size) (children : ∀ a ∈ args, Static lang keys a) :
       Static lang keys (.call t args)

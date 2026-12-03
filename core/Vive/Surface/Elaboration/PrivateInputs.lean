@@ -193,6 +193,15 @@ def probe (expr : Expr) (expected : Option Var := none) (deferTag := false) : Di
       let l ← probe a expected
       if ["<<",">>"].contains t.text then discard <| probe b else discard <| probe b (some l)
       return l
+  -- The fallible launch binds the worker result to the observation.
+  -- Await reads that same cell, including a Result-valued payload.
+  | .propagate _ (.spawn _ body) =>
+    if h : body.size = 1 then
+      match form : body[0] with
+      | .ret _ (some call) => probe call expected
+      | _ => allocate
+    else allocate
+  | .awaitTask _ (.name name) => probe (.name name) expected
   | .propagate _ a =>
     let v ← probe a
     if let some (.result ty _) ← observe v then return ← attach (← allocate (some ty)) expected
@@ -214,6 +223,10 @@ def probe (expr : Expr) (expected : Option Var := none) (deferTag := false) : Di
 termination_by sizeOf expr
 decreasing_by
   all_goals try decreasing_tactic
+  all_goals try
+    have sm := Array.sizeOf_lt_of_mem (Array.getElem_mem (xs := body) (i := 0) (by omega))
+    simp [form] at sm ⊢
+    omega
   all_goals have sm := Array.sizeOf_lt_of_mem _mem
   all_goals rcases row with ⟨_,_,_,_⟩; simp at sm ⊢; omega
 

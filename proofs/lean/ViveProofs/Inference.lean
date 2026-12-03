@@ -42,7 +42,8 @@ import ViveProofs.Inference.Headers.Decide
     exactly when the prepared annotations and all lexical body equations
     force its type. The source profile covers literals, names, unary
     and binary operators, calls whose heads are independent of context,
-    aliases, typed bindings, guards, loops and returns. A call can be a
+    aliases, typed bindings, guards, loops and returns. A fallible launch
+    introduces the worker result type and await reads that slot. A call can be a
     procedure, record constructor, conversion or numeric template.
     `Discovery.pick_installed` derives the two omitted inputs of a
     helper returning `pick(flag,x)` from the fixed Bool parameter and
