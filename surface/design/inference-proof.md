@@ -250,19 +250,30 @@ template request into its primary declaration under the selected
 physical naming and visibility functions. [Helper sharing](../../proofs/lean/ViveProofs/Surface/Emission/Groups.lean) · [Primary
 procedure](../../proofs/lean/ViveProofs/Surface/Emission/Primary.lean) · [Source units](../../proofs/lean/ViveProofs/Surface/Emission/Pipeline.lean) · [Requested instance](../../proofs/lean/ViveProofs/Inference/Package/Workers/Generated.lean)
 
-`Package.Workers.materialize_workers` follows solved requests
-from a checked package pipeline through physical layout selection,
-body emission and file placement. Its input is the actual member
-ABI table and a frame-call target table whose keys exclude the
-reserved dollar marker. The proof derives that exclusion for
-member ABI keys, and that every generated worker is present
-after removing imported stubs and provider adapters. Each emitted
+`Package.Workers.prepare_workers` follows solved requests
+from the package compiler through physical layout selection,
+body emission and file placement. The compiler constructs its
+member ABI and frame-call target tables from encoded keys that
+exclude the reserved dollar marker. Each generated worker
+survives the removal of imported stubs and provider adapters. Each emitted
 procedure is private, has the selected symbol and frame, and
 contains the exact compiled instructions, source slots and location.
 `Placement.same` identifies shared keys directly from emitted
 procedure names. `WorkerFile.different` distinguishes a public
 worker from those in other consumer packages. [Selected
 frames](../../proofs/lean/ViveProofs/Inference/Package/Workers/Frames.lean) · [Materialized worker](../../proofs/lean/ViveProofs/Inference/Package/Workers/Emitted.lean)
+
+`Workers.package_transfer` composes two successful calls to
+`Package.prepare`. It uses the module header selected by the
+producer’s logical JSON and its successfully loaded entry in
+the consumer’s external scope. It identifies the original source
+window, the consumer’s checked declaration, its linked unit in
+the source list, and the returned file map containing every
+requested worker. `Workers.differs` distinguishes body edits
+in the enclosing logical JSON. `Arrived.available` identifies
+the public scheme in the checked pipeline if its key is absent
+from the forwarding requests. [Package
+preparation](../../proofs/lean/ViveProofs/Inference/Package/Workers/Prepared.lean) · [Producer to consumer](../../proofs/lean/ViveProofs/Inference/Package/Workers/Publication.lean)
 
 `Workers.routed_iff` selects the authored disk path whenever it
 is a parsed local input. Otherwise, it selects the first parsed
