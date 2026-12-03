@@ -278,7 +278,11 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .countZeros side i x =>
     let expr := match x with
       | .lit v => a (.lit (side.count v))
-      | .reg _ => (if side == .high then "vv_clz64(" else "vv_ctz64(") ++ a x ++ ")"
+      | .reg slot =>
+        let count := if side == .low then "vv_ctz64"
+          else if (e.storedWords.bound? pc slot).any (· < UInt32.size) then "vv_clz64_from32"
+          else "vv_clz64"
+        s!"{count}({a x})"
     return success (r i ++ " = " ++ expr ++ ";")
   | .bin f i x y =>
     let scalar := fun () => success (r i ++ " = " ++ binExpr e.layout.namePrefix f (a x) (a y) ++ ";")

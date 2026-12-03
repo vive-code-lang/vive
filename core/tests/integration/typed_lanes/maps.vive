@@ -147,6 +147,13 @@ done:
   return ok
 end
 
+fn stamp_pairs(edit dst:mutbytes, base:word, count:word)
+  for i in 0..count
+    pos = i *% 4
+    dst.u16be[pos +% 4] = 0x7100 | (i & 255)
+    sample = dst[pos +% base]
+    dst[pos +% 6] = sample
+
 proc magnitude in dst:mutbytes raw:word ok = err =
   locals x:f64 xx:f64 r:f64 bits:word
   fp.from_bits x raw
@@ -188,15 +195,30 @@ head: lt i stop else done
 done: return ok
 end
 
-fn shift_fields(src:bytes, edit dst:mutbytes, stop:word)
-  for i in 0..stop
+# The captured operand and shift count have different bounds at each loop header.
+fn shift_fields(src:bytes, edit dst:mutbytes, stop:word, width:word)
+  let bias by:word
+  static for (size, layout, mask) in [(4, u32le, 15), (8, u64le, 63)]
+    if width == size
+      bytes.read bias src 0 layout ?
+      by = src[1] & mask
+      for i in 0..stop
+        x = src.u64le[i *% 8]
+        y = src.u32le[i *% 8]
+        k = x & 31
+        high = (x >> k) & 0xffffffff
+        low = y >> k
+        other = y >> (x & 63)
+        shifted = (bias >> 16) & 0xffffffff
+        dst.u32le[i *% 4] = high ^ low ^ other ^ shifted ^ (y >> by)
+
+fn count_prefix(src:bytes, edit dst:mutbytes)
+  for i in 0..(src.len >> 3)
     x = src.u64le[i *% 8]
-    y = src.u32le[i *% 8]
-    k = x & 31
-    high = (x >> k) & 0xffffffff
-    low = y >> k
-    other = y >> (x & 63)
-    dst.u32le[i *% 4] = high ^ low ^ other
+    clz full x
+    x &= 0xffffffff
+    clz low x
+    dst.u16le[i *% 2] = full | (low <<% 8)
 
 family ResizeFields(name, source, dest, stride, step, offset)
   fn name(edit dst:mutbytes, stop:word)

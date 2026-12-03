@@ -26,15 +26,18 @@ private def low (s : Syntax) (plan : Plan p) : Value → String
   | .term k => s!"((uint32_t)lv{k})"
   | v => s!"((uint32_t)({s.value plan v}))"
 
-private def shiftCap (plan : Plan p) : Value → Nat
+private def shiftCap (cap : Value → Nat) : Value → Nat
   | .literal k => k.toNat % 64
-  | v => plan.wordCap v
+  | v => cap v
+
+private def fitsShift32 (cap : Value → Nat) (a b : Value) :=
+  WordNarrow.fitsShift32 (cap a) (shiftCap cap b)
 
 /-- Only the low 32 bits reach a narrow choice. Wrapping arithmetic and
     bitwise operations need only those bits of their inputs. A logical
     right shift can bring higher bits down, so require a bounded input.
     Leave shared nodes, reads and floating operations at their definitions. -/
-private def lowExpr (s : Syntax) (plan : Plan p) (uses : Array Nat)
+private def lowExpr (s : Syntax) (plan : Plan p) (cap : Value → Nat) (uses : Array Nat)
     (depth : Nat) (v : Value) : StateM (Array Bool) (Option String) := do
   let depth + 1 := depth | return none
   let .term i := v | return none
@@ -42,19 +45,19 @@ private def lowExpr (s : Syntax) (plan : Plan p) (uses : Array Nat)
   let .binary op a b := plan.body.terms[i]! | return none
   let allowed : Bool := match op with
     | .add | .sub | .mul | .band | .bor | .xor => true
-    | .shl => shiftCap plan b < 32
-    | .shr => WordNarrow.fitsShift32 (plan.wordCap a) (shiftCap plan b)
+    | .shl => shiftCap cap b < 32
+    | .shr => fitsShift32 cap a b
     | _ => false
   unless allowed do return none
   modify (·.set! i false)
-  let x ← lowExpr s plan uses depth a
-  let y ← lowExpr s plan uses depth b
+  let x ← lowExpr s plan cap uses depth a
+  let y ← lowExpr s plan cap uses depth b
   return some ("(" ++ C.binary op (x.getD (low s plan a)) (y.getD (low s plan b)) ++ ")")
 
 /-- Compare at the compute width only when both full operands fit. -/
-private def choice (s : Syntax) (plan : Plan p) (uses : Array Nat)
+private def choice (s : Syntax) (plan : Plan p) (cap : Value → Nat) (uses : Array Nat)
     (t : Test) (a b : Value) : StateM (Array Bool) (Option String) := do
-  let expr := lowExpr s plan uses 4
+  let expr := lowExpr s plan cap uses 4
   let x ← expr a
   let y ← expr b
   if x.isNone && y.isNone then return none
@@ -70,7 +73,7 @@ private def choice (s : Syntax) (plan : Plan p) (uses : Array Nat)
 
 /-- Keep a short expression inside a narrow choice so C can predicate
     operations at their compute width before packing the result. -/
-def choices (s : Syntax) (plan : Plan p) (used : Array Bool) :
+def choices (s : Syntax) (plan : Plan p) (cap : Value → Nat) (used : Array Bool) :
     Array Bool × Array (Option String) := Id.run do
   let bounds := plan.wordBounds.get
   let mut candidates := #[]
@@ -90,7 +93,7 @@ def choices (s : Syntax) (plan : Plan p) (used : Array Bool) :
   for r in plan.reductions do uses := count uses r.value
   let mut live := used
   for (i,t,a,b) in candidates do
-    let (expr, rest) := (choice s plan uses t a b).run live
+    let (expr, rest) := (choice s plan cap uses t a b).run live
     live := rest
     choices := choices.set! i expr
   return (live, choices)
@@ -105,10 +108,11 @@ private def shift32? (plan : Plan p) (node : Term) : Option (Value × UInt64) :=
 def needsShift32 (plan : Plan p) : Bool :=
   (ranges? plan).isSome && plan.body.terms.any ((·.isSome) ∘ shift32? plan)
 
-private def narrow? (s : Syntax) (plan : Plan p) (rep : WordRep) (node : Term) : Option String := do
+private def narrow? (s : Syntax) (plan : Plan p) (cap : Value → Nat)
+    (rep : WordRep) (node : Term) : Option String := do
   let .binary op a b := node | none
   if op matches .shr then
-    guard (WordNarrow.fitsShift32 (plan.wordCap a) (shiftCap plan b))
+    guard (fitsShift32 cap a b)
     return C.binary op (low s plan a) (low s plan b)
   guard (rep != .word)
   match op with
@@ -123,12 +127,12 @@ private def narrow? (s : Syntax) (plan : Plan p) (rep : WordRep) (node : Term) :
 /-- Add, subtract, multiply and bit operations compute the same low bits
     at either width. An arithmetic shift additionally needs a signed input
     bound. Other operations consume their original full-width operands. -/
-def bind (ranges : Option WordRanges) (s : Syntax) (plan : Plan p)
+def bind (ranges : Option WordRanges) (s : Syntax) (plan : Plan p) (cap : Value → Nat)
     (bounds : StoredWord.Bounds) (i : Nat) (node : Term) (choice : Option String) : String :=
   let bits := storageBits (StoredWord.decode bounds[i]!)
   let rep := ranges.elim .word fun rs => (Value.term i).wordRep rs
   let width := if rep == .signed32 then 32 else bits
-  let expr := match choice.orElse (fun _ => narrow? s plan rep node) with
+  let expr := match choice.orElse (fun _ => narrow? s plan cap rep node) with
     | some short => short
     | none => s.expression plan bounds node
   s!"        const uint{width}_t lv{i} = {expr};"
