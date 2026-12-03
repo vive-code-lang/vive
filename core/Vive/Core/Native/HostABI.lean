@@ -155,6 +155,16 @@ structure Interface where
 
 def Interface.declaration (i : Interface) := i.signature ++ ";"
 
+/-- A native build may ask its compiler to specialize an external entry.
+    Keep the public declaration and the mandatory baseline independent of the target list. -/
+def specialize (signature : String) : String :=
+  "#if defined(VIVE_TARGET_CLONES) && !defined(VIVE_DISABLE_ASM)\n" ++
+  "__attribute__((target_clones(VIVE_TARGET_CLONES, \"default\")))\n#endif\n" ++ signature
+
+private def definition (entry : Proc) (embedded : Bool) (signature : String) : String :=
+  -- A separately linked worker owns dispatch in its own translation unit.
+  if embedded || (entry.nativeLeaf matches some (.linked _)) then signature else specialize signature
+
 def Interface.publicHeader (i : Interface) : String :=
   i.typedHeader.getD (resultIncludes ++ cLinkage i.declaration)
 
@@ -219,7 +229,7 @@ private def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : Strin
   let signature := (if embedded then "static inline " else "") ++ "bool " ++ symbol ++ "(" ++ (if workspace then "vv_word_workspace *workspace, " else "") ++ "const uint64_t *data, size_t count, uint64_t *result)"
   let typedHeader := if workspace then
     some (hostHeaderStart symbol ++ "#include \"vive_frame.h\"\n" ++ cLinkage (signature ++ ";") ++ "#endif\n") else none
-  return {code := signature ++ " {\n" ++ String.intercalate "\n" lines ++ "\n}",
+  return {code := definition entry embedded signature ++ " {\n" ++ String.intercalate "\n" lines ++ "\n}",
           signature, typedHeader, emitHeader := !embedded}
 
 def checkSymbol (symbol : String) (runtimeLinked : Bool) : Result Unit := do
@@ -310,7 +320,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     (if module.fpEnvironment then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else []) ++
     guardHostRanges layout views pointers (resultTypes.all (· == .word)) module.fixedReads (if module.fixedReads then LoadRuns.entryMinimum? proc else none) failure ++ refinements
   let binding := state.toList.map fun s => "  if (!vv_slot_state_bind(state, " ++ layout.dropName s.ty ++ ")) return false;"
-  let code := typeDecl ++ signature ++ " {\n" ++
+  let code := typeDecl ++ definition entry embedded signature ++ " {\n" ++
     String.intercalate "\n" (guards ++ binding ++ (if banked then bankInit else []) ++ descriptors ++ locals) ++ "\n" ++ finish
   let needsHostTypes := state.isSome || inputs.any fun i => i matches .host ..
   let typedHeader := if byValue || needsHostTypes || !objects.isEmpty then

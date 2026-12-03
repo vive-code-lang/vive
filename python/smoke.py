@@ -91,6 +91,11 @@ if(VIVE_MODULE)
 endif()
 foreach(group packet map rows)
   include(${group}/sources.cmake)
+  if(NOT VIVE_MODULE AND group STREQUAL "packet"
+     AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")
+    set_source_files_properties(${VIVE_SOURCES} PROPERTIES
+      COMPILE_DEFINITIONS [=[VIVE_TARGET_CLONES="avx2"]=])
+  endif()
   target_sources(consumer PRIVATE ${VIVE_SOURCES} ${VIVE_RUNTIME_SOURCES})
   target_include_directories(consumer PRIVATE ${VIVE_INCLUDE_DIRS})
 endforeach()

@@ -315,7 +315,8 @@ private def publicWorker (l : Native.Lowering) (n symbol : String) : Result Stri
   let actuals := args.map fun (s,i) =>
     (if (l.inputs.getD n []).contains i then "*" else "") ++ "((" ++ l.layout.ctype s.ty ++ s!" *)a{i})"
   let actuals := (if l.frames.banked n then ["banks"] else []) ++ actuals
-  return "struct vive_row;\nint " ++ symbol ++ "(" ++ String.intercalate ", " formal ++ ") {\n  return " ++
+  let signature := "int " ++ symbol ++ "(" ++ String.intercalate ", " formal ++ ")"
+  return "struct vive_row;\n" ++ Native.HostABI.specialize signature ++ " {\n  return " ++
     l.toModule.symbol n ++ "(" ++ String.intercalate ", " actuals ++ ");\n}"
 
 structure AccessRemark where
@@ -352,7 +353,7 @@ def render (recipe : Recipe) : Result NativeProduct := do
   if concurrent then decls := "#include <pthread.h>" :: decls
   let providers ← Native.checkForeignSymbols l symbol
   let prototypes := providers.map fun (name,shape) => Native.foreignPrototype name shape
-  let unit ← l.render
+  let unit ← l.render (if recipe.host then none else some root)
   let (wrappers, header) ← if recipe.host then do
     let q ← graph.procedure root
     let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol concurrent false false
