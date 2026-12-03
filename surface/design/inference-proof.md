@@ -191,6 +191,17 @@ each originally public function through projection expansion and admission.
 It can become a private worker in the linked graph. Its resolved declaration
 still has to carry the authority that its checked body needs.
 
+For a uniquely named, non-template procedure in the input graph,
+ordinary admission yields a checked function at its original path
+and declaration site. `Link.publish` identifies its exact linked
+name and preserves lexical scopes. For a public or annotated body,
+`Published.tokens` shows that its reported effects equal the names
+of the original annotation tokens for every accepted annotation form.
+`Published.forwarded` follows a public alias to its terminal bound.
+A terminal getter generated from a projection has an empty mask.
+[Declaration provenance](../../proofs/lean/ViveProofs/Effects/Link.lean) ·
+[Reported effects](../../proofs/lean/ViveProofs/Effects/Publication.lean)
+
 A forwarding declaration such as `pub run = lib.work();` inherits the
 target's result and effect annotation. [`Forward.collect_iff`](../../proofs/lean/ViveProofs/Effects/Memo.lean)
 proves the linker resolves all requests exactly when each has a finite
@@ -261,6 +272,7 @@ copyable success and an error domain of exactly `0..0`. The proof
 follows its result slot from the statement check to the emitted row.
 It requires a name outside the reserved `$instance` namespace.
 Canonicalizing lexical module and member names satisfies that premise.
+`source_parent` starts at the unambiguous declaration in the input graph.
 [Published parent result](../../proofs/lean/ViveProofs/Scheduling/Workers/Parent.lean) ·
 [Canonical names](../../proofs/lean/ViveProofs/Inference/Persistence/Names.lean)
 
