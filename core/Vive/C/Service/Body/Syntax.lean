@@ -2,7 +2,7 @@
 import Vive.C.Service.Banks.Calling
 import Vive.C.Mapped.Owners.Parser
 import Vive.C.Service.Execution
-import Vive.C.Storage.Syntax
+import Vive.C.Storage.Control
 import Vive.C.Storage.Cleanup
 
 /-!
@@ -25,6 +25,7 @@ inductive Banks where
 
 inductive Actual where
   | reference (i : Nat)
+  | projected (expr : Storage.Term)
   | read (i : Nat)
   | value (term : Expr)
   deriving DecidableEq, Repr
@@ -71,6 +72,7 @@ def Fork.next (f : Fork) (left right : Bool) : String :=
   else if right then f.rightOnly else f.neither
 
 inductive Prefix where
+  | scope (visible : Storage.Bindings) (fresh : Option Nat)
   | drop (owner : Nat)
   | transfer (dst src : Nat)
   | swap (left right : Nat)
@@ -144,6 +146,7 @@ structure Function where
   privateRows : Nat := 0
   reserved : Bool := false
   catalog : Storage.Catalog := {}
+  tempCount : Nat := 0
   literals : List (Nat × Array UInt8) := []
   deriving DecidableEq, Repr
 
