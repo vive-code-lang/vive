@@ -40,10 +40,10 @@ theorem bind_ok {action : Except String α} {k : α → Except String β} :
 theorem pure_ok {x y : α} : (pure x : Except String α) = .ok y ↔ x = y :=
   ⟨Except.ok.inj, congrArg Except.ok⟩
 
-private def Ordered (r : α → β → Prop) (xs : List α) (ys : List β) :=
+def Ordered (r : α → β → Prop) (xs : List α) (ys : List β) :=
   xs.length = ys.length ∧ ∀ i (a : i < xs.length) (b : i < ys.length), r xs[i] ys[i]
 
-private theorem cons : Ordered r (x :: xs) (y :: ys) ↔ r x y ∧ Ordered r xs ys := by
+theorem Ordered.cons : Ordered r (x :: xs) (y :: ys) ↔ r x y ∧ Ordered r xs ys := by
   constructor
   · rintro ⟨size, all⟩
     refine ⟨all 0 (by simp) (by simp), by simpa using size, ?_⟩
@@ -55,6 +55,68 @@ private theorem cons : Ordered r (x :: xs) (y :: ys) ↔ r x y ∧ Ordered r xs 
     | zero => exact one
     | succ i => exact all i (by simpa using a) (by simpa using b)
 
+theorem Paired.index {i : Nat} (h : Paired r xs ys) (source : xs[i]? = some x) :
+    ∃ y, ys[i]? = some y ∧ r x y := by
+  obtain ⟨a,rfl⟩ := Array.getElem?_eq_some_iff.mp source
+  have b := h.1 ▸ a
+  exact ⟨_,Array.getElem?_eq_getElem b,h.2 i a b⟩
+
+theorem Paired.single (h : Paired r xs #[y]) : ∃ x, xs = #[x] ∧ r x y := by
+  obtain ⟨x,rfl⟩ := Array.size_eq_one_iff.mp (show xs.size = 1 from h.1)
+  exact ⟨x,rfl,h.2 0 (by simp) (by simp)⟩
+
+theorem Paired.lists (h : Paired r xs ys) : Ordered r xs.toList ys.toList := by
+  simpa [Paired,Each,Ordered] using h
+
+theorem Ordered.arrays (h : Ordered r xs ys) : Paired r xs.toArray ys.toArray := by
+  simpa [Paired,Each,Ordered] using h
+
+theorem Paired.adapt (h : Paired r xs ys) (k : ∀ x y, y ∈ ys → r x y → q x y) : Paired q xs ys :=
+  ⟨h.1,fun i a b => k _ _ (Array.getElem_mem b) (h.2 i a b)⟩
+
+theorem Paired.forall_iff {p : α → Prop} {q : β → Prop} (h : Paired (fun x y => p x ↔ q y) xs ys) :
+    (∀ x ∈ xs, p x) ↔ (∀ y ∈ ys, q y) := by
+  constructor
+  · intro all y mem
+    obtain ⟨x,hit,eq⟩ := h.mem_right mem
+    exact eq.mp (all x hit)
+  · intro all x mem
+    obtain ⟨y,hit,eq⟩ := h.mem_left mem
+    exact eq.mpr (all y hit)
+
+theorem Paired.append (h : Paired r xs ys) (k : Paired r as bs) : Paired r (xs ++ as) (ys ++ bs) := by
+  refine ⟨by simp [h.1,k.1],?_⟩
+  intro i a b
+  simp only [Array.getElem_append]
+  by_cases old : i < xs.size
+  · simp only [old,←h.1,dif_pos]
+    exact h.2 _ _ _
+  · simp only [old,←h.1,↓reduceDIte]
+    exact k.2 _ _ _
+
+theorem Paired.extract (h : Paired r xs ys) (a b) : Paired r (xs.extract a b) (ys.extract a b) := by
+  refine ⟨by simp [h.1],?_⟩
+  intro i x y
+  simp only [Array.getElem_extract]
+  exact h.2 _ _ _
+
+theorem Paired.mapM_eq {m : Type → Type} [Monad m] [LawfulMonad m] {α β γ : Type}
+    {r : α → β → Prop} {xs : Array α} {ys : Array β} {f : α → m γ} {g : β → m γ} (pair : Paired r xs ys)
+    (same : ∀ x y, r x y → f x = g y) : xs.mapM f = ys.mapM g := by
+  have lists (xs : List α) (ys : List β) (h : Ordered r xs ys) : xs.mapM f = ys.mapM g := by
+    induction xs generalizing ys with
+    | nil =>
+      have : ys = [] := by simpa using h.1.symm
+      cases this
+      simp
+    | cons x xs ih =>
+      cases ys with
+      | nil => cases h.1
+      | cons y ys =>
+        obtain ⟨xy,rest⟩ := Ordered.cons.mp h
+        rw [List.mapM_cons,List.mapM_cons,ih _ rest,same _ _ xy]
+  rw [Array.mapM_eq_mapM_toList,Array.mapM_eq_mapM_toList,lists _ _ pair.lists]
+
 private theorem list_ok (f : α → Except String β) (xs : List α) (ys : List β) :
     xs.mapM f = .ok ys ↔ Ordered (fun x y => f x = .ok y) xs ys := by
   induction xs generalizing ys with
@@ -64,7 +126,7 @@ private theorem list_ok (f : α → Except String β) (xs : List α) (ys : List 
     simp only [bind_ok, pure_ok]
     cases ys with
     | nil => simp [bind_ok, pure_ok, Ordered]
-    | cons y ys => simp [bind_ok, pure_ok, ih, cons, and_assoc, exists_and_left]
+    | cons y ys => simp [bind_ok, pure_ok, ih, Ordered.cons, and_assoc, exists_and_left]
 
 theorem mapM_ok (f : α → Except String β) (xs : Array α) (ys : Array β) :
     xs.mapM f = .ok ys ↔ Paired (fun x y => f x = .ok y) xs ys := by

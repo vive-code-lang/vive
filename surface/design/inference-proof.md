@@ -249,6 +249,16 @@ original one. `source_workers` applies the checked worker policy
 at that location. [Body renaming](../../proofs/lean/ViveProofs/Effects/Link/Bodies.lean) ·
 [Scope locations](../../proofs/lean/ViveProofs/Scheduling/Workers/Location.lean)
 
+For each scope in a captured procedure, `restored_workers` derives the
+launch plan directly from its authored statements. The linked plan has
+the same child order, optional foreground binder, exact argument arrays
+and mutable partition. Each call at its authored site selects a checked
+target whose transitive helpers satisfy the worker policy. In a readonly
+scope, the original arguments meet the shared-root rule. The theorem
+covers non-template statement bodies in ordinary frontend admission.
+[Source workers](../../proofs/lean/ViveProofs/Scheduling/Workers/Source.lean) ·
+[Plan correspondence](../../proofs/lean/ViveProofs/Scheduling/Workers/Source/Plan.lean)
+
 A forwarding declaration such as `pub run = lib.work();` inherits the
 target's result and effect annotation. [`Forward.collect_iff`](../../proofs/lean/ViveProofs/Effects/Memo.lean)
 proves the linker resolves all requests exactly when each has a finite
