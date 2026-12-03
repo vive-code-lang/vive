@@ -6,7 +6,7 @@ import Vive.Core.Reference.FrameOccupancy.StorageBalance
 namespace Vive.Core.Reference.Ownership
 open FrameOccupancy.Composition
 
-private theorem projections (seen : Matches rs args row s) (guard : safeOp rs row op)
+theorem projections (seen : Matches rs args row s) (guard : safeOp rs row op)
     (raw : runOp policy s m op = .ok out) (known : projection rs row typed op = some edges) :
     Step s m out := by
   cases op <;> try contradiction
@@ -32,16 +32,10 @@ private theorem projections (seen : Matches rs args row s) (guard : safeOp rs ro
       · exact trivialWrite seen guard (by simp)
       · exact unchanged _ _
 
-/-- A slot can receive a new payload when overwriting it loses zero assets. -/
-def Room (s : Slots) (i : Nat) := i < s.size ∧ ∀ a : Asset, a.slot s[i]! = 0
-
 def ProductPorts (s : Slots) : Op → Prop
   | .pack dst ids | .inject dst _ ids => ids.Nodup ∧ Room s dst
   | .unpack src ids | .caseOf src _ ids _ => (src::ids).Nodup ∧ ∀ i ∈ ids, Room s i
   | _ => True
-
-private theorem room (seen : Matches rs args row s) (ok : disposable rs row[i]!) : Room s i :=
-  ⟨within seen ok,fun a => omitted a (seen.slot i) ok⟩
 
 private theorem product_ports (seen : Matches rs args row s) (guard : safeOp rs row op) : ProductPorts s op := by
   cases op <;> try trivial
