@@ -4,8 +4,8 @@ namespace Vive.Core
 structure ResidentCall where
   target : String
   root : Nat
-  first : Nat
-  count : Nat
+  /-- A mutable child supplies a start and count. Sparse slots use an absolute index. -/
+  window : Option (Nat × Nat)
   index : Nat
   stateArgs : List Nat
   deriving Repr, Inhabited

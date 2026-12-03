@@ -101,6 +101,7 @@ private def streamType? (s : Span) : Option String := do
   | 1 => some "vv_ieee_lane_bytes"
   | 2 => some "vv_ieee_lane_u16"
   | 4 => some "vv_ieee_lane_u32"
+  | 8 => some "vv_ieee_lane_words"
   | _ => none
 
 private def byteOrder (s : Span) (name : String) : Array String :=
@@ -200,7 +201,8 @@ def group? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Stri
       "      vv_ieee_lane_u32 replay = 0;"] ++ body ++ #["      if (__builtin_reduce_or(replay)) {",
       "        vv_ieee_status_restore(status); errno = saved_errno;"] ++ replay () ++ #["      } else {"]
   else lines := lines ++ body
-  lines := lines.push s!"      {outType} output = {convert (inWidth plan arg .unsigned32 result) outType};"
+  let width := if dst.layout.bytes == 8 then WordRep.word else .unsigned32
+  lines := lines.push s!"      {outType} output = {convert (inWidth plan arg width result) outType};"
   lines := lines ++ byteOrder dst "output"
   lines := lines.push s!"      (memcpy)({address dst}, &output, sizeof output);"
   for (i,v) in writes do lines := lines.push s!"      {place i} = ({inWidth plan arg .word v})[VV_IEEE_LANES - 1];"

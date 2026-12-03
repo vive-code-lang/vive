@@ -239,6 +239,11 @@ def package_codes(tmp):
                                   '  Other ITEM\n  Small=0x21 Large Sqall\n'
                                   '  FirstTag MultiwordTestCase=65535 MultiwordTestCode\nend\n')
     (tags/'getter.vive').write_text("""import codes.vive
+codes Channel c VIVE_CODES_CHANNEL lookup channel
+  columns kind:u8 label:bytes
+  First Kind::Small "one"
+  Second Kind::Large "\\xffA\\07"
+end
 family Select(operation)
   fn operation() -> result:word
     let tag:u8
@@ -255,7 +260,7 @@ instantiate Select(selected)
     command('pack', tags, cache, '-o', tmp/'tags.vpkg')
     (app/'vive.toml').write_text('[package]\nname="dispatch"\nversion="1"\n'
         '[dependencies]\ntags={artifact="../tags.vpkg"}\n[exports]\nsize="vive_size"\n'
-        'read_kind="vive_read"\nknown="vive_known"\n')
+        'read_kind="vive_read"\nknown="vive_known"\nroute="vive_route"\n')
     (app/'lib.vive').write_text("""family Choose(big)
   fn size tag:word -> value:word
     match tag
@@ -265,15 +270,23 @@ instantiate Select(selected)
 instantiate Choose(Kind::Large)
 fn read_kind name:bytes -> tag:word = kind_decode(name)?
 fn known tag:word -> yes:word = tag in Kind::*
+fn route name:bytes -> kind:word
+  id = channel(name)?
+  return Channel_kind[id]
 """)
     command('build', app, cache, '--kind', 'static', '--header', tmp/'tags.h', '-o', tmp/'libtags.a')
     (tmp/'use.c').write_text("""#include "tags.h"
 #define ENTRY(name, id) name = id,
 enum Kind { VIVE_CODES_KIND(ENTRY) };
+#define ROW(name, id, kind, label) {kind, label},
+static const struct { int kind; const char *label; } channels[] = { VIVE_CODES_CHANNEL(ROW) };
 int main(void) {
     uint64_t n;
     if (Large != 34 || MultiwordTestCode != 65536) return 1;
     if (!vive_known(Large, &n) || !n || !vive_known(32, &n) || n) return 1;
+    if (!vive_route((const uint8_t *)"Second", 6, &n) || n != Large || n != channels[1].kind) return 1;
+    const unsigned char *label = (const unsigned char *)channels[1].label;
+    if (label[0] != 255 || label[1] != 'A' || label[2] || label[3] != '7') return 1;
     #define CHECK(name, id) if (!vive_read((const uint8_t *)#name, sizeof(#name)-1, &n) || n != id) return 1;
     VIVE_CODES_KIND(CHECK)
     const uint8_t *name = (const uint8_t *)" MultiwordTestCode" + 1;
@@ -288,6 +301,10 @@ int main(void) {
     for cc in ('cc', 'c++'):
         subprocess.run([cc, tmp/'use.c', tmp/'libtags.a', '-o', tmp/'use'], check=True)
         subprocess.run([tmp/'use'], check=True)
+
+    getter = tags/'getter.vive'
+    getter.write_text(getter.read_text().replace('First Kind::Small', 'First Kind::MultiwordTestCode'))
+    command('check', tags, cache, error="line 4: Channel_kind: 'Kind::MultiwordTestCode' does not fit u8")
 
 
 def framed_windows(tmp):

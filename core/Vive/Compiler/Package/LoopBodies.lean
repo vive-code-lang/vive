@@ -89,7 +89,8 @@ private def Copies.include? (s : Copies) (graph : Std.HashMap String CheckedProc
 
 /-- Calls inside natural loops and their callees can share a compilation
     unit. Visibility permits Clang to inline but never relocates evaluation
-    or changes the checked effects. Bound growth by the original loop bodies. -/
+    or changes the checked effects. Base the import budget on the original
+    non-cold bodies in this unit, including helpers without loops. -/
 def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → List String)
     (price : String → Option Nat) (boundaries : Std.HashSet String) (member : String) : StateM ImportReads (Std.HashSet String) := do
   let mut state : Copies := {}
@@ -102,13 +103,10 @@ def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → 
     state := {state with localNames := state.localNames.insert name}
     let p := graph[name]!
     let callees := deps p
-    if callees.isEmpty then continue
     pending := callees.filter (!boundaries.contains ·) ++ pending
     if p.decl.cold then continue
-    let calls := loopCalls p
-    if calls.isEmpty then continue
-    hot := hot ++ calls
     state := {state with budget := state.budget + p.code.size}
+    if !callees.isEmpty then hot := hot ++ loopCalls p
   -- Breadth first gives direct loop calls priority over deeper wrappers.
   let mut seen : Std.HashSet String := {}
   let mut i := 0

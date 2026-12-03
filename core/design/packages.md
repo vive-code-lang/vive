@@ -187,7 +187,39 @@ static const char *const colors[] = { VIVE_CODES_COLOR(LABEL) };
 #undef LABEL
 ```
 
-Code names resolve after static row substitution. For example, inside `static for shade in [Red, Blue]`, `Color::{shade}` refers to each named color. One member name may combine several substitutions and literal text.
+### Attach attributes to named codes
+
+Use a `columns` line when each name has several attributes. Each following
+line supplies one name and one value per column, in declaration order.
+
+```text
+codes Action c VIVE_CODES_ACTION lookup action
+  columns event:u8 cost:u16 label:bytes
+  Begin Event::Start 40 "begin stream"
+  End   Event::Stop  12 "end stream"
+end
+
+fn event_for name:bytes -> code:word
+  row = action(name)?
+  return Action_event[row]
+```
+
+The row number is the key. In this example the rows are 0 and 1, and
+the wire codes are 32 and 255. Numeric columns accept literals or
+visible code names and must fit their declared `u8`, `u16`, `u32` or
+`u64` width. Each becomes an indexed table named `Family_column`.
+An absent name or an out-of-range index refuses.
+
+The C macro supplies the name, row number and all attributes. A
+`bytes` column is a C string literal, including any embedded zero bytes.
+It takes no storage in the Vive procedure. For example, a C++ caller
+can build a constant array of the labels.
+
+```cpp
+#define LABEL(name, row, event, cost, text) text,
+constexpr const char *labels[] = { VIVE_CODES_ACTION(LABEL) };
+#undef LABEL
+```
 
 ## Build two clients of one library
 
@@ -261,7 +293,9 @@ inline = ["vive_scale"]
 
 The generated header includes the checked procedure and its callees. Each
 may use scalars, fixed arrays, `repr C` products, references, slices
-and typed views of those values, and borrowed byte views. Inline calls
+and typed views of those values, and borrowed byte views. Plain records
+used only as values inside the worker need no `repr C` annotation.
+The public parameters and results still follow the C layout rules. Inline calls
 retain alignment and overlap checks. Restricted fields in slices are
 checked on entry. Raw views check fields when reading an element.
 Inline procedures cannot require external providers, saved state or
@@ -277,6 +311,12 @@ qualifies or the caller defines `VIVE_DISABLE_ASM`, the leaf refuses without
 writing any result. The checked caller can take its portable fallback.
 Assembly authors must declare every clobber, including implicit writes to
 parts of registers, and use labels that tolerate duplication by the compiler.
+
+A private assembly procedure with no inputs or outputs may list just
+its targets. It succeeds if one of them is available. For example, the
+[lane probe](../tests/integration/native_assembly/lanes.vive) branches
+on this result without executing an instruction in the probe. It uses
+the same grant and feature checks as an assembly implementation.
 
 A `slice<bytes>` input borrows a C array of `vv_bytes` descriptors
 and its element count. In Vive, `block = entries[i]` borrows one
@@ -377,6 +417,13 @@ The `sources` table maps worker symbols to declaration names and locations.
 Prebuilt objects list their archive and calls without loop profiles.
 An imported body is available for inlining. The final machine code also
 depends on the C compiler and target flags.
+
+The [loop planner](../Vive/Compiler/Package/LoopBodies.lean) looks for
+shared helpers called on each iteration. Its budget counts instructions
+in the unit’s own non-cold procedures, including helpers without loops.
+It charges for the extra work a new body brings in. Importing it gives
+the C compiler more opportunities to optimize the loop. Editing that
+helper can then rebuild the caller’s object too.
 
 Use `--emit-dir DIR` with `build` to inspect generated C, the symbol index and byte-access remarks in `bounds.json`. `--profile dev` skips body imports and expensive Core passes and selects Clang `-O0`. Release uses `-O3`. `--thinlto` lets Clang optimize across object boundaries. The [package planning code](../tools/packages/planning.py) tracks dependency changes, and the [compiler export study](../../benchmarks/studies/core/compiler_exports/README.md#independent-packages) describes the measured tradeoffs.
 
