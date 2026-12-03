@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Specialization.Physical
 import ViveProofs.Diagnostics.Specialization.Positions
+import ViveProofs.Diagnostics.Editor.Navigation.Delivered
+import ViveProofs.Diagnostics.Editor.Navigation.Issued
 import ViveProofs.Diagnostics.Editor.State.Changes
 import ViveProofs.Diagnostics.Editor.Reply
 import ViveProofs.Diagnostics.Editor.Lexical.View
@@ -90,6 +92,18 @@ ranged changes on scalars in client order. `State.changed` derives
 the text, version and outgoing notification from an actual didChange.
 `State.inspected` and `State.splice` identify the exact source slice
 validated by a versioned body replacement.
+
+`Editor.Navigation.response_iff` specifies the definition response at
+each live cursor. `Navigation.definition` follows that response to
+the protocol stream, and `requested_index` recovers validation of
+the live index under its own URI and version. `selected_iff` identifies
+the complete source token under the cursor. An indexed use takes
+priority. Named lookup reads the maximal qualifier from the source,
+considers the last visible local and then globals, and follows the
+declared record fields of a place. For an ordinary Surface index,
+`scalar_definition` traces a typed use to the binding token and type
+in a checked function of the selected module. `Navigation.named`
+locates the full, single-line spelling of a selected frame name.
 
 `Editor.Capture.loadRoots` follows the production filesystem reader
 through canonical path resolution, implementation selection, recursive
