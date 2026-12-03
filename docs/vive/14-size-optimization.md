@@ -1,6 +1,6 @@
 # Smaller binaries: attribution, sharing and selective specialization
 
-The executable arithmetic subset now produces a **1,848-byte native size-profile kernel**, down from 13,256 bytes (86.1% smaller). Its two exports, checked overflow behavior and unwind metadata are retained. Most file savings come from ordinary linker layout; a smaller arithmetic implementation also reduces executed code. This is a Linux x86-64 shared kernel, not a full language implementation or a DefraDB deployment.
+The Linux x86-64 arithmetic kernel shrank from 13,256 to **1,848 bytes** (86.1%). It kept both exports, overflow checks and unwind metadata. Most of the reduction came from linker layout. A smaller arithmetic helper also reduced the code executed per call. The measurements below cover the shared library built by the [numeric compiler](../numeric-control.md).
 
 A second experiment supports a more consequential design choice: share representation-compatible bodies, prove redundant index checks unnecessary, and specialize only selected hot layouts. Equally tuned Rust can use this policy too. The evidence supports a compiler strategy, not intrinsic superiority of a new syntax.
 
@@ -128,6 +128,8 @@ An AOT-only deployment can move compilation out of the runtime, but it changes o
 At this arithmetic experiment round, full Go/Rust/candidate builds, Lens-engine substitution, independent database parity suites and complete installed footprint were unrun. The later [pinned application baseline investigation](15-defra-baselines.md) records toolchain setup and actual build/check progress. No feature-equivalent Defra size victory is claimed. The [parity gate](10-defradb-parity.md) remains mandatory; removing Lens or networking does not satisfy it.
 
 ## Reproduce and inspect
+
+Use a disposable copy of the repository for the full sequence below. The scripts write reports under `docs/vive/results/` and rebuild this page. The [experiment guide](../../experiments/README.md) shows how to run a single probe in scratch space.
 
 ```bash
 .venv/bin/pip install -r requirements/research.txt

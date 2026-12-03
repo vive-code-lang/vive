@@ -1,6 +1,6 @@
 # Measured feasibility results
 
-These are executed narrow experiments, not a full compiler or database evaluation. Exact timestamps, inputs, hashes, commands, failures and unrun validations are in the JSON artifacts. Re-run with `./vive experiment all`; results can vary by host.
+The feasibility study measured arithmetic kernel size, cleanup after simulated SSH failures and the cost of checking a synthetic query graph. The linked reports record each experiment’s inputs and environment. To repeat a run, follow the [experiment guide](../../experiments/README.md) in a disposable checkout. The runner writes into the same paths as the retained reports.
 
 ## Environment
 
@@ -25,15 +25,15 @@ Recorded: 2026-10-24T18:15:57.341391+00:00. Platform: Linux-6.18.54.1-microsoft-
 | Vive arithmetic subset via C | wasm / speed | 255 | 202 | 27 |
 | Rust no_std checked reference | native / size | 2,048 | 788 | 27 |
 
-The current native size-profile C-bridge kernel is 1,848 bytes; this ordinary checked-unwrap Rust control is 2,048 bytes. Both search three optimization levels with the same linker and preserve unwind tables. The stronger direct-trap Rust control and throughput tradeoffs are in [the size follow-up](14-size-optimization.md); use that comparison when assessing the language claim. The [original round](results/size-round1.json) did not show a native win. These new kernel results do not establish a smaller complete application.
+In this run the native kernel compiled through C occupied 1,848 bytes. The Rust control using checked arithmetic and `unwrap` occupied 2,048 bytes. Both builds tried three optimization levels with the same linker and kept unwind tables. The [original round](results/size-round1.json) records the earlier builds. The [size follow-up](14-size-optimization.md) compared a Rust control using direct traps and measured throughput.
 
-The Wasm kernel proves a bare arithmetic path works; a Rust-Wasm comparison and complete application footprint are unrun. Native files are shared libraries requiring a loader/caller, not standalone applications. No inspected native artifact has a DT_NEEDED dependency, but its host still counts in complete deployment.
+The Wasm artifacts are bare arithmetic modules. The native artifacts are shared libraries. A complete deployment would also include the host that loads and calls the kernel.
 
-Three build samples per candidate target/profile include frontend and Clang together; this is not check-only latency. Native size now includes three backend attempts per build; development and speed use one. Rust reports one optimization sweep and should not be compared statistically with that distribution. The follow-up measures warm kernel timings; application startup and peak memory remain unmeasured.
+Each Vive target and profile had three build samples timed from the frontend through Clang. Each native size build tried three optimization levels. The development and speed builds used one level. The Rust report timed a single sweep over optimization levels. [Build samples](results/size.json)
 
 ## Resource paths and controlled faults
 
-20 expected accept/reject fixtures passed. 9 controlled runtime scenarios ended with zero local live handles and one close attempt per acquired handle. This is local mock accounting, not proof of remote SSH close.
+The resource checker matched expectations for 20 accepted and rejected programs. In 9 scenarios the simulated driver attempted to close each acquired handle once and finished with zero live local handles. The [SSH study](07-resources-and-ssh.md) explains which outcomes require an observation from the remote service.
 
 | Scenario | Outcome | Local live handles |
 | --- | --- | ---: |
@@ -55,20 +55,20 @@ Three build samples per candidate target/profile include frontend and Clang toge
 | 2 | 0.1573 | 0.0010 | 0.0096 | 0.0460 |
 | 4 | 0.1173 | 0.0012 | 0.0144 | 0.0576 |
 
-All clean worker counts produced the same canonical result hash. Warm runs checked zero bodies, private edits one, public contract edits twelve. More workers improved clean synthetic work but increased some small-edit costs. These are process-pool/hash-query measurements, not a real parallel language checker. Three repeats are too few for a broad performance conclusion.
+The synthetic checker ran queries in a process pool. Clean runs produced the same result at every worker count. A warm run checked zero bodies, a private edit one and a public contract edit twelve. Each value is the median of three wall times in seconds. More workers shortened the clean runs and lengthened some edits. [Workload and samples](results/parallel.json)
 
 ## Unrun validations
 
-Agent/model/token/billing studies; full borrow/effect/resource source checking; resource loops; real SSH; repeated cancellation; production async lowering; real parallel type checking; representative application throughput/startup/peak memory; Rust-Wasm baseline; WASI/components; cross-OS/mobile/embedded targets; candidate full DefraDB port, full integration parity and complete installed footprint. Pinned baseline builds and a scalar operand primitive are tracked separately in [the Defra follow-up](15-defra-baselines.md). These remain required gates, not implied passes.
+At this stage the team still needed to test source checking for borrows, effects, resource loops and concurrent tasks, including real SSH connections and repeated cancellation. It also needed a Rust Wasm baseline and tests for WASI, components, other operating systems, mobile and embedded targets. The application questions covered agent task cost, database parity, throughput, startup, peak memory and installed size. The [DefraDB follow-up](15-defra-baselines.md) measured pinned baseline builds and a single arithmetic operation.
 
-Raw evidence: [size](results/size.json), [resources](results/resources.json), [parallel](results/parallel.json). Follow-up: [attribution and arithmetic timings](results/size-optimization.json), [layout sharing and solver obligations](results/generic-sharing.json), [cross-profile multiplication/export regressions](results/size-verification.json).
+The primary reports cover [size](results/size.json), [resources](results/resources.json) and [scheduling](results/parallel.json). The follow-up reports cover [size attribution and arithmetic timings](results/size-optimization.json), [layout sharing and solver obligations](results/generic-sharing.json) and [multiplication and exports across profiles](results/size-verification.json).
 
 ## Documentation browser verification
 
-Chromium opened all 122 documentation pages and checked 48 representative page/theme/viewport combinations, including a 1280x720 laptop. Live Wasm execution, validation, search, menu, theme and reduced-motion behavior passed. [Browser report](results/browser.json).
+The [original Chromium run](https://github.com/vive-code-lang/vive/blob/dab5e9b968d55ea0c5eabfc642de5db5e191b610/docs/vive/results/browser.json) visited 122 pages. The report in this checkout records 307 opened pages, 48 combinations of page, theme and viewport, and 0 errors. [Browser report](results/browser.json)
 
-Firefox passed the mobile dark-mode workbench/search/navigation checks. WebKit could not launch because the host lacks libicudata.so.74; Safari rendering remains unverified. Chrome DevTools MCP was unavailable, so verification used real Playwright-driven browsers. [Cross-browser report](results/cross-browser.json).
+The mobile Firefox run covered the Wasm workbench, search, navigation and horizontal overflow in dark mode. WebKit failed to launch because its host lacked `libicudata.so.74`. [Cross-browser report](results/cross-browser.json)
 
-The static check validates local file/anchor links and selected text-token contrast, not complete WCAG conformance. Keyboard and geometry checks do not replace assistive-technology testing. [Site integrity](results/site-integrity.json).
+The static check covered local links, anchors and selected text contrast ratios on its build. [Site report](results/site-integrity.json)
 
-The visual overview additionally passed result-value comparisons against the raw JSON, profile/layout controls, 100-dossier filtering and empty states, keyboard activation, real Wasm boundary inputs, and no-JavaScript content checks. Chromium and Firefox each checked ten light/dark viewport combinations down to 320px; all observed requests remained on the local origin. [Overview Chromium report](results/overview-chromium.json), [overview Firefox report](results/overview-firefox.json). These checks do not constitute a complete accessibility or real-device audit.
+The overview checks compared displayed measurements with the raw reports. They exercised profile selection, filtering the 100 dossiers, keyboard controls, Wasm boundary inputs and the page with JavaScript disabled. The Chromium and Firefox reports include the tested viewports and themes. [Chromium](results/overview-chromium.json) · [Firefox](results/overview-firefox.json)

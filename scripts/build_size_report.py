@@ -19,7 +19,7 @@ def main():
     reduction = 100 * (1 - after['bytes'] / before['bytes'])
     lines = [
         '# Smaller binaries: attribution, sharing and selective specialization', '',
-        f"The executable arithmetic subset now produces a **{after['bytes']:,}-byte native size-profile kernel**, down from {before['bytes']:,} bytes ({reduction:.1f}% smaller). Its two exports, checked overflow behavior and unwind metadata are retained. Most file savings come from ordinary linker layout; a smaller arithmetic implementation also reduces executed code. This is a Linux x86-64 shared kernel, not a full language implementation or a DefraDB deployment.", '',
+        f"The Linux x86-64 arithmetic kernel shrank from {before['bytes']:,} to **{after['bytes']:,} bytes** ({reduction:.1f}%). It kept both exports, overflow checks and unwind metadata. Most of the reduction came from linker layout. A smaller arithmetic helper also reduced the code executed per call. The measurements below cover the shared library built by the [numeric compiler](../numeric-control.md).", '',
         'A second experiment supports a more consequential design choice: share representation-compatible bodies, prove redundant index checks unnecessary, and specialize only selected hot layouts. Equally tuned Rust can use this policy too. The evidence supports a compiler strategy, not intrinsic superiority of a new syntax.', '',
         '## What actually changed', '',
         '1. Native checked multiplication uses Clang\'s overflow intrinsic. The previous portable divide-based test remains on the bare Wasm path. Overflow still traps; signed C overflow is never used as an optimization assumption.',
@@ -112,6 +112,7 @@ def main():
         'An AOT-only deployment can move compilation out of the runtime, but it changes offline handling of new Wasm inputs unless a compatible compilation path is supplied. Count that compiler service/sidecar and cached native artifacts in complete deployment accounting. Precompiled native artifacts require a trusted provenance/version/target policy; deserialization is an unsafe boundary. Wasmtime documents minimal and precompiled embeddings; their examples are not a measurement of this Defra pin. [Minimal embedding](https://docs.wasmtime.dev/examples-minimal.html), [precompilation](https://docs.wasmtime.dev/examples-pre-compiling-wasm.html).', '',
         'At this arithmetic experiment round, full Go/Rust/candidate builds, Lens-engine substitution, independent database parity suites and complete installed footprint were unrun. The later [pinned application baseline investigation](15-defra-baselines.md) records toolchain setup and actual build/check progress. No feature-equivalent Defra size victory is claimed. The [parity gate](10-defradb-parity.md) remains mandatory; removing Lens or networking does not satisfy it.', '',
         '## Reproduce and inspect', '',
+        'Use a disposable copy of the repository for the full sequence below. The scripts write reports under `docs/vive/results/` and rebuild this page. The [experiment guide](../../experiments/README.md) shows how to run a single probe in scratch space.', '',
         '```bash',
         '.venv/bin/pip install -r requirements/research.txt',
         './vive experiment size-optimization',
