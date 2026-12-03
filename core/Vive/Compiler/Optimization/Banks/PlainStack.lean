@@ -11,7 +11,7 @@ open Interleaving (plainCut noGrants)
 
 def Simple (q : Checked) (methods : Methods) (b : CheckedProc) (pc : Nat) : Instr → Prop
   | .ret _ | .jump _ => True
-  | .step (.call name _ args []) .. => (name,args.length) ∈ methods ∧
+  | .step (.call name _ args []) .. => (name,args.length) ∈ methods.signatures ∧
     (q.findProc? name).any (fun c => decide (Capabilities.callCut b pc c.decl = plainCut))
   | .step op .. => scalar op = true
   | _ => False
@@ -22,19 +22,19 @@ def plain (q : Checked) (names : Methods) (b : CheckedProc) :=
   decide (∀ i : Fin b.code.size, Simple q names b i.val b.code[i.val])
 
 def serial (q : Checked) (names : Methods) (b : CheckedProc) :=
-  plain q names b && names.all (fun k => (q.findProc? k.1).any (plain q names))
+  plain q names b && names.signatures.all (fun k => (q.findProc? k.1).any (plain q names))
 
 def Runnable (q : Checked) (names : Methods) (b : CheckedProc) :=
-  ∀ pc full, Visits b pc full → ∃ ins, b.code[pc]? = some ins ∧ Simple q names b pc ins
+  ∀ pc full, Visits names b pc full → ∃ ins, b.code[pc]? = some ins ∧ Simple q names b pc ins
 
-theorem Body.runnable (code : Body a b scope) (allow : plain q names b) : Runnable q names b := by
+theorem Body.runnable (code : Body a b ⟨names,inner⟩) (allow : plain q names b) : Runnable q names b := by
   intro pc full seen
   obtain ⟨_,_,_,site,_⟩ := accepted (code.all _ _ seen)
   obtain ⟨index,rfl⟩ := Array.getElem?_eq_some_iff.mp site
   exact ⟨_,site,of_decide_eq_true allow ⟨pc,index⟩⟩
 
 def Ready (q : Checked) (names : Methods) :=
-  ∀ m ∈ names, ∃ c, q.findProc? m.1 = some c ∧ c.decl.nativeLeaf = none ∧ Runnable q names c
+  ∀ m ∈ names.signatures, ∃ c, q.findProc? m.1 = some c ∧ c.decl.nativeLeaf = none ∧ Runnable q names c
 
 theorem Certificate.ready (c : Certificate p q root) (ok : serial q c.methods c.after) :
     Runnable q c.methods c.after ∧ Ready q c.methods := by
@@ -67,7 +67,7 @@ theorem Supplied.resumed (h : Supplied held) : tailGrants tail noGrants held = h
 
 inductive PlainStack (q : Checked) (names : Methods) : Context → Standard.Local → Prop where
   | root {b : CheckedProc} (body : Runnable q names b) (granted : Supplied held) : PlainStack q names b held
-  | push (caller : PlainStack q names b held) (prior : Visits b.proc pc full)
+  | push (caller : PlainStack q names b held) (prior : Visits names b.proc pc full)
       (site : b.proc.code[pc]? = some (.step (.call name types args []) y n)) (child : Runnable q names c) :
       PlainStack q names (b.call c pc s args y n plainCut held rows tail) noGrants
 

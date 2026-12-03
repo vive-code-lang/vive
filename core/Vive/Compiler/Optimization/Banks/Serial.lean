@@ -28,7 +28,7 @@ private theorem walk_done : walk q cfg policy i n (some (.returned out held rs,w
   simp [Interleaving.Schedule.idle,Except.toOption]
 
 private theorem runs (ready : Ready q names) (path : PlainStack q names b held)
-    (seen : Visits b.proc pc full) (count : Nat) :
+    (seen : Visits names b.proc pc full) (count : Nat) :
     observe data (walk q cfg policy i count (state b pc s held rs w)) =
       (exec q policy count ⟨b.proc,pc,s⟩ b.stack w.memory).toOption := by
   induction count generalizing b pc full s i w rs held with

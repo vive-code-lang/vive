@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization.Banks.Serial
-import Vive.Compiler.Optimization.Banks.Step
+import Vive.Compiler.Optimization.Banks.Schedule
 
 /-! Relate the scheduled source to the interpreter selected after
 optimization. If eliminating the last bank instruction selects the
@@ -24,8 +24,9 @@ def select (p q : Checked) (root : String) : Option (Selected p q root) := do
   none
 
 private theorem same_data (pair : Whole methods policy i j before after) : observe data before = observe data after := by
-  obtain ⟨_,_,_,_,h⟩ := pair
-  cases h <;> rfl
+  cases pair.2 with
+  | error => rfl
+  | tree h => cases h <;> rfl
 
 private theorem complete_data (c : Certificate p q root) (arity : args.size = c.before.decl.args.length) :
     Completes p c.before args grants cfg policy mem data out ↔ Completes q c.after args grants cfg policy mem data out :=

@@ -50,29 +50,34 @@ theorem resume_tick (site : c.code[k]? = some (.ret ok)) :
     Context.call,bind,Except.bind,pure,Except.pure]
   cases rejoin cut held kept <;> rfl
 
+theorem Callee.label (f : Callee p q env m) : f.after.decl.name = m.1 := by
+  have hit := f.target
+  rw [Checked.findProc?_eq] at hit
+  simpa using List.find?_some hit
+
 theorem locals (h : Correspondence.Link.SameFrame c.decl d.decl) : c.decl.locals.length = d.decl.locals.length := by
   simpa using congrArg Array.size h.2.2.2.2
 
-theorem Match.enter (h : Match policy a.proc b.proc pc full s ls rs) (passed : ∀ i ∈ args, i ∉ full)
+theorem Match.enter (h : Match env policy a.proc b.proc pc full s ls rs) (passed : Inward args full (env.bound d))
     (layout : Correspondence.Link.SameFrame c.decl d.decl) (arity : c.decl.args.length = args.length) :
-    Match policy c d 0 [] (entrySlots c (actuals s args))
+    Match env policy c d 0 (env.bound d) (entrySlots c (actuals s args))
       (privateBanks w (child ls args) c.decl.locals.length).1 (privateBanks w (child rs args) c.decl.locals.length).1 := by
   have width : (entrySlots c (actuals s args)).size = c.decl.slots.length := by simp [entrySlots,actuals,Proc.slots,arity]
   refine ⟨.entry,width,?_,private_keys (child_keys h.same),h.fresh.child passed,_,?_,.entry⟩
   · simp [entrySlots,actuals,privateBanks,child_size]
   · rw [width]; simp [Proc.slots,layout.1,locals layout]
 
-theorem Visits.resumed {b : CheckedProc} (prior : Visits b pc full)
+theorem Visits.resumed {b : CheckedProc} (prior : Visits env b pc full)
     (site : b.code[pc]? = some (.step (.call name types args []) y n)) (ok : Bool) :
-    Visits b (if ok then y else n) full := by
+    Visits env b (if ok then y else n) (env.bound b ++ full) := by
   exact prior.next site (by cases ok <;> first | exact .head _ | exact .tail _ (.head _))
 
-theorem Match.resume (h : Match policy a.proc b.proc pc full s ls rs)
+theorem Match.resume (h : Match env policy a.proc b.proc pc full s ls rs)
     (site : b.proc.code[pc]? = some (.step (.call name types args []) y n))
-    (out : keys l = keys r) (quiet : Empty (keys l) []) :
-    Match policy a.proc b.proc (if ok then y else n) full (returned s args u) (reassign ls args l) (reassign rs args r) := by
+    (out : keys l = keys r) (quiet : Empty (keys l) inner) (back : Outward args inner (env.bound b.proc)) :
+    Match env policy a.proc b.proc (if ok then y else n) (env.bound b.proc ++ full) (returned s args u) (reassign ls args l) (reassign rs args r) := by
   have size : (returned s args u).size = s.size := by simp [returned,restoreArgs_size,moveArgs_size]
   exact ⟨h.seen.resumed site ok,size.trans h.width,by rw [reassign_size,size,h.banks],
-    reassign_keys h.same out,h.fresh.reassigned quiet,h.history.step (.call site ok u)⟩
+    reassign_keys h.same out,h.fresh.reassigned quiet back,h.history.step (.call site ok u)⟩
 
 end Vive.Compiler.Optimization.Banks

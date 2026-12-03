@@ -2,8 +2,8 @@
 import Vive.Compiler.Optimization.Banks.Retire
 
 /-! Bank identities under the ordered argument transfers of a
-call. An argument can be lent while its stack is empty, and the
-callee returns its observable words before the caller resumes. -/
+call. Marks follow the actual argument positions into the child
+and the returning formal positions back to the parent. -/
 namespace Vive.Compiler.Optimization.Banks
 open Core Reference Scheduler
 private instance : Inhabited System.Row := ⟨System.Row.empty 0⟩
@@ -47,16 +47,21 @@ private theorem Empty.lookup (e : Empty (keys ls) full) (unused : i ∉ full) : 
   · rw [getElem!_neg ls i h]
     rfl
 
-theorem Empty.child (e : Empty (keys ls) full) (passed : ∀ i ∈ xs, i ∉ full) :
-    Empty (keys (privateBanks w (Banks.child ls xs) n).1) [] := by
-  intro j k _ hit
-  have mem := List.mem_of_getElem? hit
-  simp only [keys,privateBanks,Banks.child,Array.toList_append,Array.toArray_toList,List.map_append,List.map_map,Function.comp_def,List.mem_append,List.mem_map] at mem
-  rcases mem with ⟨i,member,rfl⟩|⟨_,_,rfl⟩
-  · exact e.lookup (passed _ member)
-  · rfl
+theorem Empty.child (e : Empty (keys ls) full) (passed : Inward xs full inner) :
+    Empty (keys (privateBanks w (Banks.child ls xs) n).1) inner := by
+  intro i k absent hit
+  simp only [keys,privateBanks,Banks.child,Array.toList_append,Array.toArray_toList,List.map_append,List.map_map,Function.comp_def] at hit
+  by_cases room : i < xs.length
+  · rw [List.getElem?_append_left (by simpa using room),List.getElem?_map,getElem?_pos xs i room] at hit
+    cases hit
+    apply e.lookup
+    intro used
+    exact absent (passed (xs[i],i) (List.mem_zipIdx_iff_getElem?.mpr (getElem?_pos xs i room)) used)
+  · rw [List.getElem?_append_right (by simp; omega)] at hit
+    obtain ⟨_,_,rfl⟩ := List.mem_map.mp (List.mem_of_getElem? hit)
+    rfl
 
-private theorem Empty.set (e : Empty (keys ls) full) (vacant : (key row).saved = []) :
+private theorem Empty.set (e : Empty (keys ls) full) (vacant : i ∉ full → (key row).saved = []) :
     Empty (keys (ls.set! i row)) full := by
   rw [keys_set]
   intro j v unused hit
@@ -65,14 +70,17 @@ private theorem Empty.set (e : Empty (keys ls) full) (vacant : (key row).saved =
     have inside := (List.getElem?_eq_some_iff.mp hit).1
     rw [List.getElem?_set_self (by simpa using inside)] at hit
     cases hit
-    exact vacant
+    exact vacant unused
   · rw [List.getElem?_set_ne h] at hit
     exact e _ _ unused hit
 
-theorem Empty.reassigned (held : Empty (keys ls) full) (out : Empty (keys l) []) :
-    Empty (keys (reassign ls xs l)) full :=
-  xs.zipIdx.foldlRecOn (motive := fun bs => Empty (keys bs) full) _ held fun _ h pair _ => by
-    cases pair
-    exact h.set (out.lookup (by simp))
+theorem Empty.reassigned (held : Empty (keys ls) full) (out : Empty (keys l) inner)
+    (send : Outward xs inner outer) : Empty (keys (reassign ls xs l)) (outer ++ full) := by
+  apply xs.zipIdx.foldlRecOn (motive := fun bs : Rows => Empty (keys bs) (outer ++ full))
+  · exact held.widen fun _ hit => List.mem_append.mpr (.inr hit)
+  · intro bs valid pair hit
+    cases pair with
+    | mk a j =>
+      exact valid.set fun no => out.lookup (fun h => no (List.mem_append.mpr (.inl (send (a,j) hit h))))
 
 end Vive.Compiler.Optimization.Banks

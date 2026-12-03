@@ -9,18 +9,18 @@ open Interleaving (hit)
 variable {p q : Checked} {a b : Context} {cfg : Runtime.Service.RunOptions} {policy : RunPolicy} {s : Slots} {w : World}
 variable {pc i j y n : Nat} {held : Standard.Local} {ls rs : Rows} {op : Vive.Std.Operation}
 
-private theorem observed (h : Match policy a.proc b.proc pc full s ls rs)
+private theorem observed (h : Match env policy a.proc b.proc pc full s ls rs)
     (site : b.proc.code[pc]? = some (.step (.protocol op) y n))
     (edge : (Op.protocol op).canTakeFailure) (data : Provider.Observed b.proc.decl (.protocol op) s ok t) :
-    Related policy a b (state a (if ok then y else n) t held ls w) (state b (if ok then y else n) t held rs w) := by
+    Related env policy a b (state a (if ok then y else n) t held ls w) (state b (if ok then y else n) t held rs w) := by
   have next : (if ok then y else n) ∈ Instr.successors (.step (.protocol op) y n) := by
     cases ok <;> simp [Instr.successors,Instr.edges,edge]
   exact .next (h.keep (h.seen.next site next) data.size (.scheduled site data) rfl rfl)
 
-theorem protocol (h : Match policy a.proc b.proc pc full s ls rs)
+theorem protocol (h : Match env policy a.proc b.proc pc full s ls rs)
     (before : a.proc.code[pc]? = some (.step (.protocol op) y n))
     (after : b.proc.code[pc]? = some (.step (.protocol op) y n))
-    (edge : (Op.protocol op).canTakeFailure) : Move p q cfg policy i j a b pc s held ls rs w := by
+    (edge : (Op.protocol op).canTakeFailure) : Move env p q cfg policy i j a b pc s held ls rs w := by
   left
   rw [active_tick,active_tick]
   simp only [Scheduler.active,atFrame,hit before,hit after]
