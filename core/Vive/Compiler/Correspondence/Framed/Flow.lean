@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Owners
 import Vive.Compiler.Correspondence.Framed.Statements
 import Vive.Compiler.Correspondence.Framed.Loops
 
@@ -12,6 +13,7 @@ inductive Flow where
   | atom (words : Phrase)
   | label (token : Part)
   | scope (body : List Flow)
+  | openRecord (site : Site) (header : Phrase) (body : List Flow)
   | choose (site : Site) (test : Phrase) (yes no : List Flow)
   | loop (site : Site) (test : Phrase) (body : List Flow)
   | each (site : Site) (header : Phrase) (body : List Flow)
@@ -50,6 +52,7 @@ private def form (head : Phrase) (body : List Flow) (after : Tail) : Core.Result
       unless next.val.text == "if" do throw "unexpected conditional alternative"
       return ⟨some [choice test], after.rest⟩
     | "while", test => after.insert (.loop site test body)
+    | "with", header => after.insert (.openRecord site header body)
     | "for", header => after.insert (.each site header body)
     | "repeat", [] =>
       let .atom (k :: test) :: rest ← after.complete | throw "missing repeat condition"
@@ -113,7 +116,7 @@ private def retry (site : Site) (body : Read Unit) : Read Unit := do
     body
 
 private def install (handler : String) : Read Unit :=
-  modify fun s => {s with scope := {s.scope with handler := some handler}}
+  modify fun s => {s with scope := s.scope.install handler}
 
 private def handler (site : Site) (body : Read Unit) : Read Unit := do
   let rescue ← label
@@ -132,6 +135,7 @@ def interpret : List Flow → Read Unit
     | .atom words => atom words
     | .label token => mark token.val.toSite (Surface.Frame.symbolText token.val)
     | .scope body => nested (interpret body)
+    | .openRecord site header body => openRecord site header (interpret body)
     | .choose site test yes no =>
       alternative site test (interpret yes) (if no.isEmpty then none else some (interpret no))
     | .loop site test body => repeating site test (interpret body)
