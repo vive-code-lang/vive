@@ -2,6 +2,8 @@
 import Vive.Compiler.Coverage.Libraries.Report
 import Vive.Core.Reference.Library.WordVector.Read.Reader
 import Vive.Core.Reference.Library.WordVector.Edit.Reader
+import Vive.Core.Reference.Library.WordVector.Capacity.Reader
+import Vive.Core.Reference.Library.WordVector.Capacity.Init
 
 namespace Vive.Compiler.Coverage.Libraries
 open Core Reference.Library ProofReport
@@ -51,10 +53,39 @@ private def vectorEdit (p : Checked) (proc : CheckedProc) : Option Value := do
       return operation rule ("vector." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
   none
 
+private def vectorCapacityClaim : WordVector.Capacity.Operation → String
+  | .room => "Makes room for one more word"
+  | .reserve => "Makes room for the additional words, choosing the larger of the required and geometric capacities when the latter fits"
+  | .reserveExact => "Sets capacity to the larger of the current capacity and length plus the additional count"
+  | .shrinkTo => "Shrinks to the larger of the requested minimum and live length if this reduces capacity"
+  | .shrinkToFit => "Contracts capacity to live length"
+
+private def vectorCapacity (p : Checked) (proc : CheckedProc) : Option Value := do
+  for q in WordVector.Capacity.Operation.public do
+    if let some d := WordVector.Capacity.certify? p proc q then
+      let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+        "Vive.Core.Reference.Library.WordVector.Capacity.Operation.preserves"]
+        [vectorCapacityClaim q ++ " on success. Preserves every live word and scalar input",
+         "Gives the exact final allocation state. Refusal preserves the owner and held capacity",
+         "An unrepresentable length-plus-additional count refuses before allocation"] vectorAssumptions
+      return operation "S-LIBRARY-023" ("vector." ++ q.name) (withField spec "referenceInstructionBound" (encode d.worker.cost.fixed))
+  none
+
+private def vectorInit (p : Checked) (proc : CheckedProc) : Option Value := do
+  let c ← WordVector.Capacity.Init.certify? p proc
+  let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+    "Vive.Core.Reference.Library.WordVector.Capacity.Init.Request.valid",
+    "Vive.Core.Reference.Library.WordVector.Capacity.Init.Request.zero"]
+    ["Returns an empty vector with the requested capacity on success, Err(0) on allocator refusal, and the exact allocation history",
+     "Zero capacity succeeds without an allocation attempt. The caller retains the requested capacity word"]
+    ["One word capacity and a fresh result slot"]
+  return operation "S-LIBRARY-023" "vector.init" (withField spec "referenceInstructionBound" (encode c.worker.cost.fixed))
+
 def vector? (p : Checked) (proc : CheckedProc) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with
   | some (Ty.ref (.buf .word)) => vectorRead p proc
-  | some (Ty.buf .word) => vectorEdit p proc
+  | some (Ty.buf .word) => vectorEdit p proc <|> vectorCapacity p proc
+  | some Ty.word => vectorInit p proc
   | _ => none
 
 end Vive.Compiler.Coverage.Libraries
