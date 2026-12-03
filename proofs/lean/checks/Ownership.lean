@@ -178,6 +178,29 @@ run_cmd
   let .client catalog := ticket.evidence | throwError "missing ticket provider"
   discard <| IO.ofExcept (ViveProofs.Ownership.certifyBody ticket.program catalog "run")
 
+  -- Search opens a resident in each visit, exits with the current
+  -- index, or releases it and transfers the incremented index.
+  let vector ← Coverage.loadFile "../../surface/std/vector.vive" (some "../../core/std/vector_transfer.vive")
+  let .client catalog := vector.evidence | throwError "missing vector provider"
+  let cert ← IO.ofExcept (ViveProofs.Ownership.certifyBody vector.program catalog "find")
+  let proc := cert.proc
+  let mut changed := false
+  for (instr,pc) in proc.code.zipIdx do
+    let .step (.set index (.reg _)) j no := instr | continue
+    let some (.jump dst) := proc.code[j]? | continue
+    if dst ≥ pc then continue
+    let wrong := proc.code.set! pc (.step (.set index (.reg index)) j no)
+    if (Marked.Body.certify cert.toSelection.source (proc.withCode wrong) (some cert.graph)).isOk then
+      throwError "accepted a stale lexical index at the search backedge"
+    changed := true
+  unless changed do throwError "missing search backedge"
+
+  -- The two loops share an owner and carry its latest edited value.
+  let direct ← Coverage.loadFile "../../surface/tests/collections/direct/candidate.surface.vive"
+    (some "../../core/std/owned_vector.vive")
+  let .client catalog := direct.evidence | throwError "missing vector ownership catalog"
+  discard <| IO.ofExcept (ViveProofs.Ownership.certifyBody direct.program catalog "run")
+
   -- The vendored Deque client holds two nested iterator loans while
   -- acquiring scratch through a helper. On Err the worker releases
   -- inner, outer and the shared parent adapter before finalizing scratch.

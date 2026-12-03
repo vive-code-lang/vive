@@ -20,6 +20,17 @@ a return. `Marked.Body.Issues.unwindRequest` identifies the next
 terminal after the observed cleanup replies with only the tags
 encountered so far.
 
+At a recurrent `while` condition, `Marked.Body.Procedure.visits`
+decomposes an observation into complete visits and a final phase
+under the same procedure contract. Every completed visit consumes a
+direct reply or release. `Marked.Body.handoff_preserves` gives the
+exact current owner values, nominal roles and policies, in order,
+across the checked assignment. The validator checks any shared homes
+and range bounds used at the first entry and each backedge. These
+theorems describe finite prefixes, including the request preceding a
+suspended provider. The separate counted profile also bounds complete
+visits by the captured endpoint.
+
 Suppose a function starts with consecutive `using keep` or `using replace`
 bindings. At the first refused acquisition, the caller settles the owners
 that preceding acquisitions actually returned. The selected Core worker

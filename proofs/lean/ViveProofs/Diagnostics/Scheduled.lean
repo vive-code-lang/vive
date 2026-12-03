@@ -33,14 +33,38 @@ def Visited (p : Checked) (root : CheckedProc) (args : Slots) (policy : RunPolic
 
 /-- The reached issuing frame, preserving which runner was selected
     and the event leading to its source diagnostic. -/
-inductive Issue (c : Report files root) (proc : CheckedProc) (args : Slots) (policy : RunPolicy)
+inductive FaultVisit (graph : Checked) (proc : CheckedProc) (args : Slots) (policy : RunPolicy)
     (fuel : Nat) (initial final : Memory) (msg : String) : Machine.Frame → Prop where
-  | serial (selected : c.graph.procs.any Capabilities.usesSchedule = false)
-      (fault : Fault c.graph proc policy Provider.closed args initial () f ks before final ()) :
-      Issue c proc args policy fuel initial final msg f
-  | scheduled {worker : Scheduler.Activation} (selected : c.graph.procs.any Capabilities.usesSchedule)
-      (visit : Visited c.graph proc args policy fuel initial worker msg) :
-      Issue c proc args policy fuel initial final msg worker.frame
+  | serial (selected : graph.procs.any Capabilities.usesSchedule = false)
+      (fault : Fault graph proc policy Provider.closed args initial () f ks before final ()) :
+      FaultVisit graph proc args policy fuel initial final msg f
+  | scheduled {worker : Scheduler.Activation} (selected : graph.procs.any Capabilities.usesSchedule)
+      (visit : Visited graph proc args policy fuel initial worker msg) :
+      FaultVisit graph proc args policy fuel initial final msg worker.frame
+
+abbrev Issue (c : Report files root) := FaultVisit c.graph
+
+namespace Issue
+export FaultVisit (serial scheduled)
+end Issue
+
+/-- Locate the visited fault instruction and its exact reported
+    message, for both actual callable execution strategies. -/
+theorem callableSite {graph : Checked} (found : graph.findProc? root = some proc)
+    (ran : Scheduler.callable graph proc args policy fuel m = .ok (.fault msg,n)) :
+    ∃ f : Machine.Frame, graph.findProc? f.proc.decl.name = some f.proc ∧ f.proc.code[f.pc]? = some .fault ∧
+      msg = (siteAt f.proc f.pc).message ∧ FaultVisit graph proc args policy fuel m n msg f := by
+  cases selected : graph.procs.any Capabilities.usesSchedule with
+  | false =>
+    have serial : Machine.exec graph policy fuel (Machine.frame proc args) [] m = .ok (.fault msg,n) := by
+      simpa [Scheduler.callable,selected] using ran
+    obtain ⟨f,_,_,fault,same⟩ := fault_iff.mp (Provider.Execution.of_exec serial)
+    exact ⟨f,reached_worker found fault.reached,fault.instruction,same,.serial selected fault⟩
+  | true =>
+    obtain ⟨count,bound,pre,tick,suffix,tree,world,order,prefix_,path,worker,focus,pick,hit⟩ :=
+      Scheduling.Fault.callable found selected ran
+    exact ⟨worker.frame,hit.resolved,hit.site,hit.message,.scheduled selected
+      ⟨count,bound,pre,tick,suffix,tree,world,path,order,prefix_,focus,pick,hit⟩⟩
 
 theorem Report.raised {worker : Scheduler.Activation} (c : Report files root) (scheduled : c.graph.procs.any Capabilities.usesSchedule)
     (hit : Raised c.graph worker m msg) : Issuer c worker.frame msg := by
@@ -52,15 +76,15 @@ theorem Report.raised {worker : Scheduler.Activation} (c : Report files root) (s
 theorem Report.callableOrigin (c : Report files root) (found : c.graph.findProc? root = some proc)
     (ran : Scheduler.callable c.graph proc args policy fuel m = .ok (.fault msg,n)) :
     ∃ f, Issuer c f msg ∧ Issue c proc args policy fuel m n msg f := by
-  cases selected : c.graph.procs.any Capabilities.usesSchedule with
-  | false =>
-    obtain ⟨actual,_,f,_,_,_,_,entry,_,fault,_,_,_,reported,source⟩ := c.callable found selected ran
-    cases Option.some.inj (entry.symm.trans found)
-    exact ⟨f,⟨reached_worker found fault.reached,fault.instruction,reported,_,source⟩,.serial selected fault⟩
-  | true =>
-    obtain ⟨count,bound,pre,tick,suffix,tree,world,order,prefix_,path,worker,focus,pick,hit⟩ :=
-      Scheduling.Fault.callable found selected ran
-    exact ⟨worker.frame,c.raised selected hit,.scheduled selected
-      ⟨count,bound,pre,tick,suffix,tree,world,path,order,prefix_,focus,pick,hit⟩⟩
+  obtain ⟨f,worker,at_,message,visit⟩ := callableSite found ran
+  refine ⟨f,⟨worker,at_,message,?_⟩,visit⟩
+  cases visit with
+  | serial _ fault =>
+    obtain ⟨_,_,_,original,_⟩ := c.selection.backward.lookup root c.selection.backward.rootMem
+    obtain ⟨_,_,_,_,_,written⟩ := c.origins.explains found original fault
+    exact ⟨_,written⟩
+  | scheduled enabled _ =>
+    obtain ⟨_,_,_,_,source⟩ := c.origins.worker enabled worker at_
+    exact ⟨_,source⟩
 
 end ViveProofs.Diagnostics

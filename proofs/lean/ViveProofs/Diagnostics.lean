@@ -41,6 +41,14 @@ failure from resolving the arms and continuations. On success,
 `Dispatch.original_location` and `Dispatch.generated_location`
 recover the site of each emitted instruction.
 
+`hostSite` starts directly with a fault in a successful `runHostObserved`
+report. It identifies the actual specialized graph, initialized arguments,
+issuing frame and PC, reached by serial execution or a selected scheduler
+tick. The concrete image was rechecked, and the message uses the location
+of its exact `fault` row from the resolver. `wordSite` carries this
+message through the scalar runner. Both theorems work for any supplied
+program and require only the observed public report and fault.
+
 `Diagnostics.certify files root` loads the captured declarations and checks
 the graph used by the Reference host, including its private symbols.
 `Report.hostOrigin` starts with a fault in the public report and identifies
