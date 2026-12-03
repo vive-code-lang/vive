@@ -35,6 +35,12 @@ run_cmd
     for mode in [false,true] do
       discard <| IO.ofExcept (Services.UTF8.certify text op.name (request mode) op)
 
+  -- These two C functions form both directions of a field round trip.
+  let be ← ViveProofs.Supplied.Snapshot.loadSurface "../../surface/std/be.vive"
+  for op in Reference.Library.Endian.Operation.all do
+    for mode in [false,true] do
+      discard <| IO.ofExcept (Services.Endian.certify be op.name (request mode) .big op)
+
   -- The range version tests stop <= length once. Each loop
   -- iteration loads start and then chases the byte it just read.
   let loops ← Vive.Compiler.load "../../core/bench/optimizer/byte-loops/loops.vive"

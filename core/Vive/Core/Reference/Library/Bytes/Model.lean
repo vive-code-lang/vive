@@ -10,6 +10,10 @@ open Interleaving (valid covers Confined)
 abbrev view (v : ByteView) : Option Value := some (.byteView v)
 abbrev sized (v : ByteView) := v.length < UInt64.size
 
+def Backed (m : Memory) (v : ByteView) := v.length=0 ∨ valid m v
+theorem Backed.nonempty (h : Backed m v) (inside : i<v.length) : valid m v :=
+  h.resolve_left (fun e => by rw [e] at inside; contradiction)
+
 def byte (m : Memory) (v : ByteView) (i : Nat) := m.regions[v.region]![v.start+i]!
 def write (m : Memory) (v : ByteView) (i : Nat) (b : UInt8) :=
   RepeatedStores.writeField v m i b.toUInt64 .u8
