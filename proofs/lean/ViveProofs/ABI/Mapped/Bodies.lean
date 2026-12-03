@@ -93,7 +93,7 @@ theorem invoke (native : Entry (withSchema graph schema e.product.unit.definitio
     ∃ result, run e.product e.image.args header clang hints heap space caller fuel = some result ∧
       Tuple.Behavior e.byValue (e.wrapper.destinations heap) caller e.wrapper.arity e.image.count mem
         (exec graph policy fuel (frame native.group.root.proc args) [] mem) result := by
-  have same := agreementFor (policy := policy) native.group size slots fuel
+  have same := workers_agree (policy := policy) native.group size slots fuel
   have yes := (e.allows runtime hints sized).mpr ok
   change Vive.C.Mapped.evaluate e.wrapper.footprints _ heap _ = some true at yes
   have k : e.wrapper.count = e.image.count := e.image.output
