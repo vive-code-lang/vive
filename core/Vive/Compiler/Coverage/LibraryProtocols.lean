@@ -120,15 +120,17 @@ private def taskGroup (p : Checked) (q : CheckedProc) : Result Details := do
   let methods := [l.query.proc,l.create.proc,l.workers.proc,l.dispatch.method.proc,l.dispatch.lane.method.proc,l.recover.proc]
   return ⟨methods.map (·.decl.sourceName),
     (["Group.Linked.trace","Group.Linked.executed","Group.Outcome.success","Group.Outcome.failure",
-      "Group.Outcome.handles","Group.Outcome.tokens","Group.Outcome.arenas",
+      "Group.Outcome.handles","Group.Outcome.tokens","Group.Outcome.arenas","Group.Linked.balance","Group.Linked.finalized",
       "Workers.Linked.agree","Lane.History.position","Lane.History.error","Lane.History.complete",
       "Recovery.Linked.recorded"] : List String).map (ns ++ ·),
     ["On a completed serial group, success returns the original unstarted prefix and a slots array of the original length. Its occupied suffix holds each consumed job’s own tagged callback result in original index order",
      "A preexisting request prevents every claim. A task failure requests cancellation and is the final callback. An uncancelled successful group consumes all jobs",
      "Each recursive dispatcher balances its child handles on both launch outcomes. Recovery releases the queue share and retries close until the original key returns the residual jobs",
-     "Either exit restores the host’s shared bank, share counts and token reference counts. Refusal restores the original arguments and memory apart from at most two allocation attempts"],
+     "Either exit restores the host’s shared bank, share counts and token reference counts. Refusal restores the original arguments and memory apart from at most two allocation attempts",
+     "The group accounts for every owner, host handle and unit of capacity through the callbacks. Valid inputs leave valid outputs and append-only destructor receipts"],
     ["The job count is representable as a word and each job satisfies the selected task’s input layout. The caller supplies a live cancellation token with bits zero or one",
-     "Shared and atomic providers stage their declared ABI replies, honor their typed cell, reference count and atomic flag transitions, and preserve the other stores. Creation starts with one share on a fresh cell. Arena restoration assumes a fresh allocation identity"]⟩
+     "Shared and atomic providers stage their declared ABI replies, honor their typed cell, reference count and atomic flag transitions, and preserve the other stores. Creation starts with one share on a fresh cell. Arena restoration assumes a fresh allocation identity",
+     "Capacity accounting requires funding the input frame. Identity uniqueness requires an initially valid ownership inventory"]⟩
 
 private def body (row : CheckedProc × Result Details) : Value :=
   let (q,r) := row

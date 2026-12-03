@@ -50,7 +50,7 @@ private def direct (ty : CType) (path : Path) : Option Projection :=
   | .object _ => some (.pointer path)
   | .text => some (.descriptor true path)
   | .sequence => some (.descriptor false path)
-  | .word => none
+  | .word => some (.word path)
 
 private def ordinary (vars : Vars) (ty : CType) (e : Scalar.Expr) : Option Expr := do
   if let some x := operand vars e then return .value x

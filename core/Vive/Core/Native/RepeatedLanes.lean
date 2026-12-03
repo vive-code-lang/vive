@@ -47,8 +47,8 @@ def render (e : Emitter) (plan : Plan e.proc) (cleanups : List (List Nat))
   let dest := e.place dst.view
   let place := fun i => if i == dst.view then "tile" else e.place i
   let writes := plan.writebacks.filter fun (slot, _) => !e.discardedDivResults.contains slot
-  let scalar := fun () => LoopLanes.group e plan writes "VV_IEEE_GROUP" none place
-  let some (target,packed) := PackedLanes.group? plan writes place e.arg scalar | return ""
+  let some scalar := LoopLanes.group? e plan writes "VV_IEEE_GROUP" none place | return ""
+  let some (target,packed) := PackedLanes.group? plan writes place e.arg (fun () => scalar) | return ""
   let whole := s!"{e.arg (.reg plan.counter)} == 0 && {e.arg plan.limit} == VV_IEEE_GROUP"
   let bytes := s!"VV_IEEE_GROUP * {dst.layout.bytes}"
   let mut lines := #[s!"if ({whole} && VV_IEEE_GROUP >= {minimum} && {dest}.len >= {bytes} && vv_ieee_admitted()) " ++ "{",
@@ -60,7 +60,7 @@ def render (e : Emitter) (plan : Plan e.proc) (cleanups : List (List Nat))
   for span in plan.spans do
     lines := lines.push (span.cClipPrefix e.arg (e.place span.view ++ ".len"))
   lines := lines ++ #["    if (lane_count != VV_IEEE_GROUP) break;", "#if " ++ target] ++
-    packed ++ #["#else"] ++ scalar () ++ #["#endif", s!"    (memcpy)({dest}.data, carry, sizeof carry);"]
+    packed ++ #["#else"] ++ scalar ++ #["#endif", s!"    (memcpy)({dest}.data, carry, sizeof carry);"]
   for c in plan.cursors do lines := lines.push s!"    {e.place c} += VV_IEEE_GROUP;"
   let mut body := Statement.text (String.intercalate "\n" lines.toList)
   for (pc,op,yes,no) in path do

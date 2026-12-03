@@ -42,6 +42,43 @@ def ordinary (path : String) (d : Vive.Source.Declaration) (p : Vive.Source.Proc
   {header := locatedLine path d.header,name := p.name,sourceName? := d.sourceName?,sourceSlots := d.sourceSlots,
    sig := [],frame := some p.frame,cold := p.cold,isPrivate := d.isPrivate,body := d.body.map (locatedLine path)}
 
+private def nominalHead : List String → Bool
+  | "sealed" :: "variant" :: _ | "variant" :: _ | "private" :: "variant" :: _ | "host" :: _
+  | "record" :: _ | "resource" :: _ | "opaque" :: _ | "mobile" :: "resource" :: _
+  | "mobile" :: "record" :: _ | "private" :: "mobile" :: "record" :: _
+  | "private" :: "record" :: _ | "private" :: "resource" :: _ => true
+  | _ => false
+
+def importItem (loc dep : String) : Result Item := do
+  if let .ok lib := Vive.Std.Library.resolve dep then return .library lib
+  unless dep.endsWith ".vive" && (System.FilePath.mk dep).isRelative do
+    throw s!"{loc}: expected a standard library or a relative .vive import, got '{dep}'"
+  return .skip
+
+/-- Maps, tables, providers and methods contribute procedure roots. -/
+def worker (path : String) (d : Vive.Source.Declaration) : Result RawProc := do
+  let ln := locatedLine path d.header
+  let loc := ln.location
+  match ln.words with
+  | "map" :: args => return RawProc.pendingMap ln false args
+  | "private" :: "map" :: args => return RawProc.pendingMap ln true args
+  | "table" :: args | "private" :: "table" :: args =>
+    let raw ← problemAt loc (RawProc.table ln d.isPrivate args)
+    return {raw with body := d.body.map (locatedLine path)}
+  | "private" :: "ambient" :: name :: spelling :: expr =>
+    problemAt loc (RawProc.ambient ln name spelling expr)
+  | "private" :: "asm" :: args =>
+    problemAt loc (RawProc.assembly ln args (d.body.map (locatedLine path)))
+  | "foreign" :: _ | "private" :: "foreign" :: _ =>
+    let binding ← d.foreignBinding
+    return {
+      header := ln,name := binding.procedure.name,sig := [],frame := some binding.procedure.frame,
+      isPrivate := d.isPrivate,nativeLeaf := some binding.target,foreignMode := binding.mode,
+      callback := binding.callback,effect := binding.effect}
+  | "method" :: name :: sig | "private" :: "method" :: name :: sig =>
+    return {header := ln,name,sig,frame := d.procedure.map (·.frame),isPrivate := d.isPrivate,isMethod := true}
+  | _ => throw s!"{loc}: {Syntax.expectedDeclaration}"
+
 def classify (path : String) (d : Vive.Source.Declaration) : Result Item := do
   let ln := locatedLine path d.header
   let loc := ln.location
@@ -49,39 +86,15 @@ def classify (path : String) (d : Vive.Source.Declaration) : Result Item := do
     let some p := d.procedure | throw s!"{loc}: expected a procedure signature"
     if d.body.isEmpty then throw s!"{loc}: empty procedure '{p.name}'"
     return .proc (ordinary path d p)
+  if nominalHead ln.words then return .record ln
   match ln.words with
   | "frame" :: _ | "codes" :: _ :: _ => return .skip
-  | ["import", dep] =>
-    if let .ok lib := Vive.Std.Library.resolve dep then return .library lib
-    unless dep.endsWith ".vive" && (System.FilePath.mk dep).isRelative do
-      throw s!"{loc}: expected a standard library or a relative .vive import, got '{dep}'"
-    return .skip
-  | "sealed" :: "variant" :: _ | "variant" :: _ | "private" :: "variant" :: _ | "host" :: _
-  | "record" :: _ | "resource" :: _ | "opaque" :: _ | "mobile" :: "resource" :: _
-  | "mobile" :: "record" :: _ | "private" :: "mobile" :: "record" :: _
-  | "private" :: "record" :: _ | "private" :: "resource" :: _ => return .record ln
+  | ["import", dep] => importItem loc dep
   | "type" :: _ => return .alias ln
   | "layouts" :: _ => return .layout ln
   | "bytefields" :: _ => return .byteFields ln
-  | "map" :: args => return .proc (RawProc.pendingMap ln false args)
-  | "private" :: "map" :: args => return .proc (RawProc.pendingMap ln true args)
-  | "table" :: args | "private" :: "table" :: args =>
-    let raw ← problemAt loc (RawProc.table ln d.isPrivate args)
-    return .proc {raw with body := d.body.map (locatedLine path)}
-  | "private" :: "ambient" :: name :: spelling :: expr =>
-    return .proc (← problemAt loc (RawProc.ambient ln name spelling expr))
-  | "private" :: "asm" :: args =>
-    return .proc (← problemAt loc (RawProc.assembly ln args (d.body.map (locatedLine path))))
-  | "foreign" :: _ | "private" :: "foreign" :: _ =>
-    let binding ← d.foreignBinding
-    return .proc {
-      header := ln,name := binding.procedure.name,sig := [],frame := some binding.procedure.frame,
-      isPrivate := d.isPrivate,nativeLeaf := some binding.target,foreignMode := binding.mode,
-      callback := binding.callback,effect := binding.effect}
-  | "method" :: name :: sig | "private" :: "method" :: name :: sig =>
-    return .proc {header := ln,name,sig,frame := d.procedure.map (·.frame),isPrivate := d.isPrivate,isMethod := true}
   | "bind" :: _ => return .binding ln
-  | _ => throw s!"{loc}: {Syntax.expectedDeclaration}"
+  | _ => return .proc (← worker path d)
 
 def append (doc : Inputs) : Item → Inputs
   | .skip => doc

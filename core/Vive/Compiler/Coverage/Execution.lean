@@ -4,6 +4,7 @@ import Vive.Compiler.ProofReport
 import Vive.Compiler.Coverage.Locators
 import Vive.Compiler.Coverage.Octets
 import Vive.Compiler.Coverage.ByteOrigin
+import Vive.Compiler.Coverage.ObjectCodec
 import Vive.Core.Reference.Interleaving.Partitions
 import Vive.Core.Reference.Interleaving.Projected
 import Vive.Core.Reference.Interleaving.Runnable.Execute
@@ -323,7 +324,7 @@ def executionReports (graph : Checked) (root : String) (checks : EntryChecks gra
         hostedExecution graph root r checks.hosted.isSome)) ++
     checks.arena.toList.map (fun a => ("destinationOwnership",arenaReport graph root a)) ++
     retainedLocators graph root checks ++ octetLoans graph root checks ++
-    byteOrigins graph root checks ++ byteReports graph root checks ++
+    byteOrigins graph root checks ++ objectEncoding graph root checks ++ byteReports graph root checks ++
     (providerABI graph).toList.map ("providerABI", ·) ++
     (if graph.methods.isEmpty then dequeRead graph root else none).toList.map ("dequeRead", ·) ++ interleavings graph root checks
 
@@ -336,7 +337,7 @@ theorem executionReports_no_sourceProgram (graph : Checked) (name : String)
     first
     | rfl
     | apply missing_map; first | decide | split <;> decide
-    | simp only [retainedLocators,octetLoans,byteOrigins,byteReports,interleavings,Id.run,Bind.bind]
+    | simp only [retainedLocators,octetLoans,byteOrigins,objectEncoding,byteReports,interleavings,Id.run,Bind.bind]
       repeat' first | rfl | split
 
 end Vive.Compiler.Coverage

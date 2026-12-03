@@ -119,11 +119,15 @@ def identifier : Parse Token := do
     syntaxError t s!"expected an identifier, found '{t.text}'"
   return t
 
+/-- Read the maximal dotted suffix of a previously accepted name. -/
+def referenceFields (root : String) : Parse String := do
+  let mut name := root
+  while ← accept "." do name := name ++ "." ++ (← identifier).text
+  return name
+
 def reference : Parse Token := do
   let start ← identifier
-  let mut name := start.text
-  while ← accept "." do name := name ++ "." ++ (← identifier).text
-  return {start with text := name}
+  return {start with text := ← referenceFields start.text}
 
 def typeRef : Parse TypeRef := do
   if (← peek).text == "host" && validName (← peekAt 1).text then

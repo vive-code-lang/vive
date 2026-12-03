@@ -61,7 +61,7 @@ scoped macro "resolve" extra:term,* : tactic =>
     $[$extra:term],*)
 
 theorem After.reference (term : Terminal base.tokens) : After base Vive.Surface.reference := by
-  unfold Vive.Surface.reference
+  unfold Vive.Surface.reference Vive.Surface.referenceFields
   resolve
 
 theorem After.payloads (term : Terminal base.tokens) : After base Vive.Surface.Parser.patternPayloads := by

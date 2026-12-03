@@ -28,7 +28,7 @@ inductive Route (s : Path o) (idx : Nat) (item : Row) : Prop where
       (edge : At (view s.placed.code s.placed.decl.body) s.release pc idx item)
       (made : Loans.Release s.loanPlan parent.location item)
 
-private theorem elaborated (aligned : b.code.size = b.decl.body.size) (callee quiet) :
+theorem elaborated (aligned : b.code.size = b.decl.body.size) (callee quiet) :
     let c := Admission.Body.elaborate callee quiet b
     c.code.size = c.decl.body.size ∧ ∀ (i : Nat) item, (view c.code c.decl.body)[i]? = some item →
       Loans.Origin callee quiet b.decl b.code i item := by

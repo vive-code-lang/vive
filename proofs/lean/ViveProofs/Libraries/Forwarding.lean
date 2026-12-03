@@ -88,14 +88,15 @@ theorem declared (f : Forwarding s) (name : String) :
 /-- Calls observed within their producing match because the role is scoped. -/
 def scopedNames (f : Forwarding s) : List String := f.names.filter (scopedIterator f.unit.parsed)
 
-/-- Instantiate each public numeric scheme at an unsigned 64-bit domain
-    bearing its binder's name. A reused binder shares one client domain. -/
+/-- A reused numeric binder shares one nominal client domain. -/
 def numericDomains (f : Forwarding s) : List String :=
   ((functions f.unit.parsed).flatMap fun (_,fn) => fn.typeParameters.toList.map (·.text)).eraseDups
 
-def source (f : Forwarding s) :=
+def fullWord : Int × Int := (0,2^64-1)
+
+def source (f : Forwarding s) (range := fullWord) :=
   let m := f.unit.parsed
-  let domains := f.numericDomains.map fun n => "pub domain " ++ n ++ " = 0..18446744073709551615;"
+  let domains := f.numericDomains.map fun n => "pub domain " ++ n ++ s!" = {range.1}..{range.2};"
   let calls := (functions m).map fun (n,fn) => forward m n fn
   "module library_client;\nimport " ++ f.moduleName ++ " as lib;\n" ++
     String.intercalate "\n" (domains ++ calls)
@@ -134,17 +135,19 @@ private theorem fresh (f : Forwarding s) : f.label ∉ f.used := by
     omega
   · assumption
 
-def client (f : Forwarding s) : Supplied.Snapshot o :=
+def client (f : Forwarding s) (range := fullWord) : Supplied.Snapshot o :=
   let root := f.label
   let files := s.client.logicalFiles.push (f.importLabel,f.unit.path) |>.push (root,root)
-  ⟨s.library,⟨root,files⟩,s.documents.insert root f.source⟩
+  ⟨s.library,⟨root,files⟩,s.documents.insert root (f.source range)⟩
 
-@[simp] theorem supplied (f : Forwarding s) : f.client.library = s.library := rfl
+@[simp] theorem supplied (f : Forwarding s) (range := fullWord) : (f.client range).library = s.library := rfl
 
-theorem injected (f : Forwarding s) : f.client.documents[f.client.client.entry]? = some f.source := by
+theorem injected (f : Forwarding s) (range := fullWord) :
+    (f.client range).documents[(f.client range).client.entry]? = some (f.source range) := by
   simp [client]
 
-theorem retained {file text : String} (f : Forwarding s) (h : s.documents[file]? = some text) : f.client.documents[file]? = some text := by
+theorem retained {file text : String} (f : Forwarding s) (h : s.documents[file]? = some text) (range := fullWord) :
+    (f.client range).documents[file]? = some text := by
   have used_ : file ∈ f.used := by
     have here : file ∈ s.documents := by
       by_cases yes : file ∈ s.documents

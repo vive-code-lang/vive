@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Published
 import Vive.Compiler.Correspondence.Framed.Arguments
+import Vive.Compiler.Correspondence.Framed.Choices
 import Vive.Compiler.Correspondence.Framed.Traversals
 
 /-! Link the ordered written exits of a lexical scope to their verified
@@ -99,6 +100,7 @@ structure Properties (b : Body src ctx g q) : Prop where
   ranges : b.Traversals
   publications : b.Publications
   calls : ∀ p, readProgram src q.decl.origin = .ok p → ∀ i ∈ p.calls.toList, i.Valid src (Frame.Expansion.source b) q
+  conditions : ∀ p, readProgram src q.decl.origin = .ok p → ∀ i ∈ p.conditions.toList, i.Checked (Frame.Expansion.source b)
   names : ∀ p, readProgram src q.decl.origin = .ok p → p.Declared src
 
 theorem Properties.names_at {b : Body src ctx g q} (proof : b.Properties) (plan : readProgram src q.decl.origin = .ok p)
@@ -116,11 +118,15 @@ def certify (src : Frame.Source) (ctx : Selection.Context) (g : Checked) (q : Ch
     let ranges ← Iteration.checkBody body
     let exits ← verify (Frame.Expansion.source body) q plan.exits.toList
     let invocations ← InvocationPlan.all src (Frame.Expansion.source body) q plan.calls.toList
+    let tests ← Condition.all (Frame.Expansion.source body) plan.conditions.toList
     if well : plan.Declared src then
       return ⟨body,Body.traversals (s := src) body ranges.property,⟨plan,read,exits.down⟩,by
         intro p eq
         cases Except.ok.inj (read.symm.trans eq)
         exact invocations.down,by
+        intro p eq
+        cases Except.ok.inj (read.symm.trans eq)
+        exact tests.down,by
         intro p eq
         cases Except.ok.inj (read.symm.trans eq)
         exact well⟩

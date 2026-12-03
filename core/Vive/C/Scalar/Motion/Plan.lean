@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Motion.Batch
+import Vive.C.Scalar.Motion.Alternates
 import Vive.C.Scalar.Peeling.Plan
 import Vive.C.Scalar.Scope.Frames
 
@@ -15,45 +16,49 @@ structure Plan where
 
 abbrev Plan.layout (p : Plan) := Control.Layout.mapped p.label
 
-def Need.expand (n : Need) (e : Expr) : Expr :=
+def Need.expand (n : Need) (want : Option Expr) (e : Expr) : Expr :=
   match e with
   | .load (.outer key) =>
-    match n.saved.find? (·.key == key) with
-    | some m => m.expr
+    match n.previous key fun _ => true with
+    | some m => n.projection want m
     | none => e
   | _ => e
 
-def Need.body (n : Need) : Fragment → Fragment
-  | ⟨[],[.assign d e],l⟩ => ⟨[],[.assign d (n.expand e)],l⟩
+def Need.body (n : Need) (want : Option Expr) : Fragment → Fragment
+  | ⟨[],[.assign d e],l⟩ => ⟨[],[.assign d (n.expand want e)],l⟩
   | f => f
 
-def Need.block (n : Need) : Block → Block
-  | .transfer f => .transfer (n.body f)
+def Need.block (n : Need) (dest : Block) : Block → Block
+  | .transfer f => .transfer (n.body (wanted dest) f)
   | other => other
 
-abbrev Plan.keeps (p : Plan) (a : Address) (pc : String) (raw : Block) :=
-  ∀ label ∈ Peeling.edges raw, (p.need pc).covers (p.need label) ∧
-    ∀ dep ∈ p.keys ++ (p.need label).cells, Peeling.Stable a (a dep) raw
+abbrev Retains (p : Plan) (w : Worker) (n d : Need) (raw : Block) :=
+  (∀ key ∈ p.keys, Peeling.Stable w.address (w.address key) raw) ∧
+  (∀ m ∈ d.saved, (m ∈ n.saved ∧ ∀ x ∈ m.cells, Peeling.Stable w.address (w.address x) raw) ∨ Copied w raw n m) ∧
+  (∀ x ∈ d.inputs, Produced w raw x ∨ x ∈ n.inputs ∧ Peeling.Stable w.address (w.address x) raw)
 
-abbrev Align (p : Plan) (v : Scoped.View) (pc : String) (raw dest : Block) :=
-  let e := (p.need pc).block raw
-  Peeling.moved p.label e = Peeling.moved id dest ∧ v.Contains e ∧ p.keeps v.inner pc raw
+abbrev Plan.keeps (p : Plan) (w : Worker) (pc : String) (raw : Block) :=
+  ∀ label ∈ Peeling.edges raw, Retains p w (p.need pc) (p.need label) raw
 
-inductive Point (p : Plan) (view : Scoped.View) (hot : Worker) (pc : String) (dest : Block) : Block → Prop where
-  | usual (matched : Align p view pc raw dest) : Point p view hot pc dest raw
-  | setup (safe : Batch p.keys view.inner (p.need next) (p.need pc) acts)
-      (hit : hot.fetch next = some following) (matched : Align p view next following dest) :
-      Point p view hot pc dest (.transfer ⟨[],acts,next⟩)
+abbrev Align (p : Plan) (h c : Worker) (pc : String) (raw dest : Block) :=
+  let e := (p.need pc).block dest raw
+  Peeling.moved p.label e = Peeling.moved id dest ∧ (Scoped.frame h c).Contains e ∧ p.keeps h pc raw
 
-def checkPoint (p : Plan) (v : Scoped.View) (w : Worker) (pc : String) (dest raw : Block) :
-    Option (PLift (Point p v w pc dest raw)) := do
-  if h : Align p v pc raw dest then return ⟨.usual h⟩
+inductive Point (p : Plan) (hot cold : Worker) (pc : String) (dest : Block) : Block → Prop where
+  | usual (matched : Align p hot cold pc raw dest) : Point p hot cold pc dest raw
+  | setup (safe : Batch p.keys hot.address (p.need next) (p.need pc) acts)
+      (hit : hot.fetch next = some following) (matched : Align p hot cold next following dest) :
+      Point p hot cold pc dest (.transfer ⟨[],acts,next⟩)
+
+def checkPoint (p : Plan) (w c : Worker) (pc : String) (dest raw : Block) :
+    Option (PLift (Point p w c pc dest raw)) := do
+  if h : Align p w c pc raw dest then return ⟨.usual h⟩
   match raw with
   | .transfer ⟨[],xs,next⟩ =>
-    let batch ← Batch.check p.keys v.inner (p.need next) (p.need pc) xs
+    let batch ← Batch.check p.keys w.address (p.need next) (p.need pc) xs
     match hit : w.fetch next with
     | some b =>
-      if ok : Align p v next b dest then return ⟨.setup batch.down hit ok⟩
+      if ok : Align p w c next b dest then return ⟨.setup batch.down hit ok⟩
       none
     | none => none
   | _ => none

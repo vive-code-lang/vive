@@ -121,11 +121,13 @@ private def lexical (catalog : Catalog) (graph : Checked) (named : Selection.Nam
   | .error _ =>
     match Lexical.Borrowed.certifyProgram catalog graph named q.decl.name with
     | .error why => unsupported q.decl why
-    | .ok _ => proved ["Lexical.Borrowed.Certificate.emits_iff","Lexical.Borrowed.Certificate.backward"]
+    | .ok _ => proved ["Lexical.Borrowed.Certificate.emits_iff","Lexical.Borrowed.Certificate.backward",
+        "Lexical.Borrowed.Certificate.locality","Lexical.Borrowed.Certificate.exchange"]
       ["Each finite lexical result or refusal agrees with the selected worker, including the complete final memory",
        "Lengths, span elements and packed byte reads use the named input view. Stores check the index and byte value",
        "Calls pass their evaluated words and named views in declaration order. Each loan returns its original descriptor",
-       "A later refusal preserves preceding writes. Lexical scope and control transfers govern the remaining requests"]
+       "A later refusal preserves preceding writes. Joined tasks follow the serial Reference admission policy",
+       "The outcome depends only on readable views. Writes are confined to editable views. Invocations with independent read and write footprints can exchange order"]
       ["Retained declarations with resolved names and nominal type annotations",
        "Initial word and view arguments with the declared storage media, vacant outputs and supplied Reference memory"]
   | .ok _ => proved ["Lexical.ProgramCertificate.emits_iff","Lexical.ProgramCertificate.observe"]
@@ -286,11 +288,16 @@ private def framed {v : Selection.Validation src linked graph named root}
         "Framed.readProgram_resident","Framed.ResidentSource.arity","Framed.path_coordinates",
         "Framed.Certificate.properties","Framed.Body.Publications.scope","Framed.Body.Publications.execution",
         "Framed.failure_role","Framed.Body.Properties.settled","Framed.Body.Properties.delivered","Framed.CallOutputs.Delivered.worker","Frame.Order.Passage.crossed",
+        "Framed.branch_recorded","Framed.Body.Properties.decides","Framed.Condition.Evaluation.written",
+        "Framed.inspectOperand_scope","Framed.Condition.Evaluation.interpreted","Framed.Condition.Leaf.Run.original",
+        "Framed.Condition.Answers.join_iff","Framed.Condition.Leaf.Run.tested",
         "Framed.Callee.recorded","Framed.Body.Properties.invocation","Framed.InvocationPlan.Targets.selected",
         "Framed.InvocationPlan.Timeline.supplied","Framed.InvocationPlan.Timeline.worker",
         "Frame.Expansion.ordered_operands","Frame.Expansion.at_call","Frame.ReadUse.Timeline.worker",
         "Frame.Expansion.word","Frame.Predicate.Valid.branch"]
         ["Every retained framed worker has an independent interpretation from its whole block of source tokens",
+         "From a recorded condition’s start, a returning caller evaluates the demanded operands of its written Boolean tree in order until the branch is decided or interrupted",
+         "Each demanded word test answers its written unsigned relation. A plain left word or literal retains its value at its lexical read before the right operand runs",
          "Each written for header in the active lexical body corresponds in order to a checked typed traversal",
          "For each recorded logical call, the selected worker receives unmarked word names at the declared input positions with their values from the ordered lexical reads",
          "For either logical call exit with a result plan, a returning caller passes the point where each destination holds its last corresponding reply value and unbound fresh refusal results are vacant",

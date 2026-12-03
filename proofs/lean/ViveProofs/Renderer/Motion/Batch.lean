@@ -19,10 +19,10 @@ private theorem allocate (ok : Space keys a s) (v : UInt64) :
 
 private theorem fill (m : Memo) (keeps : Same a s t (sources m.expr ++ n.cells))
     (set_ : t (a m.key) = some (cell v)) (ev : m.expr.eval (get a s) = some (number v))
-    (before : Facts n a s) : Facts (n.add m) a t := by
+    (full : Full a s (sources m.expr)) (before : Facts n a s) : Facts (n.add m) a t := by
   obtain ⟨deps,recorded⟩ := List.forall_mem_append.mp keeps
   have prev := moved recorded before
-  have fresh : Stored a t m := ⟨v,set_,(expression deps).trans ev⟩
+  have fresh : Stored a t m := ⟨stable_inputs deps full,v,set_,(expression deps).trans ev⟩
   exact ⟨prev.inputs,List.forall_mem_cons.mpr ⟨fresh,prev.saved⟩⟩
 
 private theorem wrote (hit : s (a p) = some ⟨.u64,old,true⟩) (v : UInt64) :
@@ -41,7 +41,7 @@ theorem capture (hidden : Hidden view keys) (can : CanAdd keys view.inner n m)
   have keep : Same view.inner s t (sources m.expr ++ n.cells) :=
     fun p hp => if_neg (can.2.2 p hp)
   have set_ : t pos = some (cell val) := by simp [t,put]
-  refine ⟨t,Scoped.hidden _ _ (hidden _ can.1),⟨allocate ready.1 val,fill m keep set_ ev ready.2⟩,?_⟩
+  refine ⟨t,Scoped.hidden _ _ (hidden _ can.1),⟨allocate ready.1 val,fill m keep set_ ev (values can ready.2) ready.2⟩,?_⟩
   obtain ⟨old,allocated⟩ := ready.1 _ can.1
   intro k
   rw [Memo.assign,Action.exec,ev]

@@ -15,10 +15,10 @@ theorem fits (u : Units hs cs) (p : Pair h c) (range : Carried a args) : Profile
   refine ⟨called p,?_⟩
   intro calls _ provider s t i caller b out
   have valid := arguments p (parameters calls range)
-  have start : Profiles.Driver.Together (Related (frame h c)) (entered c args,s) (entered h args,s) := by
+  have start : Profiles.Driver.Together (Coupled (frame h c)) (entered c args,s) (entered h args,s) := by
     unfold entered
     rw [←Scoped.allocation p.extends_]
-    exact ⟨frames p .empty (allocated p valid),rfl⟩
+    exact ⟨⟨frames p .empty (allocated p valid),Peeling.fresh h args⟩,rfl⟩
   rw [Profiles.complete,Profiles.complete]
   constructor
   · rintro ⟨flag,store,run_,wrote⟩

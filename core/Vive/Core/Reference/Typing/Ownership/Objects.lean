@@ -1,0 +1,101 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Reference.Typing.Ownership.Simple
+import Vive.Core.Reference.Typing.Ownership.Uses
+import Vive.Core.Reference.Typing.Host
+
+/-! Inline object operations preserve live resources across decoding and replication. -/
+
+namespace Vive.Core.Reference.Typed
+open Typing Ownership
+open FrameOccupancy.Composition (layout Shaped chose source_slot)
+
+variable {r : Resources}
+
+private theorem collected {xs : List α} {f : α → Option Value} {a : Asset} (made : xs.mapM f = some vs)
+    (every : ∀ x v, f x = some v → a.value v = 0) : weight a.value vs = 0 := by
+  induction xs generalizing vs with
+  | nil => cases made; simp
+  | cons x xs ih =>
+    rw [List.mapM_cons] at made
+    obtain ⟨v,read,rest⟩ := Option.bind_eq_some.mp made
+    obtain ⟨_,more,done⟩ := Option.bind_eq_some.mp rest
+    cases done
+    simp only [weight.cons, every x v read, ih more, Nat.add_zero]
+
+/-- Successful inline decoding can only construct scalar leaves and products. -/
+theorem decoded (a : Asset) (read : readObject obj bytes offset = some v) : a.value v = 0 := by
+  rw [readObject.eq_def] at read
+  cases obj
+  case scalar t =>
+    obtain ⟨bits,_,read⟩ := Option.bind_eq_some.mp read
+    dsimp only at read
+    split at read
+    · cases read; simp
+    · obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp read
+      cases done; simp
+    · obtain ⟨_,_,next⟩ := Option.bind_eq_some.mp read
+      obtain ⟨_,_,done⟩ := Option.bind_eq_some.mp next
+      cases done
+      unfold integerValue
+      split <;> simp
+  all_goals
+    dsimp only at read
+    obtain ⟨vs,children,done⟩ := Option.bind_eq_some.mp read
+    cases done
+    rw [Asset.record]
+    apply collected children
+  case array => exact fun _ _ h => decoded a h
+  case product =>
+    rintro ⟨f,pos⟩ _ h
+    exact decoded a h
+termination_by sizeOf obj
+decreasing_by
+  · simp_all; omega
+  · have := List.sizeOf_lt_of_mem f.property
+    simp_all; omega
+
+theorem Realizes.object_cost (st : Realizes g f s) (perm : Discards g) (dups : Duplicates g (.object op))
+    (types : HasOperands g (.object op)) (reads : Reads g f (.object op)) (enough : Asset.capacity.frame s ≤ m.held)
+    (ran : runOp policy s m (.object op) = .ok out) : Ownership.Step s m out := by
+  have basis (known : (FrameOccupancy.Composition.objects g.records (row g f) (fun i => layout g.records (g.ty i)) (.object op)).isSome) :
+      Ownership.Step s m out := by
+    obtain ⟨_,some_⟩ := Option.isSome_iff_exists.mp known
+    have seen := @Realizes.facts Resources.unrestricted _ _ _ #[] st.forget
+    letI := Resources.unrestricted
+    exact (FrameOccupancy.Composition.objects_sound seen ran some_).cost enough
+  cases op
+  case write => exact basis rfl
+  case view | project =>
+    have dst := typed_view_layout (rs := g.records) types.1.1
+    apply basis
+    simp only [FrameOccupancy.Composition.objects]
+    split
+    · rfl
+    rename_i no
+    exact (no (row_disposable (st.write_bound types (by write_port)) (by rw [dst]; rfl))).elim
+  case fill d src n =>
+    have clean := dups _ List.mem_cons_self
+    have room := st.room perm types reads (i := d) (by write_port) rfl
+    obtain ⟨v,held,done⟩ := Result.bind_ok ran
+    cases done
+    exact preserved fun a => a.replace (by
+      rw [room.2 a,Asset.some,Asset.record]
+      symm; apply weight.zero
+      intro x hx
+      rw [(List.mem_replicate.mp hx).2]
+      exact clean.value a v ((st.slot src).typed v (source_slot held)))
+  case read d src idx desc =>
+    have room := st.room perm types reads (i := d) (by write_port) rfl
+    obtain ⟨_,_,next⟩ := Result.bind_ok ran
+    obtain ⟨_,_,done⟩ := Result.bind_ok next
+    dsimp only at done
+    split at done
+    · cases done; exact unchanged _ _
+    simp only [pure_bind] at done
+    split at done
+    · rename_i v read
+      cases done
+      exact preserved fun a => a.replace (by rw [room.2 a,Asset.some,decoded a read])
+    · cases done; exact unchanged _ _
+
+end Vive.Core.Reference.Typed

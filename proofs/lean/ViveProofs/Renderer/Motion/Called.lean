@@ -16,15 +16,17 @@ theorem arguments (pair : Pair h c) (ok : Inputs c vals) : Inputs h vals := by
 
 theorem begin_ (units : Units xs ys) (hot : Worker.resolve xs sym = some h) (cold : Worker.resolve ys sym = some c)
     (init : Inputs c vals) :
-    Related (frame h c) (Program.start ys sym (c.storage vals)) (Program.start xs sym (h.storage vals)) := by
+    Coupled (frame h c) (Program.start ys sym (c.storage vals)) (Program.start xs sym (h.storage vals)) := by
   obtain ⟨p⟩ := Profiles.paired units hot cold
-  exact initial p hot cold (arguments p init)
+  refine ⟨initial p hot cold (arguments p init),?_⟩
+  rw [Program.start,hot]
+  exact Peeling.fresh h vals
 
 theorem called_iff (units : Units xs ys) (hot : Worker.resolve xs sym = some h) (cold : Worker.resolve ys sym = some c)
     (init : Inputs c vals) :
     (∃ n, Program.invoke ys sym n (c.storage vals) = .returned ok dest) ↔
       ∃ store, (frame h c).cut store = dest ∧ ∃ n, Program.invoke xs sym n (h.storage vals) = .returned ok store := by
-  have pair : Profiles.Driver.Together (Related (frame h c)) (Program.start ys sym (c.storage vals),())
+  have pair : Profiles.Driver.Together (Coupled (frame h c)) (Program.start ys sym (c.storage vals),())
       (Program.start xs sym (h.storage vals),()) := ⟨begin_ units hot cold init,rfl⟩
   simpa [Profiles.Driver.run,Program.invoke] using
     Profiles.Driver.returns_iff (flag := ok) (dest := dest) (t := ()) none (system units) pair
@@ -32,7 +34,7 @@ theorem called_iff (units : Units xs ys) (hot : Worker.resolve xs sym = some h) 
 theorem no_undefined (units : Units xs ys) (hot : Worker.resolve xs sym = some h) (cold : Worker.resolve ys sym = some c)
     (init : Inputs c vals) (safe : ∀ n, Program.invoke ys sym n (c.storage vals) ≠ .undefined) :
     Program.invoke xs sym n (h.storage vals) ≠ .undefined := by
-  have pair : Profiles.Driver.Together (Related (frame h c)) (Program.start ys sym (c.storage vals),())
+  have pair : Profiles.Driver.Together (Coupled (frame h c)) (Program.start ys sym (c.storage vals),())
       (Program.start xs sym (h.storage vals),()) := ⟨begin_ units hot cold init,rfl⟩
   exact (Profiles.Driver.defined none (system units) pair).mp safe n
 

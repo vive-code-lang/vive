@@ -97,12 +97,10 @@ theorem equivalent_rows {f : α → Result β} (h : Equivalent xs ys) (old : ys.
   rw [mapM_iff old,mapM_iff made]
   simp only [show ∀ x, x ∈ xs ↔ x ∈ ys from h]
 
-theorem Reordered.produced (h : Reordered l r) (whole : Products.Produced l es o ws hs) :
-    ∃ next, Products.Produced r es o next hs ∧ Equivalent next ws := by
-  obtain ⟨next,made,same⟩ := equivalent_rows h.entries whole.workers
-  rw [←h.worker] at made
-  have pub : (r.hosts es).mapM (buildHost r o) = .ok hs := by rw [h.hosts,h.host]; exact whole.hosts
-  refine ⟨next,⟨made,pub,?_⟩,same⟩
+theorem remade (whole : Products.Produced l es o ws hs) (same : Equivalent next ws)
+    (made : r.entries.mapM (buildWorker r opts) = .ok next) (pub : (r.hosts exports).mapM (buildHost r opts) = .ok hs) :
+    Products.Produced r exports opts next hs := by
+  refine ⟨made,pub,?_⟩
   obtain ⟨_,valid,cross⟩ := List.pairwise_append.mp whole.compatible
   refine List.pairwise_append.mpr ⟨?_,valid,fun a m => cross a ((same a).mp m)⟩
   apply List.pairwise_iff_getElem.mpr
@@ -110,6 +108,13 @@ theorem Reordered.produced (h : Reordered l r) (whole : Products.Produced l es o
   obtain ⟨_,_,_,cert⟩ := whole.worker ((same _).mp (List.getElem_mem hj))
   have private_ : next[j].1.host = false := cert.internal
   exact Bool.noConfusion (private_.symm.trans public_)
+
+theorem Reordered.produced (h : Reordered l r) (whole : Products.Produced l es o ws hs) :
+    ∃ next, Products.Produced r es o next hs ∧ Equivalent next ws := by
+  obtain ⟨next,made,same⟩ := equivalent_rows h.entries whole.workers
+  rw [←h.worker] at made
+  have pub : (r.hosts es).mapM (buildHost r o) = .ok hs := by rw [h.hosts,h.host]; exact whole.hosts
+  exact ⟨next,remade whole same made pub,same⟩
 
 structure Agreement (l r : LinkPlan) : Prop where
   units : Equivalent r.units l.units
