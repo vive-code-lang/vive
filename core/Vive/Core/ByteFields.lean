@@ -1,6 +1,7 @@
 import Vive.SourceSlots
 import Vive.Core.ByteLayout
 import Vive.Core.WordLiteral
+import Vive.Core.SourceScope
 
 /-! Named offsets and endian widths for existing reads and writes through byte views. -/
 namespace Vive.Core
@@ -46,6 +47,15 @@ def parse (words : List String) : Result ByteFields := do
   if entries.isEmpty then throw s!"empty byte layout '{name}'"
   let fields ← entries.foldlM (addField name extent) []
   return ⟨name, extent, fields.reverse⟩
+
+def register (layouts : List ByteFields) (ln : Line) : Result (List ByteFields) := do
+  let layout ← problemAt ln.location (parse ln.words)
+  if layouts.any (·.name == layout.name) then
+    throw s!"{ln.location}: duplicate byte layout '{layout.name}'"
+  return layout :: layouts
+
+def collect (lines : List Line) : Result (List ByteFields) := do
+  return (← lines.foldlM register []).reverse
 
 private def named (layouts : List ByteFields) (name : String) : Result ByteFields := do
   let some layout := layouts.find? (·.name == name) | throw s!"unknown byte layout '{name}'"
