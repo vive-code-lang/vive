@@ -9,7 +9,8 @@
 #include <xmmintrin.h>
 typedef struct { unsigned mxcsr; uint16_t cw; } vv_ieee_control;
 static inline vv_ieee_control vv_ieee_save(void) {
-    vv_ieee_control c = {.mxcsr = _mm_getcsr()};
+    vv_ieee_control c;
+    c.mxcsr = _mm_getcsr();
     __asm__ volatile("fnstcw %0" : "=m"(c.cw));
     return c;
 }

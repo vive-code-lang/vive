@@ -26,6 +26,10 @@ def floating (ty : String) : Read Bool := do
   let param := (← read).source.body.logical.bind (·.floatParam)
   return ["f32", "f64"].contains ty || param == some ty
 
+def constructorType? (key : String) (expected : Option String) : Read (Option (String × Option String)) := do
+  let c ← read
+  return Surface.Frame.constructorType? c.source.environment.shapes c.calls.nominals key expected
+
 def typeFor : Expr → Read String
   | .propagate _ e => typeFor e
   | .unary op arg => do
@@ -54,6 +58,10 @@ def typeFor : Expr → Read String
       let right ← typeFor b
       if ← fixed right then return right
     return "word"
+  | .call t _ => do
+    let target := resolveTarget (← read) t.text
+    if (← fixed target) && !(← read).calls.contains target then return target
+    return ((← constructorType? t.text none).map Prod.fst).getD "word"
   | _ => pure "word"
 
 def put (site : Site) (target : Option String) (value : String) : Read String := do
@@ -178,6 +186,13 @@ def hold (e : Expr) (src : String) (needed : Bool) : Read Surface.Frame.ScalarRe
       effect e.site (if ty == "word" then "set" else "dup") [saved, src]
       return {place := src, saved, start}
   return {place := src, saved := src, start}
+
+def holdBefore (e : Expr) (src : String) (rhs : Expr) : Read Surface.Frame.ScalarRead := do
+  if let .unary t moved := rhs then
+    if t.text == "move" then
+      let (root, _) ← address moved
+      return ← hold e src ((src.splitOn ".").head? == some root)
+  hold e src (mayWrite rhs)
 
 def consumes (xs : List Surface.Frame.ScalarRead) : Read Unit := do
   let stop := (← get).program.commands.size

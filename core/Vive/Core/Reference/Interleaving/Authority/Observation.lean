@@ -18,6 +18,10 @@ structure Action where
   held : Local
   event : Standard.Event
 
+def Action.request (cmd : Action) : Option Request := Interface.Settlement.selected cmd.op cmd.event
+
+def signal (mark : Option Action) := mark.bind Action.request
+
 def action (cfg : RunOptions) (a : Activation) : Option Action :=
   match a.frame.proc.code[a.frame.pc]? with
   | some (.step (.protocol op) ..) =>
@@ -50,20 +54,23 @@ variable {id : Nat} {p : Checked} {plan : Plan p}
 /-- One successful step carries its complete state invariant, a bound on
     sibling interference and the matching raw library operation. -/
 structure Move (plan : Plan p) (id : Nat) (base : Territory) (root : CheckedProc)
-    (mark : Option Action) (before : Store) (task : Task) (after : Store) : Prop where
-  ready : Ready plan id after base root task
+    (mark : Option Action) (before : Store) (task : Task) (after : Store) (cursor : Cursor := none) : Prop where
+  ready : Ready plan id after base root task (cursor.advance (signal mark))
   world : (model id).world after
-  change : (model id).acts base before after
+  transition : Acts id base before after cursor (signal mark)
   seen : Seen mark before after
 
-def Steady (plan : Plan p) (id : Nat) (base : Territory) (root : CheckedProc)
-    (before : Store) (task : Task) (after : Store) : Prop :=
-  Ready plan id before base root task ∧ before = after
+theorem Move.change (m : Move plan id base q mark g t h cursor) : (model id).acts base g h :=
+  m.transition.1
 
-theorem Steady.move (unchanged : Steady plan id base q g t h) (world : (model id).world g) :
-    Move plan id base q none g t h := by
+def Steady (plan : Plan p) (id : Nat) (base : Territory) (root : CheckedProc)
+    (before : Store) (task : Task) (after : Store) (cursor : Cursor := none) : Prop :=
+  Ready plan id before base root task cursor ∧ before = after
+
+theorem Steady.move (unchanged : Steady plan id base q g t h cursor) (world : (model id).world g) :
+    Move plan id base q none g t h cursor := by
   obtain ⟨ready,rfl⟩ := unchanged
-  exact ⟨ready,world,(laws id).refl _ _,.silent⟩
+  exact ⟨by simpa [signal],world,.silent,.silent⟩
 
 private theorem seen {a : Activation} (rows : a.held.1.1 = [])
     (site : a.frame.proc.code[a.frame.pc]? = some (.step (.protocol op) yes no))
@@ -76,17 +83,24 @@ private theorem seen {a : Activation} (rows : a.held.1.1 = [])
   | next => cases effect; exact .next move
 
 theorem Point.protocol {a : Activation} {w : World}
-    (current : Point plan id w.protocols d a.frame.proc a.frame.pc a.held)
-    (stack : Stack plan id w.protocols base q d a.frame.proc a.stack a.saved)
+    (current : Point plan id w.protocols d a.frame.proc a.frame.pc a.held cursor)
+    (stack : Stack plan id w.protocols base q d a.frame.proc a.stack a.saved cursor)
     (valid : (model id).world w.protocols)
     (site : a.frame.proc.code[a.frame.pc]? = some (.step (.protocol op) yes no))
     (ran : Scheduler.runProtocol cfg a w op.model yes no = .ok (t,h)) :
-    Move plan id base q (action cfg a) w.protocols t h.protocols := by
+    Move plan id base q (action cfg a) w.protocols t h.protocols cursor := by
   obtain ⟨_,held,arms,auth,positive,negative⟩ := current.read site
   have mark := seen held.rows site ran
+  obtain ⟨cmd,_,read,_⟩ := (protocol_iff held.rows).mp ran
+  have sig : signal (action cfg a) = input cfg op := by
+    simp [signal,action,Action.request,site,read,Except.toOption,input_resolved read]
   cases protocol_step auth held valid ran with
-  | wait => exact ⟨.active stack current,valid,(laws id).refl _ _,mark⟩
+  | wait quiet =>
+    refine ⟨?_,valid,?_,mark⟩
+    · rw [sig,quiet,Interface.Settlement.Cursor.silent]; exact .active stack current
+    · rw [sig,quiet]; exact .silent
   | @next b s x g arm represented world change =>
+    rw [← sig] at change represented
     obtain ⟨outer,act⟩ := stack.acted change
     have target : Typing.Arrives a.frame.proc (plan.atProc a.frame.proc) (if b then yes else no) s := by
       cases b

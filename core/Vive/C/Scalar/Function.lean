@@ -62,12 +62,16 @@ private def parameters (form : PointerForm) : Nat → Tokens → Option (List Va
     | _ => none
 
 /-- Parse the name and parameters after the storage class. -/
-def boolSignature (form : PointerForm) : Tokens → Option (String × List Variable × Tokens)
-  | .name "bool" :: .name id :: .symbol "(" :: rest => do
+def functionHead (form : PointerForm) : Tokens → Option (String × List Variable × Tokens)
+  | .name id :: .symbol "(" :: rest => do
     guard (Lexer.identifier id)
     if let .name "void" :: .symbol ")" :: tail := rest then return (id, [], tail)
     let (params, tail) ← parameters form rest.length rest
     return (id, params, tail)
+  | _ => none
+
+def boolSignature (form : PointerForm) : Tokens → Option (String × List Variable × Tokens)
+  | .name "bool" :: rest => functionHead form rest
   | _ => none
 
 private def locals : Nat → Tokens → List Variable × Tokens

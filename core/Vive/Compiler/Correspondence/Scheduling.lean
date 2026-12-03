@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Scheduling.Recording
 import Vive.Compiler.Correspondence.Scheduling.Execute
 import Vive.Core.Reference.Interleaving.Execution
 
@@ -111,5 +110,42 @@ theorem hosted_equivalent (c : Certificate p q root mode)
     (replies : Replies c first second Eq) :
     Equivalent (hostedTrace first p a args banks cfg policy allow s) (hostedTrace second q b args banks cfg policy allow s) :=
   ⟨hosted_matches c one two replies, hosted_matches c.reverse two one replies.reverse⟩
+
+/-- A live worker tree can continue indefinitely along some schedule on
+    one graph exactly when it can on the other. An inserted finite chain
+    of silent jumps cannot by itself account for a divergent run. -/
+theorem stock_diverges (c : Certificate p q root mode) (one : p.findProc? root = some a)
+    (two : q.findProc? root = some b) :
+    Diverges (stock p cfg policy) (Execution.start a args banks,w) ↔
+      Diverges (stock q cfg policy) (Execution.start b args banks,w) :=
+  ⟨fun run => (start c one two).infinite run rfl (stock_handlers c),
+    fun run => (start c.reverse two one).infinite run rfl (stock_handlers c.reverse)⟩
+
+/-- Unbounded provider waits are among the possible live histories.
+    No fairness assumption restricts the scheduler choices. -/
+theorem hosted_diverges (c : Certificate p q root mode)
+    (one : p.findProc? root = some a) (two : q.findProc? root = some b)
+    (replies : Replies c first second Eq) :
+    Diverges (driven first p cfg policy (admit allow)) (Execution.start a args banks,s) ↔
+      Diverges (driven second q cfg policy (admit allow)) (Execution.start b args banks,s) :=
+  ⟨fun run => (start c one two).infinite run ⟨rfl,rfl⟩ (driven_handlers replies (admitted c allow)),
+    fun run => (start c.reverse two one).infinite run ⟨rfl,rfl⟩
+      (driven_handlers replies.reverse (admitted c.reverse allow))⟩
+
+theorem stock_total (c : Certificate p q root mode) (one : p.findProc? root = some a)
+    (two : q.findProc? root = some b) :
+    Total (stock p cfg policy) post (Execution.start a args banks) w ↔
+      Total (stock q cfg policy) post (Execution.start b args banks) w :=
+  total_equivalent (stock_equivalent c one two) (stock_diverges c one two)
+
+/-- Every visit succeeds and every schedule reaches the requested
+    terminal postcondition on one graph exactly when it does on the
+    other. The postcondition can inspect the entire final world and host. -/
+theorem hosted_total (c : Certificate p q root mode)
+    (one : p.findProc? root = some a) (two : q.findProc? root = some b)
+    (replies : Replies c first second Eq) :
+    Total (driven first p cfg policy (admit allow)) post (Execution.start a args banks) s ↔
+      Total (driven second q cfg policy (admit allow)) post (Execution.start b args banks) s :=
+  total_equivalent (hosted_equivalent c one two replies) (hosted_diverges c one two replies)
 
 end Vive.Compiler.Correspondence.Scheduling

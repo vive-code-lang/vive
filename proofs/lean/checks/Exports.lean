@@ -22,3 +22,30 @@ run_cmd
       definitions := c.product.unit.definitions.dropLast ++ [changed]}}
     if (Vive.Core.Native.ScalarC.inspectExport t.selected.graph "update" product).isOk then
       throwError "accepted {after_}"
+
+run_cmd
+  let file := "../../surface/spec/examples/checked-division.vive"
+  let text ← IO.FS.readFile file
+  let files ← Vive.Source.load file
+  let program ← IO.ofExcept (Vive.Compiler.Correspondence.Lexical.Program.fromFiles files)
+  for name in ["quotient", "remainder"] do
+    let p ← IO.ofExcept (Exports.certifyText text name {symbol := "vive_" ++ name})
+    let expr ← IO.ofExcept p.value.expression
+    let doc ← IO.ofExcept (Exports.Document.certifyFiles files name {symbol := "vive_" ++ name})
+    for (x,y) in ([(19,4),(19,0),(0xffffffffffffffff,1)] : List (UInt64 × UInt64)) do
+      let goal := if y == 0 then none else some (if name == "quotient" then x / y else x % y)
+      let slots := Vive.Compiler.Correspondence.Lexical.callArgs [x,y]
+      let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 (some 999) true)
+      let some (_,source) := program.execute 50 (some name) [x,y] | throwError "expected source result"
+      let .returned ok output := doc.code.run (Exports.scalarInputs [x,y]) 0 caller 50
+        | throwError "expected {name} to return"
+      unless expr.answer slots == goal && source == goal && ok == source.isSome && Exports.hostResult 0 ok output == source do
+        throwError "incorrect {name} result for {x}, {y}"
+
+run_cmd
+  for (body,expected) in [("return 18446744073709551615;", Exports.Executable.Outcome.exited 0 "18446744073709551615\n"),
+                          ("n:W:=18446744073709551615; return n+1;", .exited 1 "")] do
+    let text := "module top; pub domain W=0..18446744073709551615; pub main() -> W { " ++ body ++ " }"
+    let doc ← IO.ofExcept (Expressions.Document.certifyText text "main")
+    let e ← IO.ofExcept (Exports.Executable.read doc.input doc.graph)
+    unless e.execute 50 == expected do throwError "incorrect main observation for {body}"

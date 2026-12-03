@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Inference.Source
+import ViveProofs.Inference.Returns
 
 namespace ViveProofs.Inference
 
@@ -45,21 +45,62 @@ private theorem literal_comparison (ordered : orders op.text) (operand : Ty) :
   · simp [Equations, Rule.anchor]
   · simp [binaryRule, ordered, plain]
 
+private theorem comparison_shape (ordered : orders op.text) :
+    ScalarTerm (.binary op (.literal s a) (.literal t b)) := by
+  have operator : NumericOperator op.text := by
+    simp [orders] at ordered
+    rcases ordered with h | h | h | h <;> simp [NumericOperator, h]
+  exact .binary operator .literal .literal
+
+private theorem distinct_operands (all : ∀ ty : Ty, [Demand.mk path site .numeric ty] = ds) : False := by
+  have same := (all (.named "Left")).trans (all (.named "Right")).symm
+  have eq := congrArg Demand.operand (List.cons.inj same).1
+  exact (by decide : Ty.named "Left" ≠ Ty.named "Right") eq
+
 /-- Even when the environment has exactly one numeric domain, two
     literal operands admit distinct nominal assignments before the
     comparison tests its numeric requirement. -/
 theorem unanchored_comparison (ordered : orders op.text) (ready : Ready q) (fresh : FreshBody q) :
     ¬ Returns (inferValue (.binary op (.literal s a) (.literal t b)) q) ty := by
-  have operator : NumericOperator op.text := by
-    simp [orders] at ordered
-    rcases ordered with h | h | h | h <;> simp [NumericOperator, h]
-  have syntax_ : ScalarTerm (.binary op (.literal s a) (.literal t b)) :=
-    .binary operator .literal .literal
-  rw [infer_ground_iff syntax_ ready fresh]
+  rw [infer_ground_iff (comparison_shape ordered) ready fresh]
   rintro ⟨ds, ⟨⟨names, model, _⟩, principal⟩, _⟩
-  have all (u : Ty) := (principal names _ _ model (literal_comparison ordered u)).2
-  have same := ((all (.named "Left")).trans (all (.named "Right")).symm)
-  have eq := congrArg Demand.operand (List.cons.inj same).1
-  exact (by decide : Ty.named "Left" ≠ Ty.named "Right") eq
+  exact distinct_operands fun u => (principal names _ _ model (literal_comparison ordered u)).2
+
+/-- A Boolean return annotation fixes the comparison result but
+    leaves its literal operands unanchored. -/
+theorem unanchored_return_comparison (ordered : orders op.text) (ready : Ready q) (fresh : FreshBody q)
+    (boolean : q.result = boolTy) (empty : q.pending.isEmpty) :
+    ¬ Returns (closeResult (statements #[.ret site (some (.binary op (.literal s a) (.literal t b)))] top) q) true := by
+  rw [return_iff (comparison_shape ordered) ready fresh (boolean.symm ▸ ready.boolean) empty, boolean]
+  rintro ⟨ds, ⟨⟨names, model, _⟩, principal⟩, _⟩
+  exact distinct_operands fun u => (principal names _ _ model ⟨literal_comparison ordered u, rfl⟩).2
+
+private theorem literal_addition (plus : op.text = "+") :
+    Equations (.binary op (.literal s a) (.literal t b)) path names ty ds ↔
+      ds = [⟨path, op.toSite, .numeric, ty⟩] := by
+  simp [Equations, Ground.binary, Rule.anchor, binaryRule, orders, wraps, plus, and_assoc]
+
+/-- A declared numeric result fixes both operands of a sum. Constant
+    evaluation subsequently checks the literal values. -/
+theorem return_addition_iff (plus : op.text = "+") (ready : Ready q) (fresh : FreshBody q)
+    (ordinary : Ordinary q.env q.result) (empty : q.pending.isEmpty) :
+    Returns (closeResult (statements #[.ret site (some (.binary op (.literal s a) (.literal t b)))] top) q) true ↔
+      ∃ d, q.env.domain q.result = some d := by
+  have src : ScalarTerm (.binary op (.literal s a) (.literal t b)) :=
+    .binary (by simp [NumericOperator, plus]) .literal .literal
+  rw [return_iff src ready fresh ordinary empty]
+  constructor
+  · rintro ⟨ds, ⟨⟨_, _, h, _⟩, _⟩, permitted⟩
+    rw [(literal_addition plus).mp h] at permitted
+    simp only [List.forall_mem_singleton] at permitted
+    exact permitted ⟨0,0⟩
+  intro numeric
+  obtain ⟨σ, model⟩ := (represents_model ready.valid).satisfiable
+  refine ⟨[⟨q.path, op.toSite, .numeric, q.result⟩],
+    ⟨⟨_, ⟨σ, model, rfl⟩, (literal_addition plus).mpr rfl, rfl⟩, ?_⟩, ?_⟩
+  · rintro _ _ _ _ ⟨actual, rfl⟩
+    exact ⟨rfl, (literal_addition plus).mp actual⟩
+  simp only [List.forall_mem_singleton]
+  exact fun _ => numeric
 
 end ViveProofs.Inference

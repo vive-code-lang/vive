@@ -342,7 +342,7 @@ private theorem push_paths (f : Forest) (t : Option Ty) : SamePaths f.nodes (f.p
   · next e => subst j; simp [cell]
   · rfl
 
-private theorem push_bound (f : Forest) (t : Option Ty) (b : Bounded f.nodes) :
+theorem push_bound (f : Forest) (t : Option Ty) (b : Bounded f.nodes) :
     Bounded (f.push t).nodes := by
   intro i r p bound
   have old := SamePaths.back f.covered (push_paths f t) p
@@ -353,7 +353,7 @@ private theorem push_bound (f : Forest) (t : Option Ty) (b : Bounded f.nodes) :
     exact Nat.lt_succ_self _
   · exact Nat.lt_succ_of_lt (b old lt)
 
-private theorem push_fits (f : Forest) (t : Option Ty) (σ : Assignment) :
+theorem push_fits (f : Forest) (t : Option Ty) (σ : Assignment) :
     Fits (f.push t).nodes σ ↔ Fits f.nodes σ ∧ annotates t f.nodes.size σ := by
   apply exact_fits f (f.push t) _ _ (push_paths f t) (by simp [Fixed,parent,cell]) (by simp [cell])
   intro j

@@ -273,6 +273,44 @@ fn includes val x -> result
     [("count", "break", "continue"), ("count", "last", "first"), ("swap", "big", "j"),
       ("includes", "255", "254"), ("includes", "||", "&&")]
 
+  let (owners,r) ← unit "private record Cell value:word
+places: word
+fn change edit left right:Cell val amount
+  with edit left as a
+    on fail
+      a = 8
+      fail
+    with edit right as b
+      guard amount != 0
+      a = b
+      b = amount"
+  framedEdits (fileCatalog owners r) r [("change", "edit", "move"), ("change", "8", "9")]
+
+  let (match_, cases) ← unit "private variant Choice = Full item:word | Empty
+places: word
+fn choose val x -> result:Choice
+  return Full(x)
+fn unpacked take item:Choice -> result
+  match item
+    Full(x) => x
+    Empty => 0
+fn category val x -> result
+  match x
+    70 => 1
+    71 | 72 => 2
+    73 => 3
+    75 => 4
+    78 => 5
+    81 => 6
+    _ => 7
+fn kind data:bytes -> result
+  match data
+    \"XY\" => 1
+    \"Z\" => 2
+    _ => 3"
+  framedEdits (fileCatalog match_ cases) cases [
+    ("choose", "x", "1"), ("unpacked", "0", "1"), ("category", "73", "74"), ("kind", "1", "0")]
+
 private def callSyntax := "places: word
 
 fn bump edit x -> previous
@@ -291,14 +329,28 @@ fn observed edit x -> out
   out = x +% bump(edit x)?
 
 fn tail edit x -> result
-  return bump(edit x)?"
+  return bump(edit x)?
+
+fn write_next edit dst:mutbytes edit pos
+  write dst[edit pos] u8(bump(edit pos)?) u16be(pos)
+
+fn copy edit x y
+  x = y
+fn forward edit x y
+  copy(.., edit y)?
+
+fn times val x y:f64 -> result:f64
+  result = x * y
+fn plus val x y:i64 -> result:i64
+  result = x +% y"
 
 /-- The left operand must already be saved when the call edits x. The
     tuple-returning call separately publishes its first result on refusal. -/
 private def framedCalls : IO Unit := do
   let (files,p) ← unit callSyntax
   let catalog := fileCatalog files p
-  for name in ["result","observed","tail"] do
+  framedEdits catalog p [("write_next", "u16be", "u16le"), ("times", "*", "+"), ("plus", "+%", "-%")]
+  for name in ["result","observed","tail","forward"] do
     let (g,names) ← IO.ofExcept (p.prepareRoots name)
     let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names name)
     discard <| IO.ofExcept (Framed.certify (← IO.ofExcept (Whole.certify catalog v)))

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Declarations.Signatures
+import ViveProofs.Parser.Declarations.BodyRules
 
 /-! Endings for ordinary functions. The header can precede a provider
 binding, a bare signature or a statement block. A block retains both
@@ -17,14 +18,14 @@ inductive ProviderArgs (s : Cursor) : Array Token → Cursor → Prop
   | provided (op : (token s).text = "[") (body : Separated Name (advance s) xs.toList u)
       (cl : (token u).text = "]") : ProviderArgs s xs (advance u)
 
-inductive Definition (f : FunctionDecl) (s : Cursor) : FunctionDecl → Cursor → Prop
+inductive Definition (forms : BodyRules) (f : FunctionDecl) (s : Cursor) : FunctionDecl → Cursor → Prop
   | provider (eq : (token s).text = "=") (target : Name (advance s) n u)
       (roles : ProviderArgs u args t) (semi : (token t).text = ";") :
-      Definition f s {f with body := .provider n args} (advance t)
-  | terminator (semi : (token s).text = ";") : Definition f s f (advance s)
+      Definition forms f s {f with body := .provider n args} (advance t)
+  | terminator (semi : (token s).text = ";") : Definition forms f s f (advance s)
   | statements (no : (token s).text ≠ "=") (nonempty : (token s).text ≠ ";")
-      (body : Reads block s stmts t) :
-      Definition f s {f with body := .statements stmts, bodySpan := some (token s,t.tokens[t.pos-1]!)} t
+      (body : forms.block s stmts t) :
+      Definition forms f s {f with body := .statements stmts, bodySpan := some (token s,t.tokens[t.pos-1]!)} t
 
 theorem providerArgs_iff : Reads providerArgs s args t ↔ ProviderArgs s args t := by
   simp [providerArgs,names_iff,and_assoc,exists_and_left]
@@ -37,7 +38,7 @@ theorem providerArgs_iff : Reads providerArgs s args t ↔ ProviderArgs s args t
     | absent no => exact .inl ⟨no,rfl,rfl⟩
     | provided op body cl => exact .inr ⟨op,_,_,body,cl,rfl,rfl⟩
 
-theorem definition_iff : Reads (definition f) s out t ↔ Definition f s out t := by
+theorem definition_iff : Reads (definition f) s out t ↔ Definition parserBodies f s out t := by
   simp [definition,providerArgs_iff,name_iff,-reads_identifier,and_assoc,exists_and_left]
   constructor
   · rintro (⟨no,(⟨nonempty,xs,u,body,rfl,rfl⟩ | ⟨semi,rfl,rfl⟩)⟩ | ⟨eq,n,u,target,args,v,roles,semi,rfl,rfl⟩)
@@ -62,11 +63,11 @@ def Blocks (g : Rules) (base : Cursor) : Prop :=
 
 theorem Blocks.at_ (ok : Blocks g s) (h : Span s t) : Blocks g t := fun span read => ok (h.trans span) read
 
-theorem Definition.span (h : Definition f s out t) (blocks : Blocks g s) : Span s t := by
+theorem Definition.span (h : Definition parserBodies f s out t) : Span s t := by
   cases h with
   | provider _ n args => exact ((Span.advance.trans n.span).trans args.span).trans .advance
   | terminator => exact .advance
-  | statements _ _ read => exact (blocks .refl read).1
+  | statements _ _ read => exact readBlock_framed read
 
 private def argsShape := optional (literal "[" ⋅ itemsShape (.token "IDENT") ⋅ literal "]")
 private def coreShape := literal "=" ⋅ Rule.token "IDENT" ⋅ argsShape ⋅ literal ";"
@@ -81,7 +82,7 @@ private theorem ProviderArgs.syntax (h : ProviderArgs s args t) (plain : PlainNa
 
 def endings := [ref "block",literal ";",ref "core-binding"]
 
-theorem Definition.syntax (h : Definition f s out t) (blocks : Blocks g s)
+theorem Definition.syntax (h : Definition parserBodies f s out t) (blocks : Blocks g s)
     (rules : Supplies g bindingShapes) (plain : PlainNames s) : ∃ r ∈ endings, Syntax g r s t := by
   cases h with
   | statements _ _ read => exact ⟨_,by simp [endings],(blocks .refl read).2⟩
@@ -92,7 +93,7 @@ theorem Definition.syntax (h : Definition f s out t) (blocks : Blocks g s)
       (Syntax.literal eq).seq ((n.syntax plain.advance).seq (role.seq (Syntax.literal semi)))
     exact ⟨_,by simp [endings],body.grant (rules "core-binding" _ (by simp [bindingShapes]))⟩
 
-theorem Definition.bare (h : Definition f s out t) (bare : out.body = .signature) :
+theorem Definition.bare (h : Definition parserBodies f s out t) (bare : out.body = .signature) :
     Syntax g (literal ";") s t := by
   cases h with
   | provider | statements => cases bare

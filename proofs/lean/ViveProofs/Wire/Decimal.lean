@@ -23,7 +23,7 @@ private theorem digit (h : d < 10) :
 private theorem Numeral.nonempty (h : Numeral n cs) : cs ≠ [] := by
   cases h <;> simp
 
-private theorem Numeral.digits (h : Numeral n cs) : ∀ c ∈ cs, c.isDigit = true := by
+theorem Numeral.digits (h : Numeral n cs) : ∀ c ∈ cs, c.isDigit = true := by
   induction h with
   | one hd => simpa using (digit hd).1
   | more hs hn hd ih =>
@@ -113,7 +113,7 @@ private theorem Numeral.parseSuffix (h : Numeral n cs) {i : String.Pos}
   change some (String.foldlAux addDigit s s.endPos i 0) = _
   rw [suffix.foldl, h.value]
 
-private theorem Numeral.parse {s : String} (h : Numeral n s.toList) : s.toNat? = some n := by
+theorem Numeral.parse {s : String} (h : Numeral n s.toList) : s.toNat? = some n := by
   have full : s.isEmpty = false := by
     have hn := h.nonempty
     cases s with

@@ -131,10 +131,20 @@ def divide (src : q.code[pc]? = some (.step (.divmod d r a b) y n)) : Result (Mo
       simp [pass,quo,rem,div,Node.here,Site.target,Machine.advance,src,runOp,Bank.read hv.bank x',Bank.read hv.bank z',
         nz,bind,Except.bind,pure,Except.pure]⟩)
 
+def clear (src : q.code[pc]? = some (.step (.clear dst) y n)) : Result (Move q pc s) := do
+  let ok ← room q dst
+  let after_ := {s with bank := s.bank.put dst .vacant}
+  return one (s := s) (.here y after_) (fun {v} {slots} hv => ⟨slots.set! dst none,
+    by
+      dsimp [Node.here,after_]
+      exact ⟨hv.facts,Bank.updated (cell := .vacant) (val := none) hv.bank (by rw [hv.size]; exact ok.down) rfl,by simpa using hv.size⟩,
+    fun _ _ _ => by simp [Machine.advance,src,Node.here,Site.target,runOp,bind,Except.bind,pure,Except.pure]⟩)
+
 def read (q : CheckedProc) (pc : Nat) (s : State) : Result (Move q pc s) :=
   match h : q.code[pc]? with
   | some (.jump _) => .ok (jump h)
   | some (.ret _) => .ok (stop h)
+  | some (.step (.clear ..) ..) => clear h
   | some (.step (.set ..) ..) => set h
   | some (.step (.bin ..) ..) => binary h
   | some (.step (.cmp ..) ..) => compare h

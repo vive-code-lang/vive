@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Native
-import Vive.Compiler.Options
+import Vive.Compiler.Rendered.Export
 import Vive.Core.Native.BoundsProof
 import ViveProofs.Exports.Origins
 import ViveProofs.Surface.Frontend
@@ -11,32 +10,8 @@ import ViveProofs.Surface.Frontend
 namespace ViveProofs.Exports
 open Vive.Core
 
-/-- The inputs to one call of the pure exporter inside an export group.
-    The symbol group controls sharing of prepared tables. -/
-structure Request where
-  symbol : String
-  symbols : List String := [symbol]
-  placement : Vive.C.Placement := .external
-  options : Vive.Compiler.ExportOptions := {}
-  policy : Loops.PolicyFile := {}
-  binding : Option Native.BorrowedABI.Request := none
-  withInterface : Bool := false
-
-def Request.emit (r : Request) (p : Checked) (root : String) : Result Vive.C.Export := do
-  let o := r.options
-  let emit ← Vive.Compiler.exporter p r.symbols o.trusted o.valueRoots r.policy o.optimizer
-    o.workspaceRoots r.binding o.cBinding r.withInterface
-  emit root r.symbol r.placement
-
-def Request.embedded (r : Request) : Bool :=
-  match r.placement with
-  | .embedded _ => true
-  | .external => false
-
-def Request.prepare (r : Request) (graph : Checked) (root : String) : Result Native.Callable :=
-  let o := r.options
-  Native.prepareCallable graph root r.symbol r.embedded (o.valueRoots.contains r.symbol)
-    r.policy o.optimizer (o.workspaceRoots.contains r.symbol) r.binding o.cBinding
+export Vive.Compiler.Rendered (Request)
+open Vive.Compiler.Rendered
 
 /-- The public interface and the definitions of the export come from one
     callable, prepared with the same policy, ABI and options as the request. -/
@@ -100,19 +75,17 @@ private theorem wrapper_included (l : Native.Lowering)
   intro x hx
   simp [hx]
 
+/-- Every supplied public adapter appears as a complete definition
+in the lowering's translation unit. -/
+theorem rendered_wrapper (l : Native.Lowering)
+    (ran : l.render chosen tables kernels wrappers = .ok unit)
+    (present : code ∈ wrappers) : code ∈ unit.definitions :=
+  wrapper_included l (rendered_defs l ran) _ present
+
 theorem Emission.wrapper (h : Emission r source graph root entry product) :
     entry.wrapper.code ∈ product.unit.definitions := by
   obtain ⟨_,issued⟩ := h.definitions
   exact wrapper_included _ issued _ (List.mem_cons_self ..)
-
-def Request.abi (r : Request) : Vive.HostView.ABI :=
-  if r.binding.isSome then .callbacks else .direct r.options.cBinding
-
-def Request.lower (r : Request) (graph : Checked) (name : String) (proc : CheckedProc) : Result Native.Lowering :=
-  let names := if r.embedded then embeddedPrefix r.symbol else "vv_"
-  let copied := r.binding.isNone && proc.decl.args.head?.any (fun s => s.live && s.ty == .owner)
-  Native.Lowering.prepare graph name names copied (admittedByteLoans := true)
-    (policy := r.policy) (options := r.options.optimizer) (viewABI := r.abi)
 
 /-- Resolve the root and worker graph used inside the emitted callable. -/
 theorem Emission.lowered {q : CheckedProc} (h : Emission r source graph name entry product)

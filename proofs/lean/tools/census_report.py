@@ -25,7 +25,7 @@ def summary(rows):
 
     def counts():
         return dict(inputs=Counter(), typing=Counter(), declarations=Counter(),
-                    certificates=Counter(), roots=Counter(), storage=Counter(),
+                    certificates=Counter(), modules=Counter(), roots=Counter(), storage=Counter(), clientReaders=Counter(),
                     claims=defaultdict(Counter), grammar=defaultdict(Counter))
 
     for row in rows:
@@ -40,6 +40,12 @@ def summary(rows):
             continue
         if g := row.get('grammar'):
             group['grammar'][grammar_profile(g)][g['status']] += 1
+        if module := row.get('moduleCertificate'):
+            group['modules'][module['status']] += 1
+            if module.get('roots') == []:
+                group['modules']['empty'] += 1
+        if supplied := row.get('supplied'):
+            group['clientReaders'][supplied['reader']] += 1
         group['typing'][row['declarationTyping']['typing']['status']] += 1
         with_roots = False
         for entry in row['local']:
@@ -69,7 +75,7 @@ def print_totals(summary):
         print(f"{group}: {values['inputs']['admitted']}/{values['inputs']['queried']} admitted, "
               f"{values['inputs']['withRoots']} with entries. "
               f"{values['certificates']['certified']}/{values['declarations']['concrete']} certified, "
-              f"{values['roots']['providerPresent']} with providers.")
+              f"{values['roots']['providerPresent']} with native leaves.")
 
 
 def context(req):
@@ -81,10 +87,10 @@ def claim(status, assumptions=(), evidence=()):
     return (status, tuple(map(sys.intern, assumptions)), tuple(map(sys.intern, evidence)))
 
 
-def verdicts(entry):
+def verdicts(entry, client_reader):
     spec = entry['specification']
     premises = [spec.get('storage', ''), *spec.get('providers', ())]
-    claims = dict(specification=claim(spec['status'], premises, (spec.get('error', ''),)))
+    claims = dict(specification=claim(spec['status'], premises, (client_reader, spec.get('error', ''))))
     coverage = entry['coverage']
     if 'error' in coverage:
         claims['query'] = claim('unsupported', evidence=[coverage['error']])
@@ -98,6 +104,7 @@ def verdicts(entry):
 def snapshot(path):
     contexts = {}
     syntax = {}
+    modules = {}
     entries = {}
     with tarfile.open(path) as archive:
         meta = json.load(archive.extractfile('meta.json'))
@@ -108,15 +115,19 @@ def snapshot(path):
             contexts[ctx] = (state(row), typing)
             if g := row.get('grammar'):
                 syntax[ctx] = (grammar_profile(g), g['status'])
+            if module := row.get('moduleCertificate'):
+                modules[ctx] = module
+            direct = 'Specification.check' if row['input'].get('provider') else ''
+            reader = row.get('supplied', {}).get('reader', direct)
             for entry in row.get('local', []):
                 if 'specification' in entry:
-                    entries[(*ctx, entry['procedure'])] = verdicts(entry)
-    return meta, contexts, entries, syntax
+                    entries[(*ctx, entry['procedure'])] = verdicts(entry, reader)
+    return meta, contexts, entries, syntax, modules
 
 
 def compare(before, after):
-    a, contexts, entries, syntax = snapshot(before)
-    b, other, candidates, other_syntax = snapshot(after)
+    a, contexts, entries, syntax, modules = snapshot(before)
+    b, other, candidates, other_syntax, other_modules = snapshot(after)
     common = entries.keys() & candidates.keys()
     changes = defaultdict(list)
     details = defaultdict(Counter)
@@ -140,6 +151,8 @@ def compare(before, after):
         grammarChanges=[dict(context=k, before=syntax.get(k), after=other_syntax.get(k))
                         for k in sorted(syntax.keys() | other_syntax.keys())
                         if syntax.get(k) != other_syntax.get(k)],
+        moduleChanges=[dict(context=k, before=modules.get(k), after=other_modules.get(k))
+                       for k in sorted(modules.keys() | other_modules.keys()) if modules.get(k) != other_modules.get(k)],
         addedEntries=sorted(candidates.keys() - entries.keys()),
         removedEntries=sorted(entries.keys() - candidates.keys()),
         statusChanges=[dict(kind=k, claim=name, before=l, after=r, count=len(rows), entries=rows)

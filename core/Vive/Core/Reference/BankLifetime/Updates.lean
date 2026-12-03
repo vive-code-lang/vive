@@ -53,6 +53,9 @@ theorem overlay_name (r : Row) (v : Option Value) :
 def Rebuilt (a : Activation) (bs : Array Row) : Prop :=
   bs.toList.map stamp = (Scheduler.physical a.frame.slots a.banks).map stamp
 
+theorem Rebuilt.width (h : Rebuilt a bs) : bs.size = a.banks.size := by
+  simpa [Scheduler.physical] using congrArg List.length h
+
 private theorem Rebuilt.at (h : Rebuilt a bs) (i : Nat) :
     bs[i]?.map stamp = a.banks[i]?.map (fun r => stamp (overlay r a.frame.slots[i]!)) := by
   have same := congrArg (fun rs : List (Nat × Nat × Nat) => rs[i]?) h
@@ -85,6 +88,7 @@ theorem Rebuilt.keeps (h : Rebuilt a b.banks) (values : Refresh a.frame.slots b.
   exact ⟨ys,⟨held,loc.realm,⟨t,origin,name.trans eq.1.symm,age.trans eq.2.2.symm⟩,Nat.lt_of_lt_of_le loc.within size⟩,size⟩
 
 inductive Payload : IR.Bank → Prop where
+  | save : Payload (.save k arg)
   | views : Payload (.views k regions)
   | copy : Payload (.copy k off j start n)
 
@@ -96,7 +100,7 @@ private theorem view_stamp (ok : System.runView? p r choice = some t) : stamp t 
   obtain ⟨_,_,rfl⟩ := Option.map_eq_some.mp ok
   simp [stamp,epoch,live]
 
-private theorem noNewStamp {rows : List Row} (slot : rows[i]? = some r) (unchanged : stamp t = stamp r) :
+theorem noNewStamp {rows : List Row} (slot : rows[i]? = some r) (unchanged : stamp t = stamp r) :
     (rows.set i t).map stamp = rows.map stamp := by
   obtain ⟨room,rfl⟩ := List.getElem?_eq_some_iff.mp slot
   rw [List.map_set,unchanged]
@@ -107,6 +111,12 @@ private theorem Payload.stamps (kind : Payload op)
     (read : System.exec op.model rows choice = some (ok,updated)) :
     updated.map stamp = rows.map stamp := by
   cases kind
+  case save =>
+    simp only [IR.BankOp.model,System.exec,Option.bind_eq_bind] at read
+    obtain ⟨_,index,read⟩ := Option.bind_eq_some.mp read
+    obtain ⟨_,_,read⟩ := Option.bind_eq_some.mp read
+    cases read
+    exact noNewStamp index rfl
   case views =>
     simp only [IR.BankOp.model,System.exec,Option.bind_eq_bind] at read
     obtain ⟨_,index,read⟩ := Option.bind_eq_some.mp read
@@ -132,7 +142,7 @@ private theorem Payload.stamps (kind : Payload op)
       simp [stamp,epoch,before]
     · cases read; rfl
 
-private theorem Payload.rebuilt (kind : Payload op)
+theorem Payload.rebuilt (kind : Payload op)
     (ran : Scheduler.runBank cfg a w op y n = .ok (.active b,z)) : Rebuilt a b.banks := by
   simp only [Scheduler.runBank] at ran
   split at ran <;> try contradiction
@@ -141,7 +151,7 @@ private theorem Payload.rebuilt (kind : Payload op)
   cases kind <;> cases ok <;> simp only [Bool.false_eq_true,↓reduceIte] at ran
   all_goals repeat' first | cases ran; simpa [Rebuilt] using stamped | split at ran <;> try contradiction
 
-private theorem Payload.refresh (kind : Payload op)
+theorem Payload.refresh (kind : Payload op)
     (ran : Scheduler.runBank cfg a w op y n = .ok (.active b,z)) : Refresh a.frame.slots b.frame.slots := by
   cases Interleaving.Hosted.bank_step ran with
   | advance observed _ _ =>

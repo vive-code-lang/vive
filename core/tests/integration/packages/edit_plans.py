@@ -117,8 +117,26 @@ fn row""")
         assert value(ctypes.CDLL(result["output"]), "total", 5) == (True, 40 + 10 * size)
 
 
+def checkouts(work):
+    # Same public symbols, different implementation, one shared cache.
+    other = work / "other"
+    other.mkdir()
+    (other / "vive.toml").write_text((work / "vive.toml").read_text())
+    (other / "lib.vive").write_text((work / "lib.vive").read_text().replace("add out out 1", "add out out 2"))
+
+    def emit(project):
+        return json.loads(subprocess.check_output([driver, "package", "emit", project,
+                          "--cache", work/"cache", "-o", project/"generated"]))
+
+    for project in (work, other):
+        emit(project)
+    for project in (work, other):
+        assert not emit(project)["optimized"]
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-edit-") as tmp:
         shared(Path(tmp))
         loop(Path(tmp))
+        checkouts(Path(tmp))
     print("Shared specialization, propagated refusal and changed loop imports passed.")

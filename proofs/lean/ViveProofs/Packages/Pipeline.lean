@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Packages.Enumeration
 import ViveProofs.Surface.Frontend
 
 /-! A package links original units before selecting a concrete entry. The
@@ -24,18 +25,6 @@ def certify (units : List Package.Unit) (sources : List Package.Admitted) (root 
   | .ok input =>
     let selected ← Surface.select input (Selection.packages units) (packageCatalog sources input units) root
     return ⟨input,h,selected⟩
-
-private theorem mem_eraseDups [BEq α] [LawfulBEq α] (r : α) (xs : List α) :
-    r ∈ xs.eraseDups ↔ r ∈ xs := by
-  have aux (xs acc : List α) : r ∈ List.eraseDups.loop xs acc ↔ r ∈ xs ∨ r ∈ acc := by
-    induction xs generalizing acc with
-    | nil => simp [List.eraseDups.loop]
-    | cons x xs ih =>
-      cases h : acc.elem x <;> simp only [List.eraseDups.loop, h, ih, List.mem_cons]
-      · simp only [or_assoc, or_left_comm]
-      · have hit : x ∈ acc := by simpa using h
-        by_cases eq : r = x <;> simp [eq, hit]
-  simpa [List.eraseDups] using aux xs []
 
 /-- A nominal layout is present exactly when one original unit supplied it.
     Multiple declarations of the same name therefore agree on every field,

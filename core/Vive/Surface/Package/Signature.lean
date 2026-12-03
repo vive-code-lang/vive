@@ -28,33 +28,50 @@ def callableInfo (m : Interface) (name : Token) (params : Array ParamDecl)
       ("expression",target ++ "(" ++ arguments ++ ")")]
   }
 
+/-- Decode one logical map entry with its package identity. -/
+def signatureModule (pair : String × Json) : Result Interface := do
+  let m ← Interface.fromApi pair.2
+  unless pair.1 == m.origin do throw "package signature key disagrees with its canonical module origin"
+  return m
+
+def signatureModules (logical : Json) : Result (List Interface) := do
+  (← jsonPairs logical).mapM signatureModule
+
+def checkPhysical (m : Interface) (selected name : String) : Result Unit := do
+  if selected == m.name ++ "." ++ name && !m.members.contains name && !m.schemes.contains name then
+    failAt m.path (Site.atPosition 1 1) "S_UNSUPPORTED"
+      "package signature supports logical Surface contracts; use the source signature query for a physical Core procedure"
+
+def memberInfo? (m : Interface) (entry : Option String) (name : String) (f : Member) :
+    Result (Option Driver.SignatureInfo) := do
+  if m.privateFinalizers.contains name || !f.public then
+    if entry == some (m.name ++ "." ++ name) then
+      failAt m.path (Site.atPosition 1 1) "S_VISIBILITY" s!"procedure {m.name}.{name} is private"
+    return none
+  return some (callableInfo m f.name f.params f.result #[] f.effects)
+
+def schemeInfo (m : Interface) (scheme : SourceScheme) : Result Driver.SignatureInfo := do
+  let [d] := scheme.unit.declarations.toList | throw "invalid checked package scheme unit"
+  let .function f := d.value | throw "invalid checked package scheme declaration"
+  return callableInfo m d.name f.params f.result.get! f.typeParameters
+
+def appendSignatures (identity : String) (entry : Option String)
+    (prior : Array Driver.SignatureInfo) (m : Interface) : Result (Array Driver.SignatureInfo) := do
+  unless m.package == identity do return prior
+  if let some selected := entry then
+    m.core.foldM (fun _ name _ => checkPhysical m selected name) ()
+  let infos ← m.members.foldM (fun infos name f => do
+    match ← memberInfo? m entry name f with
+    | some info => return infos.push info
+    | none => return infos) prior
+  m.schemes.foldM (fun infos _ scheme => return infos.push (← schemeInfo m scheme)) infos
+
 /-- Inspect public logical Surface contracts after normal package admission. Every
     required definition is parsed/preflighted even when only one row is requested.
     This projection grants neither physical entry access nor native ABI authority. -/
 def callableSignatures (identity : String) (logical : Json) (entry : Option String) : Result Json := do
-  let modules <- (<- jsonPairs logical).mapM fun (key,api) => do
-    let m <- Interface.fromApi api
-    unless key == m.origin do throw "package signature key disagrees with its canonical module origin"
-    return m
-  let mut infos := #[]
-  for m in modules do
-    unless m.package == identity do continue
-    if let some selected := entry then
-      for (name,_) in m.core do
-        if selected == m.name ++ "." ++ name && !m.members.contains name && !m.schemes.contains name then
-          failAt m.path (Site.atPosition 1 1) "S_UNSUPPORTED"
-            "package signature supports logical Surface contracts; use the source signature query for a physical Core procedure"
-    for (name,f) in m.members do
-      if m.privateFinalizers.contains name || !f.public then
-        if entry == some (m.name ++ "." ++ name) then
-          failAt m.path (Site.atPosition 1 1) "S_VISIBILITY"
-            s!"procedure {m.name}.{name} is private"
-        continue
-      infos := infos.push (callableInfo m f.name f.params f.result #[] f.effects)
-    for (_,scheme) in m.schemes do
-      let #[d] := scheme.unit.declarations | throw "invalid checked package scheme unit"
-      let .function f := d.value | throw "invalid checked package scheme declaration"
-      infos := infos.push (callableInfo m d.name f.params f.result.get! f.typeParameters)
+  let modules ← signatureModules logical
+  let infos ← modules.foldlM (appendSignatures identity entry) #[]
   Driver.signatureReport identity entry infos
 
 end Vive.Surface.Package

@@ -38,6 +38,7 @@ def callee? (t : Token) : Read (Option Callee) := do
 structure Input where
   term : Expr
   eval : Option String → Read String
+  produce? : Option (Option String → Read String) := none
 
 private def Input.named (t : Token) (key mode : String) : Input :=
   let ref := Expr.name {t with text := key}
@@ -81,7 +82,9 @@ private def argument (c : Callable) (f : Source.Formal) (arg : Input) (later : B
         let ty ← if c.typeParams.isEmpty then pure (f.type.getD "") else borrowType e
         return (← borrow marker.toSite e (some (← temporary ty)), none)
       return (".".intercalate (base :: fields), none)
-  let value ← pass arg (f.type.getD "word")
+  let value ← match c.mode f, arg.produce? with
+    | .take, some make => make f.type
+    | _, _ => pass arg (f.type.getD "word")
   let ty := f.type <|> (← typeOf value)
   let copy := !c.logical && !f.byValue && ty.all (fun t => t.isEmpty || t == "word")
   if copy then

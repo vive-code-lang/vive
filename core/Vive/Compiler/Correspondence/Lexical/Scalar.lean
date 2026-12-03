@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Lexical.Computation
 import Vive.Compiler.Correspondence.Word
 import Vive.Core.IR.Comparison
 import Vive.Surface.Types
@@ -81,25 +82,30 @@ inductive Scalar where
   | binary (token : String) (a b : Scalar)
   | compare (op : WordRelation) (a b : Scalar)
   | choose (test yes no : Scalar)
+  | invoke (name : String) (args : List Scalar)
   deriving Inhabited
 
-def Scalar.eval (vars : Scope) : Scalar → Option UInt64
-  | .lit w => some w
-  | .var name => vars.lookup name
-  | .restrict range a => do
-    let x ← eval vars a
-    if range.contains x then some x else none
-  | .binary op a b => do
-    let x ← eval vars a
-    let y ← eval vars b
-    Word.applyWord op false x y
-  | .compare r a b => do
-    let x ← eval vars a
-    let y ← eval vars b
-    return boolWord (r.holds x.toNat y.toNat)
-  | .choose test yes no => do
-    let x ← eval vars test
+mutual
+
+def Scalar.eval (vars : Scope) : Scalar → Computation (Option UInt64)
+  | .lit w => .done (some w)
+  | .var name => .done (vars.lookup name)
+  | .restrict range a => (eval vars a).thenSome fun x =>
+    .done (if range.contains x then some x else none)
+  | .binary op a b => (eval vars a).thenSome fun x =>
+    (eval vars b).thenSome fun y => .done (Word.applyWord op false x y)
+  | .compare r a b => (eval vars a).thenSome fun x =>
+    (eval vars b).thenSome fun y => .done (some (boolWord (r.holds x.toNat y.toNat)))
+  | .choose test yes no => (eval vars test).thenSome fun x =>
     if x = 1 then eval vars yes else eval vars no
+  | .invoke name args => (Scalar.operands vars args).thenSome fun xs => .ask name xs .done
+
+def Scalar.operands (vars : Scope) : List Scalar → Computation (Option (List UInt64))
+  | [] => .done (some [])
+  | x::xs => (Scalar.eval vars x).thenSome fun w =>
+    (Scalar.operands vars xs).thenSome fun ws => .done (some (w::ws))
+
+end
 
 def scalarDomain (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (s : Surface.Site) : Result Domain := do
   let some info := fn.exprs[s.key]? | throw s!"missing type at {s.line}:{s.column}"
@@ -128,12 +134,17 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
     if op.text == "||" then return .choose lhs (.lit 1) rhs
     if let some r := relation op.text then return .compare r lhs rhs
     return .restrict (← scalarDomain types fn op.toSite) (.binary op.text lhs rhs)
+  | .propagate _ arg => read types fn arg
   | .call op args =>
-    let some (.convert ty) := (fn.exprs[op.toSite.key]?).bind (·.call)
-      | throw s!"'{op.text}' requires a callee interpretation"
-    if arity : args.size = 1 then
-      return .restrict (← Domain.read types ty) (← read types fn args[0])
-    throw "conversion requires one operand"
+    match (fn.exprs[op.toSite.key]?).bind (·.call) with
+    | some (.convert ty) =>
+      if arity : args.size = 1 then
+        return .restrict (← Domain.read types ty) (← read types fn args[0])
+      throw "conversion requires one operand"
+    | some (.procedure n) =>
+      let operands ← args.mapM (read types fn)
+      return .invoke n operands.toList
+    | _ => throw s!"unsupported scalar call '{op.text}'"
   | _ => throw s!"unsupported lexical expression at {e.site.line}:{e.site.column}"
 termination_by sizeOf e
 

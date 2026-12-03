@@ -2,28 +2,37 @@ import Vive.Core.IR.Program
 
 namespace Vive.Core.TableScans
 
-/-- Only a checked byte lookup with two immediate returns can stand in for the callee. -/
-structure Accessor (p : CheckedProc) where
+/-- A literal table worker, at any declared width. -/
+structure Lookup (p : CheckedProc) where
   table : WordTable
-  byteWidth : table.width = .u8
+  ordinary : p.decl.nativeLeaf = none
   yes : Nat
   no : Nat
   load : p.code[0]? = some (.step (.lookup 0 table) yes no)
   hit : p.code[yes]? = some (.ret true)
   miss : p.code[no]? = some (.ret false)
 
-def accessor? (p : CheckedProc) : Option (Accessor p) := do
+def lookup? (p : CheckedProc) : Option (Lookup p) := do
   let [slot] := p.decl.args | none
-  guard (slot.live && slot.ty == .word && p.code.size == 3 &&
-    p.decl.nativeLeaf.isNone && p.decl.tabulate.isNone)
+  guard (slot.live && slot.ty == .word && p.code.size == 3 && p.decl.tabulate.isNone)
   match load : (p.code[0]? : Option Instr) with
   | some (IR.Instruction.step (Op.lookup 0 table) yes no) =>
-    match w : table.width with
-    | .u8 =>
+    match ordinary : p.decl.nativeLeaf with
+    | none =>
       match hit : p.code[yes]?, miss : p.code[no]? with
-      | some (.ret true), some (.ret false) => some ⟨table,w,yes,no,load,hit,miss⟩
+      | some (.ret true), some (.ret false) => some ⟨table,ordinary,yes,no,load,hit,miss⟩
       | _, _ => none
     | _ => none
+  | _ => none
+
+/-- A byte-scan replacement requires a lookup at byte width. -/
+structure Accessor (p : CheckedProc) extends Lookup p where
+  byteWidth : table.width = .u8
+
+def accessor? (p : CheckedProc) : Option (Accessor p) := do
+  let a ← lookup? p
+  match width : a.table.width with
+  | .u8 => some ⟨a,width⟩
   | _ => none
 
 structure Plan where

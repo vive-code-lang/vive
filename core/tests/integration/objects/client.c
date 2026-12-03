@@ -3,6 +3,7 @@
 #include "vive_make.h"
 #include "vive_sample.h"
 #include "vive_lookup.h"
+#include "vive_mark.h"
 extern bool vive_chain(uint64_t, uint64_t *);
 extern bool vive_replace_twice(uint64_t, uint64_t *);
 extern bool vive_fan(uint64_t *);
@@ -53,6 +54,15 @@ int main(void) {
     rows[1].field_tag = 7;
     assert(!vive_lookup(rows, 2, 1, 0, &result) && result == 7);
     assert(!vive_make(32767, rows) && rows[0].field_serial == 12345678);
+    /* Admission precedes any edit. After entry a refusal retains prior edits. */
+    rows[1].field_serial = 81;
+    assert(!vive_mark(&rows[1], rows, 0, &result) && rows[1].field_serial == 81);
+    rows[1].field_tag = 2;
+    assert(!vive_mark(rows, rows, 0, &result));
+    assert(!vive_mark(rows, &rows[1], 0, &rows[0].field_values.data[1]));
+    assert(rows[0].field_serial == 12345678);
+    assert(!vive_mark(rows, &rows[1], 3, &result) && result == 7 && rows[0].field_serial == 81);
+    assert(vive_mark(rows, &rows[1], 2, &result) && result == -7);
     uint64_t word;
     assert(vive_probe(3, &word) && word == 3);
     assert(through_owners(19, &word) && word == 19);

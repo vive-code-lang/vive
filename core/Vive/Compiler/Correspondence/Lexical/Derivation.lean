@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Transitions
+import Vive.Compiler.Correspondence.Lexical.Implements
 
 /-! Check the positions suggested by the compiler for a lexical block.
     Each segment establishes the precondition of the next statement.
@@ -31,7 +32,7 @@ def derive (w : Worker) (knowledge : Knowledge w.proc) (hints : Hints) (layout :
     return ⟨.of pos,r.down⟩
   | .transfer site again => do
     let pos ← hints.position site layout
-    let r ← atSite site (check w knowledge pos [edges.again,edges.leave] _ edges.resolve (transfer again edges))
+    let r ← atSite site (checkPure w knowledge pos [edges.again,edges.leave] _ edges.resolve (transfer again edges))
     return ⟨.of pos,r.down⟩
   | .declare n d e body => do
     let home : Home := ⟨← hints.home n, d⟩
@@ -75,13 +76,17 @@ structure Valid (p : Procedure) (w : Worker) : Prop where
   arity : w.proc.decl.args.length = w.output+1
   sound : Implements w (Destination.of (origin w.output)).accept (invocation p) ({} : Edges).resolve
 
-def validate (hints : Hints) (p : Procedure) (q : CheckedProc) : Result (PLift (Valid p ⟨q,p.params.length⟩)) := do
+def Procedure.worker (p : Procedure) (q : CheckedProc) (imports : Imports := isolated) : Worker :=
+  ⟨q,p.params.length,p.result,imports⟩
+
+def validate (hints : Hints) (p : Procedure) (q : CheckedProc) (imports : Imports := isolated) :
+    Result (PLift (Valid p (p.worker q imports))) := do
   if arity : q.decl.args.length = p.params.length+1 then
-    let w := Worker.mk q p.params.length
+    let w := p.worker q imports
     let layout ← p.params.mapM fun (n,d) => do return (n,Home.mk (← hints.parameter n) d)
     let knowledge := Knowledge.infer q
     let b ← derive w knowledge hints layout {} p.body
-    let r ← check w knowledge (origin w.output) [b.start] (fun vars => arguments p (vars.map Prod.snd))
+    let r ← checkPure w knowledge (origin w.output) [b.start] (fun vars => arguments p (vars.map Prod.snd))
       (Edges.resolve {next := b.start}) (entry p b.start)
     return ⟨⟨rfl,arity,r.down.after b.sound⟩⟩
   throw "requires scalar parameters and one result"

@@ -40,7 +40,8 @@ private def preflight (scope : Scope) : Nat → Tokens → List Expr × Tokens
 /-- Read the initial sequence of scalar guards returning false on rejection. -/
 def checks (scope : Scope) (ts : Tokens) := preflight scope ts.length ts
 
-private def arguments : List Variable → Tokens → Option (List Variable × Tokens)
+/-- Match each input to its worker argument, followed by the result arguments. -/
+def arguments : List Variable → Tokens → Option (List Variable × Tokens)
   | [], ts => some ([], ts)
   | v :: xs, ts => do
     let (pointer, ts) := match ts with
@@ -81,9 +82,11 @@ def Variable.mode (v : Variable) := (v.ty, v.pointer)
 abbrev Adapter.Calls (a : Adapter) (w : Worker) :=
   a.target = w.name ∧ w.params.map Variable.mode = a.inputs.map Variable.mode ++ [(a.result, true)]
 
-def Adapter.lookup (a : Adapter) (xs : List Int) : Lookup
-  | .temp i => (a.inputs[i]?).map fun v => ⟨v.ty, xs[i]?, true⟩
+@[simp] def lookupInputs (inputs : List Variable) (xs : List Int) : Lookup
+  | .temp i => (inputs[i]?).map fun v => ⟨v.ty, xs[i]?, true⟩
   | .outer _ => none
+
+def Adapter.lookup (a : Adapter) (xs : List Int) : Lookup := lookupInputs a.inputs xs
 
 /-- Tests execute left to right and the first true test refuses the call. -/
 def admitted (get : Lookup) : List Expr → Option Bool
