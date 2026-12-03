@@ -34,7 +34,7 @@ end""", "'RecodeAccess' is private to its module"),
   return ok
 end""", "'permit' is not definitely live"),
     "foreign_forge": ("""private foreign trusted nounwind proc bad c pretend_gate in p?:RecodeAccess ok p err -""",
-                      "foreign leaves must be private, non-generic, word-only"),
+                      "constructible in the declaring module"),
     "extract_frame_address": ("""proc bad in picture:RecodePicture address?:word ok address err picture
   unpack picture address
   return ok
@@ -92,7 +92,7 @@ def check(bin_dir):
         run([bin_dir / "vive", "check", path])
         cases["external_gate_argument"] = run(
             [bin_dir / "nativeC", "export", path, "supplied", "vive_supplied"],
-            "host entry requires concrete scalar results and scalar or borrowed inputs",
+            "'RecodeAccess' needs repr C at an object boundary",
         ).replace(str(path), path.name)
 
     def export(source, entry, grants, diagnostic=None):
