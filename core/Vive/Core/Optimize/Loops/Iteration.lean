@@ -31,9 +31,11 @@ def Trip.distance? (t : Trip) : Option (IR.Arg × IR.Arg) :=
   else if t.step == -1 && t.relation == .greater then some (.reg t.counter,t.limit)
   else none
 
-private def inWord (x : Int) : Bool := 0 ≤ x && x < (UInt64.size : Int)
+namespace Counting
 
-private def active : IR.WordRelation → Int → Int → Prop
+def inWord (x : Int) : Bool := 0 ≤ x && x < (UInt64.size : Int)
+
+def active : IR.WordRelation → Int → Int → Prop
   | .less, x, y => x < y
   | .atMost, x, y => x ≤ y
   | .greater, x, y => y < x
@@ -41,13 +43,13 @@ private def active : IR.WordRelation → Int → Int → Prop
   | .equal, x, y => x = y
   | .different, x, y => x ≠ y
 
-private instance (r : IR.WordRelation) (x y : Int) : Decidable (active r x y) := by
+instance (r : IR.WordRelation) (x y : Int) : Decidable (active r x y) := by
   cases r <;> unfold active <;> infer_instance
 
-private def crossing? (distance stride : Int) : Option Nat :=
+def crossing? (distance stride : Int) : Option Nat :=
   if 0 < stride then some ((distance.toNat-1)/stride.toNat + 1) else none
 
-private def firstFalse? (relation : IR.WordRelation) (first stop step : Int) : Option Nat :=
+def firstFalse? (relation : IR.WordRelation) (first stop step : Int) : Option Nat :=
   if ¬active relation first stop then some 0 else
     match relation with
     | .less => crossing? (stop-first) step
@@ -58,6 +60,9 @@ private def firstFalse? (relation : IR.WordRelation) (first stop step : Int) : O
     | .different =>
       let gap := stop-first
       if gap % step == 0 && 0 < gap/step then some (gap/step).toNat else none
+
+end Counting
+open Counting
 
 private theorem crossing_sound {d s : Int} (distance : 0 < d) (hit : crossing? d s = some n) :
     (∀ j < n, (j : Int) * s < d) ∧ d ≤ (n : Int) * s := by

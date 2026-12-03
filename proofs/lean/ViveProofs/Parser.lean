@@ -8,7 +8,7 @@ import ViveProofs.Parser.Family.Checked
 import ViveProofs.Parser.Family.Grammar.Sentence
 import ViveProofs.Parser.Family.Scope.Interface
 import ViveProofs.Parser.Family.Output.Source
-import ViveProofs.Parser.Family.Expansion.Address
+import ViveProofs.Parser.Family.Loader.Origin
 import ViveProofs.Parser.Family.Collection.Determinism
 import ViveProofs.Parser.Family.Directive.File
 import ViveProofs.Parser.Layout.Stack
@@ -195,6 +195,12 @@ text from different calls. `Fragment.Chain.depth` bounds the path
 by the number of unused definitions. `Edge.grammar` and
 `Authored.grammar` yield EBNF witnesses for the selected call and
 definition, with a source-column map for the chosen child.
+`Family.Loader.bound` characterizes both cache and visibility
+after the actual file loader. Each cached frame comes from the
+last physical provider for its path. `imported_iff` gives the
+precise direct-import visibility for a file requesting expansion.
+`loaded_iff` follows a freshly installed site through both passes
+to the selected files and columns in the original inventory.
 `Captured.authored` identifies the exact indexed LF-delimited source
 interval. `AuthoredAt.step` shows that the forward loader at this row
 and header uses precisely the tokens in the retained catalog.

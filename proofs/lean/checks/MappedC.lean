@@ -4,6 +4,7 @@ import Vive.Compiler.Load
 import ViveProofs.ABI.Aggregates
 import ViveProofs.ABI.Mapped.Host.Profile
 import ViveProofs.ABI.Mapped.Owners.Words.Receipts
+import ViveProofs.Renderer.Copying.Words
 
 namespace ViveChecks.Mapped
 open ViveProofs.ABI.Mapped
@@ -98,6 +99,9 @@ run_cmd
 
 run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+  unless Vive.C.Copying.Checked header do throwError "missing disjoint copy helpers"
+  if Vive.C.Copying.Checked (header.replace "8 * element);" "7 * element);") then
+    throwError "accepted disjoint copies with a gap at count 16"
   for mode in [true,false] do
     unless (Host.runtime? ⟨mode,mode,mode⟩ ⟨mode,mode⟩ header).isSome do throwError "missing mapped runtime"
   for (path,name,token,changed) in [

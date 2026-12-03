@@ -12,6 +12,9 @@ private def request (value : Bool) : Request :=
 run_cmd
   let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
   unless (Vive.C.Scalar.Ordered.Span.inspect? header).isSome do throwError "unresolved strided span helper"
+  unless (Vive.C.Scalar.Ordered.Trips.inspect? header).isSome do throwError "unresolved trip count helper"
+  let skips := header.replace "if (distance % step)" "if (distance / step)"
+  if (Vive.C.Scalar.Ordered.Trips.inspect? skips).isSome then throwError "accepted a skipped endpoint"
   let reversed := header.replace "(down ? first : extent - first - width)" "(down ? extent - first - width : first)"
   if (Vive.C.Scalar.Ordered.Span.inspect? reversed).isSome then throwError "accepted reversed span directions"
   for big in [false,true] do
