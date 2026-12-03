@@ -211,7 +211,7 @@ The current Rust repository already contains meaningful tests for single-worker 
 [G1]: https://github.com/sourcenetwork/defradb/blob/a19570c8200a4e4d98fb572183157e828379cb98/cbindings/libdefradb.h#L68-L94
 [G2]: https://github.com/sourcenetwork/defradb/blob/a19570c8200a4e4d98fb572183157e828379cb98/cbindings/query_execute.go#L27-L82
 [G3]: https://github.com/sourcenetwork/defradb/blob/a19570c8200a4e4d98fb572183157e828379cb98/cbindings/defra_structs.h#L6-L90
-[V1]: /root/code/vive-code-lang/core/DESIGN.md:89
-[V2]: /root/code/vive-code-lang/docs/vive/15-defra-baselines.md:169
+[V1]: https://github.com/vive-code-lang/vive/blob/24c01c056e8c6a5c406d775234351200fd46a930/core/DESIGN.md?plain=1#L89
+[V2]: https://github.com/vive-code-lang/vive/blob/24c01c056e8c6a5c406d775234351200fd46a930/docs/vive/15-defra-baselines.md?plain=1#L169
 [E1]: https://doc.rust-lang.org/reference/type-layout.html
 [E2]: https://doc.rust-lang.org/reference/items/external-blocks.html
