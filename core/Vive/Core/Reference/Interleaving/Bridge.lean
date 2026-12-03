@@ -15,7 +15,7 @@ structure Certificate (p : Checked) (name : String) where
   allocations : Allocation.Profile p arms.scope.proc
 
 def Certificate.arbitrary (_ : Certificate p name) :=
-  p.procs.all fun q => q.code.all fun i => (Scheduler.allocation? q.decl i).isNone
+  p.procs.all fun q => q.code.all (Allocation.allowed q.decl)
 
 def certify (p : Checked) (name : String) : Result (Certificate p name) := do
   let arms ← Arms.certify (declarations p) p name
