@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import ViveProofs.Expressions.Document
-import ViveProofs.Expressions.Views
+import ViveProofs.Expressions.Clients
 
 open Vive.Compiler.Correspondence.Lexical
 open ViveProofs.Expressions
@@ -110,3 +110,13 @@ run_cmd
   let some (_,some [0,101],final) := (Borrowed.Program.ofModule group.front.checked).evaluate 8 "run" xs mem
     | throwError "incorrect empty middle partition"
   unless final.regions[0]!.data == #[99,1,3,71] do throwError "incorrect partition offset"
+
+  -- A supplied worker can write the borrowed cell and still publish
+  -- an ordinary error. Both effects survive the caller's return.
+  let lib := "../../surface/tests/libraries/mutable-bytes/"
+  let snap ← ViveProofs.Supplied.Snapshot.load (lib ++ "candidate.vive") (lib ++ "provider.vive")
+  let entry ← IO.ofExcept (Clients.certify snap "refuse")
+  let xs : Borrowed.Actuals := [.view (.bytes ⟨0,1,2⟩),.word 1,.word 47]
+  let some (_,some [1,19],final) := entry.front.meaning.evaluate 4 "refuse" xs mem
+    | throwError "incorrect refusal from supplied worker"
+  unless final.regions[0]!.data == #[99,8,47,71] do throwError "incorrect write before refusal"
