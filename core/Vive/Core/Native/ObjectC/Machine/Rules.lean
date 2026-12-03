@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.ObjectC.Machine.Scope
+import Vive.Core.Native.ObjectC.Machine.Integers
 import Vive.Core.Difference.Plan
 import Vive.Core.Native.ScalarC.Words
 
@@ -41,6 +41,7 @@ instance : Decidable (byte s d a i y t) := by unfold byte; infer_instance
     describe the logical element count of each descriptor. A direct
     octet load without a branch requires a checked index bound. -/
 inductive Rule (q : CheckedProc) (pc : Nat) (s : Scope) : Instr → Block → Prop where
+  | integer (ok : Integral s op x z d (C.label y) (C.label n) b) : Rule q pc s (.step (.scalar d (.integer op x z)) y n) b
   | plain (ok : plain s i b) : Rule q pc s i b
   | compute (w : Write op) (place : s.address w.dst = some p) (expr : Rendered q pc s.words s.words w.formula x) :
       Rule q pc s (.step op y n) (.assign p x (C.label y))
@@ -55,6 +56,9 @@ structure Analysis (q : CheckedProc) where
   gaps : Thunk (GapPlan.Plan q) := Thunk.mk fun _ => GapPlan.planAccesses q
 
 private def specific (a : Analysis q) (pc : Nat) (s : Scope) : (i : Instr) → (b : Block) → Option (PLift (Rule q pc s i b))
+  | .step (.scalar d (.integer op x z)) y n,block => do
+    let proof ← integral s op x z d (C.label y) (C.label n) block
+    return ⟨Rule.integer proof.down⟩
   | .step op y _,.assign target x label => do
     let w ← ScalarC.Workers.writes op
     if eq : s.address w.dst = some target ∧ C.label y = label then

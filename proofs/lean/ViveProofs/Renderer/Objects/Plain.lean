@@ -47,7 +47,7 @@ theorem plainStep (h : Match ctx base m s c) (ref : plain ctx (.step op y z) b)
     (ran : runOp policy s m op = .ok out) :
     Follows ctx base out (C.label y) (C.label z) (b.eval ctx.vars c m.regions base) := by
   cases b <;> try contradiction
-  case ret | byte | object => cases op <;> contradiction
+  case ret | byte | fragment | object => cases op <;> contradiction
   case jump => exact jump h (by cases op <;> exact ref) ran
   case assign =>
     cases op <;> try contradiction

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Objects.Plain
 import ViveProofs.Renderer.Objects.Byte
+import ViveProofs.Renderer.Objects.Integer
 import ViveProofs.Renderer.Views.Group.Scalars
 
 namespace ViveProofs.Renderer.Objects
@@ -28,6 +29,7 @@ theorem transfer (h : Match ctx base m s c) (trace : Reference.History p policy 
     (src : runOp policy s m op = .ok out) :
     Follows ctx base out (C.label y) (C.label n) (b.eval ctx.vars c m.regions base) := by
   cases rule with
+  | integer spec => exact integer h spec src
   | plain spec => exact plainStep h spec src
   | load plan bound layout => exact byteLoad trace plan bound layout h src
   | object ok format found => exact h.object ok format found src

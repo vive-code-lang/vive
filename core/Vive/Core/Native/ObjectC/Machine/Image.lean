@@ -22,6 +22,9 @@ def writes (vs : C.Objects.Machine.Vars) : Block → Bool
   | .assign p .. | .byte _ {action := .load p, ..} |
     .object (.fill p ..) | .object (.window p ..) | .object (.project p ..) | .object (.read p ..) => writable vs p
   | .object (.write _ g ..) => C.Objects.Machine.kind vs g.view == some "vv_mutbytes"
+  | .fragment f => f.body.all fun action => match action with
+    | .assign (.outer p) _ | .overflow _ _ _ (.outer p) _ => writable vs p
+    | _ => true
   | .byte .. => false
 
 def declarations (q : CheckedProc) (c : Code) :=
