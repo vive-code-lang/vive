@@ -6,6 +6,7 @@ import ViveProofs.Parser.Layout.Template.Binding
 import ViveProofs.Parser.Family.Header
 import ViveProofs.Parser.Layout.Stack
 import ViveProofs.Parser.Layout.Locations
+import ViveProofs.Parser.Layout.Emission.Update
 
 /-!
 # Production Surface parsing
