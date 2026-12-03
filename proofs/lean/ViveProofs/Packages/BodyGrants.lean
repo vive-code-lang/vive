@@ -117,7 +117,8 @@ theorem compiled {req : LinkRequest} {units : List Vive.Compiler.Package.Unit}
 
 def image (recipe : Recipe) : Checked :=
   let sigs := SSA.signatures (recipe.bodies.map (·.decl))
-  {records := recipe.records, procs := recipe.bodies.map (·.open sigs), residentEdits := recipe.residents}
+  {records := recipe.records, procs := recipe.bodies.map (·.open sigs),
+   residentEdits := if recipe.inlineBodies.isEmpty then recipe.residents else []}
 
 omit h in
 theorem input {recipe : Recipe} (ran : recipe.prepare naming = .ok (graph,lowered)) :

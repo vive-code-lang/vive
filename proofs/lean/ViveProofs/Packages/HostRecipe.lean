@@ -117,7 +117,7 @@ def owner (l : Placement) (entry : Export) := (procedure l (root l entry)).decl.
 
 structure Wrapper (l : Placement) (e : Export) (r : Recipe) (uses : UnitReads) : Prop where
   bodies : r.bodies = [wrapper l e]
-  residents : r.residents = []
+  residents : r.residents = headerResidents l.workers.graph.residentEdits (r.inlineBodies.map (·.decl.name))
   imports : r.imports = []
   effects : r.effects = if (wrapper l e).decl.nativeLeaf.isSome then [(root l e,(l.facts.read (root l e)).effects)] else []
   reads : uses.bodies = if e.headerInline then r.inlineBodies.map (·.decl.name)

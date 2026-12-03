@@ -62,7 +62,7 @@ def Recipe.prepare (recipe : Recipe) (names := "vv_") : Result (Checked × Nativ
   let sigs := SSA.signatures (recipe.bodies.map (·.decl))
   let graph := ByteLiterals.intern {
     records := recipe.records, procs := recipe.bodies.map (·.open sigs),
-    residentEdits := recipe.residents}
+    residentEdits := if recipe.inlineBodies.isEmpty then recipe.residents else []}
   let root := recipe.roots.head!.1
   let effects := Std.HashMap.ofList recipe.effects
   let options : Optimizer.Options := if recipe.optimize then {} else
@@ -77,7 +77,7 @@ def Recipe.prepare (recipe : Recipe) (names := "vv_") : Result (Checked × Nativ
 def Recipe.inlineHost? (recipe : Recipe) : Result (Option InlineHost) := do
   if recipe.inlineBodies.isEmpty then return none
   let (root,symbol) := recipe.roots.head!
-  let localRecipe := {recipe with bodies := recipe.inlineBodies, effects := []}
+  let localRecipe := {recipe with bodies := recipe.inlineBodies, inlineBodies := [], effects := []}
   let (graph,l) ← localRecipe.prepare (embeddedPrefix symbol)
   let q ← graph.procedure root
   let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol false true false

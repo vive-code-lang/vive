@@ -18,6 +18,7 @@ structure Recipe where
   runtime : Bool
   bodies : List Body
   records : List Record
+  /-- Editors of the local definitions, in inlineBodies for an embedded header. -/
   residents : List (String × ResidentCall)
   effects : List (String × CallSummary)
   imports : List String
@@ -188,6 +189,11 @@ def Placement.inlineBodies (layout : Placement) (entry : Export) : Result (List 
     pure (layout.dependencies workers.byName[n]!)
   closure.mapM (layout.headerBody entry.symbol root)
 
+def headerResidents (edits : List (String × ResidentCall)) (names : List String) :=
+  if names.isEmpty then [] else
+    let members := Std.HashSet.ofList names
+    edits.filter (members.contains ·.1)
+
 def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export) : Result (Recipe × UnitReads) := do
   let root := layout.workers.exportRoot entry
   let q := layout.workers.byName[root]!
@@ -196,6 +202,7 @@ def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export)
   let direct := !layout.boundaries.contains root
   let wrapper := if direct then Body.pack q else (layout.facts.read root).body
   let inlineBodies ← layout.inlineBodies entry
+  let names := inlineBodies.map (·.decl.name)
   let types := (wrapper :: inlineBodies).flatMap fun b => b.decl.slots.map (·.ty)
   let records ← recordsFor layout.workers.graph types
   let recipe := {
@@ -206,8 +213,8 @@ def buildWrapper (layout : Placement) (options : RecipeOptions) (entry : Export)
     stateTypes := storeTypes wrapper.decl
     bodies := [wrapper], records, inlineBodies
     effects := if wrapper.decl.nativeLeaf.isSome then [(root,(layout.facts.read root).effects)] else []
-    residents := [], imports := [] : Recipe}
-  let reads := if entry.headerInline then inlineBodies.map (·.decl.name) else if direct then [root] else []
+    residents := headerResidents layout.workers.graph.residentEdits names, imports := [] : Recipe}
+  let reads := if entry.headerInline then names else if direct then [root] else []
   return (recipe,⟨reads,if direct then [] else [root],[]⟩)
 
 /-- Always respect the global boundary set when replanning a slice. -/
