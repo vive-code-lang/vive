@@ -36,18 +36,19 @@ private theorem secondSite {f : Frame} (gate : Parallel.site f.proc f.pc = .ok s
   exact ⟨types,by cases l <;> assumption⟩
 
 theorem parts {f : Frame} (gate : Parallel.site f.proc f.pc = .ok site)
-    (run : exec p policy fuel {f with pc := site.leftPC} stack m = .ok (.returned ok slots,z)) :
+    (quiet : Quiet p site.left.name ∧ Quiet p site.right.name)
+    (run : exec p policy fuel {f with pc := site.leftPC} stack m = .ok (result,z)) :
     ∃ lp rp l r ls rs m₁ m₂ i j k,
       findProc p site.left.name = .ok lp ∧ findProc p site.right.name = .ok rp ∧ i+j+k+2 = fuel ∧
       exec p policy i (frame lp (gather f.slots site.left)) [] m = .ok (.returned l ls,m₁) ∧
       exec p policy j (frame rp (gather f.slots site.right)) [] m₁ = .ok (.returned r rs,m₂) ∧
-      exec p policy k (resumed f site l r ls rs) stack m₂ = .ok (.returned ok slots,z) := by
+      exec p policy k (resumed f site l r ls rs) stack m₂ = .ok (result,z) := by
   obtain ⟨_,left⟩ := (ParallelReturn.site_calls _ _ _ gate).2.2.1
   obtain ⟨lp,i,rest,l,ls,m₁,lf,len,L,more⟩ :=
-    invocation (f := {f with pc := site.leftPC}) (arm := site.left) left run
+    invocation (f := {f with pc := site.leftPC}) (arm := site.left) quiet.1 left run
   change exec p policy rest (between f site l ls) stack m₁ = _ at more
   obtain ⟨_,right⟩ := secondSite gate l ls
-  obtain ⟨rp,j,k,r,rs,m₂,rf,len',R,done⟩ := invocation (arm := site.right) right more
+  obtain ⟨rp,j,k,r,rs,m₂,rf,len',R,done⟩ := invocation (arm := site.right) quiet.2 right more
   have give : gather (between f site l ls).slots site.right = gather f.slots site.right := gather_right site f.slots ls
   rw [give] at R
   rw [merged] at done

@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Concurrency.Serial
-import ViveProofs.Concurrency.Interference.Full
+import ViveProofs.Concurrency.Serial.Allocation.Schedule
 import ViveProofs.HostEntry
 import ViveProofs.HostEntry.Separation
 import Vive.Compiler.Inspect
@@ -23,7 +23,7 @@ theorem input {c : Interference.Certificate src graph name} (bound : Initial gra
 
 inductive Workers (src : Program) (p : Checked) (name : String) where
   | ordinary (cert : Interference.Certificate src p name)
-  | full (cert : Interference.Full.Certificate src p name) (scheduled : p.procs.any Capabilities.usesSchedule)
+  | full (cert : Interference.Full.Certificate src p name) (route : p.procs.any Capabilities.usesSchedule ∨ Serial.Allocation.Profile p cert.scope.proc)
 
 def Workers.proc : Workers src p name → CheckedProc
   | .ordinary c | .full c _ => c.scope.proc
@@ -54,9 +54,19 @@ theorem Workers.complete (cert : Workers src p name) (valid : cert.input args m)
     have conn := c.connect (cfg := cfg) (policy := policy) (m := m) valid
     exact fun ticks => ⟨fun ran => (conn.result first ran).1 rfl,fun h => ⟨hs,bs,w,conn.run first h,rfl⟩⟩
 
+theorem Workers.closed (c : Workers src p name) : p.procs.all (·.decl.nativeLeaf.isNone) := by
+  cases c with
+  | ordinary plan | full plan _ => exact plan.closed
+
+theorem Workers.linear (c : Workers src p name) (use_ : ¬p.procs.any Capabilities.usesSchedule) (valid : c.input args m) :
+    Serial.Linear (Interference.Source.entry p {} policy c.proc args m) := by
+  cases c with
+  | ordinary plan => exact Serial.linear (plan.connection valid)
+  | full plan profile => exact (profile.resolve_left use_).linear plan.scope.resolved valid.arity (plan.connect valid)
+
 private def workers (p : Checked) (name : String) : Result (Workers (Inspect.declarations p) p name) := do
-  if use_ : p.procs.any Capabilities.usesSchedule then
-    if let .ok cert := Interference.Full.certify (Inspect.declarations p) p name then return .full cert use_
+  if let .ok cert := Interference.Full.certify (Inspect.declarations p) p name then
+    if use_ : p.procs.any Capabilities.usesSchedule ∨ Serial.Allocation.Profile p cert.scope.proc then return .full cert use_
   return .ordinary (← Interference.certify (Inspect.declarations p) p name)
 
 structure Selection (p : Checked) (name : String) where
