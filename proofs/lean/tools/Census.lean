@@ -50,28 +50,64 @@ private def failure (why : String) : Value :=
 
 private structure Probe where
   query : String → Value
+  inventory : Option Value
+
+private def direct (f : String → Value) : Probe := ⟨f, none⟩
+
+private def complete (roots : List String) (get : (name : String) → name ∈ roots → Value) : Probe :=
+  let report := object [("status",encode "certified"),("roots",encode roots)]
+  let query := fun name =>
+    if h : name ∈ roots then get name h
+    else failure s!"{name}: absent from the compiled inventory"
+  ⟨query, some report⟩
+
+/-- Reuse the module certificate when it contains every root. On failure,
+    keep the first module error and query each root for its own result. -/
+private def attempt (fallback : Unit → Probe) (cert : Result α) (accept : α → Probe) : Probe :=
+  match cert with
+  | .ok c => accept c
+  | .error why => ⟨(fallback ()).query, some (failure why)⟩
+
+open ViveProofs.Specification in
+private def fileProbe (files : Vive.Source.Files) (configure : Program → Result Program) : Probe :=
+  let fallback := fun (_ : Unit) =>
+    let read := FileReader.reader files configure
+    direct fun root => match read.get root with
+      | .ok c => selected c.certificate
+      | .error why => failure why
+  by
+    first
+    | exact attempt fallback (certifyModule files configure) fun c =>
+        complete c.roots fun n h => selected (c.get n h).certificate
+    | exact fallback ()
+
+open ViveProofs.Specification in
+private def packageProbe (units : List Package.Unit) (sources : List Package.Admitted)
+    (_identity : String) : Probe :=
+  let fallback := fun (_ : Unit) =>
+    direct fun root => match certifyPackage units sources root with
+      | .ok c => selected c.certificate
+      | .error why => failure why
+  by
+    first
+    | exact attempt fallback (certifyPackageModule units sources _identity) fun c =>
+        complete c.roots fun n h => selected (c.get n h).certificate
+    | exact fallback ()
 
 open ViveProofs.Specification in
 private def specification (p : Checked) (evidence : Coverage.Evidence)
-    (configure : Program → Result Program := pure) : Probe :=
+    (configure : Program → Result Program := pure) (identity : String := "") : Probe :=
   match evidence with
-  | .standalone (some files) =>
-    let read := reader files configure
-    ⟨fun root => match read.get root with
-      | .ok c => selected c.certificate
-      | .error why => failure why⟩
-  | .standalone none => ⟨fun _ => failure "missing source snapshot"⟩
-  | .package units sources =>
-    ⟨fun root => match certifyPackage units sources root with
-      | .ok c => selected c.certificate
-      | .error why => failure why⟩
+  | .standalone (some files) => fileProbe files configure
+  | .standalone none => direct fun _ => failure "missing source snapshot"
+  | .package units sources => packageProbe units sources identity
   | .client catalog =>
-    ⟨fun root => match ViveProofs.Surface.select p (Selection.standalone p) catalog root with
+    direct fun root => match ViveProofs.Surface.select p (Selection.standalone p) catalog root with
       | .error why => failure why
       | .ok t =>
         match check t with
         | .ok c => selected c
-        | .error why => failure why⟩
+        | .error why => failure why
 
 /-- Record the starting point of the client proof. New readers replay both
     sets of captured sources. Earlier revisions start from the admitted graph. -/
@@ -80,9 +116,15 @@ private def clientProbe (_client _library : String) (_admitted : Coverage.FileIn
   first
   | exact do
       let s ← ViveProofs.Supplied.Snapshot.load _client _library
-      let probe : Probe := ⟨fun root => match ViveProofs.Specification.certifyClient s root with
-        | .ok c => selected c.certificate
-        | .error why => failure why⟩
+      let fallback := fun (_ : Unit) =>
+        direct fun root => match ViveProofs.Specification.certifyClient s root with
+          | .ok c => selected c.certificate
+          | .error why => failure why
+      let probe : Probe := by
+        first
+        | exact attempt fallback (ViveProofs.Specification.certifyClientModule s) fun c =>
+            complete c.roots fun n h => selected (c.get n h).certificate
+        | exact fallback ()
       let libs := s.library.sourceTexts.map Prod.fst
       return (probe, object [("reader", encode "Specification.certifyClient"),
         ("client", object (s.client.logicalFiles.toList.map fun (label, path) => (label, encode path))),
@@ -126,14 +168,16 @@ private def survey (p : Checked) (owned : CheckedProc → Bool) (evidence : Cove
   let procs := p.procs.filter owned
   let results := claims p evidence (procs.filter fun q => Typing.body q && q.decl.params.isEmpty)
   object ([("declarationTyping",Coverage.declaredTyping p),
-    ("local",encode (procs.map (entry probe results)))] ++ fields)
+    ("local",encode (procs.map (entry probe results)))] ++
+    probe.inventory.toList.map ("moduleCertificate", ·) ++ fields)
 
 def query (job : Request) : IO Value := do
   if let some packages := job.packages then
     let input ← Editor.Edits.load ⟨job.path,packages,[]⟩
-    let pkg := (packages.back?.map (·.request.identity)).getD "" ++ "/"
-    let owned := fun (q : CheckedProc) => (q.decl.linkageOrigin.getD q.decl.origin).startsWith pkg
-    return survey input.checked owned input.evidence (specification input.checked input.evidence) []
+    let identity := (packages.back?.map (·.request.identity)).getD ""
+    let owned := fun (q : CheckedProc) => (q.decl.linkageOrigin.getD q.decl.origin).startsWith (identity ++ "/")
+    let probe := specification input.checked input.evidence (identity := identity)
+    return survey input.checked owned input.evidence probe []
   let input ← Coverage.loadFile job.path (job.provider.map System.FilePath.mk) job.grants
   let scan := survey input.program (fun q => q.decl.origin == input.root) input.evidence
   let fields := [("grammar", ← grammar input)]

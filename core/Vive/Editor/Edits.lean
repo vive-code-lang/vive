@@ -221,8 +221,8 @@ def coverage (dir name : String) (flags : List String) : IO UInt32 := do
     let waits := flags.head? == some "--waits"
     let spec ← Project.load (dir :: (if waits then flags.drop 1 else flags)).toArray
     let input ← packages ⟨dir,spec.packages,[]⟩
-    let pkg := (spec.packages.back?.map (·.request.identity)).getD "" ++ "/"
-    let owned := fun (q : Core.CheckedProc) => (q.decl.linkageOrigin.getD q.decl.origin).startsWith pkg
+    let identity := (spec.packages.back?.map (·.request.identity)).getD ""
+    let owned := Compiler.Coverage.ownedByPackage identity
     let report ← if name == "--typing" && !waits then pure (Compiler.Coverage.declaredTyping input.checked)
       else if name == "--entries" && !waits then IO.ofExcept <| Compiler.Coverage.inventory input.checked owned input.evidence
       else do

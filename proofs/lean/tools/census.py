@@ -49,6 +49,13 @@ root = "Census"
     shutil.copyfile(lib / 'lean-toolchain', work / 'lean-toolchain')
     for src in HERE.glob('Census*.lean'):
         shutil.copyfile(src, work / src.name)
+    module = Path('ViveProofs/Specification/Modules.lean')
+    support = work / 'CensusBatch.lean'
+    if (lib / module).is_file():
+        support.write_text('import ViveProofs.Specification.Modules\n')
+    else:
+        # Build the shared per-file reader on compilers preceding the module API.
+        shutil.copyfile(HERE.parent / module.with_name('FileReader.lean'), support)
     # ModuleGraph.bundled looks three levels above the executable for std.
     (work / 'std').symlink_to(source / 'core/std', target_is_directory=True)
     subprocess.run([lake, 'build', 'census'], cwd=work, check=True, stdout=sys.stderr)

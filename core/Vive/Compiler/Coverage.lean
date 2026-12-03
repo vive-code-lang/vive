@@ -218,7 +218,17 @@ def report (p : Checked) (name? : Option String) (origin? : Option String := non
     | none => pure (p.procs.filter fun q => !q.decl.isPrivate && origin?.all (· == q.decl.origin))
   entries p roots evidence
 
+def ownedByFile (path : String) (q : CheckedProc) : Bool :=
+  q.decl.origin == path
+
+def ownedByPackage (identity : String) (q : CheckedProc) : Bool :=
+  (q.decl.linkageOrigin.getD q.decl.origin).startsWith (identity ++ "/")
+
+/-- The local runtime bodies in declaration order, including private helpers. -/
+def inventoryEntries (p : Checked) (owned : CheckedProc → Bool) : List CheckedProc :=
+  p.procs.filter fun q => owned q && Typing.body q && q.decl.params.isEmpty
+
 def inventory (p : Checked) (owned : CheckedProc → Bool) (evidence : Evidence) :=
-  entries p (p.procs.filter fun q => owned q && Typing.body q && q.decl.params.isEmpty) evidence true
+  entries p (inventoryEntries p owned) evidence true
 
 end Vive.Compiler.Coverage

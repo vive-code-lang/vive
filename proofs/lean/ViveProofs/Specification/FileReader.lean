@@ -4,10 +4,9 @@ import ViveProofs.Specification
 /-! Share the loaded graph and the source catalog across entry queries.
 The equality in `Reader` checks the full result of the original reader,
 including its certificates and errors. -/
-namespace Census
+namespace ViveProofs.Specification.FileReader
 open Vive.Core Vive.Compiler Vive.Compiler.Correspondence
 open ViveProofs
-open Specification (Verified Certificate check)
 
 private abbrev Configure := Program → Result Program
 
@@ -48,4 +47,4 @@ private def share (files : Vive.Source.Files) (input : Loaded files f) : Reader 
 
 def reader (files : Vive.Source.Files) (f : Configure) : Reader (fun root => Specification.certify files root f) :=
   share files (retain (fromFiles files f))
-end Census
+end ViveProofs.Specification.FileReader
