@@ -31,7 +31,7 @@ The archive contains the exact queries in `cohort.json`. Every row in `results.j
 
 | Context | Input and reader |
 | --- | --- |
-| `file` | Every tracked `.vive` file as a standalone input, with imports. `Specification.certify` reads its captured files. |
+| `file` | Every tracked `.vive` file as a standalone input, with imports. The [batch reader](CensusBatch.lean) shares the loaded graph and catalog, and Lean proves that its result for each root equals `Specification.certify` on the captured files. |
 | `package` | Every tracked `vive.toml` with its default selection. `Specification.certifyPackage` reads the images and retained sources from the editor's package loader. |
 | `fixture` | The ten [inference manifests](../../../surface/tests/inference/) whose tests generate sources or package archives. The [fixture recipes](census_inputs.py) stage the tracked candidates and pack their dependencies. These query the prepared packages separately. |
 | `client` | Distinct client and provider paths named in the Surface tests' JSON metadata. The [discovery rule](census_inputs.py) retains the metadata keys for each pair. The compiler's `--core-library` loader supplies the graph and catalog to `Surface.select` and `Specification.check`. |

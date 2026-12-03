@@ -2,6 +2,7 @@
 import Vive.Editor.Edits
 import Vive.Compiler.Coverage.File
 import ViveProofs.Specification
+import CensusBatch
 import CensusGrammar
 
 /-! Capture the original execution and source witnesses, including failures.
@@ -46,25 +47,29 @@ private def selected (cert : ViveProofs.Specification.Certificate t) : Value :=
 private def failure (why : String) : Value :=
   object [("status",encode "unsupported"),("error",encode why)]
 
+private structure Probe where
+  query : String → Value
+
 open ViveProofs.Specification in
-private def specification (p : Checked) (evidence : Coverage.Evidence) (root : String) : Value :=
+private def specification (p : Checked) (evidence : Coverage.Evidence) : Probe :=
   match evidence with
   | .standalone (some files) =>
-    match certify files root with
-    | .ok c => selected c.certificate
-    | .error why => failure why
-  | .standalone none => failure "missing source snapshot"
+    let read := reader files
+    ⟨fun root => match read.get root with
+      | .ok c => selected c.certificate
+      | .error why => failure why⟩
+  | .standalone none => ⟨fun _ => failure "missing source snapshot"⟩
   | .package units sources =>
-    match certifyPackage units sources root with
-    | .ok c => selected c.certificate
-    | .error why => failure why
+    ⟨fun root => match certifyPackage units sources root with
+      | .ok c => selected c.certificate
+      | .error why => failure why⟩
   | .client catalog =>
-    match ViveProofs.Surface.select p (Selection.standalone p) catalog root with
-    | .error why => failure why
-    | .ok t =>
-      match check t with
-      | .ok c => selected c
+    ⟨fun root => match ViveProofs.Surface.select p (Selection.standalone p) catalog root with
       | .error why => failure why
+      | .ok t =>
+        match check t with
+        | .ok c => selected c
+        | .error why => failure why⟩
 
 private def classify (q : CheckedProc) : String :=
   if q.decl.isMethod then "method"
@@ -72,25 +77,37 @@ private def classify (q : CheckedProc) : String :=
   else if !q.decl.params.isEmpty then "generic"
   else "concrete"
 
-private def claims (p : Checked) (evidence : Coverage.Evidence) (q : CheckedProc) : Value :=
-  match Coverage.entries p [q] evidence with
-  | .ok (.object [("exports", .array [(.object fields)])]) =>
-    object (fields.filter fun (key,_) => key == "proofs" || key == "nativeTrust")
-  | .ok _ => object [("error",encode "missing coverage row")]
-  | .error why => object [("error",encode why)]
+private def payload (v : Value) : Value :=
+  match v with
+  | .object fields => object (fields.filter fun (key,_) => key == "proofs" || key == "nativeTrust")
+  | _ => object [("error",encode "missing coverage row")]
 
-private def entry (p : Checked) (evidence : Coverage.Evidence) (q : CheckedProc) : Value :=
+/-- Use the inventory's shared selection index. If one root prevents a
+    complete inventory, retry separately to keep the other results. -/
+private def claims (p : Checked) (evidence : Coverage.Evidence) (roots : List CheckedProc) :
+    Std.HashMap String Value :=
+  let rows := match Coverage.entries p roots evidence with
+    | .ok (.object [("exports", .array fields)]) => fields.map payload
+    | _ => roots.map fun q => match Coverage.entries p [q] evidence with
+      | .ok (.object [("exports", .array [v])]) => payload v
+      | .ok _ => object [("error",encode "missing coverage row")]
+      | .error why => object [("error",encode why)]
+  Std.HashMap.ofList ((roots.map (·.decl.name)).zip rows)
+
+private def entry (probe : Probe) (claims : Std.HashMap String Value) (q : CheckedProc) : Value :=
   let d := q.decl
   let label := [("procedure",encode d.name),("sourceName",encode d.sourceName),
                 ("location",encode d.location),("kind",encode (classify q)),("private",encode d.isPrivate)]
   if Typing.body q && d.params.isEmpty then
-    object (label ++ [("specification",specification p evidence d.name),("coverage",claims p evidence q)])
+    object (label ++ [("specification",probe.query d.name),("coverage",claims[d.name]!)])
   else object label
 
 private def survey (p : Checked) (owned : CheckedProc → Bool) (evidence : Coverage.Evidence)
     (syntax? : Option Value := none) : Value :=
+  let procs := p.procs.filter owned
+  let results := claims p evidence (procs.filter fun q => Typing.body q && q.decl.params.isEmpty)
   object ([("declarationTyping",Coverage.declaredTyping p),
-    ("local",encode ((p.procs.filter owned).map (entry p evidence)))] ++
+    ("local",encode (procs.map (entry (specification p evidence) results)))] ++
     syntax?.toList.map ("grammar", ·))
 
 def query (job : Request) : IO Value := do

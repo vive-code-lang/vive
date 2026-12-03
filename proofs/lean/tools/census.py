@@ -39,7 +39,9 @@ def build(compiler, work, source, needs_pack):
 name = "viveProofs"
 path = {json.dumps(str(lib), ensure_ascii=False)}
 [[lean_lib]]
-name = "CensusGrammar"
+name = "CensusSupport"
+roots = ["CensusGrammar","CensusBatch"]
+moreLeanArgs = ["--error=hasSorry"]
 [[lean_exe]]
 name = "census"
 root = "Census"
