@@ -76,33 +76,34 @@ theorem Formals.supply_equivalent {words : Packet} (env : Roots.relates a b) (re
             obtain ⟨ys,pos,near⟩ := ih seen
             exact ⟨.view y::ys,by simp [supply,h,←peer.medium,ok,pos],.view peer near⟩
 
-def congruent (r : Behavior) := ∀ {n xs ys m v s}, EquivalentArgs xs ys → r n xs m v s → r n ys m v s
+def congruent (r : Behavior ω) := ∀ {n xs ys m v s}, EquivalentArgs xs ys → r n xs m v s → r n ys m v s
 
-theorem Program.transport {p : Program} (h : congruent r) (env : Roots.relates a b) :
+theorem Program.transport {p : Program channel} (h : congruent r) (env : Roots.relates a b) :
     Region.Refines (p.reply r d a) (p.reply r d b) := by
   rintro ⟨req,ws,out⟩ m s src
   cases req with
-  | launch => exact src
+  | launch | foreign => exact src
   | access n op =>
-    obtain ⟨x,seen,res⟩ := src
+    obtain ⟨allow,x,seen,res⟩ := src
     obtain ⟨y,pos,e⟩ := env n x seen
-    exact ⟨y,pos,(e.access op).symm.trans res⟩
+    refine ⟨allow,y,pos,?_⟩
+    simpa only [Channel.perform,e.access op] using res
   | procedure n ls =>
-    obtain ⟨key,fn,xs,k,decl,inputs,run⟩ := src
+    obtain ⟨key,fn,xs,k,decl,allow,inputs,run⟩ := src
     obtain ⟨ys,pos,near⟩ := Formals.supply_equivalent env inputs
-    exact ⟨key,fn,ys,k,decl,pos,h near run⟩
+    exact ⟨key,fn,ys,k,decl,allow,pos,h near run⟩
 
-theorem Program.activation_congr {p : Program} (h : congruent r) : congruent (p.activation r) := by
+theorem Program.activation_congr {p : Program channel} (h : congruent r) : congruent (p.activation r) := by
   rintro _ _ _ _ _ _ e ⟨d,vs,roots,log,sel,seen,body,tr⟩
   obtain ⟨ctx,pos,env⟩ := e.formals seen
   exact ⟨d,vs,ctx,log,sel,pos,body,tr.refine (transport (p := p) (r := r) h env)⟩
 
-theorem Program.tree_congr (p : Program) (n : Nat) : congruent (p.tree n) := by
+theorem Program.tree_congr (p : Program channel) (n : Nat) : congruent (p.tree n) := by
   induction n with
   | zero => exact fun _ x => x
   | succ n ih => exact activation_congr (p := p) (r := p.tree n) ih
 
-theorem Program.congr (p : Program) : congruent p.produces := by
+theorem Program.congr (p : Program channel) : congruent p.produces := by
   rintro _ _ _ _ _ _ e ⟨n,run⟩
   exact ⟨n,tree_congr p n e run⟩
 

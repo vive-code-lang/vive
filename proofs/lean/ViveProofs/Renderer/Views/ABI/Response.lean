@@ -24,7 +24,7 @@ def Response (w : Wrapper) (h : Caller) (seen : Observation) (final : Memory) (r
 
 def Destinations (w : Wrapper) (h : Caller) (m : Heap) := w.byValue = false → Objects h w.outputs.length m
 
-variable {h : Caller} {w : Wrapper} {m final : Memory} {a : Artifact req source root}
+variable {h : Caller} {w : Wrapper} {m final : Memory} {a : Artifact req source root origin}
 
 theorem unique (x : Response w h obs final reply heap) (y : Response w h obs final reply' heap') :
     reply = reply' ∧ heap = heap' := by

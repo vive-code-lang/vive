@@ -7,7 +7,7 @@ open SSA.WordFacts
 abbrev Mask := UInt64
 private def all : Mask := 0xffffffffffffffff
 
-private def shifts (op : Bin) (need : Mask) (amount : Known) : Mask := Id.run do
+def shifts (op : Bin) (need : Mask) (amount : Known) : Mask := Id.run do
   if amount.low == amount.high then
     return if op matches .shl then need >>> (amount.low % 64) else need <<< (amount.low % 64)
   let (lo,hi) := if amount.high < 64 then (amount.low.toNat,amount.high.toNat) else (0,63)
@@ -15,6 +15,16 @@ private def shifts (op : Bin) (need : Mask) (amount : Known) : Mask := Id.run do
   for i in [lo:hi+1] do
     used := used ||| (if op matches .shl then need >>> i.toUInt64 else need <<< i.toUInt64)
   return used
+
+/-- Required operand bits for the currently observed result bits. -/
+@[inline] def operands [Monad m] (facts : α → m Known) (f : Bin) (a b : α) (need : Mask) : m (Mask × Mask) :=
+  match f with
+  | .band => do pure (need &&& ~~~(← facts b).zeros, need &&& ~~~(← facts a).zeros)
+  | .bor => do pure (need &&& ~~~(← facts b).ones, need &&& ~~~(← facts a).ones)
+  | .xor => pure (need,need)
+  | .shl | .shr => do pure (shifts f need (← facts b),63)
+  | .add | .sub | .mul => pure (through need,through need)
+  | _ => pure (all,all)
 
 private structure Demand where
   masks : Std.HashMap SSA.Value Mask := {}
@@ -85,13 +95,7 @@ private def solve (c : Context) (inputs : Inputs) (exits : Exits) : StateM Cache
         | some yes => d := d.word (if yes then x else y) need
         | none => d := (d.word x need).word y need
       | .bin f _ a b =>
-        let (ma,mb) ← match f with
-          | .band => do pure (need &&& ~~~(← wordFacts c b).zeros, need &&& ~~~(← wordFacts c a).zeros)
-          | .bor => do pure (need &&& ~~~(← wordFacts c b).ones, need &&& ~~~(← wordFacts c a).ones)
-          | .xor => pure (need,need)
-          | .shl | .shr => do pure (shifts f need (← wordFacts c b),63)
-          | .add | .sub | .mul => pure (through need,through need)
-          | _ => pure (all,all)
+        let (ma,mb) ← operands (wordFacts c) f a b need
         d := (d.word a ma).word b mb
       | _ => pure ()
     | _ => pure ()

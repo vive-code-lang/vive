@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Typing.Producer.Local
-import ViveProofs.Typing.Producer.Invocations
+import ViveProofs.Typing.Producer.Creation
 
 /-! Mask fidelity across calls to any described signature. Each
     actual call in the source uses the formal slots and ordinary exits
@@ -14,8 +13,12 @@ instance : Decidable (StablePolicy code) := by unfold StablePolicy; infer_instan
 instance : Decidable (Unbounded d op) :=
   decidable_of_iff (d.childWindows.isEmpty = true ∨ coordinates op = false) (by simp [Unbounded])
 
-def linkedOp (d : Proc) (op : Op) := !primitive op ||
-  (decide (Unrooted d) && Plain.localOp op && decide (Unbounded d op))
+def ReadyWrite (d : Proc) (op : Op) :=
+  Plain.localOp op ∧ Unbounded d op ∧ Stationary d op ∧ (Unrooted d ∨ Created d op)
+
+instance : Decidable (ReadyWrite d op) := by unfold ReadyWrite; infer_instance
+
+def linkedOp (d : Proc) (op : Op) := !primitive op || decide (ReadyWrite d op)
 
 def LinkedBody (q : CheckedProc) := Names q.decl ∧ StablePolicy q.code ∧ Every q.code (linkedOp q.decl)
 
@@ -27,17 +30,24 @@ instance : Decidable (LinkedProgram p) := by unfold LinkedProgram; infer_instanc
 theorem LocalBody.linked (h : LocalBody q) : LinkedBody q := by
   refine ⟨h.roots.names,h.policy.2,?_⟩
   intro pc op y n hit
-  simp [linkedOp,h.roots,h.operations _ _ _ _ hit,h.bounds _ _ _ _ hit]
+  simp [linkedOp,ReadyWrite,h.roots,h.operations _ _ _ _ hit,h.bounds _ _ _ _ hit,h.roots.stationary]
+
+theorem LinkedBody.write {pc : Nat} (h : LinkedBody q) (prim : primitive op) (hit : q.code[pc]? = some (.step op y n)) :
+    ReadyWrite q.decl op := by
+  simpa [linkedOp,prim] using h.2.2 _ _ _ _ hit
+
+theorem LinkedBody.stationary {pc : Nat} (h : LinkedBody q) (hit : q.code[pc]? = some (.step op y n)) :
+    Stationary q.decl op := by
+  by_cases prim : primitive op
+  · exact (h.write prim hit).2.2.1
+  unfold primitive at prim
+  split at prim <;> first | contradiction | exact .inl rfl
 
 theorem LinkedBody.ordinary {pc : Nat} (h : LinkedBody q) (hit : q.code[pc]? = some (.step op y n)) :
     op ≠ .bank .cleanup ∧ retire (env p q.decl plan) f op = f := by
-  have allowed := h.2.2 _ _ _ _ hit
-  by_cases prim : primitive op
-  · simp only [linkedOp,prim,Bool.not_true,Bool.false_or,Bool.and_eq_true,decide_eq_true_eq] at allowed
-    exact ⟨fun eq => by rw [eq] at allowed; exact Bool.noConfusion allowed.1.2,allowed.1.1.retired⟩
-  unfold primitive at prim
-  split at prim <;> try contradiction
-  exact ⟨by intro e; contradiction,rfl⟩
+  refine ⟨fun e => ?_,(h.stationary hit).retired⟩
+  subst op
+  exact Bool.noConfusion (h.write rfl hit).1
 
 theorem LinkedBody.action {pc : Nat} (h : LinkedBody q) (sent : Issued q c t) (links : Links p q c) (r : ReadMap)
     (map : q.code[pc]? = some (.step (r.operation op) y n))
@@ -45,10 +55,11 @@ theorem LinkedBody.action {pc : Nat} (h : LinkedBody q) (sent : Issued q c t) (l
     (ran : Check.transfer c.scope pc held (Check.Flow.promote c (.step op y n) row).live op = .ok (a,b)) :
     a = (advance (env p q.decl plan) {pt with frame := row.live} (r.operation op) true).frame ∧
     b = (advance (env p q.decl plan) {pt with frame := row.live} (r.operation op) false).frame := by
-  have allowed := h.2.2 _ _ _ _ map
   by_cases prim : primitive op
-  · simp only [linkedOp,primitive_eq,prim,Bool.not_true,Bool.false_or,Bool.and_eq_true,decide_eq_true_eq] at allowed
-    exact sent.effect allowed.1.1 links.records r allowed.1.2 allowed.2 ready.1 pt row ran
+  · obtain ⟨ok,bound,stationary,mode⟩ := h.write ((primitive_eq r op).trans prim) map
+    rcases mode with roots | created
+    · exact sent.effect roots links.records r ok bound ready.1 pt row ran
+    exact sent.create h.1 r created stationary bound ready.1 pt row ran
   unfold primitive at prim
   split at prim <;> try contradiction
   exact links.invokes sent h.1 r rfl ready.2 pt row ran
@@ -98,3 +109,4 @@ theorem source_linked (hit : Vive.Compiler.fromSource text = .ok p) (linked : Li
     (certify p root).isOk ↔ Resolved p root (CallFrame.infer p) := (source_published hit).certifies linked
 
 end ViveProofs.Typing.Producer
+

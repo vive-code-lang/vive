@@ -12,6 +12,7 @@ variable [Measure] {p : Checked} {f : Frame} {q : CheckedProc} {args result slot
 /-- The funds outside this frame consist of occupied input regions
     and the outstanding loans of its suspended ancestors. -/
 structure Position (p : Checked) (args : Slots) (outside : Counts) (f : Frame) : Prop where
+  registered : f.proc ∈ p.procs
   body : Body p f.proc
   loans : OctetLifetime.Ready p f
   input : Input p args outside (stride p f.proc)
@@ -22,7 +23,7 @@ abbrev Typed (p : Checked) (f : Frame) := Stored p f.proc f.slots
 theorem Position.begin (plan : Plan p) (found : p.findProc? name = some q)
     (size : args.size = q.decl.args.length) (input : Input p args outside (stride p q)) :
     Position p args outside (Machine.frame q args) :=
-  ⟨plan.borrow.body found,(OctetLifetime.State.start (plan.octets.body found) size).1,input,(plan.borrow.body found).enter size⟩
+  ⟨List.mem_of_find?_eq_some (Checked.findProc?_eq p name ▸ found), plan.borrow.body found,(OctetLifetime.State.start (plan.octets.body found) size).1,input,(plan.borrow.body found).enter size⟩
 
 theorem Position.available (h : Position p args outside f) (typed : Typed p f)
     (permitted : validInputs (labels p f.proc f.pc) ids) (member : i ∈ ids) (item : Derived f.slots[i]! v (stride p f.proc i)) :
@@ -49,7 +50,7 @@ theorem Position.keep (h : Position p args outside f) (width : slots.size = f.sl
     (same : OctetLifetime.Same f.proc (active f.proc f.pc) f.slots slots)
     (next : Continued p args f pc slots) :
     Position p args outside {f with pc,slots} := by
-  refine ⟨h.body,⟨h.loans.body,width.trans h.loans.width,?_⟩,h.input,?_⟩
+  refine ⟨h.registered, h.body,⟨h.loans.body,width.trans h.loans.width,?_⟩,h.input,?_⟩
   · change OctetLifetime.Holds f.proc slots (active f.proc pc)
     rw [←edge]; exact h.loans.bindings.transfer same
   · intro i tracked v known
@@ -73,7 +74,7 @@ theorem Position.primitive (h : Position p args outside f) (typed : Typed p f)
     Position p args outside next ∧ SameSlots f.proc f.slots out.slots ∧ OctetLifetime.Inventory base out.mem (resident next) := by
   obtain ⟨keep,bound,after⟩ := OctetLifetime.primitive h.loans.width h.loans.bindings live
     (OctetLifetime.active_nodup ..) (OctetLifetime.active_nodup ..) (h.loans.body.edge site out.ok) ran
-  exact ⟨⟨h.body,⟨h.loans.body,(run_size ran).trans h.loans.width,bound⟩,h.input,
+  exact ⟨⟨h.registered, h.body,⟨h.loans.body,(run_size ran).trans h.loans.width,bound⟩,h.input,
     h.origins.primitive h.body h.loans.body h.loans.bindings live h.loans.width typed site ran⟩,keep,after⟩
 
 /-- At use, each descriptor comes from a literal, an argument of

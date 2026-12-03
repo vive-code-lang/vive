@@ -17,12 +17,12 @@ structure Located (accepted : Program → Prop) (g : Checked) (name : String) (a
   source : Signatures.FaultAt program host.frame.proc.decl host.frame.pc
 
 /-- The actual diagnostic contains the original instruction's
-    location and the issuing frame's specialized runtime symbol.
-    The original lexical procedure identity is `source.header`. -/
+    location and the authored procedure name. The issuing frame
+    separately identifies the specialized runtime symbol. -/
 theorem Located.message (r : Located approved g name args fuel policy msg) :
-    msg = s!"{r.source.line.location}: fault in procedure '{r.host.frame.proc.decl.name}'" := by
+    msg = s!"{r.source.line.location}: fault in procedure '{r.source.declaration.sourceName}'" := by
   have same := Option.some.inj (r.source.outputRow.symm.trans r.host.row.current)
-  rw [r.source.location,same]
+  rw [r.source.location,same,←r.source.header.2.1]
   exact r.host.message
 
 private theorem locate {accepted : Program → Prop} (run : Vive.Core.check p = .ok g)
@@ -41,7 +41,7 @@ theorem host (checked : Vive.Core.check p = .ok g) (run : runHostObserved g name
 def FileSource (files : Vive.Source.Files) (p : Program) :=
   ∃ src ds, (src = files ∨ src = KeySources.files) ∧ Vive.Frontend.fromFiles src = .ok ds ∧ ds.program = p
 
-private theorem frontend (read : Vive.Compiler.fromFiles files = .ok g) :
+theorem frontend (read : Vive.Compiler.fromFiles files = .ok g) :
     ∃ ds, Vive.Frontend.fromFiles files = .ok ds ∧ Vive.Core.check ds.program = .ok g := by
   obtain ⟨modules,raw,read⟩ := Result.bind_ok read
   obtain ⟨decls,linked,read⟩ := Result.bind_ok read

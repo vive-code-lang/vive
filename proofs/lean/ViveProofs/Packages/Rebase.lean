@@ -77,6 +77,12 @@ theorem flow : ProcFlow.ofCode (renameWorker f sigs q).code = (ProcFlow.ofCode q
       Except.ok (ProcFlow.mk mask ((ProcFlow.selectLive _ _ (fun i _ => target i)).map (rename f)) (mask.all id))
     rw [picked]
 
+theorem callback (driver : ¬q.LocalBody) :
+    (renameWorker f sigs q).decl.callback = q.decl.callback.map (rename f) := by
+  have mode : (q.decl.nativeLeaf.isSome || q.decl.isMethod) := by
+    cases l : q.decl.nativeLeaf <;> cases m : q.decl.isMethod <;> simp_all [CheckedProc.LocalBody]
+  simp only [renameWorker,workerDecl,mode,if_true]
+
 theorem sites : (renameWorker f sigs q).callSites = q.callSites.map (List.map (rename f)) := by
   let next := renameWorker f sigs q
   by_cases local_ : q.LocalBody
@@ -87,6 +93,7 @@ theorem sites : (renameWorker f sigs q).callSites = q.callSites.map (List.map (r
   · have non : ¬next.LocalBody := local_
     unfold CheckedProc.callSites
     rw [next.bodyFlow_callback non,q.bodyFlow_callback local_]
+    rw [show next.decl.callback = _ from callback f sigs q local_]
     change Except.ok ((q.decl.callback.map (rename f)).toList) = Except.ok (q.decl.callback.toList.map (rename f))
     cases q.decl.callback <;> rfl
 
@@ -95,7 +102,7 @@ theorem calls_eq : calls (renameWorker f sigs q) = (calls q).map f := by
   rw [sites]
   cases q.callSites <;> simp [Except.map,Except.toOption,Function.comp_def]
 
-private theorem gather (take : Instr → α)
+theorem gather (take : Instr → α)
     (stable : ∀ r : ReadMap, ∀ ins, take (r.instruction (renameCall f ins)) = take ins) :
     (renameWorker f sigs q).code.map take = q.code.map take := by
   apply Array.ext
@@ -159,10 +166,9 @@ def Grant (p : Checked) (n k : String) :=
 
 variable (idx : WorkerIndex) (p : Checked)
 
-private def body := renameWorker idx.change
-  (SSA.signatures (p.procs.map fun q => {q.decl with name := idx.change q.decl.name}))
+def body : CheckedProc → CheckedProc := renameWorker idx.change (idx.signatures p)
 
-private theorem bodies : (idx.rename p).procs = p.procs.map (body idx p) := rfl
+theorem bodies : (idx.rename p).procs = p.procs.map (body idx p) := rfl
 
 theorem uses (src dst) : Environment.Calls (idx.rename p) src dst ↔ Uses idx.change p src dst := by
   constructor

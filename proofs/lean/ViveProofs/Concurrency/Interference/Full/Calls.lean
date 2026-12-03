@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Concurrency.Interference.Full.Local
+import Vive.Core.Reference.Interleaving.Bridge.Arms
 
 /-! A callee without local slots needs no new private bank names.
     Each caller's actual bank rows and grant partition therefore
@@ -25,14 +26,12 @@ private theorem call {a : Activation}
     rfl
   · contradiction
 
-def isolated (p : Checked) : Instr → Bool
-  | .step (.call name _ _ []) .. => (Machine.findProc p name).toOption.any (·.decl.locals.isEmpty)
-  | i => localOnly i
+abbrev isolated := Vive.Core.Reference.Interleaving.Bridge.Arms.isolated
 
 theorem isolated.free {a : Activation} (ok : accepts (thread a) (fun _ => isolated p)) : Free (Scheduler.active p cfg policy) a := by
   cases pc : a.frame.proc.code[a.frame.pc]? <;> simp only [accepts,thread,pc,Option.any] at ok
   · contradiction
-  unfold isolated at ok
+  unfold isolated Vive.Core.Reference.Interleaving.Bridge.Arms.isolated at ok
   split at ok
   · rename_i name _ _ _ _
     cases found : Machine.findProc p name <;> simp only [found,Except.toOption,Option.any] at ok

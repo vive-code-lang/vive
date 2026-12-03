@@ -35,6 +35,19 @@ private theorem preserved (x : Word get a v) (y : Word get b w) :
   have both := range ta tb
   exact ⟨ta,tb,av,bv,conversion _ (Int.le_trans ar both.1),conversion _ (Int.le_trans br both.2)⟩
 
+theorem Word.equal (x : Word get a v) (y : Word get b w) : Renderer.Test get (.binary .eq a b) (v == w) := by
+  obtain ⟨ta,tb,av,bv,ar,br⟩ := preserved x y
+  unfold Renderer.Test
+  rw [eval_binary .eq av bv]
+  by_cases same : v = w
+  · subst w; simp [Scalar.binary,ar,br]
+  · have diff : (v.toNat : Int) ≠ w.toNat := by
+      intro e
+      apply same
+      apply UInt64.toNat_inj.mp
+      omega
+    simp [Scalar.binary,ar,br,beq_eq_false_iff_ne.mpr same,beq_eq_false_iff_ne.mpr diff]
+
 theorem Word.lt (x : Word get a v) (y : Word get b w) : Renderer.Test get (.binary .lt a b) (v < w) := by
   obtain ⟨ta,tb,av,bv,ar,br⟩ := preserved x y
   unfold Renderer.Test

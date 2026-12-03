@@ -87,7 +87,10 @@ theorem Fault.transfer (cert : Alignment.Certificate p q name) (sites : ForFault
 def SameLocation (a : CheckedProc) (i : Nat) (b : CheckedProc) (j : Nat) : Prop :=
   (siteAt a i).location = (siteAt b j).location
 
-abbrev Located (p q : Checked) := ForFaults p q SameLocation
+def SameSite (a : CheckedProc) (i : Nat) (b : CheckedProc) (j : Nat) :=
+  (siteAt a i).procedure = (siteAt b j).procedure ∧ SameLocation a i b j
+
+abbrev Located (p q : Checked) := ForFaults p q SameSite
 
 /-- Preserve the exact `Machine.Stop`, including the user's fault text,
     and final memory and host. -/
@@ -103,11 +106,9 @@ theorem Located.execution (located : Located p q) (cert : Alignment.Certificate 
     | fault _ => cases equal
   | fault why =>
     obtain ⟨f,ks,m,fault,msg⟩ := fault_iff.mp run
-    obtain ⟨g,ls,other,names,_,loc⟩ := fault.transfer cert located left right local_
+    obtain ⟨g,ls,other,_,_,loc⟩ := fault.transfer cert located left right local_
     have text : why = (siteAt g.proc g.pc).message := by
-      have same := (List.cons.inj names).1
-      rw [msg,Site.message,Site.message,loc]
-      simp only [siteAt,same]
+      rw [msg,Site.message,Site.message,loc.1,loc.2]
     exact fault_iff.mpr ⟨_,_,_,other,text⟩
 
 end ViveProofs.Diagnostics

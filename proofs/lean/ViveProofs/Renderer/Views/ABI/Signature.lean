@@ -10,6 +10,8 @@ open Vive.C.Views (Mode)
 open Vive.C.Views.Public (Wrapper)
 
 structure Signature (d : Proc) (w : Wrapper) : Prop where
+  active : d.args.filter (·.live) = d.args.take w.inputs.length
+  inactive : (d.args.filter (!·.live)).length = w.outputs.length
   arity : d.args.length = w.inputs.length + w.outputs.length
   input : ∀ (i : Nat) mode, w.inputs[i]? = some mode →
     ∃ a, d.args[i]? = some a ∧ a.live ∧ kind? a.ty = some mode.kind
@@ -50,7 +52,16 @@ theorem signature {w : Wrapper} (form : shape q = some (w.inputs.map Mode.kind,w
   obtain ⟨ks,n⟩ := Prod.mk.inj (Option.some.inj eq)
   have param := mapped (found.trans (congrArg some ks))
   have len : params.length = w.inputs.length := by simpa using param.1
-  refine ⟨by simp [cut.source,len,n],?_,?_⟩
+  have off : ∀ a ∈ res, a.live = false := by
+    intro a h
+    have := List.all_eq_true.mp outs a h
+    simp only [Bool.and_eq_true,Bool.not_eq_true'] at this
+    exact this.1.1
+  have active : params.filter (·.live) = params := List.filter_eq_self.mpr cut.items
+  have unused : res.filter (·.live) = [] := List.filter_eq_nil_iff.mpr (by simpa using off)
+  have inactive : res.filter (!·.live) = res := List.filter_eq_self.mpr (by simpa using off)
+  have before : params.filter (!·.live) = [] := List.filter_eq_nil_iff.mpr (by simpa using cut.items)
+  refine ⟨by simp [cut.source,active,unused,←len],by simp [cut.source,inactive,before,n],by simp [cut.source,len,n],?_,?_⟩
   · intro i mode hit
     have inside : i < params.length := len.symm ▸ (List.getElem?_eq_some_iff.mp hit).1
     let a := params[i]

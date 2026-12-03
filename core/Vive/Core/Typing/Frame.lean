@@ -94,7 +94,7 @@ instance : Decidable (Available f i w) := by unfold Available; infer_instance
 /-- Unlike a union of possible read roots, a scoped position carries a
     specific view or an ordered pair of views. -/
 def From (g : Env) (f : Frame) (dst : Nat) (src : Roots) : Prop :=
-  ∀ expected ∈ (g.roots dst).toList, ∀ parent ∈ src.roots, CoveredBy f expected.roots parent
+  ∀ expected ∈ (g.roots dst).toList, ∀ parent ∈ src.roots, CoveredBy (fun i => (g.ty i).isLoan) f expected.roots parent
 
 instance : Decidable (From g f dst src) := by unfold From; infer_instance
 
@@ -300,7 +300,7 @@ def Product (g : Env) (f : Frame) (a : Nat) (ids : List Nat) (packing : Bool) : 
     (∀ parent ∈ src.roots, Holds f parent true ∧ parent ∉ ids) ∧
     (!packing → f[a]? = some (.loan src)) ∧
     ∀ pair ∈ ids.zipIdx, let i := pair.1
-      if (g.ty i).isLoan then packing → CoveredBy f src.roots i
+      if (g.ty i).isLoan then packing → CoveredBy (fun i => (g.ty i).isLoan) f src.roots i
       else (g.roots i).isSome → Position g f a pair.2 i src ∧
         (packing → f[i]? = (g.roots i).map SlotState.loan)
 
@@ -317,12 +317,11 @@ def Obligations (g : Env) (f : Frame) : Op → Prop
   | .take _ dst | .stake _ _ dst | .compactNext _ dst | .compactNextBack _ dst => Holds f dst false
   | .hash _ a => Available f a
   | .equal a b | .compareKeys _ a b => Available f a ∧ Available f b
-  | .pack a ids => Product g f a ids true ∧
+  | op@(.pack a ids) | op@(.inject a _ ids) => Product g f a ids true ∧
       ((g.ty a).scopeRoot? g.records == some .mutbytes →
-        (partitioned g (.pack a ids) ∧ (f[a]? matches some (.partitioned ..))) ∨
+        (partitioned g op ∧ (f[a]? matches some (.partitioned ..))) ∨
           ∀ origin ∈ (g.roots a).toList,
-            ScopedRecords.canPackMutable ((result g f (.pack a ids) true).setIfInBounds a .vacant) g.slot a origin.first)
-  | .inject a _ ids => Product g f a ids true
+            ScopedRecords.canPackMutable ((result g f op true).setIfInBounds a .vacant) g.slot a origin.first)
   | .unpack a ids | .caseOf a _ ids false => Product g f a ids false
   | _ => True
 
@@ -343,7 +342,7 @@ def Returns (g : Env) (f : Frame) (ok : Bool) : Prop :=
       Holds f i (g.caller.liveOnExit ok s) ∧
       (g.caller.liveOnExit ok s → ∀ want ∈ (g.roots i).toList,
         f[i]? = some (.loan want) ∨
-          (s.ty.isWindow ∧ CoveredBy f want.roots i ∧
+          (s.ty.isWindow ∧ CoveredBy (fun i => (g.ty i).isLoan) f want.roots i ∧
             ∀ j ∈ (f[i]?.getD .vacant).parents, (g.ty j).isExclusiveView → (g.roots j).isNone))
     else forgettable s ∨ s.byteSource.isSome ∨ Holds f i false
 

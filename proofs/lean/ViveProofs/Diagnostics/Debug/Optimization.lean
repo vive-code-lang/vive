@@ -8,10 +8,14 @@ import Vive.Core.Native.BoundsProof
     lowering are exactly those of one input declaration. -/
 namespace ViveProofs.Diagnostics.Debug.Optimization
 open Vive.Core Native
-open ContextCalls (HasSource)
+open ContextCalls (HasSource Indexed)
 
-theorem throughCalls (ran : Optimizer.throughCalls g root fresh opts ctx = .ok plan)
-    (member : q ∈ plan.called.graph.procs) : HasSource g q := by
+private theorem declaration (h : Indexed g q) : HasSource g q := by
+  obtain ⟨p,mem,used,_⟩ := h
+  exact ⟨p,mem,used⟩
+
+theorem indices (ran : Optimizer.throughCalls g root fresh opts ctx = .ok plan)
+    (member : q ∈ plan.called.graph.procs) : Indexed g q := by
   unfold Optimizer.throughCalls at ran
   obtain ⟨procs,rewritten,ran⟩ := Result.bind_ok ran
   let base := {g with procs}
@@ -20,23 +24,28 @@ theorem throughCalls (ran : Optimizer.throughCalls g root fresh opts ctx = .ok p
   obtain ⟨final,trim,ran⟩ := Result.bind_ok ran
   change Optimizer.calls specialize.graph root fresh = .ok final at trim
   cases Except.ok.inj ran
-  have kept := CallPruning.calls trim
-  have present : q.decl ∈ CallPruning.declarations final.graph.procs := List.mem_map_of_mem member
-  obtain ⟨s,cloned,name⟩ := List.mem_map.mp (kept.subset present)
-  have has : HasSource base s := by
+  obtain ⟨s,cloned,update⟩ := (CallPruning.selected trim).member member
+  have has : Indexed base s := by
     unfold specialize at cloned
     split at cloned
-    · exact ContextCalls.source cloned
-    · exact ⟨s,cloned,rfl⟩
-  obtain ⟨t,taken,decl⟩ := has
+    · exact ContextCalls.indexed cloned
+    · exact ⟨s,cloned,rfl,.refl _⟩
+  obtain ⟨t,taken,decl,pc⟩ := has
   obtain ⟨p,original,edited⟩ := (Packages.mapM_iff rewritten).mp taken
-  exact ⟨p,original,by rw [← name,decl,Rewrite.declaration edited]⟩
+  exact ⟨p,original,by rw [update.decl,decl,Rewrite.declaration edited],
+    ((Edits.rewrite edited).trans pc).trans update.sites⟩
 
-theorem optimizer (ran : Optimizer.run g root fresh policy opts ctx = .ok out)
-    (member : q ∈ out.graph.procs) : HasSource g q := by
+theorem throughCalls (ran : Optimizer.throughCalls g root fresh opts ctx = .ok plan)
+    (member : q ∈ plan.called.graph.procs) : HasSource g q := declaration (indices ran member)
+
+theorem optimized (ran : Optimizer.run g root fresh policy opts ctx = .ok out)
+    (member : q ∈ out.graph.procs) : Indexed g q := by
   obtain ⟨⟨_,_⟩,call,fin⟩ := Result.bind_ok ran
   cases fin
-  exact throughCalls call member
+  exact indices call member
+
+theorem optimizer (ran : Optimizer.run g root fresh policy opts ctx = .ok out)
+    (member : q ∈ out.graph.procs) : HasSource g q := declaration (optimized ran member)
 
 theorem selected {l : Lowering} (prov : Bounds.Provenance l root ctx)
     (chosen : w ∈ (l.planWorkers read_ prepared).workers) : w.proc ∈ l.graph.procs := by
@@ -49,13 +58,17 @@ theorem selected {l : Lowering} (prov : Bounds.Provenance l root ctx)
 /-- Each worker in the plan chosen for C emission has an input
     declaration. In particular its lexically visible name, definition
     location and every body row are preserved even for context clones. -/
-theorem source
+theorem indexed
     (made : Lowering.prepare g root stem watch fresh loans layout inputs policy opts separate imports abi = .ok l)
-    (chosen : w ∈ (l.planWorkers read_ prepared).workers) : HasSource g w.proc := by
+    (chosen : w ∈ (l.planWorkers read_ prepared).workers) : Indexed g w.proc := by
   obtain ⟨pr,ran,eq,prov⟩ := Bounds.prepared_program made
   have here := selected prov chosen
   rw [eq] at here
-  exact optimizer ran here
+  exact optimized ran here
+
+theorem source
+    (made : Lowering.prepare g root stem watch fresh loans layout inputs policy opts separate imports abi = .ok l)
+    (chosen : w ∈ (l.planWorkers read_ prepared).workers) : HasSource g w.proc := declaration (indexed made chosen)
 
 theorem debugInfo
     (made : Lowering.prepare g root stem watch fresh loans layout inputs policy opts separate imports abi = .ok l)

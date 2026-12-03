@@ -10,7 +10,7 @@ open Vive.C.Scalar
 open Vive.Core Reference Reference.Machine
 open Vive.Compiler.Optimization (observed)
 open Vive.Compiler.ValueABI (Signature WordFrame entryArgs)
-open Vive.Compiler.ValueABI.Rendered (Body Link Lowered Origin)
+open Vive.Compiler.ValueABI.Rendered (Body Link Lowered Origin Schema)
 open Renderer.Optimization (Completed Observation completed_certificate)
 
 private theorem word_arg (raw : WordFrame d n k) (hit : d.args[i]? = some v) :
@@ -91,16 +91,24 @@ private theorem origin_iff (selected : target.findProc? root = some proc) (w : V
   | direct => cases Option.some.inj (selected.symm.trans left); rfl
   | optimized c => exact completed_certificate c left selected (word_inputs physical w)
 
-variable (body : Body a n k target root unit) {code : Nat → TupleResult}
+variable (body : Body a n k target root unit mode) {code : Nat → TupleResult}
 
-theorem reference_receipt (all : ∀ fuel, Behavior style dst caller n k m
-    (exec target policy fuel (frame body.image.proc (entryArgs n (n+k) w)) [] m) (code fuel))
+theorem delayed_receipt (all : ∀ fuel, ∃ i, fuel ≤ i ∧ i ≤ fuel*mode.width ∧ Behavior style dst caller n k m
+    (exec target policy i (frame body.image.proc (entryArgs n (n+k) w)) [] m) (code fuel))
     (done : Completed source path.proc policy (entryArgs n (n+k) w) m result final) :
     final = m ∧ ∃ fuel, Receipt style dst caller n k (code fuel) result := by
   obtain ⟨fuel,out,ran,seen⟩ := (origin_iff path body.image.selected w).mp done
-  obtain ⟨same,effect⟩ := (all fuel).receipt ran
+  obtain ⟨_,lo,_,ok⟩ := all fuel
+  obtain ⟨same,effect⟩ := ok.receipt (Library.more ran lo)
   rw [body.frame.1] at seen
   exact ⟨same,fuel,seen ▸ effect⟩
+
+theorem reference_receipt (body : Body a n k target root unit)
+    (all : ∀ fuel, Behavior style dst caller n k m
+      (exec target policy fuel (frame body.image.proc (entryArgs n (n+k) w)) [] m) (code fuel))
+    (done : Completed source path.proc policy (entryArgs n (n+k) w) m result final) :
+    final = m ∧ ∃ fuel, Receipt style dst caller n k (code fuel) result :=
+  delayed_receipt path body (fun fuel => ⟨fuel, Nat.le_refl _, by simp [Vive.Compiler.Rendered.Groups.Mode.width], all fuel⟩) done
 
 theorem receipt_reference (executes : Behavior style dst caller n k m
     (exec target policy fuel (frame body.image.proc (entryArgs n (n+k) w)) [] m) actual)
@@ -111,21 +119,22 @@ theorem receipt_reference (executes : Behavior style dst caller n k m
   rw [ran] at h
   exact ⟨_,(origin_iff path body.image.selected w).mpr ⟨fuel,out,done,by rw [body.frame.1]⟩,h⟩
 
-variable {sig : Signature env fn} {c : Lowered sig graph root style action}
+variable {sig : Schema} {c : Lowered sig graph root style action mode}
 variable (link : Link c source)
 
 theorem source_to_c (ranges : DestinationsOK c.call.public_.adapter dst)
     (objects : Objects c.call.public_.adapter dst caller)
     (done : Completed source link.proc policy (sig.args w) m result final) :
-    final = m ∧ ∃ fuel, Receipt style dst caller sig.inputs.width sig.output.width
+    final = m ∧ ∃ fuel, Receipt style dst caller sig.arity sig.width
       (run c.call w dst caller fuel) result :=
-  reference_receipt link c.call.body (direct c.call objects ranges) done
+  delayed_receipt link c.call.body (direct_within c.call objects ranges) done
 
 theorem c_to_source (ranges : DestinationsOK c.call.public_.adapter dst)
     (objects : Objects c.call.public_.adapter dst caller)
     (ran : run c.call w dst caller fuel = .returned ok fields store) :
     ∃ result, Completed source link.proc policy (sig.args w) m result m ∧
-      Receipt style dst caller sig.inputs.width sig.output.width (.returned ok fields store) result :=
-  receipt_reference link c.call.body (direct c.call objects ranges fuel) ran
+      Receipt style dst caller sig.arity sig.width (.returned ok fields store) result := by
+  obtain ⟨_,_,_,ok⟩ := direct_within (m := m) (policy := policy) (w := w) c.call objects ranges fuel
+  exact receipt_reference link c.call.body ok ran
 
 end ViveProofs.ABI.Tuple

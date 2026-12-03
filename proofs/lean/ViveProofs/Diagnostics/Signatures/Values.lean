@@ -9,7 +9,7 @@ open SourceRows (All loop)
 
 private theorem copies (copied : ValueInputs.copyInputs d names = .ok out) : Retains d out := by
   obtain ⟨⟨copies,initial⟩,run,done⟩ := Result.bind_ok copied
-  have generated := loop (fun v => All (Preserved d) v.2) run All.empty (by
+  have generated := loop (fun v => All (Positioned d) v.2) run All.empty (by
     rintro name _ ⟨slots,body⟩ prior
     unfold Result.Ensures
     intro out step
@@ -19,9 +19,9 @@ private theorem copies (copied : ValueInputs.copyInputs d names = .ok out) : Ret
       | obtain ⟨_,_,step⟩ := Result.bind_ok step
       | contradiction
     cases Except.ok.inj step
-    exact All.push.mpr ⟨prior,.new (by simp [Ordinary,Line.words,Vive.Source.Instruction.words])⟩)
+    exact All.push.mpr ⟨prior,.new (.inl rfl) (by simp [Ordinary,Line.words,Vive.Source.Instruction.words])⟩)
   cases Except.ok.inj done
-  exact ⟨⟨rfl,rfl,rfl⟩,All.append.mpr ⟨generated,(Retains.refl d).rows⟩⟩
+  exact ⟨⟨rfl,rfl,rfl⟩,All.append.mpr ⟨generated,(Retains.refl d).positions⟩⟩
 
 theorem values (copied : ValueInputs.expand d = .ok out) : Retains d out := by
   obtain ⟨first,read,rest⟩ := Result.bind_ok copied
@@ -35,6 +35,7 @@ theorem values (copied : ValueInputs.expand d = .ok out) : Retains d out := by
 
 theorem newInputs (copied : ValueInputs.addGenerated d names = .ok out) : Retains d out := by
   have new := copies copied
-  exact ⟨new.header,new.rows⟩
+  refine Retains.trans ?_ new
+  exact .same ⟨rfl,rfl,rfl⟩ rfl
 
 end ViveProofs.Diagnostics.Signatures

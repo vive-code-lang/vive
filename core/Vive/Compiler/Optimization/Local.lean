@@ -7,6 +7,7 @@ import Vive.Core.Reference.FrameOccupancy.Ready.Operands
 import Vive.Compiler.Correspondence.Homes
 import Vive.Compiler.Optimization.LoanValues
 import Vive.Compiler.Optimization.Cells
+import Vive.Compiler.Optimization.Intervals.Row
 
 /-! One-step validation for ordinary primitive instructions and jumps.
 The criterion is equality of the next PC, memory and visible slots. A
@@ -23,12 +24,14 @@ structure Point where
   copies : Thunk Homes.Facts
   loans : Thunk Loans.Facts
   cells : Thunk Cells.Facts
+  intervals : Thunk Intervals.Row
 
 structure Holds (facts : Point) (s : Slots) : Prop where
   typed : ∃ args, FrameOccupancy.Composition.Matches facts.records args facts.shape.get s
   words : Homes.Holds facts.copies.get s
   places : Loans.Holds facts.loans.get s
   cells : Cells.Holds facts.cells.get s
+  intervals : Intervals.Holds facts.intervals.get s
 
 structure After where
   pc : Nat

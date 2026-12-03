@@ -44,12 +44,14 @@ private def repeated (q : CheckedProc) (pc last : Nat) : Std.HashSet Nat := Id.r
   return seen
 
 private def changed (q : CheckedProc) (region : List Nat) : Std.HashSet Nat := Id.run do
+  let slots := q.decl.slots.toArray
   let mut result := {}
   for i in region do
     let some (.step op ..) := q.code[i]? | continue
     let written := match op with
       | .borrow dst .. => [dst]
       | .move src dst => [src,dst]
+      | .call _ _ args _ => args.filter fun i => !(slots[i]?).any (fun (slot : Slot) => slot.ty matches .host _)
       | _ => (Range.writtenSlots true op).getD []
     result := written.foldl (fun acc k => acc.insert k) result
   return result

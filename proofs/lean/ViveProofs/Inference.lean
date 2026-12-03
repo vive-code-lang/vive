@@ -10,7 +10,8 @@ import ViveProofs.Inference.Persistence.Published
 import ViveProofs.Inference.Templates.Packed
 import ViveProofs.Inference.Templates.Original
 import ViveProofs.Inference.Templates.Purity.Sites
-import ViveProofs.Inference.Templates.Origins
+import ViveProofs.Inference.Package.Archive.Producer
+import ViveProofs.Inference.Package.Workers.Publication
 import ViveProofs.Inference.Templates.Termination
 
 /-! Surface constraint generation for the scalar expression fragment of
@@ -121,6 +122,67 @@ import ViveProofs.Inference.Templates.Termination
     table and its source references, including unused schemes.
     `Templates.checkPrepared_scheme_name` and `Exports.unique` give
     exact membership and uniqueness of the emitted names.
+
+    `Package.archive_entry` gives each required definition its
+    actual parsed source, module identity and declared header.
+    `Package.Required.authored` describes the exact retained text
+    using Unicode coordinates, and `Package.Required.typed` gives
+    a checked function at the rigid numeric identity, including
+    the independent fixed Bool positions. `Package.payload_iff`
+    characterizes the production payload constructor.
+
+    `Package.parsed_payload` identifies the exact source window
+    from the first consumed public keyword to the last closing
+    brace of each parsed numeric definition. The compiler can
+    always extract this span. `Package.Required.window` gives
+    the same result for a recovered logical interface row.
+
+    `Package.Archive.present` identifies every required row of
+    `Interface.api` by its origin, name and source text. Its
+    names are sorted and distinct. `Archive.changed` guarantees
+    the logical input changes when a required definition changes.
+    `Archive.issue` identifies a row for each public generic declaration
+    in the original source implementation. `Issued.differs` shows
+    that editing any character within its source window changes the
+    logical API. `Issued.readback` connects that exact declaration
+    text with its parser derivation on a successful consumer reload.
+
+    `Package.Workers.load_iff` identifies exactly which external
+    units join the consumer's sources and which public schemes
+    receive consumer-specific symbols. `Workers.transmitted` follows the
+    original archived declaration through this load, proving its
+    complete header is preserved at the canonical package key.
+    `Templates.checkUnits_instances`
+    carries the entire typed instance report through the ordinary
+    effects and ownership pipeline. `Workers.arguments_iff` shows
+    that its physical naming function distinguishes exactly the
+    declaration and nominal argument keys within a consumer.
+    `Workers.consumer_apart` separates public instances across
+    consumer packages. `Workers.Requests.lowered` locates the
+    primary declaration with this symbol in the emitted unit
+    of every request after body lowering and helper sharing.
+    `Workers.prepare_workers` follows every requested worker
+    through the package's physical layout selection and local
+    file routing. The compiler supplies its ABI and imported
+    target tables, both free of reserved keys. `Placement.same`
+    and `WorkerFile.different` characterize the symbols of the
+    actual emitted procedures. `Workers.package_transfer` connects
+    a prepared producer's logical output to its consumer's
+    parser, linked declaration and complete instance report.
+
+    `Package.Intervals.checkScheme_canonical` proves the published
+    requirements are normalized and satisfiable on legal intervals.
+    `archive_implies_iff` characterizes the actual compatibility
+    decision on recovered required definitions. The first stage of
+    `Package.Intervals.trace` identifies exactly the domains permitted
+    by the generated operations at their unique solved types.
+
+    `Package.Intervals.archive_domains` gives the exact set of
+    legal domains represented by any recovered requirement. The
+    typed body condition combines generated operations at their
+    unique types with carrier and range checks on literals and
+    computed constants. `Folding.constants_iff` characterizes
+    the whole compiler constant pass by this tree condition.
 
     `Discovery.Replacement.finishScan_iff` characterizes the batch
     of unresolved replacements at the end of a discovery round.

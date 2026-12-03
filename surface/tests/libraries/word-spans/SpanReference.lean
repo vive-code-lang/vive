@@ -33,7 +33,7 @@ def main (args : List String) : IO UInt32 := do
             let [original] := originals | throw (IO.userError "ambiguous Fault source anchor")
             let some line := proc.decl.body[pc]? | throw (IO.userError "missing Fault source line")
             sites := sites.push (Json.mkObj [
-              ("entry",toJson procedure), ("source_procedure",toJson original.decl.name),
+              ("entry",toJson procedure), ("source_procedure",toJson original.decl.sourceName),
               ("procedure",toJson proc.decl.name), ("location",toJson line.location)])
     let backing ← IO.ofExcept (row.getObjValAs? (Array Nat) "backing")
     let first ← IO.ofExcept (row.getObjValAs? Nat "begin")

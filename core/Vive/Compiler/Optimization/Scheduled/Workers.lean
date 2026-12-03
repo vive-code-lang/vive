@@ -1,0 +1,53 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Optimization.Scheduled.Plan
+import Vive.Compiler.Optimization.Banks.Dispatch
+
+/-! Check every worker that can receive an actual frame. The
+public operational comparison requires scheduler dispatch in both
+selected graphs. -/
+namespace Vive.Compiler.Optimization.Scheduled
+open Core Reference
+
+structure Worker (p q : Checked) (names : Names) (name : String) where
+  before : CheckedProc
+  after : CheckedProc
+  source : p.findProc? name = some before
+  target : q.findProc? name = some after
+  local_ : before.decl.nativeLeaf = none
+  body : Body p names before after
+
+theorem Worker.member (w : Worker p q names n) : w.before ∈ p.procs :=
+  List.mem_of_find?_eq_some (show p.procs.find? (·.decl.name == n) = some w.before by simpa using w.source)
+
+def read (p q : Checked) (names : Names) (name : String) : Option (Worker p q names name) :=
+  match l : p.findProc? name,r : q.findProc? name with
+  | some a,some b =>
+    if leaf : a.decl.nativeLeaf = none then
+      (checkBody p names a b).map fun h => ⟨a,b,l,r,leaf,h.down⟩
+    else none
+  | _,_ => none
+
+def Linked (p q : Checked) (names : Names) : Prop :=
+  ∀ m ∈ names, ∃ w : Worker p q names m.1, w.before.decl.args.length = m.2
+
+structure Certificate (p q : Checked) (name : String) where
+  original : Banks.scheduled p
+  prepared : Banks.scheduled q
+  names : Names
+  worker : Worker p q names name
+  linked : Linked p q names
+
+def select (p q : Checked) (name : String) : Option (Certificate p q name) := do
+  if sched : Banks.scheduled p ∧ Banks.scheduled q then
+    let names := q.procs.map fun c => (c.decl.name,c.decl.args.length)
+    let worker ← read p q names name
+    if h : ∀ m ∈ names, (read p q names m.1).any (·.before.decl.args.length == m.2) then
+      return ⟨sched.1,sched.2,names,worker,by
+        intro m member
+        have known := h m member
+        cases found : read p q names m.1 <;> simp only [found,Option.any_none,Option.any_some] at known
+        · contradiction
+        · exact ⟨_,eq_of_beq known⟩⟩
+  none
+
+end Vive.Compiler.Optimization.Scheduled

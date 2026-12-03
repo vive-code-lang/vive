@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Inference.Discovery.Transfer
+import ViveProofs.Inference.Discovery.Watching.Initial
 
 /-! A module has one contract per signature slot. A rescan can add
     lexical temporaries, and it can change representatives. We compare
@@ -35,15 +36,12 @@ theorem Scans.all_stable (h : Scans lang n ds req) (extent : n ≤ m)
   rw [h.stable d mem σ τ (fun i hi => same i (Nat.lt_of_lt_of_le hi extent))]
   exact all d mem
 
-private def enter (ctx : Data) (work : PrivateInputs.Agenda) (n : Nat) (rest : List Nat)
-    (next : work.todo = n :: rest) : Snapshot work :=
-  ⟨{ctx with locals := {}, deferred := ctx.deferred.erase n}, ⟨{work with current := n, todo := rest, scheduled := work.scheduled.set! n false},
-    .inr ⟨rfl, by simp [next]⟩⟩⟩
+open Watching (start)
 
 private theorem Scans.advance (spec : Scans lang n ds req) (ctx : Data) (same : language ctx = lang)
     (width : n ≤ width ctx) (bound : bounded ctx) (clean : ctx.deferred = {}) (todo : work.todo = i :: rest) :
-    Establishes (enter ctx work i rest todo) (PrivateInputs.advance ds ctx work i rest todo) (here ds req i) := by
-  let q := enter ctx work i rest todo
+    Establishes (start ctx work i rest todo) (PrivateInputs.advance ds ctx work i rest todo) (here ds req i) := by
+  let q := start ctx work i rest todo
   let z := (visit ds i q).2
   have step : Establishes q z (here ds req i) := by
     by_cases b : i < ds.size
@@ -67,11 +65,11 @@ private structure Processed (decls : Array Decl) (req : Requirements) (ctx : Dat
   sound : ∀ σ, Fits forest.nodes σ → fits ctx σ ∧ ∀ i ∈ todo, here decls req i σ
   complete : ∀ σ, fits ctx σ → All decls req σ → ∃ τ, Fits forest.nodes τ ∧ AgreesOn (width ctx) σ τ
 
-private theorem run_empty (h : work.todo = []) : run ds ctx work = ctx.forest := by
+theorem run_empty (h : work.todo = []) : run ds ctx work = ctx.forest := by
   rw [run.eq_def]
   split <;> simp_all
 
-private theorem run_cons (h : work.todo = i :: rest) :
+theorem run_cons (h : work.todo = i :: rest) :
     run ds ctx work = run ds (advance ds ctx work i rest h).toData (advance ds ctx work i rest h).pending.queue := by
   rw [run.eq_def]
   split

@@ -1,9 +1,23 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Floating.Conversion.Signed
 import ViveProofs.Renderer.Floating.Conversion.Unsigned
+import ViveProofs.Renderer.Floating.Group.Worker
+import ViveProofs.Renderer.Floating.Ambient.File
 
 /-!
 # VC-007 · IEEE instructions in emitted C
+
+`Ambient.file_leaf` certifies the C definitions of the single ambient
+instructions in a selected source program. `Ambient.run_iff` includes
+the ordered numerical request and the final environment state. The
+unsigned checks implement the exact signed and unsigned integer cast
+domains. Rejection preserves the output object and the environment.
+
+`Group.issued_required` follows the private workers reached by
+ordinary calls, including their argument routing and result writes.
+`Group.Paired.terminates` bounds the entire execution, including
+nested calls, using the checked costs at each site. Cyclic control
+flow is covered by the prefix and completed-result theorems.
 
 `Vive.Core.Native.FloatingC.inspect?` reads the actual text from the
 scalar instruction emitter and validates the operands, operations,

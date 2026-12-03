@@ -20,13 +20,15 @@ inductive Target where
   | procedure (name : String)
   | release
   | item (index : UInt64)
+  | textEq
   deriving DecidableEq, Repr
 
 instance : Coe String Target := ⟨Target.procedure⟩
 instance : ToString Target := ⟨fun t => match t with
   | .procedure n => n
   | .release => "release of a nominal place"
-  | .item i => s!"exchange item {i}"⟩
+  | .item i => s!"exchange item {i}"
+  | .textEq => "host text comparison"⟩
 
 structure Exchange where
   name : Target
@@ -62,7 +64,21 @@ def items (s : Slots) (out : Effect) : Op → List Exchange
   | .exchange buf (.lit i) elem => [.item i buf elem s out]
   | _ => []
 
-def effects (q : CheckedProc) (op : Op) (s : Slots) (out : Effect) := releases q op s ++ items s out op
+def Exchange.textEq (left right : Option Value) (equal : Bool) : Exchange :=
+  ⟨.textEq,#[left,right],equal,#[]⟩
+
+def interactions (s : Slots) (out : Effect) : Op → List Exchange
+  | .host (.textEq a b) => [Exchange.textEq s[a]! s[b]! out.ok]
+  | other => items s out other
+
+theorem interaction_kind (member : r ∈ interactions s out op) : r.name = .textEq ∨ r ∈ items s out op := by
+  unfold interactions at member
+  split at member
+  · cases List.mem_singleton.mp member
+    exact .inl rfl
+  · exact .inr member
+
+def effects (q : CheckedProc) (op : Op) (s : Slots) (out : Effect) := releases q op s ++ interactions s out op
 
 /-- A recorded release is the machine's actual release of the live value. -/
 theorem release_effect (mark : releaseAt q op = some slot) (ran : runOp policy s m op = .ok out) :
@@ -89,6 +105,8 @@ inductive Observation where
 
 inductive Observes (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ) :
     CheckedProc → Nat → Slots → Memory → σ → List Exchange → Observation → Memory → σ → Prop where
+  | text (fetch : q.code[pc]? = some (.step (.host (.textEq x y)) yes no)) :
+      Observes p policy oracle q pc s m h [] (.request .textEq #[s[x]!,s[y]!]) m h
   | request (fetch : q.code[pc]? = some (.step (.call name types args ws) yes no))
       (pre : prepareCall s args ws = .ok (some (actual, parents))) :
       Observes p policy oracle q pc s m h [] (.request (.procedure name) actual) m h
@@ -129,6 +147,7 @@ index supports induction through even a silent lexical backedge. -/
 inductive Depth {p : Checked} {policy : RunPolicy} {oracle : Provider.Oracle σ} :
     {q : CheckedProc} → {pc : Nat} → {s : Slots} → {m : Memory} → {h : σ} → {trace : List Exchange} →
     {point : Observation} → {n : Memory} → {k : σ} → Observes p policy oracle q pc s m h trace point n k → Nat → Prop where
+  | text : Depth (.text site) 0
   | request : Depth (.request site pre) 0
   | release : Depth (.release site mark live) 0
   | ret : Depth (.ret site) 0
@@ -140,6 +159,7 @@ inductive Depth {p : Checked} {policy : RunPolicy} {oracle : Provider.Oracle σ}
 
 theorem Observes.sized (run : Observes p policy oracle q pc s m h trace point n k) : ∃ d, Depth run d := by
   induction run with
+  | text site => exact ⟨_,.text (site := site)⟩
   | request site pre =>
     exact ⟨_,.request (site := site) (pre := pre)⟩
   | release site mark live =>
@@ -168,7 +188,7 @@ abbrev History (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ)
     (trace : List Exchange) (ok : Bool) (out : Slots) (mem : Memory) (state : σ) :=
   Observes p policy oracle q pc slots m h trace (.returned ok out) mem state
 
-private def resume (c : Continuation) (ok : Bool) (s : Slots) : Frame :=
+def History.resumeFrame (c : Continuation) (ok : Bool) (s : Slots) : Frame :=
   { c.caller with
     pc := if ok then c.yes else c.no
     slots := restoreArgs c.caller.slots c.args (restoreParents c.parents s) }
@@ -176,7 +196,7 @@ private def resume (c : Continuation) (ok : Bool) (s : Slots) : Frame :=
 private inductive Returns (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle σ) :
     List Continuation → Bool → Slots → Memory → σ → Bool → Slots → Memory → σ → Prop where
   | nil : Returns p policy oracle [] ok s m h ok s m h
-  | cons (tail : History p policy oracle c.caller.proc (resume c ok s).pc (resume c ok s).slots m h trace a v x j)
+  | cons (tail : History p policy oracle c.caller.proc (History.resumeFrame c ok s).pc (History.resumeFrame c ok s).slots m h trace a v x j)
       (rest : Returns p policy oracle cs a v x j done r n k) :
       Returns p policy oracle (c :: cs) ok s m h done r n k
 
@@ -247,9 +267,9 @@ private def Follows (p : Checked) (policy : RunPolicy) (oracle : Provider.Oracle
     (stop : Stop) (final : Memory) (state : σ) : Prop :=
   match stack with
   | [] => stop = Stop.returned ok r ∧ n = final ∧ k = state
-  | c :: cs => Provider.Execution p policy oracle (resume c ok r) cs n k stop final state
+  | c :: cs => Provider.Execution p policy oracle (History.resumeFrame c ok r) cs n k stop final state
 
-private theorem stepOp (fetch : q.code[pc]? = some (.step op yes no))
+theorem stepOp (fetch : q.code[pc]? = some (.step op yes no))
     (ran : runOp policy s m op = .ok out) :
     advance p policy ⟨q, pc, s⟩ stack m =
       .ok (.next ⟨q, if out.ok then yes else no, out.slots⟩ stack out.mem) := by
@@ -257,7 +277,7 @@ private theorem stepOp (fetch : q.code[pc]? = some (.step op yes no))
     | solve | simp [advance, fetch, ran, bind, Except.bind, pure, Except.pure]
     | simp [runOp, throw] at ran
 
-private theorem stepCall (fetch : q.code[pc]? = some (.step (.call name types args ws) yes no))
+theorem stepCall (fetch : q.code[pc]? = some (.step (.call name types args ws) yes no))
     (pre : prepareCall s args ws = .ok (some (actual, parents)))
     (target : findProc p name = .ok child) (local_ : child.decl.nativeLeaf.isSome = false) :
     advance p policy ⟨q, pc, s⟩ stack m = .ok (.next (frame child actual)
@@ -268,7 +288,7 @@ private theorem joinHistory (body : Observes p policy oracle q pc s m h trace po
     (complete : point = .returned ok r) (after : Follows p policy oracle stack ok r n k stop final state) :
     Provider.Execution p policy oracle ⟨q, pc, s⟩ stack m h stop final state := by
   induction body generalizing stack ok r with
-  | request | release => contradiction
+  | request | release | text => contradiction
   | ret fetch =>
     cases complete
     cases stack with
@@ -276,7 +296,7 @@ private theorem joinHistory (body : Observes p policy oracle q pc s m h trace po
       obtain ⟨rfl, rfl, rfl⟩ := after
       exact .stop (.ordinary (by simp [advance, fetch, pure, Except.pure]))
     | cons _ _ =>
-      exact .next (.ordinary (by simp [advance, fetch, resume, pure, Except.pure])) after
+      exact .next (.ordinary (by simp [advance, fetch, History.resumeFrame, pure, Except.pure])) after
   | jump fetch _ ih =>
     exact .next (.ordinary (by simp [advance, fetch, pure, Except.pure])) (ih complete after)
   | op fetch ran _ ih =>

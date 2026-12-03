@@ -1,4 +1,6 @@
 import Vive.Frontend.Body
+import Vive.Frontend.Bindings
+import Vive.Frontend.Inputs
 import Vive.Frontend.Layouts
 import Vive.Source.Module
 import Vive.Core.Syntax.Variants
@@ -118,77 +120,6 @@ def RecordSource.declaration (resolve : Resolve) (r : RecordSource) : Result Rec
            allocator := members.allocator.map (fun (allocate,release) => {allocate,release})
            alignment, reprC := members.reprC, readableFields := readable.toList, anchor, anchorField, pairedFields, derives, mobile := r.mobile }
 
-private structure Source where
-  path : String
-  imports : List Vive.Std.Library := []
-  aliases : Array Line := #[]
-  layouts : Array Line := #[]
-  byteFields : Array Line := #[]
-  records : Array Line := #[]
-  procs : Array RawProc := #[]
-  bindings : Array Line := #[]
-  deriving Inhabited
-
-/-- Attach the authored file and line to a Core instruction. The
-    declaration and its reconstructed lexical commands share this address. -/
-def locatedLine (path : String) (ln : Vive.Source.Line) : Line :=
-  { location := s!"{ln.file.getD path}:{ln.number}", content := ln.content }
-
-private def parseModule (module : Vive.Source.Module) : Result Source := do
-  let path := module.file.getD ""
-  let line := locatedLine path
-  let mut doc : Source := { path }
-  let mut declarations := false
-  for decl in module.declarations do
-    let ln := line decl.header
-    let words := ln.words
-    let loc := ln.location
-    let body := decl.body.map line
-    if words.head? != some "import" then declarations := true
-    match words with
-    | "frame" :: _ | "codes" :: _ :: _ => pure ()
-    | ["import", dep] =>
-      if let .ok lib := Vive.Std.Library.resolve dep then
-        if declarations then throw s!"{loc}: imports must precede declarations"
-        doc := { doc with imports := lib :: doc.imports }
-        continue
-      unless dep.endsWith ".vive" && (System.FilePath.mk dep).isRelative do
-        throw s!"{loc}: expected a standard library or a relative .vive import, got '{dep}'"
-    | "sealed" :: "variant" :: _ | "variant" :: _ | "private" :: "variant" :: _ | "host" :: _ | "record" :: _ | "resource" :: _ | "opaque" :: _ => doc := { doc with records := doc.records.push ln }
-    | "mobile" :: "resource" :: _ | "mobile" :: "record" :: _
-    | "private" :: "mobile" :: "record" :: _ | "private" :: "record" :: _
-    | "private" :: "resource" :: _ => doc := { doc with records := doc.records.push ln }
-    | "type" :: _ => doc := { doc with aliases := doc.aliases.push ln }
-    | "layouts" :: _ => doc := { doc with layouts := doc.layouts.push ln }
-    | "bytefields" :: _ => doc := { doc with byteFields := doc.byteFields.push ln }
-    | "map" :: args => doc := { doc with procs := doc.procs ++ [RawProc.pendingMap ln false args] }
-    | "private" :: "map" :: args => doc := { doc with procs := doc.procs ++ [RawProc.pendingMap ln true args] }
-    | "table" :: args => doc := { doc with procs := doc.procs.push { (← problemAt loc (RawProc.table ln false args)) with body } }
-    | "private" :: "table" :: args => doc := { doc with procs := doc.procs.push { (← problemAt loc (RawProc.table ln true args)) with body } }
-    | "private" :: "ambient" :: name :: spelling :: expr =>
-      doc := { doc with procs := doc.procs.push (← problemAt loc (RawProc.ambient ln name spelling expr)) }
-    | "private" :: "asm" :: args =>
-      let decl ← problemAt loc (RawProc.assembly ln args body)
-      doc := {doc with procs := doc.procs.push decl}
-    | "foreign" :: _ | "private" :: "foreign" :: _ =>
-      let binding ← decl.foreignBinding
-      doc := {doc with procs := doc.procs.push {
-        header := ln, name := binding.procedure.name, sig := [], frame := some binding.procedure.frame,
-        isPrivate := decl.isPrivate, nativeLeaf := some binding.target, foreignMode := binding.mode,
-        callback := binding.callback, effect := binding.effect }}
-    | "method" :: name :: sig | "private" :: "method" :: name :: sig =>
-      doc := {doc with procs := doc.procs.push {
-        header := ln, name, sig, frame := decl.procedure.map (·.frame), isPrivate := decl.isPrivate, isMethod := true }}
-    | "bind" :: _ => doc := { doc with bindings := doc.bindings.push ln }
-    | "proc" :: _ | "policy" :: "proc" :: _ | "private" :: "proc" :: _ =>
-      let some p := decl.procedure | throw s!"{loc}: expected a procedure signature"
-      if body.isEmpty then throw s!"{loc}: empty procedure '{p.name}'"
-      doc := {doc with procs := doc.procs.push {
-        header := ln, name := p.name, sourceName? := decl.sourceName?, sourceSlots := decl.sourceSlots,
-        sig := [], frame := some p.frame, cold := p.cold, isPrivate := decl.isPrivate, body }}
-    | _ => throw s!"{loc}: {Syntax.expectedDeclaration}"
-  return doc
-
 private def providerEffect (p : Proc) (nowait : Bool) (spec : String) : Result Core.Effects.Provider := do
   if spec == "pure" then return ⟨"pure",none,.immediate,none⟩
   let arg := fun (name : String) => do
@@ -212,22 +143,27 @@ private def providerEffect (p : Proc) (nowait : Bool) (spec : String) : Result C
       throw "a wait mode requires a lock or channel operation and a live word"
   return ⟨label, some slot, if nowait then .immediate else kind, mode⟩
 
-private def procedure (resolve : Resolve) (records : List Record) (fields : List ByteFields)
+def rawSignature (raw : RawProc) : Result Vive.Source.Signature :=
+  match raw.frame with
+  | some signature => .ok signature
+  | none => problemAt raw.header.location (Vive.Source.Signature.parse raw.sig)
+
+def decorate (raw : RawProc) (p : Proc) : Proc :=
+  let kind := if raw.isMethod then "method" else "proc"
+  let modifiers := raw.header.words.drop (raw.header.words.idxOf kind + 2)
+  let deadlockFree := (modifiers.dropWhile (· == "cold")).head? == some "deadlock_free"
+  {p with
+    deadlockFree,
+    sourceName := raw.sourceName?.getD p.name, sourceSlots := raw.sourceSlots
+    cold := raw.cold, policyDefault := raw.header.words.head? == some "policy"}
+
+def procedure (resolve : Resolve) (records : List Record) (fields : List ByteFields)
     (file : String) (imports : List Vive.Std.Library) (raw : RawProc) : Result Proc := do
   let loc := raw.header.location
   if let some spec := raw.byteMap then return spec.declaration raw.name file loc raw.isPrivate
   if let some width := raw.tableWidth then return ← WordTable.procedure raw.name file loc raw.isPrivate width raw.body
-  let signature ← match raw.frame with
-    | some signature => pure signature
-    | none => problemAt loc (Vive.Source.Signature.parse raw.sig)
-  let mut p ← problemAt loc (Header.read resolve imports loc file raw.name raw.isPrivate signature)
-  let kind := if raw.isMethod then "method" else "proc"
-  let modifiers := raw.header.words.drop (raw.header.words.idxOf kind + 2)
-  let deadlockFree := (modifiers.dropWhile (· == "cold")).head? == some "deadlock_free"
-  p := {p with
-    deadlockFree,
-    sourceName := raw.sourceName?.getD p.name, sourceSlots := raw.sourceSlots
-    cold := raw.cold, policyDefault := raw.header.words.head? == some "policy"}
+  let signature ← rawSignature raw
+  let p := decorate raw (← problemAt loc (Header.read resolve imports loc file raw.name raw.isPrivate signature))
   if raw.isMethod then return {p with isMethod := true, interfaceMember := signature.member}
   if let some leaf := raw.nativeLeaf then
     let callback ← raw.callback.mapM fun spec => problemAt loc do
@@ -242,58 +178,58 @@ structure SourceDeclarations where
   program : Program
   byteLayouts : List ByteFields
 
+def parseInputs (modules : List Vive.Source.Module) : Result (List Inputs) := do
+  let codes := modules.flatMap fun m => m.declarations.toList.filterMap fun d =>
+    if d.header.words.head? == some "codes" then some d.header.words else none
+  distinct "code family" (codes.filterMap (·[1]?))
+  distinct "code macro" (codes.filterMap (·[3]?))
+  modules.mapM parseModule
+
+structure Vocabulary where
+  types : TypeScope
+  records : List Record
+  sets : List LayoutSet
+  fields : List ByteFields
+
+def vocabulary (files : List Inputs) : Result Vocabulary := do
+  let aliases ← (files.flatMap (·.aliases.toList)).mapM fun ln =>
+    problemAt ln.location (parseAlias ln.location ln.words)
+  let rawRecords ← files.flatMapM fun f => f.records.toList.mapM fun ln =>
+    problemAt ln.location (RecordSource.header f.path ln)
+  let arities := rawRecords.map fun r => (r.name, r.params.length)
+  let hosts := (rawRecords.filter (·.isHostView)).map (·.name)
+  let types ← TypeScope.prepare aliases arities hosts
+  let resolve := types.resolve
+  let mut declared : Std.HashSet String := {}
+  let mut parsedRecords := #[]
+  for r in rawRecords do
+    let (present, next) := declared.containsThenInsert r.name
+    if present then throw s!"{r.location}: duplicate record '{r.name}'"
+    declared := next
+    parsedRecords := parsedRecords.push (← problemAt r.location (RecordSource.declaration resolve r))
+  let records := parsedRecords.toList
+  let sets ← (files.flatMap (·.layouts.toList)).mapM fun ln =>
+    problemAt ln.location (LayoutSet.parse ln.words)
+  distinct "layout set" (sets.map (·.name))
+  let fields ← ByteFields.collect (files.flatMap (·.byteFields.toList))
+  return {types,records,sets,fields}
+
+def Vocabulary.expand (v : Vocabulary) (d : RawProc) : Result (List RawProc) :=
+  match d.mapArgs with
+  | some args => problemAt d.header.location (RawProc.expandMap v.sets d.header d.isPrivate args)
+  | none => .ok [d]
+
+def Vocabulary.procedures (v : Vocabulary) (f : Inputs) : Result (List Proc) := do
+  let raw ← f.procs.toList.flatMapM v.expand
+  raw.mapM (procedure v.types.resolve v.records v.fields f.path f.imports)
+
 def parseLinked (modules : List Vive.Source.Module) : Result SourceDeclarations := do
-    let codes := modules.flatMap fun m => m.declarations.toList.filterMap fun d =>
-      if d.header.words.head? == some "codes" then some d.header.words else none
-    distinct "code family" (codes.filterMap (·[1]?))
-    distinct "code macro" (codes.filterMap (·[3]?))
-    let files ← modules.mapM parseModule
-    let aliases ← (files.flatMap (·.aliases.toList)).mapM fun ln =>
-      problemAt ln.location (parseAlias ln.location ln.words)
-    let rawRecords ← files.flatMapM fun f => f.records.toList.mapM fun ln =>
-      problemAt ln.location (RecordSource.header f.path ln)
-    let arities := rawRecords.map fun r => (r.name, r.params.length)
-    let hosts := (rawRecords.filter (·.isHostView)).map (·.name)
-    let types ← TypeScope.prepare aliases arities hosts
-    let resolve := types.resolve
-    let mut declared : Std.HashSet String := {}
-    let mut parsedRecords := #[]
-    for r in rawRecords do
-      let (present, next) := declared.containsThenInsert r.name
-      if present then throw s!"{r.location}: duplicate record '{r.name}'"
-      declared := next
-      parsedRecords := parsedRecords.push (← problemAt r.location (RecordSource.declaration resolve r))
-    let records := parsedRecords.toList
-    let sets ← (files.flatMap (·.layouts.toList)).mapM fun ln =>
-      problemAt ln.location (LayoutSet.parse ln.words)
-    distinct "layout set" (sets.map (·.name))
-    let mut reverseFields : List ByteFields := []
-    for ln in files.flatMap (·.byteFields.toList) do
-      let layout ← problemAt ln.location (ByteFields.parse ln.words)
-      if reverseFields.any (·.name == layout.name) then
-        throw s!"{ln.location}: duplicate byte layout '{layout.name}'"
-      reverseFields := layout :: reverseFields
-    let fields := reverseFields.reverse
-    let procs ← files.flatMapM fun f => do
-      let raw ← f.procs.toList.flatMapM fun d => do
-        if let some args := d.mapArgs then
-          problemAt d.header.location (RawProc.expandMap sets d.header d.isPrivate args)
-        else pure [d]
-      raw.mapM (procedure resolve records fields f.path f.imports)
-    ProcedureScope.checkNames procs
-    let bindings ← files.flatMapM fun f => f.bindings.toList.mapM fun line => problemAt line.location do
-      let ["bind", spec, target] := line.words | throw "expected 'bind method<T,...> implementation'"
-      let (method, args) ← nameArg spec
-      let (concrete, openArity) ← if args.contains "_" then do
-        let receiver :: rest := args | throw "a receiver binding needs a nominal policy"
-        unless receiver != "_" && !rest.isEmpty && rest.all (· == "_") do
-          throw "a receiver binding needs a concrete policy followed by open type arguments"
-        pure ([receiver], rest.length)
-      else pure (args, 0)
-      let (target,params) ← declaredName target
-      return { method, types := ← concrete.mapM (resolve params), openArity, target, params,
-               origin := f.path, location := line.location : MethodBinding }
-    return ⟨{ records, procs, bindings }, fields⟩
+  let files ← parseInputs modules
+  let scope ← vocabulary files
+  let procs ← files.flatMapM scope.procedures
+  ProcedureScope.checkNames procs
+  let bindings ← readBindings scope.types.resolve files
+  return ⟨{records := scope.records,procs,bindings},scope.fields⟩
 
 def declarations (modules : List Vive.Source.Module) : Result SourceDeclarations :=
   Frontend.Layouts.resolve modules >>= parseLinked

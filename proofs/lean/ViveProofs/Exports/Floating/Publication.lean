@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Exports.Floating.Datum
 import ViveProofs.Exports.Call
-import ViveProofs.Renderer.Floating.Flow.Worker
+import ViveProofs.Renderer.Floating.Group.Worker
 
 /-!
 # A public result's typed Core slot and staged C object
@@ -24,7 +24,7 @@ open Vive.C.Scalar (CType Store Status put)
 open Vive.C.Floating (Worker Platform carrier)
 open FrameOccupancy.Composition (Shaped layout Inputs)
 open Renderer.Floating (representation initial fits_carrier)
-open Renderer.Floating.Flow (Here observe Paired)
+open Renderer.Floating.Group (AtRoot observe Paired)
 open Arithmetic.Floating (Prediction Completion)
 
 variable {c : Public p root product} {caller : Store} {xs : List Datum} {dst : Nat}
@@ -55,7 +55,7 @@ theorem preserves (v : Option Datum) (other : j ≠ dst) : publish caller dst v 
 theorem observes (v : Datum) : publish caller dst (some v) dst = some ⟨v.carrier, some v.bits, true⟩ := by
   simp [publish, put]
 
-theorem carried (here : Here c.image pc out state) (x : Datum) (slot : out[c.arity]! = some x.value) :
+theorem carried (here : AtRoot c.image pc out state) (x : Datum) (slot : out[c.arity]! = some x.value) :
     ∃ cell, state c.arity = some cell ∧ cell.ty = x.carrier ∧ cell.contents = some (x.bits : Int) := by
   rw [CallInventory.value_eq_join] at slot
   obtain ⟨place, cell, home, value, type, holds⟩ := here.objects.values _ _ _ (Option.join_eq_some.mp slot) x.rep
@@ -63,7 +63,7 @@ theorem carried (here : Here c.image pc out state) (x : Datum) (slot : out[c.ari
   rw [Renderer.Floating.indexed c.image.definition _ _ hit] at value
   exact ⟨cell, value, type, holds⟩
 
-theorem publishes (ready : Ready c dst caller) (here : Here c.image pc out state) (x : Datum)
+theorem publishes (ready : Ready c dst caller) (here : AtRoot c.image pc out state) (x : Datum)
     (slot : out[c.arity]! = some x.value) (carrier : x.carrier = c.adapter.call.result) :
     c.adapter.call.publish dst caller state = some (publish caller dst (some x)) := by
   obtain ⟨cell, value, type, holds⟩ := carried here x slot
@@ -72,7 +72,7 @@ theorem publishes (ready : Ready c dst caller) (here : Here c.image pc out state
   have same := Renderer.convert_id x.fits
   simp [Vive.C.Scalar.Adapter.publish, value, type, holds, target, ← carrier, same, publish, guard]
 
-theorem forwarded (ready : Ready c dst caller) (here : Here c.image pc out state)
+theorem forwarded (ready : Ready c dst caller) (here : AtRoot c.image pc out state)
     (shape : Typed.Parameters p.records c.image.proc.decl (c.image.proc.decl.liveOnExit ok) out) :
     ∃ v, Staged c.arity out ok v ∧ c.adapter.call.finish dst caller (.returned ok state) = reports caller dst v := by
   cases ok with

@@ -9,13 +9,13 @@ namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing
 open KeyLower (unhide)
 
-private def name? : Op → Option String
+def name? : Op → Option String
   | .call n .. => some n
   | _ => none
 
 def header (d : Proc) : Proc := { d with isPrivate := false, nativeLeaf := none }
 
-private def focus (g : Env) (op : Op) : Env :=
+def focus (g : Env) (op : Op) : Env :=
   { g with
     caller := header g.caller
     callee := fun _ => ((name? op).bind g.callee).map header
@@ -60,7 +60,7 @@ structure Context (g h : Env) (code : Array Instr) : Prop where
   plan : g.plan = h.plan
   calls : ∀ n, Mentions code n → (g.callee n).map header = (h.callee n).map header ∧ g.withoutErr n = h.withoutErr n
 
-private theorem Context.focus (c : Context g h code) {pc : Nat} (read : code[pc]? = some (.step op y n)) :
+theorem Context.focus (c : Context g h code) {pc : Nat} (read : code[pc]? = some (.step op y n)) :
     Producer.focus g op = Producer.focus h op := by
   simp only [Producer.focus,c.records,c.caller,c.slots,c.plan]
   unfold name?
@@ -68,6 +68,18 @@ private theorem Context.focus (c : Context g h code) {pc : Nat} (read : code[pc]
   rename_i name ts args ws
   obtain ⟨sig,policy⟩ := c.calls name ⟨_,_,_,_,_,_,read⟩
   simp only [Option.bind,Option.any_some,sig,policy]
+
+theorem Context.effects (c : Context g h code) {pc : Nat} (hit : code[pc]? = some (.step op y n)) :
+    updates g f op b = updates h f op b := by
+  rw [←focused_updates,c.focus hit,focused_updates]
+
+theorem Context.policy (c : Context g h code) {pc : Nat} (hit : code[pc]? = some (.step op y n)) :
+    g.caller.mayRefuse g.withoutErr pc op = h.caller.mayRefuse h.withoutErr pc op := by
+  have reduced (g : Env) : (Producer.focus g op).caller.mayRefuse (Producer.focus g op).withoutErr pc op =
+      g.caller.mayRefuse g.withoutErr pc op := by
+    unfold Proc.mayRefuse
+    split <;> rfl
+  rw [←reduced g,c.focus hit,reduced]
 
 theorem Context.symm (c : Context g h code) : Context h g code :=
   ⟨c.records.symm,c.caller.symm,c.slots.symm,c.plan.symm,fun n m => ⟨(c.calls n m).1.symm,(c.calls n m).2.symm⟩⟩
@@ -143,6 +155,51 @@ theorem Context.report (c : Context g h a.code) (same : unhide a = unhide b) (r 
     simpa only [Recorded,Env.ty,Env.slot,c.slots,occ,occupied,unwind] using r.row (code ▸ hi) hit
   · intro pc hi hit
     rw [←occ,←unwind]; exact r.blank (code ▸ hi) hit
+
+namespace Context
+
+open Vive.Analysis
+
+private theorem domain (same : Producer.Context g h code) :
+    (Flow.rules g).domain.le = (Flow.rules h).domain.le := by
+  have eq := same.slots
+  cases g
+  cases h
+  cases eq
+  funext x y
+  cases x <;> cases y <;> rfl
+
+private theorem order (same : Producer.Context g h code) :
+    (Flow.tables g).le = (Flow.tables h).le := by
+  funext a b
+  simp only [Flow.tables,Propagation.tables,Domain.arrays_iff,same.domain]
+
+private theorem edge (same : Producer.Context g h code) (s : Propagation.ClosedInto (Flow.rules g) code a b) :
+    Propagation.ClosedInto (Flow.rules h) code a b := by
+  intro pc point ins hit fetch k out step
+  obtain ⟨v,hit,le⟩ := s pc point ins hit fetch k out (same.symm.next fetch step)
+  exact ⟨v,hit,same.domain ▸ le⟩
+
+private theorem layer (same : Producer.Context g h code) (s : Propagation.Layer (Flow.rules g) code a b) :
+    Propagation.Layer (Flow.rules h) code a b := by
+  have eq : (Propagation.tables (Flow.rules g)).le = (Propagation.tables (Flow.rules h)).le := same.order
+  refine ⟨eq ▸ s.includes,same.edge s.edges,fun c le closed => ?_⟩
+  rw [←eq] at le ⊢
+  exact s.least c le (same.symm.edge closed)
+
+private theorem saturates (same : Producer.Context g h code) (s : Propagation.Saturates (Flow.rules g) code a b) :
+    Propagation.Saturates (Flow.rules h) code a b := by
+  induction s with
+  | stable s => exact .stable (same.edge s)
+  | grow l neq _ ih => exact .grow (same.layer l) neq ih
+
+theorem table (same : Producer.Context g h code) (ok : Flow.Inferred g code t) : Flow.Inferred h code t := by
+  have start : Propagation.start (Flow.rules g) code = Propagation.start (Flow.rules h) code := by
+    simp only [Propagation.start,Flow.rules,same.entry]
+  have run := same.saturates ok
+  rwa [start] at run
+
+end Context
 
 theorem Context.inferred (c : Context g h a.code) (same : unhide a = unhide b)
     (r : Inferred g a) : Inferred h b := by

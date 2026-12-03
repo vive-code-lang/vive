@@ -233,6 +233,9 @@ theorem mergeMethods_unique (done : mergeMethods units = .ok table) : table.Uniq
   refine ⟨_,rfl,ProcedureScope.scan_prefix (prior := []) (fun _ table => MethodTable.Unique table) ?_ inv inner⟩
   intro prev row current next unique hit
   obtain ⟨k,bindings⟩ := row
+  dsimp only at hit
+  split at hit <;> try contradiction
+  simp only [pure_bind] at hit
   obtain ⟨_,_,hit⟩ := Result.bind_ok hit
   obtain ⟨_,_,hit⟩ := Result.bind_ok hit
   obtain ⟨_,_,hit⟩ := Result.bind_ok hit

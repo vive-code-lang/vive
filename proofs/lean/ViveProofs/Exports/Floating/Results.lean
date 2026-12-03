@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Exports.Floating.Transfer
+import ViveProofs.Exports.Floating.Mathematics
 
 /-!
 # Public numerical outcomes on the original selected graph
@@ -35,7 +35,7 @@ open Vive.Compiler.Optimization (observed)
 open Renderer.Floating (Requires canonical)
 
 variable {c : Artifact source name product} {xs : List Datum}
-open Renderer.Floating.Flow (Paired issued_reference issued_unique)
+open Renderer.Floating.Group (Paired issued_reference issued_unique)
 open Arithmetic.Floating (Prediction Completion)
 
 variable {dst : Nat} {caller : Store}
@@ -65,7 +65,7 @@ theorem reference_iff (h : Legal c xs) (admit : Admitted c.call ctrl) (ready : R
   corresponds h admit ready (issued_reference c.call.image (supplied c.call.signature h.target))
 
 theorem unique_iff (h : Legal c xs) (admit : Admitted c.call ctrl) (ready : Ready c.call dst caller)
-    (one : c.call.image.worker.singleResult) (target : Requires c.call.image.worker platform) :
+    (one : c.call.image.singleResult) (target : Renderer.Floating.Group.Requires c.call.image platform) :
     Corresponds c policy mem ctrl platform xs dst caller :=
   corresponds h admit ready (issued_unique c.call.image one (supplied c.call.signature h.target) target)
 
@@ -80,18 +80,21 @@ private theorem direct (path : Path p root t) (left : p.findProc? root = some a)
   | optimized _ => contradiction
 
 theorem permitted_result (h : Legal c xs) (admit : Admitted c.call ctrl) (ready : Ready c.call dst caller)
-    (stable : c.stable) (target : Requires c.call.image.worker platform)
+    (stable : c.stable) (target : Renderer.Floating.Group.Requires c.call.image platform)
     (ran : run c.call ctrl platform xs dst caller fuel = .returned status store) :
     ∃ v, Published caller dst v status store ∧ Permitted source c.original policy mem c.call.arity xs v := by
-  rcases Bool.or_eq_true_iff.mp stable with same|one
-  · obtain ⟨v, ok, pub, out⟩ := allowed (policy := policy) (mem := mem) admit ready h.target target ran
-    exact ⟨v, ⟨ok, pub⟩, direct c.path c.found c.call.image.selected same out⟩
-  · obtain ⟨v, pub, out⟩ := (unique_iff (policy := policy) (mem := mem) h admit ready one target _ _).mp ⟨fuel, ran⟩
-    exact ⟨v, pub, out.permitted⟩
+  obtain ⟨v, ok, pub, out⟩ := allowed (policy := policy) (mem := mem) admit ready h.target target ran
+  rcases Bool.or_eq_true_iff.mp stable with simple|common
+  · rcases Bool.or_eq_true_iff.mp simple with same|one
+    · exact ⟨v, ⟨ok, pub⟩, direct c.path c.found c.call.image.selected same out⟩
+    · obtain ⟨v, pub, out⟩ := (unique_iff (policy := policy) (mem := mem) h admit ready one target _ _).mp ⟨fuel, ran⟩
+      exact ⟨v, pub, out.permitted⟩
+  · obtain ⟨form, _⟩ := Option.isSome_iff_exists.mp common
+    exact ⟨v, ⟨ok,pub⟩, (optimized_iff form h).mpr out⟩
 
 theorem forward_result (h : Legal c xs) (admit : Admitted c.call ctrl) (ready : Ready c.call dst caller)
-    (stable : c.stable) (target : Requires c.call.image.worker platform) (forward : c.call.image.Forward)
-    (enough : c.call.image.proc.code.size ≤ fuel) :
+    (stable : c.stable) (target : Renderer.Floating.Group.Requires c.call.image platform) (forward : c.call.image.Forward)
+    (enough : c.call.image.budget ≤ fuel) :
     ∃ v, run c.call ctrl platform xs dst caller fuel = reports caller dst v ∧
       Permitted source c.original policy mem c.call.arity xs v := by
   obtain ⟨_, done, _⟩ := terminates (policy := policy) (mem := mem) admit ready h.target target forward enough
@@ -110,6 +113,6 @@ theorem unguarded_iff (h : Legal c xs) (raw : c.call.adapter.strict = false) (re
       contradiction
     · simpa using empty
   exact corresponds h (by simp [Admitted, Vive.C.Floating.Adapter.permits, raw]) ready
-    (Renderer.Floating.Flow.issued_bits c.call.image free (supplied c.call.signature h.target))
+    (Renderer.Floating.Group.issued_bits c.call.image free (supplied c.call.signature h.target))
 
 end ViveProofs.Exports.Floating

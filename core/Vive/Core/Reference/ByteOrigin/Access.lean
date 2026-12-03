@@ -14,7 +14,7 @@ theorem element (backed : Interleaving.valid m (scale v size)) (fit : i < v.leng
     Addressed m (scale v size) (i * size) size :=
   addressed backed (by simpa [scale, Nat.add_mul] using Nat.mul_le_mul_right size (show i + 1 ≤ v.length from fit))
 
-private theorem Spans.region (proof : Spans p f m) (site : f.proc.code[f.pc]? = some (.step op y n))
+theorem Spans.region (proof : Spans p f m) (site : f.proc.code[f.pc]? = some (.step op y n))
     (mem : i ∈ uses op) (read : readByteView f.slots i = .ok v) (width : stride p f.proc i = size) :
     Interleaving.valid m (scale v size) := by
   simpa only [span, width, extent_scale] using proof.valid site i mem v (Present.here (readView read))

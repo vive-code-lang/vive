@@ -39,6 +39,7 @@ private def targets (p : Checked) : Script → List String
   | .branch _ y n => (targets p y ++ targets p n).eraseDups
   | .call name _ _ y n =>
     let label := match name with
+      | .primitive op => reprStr op
       | .external symbol => symbol
       | .procedure n => ((p.findProc? n).map (·.decl.sourceName)).getD n
     (label :: targets p y ++ targets p n).eraseDups
@@ -112,6 +113,39 @@ private def created : Details :=
      "Provider refusal recovers the original item. Success transfers the buffer to a fresh key, returning a root and share with that identity",
      "The entire Reference memory effect is one allocation attempt and, on successful creation, one retained element"],sharedSupply⟩
 
+private def taskGroup (p : Checked) (q : CheckedProc) : Result Details := do
+  let some l := Reference.Library.TaskGroup.Group.link? (Inspect.declarations p) p q
+    | throw "the group needs the checked allocation, dispatch and recovery paths, matching cell types and an isolated ordinary task with a certified exit layout and no destination operations"
+  let ns := "Vive.Core.Reference.Library.TaskGroup."
+  let methods := [l.query.proc,l.create.proc,l.workers.proc,l.dispatch.method.proc,l.dispatch.lane.method.proc,l.recover.proc]
+  let serial : Details := ⟨methods.map (·.decl.sourceName),
+    (["Group.Linked.trace","Group.Linked.executed","Group.Outcome.success","Group.Outcome.failure",
+      "Group.Outcome.handles","Group.Outcome.tokens","Group.Outcome.arenas","Group.Linked.balance","Group.Linked.finalized",
+      "Workers.Linked.agree","Lane.History.position","Lane.History.error","Lane.History.complete",
+      "Recovery.Linked.recorded"] : List String).map (ns ++ ·),
+    ["On a completed serial group, success returns the original unstarted prefix and a slots array of the original length. Its occupied suffix holds each consumed job’s own tagged callback result in original index order",
+     "A preexisting request prevents every claim. In serial execution, a task failure requests cancellation and is the final callback. An uncancelled successful group consumes all jobs",
+     "Each recursive dispatcher balances its child handles on both launch outcomes. Recovery releases the queue share and retries close until the original key returns the residual jobs",
+     "Either exit restores the host’s shared bank, share counts and token reference counts. Refusal restores the original arguments and memory apart from at most two allocation attempts",
+     "The group accounts for every owner, host handle and unit of capacity through the callbacks. Valid inputs leave valid outputs and append-only destructor receipts"],
+    ["The job count is representable as a word and each job satisfies the selected task’s input layout. The caller supplies a live cancellation token with bits zero or one",
+     "Shared and atomic providers stage their declared ABI replies, honor their typed cell, reference count and atomic flag transitions, and preserve the other stores. Creation starts with one share on a fresh cell. Arena restoration assumes a fresh allocation identity",
+     "Capacity accounting requires funding the input frame. Identity uniqueness requires an initially valid ownership inventory"]⟩
+  if (Reference.Library.TaskGroup.Scheduled.Public.plan? l).isSome then
+    let scheduled := ["Public.Plan.output","Public.Report.success","Public.Report.storage","Public.Report.arenas",
+      "Team.settles","Settlement.order","Settlement.after_signal","Public.Contract.service",
+      "Public.Report.refines","Public.Partition.cancelled","Public.Complete.store","Public.Complete.value"]
+    return {serial with
+      theorems := serial.theorems ++ scheduled.map (ns ++ "Scheduled." ++ ·)
+      claims := serial.claims ++ [
+        "For every ordinary hosted return under arbitrary worker visits and launch refusals, success returns the unstarted prefix and an indexed suffix with the exact standalone result for each original job. The flag is set exactly when initially set or a task failed",
+        "Claims descend by original index. At most one job can be claimed after a failure signals cancellation. All outstanding tickets are filled before the group returns",
+        "Either return restores the shared bank, reference counts and other storage. Success retains exactly the capacity of the indexed result",
+        "All successful schedules agree on final provider state. They preserve every indexed callback result of the successful serial run. Extra positions can be occupied only when the serial run ended on a failing job"]
+      assumptions := serial.assumptions ++ [
+        "The hosted contract concerns only reached requests. Each suspension preserves the projection of shared cells, counts and cancellation tokens"] }
+  return serial
+
 private def body (row : CheckedProc × Result Details) : Value :=
   let (q,r) := row
   let fields := [("procedure",encode q.decl.name),("sourceName",encode q.decl.sourceName),("location",encode q.decl.location)]
@@ -121,7 +155,8 @@ private def body (row : CheckedProc × Result Details) : Value :=
 
 def libraryProtocolReports (p : Checked) : List (String × Value) :=
   let rows := p.procs.filterMap fun q =>
-    if let some outcome := Reference.Library.SharedCell.Creation.assess p q then some (q,outcome.map fun _ => created)
+    if q.decl.sourceName == "task_group" then some (q,taskGroup p q)
+    else if let some outcome := Reference.Library.SharedCell.Creation.assess p q then some (q,outcome.map fun _ => created)
     else if let some outcome := Reference.Library.SharedCell.assess p q then some (q,outcome.map transfers)
     else (Reference.Library.Protocols.assess p q).map fun outcome => (q,outcome.map (details p))
   if rows.isEmpty then [] else

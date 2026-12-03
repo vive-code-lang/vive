@@ -33,9 +33,14 @@ theorem boundaries (h : Layout.Derived l p es trusted summaries objects archive 
   obtain ⟨⟨q,found,_⟩,_⟩ := h.selected.mp mem
   simp [Std.HashMap.contains_eq_isSome_getElem?,found]
 
+def copySet (l : Placement) (boundaries : Std.HashSet String) :=
+  Thunk.mk fun _ => boundaries.filter fun n => (l.prices.getD n none).isSome && !l.convention.banked n
+
 def remask (l : Placement) (s : Selection) :=
   let bs := s.boundaries.filter l.workers.byName.contains
-  {l with boundaries := .ofList bs, entries := bs.filter (keep s.selected), mask := some (Std.HashSet.ofList s.selected)}
+  let boundaries := Std.HashSet.ofList bs
+  {l with boundaries, localCopies := copySet l boundaries
+          entries := bs.filter (keep s.selected), mask := some (Std.HashSet.ofList s.selected)}
 
 def Equivalent (xs ys : List α) := ∀ n, n ∈ xs ↔ n ∈ ys
 
@@ -58,10 +63,11 @@ theorem place (base : Placement.prepare p es trusted summaries objects archive c
   have first : Workers.prepare p (rootsFor (some s) es) trusted archive = .ok w := by
     change Workers.prepare p s.roots _ _ = _
     rw [roots]; exact original
+  have hosts := Layout.change_mask original ok (Selection.mask (some s))
   cases done
   have same := convention prev banks
   unfold Placement.prepare
-  simp only [first,bind,Except.bind,ok,faults,grants,concurrent,isolated,same,writes]
+  simp only [first,bind,Except.bind,hosts,faults,grants,concurrent,isolated,same,writes]
   rfl
 
 theorem prepare (base : Placement.prepare p es trusted summaries objects archive closed none = .ok l)
@@ -70,7 +76,8 @@ theorem prepare (base : Placement.prepare p es trusted summaries objects archive
     Placement.prepare p es trusted summaries objects archive closed (some s) = .ok (trim l s.selected) := by
   have h := Layout.derived base
   have sep : l.boundaries = .ofList l.entries := by rw [full_entries h]; exact h.boundaries
-  rw [place base roots banks,remask,order,boundaries h,←sep]
+  have local_ : copySet l l.boundaries = l.localCopies := Thunk.ext h.localCopies.symm
+  simp only [place base roots banks,remask,order,boundaries h,←sep,local_]
   rfl
 
 theorem worker (l : Placement) : buildWorker (trim l names) o = buildWorker l o := rfl

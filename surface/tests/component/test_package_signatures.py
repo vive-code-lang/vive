@@ -61,6 +61,56 @@ class PackageSignatures(unittest.TestCase):
             self.assertEqual(self.projection(dict(request, entry='extrema.choose'), Path(temporary)),
                              {'signatures': [row]})
 
+    def test_dotted_local_module_keeps_its_forwarded_grant_in_both_manifest_orders(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            pkg = folder / 'pkg'
+            pkg.mkdir()
+            (pkg / 'owner.a.vive').write_text('module owner.a; pub id(x:Bool)->Bool !{spawn} { return x; }')
+            (pkg / 'a.vive').write_text('module a; pub id(x:Bool)->Bool { return false; }')
+            (pkg / 'client.vive').write_text('module client; import owner.a as q; pub pick = q.id();')
+            for order in (('owner.a', 'a', 'client'), ('a', 'owner.a', 'client')):
+                with self.subTest(order=order):
+                    manifest = '[package]\nname="owner"\nversion="1"\n'
+                    for name in order:
+                        manifest += f'[[module]]\nname="{name}"\nsurface=["{name}.vive"]\n'
+                    (pkg / 'vive.toml').write_text(manifest)
+                    row = self.invoke(folder, 'signature', pkg, '--entry', 'client.pick')['signatures'][0]
+                    self.assertEqual(row['effects'], ['spawn'])
+                    result = self.invoke(folder, 'run', pkg, '--entry', 'client.pick', '--inputs', '1')
+                    self.assertEqual(result['result'], 1)
+
+    def test_shared_grant_survives_a_separately_typed_implementation(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            pkg = folder / 'pkg'
+            pkg.mkdir()
+            (pkg / 'vive.toml').write_text(
+                '[package]\nname="shared"\nversion="1"\n'
+                '[[module]]\nname="lib"\ninterface="api.vive"\nsurface=["impl.vive"]\n')
+            api, impl = pkg / 'api.vive', pkg / 'impl.vive'
+            head = 'module lib; pub domain N = 0..7; pub leaf(x:N)->N'
+            api.write_text(head + ' !{spawn};')
+            relay = 'pub relay(x:N)->N { return leaf(x); }'
+            for bound in ('', '!{}'):
+                with self.subTest(bound=bound):
+                    impl.write_text(f'module lib; leaf(x:N)->N {bound} {{ return x; }} ' + relay)
+                    self.assertIn('S_EFFECT', self.invoke(folder, 'check', pkg, expected=1))
+
+            impl.write_text('module lib; leaf(x:N)->N !{} { return x; }')
+            row = self.invoke(folder, 'signature', pkg, '--entry', 'lib.leaf')['signatures'][0]
+            self.assertEqual(row['effects'], ['spawn'])
+            transitive = ('module lib; leaf(x:N)->N !{} { return helper(x); } '
+                          'helper(x:N)->N !{spawn} { return x; }')
+            impl.write_text(transitive)
+            self.assertIn('S_EFFECT', self.invoke(folder, 'check', pkg, expected=1))
+            impl.write_text(transitive.replace(' !{}', ''))
+            self.invoke(folder, 'check', pkg)
+
+            api.write_text(head + ';')
+            impl.write_text('module lib; leaf(x:N)->N !{spawn} { return x; }')
+            self.assertIn('S_EFFECT', self.invoke(folder, 'check', pkg, expected=1))
+
     def test_Source_reports_declared_and_private_inferred_requirements(self):
         cases = json.loads((PACKET / 'EFFECT_CASES.json').read_text())['source']
         original = (PACKET / cases['file']).read_text()

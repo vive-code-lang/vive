@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ProofReport
 import Vive.Compiler.Rendered.Groups
-import Vive.Compiler.Rendered.Peeling
+import Vive.Compiler.Coverage.Profiles
 import Vive.Compiler.Coverage.RenderedFloating
+import Vive.Compiler.Coverage.RenderedAggregates
 
 namespace Vive.Compiler.Coverage
 open Core ProofReport
@@ -49,21 +50,19 @@ private def variants? (graph : Checked) (l : Native.Lowering) (name : String)
   let raw ← code.toOption
   guard (C.Scalar.Preprocessor.sensitive raw.unit)
   let symbols := providers l
-  let (bounds,claims,assumptions) ← if symbols.isEmpty then do
-      let pair ← (Rendered.Peeling.group graph l name code).toOption
-      pure (groupCounts pair.proof.image.members,
-        ["ViveProofs.Renderer.Peeling.closed_to_c","ViveProofs.Renderer.Peeling.closed_to_source",
-         "ViveProofs.Renderer.Peeling.closed_defined"],[original])
+  let (bounds,method,assumptions) ← if symbols.isEmpty then do
+      let cold ← (Rendered.Target.group false graph l name code).toOption
+      let method ← Variant.find? fun strategy => (Rendered.Profiles.pair strategy cold).isOk
+      pure (groupCounts cold.proof.image.members,method,[original])
     else do
-      let pair ← (Rendered.Peeling.hosted graph l name code).toOption
-      pure (groupCounts pair.proof.chain.image.members,
-        ["ViveProofs.Renderer.Peeling.hosted_to_c","ViveProofs.Renderer.Peeling.hosted_to_source",
-         "ViveProofs.Renderer.Peeling.hosted_defined"],external)
-  let report := proved claims
+      let cold ← (Rendered.Target.hosted false graph l name code).toOption
+      let method ← Variant.find? fun strategy => (Rendered.Profiles.pair strategy cold).isOk
+      pure (groupCounts cold.proof.chain.image.members,method,external)
+  let report := proved (method.workerClaims !symbols.isEmpty)
     ["The selected source and physical C calls have the same terminating statuses, public parameters and host state",
-     "Both outcomes of the optimization directive are checked, including all emitted short-trip loops",
+     "Both outcomes of the optimization directive are checked, including all reached loop bodies",
      "Each C execution prefix avoids modeled undefined operations"]
-    (["Worker cells have the types of the private automatic objects in its C definition"] ++ assumptions ++ stack ++ target)
+    ([method.frame] ++ assumptions ++ stack ++ target)
   let report := if symbols.isEmpty then report else withField report "providerSymbols" (encode symbols)
   return counted report (bounds ++ [("targetProfiles",encode 2)])
 
@@ -113,10 +112,12 @@ private def group (graph : Checked) (l : Native.Lowering) (root : String)
     emitted worker, either directly or using an optimization certificate. -/
 def renderedWorker (graph : Checked) (l : Native.Lowering) (root : String) : Value := Id.run do
   if let some report := renderedFloating? graph l root then return report
+  let unit_ := Thunk.mk fun _ => Rendered.Emitted.read l
+  if let some report := renderedAggregate? graph l root unit_ (Thunk.mk fun _ => providers l) then return report
   let outside := fun (g : Checked) => (g.findProc? root).bind (Native.ScalarC.Workers.outside? · true)
   if let some (pc,why) := outside graph then
     if (outside l.graph).isSome then return unsupported graph root pc why
-  let code := Rendered.Emitted.read l
+  let code := unit_.get
   if let some paired := variants? graph l root code then return paired
   if (l.graph.findProc? root).any Native.ScalarC.Workers.hasCalls then
     let symbols := providers l

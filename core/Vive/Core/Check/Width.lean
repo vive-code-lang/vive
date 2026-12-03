@@ -82,7 +82,7 @@ local macro "shapes" n:term : tactic => `(tactic|
 set_option maxHeartbeats 0 in
 private theorem transfer_shape (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live) (op : Op) :
     Post (both s.size) (transfer scope pc held s op) := by
-  dsimp only [transfer,openPayload,openPositions]
+  dsimp only [transfer,moveFields,openPayload,openPositions]
   split <;> shapes s.size
 
 theorem transfer_width (h : transfer scope pc held s op = .ok (yes,no)) :

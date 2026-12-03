@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
 CORE = ROOT/'core'
 sys.path.insert(0, str(ROOT))
+from surface.tests.cross_layer.fault_diagnostics import FaultDiagnostic
 from surface.tests.cross_layer.processes import run_process
 
 SHAPE_FREEZE = '144130162'
@@ -316,7 +317,7 @@ def render_observer(rows, shape):
     return text
 
 
-def expected_reference(row, shape, provider, sites):
+def expected_reference(row, shape, provider, sites, diagnostic=FaultDiagnostic.AUTHORED):
     projected = project(row['source'], shape)
     fault = row.get('fault_anchor') if row['source']['outcome'] == 'fault' else None
     require(row['source']['outcome'] != 'fault' or fault is not None, 'missing frozen Fault anchor')
@@ -326,7 +327,7 @@ def expected_reference(row, shape, provider, sites):
         matches = [site for site in sites if site['entry']=='surface_export' and
                    site['source_procedure']==fault['procedure'] and site['location']==location]
         require(len(matches)==1 and bool(matches[0]['procedure']), 'ambiguous or missing checked Fault identity')
-        message = location+": fault in procedure '"+matches[0]['procedure']+"'"
+        message = diagnostic.message(matches[0])
     return dict(id=row['id'], **projected, fault=message, allocations=0, owners_created=0,
                 owners_released=[], elements_held=0, byte_regions=[])
 
@@ -345,6 +346,7 @@ def main():
 
     revision, build = git('rev-parse', 'HEAD'), git('rev-parse', args.core_tools_built_from)
     report = dict(status='running', source_revision=revision, core_tools_built_from=build,
+        fault_diagnostic=FaultDiagnostic.AUTHORED,
         source_freeze=git('rev-parse', SOURCE_FREEZE), shape_freeze=git('rev-parse', SHAPE_FREEZE),
         commands=[], programs=[], artifacts=[], reference=[], native=[], provider_admissions=0,
         core_admissions=0, authority_refusals=0, reference_observations=0, native_observations=0,

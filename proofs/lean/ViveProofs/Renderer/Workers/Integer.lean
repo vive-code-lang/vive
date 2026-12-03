@@ -1,0 +1,116 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Workers.Storage
+import ViveProofs.Renderer.Plain.Block
+
+/-! The checked and unconditional integer worker rules use the
+    corresponding physical operands and preserve slot alignment. -/
+
+namespace ViveProofs.Renderer.Workers
+open Vive.Core Native Reference Reference.Machine Arithmetic
+open Vive.C.Scalar
+open ScalarC.Workers (binding)
+open ScalarC.Workers (layout HasType Types ArgType PlainTypes)
+
+variable {q : CheckedProc} {w : Worker} {addr : Address} {store : Store} {slots : Slots}
+variable {op : IntOp} {x y : Arg} {dst pc yes no : Nat} {m : Memory} {pcs : List Nat}
+
+private theorem inputs (tx : ArgType w op.src x) (ty : ArgType w op.src y) (live : Aligned w addr store slots)
+    (hit : q.code[pc]? = some (.step (.scalar dst (.integer op x y)) yes no))
+    (ran : advance graph policy ⟨q,pc,slots⟩ [] m = .ok out) :
+    ∃ a b, InRange op.src a ∧ InRange op.src b ∧ readInteger slots x = .ok (intWord a) ∧ readInteger slots y = .ok (intWord b) := by
+  cases lhs : readInteger slots x with
+  | error e => simp [advance,hit,runOp,scalarResult,lhs,bind,Except.bind] at ran
+  | ok a =>
+    cases rhs : readInteger slots y with
+    | error e => simp [advance,hit,runOp,scalarResult,lhs,rhs,bind,Except.bind] at ran
+    | ok b =>
+      obtain ⟨u,hu,rfl⟩ := live.arg tx lhs
+      obtain ⟨v,hv,rfl⟩ := live.arg ty rhs
+      exact ⟨u,v,hu,hv,rfl,rfl⟩
+
+private theorem target (t : HasType w dst ty) (home : (layout w).place dst = some place) :
+    ∃ v, binding w dst = some v ∧ v.ty = ty ∧ v.place = place := by
+  obtain ⟨v,loc,ty⟩ := Option.map_eq_some'.mp t
+  change (binding w dst).map Variable.place = some place at home
+  rw [loc] at home
+  exact ⟨v,loc,ty,Option.some.inj home⟩
+
+private theorem same_types (types : Types w op dst x y) : op.fn ≠ .cast → op.src = op.dst.rep := by
+  rcases types.2.1 with cast | same
+  · cases h : op.fn <;> simp +decide [h] at cast ⊢
+  · exact fun _ => same
+
+theorem integer_step (types : Types w op dst x y)
+    (c : ScalarC.Certificate (layout w) op x y dst (Vive.C.label yes) (Vive.C.label no) (some block))
+    (onYes : yes ∈ pcs) (onNo : no ∈ pcs) (live : Aligned w addr store slots) (sep : Distinct w addr)
+    (hit : q.code[pc]? = some (.step (.scalar dst (.integer op x y)) yes no))
+    (ran : advance graph policy ⟨q,pc,slots⟩ [] m = .ok out) :
+    ∃ s, block.exec addr store = some s ∧ Related q w pcs addr m out (.running s) := by
+  obtain ⟨a,b,ha,hb,left,right⟩ := inputs types.2.2.2.1 types.2.2.2.2 live hit ran
+  obtain ⟨argX,argY,home⟩ := operands c.inputs
+  obtain ⟨destination,var,ty,homeEq⟩ := target types.2.2.1 home
+  have writable : Writable store addr c.args.dst op.dst.rep := by
+    obtain ⟨v,slot⟩ := live.allocated var
+    exact ⟨v,by simpa [homeEq,ty] using slot⟩
+  have input : Reads store addr c.args op.src op.dst.rep a b :=
+    ⟨live.operand argX left ha, live.operand argY right hb, writable⟩
+  have target := block_correct (yes := Vive.C.label yes) (no := Vive.C.label no)
+    c.selected (same_types types) types.1 input
+  rw [← Option.some.inj c.parsed] at target
+  have logical := advance_integer (p := graph) (policy := policy) (stack := []) (mem := m)
+    ⟨q,pc,slots⟩ hit types.1 ha hb left right
+  cases Except.ok.inj (ran.symm.trans logical)
+  refine ⟨_,target,?_⟩
+  cases h : meaning op a b with
+  | none => exact .next onNo live
+  | some n =>
+    have fit := meaning_range types.1 h
+    have put := live.put sep var (show destination.ty.Fits n from ty.symm ▸ fit) (ty.symm ▸ stored fit)
+    apply Related.next onYes
+    simpa [writeVar, homeEq, ty, written, finish, successor] using put
+
+private theorem boolean_result (cmp : op.fn.compares) (h : meaning op a b = some n) : n = 0 ∨ n = 1 := by
+  obtain ⟨fn,r,d⟩ := op
+  cases fn <;> simp [IntFn.compares] at cmp
+  all_goals simp only [meaning,Option.some.injEq] at h
+  all_goals split at h <;> simp [←h]
+
+private theorem storable (domain : Representable op.dst) (cmp : op.fn.compares → op.dst = .word)
+    (h : meaning op a b = some n) :
+    (ScalarC.Plain.resultType op).Fits n ∧ Payload (ScalarC.Plain.resultType op) (integerValue op.dst (intWord n)) n := by
+  unfold ScalarC.Plain.resultType
+  split
+  · rename_i yes_
+    rw [cmp yes_]
+    exact ⟨(boolean_fits n).mpr (boolean_result yes_ h),rfl,fun _ => rfl⟩
+  · have range := meaning_range domain h
+    exact ⟨range,stored range⟩
+
+theorem plain_step (types : PlainTypes w op dst x y)
+    (c : ScalarC.Plain.Certificate (layout w) op x y dst (Vive.C.label yes) (some block))
+    (onYes : yes ∈ pcs) (live : Aligned w addr store slots) (sep : Distinct w addr)
+    (hit : q.code[pc]? = some (.step (.scalar dst (.integer op x y)) yes no))
+    (ran : advance graph policy ⟨q,pc,slots⟩ [] m = .ok out) :
+    ∃ s, block.exec addr store = some s ∧ Related q w pcs addr m out (.running s) := by
+  obtain ⟨domain,shape,cmp,dest,tx,ty⟩ := types
+  obtain ⟨a,b,ha,hb,left,right⟩ := inputs tx ty live hit ran
+  obtain ⟨argX,argY,home⟩ := operands c.inputs
+  obtain ⟨destination,var,ty_,homeEq⟩ := target dest home
+  obtain ⟨old,slot⟩ := live.allocated var
+  rw [homeEq,ty_] at slot
+  have store_ (h : op.fn.compares = false) : ScalarC.Plain.resultType op = .fixed op.dst.rep := by
+    simp [ScalarC.Plain.resultType,h]
+  obtain ⟨n,answer,exec⟩ := Plain.runs (yes := Vive.C.label yes) c.selected shape store_
+    (live.operandIn argX left ha []) (live.operandIn argY right hb []) slot
+  rw [←Option.some.inj c.parsed] at exec
+  have trace := advance_integer (p := graph) (policy := policy) (stack := []) (mem := m)
+    ⟨q,pc,slots⟩ hit domain ha hb left right
+  rw [answer] at trace
+  cases Except.ok.inj (ran.symm.trans trace)
+  refine ⟨_,exec,?_⟩
+  obtain ⟨range,output⟩ := storable domain cmp answer
+  have put := live.put sep var (ty_.symm ▸ range) (ty_.symm ▸ output)
+  apply Related.next onYes
+  simpa [writeVar,homeEq,ty_,Plain.effect,successor] using put
+
+end ViveProofs.Renderer.Workers

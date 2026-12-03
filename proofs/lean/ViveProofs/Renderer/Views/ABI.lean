@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.ABI.Response
+import ViveProofs.Renderer.Views.Group.Fuel
 
 /-! # Public byte-view calls in emitted C
 
@@ -19,7 +20,7 @@ open C.Views (Admitted Heap)
 open C.Views.Public (Wrapper)
 open Renderer.Optimization (Observation Completed)
 variable {req : Compiler.Rendered.Request} {source : Checked} {root header : String}
-variable (a : Artifact req source root) {clang : Bool}
+variable (a : Artifact req source root origin) {clang : Bool}
 variable (rt : C.Views.Runtime.Checked clang header) (macros : C.Scalar.Helpers)
 variable {h : Caller} {m final : Memory} {policy : RunPolicy} {fuel : Nat} {obs : Observation} {reply : Reply} {heap : Heap}
 
@@ -33,7 +34,7 @@ structure Effect (w : Wrapper) (h : Caller) (m : Memory) (obs : Observation) (fi
   publication : Response w h obs final reply heap
 
 include rt in
-theorem rejected (e : Emission req source root) (bad : ¬ Admitted h.addresses e.header.wrapper.regions) :
+theorem rejected (e : Emission req source root origin) (bad : ¬ Admitted h.addresses e.header.wrapper.regions) :
     run e.product clang header macros fuel h heap = .returned (decline e.header.wrapper) heap := by
   have pass := e.header.checks.linked (Runtime.linked rt macros) h.addresses
   simp [run,e.header.last,e.header.parsed,rt.parsed,call,pass,bad]
@@ -41,10 +42,10 @@ theorem rejected (e : Emission req source root) (bad : ¬ Admitted h.addresses e
 include rt in
 private theorem entered (good : Admitted h.addresses a.header.wrapper.regions) :
     run a.product clang header macros fuel h heap = finish a.header.wrapper h
-      (C.Views.runWorker a.image.definition.text fuel (h.actuals a.header.wrapper.outputs.length) heap) := by
+      (C.Views.Program.invoke a.product.unit.definitions a.header.wrapper.target fuel (h.actuals a.header.wrapper.outputs.length) heap) := by
   have pass := (a.header.checks.linked (Runtime.linked rt macros) h.addresses).mpr good
-  simp [run,a.header.last,a.header.parsed,rt.parsed,call,pass,invoke,a.image.located,a.arguments,
-    C.Views.runWorker,a.image.definition.parsed]
+  simp [run,a.header.last,a.header.parsed,rt.parsed,call,pass,invoke,a.image.resolved,a.arguments,
+    C.Views.Program.invoke,C.Views.Program.resolved]
 
 private theorem exposure (ok : Supplied a.header.wrapper h m) (body : a.represents good c obs final)
     (edits : Interleaving.Confined (footprint a.image.definition.worker.params (h.actuals a.header.wrapper.outputs.length)) m final) :
@@ -65,12 +66,20 @@ theorem returns (source_ : Completed source a.original policy (h.logical a.heade
   obtain ⟨reply,heap,done,effect⟩ := exposure a ok body edits
   exact ⟨fuel,reply,heap,by rw [entered a rt macros ok.admitted,ran]; exact done,effect⟩
 
+theorem returns_more (done : run a.product clang header macros fuel h m.regions = .returned reply heap) (more : fuel ≤ k) :
+    run a.product clang header macros k h m.regions = .returned reply heap := by
+  rw [entered a rt macros ok.admitted] at done ⊢
+  cases ran : C.Views.Program.invoke a.product.unit.definitions a.header.wrapper.target fuel (h.actuals a.header.wrapper.outputs.length) m.regions <;>
+    rw [ran] at done <;> try contradiction
+  rw [Group.invoke_more ran more]
+  exact done
+
 /-- Every public C reply describes an actual completed source call. -/
 theorem reflects (policy : RunPolicy) (ret : run a.product clang header macros fuel h m.regions = .returned reply heap) :
     ∃ seen after, Completed source a.original policy (h.logical a.header.wrapper.outputs.length) m seen after ∧
       Effect a.header.wrapper h m seen after reply heap := by
   rw [entered a rt macros ok.admitted] at ret
-  cases ran : C.Views.runWorker a.image.definition.text fuel (h.actuals a.header.wrapper.outputs.length) m.regions <;>
+  cases ran : C.Views.Program.invoke a.product.unit.definitions a.header.wrapper.target fuel (h.actuals a.header.wrapper.outputs.length) m.regions <;>
     rw [ran] at ret <;> try contradiction
   obtain ⟨result,final,src,rfl,body,edits⟩ := a.c_to_source ok.args.entry policy ran
   obtain ⟨out,after,done,effect⟩ := exposure a ok body edits
@@ -92,7 +101,7 @@ theorem source_iff (policy : RunPolicy) :
 theorem defined (fuel : Nat) : run a.product clang header macros fuel h m.regions ≠ .undefined := by
   let policy : RunPolicy := {}
   rw [entered a rt macros ok.admitted]
-  cases ran : C.Views.runWorker a.image.definition.text fuel (h.actuals a.header.wrapper.outputs.length) m.regions with
+  cases ran : C.Views.Program.invoke a.product.unit.definitions a.header.wrapper.target fuel (h.actuals a.header.wrapper.outputs.length) m.regions with
   | running _ => simp [finish]
   | undefined => exact (a.defined ok.args.entry policy fuel ran).elim
   | returned _ _ _ =>

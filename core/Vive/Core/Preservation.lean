@@ -55,7 +55,7 @@ theorem bodies_eq (p : Checked) (n : String) :
     | cons q qs ih =>
       simp only [List.foldr_cons,Std.HashMap.getElem?_insert,List.find?_cons]
       cases (q.decl.name == n) <;> simp [ih]
-  simp only [bodies,Thunk.get,Checked.proceduresByName,lookup,Checked.findProc?_eq,bind]
+  simp only [bodies,bodies.lookup,Thunk.get,Checked.proceduresByName,lookup,Checked.findProc?_eq,bind]
 
 theorem bodies_none (found : p.procs.find? (·.decl.name == n) = some q)
     (native : q.decl.nativeLeaf.isSome) : bodies p n = none := by

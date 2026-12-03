@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Link
 import Vive.Core.Reference.Provider.Environment
-import ViveProofs.Execution.Image
+import ViveProofs.Execution.Accounting
 import ViveProofs.Execution.Dispatch
 import ViveProofs.Execution.Ledger
 import ViveProofs.Execution.Frames
@@ -24,27 +24,11 @@ open FrameOccupancy.Composition (Certificate Inputs Outputs)
 open Ownership (Asset Balance Appends remaining)
 open Machine (frame)
 
-/-- The resources that cross the procedure boundary back to its caller. -/
-noncomputable def publicAssets (d : Proc) (result : Option (Bool × Slots)) (a : Asset) : Nat :=
-  match result with
-  | none => 0
-  | some (_, slots) => weight a.slot (slots.toList.take d.args.length)
-
 /-- All resources of a returned frame are in the parameter slots. -/
 theorem publicAssets_return {records : List Record} {d : Proc} {args slots : Slots} {ok : Bool}
     (returned : Outputs records d args ok slots) (a : Asset) :
-    publicAssets d (some (ok, slots)) a = a.frame slots := by
-  have locals : weight a.slot (slots.toList.drop d.args.length) = 0 := by
-    apply weight.zero
-    intro v hit
-    obtain ⟨i, inside, rfl⟩ := List.getElem_of_mem hit
-    have bound : d.args.length + i < slots.size := by simp at inside; omega
-    rw [List.getElem_drop, Array.getElem_toList, ← getElem!_pos slots _ bound]
-    exact returned.free a (Nat.le_add_right ..)
-  change _ = weight a.slot slots.toList
-  conv => rhs; arg 2; rw [← List.take_append_drop d.args.length slots.toList]
-  rw [weight.append, locals, Nat.add_zero]
-  rfl
+    publicAssets d (some (ok, slots)) a = a.frame slots :=
+  publicAssets_of_publicOnly (fun a _ past => returned.free a past) a
 
 /-- A successful or refused call satisfies the corresponding declared exit,
 including its loan origins. On a fault, there are no surviving result slots.
@@ -55,35 +39,11 @@ structure Exit (records : List Record) (d : Proc) (args : Slots) (m : Memory)
   outputs : ∀ ok slots, result = some (ok, slots) → Outputs records d args ok slots
   ledger : Ledger (fun a => a.frame args) m (publicAssets d result) n
 
-/-- The disposal check recognizes each declared parameter layout as non-owning.
-It checks scalars and views directly and descends into product and variant fields. -/
-abbrev NonOwning (records : List Record) (d : Proc) : Prop :=
-  d.args.all (fun s => Ownership.disposable records (.data (FrameOccupancy.Composition.layout records s.ty))) = true
-
-open FrameOccupancy.Composition in
-private theorem NonOwning.parameters {records : List Record} {d : Proc} {slots : Slots}
-    (signature : NonOwning records d) (live : Slot → Bool)
-    (present : ∀ (i : Nat) s, d.args[i]? = some s → slots[i]?.join.isSome = live s)
-    (stored : ∀ (i : Nat) s, d.args[i]? = some s → live s = true →
-      ∃ v, slots[i]! = some v ∧ Shaped records (layout records s.ty) v) (a : Asset) :
-    weight a.slot (slots.toList.take d.args.length) = 0 := by
-  apply weight.zero
-  intro val hit
-  obtain ⟨i, inside, rfl⟩ := List.getElem_of_mem hit
-  obtain ⟨formal, bound⟩ : i < d.args.length ∧ i < slots.size := by
-    simp at inside
-    omega
-  have found := getElem?_pos d.args i formal
-  rw [List.getElem_take, Array.getElem_toList, ← getElem!_pos slots i bound]
-  refine Ownership.omitted (args := slots) (fact := .possible (layout records d.args[i].ty)) a ?_
-    (List.all_eq_true.mp signature _ (List.getElem_mem formal))
-  intro v occupied
-  have active : live d.args[i] = true := by
-    rw [← present i _ found, ← CallInventory.value_eq_join, occupied]
-    rfl
-  obtain ⟨_, cell, shaped⟩ := stored i _ found active
-  cases Option.some.inj (cell.symm.trans occupied)
-  exact shaped
+theorem Exit.typed (h : Exit rs d args m result n) : TypedExit rs d args m result n := by
+  refine ⟨?_,h.ledger⟩
+  intro ok slots done
+  have out := h.outputs ok slots done
+  exact ⟨Typed.output_parameters out,fun a _ past => out.free a past⟩
 
 /-- With a non-owning signature, a completed success, refusal or fault
 returns the initial capacity and adds exactly one receipt for every ID
@@ -91,23 +51,8 @@ the call allocated. The permutation allows disposal in any order. -/
 theorem Exit.releases {records : List Record} {d : Proc} (done : Exit records d args m result n)
     (inputs : Inputs records d args) (signature : NonOwning records d) :
     (newReleases m n).Perm (List.range' m.owners (n.owners - m.owners)) ∧
-    newHandleReleases m n = [] ∧ n.held = m.held := by
-  have entered : (fun a : Asset => a.frame args) = (fun _ => 0) := by
-    funext a
-    have init := signature.parameters Slot.live inputs.present inputs.stored a
-    simpa [Asset.frame, ← inputs.arity] using init
-  have returned : publicAssets d result = (fun _ => 0) := by
-    cases result with
-    | none => rfl
-    | some r =>
-      obtain ⟨ok, slots⟩ := r
-      have observed := done.outputs ok slots rfl
-      funext a
-      exact signature.parameters (d.liveOnExit ok) observed.returned.present
-        (fun _ _ found live => observed.stored found live) a
-  have kept := done.ledger
-  rw [entered, returned] at kept
-  exact kept.empty
+    newHandleReleases m n = [] ∧ n.held = m.held :=
+  done.typed.releases inputs signature
 
 private theorem finish {result : Machine.Stop}
     (balance : Balance (fun a => a.frame args) m (remaining (.stop result n)) n)

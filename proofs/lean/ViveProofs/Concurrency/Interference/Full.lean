@@ -3,6 +3,7 @@ import ViveProofs.Concurrency.Interference.Full.Completion
 import ViveProofs.Concurrency.Interference.Full.Calls
 import ViveProofs.Concurrency.Interference.Calls
 import Vive.Core.Reference.Interleaving.Authority.Check
+import Vive.Core.Reference.Interleaving.Bridge.Arms
 
 /-! # Agreement of the complete scheduled outcome
 
@@ -15,9 +16,7 @@ open Vive.Core Reference Interleaving
 open FrameOccupancy.Composition (Inputs)
 open Confluence (thread)
 
-private def plausible (p : Checked) (name : String) := (bodies p name).toOption.any (part · (isolated p))
-
-def profile (p : Checked) := eachGate p fun site => plausible p site.left.name || plausible p site.right.name
+export Vive.Core.Reference.Interleaving.Bridge.Arms (plausible profile)
 
 private theorem side (taken : plausible p name) (seen : Machine.findProc p name = .ok q)
     (tree : Hosted.Visits source p names policy q args t) (act : Hosted.focus branch t = some a) :
@@ -39,22 +38,9 @@ theorem profile.independent (fit : profile p) (tree : Hosted.Visits source p nam
     · obtain ⟨z,h,k⟩ := Free.commutes (side y right r two) rs ls
       exact ⟨z,k,h⟩
 
-structure Certificate (source : Program) (p : Checked) (name : String) where
-  scope : Hosted.Unwind source p name
-  runnable : Runnable.Certificate source p scope.proc scope.frame.names
-  closed : p.procs.all (·.decl.nativeLeaf.isNone)
-  compatible : profile p
-
-def certify (source : Program) (p : Checked) (name : String) : Result (Certificate source p name) := do
-  if profile : profile p then
-    if closed : p.procs.all (·.decl.nativeLeaf.isNone) then
-      let frame ← (FrameOccupancy.Composition.certifySupplied source p name).mapError reprStr
-      let scope ← (Hosted.unwind frame).mapError reprStr
-      let authority ← (Authority.certify p).mapError reprStr
-      let run ← (Runnable.certify source p name scope.proc scope.frame.names scope.resolved authority).mapError reprStr
-      return ⟨scope,run,closed,profile⟩
-    throw "the graph has native providers"
-  throw "a dispatch requires a commutation proof for both arms"
+abbrev Certificate := Vive.Core.Reference.Interleaving.Bridge.Arms.Certificate
+def certify (source : Program) (p : Checked) (name : String) : Result (Certificate source p name) :=
+  Vive.Core.Reference.Interleaving.Bridge.Arms.certify source p name
 
 theorem Certificate.connect (cert : Certificate src p name) (typed : Inputs p.records cert.scope.proc.decl args) :
     Connection (Source.entry p cfg policy cert.scope.proc args m) := by

@@ -117,7 +117,7 @@ private theorem entry_present {slot : Slot} (ran : Check.entrySlot d slot = .ok 
     simp [Check.entrySlot, source, root, bind, Except.bind, pure, Except.pure] at ran
   all_goals try (subst state; rfl)
   rename_i named
-  cases found : declaredLoan d named <;> simp [found] at ran
+  cases found : declaredLoan d named <;> simp [found,Except.mapError] at ran
   subst state
   rfl
 
@@ -144,36 +144,11 @@ private theorem entry_map {d : Proc} {states : Check.Live}
     subst states
     simpa using entry_bits made
 
-private theorem checkedEach {items : List α} {body : α → PUnit → Result (ForInStep PUnit)}
-    {duty : α → Prop}
-    (visit : ∀ x step, body x () = .ok step → step = .yield () ∧ duty x)
-    (ran : forIn items () body = .ok ()) : ∀ x ∈ items, duty x := by
-  induction items with
-  | nil => simp
-  | cons head tail ih =>
-    rw [List.forIn_cons] at ran
-    obtain ⟨step,checked,rest⟩ := Result.bind_ok ran
-    obtain ⟨rfl,holds⟩ := visit head step checked
-    exact List.forall_mem_cons.mpr ⟨holds,ih rest⟩
-
 theorem declared_locals (ran : Check.checkSlotDeclarations p d = .ok ()) :
     ∀ slot ∈ d.locals, slot.live = slot.byteSource.isSome ∧ slot.byteSource.all (·.admitted d.args) = true := by
-  unfold Check.checkSlotDeclarations at ran
-  obtain ⟨_,_,ran⟩ := Result.bind_ok ran
-  obtain ⟨_,_,ran⟩ := Result.bind_ok ran
-  obtain ⟨u,locals,_⟩ := Result.bind_ok ran
-  cases u
-  refine checkedEach (duty := fun slot : Slot => slot.live = slot.byteSource.isSome ∧ slot.byteSource.all (·.admitted d.args) = true) ?_ locals
-  intro slot step good
-  cases source : slot.byteSource with
-  | none =>
-    cases live : slot.live <;>
-      by_cases loan : (slot.origins.isSome && (slot.ty.scopedRoots? p.records).isNone) = true <;>
-      by_cases view : slot.ty.isByteView = true <;>
-      simp [source, live, loan, view, bind, Except.bind, pure, Except.pure, throw, MonadExceptOf.throw] at good ⊢ <;> exact good.symm
-  | some b =>
-    cases live : slot.live <;> cases valid : b.admitted d.args <;> by_cases bytes : (slot.ty == .bytes) = true <;>
-      simp [source, live, valid, bytes, bind, Except.bind, pure, Except.pure, throw, MonadExceptOf.throw] at good ⊢ <;> exact good.symm
+  intro slot member
+  have valid := Check.initial_locals ran slot member
+  exact ⟨valid.live,valid.admitted⟩
 
 /-- Live read-only byte parameters hold concrete byte descriptors. -/
 def ByteInputs (d : Proc) (args : Slots) : Prop :=

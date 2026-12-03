@@ -4,6 +4,7 @@ import ViveProofs.Exports.Conversion.BFloat16
 import ViveProofs.Exports.Conversion.Binary16
 import ViveProofs.Exports.Conversion.Order
 import ViveProofs.Exports.Floating.Integer
+import ViveProofs.Exports.Floating.Runtime
 import ViveProofs.Exports.Floating.SquareRoot
 import ViveProofs.Renderer.Floating.Conversion.Signed
 import ViveProofs.Renderer.Floating.Conversion.Unsigned
@@ -125,11 +126,13 @@ private def arithmeticFiles (p : Vive.IEEE.Precision) (op : String) : Vive.Sourc
 
 open Vive.Compiler.Correspondence.Conversion in
 private def checkPublicFloating (files : Vive.Source.Files) (name : String)
-    (header : Vive.C.Floating.Header.Certificate profile text) (formula? : Option (Σ n : Nat, Schema n)) : IO Unit := do
+    (headers : Array (Σ profile, Vive.Core.Native.FloatingC.Export.Headers profile text envText)) (formula? : Option (Σ n : Nat, Schema n)) : IO Unit := do
   let request := { symbol := "vive_" ++ name : ViveProofs.Exports.Request }
   let c ← IO.ofExcept (ViveProofs.Exports.Floating.certifyFile files name request)
   let worker := c.artifact.call.image
-  let some _ := c.artifact.call.withHeader? header | throw <| IO.userError s!"missing strict binding for {name}"
+  for ⟨profile, runtime⟩ in headers do
+    let some _ := c.artifact.call.withRuntime? runtime
+      | throw <| IO.userError s!"missing IEEE runtime binding for {name} on {repr profile.target}"
   unless c.artifact.stable && decide worker.Forward do throw <| IO.userError s!"expected terminating source correspondence for {name}"
   if let some ⟨_, s⟩ := formula? then
     let some _ := s.program? c.translation.selected.graph c.artifact.original
@@ -138,7 +141,14 @@ private def checkPublicFloating (files : Vive.Source.Files) (name : String)
 open Vive.Compiler.Correspondence.Conversion in
 run_cmd do
   let text ← IO.FS.readFile "../../core/runtime/ieee.h"
-  let some header := Vive.C.Floating.Header.inspect? {} text | throwError "invalid runtime header"
+  let envText ← IO.FS.readFile "../../core/runtime/ieee_control.h"
+  let mut headers : Array (Σ profile, Vive.Core.Native.FloatingC.Export.Headers profile text envText) := #[]
+  let targets := [Vive.C.Floating.Control.Target.x86, .arm, .riscv none, .riscv (some 32), .riscv (some 64), .riscv (some 128), .other]
+  for target in targets do
+    let profile : Vive.C.Floating.Header.Profile := { target }
+    let some h := Vive.Core.Native.FloatingC.Export.headers? profile text envText
+      | throwError "invalid runtime header on {repr target}"
+    headers := headers.push ⟨profile, h⟩
   let roots := [
     ("core/bench/ieee/sqrt.vive", "root32", some (Floating.sqrt .binary32)),
     ("core/bench/ieee/sqrt.vive", "root64", some (Floating.sqrt .binary64)),
@@ -154,10 +164,26 @@ run_cmd do
     ("core/spec/examples/sqrt-zero.vive", "main", none)]
   for (path, name, expr) in roots do
     let files ← Vive.Source.load ("../../" ++ path)
-    checkPublicFloating files name header (expr.map (fun s => ⟨1,s⟩))
+    checkPublicFloating files name headers (expr.map (fun s => ⟨1,s⟩))
+  let mix ← Vive.Source.load "../../core/bench/declarations/finite-float.vive"
+  for p in [Vive.IEEE.Precision.binary32, .binary64] do
+    let name := "biquad_" ++ p.spelling ++ "_mix"
+    discard <| IO.ofExcept (ViveProofs.Renderer.Floating.Group.certifyFile mix name)
+    checkPublicFloating mix name headers (some ⟨4, Floating.mix p⟩)
   let ops := [("add", Vive.IEEE.Binary.add), ("sub", .sub), ("mul", .mul), ("div", .div)]
   for p in [Vive.IEEE.Precision.binary32, .binary64] do
     for (code, op) in ops do
-      checkPublicFloating (arithmeticFiles p code) "eval" header (some ⟨2, Floating.binary p op⟩)
-    checkPublicFloating (arithmeticFiles p "fma") "eval" header (some ⟨3, Floating.fma p⟩)
-  IO.println s!"Certified mixed public C result stores on {roots.length} repository functions and both typed precisions for all five arithmetic operations."
+      checkPublicFloating (arithmeticFiles p code) "eval" headers (some ⟨2, Floating.binary p op⟩)
+    checkPublicFloating (arithmeticFiles p "fma") "eval" headers (some ⟨3, Floating.fma p⟩)
+  IO.println s!"Certified mixed public C result stores on {roots.length + 2} repository functions and both typed precisions for all five arithmetic operations on {targets.length} runtime profiles."
+
+run_cmd do
+  let body := "proc eval in x:f32 result?:f32 ok = result err =\n" ++
+    "  locals t:word scale:f32 ratio:f32\n  set t 1\n  add t t 1\n  fp.of_word scale t\n" ++
+    "  fp.div ratio x x\n  fp.mul scale ratio scale\n  fp.add result scale ratio\n  return ok\nend\n"
+  let files := { texts := [("ratio.vive",body)] : Vive.Source.Files }
+  let file ← IO.ofExcept (ViveProofs.Exports.Floating.certifyFile files "eval" {symbol := "vive_ratio"})
+  let some form := file.artifact.common? | throwError "missing source and optimized payload comparison"
+  unless form.kind == .nan .typed .binary32 && file.artifact.stable do
+    throwError "expected permitted binary32 outputs for reused division result"
+  IO.println "Certified the full IEEE result set through optimization of a reused binary32 quotient."

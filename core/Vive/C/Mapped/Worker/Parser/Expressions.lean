@@ -50,7 +50,8 @@ private def direct (ty : CType) (path : Path) : Option Projection :=
   | .object _ => some (.pointer path)
   | .text => some (.descriptor true path)
   | .sequence => some (.descriptor false path)
-  | .word => none
+  | .word => some (.word path)
+  | .product .. => none
 
 private def ordinary (vars : Vars) (ty : CType) (e : Scalar.Expr) : Option Expr := do
   if let some x := operand vars e then return .value x
@@ -64,8 +65,14 @@ private def ordinary (vars : Vars) (ty : CType) (e : Scalar.Expr) : Option Expr 
       if let some i := vars.id? p then return .length i
     let (src,fields) ← path vars obj
     return .field src (← direct ty fields)
-  | .binary .add x y => return .add (← operand vars x) (← operand vars y)
-  | _ => none
+  | .literal .int z =>
+    guard (ty == .flag && (z == 0 || z == 1))
+    return .literal (z != 0)
+  | .binary .ne x y =>
+    let .reg a ← operand vars x | none
+    let .reg b ← operand vars y | none
+    return .different a b
+  | term => return .numeric term
 
 def expression (vars : Vars) (ty : CType) : Tokens → Option (Expr × Tokens)
   | .symbol "(" :: .name "vv_slice" :: .symbol ")" :: .symbol "{" :: ts => span vars false ts

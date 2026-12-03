@@ -9,13 +9,17 @@ open ViveProofs.Packages.Units (Row)
 
 variable {l r : Placement} {s : Selection} {o : RecipeOptions} {out : LinkPlan} {ws hs : List Row}
 
+def Same (a b : Std.HashSet String) := ∀ n, a.contains n = b.contains n
+
 structure Reordered (l r : Placement) : Prop where
   workers : r.workers = l.workers
   convention : r.convention = l.convention
   dependencies : r.dependencies = l.dependencies
   closed : r.closed = l.closed
   mask : r.mask = l.mask
-  boundaries : ∀ n, r.boundaries.contains n = l.boundaries.contains n
+  boundaries : Same r.boundaries l.boundaries
+  locals : r.localRoots = l.localRoots
+  copies : Same r.localCopies.get l.localCopies.get
   entries : Equivalent r.entries l.entries
   prices : r.prices = l.prices
   nodes : r.nodes = l.nodes
@@ -24,31 +28,44 @@ structure Reordered (l r : Placement) : Prop where
 theorem reorder (h : Layout.Derived l p es trust summaries objects archive closed none) (order : Equivalent s.boundaries l.entries) :
     Reordered (trim l s.selected) (remask l s) := by
   have valid := active h order
-  refine ⟨rfl,rfl,rfl,rfl,rfl,fun n => ?_,fun n => ?_,rfl,rfl,rfl⟩
-  · apply Bool.eq_iff_iff.mpr
-    simp only [remask,trim,valid,Std.HashSet.contains_ofList,List.contains_iff_mem,order n,←Std.HashSet.mem_iff_contains]
+  have keys : Same (remask l s).boundaries l.boundaries := by
+    intro n
+    apply Bool.eq_iff_iff.mpr
+    simp only [remask,valid,Std.HashSet.contains_ofList,List.contains_iff_mem,order n,←Std.HashSet.mem_iff_contains]
     rw [h.selected,h.boundary]
     simp [Layout.Requested]
+  refine ⟨rfl,rfl,rfl,rfl,rfl,keys,rfl,fun n => ?_,fun n => ?_,rfl,rfl,rfl⟩
+  · change ((copySet l (remask l s).boundaries).get).contains n = l.localCopies.get.contains n
+    rw [h.localCopies]
+    exact ((Std.HashSet.Equiv.of_forall_contains_eq keys).filter _).contains_eq
   · simp only [remask,trim,valid,List.mem_filter,order n]
 
 namespace Reordered
 variable (h : Reordered l r)
 include h
 
-theorem copies : r.copies = l.copies := by
-  funext opt n
-  unfold Placement.copies
-  rw [h.workers,h.dependencies,h.prices,loopBodies_congr h.boundaries]
+theorem localImports (n : String) : r.localImports n = l.localImports n := by
+  unfold Placement.localImports
+  rw [h.locals,h.convention]
 
-theorem part : r.part = l.part := by
-  funext options cp member n
+theorem importSet (opt : Bool) (n : String) : Same (r.copies opt n).1 (l.copies opt n).1 ∧
+    (r.copies opt n).2 = (l.copies opt n).2 := by
+  unfold Placement.copies
+  rw [h.workers,h.dependencies,h.prices,h.localImports,loopBodies_congr h.boundaries]
+  split
+  · exact ⟨h.copies,rfl⟩
+  · exact ⟨fun _ => rfl,rfl⟩
+
+theorem part (n : String) : r.part o (r.copies o.optimize n).1 n = l.part o (l.copies o.optimize n).1 n := by
+  funext k
   unfold Placement.part
-  rw [h.workers,h.dependencies,h.facts,h.boundaries]
+  rw [h.workers,h.dependencies,h.facts,h.boundaries k,h.localImports,(h.importSet _ n).1 k]
 
 theorem worker : buildWorker r o = buildWorker l o := by
   funext n
   unfold buildWorker Placement.gather
-  rw [h.copies,h.part,h.workers,h.convention]
+  dsimp only
+  rw [h.part,(h.importSet _ n).2,h.workers,h.convention]
 
 theorem wrapper : buildWrapper r o = buildWrapper l o := by
   have inline : r.inlineBodies = l.inlineBodies := by
@@ -57,12 +74,12 @@ theorem wrapper : buildWrapper r o = buildWrapper l o := by
     simp only [h.workers,h.dependencies,h.closed,h.convention]
   funext e
   unfold buildWrapper
-  simp only [inline,h.workers,h.convention,h.facts,h.boundaries]
+  simp only [inline,h.workers,h.convention,h.facts,show ∀ n, r.boundaries.contains n = l.boundaries.contains n from h.boundaries]
 
 theorem host : buildHost r o = buildHost l o := by
   funext e
   unfold buildHost Placement.hostDefinition
-  simp only [h.worker,h.wrapper,h.workers,h.convention,h.boundaries]
+  simp only [h.worker,h.wrapper,h.workers,h.convention,show ∀ n, r.boundaries.contains n = l.boundaries.contains n from h.boundaries]
 
 theorem hosts : r.hosts es = l.hosts es := by unfold Placement.hosts; rw [h.mask]
 
@@ -80,12 +97,10 @@ theorem equivalent_rows {f : α → Result β} (h : Equivalent xs ys) (old : ys.
   rw [mapM_iff old,mapM_iff made]
   simp only [show ∀ x, x ∈ xs ↔ x ∈ ys from h]
 
-theorem Reordered.produced (h : Reordered l r) (whole : Products.Produced l es o ws hs) :
-    ∃ next, Products.Produced r es o next hs ∧ Equivalent next ws := by
-  obtain ⟨next,made,same⟩ := equivalent_rows h.entries whole.workers
-  rw [←h.worker] at made
-  have pub : (r.hosts es).mapM (buildHost r o) = .ok hs := by rw [h.hosts,h.host]; exact whole.hosts
-  refine ⟨next,⟨made,pub,?_⟩,same⟩
+theorem remade (whole : Products.Produced l es o ws hs) (same : Equivalent next ws)
+    (made : r.entries.mapM (buildWorker r opts) = .ok next) (pub : (r.hosts exports).mapM (buildHost r opts) = .ok hs) :
+    Products.Produced r exports opts next hs := by
+  refine ⟨made,pub,?_⟩
   obtain ⟨_,valid,cross⟩ := List.pairwise_append.mp whole.compatible
   refine List.pairwise_append.mpr ⟨?_,valid,fun a m => cross a ((same a).mp m)⟩
   apply List.pairwise_iff_getElem.mpr
@@ -93,6 +108,13 @@ theorem Reordered.produced (h : Reordered l r) (whole : Products.Produced l es o
   obtain ⟨_,_,_,cert⟩ := whole.worker ((same _).mp (List.getElem_mem hj))
   have private_ : next[j].1.host = false := cert.internal
   exact Bool.noConfusion (private_.symm.trans public_)
+
+theorem Reordered.produced (h : Reordered l r) (whole : Products.Produced l es o ws hs) :
+    ∃ next, Products.Produced r es o next hs ∧ Equivalent next ws := by
+  obtain ⟨next,made,same⟩ := equivalent_rows h.entries whole.workers
+  rw [←h.worker] at made
+  have pub : (r.hosts es).mapM (buildHost r o) = .ok hs := by rw [h.hosts,h.host]; exact whole.hosts
+  exact ⟨next,remade whole same made pub,same⟩
 
 structure Agreement (l r : LinkPlan) : Prop where
   units : Equivalent r.units l.units
