@@ -243,10 +243,11 @@ def build(args, packages, store, work, compiler, compiler_id):
         return json.loads(dest.read_bytes()), None
     if args.action == "interface":
         header = images.header(root)
+        public = {m["signature"]["name"]: m for m in header["members"] if not m["signature"]["isPrivate"]}
         return {"package": root.identity, "contracts": public_contracts(indices[root.key], indices.values()),
                 **({"modules":header["logical"]} if header.get("logical") else {}),
-                "optimization": {m["signature"]["name"]: m["effects"] for m in
-                                 images.header(root)["members"] if not m["signature"]["isPrivate"]}}, None
+                "requires_default_fp": sorted(n for n, m in public.items() if m["abi"]["fp"]),
+                "optimization": {n: m["effects"] for n, m in public.items()}}, None
     entries = {args.program: "vive_program"} if args.program else root.exports
     local = set(root.local)
     inline = set(root.inline)

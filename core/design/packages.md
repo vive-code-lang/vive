@@ -272,6 +272,20 @@ procedures. `vive_sum` uses the caller’s rounding mode for the addition.
 wrapper requires the checked floating-point environment at entry. The
 grant authorizes the ambient addition in both procedures.
 
+Run `vive package interface PROJECT` to see which public procedures require
+default floating-point controls. The `requires_default_fp` list includes
+requirements inherited through calls. In this example it contains
+`double_sum`. The report uses the checked package interface before native
+specialization, so a generic procedure’s requirements can depend on its
+eventual bindings. This command does not compile C.
+
+To find the cause, run `vive package inspect PROJECT --entry double_sum`.
+The `default_fp_path` array follows a shortest call chain in the selected
+graph. It gives the source location at each call and ends at the first
+strict operation in that procedure or the compiled dependency that requires
+it. Here the path reaches `fp.add` in `twice`. An empty path means the
+selected graph has no such requirement.
+
 Build the library and run its [C caller](../tests/integration/packages/ambient/client.c).
 
 <!-- vive:run -->
