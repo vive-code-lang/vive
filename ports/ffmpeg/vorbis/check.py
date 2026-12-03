@@ -16,7 +16,7 @@ import wave
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE.parents[2]))
-from ports.observations import InvalidInput, report_failure, run_case, save_case
+from core.tools.observations import InvalidInput, report_failure, run_case, save_case
 from upstream.registered_client import cached_client
 from vorbis.build import CALLERS
 from vorbis.observations import compare_product, first_different_byte, prefixes

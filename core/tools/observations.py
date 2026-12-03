@@ -1,4 +1,5 @@
 """Compare public observations and replay the input responsible for a mismatch."""
+import argparse
 import base64
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -6,6 +7,7 @@ import json
 import math
 from pathlib import Path
 import struct
+import subprocess
 import sys
 import tempfile
 from typing import Protocol
@@ -185,3 +187,19 @@ def run_case(case, adapter, compare, *, reduce=None, candidates=None, identity=_
         else:
             save_case(reduce, case.adapter, case.options, data, diff)
             return {"first_difference": diff.as_dict(), "reduced_case": str(reduce), "bytes": len(data)}
+
+
+def replay_main(replay, argv=None):
+    """Replay a captured public consumer input against supplied builds."""
+    parser = argparse.ArgumentParser(prog="./dev replay", description=replay_main.__doc__)
+    parser.add_argument("case", type=Path, help="directory containing case.json")
+    parser.add_argument("--stock", type=Path, help="reference build (required for stock comparisons)")
+    parser.add_argument("--build", type=Path, required=True, help="candidate build")
+    parser.add_argument("--reduce", type=Path, metavar="OUT", help="write a reduced case to a separate directory")
+    args = parser.parse_args(argv)
+    try:
+        report = replay(args.case, args.stock, args.build, reduce=args.reduce)
+    except (KeyError, ValueError, TypeError, RuntimeError, OSError, subprocess.SubprocessError) as exc:
+        parser.error(str(exc))
+    print(json.dumps(report, indent=2))
+    return int(args.reduce is None and report["first_difference"] is not None)

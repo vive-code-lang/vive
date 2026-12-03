@@ -2,7 +2,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from ports.observations import InvalidInput, first_difference, load_case, run_case, save_case
+from core.tools.observations import InvalidInput, first_difference, load_case, run_case, save_case
 
 
 class ObservationTests(unittest.TestCase):
