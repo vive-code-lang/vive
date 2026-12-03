@@ -5,14 +5,14 @@ namespace Vive.Core.Reference.ByteOrigin
 open Machine
 open OctetLifetime (Inventory Counts Outcome stock)
 open OctetLifetime.Counts (add)
-variable {p : Checked} {q : CheckedProc} {i j : Nat} {f : Frame} {args : Slots} {post : Slots → Prop} {outside base : Counts}
+variable [Measure] {p : Checked} {q : CheckedProc} {i j : Nat} {f : Frame} {args : Slots} {post : Slots → Prop} {outside base : Counts}
 
 def Session (p : Checked) (outside : Counts) (post : Slots → Prop) (base : Counts)
     (f : Frame) (ks : List Continuation) (m : Memory) :=
   ∃ held, State p outside post f ks held ∧ Inventory base m held
 
 theorem Session.initial (plan : Plan p) (found : p.findProc? name = some q) (arity : args.size = q.decl.args.length)
-    (backing : Backing p args m) (packed : (OctetLifetime.store m).Packed) :
+    (backing : Backing p args m (stride p q)) (packed : (OctetLifetime.store m).Packed) :
     Session p (stock m) (Summary p q args) (stock m) (frame q args) [] m :=
   ⟨_,.start plan found arity backing.input,.initial packed⟩
 
@@ -74,7 +74,7 @@ def Reads (f : Frame) (m : Memory) :=
     ∀ i ∈ uses op, ∀ v, Present f.slots[i]! v → Interleaving.valid m v
 
 theorem Session.valid (here : Session p outside post (add outside other) f ks m) (typed : Typed p f)
-    (allowed : validInputs (labels p f.proc f.pc) group) (mem : i ∈ group) (proj : Derived f.slots[i]! v) :
+    (allowed : validInputs (labels p f.proc f.pc) group) (mem : i ∈ group) (proj : Derived f.slots[i]! v (stride p f.proc i)) :
     Interleaving.valid m v := by
   obtain ⟨_,⟨_,hidden,pos,rfl,_⟩,inv⟩ := here
   have part := pos.available typed allowed mem proj
@@ -85,10 +85,21 @@ theorem Session.valid (here : Session p outside post (add outside other) f ks m)
   unfold add
   omega
 
-theorem Session.reads (here : Session p outside post (add outside other) f ks m) (typed : Typed p f) : Reads f m := by
-  intro op y n ins i member v present
+structure Spans (p : Checked) (f : Frame) (m : Memory) : Prop where
+  body : Body p f.proc
+  typed : Typed p f
+  valid : ∀ {op y n}, f.proc.code[f.pc]? = some (.step op y n) →
+    ∀ i ∈ uses op, ∀ v, Present f.slots[i]! v → Interleaving.valid m (span p f.proc i v)
+
+theorem Spans.reads (h : Spans p f m) : Reads f m :=
+  fun site i inside v hit => (Within.unscaled v p f.proc i).backed (h.valid site i inside v hit)
+
+theorem Session.spans (here : Session p outside post (add outside other) f ks m) (typed : Typed p f) : Spans p f m := by
   have ⟨_,⟨_,_,pos,_⟩,_⟩ := here
-  exact here.valid typed (pos.body.step ins true).1 member (.same present)
+  exact ⟨pos.body, typed, fun ins i member _ present => here.valid typed (pos.body.step ins true).1 member (.sized present _)⟩
+
+theorem Session.reads (here : Session p outside post (add outside other) f ks m) (typed : Typed p f) : Reads f m :=
+  (here.spans typed).reads
 
 theorem Session.call (here : Session p outside post (add outside other) f ks m) (typed : Typed p f)
     (site : f.proc.code[f.pc]? = some (.step (.call name ts ids ws) y n))
@@ -96,6 +107,16 @@ theorem Session.call (here : Session p outside post (add outside other) f ks m) 
     Interleaving.valid m v := by
   have ⟨_,⟨_,_,pos,_⟩,_⟩ := here
   obtain ⟨i,at_,src⟩ := prepared prep read
-  exact here.valid typed (pos.body.step site true).2.1 (List.mem_of_getElem? at_) src
+  exact here.valid typed (pos.body.arguments site) (List.mem_of_getElem? at_)
+    (src.scale _ 1 (positive p f.proc i) (positive p f.proc i))
+
+theorem Session.transferred (here : Session p outside post (add outside other) f ks m) (typed : Typed p f)
+    (site : f.proc.code[f.pc]? = some (.step (.call name ts ids ws) y n))
+    (child : Machine.findProc p name = .ok q) (prep : prepareCall f.slots ids ws = .ok (some (args,parents))) (read : Present args[j]! v) :
+    Interleaving.valid m (span p q j v) := by
+  have ⟨_,⟨_,_,pos,_⟩,_⟩ := here
+  obtain ⟨i,at_,src⟩ := prepared prep read
+  exact here.valid typed (pos.body.arguments site) (List.mem_of_getElem? at_)
+    (src.scale _ _ (positive p f.proc i) (Nat.le_of_eq (aligned_slot (pos.body.align site child) at_).symm))
 
 end Vive.Core.Reference.ByteOrigin

@@ -29,17 +29,20 @@ private theorem Signal.preserves (sig : Signal q.decl op s tag t)
   have ok := List.all_eq_true.mp old _ member
   cases sig <;> rename_i proof <;> cases proof <;> exact ok
 
+variable [Measure]
+
 private theorem Signal.labels (sig : Signal q.decl op s tag t) (i : Nat) :
     after p q r tag i op = fromSlots p q r tag i op := by
   cases sig <;> rename_i proof <;> cases proof <;> rfl
 
 private theorem Signal.paths (sig : Signal q.decl op s tag t) (route : routed p q tag i op = some ids) :
-    Routed s t i ids := by
-  have path : routed p q tag i op = if Schedule.preserves p q.decl i (.step op 0 0) then some [i] else none := by
+    ScaledRoute p q s t i ids := by
+  have path : routed p q tag i op = (if Schedule.preserves p q.decl i (.step op 0 0) then some [i] else none).filter (compatible p q i) := by
     cases sig <;> rename_i proof <;> cases proof <;> rfl
   rw [path] at route
-  split at route <;> cases route
-  exact .kept (sig.unchanged (by assumption))
+  obtain ⟨ids, fits⟩ := Option.filter_eq_some.mp route
+  split at ids <;> cases ids
+  exact (Routed.kept (sig.unchanged (by assumption))).scales fits
 
 theorem State.signal (state : State p outside post f ks holds) (typed : Typed p f)
     (at_ : f.proc.code[f.pc]? = some (.step op y n)) (sig : Signal f.proc.decl op f.slots tag t) :

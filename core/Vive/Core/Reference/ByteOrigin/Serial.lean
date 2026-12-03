@@ -9,14 +9,14 @@ variable {p : Checked} {q : CheckedProc} {oracle : Provider.Oracle σ} {args slo
 
 /-- Only a reply to a typed invocation carries obligations. A callback
     may update its receiver and the bytes behind an input descriptor. -/
-def Replies (p : Checked) (oracle : Provider.Oracle σ) :=
+def Replies [Measure] (p : Checked) (oracle : Provider.Oracle σ) :=
   ∀ name q leaf, Machine.findProc p name = .ok q → q.decl.nativeLeaf = some leaf →
     ∀ args m host out final, Inputs p.records q.decl args → oracle leaf args m host out final →
       FrameOccupancy.Composition.Supply p.records q.decl args out.ok out.slots ∧ Answer p q args m out
 
-theorem Replies.closed : Replies p (@Provider.closed σ) := fun _ _ _ _ _ _ _ _ _ _ _ no => no.elim
+theorem Replies.closed [Measure] : Replies p (@Provider.closed σ) := fun _ _ _ _ _ _ _ _ _ _ _ no => no.elim
 
-theorem Replies.contract (plan : Plan p)
+theorem Replies.contract [Measure] (plan : Plan p)
     (host : ∀ name q leaf, Machine.findProc p name = .ok q → q.decl.nativeLeaf = some leaf →
       ∀ args m state out next, Inputs p.records q.decl args → oracle leaf args m state out next →
         Provider.direct q.decl ∧ Provider.Contract (Provider.stored p.records) q.decl args m out) :
@@ -33,7 +33,7 @@ private theorem typedAt (cert : Certificate src p name hosted) (found : p.findPr
   obtain ⟨_,_,_,_,matches_⟩ := FrameOccupancy.Composition.suppliedCurrent cert found typed path
   exact fun _ _ seen => matches_.typedSlot seen
 
-private theorem one (plan : Plan p) (cert : Certificate src p name hosted) (found : p.findProc? name = some q)
+private theorem one [Measure] (plan : Plan p) (cert : Certificate src p name hosted) (found : p.findProc? name = some q)
     (typed : Inputs p.records q.decl args) (host : Replies p oracle)
     (path : Provider.Current p policy (layout p) q (entrySlots q args) f ks)
     (state : Session p outside post base f ks m) (step : Provider.Step p policy oracle f ks m before next final) :
@@ -51,8 +51,8 @@ private theorem one (plan : Plan p) (cert : Certificate src p name hosted) (foun
       obtain ⟨_,saved,seen⟩ := path
       exact ⟨⟨_,saved,.native seen site prep (Provider.resolved resolved) leaf output⟩,state.response here site resolved prep valid⟩
 
-theorem Plan.prefix (plan : Plan p) (cert : Certificate src p name hosted) (found : p.findProc? name = some q)
-    (typed : Inputs p.records q.decl args) (init : Backing p args m) (packed : (store m).Packed) (host : Replies p oracle)
+theorem Plan.prefix [Measure] (plan : Plan p) (cert : Certificate src p name hosted) (found : p.findProc? name = some q)
+    (typed : Inputs p.records q.decl args) (init : Backing p args m (stride p q)) (packed : (store m).Packed) (host : Replies p oracle)
     (ran : Provider.Prefix p policy oracle q args m before f ks n final) :
     Typed p f ∧ Session p (stock m) (Summary p q args) (stock m) f ks n := by
   suffices Provider.Current p policy (layout p) q (entrySlots q args) f ks ∧
@@ -61,7 +61,7 @@ theorem Plan.prefix (plan : Plan p) (cert : Certificate src p name hosted) (foun
   | begin => exact ⟨⟨_,.root,.entry⟩,.initial plan found typed.arity init packed⟩
   | next _ step ih => exact one plan cert found typed host ih.1 ih.2 step
 
-private theorem finish (plan : Plan p) (cert : Certificate src p name hosted) (found : p.findProc? name = some q)
+private theorem finish [Measure] (plan : Plan p) (cert : Certificate src p name hosted) (found : p.findProc? name = some q)
     (typed : Inputs p.records q.decl args) (host : Replies p oracle)
     (path : Provider.Current p policy (layout p) q (entrySlots q args) f ks)
     (state : Session p outside post base f ks m) (ran : Provider.Execution p policy oracle f ks m before result n final) :
@@ -72,29 +72,34 @@ private theorem finish (plan : Plan p) (cert : Certificate src p name hosted) (f
     obtain ⟨current,after⟩ := one plan cert found typed host path state step
     exact ih current after
 
-theorem Plan.outcome (plan : Plan p) (cert : Certificate src p name hosted) (found : p.findProc? name = some q)
-    (typed : Inputs p.records q.decl args) (init : Backing p args m) (packed : (store m).Packed) (host : Replies p oracle)
+theorem Plan.outcome [Measure] (plan : Plan p) (cert : Certificate src p name hosted) (found : p.findProc? name = some q)
+    (typed : Inputs p.records q.decl args) (init : Backing p args m (stride p q)) (packed : (store m).Packed) (host : Replies p oracle)
     (ran : Provider.Execution p policy oracle (Machine.frame q args) [] m before stop n final) :
     Outcome (Summary p q args) (stock m) n stop :=
   finish plan cert found typed host ⟨_,.root,.entry⟩ (.initial plan found typed.arity init packed) ran
 
-theorem Plan.provider (plan : Plan p) (cert : Certificate src p name hosted) (found : p.findProc? name = some q)
-    (typed : Inputs p.records q.decl args) (init : Backing p args m) (packed : (store m).Packed) (host : Replies p oracle)
+theorem Plan.provider [Measure] (plan : Plan p) (cert : Certificate src p name hosted) (found : p.findProc? name = some q)
+    (typed : Inputs p.records q.decl args) (init : Backing p args m (stride p q)) (packed : (store m).Packed) (host : Replies p oracle)
     (ran : Provider.Execution p policy oracle (Machine.frame q args) [] m before (.returned ok slots) n final) :
     Summary p q args slots ∧ Restored m n := by
   obtain ⟨desc,inv⟩ := plan.outcome cert found typed init packed host ran
   exact ⟨desc,inv.finished packed⟩
 
-theorem Plan.serial (plan : Plan p) (cert : Certificate src p name hosted) (found : p.findProc? name = some q)
-    (typed : Inputs p.records q.decl args) (init : Backing p args m) (packed : (store m).Packed)
+theorem Plan.serial [Measure] (plan : Plan p) (cert : Certificate src p name hosted) (found : p.findProc? name = some q)
+    (typed : Inputs p.records q.decl args) (init : Backing p args m (stride p q)) (packed : (store m).Packed)
     (ran : Machine.exec p policy fuel (Machine.frame q args) [] m = .ok (.returned ok slots,n)) :
     Summary p q args slots ∧ Restored m n :=
   plan.provider cert found typed init packed Replies.closed (Provider.Execution.of_exec (host := ()) ran)
 
-theorem Plan.reads (plan : Plan p) (cert : Certificate src p name hosted) (found : p.findProc? name = some q)
-    (typed : Inputs p.records q.decl args) (init : Backing p args m) (packed : (store m).Packed) (host : Replies p oracle)
-    (ran : Provider.Prefix p policy oracle q args m before f ks n final) : Reads f n := by
+theorem Plan.spans [Measure] (plan : Plan p) (cert : Certificate src p name hosted) (found : p.findProc? name = some q)
+    (typed : Inputs p.records q.decl args) (init : Backing p args m (stride p q)) (packed : (store m).Packed) (host : Replies p oracle)
+    (ran : Provider.Prefix p policy oracle q args m before f ks n final) : Spans p f n := by
   obtain ⟨types,active⟩ := plan.prefix cert found typed init packed host ran
-  exact active.reads (other := OctetLifetime.Counts.empty) types
+  exact active.spans (other := OctetLifetime.Counts.empty) types
+
+theorem Plan.reads [Measure] (plan : Plan p) (cert : Certificate src p name hosted) (found : p.findProc? name = some q)
+    (typed : Inputs p.records q.decl args) (init : Backing p args m (stride p q)) (packed : (store m).Packed) (host : Replies p oracle)
+    (ran : Provider.Prefix p policy oracle q args m before f ks n final) : Reads f n :=
+  (plan.spans cert found typed init packed host ran).reads
 
 end Vive.Core.Reference.ByteOrigin
