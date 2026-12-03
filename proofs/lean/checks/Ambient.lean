@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
-import ViveProofs.Renderer.Floating.Ambient.Profile
+import ViveProofs.Renderer.Floating.Ambient.MXCSR
 
 open ViveProofs.Renderer.Floating.Ambient
 
@@ -40,3 +40,14 @@ run_cmd do
   unless check .nearest fused 0xa8800000 && (raised {} .nearest fused) = {} do
     throwError "lost the exact fused result of (1+2^−23)(1−2^−23) − 1"
   IO.println "Checked directed rounding, tininess detection and a single-rounding fused result."
+
+open Vive.IEEE.Ambient ViveProofs.Arithmetic.Ambient in
+run_cmd do
+  let e := Event.binary .binary32 .mul 0x80000001 0x3f800000
+  for (reg,output,loss) in [(0x1f80,0x80000001,false), (0x1fc0,0x80000000,false),
+      (0x9f80,0x80000000,true), (0x9fc0,0x80000000,false)] do
+    let st := MXCSR.state reg
+    let f := conditions {} st.subnormals st.mode e
+    unless delivered st.subnormals st.mode e == output && f.inexact == loss && f.underflow == loss do
+      throwError "incorrect signed minimum subnormal multiplied by one at MXCSR {reg}"
+  IO.println "Checked independent input and output flushing of an exact subnormal product."
