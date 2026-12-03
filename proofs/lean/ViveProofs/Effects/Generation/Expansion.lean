@@ -12,17 +12,19 @@ open ViveProofs.Parser (Reads reads_bind)
     requests needed to substitute its template references. -/
 structure Ready (row : Inferred) (q : Problem) : Prop where
   shape : row.work.decl.value = .function row.work.function
+  inferred : ∃ s t, Reads (infer row.work) s row t
   task : row.task ↔ InBody row.work.function.body
   covered : RowCovered row
   pending : Pending row q
 
-theorem Produced.ready (h : Produced w row q z) (decl : w.decl.value = .function w.function) :
+theorem ready_of_infer (read : Reads (infer w) q row z) (decl : w.decl.value = .function w.function) :
     Ready row z := by
-  rw [← h.generated.source] at decl
-  exact ⟨decl, h.generated.source ▸ h.generated.task, h.generated.calls, h.pending⟩
+  have h := infer_produced read
+  rw [← h.generated.source] at decl read
+  exact ⟨decl,⟨q,z,read⟩,h.generated.source ▸ h.generated.task,h.generated.calls,h.pending⟩
 
 theorem Ready.grow (h : Ready row q) (shift : Queue q z) : Ready row z :=
-  ⟨h.shape,h.task,h.covered,h.pending.grow shift⟩
+  ⟨h.shape,h.inferred,h.task,h.covered,h.pending.grow shift⟩
 
 theorem infer_all (reads : Sequence infer ws q rows z) (shapes : ∀ w ∈ ws, w.decl.value = .function w.function) :
     Queue q z ∧ ∀ row ∈ rows, Ready row z := by
@@ -34,7 +36,7 @@ theorem infer_all (reads : Sequence infer ws q rows z) (shapes : ∀ w ∈ ws, w
     refine ⟨first.queue.then later,?_⟩
     intro row mem
     cases mem with
-    | head => exact (first.ready (shapes _ (.head _))).grow later
+    | head => exact (ready_of_infer head (shapes _ (.head _))).grow later
     | tail _ inRest => exact good row inRest
 
 private theorem made_function (h : Templates.instantiate tmpl arg name = .ok d) : ∃ f, d.value = .function f := by
@@ -81,7 +83,7 @@ theorem resolve_extends (ok : Reads (Instances.resolve sources ts old req) q pla
     obtain ⟨_,_,solve,ok⟩ := (reads_bind ..).mp ok
     have solved := (solve_records.success solve).queue
     cases ok
-    refine ⟨fresh.queue.then solved, rfl, ?_,.inr ⟨row,rfl,(fresh.ready source).grow solved⟩⟩
+    refine ⟨fresh.queue.then solved, rfl, ?_,.inr ⟨row,rfl,(ready_of_infer read source).grow solved⟩⟩
     exact ⟨req.template.text ++ "$instance" ++ toString old.names.size,rfl⟩
 
 def targetAt (plan : Instances) (owner : String) (key : Nat × Nat) := (plan.target.getD owner {})[key]?
