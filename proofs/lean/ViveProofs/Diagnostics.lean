@@ -1,14 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Diagnostics.Program
+import ViveProofs.Diagnostics.Host
 
 /-!
 # VC-018. Where did a fault occur?
 
 `Diagnostics.certify files root` loads the captured declarations and checks
 the graph used by the Reference host, including its private symbols.
-`Report.callable` starts with a reported serial fault. It finds the active
+`Report.hostFault` starts with a fault in the public serial report. It finds the active
 worker and the chain of suspended callers, the original definition and the
-precise line containing the authored `fault`. The declaration reader and
+precise line containing the authored `fault` or `fault()`. The declaration reader and
 the captured text both identify the operation there. This certificate
 applies when all reached faults have an explicit source instruction.
 
