@@ -39,8 +39,8 @@ private theorem initial_value (hit : args[i]?.join = some v) (typed : Shaped rs 
   cases ty <;> try contradiction
   all_goals cases typed; cases input; simp only [Expression.eval, inputs, FloatTerm.eval, Term.eval, hit, word_exact, BitVec.ofNat_toNat] <;> simp
 
-theorem enter (supplied : Inputs rs q.decl args) : Model (inputs args) (initial q) (entrySlots q args) := by
-  refine ⟨by simp [initial, Proc.slots, entrySlots, supplied.arity], fun i t got => ?_⟩
+theorem input_expr (got : (initial q).get i = some t) :
+    ∃ a, q.decl.args[i]? = some a ∧ a.live ∧ Expression.input i a.ty = some t := by
   unfold Table.get at got
   have inside := (Array.getElem?_eq_some_iff.mp (Option.join_eq_some.mp got)).1
   rw [getElem?_pos (initial q) i inside] at got
@@ -49,6 +49,11 @@ theorem enter (supplied : Inputs rs q.decl args) : Model (inputs args) (initial 
   simp only [Option.bind_eq_some] at got
   obtain ⟨a, seen, _, live, ty⟩ := got
   have present : a.live := by cases h : a.live <;> simp [guard, h] at live ⊢
+  exact ⟨a,seen,present,ty⟩
+
+theorem enter (supplied : Inputs rs q.decl args) : Model (inputs args) (initial q) (entrySlots q args) := by
+  refine ⟨by simp [initial, Proc.slots, entrySlots, supplied.arity], fun i t got => ?_⟩
+  obtain ⟨_, seen, present, ty⟩ := input_expr got
   obtain ⟨v, hit, typed⟩ := supplied.stored _ _ seen present
   rw [CallInventory.value_eq_join] at hit
   have arg : i < args.size := supplied.arity.symm ▸ (List.getElem?_eq_some_iff.mp seen).1

@@ -25,27 +25,24 @@ variable {m final : Memory} {ok : Bool} {out : Slots}
 def Continues (vars : Vive.Compiler.Correspondence.Lexical.Inputs) (tbl : Table) (slots : Slots)
     (a : Action) (p : Checked) (policy : RunPolicy) (q : CheckedProc) (yes no : Nat)
     (stack : List Machine.Continuation) (m : Memory) (ok : Bool) (out : Slots) (final : Memory) :=
-  if pass vars a then ∃ next, Holds vars (update tbl a) next ∧ Run p policy ⟨q,yes,next⟩ stack m ok out final
+  if pass vars a then ∃ next, Holds Root.permitted vars (update tbl a) next ∧ Run p policy ⟨q,yes,next⟩ stack m ok out final
   else Run p policy ⟨q,no,slots⟩ stack m ok out final
 
-theorem chosen (model : Holds vars tbl slots) (produce : Produces vars d a pred)
+theorem chosen (model : Holds Root.permitted vars tbl slots) (produce : Produces Root.permitted vars d a pred)
     (choice : pred.permitted v)
     (run : Run p policy (Floating.successor ⟨q,pc,slots⟩ d y n v) stack m ok out final) :
     Continues vars tbl slots a p policy q y n stack m ok out final := by
-  obtain ⟨expr, write, allowed⟩ := produce
-  have value := allowed v choice
+  have value := install model produce ((Arithmetic.Floating.Chooses.any _).mpr choice)
   unfold Continues
   split
   · rw [if_pos (by assumption)] at value
-    obtain ⟨_,rfl⟩ := Option.isSome_iff_exists.mp value.present
-    refine ⟨_, ?_, run⟩
-    rw [update, write]
-    exact model.install _ value
+    obtain ⟨_,rfl,next⟩ := value
+    exact ⟨_, next, run⟩
   · rw [if_neg (by assumption)] at value
     subst v
     exact run
 
-theorem scalar (model : Holds vars tbl slots) (site : q.code[pc]? = some (.step (.scalar d op) y n))
+theorem scalar (model : Holds Root.permitted vars tbl slots) (site : q.code[pc]? = some (.step (.scalar d op) y n))
     (calc_ : scalar? tbl d op = some a) (run : Run p policy ⟨q,pc,slots⟩ stack m ok out final) :
     Continues vars tbl slots a p policy q y n stack m ok out final := by
   rcases picks model calc_ with ⟨i,t,v,rfl,rfl,read,allowed⟩ | ⟨pred,input,produces⟩
@@ -55,16 +52,16 @@ theorem scalar (model : Holds vars tbl slots) (site : q.code[pc]? = some (.step 
     cases input.unique inputs
     exact chosen model produces choice tail
 
-theorem step (model : Holds vars tbl slots) (site : q.code[pc]? = some (.step op y n))
+theorem step (model : Holds Root.permitted vars tbl slots) (site : q.code[pc]? = some (.step op y n))
     (calc_ : action? tbl op = some a) (run : Run p policy ⟨q,pc,slots⟩ stack m ok out final) :
     Continues vars tbl slots a p policy q y n stack m ok out final := by
-  rcases classify (m := m) (policy := policy) model.word calc_ with ⟨_,_,rfl⟩ | ⟨plain,exec⟩
+  rcases classify (m := m) (policy := policy) model.word calc_ with ⟨_,_,rfl⟩ | ⟨plain,writes,exec⟩
   · exact scalar model site calc_ run
   have go := after run site (unchanged plain) (advance_action site calc_ exec)
   unfold Continues
   split
   · rw [if_pos (by assumption)] at go
-    exact ⟨_,model.commit_of Allows.reference a,go⟩
+    exact ⟨_,committed model writes,go⟩
   · rw [if_neg (by assumption)] at go
     exact go
 
