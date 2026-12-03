@@ -9,21 +9,11 @@ import tempfile
 
 from markdown.extensions.fenced_code import FencedBlockPreprocessor
 
-from documentation import ROOT
+from documentation import ROOT, documentation_sources
 
 
 FENCE = FencedBlockPreprocessor.FENCED_BLOCK_RE
 MARKER = re.compile(r'^<!-- vive:run(?: exit=(\d+))? -->[ \t]*$', re.MULTILINE)
-
-
-def marked_guides():
-    matches = subprocess.run(
-        ['git', 'grep', '--no-index', '--exclude-standard', '-lz', '-F', '<!-- vive:run', '--', '*.md'],
-        cwd=ROOT, stdout=subprocess.PIPE,
-    )
-    if matches.returncode != 1:
-        matches.check_returncode()
-    return [ROOT / os.fsdecode(path) for path in matches.stdout.split(b'\0') if path]
 
 
 def markers(source):
@@ -83,7 +73,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('guides', type=Path, nargs='*', help='Markdown files to exercise')
     args = parser.parse_args()
-    guides = args.guides or marked_guides()
+    guides = args.guides or documentation_sources()
     count = sum(check_guide(path) for path in guides)
     if not count:
         raise SystemExit('No marked examples found in the selected guides.')

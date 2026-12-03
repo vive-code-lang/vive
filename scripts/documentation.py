@@ -1,18 +1,22 @@
-"""Discover the guides linked from Vive's reader and contributor entry points."""
+"""Find the manual and its historical sources in a checkout or source archive."""
 
 from functools import cache
 from html.parser import HTMLParser
+import os
 from pathlib import Path
 import re
+import shutil
+import subprocess
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-ENTRY_POINTS = ("docs/README.md", "README.md", "AGENTS.md")
 
-# Follow citations as far as a historical record. Its internal links
-# describe the checkout that produced it.
+# These records contain links to files in the revision that produced them.
 RECORDS = (
     "benchmarks/studies/core/optimizer/history/",
+    "benchmarks/studies/core/page_cursors/HISTORY.md",
+    "benchmarks/studies/core/scoped_history/",
+    "benchmarks/studies/defradb/service_history/",
     "benchmarks/studies/ffmpeg/reservation_products/",
     "docs/vive/",
     "ports/defradb/bench/query_policy/link-results/",
@@ -36,6 +40,47 @@ def is_guide(path):
         and not re.search(r"\d{4}-\d{2}-\d{2}", name.as_posix())
         and name.name not in {"HANDOVER.md", "RESULTS.md", "RESULT.md", "QUALIFIED.md", "WORK_LOG.md"}
     )
+
+
+def archive_files():
+    """Enumerate a source download without scanning local tools or generated pages."""
+    generated = {"site", "node_modules", "playwright-report", "__pycache__"}
+    build_outputs = {ROOT / "experiments/out", ROOT / "assets/brand/generated"}
+    for directory, folders, files in os.walk(ROOT):
+        base = Path(directory)
+        folders[:] = [
+            name for name in folders
+            if (not name.startswith(".") or name == ".github")
+            and name not in generated and base / name not in build_outputs
+        ]
+        for name in files:
+            if name not in {"LOCAL_AGENTS.md", "CLAUDE.local.md"}:
+                yield base / name
+
+
+def repository_files():
+    """Use the index and visible additions so restored payloads stay out of the manual."""
+    if (ROOT / ".git").exists() and shutil.which("git"):
+        listed = subprocess.check_output(
+            ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+            cwd=ROOT,
+        )
+        files = (ROOT / os.fsdecode(name) for name in listed.split(b"\0") if name)
+    else:
+        files = archive_files()
+    return {path for path in files if path.is_file()}
+
+
+def documentation_sources(files=None):
+    files = repository_files() if files is None else files
+    return sorted(p for p in files if p.suffix == ".md")
+
+
+def maintained_guides(sources=None):
+    """Include component manuals that readers find through search."""
+    read_page.cache_clear()
+    sources = documentation_sources() if sources is None else sources
+    return [path for path in sources if is_guide(path)]
 
 
 def document_parser():
@@ -109,24 +154,3 @@ def local_links(source):
             continue
         target = source_target(source, unquote(url.path))
         yield link, target, unquote(url.fragment)
-
-
-def maintained_guides():
-    """Return the linked guides in deterministic repository order."""
-    read_page.cache_clear()
-    pending = [ROOT / path for path in ENTRY_POINTS]
-    guides = set()
-    while pending:
-        source = pending.pop()
-        if source in guides:
-            continue
-        guides.add(source)
-        for _, target, _ in local_links(source):
-            if (
-                target.suffix == ".md"
-                and target.is_relative_to(ROOT)
-                and is_guide(target)
-                and target.is_file()
-            ):
-                pending.append(target)
-    return sorted(guides)

@@ -18,6 +18,7 @@ docs:
 
 docs-check:
 	$(PYTHON) scripts/check_docs.py
+	$(PYTHON) scripts/specs.py --readers
 
 docs-examples:
 	./dev build
