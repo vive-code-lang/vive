@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.File.Stream
+import ViveProofs.Text.Window
 
 /-! The bytes, text and token list of every indexed physical row. -/
 namespace ViveProofs.CoreSyntax.File
@@ -14,6 +15,12 @@ structure Authored (text : String) (r : Row) : Prop where
   spelling : ∃ more, Suffix text r.slice.startPos.byteIdx (r.slice.toString.toList ++ more)
   words : ∀ ws, lineTokens r.slice = ws ↔ Sentence r.slice.toString.toList ws
   width : r.slice.stopPos.byteIdx = r.slice.startPos.byteIdx + r.slice.toString.utf8ByteSize
+
+theorem Authored.window (h : Authored text r) :
+    Text.window text r.slice.startPos.byteIdx r.slice.toString.toList = r.slice := by
+  unfold Text.window
+  have span : r.slice.stopPos.byteIdx = r.slice.startPos.byteIdx + Text.width r.slice.toString.toList := h.width
+  rw [←span,←h.source]
 
 private theorem authored (h : Suffix text (c : Cursor).byte chars) (line : FirstLine chars part rest) :
     Authored text (row text c part) := by

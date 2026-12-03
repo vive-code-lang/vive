@@ -65,7 +65,7 @@ theorem WritesOK.perform (ok : WritesOK slots writes) (start : MergeableFrame sl
 private theorem released (h : Mergeable slot n a) : Mergeable slot n .vacant :=
   ⟨by intro i h; contradiction,fun can => ⟨(h.forget can).1,rfl⟩,by intros; contradiction⟩
 
-private theorem partition_at (hit : retainedPartition g (.unpack i fields) = some (j,r)) : i = j := by
+theorem partition_at (hit : retainedPartition g (.unpack i fields) = some (j,r)) : i = j := by
   simp only [retainedPartition] at hit
   obtain ⟨_,_,hit⟩ := Option.bind_eq_some.mp hit
   split at hit <;> try contradiction
@@ -103,9 +103,16 @@ def Produces (g : Env) (op : Op) := ∀ side : Bool, WritesOK g.slots (updates g
 
 instance : Decidable (Produces g op) := by unfold Produces; infer_instance
 
-theorem Produces.run (ok : Produces g op) (input : MergeableFrame g.slots f) (ordinary : op ≠ .bank .cleanup) :
+theorem Produces.run (ok : Produces g op) (input : MergeableFrame g.slots f) :
     MergeableFrame g.slots (Typing.result g f op side) := by
   apply WritesOK.perform (start := input)
+  by_cases ordinary : op = .bank .cleanup
+  · subst op
+    cases side
+    · exact ok false
+    intro item mem hi
+    obtain ⟨i,_,rfl⟩ := List.mem_map.mp mem
+    exact released (input.2 i hi)
   by_cases split_ : ∃ a fields, op = .unpack a fields
   · obtain ⟨i,ids,rfl⟩ := split_
     have initial := ok side

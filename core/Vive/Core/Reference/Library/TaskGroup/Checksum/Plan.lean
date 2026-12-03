@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.TaskGroup.Checksum.Stages
-import Vive.Core.Reference.Library.TaskGroup.TokenMethod
+import Vive.Core.Reference.Library.TaskGroup.Client
 
 /-! Identify the three actual methods and certify every route
     from the public entry to a terminal return. The loop
@@ -10,24 +10,8 @@ namespace Vive.Core.Reference.Library.TaskGroup.Checksum
 open Dialogue (Method Target)
 open Interleaving.CallTree (boundary Selection serial linear)
 
-structure Methods (src : Program) (p : Checked) where
-  fresh : TokenMethod p .create
-  dst : Target
-  submit : Method p dst
-  ordinary : submit.proc.decl.nativeLeaf = none
-  linked : Repeated.Linked src p submit.proc
-  release : TokenMethod p .release
-
-def methods? (source : Program) (p : Checked) (q : CheckedProc) : Option (Methods source p) := do
-  let calls := Dialogue.callees p q
-  let find := fun name => (calls.find? (·.1 == name)).map Prod.snd
-  let dst ← find "task_group"
-  let submit ← Dialogue.method? p dst
-  let fresh ← tokenMethod? p (← find "cancel_new") .create
-  let release ← tokenMethod? p (← find "cancel_release") .release
-  if plain : submit.proc.decl.nativeLeaf.isNone then
-    return ⟨fresh,dst,submit,by simpa using plain,←Repeated.certify? source p submit.proc,release⟩
-  none
+abbrev Methods := Client Repeated.Linked
+def methods? := client? Repeated.certify?
 
 structure Plan (src : Program) (p : Checked) (q : CheckedProc) where
   methods : Methods src p

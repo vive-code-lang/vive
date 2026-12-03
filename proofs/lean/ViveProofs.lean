@@ -5,7 +5,7 @@ import ViveProofs.Codes
 import ViveProofs.Compiler
 import ViveProofs.Compiler.ByteLiterals
 import ViveProofs.Concurrency
-import ViveProofs.Concurrency.Blocking.Delegation
+import ViveProofs.Concurrency.WorkerProgress
 import ViveProofs.Concurrency.Locking.Cells
 import ViveProofs.Concurrency.Bridge
 import ViveProofs.Concurrency.External
@@ -16,12 +16,14 @@ import ViveProofs.Cost
 import ViveProofs.Diagnostics
 import ViveProofs.Diagnostics.Editor.Position.Lines
 import ViveProofs.Diagnostics.Editor.Position.Units
+import ViveProofs.Divergence.Caller
 import ViveProofs.Domains
 import ViveProofs.Effects
 import ViveProofs.Examples
 import ViveProofs.Execution
 import ViveProofs.Exports
 import ViveProofs.Expressions
+import ViveProofs.Expressions.Packages.Capture
 import ViveProofs.Framed
 import ViveProofs.Grammar
 import ViveProofs.HostEntry.ByteOrigins
@@ -38,6 +40,7 @@ import ViveProofs.Objects
 import ViveProofs.Optimization
 import ViveProofs.Optimization.BitDemand
 import ViveProofs.Optimization.BitDemand.Operands
+import ViveProofs.Optimization.WordFacts
 import ViveProofs.Ownership
 import ViveProofs.Packages
 import ViveProofs.Parser
@@ -80,4 +83,5 @@ import ViveProofs.Typing
 import ViveProofs.Typing.Producer.Induction
 import ViveProofs.Typing.Producer.Positions
 import ViveProofs.Typing.Producer.Products
+import ViveProofs.Typing.Producer.Promises
 import ViveProofs.Wire

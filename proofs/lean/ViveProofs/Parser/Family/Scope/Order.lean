@@ -19,7 +19,7 @@ def Last (pick : α → β → Prop) (xs : List α) (v : β) :=
 def Search (pick : α → β → Prop) (xs : List α) (base : β → Prop) (v : β) :=
   Last pick xs v ∨ (Absent pick xs ∧ base v)
 
-private theorem cons : Last pick (x::xs) v ↔ Last pick xs v ∨ (Absent pick xs ∧ pick x v) := by
+theorem Last.cons_iff : Last pick (x::xs) v ↔ Last pick xs v ∨ (Absent pick xs ∧ pick x v) := by
   constructor
   · rintro ⟨left,a,ys,eq,yes,rest⟩
     cases left with
@@ -31,7 +31,7 @@ private theorem cons : Last pick (x::xs) v ↔ Last pick xs v ∨ (Absent pick x
 
 private theorem step : Search pick (x::xs) base v ↔ Search pick xs (Prefer (pick x) base) v := by
   have miss : Absent pick (x::xs) ↔ Absent pick xs ∧ Empty (pick x) := by simp [Absent,and_comm]
-  simp only [Search,Prefer,cons,miss,and_assoc,or_assoc,and_or_left]
+  simp only [Search,Prefer,Last.cons_iff,miss,and_assoc,or_assoc,and_or_left]
 
 theorem Last.hit (h : Last pick xs v) : ∃ x ∈ xs, pick x v := by
   obtain ⟨_,x,_,rfl,yes,_⟩ := h; exact ⟨x,by simp,yes⟩

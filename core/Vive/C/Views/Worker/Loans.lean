@@ -14,6 +14,7 @@ def addressed (vars : Vars) (home : Nat) : Call.Operand → Bool
 
 def touched (vars : Vars) (b : Block) (home : Nat) :=
   match b with
+  | .product t => number? vars t.high == some home || number? vars t.low == some home
   | .call site => site.args.any (addressed vars home)
   | .borrow dst .. => loan? vars dst == some home
   | _ => b.output.bind (number? vars) == some home

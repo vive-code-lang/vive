@@ -1,0 +1,89 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Service.Scope
+
+/-!
+# Finite representatives for the observations of a service
+
+Each representative pairs a real launch configuration with its result.
+The visited profiles cover all configurations in the given domain.
+The accumulator lets the search continue on the path of an accepted
+allocation after finishing the path that denies it.
+-/
+namespace Vive.Compiler.Service.Launch
+open Runtime.Service (RunOptions)
+open Domain (Refines)
+
+abbrev Sample (α : Type) := RunOptions × α
+
+structure Profiles (s : Domain) (f : RunOptions → α) (prior : List (Sample α)) where
+  values : List (Sample α)
+  kept : ∀ x ∈ prior, x ∈ values
+  actual : ∀ x ∈ values, x ∈ prior ∨ f x.1 = x.2
+  covers : ∀ cfg, s.has cfg → ∃ x ∈ values, f cfg = x.2
+
+abbrev Build (s : Domain) (f : RunOptions → α) := ∀ prior, Profiles s f prior
+abbrev Fixed (s : Domain) (f : RunOptions → α) (value : α) := ∀ cfg, s.has cfg → f cfg = value
+
+variable {s : Domain} {f : RunOptions → α}
+
+def Profiles.single (s : Domain) (answer : α) (ok : Fixed s f answer) : Build s f := fun prior =>
+  ⟨(s.value,answer)::prior,fun _ hit => .tail _ hit,by
+    intro _ hit
+    rcases List.mem_cons.mp hit with rfl | h
+    · exact .inr (ok _ s.contains)
+    · exact .inl h,
+   fun c h => ⟨_,.head _,ok c h⟩⟩
+
+theorem Profiles.sampled (cases : Profiles {} f []) (mem : x ∈ cases.values) : f x.1 = x.2 :=
+  (cases.actual x mem).resolve_left (by simp)
+
+theorem Profiles.complete (cases : Profiles {} f []) (cfg : RunOptions) : ∃ x ∈ cases.values, f cfg = x.2 :=
+  cases.covers cfg (Domain.initially cfg)
+
+private theorem picked (unset : s.fixedAt k = false) : Refines (s.pick k b) s ∧ (s.pick k b).uniform k := by
+  have transfer (c) := (Domain.choice s (c := c) unset b).mp
+  exact ⟨fun c h => (transfer c h).1,fun c h => ((transfer c h).2).trans ((transfer _ (s.pick k b).contains).2).symm⟩
+
+private def combine (unset : s.fixedAt k = false) (yes : Profiles (s.pick k true) f prior)
+    (no : Profiles (s.pick k false) f yes.values) : Profiles s f prior where
+  values := no.values
+  kept x h := no.kept x (yes.kept x h)
+  actual x h := (no.actual x h).elim (yes.actual x) Or.inr
+  covers cfg h := by
+    have input : (s.pick k (k.read cfg)).has cfg := (Domain.choice s unset _).mpr ⟨h,rfl⟩
+    cases test : k.read cfg <;> rw [test] at input
+    · exact no.covers cfg input
+    · obtain ⟨x,hx,eq⟩ := yes.covers cfg input
+      exact ⟨x,no.kept x hx,eq⟩
+
+@[macro_inline] private def ask (s : Domain) (k : Test)
+    (done : ∀ t, Refines t s → t.uniform k → Build t f) : Build s f := fun prior =>
+  if h : s.fixedAt k = false then
+    let yes := done (s.pick k true) (picked h).1 (picked h).2 prior
+    let no := done (s.pick k false) (picked h).1 (picked h).2 yes.values
+    combine h yes no
+  else done s (fun _ x => x) (Domain.resolved (by simpa using h)) prior
+
+abbrev Ready (s : Domain) (tests : List Test) := ∀ k ∈ tests, s.uniform k
+
+private def partition (s : Domain) (tests : List Test)
+    (done : ∀ t, Refines t s → Ready t tests → Build t f) : Build s f :=
+  match tests with
+  | [] => done s (fun _ x => x) (by simp [Ready])
+  | k :: ks => ask s k fun r sub head =>
+    partition r ks fun t small rest =>
+      done t (fun c m => sub c (small c m)) (by
+        intro i mem
+        rcases List.mem_cons.mp mem with rfl | hi
+        · exact head.sub small
+        · exact rest i hi)
+
+/-- Continue in the current domain when every field is known. This is
+the path taken on successive iterations of a deterministic loop. -/
+@[macro_inline] def resolve (s : Domain) (tests : List Test)
+    (done : ∀ t, Refines t s → Ready t tests → Build t f) : Build s f :=
+  if known : tests.all s.fixedAt then
+    done s (fun _ x => x) (fun k mem => Domain.resolved (List.all_eq_true.mp known k mem))
+  else partition s tests done
+
+end Vive.Compiler.Service.Launch

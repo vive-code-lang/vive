@@ -51,6 +51,11 @@ def Denotes (scope : TypeScope) (params : List String) (source : String) (ty : T
 theorem resolve_iff (scope : TypeScope) : scope.resolve params spelling = .ok ty ↔ Denotes scope params spelling ty := by
   simp only [TypeScope.resolve,bind_iff,read_iff,resolveExpr_iff,Denotes]
 
+theorem resolves_iff (scope : TypeScope) : xs.mapM (scope.resolve ps) = .ok ts ↔ Each (Denotes scope ps) xs ts := by
+  rw [Types.each_iff]
+  exact ⟨fun h => h.imp fun _ _ _ e => (Types.resolve_iff _).mp e,
+    fun h => h.imp fun _ _ _ e => (Types.resolve_iff _).mpr e⟩
+
 theorem parseTy_iff : parseTy params spelling = .ok ty ↔ Denotes {} params spelling ty := resolve_iff {}
 
 theorem range_iff (scope : TypeScope) (app : Application s "range" args) (full : args ≠ []) :

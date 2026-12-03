@@ -67,9 +67,9 @@ theorem Published.recognized (src : Published p) (mem : q ∈ p.procs) (impl : b
     (syntax_ : Inspectable p q plan) : Recognized (env p q.decl plan) q := by
   obtain ⟨_,_,sent,links⟩ := src q mem impl
   obtain ⟨facts,best⟩ := principal_facts (env p q.decl plan) links.graph
-  obtain ⟨tab,inferred,reports⟩ := (syntax_.1.reports sent links best).inferred
+  obtain ⟨tab,inferred,reports⟩ := (syntax_.1.1.reports sent links best).inferred
   refine ⟨tab,inferred,reports,?_⟩
-  rw [syntax_.1.assignment_eq sent links best inferred]
+  rw [syntax_.1.1.assignment_eq sent links best inferred]
   exact syntax_.checked sent links best
 
 def Bodies (p : Checked) (plan : CallFrame.Plan) :=

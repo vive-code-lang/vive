@@ -1,0 +1,39 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Diagnostics.Editor.State.Loops
+
+/-! The scalar header and local-variable index retain the current document. -/
+namespace ViveProofs.Diagnostics.Editor
+open Vive.Core
+
+namespace State
+open Vive.Editor
+
+@[simp] theorem locals (idx : Index) : (idx.scalarLocals fs).doc = idx.doc := by
+  unfold Index.scalarLocals; index_loops
+  apply kept
+  intro f i
+  apply kept
+  rintro ⟨⟨l,c⟩,o⟩ j
+  simp only [Id.run]
+  repeat' first | rfl | split
+
+@[simp] theorem scalarMembers (idx : Index) : (idx.scalarMembers p).doc = idx.doc := by
+  unfold Index.scalarMembers; index_loops
+  rw [locals]
+  apply kept
+  intro f i; simp only [Id.run]; split <;> rfl
+
+@[simp] theorem values (idx : Index) : (idx.frameValues frontend).doc = idx.doc := rfl
+
+@[simp] theorem surfaceHeader (doc : Document) : (Vive.Editor.surfaceHeader doc graph).doc = doc := by
+  unfold Vive.Editor.surfaceHeader; index_loops
+  apply kept
+  rintro ⟨q,m⟩ i
+  simp only [Id.run]
+  split <;> apply kept <;> rintro ⟨name,raw⟩ j <;> simp only [Id.run]
+  all_goals repeat' first | rfl | exact noted .. | split
+
+
+end State
+
+end ViveProofs.Diagnostics.Editor

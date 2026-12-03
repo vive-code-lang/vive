@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """Aggregate and pair the individual observations in two census archives."""
 from collections import Counter, defaultdict
+from pathlib import Path
 import json
 import sys
 import tarfile
@@ -33,6 +34,10 @@ def forwarded(group, row):
             total[proc['specification']['status']] += 1
             for name, claim in proc['coverage'].get('proofs', {}).items():
                 claims[name][claim['status']] += 1
+
+
+def worker_inventories(spec):
+    return ((key, value) for key, value in spec.items() if isinstance(value, dict) and 'workers' in value)
 
 
 def summary(rows):
@@ -84,15 +89,18 @@ def summary(rows):
                 group['roots']['parallelGates'] += spec['parallelGates']
                 group['roots']['usesSchedule'] += spec['usesSchedule']
                 group['storage'][spec['storage']] += 1
-            if keys := spec.get('structuralKeys'):
-                key_counts = group.setdefault('structuralKeys', dict(entries=Counter(), workers=Counter()))
-                key_counts['entries'][keys['status']] += 1
-                key_counts['workers'][keys['status']] += len(keys['workers'])
+            for name, inventory in worker_inventories(spec):
+                totals = group.setdefault(name, dict(entries=Counter(), workers=Counter()))
+                totals['entries'][inventory['status']] += 1
+                totals['workers'][inventory['status']] += len(inventory['workers'])
             public = entry['coverage']
             if 'error' in public:
                 group['claims']['query']['unsupported'] += 1
             for name, claim in public.get('proofs', {}).items():
                 group['claims'][name][claim['status']] += 1
+                if name in ('nativeWordDecisions', 'nativeTagDecisions') and 'counts' in claim:
+                    sites = group.setdefault('decisionSites', {}).setdefault(name, defaultdict(Counter))
+                    sites[claim['status']].update(claim['counts'])
                 if direction := claim.get('direction'):
                     directions = group.setdefault('directions', {}).setdefault(name, defaultdict(Counter))
                     directions[direction][claim['status']] += 1
@@ -124,9 +132,10 @@ def verdicts(entry, client_reader):
     spec = entry['specification']
     premises = [spec.get('storage', ''), *spec.get('providers', ())]
     claims = dict(specification=claim(spec['status'], premises, (client_reader, spec.get('error', ''))))
-    if keys := spec.get('structuralKeys'):
-        evidence = [keys.get('theorem', ''), keys.get('firstUnsupported', ''), json.dumps(keys['workers'], sort_keys=True)]
-        claims['specification.structuralKeys'] = claim(keys['status'], keys.get('assumptions', []), evidence)
+    for name, inventory in worker_inventories(spec):
+        evidence = {k: v for k, v in inventory.items() if k not in ('status', 'assumptions')}
+        claims[f'specification.{name}'] = claim(inventory['status'], inventory.get('assumptions', ()),
+                                               [json.dumps(evidence, sort_keys=True)])
     coverage = entry['coverage']
     if 'error' in coverage:
         claims['query'] = claim('unsupported', evidence=[coverage['error']])
@@ -204,3 +213,41 @@ def compare(before, after):
                        for (k, name, l, r), rows in sorted(changes.items())],
         sameStatusChangedDetails=[dict(kind=k, claim=name, status=s, **counts)
                                   for (k, name, s), counts in sorted(details.items())])
+
+
+def source_paths(archives):
+    """Count each surveyed file once across its different admission contexts."""
+    tracked = set()
+    admitted = set()
+    eligible = set()
+    certified = set()
+    steps = []
+    for archive in archives:
+        with tarfile.open(archive) as stream:
+            for row in map(json.loads, stream.extractfile('results.jsonl')):
+                job = row['input']
+                kind = job['kind']
+                path = Path(job['source'] if kind == 'fixture' else job['path'])
+                if kind == 'file':
+                    tracked.add(path)
+                if state(row) != 'admitted' or kind == 'forwarding':
+                    continue
+                if kind != 'package':
+                    admitted.add(path)
+                for d in row['local']:
+                    if kind == 'package':
+                        # Package locations use the manifest's module label and relative path.
+                        filename = d['location'].split(':', 1)[0].split('/', 1)[1]
+                        origin = path.parent / filename
+                    else:
+                        origin = path
+                    admitted.add(origin)
+                    if spec := d.get('specification'):
+                        eligible.add(origin)
+                        if spec['status'] == 'certified':
+                            certified.add(origin)
+        steps.append(dict(archive=archive.name, tracked=len(tracked), admitted=len(tracked & admitted),
+                          eligible=len(tracked & eligible), certified=len(tracked & certified)))
+    return dict(steps=steps, unavailable=sorted(map(str, tracked - admitted)),
+                noEntries=sorted(map(str, (tracked & admitted) - eligible)),
+                noCertificate=sorted(map(str, (tracked & eligible) - certified)))

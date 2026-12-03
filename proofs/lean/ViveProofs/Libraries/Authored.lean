@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Report
+import ViveProofs.Libraries.Authored.Chunks
 
 /-!
 # Authored Core library contracts
@@ -30,7 +31,8 @@ program. `Selected.picked` identifies the resulting graph through the
 compiler’s ordinary root reader. `Selected.forwarded` identifies the
 worker named by the caller’s sole call.
 
-The `functional` field describes the selected instance.
+The `functional` field checks an independently specified API contract
+on the selected instance.
 
 | Status | Meaning |
 | --- | --- |
@@ -67,4 +69,45 @@ and `Window.moves` gives its remaining length. `Handle.retain` and
 order of auxiliary releases. These laws use natural-number bounds when
 converting stored words to positions. The raw rules provide each exit
 frame even when a caller supplies invalid endpoints.
+
+For the two-ended chunk iterator, load `core/std/slice_chunks.vive`
+and call `ChunkFamily.certify` with its inventory, element type and
+exact-width flag. The result retains the source queries and proofs for
+both orientations and both step procedures. `Family.traversal` starts
+with the actual returned token. For any mix of front and back calls
+long enough to exhaust it, the emitted windows account for each
+position of the starting interval exactly once. `Chunks.remainder_exact`
+identifies the fixed excluded portion of an exact-width partition.
+`Rows.create_exact`, `row_exact` and `Grid.cover` describe indexed
+rows and their remainder. `Sliding.step_exact` identifies the window
+at each legal start of an overlapping traversal. The ranged mutable
+owner satisfies `Take.create_exact` and `Take.close_exact`.
+
+The `specialization` field answers a compiler question. `Closed.infer`
+reads the named procedure from `Inventory.checked` before specialization
+and derives a candidate decision tree over its public inputs. Its leaves
+give the full output frame and ordered memory effects. Arithmetic in the
+tree uses the indicated word operators. `window(data, start, count)`
+uses positions relative to the supplied descriptor. `present` checks
+occupancy, `inside` checks a subrange, and a null slot is vacant.
+
+`Closed.issued` recovers the certificate underlying a positive report.
+The certificate rechecks the tree on both the named graph and the
+specialized graph. `Closed.Certificate.preserved` proves that both
+return the tree’s exit, every declared output slot and the entire final
+memory, given the respective sufficient instruction budgets. Inputs
+range over assignments to the displayed fields with arbitrary memory
+and policy. Sparse counts agree with physical occupancy, and slice
+endpoints lie within their backing. `Certificate.evaluate?` decodes
+concrete slots and evaluates the tree directly, returning the effect
+with proof that both workers produce it.
+
+The named graph is the result of Core admission. The selected graph
+comes from the ordinary root selector and, where needed, the concrete
+forwarding client. The specialization reader follows finite acyclic
+instruction paths through ordinary calls. Open results retain the
+first unsupported operation or path. The `functional` rule checks the
+declared mathematical operation, including loops with family-specific
+invariants. Both readers state their results about the serial Reference
+machine.
 -/

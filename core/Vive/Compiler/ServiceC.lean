@@ -4,11 +4,22 @@ import Vive.Core.Native
 
 namespace Vive.Compiler.Service
 
-def executable (graph : Core.Checked) (trusted : List String := []) (options : Core.Optimizer.Options := {}) : Frontend.Result C.TranslationUnit := do
+/-- The public entry and grants used by the wrapper, and the exact
+workers selected for rendering. -/
+structure Prepared where
+  root : Core.CheckedProc
+  grants : Runtime.Service.Grants
+  lowering : Core.Native.Lowering
+
+def prepare (graph : Core.Checked) (trusted : List String := []) (options : Core.Optimizer.Options := {}) : Frontend.Result Prepared := do
   let (root,grants) ← entry graph
   Core.checkForeignOrigins graph trusted
   Core.checkNativeOrigins graph trusted
   let l ← Core.Native.Lowering.prepare graph "main" "vv_" true (options := options)
+  return ⟨root,grants,l⟩
+
+def Prepared.render (request : Prepared) : Frontend.Result C.TranslationUnit := do
+  let ⟨root,grants,l⟩ := request
   let libs := Std.Native.link grants l.protocolOps
   let args := root.decl.args.zipIdx
   let count := args.length
@@ -40,5 +51,8 @@ def executable (graph : Core.Checked) (trusted : List String := []) (options : C
     ["#include \"vive_service.h\"", Core.Native.exportHeader l.fpEnvironment]
   let unit ← l.render (wrappers := [String.intercalate "\n" main])
   return {unit with declarations := includes ++ unit.declarations}
+
+def executable (graph : Core.Checked) (trusted : List String := []) (options : Core.Optimizer.Options := {}) : Frontend.Result C.TranslationUnit := do
+  (← prepare graph trusted options).render
 
 end Vive.Compiler.Service

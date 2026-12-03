@@ -43,9 +43,10 @@ theorem paired (units : Units xs ys) (p : Pair h c (providers xs)) (stack : Pare
     obtain ⟨dest,cold,rule⟩ := p.checked _ _ hot
     change c.fetch (atPoint p cur).label = some _ at cold
     cases rule with
+    | dead bad => have yes := live.reachable; rw [bad] at yes; cases yes
     | usual hit => exact .once (synchronized units p stack rfl (aligns hit typed live) hot cold)
-    | @setup next acts check steps =>
-      obtain ⟨out,eq,ready,ran⟩ := prepare check (hidden p) live
+    | @setup next acts check edges steps =>
+      obtain ⟨out,eq,ready,ran⟩ := prepare check edges (hidden p) live
       change (fragment acts next).exec h.address _ = _ at ran
       have after_ : Peeling.Declared h out.store := (Peeling.types ran).trans typed
       rw [transfer_ hot,ran]
