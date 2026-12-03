@@ -80,6 +80,11 @@ theorem step : Advances cur stack edits := by
     cases rule with
     | plain h => exact transfer typed cur stack edits site fetch (atomic h) (fun _ => follows cur.storage h)
     | access plan h => exact transfer typed cur stack edits site fetch (byteAtom h.1) (fun _ => guarded cur stack plan h)
+    | field plan h =>
+      obtain ⟨_,_,field,room,size⟩ := h
+      exact transfer typed cur stack edits site fetch (packedAtom field) fun _ ran =>
+        (Packed.transfer cur.storage field (fun off => positioned cur stack plan (room off))
+          (fun off => narrow cur plan (size off)) ran).follows
     | scalar h => exact transfer typed cur stack edits site fetch (scalarAtom h) (fun _ => scalar cur.storage h cur.history)
     | call child known path =>
       obtain ⟨src,tgt,ran,actual,post⟩ := invoking typed path site known cur stack edits

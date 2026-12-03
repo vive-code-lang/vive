@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Blocks
 import Vive.Core.IR.Program
-import Vive.C.Statement
+import Vive.Core.Native.ViewC.Packed
 
 /-! Compare logical positions to the actual operand places in parsed
     C expressions. A byte access matches the tests present in its
@@ -62,6 +62,24 @@ instance : Decidable (byteWith bounds size vars test t op) := by
 
 abbrev byte := byteWith true true
 
+def field (bounds size : Bool) (vars : Vars) (t : C.Views.Packed) (no : Nat) : Op → Prop
+  | .byteLoad dst src index l => match t.action with
+    | .load p => word? vars p = some dst ∧ view? vars t.view = some src ∧ reads vars index t.index ∧ t.layout = l ∧
+        t.refusal = Packed.branch (Packed.room bounds t.view index l) no
+    | _ => False
+  | .byteStore dst index val l => match t.action with
+    | .store x => view? vars t.view true = some dst ∧ reads vars index t.index ∧ reads vars val x ∧ t.layout = l ∧
+        t.refusal = Packed.branch (Packed.either (Packed.room bounds t.view index l) (Packed.large size l)) no
+    | _ => False
+  | _ => False
+
+instance : Decidable (field bounds size vars t no op) := by
+  unfold field
+  split <;> first | infer_instance | (cases t.action <;> dsimp only <;> infer_instance)
+
+abbrev packedWith (bounds size : Bool) (vars : Vars) (y n : Nat) (t : C.Views.Packed) (op : Op) :=
+  t.success = C.label y ∧ t.displacement = 0 ∧ t.shift = 0 ∧ field bounds size vars t n op
+
 def assignments (vars : Vars) (dst : Place) (e : Expr) : Op → Prop
   | .set i a => word? vars dst = some i ∧ reads vars a e
   | .bin f i a b => word? vars dst = some i ∧ binary vars (operator f) a b e
@@ -74,6 +92,7 @@ def operation (vars : Vars) (y n : Nat) : Op → C.Views.Block → Prop
   | op,.assign dst e l => l = C.label y ∧ assignments vars dst e op
   | .cmp f a b,.branch e yes no => yes = C.label y ∧ no = C.label n ∧ binary vars (some (compare f)) a b e
   | op,.byte guard t => t.success = C.label y ∧ t.failure = some (C.label n) ∧ byte vars guard t op
+  | op,.packed t => packedWith true true vars y n t op
   | _,_ => False
 instance : Decidable (operation vars y n op code) := by unfold operation; split <;> infer_instance
 

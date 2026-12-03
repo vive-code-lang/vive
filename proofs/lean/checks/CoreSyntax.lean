@@ -21,4 +21,7 @@ run_cmd
   let some (_ :: slots) := packed.find? (·.head? == some "locals") | throwError "missing projection locals"
   for word in slots do
     discard <| IO.ofExcept (reference.readSlot {} [] path word)
-  IO.println s!"Checked split-view syntax and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."
+  let fieldPath := "../../core/spec/examples/named-byte-fields.vive"
+  let some first := (← IO.FS.lines fieldPath)[0]? | throwError "missing bytefields declaration"
+  let layout ← IO.ofExcept (reference.readByteFields first)
+  IO.println s!"Checked {layout.val.fields.length} byte fields, split-view syntax and {slots.length} typed slots using {reference.rules.length} Core EBNF productions."
