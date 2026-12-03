@@ -85,7 +85,9 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
           shapes := shapes.insert name {parameters,fields := [],anchored := true}
       continue
     shapes := Surface.Frame.RecordShapes.add shapes d.words
-    if let ["table",n,_] := d.words then tables := tables.insert n none
+    for (name,kind) in ← Surface.Frame.CodeColumns.tables d do tables := tables.insert name kind
+    if let ["table",n,_] := d.words then
+      unless tables.contains n do tables := tables.insert n .word
   return {calls,shapes,tables,codes}
 
 private def readFrameModule (path source : String) (file : Option String) :
@@ -163,7 +165,7 @@ def frameHeaders (source : String) (file : Option String) (exportedOnly := false
       let d : Declaration := {header,body}
       let (scope,group) ← codes.declare (Surface.Frame.CodeColumns.vocabulary d)
       codes := scope
-      for n in ← Surface.Frame.CodeColumns.tables d locate do tables := tables.insert n none
+      for (n,kind) in ← Surface.Frame.CodeColumns.tables d locate do tables := tables.insert n kind
       interfaces := interfaces.insert first (line,pos,#[← Surface.Frame.CodeColumns.header group d locate])
       continue
     if Surface.Frame.Interface.starts slice then
@@ -200,8 +202,8 @@ def frameHeaders (source : String) (file : Option String) (exportedOnly := false
       let raw := lineTokens slice
       let add := fun (tables : Surface.Frame.Tables) (words : List String) =>
         match words with
-        | ["table",n,_] => tables.insert n none
-        | ["table",n,_,"offsets",offsets,_] => (tables.insert n (some offsets)).insert offsets none
+        | ["table",n,_] => tables.insert n .word
+        | ["table",n,_,"offsets",offsets,_] => (tables.insert n (.rows offsets)).insert offsets .word
         | _ => tables
       if raw.head? == some "private" then privateTables := add privateTables raw.tail!
       else tables := add tables raw

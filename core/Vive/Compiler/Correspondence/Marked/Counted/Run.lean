@@ -53,6 +53,7 @@ private theorem reached (seen : Arrives env values (Script.protocol ports index 
     cases x with
     | success | output => cases seen
     | cleanup => exact (settled seen).elim
+    | unwind => exact (Unwind.noIteration seen).elim
     | again refs => cases seen; exact .stop
   | call _ _ _ ih =>
     cases seen with

@@ -50,8 +50,8 @@ inductive Saved (source : Scope) (p : Checked) (workers : List Worker) (n : Nat)
         (⟨⟨a,pc,s⟩,args,parents,y,z⟩::ks)
         (⟨⟨b,pc,t⟩,args,parents,yes,no⟩::ls)
 
-def Ready (source : Scope) (p : Checked) (workers : List Worker) (n : Nat) (f : Frame) (ks ls : List Continuation) :=
-  ∀ seed, Saved source p workers n f.proc.decl.args.length seed (exits p f.proc) ks ls → Holds (shapes source p f.proc f.pc seed) f.slots
+def Ready (source : Scope) (p : Checked) (workers : List Worker) (n : Nat) (f : Frame) (ks ls : List Continuation) (policy : RunPolicy) (mem : Memory) :=
+  ∀ seed, Saved source p workers n f.proc.decl.args.length seed (exits p f.proc) ks ls → Along p policy (sites source p f.proc seed) f ks mem
 
 inductive Active (source : Scope) (p : Checked) (workers : List Worker) (n : Nat) :
     Frame → List Continuation → Frame → List Continuation → Prop where

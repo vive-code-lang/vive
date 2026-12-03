@@ -119,7 +119,7 @@ theorem note_change (read : Reads (note site var target) q x z)
   obtain ⟨_,u,first,write⟩ := (reads_bind ..).mp read
   have step := (track_records _).success first
   cases write
-  refine ⟨step.task,step.calls,?_,step.owner,⟨step.queue.templates,step.queue.ordered⟩,?_⟩
+  refine ⟨step.task,step.eligibility,False.elim,step.calls,?_,step.owner,⟨step.queue.templates,step.queue.ordered⟩,?_⟩
   · intro old key v name hit
     simp only [Std.HashMap.getElem?_insert] at hit
     split at hit
@@ -155,11 +155,11 @@ theorem branches_no_scope (site : Site) (arms : Array α) (action : α → Solve
   unfold branches nested
   preserves_scopes
 
-private theorem Change.insert (sameTask : z.task = q.task) (sameExprs : z.exprs = q.exprs)
+private theorem Change.insert (sameTask : z.task = q.task) (eligibility : eligible z = eligible q) (sameExprs : z.exprs = q.exprs)
     (added : z.calls = q.calls.insert n) (owner : z.functionName = q.functionName) (queue : Queue q z) :
     Change q z False := by
   have grows (name : String) (mem : name ∈ q.calls) : name ∈ z.calls := by simp [added, mem]
-  refine ⟨by simp [sameTask], grows, fun h k v n hit => grows n (h k v n (sameExprs ▸ hit)), owner, queue, ?_⟩
+  refine ⟨by simp [sameTask],eligibility,False.elim,grows, fun h k v n hit => grows n (h k v n (sameExprs ▸ hit)), owner, queue, ?_⟩
   unfold Queued
   rw [queue.templates,owner,sameExprs]
   exact fun h => h.grow queue.ordered
@@ -167,19 +167,20 @@ private theorem Change.insert (sameTask : z.task = q.task) (sameExprs : z.exprs 
 @[effect_steps] theorem record_name (n : String) : Records False (modify fun q => {q with calls := q.calls.insert n}) := by
   apply Records.modify
   intro q
-  exact Change.insert rfl rfl rfl rfl (.same rfl rfl)
+  exact Change.insert rfl rfl rfl rfl rfl (.same rfl rfl)
 
 /-- Register the selected name before annotating its site. In a template
     invocation the result slot is determined between these two updates. -/
 theorem procedure_change {read : Solve Var} (payload : Records False read) (put : Problem → Problem)
-    (task : (put q).task = q.task) (sites : (put q).exprs = q.exprs) (added : (put q).calls = q.calls.insert n)
+    (task : (put q).task = q.task) (eligibility : eligible (put q) = eligible q)
+    (sites : (put q).exprs = q.exprs) (added : (put q).calls = q.calls.insert n)
     (owner : (put q).functionName = q.functionName) (queue : Queue q (put q))
     (claimed : n ∈ (put q).templates → Request (put q).templateCalls (put q).functionName site.key n)
     (h : Reads (do modify put; note site (← read) (some (.procedure n))) q x z) : Change q z False := by
   obtain ⟨_,_,update,rest⟩ := (reads_bind ..).mp h
   cases update
   obtain ⟨_,_,slot,write⟩ := (reads_bind ..).mp rest
-  have first := Change.insert task sites added owner queue
+  have first := Change.insert task eligibility sites added owner queue
   have mid := payload.success slot
   have last := note_change write (by
     rintro _ eq

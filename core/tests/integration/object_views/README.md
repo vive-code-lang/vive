@@ -11,12 +11,29 @@ end
 
 `first` is a **byte offset** and `count` is an **element count**. The region must fit. If it is nonempty, the address `base + first` must satisfy the alignment of `T`. The mutable view requires exclusive access. While it is live, the parent cannot read or write the borrowed bytes.
 
-You can read fields of a record in a view and assign them in a mutable
-view, as in `rows[index].row.on = rows[1].row.on`. The assignment evaluates the
-index once, evaluates the right-hand side, then reads the whole element,
-replaces the field and writes the element back. This preserves any sibling
-fields changed by the right-hand side. An invalid index or malformed field
-prevents the final write. Earlier effects of the right-hand side remain.
+A path can select record fields and fixed-array elements within a typed
+view. For example, `rows[i].entries[j].stamp = next` evaluates both indices
+once from left to right, then evaluates `next`. It checks the current row
+and writes only the selected field. Out-of-range indices or malformed
+siblings prevent that write. Earlier effects of the operands remain.
+
+On a read, each enclosing element is read before the next index. If an
+inner index calls a procedure that can change the row, the expression
+selects from the earlier copy. Otherwise, the compiler can borrow the
+selected field directly. Either way, it checks the complete row.
+
+In Core, `view.project entries rows i entries ?` borrows the inline
+array of a single `Batch` as a view of `Entry` elements. To borrow just
+the timestamp, use `view.project stamp entries j stamp ?` with a
+destination of type `view<word>` or `mutview<word>`. A single field
+occupies element zero. A mutable projection requires a mutable parent.
+Opening the projection checks the index and any restricted values in the
+parent. It requires no copy permission on the parent.
+
+For several edits to one row, `edit.call(update_sample, rows, i, visits, mode)`
+passes a validated snapshot to the callback. Success and refusal both
+write its updated fields back, preserving padding. A fault skips writeback.
+Prefer a field assignment when only one part of a large row changes.
 
 Inline arrays support the same field syntax. For example,
 `batch.entries[i].row.on = batch.entries[j].row.on` copies the selected

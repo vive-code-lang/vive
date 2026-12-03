@@ -89,8 +89,10 @@ the written and imported contracts and satisfy the lexical equations of
 every body. Calls to a helper share its contract. Each template call
 chooses its own binder. The grammar covers literals, names, operators,
 ordinary calls, record construction, conversions, numeric templates,
-typed bindings, aliases, branches, loops and returns. A fallible launch
-introduces the worker result type and await reads it. A call head must
+packed lane operations, typed bindings, aliases, branches, loops and returns. A fallible launch
+introduces the worker result type and await reads it. For `lane.add(a,b,8)`,
+the discovery equations give every operand the same type as the result.
+The ordinary checker validates the width and wrapping domain. A call head must
 be unambiguous under every expected type. [Source model](../../proofs/lean/ViveProofs/Inference/Headers/Equations.lean)
 
 `prepare_iff` states the conditions on parameter names, origins, modes
@@ -105,6 +107,16 @@ numbers. This includes recursive and unused helpers. [Preparation and
 discovery](../../proofs/lean/ViveProofs/Inference/Headers/Decide.lean) ·
 [Template examples](../../proofs/lean/ViveProofs/Inference/Discovery/Examples.lean)
 
+For a successfully checked module, `checkProgram_output` follows
+these declared and inferred positions through body checking, solving,
+numeric specialization and finalization. Each authored monomorphic
+declaration outside the reserved instance namespace has a checked
+function at its source path with all the specified types. The return
+type supplied to the body checker agrees with the emitted result for
+every supported statement form. Conversion hints can determine
+additional inputs during ordinary solving. [Checked signatures](../../proofs/lean/ViveProofs/Inference/Persistence/Published.lean) ·
+[Body return type](../../proofs/lean/ViveProofs/Inference/Persistence/Result.lean)
+
 Installation admits copyable scalars, records and outcomes. A resource
 hole requires an eligible private `view` position and a prepared
 nominal whose finalizer takes that exact resource and returns a scalar
@@ -113,6 +125,18 @@ The historical S-INFER-008/009 examples used one view and narrower
 helper results. [Source position](../../proofs/lean/ViveProofs/Inference/Headers/Origins.lean) ·
 [Resource and finalizer](../../proofs/lean/ViveProofs/Inference/Discovery/Views.lean) ·
 [S-MODULE-023](../spec/SPEC.md#s-module-023)
+
+Before checking a body, the compiler needs its result type. A result
+inferred without an inherited signature must be scalar, and every
+parameter must have a known scalar type. Each omitted private view in
+an eligible header needs a known resource with the finalizer above.
+For legal distinct headers in the source profile, `contracts_iff`
+proves these exact conditions in terms of the declared and forced
+position types after discovery. Once the contract is ready, processing
+other bodies preserves its readiness. For every ordinary name outside
+the instance namespace, `checkProgram_policy` proves the emitted
+signature satisfies the two policies after successful elaboration,
+including for bodies outside this profile. [Admission decision](../../proofs/lean/ViveProofs/Inference/Persistence/Admission.lean) · [Emitted contracts](../../proofs/lean/ViveProofs/Inference/Persistence/Result.lean)
 
 The ordinary body solver then checks operation restrictions. In the
 scalar expression grammar, `infer_ground_iff` connects this solver to
@@ -221,9 +245,41 @@ identifies the first diagnostic in breadth-first order. The queue keys
 a helper by its name and the calling scope’s access mode, so a shared
 helper reached in both modes is checked under both policies.
 [`frontend_workers`](../../proofs/lean/ViveProofs/Scheduling/Workers/Frontend.lean)
-covers every child and foreground worker at every nested scope.
+covers every child and foreground worker at every nested scope in the
+returned module. Rechecking tasks after the frontend annotates resident
+loans yields the same result. [Validation replay](../../proofs/lean/ViveProofs/Scheduling/Workers/Agreement.lean)
 `frontend_worker_pure` rules out a path from its reported target to
 spawn authority in the returned graph. [S-TASK-001](../spec/SPEC.md#s-task-001)
+
+A positive payload check has a finite derivation. Each node is absent
+from the owner table. Its shape is a Boolean, declared domain, nonempty
+record, named outcome or Result. Each field in every alternative has
+its own derivation. [Payload rules](../../proofs/lean/ViveProofs/Scheduling/Workers/Payload.lean)
+
+An authored function with a lexical scope returns a Result with a
+copyable success and an error domain of exactly `0..0`. The proof
+follows its result slot from the statement check to the emitted row.
+It requires a name outside the reserved `$instance` namespace.
+Canonicalizing lexical module and member names satisfies that premise.
+[Published parent result](../../proofs/lean/ViveProofs/Scheduling/Workers/Parent.lean) ·
+[Canonical names](../../proofs/lean/ViveProofs/Inference/Persistence/Names.lean)
+
+At each scope with readonly captures, every view operand names the
+same parent formal by binding site. Bytes can be repeated. With Words,
+each worker, including the foreground, takes exactly one view operand.
+The theorem uses the returned frontend’s type and binding tables.
+[Capture theorem](../../proofs/lean/ViveProofs/Scheduling/Workers/Readers.lean) ·
+[Root identity and operand counts](../../proofs/lean/ViveProofs/Scheduling/Workers/Sharing.lean)
+
+Every reachable helper satisfies the read and write rules through all
+branches, loops and match arms. A worker has no nested scope. Its
+indexed stores, if any, all resolve to one original edit formal.
+In the parent, setup through the first mutable partition can read
+that root’s length. Later statements may use its bytes. A continuation
+uses editable mode if its own scope partitions a mutable view.
+[Expressions](../../proofs/lean/ViveProofs/Scheduling/Workers/Expressions.lean) ·
+[Statements](../../proofs/lean/ViveProofs/Scheduling/Workers/Statements.lean) ·
+[Parent controls and worker stores](../../proofs/lean/ViveProofs/Scheduling/Workers/Control.lean)
 
 ## Proof for one source body
 

@@ -10,16 +10,10 @@ namespace Size
 open Adapter
 variable {q : Operation} {s : Status}
 
-private theorem carry {n m : Nat} (nf : n < 2^64) (mf : m < 2^64) :
-    IR.Cmp.le.eval n.toUInt64 (n+m).toUInt64 = decide (n+m < 2^64) := by
-  apply Bool.eq_iff_iff.mpr
-  simp only [IR.Cmp.eval,decide_eq_true_eq,UInt64.le_iff_toNat_le,UInt64.toNat_ofNat_of_lt' nf,UInt64.toNat_ofNat']
-  omega
-
 private theorem activate (x : Sample .reserve s) :
     IR.Cmp.le.eval x.val.table.len.toUInt64 x.val.need.toUInt64 = s.active := by
   rw [active x]
-  exact carry x.val.len_fit x.val.count_fit
+  exact addition_fits x.val.len_fit x.val.count_fit
 
 private theorem shrinks (x : Sample q s) (mode : q ≠ .reserve) :
     IR.Cmp.lt.eval ((env x).number (arg q)) x.val.table.capacity.toUInt64 = s.active := by

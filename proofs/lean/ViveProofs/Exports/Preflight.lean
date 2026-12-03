@@ -75,7 +75,7 @@ private theorem all_checks (rows : List (IntDomain × Nat)) (xs : List Int)
     simp only [List.flatMap_cons, checks fit declared read, List.all_cons, at_, Option.any_some, ih tail]
     cases d.contains n <;> rfl
 
-variable (img : PublicImage p name unit)
+variable (img : PublicImage p name unit family)
 
 /-- Each by-value parameter has the width and signedness of its Vive declaration. -/
 theorem input_at {i : Nat} (got : img.inputs[i]? = some d) :

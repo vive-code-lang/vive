@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Load
 import ViveProofs.Cost.Admission
+import ViveProofs.Cost.Liveness.Issued
 
 /-! Bound the source flow checks that constructed the issued graph.
     The caller can compute the bounds from the final procedure alone.
@@ -109,7 +110,7 @@ private theorem observed {o : Origin} (frame : o.Frame q b) (valid : ControlFlow
 
 def CheckedBody (o : Origin) (q : CheckedProc) :=
   ControlFlow.Aligned q.decl q.code ∧ ∃ d ∈ o.source.procs, ∃ b, Vive.Core.Admission.resolveBody o.source o.scope o.raw.methods d = .ok b ∧
-    o.Frame q (o.candidate b) ∧ History o q (o.candidate b)
+    o.Frame q (o.candidate b) ∧ History o q (o.candidate b) ∧ Liveness.Issued o q b
 
 theorem produced {o : Origin} (accepted : o.Produces p concrete excluded out)
     (mem : q ∈ out.procs) (leaf : q.decl.nativeLeaf.isNone) (normal : q.decl.isMethod = false) :
@@ -117,7 +118,9 @@ theorem produced {o : Origin} (accepted : o.Produces p concrete excluded out)
   obtain ⟨d,here,b,run,frame⟩ := accepted.frame mem
   obtain ⟨noLeaf,body⟩ := ControlFlow.same_header frame leaf normal
   have valid := (ControlFlow.candidate accepted here run).body noLeaf body
-  exact ⟨ControlFlow.aligned_frame frame valid,d,here,b,run,frame,observed frame valid.toGraph (ControlFlow.frame_slots run frame) leaf normal⟩
+  exact ⟨ControlFlow.aligned_frame frame valid,d,here,b,run,frame,
+    observed frame valid.toGraph (ControlFlow.frame_slots run frame) leaf normal,
+    Liveness.issued accepted here run frame⟩
 
 def Issued (p : Program) (concrete : Bool) (excluded : Std.HashSet String) (out : Checked) :=
   ∃ o : Origin, o.Produces p concrete excluded out ∧

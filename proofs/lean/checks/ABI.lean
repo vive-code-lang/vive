@@ -12,6 +12,23 @@ private def dir := "../../surface/tests/records/native-outcome-inputs"
 private def unitName := "native_compound_inputs"
 private def entries := ["result_echo","unused_result","named_echo","unused_named","combine"]
 
+private def corruptReturns (p : Inputs.Prepared env fn graph req) : IO Unit := do
+  let q := p.proc
+  let base := p.layout.inputs.width
+  let cases_ : List (Bool × List UInt64) := [
+    (true,[1,(-2),0,1,0,0]), (false,[3,0,0,0,0,0]), (false,[0,0,0,0,1,0]),
+    (false,[1,(-1),0,1,0,0]), (false,[1,(-2),0,2,0,0])]
+  for (valid,words) in cases_ do
+    let mut code := q.code.map fun ins => match ins with
+      | .ret true => .jump q.code.size
+      | _ => ins
+    for (v,i) in words.zipIdx do
+      code := code.push (.step (.set (base+i) (.lit v)) (code.size+1) (code.size+1))
+    let changed := q.withCode (code.push (.ret true))
+    let test ← IO.ofExcept ((Vive.Compiler.ValueABI.preflight p.layout changed).mapError (·.explain))
+    if (Vive.Compiler.ValueABI.Results.postflight p.graph test).isOk != valid then
+      throw (IO.userError s!"wrong result classification for {words}")
+
 private def direct : IO Unit := do
   let p ← Vive.Surface.Program.load (dir ++ "/source.vive")
   for name in entries do
@@ -19,6 +36,8 @@ private def direct : IO Unit := do
       let source ← IO.ofExcept (Routes.origin p {name,byValue})
       for mode in [Vive.Surface.CallPlan.Mode.inline, .shared] do
         let route ← IO.ofExcept (Routes.certify source mode)
+        discard <| IO.ofExcept (route.results.mapError (·.explain))
+        if mode == .inline && !byValue && name == "named_echo" then corruptReturns route.result
         if mode == .shared || name == "named_echo" || name == "combine" then
           let code ← IO.ofExcept route.result.render
           if let .intermediate _ gap := code then
@@ -39,6 +58,7 @@ private def packageChecks : IO Unit := do
   let graph ← IO.ofExcept (Vive.Compiler.Package.link [p.product.image])
   let some index := p.sources.index? | throw (IO.userError "missing retained package syntax")
   let some m := p.sources.scope.modules[identity ++ "/" ++ unitName]? | throw (IO.userError "missing module")
+  let hints := Vive.Compiler.ValueABI.Results.fromCatalog (Vive.Compiler.Correspondence.packageCatalog [p] graph)
   for logical in entries do
     let name := Vive.Surface.Package.memberName m.package m.name logical
     let symbol := "vive_" ++ logical
@@ -49,7 +69,8 @@ private def packageChecks : IO Unit := do
     let input ← IO.ofExcept (Packages.host index.types m logical request recipe)
     let result ← IO.ofExcept (Packages.emit input)
     let header ← IO.ofExcept result.atHeader
-    discard <| IO.ofExcept (header.attach graph)
+    let call ← IO.ofExcept (header.attach graph)
+    discard <| IO.ofExcept ((call.results hints).mapError (·.explain))
     if logical == "named_echo" || logical == "combine" then
       discard <| IO.ofExcept (result.attach graph)
     let text := result.code.code

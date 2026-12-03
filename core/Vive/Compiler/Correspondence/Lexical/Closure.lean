@@ -43,13 +43,13 @@ theorem correct : entails (actual b.graph policy oracle) b.correct := by
 end Family.Closed
 
 theorem Member.backward {b : Family} (m : Member b key) (ok : b.Closed) (count : args.length = m.profile.arity)
-    (run : Provider.Execution b.graph policy oracle (start m.proc args) [] mem host stop final last) :
+    (run : Provider.Execution b.graph policy oracle (start m.proc args m.profile.result.width) [] mem host stop final last) :
     m.correct args (mem,host) stop (final,last) := ok.correct run m args count rfl
 
 def Member.realizes (m : Member b key) (policy : Core.RunPolicy) (oracle : Provider.Oracle σ)
-    (world : World σ) (args : List UInt64) (value : Option UInt64) :=
-  ∃ slots, actual b.graph policy oracle (start m.proc args) world.1 world.2
-    (.returned value.isSome slots) world.1 world.2 ∧ produced m.profile.arity m.profile.result value slots
+    (world : World σ) (args : List UInt64) (value : Option Packet) :=
+  ∃ slots, actual b.graph policy oracle (start m.proc args m.profile.result.width) world.1 world.2
+    (.returned value.isSome slots) world.1 world.2 ∧ published m.profile.arity m.profile.result value slots
 
 private theorem supplied {m : Region.Meaning Event δ} (ok : ∀ ev ∈ log, m ev a a) :
     Region.Trace m a log a := by
@@ -87,13 +87,13 @@ private theorem realize {b : Family} (ok : b.Closed) (run : b.program.Answers na
       (supplied (a := x) (fun _ h => Or.inl ⟨h,rfl⟩))
     exact ⟨slots,Activated.actual (fun h => h) ran,out⟩
 
-theorem Member.forward {b : Family} (m : Member b key) (ok : b.Closed) (r : b.program.returns key args value) :
+theorem Member.forward {b : Family} (m : Member b key) (ok : b.Closed) (r : b.program.produces key args value) :
     m.realizes policy oracle world args value := realize ok r rfl m world
 
 theorem Member.exec_iff {b : Family} (m : Member b key) (ok : b.Closed) (count : args.length = m.profile.arity) :
-    b.program.returns key args value ↔ ∃ fuel slots,
-      Machine.exec b.graph policy fuel (start m.proc args) [] mem = .ok (.returned value.isSome slots,mem) ∧
-      slots[m.profile.arity]? = some (value.map Value.word) := by
+    b.program.produces key args value ↔ ∃ fuel slots,
+      Machine.exec b.graph policy fuel (start m.proc args m.profile.result.width) [] mem = .ok (.returned value.isSome slots,mem) ∧
+      emitted m.profile.arity m.profile.result.width value slots := by
   constructor
   · intro source
     obtain ⟨slots,run,out⟩ := m.forward (policy := policy) (oracle := Provider.closed) (world := (mem,())) ok source
@@ -102,9 +102,7 @@ theorem Member.exec_iff {b : Family} (m : Member b key) (ok : b.Closed) (count :
   · rintro ⟨k,slots,run,e⟩
     obtain ⟨v,t,source,live,eq,_⟩ := m.backward ok count
       (Provider.Execution.of_exec (oracle := Provider.closed) (host := ()) run)
-    obtain ⟨_,rfl⟩ := Machine.Stop.returned.inj eq
-    have x := live.1
-    rw [e] at x
-    cases value <;> cases v <;> simp_all
+    obtain ⟨flag,rfl⟩ := Machine.Stop.returned.inj eq
+    rwa [e.unique live.1 flag]
 
 end Vive.Compiler.Correspondence.Lexical

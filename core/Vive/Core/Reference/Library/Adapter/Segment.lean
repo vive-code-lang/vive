@@ -47,21 +47,19 @@ private def jump (ins : q.code[pc]? = some (.jump dest))
     rw [Cost.next_bound,Nat.add_right_comm]
     exact (rest.leads x cont).before (Library.jump ins)
 
-private def call (ins : q.code[pc]? = some (.step (.call name types args []) y n))
+private def call (ins : q.code[pc]? = some (.step (.call name types args windows) y n))
     (found : findProc p name = .ok callee) (ordinary : callee.decl.nativeLeaf.isSome = false)
-    (worker : Summary e p (entry e callee (s.gather args)) m) (enough : args.length ≤ worker.out.size)
-    (rest : Segment e p q (site e q (if worker.ok then y else n) (s.restore args worker.out)) worker.final stop) :
+    (b : Binding e s args windows)
+    (worker : Summary e p (entry e callee b.passed) m) (enough : args.length ≤ worker.out.size)
+    (rest : Segment e p q (site e q (if worker.ok then y else n) (b.resumed worker.out)) worker.final stop) :
     Segment e p q (site e q pc s) m stop where
   cost := worker.cost.call rest.cost
   out := rest.out
   final := rest.final
   leads := fun x fuel _ _ _ cont => by
     rw [Cost.call_bound,Nat.add_assoc]
-    have data := worker.returns x
-    change Returns _ _ _ (frame callee ((e x).slots (s.gather args))) _ _ _ _ at data
-    rw [Env.args] at data
-    exact invoke ins (parents := []) rfl found ordinary data
-      (fun _ prefix_ => ((e x).restore s worker.out args enough prefix_).symm) (rest.leads x cont)
+    exact invoke ins (b.prepare x) found ordinary (worker.returns x)
+      (b.resume x worker.out enough) (rest.leads x cont)
 
 private def enter (vacant : VacantLocals q count) (body : Segment e p q (site e q 0 (s.enter count)) m stop) :
     Segment e p q (entry e q s) m stop := by
@@ -79,7 +77,7 @@ private def stopping (e : World I W V) (p : Checked) (q : CheckedProc) (stop : N
   ret? _ := none
   jump h a := Segment.jump h a
   step h op a := Segment.step h op a
-  call h target plain worker enough a := Segment.call h target plain worker enough a
+  call h target plain b worker enough a := Segment.call h target plain b worker enough a
 
 /-- With `again`, take at least one instruction before stopping. This
     checks the full path from a loop head back to that same head. -/

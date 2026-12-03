@@ -69,6 +69,7 @@ theorem Callee.arguments_iff (c : Callee) :
 
 private def pass (term : Input) (ty : String) : Read String := do
   if ty == "word" then return ← boolWord term.term.site (← term.eval none)
+  if decimals term.term && (← floating ty) then return ← term.eval (some (← temporary ty))
   if !(term.term matches .name _) && (ty == "bool" || (← fixed ty)) then
     return ← term.eval (some (← temporary ty))
   term.eval none

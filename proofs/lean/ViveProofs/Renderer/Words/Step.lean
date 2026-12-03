@@ -40,6 +40,26 @@ private theorem decided_edge (plan : ScalarC.Workers.Bounds q) (visit : Vive.Ana
   obtain ⟨flag,condition,eq⟩ := Option.map_eq_some'.mp decided
   rwa [Branches.decided condition visit left right]
 
+/-- Execute a branch from its actual operand expressions. A decided
+    edge can use the bounds obtained on the source history. -/
+theorem branch_step (visit : Vive.Analysis.Visit (RawStep q policy) start pc slots)
+    (readX : readArg slots x = .ok a) (readY : readArg slots y = .ok b)
+    (c : ScalarC.Workers.Branch q pc homes pcs f x y yes no block)
+    (lx : ∀ e, homes.arg x = some e → WordVal ((State.enter [] store).lookup addr) e a)
+    (ly : ∀ e, homes.arg y = some e → WordVal ((State.enter [] store).lookup addr) e b)
+    (fetch : w.fetch (Vive.C.label pc) = some block) :
+    let dst := if f.eval a b then yes else no
+    dst ∈ pcs ∧ w.step addr ⟨Vive.C.label pc,store⟩ = .running ⟨Vive.C.label dst,store⟩ := by
+  simp only [Worker.step,fetch]
+  cases c with
+  | test x y first second =>
+    have value_ := cmp f (lx _ x) (ly _ y)
+    simp only [branching,branch value_]
+    exact ⟨by split <;> assumption,True.intro⟩
+  | decided plan folded next =>
+    rw [decided_edge plan visit folded readX readY]
+    exact ⟨next,rfl⟩
+
 theorem matched (types : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
     (visit : Vive.Analysis.Visit (RawStep q policy) start pc slots)
     (rule : WordRule q pc w pcs ins block) (hit : q.code[pc]? = some ins)
@@ -64,15 +84,10 @@ theorem matched (types : Typing.WellTyped graph root notes) (ready : Ready graph
     obtain ⟨a,b,readX,readY⟩ := branch_inputs hit ran
     rw [branch_advance hit readX readY] at ran
     cases ran
-    cases control with
-    | test left right ok err =>
-      let temps := (State.enter [] store).locals
-      have test := cmp (get := (State.enter [] store).lookup addr) f
-        (arg_value (temps := temps) live lhs left readX) (arg_value (temps := temps) live rhs right readY)
-      simp only [branching,branch test]
-      exact .next (by split <;> assumption) live
-    | decided plan folded next =>
-      rw [decided_edge plan visit folded readX readY]
-      exact .next next live
+    have result := branch_step (store := store) (addr := addr) visit readX readY control
+      (fun _ e => arg_value live lhs e readX) (fun _ e => arg_value live rhs e readY) fetch
+    simp only [Worker.step,fetch] at result
+    rw [result.2]
+    exact .next result.1 live
 
 end ViveProofs.Renderer.Words

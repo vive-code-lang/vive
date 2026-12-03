@@ -67,15 +67,19 @@ def defineLocal (header : Phrase) (body : Read Unit) : Read Context := do
   let h ← liftM (b.header ctx site recv worker)
   let r := inherited (← get) ctx.localCalls h.declaration.procedure.get!.frame
   let (inner, start) ← liftM (child ctx h r)
+  let parent ← get
+  let path := parent.program.scopePath ++ [parent.nextChild]
+  let start := {start with program := {scopePath := path}}
   let (_, done_) ← liftM (((body *> endBody b.key.toSite).run inner).run start)
   let capture := r.plan done_.uses
   let captures := capture.selected
   let (_, sig) ← liftM (Surface.Frame.Callable.ofProcedure h.declaration.header h.declaration.procedure.get!)
   let plan := {done_.program with origin := .lifted sig.frame capture recv}
   modify fun s => {s with workers := s.workers.push (worker, plan) ++ done_.workers
+                          nextChild := s.nextChild + 1
                           helperCount := s.helperCount + 1 + done_.helperCount}
   match recv with
   | none => registerLocal b.key target sig captures b.moveAll
-  | some e => registerReceiver b.key target e captures b.moveAll
+  | some e => registerReceiver b.key target e captures b.moveAll path
 
 end Vive.Compiler.Correspondence.Framed

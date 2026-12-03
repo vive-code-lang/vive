@@ -160,10 +160,25 @@ private def optimizedGraph (p : Checked) (l : Native.Lowering) (root : String) (
         ++ inputs)
     if retention then byValue p result else result
 
+private def cancellation (graph : Checked) (root : String) (units : Products) : List (String × Value) :=
+  if !Native.Mask.required graph then [] else
+  let report := match units.external.get with
+    | .error why => unsupported graph root none why
+    | .ok _ => conditional
+      ["ViveProofs.Protocols.Native.selected","ViveProofs.Protocols.Native.emitted_child",
+       "ViveProofs.Protocols.Native.masked_prefix","ViveProofs.Protocols.Native.restored_prior",
+       "ViveProofs.Protocols.Native.after_publication"]
+      ["The default C export includes a protected invocation of the selected worker. Each retained join in an ordinary worker includes a protected child trampoline",
+       "Every visited acquisition, worker call, cleanup and publication phase runs with cancellation disabled",
+       "Successful restoration reinstates the caller's prior state. A pending request delivered upon restoration follows the completed phases, including the short path on acquisition refusal"]
+      ["The C compiler and pthread runtime implement the emitted mask operations",
+       "The worker, callbacks and cleanup preserve the mask and use ordinary control transfers"]
+  [("nativeCancellation",report)]
+
 def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : EntryChecks graph root)
     (catalog : Correspondence.Catalog) (units := products graph graph root) : List (String × Value) :=
   if !concrete then [] else
-    valueReports catalog graph root checks.types units ++ match units.lowering.get with
+    cancellation graph root units ++ valueReports catalog graph root checks.types units ++ match units.lowering.get with
     | .error why =>
       let gap := unsupported graph root none why
       [("optimizedGraph",gap),("nativeTransfers",gap),("nativeBounds",gap),("renderedWorker",gap)]

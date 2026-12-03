@@ -47,6 +47,7 @@ structure Obligation where
   owner : Atom
   finish : Option Finalizer
   policy : Option Surface.Ownership.FailurePolicy
+  dispose : Disposal
 
 def Obligation.terminal (o : Obligation) : Option Duty :=
   o.finish.map fun finish => ⟨o.owner,finish,o.policy.getD .keep⟩
@@ -101,8 +102,13 @@ def State.duties (s : State) := s.loans.map Duty.release ++ s.terminals
 def State.canLeave (s : State) (mode : Failure Atom) := s.pending.all fun (_,o) =>
   o.finish.isSome && ((mode matches .trap) || o.policy.isSome)
 
+def State.unwind (s : State) :=
+  let refs := s.loans.map (fun v => Unwind.one (.release v) .done)
+  Unwind.sequence (refs ++ s.pending.map (fun (_,o) => o.dispose o.owner))
+
 def leave (site : Surface.Site) (cause : Cause) (why : Failure Atom) : Action α :=
   ⟨fun s _ => if s.canLeave why then .stop (.cleanup site cause s.duties why)
+    else if why matches .trap then .stop (.unwind site cause s.unwind)
     else .unsupported "failure requires explicit disposition of a live owner"⟩
 
 theorem leave_duties (can : State.canLeave s why) :
@@ -147,7 +153,7 @@ def refuse (c : Expression.Source) (site : Surface.Site) (cause : Cause) (err : 
   if !s.pending.isEmpty || !s.residents.isEmpty then checked site (← readResult (domain c.types bad)) err
   leave site cause (.error err)
 
-def active (c : Expression.Source) (site : Surface.Site) (cause : Cause) : Datum → Action Datum
+def activeResult (c : Expression.Source) (site : Surface.Site) (cause : Cause) : Datum → Action Datum
   | .result true v => pure v
   | .result false e => do refuse c site cause (← word e)
   | _ => missing "expected a Result"
@@ -157,11 +163,14 @@ def acquire (key : Key) (o : Obligation) : Action Datum := do
   changeState fun s => {s with pending := (key,o) :: s.pending}
   return .owner key
 
-def receive (c : Expression.Source) (key : Key) (ty : Surface.Ty) (v : Atom) :=
-  acquire key ⟨ty,v,(finalizer c ty.spelling).toOption,none⟩
+def obligation (c : Expression.Source) (records : List Core.Record) (ty : Surface.Ty) (v : Atom) : Obligation :=
+  ⟨ty,v,(finalizer c ty.spelling).toOption,none,disposal c records ty⟩
+
+def receive (c : Expression.Source) (key : Key) (ty : Surface.Ty) (v : Atom) : Action Datum := do
+  acquire key (obligation c (← current).records ty v)
 
 def own (name : Surface.Token) (ty : Surface.Ty) (d : Duty) : Action Unit := do
-  let value ← acquire name.toSite.key ⟨ty,d.owner,some d.finish,some d.policy⟩
+  let value ← acquire name.toSite.key ⟨ty,d.owner,some d.finish,some d.policy,fun owner => .one {d with owner} .done⟩
   bindName name value
 
 def State.remove (s : State) (key : Key) := {s with pending := s.pending.filter (·.1 != key)}

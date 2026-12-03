@@ -24,11 +24,18 @@ theorem cmp_le {a b : Nat} (ha : a < UInt64.size) (hb : b < UInt64.size) :
     IR.Cmp.le.eval a.toUInt64 b.toUInt64 = decide (a ≤ b) := by
   simp [IR.Cmp.eval,UInt64.le_iff_toNat_le,UInt64.toNat_ofNat_of_lt' ha,UInt64.toNat_ofNat_of_lt' hb]
 
+theorem addition_fits {n m : Nat} (nf : n < 2^64) (mf : m < 2^64) :
+    IR.Cmp.le.eval n.toUInt64 (n+m).toUInt64 = decide (n+m < 2^64) := by
+  apply Bool.eq_iff_iff.mpr
+  simp only [IR.Cmp.eval,decide_eq_true_eq,UInt64.le_iff_toNat_le,UInt64.toNat_ofNat_of_lt' nf,UInt64.toNat_ofNat']
+  omega
+
 theorem word_sub {a b : Nat} (le : b ≤ a) :
     a.toUInt64 - b.toUInt64 = (a-b).toUInt64 := by
   calc
     _ = ((a-b) + b).toUInt64 - b.toUInt64 := by rw [Nat.sub_add_cancel le]
     _ = _ := by simp
+
 theorem Returns.before (h : Returns p policy fuel f m tag out final)
     (ran : Machine.exec p policy start g [] initial = Machine.exec p policy fuel f [] m) :
     Returns p policy start g initial tag out final := by

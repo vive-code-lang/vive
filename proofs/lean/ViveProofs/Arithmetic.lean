@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Arithmetic.Packed.Admission
 import ViveProofs.Arithmetic.Floating
+import ViveProofs.Arithmetic.Conversion.Signed
 import ViveProofs.Arithmetic.Word.Execution
 
 /-!
@@ -18,6 +19,11 @@ for every binary word instruction in a reachable typed frame. For `lane.*`,
 `Packed.eval_field` gives the mathematical value of any output digit.
 `Packed.eval_reduction` gives the low 64 bits of the sum
 of digits or of full digit products.
+
+`Conversion.computes` identifies the status and designated result of
+an acyclic numerical procedure by a decision tree on its input bits.
+`Conversion.signed_result` applies this to the signed integer rounding
+algorithm used by the standard library.
 
 See `Arithmetic.Floating` for the binary32 and binary64 rules.
 -/

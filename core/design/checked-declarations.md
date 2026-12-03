@@ -197,10 +197,12 @@ size, alignment and destructor symbol. The destructor is trusted.
 | `sourceTraversal` | Does each recorded `for` range deliver consecutive indices, bytes, span elements or the decoded source line at the selected table key to its body? The report counts the sites and the selected workers containing them. An interruption visits a prefix. A false guard exhausts the half-open interval. In a typed [scheduled worker tree](../../proofs/lean/ViveProofs/Traversal/Scheduled.lean), the range history applies to each active frame, suspended caller and completed child. [Traversal theorem](../../proofs/lean/ViveProofs/Traversal.lean) |
 | `selectedLink` | Do the selected procedures, layouts, library functions and method bindings agree with the admitted instances? |
 | `valuePreflight` | For public value functions with a flat word ABI, do the selected and lowered workers check each domain, variant tag and unused payload word before writing any public slot? A malformed tuple returns refusal with unchanged memory. [Preflight proofs](../Vive/Compiler/ValueABI/Preflight.lean) |
+| `valueResults` | For every successful return in the selected Reference graph, do the words encode a value of the declared result type, with a valid tag, in-range active fields and zero padding? Checks the helper contracts used along the return paths. When `renderedValue` proves correspondence, the public C stores deliver the same encoding. [Result reader](../Vive/Compiler/ValueABI/Results.lean), [C delivery](../../proofs/lean/ViveProofs/ABI/Tuple/Canonical.lean) |
 | `renderedValue` | Do the complete emitted C wrapper and its worker return the same status and ordered result words as the selected Reference graph? Checks the nominal input preflight, destination ranges and publication. `comparison` identifies a direct or optimized proof. A `lowered` comparison records the intermediate theorem under `established` and the missing source link under `firstUnsupported`. [Public call](../../proofs/lean/ViveProofs/ABI/Tuple/Direct.lean), [optimizer correspondence](../../proofs/lean/ViveProofs/ABI/Tuple/Optimization.lean) |
 | `sourceProgram` | Do the retained definitions and linked Core agree on completed calls, faults, memory and provider state through the whole reachable graph? |
 | `sourceSchedule` | For an entry with a worker split or scheduler operation, do the two graphs have the [same worker tree and world](../Vive/Compiler/Correspondence/Scheduling.lean) after each tick? |
 | `sourceInterleaving` | Can either graph [replay all worker actions](../Vive/Compiler/Correspondence/Scheduling/Recording.lean) with the other graph’s state after each action, allowing extra ticks for jumps? |
+| `sourceTaskWindows` | For a mutable scope, do the [selected caller and its launch helpers](../Vive/Compiler/Correspondence/Tasks/Prefix.lean) check the lexical bounds and send each worker its exact byte range and scalar arguments? |
 | `sourceSafety` | Do the [execution guarantees](../Vive/Compiler/Correspondence/Safety.lean) carry over to the authored procedure? |
 
 The [qualification report](../../benchmarks/results/2026-12-02-formal/README.md) counts the results for local entries, package members and clients with an explicit Core provider.
@@ -219,6 +221,18 @@ and run options, a proved entry has matching live workers, saved calls, grants,
 memory and release records. Hosted runs require corresponding launch decisions
 and provider replies, including waits. The [built-in runner](../Vive/Compiler/Correspondence/Scheduling/Execute.lean)
 agrees at every fuel budget. The comparison erases PCs and fault location text.
+For a converted byte extent followed by a scope, `sourceTaskWindows` reads
+the unsigned domains, endpoints and worker identities from the checked
+Surface declaration. It follows the selected caller symbolically and checks
+every nested partition and fork. The Reference scheduler returns false at
+a failed check. With valid bounds and permission to launch, a schedule
+visiting each left continuation first issues all workers before their
+bodies run. Worker slots contain their authored scalar arguments, including
+literals, input values and the converted extent. Each nonempty window starts at the requested address, every
+window has its requested length, and each byte of the original view belongs
+to one worker. Launch preserves memory. The inputs are an editable byte
+view of length below 2⁶⁴ and one word per remaining parameter.
+
 An inserted jump can cost a worker a tick and make `sourceSchedule` fail.
 `sourceInterleaving` checks whether repeating or omitting that tick gives
 the same visible execution. Each action keeps its tick number, the path
@@ -299,10 +313,20 @@ reachable actions. For [substitutions and constant folding](../Vive/Compiler/Opt
 it relates registers holding the same value at the reached source instruction.
 The [analysis](../Vive/Compiler/Optimization/WordFlow.lean) records
 equalities established by successful comparisons, copies and folded
-arithmetic. A fact at a join must follow from every incoming edge.
+arithmetic. A projection from a whole borrowed slot can record its base
+register as the source. The analysis tracks the original register when
+folding a copy or an arithmetic identity, so that its value can remain
+equal across a loop even when individual iterations carry different
+literals. A fact at a join must follow from every incoming edge.
 It survives a call when its registers retain their values on the
 selected exit. The operand shapes justify removing a read, and the
 folded operation produces the same next instruction and memory.
+
+When both arms of a [conditional branch](../Vive/Compiler/Optimization/Convergence.lean)
+reach the same label, the reader follows each arm through the original
+instructions. Every discarded assignment must be safe to skip in the
+projection at that label. The proof retains the finite source steps,
+so a target jump corresponds to the complete original branch and arm.
 
 After a foreign call, a substitution may depend on a word passed by value.
 In that case the claim lists the input positions in `providerFacts`. A

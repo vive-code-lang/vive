@@ -44,6 +44,32 @@ private def tracker : Flow.Tracker (Nat × Location) where
 
 def infer := tracker.infer
 
+abbrev Table := Thunk (Option (Array (Option Facts)))
+
+def table (plan : Thunk CallFrame.Plan) (q : CheckedProc) : Table := Thunk.mk fun _ => infer plan q
+
+def atPC (t : Table) (pc : Nat) := Thunk.mk fun _ => Flow.row t.get pc
+
+/-- Projecting an entire borrowed slot reads its base directly. The
+result may then participate in any of the subsequent copy equations. -/
+def toCopy (fs : Thunk Facts) (op : Op) : Op :=
+  match op with
+  | .scalar d (.project i path) =>
+    let loc := resolve fs.get i path
+    if loc.path = {} then .scalar d (.copy loc.base) else op
+  | _ => op
+
+theorem toCopy_eq (known : Holds fs.get s) : runOp policy s mem (toCopy fs op) = runOp policy s mem op := by
+  unfold toCopy
+  split <;> try rfl
+  rename_i d i path
+  dsimp only
+  split <;> try rfl
+  rename_i here
+  have base := resolved (i := i) (path := path) known
+  simp only [value,here,direct] at base
+  simp only [runOp,scalarResult,base]
+
 def aliases (plan : Thunk CallFrame.Plan) (q : CheckedProc) (pc : Nat) := Flow.row (infer plan q) pc
 
 theorem onVisit (path : Analysis.Visit (CallFrame.SizedStep plan.get q policy) start pc slots)

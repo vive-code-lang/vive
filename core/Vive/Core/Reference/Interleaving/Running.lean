@@ -34,6 +34,15 @@ def heldSlots (current : Slots) : List Machine.Continuation → Slots
 def gather (caller : Slots) (arm : Parallel.Arm) : Slots :=
   (arm.slots.map fun i => caller[i]!).toArray
 
+theorem gather_right (fork : Parallel.Site) (s xs : Slots) :
+    gather (restoreArgs (moveArgs s fork.left.slots) fork.left.slots xs) fork.right = gather s fork.right := by
+  unfold gather
+  apply congrArg List.toArray
+  apply List.map_congr_left
+  intro i member
+  have same := (ParallelReturn.sibling_captures fork s xs #[]).1 i member
+  simp only [CallInventory.value_eq_join,same]
+
 def suspend (a : Activation) (s : Parallel.Site) : Activation :=
   {a with frame := {a.frame with slots := moveArgs a.frame.slots (s.left.slots ++ s.right.slots)}}
 
@@ -107,13 +116,7 @@ theorem replayJoin {trace : Nat → Slots → Prop} (site : Parallel.site q pc =
       (restoreArgs (restoreArgs (moveArgs s (fork.left.slots ++ fork.right.slots)) fork.left.slots xs) fork.right.slots ys) := by
   obtain ⟨_,gate,⟨_,lh⟩,⟨_,yes,no⟩⟩ := ParallelReturn.site_calls _ _ _ site
   let after := restoreArgs (moveArgs s fork.left.slots) fork.left.slots xs
-  have unchanged : gather after fork.right = gather s fork.right := by
-    unfold gather
-    apply congrArg List.toArray
-    apply List.map_congr_left
-    intro i member
-    have same := (ParallelReturn.sibling_captures fork s xs ys).1 i member
-    simp only [CallInventory.value_eq_join, after, same]
+  have unchanged : gather after fork.right = gather s fork.right := gather_right fork s xs
   have mid := left _ _ _ _ _ lh (enter _ _ gate) rfl
   rw [ParallelReturn.joined_slots]
   cases l

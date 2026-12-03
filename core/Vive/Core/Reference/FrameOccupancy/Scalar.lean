@@ -5,6 +5,8 @@ import Vive.Core.Reference.FrameOccupancy.Inventory
 
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 
+variable {resources : Resources}
+
 /-- Copies retain the source, so they must never carry owned storage.
     A whole-slot copy also keeps its input origin. -/
 def scalarPlace (rs : List Record) (a : Facts) : ScalarInstr → Fact
