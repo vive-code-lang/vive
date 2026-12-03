@@ -83,7 +83,10 @@ private theorem Context.unlocked (c : Context g h code) :
 
 private theorem Context.predicates (c : Context g h code) :
     Residence.predicates g code = Residence.predicates h code := by
-  simp only [Residence.predicates,Residence.live,c.reaching,c.unlocked]
+  have eq : Residence.unclaimed g code = Residence.unclaimed h code := by
+    funext pc i
+    simp only [Residence.unclaimed,Residence.clear,Env.slot,c.slots,c.reaching]
+  simp only [Residence.predicates,Residence.live,c.reaching,c.unlocked,eq]
 
 private theorem Context.tracking (c : Context g h code) : Tracking g code = Tracking h code := by
   simp only [Tracking,WindowIndex,c.slots,c.predicates]
