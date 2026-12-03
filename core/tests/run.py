@@ -13,7 +13,6 @@ INTEGRATION = CORE / 'tests/integration'
 LOOP_UNITS = ['+unit.' + p.stem for p in sorted((CORE / 'tests/unit').glob('Loop*.lean'))]
 
 PROOFS = [
-    CORE / 'Audit.lean',
     CORE / 'bench/declarations/Visibility.lean',
     CORE / 'examples/check-service.lean',
     CORE / 'examples/check-interleaving.lean',
@@ -22,7 +21,7 @@ PROOFS = [
 # Build targets include compile-time unit checks. Every integration runs fresh.
 SUITES = {
     'core-formal': (['Vive', 'viveLsp', 'vive', '+unit.CoreTyping', '+unit.ReferenceOwnership', '+unit.SurfaceInference'], [
-        ROOT / 'scripts/check_lean.py',
+        (ROOT / 'scripts/check_lean.py', '--with-core'),
         *PROOFS, CORE / 'std/tests/sync/Arena.lean', 'tooling/programs.py', 'tooling/Correspondence.lean', 'tooling/SurfacePrograms.lean',
         'tooling/Linking.lean', 'tooling/NativeTransfers.lean', 'integers/Rendered.lean', 'foreign_callback/Ownership.lean',
         'checked_optimizer/Elision.lean', (CORE / 'bench/concurrency/network-effects/replay.py', '--proof-only'),

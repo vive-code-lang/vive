@@ -14,7 +14,11 @@ with unique reachable keys and spare capacity. `WordMap.certifyInit`
 selects the minimum suitable power of two and accounts for allocation.
 `WordMap.certifyClear` (S-LIBRARY-037) removes all pairs, preserving
 the backing width and the entire memory state. Both establish the
-representation invariant for an empty map. See `checks/WordMap.lean`
+representation invariant for an empty map. For S-LIBRARY-036,
+`WordMap.certifySize` proves that reservation and shrinking preserve
+every stored pair, with the exact tagged result and allocation effects.
+The selected rehash transfers residents to a new backing of minimum
+sufficient width. A refused request retains the original table. See `checks/WordMap.lean`
 for a client of the public provider bindings.
 
 For S-LIBRARY-042, `ViveProofs.Libraries.Bytes.certifyFill` and

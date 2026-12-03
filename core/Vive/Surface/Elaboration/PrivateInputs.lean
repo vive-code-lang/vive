@@ -2,19 +2,19 @@
 import Vive.Surface.Elaboration.Calls
 import Vive.Surface.Ownership.Signatures
 
-namespace Vive.Surface.Elaboration
+namespace Vive.Surface.Elaboration.PrivateInputs
 
 /-- Watching only the initial unknowns lets temporary variables join a
     class without creating new work. -/
-private abbrev Watch := Std.HashMap Var (Std.HashSet Nat)
+abbrev Watch := Std.HashMap Var (Std.HashSet Nat)
 
-private structure Agenda where
+structure Agenda where
   watch : Watch
   todo : List Nat
   scheduled : Array Bool
   current : Nat := 0
 
-private abbrev Earlier (new old : Agenda) :=
+abbrev Earlier (new old : Agenda) :=
   new.watch.size < old.watch.size ∨ (new.watch.size = old.watch.size ∧ new.todo.length < old.todo.length)
 
 private theorem watched (w : Watch) (has : w[k]? = some deps) : k ∈ w := by
@@ -28,11 +28,11 @@ private theorem removeWatch (w : Watch) (has : w[k]? = some deps) :
   rw [Std.HashMap.size_erase,if_pos (watched w has)]
   omega
 
-private structure Pending (old : Agenda) where
+structure Pending (old : Agenda) where
   queue : Agenda
   progress : Earlier queue old
 
-private def Pending.keep (p : Pending old) (watch : Watch) (h : watch.size ≤ p.queue.watch.size) :
+def Pending.keep (p : Pending old) (watch : Watch) (h : watch.size ≤ p.queue.watch.size) :
     Pending old :=
   ⟨{p.queue with watch},by
     have previous := p.progress
@@ -40,7 +40,7 @@ private def Pending.keep (p : Pending old) (watch : Watch) (h : watch.size ≤ p
     dsimp only
     omega⟩
 
-private def Pending.subscribe (p : Pending old) (i : Var) : Pending old :=
+def Pending.subscribe (p : Pending old) (i : Var) : Pending old :=
   let w := p.queue.watch
   match has : w[i]? with
   | none => p
@@ -49,7 +49,7 @@ private def Pending.subscribe (p : Pending old) (i : Var) : Pending old :=
       rw [Std.HashMap.size_insert,if_pos (watched w has)]
       exact Nat.le_refl _)
 
-private def Pending.join (p : Pending old) (root child : Var) : Pending old :=
+def Pending.join (p : Pending old) (root child : Var) : Pending old :=
   let w := p.queue.watch
   match has : w[child]? with
   | none => p
@@ -59,7 +59,7 @@ private def Pending.join (p : Pending old) (root child : Var) : Pending old :=
       have dropped := removeWatch w has
       exact Nat.le_trans Std.HashMap.size_insert_le dropped)
 
-private def Pending.wake (p : Pending old) (i : Var) : Pending old :=
+def Pending.wake (p : Pending old) (i : Var) : Pending old :=
   let w := p.queue.watch
   match has : w[i]? with
   | none => p
@@ -74,7 +74,7 @@ private def Pending.wake (p : Pending old) (i : Var) : Pending old :=
       dsimp only
       omega⟩
 
-private structure Data where
+structure Data where
   signatures : Std.HashMap String Signature
   templates : Std.HashMap String NumericTemplate := {}
   types : TypeEnv
@@ -82,21 +82,21 @@ private structure Data where
   forest : Unification.Forest
   tags : Std.HashSet String
 
-private structure Snapshot (old : Agenda) extends Data where
+structure Snapshot (old : Agenda) extends Data where
   pending : Pending old
 
-private abbrev Discover (old : Agenda) := StateM (Snapshot old)
+abbrev Discover (old : Agenda) := StateM (Snapshot old)
 
-private def cell (ty : Option Ty := none) : Discover old Var := modifyGet fun q =>
+def allocate (ty : Option Ty := none) : Discover old Var := modifyGet fun q =>
   (q.forest.nodes.size,{q with forest := q.forest.push ty})
 
-private def observe (v : Var) : Discover old (Option Ty) := modifyGet fun q =>
+def observe (v : Var) : Discover old (Option Ty) := modifyGet fun q =>
   let result := q.forest.find v
   let ty := (Unification.cell result.forest.nodes result.index).type
   let pending := if ty.isNone then q.pending.subscribe result.index else q.pending
   (ty,{q with forest := result.forest,pending})
 
-private def learn (a b : Var) : Discover old Unit := modify fun q =>
+def learn (a b : Var) : Discover old Unit := modify fun q =>
   let (forest,update) := q.forest.learn a b
   let pending := match update with
     | .unchanged => q.pending
@@ -104,15 +104,13 @@ private def learn (a b : Var) : Discover old Unit := modify fun q =>
     | .joined p c => q.pending.join p c
   {q with forest,pending}
 
-private def attach (v : Var) (context : Option Var) : Discover old Var := do
+def attach (v : Var) (context : Option Var) : Discover old Var := do
   if let some w := context then learn v w
   return v
 
-private def annotate (ty : Option Token) : Discover old (Option Var) := do
-  if let some t := ty then return some (← cell (some ((← get).types.annotation t.text)))
+def annotate (ty : Option Token) : Discover old (Option Var) := do
+  if let some t := ty then return some (← allocate (some ((← get).types.annotation t.text)))
   return none
-
-namespace PrivateInputs
 
 abbrev Scope := Unification.Forest × Std.HashMap String Var
 
@@ -125,84 +123,82 @@ abbrev Scope := Unification.Forest × Std.HashMap String Var
 @[specialize] def bindFields (names : Array Token) (typeAt : Nat → Option Ty) (state : Scope) : Scope :=
   names.zipIdx.foldl (declare typeAt) state
 
-end PrivateInputs
-
-private def fields (names : Array Token) (typeAt : Nat → Option Ty) : Discover old Unit :=
+def fields (names : Array Token) (typeAt : Nat → Option Ty) : Discover old Unit :=
   modify fun q =>
-    let (forest, locals) := PrivateInputs.bindFields names typeAt (q.forest, q.locals)
+    let (forest, locals) := bindFields names typeAt (q.forest, q.locals)
     {q with forest, locals}
 
-private def pattern (ty : Option Ty) (tag : Token) (names : Array Token) : Discover old Unit := do
+def pattern (ty : Option Ty) (tag : Token) (names : Array Token) : Discover old Unit := do
   let env := (← get).types
   let payloads := (ty.bind fun t => (env.alternatives t).find? (fun arm => arm.1 == tag.text)).map (·.2)
   fields names fun i => payloads.bind (·[i]?)
 
-private def probe (expr : Expr) (expected : Option Var := none) (deferTag := false) : Discover old Var := do
+def probe (expr : Expr) (expected : Option Var := none) (deferTag := false) : Discover old Var := do
   match expr with
   | .name t =>
-    let v ← match (← get).locals[t.text]? with | some v => pure v | none => cell
+    let v ← match (← get).locals[t.text]? with | some v => pure v | none => allocate
     attach v expected
-  | .literal .. => attach (← cell) expected
-  | .boolean .. => attach (← cell (some (.named "Bool"))) expected
+  | .literal .. => attach (← allocate) expected
+  | .boolean .. => attach (← allocate (some (.named "Bool"))) expected
   | .call n args =>
     let expectedTy ← match expected with | some v => observe v | none => pure none
     let q ← get
-    if expectedTy.isNone && deferTag && q.tags.contains n.tagName then return ← cell
+    if expectedTy.isNone && deferTag && q.tags.contains n.tagName then return ← allocate
     let env := q.types
     let scope : Calls.Scope := ⟨env,none,q.templates,q.signatures⟩
     let target := (scope.select expectedTy n).val
     if let .alternative ty i := target then
       let fields := (env.alternatives ty)[i]!.2
-      for arg in args, field in fields do discard <| probe arg (some (← cell (some field)))
-      return ← cell (some ty)
+      for arg in args, field in fields do discard <| probe arg (some (← allocate (some field)))
+      return ← allocate (some ty)
     if let .record ty := target then
-      for a in args, (_,t) in env.fields ty do discard <| probe a (some (← cell (some t)))
-      return ← attach (← cell (some ty)) expected
+      for a in args, (_,t) in env.fields ty do discard <| probe a (some (← allocate (some t)))
+      return ← attach (← allocate (some ty)) expected
     if let .conversion ty := target then
       for a in args do discard <| probe a
-      return ← attach (← cell (some ty)) expected
+      return ← attach (← allocate (some ty)) expected
     if let .template template := target then
       -- Discovery follows the same independent binder/result plan as Solve.
       -- A fixed Bool context must never flow backwards into numeric actuals.
-      let v ← cell
-      let result ← Calls.slot (@cell old) v template.resultType
+      let v ← allocate
+      let result ← Calls.slot (@allocate old) v template.resultType
       discard <| attach result expected
       for a in args, closed in template.parameterTypes do
-        let formal ← Calls.slot (@cell old) v closed
+        let formal ← Calls.slot (@allocate old) v closed
         discard <| probe a (some formal) true
       return result
     if let .procedure f := target then
       for a in args, (_,v,_) in f.params do discard <| probe a (some v) true
       return ← attach f.result expected
-    return ← cell
+    return ← allocate
   | .field a t =>
     let v ← probe a
-    let some typ ← observe v | return ← cell
+    let some typ ← observe v | return ← allocate
     let f := ((← get).types.fields typ).find? (fun x => x.1 == t.text)
-    return ← attach (← cell (f.map (·.2))) expected
+    return ← attach (← allocate (f.map (·.2))) expected
   | .unary t a =>
     if t.text == "!" then
-      let v ← cell (some (.named "Bool")); discard <| probe a (some v); attach v expected
+      let v ← allocate (some (.named "Bool")); discard <| probe a (some v); attach v expected
     else probe a expected
   | .binary t a b =>
     if ["&&","||"].contains t.text then
-      let v ← cell (some (.named "Bool")); discard <| probe a (some v); discard <| probe b (some v); attach v expected
+      let v ← allocate (some (.named "Bool")); discard <| probe a (some v); discard <| probe b (some v); attach v expected
     else if ["<","<=",">",">=","==","!="].contains t.text then
-      let l ← probe a; discard <| probe b (some l); attach (← cell (some (.named "Bool"))) expected
+      let l ← probe a; discard <| probe b (some l); attach (← allocate (some (.named "Bool"))) expected
     else
       let l ← probe a expected
       if ["<<",">>"].contains t.text then discard <| probe b else discard <| probe b (some l)
       return l
   | .propagate _ a =>
     let v ← probe a
-    if let some (.result ty _) ← observe v then return ← attach (← cell (some ty)) expected
-    return ← cell
-  | .index a _ b => discard <| probe a; discard <| probe b; cell
+    if let some (.result ty _) ← observe v then return ← attach (← allocate (some ty)) expected
+    return ← allocate
+  | .index a _ b => discard <| probe a; discard <| probe b; allocate
   | .window a _ lo hi => discard <| probe lo; discard <| probe hi; probe a
   | .matchValue _ value arms =>
     let input ← probe value
     let ty ← observe input
-    let result ← attach (← cell) expected
+    let result ← attach (← allocate) expected
     let visible := (← get).locals
     for _mem : row in arms do
       modify fun q => {q with locals := visible}
@@ -210,73 +206,87 @@ private def probe (expr : Expr) (expected : Option Var := none) (deferTag := fal
       discard <| probe row.2.2.2 (some result)
     modify fun q => {q with locals := visible}
     return result
-  | .spawn .. | .awaitTask .. => cell
+  | .spawn .. | .awaitTask .. => allocate
 termination_by sizeOf expr
 decreasing_by
   all_goals try decreasing_tactic
   all_goals have sm := Array.sizeOf_lt_of_mem _mem
   all_goals rcases row with ⟨_,_,_,_⟩; simp at sm ⊢; omega
 
-private def scope (action : Discover old Unit) : Discover old Unit := do
+def scope (action : Discover old Unit) : Discover old Unit := do
   let vars := (← get).locals
   action
   modify fun q => {q with locals := vars}
 
-private def scan (stmts : Array Stmt) (out : Var) : Discover old Unit := do
+def setLocal (t : Token) (v : Var) : Discover old Unit :=
+  modify fun q => {q with locals := q.locals.insert t.text v}
+
+@[specialize] def scanStatement (stmt : Stmt) (out : Var)
+    (block : (xs : Array Stmt) → sizeOf xs < sizeOf stmt → Discover old Unit) : Discover old Unit := do
+  match stmt with
+  | .bind t ann e =>
+    let v ← probe e (← annotate ann)
+    setLocal t v
+  | .assign t e =>
+    -- Replacement constrains its RHS when the incoming contract is known. It
+    -- cannot select the missing entry type of a private aggregate parameter.
+    let ty ← ((← get).locals[t.text]?).mapM observe
+    discard <| probe e (← ty.join.mapM (fun t => allocate (some t)))
+  | .usingOwner _ t e =>
+    let acquired ← probe e
+    let ok := match ← observe acquired with | some (.result owner _) => some owner | _ => none
+    let v ← allocate ok
+    setLocal t v
+  | .capture t e => let v ← probe e; setLocal t v
+  | .ret _ (some e) => discard <| probe e (some out)
+  | .branch e y n =>
+    discard <| probe e (some (← allocate (some (.named "Bool"))))
+    scope (block y (by simp; omega))
+    scope (block n (by simp; omega))
+  | .loop e body =>
+    discard <| probe e (some (← allocate (some (.named "Bool"))))
+    scope (block body (by simp; omega))
+  | .count t e body =>
+    let v ← probe e
+    scope do setLocal t v; block body (by simp; omega)
+  | .matchValue _ e arms =>
+    let v ← probe e
+    let ty ← observe v
+    for _sub : (tag, names, body) in arms do scope do
+      pattern ty tag names
+      block body (by have lt := Array.sizeOf_lt_of_mem _sub; simp at lt ⊢; omega)
+  | .patternBind t ns e no =>
+    let v ← probe e
+    scope (block no (by simp; omega)); pattern (← observe v) t ns
+  | .unpack _ names e =>
+    let v ← probe e
+    let members := (← observe v).map (← get).types.fields |>.getD #[]
+    fields names fun i => members[i]?.map (·.2)
+  | .store _ i val => discard <| probe i; discard <| probe val
+  | .assignField _ _ e => discard <| probe e
+  | .taskScope _ body => scope (block body (by simp; omega))
+  | _ => pure ()
+
+def scan (stmts : Array Stmt) (out : Var) : Discover old Unit := do
   for _mem : stmt in stmts do
-    match _branch : stmt with
-    | .bind t ann e =>
-      let v ← probe e (← annotate ann)
-      modify fun q => {q with locals := q.locals.insert t.text v}
-    | .assign t e =>
-      -- Replacement constrains its RHS when the incoming contract is known. It
-      -- cannot select the missing entry type of a private aggregate parameter.
-      let ty ← ((← get).locals[t.text]?).mapM observe
-      discard <| probe e (← ty.join.mapM (fun t => cell (some t)))
-    | .usingOwner _ t e =>
-      let acquired ← probe e
-      let ok := match ← observe acquired with | some (.result owner _) => some owner | _ => none
-      let v ← cell ok
-      modify fun q => {q with locals := q.locals.insert t.text v}
-    | .capture t e => let v ← probe e; modify fun q => {q with locals := q.locals.insert t.text v}
-    | .ret _ (some e) => discard <| probe e (some out)
-    | .branch e y n => discard <| probe e (some (← cell (some (.named "Bool")))); scope (scan y out); scope (scan n out)
-    | .loop e body => discard <| probe e (some (← cell (some (.named "Bool")))); scope (scan body out)
-    | .count t e body =>
-      let v ← probe e
-      scope do modify (fun q => {q with locals := q.locals.insert t.text v}); scan body out
-    | .matchValue _ e arms =>
-      let v ← probe e
-      let ty ← observe v
-      for _sub : row in arms do scope do pattern ty row.1 row.2.1; scan row.2.2 out
-    | .patternBind t ns e no =>
-      let v ← probe e
-      scope (scan no out); pattern (← observe v) t ns
-    | .unpack _ names e =>
-      let v ← probe e
-      let members := (← observe v).map (← get).types.fields |>.getD #[]
-      fields names fun i => members[i]?.map (·.2)
-    | .store _ i val => discard <| probe i; discard <| probe val
-    | .assignField _ _ e => discard <| probe e
-    | .taskScope _ body => scope (scan body out)
-    | _ => pure ()
+    scanStatement stmt out (fun nested _ => scan nested out)
 termination_by sizeOf stmts
 decreasing_by
-  all_goals have bound := Array.sizeOf_lt_of_mem _mem
-  all_goals simp [_branch] at bound
-  all_goals try omega
-  all_goals have sm := Array.sizeOf_lt_of_mem _sub
-  all_goals rcases row with ⟨_,_,_⟩; simp at sm ⊢; omega
+  have bound := Array.sizeOf_lt_of_mem _mem
+  omega
 
-private def visit (decls : Array Decl) (n : Nat) : Discover old Unit := do
+def parameters (f : Signature) : Discover old Unit := do
+  for (name,v,_) in f.params do setLocal name v
+
+def visit (decls : Array Decl) (n : Nat) : Discover old Unit := do
   let d := decls[n]!
   let .function fn := d.value | return
   let .statements body := fn.body | return
   let some f := (← get).signatures[d.name.text]? | return
-  for (name,v,_) in f.params do modify fun st => {st with locals := st.locals.insert name.text v}
+  parameters f
   scan body f.result
 
-private def advance (decls : Array Decl) (ctx : Data) (work : Agenda) (n : Nat) (rest : List Nat)
+def advance (decls : Array Decl) (ctx : Data) (work : Agenda) (n : Nat) (rest : List Nat)
     (next : work.todo = n :: rest) : Snapshot work :=
   let queue := {work with current := n,todo := rest,scheduled := work.scheduled.set! n false}
   let start : Snapshot work := ⟨{ctx with locals := {}},⟨queue,.inr ⟨rfl,by simp [queue,next]⟩⟩⟩
@@ -284,7 +294,7 @@ private def advance (decls : Array Decl) (ctx : Data) (work : Agenda) (n : Nat) 
 
 /-- A scan can schedule more bodies only after retiring an unresolved
     class. Lexical temporaries may grow without affecting this measure. -/
-private def run (decls : Array Decl) (ctx : Data) (work : Agenda) : Unification.Forest :=
+def run (decls : Array Decl) (ctx : Data) (work : Agenda) : Unification.Forest :=
   match next : work.todo with
   | [] => ctx.forest
   | n :: rest =>
@@ -297,9 +307,8 @@ decreasing_by
   · rw [same]
     exact Prod.Lex.right _ right
 
-def privateInputs (decls : Array Decl) : Solve Unit := do
-  let q ← get
-  unless q.store.forest.nodes.any (·.type.isNone) do return
+/-- Eligible cells are identified by the original declaration and formal slot. -/
+def resourceSlots (q : Problem) (decls : Array Decl) : Std.HashSet Var := Id.run do
   let mut resourceViews : Std.HashSet Nat := {}
   for d in decls do
     let .function fn := d.value | continue
@@ -307,18 +316,41 @@ def privateInputs (decls : Array Decl) : Solve Unit := do
     let some signature := q.signatures[d.name.text]? | continue
     for p in fn.params, (_,v,mode) in signature.params do
       if p.type.isNone && mode == .view then resourceViews := resourceViews.insert v
-  let ctx : Data := {signatures := q.signatures,templates := q.templates,types := q.env,forest := q.store.forest,tags := q.tags}
+  return resourceViews
+
+def context (q : Problem) : Data :=
+  {signatures := q.signatures,templates := q.templates,types := q.env,forest := q.store.forest,tags := q.tags}
+
+def initial (forest : Unification.Forest) (count : Nat) : Agenda := Id.run do
   let mut watch : Watch := {}
-  for (v,i) in q.store.forest.nodes.zipIdx do
+  for (v,i) in forest.nodes.zipIdx do
     if v.type.isNone then watch := watch.insert i {}
-  let forest := run decls ctx {watch,todo := List.range decls.size,scheduled := Array.replicate decls.size true}
+  return {watch,todo := List.range count,scheduled := Array.replicate count true}
+
+/-- Scan every body, rescheduling users of newly determined classes. -/
+def discover (q : Problem) (decls : Array Decl) : Unification.Forest :=
+  run decls (context q) (initial q.store.forest decls.size)
+
+@[inline] def eligible (env : TypeEnv) (slots : Std.HashSet Var) (i : Var) (t : Ty) : Bool :=
+  let copyable := (Ownership.coreType? env t).isNone && !env.hasResident t
+  (copyable && (env.isRecord t || env.isOutcome t || env.isScalar t)) ||
+    (slots.contains i && Ownership.Signatures.inferredViewResource env t)
+
+def install (q : Problem) (slots : Std.HashSet Var) (forest : Unification.Forest) : Solve Unit := do
   for (i,n) in q.store.forest.nodes.zipIdx do
     if i.type.isNone then
       let found := forest.find n
       if let some t := (Unification.cell forest.nodes found.index).type then
-        let copyable := (Ownership.coreType? q.env t).isNone && !q.env.hasResident t
-        if (copyable && (q.env.isRecord t || q.env.isOutcome t || q.env.isScalar t)) ||
-            (resourceViews.contains n && Ownership.Signatures.inferredViewResource q.env t) then
+        if eligible q.env slots n t then
           specify (Site.atPosition 1 1) n t
+
+end Vive.Surface.Elaboration.PrivateInputs
+
+namespace Vive.Surface.Elaboration
+
+def privateInputs (decls : Array Decl) : Solve Unit := do
+  let q ← get
+  unless q.store.forest.nodes.any (·.type.isNone) do return
+  PrivateInputs.install q (PrivateInputs.resourceSlots q decls) (PrivateInputs.discover q decls)
 
 end Vive.Surface.Elaboration

@@ -32,6 +32,7 @@ import ViveProofs.Renderer.Workers.Parameters
 import ViveProofs.Scheduling
 import ViveProofs.Signatures
 import ViveProofs.Specification
+import ViveProofs.Specification.Modules
 import ViveProofs.Surface
 import ViveProofs.Traversal
 import ViveProofs.Turing
