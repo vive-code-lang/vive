@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.ExclusiveSlices.Parameters
-import Vive.Core.SourceScope.Visibility
+import Vive.Core.Check.Visibility
 import Vive.Core.Check.CallableOrder
 
 /-! Callable headers retain the lowering of exclusive children through
@@ -45,31 +45,13 @@ private theorem assign_regular (linked : ProcedureScope.bind ds stable = .ok sco
 
 private theorem bound_regular (done : Admission.bindBodies p checking {} none = .ok bound) :
     ∀ d ∈ bound.source.procs, NoChildren d := by
-  obtain ⟨_,_,done⟩ := bind_ok done
-  obtain ⟨_,_,done⟩ := bind_ok done
-  obtain ⟨⟨_,_,authored,_⟩,lower,done⟩ := bind_ok done
-  obtain ⟨scope,start,done⟩ := bind_ok done
-  have regular := assign_regular start (lower_noChildren lower)
-  obtain ⟨_,_,done⟩ := bind_ok done
-  obtain ⟨_,_,done⟩ := bind_ok done
-  obtain ⟨locals,loop,done⟩ := bind_ok done
-  have all : ∀ x ∈ locals, NoChildren x := by
-    apply forIn_inv loop (fun ds => ∀ d ∈ ds, NoChildren d) (by simp)
-    intro d exists_ before after old made
-    split at made
-    · obtain ⟨_,family,made⟩ := bind_ok made
-      obtain ⟨_,iter,made⟩ := bind_ok made
-      cases made
-      apply forIn_inv iter (fun ds => ∀ d ∈ ds, NoChildren d) old
-      intro f mem _ _ prev step
-      cases step
-      exact List.forall_mem_cons.mpr ⟨float_regular family (regular _ exists_) mem,prev⟩
-    · repeat' first | obtain ⟨_,_,made⟩ := bind_ok made | split at made
-      all_goals cases made
-      all_goals exact List.forall_mem_cons.mpr ⟨regular d exists_,old⟩
-  obtain ⟨_,_,done⟩ := bind_ok done
-  obtain ⟨_,_,done⟩ := bind_ok done
-  cases authored <;> (repeat' obtain ⟨_,_,done⟩ := bind_ok done) <;> cases done <;> simpa using all
+  obtain ⟨trace⟩ := Admission.scope_trace done
+  have regular := assign_regular trace.bind (lower_noChildren trace.split)
+  intro q mem
+  obtain ⟨src,hit,pub⟩ := trace.owned mem
+  cases pub with
+  | ordinary _ shape => rw [shape]; exact regular src hit
+  | family _ _ made member => exact float_regular made (regular src hit) member
 
 private theorem declared_regular (rs : List Record) (d : Proc) (good : NoChildren d) :
     NoChildren (Admission.declaredContract rs d) := by
