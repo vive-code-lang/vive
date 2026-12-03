@@ -26,8 +26,8 @@ theorem selected (same : Check.SameLookup rs ts) (built : selectWindow rs outer 
     (selectWindow ts outer elem pr.path).toOption = some pr := by
   rw [selectWindow_route built,← selectWindow_lookup same,built]; rfl
 
-theorem described (same : Check.SameLookup rs ts) (forms : RecordForms ts) (built : ofType rs elem = .ok shape) :
+theorem described (same : Check.SameLookup rs ts) (built : ofType rs elem = .ok shape) :
     describes ts shape elem :=
-  ofType_describes forms ((congrFun (ofType_lookup same).symm elem).trans built)
+  ofType_describes ((congrFun (ofType_lookup same).symm elem).trans built)
 
 end Vive.Core.ObjectShape
