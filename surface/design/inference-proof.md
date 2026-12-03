@@ -679,6 +679,18 @@ companions and archived numeric schemes.
 [Physical identity](../../proofs/lean/ViveProofs/Effects/Package/Claims/Retention.lean) ·
 [Acquired implementations](../../proofs/lean/ViveProofs/Effects/Package/Claims.lean)
 
+A body file can repeat a shared signature as a prototype. Its labels
+interpret its own contract. For a header `leaf(first:N,last:N)->N;`
+and body `implements leaf(last,first) { return last; }`, the first
+argument supplies the value returned by the body in either file order.
+`Prototypes.partition` identifies the exact declaration and prototype
+sequences in a file. `input_prototypes` proves that every acquired
+prototype matches the final positional types, modes, result and stated
+parent origins. The checked function table at each concrete source
+implementation’s physical key is free of bodyless prototypes after
+forwarding, inference, specialization and effect publication.
+[Prototype reconciliation](../../proofs/lean/ViveProofs/Effects/Package/Prototypes.lean)
+
 A paired implementation must supply its header's ordered nominal
 parameter types, access modes and result. Two distinct domains
 with the same bounds have different nominal types. An explicit
@@ -759,9 +771,14 @@ An explicit import alias takes precedence over the enclosing module’s
 name at a qualified call. With `module relay; import lib as relay;`,
 `relay.id()` selects `lib.id` and an unqualified `id()` selects the
 local declaration. `Qualifiers.resolves_iff` proves the module choice.
-For a qualified public value with its name free in the file-private
-table, `Qualifiers.target` proves that physical rewriting uses the
-canonical member key of the logical forwarding destination.
+`Qualifiers.input_targets` follows every public forwarding request
+from the acquired files to the retained checked index. Its immediate
+call names the same physical procedure as the logical export resolver.
+Logical closure keeps the registered owner of each import. Private
+source and frame procedure names are simple identifiers, and the
+initial type table already contains the public callee. Consequently
+frame import generation leaves the qualified spelling free for that
+callee. This includes mixed value/frame files and decoded dependencies.
 [Qualified calls](../../proofs/lean/ViveProofs/Effects/Package/Qualifiers.lean)
 
 An exact local module name has priority over a generated package

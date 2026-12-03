@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Package.LocalUnits
+import ViveProofs.Effects.Package.Prototypes.Selection
 import ViveProofs.Effects.Package.Physical.Local
 import ViveProofs.Parser.Frames.ValueDecl
 
@@ -52,10 +52,10 @@ theorem frame_imports : Frames (valueImports ctx units lookup_) := by
   change Framed d
   exact frame_value proof
 
-theorem authored_alias {scope : LocalUnits.FileScope} (has : d ∈ (LocalUnits.bundle src (scope.imports src env deps)).declarations)
+theorem authored_alias {scope : LocalUnits.FileScope} (has : d ∈ (LocalUnits.bundle (Prototypes.bodies m src) (scope.imports src env deps)).declarations)
     (claim : Target d k) : d ∈ src.declarations := by
   rcases Array.mem_append.mp has with here|extra
-  · exact here
+  · exact (Prototypes.mem_body.mp here).1
   obtain ⟨row,mem,rfl⟩ := Array.mem_map.mp extra
   exact ((frame_imports _ mem).plain claim).elim
 
