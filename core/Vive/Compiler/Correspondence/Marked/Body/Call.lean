@@ -97,7 +97,11 @@ private def valueCall (c : Expression.Source) (site : Surface.Site) (name : Stri
       checked site (← readResult (domain c.types ty)) payload
       return .result bit (.atom payload)
   let n ← width c.types sig.result
-  decode c.types sig.result ((List.range' operands.length n).map (Atom.reply i))
+  let values := (List.range' operands.length n).map (Atom.reply i)
+  -- A represented Result can be forwarded without inspecting its tag.
+  -- Match and propagation open it when the source selects an exit.
+  if sig.result matches .result .. then return .packed sig.result values
+  decode c.types sig.result values
 
 def call (c : Expression.Source) (site : Surface.Site) (args : List Datum) : Action Datum := do
   let some target := (c.fn.exprs[site.key]?).bind (·.call) | missing "requires a resolved call"
