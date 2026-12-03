@@ -93,6 +93,18 @@ takes precedence. The returned plans contain exactly the positions
 read from the source. `Templates.collected` identifies the source unit
 and declaration for each entry in the table. [Positions](../../proofs/lean/ViveProofs/Inference/Templates/Slots.lean) · [Header decision](../../proofs/lean/ViveProofs/Inference/Templates/Gather.lean)
 
+`Templates.Lexical.collect_iff` extends the decision to whole bodies.
+Each body must have a derivation of the scalar grammar, and each ordinary
+helper it calls directly must have explicit parameter types. The lexical
+reference list follows source order through argument lists, both branches,
+and all match arms. Conversions and lane operations contribute only
+references in their arguments. Before any request, each public scheme
+must also pass the rules for local scopes, patterns, annotations, call
+heads and arities. A counted loop binds a read-only index. Both branches
+must terminate for a conditional to be terminal, and each public body
+must be terminal at its end. The proof characterizes this lexical check.
+Closed workers go through ordinary type checking after substitution. [References](../../proofs/lean/ViveProofs/Inference/Templates/Lexical/Read.lean) · [Scope rules](../../proofs/lean/ViveProofs/Inference/Templates/Lexical/Statements.lean) · [Collection](../../proofs/lean/ViveProofs/Inference/Templates/Lexical/Collect.lean)
+
 `Templates.instantiate_iff` describes the private declaration produced
 by substituting one argument. The lexical rewrite changes the binder’s
 type and call references. It preserves local names, patterns, child
