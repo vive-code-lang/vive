@@ -1,9 +1,0 @@
-# Sun Raster
-
-Enable `--enable-libvive-sunrast` to use the checked Sun Raster image decoder and encoder. Vive reads and writes the big-endian file header, converts planar RGB palette entries to or from native ARGB, expands 1-bit and 4-bit indices, interprets 0x80 escapes and carries runs across file row boundaries. Raw input copies through the shared signed-stride rectangle operation. A packet may share an allocation with otherwise unused destination padding. The slower individual row operation handles that layout.
-
-The checked encoder supports the four FFmpeg pixel formats and both values of its RLE option. Raw images pad odd scanlines with zero. RLE images repeat the last active byte into the pad and permit runs to cross to the next row. For compressed output, groups of ordinary literal bytes copy together after the checked writer verifies that none starts an escape or a run of three. The shared stdlib unequal-byte search extends long repeats up to the 256-byte wire limit. The final two bytes keep their normal carry across rows. Both codecs own their FFmpeg output through checked publication or drop. The C boundary projects actual AVBuffer-backed row and palette views, allocates frames and packets, and makes shared output frames writable.
-
-The independent native patch rejects truncated and oversized runs, rejects short raw images and overlapping active storage, initializes unfilled palette entries, and limits bit unpacking to the real image width. TIFF, IFF, experimental raster encodings and raw colormaps return FFmpeg's unsupported-feature status.
-
-The provider sources are split by responsibility: `header.vive` handles the wire header, `pixels.vive` handles pixel operations, and `decode.vive` and `encode.vive` supply codec entry points. The FFmpeg adapter and native corrections are maintained separately in `ffmpeg.patch` and `native-fixes.patch`.

@@ -99,10 +99,7 @@ pub main(x:Word)->Word { return twice(x); }
 
 def packed_words(work):
     path = work / 'lanes.vive'
-    source = """module pixels;
-domain Word = 0..18446744073709551615;
-pub main(a:Word,b:Word)->Word { return lane.reduce_add(lane.absdiff(a,b,8),8); }
-"""
+    source = SOURCE.with_name('packed_words.vive').read_text()
     path.write_text(source)
     cli = CORE.parent/'surface/vive'
     obs = json.loads(subprocess.check_output([cli,'run',path,'--inputs','[255,256]']))

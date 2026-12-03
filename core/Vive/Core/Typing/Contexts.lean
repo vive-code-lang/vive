@@ -2,90 +2,9 @@
 import Vive.Core.Typing.Join
 
 namespace Vive.Core.Typing
-namespace Domain
 
-variable {α : Type} (d : Nat → Domain α)
+open Analysis
 
-def Cells : Nat → List α → List α → Prop
-  | _, [], [] => True
-  | i, a :: as, b :: bs => (d i).le a b ∧ Cells (i+1) as bs
-  | _, _, _ => False
-
-private theorem cells_refl : ∀ i as, Cells d i as as
-  | _, [] => True.intro
-  | i, a :: as => ⟨(d i).refl a,cells_refl (i+1) as⟩
-
-private theorem cells_trans (h : Cells d i as bs) (k : Cells d i bs cs) : Cells d i as cs := by
-  induction as generalizing i bs cs <;> cases bs <;> cases cs <;> try contradiction
-  · trivial
-  · rename_i a as ih b bs c cs
-    exact ⟨(d i).trans h.1 k.1,ih h.2 k.2⟩
-
-def weight : Nat → List α → Nat
-  | _, [] => 0
-  | i, a :: as => (d i).rank a + weight (i+1) as
-
-private theorem grows (h : Cells d i as bs) : as = bs ∨ weight d i bs < weight d i as := by
-  induction as generalizing i bs <;> cases bs <;> try contradiction
-  · exact .inl rfl
-  · rename_i a as ih b bs
-    rcases (d i).growth h.1 with rfl | one <;> rcases ih h.2 with rfl | many
-    · exact .inl rfl
-    all_goals right; simp only [weight]; omega
-
-private def mergeCells (i : Nat) : (as bs : List α) → Merge (Cells d i) as bs
-  | [], [] => .ok [] trivial trivial (fun _ h _ => h)
-  | [], _ :: _ | _ :: _, [] => .conflict (by intro us l r; cases us <;> contradiction)
-  | a :: as, b :: bs =>
-    match (d i).merge a b with
-    | .conflict e => .conflict (by intro us l r; cases us; contradiction; exact e _ l.1 r.1)
-    | .ok c l r best =>
-      match mergeCells (i+1) as bs with
-      | .conflict e => .conflict (by intro us x y; cases us; contradiction; exact e _ x.2 y.2)
-      | .ok cs ls rs all =>
-        .ok (c :: cs) ⟨l,ls⟩ ⟨r,rs⟩ (by
-          intro us x y
-          cases us; contradiction
-          exact ⟨best _ x.1 y.1,all _ x.2 y.2⟩)
-
-def arrays : Domain (Array α) where
-  le a b := Cells d 0 a.toList b.toList
-  refl _ := cells_refl ..
-  trans := cells_trans d
-  rank a := weight d 0 a.toList
-  growth h := (grows d h).imp_left Array.toList_inj.mp
-  merge a b := match mergeCells d 0 a.toList b.toList with
-    | .conflict e => .conflict fun u => e u.toList
-    | .ok c l r best => .ok c.toArray l r fun u => best u.toList
-
-private theorem cells_iff : Cells d i as bs ↔ as.length = bs.length ∧
-    ∀ j x y, as[j]? = some x → bs[j]? = some y → (d (i+j)).le x y := by
-  induction as generalizing i bs <;> cases bs <;> try simp [Cells]
-  rename_i a as ih b bs
-  rw [ih]
-  constructor
-  · rintro ⟨one,len,rest⟩
-    refine ⟨len,?_⟩
-    rintro (_|j) x y hx hy
-    · simpa [← Option.some.inj hx,← Option.some.inj hy] using one
-    · simpa [Nat.add_comm,Nat.add_left_comm,Nat.add_assoc] using rest j x y hx hy
-  · rintro ⟨len,atIndex⟩
-    refine ⟨atIndex 0 a b rfl rfl,len,?_⟩
-    intro j x y hx hy
-    simpa [Nat.add_comm,Nat.add_left_comm,Nat.add_assoc] using atIndex (j+1) x y hx hy
-
-theorem arrays_iff : (arrays d).le a b ↔ a.size = b.size ∧
-    ∀ i x y, a[i]? = some x → b[i]? = some y → (d i).le x y := by
-  simp only [arrays,cells_iff,Array.length_toList,Array.getElem?_toList,Nat.zero_add]
-
-theorem weight_bound (hb : ∀ i x, (d i).rank x ≤ n) (i : Nat) (xs : List α) :
-    weight d i xs ≤ xs.length * n := by
-  induction xs generalizing i
-  · simp [weight]
-  · rename_i x xs ih
-    simpa [weight,Nat.succ_mul,Nat.add_comm] using Nat.add_le_add (hb i x) (ih (i+1))
-
-end Domain
 namespace Context
 
 def slots (g : Env) (i : Nat) := States.domain (g.slot i) g.slots.size

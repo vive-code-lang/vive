@@ -68,7 +68,7 @@ theorem atMost (hit : i ∈ registers d) (s a k) : localCount d s a k i ≤ coun
   rw [count,eq,weight.append,weight.cons]
   omega
 
-private theorem change {xs : List Nat} (nodup : xs.Nodup) (member : i ∈ xs)
+theorem change {xs : List Nat} (nodup : xs.Nodup) (member : i ∈ xs)
     (same : ∀ j ∈ xs, i ≠ j → f j = g j) :
     weight f xs + g i = weight g xs + f i := by
   induction xs with

@@ -12,14 +12,6 @@ open Expression (State)
 private def add (s : State) (op : Action) : State := {s with actions := s.actions.push op}
 private def fresh (s : State) := Symbol.value (s.actions.size + 1) 0
 
-private theorem plain (op : IR.Bin) (s : State) (a b : Symbol) :
-    Computes s (add s (.binary op a b)) (fresh s) a b (fun x y => some (op.eval x y)) := by
-  refine ⟨[.binary op a b], ⟨rfl, by simp [add], rfl⟩, ?_⟩
-  intro env x y size l r p policy answer rest m ok out final run
-  have tail := Arithmetic.binary l r run
-  refine ⟨_, ⟨by simp [add, size], fun h => h.push _⟩, ?_, tail⟩
-  simpa [fresh, size] using Arithmetic.fresh env (op.eval x y)
-
 private def small : Symbol → Bool
   | .word count => count < 64
   | _ => false
@@ -145,9 +137,9 @@ theorem bitwise (token : String) (mem : token ∈ ["&", "|", "^", "<<", "<<%", "
     Computes s st sym a b (applyWord token wrap) := by
   simp only [List.mem_cons, List.not_mem_nil, or_false] at mem
   rcases mem with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · cases wrap <;> cases accepted <;> exact plain .band s a b
-  · cases wrap <;> cases accepted <;> exact plain .bor s a b
-  · cases wrap <;> cases accepted <;> exact plain .xor s a b
+  · cases wrap <;> cases accepted <;> exact binary_computes .band s a b
+  · cases wrap <;> cases accepted <;> exact binary_computes .bor s a b
+  · cases wrap <;> cases accepted <;> exact binary_computes .xor s a b
   · change Computes s st sym a b (shiftLeft wrap)
     cases wrap
     · rw [runLeft] at accepted
@@ -156,21 +148,21 @@ theorem bitwise (token : String) (mem : token ∈ ["&", "|", "^", "<<", "<<%", "
       exact count (limit (counted s b) a b)
     · cases accepted
       rw [wrappingLeft]
-      exact plain .shl s a b
+      exact binary_computes .shl s a b
   · change Computes s st sym a b (shiftLeft true)
     rw [wrappingLeft]
-    cases wrap <;> cases accepted <;> exact plain .shl s a b
+    cases wrap <;> cases accepted <;> exact binary_computes .shl s a b
   · change Computes s st sym a b (shiftRight wrap)
     cases wrap
     · rw [runRight] at accepted
       cases accepted
       rw [checkedRight]
-      exact count (plain .shr (counted s b) a b)
+      exact count (binary_computes .shr (counted s b) a b)
     · cases accepted
       rw [wrappingRight]
-      exact plain .shr s a b
+      exact binary_computes .shr s a b
   · change Computes s st sym a b (shiftRight true)
     rw [wrappingRight]
-    cases wrap <;> cases accepted <;> exact plain .shr s a b
+    cases wrap <;> cases accepted <;> exact binary_computes .shr s a b
 
 end ViveProofs.Expressions

@@ -5,7 +5,7 @@ objects and relinked the FFmpeg programs. A change to the public identification
 signature rebuilt one checked object and its one C caller. Moving the declaration
 into a generated header also made a missing argument a C compilation error at
 the call site. The measurements below cover developer wall time through a
-public test. [Consumer workflow](../../../ports/ffmpeg/upstream/media.md#iterate-on-a-configured-provider)
+public test. [Consumer workflow](https://github.com/vive-code-lang/vive/blob/cc68da9b3231b3a8cc02820c58320a6343efb403/ports/ffmpeg/upstream/media.md#iterate-on-a-configured-provider)
 
 ## Same check before and after
 
@@ -34,7 +34,7 @@ To reproduce, configure each arm with its own `$BUILD` and `$LINK` following
 the Vorbis guide. Use the same compiler directory `$CORE` and FATE sample
 tree. In a combined build set `$PROVIDER` to `$LINK/providers/vorbis`. For a
 single provider set it to `$LINK`. Time the whole command from each checkout.
-[Build setup](../../../ports/ffmpeg/vorbis/README.md)
+[Build setup](https://github.com/vive-code-lang/vive/blob/cc68da9b3231b3a8cc02820c58320a6343efb403/ports/ffmpeg/vorbis/README.md)
 
 ```sh
 PYTHONPATH=ports/ffmpeg python3 -m vorbis.build "$PROVIDER" --core "$CORE" --smoke "$BUILD" --samples "$SAMPLES"
@@ -82,7 +82,7 @@ object. All other FFmpeg objects kept their timestamps. The stock probe
 compared 84 observations. The mixed delivery test accounted for 22 embedded
 roots and three external URI roots, then changed only the embedded predicate
 and observed the new lookup result. Restoring the predicate restored the
-original result. [Mixed delivery fixture](../../../ports/ffmpeg/upstream/tests/provider_delivery/check.py)
+original result. [Mixed delivery fixture](https://github.com/vive-code-lang/vive/blob/cc68da9b3231b3a8cc02820c58320a6343efb403/ports/ffmpeg/upstream/tests/provider_delivery/check.py)
 
 ```sh
 python3 ports/ffmpeg/upstream/tests/provider_delivery/check.py --source "$FFMPEG_SRC" --core "$CORE" --out "$WORK"

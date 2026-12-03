@@ -13,11 +13,13 @@ private def row (comparison : Cmp) (bound : Arg) : CheckedProc :=
     {name := "right", ty := .bytes, live := true}, {name := "limit", ty := .word, live := true}]
   let locals := ["index","a","b","sum"].map fun name => ({name, ty := .word, live := true} : Slot)
   let p : Proc := {(default : Proc) with args, locals}
-  CheckedProc.ofCode p #[
+  let code : Array Instr := #[
     .jump 5, .step (.bin .add 6 (.reg 4) (.reg 5)) 7 7, .ret false,
     .step (.byteLoad 4 0 (.reg 3) .u8) 8 2, .jump 5,
     .step (.cmp comparison (.reg 3) bound) 3 6, .ret true,
     .step (.bin .add 3 (.reg 3) (.lit 1)) 4 4, .step (.byteLoad 5 1 (.reg 3) .u8) 1 2]
+  -- All declared slots start live and neither exit of a load vacates them.
+  CheckedProc.ofCode p code #[] (Array.replicate code.size (2^p.slots.length - 1))
 
 private def fitted : Bool := Id.run do
   let p := row .lt (.reg 2)

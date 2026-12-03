@@ -26,7 +26,7 @@ Passing retained inputs by value reduced peak stack depth from 144 to 96 bytes f
 
 ## DefraDB index selection
 
-The unchanged port scores two fields per candidate against two matching conditions. All candidates qualify. The ordinal with the smallest estimate varies across four prepared inputs. The clock includes the public call, scoring and selection. Packing and database I/O are outside it. [Ranker](../../../ports/defradb/index_ranker/rank.vive) · [Workload and expected winners](../../studies/core/compiler_exports/package_ranker.cpp)
+The unchanged port scores two fields per candidate against two matching conditions. All candidates qualify. The ordinal with the smallest estimate varies across four prepared inputs. The clock includes the public call, scoring and selection. Packing and database I/O are outside it. [Ranker](https://github.com/vive-code-lang/vive/blob/63e89a7ce9a2ff7ae47c7ce2add76b0b71a45117/ports/defradb/index_ranker/rank.vive) · [Workload and expected winners](../../studies/core/compiler_exports/package_ranker.cpp)
 
 | Build | 2 candidates, ns/decision | 16 candidates, ns/decision | Internal call sites |
 | --- | ---: | ---: | ---: |

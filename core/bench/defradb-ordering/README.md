@@ -1,6 +1,6 @@
 # Rust DefraDB ordering pilot
 
-The current [DefraDB port](../../../ports/defradb/README.md) borrows planner inputs through the [ordering worker](../../../ports/defradb/index_order_prefix/ordering.vive). This pilot explores what it costs to pack those inputs and copy them across the call boundary. Follow [the interop experiments](INTEROP.md) from prepared tokens to direct host fields. For comparisons involving the query planner, see the [DefraDB study guide](../../../benchmarks/studies/defradb/README.md).
+The current [DefraDB port](https://github.com/vive-code-lang/defradb) borrows planner inputs through the [ordering worker](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/index_order_prefix/ordering.vive). This pilot explores what it costs to pack those inputs and copy them across the call boundary. Follow [the interop experiments](INTEROP.md) from prepared tokens to direct host fields. For comparisons involving the query planner, see the [DefraDB study guide](../../../benchmarks/studies/defradb/README.md).
 
 ## What crosses the boundary
 

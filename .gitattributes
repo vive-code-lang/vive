@@ -2,3 +2,4 @@
 *OFL.txt -whitespace
 # Keep pinned upstream license documents byte-for-byte, including whitespace.
 docs/third-party/defradb-rust-76e33a06/*.txt -text -whitespace
+docs/third-party/ffmpeg-8.1.1/COPYING.* -text -whitespace

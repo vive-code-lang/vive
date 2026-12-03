@@ -14,13 +14,22 @@ open Instructions
 private def Emitter.copyLap (e : Emitter) (cleanups : List (List Nat)) (mode : Optimizer.Body)
     (loop : Loops.Spine e.proc) (name : Nat → String) (close : Statement)
     (redirect : Nat → Statement → Statement := fun _ s => s)
-    (reads : GuardedAccess.Sites e.proc e.elisions.descriptors := {}) (narrow tests : Std.HashSet Nat := {}) : Result Statement := do
-  let steps ← loop.pcs.mapM fun pc => do
+    (counted : Option (CountedAccess.Loop e.proc e.storedWords) := none) : Result Statement := do
+  let reads : GuardedAccess.Sites e.proc e.elisions.descriptors := counted.elim {} GuardedAccess.lap
+  let rows := counted.bind (·.rows)
+  let narrow := Std.HashSet.ofList (rows.toList.flatMap (·.narrow))
+  let tests := Std.HashSet.ofList (rows.toList.flatMap (·.tests))
+  let products := Thunk.mk fun _ => counted.elim #[] (·.fittedProducts)
+  let windows := Std.HashSet.ofList (counted.toList.flatMap fun c => c.windows.map (·.pc))
+  let steps ← loop.pcs.mapIdxM fun ordinal pc => do
     let stmt ← match e.proc.code[pc]! with
       | .step op yes no => do
         if tests.contains pc then pure (Statement.jump (name yes))
         else
-          let stmt ← emitOp e cleanups pc op yes no mode reads[pc]? (narrow.contains pc)
+          let op := match op with
+            | .bin .mulHi d .. => if (products.get[ordinal]?).getD false then .set d (.lit 0) else op
+            | _ => op
+          let stmt ← emitOp e cleanups pc op yes no mode reads[pc]? (narrow.contains pc) (windows.contains pc)
           pure (stmt.retarget (label yes) (name yes))
       | .jump next => pure (Statement.jump (name next))
       | _ => throw "terminal instruction on a certified loop spine"
@@ -57,9 +66,13 @@ def Emitter.countedGate (e : Emitter) (loop : CountedAccess.Loop e.proc e.stored
     (scalar : Statement) : Statement := Id.run do
   let count := "(" ++ e.arg loop.limit ++ " - " ++ e.place loop.index ++ ")"
   let active := e.place loop.index ++ " < " ++ e.arg loop.limit
-  let checks := ((loop.fields.map (·.need)).eraseDups).flatMap fun need =>
+  let checks := loop.needs.flatMap fun need =>
     match need with
+    | .series view start width pitch rows =>
+      [e.arg width ++ " != 0", e.windowsFit (e.place view) start width pitch rows]
     | .extent view bytes => [e.place view ++ ".len >= UINT64_C(" ++ toString bytes ++ ")"]
+    | .product view width limit stride =>
+      [s!"(unsigned __int128)({e.arg limit} - 1) * {e.arg stride} + {width} <= {e.place view}.len"]
     | .cursor view index stride =>
       let len := e.place view ++ ".len"
       let base := e.place index
@@ -79,10 +92,7 @@ def Emitter.countedBody (e : Emitter) (plans : List (List Nat))
   let fast := countedLabel loop.head
   let test := "if (" ++ e.place loop.index ++ " < " ++ e.arg loop.limit ++ ") " ++
     Statement.jump (fast loop.first) ++ " " ++ go loop.finish
-  let reads := GuardedAccess.lap loop
-  let tests := Std.HashSet.ofList (loop.rows.toList.flatMap (·.tests))
-  let narrow := Std.HashSet.ofList (loop.rows.toList.flatMap (·.narrow))
-  let steps ← e.copyLap plans mode loop.toSpine fast (Statement.jump (fast loop.head)) redirect reads narrow tests
+  let steps ← e.copyLap plans mode loop.toSpine fast (Statement.jump (fast loop.head)) redirect (some loop)
   return e.atPC loop.head (Statement.mark (fast loop.head) ++ " " ++ redirect loop.head test) ++ "\n" ++ steps
 
 end Vive.Core.Native

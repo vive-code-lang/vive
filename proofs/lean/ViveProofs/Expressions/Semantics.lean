@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Progress
+import ViveProofs.Arithmetic.Packed.Evaluation
 
 /-! S-EXPR-001 / VC-001. The specification evaluates the original
     Surface tree by name. Refusal in an operand ends evaluation there.
@@ -7,17 +8,28 @@ import Vive.Compiler.Correspondence.Progress
 namespace ViveProofs.Expressions
 open Vive.Compiler.Correspondence
 open Vive.Surface (Expr)
+open Vive.Core.IR (LaneOp LaneWidth)
 
 abbrev Variables := String → UInt64
 abbrev Operator := String → Bool → UInt64 → UInt64 → Option UInt64
 
 /-- The syntactic fragment. Resolution and operator support follow from
     a successful expression certificate. -/
-inductive WordTree : Expr → Prop where
-  | name : WordTree (.name token)
-  | literal : WordTree (.literal site n)
-  | unary (arg : WordTree a) : WordTree (.unary token a)
-  | binary (left : WordTree a) (right : WordTree b) : WordTree (.binary token a b)
+inductive WordTree (c : Expression.Source) : Expr → Prop where
+  | name : WordTree c (.name token)
+  | literal : WordTree c (.literal site n)
+  | unary (arg : WordTree c a) : WordTree c (.unary token a)
+  | binary (left : WordTree c a) (right : WordTree c b) : WordTree c (.binary token a b)
+  | packedUnary (chosen : c.packed? token = some fn) (unary : fn.unary)
+      (width : LaneWidth.ofBits? bits = some w) (arg : WordTree c a) :
+      WordTree c (.call token ⟨[a, .literal site bits]⟩)
+  | packedBinary (chosen : c.packed? token = some fn) (binary : fn.unary = false)
+      (width : LaneWidth.ofBits? bits = some w) (left : WordTree c a) (right : WordTree c b) :
+      WordTree c (.call token ⟨[a, b, .literal site bits]⟩)
+  | propagate (call : WordTree c (.call token args)) : WordTree c (.propagate mark (.call token args))
+
+def packedValue (fn : LaneOp) (w : LaneWidth) (x y : UInt64) : UInt64 :=
+  (ViveProofs.Arithmetic.Packed.meaning fn w x.toNat y.toNat).toUInt64
 
 /-- Evaluate operands from left to right. The intermediate value is
     subject to the mode of its own operator before its parent runs. -/
@@ -31,6 +43,19 @@ def eval (op : Operator) (wrap : Bool) (vars : Variables) (e : Expr) : Option UI
     let x ← eval op wrap vars a
     let y ← eval op wrap vars b
     op token.text wrap x y
+  | .call token ⟨[a, .literal _ bits]⟩ => do
+    let fn ← LaneOp.parse? token.text
+    guard fn.unary
+    let w ← LaneWidth.ofBits? bits
+    return packedValue fn w (← eval op wrap vars a) 0
+  | .call token ⟨[a, b, .literal _ bits]⟩ => do
+    let fn ← LaneOp.parse? token.text
+    guard (!fn.unary)
+    let w ← LaneWidth.ofBits? bits
+    let x ← eval op wrap vars a
+    let y ← eval op wrap vars b
+    return packedValue fn w x y
+  | .propagate _ (.call token args) => eval op wrap vars (.call token args)
   | _ => none
 termination_by sizeOf e
 
@@ -65,7 +90,7 @@ def OperatorSound (op : Operator) :=
       Simulates env st actions sym (op token wrap x y)
 
 def TreeSound (op : Operator) :=
-  ∀ {c e s sym st}, WordTree e → (Expression.expr c e).run s = .ok (sym,st) →
+  ∀ {c e s sym st}, WordTree c e → (Expression.expr c e).run s = .ok (sym,st) →
     ∃ actions, Emits s st actions ∧ ∀ {env vars}, env.size = s.actions.size + 1 →
       Binds s env vars → Simulates env st actions sym (eval op c.wrapping vars e)
 

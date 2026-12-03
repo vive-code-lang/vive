@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.FrameOccupancy.Arena.Linear.Sites
+import Vive.Core.Reference.FrameOccupancy.Arena.Execution
 
 namespace Vive.Core.Reference.Ownership.Arena.Linear
 open Machine
@@ -17,7 +18,7 @@ theorem splitWorker (f : Frame) (ks : List Continuation) (other : Counts) :
     plus (worker f ks) other = plus (count f.proc.decl f.slots) (plus (pile ks) other) := by
   funext a k; simp [worker,plus,Nat.add_assoc]
 
-theorem Certificate.required (law : Certificate c) (here : Active c policy q args a)
+theorem Certificate.required (law : Certificate c) (here : Active c policy q args a supply)
     (valid : Ledger stage mem (plus (worker a.frame a.stack) other)) (alone : Alone law.issuers q.decl other) :
     Requires (fun _ => law.ty) a.frame mem := by
   intro op _ _ site
@@ -26,7 +27,7 @@ theorem Certificate.required (law : Certificate c) (here : Active c policy q arg
   rw [splitWorker] at valid
   exact valid.access (law.alone here alone) seen rule.2 _
 
-private theorem restored (law : Certificate c) (now : Active c policy q args a)
+private theorem restored (law : Certificate c) (now : Active c policy q args a supply)
     (site : a.frame.proc.code[a.frame.pc]? = some (.ret ok))
     (stack : a.stack = k::ks) :
     count k.caller.proc.decl (restoreArgs k.caller.slots k.args (restoreParents k.parents a.frame.slots)) =
@@ -44,12 +45,12 @@ private theorem restored (law : Certificate c) (now : Active c policy q args a)
     have route := law.route (registration law now.start outer) call (Checked.findProc?_eq _ _ ▸ found)
     exact route.returned (by simpa [moveArgs_size] using width) prep free
 
-private theorem rootAt {top : CheckedProc} (past : Hosted.Current p policy top args f []) : f.proc = top := by
+private theorem rootAt {top : CheckedProc} (past : Provider.Current p policy supply top args f []) : f.proc = top := by
   obtain ⟨_,history,_⟩ := past
   generalize eq : f.proc = proc at history ⊢
   cases history; rfl
 
-theorem Certificate.machine (law : Certificate c) (here : Active c policy q args a)
+theorem Certificate.machine (law : Certificate c) (here : Active c policy q args a supply)
     (valid : Ledger stage m (plus (worker a.frame a.stack) other)) (alone : Alone law.issuers q.decl other)
     (ran : Machine.advance p policy a.frame a.stack m = .ok next) :
     Change law.issuers q.decl stage (memory next) (plus (live q next) other) := by
@@ -86,5 +87,35 @@ theorem Certificate.machine (law : Certificate c) (here : Active c policy q args
       refine ⟨_,valid.keep ⟨rfl,rfl⟩ (fun k => ?_),fun _ => rfl⟩
       simp only [live,plus,worker,pile,stack,weight.cons,count_]
       omega
+
+/-- A provider receives no pool registers. Restoring its reply therefore
+    preserves every reservation in the caller and its suspended frames. -/
+theorem Certificate.provider_holdings (law : Certificate c) (now : Active c policy q args a supply)
+    (site : a.frame.proc.code[a.frame.pc]? = some (.step (.call name ts xs ws) y n))
+    (prepared : prepareCall a.frame.slots xs ws = .ok (some (actual,parents)))
+    (found : findProc p name = .ok callee) (native : callee.decl.nativeLeaf = some native_) (out : Effect) :
+    worker (Provider.resume a.frame xs parents y n out) a.stack = worker a.frame a.stack := by
+  have hit := Hosted.found found
+  have member := ((now.body law.control).1.calls site hit).1
+  have absent := law.leaf _ ⟨_,member,hit⟩ (by simp [native])
+  have route := law.route (registered law now) site hit
+  have params : arguments callee.decl = [] := by simp [arguments,absent]
+  have free : NoLocals callee.decl out.slots := by simp [NoLocals,absent]
+  have placed_ := route.returned (now.now.typed now.start.valid).1.1 prepared free
+  rw [route.parked params,free.zero params] at placed_
+  simp only [Provider.resume,worker,placed_]
+  rfl
+
+theorem Certificate.step (law : Certificate c) (here : Active c policy q args a supply)
+    (valid : Ledger stage m (plus (worker a.frame a.stack) other)) (alone : Alone law.issuers q.decl other)
+    (providers : Arena.Accounted p oracle) (ran : Provider.Step p policy oracle a.frame a.stack m host next after) :
+    Change law.issuers q.decl stage (memory next) (plus (live q next) other) := by
+  cases ran with
+  | ordinary ran => exact law.machine here valid alone ran
+  | foreign call =>
+    cases call with
+    | dispatch site prepared found native reply =>
+      rw [live,law.provider_holdings here site prepared found native]
+      exact ⟨_,valid.keep (providers.2 _ _ _ _ _ _ reply) (fun _ => rfl),fun _ => rfl⟩
 
 end Vive.Core.Reference.Ownership.Arena.Linear

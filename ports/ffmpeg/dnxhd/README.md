@@ -1,5 +1,0 @@
-# VC-3 header recognition
-
-The DNxHD provider shares one checked header implementation across FFmpeg's raw format probe, parser, decoder and MOV writer. It recognizes classic DNxHD prefixes and the aligned DNxHR data offset. The raw probe checks the dimensions and compression ID in a borrowed byte slice. The registered parser carries its rolling prefix, dimensions and remaining frame size across fragments in Vive. FFmpeg combines the returned boundaries into packets. The encoder uses the same native profile sizes and writes each coding-unit header into its borrowed output buffer. The decoder validates the row offsets once, then lends the original header to its row workers. Probe, encoder and decoder share typed wire fields. The decoder refreshes its luma and chroma dequantization tables with the same checked native weight transform.
-
-Run `python3 build.py PREFIX --cc clang`, apply `ffmpeg.patch` to FFmpeg, and configure with `--enable-libvive-dnxhd --extra-cflags=-IPREFIX --extra-ldflags=-LPREFIX` using the absolute prefix. The default compiles checked roots with their C callers. Use `--no-local-exports` to select the external archive.

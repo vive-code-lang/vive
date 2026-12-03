@@ -1,4 +1,0 @@
-The checked option context and its native adapters are adapted from FFmpeg
-8.1.1 fftools/ffmpeg_opt.c. The adaptations and retained upstream patch
-context are licensed under the GNU Lesser General Public License, version 2.1
-or later. FFmpeg's COPYING.LGPLv2.1 accompanies the pinned source archive.

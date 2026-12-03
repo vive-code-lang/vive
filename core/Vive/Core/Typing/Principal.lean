@@ -3,6 +3,8 @@ import Vive.Core.Typing.Propagation
 import Vive.Core.Typing.Monotone
 
 namespace Vive.Core.Typing.Flow
+open Analysis
+open Propagation (at_index includes_weaken within)
 
 abbrev AtPC := Nat → Option Point
 
@@ -77,7 +79,7 @@ private theorem target (hi : k < code.size) :
 
 private theorem normalized_iff (scope : Bounded g code atPC) (hi : k < code.size) :
     Includes g (normalized g code atPC) (k,t) ↔ Accepts g atPC k t := by
-  simp only [Includes,target hi,Option.some.injEq,exists_eq_left']
+  simp only [Includes,Propagation.Includes,rules,target hi,Option.some.injEq,exists_eq_left']
   cases hit : atPC k with
   | none => simp [Accepts,Found,hit,Context.optional]; intro h; contradiction
   | some s =>
@@ -87,17 +89,17 @@ private theorem normalized_iff (scope : Bounded g code atPC) (hi : k < code.size
 
 private theorem start_below (s : Solution g code atPC) :
     (tables g).le (start g code) (normalized g code atPC) := by
-  refine (Domain.arrays_iff _).mpr ⟨by simp [start,normalized],?_⟩
+  refine (Domain.arrays_iff _).mpr ⟨by simp [start,Propagation.start,rules,normalized],?_⟩
   intro pc x y hx hy
-  have bound : pc < code.size := by simpa [start] using (Array.getElem?_eq_some_iff.mp hx).1
+  have bound : pc < code.size := by simpa [start,Propagation.start] using (Array.getElem?_eq_some_iff.mp hx).1
   by_cases entryPC : pc = 0
   · subst pc
     obtain ⟨v,hv,fit⟩ := (normalized_iff s.scope bound).mpr (s.entry bound)
     cases Option.some.inj (hv.symm.trans hy)
-    simp [start,bound] at hx
+    simp [start,Propagation.start,rules,bound] at hx
     rw [← hx]; exact fit
   have nil : (start g code)[pc]? = some none := by
-    simp [start,Array.getElem?_setIfInBounds,Ne.symm entryPC,bound]
+    simp [start,Propagation.start,rules,Array.getElem?_setIfInBounds,Ne.symm entryPC,bound]
   cases Option.some.inj (nil.symm.trans hx)
   rw [target bound] at hy
   cases h : atPC pc with
@@ -137,7 +139,7 @@ private theorem accept (path : Inferred g code t) (scope : Bounded g code (looku
   | some v =>
     have bound : k < code.size := by
       have len := ((Domain.arrays_iff _).mp path.closed.1).1
-      simpa [← len,start] using (Array.getElem?_eq_some_iff.mp hit).1
+      simpa [← len,start,Propagation.start] using (Array.getElem?_eq_some_iff.mp hit).1
     have atK := indexed.mpr hit
     have valid := scope _ (List.mem_range.mpr bound) v (by simp [atK])
     exact ⟨bound,v,atK,Context.fits le valid.1⟩
@@ -148,7 +150,7 @@ theorem principal (path : Inferred g code t) (scope : Bounded g code (lookup t))
   refine ⟨⟨scope,?_,?_⟩,?_⟩
   · intro nonempty
     have first : Includes g (start g code) (0,⟨entry g,none⟩) :=
-      ⟨_,by simp [start,nonempty],(Context.optional g).refl _⟩
+      ⟨_,by simp [start,Propagation.start,rules,nonempty],(Context.optional g).refl _⟩
     exact (accept path scope (includes_weaken path.closed.1 first)).2
   · exact fun pc s ins point hit k out edge =>
       accept path scope (path.closed.2 pc s ins (indexed.mp point) hit k out edge)

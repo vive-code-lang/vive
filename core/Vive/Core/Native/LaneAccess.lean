@@ -18,17 +18,18 @@ def Span.cClipPrefix (s : Span) (word : Arg → String) (extent : String)
     (count : String := "lane_count") : String := Id.run do
   let cursor := word (.reg s.cursor)
   let literal := fun (n : Nat) => word (.lit n.toUInt64)
-  if s.unitByte then
-    let distance := s!"({extent} - {cursor})"
-    let offset := literal s.offset
-    let fits := if s.offset == 0 then s!"{cursor} <= {extent}"
-      else s!"{cursor} <= {extent} && {offset} <= {distance}"
-    return String.intercalate "\n" ["  {",s!"    const uint64_t available = {fits} ? {distance} - {offset} : 0;",
-      s!"    if ({count} > available) {count} = available;", "  }"]
   let origin := s.base.elim (literal 0) fun i => word (.reg i)
-  let tail := literal (s.offset + s.layout.bytes)
   let divide := fun (x : String) (divisor : Nat) =>
     if divisor == 1 then x else s!"({x} / {literal divisor})"
+  if s.contiguous then
+    let offset := literal s.offset
+    let bytes := if s.base.isNone && s.offset == 0 then extent else
+      s!"({origin} < {extent} && {offset} < {extent} - {origin} ? {extent} - {origin} - {offset} : 0)"
+    return String.intercalate "\n" ["  {",
+      s!"    const uint64_t capacity = {divide bytes s.scale};",
+      s!"    const uint64_t available = {cursor} < capacity ? capacity - {cursor} : 0;",
+      s!"    if ({count} > available) {count} = available;", "  }"]
+  let tail := literal (s.offset + s.layout.bytes)
   let limit := divide s!"({extent} - {origin} - {tail})" s.scale
   let first := divide cursor s.divisor
   let last := divide s!"({cursor} + ({count} - 1))" s.divisor
@@ -53,7 +54,7 @@ def Plan.cSeparationTests (plan : Plan p) (count : String) (place : Nat → Stri
     s!"!vv_byte_ranges_overlap({address src}, {src.envelopeExpr arg n}, {address dst.first}, {dst.envelopeExpr arg n})"
   let width := toString plan.groupWidth
   return (plan.separationRules admitted).filterMap fun (src, rule) => match rule with
-    | .disjointViews | .admittedLoans | .sameLane => none
+    | .disjointViews | .admittedLoans | .sameLane | .forwardOnly => none
     | .disjointPrefix => some (apart src count)
     | .disjointGroup => some (apart src width)
     | .identicalOrDisjointGroup =>

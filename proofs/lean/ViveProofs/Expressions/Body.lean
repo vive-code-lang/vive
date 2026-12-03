@@ -9,10 +9,10 @@ namespace ViveProofs.Expressions
 open Vive.Core Vive.Core.Reference Vive.Compiler.Correspondence
 open Vive.Surface (Stmt)
 
-inductive WordBlock : List Stmt → Prop where
-  | ret (value : WordTree e) : WordBlock [.ret site (some e)]
-  | bind (value : WordTree e) (tail : WordBlock more) : WordBlock (.bind n annotation e :: more)
-  | assign (value : WordTree e) (tail : WordBlock more) : WordBlock (.assign n e :: more)
+inductive WordBlock (c : Expression.Source) : List Stmt → Prop where
+  | ret (value : WordTree c e) : WordBlock c [.ret site (some e)]
+  | bind (value : WordTree c e) (tail : WordBlock c more) : WordBlock c (.bind n annotation e :: more)
+  | assign (value : WordTree c e) (tail : WordBlock c more) : WordBlock c (.assign n e :: more)
 
 def put (vars : Variables) (name : String) (w : UInt64) : Variables :=
   fun n => if n = name then w else vars n
@@ -36,7 +36,7 @@ private theorem Binds.put (binds : Binds st env vars) (found : Arithmetic.Holds 
     simpa [Expressions.put] using found
   · simpa [Expressions.put,same] using binds (by simpa [Ne.symm same] using hit)
 
-theorem block_of_tree (tree : TreeSound op) (body : WordBlock stmts)
+theorem block_of_tree (tree : TreeSound op) (body : WordBlock c stmts)
     (built : (Expression.statements c stmts).run s = .ok (sym,st)) :
     ∃ actions, st.actions.toList = s.actions.toList ++ actions ∧ actions.all Action.pure = true ∧
       ∀ {env vars}, env.size = s.actions.size + 1 → Binds s env vars →
@@ -77,7 +77,7 @@ def result (op : Operator) (c : Expression.Source) (args : Slots) (stmts : List 
 /-- A certified straight-line word procedure terminates for every input. Its ordinary
     exit and public answer agree with evaluation of the authored statements. -/
 theorem procedure_of_tree (tree : TreeSound op) (cert : Expression.Certificate c q)
-    (body : Body c stmts) (fragment : WordBlock stmts) (params : WordParameters c)
+    (body : Body c stmts) (fragment : WordBlock c stmts) (params : WordParameters c)
     (count : args.size = c.fn.params.size + 1) (words : Words c.fn.params.size args)
     (fresh : args[c.fn.params.size]? = some none) :
     let answer := result op c args stmts

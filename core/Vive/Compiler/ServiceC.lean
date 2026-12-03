@@ -9,7 +9,6 @@ def executable (graph : Core.Checked) (trusted : List String := []) (options : C
   Core.checkForeignOrigins graph trusted
   Core.checkNativeOrigins graph trusted
   let l ← Core.Native.Lowering.prepare graph "main" "vv_" true (options := options)
-  let unit ← l.render
   let libs := Std.Native.link grants l.protocolOps
   let args := root.decl.args.zipIdx
   let count := args.length
@@ -39,6 +38,7 @@ def executable (graph : Core.Checked) (trusted : List String := []) (options : C
   let includes := ["#include \"runtime.h\"","#include <stdio.h>","#include <pthread.h>"] ++
     libs.linked.map (fun lib => s!"#include \"{lib.name}.h\"") ++
     ["#include \"vive_service.h\"", Core.Native.exportHeader l.fpEnvironment]
-  return ⟨includes ++ unit.declarations, unit.definitions ++ [String.intercalate "\n" main]⟩
+  let unit ← l.render (wrappers := [String.intercalate "\n" main])
+  return {unit with declarations := includes ++ unit.declarations}
 
 end Vive.Compiler.Service
