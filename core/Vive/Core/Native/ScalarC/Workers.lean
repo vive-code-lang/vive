@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ScalarC.Tables
-import Vive.Core.Native.ScalarC.Words
+import Vive.Core.Native.ScalarC.Division
 import Vive.Core.Instantiation.Callees
 import Vive.C.Scalar.Worker
 
@@ -27,6 +27,7 @@ inductive Copy : Op → Nat → Nat → Bool → Prop where
   | move : Copy (.move src dst) src dst true
 
 inductive Rule (w : Worker) (pcs : List Nat) : Instr → Block → Prop where
+  | division (h : Division.Certifies w pcs q r x y yes no b) : Rule w pcs (.step (.divmod q r x y) yes no) b
   | word (h : WordRule w pcs i b) : Rule w pcs i b
   | ret : Rule w pcs (.ret ok) (.ret ok)
   | jump (next : pc ∈ pcs) : Rule w pcs (.jump pc) (jump pc)
@@ -50,6 +51,8 @@ private def checkCopy (w : Worker) (pcs : List Nat) (op : Copy i src dst move) (
 
 def checkRule (w : Worker) (pcs : List Nat) (i : Instr) (b : Block) : Option (PLift (Rule w pcs i b)) :=
   match i,b with
+  | .step (.divmod q r x y) yes no,b =>
+    if h : Division.Certifies w pcs q r x y yes no b then some ⟨.division h⟩ else none
   | .ret value,b =>
     if same : Block.ret value = b then some ⟨same ▸ Rule.ret⟩ else none
   | .jump j,b =>
@@ -111,7 +114,7 @@ def outside? (q : CheckedProc) : Option (Option Nat × String) := Id.run do
   for (ins,pc) in q.reachable.toOption.getD [] do
     let supported := match ins with
       | .ret _ | .jump _ | .step (.scalar _ (.copy _)) .. | .step (.move ..) .. | .step (.clear _) .. => true
-      | .step (.lookup ..) .. => true
+      | .step (.lookup ..) .. | .step (.divmod ..) .. => true
       | .step (.set ..) .. | .step (.bin ..) .. | .step (.cmp ..) .. => true
       | .step (.scalar _ (.integer op ..)) .. => op.fn.checked
       | _ => false
