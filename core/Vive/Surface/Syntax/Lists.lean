@@ -46,6 +46,12 @@ auxiliary state. A hidden entry updates only that state. -/
 @[specialize] def manyWhile (more : Token → Bool) (item : Parse α) : Parse (Array α) := do
   return (← collect more () (fun _ => do return (some (← item),()))).1
 
+/-- Retain the exact input prefix selected by a two-token lookahead. -/
+@[specialize] def takePrefix (keep : Token → Token → Bool) : Parse (Array Token) := do
+  let s ← get
+  while keep (← peek) (← peekAt 1) do discard take
+  return s.tokens.extract s.pos (← get).pos
+
 open Lean.Order in
 @[partial_fixpoint_monotone] theorem collect_mono {α β γ : Type} [PartialOrder γ]
     (more : Token → Bool) (initial : β) (item : γ → β → Parse (Option α × β)) (h : monotone item) :
