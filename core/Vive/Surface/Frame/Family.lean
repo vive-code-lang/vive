@@ -1,7 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Operands
+import Vive.Surface.Frame.Codes
 import Vive.Core.ByteLiterals
 import Vive.Surface.Frame.Substitution
+import ViveCodeLookup
 
 namespace Vive.Surface.Frame
 
@@ -21,7 +23,8 @@ private def familyValue : Parse String := do
       Surface.expect ":"
       symbol := symbol ++ "::" ++ (← Surface.take).text
     return symbol
-  if t.text.front.isDigit then return t.text
+  -- An enclosing static row may forward an already qualified code.
+  if t.text.front.isDigit || (Codes.qualified? t.text).isSome then return t.text
   Surface.syntaxError t "expected a symbol, integer, or byte literal"
 
 private def parameters (tuple : Bool) : Parse (Array String) := do
@@ -51,6 +54,74 @@ def familyHeader : Parse Family := do
       if ← Surface.accept "]" then break
       Surface.expect ","
   return ⟨names,rows⟩
+
+private def nameChar (c : Char) := c.isAlphanum || c == '_'
+
+private def instantiate (row : String) (bindings : Std.HashMap String String) : String :=
+  (Substitution.scan row bindings 0 0 ⟨"",{number := 0}⟩).text
+
+/-- A procedure body is already tokenized. Rejoin adjacent pieces of an
+    interpolated name once, before expanding rows that can change their width. -/
+def rowTemplate (tokens : Array Token) : Array Token := Id.run do
+  unless tokens.any (·.text == "{") do return tokens
+  let adjacent := fun (i : Nat) => tokens[i+1]?.any fun t =>
+    t.line == tokens[i]!.line && t.column == tokens[i]!.column + tokens[i]!.text.length
+  let hole := fun (i : Nat) => tokens[i]!.text == "{" && adjacent i &&
+    Identifier.valid tokens[i+1]!.text && adjacent (i+1) && tokens[i+2]!.text == "}"
+  let mut body := #[]
+  let mut i := 0
+  while h : i < tokens.size do
+    let t := tokens[i]
+    if !hole i && !(adjacent i && hole (i+1) && Identifier.valid t.text) then
+      body := body.push t
+      i := i+1
+      continue
+    let mut text := ""
+    repeat
+      if hole i then
+        text := text ++ "{" ++ tokens[i+1]!.text ++ "}"
+        i := i+3
+      else
+        text := text ++ tokens[i]!.text
+        i := i+1
+      unless adjacent (i-1) && (hole i || tokens[i]!.text.toSubstring.all nameChar) do break
+    body := body.push {t with text}
+  return body
+
+def bindName (bindings : Std.HashMap String String) (name : String) : String :=
+  if name.contains '{' then instantiate name bindings else bindings.getD name name
+
+/-- Only an explicit |> row interpolates assembly. Do not tokenize macros,
+    operands, registers or comments as Vive identifiers. -/
+private def expandLine (file : String) (origin : RowOrigin) (row : String) (indent : Nat)
+    (bindings : Std.HashMap String String) (pad := "") : Except String ExpandedRow := do
+  let body := row.toSubstring.trimLeft
+  let some asm := body.dropPrefix? "|>".toSubstring
+    | return Substitution.instantiate origin row indent bindings pad
+  let spaces := row.extract 0 body.startPos
+  let start := (ExpandedRow.mk "" origin).replace indent pad
+  let mut out := ({start with text := start.text ++ spaces.drop indent} : ExpandedRow).replace 2 "|"
+  let mut i := asm.startPos
+  while !row.atEnd i do
+    let c := row.get i
+    i := row.next i
+    if c != '{' then
+      out := {out with text := out.text.push c}
+      continue
+    let first := i
+    i := row.nextWhile nameChar i
+    let name := row.extract first i
+    if row.get i != '}' || !Identifier.valid name then
+      out := {out with text := out.text.push '{' ++ name}
+      continue
+    let site := Site.atPosition origin.number (row.extract 0 first).length
+    let some value := bindings[name]? |
+      failAt file site "S_SYNTAX" s!"unknown assembly parameter '{name}'"
+    unless Identifier.valid value || value.front.isDigit do
+      failAt file site "S_SYNTAX" s!"assembly parameter '{name}' needs an integer or identifier"
+    out := out.replace (name.length+2) value
+    i := row.next i
+  return out
 
 structure DeclarationFamily where
   parameters : Array String
@@ -121,13 +192,12 @@ private def StaticBlock.arithmetic? (block : StaticBlock) (lines : Array String)
     let row := lines[j]!.drop block.indent
     let head := row.takeWhile (· != ' ')
     if head == "arithmetic" || block.family.names.contains head || head.contains '{' then
-      candidates := j :: candidates
+      candidates := row :: candidates
   if candidates.isEmpty then return none
   for values in block.family.rows.reverse do
     let bindings := Std.HashMap.ofList (block.family.names.toList.zip values.toList)
-    for j in candidates do
-      let row := Substitution.instantiate {number := j+1} lines[j]! block.indent bindings
-      if let some mode := arithmeticMode? row.text.toSubstring then return some mode
+    for row in candidates do
+      if let some mode := arithmeticMode? (instantiate row bindings).toSubstring then return some mode
   return none
 
 /-- A declaration family contributes code only when instantiated in a module.
@@ -189,6 +259,40 @@ def DeclarationFamily.row (family : DeclarationFamily) (j : Nat)
   Substitution.instantiate {number := family.firstLine+j, file := some family.file}
     family.body[j]! family.indent bindings indentation
 
+private def DeclarationFamily.expandRow (family : DeclarationFamily) (j : Nat)
+    (bindings : Std.HashMap String String) (indentation := "") :=
+  expandLine family.file {number := family.firstLine+j, file := some family.file}
+    family.body[j]! family.indent bindings indentation
+
+def hasCodeLookup (line : Substring) : Bool :=
+  (line.dropPrefix? "codes ".toSubstring).isSome &&
+    ((Source.lineTokens line).drop 2).contains "lookup"
+
+/-- Instantiate the ordinary search family beside private tables. Keep the
+    original code vocabulary independent of the generated procedure. -/
+private def codeLookup (path : String) (lines : Array String) (i : Nat) :
+    Except String (Array String) := do
+  let header := Source.tokens lines[i]!
+  let operation :: "lookup" :: rest := header.reverse
+    | failAt path (Site.atPosition (i+1) 1) "S_SYNTAX" "expected lookup NAME"
+  unless Identifier.valid operation do
+    failAt path (Site.atPosition (i+1) 1) "S_SYNTAX" "invalid lookup procedure name"
+  let mut names := #[]
+  for j in [i+1:lines.size] do
+    let row := lines[j]!
+    let words := Source.tokens row
+    if !row.front.isWhitespace && words == ["end"] then break
+    for member in words do
+      unless Identifier.valid member do failAt path (Site.atPosition (j+1) 1) "S_SYNTAX" s!"invalid code '{member}'"
+      names := names.push member
+  let group := "_codes_" ++ header[1]!
+  let (tables,longest,mask) := CodeLookup.tables group names
+  let families ← declarationFamilies "std/code_lookup.vive" CodeLookup.source
+  let some family := families["CodeLookup"]? | throw "missing standard CodeLookup family"
+  let bindings := Std.HashMap.ofList (family.parameters.toList.zip [operation,group,toString longest,toString mask])
+  let body := (Array.range family.body.size).map fun j => (family.row j bindings).text
+  return (tables ++ body).push (String.intercalate " " rest.reverse)
+
 /-- Emit each row together with the template and columns it came from. -/
 def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) : Except String (Option Expansion) := do
   let mut rows : Array ExpandedRow := #[]
@@ -203,7 +307,12 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
   let mut i := 0
   while h : i < lines.size do
     let line := lines[i]
-    if defines line then
+    if hasCodeLookup line.toSubstring then
+      let generated ← codeLookup path lines i
+      rows := rows ++ generated.map (fun text => ⟨text,{number := i+1}⟩)
+      expanded := true
+      i := i+1
+    else if defines line then
       expanded := true
       i := bodyEnd lines (i+1)
     else if line.startsWith "instantiate " then
@@ -212,7 +321,7 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
       if mode != arithmetic then
         rows := rows.push ⟨modeLine mode,{number := i+1}⟩
       for j in [:family.body.size] do
-        let row := family.row j bindings
+        let row ← family.expandRow j bindings
         mode := (arithmeticMode? row.text.toSubstring).getD mode
         rows := rows.push row
       if mode != arithmetic then
@@ -230,7 +339,7 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
       for values in f.rows do
         let bindings := Std.HashMap.ofList (f.names.toList.zip values.toList)
         for j in [first:i] do
-          let row := Substitution.instantiate {number := j+1} lines[j]! indent bindings
+          let row ← expandLine path {number := j+1} lines[j]! indent bindings
           arithmetic := (arithmeticMode? row.text.toSubstring).getD arithmetic
           rows := rows.push row
   let invokes := fun (row : ExpandedRow) => row.text.front.isWhitespace && row.text.trimLeft.startsWith "expand "
@@ -252,7 +361,8 @@ def expandFamilies (path source : String) (imports : DeclarationFamilies := {}) 
             let col := origin.column (indentation.length+1)
             failAt file (Site.atPosition origin.number col) "S_SYNTAX" s!"recursive statement fragment '{n}'"
           for k in (Array.range fragment.body.size).reverse do
-            stack := (fragment.row k bindings indentation,n::active) :: stack
+            let part ← fragment.expandRow k bindings indentation
+            stack := (part,n::active) :: stack
         else output := output.push current
     return some (Expansion.pack output)
   return if expanded then some (Expansion.pack rows) else none

@@ -24,3 +24,17 @@ fn length(data:bytes, offset:word, count:word) -> n:word
   let elements:view<u64>
   view.open elements data offset count ?
   return elements.len
+
+record Entry repr C row:Sample stamp:word derive copy forget
+
+private fn touch(rows:mutview<Entry>, edit index:word) -> stamp:word
+  rows[index].row.on = rows[1].row.on
+  guard rows[index].stamp == 0
+  index = index + 1
+  stamp = 42
+
+fn field_edit(data:mutbytes, val index:word) -> out:word
+  let rows:mutview<Entry>
+  view.open rows data 0 2 ?
+  rows[index].stamp = touch(rows, edit index)?
+  out = index

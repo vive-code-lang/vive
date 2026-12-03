@@ -203,7 +203,7 @@ def Op.readPlace (dst src : Nat) (ty : Ty) (path : PlacePath) : Op :=
   if path.indirect || !path.fieldsRev.isEmpty then .scalar dst (.project src path)
   else if ty == .word then .set dst (.reg src) else .scalar dst (.copy src)
 
-/-- Only these operations require the source to name both continuations. -/
+/-- Operations that accept explicit refusal propagation, even if an operand rules it out. -/
 def Operation.mayFail : Op → Bool
   | .destination op => (op matches .prepare .. | .claim ..)
   | .object op => !(op matches .fill ..)
@@ -222,9 +222,18 @@ def Operation.mayFail : Op → Bool
   | .compactClose .. | .compactNext .. | .compactNextBack .. | .compactKeep .. | .compactLast .. | .smove .. | .smoveWithin .. | .srotate .. | .equal .. | .call .. => true
   | _ => false
 
-/-- Failure is unreachable for a reflexive key comparison or division by a
-    nonzero literal. Checking still requires the source operands to be live. -/
+def ScalarInstr.canTakeFailure : ScalarInstr → Bool
+  | .fromBits .binary32 (.lit n) => !(n.toNat < 2^32)
+  | .octetOfWord (.lit n) => !(n.toNat < 256)
+  | .fromBits .binary32 _ => true
+  | .integer op .. => op.fn.checked
+  | .octetOfWord _ => true
+  | _ => false
+
+/-- Feasible failure edges after inspecting literal operands and reflexive equality.
+    Checking still requires the source operands to be live. -/
 def Operation.canTakeFailure (op : Op) : Bool := match op with
+  | .scalar _ f => ScalarInstr.canTakeFailure f
   | .equal a b => a != b
   | .divmod _ _ _ (.lit divisor) => divisor == 0
   | _ => op.mayFail
