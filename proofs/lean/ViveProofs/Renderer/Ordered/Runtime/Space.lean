@@ -11,6 +11,10 @@ variable {base d v : UInt64} {negative : Bool}
 def signed (minus : Bool) (x : Nat) := if minus then -(x:Int) else (x:Int)
 def move (base : UInt64) (negative : Bool) (n : Nat) := (base.toNat : Int) + signed negative n
 
+theorem restore (d : Int) (fits : d.natAbs < 2^64) : signed (d < 0) d.natAbs.toUInt64.toNat = d := by
+  rw [UInt64.toNat_ofNat_of_lt' fits,signed]
+  cases d <;> simp <;> omega
+
 theorem maximum : Forward.maximum.toNat + 1 = 2^64 := rfl
 
 theorem available (neg : Bool) (lo : UInt64) :

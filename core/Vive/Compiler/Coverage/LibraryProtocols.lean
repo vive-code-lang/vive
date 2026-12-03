@@ -164,6 +164,15 @@ private def preserving (t : Reference.Library.TaskGroup.Preserving.Plan p q) (in
       "On any successful group each input record appears exactly once at its original index across the remaining queue and the tagged result array. Combining them recovers the original array for every schedule",
       s!"A live token ends set exactly when it started set or the jobs include {t.bad}. An initially set token preserves the entire queue. A newly set token has an error from a matching job in the processed suffix"] }
 
+private def lineCancel (s : Reference.Library.VisitLines.Cancel.Plan src p q) : Details :=
+  let ns := "Vive.Core.Reference.Library.VisitLines.Cancel."
+  ⟨[s.root.visit.call.callee.decl.sourceName,s.binding.proc.decl.sourceName,s.trigger.worker.decl.sourceName],
+    ["Trigger.exec","Plan.ordinary","Plan.fault","Plan.blank","Plan.raised","Plan.replay"].map (ns ++ ·),
+    ["An empty byte view makes no callback and the public client succeeds with zero",
+     "A nonempty view invokes the selected handler at its first line. Within two instructions the handler faults. Its diagnostic propagates through the public caller, with exactly one callback event and all memory preserved",
+     s!"The caller returns {s.fallback} for an ordinary provider refusal. A callback fault bypasses that refusal branch"],
+    ["The foreign provider follows the synchronous visit_lines scan with its selected receiver, original view and staged output, reporting a callback fault through the exceptional channel"]⟩
+
 private def lineScore (s : Reference.Library.VisitLines.Score.Plan src p q) : Details :=
   let ns := "Vive.Core.Reference.Library.VisitLines."
   ⟨[s.root.visit.call.callee.decl.sourceName,s.binding.proc.decl.sourceName],
@@ -249,6 +258,7 @@ def libraryProtocolReports (p : Checked) : List (String × Value) :=
   let rows := p.procs.filterMap fun q =>
     if q.decl.sourceName == "task_group" then some (q,taskGroup p q)
     else if q.decl.sourceName == "task_pair" then some (q,taskPair p q)
+    else if let some s := Reference.Library.VisitLines.Cancel.select? src p q then some (q,.ok (lineCancel s))
     else if let some s := Reference.Library.VisitLines.Score.select? src p q then some (q,.ok (lineScore s))
     else if let some s := Reference.Library.TaskGroup.Aggregate.select? src p q then some (q,.ok (aggregate s))
     else if let some s := Reference.Library.TaskGroup.Checksum.select? src p q then some (q,.ok (checksum s))

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Link
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Inert
+import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Custody
 import ViveProofs.Ownership.Divergence
 
 /-!
@@ -141,6 +142,21 @@ potentially faulting call. When these slots are inert,
 its entire final memory with the lexical request followed by
 its supplier’s fault. `Provider.Execution.fault_potential`
 justifies limiting the check to the inferred fault set.
+
+For suspended callers holding resources, `Exact.Custody.reserves`
+computes the quantity at each owner identity, host handle and
+storage capacity. Each caller starts with its original inputs
+and allocator state. At the pending call, earlier receipts and
+the transferred arguments leave precisely the reserved amounts.
+`Exact.Certificate.receipts_iff` checks this account against the
+actual inventories in caller order. It assumes ordinary frame
+storage, enough capacity for the supplied inputs and native
+replies accounting for the assets they receive. When each caller
+holds at most one distinct ID of each kind, `Custody.exact_iff`
+also identifies the order of all receipts. In the nested lease
+case in `checks/LexicalOwned.lean`, the inner invocation holds
+owner 1 and its caller holds owner 0. The provider’s explicit
+fault records their release in the order `[1,0]`.
 
 `ViveProofs.Ownership.Divergence.lexical_iff` equates lexical
 may-divergence with the existence of an infinite serial Reference

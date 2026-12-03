@@ -853,6 +853,21 @@ that origin is available in the consumer registry.
 [Source entries](../../proofs/lean/ViveProofs/Inference/Package/Nominal/Names.lean) ·
 [Archive transfer](../../proofs/lean/ViveProofs/Inference/Package/Nominal/Transfer.lean)
 
+`Consumer.input_transfer` compares a producer and a separately
+prepared consumer. For every public callable in a published header
+loaded in the consumer’s registry, both compilers install the same
+signature under the same physical symbol. This includes parameter
+names, nominal types, modes, result and the ordered effect names.
+Each side checks the implementation against its installed contract.
+`Supplies` covers the providers selected by the published type graph.
+For each lexical qualifier or exact origin, the consumer has the
+original provider or a decoded snapshot of its published types at
+that origin. Short module names can resolve differently in the two
+packages.
+[Provider relation](../../proofs/lean/ViveProofs/Effects/Package/Consumer/Registry.lean) ·
+[Type resolution](../../proofs/lean/ViveProofs/Effects/Package/Consumer/Resolution.lean) ·
+[Consumer installation](../../proofs/lean/ViveProofs/Effects/Package/Consumer/Transfer.lean)
+
 The logical package resolver carries a token array in each member
 signature. `Package.member_name_iff` proves that its physical keys
 identify the full package, module and procedure names, including

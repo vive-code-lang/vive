@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.FloatingC
-import Vive.Core.Native.ScalarC.Words
+import Vive.Core.Native.ScalarC.Division
 import Vive.Core.Typing
 
 /-!
@@ -48,6 +48,11 @@ inductive Rule (w : Worker) : Instr → Block → Prop where
   | assign {f : Formula} (target : Exact w f e)
       (place : w.vars[dst]? = some out) (type_ : out.ty = .u64) :
       Rule w (.step (f.source dst) yes no) (assignment out e yes)
+  | div (lhs : (layout w).arg x = some a) (rhs : (layout w).arg y = some b)
+      (first : w.vars[q]? = some quo) (second : w.vars[r]? = some rem)
+      (qtype : quo.ty = .u64) (rtype : rem.ty = .u64) :
+      Rule w (.step (.divmod q r x y) yes no)
+        (.compound (ScalarC.Workers.Division.workerBlock (ScalarC.Workers.Division.check y) a b (some quo) (some rem) (C.label yes) (C.label no)))
   | fp (floating : op.floating) (place : w.vars[dst]? = some out) (type_ : resultType op = some out.ty)
       (same : Match (layout w) dst op (C.label yes) (C.label no) statement) :
       Rule w (.step (.scalar dst op) yes no) (.transfer statement)
@@ -91,6 +96,15 @@ def checkRule (w : Worker) (i : Instr) (b : Block) : Option (PLift (Rule w i b))
   | .step (.set dst x) y z, b => assign? w (.word x) dst y z b
   | .step (.countZeros side dst x) y z, b => assign? w (.zeros side x) dst y z b
   | .step (.bin op dst u v) y z, b => assign? w (.binary op u v) dst y z b
+  | .step (.divmod q r x y) yes no, b => do
+    let ⟨l, left⟩ ← ((layout w).arg x).attach
+    let ⟨t, right⟩ ← ((layout w).arg y).attach
+    let ⟨out, qslot⟩ ← (w.vars[q]?).attach
+    let ⟨mod_,rslot⟩ ← (w.vars[r]?).attach
+    let block := ScalarC.Workers.Division.workerBlock (ScalarC.Workers.Division.check y) l t (some out) (some mod_) (C.label yes) (C.label no)
+    if h : out.ty = .u64 ∧ mod_.ty = .u64 ∧ Block.compound block = b then
+      return ⟨h.2.2 ▸ Rule.div left right qslot rslot h.1 h.2.1⟩
+    else none
   | .step (.select op dst u v t f) y z, b => assign? w (.select op u v t f) dst y z b
   | .step (.scalar d op) y z, .transfer s => do
     let ⟨out, place⟩ ← (w.vars[d]?).attach

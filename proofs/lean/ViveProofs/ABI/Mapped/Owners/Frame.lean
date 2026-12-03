@@ -26,7 +26,7 @@ def Echo (cells : Cells) : Option LastWrite → Prop
 
 def Needed (policy : RunPolicy) (alloc : Allocator) (l : Ledger) (s : Cells) : Option Block → Prop
   | some (.owner (.allocate mode _ size ..)) => ∀ n, Body.word s size = some n →
-      n.toNat ≤ Vive.C.Mapped.Owners.limit → Agrees policy alloc l mode.flavor n
+      Agrees policy alloc l mode.flavor n
   | _ => True
 
 def step (alloc : Allocator) (space : Space) (defs : Body.Unit) :=
@@ -39,7 +39,7 @@ def Compatible (policy : RunPolicy) (alloc : Allocator) (space : Space) (defs : 
       Compatible policy alloc space defs n (step alloc space defs w pt stack l)
   | _,_ => True
 
-theorem controlled : Compatible policy (policyAllocator policy) space defs fuel state := by
+theorem controlled (fits : Realizable policy) : Compatible policy (policyAllocator policy) space defs fuel state := by
   induction fuel generalizing state with
   | zero => trivial
   | succ n ih =>
@@ -48,7 +48,7 @@ theorem controlled : Compatible policy (policyAllocator policy) space defs fuel 
     refine ⟨?_,ih⟩
     unfold Needed
     split
-    · exact fun _ _ _ _ => rfl
+    · exact fun _ _ => policy_agrees fits
     · trivial
 
 structure Current (schema : Schema) (w : Context) (tbl : Table) (space : Space) (base : Memory)
