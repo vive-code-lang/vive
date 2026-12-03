@@ -9,6 +9,7 @@ import ViveProofs.Domains
 import ViveProofs.Effects
 import ViveProofs.Examples
 import ViveProofs.Execution
+import ViveProofs.Exports
 import ViveProofs.Expressions
 import ViveProofs.Framed
 import ViveProofs.Grammar
