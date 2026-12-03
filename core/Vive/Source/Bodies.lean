@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Blocks
-import Vive.Source.Braced
+import Vive.Source.Comments
 import Vive.Surface.Framed
 import Vive.Surface.Frame.Logical
 import Vive.Surface.Frame.Module
@@ -14,9 +14,6 @@ structure Embedded where
   values : Array (Nat × Option String × Nat × String) := #[]
 
 namespace Bodies
-
-def logicalHead (s : Substring) :=
-  ["fn ","private fn ","policy fn ","extern ","pub extern "].any fun k => (s.dropPrefix? k.toSubstring).isSome
 
 def isPlaceDeclaration (s : Substring) :=
   ["places ","places:"].any fun p => (s.dropPrefix? p.toSubstring).isSome
