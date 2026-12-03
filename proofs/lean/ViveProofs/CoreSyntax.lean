@@ -87,6 +87,12 @@ combines all routes in a walk over the original row indices, with
 the alignment premise for externally supplied interface endpoints. `File.prepared_iff`
 includes the final source remapping of a prepared expansion.
 
+`Ebnf.FrameRules.frame_iff` characterizes the complete maintained frame
+production. Its packed fields correspond exactly to the physical field
+reader, and every resolved percent reference satisfies the reference
+production. `Ebnf.Reference.readFrames` certifies every named frame
+in a standalone physical file with the linked grammar and its schema.
+
 `Schemas.parse_iff` recognizes precisely a named field with an optional
 vacant, word or owner kind. `Schemas.frames_iff` characterizes the
 ordered collection of named layouts from physical declarations, with
