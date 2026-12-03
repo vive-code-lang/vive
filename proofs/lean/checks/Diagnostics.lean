@@ -28,6 +28,11 @@ run_cmd
   if (Diagnostics.check translation).isOk || (Diagnostics.checkOrigins files sel).isOk then
     throwError "accepted a fault moved to its declaration header"
 
+  let renamed := {proof.graph with procs := proof.graph.procs.map fun q =>
+    if q.decl.name == acquire then {q with decl := {q.decl with sourceName := "forged"}} else q}
+  let sel ← IO.ofExcept (Selection.validate (Selection.standalone proof.input) proof.input renamed proof.named "host")
+  if (Diagnostics.checkOrigins files sel).isOk then throwError "accepted a forged lexical worker name"
+
   -- The lexical fault lies inside a lifted closure on the same physical
   -- line as its declaration. Check the recorded token column as well.
   let callback ← Vive.Source.load "../../core/tests/integration/foreign_callback/lines.vive"

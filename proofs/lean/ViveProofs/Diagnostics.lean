@@ -4,6 +4,7 @@ import ViveProofs.Diagnostics.Admission
 import ViveProofs.Diagnostics.Bindings
 import ViveProofs.Diagnostics.Expansion
 import ViveProofs.Diagnostics.Substitution
+import ViveProofs.Diagnostics.Debug.Source
 
 /-!
 # VC-018. Where did a diagnostic originate?
@@ -47,6 +48,14 @@ tick, task path, active frame and suspended callers. In a serial run
 removal. The certificate inspects the captured source text and checks
 each fault reached by control-flow alignment. For scheduled graphs it
 also checks that this alignment covers every fault instruction.
+
+`Debug.atPC` recovers the local file and line from the native emitter’s
+actual directive. `Debug.sourceLine` separates the decimal line field
+from a path containing colons. `Debug.readPath_quote` recovers every
+character of an escaped C path. `Debug.sourcePath_mapped` records the
+first matching directory mapping and its relative path. `Debug.issuer`
+identifies the shared source declaration and physical row for an observed
+Reference fault and an emitter processing the same worker and PC.
 
 `Diagnostics.check` extends a whole-program translation with a location
 check at corresponding fault PCs. `Certificate.execution_iff` preserves

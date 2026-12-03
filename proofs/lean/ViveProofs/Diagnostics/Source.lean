@@ -20,7 +20,7 @@ def textAt (texts : Source.Texts) (file : String) (number : Nat) : Option String
 
 def names (u : Source.Module) (d : Source.Declaration) (original : Proc) : Prop :=
   (d.procedure.bind fun p => (declaredProc p.name).toOption.map (·.name)) = some original.name ∧
-    address u d.header = original.location
+    d.sourceName?.getD original.name = original.sourceName ∧ address u d.header = original.location
 
 def explicit (words : List String) := (Source.statement words).2 = ["fault"]
 
@@ -57,6 +57,8 @@ structure Origin (files : Source.Files) (input : Checked) (named : Selection.Nam
   selected : Selection.instanceOf named target.decl.name = some instance_
   original : CheckedProc
   definition : input.findProc? instance_.name = some original
+  sourceName : target.decl.sourceName = original.decl.sourceName
+  present : pc < target.decl.body.size
   instruction : original.code[originalPC]? = some .fault
   location : original.decl.body[originalPC]?.map (·.location) = some (siteAt target pc).location
   modules : List Source.Module
@@ -73,10 +75,11 @@ private def checkOrigin (files : Source.Files) (modules : List Source.Module)
     match found : input.findProc? i.name with
     | none => throw s!"{site.location}: missing original definition '{i.name}'"
     | some original =>
-      if back : original.code[originalPC]? = some .fault ∧
+      if back : target.decl.sourceName = original.decl.sourceName ∧ pc < target.decl.body.size ∧
+          original.code[originalPC]? = some .fault ∧
           original.decl.body[originalPC]?.map (·.location) = some site.location then
         if written : Written files.sourceTexts modules original.decl site.location then
-          return ⟨i,selected,original,found,back.1,back.2,modules,captured,written⟩
+          return ⟨i,selected,original,found,back.1,back.2.1,back.2.2.1,back.2.2.2,modules,captured,written⟩
         else throw s!"{site.location}: expected a source fault in '{original.decl.sourceName}'"
       else throw s!"{site.location}: fault in '{site.worker}' differs from original PC {originalPC} of '{i.name}'"
 
