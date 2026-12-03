@@ -54,6 +54,9 @@ def taskWorkers := capture (kind := LinkedWorkers) fun p q =>
 def taskPair := capture (kind := Vive.Core.Reference.Library.TaskPair.Pair) fun p q =>
   (Vive.Core.Reference.Library.TaskPair.pair? p q).map .ok
 
+def pairClient := capture (kind := Vive.Core.Reference.Library.TaskPair.Client.Plan) fun p q =>
+  (Vive.Core.Reference.Library.TaskPair.Client.select? p q).map .ok
+
 def cooperativePair := capture (kind := Vive.Core.Reference.Library.TaskPair.Cooperative.Certificate) fun p q =>
   (Vive.Core.Reference.Library.TaskPair.Cooperative.certify? p q).map .ok
 

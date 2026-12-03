@@ -102,6 +102,24 @@ theorem pair (b : Body files root name Certificate)
   rw [←projected] at raw
   exact b.protocol.linked.executed raw (waiting paused) alive rfl rfl replay
 
+open Vive.Core.Reference.Library.TaskPair
+
+def startClient (b : Body files root name Client.Plan) (input_ : UInt64) (m : Memory) (seed : Nat) :=
+  Scheduler.boot b.proc (Client.args input_) (Vive.Runtime.Service.Grants.ofEntry b.proc.decl.capabilities.entry.model) m seed
+
+theorem pairClient (b : Body files root name Client.Plan)
+    (raw : Vive.Core.Reference.Library.TaskPair.Contract b.program (replies (context b.program cfg policy admit)
+      d tokens (startClient b input_ m seed).1 ((startClient b input_ m seed).2,h) ticks))
+    (paused : waits (context b.program cfg policy admit) d tokens (startClient b input_ m seed).1
+      ((startClient b input_ m seed).2,h) ticks)
+    (run : Interleaving.Hosted.run d b.program cfg policy (startClient b input_ m seed).1
+      ((startClient b input_ m seed).2,h) ticks admit = .ok (.returned (.returned ok out) grants banks,v,k)) :
+    Client.Post b.protocol (tokens h) m input_ (.returned ok out) v.memory (tokens k) := by
+  let e : Session σ := context b.program cfg policy admit
+  have replay := observed_run (e := e) run
+  rw [←projected] at raw
+  exact b.protocol.executed raw (waiting paused) rfl rfl replay
+
 end Cooperative
 
 end ViveProofs.Protocols.Scheduled
