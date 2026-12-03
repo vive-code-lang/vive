@@ -5,7 +5,7 @@ namespace ViveProofs.Specification
 open Vive.Core Reference Reference.Machine
 open Vive.Compiler.Correspondence
 
-private theorem only (ran : advance p policy f ks m = .ok next)
+theorem step_of_advance (ran : advance p policy f ks m = .ok next)
     (step : Provider.Step p policy oracle f ks m state other final) :
     other = next ∧ final = state := by
   cases step with
@@ -23,11 +23,11 @@ theorem Total.of_exec (ran : exec p policy fuel f ks m = .ok (stop,after))
     obtain ⟨next,step,rest⟩ := Result.bind_ok ran
     refine .live ⟨next,state,.ordinary step⟩ ?_ ?_
     · intro out m' final h
-      obtain ⟨rfl,rfl⟩ := only step h
+      obtain ⟨rfl,rfl⟩ := step_of_advance step h
       obtain ⟨rfl,rfl⟩ := Except.ok.inj rest
       exact done
     · intro g ls m' final h
-      obtain ⟨rfl,rfl⟩ := only step h
+      obtain ⟨rfl,rfl⟩ := step_of_advance step h
       exact ih rest
 
 /-- A functional proof over the selected executable transfers to the
