@@ -80,6 +80,28 @@ class PackageSignatures(unittest.TestCase):
                     result = self.invoke(folder, 'run', pkg, '--entry', 'client.pick', '--inputs', '1')
                     self.assertEqual(result['result'], 1)
 
+    def test_repeated_forwarding_preserves_a_colliding_nominal_owner(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            pkg = folder / 'pkg'
+            pkg.mkdir()
+            modules = {
+                'a': 'pub domain N = 0..7; pub id(x:N)->N !{spawn} { return x; }',
+                'owner.a': 'pub domain N = 0..1;',
+                'relay': 'import a as q; pub pick = q.id();',
+                'next': 'import relay as q; pub again = q.pick();',
+            }
+            manifest = '[package]\nname="owner"\nversion="1"\n'
+            for name, source in modules.items():
+                manifest += f'[[module]]\nname="{name}"\nsurface=["{name}.vive"]\n'
+                (pkg / f'{name}.vive').write_text(f'module {name}; {source}')
+            (pkg / 'vive.toml').write_text(manifest)
+            rows = {r['name']: r for r in self.invoke(folder, 'signature', pkg)['signatures']}
+            self.assertEqual(rows['relay.pick']['parameters'], rows['next.again']['parameters'])
+            self.assertEqual(rows['relay.pick']['success'], rows['next.again']['success'])
+            run = self.invoke(folder, 'run', pkg, '--entry', 'next.again', '--inputs', '5')
+            self.assertEqual(run['result'], 5)
+
     def test_import_alias_selects_its_owner_when_named_after_the_calling_module(self):
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary)

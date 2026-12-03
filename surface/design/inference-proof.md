@@ -789,6 +789,19 @@ module names under one package identity. `local_closure` carries
 their registry entries and name ownership through public forwarding.
 [Local resolution](../../proofs/lean/ViveProofs/Effects/Package/Locals.lean)
 
+A forwarded nominal must keep the identity of its defining module.
+The generated qualifier `owner.a` normally denotes package `owner`’s
+module `a`. If `owner.a` itself names another module here, the
+signature uses the defining origin, such as `owner@1/a.N`.
+`binding_iff` identifies the selected owner under an explicit
+origin, a saved archive binding or a lexical qualifier.
+`retained_owner` proves the chosen qualifier resolves to the defining
+module. For a visible nominal under its simple declared name,
+`reexport_nominal` proves that reading the rewritten type in the
+receiving module recovers the exact original declaration.
+[Bound qualifiers](../../proofs/lean/ViveProofs/Effects/Package/Types/Binding.lean) ·
+[Nominal reexport](../../proofs/lean/ViveProofs/Effects/Package/Types.lean)
+
 The logical package resolver carries a token array in each member
 signature. `Package.member_name_iff` proves that its physical keys
 identify the full package, module and procedure names, including
