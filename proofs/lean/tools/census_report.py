@@ -71,7 +71,7 @@ def print_totals(summary):
         print(f"{group}: {values['inputs']['admitted']}/{values['inputs']['queried']} admitted, "
               f"{values['inputs']['withRoots']} with entries. "
               f"{values['certificates']['certified']}/{values['declarations']['concrete']} certified, "
-              f"{values['roots']['providerPresent']} with providers.")
+              f"{values['roots']['providerPresent']} with native leaves.")
 
 
 def context(req):
