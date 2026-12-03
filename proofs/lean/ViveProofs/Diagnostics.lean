@@ -4,6 +4,7 @@ import ViveProofs.Diagnostics.Admission
 import ViveProofs.Diagnostics.Bindings
 import ViveProofs.Diagnostics.Expansion
 import ViveProofs.Diagnostics.Substitution
+import ViveProofs.Diagnostics.Clone.Image
 import ViveProofs.Diagnostics.Debug.Source
 import ViveProofs.Diagnostics.Debug.Unit
 
@@ -49,6 +50,16 @@ tick, task path, active frame and suspended callers. In a serial run
 removal. The certificate inspects the captured source text and checks
 each fault reached by control-flow alignment. For scheduled graphs it
 also checks that this alignment covers every fault instruction.
+
+`Clone.named` recovers every named generic instance and its original
+checked procedure at the same index in the image sent for rechecking.
+The lexical name, file and declaration site survive cloning. `Clone.Output.site`
+identifies the source PC, original operation and exact generated segment
+behind a row carrying a source location. `Clone.Output.slice` gives the
+reverse direction. Each reachable instruction reifies to one to three
+rows starting at its assigned label, including a key snapshot when
+needed. `Clone.Output.fault` identifies the single row for each reachable
+fault. Native leaves and byte maps retain their existing body rows.
 
 `Debug.atPC` recovers the local file and line from the native emitter’s
 actual directive. `Debug.sourceLine` separates the decimal line field
