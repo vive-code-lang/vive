@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.ValueABI.Results.Frontier
+import Vive.Compiler.ValueABI.Results.Invoke
 import Vive.ControlFlow
 
 /-! At every supported return the physical slots contain a complete
@@ -26,15 +27,21 @@ theorem follows (stage : Advances q s nexts) (done : ∀ t ∈ nexts, Produces g
     rw [exec,executes] at ran
     exact done t hit holds ran
 
+private theorem followed (call : Delegates g q s nexts) (done : ∀ t ∈ nexts, Produces g q shape base t) :
+    Produces g q shape base s := by
+  intro _ _ known _ _ _ _ _ ran
+  obtain ⟨t,member,_,_,_,⟨_,after⟩,body⟩ := call known ran
+  exact done t member after body
+
 theorem success (site : q.code[s.pc]? = some (.ret true)) (declared : shape.valid)
-    (ok : proves entry shape base s.bound.homes s.bound.facts) : Produces g q shape base s := by
+    (ok : proves s.bound.context shape base s.bound.homes s.bound.facts) : Produces g q shape base s := by
   intro w slots known pol m fuel final out ran
   cases fuel with
   | zero => cases ran
   | succ k =>
     simp only [exec,advance,site,pure_bind] at ran
     cases ran
-    exact proves_sound shape declared ok known.env known.valid known.path
+    exact proves_sound shape declared ok known.env known.context known.path
 
 theorem refusal (site : q.code[s.pc]? = some (.ret false)) : Produces g q shape base s := by
   intro _ _ _ _ _ fuel _ _ ran
@@ -80,15 +87,18 @@ def step (q : CheckedProc) (s : Site entry) (ins : Instr) (loc : q.code[s.pc]? =
 private def Route (P : Frontier.Claim) (s : Site entry) :=
   {next : List (Site entry) // (∀ t ∈ next, Frontier.At P t) → Frontier.At P s}
 
-private def visit (g : Checked) (q : CheckedProc) (shape : Shape) (declared : shape.valid) (base : Nat) (s : Site entry) :
+private def visit (g : Checked) (available : Contracts g) (q : CheckedProc) (shape : Shape) (declared : shape.valid) (base : Nat) (s : Site entry) :
     Verdict (Route (Complete g q shape base) s) :=
   match site : q.code[s.pc]? with
   | none => .error ⟨s.pc,"missing instruction"⟩
   | some (.ret true) =>
-    if h : proves entry shape base s.bound.homes s.bound.facts then .ok ⟨[],fun _ => success site declared h⟩
+    if h : proves s.bound.context shape base s.bound.homes s.bound.facts then .ok ⟨[],fun _ => success site declared h⟩
     else .error ⟨s.pc,"cannot establish a canonical result at this return"⟩
   | some (.ret false) => .ok ⟨[],fun _ => refusal site⟩
   | some .fault => .ok ⟨[],fun _ => fault site⟩
+  | some (.step (.call _ _ _ []) ..) => do
+    let ⟨next,call⟩ ← invoke g available q s site
+    return ⟨next,followed call⟩
   | some instr => do
     let ⟨next,moves⟩ ← step q s instr site
     return ⟨next,follows moves⟩
@@ -120,28 +130,29 @@ private def extend (route : (s : Site entry) → Verdict (Route P s)) (f : Front
       let prior := restored P pair.1
       ⟨prior.1,List.forall_mem_cons.mpr ⟨moved prior.2,pair.2⟩⟩⟩
 
-private def sweep (g : Checked) (q : CheckedProc) (shape : Shape) (declared : shape.valid) (base : Nat) :
+private def sweep (g : Checked) (available : Contracts g) (q : CheckedProc) (shape : Shape) (declared : shape.valid) (base : Nat) :
     List Nat → (f : Frontier entry) → Verdict (PLift (Frontier.Pending (Complete g q shape base) f))
   | [],f => Frontier.exhausted _ f
   | pc::pcs,f =>
     match current : f[pc]?.join with
-    | none => sweep g q shape declared base pcs f
+    | none => sweep g available q shape declared base pcs f
     | some vars => do
-      let inspect := visit (entry := entry) g q shape declared base
+      let inspect := visit (entry := entry) g available q shape declared base
       let ⟨next,advance⟩ ← inspect ⟨pc,vars⟩
       let ⟨todo,recover⟩ ← extend (straight inspect q.code.size) (f.set! pc none) next
-      let ok ← sweep g q shape declared base pcs todo
+      let ok ← sweep g available q shape declared base pcs todo
       have back := recover ok.down
       return ⟨Frontier.removed current (advance back.2) back.1⟩
 
 /-- Process each decision point once in reverse postorder, joining
 predecessors there. Unfinished backedges need a loop invariant. -/
-def check (g : Checked) (q : CheckedProc) (shape : Shape) (declared : shape.valid) (base : Nat) (s : Site entry) :
+def check (g : Checked) (q : CheckedProc) (shape : Shape) (declared : shape.valid) (base : Nat) (s : Site entry)
+    (available : Contracts g := {}) :
     Verdict (PLift (Produces g q shape base s)) := do
   let some order := ControlFlow.reversePostorder? (q.code.map Instr.successors)
     | throw ⟨s.pc,"missing worker control-flow layout"⟩
   let ⟨f,first⟩ ← Frontier.push (Array.replicate q.code.size none) s
-  let ok ← sweep g q shape declared base order.order.toList f
+  let ok ← sweep g available q shape declared base order.order.toList f
   return ⟨(first _ ok.down).2⟩
 
 end Vive.Compiler.ValueABI.Results

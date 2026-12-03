@@ -76,7 +76,7 @@ theorem binary (site : q.code[s.pc]? = some (.step (.bin f i x y) yes no))
     simp [advance,site,runOp,next,value,h.env.read left,h.env.read right,bind,Except.bind,pure,Except.pure]⟩
 
 def branches (state : Bindings entry) (test : Test) (to : Bool → Site entry) :=
-  match predict entry state.facts test with
+  match predict state.context state.facts test with
   | some tag => [to tag]
   | none => [to true,to false]
 
@@ -84,7 +84,7 @@ theorem target_mem (known : Known state slots w) : to (test.run w) ∈ branches 
   unfold branches
   cases eq : predict _ _ _ with
   | none => cases test.run w <;> simp
-  | some b => rw [predict_sound known.valid known.path eq]; exact .head _
+  | some b => rw [predict_sound known.context known.path eq]; exact .head _
 
 def branch (s : Site entry) (test : Test) (yes no : Nat) (b : Bool) : Site entry :=
   ⟨if b then yes else no,s.bound.learn test b⟩
