@@ -67,10 +67,6 @@ private theorem stop (boundary : rank s < m) :
   simp only [reads_bind, reads_peek, and_assoc, exists_and_left, exists_eq_left', Bool.false_and,
     Bool.false_eq_true, ↓reduceIte, boundary, reads_pure]
 
-@[local simp] private theorem discard_iff : Reads (discard take) s x t ↔ advance s = t := by
-  cases x
-  simp
-
 private theorem more (present : m ≤ rank s) :
     Reads (operators false m a seen) s e t ↔
       (comparison (rank s) → seen.contains (rank s) = false) ∧ ∃ b u,
