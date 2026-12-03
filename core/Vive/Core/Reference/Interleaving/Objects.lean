@@ -9,7 +9,7 @@ open FrameOccupancy.Composition
     extent of each product member and the arity of nested arrays. -/
 def fits (rs : List Record) (shape : ObjectShape) (ty : Layout) : Bool :=
   match shape, ty with
-  | .scalar _,.scalar => true
+  | .scalar t,k => layout rs t == k
   | .array _ elem,.product ts =>
     ts.length * elem.layout.size ≤ shape.layout.size && ts.all (fun t => fits rs elem (layout rs t))
   | .product _ fields,.product ts =>
