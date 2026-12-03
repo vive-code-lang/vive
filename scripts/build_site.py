@@ -23,7 +23,7 @@ from build_yuzu_studio import render_yuzu_studio
 from build_readme_preview import render_readme
 from specs import render as render_spec
 from build_theme import THEME, build as build_theme
-from documentation import maintained_guides, read_page, source_target
+from documentation import documentation_sources, local_links, maintained_guides, read_page, source_target
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / 'docs/vive'
@@ -34,8 +34,9 @@ HOME = ROOT / 'docs/README.md'
 README = ROOT / 'README.md'
 REFERENCES = {ROOT / layer / 'spec/SPEC.md' for layer in ('surface', 'core')}
 # The atlas preserves these collections independently of the current guide navigation.
-ATLAS_COLLECTIONS = ('docs', 'surface', 'tests', 'experiments',
-                     'core/bench/scalar-inputs/host-reads', 'benchmarks/studies/durable_kv')
+ATLAS_COLLECTIONS = (ROOT / 'docs', SURFACE, ROOT / 'tests', ROOT / 'experiments',
+                     ROOT / 'core/bench/scalar-inputs/host-reads',
+                     ROOT / 'benchmarks/studies/durable_kv')
 # Frozen research articles keep their original citations. These receipts identify
 # release members that can be restored separately from a clean checkout.
 RECOVERED_EVIDENCE = (ROOT / 'docs/research/results/object-model/opus/log-recovery.json',)
@@ -206,6 +207,8 @@ def local_resource(target):
     original = target.relative_to(ROOT)
     if (SITE / original).is_file() or original.parts[:2] in (('surface', 'spec'), ('core', 'spec')):
         return original
+    if target.is_relative_to(ROOT / 'docs/research/results') and (SITE / original).is_dir():
+        return original
     relative = article_path(target)
     output = SITE / relative
     if output.is_file():
@@ -215,6 +218,15 @@ def local_resource(target):
     output.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(target, output)
     return relative
+
+
+def spec_resources(source):
+    resources = {}
+    for _, target, _ in local_links(source):
+        resource = local_resource(target)
+        if resource is not None:
+            resources[target] = resource
+    return resources
 
 
 def rewrite_links(content, source, destination, document_urls, missing_evidence):
@@ -313,30 +325,23 @@ def document_url(source):
     return article_path(source).with_suffix('.html')
 
 
-def atlas_sources():
-    if (ROOT / '.git').exists() and shutil.which('git'):
-        patterns = [f'{name}/*.md' for name in ATLAS_COLLECTIONS]
-        tracked = subprocess.check_output(['git', 'ls-files', '-z', '--', *patterns],
-                                          cwd=ROOT, text=True)
-        paths = (ROOT / path for path in tracked.split('\0') if path)
-    else:
-        # Source downloads include the published collection without a Git index.
-        paths = (p for name in ATLAS_COLLECTIONS for p in (ROOT / name).rglob('*.md')
-                 if not any(s.startswith('.') for s in p.relative_to(ROOT).parts))
-    return {p for p in paths if p.name != 'WORK_LOG.md' and p.is_file()}
+def published_record(source):
+    return (source == ROOT / 'HANDOVER.md'
+            or (source.name != 'WORK_LOG.md' and any(source.is_relative_to(folder)
+                                                    for folder in ATLAS_COLLECTIONS)))
 
 
 def build():
     if find_spec('markdown') is None:
         raise SystemExit("Run 'make setup' to install the documentation dependencies.")
     build_theme(check=True)
-    build_motion()
-    package_downloads()
     if SITE.exists(): shutil.rmtree(SITE)
     SITE.mkdir()
     for name in ('LICENSE', 'NOTICE'):
         shutil.copy(ROOT / name, SITE / name)
     shutil.copytree(ROOT / 'assets', SITE / 'assets')
+    build_motion(SITE / 'assets/brand')
+    package_downloads(SITE)
     shutil.copytree(ROOT / 'examples', SITE / 'examples', ignore=shutil.ignore_patterns('.vive-build'))
     shutil.copytree(DOCS / 'data', SITE / 'docs/data')
     shutil.copytree(DOCS / 'results', SITE / 'docs/results')
@@ -358,8 +363,9 @@ def build():
     shutil.copy(ROOT / 'examples/prototype/kernel.vive', SITE / 'source/prototype-kernel.vive')
     kernel_available = build_demo_kernel()
     index = []
-    guides = set(maintained_guides())
-    sources = sorted(guides | atlas_sources() | REFERENCES | {ROOT / 'HANDOVER.md'})
+    documents = documentation_sources()
+    guides = set(maintained_guides(documents))
+    sources = [p for p in documents if p in guides or published_record(p)]
     document_urls = {source: document_url(source) for source in sources}
     if len(set(document_urls.values())) != len(document_urls):
         raise ValueError('Documentation sources collide at a generated URL')
@@ -396,9 +402,10 @@ def build():
             output.write_text(shell(title, content, prefix, relative.with_suffix('').as_posix(), kind,
                                     page.toc, archive=source.is_relative_to(DOCS)))
     for layer in ('surface', 'core'):
+        source = ROOT / layer / 'spec'
         destination = SITE / layer / 'spec'
-        shutil.copytree(ROOT / layer / 'spec', destination)
-        content = render_spec(layer, atlas=document_urls)
+        shutil.copytree(source, destination)
+        content = render_spec(layer, atlas=spec_resources(source / 'SPEC.md') | document_urls)
         (destination / 'SPEC.html').write_text(content)
         main = re.search(r'<main\b[^>]*>(.*?)</main>', content, flags=re.S)[1]
         index.insert(0, search_entry(f'Vive {layer.title()} language specification', f'{layer}/spec/SPEC.html',
