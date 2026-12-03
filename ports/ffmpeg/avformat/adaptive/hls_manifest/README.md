@@ -9,6 +9,8 @@ drops early segments. FFmpeg still owns transport setup and closure, nested
 media demuxing, native object allocation, URL validation, rendition creation
 and hexadecimal key conversion.
 
+Use the [paired build](../../../libraries.md#choose-the-build) with `--enable-libvive-hls-manifest` in the candidate. The [worker](manifest.vive) runs through [`hls.c`](ffmpeg.patch). See the [C probe](client.c) and the [recorded comparison](../qualification.json) for the inputs behind the result below.
+
 On M5 Max and Xeon Platinum 8573C the registered demuxer matched stock on
 local and loopback HTTP input. Media fixtures covered MPEG-TS, single-file
 fragmented MP4, implicit byte ranges, AES-128, master/rendition metadata,
