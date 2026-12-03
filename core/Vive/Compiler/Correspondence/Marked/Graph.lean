@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Marked.Invocation
+import Vive.Compiler.Correspondence.Marked.Body.Residents
 import Vive.Compiler.Correspondence.Marked.Markers
 import Vive.Compiler.Correspondence.Marked.Segment
 import Vive.Compiler.Correspondence.Whole
@@ -113,6 +114,20 @@ theorem Certificate.everyReturn (cert : Certificate catalog named p)
       meaning.Conforms ⟨entrySlots q actual,trace⟩ (.returned ok out) :=
   cert.everyObservation here size source marked origin body
 
+private theorem Certificate.atPoint (cert : Certificate catalog named p)
+    (here : root ∈ p.procs) (size : args.size = root.decl.args.length)
+    (run : Provider.Prefix p policy oracle root args m₀ h₀ f ks m h)
+    (source : Whole.read catalog named f.proc.decl.name = .ok (some (.value c))) (marked : count c ≠ 0)
+    (now : Observes p policy oracle f.proc f.pc f.slots m h [] point m h) :
+    ∃ actual before host trace, ∃ meaning : Invocation.Meaning,
+      Started p policy oracle root args m₀ h₀ f.proc actual before host ks ∧
+      Observes p policy oracle f.proc 0 (entrySlots f.proc actual) before host trace point m h ∧
+      meaning.Read (selectProviders named c) p.records ∧ meaning.Conforms ⟨entrySlots f.proc actual,trace⟩ point := by
+  obtain ⟨_,_,_,_,start,segment⟩ := Active.ofPrefix run
+  have body := segment.observes now
+  obtain ⟨_,found,ok⟩ := cert.everyObservation here size source marked start body
+  exact ⟨_,_,_,_,_,start,body,found,ok⟩
+
 /-- At every return reached from a selected root, the completed exchanges
 of a retained marked worker follow its own source protocol. This applies
 to both exits, at any call depth, on any finite serial machine prefix. -/
@@ -125,11 +140,8 @@ theorem Certificate.atReturn (cert : Certificate catalog named p)
       Started p policy oracle root args m₀ h₀ f.proc actual before host ks ∧
       History p policy oracle f.proc 0 (entrySlots f.proc actual) before host trace ok f.slots m h ∧
       meaning.Read (selectProviders named c) p.records ∧
-      meaning.Conforms ⟨entrySlots f.proc actual,trace⟩ (.returned ok f.slots) := by
-  obtain ⟨_,_,_,_,start,segment⟩ := Active.ofPrefix run
-  have body := segment.returned fetch
-  obtain ⟨_,found,responds⟩ := cert.everyReturn here size source marked start body
-  exact ⟨_,_,_,_,_,start,body,found,responds⟩
+      meaning.Conforms ⟨entrySlots f.proc actual,trace⟩ (.returned ok f.slots) :=
+  cert.atPoint here size run source marked (.ret fetch)
 
 /-- Every prepared call in a reached marked worker has the source
 arguments of a lexical call or the exact owner of the next terminal.
@@ -144,10 +156,23 @@ theorem Certificate.atRequest (cert : Certificate catalog named p)
       Started p policy oracle root args m₀ h₀ f.proc actual before host ks ∧
       Observes p policy oracle f.proc 0 (entrySlots f.proc actual) before host trace (.request name given) m h ∧
       meaning.Read (selectProviders named c) p.records ∧
-      meaning.Conforms ⟨entrySlots f.proc actual,trace⟩ (.request name given) := by
-  obtain ⟨_,_,_,_,start,segment⟩ := Active.ofPrefix run
-  have body := segment.request fetch prepared
-  obtain ⟨_,found,issues⟩ := cert.everyObservation here size source marked start body
-  exact ⟨_,_,_,_,_,start,body,found,issues⟩
+      meaning.Conforms ⟨entrySlots f.proc actual,trace⟩ (.request name given) :=
+  cert.atPoint here size run source marked (.request fetch prepared)
+
+/-- A reached nominal drop is the concrete release specified at this
+point of the worker's lexical loan or cleanup protocol. -/
+theorem Certificate.atRelease (cert : Certificate catalog named p)
+    (here : root ∈ p.procs) (size : args.size = root.decl.args.length)
+    (run : Provider.Prefix p policy oracle root args m₀ h₀ f ks m h)
+    (source : Whole.read catalog named f.proc.decl.name = .ok (some (.value c))) (marked : count c ≠ 0)
+    (fetch : f.proc.code[f.pc]? = some (.step op y n)) (mark : releaseAt f.proc op = some slot)
+    (available : liveAt f.slots slot = .ok v) :
+    ∃ actual before host trace, ∃ meaning : Invocation.Meaning,
+      Started p policy oracle root args m₀ h₀ f.proc actual before host ks ∧
+      Observes p policy oracle f.proc 0 (entrySlots f.proc actual) before host trace
+        (.request .release #[f.slots[slot]!]) m h ∧
+      meaning.Read (selectProviders named c) p.records ∧
+      meaning.Conforms ⟨entrySlots f.proc actual,trace⟩ (.request .release #[f.slots[slot]!]) :=
+  cert.atPoint here size run source marked (.release fetch mark available)
 
 end Vive.Compiler.Correspondence.Marked.Graph

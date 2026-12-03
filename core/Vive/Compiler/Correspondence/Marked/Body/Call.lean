@@ -25,7 +25,7 @@ private def arguments (types : Surface.TypeEnv) (sig : Surface.FunctionType) (ar
   for (((_, ty), arg), i) in (sig.params.toList.zip args).zipIdx do
     let mode := sig.modes[i]?.getD .value
     let fields ← match arg with
-      | .owner .. | .grant .. | .window .. => pure [arg]
+      | .owner .. | .grant .. | .resident .. | .window .. => pure [arg]
       | _ => (·.map Datum.atom) <$> lanes types ty arg
     inputs := inputs ++ fields.map (mode, ·)
   let positions := mapping.getD (List.range inputs.length)
@@ -62,7 +62,9 @@ private def splitCall (c : Expression.Source) (site : Surface.Site) (name : Stri
     Action Datum := do
   let (target, p, sig) ← readResult (provider c name)
   let operands ← arguments c.types sig args (some p.inputs.toList)
-  let (i, ok) ← ask target (operands.map (byReference p.wordViews))
+  let (i, ok) ← ask target (operands.map (byReference p.wordViews)) (p.resident.map (·.reference))
+  if let some loan := p.resident then
+    if ok then return .result true (← resident site.key i operands loan)
   if let some stored := p.stored then
     unless ok do leave site .callTrap .trap
     return ← storedValue c site sig.result stored i
@@ -79,6 +81,14 @@ private def valueCall (c : Expression.Source) (site : Surface.Site) (name : Stri
   let operands ← arguments c.types sig args
   let (i, ok) ← ask target operands
   unless ok do leave site .callTrap .trap
+  if let .result good bad := sig.result then
+    if c.types.isResource good then
+      let carrier := Atom.reply i operands.length
+      let payload := Atom.field carrier 1
+      if ← test (Test.tag carrier 0) then return .result true (.atom payload)
+      unless ← test (Test.tag carrier 1) do missing "invalid owner result tag"
+      checked site (← readResult (domain c.types bad)) payload
+      return .result false (.atom payload)
   let n ← width c.types sig.result
   decode c.types sig.result ((List.range' operands.length n).map (Atom.reply i))
 

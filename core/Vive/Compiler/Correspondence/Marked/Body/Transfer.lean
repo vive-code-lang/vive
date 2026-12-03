@@ -21,7 +21,7 @@ private theorem keys (stack : List (Key × Duty)) (args : List Operand) (index :
     cases hit : args.find? (·.key == some pair.1) with
     | none => simp [transfer, kept, hit, ih]
     | some a =>
-      obtain ⟨b, mode, k⟩ := a
+      obtain ⟨b, mode, k, _, _⟩ := a
       cases mode <;> simp [transfer, kept, hit, ih]
 
 /-- The call preserves the acquisition order of every surviving binding. -/
@@ -34,7 +34,7 @@ theorem State.taken (s : State) (found : args.find? (·.key == some key) = some 
   rw [s.remaining]
   intro live
   have holds := (List.mem_filter.mp live).2
-  obtain ⟨b, mode, k⟩ := op
+  obtain ⟨b, mode, k, _, _⟩ := op
   cases take
   simp [kept, found] at holds
 
@@ -45,7 +45,7 @@ theorem State.edited (s : State) (live : (key, d) ∈ s.pending)
       next.finish = d.finish ∧ next.policy = d.policy := by
   refine ⟨{d with owner := .reply s.index op.actual.slot}, ?_, by simp [Atom.value, replyAt], rfl, rfl⟩
   apply List.mem_filterMap.mpr
-  obtain ⟨b, mode, k⟩ := op
+  obtain ⟨b, mode, k, _, _⟩ := op
   cases edit
   exact ⟨_, live, by simp [transfer, found]⟩
 

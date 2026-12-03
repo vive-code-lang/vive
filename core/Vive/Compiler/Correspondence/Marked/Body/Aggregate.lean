@@ -73,7 +73,7 @@ private def tagged (n tag : Nat) (payload : List Atom) :=
 def lanes (types : TypeEnv) (ty : Ty) : Datum → Action (List Atom)
   | .atom a => pure [a]
   | .packed _ values => pure values
-  | .owner _ | .grant _ | .window .. => missing "requires copyable fields"
+  | .owner _ | .grant _ | .resident _ | .window .. => missing "requires copyable fields"
   | .result ok v => do
     let .result good bad := ty | missing "Result value in another layout"
     let fields ← lanes types (if ok then good else bad) v
