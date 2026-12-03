@@ -24,6 +24,7 @@ import ViveProofs.Parser.Declarations
 import ViveProofs.Parser.Declarations.Effects
 import ViveProofs.Protocols
 import ViveProofs.Renderer
+import ViveProofs.Renderer.Workers.Parameters
 import ViveProofs.Scheduling
 import ViveProofs.Specification
 import ViveProofs.Surface

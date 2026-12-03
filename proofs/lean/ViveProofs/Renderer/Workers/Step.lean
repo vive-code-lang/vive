@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Workers.Tables
+import ViveProofs.Renderer.Words.Step
 
 /-! One defined Reference step of a matched worker executes its entire
     C block and agrees on the successor, store and return status. -/
@@ -88,6 +89,7 @@ theorem matched_step (valid : ScalarC.Workers.Certificate q w) (atPC : pc ∈ va
   obtain ⟨_,_,hit,fetch,rule⟩ := valid.sites pc atPC
   simp only [Worker.step,fetch]
   cases rule with
+  | word h => simpa only [Worker.step,fetch] using Words.matched h hit fetch sep live ran
   | ret =>
     simp [advance,hit,pure,Except.pure] at ran
     subst out

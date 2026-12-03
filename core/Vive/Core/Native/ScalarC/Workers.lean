@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ScalarC.Tables
+import Vive.Core.Native.ScalarC.Words
 import Vive.Core.Instantiation.Callees
 import Vive.C.Scalar.Worker
 
@@ -26,6 +27,7 @@ inductive Copy : Op → Nat → Nat → Bool → Prop where
   | move : Copy (.move src dst) src dst true
 
 inductive Rule (w : Worker) (pcs : List Nat) : Instr → Block → Prop where
+  | word (h : WordRule w pcs i b) : Rule w pcs i b
   | ret : Rule w pcs (.ret ok) (.ret ok)
   | jump (next : pc ∈ pcs) : Rule w pcs (.jump pc) (jump pc)
   | integer (typed : Types w op dst x y) (c : ScalarC.Certificate (layout w) op x y dst
@@ -68,7 +70,7 @@ def checkRule (w : Worker) (pcs : List Nat) (i : Instr) (b : Block) : Option (PL
         some ⟨h.2.2.2.2 ▸ Rule.table found h.1 h.2.1 h.2.2.1 h.2.2.2.1⟩
       else none
     | none => none
-  | _,_ => none
+  | i,b => (checkWord w pcs i b).map (fun h => ⟨.word h.down⟩)
 
 abbrev Point (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) :=
   ∃ i b, q.code[pc]? = some i ∧ w.fetch (C.label pc) = some b ∧ Rule w pcs i b
@@ -110,6 +112,7 @@ def outside? (q : CheckedProc) : Option (Option Nat × String) := Id.run do
     let supported := match ins with
       | .ret _ | .jump _ | .step (.scalar _ (.copy _)) .. | .step (.move ..) .. | .step (.clear _) .. => true
       | .step (.lookup ..) .. => true
+      | .step (.set ..) .. | .step (.bin ..) .. | .step (.cmp ..) .. => true
       | .step (.scalar _ (.integer op ..)) .. => op.fn.checked
       | _ => false
     if !supported then return some (some pc, "instruction outside the scalar C rules")

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Workers.Ready
+import ViveProofs.Renderer.Words.Progress
 
 /-! Each reached scalar block can take its next step when the compiler's
     definite slots are present. Both branches maintain availability. -/
@@ -62,14 +63,6 @@ private theorem refuses_integer (plan : Integer.checkedPlan? op = some p) :
   obtain ⟨f,vacancy⟩ := ctx
   cases vacancy <;> change (op.fn.checked && true) = true <;> rw [checked] <;> rfl
 
-def Prepared (graph : Checked) (root : String) (notes : Typing.Notes) : Next → Prop
-  | .next f .. => Ready graph root notes f.proc f.pc f.slots
-  | .stop .. => True
-
-abbrev Progress (graph : Checked) (root : String) (notes : Typing.Notes)
-    (policy : RunPolicy) (q : CheckedProc) (pc : Nat) (slots : Slots) (m : Memory) :=
-  ∃ out, advance graph policy ⟨q,pc,slots⟩ [] m = .ok out ∧ Prepared graph root notes out
-
 private theorem integer_progress (typed : Typing.WellTyped graph root notes)
     (ready : Ready graph root notes q pc slots) (live : Aligned w addr store slots)
     (hit : q.code[pc]? = some (.step (.scalar dst (.integer op x y)) yes no))
@@ -90,6 +83,7 @@ theorem progress (cert : ScalarC.Workers.Certificate q w) (atPC : pc ∈ cert.pc
     (live : Aligned w addr store slots) : Progress graph root notes policy q pc slots m := by
   obtain ⟨_,_,hit,_,rule⟩ := cert.sites pc atPC
   cases rule with
+  | word h => exact Words.progress typed ready live hit h
   | @ret ok =>
     exact ⟨.stop (.returned ok slots) m,by simp [advance,hit,pure,Except.pure],True.intro⟩
   | @jump k _ =>
