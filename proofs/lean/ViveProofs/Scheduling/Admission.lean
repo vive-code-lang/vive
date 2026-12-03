@@ -2,7 +2,7 @@
 import ViveProofs.Scheduling.Admission.Paths.Infinite
 import ViveProofs.Scheduling.Admission.Declarations
 import ViveProofs.Scheduling.Admission.Divergence
-import ViveProofs.Scheduling.Admission.Horizon
+import ViveProofs.Scheduling.Admission.Paths.Horizon
 import ViveProofs.Scheduling.Admission.Memory
 
 /-! S-TASK-001 and S-TASK-002. The first profile recognizes a single
@@ -48,6 +48,9 @@ import ViveProofs.Scheduling.Admission.Memory
     `Paths.Certificate.total_iff` relates finite enumeration
     to a scheduler deadline that suffices under every policy.
     The bound is necessary on schedules with distinct ticks.
+    `Paths.Certificate.horizon` measures it from a single probe
+    schedule per pattern. `measured_iff` proves the probe
+    succeeds exactly when its schedule reaches that bound.
     `Paths.Certificate.diverges_iff` gives an infinite live
     scheduler run exactly when the source never finishes all
     choices. One bit per consecutive turn realizes such a run. -/
