@@ -10,7 +10,7 @@ open Vive.Surface Vive.Surface.Elaboration Unification
 def Compatible (q : Problem) (work : Array Work) (w : World) :=
   Alternatives q (world q) w ∧ ∀ a ∈ work, ∃ ds, Procedure q.env q.binder? a w ds
 
-private theorem all (xs : List Work) :
+theorem all (xs : List Work) :
     (∃ ds, Joint env b w xs ds) ↔ ∀ a ∈ xs, ∃ ds, Procedure env b a w ds := by
   induction xs with
   | nil => simp [empty]

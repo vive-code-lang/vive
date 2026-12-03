@@ -600,6 +600,43 @@ first shared constraint closure, before specialization and emission.
 [Traversal order](../../proofs/lean/ViveProofs/Inference/Bodies/Group/Order.lean) ·
 [Shared closure](../../proofs/lean/ViveProofs/Inference/Bodies/Group/Solve.lean)
 
+### From resolved declarations to principal positions
+
+`Setup.Computes` follows the production pass from header registration
+through private discovery, body inference and the first shared
+constraint check. `Setup.actual` recovers these stages from a
+successful `checkPrepared`. An address consists of a procedure name
+and a zero-based parameter position, with its result immediately
+after its parameters. `Setup.Environments` assigns a type to every
+position of the planned signatures, respecting the declared and
+inferred answers at entry. `Setup.alternatives` proves that these
+source environments exhaust the assignments admitted by the store
+after private discovery.
+
+For a group with distinct names, ordinary types at entry, ready
+contracts and the supported lexical forms, `Setup.computes_iff`
+equates successful computation with legal headers and an admissible
+joint source typing. A call requires a procedure head and copyable
+inputs. `Setup.inferred_iff` obtains the initial answers from the
+guarded source judgment with grounded projections. For fully
+annotated declarations, `Setup.explicit_iff` uses their written
+types directly. `Setup.inferred_position` characterizes the type
+at every address after closure. The compiler knows that type exactly
+when every joint typing gives the address that value.
+
+`Setup.per_body` factors the decision by procedure. Some assignment
+must type the entire group. Among all such assignments, each body
+must have a fixed list of permitted requirements. Under the guarded
+profile, `Setup.inferred_order` proves that permuting the resolved
+declarations preserves successful computation and every positional
+answer. This includes the fresh allocation and private discovery
+on both sides of the permutation.
+[Source profile](../../proofs/lean/ViveProofs/Inference/Bodies/Setup/Profile.lean) ·
+[Source environments](../../proofs/lean/ViveProofs/Inference/Bodies/Setup/World.lean) ·
+[Principal positions](../../proofs/lean/ViveProofs/Inference/Bodies/Setup/Principal.lean) ·
+[Written signatures](../../proofs/lean/ViveProofs/Inference/Bodies/Setup/Explicit.lean) ·
+[Permutation theorem](../../proofs/lean/ViveProofs/Inference/Bodies/Setup/Order.lean)
+
 ## Solver theorems
 
 The [equality engine](../../core/Vive/Surface/Elaboration/Unification.lean)

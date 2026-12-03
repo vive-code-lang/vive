@@ -19,7 +19,7 @@ abbrev invocation (_e : Edge f g req site xs y n) (pc : Nat) :=
 def parent (_e : Edge f g req site xs y n) (pc : Nat) (s : Slots) (parents : List (Nat × ByteView)) : Machine.Continuation :=
   ⟨⟨f.proc,pc,moveArgs s xs⟩,xs,parents,y,n⟩
 
-def saved (e : Edge f g req site xs y n) (c : Cells) : Saved := ⟨f.worker,c,e.plan.map route,site⟩
+def saved (e : Edge f g req site xs y n) (c : Cells) : Saved := ⟨f.worker,c,e.plan.map route,site,g.worker.signed⟩
 
 def child (e : Edge f g req site xs y n) (s : Slots) := entrySlots g.proc (Transfers.enter s e.plan)
 
@@ -49,6 +49,7 @@ inductive Together (im : Image p root sym u) (notes : Core.Typing.Notes) (policy
     Machine.Next → C.Objects.Group.Next → Prop where
   | active (cur : Current im notes policy base m f start pc s c ls) (saved : Stack im notes policy base m f start ks ls) :
       Together im notes policy base (.next ⟨f.proc,pc,s⟩ ks m) (.go f.worker ⟨C.label pc,c,m.regions⟩ ls)
+  | fault (status : im.top.worker.signed) : Together im notes policy base (.stop (.fault diagnostic) m) (.fault c m.regions)
   | done (typed : Typed.Parameters p.records im.proc.decl (im.proc.decl.liveOnExit flag) s)
       (st : Match im.scope base m s c) :
       Together im notes policy base (.stop (.returned flag s) m) (.returned flag c m.regions)

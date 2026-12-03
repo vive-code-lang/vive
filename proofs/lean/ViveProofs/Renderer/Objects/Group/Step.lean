@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Objects.Group.Calls
+import ViveProofs.Renderer.Objects.Group.Unwind
 import ViveProofs.Renderer.Objects.Locals.Progress
 import ViveProofs.Renderer.Objects.Progress
 
@@ -18,10 +19,10 @@ theorem progress (cur : Current im notes policy base m f init pc s c ls) (st : S
   obtain ⟨stmt,found,rule⟩ := im.site cur.member (Typed.Calls.visited cur.typed.position.reached) pos
   simp only [step,found,C.Objects.Group.perform,id_eq]
   cases rule with
+  | fault signed => exact fault st signed pos
   | call child known edge safe =>
     obtain ⟨next,_,go,entered,act⟩ := call typed edge pos safe known cur st
     refine ⟨next,go,?_⟩
-    unfold C.Objects.Group.enter at entered
     simpa only [entered,Option.getD_some] using act
   | @access op y n b h flow =>
     obtain ⟨out,ran,next⟩ := Locals.active (m := m) h typed cur.typed pos im

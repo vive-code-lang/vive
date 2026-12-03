@@ -18,7 +18,7 @@ include typed in
 theorem call (e : Edge f g (alignments im.all) site xs y n) (ins : invocation e pc) (safe : e.permits pc) (known : g ∈ im.all)
     (cur : Current im notes policy base m f init pc s c ls) (prev : Stack im notes policy base m f init ks ls) :
     ∃ src tgt, Machine.advance p policy ⟨f.proc,pc,s⟩ ks m = .ok src ∧
-      enter (C.Objects.Machine.parse u) f.worker c m.regions ls site = some tgt ∧ Together im notes policy base src tgt := by
+      C.Objects.Group.invoke id (C.Objects.Machine.parse u) f.worker c m.regions ls site g.worker.signed = some tgt ∧ Together im notes policy base src tgt := by
   unfold invocation at ins
   obtain ⟨parents,open_⟩ := e.opened (s := s)
   have input := cur.typed.arguments typed (concrete im) ins open_ (source g)
