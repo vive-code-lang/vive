@@ -49,6 +49,19 @@ fn total xs:span -> answer
     throwError "accepted the wrong initial index for sum_before"
 
   let file := "../../core/tests/integration/source_forms/table_rows/caller.vive"
+  -- Specialization gives the helpers and their table workers private symbols.
+  let dir ← IO.FS.realPath "../../core/tests/integration/source_forms/table_rows"
+  let path := dir / "generic.vive"
+  let text := "import caller.vive
+places: word
+private fn pass<T>(x) -> result = x
+fn wrapped(index) -> seen total byte
+  key = pass<word>(index)?
+  return caller(key)?"
+  let named ← Vive.Source.load path [(path.toString,text)]
+  let visits ← IO.ofExcept (ViveProofs.Traversal.certify named "wrapped")
+  unless visits.2.val.sum == 2 do throwError "missing specialized table rows"
+
   let (range,body,width) ← soleRange file "caller"
   let some row := range.row | throwError "expected a table row"
   -- The empty row lies between "x" and "ab".

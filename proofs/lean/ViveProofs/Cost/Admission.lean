@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Check.FlowTrace
 import ViveProofs.Cost.Predecessors
+import ViveProofs.ControlFlow
 
 /-! Upper bounds on the actual source admission traversal, in the
     modes that retain all input states or only potential joins. -/
@@ -160,15 +161,16 @@ variable (p : Program) (d : Proc) (code : Array Instr) (quiet : Std.HashSet Stri
 
 /-- Either entry construction returns the reader's diagnostic or the
     actual traversal produces its result with the stated bounds. -/
-def Accounted :=
-  let out := walkStates p d code quiet plan summary materialize
+def Bounded (out : Result (Tables α)) :=
   match d.slots.toArray.mapM (Check.entrySlot d) with
   | .error e => out = Except.error e
   | .ok entry => Measured (setup p d code d.slots.toArray quiet plan materialize) summary entry out
 
+def Accounted := Bounded p d code quiet plan summary materialize (walkStates p d code quiet plan summary materialize)
+
 theorem walked (graph : Covered (setup p d code d.slots.toArray quiet plan materialize) site) :
     Accounted p d code quiet plan summary materialize := by
-  unfold Accounted walkStates
+  unfold Accounted Bounded walkStates
   cases ok : d.slots.toArray.mapM (Check.entrySlot d) with
   | error e => simp only [ok,bind,Except.bind]
   | ok x =>
@@ -186,5 +188,30 @@ theorem resolved (nonempty : 0 < code.size)
   intro i h j member
   exact targets i h j (List.mem_reverse.mp
     ((enabled_targets _ i _ (fun _ ok => setup_possible ok)).subset member))
+
+/-- The public reader projects its result from the tables produced
+    by a bounded traversal. An error in entry construction or in a
+    visited instruction also propagates through the projection. -/
+def Projected (finish : Tables α → β) (result : Result β) :=
+  ∃ out, Bounded p d code quiet plan summary materialize out ∧ out.map finish = result
+
+def Reports := Projected p d code quiet plan (capture d.args.length code (conditions d))
+  false (fun x => report d x.2) (Check.flow p d code quiet plan)
+
+def Materializes := Projected p d code quiet plan (fun _ _ _ _ => ()) true Prod.fst
+  (Check.flowStates p d code quiet plan)
+
+private theorem project (graph : ControlFlow.Graph code) (finish : Tables α → β) :
+    Projected p d code quiet plan summary materialize finish
+      (do return finish (← walkStates p d code quiet plan summary materialize)) := by
+  have h := resolved p d code quiet plan summary materialize graph.entry (fun i hi => (graph.get i hi).successors)
+  refine ⟨_,h,?_⟩
+  cases walkStates p d code quiet plan summary materialize <;> rfl
+
+theorem flow (graph : ControlFlow.Graph code) : Reports p d code quiet plan :=
+  project p d code quiet plan (capture d.args.length code (conditions d)) false graph (fun x => report d x.2)
+
+theorem flowStates (graph : ControlFlow.Graph code) : Materializes p d code quiet plan :=
+  project p d code quiet plan (fun _ _ _ _ => ()) true graph Prod.fst
 
 end ViveProofs.Cost.Admission
