@@ -94,6 +94,6 @@ def Region.test (r : Region) : Fragment :=
 
 def Region.advance (r : Region) : Fragment :=
   let i := counter r.lap
-  ⟨[],r.advances ++ [.assign i (.binary .add (.load i) (.literal .int 1))],r.condition⟩
+  ⟨[],r.advances ++ [.assign i (.binary .add (.load i) (.literal .u64 1))],r.condition⟩
 
 end Vive.C.Scalar.Ordered

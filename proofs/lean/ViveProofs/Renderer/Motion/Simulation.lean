@@ -44,12 +44,15 @@ theorem paired (units : Units xs ys) (p : Pair h c) (stack : Parents root (frame
     change c.fetch (atPoint p cur).label = some _ at cold
     cases rule with
     | usual hit => exact .once (synchronized units p stack rfl (aligns hit typed live) hot cold)
-    | @setup next acts _ check read hit =>
-      obtain ⟨t,eq,ready,ran⟩ := batch (next := next) check (hidden p) live
-      change (Fragment.mk [] acts next).exec h.address _ = _ at ran
-      have after_ : Peeling.Declared h t := (Peeling.types ran).trans typed
+    | @setup next acts check steps =>
+      obtain ⟨out,eq,ready,ran⟩ := prepare check (hidden p) live
+      change (fragment acts next).exec h.address _ = _ at ran
+      have after_ : Peeling.Declared h out.store := (Peeling.types ran).trans typed
       rw [transfer_ hot,ran]
       apply Profiles.Macro.twice
+      have hit := steps _ (Peeling.edge ran)
+      unfold Plan.follows at hit
+      cases read : h.fetch out.label <;> simp only [read] at hit
       exact synchronized units p stack eq.symm (aligns hit after_ ready) read cold
 
 abbrev Coupled (root : View) (cold hot : Program.State) := Related root cold hot ∧ Peeling.Typed hot

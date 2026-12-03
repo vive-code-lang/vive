@@ -17,7 +17,7 @@ theorem increased (value : s (a p) = some (cell v)) (delta : UInt64) (k : Contin
   rw [wrote value]
   rfl
 
-private theorem increment (value : s (a p) = some (cell v)) (delta : UInt64) :
+theorem bump_effect (value : s (a p) = some (cell v)) (delta : UInt64) :
     (Fragment.mk [] [bump p delta] next).exec a s = some ⟨next,put s (a p) (cell (v+delta))⟩ :=
   increased value delta _
 
@@ -27,7 +27,7 @@ theorem rebased (keep : Renews a (.transfer b) n m) (prev : Facts n a s) (ran : 
   cases shift with
   | inc f delta next distinct =>
     obtain ⟨v,base,key⟩ := (equation f).mp (prev.saved _ hit)
-    rw [increment base] at ran
+    rw [bump_effect base] at ran
     cases Option.some.inj ran
     apply (equation _).mpr
     refine ⟨v+delta,?_,?_⟩
