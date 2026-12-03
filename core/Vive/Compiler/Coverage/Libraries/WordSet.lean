@@ -16,6 +16,12 @@ private def reportSet (name meaning : String) (cost : Adapter.Cost) (more : List
     (encode s!"{cost.fixed} + {cost.rate} per {unit}"))
 
 def set? (p : Checked) (proc : CheckedProc) : Option Value := do
+  if let some c := WordSet.Write.certify? p proc true then
+    return reportSet "insert" "Returns Inserted(0) for a duplicate and Inserted(1) for a new resident. Reuses vacant slots before growing. Denied growth preserves the set and the caller’s key"
+      c.worker.cost ["Write.inserted","Write.available","Write.duplicate","Write.unchanged","Write.consistent"]
+  if let some c := WordSet.Write.certify? p proc false then
+    return reportSet "reserve" "Reserves space for the live key count plus the supplied amount. Both rehash paths preserve physical resident order. Size overflow and allocation refusal preserve the set"
+      c.worker.cost ["Write.reserves","Write.spare","Write.noSpace","Write.unchanged","Rehash.held"]
   if let some c := WordSet.Clear.certify? p proc then
     return reportSet "clear" "Removes every key, retaining both allocations and their full capacity. The empty owner has a valid directory and no free-list entries"
       c.worker.cost ["Clear.valid","Clear.Heads.Certificate.resets"] "slot of capacity"
