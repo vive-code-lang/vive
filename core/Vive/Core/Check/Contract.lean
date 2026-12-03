@@ -17,12 +17,29 @@ def uses (rs : List Record) (d : Proc) := {d with args := d.args.map (Slot.resol
 def declaredContract (rs : List Record) (d : Proc) :=
   contract (if d.nativeLeaf.isSome || d.isMethod then d else uses rs d)
 
+private theorem preserves' {α σ : Type} (xs : List α) (z : σ)
+    (step : (a : α) → a ∈ xs → σ → Result (ForInStep σ)) (view : σ → β) {q : σ}
+    (done : forIn' xs z step = .ok q)
+    (keep : ∀ a h s t, step a h s = .ok t → match t with | .yield b | .done b => view b = view s) :
+    view q = view z := by
+  induction xs generalizing z with
+  | nil => cases Except.ok.inj done; rfl
+  | cons a xs ih =>
+    rw [List.forIn'_cons] at done
+    obtain ⟨next,one,done⟩ := bind_ok done
+    have moved := keep _ _ _ _ one
+    cases next with
+    | done y => cases Except.ok.inj done; exact moved
+    | yield y => exact (ih y _ done (fun x h => keep x (List.mem_cons_of_mem _ h))).trans moved
+
 private theorem dispatch_contract (done : Check.dispatch scope d = .ok q) : contract q = contract d := by
-  unfold Check.dispatch at done
-  repeat' first
-    | obtain ⟨_,_,done⟩ := bind_ok done
-    | split at done
-  all_goals cases Except.ok.inj done; rfl
+  simp only [Check.dispatch,bind_pure,pure_bind,Std.Range.forIn'_eq_forIn'_range'] at done
+  apply preserves' _ _ _ contract done
+  intro pc valid current next step
+  obtain ⟨blocks,_,step⟩ := bind_ok step
+  cases Except.ok.inj step
+  simp only [Dispatch.install]
+  split <;> rfl
 
 private theorem prepared_contract (done : Elaboration.prepare p scope methods d matches_ = .ok q) :
     contract q.decl = contract d := by
@@ -55,17 +72,8 @@ theorem Body.elaborate_contract (b : Body) : contract (b.elaborate callees quiet
 private theorem preserves {α σ : Type} (xs : List α) (z : σ) (step : α → σ → Result (ForInStep σ))
     (view : σ → β) {q : σ} (done : forIn xs z step = .ok q)
     (keep : ∀ a s t, step a s = .ok t → match t with | .yield b | .done b => view b = view s) :
-    view q = view z := by
-  induction xs generalizing z with
-  | nil => cases Except.ok.inj done; rfl
-  | cons a xs ih =>
-    rw [List.forIn_cons] at done
-    obtain ⟨_,one,done⟩ := bind_ok done
-    have moved := keep _ _ _ one
-    rename_i next
-    cases next with
-    | done y => cases Except.ok.inj done; exact moved
-    | yield y => exact (ih y done).trans moved
+    view q = view z :=
+  preserves' xs z (fun a _ => step a) view done (fun a _ => keep a)
 
 private theorem matchValue_contract (hit : Syntax.Variants.matchValue rs d line name words = .ok q) :
     contract q = contract d := by
