@@ -11,7 +11,7 @@ open Vive.C.Views Public
 open Vive.Core.Reference (Memory)
 open Vive.Core.Reference.Interleaving (Confined)
 variable {h : Caller} {w : Wrapper} {p : Location} {v : Region}
-variable {r i k : Nat} {m final : Memory} {a : Artifact req source root}
+variable {r i k : Nat} {m final : Memory} {a : Artifact req source root origin}
 
 def writable (w : Wrapper) (h : Caller) (r i : Nat) :=
   ∃ k, Region.view k true ∈ w.regions ∧ contains (h.view k) r i

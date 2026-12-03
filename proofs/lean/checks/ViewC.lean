@@ -52,6 +52,13 @@ run_cmd
   let product := { e.product with unit := { e.product.unit with definitions := [e.header.text.replace test alias] } }
   if (Native.ViewC.inspect e.original "vive_bytes" false product).isOk then throwError "accepted missing alias check"
 
+  -- The index and right-hand side of ordered both edit the input.
+  -- window passes a mutable child starting inside that allocation.
+  let files ← Vive.Source.load (dir ++ "byte-stores/source.vive")
+  for name in ["snapshot","index_guard","ordered","window"] do
+    for mode in [false,true] do
+      discard <| IO.ofExcept (Document.certifyFiles files name (request mode))
+
   let raw ← Vive.Compiler.load (dir ++ "mutable-bytes/provider.vive")
   let ops : List (String × Reference.Library.Bytes.Access.Operation) := [
     ("byte_length",.length),("load_byte",.load),("store_byte",.store),("write_then_refuse",.writeThenRefuse)]
