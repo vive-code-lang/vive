@@ -6,8 +6,11 @@ The registered writer emits a 40-byte prefix and 24-byte chunk headers. It align
 
 Enable `--enable-libvive-w64`, `--enable-libvive-w64-mux`, `--enable-libvive-wav-packet` and `--enable-libvive-wav-input`. The WaveFormatEx and PCM providers implement the shared descriptor and audio operations. The public check compares registered callbacks, file and pipe products, holder lifetimes, malformed metadata, short reads and sparse files exceeding 4 GiB.
 
+From the repository root use `STOCK` and `WORK` from the [build guide](../libraries.md#choose-the-build). The checker builds the selected providers and relinks temporary executables using the stock object files.
+Set `SAMPLES` to the [FATE sample directory](../upstream/fate/README.md#add-the-official-samples).
+
 ```sh
-python3 ports/ffmpeg/w64/check.py /path/to/stock-ffmpeg-8.1.1 /path/to/fate-suite
+python3 ports/ffmpeg/w64/check.py "$STOCK" "$SAMPLES" --report "$WORK/w64.json"
 ```
 
 Upstream executable targets are `fate-w64` and `fate-lavf-w64`. The official 16-bit input decodes to 37,502 bytes on both a file and a pipe. Some outputs written to an unseekable pipe keep placeholder chunk sizes and produce empty output when decoded again. The test compares each of those cases with stock. [WaveFormatEx provider](../waveformat/README.md) · [Registered checks](check.py)

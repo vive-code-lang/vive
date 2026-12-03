@@ -23,13 +23,14 @@ Use `-bitexact` on both commands for reproducible container bytes. Stock otherwi
 
 ## Replay
 
+Use `STOCK` from the [build guide](../libraries.md#choose-the-build) and
+`WORK` and `app` from the [integer conversion](README.md#convert-packed-samples).
+The default run exercises real wide-container inputs and sparse offsets.
+
 ```sh
 python3 ports/ffmpeg/wave/wide_check.py \
     --native-c core/.lake/build/bin/nativeC \
-    --reference /path/to/stock/ffmpeg --stock-build /path/to/stock \
-    --cli /path/to/vive-ffmpeg --large-cli
+    --reference "$STOCK/ffmpeg" --cli "$app" --report "$WORK/wide.json"
 ```
 
-The stock build is FFmpeg 8.1.1 with the raw integer formats and WAV muxer/demuxer enabled. The checker runs 96 byte-exact stock header/data comparisons and 24 canonical strict RF64/BW64 outputs, verifies both reader policies on real RF64 and RIFX inputs, and runs the stream adapter under ASan/UBSan. The public command adds 48 seekable/pipe outputs, including six-channel PCM24 and both G.711 laws. Two sparse inputs place six PCM bytes beyond 4 GiB. With `--stock-build`, the registered AVFormat muxer writes 15 logical streams near and across the 4 GiB threshold through a custom seekable sink. `--large-cli` writes and compares the complete outputs of both public commands and needs 9 GB of temporary disk. Omit this flag for a smaller replay; supply a sanitizer-built CLI to run the public cases under ASan/UBSan. [Release results](wide_results.json) · [Sanitizer results](wide_sanitized.json) · [Replay](wide_check.py) · [Registered mux control](large_stock.c)
-
-The ordinary checker accepts `--cli` for the standalone command and `--stock-build` for the seekable counting-sink comparison. Use `--large-cli` only when intentionally running the complete outputs larger than 4 GiB; that path needs about 9 GB of temporary disk. Omitting it still runs the ordinary wide-container cases.
+The stock build is FFmpeg 8.1.1 with the raw integer formats and WAV muxer/demuxer enabled. The checker runs 96 byte-exact stock header/data comparisons and 24 canonical strict RF64/BW64 outputs, verifies both reader policies on real RF64 and RIFX inputs, and runs the stream adapter under ASan/UBSan. The public command adds 48 seekable/pipe outputs, including six-channel PCM24 and both G.711 laws. Two sparse inputs place six PCM bytes beyond 4 GiB. With `--stock-build "$STOCK"` and `--cc` set to the compiler used by FFmpeg, the registered AVFormat muxer writes 15 logical streams near and across the 4 GiB threshold through a custom seekable sink. `--large-cli` writes and compares the complete outputs of both public commands and needs 9 GB of temporary disk. Omit this flag for a smaller replay; supply a sanitizer-built CLI to run the public cases under ASan/UBSan. [Release results](wide_results.json) · [Sanitizer results](wide_sanitized.json) · [Replay](wide_check.py) · [Registered mux control](large_stock.c)
