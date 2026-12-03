@@ -286,7 +286,7 @@ def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) 
   let report_ := fun link program all (extra : Option (List (String × Value))) =>
     [("selectedLink",link),("sourceProgram",program)] ++
       (if scheduled then extra.getD [("sourceSchedule",program),("sourceInterleaving",program)] else []) ++
-      sourceClaims all catalog input graph named q checks
+      sourceClaims all catalog input graph named q checks ++ Marked.graphClaim catalog named graph q
   match Selection.validate src input graph named q.decl.name with
   | .error e => return report_ (unsupported q.decl e) (unsupported q.decl e) false none
   | .ok validation =>

@@ -81,3 +81,30 @@ run_cmd
   if (Marked.Body.certify {source with fn := {source.fn with decl}} c.proc).isOk then
     throwError "a zero-trip loop authorized the original iteration-local acquisitions"
 
+  -- A helper acquires and settles an inner duty while its caller's
+  -- duty remains live on the suspended stack.
+  let path := base ++ "negative/acquiring-helper-with-live-caller.vive"
+  let client ← Coverage.loadFile path (some provider)
+  let .client catalog := client.evidence | throwError "missing provider catalog"
+  let ws ← IO.ofExcept (ViveProofs.Ownership.certifyWorkers client.program catalog "probe")
+  unless (Marked.Graph.scan catalog ws.named ws.graph).workers.length == 2 do throwError "missing inner scope"
+
+  -- The unmarked public root delegates to a private marked worker.
+  -- Its graph must reject a different policy in the private body.
+  let base := "../../surface/tests/context/scoped-recovery/"
+  let client ← Coverage.loadFile (base ++ "candidate-main.vive") (some (base ++ "core-controls/provider.vive"))
+  let .client catalog := client.evidence | throwError "missing provider catalog"
+  let ws ← IO.ofExcept (ViveProofs.Ownership.certifyWorkers client.program catalog "run")
+  let [w] := (Marked.Graph.scan catalog ws.named ws.graph).workers | throwError "missing nested scope"
+  let some i := Selection.instanceOf ws.named w.name | throwError "missing private instance"
+  let .ok (some (.value source)) := catalog i.name | throwError "missing nested definition"
+  let .function fn := source.fn.decl.value | throwError "missing nested function"
+  let .statements stmts := fn.body | throwError "missing nested statements"
+  let .usingOwner p n e := stmts[0]! | throwError "missing nested mark"
+  let stmts := stmts.set! 0 (.usingOwner {p with text := "replace"} n e)
+  let decl := {source.fn.decl with value := .function {fn with body := .statements stmts}}
+  let nested := Authored.value {source with fn := {source.fn with decl}}
+  let wrong := {catalog with bodies := catalog.bodies.insert i.name (Thunk.pure (.ok (some nested)))}
+  if (ViveProofs.Ownership.certifyWorkers client.program wrong "run").isOk then
+    throwError "unmarked caller accepted a changed private policy"
+
