@@ -263,13 +263,17 @@ fn observed edit x -> out
   out = x +% bump(edit x)?
 
 fn tail edit x -> result
-  return bump(edit x)?"
+  return bump(edit x)?
+
+fn write_next edit dst:mutbytes edit pos
+  write dst[edit pos] u8(bump(edit pos)?) u16be(pos)"
 
 /-- The left operand must already be saved when the call edits x. The
     tuple-returning call separately publishes its first result on refusal. -/
 private def framedCalls : IO Unit := do
   let (files,p) ← unit callSyntax
   let catalog := fileCatalog files p
+  framedEdits catalog p [("write_next", "u16be", "u16le")]
   for name in ["result","observed","tail"] do
     let (g,names) ← IO.ofExcept (p.prepareRoots name)
     let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names name)
