@@ -65,7 +65,7 @@ private theorem put_valid (valid : Holds old s) (raw : runOp p s m (.sput table 
         exact literal_put valid fits.1 fits.2.1 fits.2.2 raw
       · simp [put?, fits] at hit
 
-private theorem frame {s t : Slots} (valid : Holds f s)
+theorem holds_frame {s t : Slots} (valid : Holds f s)
     (same : ∀ i, CallFrame.keeps plan i ok op = true → t[i]? = s[i]?) :
     Holds (retain f plan ok op) t := by
   cases f with
@@ -80,9 +80,9 @@ private theorem frame {s t : Slots} (valid : Holds f s)
       exact valid n cells old i low high
     · simp [retain,Option.filter,kept,Holds]
 
-private theorem run_effect (valid : Holds f s) (raw : runOp p s m op = .ok out) :
+theorem run_effect (valid : Holds f s) (raw : runOp p s m op = .ok out) :
     ∃ g, effect f out.ok op plan = some g ∧ Holds g out.slots := by
-  have kept := frame (plan := plan) valid (fun _ h => CallFrame.primitive_frame raw h)
+  have kept := holds_frame (plan := plan) valid (fun _ h => CallFrame.primitive_frame raw h)
   cases op <;> try exact ⟨_, rfl, kept⟩
   case sinit t arg =>
     cases arg with
@@ -117,11 +117,11 @@ private theorem edge_valid (valid : Holds f before)
     rename_i op yes
     have same : ∀ i, CallFrame.keeps plan i false op = true → before[i]? = before[i]? :=
       fun _ _ => rfl
-    exact ⟨_,step_member (ok := false) atPC (by cases reason <;> rfl),frame valid same⟩
+    exact ⟨_,step_member (ok := false) atPC (by cases reason <;> rfl),holds_frame valid same⟩
   | scheduled atPC obs =>
-    exact ⟨_,step_member atPC (by cases obs <;> rfl),frame valid (fun _ kept => CallFrame.scheduled_frame obs kept)⟩
+    exact ⟨_,step_member atPC (by cases obs <;> rfl),holds_frame valid (fun _ kept => CallFrame.scheduled_frame obs kept)⟩
   | call atPC ok same =>
-    exact ⟨_,step_member (ok := ok) atPC rfl,frame valid same⟩
+    exact ⟨_,step_member (ok := ok) atPC rfl,holds_frame valid same⟩
 
 /-- If the checker omits a put's ordinary refusal, that instruction succeeds
     on every finite reference-machine prefix that reaches it. -/
