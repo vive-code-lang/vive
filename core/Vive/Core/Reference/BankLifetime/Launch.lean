@@ -31,8 +31,8 @@ theorem Active.launch (all : Covered p rule) (h : Active p need a rule) (site : 
   have l := all.found (Interleaving.Hosted.found qAt)
   have r := all.found (Interleaving.Hosted.found uAt)
   constructor
-  · refine .fork (h.here rfl h.pc rfl rfl rfl) schema.exit
-      (.live ⟨l,?_,l.1,.root ?_⟩) (.live ⟨r,?_,r.1,.root ?_⟩) <;>
+  · refine .fork (h.here rfl (Array.getElem?_eq_some_iff.mp site).1 rfl rfl rfl) schema.exit
+      (.live ⟨l,?_,fun h => h,.root ?_⟩) (.live ⟨r,?_,fun h => h,.root ?_⟩) <;>
       simp [Machine.frame,Scheduler.privateBanks,Scheduler.gather_size,Proc.slots,ls,rs]
   · have allowed : Passable a.banks.size fork.left.slots := by rw [h.size];exact schema.left.1
     have next : Passable a.banks.size fork.right.slots := by rw [h.size];exact schema.right.1

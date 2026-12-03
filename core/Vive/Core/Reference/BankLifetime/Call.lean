@@ -37,7 +37,7 @@ theorem Active.call (all : Covered p rule) (h : Active p need a rule)
     have allowed : Passable a.banks.size ids := by rw [h.size]; exact invoke.1
     constructor
     · apply Tree.live
-      refine ⟨code,?_,code.1,.saved h.code h.size edge allowed.1 rfl ?_ h.stack⟩
+      refine ⟨code,?_,fun h => h,.saved h.code h.size edge allowed.1 rfl ?_ h.stack⟩
       · simp [Machine.frame,Scheduler.privateBanks,Scheduler.gather_size,arity,Proc.slots]
       · simp [Machine.frame,Scheduler.privateBanks,Scheduler.gather_size]
     · have part := supplied (w := w) (hidden := []) (saved := moveArgs a.frame.slots ids) child allowed

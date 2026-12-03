@@ -31,7 +31,7 @@ def allows (p : Checked) (q : CheckedProc) (ins : Instr) (rule : Classifier := d
     | _ => true
 
 def Body (p : Checked) (q : CheckedProc) (rule : Classifier := defaultRule) : Prop :=
-  q.code.size > 0 ∧ ∀ pc : Fin q.code.size, allows p q q.code[pc.val] rule = true
+  (q.code.size > 0 ∨ q.decl.nativeLeaf.isSome) ∧ ∀ pc : Fin q.code.size, allows p q q.code[pc.val] rule = true
 
 instance (p q rule) : Decidable (Body p q rule) := by unfold Body; infer_instance
 
@@ -91,7 +91,7 @@ inductive Callers (p : Checked) (rule : Classifier) (prefixSize : Nat) : Nat →
 structure Active (p : Checked) (prefixSize : Nat) (a : Activation) (rule : Classifier := defaultRule) : Prop where
   code : Body p a.frame.proc rule
   size : a.banks.size = a.frame.proc.decl.slots.length
-  pc : a.frame.pc < a.frame.proc.code.size
+  pc : a.frame.proc.code.size > 0 → a.frame.pc < a.frame.proc.code.size
   stack : Callers p rule prefixSize a.banks.size a.stack a.saved
 
 inductive Tree (p : Checked) (rule : Classifier) : Nat → Task → Prop
@@ -107,7 +107,7 @@ abbrev Admitted (p : Checked) (need : Nat) (t : Task) (rule : Classifier := defa
 theorem Active.here (h : Active p need a rule) (proc : b.frame.proc = a.frame.proc) (pc : b.frame.pc < a.frame.proc.code.size)
     (size : b.banks.size = a.banks.size) (stack : b.stack = a.stack) (saved : b.saved = a.saved) :
     Active p need b rule :=
-  ⟨by rw [proc]; exact h.code,by rw [proc,size]; exact h.size,by rwa [proc],by rw [size,stack,saved]; exact h.stack⟩
+  ⟨by rw [proc]; exact h.code,by rw [proc,size]; exact h.size,fun _ => by rwa [proc],by rw [size,stack,saved]; exact h.stack⟩
 
 theorem Active.raw (h : Active p need a rule) (edge : Edges a.frame.proc y n) (ran : Advances a w y n t z) :
     Admitted p need t rule ∧ Transition (.active a) w t z := by
@@ -120,7 +120,7 @@ theorem Active.raw (h : Active p need a rule) (edge : Edges a.frame.proc y n) (r
 theorem Covered.start (h : Covered p rule) (selected : p.findProc? name = some q) (arity : args.size = q.decl.args.length) :
     Admitted p args.size (.active (BankLifetime.start base q args grants)) rule := by
   have proc := h.found selected
-  refine .live ⟨proc,?_,proc.1,.root ?_⟩
+  refine .live ⟨proc,?_,fun h => h,.root ?_⟩
   · simp [width,arity,Proc.slots,start,Machine.frame,Scheduler.privateBanks,System.initial]
   · simp [Scheduler.privateBanks,System.initial]
 

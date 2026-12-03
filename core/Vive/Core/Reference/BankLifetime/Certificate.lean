@@ -26,7 +26,7 @@ private def unsupported (q : CheckedProc) (ins : Instr) : String :=
 
 private def firstGap (p : Checked) (name : String) (rule : Classifier) : Failure := Id.run do
   for q in p.procs do
-    if q.code.isEmpty then return ⟨q.decl.name,none,"empty procedure in bank schedule"⟩
+    if q.code.isEmpty && q.decl.nativeLeaf.isNone then return ⟨q.decl.name,none,"empty procedure in bank schedule"⟩
     for pc in [:q.code.size] do
       if !allows p q q.code[pc]! rule then return ⟨q.decl.name,some pc,unsupported q q.code[pc]!⟩
   return ⟨name,none,"unresolved bank positions"⟩

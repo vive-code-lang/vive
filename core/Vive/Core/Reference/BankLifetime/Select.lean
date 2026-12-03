@@ -12,18 +12,27 @@ variable {a : Activation} {rule : Classifier}
 theorem Active.inspect (all : Covered p rule) (ok : Active p need a rule) (ran : Scheduler.active p cfg policy a w = .ok (t,z))
     (primitive : ∀ {op y n}, a.frame.proc.code[a.frame.pc]? = some (.step op y n) → rule a.frame.proc op → Advances a w y n t z) :
     Admitted p need t rule ∧ Transition (.active a) w t z := by
-  have site := getElem?_pos a.frame.proc.code a.frame.pc ok.pc
-  cases ins : a.frame.proc.code[a.frame.pc]'ok.pc <;> rw [ins] at site
-  case ret => exact ok.ret site ran
-  case jump => exact ok.jump site ran
-  case fault => exact ok.stop site ran
-  case step op y n =>
-    obtain ⟨edges,kind⟩ := ok.code.edges site
-    unfold accepts at kind
-    split at kind
-    · exact ok.launch all site ran
-    · exact ok.call all site ran
-    · exact ok.raw edges (primitive site kind)
+  cases site : a.frame.proc.code[a.frame.pc]? with
+  | none =>
+    have peek : a.frame.proc.code[a.frame.pc]! = .step .joinStart 0 0 := by
+      rw [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,site]; rfl
+    have absent : Parallel.site a.frame.proc a.frame.pc = .error "expected parallel dispatch" := by
+      simp [Parallel.site,site]; rfl
+    simp [Scheduler.active,peek,absent,bind,Except.bind,pure,Except.pure] at ran
+    split at ran <;> cases ran
+    exact ⟨.live ⟨ok.code,ok.size,fun h => h,ok.stack⟩,.same _ _⟩
+  | some ins =>
+    cases ins with
+    | ret => exact ok.ret site ran
+    | jump => exact ok.jump site ran
+    | fault => exact ok.stop site ran
+    | step op y n =>
+      obtain ⟨edges,kind⟩ := ok.code.edges site
+      unfold accepts at kind
+      split at kind
+      · exact ok.launch all site ran
+      · exact ok.call all site ran
+      · exact ok.raw edges (primitive site kind)
 
 theorem Active.advance (all : Covered p) (ok : Active p need a) (ran : Scheduler.active p cfg policy a w = .ok (t,z)) :
     Admitted p need t ∧ Transition (.active a) w t z := by

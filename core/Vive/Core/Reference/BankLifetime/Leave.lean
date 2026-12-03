@@ -26,7 +26,7 @@ theorem Active.ret (h : Active p need a rule) (site : a.frame.proc.code[a.frame.
     cases ran
     constructor
     · apply Tree.live
-      refine ⟨body,?_,edge.within tag,?_⟩
+      refine ⟨body,?_,fun _ => edge.within tag,?_⟩
       · simpa only [Scheduler.restore_size] using size
       · simpa only [Scheduler.restore_size] using rest
     · have shift := receive (n := w.nextBank) (ss := k.caller.slots) (rs := s.banks) (skip := [])
