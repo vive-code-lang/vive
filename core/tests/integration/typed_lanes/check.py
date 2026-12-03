@@ -185,6 +185,17 @@ def map_frames():
                 break
             after[base+4*i:base+4*(i+1)] = src[8*i+4:8*(i+1)][::-1]
         yield Frame("split_half", (src,), dst, (33, base), base+132 <= size, bytes(after))
+    # Unsigned counts straddle the signed limit. The low bits fit a signed operand.
+    counts = [0, 1, 0x7fffffff, 0x80000000, 0xffffffff] * 7
+    src = struct.pack("<35I", *counts)
+    after = struct.pack("<35d", *(n + (n & 127) / 2 for n in counts))
+    yield Frame("scaled_counts", (src,), bytes(len(after)), (35,), True, after)
+    # The first stream reaches 2^53. The second also exercises rounding and wrap.
+    words = [0, 2**32, 2**53-1, 2**53, 2**53+2, 2**63, 2**64-1] * 5
+    src = struct.pack("<35Q", *words)
+    for name, width in (("exact_count", 53), ("rounded_count", 64)):
+        after = struct.pack("<35d", *((w % 2**width + 1) % 2**64 for w in words))
+        yield Frame(name, (src,), bytes(len(after)), (35,), True, after)
     # Rounding sqrt(6) before the reciprocal would change the final bit.
     for length in (33, 19):
         src = struct.pack("<f", 6) * length

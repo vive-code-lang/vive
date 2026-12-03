@@ -2,6 +2,7 @@
 import Vive.Core.Optimize.Loops.Lanes.Render
 import Vive.Core.Optimize.Loops.Lanes.Prefix
 import Vive.Core.Native.LaneAccess
+import Vive.Core.Native.SignedLanes
 import Vive.C.Word
 import Vive.IEEE
 import Vive.Core.CByteIO
@@ -63,6 +64,14 @@ private def bits (p : IEEE.Precision) (value : String) := s!"(({ctype (bitWidth 
 private def scalar (plan : Plan p) (arg : Arg → String) (op : ScalarOp Value Value) : Option String :=
   let f := fun p v => s!"(({floatType p})({inWidth plan arg (bitWidth p) v}))"
   match op with
+  | .ofWord .binary64 a => do
+    let repr ← SignedLanes.binary64Input? (plan.wordCap a)
+    let v := inWidth plan arg repr a
+    let value := match repr with
+      | .signed32 => s!"((vv_ieee_lane_i32){v})"
+      | .unsigned32 => v
+      | .word => s!"((vv_ieee_lane_i64){v})"
+    return bits .binary64 (convert value (floatType .binary64))
   | .ofWord .binary32 a => some (bits .binary32 (convert (inWidth plan arg .unsigned32 a) "vv_ieee_lane_floats"))
   | .neg .binary32 a => some s!"({inWidth plan arg .unsigned32 a} ^ UINT32_C(0x80000000))"
   | .convert p q a => some (bits q (convert (f p a) (floatType q)))
