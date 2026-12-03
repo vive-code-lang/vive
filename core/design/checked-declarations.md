@@ -291,6 +291,12 @@ It survives a call when its registers retain their values on the
 selected exit. The operand shapes justify removing a read, and the
 folded operation produces the same next instruction and memory.
 
+When both arms of a [conditional branch](../Vive/Compiler/Optimization/Convergence.lean)
+reach the same label, the reader follows each arm through the original
+instructions. Every discarded assignment must be safe to skip in the
+projection at that label. The proof retains the finite source steps,
+so a target jump corresponds to the complete original branch and arm.
+
 After a foreign call, a substitution may depend on a word passed by value.
 In that case the claim lists the input positions in `providerFacts`. A
 reply must keep those values on both ordinary returns. The
