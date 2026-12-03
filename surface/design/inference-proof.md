@@ -135,9 +135,21 @@ connects one generated body to its initial effect and call list. The effect
 is `spawn` exactly when the body contains a task scope. [`finish_sites`](../../proofs/lean/ViveProofs/Effects/Generation/Rows.lean)
 preserves every site’s selected target through type resolution and
 [constant folding](../../proofs/lean/ViveProofs/Effects/Generation/Folding.lean),
-so each solved procedure target belongs to the call list. The module
-checker specializes template calls before propagating effects through
-that list. Worker capture, dispatch and scheduler progress have separate rules.
+so each solved procedure target belongs to the call list.
+
+[`expanded`](../../proofs/lean/ViveProofs/Effects/Generation/Expansion.lean)
+traces the instance queue. Every resolved template call queues a request
+at the calling function’s site. Successful expansion gives that site a
+replacement even when the request came from another new instance.
+[`check_prepared`](../../proofs/lean/ViveProofs/Effects/Generation/Prepared.lean)
+proves that all authored monomorphic declarations survive in order.
+Each row given to the effect checker, including a specialized instance,
+has the initial task flag of its own body and a call edge for each
+typed procedure target. [`check_lexical`](../../proofs/lean/ViveProofs/Effects/Source.lean)
+gives the acceptance condition over these rows. A path to a scope, a
+declared grant or an unshadowed external grant requires each bounded
+caller to declare `spawn`. Worker capture, dispatch and scheduler
+progress have separate rules.
 See the [recursive helper example](../tests/component/test_spawn_authority.py).
 
 ## Proof for one source body
