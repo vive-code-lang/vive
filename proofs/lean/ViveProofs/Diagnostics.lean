@@ -6,6 +6,7 @@ import ViveProofs.Diagnostics.Expansion
 import ViveProofs.Diagnostics.Substitution
 import ViveProofs.Diagnostics.Clone.Image
 import ViveProofs.Diagnostics.KeySources.Origin
+import ViveProofs.Diagnostics.Linking.Reports
 import ViveProofs.Diagnostics.Signatures.Checked
 import ViveProofs.Diagnostics.SourceRows.Rejection
 import ViveProofs.Diagnostics.Debug.Source
@@ -145,6 +146,18 @@ complete block for each choice of target features. Invalid coordinates
 use the generated-source marker. `Debug.Unit.prepared` specializes this
 result to stepping and valid source rows. `Debug.Rendering.locateText`
 also tracks the marker on every physical line of a literal expansion.
+
+`Linking.execution_iff` refines `Link.outcome` for an ordinary
+link certificate and arbitrary provider. The linked graph returns
+the same ordinary result, or reports the message obtained by looking
+up the relocated source fault's worker and PC. `Linking.stock`
+pairs the actual stock executions at equal fuel, including errors,
+returns, and the source and target activations of a fault. Under a
+move certificate, `Linking.reports` transports every fault through
+both specializations in either direction. `Linking.Route.instance_`
+identifies its renamed typed instance. The caller chains correspond
+under the same renaming, with identical active slots, provider state,
+and memory before and after unwinding.
 
 `Diagnostics.check` extends a whole-program translation with a location
 check at corresponding fault PCs. `Certificate.execution_iff` preserves
