@@ -20,6 +20,7 @@ private def Member.children (f : Member p texts) : List Key :=
   f.pcs.filterMap fun pc => do
     let .step (.call name ..) .. ← f.proc.code[pc]? | none
     let .call site ← f.worker.fetch (C.label pc) | none
+    guard (!((p.findProc? name).any (·.decl.nativeLeaf.isSome)))
     return (name,site.symbol)
 
 private def gather (p : Checked) (texts : List String) (name symbol : String) : Result (List (Member p texts)) := do
@@ -46,9 +47,16 @@ inductive Rule (notes : Typing.Notes) (claims : List Transfers.Formal) (members 
   | call (b : Bridge p texts) (known : b.callee ∈ members) (valid : b.Valid notes claims types) :
       Rule notes claims members b.caller b.pc (.step (.call b.callee.key.1 types b.args []) b.yes b.no) (.call b.site)
 
+/-- A separately checked instruction at a foreign boundary. -/
+abbrev Extra (p : Checked) (texts : List String) := Typing.Notes → Member p texts → Nat → Instr → Block → Prop
+abbrev Closed : Extra p texts := fun _ _ _ _ _ => False
+abbrev Reader (e : Extra p texts) :=
+  ∀ notes f pc i b, Result (Option (PLift (e notes f pc i b)))
+
 abbrev Point (notes : Typing.Notes) (claims : List Transfers.Formal) (members : List (Member p texts))
-    (f : Member p texts) (pc : Nat) :=
-  ∃ i block, f.proc.code[pc]? = some i ∧ f.worker.fetch (C.label pc) = some block ∧ Rule notes claims members f pc i block
+    (f : Member p texts) (pc : Nat) (e : Extra p texts := Closed) :=
+  ∃ i block, f.proc.code[pc]? = some i ∧ f.worker.fetch (C.label pc) = some block ∧
+    (Rule notes claims members f pc i block ∨ e notes f pc i block)
 
 private def checkCall (notes : Typing.Notes) (claims : List Transfers.Formal) (members : List (Member p texts))
     (f : Member p texts) (pc : Nat) (site : Invocation) (name : String) (types : List Ty) (args : List Nat) (yes no : Nat) :
@@ -72,28 +80,37 @@ private def inspect (notes : Typing.Notes) (claims : List Transfers.Formal) (mem
     | some h => .ok ⟨.scalar h.down⟩
     | none => .error s!"{f.key.1}:{pc}: unproved C block or successor"
 
-private def checkPoint (notes : Typing.Notes) (claims : List Transfers.Formal) (members : List (Member p texts))
-    (f : Member p texts) (plan : Workers.Bounds f.proc) (pc : Nat) : Result (PLift (Point notes claims members f pc)) :=
+private def checkPoint {e : Extra p texts} (read : Reader e) (notes : Typing.Notes) (claims : List Transfers.Formal) (members : List (Member p texts))
+    (f : Member p texts) (plan : Workers.Bounds f.proc) (pc : Nat) : Result (PLift (Point notes claims members f pc e)) :=
   match a : f.proc.code[pc]?, b : f.worker.fetch (C.label pc) with
-  | some i,some block => (inspect notes claims members f plan pc i block).map fun r => ⟨i,block,a,b,r.down⟩
+  | some i,some block => do
+    if let some proof ← read notes f pc i block then return ⟨i,block,a,b,.inr proof.down⟩
+    let plain ← inspect notes claims members f plan pc i block
+    return ⟨i,block,a,b,.inl plain.down⟩
   | _,_ => .error s!"{f.key.1}:{pc}: missing worker block"
 
-structure Image (p : Checked) (name symbol : String) (u : C.TranslationUnit) (notes : Typing.Notes) where
+structure Image (p : Checked) (name symbol : String) (u : C.TranslationUnit) (notes : Typing.Notes)
+    (extra : Extra p u.definitions := Closed) where
   members : List (Member p u.definitions)
   root : Member p u.definitions
   first : root ∈ members
   requested : root.key = (name,symbol)
   retains : Transfers.Retention p (seeds members)
-  blocks : ∀ f ∈ members, ∀ pc ∈ f.pcs, Point notes retains.claims members f pc
+  blocks : ∀ f ∈ members, ∀ pc ∈ f.pcs, Point notes retains.claims members f pc extra
 
-def inspectUnit (p : Checked) (name symbol : String) (u : C.TranslationUnit) (notes : Typing.Notes) :
-    Result (Image p name symbol u notes) := do
+def inspectUnitWith (p : Checked) (name symbol : String) (u : C.TranslationUnit) (notes : Typing.Notes)
+    {e : Extra p u.definitions} (read : Reader e) :
+    Result (Image p name symbol u notes e) := do
   let members ← gather p u.definitions name symbol
   match h : members.find? (·.key == (name,symbol)) with
   | none => throw s!"missing root worker '{name}'"
   | some root =>
     let r ← retention p (seeds members)
-    let blocks ← Workers.each (fun f => Workers.each (checkPoint notes r.claims members f (Workers.bounds f.proc)) f.pcs) members
+    let blocks ← Workers.each (fun f => Workers.each (checkPoint read notes r.claims members f (Workers.bounds f.proc)) f.pcs) members
     return ⟨members,root,List.mem_of_find?_eq_some h,by simpa using List.find?_some h,r,blocks.down⟩
+
+def inspectUnit (p : Checked) (name symbol : String) (u : C.TranslationUnit) (notes : Typing.Notes) :
+    Result (Image p name symbol u notes) :=
+  inspectUnitWith p name symbol u notes (fun _ _ _ _ _ => .ok none)
 
 end Vive.Core.Native.ScalarC.Group

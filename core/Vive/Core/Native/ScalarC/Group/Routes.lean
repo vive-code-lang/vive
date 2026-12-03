@@ -83,10 +83,13 @@ instance (b : Bridge p texts) : Decidable (b.Route notes claims i j) := by
   unfold Route
   split <;> infer_instance
 
+abbrev ProvidesAfter (args : List Nat) (q : Proc) (before after_ : Typing.Frame) (ok : Bool) :=
+  ∀ i ∈ List.range after_.size, Typing.Holds after_ i true →
+    (i ∉ args → Typing.Holds before i true) ∧
+    (∀ pos ∈ args.zipIdx, pos.1 = i → (q.args[pos.2]?).any (q.liveOnExit ok))
+
 abbrev Provided (b : Bridge p texts) (notes : Typing.Notes) (ok : Bool) :=
-  ∀ i ∈ List.range (b.mask notes (b.resumes ok)).size, Typing.Holds (b.mask notes (b.resumes ok)) i true →
-    (i ∉ b.args → Typing.Holds (b.mask notes b.pc) i true) ∧
-    (∀ pos ∈ b.args.zipIdx, pos.1 = i → (b.callee.proc.decl.args[pos.2]?).any (b.callee.proc.decl.liveOnExit ok))
+  ProvidesAfter b.args b.callee.proc.decl (b.mask notes b.pc) (b.mask notes (b.resumes ok)) ok
 
 instance (b : Bridge p texts) : Decidable (b.Provided notes ok) := by unfold Provided; infer_instance
 
@@ -98,7 +101,7 @@ abbrev Exit (b : Bridge p texts) (notes : Typing.Notes) (types : List Ty) (ok : 
 instance (b : Bridge p texts) : Decidable (b.Exit notes types ok) := by unfold Exit; infer_instance
 
 abbrev Valid (b : Bridge p texts) (notes : Typing.Notes) (claims : List Transfers.Formal) (types : List Ty) :=
-  b.site.symbol = b.callee.key.2 ∧ b.site.separate b.caller.worker.address ∧ (∀ i ∈ b.args, b.args.count i = 1) ∧
+  b.site.symbol = b.callee.key.2 ∧ b.site.separate b.caller.worker.address ∧
   b.args.length = b.callee.worker.params.length ∧ b.site.args.length = b.args.length ∧
   (∀ pair ∈ b.args.zipIdx, b.Route notes claims pair.1 pair.2) ∧ b.Exit notes types true ∧ b.Exit notes types false
 

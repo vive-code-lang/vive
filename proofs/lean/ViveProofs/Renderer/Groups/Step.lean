@@ -8,6 +8,7 @@ open Vive.Core Reference Native Reference.Machine
 open Vive.C.Scalar
 open ScalarC.Group
 variable {p : Checked} {u : Vive.C.TranslationUnit} {notes : Typing.Notes} {root symbol : String}
+variable {extra : Extra p u.definitions}
 variable {img : Image p root symbol u notes} {f : Member p u.definitions} {q : CheckedProc}
 variable {s initial : Slots} {store : Store} {pc : Nat} {policy : RunPolicy} {m m' : Memory}
 variable {w : Worker} {current : Vive.C.Scalar.Exit}
@@ -45,11 +46,13 @@ private theorem lift_return (step_ : w.step w.address current = .returned flag d
     case ret ok => simp [Program.step,found,step_.1]
     case transfer fragment => cases value : fragment.exec w.address current.store <;> simp [value] at step_
 
-theorem matched (typed : Typing.WellTyped p root notes) (active : Active img policy f initial pc s store)
+theorem ordinary {img : Image p root symbol u notes extra} {block : Block}
+    (src : f.proc.code[pc]? = some i) (tgt : f.worker.fetch (Vive.C.label pc) = some block)
+    (rule : Rule notes img.retains.claims img.members f pc i block)
+    (typed : Typing.WellTyped p root notes) (active : Active img policy f initial pc s store)
     (stack : Stack img policy f initial parents saved_) :
     ∃ next, advance p policy ⟨f.proc,pc,s⟩ parents m = .ok next ∧
       Related img policy m next (Program.step u.definitions f.worker ⟨Vive.C.label pc,store⟩ saved_) := by
-  obtain ⟨i,block,src,tgt,rule⟩ := img.blocks f active.member pc active.atPC
   cases rule with
   | call b known valid =>
     simp only [Program.step,tgt]
@@ -68,5 +71,12 @@ theorem matched (typed : Typing.WellTyped p root notes) (active : Active img pol
       rw [lift_return result]
       cases InstructionStep.observed ran with
       | ret hit => exact returning typed active stack hit
+
+theorem matched (typed : Typing.WellTyped p root notes) (active : Active img policy f initial pc s store)
+    (stack : Stack img policy f initial parents saved_) :
+    ∃ next, advance p policy ⟨f.proc,pc,s⟩ parents m = .ok next ∧
+      Related img policy m next (Program.step u.definitions f.worker ⟨Vive.C.label pc,store⟩ saved_) := by
+  obtain ⟨_,_,src,tgt,rule⟩ := img.blocks f active.member pc active.atPC
+  exact ordinary src tgt (rule.resolve_right id) typed active stack
 
 end ViveProofs.Renderer.Groups

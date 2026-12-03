@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ScalarC.Group.Routes
-import Vive.Core.Reference.CallCustody
 import ViveProofs.Renderer.Workers.Parameters
 
 /-! Evidence for each source actual and its physical C argument. -/
@@ -31,7 +30,7 @@ structure Route (b : Bridge p texts) (notes : Typing.Notes) (claims : List Trans
 
 theorem route (valid : b.Valid notes claims types) (pos : b.args[j]? = some i) :
     Nonempty (Route b notes claims i j) := by
-  have spec := valid.2.2.2.2.2.1 (i,j) (List.mem_zipIdx_iff_getElem?.mpr pos)
+  have spec := valid.2.2.2.2.1 (i,j) (List.mem_zipIdx_iff_getElem?.mpr pos)
   unfold Bridge.Route at spec
   split at spec
   · rename_i x y z px py pz
@@ -40,7 +39,7 @@ theorem route (valid : b.Valid notes claims types) (pos : b.args[j]? = some i) :
   · contradiction
 
 theorem arity (valid : b.Valid notes claims types) : b.args.length = b.callee.worker.params.length :=
-  valid.2.2.2.1
+  valid.2.2.1
 
 theorem routeAt (valid : b.Valid notes claims types) (inside : j < b.callee.worker.params.length) :
     ∃ i, b.args[j]? = some i ∧ Nonempty (Route b notes claims i j) := by
@@ -50,8 +49,8 @@ theorem routeAt (valid : b.Valid notes claims types) (inside : j < b.callee.work
 
 theorem atExit (valid : b.Valid notes claims types) (ok : Bool) : Bridge.Exit b notes types ok := by
   cases ok
-  · exact valid.2.2.2.2.2.2.2
-  · exact valid.2.2.2.2.2.2.1
+  · exact valid.2.2.2.2.2.2
+  · exact valid.2.2.2.2.2.1
 
 theorem returns_at {f : Member p texts} (pc : Nat) (where_ : pc ∈ f.pcs) (hit : f.proc.code[pc]? = some (.ret ok)) :
     returns (f : Member p texts) ok := by
@@ -76,15 +75,24 @@ def restored (s : Slots) (xs : List Nat) (out : Slots) := restoreArgs (moveArgs 
 
 theorem outside (unpassed : i ∉ xs) : (restored s xs out)[i]? = s[i]? := Range.call_other _ _ _ _ unpassed
 
-theorem received {xs : List Nat} {out : Slots} (once : xs.count i = 1) (pos : xs[j]? = some i)
-    (inside : i < s.size) (room : j < out.size) : (restored s xs out)[i]? = out[j]? := by
-  rw [getElem?_pos out j room,← getElem!_pos out j room]
-  apply ByteInputs.call_restore (by simpa [moveArgs_size] using inside) ⟨(i,j),List.mem_zipIdx_iff_getElem?.mpr pos,rfl⟩
-  rintro ⟨k,n⟩ h rfl
-  have eq := CallCustody.unique_position once (List.mem_zipIdx_iff_getElem?.mp h) pos
-  rw [eq]
+private theorem last_position {xs : List Nat} (present : i ∈ xs) :
+    ∃ front later, xs = front ++ i :: later ∧ i ∉ later := by
+  induction xs with
+  | nil => simp at present
+  | cons a xs ih =>
+    by_cases again : i ∈ xs
+    · obtain ⟨front,later,rfl,missing⟩ := ih again
+      exact ⟨a::front,later,rfl,missing⟩
+    have same : i = a := by simpa [again] using present
+    exact ⟨[],xs,by simp [same],again⟩
 
-theorem once (valid : b.Valid notes claims types) (pos : b.args[j]? = some i) : b.args.count i = 1 :=
-  valid.2.2.1 i (List.mem_of_getElem? pos)
+/-- Actuals can repeat. Reference restores their positions in order,
+    so a caller slot receives its last corresponding formal. -/
+theorem received {xs : List Nat} {out : Slots} (present : i ∈ xs) (inside : i < s.size) :
+    ∃ j : Nat, xs[j]? = some i ∧ (j < out.size → (restored s xs out)[i]? = out[j]?) := by
+  obtain ⟨front,later,rfl,absent⟩ := last_position present
+  refine ⟨front.length,by simp,fun room => ?_⟩
+  rw [restored,Range.restore_last_actual _ _ _ _ _ (by simpa [moveArgs_size] using inside) absent]
+  rw [getElem!_pos out _ room,getElem?_pos out _ room]
 
 end ViveProofs.Renderer.Groups
