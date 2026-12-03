@@ -118,34 +118,52 @@ theorem Observed.complete (obs : Observed full windows base picked) (fit : windo
   simp only [List.length_map,List.length_range'] at eq
   exact obs.selection.sublist.eq_of_length_le (eq.symm ▸ count)
 
+def Windows.backed (m : Memory) : Windows → Prop
+  | .part v .. => valid m v
+  | .split l r => l.backed m ∧ r.backed m
+
+def Windows.stable (p : Checked) (cfg : RunOptions) (policy : RunPolicy) (t : Task) (w : World) : Windows → Prop
+  | .part v .. => Preserved p cfg policy v t w
+  | .split l r => l.stable p cfg policy t w ∧ r.stable p cfg policy t w
+
+theorem Windows.rooted {windows : Windows} {scope : Hosted.Certificate source p name} {w : World}
+    (typed : FrameOccupancy.Composition.Inputs p.records scope.proc.decl args)
+    (rights : Hosted.permissions p scope.frame.names) (fit : windows.backed w.memory) :
+    windows.stable p cfg policy (Execution.start scope.proc args banks) w := by
+  induction windows with
+  | part => exact Stores.rooted (scope := scope) typed rights fit
+  | split _ _ il ir => exact ⟨il fit.1,ir fit.2⟩
+
+def Arrived (v : ByteView) (b : UInt8) (i count : Nat) (t : Task) :=
+  ∃ (q : CheckedProc) (head : Nat) (loop : Loop q head), ∃ path a,
+    subtree path t = some (.active a) ∧ Point loop v b (i+count) a i false
+
 /-- A leaf can start at any observed worker guard in the recorded
     schedule. The remaining schedule can include further launches. -/
 def Windows.started (p : Checked) (cfg : RunOptions) (policy : RunPolicy) (t : Task) (w : World)
     (ticks : List Nat) : Windows → Prop
   | .part v b i count =>
-      Preserved p cfg policy v t w ∧
-      ∃ (q : CheckedProc) (head : Nat) (loop : Loop q head), ∃ start tail u z path a,
-        ticks = start ++ tail ∧ Schedule.run p cfg policy t w start = .ok (u,z) ∧
-          subtree path u = some (.active a) ∧ Point loop v b (i+count) a i false
+      ∃ start tail u z, ticks = start ++ tail ∧ Schedule.run p cfg policy t w start = .ok (u,z) ∧ Arrived v b i count u
   | .split l r => l.started p cfg policy t w ticks ∧ r.started p cfg policy t w ticks
 
 /-- On a successful return, every part that started has exhausted
     its interval. The selected writes retain their original event
     positions when the individual parts are combined. -/
-theorem Windows.observed {windows : Windows} (started : windows.started p cfg policy t w ticks)
+theorem Windows.observed {windows : Windows} (stable : windows.stable p cfg policy t w) (started : windows.started p cfg policy t w ticks)
     (fit : windows.covers region base) (ran : Schedule.run p cfg policy t w ticks = .ok (.returned result_ hs bs,z)) :
     ∃ picked, Observed (tape p cfg policy t w ticks) windows base picked := by
   induction windows generalizing base with
   | part v b i n =>
-    obtain ⟨stable,q,hd,loop,start,tail,u,m,path,a,split,entered,at_,point⟩ := started
+    obtain ⟨start,tail,u,m,split,entered,q,hd,loop,path,a,at_,point⟩ := started
+    change Preserved p cfg policy v t w at stable
     rw [split,Schedule.run_append,entered] at ran
     obtain ⟨during,rest,_,_,eq,span⟩ := point.completed (stable.after entered) at_ ran
     have parts : ticks = start ++ during ++ rest := by rw [split,eq,List.append_assoc]
     obtain ⟨origin,seen⟩ := span.select entered parts
     exact ⟨_,.part fit origin seen⟩
   | split l r il ir =>
-    obtain ⟨xs,left⟩ := il started.1 fit.1
-    obtain ⟨ys,right⟩ := ir started.2 fit.2
+    obtain ⟨xs,left⟩ := il stable.1 started.1 fit.1
+    obtain ⟨ys,right⟩ := ir stable.2 started.2 fit.2
     exact ⟨_,.split fit left right⟩
 
 end ViveProofs.Traversal.Stores
