@@ -120,20 +120,6 @@ private def expression (plan : Plan p) (place : Nat → String) (arg : Arg → S
 
 private def nonfinite (n : String) := s!"(({n} & UINT32_C(0x7fffffff)) >= UINT32_C(0x7f800000))"
 
-/-- Independent binary32 operators have no libm effects. Follow their results
-    through bit operations and selects so a NaN payload cannot change the
-    operands (and exception flags) of a subsequent arithmetic operation. -/
-private def independentBinary (body : Body) (used : Array Bool) : Bool := Id.run do
-  let mut derived := Array.replicate used.size false
-  for (node,i) in body.terms.toList.zipIdx do
-    unless used[i]! do continue
-    let depends := node.operands.any fun | .term j => derived[j]! | _ => false
-    if node.changesFPStatus then
-      unless node matches .scalar (.binary .binary32 ..) do return false
-      if depends then return false
-    derived := derived.set! i (depends || node.changesFPStatus)
-  return true
-
 /-- Packed hardware math can differ from scalar libm at NaNs and domain or
     range boundaries. Inspect raw bits, preserving signalling-NaN behavior. -/
 private def replayTest (plan : Plan p) (arg : Arg → String) (n : String) : ScalarOp Value Value → List String
@@ -157,7 +143,7 @@ def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Str
   let outType ← streamType? dst
   let address := fun (s : Span) => s!"{place s.view}.data + {s.indexExpr arg}"
   let used := plan.usedTerms false
-  let checks := if independentBinary plan.body used then none else some (plan.body.nonfiniteChecks used)
+  let checks := if plan.body.independentBinary then none else some (plan.body.nonfiniteChecks used)
   let mut body := #[]
   let mut fma := false
   for (node,i) in plan.body.terms.toList.zipIdx do
