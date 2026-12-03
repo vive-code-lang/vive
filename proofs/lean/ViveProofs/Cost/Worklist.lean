@@ -20,6 +20,9 @@ def weight (f : α → Nat) (xs : List α) := (xs.map f).sum
 @[simp] theorem weight_cons (f : α → Nat) (x : α) (xs : List α) :
     weight f (x :: xs) = f x + weight f xs := rfl
 
+@[simp] theorem weight_one (xs : List α) : weight (fun _ => 1) xs = xs.length := by
+  induction xs <;> simp_all [Nat.add_comm]
+
 theorem weight_le (f : α → Nat) (xs : List α) (bound : ∀ x ∈ xs, f x ≤ n) :
     weight f xs ≤ xs.length * n := by
   induction xs with
@@ -28,7 +31,7 @@ theorem weight_le (f : α → Nat) (xs : List α) (bound : ∀ x ∈ xs, f x ≤
     obtain ⟨first,rest⟩ := List.forall_mem_cons.mp bound
     simpa [Nat.succ_mul,Nat.add_comm] using Nat.add_le_add first (ih rest)
 
-private theorem weight_append (f : α → Nat) (xs ys : List α) :
+theorem weight_append (f : α → Nat) (xs ys : List α) :
     weight f (xs ++ ys) = weight f xs + weight f ys := by
   induction xs <;> simp_all [Nat.add_assoc]
 
@@ -49,24 +52,61 @@ private theorem weight_erase (present : x ∈ xs) : f x + weight f (xs.erase x) 
     rw [List.erase_cons_tail (by simpa using same),weight_cons,weight_cons,← ih mem]
     omega
 
+omit [BEq α] [LawfulBEq α] in
+private theorem repeated_weight (f : α → Nat) (xs : List α) (n : Nat) :
+    weight f (List.replicate n xs).flatten = n * weight f xs := by
+  induction n with
+  | zero => simp
+  | succ k ih => simp [List.replicate_succ,weight_append,ih,Nat.succ_mul,Nat.add_comm]
+
+/-- A supply of copies pays once per occurrence of each charged site. -/
+private theorem multiplicity (enough : ∀ i, f i ≠ 0 → xs.count i ≤ ys.count i) :
+    weight f xs ≤ weight f ys := by
+  induction xs generalizing ys with
+  | nil => simp
+  | cons i xs ih =>
+    have sub : ∀ j, f j ≠ 0 → xs.count j ≤ (ys.erase i).count j := by
+      intro j nz
+      have h := enough j nz
+      rw [List.count_cons] at h
+      rw [List.count_erase]
+      omega
+    by_cases free : f i = 0
+    · simp only [weight_cons,free,Nat.zero_add]
+      exact ih (fun j nz => by have := enough j nz; rw [List.count_cons] at this; omega)
+    have exists_ := enough i free
+    rw [List.count_cons_self] at exists_
+    have found : i ∈ ys := List.count_pos_iff.mp (by omega)
+    rw [weight_cons,← weight_erase found]
+    exact Nat.add_le_add_left (ih sub) _
+
+theorem copies (k : Nat) (covered : ∀ i ∈ xs, f i ≠ 0 → i ∈ ys ∧ xs.count i ≤ k) :
+    weight f xs ≤ k * weight f ys := by
+  rw [← repeated_weight]
+  apply multiplicity
+  intro i nz
+  by_cases hit : i ∈ xs
+  · obtain ⟨mem,small⟩ := covered i hit nz
+    have := Nat.mul_le_mul_left k (List.count_pos_iff.mpr mem)
+    simp only [List.count_flatten,List.map_replicate,List.sum_replicate_nat]
+    omega
+  · simp [List.count_eq_zero.mpr hit]
+
 /-- A traversal pays each fresh vertex's weight once. Vertices of zero
     weight (such as an out-of-range branch target with no edges) need
     no entry in the budget. -/
 theorem within (once : xs.Nodup) (covered : ∀ x ∈ xs, f x ≠ 0 → x ∈ ys) :
     weight f xs ≤ weight f ys := by
-  induction xs generalizing ys with
-  | nil => simp
-  | cons x xs ih =>
-    obtain ⟨fresh,nodup⟩ := List.nodup_cons.mp once
-    obtain ⟨first,rest⟩ := List.forall_mem_cons.mp covered
-    by_cases zero : f x = 0
-    · simpa [zero] using ih nodup rest
-    have next : ∀ y ∈ xs, f y ≠ 0 → y ∈ ys.erase x := by
-      intro y hy nz
-      have ne : y ≠ x := fun eq => fresh (eq ▸ hy)
-      exact (List.mem_erase_of_ne ne).mpr (rest y hy nz)
-    rw [weight_cons,← weight_erase (first zero)]
-    exact Nat.add_le_add_left (ih nodup next) _
+  have single (i : α) : ∀ (xs : List α), xs.Nodup → xs.count i ≤ 1 := by
+    intro xs once
+    induction xs with
+    | nil => simp
+    | cons a xs ih =>
+      obtain ⟨miss,tail⟩ := List.nodup_cons.mp once
+      by_cases eq : a = i
+      · subst i; simp [List.count_eq_zero.mpr miss]
+      simpa [List.count_cons,eq] using ih tail
+  simpa using copies (f := f) 1 (fun i hi nz => ⟨covered i hi nz,single i xs once⟩)
 
 end
 
