@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Ordered.Boundary
+import Vive.C.Scalar.Motion.Providers
 import Vive.C.Scalar.Peeling.Plan
 
 /-! A profile correspondence proposes the source coordinate,
@@ -8,6 +9,7 @@ import Vive.C.Scalar.Peeling.Plan
 namespace Vive.C.Scalar.Motion
 
 structure Plan where
+  offer : Providers := unavailable
   keys : List Place
   need : String → Need
   label : String → String

@@ -21,8 +21,9 @@ abbrev Initial (p : Plan) (h c : Worker) :=
 abbrev Matched (h c : Worker) (p : Plan) (pc : String) (src : Block) :=
   ∃ dst, c.fetch (p.label pc) = some dst ∧ Point p h c pc dst src
 
-structure Pair (hot cold : Worker) where
+structure Pair (hot cold : Worker) (offer : Providers := unavailable) where
   plan : Plan
+  providers : plan.offer = offer
   named : hot.name = cold.name
   extends_ : Scoped.Extends hot cold
   helpers : hot.helpers ⊆ cold.helpers
@@ -43,8 +44,9 @@ private theorem emptyBody (f : Fragment) : Need.body {} want f = f := by
 private theorem emptyBlock (b : Block) : Need.block {} dst b = b := by
   cases b <;> simp [Need.block,emptyBody]
 
-def plain (w : Worker) : Pair w w :=
-  { plan := {keys:=[],need:=fun _ => {},label:=id}
+def plain (w : Worker) (offer : Providers := unavailable) : Pair w w offer :=
+  { plan := {offer,keys:=[],need:=fun _ => {},label:=id}
+    providers := rfl
     named := rfl
     extends_ := ⟨rfl,by simp⟩
     helpers := fun _ v => v
@@ -56,9 +58,9 @@ def plain (w : Worker) : Pair w w :=
       cases b <;> simp [Align,Plan.current,Ordered.restoreTest,emptyBlock,Scoped.identity,Plan.keeps,Retains,Plan.carries,Ordered.Carries,Ordered.Keeps]
     absent := fun _ h => h }
 
-def validate (hot cold : Worker) : Except String (Pair hot cold) := do
-  if e : hot = cold then return e ▸ plain hot
-  let p := propose hot cold
+def validate (hot cold : Worker) (offer : Providers := unavailable) : Except String (Pair hot cold offer) := do
+  if e : hot = cold then return e ▸ plain hot offer
+  let p := propose hot cold offer
   if h : hot.name = cold.name ∧ Scoped.Extends hot cold ∧ hot.helpers ⊆ cold.helpers ∧
       p.label hot.entry = cold.entry ∧ Initial p hot cold ∧ p.time hot.entry = none ∧ cold.fetch "" = none then
     let ⟨named,vars,helpers,entry,start,first,unknown⟩ := h
@@ -67,7 +69,7 @@ def validate (hot cold : Worker) : Except String (Pair hot cold) := do
     have absent : ∀ pc, hot.fetch pc = none → cold.fetch (p.label pc) = none := by
       intro l hit
       simpa only [p,propose,coordinate,hit] using unknown
-    return ⟨p,named,vars,helpers,entry,start,first,present.down,absent⟩
+    return ⟨p,rfl,named,vars,helpers,entry,start,first,present.down,absent⟩
   throw s!"{hot.name}: incompatible motion frame or unproved initial operand"
 
 end Vive.C.Scalar.Motion

@@ -161,30 +161,35 @@ theorem run (safe : v.pos 1 < UInt64.size) (ready : v.ready data) :
   exact At.rebase (loop g a (i := 1) safe data 0 ready (by decide)) rfl
 
 include a in
-theorem sorts {lo hi : Nat} (inside : lo < hi) (limit : hi ≤ w.n) (valid : w.Valid xs) :
-    ∃ fuel ok ys, Returns p pol fuel (Machine.frame g.insertion.proc (fields w xs lo hi false none)) m ok
-      (fields w ys lo hi false (if ok then word 1 else none)) m ∧ w.Valid ys ∧
-      (ok = false → w.mayRefuse) ∧ ResultRange w.order lo hi (w.read xs) ok (w.read ys) := by
+theorem pass {lo hi : Nat} (order : lo ≤ hi) (limit : hi ≤ w.n) (safe : lo+1 < UInt64.size)
+    (valid : w.Valid xs) (probe : Bool) :
+    ∃ fuel st ys, Returns p pol fuel (Machine.frame g.insertion.proc (fields w xs lo hi probe none)) m
+      st.ok (fields w ys lo hi probe st.signal) m ∧ w.Valid ys ∧ (st = .refused → w.mayRefuse) ∧
+        Repaired w.order lo hi probe (w.read xs) st (w.read ys) := by
   let v : Region w := ⟨xs,lo,hi-lo,by omega⟩
   have start : v.pos 0 = lo := Nat.zero_add _
-  have stop : v.pos v.n = hi := Nat.sub_add_cancel (Nat.le_of_lt inside)
-  have safe : v.pos 1 < UInt64.size := by apply v.bound; change 1 ≤ hi-lo; omega
+  have stop : v.pos v.n = hi := Nat.sub_add_cancel order
+  have first : v.pos 1 < UInt64.size := by change 1+lo < UInt64.size; omega
   obtain ⟨fuel,_,_,_,run_,status,total,ys,rfl,rfl,rfl,ready,deny,pass⟩ :=
-    run (pol := pol) (m := m) (testing := false) g a safe ⟨valid,.refl⟩
+    run (pol := pol) (m := m) (testing := probe) g a first ⟨valid,.refl⟩
   have edits : Edits lo hi (w.read xs) (w.read ys) := by
     have h := v.edits ready pass.moves
     rw [stop] at h
     exact h
   simp only [args,start,stop] at run_
-  cases status with
-  | stopped => exact (pass.unlimited rfl).elim
-  | refused => exact ⟨fuel,false,ys,run_,ready.1,deny,edits,by simp⟩
-  | complete =>
-    have ordered := pass.sorted Sorted.singleton.opened rfl
-    have done := OrderedRange.of_shift ordered
-    change OrderedRange _ lo (v.pos v.n) _ at done
-    rw [stop] at done
-    exact ⟨fuel,true,ys,run_,ready.1,deny,edits,fun _ => done⟩
+  exact ⟨fuel,status,ys,run_,ready.1,fun fail => deny (fail ▸ rfl),Pass.repaired pass order edits⟩
+
+include a in
+theorem sorts {lo hi : Nat} (inside : lo < hi) (limit : hi ≤ w.n) (valid : w.Valid xs) :
+    ∃ fuel ok ys, Returns p pol fuel (Machine.frame g.insertion.proc (fields w xs lo hi false none)) m ok
+      (fields w ys lo hi false (if ok then word 1 else none)) m ∧ w.Valid ys ∧
+      (ok = false → w.mayRefuse) ∧ ResultRange w.order lo hi (w.read xs) ok (w.read ys) := by
+  have size := w.sized
+  obtain ⟨fuel,st,ys,ran,live,deny,done⟩ := pass g a (Nat.le_of_lt inside) limit (by omega) valid false
+  cases st with
+  | stopped => have := done.stopped rfl; contradiction
+  | refused => exact ⟨fuel,false,ys,ran,live,fun _ => deny rfl,done.edits,by simp⟩
+  | complete => exact ⟨fuel,true,ys,ran,live,by simp,done.edits,fun _ => done.sorted rfl⟩
 
 end Insertion
 

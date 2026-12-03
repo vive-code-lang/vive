@@ -25,6 +25,7 @@ theorem applied (ok : applyForward policy ds a f target bindings base = .ok fn) 
       fn.implementationEffects = f.implementationEffects := by
   unfold applyForward at ok
   obtain ⟨_,_,ok⟩ := bind_ok ok
+  obtain ⟨_,_,ok⟩ := bind_ok ok
   obtain ⟨⟨params,args⟩,_,ok⟩ := bind_ok ok
   obtain ⟨_,_,ok⟩ := bind_ok ok
   cases Except.ok.inj ok
@@ -190,9 +191,9 @@ theorem Resolves.origin (resolved : Resolves .derived ds name f) :
   let ⟨leaf,target,path,mem,shape,term,ret,eff⟩ := resolved.trace
   ⟨leaf,target,path,mem,shape,term,ret,eff rfl⟩
 
-theorem Resolves.immediate (resolved : Resolves policy ds n f)
+theorem Resolves.action (resolved : Resolves policy ds n f)
     (source : (ds.get! n).decl.value = .function alias) (link : alias.body = .forwarding t bs) :
-    ∃ target, Resolves policy ds t.text target ∧ Projects policy alias target f ∧ CallsAt f (ds.get! n).decl.name.toSite t := by
+    ∃ target, Resolves policy ds t.text target ∧ applyForward policy ds (ds.get! n) alias t bs target = .ok f := by
   cases resolved with
   | direct found no =>
     cases DeclValue.function.inj (found.symm.trans source)
@@ -200,7 +201,13 @@ theorem Resolves.immediate (resolved : Resolves policy ds n f)
   | next found route target made =>
     cases DeclValue.function.inj (found.symm.trans source)
     obtain ⟨rfl,rfl⟩ := FunctionBody.forwarding.inj (route.symm.trans link)
-    exact ⟨_,target,(applied made).1,(applied made).2.1⟩
+    exact ⟨_,target,made⟩
+
+theorem Resolves.immediate (resolved : Resolves policy ds n f)
+    (source : (ds.get! n).decl.value = .function alias) (link : alias.body = .forwarding t bs) :
+    ∃ target, Resolves policy ds t.text target ∧ Projects policy alias target f ∧ CallsAt f (ds.get! n).decl.name.toSite t := by
+  obtain ⟨_,target,made⟩ := resolved.action source link
+  exact ⟨_,target,(applied made).1,(applied made).2.1⟩
 
 private def Above (ds : Declarations) (n : String) (active : Std.HashSet String) :=
   ∀ a ∈ active, Below ds n a

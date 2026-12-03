@@ -12,13 +12,13 @@ one initiate cleanup after evaluating the operand and its ordered calls. -/
 namespace Vive.Compiler.Correspondence.Marked.Body
 open Core
 
-private def use (c : Expression.Source) (pol name : Surface.Token) (expr : Surface.Expr) : Action Unit := do
+def use (c : Expression.Source) (pol name : Surface.Token) (expr : Surface.Expr) : Action Unit := do
   let some info := c.fn.exprs[expr.site.key]? | missing "unresolved marked expression"
   let .result (.named owner) _ := info.type | missing "requires a marked resource Result"
   let finish ← readResult (finalizer c owner)
   let select ← readResult (policy pol)
   let v ← active c expr.site .acquisition (← eval c expr)
-  own name (.named owner) ⟨← give (.named owner) v, finish, select⟩
+  adoptValue name (.named owner) finish select v
 
 
 private theorem listSize (xs : Array Surface.Stmt) : sizeOf xs.toList < sizeOf xs := by cases xs; simp
@@ -88,15 +88,14 @@ structure Procedure where
   ports : Ports
   script : Script
 
-def read (c : Expression.Source) (records : List Record := []) (counts : Counts := .expanded)
-    (interpret : Ports → Nat → Script → Protocol := Script.protocol) : Result Procedure := do
+def read (c : Expression.Source) (records : List Record := []) (counts : Counts := .expanded) : Result Procedure := do
   let .function fn := c.fn.decl.value | throw "requires a function"
   let .statements stmts := fn.body | throw "requires a statement body"
   let frame ← interface c
   let body := do
     entry c frame
     block c stmts.toList
-  return ⟨frame.ports, body.run {records,counts,interpret} (fun _ _ => .unsupported "body without return")⟩
+  return ⟨frame.ports, body.run {records,counts} (fun _ _ => .unsupported "body without return")⟩
 
 structure Certificate (c : Expression.Source) (q : CheckedProc) (scope : Scope := none) where
   body : Procedure

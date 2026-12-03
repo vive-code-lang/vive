@@ -48,4 +48,23 @@ checks the actual selected worker against that frame and the model’s
 post-memory for every input. `checks/Authored.lean` exercises both the direct and
 generic routes on captured source. `Standard.certify` checks the Surface
 facades with their public result tags and calling conventions.
+
+The contracts in `Vive.Core.Reference.Library.Collection` take an
+`Input` assigning named words, arbitrary values and typed storage to
+the fields of a declaration. `Input.bind` supplies a buffer, sparse
+allocation, shared subarray or consuming compaction cursor. A model
+selects an ordinary outcome from these inputs and specifies every
+returned slot and release. Its selected worker must realize that
+contract for **every** assignment. A query can instantiate the source
+with records or owners as well as words. The report identifies the
+particular type tuple checked.
+
+`Sequence.sub_exact` and `split_exact` give absolute descriptor endpoints
+for the original backing array. `Iterator.skip_exact` and `step_exact`
+identify the indexed loan and the next interval for an anchored iterator,
+and `Window.moves` gives its remaining length. `Handle.retain` and
+`dispose` describe both outcomes of empty-only release, including the
+order of auxiliary releases. These laws use natural-number bounds when
+converting stored words to positions. The raw rules provide each exit
+frame even when a caller supplies invalid endpoints.
 -/

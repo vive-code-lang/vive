@@ -12,7 +12,7 @@ open Std (HashMap)
 
 def Present (units : Units) (p : String) (d : Decl) := ∃ m, (p,m) ∈ units ∧ d ∈ m.declarations
 
-theorem Batch.installs (batch : Batch s units ds st out) (input_ : Present units p d) :
+theorem Batch.installs (batch : Batch s contracts units ds st out) (input_ : Present units p d) :
     Present out p (forwardedDecl st d) := by
   obtain ⟨m,mem,seen⟩ := input_
   rw [batch.installed]
@@ -27,16 +27,16 @@ theorem get! {ds : Declarations} {n : String} (some_ : ds[n]? = some a) : ds.get
   rw [HashMap.get!_eq_getElem!,HashMap.getElem!_eq_getD_default,HashMap.getD_eq_getD_getElem?,some_]
   rfl
 
-theorem Batch.selects (batch : Batch s units ds st out) (mem : Present units p d) (distinct : Unshadowed units d) :
+theorem Batch.selects (batch : Batch s contracts units ds st out) (mem : Present units p d) (distinct : Unshadowed units d) :
     (ds.get! d.name.text).decl = d := by
   obtain ⟨m,unit,found⟩ := mem
   obtain ⟨a,hit,src⟩ := selected unit found distinct
   rw [Physical.get! (local_kept batch.declarations hit)]
   exact src
 
-theorem Batch.keep (batch : Batch s units ds st out) (chosen : (ds.get! d.name.text).decl = d)
+theorem Batch.keep (batch : Batch s contracts units ds st out) (chosen : (ds.get! d.name.text).decl = d)
     (src : d.value = .function fn) (body : Forward.Terminal fn) : forwardedDecl st d = d := by
-  have stops : Forward.Resolves .shared ds d.name.text fn := .direct (by rw [chosen,src]) body
+  have stops : Forward.Resolves (.shared contracts) ds d.name.text fn := .direct (by rw [chosen,src]) body
   cases hit : st.resolved[d.name.text]? with
   | none => simp [forwardedDecl,hit]
   | some b =>
@@ -45,7 +45,7 @@ theorem Batch.keep (batch : Batch s units ds st out) (chosen : (ds.get! d.name.t
 
 /-- Direct functions remain at their original file and declaration
     on the physical forwarding pass, even if another unit forwards them. -/
-theorem terminal (ok : resolveForwards units s = .ok out) (mem : Present units p d) (distinct : Unshadowed units d)
+theorem terminal (ok : resolveForwards units s contracts = .ok out) (mem : Present units p d) (distinct : Unshadowed units d)
     (src : d.value = .function fn) (body : Forward.Terminal fn) : Present out p d := by
   by_cases none_ : requests units = #[]
   · rw [empty none_] at ok; cases ok; exact mem

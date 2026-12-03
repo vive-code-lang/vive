@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Marked.Graph
+import Vive.Compiler.Correspondence.Marked.Body.Sites
 import ViveProofs.Ownership.Operations
 import ViveProofs.Ownership.Lexical
 
@@ -56,6 +57,28 @@ The separate counted profile also bounds complete visits by the captured
 endpoint. `Marked.Body.Issues.copiedWord` identifies the exact element
 reference released after copying its word from a successful iterator
 reply.
+
+The `markedAcquisition` report gives the number of binding sites in
+the whole-body certificate as `siteAcquisitions`. Its
+`leadingAcquisitions` field counts the separately checked prefix.
+These counts describe the authored syntax. The number of visits to
+a site depends on the execution.
+
+`Marked.Body.Certificate.acquisitions` describes a completed
+serial return, including a marked acquisition after an earlier
+expression or inside a loop. `Journey` records the caller's direct
+replies and successful bindings in order, including each completed
+loop visit. `Journey.history` reconstructs the physical history from
+those replies and the final settlement suffix. `Journey.adoption`
+gives the source name, nominal type, value transferred from its
+provisional place, finalizer and policy. The new duty heads the
+existing terminal stack, as specified by `receipt_stack`.
+`Enrollment.fromReply` identifies the value of a duty read from
+a given reply position. `Journey.declined` identifies the current
+loans and terminals at a refused site. The source leaves that site
+without installing a duty. `Conclusion.refusal` gives the exact
+ordered cleanup and the carried error when the active word payloads
+are readable. Each terminal receives the value held at that point.
 
 Suppose a function starts with consecutive `using keep` or `using replace`
 bindings. At the first refused acquisition, the caller settles the owners

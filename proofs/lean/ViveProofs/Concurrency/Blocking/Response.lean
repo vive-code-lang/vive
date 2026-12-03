@@ -25,7 +25,8 @@ abbrev Relation (σ : Type) := σ → Resources → Prop
 variable {contracts : Effects.Control.Contracts}
 variable {σ : Type} {p : Checked} {cert : Effects.Control.Certificate p name contracts} {a : Activation} {rel : Relation σ}
 
-def Agrees (cert : Effects.Control.Certificate p name contracts) (env : Handles) (R : Relation σ) (who : Actor)
+def Consistent (status : Effects.Control.Thread → Proc → Effects.Provider → Bool → Reference.Slots → Prop)
+    (cert : Effects.Control.Certificate p name contracts) (env : Handles) (R : Relation σ) (who : Actor)
     (call : Hosted.Request p a) (before : σ) (answer : External.Answer) (after : σ) :=
   ∀ {state thread contract}, Progress.History (Effects.Control.network p cert.proc contracts) state →
     state.actors.lookup who = some (.run thread) →
@@ -33,8 +34,12 @@ def Agrees (cert : Effects.Control.Certificate p name contracts) (env : Handles)
     contracts call.callee.decl = some contract → R before state.resources →
     match answer with
     | none => R after state.resources
-    | some out => ∃ resources, R after resources ∧ Effects.Control.Issued env thread contract out.ok out.slots ∧
+    | some out => ∃ resources, R after resources ∧ status thread call.callee.decl contract out.ok out.slots ∧
         Effects.Control.Honors call.callee.decl contract who state.resources resources thread out.ok
+
+abbrev Agrees (cert : Effects.Control.Certificate p name contracts) (env : Handles) (R : Relation σ) (who : Actor)
+    (call : Hosted.Request p a) (before : σ) (answer : External.Answer) (after : σ) :=
+  Consistent (Effects.Control.Supplies contracts env) cert env R who call before answer after
 
 def Follows (cert : Effects.Control.Certificate p name contracts) (env : Handles) (R : Relation σ) (who : Actor)
     (v : State) (result : Task) (after : σ) :=
@@ -46,7 +51,7 @@ private def received (call : Hosted.Request p a) (out : Reference.Effect) : Live
 private theorem published (h : Execution cert env s v) (req : Hosted.Request p a) (body : Body p a)
     (cur : v.actors.lookup who = some (.run (entered req))) (hit : s.actors.lookup who = some (.run thread))
     (contract : contracts req.callee.decl = some c) (frame : Reference.Provider.Contract shape req.callee.decl req.actual m out)
-    (fresh : Effects.Control.Issued env thread c out.ok out.slots)
+    (fresh : Effects.Control.Supplies contracts env thread req.callee.decl c out.ok out.slots)
     (allowed : Effects.Control.Honors req.callee.decl c who v.resources resources thread out.ok) :
     ∃ w, Execution cert env w (Progress.update {v with resources} who (.run (received req out))) := by
   obtain ⟨staged,_,same⟩ := frame.frame

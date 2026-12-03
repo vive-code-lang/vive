@@ -11,6 +11,10 @@ structure Strategy where
   validate : (h c : Worker) → (originals : List String := []) → Except String (Pair h c)
   named : {h c : Worker} → Pair h c → h.name = c.name
 
+/-- A strategy can inspect the complete fast definition list to
+    resolve a callee before validating its caller. -/
+abbrev Family := List String → Strategy
+
 inductive Workers (strategy : Strategy) : Option Worker → Option Worker → Prop where
   | absent : Workers strategy none none
   | present (link : strategy.Pair h c) : Workers strategy (some h) (some c)

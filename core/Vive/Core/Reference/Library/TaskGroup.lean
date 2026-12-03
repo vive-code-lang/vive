@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.TaskGroup.Group.Lifetime
-import Vive.Core.Reference.Library.TaskGroup.Repeated.Linked
+import Vive.Core.Reference.Library.TaskGroup.Checksum.Execute
 
 /-! Checked source-library task groups. A successful serial call
     returns the unstarted job prefix and the tagged callback results

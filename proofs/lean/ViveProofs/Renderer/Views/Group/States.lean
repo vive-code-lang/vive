@@ -36,13 +36,13 @@ def input (b : Bridge f g site xs ws y n) (s : Slots) := entrySlots g.proc (Tran
 end
 
 structure Current (im : Image p root sym unit cfg) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses)
-    (m : Memory) (f : Member p unit.definitions) (start : Slots) (pc : Nat) (s : Slots) (c : C.Views.Slots) : Prop where
+    (m : Memory) (f : Member p unit.definitions) (start : Slots) (pc : Nat) (s : Slots) (c : C.Views.Slots) (loc : String := C.label pc) : Prop where
   member : f ∈ im.all
   gates : Allowed f.gates start
-  live : labeled f pc
+  live : C.Views.Control.Attached f.worker loc pc
   typed : Typed.Active p root notes policy f.proc start pc s
   history : Reference.History p policy f.proc start pc s
-  pins : Loans.Pinned f.worker (C.label pc) c
+  pins : Loans.Pinned f.worker loc c
   normalized : C.Views.Normalized f.worker.vars c
   storage : Storage f.worker.vars.length m s c
   permits : Within (footprint f.worker.vars c) scope
@@ -51,25 +51,25 @@ inductive Stack (im : Image p root sym unit cfg) (notes : Core.Typing.Notes) (po
     Member p unit.definitions → Slots → List Machine.Continuation → List C.Views.Program.Saved → Prop where
   | root (form : Interface im.top f) : Stack im notes policy scope m f start [] []
   | push {f g : Member p unit.definitions} {site : Site} (b : Bridge f g site xs ws y n) (where_ : Invocation b pc)
-      (fetch : f.worker.fetch (C.label pc) = some (.call site))
-      (before : Current im notes policy scope m f start pc s c)
+      (fetch : f.worker.fetch loc = some (.call site))
+      (before : Current im notes policy scope m f start pc s c loc)
       (opened : prepareCall s xs ws = .ok (some (Transfers.enter s b.plan,parents)))
       (older : Stack im notes policy scope m f start ks ls) (form : Interface g current) :
       Stack im notes policy scope m current (input b s) (parked b pc s parents :: ks) (saved b c :: ls)
 
 inductive Related (im : Image p root sym unit cfg) (notes : Core.Typing.Notes) (policy : RunPolicy) (scope : Addresses)
     (initial : Memory) : Machine.Next → C.Views.Program.Next → Prop where
-  | next (cur : Current im notes policy scope m f start pc s c)
+  | next (cur : Current im notes policy scope m f start pc s c loc)
       (stack : Stack im notes policy scope m f start ks ls) (effects : Confined scope initial m) :
-      Related im notes policy scope initial (.next ⟨f.proc,pc,s⟩ ks m) (.go f.worker ⟨C.label pc,c,m.regions⟩ ls)
+      Related im notes policy scope initial (.next ⟨f.proc,pc,s⟩ ks m) (.go f.worker ⟨loc,c,m.regions⟩ ls)
   | done (typed : Typed.Parameters p.records im.proc.decl (im.proc.decl.liveOnExit ok) s)
       (st : Storage im.definition.worker.vars.length m s c) (edits : Confined scope initial m) :
       Related im notes policy scope initial (.stop (.returned ok s) m) (.stop ok c m.regions)
 
 variable {cfg : Fields p root} {im : Image p root sym unit cfg} {m next : Memory} {scope : Addresses}
 
-theorem Current.after (cur : Current im notes policy scope m f start pc s c) (edit : Confined scope m next) :
-    Current im notes policy scope next f start pc s c :=
+theorem Current.after (cur : Current im notes policy scope m f start pc s c loc) (edit : Confined scope m next) :
+    Current im notes policy scope next f start pc s c loc :=
   ⟨cur.member,cur.gates,cur.live,cur.typed,cur.history,cur.pins,cur.normalized,cur.storage.after edit,cur.permits⟩
 
 theorem Stack.after (stack : Stack im notes policy scope m f start ks ls) (edit : Confined scope m next) :
@@ -78,7 +78,7 @@ theorem Stack.after (stack : Stack im notes policy scope m f start ks ls) (edit 
   | root form => exact .root form
   | push b site fetch before prep _ form ih => exact .push b site fetch (before.after edit) prep ih form
 
-theorem frameEntry {q : CheckedProc} {w : C.Views.Worker} (shape : ViewC.layout q w) (st : Storage w.params.length m s c) :
+theorem frameEntry {q : CheckedProc} {w : C.Views.Worker} (shape : ViewC.Group.layout q w) (st : Storage w.params.length m s c) :
     Storage w.vars.length m (entrySlots q s) (c ++ Array.replicate w.locals.length none) := by
   simpa [C.Scalar.Worker.vars] using st.enter shape.2.2.2.1
 

@@ -16,7 +16,7 @@ def Independent (p : Pipeline) := ∀ scheme ∈ p.checked.numericSchemes, schem
 
 structure Active (scope : Scope) (sources : Units) (headers_ : ImportedTypes) (provider : Option Provider.Catalog)
     (pub : Std.HashSet String) (units : Units) (p : Pipeline) : Prop where
-  forwards : resolveForwards (augmented sources headers_) scope = .ok units
+  forwards : resolveForwards (augmented sources headers_) scope headers_.env.signatures = .ok units
   pipeline : Pipeline.checkUnits units headers_.env provider pub (external headers_.env units)
     (externalParams := parameters scope (authored sources)) = .ok p
   independent : Independent p

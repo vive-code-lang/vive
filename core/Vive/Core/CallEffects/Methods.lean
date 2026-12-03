@@ -35,7 +35,7 @@ private theorem first (g : Graph) : n ∈ (add g (a,b)).1 ↔ n ∈ g.1 ∨ (n =
   simp only [add]
   split <;> simp_all [Unbound,or_comm,and_assoc]
 
-private theorem append_targets (targets : List String) (edges : List (String × String)) :
+theorem append_targets (targets : List α) (edges : List (α × α)) :
     (n,k) ∈ targets.foldl (fun acc target => (name,target)::acc) edges ↔
       (n,k) ∈ edges ∨ n = name ∧ k ∈ targets := by
   induction targets generalizing edges <;> simp_all [and_or_left,or_assoc,or_comm,or_left_comm]

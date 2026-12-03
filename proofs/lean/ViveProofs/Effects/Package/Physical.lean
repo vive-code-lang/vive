@@ -45,7 +45,7 @@ theorem Present.checked (mem : Present units p d) (body : d.value = .function fn
     refers to its original syntax before qualification. -/
 theorem implementation (link : Implementation.Link ctx d shared bound #[] r)
     (source : Implementation.original? d = some b) (plain : Plain b)
-    (mem : Present inputs p r) (one : Unshadowed inputs r) (fw : resolveForwards inputs s = .ok units)
+    (mem : Present inputs p r) (one : Unshadowed inputs r) (fw : resolveForwards inputs s contracts = .ok units)
     (ok : Pipeline.checkUnits units imports_ provider pub ext own refusal params = .ok result) :
     ∃ row ∈ result.checked.functions, row.path = p ∧ row.decl = r ∧ (LocalScope row ↔ InBody b) ∧
       Implementation.Honors result.checked row shared bound := by
@@ -60,11 +60,11 @@ theorem implementation (link : Implementation.Link ctx d shared bound #[] r)
 
 /-- A public alias has the same reported mask as its selected
     contract, independent of the number of forwarding hops. -/
-theorem public_alias (resolve : resolveForwards inputs s = .ok units) (mem : Present inputs p d)
+theorem public_alias (resolve : resolveForwards inputs s contracts = .ok units) (mem : Present inputs p d)
     (single : Unshadowed inputs d) (src : d.value = .function alias_) (call : alias_.body = .forwarding t bs)
     (normal : alias_.typeParameters = #[]) (vis : d.isPublic)
     (ok : Pipeline.checkUnits units imports_ provider pub ext own refusal params = .ok result) :
-    ∃ ds k base fn, Expansion s inputs d t ds k base fn ∧ ∃ row ∈ result.checked.functions,
+    ∃ ds k base fn, Expansion s contracts inputs d t ds k base fn ∧ ∃ row ∈ result.checked.functions,
       row.path = p ∧ row.decl = {d with value := .function fn} ∧ row.effects = Effects.grants base.effects := by
   obtain ⟨ds,k,base,fn,expand,types,loc⟩ := expansion resolve mem single src call
   have checked := pipeline ok

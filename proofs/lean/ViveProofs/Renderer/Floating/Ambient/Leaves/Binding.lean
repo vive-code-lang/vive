@@ -33,10 +33,10 @@ structure Ready (h : Handler) (args : Slots) (store : Store) (xs : List UInt64) 
   physical : capture store 0 h.inputs = some xs
   writable : Formula.Writable store h.inputs.length h.outputs
 
-private theorem single_ready (r : Ready (.single a) args store xs) : Ambient.Ready a.operation args store xs :=
+theorem single_ready (r : Ready (.single a) args store xs) : Ambient.Ready a.operation args store xs :=
   ⟨(Arithmetic.Ambient.frame_iff _).mpr ⟨r.valid,r.logical⟩,r.physical,r.writable 0 _ rfl⟩
 
-private theorem formula_ready (r : Ready (.formulas a) args store xs) (eq : a.program = src.normal) :
+theorem formula_ready (r : Ready (.formulas a) args store xs) (eq : a.program = src.normal) :
     Formula.Ready (src : Vive.IEEE.Ambient.Formula.Program) args store xs := by
   obtain ⟨fit,decl,load,out⟩ := r
   simp only [initial,Handler.inputs,Handler.outputs,eq] at fit decl load out
