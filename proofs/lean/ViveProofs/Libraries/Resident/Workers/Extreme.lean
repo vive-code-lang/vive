@@ -8,7 +8,7 @@ open Vive.Core Reference Library IndexedSort
 
 namespace Endpoint
 
-def code (cmp decode : String) : List Instr :=
+def code (cmp decode : String) (fallible : Bool) : List Instr :=
   [.step (.set 11 (.reg 2)) 1 1,
    .step (.set 12 (.reg 3)) 2 2,
    .step (.set 9 (.lit 0)) 3 3,
@@ -16,7 +16,7 @@ def code (cmp decode : String) : List Instr :=
    .step (.cmp .lt (.reg 10) (.reg 2)) 5 15,
    .step (.borrowCell 5 0 (.reg 10)) 6 19,
    .step (.borrowCell 6 0 (.reg 9)) 7 18,
-   .step (.call cmp [] [1, 5, 6, 7] []) 8 17,
+   .step (.call cmp [] [1, 5, 6, 7] []) 8 (if fallible then 17 else 8),
    .step (.drop 6) 9 9,
    .step (.drop 5) 10 10,
    .step (.call decode [] [7, 8] []) 11 11,
@@ -33,7 +33,8 @@ def code (cmp decode : String) : List Instr :=
 structure Layout (p : Checked) (q : CheckedProc) where
   cmp : Target p
   decode : Target p
-  body : Body q (code cmp.name decode.name) 8
+  fallible : Bool
+  body : Body q (code cmp.name decode.name fallible) 8
   decoder : Body decode.proc Natural.decodeCode 0
 
 def args (w : Window) (xs : Storage) (edge : Side) (r : Option Nat) : Slots :=
@@ -52,7 +53,7 @@ def Result (w : Window) (xs : Storage) (edge : Side) : Option Nat → Prop
 private def post (w : Window) (xs : Storage) (edge : Side) (m : Memory) : Post := fun ok out t =>
   ∃ r, ok = r.isSome ∧ out = args w xs edge r ∧ t = m ∧ Result w xs edge r
 
-variable {w : Window} (layout : Layout p q) (cmp : Policy p layout.cmp.proc w) (live : w.Valid xs)
+variable {w : Window} (layout : Layout p q) (cmp : Callable p layout.cmp.proc w layout.fallible) (live : w.Valid xs)
   (edge : Side)
 
 include cmp live in
@@ -67,10 +68,12 @@ private theorem advance (good : Extreme edge w.order (w.read xs) i best) (low : 
   refine borrow (body.site 5) live low rfl rfl ?_
   refine borrow (body.site 6) live previous rfl rfl ?_
   obtain ⟨_,r,ran,answer⟩ := cmp pol m x y (live.members i low) (live.members best previous)
+  obtain ⟨answer,permit⟩ := allowedReply answer
   refine At.call layout.cmp (body.site 7) (·.set 7 (tag r)) ran rfl (by exact Nat.le_refl 4)
     (restore_set (by simp) rfl) ?_
   cases r with
   | none =>
+    rw [permit rfl]
     refine dropRef (body.site 17) y rfl ?_
     refine dropRef (body.site 18) x rfl ?_
     exact At.finish (body.site 19) (args w xs edge none) rfl ⟨none,rfl,rfl,rfl,answer⟩

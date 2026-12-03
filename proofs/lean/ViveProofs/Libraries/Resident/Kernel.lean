@@ -156,7 +156,7 @@ def engine? [DecidableEq Instr] (p : Checked) (leaf insertion partition : Target
   let tuning ← readTuning p leaf credit
   checkBodies tuning compareAt swapAt pivot partitionAt partition insertion
 
-abbrev Engine.Accepts (e : Engine p) (w : Window) := Policy p e.child.view_.cmp.proc w
+abbrev Engine.Accepts (e : Engine p) (w : Window) := Callable p e.child.view_.cmp.proc w e.child.view_.fallible
 
 variable {w : Window}
 
