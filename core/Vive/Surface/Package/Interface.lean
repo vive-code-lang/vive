@@ -59,6 +59,8 @@ structure Interface where
   privateFinalizers : Array String := #[]
   core : Std.HashMap String String := {}
   imports : Std.HashMap String String := {}
+  /-- Exact declaring owners of qualified type references in a published interface. -/
+  typeBindings : Std.HashMap String String := {}
   nominals : Frame.TypeNames := {}
   carriers : Std.HashMap String String := {}
   residents : Std.HashMap String (String × Nat) := {}
@@ -267,17 +269,25 @@ def jsonPairs (j : Json) : Result (List (String × Json)) := do
   let tree ← j.getObj?
   return tree.fold (fun xs k v => (k,v) :: xs) []
 
+def readNames (j : Json) (key : String) : Result (Std.HashMap String String) := do
+  let xs ← jsonPairs (← j.getObjVal? key)
+  return Std.HashMap.ofList (← xs.mapM fun (k,v) => do return (k,← v.getStr?))
+
+def optionalNames (j : Json) (key : String) : Result (Std.HashMap String String) :=
+  if (j.getObjVal? key).isOk then readNames j key else pure {}
+
+def nameObject (names : Std.HashMap String String) :=
+  Json.mkObj (names.toList.map fun (k,v) => (k,toJson v))
+
 def baseFromApi (j : Json) : Result Interface := do
   let name ← j.getObjValAs? String "module"
   let pkg ← j.getObjValAs? String "package"
   let exports := Std.HashSet.ofList (← j.getObjValAs? (List String) "public_types")
-  let pairs := fun (key : String) => do
-    let xs ← jsonPairs (← j.getObjVal? key)
-    pure (Std.HashMap.ofList (← xs.mapM fun (k,v) => do return (k,← v.getStr?)))
-  let core ← pairs "core"
-  let imports ← pairs "imports"
-  let carriers ← if (j.getObjVal? "carriers").isOk then pairs "carriers" else pure {}
-  let nominals ← if (j.getObjVal? "nominals").isOk then pairs "nominals" else pure {}
+  let core ← readNames j "core"
+  let imports ← readNames j "imports"
+  let typeBindings ← optionalNames j "typeBindings"
+  let carriers ← optionalNames j "carriers"
+  let nominals ← optionalNames j "nominals"
   let mut residents := {}
   if let .ok rs := j.getObjVal? "residents" then
     for (n,entry) in (← jsonPairs rs) do
@@ -285,7 +295,7 @@ def baseFromApi (j : Json) : Result Interface := do
   let mut types : Std.HashMap String Decl := {}
   for (n,t) in (← jsonPairs (← j.getObjVal? "types")) do
     types := types.insert n {name := textToken n,isPublic := exports.contains n,value := ← typeDeclFrom t}
-  return {name,package := pkg,path := pkg ++ "/" ++ name,core,imports,carriers,nominals,residents,types}
+  return {name,package := pkg,path := pkg ++ "/" ++ name,core,imports,typeBindings,carriers,nominals,residents,types}
 
 def Interface.readMember (m : Interface) (row : Json) : Result Interface := do
   m.insertMember (← memberFrom row)
@@ -338,19 +348,20 @@ def Interface.api (m : Interface) : Json := Id.run do
       if let some d := m.types[h]? then
         types := types.insert h (typeDeclJson d)
         pending := declChildren d ++ pending
-  let api := Json.mkObj [("module",toJson m.name),("package",toJson m.package),("core",Json.mkObj (m.core.toList.map fun (k,v) => (k,toJson v))),
-    ("types",Json.mkObj types.toList),("public_types",toJson publicTypes.mergeSort),("imports",Json.mkObj (m.imports.toList.map fun (k,v) => (k,toJson v))),
+  let api := Json.mkObj [("module",toJson m.name),("package",toJson m.package),("core",nameObject m.core),
+    ("types",Json.mkObj types.toList),("public_types",toJson publicTypes.mergeSort),("imports",nameObject m.imports),
     ("functions",toJson (functions.map fun f => f.api.mergeObj (Json.mkObj [("symbol",toJson (memberName m.package m.name f.name.text))])))]
 
+  let api := if m.typeBindings.isEmpty then api else api.setObjVal! "typeBindings" (nameObject m.typeBindings)
   let schemes := m.schemeRows
   let api := if schemes.isEmpty then api else api.mergeObj (Json.mkObj [("sourceSchemes",.arr schemes)])
   let api := if finalizers.isEmpty then api else api.mergeObj (Json.mkObj [("privateFinalizers",toJson (finalizers.map Member.api))])
   let api := if m.nominals.isEmpty then api else api.mergeObj (Json.mkObj [
-    ("nominals",Json.mkObj (m.nominals.toList.map fun (n,t) => (n,toJson t)))])
+    ("nominals",nameObject m.nominals)])
   let api := if m.residents.isEmpty then api else api.setObjVal! "residents"
     (Json.mkObj (m.residents.toList.map fun (n,r) => (n,toJson r)))
   if m.carriers.isEmpty then return api
-  return api.mergeObj (Json.mkObj [("carriers",Json.mkObj (m.carriers.toList.map fun (n,t) => (n,toJson t)))])
+  return api.mergeObj (Json.mkObj [("carriers",nameObject m.carriers)])
 
 /-- Both unqualified imports of unique modules and package-qualified imports select
     the original module identity. A local module shadows imported short names. -/
