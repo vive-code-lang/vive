@@ -31,6 +31,11 @@ theorem prepared_instructions (src : Vive.Compiler.fromFiles files = .ok p)
   exact specialized_instructions (files_published src) ((Surface.RootSelection.singleton_iff p root).mpr sel)
     mem impl scope form
 
+theorem prepared_grants (src : Vive.Compiler.fromFiles files configure = .ok p)
+    (sel : p.prepareRoots root = .ok (graph,names)) : Capabilities.Source graph := by
+  rw [Surface.RootSelection.cached_eq] at sel
+  exact specialized_grants (files_grants src) ((Surface.RootSelection.singleton_iff p root).mpr sel)
+
 theorem specialized_records {p : Checked} (sel : p.specializeRoots roots = .ok (graph,names)) :
     graph.records.Perm p.records := by
   cases roots
@@ -48,10 +53,10 @@ def Selected (p : Checked) (names : List (ProcInstance × String)) :=
 
 instance : Decidable (Selected p names) := by unfold Selected; infer_instance
 
-private theorem ready (fragment : Fragment p) (distinct : (p.procs.map (·.decl.name)).Nodup)
+private theorem ready (fragment : Fragment p) (grants : Capabilities.Source p) (distinct : (p.procs.map (·.decl.name)).Nodup)
     (source : ∀ b ∈ p.procs, body b → WorkerSource p b) (nominal : ViveProofs.Typing.Nominals p.records)
     (mem : q ∈ p.procs) (impl : body q) : ∃ n, Implicit p q.decl.name (CallFrame.infer p) n := by
-  apply fragment.1.implicit _ (CallFrame.inferred_valid p) nominal distinct ⟨q,findDecl?_named distinct mem,impl⟩
+  apply fragment.1.implicit grants _ (CallFrame.inferred_valid p) nominal distinct ⟨q,findDecl?_named distinct mem,impl⟩
   intro b m h
   obtain ⟨roots,form⟩ := fragment.2 b m h
   exact ((source b m h).instructions form).recognized roots.locals
@@ -61,7 +66,7 @@ theorem specialized_implicit (src : Vive.Compiler.fromFiles files = .ok p)
     (mem : q ∈ graph.procs) (impl : body q) : ∃ n, Implicit graph q.decl.name (CallFrame.infer graph) n := by
   have made := files_published src
   have nominal := (files_nominal src).perm (specialized_records sel)
-  exact ready fragment.2.1 fragment.1
+  exact ready fragment.2.1 (specialized_grants (files_grants src) sel) fragment.1
     (fun b m h => specialized_source made sel m h (fragment.2.2 b m h)) nominal mem impl
 
 theorem prepared_implicit (src : Vive.Compiler.fromFiles files = .ok p)
@@ -91,7 +96,7 @@ theorem lowered_implicit (src : Vive.Compiler.fromFiles files = .ok p)
     (member : q ∈ graph.procs) (impl : body q) : ∃ n, Implicit graph q.decl.name (CallFrame.infer graph) n := by
   have nominal := (files_nominal src).lowered lower
   obtain ⟨_,_,_,_,_,accepted,pruned⟩ := KeyLower.lowerKeys_build lower
-  exact ready fragment.2.1 fragment.1
+  exact ready fragment.2.1 (.pruned accepted pruned) fragment.1
     (fun b m h => pruned_source accepted pruned m h (fragment.2.2 b m h)) nominal member impl
 
 end ViveProofs.Typing.Producer

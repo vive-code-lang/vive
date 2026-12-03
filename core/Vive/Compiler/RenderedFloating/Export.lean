@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.RenderedFloating
+import Vive.Compiler.Correspondence.Conversion.Variation
 import Vive.Compiler.Rendered.Export
 import Vive.Core.Native.FloatingC.Export
 
@@ -14,9 +15,12 @@ and checks agreement of the parameter types and entry modes.
 
 On a direct path the worker result can use any allowed quiet
 NaN. Through a deterministic optimizer certificate the original
-comparison uses the exact reference bits. `stable` recognizes
-when the word and floating primitives in that path have unique
-results, so the same proof applies to every conforming host.
+comparison uses the exact reference bits. `stable` also recognizes
+when source and optimized numerical formulas have the same
+payload policy. Their complete sets of outcomes are determined
+by the reference observations and this policy. This carries a
+chosen quiet NaN through a transformation proved against the
+deterministic reference.
 -/
 
 namespace Vive.Compiler.RenderedFloating.Export
@@ -35,7 +39,20 @@ structure Artifact (source : Checked) (root : String) (output : Result C.Export)
   call : Public target root product
   parameters : SameParameters original.decl call.image.proc.decl
 
-def Artifact.stable (a : Artifact source root output) := a.path.isDirect || a.call.image.singleResult
+open Correspondence.Conversion (Classified Variation classified?)
+
+structure Common (c : Artifact source root output) where
+  kind : Variation
+  sourceForm : Classified source c.original c.call.arity kind
+  targetForm : Classified c.target c.call.image.proc c.call.arity kind
+
+def Artifact.common? (c : Artifact source root output) : Option (Common c) := do
+  let ⟨kind, original⟩ ← classified? source c.original c.call.arity
+  let ⟨other, optimized⟩ ← classified? c.target c.call.image.proc c.call.arity
+  if h : other = kind then return ⟨kind,original,h ▸ optimized⟩ else none
+
+def Artifact.stable (a : Artifact source root output) :=
+  a.path.isDirect || a.call.image.singleResult || a.common?.isSome
 
 def read (source : Checked) (root : String) (output : Result C.Export) (optimized : Thunk (Result Checked)) :
     Result (Artifact source root output) := do

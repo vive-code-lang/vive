@@ -43,6 +43,9 @@ run_cmd
   -- Sign extension uses a width-specific C helper. The complete
   -- worker proof requires its actual declaration in the same unit.
   let math ← Vive.Compiler.load "../../core/bench/optimizer/word-narrow/words.vive"
+  -- The local in fields holds a 32-bit mask and the results of
+  -- three different packed byte reads, including their short edges.
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) math "fields")
   let signs ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) math "product_call")
   let missing := {signs.product.unit with declarations := []}
   if (Native.ViewC.Group.inspect signs.graph "product_call" signs.header.wrapper.target missing).isOk then
