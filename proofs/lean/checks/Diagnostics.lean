@@ -13,7 +13,7 @@ run_cmd
   let (result,_) ← IO.ofExcept (runHostObserved proof.input "host" [.word 2])
   let (path,txt) := files.texts.head!
   let number := (txt.splitOn "\n").findIdx (·.trim == "fault") + 1
-  let site : Diagnostics.Site := ⟨acquire,s!"{path}:{number}"⟩
+  let site : Diagnostics.Site := ⟨acquire,s!"{path}:{number}","acquire"⟩
   unless result.fault == some site.message do
     throwError "expected {site.message}, got {reprStr result.fault}"
 
@@ -31,7 +31,9 @@ run_cmd
   let renamed := {proof.graph with procs := proof.graph.procs.map fun q =>
     if q.decl.name == acquire then {q with decl := {q.decl with sourceName := "forged"}} else q}
   let sel ← IO.ofExcept (Selection.validate (Selection.standalone proof.input) proof.input renamed proof.named "host")
-  if (Diagnostics.checkOrigins files sel).isOk then throwError "accepted a forged lexical worker name"
+  let translation ← IO.ofExcept (Whole.certify proof.catalog sel)
+  if (Diagnostics.check translation).isOk || (Diagnostics.checkOrigins files sel).isOk then
+    throwError "accepted a forged lexical worker name"
 
   -- The lexical fault lies inside a lifted closure on the same physical
   -- line as its declaration. Check the recorded token column as well.
@@ -54,7 +56,7 @@ run_cmd
   let g ← IO.ofExcept (Vive.Compiler.fromFiles files)
   unless Diagnostics.Specialization.noKeys g do throwError "unexpected structural key dependency"
   let (report,_) ← IO.ofExcept (runHostObserved g "linked_entry" [])
-  unless report.fault == some "Δ: module.vive:3: fault in procedure 'linked_entry'" do
+  unless report.fault == some "Δ: module.vive:3: fault in procedure 'original'" do
     throwError "incorrect physical source fault {reprStr report.fault}"
 
 run_cmd
@@ -71,7 +73,8 @@ run_cmd
   let (report,_) ← IO.ofExcept (runHostObserved g "main" [])
   let (_,names) ← IO.ofExcept (Diagnostics.lowerKeysNamed g "main")
   let some stop := Selection.symbolOf names ⟨"stop",[]⟩ | throwError "missing imported worker"
-  unless report.fault == some s!"dep.vive:4: fault in procedure '{stop}'" do
+  unless stop != "stop" do throwError "expected a specialized imported worker"
+  unless report.fault == some "dep.vive:4: fault in procedure 'stop'" do
     throwError "incorrect prepared fault {reprStr report.fault}"
 
 run_cmd
@@ -121,7 +124,7 @@ run_cmd
     throwError "expected a scheduled entry with a joined pair"
   let some fail := Selection.symbolOf proof.named ⟨"fail",[]⟩ | throwError "missing faulting worker"
   let (report,_) ← IO.ofExcept (runHostObserved proof.input "main" [])
-  let expected := (Diagnostics.Site.mk fail "fork.vive:4").message
+  let expected := (Diagnostics.Site.mk fail "fork.vive:4" "fail").message
   unless report.fault == some expected do
     throwError "expected {expected} after join, got {reprStr report.fault}"
 

@@ -72,7 +72,13 @@ and `runHostObserved` results and a fault in the report. It recovers
 the issuing activation and its exact declaration and fault PC in the
 frontend program for the submitted files or the embedded structural-key
 library. `Specialization.Located.message` derives the full runtime
-diagnostic from that original row and the issuing worker's symbol.
+diagnostic from that original row and the authored procedure name.
+The issuing frame also identifies the specialized worker symbol.
+`Authored.identity` links the printed procedure to the declaration
+before layout resolution. `Authored.identifier` gives its exact
+original physical identifier, including after nominal substitution
+and import renaming. `Captured.Spelling.packed` derives the head of
+the written declaration for packed generic parameter lists.
 `Specialization.words` gives the exact error seen by `runWords`.
 `Specialization.reachable` identifies the original reachable fault
 and its new label position for each reified fault in a generic clone.

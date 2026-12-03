@@ -13,7 +13,8 @@ theorem Capture.literal (c : Capture files site) (mode : Plain c.snapshot c.path
 theorem Authored.literal (r : Authored files g name args fuel policy msg)
     (mode : Plain r.source.snapshot r.source.path r.source.text) :
     ∃ source : Literal r.source.path r.source.text r.issued.source.line,
-      msg = rendered r.source.path source.instruction.original.number r.issued.host.frame.proc.decl.name :=
+      source.declared r.issued.source.declaration.sourceName ∧
+      msg = rendered r.source.path source.instruction.original.number r.issued.source.declaration.sourceName :=
   r.textual mode.textual
 
 /-- A host fault of a snapshot of physical Core files identifies an
@@ -25,7 +26,8 @@ theorem physical_origin (compiled : Vive.Compiler.fromFiles files = .ok g)
     (format : ∀ path text, (path,text) ∈ files.texts → Plain files path text) :
     ∃ r : Authored files g name args fuel policy msg, (r.source.snapshot = KeySources.files ∧ Nonempty (Dependency g name)) ∨
       r.source.snapshot = files ∧ ∃ source : Literal r.source.path r.source.text r.issued.source.line,
-        msg = rendered r.source.path source.instruction.original.number r.issued.host.frame.proc.decl.name :=
+        source.declared r.issued.source.declaration.sourceName ∧
+        msg = rendered r.source.path source.instruction.original.number r.issued.source.declaration.sourceName :=
   textual (fun p t m => (format p t m).textual) compiled run fault
 
 theorem physical (compiled : Vive.Compiler.fromFiles files = .ok g)
@@ -33,7 +35,8 @@ theorem physical (compiled : Vive.Compiler.fromFiles files = .ok g)
     (format : ∀ path text, (path,text) ∈ files.texts → Plain files path text) :
     ∃ r : Authored files g name args fuel policy msg, r.source.snapshot = KeySources.files ∨
       r.source.snapshot = files ∧ ∃ source : Literal r.source.path r.source.text r.issued.source.line,
-        msg = rendered r.source.path source.instruction.original.number r.issued.host.frame.proc.decl.name := by
+        source.declared r.issued.source.declaration.sourceName ∧
+        msg = rendered r.source.path source.instruction.original.number r.issued.source.declaration.sourceName := by
   obtain ⟨r,case_⟩ := physical_origin compiled run fault format
   exact ⟨r,case_.imp_left And.left⟩
 
@@ -47,7 +50,8 @@ theorem physical_submitted (compiled : Vive.Compiler.fromFiles files = .ok g)
     (own : ¬Nonempty (Dependency g name)) (format : ∀ path text, (path,text) ∈ files.texts → Plain files path text) :
     ∃ r : Authored files g name args fuel policy msg, r.source.snapshot = files ∧
       ∃ source : Literal r.source.path r.source.text r.issued.source.line,
-        msg = rendered r.source.path source.instruction.original.number r.issued.host.frame.proc.decl.name := by
+        source.declared r.issued.source.declaration.sourceName ∧
+        msg = rendered r.source.path source.instruction.original.number r.issued.source.declaration.sourceName := by
   obtain ⟨r,where_⟩ := physical_origin compiled run fault format
   exact ⟨r,where_.resolve_left (fun h => own h.2)⟩
 
@@ -55,7 +59,8 @@ theorem single_file (format : CoreSyntax.File.standalone text)
     (compiled : Vive.Compiler.fromFiles {texts := [(path,text)]} = .ok g) (own : noKeys g)
     (run : runHostObserved g name args fuel policy = .ok (report,regions)) (fault : report.fault = some msg) :
     ∃ r : Authored {texts := [(path,text)]} g name args fuel policy msg, ∃ source : Literal path text r.issued.source.line,
-      msg = rendered path source.instruction.original.number r.issued.host.frame.proc.decl.name := by
+      source.declared r.issued.source.declaration.sourceName ∧
+      msg = rendered path source.instruction.original.number r.issued.source.declaration.sourceName := by
   obtain ⟨r,eq,source⟩ := physical_submitted compiled run fault (noKeys.independent own) (by
     intro p t m
     obtain ⟨_,rfl⟩ := Prod.mk.inj (List.mem_singleton.mp m)
