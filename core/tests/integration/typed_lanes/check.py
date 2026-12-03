@@ -76,8 +76,8 @@ def map_frames():
     after = struct.pack(f"<{len(words)}I", *shifted)
     yield Frame("shift_fields", (src,), bytes(len(after)), (len(words),), True, after)
 
-    words = [0, 1, 1 << 32, (1 << 63) - 1, 1 << 63, (1 << 64) - 1] * 8 + [1 << 62]
-    folded = [((x << 31) ^ (x >> 31)) if x < 1 << 63 else x + (x >> 32) for x in words]
+    words = [0, 1, 1 << 32, 1 << 61, (1 << 63) - 1, 1 << 63, (1 << 64) - 1] * 8 + [1 << 62]
+    folded = [x + (x >> 32) if (5*x) & (1 << 63) else (x << 31) ^ (x >> 31) for x in words]
     src = struct.pack(f"<{len(words)}Q", *words)
     after = struct.pack(f"<{len(words)}I", *(y & 0xffffffff for y in folded))
     yield Frame("fold_words", (src,), bytes(len(after)), (len(words),), True, after)

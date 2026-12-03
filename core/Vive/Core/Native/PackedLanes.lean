@@ -143,7 +143,7 @@ def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Str
   let outType ← streamType? dst
   let address := fun (s : Span) => s!"{place s.view}.data + {s.indexExpr arg}"
   let used := plan.usedTerms false
-  let finite := plan.body.nonfiniteChecks used
+  let checks := if plan.body.independentBinary then none else some (plan.body.nonfiniteChecks used)
   let mut body := #[]
   let mut fma := false
   for (node,i) in plan.body.terms.toList.zipIdx do
@@ -161,8 +161,9 @@ def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Str
     body := body.push s!"      const {ctype width} {n} = {rhs};"
     if let .scalar op := node then
       fma := fma || (op matches .fma ..)
-      body := body ++ (replayTest plan arg n op).toArray
-      if finite[i]! then body := body.push s!"      replay |= (vv_ieee_lane_u32){nonfinite n};"
+      if let some finite := checks then
+        body := body ++ (replayTest plan arg n op).toArray
+        if finite[i]! then body := body.push s!"      replay |= (vv_ieee_lane_u32){nonfinite n};"
   let target := if fma then "defined(VV_IEEE_LANES) && defined(VV_IEEE_LANES_FMA)" else "defined(VV_IEEE_LANES)"
   let target := if plan.spans.any (·.layout.bytes > 1) then
     target ++ " && defined(VV_LITTLE_WORD) && defined(VV_BIG_WORD)" else target
@@ -172,15 +173,17 @@ def render? (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → Str
   for s in plan.spans do lines := lines.push (s.cClipPrefix arg (place s.view ++ ".len"))
   let guards := plan.cSeparationTests "lane_count" place arg admittedByteLoans
   let test := String.intercalate " && " (["lane_count >= VV_IEEE_LANES", "vv_ieee_admitted()"] ++ guards)
-  lines := lines ++ #[s!"  if ({test})" ++ " {", "    do {",
-    "      const vv_ieee_status status = vv_ieee_status_read(); const int saved_errno = errno;", "      vv_ieee_lane_u32 replay = 0;"] ++ body
-  lines := lines ++ #["      if (__builtin_reduce_or(replay)) {",
-    "        vv_ieee_status_restore(status); errno = saved_errno;"] ++ replay () ++ #["      } else {",
-    s!"      {outType} output = {convert (inWidth plan arg .unsigned32 result) outType};"]
+  lines := lines ++ #[s!"  if ({test})" ++ " {", "    do {"]
+  if checks.isSome then
+    lines := lines ++ #["      const vv_ieee_status status = vv_ieee_status_read(); const int saved_errno = errno;",
+      "      vv_ieee_lane_u32 replay = 0;"] ++ body ++ #["      if (__builtin_reduce_or(replay)) {",
+      "        vv_ieee_status_restore(status); errno = saved_errno;"] ++ replay () ++ #["      } else {"]
+  else lines := lines ++ body
+  lines := lines.push s!"      {outType} output = {convert (inWidth plan arg .unsigned32 result) outType};"
   lines := lines ++ byteOrder dst "output"
   lines := lines.push s!"      (memcpy)({address dst}, &output, sizeof output);"
   for (i,v) in writes do lines := lines.push s!"      {place i} = ({inWidth plan arg .word v})[VV_IEEE_LANES - 1];"
-  lines := lines.push "      }"
+  if checks.isSome then lines := lines.push "      }"
   for i in plan.cursors do lines := lines.push s!"      {place i} += VV_IEEE_LANES;"
   return (target, String.intercalate "\n" ((lines ++ #["      lane_count -= VV_IEEE_LANES;",
     "    } while (lane_count >= VV_IEEE_LANES);", "  }", "}"]).toList))

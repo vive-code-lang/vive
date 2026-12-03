@@ -46,4 +46,26 @@ def Body.nonfiniteChecks (body : Body) (used : Array Bool) (precision := IEEE.Pr
   let frontier := (body.nonfiniteSteps used precision).foldr NonfiniteStep.prepend {}
   Array.ofFn fun i : Fin body.terms.size => frontier.tests.contains i.val
 
+def Term.binary32 : Term → Bool
+  | .scalar (.binary .binary32 ..) => true
+  | _ => false
+
+def Term.freeInputs (t : Term) (free : Array Bool) : Bool :=
+  t.operands.all fun | .term i => free[i]? == some true | _ => true
+
+/-- Each bit records whether the corresponding term and all its operands
+    preserve FP status. Integer operations and selects can carry arithmetic
+    NaN bits into a later operation just as a direct operand can. -/
+def Body.independentBinary (body : Body) : Bool :=
+  go #[]
+where
+  go (free : Array Bool) : Bool :=
+    if h : free.size < body.terms.size then
+      let t := body.terms[free.size]
+      let inputs := t.freeInputs free
+      (!t.changesFPStatus || (t.binary32 && inputs)) &&
+        go (free.push (!t.changesFPStatus && inputs))
+    else true
+  termination_by body.terms.size - free.size
+
 end Vive.Core.Loops.Lanes

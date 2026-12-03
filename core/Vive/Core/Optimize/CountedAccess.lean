@@ -8,16 +8,61 @@ namespace Vive.Core.CountedAccess
 inductive Need where
   | extent (view bytes : Nat)
   | cursor (view index stride : Nat)
-  deriving BEq
+  | product (view width : Nat) (limit stride : Arg)
+  deriving BEq, Hashable
+
+/-- Track products of the original lap counter with an invariant candidate. -/
+structure Products where
+  counter : Bool := true
+  scales : Std.HashMap Nat Arg := {}
+  deriving Inhabited
+
+def Products.factor (index : Nat) (a b : Arg) : Option Arg :=
+  if a = .reg index then some b else if b = .reg index then some a else none
+
+def Products.assignment (index : Nat) : Op → Option Arg
+  | .bin .mul _ a b => factor index a b
+  | _ => none
+
+def Products.next (index : Nat) (state : Products) : Option Instr → Products
+  | some (.jump _) => state
+  | some (.step op ..) =>
+    match Range.writtenSlots true op with
+    | some [] => state
+    | some [d] =>
+      let scales := match assignment index op with
+        | some k => if state.counter then state.scales.insert d k else state.scales.erase d
+        | none => state.scales.erase d
+      ⟨state.counter && index != d,scales⟩
+    | _ => ⟨false,{}⟩
+  | _ => ⟨false,{}⟩
+
+def Products.observe (index : Nat) (s : Products) : Option Instr → Option Arg
+  | some (.step (.byteLoad _ _ (.reg i) _) ..) | some (.step (.byteStore _ (.reg i) ..) ..) => s.scales[i]?
+  | some (.step (.bin .mulHi _ a b) ..) => if s.counter then factor index a b else none
+  | _ => none
+
+def Products.scan (p : CheckedProc) (index : Nat) (state : Products) : List Nat → List (Option Arg)
+  | [] => []
+  | pc::rest =>
+    let ins := p.code[pc]?
+    let factor := state.observe index ins
+    factor :: scan p index (state.next index ins) rest
+
+def products (spine : Loops.Spine p) :=
+  (Products.scan p spine.index {} spine.body).toArray
 
 /-- The offset at a field and the increment across a full lap are measured on
     original control-flow edges. Both sums use Core's wrapping word arithmetic. -/
-inductive Coverage (p : CheckedProc) (ranges : StoredWord.Plan p) (head : Nat) (body : List Nat)
+inductive Coverage (p : CheckedProc) (ranges : StoredWord.Plan p) (spine : Loops.Spine p)
     (pc ordinal : Nat) (index : Arg) (layout : ByteLayout) where
   | fixed (cap : Nat) (known : ranges.upper? pc index = some cap)
   | strided (slot : Nat) (atSlot : index = .reg slot) (stride phase : UInt64)
-      (lap : Loops.Advances p slot head body stride) (before : Loops.Advances p slot pc (body.take ordinal) phase)
+      (lap : Loops.Advances p slot spine.head spine.body stride) (before : Loops.Advances p slot pc (spine.body.take ordinal) phase)
       (fits : phase.toNat + layout.bytes ≤ stride.toNat)
+  | scaled (slot : Nat) (atSlot : index = .reg slot) (scale : Arg)
+      (product : ((products spine)[ordinal]?).join = some scale)
+      (stable : Loops.keepsArg p spine.head spine.body scale)
 
 inductive Source (p : CheckedProc) (pc view : Nat) (index : Arg) (layout : ByteLayout) : Prop where
   | load : p.code[pc]? = some (.step (.byteLoad dst view index layout) yes no) → Source p pc view index layout
@@ -32,27 +77,50 @@ structure Site (p : CheckedProc) (body : List Nat) where
   layout : ByteLayout
   source : Source p pc view index layout
 
-structure Field (p : CheckedProc) (ranges : StoredWord.Plan p) (head : Nat) (body : List Nat)
-    extends Site p body where
-  stable : Loops.keeps p view head body = true
-  coverage : Coverage p ranges head body pc ordinal index layout
+structure Field (p : CheckedProc) (ranges : StoredWord.Plan p) (spine : Loops.Spine p)
+    extends Site p spine.body where
+  stable : Loops.keeps p view spine.head spine.body = true
+  coverage : Coverage p ranges spine pc ordinal index layout
 
-def Field.need (f : Field p ranges head body) : Need :=
+def Field.need (f : Field p ranges spine) : Need :=
   match f.coverage with
   | .fixed cap _ => .extent f.view (cap+f.layout.bytes)
+  | .scaled _ _ scale .. => .product f.view f.layout.bytes spine.limit scale
   | .strided slot _ stride .. => .cursor f.view slot stride.toNat
 
 structure Loop (p : CheckedProc) (ranges : StoredWord.Plan p) extends Loops.Spine p where
   trip : Loops.UnitTrip toSpine
-  fields : List (Field p ranges head toSpine.body)
+  fields : List (Field p ranges toSpine)
   rows : Option IndexedRows.Plan := none
   checked : ∀ r, rows = some r → IndexedRows.analyze p head index toSpine.body = some r ∧ r.Checked toSpine
+
+def Field.scale? (f : Field p ranges spine) : Option Arg :=
+  match f.coverage with
+  | .scaled _ _ k .. => some k
+  | _ => none
+
+def Loop.needs (l : Loop p ranges) : List Need := Id.run do
+  let mut seen : Std.HashSet Need := {}
+  let mut needs := []
+  for field in l.fields do
+    let need := field.need
+    if seen.contains need then continue
+    seen := seen.insert need
+    needs := need :: needs
+  return needs.reverse
+
+/-- One flag per instruction in the successful spine. Consulted only on
+    high-word multiplications when rendering a guarded copy. -/
+def Loop.fittedProducts (l : Loop p ranges) : Array Bool :=
+  let scales := Std.HashSet.ofList (l.fields.filterMap Field.scale?)
+  if scales.isEmpty then #[] else (products l.toSpine).map fun k => k.any scales.contains
 
 private abbrev Cursors (p : CheckedProc) (head : Nat) (body : List Nat) :=
   Std.DHashMap Nat (fun slot => Option (Loops.Cursor p slot head body))
 
-private def coverage? (ranges : StoredWord.Plan p) (site : Site p body) (cursors : Cursors p head body) :
-    Option (Coverage p ranges head body site.pc site.ordinal site.index site.layout) :=
+private def coverage? (ranges : StoredWord.Plan p) (spine : Loops.Spine p)
+    (site : Site p spine.body) (cursors : Cursors p spine.head spine.body) :
+    Option (Coverage p ranges spine site.pc site.ordinal site.index site.layout) :=
   let strided := fun (slot : Nat) (atSlot : site.index = .reg slot) => do
     let cursor ← (cursors.get? slot).join
     let phase := (cursor.phases[site.ordinal]?).getD 0
@@ -64,11 +132,11 @@ private def coverage? (ranges : StoredWord.Plan p) (site : Site p body) (cursors
     | some cap => if cap + site.layout.bytes < UInt64.size then some (.fixed cap known) else none
     | none => none
 
-private def worthwhile (fields : List (Field p ranges head body)) : Bool :=
+private def worthwhile (fields : List (Field p ranges spine)) : Bool :=
   match fields with
   | [] => false
   | [field] => match field.index,field.coverage with
-    | .reg _,.fixed .. => true
+    | .reg _,.fixed .. | _,.scaled .. => true
     | _,_ => false
   | _ => true
 
@@ -84,27 +152,78 @@ private def sites? (p : CheckedProc) (body : List Nat) : Option (Array (Site p b
       sites := sites.push ⟨pc,ordinal,atPC,view,index,layout,.load edge⟩
     | some (.step (.byteStore view index _ layout) _ _) =>
       sites := sites.push ⟨pc,ordinal,atPC,view,index,layout,.store edge⟩
-    | some (.step op ..) => guard (op matches .set .. | .bin .. | .select .. | .call ..)
+    | some (.step op ..) => guard (op matches .set .. | .bin .. | .cmp .. | .select .. | .call ..)
     | _ => return ← none
   return sites
 
-private def ordinaryFields? (p : CheckedProc) (ranges : StoredWord.Plan p) (head : Nat)
-    (body : List Nat) : Option (List (Field p ranges head body)) := do
+/-- The success footprint bounds both edges. Build the union once, even
+    when every access uses a different invariant. -/
+private def writes? (p : CheckedProc) (stop : Nat) :
+    (pcs : List Nat) → Option {changed : Std.HashSet Nat // ∀ i, i ∉ changed → Loops.keeps p i stop pcs}
+  | [] => some ⟨{},by simp [Loops.keeps]⟩
+  | pc::tail => do
+    let rest ← writes? p stop tail
+    match hit : p.code[pc]? with
+    | some (.jump _) =>
+      return ⟨rest.val,by
+        intro i h
+        simp [Loops.keeps,FixedGroups.untouched,hit,rest.property i h]⟩
+    | some (.step op ..) =>
+      match known : Range.writtenSlots true op with
+      | some slots =>
+        return ⟨rest.val.insertMany slots,by
+          intro i h
+          simp only [Std.HashSet.mem_insertMany_list,List.contains_iff_mem,not_or] at h
+          have keep : Range.preservesSlot i op := by simp [Range.preservesSlot,known,h.2]
+          simp only [Loops.keeps,Bool.and_eq_true,rest.property i h.1,and_true,List.all_eq_true]
+          intro edge _
+          obtain ⟨ds,writes,away⟩ := Range.preservesSlot_on_edge keep edge.2
+          simp [FixedGroups.untouched,hit,writes,away]⟩
+      | none => none
+    | _ => none
+
+private def ordinaryFields? (p : CheckedProc) (ranges : StoredWord.Plan p) (spine : Loops.Spine p) :
+    Option (List (Field p ranges spine)) := do
+  let head := spine.head
+  let body := spine.body
+  -- Let literal scales participate alongside a dynamic product. Purely
+  -- affine spans already have an ordered schedule and merged guards.
+  let dynamic := body.any fun pc => match p.code[pc]! with
+    | .step (.bin .mul _ (.reg a) (.reg b)) .. => a == spine.index || b == spine.index
+    | _ => false
   let sites ← sites? p body
-  let mut views : Std.DHashMap Nat (fun v => PLift (Loops.keeps p v head body = true)) := {}
+  let states := Thunk.mk fun _ => products spine
+  let writes ← writes? p head body
+  let occupied := p.occupiedAt head
+  let stable? := fun (k : Arg) => show Option (PLift (Loops.keepsArg p head body k)) from
+    match k with
+    | .lit _ => some ⟨rfl⟩
+    | .reg i => if h : i ∉ writes.val then
+        if occupied i then some ⟨writes.property i h⟩ else none
+      else none
+  let scaled := dynamic && sites.any fun site =>
+    match (states.get[site.ordinal]?).join with
+    | some (.reg i) => (stable? (.reg i)).isSome
+    | _ => false
+  unless scaled do
+    guard (!(body.any fun pc => p.code[pc]! matches .step (.cmp ..) ..))
   let mut cursors : Cursors p head body := {}
   let mut fields := []
   for site in sites do
-    let (held,extended) ← match views.get? site.view with
-      | some held => some (held,views)
-      | none =>
-        if stable : Loops.keeps p site.view head body = true then
-          some (PLift.up stable,views.insert site.view ⟨stable⟩)
-        else none
-    views := extended
+    let held ← stable? (.reg site.view)
+    if scaled then
+      match h : site.index with
+      | .reg slot =>
+        match found : (states.get[site.ordinal]?).join with
+        | some k =>
+          if let some heldScale := stable? k then
+            fields := ⟨site,held.down,.scaled slot h k found heldScale.down⟩ :: fields
+            continue
+        | none => pure ()
+      | .lit _ => pure ()
     if let .reg slot := site.index then
       unless cursors.contains slot do cursors := cursors.insert slot (Loops.Cursor.read? p slot head body)
-    fields := ⟨site,held.down,← coverage? ranges site cursors⟩ :: fields
+    fields := ⟨site,held.down,← coverage? ranges spine site cursors⟩ :: fields
   guard (worthwhile fields)
   return fields.reverse
 
@@ -114,7 +233,7 @@ def Loop.ofSpine? (s : Loops.Spine p) (ranges : StoredWord.Plan p) (r : Loops.Re
   guard <| r.members.any fun pc => p.code[pc]! matches .step (.byteLoad ..) .. | .step (.byteStore ..) ..
   let trip ← unit.get
   let body := s.body
-  if let some fields := ordinaryFields? p ranges s.head body then return ⟨s,trip.down,fields,none,by simp⟩
+  if let some fields := ordinaryFields? p ranges s then return ⟨s,trip.down,fields,none,by simp⟩
   match ok : IndexedRows.analyze p s.head s.index body with
   | none => none
   | some rows =>

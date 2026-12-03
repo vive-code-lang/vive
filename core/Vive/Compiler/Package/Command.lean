@@ -147,6 +147,14 @@ private def run (mode input output : String) : IO PUnit := do
         (.ofList r.archiveWorkers) (if r.debugInfo == some true then some (r.sourceDirs.getD []) else none)
         (r.executable == some true && r.optimize) r.selection)
       pure (toJson result)
+    | "loops" => do
+      let paths : List String ← read input
+      let profiles ← paths.mapM fun path => do
+        let recipe : Recipe ← read path
+        let (_,l) ← IO.ofExcept recipe.prepare
+        let workers := l.planWorkers (PreparedTables.empty.words l.graph) (fun _ => none)
+        pure (recipe.symbol,JsonOutput.encode (LoopReport.packageProfiles workers))
+      return ← IO.FS.writeFile output (JsonOutput.object profiles).compress
     | "emit" => return ← emit input output
     | "emit-many" => do
       let paths : List (String × String) ← read input
@@ -181,7 +189,7 @@ def command (args : List String) : IO UInt32 := do
     | ["serve"] => serve
     | [mode,input,output] => run mode input output
     | _ =>
-      IO.eprintln "packageCore serve | admit|signature|contract|refresh|declarations|run|inspect|plan|emit|emit-many REQUEST OUTPUT"
+      IO.eprintln "packageCore serve | admit|signature|contract|refresh|declarations|run|inspect|plan|loops|emit|emit-many REQUEST OUTPUT"
       return (2 : UInt32)
     return (0 : UInt32)
   catch e => IO.eprintln (toString e); return (1 : UInt32)

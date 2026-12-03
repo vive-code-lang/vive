@@ -168,7 +168,8 @@ private proc fold_word in x:word y?:word ok = y err =
   shr b x 32
   add b b x
   and b b 0xffffffff
-  select.lt y x 0x8000000000000000 a b
+  mul t x 5
+  select.lt y t 0x8000000000000000 a b
   return ok
 end
 
