@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Lanes
 import Vive.Compiler.Correspondence.Lexical.Joining
 import Vive.Compiler.Correspondence.Lexical.Propagation
 import Vive.Compiler.Correspondence.Lexical.Pattern
@@ -273,6 +274,13 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
     return .withVar .subject item (.restrict shape branch)
   | .call op args =>
     match (fn.exprs[op.toSite.key]?).bind (·.call) with
+    | some .lanes =>
+      let some intrinsic := Surface.Lanes.parse? op | throw s!"unknown packed operator '{op.text}'"
+      let values ← args.mapM (read types fn)
+      let lanes ← intrinsic.arguments values.toList (.lit 0) fun
+        | .lit bits => Core.IR.LaneWidth.ofBits? bits.toNat
+        | _ => none
+      return .wordOp (.lanes intrinsic lanes.width) lanes.left lanes.right
     | some (.convert ty) =>
       if arity : args.size = 1 then
         let d ← scalarDomain types fn args[0].site

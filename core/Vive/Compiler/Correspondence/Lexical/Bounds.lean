@@ -172,11 +172,26 @@ def binary (op : Bin) (lx : Limits facts x) (ly : Limits facts y) : Limits facts
   | .shr => shr lx ly
   | _ => word _ _
 
-def divide (rem : Bool) (lx : Limits facts x) : Limits facts (.quotient rem x y) :=
-  upper lx.hi (fun f => by
-    cases rem <;> simp [Term.eval,div]
-    · exact Nat.le_trans (Nat.div_le_self ..) (lx.valid f).2
-    · exact Nat.le_trans (Nat.mod_le ..) (lx.valid f).2)
+def divide (rem : Bool) (lx : Limits facts x) (ly : Limits facts y) : Limits facts (.quotient rem x y) :=
+  if pos : 0 < ly.lo then
+    if yes : rem = true then
+      upper (min lx.hi (ly.hi - 1)) (fun {v} f => by
+        have lower := (ly.valid f).1
+        have bound := (ly.valid f).2
+        have small := Nat.mod_lt (x.eval v).toNat (Nat.lt_of_lt_of_le pos lower)
+        have le := Nat.le_trans (Nat.mod_le (x.eval v).toNat (y.eval v).toNat) (lx.valid f).2
+        simp only [Term.eval,div,yes,if_true,UInt64.toNat_mod]
+        omega)
+    else
+      upper (lx.hi / ly.lo) (fun {v} f => by
+        simp only [Term.eval,div,yes,if_false,UInt64.toNat_div]
+        apply Nat.le_trans (Nat.div_le_div_left (ly.valid f).1 pos)
+        exact (Nat.le_div_iff_mul_le pos).mpr (Nat.le_trans (Nat.div_mul_le_self ..) (lx.valid f).2))
+  else
+    upper lx.hi (fun f => by
+      cases rem <;> simp [Term.eval,div]
+      · exact Nat.le_trans (Nat.div_le_self ..) (lx.valid f).2
+      · exact Nat.le_trans (Nat.mod_le ..) (lx.valid f).2)
 
 def select (lx : Limits facts x) (ly : Limits facts y) : Limits facts (.select r a b x y) :=
   ⟨min lx.lo ly.lo,max lx.hi ly.hi,fun f => by
@@ -190,7 +205,7 @@ def infer (facts : Facts) : (t : Term) → Limits facts t
   | .input i => (word facts (.input i)).withFacts
   | .count side x => (upper (x := .count side x) 64 (fun {v} _ => side.count_le (x.eval v))).withFacts
   | .bin op x y => (binary op (infer facts x) (infer facts y)).withFacts
-  | .quotient b x _ => (divide b (infer facts x)).withFacts
+  | .quotient b x y => (divide b (infer facts x) (infer facts y)).withFacts
   | .select _ _ _ x y => (select (infer facts x) (infer facts y)).withFacts
 
 end Limits

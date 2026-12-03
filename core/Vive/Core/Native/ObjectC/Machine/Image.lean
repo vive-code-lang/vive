@@ -1,0 +1,78 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.ObjectC.Machine.Rules
+import Vive.Core.Typing
+import Vive.Core.Native.ObjectC.Unit
+
+namespace Vive.Core.Native.ObjectC.Machine
+open C.Objects.Machine (Code Block)
+open Reference (VacantLocals)
+
+/-- A Core view is carried by a const or mutable byte descriptor
+    independently of its logical stride. -/
+def declaration (ty : Ty) (name : String) := match ty with
+  | .bytes | .view false _ => name == "vv_bytes"
+  | .mutbytes | .view true _ => name == "vv_mutbytes"
+  | t => (stage (.scalar t)).any fun k => decide (C.Objects.Storage.named name = some k)
+
+def writable (vars : C.Objects.Machine.Vars) (p : C.Scalar.Place) :=
+  ((C.Objects.Machine.index vars p).bind (vars[·]?)).any fun v => !v.constant
+
+def writes (vs : C.Objects.Machine.Vars) : Block → Bool
+  | .ret .. | .jump .. | .branch .. => true
+  | .assign p .. | .byte _ {action := .load p, ..} |
+    .object (.fill p ..) | .object (.window p ..) | .object (.project p ..) | .object (.read p ..) => writable vs p
+  | .object (.write _ g ..) => C.Objects.Machine.kind vs g.view == some "vv_mutbytes"
+  | .byte .. => false
+
+def declarations (q : CheckedProc) (c : Code) :=
+  let vars := c.worker.vars
+  decide ((vars.map (·.name)).Nodup) && vars.length == q.decl.slots.length &&
+    (q.decl.slots.zip vars).all (fun (s,v) => declaration s.ty v.ty) &&
+    c.blocks.all (fun (_,b) => b.all (writes vars))
+
+def layout (q : CheckedProc) (c : Code) :=
+  c.worker.entry = C.label 0 ∧ q.decl.args.length = c.worker.params.length ∧
+    VacantLocals q c.worker.locals.length ∧ q.decl.nativeLeaf.isNone ∧ declarations q c
+
+instance : Decidable (layout q c) := by unfold layout; infer_instance
+
+def At (s : Scope) (q : CheckedProc) (c : Code) (pc : Nat) :=
+  ∃ i b, q.code[pc]? = some i ∧ c.fetch (C.label pc) = some b ∧ Rule q pc s i b
+
+private def check (plan : Analysis q) (s : Scope) (c : Code) (pc : Nat) : Check (PLift (At s q c pc)) :=
+  match read : q.code[pc]?, found : c.fetch (C.label pc) with
+  | some i,some block =>
+    match rule plan pc s i block with
+    | some ok => .ok ⟨⟨i,block,read,found,ok.down⟩⟩
+    | none => .error ⟨q.decl.name,some pc,"C block differs from the selected instruction"⟩
+  | _,_ => .error ⟨q.decl.name,some pc,"missing instruction or unrecognized C block"⟩
+
+structure Body (q : CheckedProc) (rs : List Record) (w : Code) : Prop where
+  entry : layout q w
+  code : ∀ pc ∈ List.range q.code.size, At (scope q rs w) q w pc
+
+theorem Body.site (body : Body q rs w) (fetch : q.code[pc]? = some ins) :
+    ∃ b, w.fetch (C.label pc) = some b ∧ Rule q pc (scope q rs w) ins b := by
+  obtain ⟨_,b,got,here,ok⟩ := body.code pc (List.mem_range.mpr (Array.getElem?_eq_some_iff.mp fetch).1)
+  cases Option.some.inj (got.symm.trans fetch)
+  exact ⟨b,here,ok⟩
+
+def validate (q : CheckedProc) (rs : List Record) (w : Code) : Check (PLift (Body q rs w)) := do
+  if h : layout q w then
+    let actual ← ObjectC.visit (check (q := q) {} (scope q rs w) w) (List.range q.code.size)
+    return ⟨⟨h,actual.down⟩⟩
+  else throw ⟨q.decl.name,none,"C worker entry or local declarations differ"⟩
+
+structure Image (p : Checked) (root symbol : String) (u : C.TranslationUnit) where
+  proc : CheckedProc
+  named : p.findProc? root = some proc
+  worker : Code
+  parsed : C.Objects.Machine.parse u symbol = some worker
+  fits : Body proc p.records worker
+
+def inspect (p : Checked) (root symbol : String) (u : C.TranslationUnit) : Check (Image p root symbol u) := do
+  match named : p.findProc? root, parsed : C.Objects.Machine.parse u symbol with
+  | some q,some w => return ⟨q,named,w,parsed,(← validate q p.records w).down⟩
+  | _,_ => throw ⟨root,none,s!"missing C worker {symbol}"⟩
+
+end Vive.Core.Native.ObjectC.Machine
