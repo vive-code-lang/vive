@@ -40,11 +40,12 @@ structure Arc where
   assign : Option (Nat × Form)
   deriving Inhabited
 
-def Arc.ofOp (slots : Nat) (op : Op) (ok : Bool) : Arc :=
-  ⟨writes .opaque op ok,result? slots op⟩
+def Arc.ofOp (slots : Nat) (op : Op) (ok : Bool) (inputs : Frames) : Arc :=
+  ⟨writes inputs op ok,result? slots op⟩
 
-def arcs (slots : Nat) : Instr → List (Nat × Arc)
-  | .step op yes no => [(yes,.ofOp slots op true),(no,.ofOp slots op false)]
+def arcs (slots : Nat) (ins : Instr) (inputs : Frames) : List (Nat × Arc) :=
+  match ins with
+  | .step op yes no => [(yes,.ofOp slots op true inputs),(no,.ofOp slots op false inputs)]
   | .jump dst => [(dst,⟨some [],none⟩)]
   | _ => []
 
@@ -57,6 +58,11 @@ def Equation.before? (g : Equation) (e : Arc) (back : Bool) : Option Equation :=
   let rest := g.now.plus (.term (.word d)) (-k)
   guard (rest.untouched changed)
   return equation (rest.plus f k) initial g.stride
+
+/-- Only named, exit-specific local formals can exempt an actual from
+    the write set. Empty requirements give the original opaque analysis. -/
+def frame (claims : List CallFrame.Claim) : Frames :=
+  ⟨{},Thunk.mk fun _ => .ofList claims⟩
 
 abbrev Guards := List (Nat × UInt64)
 
@@ -71,8 +77,8 @@ def Guards.destination (given : Guards) : Instr → Option Nat
 
 /-- Exclude a comparison edge only in a copy whose fixed words are
     checked for preservation on every internal transition. -/
-def guardedArcs (slots : Nat) (ins : Instr) (fixed : Guards) :=
-  let all := arcs slots ins
+def guardedArcs (slots : Nat) (ins : Instr) (fixed : Guards) (inputs : Frames) :=
+  let all := arcs slots ins inputs
   if fixed.isEmpty then all else
   match fixed.destination ins with
   | none => all
@@ -103,27 +109,27 @@ def singleEntry (p : CheckedProc) (head : Nat) (members : PCs) :=
       | _ => true
 
 def closed (p : CheckedProc) (head : Nat) (members : PCs) (given : Guards)
-    (table : Table) (views : List Nat) (narrow : Bool) :=
+    (table : Table) (views : List Nat) (narrow : Bool) (inputs : Frames) :=
   let fixed := if narrow then given else []
   let kept := if narrow then (given.map (·.1)) ++ views else views
   let slots := p.decl.slots.length
   (table.getD head []).all (·.enters given) &&
     members.toList.all fun pc => (p.code[pc]?).any fun ins =>
-      (guardedArcs slots ins fixed).all fun (dst,e) => !members.contains dst ||
+      (guardedArcs slots ins fixed inputs).all fun (dst,e) => !members.contains dst ||
         (e.changes.any (fun ds => kept.all (!ds.contains ·)) &&
           (table.getD dst []).all fun eq =>
             (eq.before? e (dst == head)).any ((table.getD pc []).contains ·))
 
-structure Trace (p : CheckedProc) (head : Nat) (members : PCs) (given : Guards) (views : List Nat) where
+structure Trace (p : CheckedProc) (head : Nat) (members : PCs) (given : Guards) (views : List Nat) (inputs : Frames) where
   rows : Table
   narrow : Bool
-  checked : closed p head members given rows views narrow
+  checked : closed p head members given rows views narrow inputs
 
 private abbrev Incoming := Std.HashMap Nat (List (Nat × Arc))
 
-private def incoming (p : CheckedProc) (members : PCs) (fixed : Guards) : Incoming :=
+private def incoming (p : CheckedProc) (members : PCs) (fixed : Guards) (inputs : Frames) : Incoming :=
   members.toList.foldl (init := {}) fun out pc =>
-    (guardedArcs p.decl.slots.length p.code[pc]! fixed).foldl (init := out) fun acc (dst,e) =>
+    (guardedArcs p.decl.slots.length p.code[pc]! fixed inputs).foldl (init := out) fun acc (dst,e) =>
       if members.contains dst then acc.insert dst ((pc,e) :: acc.getD dst []) else acc
 
 private partial def trace (edges : Incoming) (head : Nat) (active : List Nat) (given : Guards)
@@ -138,11 +144,11 @@ private partial def trace (edges : Incoming) (head : Nat) (active : List Nat) (g
   return rows
 
 def certify (p : CheckedProc) (head : Nat) (members : PCs) (given : Guards) (views : List Nat)
-    (demands : List (Nat × Equation)) : Option (Trace p head members given views) := do
+    (demands : List (Nat × Equation)) (inputs : Frames) : Option (Trace p head members given views inputs) := do
   let candidate := fun (narrow : Bool) => do
-    let edges := incoming p members (if narrow then given else [])
+    let edges := incoming p members (if narrow then given else []) inputs
     let rows ← demands.foldlM (fun rows (pc,g) => trace edges head [] given rows pc g) {}
-    if h : closed p head members given rows views narrow then some (Trace.mk rows narrow h) else none
+    if h : closed p head members given rows views narrow inputs then some (Trace.mk rows narrow h) else none
   (candidate false).orElse fun _ => if given.isEmpty then none else candidate true
 
 
@@ -179,7 +185,7 @@ def controls (p : CheckedProc) (t : Trip) (h : Nat) (members : PCs) : Bool :=
   !members.contains t.exit && t.body != t.exit &&
   if t.postTest then
     members.toList.all fun pc => pc == t.test ||
-      (p.code[pc]?).any (fun ins => (arcs p.decl.slots.length ins).all (·.1 != h))
+      (p.code[pc]?).any (fun ins => (arcs p.decl.slots.length ins .opaque).all (·.1 != h))
   else t.test == h && t.body != h
 
 def fieldAt (p : CheckedProc) (s : Span) : Option Equation := do
@@ -190,28 +196,29 @@ def fieldAt (p : CheckedProc) (s : Span) : Option Equation := do
 def records (p : CheckedProc) (rows : Table) (s : Span) :=
   (fieldAt p s).any (fun g => (rows.getD s.pc []).contains g)
 
-structure Schedule (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Guards) (spans : List Span) where
+structure Schedule (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Guards) (spans : List Span)
+    (inputs : Frames) where
   test : Test p t
   control : controls p t head members
-  trace : Trace p head members given (spans.map (·.view))
+  trace : Trace p head members given (spans.map (·.view)) inputs
   tested : test.counter ∈ trace.rows.getD t.test [] ∧ test.limit ∈ trace.rows.getD t.test []
   indexed : spans.all (records p trace.rows)
 
 private def schedule (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Guards)
-    (spans : List Span) (control : controls p t head members) (flip : Bool) :
-    Option (Schedule p head members t given spans) := do
+    (spans : List Span) (inputs : Frames) (control : controls p t head members) (flip : Bool) :
+    Option (Schedule p head members t given spans inputs) := do
   let test ← Test.read? p t flip
   let fields ← spans.mapM fun s => (fieldAt p s).map (s.pc,·)
   let cert ← certify p head members given (spans.map (·.view))
-    ((t.test,test.counter) :: (t.test,test.limit) :: fields)
+    ((t.test,test.counter) :: (t.test,test.limit) :: fields) inputs
   if hit : test.counter ∈ cert.rows.getD t.test [] ∧ test.limit ∈ cert.rows.getD t.test [] ∧
       spans.all (records p cert.rows) then return ⟨test,control,cert,⟨hit.1,hit.2.1⟩,hit.2.2⟩
   none
 
 def check (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Guards)
-    (spans : List Span) : Option (Schedule p head members t given spans) :=
+    (spans : List Span) (inputs : Frames) : Option (Schedule p head members t given spans inputs) :=
   if control : controls p t head members then
-    let tryOrder := schedule p head members t given spans control
+    let tryOrder := schedule p head members t given spans inputs control
     (tryOrder false).orElse fun _ => tryOrder true
   else none
 
@@ -221,16 +228,16 @@ def check (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Gua
 def zeroAt (slot : Nat) := (Form.literal 0).plus (.term (.word slot)) (-1)
 
 def Certified (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Guards)
-    (spans : List Span) : Prop :=
-  spans = [] ∨ Nonempty (Schedule p head members t given spans) ∨
+    (spans : List Span) (inputs : Frames := .opaque) : Prop :=
+  spans = [] ∨ Nonempty (Schedule p head members t given spans inputs) ∨
     AtEntry p head members [zeroAt t.counter] ∧
-    Nonempty (Schedule p head members t ((t.counter,0) :: given) spans)
+    Nonempty (Schedule p head members t ((t.counter,0) :: given) spans inputs)
 
 def validate (p : CheckedProc) (head : Nat) (members : PCs) (t : Trip) (given : Guards)
-    (spans : List Span) : Option (PLift (Certified p head members t given spans)) := do
+    (spans : List Span) (inputs : Frames := .opaque) : Option (PLift (Certified p head members t given spans inputs)) := do
   if empty : spans.isEmpty then return ⟨.inl (by simpa using empty)⟩
-  if let some c := check p head members t given spans then return ⟨.inr (.inl ⟨c⟩)⟩
-  let c ← check p head members t ((t.counter,0) :: given) spans
+  if let some c := check p head members t given spans inputs then return ⟨.inr (.inl ⟨c⟩)⟩
+  let c ← check p head members t ((t.counter,0) :: given) spans inputs
   let proof ← verifyEntry p head members [zeroAt t.counter]
   return ⟨.inr (.inr ⟨proof.down,⟨c⟩⟩)⟩
 

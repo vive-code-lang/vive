@@ -80,6 +80,8 @@ private def bounds (l : Native.Lowering) (root : String) (report : Native.Bounds
   let guards := ["Vive.Core.Native.GuardedAccess.selected","Vive.Core.Native.GuardedAccess.authorization",
     "Vive.Core.Native.Bounds.direct_dispatch","Vive.Core.Native.Bounds.full_access",
     "Vive.Core.Native.GuardedAccess.version_bound","Vive.Core.Native.GuardedAccess.stream_bound",
+    "Vive.Core.Native.GuardedAccess.selected_step","Vive.Core.Optimizer.Elision.Stream.execution",
+    "Vive.Core.Optimizer.Elision.Stream.active","Vive.Core.Optimizer.Elision.Stream.Segment.unrestricted",
     "Vive.Core.Native.GuardedAccess.lap_bound","Vive.Core.Native.GuardedAccess.point_bound",
     "Vive.Core.Native.GuardedAccess.read_bound","Vive.Core.Native.GuardedAccess.shared_bound",
     "Vive.Core.Loops.Affine.Point.packed_bound","Vive.Core.Loops.Ordered.Approved.bulk_bound",

@@ -7,7 +7,7 @@ namespace Vive.Core.Native
 open Vive.C (Statement)
 open Loops.Affine
 
-private def affineStep (e : Emitter) (cleanups : List (List Nat)) (sites : GuardedAccess.Sites e.proc) (entry pc : Nat) :
+private def affineStep (e : Emitter) (cleanups : List (List Nat)) (sites : GuardedAccess.Sites e.proc e.elisions.descriptors) (entry pc : Nat) :
     Result Statement := do
   let .step op yes no := e.proc.code[pc]! | throw "invalid affine body instruction"
   -- Neighbor fusion in the scalar emitter may jump to a subsequent PC.
@@ -31,7 +31,7 @@ private def affineFor (size : String) (it : Iterator) (body : Statement) : State
       "{\n" ++ s!"{a.stop} = {a.count} - {a.start} < {size} ? {a.count} : {a.start} + {size};\n" ++ body ++ "\n}"
 
 private def affineActions (e : Emitter) (plan : Loops.Affine.Plan e.proc)
-    (stage : Stage) (cleanups : List (List Nat)) (sites : GuardedAccess.Sites e.proc)
+    (stage : Stage) (cleanups : List (List Nat)) (sites : GuardedAccess.Sites e.proc e.elisions.descriptors)
     (code : Point.Code) : Result (List Statement) := do
   match code with
   | .done => return []

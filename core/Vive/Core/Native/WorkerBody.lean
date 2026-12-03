@@ -154,7 +154,7 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
   let mut versions := #[]
   let mut latches : Std.HashMap Nat (Loops.Implementation e.proc e.storedWords) := {}
   let mut gates : Std.HashMap String (String × (Option Nat → Bool)) := {}
-  let mut spanSites : GuardedAccess.Sites e.proc := {}
+  let mut spanSites : GuardedAccess.Sites e.proc e.elisions.descriptors := {}
   let mut declarations := #[]
   for o in choice.chosen do
     if o.entersFrom none then gates := gates.insert (label o.entry) (entryGate o.entry,o.entersFrom)
@@ -162,7 +162,8 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
     | .ordered (.shared r c) =>
       let flag := GuardedAccess.spanFlag r.header
       declarations := declarations.push (Statement.text s!"  bool {flag} = false;")
-      for access in c.spans.attach do spanSites := GuardedAccess.shared spanSites c access
+      if holds : c.supported e.elisions.descriptors then
+        for access in c.spans.attach do spanSites := GuardedAccess.shared spanSites c holds access
     | .version v =>
       versions := versions.push v
       gates := gates.insert (label v.header) (label (versionGate v e.proc.code.size),

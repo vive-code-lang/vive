@@ -142,6 +142,20 @@ private theorem visit (valid : Authorized prog plan) (path : Provider.History pr
     unfold observe
     rw [Range.call_other _ _ _ i (external_call valid found leaf checked)]
 
+/-- No provider promise is needed for a local preservation claim.
+    A bodyless call can only keep a slot absent from its actuals. -/
+theorem call_value (valid : Authorized prog plan)
+    (prepared : prepareCall s args ws = .ok (some (actual,parents)))
+    (found : prog.procs.find? (·.decl.name == name) = some q)
+    (done : (∃ ret, Provider.History prog policy grant q (entrySlots q actual) ret returned ∧
+                     q.code[ret]? = some (.ret ok)) ∨ q.decl.nativeLeaf.isSome)
+    (test : addressKept plan x.slot ok (.call name types args ws) = true) :
+    values (restoreArgs (moveArgs s args) args (restoreParents parents returned)) x = values s x := by
+  rcases done with ⟨_,path,exitAt⟩ | native
+  · exact observed (restored valid prepared found (visit valid path) exitAt test)
+  obtain ⟨_,leaf⟩ := Option.isSome_iff_exists.mp native
+  exact values_eq (Range.call_other _ _ _ _ (external_call valid found leaf test))
+
 def Frames.Valid (prog : Checked) (inputs : Frames) :=
   ReturnBounds.InputEvidence prog inputs.retained ∧ Authorized prog inputs.payload.get
 

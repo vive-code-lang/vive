@@ -159,28 +159,55 @@ def Counted.parameters (c : Counted) :=
     c.spans.toList.all representable
 
 structure Approved (p : CheckedProc) (r : Region) extends Counted where
+  requires : List CallFrame.Claim
   projection : Optimizer.Elision.Stream.Certified p r.header (members r) trip guards spans.toList
+    (Optimizer.Elision.Stream.frame requires)
   coverage : spans.toList.all (fit.protects p r trip)
   contiguous : bulk.all (Bulk.coveredBy spans)
   literals : toCounted.parameters
 
 instance : CoeOut (Approved p r) Counted := ⟨Approved.toCounted⟩
 
+def Approved.supported (c : Approved p r) (local_ : Thunk CallFrame.Plan) :=
+  c.requires.all fun k => local_.get.contains k
+
 /-- A merged gate may depend on an entry constant. If that constant
     cannot be proved, test the actual stream endpoints instead. -/
-private def individual (p : CheckedProc) (r : Region) (c : Counted)
-    (ok : Optimizer.Elision.Stream.Certified p r.header (members r) c.trip c.guards c.spans.toList)
+private def individual (p : CheckedProc) (r : Region) (c : Counted) (requires : List CallFrame.Claim)
+    (ok : Optimizer.Elision.Stream.Certified p r.header (members r) c.trip c.guards c.spans.toList
+      (Optimizer.Elision.Stream.frame requires))
     (contiguous : c.bulk.all (Bulk.coveredBy c.spans)) (literals : c.parameters) : Approved p r :=
-  ⟨{c with fit := {separate := c.spans}},ok,by
+  ⟨{c with fit := {separate := c.spans}},requires,ok,by
     apply List.all_eq_true.mpr
     intro span member
     exact Bool.or_eq_true_iff.mpr (.inl (decide_eq_true member)),contiguous,literals⟩
 
-def Counted.approve? (p : CheckedProc) (r : Region) (c : Counted) : Option (Approved p r) := do
-  let ok ← Optimizer.Elision.Stream.validate p r.header (members r) c.trip c.guards c.spans.toList
+/-- Retain only the concrete formals and outcomes that can carry one
+    of the indexed descriptors to another instruction in this loop. -/
+private def Counted.claims (c : Counted) (p : CheckedProc) (r : Region)
+    (local_ : Thunk CallFrame.Plan) : List CallFrame.Claim := Id.run do
+  let mut claims := []
+  for pc in r.members do
+    let .step (.call name _ args _) yes no := p.code[pc]! | continue
+    for (slot,formal) in args.zipIdx do
+      unless c.spans.any (·.view == slot) do continue
+      for (next,ok) in [(yes,true),(no,false)] do
+        let key := (name,formal,ok)
+        if r.contains next && local_.get.contains key then claims := key :: claims
+  return claims.eraseDups
+
+def Counted.approve? (p : CheckedProc) (r : Region) (c : Counted)
+    (local_ : Thunk CallFrame.Plan := Thunk.mk fun _ => {}) : Option (Approved p r) := do
   if valid : c.bulk.all (Bulk.coveredBy c.spans) ∧ c.parameters then
-    if covered : c.spans.toList.all (c.fit.protects p r c.trip) then return ⟨c,ok.down,covered,valid.1,valid.2⟩
-    return individual p r c ok.down valid.1 valid.2
+    let accept := fun (claims : List CallFrame.Claim) => do
+      let ok ← Optimizer.Elision.Stream.validate p r.header (members r) c.trip c.guards c.spans.toList
+        (Optimizer.Elision.Stream.frame claims)
+      if covered : c.spans.toList.all (c.fit.protects p r c.trip) then
+        return Approved.mk c claims ok.down covered valid.1 valid.2
+      return individual p r c claims ok.down valid.1 valid.2
+    if let some raw := accept [] then return raw
+    let claims := c.claims p r local_
+    if !claims.isEmpty then return ← accept claims
   none
 
 structure Shared (p : CheckedProc) (r : Region) extends Approved p r where
@@ -224,7 +251,7 @@ def Plan.sharedSpan? (plan : Plan p) : Option (Plan p) := do
   let inside := members r
   if safe : Optimizer.Elision.Stream.singleEntry p r.header inside ∧
       c.spans.toList.all (fun s => inside.contains s.pc) then
-    return .shared r ⟨individual p r c.toCounted c.projection c.contiguous c.literals,safe.1,safe.2⟩
+    return .shared r ⟨individual p r c.toCounted c.requires c.projection c.contiguous c.literals,safe.1,safe.2⟩
   none
 
 private def counted? (p : CheckedProc) (r : Region) (f : Facts p) (defs : Definitions p) (proved : Nat → Bool)
@@ -285,7 +312,7 @@ structure Decision (p : CheckedProc) where
 
 def select (program : Checked) (p : CheckedProc) (r : Region)
     (f : Facts p) (defs : Definitions p) (ordinary : Thunk (Facts p)) (proved : Nat → Bool)
-    (ranges : Thunk SSA.WordFacts.Context) : Decision p := Id.run do
+    (ranges : Thunk SSA.WordFacts.Context) (descriptors : Thunk CallFrame.Plan) : Decision p := Id.run do
   if let some map := elements? program p r.header then return {offer := some (.elements r map)}
   unless scalarRegion p r do return {}
   let motion := fun (m : Motion.Plan) => if m.items.isEmpty then none else some (Plan.motion (p := p) r m)
@@ -293,11 +320,11 @@ def select (program : Checked) (p : CheckedProc) (r : Region)
     if c.guards.isEmpty && c.spans.isEmpty && c.fields.probes.isEmpty &&
         !c.arithmetic.bounded && c.trip.step.natAbs == 1 then
       return {proved := c.arithmetic.tests, offer := motion c.motion}
-    if let some ready := c.approve? p r then return {offer := some (.counted r #[ready])}
+    if let some ready := c.approve? p r descriptors then return {offer := some (.counted r #[ready])}
   let mut variants := #[]
   for choice in (entryGuards p r).toList.take 4 do
     if let some c := counted? p r (defs.facts r (choice :: f.guards)) defs proved ranges then
-      if let some ready := c.approve? p r then variants := variants.push ready
+      if let some ready := c.approve? p r descriptors then variants := variants.push ready
   if !variants.isEmpty then return {offer := some (.counted r variants)}
   return {offer := motion (Motion.select defs r ordinary.get)}
 

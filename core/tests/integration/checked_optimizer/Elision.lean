@@ -182,6 +182,55 @@ end")
     return
   throw (IO.userError "lost the guarded one-byte stride")
 
+private def bodylessKeep (g : Checked) : Checked :=
+  {g with procs := g.procs.map fun q =>
+    if q.decl.name == "keep" then
+      let d := {q.decl with nativeLeaf := some (.linked {(default : LinkedCall) with symbol := "other"})}
+      CheckedProc.ofCode d #[] #[] #[] q.graph.calls
+    else q}
+
+/-- Payload writes keep the bound. Exchanging owners or replacing the
+    helper with a linked declaration invalidates this same loop offer. -/
+private def loopCall : IO Unit := do
+  let source := "private proc keep in table:owner other:owner ok = err =
+  locals temp:owner
+  store table 0 1 else exchange
+  return ok
+exchange:
+  move table temp
+  move other table
+  move temp other
+  return err
+end
+proc run in table:owner other:owner n:word out?:word ok = out err =
+  locals i:word x:word
+  set i 0
+head: call keep table other ?
+  load x table i ?
+  add i i 1
+  lt i n -> head done
+done: set out x
+  return ok
+end"
+  let g ← IO.ofExcept <| Vive.Compiler.fromSource source
+  let pr ← IO.ofExcept (run g "run")
+  let some w := pr.procedures.find? (·.proc.decl.name == "run") | throw (IO.userError "missing loop")
+  let changed ← IO.ofExcept <| Vive.Compiler.fromSource <| source.replace "return err" "return ok"
+  let linked := bodylessKeep g
+  for o in w.loops.offers do
+    let .ordered (.counted r #[c]) := o.implementation | continue
+    check (!c.requires.isEmpty && c.supported w.elisions.descriptors) "missed a preserving local return"
+    let rejoin := w.proc.withCode (w.proc.code.map fun
+      | .step (.call name ts args ws) yes _ => .step (.call name ts args ws) yes yes
+      | ins => ins)
+    check (c.toCounted.approve? rejoin r w.elisions.descriptors).isNone "ignored replacement on refusal"
+    for program in [changed,linked] do
+      let known := Elision.descriptors (CallFrame.bodies program) w.proc
+      check (!c.supported known && (c.toCounted.approve? w.proc r known).isNone)
+        "borrowed a stale preservation proof for an exchanged or imported owner"
+    return
+  throw (IO.userError "lost a stream across a payload write")
+
 private def reentry : IO Unit := do
   let g ← Vive.Compiler.load "tests/integration/ordered_loops/transfers.vive"
   let pr ← IO.ofExcept (run g "shared_spans")
@@ -231,17 +280,14 @@ private def specializedCall : IO Unit := do
   let [pc] := w.direct | throw (IO.userError "missing clamped entry")
   let .step (.call name _ args []) .. := w.proc.code[pc]! | throw (IO.userError "missing call")
   check (w.usesDirect pc name args [] && !w.usesDirect pc name args.reverse []) "aliased direct-call operands"
-  let linked := {g with procs := g.procs.map fun q =>
-    if q.decl.name == "keep" then
-      let d := {q.decl with nativeLeaf := some (.linked {(default : LinkedCall) with symbol := "other"})}
-      CheckedProc.ofCode d #[] #[] #[] q.graph.calls
-    else q}
+  let linked := bodylessKeep g
   let direct := fun p => (CallBounds.directCalls (CallBounds.plan p)).getD "run" []
   check (!(direct g).isEmpty && (direct linked).isEmpty) "trusted an absent body to preserve capacity"
 
 def main : IO Unit := do
   reentry
   fixedStride
+  loopCall
   specializedCall
   provider
   let g ← IO.ofExcept (Vive.Compiler.fromSource source)

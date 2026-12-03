@@ -232,7 +232,7 @@ def Emitter.invoke (e : Emitter) (plans : List (List Nat)) (pc yes no : Nat) (ca
     " " ++ cond "status" yes no ++ " }"
 
 def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
-    (body : Optimizer.Body) (gate : Option (GuardedAccess e.proc) := none)
+    (body : Optimizer.Body) (gate : Option (GuardedAccess e.proc e.elisions.descriptors) := none)
     (fitsBinary32 : Bool := false) : Result Statement := do
   let slotFn := fun i op => do return e.layout.slotFunction (← elemType e i) op
   let r := e.place

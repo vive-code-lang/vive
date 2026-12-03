@@ -193,7 +193,7 @@ def analyze (p : CheckedProc) (info : Info p) (effects : EffectPlan) (gaps : Gap
 def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
     (analysis : Analysis p) (recipes : Recipes p stored)
     (effects : EffectPlan) (storage : Thunk Storage.Prepared)
-    (proved : Nat → Bool) : Plans p stored := Id.run do
+    (descriptors : Thunk CallFrame.Plan) (proved : Nat → Bool) : Plans p stored := Id.run do
   let ⟨info,defs,facts,ordinary,entryBounds,words⟩ := analysis
   let work := Thunk.mk fun _ => Work.regions p info.directOwners (info.regions.map fun r => (r.header,r.parent))
   let regionWork := fun (r : Region) => Thunk.mk fun _ => work.get[info.directOwners[r.header]!]!
@@ -209,7 +209,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
   unless info.regions.isEmpty do
     for r in info.regions, f in facts, source in ordinary do
       let known := knownLaps f
-      let ordered := Ordered.select graph p r f defs source proved ranges
+      let ordered := Ordered.select graph p r f defs source proved ranges descriptors
       for pc in ordered.proved do wordTests := wordTests.insert pc
       if let some candidate := ordered.offer.bind (·.validated? replay) then
         offers := offers.push (orderedOffer candidate orderedCount known (regionWork r))

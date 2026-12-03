@@ -73,7 +73,7 @@ theorem Approved.access (c : Approved p r) (member : span ∈ c.spans.toList)
     (control : readArg init (.reg c.trip.counter) = .ok x) (stop : readArg init c.trip.limit = .ok z)
     (base : readArg init span.base = .ok b)
     (counted : c.trip.count? x.toNat z.toNat = some count) (gate : c.fit.passes init z.toNat count)
-    (path : Stream.Path p policy (members r) r.header init j span.pc s) (index : readArg s a.index = .ok v) :
+    (path : Stream.Path (Stream.frame c.requires) p policy (members r) r.header init j span.pc s) (index : readArg s a.index = .ok v) :
     j < count ∧ (v.toNat : Int) = span.index b.toNat j % 2^64 ∧ v.toNat + a.width ≤ extent s a.owner := by
   obtain ⟨width,visited,equal,addr⟩ := c.projection.address member code shape start passed control stop counted base path index
   have room := c.endpoint member shape start control stop base counted gate visited

@@ -55,6 +55,7 @@ def simple (p : CheckedProc) (inputs : InputPlan) (summary : EffectPlan) (enable
   then accessBounds p (effects p inputs summary .extent) else #[]
 
 structure Simple (p : CheckedProc) (graph : Checked) (inputs : InputPlan) where
+  bodies : {b // b = CallFrame.bodies graph}
   frames : Frames
   origin : frames = Frames.prepare (CallFrame.bodies graph) inputs p
   sites : Thunk (Sites p frames)
@@ -66,7 +67,7 @@ def Simple.bits (b : Simple p graph inputs) : Array Bool :=
 def start (p : CheckedProc) (graph : Checked) (inputs : InputPlan) (summary : EffectPlan) (enabled : Bool)
     (lookup : {b // b = CallFrame.bodies graph} := ⟨_,rfl⟩) : Simple p graph inputs :=
   let frames := Frames.prepare lookup.val inputs p
-  ⟨frames,congrArg (Frames.prepare · inputs p) lookup.property,Thunk.mk fun _ =>
+  ⟨lookup,frames,congrArg (Frames.prepare · inputs p) lookup.property,Thunk.mk fun _ =>
     let claims := (simple p inputs summary enabled).toList.zipIdx.filterMap fun (ok,pc) =>
       if ok then some pc else none
     selectSites p frames {} {} claims.toArray⟩
@@ -147,16 +148,26 @@ theorem accepted (e : Evidence w) (claims : Array BoundsAt)
   · exact (nonempty chosen.symm).elim
 
 /-- Validity is tied to this exact worker, including its guarded and full
-    variants. The proof erases, leaving one producer tag per instruction. -/
+    variants. Scalar sites retain one tag each. Loop versions share the
+    lazy proof search for local descriptor preservation. -/
 structure Table (w : CallBounds.Worker) where
+  descriptors : Thunk CallFrame.Plan
   data : Array BoundsAt
   checked : ∃ e : Evidence w, ∀ pc why, data[pc]? = some why → why ≠ .unknown → e.accepts pc why = true
 
+/-- A copied loop may keep an address across local calls even on a
+    payload-writing owner. Inspect only formals reached with an indexed
+    descriptor and share the result among all schedules of this worker. -/
+def descriptors (lookup : CallFrame.Bodies) (p : CheckedProc) : Thunk CallFrame.Plan :=
+  Thunk.mk fun _ =>
+    let views := Std.HashSet.ofList <| p.code.toList.filterMap fun ins => (Access.atInstr ins).map (·.owner)
+    CallFrame.inferFrom (addressBodies lookup) (CallFrame.forwards p.code views.contains)
+
 def validate (e : Evidence w) (claims : Array BoundsAt) : Table w :=
-  ⟨claims.mapIdx (decideAt e),e,fun _ _ => accepted e claims⟩
+  ⟨descriptors e.basic.bodies.val w.proc,claims.mapIdx (decideAt e),e,fun _ _ => accepted e claims⟩
 
 /-- The plan consumer may use exactly the graph, root and summaries with
-    which validation ran. The witness is erased and does not retain a graph. -/
+    which validation ran. The equality witness is erased. -/
 def Table.Issued (t : Table w) (graph : Checked) (root : String) (inputs : InputPlan) (summary : EffectPlan) : Prop :=
   ∃ e claims, t = validate e claims ∧ e.graph = graph ∧ e.extents.root = root ∧
     e.inputs = inputs ∧ e.summary = summary

@@ -14,7 +14,7 @@ open Instructions
 private def Emitter.copyLap (e : Emitter) (cleanups : List (List Nat)) (mode : Optimizer.Body)
     (loop : Loops.Spine e.proc) (name : Nat → String) (close : Statement)
     (redirect : Nat → Statement → Statement := fun _ s => s)
-    (reads : GuardedAccess.Sites e.proc := {}) (narrow tests : Std.HashSet Nat := {}) : Result Statement := do
+    (reads : GuardedAccess.Sites e.proc e.elisions.descriptors := {}) (narrow tests : Std.HashSet Nat := {}) : Result Statement := do
   let steps ← loop.pcs.mapM fun pc => do
     let stmt ← match e.proc.code[pc]! with
       | .step op yes no => do

@@ -1,4 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.BoundsProof
+import Vive.Core.Optimize.Elision.StreamCalls
 import Vive.Core.Native.GuardedAccess
 import Vive.Core.Optimize.Elision.Guarded
 import Vive.Core.Optimize.Elision.Shared
@@ -34,7 +36,8 @@ theorem selected (skip : omits active (resolve w pc op body gate).1)
       · simp [match_,fit,same,Option.filter,AccessBounds.of,omits] at skip
   · exact Or.inl rfl
 
-theorem version_bound (v : Version w.proc) (chosen : version? v pc = some g)
+theorem version_bound (v : Version w.proc) {g : GuardedAccess w.proc w.elisions.descriptors}
+    (chosen : version? v pc = some g)
     (skip : omits active (resolve w pc op body (version? v pc)).1) (emitted : Access.ofOp op = some a)
     (passed : Guard.passes start v.guard) (shape : w.proc.decl.slots.length ≤ start.size)
     (path : (v.guard.scope v.region).Path w.proc policy start pc s)
@@ -43,36 +46,63 @@ theorem version_bound (v : Version w.proc) (chosen : version? v pc = some g)
   have used : v.unchecked pc := by unfold version? at chosen; split at chosen <;> first | assumption | contradiction
   exact v.unchecked_sound passed shape path used (selected skip emitted).1 index storage.extent
 
+private theorem issued_descriptors (issued : w.elisions.Issued graph root inputs summaries) :
+    Elision.Authorized graph w.elisions.descriptors.get := by
+  obtain ⟨e,claims,checked,rfl,_⟩ := issued
+  rw [checked]
+  simp only [Elision.validate,Elision.descriptors,e.basic.bodies.property,Thunk.get,CallFrame.inferFrom]
+  unfold Elision.Authorized
+  split
+  · simp [CallFrame.closed]
+  · exact CallFrame.solve_closed
+
+open Elision.Stream (Event Step Segment frame)
+
+/-- The actual worker selected after lowering authorizes these exact
+    formal positions and exits. Provider outputs remain arbitrary. -/
+theorem selected_step
+    (ran : Lowering.prepare graph entry names observe fresh loans layout inputs policy opts separate imports abi = .ok l)
+    (worker : q ∈ (l.planWorkers reader_ kernels).workers)
+    (c : Loops.Ordered.Approved q.proc r) (holds : c.supported q.elisions.descriptors)
+    (event : Event l.graph policy_ supply q.proc pc s dst t) :
+    Step (frame c.requires) q.proc policy_ pc s dst t :=
+  event.project (issued_descriptors ((Bounds.prepared ran).selected worker)) holds
+
 /-- A guarded ordered site receives the span together with its membership
     proof. This also binds moving cursors to the original word operand. -/
-theorem stream_bound (c : Loops.Ordered.Approved w.proc r) (field : {s // s ∈ c.spans})
-    (skip : omits active (resolve w field.val.pc op body (stream sites c field cursor_)[field.val.pc]?).1)
+theorem stream_bound
+    (ran : Lowering.prepare graph entry names observe fresh loans layout inputs profile opts separate imports abi = .ok l)
+    (worker : q ∈ (l.planWorkers reader_ kernels).workers)
+    (c : Loops.Ordered.Approved q.proc r) (holds : c.supported q.elisions.descriptors)
+    (field : {s // s ∈ c.spans})
+    (skip : omits active (resolve q.toProcedure field.val.pc op body (stream sites c holds field cursor_)[field.val.pc]?).1)
     (emitted : Access.ofOp op = some a)
-    (shape : w.proc.decl.slots.length ≤ init.size) (start : Elision.Entered w.proc r.header (Loops.Ordered.members r) policy init)
+    (shape : q.proc.decl.slots.length ≤ init.size) (start : Elision.Entered q.proc r.header (Loops.Ordered.members r) policy init)
     (passed : Elision.Stream.Guarded c.guards init)
     (control : readArg init (.reg c.trip.counter) = .ok x) (stop : readArg init c.trip.limit = .ok z)
     (base : readArg init field.val.base = .ok b)
     (counted : c.trip.count? x.toNat z.toNat = some count) (gate : c.fit.passes init z.toNat count)
-    (path : Elision.Stream.Path w.proc policy (Loops.Ordered.members r) r.header init j field.val.pc s)
+    (path : Segment (Event l.graph policy supply q.proc) (Loops.Ordered.members r) r.header init j field.val.pc s)
     (index : readArg s a.index = .ok value) (storage : Elision.Storage s a.owner a.kind n) :
     j < count ∧ value = field.val.cursor b j ∧ value.toNat + a.width ≤ n := by
   have actual := c.access (Array.mem_toList_iff.mpr field.property) (selected skip emitted).1
-    shape start passed control stop base counted gate path index
+    shape start passed control stop base counted gate (path.map (selected_step ran worker c holds)) index
   refine ⟨actual.1,UInt64.toNat_inj.mp ?_,by simpa only [storage.extent] using actual.2.2⟩
   exact Int.ofNat.inj (actual.2.1.trans (field.val.cursor_address b j).symm)
 
 
-theorem lap_sites (loop : CountedAccess.Loop p stored) (hit : (lap loop)[pc]? = some g) :
+theorem lap_sites (loop : CountedAccess.Loop p stored) {g : GuardedAccess p known} (hit : (lap loop)[pc]? = some g) :
     (∃ field ∈ loop.fields, field.pc = pc) ∨ (∃ rows, loop.rows = some rows ∧ pc ∈ rows.reads) := by
-  have mem : pc ∈ lap loop := by
-    by_cases h : pc ∈ lap loop
+  have mem : pc ∈ lap (known := known) loop := by
+    by_cases h : pc ∈ lap (known := known) loop
     · exact h
     rw [Std.HashMap.getElem?_eq_none h] at hit
     contradiction
   simp [lap,reads,Std.HashMap.mem_ofList,List.contains_iff_mem,List.mem_map,List.mem_flatMap] at mem
   exact mem
 
-theorem lap_bound (loop : CountedAccess.Loop w.proc stored) (hit : (lap loop)[pc]? = some g)
+theorem lap_bound (loop : CountedAccess.Loop w.proc stored) {g : GuardedAccess w.proc w.elisions.descriptors}
+    (hit : (lap loop)[pc]? = some g)
     (skip : omits check (resolve w pc op body (lap loop)[pc]?).1) (emitted : Access.ofOp op = some a)
     (spine : Loops.Spine.read? w.proc region = some loop.toSpine)
     (visit : Analysis.Visit (RawStep w.proc policy) start loop.head init)
@@ -126,13 +156,17 @@ theorem read_bound (w : Optimizer.Procedure) (layout : ByteLayout)
 
 /-- If the independent worker table does not cover a shared site, every
     omission uses the flag established on its latest external entry. -/
-theorem shared_bound (c : Loops.Ordered.Shared w.proc r) (field : {s // s ∈ c.spans})
-    (skip : omits active (resolve w field.val.pc op body
-      (shared sites c field)[field.val.pc]?).1)
-    (address : Access.ofOp op = some a) (shape : w.proc.decl.slots.length ≤ start.size)
-    (path : c.Visit policy start field.val.pc s (active (spanFlag r.header)))
+theorem shared_bound
+    (ran : Lowering.prepare graph entry names observe fresh loans layout inputs profile opts separate imports abi = .ok l)
+    (worker : q ∈ (l.planWorkers reader_ kernels).workers)
+    (c : Loops.Ordered.Shared q.proc r) (holds : c.supported q.elisions.descriptors)
+    (field : {s // s ∈ c.spans})
+    (skip : omits active (resolve q.toProcedure field.val.pc op body
+      (shared sites c holds field)[field.val.pc]?).1)
+    (address : Access.ofOp op = some a) (shape : q.proc.decl.slots.length ≤ start.size)
+    (path : c.Flag (Event l.graph policy supply q.proc) start field.val.pc s (active (spanFlag r.header)))
     (index : readArg s a.index = .ok i) (storage : Elision.Storage s a.owner a.kind size) :
-    w.inBounds field.val.pc body = true ∨ i.toNat + a.width ≤ size := by
+    q.inBounds field.val.pc body = true ∨ i.toNat + a.width ≤ size := by
   obtain ⟨site,ordinary | ⟨flag,picked,_,on⟩⟩ := selected skip address
   · exact .inl ordinary
   right
@@ -140,10 +174,10 @@ theorem shared_bound (c : Loops.Ordered.Shared w.proc r) (field : {s // s ∈ c.
   subst flag
   change active (spanFlag r.header) = true at on
   rw [on] at path
-  simpa [storage.extent] using c.safe (Array.mem_toList_iff.mpr field.property) shape path site index
+  simpa [storage.extent] using c.safe (Array.mem_toList_iff.mpr field.property) shape (path.map (selected_step ran worker c.toApproved holds)) site index
 
 
-private theorem flagged {flag : Option String} (origin : Origin p pc flag cursor_) (some_ : flag.isSome) : cursor_ = none := by
+private theorem flagged {flag : Option String} (origin : Origin p known pc flag cursor_) (some_ : flag.isSome) : cursor_ = none := by
   cases origin <;> first | contradiction | rfl
 
 /-- A changed cursor always comes from an active guarded origin.
@@ -153,7 +187,7 @@ theorem authorization (skip : omits active (resolve w pc op body gate).1) (emitt
     w.proc.code[pc]?.bind Access.atInstr = some a ∧
     (((resolve w pc op body none).1 = .proved ∧ (resolve w pc op body gate).2 = none) ∨
       ∃ g, gate = some g ∧ g.pc = pc ∧ g.flag.all active ∧
-        Origin w.proc pc g.flag (resolve w pc op body gate).2) := by
+        Origin w.proc w.elisions.descriptors pc g.flag (resolve w pc op body gate).2) := by
   obtain ⟨site,used⟩ := selected skip emitted
   have same : Elision.sameAddress w.proc pc op := by simp [Elision.sameAddress,emitted,site]
   refine ⟨site,?_⟩

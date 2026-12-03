@@ -88,12 +88,12 @@ def Arc.applies (e : Arc) (s t : Values) :=
   (∀ ds, e.changes = some ds → ∀ x : Variable, x.slot ∉ ds → t x = s x) ∧
   (∀ d f, e.assign = some (d,f) → t (.word d) % 2^64 = f.eval s % 2^64)
 
-private theorem stepped {b : Bool} :
-    (if b then yes else no, Arc.ofOp n op b) ∈ arcs n (.step op yes no) := by
+theorem stepped {b : Bool} :
+    (if b then yes else no, Arc.ofOp n op b inputs) ∈ arcs n (.step op yes no) inputs := by
   cases b <;> simp [arcs]
 
 theorem projected (step : RawStep p policy pc s dst t) (shape : p.decl.slots.length ≤ s.size) :
-    s.size = t.size ∧ ∃ ins e, p.code[pc]? = some ins ∧ (dst,e) ∈ arcs p.decl.slots.length ins ∧
+    s.size = t.size ∧ ∃ ins e, p.code[pc]? = some ins ∧ (dst,e) ∈ arcs p.decl.slots.length ins .opaque ∧
       e.applies (values s) (values t) := by
   cases step with
   | jump atPC => exact ⟨rfl,_,_,atPC,List.mem_cons_self,fun _ _ _ _ => rfl,by simp⟩
@@ -140,12 +140,52 @@ theorem Equation.advance (real : Arc.applies arc s t) (check : g.before? arc bac
     omega
 
 
-inductive Path (p : CheckedProc) (policy : RunPolicy) (members : PCs) (head : Nat) (init : Slots) :
+/-- The physical edge still comes from the original control flow. Only a
+    returning call can need stronger frame evidence than a raw step. -/
+structure Step (inputs : Frames) (p : CheckedProc) (policy : RunPolicy) (pc : Nat) (s : Slots)
+    (dst : Nat) (t : Slots) : Prop where
+  raw : RawStep p policy pc s dst t
+  applies : p.decl.slots.length ≤ s.size →
+    ∃ ins e, p.code[pc]? = some ins ∧ (dst,e) ∈ arcs p.decl.slots.length ins inputs ∧
+      e.applies (values s) (values t)
+
+theorem Step.unrestricted (step : RawStep p policy pc s dst t) : Step .opaque p policy pc s dst t :=
+  ⟨step,fun shape => (projected step shape).2⟩
+
+abbrev Relation := Nat → Slots → Nat → Slots → Prop
+inductive Segment (exec : Relation) (members : PCs) (head : Nat) (init : Slots) :
     Nat → Nat → Slots → Prop where
-  | enter : Path p policy members head init 0 head init
-  | edge (prior : Path p policy members head init j pc s) (here : members.contains pc) (there : members.contains dst)
-      (step : RawStep p policy pc s dst t) :
-      Path p policy members head init (if dst == head then j+1 else j) dst t
+  | enter : Segment exec members head init 0 head init
+  | edge (prior : Segment exec members head init j pc s) (here : members.contains pc) (there : members.contains dst)
+      (step : exec pc s dst t) :
+      Segment exec members head init (if dst == head then j+1 else j) dst t
+
+abbrev Path inputs p policy := Segment (Step inputs p policy)
+
+theorem Segment.map (path : Segment exec members head init j pc s)
+    (trace : ∀ {i a j b}, exec i a j b → next i a j b) :
+    Segment next members head init j pc s := by
+  induction path with
+  | enter => exact .enter
+  | edge _ here there edge ih => exact .edge ih here there (trace edge)
+
+theorem external (single : singleEntry p head members) (edge : RawStep p policy pc s dst t)
+    (outside : members.contains pc = false) (inside : members.contains dst) : dst = head := by
+  have all := (Bool.and_eq_true_iff.mp single).2
+  have lands (ins : Instr) (hit : p.code[pc]? = some ins) :=
+    List.all_eq_true.mp all (ins,pc) (List.mem_zipIdx_iff_getElem?.mpr (by simpa using hit))
+  cases edge with
+  | jump site => simpa [outside,inside] using lands _ site
+  | windowRefused site | denied site _ =>
+    have both := lands _ site
+    simp only [outside,Bool.false_or,Bool.and_eq_true] at both
+    simpa [inside] using both.2
+  | op site _ | scheduled site _ | call site _ _ =>
+    have both := lands _ site
+    simp only [outside,Bool.false_or,Bool.and_eq_true] at both
+    split at inside <;> rename_i outcome
+    · simpa [inside,outcome] using both.1
+    · simpa [inside,outcome] using both.2
 
 def Guarded (given : Guards) (slots : Slots) :=
   ∀ i w, given.lookup i = some w → readArg slots (.reg i) = .ok w
@@ -179,20 +219,20 @@ private theorem Guards.destination_eq (ok : fixed.Fixed s) (step : RawStep p pol
     exact Option.some.inj done
 
 private theorem admitted_arc (step : RawStep p policy pc s dst t) (site : p.code[pc]? = some ins)
-    (hit : (dst,e) ∈ arcs len ins) (guarded : Guards.Fixed given s) :
-    (dst,e) ∈ guardedArcs len ins given := by
+    (hit : (dst,e) ∈ arcs len ins inputs) (guarded : Guards.Fixed given s) :
+    (dst,e) ∈ guardedArcs len ins given inputs := by
   unfold guardedArcs; dsimp only; split
   · exact hit
   cases found : given.destination ins with
   | none => exact hit
   | some target => exact List.mem_filter.mpr ⟨hit,beq_iff_eq.mpr (Guards.destination_eq guarded step site found)⟩
 
-def Trace.observes (c : Trace p head members given views) (init : Slots) (j pc : Nat) (s : Slots) :=
+def Trace.observes (c : Trace p head members given views inputs) (init : Slots) (j pc : Nat) (s : Slots) :=
   (∀ v ∈ views, extent s v = extent init v) ∧
     ∀ g ∈ c.rows.getD pc [], g.holds (values s) (values init) j
 
-theorem Trace.facts (c : Trace p head members given views) (shape : p.decl.slots.length ≤ init.size)
-    (passed : Guarded given init) (path : Path p policy members head init j pc s) :
+theorem Trace.facts (c : Trace p head members given views inputs) (shape : p.decl.slots.length ≤ init.size)
+    (passed : Guarded given init) (path : Path inputs p policy members head init j pc s) :
     c.observes init j pc s := by
   obtain ⟨start,checked⟩ := Bool.and_eq_true_iff.mp c.checked
   let fixed := if c.narrow then given else []
@@ -207,10 +247,11 @@ theorem Trace.facts (c : Trace p head members given views) (shape : p.decl.slots
     · exact arrived
     · simp [Guards.Fixed]
   | @edge j pc s dst t _ here there step prior =>
-    obtain ⟨size,ins,e,access,edge,actual⟩ := projected step prior.1
+    obtain ⟨ins,e,access,edge,actual⟩ := step.applies prior.1
+    have size := Elision.same_size step.raw
     have list := List.all_eq_true.mp checked pc (by simpa using here)
     simp only [access,Option.any_some] at list
-    have ok := List.all_eq_true.mp list (dst,e) (admitted_arc step access edge prior.2.1)
+    have ok := List.all_eq_true.mp list (dst,e) (admitted_arc step.raw access edge prior.2.1)
     simp only [there,Bool.not_true,Bool.false_or,Bool.and_eq_true] at ok
     have held (v : Variable) (member : v.slot ∈ kept) : values t v = values s v := by
       cases writes_ : e.changes with
@@ -266,12 +307,12 @@ private theorem test_active (test : Test p t) (step : RawStep p policy pc s dst 
     · exact ⟨a,b,left_,right_,h⟩
     · exact ⟨b,a,right_,left_,IR.WordRelation.flip_sound h⟩
 
-private theorem Schedule.before_last (c : Schedule p head members t given spans)
+private theorem Schedule.before_last (c : Schedule p head members t given spans inputs)
     (shape : p.decl.slots.length ≤ init.size) (passed : Guarded given init)
     (control : readArg init (.reg t.counter) = .ok x) (limit : readArg init t.limit = .ok z)
     (finalTest : ¬t.testHolds x.toNat z.toNat k)
     (inWord : let i := (x.toNat:Int)+t.phase+(k:Int)*t.step; 0 ≤ i ∧ i < UInt64.size)
-    (path : Path p policy members head init j pc s) (step : RawStep p policy pc s dst y)
+    (path : Path inputs p policy members head init j pc s) (step : RawStep p policy pc s dst y)
     (site : pc = t.test) (inside : dst ≠ t.exit) : j ≠ k := by
   intro eq; subst j; subst pc
   obtain ⟨_,a,b,left_,right_,continues⟩ := test_active c.test step rfl inside
@@ -290,20 +331,20 @@ private theorem Schedule.before_last (c : Schedule p head members t given spans)
   exact finalTest (t.active_of_word continues countEq)
 
 
-private theorem Path.size (path : Path p policy members head init j pc s) : s.size = init.size := by
+private theorem Path.size (path : Path inputs p policy members head init j pc s) : s.size = init.size := by
   induction path with
   | enter => rfl
-  | edge _ _ _ raw prior =>
-    exact (Elision.same_size raw).symm.trans prior
+  | edge _ _ _ step prior =>
+    exact (Elision.same_size step.raw).symm.trans prior
 
 /-- An original comparison must be taken between successive visits.
     The last comparison cannot take the continuation, even if earlier
     words wrapped or side exits were interspersed. -/
-theorem Schedule.visits (c : Schedule p head members t given spans)
+theorem Schedule.visits (c : Schedule p head members t given spans inputs)
     (shape : p.decl.slots.length ≤ init.size) (passed : Guarded given init)
     (control : readArg init (.reg t.counter) = .ok x) (limit : readArg init t.limit = .ok z)
     (counted : t.count? x.toNat z.toNat = some count)
-    (path : Path p policy members head init j pc s) (used : pc ≠ t.test) : j < count := by
+    (path : Path inputs p policy members head init j pc s) (used : pc ≠ t.test) : j < count := by
   obtain ⟨k,endAt,_,done⟩ := t.count_visits counted
   have inWord := t.last_in_word counted endAt
   obtain ⟨flags,cycle⟩ := Bool.and_eq_true_iff.mp c.control
@@ -320,7 +361,7 @@ theorem Schedule.visits (c : Schedule p head members t given spans)
   | @edge j pc s dst y path here there step prior =>
     have inside : dst ≠ t.exit := by intro eq; rw [eq,outside] at there; contradiction
     have active_ (test : pc = t.test) : j < k := by
-      have := c.before_last shape passed control limit done inWord path step test inside
+      have := c.before_last shape passed control limit done inWord path step.raw test inside
       omega
     cases post : t.postTest
     · simp only [post,Bool.false_eq_true,if_false,Bool.and_eq_true,beq_iff_eq] at cycle
@@ -337,13 +378,13 @@ theorem Schedule.visits (c : Schedule p head members t given spans)
         rcases Bool.or_eq_true_iff.mp hit with test|away
         · have := active_ (beq_iff_eq.mp test)
           simp [loops]; omega
-        · obtain ⟨_,ins,e,code,edge,_⟩ := projected step (by rwa [path.size])
+        · obtain ⟨_,ins,e,code,edge,_⟩ := projected step.raw (by rwa [Path.size path])
           simp only [code,Option.any_some] at away
           have := List.all_eq_true.mp away (dst,e) edge
           simp [loops] at this
       · simpa [loops] using prior.1
 
-theorem Schedule.site (c : Schedule p head members t given spans) (member : span ∈ spans)
+theorem Schedule.site (c : Schedule p head members t given spans inputs) (member : span ∈ spans)
     (code : p.code[span.pc]?.bind Access.atInstr = some a) :
     span.pc ≠ t.test ∧ a.owner = span.view ∧ a.width = span.width ∧
       atField span a ∈ c.trace.rows.getD span.pc [] := by
@@ -357,13 +398,13 @@ theorem Schedule.site (c : Schedule p head members t given spans) (member : span
 
 /-- Extent and the complete source address agree with the stream.
     Substituting the native cursor therefore addresses the same element. -/
-theorem Schedule.address (c : Schedule p head members t given spans) (member : span ∈ spans)
+theorem Schedule.address (c : Schedule p head members t given spans inputs) (member : span ∈ spans)
     (code : p.code[span.pc]?.bind Access.atInstr = some a)
     (shape : p.decl.slots.length ≤ init.size) (passed : Guarded given init)
     (control : readArg init (.reg t.counter) = .ok x) (limit : readArg init t.limit = .ok z)
     (counted : t.count? x.toNat z.toNat = some count)
     (base : readArg init span.base = .ok b)
-    (path : Path p policy members head init j span.pc s) (index : readArg s a.index = .ok v) :
+    (path : Path inputs p policy members head init j span.pc s) (index : readArg s a.index = .ok v) :
     j < count ∧ extent s a.owner = extent init span.view ∧
       (v.toNat : Int) = span.index b.toNat j % 2^64 := by
   obtain ⟨away,owner,_,exact_⟩ := c.site member code
@@ -376,14 +417,14 @@ theorem Schedule.address (c : Schedule p head members t given spans) (member : s
   omega
 
 
-theorem Certified.address (cert : Certified p head members t given spans) (member : span ∈ spans)
+theorem Certified.address (cert : Certified p head members t given spans inputs) (member : span ∈ spans)
     (code : p.code[span.pc]?.bind Access.atInstr = some a)
     (shape : p.decl.slots.length ≤ init.size) (entered : Entered p head members policy init)
     (passed : Guarded given init)
     (control : readArg init (.reg t.counter) = .ok x) (limit : readArg init t.limit = .ok z)
     (counted : t.count? x.toNat z.toNat = some count)
     (base : readArg init span.base = .ok b)
-    (path : Path p policy members head init j span.pc s) (index : readArg s a.index = .ok v) :
+    (path : Path inputs p policy members head init j span.pc s) (index : readArg s a.index = .ok v) :
     a.width = span.width ∧ j < count ∧ extent s a.owner = extent init span.view ∧
       (v.toNat : Int) = span.index b.toNat j % 2^64 := by
   rcases cert with none | ⟨⟨cert⟩⟩ | ⟨entry,⟨cert⟩⟩

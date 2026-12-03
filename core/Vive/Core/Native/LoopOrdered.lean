@@ -176,7 +176,8 @@ private def preflight (e : Emitter) (c : Counted) (flag : String) (minimum : Nat
   Statement.text ("{ uint64_t laps;\n" ++ flag ++ " = " ++ countedGuard e c minimum ++ ";\n}")
 
 private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
-    (region : Region) (c : Approved e.proc region) (version minimum : Nat) : Result Statement := do
+    (region : Region) (c : Approved e.proc region) (holds : c.supported e.elisions.descriptors)
+    (version minimum : Nat) : Result Statement := do
   let t := c.trip
   if let some bulk := c.bulk then
     return Statement.join "\n" ["{ uint64_t laps;", "if (" ++ countedGuard e c minimum ++ ") {",
@@ -187,7 +188,7 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
   if c.motion.items.isEmpty then
     let names := region.members.foldl (init := ({} : Std.HashMap String String)) fun m pc =>
       m.insert (label pc) (block pc)
-    let bounded := c.spans.attach.foldl (fun sites s => GuardedAccess.stream sites c s) {}
+    let bounded := c.spans.attach.foldl (fun sites s => GuardedAccess.stream sites c holds s) {}
     let body ← region.members.mapM fun pc => do
       let stmt ← match e.proc.code[pc]! with
         | .jump dst => pure (go dst)
@@ -204,13 +205,13 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
     m.insert (label pc) (if pc == region.header then next else block pc)
   let rename := fun name => names.getD name name
   let mut positions : Std.HashMap (Arg × Int × Int × Int) String := {}
-  let mut sites : GuardedAccess.Sites e.proc := {}
+  let mut sites : GuardedAccess.Sites e.proc e.elisions.descriptors := {}
   let mut cursors : Array (String × Span) := #[]
   for field in c.spans.attach do
     let s := field.val
     let original := (Optimizer.Access.atInstr e.proc.code[s.pc]!).map (·.index)
     if s.scale == 1 && s.offset == 0 && original == some s.base then
-      sites := GuardedAccess.stream sites c field (some (e.arg s.base))
+      sites := GuardedAccess.stream sites c holds field (some (e.arg s.base))
       continue
     let key := (s.base,s.scale,s.offset,s.step)
     let position ← match positions[key]? with
@@ -220,7 +221,7 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
         cursors := cursors.push (name,s)
         positions := positions.insert key name
         pure name
-    sites := GuardedAccess.stream sites c field (some position)
+    sites := GuardedAccess.stream sites c holds field (some position)
   let mut body : Array Statement := #[
     "{ uint64_t laps;", "if (" ++ countedGuard e c minimum ++ ") {"]
   for (name,s) in cursors do body := body.push s!"uint64_t {name} = {firstIndex e s};"
@@ -296,7 +297,9 @@ def render (e : Emitter) (cleanup : List (List Nat)) (mode : Optimizer.Body)
   | .motion region scratch => emitMotion e cleanup mode region scratch
   | .elements region m => emitElements e cleanup mode region m minimum
   | .counted region variants => do
-    let code ← variants.toList.zipIdx.mapM fun (c,i) => emitCounted e cleanup mode region c i minimum
+    let code ← variants.toList.zipIdx.mapM fun (c,i) =>
+      if holds : c.supported e.elisions.descriptors then emitCounted e cleanup mode region c holds i minimum
+      else pure (Statement.text "")
     return Statement.join "\n" code
 
 end Vive.Core.Native.LoopOrdered
