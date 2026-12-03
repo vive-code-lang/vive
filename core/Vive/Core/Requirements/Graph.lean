@@ -156,6 +156,10 @@ def indexCalls (edges : List (String × Call)) : Std.HashMap String (List Call) 
 def Graph.ofBodies (bodies : List Body) : Graph :=
   ⟨bodies.flatMap (·.roots), indexCalls (bodies.flatMap (·.calls))⟩
 
+def Graph.seeded (bodies : List Body) (seeds : List Fact) : Graph :=
+  let graph := Graph.ofBodies bodies
+  {graph with roots := seeds ++ graph.roots}
+
 def Call.actuals (c : Call) : Predicate → List Predicate
   | .property k (.var n) =>
     c.bindings.filterMap fun (param,t) => if param == n then some (.property k t) else none
@@ -207,7 +211,7 @@ private def expand (g : Graph) (p : Context) (f : Fact)
   match h : g.consequences p f with
   | .error err => throw err
   | .ok children =>
-    let item : Expanded g p f.semantic := ⟨children,fun x same => (sameConsequences g p same).trans h⟩
+    let item : Expanded g p f.semantic := ⟨children,fun _ same => (sameConsequences g p same).trans h⟩
     return (item,cache.insert f.semantic item)
 
 /-- Two source witnesses can establish the same obligation. Preserve both in
@@ -229,7 +233,7 @@ private def traverse (g : Graph) (p : Context) (pending visited : List Fact) (se
           (value.property f rfl) (tail.property fs ok)⟩
 partial_fixpoint
 
-private def Graph.facts (g : Graph) (p : Context) : Result (List Fact) :=
+def Graph.facts (g : Graph) (p : Context) : Result (List Fact) :=
   ((traverse g p g.roots [] ⟨{},fun _ => by simp⟩ {}).getD
     ⟨.error "",fun _ h => by cases h⟩).val
 
@@ -256,5 +260,89 @@ def Table.ofFacts (facts : List Fact) : Table :=
 
 def Graph.solve (g : Graph) (p : Context) : Result Table := do
   return Table.ofFacts (← g.facts p)
+
+private theorem expansion (g : Graph) (p : Context) (f : Fact) (cache) :
+    (expand g p f cache).map (·.1.val) = g.consequences p f := by
+  cases h : cache.get? f.semantic with
+  | some item =>
+    simp only [expand,h]
+    exact (item.property f rfl).symm
+  | none =>
+    simp only [expand,h,pure_bind]
+    split <;> rename_i _ h <;> exact h.symm
+
+private theorem fresh_expansion (ok : Graph.consequences g p f = .ok xs) (cache) :
+    ∃ item memo, expand g p f cache = .ok (item,memo) ∧ item.val = xs := by
+  have valid := (expansion g p f cache).trans ok
+  cases h : expand g p f cache <;> rw [h] at valid
+  · contradiction
+  rename_i x
+  exact ⟨x.1,x.2,rfl,Except.ok.inj valid⟩
+
+private theorem refused_expansion (bad : Graph.consequences g p f = .error msg) (cache) :
+    expand g p f cache = .error msg := by
+  have valid := (expansion g p f cache).trans bad
+  cases h : expand g p f cache <;> rw [h] at valid
+  · exact congrArg Except.error (Except.error.inj valid)
+  · contradiction
+
+private theorem scan_exec {g : Graph} (run : Analysis.Reachable.Scan (g.consequences p) pending seen fs)
+    (marks : Seen seen) (cache) :
+    ∃ ret, traverse g p pending seen marks cache = some ret ∧ ret.val = .ok fs := by
+  induction run generalizing cache with
+  | finish => rw [traverse.eq_def]; exact ⟨_,rfl,rfl⟩
+  | skip known _ ih =>
+    obtain ⟨v,run,ok⟩ := ih marks cache
+    rw [traverse.eq_def]
+    dsimp only
+    rw [dif_pos ((marks.exact _).trans known),run]
+    exact ⟨_,rfl,ok⟩
+  | @visit f _ children tail _ fresh called rest ih =>
+    obtain ⟨item,new_,hit,rfl⟩ := fresh_expansion called cache
+    obtain ⟨v,ran,ok⟩ := ih (marks.add f) new_
+    rw [traverse.eq_def]
+    dsimp only
+    rw [dif_neg (by simp only [marks.exact,fresh]; decide),hit]
+    simp only [ran]
+    exact ⟨_,rfl,ok⟩
+
+private theorem refusal_exec {g : Graph} (fail : Analysis.Reachable.Refusal (g.consequences p) pending seen tried culprit msg)
+    (marks : Seen seen) (cache) :
+    ∃ ret, traverse g p pending seen marks cache = some ret ∧ ret.val = .error msg := by
+  induction fail generalizing cache with
+  | stop fresh bad =>
+    rw [traverse.eq_def]
+    dsimp only
+    rw [dif_neg (by simp only [marks.exact,fresh]; decide),refused_expansion bad]
+    exact ⟨_,rfl,rfl⟩
+  | skip known _ ih =>
+    obtain ⟨v,run,ok⟩ := ih marks cache
+    rw [traverse.eq_def]
+    dsimp only
+    rw [dif_pos ((marks.exact _).trans known),run]
+    exact ⟨_,rfl,ok⟩
+  | @visit f _ children tail _ _ _ fresh called rest ih =>
+    obtain ⟨item,new_,hit,rfl⟩ := fresh_expansion called cache
+    obtain ⟨v,ran,ok⟩ := ih (marks.add f) new_
+    rw [traverse.eq_def]
+    dsimp only
+    rw [dif_neg (by simp only [marks.exact,fresh]; decide),hit]
+    simp only [ran]
+    exact ⟨_,rfl,ok⟩
+
+/-- Semantic memoization preserves the exact ordered sequence of source
+    witnesses of the uncached worklist. -/
+theorem Graph.facts_iff (g : Graph) (p : Context) :
+    g.facts p = .ok fs ↔ Analysis.Reachable.Scan (g.consequences p) g.roots [] fs := by
+  constructor
+  · exact g.facts_scan p
+  intro run
+  obtain ⟨v,ran,ok⟩ := scan_exec run ⟨{},by simp⟩ {}
+  simpa [Graph.facts,ran] using ok
+
+theorem Graph.facts_error {g : Graph}
+    (fail : Analysis.Reachable.Refusal (g.consequences p) g.roots [] tried culprit msg) : g.facts p = .error msg := by
+  obtain ⟨v,ran,ok⟩ := refusal_exec fail ⟨{},by simp⟩ {}
+  simpa [Graph.facts,ran] using ok
 
 end Vive.Core.Requirements
