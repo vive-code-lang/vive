@@ -31,9 +31,20 @@ theorem declaration_local (done : checkDeclarations p locals concrete = .ok rs) 
     | split at done
   all_goals exact forM_ok ok hit
 
+theorem declaration_no_octet (done : checkDeclarations p locals false = .ok rs) (hit : d ∈ locals.getD p.procs) :
+    ∀ l ∈ d.body, l.octetAction = false := by
+  obtain ⟨_,source,_⟩ := bind_ok (declaration_local done hit)
+  unfold checkOctetSource at source
+  have no : d.body.find? Line.octetAction = none := by
+    cases h : d.body.find? Line.octetAction
+    · rfl
+    simp [h] at source
+  simpa using Array.find?_eq_none.mp no
+
 theorem local_decl (hit : checkLocal p concrete d = .ok ()) :
     checkDecl p d concrete = .ok () ∧ ∀ s ∈ d.slots, checkSlotType p d.params s.ty = .ok () := by
   unfold checkLocal at hit
+  obtain ⟨_,_,hit⟩ := bind_ok hit
   split at hit <;> try simp only [pure_bind] at hit
   case' h_1 => obtain ⟨_,_,hit⟩ := bind_ok hit
   all_goals
