@@ -48,7 +48,7 @@ private theorem call_arity (typed : WellTyped p root n) (atPC : Reached p root n
 
 theorem Monomorphic.instantiated (mono : Monomorphic p) (typed : WellTyped p root n) : Instantiated p root n := by
   intro q pc name ts xs ws y z reach fetch
-  obtain ⟨target, hit, arity⟩ := call_arity typed reach fetch
+  obtain ⟨target, hit, arity⟩ := call_arity typed reach.reached fetch
   rw [mono _ (found hit)] at arity
   exact List.eq_nil_of_length_eq_zero arity
 
@@ -56,7 +56,7 @@ theorem MethodArity.dispatch (methods : MethodArity p) (typed : WellTyped p root
     (admit : policy.admitParallel) : Dispatch p root n policy := by
   constructor
   · intro q pc name ts xs ws y z target reach fetch lookup ordinary
-    obtain ⟨q, found_, length⟩ := call_arity typed reach fetch
+    obtain ⟨q, found_, length⟩ := call_arity typed reach.reached fetch
     cases Option.some.inj (lookup.symm.trans found_)
     rw [concrete reach fetch] at length
     have nil := List.eq_nil_of_length_eq_zero length.symm
@@ -70,11 +70,9 @@ theorem MethodArity.dispatch (methods : MethodArity p) (typed : WellTyped p root
 theorem Lowered.dispatch (h : Lowered p) (typed : WellTyped p root n) (admit : policy.admitParallel) :
     Dispatch p root n policy := h.methods.dispatch typed (h.mono.instantiated typed) admit
 
-theorem NoKeys.sequential (keys : NoKeys p) (ordinary : Unscheduled p) (typed : WellTyped p root n) :
-    Sequential p root n := by
-  intro q pc op y z reach site
-  have member := (Typing.reachable_typed typed reach).1
-  have prepared := keys q member pc _ site
+theorem unscheduled_op {pc : Nat} (ordinary : Unscheduled p) (member : q ∈ p.procs)
+    (site : q.code[pc]? = some (.step op y z)) (prepared : KeyLower.keyOperand? (.step op y z) = none) :
+    machineOp op := by
   have unscheduled := List.any_eq_false.mp ordinary q member
   have none_ := Bool.eq_false_iff.mpr unscheduled
   simp only [Capabilities.usesSchedule, Bool.or_eq_false_iff] at none_
@@ -82,6 +80,13 @@ theorem NoKeys.sequential (keys : NoKeys p) (ordinary : Unscheduled p) (typed : 
   have direct_ := Array.any_eq_false.mp none_.2 pc bound
   rw [eq] at direct_
   cases op <;> first | rfl | contradiction
+
+theorem NoKeys.sequential (keys : NoKeys p) (ordinary : Unscheduled p) (typed : WellTyped p root n) :
+    Sequential p root n := by
+  intro q pc op y z reach site
+  have member := (Typing.reachable_typed typed reach.reached).1
+  have prepared := keys q member pc _ site
+  exact unscheduled_op ordinary member site prepared
 
 private theorem fallback {p : Checked} (member : q ∈ p.declineAssembly.procs) :
     ∃ a ∈ p.procs, q = a ∨ (q.decl.params = a.decl.params ∧ q.code = #[.ret false]) := by
