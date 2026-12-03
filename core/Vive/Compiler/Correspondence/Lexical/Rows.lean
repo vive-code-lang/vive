@@ -17,13 +17,13 @@ def Decision.either {a b : Inputs → Prop} (l : Option (Decision f a)) (r : Opt
   | some ⟨false,h⟩, some ⟨false,p⟩ => some ⟨false,fun v hv => by simp [h v hv,p v hv]⟩
   | _, _ => none
 
-def Row.tests : Row → Terms → Facts
+def Row.tests : Row → Terms → Tests
   | d::ds,t::ts => d.tests t ++ tests ds ts
   | _,_ => []
 
-theorem Row.assume {r : Row} {ts : Terms} (ok : r.holds (ts.eval v)) : (r.tests ts).holds v := by
+theorem Row.assume {r : Row} {ts : Terms} (ok : r.holds (ts.eval v)) : (r.tests ts).hold v := by
   induction r generalizing ts with
-  | nil => simp [tests,Facts.holds]
+  | nil => simp [tests,Tests.hold]
   | cons d ds ih =>
     cases ts with
     | nil => cases ok

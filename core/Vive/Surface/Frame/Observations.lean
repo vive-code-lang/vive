@@ -64,7 +64,7 @@ structure CountLoop where
 structure Observed where
   /-- The lexical checker validates these homes and entry points against
       the actual selected instructions. A parameter uses its procedure's site. -/
-  homes : Array (((Nat × Nat) × String) × String) := #[]
+  homes : Array (((Nat × Nat) × String) × List String) := #[]
   starts : Array ((Nat × Nat) × Nat) := #[]
   calculations : Array Calculation := #[]
   reads : Array ScalarRead := #[]

@@ -9,8 +9,8 @@ open Core Core.IR
 
 structure Hints where
   pc : Surface.Site → Result Nat
-  home : Surface.Token → Result Arg
-  parameter : String → Result Arg
+  home : Surface.Token → Result (List Arg)
+  parameter : String → Result (List Arg)
   count : Surface.Token → Result Count.Places := fun _ => .error "missing range"
 
 def Hints.position (h : Hints) (s : Surface.Site) (layout : Layout) : Result Position := do
@@ -82,31 +82,47 @@ def derive (w : Worker) (knowledge : Knowledge w.proc) (hints : Hints) (layout :
     return ⟨.of pos, init.down.count cond.down work.sound next tail.sound⟩
 
 def rawLayout (params : Nat) : Layout :=
-  (List.range params).map fun i => (.named "",Home.mk (.reg i) .word)
+  [(.named "", ⟨(List.range params).map Arg.reg,.row (List.replicate params .word)⟩)]
 
 def origin (params : Nat) : Position := ⟨0,rawLayout params⟩
 
 def invocation (p : Procedure) : Action :=
-  after (.pure (fun vars => arguments p (vars.map Prod.snd))) p.body.run
+  after (.pure (fun vars => arguments p (vars.flatMap Prod.snd))) p.body.run
+
+def resultWidth (q : CheckedProc) := (q.decl.args.filter (!·.live)).length
+
+def ABI (q : CheckedProc) (ins outs : Nat) :=
+  q.decl.args.map (·.live) = List.replicate ins true ++ List.replicate outs false
+
+instance : Decidable (ABI q i k) := by unfold ABI; infer_instance
+
+theorem ABI.arity (h : ABI q ins outs) : q.decl.args.length = ins+outs := by
+  simpa using congrArg List.length h
+
+theorem ABI.width (h : ABI q ins outs) : resultWidth q = outs := by
+  have eq := congrArg (fun bs => (bs.filter (!·)).length) h
+  simpa [resultWidth,List.filter_map,Function.comp_def] using eq
 
 structure Valid (p : Procedure) (w : Worker) : Prop where
-  output : w.output = p.params.length
-  arity : w.proc.decl.args.length = w.output+1
+  output : w.output = p.arity
+  abi : ABI w.proc w.output w.result.width
   sound : Implements w (Destination.of (origin w.output)).accept (invocation p) ({} : Edges).resolve
 
+theorem Valid.arity (h : Valid p w) : w.proc.decl.args.length = w.output+w.result.width := h.abi.arity
+
 def Procedure.worker (p : Procedure) (q : CheckedProc) (imports : Imports := isolated) : Worker :=
-  ⟨q,p.params.length,p.result,imports⟩
+  ⟨q,p.arity,p.result,imports⟩
 
 def validate (hints : Hints) (p : Procedure) (q : CheckedProc) (imports : Imports := isolated) :
     Result (PLift (Valid p (p.worker q imports))) := do
-  if arity : q.decl.args.length = p.params.length+1 then
+  if arity : ABI q p.arity p.result.width then
     let w := p.worker q imports
     let layout ← p.params.mapM fun (n,d) => do return (Binding.named n,Home.mk (← hints.parameter n) d)
     let knowledge := Knowledge.infer q
     let b ← derive w knowledge hints layout {} p.body
-    let r ← checkPure w knowledge (origin w.output) [b.start] (fun vars => arguments p (vars.map Prod.snd))
+    let r ← checkPure w knowledge (origin w.output) [b.start] (fun vars => arguments p (vars.flatMap Prod.snd))
       (Edges.resolve {next := b.start}) (entry p b.start)
     return ⟨⟨rfl,arity,r.down.after b.sound⟩⟩
-  throw "requires scalar parameters and one result"
+  throw "argument places differ from the declared input and result widths"
 
 end Vive.Compiler.Correspondence.Lexical

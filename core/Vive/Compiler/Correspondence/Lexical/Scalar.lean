@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Computation
-import Vive.Compiler.Correspondence.Lexical.Domain
+import Vive.Compiler.Correspondence.Lexical.Pattern
 import Vive.Compiler.Correspondence.SignedWord.Operations
 
-/-! Scalar expressions in a resolved lexical scope. Reading a name uses
+/-! Copyable value expressions in a resolved lexical scope. Reading a name uses
     its nearest binding. An operator's mathematical result must satisfy
     its own domain before an enclosing operator can use it. Conditional
     evaluation chooses exactly one operand. -/
@@ -15,6 +15,7 @@ open Core.IR (WordRelation)
     Ordinary names resolve only to named bindings. -/
 inductive Binding where
   | named (name : String)
+  | subject
   | cursor
   | limit
   deriving Repr, DecidableEq, Inhabited
@@ -24,10 +25,11 @@ instance : Coe String Binding := ⟨.named⟩
 instance : ToString Binding where
   toString
     | .named name => name
+    | .subject => "match subject"
     | .cursor => "loop cursor"
     | .limit => "loop limit"
 
-abbrev Scope (α := UInt64) := List (Binding × α)
+abbrev Scope (α := Packet) := List (Binding × α)
 abbrev Named (α : Type) := List (String × α)
 
 def Scope.assign (name : Binding) (value : α) : Scope α → Scope α
@@ -73,42 +75,67 @@ def comparison (signed : Bool) (r : WordRelation) (x y : UInt64) :=
 inductive Scalar where
   | lit (w : UInt64)
   | var (name : Binding)
-  | restrict (range : Domain) (arg : Scalar)
+  | restrict (range : Shape) (arg : Scalar)
   | binary (token : String) (a b : Scalar) (signed : Bool := false)
   | compare (op : WordRelation) (a b : Scalar) (signed : Bool := false)
   | choose (test yes no : Scalar)
   | invoke (name : String) (args : List Scalar)
+  | tuple (args : List Scalar)
+  | variant (tag width : Nat) (args : List Scalar)
+  | project (part : Projection) (x : Scalar)
+  | update (part : Projection) (x replacement : Scalar)
+  | withVar (name : Binding) (value body : Scalar)
+  | refuse
   deriving Inhabited
 
 mutual
 
-def Scalar.eval (vars : Scope) : Scalar → Computation (Option UInt64)
-  | .lit w => .done (some w)
+def Scalar.value (vars : Scope) : Scalar → Computation (Option Packet)
+  | .lit w => .done (some [w])
   | .var name => .done (vars.lookup name)
-  | .restrict range a => (eval vars a).thenSome fun x =>
+  | .restrict range a => (value vars a).thenSome fun x =>
     .done (if range.contains x then some x else none)
-  | .binary op a b signed => (eval vars a).thenSome fun x =>
-    (eval vars b).thenSome fun y => .done (operation signed op x y)
-  | .compare r a b signed => (eval vars a).thenSome fun x =>
-    (eval vars b).thenSome fun y => .done (some (comparison signed r x y))
-  | .choose test yes no => (eval vars test).thenSome fun x =>
-    if x = 1 then eval vars yes else eval vars no
+  | .binary op a b signed => (value vars a).asWord.thenSome fun x =>
+    (value vars b).asWord.thenSome fun y => .done (Packet.atom (operation signed op x y))
+  | .compare r a b signed => (value vars a).asWord.thenSome fun x =>
+    (value vars b).asWord.thenSome fun y => .done (some [comparison signed r x y])
+  | .choose test yes no => (value vars test).asWord.thenSome fun x =>
+    if x = 1 then value vars yes else value vars no
   | .invoke name args => (Scalar.operands vars args).thenSome fun xs => .ask name xs .done
+  | .tuple args => Scalar.operands vars args
+  | .variant tag cap args => (Scalar.operands vars args).thenSome fun xs =>
+    .done (some (Packet.pack cap tag.toUInt64 0 xs))
+  | .project p arg => (value vars arg).thenSome fun x => .done (some (p.get x))
+  | .update p arg rhs => (value vars arg).thenSome fun x =>
+    (value vars rhs).thenSome fun r => .done (some (p.set x r))
+  | .withVar k x body => (value vars x).thenSome fun v => value ((k,v)::vars) body
+  | .refuse => .done none
 
-def Scalar.operands (vars : Scope) : List Scalar → Computation (Option (List UInt64))
+def Scalar.operands (vars : Scope) : List Scalar → Computation (Option Packet)
   | [] => .done (some [])
-  | x::xs => (Scalar.eval vars x).thenSome fun w =>
-    (Scalar.operands vars xs).thenSome fun ws => .done (some (w::ws))
+  | x::xs => (Scalar.value vars x).thenSome fun w =>
+    (Scalar.operands vars xs).thenSome fun ws => .done (some (w++ws))
 
 end
 
+def Scalar.eval (vars : Scope) (e : Scalar) := (e.value vars).asWord
+
 def Scalar.cast (fromSigned : Bool) (toDomain : Domain) (e : Scalar) :=
-  let inner := if fromSigned = toDomain.signed then e else e.restrict .nonnegative
+  let inner := if fromSigned = toDomain.signed then e else e.restrict (.atom .nonnegative)
   inner.restrict toDomain
 
-def scalarDomain (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (s : Surface.Site) : Result Domain := do
+def typeOf (fn : Surface.CheckedFunction) (s : Surface.Site) : Result Surface.Ty := do
   let some info := fn.exprs[s.key]? | throw s!"missing type at {s.line}:{s.column}"
-  Domain.read types info.type
+  return info.type
+
+def scalarDomain (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (s : Surface.Site) : Result Domain := do
+  Domain.read types (← typeOf fn s)
+
+def Pattern.choose (p : Pattern) (yes no : Scalar) : Scalar :=
+  let x := Scalar.var .subject
+  let tag := Scalar.project ⟨0,.atom .word⟩ x
+  let bindings := p.bindings.foldr (fun (t,part) body => .withVar (.named t.text) (.project part x) body) yes
+  .choose (.compare .equal tag (.lit p.ordinal.toUInt64)) bindings no
 
 /-- Use the resolved nominal type at the original operator. Literals
     supplied as operands may lie outside that domain. Their uses as values
@@ -141,7 +168,20 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
       return .compare r lhs rhs d.signed
     let d ← scalarDomain types fn op.toSite
     return .restrict d (.binary op.text lhs rhs d.signed)
-  | .propagate _ arg => read types fn arg
+  | .propagate _ arg =>
+    if types.isOutcome (← typeOf fn arg.site) then throw "expected early outcome propagation"
+    read types fn arg
+  | .field root name =>
+    let p ← Projection.field types (← typeOf fn root.site) name.text
+    return .project p (← read types fn root)
+  | .matchValue t scrutinee arms =>
+    let ty ← typeOf fn scrutinee.site
+    let item ← read types fn scrutinee
+    let shape ← Shape.read types (← typeOf fn t.toSite)
+    let choices ← arms.mapM fun arm => do
+      return (← Pattern.read types ty arm.1 arm.2.1, ← read types fn arm.2.2.2)
+    let branch := choices.foldr (fun (p,y) n => p.choose y n) .refuse
+    return .withVar .subject item (.restrict shape branch)
   | .call op args =>
     match (fn.exprs[op.toSite.key]?).bind (·.call) with
     | some (.convert ty) =>
@@ -152,8 +192,20 @@ def Scalar.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (e : Su
     | some (.procedure n) =>
       let operands ← args.mapM (read types fn)
       return .invoke n operands.toList
-    | _ => throw s!"unsupported scalar call '{op.text}'"
+    | some (.record ty) =>
+      let fields ← args.mapM (read types fn)
+      return .restrict (← Shape.read types ty) (.tuple fields.toList)
+    | some (.alternative ty ord) =>
+      let fields ← args.mapM (read types fn)
+      let shape ← Shape.read types ty
+      return .restrict shape (.variant ord (shape.width-1) fields.toList)
+    | _ => throw s!"unsupported lexical call '{op.text}'"
   | _ => throw s!"unsupported lexical expression at {e.site.line}:{e.site.column}"
 termination_by sizeOf e
+decreasing_by
+  all_goals first | decreasing_tactic | skip
+  have := Array.sizeOf_lt_of_mem (show arm ∈ arms by assumption)
+  rcases arm with ⟨_,_,_,_⟩
+  simp_all <;> omega
 
 end Vive.Compiler.Correspondence.Lexical

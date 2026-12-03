@@ -7,7 +7,7 @@ import Vive.Compiler.Correspondence.Regions.Evaluator
     iterations along a nested path. The relational specification covers
     all finite paths. -/
 namespace Vive.Compiler.Correspondence.Lexical
-abbrev Answerer := String → List UInt64 → Option (Option UInt64)
+abbrev Answerer := String → List UInt64 → Option (Option Packet)
 def permits (p : Answerer) (e : Event) := p e.name e.args = some e.answer
 abbrev Interpreter (r : Region Event α β) := Region.Evaluator permits r
 
@@ -82,7 +82,7 @@ def Block.interpreter : (b : Block) → Interpreter b.run
 def Procedure.interpreter (p : Procedure) : Interpreter p.run :=
   (Region.Evaluator.pure (arguments p)).seq (p.body.interpreter.cases (.pure Sum.inr))
 
-abbrev Output := List Event × Option UInt64
+abbrev Output := List Event × Option Packet
 
 private def publish : Option (List Event × Flow) → Option Output
   | some (log,.inr (.answer r)) => some (log,r)
