@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Link
-import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Interruption
+import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Inert
 import ViveProofs.Ownership.Divergence
 
 /-!
@@ -135,6 +135,12 @@ the corresponding held frames, innermost first. `Handoff.left`
 gives the value of every saved slot after the transferred operands
 have left. The final memory applies `ParallelReturn.unwind` to
 these frames in that order, starting from the supplier’s memory.
+`Exact.InertCallers` checks the slots left in each caller at a
+potentially faulting call. When these slots are inert,
+`Exact.Certificate.fault_iff` equates the physical fault and
+its entire final memory with the lexical request followed by
+its supplier’s fault. `Provider.Execution.fault_potential`
+justifies limiting the check to the inferred fault set.
 
 `ViveProofs.Ownership.Divergence.lexical_iff` equates lexical
 may-divergence with the existence of an infinite serial Reference
