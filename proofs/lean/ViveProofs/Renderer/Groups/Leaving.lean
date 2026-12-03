@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Renderer.Groups.Entering
+import ViveProofs.Renderer.Groups.Storage
 
 /-!
 # Restoring the suspended caller
@@ -51,7 +51,7 @@ private theorem separate (valid : b.Valid notes claims types) (away : i ∉ b.ar
 abbrev History (retention : Transfers.Retention p seeds) (policy : RunPolicy) := Provider.History p policy retention.supply
 
 theorem aligned_resume {r : Transfers.Retention p seeds} (valid : b.Valid notes r.claims types)
-    (old : Stored b.caller store s) (next : Stored b.callee child out)
+    (old : Stored b.caller store s) (next : Cells key b.callee child out)
     (hist : History r policy b.callee.proc (input b s) pc out) :
     Stored b.caller (resume b store child) (restored s b.args out) := by
   refine ⟨fun var => by simpa using old.bound var,?_⟩
@@ -69,7 +69,8 @@ theorem aligned_resume {r : Transfers.Retention p seeds} (valid : b.Valid notes 
       rw [input,entered_slot pos sourceBound] at same
       rw [same]
       simpa [resume,Invocation.restore,path.reference,hp] using old.object i _ path.parent
-    · have obj := next.object j _ into
+    · have obj := Workers.Aligned.object next j _ into
+      rw [view_at key b.callee out (List.getElem?_eq_some_iff.mp path.decl).1] at obj
       rw [(indexedMember b.callee).parameter path.child] at obj
       simpa [resume,Invocation.restore,path.reference,hp,path.same] using obj
   · rw [outside passed]
