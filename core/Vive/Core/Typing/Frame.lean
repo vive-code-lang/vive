@@ -125,6 +125,8 @@ def partitioned (g : Env) : Op → Bool
   | .pack a ids | .unpack a ids => Check.partition g.slot a ids
   | _ => false
 
+def restoresOctets (op : Op) := op matches .returnOctets ..
+
 def Access (g : Env) (f : Frame) (op : Op) (role : IR.Role) (i : Nat) : Prop :=
   let live := Holds f i true
   let new := forgettable (g.slot i) ∨ Holds f i false
@@ -137,8 +139,8 @@ def Access (g : Env) (f : Frame) (op : Op) (role : IR.Role) (i : Nat) : Prop :=
   | .update => live ∧ Available f i scopedRead
   | .take => live ∧ (inPlace ∨ Available f i)
   | .write =>
-    ((op matches .returnOctets ..) ∧ live) ∨
-    ((inPlace ∨ Available f i) ∧ (new ∨ (inPlace ∧ (f[i]? matches some (.partitioned ..)))))
+    if restoresOctets op then live
+    else (inPlace ∨ Available f i) ∧ (new ∨ (inPlace ∧ (f[i]? matches some (.partitioned ..))))
   | .clear => (op matches .endLoans _) ∨ (forgettable (g.slot i) ∧ Available f i)
   | .actual => True
 
@@ -146,7 +148,7 @@ instance : Decidable (Access g f op role i) := by cases role <;> unfold Access <
 
 def Separates (g : Env) (f : Frame) (op : Op) : Prop :=
   let ops := (operands op).1
-  ((op matches .returnOctets ..) ∨ ∀ h ∈ f.toList.zipIdx, (g.ty h.2).isExclusiveView →
+  (restoresOctets op ∨ ∀ h ∈ f.toList.zipIdx, (g.ty h.2).isExclusiveView →
     ∀ a ∈ ops, (a.1 matches .read | .update | .address | .actual) → a.2 ∉ h.1.parents) ∧
   (partitioned g op ∨ !g.slots.any (·.placeHome.isSome) ∨ ∀ a ∈ ops, (a.1 matches .read | .address) = false →
     (∀ b ∈ ops, placeOverlap (Slot.addresses g.slots) a.2 b.2 = false) ∧

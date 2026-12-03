@@ -139,6 +139,10 @@ theorem Ready.returned (h : Ready plan id g d q (.returned (.returned b slots) x
     Held id d (exits q.decl b) x g := by
   cases h; assumption
 
+theorem Ready.enter (member : q ∈ p.procs) (held : Held id d q.decl.capabilities.entry.model x g) :
+    Ready plan id g d q (.active {frame := Machine.frame q args, held := x, banks}) :=
+  .active .root (.start member held)
+
 theorem Ready.initial (member : q ∈ p.procs) (g : Runtime.Service.Grants)
     (entry : q.decl.capabilities.entry.model = g.entry) :
     Ready plan id g.shared g.territory q (.active {frame := Machine.frame q args, held := g.initial id, banks}) := by
@@ -146,6 +150,6 @@ theorem Ready.initial (member : q ∈ p.procs) (g : Runtime.Service.Grants)
   simp only [IR.Grants.model, Runtime.Service.Grants.entry, List.length_nil, List.length_replicate] at count
   have held : Held id g.territory g.entry (g.initial id) g.shared :=
     ⟨by simp [Runtime.Service.Grants.territory, ← count], Model.Scheduler.initialized g id⟩
-  exact .active .root (.start member (entry ▸ held))
+  exact .enter member (entry ▸ held)
 
 end Vive.Core.Reference.Interleaving.Authority

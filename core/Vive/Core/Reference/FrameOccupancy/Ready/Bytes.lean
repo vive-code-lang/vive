@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.FrameOccupancy.Ready.Operands
+import Vive.Core.Reference.FrameOccupancy.Ready.Loans
+import Vive.Core.Reference.FrameOccupancy.Ready.Objects
 import Vive.Core.RepeatedStoreBounds
 
 /-! Readiness of byte and octet instructions. A range or value outside
@@ -14,6 +15,10 @@ instance (row series) : Decidable (SeriesOperands row series) := by
   cases series <;> unfold SeriesOperands <;> infer_instance
 
 def ByteOperands (row : Facts) : Op → Prop
+  | .lendOctets _ src => lends row src
+  | .returnOctets loan src edit => returnsLoan row loan src edit
+  | .equalViews _ left right => compares row left right
+  | .object op => ObjectOperands row op
   | .byteLoad _ src i _ => row[src]!.fits .bytes ∧ WordOperand row i
   | .byteStore src i v _ => row[src]!.fits .bytes ∧ WordOperand row i ∧ WordOperand row v
   | .openWindow w => row[w.source]!.fits .bytes ∧ WordOperand row w.start ∧ WordOperand row w.count ∧
@@ -47,6 +52,19 @@ private theorem octets {cells : Array Value} (typed : ∀ v ∈ cells, Shaped rs
 theorem Matches.runsBytes (seen : Matches rs args row s) (ok : ByteOperands row op) :
     ∃ out, runOp policy s m op = .ok out := by
   cases op <;> try contradiction
+  case lendOctets =>
+    obtain ⟨⟨_,_⟩,ran⟩ := seen.loan (m := m) ok
+    simp only [runOp,ran,bind,Except.bind]
+    exact ⟨_,rfl⟩
+  case returnOctets =>
+    obtain ⟨⟨_,_⟩,ran⟩ := seen.closeLoan (m := m) ok
+    simp only [runOp,ran,bind,Except.bind]
+    exact ⟨_,rfl⟩
+  case equalViews =>
+    obtain ⟨_,ran⟩ := seen.compareViews (m := m) ok
+    simp only [runOp,ran,bind,Except.bind]
+    exact ⟨_,rfl⟩
+  case object => exact seen.runsObject ok
   case byteLoad =>
     obtain ⟨_,v⟩ := seen.byteView ok.1
     obtain ⟨_,i⟩ := seen.word ok.2
