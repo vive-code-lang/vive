@@ -223,11 +223,16 @@ def full_probe_cycle(root):
     return t.source()
 
 
-def bit_counts():
-    lines = ['proc main in x y ok - err -', '  set x 0', '  ctz y x', '  eq y 64 else bad']
+def bit_counts(root):
+    lines = ['import '+os.path.relpath(CORE/'std/bit_count.vive', root),
+             'proc main in x y ok - err -', '  set x 0', '  ctz y x', '  eq y 64 else bad']
     for shift in range(64):
         lines += [f'  shl x 1 {shift+64}', '  ctz y x', f'  eq y {shift} else bad',
                   f'  shr y x {shift+128}', '  eq y 1 else bad']
+    for value in (0, 0xffffffff, MAX, 0xffffffff00000000, 0xabcdef0180000081):
+        for entry, mask in (('bits_count_ones', MAX), ('bits_count_ones32', 0xffffffff)):
+            lines += ['  drop y', f'  call {entry} {value} y else bad',
+                      f'  eq y {(value & mask).bit_count()} else bad']
     return '\n'.join(lines+['  cleanup', '  return ok', 'bad:', '  cleanup', '  return err', 'end', ''])
 
 
@@ -276,7 +281,7 @@ def main():
         assert check(root, 'set', membership(root)) > 1
         assert check(root, 'group-churn', group_churn(root)) == 1
         assert check(root, 'full-probe-cycle', full_probe_cycle(root)) == 1
-        assert check(root, 'bit-counts', bit_counts()) == 0
+        assert check(root, 'bit-counts', bit_counts(root)) == 0
         check_rejected(root)
         for lib, name in [('vector', 'vec'), ('sequence', 'seq'), ('hash_map', 'map'), ('hash_set', 'set')]:
             flags = ('--deny', '0', '1') if name in ('vec', 'seq') else ('--deny', '17', '0')
