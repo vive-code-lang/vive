@@ -77,7 +77,7 @@ structure Placement (i : Inputs) (req : RequiredUnits) (p : Pipeline) (targets :
   requests : Requests req p first s q log
   placed : AllPlaced i m req p targets first s q log ms
 
-theorem materialize_workers {i : Inputs} {req : RequiredUnits} (shared : PhysicalMembers.load e i.scope = .ok m) (external : Clear targets)
+theorem materialize_workers {i : Inputs} {req : RequiredUnits} (shared : PhysicalMembers.load headers e i.scope = .ok m) (external : Clear targets)
     (checked : Pipeline.checkUnits us imports provider req.names ext one refusal params = .ok p)
     (run : materialize i e (some p) req ids targets m sealed keep = .ok out) :
     ∃ first s q log, Placement i req p targets m first s q log out.compiled := by

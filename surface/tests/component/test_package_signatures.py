@@ -172,6 +172,33 @@ class PackageSignatures(unittest.TestCase):
             result = self.invoke(folder, 'run', pkg, '--entry', 'client.fixed', '--inputs', '5')
             self.assertEqual(result['result'], 3)
 
+    def test_paired_implementation_supplies_the_declared_nominal_contract(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            pkg = folder / 'pkg'
+            pkg.mkdir()
+            (pkg / 'vive.toml').write_text(
+                '[package]\nname="shared"\nversion="1"\n'
+                '[[module]]\nname="lib"\ninterface="api.vive"\nsurface=["impl.vive"]\n'
+                '[[module]]\nname="other"\nsurface=["other.vive"]\n')
+            (pkg / 'other.vive').write_text('module other; pub id(x:Bool)->Bool { return x; }')
+            prefix = 'module lib; pub domain N = 0..7; pub domain Other = 0..7; pub leaf'
+            cases = [
+                ('(x:N)->N', 'leaf(x:Other)->N { return 3; }'),
+                ('(x:N)->N', 'leaf(x:N)->Other { return 3; }'),
+                ('(x:Bool)->Bool', 'import other as q; leaf = q.id(x:true);'),
+                ('(view x:Bytes)->Bool', 'leaf(edit x:Bytes)->Bool { x[0] = 1; return true; }'),
+            ]
+            for header, implementation in cases:
+                with self.subTest(header=header, implementation=implementation):
+                    (pkg / 'api.vive').write_text(prefix + header + ';')
+                    (pkg / 'impl.vive').write_text('module lib; ' + implementation)
+                    self.assertIn('S_SIGNATURE', self.invoke(folder, 'check', pkg, expected=1))
+
+            (pkg / 'api.vive').write_text(prefix + '(x:N,x:N)->N;')
+            (pkg / 'impl.vive').write_text('module lib; implements leaf(a,b) { return a; }')
+            self.assertIn('S_DUPLICATE', self.invoke(folder, 'check', pkg, expected=1))
+
     def test_Source_reports_declared_and_private_inferred_requirements(self):
         cases = json.loads((PACKET / 'EFFECT_CASES.json').read_text())['source']
         original = (PACKET / cases['file']).read_text()
