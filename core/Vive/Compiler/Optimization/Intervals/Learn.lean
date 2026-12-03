@@ -69,10 +69,22 @@ private theorem selected {c : Cmp} (h : Holds fs s) (a_ : readArg s a = .ok x) (
   · rw [h.choose use_ a_ b_] at got
     exact h.read got
 
+def count (side : BitEnd) (k : Known) :=
+  if k.low == k.high then SSA.WordFacts.literal (side.count k.low) else SSA.WordFacts.interval 0 64
+
+theorem counted (side : BitEnd) (p : Matches k x) : Matches (count side k) (side.count x) := by
+  unfold count
+  split
+  · rename_i eq
+    rw [SSA.WordFacts.exact_of_eq p (beq_iff_eq.mp eq)]
+    exact SSA.WordFacts.exact_value _
+  · exact SSA.WordFacts.within UInt64.zero_le (side.count_le x)
+
 def learn (fs : Row) (op : Op) (ok : Bool) : Row :=
   let get := bound fs
   match op with
   | .set d a => [(d,get a)]
+  | .countZeros side d a => [(d,count side (get a))]
   | .scalar d (.wordOfOctet _) => [(d,SSA.WordFacts.interval 0 255)]
   | .byteLoad d _ _ layout => if ok then [(d,SSA.WordFacts.interval 0 layout.maxValue)] else []
   | .bin f d a b => [(d,binKnown f (get a) (get b))]
@@ -137,6 +149,10 @@ theorem learned (h : Holds fs s) (raw : runOp policy s m op = .ok out) : Holds (
     split at done <;> cases done
     · exact empty _
     · exact one (SSA.WordFacts.within UInt64.zero_le (CopyBytes.value_fits v m i.toNat layout)) wrote
+  case countZeros side d a =>
+    obtain ⟨_,v,done⟩ := Result.bind_ok raw
+    cases done
+    exact one (counted side (h.read v)) wrote
   case set =>
     obtain ⟨_,v,done⟩ := Result.bind_ok raw
     cases done
