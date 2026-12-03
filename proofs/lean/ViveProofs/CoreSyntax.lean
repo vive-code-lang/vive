@@ -8,6 +8,7 @@ import ViveProofs.CoreSyntax.Call.Normalize
 import ViveProofs.CoreSyntax.Call.Reify
 import ViveProofs.CoreSyntax.Refusal.Graph
 import ViveProofs.CoreSyntax.Ebnf.Reference
+import ViveProofs.CoreSyntax.Physical
 
 /-!
 # Physical Core syntax
@@ -77,4 +78,8 @@ alternatives to their concrete representations. `Ebnf.source_type` and
 whitespace removed. `Ebnf.rendered_type` covers all canonicalized
 types, including dotted slice inputs. `Ebnf.signed_bound_iff` and
 `Ebnf.integer_type_iff` give exact equivalence for numeric terminals.
+
+`Physical.word_iff` specifies unsigned word literals using decimal or
+hexadecimal accumulation. `Physical.outcome_iff` also describes the
+malformed-hex and overflow diagnostics and the register operand case.
 -/
