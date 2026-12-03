@@ -823,13 +823,15 @@ mutual
         if let some opened := (← get).projections[name.text ++ "." ++ field.text]? then
           return ← assignSlot field.toSite dest opened
       let r ← match dest with | some name => pure name | none => freshSlot (← bindingType e)
-      if place.fields.isEmpty || !["len","capacity"].contains field.text then
-        emit field.toSite (["read.place",r,place.root] ++ place.fields ++ [field.text])
-      else
-        let view ← freshSlot (← place.borrowType field)
-        emit field.toSite (["borrow.place",view,place.root] ++ place.fields)
-        emit field.toSite ["read.place",r,view,field.text]
-        emit field.toSite ["drop",view]
+      if !place.fields.isEmpty && ["len","capacity"].contains field.text then
+        -- A declared field remains readable after a sibling has moved.
+        if (← fieldType? e).isNone then
+          let view ← freshSlot (← place.borrowType field)
+          emit field.toSite (["borrow.place",view,place.root] ++ place.fields)
+          emit field.toSite ["read.place",r,view,field.text]
+          emit field.toSite ["drop",view]
+          return r
+      emit field.toSite (["read.place",r,place.root] ++ place.fields ++ [field.text])
       return r
     | .index base s idx =>
       if let some ty ← fieldType? base then
