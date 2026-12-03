@@ -45,15 +45,21 @@ theorem named (ok : Files.bindFileNames start = .ok out) : Named start out := by
 private theorem choice {cond : Prop} [Decidable cond] {l r : Except String α}
     (ok : (if cond then l else r) = .ok v) : l = .ok v ∨ r = .ok v := by split at ok <;> simp [ok]
 
-theorem bound (ok : Files.bindFrameImports start focus calls symbol types = .ok out) : out.texts = start.texts := by
+theorem bound_scope (ok : Files.bindFrameImports start focus calls symbol types = .ok out) :
+    ∃ linked, start.bindFileNames = .ok linked ∧ out.names = linked.names ∧ out.texts = start.texts := by
   unfold Files.bindFrameImports at ok
-  obtain ⟨_,names,ok⟩ := bind_ok ok
+  obtain ⟨linked,names,ok⟩ := bind_ok ok
   have kept := (named names).1
+  refine ⟨linked,names,?_⟩
   rcases choice ok with done | ok
-  · cases Except.ok.inj done; exact kept
+  · cases Except.ok.inj done; exact ⟨rfl,kept⟩
   repeat' obtain ⟨_,_,ok⟩ := bind_ok ok
   cases Except.ok.inj ok
-  exact kept
+  exact ⟨rfl,kept⟩
+
+theorem bound (ok : Files.bindFrameImports start focus calls symbol types = .ok out) : out.texts = start.texts := by
+  obtain ⟨_,_,_,same⟩ := bound_scope ok
+  exact same
 
 theorem Named.reads (h : Named x y) (raw : Reads x key) : Reads y key :=
   ⟨h.2.2.2 _ raw.frame,by rw [h.2.2.1];exact raw.braces⟩
