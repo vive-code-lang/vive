@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Host
 import ViveProofs.Diagnostics.Admission
-import ViveProofs.Diagnostics.Bodies
+import ViveProofs.Diagnostics.Bindings
 import ViveProofs.Diagnostics.Expansion
 import ViveProofs.Diagnostics.Substitution
 
@@ -21,8 +21,11 @@ reason from all three parser formats given the file being read.
 character produced by the template scanner. `Substitution.binding`
 recovers the exact parameter or interpolation that supplied its value.
 
-`Bodies.error_iff` identifies the first rejected declaration in an
-uncached batch. `Bodies.resolve_error_iff` locates the rejection
+`Bindings.fromFiles_instruction` connects the exact issued PC and
+reason to the final file-loader error. `Bindings.prepare_error_iff`
+identifies the first failing declaration in the linked body order,
+including cached packages. `Cache.unmasked` proves that reuse cannot
+hide a resolution failure. `Bodies.resolve_error_iff` locates the rejection
 within dispatch, pattern matching, operand preparation or instruction
 resolution. `Preparation.At` and `Resolution.At` identify the exact
 instruction, the builder from its successfully checked prefix, and

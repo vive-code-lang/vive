@@ -100,3 +100,17 @@ run_cmd
     let .error msg := Vive.Compiler.fromFiles {texts := [("order.vive",text)]}
       | throwError "accepted invalid procedure"
     unless msg == s!"order.vive:2: {cause}" do throwError "incorrect first diagnostic {msg}"
+
+run_cmd
+  -- Offer an old procedure even for the edited key. Resolution of
+  -- the changed source precedes the cache lookup.
+  let text := "proc first in - ok - err -\n  return ok\nend"
+  let original ← IO.ofExcept (Vive.Compiler.fromFiles {texts := [("cache.vive",text)]})
+  let old := original.procs.head!
+  let source := text.replace "return ok" "call missing ?\n  return ok"
+  let file ← IO.ofExcept (Vive.Source.parse source (some "cache.vive"))
+  let decls ← IO.ofExcept (Vive.Frontend.declarations [file])
+  let memo : Vive.Core.Admission.Memo := {restore := fun _ _ => some old}
+  let .error msg := checkPackage decls.program {} memo (fun _ _ _ _ => ())
+    | throwError "reused an invalid edit"
+  unless msg == "cache.vive:2: unknown procedure 'missing'" do throwError "masked resolution error {msg}"

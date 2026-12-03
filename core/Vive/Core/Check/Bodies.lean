@@ -133,20 +133,21 @@ def Bodies.inspect (c : Bodies) (excluded : Std.HashSet String) (result : Result
   let q ← c.admit b (c.plan b)
   return {q with excludesExplicitFault := excluded.contains b.decl.name}
 
+/-- Resolve the body before consulting the cache. The same refinement
+    is applied to the restored or freshly admitted procedure. -/
+def Bodies.cached (c : Bodies) (cache : Memo) (signature : Proc) (result : Result Body) : Result Row := do
+  let b ← result
+  let plan := c.plan b
+  let used := CallFrame.projected plan b.needs
+  let key := inputs c.program c.callees c.withoutErr b.decl b.scope b.code used
+  let old := cache.restore key c.signatures
+  let proc ← cache.refine (← old.elim (c.admit b plan) pure) c.withoutErr
+  return ⟨⟨signature,proc,c.withoutErr.contains signature.name⟩,key,old.isSome⟩
+
 def Bodies.check (c : Bodies) (locals : List Proc) (memo : Option Memo) (excluded : Std.HashSet String) :
     Result (List CheckedProc × List Row) := do
   let some cache := memo | return (← c.resolved.mapM (c.inspect excluded), [])
-  let mut procs := #[]
-  let mut rows := #[]
-  for (signature, result) in locals.zip c.resolved do
-    let b ← result
-    let plan := c.plan b
-    let used := CallFrame.projected plan b.needs
-    let key := inputs c.program c.callees c.withoutErr b.decl b.scope b.code used
-    let old := cache.restore key c.signatures
-    let proc ← cache.refine (← old.elim (c.admit b plan) pure) c.withoutErr
-    rows := rows.push ⟨⟨signature,proc,c.withoutErr.contains signature.name⟩,key,old.isSome⟩
-    procs := procs.push proc
-  return (procs.toList,rows.toList)
+  let rows ← (locals.zip c.resolved).mapM fun (signature,result) => c.cached cache signature result
+  return (rows.map (·.member.checked),rows)
 
 end Vive.Core.Admission
