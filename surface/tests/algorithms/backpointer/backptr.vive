@@ -1,0 +1,63 @@
+# Adapted from FFmpeg 8.1.1 libavutil/mem.c.
+# Copyright (c) 2002 Fabrice Bellard. SPDX-License-Identifier: LGPL-2.1-or-later.
+import ../../../../core/std/byte_io.vive
+
+private map copy_octets u8 u8 word_identity
+
+places: word
+
+# Copy at most the known history into its adjacent output. The child views
+# share an owner, including when the source count comes from a caller.
+private fn copy_prefix history:bytes edit output:mutbytes count
+  let copied
+  invoke copy_octets history[0,count] output copied ?
+
+# Periods of one, two or four bytes fit in one repeated 64-bit word.
+private fn fill_words dst:mutbytes edit tile
+  size = dst.len
+  full = size & 0xfffffffffffffff8
+  pos = 0
+  while pos < full
+    write dst[edit pos] u64le(tile)
+  tail:
+  guard pos < size else done
+  dst[pos] = (tile & 255)
+  tile >>= 8
+  pos +%= 1
+  goto tail
+  done:
+
+arithmetic wrapping
+
+# The input view starts at dst-back. Bytes after the requested run are intact.
+fn av_backptr edit buf:mutbytes back count -> written
+  if back != 0
+    size = buf.len
+    guard back <= size, count <= (size - back)
+    guard count != 0 else done
+    if back != 1
+      guard back != 2 else repeat2
+      guard back == 4 -> repeat4, grow
+    tile = buf[0]
+    tile *= 0x0101010101010101
+    goto fill
+    repeat2:
+    tile = buf.u16le[0]
+    tile *= 0x0001000100010001
+    goto fill
+    repeat4:
+    tile = buf.u32le[0]
+    tile *= 0x0000000100000001
+    fill:
+    invoke fill_words buf[back,count] tile ?
+    goto done
+    grow:
+    prefix, left = back, count
+    while left
+      chunk = min(left, prefix)
+      invoke copy_prefix buf[0,prefix] buf[prefix,chunk] chunk ?
+      prefix += chunk
+      left -= chunk
+    done:
+    return count
+  written = 0
