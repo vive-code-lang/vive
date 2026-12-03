@@ -35,30 +35,18 @@ def Codes.add (codes : Codes) (d : Source.Declaration) : Except String Codes := 
   if values.isEmpty then d.header.problem s!"empty code family '{name}'"
   return {codes with direct := codes.direct.insert name values}
 
-/-- Join adjacent pieces of a code name after the static row has supplied
-    the values inside braces. A qualified row argument is already one token. -/
+def Codes.qualified? (name : String) : Option (String × String) := do
+  guard (name.contains ':')
+  let [group,member] := name.splitOn "::" | none
+  guard (Identifier.valid group && Identifier.valid member)
+  return (group,member)
+
+/-- A qualified family argument is one token. A written name has two colons. -/
 private def codeAt? (tokens : Array Token) (i : Nat) : Option (String × String × Nat) := do
   let name := tokens[i]!.text
-  if name.contains ':' then
-    let [group,member] := name.splitOn "::" | none
-    guard (Identifier.valid group)
-    return (group,member,i+1)
+  if let some (group,member) := Codes.qualified? name then return (group,member,i+1)
   guard (tokens[i+1]?.any (·.text == ":") && tokens[i+2]?.any (·.text == ":"))
-  let mut j := i+3
-  let mut member := ""
-  repeat
-    let t ← tokens[j]?
-    if t.text == "{" && tokens[j+2]?.any (·.text == "}") then
-      member := member ++ tokens[j+1]!.text
-      j := j+3
-    else
-      member := member ++ t.text
-      j := j+1
-    let prev := tokens[j-1]!
-    unless tokens[j]?.any (fun next => next.line == prev.line &&
-        next.column == prev.column + prev.text.length &&
-        (next.text == "{" || (prev.text == "}" && Identifier.valid next.text))) do break
-  return (name,member,j)
+  return (name,(← tokens[i+3]?).text,i+4)
 
 def Codes.resolve (codes : Codes) (path : String) (tokens : Array Token) : Except String (Array Token) := do
   let mut result := #[]

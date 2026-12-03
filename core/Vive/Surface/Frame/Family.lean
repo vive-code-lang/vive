@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Operands
+import Vive.Surface.Frame.Codes
 import Vive.Core.ByteLiterals
 import Vive.Source.Syntax
 import ViveCodeLookup
@@ -22,7 +23,8 @@ private def familyValue : Parse String := do
       Surface.expect ":"
       symbol := symbol ++ "::" ++ (← Surface.take).text
     return symbol
-  if t.text.front.isDigit then return t.text
+  -- An enclosing static row may forward an already qualified code.
+  if t.text.front.isDigit || (Codes.qualified? t.text).isSome then return t.text
   Surface.syntaxError t "expected a symbol, integer, or byte literal"
 
 private def parameters (tuple : Bool) : Parse (Array String) := do
@@ -84,6 +86,37 @@ private def instantiate (row : String) (bindings : Std.HashMap String String) : 
       else out := out ++ row.extract start i
     else out := out.push c
   return out
+
+/-- A procedure body is already tokenized. Rejoin adjacent pieces of an
+    interpolated name once, before expanding rows that can change their width. -/
+def rowTemplate (tokens : Array Token) : Array Token := Id.run do
+  unless tokens.any (·.text == "{") do return tokens
+  let adjacent := fun (i : Nat) => tokens[i+1]?.any fun t =>
+    t.line == tokens[i]!.line && t.column == tokens[i]!.column + tokens[i]!.text.length
+  let hole := fun (i : Nat) => tokens[i]!.text == "{" && adjacent i &&
+    Identifier.valid tokens[i+1]!.text && adjacent (i+1) && tokens[i+2]!.text == "}"
+  let mut body := #[]
+  let mut i := 0
+  while h : i < tokens.size do
+    let t := tokens[i]
+    if !hole i && !(adjacent i && hole (i+1) && Identifier.valid t.text) then
+      body := body.push t
+      i := i+1
+      continue
+    let mut text := ""
+    repeat
+      if hole i then
+        text := text ++ "{" ++ tokens[i+1]!.text ++ "}"
+        i := i+3
+      else
+        text := text ++ tokens[i]!.text
+        i := i+1
+      unless adjacent (i-1) && (hole i || tokens[i]!.text.toSubstring.all nameChar) do break
+    body := body.push {t with text}
+  return body
+
+def bindName (bindings : Std.HashMap String String) (name : String) : String :=
+  if name.contains '{' then instantiate name bindings else bindings.getD name name
 
 /-- Only an explicit |> row interpolates assembly. Do not tokenize macros,
     operands, registers or comments as Vive identifiers. -/

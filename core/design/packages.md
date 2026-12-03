@@ -150,6 +150,16 @@ fn is_blue(tag:word) -> yes:word
 
 In an indented logical procedure, `Color::Blue` means the integer literal 2. It also works as a family argument. `Color.Blue` still denotes field access. The constants do not declare a storage type or constrain the values in an integer field. Code families are visible through direct and transitive file imports and package dependencies. Family and macro names must each be unique across the linked sources.
 
+A static row can supply a whole name or part of one. For example, if the three procedures below take the same arguments, this loop expands into three direct calls guarded by their color codes.
+
+```text
+static for name in [Red, Green, Blue]
+  if tag == Color::name
+    return shade_{name}(sample)?
+```
+
+The first row selects `shade_Red` for `Color::Red`. Use braces for part of a name, as in `Color::Dark{name}`. A nested row can also take a qualified code from an outer row.
+
 The optional trailing `lookup read_color` defines a public `fn read_color name:bytes -> tag:word` in the current namespace. It compares the complete spelling, including case, and refuses on a miss. Three byte probes select a range of names for binary search. Only declarations requesting lookup generate the private tables and [search procedure](../std/code_lookup.vive). Each generated table must fit Core's 65,536-element limit.
 
 The optional `c VIVE_CODES_COLOR` names a macro in the package's generated header. Its list of names and ordinals can supply both an enum and a string table.
