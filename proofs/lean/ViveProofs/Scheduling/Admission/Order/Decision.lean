@@ -17,7 +17,7 @@ theorem Chain.location (chain : Chain plan n vs) (no : denialKey vs = some name)
     name ∈ owners p ∧ plan.rank name 0 ≤ n := by
   induction chain with
   | empty => cases no
-  | declined ok => cases no; exact ⟨ok.1,Nat.le_of_eq ok.2.2.2⟩
+  | declined ok => cases no; exact ⟨ok.1.1,Nat.le_of_eq ok.2.2.2⟩
   | issued ok _ ih =>
     obtain ⟨mem,limit⟩ := ih no
     have upper := ok.2.2.2
@@ -47,7 +47,7 @@ theorem Chain.matchesKey (chain : Chain plan n vs) (mem : (q,b) ∈ vs) (pc := 0
         simp [denialKey,flag,Mask.rejects_all,ne,Ne.symm ne]
     · exact ih more
 
-private theorem possible (yes : launch policy a b) : launch policy a true := by
+theorem possible (yes : launch policy a b) : launch policy a true := by
   simp only [launch,Bool.or_eq_true,Bool.and_eq_true] at yes ⊢
   rcases yes with pos | ⟨permit,_⟩
   · exact .inl pos
