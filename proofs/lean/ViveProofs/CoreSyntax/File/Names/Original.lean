@@ -1,0 +1,57 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.File.Plain
+import ViveProofs.CoreSyntax.Headers.Frame
+
+/-! Preparing a physical Core provider populates its symbol scope
+    while retaining the original text and its row boundaries. -/
+namespace ViveProofs.CoreSyntax.File
+open Vive.Source
+
+theorem expand_original (raw : needsFrameImports text = false) :
+    expandFrame file text families = .ok none := by
+  obtain ⟨rows,stop,doc⟩ := Document.exists text
+  unfold expandFrame
+  split
+  · rename_i h
+    obtain ⟨r,m,head⟩ := doc.any_iff.mp h
+    have bad : needsFrameImports text := by
+      unfold needsFrameImports
+      exact doc.any_iff.mpr ⟨r,m,by simp [head]⟩
+    rw [raw] at bad
+    contradiction
+  · rfl
+
+theorem Original.ofHeaders (raw : needsFrameImports text = false)
+    (bound : ViveProofs.CoreSyntax.Headers.Bound text file exports types locate p) : Original (some p) := by
+  constructor
+  · obtain ⟨_,_,rfl⟩ := bound
+    rfl
+  intro n
+  change p.interfaces[n]? = Option.none
+  cases hit : p.interfaces[n]? with
+  | none => rfl
+  | some entry =>
+    obtain ⟨num,⟨byte⟩,ds⟩ := entry
+    obtain ⟨r,s,t,i,_,plan⟩ := bound.recorded.groups n {number := num,byte} ds hit
+    obtain ⟨rows,stop,doc⟩ := Document.exists text
+    have rowAt : rows[n-1]? = some r := by rw [←doc.all]; simpa using i
+    have bad : needsFrameImports text := by
+      unfold needsFrameImports
+      refine doc.any_iff.mpr ⟨r,List.mem_of_getElem? rowAt,?_⟩
+      rcases plan.group.2 with ⟨code,_⟩ | ⟨iface,_⟩
+      · unfold ViveProofs.CoreSyntax.Headers.codeHead at code
+        simp [code]
+      · simp [iface]
+    rw [raw] at bad
+    contradiction
+
+theorem Original.prepared (h : direct text) (cached : prepareFrame text file families exports types = .ok p) :
+    Original (some p) := by
+  have raw : needsFrameImports text = false := by simpa using (Bool.and_eq_true_iff.mp h).1
+  rcases ViveProofs.CoreSyntax.Headers.prepareFrame_iff.mp cached with ⟨_,bound⟩ | ⟨e,_,expanded,_⟩
+  · exact .ofHeaders raw bound
+  · rw [expand_original raw] at expanded
+    cases expanded
+
+end ViveProofs.CoreSyntax.File
+

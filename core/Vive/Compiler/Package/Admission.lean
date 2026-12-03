@@ -34,7 +34,7 @@ structure Unit where
   records : List Record
   deriving ToJson, FromJson
 
-private def mergeTargets [BEq α] [BEq β] (name : String) (old incoming : List (α × β)) :
+def mergeTargets [BEq α] [BEq β] (name : String) (old incoming : List (α × β)) :
     Result (List (α × β)) := do
   let mut targets := old
   for (key, target) in incoming do
@@ -50,6 +50,7 @@ def mergeMethods (units : List Unit) : Result MethodTable := do
   for u in units do
     for (n, row) in u.methods do
       let old := (result.lookup n).getD {hasDefault := row.hasDefault}
+      unless old.hasDefault == row.hasDefault do throw s!"conflicting defaults for '{n}'"
       let targets ← mergeTargets n old.targets row.targets
       let receivers ← mergeTargets n old.receivers row.receivers
       let families ← mergeTargets n old.families row.families
@@ -119,7 +120,7 @@ def imported (units : List Unit) : Result Admission.Imports := do
 
 structure SavedFrame where
   unwind : Array (List Nat)
-  occupied : Array Nat
+  occupied : FrameMasks
   forgets : List (Nat × Ty)
   deriving ToJson, FromJson, Inhabited
 

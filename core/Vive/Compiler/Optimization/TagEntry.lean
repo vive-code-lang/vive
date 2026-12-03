@@ -71,6 +71,17 @@ private theorem seed_held (width : args.size = q.decl.args.length)
     right
     exact ⟨rfl,entry_vacant (by omega) (width ▸ vacant)⟩
 
+theorem publicFrame (typed : Inputs p.records q.decl args) : Held (seed p q) (entrySlots q args) :=
+  seed_held typed.arity (fun _ => typed)
+
+theorem callFrame (member : caller ∈ p.procs) (arity : args.size = q.decl.args.length)
+    (site : caller.code[pc]? = some (.step (.call name ts xs ws) y n))
+    (found : p.findProc? name = some q) : Held (seed p q) (entrySlots q args) :=
+  seed_held arity fun h => by
+    have reached := called_at member site (by simpa only [Checked.findProc?_eq] using found)
+    rw [h] at reached
+    contradiction
+
 private theorem seed_entered (arrived : Provider.Arrival p policy grant root (entrySlots root args) q start)
     (inside : root ∈ p.procs) (width : start.size = q.decl.slots.length) (typed : Inputs p.records root.decl args) :
     Held (seed p q) start := by

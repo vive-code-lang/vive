@@ -27,7 +27,7 @@ private def hasFormula (a : Artifact graph root action) (schema : Schema n) :=
 
 private def postconditions (a : Artifact graph root action) : List String × List String := Id.run do
   for p in [IEEE.Precision.binary32, .binary64] do
-    if a.call.image.worker.singleResult && hasFormula a (signed p) then
+    if a.call.image.singleResult && hasFormula a (signed p) then
       return (["signed_iff"], [s!"After admission each signed 64-bit input publishes its nearest-even {p.spelling} encoding"])
     if hasFormula a (Correspondence.Conversion.Floating.sqrt p) then
       return (["square_root_iff"], [s!"With reference primitives, a {p.spelling}-width input publishes the nearest-even square root after admission. An oversized word refuses"])
@@ -49,17 +49,17 @@ private def describe (a : Artifact graph root action) : Value :=
   let forward := decide w.Forward
   let strict := a.call.adapter.strict
   let (more, claims) := postconditions a
-  let names := ["source_iff", "reference_required", "Behavior.refusal", if strict then "preflight" else "unguarded_iff"] ++
+  let names := ["source_iff", "group_reference_required", "Behavior.refusal", if strict then "preflight" else "unguarded_iff"] ++
     (if a.stable then ["permitted_result"] else []) ++ (if a.stable && forward then ["forward_result"] else []) ++ more
   let facts := [
-    "The public C wrapper and the private worker it invokes parse from the same emitted unit",
+    "The public C wrapper and its entire private call group parse from the same emitted unit",
     "On admission, the reference numerical primitives give exactly the selected source's terminating statuses and result bits",
     "The reference implementation satisfies the full IEEE primitive rounding contract",
     "A successful call writes its typed result bits to the destination. Refusal preserves all caller storage",
     if strict then "A failed IEEE control preflight returns before invoking the worker"
       else "The bit operations agree with the reference on any numerical host"] ++
     (if a.stable then ["Each admitted host return agrees with a permitted source execution, including any quiet arithmetic NaN"] else []) ++
-    (if a.stable && forward then ["Every legal invocation terminates within the worker's instruction count"] else []) ++ claims
+    (if a.stable && forward then [s!"Every legal invocation terminates within {w.budget} labeled worker steps, including calls and returns"] else []) ++ claims
   let assumptions := [
     "The arguments have their declared types, and the destination is a writable object of the declared carrier type",
     "The C toolchain implements the modeled operations, annotations, object layout and ABI"] ++
@@ -68,14 +68,16 @@ private def describe (a : Artifact graph root action) : Value :=
   let base := proved (names.map ("ViveProofs.Exports.Floating." ++ ·)) facts assumptions
   let path := if a.path.isDirect then "direct" else "optimized"
   counted (withField base "comparison" (encode path))
-    [("blocks", encode w.body.pcs.length), ("workers", encode 1), ("inputs", encode a.call.arity),
+    [("blocks", encode (w.members.map (·.pcs.length)).sum), ("workers", encode w.members.length), ("inputs", encode a.call.arity),
      ("guards", encode (if strict then 1 else 0)), ("primitives", encode ops), ("forward", encode forward)]
 
 def floatingExport? (graph : Checked) (q : CheckedProc) (public_ : Thunk (Result C.Export))
     (optimized : Thunk (Result Checked)) : Option Value := do
-  guard (q.decl.slots.any (fun s => s.ty matches .fp _) && q.decl.args.all (fun s => (Native.FloatingC.Workers.storage s.ty).isSome))
+  guard (RenderedFloating.Group.usesFloating graph q && q.decl.args.all (fun s => (Native.FloatingC.Workers.storage s.ty).isSome))
   match RenderedFloating.Export.read graph q.decl.name public_.get optimized with
   | .ok a => return describe a
-  | .error e => return unsupported graph q.decl.name none e
+  | .error e =>
+    guard (RenderedFloating.Group.hasSlots q)
+    return unsupported graph q.decl.name none e
 
 end Vive.Compiler.Coverage

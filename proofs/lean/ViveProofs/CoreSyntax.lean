@@ -2,14 +2,17 @@
 import ViveProofs.CoreSyntax.Import.Discover
 import ViveProofs.CoreSyntax.Comments.Spans
 import ViveProofs.CoreSyntax.File.Label
+import ViveProofs.CoreSyntax.File.Names.Position
 import ViveProofs.CoreSyntax.Preamble.Format
 import ViveProofs.CoreSyntax.Linked.Physical
+import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Body.Internal
 import ViveProofs.CoreSyntax.Call.Normalize
 import ViveProofs.CoreSyntax.Call.Reify
 import ViveProofs.CoreSyntax.Refusal.Graph
 import ViveProofs.CoreSyntax.Ebnf.Reference
+import ViveProofs.CoreSyntax.Physical
 
 /-!
 # Physical Core syntax
@@ -47,7 +50,13 @@ exact line tokens to the declaration, header and body reader. `File.Document.ind
 recovers every source row number and interval. `File.procedure_site`
 locates each ordinary procedure’s contiguous header, body and closing
 `end`. `File.Site.positions` identifies its header and all instructions
-at their original line numbers. `File.Interval.labels_iff` relates
+at their original line numbers. `File.procedure_named` gives the authored
+site and exact nominal substitution for physical Core in any imported
+scope. `File.Original.prepared` applies to a cache prepared from that
+text. `File.NamedSite.original` traces every instruction at its body
+index, preserving its file, line, column, label and opcode. `File.NamedSite.fault`
+recovers the complete authored tokens of a literal fault.
+`File.Interval.labels_iff` relates
 the first expansion of a body label to its original row. Table offset expansion
 uses the production table builder. `File.parseCore_iff` also handles
 physical rows under an imported lexical context.
@@ -74,6 +83,14 @@ the declaration group returned by frame elaboration. `File.coreBodies_iff`
 combines all routes in a walk over the original row indices, with
 the alignment premise for externally supplied interface endpoints. `File.prepared_iff`
 includes the final source remapping of a prepared expansion.
+
+`Layouts.Inference.close_spec` gives finite derivations for the physical
+type solver, preservation of initial facts and saturation of reachable
+keys. For a coherent constraint graph, `close_iff` and
+`order_independent` establish exact lookup and queue-order independence.
+`Inference.publishes` connects the graph to every changed physical
+parameter, preserving its role and existing annotations. The graph
+supplied by `Layouts.constraints` is the starting point of this theorem.
 
 `Layouts.resolve` preserves module and declaration order, lexical
 identities, labels, and the exact source coordinates of every body
@@ -142,4 +159,8 @@ alternatives to their concrete representations. `Ebnf.source_type` and
 whitespace removed. `Ebnf.rendered_type` covers all canonicalized
 types, including dotted slice inputs. `Ebnf.signed_bound_iff` and
 `Ebnf.integer_type_iff` give exact equivalence for numeric terminals.
+
+`Physical.word_iff` specifies unsigned word literals using decimal or
+hexadecimal accumulation. `Physical.outcome_iff` also describes the
+malformed-hex and overflow diagnostics and the register operand case.
 -/

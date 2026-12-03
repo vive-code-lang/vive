@@ -35,14 +35,17 @@ open Renderer.Floating.Header (Required required_link linked_canonical)
 
 theorem linked (binding : Binding c.call profile header) (h : Legal c xs)
     (admit : Admitted c.call ctrl) (ready : Ready c.call dst caller) (stable : c.stable)
-    (target : Required binding.worker.header.library c.call.image.worker platform)
+    (target : Renderer.Floating.Group.Required binding.worker.header.library c.call.image platform)
     (ran : run c.call ctrl (binding.worker.header.library.link order platform) xs dst caller fuel = .returned status store) :
     ∃ v, Published caller dst v status store ∧ Permitted source c.original policy mem c.call.arity xs v :=
-  permitted_result h admit ready stable (required_link binding.worker.header.valid order target) ran
+  permitted_result h admit ready stable (Renderer.Floating.Group.linked binding.worker.header.valid target order) ran
 
 theorem reference_required (lib : Vive.C.Floating.Header.Library) (worker : Worker) :
     Required lib worker canonical :=
   fun p call _ => Arithmetic.Floating.Root.allows (Renderer.Floating.reference_implements p call)
+
+theorem group_reference_required (lib : Vive.C.Floating.Header.Library) (img : Native.FloatingC.Group.Image p n sym unit) :
+    Renderer.Floating.Group.Required lib img canonical := fun f _ => reference_required lib f.worker
 
 theorem linked_reference (file : File files root request) (binding : Binding file.artifact.call profile header)
     (h : Legal file.artifact xs) (admit : Admitted file.artifact.call ctrl) (ready : Ready file.artifact.call dst caller) :
@@ -53,10 +56,10 @@ theorem linked_reference (file : File files root request) (binding : Binding fil
 
 theorem linked_forward (bound : Binding c.call profile header) (h : Legal c xs)
     (admit : Admitted c.call ctrl) (ready : Ready c.call dst caller) (stable : c.stable)
-    (target : Required bound.worker.header.library c.call.image.worker platform)
-    (forward : c.call.image.Forward) (enough : c.call.image.proc.code.size ≤ fuel) :
+    (target : Renderer.Floating.Group.Required bound.worker.header.library c.call.image platform)
+    (forward : c.call.image.Forward) (enough : c.call.image.budget ≤ fuel) :
     ∃ v, run c.call ctrl (bound.worker.header.library.link order platform) xs dst caller fuel = reports caller dst v ∧
       Permitted source c.original policy mem c.call.arity xs v :=
-  forward_result h admit ready stable (required_link bound.worker.header.valid order target) forward enough
+  forward_result h admit ready stable (Renderer.Floating.Group.linked bound.worker.header.valid target order) forward enough
 
 end ViveProofs.Exports.Floating

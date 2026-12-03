@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.SSA.Build
 import Vive.Compiler.Package.Codec
+import Vive.Compiler.Package.MaskDeltas
 import Vive.Core.Check
 import Vive.Core.Optimize.EffectSummary
 
@@ -31,7 +32,7 @@ structure Body where
   decl : Proc
   code : Array Instr
   unwind : Array (List Nat)
-  occupied : Array Nat
+  occupied : FrameMasks
   forgets : List (Nat × Ty)
   excludesExplicitFault : Bool := false
   deriving ToJson, FromJson

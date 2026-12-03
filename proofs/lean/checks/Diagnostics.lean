@@ -44,6 +44,20 @@ run_cmd
   discard <| IO.ofExcept (Diagnostics.certify algebra "set_trace")
 
 run_cmd
+  -- A lexical rename changes the selected entry symbol while
+  -- CRLF, a Unicode comment and an inline label determine its site.
+  let path := "Δ: module.vive"
+  let text := "proc original in - ok - err -\r\n  # 三\r\n  doomed: fault\r\nend\r\n"
+  let names : Vive.Source.FileNames := {procedures := Std.HashMap.ofList [("original","linked_entry")]}
+  let files : Vive.Source.Files := {texts := [(path,text)], names := Std.HashMap.ofList [(path,names)]}
+  unless CoreSyntax.File.standalone text do throwError "expected physical Core text"
+  let g ← IO.ofExcept (Vive.Compiler.fromFiles files)
+  unless Diagnostics.Specialization.noKeys g do throwError "unexpected structural key dependency"
+  let (report,_) ← IO.ofExcept (runHostObserved g "linked_entry" [])
+  unless report.fault == some "Δ: module.vive:3: fault in procedure 'linked_entry'" do
+    throwError "incorrect physical source fault {reprStr report.fault}"
+
+run_cmd
   let dispatch ← Vive.Source.load "../../core/examples/dispatch.vive"
   let (path,source) := dispatch.texts.head!
   let text := source.replace "in write7 write11 with" "in write7 missing with"

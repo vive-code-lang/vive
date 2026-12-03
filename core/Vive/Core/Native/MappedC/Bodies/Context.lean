@@ -89,8 +89,18 @@ def Context.valid (c : Context) (dst : Nat) (t : Logical) :=
 
 instance : Decidable (Context.valid c d t) := by unfold Context.valid; infer_instance
 
+def Context.active (c : Context) (pc : Nat) :=
+  pc < c.proc.code.size ∧ (c.worker.fetch (C.label pc)).isSome
+
+instance : Decidable (Context.active c i) := by unfold Context.active; infer_instance
+
+def Context.labels (c : Context) := (List.range c.proc.code.size).filter fun pc => (c.worker.fetch (C.label pc)).isSome
+
+theorem Context.considered {c : Context} (h : c.active i) : i ∈ c.labels :=
+  List.mem_filter.mpr ⟨List.mem_range.mpr h.1,h.2⟩
+
 def Context.next (c : Context) (pc : Nat) (supply : Row) :=
-  pc < c.proc.code.size ∧ c.row pc ⊆ supply
+  c.active pc ∧ c.row pc ⊆ supply
 
 instance : Decidable (Context.next c d r) := by unfold Context.next; infer_instance
 

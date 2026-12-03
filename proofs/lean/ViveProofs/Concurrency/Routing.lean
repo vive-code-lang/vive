@@ -44,20 +44,21 @@ theorem activeTree (h : Interleaving.Hosted.Visits src p names policy q args t) 
   | active | done => trivial
   | joining _ _ _ _ _ _ l r => exact ⟨l,r⟩
 
-private theorem onPath {a : Activation} (h : subtree path t = some (.active a)) : phase t = .live := by
-  cases t <;> try rfl
-  cases path <;> simp [subtree] at h
+theorem onPath (h : subtree path t = some child) (live : phase child = .live) : phase t = .live := by
+  cases path
+  · cases h; exact live
+  cases t <;> first | rfl | contradiction
 
 theorem nonfault (alive : clean t) : phase t ≠ .fault := by
   cases t <;> try (intro bad; contradiction)
   rename_i stop _ _
   cases stop <;> intro bad <;> contradiction
 
-private theorem chooses {caller : Activation} (lives : clean (.joining caller site cut l r))
-    (child : subtree (bit::path) (.joining caller site cut l r) = some (.active a)) :
+theorem chooses {caller : Activation} (lives : clean (.joining caller site cut l r))
+    (child : subtree (bit::path) (.joining caller site cut l r) = some t) (live : phase t = .live) :
     ∃ side, turn tick l r = .child side := by
   have either : phase l = .live ∨ phase r = .live := by
-    cases bit <;> first | exact .inl (onPath child) | exact .inr (onPath child)
+    cases bit <;> first | exact .inl (onPath child live) | exact .inr (onPath child live)
   have lm := nonfault lives.1
   have rm := nonfault lives.2
   unfold turn
@@ -98,7 +99,7 @@ theorem route {advance : Activation → σ → Result (Task × σ)} (safe : clea
   | cons bit path ih =>
     cases t <;> try (simp [subtree] at where_ <;> contradiction)
     rename_i caller site cut l r
-    obtain ⟨side,chosen⟩ := chooses (tick := tick) safe where_
+    obtain ⟨side,chosen⟩ := chooses (tick := tick) safe where_ rfl
     simp only [action,chosen]
     cases side
     · obtain ⟨child,rfl,step⟩ := moved ⟨caller,site,cut,.left,r⟩ chosen ran

@@ -28,6 +28,16 @@ theorem slot_member (g : Env) (inside : i < g.slots.size) : (g.slot i,i) ∈ g.s
   apply List.mem_zipIdx_iff_getElem?.mpr
   simp [Env.slot,inside]
 
+theorem forget_permission (boundary : Boundary g n) (bound : i < g.slots.size) (derive_ : (g.slot i).derivedForget.isSome) :
+    (Duty.forget,g.ty i) ∈ n.permissions := by
+  have mem := slot_member g bound
+  apply boundary.2.1
+  unfold declaredUses
+  apply List.mem_flatMap.mpr
+  refine ⟨g.slot i,?_,?_⟩
+  · exact List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp mem)
+  · simp [derive_,Env.ty]
+
 theorem discards (typed : WellTyped p root n) (hit : q ∈ p.procs) (mono : q.decl.params = []) :
     Discards (env p q.decl n.plan) := by
   let g := env p q.decl n.plan
@@ -44,12 +54,7 @@ theorem discards (typed : WellTyped p root n) (hit : q ∈ p.procs) (mono : q.de
   · simp only [forgettable,Bool.or_eq_true] at ok
     rcases ok with (derive_ | scalar) | leaf
     · apply inert_declared typed.fields typed.permissions (.inr rfl) _ repr
-      apply boundary.2.1
-      unfold declaredUses
-      apply List.mem_flatMap.mpr
-      refine ⟨g.slot i,?_,?_⟩
-      · exact List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp mem)
-      · simp [derive_,Env.ty]
+      exact forget_permission boundary inside derive_
     · exact inert_scalar scalar
     · exact host leaf repr
   · obtain ⟨v,src⟩ := Option.isSome_iff_exists.mp init

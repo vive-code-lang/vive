@@ -7,10 +7,6 @@ import Vive.Compiler.Correspondence.Lexical.Borrowed.Formals
 namespace Vive.Compiler.Correspondence.Lexical
 open Core Core.Reference
 
-def Borrow.slice : Borrow → Nat → Nat → Option Borrow
-  | .words xs,start,size => (Span.project xs start size).map .words
-  | .bytes b,start,size => (b.window start size).map .bytes
-
 def Loan.take (ctx : Roots) (p : Loan) (words : Packet) : Option (Borrow × Packet) := do
   let d ← ctx p.name
   if p.window then
