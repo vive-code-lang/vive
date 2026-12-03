@@ -22,8 +22,11 @@ structure Inventory where
   schema : Schema
   unit : Body.Unit
 
-def withSchema (graph : Checked) (schema : Schema) (texts : List String) : Inventory :=
-  ⟨graph,schema,Body.parseUnit texts⟩
+def withSchema (graph : Checked) (schema : Schema) (texts : List String) (types : Body.Products := []) : Inventory :=
+  ⟨graph,schema,Body.parseUnit texts types⟩
+
+def unitInventory (graph : Checked) (u : Vive.C.TranslationUnit) : Inventory :=
+  withSchema graph ⟨graph.records,{}⟩ u.definitions (Body.products u.declarations)
 
 def inventory (graph : Checked) (binding : HostView.C.Binding) (texts : List String) : Inventory :=
   withSchema graph ⟨graph.records,binding⟩ texts
@@ -37,6 +40,16 @@ theorem Inventory.contains {u : Inventory} (hit : u.lookup k = some c) :
   obtain ⟨w,fn,done⟩ := Option.bind_eq_some.mp rest
   cases done
   exact ⟨src,fn⟩
+
+/-- Both the worker body and the type of a product cell come from
+the supplied translation unit. -/
+theorem product_type (hit : (unitInventory graph unit_).lookup key = some ctx)
+    (used : v ∈ ctx.worker.vars) (ty : v.ty = .product alias width) :
+    ∃ raw ∈ unit_.declarations, Body.typedef raw = some (alias,width) := by
+  have found := (Inventory.contains hit).2
+  have member := List.mem_of_find?_eq_some found
+  obtain ⟨_,_,parsed⟩ := List.mem_filterMap.mp member
+  exact Body.Parser.declaration_used parsed used ty
 
 inductive Rule (u : Inventory) (keys : List Key) (w : Context) (pc : Nat) (r : Row) : Instr → Block → Prop where
   | returned (has : results w.proc ok ⊆ r) : Rule u keys w pc r (.ret ok) (.ret ok)

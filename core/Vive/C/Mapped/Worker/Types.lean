@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Mapped.Worker.Syntax
+import Vive.C.Mapped.Worker.Products
 
 /-! C operand types for the worker interpreter. In particular both
 operands of a word sum or comparison have type uint64_t, and an
@@ -40,6 +40,7 @@ def Test.compatible (vs : Vars) : Test → Bool
   | .equal i j => vs.type? i == some .text && vs.type? j == some .text
 
 def Block.compatible (vs : Vars) : Block → Bool
+  | .product op _ => op.typed vs
   | .ret _ | .jump _ | .fragment _ => true
   | .assign d e _ => (vs.type? d).any (e.compatible vs)
   | .get d i ty x .. => (vs.type? d).any ((Expr.item i ty x).compatible vs)
