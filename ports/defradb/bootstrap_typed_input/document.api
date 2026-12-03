@@ -1,4 +1,0 @@
-type Document document_new doc
-method Document new document_new -
-method Document put put_frame doc
-method Document get observe doc

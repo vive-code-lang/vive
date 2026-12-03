@@ -4,7 +4,7 @@ A caller can receive a cancellation error after its transaction has already
 applied. Run the settlement example to see how a receipt records the outcome.
 Then use the Lean cursor example to check who owns a transaction while a
 row is borrowed. Both use controlled adapters. For database integration,
-see the [DefraDB port](../../../ports/defradb/README.md).
+see the [DefraDB port](https://github.com/vive-code-lang/defradb).
 
 ## Read the receipt after cancellation
 

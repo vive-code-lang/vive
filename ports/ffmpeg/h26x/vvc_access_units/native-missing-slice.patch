@@ -1,7 +1,0 @@
---- a/libavcodec/vvc/dec.c
-+++ b/libavcodec/vvc/dec.c
-@@ -868,3 +868,3 @@
-         av_log(fc->log_ctx, AV_LOG_ERROR, "First slice in a frame missing.\n");
--        return ret;
-+        return AVERROR_INVALIDDATA;
-     }

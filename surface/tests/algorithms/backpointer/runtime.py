@@ -72,7 +72,7 @@ def main():
          host=platform.platform(), cc=run("cc", [args.cc, "--version"]), lake=run("lake", [args.lake, "--version"])))
     cases = read(HERE / "CASES.json")
     if args.arm == "core":
-        program, entry = ROOT / "ports/ffmpeg/avutil/backptr/backptr.vive", "av_backptr"
+        program, entry = HERE / "backptr.vive", "av_backptr"
     else:
         source = HERE / "source.vive"
         run("source-check", [ROOT / "surface/vive", "check", source])

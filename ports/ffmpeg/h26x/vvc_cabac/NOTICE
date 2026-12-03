@@ -1,4 +1,0 @@
-This VVC CABAC syntax and its initialization tables are adapted from
-FFmpeg 8.1.1 libavcodec/vvc/cabac.c, copyright (C) 2021 Nuo Mi and the
-FFmpeg contributors, under the GNU Lesser General Public License version 2.1
-or later. The upstream license is COPYING.LGPLv2.1 in the FFmpeg source.

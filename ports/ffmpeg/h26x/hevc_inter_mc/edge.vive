@@ -1,6 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-import ../../videodsp/edge.vive
-places: word
-
-fn hevc_inter_edge picture:bytes edit patch:mutbytes origin stride pitch x y w h width height shift
-  video_edge_copy(picture, edit patch, origin, stride, 0, pitch, x, y, w, h, width, height, shift)?

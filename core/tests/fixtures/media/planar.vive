@@ -1,0 +1,50 @@
+import planar_planes.vive
+import planar_color.vive
+
+places: word
+
+# The integer-lookup path from planar 4:2:0 to packed RGB0. Each pair of
+# pixels shares one chroma sample. An odd final pixel stays untouched.
+private fn planar_direct yplane uplane vplane:bytes edit dst:mutbytes edit layout matrix range w, h y0 u0 v0 d0 ys us vs ds bpp
+  let cy rv bu gu gv off rgb
+  kind = 0
+  sws_yuv_matrix .. rv bu gu gv off ?
+  written_w = w & 0xfffffffffffffffe
+  y = 0
+  while y < h
+    yr = y *% ys +% y0
+    dr = y *% ds +% d0
+    row = y >> 1
+    ur = row *% us +% u0
+    vr = row *% vs +% v0
+    x = 0
+    while x < written_w
+      l = yplane[yr +% x]
+      col = x >> 1
+      u = uplane[ur +% col]
+      v = vplane[vr +% col]
+      sws_yuv_rgb kind l .. ?
+      pos = x *% bpp +% dr
+      sws_rgb_write .. ?
+      drop(rgb)
+      x +%= 1
+    y +%= 1
+
+fn sws_planar_rgb edit y u v:bytes edit dst:mutbytes edit w h ys us vs ds -> written
+  let y0 u0 v0 d0 ye ue ve de
+  sws_planar_shape .. ?
+  layout, matrix, range, bpp = 2, 2, 1, 4
+  row = w *% bpp
+  cw = w +% 1 >> 1
+  ch = h +% 1 >> 1
+  expand PlaneExtents()
+  n = dst.len
+  sws_plane_extent n ds .. d0 de ?
+  planar_direct y u v .. ?
+  written = de
+
+# Y occupies 192 bytes followed by 48-byte U and V planes.
+proc planar_band in src:bytes dst:mutbytes out?:word ok = out err =
+  call sws_planar_rgb src[0,192] src[192,48] src[240,48] dst 16 12 16 8 8 64 out ?
+  return ok
+end

@@ -1,6 +1,6 @@
 # DefraDB as a design workload for Vive
 
-The October 25, 2026 study compared the Go and Rust databases, the Rust storage engine and Vive at the [recorded revisions](research/defradb-2026-10-25/source-manifest.json). It used source inspection and upstream test results to propose an index planner as the first port. The [study notes](research/defradb-2026-10-25/README.md) explain the choice. The [port guide](../../ports/defradb/README.md) shows how to run the resulting integrations.
+The October 25, 2026 study compared the Go and Rust databases, the Rust storage engine and Vive at the [recorded revisions](research/defradb-2026-10-25/source-manifest.json). It used source inspection and upstream test results to propose an index planner as the first port. The [study notes](research/defradb-2026-10-25/README.md) explain the choice. The [port guide](https://github.com/vive-code-lang/defradb) shows how to run the resulting integrations.
 
 ## Recommendation
 

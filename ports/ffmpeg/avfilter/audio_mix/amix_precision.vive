@@ -1,8 +1,0 @@
-# SPDX-License-Identifier: LGPL-2.1-or-later
-import ../../avutil/float_dsp/precision.vive
-
-places: word
-arithmetic wrapping
-extern c noescape probe_mac dsp, src:bytes edit dst:mutbytes width gain = vam_probe_mac
-
-instantiate MacPrecision(amix, amix_precision, probe_mac)

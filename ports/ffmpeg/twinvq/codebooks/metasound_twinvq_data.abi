@@ -1,9 +1,0 @@
-# FFmpeg n8.1.1 (239f2c733de417201d7ad3b3b8b0d9b63285b2b1), libavcodec/metasound_twinvq_data.h.
-# Copyright (c) 2013 Konstantin Shishkov
-# SPDX-License-Identifier: LGPL-2.1-or-later
-
-metasound_twinvq_data_0	ff_metasound_lsp8	float	504	extern	0
-metasound_twinvq_data_0	ff_metasound_lsp11	float	1312	extern	0
-metasound_twinvq_data_0	ff_metasound_lsp16	float	1408	extern	0
-metasound_twinvq_data_0	ff_metasound_lsp22	float	1312	extern	0
-metasound_twinvq_data_0	ff_metasound_lsp44	float	1640	extern	0
