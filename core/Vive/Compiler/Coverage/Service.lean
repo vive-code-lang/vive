@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Service.Product
+import Vive.Compiler.Service.Wrapper.Verify
 import Vive.Compiler.Correspondence
 
 /-! The service verdict compares the stock report at the original
@@ -40,18 +40,39 @@ private def statement (interpreted : Bool) :=
       (claims ++ ["The retained source interpretation has the same public report as both worker graphs"]) scope
   else proved lemmas claims scope
 
-def serviceExecution (p graph : Checked) (reader : Reader) (named : Correspondence.Selection.Names) (name : String) : Option Value :=
+private def wrapperClaim (c : Service.Product p trusted opts) : Value :=
+  match Service.Wrapper.certify c with
+  | .error why => unsupported c.graph "main" none why
+  | .ok _ =>
+    conditional ["Vive.Compiler.Service.Wrapper.Image.definition","Vive.Compiler.Service.Wrapper.Image.target",
+      "Vive.Compiler.Service.Wrapper.Verified.invocation","Vive.Compiler.Service.Wrapper.Verified.reported",
+      "Vive.Compiler.Service.Wrapper.Verified.fault","Vive.C.Service.Wrapper.refused"]
+      ["The unique main in the emitted service unit parses under both settings of VIVE_OBSERVE, calls the selected symbol with its ordered slot and bank addresses, and implements the declared masks and reporters",
+       "With observation enabled the caller returns status zero and emits the decoded JSON service report, including release receipts, saved words and library results",
+       "With observation disabled it returns zero on success and one on ordinary refusal. A terminal fault returns two in either mode",
+       "A failed runtime configuration or applicable IEEE environment check returns two before the worker call"]
+      ["For any parsed launch options, the prepared stock service worker returns or faults within its 100000 ticks",
+       "After admission the C worker supplies the projected public slot values, banks, release stream and final library state of that worker result",
+       "The C compiler and runtime realize the modeled configuration, storage, collection and reporting operations. JSON object fields are compared by name, and array order is observed"]
+
+def serviceReports (p graph : Checked) (reader : Reader) (named : Correspondence.Selection.Names) (name : String) : Option (Value × Value) :=
   if name != "main" || !(Service.entry graph).isOk then none else
   let mode := if Service.selected p then "default" else "observe"
-  let body := match Service.product p with
-    | .error why => unsupported graph name none why
-    | .ok c =>
-      let claim := match serviceInput reader graph named c.graph with
-        | .ok _ => withField (statement true) "serviceInput" (encode "interpreted")
-        | .error why =>
-          let claim := withField (statement false) "serviceInput" (encode "linked")
-          withField claim "interpretationFailure" (encode why)
-      withField claim "launchProfiles" (encode c.launches.values.length)
-  some (withField body "serviceMode" (encode mode))
+  let describe := fun report => withField report "serviceMode" (encode mode)
+  match Service.product p with
+  | .error why =>
+    let no := describe (unsupported graph name none why)
+    some (no,no)
+  | .ok c =>
+    let claim := match serviceInput reader graph named c.graph with
+      | .ok _ => withField (statement true) "serviceInput" (encode "interpreted")
+      | .error why =>
+        let claim := withField (statement false) "serviceInput" (encode "linked")
+        withField claim "interpretationFailure" (encode why)
+    let execution := withField claim "launchProfiles" (encode c.launches.values.length)
+    some (describe execution,describe (wrapperClaim c))
+
+def serviceExecution (p graph : Checked) (reader : Reader) (named : Correspondence.Selection.Names) (name : String) : Option Value :=
+  (serviceReports p graph reader named name).map Prod.fst
 
 end Vive.Compiler.Coverage
