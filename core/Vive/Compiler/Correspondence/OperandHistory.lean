@@ -9,7 +9,7 @@ open Core Reference Order
 
 namespace ReadUse
 variable {initial : Slots}
-private theorem Valid.point (v : Valid r p size) (member : r ∈ p.script.reads) :
+theorem Valid.point (v : Valid r p size) (member : r ∈ p.script.reads) :
     r.lifetime.point.Valid size (Edge p.graph dec p.read (allowed p.script) policy) := by
   refine Lifetime.Valid.point v ?_
   intro i op permit active

@@ -50,7 +50,7 @@ private def application (token : Token) (args : List Input) (expected dst : Opti
 private def invokeTerm (e : Expr) (t : Token) (args : List Term) : Term :=
   let inputs := args.map Term.toInput
   if let some (subject, members) := members? t.text inputs then
-    decision e (members.decision t.toSite subject)
+    decision e (members.decision e t.toSite subject)
   else if t.text == "if word" then
     scalar e fun dst => do
       let [test, yes, no] := args | throw "expected a ternary conditional"
@@ -131,7 +131,7 @@ def literalGuard? (arg : Expr) (fail : String) (negated : Bool) : Read Bool := d
   let .call token args := arg | return false
   let inputs := args.toList.map fun e => (term e).toInput
   let some (subject, members) := members? token.text inputs | return false
-  members.guard? token.toSite subject fail negated
+  members.guard? arg token.toSite subject fail negated
 
 def invocation : Expr → Option (Token × Array Expr)
   | .call t args => some (t, args)
@@ -179,5 +179,15 @@ theorem path_coordinates (hit : PlacePath.parse e = some path) :
     rw [index_coordinates seen]
     simp [PlacePath.coordinates,ih seen,term_written]
   | case4 => simp [PlacePath.parse] at hit
+
+theorem branch_recorded (e : Expr) (route : Route)
+    (ok : ((branch e route).run ctx).run initial_ = .ok (value_,done)) :
+    ∃ site ∈ done.program.conditions.toList, site.term = e ∧ (site.yes,site.no) = successors route := by
+  obtain ⟨⟨atoms,st⟩,_,written⟩ := Core.Result.bind_ok ok
+  let r := successors route
+  let site : Condition.Site := ⟨(term e).term,atoms,r.1,r.2⟩
+  have pushed : done.program.conditions = st.program.conditions.push site :=
+    congrArg (fun p => p.2.program.conditions) (Except.ok.inj written).symm
+  exact ⟨site,by simp [pushed],term_written e,rfl⟩
 
 end Vive.Compiler.Correspondence.Framed

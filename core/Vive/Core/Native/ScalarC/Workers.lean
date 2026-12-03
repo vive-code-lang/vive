@@ -2,6 +2,7 @@
 import Vive.Core.Native.ScalarC.Tables
 import Vive.Core.Native.ScalarC.Division
 import Vive.Core.Instantiation.Callees
+import Vive.Core.Native.ScalarC.Boolean
 import Vive.C.Scalar.Worker
 
 /-!
@@ -25,6 +26,7 @@ inductive Copy : Op → Nat → Nat → Bool → Prop where
   | move : Copy (.move src dst) src dst true
 
 inductive Rule (proc : CheckedProc) (site : Nat) (w : Worker) (pcs : List Nat) : Instr → Block → Prop where
+  | boolean (h : Boolean.Rule w pcs i b) : Rule proc site w pcs i b
   | division (h : Division.Certifies w pcs q r x y yes no b) : Rule proc site w pcs (.step (.divmod q r x y) yes no) b
   | word (h : WordRule proc site w pcs i b) : Rule proc site w pcs i b
   | ret : Rule proc site w pcs (.ret ok) (.ret ok)
@@ -85,7 +87,9 @@ def checkRule (plan : Bounds proc) (site : Nat) (w : Worker) (pcs : List Nat) (i
         some ⟨h.2.2.2.2 ▸ Rule.table found h.1 h.2.1 h.2.2.1 h.2.2.2.1⟩
       else none
     | none => none
-  | i,b => (checkWord plan site w pcs i b).map (fun h => ⟨.word h.down⟩)
+  | i,b =>
+    (Boolean.check? w pcs i b).map (fun h => ⟨.boolean h.down⟩) <|>
+      (checkWord plan site w pcs i b).map (fun h => ⟨.word h.down⟩)
 
 abbrev Point (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) :=
   ∃ i b, q.code[pc]? = some i ∧ w.fetch (C.label pc) = some b ∧ Rule q pc w pcs i b
@@ -112,7 +116,8 @@ structure Certificate (q : CheckedProc) (w : Worker) where
   sites : ∀ pc ∈ pcs, Point q w pcs pc
 
 def positions (q : CheckedProc) (w : Worker) :=
-  (List.range q.code.size).filter fun pc => (w.fetch (C.label pc)).isSome
+  let live := q.reachableMask.toOption
+  (List.range q.code.size).filter fun pc => (live.all (·[pc]!)) && (w.fetch (C.label pc)).isSome
 
 def certify (q : CheckedProc) (w : Worker) : Result (Certificate q w) := do
   let pcs := positions q w
@@ -141,6 +146,7 @@ def outside? (q : CheckedProc) (calls := false) : Option (Option Nat × String) 
       | .step (.lookup ..) .. | .step (.divmod ..) .. | .step (.countZeros ..) .. => true
       | .step (.set ..) .. | .step (.bin ..) .. | .step (.cmp ..) .. | .step (.select ..) .. => true
       | .step (.scalar _ (.integer ..)) .. => true
+      | .step (.scalar _ op) .. => Boolean.supported op
       | _ => false
     if !supported then return some (some pc, "instruction outside the scalar C rules")
   return none

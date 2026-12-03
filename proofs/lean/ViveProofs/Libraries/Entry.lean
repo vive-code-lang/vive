@@ -6,9 +6,10 @@ import Vive.Core.Reference.Library.Execution
 /-! Prove the effect of a library query once on its selected graph and
     transfer the result to its retained Surface definition. -/
 namespace ViveProofs.Libraries
+variable {o : Supplied.Origin} {s : Supplied.Snapshot o}
 open Vive.Core Reference Vive.Compiler.Correspondence
 
-structure Entry (s : Supplied.Snapshot) (root : String) where
+structure Entry (s : Supplied.Snapshot o) (root : String) where
   translation : Supplied.Translation s root
   source : Expression.Source
   retained : translation.catalog root = .ok (some (.value source))
@@ -32,7 +33,7 @@ def Entry.ofSelection (t : Supplied.Translation s root) : Result (Entry s root) 
   | .error e => throw e
   | _ => throw s!"'{root}' has no retained Surface value definition"
 
-def entry (s : Supplied.Snapshot) (root : String) : Result (Entry s root) := do
+def entry (s : Supplied.Snapshot o) (root : String) : Result (Entry s root) := do
   Entry.ofSelection (← Supplied.certify s root)
 
 abbrev Entry.graph (e : Entry s root) := e.translation.selected.graph
@@ -101,7 +102,7 @@ theorem Entry.resultAt (e : Entry s root)
     simp [Scheduler.callable,show e.graph.procs.any Capabilities.usesSchedule = false from e.serial,Library.more exec bound]
 /-- A source operation with the expected argument types, scalar result
     and a proof about the particular worker selected by its compiler. -/
-structure Scalar (s : Supplied.Snapshot) (root : String) (args : List Kind) (result : Kind)
+structure Scalar (s : Supplied.Snapshot o) (root : String) (args : List Kind) (result : Kind)
     (proof : Checked → CheckedProc → Type) where
   entry : Entry s root
   parameters : entry.arguments = args
@@ -117,7 +118,7 @@ def scalarFrom (t : Supplied.Translation s root) (args : List Kind) (result : Ki
     return ⟨e,types.1,types.2,w⟩
   else throw s!"'{root}' has a different declaration from the requested operation"
 
-def scalar (s : Supplied.Snapshot) (root : String) (args : List Kind) (result : Kind)
+def scalar (s : Supplied.Snapshot o) (root : String) (args : List Kind) (result : Kind)
     {proof : Checked → CheckedProc → Type} (certify : (p : Checked) → (q : CheckedProc) → Option (proof p q)) :
     Result (Scalar s root args result proof) := do
   scalarFrom (← Supplied.certify s root) args result certify

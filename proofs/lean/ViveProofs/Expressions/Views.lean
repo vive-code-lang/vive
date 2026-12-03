@@ -62,20 +62,32 @@ variable (c : Certificate src compiled root target)
 theorem original : Program.resolved src = .ok (Program.ofModule c.front.checked) := by
   simp [Program.resolved,c.resolved,Except.map]
 
+theorem compiled_iff : CompiledEmits compiled target args policy mem value final ↔
+    emits c.graph c.lexical.entry.proc policy args mem value final := by
+  have selected := c.lexical.selected
+  simp at selected
+  simp [CompiledEmits,c.built,c.selected,selected]
+
+/-- The selected invocation has the same result on any memory that
+    agrees at all its readable byte positions. Its final state replays
+    the same edits, all of them within its editable arguments. -/
+theorem locality (h : CompiledEmits compiled target args policy mem value final) :
+    Lexical.Borrowed.Writes.Replays (c.lexical.reads args) (c.lexical.writes args)
+      (fun m s => CompiledEmits compiled target args policy m value s) mem final :=
+  (c.lexical.locality (c.compiled_iff.mp h)).map (fun _ _ r => c.compiled_iff.mpr r)
+
 include c in
 theorem emits_iff : SourceProduces (Program.resolved src) root args policy mem value final ↔
     CompiledEmits compiled target args policy mem value final := by
-  have selected := c.lexical.selected
-  simp at selected
-  simpa [SourceProduces,CompiledEmits,c.original,c.built,c.selected,selected] using
+  rw [c.compiled_iff]
+  simpa [SourceProduces,c.original] using
     c.lexical.emits_iff (policy := policy) (xs := args) (mem := mem) (val := value) (final := final)
 
 include c in
 theorem evaluate_iff : Evaluated (Program.resolved src) root args policy mem value final ↔
     CompiledEmits compiled target args policy mem value final := by
-  have selected := c.lexical.selected
-  simp at selected
-  simpa [Evaluated,CompiledEmits,c.original,c.built,c.selected,selected] using
+  rw [c.compiled_iff]
+  simpa [Evaluated,c.original] using
     c.lexical.evaluate_iff (policy := policy) (xs := args) (mem := mem) (val := value) (final := final)
 
 end Certificate

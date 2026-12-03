@@ -33,14 +33,14 @@ theorem nested {b : Branch} (hit : b.selected tick t) (h : visit f (tick/2) w t 
 
 theorem settled {f : Handler σ} {l r : Task} (wait : ∀ side, Scheduling.turn i l r ≠ .child side)
     (ran : visit f i w (.joining a site cut l r) = .ok (u,z)) :
-    z = w ∧ ∀ j s (g : Handler σ), visit g j s (.joining a site cut l r) = .ok (u,s) := by
+    z = w ∧ ∀ {τ : Type} j (s : τ) (g : Handler τ), visit g j s (.joining a site cut l r) = .ok (u,s) := by
   induction l using Scheduling.forms <;> induction r using Scheduling.forms
   all_goals first
     | exact (wait _ rfl).elim
-    | cases ran; exact ⟨rfl,fun _ _ _ => rfl⟩
+    | cases ran; exact ⟨rfl,fun {_} _ _ _ => rfl⟩
     | obtain ⟨_,joined,finish⟩ := Result.bind_ok ran
       cases finish
-      refine ⟨rfl,fun j s g => ?_⟩
+      refine ⟨rfl,fun {_} j s g => ?_⟩
       simp only [visit,joined,bind,Except.bind]
       rfl
 

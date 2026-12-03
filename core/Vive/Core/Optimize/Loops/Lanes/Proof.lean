@@ -2,7 +2,7 @@
 import Vive.Core.Optimize.Loops.Lanes.Body
 import Vive.Core.Optimize.Loops.Proof
 import Vive.Core.RepeatedStoreBounds
-import Vive.IEEE.Truncation
+import Vive.IEEE.TruncationBounds
 
 namespace Vive.Core.Loops.Lanes
 
@@ -79,6 +79,9 @@ def Term.eval? (input : Inputs) (terms : Array UInt64) : Term → Option UInt64
     return view.wordAt input.mem index.toNat span.layout
   | .scalar op => do
     scalarBits (← op.traverse (Value.eval? input terms) (Value.eval? input terms))
+  | .fromInt32 p signed x => do
+    return (← IEEE.fromInt32? p signed (← x.eval? input terms)).toNat.toUInt64
+  | .truncInt32 p signed x => do IEEE.truncInt32? p signed (raw p (← x.eval? input terms))
   | .truncWord p x => do IEEE.truncWord? p (raw p (← x.eval? input terms))
   | .extent slot => do return (← (readByteView input.slots slot).toOption).length.toUInt64
   | .zeros side x => do return side.count (← x.eval? input terms)
@@ -88,6 +91,15 @@ def Term.eval? (input : Inputs) (terms : Array UInt64) : Term → Option UInt64
     let v := if ← test.eval? input terms then a else b
     v.eval? input terms
 
+/-- An inactive arm satisfies the bound without reading its operand. -/
+theorem conditional_bound (branch : Test) (x : Value) (cap : UInt64)
+    (got : branch.eval? input terms = some active) :
+    ((Term.select branch x (.literal cap)).eval? input terms).map
+      (fun w => IR.Cmp.le.eval w cap) =
+    if active then (x.eval? input terms).map (fun w => IR.Cmp.le.eval w cap)
+    else some true := by
+  cases active <;> simp [Term.eval?, got, Value.eval?, IR.Cmp.eval]
+
 /-- Below the encoding of 2^63 the signed and unsigned casts truncate to
     the same nonnegative integer. This bounds the magnitude before narrowing. -/
 theorem truncWord_below_limit (p : IEEE.Precision) (x : Value)
@@ -96,33 +108,12 @@ theorem truncWord_below_limit (p : IEEE.Precision) (x : Value)
     ∃ m e, IEEE.decode p (raw p w) = .finite false m e ∧
       let q := (m <<< e.toNat) >>> (-e).toNat
       q < 2^63 ∧ (Term.truncWord p x).eval? input terms = some q.toUInt64 := by
-  have format : 0 < p.unit ∧ p.integerLimit 63 ≤ 2^(p.width-1) ∧
-      0 ≤ p.bias ∧ p.bias.toNat + 63 ≤ p.special ∧
-      2 * p.unit * 2^(62-p.fractionBits) = 2^63 := by cases p <;> decide
-  obtain ⟨pos, sign, bias, special, limit⟩ := format
-  let n := (raw p w).toNat
-  let exp := n / p.unit % 2^p.exponentBits
-  have top : exp < p.bias.toNat + 63 :=
-    Nat.lt_of_le_of_lt (Nat.mod_le ..) ((Nat.div_lt_iff_lt_mul pos).mpr small)
-  have frac := Nat.mod_lt n pos
-  have decoded : ∃ m e, IEEE.decode p (raw p w) = .finite false m e ∧
-      m < 2 * p.unit ∧ e.toNat ≤ 62 - p.fractionBits := by
-    have nonneg : ¬ 2^(p.width-1) ≤ n := by omega
-    have finite : exp ≠ p.special := by omega
-    unfold IEEE.decode
-    dsimp only
-    simp only [show (raw p w).toNat = n from rfl, show n / p.unit % 2^p.exponentBits = exp from rfl,
-      nonneg, decide_false, beq_iff_eq, finite, ↓reduceIte]
-    rw [show Int.ofNat exp = (exp : Int) from rfl]
-    split <;> refine ⟨_, _, rfl, by omega, by omega⟩
-  obtain ⟨m,e,decoded,significand,scale⟩ := decoded
+  obtain ⟨m,e,decoded,bound⟩ := IEEE.truncMagnitude_lt p (raw p w) 63 (by decide)
+    (Nat.lt_of_le_of_lt (Nat.mod_le ..) small)
+  have pos : ¬ 2^(p.width-1) ≤ (raw p w).toNat :=
+    Nat.not_le.mpr (Nat.lt_of_lt_of_le small (by cases p <;> decide))
+  simp only [pos,decide_false] at decoded
   let q := (m <<< e.toNat) >>> (-e).toNat
-  have bound : q < 2^63 := calc
-    q ≤ m <<< e.toNat := Nat.shiftRight_le ..
-    _ = m * 2^e.toNat := Nat.shiftLeft_eq ..
-    _ ≤ m * 2^(62-p.fractionBits) := Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) scale)
-    _ < 2 * p.unit * 2^(62-p.fractionBits) := Nat.mul_lt_mul_of_pos_right significand (Nat.two_pow_pos _)
-    _ = 2^63 := limit
   refine ⟨m, e, decoded, bound, ?_⟩
   have fits : q < UInt64.size := Nat.lt_trans bound (by decide)
   simp [guard,Term.eval?,IEEE.truncWord?,got,decoded,show (m <<< e.toNat) >>> (-e).toNat < UInt64.size from fits]
@@ -131,6 +122,21 @@ private theorem raw32_fits (bits : BitVec 32) : bits.toNat.toUInt64.toNat ≤ 0x
   have small := bits.isLt
   rw [UInt64.toNat_ofNat',Nat.mod_eq_of_lt (by omega)]
   omega
+
+theorem Term.fromInt32_bound
+    (got : (Term.fromInt32 .binary32 signed x).eval? input values = some w) :
+    w.toNat ≤ 0xffffffff := by
+  simp only [Term.eval?,bind,Option.bind_eq_some] at got
+  obtain ⟨_,_,bits,_,eq⟩ := got
+  cases eq
+  exact raw32_fits bits
+
+theorem Term.truncInt32_result
+    (got : (Term.truncInt32 p signed x).eval? input values = some w) :
+    ∃ z, IEEE.fitsInt32 signed z = true ∧ w.toBitVec = BitVec.ofInt 64 z := by
+  simp only [Term.eval?,bind,Option.bind_eq_some] at got
+  obtain ⟨_,_,cast⟩ := got
+  exact IEEE.truncInt32_result _ _ cast
 
 private theorem scalarBits_bound (op : ScalarOp UInt64 UInt64) (got : scalarBits op = some w) :
     w.toNat ≤ scalarCap op := by

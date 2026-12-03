@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Rendered.Host
 import ViveProofs.HostEntry
 import ViveProofs.ABI.Tuple.Packet
 
@@ -10,12 +11,7 @@ open Vive.Core Reference
 open ViveProofs.HostEntry (Initial Reported resultValues)
 open Vive.Compiler.Correspondence.Lexical (Packet)
 
-def fields (d : Proc) := (vacantParams d.args.zipIdx).filter (fun (s,_) => d.liveOnExit true s)
-
-def InOrder (d : Proc) (n k : Nat) :=
-  (fields d).map Prod.snd = (List.range k).map (n+·)
-
-instance : Decidable (InOrder d n k) := by unfold InOrder; infer_instance
+open Vive.Compiler.Rendered.Host (fields InOrder)
 
 def packet (r : RunReport) : Option Packet :=
   if r.ok then some (r.outputs.map Prod.snd) else none

@@ -2,6 +2,8 @@
 import Vive.Compiler.Correspondence.Framed.Boundaries
 import Vive.Compiler.Correspondence.Framed.ClosureFrames
 import Vive.Compiler.Correspondence.Framed.CallSyntax
+import Vive.Compiler.Correspondence.Framed.Conditions
+import Vive.Compiler.Correspondence.Framed.Membership.Syntax
 import Vive.Compiler.Correspondence.Framed.RangeSyntax
 import Vive.Compiler.Correspondence.Framed.ReturnSyntax
 
@@ -33,6 +35,8 @@ structure Program where
   ranges : Array RangeSite := #[]
   exits : Array ReturnSite := #[]
   calls : Array InvocationPlan := #[]
+  conditions : Array Condition.Site := #[]
+  members : Array Collection.Site := #[]
   locals : Array (String × String) := #[]
   commands : Array (Site × Command) := #[]
   calculations : Array Surface.Frame.Calculation := #[]

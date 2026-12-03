@@ -8,6 +8,11 @@ import ViveProofs.Expressions.Views
 /-! VC-001, VC-002, VC-008, VC-015 and S-EXPR-001. Start with an authored
     statement body and the selected Core worker.
 
+    * `Expressions.Views.Certificate.locality` gives the effect of
+      a compiled invocation on any memory agreeing at its readable
+      positions. The same edits are confined to its writable views.
+      `Lexical.Borrowed.Certificate.exchange` allows two independent
+      invocations to exchange order with the same results and memory.
     * `Expressions.Views.text_iff` and `files_iff` cover word spans
       and byte views, checked windows, and task scopes under serial
       Reference admission. `Lexical.Task.queue_iff` gives the launch,

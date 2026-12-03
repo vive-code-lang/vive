@@ -82,6 +82,17 @@ inductive Performs (graph : Checked) (dec : Proc) (policy : RunPolicy) (s : Slot
       Performs graph dec policy s (.call n ts args ws) (.returned (invocation s n ts args ws) ok out)
       ok (restoreArgs (moveArgs s args) args out)
 
+theorem Performs.compare (effect : Performs p dec policy s (.cmp cmp u v) e ok t) :
+    ∃ x y, readArg s u = .ok x ∧ readArg s v = .ok y ∧ ok = cmp.eval x y ∧ s = t := by
+  cases effect with
+  | denied no => cases no
+  | scheduled obs => cases obs
+  | primitive h =>
+    obtain ⟨x,left,h⟩ := Result.bind_ok h
+    obtain ⟨y,right,eq⟩ := Result.bind_ok h
+    cases eq
+    exact ⟨x,y,left,right,rfl,rfl⟩
+
 private theorem Performs.rename (match_ : Homes.matchesOp facts a b = true)
     (held : Homes.Holds facts s) (ran : Performs graph dec policy s b sample ok out) :
     Performs graph dec policy s a sample ok out := by

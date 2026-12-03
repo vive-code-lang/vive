@@ -78,37 +78,68 @@ def CallFrame.transfer (cs : CallFrame) (f : Source.Formal) : Transfer :=
   | some dst => .publish src dst
   | none => .release src
 
-def CallFrame.refused (cs : CallFrame) : List Transfer :=
-  let declared := cs.signature.failureResults.map (·.name)
-  let slots := cs.signature.frame.formals.filter (fun f => !f.live && declared.contains f.name)
-  slots.map cs.transfer
+def freshRefusal (c : Callable) :=
+  let declared := c.failureResults.map (·.name)
+  c.frame.formals.filter (fun f => !f.live && declared.contains f.name)
+
+def CallFrame.refused (cs : CallFrame) :=
+  (freshRefusal cs.signature).map cs.transfer
 
 /-- Only fresh slots carried by the refusal exit move or dispose a
     value. A live input and a success-only result are outside this plan. -/
 theorem CallFrame.refusal_iff (cs : CallFrame) :
     t ∈ cs.refused ↔ ∃ f ∈ cs.signature.frame.formals, f.live = false ∧
       f.name ∈ cs.signature.failureResults.map (·.name) ∧ cs.transfer f = t := by
-  simp only [CallFrame.refused, List.mem_map, List.mem_filter, Bool.and_eq_true, Bool.not_eq_true', List.contains_iff_mem, and_assoc]
+  simp only [CallFrame.refused, freshRefusal, List.mem_map, List.mem_filter, Bool.and_eq_true, Bool.not_eq_true', List.contains_iff_mem, and_assoc]
 
-private def CallFrame.invoke (cs : CallFrame) (t : Surface.Token) : Read (String × String) := do
+def failureDestination (results : CallOutputs) (bound : Bool) (key : String) :=
+  if bound then (results.places.find? (·.formal == key)).map CallResult.destination else none
+
+def failureRoles (c : Callable) (results : CallOutputs) (bound : Bool) :=
+  (freshRefusal c).map (fun f => (f.name,failureDestination results bound f.name))
+
+theorem failure_role {c : Callable} :
+    (key,dst) ∈ failureRoles c results bound ↔
+      (∃ f ∈ c.frame.formals, f.name = key ∧ f.live = false) ∧
+      key ∈ c.failureResults.map (·.name) ∧ failureDestination results bound key = dst := by
+  simp only [failureRoles,freshRefusal,List.mem_map,List.mem_filter,Bool.and_eq_true,Bool.not_eq_true',List.contains_iff_mem,Prod.mk.injEq]
+  constructor
+  · rintro ⟨f,⟨member,live,fresh⟩,rfl,eq⟩
+    exact ⟨⟨f,member,rfl,live⟩,fresh,eq⟩
+  · rintro ⟨⟨f,member,rfl,live⟩,fresh,eq⟩
+    exact ⟨f,⟨member,live,fresh⟩,rfl,eq⟩
+
+private def CallFrame.failure (cs : CallFrame) : List Issue :=
+  (freshRefusal cs.signature).map fun f =>
+    match cs.transfer f with
+    | .release p => .release ⟨f.name,p⟩
+    | .publish p dst => .send ⟨f.name,p,dst⟩
+
+private structure Routes where
+  span : String × String
+  failure? : Option CallOutputs
+
+private def CallFrame.invoke (cs : CallFrame) (t : Surface.Token) : Read Routes := do
   let site := t.toSite
   let call : Core.Check.Continuation → Read (String × String) := fun route => do
     let first ← checkpoint site
     effect site "call" (t.text :: cs.row) route
     let last ← checkpoint site
     return (first,last)
-  if cs.refused.isEmpty then return ← call .propagate
+  let failed := cs.failure
+  if failed.isEmpty then return ⟨← call .propagate,none⟩
   let ready ← label
   let refused ← label
   let span ← call (.branch ready refused)
   mark site refused
-  for tr in cs.refused do
+  for tr in failed do
     match tr with
-    | .release p => effect site "drop" [p]
-    | .publish p dst => publishValue site p dst
+    | .release p => effect site "drop" [p.place]
+    | .send x => publishValue site x.held x.destination
+  let last ← checkpoint site
   decline site
   mark site ready
-  return span
+  return ⟨span,some ⟨failed,refused,last⟩⟩
 
 private def CallFrame.accepted (cs : CallFrame) (site : Site) : Read CallOutputs := do
   let first ← checkpoint site
@@ -127,7 +158,7 @@ private def CallFrame.accepted (cs : CallFrame) (site : Site) : Read CallOutputs
     | none,_ => pure saved
   let last ← checkpoint site
   let row := ((cs.signature.successResults.zip saved).zip results).map fun ((f,h),dst) =>
-    CallResult.mk f.name h dst
+    Issue.send ⟨f.name,h,dst⟩
   return ⟨row,first,last⟩
 
 def Callee.symbol (callee : Callee) (ctx : Context) :=
@@ -138,8 +169,10 @@ def Callee.bind (callee : Callee) (given : List Input) (dest : Option (List Dest
   let frame ← prepare callee.signature supplied.val.row dest
   let span ← frame.invoke callee.target
   let results ← frame.accepted callee.target.toSite
-  unless results.names = callee.signature.successResults.map (·.name) do throw "logical call result arity"
-  let plan := InvocationPlan.mk callee.written (callee.symbol (← read)) frame.signature.frame supplied.val results span.1 span.2
+  unless results.names = callee.signature.successResults.map (·.name) ∧
+      CallOutputs.roles span.failure? = failureRoles callee.signature results dest.isSome do
+    throw "logical call result arity"
+  let plan := InvocationPlan.mk callee.written (callee.symbol (← read)) frame.signature.frame supplied.val results span.failure? span.span.1 span.span.2
   modify fun s => {s with program := {s.program with calls := s.program.calls.push plan}}
   return results.results
 
@@ -149,6 +182,7 @@ def Callee.bind (callee : Callee) (given : List Input) (dest : Option (List Dest
 theorem Callee.recorded {callee : Callee} (run : ((callee.bind given dest).run ctx).run start = .ok (value,done)) :
     ∃ site ∈ done.program.calls.toList, site.target = callee.written ∧ site.symbol = callee.symbol ctx ∧
       site.arguments.formals = callee.signature.inputs ∧ site.success.names = callee.signature.successResults.map (·.name) ∧
+      CallOutputs.roles site.failure? = failureRoles callee.signature site.success dest.isSome ∧
       site.success.results = value ∧
       Forward argumentName ((callee.supplied given).map Input.term) (callee.formals.map Input.term) site.arguments.expanded := by
   obtain ⟨⟨arg,at_⟩,_,rest⟩ := Core.Result.bind_ok run
@@ -159,10 +193,10 @@ theorem Callee.recorded {callee : Callee} (run : ((callee.bind given dest).run c
   split at eq
   case isFalse => contradiction
   rename_i shape
-  let plan := InvocationPlan.mk callee.written (callee.symbol ctx) frame.signature.frame arg.val results span.1 span.2
+  let plan := InvocationPlan.mk callee.written (callee.symbol ctx) frame.signature.frame arg.val results span.failure? span.span.1 span.span.2
   have record : done.program.calls = accepted.program.calls.push plan := by
     exact congrArg (fun p => p.2.program.calls) (Except.ok.inj eq).symm
-  refine ⟨plan,by simp [record],rfl,rfl,arg.property.2.2,shape,?_,?_⟩
+  refine ⟨plan,by simp [record],rfl,rfl,arg.property.2.2,shape.1,shape.2,?_,?_⟩
   · exact congrArg Prod.fst (Except.ok.inj eq)
   rw [←arg.property.1,←arg.property.2.1]
   exact arg.val.forwarded

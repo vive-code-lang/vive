@@ -163,6 +163,15 @@ Staging collects the generated C, headers, required runtime files,
 [Ship that directory to another machine](#ship-the-staged-directory) or
 [regenerate it during development](#rebuild-on-edits-with-ninja).
 
+To measure staging, add `--timings stage.json` to `python -m vive.stage`
+or `vive_generate`. The report gives wall time, CPU time across the driver
+and its children, and the number of C units. For packages it also reports
+how many procedures were checked and how many units were planned and
+rendered. The three phase times are wall times. The remaining wall time
+includes cache access and writing the staged files. C and C++ compilation
+and linking happen later. Compare a cold run, an unchanged run and a run
+after a source edit to see what work the cache avoids.
+
 Save this client as `main.cc` beside `packet/`. It calls the same export
 as the Python client.
 

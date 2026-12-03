@@ -51,9 +51,15 @@ theorem copy {o : Admission.Origin} (check_ : o.Produces p concrete excluded g)
   · have same := made.2.2
     simp only [old,if_true] at same
     rw [same]
-    exact (Signatures.Retains.refl _).rows
-  intro row m fault
+    exact (Signatures.Retains.refl _).positions
+  intro row m
   obtain ⟨index,h⟩ := Array.mem_iff_getElem?.mp m
+  refine ⟨?_,fun fault => ?_⟩
+  · obtain ⟨_,op,pc,_,_,ins,_,loc⟩ := made.locate (Bool.eq_false_iff.mpr old) h
+    obtain ⟨_,_,_,parent,_,at_,_⟩ := Sites.issued check_ mem ins
+    obtain ⟨inside,rfl⟩ := Array.getElem?_eq_some_iff.mp at_
+    rw [loc,getElem!_pos q.decl.body pc inside]
+    exact .row (Array.getElem_mem _)
   obtain ⟨pc,source,_,_,seen,words,_,rfl⟩ := reachable check_ mem made (Bool.eq_false_iff.mpr old) h fault
   exact ⟨pc,source,seen,payload _ words⟩
 

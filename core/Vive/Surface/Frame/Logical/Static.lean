@@ -1,0 +1,96 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family
+import Vive.Analysis.ResultOrder
+
+/-! Static directives select a contiguous indented body before
+    ordinary layout. An enabled condition translates its children's
+    columns into the containing scope. A family produces one scoped
+    block per row and expands nested directives after substitution. -/
+namespace Vive.Surface.Frame.Logical
+namespace Static
+
+inductive Directive
+  | condition (enabled : Bool)
+  | family (selection : Family)
+
+def read (codes : Codes) (path : String) (tokens : Array Token) (i : Nat) : Except String (Directive × Nat) := do
+  if tokens[i+1]!.text == "if" then
+    let negated := tokens[i+2]!.text == "!"
+    let pos := i + (if negated then 3 else 2)
+    let t := tokens[pos]!
+    let value ← match t.text with
+      | "true" => pure true | "false" => pure false
+      | _ => failAt path t.toSite "S_SYNTAX" "static if expects true or false"
+    return (.condition (value != negated),pos+1)
+  let (f,c) ← Pass.finish (familyHeader (some codes)) {path,tokens,pos := i}
+  return (.family f,c.pos)
+
+def limit (tokens : Array Token) (column pos : Nat) : Nat :=
+  if h : pos+1 < tokens.size then
+    if tokens[pos-1].line != tokens[pos].line && tokens[pos].column <= column then pos
+    else limit tokens column (pos+1)
+  else pos
+termination_by tokens.size-pos
+
+structure Region where
+  stop : Nat
+  shift : Nat
+
+def region (path : String) (tokens : Array Token) (anchor : Token) (first : Nat) : Except String Region := do
+  if first+1 ≥ tokens.size || tokens[first]!.column <= anchor.column || tokens[first]!.line == tokens[first-1]!.line then
+    failAt path anchor.toSite "S_SYNTAX" "expected an indented static body"
+  return ⟨limit tokens anchor.column (first+1),tokens[first]!.column-anchor.column⟩
+
+structure Level where
+  column : Nat
+  removed : Nat
+
+def scope (tokens : Array Token) (i : Nat) (active : List Level) :=
+  if i == 0 || tokens[i-1]!.line != tokens[i]!.line then
+    active.dropWhile fun level => tokens[i]!.column <= level.column
+  else active
+
+def enclose (out : Array Token) (anchor : Token) (body : Array Token) :=
+  ((out.push (anchor.toSite.token "{")) ++ body.pop).push (anchor.toSite.token "}")
+
+open scoped Vive.Analysis.ResultOrder
+
+mutual
+
+def expand (codes : Codes) (path : String) (tokens : Array Token) : Except String (Array Token) :=
+  if tokens.any (·.text == "static") then walk codes path tokens 0 [] #[] else .ok tokens
+partial_fixpoint
+
+def walk (codes : Codes) (path : String) (tokens : Array Token) (i : Nat)
+    (active : List Level) (out : Array Token) : Except String (Array Token) := do
+  if i+1 ≥ tokens.size then return out.push tokens.back!
+  let head := tokens[i]!
+  let active := scope tokens i active
+  let removed := (active.head?.map Level.removed).getD 0
+  let anchor := {head with column := head.column-removed}
+  if head.text != "static" || !["for","if"].contains tokens[i+1]!.text then
+    walk codes path tokens (i+1) active (out.push anchor)
+  else
+    let (kind,first) ← read codes path tokens i
+    let body ← region path tokens head first
+    match kind with
+    | .condition true =>
+      walk codes path tokens first (⟨head.column,removed+body.shift⟩ :: active) out
+    | .condition false =>
+      walk codes path tokens body.stop active out
+    | .family selection =>
+      let template := rowTemplate (tokens.extract first body.stop)
+      let out ← selection.rows.foldlM (fun acc row => do
+        let bound := bindRow selection.names row (body.shift+removed) template
+        let nested ← expand codes path (bound.push tokens.back!)
+        return enclose acc anchor nested) out
+      walk codes path tokens body.stop active out
+partial_fixpoint
+
+end
+end Static
+
+def expandStatic (codes : Codes) (path : String) (tokens : Array Token) :=
+  Static.expand codes path tokens
+
+end Vive.Surface.Frame.Logical

@@ -159,3 +159,33 @@ run_cmd
   unless original == "left.vive:2: fault in procedure 'stop'" &&
       linked == "right.vive:4: fault in procedure 'moved'" && predicted == some linked do
     throwError "incorrect linked fault diagnostics {original} {linked}"
+
+run_cmd
+  -- A programmatic slot can identify its own declaration. Use the
+  -- procedure header when the input supplies only that location.
+  let text := "proc main in - ok - err -\n  return ok\nend"
+  let add (loc : Option String) (p : Program) : Result Program := pure {p with procs := p.procs.map fun d =>
+    let slot : Slot := {
+      name := "sample", ty := .bytes, live := true, location := loc,
+      byteSource := some (.literal ⟨#[1],0⟩), origins := some (.exact "absent" ())}
+    {d with locals := [slot]}}
+  let files : Vive.Source.Files := {texts := [("entry.vive",text)]}
+  for (loc,expected) in [(some "bindings:3","bindings:3"),(none,"entry.vive:1")] do
+    let .error msg := Vive.Compiler.fromFiles files (add loc) | throwError "accepted an unknown initial loan"
+    unless msg == s!"{expected}: unknown slot 'absent' (initial loan of 'sample' in procedure 'main')" do
+      throwError "incorrect initial loan location {msg}"
+
+run_cmd
+  -- Both branches read an uninitialized result. The refusal edge
+  -- is visited first, even when its label follows the success label.
+  let missing := "'x' is not definitely live (possibly moved, dropped, or uninitialized)"
+  let branch := ["proc main in x ok x:word err x:word","  branch good bad","good: return ok","bad: return err","end"]
+  -- A question mark propagates refusal before the subsequent set.
+  let propagated := ["proc main in v:word x ok v:word x:word err v:word x:word","  lt v 1 ?",
+    "  set x 3","  return ok","end"]
+  for (source,expected) in [
+      (branch,s!"flow.vive:4: {missing} (main/bad: return err)"),
+      (propagated,s!"flow.vive:2: {missing} when '?' returns err from procedure 'main' (main/0: lt v 1 else return err)")] do
+    let files : Vive.Source.Files := {texts := [("flow.vive",String.intercalate "\n" source)]}
+    let .error msg := Vive.Compiler.fromFiles files | throwError "accepted a missing result"
+    unless msg == expected do throwError "incorrect flow diagnostic {msg}"

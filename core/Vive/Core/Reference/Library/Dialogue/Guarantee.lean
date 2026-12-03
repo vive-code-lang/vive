@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.Dialogue.Ending
+import Vive.Core.Reference.Library.Dialogue.Action
 
 /-! Compose a postcondition along the actual calls of a dialogue.
     Each call establishes its reply profile and the condition needed
@@ -53,5 +53,13 @@ theorem Guarantees.branch {c : Condition} (g : Guarantees p oracle (if c.holds e
 theorem Guarantees.map (g : Guarantees p oracle script e h post)
     (f : ∀ {stop m k}, post stop m k → other stop m k) : Guarantees p oracle script e h other :=
   ⟨g.supplied,fun run => f (g.holds run)⟩
+
+theorem Guarantees.operate (effect : runOp e.policy (e.slots args) e.mem op.code = .ok out)
+    (next : Guarantees p oracle (if out.ok then yes else no) (e.bind out.slots out.mem) h post) :
+    Guarantees p oracle (primitive op args yes no) e h post := by
+  apply Guarantees.call
+  rintro _ _ _ ⟨v,ran,rfl,rfl,rfl⟩
+  cases Except.ok.inj (ran.symm.trans effect)
+  exact ⟨_,_,rfl,emptyProfile,next⟩
 
 end Vive.Core.Reference.Library.Dialogue

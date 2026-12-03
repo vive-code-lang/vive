@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.350",
+  "edition": "0.1-draft.351",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 363,
-  "core_reviewed_commit": "570319af1a2f251780e6be11f0102251a8be9592",
+  "contract_revision": 364,
+  "core_reviewed_commit": "84b2aaffe96f7dabc769ac94f2672390ff8b7fa1",
   "surface_implementation": "value-and-typed-procedures",
   "automatic_surface_lowering": "checked-core-profiles",
   "contracts": [

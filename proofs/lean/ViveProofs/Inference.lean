@@ -10,6 +10,7 @@ import ViveProofs.Inference.Persistence.Published
 import ViveProofs.Inference.Templates.Packed
 import ViveProofs.Inference.Templates.Original
 import ViveProofs.Inference.Templates.Purity.Sites
+import ViveProofs.Inference.Package.Intervals.Promises
 import ViveProofs.Inference.Templates.Origins
 import ViveProofs.Inference.Templates.Termination
 
@@ -121,6 +122,21 @@ import ViveProofs.Inference.Templates.Termination
     table and its source references, including unused schemes.
     `Templates.checkPrepared_scheme_name` and `Exports.unique` give
     exact membership and uniqueness of the emitted names.
+
+    `Package.archive_entry` gives each required definition its
+    actual parsed source, module identity and declared header.
+    `Package.Required.authored` describes the exact retained text
+    using Unicode coordinates, and `Package.Required.typed` gives
+    a checked function at the rigid numeric identity, including
+    the independent fixed Bool positions. `Package.payload_iff`
+    characterizes the production payload constructor.
+
+    `Package.Intervals.checkScheme_canonical` proves the published
+    requirements are normalized and satisfiable on legal intervals.
+    `archive_implies_iff` characterizes the actual compatibility
+    decision on recovered required definitions. The first stage of
+    `Package.Intervals.trace` identifies exactly the domains permitted
+    by the generated operations at their unique solved types.
 
     `Discovery.Replacement.finishScan_iff` characterizes the batch
     of unresolved replacements at the end of a discovery round.

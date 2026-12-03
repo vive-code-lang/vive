@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Rendered.Literals
+import Vive.Compiler.Rendered.Decisions
 import Vive.Compiler.Optimization.Lowering
 import Vive.Core.Native.ScalarC.Body
 
@@ -20,8 +20,9 @@ structure Chain (source optimized : Checked) (root symbol : String) (unit : C.Tr
     (mode : Optimization.Assumptions := .frame) where
   original : CheckedProc
   selected : source.findProc? root = some original
-  target : let graph := Literals.candidate optimized root symbol unit
-           Typing.Reconstruction graph root (CallFrame.infer graph)
+  proposal : Checked
+  recovered : Decisions.Derived optimized root symbol unit proposal
+  target : Typing.Reconstruction proposal root (CallFrame.infer proposal)
   optimization : Optimization.Certificate source target.graph root mode
   image : ImageOf target.graph target.notes
 
@@ -33,10 +34,19 @@ def composeWith (source optimized : Checked) (root symbol : String) (unit : C.Tr
   | none => throw s!"missing source worker '{root}'"
   | some original =>
     let graph := Literals.candidate optimized root symbol unit
-    let target ← (Typing.reconstruct graph root (CallFrame.infer graph)).mapError (·.reason)
-    let image ← inspect target.graph target.notes
-    let optimization ← (Optimization.validate source target.graph root (choices := choices) (mode := mode)).mapError (·.reason)
-    return ⟨original,h,target,optimization,image⟩
+    let attempt (g : Checked) (recovered : Decisions.Derived optimized root symbol unit g)
+        (params : List Optimization.Worker) : Result (Chain source optimized root symbol unit ImageOf mode) := do
+      let target ← (Typing.reconstruct g root (CallFrame.infer g)).mapError (·.reason)
+      let image ← inspect target.graph target.notes
+      let optimization ← (Optimization.validate source target.graph root (choices := params) (mode := mode)).mapError (·.reason)
+      return ⟨original,h,g,recovered,target,optimization,image⟩
+    let initial := attempt graph (.inl rfl) choices
+    match initial with
+    | .ok _ => initial
+    | .error _ =>
+      match eq : Decisions.propose graph root symbol unit with
+      | some folded => attempt folded (.inr eq) (Decisions.arguments optimized root choices)
+      | none => initial
 
 def compose (source optimized : Checked) (root symbol : String) (unit : C.TranslationUnit)
     (choices : List Optimization.Worker := []) :

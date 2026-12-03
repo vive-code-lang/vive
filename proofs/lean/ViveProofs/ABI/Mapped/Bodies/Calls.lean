@@ -41,20 +41,25 @@ theorem entered (send : passes src dest r xs call) (current : Holds schema space
     rw [SlotTransfer.entered_slot supply.1 room]
     simpa [Invocation.passed,pos] using current supply.2
 
+private theorem retained (how : route dest call i j)
+    (kept : Vive.C.Mapped.Body.Same dest.worker (call.passed c) child) :
+    call.restore c child i = child j := by
+  rcases how with ptr | ⟨none_,fixed,pos⟩
+  · simp [Invocation.restore,ptr]
+  obtain ⟨a,hit,slot⟩ := Option.map_eq_some'.mp pos
+  simp [Invocation.restore,none_,kept _ fixed,Invocation.passed,hit,slot]
+
 theorem restored (size : s.size = src.proc.decl.slots.length) (sent : restores src dest r xs call b k)
-    (current : Holds schema space mem r c s) (returned : Holds schema space mem (results dest.proc b) child out) :
+    (current : Holds schema space mem r c s)
+    (kept : Vive.C.Mapped.Body.Same dest.worker (call.passed c) child)
+    (returned : Holds schema space mem (results dest.proc b) child out) :
     Holds schema space mem (src.row k) (call.restore c child) (SlotTransfer.restored s xs out) := by
   intro i t hit
-  have source := sent.2.2 (i,t) hit
-  unfold receives at source
-  unfold Invocation.restore
-  split at source
-  · rename_i at_
-    rw [at_,SlotTransfer.outside source.1]
-    exact current source.2
-  · rename_i j at_
-    obtain ⟨inside,once,pos,from_⟩ := source
-    rw [at_,SlotTransfer.returns_to once pos (size ▸ inside) (returned.within from_)]
-    exact returned from_
+  rcases sent.2.2 (i,t) hit with ⟨absent,none_,had⟩ | ⟨used,inside,all⟩
+  · simpa [Invocation.restore,none_,SlotTransfer.outside absent] using current had
+  · obtain ⟨j,pos,placed⟩ := SlotTransfer.received (out := out) used (size ▸ inside)
+    obtain ⟨fact,via⟩ := all j (List.mem_range.mpr (List.getElem?_eq_some_iff.mp pos).1) pos
+    rw [retained via kept,placed (returned.within fact)]
+    exact returned fact
 
 end ViveProofs.ABI.Mapped.Bodies

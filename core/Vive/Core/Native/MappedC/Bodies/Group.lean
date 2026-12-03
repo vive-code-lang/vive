@@ -26,7 +26,7 @@ def inventory (graph : Checked) (binding : HostView.C.Binding) (texts : List Str
   ⟨graph,⟨graph.records,binding⟩,Body.parseUnit texts⟩
 
 def Inventory.lookup (u : Inventory) (k : Key) : Option Context := do
-  return Context.prepare (← u.graph.findProc? k.1) (← Body.find u.unit k.2)
+  return Context.prepare u.graph (← u.graph.findProc? k.1) (← Body.find u.unit k.2)
 
 theorem Inventory.contains {u : Inventory} (hit : u.lookup k = some c) :
     u.graph.findProc? k.1 = some c.proc ∧ Body.find u.unit k.2 = some c.worker := by
@@ -35,15 +35,15 @@ theorem Inventory.contains {u : Inventory} (hit : u.lookup k = some c) :
   cases done
   exact ⟨src,fn⟩
 
-inductive Rule (u : Inventory) (keys : List Key) (w : Context) (r : Row) : Instr → Block → Prop where
-  | returned (has : results w.proc ok ⊆ r) : Rule u keys w r (.ret ok) (.ret ok)
+inductive Rule (u : Inventory) (keys : List Key) (w : Context) (pc : Nat) (r : Row) : Instr → Block → Prop where
+  | returned (has : results w.proc ok ⊆ r) : Rule u keys w pc r (.ret ok) (.ret ok)
   | invoke (key : (target,call.symbol) ∈ keys) (child : u.lookup (target,call.symbol) = some dest)
       (transfer : binds w dest r args call y n) :
-      Rule u keys w r (.step (.call target [] args []) y n) (.call call)
-  | ordinary (matched : Local u.schema w r i b) : Rule u keys w r i b
+      Rule u keys w pc r (.step (.call target [] args []) y n) (.call call)
+  | ordinary (matched : Local u.schema w pc r i b) : Rule u keys w pc r i b
 
-private def rule? (u : Inventory) (keys : List Key) (w : Context) (r : Row) :
-    (i : Instr) → (b : Block) → Option (PLift (Rule u keys w r i b))
+private def rule? (u : Inventory) (keys : List Key) (w : Context) (pc : Nat) (r : Row) :
+    (i : Instr) → (b : Block) → Option (PLift (Rule u keys w pc r i b))
   | .ret ok,b =>
     if h : results w.proc ok ⊆ r ∧ b = .ret ok then some ⟨h.2.symm ▸ .returned h.1⟩ else none
   | .step (.call name [] args []) y n, .call a =>
@@ -51,15 +51,15 @@ private def rule? (u : Inventory) (keys : List Key) (w : Context) (r : Row) :
     | some dest =>
       if h : (name,a.symbol) ∈ keys ∧ binds w dest r args a y n then some ⟨.invoke h.1 hit h.2⟩ else none
     | none => none
-  | i,b => (local? u.schema w r b i).map fun t => ⟨.ordinary t.down⟩
+  | i,b => (local? u.schema w pc r b i).map fun t => ⟨.ordinary t.down⟩
 
 def PairAt (u : Inventory) (keys : List Key) (w : Context) (pc : Nat) :=
-  ∃ i b, w.proc.code[pc]? = some i ∧ w.worker.fetch (C.label pc) = some b ∧ Rule u keys w (w.row pc) i b
+  ∃ i b, w.proc.code[pc]? = some i ∧ w.worker.fetch (C.label pc) = some b ∧ Rule u keys w pc (w.row pc) i b
 
 def checkPair (u : Inventory) (keys : List Key) (w : Context) (pc : Nat) : Result (PLift (PairAt u keys w pc)) :=
   match src : w.proc.code[pc]?, dst : w.worker.fetch (C.label pc) with
   | some i,some b =>
-    match rule? u keys w (w.row pc) i b with
+    match rule? u keys w pc (w.row pc) i b with
     | some h => .ok ⟨i,b,src,dst,h.down⟩
     | none => .error s!"{w.proc.decl.name}: unsupported C worker transition at PC {pc}"
   | _,_ => .error s!"{w.proc.decl.name}: missing Core instruction or C label at PC {pc}"

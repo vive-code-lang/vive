@@ -3,6 +3,7 @@ import ViveProofs.Parser.Logical.Certificate
 import ViveProofs.Parser.Total.Diagnostics
 import ViveProofs.Parser.Layout.Retained.Physical
 import ViveProofs.Parser.Layout.Template.Binding
+import ViveProofs.Parser.Family.Header
 import ViveProofs.Parser.Layout.Stack
 
 /-!
@@ -59,6 +60,11 @@ order and locates each inserted delimiter at an original site.
 interpolated names. Their spellings consist of exact contiguous
 token intervals on the same physical row. `Template.row_iff` then
 derives each substitution and column shift under the row bindings.
+`Layout.Static.expand_iff` derives the complete recursive expansion
+of static directives. Its maximal indented intervals, adjusted
+columns and one lexical block per selected row determine the
+emitted tokens. `Layout.Prepared.sites` gives each token reaching
+layout its original line and ordinal and bounds its translated column.
 After static expansion, `Layout.Rows` describes the exact
 sequence of located tokens produced by stack alignment, code-family
 resolution, line emission and final closure. `Layout.Printed.opens_iff`
@@ -76,6 +82,12 @@ elaborating that parent with the same tokens and enclosing signature.
 Package lookup selects the first image publishing the name.
 `file_origin` and `package_origin` specialize this result to logical
 bodies.
+`Family.header_iff` specifies the cursor after a static family
+selection and the exact bound names and rows. A literal table
+retains its cells in source order, including maximal dotted
+symbols and qualified code members. A named code table supplies
+one row per member from the selected scope. `Family.Header.width`
+guarantees every row has one cell per distinct bound name.
 `Captured.authored` identifies the exact indexed LF-delimited source
 interval. `AuthoredAt.step` shows that the forward loader at this row
 and header uses precisely the tokens in the retained catalog.

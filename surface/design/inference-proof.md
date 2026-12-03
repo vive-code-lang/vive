@@ -168,6 +168,56 @@ These theorems start from successful checking of the resolved units.
 The source model below describes the equations before ordinary body
 checking for its specified grammar. [Module theorem](../../proofs/lean/ViveProofs/Inference/Templates/Program.lean) · [Worker and origin queries](../../proofs/lean/ViveProofs/Inference/Templates/Origins.lean)
 
+### Required numeric definitions in packages
+
+For a required package row, `Package.header_iff` specifies one public
+function with one numeric binder, a statement body, empty imports,
+no exits and no effect annotation. The value inputs and result may
+name the binder or intrinsic Bool. `Package.Contract.work_iff` describes
+lexical validation and substitution in this isolated source. The
+reference list must be empty. A rigid nominal type, distinct from
+intrinsic Bool, replaces the binder throughout the declaration.
+`Package.Accepted.types` proves that the checked parameters and result
+retain exactly these dependent and fixed positions, including when
+the binder itself is called `Bool`. [Header](../../proofs/lean/ViveProofs/Inference/Package/Header.lean) · [Rigid body](../../proofs/lean/ViveProofs/Inference/Package/Rigid.lean) · [Checked positions](../../proofs/lean/ViveProofs/Inference/Package/Admission.lean)
+
+When the compiler loads a logical interface, `Package.archive_entry`
+identifies the declaration, canonical module origin, parser derivation
+and checked payload of every supplied scheme row. `Package.archive_scheme`
+gives the same certificate for every result of a name lookup. These
+hold before the consumer requests any workers. The rigid contract
+includes successful ordinary body inference and the numeric requirements
+it returned. [Payload decision](../../proofs/lean/ViveProofs/Inference/Package/Payload.lean) · [Required rows](../../proofs/lean/ViveProofs/Inference/Package/Load.lean)
+
+`Package.Intervals.check_iff_domain` proves that after the isolated
+header, lexical and rigid body checks, the final admission condition
+is the existence of a legal signed or unsigned interval satisfying the
+inferred requirements. Generation starts with an empty interval contract.
+The operation checker restricts it by exactly the conditions required
+at each operation’s unique type in the solved model. Folding preserves
+normalization and the bounds of the stored thresholds. The published
+result is canonical. Consequently `archive_implies_iff` proves
+compatibility with a new requirement exactly when every legal interval
+admitted by the archived requirement satisfies the new one. [Operation conditions](../../proofs/lean/ViveProofs/Inference/Package/Intervals/Operations.lean) · [Admission and compatibility](../../proofs/lean/ViveProofs/Inference/Package/Intervals/Summary.lean)
+
+`Packages.Contracts.Report.offer_iff` applies this criterion to an
+individual published scheme. `Report.check_domains` lifts it to the
+actual compatibility check against a previous report. All requested
+numeric schemes must be present under their qualified names, agree on
+the published frame and preserve every legal interval previously
+admitted. The same comparison enforces the ordinary member obligations.
+[Manifest replacement](../../proofs/lean/ViveProofs/Inference/Package/Intervals/Promises.lean)
+
+The declaration text is the authored Unicode slice from its first token
+to the end of its last token, enclosed in a module declaration.
+`Text.Document.Indexed.offset_iff` proves that lookup by line and
+column inverts advancing the lexer through the preceding characters.
+`Indexed.byteOffset` gives the UTF-8 width of that prefix, and
+`Indexed.extract` identifies the original characters between two
+offsets. `Package.Required.authored` applies the resulting text
+criterion to the declaration coordinates returned by parsing. [Lexer
+coordinates](../../proofs/lean/ViveProofs/Text/Document/Site.lean) · [UTF-8 indexing](../../proofs/lean/ViveProofs/Text/Document/Slice.lean) · [Scheme text](../../proofs/lean/ViveProofs/Inference/Package/Text.lean)
+
 ### Private signatures by source position
 
 For a resolved group of helpers, assign a nominal type to each parameter
@@ -383,9 +433,34 @@ identifies the original declaration at the end of the chain whose effect
 tokens reach the alias. This includes the distinction between omission
 and `!{}`. The function still calls its immediate target.
 
+The logical package resolver carries a token array in each member
+signature. `Package.member_name_iff` proves that its physical keys
+identify the full package, module and procedure names, including
+Unicode spellings. `Package.resolve_iff` characterizes lookup through
+a finite chain of visible imports, removing supplied parameters in
+order and requalifying the exposed types. Its memoization preserves
+the selected member, and `Package.cycle` excludes a cyclic chain.
+`Package.close_exports_iff` requires a derivation for each requested
+alias. `Package.exported_effects` follows the exported member to the
+public terminal whose effect tokens it inherits. These theorems take
+a coherent name table containing the input modules under their origins.
+`Package.prepared_scope` constructs those facts when registering
+modules with distinct origins in an existing coherent scope.
+[Package resolver](../../proofs/lean/ViveProofs/Effects/Package/Completeness.lean) ·
+[Package registry](../../proofs/lean/ViveProofs/Effects/Package/Registry.lean)
+
 The [annotation reader](../../proofs/lean/ViveProofs/Parser/Declarations/Effects.lean)
 accepts omission, `!{}` and `!{spawn}`, retaining the source location of
-the grant. [`statements_records`](../../proofs/lean/ViveProofs/Effects/Generation/Statements.lean)
+the grant. `EffectDiagnostics.outcome` covers every input cursor, and
+`diagnostic_iff` gives the precise offending token, code, detail and
+final cursor of a rejected annotation. Unknown, duplicate and repeated
+effects raise `S_EFFECT`. Missing delimiters and punctuation in a
+name position raise `S_SYNTAX`. `body_required` locates an annotation
+on a provider binding or bodyless source signature at its opening
+exclamation mark.
+[Located effect diagnostics](../../proofs/lean/ViveProofs/Parser/Declarations/EffectDiagnostics.lean)
+
+[`statements_records`](../../proofs/lean/ViveProofs/Effects/Generation/Statements.lean)
 accounts for task scopes in both arms of a branch, all outcome arms, loop
 bodies and pattern failures. [`infer_finish`](../../proofs/lean/ViveProofs/Effects/Generation/Rows.lean)
 connects one generated body to its initial effect and call list. The effect

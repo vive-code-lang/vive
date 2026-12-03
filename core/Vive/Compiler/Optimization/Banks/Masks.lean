@@ -10,6 +10,9 @@ variable {rows : List Identity} {full : Mask} {k : Nat}
 
 def Empty (ks : List Identity) (marked : Mask) := ∀ (i : Nat) (row : Identity), i ∉ marked → ks[i]? = some row → row.saved = []
 
+theorem Empty.widen (h : Empty rows full) (inc : Covers total full) : Empty rows total :=
+  fun i row absent hit => h i row (fun m => absent (inc _ m)) hit
+
 theorem Empty.push (h : Empty rows full) : Empty (rows.modify k (Banks.push v)) (k :: full) := by
   intro i row absent hit
   have apart : k ≠ i := fun eq => absent (by simp [eq])

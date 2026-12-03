@@ -18,6 +18,8 @@ abbrev Summarize (e : World I W V) (p : Checked) :=
   (proc : CheckedProc) → (s : Template W V) → (m : Nat) → Option (Summary e p (entry e proc s) m)
 
 structure Reader (e : World I W V) (p : Checked) where
+  /-- Extra passes for a loop whose trip count is fixed within this class of inputs. -/
+  trips : Nat := 0
   compare : (f : IR.Cmp) → (a b : Number W) → Option (Comparison e f a b) := fun _ _ _ => none
   calculate : (f : IR.Bin) → (a b : Number W) → Option (Calculation e f a b) := fun _ _ _ => none
   primitive : (op : Op) → (s : Template W V) → (m : Nat) → Option (Effect e op s m) := fun _ _ _ => none
@@ -174,7 +176,7 @@ private def run? (r : Reader e p) : Nat → Summarize e p
     if let some summary := r.worker q s m then return summary
     let count := q.decl.locals.length
     if h : VacantLocals q count then
-      let summary ← walk r (run? r depth) q q.code.size 0 (s.enter count) m
+      let summary ← walk r (run? r depth) q (q.code.size * (r.trips+1)) 0 (s.enter count) m
       return summary.enter h
     none
 

@@ -23,7 +23,7 @@ def ParamStep.parameters (step : Ty → Option ParamStep) (t : Ty) : List String
 
 /-- Visit each reachable nominal specialization once, in field order.
     A recursive edge contributes no additional leaf or requirement. -/
-def Ty.collectParams (step : Ty → Option ParamStep) (t : Ty) : Option (List String) :=
+@[macro_inline] def Ty.collectParams (step : Ty → Option ParamStep) (t : Ty) : Option (List String) :=
   match step t with
   | none => none
   | some (.done ps) => some ps
@@ -53,7 +53,7 @@ def ThreadAccess.step (access : ThreadAccess) (rs : List Record) : Ty → Option
     return .fields (r.fieldsAt args)
   | _ => none
 
-def Ty.useParams (records : List Record) (use : ValueUse) (t : Ty) : Option (List String) :=
+@[macro_inline] def Ty.useParams (records : List Record) (use : ValueUse) (t : Ty) : Option (List String) :=
   if use == .share then t.collectParams (ThreadAccess.share.step records) else
   t.collectParams fun
     | .boolean | .word | .octet | .integer _ | .fp _ | .host _ => some (.done [])

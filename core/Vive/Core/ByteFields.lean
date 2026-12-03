@@ -70,7 +70,7 @@ private def extentWord (layouts : List ByteFields) (recordReceiver : String → 
       return toString (← named layouts name).extent
   return token
 
-private def operands? (layouts : List ByteFields) (recordReceiver : String → Bool)
+def operands? (layouts : List ByteFields) (recordReceiver : String → Bool)
     (command : String) (args : List String) : Result (Option (List String)) := do
   let usesExtent := args.any isExtent
   let args ← if usesExtent then do
