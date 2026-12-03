@@ -5,6 +5,7 @@ import ViveProofs.Diagnostics.Bindings
 import ViveProofs.Diagnostics.Expansion
 import ViveProofs.Diagnostics.Substitution
 import ViveProofs.Diagnostics.Clone.Image
+import ViveProofs.Diagnostics.KeySources.Origin
 import ViveProofs.Diagnostics.Signatures.Checked
 import ViveProofs.Diagnostics.SourceRows.Rejection
 import ViveProofs.Diagnostics.Debug.Source
@@ -99,6 +100,14 @@ reverse direction. Each reachable instruction reifies to one to three
 rows starting at its assigned label, including a key snapshot when
 needed. `Clone.Output.fault` identifies the single row for each reachable
 fault. Native leaves and byte maps retain their existing body rows.
+
+`KeySources.generated` identifies the actual structural-key library
+snapshot. Its requested workers are generated in input order, followed
+by helpers from the parsed library. `KeySources.source` distinguishes
+direct traversals with a fixed primitive vocabulary and concrete
+calls, and library workers whose exact source body is retargeted.
+`KeySources.fault` recovers the identical fault row from the library
+at the same PC for any fault in the generated closure.
 
 `Debug.atPC` recovers the local file and line from the native emitter’s
 actual directive. `Debug.sourceLine` separates the decimal line field
