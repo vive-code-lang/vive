@@ -80,6 +80,21 @@ def required (t : Table) (name : String) (ins : Instr) : Need :=
 
 abbrev Reads := String → Nat → ByteLayout → Footprint
 
+deriving instance DecidableEq for Footprint
+
+abbrev whole : Reads := fun _ _ => Footprint.full
+
+def loadSite : Op → Option (Nat × ByteLayout)
+  | .byteLoad dst _ _ l | .octetLoad dst _ _ l => some (dst,l)
+  | _ => none
+
+def field : Instr → Option ByteLayout
+  | .step op .. => (loadSite op).map Prod.snd
+  | _ => none
+
+abbrev original (pick : Reads) (name : String) (pc : Nat) (ins : Instr) :=
+  ∀ l ∈ (field ins).toList, pick name pc l = Footprint.full l
+
 def selected (plans : Std.HashMap String Plan) : Reads := fun name => (plans.getD name {}).read
 
 abbrev fits (l : ByteLayout) (mask : UInt64) (f : Footprint) :=
