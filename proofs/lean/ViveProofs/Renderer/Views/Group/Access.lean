@@ -16,7 +16,7 @@ include stack in
 theorem arrival : ∃ initial, Provider.Arrival p policy grant im.proc initial f.proc start := by
   induction stack with
   | root form => rw [form.proc]; exact ⟨_,.root⟩
-  | push b site before prep _ form ih =>
+  | push b site _ before prep _ form ih =>
     rw [form.proc]
     obtain ⟨initial,arrived⟩ := ih
     exact ⟨initial,.called arrived (.lift before.history) .current site prep (source _)⟩

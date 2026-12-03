@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Program
 import Vive.C.Views.Worker.Labels
+import Vive.C.Views.Worker.Loans
 import Vive.Core.Native.ViewC.Worker
 import Vive.Core.Native.Transfers.Retention
 import Vive.Core.Typing.Rules
@@ -28,8 +29,13 @@ structure Member (p : Checked) (texts : List String) where
   callback : proc.decl.callback.isNone
   linked : C.Views.linked definition.worker
   params : ∀ v ∈ definition.worker.params, v.word32 = false
+  loans : ∀ row ∈ definition.worker.blocks, C.Views.Loans.anchored definition.worker row.2
 
 abbrev Member.worker (f : Member p texts) := f.definition.worker
+
+theorem Member.anchors {f : Member p texts} (found : f.worker.fetch l = some b) : C.Views.Loans.anchored f.worker b := by
+  obtain ⟨as,bs,list,_⟩ := List.lookup_eq_some_iff.mp found
+  exact f.loans (l,b) (by change (l,b) ∈ f.worker.blocks; rw [list]; simp)
 
 def labeled (f : Member p texts) (pc : Nat) := (f.worker.fetch (C.label pc)).isSome
 
@@ -37,11 +43,22 @@ def member (p : Checked) (t : Index texts) (key : Key) (gates : Gates := []) : R
   match h : p.findProc? key.1,C.Views.Program.locate t key.2 with
   | some q,some d =>
     if good : ViewC.layout q d.worker ∧ Typing.body q ∧ q.decl.callback.isNone ∧ C.Views.linked d.worker ∧
-        ∀ v ∈ d.worker.params, v.word32 = false then
-      .ok ⟨key,gates,q,h,d,good.1,good.2.1,good.2.2.1,good.2.2.2.1,good.2.2.2.2⟩
+        (∀ v ∈ d.worker.params, v.word32 = false) ∧ (∀ row ∈ d.worker.blocks, C.Views.Loans.anchored d.worker row.2) then
+      .ok ⟨key,gates,q,h,d,good.1,good.2.1,good.2.2.1,good.2.2.2.1,good.2.2.2.2.1,good.2.2.2.2.2⟩
     else .error s!"{key.1}: unsupported byte worker layout"
   | none,_ => .error s!"{key.1}: missing worker"
   | _,none => .error s!"{key.1}: cannot read C worker {key.2}"
+
+def loan (q : CheckedProc) (vars : Vars) (y : Nat) : Op → C.Views.Block → Prop
+  | .borrow dst src ⟨false,[]⟩,.borrow p a label =>
+      (q.decl.slots[src]?).map (·.ty) = some .word ∧ C.Views.loan? vars p = some dst ∧
+        C.Views.word? vars a = some src ∧ label = C.label y
+  | .scalar dst (.project src ⟨true,[]⟩),.assign p (.load (.outer (.deref a))) label =>
+      C.Views.word? vars p = some dst ∧ C.Views.loan? vars a = some src ∧
+        C.Views.number? vars (.deref a) = none ∧ label = C.label y
+  | .endLoans _,.jump label => label = C.label y
+  | _,_ => False
+instance : Decidable (loan q vars y op b) := by unfold loan; split <;> infer_instance
 
 def editable (vars : Vars) (i : Nat) := (vars[i]?).map (·.mode.kind) = some (.bytes true)
 instance : Decidable (editable vars i) := by unfold editable; infer_instance

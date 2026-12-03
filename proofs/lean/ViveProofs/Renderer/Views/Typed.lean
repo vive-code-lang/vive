@@ -55,10 +55,10 @@ theorem validated (im : ViewC.Image graph name symbol unit) (typed : Vive.Core.T
     Outcome graph im.proc im.definition.worker m (footprint im.definition.worker.params c)
       (Machine.exec graph policy fuel (Machine.frame im.proc s) [] m)
       (C.Views.runWorker im.definition.text fuel c m.regions) := by
-  have init := h.enter im.fits.entry.2.2.2.1
+  have init := h.inherit.enter im.fits.entry.2.2.2.1
   rw [←List.length_append] at init
   simp only [C.Views.runWorker,im.definition.parsed,C.Views.initial,im.fits.entry.1]
   have match_ := matching (policy := policy) im.fits typed (dispatch im) (.enter typed (.enter im.found) inputs) init fuel
-  exact match_.extend .refl (fun _ _ => initialFootprint h.size)
+  exact match_.extend .refl (fun _ _ hit => inheritedFootprint (initialFootprint h.inherit.size hit))
 
 end ViveProofs.Renderer.Views
