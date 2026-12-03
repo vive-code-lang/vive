@@ -449,7 +449,10 @@ private partial def statements (xs : Array Stmt) : Emit Bool := do
       let i ← slot; emit s ["set",i,"0"]
       let test ← fresh; let execute ← fresh; let step ← fresh; let stop ← fresh
       mark s test
-      if (← get).observed.isSome then Observe.predicate "<" i bound (.condition (.result execute stop))
+      if (← get).observed.isSome then
+        Observe.predicate "<" i bound (.condition (.result execute stop))
+        modify fun st => {st with observed := st.observed.map fun o =>
+          {o with counts := o.counts.push ⟨t,"0",bound,i,test,execute,step,stop⟩}}
       emit s ["lt",i,bound,"->",execute,stop]; mark s execute
       let before := (← get).bounds.afterWrite
       modify fun b => {b with bounds := before}
