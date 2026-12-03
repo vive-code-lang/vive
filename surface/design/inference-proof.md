@@ -194,11 +194,24 @@ header, lexical and rigid body checks, the final admission condition
 is the existence of a legal signed or unsigned interval satisfying the
 inferred requirements. Generation starts with an empty interval contract.
 The operation checker restricts it by exactly the conditions required
-at each operation’s unique type in the solved model. Folding preserves
-normalization and the bounds of the stored thresholds. The published
+at each operation’s unique type in the solved model. Folding imposes the carrier and range conditions of the typed source
+tree. `Folding.constants_iff` proves that the compiler’s whole constant
+pass accepts a legal candidate interval exactly when the incoming
+contract and this tree condition both admit it. An operand literal at
+the rigid type must fit the selected carrier. When that literal is
+stored, the rule becomes exact membership in the interval. Every
+folded arithmetic or conversion result must also fit its domain, and
+the rule visits all match arms. [Literal rules](../../proofs/lean/ViveProofs/Inference/Package/Intervals/Folding/Atoms.lean) · [Typed tree](../../proofs/lean/ViveProofs/Inference/Package/Intervals/Folding/Tree.lean) · [Constant decision](../../proofs/lean/ViveProofs/Inference/Package/Intervals/Constants.lean)
+
+`Package.Intervals.archive_domains` recovers the actual checked rigid
+function, its generated operation demands, the models of its solved
+store and the expression sites marked for storage. The accepted
+intervals are precisely those satisfying the operation demands and the
+condition on constants in that typed body. This judgment uses the
+compiler’s primitive binary constant arithmetic. The published
 result is canonical. Consequently `archive_implies_iff` proves
 compatibility with a new requirement exactly when every legal interval
-admitted by the archived requirement satisfies the new one. [Operation conditions](../../proofs/lean/ViveProofs/Inference/Package/Intervals/Operations.lean) · [Admission and compatibility](../../proofs/lean/ViveProofs/Inference/Package/Intervals/Summary.lean)
+admitted by the archived requirement satisfies the new one. [Domain judgment](../../proofs/lean/ViveProofs/Inference/Package/Intervals/Domain.lean) · [Operation conditions](../../proofs/lean/ViveProofs/Inference/Package/Intervals/Operations.lean) · [Admission and compatibility](../../proofs/lean/ViveProofs/Inference/Package/Intervals/Summary.lean)
 
 `Packages.Contracts.Report.offer_iff` applies this criterion to an
 individual published scheme. `Report.check_domains` lifts it to the
