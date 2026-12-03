@@ -36,7 +36,7 @@ def body (q : CheckedProc) := q.decl.nativeLeaf.isNone && !q.decl.isMethod
 private def anchor (g : Env) (root : String) (ty : Ty) :=
   (g.caller.slots.find? (·.name == root)).any fun s => s.ty == ty.anchorView
 
-private def lends (target parent : Ty) :=
+def lends (target parent : Ty) :=
   if target.isTypedView then parent == target || parent == .mutbytes || (!target.isExclusiveView && parent == .bytes)
   else if target.isByteView then target.acceptsCallArg parent
   else parent matches .ref _ | .slice _
