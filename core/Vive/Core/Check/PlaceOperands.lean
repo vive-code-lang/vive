@@ -16,9 +16,27 @@ structure Product where
   fields : List Nat
   deriving Inhabited, Repr
 
+/-- Field slots are allocated after their parent. This ordering makes
+    recursive packing and unpacking finite, including nested products. -/
 structure Plan where
   products : List Product := []
-  deriving Inhabited
+  forward : ∀ p ∈ products, ∀ i ∈ p.fields, p.parent < i := by simp
+
+instance : Inhabited Plan := ⟨{}⟩
+
+def Plan.append (plan : Plan) (p : Product) (fresh : ∀ i ∈ p.fields, p.parent < i) : Plan :=
+  ⟨plan.products ++ [p], List.forall_mem_append.mpr ⟨plan.forward, by simpa using fresh⟩⟩
+
+theorem fieldAfter {slots : Array Slot} (named : slots[root]!.ty = .named n args) :
+    ∀ i ∈ List.range' slots.size count, root < i := by
+  have bound : root < slots.size := by
+    by_cases h : root < slots.size
+    · exact h
+    rw [getElem!_neg slots root h] at named
+    contradiction
+  intro i mem
+  obtain ⟨k,_,eq⟩ := List.mem_range'.mp mem
+  omega
 
 structure Builder where
   slots : Array Slot
@@ -33,19 +51,21 @@ def Builder.expose (b : Builder) (records : List Record) (d : Proc) (root : Nat)
     Result (Builder × List Nat) := do
   if let some part := b.plan.products.find? (·.parent == root) then return (b,part.fields)
   let parent := b.slots[root]!
-  let .named n args := parent.ty | throw s!"'{parent.name}' has no fields"
-  let some r := records.find? (·.name == n) | throw s!"unknown type '{n}'"
-  unless r.canOpenFrom (some d.origin) && r.cases.isEmpty do throw s!"'{n}' does not expose writable fields here"
-  let fields := r.fieldsAt args
-  let children := fields.zipIdx.map fun (f,j) =>
-    let anchor := if (f.ty.scopeRoot? records).isNone then none
-      else parent.origins.bind (r.fieldOrigin? j)
-    ({ name := parent.name ++ "." ++ f.name, ty := f.ty, location := f.location, origins := anchor.map (.exact · ())
-       placeHome := some (root,j) } : Slot)
-  let indices := List.range' b.slots.size fields.length
-  return ({b with
-    slots := b.slots ++ children.toArray
-    plan := ⟨b.plan.products ++ [⟨root,indices⟩]⟩},indices)
+  match named : parent.ty with
+  | .named n args =>
+    let some r := records.find? (·.name == n) | throw s!"unknown type '{n}'"
+    unless r.canOpenFrom (some d.origin) && r.cases.isEmpty do throw s!"'{n}' does not expose writable fields here"
+    let fields := r.fieldsAt args
+    let children := fields.zipIdx.map fun (f,j) =>
+      let anchor := if (f.ty.scopeRoot? records).isNone then none
+        else parent.origins.bind (r.fieldOrigin? j)
+      ({ name := parent.name ++ "." ++ f.name, ty := f.ty, location := f.location, origins := anchor.map (.exact · ())
+         placeHome := some (root,j) } : Slot)
+    let indices := List.range' b.slots.size fields.length
+    return ({b with
+      slots := b.slots ++ children.toArray
+      plan := b.plan.append ⟨root,indices⟩ (fieldAfter named)},indices)
+  | _ => throw s!"'{parent.name}' has no fields"
 
 /-- Follow a projected path through the product partition. -/
 def Builder.place (b : Builder) (rs : List Record) (d : Proc) (root : Nat)
@@ -164,12 +184,27 @@ private def transfers (plan : Plan) (scope : ProcedureScope) (d : Proc) : Instr 
     ⟨i,input,output,input⟩ :: ts) (fun ts _ => ts)
   | _ => []
 
-private partial def parts (plan : Plan) (i : Nat) (pack : Bool) : List Op :=
-  match plan.products.find? (·.parent == i) with
+def Plan.remaining (plan : Plan) (i : Nat) :=
+  (plan.products.map Product.parent).max?.getD 0 + 1 - i
+
+theorem Plan.child_lt {plan : Plan} (found : plan.products.find? (·.parent == i) = some p)
+    (member : j ∈ p.fields) : plan.remaining j < plan.remaining i := by
+  have part := List.mem_of_find?_eq_some found
+  have bound := List.le_max?_getD_of_mem (k := 0) (List.mem_map_of_mem (f := Product.parent) part)
+  have chosen := List.find?_some found
+  have eq : p.parent = i := eq_of_beq chosen
+  have next := plan.forward p part j member
+  unfold remaining
+  omega
+
+def parts (plan : Plan) (i : Nat) (pack : Bool) : List Op :=
+  match found : plan.products.find? (·.parent == i) with
   | none => []
   | some p =>
-    let children := p.fields.flatMap (fun child => parts plan child pack)
+    let children := p.fields.attach.flatMap (fun child => parts plan child.val pack)
     if pack then children ++ [.pack i p.fields] else .unpack i p.fields :: children
+termination_by plan.remaining i
+decreasing_by exact Plan.child_lt found child.property
 
 private def source (names : Array Slot) (loc : String) (op : Op) : Line :=
   let words := match op with
