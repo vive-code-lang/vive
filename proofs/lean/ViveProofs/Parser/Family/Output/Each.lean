@@ -36,6 +36,23 @@ theorem Each.unique (h : Each f i n xs) (k : Each f i n ys) (one : ∀ i a b, f 
     cases k with
     | next y rest => rw [one _ _ _ x y,ih rest]
 
+theorem Each.snoc (h : Each f i n rows) (last : f (i+n) x) : Each f i (n+1) (rows++[x]) := by
+  induction h with
+  | empty => exact .next last .empty
+  | next row rest ih =>
+    exact .next row (ih (by simpa [Nat.add_comm,Nat.add_left_comm,Nat.add_assoc] using last))
+
+theorem Each.last (h : Each f i (n+1) rows) : ∃ pre x, rows = pre ++ [x] ∧ Each f i n pre ∧ f (i+n) x := by
+  induction n generalizing i rows with
+  | zero =>
+    cases h with
+    | next row tail => cases tail; exact ⟨[],_,rfl,.empty,row⟩
+  | succ n ih =>
+    cases h with
+    | next row tail =>
+      obtain ⟨pre,x,rfl,each,final⟩ := ih tail
+      exact ⟨_::pre,x,rfl,.next row each,by simpa [Nat.add_comm,Nat.add_left_comm,Nat.add_assoc] using final⟩
+
 end Output
 
 end ViveProofs.Parser.Family

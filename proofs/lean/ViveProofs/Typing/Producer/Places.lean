@@ -41,7 +41,7 @@ theorem Placement.separate (ok : FormedBody p q plan) (made : Issued q c tab) (l
   rcases picked with part | accesses
   · exact .inl part
   right; right
-  have legal := ((ok.closed made links facts).1 pc row active).2.2
+  have legal := ((ok.closed made links facts).1 pc row active).legal
   dsimp only [PlaceAccess]
   intro a ha mode
   obtain ⟨args,loans⟩ := accesses a ha mode

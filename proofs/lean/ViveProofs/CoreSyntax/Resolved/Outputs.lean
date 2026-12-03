@@ -27,6 +27,19 @@ inductive Mentions (resolve : Resolve) (params : List String) (args : List Slot)
       (once : name ∉ slots.map Prod.fst) (rest : Mentions resolve params args exit tokens slots) :
       Mentions resolve params args exit (token :: tokens) ((name,live) :: slots)
 
+theorem Mentions.member (h : Mentions r ps args e ws places) (m : w ∈ ws) (off : ¬w.startsWith "@") :
+    ∃ n live, Mention r ps args e w n live := by
+  induction h with
+  | nil => contradiction
+  | grant sign _ ih =>
+    rcases List.mem_cons.mp m with rfl | hit
+    · contradiction
+    · exact ih hit
+  | slot _ found _ _ ih =>
+    rcases List.mem_cons.mp m with rfl | hit
+    · exact ⟨_,_,found⟩
+    · exact ih hit
+
 def published (slots : Places) := slots.filterMap fun (n,live) => if live then some n else none
 
 /-- An exit's inherited and authored words fix its live result positions. -/

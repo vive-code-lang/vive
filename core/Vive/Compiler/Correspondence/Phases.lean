@@ -120,6 +120,13 @@ theorem Valid.samples (proof : xs.Valid p)
   · intro i j left right h
     exact obs.lookup.ordered _ _ (proof.test left) (proof.test right) (live _ left) (live _ right) h
 
+theorem Samples.current {get : Nat → Visit} (path : xs.Samples p q policy initial out events get)
+    (marked : xs.Marker xs.stop) : get xs.stop = ⟨out,events⟩ := by
+  obtain ⟨trail,seg,once⟩ := path.once
+  rcases List.mem_cons.mp (once _ marked) with h|h
+  · exact (Prod.mk.inj h).2
+  · exact ((List.nodup_cons.mp seg.once).1 (List.mem_map_of_mem (f:=Prod.fst) h)).elim
+
 theorem Samples.counts {get : Nat → Visit} (path : xs.Samples p q policy initial out events get) :
     ∃ trail, Segment p q policy initial xs.start xs.stop out events trail ∧
       ∀ k, xs.Marker k → (xs.stop :: trail.map Prod.fst).count k = 1 := by

@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Libraries.Authored.Report
 import ViveProofs.Libraries.Authored.Chunks
+import ViveProofs.Libraries.Authored.Boxed
 
 /-!
 # Authored Core library contracts
@@ -82,6 +83,32 @@ identifies the fixed excluded portion of an exact-width partition.
 rows and their remainder. `Sliding.step_exact` identifies the window
 at each legal start of an overlapping traversal. The ranged mutable
 owner satisfies `Take.create_exact` and `Take.close_exact`.
+
+For allocating constructors, use `Catalog.Allocation.tree`, `list`,
+`vector`, `text` or `row`. Each rule returns a certificate for a
+`Construction.Plan` defined using natural-number counts. Its preflight
+checks the representable arena size, row-width product or byte
+capacity. `Text.least` identifies the least eight-byte aligned size
+at or above the requested byte capacity. `Bundle.firstDenied`
+identifies the longest granted prefix. `Plan.acquired` identifies
+the published owner and each charge. `Plan.refused` gives the exact
+input frame and original outstanding capacity after any refusal.
+`Bundle.rollback` identifies the final memory after a denied request,
+including its attempt index and newly released word owners in reverse
+acquisition order.
+
+For populated vectors, heaps, byte vectors and strings,
+`Catalog.Capacity.reserve` and `shrink` certify `Capacity.spec`
+for arbitrary resident values. Inputs have a representable capacity
+at least as large as their length. Byte backing has its aligned
+size. `next` computes the destination using natural counts.
+`invariant` preserves the bounds, and `denied` shows that refusal
+retains the owner and records exactly one attempt if preflight
+succeeded. `Boxed.certify` binds all three procedures in
+`core/std/boxed_slice.vive`. Its `Family.roundTrip` gives the
+actual input and output frames of successful boxing, a shared
+view and a transfer back to a vector, with the same items and
+capacity trimmed to length.
 
 The `specialization` field answers a compiler question. `Closed.infer`
 reads the named procedure from `Inventory.checked` before specialization

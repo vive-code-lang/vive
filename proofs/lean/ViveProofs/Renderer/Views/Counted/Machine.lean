@@ -18,7 +18,7 @@ theorem At.evaluates (h : At c w f i j x n) (hit : c.loop.rows.lookup f.label = 
     unfold Loop.begin at row
     split at row <;> try contradiction
     have test_ := h.check top
-    by_cases go : c.lap < c.laps <;> simp [Cursor.statement,Loop.proposal,Loop.project,Statement.block,Block.eval,top,go,row.1,test_]
+    by_cases go : c.lap < c.laps <;> simp [Cursor.statement,Loop.proposal,Loop.project,Statement.block,Block.eval,top,h.live,go,row.1,test_]
   cases raw with
   | assign p expr l =>
     have cache := h.cached (by simp [Loop.tail,hit])
@@ -68,7 +68,7 @@ theorem interior (tracked : Tracked c w f) : Follows (Program.advance get w f ks
   have simple := project (get := get) (ks := ks) (b := c.loop.project f.label raw) fetched
   change Program.advance get w f ks = next w ks ((c.loop.proposal f.label raw).eval w.vars f.slots f.heap) at simple
   rw [simple]
-  simp only [Program.inside,Cursor.step,hit,h.evaluates hit,Option.bind_eq_bind,Option.some_bind]
+  simp only [Program.inside,Cursor.step,hit,h.assign,h.evaluates hit,Option.bind_eq_bind,Option.some_bind]
   cases e : (c.loop.proposal f.label raw).eval w.vars f.slots f.heap with
   | none => exact .same
   | some out =>

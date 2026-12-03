@@ -34,7 +34,7 @@ def bindArguments (frames : List FrameSyntax.Frame) (names : List (String × Str
 def bindWords (frames : List FrameSyntax.Frame) (names : List (String × String)) (words : List String) :
     Except String (List String) := do
   let op :: rest := words | return []
-  if ["call","tail","fork","dispatch","taildispatch","parallel"].contains op then
+  if directCall op || ["fork","dispatch","taildispatch","parallel"].contains op then
     return op :: (← bindArguments frames names rest)
   return words
 

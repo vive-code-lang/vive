@@ -97,6 +97,17 @@ private theorem checkRecords_perm (checked : checkRecords p = .ok sorted) : sort
   obtain ⟨_, _, sorted⟩ := Result.bind_ok checked
   exact orderRecords_perm sorted
 
+/-- Every declared callback names an available target with its full tuple
+    of type arguments. Foreign drivers also require the scoped C ABI. -/
+def Check.checkCallbackHeader (p : Program) (d : Proc) : Result Unit := do
+  if let some (name,types) := d.callback then
+    let target ← findProc p name
+    if d.foreignSymbol.isSome then
+      types.forM (validTy p d.params false)
+      Requirements.checkArguments p.records target (target.params.zip types)
+      Foreign.checkCallback d target types p.records
+    else Foreign.checkCallbackArity target types
+
 def Check.checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result Unit := do
   checkParams d.params
   unique "type constraint" (d.keyParams ++ d.orderParams)
@@ -116,19 +127,14 @@ def Check.checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result Uni
     unless pc < d.body.size do throw s!"label '{name}' has no instruction"
   if d.nativeLeaf matches some (.linked _) then
     unless concreteImage do throw "linked workers are issued after source admission"
-    return
-  if d.nativeLeaf matches some (.assembly _) | some (.ambient _) then
+  else if d.nativeLeaf matches some (.assembly _) | some (.ambient _) then
     Foreign.checkInstruction d p.records
   else if let some symbol := d.foreignSymbol then
     Foreign.checkDeclaration d symbol p.records
-    if let some (name,types) := d.callback then
-      let target ← findProc p name
-      types.forM (validTy p d.params false)
-      Requirements.checkArguments p.records target (target.params.zip types)
-      Foreign.checkCallback d target types p.records
   else if d.isMethod then
     if d.params.isEmpty || d.floatFamily then throw "a method needs a nominal policy type parameter"
   else if d.body.isEmpty then throw "empty procedure"
+  checkCallbackHeader p d
 
 def Check.checkSlotType (p : Program) (params : List String) : Ty → Result Unit
   | .host kind => checkHostKind p kind

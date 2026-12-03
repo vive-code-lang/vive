@@ -1,11 +1,12 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ObjectC.Group.Placing
-import Vive.Core.Native.ObjectC.Machine.Storage
+import Vive.Core.Native.ObjectC.Locals.Inheritance
 import Vive.Core.Reference.FrameOccupancy.Composition
 import ViveProofs.Renderer.Views.Lists
 
 namespace ViveProofs.Renderer.Objects.Group
 open Vive Core Reference Native ObjectC.Group
+open C.Objects.Machine (inherit)
 open ObjectC.Machine (Match Store Cells)
 open FrameOccupancy.Composition (Inputs)
 variable {p : Checked} {u : C.TranslationUnit} {f g : Member p u} {site : C.Scalar.Invocation} {req xs : List Nat}
@@ -31,9 +32,11 @@ private theorem prepared (in_ : Inputs rs g.proc.decl (Transfers.enter s e.plan)
       simp [getElem!_def,ok]
   · simp only [getElem?_pos c a.slot lim,getElem!_pos c a.slot lim,if_true]
 
-theorem gather (in_ : Inputs rs g.proc.decl (Transfers.enter s e.plan)) (st : Match (f.scope req) base m s c) :
+theorem gather (in_ : Inputs rs g.proc.decl (Transfers.enter s e.plan)) (st : Match (f.scope req) base m s c)
+    (held : ObjectC.Locals.Frozen (f.scope req) c outer pins) :
     ∃ args, C.Objects.Group.gather c (e.plan.map route) = some args ∧
-      Store g.worker.worker.params.length (g.scope req) base m (Transfers.enter s e.plan) args := by
+      Store g.worker.worker.params.length (g.scope req) base m (Transfers.enter s e.plan) (inherit args) ∧
+      ObjectC.Locals.Frozen (g.scope req) (inherit args) (c :: outer) (guards g.anchors 0) := by
   let get := fun r : C.Objects.Group.Route => c[r.slot]!
   let args := ((e.plan.map route).map get).toArray
   have ready : (e.plan.map route).mapM (C.Objects.Group.Route.pass c) = some ((e.plan.map route).map get) := by
@@ -42,14 +45,26 @@ theorem gather (in_ : Inputs rs g.proc.decl (Transfers.enter s e.plan)) (st : Ma
     obtain ⟨a,mem,rfl⟩ := List.mem_map.mp h
     obtain ⟨j,slot⟩ := List.mem_iff_getElem?.mp mem
     exact prepared e in_ st slot
-  refine ⟨args,by rw [C.Objects.Group.gather,ready]; rfl,by simp [Transfers.enter,e.size],by simp [args,e.size],?_⟩
-  intro i v found
-  simp only [Transfers.enter,List.getElem?_toArray,List.getElem?_map] at found
-  obtain ⟨a,loc,item⟩ := Option.map_eq_some'.mp found
-  simp only [Transfers.read,e.direct loc,CallInventory.value_eq_join] at item
-  obtain ⟨d,hit,kept⟩ := st.has (Option.join_eq_some.mp item)
-  refine ⟨d,by simp [args,loc,route,get,getElem!_def,hit],?_⟩
-  rw [←(e.fit loc).1]
-  exact kept
+  have store : Store g.worker.worker.params.length (g.scope req) base m (Transfers.enter s e.plan) args := by
+    refine ⟨by simp [Transfers.enter,e.size],by simp [args,e.size],?_⟩
+    intro i v found
+    simp only [Transfers.enter,List.getElem?_toArray,List.getElem?_map] at found
+    obtain ⟨a,loc,item⟩ := Option.map_eq_some'.mp found
+    simp only [Transfers.read,e.direct loc,CallInventory.value_eq_join] at item
+    obtain ⟨d,hit,kept⟩ := st.has (Option.join_eq_some.mp item)
+    refine ⟨d,by simp [args,loc,route,get,getElem!_def,hit],?_⟩
+    rw [←(e.fit loc).1]
+    exact kept
+  refine ⟨args,by rw [C.Objects.Group.gather,ready]; rfl,ObjectC.Locals.stored store,?_⟩
+  intro j p supplied
+  obtain ⟨old,passed,rfl⟩ := ObjectC.Locals.raised supplied
+  have here := Option.join_eq_some.mp passed
+  simp only [args,List.getElem?_toArray,List.map_map,List.getElem?_map] at here
+  obtain ⟨a,pos,hit⟩ := Option.map_eq_some'.mp here
+  change c[a.slot]! = some (.loan old) at hit
+  have inside : a.slot < c.size := by rw [st.size]; exact (e.fit pos).2.1
+  have present : c[a.slot]?.join = some (.loan old) := by simpa [inside,getElem!_def] using hit
+  obtain ⟨⟨t,ty⟩,_,info⟩ := held _ _ present
+  exact ⟨⟨t,(e.fit pos).1.symm.trans ty⟩,(fun h => by cases h),info⟩
 
 end ViveProofs.Renderer.Objects.Group

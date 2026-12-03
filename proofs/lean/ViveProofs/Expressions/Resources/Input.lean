@@ -19,6 +19,7 @@ abbrev Bodies := Std.HashMap String Expression.Source
 structure Declarations where
   values : Bodies
   scope : Program
+  origin : Option String
 
 private def carriers (types : Vive.Surface.TypeEnv) (modules : List Vive.Source.Module) : Result (List Record) := do
   let source : Vive.Source.Module := {file := none,declarations := Vive.Surface.Ownership.declarations types}
@@ -28,7 +29,7 @@ private def carriers (types : Vive.Surface.TypeEnv) (modules : List Vive.Source.
 private def authored (s : Clients.Sources) (records : List Record) : Result Declarations := do
   let (layouts,_) ← s.client.physical s.direct
   let table := valueDeclarations s.client.toPipeline layouts some
-  return ⟨table,{s.library.scope with records}⟩
+  return ⟨table,{s.library.scope with records},some s.client.graph.modules[0]!.path⟩
 
 private def embedded (d : Documents) : Result Declarations := do
   let files ← d.files
@@ -40,7 +41,7 @@ private def embedded (d : Documents) : Result Declarations := do
   for decl in names.procs do
     if let .ok (some (.value body)) := catalog decl.name then
       if body.adapter?.isNone then table := table.insert decl.name body
-  return ⟨table,{scope with procs := names.procs}⟩
+  return ⟨table,{scope with procs := names.procs},none⟩
 
 def Text.declarations : Text → Result Declarations
   | .client t => do

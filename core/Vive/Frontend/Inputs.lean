@@ -69,7 +69,8 @@ def worker (path : String) (d : Vive.Source.Declaration) : Result RawProc := do
   | "private" :: "ambient" :: name :: spelling :: expr =>
     problemAt loc (RawProc.ambient ln name spelling expr)
   | "private" :: "asm" :: args =>
-    problemAt loc (RawProc.assembly ln args (d.body.map (locatedLine path)))
+    let raw ← problemAt loc (RawProc.assembly ln args (d.body.map (locatedLine path)))
+    return {raw with frame := d.procedure.map (·.frame)}
   | "foreign" :: _ | "private" :: "foreign" :: _ =>
     let binding ← d.foreignBinding
     return {

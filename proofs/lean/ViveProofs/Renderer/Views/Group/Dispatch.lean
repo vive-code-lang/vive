@@ -26,7 +26,7 @@ private theorem wordInput (src : Inputs rs d args) (yes : (d.args[k]?).any (fun 
     rw [CallInventory.value_eq_join] at hx
     exact ⟨w,by simp only [readArg,liveAt,hx,bind,Except.bind,pure,Except.pure]⟩
 
-private theorem viewInput (src : Inputs rs d args) (yes : (d.args[k]?).any (fun a => a.live && a.ty.isByteView)) :
+theorem viewInput (src : Inputs rs d args) (yes : (d.args[k]?).any (fun a => a.live && a.ty.isByteView)) :
     ∃ v, liveAt args k = .ok (.byteView v) := by
   cases h : d.args[k]? with
   | none => simp [h] at yes

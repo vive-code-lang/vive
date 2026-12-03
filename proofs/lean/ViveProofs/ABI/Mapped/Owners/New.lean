@@ -22,9 +22,9 @@ include c
 theorem allocate (site : w.proc.code[pc]? = some (.step (.alloc d (.lit size)) y n))
     (fetch : w.worker.fetch (Vive.C.label pc) =
       some (.owner (.allocate mode d (.lit size) (Vive.C.label y) (Vive.C.label n))))
-    (h : allocates w tbl pc d mode size y n) (decision : Agrees policy alloc l mode size) :
+    (h : allocates w tbl pc d mode size y n) (decision : Agrees policy alloc l mode.flavor size) :
     Moves schema w tbl space base policy alloc graph defs pc slots mem cells l := by
-  obtain ⟨dst,limit,yes,more,last,no,decline⟩ := h
+  obtain ⟨dst,limit,valid,yes,more,last,no,decline⟩ := h
   obtain ⟨ok,mid,book,logical,actual,grant_⟩ := request c.paired decision limit
   let native := Vive.C.Mapped.Owners.Operation.allocate mode d (.lit size) (Vive.C.label y) (Vive.C.label n)
   cases ok with
@@ -38,11 +38,11 @@ theorem allocate (site : w.proc.code[pc]? = some (.step (.alloc d (.lit size)) y
       (c.balance.refused decline grant_) (by rw [decline.2]; trivial)
   | true =>
     let out := Value.owner mid.owners (Array.replicate size.toNat 0)
-    let block := Vive.C.Mapped.Owners.fresh mode mid.owners size.toNat
+    let block := mode.apply (Vive.C.Mapped.Owners.fresh mode.flavor mid.owners size.toNat)
     have raw : runOp policy slots mem (.alloc d (.lit size)) = .ok ⟨true,slots.set! d (some out),grant true mid⟩ := by
       simp [out,runOp,readArg,newOwner,logical,grant,bind,Except.bind,pure,Except.pure]
     have cRun : native.execute .specified alloc l cells = some (⟨Vive.C.label y,Vive.C.Mapped.Owners.put cells d block⟩,book) := by
-      simp [native,block,Vive.C.Mapped.Owners.Operation.execute,Vive.C.Mapped.Owners.Helpers.specified,Body.word,Body.value,actual]
+      simp [native,block,valid,guard,Vive.C.Mapped.Owners.Operation.execute,Vive.C.Mapped.Owners.Helpers.specified,Body.word,Body.value,actual]
     have stored : Rep schema space mem (.owner (.new mode size.toNat)) (some (.owner block)) (some out) :=
       .owner (fresh mode mid.owners size.toNat)
     have inside : d < slots.size := c.size ▸ dst

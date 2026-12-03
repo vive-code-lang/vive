@@ -58,14 +58,14 @@ private theorem initial (valid : Solution g code at_) : (Flow.tables g).le (Flow
 private theorem finer (le : (Flow.tables g).le sub (table code at_)) : Finer g code (Flow.lookup sub) at_ :=
   fun _ hi _ hit => (includes hi).mp (at_index le (index.mp hit))
 
-theorem least (mono : Direct g code) (valid : Solution g code at_) (inferred : Flow.Inferred g code t) :
+theorem least (mono : WindowsReady g code at_) (valid : Solution g code at_) (inferred : Flow.Inferred g code t) :
     Finer g code (Flow.lookup t) at_ := by
   obtain ⟨_,path,le⟩ := within (code:=code) (initial valid) (by
     intro a le pc s ins hit fetch k out edge
     have bound := (Array.getElem?_eq_some_iff.mp fetch).1
     obtain ⟨b,found,weak⟩ := finer le pc bound s (index.mpr hit)
     have width := (valid.scope _ (List.mem_range.mpr bound) _ (Option.mem_toList.mpr found)).1
-    obtain ⟨u,step,lt⟩ := next mono fetch weak width edge
+    obtain ⟨u,step,lt⟩ := next mono found fetch weak width edge
     obtain ⟨inside,v,active,small⟩ := valid.next pc b ins found fetch k u step
     exact (includes inside).mpr ⟨v,active,(Typing.Context.domain g).trans lt small⟩)
   rw [inferred.unique path]

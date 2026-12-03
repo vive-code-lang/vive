@@ -77,4 +77,12 @@ theorem agreement (g : Native.MappedC.Owners.Certificate (inventory graph bindin
       (Vive.C.Mapped.Owners.invoke .specified alloc .specified space texts symbol cells fuel) :=
   forward g.checked (initial g empty size entry) sync
 
+theorem agreement_unit {u : Inventory} {key : Key} (g : Native.MappedC.Owners.Certificate u key)
+    (empty : Paired {} base) (size : args.size = g.root.proc.decl.args.length)
+    (entry : Holds u.schema space base (inputs g.root.proc) cells (entrySlots g.root.proc args))
+    (sync : Compatible policy alloc space u.unit fuel (Body.start u.unit key.2 cells,{})) :
+    Status u.schema (extend g.root g.table) space base (exec u.graph policy fuel (frame g.root.proc args) [] base)
+      (Vive.C.Mapped.Owners.run .specified alloc .specified space u.unit fuel (Body.start u.unit key.2 cells,{})) :=
+  forward g.checked (initial g empty size entry) sync
+
 end ViveProofs.ABI.Mapped.Owners

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.ProofReport
+import Vive.Compiler.Coverage.Managed
 import Vive.Compiler.ValueABI.Rendered.Profiles
 
 /-! Query the actual emitted worker and its public tuple adapter. -/
@@ -93,6 +93,8 @@ def tupleReport (graph : Checked) (root : String) (schema : Schema) (types : Typ
   match lowering with
   | .error why => return unsupported graph root none why
   | .ok l =>
+    if let some owned := managed? schema graph root (Rendered.Candidate.from (Thunk.mk fun _ => .ok l)) external then
+      return owned
     let action := external.get
     if action.toOption.any (C.Scalar.Preprocessor.sensitive ·.unit) then
       let both := fun mode => ValueABI.Rendered.profiled schema graph l.graph root false action types mode (Optimization.choices l)

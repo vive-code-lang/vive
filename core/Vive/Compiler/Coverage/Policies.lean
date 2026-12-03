@@ -17,7 +17,7 @@ def Concrete (p : Checked) : Prop :=
 def Permitted (p : Checked) (root : String) (policy : Core.CallPolicy) : Prop :=
   Concrete p ∧ ¬ policy.Excludes p root
 
-private theorem concrete_iff (p : Checked) :
+theorem concrete_iff (p : Checked) :
     (p.methods.isEmpty && p.procs.all (fun q => q.decl.params.isEmpty && !q.decl.isMethod)) = true ↔ Concrete p := by
   simp [Concrete]
 
@@ -52,7 +52,7 @@ theorem callPolicy_iff {report : Value} (run : callPolicy graph root policy = .o
 
 end Policy
 
-private theorem IssuedClaims.policies (h : IssuedClaims p e d brief output i) :
+theorem IssuedClaims.policies (h : IssuedClaims p e d brief output i) :
     ∃ w a, callPolicy h.graph d.name .concurrent = .ok w ∧ callPolicy h.graph d.name .isolated = .ok a ∧
       h.rows.lookup "workerSafety" = some w ∧ h.rows.lookup "isolation" = some a := by
   have run := h.read

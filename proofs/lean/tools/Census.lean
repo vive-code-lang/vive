@@ -5,8 +5,10 @@ import ViveProofs.Specification
 import CensusBatch
 import CensusGrammar
 import CensusTasks
+import CensusText
 import CensusKeys
 import CensusResident
+import CensusSlices
 
 /-! Capture the original execution and source witnesses, including failures.
 Each query starts from the same inputs as the compiler's coverage command.
@@ -47,7 +49,7 @@ private def selected (cert : ViveProofs.Specification.Certificate t) : Value :=
     ("providers",encode providers),("storage",encode (storage cert)),
     ("usesSchedule",encode (t.graph.procs.any Capabilities.usesSchedule)),
     ("parallelGates",encode (t.graph.procs.any Parallel.hasGate))] ++
-    keyClaims t.selection ++ residentClaims t.selection
+    keyClaims t.selection ++ residentClaims t.selection ++ sliceClaims t.selection
 
 private def failure (why : String) : Value :=
   object [("status",encode "unsupported"),("error",encode why)]
@@ -116,7 +118,7 @@ private def specification (p : Checked) (evidence : Coverage.Evidence)
 /-- Record the starting point of the client proof. New readers replay both
     sets of captured sources. Earlier revisions start from the admitted graph. -/
 private def clientProbe (_client _library : String) (_admitted : Coverage.FileInput) :
-    IO (Probe × Value) := by
+    IO (Probe × Value × List (String × Value)) := by
   first
   | exact do
       let s ← ViveProofs.Supplied.Snapshot.load _client _library
@@ -132,9 +134,9 @@ private def clientProbe (_client _library : String) (_admitted : Coverage.FileIn
       let libs := s.library.sourceTexts.map Prod.fst
       return (probe, object [("reader", encode "Specification.certifyClient"),
         ("client", object (s.client.logicalFiles.toList.map fun (label, path) => (label, encode path))),
-        ("library", encode libs)])
+        ("library", encode libs)], clientText _admitted s)
   | exact pure (specification _admitted.program _admitted.evidence,
-      object [("reader", encode "Specification.check")])
+      object [("reader", encode "Specification.check")], [])
 
 private def classify (q : CheckedProc) : String :=
   if q.decl.isMethod then "method"
@@ -181,15 +183,16 @@ def query (job : Request) : IO Value := do
     let identity := (packages.back?.map (·.request.identity)).getD ""
     let owned := fun (q : CheckedProc) => (q.decl.linkageOrigin.getD q.decl.origin).startsWith (identity ++ "/")
     let probe := specification input.checked input.evidence (identity := identity)
-    return survey input.checked owned input.evidence probe (sourceTasks ⟨input.checked,identity,input.evidence⟩)
+    let fields := sourceTasks ⟨input.checked,identity,input.evidence⟩ ++ packageText input identity
+    return survey input.checked owned input.evidence probe fields
   let input ← Coverage.loadFile job.path (job.provider.map System.FilePath.mk) job.grants
   let scan := survey input.program (fun q => q.decl.origin == input.root) input.evidence
   let fields := [("grammar", ← grammar input)] ++ sourceTasks input
   if let some lib := job.provider then
-    let (probe, supplied) ← clientProbe job.path lib input
-    return scan probe (("supplied", supplied) :: fields)
+    let (probe, supplied, text) ← clientProbe job.path lib input
+    return scan probe (("supplied", supplied) :: fields ++ text)
   let configure := job.grants.elim pure HostOwned.bindMetadata
-  return scan (specification input.program input.evidence configure) fields
+  return scan (specification input.program input.evidence configure) (fields ++ fileText input)
 end Census
 
 def main : IO Unit := do

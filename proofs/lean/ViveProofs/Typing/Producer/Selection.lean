@@ -57,25 +57,50 @@ theorem Selection.context (h : Selection p q) (ready : LinkedAt q b) (same : unh
   · rfl
   simp [ProcedureBindings.fixedExits,method _ hit]
 
+/-- A closed preservation plan from a selected subgraph can be
+    supplied to its original admission unit. Each claimed body is
+    present there with the same code and linkage. -/
+theorem Selection.portable (h : Selection p q) (proved : Portable q plan) : Portable p plan := by
+  have each (k : CallFrame.Claim) (mem : k ∈ plan.toList) :
+      CallFrame.checks (CallFrame.bodies p) plan k ∧ ∀ a ∈ (p.findProc? k.1).toList, Preserving a := by
+    have check_ := List.all_eq_true.mp proved.1 k mem
+    cases selected : q.findProc? k.1
+    · rw [CallFrame.checks,CallFrame.bodies_eq,selected] at check_; contradiction
+    rename_i b
+    obtain ⟨found,name⟩ := lookup selected
+    obtain ⟨a,hit,eq⟩ := h.worker b found
+    rw [name] at hit
+    have body := congrArg (fun v : CheckedProc => CallFrame.body? p.methods v.decl v.code) eq
+    change CallFrame.body? p.methods a.decl a.code = CallFrame.body? p.methods b.decl b.code at body
+    have keeps := congrArg Preserving eq
+    change Preserving a = Preserving b at keeps
+    have same : CallFrame.bodies p k.1 = CallFrame.bodies q k.1 := by
+      simp only [CallFrame.bodies_eq,selected,hit,h.methods,Option.bind,body]
+    constructor
+    · simpa only [CallFrame.checks,same] using check_
+    rw [hit]
+    simpa [keeps] using proved.2 k mem b (Option.mem_toList.mpr selected)
+  exact ⟨List.all_eq_true.mpr (fun k hk => (each k hk).1),fun k hk => (each k hk).2⟩
+
 /-- A selected procedure originated in a published unit with the
     same physical frame and the same relevant call signatures. -/
 def WorkerSource (graph : Checked) (b : CheckedProc) :=
   ∃ p a, Published p ∧ a ∈ p.procs ∧ body a ∧ unhide a = unhide b ∧
-    ∀ plan, Context (env graph b.decl plan) (env p a.decl plan) b.code
+    (∀ plan, Portable graph plan → Portable p plan) ∧ ∀ plan, Context (env graph b.decl plan) (env p a.decl plan) b.code
 
 theorem Selection.source (h : Selection p q) (made : Published p) (mem : b ∈ q.procs)
     (impl : body b) (ready : LinkedAt q b) : WorkerSource q b := by
   obtain ⟨a,original,same⟩ := h.worker b mem
-  refine ⟨p,a,made,(lookup original).1,?_,same,fun _ => h.context ready same⟩
+  refine ⟨p,a,made,(lookup original).1,?_,same,fun _ => h.portable,fun _ => h.context ready same⟩
   change body (unhide a)
   rw [same]
   exact impl
 
-theorem WorkerSource.inferred (h : WorkerSource q b) (form : FormedBody q b) :
+theorem WorkerSource.inferred (h : WorkerSource q b) (form : FormedBody q b plan) :
     Inferred (env q b.decl plan) b := by
-  obtain ⟨p,a,made,old,body_,same,both⟩ := h
+  obtain ⟨p,a,made,old,body_,same,portable,both⟩ := h
   have context := both plan
-  have real : FormedBody p a := context.formed same.symm form
+  have real : FormedBody p a plan := context.formed same.symm (portable plan) form
   have back := context.symm
   have code := congrArg CheckedProc.code same
   change a.code = b.code at code
@@ -83,7 +108,7 @@ theorem WorkerSource.inferred (h : WorkerSource q b) (form : FormedBody q b) :
   exact back.inferred same (made.inferred old body_ real)
 
 theorem Selection.inferred (h : Selection p q) (made : Published p) (mem : b ∈ q.procs)
-    (impl : body b) (ready : LinkedAt q b) (form : FormedBody q b) :
+    (impl : body b) (ready : LinkedAt q b) (form : FormedBody q b plan) :
     Inferred (env q b.decl plan) b := (h.source made mem impl ready).inferred form
 
 theorem pruned_source {image : KeyLower.ConcreteImage} (built : KeyLower.ConcreteImage.build input entry_ all wants = .ok image)
@@ -94,7 +119,7 @@ theorem pruned_source {image : KeyLower.ConcreteImage} (built : KeyLower.Concret
   exact selection.source (recheck_published accepted) mem impl (form.linkedAt defaults)
 
 theorem lowered_inferred (lower : lowerKeys input root = .ok p) (mem : q ∈ p.procs) (impl : body q)
-    (form : FormedBody p q) : Inferred (env p q.decl plan) q := by
+    (form : FormedBody p q plan) : Inferred (env p q.decl plan) q := by
   obtain ⟨_,_,_,_,built,accepted,pruned⟩ := KeyLower.lowerKeys_build lower
   exact (pruned_source built accepted pruned mem impl form).inferred form
 
@@ -103,9 +128,9 @@ def SelectedFrames (g : Env) (b : CheckedProc) :=
 
 theorem WorkerSource.frames (origin : WorkerSource graph b) (form : FormedBody graph b plan) :
     SelectedFrames (env graph b.decl plan) b := by
-  obtain ⟨p,a,published,mem,impl,same,contexts⟩ := origin
+  obtain ⟨p,a,published,mem,impl,same,portable,contexts⟩ := origin
   have c := contexts plan
-  obtain ⟨cfg,rows,issued,tab,valid,report,eq⟩ := published.frames mem impl (c.formed same.symm form)
+  obtain ⟨cfg,rows,issued,tab,valid,report,eq⟩ := published.frames mem impl (c.formed same.symm (portable plan) form)
   have back := c.symm
   have code := congrArg CheckedProc.code same
   change a.code = b.code at code

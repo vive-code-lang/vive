@@ -9,7 +9,7 @@ namespace Vive.Core.Native
 open HostABI (cParameters)
 open Optimizer.Workers (WorkerVariant)
 
-def Emitter.signature (e : Emitter) (suffix := "") : String :=
+def Emitter.signature (e : Emitter) (suffix := "") (reserved := false) : String :=
   let binder := e.proc.decl.foreignSymbol.elim "a" foreignLocalPrefix
   let params := e.proc.decl.args.zipIdx.map fun (s,i) =>
     let ty := e.layout.ctype s.ty
@@ -19,7 +19,8 @@ def Emitter.signature (e : Emitter) (suffix := "") : String :=
     let pointer := if e.layout.separate then " *VV_RESTRICT " else " *restrict "
     qualified ++ (if e.valueInputs.contains i then " " else if s.ty.isByteView then " *" else pointer) ++ name
   (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ e.toModule.symbol e.proc.decl.name ++ suffix ++ "(" ++
-    cParameters ((if e.banked then ["struct vive_row *const *banks"] else []) ++ params) ++ ")"
+    cParameters ((if reserved then ["uint64_t first"] else []) ++
+      (if e.banked then ["struct vive_row *const *banks"] else []) ++ params) ++ ")"
 
 structure InlineRoot where
   name : String

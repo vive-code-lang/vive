@@ -17,9 +17,11 @@ structure Products where
   lowering : Thunk (Result Native.Lowering)
   external : Thunk (Result C.Export)
 
+def publicRequest : Rendered.Request := {symbol := "vive_entry"}
+
 def products (input graph : Checked) (root : String) : Products := {
   lowering := Thunk.mk fun _ => Native.Lowering.prepare graph root "" false (admittedByteLoans := true),
-  external := Thunk.mk fun _ => ({symbol := "vive_entry"} : Rendered.Request).emit input root }
+  external := Thunk.mk fun _ => publicRequest.emit input root }
 
 private def publicReport (mode : Rendered.Groups.Mode) (checked : Rendered.Artifact p name action mode.family) (method : Option Variant) : Value :=
   let paired := mode matches .paired
@@ -61,6 +63,7 @@ def renderedExport (input graph : Checked) (q : CheckedProc) (types : TypeProof 
     return tupleReport graph d.name schema types units.lowering.get units.external
   guard (width == 1)
   let plan := Rendered.Candidate.from units.lowering
+  if let some owned := managed? (.framed (d.args.length-1) 1) graph d.name plan units.external then return owned
   if let some result := floatingExport? graph q units.external plan.graph then return result
   guard (d.args.all (·.ty.intDomain?.isSome))
   if let some (pc, why) := Native.ScalarC.Workers.outside? q true then
