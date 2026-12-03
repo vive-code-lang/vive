@@ -7,7 +7,7 @@ import Vive.Core.Check.Flow.Calls
 namespace Vive.Core.Check.Flow
 open Edits
 
-private theorem edits (pairs : Paired c op) : Result.Ensures (Both c op s) (transfer c pc held s op) := by
+private theorem edits : Result.Ensures (Both c op s) (transfer c pc held s op) := by
   by_cases distinct : repeated op = false
   · exact simple distinct
   unfold repeated at distinct
@@ -17,16 +17,15 @@ private theorem edits (pairs : Paired c op) : Result.Ensures (Both c op s) (tran
     | exact inject
     | exact caseOf
     | exact pack
-    | exact unpack pairs
+    | exact unpack
     | exact call
     | contradiction
 
 /-- Both outcomes of the actual transfer preserve all untouched
-    slots. Every fresh partition belongs to a nominal place. The
-    shape premise concerns only paired unpack operations. -/
-theorem transfer_edits (pairs : Paired c op) (run : transfer c pc held s op = .ok (a,b)) :
+    slots. Every fresh partition belongs to a nominal place. -/
+theorem transfer_edits (run : transfer c pc held s op = .ok (a,b)) :
     Edited c op s a ∧ Edited c op s b := by
-  have spec := edits (pc := pc) (held := held) (s := s) pairs
+  have spec := edits (pc := pc) (held := held) (s := s) (c := c) (op := op)
   unfold Result.Ensures at spec
   exact spec _ run
 
