@@ -29,14 +29,14 @@ structure TupleAdapter where
 
 namespace Parser.Tuple
 
-private structure ResultType where
+structure ResultType where
   macroName : String
   tag : String
   fields : List Variable
 
 /-- Parse the declaration guarded by the same macro in the header
 and implementation. Its fields are the initializer's destinations. -/
-private def declaration (text : String) : Option (Option ResultType × Tokens) := do
+def declaration (text : String) : Option (Option ResultType × Tokens) := do
   match text.splitOn "\n" with
   | first :: second :: rest =>
     if !first.startsWith "#ifndef " then return (none,← Lexer.functionTokens text)
@@ -71,7 +71,7 @@ private def signature (decl : Option ResultType) (ts : Tokens) : Option (Signatu
     guard (tag == result.tag && result.macroName == "VV_RESULT_TYPE_" ++ name)
     return (⟨name,xs,result.fields⟩,rest)
 
-private def decline : Option ResultType → Tokens → Option Tokens
+def decline : Option ResultType → Tokens → Option Tokens
   | none, .name "return" :: .name "false" :: .symbol ";" :: rest => some rest
   | some d, .name "return" :: .symbol "(" :: .name "struct" :: .name tag :: .symbol ")" ::
       .symbol "{" :: .number 0 :: .symbol "}" :: .symbol ";" :: rest => do
@@ -131,6 +131,12 @@ private def initializer (ty : ResultType) (locals : List Variable) : Tokens → 
     ty.tag == tag && fields (ty.fields.zip locals) rest
   | _ => false
 
+/-- Match each staged local to its destination in a returning wrapper. -/
+def publication (decl : Option ResultType) (outputs locals : List Variable) (ts : Tokens) :=
+  match decl with
+  | none => stores (outputs.zip locals) ts
+  | some result => initializer result locals ts
+
 /-- Parse the complete word wrapper, binding comparison operands to
 input positions and each private result local to one destination. -/
 def parse (text : String) : Option TupleAdapter := do
@@ -149,10 +155,7 @@ def parse (text : String) : Option TupleAdapter := do
   let (passed,ts) ← arguments sig.inputs ts
   let .symbol ")" :: ts ← addresses vars ts | none
   let ts ← decline decl ts
-  let complete : Bool := match decl with
-    | none => stores (sig.outputs.zip vars) ts
-    | some result => initializer result vars ts
-  guard complete
+  guard (publication decl sig.outputs vars ts)
   return ⟨sig.name,passed,outputs,decl.map (·.tag),tests,regions,target⟩
 
 end Parser.Tuple
