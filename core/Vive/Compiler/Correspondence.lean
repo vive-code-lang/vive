@@ -14,6 +14,7 @@ import Vive.Compiler.Correspondence.Operation.Report
 import Vive.Compiler.ProofReport
 import Vive.Surface.Annotation
 import Vive.Compiler.Correspondence.Lexical.Borrowed.Report
+import Vive.Compiler.Correspondence.Lexical.Services.Report
 import Vive.Compiler.Correspondence.Lexical.Owned.Report
 
 /-! Optional translation validation for the actual inputs of a coverage query.
@@ -125,7 +126,8 @@ private def lexical (catalog : Catalog) (input graph : Checked) (named : Selecti
   | .error _ =>
     match Lexical.Borrowed.certifyClient catalog input graph named q.decl.name with
     | .error why => match Lexical.HostFrame.report catalog input graph named q <|>
-        Lexical.Borrowed.nominalReport catalog input graph named q with
+        Lexical.Borrowed.nominalReport catalog input graph named q <|>
+        Lexical.Borrowed.libraryReport catalog input graph named q with
       | some proved => proved
       | none => Lexical.Owned.fallback catalog graph named q types why
     | .ok _ => equivalent ["Lexical.Borrowed.Certificate.emits_iff","Lexical.Borrowed.Certificate.backward",

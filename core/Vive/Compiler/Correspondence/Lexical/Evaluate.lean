@@ -108,6 +108,16 @@ private def choose? {y n : Inputs → Computation (Option Packet)} (f : Facts) (
       none
     | _, _ => none
 
+private def wordForm? (f : Facts) (op : WordForm) (xs : Terms) :
+    Option (Shown.Value f (fun v => .done (op.eval (xs.eval v))) rs) :=
+  match op,xs with
+  | .count side,[t] => some (.finish (some [.count side t]) (fun _ _ => rfl))
+  | .select cmp,[a,b,x,y] =>
+    let z := selectValue f (.ofCmp cmp a b) x y
+    some (.finish (some [z.val]) (fun v hv => by
+      simp [WordForm.eval,Terms.eval,optional,z.property v hv,Test.holds_cmp]))
+  | _,_ => none
+
 mutual
 
 def Scalar.symbolicValue (f : Facts) (vars : Scope Terms) (rs : Replies) :
@@ -151,6 +161,8 @@ def Scalar.symbolicValue (f : Facts) (vars : Scope Terms) (rs : Replies) :
   | .invoke n args =>
     Shown.thenSome? (k := fun _ xs => .ask n xs .done)
       (Scalar.symbols f vars rs args) fun xs rest => some (.ask n xs rest)
+  | .form op args =>
+    Shown.thenSome? (k := fun _ values => .done (op.eval values)) (Scalar.symbols f vars rs args) fun xs _ => wordForm? f op xs
   | .tuple args => Scalar.symbols f vars rs args
   | .variant tag cap args =>
     Shown.thenSome? (k := fun _ xs => .done (some (Packet.pack cap tag.toUInt64 0 xs)))

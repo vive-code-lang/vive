@@ -11,7 +11,7 @@ private def positions (outs : Array String) (e : Surface.ExitProjection) : Resul
   let fields ← e.payload.toList.mapM fun n => do
     let some i := outs.findIdx? (· == n) | throw s!"missing output place '{n}'"
     return i
-  return ⟨e.tag.toUInt64,fields⟩
+  return {tag := e.tag.toUInt64,fields}
 
 def Encoding.ofLayout (layout : Surface.ProcedureLayout) : Result Encoding := do
   let some exits := layout.exits | return .packet

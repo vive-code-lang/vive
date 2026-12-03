@@ -8,12 +8,30 @@ import Vive.Compiler.Correspondence.Lexical.ProjectionPlan
 namespace Vive.Compiler.Correspondence.Lexical
 open Core Core.IR Core.Reference
 
+private def below (f : Facts) (x y : Term) : Option (PLift (f.entails ⟨.atMost,x,y⟩)) :=
+  match f.prove ⟨.atMost,x,y⟩ with
+  | some h => some h
+  | none => match x with
+    | .select r a b l k => do
+      let test : Test := ⟨r,a,b⟩
+      let yes ← (f.insert test).prove ⟨.atMost,l,y⟩
+      let no ← (f.insert test.other).prove ⟨.atMost,k,y⟩
+      return ⟨fun v hv => by
+        by_cases compare : test.holds v
+        · change r.holds (a.eval v).toNat (b.eval v).toNat at compare
+          have h := yes.down v (Facts.add hv compare)
+          simpa [Test.holds,Term.eval,compare] using h
+        · have h := no.down v (Facts.add hv (test.holds_other.mpr compare))
+          change ¬r.holds (a.eval v).toNat (b.eval v).toNat at compare
+          simpa [Test.holds,Term.eval,compare] using h⟩
+    | _ => none
+
 private def enough (f : Facts) (name : String) (end_ : Term) : (ms : Measures) →
     Result (PLift (∀ (v : Valuation) d, f.holds v → ms.valid v → v.roots name = some d → (end_.eval v).toNat ≤ d.size))
   | [] => .error s!"missing bound for '{name}'"
   | (n,t)::ms => do
     if eq : n = name then
-      if let some order := f.prove ⟨.atMost,end_,t⟩ then
+      if let some order := below f end_ t then
         return ⟨fun v d facts ok seen => by
           obtain ⟨x,get,word⟩ := ok (n,t) (by simp)
           rw [eq,seen] at get
