@@ -185,7 +185,8 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
   let bankWrites ← BankEffects.byteBankWrites g byName banked
   let abi := fun n =>
     let flags := env.getD n 0
-    (⟨n, input.getD n [], scalarPermissions g byName[n]!, faulty.contains n,
+    let retained := input.getD n []
+    (⟨n, retained, scalarPermissions g byName[n]! retained, faulty.contains n,
       banked n, bankWrites.getD n [], flags.testBit 1, flags.testBit 2,
       !unsafeWorkers.contains n, !isolation.blocked.contains n, none, grants.getD n []⟩ : LinkedWorker)
   let entries := match selection with

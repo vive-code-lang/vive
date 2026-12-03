@@ -31,6 +31,14 @@ fn policy which a b -> out
     raw = b & 0xffffffff
     fp.from_bits small raw ?
     invoke mixed_sum a small result ?
+  else if which == 8
+    result = x
+    with ambient
+      for i in 0..2
+        if result >= 0.0
+          result = result + y
+        else
+          result = result / y
   else
     invoke narrow_words a b result ?
   return result.bits

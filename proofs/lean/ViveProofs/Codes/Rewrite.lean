@@ -61,7 +61,7 @@ private theorem back (out : Array Token) : out.back? = out.toList.getLast? := by
 theorem expansion {family : String} (out : Array Token) :
     (Codes.expand codes path out t family name).map Array.toList =
       (fragment codes path out.toList t family name).map (out.toList ++ ·) := by
-  unfold Codes.expand fragment group?
+  unfold Codes.expand fragment Vive.Surface.Frame.Codes.group? group?
   cases codes.direct[family]? <|> codes.indirect.bind (· family) with
   | none => rfl
   | some g =>

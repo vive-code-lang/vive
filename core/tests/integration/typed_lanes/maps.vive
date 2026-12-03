@@ -27,6 +27,11 @@ done: return ok
 end
 
 proc mark_bits in src:bytes dst:mutbytes seed:word start:word ok = err =
+  call mark_columns src dst seed start ?
+  return ok
+end
+
+private proc mark_columns in src:bytes dst:mutbytes seed:word start:word ok = err =
   locals bit:word x:word flag:word value:word acc:word
   set bit start
   set acc seed

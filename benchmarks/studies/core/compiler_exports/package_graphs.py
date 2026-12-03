@@ -11,6 +11,8 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[4]
+sys.path.insert(0, str(ROOT))
+from benchmarks.process_memory import rss_bytes
 
 
 def graph(work, family, size, diamond):
@@ -74,7 +76,7 @@ def cold(core, work, app, expected):
     exe = core / '.lake/build/bin/packageCore'
     packages = resolve(app, ())
     stats = dict(checked=[], reused=[], admitted_packages=[], refreshed_packages=[])
-    store = Store(work / 'cache')
+    store = Store(work / 'cache', packages[-1].path, exe)
     with package_compiler(exe) as run:
         requests = []
 
@@ -88,13 +90,26 @@ def cold(core, work, app, expected):
         seconds = time.perf_counter() - start
     store.close()
     assert len(stats['admitted_packages']) == len(packages) and len(stats['checked']) == expected, stats
-    unit = 1 if sys.platform == 'darwin' else 1024
     return dict(checked=expected, seconds=seconds, imports=sum(requests), requests=len(requests),
-                driver_peak_bytes=unit * resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
-                largest_compiler_peak_bytes=unit * resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)
+                driver_peak_bytes=rss_bytes(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss),
+                largest_compiler_peak_bytes=rss_bytes(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss))
 
 
-def edits(work, shape, size, count, tools):
+def measure(command, env):
+    with tempfile.TemporaryFile() as out:
+        start = time.perf_counter()
+        with subprocess.Popen(command, stdout=out, env=env) as child:
+            _, status, usage = os.wait4(child.pid, 0)
+            wall = time.perf_counter() - start
+            child.returncode = os.waitstatus_to_exitcode(status)
+            if child.returncode:
+                raise subprocess.CalledProcessError(child.returncode, command)
+        out.seek(0)
+        return json.load(out), dict(wall_seconds=wall, cpu_seconds=usage.ru_utime + usage.ru_stime,
+                                    peak_bytes=rss_bytes(usage.ru_maxrss))
+
+
+def edits(work, shape, size, count, tools, *, admit_only=False):
     entries = [f'entry{i}' for i in range(size)]
     (work / 'vive.toml').write_text('[package]\nname="measure"\nversion="1"\n[exports]\n' +
                                     ''.join(f'{n}="vive_{n}"\n' for n in entries))
@@ -114,22 +129,24 @@ def edits(work, shape, size, count, tools):
         (work / 'lib.vive').write_text(src.replace(' 7\n', f' {delta}\n'))
         for arm in (tools if i % 2 else reversed(tools)):
             library = work / arm / str(i) / 'client.so'
-            command = [sys.executable, tools[arm] / 'tools/packages/build.py', 'build', work,
-                       '--cache', work / arm / 'cache', '-o', library]
+            phase = 'check' if admit_only else 'build'
+            command = [sys.executable, tools[arm] / 'tools/packages/build.py', phase, work,
+                       '--cache', work / arm / 'cache']
+            if not admit_only:
+                command.extend(['-o', library])
             env = dict(os.environ, VIVE_PACKAGE_CORE=str(tools[arm] / '.lake/build/bin/packageCore'))
-            start = time.perf_counter()
-            result = subprocess.check_output(command, env=env)
-            wall = time.perf_counter() - start
-            stats = json.loads(result)
+            stats, clocks = measure(command, env)
+            rows.append(dict(arm=arm, edit=i, phase=phase, **clocks, check_seconds=stats['check_seconds'],
+                             plan_seconds=stats.get('plan_seconds'),
+                             **{k:len(stats[k]) for k in ('checked','reused','planned','optimized','objects') if k in stats}))
+            if admit_only:
+                continue
             lib = ctypes.CDLL(str(library))
             for name in entries:
                 call = getattr(lib, 'vive_' + name)
                 call.argtypes, call.restype = [word, ctypes.POINTER(word)], ctypes.c_bool
                 value = word()
                 assert call(2, value) and value.value == (delta if fanout else delta + 2), (arm, i, name)
-            rows.append(dict(arm=arm, edit=i, wall_seconds=wall, check_seconds=stats['check_seconds'],
-                             plan_seconds=stats.get('plan_seconds'),
-                             **{k:len(stats[k]) for k in ('checked','planned','optimized','objects') if k in stats}))
     return dict(exports=size, samples=rows)
 
 
@@ -141,6 +158,7 @@ if __name__ == '__main__':
     parser.add_argument('--core', type=Path, default=ROOT / 'core', help='matching driver and built packageCore')
     parser.add_argument('--compare-core', type=Path, help='interleave native edits with another built Core checkout')
     parser.add_argument('--edits', type=int, default=12, help='private body edits after the cold native build')
+    parser.add_argument('--admit-only', action='store_true', help='stop native graphs after checking and publishing summaries')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='vive-package-graph-') as tmp:
         work = Path(tmp)
@@ -149,7 +167,7 @@ if __name__ == '__main__':
                 parser.error('native edits use chain or fanout')
             tools = {'before': args.compare_core.resolve()} if args.compare_core else {}
             tools['current'] = args.core.resolve()
-            row = edits(work, args.shape, args.size, args.edits, tools)
+            row = edits(work, args.shape, args.size, args.edits, tools, admit_only=args.admit_only)
         else:
             if args.shape == 'fanout':
                 parser.error('cold admission uses chain or diamond')

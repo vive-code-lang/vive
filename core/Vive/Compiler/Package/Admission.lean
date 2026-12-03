@@ -139,6 +139,16 @@ def clientSignature (d : Proc) : Proc := Id.run do
     origin, location := origin, sourceSlots := [], args, yes := d.yes.map rename, no := d.no.map rename
     valueInputs := d.valueInputs.map rename, stagedResults := d.stagedResults.map rename}
 
+/-- Complement of the normalized admission key for a restored source body.
+    Frame facts come from the memo. Include locations erased below and the
+    final privacy and fault refinements. Refresh can renumber byte literals. -/
+def Body.details? (b : Body) : Option Json := do
+  let ⟨d,_,_,_,_,excluded⟩ := b
+  guard (!d.locals.any (·.byteLiteral.isSome))
+  return Json.arr #[toJson d.location, toJson d.sourceSlots, toJson d.isPrivate,
+    toJson excluded, toJson (d.tabulate.map (·.location)),
+    toJson ((d.args ++ d.locals).map (·.location)), toJson (d.body.map (·.location))]
+
 private def logical (k : Admission.Inputs) : Json :=
   let fields := fun (ss : List Slot) => ss.map fun s => {s with location := none}
   let decl := fun (d : Proc) => {d with
@@ -231,7 +241,7 @@ private def describeMember (p : Checked) (dependencies : List Unit) (names : Lis
     let signature := {Admission.header source with location := source.location}
     let bits := env.getD n 0
     let retained := inputs.getD n []
-    let abi := ⟨workerSymbol p.records q ⟨n,[]⟩,retained,scalarPermissions graph byName[n]!,faulty.blocked.contains n,
+    let abi := ⟨workerSymbol p.records q ⟨n,[]⟩,retained,scalarPermissions graph byName[n]! retained,faulty.blocked.contains n,
       bits.testBit 0,bankWrites.getD n [],
       bits.testBit 1,bits.testBit 2,!unsafeWorkers.contains n,!isolation.blocked.contains n,effectsByResource[n]?,origins.getD n []⟩
     return {signature,withoutRefusal,body := some (Body.pack q),abi,effects := some (effects.published n abi.symbol),
