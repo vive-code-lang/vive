@@ -61,7 +61,9 @@ const routes = ['/surface/spec/SPEC.html', '/core/spec/SPEC.html'];
     }
     await page.setViewportSize({width:1440,height:1000});await page.goto(origin+routes[0]);await ready();
     await page.keyboard.press('/');assert(await page.locator('#chapter-search').evaluate(e=>e===document.activeElement));
-    await page.locator('#chapter-search').fill('VC-013');assert(await page.locator('.chapters li:not([hidden])').count()>0);
+    await page.locator('#chapter-search').fill('VC-013');
+    await page.keyboard.press('Tab'); await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(() => document.querySelector(':target')?.id), 'vc-013');
     await page.locator('#chapter-search').fill('zzzznochapter');assert((await page.locator('#chapter-count').textContent()).includes('No chapters'));
     await page.keyboard.press('Escape');assert.equal(await page.locator('#chapter-search').inputValue(),'');
     await page.locator('#theme-toggle').click();assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
@@ -74,7 +76,7 @@ const routes = ['/surface/spec/SPEC.html', '/core/spec/SPEC.html'];
     await context.grantPermissions(['clipboard-read','clipboard-write']);
     await page.locator('.copy-code').first().click();
     assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),await page.locator('.code-frame pre').first().textContent());
-    await page.locator('.spec-body a[href="../../core/spec/SPEC.html#vc-013"]').first().click();
+    await page.getByRole('link', {name: 'Core rule VC-013', exact: true}).click();
     assert(page.url().endsWith('/core/spec/SPEC.html#vc-013'));
     await ready();
     await page.emulateMedia({media:'print'});assert.equal(await page.locator('.masthead').evaluate(e=>getComputedStyle(e).display),'none');
@@ -91,7 +93,7 @@ const routes = ['/surface/spec/SPEC.html', '/core/spec/SPEC.html'];
     const report={tool:'Chromium through Chrome DevTools Protocol and Playwright',version:browser.version(),matrix,errors,requestOrigins:[...origins],
       git_base:execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),
       reviewed_core_revision:JSON.parse(fs.readFileSync(path.join(root,'docs/spec/compatibility.json'),'utf8')).core_reviewed_commit,
-      checks:['Real CDP DOM/CSS/Page/Network inspection and nonblank screenshot preflight','Both specs in both themes at four viewport widths','Local fonts/assets, static diagrams and no duplicate IDs','Chapter/body search, keyboard shortcut, theme control and cross-layer rule navigation','Clipboard copy and explicit GIF play/pause','Reduced motion, print, no-JavaScript reading and file URLs'],
+      checks:['Real CDP DOM/CSS/Page/Network inspection and nonblank screenshot preflight','Both specs in both themes at four viewport widths','Local fonts/assets, static diagrams and no duplicate IDs','Chapter search, exact rule lookup with the keyboard, theme control and cross-layer rule navigation','Clipboard copy and explicit GIF play/pause','Reduced motion, print, no-JavaScript reading and file URLs'],
       limitation:'Selected browser/geometry checks, not a complete accessibility audit. Other engines recorded separately.'};
     fs.mkdirSync(results,{recursive:true});
     fs.writeFileSync(path.join(results,'browser.json'),JSON.stringify(report,null,2)+'\n');

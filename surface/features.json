@@ -8,7 +8,7 @@
     "initial_recovery_commit": "c5b161fcefa3ffee790d3c4041dd4a1d158bbad9",
     "initial_recovery_sha256": "52544b259dfe62303b2d66cb3d8d052e7af73c0da4d80fb4448b58be7cff43dc"
   },
-  "audit_scope": "The original recovery is a design inventory. Individual rows link implemented subsets and their evidence. See the paired specifications for current admission rules.",
+  "audit_scope": "This inventory preserves design obligations and their review history. Each status, milestone and limit describes the evidence available at the time of that entry’s review. Use surface/FEATURES.md to find the obligation and surface/spec/SPEC.md and core/spec/SPEC.md for current admission rules. The inventory before the documentation revision is preserved at https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/surface/features.json",
   "surface_implementation_status": "partial-checked-core-profiles",
   "features": [
     {
@@ -817,7 +817,10 @@
       ],
       "evidence": [
         "core/Vive/HostView/Rust.lean",
-        "core/RustMain.lean",
+        "core/Vive/Compiler/NativeCommand.lean",
+        "core/Vive/Core/Native/BorrowedABI.lean",
+        "ports/defradb/index_order_prefix/ordering.vive",
+        "ports/defradb/index_order_prefix/borrowed.rs",
         "core/bench/defradb-ordering/integration/direct/README.md",
         "surface/tests/host-fields/README.md",
         "surface/tests/host-fields/paths/README.md",
@@ -826,8 +829,8 @@
         "surface/tests/host-fields/captures/README.md",
         "surface/tests/host-fields/captures/indexed/README.md"
       ],
-      "acceptance": "Emit the checked graph through nativeRust export with read-only host inputs and preserve the declared exits.",
-      "limits": "Surface must supply host bindings and preserve their lifetimes. General preservation for arbitrary host projections remains open. S-LIBRARY-006 has finite one-hop word/Bool Source/Reference/native evidence; general projections, escaping/owning/mutable hosts and broader joint integration remain open. S-LIBRARY-007 separately qualifies finite nested host-record paths to word/Bool leaves; child values and indexing remain excluded. S-LIBRARY-008 separately qualifies checked slice lengths/one indexed scalar leaf;full text/traversal and complete costs remain open. S-LIBRARY-009 separately qualifies direct host text equality;public text/traversal and full ordering costs remain open. S-LIBRARY-010 separately qualifies leading internal host field captures;general scopes/escape/resource views remain open."
+      "acceptance": "Use nativeC bind-rust to emit the checked C worker and Rust binding. Preserve the declared exits and the lifetime of each borrowed host input.",
+      "limits": "The Rust caller lends its records for the duration of the call. S-LIBRARY-006 through S-LIBRARY-010 record finite checks for the cited field, path, slice, text and capture cases. See VC-013 for admission of a particular host signature."
     },
     {
       "id": "SF-035",
@@ -884,7 +887,7 @@
         "surface/tests/numeric/contextual-literals/README.md"
       ],
       "acceptance": "Reject overlapping edits, read-only mutation and escaping loans; exercise ordering and K-means integration.",
-      "limits": "Core acceptance alone is not proof of Surface meaning preservation. S-LIBRARY-006 has finite one-hop word/Bool Source/Reference/native evidence; general projections, escaping/owning/mutable hosts and broader joint integration remain open. S-LIBRARY-007 separately qualifies finite nested host-record paths to word/Bool leaves; child values and indexing remain excluded. S-LIBRARY-008 separately qualifies checked slice lengths/one indexed scalar leaf;full text/traversal and complete costs remain open. S-LIBRARY-009 separately qualifies direct host text equality;public text/traversal and full ordering costs remain open. S-LIBRARY-010 separately qualifies leading internal host field captures;general scopes/escape/resource views remain open."
+      "limits": "The S-LIBRARY-006 through S-LIBRARY-010 fixtures exercise particular host projections. To establish source behavior, check the emitted Core and host observations against the independent expectations for each case. A general preservation claim requires a proof for the translation."
     },
     {
       "id": "SF-037",
@@ -1013,8 +1016,8 @@
       "feature": "At least 2x token efficiency versus matched direct Core",
       "source_kind": "owner-requirement",
       "source_section": null,
-      "evidence_status": "owner-target-unrun",
-      "surface_status": "planned",
+      "evidence_status": "source-and-agent-development-pilots",
+      "surface_status": "held-out-whole-task-study-pending",
       "milestones": [
         "S3"
       ],
@@ -1025,10 +1028,12 @@
         "REQ-024"
       ],
       "evidence": [
-        "surface/TOKENS.md"
+        "surface/TOKENS.md",
+        "surface/authoring/README.md",
+        "surface/authoring/agent-pilot/README.md"
       ],
       "acceptance": "Require matched-source and whole-task ratios at most 0.50, including failure-inclusive task costs, and keep improving beyond the floor without reduced success, semantics, safety or hidden runtime costs.",
-      "limits": "No Surface token study has run; this target does not establish gains over every other language."
+      "limits": "The published pilots cover development tasks. The held-out whole-task comparison against direct Core remains open. Other language baselines require their own matched studies."
     }
   ]
 }

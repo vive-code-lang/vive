@@ -75,27 +75,23 @@ def generated_markdown(layer):
         table = resources.split('| ID / family |', 1)[1].split('\n\n', 1)[0]
         text = block(text, 'resources', '| ID / family |' + table)
         features = read_json(ROOT / 'surface/features.json')['features']
-        rows = ['| Preserved feature | Shared rules | Evidence/status reference |', '| --- | --- | --- |']
+        rows = ['| Feature guide | Shared rules |', '| --- | --- |']
         for feature in features:
             rules = ', '.join(f"[{r}](#{r.lower()})" for r in manifest['feature_rules'][feature['id']])
-            rows.append(f"| {feature['id']} - {cell(feature['feature'])} | {rules} | [{cell(feature['evidence_status'])}](../FEATURES.md) |")
+            guide = f"[{feature['id']}](../FEATURES.md#{feature['id'].lower()})"
+            rows.append(f"| {guide} - {cell(feature['feature'])} | {rules} |")
         text = block(text, 'features', '\n'.join(rows))
     else:
         revision = lock['reviewed_commit']
         tree = f"https://github.com/vive-code-lang/vive/tree/{revision}/core"
-        rows = [
-            f"The recorded review uses the [frozen Core tree at `{revision}`]({tree}).",
-            "Local links below open files from this checkout, which may have changed since that review.",
-            "",
-            "| Path in the review record |",
-            "| --- |",
-        ]
-        for entry in lock['files']:
-            path = entry['path']
-            link = relative(ROOT / path, base) if (ROOT / path).exists() else (
-                f"https://github.com/vive-code-lang/vive/blob/{lock['reviewed_commit']}/{path}")
-            rows.append(f"| [{path}]({link}) |")
-        text = block(text, 'sources', '\n'.join(rows))
+        sources = (
+            f"Browse the [Core tree at the reviewed revision]({tree}). To read a reviewed file "
+            "locally, take its repository path from `files` in the [review record](../../docs/spec/sources.lock.json). "
+            "In a checkout containing that commit, use `git show` with the recorded revision and path. "
+            "For example, this prints the Core checker as it stood at review time.\n\n"
+            f"```sh\ngit show {revision}:core/Vive/Core/Check.lean\n```"
+        )
+        text = block(text, 'sources', sources)
     return text
 
 
@@ -113,6 +109,15 @@ def render(layer, *, atlas=None):
     body = re.sub(r'<!-- edition:start -->[\s\S]*?<!-- edition:end -->', '', body)
     md = markdown.Markdown(extensions=['fenced_code', 'tables', 'toc', 'sane_lists'])
     content = md.convert(body)
+    counterpart = 'core' if layer == 'surface' else 'surface'
+
+    def rule_heading(match):
+        attributes, number, title = match.groups()
+        anchor = f'#vc-{number}'
+        peer = f'../../{counterpart}/spec/SPEC.html{anchor}'
+        peer_name = f'{counterpart.title()} rule'
+        return (f'<h3{attributes}><span class="rule-id"><a href="{anchor}">VC-{number}</a> · '
+                f'<a href="{peer}" aria-label="{peer_name} VC-{number}">{peer_name}</a></span>{title}</h3>')
 
     def link_target(url):
         parsed = urlsplit(html.unescape(url))
@@ -134,7 +139,7 @@ def render(layer, *, atlas=None):
 
     content = re.sub(r'(href|src)="([^"]+)"', lambda m: m[1] + '="' + html.escape(link_target(m[2]), quote=True) + '"', content)
     content = content.replace('<table>', '<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>').replace('</table>', '</table></div>')
-    content = re.sub(r'<h3([^>]*)>VC-(\d{3}) - ([\s\S]*?)</h3>', lambda m: f'<h3{m[1]}><a class="rule-id" href="#vc-{m[2]}">VC-{m[2]}</a>{m[3]}</h3>', content)
+    content = re.sub(r'<h3([^>]*)>VC-(\d{3}) - ([\s\S]*?)</h3>', rule_heading, content)
 
     def diagram(match):
         attributes = dict(re.findall(r'([\w-]+)="([^"]*)"', match[0]))
@@ -156,7 +161,6 @@ def render(layer, *, atlas=None):
     parts = re.split(r'(?=<h2\b)', content)
     content = parts[0] + ''.join('<section class="chapter">' + part + '</section>' for part in parts[1:])
     toc = ''.join(f'<li><a href="#{item["id"]}">{html.escape(item["name"])}</a></li>' for item in md.toc_tokens if item['level'] == 2)
-    counterpart = 'core' if layer == 'surface' else 'surface'
     label = layer.title()
     selected = lambda name: ' aria-current="page"' if name == layer else ''
     return f'''<!doctype html>
@@ -170,10 +174,10 @@ def render(layer, *, atlas=None):
 <a class="skip" href="#content">Skip to specification</a>
 <header class="masthead"><div class="masthead-inner"><a class="brand" href="../../surface/spec/SPEC.html" aria-label="Vive language reference"><img src="../../assets/brand/logo/mark-light@2x.png" width="40" height="40" alt="">vive</a>
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html"{selected('surface')}>Surface</a><a class="layer-link" href="../../core/spec/SPEC.html"{selected('core')}>Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
-<div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters">{toc}</ol>
-<div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../{counterpart}/spec/SPEC.html">Companion {counterpart.title()} spec</a><a href="{link_target('../../docs/spec/README.md')}">Maintenance and checks</a></div></div></details></aside>
+<div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li hidden><a id="rule-match"></a></li>{toc}</ol>
+<div class="rail-bottom"><a href="{link_target('../README.md')}">{label} guide</a><a href="{link_target('../../docs/README.md')}">Documentation map</a><a href="{link_target('../../docs/spec/README.md')}">Maintenance and checks</a><a href="SPEC.md" download>Markdown source</a></div></div></details></aside>
 <main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>{label}</h1><p class="lead">{html.escape(lead)}</p><p class="edition">{manifest['surface_profile'] if layer == 'surface' else manifest['core_profile']} / {manifest['edition']} / contract {manifest['contract_revision']}<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/{lock['reviewed_commit']}">{lock['reviewed_commit'][:7]}</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
-<article class="spec-body">{content}</article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../{counterpart}/spec/SPEC.html">Read the {counterpart.title()} specification</a></footer></main></div>
+<article class="spec-body">{content}</article><footer class="endnote"><a href="{link_target('../../docs/spec/CPU.md')}">Supported CPU targets</a><a href="../../{counterpart}/spec/SPEC.html">Read the {counterpart.title()} specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
 <!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: {lock['reviewed_commit']} -->
 </body></html>\n'''
@@ -195,19 +199,8 @@ class References(HTMLParser):
                 self.links.append(values[field])
 
 
-def check():
+def check_evidence(manifest, grammar):
     ensure_artifacts("research")
-    manifest = read_json(SHARED / 'compatibility.json')
-    lock = read_json(SHARED / 'sources.lock.json')
-    ids = {r['id'] for r in manifest['contracts']}
-    assert ids == {f'VC-{n:03}' for n in range(1, 21)}, 'shared contract set changed without review'
-    assert manifest['core_reviewed_commit'] == lock['reviewed_commit'], 'reviewed revisions differ'
-    assert manifest['automatic_surface_lowering'] == 'checked-core-profiles', 'unreviewed connector claim'
-    assert len(ids) == len(manifest['contracts']), 'duplicate shared contract'
-    for case in manifest['cpu_conformance']:
-        assert (ROOT / case['path']).is_file(), case['id']
-        assert case['contracts'] and set(case['contracts']) <= ids, case['id']
-    profiles = {profile['id'] for profile in manifest['profiles']} | {'all'}
     for rule in manifest['contracts']:
         # Keep the original scalar receipts tied to the contracts they exercised.
         scalar_rules = {'VC-001', 'VC-002', 'VC-013', 'VC-015', 'VC-016', 'VC-018', 'VC-019', 'VC-020'}
@@ -226,9 +219,6 @@ def check():
             assert rule['private_unit_guide'] == manifest['surface_development_profile']['private_unit_guide']
         elif rule['id'] == 'VC-005':
             assert rule['evidence'] == manifest['surface_development_profile']['private_unit_evidence']
-        assert set(rule['profiles']) <= profiles and rule['profiles'], rule['id']
-        for layer in LAYERS:
-            assert rule[layer] == f'{layer}/spec/SPEC.md#{rule["id"].lower()}', rule['id']
     sys.path.insert(0, str(ROOT))
     named_spec = importlib.util.spec_from_file_location(
         'named_export_evidence', ROOT / 'surface/tests/named-exports/evidence.py')
@@ -332,7 +322,6 @@ def check():
     from surface.tests.inference.contexts.evidence import validate as check_inference_context_evidence
     check_inference_context_evidence(read_json(ROOT / manifest['surface_development_profile']['inference_context_evidence']))
     check_inference_context_evidence(read_json(ROOT / manifest['surface_development_profile']['inference_assignment_evidence']), isolated=True)
-    checkpoint = read_json(ROOT / 'surface/PROGRESS.json')
     evidence = read_json(ROOT / manifest['surface_development_profile']['evidence'])
     assert evidence['passed'] and evidence['status'] == 'passed' and evidence['profile'] == 'scalar-0'
     assert evidence['controls']['source_edit_changes_behavior'] and evidence['controls']['cosmetic_edit_preserves_behavior']
@@ -348,7 +337,6 @@ def check():
     for case in exports['cases']:
         assert set(case['outcomes']) == {'reference-clang', 'reference-gcc', 'native-clang', 'native-gcc'}
         assert all(value == case['expected'] for value in case['outcomes'].values()), 'Surface export behavior mismatch'
-    assert checkpoint['specifications']['edition'] == manifest['edition']
     results = read_json(ROOT / manifest['surface_development_profile']['result_evidence'])
     assert results['passed'] and results['status'] == 'passed' and results['profile'] == 'scalar-0-returned-results'
     assert results['independent_inputs'] == 131 and results['strategies'] == ['inline', 'shared']
@@ -369,7 +357,6 @@ def check():
             assert all(case['reference'] == 'passed' and
                        case['native'] == dict.fromkeys(('O0', 'O2', 'sanitized'), 'passed')
                        for case in run['runs'])
-    assert checkpoint['specifications']['contract_revision'] == manifest['contract_revision'], 'Surface checkpoint contract revision differs from the paired manifest'
     owners = read_json(ROOT / manifest['surface_development_profile']['owner_evidence'])
     owner_cases = read_json(ROOT / 'surface/tests/resources/exit-policy.json')['cases']
     assert owners['status'] == 'passed' and owners['generated_from_surface']
@@ -415,11 +402,6 @@ def check():
     check_owner_loop_evidence(read_json(ROOT / manifest['surface_development_profile']['owner_loop_evidence']),
                               read_json(ROOT / 'surface/tests/resources/loops/cases.json')['cases'],
                               read_json(ROOT / 'surface/tests/resources/loops/rejections.json')['cases'], owner_cases)
-    assert checkpoint['reviewed_core_revision'] == lock['reviewed_commit'], 'Surface checkpoint and source review differ'
-    features = read_json(ROOT / 'surface/features.json')['features']
-    assert set(manifest['feature_rules']) == {f['id'] for f in features}, 'lost feature mapping'
-    assert all(set(rules) <= ids and rules for rules in manifest['feature_rules'].values()), 'unknown feature contract'
-    grammar = Grammar((ROOT / 'surface/spec/grammar.ebnf').read_text())
     for case in read_json(ROOT / development['operation_body_corpus'])['positive']:
         grammar.accepts(case['source'])
     scope_runtime = importlib.import_module('surface.tests.resources.failure-scope.evidence')
@@ -465,6 +447,36 @@ def check():
     grammar.accepts((ROOT / manifest['surface_development_profile']['structured_outcome_corpus']).read_text())
     for key in ('propagation_corpus', 'core_library_corpus', 'core_library_singleton_corpus', 'owner_corpus', 'owner_direct_corpus', 'outcome_parameter_corpus', 'owner_transition_corpus', 'retained_owner_corpus', 'owner_helper_corpus', 'owner_loop_corpus'):
         grammar.accepts((ROOT / manifest['surface_development_profile'][key]).read_text())
+
+
+def check(*, readers_only=False):
+    manifest = read_json(SHARED / 'compatibility.json')
+    lock = read_json(SHARED / 'sources.lock.json')
+    checkpoint = read_json(ROOT / 'surface/PROGRESS.json')
+    assert manifest['core_reviewed_commit'] == lock['reviewed_commit'], 'reviewed revisions differ'
+    assert manifest['automatic_surface_lowering'] == 'checked-core-profiles', 'unreviewed connector claim'
+    assert checkpoint['specifications']['edition'] == manifest['edition']
+    assert checkpoint['specifications']['contract_revision'] == manifest['contract_revision'], 'Surface checkpoint contract revision differs from the paired manifest'
+    assert checkpoint['reviewed_core_revision'] == lock['reviewed_commit'], 'Surface checkpoint and source review differ'
+
+    ids = {r['id'] for r in manifest['contracts']}
+    assert ids == {f'VC-{n:03}' for n in range(1, 21)}, 'shared contract set changed without review'
+    assert len(ids) == len(manifest['contracts']), 'duplicate shared contract'
+    profiles = {profile['id'] for profile in manifest['profiles']} | {'all'}
+    for rule in manifest['contracts']:
+        assert set(rule['profiles']) <= profiles and rule['profiles'], rule['id']
+        for layer in LAYERS:
+            assert rule[layer] == f'{layer}/spec/SPEC.md#{rule["id"].lower()}', rule['id']
+    for case in manifest['cpu_conformance']:
+        assert (ROOT / case['path']).is_file(), case['id']
+        assert case['contracts'] and set(case['contracts']) <= ids, case['id']
+    features = read_json(ROOT / 'surface/features.json')['features']
+    assert set(manifest['feature_rules']) == {f['id'] for f in features}, 'lost feature mapping'
+    assert all(set(rules) <= ids and rules for rules in manifest['feature_rules'].values()), 'unknown feature contract'
+
+    grammar = Grammar((ROOT / 'surface/spec/grammar.ebnf').read_text())
+    if not readers_only:
+        check_evidence(manifest, grammar)
     syntax = {}
     for example in sorted((ROOT / 'surface/spec/examples').glob('*.vive')):
         syntax[example.name] = grammar.accepts(example.read_text())
@@ -513,7 +525,8 @@ def check():
             assert (ROOT / fixture['api']).is_file(), fixture['id']
         assert fixture['kind'] in ('positive', 'negative'), fixture['id']
         assert fixture.get('contracts') and set(fixture['contracts']) <= ids, fixture['id']
-    print(f'Paired specs pass: {len(ids)} contracts, {len(features)} retained features, '
+    scope = 'Paired readers' if readers_only else 'Paired specs'
+    print(f'{scope} pass: {len(ids)} contracts, {len(features)} retained features, '
           f'24 resource profiles, {len(syntax)} candidate grammar examples.')
     print(f'Source lock: {len(lock["files"])} paths at {lock["reviewed_commit"]}; '
           'this check does not update the review or run conformance cases.')
@@ -755,6 +768,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--write', action='store_true')
     parser.add_argument('--check', action='store_true')
+    parser.add_argument('--readers', action='store_true',
+                        help='check the paired Markdown and HTML using the checkout alone, skipping archived evidence')
     parser.add_argument('--conformance', action='store_true')
     parser.add_argument('--cpu-conformance', metavar='REPORT', type=Path,
                         help='run the current CPU clients and write their observations to REPORT')
@@ -787,8 +802,8 @@ def main():
         for layer in LAYERS:
             (ROOT / layer / 'spec/SPEC.html').write_text(render(layer))
         print('Built both Markdown appendices and canonical HTML editions.')
-    if args.check or args.write or args.conformance or not (args.refresh_lock or args.cpu_conformance):
-        check()
+    if args.check or args.write or args.conformance or args.readers or not (args.refresh_lock or args.cpu_conformance):
+        check(readers_only=args.readers)
     if args.conformance:
         conformance(args.lake)
     if args.cpu_conformance:
