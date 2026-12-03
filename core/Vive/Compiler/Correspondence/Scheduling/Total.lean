@@ -130,11 +130,8 @@ theorem total_equivalent (histories : Equivalent (recording f t s) (recording g 
     Total f post t s ↔ Total g post u v := by
   rw [total_iff,total_iff,safe_iff histories,infinite]
 
-/-- The first n selections of a (possibly stateful, precomputed)
-    infinite scheduling policy. -/
-def firstTicks (choose : Nat → Nat) : Nat → List Nat
-  | 0 => []
-  | n+1 => choose 0 :: firstTicks (fun k => choose (k+1)) n
+/-- The first n selections of an infinite schedule. -/
+def firstTicks (choose : Nat → Nat) (n : Nat) := (List.range n).map choose
 
 /-- Under the total-correctness judgment every particular infinite
     schedule has a finite prefix reaching a permitted terminal state. -/
@@ -150,6 +147,8 @@ theorem Total.returns (h : Total f post t s) (choose : Nat → Nat) :
     | ok next =>
       obtain ⟨u,v⟩ := next
       obtain ⟨n,stop,held,banks,host,ran,ok⟩ := ih _ _ _ step (fun k => choose (k+1))
-      exact ⟨n+1,stop,held,banks,host,by rw [firstTicks,trace_result,step]; exact ran,ok⟩
+      refine ⟨n+1,stop,held,banks,host,?_,ok⟩
+      rw [firstTicks,List.range_succ_eq_map,List.map_cons,List.map_map,trace_result,step]
+      exact ran
 
 end Vive.Compiler.Correspondence.Scheduling

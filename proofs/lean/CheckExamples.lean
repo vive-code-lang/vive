@@ -50,6 +50,10 @@ run_cmd
   if (Specification.certify hosted "read").isOk then
     throwError "the foreign declaration 'read' has no local body to certify"
 
+  -- In-place hashing snapshots the slot named by the admitted key operation.
+  let keys ← Vive.Source.load "../../core/bench/derived-keys/keys.vive"
+  discard <| IO.ofExcept (Specification.certify keys "word_alias")
+
   -- The split view writes two disjoint ranges and rejoins before release.
   let split ← Vive.Source.load "../../core/examples/split-view.vive"
   discard <| IO.ofExcept (Specification.certify split "main")

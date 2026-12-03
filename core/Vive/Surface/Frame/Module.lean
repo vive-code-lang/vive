@@ -37,17 +37,19 @@ private def preambleName? (s : String) (framed := true) : Option String := Id.ru
   unless pos != start && s.get (trivia s pos) == ';' do return none
   return some (s.extract start pos)
 
-/-- A value declaration and a place declaration can share one lexical
-    module. Parentheses after `fn` still name an ordinary function called fn. -/
-def placeDeclaration (ts : Array Token) (start : Nat) (scalarRecords := true) : Bool := Id.run do
-  let i := if ts[start]!.text == "pub" then start+1 else start
+def headPosition (ts : Array Token) (start : Nat) :=
+  if ts[start]!.text == "pub" then start+1 else start
+
+def placeHead (ts : Array Token) (start : Nat) (scalarRecords places : Bool) : Bool := Id.run do
+  let i := headPosition ts start
   let t := ts[i]!.text
   let after := ts[i+1]?.map (·.text) |>.getD ""
+  if t == "proc" then return after != "("
+  unless places do return false
   if t == "import" then return after.startsWith "\""
   if t == "impl" && after == "<" then return true
   if ["fn","extern","variant","type","private","mobile","policy","interface","impl","dynamic"].contains t then
     return Identifier.valid after
-  if t == "proc" then return after != "("
   if t == "record" || t == "resource" then
     let marker := ts[i+2]?.map (·.text) |>.getD ""
     if ["<","anchored","paired","derive","align","repr","allocator"].contains marker then return true
@@ -59,16 +61,27 @@ def placeDeclaration (ts : Array Token) (start : Nat) (scalarRecords := true) : 
       if word == "<" || (ts[j-1]!.text == ":" && Core.reservedTypeName word) then return true
   return false
 
-def typedHeads (ts : Array Token) : Bool := Id.run do
-  let mut depth := 0
-  let mut head := false
-  for i in [:ts.size-1] do
-    if head && placeDeclaration ts i then return true
-    let t := ts[i]!.text
-    if t == "{" then depth := depth+1
-    if t == "}" then depth := depth-1
-    head := depth == 0 && (t == ";" || t == "}")
-  return false
+/-- A value declaration and a place declaration can share one lexical
+    module. Parentheses after `fn` still name an ordinary function called fn. -/
+def placeDeclaration (ts : Array Token) (start : Nat) (scalarRecords := true) :=
+  placeHead ts start scalarRecords true
+
+/-- Only a declaration head can select the mixed lexer. The value loader
+reads physical procedures. The graph loader also reads typed place declarations. -/
+def hasPlaceHead (ts : Array Token) (places : Bool) : Bool :=
+  walk 0 0 false
+where
+  walk (i depth : Nat) (head : Bool) : Bool :=
+    if h : i + 1 < ts.size then
+      if head && placeHead ts i true places then true
+      else
+        let t := ts[i].text
+        let next := if t == "{" then depth+1 else if t == "}" then depth-1 else depth
+        walk (i+1) next (next == 0 && (t == ";" || t == "}"))
+    else false
+  termination_by ts.size - i
+
+def typedHeads (ts : Array Token) := hasPlaceHead ts true
 
 def explicitModule (source : String) := (preambleName? source).isSome
 

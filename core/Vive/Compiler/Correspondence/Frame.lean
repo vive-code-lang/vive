@@ -19,6 +19,7 @@ structure Source where
   environment : Vive.Source.FrameInterface := {}
   defaults : Surface.Frame.PlaceTypes := {}
   layouts : List Vive.Source.Module := []
+  literals : Std.HashMap String Vive.Source.Declaration := {}
   byteFields : List ByteFields := []
   slice? : Option Slices.Projection := none
   imports : List Vive.Std.Library := []

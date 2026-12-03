@@ -12,9 +12,6 @@ def Mark.word : Mark → Option UInt64
 
 abbrev delivered (xs : List Mark) := xs.filterMap Mark.word
 
-def Row.contents (row : Row) (key : Nat) : Option (List UInt64) :=
-  (row.bounds key).map fun (lo,hi) => (row.payload.words.toList.drop lo).take (hi-lo)
-
 private theorem trace_payload (inside : .received i src w ∈ RowPoint.trace r row s ok t point) :
     src = .table row.payload.words := by
   cases point <;> simp only [RowPoint.trace] at inside
@@ -82,7 +79,7 @@ private theorem rowValues {r : Range} (trace : Records r p dec policy args pc s 
     (positions_ : positions .binder xs = List.range' lo n) :
     delivered xs = (row.payload.words.toList.drop lo).take n := by
   obtain ⟨_,walk⟩ := valid.follows trace
-  obtain ⟨_,_,_,_,_,_,_,binder,_⟩ := valid.rows row (by simp [location])
+  obtain ⟨_,_,_,_,_,_,_,_,binder,_⟩ := valid.rows row (by simp [location])
   have values := delivered_eq xs (fun i => row.payload.words.toList[i]?) (by
     intro i src w item
     have read := walk.received (segment _ item)

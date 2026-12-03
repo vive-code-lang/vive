@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Resolved.Header
+import ViveProofs.CoreSyntax.Body.Position
+import ViveProofs.CoreSyntax.Body.Internal
 
 /-!
 # Physical Core syntax
@@ -11,6 +13,8 @@ escapes and nested angle brackets. `Unicode.physicalLine_iff` gives the correspo
 character grammar and token spellings. `Header.parse_line_iff` relates these tokens
 to the ordinary procedure header. `Resolved.declared_source` covers ordinary
 and trusted provider frames through resolution of argument roles and both
-typed exits. `Header.foreignBinding_iff` describes the provider modifiers. Surface
-expressions use a separate lexer.
+typed exits. `Header.foreignBinding_iff` describes the provider modifiers.
+`Body.read_positions` maps authored labels to instruction positions after
+physical statement expansion. `Body.finished` gives the source label order,
+uniqueness, bounds and preservation of the resolved header.
 -/

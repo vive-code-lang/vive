@@ -71,6 +71,23 @@ private def specification (p : Checked) (evidence : Coverage.Evidence) : Probe :
         | .ok c => selected c
         | .error why => failure why⟩
 
+/-- Record the starting point of the client proof. New readers replay both
+    sets of captured sources. Earlier revisions start from the admitted graph. -/
+private def clientProbe (client library : String) (_admitted : Coverage.FileInput) :
+    IO (Probe × Value) := by
+  first
+  | exact do
+      let s ← ViveProofs.Supplied.Snapshot.load client library
+      let probe : Probe := ⟨fun root => match ViveProofs.Specification.certifyClient s root with
+        | .ok c => selected c.certificate
+        | .error why => failure why⟩
+      let libs := s.library.sourceTexts.map Prod.fst
+      return (probe, object [("reader", encode "Specification.certifyClient"),
+        ("client", object (s.client.logicalFiles.toList.map fun (label, path) => (label, encode path))),
+        ("library", encode libs)])
+  | exact pure (specification _admitted.program _admitted.evidence,
+      object [("reader", encode "Specification.check")])
+
 private def classify (q : CheckedProc) : String :=
   if q.decl.isMethod then "method"
   else if q.decl.nativeLeaf.isSome then "nativeLeaf"
@@ -103,22 +120,25 @@ private def entry (probe : Probe) (claims : Std.HashMap String Value) (q : Check
   else object label
 
 private def survey (p : Checked) (owned : CheckedProc → Bool) (evidence : Coverage.Evidence)
-    (syntax? : Option Value := none) : Value :=
+    (probe : Probe) (fields : List (String × Value)) : Value :=
   let procs := p.procs.filter owned
   let results := claims p evidence (procs.filter fun q => Typing.body q && q.decl.params.isEmpty)
   object ([("declarationTyping",Coverage.declaredTyping p),
-    ("local",encode (procs.map (entry (specification p evidence) results)))] ++
-    syntax?.toList.map ("grammar", ·))
+    ("local",encode (procs.map (entry probe results)))] ++ fields)
 
 def query (job : Request) : IO Value := do
   if let some packages := job.packages then
     let input ← Editor.Edits.load ⟨job.path,packages,[]⟩
     let pkg := (packages.back?.map (·.request.identity)).getD "" ++ "/"
     let owned := fun (q : CheckedProc) => (q.decl.linkageOrigin.getD q.decl.origin).startsWith pkg
-    return survey input.checked owned input.evidence
+    return survey input.checked owned input.evidence (specification input.checked input.evidence) []
   let input ← Coverage.loadFile job.path (job.provider.map System.FilePath.mk)
-  let form ← grammar input
-  return survey input.program (fun q => q.decl.origin == input.root) input.evidence (some form)
+  let scan := survey input.program (fun q => q.decl.origin == input.root) input.evidence
+  let fields := [("grammar", ← grammar input)]
+  if let some lib := job.provider then
+    let (probe, supplied) ← clientProbe job.path lib input
+    return scan probe (("supplied", supplied) :: fields)
+  return scan (specification input.program input.evidence) fields
 end Census
 
 def main : IO Unit := do

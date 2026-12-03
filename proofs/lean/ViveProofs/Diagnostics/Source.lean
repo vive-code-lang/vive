@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Scan
+import Vive.Core.Check.Capabilities
 
 /-! For an explicit fault, check which original declaration owns the
     instruction and which physical line of the captured input contains it.
@@ -83,7 +84,8 @@ variable {input graph : Checked} {named : Selection.Names} {root : String}
   {v : Selection.Validation (Selection.standalone input) input graph named root}
 
 abbrev Origins (files : Source.Files) (v : Selection.Validation (Selection.standalone input) input graph named root) :=
-  ForFaults graph v.meaning fun target pc _ i => Nonempty (Origin files input named target pc i)
+  Claims graph v.meaning (fun target pc _ i => Nonempty (Origin files input named target pc i))
+    (graph.procs.any Capabilities.usesSchedule)
 
 /-- Tie each reachable explicit fault in this selection to its declaration
     in the captured module. Report the first unsupported provenance. -/
@@ -92,9 +94,20 @@ def checkOrigins (files : Source.Files) (v : Selection.Validation (Selection.sta
   match h : files.modules with
   | .error e => throw e
   | .ok modules =>
-    inspectFaults graph v.meaning fun target pc _ i => do
+    let read := fun target pc (_ : CheckedProc) i => do
       let origin ← checkOrigin files modules h input named target pc i
-      return ⟨⟨origin⟩⟩
+      return (⟨⟨origin⟩⟩ : PLift (Nonempty (Origin files input named target pc i)))
+    inspect graph v.meaning read (graph.procs.any Capabilities.usesSchedule)
+
+/-- In a scheduled graph the check covers every fault PC. Find the
+    matching point in the directional correspondence and its original
+    instruction and physical source token. -/
+theorem Origins.worker (sites : Origins files v) (scheduled : graph.procs.any Capabilities.usesSchedule)
+    (member : graph.findProc? q.decl.name = some q) (instruction : q.code[pc]? = some .fault) :
+    ∃ original j, v.meaning.findProc? q.decl.name = some original ∧ Alignment.Point graph v.meaning q original pc j ∧
+      Nonempty (Origin files input named q pc (Alignment.head original j)) := by
+  obtain ⟨a,j,found,point⟩ := sites.complete scheduled q member pc instruction
+  exact ⟨a,j,found,point,sites.aligned _ _ _ _ _ member found point instruction⟩
 
 /-- Original PC and physical line of the precise fault that stopped this
     execution. The original selected worker reaches it with the same active
@@ -107,6 +120,6 @@ theorem Origins.explains (sites : Origins files v)
       Nonempty (Origin files input named f.proc f.pc g.pc) := by
   have local_ : proc.decl.nativeLeaf = none := by
     simpa only [entry, Option.any_some, Option.isNone_iff_eq_none] using v.local_
-  exact fault.transfer v.backward sites entry original local_
+  exact fault.transfer v.backward sites.aligned entry original local_
 
 end ViveProofs.Diagnostics

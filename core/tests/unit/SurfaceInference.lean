@@ -23,6 +23,9 @@ private def check (text : String) : Except String CheckedModule := do
   let m ← parseModule "inference.vive" text
   Elaboration.check "inference.vive" m
 
+-- An identifier named proc cannot turn a value module into a frame module.
+#guard !(parseModule "mode.vive" "module m; # comment\npub f(proc:Bool)->Bool { return proc; }").isOk
+
 -- An inferred input cannot carry an origin marker.
 #guard !(parseModule "origin.vive" "module m; f(x@) { return x; }").isOk
 

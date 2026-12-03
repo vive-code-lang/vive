@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+places: word
+
+fn ambient_sum(x y:f32) -> result:f32
+  result = ambient_f32_add(x, y)?
+
+fn double_sum(x y:f32) -> result:f32
+  value = ambient_sum(x, y)?
+  fp.add result value value

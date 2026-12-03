@@ -69,7 +69,9 @@ clang -std=c11 -O2 -pthread -Iruntime "$out/caller.c" "$out/vive_ordering.c" run
 
 The caller lends a readable slice for the duration of the call and supplies writable result storage. A zero-length slice may have a null data pointer. The wrapper copies the slice into a private owner so the checked procedure can mutate or grow it. Allocation refusal or a checked error returns `false` and leaves the output untouched. The copy is part of each call's cost.
 
-The native ABI copies scalar and C product inputs. The compiler rejects an edited product or a scalar edit it cannot prove read-only on both exits. Writes through borrowed views still reach the caller.
+For a C product or fixed array `T`, use `x:T` for a copy, `x:ref<T>` for a shared pointer, or `edit x:T` for an exclusive pointer. The [packet example](../tests/integration/objects/packets.vive) reads one record and edits another. The wrapper checks alignment, disjointness and field ranges before entering the worker. Once admitted, edits reach the caller even if the worker later refuses. Fresh results publish only on success. Rust value bindings take `&T` and `&mut T` for the two pointer forms.
+
+Scalar inputs pass by value. The compiler rejects a scalar edit unless both exits preserve the original value.
 
 - If the procedure advances a private cursor and already returns its new position, declare the input `val pos`. That keeps the C signature unchanged.
 - If Vive callers rely on `edit pos`, keep that procedure. Export a wrapper that takes `val pos`, calls the procedure and returns the updated position. To publish an edit after refusal, handle that exit in the wrapper and return the status alongside the position.
@@ -144,6 +146,18 @@ For Cargo, `nativeC bind-rust FILE OUT_DIR PROCEDURE C_SYMBOL` emits a Rust inte
 Pass deployment CPU and optimization flags to Clang. The [optimizer report](optimizer.md#select-a-stage-or-worker) identifies the loop plans Vive selected before Clang compiled their C. The [floating-point adapter](../runtime/ieee_control.h) handles admission and restoration of the host floating environment.
 
 A `private asm proc` binds word operands and borrowed byte views. Core checks both exits, the assembler checks target instructions and clobbers, and the author is responsible for memory accesses and register effects. The reference interpreter and targets without an applicable variant take the refusal exit, which can call a portable implementation. See [instruction syntax](../spec/SPEC.md#native-assembly) and a [one-word example](../tests/integration/native_assembly/main.vive).
+
+On x86-64, `target x86_64 cpu.avx512f cpu.avx512cd` requires both
+features at runtime. Each `cpu.NAME` uses the C compiler's
+`__builtin_cpu_supports("NAME")`, including in target clones. For an
+alternative with explicit clobbers, Vive also enables those features on a
+private C function so the compiler accepts registers such as `k1`. The
+runtime tests run before entering that function. The C compiler must
+recognize the names in both contexts. Declare every requirement explicitly.
+For example,
+use `cpu.avx cpu.fma` for VEX-encoded FMA because some runtimes report FMA
+without checking whether the OS saves AVX state. Build the surrounding code
+for the minimum supported CPU so the fallback can run there.
 
 Select a module with `--use-module FROM TO` and grant the declaring module with `--trust-asm-module FILE`. DefraDB’s UUIDv5 worker selects the [native SHA-1 adapter](https://github.com/vive-code-lang/defradb/blob/main/ports/defradb/sha1/native_block.vive). The adapter imports the [instruction module](../std/native/sha1.vive), so the grant names that module.
 

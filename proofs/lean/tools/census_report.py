@@ -25,7 +25,7 @@ def summary(rows):
 
     def counts():
         return dict(inputs=Counter(), typing=Counter(), declarations=Counter(),
-                    certificates=Counter(), roots=Counter(), storage=Counter(),
+                    certificates=Counter(), roots=Counter(), storage=Counter(), clientReaders=Counter(),
                     claims=defaultdict(Counter), grammar=defaultdict(Counter))
 
     for row in rows:
@@ -40,6 +40,8 @@ def summary(rows):
             continue
         if g := row.get('grammar'):
             group['grammar'][grammar_profile(g)][g['status']] += 1
+        if supplied := row.get('supplied'):
+            group['clientReaders'][supplied['reader']] += 1
         group['typing'][row['declarationTyping']['typing']['status']] += 1
         with_roots = False
         for entry in row['local']:
@@ -81,10 +83,10 @@ def claim(status, assumptions=(), evidence=()):
     return (status, tuple(map(sys.intern, assumptions)), tuple(map(sys.intern, evidence)))
 
 
-def verdicts(entry):
+def verdicts(entry, client_reader):
     spec = entry['specification']
     premises = [spec.get('storage', ''), *spec.get('providers', ())]
-    claims = dict(specification=claim(spec['status'], premises, (spec.get('error', ''),)))
+    claims = dict(specification=claim(spec['status'], premises, (client_reader, spec.get('error', ''))))
     coverage = entry['coverage']
     if 'error' in coverage:
         claims['query'] = claim('unsupported', evidence=[coverage['error']])
@@ -108,9 +110,11 @@ def snapshot(path):
             contexts[ctx] = (state(row), typing)
             if g := row.get('grammar'):
                 syntax[ctx] = (grammar_profile(g), g['status'])
+            direct = 'Specification.check' if row['input'].get('provider') else ''
+            reader = row.get('supplied', {}).get('reader', direct)
             for entry in row.get('local', []):
                 if 'specification' in entry:
-                    entries[(*ctx, entry['procedure'])] = verdicts(entry)
+                    entries[(*ctx, entry['procedure'])] = verdicts(entry, reader)
     return meta, contexts, entries, syntax
 
 

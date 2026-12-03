@@ -1,6 +1,11 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 #include <stdint.h>
 
+void reference_less(const float *a, const float *b, uint32_t *restrict out, uint64_t n)
+{
+    for (uint64_t i = 0; i < n; ++i) out[i] = a[i] < b[i];
+}
+
 void reference_energy(double *output, const double *samples, uint64_t rows, uint64_t width)
 {
     for (uint64_t row = 0; row < rows; row++) {

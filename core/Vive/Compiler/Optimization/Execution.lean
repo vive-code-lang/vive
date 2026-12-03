@@ -54,18 +54,19 @@ private theorem Evidence.parameters
   | push prior path site prepared _ _ ih =>
     cases pair with
     | cons body _ _ _ _ pass rest =>
-      have held := WordFlow.knowledge (plan := preserved p) WordFlow.validated path (cert.arity left inputs prior) (ih rest)
+      have held := WordFlow.knowledge (plan := preserved p) Flow.validated path (cert.arity left inputs prior) (ih rest)
       exact pass site held prepared
 
 theorem Evidence.holds (prior : Provider.Prefix p policy oracle a args mem host f ks m t) :
     Ready source p cert.workers.entries n f ks ls := by
   intro seed paired
   obtain ⟨rows,found,_,held⟩ := Composition.suppliedCurrent cert.frames left inputs (prior.current supply)
+  obtain ⟨_,saved,path⟩ := prior.current supply
+  have count := cert.arity left inputs saved
   constructor
   · simpa only [shapes,information,Information.site,Thunk.get,found,Except.toOption,Option.getD_some] using held
-  · obtain ⟨_,saved,path⟩ := prior.current supply
-    exact WordFlow.knowledge (plan := preserved p) WordFlow.validated path (cert.arity left inputs saved)
-      (cert.parameters left inputs saved paired)
+  · exact WordFlow.knowledge (plan := preserved p) Flow.validated path count (cert.parameters left inputs saved paired)
+  · exact Loans.knowledge (plan := preserved p) Flow.validated path count
 
 theorem Evidence.transfer (prior : Provider.Prefix p policy oracle a args mem host f ks m t)
     (pair : Active source p cert.workers.entries n f ks g ls)

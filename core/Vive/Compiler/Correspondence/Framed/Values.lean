@@ -19,6 +19,14 @@ private def builtin (site : Site) (target : String) (args : List String) (dst : 
 private def application (token : Token) (args : List Input) (dst : Option String) : Read String := do
   let ctx ← read
   let target := resolveTarget ctx token.text
+  if (← fixed target) && !ctx.calls.contains target then
+    let [arg] := args | throw "expected one integer conversion input"
+    let direct := (← fixedDestination? dst) == some target
+    let out ← result (if direct then dst else none) target
+    if arg.term matches .literal .. | .unary _ (.literal ..) then discard <| arg.eval (some out)
+    else effect token.toSite "int.cast" [out, ← arg.word] .propagate
+    if direct then return out
+    return ← put token.toSite dst out
   if ["word", "Word"].contains target then
     let [arg] := args | throw "expected one word conversion input"
     if ← fixed (← typeFor arg.term) then
@@ -50,8 +58,14 @@ private def binary (e : Expr) (t : Token) (lhs rhs : Term) : Term :=
   else if let some cmp := Surface.comparison? t.text then
     compareTerms e t cmp lhs.toInput rhs.toInput
   else scalar e fun dst => do
-    let (x, y) ← lhs.toInput.pair rhs.toInput
-    arithmetic t x y dst
+    if (← dst.mapM typeOf).join == some "bool" && t.text == "^" then
+      let a ← holdBefore lhs.term (← lhs.eval none) rhs.term
+      let b ← rhs.eval none
+      consumes [a]
+      effect t.toSite "bool-xor" [dst.get!, a.saved, b]
+      return dst.get!
+    let (x, y) ← lhs.toInput.pair rhs.toInput dst
+    calculate t x y dst
 
 private def unary (e : Expr) (t : Token) (x : Term) : Term :=
   if t.text == "!" then negation e x
@@ -59,7 +73,10 @@ private def unary (e : Expr) (t : Token) (x : Term) : Term :=
     match t.text with
     | "&" => borrow t.toSite x.term dst
     | "move" => move t.toSite x.term dst
-    | "-" => arithmetic t "0" (← x.toInput.word) dst
+    | "-" =>
+      if let some number := negative? e then
+        if (← fixedDestination? dst).isSome then return ← put t.toSite dst number
+      minus t (← x.toInput.word) dst
     | other => throw s!"unsupported unary operator '{other}'"
 
 private def readPacked (site : Site) (path : String) (args : List Input) (index : Input)

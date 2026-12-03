@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Scalars
 import Vive.Compiler.Correspondence.Framed.CallResults
 
 /-! A condition may produce a word or feed a control-flow edge.
@@ -17,9 +18,14 @@ def successors : Route → String × String
 def Input.word (x : Input) : Read String :=
   x.eval none >>= boolWord x.term.site
 
-def Input.pair (a b : Input) : Read (String × String) := do
-  let held ← hold a.term (← a.word) (mayWrite b.term)
-  let y ← b.word
+private def Input.signed (x : Input) (other : Expr) (dst : Option String) : Read String := do
+  if let some lit := negative? x.term then
+    if (← fixedDestination? dst).isSome || (← fixed (← typeFor other)) then return lit
+  x.word
+
+def Input.pair (a b : Input) (dst : Option String := none) : Read (String × String) := do
+  let held ← holdBefore a.term (← a.signed b.term dst) b.term
+  let y ← b.signed a.term dst
   consumes [held]
   return (held.saved, y)
 
@@ -59,6 +65,8 @@ def materialize (site : Site) (test : Decision) (dst : Option String) : Read Str
   return out
 
 def predicate (operator lhs rhs : String) (route : Surface.Frame.Alternatives) (negate := false) : Read Unit := do
+  for x in [lhs, rhs] do
+    unless x.toNat?.isSome || (← typeOf x) == some "word" do return
   let s ← get
   let p := Surface.Frame.Predicate.mk operator negate lhs rhs s.program.commands.size route
   set {s with program := {s.program with predicates := s.program.predicates.push p}}
@@ -75,16 +83,22 @@ def Test.nonzero (input : Input) : Read Test :=
 
 def Test.route (test : Test) (ctx : Route) : Read Unit := do
   let (yes, no) := successors ctx
-  let (op, x, y) := test.cmp.operands test.lhs test.rhs
+  let (op, x, y) ← operands test.site test.cmp test.lhs test.rhs
   predicate test.written test.lhs test.rhs (.condition ctx)
   let (first, second) := if test.cmp.reversed then (no, yes) else (yes, no)
   effect test.site op [x, y] (.branch first second)
 
 def Test.select (test : Test) (dst : Option String) (yes no : Nat) : Read String := do
   let out ← result dst
-  let (op, x, y) := test.cmp.operands test.lhs test.rhs
+  let (op, x, y) ← operands test.site test.cmp test.lhs test.rhs
   let (pass, fail) := if test.cmp.reversed then (no, yes) else (yes, no)
   predicate test.written test.lhs test.rhs (.select out yes no)
+  if op == "str-eq" then
+    let eq : Decision := fun ctx =>
+      let (yes, no) := successors ctx
+      effect test.site op [x, y] (.branch yes no)
+    alternatives test.site eq (put test.site (some out) (toString pass)) (put test.site (some out) (toString fail))
+    return out
   effect test.site ("select." ++ op) [out, x, y, toString pass, toString fail]
   return out
 

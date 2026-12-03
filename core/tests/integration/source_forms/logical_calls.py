@@ -115,12 +115,15 @@ fn caller(edit lane:mutbytes, val n) -> x y end
   lane[i] = move i
   for j in n..tick(edit n)? +% 1
     lane[0] = j
+  pos = 1
+  write lane[edit pos] u8(tick(edit pos)?)
+  lane[3] = pos
   return lhs,rhs,n
 """, [BYTE, c.c_size_t, WORD])
     data = (c.c_uint8 * 5)()
     result = observe(fn, data, len(data), 1)
     assert result == (2, 4, 6), result
-    assert list(data) == [5, 0, 2, 0, 4]
+    assert list(data) == [5, 1, 2, 2, 4], list(data)
 
 
 def check_window_expressions(work):

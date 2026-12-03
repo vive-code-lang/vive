@@ -69,3 +69,22 @@ run_cmd
   let .error msg := Vive.Compiler.fromFiles files
     | throwError "accepted malformed imported fragment"
   unless msg == s!"template.vive:2:13: {cause}" do throwError "shifted source token {msg}"
+
+run_cmd
+  -- The parent reaches a faulting call after collecting both children.
+  -- "branch" selects the stock scheduler in the public host runner.
+  let text := String.intercalate "\n" [
+    "private proc fail in - ok - err -", "  branch bad normal", "bad:", "  fault",
+    "normal:", "  return ok", "end",
+    "private proc idle in - ok - err -", "  return ok", "end",
+    "proc main in - ok - err -", "  parallel idle | idle -> done refused refused refused refused",
+    "done: call fail ?", "  return ok", "refused: return err", "end"]
+  let proof ← IO.ofExcept (Diagnostics.certify {texts := [("fork.vive",text)]} "main")
+  unless proof.graph.procs.any Capabilities.usesSchedule &&
+      proof.graph.procs.any (fun q => q.code.any (· matches .step .joinStart ..)) do
+    throwError "expected a scheduled entry with a joined pair"
+  let some fail := Selection.symbolOf proof.named ⟨"fail",[]⟩ | throwError "missing faulting worker"
+  let (report,_) ← IO.ofExcept (runHostObserved proof.input "main" [])
+  let expected := (Diagnostics.Site.mk fail "fork.vive:4").message
+  unless report.fault == some expected do
+    throwError "expected {expected} after join, got {reprStr report.fault}"

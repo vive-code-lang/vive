@@ -14,11 +14,11 @@ def report {v : Selection.Validation src linked graph named root}
     if sites == 0 then [] else
     let theorems := ["Inventory.member","Covered.schedule","Valid.actual","Valid.returned",
       "Chain.ordered","Chain.exactly","Chain.serial","Item.effect","Chain.received",
-      "Valid.rowPrefix","Valid.rowExact","Chain.rejected"]
+      "Valid.authoredRow","Valid.rowPrefix","Valid.rowExact","Chain.rejected"]
     let claims := [
       "At each recorded range, successful tests enter the body at consecutive indices starting at the evaluated lower bound",
       "Each delivered index or element has the value at that position in the current operand, including the offset into a byte or word view",
-      "Row iteration uses two consecutive offsets. The delivered words form a prefix of the declared table row and reconstruct it on exhaustion. A refused row selection lacks an endpoint",
+      "Row iteration uses two consecutive offsets. The delivered words form a prefix of the decoded source line and reconstruct it on exhaustion. A refused row selection lacks an endpoint",
       "Every reached increment advances exactly one index without wrapping. A false test exhausts the half-open interval",
       "An interrupted activation visits a prefix. The ordered commands describe the same Reference effects, including calls and refusal"]
     let assumptions := [

@@ -37,6 +37,7 @@ def Catalog.retained (catalog : Catalog) : Sources := fun name => do
 
 private structure Layouts where
   schemas : List Source.Module
+  literals : Std.HashMap String Source.Declaration
   bindings : Std.HashMap (String × String) Source.Signature
   fields : List ByteFields
   types : Option (Thunk (Result TypeScope))
@@ -49,6 +50,7 @@ private def frameLayouts (p : Checked) (names : Definitions) (modules : List Sou
   let schemas := modules.filterMap fun m =>
     let declarations := m.declarations.filter (·.words.head? == some "frame")
     if declarations.isEmpty then none else some {m with declarations}
+  let mut literals := {}
   let mut bindings := {}
   let mut fields := []
   let mut hosts := []
@@ -61,6 +63,7 @@ private def frameLayouts (p : Checked) (names : Definitions) (modules : List Sou
     variants := variants.insert file owned
     for d in m.declarations do
       match d.words with
+      | ["table",n,_] => if let some worker := names.resolve file n then literals := literals.insert worker d
       | "bytefields" :: _ => fields := (← ByteFields.parse d.words) :: fields
       | "host" :: n :: _ => hosts := n :: hosts
       | "type" :: _ => aliases := (← parseAlias d.header.location d.words) :: aliases
@@ -68,13 +71,13 @@ private def frameLayouts (p : Checked) (names : Definitions) (modules : List Sou
       if let some f := d.procedure then bindings := bindings.insert (file,f.name) f.frame
   let types := if hosts.isEmpty then none else some (Thunk.mk fun _ =>
     TypeScope.prepare aliases (p.records.map fun r => (r.name,r.params.length)) hosts)
-  return ⟨schemas,bindings,fields,types,variants,Thunk.mk fun _ => names.providers modules⟩
+  return ⟨schemas,literals,bindings,fields,types,variants,Thunk.mk fun _ => names.providers modules⟩
 
 private def bindLayouts (schemas : Thunk (Result Layouts)) (file : String)
     (s : Frame.Source) : Result Frame.Source := do
   let layouts ← schemas.get
   let calls := {s.environment.calls with aliasScope := layouts.types <|> s.environment.calls.aliasScope}
-  let s := {s with byteFields := layouts.fields,environment := {s.environment with calls}}
+  let s := {s with literals := layouts.literals,byteFields := layouts.fields,environment := {s.environment with calls}}
   unless s.signature.entry.any (· matches .group _) ||
       (s.signature.ok.fields ++ s.signature.err.fields).any (·.startsWith "%") do return s
   let s := {s with layouts := layouts.schemas}

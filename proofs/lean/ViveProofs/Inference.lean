@@ -10,6 +10,9 @@ import ViveProofs.Inference.Shadowing
     equations fix these types and all requirements hold. The incoming
     lexical assignments may contain free variables. `infer_value_iff`
     includes the interval requirements of a rigid numeric binder.
+    `scalar_context` covers a type variable supplied by the caller.
+    `return_iff` gives the source criterion for generating and closing
+    the constraints in a single typed return statement.
 
     The starting point is a resolved expression in `ScalarTerm` with
     ordinary nominal anchors. Public examples in `Inference.Anchors`

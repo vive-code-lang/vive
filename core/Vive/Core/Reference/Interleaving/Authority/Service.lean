@@ -60,7 +60,7 @@ abbrev Retired (grants : Grants) (id : Nat) (x : Local) (g : Store) :=
   Model.Scheduler.Returned grants id [] x g
 
 theorem Entry.retired (entry : Entry p q grants)
-    (ready : Ready plan id g grants.territory q (.returned (.returned ok slots) x banks))
+    (ready : Ready plan id g grants.territory q (.returned (.returned ok slots) x banks) cursor)
     (world : (model id).world g) : Retired grants id x g := by
   have held := ready.returned
   exact Model.Scheduler.returned held.fit world (entry.terminal ok) (by simp [held.rows,System.born])
