@@ -49,7 +49,7 @@ theorem Body.move (body : Body p a.frame.proc) (site : a.frame.proc.code[a.frame
     (size : a.banks.size = a.frame.proc.decl.slots.length) (ran : Scheduler.active p cfg policy a w = .ok (t,z)) :
     Advanced p a w y n t z := by
   have allow := body.operation site
-  simp only [permitted,Bool.and_eq_true,decide_eq_true_eq,←size] at allow
+  simp only [permitted,permits,Bool.and_eq_true,decide_eq_true_eq,←size] at allow
   obtain ⟨⟨l,r⟩,apart⟩ := allow
   have kept : ∀ k ∈ pending p a.frame.proc y, flip i j k ∈ pending p a.frame.proc a.frame.pc := by
     intro k member
@@ -83,7 +83,7 @@ theorem Body.protocol (body : Body p a.frame.proc) (site : a.frame.proc.code[a.f
   | wait => exact .wait
   | advance observed =>
     refine .next _ rfl rfl ?_
-    refine Writes.flow ?_ (fun _ => pending_target site) (body.edges site _)
+    refine Writes.flow ?_ (fun _ => body.pending_target site) (body.edges site _)
     apply unchanged
     intro i _
     cases observed <;> first | exact .same _ | exact Retains.set (by simp [Grows]) i

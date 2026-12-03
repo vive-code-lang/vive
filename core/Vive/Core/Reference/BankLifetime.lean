@@ -58,12 +58,14 @@ actual selected frames to justify aggregate and scalar transfers whose
 destinations have non-owner layouts. Ordinary and fault-unwind frame
 certificates establish these types from the input contract.
 
-`Birth.Session.through` handles a direct owner removed from a collection
-into a local slot. Its checked plan requires that each introduction into
-a slot occurs at most once in its frame, including after backedges.
-The slot has a fresh private bank, and calls may forward it once the
-introduction is complete. The proof tracks pending introductions and
-current owners in every frame. `Birth.agrees` proves this table resolves
+The plan for `Birth.Session.through` checks that each introduction of
+a direct owner uses a vacant formal or fresh local bank. The analysis
+follows possible acquisitions backward along the control-flow graph,
+including allocations and extractions from collections. The plan
+checks every edge and each worker continuation. Calls can delegate
+a reserved position to a callee, and moves can transfer an existing
+owner once its introduction is complete. The proof tracks pending
+introductions and current owners in every frame. `Birth.agrees` proves this table resolves
 exactly the same physical locators as the executable frame tables.
 `Birth.ordinary` and `Birth.unwind` initialize it from the typed entry,
 including direct owner inputs. `Birth.Session.expired` rules out later
