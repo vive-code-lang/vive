@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Header.Physical
+import ViveProofs.CoreSyntax.Resolved.Arguments
 
 /-!
 # Physical Core syntax

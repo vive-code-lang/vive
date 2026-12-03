@@ -1,0 +1,90 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Frontend.Capabilities
+import Vive.Core.Aliases
+
+/-! Resolve the physical inputs and both exit contracts of a procedure. -/
+namespace Vive.Frontend.Header
+open Vive.Core
+open Vive.SourceSlots (identifier)
+
+abbrev Resolve := List String → String → Result Ty
+
+def annotation (name spelling : String) : Result (String × Option (LoanOrigin String)) :=
+  match spelling.splitOn "@" with
+  | [ty] => pure (ty, none)
+  | [ty, roots] => match roots.splitOn "&" with
+    | [names] => do
+      let first :: rest ← (names.splitOn "|").mapM identifier | throw "expected a borrow source"
+      pure (ty, some (LoanOrigin.choices first rest ()))
+    | [a,b] => do pure (ty, some (.product (← identifier a) (← identifier b)))
+    | _ => throw "a paired position requires two view names"
+  | _ => throw s!"expected one borrow-source annotation in '{name}:{spelling}'"
+
+def slotType (resolve : Resolve) (params : List String) (location name spelling : String)
+    (live : Bool) : Result Slot := do
+  let (spelling, origins) ← annotation name spelling
+  return { name, ty := ← resolve params spelling, live, origins, location := some location }
+
+def slot (resolve : Resolve) (params : List String) (location token : String) : Result Slot := do
+  let [raw, spelling] := token.splitOn ":" | throw s!"expected name:type, got '{token}'"
+  let (name, vacant) ← SourceSlots.storageSlotName raw
+  slotType resolve params location name spelling (!vacant)
+
+def distinct (kind : String) (names : List String) : Result Unit := do
+  unless Vive.allDistinct names do throw s!"duplicate {kind}"
+
+def argument (resolve : Resolve) (params : List String) (loc : String)
+    (signature : Source.Signature) (edits : Std.HashSet String) (formal : Source.Formal) : Result Slot := do
+  let type := formal.type <|> signature.resultType formal.name
+  let spelling := type.getD "word"
+  let binding := if edits.contains formal.name then some (FormalBinding.edit formal.name) else none
+  return {(← slotType resolve params loc formal.name spelling formal.live) with brand := formal.brand, binding}
+
+def exitSlot (token : String) : Result (String × Option String) :=
+  match token.splitOn ":" with
+  | [name] => pure (name, none)
+  | [name, type] => pure (name, some type)
+  | _ => throw s!"invalid exit slot '{token}'"
+
+def liveOnExit (resolve : Resolve) (params : List String) (exit : Source.Exit)
+    (token name : String) (kind : Option String) (arg : Slot) : Result Bool := do
+  if kind == some "vacant" then return false
+  if let some type := kind then
+    let ty ← resolve params ((type.splitOn "@").head!)
+    if exit.fields.contains token && ty.isHostBorrow then throw "borrowed host values cannot escape as results"
+    unless ty == arg.ty do throw s!"exit slot '{name}' has the wrong type"
+  return true
+
+/-- Live names on this exit, in authored order. A vacant name is
+    mentioned too and cannot appear twice. Grants are handled separately. -/
+def exitNames (resolve : Resolve) (params : List String) (args : List Slot)
+    (entry : List Source.Field) (exit : Source.Exit) : Result (List String) :=
+  collect (exit.tokens entry) [] []
+where
+  collect : List String → List String → List String → Result (List String)
+    | [], _, names => pure names.reverse
+    | token :: more, mentioned, names => do
+      if token.startsWith "@" then return ← collect more mentioned names
+      let (name, kind) ← exitSlot token
+      let some arg := args.find? (·.name == name) | throw s!"unknown exit slot '{name}'"
+      if mentioned.contains name then throw s!"duplicate exit slot '{name}'"
+      let live ← liveOnExit resolve params exit token name kind arg
+      collect more (name :: mentioned) (if live then name :: names else names)
+
+def read (resolve : Resolve) (imports : List Vive.Std.Library) (loc origin name : String)
+    (isPrivate : Bool) (signature : Source.Signature) : Result Proc := do
+  let declaration ← declaredProc name
+  let params := declaration.params
+  let edits := Std.HashSet.ofList ((signature.logical.map (·.edits)).getD [])
+  let args ← signature.formals.mapM (argument resolve params loc signature edits)
+  distinct "argument name" (args.map (·.name))
+  let yes ← exitNames resolve params args signature.entry signature.ok
+  let no ← exitNames resolve params args signature.entry signature.err
+  let valueInputs := (signature.formals.filter (·.byValue)).map (·.name)
+  let capabilities ← Frontend.parseCapabilities imports signature
+  return { imports, capabilities, name := declaration.name, params, args, locals := [], yes, no, labels := [], body := #[], location := loc,
+           origin, isPrivate, keyParams := declaration.keyParams, orderParams := declaration.orderParams,
+           floatFamily := declaration.floatFamily, valueInputs,
+           requiredReadOnly := signature.requiredReadOnly }
+
+end Vive.Frontend.Header
