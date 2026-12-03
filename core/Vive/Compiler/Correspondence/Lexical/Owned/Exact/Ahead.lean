@@ -18,6 +18,8 @@ inductive Boundary (prog : Program) (name : String) (ctx : Session g σ) (q : Ch
   | call (fetch : q.code[pc]? = some (.step (.call target ts xs ws) y z))
       (pre : prepareCall s xs ws = .ok (some (actual,parents))) (found : Machine.findProc g target = .ok child) :
       Boundary prog name ctx q pc s m (.request (.procedure target) actual)
+  | text (fetch : q.code[pc]? = some (.step (.host (.textEq x y)) yes no)) :
+      Boundary prog name ctx q pc s m (.request .textEq #[s[x]!,s[y]!])
   | release (fetch : q.code[pc]? = some (.step op y z)) (ran : runOp ctx.policy s m op = .ok out)
       (site : Marked.releaseAt q op = some i) (live : liveAt s i = .ok v)
       (one : Marked.effects q op s out = [Marked.Exchange.release (some v)]) (effect : out.mem = Reference.release v m) :
@@ -29,6 +31,7 @@ theorem Boundary.next (here : Boundary prog name ctx q pc s m point) (member : M
   cases here with
   | ret fetch => exact member.finished aligned past fetch
   | call fetch prep target => exact member.invoked aligned past fetch prep target
+  | text fetch => exact member.compared aligned past fetch
   | release fetch _ mark live => exact member.dropped aligned past fetch mark live
 
 private theorem regions (regular : ordinary q op) : Typed.TextRegions s m op := by
@@ -46,6 +49,7 @@ theorem Member.ahead (member : Member prog g name q) (past : Running ctx q args 
   obtain ⟨_,fetch⟩ := past.reached.fetch
   cases member.instruction fetch with
   | ret => exact ⟨_,_,_,past,.ret fetch,fun next => next⟩
+  | text => exact ⟨_,_,_,past,.text fetch,fun next => next⟩
   | call hit => exact ⟨_,_,_,past,.call fetch rfl hit,fun next => next⟩
   | jump =>
     obtain ⟨j,t,point,at_,where_,more⟩ := member.ahead (past.jump fetch)
