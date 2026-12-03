@@ -113,8 +113,9 @@ private def sourceSafety (checks : ProofReport.EntryChecks graph root) : Option 
 
 /-- The scalar statement model starts with the resolved source syntax.
     Its unbounded loop relation is independent of the generated commands. -/
-private def lexical (catalog : Catalog) (graph : Checked) (named : Selection.Names) (q : CheckedProc) : Value :=
-  match Lexical.certifyProgram catalog graph named q.decl.name .vector with
+private def lexical (catalog : Catalog) (graph : Checked) (named : Selection.Names) (q : CheckedProc)
+    (proof : Result (Lexical.ProgramCertificate catalog graph named q.decl.name .vector)) : Value :=
+  match proof with
   | .error reason => unsupported q.decl reason
   | .ok _ => proved ["Lexical.ProgramCertificate.emits_iff","Lexical.ProgramCertificate.observe"]
     ["Each finite lexical result or refusal is possible exactly when the selected Reference worker returns it",
@@ -129,8 +130,8 @@ private def lexical (catalog : Catalog) (graph : Checked) (named : Selection.Nam
      "Ordered input words and vacant result slots at entry. Values outside the declared shapes refuse"]
 
 private def sourceClaims (transitive : Bool) (catalog : Catalog) (input graph : Checked)
-    (named : Selection.Names) (q : CheckedProc) (checks : ProofReport.EntryChecks graph q.decl.name) :
-    List (String × Value) := Id.run do
+    (named : Selection.Names) (q : CheckedProc) (checks : ProofReport.EntryChecks graph q.decl.name)
+    (packet := Lexical.packetCheck catalog graph named q.decl.name) : List (String × Value) := Id.run do
   let source := catalog.retained q.decl.name
   let safe := if transitive && source.isOk then sourceSafety checks else none
   let pair := fun e o => [("sourceEvaluation",e),("sourceOwnership",o)] ++ safe.toList.map ("sourceSafety", ·)
@@ -157,7 +158,7 @@ private def sourceClaims (transitive : Bool) (catalog : Catalog) (input graph : 
         if transitive then expanded true else match Values.certify c input graph named q with
           | .ok _ => expanded false
           | .error e => bad e
-    return if c.adapter?.isSome then rows else ("sourceTyping",typed) :: ("sourceLexical",lexical catalog graph named q) :: rows ++
+    return if c.adapter?.isSome then rows else ("sourceTyping",typed) :: ("sourceLexical",lexical catalog graph named q packet.get) :: rows ++
       Marked.claims (Marked.selectProviders named c) q (some graph) ++ Tasks.claims c graph q
   | .ok (.framed s) =>
     if let .error e := Frame.contract s q then return ("sourceContract",fail e) :: bad e
@@ -286,7 +287,8 @@ structure Reader where
   input : Checked
 
 def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) (q : CheckedProc)
-    (checks : ProofReport.EntryChecks graph q.decl.name) : List (String × Value) := Id.run do
+    (checks : ProofReport.EntryChecks graph q.decl.name)
+    (packet := Lexical.packetCheck reader.catalog graph named q.decl.name) : List (String × Value) := Id.run do
   let ⟨packageInput,catalog,src,input⟩ := reader
   unless q.decl.params.isEmpty && !q.decl.isMethod && q.decl.nativeLeaf.isNone do
     let no := unsupported q.decl "requires a concrete local procedure"
@@ -295,7 +297,7 @@ def Reader.claims (reader : Reader) (graph : Checked) (named : Selection.Names) 
   let report_ := fun link program all (extra : Option (List (String × Value))) =>
     [("selectedLink",link),("sourceProgram",program)] ++
       (if scheduled then extra.getD [("sourceSchedule",program),("sourceInterleaving",program)] else []) ++
-      sourceClaims all catalog input graph named q checks ++ Marked.graphClaim catalog named graph q ++
+      sourceClaims all catalog input graph named q checks packet ++ Marked.graphClaim catalog named graph q ++
       Tables.report catalog.tables graph named q.decl.name
   match Selection.validate src input graph named q.decl.name with
   | .error e => return report_ (unsupported q.decl e) (unsupported q.decl e) false none

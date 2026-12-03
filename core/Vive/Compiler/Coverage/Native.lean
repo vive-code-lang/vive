@@ -176,9 +176,10 @@ private def cancellation (graph : Checked) (root : String) (units : Products) : 
   [("nativeCancellation",report)]
 
 def nativeReports (graph : Checked) (root : String) (concrete : Bool) (checks : EntryChecks graph root)
-    (catalog : Correspondence.Catalog) (units := products graph graph root) : List (String × Value) :=
+    (catalog : Correspondence.Catalog) (units := products graph graph root) (named : Correspondence.Selection.Names := [])
+    (packet := Correspondence.Lexical.packetCheck catalog graph named root) : List (String × Value) :=
   if !concrete then [] else
-    cancellation graph root units ++ valueReports catalog graph root checks.types units ++ match units.lowering.get with
+    cancellation graph root units ++ valueReports catalog graph root checks.types units named packet ++ match units.lowering.get with
     | .error why =>
       let gap := unsupported graph root none why
       [("optimizedGraph",gap),("nativeTransfers",gap),("nativeBounds",gap),("renderedWorker",gap)]
