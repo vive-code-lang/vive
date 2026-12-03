@@ -25,6 +25,16 @@ run_cmd
       throwError "accepted {after_}"
 
 run_cmd
+  let files ← Vive.Source.load "../../core/std/bfloat16.vive"
+  let selected ← IO.ofExcept (Surface.certify files "narrow")
+  let c ← IO.ofExcept (Exports.certify selected.selected {symbol := "vive_narrow"})
+  let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 none true)
+  -- Halfway values rounding down and up, and a signaling NaN with high padding.
+  for (bits,value) in [(0x3f808000,0x3f80),(0x3f818000,0x3f82),(0xffffffff7f800001,0x7fc0)] do
+    let .returned true store := c.run [bits] 0 caller 50 | throwError "missing BF16 result"
+    unless Exports.hostResult 0 true store == some value do throwError "incorrect BF16 result for {bits}"
+
+run_cmd
   let file := "../../surface/spec/examples/checked-division.vive"
   let text ← IO.FS.readFile file
   let files ← Vive.Source.load file
