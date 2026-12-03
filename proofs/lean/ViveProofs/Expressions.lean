@@ -6,6 +6,9 @@ import ViveProofs.Expressions.Structured
 /-! VC-001, VC-002, VC-015 and S-EXPR-001. Start with an authored
     statement body and the selected Core worker.
 
+    * `Expressions.structuredProgram` links calls between lexical blocks.
+      `Lexical.ProgramCertificate.exec_iff` relates the source call tree
+      to the selected worker for every result and refusal.
     * `Expressions.Structured.returns` relates finite executions of
       lexical blocks to Reference, including while loops with nested
       bindings, break, continue and ordinary refusal.
