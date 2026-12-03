@@ -84,13 +84,13 @@ theorem Program.transport {p : Program} (h : congruent r) (env : Roots.relates a
   cases req with
   | launch => exact src
   | access n op =>
-    obtain ⟨x,seen,res⟩ := src
+    obtain ⟨allow,x,seen,res⟩ := src
     obtain ⟨y,pos,e⟩ := env n x seen
-    exact ⟨y,pos,(e.access op).symm.trans res⟩
+    exact ⟨allow,y,pos,(e.access op).symm.trans res⟩
   | procedure n ls =>
-    obtain ⟨key,fn,xs,k,decl,inputs,run⟩ := src
+    obtain ⟨key,fn,xs,k,decl,allow,inputs,run⟩ := src
     obtain ⟨ys,pos,near⟩ := Formals.supply_equivalent env inputs
-    exact ⟨key,fn,ys,k,decl,pos,h near run⟩
+    exact ⟨key,fn,ys,k,decl,allow,pos,h near run⟩
 
 theorem Program.activation_congr {p : Program} (h : congruent r) : congruent (p.activation r) := by
   rintro _ _ _ _ _ _ e ⟨d,vs,roots,log,sel,seen,body,tr⟩
