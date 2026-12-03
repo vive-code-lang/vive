@@ -59,9 +59,7 @@ def defineLocal (header : Phrase) (body : Read Unit) : Read Context := do
   let b ← liftM (header.read (← syntaxContext) binding)
   let owner := ctx.source.declaration.procedure.get!.name
   let name ← liftM (Core.declaredProc owner)
-  let stem := "_closure_" ++ Identifier.component name.name ++ "_" ++ toString (← get).helperCount
-  let worker := stem ++ owner.drop name.name.length
-  let target := Surface.Frame.Interface.applied stem name.params
+  let ⟨stem,worker,target⟩ := ctx.workerName "closure" (toString (← get).helperCount)
   let site : Source.Line := ⟨b.key.line, .text [], ctx.source.declaration.header.file, b.key.column⟩
   let recv ← liftM (b.spec.mapM (lookupReceiver ctx site · stem name.params))
   let h ← liftM (b.header ctx site recv worker)

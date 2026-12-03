@@ -39,23 +39,6 @@ inductive Passages (round : Protocol) : Slots → List Exchange → Slots → Li
       (written : Fits ⟨slots,before ++ tail⟩ values next) (more : Passages round next tail last rest) :
       Passages round slots (before ++ tail) last rest
 
-/-- Every path to a recurrent backedge consumes a reply. Other paths
-may enter a later loop, terminate or stay suspended at a request. -/
-def Protocol.guarded : Protocol → Bool
-  | .again _ => false
-  | .test _ k => (k false).guarded && (k true).guarded
-  | _ => true
-
-theorem Arrives.nonempty (seen : Arrives env values plan calls) (ok : plan.guarded) : calls ≠ [] := by
-  induction seen with
-  | here => contradiction
-  | call => simp
-  | @test b _ _ _ _ _ ih =>
-    simp only [Protocol.guarded,Bool.and_eq_true] at ok
-    cases b
-    · exact ih ok.1
-    · exact ih ok.2
-
 inductive Allows : Tape → Observation → Protocol → List Exchange → Prop where
   | enter {inputs : SavedInputs} (start : Saved env inputs.values layout slots)
       (visited : Passages (round layout) slots calls last rest)

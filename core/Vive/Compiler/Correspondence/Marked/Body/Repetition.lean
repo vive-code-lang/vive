@@ -86,7 +86,7 @@ theorem count_preserves {idx bound : Placement}
   simp only [List.map_cons,List.cons.injEq,advance,n_] at values
   exact ⟨ids,owners,values.2.1,_,values.1,exact_⟩
 
-/-- A counted loop with an incoming owner can use the same recurrent
+/-- A counted loop with lexical bindings can use the same recurrent
 protocol as a while loop. Its two leading inputs hold the implicit
 index and the once-evaluated endpoint. -/
 def resumeCount (name : Surface.Token) (body : Action Unit) (shape : State) (k : Unit → State → Script)
@@ -103,10 +103,10 @@ def resumeCount (name : Surface.Token) (body : Action Unit) (shape : State) (k :
       (stepWhile (test ⟨.lt,index.atom,bound.atom⟩) visit advance).run restored k
   | _ => .unsupported "missing count cursor"
 
-def countOwners (ports : Ports) (name : Surface.Token) (bound : Atom) (written : Std.HashSet String)
+def loopCount (ports : Ports) (name : Surface.Token) (bound : Atom) (written : Std.HashSet String)
     (body direct : Action Unit) : Action Unit :=
   ⟨fun s k =>
-    if s.pending.isEmpty || s.repeating then direct.run s k
+    if s.counts == .expanded || s.repeating then direct.run s k
     else
       match s.carry s with
       | .error _ => direct.run s k
@@ -114,7 +114,6 @@ def countOwners (ports : Ports) (name : Surface.Token) (bound : Atom) (written :
         let xs := [Atom.literal 0,bound] ++ values
         let inputs := SavedInputs.mk xs ([true,false] ++ s.moving written)
         let round := fun ps => (resumeCount name body s k ps).protocol ports 0
-        let sample := (List.range xs.length).map Placement.home
-        if (round sample).guarded then .stop (.enter name.toSite inputs round) else direct.run s k⟩
+        .stop (.enter name.toSite inputs round)⟩
 
 end Vive.Compiler.Correspondence.Marked.Body

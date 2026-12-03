@@ -354,6 +354,20 @@ pub fn run(n:word) -> result:word {
   let input ← Source.load "tests/integration/object_views/access.vive"
   let views ← IO.ofExcept (Compiler.fromFiles input)
   framedEdits (fileCatalog input views) views [("update_batch", "1", "0"), ("nested_edit", "inner", "0")]
+  let (editor, r) ← unit "module resident;
+record Cell { stamp:word; }
+pub fn put(edit groups:buffer<Cell>, index:word) -> out:word {
+  let bump = fn(x:word) -> new:word { return x +% 1; };
+  groups[index].stamp = bump(17)?;
+  return groups[index].stamp;
+}"
+  framedEdits (fileCatalog editor r) r [("put", "17", "18")]
+  let input ← Source.load "tests/integration/objects/storage.vive"
+  let buffers ← IO.ofExcept (Compiler.fromFiles input)
+  framedEdits (fileCatalog input buffers) buffers [("set_item", "17", "18")]
+  let input ← Source.load "tests/integration/ambient_f32/policy.vive"
+  let floats ← IO.ofExcept (Compiler.fromFiles input)
+  framedEdits (fileCatalog input floats) floats [("policy", "+", "/")]
   let entries ← Source.load "tests/integration/native_assembly/segments.vive"
   let segments ← IO.ofExcept (Compiler.fromFiles entries)
   framedEdits (fileCatalog entries segments) segments [("read_word", "u32le", "u32be")]

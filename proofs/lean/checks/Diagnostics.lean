@@ -107,6 +107,23 @@ run_cmd
     unless msg == s!"order.vive:2: {cause}" do throwError "incorrect first diagnostic {msg}"
 
 run_cmd
+  -- Generated temporary names can coincide with programmatic slots.
+  -- The conflict concerns the whole procedure, whose header owns it.
+  let cases_ := [
+    ("7", "private proc id in n:word ok n:word err n:word", [], ScalarInputs.literalSlot 8, "call literal"),
+    ("_", "private proc id in n ok n:word err -", ["  set n 9"], "unused result 8.1", "discarded result")]
+  for (actual,header,body,name,cause) in cases_ do
+    let main := ["proc main in - ok - err -", s!"  call id {actual} ?", "  return ok", "end"]
+    let text := String.intercalate "\n" (main ++ [header] ++ body ++ ["  return ok", "end"])
+    let inject (p : Program) : Result Program := pure {p with procs := p.procs.map fun d =>
+      if d.name == "main" then {d with locals := [{name, ty := .word}]} else d}
+    let files : Vive.Source.Files := {texts := [("conflict.vive",text)]}
+    discard <| IO.ofExcept (Vive.Compiler.fromFiles files)
+    let .error msg := Vive.Compiler.fromFiles files inject | throwError "accepted reserved name {name}"
+    unless msg == s!"conflict.vive:1: reserved {cause} name in procedure" do
+      throwError "incorrect diagnostic for reserved name {name}: {msg}"
+
+run_cmd
   -- Offer an old procedure even for the edited key. Resolution of
   -- the changed source precedes the cache lookup.
   let text := "proc first in - ok - err -\n  return ok\nend"

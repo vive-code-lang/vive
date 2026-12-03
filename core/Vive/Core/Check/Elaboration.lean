@@ -225,7 +225,7 @@ def prepare (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : 
     (matchResults : Std.HashSet String) : Result Body := do
   unless needsPreparation d do return {decl := d}
   let (b,starts) ← prepareLines p scope methods d matchResults
-  if let some problem := b.conflict? d then throw problem
+  if let some problem := b.conflict? d then throw s!"{d.location}: {problem}"
   let labels := d.labels.map fun (label,pc) =>
     (label,b.initializers.size + starts[pc]?.getD (b.lines.size + (pc - d.body.size)))
   let decl := PlaceOperands.finish {d with labels} b.toBuilder matchResults (b.initializers ++ b.lines)

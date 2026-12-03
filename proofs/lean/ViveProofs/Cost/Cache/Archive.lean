@@ -93,21 +93,46 @@ theorem written (done : Request.produce r prev f = .ok product) :
   obtain ⟨row,hr,rfl⟩ := List.mem_map.mp mem
   exact ⟨row,hr,rfl,rfl⟩
 
-/-- The source inputs stay fixed. A successful run may replace the
+structure SameJob (a b : Job) : Prop where
+  bound : a.bound = b.bound
+  batch : a.batch = b.batch
+
+private theorem SameJob.body (eq : SameJob a b) (d : Proc) :
+    Diagnostics.Cache.body a.bound a.env d = Diagnostics.Cache.body b.bound b.env d := by
+  unfold Diagnostics.Cache.body
+  change (resolveBody _ _ _ d).map (Body.elaborate a.batch.callees a.batch.withoutErr) =
+    (resolveBody _ _ _ d).map (Body.elaborate b.batch.callees b.batch.withoutErr)
+  rw [eq.bound,eq.batch]
+
+private theorem SameJob.change (eq : SameJob a b) (c : Complete a.bound a.env prev) :
+    Complete b.bound b.env prev := by
+  intro pair mem
+  obtain ⟨d,loc,q,ran,name,recorded⟩ := c pair mem
+  change Recorded a.batch q _ at recorded
+  rw [eq.batch] at recorded
+  exact ⟨d,eq.bound ▸ loc,q,by rw [←eq.body]; exact ran,name,recorded⟩
+
+def Carries (r q : Request) := ∀ job, q.prepare = .ok job → ∃ old, r.prepare = .ok old ∧ SameJob old job
+
+/-- The effective batch stays fixed. A successful run may replace the
     cache and entries may be retained in any order, including repeats. -/
-inductive History (r : Request) : Archive → Prop where
+inductive History : Request → Archive → Prop where
+  | transport (before : History r prev) (same : Carries r q) : History q prev
   | empty : History r []
   | publish (before : History r prev) (keeps : Keeps f) (ok : r.produce prev f = .ok product) : History r product.cache
   | retain (before : History r prev) (sub : ∀ pair ∈ kept, pair ∈ prev) : History r kept
 
 theorem History.complete (h : History r prev) (ready : r.prepare = .ok j) : Complete j.bound j.env prev := by
-  induction h with
+  induction h generalizing j with
+  | transport _ same ih =>
+    obtain ⟨prior,init,eq⟩ := same j ready
+    exact eq.change (ih init)
   | empty => simp [Complete]
-  | retain _ sub ih => exact ih.subset sub
+  | retain _ sub ih => exact (ih ready).subset sub
   | publish _ keep done ih =>
     obtain ⟨job,output,source_,run,save⟩ := written done
     cases Except.ok.inj (source_.symm.trans ready)
-    exact Cache.complete (ih.authentic (unique ready)) keep run save
+    exact Cache.complete ((ih ready).authentic (unique ready)) keep run save
 
 theorem History.authentic (h : History r prev) (ready : r.prepare = .ok j) :
     Authentic j.batch j.bound.locals (.ofList prev) := (h.complete ready).authentic (unique ready)
