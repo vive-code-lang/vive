@@ -1,3 +1,4 @@
+import three_way_partition.vive
 import order_policy.vive
 import indexed_sort.vive
 
@@ -33,9 +34,35 @@ arithmetic wrapping
 private fn insertion<T:ord> edit child val base end probing -> complete
   expand IndexedInsertion(view_compare_at, view_swap_at)
 
+private fn pivot<T:ord> edit child val first mid last -> pivot
+  expand IndexedPivot(view_compare_at)
+
+private fn partition<T:ord> edit child val base end -> low high
+  let pivot
+  last = end - 1
+  mid = base + ((end - base) >> 1)
+  pivot child base .. ?
+  expand Partition(child, view_compare_at, view_swap_at, base, left, equal, true)
+
+private fn quick<T:ord> edit child val base end limit
+  expand IndexedQuick()
+
+private fn direction<T:ord> edit child val n -> direction
+  expand IndexedDirection(view_compare_at)
+
 fn sort_unstable<T:ord> edit child
   n = child.len
   zero = 0
-  insertion .. zero n 1 complete ?
-  if complete == 0
-    heap .. zero n ?
+  if try order_small_partition(n)
+    insertion .. zero n 0 complete ?
+    return
+  direction .. n way ?
+  if way == 0 return
+  if way == 1
+    last = n - 1
+    for i in 0..n >> 1
+      j = last - i
+      swap_at child i j ?
+    return
+  expand IndexedFinish(view_insertion, view_quick)
+  done:

@@ -1,5 +1,5 @@
 # Keep the pivot at the end and grow the equal band only after the first tie.
-fragment Partition(store, swap, first, lo, hi, stateful)
+fragment Partition(store, compare, swap, first, lo, hi, stateful)
   last = end - 1
   swap store pivot last ?
   static if stateful
@@ -9,9 +9,9 @@ fragment Partition(store, swap, first, lo, hi, stateful)
   distinct:
   guard i < last else no_ties
   static if stateful
-    slice_order_code_at .. i last order ?
+    compare .. i last order ?
   static if !stateful
-    invoke vector_order_at store i last order ?
+    invoke compare store i last order ?
   if order != 1
     swap store lo i ?
     step = order == 0
@@ -28,9 +28,9 @@ fragment Partition(store, swap, first, lo, hi, stateful)
   scan:
   guard i < last else finish
   static if stateful
-    slice_order_code_at .. i last order ?
+    compare .. i last order ?
   static if !stateful
-    invoke vector_order_at store i last order ?
+    invoke compare store i last order ?
   if order != 2
     swap store hi i ?
     if order != 1
