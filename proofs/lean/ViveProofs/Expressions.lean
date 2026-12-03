@@ -6,10 +6,20 @@ import ViveProofs.Expressions.Document
 import ViveProofs.Expressions.Hosted
 import ViveProofs.Expressions.Packages
 import ViveProofs.Expressions.Components
+import ViveProofs.Expressions.Resources
 
 /-! VC-001, VC-002, VC-008, VC-015 and S-EXPR-001. Start with an authored
     statement body and the selected Core worker.
 
+    * `Expressions.Resources.source_iff` and `files_iff` cover
+      ownership, grants and host records. `Text.program` interprets
+      typed declarations under their original names. For calls to
+      opaque helpers, `Text.read` obtains the framed supplier graph
+      through a separate compiler replay of the same documents and
+      imports using whole-program correspondence. A completed source
+      invocation and the selected worker agree on its return edge,
+      public values, final memory and host state. The initial frame
+      and native replies satisfy the deployed declaration types.
     * `Expressions.Components.source_iff` starts with client and
       provider text and their import bindings. `Components.files_iff`
       takes a standalone document, including a mixed module with

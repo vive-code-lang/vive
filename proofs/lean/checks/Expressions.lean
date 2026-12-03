@@ -3,6 +3,7 @@ import Lean
 import ViveProofs.Expressions.Document
 import ViveProofs.Expressions.Hosted
 import ViveProofs.Expressions.Components
+import ViveProofs.Expressions.Resources
 
 open Vive.Compiler.Correspondence.Lexical
 open ViveProofs.Expressions
@@ -164,3 +165,17 @@ run_cmd
   let src ← IO.ofExcept (Clients.standalone {docs with texts := changed})
   if (Borrowed.certifyComponents src.client src.library proof.graph proof.names "round" "round" src.direct).isOk then
     throwError "matched an earlier worker to a changed helper"
+
+run_cmd do
+  -- The client's finalizer uses the leaf denoted by the supplied text.
+  let dir := "../../surface/tests/"
+  let path := dir ++ "pattern-scope-composition/sources/budgets/normalized-over/entry.vive"
+  let provider := dir ++ "resources/count-iteration/preserved/provider.vive"
+  let snap ← ViveProofs.Supplied.Snapshot.load path provider
+  let cert ← IO.ofExcept (Resources.certify snap "run")
+  let source := Clients.Text.capture snap
+  let changed := source.library.texts.map fun (p,t) => (p,t.replace "vloop_close" "other_close")
+  let replacement : Resources.Text := .client {source with library.texts := changed}
+  let meaning ← IO.ofExcept (replacement.read "run")
+  if (Resources.verify meaning cert.graph cert.names "run" "run").isOk then
+    throwError "accepted a different supplier for the client's finalizer"
