@@ -3,12 +3,12 @@ import Vive.Compiler.Coverage.Libraries.Order
 import Vive.Compiler.Coverage.Libraries.WordMap
 import Vive.Compiler.Coverage.Libraries.WordVector
 import Vive.Compiler.Coverage.Libraries.WordDeque
+import Vive.Compiler.Coverage.Libraries.WordSet
 import Vive.Compiler.Coverage.Libraries.UTF8
 import Vive.Compiler.Coverage.Libraries.Endian
 import Vive.Compiler.Coverage.Libraries.WordSpan
 import Vive.Core.Reference.Library.Search.Window.Adapter
-import Vive.Core.Reference.Library.Bytes.Fill
-import Vive.Core.Reference.Library.Bytes.Reverse
+import Vive.Core.Reference.Library.Bytes.Edit.Reader
 import Vive.Core.Reference.Library.Bytes.Order.Read
 
 namespace Vive.Compiler.Coverage
@@ -43,19 +43,25 @@ private def search (p : Checked) (proc : CheckedProc) : Option Value := do
   return report "S-LIBRARY-044" q.name d.steps [ns ++ "Direct.executes",ns ++ "member_iff"]
     (searchClaim q :: guarantees) [assumption,"Vacant output slots"]
 
-private def byteEdit (proc : CheckedProc) : Option Value := do
+private def byteEdit (p : Checked) (proc : CheckedProc) : Option Value := do
   let ns := "Vive.Core.Reference.Library.Bytes."
   let common := ["Returns the length of the selected view, preserving every byte outside it and all other memory state"]
-  let assumptions := ["Backed mutable byte view with length n < 2^64 and a vacant result slot"]
+  let assumptions := ["Mutable byte view with length n < 2^64, backed if nonempty, and a vacant result slot"]
   let claim := fun (name cost : String) (theorems claims : List String) =>
     operation "S-LIBRARY-042" name <| withField
       (proved (theorems.map (ns ++ ·)) (claims ++ common) assumptions) "referenceInstructionBound" (encode cost)
   if (Bytes.Fill.certify? proc).isSome then
-    return claim "fill" "4*n + 8" ["Fill.Certificate.fills","Fill.Certificate.rejects"]
+    return claim "fill" "4*n + 8" ["Fill.Certificate.forView","Fill.Certificate.rejects"]
       ["Every selected byte takes the given value in 0..255. A larger input word refuses before reading or changing any byte"]
   if (Bytes.Reverse.certify? proc).isSome then
-    return claim "reverse" "13*ceil(n/2) + 6" ["Reverse.Certificate.reverses","Reverse.involution","Edited.unchanged"]
+    return claim "reverse" "13*ceil(n/2) + 6" ["Reverse.Certificate.forView","Reverse.involution","Edited.unchanged"]
       ["The byte at each index i comes from index n−1−i. A second reversal restores the entire original memory"]
+  if let some c := Bytes.Edit.certify? p proc .fill then
+    return claim "fill" s!"{c.worker.cost.rate}*n + {c.worker.cost.fixed}" ["Edit.edited","Edit.Certificate.rejects","Edited.unique"]
+      ["The caller fills every selected byte with its argument. Values above 255 refuse during preflight"]
+  if let some c := Bytes.Edit.certify? p proc .reverse then
+    return claim "reverse" s!"{c.worker.cost.rate}*ceil(n/2) + {c.worker.cost.fixed}" ["Edit.edited","Reverse.involution","Edited.unique"]
+      ["The caller reverses the selected byte sequence. Repeating the call restores the original memory"]
   none
 
 private def byteRead (p : Checked) (proc : CheckedProc) : Option Value := do
@@ -83,9 +89,9 @@ private def byteRead (p : Checked) (proc : CheckedProc) : Option Value := do
 def librarySemantics (p : Checked) (proc : CheckedProc) (catalog? : Option Correspondence.Catalog := none) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with
   | some Ty.span => search p proc <|> Libraries.words? p proc
-  | some Ty.mutbytes => byteEdit proc <|> Libraries.endian? p proc
+  | some Ty.mutbytes => byteEdit p proc <|> Libraries.endian? p proc
   | some Ty.bytes => byteRead p proc <|> Libraries.endian? p proc <|> Libraries.utf8? p proc
-  | _ => Libraries.map? p proc <|> Libraries.vector? p proc <|> Libraries.deque? p proc <|>
+  | _ => Libraries.set? p proc <|> Libraries.map? p proc <|> Libraries.vector? p proc <|> Libraries.deque? p proc <|>
     Libraries.order? p proc catalog?
 
 end Vive.Compiler.Coverage

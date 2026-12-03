@@ -88,10 +88,25 @@ theorem required_lexical (ok : checkPrepared units env ext pub = .ok m) (n) :
     Required m n ↔ SourceRequired env m n := by
   simp only [SourceRequired,required_iff,direct_lexical ok]
 
+def UsesSpawn (env : TypeEnv) (m : CheckedModule) (f : CheckedFunction) :=
+  Generation.LocalScope f ∨ ∃ n ∈ f.calls, SourceRequired env m n
+
+theorem body_lexical (ok : checkPrepared units env ext pub = .ok m) (mem : f ∈ m.functions) :
+    BodyRequires m f ↔ UsesSpawn env m f := by
+  have local_ := ((Generation.check_prepared ok).1.seeded f mem).task
+  simp only [BodyRequires,UsesSpawn,local_,required_lexical ok]
+
 /-- Exact acceptance condition of the effect phase after production elaboration. -/
 theorem check_lexical (ok : checkPrepared units env ext pub = .ok m) :
     (Vive.Surface.Effects.check m pub).isOk ↔ ∀ f ∈ m.functions,
-      SourceRequired env m f.decl.name.text → Bounded pub f → Declared f := by
-  simp only [check_iff,Authorized,Fits,required_lexical ok]
+      (SourceRequired env m f.decl.name.text → Bounded pub f → Declared f) ∧ (Limited f → ¬UsesSpawn env m f) := by
+  constructor
+  · intro accept f mem
+    exact ⟨fun req => (check_iff.mp accept f mem ((required_lexical ok _).mpr req)).1,
+      fun limit req => implementation accept mem limit ((body_lexical ok mem).mpr req)⟩
+  · intro fits
+    apply check_iff.mpr
+    intro f mem req
+    exact ⟨(fits f mem).1 ((required_lexical ok _).mp req),fun limit need => (fits f mem).2 limit ((body_lexical ok mem).mp need)⟩
 
 end ViveProofs.Effects

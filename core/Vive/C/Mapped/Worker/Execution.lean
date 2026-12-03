@@ -67,6 +67,7 @@ structure Point where
 def Block.execute (m : Space) (s : Cells) (vs : Vars) (b : Block) (helpers : Scalar.Helpers := .specified) : Option Point :=
   match b with
   | .jump l => some ⟨l,s⟩
+  | .product op next => do return ⟨next,← op.run s⟩
   | .fragment f => do
     let result ← f.exec vs.address (physical vs s) helpers
     return ⟨result.label,recover s result.store⟩
@@ -81,7 +82,7 @@ def Block.execute (m : Space) (s : Cells) (vs : Vars) (b : Block) (helpers : Sca
 
 abbrev Unit := List Function
 
-def parseUnit (texts : List String) : Unit := texts.filterMap Parser.parse
+def parseUnit (texts : List String) (types : Products := {}) : Unit := texts.filterMap (fun t => Parser.parse t types)
 def find (unit : Unit) (name : String) := unit.find? (·.name == name)
 
 structure Saved where
@@ -97,9 +98,13 @@ inductive State where
 def Invocation.passed (call : Invocation) (s : Cells) : Cells := fun i =>
   (call.args[i]?).bind fun a => s a.slot
 
-def Invocation.form (call : Invocation) (f : Function) :=
-  call.args.map Actual.pointer = f.params.map Variable.pointer ∧
+def Invocation.params (call : Invocation) (vs : Vars) :=
+  call.args.map Actual.pointer = vs.map Variable.pointer ∧
     ((call.args.filter Actual.pointer).map Actual.slot).Nodup
+
+instance : Decidable (Invocation.params call vs) := by unfold Invocation.params; infer_instance
+
+def Invocation.form (call : Invocation) (f : Function) := call.params f.params
 
 def Invocation.ready (call : Invocation) (s : Cells) :=
   ∀ arg ∈ call.args, arg.pointer = true ∨ (s arg.slot).isSome
@@ -149,8 +154,8 @@ def start (defs : Unit) (name : String) (cells : Cells) : State :=
   | some w => .running w ⟨w.entry,cells⟩ []
 
 def invoke (m : Space) (texts : List String) (name : String) (cells : Cells) (fuel : Nat)
-    (helpers : Scalar.Helpers := .specified) :=
-  let defs := parseUnit texts
+    (helpers : Scalar.Helpers := .specified) (types : Products := {}) :=
+  let defs := parseUnit texts types
   run m defs fuel (start defs name cells) helpers
 
 end Vive.C.Mapped.Body

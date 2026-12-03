@@ -2,6 +2,7 @@
 import Vive.Core.Native.MappedC.Bodies.Local
 import Vive.Core.Reference.Machine
 import ViveProofs.ABI.Mapped.Bodies.Division
+import ViveProofs.ABI.Mapped.Bodies.Products
 import ViveProofs.ABI.Mapped.Bodies.Index
 import ViveProofs.ABI.Mapped.Bodies.Bounds
 
@@ -36,16 +37,23 @@ theorem transition (sized : s.size = w.proc.decl.slots.length) (current : Holds 
   | drop live at_ =>
     exact ⟨_,_,c,ordinary site (dropped current live),rfl,at_.1,by simpa using sized,
       Holds.restrict (current.lost none) at_.2⟩
+  | product rule target =>
+    obtain ⟨logical,physical,ran,ok,sz,paired⟩ := product_step sized current rule
+    exact ⟨_,logical,physical,ordinary site ran,by simp [Block.execute,ok],target.1,sz.trans sized,paired.restrict target.2⟩
+  | project live inside room next =>
+    obtain ⟨v,ran,read⟩ := project_step current live inside
+    exact ⟨_,_,_,ordinary site ran,by simp [Block.execute,read],next.1,by simpa using sized,
+      Holds.restrict (current.overwrite (sized ▸ room.1) (.word (n := v))) next.2⟩
   | divide checked =>
     obtain ⟨flag,slots,cells,ran,jump,active,sz,paired⟩ := divide_step sized current checked
     exact ⟨_,slots,cells,ordinary site ran,jump,active,sz,paired⟩
   | assign a valid at_ =>
-    obtain ⟨x,y,ev,run_,paired⟩ := computes current a.computes
+    obtain ⟨x,y,ev,run_,paired⟩ := computes path current a.computes
     have inside : a.dst < s.size := sized ▸ valid.1
     exact ⟨_,_,Body.put c a.dst x,ordinary site run_,by simp [Block.execute,ev],at_.1,by simpa using sized,
       Holds.restrict (current.overwrite inside paired) at_.2⟩
   | discard a at_ =>
-    obtain ⟨_,y,_,run_,_⟩ := computes current a.computes
+    obtain ⟨_,y,_,run_,_⟩ := computes path current a.computes
     exact ⟨_,_,c,ordinary site run_,rfl,at_.1,by simpa using sized,Holds.restrict (current.lost (some y)) at_.2⟩
   | test h yes no =>
     obtain ⟨flag,ev,run_⟩ := decides current h

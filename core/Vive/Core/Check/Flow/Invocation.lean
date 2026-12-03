@@ -9,18 +9,6 @@ namespace Vive.Core.Check.Flow
 open Result
 open Typing (Env Roots Described callFrame capturesBoth captureStep issued formalRoots)
 
-private theorem loan_eq {a b : Roots} (same : (a == b) = true) : a = b := by
-  cases a <;> cases b <;> try contradiction
-  case exact.exact x a y b =>
-    change (x == y && a == b) = true at same
-    simp_all
-  case product.product x a y b =>
-    change (x == y && a == b) = true at same
-    simp_all
-  case alternatives.alternatives x y xs u v vs =>
-    change (x == u && (y == v && xs == vs)) = true at same
-    simp_all
-
 theorem Parents.lend (h : Parents c g) (input : Typing.InputLaw c.program.records d formal)
     (arity : args.length = d.args.length) (named : formal.origins = some ns)
     (hit : callLoan c s available d args i formal ns = .ok v) :

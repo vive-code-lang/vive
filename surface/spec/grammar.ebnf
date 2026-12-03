@@ -21,12 +21,12 @@ ambient-term = { "!" | "-" }, ( FLOAT | "bits", "(", ambient-bits, ")" | "(", am
 ambient-operator = "+" | "-" | "*" | "/" | "==" | "!=" | "<" | "<=" | ">" | ">=" | "&&" | "||" ;
 logical-declaration = ambient-declaration | logical-type-decl | code-declaration | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
                     | "namespace", [ CORE-NAME ], NEWLINE
-                    | "fragment", CORE-NAME, "(", [ CORE-NAME, { ",", CORE-NAME } ], ")", NEWLINE,
+                    | fragment-header, NEWLINE,
                       INDENT, logical-statements, DEDENT
                     | family-member
-                    | "family", CORE-NAME, "(", CORE-NAME, { ",", CORE-NAME }, ")", NEWLINE,
+                    | family-header, NEWLINE,
                       INDENT, family-member, { family-member }, DEDENT
-                    | "instantiate", CORE-NAME, "(", family-constant, { ",", family-constant }, ")", NEWLINE
+                    | family-instance, NEWLINE
                     | "static", "for", family-parameters, "in", family-rows,
                       NEWLINE, INDENT, template-declaration, { template-declaration }, DEDENT ;
 (* The precision in a static template can name a parameter. Its expansion
@@ -55,7 +55,14 @@ family-member = logical-procedure | logical-provider | "arithmetic", ( "checked"
                     | "places", ( ":", frame-word | typed-names, { ",", typed-names } ), NEWLINE
                     | "signature", CORE-NAME, logical-signature, NEWLINE ;
 typed-names = CORE-NAME, { CORE-NAME }, ":", frame-word ;
-family-parameters = CORE-NAME | "(", CORE-NAME, { ",", CORE-NAME }, ")" ;
+family-header = "family", template-head ;
+fragment-header = "fragment", template-head ;
+template-head = IDENT, "(", [ family-names ], ")" ;
+family-names = IDENT, { ",", IDENT } ;
+family-parameters = IDENT | "(", family-names, ")" ;
+family-instance = "instantiate", IDENT, template-arguments ;
+fragment-call = "expand", ( IDENT | family-name ), template-arguments ;
+template-arguments = "(", [ family-constant, { ",", family-constant } ], ")" ;
 (* Brackets delimit a table. Its physical lines contribute NEWLINE,
    and the first line after the table resumes the header's indentation. *)
 family-rows = "[", [ family-row, { ",", family-row } ], "]"
@@ -68,8 +75,8 @@ family-row = family-constant | "(", family-constant, { ",", family-constant }, "
 (* In template bodies the pieces of an interpolated name are adjacent.
    Each braced parameter supplies its spelling before name resolution. *)
 family-name = [ code-name ], "{", CORE-NAME, "}", { code-name | INT | "{", CORE-NAME, "}" } ;
-family-symbol = code-name, ".", IDENT, { ".", IDENT }, [ ":", ":", ( code-name | family-name | "*" ) ] ;
-family-constant = CORE-NAME | family-name | family-symbol | code-number | code-set | FLOAT | BYTE-STRING ;
+family-symbol = ( code-name | family-name ), { ".", ( IDENT | family-name ) }, [ ":", ":", ( code-name | family-name | "*" ) ] ;
+family-constant = family-symbol | INT | FLOAT | BYTE-STRING ;
 value-program = "module", path, ";", { import-decl }, { declaration } ;
 (* Package interfaces and implementation files accept these additional declarations. *)
 package-definition = "implements", IDENT, "(", [ IDENT, { ",", IDENT } ], ")", block ;
@@ -231,7 +238,7 @@ logical-cleanup = ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME } ;
 (* Each initialized local binds one destination. *)
 logical-local = logical-group | ( CORE-NAME | family-name ), [ "?" ], [ ":", frame-word ], "=", logical-value ;
 logical-line = ( "let", logical-local, { ",", logical-local } | parallel-call, [ frame-successors | "either" ] | [ call-policy ], logical-operation, logical-operand, { logical-operand }, [ frame-successors ]
-                 | "expand", CORE-NAME, "(", [ family-constant, { ",", family-constant } ], ")"
+                 | fragment-call
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
                  | frame-assignment, [ "or", "return", [ logical-values ] ]
                  | CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, logical-value

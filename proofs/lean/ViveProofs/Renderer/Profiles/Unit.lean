@@ -28,7 +28,7 @@ theorem foreign (link : Units strategy hs cs) (sym : String) :
   unfold Foreign.resolve
   induction link with
   | empty => rfl
-  | more _ eq _ ih => simp only [List.findSome?_cons,eq,ih]
+  | more _ eq _ ih => simp only [List.findSome?_cons,handlers eq,ih]
 
 end ViveProofs.Renderer.Profiles
 

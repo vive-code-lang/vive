@@ -14,7 +14,7 @@ structure Path (o : Admission.Origin) where
   dispatched : Proc
   dispatch : Check.dispatch o.scope input = .ok dispatched
   matched : Proc
-  results : Std.HashSet String
+  results : MatchResults
   match_ : matchCalls o.source.records o.scope dispatched = .ok (matched,results)
   prepared : Elaboration.Body
   prepare : Elaboration.prepare o.source o.scope o.raw.methods matched results = .ok prepared

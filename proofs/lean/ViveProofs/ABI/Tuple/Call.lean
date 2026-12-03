@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.ABI.Tuple.Arguments
 import ViveProofs.Renderer.Groups.Unit
+import ViveProofs.Renderer.Shared.Tuple
+import Vive.Core.Reference.Library.Execution
 
 /-!
 # Complete worker and host execution
@@ -9,7 +11,8 @@ The public adapter and its called worker are parsed from the same
 translation unit. A success supplies every fresh slot. The wrapper
 publishes its contents, in order, to the struct result or the caller
 objects. A refusal keeps every caller cell and zeroes struct fields.
-Instruction fuel in Reference counts worker blocks in the C model.
+Each C block consumes one or two Reference instructions according to
+the validated worker mode.
 -/
 namespace ViveProofs.ABI.Tuple
 open Vive.C.Scalar
@@ -40,7 +43,7 @@ inductive Behavior (byValue : Bool) (dst : Destinations) (caller : Store) (n k :
       (copied : Delivered byValue dst (values n k slots) caller result) :
       Behavior byValue dst caller n k m source result
 
-variable (pub_ : Image text symbol byValue n k tests) (body : Body pub_.adapter n k graph root unit)
+variable (pub_ : Image text symbol byValue n k tests) (body : Body pub_.adapter n k graph root unit mode)
 include body pub_
 
 private theorem results (out : SuppliedExit body.image.proc true slots)
@@ -90,32 +93,35 @@ private theorem finish (objects : Objects pub_.adapter dst caller) (ranges : Des
 private theorem worker_run (w : Vive.Compiler.ValueABI.Words) (fuel : Nat) :
     let worker := body.image.definition.worker
     let start := worker.storage (args w n)
-    let ref := exec graph policy fuel (frame body.image.proc (entryArgs n (n+k) w)) [] m
+    ∃ i, fuel ≤ i ∧ i ≤ fuel*mode.width ∧
+    let ref := exec graph policy i (frame body.image.proc (entryArgs n (n+k) w)) [] m
     AgreementFor (represent body.image.certificate) worker worker.address m ref
       (Program.inUnit unit.definitions worker fuel start) ∧
       Publishes body.image.proc ref := by
   obtain ⟨_,typed⟩ := body.typed
-  exact Renderer.Groups.unit_result body.image typed (initialized body w) (aligned pub_.shape body w) fuel
+  exact Renderer.Groups.unit_within mode body.image typed (initialized body w) (aligned pub_.shape body w) fuel
 
 /-- Whenever the wrapper admits its inputs and destinations, the two
 emitted definitions agree with Reference for every worker budget. -/
-theorem behavior (raw : admitted (pub_.adapter.lookup (args w n)) pub_.adapter.checks = some true)
+theorem behavior_within (raw : admitted (pub_.adapter.lookup (args w n)) pub_.adapter.checks = some true)
     (objects : Objects pub_.adapter dst caller) (ranges : DestinationsOK pub_.adapter dst) (fuel : Nat) :
-    Behavior byValue dst caller n k m (exec graph policy fuel (frame body.image.proc (entryArgs n (n+k) w)) [] m)
+    ∃ i, fuel ≤ i ∧ i ≤ fuel*mode.width ∧ Behavior byValue dst caller n k m (exec graph policy i (frame body.image.proc (entryArgs n (n+k) w)) [] m)
       (runTuple text body.image.definition.text (args w n) dst caller fuel unit.definitions) := by
   have pass := (range_decision _ pub_.shape.ranges).mpr ranges
-  obtain ⟨step,produces⟩ := worker_run (policy := policy) (m := m) pub_ body w fuel
-  simp only [runTuple,pub_.parsed,body.image.definition.parsed,TupleAdapter.invoke,if_pos body.called,raw,if_pos pass]
-  exact finish pub_ body objects ranges step produces
+  obtain ⟨i,lo,hi,step,produces⟩ := worker_run (policy := policy) (m := m) pub_ body w fuel
+  simp only [runTuple,pub_.parsed,body.image.definition.parsed,TupleAdapter.invoke,
+    if_pos body.called,raw,if_pos pass,Renderer.Shared.Tuple.work_eq body.called]
+  exact ⟨i,lo,hi,finish pub_ body objects ranges step produces⟩
 
 /-- On an ordinary worker refusal the caller storage and any struct
 payload follow the failure convention even when the outputs lack values. -/
 theorem refusal (raw : admitted (pub_.adapter.lookup (args w n)) pub_.adapter.checks = some true)
     (ref : exec graph policy fuel (frame body.image.proc (entryArgs n (n+k) w)) [] m = .ok (.returned false slots,m)) :
     runTuple text body.image.definition.text (args w n) dst caller fuel unit.definitions = declined byValue k caller := by
-  obtain ⟨step,_⟩ := worker_run (policy := policy) (m := m) pub_ body w fuel
-  rw [ref] at step
-  simp only [runTuple,pub_.parsed,body.image.definition.parsed,TupleAdapter.invoke,if_pos body.called,raw]
+  obtain ⟨i,lo,_,step,_⟩ := worker_run (policy := policy) (m := m) pub_ body w fuel
+  rw [Library.more ref lo] at step
+  simp only [runTuple,pub_.parsed,body.image.definition.parsed,TupleAdapter.invoke,
+    if_pos body.called,raw,Renderer.Shared.Tuple.work_eq body.called]
   split
   · generalize Program.inUnit _ _ _ _ = status at *
     cases status with
@@ -126,5 +132,15 @@ theorem refusal (raw : admitted (pub_.adapter.lookup (args w n)) pub_.adapter.ch
       cases same
       exact Shape.refused pub_.shape
   · exact Shape.refused pub_.shape
+
+omit body in
+theorem behavior (body : Body pub_.adapter n k graph root unit)
+    (raw : admitted (pub_.adapter.lookup (args w n)) pub_.adapter.checks = some true)
+    (objects : Objects pub_.adapter dst caller) (ranges : DestinationsOK pub_.adapter dst) (fuel : Nat) :
+    Behavior byValue dst caller n k m (exec graph policy fuel (frame body.image.proc (entryArgs n (n+k) w)) [] m)
+      (runTuple text body.image.definition.text (args w n) dst caller fuel unit.definitions) := by
+  obtain ⟨i,lo,hi,proof⟩ := behavior_within (policy := policy) (m := m) pub_ body raw objects ranges fuel
+  have same : i = fuel := by simp only [Vive.Compiler.Rendered.Groups.Mode.width] at hi; omega
+  rwa [same] at proof
 
 end ViveProofs.ABI.Tuple

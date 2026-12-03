@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Concurrency.Blocking.Progress
+import ViveProofs.Concurrency.Blocking.Service
 
 /-! # Deadlock freedom for a compiled worker entry
 

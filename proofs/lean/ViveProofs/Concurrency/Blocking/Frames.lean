@@ -27,7 +27,11 @@ theorem named (hit : p.findProc? n = some q) : p.procedure q.decl.name = .ok q :
   exact procedure hit
 
 def Body (p : Checked) (a : Activation) :=
-  ∃ source names mode, Hosted.Site source p names a.frame ∧ Hosted.Control p names mode
+  ∃ source names mode, Hosted.Site source p names a.frame ∧ Hosted.Control p names mode ∧ a.frame.pc < a.frame.proc.code.size
+
+theorem Body.inside (body : Body p a) : a.frame.pc < a.frame.proc.code.size := by
+  obtain ⟨_,_,_,_,_,ok⟩ := body
+  exact ok
 
 theorem Body.present (body : Body p a) : p.procedure a.frame.proc.decl.name = .ok a.frame.proc := by
   obtain ⟨_,_,_,act,_⟩ := body
@@ -45,14 +49,14 @@ theorem Body.shaped (body : Body p a) (op y n) (site : a.frame.proc.code[a.frame
   exact act.unpacks site held
 
 theorem Body.callback (body : Body p a) (call : Hosted.Request p a) : call.callee.decl.callback = none := by
-  obtain ⟨_,_,_,act,control⟩ := body
+  obtain ⟨_,_,_,act,control,_⟩ := body
   have leaf := control.body (act.call call.site call.found call.prepared).1
   simpa using (leaf.1 (by rw [call.native]; rfl)).2.1
 
 theorem Body.request (body : Body p a) (raw : External.Issued p w (.active a) [] r k) :
     ∃ call : Hosted.Request p a, r = External.describe call w ∧
       k = External.resume a w call.xs call.parents call.yes call.no := by
-  obtain ⟨_,_,_,act,control⟩ := body
+  obtain ⟨_,_,_,act,control,_⟩ := body
   generalize eq : Task.active a = t at raw
   cases raw with
   | here site pre found leaf =>
@@ -68,7 +72,7 @@ def Bodies (p : Checked) : Task → Prop
 
 theorem bodies (sites : Hosted.Visits src p names policy root args t) (control : Hosted.Control p names mode) : Bodies p t := by
   induction sites with
-  | active h => exact ⟨_,_,_,h.site,control⟩
+  | active h => exact ⟨_,_,_,h.site,control,h.inside⟩
   | done => trivial
   | joining h _ _ _ _ _ l r =>
     obtain ⟨_,_,hit⟩ := h.site.known

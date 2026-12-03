@@ -25,25 +25,18 @@ open Native.FloatingC.Export (Runtime)
 open Renderer.Floating.Group (Required)
 variable {c : Artifact source name product} {n : Nat} {schema : Schema n}
 
-abbrev Expected (schema : Schema n) (xs : List Datum) (answer : Option Datum) :=
-  Outcome (inputs (slots xs)) schema.tree (answer.map Datum.value)
-
 theorem result (form : Verified p q schema) (valid : FrameOccupancy.Composition.Inputs p.records q.decl (slots xs))
-    (ran : Permitted p q policy mem n xs answer) : Expected schema xs answer := by
-  obtain ⟨out, run, staged⟩ := ran
-  obtain ⟨_, v, ⟨ok, ret⟩, value⟩ := Arithmetic.Conversion.Permitted.program form.program valid run
-  have same : v = answer.map Datum.value := by
-    cases answer with
-    | none => simpa using ok.symm
-    | some x =>
-      cases staged with
-      | value _ slot => exact (ret rfl).symm.trans slot
-  rwa [same] at value
+    (ran : Permitted p q policy mem n xs answer) : Expected schema xs answer :=
+  (result_iff form valid).mp ran
+
+theorem permitted_formula_iff (form : Verified source c.original schema) (valid : Legal c xs) :
+    Permitted source c.original policy mem c.call.arity xs answer ↔ Expected schema xs answer := by
+  rw [arity form]
+  exact result_iff form valid.source
 
 theorem formula_permitted (form : Verified source c.original schema) (valid : Legal c xs)
-    (ran : Permitted source c.original policy mem c.call.arity xs answer) : Expected schema xs answer := by
-  rw [arity form] at ran
-  exact result form valid.source ran
+    (ran : Permitted source c.original policy mem c.call.arity xs answer) : Expected schema xs answer :=
+  (permitted_formula_iff form valid).mp ran
 
 theorem public_formula (form : Verified source c.original schema) (valid : Legal c xs)
     (admit : Admitted c.call ctrl) (ready : Ready c.call dst caller) (stable : c.stable)

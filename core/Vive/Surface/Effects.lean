@@ -14,6 +14,16 @@ def annotation (f : CheckedFunction) : Option (Array Token) :=
 def declaresSpawn (f : CheckedFunction) : Bool :=
   (annotation f).any (·.any (·.text == "spawn"))
 
+/-- In a package the callable declaration sets the bound at call sites.
+    An explicit bound on its implementation also constrains that body. -/
+def implementationForbidsSpawn (f : CheckedFunction) : Bool :=
+  match f.decl.value with
+  | .function d => d.implementationEffects.any fun ts => !ts.any (·.text == "spawn")
+  | _ => false
+
+def bodyNeedsSpawn (required : Std.HashSet String) (f : CheckedFunction) : Bool :=
+  f.effects.contains "spawn" || f.calls.any required.contains
+
 def roots (m : CheckedModule) : List String :=
   let signatures := m.types.signatures.fold (fun ns n s =>
     if s.effects.contains "spawn" then n :: ns else ns) []
@@ -37,7 +47,8 @@ def publish (required publicNames : Std.HashSet String)
     Except String (Array CheckedFunction × Std.HashMap String FunctionType) := do
   let name := f.decl.name.text
   unless required.contains name do return (out.1.push f, out.2)
-  if (f.decl.isPublic || publicNames.contains name || (annotation f).isSome) && !declaresSpawn f then
+  if ((f.decl.isPublic || publicNames.contains name || (annotation f).isSome) && !declaresSpawn f) ||
+      (implementationForbidsSpawn f && bodyNeedsSpawn required f) then
     failAt f.path f.decl.name.toSite "S_EFFECT" "function requires explicit spawn authority"
   let effects := #["spawn"]
   return (out.1.push {f with effects}, out.2.modify name (fun s => {s with effects}))

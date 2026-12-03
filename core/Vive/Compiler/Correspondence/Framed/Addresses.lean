@@ -7,40 +7,59 @@ import Vive.Compiler.Correspondence.Framed.Invocations
 namespace Vive.Compiler.Correspondence.Framed.Address
 open Core Reference
 
-def direct (scope : PlaceScope) : Surface.Expr → Option String
-  | .unary op (.name t) => if op.text == "edit" || op.text == "move" then some (scope.names.place t.text) else none
+def direct (scope : PlaceScope) : Surface.Expr → Option (String × List String)
+  | .unary op arg => if op.text == "edit" || op.text == "move" then scope.path? arg else none
   | _ => none
 
-abbrev At (inv : Invocation) (script : Frame.Script) (sig : Source.Signature) (width : Nat) (source formal : String)
-    (pos slot : Nat) :=
-  inv.Argument sig formal pos slot ∧ Capture.operand script source = .ok (.reg slot) ∧ slot < width ∧
+def key (path : String × List String) := ".".intercalate (path.1 :: path.2)
+
+abbrev Stored (p : Frame.Order.Program) (source : String × List String) (owner slot : Nat) :=
+  Capture.operand p.script source.1 = .ok (.reg owner) ∧ FieldLoan.locate p owner source.2 = .ok (slot,{})
+
+theorem Stored.follows {state : Slots} (h : Stored p source owner slot) :
+    FieldLoan.Follows p state owner source.2 value ↔ state[slot]? = some (some value) := by
+  rw [FieldLoan.Follows.read h.2]
+  unfold readPlace readRoot liveAt
+  cases state[slot]? with
+  | none => simp [Option.join,Bind.bind,Except.bind,throw,throwThe]
+  | some x => cases x <;> simp [Option.join,readFields,Bind.bind,Except.bind,throw,throwThe,pure,Except.pure]
+
+abbrev At (inv : Invocation) (program : Frame.Order.Program) (sig : Source.Signature) (width : Nat)
+    (source : String × List String) (formal : String) (pos slot : Nat) :=
+  inv.Argument sig formal pos slot ∧ (∃ owner, Stored program source owner slot) ∧ slot < width ∧
     ∀ w ∈ inv.windows, w.position ≠ pos
 
-def denotes (inv : Invocation) (script : Frame.Script) (sig : Source.Signature) (width : Nat)
-    (source formal : String) : Bool :=
-  match inv.argument sig formal,Capture.operand script source with
-  | .ok (j,k),.ok (.reg slot) =>
-    decide (slot = k ∧ slot < width ∧ ∀ w ∈ inv.windows, w.position ≠ j)
+def denotes (inv : Invocation) (program : Frame.Order.Program) (sig : Source.Signature) (width : Nat)
+    (source : String × List String) (formal : String) : Bool :=
+  match inv.argument sig formal,Capture.operand program.script source.1 with
+  | .ok (j,k),.ok (.reg owner) =>
+    match FieldLoan.locate program owner source.2 with
+    | .ok (slot,⟨false,[]⟩) => decide (slot = k ∧ k < width ∧ ∀ w ∈ inv.windows, w.position ≠ j)
+    | _ => false
   | _,_ => false
 
-theorem denotes_place {script : Frame.Script} (h : denotes inv script sig width source formal = true) :
-    ∃ pos slot, At inv script sig width source formal pos slot := by
+theorem denotes_place {program : Frame.Order.Program} (h : denotes inv program sig width source formal = true) :
+    ∃ pos slot, At inv program sig width source formal pos slot := by
   unfold denotes at h
   split at h
-  · rename_i pos k slot input key
-    obtain ⟨rfl,rest⟩ := of_decide_eq_true h
-    exact ⟨pos,slot,Invocation.position input,key,rest⟩
+  · rename_i pos k owner arg origin
+    split at h
+    · rename_i slot layout
+      obtain ⟨eq,rest⟩ := of_decide_eq_true h
+      subst slot
+      exact ⟨pos,k,Invocation.position arg,⟨owner,origin,layout⟩,rest⟩
+    · contradiction
   · contradiction
 
-abbrev Valid (plan : InvocationPlan) (inv : Invocation) (s : Frame.Script) (width : Nat) :=
+abbrev Valid (plan : InvocationPlan) (inv : Invocation) (p : Frame.Order.Program) (width : Nat) :=
   ∀ pair ∈ plan.arguments.expanded.zip plan.arguments.inputs,
-    (direct plan.arguments.scope pair.1).all (fun place => place == pair.2.actual &&
-      denotes inv s plan.signature width place pair.2.formal) = true
+    (direct plan.arguments.scope pair.1).all (fun place => key place == pair.2.actual &&
+      denotes inv p plan.signature width place pair.2.formal) = true
 
-theorem Valid.place {plan : InvocationPlan} (valid : Valid plan inv s width) {k : Nat} {term : Surface.Expr} {name : String}
-    (source : plan.arguments.expanded[k]? = some term) (explicit_ : direct plan.arguments.scope term = some name) :
-    ∃ x pos slot, plan.arguments.inputs[k]? = some x ∧ x.actual = name ∧
-      At inv s plan.signature width name x.formal pos slot := by
+theorem Valid.place {plan : InvocationPlan} (valid : Valid plan inv p width) {k : Nat} {term : Surface.Expr} {path : String × List String}
+    (source : plan.arguments.expanded[k]? = some term) (explicit_ : direct plan.arguments.scope term = some path) :
+    ∃ x pos slot, plan.arguments.inputs[k]? = some x ∧ x.actual = key path ∧
+      At inv p plan.signature width path x.formal pos slot := by
   have bound : k < plan.arguments.inputs.length := plan.arguments.count ▸ (List.getElem?_eq_some_iff.mp source).1
   have get := List.getElem?_eq_getElem bound
   have at_ : (plan.arguments.expanded.zip plan.arguments.inputs)[k]? = some (term,plan.arguments.inputs[k]) :=
@@ -93,7 +112,7 @@ theorem Restored.worker (got : Restored inv (restoreParents parents returned) ca
 /-- In the actual call, the formal receives the complete caller slot.
     On return it receives its last corresponding position in the
     reply, with any window parents restored. -/
-theorem At.exchange {inv : Invocation} {current actual returned : Slots} {name : String}
+theorem At.exchange {inv : Invocation} {current actual returned : Slots} {name : String × List String}
     (h : At inv s sig current.size name formal j slot) (callee : CheckedProc)
     (ready : prepareCall current inv.args inv.windows = .ok (some (actual,parents))) :
     (entrySlots callee actual)[j]? = current[slot]? ∧

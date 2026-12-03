@@ -122,7 +122,7 @@ private theorem entry_action {q : Snapshot old} (ins : Inputs lang [] q) (blank 
   have one : Establishes q z (fun _ => True) := by
     have model (σ) : fits z σ = fits q σ := congrArg (fun f : Forest => Fits f.nodes σ) forest
     have g : Growth q z := ⟨params.language.trans ins.language.symm, Nat.le_of_eq width.symm, params.bounded, edges,
-      by rw [pending]; exact fun _ h => h, fun σ m => model σ ▸ m⟩
+      Watching.Tracking.still pending forest, fun σ m => model σ ▸ m⟩
     exact ⟨g, fun σ _ m _ => ⟨σ, (model σ).symm ▸ m, AgreesOn.refl _ _, rfl⟩,
       fun _ _ _ => True.intro⟩
   have sub := (RunsList.block (script_generates script f.result) z params (width.symm ▸ slots.1)).discard

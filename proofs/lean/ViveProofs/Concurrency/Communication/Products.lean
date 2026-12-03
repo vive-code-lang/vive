@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Interleaving.Waiting.Network.Links
+import Vive.Core.Reference.Interleaving.Agreement.Rules
 
 /-! The independent protocol libraries share a product store.
     Two enabled commands from different components commute. For
@@ -11,6 +12,7 @@ open Scheduler (Activation Task World)
 namespace Exchanges
 open Vive.Language (Runtime)
 open Waiting.Network (left right)
+export Vive.Core.Reference.Interleaving.Agreement.Exchanges (next check)
 
 variable {a : Runtime X A C E G} {b : Runtime Y B K F W}
 
@@ -66,25 +68,11 @@ theorem At.right (ok : At b o v e.2 i.2 j.2 g.2) : At (Vive.Link.runtime a b) (.
   exact ⟨(g.1,last),rightStep.mpr ⟨_,last,after,rfl,rfl⟩,rightStep.mpr ⟨_,last,before,rfl,rfl⟩⟩
 
 
-private def next (rt : Runtime X A C E G) (op : A) (x : X) (g : G) (e : E) :=
-  match rt.prim op x g e with
-  | some (.next b y h) => some (b,y,h)
-  | _ => none
-
 private theorem next_iff : next a op x g e = some (tag,y,h) ↔ a.prim op x g e = some (.next tag y h) := by
   cases step : a.prim op x g e <;> simp only [next,step]
   · simp
   rename_i out
   cases out <;> simp
-
-/-- Decide the square at a known store and pair of local permissions. -/
-def check [DecidableEq X] [DecidableEq G] (a : Runtime X A C E G) (o v : A) (e : E) (i j : X) (g : G) :=
-  match next a o i g e,next a v j g e with
-  | some (x,u,h),some (y,z,k) =>
-    match next a v j h e with
-    | some (r,t,n) => decide ((r,t) = (y,z) ∧ next a o i k e = some (x,u,n))
-    | none => false
-  | _,_ => true
 
 theorem checked [DecidableEq X] [DecidableEq G] (ok : check a o v e i j g) : At a o v e i j g := by
   intro x y u z h k s t

@@ -349,30 +349,146 @@ private theorem collect_closed {r : CallRestrictions} {qs : List CheckedProc}
           exact List.mem_append.mpr (.inl (List.mem_map.mpr ⟨c,member,rfl⟩))
       · exact facts _ later ok
 
-/-- Applies after dispatch selection. Linked workers are classified by their
-    supplier's promises. This theorem concerns policy and the checked call
-    graph, not termination or native scheduling. -/
-theorem Checked.callPolicy_closed {p : Checked} (resolved : p.methods = [])
-    (issued : p.callRestrictions [] policy = .ok r) : r.Closed policy p.procs := by
+private theorem sources {p : Checked} (built : p.restrictionGraph policy = .ok g) :
+    ∃ edges, collectBodies policy g.nativeTypes p.procs [] edges = .ok (g.direct,g.edges) := by
+  unfold Checked.restrictionGraph at built
+  obtain ⟨_,_,built⟩ := Result.bind_ok built
+  obtain ⟨_,_,built⟩ := Result.bind_ok built
+  obtain ⟨⟨direct,edges⟩,gathered,output⟩ := Result.bind_ok built
+  cases Except.ok.inj output
+  exact ⟨_,gathered⟩
+
+private theorem graph_result {p : Checked} (issued : p.callRestrictions [] policy = .ok r) :
+    ∃ g, p.restrictionGraph policy = .ok g ∧ dependents g.edges (g.openMethods ++ g.direct) = .ok r.names ∧
+      r.blocked = .ofList r.names ∧ r.nativeTypes = g.nativeTypes := by
   unfold Checked.callRestrictions at issued
   obtain ⟨graph,built,issued⟩ := Result.bind_ok issued
   obtain ⟨known,solved,issued⟩ := Result.bind_ok issued
-  simp [resolved,pure,Except.pure] at issued
-  subst r
-  unfold Checked.restrictionGraph at built
-  obtain ⟨native,_,built⟩ := Result.bind_ok built
-  simp [resolved] at built
-  obtain ⟨⟨direct,edges⟩,gathered,issued⟩ := Result.bind_ok built
-  cases Except.ok.inj issued
-  simp only [RestrictionGraph.resolve,List.nil_append] at solved
-  obtain ⟨excluded,excludes,issued⟩ := Result.bind_ok solved
-  cases Except.ok.inj issued
-  refine (collect_closed gathered ?_).2
+  unfold RestrictionGraph.resolve at solved
+  obtain ⟨names,found,solved⟩ := Result.bind_ok solved
+  cases Except.ok.inj solved
+  refine ⟨graph,built,?_⟩
+  simp only [pure_bind] at issued
+  repeat' first
+    | (cases Except.ok.inj issued; exact ⟨found,rfl,rfl⟩)
+    | split at issued
+    | obtain ⟨_,_,issued⟩ := Result.bind_ok issued
+
+/-- The name restriction is closed over ordinary reachable calls and
+    callbacks even when the graph also has open method dispatch edges. -/
+theorem Checked.restrictions_closed {p : Checked} (issued : p.callRestrictions [] policy = .ok r) :
+    r.blocked = .ofList r.names ∧ r.Closed policy p.procs := by
+  obtain ⟨g,built,closure,names,ty⟩ := graph_result issued
+  obtain ⟨initial,run⟩ := sources built
+  rw [←ty] at run
+  refine ⟨names,(collect_closed run ?_).2⟩
   intro n outside
-  have member : ∀ a, a ∈ Std.HashSet.ofList excluded ↔ a ∈ excluded := by
+  have member : ∀ a, a ∈ r.blocked ↔ a ∈ r.names := by
     intro a
-    rw [Std.HashSet.mem_iff_contains, Std.HashSet.contains_ofList, List.contains_iff_mem]
-  have allowed := unaffected_calls excludes (mt (member n).mpr outside)
-  exact ⟨allowed.1,fun b e => mt (member b).mp (allowed.2 b e)⟩
+    rw [names,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList,List.contains_iff_mem]
+  have allowed := unaffected_calls closure (mt (member n).mpr outside)
+  exact ⟨fun h => allowed.1 (List.mem_append_right _ h),fun b e => mt (member b).mp (allowed.2 b e)⟩
+
+theorem Checked.callPolicy_closed {p : Checked} (_resolved : p.methods = [])
+    (issued : p.callRestrictions [] policy = .ok r) : r.Closed policy p.procs :=
+  (Checked.restrictions_closed issued).2
+
+
+theorem dependents_total {α : Type} [BEq α] [Hashable α] [LawfulBEq α]
+    (edges : List (α × α)) (seeds : List α) : ∃ names, dependents edges seeds = .ok names := by
+  obtain ⟨xs,ok,_⟩ := dependents_least (edges := edges) (seeds := seeds) (allowed := seeds ++ edges.map Prod.fst)
+    (fun {_} m => List.mem_append_left _ m)
+    (fun a b e _ => List.mem_append_right _ (List.mem_map.mpr ⟨(a,b),e,rfl⟩))
+  exact ⟨xs,ok⟩
+
+private theorem bind_total {xs : Result α} {f : α → Result β} (run : ∃ x, xs = .ok x)
+    (next : ∀ x, ∃ y, f x = .ok y) : ∃ z, (xs >>= f) = .ok z := by
+  obtain ⟨x,rfl⟩ := run
+  exact next x
+
+private theorem native_ok (rs : List Record) : ∃ ys, nativeTypes rs = .ok ys := by
+  unfold nativeTypes
+  dsimp only
+  split
+  · exact ⟨_,rfl⟩
+  · simp only [List.forIn_pure_yield_eq_foldl,pure_bind]
+    apply bind_total (dependents_total _ _)
+    exact fun _ => ⟨_,rfl⟩
+
+private theorem violation_ok (q : CheckedProc) (sites : q.callSites.isOk) :
+    ∃ v, q.violation? policy native = .ok v := by
+  unfold CheckedProc.callSites at sites
+  cases flow : q.bodyFlow
+  · rw [flow] at sites; cases sites
+  · unfold CheckedProc.violation?
+    simp only [CheckedProc.filterMapReachable,flow,bind,Except.bind,pure,Except.pure]
+    simp only [←apply_ite (Except.ok (ε := String))]
+    repeat' first | exact ⟨_,rfl⟩ | split
+
+private theorem bodies_ok (qs : List CheckedProc) :
+    (∃ out, collectBodies policy native qs direct edges = .ok out) ↔ ∀ q ∈ qs, q.callSites.isOk := by
+  induction qs generalizing direct edges with
+  | nil => simp [collectBodies]
+  | cons q rest ih =>
+    rw [List.forall_mem_cons]
+    constructor
+    · rintro ⟨_,hit⟩
+      rw [collectBodies] at hit
+      obtain ⟨_,_,more⟩ := Result.bind_ok hit
+      obtain ⟨_,sites,more⟩ := Result.bind_ok more
+      exact ⟨by rw [sites]; rfl,ih.mp ⟨_,more⟩⟩
+    · rintro ⟨yes,all⟩
+      obtain ⟨v,ok⟩ := violation_ok (policy := policy) (native := native) q yes
+      cases e : q.callSites
+      · rw [e] at yes; cases yes
+      rw [collectBodies,ok,e]
+      exact ih.mpr all
+
+private theorem graph_ok (p : Checked) :
+    (∃ g, p.restrictionGraph policy = .ok g) ↔ ∀ q ∈ p.procs, q.callSites.isOk := by
+  have ran : ∃ xs, policy.native p = .ok xs := by
+    unfold CallPolicy.native
+    split
+    · exact ⟨_,rfl⟩
+    · exact native_ok _
+  obtain ⟨native,ok⟩ := ran
+  unfold Checked.restrictionGraph
+  rw [ok]
+  simp only [List.forIn_pure_yield_eq_foldl,pure_bind,←apply_ite (pure (f := Result)),←apply_ite ForInStep.yield]
+  constructor
+  · rintro ⟨_,hit⟩
+    obtain ⟨_,_,more⟩ := Result.bind_ok hit
+    obtain ⟨_,origin,_⟩ := Result.bind_ok more
+    exact (bodies_ok _).mp ⟨_,origin⟩
+  · intro good
+    apply bind_total ⟨_,rfl⟩
+    intro n
+    exact bind_total ((bodies_ok _).mpr good) (fun _ => ⟨_,rfl⟩)
+
+private theorem solved (g : RestrictionGraph) (p : Checked) : ∃ r, g.resolve p [] = .ok r := by
+  exact bind_total (dependents_total _ _) (fun _ => ⟨_,rfl⟩)
+
+/-- When inspecting all checked bodies for a policy, restriction
+    analysis succeeds exactly when the reachability pass succeeds on each body. -/
+theorem Checked.callRestrictions_iff (p : Checked) (policy : CallPolicy) :
+    (∃ r, p.callRestrictions [] policy = .ok r) ↔ ∀ q ∈ p.procs, q.callSites.isOk := by
+  constructor
+  · rintro ⟨_,hit⟩
+    obtain ⟨_,run,_⟩ := Result.bind_ok hit
+    exact (graph_ok _).mp ⟨_,run⟩
+  · intro all
+    unfold callRestrictions
+    apply bind_total ((graph_ok _).mpr all)
+    intro graph
+    apply bind_total (solved graph p)
+    intro known
+    dsimp only
+    split
+    · exact ⟨_,rfl⟩
+    split
+    · exact ⟨_,rfl⟩
+    apply bind_total (dependents_total _ _)
+    intro intrinsic
+    exact bind_total (dependents_total _ _) (fun _ => ⟨_,rfl⟩)
 
 end Vive.Core

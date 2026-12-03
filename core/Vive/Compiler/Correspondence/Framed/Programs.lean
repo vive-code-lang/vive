@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Framed.Boundaries
 import Vive.Compiler.Correspondence.Framed.ClosureFrames
-import Vive.Compiler.Correspondence.Framed.CallSyntax
+import Vive.Compiler.Correspondence.Framed.CallLocations
 import Vive.Compiler.Correspondence.Framed.Conditions
 import Vive.Compiler.Correspondence.Framed.Membership.Syntax
 import Vive.Compiler.Correspondence.Framed.RangeSyntax
@@ -51,8 +51,9 @@ def Program.lines (p : Program) (file : String) : Array Source.Line :=
 def Program.script (p : Program) (s : Frame.Source) (input : Core.Checked) (name origin : String) : Result Frame.Script := do
   let s := {s with signature := p.origin.signature s.signature}
   let counts ← s.resolveCounts (p.ranges.map RangeSite.count)
-  Frame.scriptFrom s input name origin (p.locals.map fun (n, ty) => n ++ ":" ++ ty) (p.lines origin)
+  let script ← Frame.scriptFrom s input name origin (p.locals.map fun (n, ty) => n ++ ":" ++ ty) (p.lines origin)
     p.calculations {} p.reads p.predicates counts
+  return {script with loans := ← outstanding script p.calls}
 
 /-- Names occurring in the enclosing block or its live and vacant
     formals. Quoted names are compared by their decoded spelling. -/

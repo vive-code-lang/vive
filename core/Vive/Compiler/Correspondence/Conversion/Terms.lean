@@ -42,6 +42,12 @@ def FloatTerm.eval (v : Lexical.Inputs) (p : Precision) : FloatTerm → Raw p
   | .binary op x y => op.apply p (x.eval v p) (y.eval v p)
   | .fma x y z => IEEE.fma p (x.eval v p) (y.eval v p) (z.eval v p)
 
+/-- Whether a result may carry a quiet NaN chosen by arithmetic. -/
+def FloatTerm.variableNaN : FloatTerm → Bool
+  | .pattern .. | .ofWord .. => false
+  | .neg t => t.variableNaN
+  | _ => true
+
 inductive Expression where
   | word (value : Term)
   | fp (p : Precision) (value : FloatTerm)

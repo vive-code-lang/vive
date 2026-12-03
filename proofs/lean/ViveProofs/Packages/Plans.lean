@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Packages.Products
+import ViveProofs.Packages.BankWrites.Conflicts
 
 /-! VC-012/013/017. Connect the package driver's actual link plan to
     the concrete instances, per-object dependency closures, public host
@@ -111,6 +112,16 @@ theorem grants (member : (n,b) ∈ out.facts) (defined : l.workers.byName[n]!.de
   rw [←(h.fact.mp member).2]
   exact h.layout.linked defined
 
+/-- An emitted boundary grants exclusive access exactly at the
+    banked byte-view positions that can forward to a conflict. -/
+theorem bank_writes (member : (n,b) ∈ out.facts) (defined : l.workers.byName[n]!.decl.nativeLeaf = none) :
+    ∃ abi, b.body = Body.pack (opaqueBody l.workers.byName[n]! abi) ∧
+      ∀ i, i ∈ abi.byteBankWrites ↔ BankWrites.Required l.workers.graph l.workers.byName l.convention.banked n i := by
+  obtain ⟨_,_,get⟩ := h.layout.facts
+  obtain ⟨abi,auth,shape⟩ := (get n).defined defined
+  obtain ⟨_,ran,positions⟩ := auth.writes
+  exact ⟨abi,(h.fact.mp member).2 ▸ shape,fun i => positions.symm ▸ BankWrites.required_iff ran⟩
+
 theorem banks : n ∈ out.bankRoots ↔ BankRoots.Required out.nodes
     (BankRoots.sources l.workers objects) (hostOnly closed exports archive) selection n := by
   rw [h.units.banks,h.units.nodes,h.layout.required]
@@ -141,12 +152,28 @@ theorem omitted (skip : ¬Layout.Requested selection n) : ∀ r ∈ out.units, r
   · obtain ⟨e,used,name⟩ := h.hosts.mp ⟨r,mem,host,same⟩
     exact skip (name ▸ used.2.2)
 
-theorem public_entry (selected : Selected exports selection e) (bound : e.name ∈ rootsFor selection exports) :
+
+theorem host_binding (picked : Selected exports selection e) :
+    e.name ∈ out.reads ∧ ∃ src body, p.findProc? e.name = some src ∧
+      l.workers.root e.name = workerSymbol p.records src (Instances.concrete e.name) ∧
+      l.workers.byName[l.workers.root e.name]? = some body := by
+  obtain ⟨_,_,b⟩ := h.layout.sources
+  have present := h.layout.host picked.1 picked.2.1 picked.2.2
+  obtain ⟨need,rest⟩ := b.binding_origin present
+  rw [h.units.sources,b.reads_iff]
+  exact ⟨⟨_,need,rfl⟩,rest⟩
+
+theorem selected_entry (picked : Selected exports selection e) :
     ∃ source r u, p.findProc? e.name = some source ∧ Included out r u ∧ HostRecipe.Certificate l o e r u ∧
       r.roots = [(workerSymbol p.records source (Instances.concrete e.name),e.symbol)] := by
-  obtain ⟨src,_,find,symbol,_⟩ := h.layout.entry bound
-  obtain ⟨r,u,pair,cert⟩ := h.units.host (h.host_request.mpr selected)
+  obtain ⟨_,src,_,find,symbol,_⟩ := h.host_binding picked
+  obtain ⟨r,u,pair,cert⟩ := h.units.host (h.host_request.mpr picked)
   exact ⟨src,r,u,find,pair,cert,by rw [cert.roots,HostRecipe.root,Workers.exportRoot,symbol]⟩
+
+theorem public_entry (selected : Selected exports selection e) (_bound : e.name ∈ rootsFor selection exports) :
+    ∃ source r u, p.findProc? e.name = some source ∧ Included out r u ∧ HostRecipe.Certificate l o e r u ∧
+      r.roots = [(workerSymbol p.records source (Instances.concrete e.name),e.symbol)] :=
+  h.selected_entry selected
 
 theorem stateless (entry : Selected exports selection e) (inline : e.headerInline) :
     ∀ n, HostRecipe.Needed l e n → HostRecipe.Stateless l e n := by
@@ -159,6 +186,18 @@ end Certificate
 theorem published (ran : plan p exports trusted summaries optimize objects archive debugDirs? closed selection = .ok out) :
     Host out n ↔ ∃ e, Selected exports selection e ∧ e.symbol = n :=
   let ⟨_,_,_,h⟩ := planned ran; h.hosts
+
+/-- Every selected host is bound to a concrete source in the reads,
+    including hosts reached through another selected anchor. -/
+theorem compiled_host {req : LinkRequest} (ran : req.compile us = .ok out) :
+    ∃ p, link us = .ok p ∧ ∀ e, Selected req.exports req.selection e →
+      ∃ src r, e.name ∈ out.reads ∧ p.findProc? e.name = some src ∧ r ∈ out.units ∧ r.host ∧
+        r.symbol = e.symbol ∧ r.entryRanges = e.entryRanges ∧
+          r.roots = [(workerSymbol p.records src (Instances.concrete e.name),e.symbol)] := by
+  obtain ⟨p,_,_,_,loaded,cert⟩ := compiled ran
+  refine ⟨p,loaded,fun e picked => ?_⟩
+  obtain ⟨src,r,_,find,mem,form,roots⟩ := cert.selected_entry picked
+  exact ⟨src,r,(cert.host_binding picked).1,find,mem.1,form.host,form.symbol,form.ranges,roots⟩
 
 /-- A full request always binds its host root. Its public recipe retains
     the caller's external symbol and the exact declared scalar bounds. -/

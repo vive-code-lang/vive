@@ -38,45 +38,63 @@ def Executes (e : Session σ) (driver : Hosted.Driver σ) (i : Nat) (t : Task) (
   Waiting.blocked e.cfg w.protocols t i = false ∧ Answers e driver i t w host ∧
     ∃ u z, History e driver t (w,host) [i] u z
 
+theorem delivered (asked : e.inspect i t w = .ok (t,w,some r))
+    (got : r.reply driver host = .ok (some out,after)) (allowed : e.permits r host (some out) after)
+    (local_ : Waiting.blocked e.cfg w.protocols t i = false) : Executes e driver i t w host := by
+  refine ⟨local_,?_⟩
+  constructor
+  · intro r seen; cases asked.symm.trans seen; exact ⟨out,after,got⟩
+  · cases External.interaction asked with
+    | @call _ _ k _ use_ =>
+      refine ⟨(k (some out)).1,((k (some out)).2,after),.step ?_ ?_ .empty⟩
+      · intro _ _ _ seen reply
+        cases asked.symm.trans seen
+        cases got.symm.trans reply
+        exact allowed
+      · rw [External.Session.step,use_,got]
+        rfl
+
+theorem internal (known : e.inspect i t w = .ok (u,v,none))
+    (local_ : Waiting.blocked e.cfg w.protocols t i = false) : Executes e driver i t w host := by
+  refine ⟨local_,?_⟩
+  have absent : Answers e driver i t w host := by intro r seen; cases known.symm.trans seen
+  refine ⟨absent,?_⟩
+  cases External.interaction known with
+  | local_ act =>
+    refine ⟨_,_,.step ?_ (act driver host) .empty⟩
+    intro _ _ _ seen _
+    cases known.symm.trans seen
+
 theorem Opportunity.executed (yes : Opportunity e env res i t w) (ok : Responsive e driver env res i t w host)
     (local_ : Waiting.blocked e.cfg w.protocols t i = false) : Executes e driver i t w host := by
   refine ⟨local_,?_⟩
   rcases yes with ⟨u,v,known⟩ | ⟨who,a,req,pick,here,asked,enabled⟩
-  · have absent : Answers e driver i t w host := by intro r seen; cases known.symm.trans seen
-    refine ⟨absent,?_⟩
-    cases External.interaction known with
-    | local_ act =>
-      refine ⟨_,_,.step ?_ (act driver host) .empty⟩
-      intro _ _ _ seen _
-      cases known.symm.trans seen
+  · exact (internal known local_).2
   · obtain ⟨out,after,got,allowed⟩ := ok req pick here enabled
-    constructor
-    · intro r seen; cases asked.symm.trans seen; exact ⟨out,after,got⟩
-    · cases External.interaction asked with
-      | @call _ _ k _ use_ =>
-        refine ⟨(k (some out)).1,((k (some out)).2,after),.step ?_ ?_ .empty⟩
-        · intro _ _ _ seen reply
-          cases asked.symm.trans seen
-          cases got.symm.trans reply
-          exact allowed
-        · rw [External.Session.step,use_,got]
-          rfl
+    exact (delivered asked got allowed local_).2
 
 variable {p : Checked} {plan : Plan p name src} {env : Handles} {bond : σ → External.Credit}
 
-theorem Plan.offers (need : External.Needs plan.worker.method p plan.worker.root env.inputs mem (bond host))
+theorem Plan.sweep (need : External.Needs plan.worker.method p plan.worker.root env.inputs mem (bond host))
     (begin : rel host {}) (ran : plan.worker.history bond driver cfg policy allow env.inputs mem host ticks t w after)
-    (model : plan.models env rel bond driver cfg policy allow mem host ticks) (live_ : phase t = .live) (start : Nat) :
-    ∃ res, rel after res ∧ ∃ i, window t start i ∧ Waiting.blocked cfg w.protocols t i = false ∧
+    (model : plan.models env rel bond driver cfg policy allow mem host ticks) (live_ : phase t = .live) (choices : Sweeps allowed t) :
+    ∃ res, rel after res ∧ (∀ i, Waiting.blocked cfg w.protocols t i = false) ∧ ∃ i, allowed i ∧
       Opportunity (plan.worker.environment cfg policy allow bond) env res i t w := by
   have m := Plan.simulates need begin ran model
   have code := known need ran
   have ready := (Fairness.initial need).after ran
   have local_ (i) := m.no_protocol_wait (cfg := cfg) (shared_ := w.protocols) (i := i) code
   obtain ⟨abstract,actual,run,map,same⟩ := m
-  obtain ⟨i,within,enabled⟩ := opportunity (e := plan.worker.environment cfg policy allow bond)
-    run map code ready.valid live_ (window_sweeps (ready.tree .empty live_) start)
-  exact ⟨_,same,i,within,local_ i,enabled⟩
+  exact ⟨_,same,local_,opportunity run map code ready.valid live_ choices⟩
+
+theorem Plan.offers (need : External.Needs plan.worker.method p plan.worker.root env.inputs mem (bond host))
+    (begin : rel host {}) (ran : plan.worker.history bond driver cfg policy allow env.inputs mem host ticks t w after)
+    (model : plan.models env rel bond driver cfg policy allow mem host ticks) (live_ : phase t = .live) (start : Nat) :
+    ∃ res, rel after res ∧ ∃ i, window t start i ∧ Waiting.blocked cfg w.protocols t i = false ∧
+      Opportunity (plan.worker.environment cfg policy allow bond) env res i t w := by
+  have safe := (Fairness.initial need).tree ran live_
+  obtain ⟨res,same,local_,i,in_,yes⟩ := Plan.sweep need begin ran model live_ (window_sweeps safe start)
+  exact ⟨res,same,i,in_,local_ i,yes⟩
 
 theorem Plan.no_deadlock (need : External.Needs plan.worker.method p plan.worker.root env.inputs mem (bond host))
     (begin : rel host {}) (ran : plan.worker.history bond driver cfg policy allow env.inputs mem host ticks t w after)

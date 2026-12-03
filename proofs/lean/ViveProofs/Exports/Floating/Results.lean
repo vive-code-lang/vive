@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Exports.Floating.Transfer
+import ViveProofs.Exports.Floating.Mathematics
 
 /-!
 # Public numerical outcomes on the original selected graph
@@ -83,11 +83,14 @@ theorem permitted_result (h : Legal c xs) (admit : Admitted c.call ctrl) (ready 
     (stable : c.stable) (target : Renderer.Floating.Group.Requires c.call.image platform)
     (ran : run c.call ctrl platform xs dst caller fuel = .returned status store) :
     ∃ v, Published caller dst v status store ∧ Permitted source c.original policy mem c.call.arity xs v := by
-  rcases Bool.or_eq_true_iff.mp stable with same|one
-  · obtain ⟨v, ok, pub, out⟩ := allowed (policy := policy) (mem := mem) admit ready h.target target ran
-    exact ⟨v, ⟨ok, pub⟩, direct c.path c.found c.call.image.selected same out⟩
-  · obtain ⟨v, pub, out⟩ := (unique_iff (policy := policy) (mem := mem) h admit ready one target _ _).mp ⟨fuel, ran⟩
-    exact ⟨v, pub, out.permitted⟩
+  obtain ⟨v, ok, pub, out⟩ := allowed (policy := policy) (mem := mem) admit ready h.target target ran
+  rcases Bool.or_eq_true_iff.mp stable with simple|common
+  · rcases Bool.or_eq_true_iff.mp simple with same|one
+    · exact ⟨v, ⟨ok, pub⟩, direct c.path c.found c.call.image.selected same out⟩
+    · obtain ⟨v, pub, out⟩ := (unique_iff (policy := policy) (mem := mem) h admit ready one target _ _).mp ⟨fuel, ran⟩
+      exact ⟨v, pub, out.permitted⟩
+  · obtain ⟨form, _⟩ := Option.isSome_iff_exists.mp common
+    exact ⟨v, ⟨ok,pub⟩, (optimized_iff form h).mpr out⟩
 
 theorem forward_result (h : Legal c xs) (admit : Admitted c.call ctrl) (ready : Ready c.call dst caller)
     (stable : c.stable) (target : Renderer.Floating.Group.Requires c.call.image platform) (forward : c.call.image.Forward)

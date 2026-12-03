@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Diagnostics.Debug.Rewrite
+import ViveProofs.Diagnostics.Debug.Order
+import ViveProofs.Diagnostics.Debug.Refinement
 
 /-! VC-018. Call pruning retains a subsequence of the input declaration
     list. Refining a bank restore or parallel continuation can change
@@ -7,14 +8,14 @@ import ViveProofs.Diagnostics.Debug.Rewrite
 namespace ViveProofs.Diagnostics.Debug.CallPruning
 open Vive.Core Optimizer
 
-def declarations (xs : List CheckedProc) := xs.map (·.decl)
-
-theorem reachable (run : Calls.reachable g root = .ok out) :
-    (declarations out.procs).Sublist (declarations g.procs) := by
+theorem filtered (run : Calls.reachable g root = .ok out) : Order g.procs out.procs := by
   unfold Calls.reachable at run
   obtain ⟨_,_,run⟩ := Result.bind_ok run
   cases Except.ok.inj run
-  exact (List.filter_sublist).map _
+  exact Order.ofSublist List.filter_sublist
+
+theorem reachable (run : Calls.reachable g root = .ok out) :
+    (declarations out.procs).Sublist (declarations g.procs) := (filtered run).sublist
 
 theorem refined (done : Calls.refine q possible fresh returns = .ok next) : (next.getD q).decl = q.decl := by
   unfold Calls.refine at done
@@ -30,23 +31,7 @@ theorem refined (done : Calls.refine q possible fresh returns = .ok next) : (nex
     exact same
   · cases done; rfl
 
-private theorem appended {σ : Type} {initial final : σ} (view : σ → Array CheckedProc)
-    {step : CheckedProc × Nat → σ → Result (ForInStep σ)}
-    (keep : ∀ x acc tr, step x acc = .ok tr → ∃ y, tr = .yield y ∧
-      declarations (view y).toList = declarations (view acc).toList ++ [x.1.decl])
-    {xs : List CheckedProc} {i : Nat} (done : forIn (xs.zipIdx i) initial step = .ok final) :
-    declarations (view final).toList = declarations (view initial).toList ++ declarations xs := by
-  induction xs generalizing initial i with
-  | nil => cases done; simp [declarations]
-  | cons x xs ih =>
-    rw [List.zipIdx_cons,List.forIn_cons] at done
-    obtain ⟨_,first,tail⟩ := Result.bind_ok done
-    obtain ⟨_,rfl,same⟩ := keep _ _ _ first
-    rw [ih tail,same]
-    simp [declarations]
-
-theorem swept (done : Calls.sweep root fresh g fuel = .ok plan) :
-    (declarations plan.graph.procs).Sublist (declarations g.procs) := by
+theorem ordered (done : Calls.sweep root fresh g fuel = .ok plan) : Order g.procs plan.graph.procs := by
   induction fuel generalizing g with
   | zero =>
     rw [Calls.sweep] at done <;> try simp
@@ -55,27 +40,30 @@ theorem swept (done : Calls.sweep root fresh g fuel = .ok plan) :
   | succ n ih =>
     rw [Calls.sweep] at done
     obtain ⟨state,loop,done⟩ := Result.bind_ok done
-    have same : declarations state.snd.toList = declarations g.procs := by
-      have seq := appended (initial := (⟨false,#[]⟩ : MProd Bool (Array CheckedProc))) MProd.snd (done := loop)
+    have same : Order g.procs state.snd.toList := by
+      have seq := Order.loop (initial := (⟨false,#[]⟩ : MProd Bool (Array CheckedProc))) MProd.snd (done := loop)
       apply seq
       intro ⟨q,id⟩ acc tr ran
       obtain ⟨next,update,ran⟩ := Result.bind_ok ran
       cases Except.ok.inj ran
-      exact ⟨_,rfl,by simp [declarations,refined update]⟩
+      exact ⟨_,next.getD q,rfl,by simp,refined update,Refinement.refined update⟩
     obtain ⟨changed,rows⟩ := state
     dsimp only at done same
     split at done
     · obtain ⟨_,reduces,done⟩ := Result.bind_ok done
       simp only [bind_pure] at done
-      have kept := (ih done).trans (reachable reduces)
-      rw [← same]
-      exact kept
+      exact same.trans ((filtered reduces).trans (ih done))
     · cases done
       exact .refl _
 
-theorem calls (done : Optimizer.calls g root fresh = .ok plan) :
-    (declarations plan.graph.procs).Sublist (declarations g.procs) := by
+theorem swept (done : Calls.sweep root fresh g fuel = .ok plan) :
+    (declarations plan.graph.procs).Sublist (declarations g.procs) := (ordered done).sublist
+
+theorem selected (done : Optimizer.calls g root fresh = .ok plan) : Order g.procs plan.graph.procs := by
   obtain ⟨_,reduces,loop⟩ := Result.bind_ok done
-  exact (swept loop).trans (reachable reduces)
+  exact (filtered reduces).trans (ordered loop)
+
+theorem calls (done : Optimizer.calls g root fresh = .ok plan) :
+    (declarations plan.graph.procs).Sublist (declarations g.procs) := (selected done).sublist
 
 end ViveProofs.Diagnostics.Debug.CallPruning

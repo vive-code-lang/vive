@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Rendered.Profiles
-import Vive.C.Scalar.Motion.Unit
+import Vive.C.Scalar.Motion.Combined
 
 namespace Vive.Compiler.Rendered.Motion
-open C.Scalar.Motion (strategy)
+open C.Scalar.Motion.Combined (strategy)
 
 abbrev Selected := @Profiles.Selected strategy
 abbrev pair (cold : Target.Selected false emission proof) := Profiles.pair strategy cold

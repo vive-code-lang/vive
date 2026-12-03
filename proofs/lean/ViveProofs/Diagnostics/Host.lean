@@ -42,7 +42,7 @@ structure HostSite (input : Checked) (root : String) (inputs : List HostInput) (
   site : frame.proc.code[frame.pc]? = some .fault
   visit : FaultVisit specialized.declineAssembly proc args policy fuel initial final msg frame
   row : Sites.FaultRow input root frame.proc frame.pc
-  message : msg = s!"{row.line.location}: fault in procedure '{frame.proc.decl.name}'"
+  message : msg = s!"{row.line.location}: fault in procedure '{frame.proc.decl.sourceName}'"
 
 /-- Every fault in a successful public host report identifies its
     visited worker, resolver PC and actual `fault` source row, with

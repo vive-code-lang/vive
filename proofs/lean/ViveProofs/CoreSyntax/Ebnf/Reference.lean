@@ -4,6 +4,8 @@ import ViveProofs.CoreSyntax.Ebnf.Storage
 import ViveProofs.CoreSyntax.Ebnf.Instructions
 import ViveProofs.CoreSyntax.Ebnf.Slots
 import ViveProofs.CoreSyntax.Ebnf.ByteFields
+import ViveProofs.CoreSyntax.Ebnf.Frame
+import ViveProofs.CoreSyntax.File.Source
 
 /-! A successful link supplies the maintained productions together
     with the hypotheses of the parser correspondence theorems. -/
@@ -20,6 +22,7 @@ structure Reference (markdown : String) where
   types : Grammar.Supplies rules constructors
   fields : Grammar.Supplies rules slots
   bytes : ByteRules rules
+  frames : FrameRules rules
 
 private def witness (part : String) (p : Prop) [Decidable p] : Except String (PLift p) :=
   if h : p then .ok ⟨h⟩ else .error ("unrecognized Core " ++ part)
@@ -36,7 +39,8 @@ def link (markdown : String) : Except String (Reference markdown) := do
     let t ← Grammar.supply rules constructors
     let slots ← Grammar.supply rules slots
     let b ← witness "bytefields" (ByteRules rules)
-    return ⟨rules,read_iff.mp result,v.down,e.down,s.down,f.down,n.down,t.down,slots.down,b.down⟩
+    let schemas ← witness "frame declarations" (FrameRules rules)
+    return ⟨rules,read_iff.mp result,v.down,e.down,s.down,f.down,n.down,t.down,slots.down,b.down,schemas.down⟩
 
 namespace Reference
 open Vive.Core
@@ -68,6 +72,18 @@ def readByteFields (r : Reference md) (source : String) :
   match h : ByteFields.parse (Vive.Source.tokens source) with
   | .error msg => .error msg
   | .ok out => .ok ⟨out,_,(Unicode.tokens_iff source).mp rfl,(r.bytes.bytefields_iff).mp h⟩
+
+/-- Certify the frame declarations in a physical Core file with
+    their ordered schema semantics and maintained EBNF productions. -/
+def readFrames (r : Reference md) (source : String) (file : Option String := none) :
+    Result {out : List Vive.FrameSyntax.Frame // ∃ m, File.Physical source file m ∧
+      Schemas.Collection [m] out ∧ FrameRules.Conforms r.rules [m]} := do
+  let m ← File.certify source file
+  match h : Vive.Frontend.Layouts.frames [m.val] with
+  | .error msg => .error msg
+  | .ok out =>
+    have ok := Schemas.frames_iff.mp h
+    .ok ⟨out,m.val,m.property.1,ok,r.frames.conforms ok⟩
 
 end Reference
 end ViveProofs.CoreSyntax.Ebnf

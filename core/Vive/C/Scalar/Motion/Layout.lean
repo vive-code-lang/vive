@@ -46,7 +46,7 @@ def propose (h c : Worker) : Plan :=
   let keys := all.map Memo.key
   let seeds := regions.map fun (stem,ms) =>
     (stem ++ "_motion_init", ((ms.flatMap (sources ·.expr)).filter (!keys.contains ·)).eraseDups)
-  let inputs := requirements h assigned seeds
+  let inputs := requirements h (produces h) seeds
   let saved := recorded h regions
   let copies := copyRequests h all
   ⟨keys,fun pc => ⟨inputs.getD pc [],saved.getD pc [] ++ copies.getD pc []⟩,coordinate h c⟩

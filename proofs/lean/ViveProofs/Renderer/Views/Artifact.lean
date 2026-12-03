@@ -50,8 +50,9 @@ theorem source_to_c (e : a.Entry m values args) (run : Completed source a.origin
     ∃ fuel status slots, C.Views.Program.invoke a.product.unit.definitions a.header.wrapper.target fuel args m.regions = .returned status slots final.regions ∧
       a.represents status slots result final ∧ Interleaving.Confined (footprint a.image.definition.worker.params args) m final := by
   obtain ⟨fuel,res,ran,seen⟩ := (completed_path a.path a.selected a.image.found e.original).mp run
+  obtain ⟨res,ran,seen⟩ := (Group.sameResult a.fields a.image.found policy values m fuel).mp ⟨res,ran,seen⟩
   obtain ⟨_,typed⟩ := a.typed
-  have agree := Group.validated (policy := policy) a.image typed e.target e.holds fuel
+  have agree := Group.validatedWith (policy := policy) a.image typed e.target e.holds fuel
   rw [ran] at agree
   cases c : C.Views.Program.invoke a.product.unit.definitions a.header.wrapper.target fuel args m.regions <;> rw [c] at agree
   case running => contradiction
@@ -66,16 +67,17 @@ theorem c_to_source (e : a.Entry m values args) (policy : RunPolicy)
     ∃ result final, Completed source a.original policy values m result final ∧
       heap = final.regions ∧ a.represents status out result final ∧ Interleaving.Confined (footprint a.image.definition.worker.params args) m final := by
   obtain ⟨_,typed⟩ := a.typed
-  have agree := Group.validated (policy := policy) a.image typed e.target e.holds fuel
+  have agree := Group.validatedWith (policy := policy) a.image typed e.target e.holds fuel
   rw [run] at agree
   obtain ⟨logical,final,ran,promised,rfl,held,edit⟩ := agree
-  exact ⟨_,final,(completed_path a.path a.selected a.image.found e.original).mpr ⟨fuel,_,ran,rfl⟩,
+  obtain ⟨_,src,seen⟩ := (Group.sameResult a.fields a.image.found policy values m fuel).mpr ⟨_,ran,rfl⟩
+  exact ⟨_,final,(completed_path a.path a.selected a.image.found e.original).mpr ⟨fuel,_,src,seen⟩,
     rfl,⟨logical,rfl,promised,held⟩,edit⟩
 
 theorem defined (e : a.Entry m values args) (policy : RunPolicy) (fuel : Nat) :
     C.Views.Program.invoke a.product.unit.definitions a.header.wrapper.target fuel args m.regions ≠ .undefined := by
   obtain ⟨_,typed⟩ := a.typed
-  have agree := Group.validated (policy := policy) a.image typed e.target e.holds fuel
+  have agree := Group.validatedWith (policy := policy) a.image typed e.target e.holds fuel
   intro failed
   rw [failed] at agree
   exact agree

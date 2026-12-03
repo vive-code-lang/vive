@@ -4,6 +4,7 @@ import ViveProofs.Inference.Anchors
 import ViveProofs.Inference.Shadowing
 import ViveProofs.Inference.Discovery.Examples
 import ViveProofs.Inference.Discovery.Replacement.Finish
+import ViveProofs.Inference.Discovery.Projection
 import ViveProofs.Inference.Headers.Decide
 import ViveProofs.Inference.Persistence.Admission
 import ViveProofs.Inference.Persistence.Published
@@ -11,8 +12,7 @@ import ViveProofs.Inference.Templates.Packed
 import ViveProofs.Inference.Templates.Original
 import ViveProofs.Inference.Templates.Purity.Sites
 import ViveProofs.Inference.Package.Archive.Producer
-import ViveProofs.Inference.Package.Workers.Inputs
-import ViveProofs.Inference.Package.Workers.Required
+import ViveProofs.Inference.Package.Workers.Publication
 import ViveProofs.Inference.Templates.Termination
 
 /-! Surface constraint generation for the scalar expression fragment of
@@ -150,13 +150,26 @@ import ViveProofs.Inference.Templates.Termination
 
     `Package.Workers.load_iff` identifies exactly which external
     units join the consumer's sources and which public schemes
-    receive consumer-specific symbols. `Templates.checkUnits_instances`
+    receive consumer-specific symbols. `Workers.transmitted` follows the
+    original archived declaration through this load, proving its
+    complete header is preserved at the canonical package key.
+    `Templates.checkUnits_instances`
     carries the entire typed instance report through the ordinary
     effects and ownership pipeline. `Workers.arguments_iff` shows
     that its physical naming function distinguishes exactly the
     declaration and nominal argument keys within a consumer.
     `Workers.consumer_apart` separates public instances across
-    consumer packages.
+    consumer packages. `Workers.Requests.lowered` locates the
+    primary declaration with this symbol in the emitted unit
+    of every request after body lowering and helper sharing.
+    `Workers.prepare_workers` follows every requested worker
+    through the package's physical layout selection and local
+    file routing. The compiler supplies its ABI and imported
+    target tables, both free of reserved keys. `Placement.same`
+    and `WorkerFile.different` characterize the symbols of the
+    actual emitted procedures. `Workers.package_transfer` connects
+    a prepared producer's logical output to its consumer's
+    parser, linked declaration and complete instance report.
 
     `Package.Intervals.checkScheme_canonical` proves the published
     requirements are normalized and satisfiable on legal intervals.

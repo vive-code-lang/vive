@@ -26,8 +26,11 @@ private theorem attach (names : Option FileNames) (raw : Module) (deps : List St
   | none => exact ⟨rfl,(Linked.refl raw).each⟩
   | some names => exact ⟨(link names raw).file,(link names raw).each⟩
 
-theorem moduleAt (reader : Reads files path) (read : files.moduleAt path text = .ok unit) :
-    ∃ raw, parseAt files path text = .ok raw ∧ Linked raw unit := by
+def relink (files : Files) (path : String) (raw : Module) : Module :=
+  {(files.names[path]?).elim raw (·.link raw) with dependencies := files.dependencies[path]?.getD []}
+
+theorem moduleAt_linked (reader : Reads files path) (read : files.moduleAt path text = .ok unit) :
+    ∃ raw, parseAt files path text = .ok raw ∧ unit = relink files path raw := by
   cases imp : files.frameImports[path]? <;>
     simp only [Files.moduleAt,reader.frame,reader.braces,Option.isNone_none,if_true,imp,pure_bind] at read
   all_goals
@@ -35,7 +38,12 @@ theorem moduleAt (reader : Reads files path) (read : files.moduleAt path text = 
     refine ⟨raw,by simpa [parseAt,imp] using input,?_⟩
     try obtain ⟨_,_,remaining⟩ := Result.bind_ok remaining
     cases Except.ok.inj remaining
-    exact attach _ _ _
+    rfl
+
+theorem moduleAt (reader : Reads files path) (read : files.moduleAt path text = .ok unit) :
+    ∃ raw, parseAt files path text = .ok raw ∧ Linked raw unit := by
+  obtain ⟨raw,source,rfl⟩ := moduleAt_linked reader read
+  exact ⟨raw,source,attach _ _ _⟩
 
 /-- The issuing declaration and instruction prior to lexical name
     substitution, with the original ordinal inside the declaration. -/
@@ -50,18 +58,24 @@ structure Command (files : Files) (path text : String) (i : Nat) (line : Line) w
   location : line.location = (Vive.Frontend.locatedLine (unit.file.getD "") row).location
   explicit_ : command row.words = ["fault"]
 
-theorem fromModule (r : CoreSyntax.Linked.SourceFault modules p pc row)
+theorem source (r : CoreSyntax.Linked.SourceFault modules p pc row)
     (mode : Reads files path) (read : files.moduleAt path text = .ok r.unit) :
-    Nonempty (Command files path text r.index row) := by
+    ∃ c : Command files path text r.index row, Name c.declaration p.sourceName := by
   obtain ⟨raw,parse_,linked⟩ := moduleAt mode read
   obtain ⟨d,mem,before⟩ := linked.each _ r.authored
   obtain ⟨proc,present,_⟩ := r.worker.identity
   have form := before.form (by rw [present];rfl) r.form
   obtain ⟨ln,idx,orig⟩ := before.rows _ _ r.selected
-  refine ⟨⟨raw,parse_,d,mem,form,ln,idx,?_,?_⟩⟩
+  refine ⟨⟨raw,parse_,d,mem,form,ln,idx,?_,?_⟩,before.name (.worker r.worker)⟩
   · rw [r.location]
     simp only [Vive.Frontend.locatedLine,linked.file,orig.number,orig.file]
   · rw [←orig.kept.explicit_ r.explicit_]
     exact r.explicit_
+
+theorem fromModule (r : CoreSyntax.Linked.SourceFault modules p pc row)
+    (mode : Reads files path) (read : files.moduleAt path text = .ok r.unit) :
+    Nonempty (Command files path text r.index row) := by
+  obtain ⟨cmd,_⟩ := source r mode read
+  exact ⟨cmd⟩
 
 end ViveProofs.Diagnostics.Captured

@@ -31,6 +31,14 @@ theorem kind (env : TypeNames) (sig : d.procedure = some p) (kw : d.words.head? 
   · exact kw
   · exact lead kw ok
 
+theorem append_rows (env : TypeNames) (sig : d.procedure = some p) (rows : Array Line) :
+    env.declaration {d with body := rows} = {env.declaration d with body := rows} := by
+  unfold TypeNames.declaration
+  simp only [Id.run,sig,span_eq,pure_bind]
+  split
+  · rw [←sig]; rfl
+  · rfl
+
 theorem extends_body (env : TypeNames) (sig : d.procedure = some p) :
     env.declaration (extended d line) = extended (env.declaration d) line := by
   unfold TypeNames.declaration extended
@@ -54,6 +62,15 @@ theorem header (env : TypeNames) (d : Declaration) : (env.coreBody d).header = d
 theorem block (env : TypeNames) (d : Declaration) : ProcedureBlock (env.coreBody d) ↔ ProcedureBlock d := by
   unfold ProcedureBlock Declaration.words
   rw [header]
+
+theorem named (env : TypeNames) (d : Declaration) : NamedBlock (env.coreBody d) ↔ NamedBlock d := by
+  unfold NamedBlock FrameBlock ProcedureBlock Declaration.words
+  rw [header]
+
+theorem without_procedure (env : TypeNames) (none_ : d.procedure = none) : env.coreBody d = d := by
+  unfold TypeNames.coreBody
+  simp only [Id.run,none_]
+  split <;> rfl
 
 end ViveProofs.CoreSyntax.File.Names
 

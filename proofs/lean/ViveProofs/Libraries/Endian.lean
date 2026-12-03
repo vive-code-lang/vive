@@ -60,7 +60,7 @@ theorem Certificate.read (c : Certificate s root f .read) (r : Request) (valid :
 
 theorem Certificate.write (c : Certificate s root f .write) (r : Request) (valid : r.good) (room : r.room) (fit : r.fits) :
     Publishes c r 0 r.width (stored f r) ∧ Library.Bytes.Edited r.view r.mem (stored f r) (edits f r) :=
-  ⟨by simpa [Publishes,mode,output,final,valid,room,fit,returned] using c.executes r,edited r.backed room⟩
+  ⟨by simpa [Publishes,mode,output,final,valid,room,fit,returned] using c.executes r,edited (Request.live valid room) room⟩
 
 theorem readAfterWrite (writer : Certificate s a f .write) (reader : Certificate s b f .read)
     (r : Request) (valid : r.good) (room : r.room) (fit : r.fits) :

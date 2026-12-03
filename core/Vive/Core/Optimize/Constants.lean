@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.SSA.Build
+import Vive.Core.Optimize.Sites
 import Vive.Analysis.WordFacts
-import Vive.Core.SSA.Coalescing
 import Vive.Core.SSA.Arguments
 import Vive.Core.Optimize.Effects
 import Vive.Core.Instantiation.Callees
@@ -163,6 +162,67 @@ theorem Plan.materialize_decl (p : Plan q) (inputs : InputPlan) :
   unfold Plan.materialize
   dsimp only [Id.run,bind,pure,Id.instMonad]
   split <;> first | rfl | (split <;> rfl)
+
+
+private theorem revised (ok : rewrite g pc s raw = (op,true)) : ¬Explicit op := by
+  unfold rewrite at ok
+  dsimp only [Id.run,bind,pure,Id.instMonad] at ok
+  intro tag
+  repeat' first
+    | solve | cases (Prod.mk.inj ok).1; cases tag
+    | solve | cases (Prod.mk.inj ok).2
+    | split at ok
+
+private theorem changed (h : (rewrite g pc s raw).2 = true) : ¬Explicit (rewrite g pc s raw).1 :=
+  revised (Prod.ext rfl h)
+
+private theorem saved (ok : savedPair code op = some ins) : ¬Explicit ins := by
+  unfold savedPair at ok
+  split at ok <;> try contradiction
+  obtain ⟨val,_,ok⟩ := Option.bind_eq_some.mp ok
+  split at ok <;> try contradiction
+  obtain ⟨_,_,ok⟩ := Option.bind_eq_some.mp ok
+  cases Option.some.inj ok
+  intro tag
+  cases tag
+
+private theorem emitted (q : CheckedProc) (inputs : String → List Nat) (flag : Bool)
+    (old : SourcePC q.code code) :
+    SourcePC q.code (match SSA.coalesce q code with
+      | some new_ => q.withCode new_ inputs
+      | _ => if flag then q.withCode code inputs else q).code := by
+  cases h : SSA.coalesce q code
+  · cases flag
+    · exact .refl _
+    · exact old.trans (.allocated ..)
+  · exact (old.trans (.coalesce h)).trans (.allocated ..)
+
+private theorem editNext {xs : List α} {edit : (x : α) → x ∈ xs → σ → Id (ForInStep σ)}
+    (view : σ → Array Instr) (prior : SourcePC code (view init))
+    (safe : ∀ x mem s, SourcePC (view s) (view (edit x mem s).run.value)) :
+    SourcePC code (view (forIn' xs init edit).run) := prior.trans (.loop' view safe)
+
+theorem Plan.materialize_sites (p : Plan q) (inputs : InputPlan) :
+    SourcePC q.code (p.materialize inputs).code := by
+  unfold Plan.materialize
+  dsimp only [Id.run,bind,pure,Id.instMonad]
+  apply emitted
+  simp only [Std.Range.forIn'_eq_forIn'_range']
+  apply editNext MProd.snd
+  · dsimp only
+    apply SourcePC.loop' (init := (⟨false,q.code⟩ : MProd Bool _)) MProd.snd
+    rintro i h ⟨b,rows⟩
+    dsimp only
+    split
+    · split
+      · exact .edit (changed (by assumption))
+      · exact .refl _
+    · split <;> first | exact .refl _ | exact .refused
+  rintro i h ⟨b,rows⟩
+  dsimp only
+  split
+  · exact .edit (saved (by assumption))
+  · exact .refl _
 
 end Vive.Core.Optimizer.WordPropagation
 

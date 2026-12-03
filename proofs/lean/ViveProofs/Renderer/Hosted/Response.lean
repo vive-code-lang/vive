@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Hosted.Leaving
+import ViveProofs.Renderer.Hosted.Dispatch
 import ViveProofs.Renderer.Groups.States
 
 /-! A provider response determines both the Reference successor and
@@ -22,38 +23,17 @@ abbrev Asked (b : Bridge registry p texts) (h : Host σ) (s : Slots) :=
 def accept (b : Bridge registry p texts) (s : Slots) (reply : Reply) : Frame :=
   ⟨b.caller.proc,b.edge reply.ok,restored b s reply⟩
 
-private theorem found (b : Bridge registry p texts) : findProc p b.name = .ok b.proc := by
-  rw [findProc,b.callee.selected]
-
 abbrev At (b : Bridge registry p texts) := b.caller.proc.code[b.pc]? = some b.instruction
-
-private theorem observed (asked : Asked b service s st r final) :
-    oracle registry service (.external b.handler.symbol) (actuals s b.args) m st ⟨r.ok,producedSlots b s r,m⟩ final :=
-  ⟨_,r,b.callee.registered,asked,rfl⟩
 
 theorem accepted (site : At b) (asked : Asked b service s st r final) :
     Provider.Step p policy (oracle registry service) ⟨b.caller.proc,b.pc,s⟩ parents m st
       (.next (accept b s r) parents m) final :=
-  .foreign (.dispatch (out := ⟨r.ok,producedSlots b s r,m⟩) (parents := []) site Groups.prepare (found b) b.callee.external (observed asked))
+  (adapter_step_iff b.callee site).mpr ⟨r,asked,rfl⟩
 
 theorem answer (site : At b)
     (src : Provider.Step p policy (oracle registry service) ⟨b.caller.proc,b.pc,s⟩ parents m st next final) :
-    ∃ r, Asked b service s st r final ∧ next = .next (accept b s r) parents m := by
-  cases src with
-  | ordinary raw =>
-    unfold At Bridge.instruction Bridge.operation at site
-    simp [advance,site,Groups.prepare,found,b.callee.external,bind,Except.bind,throw] at raw
-  | foreign call =>
-    cases call with
-    | dispatch hit pre source leaf got =>
-      cases Option.some.inj (site.symm.trans hit)
-      cases Except.ok.inj ((found b).symm.trans source)
-      cases Option.some.inj (b.callee.external.symm.trans leaf)
-      rw [Groups.prepare] at pre
-      cases pre
-      obtain ⟨ps,reply,profile,given,rfl⟩ := got
-      cases Option.some.inj (b.callee.registered.symm.trans profile)
-      exact ⟨reply,given,rfl⟩
+    ∃ r, Asked b service s st r final ∧ next = .next (accept b s r) parents m :=
+  (adapter_step_iff b.callee site).mp src
 
 private theorem retained (valid : b.Enter n) : img.retains.supply b.proc.decl (actuals s b.args) r.ok (producedSlots b s r) := by
   have named : b.proc.decl.name = b.name := by

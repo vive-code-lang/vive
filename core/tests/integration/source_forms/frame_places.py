@@ -133,6 +133,23 @@ def packed_words(work):
     assert refused.returncode and b"width" in refused.stderr
 
 
+def declared_properties(work):
+    path = work / 'fields.vive'
+    path.write_text("""places: word
+record Pair len:word capacity:word spare:word
+record Box left:Pair
+fn obtain(take x:word) -> out:word
+  out = move x
+fn project(take b:Box) -> out:word
+  spare = obtain(move b.left.spare)
+  return b.left.len +% b.left.capacity
+fn entry val n -> out
+  b = Box(Pair(n,2,9))
+  return project(move b)
+""")
+    run_cases(path, 'entry', work, [(13, 15)])
+
+
 def edit_origins(work):
     provider = work / 'counter.vive'
     provider.write_text('fn bump(edit cursor:word) -> next:word\n'
@@ -164,6 +181,14 @@ def edit_origins(work):
     source = 'import counter.vive\nfn entry(counters:mutbytes) -> out:word\n'
     message = refusal('  return update(edit counters)\n')
     assert 'counts:mutbytes' in message and "Remove 'edit'" in message, message
+
+    source = ('import counter.vive\nrecord Pair left:word right:word\n'
+              'private fn inspect(src:ref<word>, ignored:word) -> out:word\n  ref.word(out, src)\n'
+              'fn entry(edit p:Pair) -> out:word\n')
+    client.write_text(source + '  return inspect(&p.left, bump(edit p.right)?)?\n')
+    subprocess.run([BIN/'vive', 'check', client], check=True, capture_output=True)
+    message = refusal('  return inspect(&p.left, bump(edit p.left)?)?\n')
+    assert "'p.left' has a live read span or reference" in message, message
 
 
 def package_calls(work):
@@ -291,6 +316,7 @@ def main():
         run_cases(frame, 'observed', work, [(0, 0), (4, 6), (2**64 - 1, 2**64 - 1)])
         run_cases(caller, 'client', work)
         edit_origins(work)
+        declared_properties(work)
         imported_split(work)
         embedded_markers(work)
         generated_exchange(work)

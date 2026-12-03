@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Diagnostics.Captured.Targets
+import ViveProofs.Diagnostics.Captured.Identity
 import Vive.Source.FileNames
 import ViveProofs.CoreSyntax.Linked.Ordinary
 
@@ -57,8 +57,10 @@ structure Body (before after_ : Declaration) : Prop where
   header : after_.header.number = before.header.number
   file : after_.header.file = before.header.file
   rows : ∀ (i : Nat) row, after_.body[i]? = some row → ∃ raw, before.body[i]? = some raw ∧ Row raw row
+  name : SameName before after_
+  frame : after_.procedure.map (·.frame) = before.procedure.map (·.frame)
 
-theorem Body.refl (d : Declaration) : Body d d := ⟨fun _ h => h,rfl,rfl,fun _ _ h => ⟨_,h,.refl _⟩⟩
+theorem Body.refl (d : Declaration) : Body d d := ⟨fun _ h => h,rfl,rfl,fun _ _ h => ⟨_,h,.refl _⟩,fun h => h,rfl⟩
 
 private def rename (names : FileNames) (l : Vive.Source.Line) :=
   {l with content := Id.run (Vive.Source.Targets.mapInstruction l.content (pure ∘ names.symbol))}
@@ -82,15 +84,17 @@ theorem link (names : FileNames) (unit : Module) : Linked unit (names.link unit)
   obtain ⟨raw,mem,rfl⟩ := List.mem_map.mp m
   refine ⟨raw,mem,?_⟩
   split
-  · refine ⟨?_,rfl,rfl,(Body.refl raw).rows⟩
+  · refine ⟨?_,rfl,rfl,(Body.refl raw).rows,fun h => h,rfl⟩
     intro _ imp
     have bad := (plain "import" _).mp imp
     simp at bad
   split
-  · split
-    · exact ⟨fun _ h => h,rfl,rfl,renamedRows names⟩
-    · exact ⟨fun _ h => renamed h,rfl,rfl,renamedRows names⟩
-  refine ⟨?_,rfl,rfl,renamedRows names⟩
+  · rename_i p parsed
+    split
+    · exact ⟨fun _ h => h,rfl,rfl,renamedRows names,fun h => h,rfl⟩
+    · exact ⟨fun _ h => renamed h,rfl,rfl,renamedRows names,SameName.renamed parsed rfl,
+        by simp [Declaration.renameProcedure,parsed]⟩
+  refine ⟨?_,rfl,rfl,renamedRows names,fun h => h,rfl⟩
   rename_i none_
   intro impossible
   change raw.procedure.isSome at impossible

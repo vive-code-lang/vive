@@ -1,6 +1,9 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Access
+import ViveProofs.Renderer.Views.ABI.Linked
 import ViveProofs.Renderer.Views.Document
+import ViveProofs.Renderer.Views.Services.UTF8
+import ViveProofs.Renderer.Views.Services.RoundTrip
 
 /-! # Byte views in emitted C
 
@@ -12,14 +15,22 @@ import ViveProofs.Renderer.Views.Document
 
     `inspect` follows the actual calls through a closed group of
     mixed word and byte workers. It supports scalar arithmetic,
-    branches, length reads, guarded or proven in-bounds u8 transfers, whole
-    operands and scoped windows. The call parser interprets
+    branches, length reads, guarded or proven in-bounds fields in all
+    11 byte layouts, whole operands and scoped windows.
+    [Demand validation](../Optimization/BitDemand.lean) checks each shortened
+    read against the bits observed across both local and call exits.
+    The call parser interprets
     `VV_LITERAL` and `vv_arg_address` as a C compound literal and
-    its address. The typed [worker group](Views/Group/Execution.lean)
+    its address. [ABI.linked_source_iff](Views/ABI/Linked.lean)
+    obtains those macro definitions and the native word conversions
+    from the active runtime header. The typed [worker group](Views/Group/Execution.lean)
     matches every Reference fuel budget. Recursion, omitted prefix
     checks, empty windows and either return edge use the original
-    array objects. Each completed worker returns the exact shared
-    heap and every live slot. An empty view can carry a null pointer.
+    array objects. [Range dispatch](Views/Group/Dispatch.lean)
+    reads each entry test and follows the selected worker, using
+    its tested bounds to justify unchecked accesses on backedges.
+    Each completed worker returns the exact shared
+    heap and public slots. An empty view can carry a null pointer.
 
     `Artifact.source_to_c` and `Artifact.c_to_source` transfer a
     completed invocation in either direction between the original
@@ -39,4 +50,11 @@ import ViveProofs.Renderer.Views.Document
     for every C budget.
     [Provider contracts](Views/Access.lean) identify the length,
     load, store and write-then-refuse effects of the supplied
-    mutable-byte library for arbitrary admitted inputs. -/
+    mutable-byte library for arbitrary admitted inputs.
+    [UTF-8 validation](Views/Services/UTF8.lean) returns the length
+    of the longest complete Unicode scalar prefix and identifies the
+    first malformed or truncated encoding in the original C view.
+    [Field codecs](Views/Services/RoundTrip.lean) prove both
+    round trips through consecutive public function calls on the
+    resulting host heap, even across different publication modes.
+    The maintained replay instantiates these results on std.be. -/

@@ -22,9 +22,8 @@ theorem copy_form (sig : Signature g) (mono : g.caller.params = []) (types : Has
     (copy : (.copy,t) ∈ usedBy g op) : Representation g.records [] t := by
   have bounds := types.2.1
   have slot (i : Nat) (hi : i < g.slots.size) : SlotType g.records [] (g.ty i) := by
-    have mem := slot_member g hi
     rw [← mono]
-    exact (sig.2.2.2.2.2.2.2 _ mem).1
+    exact (sig.declared hi).1
   cases op <;> try contradiction
   case relateRefs r _ _ _ => cases r <;> simp [usedBy] at copy
   case call => simp [usedBy] at copy
@@ -48,18 +47,22 @@ theorem copy_form (sig : Signature g) (mono : g.caller.params = []) (types : Has
     first | assumption | exact bounds.1 | exact bounds.2
   all_goals simp [usedBy] at copy
 
-theorem duplicates (typed : WellTyped p root n) (reach : Reached p root n q pc)
-    (fetch : q.code[pc]? = some (.step op y z)) (mono : q.decl.params = []) :
-    Duplicates (env p q.decl n.plan) op := by
+theorem used_permission (typed : WellTyped p root n) (reach : Reached p root n q pc)
+    (fetch : q.code[pc]? = some (.step op y z)) (used : duty ∈ usedBy (env p q.decl n.plan) op) : duty ∈ n.permissions := by
   obtain ⟨_,_,_,got,ok,_⟩ := site typed reach
   cases Option.some.inj (fetch.symm.trans got)
-  have sig := (typed.atProc _ (reachable_typed typed reach).1).1.1
-  have types := (local_operands typed reach fetch).1
-  intro t used
-  refine inert_declared typed.fields typed.permissions (.inl rfl) ?_ (copy_form sig mono types used)
   apply ok.2.2
   cases h : Instr.faultArgsWith (fun name _ => n.faulty.contains name) (.step op y z) <;> simp only [needs,h]
   all_goals try apply List.mem_append_left
   all_goals cases op <;> first | exact used | contradiction
+
+theorem duplicates (typed : WellTyped p root n) (reach : Reached p root n q pc)
+    (fetch : q.code[pc]? = some (.step op y z)) (mono : q.decl.params = []) :
+    Duplicates (env p q.decl n.plan) op := by
+  have sig := (typed.atProc _ (reachable_typed typed reach).1).1.1
+  have types := (local_operands typed reach fetch).1
+  intro t used
+  refine inert_declared typed.fields typed.permissions (.inl rfl) ?_ (copy_form sig mono types used)
+  exact used_permission typed reach fetch used
 
 end Vive.Core.Reference.Typed

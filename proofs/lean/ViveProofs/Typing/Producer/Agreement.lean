@@ -37,12 +37,12 @@ private theorem mapped_failure (r : ReadMap) (payload : Payload)
   · rwa [window_before win] at h
   simpa [win] using h
 
-private theorem matched (rule : Agreement c g code upper) (d : Discipline g c.slots good)
+private theorem matched (rule : Agreement c g code upper) (d : Discipline g c.slots good rel)
     (r : ReadMap) (at_ : upper pc = some p)
     (source : c.code[pc]? = some ins) (target : code[pc]? = some (r.instruction ins))
     (h : Fits g row.live p.frame) (sent : Sent c pc (Check.Flow.promote c ins row) ins children) :
     Follows g good pc {p with frame := row.live} (r.instruction ins) →
-    Sending g good pc {p with frame := row.live} (r.instruction ins) children := by
+    Sending g good pc {p with frame := row.live} (r.instruction ins) children rel := by
   intro next
   cases ins with
   | ret ok =>
@@ -58,7 +58,7 @@ private theorem matched (rule : Agreement c g code upper) (d : Discipline g c.sl
     · intro e mem; cases List.mem_singleton.mp mem; exact dst
     intro k v edge
     cases edge
-    exact ⟨_,List.mem_cons_self,rfl,Fits.refl h.1⟩
+    exact ⟨_,List.mem_cons_self,rfl,d.refl h.1⟩
   | step op y n =>
     cases sent
     rename_i a b transfer
@@ -69,11 +69,11 @@ private theorem matched (rule : Agreement c g code upper) (d : Discipline g c.sl
     rw [refusal] at failed
     exact Sending.branches c op _ d next branch success failed
 
-theorem Agreement.sending (rule : Agreement c g code upper) (d : Discipline g c.slots good)
+theorem Agreement.sending (rule : Agreement c g code upper) (d : Discipline g c.slots good rel)
     (graph : Allocation.Allocates c.code code) (at_ : upper pc = some p) (fetched : code[pc]? = some ins)
     (fit : Fits g row.live p.frame) (send : Issues c pc row children)
     (next : Follows g good pc {p with frame := row.live} ins) :
-    Sending g good pc {p with frame := row.live} ins children := by
+    Sending g good pc {p with frame := row.live} ins children rel := by
   obtain ⟨r,op⟩ := graph pc
   rw [fetched] at op
   cases source : c.code[pc]? <;> rw [source] at op <;> try contradiction
