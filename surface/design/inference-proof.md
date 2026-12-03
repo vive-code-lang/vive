@@ -89,8 +89,10 @@ the written and imported contracts and satisfy the lexical equations of
 every body. Calls to a helper share its contract. Each template call
 chooses its own binder. The grammar covers literals, names, operators,
 ordinary calls, record construction, conversions, numeric templates,
-typed bindings, aliases, branches, loops and returns. A fallible launch
-introduces the worker result type and await reads it. A call head must
+packed lane operations, typed bindings, aliases, branches, loops and returns. A fallible launch
+introduces the worker result type and await reads it. For `lane.add(a,b,8)`,
+the discovery equations give every operand the same type as the result.
+The ordinary checker validates the width and wrapping domain. A call head must
 be unambiguous under every expected type. [Source model](../../proofs/lean/ViveProofs/Inference/Headers/Equations.lean)
 
 `prepare_iff` states the conditions on parameter names, origins, modes
