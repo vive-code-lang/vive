@@ -2,6 +2,15 @@
 
 Use `f32` or `f64` for values in a Core procedure, record, resource or generic collection. The type selects the precision. To exchange a float through a word parameter, choose between importing its **bits** with `fp.from_bits` and converting its **numeric value** with `fp.of_word`. The distinction matters even for zero. [Scalar rules](../../spec/SPEC.md#vc-007) · [Signed integer conversion](../../std/int_float.vive) · [Native export rules](../../spec/SPEC.md#vc-013)
 
+Logical procedures and ambient formulas accept decimal literals such as `9.6`, `159.0` and `5.89e-3`. Write digits on both sides of the point or include an exponent. A typed destination, operand or parameter supplies the precision. An unannotated decimal local defaults to `f64`. An ambient formula uses its declared precision.
+
+```text
+fn scale x:f32 -> y:f32 = x * 0.98
+private ambient adjust f64.native_expr x0 * 4.8 + 9.6
+```
+
+The compiler rounds the exact decimal once to the selected precision, nearest with ties to even. Underflow is gradual, overflow yields signed infinity and `-0.0` preserves its sign. The caller's rounding mode does not affect the literal. Subsequent operations in an ambient formula still follow the selected native policy. Integer literals retain their usual meaning.
+
 From the repository root with the [Core toolchain](../../README.md#try-it), run the [square-root fixture](../../bench/ieee/sqrt.vive).
 
 <!-- vive:run -->
@@ -32,11 +41,13 @@ When ordinary floating arithmetic is reachable, the native entry checks the thre
 
 ## Independent packed arithmetic
 
-On an admitted thread, [Clang's packed path](../../Vive/Core/Native/PackedLanes.lean) can commit a complete group even when a lane produces infinity or a quiet NaN. This applies when the only arithmetic is binary32 addition, subtraction, multiplication or division, and no arithmetic result feeds another arithmetic operation, even through bit operations or a selection. Every lane must execute each operation. The byte ranges and refusal checks must already admit the entire group.
+A packed group performs the same operation on several independent loop iterations. [Clang's packed path](../../Vive/Core/Native/PackedLanes.lean) can keep the results of a group, including infinities and quiet NaNs, when every lane executes the same basic arithmetic at one precision. The supported operations are addition, subtraction, multiplication and division in binary32 or binary64. The memory ranges and refusal checks must admit the whole group.
 
-These operators round independently, accumulate sticky exceptions across lanes and leave `errno` alone. Bit transport and negation retain their exact behavior. An arithmetic NaN can differ in sign or payload from a scalar result. An explicit normalization still sees the chosen bits. This reasoning trusts the native compiler and host FP instructions. The [row comparison](../../bench/ieee/binary_rows.c) checks packed and scalar results, flags and `errno`.
+Each operation rounds separately and accumulates exception flags. A multiply followed by an add keeps both rounding steps. An arithmetic NaN can differ in sign and payload from a scalar result. A later bitwise operation can even turn it into a signaling NaN, changing the exceptions from the next arithmetic step. A chain can skip replay only when every intermediate mask preserves the quiet NaN class. To produce stable serialized bits, normalize the final NaN explicitly.
 
-Other packed maps keep the existing replay checks. When needed, the worker restores the group's initial flags and `errno`, executes that group in order and resumes packed execution. The [Lean proofs](../../Vive/Core/Optimize/Loops/Lanes/FrontierProof.lean) cover both decisions. `Body.independentBinary_sound` proves that every status-changing term in an eligible body is a binary32 operator with only status-preserving ancestors. `Body.nonfiniteChecks_cover` establishes what the replay predicates detect. Neither theorem models native instructions or their flags.
+The ambient [binary32](../../std/ambient_f32.vive) and [binary64](../../std/ambient_f64.vive) operators use the same rules for chaining and replay in a complete group of independent iterations. Each module requires its own foreign grant. Each loop checks the current thread controls without changing them. On x86-64, masked exceptions permit the caller's rounding and subnormal modes. Other targets require the default controls for this optimization. With unmasked exceptions the original loop preserves the order of stores before a trap. Reachable deterministic arithmetic still requires default controls at entry. The [ambient comparison](../../tests/integration/ambient_f32/probe.c) repeats the row tests under all four rounding modes.
+
+If a group needs replay, the worker restores the initial flags and `errno`, executes the group in order and resumes packed execution. The [Lean proofs](../../Vive/Core/Optimize/Loops/Lanes/FrontierProof.lean) cover the arithmetic chain, the replay predicates and two mask rules. Let `q` contain the exponent and quiet bit. A mask `m` preserves the quiet class if `(q & m) == q`. A conditional mask applied only when `(v & m) < t` leaves all quiet NaNs intact if `t ≤ (q & m)`. These rules cover clearing a sign and replacing subnormal results with signed zero. Native instructions and flags remain trusted. The [row comparison](../../bench/ieee/binary_rows.c) checks packed and scalar results, flags and `errno`.
 
 ## Ordinary machine and native tests
 

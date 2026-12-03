@@ -104,28 +104,45 @@ def Reference.restoreParents (views : List (Nat × ByteView)) (returned : Slots)
 
 /-- A successful preflight writes child descriptors in source order and
     saves the corresponding parent descriptors in reverse order. -/
-theorem Reference.prepare_views (done : prepareCall s args windows = .ok (some (actual,parents))) :
+theorem Reference.prepare_regions (done : prepareCall s args windows = .ok (some (actual,parents)))
+    (P : Nat → Prop) (source : ∀ w ∈ windows, ∀ v, readByteView s args[w.position]! = .ok v → P v.region) :
     ∃ children, actual = restoreParents children ((args.map fun i => s[i]!).toArray) ∧
       children.map Prod.fst = windows.map (·.position) ∧
-      parents.map Prod.fst = (windows.map (·.position)).reverse := by
+      parents.map Prod.fst = (windows.map (·.position)).reverse ∧
+      (∀ c ∈ children, P c.2.region) ∧ (∀ p ∈ parents, P p.2.region) := by
   have go (ws : List CallWindow) (slots : Slots) (saved : List (Nat × ByteView))
-      (ran : prepareWindows s args ws slots saved = .ok (some (actual,parents))) :
+      (ran : prepareWindows s args ws slots saved = .ok (some (actual,parents)))
+      (permitted : ∀ w ∈ ws, ∀ v, readByteView s args[w.position]! = .ok v → P v.region)
+      (earlier : ∀ p ∈ saved, P p.2.region) :
       ∃ children, actual = restoreParents children slots ∧
         children.map Prod.fst = ws.map (·.position) ∧
-        parents.map Prod.fst = (ws.map (·.position)).reverse ++ saved.map Prod.fst := by
+        parents.map Prod.fst = (ws.map (·.position)).reverse ++ saved.map Prod.fst ∧
+        (∀ c ∈ children, P c.2.region) ∧ (∀ p ∈ parents, P p.2.region) := by
     induction ws generalizing slots saved with
-    | nil => cases ran; exact ⟨[],rfl,rfl,rfl⟩
+    | nil => cases ran; exact ⟨[],rfl,rfl,rfl,by simp,earlier⟩
     | cons w ws ih =>
-      obtain ⟨v,_,step⟩ := Result.bind_ok ran
+      obtain ⟨v,read,step⟩ := Result.bind_ok ran
       obtain ⟨first,_,step⟩ := Result.bind_ok step
       obtain ⟨count,_,step⟩ := Result.bind_ok step
       cases hit : v.window first.toNat count.toNat with
       | none => simp [hit,pure,Except.pure] at step
       | some child =>
         simp only [hit] at step
-        obtain ⟨children,applied,order,kept⟩ := ih _ _ step
-        exact ⟨(w.position,child) :: children,applied,by simp [order],by simpa [List.append_assoc] using kept⟩
-  simpa only [gatherArgs,List.map_nil,List.append_nil] using go windows _ [] done
+        obtain ⟨head,rest⟩ := List.forall_mem_cons.mp permitted
+        have parent := head _ read
+        have enclosed := (ByteView.window_within hit).1
+        obtain ⟨children,applied,order,kept,inside,old⟩ :=
+          ih _ _ step rest (List.forall_mem_cons.mpr ⟨parent,earlier⟩)
+        exact ⟨(w.position,child) :: children,applied,by simp [order],by simpa [List.append_assoc] using kept,
+          List.forall_mem_cons.mpr ⟨enclosed.symm ▸ parent,inside⟩,old⟩
+  simpa only [gatherArgs,List.map_nil,List.append_nil] using go windows _ [] done source (by simp)
+
+theorem Reference.prepare_views (done : prepareCall s args windows = .ok (some (actual,parents))) :
+    ∃ children, actual = restoreParents children ((args.map fun i => s[i]!).toArray) ∧
+      children.map Prod.fst = windows.map (·.position) ∧
+      parents.map Prod.fst = (windows.map (·.position)).reverse := by
+  obtain ⟨xs,typed,order,save,_⟩ := prepare_regions done (fun _ => True) (by intros; trivial)
+  exact ⟨xs,typed,order,save⟩
 
 /-- Restoring captured byte descriptors leaves every other returned slot intact. -/
 theorem Reference.restoreParents_other (parents : List (Nat × ByteView)) (s : Slots)

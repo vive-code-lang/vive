@@ -140,11 +140,17 @@ private theorem write_all (xs : List (Nat × SlotState)) (h : Fits g a b) :
   | nil => exact h
   | cons x xs ih => exact ih (write h (.inl rfl))
 
+theorem Fits.refl (width : s.size = g.slots.size) : Fits g s s :=
+  ⟨width,width,fun _ _ => .inl rfl⟩
+
+theorem Fits.trans (left : Fits g a b) (right : Fits g b c) : Fits g a c :=
+  ⟨left.1,right.2.1,fun i _ => States.compose (left.get i) (right.get i)⟩
+
 def Weaker (g : Env) (a b : Point) : Prop :=
   Fits g a.frame b.frame ∧ (b.vacancy = none ∨ b.vacancy = a.vacancy)
 
 theorem Weaker.trans (h : Weaker g a b) (k : Weaker g b c) : Weaker g a c := by
-  refine ⟨⟨h.1.1,k.1.2.1,fun i _ => States.compose (h.1.get i) (k.1.get i)⟩,?_⟩
+  refine ⟨h.1.trans k.1,?_⟩
   rcases k.2 with empty | eq
   · exact .inl empty
   rw [eq]; exact h.2

@@ -1,52 +1,30 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.ValueContracts
-import Vive.Surface.Framed
-import Vive.Surface.Frame.Module
-import Vive.Surface.Frame.Logical
 import Vive.Surface.Frame.Family
 import Vive.Source.FileNames
+import Vive.Source.Reachable
 import Vive.Source.PrivateTypes
 import Vive.Source.Ambient
-import Vive.Source.Procedure
+import Vive.Source.Bodies
 
 namespace Vive.Source
 
-private def logicalHead (s : Substring) :=
-  ["fn ","private fn ","policy fn ","extern ","pub extern "].any fun k => (s.dropPrefix? k.toSubstring).isSome
-
-/-- Plain files avoid signature collection entirely. A logical procedure may
-    call a later definition, so bind its frame before lowering its body. -/
-private def hasHeader (source : String) (pred : Substring → Bool) := Id.run do
-  let mut pos : String.Pos := 0
-  while !source.atEnd pos do
-    let stop : String.Pos := ⟨lineEnd source pos.byteIdx⟩
-    if pred ⟨source,pos,stop⟩ then return true
-    pos := ⟨stop.byteIdx+1⟩
-  return false
-
-private def isPlaceDeclaration (s : Substring) :=
-  ["places ","places:"].any fun p => (s.dropPrefix? p.toSubstring).isSome
-
-private def isNamespace (s : Substring) :=
-  s.trimRight == "namespace".toSubstring || (s.dropPrefix? "namespace ".toSubstring).isSome
-
-private def namespacePrefix (path : String) (line : Nat) (s : Substring) : Except String String :=
-  match lineTokens s with
-  | ["namespace"] => pure ""
-  | ["namespace",name] =>
-    if Identifier.valid name then pure (name ++ "_")
-    else Surface.failAt path (Surface.Site.atPosition line 1) "S_SYNTAX" "expected a namespace name"
-  | _ => Surface.failAt path (Surface.Site.atPosition line 1) "S_SYNTAX" "expected a namespace name"
+open Bodies (logicalHead isPlaceDeclaration isNamespace namespacePrefix)
 
 private def familyHead (s : Substring) :=
+  Surface.Frame.hasCodeLookup s ||
   ["static for ","family ","fragment ","instantiate "].any (fun k => (s.dropPrefix? k.toSubstring).isSome) ||
     (s.front.isWhitespace && (s.trimLeft.dropPrefix? "expand ".toSubstring).isSome)
-private def needsFrameImports (s : String) (includeValues := false) : Bool := hasHeader s fun row =>
+
+/-- Plain files avoid signature collection. A logical procedure can call a
+    later definition, so bind its frame before lowering its body. -/
+def needsFrameImports (s : String) (includeValues := false) : Bool := Rows.any s fun row =>
+  (row.dropPrefix? "codes ".toSubstring).isSome ||
   logicalHead row || Surface.Frame.Interface.starts row || familyHead row || (row.dropPrefix? "signature ".toSubstring).isSome || ((row.trimLeft.dropPrefix? "surface ".toSubstring).isSome &&
     (includeValues || lineTokens row == ["surface","frame","{"]))
 
-private def expand (file : Option String) (source : String) (families : Surface.Frame.DeclarationFamilies := {}) : Except String (Option Surface.Frame.Expansion) :=
-  if hasHeader source familyHead then Surface.Frame.expandFamilies (file.getD "<source>") source families else pure none
+def expandFrame (file : Option String) (source : String) (families : Surface.Frame.DeclarationFamilies := {}) : Except String (Option Surface.Frame.Expansion) :=
+  if Rows.any source familyHead then Surface.Frame.expandFamilies (file.getD "<source>") source families else pure none
 
 /-- The lexical interface needed to elaborate a logical procedure. Types and
     call modes come from the same captured sources, including package replay. -/
@@ -54,17 +32,38 @@ structure FrameInterface where
   calls : Surface.Frame.Callables := {}
   shapes : Surface.Frame.RecordShapes := {}
   tables : Surface.Frame.Tables := {}
+  codes : Surface.Frame.Codes := {}
   families : Surface.Frame.DeclarationFamilies := {}
   deriving Inhabited
 
-private def FrameInterface.importFields (env provider : FrameInterface) : FrameInterface :=
+def FrameInterface.importFields (env provider : FrameInterface) : FrameInterface :=
   {calls := env.calls,
+   codes := env.codes.includeDirect provider.codes,
    shapes := provider.shapes.fold (fun m n s => m.insert n s) env.shapes,
    tables := provider.tables.fold (fun m n rows => m.insert n rows) env.tables,
    families := provider.families.fold (fun m n f => m.insert n f) env.families}
 
-private def FrameInterface.includeProvider (env provider : FrameInterface) : FrameInterface :=
+def FrameInterface.includeProvider (env provider : FrameInterface) : FrameInterface :=
   {env.importFields provider with calls := env.calls.withLocals provider.calls}
+
+abbrev CodeOrigins := Std.HashMap String (String × Surface.Frame.CodeGroup)
+
+def CodeOrigins.addProvider (origins : CodeOrigins) (file : String) (provider : FrameInterface) : CodeOrigins :=
+  provider.codes.direct.fold (fun index name group => index.insert name (file,group)) origins
+
+/-- Gather the direct imports of one file. Resolve a code family from a
+    transitive provider on demand, sharing the call resolver's lazy path set. -/
+def FrameInterface.importProviders (calls : Surface.Frame.Callables) (deps : List String)
+    (headers : Std.HashMap String FrameInterface) (origins : CodeOrigins) (paths : Thunk Reachable.Paths) :
+    FrameInterface :=
+  let env := deps.foldl (fun scope dep => scope.importFields (headers.getD dep {})) {calls}
+  if !origins.isEmpty && !deps.isEmpty then
+    let indirect := fun name => do
+      let (origin,values) ← origins[name]?
+      guard (paths.get.contains origin)
+      return values
+    {env with codes := {env.codes with indirect := some indirect}}
+  else env
 
 /-- Already parsed module headers supply the same lexical information as the
     line-oriented declaration pass, including forward references. -/
@@ -72,7 +71,9 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
   let mut calls := {}
   let mut shapes := {}
   let mut tables := {}
+  let mut codes : Surface.Frame.Codes := {}
   for d in m.declarations do
+    codes ← codes.add (Surface.Frame.CodeColumns.vocabulary d)
     calls := (calls.withAlias d).withImplementation d
     if let some p ← d.procedure? then
       let (name,c) ← Surface.Frame.Callable.ofProcedure d.header p
@@ -84,8 +85,10 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
           shapes := shapes.insert name {parameters,fields := [],anchored := true}
       continue
     shapes := Surface.Frame.RecordShapes.add shapes d.words
-    if let ["table",n,_] := d.words then tables := tables.insert n none
-  return {calls,shapes,tables}
+    for (name,kind) in ← Surface.Frame.CodeColumns.tables d do tables := tables.insert name kind
+    if let ["table",n,_] := d.words then
+      unless tables.contains n do tables := tables.insert n .word
+  return {calls,shapes,tables,codes}
 
 private def readFrameModule (path source : String) (file : Option String) :
     Except String (String × Surface.Frame.Pending) := do
@@ -115,18 +118,19 @@ private def privateDefaults (defaults : Surface.Frame.PlaceTypes)
     numbering. Keep their parsed headers until the bodies have been lowered. -/
 structure FrameSource where
   expansion : Option Surface.Frame.Expansion := none
-  headers : Std.HashMap Nat Surface.Frame.Logical.Header := {}
-  interfaces : Std.HashMap Nat (Nat × String.Pos × Array Declaration) := {}
+  headers : Bodies.Headers := {}
+  interfaces : Bodies.Interfaces := {}
   scope : FrameInterface := {}
   privateTables : Surface.Frame.Tables := {}
   deriving Inhabited
 
-private def frameHeaders (source : String) (file : Option String) (exportedOnly := false)
-    (types : Surface.Frame.TypeNames := {}) : Except String FrameSource := do
+def frameHeaders (source : String) (file : Option String) (exportedOnly := false)
+    (types : Surface.Frame.TypeNames := {}) (locate : Line → Line := id) : Except String FrameSource := do
   let mut privateTypes : Std.HashMap Nat Surface.Frame.PlaceTypes := {}
   let mut headers := {}
   let mut interfaces := {}
   let mut privateTables := {}
+  let mut codes : Surface.Frame.Codes := {}
   let mut shapes := {}
   let mut tables := {}
   let mut calls : Surface.Frame.Callables := {}
@@ -144,6 +148,25 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
     if (slice.dropPrefix? "import proc ".toSubstring).isSome then
       let ["import","proc",name] := lineTokens slice | throw "expected import proc NAME"
       calls := {calls with bindings := calls.bindings.insert name}
+      continue
+    if (slice.dropPrefix? "codes ".toSubstring).isSome then
+      let first := line
+      let header : Line := ⟨line,lineTokens slice,file,1⟩
+      let mut body := #[]
+      repeat
+        if source.atEnd pos then header.problem "expected end after code names"
+        let stop : String.Pos := ⟨lineEnd source pos.byteIdx⟩
+        let row : Substring := ⟨source,pos,stop⟩
+        pos := ⟨stop.byteIdx+1⟩
+        line := line+1
+        let words := lineTokens row
+        if !row.front.isWhitespace && words == ["end"] then break
+        if !words.isEmpty then body := body.push (⟨line,.text words,file,1⟩ : Line)
+      let d : Declaration := {header,body}
+      let (scope,group) ← codes.declare (Surface.Frame.CodeColumns.vocabulary d)
+      codes := scope
+      for (n,kind) in ← Surface.Frame.CodeColumns.tables d locate do tables := tables.insert n kind
+      interfaces := interfaces.insert first (line,pos,#[← Surface.Frame.CodeColumns.header group d locate])
       continue
     if Surface.Frame.Interface.starts slice then
       let first := line
@@ -182,8 +205,8 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
       let raw := lineTokens slice
       let add := fun (tables : Surface.Frame.Tables) (words : List String) =>
         match words with
-        | ["table",n,_] => tables.insert n none
-        | ["table",n,_,"offsets",offsets,_] => (tables.insert n (some offsets)).insert offsets none
+        | ["table",n,_] => tables.insert n .word
+        | ["table",n,_,"offsets",offsets,_] => (tables.insert n (.rows offsets)).insert offsets .word
         | _ => tables
       if raw.head? == some "private" then privateTables := add privateTables raw.tail!
       else tables := add tables raw
@@ -227,196 +250,48 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
       let d := types.declaration {header,procedure := some proc}
       let (name, callable) ← Surface.Frame.Callable.ofProcedure header d.procedure.get!
       calls := calls.declare name callable exportedOnly
-  return {headers,interfaces,scope := {calls,shapes,tables},privateTables}
+  return {headers,interfaces,scope := {calls,shapes,tables,codes},privateTables}
 
-/-- Offset zero begins the first row. Each endpoint counts elements of the
-    declared width, including every decoded byte of a u8 string. -/
-private def finishBlock (result : Module) (d : Declaration) : Except String Module := do
-  let ["table",name,width,"offsets",index,indexWidth] := d.words |
-    return {result with declarations := result.declarations.push d}
-  let mut count := 0
-  let mut endpoints := #[{d.header with content := ["0"]}]
-  for row in d.body do
-    for item in row.words do
-      if width == "u8" && item.startsWith "\"" then
-        let bytes ← (Core.ByteLiterals.decode item).mapError fun msg => s!"{row.location}: {msg}"
-        count := count + bytes.size
-      else count := count + 1
-    endpoints := endpoints.push {row with content := [toString count]}
-  let header := fun n w => {d.header with content := (if d.isPrivate then ["private"] else []) ++ ["table",n,w]}
-  let tables := result.declarations.push {d with header := header name width}
-  return {result with declarations := tables.push {header := header index indexWidth, body := endpoints}}
+/-- Map locations in expanded source back to the originating file or template. -/
+def locateDeclaration (expanded : Surface.Frame.Expansion) (d : Declaration) : Declaration :=
+  let locate := expanded.locate
+  {d with header := locate d.header, body := d.body.map locate}
 
-private def locateExpanded (expanded : Surface.Frame.Expansion) (line : Line) : Line :=
-  match expanded.templates[line.number-1]? with
-  | some (template,n) => {line with file := some template, number := n}
-  | none => {line with number := expanded.origins[line.number-1]?.getD line.number}
-
-private def prepareFrame (source : String) (file : Option String)
+def prepareFrame (source : String) (file : Option String)
     (families : Surface.Frame.DeclarationFamilies) (exportsOnly := false)
     (types : Surface.Frame.TypeNames := {}) : Except String FrameSource := do
-  let expansion ← expand file source families
-  let source := (expansion.map (·.source)).getD source
-  let parsed ← frameHeaders source file exportsOnly types
-  let some e := expansion | return parsed
-  let calls := parsed.scope.calls.mapOrigins (locateExpanded e)
+  let expansion ← expandFrame file source families
+  let some e := expansion | return ← frameHeaders source file exportsOnly types
+  let parsed ← (frameHeaders e.source file exportsOnly types).mapError (e.locateError file)
+  let calls := parsed.scope.calls.mapOrigins e.locate
   return {parsed with expansion, scope := {parsed.scope with calls}}
 
 def hasEmbedded (src : String) :=
-  hasHeader src fun row => (row.trimLeft.dropPrefix? "surface ".toSubstring).isSome
+  Rows.any src fun row => (row.trimLeft.dropPrefix? "surface ".toSubstring).isSome
 
-structure Embedded where
-  frames : Array (Declaration × Array Surface.Token × Surface.Frame.RecordShapes) := #[]
-  values : Array (Nat × Option String × Nat × String) := #[]
-
-private def coreBodies (source : String) (file : Option String) (imports : FrameInterface)
-    (prepared : FrameSource) (retain : Bool) : Except String (Module × Embedded) := do
-  let path := file.getD "<source>"
+def bodyContext (file : Option String) (imports : FrameInterface) (prepared : FrameSource) (retain : Bool) : Bodies.Context :=
   let interface := imports.includeProvider prepared.scope
   let tables := prepared.privateTables.fold (fun m n t => m.insert n t) interface.tables
-  let mut result : Module := { file }
-  let mut shapes := imports.shapes
-  let mut framePlaces : Std.HashMap String (List Formal) := {}
-  let mut arithmetic := WordArithmetic.checked
-  let mut defaults : Surface.Frame.PlaceTypes := {}
-  let mut qualifier := ""
-  let mut current : Option Declaration := none
-  let mut pos : String.Pos := 0
-  let mut number := 0
-  let mut structured := #[]
-  let mut frames := #[]
-  while !source.atEnd pos do
-    let lineStart := pos
-    let stop : String.Pos := ⟨lineEnd source pos.byteIdx⟩
-    pos := ⟨stop.byteIdx + 1⟩
-    number := number+1
-    let slice : Substring := ⟨source,lineStart,stop⟩
-    if let some decl := current then
-      if decl.procedure.isSome && decl.body.isEmpty && (slice.trimLeft.dropPrefix? "surface ".toSubstring).isSome then
-        let (physical,dest) ← match lineTokens slice with
-          | ["surface","{"] => pure (false,none)
-          | ["surface","->",n,"{"] => pure (false,some n)
-          | ["surface","frame","{"] => pure (true,none)
-          | _ => decl.header.problem "expected surface {, surface -> place {, or surface frame {"
-        let firstLine := number
-        let start := pos
-        let mut bodyEnd := pos
-        let mut closed := false
-        while !source.atEnd pos do
-          bodyEnd := pos
-          let boundary : String.Pos := ⟨lineEnd source pos.byteIdx⟩
-          pos := ⟨boundary.byteIdx + 1⟩
-          number := number+1
-          let line : Substring := ⟨source,bodyEnd,boundary⟩
-          if line.trim == "end".toSubstring then
-            closed := true
-            break
-        unless closed do decl.header.problem "unterminated Surface procedure"
-        let body := "{\n" ++ source.extract start ⟨bodyEnd.byteIdx-1⟩
-        let mut d := decl
-        if physical then
-          let tokens ← Surface.lexFrame path body firstLine
-          if retain then frames := frames.push (d,tokens,shapes)
-          else
-            d := (← Surface.Frame.lower path file d tokens
-              (shapes := shapes) (calls := interface.calls) (tables := tables))[0]!
-        else structured := structured.push (result.declarations.size,dest,firstLine,body)
-        result := { result with declarations := result.declarations.push d }
-        current := none
-        continue
-    if current.isNone && (slice.dropPrefix? "arithmetic ".toSubstring).isSome then
-      let some mode := Surface.Frame.arithmeticMode? slice
-        | Surface.failAt path (Surface.Site.atPosition number 1) "S_SYNTAX" "expected arithmetic checked or wrapping"
-      arithmetic := mode
-      continue
-    if current.isNone && (slice.dropPrefix? "import proc ".toSubstring).isSome then continue
-    if current.isNone && isNamespace slice then
-      qualifier ← namespacePrefix path number slice
-      continue
-    if current.isNone && isPlaceDeclaration slice then
-      defaults ← Surface.Frame.Logical.placeTypes path number slice.toString defaults
-      continue
-    if current.isNone && (slice.dropPrefix? "signature ".toSubstring).isSome then
-      continue
-    if let some (last,after,ds) := prepared.interfaces[number]? then
-      for d in ds do
-        shapes := shapes.add d.words
-        let expanded ← Surface.Frame.Interface.elaborate interface.calls d
-        result := {result with declarations := result.declarations ++ expanded}
-      number := last
-      pos := after
-      continue
-    if current.isNone && logicalHead slice then
-      let header := prepared.headers[number]!
-      if header.declaration.words.head? == some "foreign" then
-        let ds ← Surface.Frame.Interface.elaborate interface.calls header.declaration
-        result := {result with declarations := result.declarations ++ ds}
-        continue
-      let start := pos
-      let first := number + 1
-      while !source.atEnd pos do
-        let endPos : String.Pos := ⟨lineEnd source pos.byteIdx⟩
-        let row : Substring := ⟨source,pos,endPos⟩
-        if !row.trim.isEmpty && !row.front.isWhitespace && row.front != '#' then break
-        pos := ⟨endPos.byteIdx+1⟩
-        number := number + 1
-      let group ← Surface.Frame.Logical.lower path file header (source.extract start pos) first shapes interface.calls framePlaces defaults arithmetic tables qualifier
-      result := {result with declarations := result.declarations ++ group}
-      continue
-    let words := if current.any (fun d => d.words.head? == some "asm") && slice.trimLeft.front == '|' then
-      ["|", ((slice.trimLeft.drop 1).trimLeft).toString]
-    else lineTokens slice
-    if words.isEmpty then continue
-    let line := { number, content := .text words, file : Line }
-    if let some d := current then
-      if words == ["end"] then
-        result ← finishBlock result (interface.calls.nominals.coreBody d)
-        current := none
-      else current := some { d with body := d.body.push line }
-    else
-      let d := interface.calls.nominals.declaration { header := line }
-      shapes := shapes.add d.words
-      match d.words with
-      | "foreign" :: _ | "method" :: _ =>
-        let proc ← d.parseProcedure
-        let d := interface.calls.nominals.declaration {d with procedure := some proc}
-        result := {result with declarations := result.declarations.push d}
-      | "proc" :: _ =>
-        let d := {d with procedure := some (← d.parseProcedure)}
-        current := some (interface.calls.nominals.declaration d)
-      | "frame" :: name :: fields =>
-        let places ← fields.mapM fun text => do
-          let field ← SourceSlots.parse text
-          let type := match field.kind with
-            | .word => some "word" | .owner => some "owner" | .vacant => none
-          return ({name := field.name, type, live := false} : Formal)
-        framePlaces := framePlaces.insert name places
-        current := some d
-      | "table" :: _ | "asm" :: _ => current := some d
-      | _ => result := { result with declarations := result.declarations.push d }
-  if let some d := current then
-    let kind := if d.words.head? == some "proc" then "procedure" else d.words.head!
-    d.header.problem s!"{kind} '{d.words[1]?.getD ""}' has no 'end'"
-  if retain then return (result,⟨frames,structured⟩)
-  if !structured.isEmpty then
-    result := {result with declarations := ← Surface.lowerFramedBodies path file result.declarations structured interface.calls}
-  return (result,{})
+  {file,headers := prepared.headers,interfaces := prepared.interfaces,calls := interface.calls,
+   tables,codes := interface.codes,retain}
+
+def coreBodies (source : String) (file : Option String) (imports : FrameInterface)
+    (prepared : FrameSource) (retain : Bool) : Except String (Module × Embedded) :=
+  (bodyContext file imports prepared retain).read source imports.shapes
 
 /-- Recover Surface blocks while they still carry tokens or authored text. -/
 def embeddedBodies (source file : String) (scope : FrameInterface) : Except String (Module × Embedded) := do
   let prepared ← frameHeaders source (some file) false scope.calls.nominals
   coreBodies source (some file) scope prepared true
 
-private def parseCore (source : String) (file : Option String := none) (imports : FrameInterface := {})
+def parseCore (source : String) (file : Option String := none) (imports : FrameInterface := {})
     (prepared? : Option FrameSource := none) : Except String Module := do
   let prepared ← match prepared? with
     | some p => pure p
     | none => if needsFrameImports source then prepareFrame source file imports.families else pure {}
   if let some expanded := prepared.expansion then
-    let (m,_) ← coreBodies expanded.source file imports prepared false
-    let locate := locateExpanded expanded
-    return {m with declarations := m.declarations.map fun d =>
-      {d with header := locate d.header, body := d.body.map locate}}
+    let (m,_) ← (coreBodies expanded.source file imports prepared false).mapError (expanded.locateError file)
+    return {m with declarations := m.declarations.map (locateDeclaration expanded)}
   Prod.fst <$> coreBodies source file imports prepared false
 
 private def readAt (path : System.FilePath) (site : Option String) (action : IO α) : IO α := do
@@ -504,9 +379,9 @@ def isSurface (text : String) := Id.run do
 /-- Recognize physical and indented declarations. Incomplete scalar input
     still belongs to the scalar parser for source-local diagnostics. -/
 def isPhysicalSource (text : String) : Bool :=
-  Surface.Frame.isModule text || (!isSurface text && hasHeader text fun row =>
+  Surface.Frame.isModule text || (!isSurface text && Rows.any text fun row =>
     logicalHead row || Surface.Frame.Interface.starts row || familyHead row || (row.trimRight.toString.endsWith ".vive") ||
-    ["layouts ","bytefields ","record ","private record ","host ","type ","variant ","resource ",
+    ["codes ","layouts ","bytefields ","record ","private record ","host ","type ","variant ","resource ",
      "proc ","private proc ","policy proc ","foreign ","private foreign ","table ","private table ",
      "frame ","method ","private method ","places:","import proc "].any
       (fun k => (row.dropPrefix? k.toSubstring).isSome))
@@ -583,7 +458,7 @@ private abbrev FamilyMap := Std.HashMap String Surface.Frame.DeclarationFamilies
 private def Files.availableFamilies (files : Files) : Except String FamilyMap := do
   let mut available : Std.HashMap String Surface.Frame.DeclarationFamilies := {}
   for (file,src) in files.texts do
-    if hasHeader src (fun line => ["family ","fragment "].any fun k => (line.dropPrefix? k.toSubstring).isSome) then
+    if Rows.any src (fun line => ["family ","fragment "].any fun k => (line.dropPrefix? k.toSubstring).isSome) then
       available := available.insert file (← Surface.Frame.declarationFamilies file src)
   return available
 
@@ -593,17 +468,6 @@ private def Files.importedFamilies (files : Files) (available : FamilyMap) (file
   for dep in files.dependencies.getD file [] do
     if let some defs := available[dep]? then families := defs.fold (fun m n f => m.insert n f) families
   return families
-
-private def reachableFiles (deps : Std.HashMap String (List String)) (file : String) : Std.HashSet String := Id.run do
-  let mut seen := {}
-  let mut work := [file]
-  while !work.isEmpty do
-    let path := work.head!
-    work := work.tail!
-    if seen.contains path then continue
-    seen := seen.insert path
-    work := deps.getD path [] ++ work
-  return seen
 
 /-- Resolve nominal identities before binding calls. The saved dependency
     order also reconstructs aliases on replay without consulting the disk. -/
@@ -663,6 +527,7 @@ private def Files.bindFrameImports (files : Files) (focus : Option String := non
   let mut publicCalls := ({} : Surface.Frame.Callables).publish seed
   let mut preparedFrames := {}
   let mut headers : Std.HashMap String FrameInterface := {}
+  let mut codeGroups : CodeOrigins := {}
   for (file,src) in files.texts do
     let families := files.importedFamilies available file
     let mut provider : FrameInterface := {}
@@ -676,17 +541,17 @@ private def Files.bindFrameImports (files : Files) (focus : Option String := non
       preparedFrames := preparedFrames.insert file prepared
     let rename := (files.names[file]?).elim (symbol file) fun names => (symbol file) ∘ names.symbol
     publicCalls := publicCalls.publish provider.calls rename
+    codeGroups := codeGroups.addProvider file provider
     headers := headers.insert file {provider with calls := {}, families := available.getD file {}}
   publicCalls := publicCalls.bindAliases
   let mut imported := {}
   for file in callers do
     let deps := files.dependencies.getD file []
-    let reachable := if seed.own.isEmpty then some (Thunk.mk fun _ => reachableFiles files.dependencies file) else none
+    let paths := Thunk.mk fun _ => reachableFiles files.dependencies file
+    let reachable := if seed.own.isEmpty then some paths else none
     let calls := {publicCalls with directImports := (Std.HashSet.ofList deps).insert file, reachable}
     let calls := (files.names[file]?).elim calls (·.calls calls)
-    let mut env : FrameInterface := {calls}
-    for dep in deps do
-      env := env.importFields (headers.getD dep {})
+    let env := FrameInterface.importProviders calls deps headers codeGroups paths
     imported := imported.insert file env
   return {files with frameImports := imported, preparedFrames, publicCalls}
 
@@ -714,7 +579,7 @@ def loadRoots (paths : List System.FilePath) (supplied : Texts := []) (choices :
 def declarationHeaders (sources : Texts) (choices : Implementations) :
     IO (Std.HashMap String Surface.Frame.Callables) := do
   let roots := sources.filterMap fun (file,src) =>
-    if hasHeader src familyHead then some (System.FilePath.mk file) else none
+    if Rows.any src familyHead then some (System.FilePath.mk file) else none
   let files ← if roots.isEmpty then pure ({} : Files) else captureRoots roots sources choices
   let families ← IO.ofExcept files.availableFamilies
   let mut result := {}

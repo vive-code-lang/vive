@@ -11,7 +11,7 @@ open Core Reference
 
 abbrev Facts := List (Nat × Arg)
 
-private def meaning (s : Slots) : Arg → Result Value
+def meaning (s : Slots) : Arg → Result Value
   | .lit w => .ok (.word w)
   | .reg i => liveAt s i
 
@@ -59,14 +59,15 @@ theorem sameSlot (raw : runOp policy s m op = .ok out)
           Array.set!_eq_setIfInBounds,Array.getElem?_setIfInBounds_ne]
       | split
 
-private def stableSource (op : Op) : Arg → Bool
-  | .lit _ => true | .reg i => stable op i
+private def stableSource (ok : Nat → Bool) : Arg → Bool
+  | .lit _ => true | .reg i => ok i
 
-private def keep (op : Op) (facts : Facts) : Facts :=
-  facts.filter fun pair => stable op pair.1 && stableSource op pair.2
+def filter (ok : Nat → Bool) (facts : Facts) : Facts :=
+  facts.filter fun pair => ok pair.1 && stableSource ok pair.2
 
-private theorem kept (valid : Holds facts s)
-    (same : ∀ i, stable op i = true → t[i]? = s[i]?) : Holds (keep op facts) t := by
+private abbrev keep (op : Op) := filter (stable op)
+
+theorem kept (valid : Holds facts s) (same : ∀ i, ok i = true → t[i]? = s[i]?) : Holds (filter ok facts) t := by
   rintro ⟨i,r⟩ mem
   obtain ⟨had,both⟩ := List.mem_filter.mp mem
   obtain ⟨left,right⟩ := Bool.and_eq_true_iff.mp both
@@ -77,13 +78,13 @@ private theorem kept (valid : Holds facts s)
 
 /-- Keep a second equality when copies of the same register outlive
     their source, or when two bindings receive the same constant. -/
-private def remember (saved : Facts) (dst : Nat) (src : Arg) : Facts :=
+def remember (saved : Facts) (dst : Nat) (src : Arg) : Facts :=
   let next := (dst,src)::saved
   match saved.find? (fun p => p.2 == src) with
   | none => next
   | some pair => (dst,.reg pair.1)::next
 
-private theorem remembered (valid : Holds saved s) (written : liveAt s dst = meaning s src) :
+theorem remembered (valid : Holds saved s) (written : liveAt s dst = meaning s src) :
     Holds (remember saved dst src) s := by
   have next : Holds ((dst,src)::saved) s := List.forall_mem_cons.mpr ⟨written,valid⟩
   unfold remember
@@ -95,23 +96,23 @@ private theorem remembered (valid : Holds saved s) (written : liveAt s dst = mea
     rw [same] at sibling
     exact List.forall_mem_cons.mpr ⟨written.trans sibling.symm,next⟩
 
-private def update (size : Nat) (op : Op) (facts : Facts) :=
-  let saved := keep op facts
+def record (size : Nat) (op : Op) (saved : Facts) : Facts :=
   match op with
   | .set dst (.lit w) => if dst < size then remember saved dst (.lit w) else saved
   | .set dst (.reg src) | .scalar dst (.copy src) =>
     if dst < size && dst != src then remember saved dst (.reg src) else saved
   | _ => saved
 
+private abbrev update (size : Nat) (op : Op) (facts : Facts) := record size op (keep op facts)
+
 private theorem copied {s : Slots} (bound : dst < s.size) (ne : dst ≠ src)
     (read : liveAt s src = .ok v) :
     liveAt (s.set! dst (some v)) dst = liveAt (s.set! dst (some v)) src := by
   rw [liveAt_set_self bound,liveAt_set_other ne,read]
 
-private theorem evolved (ready : Holds facts s) (raw : runOp policy s m op = .ok out) :
-    Holds (update s.size op facts) out.slots := by
-  have ok : Holds (keep op facts) out.slots := kept ready (fun _ survives => sameSlot raw survives)
-  unfold update
+theorem recorded (ok : Holds saved out.slots) (raw : runOp policy s m op = .ok out) :
+    Holds (record s.size op saved) out.slots := by
+  unfold record
   split <;> try exact ok
   all_goals split <;> try exact ok
   · rename_i inRange
@@ -131,13 +132,17 @@ private theorem evolved (ready : Holds facts s) (raw : runOp policy s m op = .ok
     cases step
     exact copied valid.1 valid.2 src
 
+private theorem evolved (ready : Holds facts s) (raw : runOp policy s m op = .ok out) :
+    Holds (update s.size op facts) out.slots :=
+  recorded (kept ready (fun _ survives => sameSlot raw survives)) raw
+
 /-- Follow the copy facts from newest to oldest. Updating either side
     of a copy removes it before this visit. Literal values stay fixed. -/
 def original : Facts → Arg → Arg
   | [],a => a
   | (dst,src)::rest,a => original rest (if a = .reg dst then src else a)
 
-private theorem original_value (held : Holds facts s) :
+theorem original_value (held : Holds facts s) :
     meaning s (original facts a) = meaning s a := by
   induction facts generalizing a with
   | nil => rfl
@@ -159,11 +164,33 @@ private theorem entailed (held : Holds facts s) (h : entails facts eq = true) :
   (original_value (a := .reg eq.1) held).symm.trans
     ((congrArg (meaning s) (eq_of_beq h)).trans (original_value held))
 
+/-- Keep an old equality when the incoming edge carries it directly or
+derives it by following a chain of copies. At a loop header, removing a
+different equality cannot invalidate either justification. -/
+def intersect (a b : Facts) := a.filter fun pair => b.contains pair || entails b pair
+
+theorem intersected (eq : intersect old out == old) (h : Holds out s) : Holds old s := by
+  rw [←beq_iff_eq.mp eq]
+  intro pair mem
+  rcases Bool.or_eq_true_iff.mp (List.mem_filter.mp mem).2 with literal|derived
+  · exact h pair (List.contains_iff_mem.mp literal)
+  · exact entailed h derived
+
 /-- An equality may reach a loop header by two initializations on entry
     and an explicit copy on the backedge. Retain facts entailed on both. -/
 private def both (a b : Facts) :=
   if a == b then b else
   a.filter (entails b) ++ b.filter (fun eq => !a.contains eq && entails a eq)
+
+private theorem joined (equal : both old out == old) (fits : Holds out s) : Holds old s := by
+  rw [←beq_iff_eq.mp equal]
+  unfold both
+  split
+  · exact fits
+  · intro eq h
+    rcases List.mem_append.mp h with left|right
+    · exact entailed fits (List.mem_filter.mp left).2
+    · exact fits eq (List.mem_filter.mp right).1
 
 private def transfer (q : CheckedProc) (pc : Nat) (facts : Facts) : List (Nat × Facts) :=
   match q.code[pc]? with
@@ -196,10 +223,10 @@ private theorem transition (valid : Valid q facts s) (step : RawStep q policy pc
       kept valid.2 (fun _ held => sameScheduled event held)⟩
   | windowRefused h =>
     rename_i name types args w ws yes
-    exact ⟨keep (.call name types args (w::ws)) facts,by simp [transfer,h,update],valid.1,kept valid.2 (fun _ _ => rfl)⟩
+    exact ⟨keep (.call name types args (w::ws)) facts,by simp [transfer,h,update,record],valid.1,kept valid.2 (fun _ _ => rfl)⟩
   | call h answer out =>
     rename_i yes no args name types windows
-    refine ⟨keep (.call name types args windows) facts,by cases answer <;> simp [transfer,h,update],?_,kept valid.2 ?_⟩
+    refine ⟨keep (.call name types args windows) facts,by cases answer <;> simp [transfer,h,update,record],?_,kept valid.2 ?_⟩
     · simpa only [restoreArgs_size,moveArgs_size] using valid.1
     · intro i survives
       exact Range.call_other _ _ _ _ (by simpa [stable] using survives)
@@ -217,19 +244,8 @@ theorem knowledge (arity : start.size = q.decl.slots.length)
   cases result : infer q with
   | none => simp [Holds]
   | some table =>
-    have merge {old out : Facts} {s : Slots} (equal : both old out == old)
-        (fits : Valid q out s) : Valid q old s := by
-      rw [←beq_iff_eq.mp equal]
-      unfold both
-      split
-      · exact fits
-      · refine ⟨fits.1,?_⟩
-        intro eq h
-        rcases List.mem_append.mp h with left|right
-        · exact entailed fits.2 (List.mem_filter.mp left).2
-        · exact fits.2 eq (List.mem_filter.mp right).1
     obtain ⟨fs,hit,_,valid⟩ := Analysis.closed_facts_on_visit (meaning := Valid q)
-      (Analysis.forward_closed result) ⟨arity,by simp [Holds]⟩ (fun ok hold => merge ok hold)
+      (Analysis.forward_closed result) ⟨arity,by simp [Holds]⟩ (fun ok hold => ⟨hold.1, joined ok hold.2⟩)
       (fun valid step => transition valid step) reach
     change table[pc]?.join = some fs at hit
     change Holds (table[pc]?.join.getD []) slots
@@ -286,13 +302,13 @@ private theorem read_match (h : matchesReads facts a b = true) :
   · rename_i e; rw [e]
   · exact of_decide_eq_true (Bool.and_eq_true_iff.mp h).2
 
-private def windows (facts : Facts) : List CallWindow → List CallWindow → Bool
+def windows (facts : Facts) : List CallWindow → List CallWindow → Bool
   | [],[] => true
   | w::ws,v::vs => w.position == v.position && sameWord facts w.start v.start &&
       sameWord facts w.count v.count && windows facts ws vs
   | _,_ => false
 
-private theorem window_inputs (held : Holds facts s) (h : windows facts a b = true) :
+theorem window_inputs (held : Holds facts s) (h : windows facts a b = true) :
     a.map (windowRead s) = b.map (windowRead s) := by
   induction a generalizing b with
   | nil => cases b <;> simp_all [windows]

@@ -1,5 +1,48 @@
 import ../../fixtures/media/planar.vive
 
+# Every row subtracts from the same columns. The last lane can stop the loop.
+proc subtract_rows in src:bytes dst:mutbytes width:word pitch:word rows:word ok = err =
+  locals row:word col:word base:word pos:word index:word x:word y:word a:f32 b:f32
+  set row 0
+  set y 0
+next: lt row rows else done
+  mul base row pitch
+  set col 0
+head: lt col width else advance
+  mul pos col 4
+  add index base pos
+  bytes.read x dst pos u32le ?
+  bytes.read y src index u32be ?
+  fp.from_bits a x ?
+  fp.from_bits b y ?
+  fp.sub a a b
+  fp.bits x a
+  bytes.write dst pos u32le x ?
+  add col col 1
+  jump head
+advance: lt y 2147483648 else done
+  add row row 1
+  jump next
+done: return ok
+end
+
+proc mark_bits in src:bytes dst:mutbytes seed:word start:word ok = err =
+  locals bit:word x:word flag:word value:word acc:word
+  set bit start
+  set acc seed
+  set value 0
+head: lt bit 64 else done
+  bytes.load x src bit ?
+  select.lt flag x 127 1 0
+  shl value flag bit
+  add acc acc value
+  add bit bit 1
+  jump head
+done: bytes.write dst 0 u64le acc ?
+  bytes.write dst 8 u64le value ?
+  return ok
+end
+
 private proc sample_exponent in distance:word bias:f32 value?:word ok = value err =
   locals sample:f32 shifted:f32 root:f32 bits:word
   fp.of_word sample distance
@@ -212,6 +255,21 @@ fn shift_fields(src:bytes, edit dst:mutbytes, stop:word, width:word)
         shifted = (bias >> 16) & 0xffffffff
         dst.u32le[i *% 4] = high ^ low ^ other ^ shifted ^ (y >> by)
 
+private fn shifted_mix(raw:word) -> out:word
+  x = raw >> 32
+  count = raw & 0xffffffff
+  moved = x <<% (count & 31)
+  select.lt field count 32 moved 0
+  square = x *% x
+  select.eq product count 0 x square
+  out = (field & 0xffffffff) ^ (product & 0xffffffff) ^ (product >> 32)
+
+fn mix_fields(src:bytes, edit dst:mutbytes)
+  for i in 0..(src.len >> 3)
+    raw = src.u64le[i *% 8]
+    mixed = shifted_mix(raw)?
+    dst.u32le[i *% 4] = mixed
+
 fn count_prefix(src:bytes, edit dst:mutbytes)
   for i in 0..(src.len >> 3)
     x = src.u64le[i *% 8]
@@ -219,6 +277,18 @@ fn count_prefix(src:bytes, edit dst:mutbytes)
     x &= 0xffffffff
     clz low x
     dst.u16le[i *% 2] = full | (low <<% 8)
+
+fn zero_counts(src:bytes, edit dst:mutbytes)
+  for i in 0..(dst.len >> 2)
+    raw = src.u64le[8 *% i]
+    low = raw & 0xffffffff
+    clz a raw
+    clz b low
+    ctz c raw
+    code = a +% (b <<% 7) +% (c <<% 14)
+    let value:f32
+    fp.of_word value code
+    dst.u32le[4 *% i] = value.bits
 
 family ResizeFields(name, source, dest, stride, step, offset)
   fn name(edit dst:mutbytes, stop:word)
@@ -250,8 +320,19 @@ fn add_ratio(edit dst:mutbytes)
     x = dst.u64le[8 *% i]
     dst.u64le[8 *% i] = x +% (8 / 4)
 
-# Update unaligned f32 records in place with a separate stream of unsigned deltas.
-proc add_deltas in src:bytes dst:mutbytes stop:word ok = err =
+fn extrema(src:bytes, edit dst:mutbytes, val limit:word)
+  high = 0
+  low = 0xffffffff
+  for i in 0..(src.len >> 2)
+    x = src.u32le[4 *% i]
+    select.le low x low x low
+    select.lt high x high high x
+  select.lt high high limit high limit
+  dst.u32le[0] = low
+  dst.u32le[4] = high
+
+# Add unsigned deltas to unaligned f32 records in the same backing store.
+proc add_deltas in src:bytes dst:mutbytes stop:word start:word ok = err =
   locals i:word pos:word offset:word x:word d:word value:f32 delta:f32
   set i 0
 head: lt i stop else done
@@ -264,8 +345,61 @@ head: lt i stop else done
   fp.of_word delta d
   fp.add value value delta
   fp.bits x value
+  mul pos i 4
+  add pos pos start
   bytes.write dst pos u32le x ?
   add i i 1
   jump head
 done: return ok
 end
+
+fn wide_root(src:bytes, edit dst:mutbytes, count:word)
+  for i in 0..count
+    raw = src.u32le[4 *% i]
+    let sample result:f32
+    let wide unity:f64
+    fp.from_bits sample raw ?
+    fp.convert wide sample
+    fp.sqrt wide wide
+    fp.from_bits unity 0x3ff0000000000000
+    wide = unity / wide
+    fp.convert result wide
+    dst.u32le[4 *% i] = result.bits
+
+fn lookup_scale src table:bytes edit dst:mutbytes
+  for i in 0..src.len
+    code = src[i]
+    index = (code & 15) *% 8 +% 4
+    raw = table.u32be[index]
+    let x:f32
+    fp.from_bits x raw ?
+    x = x + x
+    dst.u32le[i *% 4] = x.bits
+
+# Clearing a sign preserves the NaN class. Clearing the quiet bit does not.
+static for (name, mask) in [(magnitude_chain, 0x7fffffffffffffff), (payload_chain, 0x7ff7ffffffffffff)]
+  fn name(src:bytes, edit dst:mutbytes)
+    let x two:f64
+    two = 2.0
+    for i in 0..(src.len >> 3)
+      raw = src.u64le[8 *% i]
+      fp.from_bits x raw
+      x = x + two
+      mag = x.bits & mask
+      fp.from_bits x mag
+      x = x * two
+      dst.u64le[8 *% i] = x.bits
+
+fn wide_fma(src:bytes, edit dst:mutbytes, scale:word, bias:word)
+  let factor offset:f64
+  fp.from_bits factor scale
+  fp.from_bits offset bias
+  for i in 0..(src.len >> 2)
+    raw = src.u32le[4 *% i]
+    let sample result:f32
+    let wide:f64
+    fp.from_bits sample raw ?
+    fp.convert wide sample
+    fp.fma wide wide factor offset
+    fp.convert result wide
+    dst.u32le[4 *% i] = result.bits

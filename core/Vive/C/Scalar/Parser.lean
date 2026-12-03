@@ -19,6 +19,32 @@ private def declarations (scope : Scope) (types : List CType) : Tokens → Optio
     declarations {scope with names := id :: scope.names} (ty :: types) rest
   | ts => some (scope,types,ts)
 
+/-- An initialized const declaration binds each declarator before
+    reading its initializer. Later declarators can refer to earlier
+    values. Appending the local preserves all earlier references. -/
+private def declarators (ty : CType) (scope : Scope) (types : List CType) :
+    Nat → Tokens → Option (Scope × List CType × List Action × Tokens)
+  | n+1, .name id :: .symbol "=" :: ts => do
+    guard (Lexer.identifier id && !scope.contains id)
+    let i := types.length
+    let types := types ++ [ty]
+    let scope := { scope with names := scope.names ++ [id] }
+    let (rhs,ts) ← expression scope ts
+    let action := Action.initializeConst i rhs
+    match ts with
+    | .symbol ";" :: rest => return (scope,types,[action],rest)
+    | .symbol "," :: rest =>
+      let (scope,types,more,rest) ← declarators ty scope types n rest
+      return (scope,types,action :: more,rest)
+    | _ => none
+  | _, _ => none
+
+private def constants (scope : Scope) (types : List CType) :
+    Tokens → Option (Scope × List CType × List Action × Tokens)
+  | .name "const" :: .name t :: ts => do
+    declarators (← CType.parse? t) scope types ts.length ts
+  | ts => some (scope,types,[],ts)
+
 private def builtin? : String → Option Builtin
   | "__builtin_add_overflow" => some .add
   | "__builtin_sub_overflow" => some .sub
@@ -63,7 +89,9 @@ def fragment : Tokens → Option (Fragment × Tokens)
   | .symbol "{" :: ts => do
     let (scope,ts) ← staticTable ts
     let (scope,types,rest) ← declarations scope [] ts
+    let (scope,types,inits,rest) ← constants scope types rest
     let (body,rest) := actions scope rest.length rest
+    let body := inits ++ body
     if let .symbol "}" :: tail := rest then
       let (label,rest) ← jump tail
       return (⟨types,body,label⟩,rest)

@@ -89,6 +89,13 @@ theorem Suffix.all {i : String.Pos} (h : Suffix s i.byteIdx cs) (p : Char → Bo
     rw [String.anyAux.eq_1, dif_pos inside, here]
     simp [ih h.next_tail]
 
+theorem contains_false (s : String) (c : Char) : s.contains c = false ↔ c ∉ s.toList := by
+  have none := Suffix.all (i := 0) (Suffix.start s) (· != c)
+  simp only [bne,Bool.not_not,Bool.not_eq_true',beq_eq_false_iff_ne] at none
+  change s.contains c = false ↔ _ at none
+  rw [none]
+  exact ⟨fun h mem => h c mem rfl, fun no _ mem eq => no (eq ▸ mem)⟩
+
 private theorem extract_prefix (xs ys : List Char) (pos : Nat) :
     String.extract.go₂ (xs ++ ys) ⟨pos⟩ ⟨pos + width xs⟩ = xs := by
   induction xs generalizing pos with
@@ -152,6 +159,11 @@ theorem Suffix.not_end (h : Suffix s 0 (c :: cs)) : (0 : String.Pos) ≠ s.endPo
   rw [← e] at inside
   contradiction
 
+theorem filled (s : String) : s.isEmpty = false ↔ s.toList ≠ [] := by
+  rcases s with ⟨_ | ⟨c,cs⟩⟩
+  · decide
+  · simp [String.isEmpty,(Suffix.start (String.mk (c :: cs))).not_end.symm]
+
 theorem Suffix.drop_one (h : Suffix s 0 (c :: cs)) :
     s.toSubstring.drop 1 = ⟨s, s.next 0, s.endPos⟩ := by
   simp only [Substring.drop, String.toSubstring, Substring.nextn, Substring.next]
@@ -176,5 +188,13 @@ theorem Suffix.foldl {i : String.Pos} (h : Suffix s i.byteIdx cs) (f : α → Ch
     have first : s.get i = c := h.char
     rw [String.foldlAux.eq_1, dif_pos inside, first, ih h.next_tail]
     rfl
+
+theorem contains_iff (s : String) (ch : Char) : s.contains ch = true ↔ ch ∈ s.toList := by
+  have h := Suffix.all (i := 0) (Suffix.start s) (fun c => !(c == ch))
+  have absent : s.contains ch = false ↔ ch ∉ s.toList := by
+    simp only [Bool.not_not,Bool.not_eq_true',beq_eq_false_iff_ne] at h
+    rw [String.contains,String.any,h]
+    exact ⟨fun none mem => none ch mem rfl, fun none _ mem eq => none (eq ▸ mem)⟩
+  cases test : s.contains ch <;> simp_all
 
 end ViveProofs.Text

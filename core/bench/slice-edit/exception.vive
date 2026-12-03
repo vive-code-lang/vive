@@ -15,7 +15,26 @@ private proc choose in left:mutslice<owner> right:mutslice<owner> index:word ok 
   return ok
 end
 
-proc fault_case in index:word result?:word ok = result err =
+# Move two owners out of the buffer. A fault now unwinds the selected
+# item, another occupied slot and the remaining buffer prefix.
+private proc choose_slots in vec:buffer<owner> index:word ok = err =
+  locals slots:slots<owner> item:owner
+  slots.init slots 3 ?
+  buffer.take vec item else refused
+  slots.put slots 0 item else lost
+  buffer.take vec item else refused
+  slots.put slots 1 item else lost
+  edit.call may_fault slots index else refused
+  drop slots
+  return ok
+lost:
+  drop item
+refused:
+  drop slots
+  return err
+end
+
+proc fault_case in sparse:word index:word result?:word ok = result err =
   locals vec:buffer<owner> item:owner i:word cut:word
   buffer.init vec 4 ?
   set i 0
@@ -26,8 +45,13 @@ fill:
   buffer.put vec item else bad_item
   jump fill
 edit:
+  eq sparse 0 else sparse_edit
   set cut 1
   split.call choose vec cut index else ordinary_refusal
+  jump success
+sparse_edit:
+  call choose_slots vec index else ordinary_refusal
+success:
   drop vec
   set result 1
   return ok

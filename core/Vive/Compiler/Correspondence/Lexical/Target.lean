@@ -33,6 +33,27 @@ structure Move (q : CheckedProc) (pc : Nat) (s : State) where
   children : List Node
   valid : ∀ {v slots}, s.Valid v slots q.decl.slots.length → ∃ c ∈ children, reached q pc v slots c
 
+/-- A strict comparison bounds the left word by the upper bound of
+    its right operand minus one. This applies to a captured endpoint. -/
+private def State.smaller (s : State) (t : Test) : Test :=
+  let u := (Limits.infer s.facts t.right).hi
+  ⟨.atMost,t.left,.lit (UInt64.ofNat (min (2^64-1) u - 1))⟩
+
+def State.observe (s : State) (t : Test) :=
+  if t.relation = .less then (s.assume t).assume (s.smaller t) else s.assume t
+
+theorem State.Valid.observe {s : State} {t : Test}
+    (ok : s.Valid v slots width) (hit : t.holds v) : (s.observe t).Valid v slots width := by
+  unfold State.observe; split
+  · rename_i eq
+    apply (ok.assume hit).assume
+    simp only [Test.holds,eq,WordRelation.holds] at hit
+    have bound := (Limits.infer s.facts t.right).valid ok.facts
+    have size := (t.right.eval v).toNat_lt
+    simp only [State.smaller,Test.holds,WordRelation.holds,Term.eval,UInt64.toNat_ofNat']
+    omega
+  · exact ok.assume hit
+
 namespace Move
 
 variable {q : CheckedProc} {s : State}
@@ -85,14 +106,14 @@ def compare (src : q.code[pc]? = some (.step (.cmp op a b) y n)) : Result (Move 
   let ⟨x,x'⟩ ← s.bank.operand a
   let ⟨z,z'⟩ ← s.bank.operand b
   let t := Test.ofCmp op x z
-  let left := Node.here y (s.assume t)
-  let right := Node.here n (s.assume t.other)
+  let left := Node.here y (s.observe t)
+  let right := Node.here n (s.observe t.other)
   return choose t left right
-    (fun hv h => ⟨_,hv.assume h,fun _ _ _ => by
+    (fun hv h => ⟨_,hv.observe h,fun _ _ _ => by
       have pass := (Test.holds_cmp op x z).mp h
       simp [left,Node.here,Site.target,Machine.advance,src,runOp,Bank.read hv.bank x',Bank.read hv.bank z',
         pass,bind,Except.bind,pure,Except.pure]⟩)
-    (fun hv h => ⟨_,hv.assume h,fun _ _ _ => by
+    (fun hv h => ⟨_,hv.observe h,fun _ _ _ => by
       have pass := mt (Test.holds_cmp op x z).mpr (t.holds_other.mp h)
       simp [right,Node.here,Site.target,Machine.advance,src,runOp,Bank.read hv.bank x',Bank.read hv.bank z',
         pass,bind,Except.bind,pure,Except.pure]⟩)
@@ -131,10 +152,20 @@ def divide (src : q.code[pc]? = some (.step (.divmod d r a b) y n)) : Result (Mo
       simp [pass,quo,rem,div,Node.here,Site.target,Machine.advance,src,runOp,Bank.read hv.bank x',Bank.read hv.bank z',
         nz,bind,Except.bind,pure,Except.pure]⟩)
 
+def clear (src : q.code[pc]? = some (.step (.clear dst) y n)) : Result (Move q pc s) := do
+  let ok ← room q dst
+  let after_ := {s with bank := s.bank.put dst .vacant}
+  return one (s := s) (.here y after_) (fun {v} {slots} hv => ⟨slots.set! dst none,
+    by
+      dsimp [Node.here,after_]
+      exact ⟨hv.facts,Bank.updated (cell := .vacant) (val := none) hv.bank (by rw [hv.size]; exact ok.down) rfl,by simpa using hv.size⟩,
+    fun _ _ _ => by simp [Machine.advance,src,Node.here,Site.target,runOp,bind,Except.bind,pure,Except.pure]⟩)
+
 def read (q : CheckedProc) (pc : Nat) (s : State) : Result (Move q pc s) :=
   match h : q.code[pc]? with
   | some (.jump _) => .ok (jump h)
   | some (.ret _) => .ok (stop h)
+  | some (.step (.clear ..) ..) => clear h
   | some (.step (.set ..) ..) => set h
   | some (.step (.bin ..) ..) => binary h
   | some (.step (.cmp ..) ..) => compare h

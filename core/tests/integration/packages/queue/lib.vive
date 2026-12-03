@@ -1,0 +1,45 @@
+record Queue items:Deque<word>
+
+proc queue in state:slots<Queue> push:word value:word out?:word ok = out err =
+  locals q:Queue items:Deque<word> item:word
+  slots.take state 0 q else create
+  unpack q items
+  jump operate
+create:
+  slots.reserve state 1 ?
+  set item 0
+  call deque_init<word> items item ?
+operate:
+  eq push 0 -> pop append
+append:
+  set item value
+  call deque_push_back<word> items item else refused
+  set out value
+  jump done
+pop:
+  call deque_pop_front<word> items out else refused
+done:
+  pack q items
+  slots.put state 0 q else lost
+  return ok
+refused:
+  pack q items
+  slots.put state 0 q else lost
+  return err
+lost:
+  fault
+end
+
+proc pop in state:slots<Queue> out?:word ok = out err =
+  locals mode:word value:word
+  set mode 0
+  set value 0
+  call queue state mode value out ?
+  return ok
+end
+
+record Other items:Deque<word>
+proc reserve in state:slots<Other> count:word ok = err =
+  slots.reserve state count ?
+  return ok
+end

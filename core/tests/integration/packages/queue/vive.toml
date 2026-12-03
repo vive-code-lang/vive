@@ -1,0 +1,11 @@
+[package]
+name = "queue"
+version = "1"
+
+[dependencies]
+std = { modules = ["owned_deque"] }
+
+[exports]
+queue = "vive_queue"
+pop = "vive_pop"
+reserve = "vive_reserve"

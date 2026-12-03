@@ -28,10 +28,12 @@ structure Test where
 
 inductive Term where
   | read (span : Span)
+  | gather (view : Nat) (layout : ByteLayout) (index : Value)
   | scalar (op : ScalarOp Value Value)
   | extent (view : Nat)
   | binary (op : Bin) (left right : Value)
   | magnitude (word : Value)
+  | zeros (side : BitEnd) (word : Value)
   | select (test : Test) (yes no : Value)
   deriving Inhabited, Repr
 
@@ -84,6 +86,7 @@ structure Body where
   windows : Array Span := #[]
   store : Option Stores := none
   readsAfterStore : Bool := false
+  ambientBinary : Bool := false
   deriving Repr
 
 instance : Inhabited Body := ⟨{}⟩
@@ -131,14 +134,19 @@ def scalarCap : ScalarOp S W → Nat
 
 def Term.upperBound (bounds : StoredWord.Bounds) : Term → Nat
   | .read s => s.layout.maxValue.toNat
+  | .gather _ l _ => l.maxValue.toNat
   | .scalar op => scalarCap op
   | .extent _ => StoredWord.wordMax
+  | .zeros .. => 64
   | .magnitude x => StoredWord.argBound bounds (x.boundArg bounds)
   | .binary op x y => StoredWord.binBound bounds op (x.boundArg bounds) (y.boundArg bounds)
   | .select test yes no =>
     let a := StoredWord.argBound bounds (yes.boundArg bounds)
     let b := StoredWord.argBound bounds (no.boundArg bounds)
     if test.isMinimum yes no then min a b else max a b
+
+def gatherExtent (bounds : StoredWord.Bounds) (layout : ByteLayout) (index : Value) : Nat :=
+  StoredWord.argBound bounds (index.boundArg bounds) + layout.bytes
 
 def Body.upperBounds (body : Body) : StoredWord.Bounds :=
   body.terms.foldl (fun bounds node => bounds.push (StoredWord.encode (node.upperBound bounds))) #[]
@@ -176,8 +184,9 @@ def Term.changesFPStatus : Term → Bool
 
 def Term.operands : Term → List Value
   | .read _ | .extent _ => []
+  | .gather _ _ i => [i]
   | .binary _ a b => [a,b]
-  | .magnitude x => [x]
+  | .magnitude x | .zeros _ x => [x]
   | .select test a b => [test.left,test.right,a,b]
   | .scalar op =>
     let collect := fun (v : Value) => (modify (v :: ·) : StateM (List Value) Unit)
@@ -240,6 +249,7 @@ private def Lap.scalarOp (lap : Lap) (d : Nat) (op : ScalarInstr) : Option Lap :
 
 def Lap.scalar (lap : Lap) (ty : Nat → Ty) : Op → Option Lap
   | .set d x => do return lap.bind d (← lap.read x)
+  | .countZeros side d x => do return lap.term d (.zeros side (← lap.read x))
   | .bin op d x y => do
     return lap.term d (.binary op (← lap.read x) (← lap.read y))
   | .select cmp d x y a b => do

@@ -8,5 +8,5 @@ path = "../../core"
 
 [[lean_lib]]
 name = "ViveProofs"
-globs = ["ViveProofs.*"]
+globs = ["ViveProofs.*", "AuditProject"]
 moreLeanArgs = ["--error=hasSorry"]

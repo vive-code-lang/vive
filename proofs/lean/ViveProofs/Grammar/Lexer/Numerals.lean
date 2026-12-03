@@ -66,7 +66,7 @@ private theorem DigitTail.stop (digit : ¬Digit hex c) (sep : ¬(c = '_' ∧ Has
   | digit d _ => exact digit d
   | separated d _ => exact sep ⟨rfl, _, _, split, d⟩
 
-private theorem numberEnd_longest (i : Offset start) (h : Suffix s i.val cs) :
+theorem numberEnd_longest (i : Offset start) (h : Suffix s i.val cs) :
     ∃ token rest, Longest (DigitTail hex) cs token rest ∧ (numberEnd s hex i).val = i.val + width token := by
   cases cs with
   | nil =>
@@ -97,7 +97,7 @@ private theorem numberEnd_longest (i : Offset start) (h : Suffix s i.val cs) :
         (fun d => stop ((separator h).mpr d)), rfl⟩
 termination_by cs.length
 
-private theorem digits_longest (i : Offset start) (h : Suffix s i.val (c :: cs)) (first : Digit hex c) :
+theorem digits_longest (i : Offset start) (h : Suffix s i.val (c :: cs)) (first : Digit hex c) :
     ∃ token rest, Longest (Digits hex) (c :: cs) token rest ∧ (numberEnd s hex i).val = i.val + width token := by
   rw [numberEnd, dif_pos h.inside, h.getByte]
   dsimp only
@@ -107,9 +107,9 @@ private theorem digits_longest (i : Offset start) (h : Suffix s i.val (c :: cs))
   rw [bound, width_cons, first.ascii.size, ←Nat.add_assoc]
   rfl
 
-private def HexHead (cs : List Char) := ∃ d ds, cs = '0' :: 'x' :: d :: ds ∧ Digit true d
+def HexHead (cs : List Char) := ∃ d ds, cs = '0' :: 'x' :: d :: ds ∧ Digit true d
 
-private theorem hex_head (h : Suffix s i (c :: cs)) :
+theorem hex_head (h : Suffix s i (c :: cs)) :
     (lead c == ascii '0' && byteAt s (i+1) == ascii 'x' && hexDigit (byteAt s (i+2))) ↔
       HexHead (c :: cs) := by
   simp only [Bool.and_eq_true, beq_iff_eq, lead_eq (d := '0') (by decide)]
@@ -129,7 +129,7 @@ private theorem hex_head (h : Suffix s i (c :: cs)) :
     exact ⟨⟨rfl, (after.head_eq (c := 'x') (by decide) (by decide)).mpr rfl⟩,
       ((after.forward (by decide)).has_digit (hex := true)).mpr ⟨_, _, rfl, digit⟩⟩
 
-private theorem Numeral.without_hex (h : Numeral w) (no : ¬HexHead (w ++ tail)) : Digits false w := by
+theorem Numeral.without_hex (h : Numeral w) (no : ¬HexHead (w ++ tail)) : Digits false w := by
   cases h with
   | decimal d => exact d
   | @hex cs d =>
@@ -161,7 +161,7 @@ theorem digit_not_letter (d : Digit false c) : ¬letter (lead c) := by
 /-- The actual numeric scan takes the longest valid numeral. Its text is
     exactly that prefix and its stop lies at the next scalar boundary. -/
 theorem integer_longest (h : Suffix s pos (c :: cs)) (first : Digit false c) :
-    Recognized Numeral (c :: cs) (word s mode pos (s.getUtf8Byte pos h.inside)) := by
+    Recognized Numeral (c :: cs) (word s false pos (s.getUtf8Byte pos h.inside)) := by
   rw [h.getByte, word]
   dsimp only
   rw [if_neg (digit_not_letter first), if_pos ((lead_digit _).mpr first)]
@@ -180,7 +180,7 @@ theorem integer_longest (h : Suffix s pos (c :: cs)) (first : Digit false c) :
       rw [eq] at notHex
       exact (v.without_hex (tail := r) notHex).2
     apply longest.recognized h
-    simp only [Bool.false_eq_true, ↓reduceIte, bound, width_cons, first.ascii.size, ←Nat.add_assoc]
+    simp only [Bool.false_and, Bool.false_eq_true, ↓reduceIte, bound, width_cons, first.ascii.size, ←Nat.add_assoc]
     rfl
   | true =>
     obtain ⟨d, ds, split, digit⟩ := (hex_head h).mp flag
@@ -190,7 +190,7 @@ theorem integer_longest (h : Suffix s pos (c :: cs)) (first : Digit false c) :
     have longest : Longest Numeral ('0' :: 'x' :: d :: ds) ('0' :: 'x' :: w) tail :=
       best.prependTwo (.hex best.valid) (fun _ v => v.with_hex)
     apply longest.recognized h
-    simp only [↓reduceIte, bound, width_cons]
+    simp only [Bool.false_and, Bool.false_eq_true, ↓reduceIte, bound, width_cons]
     change pos + 2 + width w = pos + (1 + (1 + width w))
     omega
 

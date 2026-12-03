@@ -36,8 +36,9 @@ inductive Binding (rs : List Record) : Ty → HostInput → Nat → Value → Ar
   | record (declared : rs.find? (·.name == n) = some r) (arity : inputs.length = r.fields.length)
       (fields : Items rs ((r.fields.map Field.ty).zip inputs) start values added) :
       Binding rs (.host (.record n)) (.record n inputs) start (.reference (.record values)) added
-  | slice (items : Items rs (xs.map fun x => (.host elem.type, x)) start values added) :
-      Binding rs (.host (.slice elem)) (.slice xs) start (.slice values.toArray 0 values.length) added
+  | slice (element : ty.hostElement? = some elem)
+      (items : Items rs (xs.map fun x => (elem, x)) start values added) :
+      Binding rs ty (.slice xs) start (.slice values.toArray 0 values.length) added
 
 /-- Fields and elements advance the next region index by their own contributions. -/
 inductive Items (rs : List Record) : List (Ty × HostInput) → Nat → List Value → Array ByteArray → Prop where
@@ -178,11 +179,11 @@ private theorem exactly (p : Checked) (ty : Ty) (x : HostInput) (rs : Array Byte
         have got := (loop ⟨rs ++ added, values.reverse⟩).mpr ⟨values, added, items, by simp [push, reversed]⟩
         rw [got]
         simp [bind, Except.bind, pure, Except.pure]
-  case case14 rs e items ih =>
-    let field := fun x : HostInput => (Ty.host e.type, x)
+  case case14 ty rs items e hit ih =>
+    let field := fun x : HostInput => (e, x)
     have loop := fun s => collect_iff p field Array.push items ⟨rs, #[]⟩ s
       (fun x h mem => ih x h ⟨mem, #[]⟩)
-    simp only [bindHostInput, pure_bind]
+    simp only [bindHostInput, hit, pure_bind]
     change (forIn _ ⟨rs, #[]⟩ (collect p field Array.push) >>= _) = _ ↔ _
     constructor
     · intro h
@@ -190,11 +191,12 @@ private theorem exactly (p : Checked) (ty : Ty) (x : HostInput) (rs : Array Byte
       obtain ⟨values, added, bound, rfl⟩ := (loop _).mp got
       simp only [pushed, Array.empty_append, List.size_toArray] at done
       cases done
-      exact ⟨_, .slice bound, rfl⟩
+      exact ⟨_, .slice hit bound, rfl⟩
     · rintro ⟨added, bound, rfl⟩
       cases bound with
-      | slice items =>
+      | slice found items =>
         rename_i values
+        cases Option.some.inj (found.symm.trans hit)
         have got := (loop ⟨rs ++ added, values.toArray⟩).mpr ⟨values, added, items, by simp [pushed]⟩
         rw [got]
         simp [bind, Except.bind, pure, Except.pure]
@@ -215,7 +217,15 @@ private theorem exactly (p : Checked) (ty : Ty) (x : HostInput) (rs : Array Byte
     · rintro ⟨_, bound, _⟩
       cases bound with
       | record found _ _ => exact (absent _ found).elim
-  case case15 =>
+  case case15 ty rs items absent =>
+    have none_ : ty.hostElement? = none := Option.eq_none_iff_forall_not_mem.mpr absent
+    simp only [bindHostInput, none_]
+    constructor
+    · intro eq; cases eq
+    · rintro ⟨_, bound, _⟩
+      cases bound with
+      | slice found _ => exact (absent _ found).elim
+  case case16 =>
     rw [bindHostInput.eq_11] <;> try assumption
     constructor
     · intro eq; cases eq

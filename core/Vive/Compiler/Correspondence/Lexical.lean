@@ -9,16 +9,27 @@ import Vive.Compiler.Correspondence.Values
 namespace Vive.Compiler.Correspondence.Lexical
 open Core Core.Reference
 
-private def positions (q : CheckedProc) (lines : Array Vive.Source.Line) : Array Nat := Id.run do
+private structure Positions where
+  lines : Array (Option Nat)
+  labels : Std.HashMap String Nat
+
+private def positions (q : CheckedProc) (lines : Array Vive.Source.Line) : Positions := Id.run do
   let lines := match lines[0]?.map (·.words) with
     | some ("locals" :: _) => lines.extract 1 lines.size
     | _ => lines
+  let relocated := Std.HashMap.ofList q.decl.labels
+  let physical := if relocated.contains "block_0" then (fun i => relocated[s!"block_{i}"]?) else some
+  let mut labels := {}
   let mut pc := q.decl.valueInputs.length
   let mut result := #[]
   for l in lines do
-    result := result.push pc
-    unless (Vive.Source.statement l.words).2.isEmpty do pc := pc+1
-  return result.push pc
+    let actual := physical pc
+    result := result.push actual
+    let (name,instr) := Vive.Source.statement l.words
+    if let some name := name then
+      if let some i := actual then labels := labels.insert name i
+    unless instr.isEmpty do pc := pc+1
+  return ⟨result.push (physical pc),labels⟩
 
 /-- The suggested locations have no effect on the source interpretation.
     Every reachable location and every live home must satisfy the
@@ -32,15 +43,29 @@ def hints (src : Expression.Source) (q : CheckedProc) : Result Hints := do
   let indices := Std.HashMap.ofList (q.decl.slots.zipIdx.map fun (slot,i) => (slot.name,i))
   let refuse := q.code.findIdx? (· matches .ret false)
   let pc := fun (s : Surface.Site) => do
-    match (starts[s.key]?).bind (fun k => table[k]?) <|> refuse with
+    match (starts[s.key]?).bind (fun k => table.lines[k]?.join) <|> refuse with
     | some i => pure i
     | none => throw s!"no entry for statement at {s.line}:{s.column}"
-  let home := fun (t : Surface.Token) => do
-    let some place := homes[(t.toSite.key,t.text)]? | throw s!"no home for '{t.text}'"
+  let arg := fun (place : String) => do
     if let some i := indices[place]? then return Vive.Core.IR.Arg.reg i
     if let some w := place.toNat? then return Vive.Core.IR.Arg.lit w.toUInt64
     throw s!"missing place '{place}'"
-  return ⟨pc,home,home ∘ src.fn.decl.name.toSite.token⟩
+  let home := fun (t : Surface.Token) => do
+    let some places := homes[(t.toSite.key,t.text)]? | throw s!"no home for '{t.text}'"
+    places.mapM arg
+  let count := fun (t : Surface.Token) => do
+    let some loop := usage.counts.find? (·.binder.toSite.key == t.toSite.key)
+      | throw s!"missing range for '{t.text}'"
+    let some test := table.labels[loop.test]? | throw "missing range test"
+    let step := table.labels[loop.advance]?
+    let some i := indices[loop.index]? | throw "missing range cursor"
+    let limit ← match q.code[test]? with
+      | some (.step (.cmp .lt _ end_) ..) => pure end_
+      | _ =>
+        let some u := indices[loop.limit]? | throw "missing captured endpoint"
+        pure (.reg u)
+    return Count.Places.mk (.reg i) limit test step
+  return ⟨pc,home,home ∘ src.fn.decl.name.toSite.token,count⟩
 
 private theorem arity_of_map {f : α → Result β} {xs : List α} (h : xs.mapM f = .ok ys) :
     ys.length = xs.length := by
@@ -53,7 +78,7 @@ private theorem arity_of_map {f : α → Result β} {xs : List α} (h : xs.mapM 
     cases done
     simp [ih rest]
 
-theorem Procedure.arity (read : Procedure.read types fn = .ok p) : p.params.length = fn.params.size := by
+theorem Procedure.param_count (read : Procedure.read types fn = .ok p) : p.params.length = fn.params.size := by
   simp only [Procedure.read] at read
   split at read <;> try contradiction
   all_goals
@@ -67,7 +92,8 @@ theorem Procedure.arity (read : Procedure.read types fn = .ok p) : p.params.leng
 structure Certificate (c : Expression.Source) (q : CheckedProc) where
   declaration : Procedure
   source : Procedure.read c.types c.fn = .ok declaration
-  checked : Valid declaration ⟨q,c.fn.params.size⟩
+  one : declaration.result.width = 1
+  checked : Valid declaration ⟨q,c.fn.params.size,declaration.result,isolated⟩
 
 def certify (c : Expression.Source) (q : CheckedProc) : Result (Certificate c q) := do
   if c.adapter?.isSome then throw "generated adapter requires its own interpretation"
@@ -75,7 +101,9 @@ def certify (c : Expression.Source) (q : CheckedProc) : Result (Certificate c q)
   | .error reason => throw reason
   | .ok proc =>
     let verified ← validate (← hints c q) proc q
-    return ⟨proc,h,by rw [←Procedure.arity h]; exact verified.down⟩
+    if scalar : proc.result.width = 1 ∧ proc.arity = c.fn.params.size then
+      return ⟨proc,h,scalar.1,by rw [←scalar.2]; exact verified.down⟩
+    throw "expected a scalar calling interface"
 
 /-- A finite source execution evaluates the resolved declaration in its
     own lexical environment. Its loops may take arbitrarily many turns. -/
@@ -91,7 +119,7 @@ theorem Certificate.backward (cert : Certificate c q) (count : args.length = c.f
     (run : Provider.Execution graph policy oracle (start q args) [] m host stop final last) :
     ∃ value slots, Returns c args value ∧ slots[c.fn.params.size]? = some (value.map Value.word) ∧
       stop = .returned value.isSome slots ∧ final = m ∧ last = host := by
-  simpa only [cert.returns] using cert.checked.backward count run
+  simpa only [cert.returns] using cert.checked.backward cert.one count run
 
 /-- A mathematical answer, including refusal, is possible exactly when
     the actual selected worker returns it at some finite fuel. -/
@@ -100,6 +128,6 @@ theorem Certificate.exec_iff (cert : Certificate c q) (count : args.length = c.f
       Machine.exec graph policy fuel (start q args) [] m = .ok (.returned value.isSome slots,m) ∧
       slots[c.fn.params.size]? = some (value.map Value.word) := by
   rw [cert.returns]
-  exact cert.checked.exec_iff count
+  exact cert.checked.exec_iff cert.one count
 
 end Vive.Compiler.Correspondence.Lexical

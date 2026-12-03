@@ -71,6 +71,7 @@ import Vive.Core.Reference.FrameOccupancy.Lifetime
 import Vive.Core.Reference.FrameOccupancy.Backing
 import Vive.Core.Reference.Interleaving.UnwindProof
 import Vive.Core.Reference.Interleaving.Authority
+import Vive.Core.Reference.Library.Protocols
 import Vive.Core.Reference.Interleaving.Serial
 import Vive.Core.Reference.FrameOccupancy.Arena.Execution
 import Vive.Core.Reference.FrameOccupancy.Arena.Scoped
@@ -94,6 +95,8 @@ import Vive.Core.Effects.Execution
 import Vive.Core.Reference.Provider
 import Vive.Core.Reference.Interleaving.Projected
 import Vive.Core.Reference.Interleaving.Runnable.Execute
+import Vive.Core.Reference.BankLifetime
+import Vive.Core.Reference.Interleaving.Waiting.Network.Completion
 
 /-! The full Core library builds these standalone proofs, and `Audit.lean`
 checks the axioms they use. -/

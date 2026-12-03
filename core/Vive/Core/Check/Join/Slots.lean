@@ -93,7 +93,7 @@ private theorem joinReads_complete (ha : States.BoundedRead n a) (hb : States.Bo
   unfold States.collect
   cases eq : (List.range n).filter (a.parents ++ b.parents).contains <;> first | rfl | rw [eq] at h; contradiction
 
-private theorem unprojected_plain (h : States.Plain n s) : unprojected s := by
+theorem unprojected_plain (h : States.Plain n s) : unprojected s := by
   obtain ⟨i, hi⟩ := States.reader_parent h.1
   rw [h.2, States.parents_collect] at hi
   rw [h.2]
@@ -148,7 +148,7 @@ private theorem joinReads_rank {slot : Slot} (loan : slot.ty.isLoan) (merged : S
 private inductive Source (slot : Slot) (n : Nat) (a b : SlotState) : SlotState → Prop where
   | shared (left : a = .borrowed p field) (right : b.origin? = some p) : Source slot n a b (.borrowed p)
   | union (loan : slot.ty.isLoan) (hit : a.joinReads? b n = some t) : Source slot n a b t
-  | forget : Source slot n a b .maybeScalar
+  | forget (can : slot.canForget) : Source slot n a b .maybeScalar
 
 private theorem source_of_join (hit : joinDifferent slots i a b = .ok t) :
     Source slots[i]! slots.size a b t := by
@@ -156,7 +156,7 @@ private theorem source_of_join (hit : joinDifferent slots i a b = .ok t) :
   repeat' split at hit <;> try contradiction
   all_goals
     cases Except.ok.inj hit
-    first | exact .shared rfl (eq_of_beq (by assumption)) | exact .union (by assumption) (by assumption) | exact .forget
+    first | exact .shared rfl (eq_of_beq (by assumption)) | exact .union (by assumption) (by assumption) | exact .forget (by assumption)
 
 private theorem rank_positive (diff : s ≠ .maybeScalar) : 0 < slotRank n s := by
   unfold slotRank
@@ -331,6 +331,55 @@ theorem mergeSlot_sound (left : Mergeable slot n a) (right : Mergeable slot n b)
     simp [mergeSlot,eq,forget,same] at hit
     obtain ⟨aRead,bRead,_⟩ := joinReads_result hit.2
     exact readUnion hit.1 aRead bRead
+
+/-- The raw order induced by successful source joins. This admits
+    exactly the kinds of information loss visible in their results.
+    Inputs with declared shapes refine this order to States.Below. -/
+def Below (slot : Slot) (n : Nat) (a b : SlotState) : Prop :=
+  a = b ∨ (slot.canForget ∧ b = .maybeScalar) ∨
+    (∃ p f, a = .borrowed p f ∧ b = .borrowed p) ∨
+    (reader a ∧ slot.ty.isLoan ∧ States.Plain n b ∧ ∀ k < n, k ∈ a.parents → k ∈ b.parents)
+
+theorem chosen (hit : choose slots i a b = .ok t) :
+    Below slots[i]! slots.size a t ∧ Below slots[i]! slots.size b t := by
+  unfold choose at hit
+  split at hit
+  · cases source_of_join hit with
+    | @shared p f l r =>
+      have eq : shared a b = some p := by rw [l]; simp [shared,r]
+      obtain ⟨x,y,left,right⟩ := shared_pair eq
+      exact ⟨.inr (.inr (.inl ⟨_,_,left,rfl⟩)),.inr (.inr (.inl ⟨_,_,right,rfl⟩))⟩
+    | union loan merge =>
+      obtain ⟨u,v,rfl,plain⟩ := joinReads_result merge
+      exact ⟨.inr (.inr (.inr ⟨u,loan,plain,fun _ lt h => States.mem_collect.mpr ⟨lt,List.mem_append_left _ h⟩⟩)),
+        .inr (.inr (.inr ⟨v,loan,plain,fun _ lt h => States.mem_collect.mpr ⟨lt,List.mem_append_right _ h⟩⟩))⟩
+    | forget can => exact ⟨.inr (.inl ⟨can,rfl⟩),.inr (.inl ⟨can,rfl⟩)⟩
+  rename_i same
+  cases Except.ok.inj hit
+  have eq : a = b := by simpa using same
+  exact ⟨.inl rfl,.inl eq.symm⟩
+
+theorem Below.typed (valid : Mergeable slot n a) (h : Below slot n a b) : States.Below slot n a b := by
+  rcases h with e | ⟨can,rfl⟩ | ⟨p,f,rfl,rfl⟩ | ⟨read,loan,plain,sub⟩
+  · exact .inl e
+  · exact .inr (.inl ⟨(valid.forget can).1,rfl,(valid.forget can).2⟩)
+  · cases f with
+    | none => exact .inl rfl
+    | some f =>
+      have plain : States.Plain n (.borrowed p) := by
+        rw [← one_parent p (valid.bound p List.mem_cons_self)]
+        exact States.plain_collect (States.mem_collect.mpr ⟨valid.bound p List.mem_cons_self,List.mem_cons_self⟩)
+      exact .inr (.inr ⟨rfl,valid.projected _ _ rfl,plain,fun _ h => h⟩)
+  exact .inr (.inr ⟨read,loan,plain,fun k h => sub k (valid.bound k h) h⟩)
+
+theorem new_choice (hit : choose slots i a b = .ok t) : t = a ∨ t = .maybeScalar ∨ reader t := by
+  unfold choose at hit
+  split at hit
+  · cases source_of_join hit with
+    | shared => exact .inr (.inr rfl)
+    | union _ both => exact .inr (.inr (joinReads_result both).2.2.2.1)
+    | forget => exact .inr (.inl rfl)
+  exact .inl (Except.ok.inj hit.symm)
 
 end Join
 end Vive.Core.Check

@@ -10,7 +10,7 @@ namespace Vive.Core.Check.Elaboration
 
 /-- Slots and source labels have one allocator for each elaborated procedure.
     Instructions introduced by a call inherit the location of that call. -/
-private structure Builder extends PlaceOperands.Builder where
+structure Builder extends PlaceOperands.Builder where
   originalArity : Nat
   initializers : Array Line := #[]
   byteLiterals : Array Slot := #[]
@@ -23,10 +23,10 @@ private def Builder.frame (b : Builder) (visible : Proc) : Proc :=
   if b.slots.size == b.originalArity then visible else
     {visible with locals := b.slots.extract visible.args.length b.slots.size |>.toList}
 
-private def Builder.addLine (b : Builder) (line : Line) :=
+def Builder.addLine (b : Builder) (line : Line) :=
   {b with lines := (b.lines ++ b.before).push line, before := #[]}
 
-private def Builder.literal (b : Builder) (d : Proc) (line : Line) (token : String) : Result (Builder × String) := do
+def Builder.literal (b : Builder) (d : Proc) (line : Line) (token : String) : Result (Builder × String) := do
   if token.front == '"' then
     let (name,pool) := ByteLiterals.bind b.byteLiterals (← ByteLiterals.decode token) line.location
     if pool.size == b.byteLiterals.size then return (b,name)
@@ -46,7 +46,7 @@ private inductive Operand where
 private def Operand.actual? : Operand → Option (Nat × Option CallWindow)
   | .discard => none | .place _ i w => some (i,w)
 
-private def call (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d visible : Proc)
+def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d visible : Proc)
     (b : Builder) (line : Line) (pc : Nat) (invocation : Vive.Source.Invocation)
     (matchResults : Std.HashSet String) : Result Builder := do
   let ⟨spec,source,edge⟩ := invocation
@@ -150,32 +150,58 @@ private def byteLiteralOperands (line : Line) : List Nat :=
     | _ => []
   views.filter fun i => line.words[i]?.any (·.startsWith "\"")
 
-def prepare (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc)
-    (matchResults : Std.HashSet String) : Result Body := do
-  unless d.body.any (fun l => l.words.head? == some "call" || PlaceOperands.relevant d l || !(byteLiteralOperands l).isEmpty) do return {decl := d}
-  let visible := ValueInputs.bodyScope d
+def needsPreparation (d : Proc) :=
+  d.body.any (fun l => l.words.head? == some "call" || PlaceOperands.relevant d l || !(byteLiteralOperands l).isEmpty)
+
+/-- Elaborate the operands of one instruction against the declarations
+    and the temporaries established so far. -/
+def prepareLine (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d visible : Proc)
+    (matchResults : Std.HashSet String) (b : Builder) (pc : Nat) (line : Line) : Result Builder := do
+  if let some invocation ← line.content.call? then
+    return ← prepareCall p scope methods d visible b line pc invocation matchResults
+  let mut b := b
+  let mut resolved := line
+  for i in byteLiteralOperands line do
+    let (updated,name) ← b.literal d line line.words[i]!
+    b := updated
+    resolved := {resolved with content := resolved.words.set i name}
+  let (places,line) ← PlaceOperands.operation p.records d resolved b.toBuilder
+  return ({b with toBuilder := places} : Builder).addLine line
+
+def Builder.initial (visible : Proc) : Builder :=
   let slots := visible.slots.toArray
-  let mut b : Builder := {slots, originalArity := slots.size}
-  let mut starts := #[]
-  for h : pc in [:d.body.size] do
-    let line := d.body[pc]
-    starts := starts.push b.lines.size
-    b ← problemAt line.location do
-      if let some invocation ← line.content.call? then
-        return ← call p scope methods d visible b line pc invocation matchResults
-      let mut b := b
-      let mut resolved := line
-      for i in byteLiteralOperands line do
-        let (updated,name) ← b.literal d line line.words[i]!
-        b := updated
-        resolved := {resolved with content := resolved.words.set i name}
-      let (places,line) ← PlaceOperands.operation p.records d resolved b.toBuilder
-      return ({b with toBuilder := places} : Builder).addLine line
+  {slots, originalArity := slots.size}
+
+/-- Visit each instruction at its own PC, stopping at the first error. -/
+@[inline] def foldLines (lines : Array Line) (initial : α) (read : α → Nat → Line → Result α) : Result α := do
+  let mut current := initial
+  for h : pc in [:lines.size] do
+    current ← read current pc lines[pc]
+  return current
+
+/-- Record the start of each emitted span for resolving its labels. -/
+def prepareLines (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc)
+    (matchResults : Std.HashSet String) : Result (Builder × Array Nat) :=
+  let visible := ValueInputs.bodyScope d
+  foldLines d.body (Builder.initial visible,#[]) fun (b,starts) pc line => do
+    let starts := starts.push b.lines.size
+    let b ← problemAt line.location (prepareLine p scope methods d visible matchResults b pc line)
+    return (b,starts)
+
+def Builder.conflict? (b : Builder) (d : Proc) : Option String :=
   let reserved := fun (test : String → Bool) =>
     d.slots.any (test ·.name) || d.body.any (fun l => l.words.any test)
   if (!b.wordLiterals.isEmpty || !b.byteLiterals.isEmpty) && reserved ScalarInputs.isLiteralSlot then
-    throw "reserved call literal name in procedure"
-  if b.discards && reserved ("unused result ".isPrefixOf ·) then throw "reserved discarded result name in procedure"
+    some "reserved call literal name in procedure"
+  else if b.discards && reserved ("unused result ".isPrefixOf ·) then
+    some "reserved discarded result name in procedure"
+  else none
+
+def prepare (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc)
+    (matchResults : Std.HashSet String) : Result Body := do
+  unless needsPreparation d do return {decl := d}
+  let (b,starts) ← prepareLines p scope methods d matchResults
+  if let some problem := b.conflict? d then throw problem
   let labels := d.labels.map fun (label,pc) =>
     (label,b.initializers.size + starts[pc]?.getD (b.lines.size + (pc - d.body.size)))
   let decl := PlaceOperands.finish {d with labels} b.toBuilder matchResults (b.initializers ++ b.lines)

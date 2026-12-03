@@ -64,13 +64,9 @@ structure Bound (d : Domain f) where
 def Bound.weight {d : Domain f} (b : Bound d) (table : Table α) :=
   (b.names.map fun n => b.rank n (f.read table n)).sum
 
-private theorem sum_lower {g h : String → Nat} (point : n ∈ xs) (lower : g n < h n)
-    (others : ∀ t ≠ n, g t = h t) : (List.map g xs).sum < (List.map h xs).sum := by
-  have le (t : String) : g t ≤ h t := by
-    by_cases same : t = n
-    · subst t; exact Nat.le_of_lt lower
-    · simp [others t same]
-  have all (ys : List String) : (ys.map g).sum ≤ (ys.map h).sum := by
+theorem sum_lower {g h : ι → Nat} (point : n ∈ xs) (lower : g n < h n)
+    (le : ∀ t, g t ≤ h t) : (List.map g xs).sum < (List.map h xs).sum := by
+  have all (ys : List ι) : (ys.map g).sum ≤ (ys.map h).sum := by
     induction ys with
     | nil => exact Nat.le_refl _
     | cons x xs ih => simp only [List.map_cons,List.sum_cons]; exact Nat.add_le_add (le x) ih
@@ -94,8 +90,11 @@ private theorem Bound.insert_lt {d : Domain f} (b : Bound d) (xs : Table α)
     b.weight (xs.insert n y) < b.weight xs := by
   apply sum_lower nmem
   · simpa using lower
-  · intro t ne
-    rw [read_other ne]
+  · intro t
+    by_cases same : t = n
+    · subst t; simpa using Nat.le_of_lt lower
+    · rw [read_other same]
+      exact Nat.le_refl _
 
 /-- A send satisfies all the listed demands. A sender left off the
     queue offers exactly the same contribution it offered before. -/

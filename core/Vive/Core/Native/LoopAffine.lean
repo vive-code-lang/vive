@@ -98,7 +98,7 @@ def Emitter.packedTranspose (e : Emitter) (entry : Nat) (copy : Transpose) : Str
   let fringe := fun (r0 r1 c0 c1 : String) =>
     (s!"for (uint64_t aff_row = {r0}; aff_row < {r1}; ++aff_row) " ++ "{\n" ++
       s!"for (uint64_t aff_column = {c0}; aff_column < {c1}; ++aff_column) " ++ "{\n") ++ edge ++ "\n}\n}\n"
-  return s!"static inline void {packedSymbol e entry}(const uint8_t *restrict src, uint8_t *restrict dst, uint64_t aff_rows, uint64_t aff_columns) " ++ "{\n" ++
+  return s!"static inline void {packedSymbol e entry}(const uint8_t *VV_RESTRICT src, uint8_t *VV_RESTRICT dst, uint64_t aff_rows, uint64_t aff_columns) " ++ "{\n" ++
     s!"const uint64_t full_rows = aff_rows - aff_rows % {lanes}, full_columns = aff_columns - aff_columns % {lanes};\n" ++
     s!"for (uint64_t aff_row_start = 0; aff_row_start < full_rows; aff_row_start += {lanes}) " ++ "{\n" ++
     s!"for (uint64_t aff_column_start = 0; aff_column_start < full_columns; aff_column_start += {lanes}) " ++ "{\n" ++

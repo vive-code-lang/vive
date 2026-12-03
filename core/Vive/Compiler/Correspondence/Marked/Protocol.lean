@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Marked.Value
+import Vive.Compiler.Correspondence.Marked.Bounds
 
 /-!
 # An observable contract for the caller
@@ -34,52 +34,22 @@ theorem Agrees.fits (h : Agrees env regs slots) (valid : binds regs bs) : Fits e
 inductive Protocol where
   | free
   | unsupported (reason : String)
+  | again (values : List Binding)
   | returns (ok : Bool) (outputs : List Binding)
-  | call (target : String) (inputs : List Binding) (next : Bool → Protocol)
+  | call (target : Target) (inputs : List Binding) (next : Bool → Protocol)
   | test (guard : Test) (next : Bool → Protocol)
 
-inductive Accepts (env : Tape) (ok : Bool) (out : Slots) : Protocol → List Exchange → Prop where
-  | free : Accepts env ok out .free trace
-  | returns (written : Fits env outputs out) : Accepts env ok out (.returns ok outputs) []
+inductive Allows (env : Tape) : Observation → Protocol → List Exchange → Prop where
+  | free : Allows env point .free trace
+  | returns (written : Fits env outputs out) : Allows env (.returned ok out) (.returns ok outputs) []
+  | request (arguments : Fits env inputs args) : Allows env (.request name args) (.call name inputs next) []
   | call (target : reply.name = name) (arguments : Fits env inputs reply.args)
-      (rest : Accepts env ok out (next reply.ok) tail) :
-      Accepts env ok out (.call name inputs next) (reply :: tail)
-  | test {guard : Test} (value : guard.value env = some answer) (rest : Accepts env ok out (next answer) trace) :
-      Accepts env ok out (.test guard next) trace
+      (rest : Allows env point (next reply.ok) tail) :
+      Allows env point (.call name inputs next) (reply :: tail)
+  | test {guard : Test} (value : guard.value env = some answer) (rest : Allows env point (next answer) trace) :
+      Allows env point (.test guard next) trace
 
-abbrev Facts := List (Test × Bool)
-def Holds (env : Tape) (facts : Facts) := ∀ t ∈ facts, t.1.value env = some t.2
-
-theorem Holds.add (prior : Holds env fs) (given : Test.value t env = some bit) :
-    Holds env ((t, bit) :: fs) :=
-  List.forall_mem_cons.mpr ⟨given, prior⟩
-
-def Test.known (t : Test) (facts : Facts) :=
-  match t.lhs, t.rhs with
-  | .literal a, .literal b => some (t.cmp.eval a b)
-  | _, _ => facts.lookup t
-
-private theorem known_fact (valid : Holds env facts) (hit : facts.lookup t = some answer) :
-    Test.value t env = some answer := by
-  induction facts with
-  | nil => contradiction
-  | cons head rest ih =>
-    obtain ⟨k, b⟩ := head
-    obtain ⟨here, tail⟩ := List.forall_mem_cons.mp valid
-    by_cases same : t = k
-    · subst k
-      have : b = answer := by simpa [List.lookup] using hit
-      exact this ▸ here
-    · have diff : (t == k) = false := by simpa using same
-      exact ih tail (by simpa [List.lookup, diff] using hit)
-
-theorem Test.known_sound (valid : Holds env facts) (hit : known t facts = some answer) :
-    t.value env = some answer := by
-  unfold known at hit
-  split at hit
-  · rename_i a b lhs rhs
-    simpa [value, lhs, rhs, Atom.word?, Atom.value] using hit
-  · exact known_fact valid hit
+abbrev Accepts (env : Tape) (ok : Bool) (out : Slots) := Allows env (.returned ok out)
 
 /-- Reduce just those source conditions decided by the path already taken
 or by literal comparisons. -/
@@ -89,10 +59,10 @@ def Protocol.reduce (facts : Facts) : Protocol → Protocol
     | none => .test t k
   | other => other
 
-theorem Accepts.ofReduce (valid : Holds env facts) (h : Accepts env ok out (plan.reduce facts) trace) :
-    Accepts env ok out plan trace := by
+theorem Allows.ofReduce (valid : Holds env facts) (h : Allows env point (plan.reduce facts) trace) :
+    Allows env point plan trace := by
   induction plan with
-  | free | unsupported | returns | call => exact h
+  | free | unsupported | again | returns | call => exact h
   | test t k ih =>
     cases known : t.known facts with
     | none => simpa [Protocol.reduce, known] using h

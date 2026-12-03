@@ -14,10 +14,13 @@ structure ConcreteImage where
   excludedFaults : _root_.Std.HashSet String
   keyName : Keys.Kind → Ty → String
 
-private def freshPrefix (entry : String) : String := Id.run do
-  let mut stem := "__vive_"
-  while entry.startsWith stem do stem := stem ++ "_"
-  return stem
+/-- The shortest underscore extension outside the entry's namespace. -/
+@[irreducible] def freshPrefix (entry : String) : String :=
+  let stem := "__vive_"
+  if entry.startsWith stem then
+    let suffix := entry.toList.drop stem.length
+    stem ++ String.mk ('_' :: suffix.takeWhile (· == '_'))
+  else stem
 
 def keySymbol (entry : String) (requests : List (Keys.Kind × Ty)) : Keys.Kind → Ty → String :=
   let types := (requests.map Prod.snd).eraseDups
@@ -30,8 +33,8 @@ def helperSymbol (entry : String) : String → String :=
 
 def ConcreteImage.build (p : Checked) (entry : String) (all : List ProcInstance)
     (requests : List (Keys.Kind × Ty)) : Result ConcreteImage := do
-  let stem := freshPrefix entry
-  let nameAt := fun (index : Nat) => stem ++ "proc_" ++ toString index
+  let stem := freshPrefix entry ++ "proc_"
+  let nameAt := fun (index : Nat) => stem ++ toString index
   let named := all.mapIdx fun index inst =>
     (inst, if inst == ⟨entry, []⟩ then entry else nameAt index)
   let keyName := keySymbol entry requests

@@ -25,6 +25,7 @@ structure Operation where
   policy : Policy
   target : String
   operands : List String
+  windows? : Option (List Frame.CallOperand)
 
 structure Local where
   token : Token
@@ -39,7 +40,16 @@ structure Output where
   target : Option String
   value : Value
 
+inductive JoinExit where
+  | group (exit : Suffix)
+  | distinct (labels : List String)
+
+inductive Field where
+  | read (destination : Token)
+  | write (value : Expr)
+
 inductive Statement where
+  | fields (base : Token) (start : Expr) (items : List (Token × Field))
   | locals (items : List Local)
   | tuple (names : List Token) (exprs : List Expr)
   | chain (names : List Token) (rhs : Expr)
@@ -48,6 +58,8 @@ inductive Statement where
   | exit (success : Bool) (items : List Output)
   | returnValues (success : Bool) (values : List Expr)
   | operation (op : Operation) (suffix : Suffix)
+  | join (left right : Operation) (exit : JoinExit)
+  | invoke (call : Expr)
   | cleanup (op : String) (places : List String)
   | goto (label : String)
   | guard (conditions : List Expr) (suffix : Suffix)
@@ -141,6 +153,25 @@ private def suffix (propagate := false) : Parse Suffix := do
     return .edge (.target yes.text)
   return .edge (if propagate then .propagate else .next)
 
+private def windows? (cursor : Cursor) : Option (List Frame.CallOperand × Cursor) := do
+  guard (cursor.tokens.any (·.text == "["))
+  let .ok args rest := Frame.parseCallOperands cursor | none
+  guard (args.any (· matches .window ..))
+  return (args, rest)
+
+private def root : Frame.CallOperand → String
+  | .place n | .window n .. => n
+
+/-- Preserve the parsed expressions of an explicit window. The raw
+    operand spellings also serve primitives in physical frames. -/
+private def callArguments : Parse (List String × Option (List Frame.CallOperand)) := fun cursor =>
+  match windows? cursor, Frame.parseArguments cursor with
+  | some (args, rest), raw =>
+    let names := match raw with | .ok ns _ => ns | _ => args.map root
+    .ok (names, some args) rest
+  | none, .ok names rest => .ok (names, none) rest
+  | none, .error e rest => .error e rest
+
 private def operation : Parse Operation := do
   let policy ← if (← peek).text == "permit" && (← peekAt 1).text == "[" then do
     discard take
@@ -155,15 +186,47 @@ private def operation : Parse Operation := do
     pure Policy.isolated
   else if ← accept "invoke" then pure Policy.invoke else pure Policy.infer
   let target ← Frame.parseWord ["("]
-  return ⟨policy, target, ← Frame.parseArguments⟩
+  let (args, windows?) ← callArguments
+  return ⟨policy, target, args, windows?⟩
+
+private def parallelCall : Parse Statement := do
+  expect "parallel"
+  let left ← operation
+  expect "|"
+  let right ← operation
+  let edge ← if ← accept "->" then do
+      let labels := (← commaList named).map Token.text
+      match labels with
+      | [yes, no] => pure (JoinExit.group (.edge (.branch yes no)))
+      | _ => pure (.distinct labels)
+    else do pure (.group (← suffix))
+  return .join left right edge
 
 private def values (ok : Bool) : Parse Statement := do
   if (← peek).text == "<eof>" then return .returnValues ok []
   return .returnValues ok (← commaList expression)
 
+private def sequence (reading : Bool) : Parse Statement := do
+  discard take
+  let base ← named
+  expect "["
+  let start ← expression
+  expect "]"
+  let field := if reading then Field.read <$> named else Field.write <$> expression
+  let mut fields := #[]
+  repeat
+    let layout ← named
+    expect "("
+    for x in (← commaList field) do fields := fields.push (layout, x)
+    expect ")"
+    if (← peek).text == "<eof>" then break
+  return .fields base start fields.toList
+
 private def statement (logical : Bool) : Parse Statement := do
   let first := (← peek).text
   let next := (← peekAt 1).text
+  if logical && ["read", "write"].contains first && Identifier.valid next && (← peekAt 2).text == "[" then
+    return ← sequence (first == "read")
   if logical && next == "," then
     let keys ← commaList named
     expect "="
@@ -194,9 +257,21 @@ private def statement (logical : Bool) : Parse Statement := do
     return .cleanup first ((← commaList named).map Token.text)
   if first == "break" || first == "continue" then discard take; return .transfer (first == "break")
   if logical && next == "<eof>" then return ← values true
+  if first == "parallel" && next != "(" then return ← parallelCall
   return .operation (← operation) (← suffix)
 
-def Statement.parse (ctx : SyntaxContext) (words : Phrase) : Except String Statement :=
-  words.read ctx (statement ctx.logical)
+def Statement.parse (ctx : SyntaxContext) (words : Phrase) : Except String Statement := do
+  match words.read ctx (statement ctx.logical) with
+  | .ok stmt => return stmt
+  | .error reason =>
+    -- A comparison within expression arguments has the same opening
+    -- token as type arguments in an explicit place operation.
+    if ctx.logical then
+      if let .ok e := words.read ctx expression then
+        match e with
+        | .binary .. => return .returnValues true [e]
+        | .call .. | .propagate _ (.call ..) => return .invoke e
+        | _ => pure ()
+    throw reason
 
 end Vive.Compiler.Correspondence.Framed
