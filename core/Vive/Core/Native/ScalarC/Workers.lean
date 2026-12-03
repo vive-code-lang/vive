@@ -36,6 +36,8 @@ inductive Rule (proc : CheckedProc) (site : Nat) (w : Worker) (pcs : List Nat) :
       Rule proc site w pcs (.step (.scalar dst (.integer op x y)) yes no) (.transfer fragment)
   | copy (op : Copy i src dst move) (left : binding w src = some x) (right : binding w dst = some y)
       (same : x.ty = y.ty) (ok : yes ∈ pcs) : Rule proc site w pcs (.step i yes no) (copy x y yes)
+  | drop (plain : ∀ v ∈ proc.decl.args, v.ty.isWindow = false) (bound : (binding w i).isSome) (ok : yes ∈ pcs) :
+      Rule proc site w pcs (.step (.drop i) yes no) (jump yes)
   | clear (ok : yes ∈ pcs) : Rule proc site w pcs (.step (.clear dst) yes no) (jump yes)
   | table (found : binding w i = some v) (typed : v.ty = .u64) (size : t.words.size < 2^64)
       (ok : yes ∈ pcs) (err : no ∈ pcs) : Rule proc site w pcs (.step (.lookup i t) yes no) (.transfer (lookup v t yes no))
@@ -64,6 +66,10 @@ def checkRule (plan : Bounds proc) (site : Nat) (w : Worker) (pcs : List Nat) (i
     else none
   | .step (.scalar _ (.copy _)) yes no,b => checkCopy w pcs .duplicate b yes no
   | .step (.move ..) yes no,b => checkCopy w pcs .move b yes no
+  | .step (.drop i) yes _,b =>
+    if h : (∀ v ∈ proc.decl.args, v.ty.isWindow = false) ∧ (binding w i).isSome ∧ yes ∈ pcs ∧ jump yes = b then
+      some ⟨h.2.2.2 ▸ Rule.drop h.1 h.2.1 h.2.2.1⟩
+    else none
   | .step (.clear _) yes _,b =>
     if h : yes ∈ pcs ∧ jump yes = b then some ⟨h.2 ▸ Rule.clear h.1⟩ else none
   | .step (.lookup i t) yes no,.transfer actual =>
@@ -124,7 +130,7 @@ def outside? (q : CheckedProc) (calls := false) : Option (Option Nat × String) 
     if (storage s.ty).isNone then return some (none, s!"scalar C worker has a {s.ty.spelling} slot")
   for (ins,pc) in q.reachable.toOption.getD [] do
     let supported := match ins with
-      | .ret _ | .jump _ | .step (.scalar _ (.copy _)) .. | .step (.move ..) .. | .step (.clear _) .. => true
+      | .ret _ | .jump _ | .step (.scalar _ (.copy _)) .. | .step (.move ..) .. | .step (.clear _) .. | .step (.drop _) .. => true
       | .step (.call _ _ _ []) .. => calls
       | .step (.lookup ..) .. | .step (.divmod ..) .. | .step (.countZeros ..) .. => true
       | .step (.set ..) .. | .step (.bin ..) .. | .step (.cmp ..) .. | .step (.select ..) .. => true
