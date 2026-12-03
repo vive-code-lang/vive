@@ -853,17 +853,20 @@ that origin is available in the consumer registry.
 [Source entries](../../proofs/lean/ViveProofs/Inference/Package/Nominal/Names.lean) ·
 [Archive transfer](../../proofs/lean/ViveProofs/Inference/Package/Nominal/Transfer.lean)
 
-`Consumer.input_transfer` compares a producer and a separately
-prepared consumer. For every public callable in a published header
-loaded in the consumer’s registry, both compilers install the same
-signature under the same physical symbol. This includes parameter
-names, nominal types, modes, result and the ordered effect names.
-Each side checks the implementation against its installed contract.
-`Supplies` covers the providers selected by the published type graph.
-For each lexical qualifier or exact origin, the consumer has the
-original provider or a decoded snapshot of its published types at
-that origin. Short module names can resolve differently in the two
-packages.
+`Consumer.package_transfer` compares a producer and a separately
+prepared consumer. Its premise `Reads` concerns the manifest entries
+and dependency documents. The consumer takes the issued document at
+the callable’s module origin. For each saved lexical qualifier or
+exact origin, it takes the corresponding provider document. These
+origins belong to external modules. The loader uses the last document
+supplied at each origin. Short names can resolve differently in the
+two packages. From those inputs Lean derives the installed provider
+relation `Supplies` and the concrete decoded header. Both compilers
+install the same signature at the same physical symbol for every
+public callable. This includes parameter names, nominal types,
+modes, result and the ordered effect names. Each side checks its
+implementation against the installed contract.
+[Dependency documents](../../proofs/lean/ViveProofs/Effects/Package/Consumer/Documents.lean) ·
 [Provider relation](../../proofs/lean/ViveProofs/Effects/Package/Consumer/Registry.lean) ·
 [Type resolution](../../proofs/lean/ViveProofs/Effects/Package/Consumer/Resolution.lean) ·
 [Consumer installation](../../proofs/lean/ViveProofs/Effects/Package/Consumer/Transfer.lean)
