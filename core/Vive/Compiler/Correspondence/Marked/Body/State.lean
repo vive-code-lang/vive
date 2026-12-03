@@ -51,6 +51,7 @@ inductive Counts where
   deriving BEq
 
 structure State where
+  interpret : Ports → Nat → Script → Protocol := Script.protocol
   counts : Counts := .expanded
   records : List Core.Record := []
   grants : Surface.SiteMap Grant := {}

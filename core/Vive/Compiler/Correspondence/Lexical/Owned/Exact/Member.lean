@@ -3,7 +3,7 @@ import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Running
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Headers
 import Vive.Compiler.Correspondence.Lexical.Owned.Exact.Rank
 
-/-! The checked worker has a direct lexical protocol. At a return,
+/-! The checked worker has a lexical protocol. At a return,
 call or release, its observation determines the next source action
 from the public replies of its own invocation. -/
 namespace Vive.Compiler.Correspondence.Lexical.Owned.Exact
@@ -62,22 +62,22 @@ structure Family (prog : Program) (g : Checked) : Prop where
 private theorem Member.observed (mem : Member prog g name q) (aligned : Aligned prog g)
     (past : Running ctx q xs pc s m h prior) (now : Marked.Observes g ctx.policy ctx.oracle q pc s m h [] point m h)
     (matches_ : Acceptable prog.contracts (prog.contracts name) point) :
-    prog.next name xs (prog.history prior) = some (observe prog.contracts (prog.contracts name) point) := by
-  simp only [Program.next,mem.authored,Option.bind_some]
+    prog.Next name xs (prog.history prior) (observe prog.contracts (prog.contracts name) point) := by
+  refine ⟨mem.body,mem.authored,?_⟩
   apply ask_selected (past.allows mem.valid now) matches_
   rw [aligned.width mem.lookup,←past.arity]
   exact entry_project q xs
 
 theorem Member.finished (mem : Member prog g name q) (aligned : Aligned prog g)
     (past : Running ctx q xs pc s m h prior) (fetch : q.code[pc]? = some (.ret ok)) :
-    prog.next name xs (prog.history prior) = some (.returned ok (prog.publicSlots name s)) := by
+    prog.Next name xs (prog.history prior) (.returned ok (prog.publicSlots name s)) := by
   apply mem.observed aligned past (.ret fetch)
   exact (aligned mem.lookup).exitShape (past.reached.result fetch)
 
 theorem Member.invoked (mem : Member prog g name q) (aligned : Aligned prog g)
     (past : Running ctx q xs pc s m h prior) (fetch : q.code[pc]? = some (.step (.call n ts args ws) y z))
     (prep : prepareCall s args ws = .ok (some (actual,parents))) (found : Machine.findProc g n = .ok target) :
-    prog.next name xs (prog.history prior) = some (.request (.procedure n) actual) := by
+    prog.Next name xs (prog.history prior) (.request (.procedure n) actual) := by
   have valid := past.reached.arguments fetch prep found
   have matches_ := aligned (q := target) (name := n) (by simpa using Provider.resolved found)
   have signal := mem.observed aligned past (.request fetch prep) (matches_.entryShape valid)
@@ -85,7 +85,7 @@ theorem Member.invoked (mem : Member prog g name q) (aligned : Aligned prog g)
 
 theorem Member.compared (mem : Member prog g name q) (aligned : Aligned prog g)
     (past : Running ctx q xs pc s m h prior) (fetch : q.code[pc]? = some (.step (.host (.textEq x y)) a b)) :
-    prog.next name xs (prog.history prior) = some (.request .textEq #[s[x]!,s[y]!]) := by
+    prog.Next name xs (prog.history prior) (.request .textEq #[s[x]!,s[y]!]) := by
   have signal := mem.observed aligned past (.text fetch) (by simp [Acceptable,request,Shape.accepts])
   have id : (entire 2).project #[s[x]!,s[y]!] = #[s[x]!,s[y]!] := entire_project #[s[x]!,s[y]!]
   simpa [observe,request,id] using signal
@@ -93,7 +93,7 @@ theorem Member.compared (mem : Member prog g name q) (aligned : Aligned prog g)
 theorem Member.dropped (mem : Member prog g name q) (aligned : Aligned prog g)
     (past : Running ctx q xs pc s m h prior) (fetch : q.code[pc]? = some (.step op y z))
     (marked : Marked.releaseAt q op = some i) (value : liveAt s i = .ok v) :
-    prog.next name xs (prog.history prior) = some (.request .release #[some v]) := by
+    prog.Next name xs (prog.history prior) (.request .release #[some v]) := by
   have signal := mem.observed aligned past (.release fetch marked value) (by simp [Acceptable,request,Shape.accepts])
   have id : (entire 1).project #[s[i]!] = #[s[i]!] := entire_project #[s[i]!]
   simpa [observe,request,id,FrameOccupancy.Composition.source_slot value] using signal

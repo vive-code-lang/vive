@@ -48,6 +48,13 @@ nominal view or edit grant in its original position. The lexical
 state retains the current grant at the binding site through an
 ordinary return or cleanup, as checked by `Exact.granted_value`.
 
+A loop captures its lexical bindings in order. `Exact.Seeks` carries
+them across any finite sequence of backedges and consumes earlier
+replies in order. `Exact.canonical_handoff` identifies the current
+operand of every binding in the next visit. `Exact.captured` and
+`Exact.visits` justify the physical placements the checker proposes
+for those values. Each round includes the current grants at its exits.
+
 `Certificate.equivalence` checks the stronger protocol for the whole
 family. A rank decreases on the intervening silent transitions.
 `Exact.exhaustive_passes` discharges the self-edge at a final variant

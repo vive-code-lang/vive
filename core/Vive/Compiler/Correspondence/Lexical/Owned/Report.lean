@@ -14,6 +14,8 @@ private def proved (both : Bool) : Value :=
      "Vive.Compiler.Correspondence.Lexical.Owned.Exact.exhaustive_passes",
      "Vive.Compiler.Correspondence.Lexical.Owned.Exact.granted_value",
      "Vive.Compiler.Correspondence.Marked.compareTextRun",
+     "Vive.Compiler.Correspondence.Lexical.Owned.Exact.canonical_handoff",
+     "Vive.Compiler.Correspondence.Lexical.Owned.Exact.visits",
      "Vive.Compiler.Correspondence.Lexical.Owned.Exact.Member.locate"] else []
   let result := if both then
     "A finite lexical result or refusal exists exactly when the selected Reference worker returns the same outcome, every declared result lane, current nominal view and edit grants, final memory and provider state"

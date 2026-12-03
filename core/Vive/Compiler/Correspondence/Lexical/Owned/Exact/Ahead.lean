@@ -27,7 +27,7 @@ inductive Boundary (prog : Program) (name : String) (ctx : Session g σ) (q : Ch
 
 theorem Boundary.next (here : Boundary prog name ctx q pc s m point) (member : Member prog g name q)
     (aligned : Aligned prog g) (past : Running ctx q args pc s m h prior) :
-    prog.next name args (prog.history prior) = some point := by
+    prog.Next name args (prog.history prior) point := by
   cases here with
   | ret fetch => exact member.finished aligned past fetch
   | call fetch prep target => exact member.invoked aligned past fetch prep target
@@ -74,10 +74,10 @@ decreasing_by
   · exact member.distance.step past fetch (silent_of plain abs) ran
 
 theorem Member.locate (member : Member prog g name q) (aligned : Aligned prog g) (past : Running ctx q args pc s m h prior)
-    (signal : prog.next name args (prog.history prior) = some point) :
+    (signal : prog.Next name args (prog.history prior) point) :
     ∃ j t, Running ctx q args j t m h prior ∧ Boundary prog name ctx q j t m point ∧ Continues ctx q m h pc s j t := by
   obtain ⟨j,t,_,at_,request,more⟩ := member.ahead past
-  cases Option.some.inj ((request.next member aligned at_).symm.trans signal)
+  cases (request.next member aligned at_).unique signal
   exact ⟨j,t,at_,request,more⟩
 
 end Vive.Compiler.Correspondence.Lexical.Owned.Exact

@@ -87,14 +87,15 @@ structure Procedure where
   ports : Ports
   script : Script
 
-def read (c : Expression.Source) (records : List Record := []) (counts : Counts := .expanded) : Result Procedure := do
+def read (c : Expression.Source) (records : List Record := []) (counts : Counts := .expanded)
+    (interpret : Ports → Nat → Script → Protocol := Script.protocol) : Result Procedure := do
   let .function fn := c.fn.decl.value | throw "requires a function"
   let .statements stmts := fn.body | throw "requires a statement body"
   let frame ← interface c
   let body := do
     entry c frame
     block c stmts.toList
-  return ⟨frame.ports, body.run {records,counts} (fun _ _ => .unsupported "body without return")⟩
+  return ⟨frame.ports, body.run {records,counts,interpret} (fun _ _ => .unsupported "body without return")⟩
 
 structure Certificate (c : Expression.Source) (q : CheckedProc) (scope : Scope := none) where
   body : Procedure
