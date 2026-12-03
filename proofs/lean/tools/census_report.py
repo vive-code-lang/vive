@@ -14,12 +14,19 @@ def state(row):
     return 'admitted'
 
 
+def grammar_profile(g):
+    if g['profile'] == 'logical' and g['rawCore'] and g['retained']:
+        return 'logical with raw Core'
+    return g['profile']
+
+
 def summary(rows):
     groups = {}
 
     def counts():
         return dict(inputs=Counter(), typing=Counter(), declarations=Counter(),
-                    certificates=Counter(), roots=Counter(), storage=Counter(), claims=defaultdict(Counter))
+                    certificates=Counter(), roots=Counter(), storage=Counter(),
+                    claims=defaultdict(Counter), grammar=defaultdict(Counter))
 
     for row in rows:
         kind = row['input']['kind']
@@ -31,6 +38,8 @@ def summary(rows):
         inputs[state(row)] += 1
         if 'local' not in row:
             continue
+        if g := row.get('grammar'):
+            group['grammar'][grammar_profile(g)][g['status']] += 1
         group['typing'][row['declarationTyping']['typing']['status']] += 1
         with_roots = False
         for entry in row['local']:
@@ -88,6 +97,7 @@ def verdicts(entry):
 
 def snapshot(path):
     contexts = {}
+    syntax = {}
     entries = {}
     with tarfile.open(path) as archive:
         meta = json.load(archive.extractfile('meta.json'))
@@ -96,15 +106,17 @@ def snapshot(path):
             ctx = context(row['input'])
             typing = row['declarationTyping']['typing']['status'] if 'local' in row else None
             contexts[ctx] = (state(row), typing)
+            if g := row.get('grammar'):
+                syntax[ctx] = (grammar_profile(g), g['status'])
             for entry in row.get('local', []):
                 if 'specification' in entry:
                     entries[(*ctx, entry['procedure'])] = verdicts(entry)
-    return meta, contexts, entries
+    return meta, contexts, entries, syntax
 
 
 def compare(before, after):
-    a, contexts, entries = snapshot(before)
-    b, other, candidates = snapshot(after)
+    a, contexts, entries, syntax = snapshot(before)
+    b, other, candidates, other_syntax = snapshot(after)
     common = entries.keys() & candidates.keys()
     changes = defaultdict(list)
     details = defaultdict(Counter)
@@ -125,6 +137,9 @@ def compare(before, after):
         pairedEntries=dict(Counter(k[0] for k in common)),
         contextChanges=[dict(context=k, before=contexts.get(k), after=other.get(k))
                         for k in sorted(contexts.keys() | other.keys()) if contexts.get(k) != other.get(k)],
+        grammarChanges=[dict(context=k, before=syntax.get(k), after=other_syntax.get(k))
+                        for k in sorted(syntax.keys() | other_syntax.keys())
+                        if syntax.get(k) != other_syntax.get(k)],
         addedEntries=sorted(candidates.keys() - entries.keys()),
         removedEntries=sorted(entries.keys() - candidates.keys()),
         statusChanges=[dict(kind=k, claim=name, before=l, after=r, count=len(rows), entries=rows)

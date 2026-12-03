@@ -2,6 +2,7 @@
 import Vive.Editor.Edits
 import Vive.Compiler.Coverage.File
 import ViveProofs.Specification
+import CensusGrammar
 
 /-! Capture the original execution and source witnesses, including failures.
 Each query starts from the same inputs as the compiler's coverage command.
@@ -86,9 +87,11 @@ private def entry (p : Checked) (evidence : Coverage.Evidence) (q : CheckedProc)
     object (label ++ [("specification",specification p evidence d.name),("coverage",claims p evidence q)])
   else object label
 
-private def survey (p : Checked) (owned : CheckedProc → Bool) (evidence : Coverage.Evidence) : Value :=
-  object [("declarationTyping",Coverage.declaredTyping p),
-    ("local",encode ((p.procs.filter owned).map (entry p evidence)))]
+private def survey (p : Checked) (owned : CheckedProc → Bool) (evidence : Coverage.Evidence)
+    (syntax? : Option Value := none) : Value :=
+  object ([("declarationTyping",Coverage.declaredTyping p),
+    ("local",encode ((p.procs.filter owned).map (entry p evidence)))] ++
+    syntax?.toList.map ("grammar", ·))
 
 def query (job : Request) : IO Value := do
   if let some packages := job.packages then
@@ -97,7 +100,8 @@ def query (job : Request) : IO Value := do
     let owned := fun (q : CheckedProc) => (q.decl.linkageOrigin.getD q.decl.origin).startsWith pkg
     return survey input.checked owned input.evidence
   let input ← Coverage.loadFile job.path (job.provider.map System.FilePath.mk)
-  return survey input.program (fun q => q.decl.origin == input.root) input.evidence
+  let form ← grammar input
+  return survey input.program (fun q => q.decl.origin == input.root) input.evidence (some form)
 end Census
 
 def main : IO Unit := do

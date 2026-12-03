@@ -38,12 +38,15 @@ def build(compiler, work, source, needs_pack):
 [[require]]
 name = "viveProofs"
 path = {json.dumps(str(lib), ensure_ascii=False)}
+[[lean_lib]]
+name = "CensusGrammar"
 [[lean_exe]]
 name = "census"
 root = "Census"
 """)
     shutil.copyfile(lib / 'lean-toolchain', work / 'lean-toolchain')
-    shutil.copyfile(HERE / 'Census.lean', work / 'Census.lean')
+    for src in HERE.glob('Census*.lean'):
+        shutil.copyfile(src, work / src.name)
     # ModuleGraph.bundled looks three levels above the executable for std.
     (work / 'std').symlink_to(source / 'core/std', target_is_directory=True)
     subprocess.run([lake, 'build', 'census'], cwd=work, check=True, stdout=sys.stderr)
@@ -97,7 +100,8 @@ def run(args, work):
     inputs.extract(compiler, revision, source)
     if not args.repeat:
         cohort = inputs.contexts(source)
-    cohort = [job for job in cohort if selected(job['path'])]
+    cohort = [job for job in cohort if selected(job['path']) and
+              (not args.kind or ('package' if job['kind'] == 'fixture' else job['kind']) in args.kind)]
     if not cohort:
         raise ValueError('no input matched this selection')
     pack = not args.repeat and any(job['kind'] == 'package' for job in cohort)
@@ -154,6 +158,8 @@ def main():
     choice.add_argument('--source-revision', help='Git revision of the source corpus, defaults to compiler HEAD')
     choice.add_argument('--repeat', type=Path, help='replay the source revision, queries and fixtures from this archive')
     p.add_argument('--select', action='append', help='include sources or manifests matching this glob')
+    p.add_argument('--kind', choices=['file', 'package', 'client'], action='append',
+                   help='limit the survey to this input context, including fixture variants for packages')
     p = commands.add_parser('compare', help='compare per-entry coverage for two runs')
     p.add_argument('before', type=Path)
     p.add_argument('after', type=Path)
