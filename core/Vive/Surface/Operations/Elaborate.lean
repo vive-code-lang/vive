@@ -283,7 +283,8 @@ private def sourceError (source : String) (form : Form) (t : Token) (part why : 
 
 /-- A single operation program may change the output frame of the initial call. Slots in an
     outer exit are discovered by complete path agreement, independent of return-list order. -/
-def elaborate (source : String) (s : Syntax) (resolve : Resolve) (reserved : String → Bool) : Except String Unit := do
+private def elaborateWithSource (source : String) (s : Syntax) (resolve : Resolve) (reserved : String → Bool) :
+    Except String {u : Unit // u.authored = s ∧ u.signatures = resolve} := do
   let ["core",name] := s.target.text.splitOn "." | sourceError source s.form s.target "SCOPE" "select one checked Core operation"
   if s.name.text == "core" || s.name.text == "export" || reserved ("surface_"++s.name.text) then
     sourceError source s.form s.name "SCOPE" "private unit name collides with a reserved/provider procedure"
@@ -386,6 +387,18 @@ def elaborate (source : String) (s : Syntax) (resolve : Resolve) (reserved : Str
   let locations := if s.form != .lexical then none else
     some (Json.mkObj [("calls",toJson b.callLocations),("inputs",toJson (s.extra.map fun i =>
       (location source i.name).setObjVal! "name" (toJson i.name.text)))])
-  return ⟨s.name,source,frameSig,lines,metadata,locations⟩
+  return ⟨⟨s.name,source,frameSig,lines,metadata,locations,s,resolve⟩,rfl,rfl⟩
+
+def elaborate (source : String) (s : Syntax) (resolve : Resolve) (reserved : String → Bool) : Except String Unit :=
+  (elaborateWithSource source s resolve reserved).map Subtype.val
+
+theorem elaborate_source {reserved : String → Bool} (result : elaborate source s resolve reserved = .ok u) :
+    u.authored = s ∧ u.signatures = resolve := by
+  unfold elaborate at result
+  cases e : elaborateWithSource source s resolve reserved with
+  | error _ => simp [e,Except.map] at result
+  | ok val =>
+    simp only [e,Except.map,Except.ok.injEq] at result
+    exact result ▸ val.property
 
 end Vive.Surface.Operations
