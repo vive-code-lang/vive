@@ -184,7 +184,7 @@ A program is a finite procedure table. Each procedure declares an entry context,
 
 #### Reading an entry and its exits
 
-Slots appear in the physical order of the `in` list. A typed input such as `n:word` is live at entry. `answer?:word` declares a vacant destination with a known type. A bare slot name starts vacant, with its type determined by its exits and checked uses. An exit lists the slots that must be live at that return. Omitted slots must be vacant. `-` denotes an empty list. `=` inherits the live slots and grants from entry, and can be followed by additional results. A result position belongs to the declared frame. The checker expands frame and capability declarations before inferring the contexts within the body.
+Slots appear in the physical order of the `in` list. A typed input such as `n:word` is live at entry. `answer?:word` declares a vacant destination with a known type. A bare slot name starts vacant, with its type determined by its exits and checked uses. An exit lists the formal slots that must be live at that return. Omitted formals must be vacant. `-` denotes an empty list. `=` inherits the live slots and grants from entry, and can be followed by additional results. A result position belongs to the declared frame. The checker expands frame and capability declarations before inferring the contexts within the body.
 
 For example, the [staged results fixture](examples/staged-scalar-results.vive) begins with this helper.
 
@@ -202,7 +202,11 @@ At `n = 8` the comparison succeeds, `set` writes `8` to `answer`, and both slots
 
 `jump` transfers to a label. `branch yes no` represents an external choice. A comparison selects an edge from its operands. `else no` falls through on success and jumps to `no` on refusal. `-> yes no` names both successors. A single `-> target` names a common successor where the operation permits it. An instruction without a suffix ordinarily continues to the next instruction. The final instruction needs a successor or a return.
 
-The checker derives each instruction's context from the header and incoming edges. Every possible ordinary outcome must have a continuation. At a join, the contexts must agree. The checker rejects unreachable instructions, incompatible incoming contexts and a return whose live slots or grants differ from the declared exit. [Operation and refusal rules](#vc-003)
+The typed Core checker resolves every instruction, including its operand names and labels. It then propagates slot states from the declared entry along reachable edges. Each possible ordinary outcome needs a continuation. Each reachable return must satisfy its declared exit, including the live formals, result origins and grants. An instruction that the flow analysis never visits has an empty occupancy mask. [Instruction resolution](../Vive/Core/Check.lean) · [Slot analysis](../Vive/Core/Check/Flow.lean) · [Outcome edges](#vc-003)
+
+At a join, the incoming paths must agree on the occupancy of slots with ownership duties and on the exact backing of scoped positions. A shared reference or slice can arrive from different parents. The joined loan protects every possible parent. A local that can be discarded may be live on one path and vacant on another. The checker treats it as possibly occupied (`maybeScalar`), so a read requires definite initialization. [Loan joins](../Vive/Core/Loans.lean)
+
+For example, the [loop regression](../tests/unit/CoreTyping.lean) initializes `scratch` before the loop and clears it on the back edge. The loop may return after either path because it can discard `scratch`. Reading `scratch` at that return fails admission because the back edge leaves it vacant. [Step through the two paths](../design/explicit-typing.md#what-the-checker-decides)
 
 An ordinary call binds its operands to the callee’s named formals in declaration order. The caller can supply explicit operands, including reordered locations or projected byte windows. Omitting the operand list selects the first caller formals. A `val` word initializes a private binding, so mutations are local and the caller retains its original word on both exits. A call also passes the declared grants and returns their resulting states. Nested calls and joined workers follow the same rules. [Linked calls and FIFO service](../../core/tests/integration/linked_calls/)
 
@@ -415,7 +419,7 @@ The same study's later `JoinPlan` prototype at `08ad40e` checks heap-only worker
 
 `ref<T>` grants immutable access to one live typed value; `T` must itself be an admitted stored type. `ref.local view value` borrows a slot; `buffer.borrow view buffer index else missing` and `slots.borrow view cells index else missing` borrow initialized/occupied residents. Failure leaves the new reference vacant and the source unchanged. `ref.field child parent field` projects a declared field. Outside a private record or resource's defining module, only a field explicitly prefixed by `read` may be projected, as in `private record Visit cursor:Cursor read key:Key`. The grant applies to that field only: every nested projection checks the nested record's own visibility. It does not permit packing, unpacking, mutation or escaping references. `ref.word` copies a referenced word; `ref.len` and checked `ref.load` read a referenced owned word sequence.
 
-Each reference retains its immediate parent. A live descendant therefore prevents moving, dropping, overwriting, reallocating or passing an ancestor for mutation. This includes scalar writes and callee outputs. Drop descendants before their parents; dropping a local reference releases the loan, not its referent. Multiple local readers are supported, but a `ref<T>` actual cannot be repeated in one call. Unannotated borrowed parameters remain live on both returns and cannot be rebound or dropped. References cannot be stored, used as generic type arguments or retained asynchronously.
+Each reference retains its immediate parent. A live descendant therefore prevents moving, dropping, overwriting, reallocating or passing an ancestor for mutation. This includes scalar writes and callee outputs. Drop descendants before their parents; dropping a local reference releases the loan, not its referent. Multiple local readers are supported, but a `ref<T>` actual cannot be repeated in one call. Unannotated borrowed parameters remain live on both returns and cannot be rebound or dropped. A [single-anchor record or variant](#positions-tied-to-one-or-two-views) may store a `ref<T>` or `slice<T>` field derived from its named view. The checker rejects either loan type in an unanchored field, as a container element or as a generic type argument. A borrowed reference must end within the lifetime of its backing.
 
 A local loan ends after its last reachable use on each control-flow edge. A surviving child or returned loan keeps every required parent live. An explicit `drop` still specifies a use. These rules apply across branches, loops and ordinary refusal.
 
@@ -423,13 +427,13 @@ Core prints projected reads and borrows as `read.place` and `borrow.place`. A so
 
 An owned field path such as `table.index.root` names a place. It may supply a vacancy, receive an update, or move into another place. The procedure must reinitialize a moved field before using the enclosing value as a whole. The checker distinguishes disjoint fields and tracks each field on both call exits. Opening a resource's fields retains its settlement duty. Passing a path to a `ref<T>` formal borrows the original field. Shared readers must have access to every component of a path. Writing or consuming a field requires permission to open its containing record.
 
-A vacant reference or typed-slice result can declare one or more incoming origins, as in `item?:ref<T>@left|right`. Every named origin MUST be a live shared reference or typed slice retained on both ordinary exits. The result is live only on its declared exits; the checker verifies that every possible origin path reaches a declared input and remaps those inputs to the caller's actual slots. While the result is live, every possible origin remains protected. Separate output slots on distinct exits can instead retain only the selected input. Other local references must close before returning. This does not admit returning byte views, storing references or escaping through the typed C export.
+A vacant reference or typed-slice result can declare one or more incoming origins, as in `item?:ref<T>@left|right`. Every named origin MUST be a live shared reference or typed slice retained on both ordinary exits. The result is live only on its declared exits. The checker verifies that every possible origin path reaches a declared input and remaps those inputs to the caller's actual slots. While the result is live, every possible origin remains protected. Separate output slots on distinct exits can retain only the selected input. Other local references must close before returning. A returned [byte window](#byte-windows-and-call-arguments) names compatible incoming descriptors in the same way. Exporting borrowed results to C requires a supported [host interface](#vc-013).
 
 When both incoming states hold live read loans, a local reference or typed-slice join retains the union of their immediate parents. A vacant incoming state cannot supply a live value. Forwarding follows field and slice projections and requires every alternative to be covered by a declared origin; finding one covered path is insufficient. The repeated-reference actual rule remains unchanged. [Returned-reference, slice and join examples](../bench/borrow-origins/README.md)
 
 #### Positions tied to one or two views
 
-A shared reference names the actual projected place. Mutating a disjoint sibling through a helper preserves the loan. Overlapping edits, transfers and disposal must wait until last use. A single-anchor record or variant may contain immutable `bytes`, `ref<T>` and `slice<T>` fields. Every possible origin of a stored loan must derive from the exact shared view named by the aggregate's slot. An extracted field can outlive the aggregate while retaining its backing. The anchor occupies no storage. This grants no right to store an unanchored loan or use a borrowed generic argument in a heap collection. [Borrowed map fields](../std/map.md)
+A shared reference names the actual projected place. Mutating a disjoint sibling through a helper preserves the loan. Overlapping edits, transfers and disposal must wait until last use. A single-anchor record or variant may contain immutable `bytes`, `ref<T>` and `slice<T>` fields. Every possible origin of a stored loan must derive from the exact view named by the aggregate's slot. An extracted field can outlive the aggregate while retaining its backing. The anchor occupies no storage. This grants no right to store an unanchored loan or use a borrowed generic argument in a heap collection. [Borrowed map fields](../std/map.md)
 
 The parent view MUST remain live after construction moves the payloads. To lend the parent's entire byte range as a field, first open another window covering that range. Unpacking the record or matching the variant returns the original descriptors. The [KV wire format](../../examples/durable-kv/wire/wire.vive) uses a sealed UTF-8 key and a value slice. A caller cannot manufacture the key or refill storage while its loan is live.
 
@@ -443,9 +447,9 @@ Read the punctuation in a slot type as a dependency on the named input places.
 
 A private ordinary record may require a shared view with `anchored Root`, as in `private record Position anchored HostRoot index:word`. A slot of that record MUST name its view: `pos:Position@view`, where `view` has type `ref<HostRoot>`. Generic anchors substitute the record's actual type arguments. The record owns its fields; the anchor is a checked dependency and occupies no runtime field. An anchored record is admitted as a direct procedure argument or local, with the single nested-position exception below. It remains excluded from container elements, type arguments and referenced referents.
 
-A declaration may instead require a slice descriptor directly. For example, `private record WindowCursor<T> anchored slice<T> offset:word` permits `pos:WindowCursor<T>@data` when `data` is a live `slice<T>`. Its element type MUST be valid in storage. The descriptor remains a separate slot. A sibling or enclosing slice cannot replace that slot, even if both descriptors cover exactly the same bytes or are empty. After a control-flow join, a position may name the joined local descriptor. Direct slice anchors are admitted for single positions. A typed slice cannot supply either root of a paired position. [Checked examples](../bench/scoped-records/slice-anchor/README.md) · [Library windows](../bench/slice-windows/README.md)
+A declaration may instead require a slice descriptor directly. For example, `private record WindowCursor<T> anchored slice<T> offset:word` permits `pos:WindowCursor<T>@data` when `data` is a live `slice<T>`. Its element type MUST be valid in storage. The descriptor remains a separate slot. A sibling or enclosing slice cannot replace that slot, even if both descriptors cover exactly the same bytes or are empty. After a control-flow join, a position may name the joined local descriptor. Either role of a paired position may have its own immutable typed slice as its root. The [paired slice example](../bench/slice-join/scopes.vive) opens `a` and `b` on the same vector and constructs `pos:Cursor@a&b`. Passing `b` before `a` to `read_pair` reverses the roles and fails admission. [Checked examples](../bench/scoped-records/slice-anchor/README.md) · [Library windows](../bench/slice-windows/README.md)
 
-Construction requires the named view to be live. Moving or passing an already-live scoped record MUST retain that exact view slot; a different view of the same root type cannot substitute. A scoped formal's view is a live incoming shared reference, typed slice or immutable byte descriptor retained on both ordinary exits. Each exit independently declares whether the record remains live, and a returned record retains the corresponding caller view. A live scoped record prevents dropping or changing its view and backing through the ordinary loan chain. Closing it releases its own fields according to their disposal duties, not the collection. Returned item references may outlive the iterator when their declared collection view remains live. The [scoped-record facts](../Vive/Core/ScopedRecords.lean), including `live_protects` and `cannot_switch`, concern these per-frame dependency tests; they are not full checker/native or foreign-lifetime refinement proofs.
+Construction requires the named view to be live. Moving or passing an already-live scoped record MUST retain that exact view slot; a different view of the same root type cannot substitute. A scoped formal's view is a live incoming shared reference, typed slice or byte descriptor of the declared access mode. The procedure retains that view on both ordinary exits. Each exit independently declares whether the record remains live, and a returned record retains the corresponding caller view. A live scoped record prevents dropping or changing its view and backing through the ordinary loan chain. Closing it releases its own fields according to their disposal duties, not the collection. Returned item references may outlive the iterator when their declared collection view remains live. The [scoped-record facts](../Vive/Core/ScopedRecords.lean), including `live_protects` and `cannot_switch`, concern these per-frame dependency tests; they are not full checker/native or foreign-lifetime refinement proofs.
 
 `private record LeftPosition anchored Boxes via left inner:Position` wraps one nested scoped position. The outer anchor MUST be a nominal record, its named field MUST be readable from the wrapper's declaring module, and the nested position's resolved anchor MUST equal that field's resolved type. The wrapper MUST have exactly that one field and MUST NOT expose it with `read`. Generic arguments retain their declared order. This exception does not admit ordinary stored scoped records or general stored references.
 
@@ -455,7 +459,7 @@ Packing or unpacking a wrapper declared via a field requires a live local `ref.f
 
 A private ordinary record may instead declare two scoped-field roles with `paired left right`, as in `private record PairPos paired left right right:RowPos marker:word left:RowPos`. The two distinct named fields MUST each have a single-view scoped record type. Their declaration roles determine the ordered root types independently of physical field order or equal nominal types. A paired declaration MUST NOT be a resource, have an anchor, or expose any field with `read`. It remains excluded from stored fields, container elements, type arguments and referenced referents.
 
-A slot `pos:PairPos@a&b` depends on the exact ordered pair of live shared views. Packing and unpacking associate each named role with its corresponding view, while field operands retain physical declaration order. Movement, calls and returns MUST preserve both view identities and their order. Each view of a paired formal is an incoming shared reference or immutable byte descriptor retained on both ordinary exits. Two distinct live views of the same owner are permitted; equal root types or common backing do not permit substituting one view for another. The view associations occupy no runtime fields.
+A slot `pos:PairPos@a&b` depends on the exact ordered pair of live shared views. Packing and unpacking associate each named role with its corresponding view, while field operands retain physical declaration order. Movement, calls and returns MUST preserve both view identities and their order. Each view of a paired formal is an incoming shared reference, immutable typed slice or immutable byte descriptor retained on both ordinary exits. Two distinct live views of the same owner are permitted; equal root types or common backing do not permit substituting one view for another. The view associations occupy no runtime fields.
 
 Closing a paired position releases its owned fields and their disposal duties. An item declared `ref<T>@a|b` may outlive that position while its possible origins remain live. The `|` annotation is an alternative-origin loan, not an ordered pair, and cannot replace `@a&b`; an ordinary reference cannot use `&`. The [paired-position client](../bench/paired-positions/walk.vive) and [substitution controls](../bench/paired-positions/check.py) exercise the distinction. These static dependency rules do not establish foreign lifetime or native-renderer refinement.
 
@@ -511,7 +515,9 @@ In typed storage, `slice.open dst cur start count` can borrow from a `compact<T>
 
 #### Byte windows and call arguments
 
-`bytes` and `mutbytes` borrow external storage for a synchronous call. Both support `bytes.len`, checked `bytes.load` and packed `bytes.read`; only `mutbytes` supports `bytes.store` and packed `bytes.write`. These are live parameters on both returns, cannot be moved/rebound/dropped, and cannot occur in stored fields, container element types or generic type arguments.
+`bytes` grants shared read access to a byte range. `mutbytes` grants exclusive write access as well. Both support `bytes.len`, checked `bytes.load` and packed `bytes.read`. Use `mutbytes` for `bytes.store` and packed `bytes.write`. An incoming borrowed parameter must keep its descriptor live in its original slot on both ordinary exits.
+
+A [single-anchor record or variant](#positions-tied-to-one-or-two-views) can store a `bytes` field. For example, `private record Item anchored bytes data:bytes` lets `item:Item@root` hold a window of `root` while `root` remains live. A `mutbytes` descriptor can [anchor a position](#positions-in-mutable-bytes) and lend a shared window to its `bytes` field. The checker rejects `mutbytes` fields and unanchored `bytes` fields. It rejects both descriptor types as container elements or generic type arguments.
 
 Either view can fill a `bytes` parameter. A `mutbytes` actual is reborrowed through a read-only descriptor for that call, without copying the backing bytes. If several parameters receive the same whole view, all must be `bytes`. A mutable whole view may also share its parent with the literal empty window described below. Success and ordinary refusal restore the caller's original access. A fault has no caller continuation, and prior host-buffer writes can remain visible. This call admission does not introduce general subtyping, escaping views or a new host ABI. The typed C entry's separate interval admission is specified in VC-013.
 
@@ -931,7 +937,7 @@ slot-origins = "@", NAME, { "|", NAME } | "@", NAME, "&", NAME ;
 storage-record = [ "private" ], [ "mobile" ], "record", GENERIC-NAME, record-layout,
                  [ "anchored", storage-type, [ "via", NAME ]
                  | "paired", NAME, NAME ], { typed-slot }, NL ;
-storage-resource = [ "mobile" ], "resource", GENERIC-NAME, { typed-slot }, NL ;
+storage-resource = [ "private" | "mobile" ], "resource", GENERIC-NAME, { typed-slot }, NL ;
 storage-opaque = "opaque", NAME, NL ;
 storage-alias = "type", GENERIC-NAME, "=", storage-type, NL ;
 storage-proc = [ "private" ], "proc", GENERIC-NAME, "in", TYPED-SLOTS,
@@ -960,11 +966,11 @@ storage-map = [ "private" ], "map", NAME,
 storage-edges = "else", NAME | "->", NAME, NAME | "?" ;
 ```
 
-`GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. `WORD-LITERAL` follows the decimal/hexadecimal rule above. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Inline fields must have finite size. Recursion through an owned storage descriptor is admitted when the reachable generic specializations are finite. The parser accepts bare `resource`, not `private resource`; its representation is automatically private to the defining module. An `opaque` declaration has neither source fields nor generic parameters, and does not accept a `private` prefix.
+`GENERIC-NAME` is an identifier optionally followed by angle-bracket parameters/applications. Whitespace within balanced type arguments is retained as part of that token. `WORD-LITERAL` follows the decimal/hexadecimal rule above. `TYPED-SLOTS` and `LIVE-NAMES` admit `-`; an exit also admits `=` followed by zero or more additional argument names. Type/application arity, bound satisfaction, imports, nominal privacy, borrow placement and uniqueness are checked. Inline fields must have finite size. Recursion through an owned storage descriptor is admitted when the reachable generic specializations are finite. A resource header may start with `resource`, `private resource` or `mobile resource`. In all three forms, the defining module controls packing and unpacking. An opaque host type uses the complete header `opaque NAME`. [Resource declarations](../tests/integration/private_resource_headers/provider.vive) · [Declaration parser](../Vive/Frontend.lean)
 
 A shared reference or typed-slice result slot can append `@origin` or `@left|right` to its type. The origin names and their lifetime obligations are checked under [VC-005](#vc-005).
 
-An anchored product has a private representation. An anchored variant permits public case inspection while retaining construction in the declaring module. The anchor names a storable referent, a direct `slice<T>` of a storable element type, or a byte descriptor (`bytes` or `mutbytes`). The anchored product itself cannot be a resource or opaque host type. Its referent may be a resource. The exact-view and placement rules are specified in [VC-005](#vc-005); the marker alone stores no reference and grants no host authority. An anchored record requires one exact shared view; a paired record requires its ordered pair of exact views under `@left&right`. An origin union cannot replace either dependency. The mutually exclusive `paired` marker names two distinct single-view scoped fields and follows the private, unexposed-field restrictions in VC-005. The owning-host returned-loan boundary still requires its one shared receiver.
+An anchored product has a private representation. An anchored variant permits public case inspection while retaining construction in the declaring module. The anchor names a storable referent, a direct `slice<T>` of a storable element type, or a byte descriptor (`bytes` or `mutbytes`). The anchored product itself cannot be a resource or opaque host type. Its referent may be a resource. The exact-view and placement rules are specified in [VC-005](#vc-005); the marker alone stores no reference and grants no host authority. An anchored record requires one exact view. A paired record requires its ordered pair of exact views under `@left&right`. An origin union cannot replace either dependency. The mutually exclusive `paired` marker names two distinct single-view scoped fields and follows the private, unexposed-field restrictions in VC-005. The owning-host returned-loan boundary still requires its one shared receiver.
 
 The two members of a private `paired` position may each be anchored to an immutable typed slice descriptor. Each member names its original slot, in its declared role. An equal or overlapping sibling descriptor cannot stand in for it, and either descriptor remains live on both outcomes while the position depends on it. The record stores its ordinary fields only. Generic slice join uses this rule to return a borrowed item from either the row or the separator while its pending slot retains both descriptors. [Executable example](../bench/slice-join/scopes.vive)
 
@@ -1656,8 +1662,12 @@ callee. The caller still observes any writes made before that check.
 An outputless entry returns just `bool`. An empty parameter list is emitted
 as `(void)`. The Reference host API reports successful named results in
 `RunReport.outputs` and an empty list on refusal or fault. Success can itself
-have an empty list, so inspect the status. The word-only CLI and
-`RunReport.word` require one result.
+have an empty list, so inspect the status. `RunReport.word` returns
+`some w` for exactly one reported word and `none` for an empty list or
+multiple results. Before execution, `runWords` requires a declaration
+with word formals and exactly one initially vacant result that is live on
+success. The scalar CLI checks for one integer result at entry.
+[Reference host API](../Vive/Core/Reference/Host.lean) · [Scalar CLI](../Vive/Core/Reference/WordEntry.lean)
 
 ##### Borrowed memory
 
@@ -1811,10 +1821,16 @@ type depends on the two lists of result slots.
 
 A nonzero error payload or a partially computed position reaches the caller
 when its slot is live on refusal. Internal calls, including checked recursion
-and byte windows, follow the declared exits. An explicit machine fault,
-scheduler bank or ungranted foreign provider prevents a safe binding in
-this profile. A fresh result cannot contain a call-scoped reference.
-[Result selection](../Vive/Core/Native/BorrowedABI.lean) · [Host example](examples/host.vive)
+and byte windows, follow the declared exits. A fresh result cannot contain
+a call-scoped reference.
+
+`bind-rust` rejects an entry whose worker requires scheduler banks or
+can fault. It also rejects a native layout with a provider allocator or a
+reachable leaf that requires host authority. This includes external and
+indirect providers and ambient operations, even with an explicit module
+grant. For a granted C provider, the [Rust value-root companion](#returning-a-c-struct)
+exposes an unsafe call.
+[Binding admission and results](../Vive/Core/Native/BorrowedABI.lean) · [Host authority](../Vive/Core/IR/Declarations.lean) · [Host example](examples/host.vive)
 
 Host types are `word`, `bool`, `str`, a declared record name, `slice.Record` or `slice.str`. The latter renders a borrowed slice of Rust `String`; it is not an assumed layout-compatible slice of arbitrary foreign strings. Supported operations are `field dst src Record.member`, `len`, checked `get`, `str-eq`, `bool-eq`, `bool-xor`, `bool-word`, `bool-set`, admitted scalar operations and local control flow.
 
@@ -2142,10 +2158,11 @@ compiler. Use the following fields to integrate the exports into a build.
 | Field | Build information |
 | --- | --- |
 | `sources` | Absolute paths of transitive source inputs, including import spellings, selected implementations and export configuration files |
-| `exports` | Per-entry `root`, `procedure`, C `symbol` and `declaration`, `placement` (`external` or `embedded`) and `inlineRequested` |
-| `files`, `runtime` | Relative generated files for the entry, and whether it needs `runtime.c`. An embedded entry has an empty file list. |
-| `providers` | Each required provider's symbol and C declaration |
-| `workers` | Source, location, procedure and concrete instance of every contributing worker. The C symbol and declaration are null for instances consumed during lowering. The `provider` field identifies a foreign or linked symbol when present. |
+| `exports[]` | Per-entry `root`, `procedure`, C `symbol` and `declaration`, `placement` (`external` or `embedded`) and `inlineRequested` |
+| `exports[].files` | Relative generated files for the entry. An embedded entry has an empty list. |
+| `exports[].runtime` | Whether the entry needs `runtime.c` |
+| `exports[].providers` | Each required provider's symbol and C declaration |
+| `exports[].workers` | Source, location, procedure and concrete instance of every contributing worker. The C symbol and declaration are null for instances consumed during lowering. The `provider` field identifies a foreign or linked symbol when present. |
 
 Inlining and symbol retention in the final executable depend on the C
 toolchain. [Batch and embedded export replay](../bench/foreign/local_exports.py)
