@@ -25,7 +25,7 @@ def frames (modules : List Source.Module) : Except String (List FrameSyntax.Fram
 private def nameOf (field : FrameCalls.Slot) (visible : String) :=
   if visible.isEmpty then s!"(private field {field.name})" else field.name
 
-private def groups (frames : List FrameSyntax.Frame) (origin : String) (p : Source.Procedure) :
+def groups (frames : List FrameSyntax.Frame) (origin : String) (p : Source.Procedure) :
     Except String (Source.Procedure × List (String × String)) := do
   unless p.frame.entry.any (fun f => f matches .group _) ||
       (p.frame.ok.fields ++ p.frame.err.fields).any (·.startsWith "%") do return (p,[])
@@ -66,33 +66,40 @@ private def groups (frames : List FrameSyntax.Frame) (origin : String) (p : Sour
     | some old => (expanded.findIdx? (·.name == old.name)).getD expanded.length
   return ({p with frame := {p.frame with entry,ok := ← exit p.frame.ok,err := ← exit p.frame.err,requiredReadOnly}}, names)
 
-private def bindingLines (frames : List FrameSyntax.Frame) (names : List (String × String))
+def bindArguments (frames : List FrameSyntax.Frame) (names : List (String × String)) (args : List String) :
+    Except String (List String) := args.flatMapM fun token => do
+  if token.startsWith "%" then
+    return (← FrameSyntax.cutTokens frames [token]).map fun name => (names.lookup name).getD name
+  return [token]
+
+def bindWords (frames : List FrameSyntax.Frame) (names : List (String × String)) (words : List String) :
+    Except String (List String) := do
+  let op :: rest := words | return []
+  if ["call","tail","fork","dispatch","taildispatch","parallel"].contains op then
+    return op :: (← bindArguments frames names rest)
+  return words
+
+def bindingLines (frames : List FrameSyntax.Frame) (names : List (String × String))
     (line : Source.Line) : Except String Source.Line := do
-  let (label,words) := Source.statement line.words
-  let expand := fun (args : List String) => args.flatMapM fun token => do
-    if token.startsWith "%" then
-      return (← FrameSyntax.cutTokens frames [token]).map fun name => (names.lookup name).getD name
-    return [token]
   if let .invoke c := line.content then
-    let operands ← c.binding.operands.mapM expand
+    let operands ← c.binding.operands.mapM (bindArguments frames names)
     return {line with content := .invoke {c with binding := {c.binding with operands}}}
-  let words ← match words with
-    | op :: rest =>
-      if ["call","tail","fork","dispatch","taildispatch","parallel"].contains op then pure (op :: (← expand rest))
-      else pure words
-    | [] => pure []
+  let (label,words) := Source.statement line.words
+  let words ← bindWords frames names words
   return {line with content := (label.map (· ++ ":")).toList ++ words}
 
 abbrev Site := String × String
-private abbrev SlotId := Site × String
+abbrev SlotId := Site × String
 
-/-- A bare formal has no declared type. Word/owner uses constrain its type
-    across ordinary calls, including a recursive cycle and a fork. -/
-private def infer (modules : List Source.Module) : Except String (List Source.Module) := do
-  let needsType := fun (p : Source.Procedure) => p.frame.entry.any fun
-    | .slot f => f.type.isNone && (p.frame.resultType f.name).isNone
-    | _ => false
-  unless modules.any (fun m => m.declarations.any (fun d => d.procedure.any needsType)) do return modules
+abbrev Facts := Std.HashMap SlotId String
+
+def needsType (p : Source.Procedure) := p.frame.entry.any fun
+  | .slot f => f.type.isNone && (p.frame.resultType f.name).isNone
+  | _ => false
+
+/-- Word/owner and host uses constrain bare formals. Propagate
+    their known types across calls, forks, moves and slice reads. -/
+def collectFacts (modules : List Source.Module) : Facts := Id.run do
   let mut declarations : Std.HashMap Site Source.Procedure := {}
   let mut publicNames : Std.HashMap String Site := {}
   let mut facts : Std.HashMap SlotId String := {}
@@ -181,23 +188,40 @@ private def infer (modules : List Source.Module) : Except String (List Source.Mo
       unless facts.contains other do
         facts := facts.insert other type
         work := (other,type) :: work
-  return modules.map fun m => {m with declarations := m.declarations.map fun d => Id.run do
-    let some p := d.procedure | return d
-    let site := (m.file.getD "",(p.name.splitOn "<").head!)
-    let entry := p.frame.entry.map fun
-      | .slot f => Source.Field.slot {f with type := f.type.orElse (fun _ => facts[(site,f.name)]?)}
-      | field => field
-    return {d with procedure := some {p with frame := {p.frame with entry}}}}
+  return facts
+
+def annotateField (facts : Facts) (site : Site) : Source.Field → Source.Field
+  | .slot f => .slot {f with type := f.type.orElse (fun _ => facts[(site,f.name)]?)}
+  | group => group
+
+def annotate (facts : Facts) (path : String) (d : Source.Declaration) : Source.Declaration :=
+  match d.procedure with
+  | none => d
+  | some p =>
+    let site := (path,(p.name.splitOn "<").head!)
+    let entry := p.frame.entry.map (annotateField facts site)
+    {d with procedure := some {p with frame := {p.frame with entry}}}
+
+def annotated (facts : Facts) (m : Source.Module) : Source.Module :=
+  {m with declarations := m.declarations.map (annotate facts (m.file.getD ""))}
+
+def infer (modules : List Source.Module) : List Source.Module :=
+  if modules.any (fun m => m.declarations.any (fun d => d.procedure.any needsType)) then
+    modules.map (annotated (collectFacts modules))
+  else modules
+
+def expandDeclaration (schemas : List FrameSyntax.Frame) (file : String) (d : Source.Declaration) :
+    Except String Source.Declaration := do
+  let some p := d.procedure | return d
+  let (p,names) ← (groups schemas file p).mapError fun e => s!"{d.header.location}: {e}"
+  return {d with procedure := some p,body := ← d.body.mapM (bindingLines schemas names)}
+
+def expandModule (schemas : List FrameSyntax.Frame) (m : Source.Module) : Except String Source.Module := do
+  return {m with declarations := ← m.declarations.mapM (expandDeclaration schemas (m.file.getD ""))}
 
 def resolve (modules : List Source.Module) : Except String (List Source.Module) := do
   let schemas ← frames modules
-  if schemas.isEmpty then return ← infer modules
-  let expanded ← modules.mapM fun m => do
-    let declarations ← m.declarations.mapM fun d => do
-      let some p := d.procedure | return d
-      let (p,names) ← (groups schemas (m.file.getD "") p).mapError fun e => s!"{d.header.location}: {e}"
-      return {d with procedure := some p, body := ← d.body.mapM (bindingLines schemas names)}
-    return {m with declarations}
-  infer expanded
+  let expanded ← if schemas.isEmpty then pure modules else modules.mapM (expandModule schemas)
+  return infer expanded
 
 end Vive.Frontend.Layouts
