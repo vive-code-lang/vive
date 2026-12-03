@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean
 import ViveProofs.Expressions.Document
+import ViveProofs.Expressions.Views
 
 open Vive.Compiler.Correspondence.Lexical
 open ViveProofs.Expressions
@@ -59,3 +60,13 @@ run_cmd
     let ordered ← IO.ofExcept (Document.certifyFiles failures name (form := .vector))
     let actual := (Program.ofModule ordered.front.checked).evaluate 2 (some name) [1,4,5]
     unless actual.map Prod.snd == some v do throwError "incorrect early exit in {name}"
+
+  -- The index and value computations both edit the borrowed bytes.
+  -- Their edits precede the failing store at index two.
+  let bytes ← Vive.Source.load "../../surface/tests/libraries/byte-stores/source.vive"
+  let edited ← IO.ofExcept (Views.certifyFiles bytes "ordered")
+  let args : Borrowed.Actuals := [.view (.bytes ⟨0,1,2⟩),.word 2,.word 0]
+  let mem : Vive.Core.Reference.Memory := {regions := #[ByteArray.mk #[99,8,2,71]]}
+  let some (_,none,final) := (Borrowed.Program.ofModule edited.front.checked).evaluate 2 "ordered" args mem
+    | throwError "expected an out-of-bounds store refusal"
+  unless final.regions[0]!.data == #[99,9,11,71] do throwError "lost or reordered writes before the refused store"

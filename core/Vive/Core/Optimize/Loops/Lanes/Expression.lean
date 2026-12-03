@@ -50,12 +50,6 @@ structure Reduction where
   value : Value
   deriving Repr
 
-/-- A backing proof is either independent of the export ABI or relies on
-the byte-loan admission performed by that entry. -/
-inductive SeparationScope where
-  | always | admitted
-  deriving BEq, Repr
-
 /-- Typed fields in source order. Multiple fields share one stream and their
 combined footprint fits inside its stride. -/
 structure Stores where
@@ -65,18 +59,24 @@ structure Stores where
   independent : 1 < fields.size → window.independentWrites
   deriving Repr
 
-def Stores.append? (prev : Option Stores) (s : Span) (v : Value) : Option Stores := do
-  let some out := prev | return ⟨⟨s,s,rfl⟩, #[(s,v)], by simp [RecordWindow.contains], by simp⟩
+private def Stores.single (s : Span) (v : Value) : Stores :=
+  ⟨⟨s,s,rfl⟩, #[(s,v)], by simp [RecordWindow.contains], by simp⟩
+
+/-- Extend the last record or start a new stream, retaining publication order. -/
+def Stores.add? (stores : Array Stores) (s : Span) (v : Value) : Option (Array Stores) := do
+  let some out := stores.back? | return #[Stores.single s v]
   if hs : out.window.first.stream = s.stream then
     let window := out.window.extend s hs
     if hi : window.independentWrites then
-      return ⟨window, out.fields.push (s,v), by
+      let next : Stores := ⟨window, out.fields.push (s,v), by
         intro f hf
         apply RecordWindow.extend_contains
         rcases Array.mem_push.mp hf with existing | rfl
         · exact .inl (out.covered f existing)
         · exact .inr rfl, fun _ => hi⟩
-  none
+      return stores.set! (stores.size - 1) next
+    none
+  else return stores.push (Stores.single s v)
 
 structure Body where
   terms : Array Term := #[]
@@ -84,7 +84,7 @@ structure Body where
   reads : Array Span := #[]
   covered : ∀ s, .read s ∈ terms → s ∈ reads := by simp
   windows : Array Span := #[]
-  store : Option Stores := none
+  stores : Array Stores := #[]
   readsAfterStore : Bool := false
   ambientBinary : Bool := false
   deriving Repr
@@ -104,9 +104,9 @@ private def Body.push (b : Body) (t : Term) : Body :=
 /-- Range checks cover every load, each narrowed call argument, and the
 furthest byte written in each lap. Only actual reads contribute dependencies. -/
 def Body.requiredSpans (b : Body) : List Span :=
-  b.reads.toList ++ b.windows.toList ++ b.store.toList.map (·.window.last)
+  b.reads.toList ++ b.windows.toList ++ b.stores.toList.map (·.window.last)
 
-def Body.fields (b : Body) : Array (Span × Value) := b.store.elim #[] Stores.fields
+def Body.fields (b : Body) : Array (Span × Value) := b.stores.flatMap Stores.fields
 
 def Body.singleStore? (b : Body) : Option (Span × Value) := do
   let #[f] := b.fields | none

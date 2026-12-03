@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Operands
+import Vive.Surface.Syntax.Lists
 import Vive.Surface.Types
 
 namespace Vive.Surface.Frame
@@ -45,23 +46,22 @@ def valueFunction? (frame : Source.Signature) : Option FunctionType := do
     modes := modes.push mode
   return {params,modes,result := .named "Word"}
 
-private def parameters : Parse (List String) := do
-  Surface.expect "("
-  let mut args := #[]
-  unless ← Surface.accept ")" do
-    repeat
-      let t ← Surface.peek
-      let next ← Surface.peekAt 1
-      if t.text == "val" && !(["?",":",",",")"].contains next.text) then
-        discard Surface.take
-        args := args.push "val"
-      args := args.push (← parseWord [",",")"])
-      unless ← Surface.accept "," do break
-    Surface.expect ")"
-  return args.toList
+/-- A by-value marker precedes one compound field. A field named
+    `val` keeps its own spelling before a type, vacancy, or delimiter. -/
+def formalWords : Parse (List String) := do
+  let t ← Surface.peek
+  let next ← Surface.peekAt 1
+  if t.text == "val" && !(["?",":",",",")"].contains next.text) then
+    discard Surface.take
+    return ["val",← parseWord [",",")"]]
+  return [← parseWord [",",")"]]
+
+def readFormals : Parse (List String) := do
+  return (← Surface.Parser.parens formalWords).toList.flatten
 
 private def clause (words : List String) := if words.isEmpty then ["-"] else words
 
+open scoped Pass.Recursion in
 def bracedBody (name : String) : Parse (Array Token) := do
   let start := (← get).pos
   Surface.expect "{"
@@ -79,7 +79,7 @@ def parseDeclaration (path : String) (file : Option String) : Parse Declaration 
   let site ← Surface.peek
   Surface.expect "proc"
   let (name,cold) ← procedureName
-  let args ← parameters
+  let args ← readFormals
   Surface.expect "ok"
   let yes ← parseArguments
   Surface.expect "err"

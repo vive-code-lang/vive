@@ -24,7 +24,7 @@ inductive Input (h : Header) (path source : String) (firstLine : Nat) : Array To
   | inline (whole : h.expression.isEmpty ≠ true) : Input h path source firstLine (inlineBody h).toArray
 
 def Prepared (path : String) (codes : Frame.Codes) (raw result : Array Token) :=
-  ∃ expanded, expandStatic path (placeCalls raw) = .ok expanded ∧ Braced path expanded codes result
+  ∃ expanded, expandStatic codes path (placeCalls raw) = .ok expanded ∧ Braced path expanded codes result
 
 theorem prepare_iff : prepareBody path raw codes = .ok result ↔ Prepared path codes raw result := by
   simp only [prepareBody,bind_result,read_iff,Prepared]

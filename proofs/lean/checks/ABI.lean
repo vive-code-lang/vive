@@ -31,8 +31,13 @@ private def corruptReturns (p : Inputs.Prepared env fn graph req) : IO Unit := d
 
 private def direct : IO Unit := do
   let p ← Vive.Surface.Program.load (dir ++ "/source.vive")
+  let files ← Vive.Source.load (dir ++ "/source.vive")
   for name in entries do
     for byValue in [false,true] do
+      if name == "result_echo" || name == "combine" then
+        let symbol := "vive_" ++ name
+        let req : Vive.Compiler.Rendered.Request := {symbol,options := {valueRoots := if byValue then [symbol] else []}}
+        discard <| IO.ofExcept (Document.certifyFiles files name req)
       let source ← IO.ofExcept (Routes.origin p {name,byValue})
       for mode in [Vive.Surface.CallPlan.Mode.inline, .shared] do
         let route ← IO.ofExcept (Routes.certify source mode)
@@ -48,6 +53,27 @@ private def direct : IO Unit := do
             let text := route.result.callable.wrapper.code
             if (Vive.C.Scalar.Parser.Tuple.parse (text.replace ("." ++ second ++ " =") ("." ++ first ++ " ="))).isSome then
               throw (IO.userError s!"{name}: accepted an overwritten struct field")
+
+/-- The invalid tag is produced on the second iteration. Confirm
+that the changed worker really returns it, then ask for the proof. -/
+private def loopCarried : IO Unit := do
+  let files ← Vive.Source.load "../../surface/tests/numeric/signed/copyable-counts/source.vive"
+  for name in ["named","record_boundary"] do
+    let src ← IO.ofExcept (Inputs.certify files {name,symbol := "vive_result"})
+    discard <| IO.ofExcept (src.results.mapError (·.explain))
+    if name == "named" then
+      let c := src.certificate
+      let code := c.proc.code.map fun ins => match ins with
+        | .step (.set dst (.lit v)) yes no => if v == 2 then .step (.set dst (.lit 3)) yes no else ins
+        | _ => ins
+      let bad := c.proc.withCode code
+      let args := c.layout.args (Vive.Compiler.ValueABI.words [2,0])
+      let result := Vive.Core.Reference.Machine.exec c.graph {} (3*code.size) (Vive.Core.Reference.Machine.frame bad args) [] {}
+      let .ok (.returned true slots,_) := result | throw (IO.userError "expected a completed two-iteration loop")
+      let some (.word 3) := slots[c.layout.inputs.width]?.join | throw (IO.userError "missing changed loop tag")
+      let pre ← IO.ofExcept ((Vive.Compiler.ValueABI.preflight c.layout bad).mapError (·.explain))
+      if (Vive.Compiler.ValueABI.Results.postflight c.graph pre).isOk then
+        throw (IO.userError "accepted a malformed loop-carried variant")
 
 private def packageChecks : IO Unit := do
   let identity := "packets@1"
@@ -89,6 +115,7 @@ private def packageChecks : IO Unit := do
 
 run_cmd
   direct
+  loopCarried
   packageChecks
   IO.println s!"Checked direct and packaged C value adapters for {entries.length} logical declarations."
 

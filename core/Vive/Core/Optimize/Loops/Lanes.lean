@@ -20,6 +20,9 @@ def plan? (effects : EffectPlan) (p : CheckedProc) (region : Region) (facts : Fa
   -- A scalar refusal ends the sequence of observable floating-point operations.
   -- A fitted prefix commits every lane whose arithmetic is executed.
   guard (!plan.hasFloat || plan.fittedMap || plan.fittedReduction)
+  if plan.body.stores.size > 1 then
+    guard (plan.hasFloat && plan.fittedMap && plan.reductions.isEmpty &&
+      plan.body.stores.all fun out => out.fields.size == 1 && out.window.first.contiguous)
   if plan.body.ambientBinary then
     -- The caller's controls apply to each binary operation, including
     -- ordered replay when an intervening word expression observes NaN bits.

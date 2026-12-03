@@ -86,8 +86,27 @@ theorem target_mem (known : Known state slots w) : to (test.run w) ∈ branches 
   | none => cases test.run w <;> simp
   | some b => rw [predict_sound known.context known.path eq]; exact .head _
 
+/-- A relationship between two variables transports their bounds.
+For instance, a loop index below the trip count is also below the
+declared upper bound on that count. -/
+def observe (s : Bindings entry) (t : Test) (taken : Bool) : Bindings entry :=
+  let seen := s.learn t taken
+  match t.a,t.b with
+  | .constant _,_ | _,.constant _ => seen
+  | _,_ =>
+    let a := (s.infer t.b).tested t.op taken
+    let b := (s.infer t.a).reversed t.op taken
+    (seen.narrow t.a a).narrow t.b b
+
+theorem Known.observe (h : Known b slots w) (ok : t.run w = taken) : Known (observe b t taken) slots w := by
+  unfold Results.observe
+  split
+  · exact h.learn ok
+  · exact h.learn ok
+  · exact ((h.learn ok).narrow (Interval.tested_cover (h.infer _) ok)).narrow (Interval.reversed_cover (h.infer _) ok)
+
 def branch (s : Site entry) (test : Test) (yes no : Nat) (b : Bool) : Site entry :=
-  ⟨if b then yes else no,s.bound.learn test b⟩
+  ⟨if b then yes else no,observe s.bound test b⟩
 
 theorem compare (site : q.code[s.pc]? = some (.step (.cmp op x y) yes no))
     (left : operand s.bound.homes x = some a) (right : operand s.bound.homes y = some b) :
@@ -95,12 +114,12 @@ theorem compare (site : q.code[s.pc]? = some (.step (.cmp op x y) yes no))
     Advances q s (branches s.bound test (branch s test yes no)) := by
   intro test slots w h
   let chosen := test.run w
-  refine ⟨branch s test yes no chosen,target_mem h,slots,w,h.learn rfl,?_⟩
+  refine ⟨branch s test yes no chosen,target_mem h,slots,w,h.observe rfl,?_⟩
   intro graph policy m
   simp [advance,site,runOp,h.env.read left,h.env.read right,bind,Except.bind,pure,Except.pure,branch,chosen,test,Test.run]
 
 def selected (s : Site entry) (t : Test) (target dst : Nat) (a b : Atom) (chosen : Bool) : Site entry :=
-  ⟨target,(s.bound.learn t chosen).put dst (if chosen then a else b)⟩
+  ⟨target,(observe s.bound t chosen).put dst (if chosen then a else b)⟩
 
 theorem choose (site : q.code[s.pc]? = some (.step (.select op dst x y a b) target no))
     (left : operand s.bound.homes x = some u) (right : operand s.bound.homes y = some v)
@@ -110,7 +129,7 @@ theorem choose (site : q.code[s.pc]? = some (.step (.select op dst x y a b) targ
   intro t slots w h
   let taken := t.run w
   let arg := if taken then l else r
-  refine ⟨selected s t target dst l r taken,target_mem h,_,w,(h.learn rfl).put arg,?_⟩
+  refine ⟨selected s t target dst l r taken,target_mem h,_,w,(h.observe rfl).put arg,?_⟩
   intro graph policy m
   cases pick : op.eval (u.get w) (v.get w) <;>
     simp [advance,site,runOp,h.env.read left,h.env.read right,h.env.read yesCase,h.env.read noCase,

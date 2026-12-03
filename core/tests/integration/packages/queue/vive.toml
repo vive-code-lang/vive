@@ -3,7 +3,7 @@ name = "queue"
 version = "1"
 
 [dependencies]
-std = { modules = ["owned_deque"] }
+std = { modules = ["owned_deque", "slot_state"] }
 
 [exports]
 queue = "vive_queue"

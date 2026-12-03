@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Coverage.Public
-import Vive.Compiler.Correspondence.Sources
+import Vive.Compiler.Correspondence.Lexical.Link
 import Vive.Compiler.ValueABI
 import Vive.Compiler.ValueABI.Rendered
 import Vive.Compiler.ValueABI.Results.Sources
@@ -76,7 +76,12 @@ private def renderGap (lowered : Checked) (root why : String) : Value := Id.run 
   return unsupported lowered root none why
 
 private def renderedValue (graph : Checked) (root : String) (layout : Signature env fn)
-    (types : TypeProof graph root) (units : Products) (valid : Option (ValueABI.Results.Witness graph root layout)) : Value :=
+    (types : TypeProof graph root) (units : Products) (valid : Option (ValueABI.Results.Witness graph root layout))
+    (packet : Option (Correspondence.Lexical.ProgramCertificate catalog graph named root .vector)) : Value :=
+  let source := if packet.isSome then ["ViveProofs.ABI.Tuple.lexical_iff","ViveProofs.ABI.Tuple.continues_iff"] else []
+  let semantics := if packet.isSome then
+    ["The retained lexical value program and the complete public C function have exactly the same finite replies, including refusal",
+     "If the source has no finite reply, the C call runs for every instruction budget"] else []
   match units.lowering.get with
   | .error why => unsupported graph root none why
   | .ok l =>
@@ -84,14 +89,14 @@ private def renderedValue (graph : Checked) (root : String) (layout : Signature 
     | .error why => renderGap l.graph root why
     | .ok (.direct call) =>
       let more := if valid.isSome then ["ViveProofs.ABI.Tuple.direct_encoding"] else []
-      let evidence := proved (matched ++ more) (inputs ++ encoding valid.isSome ++
+      let evidence := proved (matched ++ more ++ source) (inputs ++ semantics ++ encoding valid.isSome ++
         ["At every worker budget, the selected Reference procedure and its public C call have the same status and result words"])
         assumes
       describe call "direct" evidence
     | .ok (.optimized code _) =>
       let more := if valid.isSome then ["ViveProofs.ABI.Tuple.optimized_encoding"] else []
-      let evidence := proved (matched ++ ["ViveProofs.ABI.Tuple.source_to_c","ViveProofs.ABI.Tuple.c_to_source"] ++ more)
-        (inputs ++ encoding valid.isSome ++ ["Terminating calls in the selected Reference graph and emitted C agree on status and every result word, allowing different budgets"])
+      let evidence := proved (matched ++ ["ViveProofs.ABI.Tuple.source_to_c","ViveProofs.ABI.Tuple.c_to_source"] ++ more ++ source)
+        (inputs ++ semantics ++ encoding valid.isSome ++ ["Terminating calls in the selected Reference graph and emitted C agree on status and every result word, allowing different budgets"])
         assumes
       describe code.call "optimized" evidence
     | .ok (.intermediate code why) =>
@@ -102,7 +107,8 @@ private def renderedValue (graph : Checked) (root : String) (layout : Signature 
 
 /-- Share the nominal layout and result witness between graph and C transport checks. -/
 def valueReports (catalog : Correspondence.Catalog) (graph : Checked) (name : String)
-    (types : TypeProof graph name) (units : Products) : List (String × Value) := Id.run do
+    (types : TypeProof graph name) (units : Products) (named : Correspondence.Selection.Names := [])
+    (packet := Correspondence.Lexical.packetCheck catalog graph named name) : List (String × Value) := Id.run do
   let some q := graph.findProc? name | return []
   if q.decl.isPrivate || !q.decl.args.all (fun a => a.ty == .word) then return []
   let .ok (some (.value s)) := catalog name | return []
@@ -111,6 +117,6 @@ def valueReports (catalog : Correspondence.Catalog) (graph : Checked) (name : St
   let checked := ValueABI.Results.read graph name layout (ValueABI.Results.fromCatalog catalog)
   return [("valuePreflight",valuePreflight graph q layout units.lowering.get),
     ("valueResults",valueResults graph name layout checked),
-    ("renderedValue",renderedValue graph name layout types units checked.toOption)]
+    ("renderedValue",renderedValue graph name layout types units checked.toOption packet.get.toOption)]
 
 end Vive.Compiler.Coverage

@@ -95,7 +95,7 @@ def cell (codes : Codes) (site : Line) (col : Column) (raw : String) : Except St
     -- A compiled header carries exact bytes, independent of the host's string escapes.
     return data.foldl (fun out b => out ++ b.toBitVec.toHex) ""
   let value ← if let some (family,member) := Codes.qualified? raw then do
-    let group := codes.direct[family]? <|> codes.indirect.bind (· family)
+    let group := codes.group? family
     let some n := group.bind (·.byName[member]?) | throw (atRow s!"unknown code '{raw}'")
     pure n
   else do

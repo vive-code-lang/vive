@@ -39,14 +39,21 @@ structure FrameInterface where
 def FrameInterface.importFields (env provider : FrameInterface) : FrameInterface :=
   {calls := env.calls,
    codes := env.codes.includeDirect provider.codes,
-   shapes := provider.shapes.fold (fun m n s => m.insert n s) env.shapes,
+   shapes := env.shapes.includeDirect provider.shapes,
    tables := provider.tables.fold (fun m n rows => m.insert n rows) env.tables,
    families := provider.families.fold (fun m n f => m.insert n f) env.families}
 
 def FrameInterface.includeProvider (env provider : FrameInterface) : FrameInterface :=
   {env.importFields provider with calls := env.calls.withLocals provider.calls}
 
-abbrev CodeOrigins := Std.HashMap String (String × Surface.Frame.CodeGroup)
+abbrev Origins (α : Type) := Std.HashMap String (String × α)
+abbrev CodeOrigins := Origins Surface.Frame.CodeGroup
+
+private def Origins.lookup? (origins : Origins α) (paths : Thunk Reachable.Paths)
+    (name : String) : Option α := do
+  let (origin,value) ← origins[name]?
+  guard (paths.get.contains origin)
+  return value
 
 def CodeOrigins.addProvider (origins : CodeOrigins) (file : String) (provider : FrameInterface) : CodeOrigins :=
   provider.codes.direct.fold (fun index name group => index.insert name (file,group)) origins
@@ -58,10 +65,7 @@ def FrameInterface.importProviders (calls : Surface.Frame.Callables) (deps : Lis
     FrameInterface :=
   let env := deps.foldl (fun scope dep => scope.importFields (headers.getD dep {})) {calls}
   if !origins.isEmpty && !deps.isEmpty then
-    let indirect := fun name => do
-      let (origin,values) ← origins[name]?
-      guard (paths.get.contains origin)
-      return values
+    let indirect := origins.lookup? paths
     {env with codes := {env.codes with indirect := some indirect}}
   else env
 
@@ -526,6 +530,7 @@ private def Files.bindFrameImports (files : Files) (focus : Option String := non
   let mut preparedFrames := {}
   let mut headers : Std.HashMap String FrameInterface := {}
   let mut codeGroups : CodeOrigins := {}
+  let mut shapes : Origins Surface.Frame.RecordShape := {}
   for (file,src) in files.texts do
     let families := files.importedFamilies available file
     let mut provider : FrameInterface := {}
@@ -540,16 +545,37 @@ private def Files.bindFrameImports (files : Files) (focus : Option String := non
     let rename := (files.names[file]?).elim (symbol file) fun names => (symbol file) ∘ names.symbol
     publicCalls := publicCalls.publish provider.calls rename
     codeGroups := codeGroups.addProvider file provider
+    shapes := provider.shapes.direct.fold (fun index name shape => index.insert name (file,shape)) shapes
     headers := headers.insert file {provider with calls := {}, families := available.getD file {}}
   publicCalls := publicCalls.bindAliases
+  let imports := files.dependencies
+  let scopes := callers.map fun file => (file, Thunk.mk fun _ => reachableFiles imports file)
+  -- The header pass sees only the defining file. Attach any missing
+  -- public alias shapes once the imports are known. Aliases and bodies
+  -- in a file share the same lazy reachability walk.
+  let pathsByFile := Std.HashMap.ofList scopes
+  for declaration in publicCalls.aliases do
+    let some file := declaration.file | continue
+    let ["type",lhs,_,_] := declaration.words | continue
+    let .ok (name,params) := Core.declaredName lhs | continue
+    if shapes.contains name then continue
+    let some aliases := publicCalls.aliasScope | continue
+    let .ok scope := aliases.get | continue
+    let .ok target := scope.resolve params lhs | continue
+    let some paths := pathsByFile[file]? | continue
+    let visible : Surface.Frame.RecordShapes := {indirect := some (shapes.lookup? paths)}
+    let expanded := visible.add ["type",lhs,"=",target.spelling]
+    if let some shape := expanded.direct[name]? then
+      shapes := shapes.insert name (file,shape)
   let mut imported := {}
-  for file in callers do
+  for (file,paths) in scopes do
     let deps := files.dependencies.getD file []
-    let paths := Thunk.mk fun _ => reachableFiles files.dependencies file
     let reachable := if seed.own.isEmpty then some paths else none
     let calls := {publicCalls with directImports := (Std.HashSet.ofList deps).insert file, reachable}
     let calls := (files.names[file]?).elim calls (·.calls calls)
     let env := FrameInterface.importProviders calls deps headers codeGroups paths
+    let env := if shapes.isEmpty || deps.isEmpty then env else
+      {env with shapes := {env.shapes with indirect := some (shapes.lookup? paths)}}
     imported := imported.insert file env
   return {files with frameImports := imported, preparedFrames, publicCalls}
 

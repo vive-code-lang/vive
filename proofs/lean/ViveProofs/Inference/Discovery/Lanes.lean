@@ -10,11 +10,10 @@ namespace ViveProofs.Inference.Discovery
 open Vive.Surface Vive.Surface.Elaboration
 open Unification PrivateInputs
 
-open Vive.Core.IR (LaneOp)
 open Traversal (sequence)
 
 theorem Contract.of_lanes (h : Contract lang σ name inputs result) (head : Calls.Named lang.calls name .unknown)
-    (op : LaneOp.parse? name.text = some lane) : inputs = List.replicate (arity lane) result := by
+    (op : Lanes.parse? name = some lane) : inputs = List.replicate (arity lane) result := by
   cases h with
   | procedure found => cases named_unique found head
   | template found _ => cases named_unique found head
@@ -22,7 +21,7 @@ theorem Contract.of_lanes (h : Contract lang σ name inputs result) (head : Call
   | record found => cases named_unique found head
   | lanes _ parsed _ => cases Option.some.inj (parsed.symm.trans op); rfl
 
-theorem value_lanes (head : Calls.Named lang.calls name .unknown) (op : LaneOp.parse? name.text = some lane)
+theorem value_lanes (head : Calls.Named lang.calls name .unknown) (op : Lanes.parse? name = some lane)
     (size : args.size = arity lane) :
     Value (Contract lang σ) names (.call name args) ty ↔
       Each (Value (Contract lang σ) names) args.toList (List.replicate args.size ty) := by
@@ -43,7 +42,7 @@ private theorem operands (i : Var) (xs : List Expr) :
   | nil => rfl
   | cons x xs ih => simp [List.replicate_succ, sequence, ih]
 
-private theorem perform_lanes (op : LaneOp.parse? name.text = some lane) (q : Snapshot old) :
+private theorem perform_lanes (op : Lanes.parse? name = some lane) (q : Snapshot old) :
     let mark := attach (allocate none q).1 expected (allocate none q).2
     perform name env .unknown args expected q =
       (mark.1, (sequence (fun a => operand a mark.1) args.toList mark.2).2) := by
@@ -54,7 +53,7 @@ private theorem perform_lanes (op : LaneOp.parse? name.text = some lane) (q : Sn
 private theorem plan_operand (bound : i < n) : Plan lang keys n (@operand old) (fun i σ => σ i) i :=
   ⟨fun _ _ same => same _ bound, fun _ gen _ ins large => gen.expected ins (Nat.lt_of_lt_of_le bound large) false⟩
 
-theorem handles_lanes (head : Calls.Named lang.calls name .unknown) (op : LaneOp.parse? name.text = some lane)
+theorem handles_lanes (head : Calls.Named lang.calls name .unknown) (op : Lanes.parse? name = some lane)
     (size : args.size = arity lane) (children : ∀ a ∈ args, Generates lang keys a) :
     Handles lang keys .unknown name args := by
   intro old q ins expected slot

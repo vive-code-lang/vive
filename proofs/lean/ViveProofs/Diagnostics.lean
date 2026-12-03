@@ -5,6 +5,7 @@ import ViveProofs.Diagnostics.Bindings
 import ViveProofs.Diagnostics.Expansion
 import ViveProofs.Diagnostics.Substitution
 import ViveProofs.Diagnostics.Clone.Image
+import ViveProofs.Diagnostics.SourceRows.Allocated
 import ViveProofs.Diagnostics.Debug.Source
 import ViveProofs.Diagnostics.Debug.Unit
 
@@ -40,6 +41,14 @@ failure from resolving the arms and continuations. On success,
 `Dispatch.original_location` and `Dispatch.generated_location`
 recover the site of each emitted instruction.
 
+`hostSite` starts directly with a fault in a successful `runHostObserved`
+report. It identifies the actual specialized graph, initialized arguments,
+issuing frame and PC, reached by serial execution or a selected scheduler
+tick. The concrete image was rechecked, and the message uses the location
+of its exact `fault` row from the resolver. `wordSite` carries this
+message through the scalar runner. Both theorems work for any supplied
+program and require only the observed public report and fault.
+
 `Diagnostics.certify files root` loads the captured declarations and checks
 the graph used by the Reference host, including its private symbols.
 `Report.hostOrigin` starts with a fault in the public report and identifies
@@ -50,6 +59,23 @@ tick, task path, active frame and suspended callers. In a serial run
 removal. The certificate inspects the captured source text and checks
 each fault reached by control-flow alignment. For scheduled graphs it
 also checks that this alignment covers every fault instruction.
+
+`Sites.fromFiles` and `Sites.rechecked` recover the selected signature,
+preparation stages, resolved code and SSA read map of any allocated PC. `Sites.Fields.placed`
+gives the exact stream of operation/row pairs after field placement,
+with branch destinations abstracted. Each input has a unique span
+containing its original instruction between the required transfers.
+`Sites.Loans.elaborated` preserves that stream and appends the exact
+release chains from each outgoing edge. `Sites.finished` identifies
+the resolver PC of any final return or fault, with the original row
+and its distinct `return ok`, `return err` or `fault` tokens.
+
+`SourceRows.allocated` traces any allocated row to the header or a
+body position of the selected signature before dispatch expansion,
+matching calls, operand elaboration and refusal suffixes.
+`SourceRows.fault` proves an allocated fault has its identical row
+there, including metadata. `SourceRows.signature` identifies this
+position for the issuing activation of `hostSite`.
 
 `Clone.named` recovers every named generic instance and its original
 checked procedure at the same index in the image sent for rechecking.

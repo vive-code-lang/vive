@@ -56,6 +56,7 @@ structure State where
   records : List Core.Record := []
   grants : Surface.SiteMap Grant := {}
   residents : List Resident := []
+  repeating : Bool := false
   motion : Motion := .ordinary
   index : Nat := 0
   names : List (String × Key) := []

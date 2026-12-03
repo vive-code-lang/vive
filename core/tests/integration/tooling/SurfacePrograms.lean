@@ -174,7 +174,17 @@ pub run(edit data:Bytes,a:Index,b:Index)->Result[Index,Failure] !{spawn} {
   let (files,p) ← unit source
   let (g,named) ← IO.ofExcept (p.prepareRoots "run")
   let .ok (some (.value c)) := fileCatalog files p "run" | throw (IO.userError "missing scope")
-  discard <| IO.ofExcept (Tasks.Prefix.certify (c.concrete named) g "run")
+  let check := fun graph => Tasks.Prefix.certify (c.concrete named) graph "run"
+  let initial ← IO.ofExcept (check g)
+  let result ← IO.ofExcept (Tasks.Observe.certify initial)
+  let parent := initial.body.proc
+  let errorPC := result.observe.branch.failure
+  let some (.step (.set dst _) yes no) := (parent.code[errorPC]? : Option Instr)
+    | throw (IO.userError "expected result publication")
+  let broken := parent.withCode (parent.code.set! errorPC (.step (.set dst (.lit 7)) yes no))
+  let graph := {g with procs := g.procs.map fun q => if q.decl.name == parent.decl.name then broken else q}
+  let launched ← IO.ofExcept (check graph)
+  if (Tasks.Observe.certify launched).isOk then throw (IO.userError "accepted wrong launch error constructor")
   let swapped := ((source.replace "0..a" "0..b").replace "a..b" "b..a").replace "b..extent" "a..extent"
   for edit in [swapped,source.replace "a..b],2" "a..b],1",source.replace "b..extent],a" "b..extent],b"] do
     let (changed,_) ← unit edit
@@ -341,6 +351,13 @@ pub fn run(n:word) -> result:word {
   return total;
 }"
   framedEdits (fileCatalog nested ranges) ranges [("run", "2", "3"), ("_closure_3_run_0", "1", "2")]
+  let input ← Source.load "tests/integration/object_views/access.vive"
+  let views ← IO.ofExcept (Compiler.fromFiles input)
+  framedEdits (fileCatalog input views) views [("update_batch", "1", "0"), ("nested_edit", "inner", "0")]
+  let entries ← Source.load "tests/integration/native_assembly/segments.vive"
+  let segments ← IO.ofExcept (Compiler.fromFiles entries)
+  framedEdits (fileCatalog entries segments) segments [("read_word", "u32le", "u32be")]
+
   let rows ← Source.load "tests/integration/source_forms/table_rows/caller.vive"
   let tables ← IO.ofExcept (Compiler.fromFiles rows)
   framedEdits (fileCatalog rows tables) tables [("caller", "letters", "values")]
@@ -382,6 +399,36 @@ fn kind data:bytes -> result
     _ => 3"
   framedEdits (fileCatalog match_ cases) cases [
     ("choose", "x", "1"), ("unpacked", "0", "1"), ("category", "73", "74"), ("kind", "1", "0")]
+
+/-- The old value of pos must survive the nested call in both exits.
+    Reject the proposed shortcut that reads pos again at publication. -/
+private def returnOrder : IO Unit := do
+  let (files,p) ← unit "places: word
+fn tick edit pos -> old
+  old = pos
+  pos +%= 1
+fn staged val n -> pos old last
+  stage(results)
+  pos = n
+  return pos, tick(edit pos)?, pos +% 5
+fn refusal val n -> pos old ! pos old
+  pos = n
+  if n == 0
+    fail pos, tick(edit pos)?
+  return tick(edit pos)?, pos"
+  for n in ["staged", "refusal"] do
+    let (g, names) ← IO.ofExcept (p.prepareRoots n)
+    let v ← IO.ofExcept (Selection.validate (Selection.standalone p) p g names n)
+    let .ok (some (.framed s)) := fileCatalog files p n | throw (IO.userError s!"missing {n}")
+    let q ← IO.ofExcept (g.procedure n)
+    let ⟨b,_⟩ ← IO.ofExcept (Framed.Body.certify s v.context g q)
+    let plan ← IO.ofExcept (Framed.readProgram s q.decl.origin)
+    let some row := plan.exits.toList.findSome? (·.tuple?) | throw (IO.userError "missing return tuple")
+    let some x := row.result.values.head? | throw (IO.userError "missing first operand")
+    let last ← IO.ofExcept (row.result.returnPC b.script)
+    let lost := {x with saved := x.place}
+    if (Framed.Capture.certify (Frame.Expansion.source b) q row.spec.1 last lost).isOk then
+      throw (IO.userError s!"{n}: accepted an operand overwritten by a later call")
 
 private def callSyntax := "places: word
 
@@ -471,6 +518,7 @@ pub echo(value:Reply) -> Reply { return value; }"
 
 def main : IO Unit := do
   framedCalls
+  returnOrder
   framedSyntax
   recordABI
   mixed

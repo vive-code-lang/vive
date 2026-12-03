@@ -23,7 +23,7 @@ private def observed : Instr → Bool
 
 def readOnly (ins : Instr) := frameOnly ins || observed ins
 
-private theorem localWrites {a : Thread} (pure_ : accepts a (fun _ => frameOnly)) : a.eligible ∧ a.write = none := by
+theorem localWrites {a : Thread} (pure_ : accepts a (fun _ => frameOnly)) : a.eligible ∧ a.write = none := by
   cases hit : a.frame.proc.code[a.frame.pc]? <;> simp only [accepts,hit,Option.any] at pure_
   · contradiction
   rename_i ins

@@ -47,9 +47,9 @@ def latch (w : Worker) (known : Knowledge w.proc) (name : String) (layout : Layo
     return ⟨.of pos,r.down⟩
   | none =>
     return ⟨{},by
-      intro _ _ _ _ _ _ _
+      intro _ _ _ _ _ _ _ _
       apply Follows.tracks
-      rintro _ _ _ ⟨⟨_,_,bad,_⟩,_⟩
+      rintro _ _ _ ⟨⟨_,_,_,bad,_⟩,_⟩
       cases bad⟩
 
 def stop (tail : Destination) := tail.nested.nested.nested

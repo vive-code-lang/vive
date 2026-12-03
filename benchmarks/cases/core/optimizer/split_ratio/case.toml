@@ -1,0 +1,23 @@
+source = "core/tests/integration/typed_lanes/maps.vive"
+procedure = "split_ratio"
+description = "Divide binary64 lanes and capture the numerator's high word in a second stream."
+evidence = "benchmarks/cases/core/optimizer/split_ratio/README.md"
+cpp_standard = "c++20"
+
+[files]
+"view.hpp" = "benchmarks/cases/core/optimizer/opt_support/view.hpp"
+"view.rs" = "benchmarks/cases/core/optimizer/opt_support/view.rs"
+
+[[cases]]
+name = "opt-split-ratio-short"
+shape = "7"
+unit = "row"
+units_per_call = 1
+probe_calls = 1024
+
+[[cases]]
+name = "opt-split-ratio-long"
+shape = "769"
+unit = "row"
+units_per_call = 1
+probe_calls = 64

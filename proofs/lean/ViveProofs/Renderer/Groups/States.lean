@@ -27,7 +27,7 @@ structure Active (img : Image p root symbol u notes extra) (policy : RunPolicy)
   member : f ∈ img.members
   atPC : pc ∈ f.pcs
   source : Ready p root notes f.proc pc s
-  objects : Stored f store s
+  objects : Cells (root,symbol) f store s
   history : History img.retains policy f.proc start pc s
 
 inductive Stack (img : Image p root symbol u notes extra) (policy : RunPolicy) :
@@ -61,7 +61,7 @@ theorem initial_frame (img : Image p root symbol u notes extra) (typed : Typing.
     Related img policy m (.next ⟨img.root.proc,0,slots⟩ [] m) (Program.start u.definitions symbol store) := by
   simp only [Program.start,root_resolved img,img.root.entry.2.2.2.2.1]
   exact .next ⟨img.first,img.root.entry.2.2.2.2.2,Ready.start typed (root_source img) (initialized_entry has),
-    cells,.entry⟩ .empty
+    Cells.start cells,.entry⟩ .empty
 
 private theorem found_member (f : Member p texts) : p.procs.find? (·.decl.name == f.key.1) = some f.proc := by
   simpa using f.source
@@ -83,21 +83,23 @@ theorem calling (typed : Typing.WellTyped p root notes) (known : b.callee ∈ im
     ∃ next, advance p policy ⟨b.caller.proc,b.pc,s⟩ rawStack m = .ok next ∧
       Related img policy m next (Program.enter u.definitions b.site b.caller.worker store saved_) := by
   refine ⟨_,source_call site,?_⟩
-  have passed := entered valid active.objects active.source.supplied
+  have parent := active.objects.at_call site
+  have passed := entered valid parent active.source.supplied
   have name := valid.1
   have resolve : Worker.resolve u.definitions b.site.symbol = some b.callee.worker := name ▸ b.callee.resolved
   simp only [Program.enter,resolve,passed,b.callee.entry.2.2.2.2.1]
-  exact .next ⟨known,b.callee.entry.2.2.2.2.2,ready_call typed valid site active.source active.objects,
-    aligned valid active.objects active.source.supplied,.entry⟩ (.call b stack active site valid)
+  exact .next ⟨known,b.callee.entry.2.2.2.2.2,ready_call typed valid site active.source parent,
+    Cells.start (aligned valid parent active.source.supplied),.entry⟩ (.call b stack active site valid)
 
 theorem returning (typed : Typing.WellTyped p root notes) (active : Active img policy f initial pc s store)
     (stack : Stack img policy f initial rawStack saved_) (site : f.proc.code[pc]? = some (.ret flag)) :
     ∃ next, advance p policy ⟨f.proc,pc,s⟩ rawStack m = .ok next ∧
       Related img policy m next (Program.finish flag store saved_) := by
-  have required := active.source.suppliedExit typed f.entry.2.1 active.objects site
+  have required := active.source.exit_of typed f.entry.2.1 active.objects.bound site
   cases stack with
   | empty =>
-    refine ⟨.stop (.returned flag s) m, by simp [advance,site,pure,Except.pure],.done active.objects required⟩
+    have exact_ := active.objects.full (exact_root img.root img.requested)
+    exact ⟨.stop (.returned flag s) m,by simp [advance,site,pure,Except.pure],.done exact_ required⟩
   | @call start parents resumes slots objects ts b earlier before callAt valid =>
     have seen := returns_at pc active.atPC site
     have end_ := (atExit valid flag) seen
@@ -106,7 +108,7 @@ theorem returning (typed : Typing.WellTyped p root notes) (active : Active img p
     simp only [Program.finish,saved,end_.1]
     apply Related.next _ earlier
     refine ⟨before.member,end_.2.1,ready_resume before.source callAt valid seen required,
-      aligned_resume valid before.objects active.objects active.history,?_⟩
+      Cells.start (aligned_resume valid (before.objects.at_call callAt) active.objects active.history),?_⟩
     exact .call before.history callAt prepare (found_member b.callee) active.history site
 
 end ViveProofs.Renderer.Groups

@@ -56,7 +56,7 @@ theorem direct_eq_staged (s : Store α) (safe : independent [] copies = true) :
     directly s copies = staged s s copies :=
   direct_of safe (fun _ _ => rfl)
 
-private def simple : Surface.Expr → Read (Option String)
+def simple : Surface.Expr → Read (Option String)
   | .literal _ n => pure (some (toString n))
   | .boolean _ b => pure (some (if b then "1" else "0"))
   | .name t => do

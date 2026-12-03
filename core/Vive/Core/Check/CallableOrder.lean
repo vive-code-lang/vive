@@ -7,7 +7,7 @@ namespace Vive.Core.Admission
 
 open Result
 
-private theorem projected {xs : List α} {ys : List β} {make : α → δ} {f : δ → Result β} {a : α → γ} {b : β → γ}
+theorem map_projection {xs : List α} {ys : List β} {make : α → δ} {f : δ → Result β} {a : α → γ} {b : β → γ}
     (run : (xs.map make).mapM f = .ok ys) (agree : ∀ x y, f (make x) = .ok y → b y = a x) : ys.map b = xs.map a := by
   induction xs generalizing ys with
   | nil => cases Except.ok.inj run; rfl
@@ -28,7 +28,7 @@ theorem batch_contracts (p : Program) (locals : List Proc)
     simp only [batch,process,prepareBodies,List.map_map,Function.comp_def]
   change batch.resolved.mapM _ = _ at done
   rw [inputs] at done
-  apply projected done
+  apply map_projection done
   intro d q checked
   cases eq : resolveBody p scope methods d with
   | error e => simp [process,eq,Bodies.inspect,bind,Except.bind,Except.map] at checked

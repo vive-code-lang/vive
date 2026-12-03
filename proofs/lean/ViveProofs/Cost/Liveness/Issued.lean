@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Cost.Liveness.Input
-import ViveProofs.ControlFlow
+import ViveProofs.Cost.Liveness.Positions.Semantics
+import ViveProofs.Cost.Liveness.Output
 
 /-! The compiler presents a resolved worker to the lifetime phase.
     The issued procedure gives a coarser visit bound, since release
@@ -9,8 +9,6 @@ namespace ViveProofs.Cost.Liveness
 
 open Vive.Core Check
 open Vive.Core.Admission (Origin Body)
-
-def incoming (o : Origin) (b : Body) := input o.batch.callees o.batch.withoutErr b.decl b.code
 
 private theorem targets (w : ControlFlow.Worker d code) : Targets code := by
   rcases w with ⟨_,rfl⟩ | valid
@@ -48,8 +46,10 @@ private theorem width (o : Origin) (b : Body) (frame : o.Frame q (o.candidate b)
   simpa only [length,kept] using size.symm
 
 structure Issued (o : Origin) (q : CheckedProc) (b : Body) : Prop where
+  output : Release.Output (incoming o b) (layout o b) q.code
   history : Accounted (incoming o b)
   sites : b.code.size ≤ q.code.size
+  entry : 0 < q.code.size → 0 < b.code.size
   width : (incoming o b).width = q.decl.slots.length
   transfers : (incoming o b).transfers ≤ q.code.size + q.decl.slots.length * (q.code.size * 2)
 
@@ -61,8 +61,18 @@ theorem issued {o : Origin} (accepted : o.Produces p concrete excluded out) (loc
   have source := ControlFlow.resolution_worker valid ok
   have sites := (ControlFlow.same_count frame).symm ▸ growth source o
   have slots : a.width = q.decl.slots.length := initial_width.trans (width o b frame)
-  refine ⟨resolved valid ok,sites,slots,Nat.le_trans (a.problem.limit_le a.population) ?_⟩
+  have entry_ (present : 0 < q.code.size) : 0 < b.code.size := by
+    rcases source with ⟨header,_⟩ | aligned
+    · rw [ControlFlow.same_count frame] at present
+      simpa only [Origin.candidate,Body.elaborate,if_pos header] using present
+    exact aligned.entry
+  refine ⟨Release.installed source frame,resolved valid ok,sites,entry_,slots,Nat.le_trans (a.problem.limit_le a.population) ?_⟩
   have count : a.population ≤ q.decl.slots.length := slots ▸ Bits.count_le a.width a.tracked
   exact Nat.add_le_add sites (Nat.mul_le_mul count (Nat.mul_le_mul_right _ sites))
+
+theorem Issued.positions {o : Origin} {q : CheckedProc} {b : Body} (h : Issued o q b) (active : 0 < q.code.size) :
+    Positions.Applied (incoming o b) := by
+  obtain ⟨_,_,budget⟩ := h.history
+  exact Positions.applied budget.ready (h.entry active)
 
 end ViveProofs.Cost.Liveness

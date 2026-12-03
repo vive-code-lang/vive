@@ -48,7 +48,7 @@ private theorem onPath {a : Activation} (h : subtree path t = some (.active a)) 
   cases t <;> try rfl
   cases path <;> simp [subtree] at h
 
-private theorem nonfault (alive : clean t) : phase t ≠ .fault := by
+theorem nonfault (alive : clean t) : phase t ≠ .fault := by
   cases t <;> try (intro bad; contradiction)
   rename_i stop _ _
   cases stop <;> intro bad <;> contradiction

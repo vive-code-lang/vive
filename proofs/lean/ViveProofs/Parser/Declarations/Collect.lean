@@ -128,4 +128,27 @@ theorem collect_visible (ok : Publishes read r link) :
       Series (fun s => more (token s)) r s xs.toList t ∧ Updates link before xs.toList after :=
   collect_iff.trans (collected_visible ok)
 
+theorem Series.span (h : Series more r s xs t)
+    (valid : ∀ {s x t}, r s x t → Span s t) : Span s t := by
+  induction h with
+  | stop => exact .refl
+  | next _ first _ ih => exact (valid first).trans ih
+
+private theorem trivialLinks (xs : List α) : Updates (fun (_ : Unit) _ _ => True) () xs () := by
+  induction xs with
+  | nil => exact .nil
+  | cons _ _ ih => exact .cons trivial ih
+
+/-- Read exactly the consecutive section, with an independent relation
+    for the syntax and value of each item. -/
+theorem manyWhile_iff {p : Parse α} (item : ∀ {s x t}, Reads p s x t ↔ r s x t) :
+    Reads (Vive.Surface.Parser.manyWhile more p) s xs t ↔ Series (fun s => more (token s)) r s xs.toList t := by
+  let step := fun (_ : Unit) => do return (some (← p), ())
+  have published : Publishes step r (fun _ _ _ => True) := by
+    rintro ⟨⟩ s x ⟨⟩ t
+    simp [step,item,eq_comm,and_comm]
+  change Reads (collect more () step >>= fun x => pure x.1) s xs t ↔ _
+  simp [Prod.exists,collect_visible published,and_assoc]
+  exact fun _ => ⟨(),trivialLinks xs.toList⟩
+
 end ViveProofs.Parser.Declarations

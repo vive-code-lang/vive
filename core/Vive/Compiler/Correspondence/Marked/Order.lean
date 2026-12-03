@@ -191,7 +191,7 @@ theorem Allows.nextTerminal
   | cons d ds ih =>
     cases seen with
     | request got => exact ⟨d.held env,rfl,.nil,rfl,got _ (List.mem_cons_self ..)⟩
-    | @call _ _ _ _ rest _ target got tail =>
+    | @call _ _ _ _ _ rest _ target got tail =>
       have next : NextTerminal (ds.map (·.held env)) rest name args := by
         cases mode with
         | trap => exact ih tail

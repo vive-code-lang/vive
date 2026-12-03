@@ -202,22 +202,38 @@ def meaning (source : Frame.Source) (origin : String) (flow : List Flow) : Core.
   let some (_, worker) := out.workers.find? (·.1 == key) | throw s!"missing lexical closure '{key}'"
   return worker
 
-def script (s : Frame.Source) (input : Core.Checked) (name origin : String) : Core.Result Frame.Script := do
+def readProgram (s : Frame.Source) (origin : String) : Core.Result Program := do
   let flow ← readFlow s
   let program ← meaning s origin flow
-  if CompleteHeaders flow program then program.script s input name origin
-  else throw "the ordered traversal headers differ from their lexical scope"
+  if CompleteSites flow program then return program
+  throw "the ordered traversals or exits differ from their lexical scope"
+
+theorem readProgram_lexical (run : readProgram s origin = .ok p) :
+    ∃ flow, readFlow s = .ok flow ∧ meaning s origin flow = .ok p ∧ CompleteSites flow p := by
+  unfold readProgram at run
+  obtain ⟨flow, loaded, ran⟩ := Core.Result.bind_ok run
+  obtain ⟨p', plan, done_⟩ := Core.Result.bind_ok ran
+  split at done_
+  · rename_i complete
+    cases done_
+    exact ⟨flow, loaded, plan, complete⟩
+  · contradiction
+
+def script (s : Frame.Source) (input : Core.Checked) (name origin : String) : Core.Result Frame.Script := do
+  (← readProgram s origin).script s input name origin
+
+theorem script_eq {name origin : String} (plan : readProgram s origin = .ok p) :
+    script s input name origin = p.script s input name origin := by
+  unfold script
+  rw [plan]
+  rfl
 
 theorem script_read {s : Frame.Source} {input : Core.Checked} {target origin : String} {built : Frame.Script}
     (run : script s input target origin = .ok built) :
-    ∃ flow p, readFlow s = .ok flow ∧ meaning s origin flow = .ok p ∧ CompleteHeaders flow p ∧
+    ∃ flow p, readFlow s = .ok flow ∧ meaning s origin flow = .ok p ∧ CompleteSites flow p ∧
       p.script s input target origin = .ok built := by
-  unfold script at run
-  obtain ⟨flow, loaded, ran⟩ := Core.Result.bind_ok run
-  obtain ⟨p, plan, done_⟩ := Core.Result.bind_ok ran
-  split at done_
-  · rename_i complete
-    exact ⟨flow, p, loaded, plan, complete, done_⟩
-  · contradiction
+  obtain ⟨p, plan, done_⟩ := Core.Result.bind_ok run
+  obtain ⟨flow, loaded, interpreted, complete⟩ := readProgram_lexical plan
+  exact ⟨flow,p,loaded,interpreted,complete,done_⟩
 
 end Vive.Compiler.Correspondence.Framed

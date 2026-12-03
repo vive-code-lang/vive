@@ -43,7 +43,7 @@ theorem collected (lrun : Steps act (.live left,m) i (stop l ls m₁)) (rrun : S
 
 def enabled (policy : RunPolicy) (f : Machine.Frame) := policy.admitParallel || f.proc.decl.body[f.pc]!.totalFork
 
-private theorem negate {a b : Bool} : (!a && !b) = !(a || b) := by cases a <;> cases b <;> rfl
+theorem negate {a b : Bool} : (!a && !b) = !(a || b) := by cases a <;> cases b <;> rfl
 
 theorem launch {f : Machine.Frame} (site : Parallel.site f.proc f.pc = .ok gate) (start : enabled policy f)
     (left : Machine.findProc p gate.left.name = .ok lp) (right : Machine.findProc p gate.right.name = .ok rp) :

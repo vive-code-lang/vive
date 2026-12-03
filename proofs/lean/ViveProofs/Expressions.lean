@@ -3,10 +3,16 @@ import ViveProofs.Expressions.Reader
 import ViveProofs.Expressions.Boolean
 import ViveProofs.Expressions.Structured
 import ViveProofs.Expressions.Document
+import ViveProofs.Expressions.Views
 
 /-! VC-001, VC-002, VC-015 and S-EXPR-001. Start with an authored
     statement body and the selected Core worker.
 
+    * `Expressions.Views.text_iff` and `files_iff` cover word spans
+      and byte views. Reads, writes, and nested calls carry the current
+      memory through their requests. `Borrowed.Program.Run.enough`
+      recovers the source trace, result and final memory. A completed
+      worker returns every supplied descriptor to its original place.
     * `Expressions.Document.text_emits_iff` and `files_emits_iff` relate
       the lexical program of a certified module to ordinary compilation,
       root selection and Reference execution for every input. Each result

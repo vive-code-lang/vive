@@ -62,6 +62,9 @@ structure Codes where
   indirect : Option (String → Option CodeGroup) := none
   deriving Inhabited
 
+def Codes.group? (codes : Codes) (name : String) : Option CodeGroup :=
+  codes.direct[name]? <|> codes.indirect.bind (· name)
+
 def Codes.includeDirect (scope provider : Codes) : Codes :=
   {scope with direct := scope.direct.insertMany provider.direct.toList}
 
@@ -112,7 +115,7 @@ def CodeGroup.membership (group : CodeGroup) (site : Site) : Array Token := Id.r
 
 def Codes.expand (codes : Codes) (path : String) (result : Array Token) (token : Token)
     (name member : String) : Except String (Array Token) := do
-  let some group := codes.direct[name]? <|> codes.indirect.bind (· name)
+  let some group := codes.group? name
     | failAt path token.toSite "S_SYNTAX" s!"unknown code '{name}::{member}'"
   if member == "*" then
     unless result.back?.any (·.text == "in") do

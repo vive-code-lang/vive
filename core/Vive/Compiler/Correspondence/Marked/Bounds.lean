@@ -14,10 +14,25 @@ theorem Holds.add (prior : Holds env fs) (given : Test.value t env = some bit) :
     Holds env ((t, bit) :: fs) :=
   List.forall_mem_cons.mpr ⟨given, prior⟩
 
+private def opposite : IR.Cmp → IR.Cmp
+  | .le => .lt
+  | .lt => .le
+  | .eq => .eq
+
+private def Test.flipped (t : Test) := Test.mk (opposite t.cmp) t.rhs t.lhs
+private def Test.flipAnswer (t : Test) (b : Bool) := if t.cmp = .eq then b else !b
+
+private theorem Test.flip_value (t : Test) (answer_ : t.flipped.value env = some b) :
+    t.value env = some (t.flipAnswer b) := by
+  obtain ⟨cmp,x,y⟩ := t
+  cases hx : x.word? env <;> cases hy : y.word? env <;> simp [flipped,value,hx,hy] at answer_ ⊢
+  cases cmp <;> cases b <;> simp [opposite,IR.Cmp.eval,flipAnswer,UInt64.le_iff_toNat_le,UInt64.lt_iff_toNat_lt] at answer_ ⊢
+  all_goals first | omega | exact Eq.symm answer_ | exact Ne.symm answer_
+
 private def Test.exactly (t : Test) (facts : Facts) :=
   match t.lhs, t.rhs with
   | .literal a, .literal b => some (t.cmp.eval a b)
-  | _, _ => facts.lookup t
+  | _, _ => (facts.lookup t).orElse fun _ => (facts.lookup t.flipped).map t.flipAnswer
 
 private theorem known_fact (valid : Holds env facts) (hit : facts.lookup t = some answer) :
     Test.value t env = some answer := by
@@ -39,7 +54,12 @@ private theorem Test.exactly_sound (valid : Holds env facts) (hit : exactly t fa
   split at hit
   · rename_i a b lhs rhs
     simpa [value, lhs, rhs, Atom.word?, Atom.value] using hit
-  · exact known_fact valid hit
+  · cases direct : facts.lookup t with
+    | some b => apply known_fact valid; simpa [direct,Option.orElse] using hit
+    | none =>
+      simp only [direct,Option.orElse,Option.map_eq_some'] at hit
+      obtain ⟨b,found,rfl⟩ := hit
+      exact t.flip_value (known_fact valid found)
 
 
 private def Upper (env : Tape) (a : Atom) (u : Nat) :=

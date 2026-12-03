@@ -53,6 +53,7 @@ structure Projection (m : Layout) (raw logical : Worker) : Prop where
   name : raw.name = logical.name
   params : raw.params = logical.params
   locals : raw.locals = logical.locals
+  shifts : raw.shifts = logical.shifts
   entry : logical.entry = m.name raw.entry
   fetch : ∀ label, logical.fetch (m.name label) = (raw.fetch label).map m.block
 
@@ -62,7 +63,7 @@ structure Converted (raw : Worker) where
   valid : Projection layout raw worker
 
 private theorem same (w : Worker) : Projection .plain w w := by
-  refine ⟨rfl,rfl,rfl,rfl,?_⟩
+  refine ⟨rfl,rfl,rfl,rfl,rfl,?_⟩
   intro l
   change w.fetch l = (w.fetch l).map _
   cases w.fetch l with
@@ -101,7 +102,7 @@ def choose (w : Worker) : Converted w := Id.run do
       cases found : w.fetch label with
       | none => simpa [r,Layout.name,names,found] using h.1
       | some b => exact h.2 _ (member found)
-    return ⟨t,r,rfl,rfl,rfl,rfl,fetch⟩
+    return ⟨t,r,rfl,rfl,rfl,rfl,rfl,fetch⟩
   else return direct
 
 def normalized (w : Worker) := (choose w).worker

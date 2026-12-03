@@ -2,7 +2,7 @@
 import Vive.Compiler.Correspondence.Marked.Body.Expression
 import Vive.Compiler.Correspondence.Marked.Body.Interface
 import Vive.Compiler.Correspondence.Marked.Body.Transfer
-import Vive.Compiler.Correspondence.Marked.Body.Loop
+import Vive.Compiler.Correspondence.Marked.Body.Repetition
 
 /-! Interpret ownership-relevant source effects before lexical lowering.
 Branches select their own scopes. Both an explicit error and a propagated
@@ -31,7 +31,21 @@ def block (c : Expression.Source) (stmts : List Surface.Stmt) : Action Unit := d
   | .unpack _ ns e => unpackRecord c ns (← eval c e)
   | .assign n e => assign n.text (← eval c e)
   | .transfer tok => loopTransfer tok.text
-  | .count name endpoint body => counted c name endpoint.site (← eval c endpoint) (block c body.toList)
+  | .loop pred body =>
+    unless pred matches .boolean _ false do
+      let check := condition c pred
+      let work := block c body.toList
+      if singlePass body then stepWhile check work (missing "unexpected backedge")
+      else
+        let ports := (← readResult (interface c)).ports
+        loopWhile ports pred.site (Surface.Lowering.writes body) check work
+  | .count name endpoint body =>
+    let v ← eval c endpoint
+    let bound ← endpointBound c endpoint.site
+    let n ← word v
+    let ports := (← readResult (interface c)).ports
+    let work := block c body.toList
+    countOwners ports name n (Surface.Lowering.writes body) work (iterations bound 0 n name work)
   | .assignField n name e =>
     let value ← eval c e
     assign n.text (← setField c.types name.text (← lookup n.text) value)

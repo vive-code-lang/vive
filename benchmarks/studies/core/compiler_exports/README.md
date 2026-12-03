@@ -20,6 +20,17 @@ python3 benchmarks/studies/core/compiler_exports/package_graphs.py native fanout
 
 For the fan-out run, compare the counts in `samples` at `edit: 0` (cold) and `edit: 1` (first helper edit). `checked`, `planned`, `optimized` and `objects` locate the work that repeated. `wall_seconds` measures elapsed time through publication of the linked library. Use a larger graph and multiple edits to measure scaling.
 
+To isolate checking and publishing call summaries, add `--admit-only`.
+Doubling the export count reveals work repeated across all callers even
+when only one body needs checking. Compare CPU time and peak RSS as well
+as elapsed time. On Linux, `cpu_seconds` includes child processes and
+`peak_bytes` is the largest individual process RSS. The `check` phase
+stops before C generation, native compilation or execution.
+
+```sh
+python3 benchmarks/studies/core/compiler_exports/package_graphs.py native fanout 256 --admit-only --edits 2
+```
+
 ## Independent packages
 
 Run the `policy diamond` example above to measure cold admission for one diamond. Size 241 measures 80 joined diamonds, each package with a private implementation for its own nominal receiver. The other families are `word` calls and `logical` imports. All three also accept `chain`. Timing starts after manifest resolution and ends after the SQLite commit. JSON reports total imported units and compiler requests, plus peak memory in bytes for the driver and the largest compiler child separately.

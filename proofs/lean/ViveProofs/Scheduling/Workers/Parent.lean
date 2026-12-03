@@ -2,7 +2,7 @@
 import ViveProofs.Inference.Persistence.Result
 import ViveProofs.Inference.Persistence.Names
 import ViveProofs.Scheduling.Workers.Payload
-import ViveProofs.Effects.Authority
+import ViveProofs.Effects.Link
 
 namespace ViveProofs.Scheduling.Workers
 open Vive.Surface Vive.Surface.Concurrency
@@ -65,5 +65,27 @@ theorem authored_parent (ok : Frontend.admit graph provider opts = .ok front)
   obtain ⟨f,mem,path,decl⟩ := (Effects.frontend_effects ok).order.authored source
   refine ⟨f,mem,path,decl,frontend_parent ok mem (decl.symm ▸ original) ?_⟩
   exact ⟨w.function,decl ▸ source.function,site⟩
+
+open Inference.Persistence (Plain original_of_name original_of_canonical)
+open Effects.Generation (InBody)
+open Effects.Link (Procedure Published)
+
+private theorem original_name {g : ModuleGraph} (owner : Plain u.parsed.name.text) (name : Plain d.name.text) :
+    Original (Effects.Symbols.outputName g u d) := by
+  unfold Effects.Symbols.outputName
+  split
+  · exact original_of_canonical _ owner name false
+  · exact original_of_name name
+
+/-- The task-parent guarantee from a declaration in the input graph.
+    Ordinary lexical names discharge return-slot stability through
+    both unqualified and canonicalized module linking. -/
+theorem source_parent (ok : Frontend.admit graph provider opts = .ok front) (ordinary : front.operations = none)
+    (source : Procedure graph u d src) (owner : Plain u.parsed.name.text) (name : Plain d.name.text)
+    (site : InBody src.body) :
+    ∃ row fn, Published graph provider opts u d src front.checked row fn ∧ Parent front.checked.types row.result := by
+  obtain ⟨row,fn,h⟩ := Effects.Link.publish ok ordinary source
+  have proper : Original row.decl.name.text := by rw [h.name]; exact original_name owner name
+  exact ⟨row,fn,h,frontend_parent ok h.member proper (h.local_scope site)⟩
 
 end ViveProofs.Scheduling.Workers

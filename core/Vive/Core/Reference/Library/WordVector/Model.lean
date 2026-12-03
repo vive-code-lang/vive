@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Primitive
+import Vive.Core.Reference.Library.Adapter.Parameters
 
 /-! The public word vector denotes its live words in order and a
     backing capacity. Spare cells are outside the live prefix. -/
@@ -84,7 +84,7 @@ structure Request where
 
 def formals (shared : Bool) (arity : Nat) :=
   let ty := Ty.buf .word
-  [(if shared then Ty.ref ty else ty,true)] ++ List.replicate arity (.word,true) ++ [(.word,false),(.word,false)]
+  Adapter.formals (if shared then Ty.ref ty else ty) arity
 
 def Shape (p : CheckedProc) (shared : Bool) (arity : Nat) :=
   p.decl.args.map (fun s => (s.ty,s.live)) = formals shared arity

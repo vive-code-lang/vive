@@ -37,7 +37,9 @@ theorem generates (e : Static lang keys expr) : Generates lang keys expr := by
   | name key => exact generates_name key
   | number => exact generates_number
   | boolean => exact generates_boolean
-  | lanes single head op arity _ ih => exact Handles.generates (handles_lanes head op arity ih) single head
+  | lanes single head count _ ih =>
+    obtain ⟨_, op, arity⟩ := count
+    exact Handles.generates (handles_lanes head op arity ih) single head
   | procedure single head arity _ ih => exact generates_procedure single head arity ih
   | launch _ ih => exact generates_launch ih
   | await _ ih => exact generates_await ih

@@ -10,27 +10,25 @@ private def width (bound : Nat) : String :=
 
 /-- A power-of-two number of buckets keeps space linear in the input.
     Only the exact comparison in CodeLookup decides membership. -/
-def tables (group : String) (names : Array (String × Nat)) : Array String × Nat × Nat := Id.run do
+def tables (group : String) (names : Array (Array UInt8 × Nat)) : Array String × Nat × Nat := Id.run do
   let count := if names.size < 2 then 1 else 2 ^ ((names.size-1).log2 + 1)
-  let mut buckets : Array (Array (String × Nat)) := Array.replicate count #[]
+  let mut buckets : Array (Array (Array UInt8 × Nat)) := Array.replicate count #[]
   let mut longest := 0
   let mut largest := 0
-  for (name,ordinal) in names do
-    let chars := name.toUTF8
+  for (chars,ordinal) in names do
     let n := chars.size
     longest := max longest n
     largest := max largest ordinal
     let key := (n * 257 + chars[0]!.toNat * 131 + chars[n/2]!.toNat * 17 + chars[n-1]!.toNat) % count
-    buckets := buckets.modify key (·.push (name,ordinal))
+    buckets := buckets.modify key (·.push (chars,ordinal))
   let mut words := #[]
   let mut offsets := #["0"]
   let mut tags := #[]
   let mut boundaries := #["0"]
   for bucket in buckets do
     let sorted := bucket.qsort fun a b =>
-      if a.1.utf8ByteSize == b.1.utf8ByteSize then a.1 < b.1 else a.1.utf8ByteSize < b.1.utf8ByteSize
-    for (name,ordinal) in sorted do
-      let chars := name.toUTF8
+      if a.1.size == b.1.size then compare a.1 b.1 == .lt else a.1.size < b.1.size
+    for (chars,ordinal) in sorted do
       let n := chars.size
       -- The next name starts at the next word boundary. The unrounded
       -- end records the exact length even when the final word overlaps.

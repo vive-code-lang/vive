@@ -173,6 +173,31 @@ def map_frames():
     src = struct.pack("<I", 0x3f800001) * 33
     yield Frame("wide_fma", (src,), bytes(132), (0x3fefffffffffe000, 0xbff000001ffff000),
                 True, struct.pack("<f", -(2**-63)) * 33)
+    # Two output streams can overlap later laps or refuse partway through a lap.
+    values = [-0.0, 7.0, -2.5] * 11
+    divisors = [2.0, 3.0, -7.0] * 11
+    rhs = struct.pack("<33d", *divisors)
+    src = struct.pack("<33d", *values)
+    for base, size in ((265, 397), (265, 358), (57, 264)):
+        dst = bytes([173]) * size
+        after = bytearray(dst)
+        for i, value in enumerate(values):
+            struct.pack_into("<d", after, 8*i, value / divisors[i])
+            if base + 4*(i+1) > size:
+                break
+            after[base+4*i:base+4*(i+1)] = src[8*i+4:8*(i+1)][::-1]
+        yield Frame("split_ratio", (src, rhs), dst, (33, base), base+132 <= size, bytes(after))
+    # Unsigned counts straddle the signed limit. The low bits fit a signed operand.
+    counts = [0, 1, 0x7fffffff, 0x80000000, 0xffffffff] * 7
+    src = struct.pack("<35I", *counts)
+    after = struct.pack("<35d", *(n + (n & 127) / 2 for n in counts))
+    yield Frame("scaled_counts", (src,), bytes(len(after)), (35,), True, after)
+    # The first stream reaches 2^53. The second also exercises rounding and wrap.
+    words = [0, 2**32, 2**53-1, 2**53, 2**53+2, 2**63, 2**64-1] * 5
+    src = struct.pack("<35Q", *words)
+    for name, width in (("exact_count", 53), ("rounded_count", 64)):
+        after = struct.pack("<35d", *((w % 2**width + 1) % 2**64 for w in words))
+        yield Frame(name, (src,), bytes(len(after)), (35,), True, after)
     # Rounding sqrt(6) before the reciprocal would change the final bit.
     for length in (33, 19):
         src = struct.pack("<f", 6) * length
