@@ -13,7 +13,7 @@ variable {ctx : Scope} {c : Cells} {s : Slots} {m : Memory}
 theorem compute (h : Match ctx base m s c) (trace : Reference.History p policy q init pc s)
     (val : Words.Readable s f) (src : runOp policy s m (f.source d) = .ok out) (dst : ctx.address d = some target)
     (chosen : Rendered q pc ctx.words ctx.words f term) :
-    Follows ctx base out y n ((Block.assign target term y).eval ctx.vars c m.regions base) := by
+    Follows ctx base m out y n ((Block.assign target term y).eval ctx.vars c m.regions base) := by
   obtain ⟨num,value⟩ := Words.formula_reads_of val
   have reads : Words.OperandValues ctx.words (C.Objects.Machine.lookup ctx.vars c) s f :=
     fun _ _ _ _ arg read => h.arg read arg
@@ -27,7 +27,7 @@ theorem transfer (h : Match ctx base m s c) (trace : Reference.History p policy 
     (typed : Core.Typing.WellTyped p root notes) (here : Typed.Active p root notes policy q init pc s)
     (site : q.code[pc]? = some (.step op y n)) (rule : Rule q pc ctx (.step op y n) b)
     (src : runOp policy s m op = .ok out) :
-    Follows ctx base out (C.label y) (C.label n) (b.eval ctx.vars c m.regions base) := by
+    Follows ctx base m out (C.label y) (C.label n) (b.eval ctx.vars c m.regions base) := by
   cases rule with
   | integer spec => exact integer h spec src
   | plain spec => exact plainStep h spec src

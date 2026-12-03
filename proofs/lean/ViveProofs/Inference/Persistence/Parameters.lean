@@ -118,7 +118,7 @@ theorem Recorded.positions (h : Recorded q f) :
   simp only [Headers.refs, Persistence.positions, List.map_append, h.params.values, List.map_cons, List.map_nil,
     List.map_map, Function.comp_def, query, h.result]
 
-private theorem header_name (hit : q.signatures[f.decl.name.text]? = some sig) : header q f = sig := by
+theorem header_name (hit : q.signatures[f.decl.name.text]? = some sig) : header q f = sig := by
   unfold header
   rw [Std.HashMap.get!_eq_getElem!, Std.HashMap.getElem!_eq_getD_default,
     Std.HashMap.getD_eq_getD_getElem?, hit]

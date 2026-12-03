@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Diagnostics.Editor.Snapshot.Invariant
+import ViveProofs.Diagnostics.Editor.Snapshot.Mapping
 
 /-! A successful recursive import visit adds its root, preserves earlier files and selects each supplied buffer over disk. -/
 namespace ViveProofs.Diagnostics.Editor
@@ -18,15 +18,15 @@ structure After (tab : Table) (prior : Snapshot) (key : String) (out : Snapshot)
   extends_ : Extends prior out
   present : has out.texts key
 
-theorem After.added (valid : Recorded tab prior) (missing : ¬prior.seen.contains key) (value : provided tab key text)
-    (parsed : Same (add prior key text) next) : After tab prior key next := by
-  refine ⟨(valid.new missing value).copy parsed,⟨[(key,text)],parsed.2⟩,?_⟩
-  rw [parsed.2]
+theorem After.added (valid : Recorded tab prior) (missing : ¬prior.seen.contains key) (value : Reading tab key text)
+    (parsed : Update (add prior key text) next) : After tab prior key next := by
+  refine ⟨(valid.new missing value).copy parsed.1,(Extends.add ..).trans parsed.2,?_⟩
+  rw [parsed.1.2]
   exact List.mem_cons_self
 
-theorem After.descend (parent : After tab prior name state) (same : Same state t)
+theorem After.descend (parent : After tab prior name state) (same : Update state t)
     (child : After tab t dep final_) : After tab prior name final_ := by
-  have kept := (Extends.same same.2).trans child.extends_
+  have kept := same.2.trans child.extends_
   exact ⟨child.valid,parent.extends_.trans kept,kept.keep parent.present⟩
 
 def Law (tab : Table) (key : String) (s : Snapshot) (action : IO Snapshot) :=
@@ -54,11 +54,11 @@ private theorem visits (tab : Table) (choices : Implementations) : Safe tab (fun
   split at run
   · rename_i already
     cases (given.mp run).1
-    exact ⟨valid,.same rfl,(valid.index _).mp already⟩
+    exact ⟨valid,.refl _,(valid.index _).mp already⟩
   rename_i missing
   obtain ⟨text,_,fetch,run⟩ := then_.mp run
   obtain ⟨⟨initial,imports⟩,_,parse,run⟩ := then_.mp run
-  have base : After tab prior path.toString initial := .added valid missing (loaded fetch) (parsed parse)
+  have base : After tab prior path.toString initial := .added valid missing ⟨_,_,_,fetch⟩ (parsed parse List.mem_cons_self)
   obtain ⟨out,_,steps,run⟩ := then_.mp run
   cases (given.mp run).1
   rw [←Array.forIn_toList] at steps
@@ -69,7 +69,7 @@ private theorem visits (tab : Table) (choices : Implementations) : Safe tab (fun
   obtain ⟨next,_,call,done⟩ := then_.mp step
   cases (given.mp done).1
   have same := resolved sel
-  apply prev.descend _ (ih _ _ _ _ _ _ call (prev.valid.copy ?_)) <;> exact same
+  exact prev.descend (same.edge _) (ih _ _ _ _ _ _ call (prev.valid.copy same.1))
 
 theorem visit (run : Returned (Snapshot.visit path s tab choices site) u z v) (before : Recorded tab s) :
     After tab s path.toString z := visits tab choices path s site u z v run before

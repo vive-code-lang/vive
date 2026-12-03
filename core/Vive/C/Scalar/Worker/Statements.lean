@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Scope.References
+import Vive.C.Scalar.Ordered.Region
 
 /-! Read explicitly terminating statements and their physical labels.
     An infinite loop gives its continue target to every nested compound.
@@ -52,32 +53,33 @@ private structure Initial where
   label : String
   rest : Tokens
 
-private def initial : Nat → List String → Tokens → Option Initial
-  | k+1,names,.name "uint64_t" :: .name key :: .symbol "=" :: tail => do
-    guard (Lexer.identifier key)
-    let (val,.symbol ";" :: rest) ← expression {} tail | none
-    guard ((Scoped.references val).all (declared names))
-    let more ← initial k (key :: names) rest
-    return {more with
-      locals := ⟨.u64,key,false⟩ :: more.locals
-      values := .assign (.outer (.name key)) val :: more.values}
-  | _,names,ts => do
-    let (label,rest) ← jump ts
-    return ⟨[],[],names,label,rest⟩
+private def registered (names : List String) (items : List (Variable × Expr)) : Option (List String) :=
+  items.foldlM (fun names (v,e) => do
+    guard ((Scoped.references e).all (declared names))
+    return v.name :: names) names
 
-/-- A private plain identifier has no address computation side
-    effects. Compound addition loads it once and converts the sum
-    back to its declared type before the following statement. -/
-private def advancing : Nat → Tokens → Option (Fragment × Tokens)
-  | k+1,.name key :: .symbol "+=" :: tail => do
-    guard (Lexer.identifier key)
-    let (rhs,.symbol ";" :: rest) ← expression {} tail | none
-    let (f,tail) ← advancing k rest
-    let cell := Object.outer (.name key)
-    return ({f with body := .assign cell (.binary .add (.load cell) rhs) :: f.body},tail)
-  | _,ts => do
-    let (label,tail) ← jump ts
-    return (⟨[],[],label⟩,tail)
+private def initial (names : List String) (ts : Tokens) : Option Initial := do
+  let (items,ts) ← initializers {} ts.length ts
+  let names ← registered names items
+  let (label,rest) ← jump ts
+  return ⟨items.map Prod.fst,assignments items,names,label,rest⟩
+
+private def advancing (ts : Tokens) : Option (Fragment × Tokens) := do
+  let (body,ts) ← increments {} ts.length ts
+  let (label,rest) ← jump ts
+  return (⟨[],body,label⟩,rest)
+
+private def counted (names : List String) (r : Ordered.Region) : Option Context := do
+  guard (!names.contains "lap" && !names.contains "laps")
+  let visible := fun ns e => (Scoped.references e).all (declared ns)
+  let operands := match r.guard.count with
+    | .inline hi lo | .runtime hi lo _ => [hi,lo]
+  guard ((r.guard.before ++ operands).all (visible names))
+  let names := r.laps :: names
+  guard (r.guard.after.all (visible names))
+  let names := r.lap :: (← registered names r.initial)
+  guard (r.advances.all fun a => (Scoped.involved a).all (declared names))
+  return {visible := some names}
 
 private structure Point where
   body : Block
@@ -100,10 +102,10 @@ private def point (ctx : Context) (enclosing : List Context) (label : String) (t
   if let some stem := ctx.region then
     if label == stem ++ "_motion_init" then
       let .symbol ";" :: rs := ts | none
-      let i ← initial rs.length (← ctx.visible) rs
+      let i ← initial (← ctx.visible) rs
       return ⟨.transfer ⟨[],i.values,i.label⟩,i.rest,{ctx with visible := some i.names},enclosing,i.locals⟩
     if label == stem ++ "_motion_advance" then
-      if let some (f,tail) := advancing ts.length (afterNull ts) then
+      if let some (f,tail) := advancing (afterNull ts) then
         guard (bound (← ctx.visible) (.transfer f))
         return ⟨.transfer f,tail,ctx,enclosing,[]⟩
       let (b,rs) ← statement ctx (afterNull ts)
@@ -122,16 +124,27 @@ private def flow : Nat → Context → List Context → Tokens → Option (Conte
   | k+1,_,ctx :: outer,.symbol "}" :: rest => flow k ctx outer rest
   | k+1,ctx,stack,.name label :: .symbol ":" :: after => do
     guard (Lexer.identifier label)
+    if let some (r,rs) := Ordered.Region.parse after {} label then
+      let .name fallback :: .symbol ":" :: _ := rs | none
+      let f ← r.setup? fallback
+      let inside ← counted (← ctx.visible) r
+      let (scope,body) ← flow k inside [] (r.body ++ [.symbol "}"])
+      let (vars,tail) ← flow k ctx stack rs
+      let first := [(label,Block.transfer f),(r.condition,Block.transfer r.test)]
+      return (r.declarations ++ scope ++ vars,first ++ body ++ ((r.next,.transfer r.advance) :: tail))
     let p ← point ctx stack label after
     let (vars,blocks) ← flow k p.current p.enclosing p.rest
     return (p.locals ++ vars,(label,p.body) :: blocks)
+  | k+1,ctx,stack,.symbol "{" :: .name "goto" :: .name dst :: .symbol ";" :: ts => do
+    let [stem,_] := dst.splitOn "_motion_first_" | none
+    flow k {ctx with region := some stem} (ctx :: stack) ts
   | k+1,ctx,stack,ts => do
     let (_,ts) ← statement ctx ts
     flow k ctx stack ts
   | 0,_,_,_ => none
 
 def physicalBody (vars : List Variable) (ts : Tokens) : Option (Contents Block Variable) :=
-  let regions := ts.any fun t => match t with | .name s => s.startsWith "L" && s.endsWith "_motion_init" | _ => false
+  let regions := ts.any fun t => match t with | .name s => s.startsWith "L" && (s.endsWith "_motion_init" || s.endsWith "_next") | _ => false
   flow ts.length {visible := if regions then some (vars.map Variable.name) else none} [] ts
 
 end Vive.C.Scalar.Parser

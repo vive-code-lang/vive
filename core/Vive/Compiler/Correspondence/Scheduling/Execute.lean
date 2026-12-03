@@ -107,7 +107,7 @@ theorem callable_total (c : Certificate p q root mode)
   obtain ⟨n,stop,held,banks,w,valid,run⟩ := ((boot_total c one two).mp contract).executes
   refine ⟨n,stop,w.memory,valid,?_⟩
   intro fuel more
-  simp only [Scheduler.callable,scheduled,allowed,Bool.not_true,Bool.false_eq_true,if_false,pure_bind]
+  simp only [Scheduler.callable,Scheduler.Engine.run,scheduled,Capabilities.checkCallableRoot_valid allowed,Bool.not_true,Bool.false_eq_true,if_false,pure_bind]
   rw [run fuel more]
   rfl
 

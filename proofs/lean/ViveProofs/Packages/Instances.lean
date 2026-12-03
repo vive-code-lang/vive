@@ -67,6 +67,21 @@ private theorem selection {p : Checked} (xs : List ProcInstance) :
     | cons i xs ih => simp [List.mapM_cons,self,←ih,pure,Except.pure,bind,Except.bind]
   · rfl
 
+theorem targets_missing {p : Checked} {x : ProcInstance} (no : p.findProc? x.name = none) : targets p x = .error s!"unknown procedure '{x.name}'" := by
+  simp only [targets,requests,Checked.procedure,no]
+  rfl
+
+theorem targets_calls {p : Checked} {x : ProcInstance} (hit : p.findProc? x.name = some q) (read_ : q.callSites = .ok raw) :
+    targets p x = (ProcInstance.atSites raw (q.decl.params.zip x.types)).mapM p.selectMethod := by
+  simp only [targets,requests,Checked.procedure,hit,Option.elim,bind,Except.bind,CheckedProc.calleesAt,read_,
+    pure,Except.pure]
+  exact selection _
+
+theorem located_calls {p : Checked} {x : ProcInstance} (hit : p.findProc? x.name = some q) (read_ : q.callSites = .ok raw) :
+    p.methodCallees x = (targets p x).mapError (fun e => s!"{q.decl.location}: {e}") := by
+  simp only [targets,requests,Checked.procedure,hit,Option.elim,bind,Except.bind,CheckedProc.calleesAt,read_,
+    pure,Except.pure,Checked.methodCallees]
+
 theorem targets_iff (ran : targets p i = .ok cs) :
     j ∈ cs ↔ Edge p i j := by
   obtain ⟨_,req,selected⟩ := Result.bind_ok ran
@@ -102,13 +117,14 @@ theorem Resolved.sites (h : Resolved p i) :
   obtain ⟨q,read,sites⟩ := Result.bind_ok got
   exact ⟨q,xs,procedure_iff.mp read,sites,fun _ => requests_iff got⟩
 
+theorem indexed_targets (p : Checked) (i : ProcInstance) :
+    p.indexedCallees p.proceduresByName i = targets p i := by
+  simp only [Checked.indexedCallees,Typing.Contracts.indexed,targets,requests,Checked.procedure]
+  cases p.findProc? i.name <;> rfl
+
 theorem instances_eq {p : Checked} :
     p.instancesFrom roots = reachableFromRoots roots (targets p) := by
-  unfold Checked.instancesFrom
-  apply congrArg (reachableFromRoots roots)
-  funext i
-  simp only [Typing.Contracts.indexed,targets,requests,Checked.procedure]
-  cases p.findProc? i.name <;> rfl
+  exact congrArg (reachableFromRoots roots) (funext (indexed_targets p))
 
 theorem same_targets {p : Checked} : targets p i = .ok cs ↔ p.methodCallees i = .ok cs := by
   simp only [targets,requests,Checked.procedure,Checked.methodCallees,bind_assoc]

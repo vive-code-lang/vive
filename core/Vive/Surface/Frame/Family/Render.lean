@@ -1,0 +1,79 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family.Named
+import Vive.Surface.Frame.Family.Block
+
+/-! Render a template row with its authored column map. Raw assembly
+    begins with '|'. The explicit '|>' form substitutes only complete
+    braced names, preserving surrounding instructions and registers. -/
+namespace Vive.Surface.Frame
+open Substitution (Bindings)
+namespace Assembly
+
+def parameter? (source : String) (pos : String.Pos) : Option (String × String.Pos) :=
+  if source.get pos != '{' then none else
+    let start := source.next pos
+    let stop := Substitution.nameEnd source start
+    let name := source.extract start stop
+    if source.get stop == '}' && Identifier.valid name then some (name,source.next stop) else none
+
+private theorem forward (h : parameter? source pos = some (name,stop)) : pos.byteIdx < stop.byteIdx := by
+  have := source.lt_next pos
+  have := Substitution.nameEnd_forward source (source.next pos)
+  have := source.lt_next (Substitution.nameEnd source (source.next pos))
+  unfold parameter? at h
+  split at h
+  · cases h
+  · dsimp only at h
+    split at h
+    · cases h; omega
+    · cases h
+
+def value (file : String) (site : Site) (env : Bindings) (name : String) : Except String String := do
+  let some v := env[name]? | failAt file site "S_SYNTAX" s!"unknown assembly parameter '{name}'"
+  unless Identifier.valid v || v.front.isDigit do
+    failAt file site "S_SYNTAX" s!"assembly parameter '{name}' needs an integer or identifier"
+  return v
+
+/-- Buffer literal spans between substitutions. The input column counts
+    authored scalars independently of the length of each replacement. -/
+def scan (file source : String) (line : Nat) (env : Bindings) (first pos : String.Pos)
+    (column : Nat) (out : ExpandedRow) : Except String ExpandedRow := do
+  if _live : pos.byteIdx < source.utf8ByteSize then
+    match h : parameter? source pos with
+    | some (name,stop) =>
+      let v ← value file (.atPosition line column) env name
+      let copy := {out with text := out.text ++ source.extract first pos}
+      scan file source line env stop stop (column+name.length+2) (copy.replace (name.length+2) v)
+    | none => scan file source line env first (source.next pos) (column+1) out
+  else return {out with text := out.text ++ source.extract first source.endPos}
+termination_by source.utf8ByteSize - pos.byteIdx
+decreasing_by
+  · exact Nat.sub_lt_sub_left _live (forward h)
+  · exact Nat.sub_lt_sub_left _live (source.lt_next pos)
+
+end Assembly
+
+def expandLine (file : String) (origin : RowOrigin) (row : String) (indent : Nat)
+    (bindings : Bindings) (pad := "") : Except String ExpandedRow := do
+  let body := row.toSubstring.trimLeft
+  let some asm := body.dropPrefix? "|>".toSubstring
+    | return Substitution.instantiate origin row indent bindings pad
+  let spaces := row.extract 0 body.startPos
+  let start := (ExpandedRow.mk "" origin).replace indent pad
+  let out := ({start with text := start.text ++ spaces.drop indent} : ExpandedRow).replace 2 "|"
+  Assembly.scan file row origin.number bindings asm.startPos asm.startPos (spaces.length+3) out
+
+def FamilyBody.expandRow (body : FamilyBody) (file : String) (j : Nat) (env : Bindings) :=
+  expandLine file {number := body.first+j+1} body.rows[j]! body.indent env
+
+def DeclarationFamily.row (family : DeclarationFamily) (j : Nat)
+    (bindings : Bindings) (indentation := "") : ExpandedRow :=
+  Substitution.instantiate {number := family.firstLine+j, file := some family.file}
+    family.body[j]! family.indent bindings indentation
+
+def DeclarationFamily.expandRow (family : DeclarationFamily) (j : Nat)
+    (bindings : Bindings) (indentation := "") :=
+  expandLine family.file {number := family.firstLine+j, file := some family.file}
+    family.body[j]! family.indent bindings indentation
+
+end Vive.Surface.Frame

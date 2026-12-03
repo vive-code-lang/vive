@@ -274,7 +274,7 @@ private def index (input : Program) : Except String Json := do
       return {range with modeSite}
     let mut calls := (← q.callSites).map Prod.fst
     if let some choice := graph.methods.lookup p.name then
-      calls := calls ++ choice.targets.map Prod.snd ++ choice.receivers.map Prod.snd ++ choice.families.map (·.2.target)
+      calls := calls ++ choice.implementations
     if let some target := graph.residentEdits.lookup p.name then calls := target.target :: calls
     let api := Core.Declarations.procedure p.sourceName p view false
     let mut facts := [

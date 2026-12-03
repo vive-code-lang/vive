@@ -30,6 +30,11 @@ def invokes (p : Checked) (q : CheckedProc) (policy : RunPolicy) (xs : Actuals) 
   aligned q xs ∧ ∃ n slots, Scheduler.callable p q (arguments q xs) policy n mem =
     .ok (.returned (layout.flag value) slots,final) ∧ layout.exposed xs.length (resultWidth q) value slots ∧ returned xs slots
 
+theorem Host.ordinary (h : graph.procs.any Capabilities.usesSchedule = false) :
+    Scheduler.callable graph q slots policy n m = Machine.exec graph policy n (Machine.frame q slots) [] m := by
+  simp only [Scheduler.callable,Scheduler.Engine.run,h,Bool.false_eq_true,↓reduceIte]
+  cases Machine.exec graph policy n (Machine.frame q slots) [] m <;> rfl
+
 namespace Certificate
 variable (c : Certificate src p name target denials nominal layout)
 
@@ -53,25 +58,21 @@ theorem executes_iff (m : c.assumptions xs mem) :
     exact ⟨align,n,slots,_,Schedule.executed_iff.mpr ⟨_,held,banks,w,r,rfl⟩,rfl,memory,value_,restore⟩
   · exact fun h => (c.all_schedules m).mpr (scheduled h)
 
-theorem callable_iff (m : c.assumptions xs mem) (allowed : p.procs.any Capabilities.usesSchedule → Capabilities.checkCallable p = .ok ()) :
+theorem callableRoot_iff (m : c.assumptions xs mem) (allowed : p.procs.any Capabilities.usesSchedule → Capabilities.checkCallableRoot p c.proc.decl.name = .ok ()) :
     (src.serial policy denials).produces name xs mem value final ↔ invokes p c.proc policy xs mem value final layout := by
   cases route : p.procs.any Capabilities.usesSchedule
   · rw [serial_iff c.lexical (requirements.mp m).1]
-    have plain n : Scheduler.callable p c.proc (arguments c.proc xs) policy n mem =
-        Machine.exec p policy n (Machine.frame c.proc (arguments c.proc xs)) [] mem := by
-      simp only [Scheduler.callable,route,Bool.false_eq_true,↓reduceIte]
-      cases Machine.exec p policy n (Machine.frame c.proc (arguments c.proc xs)) [] mem <;> rfl
     unfold invokes
-    simp only [plain]
+    simp only [Host.ordinary route]
     rfl
   · rw [c.executes_iff (cfg := {}) m]
     constructor
     · rintro ⟨align,n,slots,out,run,stop,memory,outputs⟩
       refine ⟨align,n,slots,?_,outputs⟩
       unfold Runnable.grants at run
-      simp [Scheduler.callable,route,allowed route,run,stop,memory,bind,pure,Except.bind,Except.pure]
+      simp [Scheduler.callable,route,allowed route,Scheduler.Engine.run,run,stop,memory,bind,pure,Except.bind,Except.pure]
     · rintro ⟨align,n,slots,run,outputs⟩
-      simp only [Scheduler.callable,route,↓reduceIte,allowed route,bind,Except.bind] at run
+      simp only [Scheduler.callable,route,↓reduceIte,allowed route,Scheduler.Engine.run,bind,Except.bind] at run
       cases exec : Scheduler.execute p c.proc (arguments c.proc xs) (Runnable.grants c.proc) {} policy n mem with
       | error why =>
         unfold Runnable.grants at exec
@@ -81,6 +82,10 @@ theorem callable_iff (m : c.assumptions xs mem) (allowed : p.procs.any Capabilit
           unfold Runnable.grants at exec <;> simp [exec,pure,Except.pure] at run
         · exact run.1
         · exact run.2
+
+theorem callable_iff (m : c.assumptions xs mem) (allowed : p.procs.any Capabilities.usesSchedule → Capabilities.checkCallable p = .ok ()) :
+    (src.serial policy denials).produces name xs mem value final ↔ invokes p c.proc policy xs mem value final layout := by
+  exact c.callableRoot_iff m (fun route => Capabilities.checkCallableRoot_valid (allowed route))
 
 end Certificate
 

@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Route
+import Vive.C.Views.Worker.Ordered
+import Vive.C.Views.Worker.Product
 import Vive.C.Views.Packed.Memory
 import Vive.C.Scalar.Definitions
 
@@ -10,8 +12,11 @@ namespace Vive.C.Views
 open Scalar (Expr Place Tokens)
 
 inductive Block where
+  | gate (t : Ordered)
+  | product (p : Product)
   | call (site : Call.Site)
   | jump (target : String)
+  | borrow (dst src : Place) (target : String)
   | assign (dst : Place) (value : Expr) (target : String)
   | branch (test : Expr) (yes no : String)
   | packed (t : Packed)
@@ -23,9 +28,13 @@ abbrev Worker := Scalar.Worker Block Variable
 
 namespace Parser
 private def block : Tokens → Option (Block × Tokens)
+  | .name dst :: .symbol "=" :: .symbol "&" :: .name src :: .symbol ";" :: ts => do
+    let (target,rest) ← Scalar.Parser.jump ts
+    return (.borrow (.name dst) (.name src) target,rest)
   | .name "return" :: .name "true" :: .symbol ";" :: ts => some (.ret true,ts)
   | .name "return" :: .name "false" :: .symbol ";" :: ts => some (.ret false,ts)
   | ts => do
+    if let some (t,tail) := Ordered.parse ts then return (.gate t,tail)
     if let some (p,tail) := Packed.parse ts then return (.packed p,tail)
     if let some (t,tail) := Transfer.parse ts then
       let (guard,_) ← Transfer.preamble ts
@@ -36,7 +45,7 @@ private def block : Tokens → Option (Block × Tokens)
     | ⟨[],[],l⟩ => return (.jump l,tail)
     | ⟨[],[.assign (.outer dst) e],l⟩ => return (.assign dst e l,tail)
     | ⟨[],[.branch cond y],n⟩ => return (.branch cond y n,tail)
-    | _ => none
+    | _ => return (.product (← Product.read f),tail)
 
 /-- Each block ends in a jump or return. Further statements before
     the next label occupy unreachable positions in the function. -/
@@ -111,9 +120,11 @@ def packed (profile : ByteIO.Host) (vars : Vars) (s : Slots) (m : Heap) (t : Pac
   | none => t.apply profile vars s m offset arg
 def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) (host : ByteIO.Host := Packed.portable) : Option Status := do
   match b with
-  | .call _ => none
+  | .gate t => return .running ⟨← t.choose (lookup vars s),s,m⟩
+  | .call _ | .product _ => none
   | .ret ok => return .returned ok s m
   | .jump l => return .running ⟨l,s,m⟩
+  | .borrow dst src l => return .running ⟨l,← capture vars s dst src,m⟩
   | .assign p e l =>
     let n ← value (lookup vars s) e
     return .running ⟨l,← putWord vars s p n,m⟩
@@ -133,7 +144,7 @@ def run (w : Worker) (fuel : Nat) (f : Frame) : Status := match fuel with
     | result => result
 
 def initial (w : Worker) (args : Slots) (heap : Heap) : Frame :=
-  ⟨w.entry,args ++ Array.replicate w.locals.length none,heap⟩
+  ⟨w.entry,inherit args ++ Array.replicate w.locals.length none,heap⟩
 
 def runWorker (text : String) (fuel : Nat) (args : Slots) (heap : Heap) : Status :=
   match Parser.worker text with

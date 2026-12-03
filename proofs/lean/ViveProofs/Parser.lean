@@ -5,8 +5,9 @@ import ViveProofs.Parser.Layout.Retained.Physical
 import ViveProofs.Parser.Layout.Template.Binding
 import ViveProofs.Parser.Layout.Calls.Holes
 import ViveProofs.Parser.Family.Checked
-import ViveProofs.Parser.Family.Mode.Selected
-import ViveProofs.Parser.Family.Grammar.Declared
+import ViveProofs.Parser.Family.Scope.Interface
+import ViveProofs.Parser.Family.Output.Source
+import ViveProofs.Parser.Family.Collection.Determinism
 import ViveProofs.Parser.Family.Directive.File
 import ViveProofs.Parser.Layout.Stack
 import ViveProofs.Parser.Layout.Locations
@@ -129,6 +130,32 @@ for malformed inputs.
 and body indices whose substituted text sets the arithmetic mode.
 `candidate_of_emission` proves the candidate search retains every
 emitted directive under arbitrary bindings.
+`Mode.actual_iff` recovers the last change from the production
+row renderer. `Assembly.expandLine_iff` specifies its ordinary,
+literal-pipe and interpolated assembly outputs and exact errors.
+`Assembly.raw` keeps every register and operand in literal assembly.
+For a row read from a template, `Assembly.template` and
+`Rendered.mapping` give its full sequence of copies and substitutions.
+`Mapping.locate` pins each changed width to its original columns.
+`Family.Collection.collected_iff` specifies the whole-file discovery of
+named templates as a deterministic walk. Its distinct publications
+retain source order and disjoint intervals. `Collection.lookup_iff`
+recovers the exact definition and preceding arithmetic state from
+an environment lookup. `Origin.header` supplies the maintained
+EBNF derivation, `Origin.member` gives the authored line position,
+and `Origin.render_iff` connects each row to the source-column map.
+Malformed files yield located diagnostics.
+`Family.Scope.resolved_iff` specifies template visibility for a
+captured module. Its local definition takes precedence, followed
+by the last provider supplying the name in the retained direct
+dependency list. `Resolved.authored` recovers the source file and
+collection walk from the winning lookup.
+`Family.Output.selected_iff` and `named_iff` specify the exact
+rows added to the emitted source. `Selection.source` identifies
+the table and body indices at each output position. `Named.provider`
+locates every copied member in its selected file. `following` and
+`restored` prove the emitted arithmetic matches the state tracked
+by collection, including restoration after an imported instance.
 `Captured.authored` identifies the exact indexed LF-delimited source
 interval. `AuthoredAt.step` shows that the forward loader at this row
 and header uses precisely the tokens in the retained catalog.

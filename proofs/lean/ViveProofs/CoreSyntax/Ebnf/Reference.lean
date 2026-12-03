@@ -1,8 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Ebnf.Reader
 import ViveProofs.CoreSyntax.Ebnf.Storage
-import ViveProofs.CoreSyntax.Ebnf.Instructions
+import ViveProofs.CoreSyntax.Ebnf.Library
+import ViveProofs.CoreSyntax.Ebnf.Cut
 import ViveProofs.CoreSyntax.Ebnf.Slots
+import ViveProofs.CoreSyntax.Ebnf.Instructions
+import ViveProofs.CoreSyntax.Ebnf.Nominal.Words
 import ViveProofs.CoreSyntax.Ebnf.ByteFields
 import ViveProofs.CoreSyntax.Ebnf.Methods
 import ViveProofs.CoreSyntax.Ebnf.Bindings
@@ -23,7 +26,11 @@ structure Reference (markdown : String) where
   numbers : Numbers rules
   types : Grammar.Supplies rules constructors
   fields : Grammar.Supplies rules slots
+  records : Grammar.Supplies rules Nominal.shapes
   bytes : ByteRules rules
+  library : LibraryRule rules
+  capability : Capability rules
+  cut : CutRule rules
   frames : FrameRules rules
   methods : MethodRules rules
 
@@ -41,10 +48,14 @@ def link (markdown : String) : Except String (Reference markdown) := do
     let n ← witness "signed bound or fixed integer" (Numbers rules)
     let t ← Grammar.supply rules constructors
     let slots ← Grammar.supply rules slots
+    let records ← Grammar.supply rules Nominal.shapes
     let b ← witness "bytefields" (ByteRules rules)
+    let library ← witness "qualified library operations" (LibraryRule rules)
+    let capability ← witness "protocol capabilities" (Capability rules)
+    let cut ← witness "named argument and capability cuts" (CutRule rules)
     let schemas ← witness "frame declarations" (FrameRules rules)
     let methods ← witness "procedure headers and method bindings" (MethodRules rules)
-    return ⟨rules,read_iff.mp result,v.down,e.down,s.down,f.down,n.down,t.down,slots.down,b.down,schemas.down,methods.down⟩
+    return ⟨rules,read_iff.mp result,v.down,e.down,s.down,f.down,n.down,t.down,slots.down,records.down,b.down,library.down,capability.down,cut.down,schemas.down,methods.down⟩
 
 namespace Reference
 open Vive.Core
@@ -108,6 +119,24 @@ def readBinding (r : Reference md) (scope : TypeScope) (path : String) (line : L
   match h : Vive.Frontend.readBinding scope.resolve path line with
   | .error msg => .error msg
   | .ok out => .ok ⟨out,(r.methods.binding_iff scope).mp h⟩
+
+/-- Read a qualified protocol operation with the physical slot and
+    import scope used by its caller. -/
+def readLibrary (r : Reference md) (libs : List Vive.Std.Library) (slots words : List String) (valid : Protocol.Names slots) :
+    Result {op : Vive.Std.Operation // Accepts r.rules (.ref "library-op") words ∧ Protocol.Command slots words op ∧ op.library ∈ libs} :=
+  match h : Vive.Std.Primitives.lower libs slots words with
+  | .error msg => .error msg
+  | .ok op => .ok ⟨op,(r.library.scoped_iff ((Protocol.lower_iff.mp h).1.operand valid)).mp h⟩
+
+/-- Read the authority of a physical signature and certify every
+    marker on its entry and both exits against the linked grammar. -/
+def readGrants (r : Reference md) (libs : List Vive.Std.Library) (s : Vive.Source.Signature) :
+    Result {out : IR.CapabilityFrame // Protocol.Authority libs s out ∧ Capability.Boundaries r.rules s} :=
+  match h : Vive.Frontend.parseCapabilities libs s with
+  | .error msg => .error msg
+  | .ok out =>
+    have authority := (Protocol.capabilities_iff s).mp h
+    .ok ⟨out,authority,r.capability.all authority⟩
 
 end Reference
 end ViveProofs.CoreSyntax.Ebnf

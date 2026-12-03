@@ -46,7 +46,7 @@ def Scripts.provider (find : Scripts) (name : String) : Result Provider := do
   let inputs := [("live",words (sig.params.words 0).length)]
   let decl : Borrowed.Declaration := ⟨sig.params,inputs,sig.shape,code⟩
   let calls := (List.range body.forms.size).filterMap fun pc => match body.fetch pc with
-    | some (.step (.call n ..) ..) => some (serviceKey n)
+    | some (.step (.call n ..) ..) => if (find.native n).isNone then some (serviceKey n) else none
     | _ => none
   return ⟨body.frame,⟨decl,some⟩,sig.exits,calls.eraseDups,marks⟩
 

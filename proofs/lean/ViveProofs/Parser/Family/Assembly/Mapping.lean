@@ -1,0 +1,40 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Family.Assembly.Plan
+
+/-! The column map is the composition of the caller's source map
+    and each segment's exact width change. A copied scalar is
+    located at its authored column, and every inserted scalar
+    points to the start of the replaced span. -/
+namespace ViveProofs.Parser.Family
+open Vive.Surface.Frame (RowOrigin ExpandedRow)
+open Diagnostics.Substitution (Segment sourceOffset fold_text fold_column)
+
+namespace Assembly
+
+structure Mapping (row : String) (o : RowOrigin) (out : ExpandedRow) (segs : List Segment) : Prop where
+  source : segs.flatMap Segment.original = row.toList
+  output : segs.flatMap Segment.output = out.text.toList
+  column : ∀ i, out.origin.column (i+1) = o.column (sourceOffset segs i + 1)
+
+theorem Rendered.mapping (h : Rendered file o row indent env pad out) :
+    ∃ segs, Plan file o.number row indent env pad segs ∧ Mapping row o out segs := by
+  obtain ⟨segs,layout,rfl⟩ := h
+  exact ⟨segs,layout,layout.source,(fold_text segs ⟨"",o⟩).symm,fold_column segs o⟩
+
+theorem Mapping.locate (h : Mapping row o out segs) (split_ : segs = before ++ cur::after_) (live : pos < cur.output.length) :
+    out.origin.column ((before.flatMap Segment.output).length + pos + 1) =
+      o.column ((before.flatMap Segment.original).length + (if cur.value?.isSome then 0 else pos) + 1) := by
+  rw [h.column,split_,Diagnostics.Substitution.inside _ _ _ _ live]
+
+theorem Mapping.end_ (h : Mapping row o out segs) (past : Nat) :
+    out.origin.column (out.text.length + past + 1) = o.column (row.length + past + 1) := by
+  have target : out.text.length = (segs.flatMap Segment.output).length := congrArg List.length h.output.symm
+  rw [target,h.column,Diagnostics.Substitution.after,h.source]; rfl
+
+theorem template (h : Body lines first part) (live : i < part.rows.size) :
+    Vive.Surface.Frame.expandLine file o part.rows[i] part.indent env pad = .ok out ↔
+      Rendered file o part.rows[i] part.indent env pad out := rendered_iff (aligned h live)
+
+end Assembly
+
+end ViveProofs.Parser.Family
