@@ -41,24 +41,11 @@ theorem name_iff (text : String) (allowHyphen := false) :
       String.utf8ByteSize.go, Name, String.toList]
   · let s := String.mk (c :: cs)
     have suffix : Text.Suffix s 0 (c :: cs) := Text.Suffix.start s
-    have ne : (0 : String.Pos) ≠ s.endPos := by
-      have h := suffix.inside
-      change 0 < s.endPos.byteIdx at h
-      intro e
-      rw [← e] at h
-      contradiction
-    have after : s.toSubstring.drop 1 = ⟨s, s.next 0, s.endPos⟩ := by
-      simp only [Substring.drop, String.toSubstring, Substring.nextn, Substring.next]
-      change {str := s, startPos := 0 + (if (0 : String.Pos) = s.endPos then 0 else s.next 0), stopPos := s.endPos : Substring} = _
-      rw [if_neg ne]
-      congr 1
-      apply String.Pos.ext
-      exact Nat.zero_add _
     change Vive.Identifier.valid s allowHyphen = true ↔ Initial c ∧ ∀ x ∈ cs, Subsequent x allowHyphen
     have first : s.front = c := suffix.char
     have tail : Text.Suffix s (s.next 0).byteIdx cs := suffix.next_tail
-    have full : (!s.isEmpty) = true := by simp [String.isEmpty, ne.symm]
-    simp only [Vive.Identifier.valid, first, after, full, Bool.true_and, Bool.and_eq_true, initial,
+    have full : (!s.isEmpty) = true := by simp [String.isEmpty, suffix.not_end.symm]
+    simp only [Vive.Identifier.valid, first, suffix.drop_one, full, Bool.true_and, Bool.and_eq_true, initial,
       Substring.all, Substring.any, Bool.not_eq_true', tail.all, subsequent]
 
 end ViveProofs.Grammar.Lexical
