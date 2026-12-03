@@ -81,6 +81,16 @@ def map_frames():
         yield Frame("mark_bits", (src,), bytes(16), (seed, start), True, expected)
     yield Frame("mark_bits", (src[:63],), bytes(16), (seed, 0), False, bytes(16))
 
+    # The larger mask keeps a quiet NaN. The smaller mask turns this
+    # particular payload into infinity and clears a fraction bit on 3.0.
+    quiet = 0x7ff8000000000000
+    src = struct.pack("<dddQ", -6, -5, 1, quiet) * 9
+    for name, twice, special in (("magnitude_chain", 6, quiet),
+                                  ("payload_chain", 4, 0x7ff0000000000000)):
+        expected = struct.pack("<dddQ", 8, twice, twice, special) * 9
+        yield Frame(name, (src,), bytes(len(src)), (), True, expected)
+        yield Frame(name, (src,), bytes(137), (), False, expected[:136] + b"\0")
+
     # A store feeds the next row only in the forward order.
     dst = b"!" + bytes(34)
     full = 2**64 - 1

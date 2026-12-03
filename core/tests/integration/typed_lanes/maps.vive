@@ -376,6 +376,20 @@ fn lookup_scale src table:bytes edit dst:mutbytes
     x = x + x
     dst.u32le[i *% 4] = x.bits
 
+# Clearing a sign preserves the NaN class. Clearing the quiet bit does not.
+static for (name, mask) in [(magnitude_chain, 0x7fffffffffffffff), (payload_chain, 0x7ff7ffffffffffff)]
+  fn name(src:bytes, edit dst:mutbytes)
+    let x two:f64
+    two = 2.0
+    for i in 0..(src.len >> 3)
+      raw = src.u64le[8 *% i]
+      fp.from_bits x raw
+      x = x + two
+      mag = x.bits & mask
+      fp.from_bits x mag
+      x = x * two
+      dst.u64le[8 *% i] = x.bits
+
 fn wide_fma(src:bytes, edit dst:mutbytes, scale:word, bias:word)
   let factor offset:f64
   fp.from_bits factor scale
