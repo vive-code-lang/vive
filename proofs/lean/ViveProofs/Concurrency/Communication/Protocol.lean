@@ -56,7 +56,7 @@ def pair (p : Checked) (g : Vive.Publish.Raw 3) (s t : Waiting.Network.Reader) (
     | .step (.protocol x) ..,.step (.protocol y) .. => Operators.pair g s t (Typing.authority x) (Typing.authority y)
     | _,_ => false
 
-private theorem local_action (pc : a.frame.proc.code[a.frame.pc]? = some i) (local_ : Interference.Full.isolated p i) :
+theorem local_action (pc : a.frame.proc.code[a.frame.pc]? = some i) (local_ : Interference.Full.isolated p i) :
     Interference.Full.Free (productive p cfg policy) a := by
   have not_ : action cfg a = none := by
     simp only [action,pc]
