@@ -91,6 +91,8 @@ def renderedWorker (graph : Checked) (l : Native.Lowering) (root : String) : Val
        "ViveProofs.Renderer.Optimization.defined"]
       (execution ++ completed)
       (original :: target)
-    return counted body [("blocks",encode checked.chain.image.certificate.pcs.length),("optimized",encode true)]
+    let layout := checked.chain.image.certificate
+    return counted body [("blocks",encode layout.pcs.length),("optimized",encode true),
+      ("narrowedLocals",encode layout.narrowed)]
 
 end Vive.Compiler.Coverage
