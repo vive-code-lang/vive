@@ -28,7 +28,7 @@ decreasing_by
   · exact Nat.sub_lt_sub_left _h (Nat.lt_trans (s.lt_next i) (s.lt_next _))
   · exact Nat.sub_lt_sub_left _h (s.lt_next i)
 
-private theorem nameEnd_forward (s : String) (i : String.Pos) : i.byteIdx ≤ (nameEnd s i).byteIdx := by
+theorem nameEnd_forward (s : String) (i : String.Pos) : i.byteIdx ≤ (nameEnd s i).byteIdx := by
   fun_induction nameEnd <;> rw [nameEnd.eq_1] <;> simp_all +zetaDelta only [ite_false,ite_true,dite_false,dite_true,Bool.false_eq_true,Nat.le_refl]
   exact Nat.le_trans (Nat.le_of_lt (s.lt_next _)) (by assumption)
 

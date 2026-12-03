@@ -42,7 +42,7 @@ def declarations (units : Units) (s : Scope) : Result Resolve.Declarations :=
 
 def resolve (table : Resolve.Declarations) (st : Resolve.ForwardState) (edge : String × String) : Result Resolve.ForwardState := do
   unless table.contains edge.2 do throw s!"unknown forwarding target {edge.2}"
-  Resolve.resolveRequest table st edge.1
+  Resolve.resolveRequest .shared table st edge.1
 
 def install (st : Resolve.ForwardState) (unit : String × ParsedModule) : String × ParsedModule :=
   (unit.1,{unit.2 with declarations := unit.2.declarations.map (Resolve.forwardedDecl st)})

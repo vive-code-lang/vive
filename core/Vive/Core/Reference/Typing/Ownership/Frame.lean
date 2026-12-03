@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Typing.Ownership.Values
 import Vive.Core.Reference.Typing.Active
-import Vive.Core.Typing.Anchors
+import Vive.Core.Typing.PermissionFacts
 
 /-! A concrete declaration can implicitly discard exactly the stored
     shapes justified by its structural permissions. At either return,
@@ -25,15 +25,7 @@ theorem inert_byteView (bytes : t.isByteView) : Inert rs t := by
   apply inert_borrowed
   cases t <;> first | contradiction | rfl
 
-theorem forget_permission (boundary : Boundary g n) (bound : i < g.slots.size) (derive_ : (g.slot i).derivedForget.isSome) :
-    (Duty.forget,g.ty i) ∈ n.permissions := by
-  have mem := g.member bound
-  apply boundary.2.1
-  unfold declaredUses
-  apply List.mem_flatMap.mpr
-  refine ⟨g.slot i,?_,?_⟩
-  · exact List.mem_of_getElem? (List.mem_zipIdx_iff_getElem?.mp mem)
-  · simp [derive_,Env.ty]
+export Typing (forget_permission)
 
 theorem discards (typed : WellTyped p root n) (hit : q ∈ p.procs) (mono : q.decl.params = []) :
     Discards (env p q.decl n.plan) := by

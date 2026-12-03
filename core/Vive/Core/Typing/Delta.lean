@@ -109,32 +109,32 @@ private theorem clear_group (xs : List Nat) :
 private theorem actual_group (xs : List Nat) : xs.reverse.filterMap (editing w t .actual) = [] := by
   simp [editing]
 
-local macro "fold" : tactic => `(tactic|
+macro "delta_facts" loc:(Lean.Parser.Tactic.location)? : tactic => `(tactic|
   simp [-List.filterMap_reverse,traversal,Operation.traverse,ScalarOp.traverse,runBind,runMap,runPure,runRecord,many,pureList,
-    write_group,take_group,clear_group,actual_group,editing])
+    write_group,take_group,clear_group,actual_group,editing] $[$loc]?)
 
-@[simp] theorem changes_endLoans : changes (.endLoans xs) w t = group xs (fun _ => .vacant) := by fold
+@[simp] theorem changes_endLoans : changes (.endLoans xs) w t = group xs (fun _ => .vacant) := by delta_facts
 
-@[simp] theorem changes_inject : changes (.inject d n xs) w t = group xs (fun _ => t) ++ [(d,w d)] := by fold
+@[simp] theorem changes_inject : changes (.inject d n xs) w t = group xs (fun _ => t) ++ [(d,w d)] := by delta_facts
 
-@[simp] theorem changes_pack : changes (.pack d xs) w t = group xs (fun _ => t) ++ [(d,w d)] := by fold
+@[simp] theorem changes_pack : changes (.pack d xs) w t = group xs (fun _ => t) ++ [(d,w d)] := by delta_facts
 
-@[simp] theorem changes_unpack : changes (.unpack a xs) w t = group xs w ++ [(a,t)] := by fold
+@[simp] theorem changes_unpack : changes (.unpack a xs) w t = group xs w ++ [(a,t)] := by delta_facts
 
 @[simp] theorem changes_caseOf :
     changes (.caseOf a n xs loan) w t = group xs w ++ if loan then [] else [(a,t)] := by
-  cases loan <;> fold
+  cases loan <;> delta_facts
 
-@[simp] theorem changes_fromWords : changes (.fromWords d xs) w t = [(d,w d)] := by fold
+@[simp] theorem changes_fromWords : changes (.fromWords d xs) w t = [(d,w d)] := by delta_facts
 
-@[simp] theorem changes_call : changes (.call n ts xs windows) w t = [] := by fold
+@[simp] theorem changes_call : changes (.call n ts xs windows) w t = [] := by delta_facts
 
 @[simp] theorem changes_scalar : changes (.scalar d expr) w t = [(d,w d)] := by
-  cases expr <;> fold
+  cases expr <;> delta_facts
 
 @[simp] theorem changes_window : changes (.openWindow win) w t = [(win.dst,w win.dst)] := by
   cases win; rename_i d src first size extra
-  cases extra <;> fold <;> rfl
+  cases extra <;> delta_facts <;> rfl
 
 @[simp] theorem map_places (h : role ≠ IR.Role.read) (r : ReadMap) (xs : List Nat) :
     xs.map (r.operand role) = xs := by

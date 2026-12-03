@@ -665,13 +665,16 @@ characterizes this pairing. `Honors.callers` covers every finite call
 path, including paths through a recursive component.
 `Claims.input_pairs` takes successful manifest loading and compilation
 with syntax retention. For each concrete public signature and matching
-separate statement body in the acquired files, it locates the actual
+implementation in the acquired files, it locates the actual
 checked row in the returned index. That row has the source file’s path,
 the body’s lexical task scopes, the header’s grant and the narrower
-implementation limit if present. `Claims.isolated` traces forwarding
-requests to their source declarations. The loader’s unique claim for
-the physical procedure prevents another request from replacing its
-body. The proof includes frame companions and archived numeric schemes.
+implementation limit if present. A forwarding implementation such as
+`leaf = q.id();` uses the shared grant even if `q.id` is pure. A pure
+shared header requires a pure target. `Claims.rendered` identifies the
+linked declaration or its own generated forwarding call by the unique
+claim for the physical procedure. `Realized.direct` recovers the linked
+declaration for a direct implementation. The proof includes frame
+companions and archived numeric schemes.
 [Checked implementations](../../proofs/lean/ViveProofs/Effects/Package/Implementation.lean) ·
 [Physical identity](../../proofs/lean/ViveProofs/Effects/Package/Claims/Retention.lean) ·
 [Acquired implementations](../../proofs/lean/ViveProofs/Effects/Package/Claims.lean)
@@ -736,13 +739,17 @@ Physical package forwarding resolves names after source linking.
 `Physical.possible_iff` characterizes the whole pass by target lookup
 and finite valid chains. The source table selects the last declaration
 under a local key. It admits an imported signature only at a fresh
-key. `Physical.expansion` identifies the immediate call, terminal
-definition and inherited annotation of each unshadowed forwarding
-request. `Physical.public_alias` follows it through the checked pipeline.
+key. `Physical.expansion` identifies the immediate call and terminal
+result type of each unshadowed forwarding request. `Forward.Authority`
+identifies the first declared bound on the path, or the terminal
+declaration if every alias derives its grant. `Authority.unique` proves
+the source of the grant is unique. `Physical.public_alias` follows
+it through the checked pipeline.
 `Physical.implementation` preserves both promises of an unshadowed
 direct implementation, including the task-scope judgment on its original
 syntax. `Physical.unit_at` retains the exact input file and array
 position when every name in the unit is outside the request set.
+[Authority through forwarding](../../proofs/lean/ViveProofs/Effects/Forward/Authority.lean) ·
 [Physical linker](../../proofs/lean/ViveProofs/Effects/Package/Physical.lean)
 
 A successful `Package.prepare` has the intermediate witnesses in

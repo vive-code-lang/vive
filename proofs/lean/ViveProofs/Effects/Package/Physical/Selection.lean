@@ -36,7 +36,7 @@ theorem Batch.selects (batch : Batch s units ds st out) (mem : Present units p d
 
 theorem Batch.keep (batch : Batch s units ds st out) (chosen : (ds.get! d.name.text).decl = d)
     (src : d.value = .function fn) (body : Forward.Terminal fn) : forwardedDecl st d = d := by
-  have stops : Forward.Resolves ds d.name.text fn := .direct (by rw [chosen,src]) body
+  have stops : Forward.Resolves .shared ds d.name.text fn := .direct (by rw [chosen,src]) body
   cases hit : st.resolved[d.name.text]? with
   | none => simp [forwardedDecl,hit]
   | some b =>
