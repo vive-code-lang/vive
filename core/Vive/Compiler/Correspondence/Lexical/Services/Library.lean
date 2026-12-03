@@ -56,6 +56,13 @@ private def extend (d : Program) (l : Library) : Program where
 
 def Program.includeLibrary (d : Program) (l : Library) := extend (d.supply l.contract) l
 
+theorem Program.includeLibrary_origin {p : Program} (visible : serviceName? n = none) (hit : p.includeLibrary l n = some d) :
+    ∃ fn, p n = some fn ∧ fn.decl.body.result = d.decl.body.result := by
+  simp only [includeLibrary,extend,visible] at hit
+  obtain ⟨_,found,rfl⟩ := Option.map_eq_some'.mp hit
+  obtain ⟨fn,declared,rfl⟩ := Program.supply_iff.mp found
+  exact ⟨fn,declared,rfl⟩
+
 private def extendVerifier (p : Program) (v : Lexical.Verifier p) (lib : Library) : Lexical.Verifier (extend p lib) where
   read := fun n => do
     match e : serviceName? n with

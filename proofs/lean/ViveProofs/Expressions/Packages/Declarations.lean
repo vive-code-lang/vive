@@ -71,11 +71,12 @@ def symbols (m : Meaning) (input : Checked) (named : Selection.Names) : String â
       (identifiers.resolve (m.origins.getD key src.fn.path) n).getD n
     Lexical.physical named name
 
-def verify (m : Meaning) (input g : Checked) (names : Selection.Names) (key target : String) :=
+def verifier (m : Meaning) : Lexical.Verifier m.program :=
   let p := Lexical.Borrowed.Program.catalog m.catalog
-  let hints := Lexical.Borrowed.catalogVerifier m.catalog
-  Lexical.Borrowed.verify (Lexical.Borrowed.Verifier.supply p hints m.contracts)
-    g (m.symbols input names) key target (nominal := true) (encoding := m.format key)
+  Lexical.Borrowed.Verifier.supply p (Lexical.Borrowed.catalogVerifier m.catalog) m.contracts
+
+def verify (m : Meaning) (input g : Checked) (names : Selection.Names) (key target : String) :=
+  Lexical.Borrowed.verify m.verifier g (m.symbols input names) key target (nominal := true) (encoding := m.format key)
 
 end Meaning
 

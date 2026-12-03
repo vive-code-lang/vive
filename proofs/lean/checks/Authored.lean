@@ -58,3 +58,7 @@ run_cmd
   let src ← Vive.Source.load "../../core/std/boxed_slice.vive"
   let lib ← IO.ofExcept (discover src)
   discard <| IO.ofExcept (Boxed.certify lib nested)
+
+  let src ← Vive.Source.load "../../core/std/linked_list.vive"
+  let lib ← IO.ofExcept (discover src)
+  discard <| IO.ofExcept (Linked.certify lib nested)
