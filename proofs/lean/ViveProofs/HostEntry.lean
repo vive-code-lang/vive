@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Execution
+import ViveProofs.HostEntry.InputTypes
 import ViveProofs.HostEntry.Outputs
 import ViveProofs.HostEntry.Stores
 import ViveProofs.HostEntry.Source
@@ -57,7 +58,7 @@ private theorem checkedSignature {d : Proc} (checked : d.hostEntryResults (byteS
 theorem Prepared.nonOwning (prep : Prepared p name graph proc) : NonOwning graph.records proc.decl :=
   (checkedSignature prep.signature).2
 
-private theorem prepared (make : prepareHostEntry p name = .ok entry) :
+theorem prepared (make : prepareHostEntry p name = .ok entry) :
     ∃ graph proc, Prepared p name graph proc := by
   unfold prepareHostEntry at make
   obtain ⟨g, lower, make⟩ := Result.bind_ok make
@@ -204,8 +205,8 @@ theorem observed_iff {p : Checked} :
   constructor
   · intro done
     obtain ⟨_, make, _⟩ := Result.bind_ok done
-    obtain ⟨g, q, prep⟩ := prepared make
-    exact ⟨g, q, prep, prep.invokes.mp done⟩
+    obtain ⟨_,_, prep⟩ := prepared make
+    exact ⟨_, _, prep, prep.invokes.mp done⟩
   · rintro ⟨_, _, prep, call⟩
     exact prep.invokes.mpr call
 
@@ -219,6 +220,16 @@ structure Serial (g : Checked) (name : String) (n : Typing.Notes) (policy : RunP
   tags : Typed.WordTags g.records
   instructions : Typed.Sequential g name n
   ordinary : g.procs.any Capabilities.usesSchedule = false
+
+theorem Serial.lowered (code : Typed.Lowered g) (typed : Typing.WellTyped g name n) (admit : policy.admitParallel)
+    (tags : Typed.WordTags g.records) (ordinary : Typed.Unscheduled g) : Serial g name n policy :=
+  ⟨typed, code.dispatch typed admit, code.mono.instantiated typed, tags, code.keys.sequential ordinary typed, ordinary⟩
+
+theorem Prepared.serial (prep : Prepared p name g proc) (typed : Typing.WellTyped g name n)
+    (admit : policy.admitParallel) (mono : Typed.Monomorphic g) (keys : Typed.NoKeys g)
+    (tags : Typed.WordTags g.records) (ordinary : Typed.Unscheduled g) : Serial g name n policy := by
+  obtain ⟨_, done, rfl⟩ := prep.specialized
+  exact .lowered ⟨mono, (Typed.MethodArity.specialized done).decline typed, keys⟩ typed admit tags ordinary
 
 theorem Prepared.interned (prep : Prepared p name g proc) : ByteLiterals.Interned g := by
   obtain ⟨_, made, rfl⟩ := prep.specialized
@@ -292,6 +303,20 @@ theorem source_response (compiled : Vive.Compiler.fromSource text = .ok p) (prep
     (serial : Serial g name n policy) (bound : Initial g proc.decl xs args m) :
     Response g proc xs policy fuel (runHostObserved p name xs fuel policy) :=
   prep.response (Vive.Compiler.source_forms compiled) serial bound
+
+/-- Public progress requires only input data of the declared types.
+    The shape of the interpreter slots, ordered region table and initial
+    store all follow from the host binding. -/
+theorem run_typed (prep : Prepared p name g proc) (forms : RecordForms p.records)
+    (serial : Serial g name n policy) (values : ValidInputs g.records proc.decl.args xs) :
+    Response g proc xs policy fuel (runHostObserved p name xs fuel policy) := by
+  obtain ⟨_, _, bound⟩ := (initial_iff g proc.decl).mpr values
+  exact prep.response forms serial bound
+
+theorem run_files (compiled : Vive.Compiler.fromFiles files = .ok p) (prep : Prepared p name g proc)
+    (serial : Serial g name n policy) (values : ValidInputs g.records proc.decl.args xs) :
+    Response g proc xs policy fuel (runHostObserved p name xs fuel policy) :=
+  run_typed prep (Vive.Compiler.file_forms compiled) serial values
 
 /-- Every ID in the owner count occurs once in the release stream. Release
 order may differ from creation order. No live capacity remains at the host. -/
