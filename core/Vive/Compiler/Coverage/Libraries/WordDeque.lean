@@ -11,6 +11,7 @@ import Vive.Core.Reference.Library.WordDeque.Reserve.Reader
 import Vive.Core.Reference.Library.WordDeque.Insert.Reader
 import Vive.Core.Reference.Library.WordDeque.Remove.Reader
 import Vive.Core.Reference.Library.WordDeque.Rotate.Reader
+import Vive.Core.Reference.Library.WordDeque.Contiguous.Reader
 
 namespace Vive.Compiler.Coverage.Libraries
 open Core Reference.Library ProofReport
@@ -158,10 +159,18 @@ private def dequeRotate (p : Checked) (proc : CheckedProc) : Option Value := do
       return operation "S-LIBRARY-041" ("deque." ++ q.name) (withField spec "referenceInstructionBound" (encode cost))
   none
 
+private def dequeContiguous (p : Checked) (proc : CheckedProc) : Option Value := do
+  let c ← WordDeque.Contiguous.certify? p proc
+  let spec := proved ["Vive.Core.Reference.Library.Adapter.Implementation.executes",
+    "Vive.Core.Reference.Library.WordDeque.Contiguous.contiguous"]
+    ["Places every logical word in order in a contiguous physical run at the resulting head, preserving capacity and allocator state"] dequeAssumptions
+  let cost := s!"{c.worker.cost.fixed}"
+  return operation "S-LIBRARY-041" "deque.make_contiguous" (withField spec "referenceInstructionBound" (encode cost))
+
 def deque? (p : Checked) (proc : CheckedProc) : Option Value :=
   match proc.decl.args.head?.map (fun s => s.ty) with
   | some (Ty.ref (.named "Deque" [.word])) => dequeRead p proc <|> dequeAcquire p proc <|> dequeIter p proc
-  | some (Ty.named "Deque" [.word]) => dequeRead p proc <|> dequePop p proc <|> dequeInto p proc <|> dequeSwap p proc <|> dequeReserve p proc <|> dequeInsert p proc <|> dequeRemove p proc <|> dequeRotate p proc
+  | some (Ty.named "Deque" [.word]) => dequeRead p proc <|> dequePop p proc <|> dequeInto p proc <|> dequeSwap p proc <|> dequeReserve p proc <|> dequeInsert p proc <|> dequeRemove p proc <|> dequeRotate p proc <|> dequeContiguous p proc
   | some (Ty.named "DequeIntoIter" [.word]) => dequePop p proc <|> dequeInto p proc
   | some Ty.word => dequeInit p proc
   | _ => none
