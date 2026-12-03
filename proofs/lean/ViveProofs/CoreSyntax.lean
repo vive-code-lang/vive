@@ -7,6 +7,8 @@ import ViveProofs.CoreSyntax.Preamble.Format
 import ViveProofs.CoreSyntax.Linked.Physical
 import ViveProofs.CoreSyntax.Layouts.Inference.Annotation
 import ViveProofs.CoreSyntax.Linked.Authority
+import ViveProofs.CoreSyntax.Protocol.Profile
+import ViveProofs.CoreSyntax.Protocol.Cut
 import ViveProofs.CoreSyntax.Frame.Cut
 import ViveProofs.CoreSyntax.Frame.Original
 import ViveProofs.CoreSyntax.Body.Position
@@ -135,6 +137,16 @@ applies to restored snapshots of standalone physical texts. The guarantee refers
 to the program supplied to the caller’s configuration function.
 `Schemas.inferred_iff` connects physical
 parameter inference to layout resolution for frame-free module sets.
+
+`Protocol.grants_iff` recognizes exactly the permutations of the
+canonical inspected grant list with the needed library imports.
+`roundtrip` and `exact_identity` connect the inspector to its reader.
+`Protocol.cut_iff` and `call_cut` describe explicit endpoint transfers
+and protocol sides, including the implicit left side. `capabilities_iff`
+characterizes all three boundaries of a physical signature. In a
+lexical header `Authority.success` and `refusal` recover exactly the
+input grants on inherited exits without extra markers. `Linked.Worker.authority`
+carries these judgments for the prepared source of each typed worker.
 
 `Layouts.Index.signatures_grounded` finds the declared slot or first
 non-vacant typed exit for every signature seed used by physical type

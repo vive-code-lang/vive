@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Std.GrantSyntax
 import Vive.Compiler.Load
 import Vive.Core.DebugInfo
 import Vive.Core.Declarations.Projection
@@ -20,15 +21,7 @@ def trials? : List String → Option (List String)
 def declarations (p : Checked) : Program :=
   { records := p.records, procs := p.procs.map (·.decl) }
 
-private def grants (g : IR.Grants) : List String :=
-  (if g.ends.tx then ["@tx"] else []) ++ (if g.ends.rx then ["@rx"] else []) ++
-  g.publication.toList.map (fun p => "@pub:" ++ match p with
-    | .root => "root" | .writer => "writer" | .reader => "reader"
-    | .granted => "granted" | .observed => "observed") ++
-  g.transaction.toList.map (fun t => "@txn:" ++ match t with
-    | .empty => "empty" | .settled => "settled"
-    | .live .fresh => "fresh" | .live .uncertain => "uncertain"
-    | .live .committed => "committed" | .live .abandoned => "abandoned")
+open Vive.Std.GrantSyntax (grantWords)
 
 structure Effects where
   faults : CallRestrictions
@@ -62,8 +55,8 @@ def Effects.report (e : Effects) (q : CheckedProc) (types : List Ty) : Value :=
     ("providerEffect",encode (q.decl.providerEffect.map (·.effect))),
     ("byteBankWrites",encode (e.byteBankWrites.getD q.decl.name [])),
     ("withoutRefusal", encode (e.withoutErr.contains q.decl.name)),
-    ("grants", object [("entry", encode (grants c.entry)), ("ok", encode (grants c.yes)),
-                       ("err", encode (grants c.no))])]
+    ("grants", object [("entry", encode (grantWords c.entry)), ("ok", encode (grantWords c.yes)),
+                       ("err", encode (grantWords c.no))])]
 
 private def origin (roots : LoanOrigin String (Option Nat)) : Value :=
   let kind := match roots with | .exact .. => "exact" | .alternatives .. => "any" | .product .. => "pair"
@@ -163,7 +156,7 @@ def sites (p : Checked) (q : CheckedProc) (e : Effects) (pcs : List Nat) :
     let line := q.decl.body[pc]!
     ⟨states[pc]!,held,object [("pc",encode pc),("location",encode line.location),("instruction",encode line.words),
       ("reachable",encode states[pc]!.isSome),("slots",encode (states[pc]!.map (frame source body))),
-      ("owners",encode (owners.map name)),("heldGrants",encode (held.map grants)),("unwindOnFault",encode unwind),
+      ("owners",encode (owners.map name)),("heldGrants",encode (held.map grantWords)),("unwindOnFault",encode unwind),
       ("obligations",encode (obligations.map (Declarations.requirement true))),
       ("call",encode (callAt p e q pc))]⟩
 
