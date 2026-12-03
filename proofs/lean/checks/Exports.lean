@@ -185,7 +185,7 @@ run_cmd
       (Thunk.pure (.ok c.cold.target))).isOk then throwError "validated a missing third lap"
 
 private def hoist := "proc mix in seed:word limit:word result?:word ok = result err =
-  locals i:word index:word scaled:word base:word high:word mask:word sample:word
+  locals lap:word i:word index:word scaled:word base:word high:word mask:word sample:word
   xor base seed 131072
   set result 1
   set i 0
@@ -201,7 +201,22 @@ loop:
   add index index 5
   add i i 1
   jump loop
-done: return ok
+done:
+  set lap 0
+outer:
+  lt lap 3 else finish
+  set i 0
+inner:
+  lt i limit else next
+  xor result result i
+  mul result result 29
+  add i i 1
+  jump inner
+next:
+  add lap lap 1
+  jump outer
+finish:
+  return ok
 end"
 
 run_cmd
@@ -215,8 +230,10 @@ run_cmd
   for fast in [true,false] do
     let macros := fun key => fast && key == "__OPTIMIZE__"
     for n in [0,1,8] do
-      let expected := (List.range n).foldl (fun total i => (total ^^^ mask ^^^ ((seed + i.toUInt64*5) * 8)) * 29) 1
-      let .returned true out := Exports.Motion.call c macros [seed.toNat,n] 0 caller 128
+      let first := (List.range n).foldl (fun total i => (total ^^^ mask ^^^ ((seed + i.toUInt64*5) * 8)) * 29) 1
+      let fold := fun (v : UInt64) => (List.range n).foldl (fun x i => (x ^^^ i.toUInt64) * 29) v
+      let expected := fold (fold (fold first))
+      let .returned true out := Exports.Motion.call c macros [seed.toNat,n] 0 caller 500
         | throwError "missing motion result"
       unless Exports.hostResult 0 true out == some expected do throwError "incorrect hoisted word"
   let raw ← IO.ofExcept (req.emit t.input "mix")
