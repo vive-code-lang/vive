@@ -4,9 +4,11 @@
 
 Run the real command and controlled startup failures against matching FFmpeg builds with SDL enabled.
 
+Use the variables from the [paired player setup](../README.md#build-and-compare).
+
 ```sh
 python3 ports/ffmpeg/play/upstream/application/check.py \
-  --stock "$STOCK/ffplay" --vive "$VIVE/ffplay" --sdl-prefix "$SDL" \
+  --stock "$STOCK/ffplay" --vive "$VIVE/ffplay" --sdl-prefix "$SDL_PREFIX" \
   --out "$WORK/application"
 ```
 

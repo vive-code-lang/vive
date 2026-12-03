@@ -21,10 +21,13 @@ Use the configured FFmpeg 8.1.1 stock build with its default codecs enabled.
 The private fixtures link twice against the original and transformed muxer
 translation units to compare ownership, error results and log output.
 
+Follow the [command test setup](../README.md#prepare-command-tests) to set `STOCK` and `WORK`.
+
 ```sh
-python3 ports/ffmpeg/fftools/qualify.py --stock-build "$stock" --out "$candidate" \
+CHECKED="$WORK/mux_output"
+python3 ports/ffmpeg/fftools/qualify.py --stock-build "$STOCK" --out "$CHECKED" \
   ffmpeg_mux ffmpeg_mux_output ffmpeg_mux_timestamps
-python3 ports/ffmpeg/fftools/mux_output/check.py "$stock/ffmpeg" "$candidate/ffmpeg"
-python3 ports/ffmpeg/fftools/mux_output/check_native.py "$stock" "$candidate"
-python3 ports/ffmpeg/fftools/mux_output/check_lifecycle.py "$stock" "$candidate"
+python3 ports/ffmpeg/fftools/mux_output/check.py "$STOCK/ffmpeg" "$CHECKED/ffmpeg"
+python3 ports/ffmpeg/fftools/mux_output/check_native.py "$STOCK" "$CHECKED"
+python3 ports/ffmpeg/fftools/mux_output/check_lifecycle.py "$STOCK" "$CHECKED"
 ```

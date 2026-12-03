@@ -2,19 +2,25 @@
 
 `vive-ffprobe` lists packets from a local file or stdin as JSON. The checked Vive program calls libavformat once per packet, selects rows by stream index, stops at a packet limit, and releases the packet and input. The executable links directly to the configured FFmpeg libraries.
 
-Run these commands from the repository root with an existing pinned FFmpeg 8.1.1 build.
+Use this program to list packet metadata for a format enabled in an FFmpeg 8.1.1 library build. For stream, chapter or format reports, [choose a different probe](../probe/README.md).
+
+## List one packet
+
+Prepare the [pinned stock libraries](../transcode/README.md#build-a-linked-client) and the [100 ms mono WAVE fixture](../probe/README.md#standalone-vive-ffprobe). Keep `WORK` set to the fixture directory, then run the following from the repository root. The packet-listing and standalone probes live in separate output directories.
 
 ```sh
-python3 ports/ffmpeg/packet_probe/build.py
-ports/ffmpeg/packet_probe/build/vive-ffprobe -show_packets -of json input.mp4
-ports/ffmpeg/packet_probe/build/vive-ffprobe -show_packets -of json \
-    -select_streams 1 -read_intervals '%+#3' -i input.mp4
-cat input.flac | ports/ffmpeg/packet_probe/build/vive-ffprobe -show_packets -of json -
+STOCK="$PWD/.research-cache/ffmpeg/vive-media-builtin/stock"
+python3 ports/ffmpeg/packet_probe/build.py --ffmpeg-build "$STOCK" --output "$WORK/packet/vive-ffprobe"
+"$WORK/packet/vive-ffprobe" -show_packets -of json -read_intervals '%+#1' "$WORK/silence.wav"
 ```
 
-The default library directory is `.research-cache/ffmpeg/vive-media-builtin/vive`. Pass `--ffmpeg-build` to use another configured FFmpeg 8.1.1 build, including the stock control. Pass `--native-c` to choose a Core compiler. The build grants foreign authority only to [demux.vive](demux.vive).
+The first packet starts at tick 0. It holds 512 samples (1,024 bytes). The `packets` array contains a single row.
 
-This is the libavformat-backed packet-listing executable. The separate [standalone probe](../probe/README.md) uses checked container readers and supports stream, chapter, format and packet sections within its documented profiles.
+```json
+{"stream_index":0,"pts":0,"dts":0,"duration":512,"size":"1024","flags":"K__"}
+```
+
+Pass `--ffmpeg-build` the `vive` library directory to exercise a [paired build](../upstream/media.md#build-and-compare). The default path is `.research-cache/ffmpeg/vive-media-builtin/vive`. The build grants foreign authority to [demux.vive](demux.vive).
 
 ## Packet profile
 
@@ -37,8 +43,8 @@ Two language boundaries are visible in this port. The foreign ABI represents a n
 ## Qualification
 
 ```sh
-python3 ports/ffmpeg/packet_probe/check.py
-python3 ports/ffmpeg/packet_probe/check.py --sanitize
+python3 ports/ffmpeg/packet_probe/check.py --ffmpeg-build "$STOCK" --stock-build "$STOCK" --report "$WORK/packets.json"
+python3 ports/ffmpeg/packet_probe/check.py --ffmpeg-build "$STOCK" --stock-build "$STOCK" --sanitize --report "$WORK/packets-san.json"
 ```
 
 The checker builds the production and instrumented binaries from the same sources. It compares the six-field decoded JSON projection with pinned stock ffprobe on an interleaved MPEG-4/AAC MP4 with reordered and negative timestamps, FLAC, timestamp-less Annex B H.264, a valid empty WAVE, invalid inputs, stdin, filters and early stops. The stock oracle ignores side data outside this profile. Test instrumentation tracks each native handle, holds a temporary reference to the real packet data, and verifies that the reference count falls during payload release. The shell must be physically empty before reading or freeing it. It injects failures at open, discovery, allocation, read, projection, payload release, output and destruction. Closing stdout before the first row exercises a real OS write error. The compiler rejects double consumption, a missing shell release, implicit disposal, forged packets and export from an unauthorized module.

@@ -1,22 +1,20 @@
 # Checked media playback with SDL2
 
-For the full upstream FFplay executable and its Surface workers, see [the upstream player](upstream/README.md).
+`vive-ffplay` plays integer PCM WAVE and native FLAC through SDL2. On Apple arm64 and Linux x86-64 it can also display progressive 8-bit YUV4MPEG2 with the checked color converter. For multiplexed media or other configured formats, build the [upstream FFplay command](upstream/README.md). [WAVE reader](../wave/README.md) · [FLAC decoder](../flac_decode.md) · [Y4M input](../upstream/y4m.md)
 
-The audio codec profiles are documented under [WAVE](../wave/README.md) and [FLAC decode](../flac_decode.md); video input uses [YUV4MPEG2](../upstream/y4m.md). Playback qualification covers the selected SDL backend, not physical devices.
+## Play a file
 
-`vive-ffplay` plays integer PCM WAVE and native FLAC on an SDL2 audio device. On Apple arm64 and Linux x86-64, it presents progressive eight-bit YUV4MPEG2 frames using the checked planar converter. It reads regular files or standard input and produces no encoded output. Use `-autoexit` to return after playback. Without it the event loop waits at EOF until quit.
+With the [Core toolchain](../../../core/README.md), SDL2 development files, `pkg-config` and a C compiler, run the following from the repository root. The example sends the [100 ms WAVE fixture](../probe/README.md#standalone-vive-ffprobe) to a dummy device. Use the same shell so `WORK` points to the fixture directory.
 
 ```sh
-W=.research-cache/ffmpeg/ffplay-workload
-python3 ports/ffmpeg/play/reference.py --out "$W"
-python3 ports/ffmpeg/play/build.py --native-c core/.lake/build/bin/nativeC \
-  --sdl-prefix "$W/sdl" --out "$W/player"
-"$W/player/vive-ffplay" -nodisp -autoexit -ss 250ms -t 1 -f wav music.wav
-"$W/player/vive-ffplay" -autoexit -an -f yuv4mpegpipe pictures.y4m
-cat music.flac | "$W/player/vive-ffplay" -nodisp -autoexit -f flac -
+python3 ports/ffmpeg/play/build.py --out "$WORK/player"
+PLAYER="$WORK/player/vive-ffplay"
+SDL_AUDIODRIVER=dummy "$PLAYER" -nodisp -autoexit -f wav "$WORK/silence.wav"
 ```
 
-The first command builds unmodified FFplay 8.1.1 from the existing pinned FFmpeg archive and SDL 2.32.10 in the ignored directory. Supply `--sdl-prefix` to reuse an exact installation or `--sdl-tar` for an existing release archive. `build.py` also accepts ordinary SDL2 through `pkg-config`. On Apple arm64 and Linux x86-64 the default video build uses the checked Surface color procedure and links only SDL2 and system libraries. `--audio-only` omits video. On other hosts, `--reference-dir "$W"` enables video using libswscale from the matched stock build. The portable scalar implementation has separate qualification from architecture-specific SIMD rounding. `SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software` selects the two real headless backends used in the tests. Normal invocation asks SDL for the platform's default devices. [FFmpeg source pin](https://github.com/FFmpeg/FFmpeg/tree/239f2c733de417201d7ad3b3b8b0d9b63285b2b1), [SDL source pin](https://github.com/libsdl-org/SDL/tree/5d249570393f7a37e037abf22cd6012a4cc56a71).
+`-autoexit` returns when the player has drained the audio. Omit it to keep the event loop open at EOF. To hear a file on the default audio device, run `"$PLAYER" -nodisp -autoexit music.wav`. For a video file, run `"$PLAYER" -autoexit -an -f yuv4mpegpipe pictures.y4m`. For FLAC on stdin, run `"$PLAYER" -nodisp -autoexit -f flac - < music.flac`.
+
+The build prints the SDL version and video mode. Supply `--sdl-prefix PATH` for a custom SDL2 installation. `--audio-only` omits video. On hosts without the checked color converter, `--reference-dir PATH` uses libswscale from the [reference build](#reproduce-the-comparisons). For headless video, set `SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software`.
 
 ## Supported controls
 
@@ -36,14 +34,21 @@ The [video input](video_input.vive) reads Y4M metadata, computes seek offsets an
 
 ## Reproduce the comparisons
 
+The comparison uses a stock FFplay with SDL 2.32.10 and a stock FFmpeg encoder to create FLAC fixtures. The reference builder downloads the pinned sources when needed and uses CMake and Ninja for SDL. Supply `--sdl-prefix` for an existing SDL 2.32.10 installation or `--sdl-tar` for its archive. [FFmpeg pin](https://github.com/FFmpeg/FFmpeg/tree/239f2c733de417201d7ad3b3b8b0d9b63285b2b1) · [SDL pin](https://github.com/libsdl-org/SDL/tree/5d249570393f7a37e037abf22cd6012a4cc56a71)
+
 ```sh
+W="$PWD/.research-cache/ffmpeg/ffplay-workload"
+python3 ports/ffmpeg/reference.py
+ENCODER="$PWD/.research-cache/ffmpeg/build/ffmpeg"
+python3 ports/ffmpeg/play/reference.py --out "$W"
+python3 ports/ffmpeg/play/build.py --sdl-prefix "$W/sdl" --reference-dir "$W" --out "$W/player"
 python3 ports/ffmpeg/play/check.py --stock "$W/stock/ffplay" --vive "$W/player/vive-ffplay" \
-  --encoder /path/to/pinned/n8.1.1/ffmpeg --sdl-prefix "$W/sdl" --video \
+  --encoder "$ENCODER" --sdl-prefix "$W/sdl" --video \
   --out "$W/test" --report "$W/qualification.json"
 python3 ports/ffmpeg/play/build.py --native-c core/.lake/build/bin/nativeC --sanitize \
   --sdl-prefix "$W/sdl" --reference-dir "$W" --out "$W/player-san"
 python3 ports/ffmpeg/play/check.py --stock "$W/stock/ffplay" --vive "$W/player-san/vive-ffplay" \
-  --encoder /path/to/pinned/n8.1.1/ffmpeg --sdl-prefix "$W/sdl" --video --sanitize \
+  --encoder "$ENCODER" --sdl-prefix "$W/sdl" --video --sanitize \
   --out "$W/test-san" --report "$W/sanitize.json"
 python3 ports/ffmpeg/play/measure.py --stock "$W/stock/ffplay" --vive "$W/player/vive-ffplay" \
   --sdl-prefix "$W/sdl" --fixtures "$W/test" --qualification "$W/qualification.json" \

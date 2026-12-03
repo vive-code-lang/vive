@@ -19,15 +19,15 @@ libavutil primitives. The adapters project private C fields and call those APIs.
 The checked output path chooses when to record the filter timestamps carried in
 each frame's `FrameData`.
 
-Set `stock` to the configured native build directory and `out` to a scratch
-directory, then run from the repository root.
+Follow the [command test setup](../README.md#prepare-command-tests) to set `STOCK` and `WORK`.
 
 ```sh
-python3 ports/ffmpeg/fftools/qualify.py --stock-build "$stock" --out "$out" ffmpeg_filtergraph
-python3 ports/ffmpeg/fftools/filtergraph/check.py "$stock/ffmpeg" "$out/ffmpeg"
-python3 ports/ffmpeg/fftools/filtergraph/check_pads.py "$stock" "$out"
-python3 ports/ffmpeg/fftools/filtergraph/check_processing.py "$stock/ffmpeg" "$out/ffmpeg"
-python3 ports/ffmpeg/fftools/filtergraph/check_latency.py "$stock" "$out"
+CHECKED="$WORK/filtergraph"
+python3 ports/ffmpeg/fftools/qualify.py --stock-build "$STOCK" --out "$CHECKED" ffmpeg_filtergraph
+python3 ports/ffmpeg/fftools/filtergraph/check.py "$STOCK/ffmpeg" "$CHECKED/ffmpeg"
+python3 ports/ffmpeg/fftools/filtergraph/check_pads.py "$STOCK" "$CHECKED"
+python3 ports/ffmpeg/fftools/filtergraph/check_processing.py "$STOCK/ffmpeg" "$CHECKED/ffmpeg"
+python3 ports/ffmpeg/fftools/filtergraph/check_latency.py "$STOCK" "$CHECKED"
 ```
 
 The latency check observes the two filter timestamps on real output packets and

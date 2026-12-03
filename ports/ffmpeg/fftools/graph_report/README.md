@@ -21,9 +21,12 @@ Run the comparison against a configured FFmpeg 8.1.1 build with its default
 formats and filters. The qualification command links copies of the changed
 objects with the stock build's remaining libraries.
 
+Follow the [command test setup](../README.md#prepare-command-tests) to set `STOCK` and `WORK`.
+
 ```sh
-python3 ports/ffmpeg/fftools/qualify.py --stock-build "$stock" --out "$checked" ffmpeg_graph_report ffprobe
-python3 ports/ffmpeg/fftools/graph_report/check.py "$stock" "$checked"
+CHECKED="$WORK/graph_report"
+python3 ports/ffmpeg/fftools/qualify.py --stock-build "$STOCK" --out "$CHECKED" ffmpeg_graph_report ffprobe
+python3 ports/ffmpeg/fftools/graph_report/check.py "$STOCK" "$CHECKED"
 ```
 
 The suite compares six command graphs byte-for-byte in all nine formats.

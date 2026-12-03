@@ -1,19 +1,37 @@
 # Video decoding and QOI encoding with `vive-ffmpeg`
 
-For the tested codec boundaries, see [QOI registration](../upstream/QOI.md), [QuickTime Animation decoder](../upstream/qtrle.md), and [PNG input](../png_file.md). The FFmpeg-linked command still relies on the configured upstream decoder for each selected input.
+The linked `vive-ffmpeg` reads the first video stream from a file or pipe and writes frames in display order. For raw output, select the stream's decoded pixel format (`rgb24` or `yuv420p`). For QOI output, supply a video that decodes to RGB24. Vive selects the stream, owns packets and frames across codec calls, and drains delayed pictures at EOF. The linked FFmpeg libraries supply the available demuxers and decoders. [Driver and failure behavior](driver.md)
 
-The optional FFmpeg-linked build accepts an automatically detected local input, chooses its first video stream, and writes frames in display order. It can emit raw RGB24 or YUV420P, or encode native RGB24 as a sequence of QOI images. The checked Vive program drives demux, decoder submission, retry, receive and flush. FFmpeg supplies demuxers and native decoders. The plain standalone build keeps its format-specific commands and requires no FFmpeg libraries.
+## Build a linked client
+
+The [Matroska stream copy](../remux/README.md), [Y4M encoder](../encode/README.md) and [MPEG-4 recoder](../recode/README.md) use the same build. From the repository root, [prepare the pinned FFmpeg 8.1.1 archive and Core exporter](../upstream/README.md#prepare-the-source-and-compiler). The `builtin` profile enables the `fd` protocol used for named files, the `pipe` protocol used for standard I/O, and the required codecs. Skip the first command if you already have this stock build. Keep the configured build directory, including its Makefile, source and archives. The client uses its link flags. [Link recipe](../upstream/avclient.py)
 
 ```sh
-SUITE=.research-cache/ffmpeg/vive-media-twelve-builtin
-PROGRAMS=.research-cache/ffmpeg/linked
-(cd core && lake build nativeC)
-python3 ports/ffmpeg/build.py --ffmpeg-build "$SUITE/vive" --out "$PROGRAMS"
-"$PROGRAMS/vive-ffmpeg" -i input.mov -map 0:v:0 -pix_fmt rgb24 -f rawvideo video.rgb
-cat faststart.mp4 | "$PROGRAMS/vive-ffmpeg" -i - -pix_fmt yuv420p -frames:v 3 -f rawvideo -
-"$PROGRAMS/vive-ffmpeg" -i input.mov -vf hflip -pix_fmt rgb24 -f rawvideo flipped.rgb
-"$PROGRAMS/vive-ffmpeg" -i animation.mov -vf hflip -c:v qoi -f image2pipe - > frames.qoi-stream
+python3 ports/ffmpeg/upstream/media_build.py --profile builtin --mode stock
+WORK=$(mktemp -d)
+STOCK="$PWD/.research-cache/ffmpeg/vive-media-builtin/stock"
+FFMPEG_BUILD="$STOCK"
+APP="$WORK/client/vive-ffmpeg"
+python3 ports/ffmpeg/build.py --ffmpeg-build "$FFMPEG_BUILD" --out "$WORK/client"
 ```
+
+`STOCK` names the directory containing the original `ffmpeg` and `ffprobe` used for comparisons. If you built a [paired release](../upstream/media.md#build-and-compare), set `FFMPEG_BUILD` to its `vive` directory before building to exercise the registered providers. The client and diagnostic examples use these variables in the same shell. Build `vive` alongside `nativeC` in `core/` for the compiler ownership checks. The [standalone build](../README.md#build-and-run) has its own format-specific commands.
+
+## Decode a clip
+
+Generate a three-frame, 64 × 48 MPEG-4 clip with the stock encoder, decode it with both commands and compare the raw Y, U and V planes. At 8 bits per sample, each 4:2:0 frame occupies 4,608 bytes. A successful comparison is silent and the byte count is 13,824.
+
+```sh
+"$STOCK/ffmpeg" -v error -f lavfi -i testsrc2=size=64x48:rate=24 -frames:v 3 -c:v mpeg4 "$WORK/clip.mkv"
+"$APP" -i "$WORK/clip.mkv" -pix_fmt yuv420p -f rawvideo "$WORK/vive.yuv"
+"$STOCK/ffmpeg" -v error -i "$WORK/clip.mkv" -pix_fmt yuv420p -f rawvideo "$WORK/stock.yuv"
+cmp "$WORK/vive.yuv" "$WORK/stock.yuv"
+wc -c < "$WORK/vive.yuv"
+```
+
+For a native RGB24 movie, run `"$APP" -i input.mov -vf hflip -c:v qoi -f image2pipe frames.qoi-stream` to write a sequence of flipped QOI images. [QOI registration](../upstream/QOI.md) · [QuickTime Animation decoder](../upstream/qtrle.md) · [PNG input](../png_file.md)
+
+## Input and output behavior
 
 `-map 0:v:0` is the default. `-frames:v 0` creates an empty output for a valid video stream without reading any packets. A named output must be new unless `-y` is supplied. `-` selects stdin or stdout. The input demuxer determines whether that format can stream over stdin. Pixel format must match the decoded frame. [Checked driver and failure behavior](driver.md) · [How to build the paired FFmpeg libraries](../upstream/media.md)
 

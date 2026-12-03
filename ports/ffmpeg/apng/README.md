@@ -23,7 +23,7 @@ The encoder reuses the static PNG writer for each patch. Checked APNG code emits
 
 ## Reproduce
 
-Use an ordinary-source `nativeC` built from Core commit `fc5d5d5307b5efda65744ae73528238c06740a34`. The FFmpeg codeload archive for commit `239f2c733de417201d7ad3b3b8b0d9b63285b2b1` must be present at `.research-cache/ffmpeg/n8.1.1.tar.gz`. The preparation command downloads the five public APNG FATE inputs, builds stock and the registered scanline profile, and runs all seven applicable upstream targets. The test command builds the standalone driver and compares pixels and clocks with both binaries. [FATE assets](https://fate-suite.ffmpeg.org/apng/) · [Pinned FATE cases](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/tests/fate/apng.mak)
+For a local round-trip, use the [two-frame CLI example](CLI.md#round-trip-two-frames). The retained FATE run used the Core exporter at `fc5d5d5307b5efda65744ae73528238c06740a34`. For a fresh comparison, build `nativeC` from the checkout you are testing and follow the [pinned archive setup](../upstream/media.md) to obtain `.research-cache/ffmpeg/n8.1.1.tar.gz`. Run the commands below from the repository root. The preparation command downloads the five public APNG FATE inputs, builds stock and the registered scanline profile, and runs all seven applicable upstream targets. The test command builds the standalone driver and compares pixels and clocks with both binaries. [FATE assets](https://fate-suite.ffmpeg.org/apng/) · [Pinned FATE cases](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/tests/fate/apng.mak)
 
 ```sh
 case_dir=$PWD/.research-cache/ffmpeg/apng-fate

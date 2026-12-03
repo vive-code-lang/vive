@@ -16,3 +16,12 @@ signal registration order, variadic benchmark messages and a controlled Win32
 console API. On Darwin it also runs FFmpeg's Linux registration path through
 the host's POSIX `sigaction` API. [check.py](check.py) compares actual media
 and the benchmark phases emitted by the two executables.
+
+Follow the [command test setup](../README.md#prepare-command-tests) to set `STOCK` and `WORK`.
+
+```sh
+CHECKED="$WORK/process_control"
+python3 ports/ffmpeg/fftools/qualify.py --stock-build "$STOCK" --out "$CHECKED" ffmpeg_process_control
+python3 ports/ffmpeg/fftools/process_control/check.py "$STOCK/ffmpeg" "$CHECKED/ffmpeg"
+python3 ports/ffmpeg/fftools/process_control/check_native.py "$STOCK" "$CHECKED"
+```

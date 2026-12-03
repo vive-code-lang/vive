@@ -6,10 +6,12 @@ A session under construction has no read thread and its packet queues have no pa
 
 Build matching stock and registered FFplay binaries with SDL2, Matroska, raw video, signed-16 PCM and SubRip support. Run the lifecycle qualification from the repository root. The observer relinks each configured `ffplay.c` with the same native objects and records resource creation and release on the main thread.
 
+Use the variables from the [paired player setup](../README.md#build-and-compare).
+
 ```sh
 python3 ports/ffmpeg/play/upstream/session/check.py \
   --stock "$STOCK/ffplay" --vive "$VIVE/ffplay" --encoder "$STOCK/ffmpeg" \
-  --sdl-prefix "$SDL" --out "$WORK/session"
+  --sdl-prefix "$SDL_PREFIX" --out "$WORK/session"
 ```
 
 The report retains stock signals on injected allocation failures and independently checks that the Surface session reports refusal and releases every acquired resource. The ordinary playback comparison is in the [reader qualification](../reader/check.py).

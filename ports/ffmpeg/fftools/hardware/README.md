@@ -10,13 +10,13 @@ Libavutil supplies device type names, dictionary decoding, allocation, buffer
 references, and the native driver constructors. The checked parser chooses
 between direct and derived creation and owns the corresponding cleanup paths.
 
-Set `stock` to a configured FFmpeg build and `out` to a scratch directory,
-then run from the repository root.
+Follow the [command test setup](../README.md#prepare-command-tests) to set `STOCK` and `WORK`.
 
 ```sh
-python3 ports/ffmpeg/fftools/qualify.py --stock-build "$stock" --out "$out" ffmpeg_hw
-python3 ports/ffmpeg/fftools/hardware/check.py "$stock/ffmpeg" "$out/ffmpeg"
-python3 ports/ffmpeg/fftools/hardware/check_native.py "$stock" "$out"
+CHECKED="$WORK/hardware"
+python3 ports/ffmpeg/fftools/qualify.py --stock-build "$STOCK" --out "$CHECKED" ffmpeg_hw
+python3 ports/ffmpeg/fftools/hardware/check.py "$STOCK/ffmpeg" "$CHECKED/ffmpeg"
+python3 ports/ffmpeg/fftools/hardware/check_native.py "$STOCK" "$CHECKED"
 ```
 
 The first suite compares the actual hardware and device listings, invalid

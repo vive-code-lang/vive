@@ -29,7 +29,10 @@ Run from the repository root with a configured and built stock FFmpeg tree.
 The default-featured checks use the native codecs, muxers and ffprobe from that
 build.
 
+Follow the [command test setup](../README.md#prepare-command-tests) to set `STOCK` and `WORK`.
+
 ```sh
+CHECKED="$WORK/mux_open"
 python3 ports/ffmpeg/fftools/qualify.py --stock-build "$STOCK" --out "$CHECKED" \
   ffmpeg_mux_open ffmpeg_mux_queue_plan ffmpeg_stream_selection
 python3 ports/ffmpeg/fftools/mux_open/check.py "$STOCK/ffmpeg" "$CHECKED/ffmpeg" --audio

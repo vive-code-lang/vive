@@ -1,21 +1,56 @@
 # FFprobe
 
-Use the [registered FFprobe](registered/README.md) for the full upstream command and the formats, decoders and protocols enabled in your FFmpeg build. The standalone executable below reads its supported formats with the checked Vive media readers and the system C runtime.
+Three programs expose probe commands. Choose one by the fields you need and the libraries available at runtime.
+
+| You need | Build | Reader |
+| --- | --- | --- |
+| WAVE, AIFF or Matroska metadata, including chapters and packet bytes | [Standalone `vive-ffprobe`](#standalone-vive-ffprobe) | Checked Vive readers, system libraries |
+| Six packet fields from a stream in any configured container | [Packet-listing `vive-ffprobe`](../packet_probe/README.md) | FFmpeg demuxers, checked packet loop |
+| The full FFprobe CLI, including decoded frames | [Registered `ffprobe`](registered/README.md) | FFmpeg demuxers and codecs, Surface reporting |
+
+The standalone and packet-listing builds both produce an executable named `vive-ffprobe`. Use its build path in scripts.
 
 ## Standalone Vive ffprobe
 
-`vive-ffprobe` prints packet, stream, chapter and format records for Matroska MPEG-4 Part 2, AVC, PCM S16LE and FLAC, for integer PCM or G.711 WAVE, and for PCM AIFF and AIFF-C. It runs the checked Vive container readers and codec-header and timing procedures. The executable reads the input directly and requires only the system C runtime. Stock FFmpeg is used to generate fixtures and compare output during tests.
+From the repository root, build the [Core exporter](../../../core/README.md) and the standalone probe. Python's standard library can create an input with a known duration. This example writes 800 mono, 16-bit samples at 8,000 samples per second.
 
 ```sh
-python3 ports/ffmpeg/probe/build.py --native-c "$NATIVEC" --out "$WORK/probe"
-"$WORK/probe/vive-ffprobe" -v error -show_format -show_streams -show_packets -of json input.mkv
-"$WORK/probe/vive-ffprobe" -show_chapters -show_error -of json input.wav
-"$WORK/probe/vive-ffprobe" -select_streams a:0 -show_entries packet=pts_time,duration_time,size,pos -of json pipe:0 < input.wav
+(cd core && lake build nativeC)
+WORK=$(mktemp -d)
+python3 ports/ffmpeg/probe/build.py --out "$WORK/probe"
+PROBE="$WORK/probe/vive-ffprobe"
+python3 - "$WORK/silence.wav" <<'PYTHON'
+import sys
+import wave
+
+with wave.open(sys.argv[1], 'wb') as audio:
+    audio.setparams((1, 2, 8000, 0, 'NONE', 'not compressed'))
+    audio.writeframes(bytes(1600))
+PYTHON
+"$PROBE" -v error -show_entries stream=codec_name,sample_rate,duration -of json "$WORK/silence.wav"
 ```
 
-`-show_entries` selects packet, stream, chapter, format and error fields, including `stream_tags`, `chapter_tags`, `format_tags` and `stream_disposition`. `-count_packets` fills `nb_read_packets`, and `-show_data` prints FFmpeg-style hex and ASCII for packet or codec-private bytes. `-select_streams` accepts a global stream index, `v` or `a`, and a type-relative index such as `a:1`. The default writer prints bracketed sections. Select `-of json`, `-of compact`, or `-of csv` for JSON or delimited rows. `-of flat` emits fully qualified keys. `-of ini` groups them under section headers. Both accept `h=0` to omit array names, and flat accepts a one-byte separator such as `-of flat=s=/`. Compact and CSV accept separator, field-name, section-name and escape options. The default writer accepts `nokey` and `noprint_wrappers`. `-show_optional_fields` accepts `auto`, `never`, and `always`. The probe buffers files and stdin before publishing its result. A refused input exits with a nonzero status. `-show_error` includes the negative error code and message in the chosen writer.
+The first `streams` entry reports `codec_name` as `"pcm_s16le"`, `sample_rate` as `"8000"` and `duration` as `"0.100000"`. Use `-show_packets` to inspect individual packets or `pipe:0` to read stdin. The probe buffers the input before publishing its report. A refused input exits with a nonzero status. Add `-show_error` to include the error code and message.
 
-Surface parses the command line, selects streams and renders text, including metadata with invalid UTF-8 and packet hex dumps. JSON supports both its indented layout and `-of json=c=1`. XML writes nested elements and escaped attributes. Select `-of xml=q=1` for qualified document names or `-of xml=x=1` for schema-strict output. [Option parser](options.vive) · [Text rendering](text.vive) · [Section formatting](formatter.vive)
+## Select fields and format the report
+
+| Option | Effect |
+| --- | --- |
+| `-show_entries SECTION=FIELDS` | Selects packet, stream, chapter, format or error fields, including `stream_tags`, `chapter_tags`, `format_tags` and `stream_disposition`. |
+| `-select_streams SPEC` | Selects an absolute stream index, all video (`v`), all audio (`a`) or a type-relative index such as `a:1`. |
+| `-count_packets` | Populates `nb_read_packets`. |
+| `-show_data` | Prints packet payloads and codec-private bytes in hex and ASCII. |
+| `-show_optional_fields MODE` | Chooses `auto`, `never` or `always`. |
+| `-of default` | Bracketed sections, with optional `nokey` or `noprint_wrappers`. |
+| `-of json` or `-of xml` | JSON defaults to indentation (`json=c=1` for compact records). XML can qualify document names (`xml=q=1`) or produce schema-strict output (`xml=x=1`). |
+| `-of compact` or `-of csv` | Delimited rows with separator, field-name, section-name and escape options. |
+| `-of flat` or `-of ini` | Qualified keys or grouped sections. Both accept `h=0` to omit array names. Flat accepts a one-byte separator such as `flat=s=/`. |
+
+Surface parses the options and renders text, including invalid UTF-8 metadata and packet hex dumps. [Option parser](options.vive) · [Text rendering](text.vive) · [Section formatting](formatter.vive)
+
+## Supported records and containers
+
+The reader supports Matroska with MPEG-4 Part 2, AVC, PCM S16LE or FLAC, WAVE with integer PCM or G.711, and PCM AIFF or AIFF-C.
 
 | Section | Fields covered |
 | --- | --- |
@@ -28,14 +63,17 @@ Timing fields can be absent. For example, unseekable WAVE with no declared sampl
 
 AIFF uses its checked FORM, chunk, COMM, SSND, layout and PCM packet readers. It reports the COMM frame count as the stream duration and exposes the physical PCM independently. That matters for zero-count headers, open-ended FORM or SSND sizes, and a final fractional sample. Files can seek back to sound that precedes COMM and can read text or channel layouts after sound. A pipe requires COMM first and finishes header discovery at SSND. The regular stock AIFF mux writes a zero FORM length on nonseekable output, which neither probe admits as a valid AIFF file. Vive’s explicit finite-pipe writer emits the same usable bytes as seekable stock output. The supported AIFF encodings are signed 8/16/24/32-bit big-endian PCM, signed 16-bit little-endian, unsigned 8-bit, and big-endian float32/float64. [Checked AIFF reader](../aiff/README.md)
 
-For container admission and packet behavior, see the [Matroska reader](../matroska/README.md), [WAVE reader](../wave/README.md), and [AIFF reader](../aiff/README.md). This executable is separate from the [libavformat-backed packet probe](../packet_probe/README.md), which has a different command profile and dependency boundary.
+For container admission and packet behavior, see the [Matroska reader](../matroska/README.md), [WAVE reader](../wave/README.md), and [AIFF reader](../aiff/README.md).
 
 ## Independent checks
 
+The differential uses a [pinned stock FFmpeg build](../upstream/media.md) with `--profile builtin --mode stock` to generate fixtures and reference reports. Use the same shell as the standalone build above.
+
 ```sh
+STOCK="$PWD/.research-cache/ffmpeg/vive-media-builtin/stock"
 python3 ports/ffmpeg/probe/check.py --writers --codecs --sections --hierarchy --app "$WORK/probe/vive-ffprobe" \
   --stock "$STOCK" --work "$WORK/probe-fixtures" --report "$WORK/probe.json"
-python3 ports/ffmpeg/probe/build.py --native-c "$NATIVEC" --out "$WORK/probe-sanitized" --sanitize
+python3 ports/ffmpeg/probe/build.py --out "$WORK/probe-sanitized" --sanitize
 python3 ports/ffmpeg/probe/check.py --writers --codecs --sections --hierarchy --app "$WORK/probe-sanitized/vive-ffprobe" \
   --stock "$STOCK" --work "$WORK/probe-fixtures-sanitized" --report "$WORK/probe-sanitized.json"
 ```
