@@ -17,24 +17,14 @@ private def partialBits (plan : Plan p) (r : Reduction) (fitted : Bool) :=
     let bits := storageBits (cap * plan.groupWidth)
     if fitted then max 32 bits else bits
 
-/-- Clip to the physical byte streams, then run their selected transfer, map
-or validation groups. The source header resumes at the first unprocessed lap. -/
-private def ordered (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → String) (arg : Arg → String) (admittedByteLoans := false) (namePrefix := "") : String := Id.run do
+/-- Run a fitted or staged group and publish the last lap's register values.
+    The caller advances the cursors once the group has committed. -/
+private def group (plan : Plan p) (writes : Array (Nat × Value))
+    (place : Nat → String) (arg : Arg → String) (namePrefix count : String) : Array String := Id.run do
+  let mut lines := #[]
   let compact := plan.compactionWidth?
   let groupWidth := compact.getD plan.groupWidth
-  let idx := arg (.reg plan.counter)
-  let stop := arg plan.limit
   let extent := fun view => s!"(uint64_t){place view}.len"
-  let mut lines : Array String := #["{", s!"  uint64_t lane_count = {idx} < {stop} ? {stop} - {idx} : 0;"]
-  for span in plan.spans do
-    lines := lines.push (span.cClipPrefix arg (extent span.view))
-  if let some transfer := plan.transfer then
-    let address := fun (s : Span) => s!"{place s.view}.data + {s.indexExpr arg}"
-    let width := transfer.source.layout.bytes
-    lines := lines ++ #["  if (lane_count > 1) {", "    const uint64_t skip = lane_count - 1;",
-      s!"    vv_copy_ordered({address transfer.destination}, {address transfer.source}, (size_t)(skip * {width}), {width}, false);"]
-    for i in plan.cursors do lines := lines.push s!"    {place i} += skip;"
-    return String.intercalate "\n" (lines ++ #["  }", "}"]).toList
   let narrow := SignedLanes.ranges? plan
   let exprs : Syntax := {
     word := arg, binary := fun op x y => C.binary op ("(uint64_t)(" ++ x ++ ")") ("(uint64_t)(" ++ y ++ ")") namePrefix, compare := C.compare,
@@ -47,24 +37,6 @@ private def ordered (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat
   let total := plan.fittedMap || plan.fittedReduction
   let fitted := total && compact.isNone
   let period? := plan.samplePeriod?
-  if let some period := period? then
-    lines := lines.push s!"  lane_count -= lane_count % {period};"
-  let limit := if fitted then (plan.reductions.toList.filterMap fun r =>
-      r.lapLimit? plan (partialBits plan r true)).min? else none
-  let count := if limit.isSome then "lane_batch" else if fitted then "lane_count" else toString groupWidth
-  if let some cap := limit then
-    lines := lines ++ #["  while (lane_count) {",
-      s!"      const uint64_t lane_batch = lane_count < UINT64_C({cap}) ? lane_count : UINT64_C({cap});"]
-  else if fitted then
-    let separate := if plan.stridedMapCandidate then
-      plan.cSeparationTests "lane_count" place arg admittedByteLoans
-      else []
-    let guards := String.intercalate " && " ("lane_count" :: separate)
-    lines := lines.push (s!"  if ({guards})" ++ " {")
-  else
-    let separate := plan.cSeparationTests "lane_count" place arg admittedByteLoans
-    let guard := String.intercalate " && " (s!"lane_count >= {groupWidth}" :: separate)
-    lines := lines ++ #["  if (" ++ guard ++ ") {", s!"    while (lane_count >= {groupWidth})" ++ " {"]
   let fields := plan.body.fields.toList.zipIdx
   let staged := fun i => if i == 0 then "lane_bytes" else s!"lane_bytes_{i}"
   unless fitted do
@@ -121,6 +93,48 @@ private def ordered (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat
   for (i,_) in writes do lines := lines ++ #[s!"      {place i} = last{i};"]
   for r in plan.reductions do
     lines := lines ++ #[s!"      {place r.slot} = {C.binary r.op.binary (arg (.reg r.slot)) (s!"part{r.slot}")};"]
+  return lines
+
+/-- Clip to the physical byte streams, then run their selected transfer, map
+or validation groups. The source header resumes at the first unprocessed lap. -/
+private def ordered (plan : Plan p) (writes : Array (Nat × Value)) (place : Nat → String) (arg : Arg → String) (admittedByteLoans := false) (namePrefix := "") : String := Id.run do
+  let compact := plan.compactionWidth?
+  let groupWidth := compact.getD plan.groupWidth
+  let idx := arg (.reg plan.counter)
+  let stop := arg plan.limit
+  let extent := fun view => s!"(uint64_t){place view}.len"
+  let mut lines : Array String := #["{", s!"  uint64_t lane_count = {idx} < {stop} ? {stop} - {idx} : 0;"]
+  for span in plan.spans do
+    lines := lines.push (span.cClipPrefix arg (extent span.view))
+  if let some transfer := plan.transfer then
+    let address := fun (s : Span) => s!"{place s.view}.data + {s.indexExpr arg}"
+    let width := transfer.source.layout.bytes
+    lines := lines ++ #["  if (lane_count > 1) {", "    const uint64_t skip = lane_count - 1;",
+      s!"    vv_copy_ordered({address transfer.destination}, {address transfer.source}, (size_t)(skip * {width}), {width}, false);"]
+    for i in plan.cursors do lines := lines.push s!"    {place i} += skip;"
+    return String.intercalate "\n" (lines ++ #["  }", "}"]).toList
+  let total := plan.fittedMap || plan.fittedReduction
+  let fitted := total && compact.isNone
+  let period? := plan.samplePeriod?
+  if let some period := period? then
+    lines := lines.push s!"  lane_count -= lane_count % {period};"
+  let limit := if fitted then (plan.reductions.toList.filterMap fun r =>
+      r.lapLimit? plan (partialBits plan r true)).min? else none
+  let count := if limit.isSome then "lane_batch" else if fitted then "lane_count" else toString groupWidth
+  if let some cap := limit then
+    lines := lines ++ #["  while (lane_count) {",
+      s!"      const uint64_t lane_batch = lane_count < UINT64_C({cap}) ? lane_count : UINT64_C({cap});"]
+  else if fitted then
+    let separate := if plan.stridedMapCandidate then
+      plan.cSeparationTests "lane_count" place arg admittedByteLoans
+      else []
+    let guards := String.intercalate " && " ("lane_count" :: separate)
+    lines := lines.push (s!"  if ({guards})" ++ " {")
+  else
+    let separate := plan.cSeparationTests "lane_count" place arg admittedByteLoans
+    let guard := String.intercalate " && " (s!"lane_count >= {groupWidth}" :: separate)
+    lines := lines ++ #["  if (" ++ guard ++ ") {", s!"    while (lane_count >= {groupWidth})" ++ " {"]
+  lines := lines ++ group plan writes place arg namePrefix count
   for i in plan.cursors do lines := lines.push s!"      {place i} += {count};"
   if limit.isSome then lines := lines.push "      lane_count -= lane_batch;"
   else unless fitted do lines := lines ++ #[s!"      lane_count -= {groupWidth};", "    }"]
@@ -138,7 +152,8 @@ def render (plan : Plan p) (discarded : List Nat) (place : Nat → String) (arg 
   let guardLength := fun (body : String) => if minimum ≤ 1 then body else
     s!"if ({start} < {stop} && {stop} - {start} >= UINT64_C({minimum})) " ++ "{" ++ "\n" ++ body ++ "\n}"
   return guardLength <| if plan.hasFloat then
-    match PackedLanes.render? plan writes place arg admittedByteLoans with
+    let replay := fun () => group plan writes place arg namePrefix "VV_IEEE_LANES"
+    match PackedLanes.render? plan writes place arg admittedByteLoans replay with
     | some (target,packed) => String.intercalate "\n" ["{", "#if " ++ target, packed, "#else", orderedBody, "#endif", "}"]
     | none => orderedBody
   else orderedBody

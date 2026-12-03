@@ -85,6 +85,7 @@ def map_frames():
     deltas = [257 * i + 1 for i in range(49)]
     src = struct.pack(">49H", *deltas)
     initial = [i / 2 for i in range(49)]
+    initial[3] = -float("inf")
     initial[34] = float("inf")
     dst = b"!" + struct.pack("<49f", *initial)
     after = b"!" + struct.pack("<49f", *(x + d for x, d in zip(initial, deltas)))
