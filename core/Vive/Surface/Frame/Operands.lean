@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Syntax
+import Vive.Surface.Pass.Recursion
 
 namespace Vive.Surface.Frame
 
@@ -8,6 +9,7 @@ namespace Vive.Surface.Frame
 def symbolText (t : Token) : String :=
   if t.text.startsWith "`" then t.text.drop 1 |>.dropRight 1 else t.text
 
+open scoped Vive.Surface.Pass.Recursion in
 /-- Collect one compound operand. Commas inside type arguments and windows
     belong to that operand. The lexer can produce >> for two closing angles. -/
 def parseWord (stops : List String) : Parse String := do
