@@ -95,13 +95,6 @@ private theorem flag_ok (writes : List (Nat × SlotState)) (hi : i < f.size) (va
       simpa [hi] using ok
     simp [Ne.symm here,valid (by simpa [here] using ok)]
 
-private theorem unplaced (flat : NoPlaces g) (i : Nat) : (g.slot i).placeHome = none := by
-  unfold Env.slot
-  by_cases hi : i < g.slots.size
-  · have no := Array.any_eq_false.mp flat i hi
-    simpa [hi] using no
-  rw [getElem?_neg g.slots i hi]; rfl
-
 private theorem no_partition (flat : NoPlaces g) : retainedPartition g op = none := by
   unfold retainedPartition
   split <;> try rfl
@@ -110,7 +103,7 @@ private theorem no_partition (flat : NoPlaces g) : retainedPartition g op = none
     cases args
     · rfl
     rename_i v vs
-    simp [partitioned,Check.partition,unplaced flat v]
+    simp [partitioned,Check.partition,flat.unplaced v]
   simp [no,guard,Bind.bind,Option.bind]
 
 theorem writes_eq (flat : NoPlaces g) (ordinary : op ≠ .bank .cleanup) : updates g f op b = updates g #[] op b := by
@@ -264,5 +257,3 @@ theorem available (ok : FormedBody p q plan) (flat : NoPlaces (env p q.decl plan
   simp [bad] at clear_
 
 end ViveProofs.Typing.Producer.Residence
-
-
