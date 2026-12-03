@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Grammar.Lexical
+import ViveProofs.Grammar.Keywords
 import ViveProofs.Grammar.Read
 import ViveProofs.Grammar.Search
 import ViveProofs.Specification
@@ -68,6 +68,7 @@ def recognize (g : Rules) (rule path text : String) : Except String (PLift (Sent
 structure Certificate (ebnf text root : String) where
   rules : Rules
   grammar : read ebnf = .ok rules
+  keywords : DeclaredKeywords rules
   sentence : Sentence rules "program" "<source>" text
   program : Specification.Verified
     (fun t : Surface.BraceTranslation text root => Specification.Certificate t.selected)
@@ -76,8 +77,10 @@ def certifyBrace (ebnf text root : String) : Except String (Certificate ebnf tex
   match readGrammar : read ebnf with
   | .error reason => throw reason
   | .ok g =>
-    let parsed ← recognize g "program" "<source>" text
-    return ⟨g, readGrammar, parsed.down, ← Specification.certifyBrace text root⟩
+    if declared : DeclaredKeywords g then
+      let parsed ← recognize g "program" "<source>" text
+      return ⟨g, readGrammar, declared, parsed.down, ← Specification.certifyBrace text root⟩
+    throw "the EBNF 'reserved-word' production differs from the Surface lexical rules"
 
 /-- The same source has a derivation in a closed grammar, is accepted by
     the actual compiler, and has a typed retained body. Use the program’s

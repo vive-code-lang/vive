@@ -4,6 +4,10 @@ Use this record to upgrade from a pinned edition. Find the draft or contract rev
 
 When a contract changes, prepend an entry naming the edition, contract revision, affected rule IDs and any caller migration. The source-review tool appends its commit and review reason to this record. See the [paired change procedure](README.md#a-change-to-either-language).
 
+## Draft 344 / contract 357 — identifier spelling
+
+The [Surface token rule](../../surface/spec/SPEC.md#s-lex-001) and [syntax probe](../../scripts/spec_grammar.py) now follow the parser's existing rules for value identifiers and frame places. For example, `then` can name a value function, and a frame can bind and read a place named `view`. This editorial correction retains the edition and contract revision because it describes the names the compiler already accepts.
+
 ## Draft 344 / contract 357 — native exports and BF16 conversion
 
 - VC-001 documents the BF16 library's bit conversions and row operations. It uses existing words and byte views without adding a scalar type.

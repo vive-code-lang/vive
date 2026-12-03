@@ -44,21 +44,8 @@ class Grammar:
             raise ValueError(f'undefined grammar productions: {sorted(missing)}')
         if 'program' not in self.rules:
             raise ValueError('grammar needs a program production')
-        # Physical syntax has contextual keywords. Only productions reached
-        # from the ordinary value grammar reserve words in value programs.
-        value_rules = set()
-        pending = ['value-program']
-        while pending:
-            name = pending.pop()
-            if name in value_rules or name == "braced-declaration":
-                continue
-            value_rules.add(name)
-            pending.extend(part for rhs in self.rules[name] for part in rhs
-                           if isinstance(part, str) and part in self.rules)
-        self.keywords = {symbol[1] for name in value_rules for alternatives in [self.rules[name]] for rhs in alternatives for symbol in rhs if isinstance(symbol, tuple) and re.fullmatch('[A-Za-z_]+', symbol[1])}
-        # Operation qualifiers/actions are contextual, not newly reserved names
-        # in ordinary declarations, imports or scalar bodies.
-        self.keywords -= {'core', 'drop', 'exchange', 'both', 'ok', 'err', 'keep', 'replace', 'host', 'view', 'sum'}
+        # S-LEX-001 lists one quoted word per alternative for IDENT.
+        self.keywords = {word for ((_, word),) in self.rules.get('reserved-word', ())}
         self.nullable = set()
         changed = True
         while changed:

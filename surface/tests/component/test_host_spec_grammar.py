@@ -30,6 +30,23 @@ class HostSpecGrammar(unittest.TestCase):
         ]:
             with self.subTest(source=source): self.grammar.accepts(source)
 
+    def test_identifier_reservations_follow_the_declaration_kind(self):
+        for name in ('as', 'move', 'then', '_'):
+            with self.subTest(name=name):
+                self.grammar.accepts(f'module names; domain {name} = 0..9;')
+        for name in ('view', 'sum'):
+            with self.subTest(name=name):
+                with self.assertRaises(ValueError):
+                    self.grammar.accepts(f'module names; domain {name} = 0..9;')
+
+    def test_physical_names_in_nested_expressions(self):
+        self.grammar.accepts('''module names;
+            fn pass(x:word) -> out:word { return x; }
+            fn run(view:word, sum:word) -> out:word {
+                return pass(pass(if view then sum else view)?)?;
+            }
+        ''')
+
     def test_syntax_probe_does_not_conflate_host_types_with_admitted_lifetimes(self):
         for identity in ('return-host-root', 'host-payload-in-named-outcome', 'host-payload-in-general-variant'):
             case = next(row for row in PLAN['cases'] if row['id'] == identity)
