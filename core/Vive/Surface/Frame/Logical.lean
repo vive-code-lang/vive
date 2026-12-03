@@ -115,8 +115,9 @@ def arithmeticHeader (path : String) (tokens : Array Token) :
     the same place, ownership and ABI elaboration. -/
 private def signaturePlaces (tokens : Array Token) : Array Token := Id.run do
   let mut i := argumentStart tokens
-  if tokens[i]?.any (fun t => ["(",":","<eof>"].contains t.text) then return tokens
-  let mut out := (tokens.extract 0 i).push (tokens[i]!.toSite.token "(")
+  let some first := tokens[i]? | return tokens
+  if ["(",":","<eof>"].contains first.text then return tokens
+  let mut out := (tokens.extract 0 i).push (first.toSite.token "(")
   let mut names := false
   let mut annotation := false
   let mut nest := 0
@@ -227,7 +228,7 @@ def parseHeader (file : Option String) (defaults : PlaceTypes) : Parse Header :=
 
 def signature (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) : Except String (String × Array Token) := do
   let ts ← lexFrame path text line
-  let name := ts[1]!
+  let name := ts[1]?.getD ts.back!
   unless Surface.validName name.text do
     failAt path name.toSite "S_SIGNATURE" "expected a named procedure signature"
   let signature := ts.extract 2 (ts.size-1)
@@ -282,7 +283,7 @@ def parseTokens (path : String) (file : Option String) (input : Array Token)
     let site := tokens[i+1]!
     let some sig := signatures[site.text]? | failAt path site.toSite "S_SIGNATURE" s!"unknown signature '{site.text}'"
     tokens := tokens.extract 0 i ++ sig ++ tokens.extract (i+2) tokens.size
-  unless qualifier.isEmpty do
+  if !qualifier.isEmpty && i < tokens.size then
     let name := tokens[i-1]!
     tokens := tokens.set! (i-1) {name with text := qualifier ++ name.text}
   let h := (← Pass.finish (parseHeader file defaults) {path,tokens := signaturePlaces tokens}).1
