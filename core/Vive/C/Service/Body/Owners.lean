@@ -29,7 +29,8 @@ private def grow (w : World) (f : Frame) (dst count : Nat) : Option World := do
   if count ≤ b.count then return w
   let .owner ptr ← get w f dst | none
   let old := ptr.elim w.heap (fun addr => w.heap.set! addr none)
-  insert {w with heap := old} f dst {b with count,initial := fun i => if i < b.count then b.initial i else some 0}
+  let initial (i : Fin count) := if h : i.val < b.count then b.initial ⟨i.val,h⟩ else some 0
+  insert {w with heap := old} f dst {b with count,initial}
 
 private def fresh (kind : Allocation) (f : Frame) (w : World) (count : Nat) : Option Buffer :=
   match kind with
@@ -37,7 +38,7 @@ private def fresh (kind : Allocation) (f : Frame) (w : World) (count : Nat) : Op
   | .fresh flavor segments => do
     guard (segments.all (fun (p,n) => p+n ≤ count))
     let zeroed := fun i => flavor == .zeroed || segments.any (fun (p,n) => p ≤ i && i < p+n)
-    return {count,initial := fun i => if zeroed i then some 0 else none}
+    return {count,initial := fun i => if zeroed i.val then some 0 else none}
   | .values xs => do
     guard (xs.length == count)
     let values ← xs.mapM (eval f w)
@@ -94,6 +95,6 @@ def Copy.run (a : Active) (op : Copy) (yes no : String) : Option Status := do
   let .owner s ← get w f op.src | none
   guard (!op.disjoint || d != s || i+n ≤ j || j+n ≤ i)
   let initial := fun p => if i ≤ p && p < i+n then src.get (p-i+j) else dst.get p
-  return a.jump (← storeBuffer w f op.dst {dst with initial,words := {}}) yes
+  return a.jump (← storeBuffer w f op.dst {dst with initial := fun p => initial p.val,words := {}}) yes
 
 end Vive.C.Service.Body

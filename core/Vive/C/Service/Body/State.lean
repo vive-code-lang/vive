@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Service.Body.Syntax
+import Vive.C.Service.Body.Finite
 import Vive.C.Service.Banks
 import Vive.Runtime.Observation
 
@@ -18,20 +19,22 @@ abbrev Tag := UInt64 × UInt64
 
 structure Buffer where
   count : Nat
-  initial : Nat → Option UInt64 := fun _ => none
+  initial : Fin count → Option UInt64 := fun _ => none
   words : Std.HashMap Nat UInt64 := {}
   stamp : Option Tag := none
+  deriving DecidableEq
 
 def Buffer.get (buf : Buffer) (i : Nat) : Option UInt64 := do
-  guard (i < buf.count)
-  if let some w := buf.words[i]? then return w
-  buf.initial i
+  if h : i < buf.count then
+    if let some w := buf.words[i]? then return w
+    buf.initial ⟨i,h⟩
+  else none
 
 inductive Datum where
   | word (bits : UInt64)
   | bytes (data : Array UInt8)
   | owner (address : Option Nat)
-  deriving Repr
+  deriving DecidableEq, Repr
 
 def Datum.scalar : Datum → Option UInt64
   | .word w => some w
