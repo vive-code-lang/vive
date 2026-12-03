@@ -43,7 +43,7 @@ private theorem offer (valid : External.Valid e t (w,host)) (no : ¬Opportunity 
   | move seen => exact (no (.inl ⟨_,_,seen⟩)).elim
   | request seen => exact ⟨_,seen⟩
 
-private theorem inspect_child (picked : Picks i xs t) (here : subtree xs t = some child)
+theorem inspect_child (picked : Picks i xs t) (here : subtree xs t = some child)
     (asked : e.inspect i t w = .ok (t,w,some r)) :
     External.inspect e.program e.cfg e.policy (i / period xs) w child (e.admit i) = .ok (child,w,some r) := by
   obtain ⟨next,moved,_,same⟩ := picked.moved here asked
