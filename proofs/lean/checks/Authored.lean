@@ -40,3 +40,8 @@ run_cmd
       let some out := c.evaluate? {} {} args | throwError "failed to decode the nested slice"
       let #[_,some (.record [.word 0,.word 1]),_,some (.reference (.buffer 1 #[.owner 2 _]))] := out.val.slots
         | throwError "incorrect reverse lookup or retained interval"
+
+  let src ← Vive.Source.load "../../core/std/slice_chunks.vive"
+  let lib ← IO.ofExcept (discover src)
+  for exact_ in [false,true] do
+    discard <| IO.ofExcept (ChunkFamily.certify lib nested exact_)

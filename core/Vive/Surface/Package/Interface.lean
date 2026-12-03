@@ -179,12 +179,12 @@ def Interface.collect (m : Interface) (source : ParsedModule) (path : String) (b
 
 def textToken (text : String) : Token := (Site.atPosition 0 0).token text
 
-private def typeToJson : TypeRef → Json
+def typeToJson : TypeRef → Json
   | .named t => toJson t.text
   | .host t => Json.mkObj [("host",toJson t.text)]
   | .result a b => Json.mkObj [("Result",toJson #[a.text,b.text])]
 
-private def typeFromJson (j : Json) : Result TypeRef := do
+def typeFromJson (j : Json) : Result TypeRef := do
   if let .str n := j then return .named (textToken n)
   if let .ok (args : Array String) := j.getObjValAs? (Array String) "Result" then
     if let #[a,b] := args then return .result (textToken a) (textToken b)
@@ -222,24 +222,32 @@ private def typeDeclFrom (j : Json) : Result DeclValue := do
     return .sum (← vs.mapM fun (n,ts) => do pure (textToken n, ← ts.mapM typeFromJson))
   | s => throw s!"unknown shared type {s}"
 
+def paramToJson (p : ParamDecl) :=
+  Json.arr #[.str p.name.text,.str p.mode.spelling,typeToJson p.type.get!]
+
+def originFields (params : Array ParamDecl) :=
+  params.toList.filterMap fun p => p.origin.map fun q => (p.name.text, toJson q.text)
+
 def Member.api (f : Member) : Json :=
   let exits := if f.exits.isEmpty then .null else Json.mkObj (f.exits.toList.map fun e =>
     (e.edge.text,Json.arr #[toJson (e.live.map (·.text)),toJson e.tag.text,toJson (e.payload.map (·.text))]))
-  let origins := f.params.toList.filterMap fun p => p.origin.map fun q => (p.name.text, toJson q.text)
+  let origins := originFields f.params
   Json.mkObj <| (if origins.isEmpty then [] else [("origins",Json.mkObj origins)]) ++
     [("name",toJson f.name.text),("public",toJson f.public),("effects",toJson (f.effects.map (·.text))),
-    ("params",toJson (f.params.map fun p => Json.arr #[.str p.name.text,.str p.mode.spelling,typeToJson p.type.get!])),
+    ("params",toJson (f.params.map paramToJson)),
     ("result",typeToJson f.result),("exits",exits)]
+
+def memberParam (j v : Json) : Result ParamDecl := do
+  let #[.str n,.str mode,ty] ← v.getArr? | throw "invalid shared parameter"
+  let m ← match mode with
+    | "value" => pure ParamMode.value | "view" => pure .view | "edit" => pure .edit | "take" => pure .take
+    | other => throw s!"unknown shared parameter mode {other}"
+  let origin := (j.getObjVal? "origins").toOption.bind fun xs => (xs.getObjValAs? String n).toOption
+  return {name := textToken n, mode := m, type := some (← typeFromJson ty), origin := origin.map textToken : ParamDecl}
 
 def memberFrom (j : Json) : Result Member := do
   let name ← j.getObjValAs? String "name"
-  let params ← (← j.getObjValAs? (Array Json) "params").mapM fun v => do
-    let #[.str n,.str mode,ty] ← v.getArr? | throw "invalid shared parameter"
-    let m ← match mode with
-      | "value" => pure ParamMode.value | "view" => pure .view | "edit" => pure .edit | "take" => pure .take
-      | other => throw s!"unknown shared parameter mode {other}"
-    let origin := (j.getObjVal? "origins").toOption.bind fun xs => (xs.getObjValAs? String n).toOption
-    return {name := textToken n, mode := m, type := some (← typeFromJson ty), origin := origin.map textToken : ParamDecl}
+  let params ← (← j.getObjValAs? (Array Json) "params").mapM (memberParam j)
   let mut exits := #[]
   let es ← j.getObjVal? "exits"
   if es != .null then
