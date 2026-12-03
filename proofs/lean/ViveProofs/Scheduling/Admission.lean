@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Scheduling.Admission.Paths.Evaluation
+import ViveProofs.Scheduling.Admission.Paths.History
 import ViveProofs.Scheduling.Admission.Declarations
 import ViveProofs.Scheduling.Admission.Divergence
 import ViveProofs.Scheduling.Admission.Horizon
@@ -37,6 +38,8 @@ import ViveProofs.Scheduling.Admission.Memory
     Each visit to a shared helper from a different path receives
     its own decision. `Paths.Certificate.results` compares this
     source model to the original scheduler under dynamic policies.
+    `Paths.Certificate.actual` also gives the chronological
+    decisions and the lexical refusal set for an actual run.
     `Paths.evaluate` lists the possible results with their final
     memories when each path policy completes. `Certificate.evaluated`
     proves that list exact. Repeated visits through the same path,
