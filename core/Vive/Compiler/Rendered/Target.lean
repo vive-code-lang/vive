@@ -27,17 +27,23 @@ def inspect (fast : Bool) (action : Result C.TranslationUnit) (check : ∀ u, Re
     | none => throw "unsupported conditional C directives"
     | some u => return ⟨original,rfl,u,h,← check u⟩
 
+private def issued (fast : Bool) (original : Result (Emitted l)) (check : ∀ u, Result (Proof u)) :
+    Result (Selected fast l.render Proof) := do
+  let raw ← original
+  let c ← inspect fast (.ok raw.unit) check
+  return ⟨c.original,raw.issued.trans c.emitted,c.unit,c.picked,c.proof⟩
+
 abbrev Closed (fast : Bool) (p : Checked) (l : Native.Lowering) (root : String) :=
   Selected fast l.render (Groups.Chain p l.graph root (l.toModule.symbol root))
 
-def group (fast : Bool) (p : Checked) (l : Native.Lowering) (root : String) : Result (Closed fast p l root) :=
-  inspect fast l.render (Groups.compose p l.graph root (l.toModule.symbol root))
+def group (fast : Bool) (p : Checked) (l : Native.Lowering) (root : String) (original := Emitted.read l) : Result (Closed fast p l root) :=
+  issued fast original (Groups.compose p l.graph root (l.toModule.symbol root))
 
 abbrev Open (fast : Bool) (p : Checked) (l : Native.Lowering) (root : String) :=
   Selected fast l.render (fun u => Hosted.Certified p l.graph root (l.toModule.symbol root) u)
 
-def hosted (fast : Bool) (p : Checked) (l : Native.Lowering) (root : String) : Result (Open fast p l root) :=
-  inspect fast l.render (fun u => Hosted.compose p l.graph root (l.toModule.symbol root) u)
+def hosted (fast : Bool) (p : Checked) (l : Native.Lowering) (root : String) (original := Emitted.read l) : Result (Open fast p l root) :=
+  issued fast original (fun u => Hosted.compose p l.graph root (l.toModule.symbol root) u)
 
 def output (fast : Bool) (action : Result C.Export) : Result C.Export := do
   let product ← action

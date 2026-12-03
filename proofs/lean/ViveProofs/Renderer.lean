@@ -7,6 +7,7 @@ import ViveProofs.Renderer.Slots
 import ViveProofs.Renderer.Hosted
 import ViveProofs.Renderer.Groups
 import ViveProofs.Renderer.Control
+import ViveProofs.Renderer.Peeling
 import ViveProofs.Renderer.Target.Workers
 
 /-!
