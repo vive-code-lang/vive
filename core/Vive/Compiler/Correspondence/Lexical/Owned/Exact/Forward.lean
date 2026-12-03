@@ -19,29 +19,34 @@ def Realized (prog : Program) (name : String) (ctx : Session g σ) (q : CheckedP
     (s : Slots) (m : Memory) (h : σ) (ok : Bool) (out : Slots) (n : Memory) (k : σ) :=
   ∃ trace slots, Marked.History g ctx.policy ctx.oracle q pc s m h trace ok slots n k ∧ prog.publicSlots name slots = out
 
-private theorem Member.retained (member : Member prog g name q) : (prog.source name).isSome := by
-  cases src : prog.source name
+private theorem Member.retained (member : Member prog g name q) : (prog.definition name).isSome := by
+  cases src : prog.definition name
   · have := member.authored
-    simp [Program.plan,src] at this
+    simp [Program.plan,Program.scripts,src] at this
   · rfl
 
-private theorem Runs.provider (source : prog.source name = none)
+private theorem Runs.provider (source : prog.definition name = none)
     (eval : Runs prog supply name args prior m h ok out n k) : supply name args m h ok out n k := by
   cases eval with
   | external _ h => exact h
-  | done signal | call signal _ _ | release signal _ | text signal _ _ =>
-    simp [Program.Next,Program.plan,source] at signal
+  | done signal | call signal _ _ | release signal _ | text signal _ _ | item signal _ _ =>
+    simp [Program.Next,Program.plan,Program.scripts,source] at signal
 
 private theorem Family.supplies (family : Family prog g) (found : Machine.findProc g name = .ok q)
     (eval : Evaluation prog ctx name args [] m h ok out n k)
     (source : Member prog g name q → Realized prog name ctx q 0 (entrySlots q args) m h ok out n k) :
     prog.environment ctx name args m h ok out n k := by
-  cases local_ : prog.source name with
+  cases local_ : prog.definition name with
   | none => exact Runs.provider local_ eval
   | some c =>
     obtain ⟨member⟩ := family.local_ found (by simp [local_])
     obtain ⟨_,_,run,result⟩ := source member
     exact ⟨_,.worker found member.internal run.execution,result⟩
+
+private theorem Running.replace {s : Slots} {x y : Nat} (_past : Running ctx q args pc s m h prior)
+    (diff : x ≠ y) (result : Marked.Exchange.replace i s[x]! s[y]! = some reply) :
+    ∃ out, runOp ctx.policy s m (.exchange x (.lit i) y) = .ok out ∧ Marked.Exchange.item i x y s out = reply ∧ out.mem = m :=
+  Marked.Exchange.run_of_replace diff result
 
 theorem Family.forwardAt (family : Family prog g) (run : Evaluation prog ctx name args log m h ok out n k)
     (member : Member prog g name q) (past : Running ctx q args pc s m h prior) (seen : log = prog.history prior) :
@@ -55,6 +60,18 @@ theorem Family.forwardAt (family : Family prog g) (run : Evaluation prog ctx nam
     obtain ⟨j,t,_,last,more⟩ := member.locate family.aligned past signal
     cases last with
     | ret fetch => exact ⟨[],t,more (.ret fetch),rfl⟩
+  | item signal eq _ ih =>
+    rw [seen] at signal
+    obtain ⟨j,t,here,last,more⟩ := member.locate family.aligned past signal
+    cases last with
+    | item fetch diff =>
+      obtain ⟨out,ran,values,same⟩ := here.replace diff eq
+      have step := here.step fetch ran
+      rw [same] at step
+      obtain ⟨_,raw,next,output⟩ := ih member step
+        (by simp [seen,Marked.effects,Marked.interactions,Marked.items,Marked.releases,Marked.releaseAt,←values])
+      rw [←same] at next
+      exact ⟨_,raw,more (.op fetch ran next),output⟩
   | text signal eq _ ih =>
     rw [seen] at signal
     obtain ⟨j,t,here,last,more⟩ := member.locate family.aligned past signal

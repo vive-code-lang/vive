@@ -14,9 +14,11 @@ structure Environment where
 
 def Environment.clang (env : Environment) := (env.defines.lookup "__clang__").isSome
 
+def Environment.settings (env : Environment) : Preprocessor.Settings where
+  builtin name := (env.defines.lookup "__has_builtin").map fun _ => env.builtin name
+
 def Environment.select (env : Environment) (header : String) : Option Source :=
-  let builtin := fun name => (env.defines.lookup "__has_builtin").map fun _ => env.builtin name
-  Preprocessor.selectFrom {builtin} env.defines header
+  Preprocessor.selectFrom env.settings env.defines header
 
 inductive Expansion where
   | absent | identity | swapped

@@ -55,6 +55,12 @@ theorem result_at (g : Env) (f : Frame) (op : Op) (ok : Bool) (i : Nat) :
   · exact .inl eq
   exact .inr ⟨v,here,assignment site⟩
 
+theorem result_untouched (others : ∀ v, (i,v) ∉ updates g f op ok) :
+    (result g f op ok)[i]? = f[i]? := by
+  rcases written (f := f) (updates g f op ok) i with eq | ⟨v,_,hit⟩
+  · exact eq
+  exact (others v hit).elim
+
 theorem retire_at (g : Env) (f : Frame) (op : Op) (i : Nat) :
     (retire g f op)[i]? = f[i]? ∨ i ∈ returnedWindows g ∧ (retire g f op)[i]? = some (promote f (endingSlots op) i) := by
   dsimp only [retire]

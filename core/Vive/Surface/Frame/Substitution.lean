@@ -5,6 +5,8 @@ namespace Vive.Surface.Frame.Substitution
 
 abbrev Bindings := Std.HashMap String String
 
+def environment (names values : Array String) : Bindings := Std.HashMap.ofList (names.toList.zip values.toList)
+
 def nameEnd (s : String) (i : String.Pos) : String.Pos :=
   if _h : i.byteIdx < s.utf8ByteSize then
     let c := s.get i
@@ -26,7 +28,7 @@ decreasing_by
   · exact Nat.sub_lt_sub_left _h (Nat.lt_trans (s.lt_next i) (s.lt_next _))
   · exact Nat.sub_lt_sub_left _h (s.lt_next i)
 
-private theorem nameEnd_forward (s : String) (i : String.Pos) : i.byteIdx ≤ (nameEnd s i).byteIdx := by
+theorem nameEnd_forward (s : String) (i : String.Pos) : i.byteIdx ≤ (nameEnd s i).byteIdx := by
   fun_induction nameEnd <;> rw [nameEnd.eq_1] <;> simp_all +zetaDelta only [ite_false,ite_true,dite_false,dite_true,Bool.false_eq_true,Nat.le_refl]
   exact Nat.le_trans (Nat.le_of_lt (s.lt_next _)) (by assumption)
 
@@ -85,6 +87,8 @@ def scan (s : String) (env : Bindings) (first i : String.Pos) (row : ExpandedRow
   else {row with text := row.text ++ s.extract first s.endPos}
 termination_by s.utf8ByteSize - i.byteIdx
 decreasing_by all_goals exact Nat.sub_lt_sub_left _h (forward s env i _h)
+
+def text (row : String) (env : Bindings) := (scan row env 0 0 ⟨"",{number := 0}⟩).text
 
 def instantiate (origin : RowOrigin) (authored : String) (indent : Nat)
     (env : Bindings) (indentation := "") : ExpandedRow :=

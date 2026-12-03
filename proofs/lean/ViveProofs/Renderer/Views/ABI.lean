@@ -20,7 +20,7 @@ open C.Views (Admitted Heap)
 open C.Views.Public (Wrapper)
 open Renderer.Optimization (Observation Completed)
 variable {req : Compiler.Rendered.Request} {source : Checked} {root header : String}
-variable (a : Artifact req source root origin) {clang : Bool}
+variable (a : Artifact req source root origin profile) {clang : Bool}
 variable (rt : C.Views.Runtime.Checked clang header) (macros : C.Scalar.Helpers)
 variable {h : Caller} {m final : Memory} {policy : RunPolicy} {fuel : Nat} {obs : Observation} {reply : Reply} {heap : Heap}
 
@@ -34,7 +34,7 @@ structure Effect (w : Wrapper) (h : Caller) (m : Memory) (obs : Observation) (fi
   publication : Response w h obs final reply heap
 
 include rt in
-theorem rejected (e : Emission req source root origin) (bad : ¬ Admitted h.addresses e.header.wrapper.regions) :
+theorem rejected (e : Emission req source root origin profile) (bad : ¬ Admitted h.addresses e.header.wrapper.regions) :
     run e.product clang header macros fuel h heap = .returned (decline e.header.wrapper) heap := by
   have pass := e.header.checks.linked (Runtime.linked rt macros) h.addresses
   simp [run,e.header.last,e.header.parsed,rt.parsed,call,pass,bad]

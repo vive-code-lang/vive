@@ -1,0 +1,108 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.Ebnf.Names
+import ViveProofs.CoreSyntax.Header.Frame
+
+/-! The storage grammar gives a single terminal to each complete
+    entry or exit clause. A token for this vocabulary is an interval
+    of whole physical words. Flattening recovers the source words. -/
+namespace ViveProofs.CoreSyntax.Ebnf
+open Vive.Source (Signature Field Exit)
+open Grammar (Rule Rules)
+
+def Slots (raw : List String) (xs : List Field) :=
+  ∃ tokens, Header.Contents raw tokens ∧ Header.Entry tokens xs
+
+def clauses : Grammar.Vocabulary (List String) where
+  literal key xs := xs == [key]
+  token kind xs := match kind with
+    | "TYPED-SLOTS" => (Signature.items xs >>= Signature.fields).isOk
+    | "LIVE-NAMES" => (Signature.exit xs).isOk
+    | _ => match xs with
+      | [w] => vocabulary.token kind w
+      | _ => false
+
+abbrev Grouped (g : Rules) := Grammar.Derives g clauses
+
+namespace Grouped
+
+theorem reference (found : g.lookup n = some term) : Grouped g (.ref n) ws ↔ Grouped g term ws := by
+  constructor
+  · intro d
+    cases d with | ref hit body => cases Option.some.inj (hit.symm.trans found); exact body
+  · exact .ref found
+
+theorem atom : Grouped g (.token kind) ws ↔ ∃ xs, ws = [xs] ∧ clauses.token kind xs := by
+  constructor
+  · intro h; cases h with | token ok => exact ⟨_,rfl,ok⟩
+  · rintro ⟨_,rfl,h⟩; exact .token h
+
+theorem singleton (slots : kind ≠ "TYPED-SLOTS") (names : kind ≠ "LIVE-NAMES") :
+    clauses.token kind xs ↔ ∃ w, xs = [w] ∧ vocabulary.token kind w := by
+  simp only [clauses]
+  cases xs with
+  | nil => simp [slots,names]
+  | cons w rest => cases rest <;> simp [slots,names]
+
+theorem slots (raw : List String) : clauses.token "TYPED-SLOTS" raw ↔ ∃ xs, Slots raw xs := by
+  change (Signature.items raw >>= Signature.fields).isOk ↔ _
+  simp only [isOk_iff, Header.bind_iff, Header.items_iff, Header.fields_iff, Slots]
+
+theorem live (raw : List String) : clauses.token "LIVE-NAMES" raw ↔ ∃ e, Header.ExitClause raw e := by
+  change (Signature.exit raw).isOk ↔ _
+  simp only [isOk_iff, Header.exit_iff]
+
+theorem name (xs : List String) : clauses.token "GENERIC-NAME" xs ↔ ∃ w, xs = [w] ∧ Generic w := by
+  rw [singleton (by decide) (by decide)]
+  simp only [genericWord]
+
+theorem next : Grouped g (.seq (.token kind) right) (xs :: rest) ↔
+    clauses.token kind xs ∧ Grouped g right rest := by
+  constructor
+  · intro h
+    generalize eq : xs :: rest = ws at h
+    cases h with
+    | seq a b =>
+      cases a with
+      | token ok =>
+        obtain ⟨rfl,rfl⟩ := List.cons.inj eq
+        exact ⟨ok,b⟩
+  · rintro ⟨v,more⟩; exact .seq (.token v) more
+
+theorem keyword : Grouped g (.seq (.literal key) right) ws ↔
+    ∃ rest, ws = [key] :: rest ∧ Grouped g right rest := by
+  constructor
+  · intro h
+    cases h with
+    | seq a b =>
+      cases a with
+      | literal same =>
+        have := eq_of_beq same
+        cases this
+        exact ⟨_,rfl,b⟩
+  · rintro ⟨_,rfl,h⟩; exact .seq (.literal (beq_self_eq_true _)) h
+
+theorem optional : Grouped g (.seq (.optional (.literal key)) right) ws ↔
+    Grouped g right ws ∨ ∃ rest, ws = [key] :: rest ∧ Grouped g right rest := by
+  constructor
+  · intro h
+    cases h with
+    | seq a b =>
+      cases a with
+      | absent => exact .inl b
+      | present l => exact .inr (keyword.mp (.seq l b))
+  · rintro (b | ⟨_,rfl,b⟩)
+    · exact .seq .absent b
+    · exact .seq (.present (.literal (beq_self_eq_true _))) b
+
+theorem word : Grouped g (.seq (.literal key) right) ([w] :: rest) ↔
+    w = key ∧ Grouped g right rest := by
+  simp [keyword,and_assoc]
+
+theorem modifier : Grouped g (.seq (.optional (.literal key)) right) ([w] :: rest) ↔
+    Grouped g right ([w] :: rest) ∨ w = key ∧ Grouped g right rest := by
+  simp [optional,and_assoc]
+
+theorem newline : Grouped g (.token "NL") [["\n"]] := .token (by decide)
+
+end Grouped
+end ViveProofs.CoreSyntax.Ebnf

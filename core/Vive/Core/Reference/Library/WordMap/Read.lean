@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordMap.Query
 import Vive.Core.Reference.Library.WordMap.Reader
-import Vive.Core.Reference.Library.Adapter.Partition
+import Vive.Core.Reference.Library.Adapter.Cases
 
 /-! Certify the caller-visible results of the selected public map queries,
     including the tag, the saved key, owner or reference, and all memory. -/
@@ -57,25 +57,24 @@ def status (t : Table) (key : UInt64) : Status := ⟨(t.get key).isSome,decide (
 def sample (t : Table) (v : t.Valid) (key : UInt64) (policy : RunPolicy) (mem : Memory) : Sample (status t key) :=
   ⟨t,v,key,(t.get key).getD 0,by unfold status; cases t.get key <;> rfl,rfl,policy,mem⟩
 
-private def Correct (p : Checked) (proc : CheckedProc) (q : Query) (s : Status) (n fuel : Nat) :=
-  ∀ d : Sample s, d.table.depth d.key = n →
-    Returns p d.policy fuel (Machine.frame proc (q.args d.table d.key)) d.mem true
-      (q.result d.table d.key) (q.final d.table d.mem)
+def spec (q : Query) (x : KeyRequest) : Call :=
+  ⟨q.args x.table x.key,x.mem,x.policy,x.table.depth x.key,true,q.result x.table x.key,q.final x.table x.mem⟩
 
-private def validate [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Query) (s : Status) :
-    Option (Plan (Correct p proc q s)) := do
-  let cert ← (reader p s).check proc (arguments q) (output q s) true (final := state q)
-  return ⟨cert.cost,fun _ _ bound d eq => by
-    rw [←eq] at bound
-    have run := (cert.executes d).extend bound
-    rw [entry,args,result,effect] at run
-    exact run⟩
+def paths [DecidableEq Instr] (p : Checked) (q : Query) : Family (spec q) Status Mark Part p where
+  all := Status.all
+  covers := Status.covers
+  input := Sample
+  request _ x := ⟨x.table,x.valid,x.key,x.policy,x.mem⟩
+  complete x := ⟨_,sample x.table x.valid x.key x.policy x.mem,rfl⟩
+  world _ := env
+  pattern s := ⟨arguments q,true,output q s,state q⟩
+  meaning _ x := by simp only [Pattern.eval,args,result,effect]; rfl
+  reader := reader p
 
 def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Query) : Option (Read p proc q) := do
   if h : q.signature proc then
-    let plan ← Plan.partition Status.all Status.covers (validate p proc q)
-    return ⟨h,plan.cost,fun t v k policy m =>
-      plan.proves _ _ (Nat.le_refl _) _ (sample t v k policy m) rfl⟩
+    let c ← (paths p q).certify? proc
+    return ⟨h,c.cost,fun t v k policy m => c.executes ⟨t,v,k,policy,m⟩⟩
   none
 
 end Inspect

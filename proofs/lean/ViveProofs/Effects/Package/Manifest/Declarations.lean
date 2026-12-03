@@ -39,7 +39,7 @@ theorem declaration (ok : signature base file text = .ok out) :
   unfold signature at ok
   obtain ⟨u,source,ok⟩ := bind_ok ok
   obtain ⟨name,shape,directory⟩ := Collection.collected ok
-  have init : Extends base [] {base with path := file} := Catalog.untouched rfl rfl (fun _ => rfl)
+  have init : Extends base [] {base with path := file} := Catalog.untouched rfl rfl (fun _ => rfl) id
   exact ⟨u,source,name,shape,init.append directory⟩
 
 structure Addition (base : Interface) (name text : String) (recv : Incoming) : Prop where
@@ -64,7 +64,7 @@ private theorem more {values : Option ParsedModule}
   · exact Collection.collected ok
 
 private theorem frame_nominals (m : Interface) (f) : Extends m [] {m with nominals := nominals m f} :=
-  Catalog.untouched rfl rfl (fun _ => rfl)
+  Catalog.untouched rfl rfl (fun _ => rfl) id
 
 theorem frame_file (role : Frame.isModule text) (pass : mixed m file path text = .ok recv) :
     Parsed file path text recv.unit.parsed recv.unit.framed ∧ Addition m file text recv := by

@@ -26,8 +26,11 @@ entry occupancy. A native leaf meets `Typed.Reply`, its declared
 completion and resulting role shapes. For the closed oracle this
 premise follows from `Provider.closed_supplies`. The reader checks
 the selected graph's typing and all implementation conditions of
-`Typed.prefix_typed`. In particular a temporary word removed by
-the compiler has its declared physical representation.
+`Typed.prefix_typed`. In particular a discarded word or borrowed
+byte-window descriptor has its declared physical representation.
+Its disposal leaves the memory intact. `Available.inert` gives this
+property at every reached caller frame. Opening a stored variant
+inside a loop uses the vacant field slots certified on every backedge.
 
 A captured host record supplies its fields by declared position.
 A checked index into a captured host slice uses its original bounds.
@@ -59,6 +62,17 @@ replies in order. `Exact.canonical_handoff` identifies the current
 operand of every binding in the next visit. `Exact.captured` and
 `Exact.visits` justify the physical placements the checker proposes
 for those values. Each round includes the current grants at its exits.
+`Marked.WordReturn.CheckedAt.bounded` proves a result ceiling from
+literal assignments on every edge into a successful return. A nested
+count can use that ceiling when an acquiring helper supplies its
+endpoint after settling its own resources.
+
+For successive matches `Marked.Series.pieces_exact` identifies the
+sequence of authored statements. `Exact.Joins.sequence` introduces a
+fresh lexical phase for each piece. Its input vector has the current
+values of the named formals in declaration order. `Exact.Joins.join`
+composes the path to that boundary with the proof of its tail. All
+earlier branches reaching the same join share the tail proof.
 
 `Certificate.equivalence` checks the stronger protocol for the whole
 family. `Exact.progress` checks accessibility of the intervening

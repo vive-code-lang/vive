@@ -16,6 +16,7 @@ open Core Reference
 /-- One source call after the given sequence of replies, reached before
 the source has initiated a return or implicit cleanup. -/
 inductive Requests (env : Tape) (name : Target) (args : Slots) : Script → List Exchange → Prop where
+  | enroll (rest : Requests env name args next tail) : Requests env name args (.enroll mark next) tail
   | request (given : Fits env inputs args) : Requests env name args (.call name inputs next) []
   | call (target : r.name = callee) (given : Fits env inputs r.args)
       (rest : Requests env name args (next r.ok) tail) :
@@ -26,7 +27,8 @@ inductive Requests (env : Tape) (name : Target) (args : Slots) : Script → List
 private theorem Evaluates.after (stop : Evaluates env script before exit_)
     (still : Requests env name args script (before ++ rest)) : False := by
   induction stop with
-  | stop => cases still
+  | stop | phase => cases still
+  | enroll _ ih => cases still; apply ih; assumption
   | call _ _ _ ih => cases still; apply ih; assumption
   | test choice _ ih =>
     cases still with
@@ -50,6 +52,11 @@ private theorem issues (seen : Allows env (.request name args) (Script.protocol 
     Issues env script calls name args := by
   induction script generalizing i calls with
   | unsupported => cases seen
+  | phase => exact .inr ⟨[],calls,_,rfl,.phase,seen⟩
+  | enroll mark next ih =>
+    rcases ih seen with more | ⟨a,b,x,eq,visit,term⟩
+    · exact .inl (.enroll more)
+    · exact .inr ⟨a,b,x,eq,.enroll visit,term⟩
   | stop x =>
     cases x with
     | success | output | again => cases seen

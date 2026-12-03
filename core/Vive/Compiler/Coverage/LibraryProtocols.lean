@@ -118,12 +118,50 @@ private def taskPair (p : Checked) (q : CheckedProc) : Result Details := do
     | throw "the pair needs checked token clone and release wrappers, disjoint worker calls, and matching success/error layouts in both attempts"
   let ns := "Vive.Core.Reference.Library.TaskPair."
   let targets := [c.share.proc,c.release.proc,c.left.proc,c.right.proc,c.left.run_.method.proc,c.right.run_.method.proc]
-  return ⟨targets.map (·.decl.sourceName),
+  let basic : Details := ⟨targets.map (·.decl.sourceName),
     (["Pair.executed","Pair.journal","Attempt.responded"] : List String).map (ns ++ ·),
     ["A refused fork restores both jobs and releases the cloned token",
      "A completed fork calls each selected task with its own job and the shared token, then publishes each callback’s exact tagged result. A failing task signals the token it returns",
      "The parent releases the token returned by the right task and returns the left task’s token. The journal records the selected interleaving of both attempts"],
     ["The native atomic wrappers publish their declared ABI replies. Each completed callback consumes its job and returns a cancellation handle with its selected success or error value"]⟩
+  let some linked := Reference.Library.TaskPair.Cooperative.link? c | return basic
+  let means := ["Linked.executed","Primary.run","Closure.run","Poll.ran","Checks.trigger"]
+  return {basic with
+    theorems := basic.theorems ++ means.map (ns ++ "Cooperative." ++ ·)
+    claims := basic.claims ++ [
+      s!"The left task returns its original word record, failing exactly on zero. The right task returns {linked.right.poll.hit} on a nonzero capture or fails with {linked.right.poll.miss} after observing a set token on a zero capture",
+      "For a completed wait on a clear token the journal consists of clear loads, the left error signal, a load of one and the right error signal, all between clone and release",
+      "The pair restores memory, all token reference counts and other token values. A failure from either launched callback sets the token to one"]
+    assumptions := [
+      "The token is live and both jobs are one-word records. At reached requests the provider stages its declared ABI replies and performs their atomic registry changes. Replies preserve caller memory and suspensions preserve the token registry"] }
+
+private def pairClient (f : Reference.Library.TaskPair.Client.Plan p q) : Details :=
+  let methods := [f.methods.create.proc,f.methods.call.proc,f.methods.release.proc]
+  ⟨methods.map (·.decl.sourceName),["Vive.Core.Reference.Library.TaskPair.Client.Plan.executed"],
+    ["The scalar client returns failure when token creation refuses. If the worker launch refuses, it returns the original input as a success",
+     s!"After both workers return, the client succeeds with {f.values.extra + f.values.miss} for zero input, or the input plus {f.values.hit} modulo 2^64 for nonzero input",
+     "Every return restores the original memory and token registry, including when the sibling signals the temporary token"],
+    ["At reached requests the provider stages its declared ABI replies, performs the atomic registry transitions and preserves memory. Suspensions preserve the registry"]⟩
+
+private def repeated (t : Reference.Library.TaskGroup.Repeated.Plan p q) (info : Details) : Details :=
+  let ns := "Vive.Core.Reference.Library.TaskGroup.Repeated."
+  let op := match t.step with
+    | .ref (.bin .mul (.bin .xor (.var .current) (.bin .shr (.var .current) (.lit shift))) (.lit factor)) =>
+      s!"the update x ↦ (x XOR (x >> {shift % 64})) × {factor} modulo 2^64"
+    | _ => "the scalar update selected from the task’s loop"
+  { info with
+    theorems := info.theorems ++ ["Plan.returns","Linked.valid","Linked.executed"].map (ns ++ ·)
+    claims := info.claims ++ [
+      s!"On a two-word job (x,n), the task applies {op} n times. It always returns success within {t.cost 0} steps for zero rounds or {t.cost 1} + {t.next.cost.fixed} × (n − 1) steps for positive n",
+      "For a clear token and an array of these jobs, every successful hosted group returns all corresponding iterates in original order, an empty queue and the original provider store. The job shape satisfies the callback layout by construction"] }
+
+private def checksum (s : Reference.Library.TaskGroup.Checksum.Plan src p q) : Details :=
+  let f := s.methods
+  let jobs := [f.fresh.method.proc,f.submit.proc,f.linked.group_.methods.dispatch.lane.method.proc,f.release.method.proc]
+  ⟨jobs.map (·.decl.sourceName),["Vive.Core.Reference.Library.TaskGroup.Checksum.Plan.executed"],
+    ["For n jobs and r rounds, a successful public call returns the sum over 1 ≤ i ≤ n of i times the task’s r-round result on seed i, modulo 2^64, for every worker schedule and launch policy",
+     "Every return restores the caller’s provider store and held capacity. Success requires a nonzero worker count. A nonempty success consumes three allocation attempts and one arena identity, and an empty success consumes neither. Failure returns the original inputs after at most three allocation attempts"],
+    ["The reached shared-cell and atomic operations obey the group’s raw ABI, storage and publication contracts, and suspensions preserve the provider store. Preservation of prior arena entries requires a fresh arena identity"]⟩
 
 private def taskGroup (p : Checked) (q : CheckedProc) : Result Details := do
   let some l := Reference.Library.TaskGroup.Group.link? (Inspect.declarations p) p q
@@ -143,11 +181,11 @@ private def taskGroup (p : Checked) (q : CheckedProc) : Result Details := do
     ["The job count is representable as a word and each job satisfies the selected task’s input layout. The caller supplies a live cancellation token with bits zero or one",
      "Shared and atomic providers stage their declared ABI replies, honor their typed cell, reference count and atomic flag transitions, and preserve the other stores. Creation starts with one share on a fresh cell. Arena restoration assumes a fresh allocation identity",
      "Capacity accounting requires funding the input frame. Identity uniqueness requires an initially valid ownership inventory"]⟩
-  if (Reference.Library.TaskGroup.Scheduled.Public.plan? l).isSome then
+  if let some plan := Reference.Library.TaskGroup.Scheduled.Public.plan? l then
     let scheduled := ["Public.Plan.output","Public.Report.success","Public.Report.storage","Public.Report.arenas",
       "Team.settles","Settlement.order","Settlement.after_signal","Public.Contract.service",
       "Public.Report.refines","Public.Partition.cancelled","Public.Complete.store","Public.Complete.value"]
-    return {serial with
+    let info := {serial with
       theorems := serial.theorems ++ scheduled.map (ns ++ "Scheduled." ++ ·)
       claims := serial.claims ++ [
         "For every ordinary hosted return under arbitrary worker visits and launch refusals, success returns the unstarted prefix and an indexed suffix with the exact standalone result for each original job. The flag is set exactly when initially set or a task failed",
@@ -156,6 +194,8 @@ private def taskGroup (p : Checked) (q : CheckedProc) : Result Details := do
         "All successful schedules agree on final provider state. They preserve every indexed callback result of the successful serial run. Extra positions can be occupied only when the serial run ended on a failing job"]
       assumptions := serial.assumptions ++ [
         "The hosted contract concerns only reached requests. Each suspension preserves the projection of shared cells, counts and cancellation tokens"] }
+    if let some c := Reference.Library.TaskGroup.Repeated.link? ⟨l,plan⟩ then return repeated c.task info
+    return info
   return serial
 
 private def body (row : CheckedProc × Result Details) : Value :=
@@ -166,9 +206,12 @@ private def body (row : CheckedProc × Result Details) : Value :=
   | .error reason => object (fields ++ [("status",encode "unsupported"),("reason",encode reason)])
 
 def libraryProtocolReports (p : Checked) : List (String × Value) :=
+  let src := Inspect.declarations p
   let rows := p.procs.filterMap fun q =>
     if q.decl.sourceName == "task_group" then some (q,taskGroup p q)
     else if q.decl.sourceName == "task_pair" then some (q,taskPair p q)
+    else if let some s := Reference.Library.TaskGroup.Checksum.select? src p q then some (q,.ok (checksum s))
+    else if let some client := Reference.Library.TaskPair.Client.select? p q then some (q,.ok (pairClient client))
     else if let some outcome := Reference.Library.SharedCell.Creation.assess p q then some (q,outcome.map fun _ => created)
     else if let some outcome := Reference.Library.SharedCell.assess p q then some (q,outcome.map transfers)
     else (Reference.Library.Protocols.assess p q).map fun outcome => (q,outcome.map (details p))

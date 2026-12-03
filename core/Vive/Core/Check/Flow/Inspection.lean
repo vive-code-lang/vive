@@ -72,14 +72,20 @@ theorem inspects (inv : Carries c v) (out : outcomes c pc v.live v.loans op = .o
   rw [no] at contains
   contradiction
 
-theorem Recorded.inspection (h : Recorded c report_ arrivals) (at_ : arrivals pc = some v)
+theorem Confirmed.inspection (h : Confirmed c pc v) (cfg : Configured c)
     (read : c.code[pc]? = some (.step op y n)) :
     Inspection c pc (promote c (.step op y n) v).live op := by
-  obtain ⟨carries,_,sent⟩ := h.checked _ _ at_
+  obtain ⟨carries,_,sent⟩ := h
   simp only [getElem!_def,read] at sent
   cases sent
   refine inspects (carries.promote ?_) (by assumption)
-  obtain ⟨_,d,_,_,_,rfl⟩ := h.trace.configured
+  obtain ⟨_,d,_,_,_,rfl⟩ := cfg
   exact setup_layout d
 
+theorem Recorded.inspection (h : Recorded c report_ arrivals) (at_ : arrivals pc = some v)
+    (read : c.code[pc]? = some (.step op y n)) :
+    Inspection c pc (promote c (.step op y n) v).live op := by
+  exact (h.checked _ _ at_).inspection h.trace.configured read
+
 end Vive.Core.Check.Flow
+

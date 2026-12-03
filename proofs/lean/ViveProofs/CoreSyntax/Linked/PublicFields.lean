@@ -16,12 +16,8 @@ theorem lexical_fields (parsed : Header.Declared ws p) : Fields p.frame := by
   · exact valid_header frame
   · cases provider with | provider _ frame => exact valid_header frame
 
-private def bound (resolve : String → String) : Field → Field
-  | .slot f => .slot {f with type := f.type.map resolve}
-  | f => f
-
-private theorem bindings {xs : List Field} (valid : ∀ f ∈ xs, WellFormed f) (r : String → String) :
-    ∀ f ∈ xs.map (bound r), WellFormed f := by
+theorem bindings {xs : List Field} (valid : ∀ f ∈ xs, WellFormed f) (env : TypeNames) :
+    ∀ f ∈ xs.map env.field, WellFormed f := by
   intro item mem
   obtain ⟨f,source,rfl⟩ := List.mem_map.mp mem
   have ok := valid _ source
@@ -37,7 +33,7 @@ private theorem substituted (env : TypeNames) (sig : d.procedure = some p) (vali
     cases Option.some.inj (sig.symm.trans has)
     exact valid
   · cases Option.some.inj has
-    exact bindings valid ((env.shadow p.name).resolve)
+    exact bindings valid (env.shadow p.name)
 
 private theorem body (env : TypeNames) (valid : Canonical d) : Canonical (env.coreBody d) := by
   intro q has
@@ -68,4 +64,3 @@ theorem declarations_imported (run : Vive.Frontend.declarations modules = .ok ou
   exact ⟨v,every _ module_ _ mem kind (procedure_fields format cache parse mem kind)⟩
 
 end ViveProofs.CoreSyntax.Linked
-

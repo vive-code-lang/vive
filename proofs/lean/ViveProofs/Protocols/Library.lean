@@ -54,6 +54,12 @@ def taskWorkers := capture (kind := LinkedWorkers) fun p q =>
 def taskPair := capture (kind := Vive.Core.Reference.Library.TaskPair.Pair) fun p q =>
   (Vive.Core.Reference.Library.TaskPair.pair? p q).map .ok
 
+def pairClient := capture (kind := Vive.Core.Reference.Library.TaskPair.Client.Plan) fun p q =>
+  (Vive.Core.Reference.Library.TaskPair.Client.select? p q).map .ok
+
+def cooperativePair := capture (kind := Vive.Core.Reference.Library.TaskPair.Cooperative.Certificate) fun p q =>
+  (Vive.Core.Reference.Library.TaskPair.Cooperative.certify? p q).map .ok
+
 def taskRecovery := capture (kind := Vive.Core.Reference.Library.TaskGroup.Recovery.Linked) fun p q =>
   (Vive.Core.Reference.Library.TaskGroup.Recovery.link? p q).map .ok
 
@@ -68,6 +74,18 @@ abbrev ScheduledGroup (p : Checked) (q : CheckedProc) :=
 
 def scheduledGroup := capture (kind := ScheduledGroup) fun p q =>
   (Vive.Core.Reference.Library.TaskGroup.Scheduled.Public.certify? (Vive.Compiler.Inspect.declarations p) p q).map .ok
+
+abbrev RepeatedGroup (p : Checked) (q : CheckedProc) :=
+  Vive.Core.Reference.Library.TaskGroup.Repeated.Linked (Vive.Compiler.Inspect.declarations p) p q
+
+def repeatedGroup := capture (kind := RepeatedGroup) fun p q =>
+  (Vive.Core.Reference.Library.TaskGroup.Repeated.certify? (Vive.Compiler.Inspect.declarations p) p q).map .ok
+
+abbrev Checksum (p : Checked) (q : CheckedProc) :=
+  Vive.Core.Reference.Library.TaskGroup.Checksum.Plan (Vive.Compiler.Inspect.declarations p) p q
+
+def checksum := capture (kind := Checksum) fun p q =>
+  (Vive.Core.Reference.Library.TaskGroup.Checksum.select? (Vive.Compiler.Inspect.declarations p) p q).map .ok
 
 def sharedNew := capture Vive.Core.Reference.Library.SharedCell.Creation.assess
 

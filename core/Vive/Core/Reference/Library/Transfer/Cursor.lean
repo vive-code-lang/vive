@@ -51,11 +51,14 @@ private def ops (e : World I W V) (p : Checked) (q : CheckedProc) (end_ : Nat) :
   step h op a := a.before fun x => Library.advance_step h (op.sound x)
   call := call
 
+def from? [DecidableEq W] [DecidableEq V] (r : Reader e p) (q : CheckedProc) (start : Nat) (s : Template W V) (pc m : Nat) (again := false) :=
+  Reader.follow r r.summarize? (ops e p q pc) (q.code.size+1) again start s m
+
 def seek? [DecidableEq W] [DecidableEq V] (r : Reader e p) (q : CheckedProc) (s : Template W V) (pc m : Nat) :
     Option (Cursor e p q (entry e q s) m pc) := do
   let count := q.decl.locals.length
   if vacant : VacantLocals q count then
-    let got ← Reader.follow r r.summarize? (ops e p q pc) (q.code.size+1) false 0 (s.enter count) m
+    let got ← from? r q 0 (s.enter count) pc m
     have eq : site e q 0 (s.enter count) = entry e q s := by
       funext x; simp [site,entry,Env.enter _ _ vacant,Machine.frame]
     return eq ▸ got

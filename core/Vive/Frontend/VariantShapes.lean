@@ -10,93 +10,63 @@ namespace Vive.Frontend
 
 open Core Result
 
-private abbrev Arms := MProd (Array (String × Nat)) (MProd (Array Field) (Std.HashSet String))
+open RecordSource (Arm)
 
-private structure Counted (s : Arms) : Prop where
-  distinct : (s.1.toList.map Prod.fst).Nodup
-  size : (s.1.toList.map Prod.snd).sum = s.2.1.size
-  tagged : ∀ n ∈ s.1.toList.map Prod.fst, s.2.2.contains n
+private theorem fresh (h : RecordSource.readArm resolve raw tags words = .ok arm) : arm.1 ∉ tags := by
+  unfold RecordSource.readArm at h
+  split at h <;> try contradiction
+  obtain ⟨name,_,h⟩ := bind_ok h
+  by_cases seen : tags.contains name
+  · simp [seen,throw,bind,Except.bind] at h
+  simp only [seen,Bool.false_eq_true,if_false,pure_bind] at h
+  obtain ⟨_,_,h⟩ := bind_ok h
+  obtain ⟨_,_,h⟩ := bind_ok h
+  split at h <;> cases h
+  exact seen
 
-private theorem empty : Counted ⟨#[],#[],{}⟩ := ⟨by simp,rfl,by simp⟩
+private theorem gather (h : RecordSource.readArms.gather resolve raw groups tags rev = .ok rs) :
+    ∃ arms : List Arm, rs = rev.reverse ++ arms ∧ (arms.map Prod.fst).Nodup ∧ ∀ a ∈ arms, a.1 ∉ tags := by
+  induction groups generalizing tags rev with
+  | nil => cases h; exact ⟨[],by simp⟩
+  | cons words groups ih =>
+    obtain ⟨a,one,more⟩ := bind_ok h
+    obtain ⟨as,eq,distinct_,free⟩ := ih more
+    have sep : ∀ x ∈ as, a.1 ≠ x.1 ∧ x.1 ∉ tags := by
+      intro x mem
+      simpa only [Std.HashSet.mem_insert, beq_iff_eq, not_or] using free x mem
+    refine ⟨a :: as,by simpa using eq, List.nodup_cons.mpr ⟨?_,distinct_⟩,?_⟩
+    · rintro mem
+      obtain ⟨x,member,same⟩ := List.mem_map.mp mem
+      exact (sep x member).1 same.symm
+    · exact List.forall_mem_cons.mpr ⟨fresh one,fun x m => (sep x m).2⟩
 
-private theorem sum_one (xs : List Nat) (n : Nat) : (xs ++ [n]).sum = xs.sum + n := by
-  induction xs with
-  | nil => simp
-  | cons x xs ih => simp [ih,Nat.add_assoc]
-
-private theorem Counted.append {fields : Array Field} (valid : Counted s)
-    (fresh : ¬s.2.2.contains arm) (size : fields.size = s.2.1.size + n) :
-    Counted ⟨s.1.push (arm,n),fields,s.2.2.insert arm⟩ := by
-  have no : arm ∉ s.1.toList.map Prod.fst := fun h => fresh (valid.tagged _ h)
-  constructor
-  · simp only [Array.push_toList,List.map_append,List.map_cons,List.map_nil]
-    refine List.pairwise_append.mpr ⟨valid.distinct,by simp,?_⟩
-    intro a ha y hy e
-    cases List.mem_singleton.mp hy
-    exact no (e ▸ ha)
-  · simp [sum_one,valid.size,size]
-  intro name h
-  simp only [Array.push_toList,List.map_append,List.map_cons,List.map_nil,List.mem_append,List.mem_singleton] at h
-  rw [Std.HashSet.contains_insert]
-  rcases h with old | rfl
-  · exact Bool.or_eq_true_iff.mpr (.inr (valid.tagged _ old))
-  simp
-
-private theorem gather {xs : List α} {step : α → Arms → Result (ForInStep Arms)}
-    (hit : forIn xs s step = .ok last) (start : Counted s)
-    (next : ∀ x z t, Counted z → step x z = .ok t → ∃ after, t = .yield after ∧ Counted after) : Counted last := by
-  induction xs generalizing s with
-  | nil => cases Except.ok.inj hit; exact start
-  | cons x xs ih =>
-    rw [List.forIn_cons] at hit
-    obtain ⟨t,k,hit⟩ := bind_ok hit
-    obtain ⟨v,rfl,good⟩ := next x s t start k
-    exact ih hit good
-
-private theorem payload {xs : List α} {f : α → Field} {start out : Array Field}
-    (hit : (forIn xs start (fun x a => pure (.yield (a.push (f x)))) : Result _) = .ok out) :
-    out.size = start.size + xs.length := by
-  induction xs generalizing start with
-  | nil => cases Except.ok.inj hit; simp
-  | cons x xs ih =>
-    rw [List.forIn_cons] at hit
-    have len := ih (start := start.push (f x)) hit
-    simp at len ⊢
-    omega
+theorem RecordSource.readArms_distinct (h : RecordSource.readArms resolve raw tokens = .ok arms) :
+    (arms.map Prod.fst).Nodup := by
+  obtain ⟨_,rfl,ok,_⟩ := gather h
+  exact ok
 
 theorem RecordSource.case_shape (ok : RecordSource.declaration resolve raw = .ok r) : Check.CaseShape r := by
   unfold RecordSource.declaration at ok
-  by_cases flag : raw.isVariant
-  case' neg =>
-    simp only [if_neg flag] at ok
-    repeat' first
-      | obtain ⟨_,_,ok⟩ := bind_ok ok
-      | solve | cases ok; exact .inl rfl
-      | split at ok
-      | dsimp only at ok
-  simp only [flag,Bool.not_true,Bool.and_false,Bool.false_and,Bool.false_eq_true,if_true,if_false] at ok
-  repeat' first
-    | obtain ⟨_,work,ok⟩ := bind_ok ok
-    | solve | contradiction
-    | dsimp only at ok
-    | split at ok
-  cases Except.ok.inj ok
-  have set := gather work empty (by
-    intro words s t prior hit
-    try simp only at hit
-    split at hit <;> try contradiction
-    obtain ⟨arm,_,hit⟩ := bind_ok hit
-    split at hit <;> try contradiction
-    rename_i fresh
-    try simp only [pure_bind] at hit
-    obtain ⟨fs,_,hit⟩ := bind_ok hit
-    obtain ⟨_,_,hit⟩ := bind_ok hit
-    split at hit <;> try contradiction
-    try simp only [pure_bind] at hit
-    obtain ⟨fields,more,hit⟩ := bind_ok hit
-    cases Except.ok.inj hit
-    exact ⟨_,rfl,prior.append fresh (payload more)⟩)
-  exact .inr ⟨set.distinct,set.size⟩
+  split at ok
+  · unfold RecordSource.vtable at ok
+    simp only [pure_bind] at ok
+    split at ok
+    · obtain ⟨_,_,ok⟩ := bind_ok ok
+      cases ok
+      exact .inl rfl
+    · cases ok
+  · obtain ⟨a,_,ok⟩ := bind_ok ok
+    split at ok
+    · obtain ⟨arms,scan,ok⟩ := bind_ok ok
+      cases ok
+      apply Or.inr
+      constructor
+      · simpa [RecordSource.variant,Function.comp_def] using RecordSource.readArms_distinct scan
+      · simp [RecordSource.variant,RecordSource.common,Arm.fields,List.length_flatMap,Function.comp_def]
+    · simp only [pure_bind] at ok
+      obtain ⟨⟨_,_⟩,_,ok⟩ := bind_ok ok
+      cases ok
+      exact .inl rfl
 
 theorem RecordSource.Issued.shape (hit : RecordSource.Issued r) : Check.CaseShape r := by
   obtain ⟨_,_,_,_,_,built⟩ := hit

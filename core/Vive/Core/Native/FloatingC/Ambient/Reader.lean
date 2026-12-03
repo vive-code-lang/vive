@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.DefinitionIndex
-import Vive.C.Floating.Ambient.Primitive
+import Vive.C.Floating.Ambient.Definitions
 import Vive.Core.Reference.Ambient.Oracle
 import Vive.Compiler.Correspondence.ProviderEquality
 
@@ -24,16 +23,17 @@ deriving instance DecidableEq for IEEE.Ambient.Instruction
 
 abbrev modes (d : Proc) (s : Slot) := (s.ty, s.live, d.liveOnExit true s, d.liveOnExit false s)
 
-def Signature (d : Proc) (instr : Instruction) :=
+def FrameShape (d : Proc) (ins outs : List Port) :=
   d.locals.isEmpty ∧ d.args.map (modes d) =
-    instr.inputs.map (fun p => (typeOf p,true,true,true)) ++ [(typeOf instr.output,false,true,false)]
+    ins.map (fun p => (typeOf p,true,true,true)) ++ outs.map (fun p => (typeOf p,false,true,false))
 
-instance : Decidable (Signature d instr) := by unfold Signature; infer_instance
+instance : Decidable (FrameShape d ins outs) := by unfold FrameShape; infer_instance
+
+abbrev Signature (d : Proc) (instr : Instruction) := FrameShape d instr.inputs [instr.output]
 
 abbrev Index := C.Scalar.DefinitionIndex readAdapter
 
-def resolve (texts : List String) (symbol : String) :=
-  texts.findSome? fun text => (readAdapter text).filter (·.name == symbol)
+abbrev resolve := C.Floating.Ambient.resolveSingle
 
 structure Certificate (source : Checked) (texts : List String) (name symbol : String) where
   proc : CheckedProc
@@ -47,13 +47,8 @@ structure Certificate (source : Checked) (texts : List String) (name symbol : St
   checked : adapter.test = Test.required adapter.operation
 
 theorem Certificate.definition (h : Certificate p texts name symbol) :
-    ∃ text ∈ texts, readAdapter text = some h.adapter ∧ h.adapter.name = symbol := by
-  let index := C.Scalar.DefinitionIndex.prepare readAdapter texts
-  have found : index.get (·.name) symbol = some h.adapter := (index.first (·.name) symbol).trans h.resolved
-  obtain ⟨row, found, eq⟩ := Option.map_eq_some'.mp found
-  have present := index.selected found
-  rw [eq] at present
-  exact ⟨row.1,present⟩
+    ∃ text ∈ texts, readAdapter text = some h.adapter ∧ h.adapter.name = symbol :=
+  definition_of_resolve h.resolved
 
 def inspect (p : Checked) (texts : List String) (name symbol : String)
     (index : Index texts := .prepare readAdapter texts) : Result (Certificate p texts name symbol) :=

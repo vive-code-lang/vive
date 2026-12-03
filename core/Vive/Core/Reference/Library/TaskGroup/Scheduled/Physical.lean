@@ -97,12 +97,20 @@ private theorem fill (ran : Change policy decl s m (.destination (.fill view tic
   simp only [instruction,portable,Bool.false_eq_true,↓reduceIte,id_,pos,val]
   exact .step .fill .nil
 
+private theorem discard (ran : Change policy decl s m (.drop i) out) :
+    Effects m h (instruction (.drop i) s out) out.mem h := by
+  cases has : readArg s (.reg i) with
+  | ok w =>
+    obtain ⟨rfl,quiet_⟩ := dropWord has ran
+    rw [quiet_]; exact .nil
+  | error _ => simp only [instruction,portable,has]; exact .step .other .nil
+
 theorem effectOf (ran : Change policy decl s m op out) :
     Effects m h (instruction op s out) out.mem h := by
   by_cases data : portable op
   · simp only [instruction,data,↓reduceIte,pure_ data ran]
     exact .nil
-  cases op <;> first | contradiction | exact .step .other .nil | skip
+  cases op <;> first | contradiction | exact .step .other .nil | exact discard ran | skip
   · rename_i d; cases d <;> first | exact .step .other .nil | exact claim ran | exact fill ran
   · rw [gate ran]; exact .nil
 

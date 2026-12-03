@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Optimization
 import Vive.Core.Native.BoundsProof
+import Vive.Core.Reference.Callable
 
 namespace Vive.Compiler.Optimization
 open Core Reference.FrameOccupancy
@@ -20,6 +21,24 @@ theorem graph_before_layout (selected : beforeLayout p root = .ok result)
   change beforeLayout p root = .ok pr at run
   cases Except.ok.inj (run.symm.trans selected)
   exact graph
+
+/-- The retained workers in a default native lowering, for any caller-selected
+loop policy or storage layout, are precisely the workers inspected by
+the callable preflight after a raw denial. -/
+theorem callable_graph (ran : Native.Lowering.prepare p root names observe (admittedByteLoans := loans)
+      (hostLayout := layout) (inputs := inputs) (policy := policy) (separate := separate) = .ok l) :
+    Capabilities.callableGraph p root = .ok l.graph := by
+  obtain ⟨result,run,graph,_⟩ := Native.Bounds.prepared_program ran
+  obtain ⟨⟨called,choices⟩,stage,done⟩ := Result.bind_ok run
+  cases done
+  change Optimizer.throughCalls p root true {} {isCallback := (HostView.ABI.direct none).isCallback} = .ok ⟨called,choices⟩ at stage
+  simp [Capabilities.callableGraph,stage,graph,bind,Except.bind,pure,Except.pure]
+
+theorem callable_admission (ran : Native.Lowering.prepare p root names observe (admittedByteLoans := loans)
+      (hostLayout := layout) (inputs := inputs) (policy := policy) (separate := separate) = .ok l)
+    (raw : Capabilities.checkCallable p = .error reason) :
+    Capabilities.checkCallableRoot p root = Capabilities.checkCallable l.graph :=
+  Capabilities.checkCallableRoot_fallback raw (callable_graph ran)
 
 private def choice (w : Optimizer.Procedure) : Option Worker :=
   w.callContext.map fun c => ⟨c.source,w.proc.decl.name,c.arguments⟩

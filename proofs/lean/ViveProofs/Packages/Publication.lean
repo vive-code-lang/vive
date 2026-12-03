@@ -102,6 +102,10 @@ def FromRow (s : Snapshot) (g : Checked) (deps : Units) (hidden : Std.HashSet St
   Describes s.checked g deps (hidden.contains source.signature.name) source.signature source.checked
     source.withoutRefusal (s.requirements.getD source.signature.name []) m
 
+theorem FromRow.name (h : FromRow snap g deps hidden row m) : m.signature.name = row.member.signature.name := by
+  rw [h.signature,mark]
+  split <;> rfl
+
 private theorem marked {snap : Snapshot} {get : DescribeMember}
     (good : ∀ source q w needs, Describes snap.checked g deps false source q w needs (get source q w needs)) :
     FromRow snap g deps hidden row (publishRow get hidden snap.requirements row) := by
@@ -120,6 +124,7 @@ structure Published (s : Snapshot) (g : Checked) (deps : Units) (hidden : Std.Ha
     (members : List Member) : Prop where
   selected : publicationGraph s.checked = .ok g
   count : members.length = s.rows.length
+  names : members.map (·.signature.name) = s.rows.map (·.member.signature.name)
   fromSource : ∀ m ∈ members, ∃ row ∈ s.rows, FromRow s g deps hidden row m
   toImage : ∀ row ∈ s.rows, ∃ m ∈ members, FromRow s g deps hidden row m
 
@@ -127,7 +132,9 @@ theorem published {get : DescribeMember} (s : Snapshot)
     (ok : describeMember s.checked deps (s.rows.map (·.member.signature.name)) = .ok get) :
     ∃ g, Published s g deps hidden (s.rows.map (publishRow get hidden s.requirements)) := by
   obtain ⟨graph,selected,good⟩ := described ok
-  refine ⟨graph,selected,by simp,?_,?_⟩
+  refine ⟨graph,selected,by simp,?_,?_,?_⟩
+  · rw [List.map_map]
+    exact List.map_congr_left (fun row _ => (marked good (row := row)).name)
   · intro m hit
     obtain ⟨row,mem,rfl⟩ := List.mem_map.mp hit
     exact ⟨row,mem,marked good⟩

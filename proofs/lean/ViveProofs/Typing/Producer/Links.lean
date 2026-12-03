@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Anchors
 import Vive.Core.Check.CallBoundary
-import Vive.Core.Check.Declared.Representation
+import Vive.Core.Check.Declared.Producer
 import Vive.Core.Check.ProcedureNames
 import ViveProofs.Typing.Producer.Exits
 import ViveProofs.Typing.Producer.Records
@@ -21,6 +22,8 @@ def predicate (g : Vive.Core.Typing.Env) (code : Array Instr) :=
 structure Links (p : Checked) (q : CheckedProc) (c : Check.Flow.Config) : Prop where
   graph : ControlFlow.Graph q.code
   records : Check.SameLookup c.scope.program.records p.records
+  anchors : ∀ r ∈ p.records, Typing.Anchors r
+  roles : Typing.PairRoles p.records
   calls : Admission.Binds c.scope.program p
   names : ∀ d ∈ c.scope.program.procs, (d.args.map (·.name)).Nodup
   inputs : ∀ d ∈ c.scope.program.procs, Vive.Core.Typing.Described c.scope.program.records d
@@ -35,10 +38,14 @@ theorem publishes {o : Admission.Origin} (made : o.Produces source concrete excl
   let raw := o.candidate b
   obtain ⟨leaf,method⟩ := Bool.and_eq_true_iff.mp impl
   have graph := (ControlFlow.produced made mem leaf (by simpa using method)).toGraph
-  refine ⟨o.config raw,t,sent,graph,?_,made.binds,
+  refine ⟨o.config raw,t,sent,graph,?_,?_,?_,made.binds,
     fun _ mem => Check.declaration_args_distinct made.declarations mem,fun _ mem => Check.declaration_origins made.declarations mem,?_⟩
   · rw [made.image,Methods.inherit_records,ByteLiterals.intern_records]
     exact Check.declaration_lookup made.declarations
+  · rw [made.image,Methods.inherit_records,ByteLiterals.intern_records]
+    exact fun _ mem => Check.declaration_anchors made.declarations mem
+  · rw [made.image,Methods.inherit_records,ByteLiterals.intern_records]
+    exact Check.declaration_roles made.declarations
   let plan := o.batch.plan raw
   have quiet := quiet_names (d:=q.decl) (plan:=plan) made names methods
   refine ⟨plan,?_⟩

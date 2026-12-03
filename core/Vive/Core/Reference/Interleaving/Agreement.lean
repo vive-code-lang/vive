@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Interleaving.Agreement.Plan
+import Vive.Core.Reference.Interleaving.Agreement.Closure
 import Vive.Core.Reference.Interleaving.Bridge
 
 /-! # Agreement between finite worker schedules
@@ -13,12 +13,17 @@ open Waiting.Network (Budget)
 structure Certificate (p : Checked) (name : String) where
   plan : Strong.Plan (Bridge.declarations p) p name
   budget : Budget plan.network
-  squares : plan.network.states.all (compatible p)
+  orders : plan.network.states.all (compatible p) ∨
+    Nonempty (Opening.CheckedSet p plan.scope.proc) ∧ plan.network.states.all (Closure.resolves p)
 
 def certify (p : Checked) (name : String) : Result (Certificate p name) := do
-  let c ← Strong.certify (Bridge.declarations p) p name
+  let c ← Strong.plan (Bridge.declarations p) p name
   let some budget := c.network.budget? | throw "the worker network has no finite completion budget"
-  return ⟨c.toPlan,budget,c.squares⟩
+  if basic : c.network.states.all (compatible p) then return ⟨c,budget,Or.inl basic⟩
+  if off : c.network.states.all (Closure.resolves p) then
+    let first ← Opening.verify c.network
+    return ⟨c,budget,Or.inr ⟨⟨first⟩,off⟩⟩
+  throw "unresolved concurrent instructions with channel I/O disabled"
 
 theorem Strong.Plan.progress (c : Strong.Plan src p name) (typed : FrameOccupancy.Composition.Inputs p.records c.scope.proc.decl args) :
     Runnable.Progress p cfg policy c.scope.proc args mem Hosted.closed () (fun _ _ => true) := by

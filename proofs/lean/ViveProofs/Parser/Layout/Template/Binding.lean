@@ -13,7 +13,7 @@ open Vive.Surface
 open Vive.Surface.Frame (rowTemplate bindName bindRow)
 open Diagnostics.Substitution (parts Segment)
 
-def environment (names values : Array String) := Std.HashMap.ofList (names.toList.zip values.toList)
+abbrev environment := Frame.Substitution.environment
 
 def substitution (env : Std.HashMap String String) (name : String) :=
   if name.contains '{' then String.mk ((parts env name.toList).flatMap Segment.output)
@@ -23,10 +23,7 @@ theorem bind_name (bindings : Std.HashMap String String) (name : String) :
     bindName bindings name = substitution bindings name := by
   unfold bindName substitution
   split
-  · let seed : Frame.ExpandedRow := ⟨"",{number := 0}⟩
-    change (Frame.Substitution.scan name bindings 0 0 seed).text = _
-    rw [Diagnostics.Substitution.scan_eq]
-    exact congrArg String.mk (Diagnostics.Substitution.fold_text (parts bindings name.toList) seed)
+  · exact Diagnostics.Substitution.text_eq ..
   · rfl
 
 def copy (env : Std.HashMap String String) (removed : Nat) (t : Token) :=

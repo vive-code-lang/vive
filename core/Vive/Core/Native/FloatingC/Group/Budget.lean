@@ -42,12 +42,14 @@ private def sweep (members : List (Member p u)) (weights : Weights) : Weights :=
   members.foldr (fun f w =>
     (List.range f.proc.code.size).foldr (fun pc table => table.insert (f.key,pc) (charge table f pc)) w) weights
 
-def Image.weights (c : Image p n sym u) : Weights :=
+variable {links : Links p u}
+
+def Image.weights (c : Image p n sym u links) : Weights :=
   c.members.foldl (fun table _ => sweep c.members table) {}
 
-def Image.budget (c : Image p n sym u) := remaining c.weights c.root 0
+def Image.budget (c : Image p n sym u links) := remaining c.weights c.root 0
 
-abbrev Image.Forward (c : Image p n sym u) :=
+abbrev Image.Forward (c : Image p n sym u links) :=
   let table := c.weights
   ∀ f ∈ c.members, ∀ pc ∈ f.pcs, charge table f pc ≤ remaining table f pc
 

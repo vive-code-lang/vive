@@ -21,6 +21,7 @@ run_cmd do
     let f ← Coverage.loadFile (dir ++ path ++ ".vive") (some provider)
     let .client catalog := f.evidence | throwError "missing private operation catalog"
     let proof ← IO.ofExcept (ViveProofs.Ownership.Operations.certify f.program catalog root)
+    discard <| IO.ofExcept proof.equivalence
     unless proof.stored.meaning.retains do throwError "lost original root value in provider continuation"
     -- Read the retained declaration without any generated command lines.
     let original := {proof.stored.origin with lines := #[]}
@@ -44,6 +45,10 @@ run_cmd do
         let code := proof.worker.code.set! pc (.step (.exchange buf (.lit (i+1)) x) y n)
         if (Operation.certify c proof.graph (proof.worker.withCode code)).isOk then
           throwError "accepted changed buffer position"
+        let graph := {proof.graph with procs := proof.graph.procs.map fun q => if q.decl.name == root then q.withCode code else q}
+        let before := Operation.Execution.program catalog proof.named proof.graph
+        if (Lexical.Owned.Exact.verify before graph).isOk then
+          throwError "accepted changed exchange index in the operational model"
         checked := true
       unless checked do throwError "missing buffer exchange in the continuation"
 
@@ -52,6 +57,7 @@ run_cmd do
   let f ← Coverage.loadFile (dir ++ "whole_read/staged/ack.vive") (some foreign)
   let .client catalog := f.evidence | throwError "missing foreign operation catalog"
   let ack ← IO.ofExcept (ViveProofs.Ownership.Operations.certify f.program catalog "surface_finish_ack")
+  discard <| IO.ofExcept ack.equivalence
   unless ack.stored.meaning.retains do throwError "lost root across foreign ack"
 
   -- Replay the documented lexical-provider recipe, including handlers.
@@ -64,6 +70,7 @@ run_cmd do
       let f ← Coverage.loadFile (dir ++ "whole_read/lexical/source/" ++ name ++ ".vive") (some file.toString)
       let .client catalog := f.evidence | throwError "missing lexical catalog"
       let proof ← IO.ofExcept (ViveProofs.Ownership.Operations.certify f.program catalog "surface_finish")
+      discard <| IO.ofExcept proof.equivalence
       unless proof.stored.meaning.retains do throwError "lost original root during a lexical handler"
       if name != "selector" then continue
       let c := Operation.client proof.stored.origin proof.stored.source.resolve proof.named

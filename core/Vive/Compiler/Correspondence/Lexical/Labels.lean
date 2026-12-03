@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Matching
+import Vive.Compiler.Correspondence.Lexical.Labels.Dead
 
 /-! Validate a collection of labelled segments. Re-entry rebinds only
     the words read by the destination. Each segment makes positive
@@ -9,11 +9,11 @@ open Core (Result)
 
 namespace Labels
 
-def place (sites : Fin n → Position) (c : Cursor n) := (Destination.of (sites c.1)).accept c.2
+def place (sites : Fin n → Destination) (c : Cursor n) := (sites c.1).accept c.2
 
-def reached (sites : Fin n → Position) : Next n → Endpoint := Sum.elim (place sites) Endpoint.answer
+def reached (sites : Fin n → Destination) : Next n → Endpoint := Sum.elim (place sites) Endpoint.answer
 
-private def predict (expr : Scalar) (sites : Fin n → Position) : Reify (segment n expr) (reached sites) :=
+private def predict (expr : Scalar) (sites : Fin n → Destination) : Reify (segment n expr) (reached sites) :=
   Reify.on (expr.value ·) (fun facts vars rs => expr.symbolicValue facts vars rs)
     (f := fun _ => route n) (fun _ => rfl) fun _ _ w => do
       match w with
@@ -26,19 +26,24 @@ private def predict (expr : Scalar) (sites : Fin n → Position) : Reify (segmen
           match dst : target n k with
           | none => throw "unknown continuation label"
           | some i =>
-            return ⟨.active (sites i) (scope rest),fun _ _ => by
-              simp [scope,place,reached,route,Endpoint.eval,ret,dst,Term.eval,Terms.eval,optional,Scope.eval,Scope.mapValues]⟩
+            return ⟨(sites i).accept (scope rest),fun _ _ => by
+              simp [scope,place,reached,route,ret,dst,Term.eval,Terms.eval,optional,Scope.eval,Scope.mapValues]⟩
       | _ => throw "undetermined continuation label"
 
-def validate (w : Worker) (knowledge : Knowledge w.proc) (pos : Position)
-    (first : Scalar) (steps : Array Scalar) (sites : Fin steps.size → Position) (edges : Edges) :
+private def checkLabel (absent? : CheckFault) (w : Worker) (knowledge : Knowledge w.proc) (pos : Position) (sites : Fin n → Destination) :
+    (e : Option Scalar) → Result (PLift (Implements w (destination absent? w pos e).accept (body n e) (reached sites) 1))
+  | some e => check w knowledge pos (List.ofFn sites) _ _ (predict e sites) 1
+  | none => .ok ⟨dead⟩
+
+def validate (absent? : CheckFault) (w : Worker) (knowledge : Knowledge w.proc) (pos : Position)
+    (first : Scalar) (steps : Array (Option Scalar)) (positions : Fin steps.size → Position) (edges : Edges) :
     Result (PLift (Implements w (Destination.of pos).accept (run first steps) edges.resolve)) := do
-  let ends := List.ofFn (Destination.of ∘ sites)
+  let sites := fun i => destination absent? w (positions i) steps[i]
+  let ends := List.ofFn sites
   let post := reached sites
   let start ← check w knowledge pos ends _ post (predict first sites)
-  let pass_ ← tabulate (α := fun i => PLift (Implements w (Destination.of (sites i)).accept
-    (Computation.action (segment _ steps[i])) post 1)) fun i =>
-    (check w knowledge (sites i) ends _ post (predict steps[i] sites) 1).mapError fun why =>
+  let pass_ ← tabulate (α := fun i => PLift (Implements w (sites i).accept (body _ steps[i]) post 1)) fun i =>
+    (checkLabel absent? w knowledge (positions i) sites steps[i]).mapError fun why =>
       s!"label {i.val+1}: {why}"
   return ⟨by
     have all : Implements w (place sites) (pass steps) (Sum.elim (place sites) Endpoint.answer) 1 :=

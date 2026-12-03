@@ -19,11 +19,11 @@ def declaredContract (rs : List Record) (d : Proc) :=
 
 def frameContract (d : Proc) := {contract d with locals := d.locals}
 
-private theorem projected (eq : frameContract d = frameContract e) : contract d = contract e := by
+theorem projected (eq : frameContract d = frameContract e) : contract d = contract e := by
   have x := congrArg contract eq
   exact x
 
-private theorem storage (eq : frameContract d = frameContract e) : d.locals = e.locals := by
+theorem storage (eq : frameContract d = frameContract e) : d.locals = e.locals := by
   have x := congrArg Proc.locals eq
   exact x
 
@@ -45,7 +45,7 @@ private theorem preserves' {α σ : Type} (xs : List α) (z : σ)
     | done y => cases Except.ok.inj done; exact moved
     | yield y => exact (ih y _ done (fun x h => keep x (List.mem_cons_of_mem _ h))).trans moved
 
-private theorem dispatch_frame (done : Check.dispatch scope d = .ok q) : frameContract q = frameContract d := by
+theorem dispatch_frame (done : Check.dispatch scope d = .ok q) : frameContract q = frameContract d := by
   simp only [Check.dispatch,bind_pure,pure_bind,Std.Range.forIn'_eq_forIn'_range'] at done
   apply preserves' _ _ _ frameContract done
   intro pc valid current next step
@@ -54,7 +54,7 @@ private theorem dispatch_frame (done : Check.dispatch scope d = .ok q) : frameCo
   simp only [Dispatch.install]
   split <;> rfl
 
-private theorem prepared_frame (done : Elaboration.prepare p scope methods d matches_ = .ok q) :
+theorem prepared_frame (done : Elaboration.prepare p scope methods d matches_ = .ok q) :
     ∃ added, contract q.decl = contract d ∧ q.decl.locals = matches_.originals d ++ added ∧
       checkIssued p q.decl added = .ok () := by
   unfold Elaboration.prepare at done
@@ -77,11 +77,11 @@ private theorem prepared_frame (done : Elaboration.prepare p scope methods d mat
   cases done
   exact ⟨[],rfl,(List.append_nil _).symm,rfl⟩
 
-private theorem expanded_frame : frameContract (expandRefusals d) = frameContract d := by
+theorem expanded_frame : frameContract (expandRefusals d) = frameContract d := by
   simp only [expandRefusals]
   split <;> rfl
 
-private theorem placed_frame : frameContract (PlaceOperands.lower plan scope d code).1 = frameContract d := by
+theorem placed_frame : frameContract (PlaceOperands.lower plan scope d code).1 = frameContract d := by
   unfold PlaceOperands.lower
   split <;> rfl
 
@@ -104,8 +104,8 @@ private theorem preserves {α σ : Type} (xs : List α) (z : σ) (step : α → 
     view q = view z :=
   preserves' xs z (fun a _ => step a) view done (fun a _ => keep a)
 
-private theorem matchValue_contract (hit : Syntax.Variants.matchValue rs d line name words = .ok q) :
-    contract q = contract d := by
+private theorem matchValue_frame (hit : Syntax.Variants.matchValue rs d line name words = .ok q) :
+    frameContract q = frameContract d := by
   unfold Syntax.Variants.matchValue at hit
   repeat' first
     | contradiction
@@ -113,7 +113,7 @@ private theorem matchValue_contract (hit : Syntax.Variants.matchValue rs d line 
     | simp only at hit
     | split at hit
   cases Except.ok.inj hit
-  apply preserves _ _ _ contract fresh
+  apply preserves _ _ _ frameContract fresh
   intro _ _ _ step
   cases Except.ok.inj step
   rfl
@@ -121,29 +121,49 @@ private theorem matchValue_contract (hit : Syntax.Variants.matchValue rs d line 
 private theorem problemAt_ok (done : problemAt loc v = .ok x) : v = .ok x := by
   cases v <;> first | contradiction | exact done
 
-private theorem matched_frame (hit : matchCalls rs scope d = .ok (q,values)) :
-    contract q = contract d ∧ values.originals q = d.locals := by
+structure MatchFrame (d q : Proc) : Prop where
+  header : contract q = contract d
+  locals : ∃ added, q.locals = d.locals ++ added ∧ ∀ t ∈ added, t.placeHome = none
+
+private theorem appended {d : Proc}
+    (hit : Syntax.Variants.matchValue rs {d with locals := d.locals ++ [t], body := code} line n args = .ok q)
+    (old : MatchFrame base d) (fresh : t.placeHome = none) : MatchFrame base q := by
+  have h := matchValue_frame hit
+  have head := projected h
+  have add := storage h
+  change q.locals = d.locals ++ [t] at add
+  obtain ⟨xs,prev,plain⟩ := old.locals
+  exact ⟨head.trans old.header,xs ++ [t],by rw [add,prev,List.append_assoc],List.forall_mem_append.mpr ⟨plain,by simp [fresh]⟩⟩
+
+private theorem MatchFrame.refl (d : Proc) : MatchFrame d d := ⟨rfl,[],by simp⟩
+
+private theorem MatchFrame.relabel (h : MatchFrame d q) (ls : List (String × Nat)) (b : Array Line) :
+    MatchFrame d {q with labels := ls,body := b} :=
+  ⟨h.header,h.locals⟩
+
+theorem matched_frame (hit : matchCalls rs scope d = .ok (q,values)) :
+    MatchFrame d q ∧ values.originals q = d.locals := by
   unfold matchCalls at hit
   split at hit
   · simp only [pure_bind, ← Array.forIn_toList] at hit
     obtain ⟨⟨out,results,starts⟩,run,hit⟩ := bind_ok hit
     cases Except.ok.inj hit
-    refine ⟨?_,rfl⟩
-    change contract out = contract d
-    refine preserves _ _ _ (fun z : MProd Proc (MProd (Std.HashSet String) (Array Nat)) => contract z.1) run ?_
-    intro a s t step
-    simp only at step
-    split at step <;> try { cases Except.ok.inj step; rfl }
-    obtain ⟨q,calls,step⟩ := bind_ok step
-    cases Except.ok.inj step
-    obtain calls := problemAt_ok calls
-    repeat' first
-      | obtain ⟨_,_,calls⟩ := bind_ok calls
-      | have match_ := matchValue_contract calls; exact match_
-      | simp only at calls
-      | split at calls
-      | contradiction
-  · cases Except.ok.inj hit; exact ⟨rfl,rfl⟩
+    have all : MatchFrame d out := by
+      refine forIn_inv run (fun z => MatchFrame d z.1) ((MatchFrame.refl d).relabel _ _) ?_
+      intro a _ s t prev step
+      simp only at step
+      split at step <;> try { cases Except.ok.inj step; exact prev.relabel _ _ }
+      obtain ⟨v,calls,step⟩ := bind_ok step
+      cases Except.ok.inj step
+      obtain calls := problemAt_ok calls
+      repeat' first
+        | obtain ⟨_,_,calls⟩ := bind_ok calls
+        | exact appended (d := s.1) calls prev rfl
+        | simp only at calls
+        | split at calls
+        | contradiction
+    exact ⟨all.relabel _ _,rfl⟩
+  · cases Except.ok.inj hit; exact ⟨MatchFrame.refl _,rfl⟩
 
 private theorem uses_contract (same : contract a = contract b) :
     contract (uses rs a) = contract (uses rs b) := by
@@ -174,7 +194,7 @@ theorem resolveBody_issued (hit : resolveBody p scope methods d = .ok b) :
   have sent_ := dispatch_frame dispatched
   obtain ⟨mat,originals⟩ := matched_frame value
   obtain ⟨added,prep,locals,issued⟩ := prepared_frame ready
-  have same := prep.trans (mat.trans (projected sent_))
+  have same := prep.trans (mat.header.trans (projected sent_))
   have ordinary : ¬(prepared.decl.nativeLeaf.isSome || prepared.decl.isMethod) = true := by
     have status := congrArg (fun x : Proc => x.nativeLeaf.isSome || x.isMethod) same
     change (prepared.decl.nativeLeaf.isSome || prepared.decl.isMethod) = _ at status

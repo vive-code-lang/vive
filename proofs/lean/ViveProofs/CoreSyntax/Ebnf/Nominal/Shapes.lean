@@ -1,0 +1,57 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Grammar.Shapes
+
+/-! Terminal sequences needed to derive the storage declarations
+    and their shared member clauses in the Core reference. -/
+namespace ViveProofs.CoreSyntax.Ebnf.Nominal
+open Grammar (Rules Rule)
+open Grammar.Rule (literal token ref many)
+local infixr:60 " ⋅ " => Rule.seq
+
+abbrev mod (w : String) := Rule.optional (literal w)
+abbrev opt (rule : String) := Rule.optional (ref rule)
+abbrev name := token "NAME"
+abbrev generic := token "GENERIC-NAME"
+abbrev nl := token "NL"
+abbrev typed := ref "typed-slot"
+
+abbrev representation := literal "repr" ⋅ literal "C"
+abbrev alignment := literal "align" ⋅ token "NAT"
+abbrev allocation := literal "allocator" ⋅ literal "c" ⋅ token "C-SYMBOL" ⋅ token "C-SYMBOL"
+abbrev attrs := Rule.optional representation ⋅ Rule.optional alignment ⋅ Rule.optional allocation
+abbrev via := literal "via" ⋅ name
+abbrev anchored := literal "anchored" ⋅ ref "storage-type" ⋅ Rule.optional via
+abbrev paired := literal "paired" ⋅ name ⋅ name
+abbrev flags (a b : String) := literal a ⋅ mod b
+abbrev field := opt "field-markers" ⋅ typed
+abbrev uses := literal "derive" ⋅ ref "derived-use" ⋅ many (ref "derived-use")
+abbrev tail := opt "derived-uses" ⋅ nl
+abbrev product := opt "record-origin" ⋅ many (ref "record-field") ⋅ tail
+abbrev arm := name ⋅ many typed
+abbrev more := literal "|" ⋅ ref "storage-arm"
+abbrev arms := ref "storage-arm" ⋅ many more
+
+abbrev body := generic ⋅ ref "record-layout" ⋅ ref "storage-product"
+abbrev record := mod "private" ⋅ mod "mobile" ⋅ literal "record" ⋅ body
+abbrev either (s : String) := Rule.optional (Rule.alt (literal "private") (literal s))
+abbrev resource := either "mobile" ⋅ literal "resource" ⋅ body
+abbrev host := literal "host" ⋅ name ⋅ ref "storage-product"
+abbrev owner := literal "opaque" ⋅ name ⋅ nl
+abbrev options := generic ⋅ opt "record-origin" ⋅ mod "=" ⋅ ref "storage-arms" ⋅ tail
+abbrev variant := either "sealed" ⋅ literal "variant" ⋅ options
+abbrev vtable := mod "private" ⋅ literal "record" ⋅ name ⋅ literal "vtable" ⋅ ref "storage-arms" ⋅ nl
+
+abbrev nominal := ref "storage-nominal"
+
+def shapes : Rules := [
+  ("storage-nominal",ref "storage-record"), ("storage-nominal",ref "storage-resource"),
+  ("storage-nominal",ref "storage-variant"), ("storage-nominal",ref "storage-host"),
+  ("storage-nominal",ref "storage-opaque"), ("storage-nominal",ref "storage-vtable"),
+  ("record-layout",attrs), ("record-origin",anchored), ("record-origin",paired),
+  ("field-markers",flags "order" "read"), ("field-markers",flags "read" "order"), ("record-field",field),
+  ("derived-use",literal "copy"), ("derived-use",literal "forget"), ("derived-use",literal "share"),
+  ("derived-uses",uses), ("storage-product",product), ("storage-arm",arm), ("storage-arms",arms),
+  ("storage-record",record), ("storage-resource",resource), ("storage-host",host), ("storage-opaque",owner),
+  ("storage-variant",variant), ("storage-vtable",vtable)]
+
+end ViveProofs.CoreSyntax.Ebnf.Nominal

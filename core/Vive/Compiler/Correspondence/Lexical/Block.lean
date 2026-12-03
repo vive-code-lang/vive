@@ -12,7 +12,7 @@ open Core (Result)
 open Surface (Site Token)
 
 inductive Block where
-  | labels (first : Scalar) (steps : Array Scalar)
+  | labels (first : Scalar) (steps : Array (Option Scalar))
   | done
   | declare (name : Token) (domain : Shape) (expr : Scalar) (body : Block)
   | assign (name : Token) (domain : Shape) (expr : Scalar) (rest : Block)
@@ -169,10 +169,14 @@ def route (n : Nat) : Option Packet → Next n
 def segment (n : Nat) (expr : Scalar) (vars : Scope) : Computation (Next n) :=
   (expr.value vars).handle (route n) (publish ∘ some)
 
-def pass (labels : Array Scalar) (c : Cursor labels.size) :=
-  Computation.action (segment labels.size labels[c.1]) c.2
+def body (n : Nat) : Option Scalar → Region Event Scope (Next n)
+  | some e => Computation.action (segment n e)
+  | none => fun _ _ _ => False
 
-def run (first : Scalar) (labels : Array Scalar) : Action :=
+def pass (labels : Array (Option Scalar)) (c : Cursor labels.size) :=
+  body labels.size labels[c.1] c.2
+
+def run (first : Scalar) (labels : Array (Option Scalar)) : Action :=
   ((Computation.action (segment labels.size first)).seq (.cases (.Repeat (pass labels)) (.pure id))).seq
     (.pure (fun v => .inr (.answer v)))
 

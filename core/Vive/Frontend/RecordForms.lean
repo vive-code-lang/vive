@@ -131,36 +131,32 @@ private theorem hostHeader (ok : RecordSource.header origin line = .ok raw) : Ho
       change ("host" == "opaque") = false
       decide
 
+private theorem reprAllowed (ok : RecordSource.attributes resolve raw members = .ok a)
+    (repr : members.reprC) : raw.isHostOwned = false := by
+  unfold RecordSource.attributes at ok
+  cases owned : raw.isHostOwned
+  · rfl
+  · simp [owned,repr,throw,bind,Except.bind] at ok
+
 private theorem recordForm (header : HostHeader raw) (ok : RecordSource.declaration resolve raw = .ok r) : Record.Form r := by
   unfold RecordSource.declaration at ok
-  simp only [pure_bind] at ok
   split at ok
-  · split at ok
-    · obtain ⟨_, _, ok⟩ := Result.bind_ok ok
+  · unfold RecordSource.vtable at ok
+    simp only [pure_bind] at ok
+    split at ok
+    · obtain ⟨_,_,ok⟩ := Result.bind_ok ok
       cases ok
       constructor <;> exact fun h => by contradiction
     · cases ok
-  · generalize Vive.Source.recordMembers raw.fields = members at ok
-    by_cases valid : (raw.isHostView || raw.isHostOwned || raw.isVariant) &&
-        (members.reprC || members.alignment.isSome || members.allocator.isSome)
-    · rw [if_pos valid] at ok
+  · obtain ⟨_,attrs,ok⟩ := Result.bind_ok ok
+    split at ok
+    · obtain ⟨_,_,ok⟩ := Result.bind_ok ok
       cases ok
-    · rw [if_neg valid] at ok
-      have extract : members.reprC → raw.isHostOwned = false := by
-        intro repr
-        simp [repr] at valid
-        exact valid.1.2
-      repeat' first
-        | obtain ⟨_, _, ok⟩ := Result.bind_ok ok
-        | solve
-          | cases ok
-            constructor <;> first
-              | exact fun _ => rfl
-              | exact fun h => ⟨header h, rfl⟩
-              | exact fun h => ⟨extract h, rfl⟩
-              | exact fun h => by contradiction
-        | split at ok
-        | dsimp only at ok
+      constructor <;> exact fun h => by contradiction
+    · simp only [pure_bind] at ok
+      obtain ⟨⟨_,_⟩,_,ok⟩ := Result.bind_ok ok
+      cases ok
+      exact ⟨fun _ => rfl,fun h => ⟨header h,rfl⟩,fun h => ⟨reprAllowed attrs h,rfl⟩⟩
 
 theorem RecordSource.Issued.form (source : RecordSource.Issued r) : Record.Form r := by
   obtain ⟨_, _, _, _, header, built⟩ := source

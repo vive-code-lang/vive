@@ -79,12 +79,15 @@ theorem roots_bound (hit : g.roots i = some src) : i < g.slots.size := by
   rw [vacant] at hit
   contradiction
 
-theorem roots_indices (hit : g.roots i = some src) :
-    src.roots = (g.slot i).roots.map (g.caller.slots.map (·.name)).idxOf := by
-  unfold Env.roots origins at hit
+theorem origin_indices {names : List String} {actual : Nat → Nat} (hit : origins names actual s = some src) :
+    src.roots = s.roots.map (actual ∘ names.idxOf) := by
+  unfold origins at hit
   obtain ⟨o,read,e⟩ := Option.map_eq_some.mp hit
   rw [←e,Slot.roots,read]
   cases o <;> simp [LoanOrigin.mapM,List.mapM_id,LoanOrigin.roots,Id.run,pure,bind,Function.comp_def]
+
+theorem roots_indices (hit : g.roots i = some src) :
+    src.roots = (g.slot i).roots.map (g.caller.slots.map (·.name)).idxOf := origin_indices hit
 
 private theorem occupied_image (v : Option Roots) : occupied (v.elim .live .loan) := by cases v <;> rfl
 
@@ -109,6 +112,9 @@ private theorem find_unique {xs : List Slot} (names : (xs.map (·.name)).Nodup) 
       simp [ne]
     simpa [no] using ih (List.nodup_cons.mp names).2 member
 
+theorem named_index {xs : List Slot} (unique : (xs.map (·.name)).Nodup) (member : s ∈ xs) :
+    xs[(xs.map (·.name)).idxOf s.name]? = some s := byName (find_unique unique member)
+
 theorem Signature.positioned (sig : Signature g) (layout : g.slots = g.caller.slots.toArray) : Positioned g (entry g) := by
   intro i src owns origins_ active
   have bound := roots_bound origins_
@@ -123,7 +129,7 @@ theorem Signature.positioned (sig : Signature g) (layout : g.slots = g.caller.sl
   · rw [if_pos param] at args
     obtain ⟨t,formal,rfl,present,_⟩ := args.2 name hit
     have names : (g.caller.slots.map (·.name)).Nodup := by simpa [layout] using sig.2.1
-    have indexed := byName (find_unique names (List.mem_append_left _ formal))
+    have indexed := named_index names (List.mem_append_left _ formal)
     have inside := (List.getElem?_eq_some_iff.mp indexed).1
     refine (entrant (by simpa [layout] using inside)).mpr ?_
     simpa [Env.slot,layout,indexed] using present

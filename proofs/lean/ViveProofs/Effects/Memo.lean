@@ -7,25 +7,25 @@ namespace ViveProofs.Effects.Forward
 open Vive.Surface Vive.Surface.Resolve
 open Vive.Core.Result (bind_ok)
 
-def Solved (ds : Declarations) (st : ForwardState) (name : String) :=
-  ∃ f, Resolves ds name f ∧ (Alias ds name → st.resolved[name]? = some f)
+def Solved (policy : ForwardPolicy) (ds : Declarations) (st : ForwardState) (name : String) :=
+  ∃ f, Resolves policy ds name f ∧ (Alias ds name → st.resolved[name]? = some f)
 
-def Valid (ds : Declarations) (names : Array String) (st : ForwardState) :=
-  Records ds st ∧ ∀ n ∈ names, Solved ds st n
+def Valid (policy : ForwardPolicy) (ds : Declarations) (names : Array String) (st : ForwardState) :=
+  Records policy ds st ∧ ∀ n ∈ names, Solved policy ds st n
 
 private theorem request_iff (ds st n out) :
-    resolveRequest ds st n = .ok out ↔ ∃ fn, resolveForward ds n st = .ok (fn,out) := by
+    resolveRequest policy ds st n = .ok out ↔ ∃ fn, resolveForward policy ds n st = .ok (fn,out) := by
   unfold resolveRequest
-  cases resolveForward ds n st with
+  cases resolveForward policy ds n st with
   | error _ => simp [Functor.map,Except.map]
   | ok val =>
     obtain ⟨f,s⟩ := val
     simp [Functor.map,Except.map]
 
-private theorem collected (good : Records ds first)
-    (run : (names : List String).foldlM (resolveRequest ds) first = .ok out) :
-    Records ds out ∧ Extends first out ∧ (∀ k ∈ out.resolved, k ∈ first.resolved ∨ Alias ds k) ∧
-      ∀ n ∈ names, Solved ds out n := by
+private theorem collected (good : Records policy ds first)
+    (run : (names : List String).foldlM (resolveRequest policy ds) first = .ok out) :
+    Records policy ds out ∧ Extends first out ∧ (∀ k ∈ out.resolved, k ∈ first.resolved ∨ Alias ds k) ∧
+      ∀ n ∈ names, Solved policy ds out n := by
   induction names generalizing first with
   | nil =>
     cases Except.ok.inj run
@@ -44,22 +44,22 @@ private theorem collected (good : Records ds first)
     · exact ⟨fn,cert.valid,fun alias => extended _ fn (cert.stored alias)⟩
     · exact mem _ seen
 
-theorem valid (done : collectForwards ds names = .ok out) : Valid ds names out := by
+theorem valid (done : collectForwards ds names policy = .ok out) : Valid policy ds names out := by
   unfold collectForwards at done
   rw [←Array.foldlM_toList] at done
   obtain ⟨out_,_,_,mem⟩ := collected initial done
   exact ⟨out_,fun n h => mem n (Array.mem_toList.mpr h)⟩
 
-theorem stored_alias (done : collectForwards ds names = .ok out) (present : k ∈ out.resolved) : Alias ds k := by
+theorem stored_alias (done : collectForwards ds names policy = .ok out) (present : k ∈ out.resolved) : Alias ds k := by
   unfold collectForwards at done
   rw [←Array.foldlM_toList] at done
   rcases (collected initial done).2.2.1 k present with old | new_
   · simp at old
   · exact new_
 
-private theorem finished (good : Records ds first) (idle : Idle first)
-    (all_ : ∀ n ∈ (ns : List String), ∃ fn, Resolves ds n fn) :
-    ∃ state, ns.foldlM (resolveRequest ds) first = .ok state := by
+private theorem finished (good : Records policy ds first) (idle : Idle first)
+    (all_ : ∀ n ∈ (ns : List String), ∃ fn, Resolves policy ds n fn) :
+    ∃ state, ns.foldlM (resolveRequest policy ds) first = .ok state := by
   induction ns generalizing first with
   | nil => exact ⟨_,rfl⟩
   | cons k ns ih =>
@@ -75,7 +75,7 @@ private theorem finished (good : Records ds first) (idle : Idle first)
 /-- All requests succeed exactly when each member admits a finite valid
     declaration chain. The result is independent of request order. -/
 theorem collect_iff :
-    (∃ out, collectForwards ds names = .ok out) ↔ ∀ n ∈ names, ∃ fn, Resolves ds n fn := by
+    (∃ out, collectForwards ds names policy = .ok out) ↔ ∀ n ∈ names, ∃ fn, Resolves policy ds n fn := by
   constructor
   · rintro ⟨out,done⟩ n mem
     obtain ⟨fn,body,_⟩ := (valid done).2 _ mem
@@ -85,8 +85,8 @@ theorem collect_iff :
     rw [←Array.foldlM_toList]
     exact finished initial (by simp [Idle]) (fun n mem => h n (Array.mem_toList.mp mem))
 
-theorem memo (done : collectForwards ds names = .ok out) (req : n ∈ names) (alias : Alias ds n) :
-    out.resolved[n]? = some fn ↔ Resolves ds n fn := by
+theorem memo (done : collectForwards ds names policy = .ok out) (req : n ∈ names) (alias : Alias ds n) :
+    out.resolved[n]? = some fn ↔ Resolves policy ds n fn := by
   refine ⟨(valid done).1 n fn, fun res => ?_⟩
   obtain ⟨g,h,stored⟩ := (valid done).2 n req
   rw [←h.unique res]
