@@ -126,6 +126,18 @@ private def recordsFor (program : Checked) (roots : List Ty) : Result (List Reco
     (HostView.schema program.records types).map (·.name))
   return program.records.filter (required.contains ·.name)
 
+/-- Local products and arrays use the worker's own typedefs. Their entire
+    storage must be plain values, with no loans or resource obligations. -/
+private def headerValue (records : List Record) (ty : Ty) : Bool :=
+  (ty.collectParams fun
+    | .array _ elem => some (.element elem)
+    | .named name args => do
+      let r ← records.find? (·.name == name)
+      guard (!r.isResource && !r.isHostOwned && !r.isHostView && !r.isScoped &&
+        r.vtable.isEmpty && r.cases.isEmpty && r.allocator.isNone)
+      return .fields (r.fieldsAt args)
+    | t => if t.isScalar then some (.done []) else none).isSome
+
 def plan (program : Checked) (exports : List Export) (trusted : List String)
     (summaries : Std.HashMap String CallSummary := {}) (optimize := true)
     (objects : Std.HashMap String (List String) := {}) (archiveWorkers : Std.HashSet String := {})
@@ -297,13 +309,23 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
       let closure ← Analysis.Reachable.reachableFromRoots [root] fun n => pure (dependencies byName[n]!)
       closure.mapM fun n => do
         let member := byName[n]!
-        let localBody := member.decl.nativeLeaf.all (· matches .ambient _ | .assembly _)
-        let plain := member.decl.slots.all fun s => match s.ty with
-          | .slice .bytes => true
-          | .slice t | .view _ t | .ref t => plainValue t
-          | ty => ty.isByteView || plainValue ty
-        unless localBody && plain && !saves member && (env.getD n 0) &&& 12 == 0 do
-          throw s!"{entry.symbol} requires stateless C value procedures for header inlining"
+        let proc := (instances[n]?).map (·.name) |>.getD n
+        let context := s!"{entry.symbol} cannot inline '{proc}'"
+        unless member.decl.nativeLeaf.all (· matches .ambient _ | .assembly _) do
+          throw s!"{context} without a local implementation. Omit this export from native.inline"
+        let arity := member.decl.args.length
+        for (s,i) in member.decl.slots.zipIdx do
+          let formal := i < arity
+          let plain := match s.ty with
+            | .slice .bytes => true
+            | .slice t | .view _ t | .ref t => plainValue t
+            | t => t.isByteView || (if n == root && formal then plainValue t else headerValue g.records t)
+          unless plain do
+            let slot := if formal then "parameter" else "local"
+            let label := s.binding.elim s.name FormalBinding.name
+            throw s!"{context} with {slot} '{label}' of type '{s.ty.spelling}'. Use repr C for plain boundary records or omit this export from native.inline"
+        unless !saves member && (env.getD n 0) &&& 12 == 0 do
+          throw s!"{context} with stateful operations. Omit this export from native.inline"
         pure (Body.pack member)
     else pure []
     let records ← recordsFor g ((wrapper :: inlineBodies).flatMap fun b => b.decl.slots.map (·.ty))
