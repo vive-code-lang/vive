@@ -302,6 +302,12 @@ It survives a call when its registers retain their values on the
 selected exit. The operand shapes justify removing a read, and the
 folded operation produces the same next instruction and memory.
 
+For an [inlined access](../Vive/Compiler/Optimization/Inlined.lean),
+the proof follows the resolved helper through its ordinary steps to
+the return instruction. The mapped access preserves the same value,
+refusal, caller arguments and memory. The proof checks every helper
+in a forwarding chain.
+
 [Load forwarding](../Vive/Compiler/Optimization/Cells.lean) remembers
 the index and value of each successful word access. A later load can
 read the saved value while the source, index and value keep their

@@ -65,8 +65,24 @@ private theorem received {vals kept : Slots} (retains : Retains vals kept)
   apply retains j
   simpa [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,slot] using owner
 
-/-- Restore in caller order. A bank absent from the serializing return
-    is dropped, and local banks are eligible to move to an output. -/
+theorem Picked.recover {us : Slots} (inputs : Picked ss ids args) (matching : Retains args us) (unique : ids.Nodup) :
+    Retains ss (restoreArgs (moveArgs ss ids) ids us) := by
+  unfold restoreArgs
+  rw [CallSlots.restore_eq]
+  intro i
+  by_cases here : i ∈ ids
+  · obtain ⟨j,at_⟩ := List.mem_iff_getElem?.mp here
+    intro token ys held
+    obtain ⟨v,prior,more⟩ := received matching unique at_ _ _ held
+    obtain ⟨xs,original,extent⟩ := inputs _ _ at_ _ _ prior
+    exact ⟨xs,original,Nat.le_trans extent more⟩
+  · have same : (CallSlots.restore (moveArgs ss ids) ids us)[i]! = (moveArgs ss ids)[i]! := by
+      simp only [Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,unsent here]
+    rw [same,Ownership.move_at,if_neg here]
+    exact .same _
+
+/-- Restore each forwarded position from its matching formal slot.
+    The callee can move a private bank into an output position. -/
 theorem receive (unique : ids.Nodup) (size : ids.length ≤ child.size)
     (values : Retains args us) :
     Flow (pair (frame args child) (frame ss rs (skip ++ ids))) n

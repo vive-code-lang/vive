@@ -41,3 +41,11 @@ run_cmd
         | throwError "expected {name} to return"
       unless expr.answer slots == goal && source == goal && ok == source.isSome && Exports.hostResult 0 ok output == source do
         throwError "incorrect {name} result for {x}, {y}"
+
+run_cmd
+  for (body,expected) in [("return 18446744073709551615;", Exports.Executable.Outcome.exited 0 "18446744073709551615\n"),
+                          ("n:W:=18446744073709551615; return n+1;", .exited 1 "")] do
+    let text := "module top; pub domain W=0..18446744073709551615; pub main() -> W { " ++ body ++ " }"
+    let doc ← IO.ofExcept (Expressions.Document.certifyText text "main")
+    let e ← IO.ofExcept (Exports.Executable.read doc.input doc.graph)
+    unless e.execute 50 == expected do throwError "incorrect main observation for {body}"

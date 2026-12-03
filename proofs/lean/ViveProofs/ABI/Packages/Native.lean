@@ -65,7 +65,7 @@ theorem admission (w : Words) :
     admitted (p.image.adapter.lookup (Tuple.args w c.schema.shape.width)) p.image.adapter.checks =
       some ((c.schema.shape.plan 0).run w) := by
   rw [p.image.shape.checks]
-  exact GuardC.admission c.schema (fun _ inside => p.image.shape.read inside)
+  exact GuardC.admission c.schema (fun _ inside => Tuple.Shape.read p.image.shape inside)
 
 theorem preflight (w : Words) (input : Contracts.supplied w a c.schema.shape.width) :
     admitted (p.image.adapter.lookup (Tuple.args w c.schema.shape.width)) p.image.adapter.checks =
@@ -84,13 +84,13 @@ theorem rejected (calls : p.image.adapter.Calls worker)
   unfold TupleAdapter.invoke
   rw [if_pos calls,p.admission]
   cases raw : (c.schema.shape.plan 0).run w with
-  | false => exact p.image.shape.refused
+  | false => exact Tuple.Shape.refused p.image.shape
   | true =>
     have ok := (c.schema.shape.plan_iff c.schema.parameters.valid).mp raw
     have no := bad.resolve_left (fun h => h ok)
     have deny := mt (Tuple.range_decision _ p.image.shape.ranges).mp no
     simp only [if_neg deny]
-    exact p.image.shape.refused
+    exact Tuple.Shape.refused p.image.shape
 
 /-- Every admissible input reaches the worker supplied by the
 declared linkage, with the raw arguments in order. -/
@@ -113,7 +113,7 @@ theorem publishes (calls : p.image.adapter.Calls worker) (ok : c.schema.shape.le
     Tuple.Delivered false dst ((List.range p.output.width).map f) caller
       (p.image.adapter.invoke worker (Tuple.args w c.schema.shape.width) dst caller fuel) := by
   have h := Tuple.delivered p.image.adapter (work := work) objects ranges f
-    (by simpa only [p.image.shape.outputs,p.image.shape.arity] using ready)
+    (by simpa only [p.image.shape.outputs,Tuple.Shape.arity p.image.shape] using ready)
   rw [p.image.shape.resultStyle,p.image.shape.outputs] at h
   rw [p.entered calls ok ranges,ran]
   exact h
