@@ -164,13 +164,13 @@ def loanSource : Op → Option Roots
   | .openSpan _ a .. | .openSlice _ a .. | .borrowCell _ a .. | .compactLast _ a
   | .object (.view _ a ..) | .lendOctets _ a | .caseOf a _ _ true => some (.exact a none)
   | .borrow _ a path => some (.exact a path.fieldsRev.getLast?)
-  | .host (.get _ a _) => if g.ty dst == .bytes then some (.exact a none) else none
   | .openWindow w => some (.exact w.source none)
   | .destination (.claim _ view _) => some (.exact view none)
   | _ => none
 
 def writeRoots (g : Env) (op : Op) (dst : Nat) : Option Roots :=
   match op with
+  | .host (.get _ a _) => if g.ty dst == .bytes then some (.exact a none) else none
   | .unpack a _ | .caseOf a _ _ false => if (g.ty dst).isLoan then g.roots a else none
   | _ => loanSource op
 
@@ -178,7 +178,7 @@ def writeState (g : Env) (op : Op) (dst : Nat) : SlotState := Id.run do
   if let .openSlice _ a start count := op then
     if (g.roots dst).isNone then
       if let some first := ChildLoans.window? g.caller a start count then return .child a first
-  if let some src := source g op dst then return issued g dst src
+  if let some src := writeRoots g op dst then return issued g dst src
   return (g.roots dst).elim .live .loan
 
 theorem writeState_occupied (g : Env) (op : Op) (i : Nat) : occupied (writeState g op i) := by
@@ -324,7 +324,7 @@ instance : Decidable (Obligations g f op) := by unfold Obligations; split <;> in
 def Reads (g : Env) (f : Frame) (op : Op) : Prop :=
   (∀ i ∈ (operands op).2, Holds f i true) ∧
   (∀ ref ∈ (operands op).1, Access g f op ref.1 ref.2 ∧
-    ((ref.1 matches .write) → ∀ src ∈ (source g op ref.2).toList,
+    ((ref.1 matches .write) → ∀ src ∈ (writeRoots g op ref.2).toList,
       From g f ref.2 src ∧ ((g.ty ref.2).isExclusiveView → Available f src.first))) ∧
   Separates g f op ∧ Obligations g f op
 
