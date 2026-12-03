@@ -1,0 +1,138 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Native.FloatingC
+import Vive.Core.Native.ScalarC.Words
+import Vive.Core.Typing
+
+/-!
+# Matching floating and word operations at each control label
+
+The typed selected Core procedure and the complete definition from
+the rendered C unit have corresponding parameter and local carriers.
+A finite table relates each reachable instruction to its parsed C
+block and includes every feasible successor. Comparison branches,
+word assignments and IEEE operations share one set of slot objects.
+The table describes arbitrary control flow, including cycles.
+-/
+
+namespace Vive.Core.Native.FloatingC.Flow
+
+open C.Floating (Block Worker)
+open C.Scalar (Expr Variable)
+open ScalarC.Workers (Formula compare)
+open Workers (layout Signature)
+
+def assignment (dst : Variable) (e : Expr) (yes : Nat) : Block :=
+  .transfer ⟨none, dst.place, .integer e, C.label yes⟩
+
+def branch (cmp : Cmp) (a b : Expr) (yes no : Nat) : Block :=
+  .control (some (compare cmp a b, C.label yes)) (C.label no)
+
+/-- The expression, target variable and successors of a single
+    parsed C block implement the corresponding Core instruction. -/
+inductive Rule (w : Worker) : Instr → Block → Prop where
+  | ret : Rule w (.ret ok) (.ret ok)
+  | jump : Rule w (.jump pc) (.control none (C.label pc))
+  | test (left : (layout w).arg x = some a) (right : (layout w).arg y = some b) :
+      Rule w (.step (.cmp cmp x y) yes no) (branch cmp a b yes no)
+  | assign {f : Formula} (target : f.targetAt (layout w) = some e)
+      (place : w.vars[dst]? = some out) (type_ : out.ty = .u64) :
+      Rule w (.step (f.source dst) yes no) (assignment out e yes)
+  | fp (floating : op.floating) (place : w.vars[dst]? = some out) (type_ : resultType op = some out.ty)
+      (same : Match (layout w) dst op (C.label yes) (C.label no) statement) :
+      Rule w (.step (.scalar dst op) yes no) (.transfer statement)
+
+private def assign? (w : Worker) (f : Formula) (dst y z : Nat) (b : Block) :
+    Option (PLift (Rule w (.step (f.source dst) y z) b)) := do
+  let ⟨e, target⟩ ← (f.targetAt (layout w)).attach
+  let ⟨v, place⟩ ← (w.vars[dst]?).attach
+  if same : v.ty = .u64 ∧ assignment v e y = b then
+    return ⟨same.2 ▸ Rule.assign target place same.1⟩
+  else none
+
+def checkRule (w : Worker) (i : Instr) (b : Block) : Option (PLift (Rule w i b)) :=
+  match i, b with
+  | .ret ok, b => if h : Block.ret ok = b then some ⟨h ▸ Rule.ret⟩ else none
+  | .jump pc, b => if h : Block.control none (C.label pc) = b then some ⟨h ▸ Rule.jump⟩ else none
+  | .step (.cmp op x y) a z, b => do
+    let ⟨l, hl⟩ ← ((layout w).arg x).attach
+    let ⟨r, hr⟩ ← ((layout w).arg y).attach
+    if same : branch op l r a z = b then return ⟨same ▸ Rule.test hl hr⟩ else none
+  | .step (.set dst x) y z, b => assign? w (.word x) dst y z b
+  | .step (.countZeros side dst x) y z, b => assign? w (.zeros side x) dst y z b
+  | .step (.bin op dst u v) y z, b => assign? w (.binary op u v) dst y z b
+  | .step (.select op dst u v t f) y z, b => assign? w (.select op u v t f) dst y z b
+  | .step (.scalar d op) y z, .transfer s => do
+    let ⟨out, place⟩ ← (w.vars[d]?).attach
+    if h : op.floating ∧ resultType op = some out.ty ∧ Match (layout w) d op (C.label y) (C.label z) s then
+      return ⟨Rule.fp h.1 place h.2.1 h.2.2⟩
+    else none
+  | _, _ => none
+
+abbrev Point (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) :=
+  ∃ i b, q.code[pc]? = some i ∧ w.fetch (C.label pc) = some b ∧ Rule w i b ∧ (∀ j ∈ Instr.successors i, j ∈ pcs)
+
+private def checkPoint (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) :
+    Option (PLift (Point q w pcs pc)) := do
+  let ⟨i, ins⟩ ← (q.code[pc]?).attach
+  let ⟨b, body⟩ ← (w.fetch (C.label pc)).attach
+  let rule ← checkRule w i b
+  if h : ∀ j ∈ Instr.successors i, j ∈ pcs then return ⟨i, b, ins, body, rule.down, h⟩ else none
+
+private def checkPoints (q : CheckedProc) (w : Worker) (pcs : List Nat) :
+    (rest : List Nat) → Result (PLift (∀ pc ∈ rest, Point q w pcs pc))
+  | [] => .ok ⟨by simp⟩
+  | pc :: more => do
+    let some site := checkPoint q w pcs pc | throw s!"PC {pc}: unproved mixed operation or control label"
+    let rest ← checkPoints q w pcs more
+    return ⟨List.forall_mem_cons.mpr ⟨site.down, rest.down⟩⟩
+
+structure Body (q : CheckedProc) (w : Worker) where
+  pcs : List Nat
+  signature : Signature q w
+  entry : w.entry = C.label 0
+  starts : 0 ∈ pcs
+  points : ∀ i ∈ pcs, Point q w pcs i
+
+def certify (q : CheckedProc) (w : Worker) : Result (Body q w) := do
+  let pcs := (← q.reachable).map Prod.snd
+  if h : Signature q w ∧ w.entry = C.label 0 ∧ 0 ∈ pcs then
+    return ⟨pcs, h.1, h.2.1, h.2.2, (← checkPoints q w pcs pcs).down⟩
+  else throw "unsupported mixed worker parameter, local layout or entry label"
+
+structure Issued (p : Checked) (l : Lowering) (name : String) where
+  notes : Typing.Notes
+  typed : Typing.WellTyped p name notes
+  proc : CheckedProc
+  selected : p.findProc? name = some proc
+  unit : C.TranslationUnit
+  rendered : l.render = .ok unit
+  definition : Workers.Definition unit (l.toModule.symbol name)
+  body : Body proc definition.worker
+
+abbrev Issued.worker (c : Issued p l name) : Worker := c.definition.worker
+
+def inspect (p : Checked) (l : Lowering) (name : String) : Result (Issued p l name) := do
+  let some ⟨q, selected⟩ := (p.findProc? name).attach | throw s!"missing worker '{name}'"
+  match rendered : l.render with
+  | .error why => throw why
+  | .ok unit =>
+    let some d := Workers.locate? unit (l.toModule.symbol name)
+      | throw s!"'{name}' has no complete C definition in the mixed worker grammar"
+    let body ← certify q d.worker
+    let t ← (Typing.certify p name).mapError (fun err => err.reason)
+    return ⟨t.val, t.property, q, selected, unit, rendered, d, body⟩
+
+/-- Any such worker returns within its number of instruction sites. -/
+abbrev Issued.Forward (c : Issued p l name) :=
+  ∀ pc ∈ c.body.pcs, ∀ j ∈ ((c.proc.code[pc]?).map Instr.successors).getD [], pc < j
+
+def Issued.primitives (cert : Issued p l name) := cert.worker.primitives
+
+abbrev Link (cert : Issued p l name) :=
+  C.Floating.Header.Binding cert.unit cert.definition.text cert.definition.worker
+
+def Issued.withHeader? (cert : Issued p l name) (header : C.Floating.Header.Certificate profile text) :
+    Option (Link cert profile text) :=
+  C.Floating.Header.bind? _ _ _ header
+
+end Vive.Core.Native.FloatingC.Flow
