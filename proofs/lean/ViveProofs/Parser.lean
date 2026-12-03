@@ -8,8 +8,7 @@ import ViveProofs.Parser.Family.Checked
 import ViveProofs.Parser.Family.Grammar.Sentence
 import ViveProofs.Parser.Family.Scope.Interface
 import ViveProofs.Parser.Family.Output.Source
-import ViveProofs.Parser.Family.Pass.Origin
-import ViveProofs.Parser.Family.Expansion.Source
+import ViveProofs.Parser.Family.Expansion.Address
 import ViveProofs.Parser.Family.Collection.Determinism
 import ViveProofs.Parser.Family.Directive.File
 import ViveProofs.Parser.Layout.Stack
@@ -189,6 +188,13 @@ and `error_iff` specify every result of `Vive.Source.expandFrame`.
 The declaration events and recursive trees determine the unique
 sequence of emitted rows, its joined text and all origin entries.
 Any invocation left among those rows came from a masked source line.
+`Expansion.addresses_iff` follows each output ordinal through its
+declaration event and nested fragment calls to its stored origin.
+`Reached.unique` distinguishes occurrences, including identical
+text from different calls. `Fragment.Chain.depth` bounds the path
+by the number of unused definitions. `Edge.grammar` and
+`Authored.grammar` yield EBNF witnesses for the selected call and
+definition, with a source-column map for the chosen child.
 `Captured.authored` identifies the exact indexed LF-delimited source
 interval. `AuthoredAt.step` shows that the forward loader at this row
 and header uses precisely the tokens in the retained catalog.
