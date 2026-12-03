@@ -31,7 +31,7 @@ open Interleaving (noGrants)
 /-- For the source plan, a failed check returns false in the caller.
     Passing every check allows the schedule that opens all gates
     before visiting their children. Each lexical window reaches the
-    named worker, and each byte of the original descriptor belongs
+    named worker with the exact authored scalars. Each byte belongs
     to exactly one such window. -/
 theorem Certificate.dispatch (cert : Certificate c p entry)
     (args : Provided v cert.body.proc cert.plan.inputs cert.plan.root slots)

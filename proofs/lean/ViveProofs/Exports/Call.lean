@@ -117,7 +117,8 @@ theorem behavior (typed : Typing.WellTyped p name notes)
     (initialized img bound) (entered img bound) fuel
   simp only [runExport, img.parsed, img.image.definition.parsed, Adapter.invoke, Adapter.start, if_pos img.called,
     preflight_correct img bound, good]
-  exact finish img canWrite (fun _ => rfl) agree present
+  exact finish img canWrite (fun _ => Renderer.Groups.parameter img.image.certificate
+    (List.getElem?_eq_some_iff.mp img.destination).1) agree present
 
 /-- An executable can append its entry function after the export.
     The additional text preserves every resolved call in the unit. -/

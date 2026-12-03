@@ -290,6 +290,10 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
   | .object (.fill dst elem _) => unchanged do fresh dst; read elem; pure (mark s dst true)
   | .object (.read dst view idx _) => unchanged do fresh dst; read view; word idx; pure (mark s dst true)
   | .object (.write view idx src _) => unchanged do need view; word idx; read src; pure s
+  | .object (.project dst src index _) => unchanged do
+    fresh dst; read src; word index
+    if (slot dst).ty.isExclusiveView then available src
+    pure (s.set! dst (← borrowState d s dst src))
   | .object (.view dst src first count _) => unchanged do
     fresh dst; read src; word first; word count
     if (slot dst).ty.isExclusiveView then available src

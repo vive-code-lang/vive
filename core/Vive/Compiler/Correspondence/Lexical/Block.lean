@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Scalar
+import Vive.Compiler.Correspondence.Lexical.Arms
 import Vive.Compiler.Correspondence.Regions
 
 /-! The semantics of a resolved block, before the compiler assigns places.
@@ -15,6 +15,7 @@ inductive Block where
   | done
   | declare (name : Token) (domain : Shape) (expr : Scalar) (body : Block)
   | assign (name : Token) (domain : Shape) (expr : Scalar) (rest : Block)
+  | inspect (site : Site) (value : Scalar) (arms : Arms) (bodies : Fin arms.size → Block) (rest : Block)
   | branch (site : Site) (cond : Scalar) (yes no rest : Block)
   | loop (site : Site) (cond : Scalar) (body rest : Block)
   | count (name : Token) (domain : Domain) (bound : Scalar) (body rest : Block)
@@ -67,6 +68,34 @@ def select (cond : Scalar) (yes no : Action) : Action :=
 def iteration (cond : Scalar) (body : Action) :=
   (select cond body (.pure (fun s => .inr (.leave s)))).seq (.pure Flow.recur)
 
+def Flow.remove (n : Nat) : Flow → Flow
+  | .inl vars => .inl (vars.drop n)
+  | .inr (.leave vars) => .inr (.leave (vars.drop n))
+  | .inr (.again vars) => .inr (.again (vars.drop n))
+  | .inr (.answer v) => .inr (.answer v)
+
+namespace Arms
+
+abbrev Choice (arms : Arms) := (Fin arms.size × Scope) ⊕ Signal
+
+def route (arms : Arms) (vars : Scope) : Option Packet → arms.Choice
+  | none => .inr (.answer none)
+  | some ws =>
+    match arms.select ws with
+    | none => .inr (.answer none)
+    | some i => .inl (i,arms[i].scope ws vars)
+
+def subject (arms : Arms) (arg : Scalar) (vars : Scope) :=
+  (arg.value vars).bind fun xs => .done (arms.route vars xs)
+
+def handler (arms : Arms) (bodies : Fin arms.size → Action) (i : Fin arms.size) :=
+  (bodies i).seq (.pure (Flow.remove arms[i].names.length))
+
+def run (arms : Arms) (arg : Scalar) (bodies : Fin arms.size → Action) : Action :=
+  (Computation.action (arms.subject arg)).seq (.cases (fun is => arms.handler bodies is.1 is.2) (.pure Sum.inr))
+
+end Arms
+
 namespace Count
 
 /-- Evaluate the upper endpoint once. Nested loops shadow the enclosing
@@ -109,6 +138,7 @@ def Block.run : Block → Action
   | .done => .pure Sum.inl
   | .declare n d e b => after (Computation.action (enter true n.text d e)) (b.run.seq (.pure Flow.pop))
   | .assign n d e b => after (Computation.action (enter false n.text d e)) b.run
+  | .inspect _ e arms bs rest => after (arms.run e (fun i => (bs i).run)) rest.run
   | .branch _ e y n b => after (select e y.run n.run) b.run
   | .loop _ e body b => after (.Repeat (iteration e body.run)) b.run
   | .count n _ bound body b => Count.run n.text bound body.run b.run
@@ -118,6 +148,13 @@ def Block.run : Block → Action
 private def binding (fn : Surface.CheckedFunction) (name : Token) : Result Surface.Ty := do
   let some ty := fn.bindings[name.toSite.key]? | throw s!"no declared type for '{name.text}'"
   return ty
+
+private def Arm.locals (a : Arm) (fn : Surface.CheckedFunction) (prior : Named Surface.Ty) : Result (Named Surface.Ty) := do
+  let fields ← a.names.mapM fun (n,_) => do return (n.text,← binding fn n)
+  return fields ++ prior
+
+private def inspecting (s : Site) (e : Scalar) (cases_ : Array (Arm × Block)) (rest : Block) :=
+  Block.inspect s e (cases_.map Prod.fst) (fun i => cases_[i.val].2) rest
 
 /-- Read the original list in source order. A nested block starts with
     its enclosing declarations and can shadow a name with a fresh one. -/
@@ -145,6 +182,25 @@ def Block.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (returns
     let part ← Projection.field types ty field.text
     let rhs ← Scalar.read types fn e
     return .assign n (← Shape.read types ty) (.update part (.var n.text) rhs) (← read types fn returns locals tail)
+  | .unpack t names arg :: tail =>
+    let value ← Scalar.read types fn arg
+    let arm : Arm := {names := ← Bindings.record types (← typeOf fn arg.site) names}
+    let body ← read types fn returns (← arm.locals fn locals) tail
+    return inspecting t.toSite value #[(arm,body)] .done
+  | .patternBind tag names arg failure :: tail =>
+    let value ← Scalar.read types fn arg
+    let arm := (← Pattern.read types (← typeOf fn arg.site) tag names).arm
+    let body ← read types fn returns (← arm.locals fn locals) tail
+    let no ← read types fn returns locals failure.toList
+    return inspecting tag.toSite value #[(arm,body),({},no)] .done
+  | .matchValue t arg branches :: tail =>
+    let value ← Scalar.read types fn arg
+    let ty ← typeOf fn arg.site
+    let arms ← branches.mapM fun b => do
+      let arm := (← Pattern.read types ty b.1 b.2.1).arm
+      let body ← read types fn returns (← arm.locals fn locals) b.2.2.toList
+      return (arm,body)
+    return inspecting t.toSite value arms (← read types fn returns locals tail)
   | .branch cond a b :: tail =>
     let value ← Scalar.read types fn cond
     let yes ← read types fn returns locals a.toList
@@ -164,8 +220,12 @@ termination_by sizeOf xs
 decreasing_by
   all_goals simp_wf
   all_goals try omega
-  all_goals cases a; try cases b
-  all_goals simp at * <;> omega
+  all_goals try (cases failure; simp at * <;> omega)
+  all_goals try (cases a <;> (try cases b) <;> simp at * <;> omega)
+  have := Array.sizeOf_lt_of_mem (show b ∈ branches by assumption)
+  rcases b with ⟨_,_,arr⟩
+  cases arr
+  simp at * <;> omega
 
 structure Procedure where
   params : Named Shape

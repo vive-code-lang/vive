@@ -140,7 +140,7 @@ def objects (rs : List Record) (a : Facts) (typed : Nat → Layout) : Op → Opt
     if disposable rs a[dst]! ∧ disposable rs a[src]! ∧ n = ts.length ∧
         ∀ t ∈ ts, a[src]!.fits (layout rs t) then return {yes := a.set! dst (.data (.product ts))}
     none
-  | .object (.view dst ..) =>
+  | .object (.view dst ..) | .object (.project dst ..) =>
     if disposable rs a[dst]! then some ⟨a.set! dst .bytes,some a⟩ else none
   | .object (.read dst _ _ shape) =>
     let target := typed dst
@@ -191,6 +191,18 @@ theorem objects_sound (seen : Matches rs args a s)
         · exact ⟨seen.put dst ⟨_,rfl,True.intro⟩,fun _ => preserved fun key =>
             key.replace (by simp [omitted key (seen.slot dst) clean])⟩
       · cases done; exact .no seen
+    case project dst src idx pr =>
+      split at check <;> cases check
+      rename_i clean
+      obtain ⟨_,_,next⟩ := Result.bind_ok raw
+      obtain ⟨_,_,done⟩ := Result.bind_ok next
+      dsimp only at done
+      split at done
+      · cases done; exact .no seen
+      split at done <;> cases done
+      · exact .no seen
+      · exact ⟨seen.put dst ⟨_,rfl,True.intro⟩,fun _ => preserved fun key =>
+          key.replace (by simp [omitted key (seen.slot dst) clean])⟩
     case read dst src idx shape =>
       split at check <;> cases check
       rename_i valid

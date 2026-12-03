@@ -14,6 +14,51 @@ theorem Scope.Update.drop (h : Scope.Update seen s t) (n : Nat) :
     | nil => exact .nil
     | cons _ r => exact ih r
 
+private theorem rejected (arms : Arms) (h : val.bind arms.select = none) :
+    arms.route vars val = .inr (.answer none) := by
+  cases val <;> simp_all [Arms.route]
+
+/-- The scrutinee runs once. For a selected tag only the matching
+    body runs, with its payload captured before any assignments.
+    Return, break and continue all exit the pattern's lexical scope. -/
+theorem Arms.run_iff {arms : Arms} {body : Fin arms.size → Action} : arms.run arg body vars log result ↔
+    (∃ v, (arg.value vars).Run log v ∧ v.bind arms.select = none ∧ result = .inr (.answer none)) ∨
+    ∃ ws, ∃ i : Fin arms.size, ∃ pre post out, (arg.value vars).Run pre (some ws) ∧ arms.select ws = some i ∧
+      body i (arms[i].scope ws vars) post out ∧ result = Flow.remove arms[i].names.length out ∧ log = pre ++ post := by
+  constructor
+  · rintro ⟨_,_,_,start,finish_,rfl⟩
+    obtain ⟨v,trace,rfl⟩ := (Computation.run_map _ _).mp start
+    by_cases no : v.bind arms.select = none
+    · rw [rejected arms no] at finish_
+      obtain ⟨rfl,rfl⟩ := finish_
+      exact .inl ⟨v,by simpa using trace,no,rfl⟩
+    cases v with
+    | none => contradiction
+    | some ws =>
+      cases pick : arms.select ws with
+      | none => simp [pick] at no
+      | some i =>
+        simp only [route,pick,Region.cases] at finish_
+        obtain ⟨out,_,_,work,⟨rfl,rfl⟩,rfl⟩ := finish_
+        exact .inr ⟨ws,i,_,_,out,trace,pick,work,rfl,by simp⟩
+  · rintro (⟨v,src,miss,rfl⟩|⟨ws,i,pre,post,out,src,pick,work,rfl,rfl⟩)
+    · exact ⟨.inr (.answer none),_,[],(Computation.run_map _ _).mpr ⟨v,src,(rejected arms miss).symm⟩,⟨rfl,rfl⟩,by simp⟩
+    · exact ⟨.inl (i,arms[i].scope ws vars),pre,post,(Computation.run_map _ _).mpr ⟨some ws,src,by simp [route,pick]⟩,
+        ⟨out,post,[],work,⟨rfl,rfl⟩,by simp⟩,rfl⟩
+
+private theorem after_arm {arm : Arm} (h : Changed (arm.scope ws vars) out) :
+    Changed vars (Flow.remove arm.names.length out) := by
+  rcases out with xs|(xs|xs|v)
+  all_goals try exact True.intro
+  all_goals simpa [Changed,Flow.remove] using Scope.Update.drop h arm.names.length
+
+theorem Preserves.inspect {arms : Arms} {body : Fin arms.size → Action} (h : ∀ i, Preserves (body i)) :
+    Preserves (arms.run arg body) := by
+  intro vars log out run
+  rcases Arms.run_iff.mp run with ⟨_,_,_,rfl⟩|⟨_,i,_,_,_,_,_,r,rfl,_⟩
+  · exact True.intro
+  · exact after_arm (h i r)
+
 namespace Count
 
 private theorem route (h : Changed (frame name limit i s) y) :
@@ -54,6 +99,7 @@ theorem Block.preserves (b : Block) : Preserves b.run := by
   | done => rintro _ _ _ ⟨_,rfl⟩; exact Scope.Update.refl _ _
   | declare _ _ _ _ ih => exact ih.declare
   | assign _ _ _ _ ih => exact Preserves.assign.after ih
+  | inspect _ _ _ _ _ a b => exact Preserves.after (Preserves.inspect a) b
   | branch _ _ _ _ _ a b c => exact Preserves.after (Preserves.select a b) c
   | loop _ _ _ _ a b => exact Preserves.after (Preserves.loop a) b
   | count _ _ _ _ _ a b => exact a.count b

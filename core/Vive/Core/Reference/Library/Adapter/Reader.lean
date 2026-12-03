@@ -22,9 +22,16 @@ structure Reader (e : World I W V) (p : Checked) where
   calculate : (f : IR.Bin) → (a b : Number W) → Option (Calculation e f a b) := fun _ _ _ => none
   primitive : (op : Op) → (s : Template W V) → (m : Nat) → Option (Effect e op s m) := fun _ _ _ => none
   worker : Summarize e p := fun _ _ _ => none
+  window? : (s : Template W V) → (args : List Nat) → (windows : List CallWindow) →
+    Option (Binding e s args windows) := fun _ _ _ => none
 
 namespace Reader
 variable [DecidableEq W] [DecidableEq V] {e : World I W V} {p : Checked}
+
+private def prepare? (r : Reader e p) (s : Template W V) (args : List Nat) :
+    (windows : List CallWindow) → Option (Binding e s args windows)
+  | [] => some (.whole e s args)
+  | ws => r.window? s args ws
 
 private def cmp (r : Reader e p) (f : IR.Cmp) (a b : Number W) : Option (Comparison e f a b) :=
   match a,b with
@@ -118,10 +125,10 @@ structure PathOps (e : World I W V) (p : Checked) (q : CheckedProc)
   step : {pc y n m : Nat} → {s : Template W V} → {op : Op} → q.code[pc]? = some (.step op y n) →
     (op_ : Effect e op s m) → A (if op_.ok then y else n) op_.out op_.final → A pc s m
   call : {pc y n m : Nat} → {s : Template W V} → {name : String} → {types : List Ty} → {args : List Nat} →
-    {callee : CheckedProc} → q.code[pc]? = some (.step (.call name types args []) y n) →
+    {windows : List CallWindow} → {callee : CheckedProc} → q.code[pc]? = some (.step (.call name types args windows) y n) →
     findProc p name = .ok callee → callee.decl.nativeLeaf.isSome = false →
-    (worker : Summary e p (entry e callee (s.gather args)) m) → args.length ≤ worker.out.size →
-    A (if worker.ok then y else n) (s.restore args worker.out) worker.final → A pc s m
+    (b : Binding e s args windows) → (worker : Summary e p (entry e callee b.passed) m) → args.length ≤ worker.out.size →
+    A (if worker.ok then y else n) (b.resumed worker.out) worker.final → A pc s m
 
 @[nospecialize] def follow (r : Reader e p) (invoke : Summarize e p) {q : CheckedProc}
     {A : Nat → Template W V → Nat → Type} (path : PathOps e p q A) :
@@ -133,15 +140,16 @@ structure PathOps (e : World I W V) (p : Checked) (q : CheckedProc)
     match h : q.code[pc]? with
     | some (.ret _) => path.ret? h
     | some (.jump dst) => return path.jump h (← follow r invoke path fuel false dst s m)
-    | some (.step (.call name _ args []) y n) =>
+    | some (.step (.call name _ args windows) y n) =>
       match target : findProc p name with
       | .error _ => none
       | .ok callee =>
         if plain : callee.decl.nativeLeaf.isSome = false then
-          let worker ← invoke callee (s.gather args) m
+          let b ← r.prepare? s args windows
+          let worker ← invoke callee b.passed m
           if enough : args.length ≤ worker.out.size then
-            let rest ← follow r invoke path fuel false (if worker.ok then y else n) (s.restore args worker.out) worker.final
-            return path.call h target plain worker enough rest
+            let rest ← follow r invoke path fuel false (if worker.ok then y else n) (b.resumed worker.out) worker.final
+            return path.call h target plain b worker enough rest
         none
     | some (.step op y n) =>
       let effect ← effect? r op s m
@@ -155,7 +163,7 @@ private def returns (e : World I W V) (p : Checked) (q : CheckedProc) :
   ret? h := some (.ret h)
   jump h a := .jump h a
   step h op a := .step h op a
-  call h target plain worker enough a := .call h target plain worker enough a
+  call h target plain b worker enough a := .call h target plain b worker enough a
 
 private def walk (r : Reader e p) (invoke : Summarize e p) (q : CheckedProc) (fuel : Nat) :=
   follow r invoke (returns e p q) fuel false

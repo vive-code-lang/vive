@@ -85,9 +85,12 @@ private def PlaceLoans.change (loans : PlaceLoans) (places : Option Places) (slo
   let ancestors := endpoint (endpoint loans.ancestors (first+1) ps.first.size delta) stop ps.first.size (-delta)
   return {loans with descendants,ancestors}
 
-def PlaceLoans.ofState (places : Option Places) (slots : Array Slot) (state : Array SlotState) :=
-  state.toList.zipIdx.foldl (fun (loans : PlaceLoans) (s,i) =>
-    s.parents.foldl (fun acc root => acc.change places slots[i]! root true) loans) {}
+def PlaceLoans.ofState (places : Option Places) (slots : Array Slot) (state : Array SlotState) : PlaceLoans := Id.run do
+  let mut loans : PlaceLoans := {}
+  for h : i in [:state.size] do
+    for parent in state[i].parents do
+      loans := loans.change places slots[i]! parent true
+  return loans
 
 def PlaceLoans.after (loans : PlaceLoans) (places : Option Places) (slots : Array Slot)
     (old next : Array SlotState) (op : Op) : PlaceLoans := Id.run do

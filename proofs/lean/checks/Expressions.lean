@@ -45,3 +45,9 @@ run_cmd
     throwError "incorrect payload through the nested outcome call"
   unless p.evaluate 1 (some "copy_reply") [0,17,1,1] == some ([],none) do
     throwError "accepted nonzero padding in a public outcome"
+
+  -- Replacing the scrutinee leaves the previously bound payload intact.
+  let bindings ← Vive.Source.load "../../surface/tests/pattern-bindings/program.vive"
+  let pattern ← IO.ofExcept (Document.certifyFiles bindings "snapshot_value" (form := .vector))
+  unless (Program.ofModule pattern.front.checked).execute 1 (some "snapshot_value") [1,6] == some ([],some 6) do
+    throwError "lost the saved payload after replacing its source"

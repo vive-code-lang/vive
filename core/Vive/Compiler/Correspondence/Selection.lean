@@ -104,9 +104,14 @@ theorem target_selected (h : target src linked named request = some symbol) :
     and nominal record definitions. Only substitution can change it. -/
 def specializedObject (src : Inputs) (d : Proc) (args : List (String × Ty))
     (op : ObjectOp Nat Arg) : Option (ObjectOp Nat Arg) := do
+  if let .project dst parent index pr := op then
+    let .view _ outer := (Check.slotAt d parent).ty | none
+    let .view _ elem := (Check.slotAt d dst).ty | none
+    let geometry ← (ObjectShape.projection src.records (outer.subst args) (elem.subst args) pr.path).toOption
+    return .project dst parent index geometry
   let place ← match op with
     | .view v .. | .read _ v .. | .write v .. => pure v
-    | .fill .. => return op
+    | .fill .. | .project .. => return op
   let .view _ elem := (Check.slotAt d place).ty | none
   let ty := elem.subst args
   if ty == elem then return op
@@ -115,7 +120,7 @@ def specializedObject (src : Inputs) (d : Proc) (args : List (String × Ty))
   | .view v s i n _ => return .view v s i n shape.layout
   | .read dst v i _ => return .read dst v i shape
   | .write v i s _ => return .write v i s shape
-  | .fill .. => return op
+  | .fill .. | .project .. => return op
 
 def instruction (src : Inputs) (linked : Checked) (named : Names)
     (d : Proc) (args : List (String × Ty)) : Instr → Option Instr
