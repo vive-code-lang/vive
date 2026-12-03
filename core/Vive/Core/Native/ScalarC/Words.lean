@@ -23,6 +23,7 @@ def wordBinary (f : Bin) (x y : Expr) : Option Expr :=
   | .shl => some (.binary .shl x (masked y))
   | .shr => some (.binary .shr x (masked y))
   | .order => some (.binary .add (.binary .ge x y) (.binary .gt x y))
+  | .ashr w => some (SignedShift.word w x y)
   | _ => none
 
 def compare (f : Cmp) (x y : Expr) : Expr :=

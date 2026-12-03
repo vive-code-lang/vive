@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.ScalarC.Words
 import ViveProofs.Renderer.Workers.WordStorage
+import ViveProofs.Renderer.Shift.Helper
 
 /-! Operations of C's unsigned 64-bit type. The operands retain that
     type under promotion. Each shift count is masked before use. -/
@@ -132,6 +133,7 @@ theorem binary_exact (hx : WordVal get x a) (hy : WordVal get y b)
   cases f <;> simp only [ScalarC.Workers.wordBinary, Option.some.injEq] at found <;>
     first | contradiction | subst e
   case order => exact ⟨.int,order hx hy⟩
+  case ashr w => exact ⟨.u64,Shift.word w hx hy⟩
   case shl => exact ⟨.u64,(eval_binary .shl hx (eval_masked hy)).trans (shl a b)⟩
   case shr => exact ⟨.u64,(eval_binary .shr hx (eval_masked hy)).trans (shr a b)⟩
   all_goals refine ⟨.u64,(eval_binary _ hx hy).trans ?_⟩
