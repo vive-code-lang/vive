@@ -137,15 +137,15 @@ deriving instance ToJson, FromJson for Core.Effects.Node
 deriving instance ToJson, FromJson for Core.Effects.Flow
 deriving instance ToJson, FromJson for Core.WordTable
 instance : ToJson Core.Line where
-  toJson x := Json.mkObj <| (if x.keySnapshot then [("keySnapshot",toJson true)] else []) ++ [("location",toJson x.location),
-    ("words",toJson x.words),
-    ("resolvedCall",toJson x.resolvedCall),
-    ("literalTable",toJson x.literalTable),
-    ("grantCut",toJson x.grantCut),
-    ("isolatedCall",toJson x.isolatedCall),
-    ("effectLimit",toJson x.effectLimit),
-    ("totalFork",toJson x.totalFork),
-    ("tailCall",toJson x.tailCall)]
+  toJson x := Json.mkObj <|
+    Json.opt "resolvedCall" x.resolvedCall ++
+    Json.opt "literalTable" x.literalTable ++
+    Json.opt "grantCut" x.grantCut ++
+    Json.opt "effectLimit" x.effectLimit ++
+    (if x.keySnapshot then [("keySnapshot",toJson true)] else []) ++
+    [("location",toJson x.location), ("words",toJson x.words),
+     ("isolatedCall",toJson x.isolatedCall), ("totalFork",toJson x.totalFork),
+     ("tailCall",toJson x.tailCall)]
 
 instance : FromJson Core.Line where
   fromJson? j := do
