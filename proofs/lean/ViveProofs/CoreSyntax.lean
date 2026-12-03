@@ -19,7 +19,10 @@ comment and whitespace spans. `Preamble.name_iff` recognizes the
 optional `frame` keyword, the `module` keyword, a qualified spelling
 and the semicolon. `Preamble.framed_iff`, `scalar_iff` and `physical_iff`
 describe source dispatch, including the complete mixed scan and its
-place-head test. `Preamble.physical_parse` selects the two-pass Core
+declaration heads. `Grammar.Lexer.placeDeclaration_iff` characterizes
+these heads, including physical record markers and type evidence
+before the first closing brace. `hasPlaceHead_iff` locates one at
+a top-level declaration boundary. `Preamble.physical_parse` selects the two-pass Core
 reader from that lexical grammar.
 
 `Import.list_iff` and `Import.member_iff` derive the full dependency
