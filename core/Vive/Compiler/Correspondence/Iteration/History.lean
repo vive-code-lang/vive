@@ -15,7 +15,7 @@ inductive Records (r : Range) (p : Order.Program) (dec : Proc) (policy : RunPoli
   | action (prior : Records r p dec policy start pc s events marks)
       (site : p.read pc = some (.step op y n)) (ran : Performs p.graph dec policy s op sample ok t) :
       Records r p dec policy start (if ok then y else n) t (events ++ [sample])
-        (marks ++ (r.mark pc s ok t).toList)
+        (marks ++ r.marks pc s ok sample t)
   | transfer (prior : Records r p dec policy start pc s events marks) (local_ : allowed p.script pc op)
       (ran : Performs p.graph dec policy s op sample ok t) :
       Records r p dec policy start pc t (events ++ [sample]) marks
@@ -48,11 +48,11 @@ private theorem successor (path : r.reached p pc phase) (guard : r.control p pc 
     r.reached p (if ok then y else n) (r.at (if ok then y else n) (r.after pc op ok phase)) := by
   let left := (y,r.at y (r.after pc op true phase))
   let right := (n,r.at n (r.after pc op false phase))
-  have next : r.edges p (pc,phase) = .ok (if Alignment.refusal p.graph p.graph op then [left,right] else [left]) := by
+  have next : r.edges p (pc,phase) = .ok (if refuses p.graph op then [left,right] else [left]) := by
     simp [Range.edges,guard,site,left,right,pure,Except.pure,bind,Except.bind]
   apply Analysis.Reachable.Reach.step path next
   cases ok
-  · simp [step.enabled rfl,right]
+  · simp [possible step rfl,right]
   · split <;> simp [left]
 
 private theorem arrive (held : r.tracks phase s cursor) : r.tracks (r.at dst phase) s cursor := by
@@ -76,7 +76,7 @@ private theorem progress (proof : Valid r p start.size) (history : Records r p d
       sequence.append trace,arrive state⟩
   | transfer _ local_ ran ih =>
     obtain ⟨width,phase,cur,path,sequence,holds⟩ := ih
-    obtain ⟨_,_,_,_,_,_,idx,bound⟩ := proof.reserved
+    obtain ⟨_,_,_,_,_,_,_,idx,bound⟩ := proof.reserved
     have kept := Bool.and_eq_true_iff.mpr ⟨privateWord.stable idx local_,privateWord.stable bound local_⟩
     exact ⟨(size ran).trans width,phase,cur,path,sequence,r.tracks_stable holds ran kept⟩
 

@@ -10,7 +10,10 @@ import ViveProofs.Surface.Frontend
     The declaration-level count includes each recorded site once, even in
     a recursive worker or nested loop. Execution may visit it repeatedly.
     A range entered at `first` and exhausted at `limit` has `limit - first`
-    visits, with natural subtraction saturating at zero. -/
+    visits, with natural subtraction saturating at zero. A framed loop
+    takes a separate step to bind the item after each successful test.
+    Inspect `positions .guard` for the entered positions, `positions .binder`
+    for deliveries and `Mark.received` for their operands and values. -/
 
 namespace ViveProofs.Traversal
 open Vive.Core Reference Vive.Compiler.Correspondence
@@ -35,17 +38,21 @@ theorem worker (t : Surface.Selected input src catalog root) (table : SummaryTab
     of its activation. A false guard proves exhaustion. A break, return,
     refusal or a prefix cut short may leave an unvisited suffix. -/
 structure Enumerates (marks : List Mark) : Prop where
-  ordered : ∀ pre lo hi xs post, marks = pre ++ .begin lo hi :: xs ++ post → xs.all Mark.lap →
-    indices xs = List.range' lo (indices xs).length ∧ (indices xs).length ≤ hi-lo
-  exhausted : ∀ pre lo hi xs post, marks = pre ++ .begin lo hi :: xs ++ .exhausted :: post → xs.all Mark.lap →
-    indices xs = List.range' lo (hi-lo)
+  ordered : ∀ moment pre lo hi xs post, marks = pre ++ .begin lo hi :: xs ++ post → xs.all Mark.lap →
+    positions moment xs = List.range' lo (positions moment xs).length ∧ (positions moment xs).length ≤ hi-lo
+  exhausted : ∀ moment pre lo hi xs post, marks = pre ++ .begin lo hi :: xs ++ .exhausted :: post → xs.all Mark.lap →
+    positions moment xs = List.range' lo (hi-lo)
+
+  delivered : ∀ i src w, .received i src w ∈ marks → Input.at src i = some w
 
 theorem enumerates (path : Chain initial marks final) : Enumerates marks := by
   constructor
-  · rintro pre lo hi xs post rfl part
-    exact path.ordered part
-  · rintro pre lo hi xs post rfl part
-    exact path.exactly part
+  · rintro moment pre lo hi xs post rfl part
+    exact path.ordered part moment
+  · rintro moment pre lo hi xs post rfl part
+    exact path.exactly part moment
+  · intro i src w h
+    exact path.received h
 
 /-- For each loop in the worker, the *same* primitive effects, prepared
     calls and exit outcomes seen by Reference have the ordered index law.
