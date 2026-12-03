@@ -369,6 +369,8 @@ def Emitter.residentBody? (e : Emitter) (prototype : String) :
   let root := e.place edit.root
   let index := e.place edit.index
   let (invalid,cell) ← match ← e.typeAt edit.root, edit.window with
+    | .array count elem, none =>
+      pure (index ++ " >= " ++ toString count, e.layout.typedCell elem root index)
     | .slots elem, none =>
       pure ("!" ++ e.layout.slotFunction elem "has" ++ "(&" ++ root ++ ", " ++ index ++ ")",
         e.layout.typedCell elem root index)

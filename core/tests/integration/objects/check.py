@@ -20,7 +20,7 @@ def export(source, root, names):
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        export(SOURCE, root, ['make', 'sample', 'lookup', 'mark', 'roundtrip', 'reserve', 'copied_array'])
+        export(SOURCE, root, ['make', 'sample', 'stamp_row', 'lookup', 'mark', 'roundtrip', 'reserve', 'copied_array'])
         storage = HERE / 'storage.vive'
         cases = [('edit_entry', [], 31), ('edit_buffer', [], 0), ('chain', [7], 6), ('fan', [], 9),
                  ('replace_twice', [7], 21787),

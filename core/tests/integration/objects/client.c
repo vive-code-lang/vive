@@ -4,6 +4,7 @@
 #include "vive_sample.h"
 #include "vive_lookup.h"
 #include "vive_mark.h"
+#include "vive_stamp_row.h"
 extern bool vive_chain(uint64_t, uint64_t *);
 extern bool vive_edit_buffer(uint64_t *);
 extern bool vive_edit_entry(uint64_t *);
@@ -56,6 +57,16 @@ int main(void) {
     memcpy(&packet, &rows[0], sizeof packet);
     assert(packet.tag == 3 && packet.serial == 12345678);
     assert(packet.values[0] == -9 && packet.values[1] == 42 && packet.values[2] == -7);
+    vv_obj_PacketPair pair;
+    memcpy(pair.field_rows.data, rows, sizeof rows);
+    int16_t sample = 17;
+    assert(!vive_stamp_row(&pair, 2, 0, &sample) && sample == 17);
+    assert(!memcmp(pair.field_rows.data, rows, sizeof rows));
+    assert(!vive_stamp_row(&pair, 1, 3, &sample) && sample == 17);
+    assert(pair.field_rows.data[1].field_serial == 91);
+    assert(!memcmp(&pair.field_rows.data[0], &rows[0], sizeof rows[0]));
+    assert(vive_stamp_row(&pair, 0, 0, &sample) && sample == -9);
+    assert(pair.field_rows.data[0].field_serial == 91);
     int16_t result = -1;
     assert(vive_sample(rows, 1, &result) && result == 42);
     assert(vive_lookup(rows, 2, 1, 2, &result) && result == 7);
