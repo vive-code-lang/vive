@@ -2,6 +2,7 @@
 import Vive.Core.Reference.FrameOccupancy.Ready.Words
 import Vive.Core.Reference.FrameOccupancy.Ready.Scalar
 import Vive.Core.Reference.FrameOccupancy.Ready.Bytes
+import Vive.Core.Reference.FrameOccupancy.Ready.Destinations
 import Vive.Core.Reference.FrameOccupancy.Ready.Products
 import Vive.Core.Reference.FrameOccupancy.Ready.Dense
 import Vive.Core.Reference.FrameOccupancy.Ready.Sparse
@@ -13,6 +14,7 @@ import Vive.Core.Reference.FrameOccupancy.Ready.Sequences
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 
 def Ready (rs : List Record) (a : Facts) : Op → Prop
+  | .destination op => DestinationOperands a op
   | .scalar _ expr => ScalarInputs rs a expr
   | op => WordOperands a op ∨ ByteOperands a op ∨ ProductOperands rs a op ∨
       DenseOperands rs a op ∨ SparseOperands rs a op ∨ SequenceOperands rs a op
@@ -28,6 +30,7 @@ theorem Matches.runs (seen : Matches rs args row slots) (ok : Ready rs row op) :
     ∃ out, runOp policy slots mem op = .ok out := by
   unfold Ready at ok
   split at ok
+  · exact seen.runsDestination ok
   · exact seen.runsScalar ok
   rcases ok with word | byte | product | dense | sparse | sequence
   · exact seen.runsWords word
