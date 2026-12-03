@@ -301,6 +301,25 @@ fn literal dst:mutbytes, pos -> result
     let input ← Source.load (System.FilePath.mk ("tests/integration/callable/" ++ file ++ ".vive"))
     let app ← IO.ofExcept (Compiler.fromFiles input)
     framedEdits (fileCatalog input app) app edits_
+  let (nested, ranges) ← unit "module ranges;
+
+pub fn run(n:word) -> result:word {
+  let add = fn(x:word) -> value:word {
+    let total:word = 0;
+    for i in 1..x { total = total +% i; }
+    return total;
+  };
+  let total:word = 0;
+  for j in 2..n {
+    total = total +% add(j)?;
+  }
+  return total;
+}"
+  framedEdits (fileCatalog nested ranges) ranges [("run", "2", "3"), ("_closure_3_run_0", "1", "2")]
+  let rows ← Source.load "tests/integration/source_forms/table_rows/caller.vive"
+  let tables ← IO.ofExcept (Compiler.fromFiles rows)
+  framedEdits (fileCatalog rows tables) tables [("caller", "letters", "values")]
+
   let (owners,r) ← unit "private record Cell value:word
 places: word
 fn change edit left right:Cell val amount

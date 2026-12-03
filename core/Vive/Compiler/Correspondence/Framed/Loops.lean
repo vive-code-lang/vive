@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Framed.Forms
 import Vive.Compiler.Correspondence.Framed.Branches
 
 /-! A half-open range reads the first endpoint before evaluating the
@@ -7,25 +8,10 @@ import Vive.Compiler.Correspondence.Framed.Branches
 namespace Vive.Compiler.Correspondence.Framed
 open Surface (Expr Site Token Parse)
 
-inductive Sequence where
-  | range (first stop : Expr)
-  | view (source : Expr)
-  | table (name : String) (index : Expr)
-
-private def sequence : Parse (Token × Sequence) := do
-  let token ← Surface.take
-  let binder := {token with text := Surface.Frame.symbolText token}
-  Surface.expect "in"
-  let source ← Surface.expression
-  if ← Surface.accept ".." then return (binder, .range source (← Surface.expression))
-  if let .index (.field (.name t) f) _ row := source then
-    if f.text == "rows" then return (binder, .table t.text row)
-  return (binder, .view source)
-
 inductive Item where
   | index
   | view (op base : String)
-  | table (name : String)
+  | table (name offsets row : String)
 
 structure Extent where
   first : String
@@ -56,7 +42,7 @@ private def table (site : Site) (key : String) (index : Expr) : Read Extent := d
   effect site "call" [offsets, first] .propagate
   effect site "add" [stop, row, "1"]
   effect site "call" [offsets, stop] .propagate
-  return ⟨first, stop, .table key⟩
+  return ⟨first, stop, .table key offsets row⟩
 
 private def Sequence.bounds (site : Site) : Sequence → Read Extent
   | .range lo hi => endpoints lo hi
@@ -67,7 +53,7 @@ private def Item.deliver (item : Item) (site : Site) (dst index : String) : Read
   match item with
   | .index => effect site "set" [dst, index]
   | .view op base => effect site (op ++ ".load") [dst, base, index] .propagate
-  | .table key =>
+  | .table key _ _ =>
     effect site "set" [dst, index]
     effect site "call" [key, dst] .propagate
 
@@ -75,30 +61,43 @@ def iteration (step done_ : String) (body : Read Unit) : Read Unit := nested do
   modify fun s => {s with scope := {s.scope with loop := some (done_, step)}}
   body
 
-def each (site : Site) (header : Phrase) (body : Read Unit) : Read Unit := do
-  let (binder, source) ← liftM (header.read (← syntaxContext) sequence)
-  let extent ← source.bounds site
-  nested do
-    let visible ← introduce binder.text "word"
-    let i ← if extent.item matches .table _ then pure extent.first else temporary
-    let test ← label
-    let deliver ← label
-    let step ← label
-    let exit_ ← label
-    if extent.first != i then effect site "set" [i, extent.first]
-    mark site test
-    effect site "lt" [i, extent.stop] (.branch deliver exit_)
-    mark site deliver
-    extent.item.deliver site visible i
-    iteration step exit_ body
-    mark site step
-    effect site "add" [i, i, "1"]
-    goto site test
-    mark site exit_
+private def Extent.describe (e : Extent) (binder : Token) (visible i test deliver step done_ : String) :
+    Surface.Frame.CountLoop :=
+  {binder, index := i, test, advance := step, stop := done_, limit := e.stop
+   first := match e.item with | .table _ _ row => row | _ => e.first
+   body := match e.item with | .table .. => none | _ => some deliver
+   tables := match e.item with | .table key offsets _ => some (offsets, key) | _ => none
+   item := some <| match e.item with
+     | .index | .table .. => .index visible
+     | .view "span" base => .word visible base
+     | .view _ base => .byte visible base}
 
-inductive Repetition where
-  | times (count : Phrase)
-  | post (test : Phrase)
+def each (site : Site) (header : Phrase) (body : Read Unit) : Read Unit := do
+  let parser ← syntaxContext
+  match h : rangeHead parser header with
+  | .error reason => throw reason
+  | .ok (binder, source) =>
+    let extent ← source.bounds site
+    nested do
+      let visible ← introduce binder.text "word"
+      let i ← if extent.item matches .table .. then pure extent.first else temporary
+      let test ← label
+      let deliver ← label
+      let step ← label
+      let exit_ ← label
+      let count := extent.describe binder visible i test deliver step exit_
+      let origin := RangeSite.mk header parser source count h
+      modify fun s => {s with program := {s.program with ranges := s.program.ranges.push origin}}
+      if extent.first != i then effect site "set" [i, extent.first]
+      mark site test
+      effect site "lt" [i, extent.stop] (.branch deliver exit_)
+      mark site deliver
+      extent.item.deliver site visible i
+      iteration step exit_ body
+      mark site step
+      effect site "add" [i, i, "1"]
+      goto site test
+      mark site exit_
 
 def repeatBody (site : Site) (ending : Repetition) (body : Read Unit) : Read Unit := do
   let begin ← label
