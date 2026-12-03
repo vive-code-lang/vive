@@ -13,22 +13,18 @@ theorem returning (fits : Fits g p.stack ks) (resume_ : resume p b = some dest) 
   rcases p with ⟨name,pc,i,cs⟩
   cases fits with
   | root => contradiction
-  | @call parent tail rest args y n f selected fits =>
+  | @call parent tail rest args y n f ps selected fits =>
     simp only [resume] at resume_
     cases pos : args[i]? with
     | none => rw [pos] at resume_; contradiction
     | some j =>
       rw [pos] at resume_
-      simp only [Option.bind_eq_bind,Option.some_bind,guard,beq_iff_eq] at resume_
-      split at resume_
-      · rename_i one
-        cases Option.some.inj resume_
-        refine ⟨_,_,rfl,Aligned.here selected fits ?_⟩
-        change Changes g parent (if b then y else n) tail (restoreArgs f.slots args s)
-          (restoreArgs f.slots args (d.slots i s))
-        rw [Patch.restoreArgs d one pos]
-        exact .patch safe
-      · contradiction
+      cases Option.some.inj resume_
+      refine ⟨_,_,rfl,Aligned.here selected fits ?_⟩
+      change Changes g parent (if b then y else n) tail (restoreArgs f.slots args (restoreParents ps s))
+        (restoreArgs f.slots args (restoreParents ps (d.slots i s)))
+      rw [d.parents]
+      exact d.restoreArgs pos safe
 
 private theorem call_transfer (selected : g.findProc? p.name = some q) (fits : Fits g p.stack ks)
     (site : q.code[p.pc]? = some (.step (.call name ts args ws) y n))
@@ -53,15 +49,26 @@ private theorem call_transfer (selected : g.findProc? p.name = some q) (fits : F
           · exact .error
           · simp only [Visibility.exposed,Bool.and_eq_true,List.all_eq_true] at visible
             exact .ok (.next (parked selected fits ok visible.1))
-  | @sent target j resolved ordinary one pos safe =>
+  | @sent target j _ resolved ordinary one pos safe refused =>
     have lookup : findProc g name = .ok target := by unfold findProc; rw [resolved]
-    have eq := Patch.entered_args (proc := target) (s := s) d one pos
     have saved := d.moveArgs (s := s) (List.mem_of_getElem? pos)
-    simp only [prepare_empty,lookup,bind,Except.bind,ordinary,Option.isSome_none,Bool.false_eq_true,↓reduceIte,
-      frame,Provider.save,saved]
-    unfold Patch.gather at eq
-    rw [eq]
-    exact .ok (.next (.here resolved (.call selected fits) (.patch safe)))
+    rw [d.prepare one pos]
+    cases prep : prepareCall s args ws with
+    | error _ => exact .error
+    | ok vs =>
+      cases vs with
+      | none =>
+        have nonempty : ws ≠ [] := by intro eq; simp [eq,prepare_empty] at prep
+        exact .ok (.next (.here selected fits (.patch (refused nonempty))))
+      | some pair =>
+        rcases pair with ⟨values,parents⟩
+        have bound : j < values.size := by rw [prepare_size prep]; exact (List.getElem?_eq_some_iff.mp pos).1
+        simp only [lookup,bind,Except.bind,Except.map,Option.map_some,ordinary,Option.isSome_none,
+          Bool.false_eq_true,↓reduceIte,frame,saved]
+        refine .ok (.next (.here resolved (.call selected fits) ?_))
+        change Changes g name 0 _ (entrySlots target values) (entrySlots target (d.slots j values))
+        rw [d.entered bound]
+        exact .patch safe
 
 theorem at_step (selected : g.findProc? p.name = some q) (site : q.code[p.pc]? = some (.step op y n))
     (hit : action g words p = some a) : operation g words p op y n = some a := by
