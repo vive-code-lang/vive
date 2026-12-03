@@ -110,23 +110,36 @@ private theorem Context.predicates (c : Context g h code) :
 private theorem Context.tracking (c : Context g h code) : Tracking g code = Tracking h code := by
   simp only [Tracking,WindowIndex,c.slots,c.predicates]
 
+private theorem Context.placement (c : Context g h code) (t : Residence.Table) :
+    Placement g t code = Placement h t code := by
+  have slot : g.slot = h.slot := by funext i; simp only [Env.slot,c.slots]
+  have same := congrArg Proc.slots c.caller
+  change g.caller.slots = h.caller.slots at same
+  have origin : g.roots = h.roots := by funext i; simp only [Env.roots,slot,same]
+  have places_ : partitioned g = partitioned h := by
+    funext op
+    unfold partitioned
+    split <;> first | rfl | rw [slot]
+  have site (locs pc ins) : placeAt locs g t pc ins = placeAt locs h t pc ins := by
+    cases ins <;> simp only [placeAt,places_,c.slots]
+  simp only [Placement,NoPlaces,DescriptorHomes,PlaceSites,site,Env.ty,origin,slot,c.slots]
+
 private theorem Context.homes (c : Context g h a.code) (same : unhide a = unhide b) : Homes g a = Homes h b := by
   have frame := congrArg CheckedProc.code same
   have graph := congrArg CheckedProc.graph same
   change a.code = b.code at frame
   change a.graph = b.graph at graph
-  simp only [Homes,Placed,←frame,←graph,c.predicates]
+  simp only [Homes,Placed,←frame,←graph,c.predicates,c.placement]
 
 private theorem Context.inspectedBody {plan : CallFrame.Plan} (c : Context (env p a.decl plan) (env q b.decl plan) a.code)
     (same : unhide a = unhide b) (ok : InspectedBody p a plan) : InspectedBody q b plan := by
-  obtain ⟨form,exits,window,places,orig,ops⟩ := ok
+  obtain ⟨form,exits,window,orig,ops⟩ := ok
   have code := congrArg CheckedProc.code same
   change a.code = b.code at code
   rw [←public_exits,same,public_exits] at exits
   rw [c.homes same] at orig
-  refine ⟨c.formed same form,exits,?_,?_,orig,?_⟩
+  refine ⟨c.formed same form,exits,?_,orig,?_⟩
   · rwa [c.tracking,code] at window
-  · simpa only [NoPlaces,c.slots] using places
   intro pc op y n hit
   rw [←code] at hit
   rw [←focused_test,←c.focus hit,focused_test]
