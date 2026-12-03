@@ -244,6 +244,12 @@ codes Channel c VIVE_CODES_CHANNEL lookup channel
   First Kind::Small "one"
   Second Kind::Large "\\xffA\\07"
 end
+codes Sample c VIVE_CODES_SAMPLE
+  columns gain:f32 delay:f64
+  Zero -0.0 -5e-324
+  Near 1.00000005960464477539062500001 -1.00000000000000011102230246251565404236316680908203126
+  Far 1e999 -0.0
+end
 family Select(operation)
   fn operation() -> result:word
     let tag:u8
@@ -260,7 +266,7 @@ instantiate Select(selected)
     command('pack', tags, cache, '-o', tmp/'tags.vpkg')
     (app/'vive.toml').write_text('[package]\nname="dispatch"\nversion="1"\n'
         '[dependencies]\ntags={artifact="../tags.vpkg"}\n[exports]\nsize="vive_size"\n'
-        'read_kind="vive_read"\nknown="vive_known"\nroute="vive_route"\n')
+        'read_kind="vive_read"\nknown="vive_known"\nroute="vive_route"\nsample="vive_sample"\n')
     (app/'lib.vive').write_text("""family Choose(big)
   fn size tag:word -> value:word
     match tag
@@ -273,15 +279,34 @@ fn known tag:word -> yes:word = tag in Kind::*
 fn route name:bytes -> kind:word
   id = channel(name)?
   return Channel_kind[id]
+fn sample(id:word) -> gain:word, delay:word
+  x = Sample_gain[id]
+  y = Sample_delay[id]
+  return x.bits, y.bits
 """)
     command('build', app, cache, '--kind', 'static', '--header', tmp/'tags.h', '-o', tmp/'libtags.a')
     (tmp/'use.c').write_text("""#include "tags.h"
+#include <string.h>
+#define SAMPLE(name, id, a, b) {a, b},
+static const struct { float gain; double delay; } values[] = { VIVE_CODES_SAMPLE(SAMPLE) };
 #define ENTRY(name, id) name = id,
 enum Kind { VIVE_CODES_KIND(ENTRY) };
 #define ROW(name, id, kind, label) {kind, label},
 static const struct { int kind; const char *label; } channels[] = { VIVE_CODES_CHANNEL(ROW) };
 int main(void) {
     uint64_t n;
+    const uint32_t gains[] = {0x80000000, 0x3f800001, 0x7f800000};
+    const uint64_t delays[] = {0x8000000000000001, 0xbff0000000000001, 0x8000000000000000};
+    for (unsigned i = 0; i < 3; ++i) {
+        uint32_t gain;
+        uint64_t delay, a, b;
+        memcpy(&gain, &values[i].gain, sizeof gain);
+        memcpy(&delay, &values[i].delay, sizeof delay);
+        if (gain != gains[i] || delay != delays[i]) return 1;
+        if (!vive_sample(i, &a, &b) || a != gain || b != delay) return 1;
+    }
+    uint64_t a = 1, b = 2;
+    if (vive_sample(3, &a, &b) || a != 1 || b != 2) return 1;
     if (Large != 34 || MultiwordTestCode != 65536) return 1;
     if (!vive_known(Large, &n) || !n || !vive_known(32, &n) || n) return 1;
     if (!vive_route((const uint8_t *)"Second", 6, &n) || n != Large || n != channels[1].kind) return 1;
@@ -303,7 +328,11 @@ int main(void) {
         subprocess.run([tmp/'use'], check=True)
 
     getter = tags/'getter.vive'
-    getter.write_text(getter.read_text().replace('First Kind::Small', 'First Kind::MultiwordTestCode'))
+    original = getter.read_text()
+    for invalid in ('1e-', '2147483648'):
+        getter.write_text(original.replace('Zero -0.0', 'Zero ' + invalid))
+        command('check', tags, cache, error="Sample_gain: expected a decimal f32 literal")
+    getter.write_text(original.replace('First Kind::Small', 'First Kind::MultiwordTestCode'))
     command('check', tags, cache, error="line 4: Channel_kind: 'Kind::MultiwordTestCode' does not fit u8")
 
 

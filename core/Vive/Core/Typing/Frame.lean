@@ -162,7 +162,7 @@ def cleanSlot (g : Env) (i : Nat) :=
 /-- An instruction that creates a loan retains its immediate source. -/
 def loanSource : Op → Option Roots
   | .openSpan _ a .. | .openSlice _ a .. | .borrowCell _ a .. | .compactLast _ a
-  | .object (.view _ a ..) | .lendOctets _ a | .caseOf a _ _ true => some (.exact a none)
+  | .object (.view _ a ..) | .object (.project _ a ..) | .lendOctets _ a | .caseOf a _ _ true => some (.exact a none)
   | .borrow _ a path => some (.exact a path.fieldsRev.getLast?)
   | .openWindow w => some (.exact w.source none)
   | .destination (.claim _ view _) => some (.exact view none)

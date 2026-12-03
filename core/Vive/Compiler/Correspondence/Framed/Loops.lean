@@ -48,7 +48,7 @@ private def view (site : Site) (src : Expr) : Read Extent := do
   return ⟨"0", stop, .view kind base⟩
 
 private def table (site : Site) (key : String) (index : Expr) : Read Extent := do
-  let some (some offsets) := (← read).source.environment.tables[key]? | throw "missing row offsets"
+  let some (.rows offsets) := (← read).source.environment.tables[key]? | throw "missing row offsets"
   let row ← word index
   let first ← temporary
   let stop ← temporary

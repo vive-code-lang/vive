@@ -89,8 +89,8 @@ private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option
       for d in file.declarations do
         shapes := shapes.add d.header.words
         codes ← IO.ofExcept (codes.add (Surface.Frame.CodeColumns.vocabulary d))
-        for column in ← IO.ofExcept (Surface.Frame.CodeColumns.tables d) do
-          tables := tables.insert column none
+        for (column,kind) in ← IO.ofExcept (Surface.Frame.CodeColumns.tables d) do
+          tables := tables.insert column kind
   for (_,p) in prepared.frames do
     for d in p.unit.declarations do shapes := shapes.add d.header.words
   let mut associated := files.publicCalls.associated
