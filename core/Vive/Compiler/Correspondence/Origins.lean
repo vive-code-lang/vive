@@ -99,13 +99,14 @@ theorem materialize_omitted (h : materialize raw pc none = .ok placeholder) :
 
 /-- Check reachability again in the assembled graph, independently of
     the placement of prelude instructions. -/
-def Implements (code : Array Instr) (pc : Nat) : Option Action → Prop
+def Implements (code : Array Instr) (pc : Nat) (action : Option Action) (can : Op → Bool := fun _ => true) : Prop :=
+  match action with
   | some a => Sequence code pc a.last a.pre
-  | none => Alignment.unreachable code pc = true
+  | none => Alignment.unreachable code pc can = true
 
-instance : Decidable (Implements code pc a) := by cases a <;> unfold Implements <;> infer_instance
+instance : Decidable (Implements code pc a can) := by cases a <;> unfold Implements <;> infer_instance
 
-theorem Implements.visited (h : Implements code pc a) (live : Alignment.Live code pc) :
+theorem Implements.visited (h : Implements code pc a can) (live : Alignment.Live code pc can) :
     ∃ op, a = some op ∧ Sequence code pc op.last op.pre := by
   cases a with
   | some op => exact ⟨op,rfl,h⟩
