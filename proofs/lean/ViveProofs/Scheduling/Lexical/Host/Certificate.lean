@@ -24,7 +24,7 @@ structure Certificate (src : Result α) (compiled : Result Checked) (name target
   prepared : Prepared input target graph lexical.entry.proc
   route : Route graph target
 
-private def names (p : Checked) (target : String) : Result (List (ProcInstance × String)) := do
+def selectedNames (p : Checked) (target : String) : Result (List (ProcInstance × String)) := do
   let all ← KeyLower.concreteInstances p target
   return (← KeyLower.ConcreteImage.build p target all (← KeyLower.requests p all)).named
 
@@ -39,7 +39,7 @@ def certify (src : Result α) (compiled : Result Checked) (name : String) (targe
       match made : prepareHostEntry input target with
       | .error why => .error why
       | .ok entry => do
-        let root ← Origin.check original entry.program (← names input target) name target [] nominal layout
+        let root ← Origin.check original entry.program (← selectedNames input target) name target [] nominal layout
         have prep := Prepared.checked made
         have same := Option.some.inj (prep.resolved.symm.trans root.selected)
         return ⟨original,rfl,input,rfl,entry.program,root,same ▸ prep,← route entry.program target⟩
