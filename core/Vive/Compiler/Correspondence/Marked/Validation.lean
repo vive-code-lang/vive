@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Marked.Ops
+import Vive.Compiler.Correspondence.Marked.Items
 import Vive.Compiler.Correspondence.Marked.Retention
 import Vive.Compiler.Correspondence.Marked.Round
 import Vive.Compiler.Correspondence.Marked.Suggest
@@ -44,6 +45,12 @@ private theorem Valid.jump (site : q.code[pc]? = some (.jump next)) (rest : Vali
   rename_i _ tail
   exact rest admitted tape agree known tail
 
+private theorem noItem (step : Marked.transfer regs op = some pair) : items s out op = [] := by
+  cases op <;> first | rfl | contradiction
+
+private theorem noTestItem (check : inspect regs op = some pair) : items s out op = [] := by
+  cases op <;> first | rfl | contradiction
+
 private theorem Valid.transfer (site : q.code[pc]? = some (.step op yes no))
     (absent : releaseAt q op = none)
     (step : Marked.transfer regs op = some (bit, next))
@@ -54,7 +61,7 @@ private theorem Valid.transfer (site : q.code[pc]? = some (.step op yes no))
   case op hit raw tail =>
     obtain ⟨same, transferred⟩ := agree.transfer step raw
     subst bit
-    simp only [releases, absent, Option.map_none, Option.toList_none, List.nil_append] at tape ⊢
+    simp only [effects,noItem step,List.append_nil,releases, absent, Option.map_none, Option.toList_none, List.nil_append] at tape ⊢
     exact rest admitted tape transferred known tail
   all_goals rw [← site.1] at step; contradiction
 
@@ -69,7 +76,7 @@ private theorem Valid.branch (site : q.code[pc]? = some (.step op yes no))
   intro _ _ _ _ _ _ _ _ _ _ _ _ admitted tape agree known _ path run
   cases run <;> simp_all only [Option.some.injEq, reduceCtorEq, IR.Instruction.step.injEq, false_and]
   case op fetch raw tail =>
-    simp only [releases, noRelease check, Option.map_none, Option.toList_none, List.nil_append] at tape ⊢
+    simp only [effects,noTestItem check,List.append_nil,releases, noRelease check, Option.map_none, Option.toList_none, List.nil_append] at tape ⊢
     obtain ⟨value, slots⟩ := agree.inspects check raw
     exact next _ (fun _ h => Option.some.inj (value.symm.trans (Test.known_sound known h)))
       admitted tape slots (known.add value) tail
@@ -128,8 +135,23 @@ private theorem Valid.release (site : q.code[pc]? = some (.step op yes no))
   case op fetch raw tail =>
     obtain ⟨_,_,done⟩ := Result.bind_ok raw
     cases done
-    simp only [releases, recorded, Option.map_some, Option.toList_some, List.singleton_append] at tape ⊢
+    simp only [effects,items,List.append_nil,releases, recorded, Option.map_some, Option.toList_some, List.singleton_append] at tape ⊢
     exact .call rfl ((agree.actuals [slot]).fits actual) (rest admitted (tape_next tape).2 (agree.clear slot) known tail)
+
+private theorem Valid.item (site : q.code[pc]? = some (.step (.exchange buf (.lit ix) elem) yes no))
+    (bounds : buf < regs.size ∧ elem < regs.size ∧ buf ≠ elem)
+    (inputs : binds (Registers.actuals regs [buf,elem]) args)
+    (rest : ∀ b, Valid turn scope q (if b then yes else no) (i+1) (regs.updated buf elem i) facts (next b)) :
+    Valid turn scope q pc i regs facts (.call (.item ix) args next) true := by
+  intro _ _ _ _ _ _ _ _ _ _ _ _ admitted tape agree known _ path run
+  cases run <;> simp_all only [Option.some.injEq,reduceCtorEq,IR.Instruction.step.injEq,false_and]
+  case release => contradiction
+  case op fetch raw tail =>
+    simp only [effects,items,releases,releaseAt,Option.map_none,Option.toList_none,List.nil_append,
+      List.singleton_append] at tape ⊢
+    obtain ⟨found,after_⟩ := tape_next tape
+    exact .call rfl ((agree.actuals [buf,elem]).fits inputs)
+      (rest _ admitted after_ (agree.updated bounds found raw) known tail)
 
 private theorem Valid.call (site : q.code[pc]? = some (.step (.call name types args []) yes no))
     (actuals : binds (Registers.actuals regs args) inputs)
@@ -296,6 +318,22 @@ private def checkReturn (turn : Option Header) (scope : Scope) (q : CheckedProc)
   | _ => .error s!"PC {pc}: return before completing the ownership protocol"
 
 
+private def checkItem (visit : Visit turn scope q) (index : Nat) (regs : Registers) (facts : Facts)
+    (site : q.code[pc]? = some (.step (.exchange buf (.lit ix) elem) yes no)) (goal : Protocol) :
+    Check turn scope q pc index regs facts goal true :=
+  match goal with
+  | .call (.item k) inputs next =>
+    if same : ix = k then
+      if valid : buf < regs.size ∧ elem < regs.size ∧ buf ≠ elem ∧ binds (regs.actuals [buf,elem]) inputs then do
+        let tail ← branches (fun _ => true) fun b =>
+          visit (if b then yes else no) (index+1) (regs.updated buf elem index) facts (next b)
+        return ⟨by
+          subst k
+          exact Valid.item site ⟨valid.1,valid.2.1,valid.2.2.1⟩ valid.2.2.2 (fun b => tail.down b rfl)⟩
+      else .error s!"PC {pc}: differing exchange operands"
+    else .error s!"PC {pc}: different exchange index"
+  | _ => .error s!"PC {pc}: unexpected item exchange"
+
 private def checkInstr (visit : Visit turn scope q) (pc index : Nat) (regs : Registers) (facts : Facts)
     (goal : Protocol) : Check turn scope q pc index regs facts goal true :=
   match site : q.code[pc]? with
@@ -303,6 +341,7 @@ private def checkInstr (visit : Visit turn scope q) (pc index : Nat) (regs : Reg
   | some (.jump dst) => do
     let valid ← visit dst index regs facts goal
     return ⟨Valid.jump site valid.down⟩
+  | some (.step (.exchange _ (.lit _) _) ..) => checkItem visit index regs facts site goal
   | some (.step (.select ..) ..) => checkSelect visit index regs facts site goal
   | some (.step (.call _ _ _ []) ..) => checkCall visit index regs facts site goal
   | some (.step ..) => checkOp visit index regs facts site goal

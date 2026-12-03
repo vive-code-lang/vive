@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Rendered.Peeling
+import Vive.Compiler.Coverage.Profiles
+import Vive.Compiler.Coverage.FloatingPublic
 import Vive.Compiler.ProofReport
 import Vive.Core.Native.ScalarC.Export
 
@@ -18,13 +19,14 @@ def products (input graph : Checked) (root : String) : Products := {
   lowering := Thunk.mk fun _ => Native.Lowering.prepare graph root "" false (admittedByteLoans := true),
   external := Thunk.mk fun _ => ({symbol := "vive_entry"} : Rendered.Request).emit input root }
 
-private def publicReport (checked : Rendered.Artifact p name action) (variants : Bool) : Value :=
-  let guarantee := if checked.path.isDirect && !variants then
+private def publicReport (checked : Rendered.Artifact p name action) (method : Option Variant) : Value :=
+  let guarantee := if checked.path.isDirect && method.isNone then
       "On valid inputs the C function and the selected Reference graph agree at every worker block budget"
     else
       "On valid inputs the C function and selected Reference graph have the same terminating statuses and result bits"
-  let thms := if variants then ["ViveProofs.Exports.Peeling.source_iff","ViveProofs.Exports.Peeling.returns"]
-    else ["ViveProofs.Exports.preflight_correct", "ViveProofs.Exports.behavior", "ViveProofs.Exports.answers_iff"]
+  let thms := match method with
+    | some v => v.wrapperClaims
+    | none => ["ViveProofs.Exports.preflight_correct", "ViveProofs.Exports.behavior", "ViveProofs.Exports.answers_iff"]
   let b := proved thms
     ["The public function and all reached scalar workers parse from the same emitted C unit",
      "Input guards admit exactly the declared domains and refuse before invoking the worker",
@@ -34,28 +36,32 @@ private def publicReport (checked : Rendered.Artifact p name action) (variants :
      "32-bit C int, exact-width two's-complement types, signed __int128, arithmetic signed right shift and GCC/Clang overflow builtins",
      "Synchronous scalar calls, separate pointer objects, no pointer escape and sufficient call-stack space",
      "The C toolchain implements the modeled operations, headers, macros and function attributes"]
-  let comparison := if variants then "target profiles" else if checked.path.isDirect then "direct" else "optimized"
+  let comparison := if method.isSome then "target profiles" else if checked.path.isDirect then "direct" else "optimized"
   let report := withField b "comparison" (encode comparison)
   counted report [("blocks", encode checked.call.image.certificate.blockCount),
     ("workers", encode checked.call.image.certificate.workerCount),
     ("inputs", encode checked.call.inputs.length), ("guards", encode checked.call.adapter.checks.length)]
 
-/-- Query concrete public definitions with integer parameters and one
+/-- Query concrete public definitions with numerical parameters and one
     initially vacant parameter. The reader reports the first gap in
     the chosen worker or the actual exported definition. -/
 def renderedExport (input graph : Checked) (q : CheckedProc) (types : TypeProof graph q.decl.name)
     (units := products input graph q.decl.name) : Option Value := do
   let d := q.decl
   guard (!d.isPrivate && !d.isMethod && d.params.isEmpty && d.nativeLeaf.isNone &&
-    d.args.all (·.ty.intDomain?.isSome) && d.args.countP (!·.live) == 1)
+    d.args.countP (!·.live) == 1)
+  let optimized := Thunk.mk fun _ => units.lowering.get.map (·.graph)
+  if let some result := floatingExport? graph q units.external optimized then return result
+  guard (d.args.all (·.ty.intDomain?.isSome))
   if let some (pc, why) := Native.ScalarC.Workers.outside? q true then
     return unsupported graph d.name pc why
-  let optimized := Thunk.mk fun _ => units.lowering.get.map (·.graph)
   let code := units.external.get
   if code.toOption.any (C.Scalar.Preprocessor.sensitive ·.unit) then
-    if let .ok pair := Rendered.Peeling.readArtifact graph d.name code optimized types then return publicReport pair.cold true
+    if let .ok cold := Rendered.readArtifact graph d.name (Rendered.Target.output false code) optimized types then
+      if let some method := Variant.find? (fun strategy => (Rendered.Profiles.second strategy cold).isOk) then
+        return publicReport cold (some method)
   match Rendered.readArtifact graph d.name code optimized types with
   | .error why => return unsupported graph d.name none why
-  | .ok checked => return publicReport checked false
+  | .ok checked => return publicReport checked none
 
 end Vive.Compiler.Coverage

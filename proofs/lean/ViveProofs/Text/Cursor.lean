@@ -52,9 +52,9 @@ theorem Suffix.tail (h : Suffix s i (c :: cs)) : Suffix s (i + c.utf8Size) cs :=
   simpa using Suffix.advance (taken := [c]) h
 
 private theorem get_after (xs : List Char) (pos : Nat) :
-    String.utf8GetAux (xs ++ (c :: cs)) ⟨pos⟩ ⟨pos + width xs⟩ = c := by
+    String.utf8GetAux (xs ++ cs) ⟨pos⟩ ⟨pos + width xs⟩ = cs.head?.getD default := by
   induction xs generalizing pos with
-  | nil => simp [String.utf8GetAux]
+  | nil => cases cs <;> simp [String.utf8GetAux]
   | cons a xs ih =>
     have ne : pos ≠ pos + width (a :: xs) := by
       have h := width_pos (xs := a :: xs) (by simp)
@@ -62,10 +62,12 @@ private theorem get_after (xs : List Char) (pos : Nat) :
     rw [List.cons_append, String.utf8GetAux, if_neg (fun h => ne (String.Pos.mk.inj h)),
       shift_pos, width_cons, ← Nat.add_assoc, ih]
 
-theorem Suffix.char (h : Suffix s i (c :: cs)) : s.get ⟨i⟩ = c := by
+theorem Suffix.get (h : Suffix s i cs) : s.get ⟨i⟩ = cs.head?.getD default := by
   obtain ⟨before, rfl, rfl⟩ := h
-  change String.utf8GetAux _ ⟨0⟩ _ = c
-  simpa using get_after (c := c) (cs := cs) before 0
+  change String.utf8GetAux _ ⟨0⟩ _ = cs.head?.getD default
+  simpa using get_after (cs := cs) before 0
+
+theorem Suffix.char (h : Suffix s i (c :: cs)) : s.get ⟨i⟩ = c := h.get
 
 theorem Suffix.next (h : Suffix s i (c :: cs)) : (s.next ⟨i⟩).byteIdx = i + c.utf8Size := by
   simp only [String.next, h.char, shift_pos]

@@ -42,7 +42,7 @@ theorem concrete (im : Image p root sym unit) : Typed.Instantiated p root notes 
   obtain ⟨_,_,_,types⟩ := callee im member site
   exact types
 
-theorem dispatch (im : Image p root sym unit) : Typed.Dispatch p root notes policy := by
+theorem dispatch (im : Image p root sym unit) : Typed.Dispatch p root notes := by
   constructor
   · intro q pc name ts xs ws y z target reach site found _
     obtain ⟨f,member,rfl⟩ := reached im reach.reached

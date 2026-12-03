@@ -15,6 +15,7 @@ require a preprocessor and fall outside these blocks.
 namespace Vive.C.Scalar
 
 def CType.parse? : String → Option CType
+  | "_Bool" | "bool" => some .boolean
   | "int" => some .int
   | "int8_t" => some (.fixed ⟨true,.u8⟩)
   | "uint8_t" => some (.fixed ⟨false,.u8⟩)

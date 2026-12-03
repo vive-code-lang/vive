@@ -42,6 +42,7 @@ theorem Term.read_literal {x : Term} (h : x.literal? = some w) : x.eval v = w :=
   cases x <;> simp_all [literal?,eval]
 
 def Term.binary (op : Bin) (a b : Term) : Term :=
+  if op = .sub ∧ b = .lit 0 then a else
   match a.literal?, b.literal? with
   | some x, some y => .lit (op.eval x y)
   | _, _ => .bin op a b
@@ -49,6 +50,9 @@ def Term.binary (op : Bin) (a b : Term) : Term :=
 @[simp] theorem Term.eval_binary (op : Bin) (a b : Term) :
     (binary op a b).eval v = op.eval (a.eval v) (b.eval v) := by
   unfold binary
+  split
+  · rename_i eq
+    simp [eq.1,eq.2,eval,Bin.eval]
   split
   · rename_i x y l r
     simp [eval,read_literal l,read_literal r]

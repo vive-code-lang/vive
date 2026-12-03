@@ -10,6 +10,7 @@ structure InputLaw (rs : List Record) (d : Proc) (s : Slot) : Prop where
   retained : s.ty.isBorrowed → s.origins = none → d.liveOnExit true s ∧ d.liveOnExit false s
   names : ∀ n ∈ s.roots, n ∈ d.args.map (·.name)
   product : s.ty.scopedRoots? rs = none → s.productRoots? = none
+  bare : s.ty.scopedRoots? rs = none → s.origins.isSome → s.ty.isBorrowed
 
 def Described (rs : List Record) (d : Proc) := ∀ s ∈ d.args, InputLaw rs d s
 
@@ -31,11 +32,16 @@ theorem Signature.described (h : Signature (env p d plan)) : Described p.records
   · intro n named
     obtain ⟨t,formal,eq,_⟩ := args.2 _ named
     exact List.mem_map.mpr ⟨t,formal,eq⟩
-  intro plain
+  · intro plain
+    unfold RootsMatch at match_
+    simp only [env,plain] at match_
+    cases o : s.origins
+    · simp [Slot.productRoots?,o]
+    exact Option.isNone_iff_eq_none.mp (match_ (by simp [o])).2.2.1
+  intro plain named
   unfold RootsMatch at match_
   simp only [env,plain] at match_
-  cases o : s.origins
-  · simp [Slot.productRoots?,o]
-  exact Option.isNone_iff_eq_none.mp (match_ (by simp [o])).2.2.1
+  have loan := (match_ named).1
+  cases t : s.ty <;> rw [t] at loan <;> first | rfl | contradiction
 
 end Vive.Core.Typing

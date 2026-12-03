@@ -45,7 +45,7 @@ theorem Chain.prepared (p : Chain s ws 0 ins xs) (ok : shapes ws ins.length) (ou
       exact congrArg some fresh
   exact ⟨kept,by rwa [←exact_]⟩
 
-private theorem preserved {j : Nat} {val : Option Value} {kept : List (Nat × ByteView)}
+theorem preserved {j : Nat} {val : Option Value} {kept : List (Nat × ByteView)}
     (bound : j < (ret : Slots).size) (original : ret[j]? = some val ∨ ∃ v, (j,v) ∈ kept)
     (all : ∀ v, (j,v) ∈ kept → some (Value.byteView v) = val) :
     (restoreParents kept ret)[j]? = some val := by

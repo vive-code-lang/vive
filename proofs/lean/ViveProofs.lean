@@ -20,8 +20,10 @@ import ViveProofs.HostEntry.ByteOrigins
 import ViveProofs.Imports
 import ViveProofs.Grammar.Lexer
 import ViveProofs.HostEntry.Schedules
+import ViveProofs.Concurrency.Communication.Service
 import ViveProofs.Inference
 import ViveProofs.Libraries
+import ViveProofs.Objects
 import ViveProofs.Optimization
 import ViveProofs.Ownership
 import ViveProofs.Packages
@@ -32,12 +34,16 @@ import ViveProofs.Parser.Declarations.Effects
 import ViveProofs.Parser.Operands
 import ViveProofs.Protocols
 import ViveProofs.Renderer
+import ViveProofs.Renderer.Boolean
 import ViveProofs.Renderer.ByteAccess
 import ViveProofs.Renderer.ByteIO
+import ViveProofs.Renderer.IntegerSource
+import ViveProofs.Renderer.Integers
 import ViveProofs.Renderer.Lexer
 import ViveProofs.Renderer.Lines
 import ViveProofs.Renderer.Operands
 import ViveProofs.Renderer.Places
+import ViveProofs.Renderer.Plain
 import ViveProofs.Renderer.Procedures
 import ViveProofs.Renderer.Views
 import ViveProofs.Renderer.Workers.Parameters

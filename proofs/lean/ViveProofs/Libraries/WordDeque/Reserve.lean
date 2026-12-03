@@ -8,7 +8,7 @@ import Vive.Core.Reference.Library.WordDeque.Reserve.Reader
 namespace ViveProofs.Libraries.WordDeque
 open Vive.Core Reference Library.WordDeque
 
-def reserveContract (q : Reserve.Operation) : Contract where
+def reserveContract (_ : Reserve.Operation) : Contract where
   parameters := [(.edit,collection.resource),(.value,named "Count")]
   result := .result (named "Done") (named "Refused")
 

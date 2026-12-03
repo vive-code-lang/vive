@@ -36,24 +36,24 @@ def verify {program : Program} (reader : Verifier program) (graph : Checked) (sy
 namespace Certificate
 variable (c : Certificate p g name target)
 
-theorem emits_iff : p.produces name xs mem val final ↔ emits g c.entry.proc policy xs mem val final :=
-  c.entry.emits_iff c.closed
+theorem emits_iff : (p.serial policy).produces name xs mem val final ↔ emits g c.entry.proc policy xs mem val final :=
+  (c.entry.serial policy).emits_iff (c.closed.serial policy) rfl
 
-theorem evaluate_iff : (∃ n log, p.evaluate n name xs mem = some (log,val,final)) ↔ emits g c.entry.proc policy xs mem val final := by
+theorem evaluate_iff : (∃ n log, (p.serial policy).evaluate n name xs mem = some (log,val,final)) ↔ emits g c.entry.proc policy xs mem val final := by
   rw [←Program.evaluate_iff]; exact c.emits_iff
 
-theorem forward (h : p.produces name xs mem v final) :
+theorem forward (h : (p.serial policy).produces name xs mem v final) :
     ∃ slots, Provider.Execution g policy oracle (start c.entry.proc xs (resultWidth c.entry.proc)) [] mem host
       (.returned v.isSome slots) final host ∧ output c.entry.profile xs v slots := by
   rw [c.entry.valid.abi.width]
-  exact c.entry.forward (state := host) c.closed h
+  exact (c.entry.serial policy).forward (state := host) (c.closed.serial policy) rfl h
 
 theorem backward (align : aligned c.entry.proc xs)
     (run : Provider.Execution g policy oracle (start c.entry.proc xs (resultWidth c.entry.proc)) [] mem host stop final z) :
-    ∃ v slots, p.produces name xs mem v final ∧ z = host ∧ stop = .returned v.isSome slots ∧
+    ∃ v slots, (p.serial policy).produces name xs mem v final ∧ z = host ∧ stop = .returned v.isSome slots ∧
       output c.entry.profile xs v slots := by
   rw [c.entry.valid.abi.width] at run
-  exact c.entry.backward c.closed align run
+  exact (c.entry.serial policy).backward (c.closed.serial policy) rfl align run
 
 end Certificate
 

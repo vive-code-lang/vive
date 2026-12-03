@@ -1,62 +1,39 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Entry
+import Vive.Surface.Preamble
 
 namespace Vive.Surface.Frame
 
 def Declaration.lower (d : Declaration) (path : String) (file : Option String) : Except String Source.Declaration := do
   return (← Frame.lower path file {header := d.header, procedure := some d.procedure} d.body)[0]!
 
-private def trivia (s : String) (pos : String.Pos) : String.Pos := Id.run do
-  let mut p := pos
-  while !s.atEnd p do
-    if (s.get p).isWhitespace then p := s.next p
-    else if s.get p == '#' || (s.get p == '/' && s.get (s.next p) == '/') then
-      p := ⟨Source.lineEnd s p.byteIdx⟩
-    else if s.get p == '/' && s.get (s.next p) == '*' then
-      p := s.next (s.next p)
-      while !s.atEnd p && !(s.get p == '*' && s.get (s.next p) == '/') do p := s.next p
-      if !s.atEnd p then p := s.next (s.next p)
-    else break
-  return p
-
-/-- A Core frame declaration may itself be named `module`. The semicolon
-    distinguishes the Surface preamble from that declaration. -/
-private def preambleName? (s : String) (framed := true) : Option String := Id.run do
-  let mut pos := trivia s 0
-  for keyword in (if framed then ["frame","module"] else ["module"]) do
-    for c in keyword.toList do
-      if s.atEnd pos || s.get pos != c then return none
-      pos := s.next pos
-    if (s.get pos).isAlphanum || s.get pos == '_' then return none
-    pos := trivia s pos
-  let start := pos
-  while !s.atEnd pos && ((s.get pos).isAlphanum || s.get pos == '_' || s.get pos == '.') do pos := s.next pos
-  unless pos != start && s.get (trivia s pos) == ';' do return none
-  return some (s.extract start pos)
-
 def headPosition (ts : Array Token) (start : Nat) :=
   if ts[start]!.text == "pub" then start+1 else start
 
-def placeHead (ts : Array Token) (start : Nat) (scalarRecords places : Bool) : Bool := Id.run do
+/-- Recognize a type argument or a reserved Core type among the
+    fields preceding this record's closing brace. -/
+def hasCoreField (ts : Array Token) (i : Nat) : Bool :=
+  if h : i < ts.size then
+    let word := ts[i].text
+    word != "}" && (word == "<" || (ts[i-1]!.text == ":" && Core.reservedTypeName word) || hasCoreField ts (i+1))
+  else false
+termination_by ts.size - i
+
+def recordHead (ts : Array Token) (i : Nat) (resource scalarRecords : Bool) :=
+  let marker := ts[i+2]?.map (·.text) |>.getD ""
+  ["<","anchored","paired","derive","align","repr","allocator"].contains marker ||
+    (marker == "{" && (resource || !scalarRecords || hasCoreField ts (i+3)))
+
+def placeHead (ts : Array Token) (start : Nat) (scalarRecords places : Bool) : Bool :=
   let i := headPosition ts start
   let t := ts[i]!.text
   let after := ts[i+1]?.map (·.text) |>.getD ""
-  if t == "proc" then return after != "("
-  unless places do return false
-  if t == "import" then return after.startsWith "\""
-  if t == "impl" && after == "<" then return true
-  if ["fn","extern","variant","type","private","mobile","policy","interface","impl","dynamic"].contains t then
-    return Identifier.valid after
-  if t == "record" || t == "resource" then
-    let marker := ts[i+2]?.map (·.text) |>.getD ""
-    if ["<","anchored","paired","derive","align","repr","allocator"].contains marker then return true
-    if marker != "{" then return false
-    if t == "resource" || !scalarRecords then return true
-    for j in [i+3:ts.size] do
-      let word := ts[j]!.text
-      if word == "}" then break
-      if word == "<" || (ts[j-1]!.text == ":" && Core.reservedTypeName word) then return true
-  return false
+  if t == "proc" then after != "("
+  else if !places then false
+  else if t == "import" then after.startsWith "\""
+  else if t == "record" || t == "resource" then recordHead ts i (t == "resource") scalarRecords
+  else (t == "impl" && after == "<") ||
+    (["fn","extern","variant","type","private","mobile","policy","interface","impl","dynamic"].contains t && Identifier.valid after)
 
 /-- A value declaration and a place declaration can share one lexical
     module. Parentheses after `fn` still name an ordinary function called fn. -/
@@ -80,14 +57,14 @@ where
 
 def typedHeads (ts : Array Token) := hasPlaceHead ts true
 
-def explicitModule (source : String) := (preambleName? source).isSome
+def explicitModule (source : String) := (Preamble.name? source).isSome
 
 def isModule (source : String) : Bool :=
   explicitModule source ||
-    ((preambleName? source false).isSome && (lexFrame "" source 1).toOption.any typedHeads)
+    ((Preamble.name? source false).isSome && (lexFrame "" source 1).toOption.any typedHeads)
 
 def moduleName (path source : String) : Except String String :=
-  match preambleName? source <|> preambleName? source false with
+  match Preamble.name? source <|> Preamble.name? source false with
   | some name => pure name
   | none => pure (((_root_.System.FilePath.mk path).fileStem).getD path)
 

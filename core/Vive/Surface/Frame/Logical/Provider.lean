@@ -1,0 +1,73 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Logical.Normalize
+
+/-! Normalize an external C declaration to the same logical signature
+    reader used by a local procedure, retaining its provider contract. -/
+namespace Vive.Surface.Frame.Logical
+
+structure Provider where
+  exported : Bool
+  contract : List String
+  symbol : String
+  callback : List String
+
+def callback : Parse (List String) := do
+  if ← Surface.accept "via" then return ["via",← parseWord ["effect","nowait","<eof>"]]
+  return []
+
+def effect : Parse (List String) := do
+  let mark ← Surface.peek
+  if ["effect","nowait"].contains mark.text then
+    discard Surface.take
+    return [mark.text,← parseWord ["<eof>"]]
+  Surface.expect "<eof>"
+  return []
+
+def providerSuffix : Parse (List String) := do
+  return (← callback) ++ (← effect)
+
+def providerMode (tokens : Array Token) : Nat × List String :=
+  let mode := if tokens[3]?.any (fun t => Identifier.valid t.text) then tokens[2]!.text else ""
+  match mode with
+  | "noescape" => (3,["nounwind",mode])
+  | "threadsafe" =>
+    if tokens[3]!.text == "noescape" && tokens[4]?.any (fun t => Identifier.valid t.text) then
+      (4,[mode,"nounwind","noescape"])
+    else (3,[mode,"nounwind"])
+  | "transfer" => (3,[mode,"nounwind"])
+  | _ => (2,["nounwind"])
+
+def cBinding? (tokens : Array Token) : Option (Nat × Token) := do
+  let i ← tokens.findIdx? (·.text == "=")
+  let name ← tokens[i+1]?
+  if Identifier.valid name.text then return (i,name)
+  none
+
+def readProvider (path : String) (tokens : Array Token) (exported : Bool) : Except String (Array Token × Provider) := do
+  let site := tokens[0]!
+  unless tokens[1]?.any (·.text == "c") do failAt path site.toSite "S_SIGNATURE" "expected extern c"
+  let some (binding,name) := cBinding? tokens |
+    failAt path site.toSite "S_SIGNATURE" "expected = followed by a C symbol"
+  let (callback,_) ← Pass.finish providerSuffix {path,tokens,pos := binding+2}
+  let (start,contract) := providerMode tokens
+  return (#[site.toSite.token "fn"] ++ tokens.extract start binding ++ #[tokens.back!],
+          {exported,contract,symbol := name.text,callback})
+
+structure Prepared where
+  tokens : Array Token
+  provider : Option Provider := none
+  progress : Bool := false
+  mode : Option WordArithmetic := none
+  column : Nat := 0
+
+def prepareHeader (path : String) (input : Array Token) : Except String Prepared := do
+  let exported := input[0]?.any (·.text == "pub")
+  let tokens := if exported then input.extract 1 input.size else input
+  if tokens[0]?.any (·.text == "extern") then
+    let (ts,provider) ← readProvider path tokens exported
+    return {tokens := ts,provider := some provider}
+  let progress := progressAt tokens (argumentStart tokens)
+  let (ts,mode,column) ← arithmeticHeader path tokens
+  return {tokens := ts,mode,column,progress}
+
+end Vive.Surface.Frame.Logical

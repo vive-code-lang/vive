@@ -9,21 +9,21 @@ open OctetLifetime (Counts Inventory)
 open OctetLifetime.Counts (add empty empty_add swap assoc)
 variable {p : Checked} {t u : Task} {a : Activation} {q : CheckedProc} {args : Slots}
 
-def Running (p : Checked) (outside : Counts) (post : Slots → Prop) (base : Counts) (t : Task) (m : Memory) :=
+def Running [Measure] (p : Checked) (outside : Counts) (post : Slots → Prop) (base : Counts) (t : Task) (m : Memory) :=
   ∃ held, Tree p outside post t held ∧ Inventory base m held
 
-theorem Running.activated (session : Session p outside post base a.frame a.stack m) :
+theorem Running.activated [Measure] (session : Session p outside post base a.frame a.stack m) :
     Running p outside post base (.active a) m := by
   obtain ⟨held,frame,inv⟩ := session
   exact ⟨held,.active frame,inv⟩
 
-theorem Running.current (active : Running p outside post base (.active a) m) :
+theorem Running.current [Measure] (active : Running p outside post base (.active a) m) :
     Session p outside post base a.frame a.stack m := by
   obtain ⟨held,worker,inv⟩ := active
   cases worker with
   | active now => exact ⟨held,now,inv⟩
 
-theorem Running.done (active : Running p outside post base (.returned (.returned tag slots) held rows) m) :
+theorem Running.done [Measure] (active : Running p outside post base (.returned (.returned tag slots) held rows) m) :
     post slots ∧ Inventory base m empty := by
   obtain ⟨_,worker,inv⟩ := active
   cases worker with
@@ -37,7 +37,7 @@ private theorem current (ok : Visits source p names policy q args (.active a)) :
     obtain ⟨_,_,_,_,_,facts⟩ := here.site.typed
     exact fun _ _ at_ => facts.typedSlot at_
 
-private theorem processed (plan : Plan p) (now : Running p outside post base t m)
+private theorem processed [Measure] (plan : Plan p) (now : Running p outside post base t m)
     (action : Action p policy m t u n) (checked : Visits src p names policy q args t) : Running p outside post base u n := by
   cases action with
   | same => exact now
@@ -66,7 +66,7 @@ private theorem processed (plan : Plan p) (now : Running p outside post base t m
     obtain ⟨bytes,marks⟩ := update.backing
     exact ⟨credit,.active (state.signal (current checked) site (.actual observed)),inv.preserve (.ofRegions bytes marks)⟩
 
-theorem Running.event (plan : Plan p) (now : Running p outside post base t w.memory)
+theorem Running.event [Measure] (plan : Plan p) (now : Running p outside post base t w.memory)
     (event : Event driver p cfg policy t w host u z next) (visits : Visits src p names policy q args t) :
     Running p outside post base u z.memory := by
   induction event generalizing outside base post q args with
@@ -99,7 +99,7 @@ private theorem siblings (h : Inventory (add outside other) m (add l (add r pare
   rw [h.accounts]
   funext i k; unfold add; omega
 
-theorem Running.focus (task : Running p outside post (add outside other) t m)
+theorem Running.focus [Measure] (task : Running p outside post (add outside other) t m)
     (at_ : Hosted.focus path t = some a) : ∃ pool extra exit, Session p pool exit (add pool extra) a.frame a.stack m := by
   induction path generalizing outside t other post with
   | nil =>

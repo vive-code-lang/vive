@@ -167,7 +167,7 @@ private def clientReader (s : Supplied.Snapshot) : Inventory.Prepare (clientRequ
     funext n
     change _ = certifyClient s n
     unfold certifyClient Supplied.certify
-    rw [Supplied.prepare_eq loaded]
+    rw [Supplied.prepare_eq (s := s) loaded]
     unfold select
     cases Supplied.fromInput s input loaded <;> rfl⟩
 

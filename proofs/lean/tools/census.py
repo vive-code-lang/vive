@@ -15,6 +15,7 @@ import tarfile
 from tempfile import TemporaryDirectory
 
 import census_inputs as inputs
+import census_providers as providers
 import census_report as report
 
 HERE = Path(__file__).resolve().parent
@@ -24,7 +25,7 @@ from benchmarks.build import lake_for
 from benchmarks.inputs import PINS
 
 
-def build(compiler, work, source, needs_pack):
+def build(compiler, work, source, needs_pack, discover=False):
     """Compile the probe against this checkout's actual reader implementation."""
     work.mkdir()
     lib = compiler / 'proofs/lean'
@@ -46,6 +47,9 @@ moreLeanArgs = ["--error=hasSorry"]
 [[lean_exe]]
 name = "census"
 root = "Census"
+[[lean_exe]]
+name = "suppliers"
+root = "CensusProviders"
 """)
     shutil.copyfile(lib / 'lean-toolchain', work / 'lean-toolchain')
     for src in HERE.glob('Census*.lean'):
@@ -59,7 +63,8 @@ root = "Census"
         shutil.copyfile(HERE.parent / module.with_name('FileReader.lean'), support)
     # ModuleGraph.bundled looks three levels above the executable for std.
     (work / 'std').symlink_to(source / 'core/std', target_is_directory=True)
-    subprocess.run([lake, 'build', 'census'], cwd=work, check=True, stdout=sys.stderr)
+    targets = ['census', 'suppliers'] if discover else ['census']
+    subprocess.run([lake, 'build', *targets], cwd=work, check=True, stdout=sys.stderr)
     return work / '.lake/build/bin/census', version
 
 
@@ -109,9 +114,10 @@ def repeat(previous, prepared):
     with tarfile.open(previous) as f:
         meta = json.load(f.extractfile('meta.json'))
         cohort = json.load(f.extractfile('cohort.json'))
-        for member in f:
-            if member.name.startswith('fixture/'):
-                f.extract(member, prepared.parent, filter='data')
+        if prepared is not None:
+            for member in f:
+                if member.name.startswith('fixture/'):
+                    f.extract(member, prepared.parent, filter='data')
         return meta, cohort
 
 
@@ -127,26 +133,43 @@ def run(args, work):
     def selected(path):
         return not args.select or any(fnmatchcase(str(path), pat) for pat in args.select)
 
-    if args.repeat:
-        meta, cohort = repeat(args.repeat, prepared)
-        revision, built = meta['sourceRevision'], meta['fixtureCompiler']
+    previous = args.repeat or args.discover or args.imports
+    if previous:
+        meta, cohort = repeat(previous, prepared if args.repeat else None)
+        revision = meta['sourceRevision']
+        built = meta['fixtureCompiler'] if args.repeat else current
         projects = meta.get('applications', {})
     else:
         revision = inputs.git(compiler, 'rev-parse', args.source_revision or 'HEAD')
         built = current
         projects = args.application
+    grammar = meta.get('grammarRevision', revision) if previous else revision
+    if args.grammar_revision:
+        grammar = inputs.git(compiler, 'rev-parse', args.grammar_revision)
     inputs.extract(compiler, revision, source)
+    if grammar != revision:
+        path = 'surface/spec/grammar.ebnf'
+        (source / path).write_bytes(subprocess.check_output(['git', 'show', f'{grammar}:{path}'], cwd=compiler))
     applications = inputs.applications(source, projects)
-    if not args.repeat:
+    if not previous:
         cohort = inputs.contexts(source)
-    cohort = [job for job in cohort if selected(job['path']) and
-              (not args.kind or ('package' if job['kind'] == 'fixture' else job['kind']) in args.kind)]
-    if not cohort:
-        raise ValueError('no input matched this selection')
-    if not args.repeat:
+    def wanted(job):
+        kind = 'package' if job['kind'] == 'fixture' else job['kind']
+        return selected(job['path']) and (not args.kind or kind in args.kind)
+
+    if args.imports:
+        cohort = providers.imports(args.imports, source)
+    if not args.discover:
+        cohort = list(filter(wanted, cohort))
+        if not cohort:
+            raise ValueError('no input matched this selection')
+    if not previous:
         generate_clients(source, cohort, harness)
-    pack = not args.repeat and any(job['kind'] == 'package' for job in cohort)
-    exe, version = build(compiler, work / 'build', source, pack)
+    pack = not previous and any(job['kind'] == 'package' for job in cohort)
+    exe, version = build(compiler, work / 'build', source, pack, discover=args.discover)
+    if args.discover:
+        pairs = providers.discover(args.discover, source, prepared, exe.with_name('suppliers'), selected, current)
+        cohort = list(filter(wanted, pairs))
     if pack:
         cohort.extend(inputs.prepare(source, prepared, compiler, selected))
     raw = work / 'raw'
@@ -171,7 +194,8 @@ def run(args, work):
                 shutil.copyfileobj(f, output)
             path.unlink()
 
-    meta = dict(sourceRevision=revision, applications=applications, compilerRevision=current, fixtureCompiler=built,
+    meta = dict(sourceRevision=revision, grammarRevision=grammar, applications=applications,
+                compilerRevision=current, fixtureCompiler=built,
                 harnessRevision=harness, trackedCompilerChanges=changes,
                 toolchain=version, machine=platform.machine())
     with result_file.open() as f:
@@ -199,8 +223,11 @@ def main():
     choice = p.add_mutually_exclusive_group()
     choice.add_argument('--source-revision', help='Git revision of the source corpus, defaults to compiler HEAD')
     choice.add_argument('--repeat', type=Path, help='replay the source revision, queries and fixtures from this archive')
+    choice.add_argument('--imports', type=Path, help='promote imported modules of supplied clients to entries with the same provider')
+    choice.add_argument('--discover', type=Path, help='try supplied providers for unadmitted files in this archive')
+    p.add_argument('--grammar-revision', help='use the Surface EBNF from this Git revision for recognition')
     p.add_argument('--select', action='append', help='include sources or manifests matching this glob')
-    p.add_argument('--kind', choices=['file', 'package', 'client', 'binding', 'vendored', 'host', 'forwarding'], action='append',
+    p.add_argument('--kind', choices=['file', 'package', 'client', 'binding', 'vendored', 'host', 'forwarding', 'trial', 'family', 'dependency'], action='append',
                    help='limit the survey to this input context, including fixture variants for packages')
     p = commands.add_parser('compare', help='compare per-entry coverage for two runs')
     p.add_argument('before', type=Path)

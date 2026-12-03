@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Rendered.Peeling
 import ViveProofs.Renderer.Peeling.Called
-import ViveProofs.Renderer.Target.Workers
+import ViveProofs.Renderer.Profiles.Selection
 
 /-! The original source and the selected physical C worker correspond
     with either compiler profile. The ordinary unit witnesses source
@@ -15,10 +15,8 @@ open Native.ScalarC.Hosted (Supplies catalog)
 open Renderer.Optimization (Inputs Completed)
 
 theorem active (c : Selected action proof) (macros : Macros) :
-    Vive.C.Scalar.Preprocessor.active macros c.original = some (if speed macros then c.hot else c.unit) := by
-  cases flag : speed macros
-  · exact Target.active_unit flag c.picked
-  · exact Target.active_unit flag c.active
+    Vive.C.Scalar.Preprocessor.active macros c.original = some (if speed macros then c.hot else c.unit) :=
+  Profiles.active c macros
 
 private theorem call_iff (c : Selected action proof) (macros : Macros)
     (linked : Worker.resolve c.unit.definitions sym = some w) (sized : Declared w store) :

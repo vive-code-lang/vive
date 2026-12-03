@@ -18,13 +18,15 @@ def ValidAt (ctx : SourceContext) (prev : Archive) :=
   ∀ b, bindBodies ctx.program false ctx.env (some (packageMemo ctx.identity {} plain)) = .ok b →
     Authentic (b.batch ctx.env) b.locals (.ofList prev)
 
-theorem History.valid (h : History r prev) (ctx : r.context = .ok s) : ValidAt s prev := by
+theorem Eligible.valid (h : Eligible r prev) (ctx : r.context = .ok s) : ValidAt s prev := by
   intro b bound
   have job : r.prepare = .ok {identity := s.identity,program := s.program,env := s.env,bound := b} := by
     rw [prepared,ctx]
     change (bindBodies s.program false s.env (some (packageMemo s.identity {} plain))).bind _ = _
     rw [bound]; rfl
-  exact h.authentic job
+  exact h _ job
+
+theorem History.valid (h : History r prev) (ctx : r.context = .ok s) : ValidAt s prev := h.eligible.valid ctx
 
 theorem follow {x y : Result α} {f g : α → Result β} {see : α → γ} (before : x.map see = y.map see)
     (action : ∀ a b, see a = see b → f a = g b) : (x >>= f) = (y >>= g) := by

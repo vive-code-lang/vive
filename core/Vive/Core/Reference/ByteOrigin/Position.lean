@@ -7,41 +7,42 @@ open Machine (Frame)
 open OctetLifetime (Counts resident active)
 open OctetLifetime.Counts (add)
 open Interleaving.Hosted (Stored SameSlots)
-variable {p : Checked} {f : Frame} {q : CheckedProc} {args result slots : Slots} {i : Nat}
+variable [Measure] {p : Checked} {f : Frame} {q : CheckedProc} {args result slots : Slots} {i : Nat}
 
 /-- The funds outside this frame consist of occupied input regions
     and the outstanding loans of its suspended ancestors. -/
 structure Position (p : Checked) (args : Slots) (outside : Counts) (f : Frame) : Prop where
   body : Body p f.proc
   loans : OctetLifetime.Ready p f
-  input : Input p args outside
+  input : Input p args outside (stride p f.proc)
   origins : StoredAt p f.proc args f.pc f.slots
 
 abbrev Typed (p : Checked) (f : Frame) := Stored p f.proc f.slots
 
 theorem Position.begin (plan : Plan p) (found : p.findProc? name = some q)
-    (size : args.size = q.decl.args.length) (input : Input p args outside) :
+    (size : args.size = q.decl.args.length) (input : Input p args outside (stride p q)) :
     Position p args outside (Machine.frame q args) :=
   ⟨plan.borrow.body found,(OctetLifetime.State.start (plan.octets.body found) size).1,input,(plan.borrow.body found).enter size⟩
 
 theorem Position.available (h : Position p args outside f) (typed : Typed p f)
-    (permitted : validInputs (labels p f.proc f.pc) ids) (member : i ∈ ids) (item : Derived f.slots[i]! v) :
+    (permitted : validInputs (labels p f.proc f.pc) ids) (member : i ∈ ids) (item : Derived f.slots[i]! v (stride p f.proc i)) :
     Supports (add (resident f) outside) v := by
   have roots := (h.origins.all h.loans.width typed).derived item
   exact roots.supports (read permitted member) h.input h.loans.bindings (OctetLifetime.active_nodup ..)
 
 theorem Position.offers (h : Position p args outside f) (typed : Typed p f)
-    (permitted : validInputs (labels p f.proc f.pc) ids) (prep : prepareCall f.slots ids ws = .ok (some (slots,parents))) :
-    Input p slots (add (resident f) outside) := by
+    (permitted : validInputs (labels p f.proc f.pc) ids) (agree : aligned p f.proc child ids) (prep : prepareCall f.slots ids ws = .ok (some (slots,parents))) :
+    Input p slots (add (resident f) outside) (stride p child) := by
   refine ⟨?_,fun v lit => (h.input.lit v lit).plus⟩
   intro j v here
   obtain ⟨i,at_,source⟩ := prepared prep here
-  exact h.available typed permitted (List.mem_of_getElem? at_) source
+  exact h.available typed permitted (List.mem_of_getElem? at_)
+    (source.scale _ _ (positive p f.proc i) (Nat.le_of_eq (aligned_slot agree at_).symm))
 
 /-- The current set of loans remains live, so their interpretation
     under the caller's frame is preserved across this step. -/
 def Continued (p : Checked) (args : Slots) (f : Frame) (pc : Nat) (slots : Slots) :=
-  Knows (selected p f.proc) (scope p args (active f.proc f.pc) f.slots) (roots (labels p f.proc pc)) slots
+  Knows p f.proc (selected p f.proc) (scope p f.proc args (active f.proc f.pc) f.slots) (roots (labels p f.proc pc)) slots
 
 theorem Position.keep (h : Position p args outside f) (width : slots.size = f.slots.size)
     (edge : active f.proc f.pc = active f.proc pc)
@@ -61,7 +62,7 @@ theorem Position.returns (h : Position p args outside f) (typed : Typed p f)
     (res : Returned p child vals result) (tag : Bool) :
     Continued p args f (if tag then y else n) (restoreArgs (moveArgs f.slots ids) ids (restoreParents parents result)) := by
   have all := h.origins.all h.loans.width typed
-  have ready := ByteOrigin.returns all prep found res (h.loans.body.arity site found)
+  have ready := ByteOrigin.returns all prep found (h.body.align site found) res (h.loans.body.arity site found)
   exact Knows.widen (fun i _ => ready i) (h.body.step site tag).2.2
 
 theorem Position.primitive (h : Position p args outside f) (typed : Typed p f)
@@ -78,12 +79,12 @@ theorem Position.primitive (h : Position p args outside f) (typed : Typed p f)
 /-- At use, each descriptor comes from a literal, an argument of
     this invocation, or one of its currently outstanding octet loans. -/
 def Origin (p : Checked) (args : Slots) (f : Frame) (v : ByteView) :=
-  Literal p v ∨ (∃ i : Nat, Derived args[i]! v) ∨
+  Literal p v ∨ (∃ i : Nat, Derived args[i]! v (stride p f.proc i)) ∨
     ∃ i ∈ active f.proc f.pc, ∃ outer parent data, OctetLifetime.Lent f.proc f.slots i outer parent data ∧ Within outer v
 
 theorem Position.origin (h : Position p args outside f) (typed : Typed p f)
     (site : f.proc.code[f.pc]? = some (.step op y n)) (member : i ∈ uses op) (item : Present f.slots[i]! v) :
-    Origin p args f v := by
+    Origin p args f (span p f.proc i v) := by
   obtain ⟨x,mem,from_⟩ := h.origins.all h.loans.width typed i v item
   cases x with
   | arg i => exact .inr (.inl ⟨i,from_⟩)

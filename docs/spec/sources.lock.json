@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "c84048c1b29815b146a9c0bcbca11c56223dab39",
+  "reviewed_commit": "570319af1a2f251780e6be11f0102251a8be9592",
   "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
   "files": [
     {
@@ -8411,7 +8411,589 @@
     },
     {
       "path": "core/std/slot_state.vive"
+    },
+    {
+      "path": "core/Vive/C/Mapped/Call.lean"
+    },
+    {
+      "path": "core/Vive/C/Mapped/Inputs.lean"
+    },
+    {
+      "path": "core/Vive/C/Mapped/Order.lean"
+    },
+    {
+      "path": "core/Vive/C/Mapped/Parser.lean"
+    },
+    {
+      "path": "core/Vive/C/Mapped/Parser/Extent.lean"
+    },
+    {
+      "path": "core/Vive/C/Mapped/Parser/Signature.lean"
+    },
+    {
+      "path": "core/Vive/C/Mapped/Ranges.lean"
+    },
+    {
+      "path": "core/Vive/C/Mapped/Storage.lean"
+    },
+    {
+      "path": "core/Vive/C/Scalar/Header/WordHelper.lean"
+    },
+    {
+      "path": "core/Vive/C/Scalar/Packed.lean"
+    },
+    {
+      "path": "core/Vive/C/Scalar/Packed/Symbol.lean"
+    },
+    {
+      "path": "core/Vive/C/Scalar/Packed/Vector.lean"
+    },
+    {
+      "path": "core/Vive/C/Scalar/Packed/VectorParser.lean"
+    },
+    {
+      "path": "core/Vive/C/Scalar/Packed/VectorTerms.lean"
+    },
+    {
+      "path": "core/Vive/C/Scalar/Peeling/Plan.lean"
+    },
+    {
+      "path": "core/Vive/C/Scalar/Peeling/Trip.lean"
+    },
+    {
+      "path": "core/Vive/C/Scalar/Peeling/Unit.lean"
+    },
+    {
+      "path": "core/Vive/C/Scalar/Peeling/Worker.lean"
+    },
+    {
+      "path": "core/Vive/C/Scalar/Peeling/Writes.lean"
+    },
+    {
+      "path": "core/Vive/C/Scalar/WordHelper.lean"
+    },
+    {
+      "path": "core/Vive/C/Views/Memory.lean"
+    },
+    {
+      "path": "core/Vive/C/Views/Types.lean"
+    },
+    {
+      "path": "core/Vive/C/Views/Worker/Blocks.lean"
+    },
+    {
+      "path": "core/Vive/C/Views/Worker/Variables.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Alignment/Decline.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Alignment/Visited.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Conversion/Binary16.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Conversion/Narrow16.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Conversion/Order.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Executability.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Framed/Arguments.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Framed/CallHistory.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Framed/CallSyntax.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Framed/Invocations.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Lexical/Bridge.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Lexical/Carriage.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Lexical/FrameTransfer.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Lexical/Hereditary.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Lexical/Indirect.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Lexical/Lengths.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Lexical/Passage.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Lexical/ProjectionPlan.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Lexical/ReturnSites.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Lexical/Routes.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Lexical/Slices.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Lexical/WindowPlan.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Meaning.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/OperandHistory.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Correspondence/Physical.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Coverage/ByteOrigin.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Coverage/Inventory.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Optimization/Basis.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Optimization/TagEntry.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Optimization/Tags.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Package/Promises/Frame.lean"
+    },
+    {
+      "path": "core/Vive/Compiler/Rendered/Peeling.lean"
+    },
+    {
+      "path": "core/Vive/Core/Check/PlaceLoans/Build.lean"
+    },
+    {
+      "path": "core/Vive/Core/Check/PlaceLoans/Counts.lean"
+    },
+    {
+      "path": "core/Vive/Core/Check/ReturnAdmission.lean"
+    },
+    {
+      "path": "core/Vive/Core/IR/Cleanup.lean"
+    },
+    {
+      "path": "core/Vive/Core/IR/Retract.lean"
+    },
+    {
+      "path": "core/Vive/Core/IR/WordEquality.lean"
+    },
+    {
+      "path": "core/Vive/Core/IndexedBuffer/Move.lean"
+    },
+    {
+      "path": "core/Vive/Core/IndexedBuffer/Move/Model.lean"
+    },
+    {
+      "path": "core/Vive/Core/KeyLower/Headers.lean"
+    },
+    {
+      "path": "core/Vive/Core/KeyLower/Rechecked.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/MappedC/Public.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/ScalarC/Product.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/ViewC/Rules.lean"
+    },
+    {
+      "path": "core/Vive/Core/Native/ViewC/Worker.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ByteOrigin.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ByteOrigin/Analysis.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ByteOrigin/Bodies.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ByteOrigin/Callbacks.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ByteOrigin/Calls.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ByteOrigin/Check.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ByteOrigin/Descent.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ByteOrigin/Entry.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ByteOrigin/Frames.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ByteOrigin/Grants.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ByteOrigin/Ground.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ByteOrigin/Host.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ByteOrigin/Labels.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ByteOrigin/Machine.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ByteOrigin/Operations.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ByteOrigin/Position.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ByteOrigin/Products.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ByteOrigin/Provider.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ByteOrigin/Reads.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ByteOrigin/Route.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ByteOrigin/Running.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ByteOrigin/Schedule.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ByteOrigin/Serial.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ByteOrigin/Signals.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ByteOrigin/Transfer.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/ByteOrigin/Workers.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/Dialogue/Ending.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/SharedCell/Creation/Balance.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/SharedCell/Creation/Call.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/SharedCell/Creation/Certificate.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/SharedCell/Creation/Journal.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/SharedCell/Creation/Port.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/SharedCell/Creation/Storage.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/SharedCell/Edit.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/SharedCell/Edit/Cycle.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/SharedCell/Edit/Editor.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/SharedCell/Edit/Journal.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/SharedCell/Edit/Memory.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/SharedCell/Edit/Method.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/SharedCell/Edit/Provider.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/SharedCell/Edit/Slots.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/SharedCell/History.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/SharedCell/Memory.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/SharedCell/Replay.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/TaskGroup.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/TaskGroup/Claim/Certificate.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/TaskGroup/Claim/Point.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/TaskGroup/Claim/Reader.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/TaskGroup/Lane/Boundary.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/TaskGroup/Lane/Fill.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/TaskGroup/Lane/Spec.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Contiguous/Actions.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Contiguous/Layout.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Contiguous/Model.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Contiguous/Moves.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Contiguous/Reader.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Contiguous/Slots.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Contiguous/Tests.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Hole/Ends.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Hole/Reader.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Hole/Ring.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Hole/Scheme.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Hole/Travel.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Image/Blocks.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Image/Exchange.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Image/Growth.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Image/Range.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Insert/Model.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Insert/Reader.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Insert/Slots.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Insert/Travel.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Insert/Workers.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Insert/Write.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Layout.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Remove/Model.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Remove/Reader.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Remove/Slots.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Reserve/Grow.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Reserve/High.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Reserve/Low.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Reserve/Model.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Reserve/Next.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Reserve/Policy/Model.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Reserve/Policy/Reader.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Reserve/Policy/Scheme.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Reserve/Reader.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Reserve/Reallocate/Primitives.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Reserve/Reallocate/Reader.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Reserve/Reallocate/Slots.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Reserve/Size.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Rotate/Image.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Rotate/Model.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Rotate/Move.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Rotate/Order.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Rotate/Phase.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Rotate/Reader.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Rotate/Ring.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Rotate/Scheme.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Rotate/Slots.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Library/WordDeque/Rotate/Tests.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/OctetLifetime/Callbacks.lean"
+    },
+    {
+      "path": "core/Vive/Core/Reference/Provider/LocalPath.lean"
+    },
+    {
+      "path": "core/Vive/Core/SSA/Assembly.lean"
+    },
+    {
+      "path": "core/Vive/Core/SSA/Identity.lean"
+    },
+    {
+      "path": "core/Vive/Core/Typing/Indexed.lean"
+    },
+    {
+      "path": "core/Vive/IEEE/Truncation.lean"
+    },
+    {
+      "path": "core/Vive/JsonInput.lean"
+    },
+    {
+      "path": "core/Vive/Source/Comments.lean"
+    },
+    {
+      "path": "core/Vive/Source/Comments/Spans.lean"
+    },
+    {
+      "path": "core/Vive/Source/HeaderKinds.lean"
+    },
+    {
+      "path": "core/Vive/Source/Headers.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Entry.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Logical/Frames.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Logical/Header.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Logical/Normalize.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Logical/Parameters.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Logical/Ports.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Frame/Logical/Schema.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Lexer/Lines.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Preamble.lean"
+    },
+    {
+      "path": "core/runtime/ieee_control.h"
+    },
+    {
+      "path": "core/std/indexed_sort.vive"
+    },
+    {
+      "path": "core/std/slice_unstable_by.vive"
+    },
+    {
+      "path": "core/std/view_sort.vive"
     }
   ],
-  "review_reason": "Reviewed byte-column lookups, static family iteration, indexed buffer edits, lexical ambient grants, retained state, result staging, embedded source boundaries, inference and package placement."
+  "review_reason": "Reviewed both physical dispatch successors of configured total forks, local import and split-header package options, indexed borrowed sort, grouped ambient operations, macro literals, hidden source rows, embedded worker groups, ordered imports and logical header diagnostics."
 }

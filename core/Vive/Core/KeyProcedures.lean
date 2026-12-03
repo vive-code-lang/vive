@@ -11,7 +11,8 @@ private abbrev Block := String × List (List String)
 private def slot (name : String) (ty : Ty) (live := false) : Slot :=
   { name, ty, live }
 
-private def procedure (name origin : String) (args locals : List Slot)
+/-- Emit the labeled blocks of a synthesized key traversal. -/
+def fromBlocks (name origin : String) (args locals : List Slot)
     (returns : List String) (blocks : List Block) : Proc := Id.run do
   let mut body : Array Line := #[]
   let mut labels := []
@@ -31,26 +32,31 @@ private def call (callee : String) (args : List String) (failure : String) : Lis
 private def library (source : String) : Thunk (Result Program) := Thunk.mk fun _ =>
   (·.program) <$> Vive.Frontend.fromFiles {texts := [("std/structural_keys.vive", source)]}
 
-private def template (library : Program) (which : String) : Result Proc :=
-  (library.procs.find? (·.name == which)).elim
-    (.error s!"missing structural key template '{which}'") .ok
+/-- The recursive helper closure carries its original library membership. -/
+abbrev Template (lib : Program) := {d : Proc // d ∈ lib.procs}
+
+def template (lib : Program) (which : String) : Result (Template lib) :=
+  match h : lib.procs.find? (·.name == which) with
+  | none => .error s!"missing structural key template '{which}'"
+  | some d => .ok ⟨d,List.mem_of_find?_eq_some h⟩
 
 private def callees (p : Proc) := p.body.toList.filterMap fun line => match line.words with
   | "call" :: name :: _ => some name
   | _ => none
 
-private def bindCalls (p : Proc) (bind : String → List String → Result (List String)) : Result Proc := do
-  let body ← p.body.mapM fun line => do
-    let "call" :: name :: args := line.words | return line
-    return {line with content := "call" :: (← bind name args)}
-  return {p with body}
+/-- Retarget a library call while retaining its operands and metadata. -/
+def renameCall (target : String → String) (line : Line) :=
+  match line.words with
+  | "call" :: name :: args => {line with content := .text ("call" :: target name :: args)}
+  | _ => line
 
-private partial def includeHelper (library : Program) (seen : List Proc) (callee : String) : Result (List Proc) := do
-  if seen.any (·.name == callee) then return seen
-  let p ← template library callee
-  (callees p).foldlM (includeHelper library) (p :: seen)
+private partial def includeHelper (lib : Program) (seen : List (Template lib)) (callee : String) :
+    Result (List (Template lib)) := do
+  if seen.any (·.val.name == callee) then return seen
+  let p ← template lib callee
+  (callees p.val).foldlM (includeHelper lib) (p :: seen)
 
-private def owned (kind read : Kind) (ty : Ty) (name : Kind → Ty → String) : Proc := Id.run do
+def owned (kind read : Kind) (ty : Ty) (name : Kind → Ty → String) : Proc := Id.run do
   let hashing := kind == .hash
   let testing := kind == .equal
   let operands := if hashing then ["key"] else ["left","right"]
@@ -62,12 +68,12 @@ private def owned (kind read : Kind) (ty : Ty) (name : Kind → Ty → String) :
   let borrow := (views.zip operands).map fun (dst,src) => ["ref.local",dst,src]
   let body := borrow ++ (if testing then [["set",result,"1"]] else []) ++
     [call (name read ty) (views ++ [result]) "refused"] ++ (if testing then [["eq",result,"1","else","refused"]] else [])
-  return procedure (name kind ty) "" args locals (args.map (·.name))
+  return fromBlocks (name kind ty) "" args locals (args.map (·.name))
     [("entry",body ++ [["return","ok"]]), ("refused",[["return","err"]])]
 
 /-- Folding observes sign-extended bits. Signed order becomes unsigned
     word order after flipping the top bit of each extended value. -/
-private def integerTraversal (kind : Kind) (d : IntDomain) (name : Kind → Ty → String) : Proc := Id.run do
+def integerTraversal (kind : Kind) (d : IntDomain) (name : Kind → Ty → String) : Proc := Id.run do
   let ty := Ty.integer d
   let folding := kind == .foldRef
   let operands := if folding then ["key"] else ["left","right"]
@@ -80,10 +86,10 @@ private def integerTraversal (kind : Kind) (d : IntDomain) (name : Kind → Ty �
   let finish := if folding then [["xor","out","out","keyBits"],["mul","out","out","1099511628211"]]
     else if kind == .compareRef then [["value.cmp","out","leftBits","rightBits"]]
     else [["select.eq","out","leftBits","rightBits","1","0"]]
-  return procedure (name kind ty) "" args locals (args.map (·.name))
+  return fromBlocks (name kind ty) "" args locals (args.map (·.name))
     [("entry",read ++ finish ++ [["return","ok"]])]
 
-private def recordTraversal (kind : Kind) (r : Record) (ts : List Ty)
+def recordTraversal (kind : Kind) (r : Record) (ts : List Ty)
     (name : Kind → Ty → String) : Proc := Id.run do
   let folding := kind == .foldRef
   let operands := if folding then ["key"] else ["left","right"]
@@ -96,10 +102,10 @@ private def recordTraversal (kind : Kind) (r : Record) (ts : List Ty)
     let places := operands.map fun n => n ++ "." ++ field.name
     call (name kind field.ty) (places ++ [result]) "done" ::
       (if folding then [] else [["eq",result,"1","else","done"]])
-  return procedure (name kind ty) r.origin args [] (args.map (·.name))
+  return fromBlocks (name kind ty) r.origin args [] (args.map (·.name))
     [("entry",lines),("done",[["return","ok"]])]
 
-private def generateFrom (library : Thunk (Result Program)) (records : List Record)
+def generateFrom (library : Thunk (Result Program)) (records : List Record)
     (requests : List (Kind × Ty)) (name : Kind → Ty → String)
     (helperName : String → String) : Result (List Proc) := do
   if requests.isEmpty then return []
@@ -119,16 +125,16 @@ private def generateFrom (library : Thunk (Result Program)) (records : List Reco
         derived := recordTraversal kind r ts name :: derived
         continue
     let recipe ← template library (if kind == .hashRef then "structural_hash_pipeline" else kind.name ++ "_" ++ ty.spelling)
+    let source := recipe.val
     let foldTarget := fun callee => kind == .hashRef && callee == "fold_ref_word"
-    let source ← bindCalls recipe fun callee operands => do
-      let target := if foldTarget callee then name .foldRef ty else helperName callee
-      return target :: operands
+    let target := fun callee => if foldTarget callee then name .foldRef ty else helperName callee
+    let body := source.body.map (renameCall target)
     let args := if kind == .hashRef then source.args.modify 0 fun s => {s with ty := .ref ty} else source.args
-    derived := {source with args, name := name kind ty, isPrivate := false} :: derived
-    helpers ← ((callees recipe).filter (!foldTarget ·)).foldlM (includeHelper library) helpers
-  let linked ← helpers.mapM fun p => do
-    let body ← bindCalls p fun callee operands => pure (helperName callee :: operands)
-    return {body with name := helperName p.name, isPrivate := false}
+    derived := {source with args, body, name := name kind ty, isPrivate := false} :: derived
+    helpers ← ((callees source).filter (!foldTarget ·)).foldlM (includeHelper library) helpers
+  let linked := helpers.map fun recipe =>
+    let p := recipe.val
+    {p with body := p.body.map (renameCall helperName), name := helperName p.name, isPrivate := false}
   return derived.reverse ++ linked
 
 /-- Generate the concrete key closure in its supplied dependency order. -/

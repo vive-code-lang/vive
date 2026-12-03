@@ -9,13 +9,13 @@ namespace ViveProofs.Typing.Producer
 open Vive.Core Vive.Core.Typing
 open KeyLower (unhide)
 
-private def name? : Op → Option String
+def name? : Op → Option String
   | .call n .. => some n
   | _ => none
 
 def header (d : Proc) : Proc := { d with isPrivate := false, nativeLeaf := none }
 
-private def focus (g : Env) (op : Op) : Env :=
+def focus (g : Env) (op : Op) : Env :=
   { g with
     caller := header g.caller
     callee := fun _ => ((name? op).bind g.callee).map header
@@ -60,7 +60,7 @@ structure Context (g h : Env) (code : Array Instr) : Prop where
   plan : g.plan = h.plan
   calls : ∀ n, Mentions code n → (g.callee n).map header = (h.callee n).map header ∧ g.withoutErr n = h.withoutErr n
 
-private theorem Context.focus (c : Context g h code) {pc : Nat} (read : code[pc]? = some (.step op y n)) :
+theorem Context.focus (c : Context g h code) {pc : Nat} (read : code[pc]? = some (.step op y n)) :
     Producer.focus g op = Producer.focus h op := by
   simp only [Producer.focus,c.records,c.caller,c.slots,c.plan]
   unfold name?

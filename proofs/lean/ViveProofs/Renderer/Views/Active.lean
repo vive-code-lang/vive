@@ -40,16 +40,12 @@ private theorem single (im : ViewC.Image p root sym unit) (here : Vive.Core.Typi
     have := atomAt im.fits site
     contradiction
 
-theorem dispatch (im : ViewC.Image p root sym unit) : Typed.Dispatch p root notes policy := by
+theorem dispatch (im : ViewC.Image p root sym unit) : Typed.Dispatch p root notes := by
   constructor
-  · intro q pc nm ts ids ws y n callee reach site
-    rw [single im reach.reached] at site
-    have := atomAt im.fits site
-    contradiction
-  · intro q pc y n reach site
-    rw [single im reach] at site
-    have := atomAt im.fits site
-    contradiction
+  intro q pc nm ts ids ws y n callee reach site
+  rw [single im reach.reached] at site
+  have := atomAt im.fits site
+  contradiction
 
 open Vive.Core.Typing Reference.FrameOccupancy.Composition Reference.Typed
 
@@ -79,7 +75,7 @@ private theorem preserve (good : atom op) : Preserves g op := by
 
 variable {s : Reference.Slots} {m : Reference.Memory} {policy : RunPolicy}
 
-theorem activeStep (good : atom op) (typed : WellTyped p root notes) (control : Dispatch p root notes policy)
+theorem activeStep (good : atom op) (typed : WellTyped p root notes) (control : Dispatch p root notes)
     (here : Active p root notes policy q start pc s) (site : q.code[pc]? = some (.step op y n)) :
     ∃ out, runOp policy s m op = .ok out ∧ Active p root notes policy q start (if out.ok then y else n) out.slots := by
   have claim := here.position.reached
@@ -89,7 +85,7 @@ theorem activeStep (good : atom op) (typed : WellTyped p root notes) (control : 
   obtain ⟨out,ran⟩ := (st.forget.facts (args := #[])).runs (policy := policy) (mem := m) (ready good sig types reads)
   exact ⟨out,ran,here.op typed control site ran (preserve good st types reads ran)⟩
 
-theorem progress (fit : ViewC.Fits q w) (typed : WellTyped p root notes) (control : Dispatch p root notes policy)
+theorem progress (fit : ViewC.Fits q w) (typed : WellTyped p root notes) (control : Dispatch p root notes)
     (here : Active p root notes policy q start pc s) :
     ∃ next, Machine.advance p policy ⟨q,pc,s⟩ [] m = .ok next ∧ match next with
       | .stop (.returned ok slots) _ => Parameters p.records q.decl (q.decl.liveOnExit ok) slots

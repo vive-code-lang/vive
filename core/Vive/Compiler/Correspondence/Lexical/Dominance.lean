@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Compiler.Correspondence.Lexical.Layout
+import Vive.Compiler.Correspondence.Lexical.Measured
+import Vive.Compiler.Correspondence.Lexical.AccessSteps
 import Vive.Compiler.Correspondence.Homes
 
 /-! Propagate comparisons whose operand places retain their values.
@@ -29,23 +31,57 @@ private theorem same (ok : kept op a) (h : ∀ i, Frame.Homes.stable op i → t[
   | lit _ => rfl
   | reg i => simp [readArg,liveAt,h i ok]
 
-abbrev Batch := List Guard
+inductive Item where
+  | guard (g : Guard)
+  | length (dst src : Nat)
+  deriving DecidableEq, Inhabited
+
+def Item.holds (item : Item) (s : Slots) : Prop := match item with
+  | .guard g => g.holds s
+  | .length dst src => ∀ b w, s[src]? = some (some (.byteView b)) → s[dst]? = some (some (.word w)) → w = b.length.toUInt64
+
+private def Item.kept (op : Op) : Item → Bool
+  | .guard g => Dominance.kept op g.left && Dominance.kept op g.right
+  | .length dst src => Frame.Homes.stable op dst && Frame.Homes.stable op src
+
+private theorem length_here (ran : runOp policy s mem (.len dst src) = .ok out) :
+    (Item.length dst src).holds out.slots := by
+  intro b w hv hw
+  by_cases eq : src = dst
+  · rw [eq,hw] at hv; cases hv
+  have before := Frame.Homes.sameSlot (i := src) ran (by simp [Frame.Homes.stable,Range.preservesSlot,Range.writtenSlots,eq,Ne.symm eq])
+  rw [before] at hv
+  have live : liveAt s src = .ok (.byteView b) := by simp [liveAt,hv]
+  have r := Access.length_step (policy := policy) (mem := mem) (dst := dst) (d := .bytes b) live
+  cases Except.ok.inj (ran.symm.trans r)
+  change (s.set! dst (some (.word b.length.toUInt64)))[dst]? = _ at hw
+  have inside : dst < s.size := by simpa using (Array.getElem?_eq_some_iff.mp hw).1
+  simpa [inside,Array.set!_eq_setIfInBounds] using hw.symm
+
+abbrev Batch := List Item
 
 def Batch.valid (gs : Batch) (s : Slots) := ∀ g ∈ gs, g.holds s
 
 private def preserved (op : Op) (gs : Batch) : Batch :=
-  gs.filter fun g => kept op g.left && kept op g.right
+  gs.filter (Item.kept op)
 
 private theorem preserve (h : Batch.valid gs s) (ok : ∀ i, Frame.Homes.stable op i → t[i]? = s[i]?) :
     (preserved op gs).valid t := by
   intro g hg
   obtain ⟨hit,stay⟩ := List.mem_filter.mp hg
-  obtain ⟨left,right⟩ := Bool.and_eq_true_iff.mp stay
-  simpa only [Guard.holds,same left ok,same right ok] using h g hit
+  have known := h g hit
+  cases g with
+  | guard test =>
+    obtain ⟨left,right⟩ := Bool.and_eq_true_iff.mp stay
+    simpa only [Item.holds,Guard.holds,same left ok,same right ok] using known
+  | length dst src =>
+    obtain ⟨x,y⟩ := Bool.and_eq_true_iff.mp stay
+    simpa only [Item.holds,ok dst x,ok src y] using known
 
 private def advance (op : Op) (pass : Bool) (gs : Batch) : Batch :=
   match op with
-  | .cmp cmp x y => ⟨cmp,x,y,pass⟩::gs
+  | .cmp cmp x y => .guard ⟨cmp,x,y,pass⟩::gs
+  | .len dst src => .length dst src :: preserved op gs
   | _ => preserved op gs
 
 private theorem run (h : Batch.valid gs s) (ok : runOp policy s mem op = .ok out) :
@@ -55,6 +91,7 @@ private theorem run (h : Batch.valid gs s) (ok : runOp policy s mem op = .ok out
     obtain ⟨y,r,finish⟩ := Result.bind_ok next
     cases finish
     exact List.forall_mem_cons.mpr ⟨⟨x,y,read,r,rfl⟩,h⟩
+  · exact List.forall_mem_cons.mpr ⟨length_here ok,preserve h (fun _ a => Frame.Homes.sameSlot ok a)⟩
   · exact preserve h (fun _ a => Frame.Homes.sameSlot ok a)
 
 private def edges (q : CheckedProc) (pc : Nat) (gs : Batch) : List (Nat × Batch) :=
@@ -130,7 +167,29 @@ private theorem applied (h : State.Valid s v slots width) (r : Guard.holds g slo
     cases e : g.pass <;> simp [e,Test.holds_other,Test.holds_cmp,cmp]
   · exact h
 
-def collect (s : State) (gs : Batch) := gs.foldr (fun g t => applyGuard t g) s
+private def applyItem (s : State) : Item → State
+  | .guard g => applyGuard s g
+  | .length dst src =>
+    match s.bank src, s.bank.get dst with
+    | .borrow n .bytes, some t => s.measure n t
+    | _,_ => s
+
+private theorem measured (h : State.Valid s v slots width) (r : Item.holds g slots) :
+    (applyItem s g).Valid v slots width := by
+  cases g with
+  | guard test => exact applied h r
+  | length dst src =>
+    simp only [applyItem]
+    split <;> try exact h
+    rename_i name word a b
+    have got := h.bank src
+    rw [a] at got
+    obtain ⟨d,env,kind,view⟩ := got
+    cases d with
+    | words _ => cases kind
+    | bytes v => exact h.measure env (r v _ view (Bank.value h.bank b))
+
+def collect (s : State) (gs : Batch) := gs.foldr (fun g t => applyItem t g) s
 
 private theorem collected (h : State.Valid s v slots width) (ok : Batch.valid gs slots) :
     (collect s gs).Valid v slots width := by
@@ -138,7 +197,7 @@ private theorem collected (h : State.Valid s v slots width) (ok : Batch.valid gs
   | nil => exact h
   | cons g gs ih =>
     obtain ⟨l,r⟩ := List.forall_mem_cons.mp ok
-    exact applied (ih r) l
+    exact measured (ih r) l
 
 def Plan.use (p : Plan q) (pc : Nat) (s : State) := collect s (p.table[pc]?.join.getD [])
 

@@ -116,6 +116,21 @@ def select (input : Checked) (src : Selection.Inputs) (catalog : Catalog) (root 
   let ⟨whole, expanded⟩ ← witness (Whole.certify catalog selection)
   return ⟨graph, named, prepared, selection, validated, whole, expanded⟩
 
+private theorem witness_ok {step : Result α} (h : step = .ok v) :
+    witness step = .ok ⟨v,h⟩ := by
+  cases h
+  rfl
+
+/-- The stored three checks reconstruct the complete result of the reader. -/
+theorem Selected.replay (s : Selected input src catalog root) :
+    select input src catalog root = .ok s := by
+  cases s with
+  | mk g ns prep v valid c expanded =>
+    unfold select
+    simp only [witness_ok prep,witness_ok valid,witness_ok expanded,bind,Except.bind,pure]
+    rfl
+
+
 /-- A file query builds the declarations and source catalog from one snapshot. -/
 structure Translation (files : Vive.Source.Files) (root : String)
     (configure : Program → Result Program := pure) where
@@ -129,6 +144,13 @@ def certify (files : Vive.Source.Files) (root : String)
     (configure : Program → Result Program := pure) : Result (Translation files root configure) := do
   let ⟨input, loaded⟩ ← witness (Vive.Compiler.fromFiles files configure)
   return ⟨input, loaded, ← select input (Selection.standalone input) (fileCatalog files input) root⟩
+
+theorem Translation.replay (t : Translation files root configure) : certify files root configure = .ok t := by
+  cases t with
+  | mk p loaded s =>
+    unfold certify
+    simp only [witness_ok loaded,bind,Except.bind,pure,s.replay]
+    rfl
 
 private theorem alignment_names (h : Alignment.certify left right root = .ok cert) :
     cert.names = left.procs.map (·.decl.name) := by

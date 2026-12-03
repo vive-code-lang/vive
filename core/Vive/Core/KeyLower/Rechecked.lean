@@ -28,9 +28,6 @@ private theorem value (h : ValueInputs.expand d = .ok r) : r.params = d.params :
   cases h
   rfl
 
-private theorem mapped (s : MapSpec) : (s.elaborate n o l pr).params = [] := by
-  rfl
-
 private def Pending (d : Proc) := d.params = [] ∨ (d.floatFamily ∧ d.nativeLeaf = none)
 private def Forward (ds : List Proc) := ∀ d ∈ ds, Pending d
 
@@ -123,7 +120,7 @@ private theorem bound_params (initial : Headers p)
         cases made
         exact (initial _ original).imp_right fun h => ⟨family, h.2⟩
       · cases made
-        exact .inl (mapped _)
+        exact .inl rfl
     · rename_i missing
       cases expanded : ValueInputs.expand d <;> simp [atSource, Except.mapError, expanded] at made
       cases made

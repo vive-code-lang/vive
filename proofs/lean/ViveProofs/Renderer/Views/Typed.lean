@@ -27,7 +27,7 @@ theorem Outcome.extend (h : Outcome p q w after tail source target) (start : Int
   exact ⟨s,f,run,outputs,heap,storage,start.trans (writes.weaken sub)⟩
 
 theorem matching (fit : ViewC.Fits q w) (typed : Vive.Core.Typing.WellTyped p root notes)
-    (control : Typed.Dispatch p root notes policy) (here : Typed.Active p root notes policy q start pc s)
+    (control : Typed.Dispatch p root notes) (here : Typed.Active p root notes policy q start pc s)
     (h : Storage w.vars.length m s c) (fuel : Nat) :
     Outcome p q w m (footprint w.vars c) (Machine.exec p policy fuel ⟨q,pc,s⟩ [] m) (C.Views.run w fuel ⟨C.label pc,c,m.regions⟩) := by
   induction fuel generalizing pc s c m with

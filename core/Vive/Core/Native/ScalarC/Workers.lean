@@ -2,6 +2,7 @@
 import Vive.Core.Native.ScalarC.Tables
 import Vive.Core.Native.ScalarC.Division
 import Vive.Core.Instantiation.Callees
+import Vive.Core.Native.ScalarC.Boolean
 import Vive.C.Scalar.Worker
 
 /-!
@@ -25,12 +26,16 @@ inductive Copy : Op → Nat → Nat → Bool → Prop where
   | move : Copy (.move src dst) src dst true
 
 inductive Rule (proc : CheckedProc) (site : Nat) (w : Worker) (pcs : List Nat) : Instr → Block → Prop where
+  | boolean (h : Boolean.Rule w pcs i b) : Rule proc site w pcs i b
   | division (h : Division.Certifies w pcs q r x y yes no b) : Rule proc site w pcs (.step (.divmod q r x y) yes no) b
   | word (h : WordRule proc site w pcs i b) : Rule proc site w pcs i b
   | ret : Rule proc site w pcs (.ret ok) (.ret ok)
   | jump (next : pc ∈ pcs) : Rule proc site w pcs (.jump pc) (jump pc)
   | integer (typed : Types w op dst x y) (c : ScalarC.Certificate (layout w) op x y dst
       (C.label yes) (C.label no) (some fragment)) (ok : yes ∈ pcs) (err : no ∈ pcs) :
+      Rule proc site w pcs (.step (.scalar dst (.integer op x y)) yes no) (.transfer fragment)
+  | plainInteger (typed : PlainTypes w op dst x y) (c : Plain.Certificate (layout w) op x y dst
+      (C.label yes) (some fragment)) (ok : yes ∈ pcs) :
       Rule proc site w pcs (.step (.scalar dst (.integer op x y)) yes no) (.transfer fragment)
   | copy (op : Copy i src dst move) (left : binding w src = some x) (right : binding w dst = some y)
       (same : x.ty = y.ty) (ok : yes ∈ pcs) : Rule proc site w pcs (.step i yes no) (copy x y yes)
@@ -58,10 +63,15 @@ def checkRule (plan : Bounds proc) (site : Nat) (w : Worker) (pcs : List Nat) (i
   | .jump j,b =>
     if h : j ∈ pcs ∧ jump j = b then some ⟨h.2 ▸ Rule.jump h.1⟩ else none
   | .step (.scalar dst (.integer op x y)) yes no,.transfer f => do
-    let c ← ScalarC.certify? (layout w) op x y dst (C.label yes) (C.label no) (some f)
-    if h : Types w op dst x y ∧ yes ∈ pcs ∧ no ∈ pcs then
-      return ⟨Rule.integer h.1 c h.2.1 h.2.2⟩
-    else none
+    if op.fn.checked then
+      let c ← ScalarC.certify? (layout w) op x y dst (C.label yes) (C.label no) (some f)
+      if h : Types w op dst x y ∧ yes ∈ pcs ∧ no ∈ pcs then
+        return ⟨Rule.integer h.1 c h.2.1 h.2.2⟩
+      else none
+    else
+      let c ← Plain.certify? (layout w) op x y dst (C.label yes) (some f)
+      if h : PlainTypes w op dst x y ∧ yes ∈ pcs then return ⟨Rule.plainInteger h.1 c h.2⟩
+      else none
   | .step (.scalar _ (.copy _)) yes no,b => checkCopy w pcs .duplicate b yes no
   | .step (.move ..) yes no,b => checkCopy w pcs .move b yes no
   | .step (.drop i) yes _,b =>
@@ -77,7 +87,9 @@ def checkRule (plan : Bounds proc) (site : Nat) (w : Worker) (pcs : List Nat) (i
         some ⟨h.2.2.2.2 ▸ Rule.table found h.1 h.2.1 h.2.2.1 h.2.2.2.1⟩
       else none
     | none => none
-  | i,b => (checkWord plan site w pcs i b).map (fun h => ⟨.word h.down⟩)
+  | i,b =>
+    (Boolean.check? w pcs i b).map (fun h => ⟨.boolean h.down⟩) <|>
+      (checkWord plan site w pcs i b).map (fun h => ⟨.word h.down⟩)
 
 abbrev Point (q : CheckedProc) (w : Worker) (pcs : List Nat) (pc : Nat) :=
   ∃ i b, q.code[pc]? = some i ∧ w.fetch (C.label pc) = some b ∧ Rule q pc w pcs i b
@@ -132,7 +144,8 @@ def outside? (q : CheckedProc) (calls := false) : Option (Option Nat × String) 
       | .step (.call _ _ _ []) .. => calls
       | .step (.lookup ..) .. | .step (.divmod ..) .. | .step (.countZeros ..) .. => true
       | .step (.set ..) .. | .step (.bin ..) .. | .step (.cmp ..) .. | .step (.select ..) .. => true
-      | .step (.scalar _ (.integer op ..)) .. => op.fn.checked
+      | .step (.scalar _ (.integer ..)) .. => true
+      | .step (.scalar _ op) .. => Boolean.supported op
       | _ => false
     if !supported then return some (some pc, "instruction outside the scalar C rules")
   return none

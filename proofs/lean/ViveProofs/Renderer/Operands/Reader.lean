@@ -67,7 +67,7 @@ private theorem simple (valid : Valid name_) (free : scope.tables.lookup name_ =
   · simp [valid.ok,guard,free,scalar]
   all_goals intros; subst name_; exact bad (by decide)
 
-private theorem bare (after : Standalone ts) :
+theorem bare (after : Standalone ts) :
     head (n+1) scope (.name name_ :: ts) = primary scope (.name name_ :: ts) := by
   have par : ∀ rest, ts ≠ .symbol "(" :: rest := fun _ eq => after.1 (by rw [eq]; rfl)
   have idx : ∀ rest, ts ≠ .symbol "[" :: rest := fun _ eq => after.2 (by rw [eq]; rfl)

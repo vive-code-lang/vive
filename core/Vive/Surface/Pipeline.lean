@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Body
+import Vive.Surface.Export.Sharing
 import Vive.Surface.Frame.TypeNames
 import Vive.Surface.Elaboration
 import Vive.Surface.Effects
@@ -56,6 +57,7 @@ def operandTemps (p : Pipeline) (name : String) : SiteMap (Array (Option Ownersh
     remain links to their provider or package. Generated task helpers follow their parent. -/
 def lowerUnits (p : Pipeline) (layouts : Std.HashMap String ProcedureLayout) :
     Except String (Array (String × Array Source.Declaration)) := do
+  let mut helpers : GeneratedHelpers := {}
   let mut byPath : Std.HashMap String (Array Source.Declaration) := {}
   for f in p.checked.functions do
     let .function decl := f.decl.value | continue
@@ -63,6 +65,8 @@ def lowerUnits (p : Pipeline) (layouts : Std.HashMap String ProcedureLayout) :
     let name := f.decl.name.text
     let some layout := layouts[name]? | failAt f.path f.decl.name.toSite "S_SIGNATURE" s!"missing physical frame for {name}"
     let group ← lowerProcedureGroup f.path p.checked.types f layout layouts p.providers (p.operandTemps name)
+    let (seen,group) := helpers.collect group f.path
+    helpers := seen
     byPath := byPath.alter f.path (fun ds => some (ds.getD #[] ++ group))
   let types := p.checked.types
   let nominals := Ownership.declarations types

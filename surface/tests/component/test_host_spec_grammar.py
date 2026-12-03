@@ -14,6 +14,36 @@ class HostSpecGrammar(unittest.TestCase):
     def setUpClass(cls):
         cls.grammar = Grammar((ROOT/'surface/spec/grammar.ebnf').read_text())
 
+    def test_private_ambient_formulas_and_packed_store(self):
+        self.grammar.accepts("""private ambient scalar f32.expr x0 + x1
+private ambient strict f64.call_expr sqrt(x0 + bits((0)))
+private ambient stable f64.region_expr ordered x0*x0
+private ambient phase f64.native_expr [sin(x0), cos(x0)]
+private ambient widen f32.from_f16_bits
+fn store(dst:mutbytes, big:word)
+  dst.u32(big)[0] = 1
+""")
+        for text in ("private ambient pair f32.call_expr [x0,x1]", "fn store(dst:mutbytes)\n  dst.u32()[0] = 1"):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                self.grammar.accepts(text)
+
+    def test_logical_else_if_tuple_arms_and_template_binding(self):
+        self.grammar.accepts("""places: word
+static for op in [first, second]
+  extern c leaf_{op}(x) -> y = vive_{op}
+fn classify tag -> y
+  if tag == 1
+    return 2
+  else if tag == 2
+    return 3
+  else
+    return 4
+fn pair tag -> left right
+  match tag
+    1 => 1, 2
+    _ => 3, 4
+""")
+
     def test_canonical_grammar_covers_every_admitted_frozen_source_file(self):
         for case in PLAN['cases']:
             if case['candidate']['status'] != 'checked': continue

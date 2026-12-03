@@ -160,6 +160,44 @@ private theorem components (valid : Closed rs ps) (uses : Contains ps xs) :
   obtain ⟨_,found,_⟩ := valid _ (Std.HashSet.mem_toList.mpr (sub _ mem))
   exact ⟨_,found,(children_iff found).mp (closed v mem)⟩
 
+/-- Under the nominal growth law a finite, closed assignment of
+    structural permissions can justify these syntactic demands. -/
+def Authorizes (rs : List Record) (uses : List Permit) :=
+  Nominals.Admitted rs ∧ ∃ ps, Closed rs ps ∧ ∀ u ∈ uses, u ∈ ps
+
+private theorem covered {xs : List Permit} (done : close xs (children rs) = .ok ps) : Contains ps xs := by
+  unfold close at done
+  cases ran : reachableFromRoots xs (fun v => .ok (children rs v)) <;> rw [ran] at done
+  · contradiction
+  cases done
+  intro v hv
+  have hit := ((reachableFromRoots_exact ran).2.1 v).mpr (.root hv)
+  simpa [Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList] using hit
+
+def permits (rs : List Record) (uses : List Permit) : Bool :=
+  Nominals.admits rs && (close uses (children rs)).toOption.any (fun ps => decide (Closed rs ps))
+
+theorem permits_iff : permits rs xs ↔ Authorizes rs xs := by
+  simp only [permits,Bool.and_eq_true,Nominals.admits_iff,Authorizes]
+  constructor
+  · rintro ⟨growth,yes⟩
+    cases done : close xs (children rs) with
+    | error => rw [done] at yes; contradiction
+    | ok ps => exact ⟨growth,ps,by simpa [done,Except.toOption] using yes,covered done⟩
+  · rintro ⟨growth,ps,closed,uses⟩
+    obtain ⟨_,done,_,all,_⟩ := components closed uses
+    exact ⟨growth,by simp [done,Except.toOption,all]⟩
+
+instance : Decidable (Authorizes rs xs) := decidable_of_iff _ permits_iff
+
+theorem Authorizes.leaves (growth : Nominals.Admitted rs)
+    (allowed : ∀ use ∈ xs, use.1.children rs use.2 = some []) : Authorizes rs xs := by
+  have known (v : Permit) : v ∈ Std.HashSet.ofList xs ↔ v ∈ xs := by
+    simp [Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList]
+  refine ⟨growth,_,?_,fun v mem => (known v).mpr mem⟩
+  intro v hv
+  exact ⟨[],allowed _ ((known _).mp (Std.HashSet.mem_toList.mp hv)),by simp⟩
+
 theorem indexed (p : Checked) (name : String) : p.proceduresByName[name]? = p.findProc? name := by
   rw [Checked.findProc?_eq,Checked.proceduresByName]
   induction p.procs with

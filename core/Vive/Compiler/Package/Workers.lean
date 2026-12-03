@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Targets
 import Vive.Core.SSA.Build
 import Vive.Core.KeyLower
 import Vive.Core.Foreign
@@ -77,6 +78,12 @@ def renameCall (change : String → String) : Instr → Instr
 def renameWorker (change : String → String) (sigs : SSA.Signatures) (q : CheckedProc) : CheckedProc :=
   let decl := {q.decl with
     name := change q.decl.name
+    -- Source call operands travel with the resolved code in each recipe.
+    -- Keep them independent of specialization order, including in inline bodies.
+    body := if (calls q).any (fun n => change n != n) then
+      q.decl.body.map fun line =>
+        {line with content := Id.run (Source.Targets.mapInstruction line.content (pure ∘ change))}
+    else q.decl.body
     callback := q.decl.callback.map fun (n,ts) => (change n,ts)
     byteMap := q.decl.byteMap.map fun m => {m with mapper := change m.mapper}}
   {q with decl, graph := SSA.build decl (q.code.map (renameCall change)) sigs}

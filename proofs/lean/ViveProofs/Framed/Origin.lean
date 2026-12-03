@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Framed.Headers
+import ViveProofs.Parser.Layout.Retained.Physical
 
-/-! Locate the defining logical body behind a member of the selected
+/-! Locate the defining framed body behind a member of the selected
     instance graph. Lookup follows its original definition name, then
     specializes with the instance's type arguments. The retained layout
     and the lexical command reading use the same token stream. -/
@@ -12,12 +13,15 @@ open Parser.Layout
 open Vive.Core (Checked CheckedProc)
 open Vive.Compiler.Package (Admitted)
 
-def InFile (files : Vive.Source.Files) (input : Checked) (n : String) (s : Frame.Source) :=
-  ∃ q ∈ input.procs, q.decl.name = n ∧ ∃ proc, Retained.Requested n s proc ∧ Retained.FileBody files q.decl.origin proc s
+def FileDefinition (read : Retained.SnapshotReader) (files : Vive.Source.Files) (input : Checked) (n : String) (s : Frame.Source) :=
+  ∃ q ∈ input.procs, q.decl.name = n ∧ ∃ proc, Retained.Requested n s proc ∧ Retained.FileEntry read files q.decl.origin proc s
 
-def InPackage (units : List Admitted) (input : Checked) (n : String) (s : Frame.Source) :=
+def PackageDefinition (read : Retained.SnapshotReader) (units : List Admitted) (input : Checked) (n : String) (s : Frame.Source) :=
   ∃ q ∈ input.procs, q.decl.name = n ∧ ∃ a, Retained.publisher units n = some a ∧
-    ∃ proc, Retained.Requested n s proc ∧ Retained.PackageBody a q.decl.origin proc s
+    ∃ proc, Retained.Requested n s proc ∧ Retained.PackageEntry read a q.decl.origin proc s
+
+abbrev InFile := FileDefinition Retained.FromText
+abbrev InPackage := PackageDefinition Retained.FromText
 
 def Located (at_ : String → Frame.Source → Prop) (named : Selection.Names) (n : String) (s : Frame.Source) :=
   ∃ inst raw, Selection.instanceOf named n = some inst ∧ at_ inst.name raw ∧ s = {raw with inst := inst.types}
@@ -31,6 +35,13 @@ theorem located_header (retained : Retained.FromText text file proc raw)
   subst s
   exact retained.authored
 
+theorem located_payload (retained : Retained.Payload snap file proc raw)
+    (selected : s = {raw with inst := args}) :
+    (∃ r h, Retained.AuthoredAt snap file s.environment.codes r h s.body) ∨
+      ∃ head block, CoreSyntax.Embedded.AtRows snap.text file (Retained.parentDecl s) s.body.tokens head block := by
+  subst s
+  exact retained.authored
+
 theorem located_block (retained : Retained.Registered unit file proc raw)
     (selected : s = {raw with inst := args}) :
     ∃ d ∈ unit.unit.declarations.toList, unit.bodies[Retained.site d]? = some s.body ∧
@@ -39,9 +50,9 @@ theorem located_block (retained : Retained.Registered unit file proc raw)
   exact retained.source
 
 /-- The original retained worker and its concrete instantiation. -/
-theorem selection_source {catalog : Catalog} (found : (Whole.read catalog named n).map retained = .ok (some s)) :
+theorem lexical_source {catalog : Catalog} (found : (Whole.read catalog named n).map retained = .ok (some s)) :
     ∃ inst raw, Selection.instanceOf named n = some inst ∧ catalog.lookup inst.name = .ok (some (.framed raw)) ∧
-      s = {raw with inst := inst.types} := by
+      retained (some (.framed raw)) = some raw ∧ s = {raw with inst := inst.types} := by
   unfold Whole.read at found
   split at found
   · rename_i inst hit
@@ -61,8 +72,19 @@ theorem selection_source {catalog : Catalog} (found : (Whole.read catalog named 
           dsimp only at found
           split at found
           · cases found
-          · exact (Option.some.inj (Except.ok.inj found)).symm
+          · rename_i regular
+            exact ⟨by simp [retained,regular], (Option.some.inj (Except.ok.inj found)).symm⟩
   · cases found
+
+theorem selection_source {catalog : Catalog} (found : (Whole.read catalog named n).map retained = .ok (some s)) :
+    ∃ inst raw, Selection.instanceOf named n = some inst ∧ catalog.lookup inst.name = .ok (some (.framed raw)) ∧
+      s = {raw with inst := inst.types} := by
+  obtain ⟨inst,raw,where_,look,_,rfl⟩ := lexical_source found
+  exact ⟨inst,raw,where_,look,rfl⟩
+
+private theorem original (known : retained (some (.framed s)) = some s) : ¬Retained.Synthetic s := by
+  rintro ⟨b,none_,rfl⟩
+  exact ((retained_iff _).mp known).2 b rfl none_
 
 theorem file_source (found : (Whole.read (fileCatalog files input) named n).map retained = .ok (some s))
     (logical : Retained.Logical s) : Located (InFile files input) named n s := by
@@ -101,5 +123,25 @@ theorem package_definition {whole : Whole.Certificate (packageCatalog units inpu
     (found : (Whole.read (packageCatalog units input images) named n).map retained = .ok (some s))
     (logical : Retained.Logical s) : Located (InPackage units input) named n s ∧ Interpreted s v.context graph n q :=
   ⟨package_source found logical,interpreted c hit found⟩
+
+/-- A selected lexical worker has an authored parent block in the
+    actual input. This covers logical rows, embedded physical frame
+    blocks and registered bodies of prepared mixed modules. -/
+theorem file_frame {whole : Whole.Certificate (fileCatalog files input) v} (c : Certificate whole)
+    (hit : c.meaning.findProc? n = some q) (found : (Whole.read (fileCatalog files input) named n).map retained = .ok (some s)) :
+    Located (FileDefinition Retained.Payload files input) named n s ∧ Interpreted s v.context graph n q := by
+  refine ⟨?_,interpreted c hit found⟩
+  obtain ⟨inst,raw,where_,look,lexical,rfl⟩ := lexical_source found
+  obtain ⟨d,mem,key,origin⟩ := Retained.file_frame look
+  exact ⟨inst,raw,where_,⟨d,mem,key,origin.resolve_left (original lexical)⟩,rfl⟩
+
+theorem package_frame {whole : Whole.Certificate (packageCatalog units input images) v} (c : Certificate whole)
+    (hit : c.meaning.findProc? n = some q)
+    (found : (Whole.read (packageCatalog units input images) named n).map retained = .ok (some s)) :
+    Located (PackageDefinition Retained.Payload units input) named n s ∧ Interpreted s v.context graph n q := by
+  refine ⟨?_,interpreted c hit found⟩
+  obtain ⟨inst,raw,where_,look,lexical,rfl⟩ := lexical_source found
+  obtain ⟨d,mem,key,a,publisher,origin⟩ := Retained.package_frame look
+  exact ⟨inst,raw,where_,⟨d,mem,key,a,publisher,origin.resolve_left (original lexical)⟩,rfl⟩
 
 end ViveProofs.Framed

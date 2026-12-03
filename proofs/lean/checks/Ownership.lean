@@ -332,3 +332,36 @@ pub run(limit:Count)->Result[Count,Code] {
   let .client catalog := client.evidence | throwError "missing relay catalog"
   discard <| IO.ofExcept (ViveProofs.Ownership.certifyBody client.program catalog "relay")
 
+run_cmd do
+  -- Each match settles all locals before the next acquisition. A
+  -- single phase per statement checks both replies at every join.
+  let baseLarge := "../../surface/tests/temporary-words/slot-budget/peer/"
+  let large ← Coverage.loadFile (baseLarge ++ "retained-16.vive") (some (baseLarge ++ "provider.vive"))
+  let .client catalog := large.evidence | throwError "missing repeated provider"
+  let proof ← IO.ofExcept (ViveProofs.Ownership.certifyWorkers large.program catalog "run" .owners)
+  let result := Marked.Graph.scan catalog proof.named proof.graph .owners
+  unless result.workers.any (·.method == some "series") do throwError "missing independent join proofs"
+  let .ok (some (.value src)) := Whole.read catalog proof.named proof.proc.decl.name | throwError "missing input"
+  let source := Marked.selectProviders proof.named src
+  let (target,_,_) ← IO.ofExcept (Marked.provider source "acquire")
+  let a :: b :: _ := Marked.Series.joins proof.proc target | throwError "missing recurrent acquisitions"
+  let skip := proof.proc.withCode (proof.proc.code.set! a (.jump b))
+  if (Marked.Series.certify source skip (some proof.graph)).isOk then
+    throwError "accepted a skipped acquisition and settlement"
+
+  -- A captured slice spans a call which consumes the box to
+  -- calculate the next index. The earlier subscript can fail first.
+  let dir := "../../surface/tests/modules/composition/"
+  let host ← Coverage.loadFile (dir ++ "capture.vive") (some (dir ++ "host-provider.vive"))
+  let .client cat := host.evidence | throwError "missing host source"
+  discard <| IO.ofExcept (ViveProofs.Ownership.certifyWorkers host.program cat "run" .owners)
+  let captured ← IO.ofExcept (ViveProofs.Ownership.certifyBody host.program cat "select")
+  let mut count := 0
+  for (instr,pc) in captured.proc.code.zipIdx do
+    let .step (.host (.get dst src _)) y n := instr | continue
+    count := count+1
+    let wrong := captured.proc.withCode (captured.proc.code.set! pc (.step (.host (.get dst src (.lit 7))) y n))
+    if (Marked.Body.certify captured.source wrong (some captured.graph)).isOk then
+      throwError "accepted a different host subscript across a consuming call"
+  unless count == 2 do throwError "missing nested host projections"
+

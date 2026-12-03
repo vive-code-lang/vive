@@ -6,6 +6,7 @@ import ViveProofs.Supplied
     function of a captured module, then use the ordinary import resolver,
     compiler, retained catalog and root selector on that same capture. -/
 namespace ViveProofs.Libraries
+variable {o : Supplied.Origin} {s : Supplied.Snapshot o}
 open Vive.Core (Result)
 open Vive.Surface (ParsedModule UnitSource FunctionDecl TypeRef ParamDecl)
 
@@ -43,15 +44,15 @@ private def forward (m : ParsedModule) (name : String) (f : FunctionDecl) :=
     let result := (f.result.map ("->" ++ spelling m ·)).getD ""
     header ++ result ++ " { return " ++ call ++ "; }"
 
-private def original (s : Supplied.Snapshot) : Result UnitSource := do
+private def original (s : Supplied.Snapshot o) : Result UnitSource := do
   let graph ← Vive.Surface.ModuleGraph.restore s.client s.documents
   return graph.modules[0]!
 
-structure Forwarding (s : Supplied.Snapshot) where
+structure Forwarding (s : Supplied.Snapshot o) where
   unit : UnitSource
   restored : original s = .ok unit
 
-def Forwarding.parse (s : Supplied.Snapshot) : Result (Forwarding s) :=
+def Forwarding.parse (s : Supplied.Snapshot o) : Result (Forwarding s) :=
   match h : original s with
   | .error e => .error e
   | .ok unit => .ok ⟨unit,h⟩
@@ -133,7 +134,7 @@ private theorem fresh (f : Forwarding s) : f.label ∉ f.used := by
     omega
   · assumption
 
-def client (f : Forwarding s) : Supplied.Snapshot :=
+def client (f : Forwarding s) : Supplied.Snapshot o :=
   let root := f.label
   let files := s.client.logicalFiles.push (f.importLabel,f.unit.path) |>.push (root,root)
   ⟨s.library,⟨root,files⟩,s.documents.insert root f.source⟩

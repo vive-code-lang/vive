@@ -1,8 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.TaskGroup.Claim.Certificate
-import Vive.Core.Reference.Library.TaskGroup.Lane.Spec
+import Vive.Core.Reference.Library.TaskGroup.Group.Restored
 
-/-! The compiled task-library helpers. `Claim.Certificate.returns`
-    identifies the last job and its result reservation. The task
-    lane's one-pass dialogue exposes the selected callbacks through
-    its final unlock or its publication and return to the loop. -/
+/-! Checked source-library task groups. A successful serial call
+    returns the unstarted job prefix and the tagged callback results
+    at the corresponding suffix indices. Refusal preserves its jobs,
+    token and held resources. -/

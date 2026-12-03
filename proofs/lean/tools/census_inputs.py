@@ -44,7 +44,7 @@ def providers(root, sources, *, expanded=False):
     first metadata location for each distinct pair of resolved paths.
     """
     folder = Path('surface') if expanded else Path('surface/tests')
-    fields = ('provider', 'core_provider', 'core_library') if expanded else ('provider',)
+    fields = ('provider', 'core_provider', 'core_library', 'provider_provenance') if expanded else ('provider',)
     pairs = {}
 
     def resolve(metadata, name):
@@ -75,7 +75,15 @@ def providers(root, sources, *, expanded=False):
     def visit(metadata, obj, key=(), provider=None, provider_key=None):
         if isinstance(obj, dict):
             for field in fields:
-                if here := resolve(metadata, obj.get(field)):
+                value = obj.get(field)
+                if expanded and isinstance(value, dict):
+                    # A packet records the local provider actually used as
+                    # well as its original source, which may be a template.
+                    for nested in ('packet_path', 'path', 'source', 'library'):
+                        if here := resolve(metadata, value.get(nested)):
+                            provider, provider_key = here, (*key, field, nested)
+                            break
+                elif here := resolve(metadata, value):
                     provider, provider_key = here, (*key, field)
             for field, value in obj.items():
                 if field not in fields and field != 'providers':
@@ -96,6 +104,26 @@ def providers(root, sources, *, expanded=False):
             if b'.vive"' in data and any(marker in data for marker in markers):
                 visit(file.relative_to(root), json.loads(data))
     return pairs
+
+
+
+# Each suite exercises additional clients against a common provider. Test
+# that provider as supplied, retaining each exact combination in the cohort.
+FAMILIES = (
+    ('resources/count-four', 'surface/tests/resources/stack-four/library.vive', 'check.py'),
+    ('resources/failure-scope/modules/peer-relay', 'surface/tests/resources/stored-choice/lossless/provider.vive', 'replay.py'),
+    ('operations', 'core/bench/resource/owned-read/protocol.vive', 'body_evidence.py'),
+)
+
+
+def families(root, sources, pairs):
+    for suite, provider, recipe in FAMILIES:
+        base = Path('surface/tests') / suite
+        if provider in sources:
+            for path in sorted(sources):
+                if Path(path).is_relative_to(base) and (path, provider) not in pairs:
+                    if re.search(r'(?m)^\s*module\s+', (root / path).read_text()):
+                        yield dict(kind='family', path=path, provider=provider, evidence=dict(recipe=str(base / recipe)))
 
 
 # The providers and vendoring recipe are documented in surface/std/README.md.
@@ -176,6 +204,7 @@ def contexts(root):
         kind = 'client' if pair in original else 'binding'
         evidence = original.get(pair) or extended[pair]
         jobs.append(dict(kind=kind, path=pair[0], provider=pair[1], evidence=evidence))
+    jobs.extend(families(root, sources, original.keys() | extended.keys()))
     jobs.extend(vendored_clients(root, sources))
     jobs.extend(layouts(sources))
     jobs.extend(library_clients(sources))

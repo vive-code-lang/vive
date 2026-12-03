@@ -12,15 +12,17 @@ def typeView (env : TypeEnv) := {env with residentInputs := {}}
 
 /-- The pipeline may annotate resident sites after effect admission.
     It retains the declared bounds, resolved callees and inferred effects. -/
-def Same (initial final : CheckedModule) :=
-  typeView initial.types = typeView final.types ∧ initial.functions.map row = final.functions.map row
+structure Same (initial final : CheckedModule) : Prop where
+  types : typeView initial.types = typeView final.types
+  rows : initial.functions.map row = final.functions.map row
+  schemes : initial.numericSchemes = final.numericSchemes
 
 theorem Same.signatures (h : Same a b) : a.types.signatures = b.types.signatures := by
   have eq := congrArg TypeEnv.signatures h.1
   exact eq
 
-theorem Same.refl (m : CheckedModule) : Same m m := ⟨rfl,rfl⟩
-theorem Same.trans (h : Same a b) (j : Same b c) : Same a c := ⟨h.1.trans j.1,h.2.trans j.2⟩
+theorem Same.refl (m : CheckedModule) : Same m m := ⟨rfl,rfl,rfl⟩
+theorem Same.trans (h : Same a b) (j : Same b c) : Same a c := ⟨h.types.trans j.types,h.rows.trans j.rows,h.schemes.trans j.schemes⟩
 
 theorem Same.member (h : Same a b) (mem : f ∈ b.functions) :
     ∃ g ∈ a.functions, bodyView g = bodyView f ∧ g.effects = f.effects := by
@@ -48,7 +50,7 @@ private theorem resolved (ok : Ownership.Signatures.resolved m = .ok out) : Same
   unfold Ownership.Signatures.resolved at ok
   obtain ⟨_,_,eq⟩ := bind_ok ok
   cases Except.ok.inj eq
-  exact ⟨rfl,rfl⟩
+  exact ⟨rfl,rfl,rfl⟩
 
 def Admits (units : Array (String × ParsedModule)) (externals exports : Names) (out : CheckedModule) :=
   ∃ env raw checked, Elaboration.checkPrepared units env externals exports = .ok raw ∧
@@ -71,7 +73,7 @@ theorem pipeline (ok : Pipeline.checkUnits units imports provider pub ext one re
     obtain ⟨_,_,ok⟩ := bind_ok ok
     cases Except.ok.inj ok
     apply (resolved res).trans
-    refine ⟨rfl,?_⟩
+    refine ⟨rfl,?_,rfl⟩
     simp only [Array.map_map]
     rfl
   · cases Except.ok.inj ok
