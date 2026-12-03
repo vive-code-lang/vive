@@ -55,10 +55,11 @@ def binary16(lib):
     canonical = lib.vive_f16_bits_to_canonical_f32_bits
     narrow = lib.vive_f32_bits_to_f16_bits
     narrow64 = lib.vive_f64_bits_to_f16_bits
+    raw32 = lib.vive_f32_bits_to_raw_f16_bits
     raw64 = lib.vive_f64_bits_to_raw_f16_bits
     out = C.c_uint64()
     cases = {fn.__name__: [] for fn in (exact, quiet, canonical, narrow)}
-    for fn in (exact, quiet, canonical, narrow, narrow64, raw64):
+    for fn in (exact, quiet, canonical, narrow, narrow64, raw32, raw64):
         fn.argtypes = [C.c_uint64, C.POINTER(C.c_uint64)]
         fn.restype = C.c_bool
 
@@ -75,6 +76,7 @@ def binary16(lib):
         if math.isnan(x):
             wide = ((bits & 0x8000) << 16) | 0x7f800000 | ((bits & 1023) << 13)
         check(exact, bits, wide)
+        assert raw32(wide | (1 << 32), out) and out.value == bits
         if math.isnan(x):
             wide |= 0x400000
         check(quiet, bits | 0xabcd0000, wide)
@@ -94,6 +96,7 @@ def binary16(lib):
                     assert narrow64(raw | sign << 63, out) and out.value == rounded | sign << 15
     for bits in (0x7f800001, 0xff800001):
         check(narrow, bits, 0x7e00)
+        assert raw32(bits, out) and out.value == (bits >> 16 & 0x8000 | 0x7c01)
     for sign in (0, 1):
         for payload in (1, 0x155 << 42, 0x201 << 42, (1 << 52)-1):
             bits = sign << 63 | 0x7ff0000000000000 | payload
