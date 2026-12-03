@@ -4,6 +4,7 @@ import Vive.Compiler.Coverage.File
 import ViveProofs.Specification
 import CensusBatch
 import CensusGrammar
+import CensusComposition
 import CensusTasks
 import CensusKeys
 import CensusResident
@@ -184,7 +185,7 @@ def query (job : Request) : IO Value := do
     return survey input.checked owned input.evidence probe (sourceTasks ⟨input.checked,identity,input.evidence⟩)
   let input ← Coverage.loadFile job.path (job.provider.map System.FilePath.mk) job.grants
   let scan := survey input.program (fun q => q.decl.origin == input.root) input.evidence
-  let fields := [("grammar", ← grammar input)] ++ sourceTasks input
+  let fields := [("grammar", ← grammar input)] ++ (← composition input) ++ sourceTasks input
   if let some lib := job.provider then
     let (probe, supplied) ← clientProbe job.path lib input
     return scan probe (("supplied", supplied) :: fields)
