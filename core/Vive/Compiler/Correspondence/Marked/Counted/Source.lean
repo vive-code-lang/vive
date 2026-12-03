@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Marked.Body.Request
+import Vive.Compiler.Correspondence.Marked.Body.Visits
 
 /-!
 # A counted source loop with iteration-local duties
@@ -91,7 +91,7 @@ private def visit (c : Expression.Source) (loop : Loop) (pos : Positions) (bindi
   if ← test ⟨.lt,index,stop⟩ then
     inScope do
       bindName loop.name (.atom index)
-      block c loop.body
+      inLoop (block c loop.body)
     let motion := (← current).motion
     proceed .ordinary
     unless motion == .finish do again pos bindings (Cursor.advance index) stop

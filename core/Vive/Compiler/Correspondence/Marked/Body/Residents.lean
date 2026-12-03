@@ -118,4 +118,37 @@ theorem Resident.afterAdapter (r : Resident) (args : List Operand)
     (r.after i args).adapter.value env = reply.returned[operand.actual.slot]! ∧ (r.after i args).opened = r.opened := by
   simp [after,passed,Atom.value,hit]
 
+private theorem Issues.afterReply (seen : Issues env (.call target inputs next) (r :: rs) name args) :
+    r.name = target ∧ Fits env inputs r.args ∧ Issues env (next r.ok) rs name args := by
+  rcases seen with direct | ⟨before,tail,stop,split,exit_,due⟩
+  · cases direct with
+    | call h v later => exact ⟨h,v,.inl later⟩
+  · cases exit_ with
+    | call h v later =>
+      obtain ⟨rfl,eq⟩ := List.cons.inj split
+      exact ⟨h,v,.inr ⟨_,_,_,eq,later,due⟩⟩
+
+private theorem Issues.current (seen : Issues env (.call target inputs next) [] name args) :
+    name = target ∧ Fits env inputs args := by
+  rcases seen with direct | ⟨before,tail,stop,split,exit_,_⟩
+  · cases direct with
+    | request v => exact ⟨rfl,v⟩
+  · cases exit_; contradiction
+
+/-- A successful provider that returns a word by reference is followed
+immediately by release of that exact reference. The source continuation
+uses the projected word of the reply. -/
+theorem Issues.copiedWord (seen : Issues env ((ask target operands keep (some slot)).run s k) [r] name args)
+    (yes : r.ok = true) (reply : env.calls[s.index]? = some r) :
+    r.name = .procedure target ∧ name = .release ∧ args[0]! = r.returned[slot]! := by
+  simp only [ask] at seen
+  split at seen
+  · rcases seen with h | ⟨_,_,_,_,h,_⟩ <;> cases h
+  · obtain ⟨callee,_,next⟩ := Issues.afterReply seen
+    simp only [yes,if_true,retire,retired,Option.toList_some,List.map_cons,List.map_nil,
+      List.cons_append,List.foldr_cons] at next
+    obtain ⟨eq,arg⟩ := Issues.current next
+    have raw := arg _ (List.mem_cons_self ..)
+    exact ⟨callee,eq,by simpa [Atom.value,reply] using raw⟩
+
 end Vive.Compiler.Correspondence.Marked.Body

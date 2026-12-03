@@ -17,13 +17,13 @@ def CallsAt (fn : FunctionDecl) (site : Site) (target : Token) :=
   ∃ args, fn.body = .statements #[.ret site (some (.call target args))]
 
 private theorem applied (ok : applyForward ds a f target bindings base = .ok fn) :
-    Inherits fn base ∧ CallsAt fn a.decl.name.toSite target := by
+    Inherits fn base ∧ CallsAt fn a.decl.name.toSite target ∧ fn.typeParameters = f.typeParameters := by
   unfold applyForward at ok
   obtain ⟨_,_,ok⟩ := bind_ok ok
   obtain ⟨⟨params,args⟩,_,ok⟩ := bind_ok ok
   obtain ⟨_,_,ok⟩ := bind_ok ok
   cases Except.ok.inj ok
-  exact ⟨⟨rfl,rfl⟩,_,rfl⟩
+  exact ⟨⟨rfl,rfl⟩,⟨_,rfl⟩,rfl⟩
 
 inductive Resolves (ds : Declarations) : String → FunctionDecl → Prop where
   | direct (found : (ds.get! n).decl.value = .function f) (done_ : Terminal f) : Resolves ds n f
@@ -34,6 +34,12 @@ inductive Resolves (ds : Declarations) : String → FunctionDecl → Prop where
 theorem Resolves.member (r : Resolves ds n fn) : n ∈ ds := by
   cases r with
   | direct found _ | next found _ _ _ => exact hasFunction found
+
+theorem Resolves.procedure (r : Resolves ds n fn) :
+    ∃ source, (ds.get! n).decl.value = .function source ∧ fn.typeParameters = source.typeParameters := by
+  cases r with
+  | direct h _ => exact ⟨_,h,rfl⟩
+  | next h _ _ made => exact ⟨_,h,(applied made).2.2⟩
 
 def Records (ds : Declarations) (s : ForwardState) :=
   ∀ n fn, s.resolved[n]? = some fn → Resolves ds n fn
@@ -175,7 +181,7 @@ theorem Resolves.immediate (resolved : Resolves ds n f)
   | next found route target made =>
     cases DeclValue.function.inj (found.symm.trans source)
     obtain ⟨rfl,rfl⟩ := FunctionBody.forwarding.inj (route.symm.trans link)
-    exact ⟨_,target,applied made⟩
+    exact ⟨_,target,(applied made).1,(applied made).2.1⟩
 
 private def Above (ds : Declarations) (n : String) (active : Std.HashSet String) :=
   ∀ a ∈ active, Below ds n a

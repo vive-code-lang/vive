@@ -343,11 +343,13 @@ def Script.raw (s : Script) : Package.Body :=
   {decl := s.frame, code := (Array.range s.forms.size).map fun i => (s.fetch i).getD .fault
    unwind := #[], occupied := #[], forgets := []}
 
+private def Script.actionFrom (s : Script) (ctx : Selection.Context) (raw : Package.Body) (i : Nat) :=
+  (s.fetch i).bind (ctx.expansion ⟨s.frame.name,[]⟩ raw i)
+
 /-- Resolve calls and structural key operations in the source frame.
     Semantic successors of an action follow its ordered assignments. -/
 def Script.action (s : Script) (ctx : Selection.Context) : Nat → Option Selection.Action :=
-  let raw := s.raw
-  fun i => (s.fetch i).bind (ctx.expansion ⟨s.frame.name,[]⟩ raw i)
+  s.actionFrom ctx s.raw
 
 private def returns : Instr → Option Bool
   | .ret ok => some ok
@@ -363,7 +365,7 @@ structure Schedule (s : Script) (c : Selection.Context) (graph : Checked) where
   exits : ∀ i ∈ List.range code.size, (code[i]?).bind returns = (s.forms[i]?).bind exit_
 
 def Script.schedule (s : Script) (c : Selection.Context) (graph : Checked) : Result (Schedule s c graph) := do
-  let action := s.action c
+  let action := s.actionFrom c s.raw
   let ops ← (Array.range s.forms.size).mapM fun i => do
     if let some a := action i then return a
     -- Check that the placeholder is unreachable once the callees are resolved.

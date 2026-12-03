@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Coverage
+import Vive.Compiler.Coverage.Inventory
 
 /-! The declaration-ordered runtime roots of the compiler's coverage query.
     A batch records the exact certificate returned by the individual reader
@@ -151,6 +151,25 @@ theorem Certificate.inventory (c : Certificate req) (e : Coverage.Evidence) :
     Coverage.inventory program owned e = Coverage.entries program procs e true ∧
       c.roots = procs.map (·.decl.name) := ⟨rfl,rfl⟩
 
+/-- The procedures read back from the JSON report are exactly the roots
+    of this certificate, including order and multiplicity. -/
+theorem Certificate.reported (c : Certificate req)
+    (done : Coverage.inventory (req.program c.input) (req.owned c.input) evidence = .ok output) :
+    Coverage.procedures? output = some c.roots := Coverage.inventory_names done
+
+theorem Certificate.reported_eligible (c : Certificate req)
+    (done : Coverage.inventory (req.program c.input) (req.owned c.input) evidence = .ok output) :
+    label ∈ (Coverage.labels? output).getD [] ↔
+      ∃ q, Eligible (req.program c.input) (req.owned c.input) q ∧ Coverage.Label.ofProc q = label := by
+  rw [Coverage.entries_labels done]
+  simp [mem_entries]
+
+/-- Each reported label yields an individual witness with its reader equation. -/
+def Certificate.getReported (c : Certificate req)
+    (done : Coverage.inventory (req.program c.input) (req.owned c.input) evidence = .ok output)
+    (name : String) (member : name ∈ (Coverage.procedures? output).getD []) : Success req.read name :=
+  c.witnesses.get name (by rw [c.reported done] at member; exact member)
+
 def validate (req : Request α W) : Result (Certificate req) :=
   match h : req.admission with
   | .error why => .error why
@@ -185,16 +204,37 @@ theorem first_failure (h : req.admission = .ok p) :
   split <;> simp_all [map_failure, collect_failure]
 
 
-/-- Use a prepared query whose result agrees with the direct reader. -/
-def validateAs (req : Request α W) (fn : Query W) (same : fn = req.read) : Result (Certificate req) :=
-  let prepared := { req with read := fn }
-  have eq : prepared = req := by cases same; rfl
-  eq ▸ validate prepared
+/-- Build a root reader from the admitted graph. Its equality covers both
+    successes and errors for all requested names. -/
+abbrev Prepare (req : Request α W) :=
+  (input : α) → req.admission = .ok input → {fn : Query W // fn = req.read}
 
-theorem validateAs_eq (req : Request α W) (fn : Query W) (h : fn = req.read) :
-    validateAs req fn h = validate req := by
-  cases h
+private def gather (ready : {fn : Query W // fn = read}) (roots : List String) :
+    Result (Witnesses read roots) :=
+  ready.property ▸ collect ready.val roots
+
+private theorem gather_eq (ready : {fn : Query W // fn = read}) :
+    gather ready roots = collect read roots := by
+  obtain ⟨fn,rfl⟩ := ready
   rfl
 
-end ViveProofs.Specification.Inventory
+def validatePrepared (req : Request α W) (prepare : Prepare req) : Result (Certificate req) :=
+  match h : req.admission with
+  | .error why => .error why
+  | .ok input =>
+    (gather (prepare input h) (req.roots input)).map (fun w => ⟨input,h,w⟩)
 
+theorem validatePrepared_eq (req : Request α W) (prepare : Prepare req) :
+    validatePrepared req prepare = validate req := by
+  unfold validatePrepared validate
+  split <;> simp [gather_eq]
+
+/-- Use a prepared query whose result agrees with the direct reader. -/
+def validateAs (req : Request α W) (fn : Query W) (same : fn = req.read) : Result (Certificate req) :=
+  validatePrepared req fun _ _ => ⟨fn,same⟩
+
+theorem validateAs_eq (req : Request α W) (fn : Query W) (h : fn = req.read) :
+    validateAs req fn h = validate req :=
+  validatePrepared_eq _ _
+
+end ViveProofs.Specification.Inventory

@@ -2,6 +2,7 @@
 import Vive.Source.Call
 import Vive.Core.Check.PlaceOperands
 import Vive.Core.Check.Arguments
+import Vive.Core.Check.ResultSlots
 import Vive.Core.Check.Continuation
 import Vive.Core.ScalarInputs.WordActual
 import Vive.Core.ByteLiterals
@@ -46,6 +47,19 @@ private inductive Operand where
 private def Operand.actual? : Operand → Option (Nat × Option CallWindow)
   | .discard => none | .place _ i w => some (i,w)
 
+private def unusedResult (pc pos : Nat) := s!"unused result {pc}.{pos}"
+
+/-- The reference return restores actuals in formal order. When two
+    fresh byte descriptors share a destination, the last one is visible
+    in the caller. Give earlier descriptors independent storage so the
+    callee can initialize its results in any order. -/
+private def freshByteResult (formal : Slot) (window : Option CallWindow) :=
+  !formal.live && formal.ty == .bytes && window.isNone
+
+private def byteOutput : Operand × Slot → Option Nat
+  | (.place _ i window,formal) => if freshByteResult formal window then some i else none
+  | _ => none
+
 def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d visible : Proc)
     (b : Builder) (line : Line) (pc : Nat) (invocation : Vive.Source.Invocation)
     (matchResults : Std.HashSet String) : Result Builder := do
@@ -83,11 +97,21 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
   -- window check can then prove disjointness without losing the aliases.
   let mut byteLoans : Std.HashMap Nat Nat := {}
   let mut drops : Array Line := #[]
-  for ((operand,formal),pos) in (operands.zip callee.args).zipIdx do
+  let bound := (operands.zip callee.args).zipIdx
+  let last := Thunk.mk fun _ => ResultSlots.latest byteOutput bound
+  let size := b.slots.size
+  for ((operand,formal),pos) in bound do
     match operand with
     | .place n i w =>
       if w.isSome && !formal.ty.isByteView then throw "byte window requires a byte formal"
-      if formal.live && b.slots[i]!.ty.lendsOctets formal.ty then
+      if freshByteResult formal w && ResultSlots.overridden last.get i pos then
+        let temp := unusedResult pc pos
+        let slot := b.slots[i]!
+        let localSlot : Slot := {name := temp, ty := slot.ty, brand := slot.brand, location := some line.location}
+        names := names.push temp
+        actuals := actuals.push (b.slots.size,none)
+        b := {b with discards := true, slots := b.slots.push localSlot}
+      else if formal.live && b.slots[i]!.ty.lendsOctets formal.ty then
         let j := byteLoans.getD i b.slots.size
         if j == b.slots.size then
           let temp := s!"octet loan {j}"
@@ -106,7 +130,7 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
       let ty := formal.ty.subst (callee.params.zip types)
       unless ty.isScalar && callee.isFreshSuccessResult formal do
         throw s!"cannot discard '{name}.{formal.name}': expected a vacant scalar returned only on success"
-      let n := s!"unused result {pc}.{pos}"
+      let n := unusedResult pc pos
       actuals := actuals.push (b.slots.size, none)
       b := {b with discards := true, slots := b.slots.push {name := n, ty, location := some line.location}}
       names := names.push n
@@ -118,7 +142,7 @@ def prepareCall (p : Program) (scope : ProcedureScope) (methods : MethodTable) (
       let s := b.slots[i]!
       let slot := {s with origins := s.origins.map (·.map rename)}
       b := {b with slots := b.slots.set! i slot}
-  let op ← resolveCall p methods (if drops.isEmpty && byteLoans.isEmpty then frame else b.frame visible) callee types actuals.toList
+  let op ← resolveCall p methods (if b.slots.size == size then frame else b.frame visible) callee types actuals.toList
   let next := edge.success?.elim (some (pc+1)) (d.labels.lookup ·)
   let returning := (next.bind (d.body[·]?)).any fun l => l.words == ["return","ok"] || l.words == ["return","err"]
   let cleanup := !drops.isEmpty && !returning
@@ -143,7 +167,7 @@ def Body.callAt (body : Body) (pc : Nat) :=
 
 /-- Byte literals are read-only views. Value operands of byte operations
     use the same interned descriptor as call arguments. -/
-private def byteLiteralOperands (line : Line) : List Nat :=
+def byteLiteralOperands (line : Line) : List Nat :=
   let views := match line.words.head? with
     | some "bytes.len" | some "bytes.load" | some "bytes.read" | some "bytes.window" => [2]
     | some "bytes.equal" => [2,3]
@@ -201,7 +225,7 @@ def prepare (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : 
     (matchResults : Std.HashSet String) : Result Body := do
   unless needsPreparation d do return {decl := d}
   let (b,starts) ← prepareLines p scope methods d matchResults
-  if let some problem := b.conflict? d then throw problem
+  if let some problem := b.conflict? d then throw s!"{d.location}: {problem}"
   let labels := d.labels.map fun (label,pc) =>
     (label,b.initializers.size + starts[pc]?.getD (b.lines.size + (pc - d.body.size)))
   let decl := PlaceOperands.finish {d with labels} b.toBuilder matchResults (b.initializers ++ b.lines)

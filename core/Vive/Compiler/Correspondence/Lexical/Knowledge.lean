@@ -73,12 +73,12 @@ private theorem learn_valid {s : State} (h : s.Valid v slots width)
   split
   · rename_i t _ hit
     have known := home_iff.mp (same.trans (home_iff.mpr (Bank.home h.bank hit)))
-    exact ⟨h.facts,hold_put h.bank known,h.size⟩
+    exact ⟨h.facts,hold_put h.bank known,h.size,h.measured⟩
   · rename_i t hit _
     cases a with
     | reg j =>
       have known := home_iff.mp (same.symm.trans (home_iff.mpr (Bank.value h.bank hit)))
-      exact ⟨h.facts,hold_put h.bank known,h.size⟩
+      exact ⟨h.facts,hold_put h.bank known,h.size,h.measured⟩
     | lit _ => exact h
   · rename_i t u l r
     split
@@ -86,7 +86,7 @@ private theorem learn_valid {s : State} (h : s.Valid v slots width)
     · have known := home_iff.mp (same.trans (home_iff.mpr (Bank.home h.bank r)))
       rw [home_iff.mpr (show atHome slots _ (.reg i) from Bank.value h.bank l),home_iff.mpr (Bank.home h.bank r)] at same
       have eq : Test.holds v ⟨.equal,t,u⟩ := congrArg UInt64.toNat (Value.word.inj (Except.ok.inj same))
-      exact ⟨(h.assume eq).facts,hold_put h.bank known,h.size⟩
+      exact ⟨(h.assume eq).facts,hold_put h.bank known,h.size,h.measured⟩
   · exact h
 
 private def copies (s : State) : Frame.Homes.Facts → State

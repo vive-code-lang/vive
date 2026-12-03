@@ -33,6 +33,8 @@ def Inputs.ofSlots (slots : Slots) : Inputs := fun i =>
   | some (some (.word w)) => w
   | _ => 0
 
+def Valuation.ofSlots (slots : Slots) (roots : Roots) : Valuation := ⟨Inputs.ofSlots slots,roots⟩
+
 private theorem of_home (h : atHome slots w a) : (Term.ofArg a).eval (.ofSlots slots) = w := by
   cases a with
   | lit k => exact h
@@ -48,11 +50,12 @@ def represents (slots : Slots) : List Arg → Packet → Prop
 private def term (b : Bank) (a : Arg) := (b.arg a).getD (Term.ofArg a)
 
 private theorem term_ok {b : Bank} (home : atHome slots w a)
-    (valid : b.holds (.ofSlots slots) slots) : (term b a).eval (.ofSlots slots) = w := by
+    (valid : b.holds (.ofSlots slots roots) slots) : (term b a).eval (.ofSlots slots) = w := by
   cases arg : b.arg a with
   | none => simp [term,arg,of_home home]
   | some t =>
     have eq := (of_home (Bank.home valid arg)).symm.trans (of_home home)
+    change t.eval (Inputs.ofSlots slots) = w at eq
     simp [term,arg,eq]
 
 private theorem read_terms {f : Arg → Term}
@@ -76,7 +79,7 @@ inductive Located (slots : Slots) : Layout → Scope → Prop where
 
 def Layout.terms (l : Layout) (b : Bank) : Scope Terms := l.mapValues (·.places.map (term b))
 
-theorem Located.terms {b : Bank} (loc : Located slots l vars) (valid : b.holds (.ofSlots slots) slots) :
+theorem Located.terms {b : Bank} (loc : Located slots l vars) (valid : b.holds (.ofSlots slots roots) slots) :
     (Layout.terms l b).eval (.ofSlots slots) = vars := by
   induction loc with
   | nil => rfl
@@ -90,8 +93,8 @@ private def bindPlaces (b : Bank) : List Arg → Bank
   | .reg i :: xs => (bindPlaces b xs).put i (.word (.input i))
   | .lit _ :: xs => bindPlaces b xs
 
-private theorem bound (h : Bank.holds b (.ofSlots slots) slots) (live : represents slots args ws) :
-    (bindPlaces b args).holds (.ofSlots slots) slots := by
+private theorem bound (h : Bank.holds b (.ofSlots slots roots) slots) (live : represents slots args ws) :
+    (bindPlaces b args).holds (.ofSlots slots roots) slots := by
   induction args generalizing ws with
   | nil => exact h
   | cons a args ih =>
@@ -106,18 +109,18 @@ private theorem bound (h : Bank.holds b (.ofSlots slots) slots) (live : represen
         by_cases eq : i = j
         · subst i
           have home : slots[j]? = some (some (.word w)) := live.1
-          simp [bindPlaces,Bank.put_at,Cell.holds,Term.eval,Inputs.ofSlots,home]
+          simp [bindPlaces,Bank.put_at,Cell.holds,Term.eval,Valuation.ofSlots,Inputs.ofSlots,home]
         · simpa only [bindPlaces,Bank.put_at,if_neg eq] using prior i
 
 private def places (width : Nat) : Layout → Bank
   | [] => .ofFn width (fun _ => .unknown)
   | (_,h) :: xs => bindPlaces (places width xs) h.places
 
-def Layout.initial (width : Nat) (l : Layout) : State := ⟨.empty,places width l⟩
+def Layout.initial (width : Nat) (l : Layout) : State := ⟨.empty,places width l,[]⟩
 
 theorem Located.initial (loc : Located slots l vars) (size : slots.size = width) :
-    (Layout.initial width l).Valid (.ofSlots slots) slots width := by
-  refine ⟨Facts.empty_valid,?_,size⟩
+    (Layout.initial width l).Valid (.ofSlots slots roots) slots width := by
+  refine ⟨Facts.empty_valid,?_,size,by simp [Layout.initial,Measures.valid]⟩
   change (places width l).holds _ _
   induction loc with
   | nil => exact Bank.ofFn_holds (fun _ => True.intro)
@@ -132,16 +135,16 @@ def Layout.states (base : State) : Layout → List State
   | [] => [base]
   | (_,h) :: xs => (states base xs).flatMap fun s => h.shape.rows.map (bindRow s h)
 
-theorem Located.states (loc : Located slots l vars) (start : State.Valid base (.ofSlots slots) slots width) :
-    ∃ s ∈ Layout.states base l, s.Valid (.ofSlots slots) slots width := by
+theorem Located.states (loc : Located slots l vars) (start : State.Valid base (.ofSlots slots roots) slots width) :
+    ∃ s ∈ Layout.states base l, s.Valid (.ofSlots slots roots) slots width := by
   induction loc with
   | nil => exact ⟨_,List.mem_cons_self ..,start⟩
   | @cons ws _ _ _ h home valid _ ih =>
     obtain ⟨s,mem,v⟩ := ih
     obtain ⟨r,branch,hits⟩ := valid
     have t := read_terms (fun _ _ ok => term_ok ok v.bank) home
-    refine ⟨bindRow s h r,List.mem_flatMap.mpr ⟨s,mem,List.mem_map.mpr ⟨r,branch,rfl⟩⟩,?_,v.bank,v.size⟩
-    exact Facts.includes v.facts (Row.assume (by rwa [t]))
+    refine ⟨bindRow s h r,List.mem_flatMap.mpr ⟨s,mem,List.mem_map.mpr ⟨r,branch,rfl⟩⟩,?_,v.bank,v.size,v.measured⟩
+    exact Facts.includes v.facts (Row.assume (by dsimp only [Valuation.ofSlots]; rwa [t]))
 
 def State.same (s : State) (x y : Term) : Result (PLift (Fact s.facts fun v => x.eval v = y.eval v)) := do
   let some eq := s.facts.prove ⟨.equal,x,y⟩ | throw "different symbolic values"

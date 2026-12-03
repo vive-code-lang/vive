@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Program
-import Vive.C.Scalar.Header.SignedShift
+import Vive.C.Scalar.Header.WordHelper
 import Vive.Core.Native.ScalarC.Group.Routes
 import Vive.Core.Native.ScalarC.Low
 
@@ -68,11 +68,12 @@ private def checkCall (notes : Typing.Notes) (claims : List Transfers.Formal) (m
   | none => throw s!"{f.key.1}:{pc}: missing called C worker {site.symbol}"
   | some child =>
     let b : Bridge p texts := ⟨f,pc,child,args,site,yes,no⟩
-    if valid : b.Valid notes claims types then
+    match b.validate notes claims types with
+    | .isTrue valid =>
       have key : child.key = (name,site.symbol) := by simpa using List.find?_some found
       have named : child.key.1 = name := congrArg Prod.fst key
       return ⟨named ▸ Rule.call b (List.mem_of_find?_eq_some found) valid⟩
-    else throw s!"{f.key.1}:{pc}: unproved transfer to {child.key.1} or its return edges"
+    | .isFalse _ => throw s!"{f.key.1}:{pc}: unproved transfer to {child.key.1} or its return edges"
 
 private def inspect (notes : Typing.Notes) (claims : List Transfers.Formal) (members : List (Member p texts))
     (f : Member p texts) (plan : Workers.Bounds f.proc) (pc : Nat) (i : Instr) (body : Block) : Result (PLift (Rule notes claims members f pc i body)) :=
@@ -118,7 +119,7 @@ structure Image (p : Checked) (name symbol : String) (u : C.TranslationUnit) (no
   requested : root.key = (name,symbol)
   retains : Transfers.Retention p (seeds members)
   blocks : ∀ f ∈ members, f.projected? (name,symbol) = none → ∀ pc ∈ f.pcs, Point notes retains.claims members f pc extra
-  shifts : ∀ f ∈ members, SignedShift.Linked u.declarations f.worker.shifts
+  helpers : ∀ f ∈ members, WordHelper.Linked u.declarations f.worker.helpers
 
 def inspectUnitWith (p : Checked) (name symbol : String) (u : C.TranslationUnit) (notes : Typing.Notes)
     {e : Extra p u.definitions} (read : Reader e)
@@ -130,7 +131,7 @@ def inspectUnitWith (p : Checked) (name symbol : String) (u : C.TranslationUnit)
   | some root =>
     let r ← retention p (seeds members)
     let blocks ← Workers.each (checkBody read (name,symbol) notes r.claims members) members
-    if links : ∀ f ∈ members, SignedShift.Linked u.declarations f.worker.shifts then
+    if links : ∀ f ∈ members, WordHelper.Linked u.declarations f.worker.helpers then
       return ⟨members,root,List.mem_of_find?_eq_some h,by simpa using List.find?_some h,r,blocks.down,links⟩
     throw s!"'{name}' requires a matching signed shift definition"
 

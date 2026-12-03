@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Operation
 import Vive.Core.Native.Integer
-import Vive.IEEE
+import Vive.IEEE.Truncation
 
 namespace Vive.Core.Native
 
@@ -71,9 +71,8 @@ private def truncateInteger (p : IEEE.Precision) (target : Truncation) (x : Stri
     | .u32 => (false, 32, "(uint64_t)(uint32_t)")
     | .u64 => (false, 64, "(uint64_t)")
   let sign := 2^(p.width - 1)
-  let power := fun e => (p.bias.toNat + e) * 2^p.fractionBits
-  let positive := power magnitudeBits
-  let negative := sign + (if signed then positive + 2^(p.fractionBits - magnitudeBits) else power 0)
+  let positive := p.integerLimit magnitudeBits
+  let negative := sign + (if signed then positive + 2^(p.fractionBits - magnitudeBits) else p.integerLimit 0)
   return ([s!"  if ({x} >= UINT64_C({negative}) || ({x} >= UINT64_C({positive}) && {x} < UINT64_C({sign}))) return false;"],
           cast ++ fpLoad p x)
 
@@ -146,7 +145,7 @@ def ambientBody (op : AmbientOp) (symbol prototype : String) (operand : Nat → 
       guards := s!"  if ({invalid}) return false;" :: guards
   let emit := fun (checks : List String) (expr : String) =>
     let body := [prototype ++ " {"] ++ guards.reverse ++ checks ++
-      [s!"  *a{kinds.size} = {expr};", "  return true;", "}"]
+      [s!"  *a{kinds.size} = {expr};", s!"  VV_IEEE_OBSERVE(*a{kinds.size});", "  return true;", "}"]
     if op matches .expression .. then
       String.intercalate "\n" (["VV_IEEE_CONTRACT_BEGIN"] ++ body ++ ["VV_IEEE_CONTRACT_END"])
     else String.intercalate "\n" body

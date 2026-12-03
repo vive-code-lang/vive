@@ -29,7 +29,7 @@ theorem Name.excludes {s : String} (h : Name s hyphen) (invalid : ¬ Subsequent 
     · exact invalid (.inl h.1)
     · exact invalid (h.2 _ later)
 
-private theorem initial (c : Char) : (c.isAlpha || c == '_') = true ↔ Initial c := by
+theorem initial_iff (c : Char) : (c.isAlpha || c == '_') = true ↔ Initial c := by
   simp only [Char.isAlpha, Char.isUpper, Char.isLower, Bool.or_eq_true, Bool.and_eq_true,
     decide_eq_true_eq, beq_iff_eq, Initial]
   rw [or_assoc]
@@ -38,7 +38,7 @@ private theorem initial (c : Char) : (c.isAlpha || c == '_') = true ↔ Initial 
 theorem subsequent_iff (c : Char) (h : Bool) :
     (c.isAlphanum || c == '_' || (h && c == '-')) = true ↔ Subsequent c h := by
   simp only [Char.isAlphanum, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
-    Subsequent, ← initial]
+    Subsequent, ← initial_iff]
   have digit : c.isDigit = true ↔ ('0' ≤ c ∧ c ≤ '9') := by
     simp only [Char.isDigit, Bool.and_eq_true, decide_eq_true_eq]
     rfl
@@ -56,7 +56,7 @@ theorem name_iff (text : String) (allowHyphen := false) :
     have first : s.front = c := suffix.char
     have tail : Text.Suffix s (s.next 0).byteIdx cs := suffix.next_tail
     have full : (!s.isEmpty) = true := by simp [String.isEmpty, suffix.not_end.symm]
-    simp only [Vive.Identifier.valid, first, suffix.drop_one, full, Bool.true_and, Bool.and_eq_true, initial,
+    simp only [Vive.Identifier.valid, first, suffix.drop_one, full, Bool.true_and, Bool.and_eq_true, initial_iff,
       Substring.all, Substring.any, Bool.not_eq_true', tail.all, subsequent_iff]
 
 end ViveProofs.Grammar.Lexical

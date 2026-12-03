@@ -23,16 +23,19 @@ theorem original_of_name (plain : '$' ∉ key.toList) : Original key := by
   simp [marker]
 
 structure Across (q z : Problem) : Prop where
-  store : Retains q.store z.store
+  update : Update q.store z.store
   env : z.env = q.env
+  carries : Carries q z
   source : ∀ key, Original key → z.signatures[key]? = q.signatures[key]?
 
-theorem Progress.across (h : Progress q z) : Across q z := ⟨h.store, h.env, by rw [h.signatures]; intros; rfl⟩
+theorem Across.store (h : Across q z) : Retains q.store z.store := h.update.retains
+
+theorem Progress.across (h : Progress q z) : Across q z := ⟨h.update, h.env, h.carries, by rw [h.signatures]; intros; rfl⟩
 
 theorem Across.refl (q : Problem) : Across q q := (Progress.refl q).across
 
 theorem Across.then (h : Across q z) (k : Across z u) : Across q u :=
-  ⟨h.store.then k.store, k.env.trans h.env, fun name orig => (k.source name orig).trans (h.source name orig)⟩
+  ⟨h.update.then k.update, k.env.trans h.env, h.carries.then k.carries, fun name orig => (k.source name orig).trans (h.source name orig)⟩
 
 theorem Across.signature (h : Across q z) (source : Original w.decl.name.text) :
     Persistence.signature z w = Persistence.signature q w := by
@@ -41,7 +44,7 @@ theorem Across.signature (h : Across q z) (source : Original w.decl.name.text) :
 
 theorem Across.add (q : Problem) (sig : Signature) (base : String) (i : Nat) :
     Across q {q with signatures := q.signatures.insert (base ++ "$instance" ++ toString i) sig} :=
-  ⟨.refl _, rfl, fun name orig => by
+  ⟨.refl _, rfl, .fixed rfl, fun name orig => by
     simp only [Std.HashMap.getElem?_insert, beq_iff_eq, orig base i, ↓reduceIte]⟩
 
 theorem Progress.signature (h : Progress q z) (w : Work) : Persistence.signature z w = Persistence.signature q w := by
@@ -52,22 +55,22 @@ theorem Progress.signature (h : Progress q z) (w : Work) : Persistence.signature
     supplied to the successful generation of its original row. -/
 def Built (row : Inferred) (q : Problem) :=
   row.work.decl.value = .function row.work.function ∧ ∃ first final t,
-    first.env = q.env ∧ (q.store.typeOf (signature q row.work).result).1 = some t ∧
+    first.env = q.env ∧ Entry row.work (signature q row.work) (facts q) t ∧
       Reads (row.work.generate (signature q row.work) t) first row final
 
 theorem Built.grow (h : Built row q) (stage : Across q z) (orig : Original row.work.decl.name.text) : Built row z := by
   obtain ⟨shape, first, final, ty, env, known_, run⟩ := h
   unfold Built
   rw [stage.signature orig, stage.env]
-  exact ⟨shape, first, final, ty, env, stage.store.known known_, run⟩
+  exact ⟨shape, first, final, ty, env, known_.grow stage.env stage.store, run⟩
 
 theorem infer_built (h : Reads (infer w) q row z) (shape : w.decl.value = .function w.function) : Built row z := by
-  obtain ⟨start, t, known_, body⟩ := infer_input h
+  obtain ⟨start, t, known_, body⟩ := infer_entry h
   have schema := (infer_keeps w).success h
   have env := ((generate_body_keeps ..).success body).env
   unfold Built
   rw [generate_source body, schema.signature]
-  exact ⟨shape, start, z, t, env.symm, schema.known known_, body⟩
+  exact ⟨shape, start, z, t, env.symm, known_.grow schema.env schema.store, body⟩
 
 def Bodies (q : Problem) (rows : List Inferred) :=
   ∀ row ∈ rows, Original row.work.decl.name.text → Built row q

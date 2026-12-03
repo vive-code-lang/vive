@@ -1,11 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean.Elab.Command
 import Vive.Core.IR.Operation
+import Vive.Core.IR.WordEquality
 import Vive.Core.Typing.Objects
 
 namespace Vive.Core
 
-deriving instance DecidableEq for IR.LaneOp, IR.LaneWidth, IR.Bin
 deriving instance DecidableEq for PlacePath, RefRelation, WordTable
 deriving instance DecidableEq for IntFn, IntOp, IEEE.Binary, ScalarOp
 deriving instance DecidableEq for HostView.Operation, Memory.Program, IR.BankOp

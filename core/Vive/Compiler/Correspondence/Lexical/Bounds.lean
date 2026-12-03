@@ -112,6 +112,15 @@ private def shr (lx : Limits facts x) (ly : Limits facts y) : Limits facts (.bin
       simp only [Term.eval,(Arithmetic.shifts _ _).1,key]
       obtain ⟨a,b⟩ := lx.valid f
       exact ⟨divide_le a,divide_le b⟩⟩
+  else if small : ly.hi < 64 then
+    ⟨lx.lo / 2^ly.hi,lx.hi,fun {v} f => by
+      have a := lx.valid f
+      have b := ly.valid f
+      have count : (y.eval v).toNat < 64 := by omega
+      have k : 2 ^ (y.eval v).toNat ≤ 2 ^ ly.hi := Nat.pow_le_pow_right (by decide) b.2
+      simp only [Term.eval,(Arithmetic.shifts _ _).1,Nat.mod_eq_of_lt count]
+      exact ⟨Nat.le_trans (divide_le a.1) (Nat.div_le_div_left k (Nat.pow_pos (by decide))),
+        Nat.le_trans (Nat.div_le_self ..) a.2⟩⟩
   else upper lx.hi (fun f => by
     simp only [Term.eval,(Arithmetic.shifts _ _).1]
     exact Nat.le_trans (Nat.div_le_self ..) (lx.valid f).2)

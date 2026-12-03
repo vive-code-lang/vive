@@ -1,0 +1,173 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Packages.Placement
+import ViveProofs.Packages.WorkerRecipe
+
+/-! VC-013/017. A host wrapper preserves the requested external name and
+    entry bounds. An inline C header contains the complete stateless
+    dependency graph of that entry, including resident callbacks. -/
+namespace ViveProofs.Packages.HostRecipe
+open Vive.Core Vive.Compiler.Package Vive.Analysis.Reachable
+
+def procedure (l : Placement) (n : String) := l.workers.byName[n]!
+def body (l : Placement) (n : String) := Body.pack (procedure l n)
+def callsTo (l : Placement) (n : String) : Result (List String) := .ok (l.dependencies (procedure l n))
+def root (l : Placement) (entry : Export) := l.workers.exportRoot entry
+def Needed (l : Placement) (entry : Export) := Reach [root l entry] (callsTo l)
+
+def Local (leaf : Option NativeLeaf) :=
+  leaf = none ∨ (∃ op, leaf = some (.ambient op)) ∨ ∃ variants, leaf = some (.assembly variants)
+
+def Values (l : Placement) (entry : Export) (n : String) :=
+  let q := procedure l n
+  ∀ item ∈ q.decl.slots.zipIdx,
+    headerType l.workers.graph (n == root l entry && item.2 < q.decl.args.length) item.1.ty
+
+def Eligible (l : Placement) (entry : Export) (n : String) :=
+  let q := procedure l n
+  Local q.decl.nativeLeaf ∧ Values l entry n ∧ saves l.closed q = false ∧ (l.convention.flags.getD n 0 &&& 12 == 0)
+
+def Stateless (l : Placement) (entry : Export) (n : String) :=
+  let q := procedure l n
+  Local q.decl.nativeLeaf ∧ Values l entry n ∧ saves l.closed q = false ∧
+    ¬Environment.Requires l.workers.graph n 2 ∧ ¬Environment.Requires l.workers.graph n 3
+
+variable {l : Placement} {entry : Export} {bs : List Body}
+
+private theorem local_iff (leaf : Option NativeLeaf) : leaf.all (· matches .ambient _ | .assembly _) ↔ Local leaf := by
+  cases leaf with
+  | none => simp [Local]
+  | some q => cases q <;> simp [Local]
+
+theorem eligible_iff (h : Layout.Derived l p es trusted summaries objects archive closed selection) :
+    Eligible l entry n ↔ Stateless l entry n := by
+  simp only [Eligible,Stateless,h.convention.flags,Layout.flags,Environment.stateless_iff]
+
+private theorem slot_iff : checkHeaderSlot g context formal arity item = .ok () ↔
+    headerType g (formal && item.2 < arity) item.1.ty := by
+  unfold checkHeaderSlot
+  dsimp only
+  split <;> simp_all [pure,Except.pure,throw]
+
+private def read (l : Placement) (entry : Export) (n : String) := l.headerBody entry.symbol (root l entry) n
+
+private theorem read_iff (n : String) (b : Body) : read l entry n = .ok b ↔ Eligible l entry n ∧ b = body l n := by
+  let q := procedure l n
+  let local_ := q.decl.nativeLeaf.all (· matches .ambient _ | .assembly _)
+  let proc := (l.workers.index.instances[n]?).map (·.name) |>.getD n
+  let context := s!"{entry.symbol} cannot inline '{proc}'"
+  let slots := q.decl.slots.zipIdx.forM (checkHeaderSlot l.workers.graph context (n == root l entry) q.decl.args.length)
+  let stateless := !saves l.closed q && (l.convention.flags.getD n 0) &&& 12 == 0
+  have provider : local_ ↔ Local q.decl.nativeLeaf := local_iff _
+  have fields : slots = .ok () ↔ Values l entry n := by simp only [slots,visits,slot_iff,Values,q]
+  have state : stateless ↔ saves l.closed q = false ∧ (l.convention.flags.getD n 0 &&& 12 == 0) := by
+    simp only [stateless,Bool.and_eq_true,Bool.not_eq_true']
+  change (if local_ then slots >>= (fun _ => if stateless then Except.ok (body l n) else .error _) else .error _) =
+    .ok b ↔ (Local q.decl.nativeLeaf ∧ Values l entry n ∧ _) ∧ _
+  rw [←provider,←fields,←state]
+  cases local_ <;> cases slots <;> cases stateless <;> simp [bind,Except.bind,eq_comm]
+
+private theorem includes (ns : List String) :
+    ns.mapM (read l entry) = .ok bs ↔ (∀ n ∈ ns, Eligible l entry n) ∧ bs = ns.map (body l) :=
+  mapM_value read_iff ns
+
+def Header (l : Placement) (entry : Export) (bs : List Body) :=
+  if entry.headerInline then
+    ∃ order, Scan (callsTo l) [root l entry] [] order ∧ (∀ n ∈ order, Eligible l entry n) ∧ bs = order.map (body l)
+  else bs = []
+
+theorem header_iff : l.inlineBodies entry = .ok bs ↔ Header l entry bs := by
+  unfold Placement.inlineBodies Header
+  cases h : entry.headerInline
+  · simp [pure,Except.pure,eq_comm]
+  · simp only [Bool.not_true,Bool.false_eq_true,↓reduceIte]
+    change (reachableFromRoots [root l entry] (callsTo l) >>= fun xs => xs.mapM (read l entry)) = .ok bs ↔ _
+    constructor
+    · intro ran
+      obtain ⟨order,walk,hit⟩ := Result.bind_ok ran
+      exact ⟨order,reachableFromRoots_scan walk,(includes order).mp hit⟩
+    · rintro ⟨order,walk,all⟩
+      rw [result_of_scan walk]
+      exact (includes order).mpr all
+
+theorem Header.inlined (h : Header l entry bs) (request : entry.headerInline) :
+    (∀ n, Needed l entry n → Eligible l entry n) ∧ (∀ b, b ∈ bs ↔ ∃ n, Needed l entry n ∧ body l n = b) := by
+  simp only [Header,request,↓reduceIte] at h
+  obtain ⟨order,scan,valid,rfl⟩ := h
+  have exact_ := (reachableFromRoots_exact (result_of_scan scan)).2.1
+  exact ⟨fun n path => valid n ((exact_ n).mpr path),by simp [exact_,Needed]⟩
+
+theorem admissible : (∃ bs, l.inlineBodies entry = .ok bs) ↔ (entry.headerInline → ∀ n, Needed l entry n → Eligible l entry n) := by
+  constructor
+  · rintro ⟨bs,hit⟩ asked
+    exact ((header_iff.mp hit).inlined asked).1
+  · intro accepts
+    by_cases ask : entry.headerInline
+    · obtain ⟨order,ok⟩ := Contents.bounded l.workers.byName l.dependencies [root l entry]
+        (fun n => l.dependencies (procedure l n)) (fun _ _ m => m)
+      refine ⟨order.map (body l),header_iff.mpr ?_⟩
+      simp only [Header,ask,↓reduceIte]
+      exact ⟨order,reachableFromRoots_scan ok,fun n m => accepts ask n (((reachableFromRoots_exact ok).2.1 n).mp m),rfl⟩
+    · exact ⟨[],header_iff.mpr (by simp [Header,ask])⟩
+
+def wrapper (l : Placement) (entry : Export) :=
+  let n := root l entry
+  if l.boundaries.contains n then (l.facts.read n).body else body l n
+
+def owner (l : Placement) (entry : Export) := (procedure l (root l entry)).decl.args.head?.any (·.ty == .owner)
+
+structure Wrapper (l : Placement) (e : Export) (r : Recipe) (uses : UnitReads) : Prop where
+  bodies : r.bodies = [wrapper l e]
+  residents : r.residents = []
+  imports : r.imports = []
+  effects : r.effects = if (wrapper l e).decl.nativeLeaf.isSome then [(root l e,(l.facts.read (root l e)).effects)] else []
+  reads : uses.bodies = if e.headerInline then r.inlineBodies.map (·.decl.name)
+    else if l.boundaries.contains (root l e) then [] else [root l e]
+  boundaries : uses.boundaries = if l.boundaries.contains (root l e) then [root l e] else []
+  prices : uses.prices = []
+
+structure Certificate (l : Placement) (o : RecipeOptions) (e : Export) (r : Recipe) (uses : UnitReads) : Prop where
+  symbol : r.symbol = e.symbol
+  roots : r.roots = [(root l e,e.symbol)]
+  host : r.host = true
+  ranges : r.entryRanges = e.entryRanges
+  fresh : r.freshBanks = true
+  runtime : r.runtime ↔ l.convention.runtime (root l e) ∨ owner l e
+  optimize : r.optimize = o.optimize
+  debug : r.debugDirs? = o.debugDirs?
+  state : r.stateType = (Native.HostABI.stateSlot? (wrapper l e).decl).map (·.ty)
+  header : Header l e r.inlineBodies
+  records : recordsFor l.workers.graph (WorkerRecipe.types (r.bodies ++ r.inlineBodies)) = .ok r.records
+  contents : if l.hostDefinition e then
+      ∃ w order, WorkerRecipe.Certificate l o (root l e) w uses order ∧
+        r.bodies = w.bodies ∧ r.residents = w.residents ∧ r.imports = w.imports ∧ r.effects = w.effects
+    else Wrapper l e r uses
+
+theorem built (ran : buildHost l o entry = .ok (r,uses)) : Certificate l o entry r uses := by
+  unfold buildHost at ran
+  cases h : l.hostDefinition entry <;> simp only [h,Bool.not_true,Bool.not_false,Bool.false_eq_true,↓reduceIte] at ran
+  · obtain ⟨p,ok,done⟩ := Result.bind_ok ran
+    cases done
+    obtain ⟨bs,header,more⟩ := Result.bind_ok ok
+    obtain ⟨records,have_,done⟩ := Result.bind_ok more
+    cases done
+    refine ⟨rfl,rfl,rfl,rfl,rfl,Bool.or_eq_true_iff,rfl,rfl,?_,header_iff.mp header,have_,?_⟩
+    · simp only [wrapper,root,body,procedure]
+      cases l.boundaries.contains (l.workers.exportRoot entry) <;> rfl
+    · simp only [h,Bool.false_eq_true,↓reduceIte]
+      refine ⟨?_,rfl,rfl,?_,?_,?_,rfl⟩ <;>
+        simp only [wrapper,root,body,procedure] <;> cases l.boundaries.contains (l.workers.exportRoot entry) <;> rfl
+  · simp only [pure_bind] at ran
+    obtain ⟨⟨w,u⟩,ok,done⟩ := Result.bind_ok ran
+    cases done
+    obtain ⟨order,worker⟩ := WorkerRecipe.built ok
+    have conditions := h
+    simp only [Placement.hostDefinition,Bool.and_eq_true,Bool.not_eq_true'] at conditions
+    obtain ⟨⟨external,direct⟩,_⟩ := conditions
+    refine ⟨rfl,rfl,rfl,rfl,rfl,Bool.or_eq_true_iff,worker.optimize,worker.debug,?_,?_,?_,?_⟩
+    · simp only [wrapper,root,body,procedure,direct,Bool.false_eq_true,↓reduceIte]; rfl
+    · simpa [Header,external] using worker.header
+    · simpa only [worker.header,List.append_nil] using worker.records
+    · simp only [h,↓reduceIte]
+      exact ⟨w,order,worker,rfl,rfl,rfl,rfl⟩
+
+end ViveProofs.Packages.HostRecipe

@@ -6,7 +6,7 @@ import Vive.Core.Reference.Fuel
 namespace Vive.Core.Reference.DequeRead
 open Machine
 
-@[match_pattern] private def wrapCode : List Instr :=
+@[match_pattern] def wrapCode : List Instr :=
   [.step (.cmp .lt (.reg 0) (.reg 1)) 1 3,
    .step (.set 0 (.reg 0)) 2 2, .ret true,
    .step (.bin .sub 0 (.reg 0) (.reg 1)) 4 4, .ret true]
@@ -27,9 +27,9 @@ open Machine
   [.step (.set 2 (.lit 0)) 1 1, .step (.call get types [0,2,1] []) 2 3, .ret true, .ret false]
 
 private def word (x : UInt64) : Option Value := some (.word x)
-private def wrapped (x cap : UInt64) : UInt64 := if x < cap then x else x - cap
+def wrapped (x cap : UInt64) : UInt64 := if x < cap then x else x - cap
 
-private theorem wrap_exec (shape : proc.code.toList = wrapCode) (empty : VacantLocals proc 0)
+theorem wrap_exec (shape : proc.code.toList = wrapCode) (empty : VacantLocals proc 0)
     (x cap : UInt64) :
     exec p policy 3 (frame proc #[word x,word cap]) [] m =
       .ok (.returned true #[word (wrapped x cap), word cap], m) := by

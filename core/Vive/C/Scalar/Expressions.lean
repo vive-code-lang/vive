@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.C.Scalar.SignedShift
+import Vive.C.Scalar.WordHelper
+import Vive.C.Scalar.WordProduct
 
 /-!
 # Reading scalar C expressions
@@ -18,14 +19,15 @@ structure Scope where
   names : List String := []
   tables : List (String × Table) := []
   intrinsics : Bool := false
+  product : Option String := none
 
 def Scope.contains (scope : Scope) (id : String) : Bool :=
   scope.names.contains id || (scope.tables.lookup id).isSome
 
-private def lookup (scope : Scope) (id : String) : Object :=
+def lookup (scope : Scope) (id : String) : Object :=
   if let some i := scope.names.idxOf? id then .temp i else .outer (.name id)
 
-private def fields (value : Expr) : Tokens → Option (Expr × Tokens)
+def fields (value : Expr) : Tokens → Option (Expr × Tokens)
   | .symbol "." :: .name id :: rest => do
     guard (Lexer.identifier id)
     let .load (.outer obj) := value | none
@@ -36,24 +38,29 @@ private def fields (value : Expr) : Tokens → Option (Expr × Tokens)
     fields (.load (.outer (.field (.deref obj) id))) rest
   | rest => some (value,rest)
 
-private def primary (scope : Scope) : Tokens → Option (Expr × Tokens)
+def primary (scope : Scope) : Tokens → Option (Expr × Tokens)
   | .name "UINT64_C" :: .symbol "(" :: .number n :: .symbol ")" :: rest =>
     fields (.literal .u64 n) rest
   | .name "INT64_C" :: .symbol "(" :: .number n :: .symbol ")" :: rest =>
     fields (.literal .i64 n) rest
   | .name "CHAR_BIT" :: rest => some (.literal .int 8,rest)
+  | .name "UINT8_MAX" :: rest => some (.literal .int 255,rest)
   | .name "UINT16_MAX" :: rest => some (.literal .int 65535,rest)
   | .name "true" :: rest => some (.literal .int 1,rest)
   | .name "false" :: rest => some (.literal .int 0,rest)
   | .name id :: rest => do
     guard (Lexer.identifier id && (scope.tables.lookup id).isNone)
-    fields (.load (lookup scope id)) rest
+    let value := Expr.load (lookup scope id)
+    if scope.product == some id then
+      let .symbol "." :: .name field :: tail := rest | none
+      return (← WordProduct.field? field value,tail)
+    fields value rest
   | .number n :: rest =>
     fields (.literal (if n < 2^31 then .int else .i64) n) rest
   | .unsigned n :: rest => fields (.literal .u64 n) rest
   | _ => none
 
-private def infix? : String → Option (Nat × (Expr → Expr → Expr))
+def infix? : String → Option (Nat × (Expr → Expr → Expr))
   | "||" => some (2,.orElse)
   | "&&" => some (3,.andAlso)
   | "|" => some (4,.binary .bor)
@@ -72,8 +79,35 @@ private def unary? : String → Option Unary
   | "-" => some .negate | "~" => some .invert | "!" => some .logicalNot
   | _ => none
 
+def readCall (expr : Tokens → Option (Expr × Tokens)) (scope : Scope) (id : String) (ts : Tokens) :
+    Option (Expr × Tokens) := do
+  if let some fn := Counter.builtin? id then
+    guard scope.intrinsics
+    let (arg,.symbol ")" :: rest) ← expr ts | none
+    return (.builtinCount fn arg,rest)
+  if let some fn := Counter.parse? id then
+    let (arg,.symbol ")" :: rest) ← expr ts | none
+    return (.wordCount fn arg,rest)
+  if id == "vv_word_product" then
+    let (x,.symbol "," :: ts) ← expr ts | none
+    let (y,.symbol ")" :: .symbol "." :: .name field :: rest) ← expr ts | none
+    return (← WordProduct.field? field (WordProduct.full x y),rest)
+  if let some fn := WordHelper.Kind.parse? id then
+    let (x,.symbol "," :: ts) ← expr ts | none
+    let (y,.symbol ")" :: rest) ← expr ts | none
+    return (fn.call x y,rest)
+  if scope.intrinsics && (id == "__builtin_constant_p" || id == "__builtin_unpredictable") then
+    let (arg,.symbol ")" :: rest) ← expr ts | none
+    return ((if id == "__builtin_constant_p" then .compileTime arg else .unpredictable arg),rest)
+  let builtin := scope.intrinsics && (id == "__builtin_elementwise_min" || id == "__builtin_elementwise_max")
+  unless id == "vv_word_min" || id == "vv_word_max" || builtin do return ← primary scope (.name id :: .symbol "(" :: ts)
+  let (x,.symbol "," :: ts) ← expr ts | none
+  let (y,.symbol ")" :: rest) ← expr ts | none
+  if builtin then return (.elementwise (id == "__builtin_elementwise_max") x y,rest)
+  return (.wordExtreme (id == "vv_word_max") x y,rest)
+
 mutual
-  private def head : Nat → Scope → Tokens → Option (Expr × Tokens)
+  def head : Nat → Scope → Tokens → Option (Expr × Tokens)
     | 0,_,_ => none
     | _+1,_,.name "sizeof" :: .symbol "(" :: .name "unsigned" :: .name "long" :: .name "long" :: .symbol ")" :: rest =>
       some (.literal .u64 8,rest)
@@ -82,27 +116,8 @@ mutual
       let (yes,.symbol "," :: ts) ← read k scope 1 ts | none
       let (no,.symbol ")" :: rest) ← read k scope 1 ts | none
       return (.wordSelect test yes no,rest)
-    | k+1,scope,.name id :: .symbol "(" :: ts => do
-      if let some fn := Counter.builtin? id then
-        guard scope.intrinsics
-        let (arg,.symbol ")" :: rest) ← read k scope 1 ts | none
-        return (.builtinCount fn arg,rest)
-      if let some fn := Counter.parse? id then
-        let (arg,.symbol ")" :: rest) ← read k scope 1 ts | none
-        return (.wordCount fn arg,rest)
-      if let some width := SignedShift.width? id then
-        let (x,.symbol "," :: ts) ← read k scope 1 ts | none
-        let (y,.symbol ")" :: rest) ← read k scope 1 ts | none
-        return (SignedShift.call width x y,rest)
-      if scope.intrinsics && (id == "__builtin_constant_p" || id == "__builtin_unpredictable") then
-        let (arg,.symbol ")" :: rest) ← read k scope 1 ts | none
-        return ((if id == "__builtin_constant_p" then .compileTime arg else .unpredictable arg),rest)
-      let builtin := scope.intrinsics && (id == "__builtin_elementwise_min" || id == "__builtin_elementwise_max")
-      unless id == "vv_word_min" || id == "vv_word_max" || builtin do return ← primary scope (.name id :: .symbol "(" :: ts)
-      let (x,.symbol "," :: ts) ← read k scope 1 ts | none
-      let (y,.symbol ")" :: rest) ← read k scope 1 ts | none
-      if builtin then return (.elementwise (id == "__builtin_elementwise_max") x y,rest)
-      return (.wordExtreme (id == "vv_word_max") x y,rest)
+    | k+1,scope,.name id :: .symbol "(" :: ts =>
+      readCall (read k scope 1) scope id ts
     | k+1,scope,.name id :: .symbol "[" :: ts => do
       let table ← scope.tables.lookup id
       let (index,.symbol "]" :: rest) ← read k scope 1 ts | none
@@ -123,13 +138,13 @@ mutual
       return (.unary op x,ts)
     | _+1,scope,ts => primary scope ts
 
-  private def read : Nat → Scope → Nat → Tokens → Option (Expr × Tokens)
+  def read : Nat → Scope → Nat → Tokens → Option (Expr × Tokens)
     | 0,_,_,_ => none
     | k+1,scope,threshold,ts => do
       let (x,rest) ← head k scope ts
       suffix k scope threshold x rest
 
-  private def suffix : Nat → Scope → Nat → Expr → Tokens → Option (Expr × Tokens)
+  def suffix : Nat → Scope → Nat → Expr → Tokens → Option (Expr × Tokens)
     | 0,_,_,_,_ => none
     | k+1,scope,threshold,x,ts => do
       let .symbol name :: tail := ts | return (x,ts)

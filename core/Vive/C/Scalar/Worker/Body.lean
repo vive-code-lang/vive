@@ -19,17 +19,17 @@ inductive Block where
   deriving DecidableEq, Repr
 
 /-- A parsed worker whose labels carry blocks in the selected statement grammar. -/
-structure Worker (B : Type := Block) where
+structure Worker (B : Type := Block) (V : Type := Variable) where
   name : String
-  params : List Variable
-  locals : List Variable
+  params : List V
+  locals : List V
   entry : String
   blocks : List (String × B)
-  shifts : List SignedShift.Key := []
+  helpers : List WordHelper.Key := []
   deriving DecidableEq, Repr
 
-def Worker.vars (w : Worker B) := w.params ++ w.locals
-def Worker.fetch (w : Worker B) (label : String) := w.blocks.lookup label
+def Worker.vars (w : Worker B V) := w.params ++ w.locals
+def Worker.fetch (w : Worker B V) (label : String) := w.blocks.lookup label
 
 /-- Each live automatic object in a call gets a distinct cell. -/
 def Worker.address (w : Worker B) : Address := (w.vars.map Variable.place).idxOf

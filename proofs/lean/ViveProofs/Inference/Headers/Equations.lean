@@ -44,12 +44,21 @@ inductive Applies (s : Schema) (rows : Environment) (name : Token) : List Ty →
       Applies s rows name ((s.env.fields t).toList.map Prod.snd) t
   | conversion (head : Calls.Named s.language.calls name (.conversion t)) (arg : Ty) :
       Applies s rows name [arg] t
+  | lanes (head : Calls.Named s.language.calls name .unknown) (absent : rows name.text = none)
+      (op : Lanes.parse? name = some lane) (t : Ty) :
+      Applies s rows name (List.replicate (Discovery.arity lane) t) t
 
 theorem procedure (q : Problem) (name : Token) (sig : Signature) :
     Calls.Named (preparedLanguage q).calls name (.procedure sig) ↔
       Calls.Named (schema q).language.calls name .unknown ∧ q.signatures[name.text]? = some sig := by
   simp [Calls.Named, preparedLanguage, Discovery.language, PrivateInputs.context, schema, Schema.language,
     Calls.Scope.numeric, and_assoc]
+
+private theorem lane_name (q : Problem) (name : Token) (σ : Assignment) :
+    Calls.Named (preparedLanguage q).calls name .unknown ↔
+      Calls.Named (schema q).language.calls name .unknown ∧ values q σ name.text = none := by
+  simp [Calls.Named, preparedLanguage, Discovery.language, PrivateInputs.context, schema, Schema.language,
+    Calls.Scope.numeric, and_assoc, values]
 
 local macro "same_head " h:ident : tactic => `(tactic|
   simpa only [Calls.Named, Calls.Scope.numeric, schema, Schema.language, preparedLanguage,
@@ -62,6 +71,9 @@ theorem contract_eq (q : Problem) (σ : Assignment) :
   constructor
   · intro h
     cases h with
+    | lanes head op _ =>
+      obtain ⟨ok, absent⟩ := (lane_name q name σ).mp head
+      exact .lanes ok absent op _
     | procedure head =>
       obtain ⟨ok, found⟩ := (procedure ..).mp head
       rw [← read_types]
@@ -77,6 +89,7 @@ theorem contract_eq (q : Problem) (σ : Assignment) :
       exact .conversion found b
   · intro h
     cases h with
+    | lanes head absent op _ => exact .lanes ((lane_name q name σ).mpr ⟨head, absent⟩) op _
     | procedure ordinary found =>
       obtain ⟨sig, raw, rfl⟩ := Option.map_eq_some.mp found
       rw [read_types]

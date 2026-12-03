@@ -2,7 +2,8 @@
 import Vive.Compiler.Correspondence.Marked.Body.Expression
 import Vive.Compiler.Correspondence.Marked.Body.Interface
 import Vive.Compiler.Correspondence.Marked.Body.Transfer
-import Vive.Compiler.Correspondence.Marked.Body.Loop
+import Vive.Compiler.Correspondence.Marked.Body.Repetition
+import Vive.Compiler.Correspondence.Marked.Markers
 
 /-! Interpret ownership-relevant source effects before lexical lowering.
 Branches select their own scopes. Both an explicit error and a propagated
@@ -28,23 +29,38 @@ def block (c : Expression.Source) (stmts : List Surface.Stmt) : Action Unit := d
   | .ret site (some e) => returns c site (← eval c e)
   | .usingOwner pol name e => use c pol name e
   | .bind n _ e => bindName n (← eval c e)
+  | .unpack _ ns e => unpackRecord c ns (← eval c e)
   | .assign n e => assign n.text (← eval c e)
   | .transfer tok => loopTransfer tok.text
-  | .count name endpoint body => counted c name endpoint.site (← eval c endpoint) (block c body.toList)
+  | .loop pred body =>
+    unless pred matches .boolean _ false do
+      let check := condition c pred
+      let work := block c body.toList
+      if singlePass body then stepWhile check work (missing "unexpected backedge")
+      else
+        let ports := (← readResult (interface c)).ports
+        loopWhile ports pred.site (Surface.Lowering.writes body) (whileBound c pred) check work
+  | .count name endpoint body =>
+    let v ← eval c endpoint
+    let bound ← endpointBound c endpoint.site
+    let n ← word v
+    let ports := (← readResult (interface c)).ports
+    let work := block c body.toList
+    loopCount ports name n (Surface.Lowering.writes body) work (iterations bound 0 n name work)
   | .assignField n name e =>
     let value ← eval c e
     assign n.text (← setField c.types name.text (← lookup n.text) value)
   | .patternBind t ns e failure =>
-    unless ← pattern c.types t ns (← eval c e) do inScope <| block c failure.toList
+    unless ← pattern c t ns (← eval c e) do inScope <| block c failure.toList
   | .branch expr y n =>
-    if ← truth (← eval c expr) then inScope <| block c y.toList
+    if ← condition c expr then inScope <| block c y.toList
     else inScope <| block c n.toList
   | .matchValue _ e arms =>
     inScope do
       let value ← eval c e
       let mut hit := false
       for arm in arms.toList.attach do
-        if ← pattern c.types arm.val.1 arm.val.2.1 value then
+        if ← pattern c arm.val.1 arm.val.2.1 value then
           block c arm.val.2.2.toList
           hit := true
           break
@@ -71,27 +87,38 @@ structure Procedure where
   ports : Ports
   script : Script
 
-def read (c : Expression.Source) (records : List Record := []) : Result Procedure := do
+def read (c : Expression.Source) (records : List Record := []) (counts : Counts := .expanded) : Result Procedure := do
   let .function fn := c.fn.decl.value | throw "requires a function"
   let .statements stmts := fn.body | throw "requires a statement body"
   let frame ← interface c
   let body := do
     entry c frame
     block c stmts.toList
-  return ⟨frame.ports, body.run {records} (fun _ _ => .unsupported "body without return")⟩
+  return ⟨frame.ports, body.run {records,counts} (fun _ _ => .unsupported "body without return")⟩
 
 structure Certificate (c : Expression.Source) (q : CheckedProc) (scope : Scope := none) where
   body : Procedure
-  parsed : read c scope.records = .ok body
+  counts : Counts
+  parsed : read c scope.records counts = .ok body
   checked : Validation q (body.script.protocol body.ports 0) scope
 
 /-- Every covered path checks the caller's prefix and its exit. -/
-def certify (c : Expression.Source) (q : CheckedProc) (scope : Scope := none) : Result (Certificate c q scope) := do
-  match h : read c scope.records with
+def certifyAt (c : Expression.Source) (q : CheckedProc) (scope : Scope) (mode : Counts) :
+    Result (Certificate c q scope) := do
+  match h : read c scope.records mode with
   | .error why => throw why
   | .ok body =>
     let valid ← validate q (body.script.protocol body.ports 0) scope
-    return ⟨body, h, valid.down⟩
+    return ⟨body,mode,h,valid.down⟩
+
+def phases (c : Expression.Source) (q : CheckedProc) (scope : Scope) (why : String) :
+    Result (Certificate c q scope) :=
+  if hasCount c then certifyAt c q scope .phases else .error why
+
+def certify (c : Expression.Source) (q : CheckedProc) (scope : Scope := none) : Result (Certificate c q scope) :=
+  match certifyAt c q scope .expanded with
+  | .ok cert => .ok cert
+  | .error why => phases c q scope why
 
 open Reference
 

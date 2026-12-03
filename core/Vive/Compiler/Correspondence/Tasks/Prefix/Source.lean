@@ -38,7 +38,7 @@ private def demand (c : Expression.Source) (root : Nat) (extent : Surface.Token)
   let some pos := args.findIdx? (· matches .window ..) | throw "missing window argument"
   unless layout.inputs.size == args.size && layout.inputs.all (fun slots => slots.size == 1) do
     throw "expected one slot per worker input"
-  return ⟨⟨target,pos⟩,⟨start,stop⟩,←args.toList.mapM (capture c extent)⟩
+  return ⟨⟨target,pos⟩,⟨start,stop⟩,←args.toList.mapM (capture c extent),layout.outputs.toList⟩
 
 /-- Comparisons for an unsigned declared domain, omitting the
     endpoints already guaranteed by the word representation. -/

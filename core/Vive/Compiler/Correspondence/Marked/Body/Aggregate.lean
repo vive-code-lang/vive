@@ -68,7 +68,7 @@ private def layout (types : TypeEnv) (ty : Ty) := readResult (layoutOf types ty)
 
 def width (types : TypeEnv) (ty : Ty) : Action Nat := Layout.width <$> layout types ty
 
-private def tagged (n tag : Nat) (payload : List Atom) :=
+def tagged (n tag : Nat) (payload : List Atom) :=
   .literal tag.toUInt64 :: payload ++ List.replicate (n - 1 - payload.length) (.literal 0)
 
 def lanes (types : TypeEnv) (ty : Ty) : Datum → Action (List Atom)
@@ -106,13 +106,13 @@ def variant (types : TypeEnv) (ty : Ty) (tag : Nat) (values : List Datum) : Acti
   let args ← flatten types fields.toList values
   return .packed ty (tagged (← width types ty) tag args)
 
-def active (c : Expression.Source) (site : Site) (cause : Cause) (value : Datum) : Action Datum := do
+def activeCopy (c : Expression.Source) (site : Site) (cause : Cause) (value : Datum) : Action Datum := do
   let data ← match value with
     | .packed ty vs => decode c.types ty vs
     | other => pure other
   activeResult c site cause data
 
-private def unpack (types : TypeEnv) (fields : List Ty) (values : List Atom) : Action (List Datum) := do
+def unpack (types : TypeEnv) (fields : List Ty) (values : List Atom) : Action (List Datum) := do
   let mut rest := values
   let mut result := []
   for t in fields do

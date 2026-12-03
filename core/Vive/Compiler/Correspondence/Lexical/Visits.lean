@@ -78,22 +78,26 @@ private theorem follow : Region.cases (Region.seq (.pure exitScope) rest) (.pure
 /-- The endpoint is evaluated once. Its value determines all subsequent
     tests even when the body writes the source of that endpoint. -/
 theorem run_iff (ok : Preserves body) : run n bound body rest vars trace out ↔
+    (∃ ws, (bound.eval vars).Early trace ws ∧ out = publishNow ws) ∨
     ((bound.eval vars).Run trace none ∧ out = .inr (.answer none)) ∨
       ∃ u before during after_ xs full y, (bound.eval vars).Run before (some u) ∧
         Scan n u body 0 vars xs full during y ∧ Region.cases rest (.pure Sum.inr) (clean y) after_ out ∧
         trace = before ++ during ++ after_ := by
   constructor
   · rintro ⟨_,_,_,r,s,rfl⟩
-    obtain ⟨x,e,rfl⟩ := (Computation.run_map _ _).mp r
-    cases x with
-    | none => obtain ⟨rfl,rfl⟩ := s; exact .inl ⟨by simpa using e,rfl⟩
-    | some u =>
-      obtain ⟨y,_,_,repeat_,finish_,rfl⟩ := s
-      obtain ⟨xs,full,r⟩ := (repeat_iff (u := u) ok (Nat.zero_le _)).mp repeat_
-      exact .inr ⟨u,_,_,_,xs,full,y,e,r,follow.mp finish_,(List.append_assoc ..).symm⟩
-  · rintro (⟨e,rfl⟩|⟨u,a,b,c,xs,full,y,e,r,f,rfl⟩)
-    · exact ⟨.inr (.answer none),trace,[],(Computation.run_map _ _).mpr ⟨none,e,rfl⟩,⟨rfl,rfl⟩,by simp⟩
-    · exact ⟨.inl (frame n u 0 vars),a,b++c,(Computation.run_map _ _).mpr ⟨_,e,rfl⟩,
+    rcases (Computation.run_handle _ _ _).mp r with ⟨x,e,rfl⟩|⟨ws,early,rfl⟩
+    · right
+      cases x with
+      | none => obtain ⟨rfl,rfl⟩ := s; exact .inl ⟨by simpa using e,rfl⟩
+      | some u =>
+        obtain ⟨y,_,_,repeat_,finish_,rfl⟩ := s
+        obtain ⟨xs,full,r⟩ := (repeat_iff (u := u) ok (Nat.zero_le _)).mp repeat_
+        exact .inr ⟨u,_,_,_,xs,full,y,e,r,follow.mp finish_,(List.append_assoc ..).symm⟩
+    · obtain ⟨rfl,rfl⟩ := s; exact .inl ⟨ws,by simpa using early,rfl⟩
+  · rintro (⟨ws,early,rfl⟩|⟨e,rfl⟩|⟨u,a,b,c,xs,full,y,e,r,f,rfl⟩)
+    · exact ⟨publishNow ws,trace,[],(Computation.run_handle _ _ _).mpr (.inr ⟨ws,early,rfl⟩),⟨rfl,rfl⟩,by simp⟩
+    · exact ⟨.inr (.answer none),trace,[],(Computation.run_handle _ _ _).mpr (.inl ⟨none,e,rfl⟩),⟨rfl,rfl⟩,by simp⟩
+    · exact ⟨.inl (frame n u 0 vars),a,b++c,(Computation.run_handle _ _ _).mpr (.inl ⟨_,e,rfl⟩),
              ⟨y,b,c,r.repeats ok,follow.mpr f,rfl⟩,List.append_assoc ..⟩
 
 end Count

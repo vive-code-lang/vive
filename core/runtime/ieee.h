@@ -87,6 +87,15 @@ VV_IEEE_BITCAST uint64_t vv_ieee_bits64(double value) {
 #undef VV_IEEE_BITCAST
 #endif
 
+/* GCC can sink arithmetic past a later refusal even with rounding-math.
+   Keep its status effects at the call site when the result becomes dead.
+   Let the compiler choose a register, memory or an immediate operand. */
+#if defined(__GNUC__) && !defined(__clang__)
+#define VV_IEEE_OBSERVE(value) __asm__ __volatile__("" : : "g"(value))
+#else
+#define VV_IEEE_OBSERVE(value) ((void)(value))
+#endif
+
 /* Scope contraction to a single authored ambient expression. */
 #if defined(__clang__)
 #define VV_IEEE_CONTRACT_BEGIN _Pragma("STDC FP_CONTRACT DEFAULT")

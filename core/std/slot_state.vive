@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# Install once at slot zero. Refusal consumes the new item and keeps any resident.
+fn state_install<T>(edit handle:slots<T>, take item:T)
+  if try slots.reserve(handle, 1)
+    if try slots.put(handle, 0, item) return
+  drop(item)
+  fail

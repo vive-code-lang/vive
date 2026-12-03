@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Lanes.Render
 import Vive.C.Word
+import Vive.IEEE
 import Vive.Core.WordNarrow.Shift
 
 namespace Vive.Core.Native.SignedLanes
@@ -123,8 +124,21 @@ private def shift32? (plan : Plan p) (node : Term) : Option (Value × UInt64) :=
 def needsShift32 (plan : Plan p) : Bool :=
   (ranges? plan).isSome && plan.body.terms.any ((·.isSome) ∘ shift32? plan)
 
+/-- Every integer up to twice the implicit leading bit is exact in binary64.
+    Prefer a signed input when the proven nonnegative bound fits it. -/
+def binary64Input? (upper : Nat) : Option WordRep :=
+  if upper < 2^31 then some .signed32
+  else if upper < UInt32.size then some .unsigned32
+  else if upper ≤ 2 * IEEE.Precision.binary64.unit then some .word
+  else none
+
 private def narrow? (s : Syntax) (plan : Plan p) (cap : Value → Nat)
     (rep : WordRep) (node : Term) : Option String := do
+  if let .scalar (.ofWord .binary64 a) := node then
+    let repr ← binary64Input? (cap a)
+    let ty := match repr with
+      | .signed32 => "int32_t" | .unsigned32 => "uint32_t" | .word => "int64_t"
+    return s.scalar (.ofWord .binary64 s!"(({ty})({s.value plan a}))")
   let .binary op a b := node | none
   if op matches .shr then
     guard (fitsShift32 cap a b)
@@ -143,8 +157,8 @@ private def narrow? (s : Syntax) (plan : Plan p) (cap : Value → Nat)
     at either width. An arithmetic shift additionally needs a signed input
     bound. Other operations consume their original full-width operands. -/
 def bind (ranges : Option WordRanges) (s : Syntax) (plan : Plan p) (cap : Value → Nat)
-    (bounds : StoredWord.Bounds) (i : Nat) (node : Term) (choice : Option String) : String :=
-  let bits := storageBits (StoredWord.decode bounds[i]!)
+    (bounds : StoredWord.Bounds) (i : Nat) (node : Term) (choice : Option String) (minBits : Nat) : String :=
+  let bits := max minBits (storageBits (StoredWord.decode bounds[i]!))
   let rep := ranges.elim .word fun rs => (Value.term i).wordRep rs
   let width := if rep == .signed32 then 32 else bits
   let expr := match choice.orElse (fun _ => narrow? s plan cap rep node) with
