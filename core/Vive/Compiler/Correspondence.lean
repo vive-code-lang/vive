@@ -5,6 +5,7 @@ import Vive.Compiler.Correspondence.Progress
 import Vive.Compiler.Correspondence.Unpack
 import Vive.Compiler.ProofReport
 import Vive.Surface.Annotation
+import Vive.Compiler.Correspondence.Lexical
 
 /-! Optional translation validation for the actual inputs of a coverage query.
     Keep the entry's source claims separate from the whole graph's link claim. -/
@@ -104,6 +105,18 @@ private def sourceSafety (checks : ProofReport.EntryChecks graph root) : Option 
     (assumptions ++ ["Each provider gives the expected output shapes and balances incoming and outgoing assets"]))
   else none
 
+/-- The scalar statement model starts with the resolved source syntax.
+    Its unbounded loop relation is independent of the generated commands. -/
+private def lexical (source : Expression.Source) (q : CheckedProc) : Value :=
+  match Lexical.certify source q with
+  | .error reason => unsupported q.decl reason
+  | .ok _ => proved ["Lexical.Certificate.exec_iff","Lexical.Certificate.backward"]
+    ["Each finite lexical result or refusal is possible exactly when the selected Reference worker returns it",
+     "Domain checks, mutable bindings, lexical scopes, branches and while iterations follow the resolved statements",
+     "Each completed Reference run preserves memory and provider state. Refusal leaves the result slot vacant"]
+    ["Resolved scalar statements and their original nominal type annotations",
+     "One word per parameter, in declaration order, and a vacant result slot. Out-of-domain words refuse"]
+
 private def sourceClaims (transitive : Bool) (source : Result Authored) (input graph : Checked)
     (named : Selection.Names) (q : CheckedProc) (checks : ProofReport.EntryChecks graph q.decl.name) :
     List (String × Value) := Id.run do
@@ -132,7 +145,7 @@ private def sourceClaims (transitive : Bool) (source : Result Authored) (input g
         if transitive then expanded true else match Values.certify c input graph named q with
           | .ok _ => expanded false
           | .error e => bad e
-    return if c.adapter?.isSome then rows else ("sourceTyping",typed) :: rows
+    return if c.adapter?.isSome then rows else ("sourceTyping",typed) :: ("sourceLexical",lexical c q) :: rows
   | .ok (.framed s) =>
     if let .error e := Frame.contract s q then return ("sourceContract",fail e) :: bad e
     let sig := match checks.types with

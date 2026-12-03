@@ -365,6 +365,8 @@ private partial def statements (xs : Array Stmt) : Emit Bool := do
   let mut falls := true
   for st in xs do
     unless falls do problem st.site "S_UNSUPPORTED" "unreachable statement"
+    if (← get).observed.isSome then
+      modify fun b => {b with observed := b.observed.map fun o => {o with starts := o.starts.push (st.site.key,b.lines.size)}}
     if (← read).hasOwners then
       if let some alive ← Ownership.emitStatement? value statements publish st then
         falls := alive
