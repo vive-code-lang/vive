@@ -2,6 +2,7 @@
 import ViveProofs.Effects.Authority
 import ViveProofs.Scheduling.Scope.Windows.Frontend
 import ViveProofs.Scheduling.Scope.Transfers
+import ViveProofs.Scheduling.Scope.Usage
 
 /-! S-TASK-001. Inference traverses each task scope in a function's
     statement tree. A successful scope has a parsed launch prefix,
