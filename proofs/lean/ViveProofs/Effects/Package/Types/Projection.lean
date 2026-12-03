@@ -42,15 +42,20 @@ private theorem select {xs : List α} {ys : List β} {r : α → β → Prop} {l
         exact Ordered.cons.mpr ⟨match_,ih tail⟩
       · simpa [List.filter_cons,eq,keep_] using ih tail
 
-theorem selected (h : Paired (Position s m) (f : Member).params xs) :
-    Paired (Position s m) (available r f) (remaining (labels r) xs) := by
-  have pair : Ordered (Position s m) (available r f).toList (remaining (labels r) xs).toList := by
+theorem filtered {read : ParamDecl → Input → Prop} (h : Paired read (f : Member).params xs)
+    (label : ∀ p x, read p x → p.name.text = x.label) :
+    Paired read (available r f) (remaining (labels r) xs) := by
+  have pair : Ordered read (available r f).toList (remaining (labels r) xs).toList := by
     simp only [available,remaining,Array.toList_filter]
     apply select ?_ h.lists
     intro p x pos
     change (!(labels r).contains p.name.text) = !(labels r).contains x.label
-    rw [pos.label]
+    rw [label _ _ pos]
   simpa using pair.arrays
+
+theorem selected (h : Paired (Position s m) (f : Member).params xs) :
+    Paired (Position s m) (available r f) (remaining (labels r) xs) :=
+  filtered h (fun _ _ pos => pos.label)
 
 theorem forwarded (src : Position s r.owner p x) (arg : Argument s m r p q)
     (coh : Coherent s) (owner : Known s r.owner) (local_ : Known s m) : Position s m q x := by

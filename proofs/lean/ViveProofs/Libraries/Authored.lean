@@ -3,6 +3,7 @@ import ViveProofs.Libraries.Authored.Report
 import ViveProofs.Libraries.Authored.Chunks
 import ViveProofs.Libraries.Authored.Boxed
 import ViveProofs.Libraries.Authored.Linked
+import ViveProofs.Libraries.Authored.LinkedOwned
 
 /-!
 # Authored Core library contracts
@@ -126,6 +127,16 @@ obtains the entries with one further attempt. `Navigation.roundTrip`
 checks cursor creation, current-item loans, arbitrary direction
 changes and recovery of the owner. Moving past an end yields a
 persistent exhausted focus.
+
+`Linked.mutating` selects the mutable iterator family. In each
+successful step, the visitor owns a list with one vacant slot,
+and the caller receives that slot’s former occupant. The next
+call fills the same slot. `Mutating.prefixResult` allows arbitrary
+replacement values and early close, retaining the original
+unvisited segment. `Mutating.map` proves that a complete walk
+returns the pointwise replacement of the original logical list
+in its original order, for any mix of ends. `identity` recovers
+the exact initial arena when each item is returned unchanged.
 
 The `specialization` field answers a compiler question. `Closed.infer`
 reads the named procedure from `Inventory.checked` before specialization
