@@ -1,8 +1,14 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Diagnostics.Host
+import ViveProofs.Diagnostics.Admission
 
 /-!
-# VC-018. Where did a fault occur?
+# VC-018. Where did a diagnostic originate?
+
+`fromFiles_error_iff` attributes a rejected snapshot to its first
+failing stage, with the exact text the compiler issued. For concurrent
+module reads or batches of framed bodies, `modules_error_iff` and
+`orderedMap_error_iff` identify the first failure in input order.
 
 `Diagnostics.certify files root` loads the captured declarations and checks
 the graph used by the Reference host, including its private symbols.
