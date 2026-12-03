@@ -25,7 +25,10 @@ keeps the stored value. A refused request retains the original table.
 loop, proving that every remaining key is reachable even in wrapped
 clusters. The two pair-returning forms publish the same ordered words.
 Their transport proofs distinguish a direct query from a loan of a
-fresh snapshot and verify that both temporary slots are released. See `checks/WordMap.lean`
+fresh snapshot and verify that both temporary slots are released.
+`WordMap.certifyIteration` covers all seven owning iterator and
+drain operations, including recovery of an empty map, intact refusal
+on a nonempty drain and complete disposal of the remaining pairs. See `checks/WordMap.lean`
 for a client of the public provider bindings.
 
 For S-LIBRARY-042, `ViveProofs.Libraries.Bytes.certifyFill` and

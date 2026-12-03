@@ -9,6 +9,13 @@ open ViveProofs Vive.Core.Reference.Library.WordMap
 run_cmd
   let source := "module maps;
 import std.hashmap as h;
+pub drain(take m:h.Map)->Result[h.Drain,h.Map] { return h.drain(m); }
+pub drain_len(view d:h.Drain)->Result[h.Count,h.Refused] { return h.drain_len(d); }
+pub drain_finish_empty(take d:h.Drain)->Result[h.Map,h.Drain] { return h.drain_finish_empty(d); }
+pub release_drain(take d:h.Drain)->Result[h.Done,h.Done] { return h.release_drain(d); }
+pub into_iter(take m:h.Map)->Result[h.MapInto,h.Map] { return h.into_iter(m); }
+pub into_len(edit i:h.MapInto)->Result[h.Count,h.Refused] { return h.into_len(i); }
+pub release_into(take i:h.MapInto)->Result[h.Done,h.Done] { return h.release_into(i); }
 pub remove(edit m:h.Map,k:h.Key)->Result[h.Value,h.Empty] { return h.remove(m,k); }
 pub take_entry(edit m:h.Map,k:h.Key)->h.Removal { return h.take_entry(m,k); }
 pub remove_entry(edit m:h.Map,k:h.Key)->h.Removal { return h.remove_entry(m,k); }
@@ -33,6 +40,9 @@ pub release(take m:h.Map)->Result[h.Done,h.Done] { return h.release(m); }"
   IO.println s!"std.hashmap.init: at most {init.worker.steps} Reference instructions"
   let clear ← IO.ofExcept <| select "clear" >>= Libraries.WordMap.inspectClear
   IO.println s!"std.hashmap.clear: {clear.worker.cost.fixed} + {clear.worker.cost.rate} per resident"
+  for q in Iteration.Operation.all do
+    discard <| IO.ofExcept <| select q.name >>= fun x => Libraries.WordMap.inspectIteration x q
+    IO.println s!"std.hashmap.{q.name}: exact owner transfer and disposition"
   for q in Remove.Operation.all do
     discard <| IO.ofExcept <| select q.name >>= fun x => Libraries.WordMap.inspectRemove x q
     IO.println s!"std.hashmap.{q.name}: exact single-key removal"
