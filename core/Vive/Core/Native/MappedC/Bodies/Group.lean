@@ -22,8 +22,11 @@ structure Inventory where
   schema : Schema
   unit : Body.Unit
 
+def withSchema (graph : Checked) (schema : Schema) (texts : List String) : Inventory :=
+  ⟨graph,schema,Body.parseUnit texts⟩
+
 def inventory (graph : Checked) (binding : HostView.C.Binding) (texts : List String) : Inventory :=
-  ⟨graph,⟨graph.records,binding⟩,Body.parseUnit texts⟩
+  withSchema graph ⟨graph.records,binding⟩ texts
 
 def Inventory.lookup (u : Inventory) (k : Key) : Option Context := do
   return Context.prepare u.graph (← u.graph.findProc? k.1) (← Body.find u.unit k.2)
@@ -69,12 +72,12 @@ structure Valid (u : Inventory) (keys : List Key) (w : Context) : Prop where
   internal : w.proc.decl.nativeLeaf.isNone
   start : w.worker.entry = C.label 0
   accepts : w.next 0 (inputs w.proc)
-  sites : ∀ pc, pc < w.proc.code.size → PairAt u keys w pc
+  sites : ∀ pc, w.active pc → PairAt u keys w pc
 
 def validate (u : Inventory) (keys : List Key) (w : Context) : Result (PLift (Valid u keys w)) := do
   if h : w.layout u.schema ∧ w.proc.decl.nativeLeaf.isNone ∧ w.worker.entry = C.label 0 ∧ w.next 0 (inputs w.proc) then
-    let table ← ScalarC.Workers.each (checkPair u keys w) (List.range w.proc.code.size)
-    return ⟨⟨h.1,h.2.1,h.2.2.1,h.2.2.2,fun i inside => table.down i (List.mem_range.mpr inside)⟩⟩
+    let table ← ScalarC.Workers.each (checkPair u keys w) w.labels
+    return ⟨⟨h.1,h.2.1,h.2.2.1,h.2.2.2,fun i inside => table.down i (Context.considered inside)⟩⟩
   else throw s!"{w.proc.decl.name}: unsupported C worker signature or entry"
 
 private def callees (w : Context) : List Key :=

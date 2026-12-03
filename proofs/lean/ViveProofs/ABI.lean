@@ -3,7 +3,7 @@ import ViveProofs.ABI.Publication
 import ViveProofs.ABI.Routes
 import ViveProofs.ABI.Exports
 import ViveProofs.ABI.Document
-import ViveProofs.ABI.Mapped.Host
+import ViveProofs.ABI.Mapped.Host.Optimization
 import ViveProofs.ABI.Packages.Execution
 
 /-! # Public native calling conventions
@@ -44,4 +44,6 @@ wrapper and `runHostObserved` agree on those inputs.
 `Mapped.Host.certifyGenerated` applies to the default C layout.
 `Export.declarations` locates each required member declaration in
 the unit and its public header, including recursively reached
-records. The coverage report uses `renderedHost`. -/
+records. `Host.verifyFiles` also tries a checked optimizer link,
+and `Host.answers_iff` compares finite replies with independent
+budgets. The coverage report uses `renderedHost`. -/
