@@ -11,7 +11,7 @@ import ViveProofs.Inference.Templates.Packed
 import ViveProofs.Inference.Templates.Original
 import ViveProofs.Inference.Templates.Purity.Sites
 import ViveProofs.Inference.Package.Archive.Producer
-import ViveProofs.Inference.Package.Workers.Inputs
+import ViveProofs.Inference.Package.Workers.Linked
 import ViveProofs.Inference.Package.Workers.Required
 import ViveProofs.Inference.Templates.Termination
 
@@ -150,7 +150,10 @@ import ViveProofs.Inference.Templates.Termination
 
     `Package.Workers.load_iff` identifies exactly which external
     units join the consumer's sources and which public schemes
-    receive consumer-specific symbols. `Templates.checkUnits_instances`
+    receive consumer-specific symbols. `Workers.transmitted` follows the
+    original archived declaration through this load, proving its
+    complete header is preserved at the canonical package key.
+    `Templates.checkUnits_instances`
     carries the entire typed instance report through the ordinary
     effects and ownership pipeline. `Workers.arguments_iff` shows
     that its physical naming function distinguishes exactly the

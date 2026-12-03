@@ -217,6 +217,14 @@ it returned. [Payload decision](../../proofs/lean/ViveProofs/Inference/Package/P
 tables throughout a package's module scope. Each definition
 contributes its canonical public name. Each external definition
 also contributes one linked source unit in table traversal order.
+`Workers.transmitted` follows a published declaration from its
+original source window into that singleton unit. `Workers.linked_iff`
+characterizes the successful link exactly by the scoped body rewrite.
+The declaration receives its defining package key. Its binder and
+all of its parameter and result tokens are preserved, including
+fixed intrinsic Bool positions. [Linked
+header](../../proofs/lean/ViveProofs/Inference/Package/Workers/Headers.lean) · [Definition transport](../../proofs/lean/ViveProofs/Inference/Package/Workers/Linked.lean)
+
 `Templates.checkUnits_instances` retains the entire instance
 report, including exact nominal types and request locations, after
 effects and ownership checking. `Workers.request` identifies the
