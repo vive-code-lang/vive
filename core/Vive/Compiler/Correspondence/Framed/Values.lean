@@ -108,11 +108,11 @@ def term (e : Expr) : Term :=
     put n.toSite dst (← name n.text)
   | .literal site n => scalar e fun dst => put site dst (toString n)
   | .boolean site b => scalar e fun dst => assignBool site dst b
-  | .field base _ => scalar e (readPlace e (term base).toInput none)
+  | .field base _ => selection e (term base) none
   | .index (.call t args) site i =>
     let given := args.map fun a => (term a).toInput
     scalar e (readPacked site t.text given.toList (term i).toInput)
-  | .index base _ i => scalar e (readPlace e (term base).toInput (some (term i).toInput))
+  | .index base _ i => selection e (term base) (some (term i).toInput)
   | .unary t arg => unary e t (term arg)
   | .binary t lhs rhs => binary e t (term lhs) (term rhs)
   | .call t args => invokeTerm e t (args.map term).toList
@@ -146,5 +146,42 @@ def applyCall? (e : Expr) (dest : Option (List Destination)) : Read Bool := do
   let given := args.toList.map fun e => (term e).toInput
   discard <| callee.bind given dest
   return true
+
+theorem term_written (e : Expr) : (term e).term = e := by
+  rw [term.eq_def]
+  split <;> try rfl
+  all_goals
+    first | unfold unary | unfold binary | unfold invokeTerm
+    dsimp only
+    repeat' first | rfl | split
+
+
+def PlacePath.coordinates : PlacePath → List Expr
+  | .root .. => []
+  | .index p _ i _ => p.coordinates ++ [i]
+
+private theorem PlacePath.project_indices (p : PlacePath) : (p.project f).coordinates = p.coordinates := by
+  cases p <;> rfl
+
+private theorem index_coordinates (hit : PlacePath.parse e = some path) :
+    (term (.index e at_ i)).coordinates = (term e).coordinates.push (term i).toInput := by
+  rw [term.eq_def]
+  cases e <;> first | rfl | contradiction
+
+/-- Nested reads and writes take their coordinates in the original
+    lexical order, before deciding which required a saved value. -/
+theorem path_coordinates (hit : PlacePath.parse e = some path) :
+    (term e).coordinates.toList.map Input.term = path.coordinates := by
+  induction e using PlacePath.parse.induct generalizing path with
+  | case1 n => cases hit; rw [term.eq_def]; rfl
+  | case2 e k ih =>
+    obtain ⟨p,seen,rfl⟩ := Option.map_eq_some'.mp hit
+    rw [PlacePath.project_indices,term.eq_def]
+    exact ih seen
+  | case3 e s i ih =>
+    obtain ⟨p,seen,rfl⟩ := Option.map_eq_some'.mp hit
+    rw [index_coordinates seen]
+    simp [PlacePath.coordinates,ih seen,term_written]
+  | case4 => simp [PlacePath.parse] at hit
 
 end Vive.Compiler.Correspondence.Framed

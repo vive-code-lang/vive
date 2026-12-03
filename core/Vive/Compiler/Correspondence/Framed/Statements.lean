@@ -96,6 +96,7 @@ private def localPlace (x : Local) : Read Unit := do
 
 private def write (site : Site) (target e : Expr) : Read Unit := do
   let target := match target with | .propagate _ inner => inner | _ => target
+  if ← replaceCell? site (term target) (term e).toInput then return
   match target with
   | .index (.call t #[order]) _ offset =>
     let endian ← hold order (← word order) (mayWrite offset || mayWrite e)
@@ -104,7 +105,6 @@ private def write (site : Site) (target e : Expr) : Read Unit := do
     packed site t.text endian.saved fun base fmt =>
       effect site "bytes.write" [base, i, fmt, v] .propagate
   | .index base _ offset =>
-    if ← replaceCell? site base (term offset).toInput (term e).toInput then return
     let (root, fields) ← address base
     let (i, v) ← pair offset e
     match fields with

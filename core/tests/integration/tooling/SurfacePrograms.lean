@@ -341,6 +341,13 @@ pub fn run(n:word) -> result:word {
   return total;
 }"
   framedEdits (fileCatalog nested ranges) ranges [("run", "2", "3"), ("_closure_3_run_0", "1", "2")]
+  let input ← Source.load "tests/integration/object_views/access.vive"
+  let views ← IO.ofExcept (Compiler.fromFiles input)
+  framedEdits (fileCatalog input views) views [("update_batch", "1", "0"), ("nested_edit", "inner", "0")]
+  let entries ← Source.load "tests/integration/native_assembly/segments.vive"
+  let segments ← IO.ofExcept (Compiler.fromFiles entries)
+  framedEdits (fileCatalog entries segments) segments [("read_word", "u32le", "u32be")]
+
   let rows ← Source.load "tests/integration/source_forms/table_rows/caller.vive"
   let tables ← IO.ofExcept (Compiler.fromFiles rows)
   framedEdits (fileCatalog rows tables) tables [("caller", "letters", "values")]
