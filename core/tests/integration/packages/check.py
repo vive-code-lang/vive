@@ -609,6 +609,38 @@ fn rotate(a b:f32) -> result:f32
     assert rotate(0x7f800001, 0x80000000, ctypes.byref(result))
     assert result.value == 0x7f800001
 
+    # A host starts with empty banks. Editing the caller to save a word
+    # changes the move in its unchanged callee too.
+    class Item(ctypes.Structure):
+        _fields_ = [("value", ctypes.c_uint64)]
+
+    product = """places: word
+record Item repr C value:word derive copy forget
+private fn relay(take src:Item) -> dst:Item
+  move src dst
+fn rotate(take src:Item) -> dst:Item
+"""
+    call = "  invoke relay src dst ?\n"
+    saved = "  save src 42\n" + call + """  let got:word
+  restore got dst else undo
+  eq got 42 else undo
+  return
+  undo:
+  drop(dst)
+  fail
+"""
+    for name, body in [("plain", call), ("saved", saved)]:
+        (src/"lib.vive").write_text(product + body)
+        report = invoke(src, work/"banks-cache", "emit", "-o", work/f"{name}-product")
+        assert bool(report["runtime"]) == (name == "saved"), report
+        library = work/f"{name}.so"
+        invoke(src, work/"banks-cache", "build", "-o", library)
+        move = ctypes.CDLL(str(library)).vive_rotate
+        move.argtypes = [Item, ctypes.POINTER(Item)]
+        move.restype = ctypes.c_bool
+        result = Item()
+        assert move(Item(13), ctypes.byref(result)) and result.value == 13
+
 
 def loop_helpers(work):
     src = work/"repeated"
