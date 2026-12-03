@@ -35,8 +35,15 @@ theorem Family.estimates {b : Family} (h : includes r b.program.produces) :
   · exact src
 
 theorem Family.Closed.agree {b : Family} (ok : b.Closed) (runs : entails calls (actual b.graph policy oracle))
+    (routes : Routes.Transparent b.routes b.graph policy oracle calls)
     (upper : entails calls b.correct) (lower : b.offers calls r) :
     Agreement (b.imports d) b.graph policy oracle calls (b.accepts d ctx oracle calls r) ctx where
+  exits := fun imp ran => by
+    obtain ⟨_,_,_,_,_,_,rfl⟩ := ok.imported imp
+    exact Routes.returned runs ran
+  routes := fun imp => by
+    obtain ⟨_,_,_,_,_,_,rfl⟩ := ok.imported imp
+    exact routes
   runs := runs
   access := by
     intro name op v args a z value held

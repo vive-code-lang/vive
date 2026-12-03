@@ -106,7 +106,7 @@ def Interaction.read (w : Worker) (pc : Nat) (s : State) (key : Request) (ts : T
   match key with
   | .procedure name ports => do
     let d ← Dispatch.read w pc s (.procedure name ports) ts
-    return ⟨d.profile.result.options,d.next,d.issue⟩
+    return ⟨d.modes,d.next,d.issue⟩
   | .access root kind => do
     let q ← Query.read w.proc pc s root kind ts
     return ⟨q.modes,q.next,q.issue⟩

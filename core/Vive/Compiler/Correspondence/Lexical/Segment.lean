@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Interaction
+import Vive.Compiler.Correspondence.Lexical.Indirect
 import Vive.Compiler.Correspondence.Lexical.Prediction
 
 /-! Check a segment of the physical worker up to its next lexical
@@ -82,7 +82,7 @@ private def attempt (w : Worker) (read : Reify f post) (stops : List Nat) (job :
   | ⟨.here pc,s⟩ =>
     if Interaction.atPC w.proc pc then
       let ⟨.pending n args,h⟩ ← read j s.facts | throw s!"no source request at PC {pc}"
-      let d ← Interaction.read w pc s n args
+      let d ← Interaction.explore w pc s n args
       let next := fun r => Job.mk (j.reply (r.map List.length)) (d.next r) (minimum-1)
       return ⟨d.modes.map next,fun done =>
         requested h d (fun r hr => done (next r) (List.mem_map.mpr ⟨r,hr,rfl⟩))⟩

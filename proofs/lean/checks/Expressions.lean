@@ -77,3 +77,11 @@ run_cmd
   let some (_,some [7],final) := (Borrowed.Program.ofModule slice.front.checked).evaluate 2 "window" args mem
     | throwError "expected a successful store inside the slice"
   unless final.regions[0]!.data == #[99,8,7,71] do throwError "incorrect nested byte offset"
+
+  -- The imported callee checks the first word of the projected
+  -- interval. The generated frame restores the borrowed parent.
+  let words ← Vive.Source.load "../../surface/tests/libraries/word-spans/module-dag/right.vive"
+  let slice ← IO.ofExcept (Views.certifyFiles words "small")
+  let args : Borrowed.Actuals := [.view (.words #[256,23].toSubarray),.word 1,.word 2]
+  let some (_,some [23],_) := (Borrowed.Program.ofModule slice.front.checked).evaluate 2 "small" args {}
+    | throwError "incorrect projection into the imported callee"
