@@ -217,19 +217,25 @@ private def Checked.restrictionGraph (p : Checked) (policy : CallPolicy) : Resul
   let (direct,allEdges) ← CallPolicy.collectBodies policy native p.procs [] edges
   return ⟨native, direct, openMethods, allEdges⟩
 
+def CallPolicy.instanceEdges (p : Checked) (instances : List ProcInstance) : Result (List (ProcInstance × ProcInstance)) :=
+  let index := p.proceduresByName
+  instances.foldlM (fun edges inst => do
+    let calls ← p.indexedCallees index inst
+    return calls.foldl (fun acc callee => (inst,callee) :: acc) edges) []
+
+def CallPolicy.decisions (p : Checked) (instances : List ProcInstance) (direct : List String) :
+    Result (List (ProcInstance × Bool)) := do
+  if instances.isEmpty then return []
+  let edges ← instanceEdges p instances
+  let seed := Std.HashSet.ofList direct
+  let blocked := Std.HashSet.ofList (← dependents edges (instances.filter fun i => seed.contains i.name))
+  return instances.map fun i => (i, blocked.contains i)
+
 private def RestrictionGraph.resolve (g : RestrictionGraph) (p : Checked)
     (instances : List ProcInstance) : Result CallRestrictions := do
   let names ← dependents g.edges (g.openMethods ++ g.direct)
-  if instances.isEmpty then return {names, nativeTypes := g.nativeTypes}
-  let procs := p.proceduresByName
-  let mut concreteEdges := []
-  for inst in instances do
-    let some d := procs[inst.name]? | throw s!"unknown procedure '{inst.name}'"
-    let calls ← p.selectCallees (← d.calleesAt inst.types)
-    for callee in calls do concreteEdges := (inst, callee) :: concreteEdges
-  let direct := Std.HashSet.ofList g.direct
-  let blocked := Std.HashSet.ofList (← dependents concreteEdges (instances.filter fun i => direct.contains i.name))
-  return {names, nativeTypes := g.nativeTypes, instances := instances.map fun i => (i, blocked.contains i)}
+  let decisions ← CallPolicy.decisions p instances g.direct
+  return {names, nativeTypes := g.nativeTypes, instances := decisions}
 
 /-- Conditional permission is an obligation on the selected implementation. -/
 inductive EffectVerdict where
@@ -347,17 +353,18 @@ private theorem collect_closed {r : CallRestrictions} {qs : List CheckedProc}
 
 private theorem resolved_names {g : RestrictionGraph} (run : g.resolve p insts = .ok r) :
     dependents g.edges (g.openMethods ++ g.direct) = .ok r.names ∧
-      r.blocked = .ofList r.names ∧ r.nativeTypes = g.nativeTypes := by
+      r.blocked = .ofList r.names ∧ r.nativeTypes = g.nativeTypes ∧
+      CallPolicy.decisions p insts g.direct = .ok r.instances ∧ r.selected = .ofList r.instances := by
   unfold RestrictionGraph.resolve at run
   obtain ⟨names,found,run⟩ := Result.bind_ok run
-  repeat' first
-    | (cases Except.ok.inj run; exact ⟨found,rfl,rfl⟩)
-    | obtain ⟨_,_,run⟩ := Result.bind_ok run
-    | split at run
+  obtain ⟨_,decisions,run⟩ := Result.bind_ok run
+  cases Except.ok.inj run
+  exact ⟨found,rfl,rfl,decisions,rfl⟩
 
 private theorem graph_result {p : Checked} (issued : p.callRestrictions insts policy = .ok r) :
     ∃ g, p.restrictionGraph policy = .ok g ∧ dependents g.edges (g.openMethods ++ g.direct) = .ok r.names ∧
-      r.blocked = .ofList r.names ∧ r.nativeTypes = g.nativeTypes := by
+      r.blocked = .ofList r.names ∧ r.nativeTypes = g.nativeTypes ∧
+      CallPolicy.decisions p insts g.direct = .ok r.instances ∧ r.selected = .ofList r.instances := by
   unfold Checked.callRestrictions at issued
   obtain ⟨graph,built,issued⟩ := Result.bind_ok issued
   obtain ⟨_,solved,issued⟩ := Result.bind_ok issued
@@ -375,15 +382,16 @@ theorem Checked.restrictions_graph {p : Checked} (issued : p.callRestrictions in
     let methods := CallPolicy.Methods.collect p.methods
     r.blocked = .ofList r.names ∧ CallPolicy.native policy p = .ok r.nativeTypes ∧ ∃ seeds edges,
       CallPolicy.collectBodies policy r.nativeTypes p.procs [] methods.2 = .ok (seeds,edges) ∧
-      dependents edges (methods.1 ++ seeds) = .ok r.names := by
-  obtain ⟨g,built,closure,names,ty⟩ := graph_result issued
+      dependents edges (methods.1 ++ seeds) = .ok r.names ∧
+      CallPolicy.decisions p insts seeds = .ok r.instances ∧ r.selected = .ofList r.instances := by
+  obtain ⟨g,built,closure,names,ty,selected⟩ := graph_result issued
   dsimp only
   rw [ty]
   unfold Checked.restrictionGraph at built
   obtain ⟨_,native,built⟩ := Result.bind_ok built
   obtain ⟨⟨seeds,edges⟩,collected,built⟩ := Result.bind_ok built
   cases Except.ok.inj built
-  exact ⟨names,native,seeds,edges,collected,closure⟩
+  exact ⟨names,native,seeds,edges,collected,closure,selected⟩
 
 def CallRestrictions.Bound (r : CallRestrictions) (methods : MethodTable) : Prop :=
   ∀ n, n ∉ r.blocked → ¬ CallPolicy.Methods.Missing methods n ∧
@@ -391,7 +399,7 @@ def CallRestrictions.Bound (r : CallRestrictions) (methods : MethodTable) : Prop
 
 theorem Checked.restrictions_linked {p : Checked} (issued : p.callRestrictions insts policy = .ok r) :
     r.Closed policy p.procs ∧ r.Bound p.methods := by
-  obtain ⟨names,_,seeds,graph,run,closure⟩ := Checked.restrictions_graph issued
+  obtain ⟨names,_,seeds,graph,run,closure,_⟩ := Checked.restrictions_graph issued
   have member : ∀ a, a ∈ r.blocked ↔ a ∈ r.names := by
     intro a
     rw [names,Std.HashSet.mem_iff_contains,Std.HashSet.contains_ofList,List.contains_iff_mem]
