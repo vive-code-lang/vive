@@ -1,0 +1,109 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Cursor
+import ViveProofs.Grammar.Lexer.Locations
+import ViveProofs.Grammar.Lexical
+import ViveProofs.Text.Prefix
+
+/-! The fast decimal marker on a token selects the FLOAT spelling
+    class in a scanned input. Decimal integers contain only digits
+    and separators. A hexadecimal integer retains its 0x prefix. -/
+namespace ViveProofs.Parser
+open Vive.Surface
+open Grammar.Lexer
+open Grammar.Lexical (Floating)
+
+def DecimalSpelling (t : Token) := Floating t.text
+def Decimals (ts : Array Token) := ∀ t ∈ ts.toList, t.isDecimal → DecimalSpelling t
+
+private theorem not_contains (w : String) (k : Char) : w.contains k = false ↔ ∀ c ∈ w.toList, c ≠ k := by
+  have all := (Text.Suffix.start w).all (i := 0) (fun c => !(c == k))
+  simpa [String.contains,String.any] using all
+
+private theorem digit_absent (h : Digits false cs) {c : Char} (bad : ¬Digit false c) (neq : c ≠ '_') :
+    (String.mk cs).contains c = false := by
+  apply (not_contains _ _).mpr
+  rintro _ mem rfl
+  exact (Grammar.Lexical.decimal_chars h _ mem).elim bad neq
+
+private def marked (w : String) := ({(default : Token) with text := w}).isDecimal
+
+private theorem not_marked (h : Numeral cs) : marked (String.mk cs) = false := by
+  cases h with
+  | @hex cs _ =>
+    have pref : (String.mk ('0' :: 'x' :: cs)).startsWith "0x" := (Text.startsWith_iff _ _).mpr ⟨_,rfl⟩
+    simp [marked,Token.isDecimal,pref]
+  | decimal d =>
+    have a := digit_absent d (c := '.') (by decide) (by decide)
+    have b := digit_absent d (c := 'e') (by decide) (by decide)
+    have c := digit_absent d (c := 'E') (by decide) (by decide)
+    simp [marked,Token.isDecimal,a,b,c]
+
+private theorem contains_of_mem {w : String} (h : c ∈ w.toList) : w.contains c = true := by
+  by_cases bad : w.contains c = true
+  · exact bad
+  have no : w.contains c = false := Bool.eq_false_iff.mpr bad
+  exact ((not_contains w c).mp no c h rfl).elim
+
+private theorem marked_float (h : Floating w) : marked w := by
+  have digit : w.front.isDigit := by
+    obtain ⟨c,cs,eq,d⟩ := h.initial
+    have same : w = String.mk (c :: cs) := by rw [←eq]; rfl
+    rw [same]
+    change c.isDigit = true
+    simpa [Digit,Char.isDigit] using d
+  have noHex : w.startsWith "0x" = false := by
+    apply Bool.eq_false_iff.mpr
+    intro prefix_
+    obtain ⟨tail,eq⟩ := (Text.startsWith_iff _ _).mp prefix_
+    have x : 'x' ∈ w.toList := by rw [eq]; exact List.Mem.tail _ (.head _)
+    have forbidden : ¬Grammar.Lexical.FloatChar 'x' := by unfold Grammar.Lexical.FloatChar; decide
+    exact forbidden (h.alphabet _ x)
+  obtain ⟨_,mem,rfl | rfl | rfl⟩ := h.mark <;>
+    simp [marked,Token.isDecimal,digit,noHex,contains_of_mem mem]
+
+/-- Every EBNF float has the mark used by the production parser. -/
+theorem DecimalSpelling.marker (h : DecimalSpelling t) : t.isDecimal := marked_float h
+
+private theorem from_lexeme (h : Lexeme mode cs) (mark : marked (String.mk cs)) : Floating (String.mk cs) := by
+  cases cs with
+  | nil => exact (Lexeme.not_nil h).elim
+  | cons c cs =>
+    have first := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp mark).1).1
+    change c.isDigit = true at first
+    have d : Digit false c := by simpa [Char.isDigit,Digit] using first
+    cases h.as_number d with
+    | float _ spelling => exact spelling
+    | integer n =>
+      rw [not_marked n] at mark
+      contradiction
+
+private theorem from_token (h : tok.text = "<eof>" ∨ Lexeme mode tok.text.toList)
+    (mark : tok.isDecimal) : DecimalSpelling tok := by
+  change marked tok.text = true at mark
+  rcases h with end_ | spelling
+  · rw [end_] at mark
+    cases mark
+  · exact from_lexeme spelling mark
+
+theorem lex_decimals (input : lex path text line = .ok ts) : Decimals ts :=
+  fun _ h => from_token (lex_member input h)
+
+theorem lexMixed_decimals (input : lexMixed path text line = .ok ts) : Decimals ts :=
+  fun _ h => from_token (lexMixed_member input h)
+
+theorem Decimals.at (numbers : Decimals s.tokens) : (token s).isDecimal → DecimalSpelling (token s) := by
+  unfold token
+  cases hit : s.tokens[s.pos+0]? with
+  | some t => exact numbers _ (Array.mem_toList.mpr (Array.mem_of_getElem? hit))
+  | none =>
+    rw [Array.back!_eq_back?]
+    cases last : s.tokens.back? with
+    | none => intro h; cases h
+    | some t => exact numbers _ (Array.mem_toList.mpr (Array.mem_of_getElem? last))
+
+/-- At any cursor in a lexed array the marker and FLOAT spelling are
+    equivalent, including the read of the buffer's final token. -/
+theorem Decimals.iff (numbers : Decimals s.tokens) : (token s).isDecimal ↔ DecimalSpelling (token s) :=
+  ⟨numbers.at,DecimalSpelling.marker⟩
+
+end ViveProofs.Parser

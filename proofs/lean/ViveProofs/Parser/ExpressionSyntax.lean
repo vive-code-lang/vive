@@ -25,6 +25,7 @@ private theorem boolean (forms : Supplies g expressionShapes)
 
 theorem initial_syntax (read : Children g child) (blocks : Produces g (ref "block") body)
     (forms : Supplies g expressionShapes) (plain : PlainNames s)
+    (decimal : (token s).isDecimal → DecimalSpelling (token s))
     (h : Initial child body (keyword s) s e t) : Span s t ∧ Prefixed g s t := by
   unfold Initial at h
   split at h
@@ -52,6 +53,12 @@ theorem initial_syntax (read : Children g child) (blocks : Produces g (ref "bloc
     have form := (lit kw (by decide)).seq (exprList.seq (Syntax.literal close))
     exact ⟨(Span.advance.trans span).trans .advance,.start (form.grant (forms _ parens (by simp [expressionShapes])))⟩
   split at h
+  · rename_i mark
+    obtain ⟨_,rfl⟩ := h
+    have fl : Syntax g (Rule.token "FLOAT") s (advance s) :=
+      .lexical ((Grammar.Lexical.float_iff _).mpr (decimal mark))
+    exact ⟨.advance,.atom forms (fl.grant (forms _ _ (by simp [expressionShapes])))⟩
+  split at h
   · obtain ⟨n,v,_,rfl⟩ := h
     have int : Syntax g (Rule.token "INT") s (advance s) :=
       .lexical (Grammar.Lexical.integer_iff _ |>.mpr ⟨n,v⟩)
@@ -59,9 +66,9 @@ theorem initial_syntax (read : Children g child) (blocks : Produces g (ref "bloc
   · exact reference_syntax read forms plain h
 
 theorem term_syntax (read : Children g child) (blocks : Produces g (ref "block") body)
-    (forms : Supplies g expressionShapes) : Yields (Term child body) (Prefixed g) := by
-  rintro s x t plain ⟨_,_,start,ops⟩
-  obtain ⟨a,head⟩ := initial_syntax read blocks forms plain start
+    (forms : Supplies g expressionShapes) : Yields (LexicalTerm child body) (Prefixed g) := by
+  rintro s x t plain ⟨decimal,_,_,start,ops⟩
+  obtain ⟨a,head⟩ := initial_syntax read blocks forms plain decimal start
   obtain ⟨b,tail⟩ := suffix_syntax read forms _ (plain.span a) ops
   exact ⟨a.trans b,head.postfix tail⟩
 
