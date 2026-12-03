@@ -61,7 +61,7 @@ private def worker (tokens : Tokens) : Option Function := do
   let w ← Scalar.Parser.parseWorkerIn decls block "" (lex := fun _ => some tokens)
   guard (w.name.startsWith "vv_p_" && decide (w.vars.map Variable.slot).Nodup)
   guard (w.vars.all (fun v => v.ty == .word || v.ty == .owner))
-  return ⟨w.name,w,h.signed,h.banked,0⟩
+  return {symbol := w.name,proc := w,signed := h.signed,banked := h.banked}
 
 private def first (level : Nat) (seen : Tokens) : Tokens → Option (Tokens × Tokens)
   | [] => none
