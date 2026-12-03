@@ -162,7 +162,17 @@ pub run(edit data:Bytes,a:Index,b:Index)->Result[Index,Failure] !{spawn} {
   let (files,p) ← unit source
   let (g,named) ← IO.ofExcept (p.prepareRoots "run")
   let .ok (some (.value c)) := fileCatalog files p "run" | throw (IO.userError "missing scope")
-  discard <| IO.ofExcept (Tasks.Prefix.certify (c.concrete named) g "run")
+  let check := fun graph => Tasks.Prefix.certify (c.concrete named) graph "run"
+  let initial ← IO.ofExcept (check g)
+  let result ← IO.ofExcept (Tasks.Observe.certify initial)
+  let parent := initial.body.proc
+  let errorPC := result.observe.branch.failure
+  let some (.step (.set dst _) yes no) := (parent.code[errorPC]? : Option Instr)
+    | throw (IO.userError "expected result publication")
+  let broken := parent.withCode (parent.code.set! errorPC (.step (.set dst (.lit 7)) yes no))
+  let graph := {g with procs := g.procs.map fun q => if q.decl.name == parent.decl.name then broken else q}
+  let launched ← IO.ofExcept (check graph)
+  if (Tasks.Observe.certify launched).isOk then throw (IO.userError "accepted wrong launch error constructor")
   let swapped := ((source.replace "0..a" "0..b").replace "a..b" "b..a").replace "b..extent" "a..extent"
   for edit in [swapped,source.replace "a..b],2" "a..b],1",source.replace "b..extent],a" "b..extent],b"] do
     let (changed,_) ← unit edit

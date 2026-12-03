@@ -200,6 +200,7 @@ size, alignment and destructor symbol. The destructor is trusted.
 | `sourceSchedule` | For an entry with a worker split or scheduler operation, do the two graphs have the [same worker tree and world](../Vive/Compiler/Correspondence/Scheduling.lean) after each tick? |
 | `sourceInterleaving` | Can either graph [replay all worker actions](../Vive/Compiler/Correspondence/Scheduling/Recording.lean) with the other graph’s state after each action, allowing extra ticks for jumps? |
 | `sourceTaskWindows` | For a mutable scope, do the [selected caller and its launch helpers](../Vive/Compiler/Correspondence/Tasks/Prefix.lean) check the lexical bounds and send each worker its exact byte range and scalar arguments? |
+| `sourceTaskResults` | Do [ready joins and their caller](../Vive/Compiler/Correspondence/Tasks/Observe.lean) propagate worker outcomes, including canonical `Err(0)` on launch denial? |
 | `sourceSafety` | Do the [execution guarantees](../Vive/Compiler/Correspondence/Safety.lean) carry over to the authored procedure? |
 
 The [qualification report](../../benchmarks/results/2026-12-02-formal/README.md) counts the results for local entries, package members and clients with an explicit Core provider.
@@ -229,6 +230,16 @@ literals, input values and the converted extent. Each nonempty window starts at 
 window has its requested length, and each byte of the original view belongs
 to one worker. Launch preserves memory. The inputs are an editable byte
 view of length below 2⁶⁴ and one word per remaining parameter.
+
+`sourceTaskResults` checks every dispatcher against the source workers'
+output layouts. Given a ready join, the helper forwards each ordinary
+value, including an error returned as a value, and restores its original
+descriptor. A worker refusal takes priority over denial in a later launch.
+Given the outer helper's status and descriptor, the parent resumes with the
+collected values, refuses, or publishes `Err(0)`. The denial proof runs
+from the selected entry with valid bounds and launch permission disabled.
+It checks the error with the declared result's canonical codec and proves
+that the parent recovers its root with the initial memory.
 
 An inserted jump can cost a worker a tick and make `sourceSchedule` fail.
 `sourceInterleaving` checks whether repeating or omitting that tick gives
