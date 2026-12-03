@@ -29,10 +29,15 @@ theorem Active.advance (plan : Covers p) (h : Active p need a) (ran : Scheduler.
     exact ⟨.live (h.here rfl room rfl rfl rfl),(narrow (fun i member => (edge i member).1)).left _⟩
   | step op y n =>
     have kind := h.code.operation site
-    unfold permitted at kind
+    unfold permitted permits at kind
     split at kind
     · exact h.raw site (h.code.issue .alloc site ran)
     · exact h.raw site (h.code.issue .words site ran)
+    · exact h.raw site (h.code.bank site h.size ran)
+    · exact h.raw site (h.code.reserve site ran)
+    · exact h.raw site (h.code.protocol site ran)
+    · exact h.raw site (h.code.choice site ran)
+    · exact h.raw site (h.code.move site h.size ran)
     · exact h.raw site (h.code.drop site ran)
     · exact h.launch plan site ran
     · exact h.call plan site typed ran
@@ -75,9 +80,9 @@ private theorem Tree.visit (before : Tree p need t) (handles : Selected p limit 
         | returned right =>
           refine ⟨.live (parent.here rfl (resume _ _) (by simp [Scheduler.restore_size]) rfl rfl),?_⟩
           have flow := merged (s := v.frame.slots) (banks := v.banks) (tail := callers p v.stack v.saved)
-            (xs := xs) (ys := ys) (n := limit w) site.separate reserve.1 left right
+            (xs := xs) (ys := ys) (n := limit w) site.separate (reserve.2.2 lt rt) left right
           simp only [←CallSlots.restore_eq] at flow
-          exact flow.trans ((narrow (fun i member => ((reserve.2 lt rt) i member).1)).left _)
+          exact flow
     · split at ran
       all_goals try split at ran
       all_goals

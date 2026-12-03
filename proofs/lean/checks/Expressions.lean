@@ -35,3 +35,13 @@ run_cmd
     let division ← IO.ofExcept (Document.certifyFiles divided name)
     let actual := (Program.ofModule division.front.checked).execute 1 (some name) [UInt64.ofNat (2^63),-1]
     unless actual == some ([],expected) do throwError "unexpected signed {name} at min / −1"
+
+  -- The public outcome has four alternatives. Forwarding preserves
+  -- its active record and its zero padding through both calls.
+  let packets ← Vive.Source.load "../../surface/tests/records/outcomes/public/packets.vive"
+  let forwarded ← IO.ofExcept (Document.certifyFiles packets "forward_reply" (form := .vector))
+  let p := Program.ofModule forwarded.front.checked
+  unless (p.evaluate 2 (some "forward_reply") [17,1]).map Prod.snd == some (some [0,17,1,0]) do
+    throwError "incorrect payload through the nested outcome call"
+  unless p.evaluate 1 (some "copy_reply") [0,17,1,1] == some ([],none) do
+    throwError "accepted nonzero padding in a public outcome"

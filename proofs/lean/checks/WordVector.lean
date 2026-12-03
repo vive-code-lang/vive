@@ -14,3 +14,8 @@ run_cmd
   for q in Edit.Operation.all do
     discard <| IO.ofExcept <| select q.name >>= fun selected => Libraries.WordVector.inspectEdit selected q
     IO.println s!"std.vector.{q.name}: exact owner and payload"
+  discard <| IO.ofExcept <| select "init" >>= Libraries.WordVector.inspectInit
+  IO.println "std.vector.init: exact allocation decision and owner"
+  for q in Capacity.Operation.public do
+    discard <| IO.ofExcept <| select q.name >>= fun selected => Libraries.WordVector.inspectCapacity selected q
+    IO.println s!"std.vector.{q.name}: exact capacity and allocation history"

@@ -74,9 +74,9 @@ private theorem Evidence.parameters
       have held := WordFlow.onVisit (visited path) (cert.arity left inputs prior) (ih rest)
       exact pass site held prepared
 
-theorem Evidence.holds (prior : Provider.Prefix p policy oracle a args mem host f ks m t) :
-    Ready source p cert.workers.entries n f ks ls := by
-  intro seed paired
+private theorem Evidence.atSite (prior : Provider.Prefix p policy oracle a args mem host f ks m t)
+    (paired : Saved source p cert.workers.entries n f.proc.decl.args.length seed (exits p f.proc) ks ls) :
+    Holds (shapes source p f.proc f.pc seed) f.slots := by
   obtain ⟨start,saved,path⟩ := prior.current supply
   have typed : Provider.Current p policy (Composition.Supply p.records) a (entrySlots a args) f ks := ⟨start,typedPath saved,typedHistory path⟩
   obtain ⟨rows,found,_,held⟩ := Composition.suppliedCurrent cert.frames left inputs typed
@@ -86,6 +86,12 @@ theorem Evidence.holds (prior : Provider.Prefix p policy oracle a args mem host 
   · exact WordFlow.onVisit (visited path) count (cert.parameters left inputs saved paired)
   · exact Loans.onVisit (visited path) count
   · exact Cells.onVisit (visited path) count
+
+theorem Evidence.holds (prior : Provider.Prefix p policy oracle a args mem host f ks m t) :
+    Ready source p cert.workers.entries n f ks ls policy m := by
+  intro seed paired pc s n path
+  have here := cert.atSite (f := ⟨f.proc,pc,s⟩) left inputs supply (path.follow prior) paired
+  exact here
 
 private theorem Evidence.transferWaiting (prior : Provider.Prefix p policy oracle a args mem host f ks m t)
     (segment : Segment p policy f ks m h hs ahead) (pair : Active source p cert.workers.entries n h hs g ls)

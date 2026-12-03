@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.BankLifetime.Birth.Workers
-import Vive.Core.Reference.BankLifetime.Birth.Primitive
+import Vive.Core.Reference.BankLifetime.Birth.Edits
 
 namespace Vive.Core.Reference.BankLifetime
 namespace Birth
@@ -71,6 +71,7 @@ theorem Active.here (h : Active p need a) (proc : b.frame.proc = a.frame.proc) (
 theorem Active.raw (h : Active p need a) (site : a.frame.proc.code[a.frame.pc]? = some (.step op y n))
     (ran : Advanced p a w y n t z) : Tree p need t ∧ Path p (.active a) w t z := by
   cases ran with
+  | wait => exact ⟨.live h,.same _ _⟩
   | next tag size cursor flow =>
     refine ⟨.live (h.here rfl ((h.code.within site).within tag) size rfl rfl),?_⟩
     unfold Path

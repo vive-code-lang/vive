@@ -74,19 +74,23 @@ end Implements
 def check {β} (w : Worker) (knowledge : Knowledge w.proc) (pos : Position) (ends : List Destination)
     (f : Scope → Computation β) (post : β → Endpoint) (reify : Reify f post) (minimum := 0) :
     Result (PLift (Implements w (Destination.of pos).accept (Computation.action f) post minimum)) := do
-  let state := ((pos.layout.state w.output).vacancies (w.vacancies pos.pc)).known knowledge pos.pc
+  let init := pos.layout.initial w.proc.decl.slots.length
+  let base := ((init.vacancies w.outputs).vacancies (w.vacancies pos.pc)).known knowledge pos.pc
   let stops := ends.filterMap (fun d => d.position.map (·.pc))
-  let checked ← search w reify stops w.proc.code.size minimum {vars := pos.layout.terms state.bank} (.here pos.pc state)
+  let journal := fun (s : State) => Journal.mk (pos.layout.terms s.bank) []
+  let checked ← verifyAll (P := fun s => Delivers w f post minimum (journal s) (.here pos.pc s))
+    (fun s => search w reify stops w.proc.code.size minimum (journal s) (.here pos.pc s)) (pos.layout.states base)
   return ⟨by
     intro σ p policy oracle calls meaning ok
     apply Follows.tracks
     rintro vars world x ⟨⟨site,slots,start,rfl⟩,seen⟩
     rw [Destination.of_accept] at start
     obtain ⟨rfl,size,fresh,vacs,loc⟩ := start
-    have initial : state.Valid (.ofSlots slots) slots w.proc.decl.slots.length :=
-      seen.known knowledge ((loc.state size fresh).vacancies vacs)
-    have runs := checked.down σ p policy oracle calls meaning world ok initial
-    simp only [Journal.resume,Replies.values,List.map_nil,Computation.resume,loc.terms initial.bank] at runs
+    have prior : base.Valid (.ofSlots slots) slots w.proc.decl.slots.length :=
+      seen.known knowledge (((loc.initial size).vacancies fresh).vacancies vacs)
+    obtain ⟨s,mem,initial⟩ := loc.states prior
+    have runs := checked.down s mem σ p policy oracle calls meaning world ok initial
+    simp only [journal,Journal.resume,Replies.values,List.map_nil,Computation.resume,loc.terms initial.bank] at runs
     apply runs.strengthen
     intro n y b a path out
     obtain ⟨_,_,replay⟩ := Region.Reference.expanded ok.runs path

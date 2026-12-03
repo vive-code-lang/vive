@@ -18,7 +18,7 @@ structure Family where
   members : List String
 
 def Definition.profile (d : Definition) (symbol : String) : Profile :=
-  ⟨symbol,d.body.params.length,d.body.result⟩
+  ⟨symbol,d.body.arity,d.body.result⟩
 
 def Family.imports (b : Family) (d : Definition) : Imports := fun name => do
   let key ← d.resolve name
@@ -47,13 +47,13 @@ theorem Family.Closed.imported {b : Family} (ok : b.Closed) (h : b.imports d nam
 
 def Offered (imp : Imports) (graph : Checked) (oracle : Provider.Oracle σ) (calls : Contract σ) : Responses σ :=
   fun e x y => ∃ sig, imp e.name = some sig ∧ ∃ slots,
-    Invoked graph oracle calls sig.symbol (callArgs e.args) x (.returned e.answer.isSome slots) y ∧
-      produced sig.arity sig.result e.answer slots
+    Invoked graph oracle calls sig.symbol (callArgs e.args sig.result.width) x (.returned e.answer.isSome slots) y ∧
+      published sig.arity sig.result e.answer slots
 
 theorem Offered.get {imp : Imports} {event : Event} (h : imp event.name = some sig)
     (offer : Offered imp graph oracle calls event a b) :
-    ∃ slots, Invoked graph oracle calls sig.symbol (callArgs event.args) a (.returned event.answer.isSome slots) b ∧
-      produced sig.arity sig.result event.answer slots := by
+    ∃ slots, Invoked graph oracle calls sig.symbol (callArgs event.args sig.result.width) a (.returned event.answer.isSome slots) b ∧
+      published sig.arity sig.result event.answer slots := by
   obtain ⟨_,h',answer⟩ := offer
   cases Option.some.inj (h.symm.trans h')
   exact answer
@@ -68,16 +68,16 @@ theorem Family.answers_trace {b : Family} (ok : Region.Trace (b.answers d) a log
   | cons first _ ih => exact ⟨List.forall_mem_cons.mpr ⟨first.1,ih.1⟩,ih.2.trans first.2⟩
 
 def Member.correct (v : Member b key) (args : List UInt64) (before : World σ) (stop : Machine.Stop) (after_ : World σ) :=
-  ∃ value slots, b.program.returns key args value ∧ produced v.profile.arity v.profile.result value slots ∧
+  ∃ value slots, b.program.produces key args value ∧ published v.profile.arity v.profile.result value slots ∧
     stop = .returned value.isSome slots ∧ after_ = before
 
 def Family.correct (b : Family) : Contract σ :=
   fun f m a stop final last => ∀ {key} (v : Member b key) args, args.length = v.profile.arity →
-    f = start v.proc args → v.correct args (m,a) stop (final,last)
+    f = start v.proc args v.profile.result.width → v.correct args (m,a) stop (final,last)
 
 theorem Member.invoked {b : Family} (v : Member b key) (k : entails calls b.correct)
     (arity : args.length = v.profile.arity)
-    (ran : Invoked b.graph oracle calls (b.symbol key) (callArgs args) before stop after_) :
+    (ran : Invoked b.graph oracle calls (b.symbol key) (callArgs args v.profile.result.width) before stop after_) :
     v.correct args before stop after_ := by
   cases ran with
   | internal found _ h => cases Except.ok.inj (found.symm.trans v.selected); exact k h v args arity rfl

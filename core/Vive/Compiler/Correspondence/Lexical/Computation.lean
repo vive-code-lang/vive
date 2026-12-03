@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Correspondence.Lexical.Shape
 import Vive.Compiler.Correspondence.Regions
 
 /-! An expression can request a call result after computing its arguments.
@@ -8,12 +9,12 @@ namespace Vive.Compiler.Correspondence.Lexical
 structure Event (α := UInt64) where
   name : String
   args : List α
-  answer : Option α
+  answer : Option (Packet α)
   deriving Repr, DecidableEq
 
 inductive Computation (α : Type) where
   | done (out : α)
-  | ask (name : String) (args : List UInt64) (next : Option UInt64 → Computation α)
+  | ask (name : String) (args : List UInt64) (next : Option Packet → Computation α)
 
 namespace Computation
 
@@ -29,6 +30,10 @@ instance : Monad Computation where
 def thenSome (a : Computation (Option α)) (next : α → Computation (Option β)) :=
   a.bind (fun w => w.elim (.done none) next)
 
+def asWord (c : Computation (Option (Packet α))) := c.bind fun x => .done (x.bind Packet.one)
+
+def singleton (c : Computation (Option α)) := c.bind fun x => .done (Packet.atom x)
+
 /-- The computation determines the exact argument words and their order
     at each request. The environment supplies its reply. -/
 inductive Run : Computation α → List Event → α → Prop where
@@ -42,7 +47,7 @@ def action (f : α → Computation β) : Region Event α β := fun a => (f a).Ru
   · intro r; cases r; exact ⟨rfl,rfl⟩
   · rintro ⟨rfl,rfl⟩; exact .done
 
-def resume (m : Computation α) : List (Option UInt64) → Computation α
+def resume (m : Computation α) : List (Option Packet) → Computation α
   | [] => m
   | w :: xs =>
     match m with
@@ -60,21 +65,21 @@ def resume (m : Computation α) : List (Option UInt64) → Computation α
 end Computation
 
 inductive View (word α : Type) where
-  | done (out : α) (rest : List (Option word))
+  | done (out : α) (rest : List (Option (Packet word)))
   | pending (name : String) (args : List word)
 
 def View.map (w : word → word') (f : α → β) : View word α → View word' β
-  | .done x rest => .done (f x) (rest.map (Option.map w))
+  | .done x rest => .done (f x) (rest.map (Option.map (List.map w)))
   | .pending n args => .pending n (args.map w)
 
-def View.andThen (at_ : View word α) (next : α → List (Option word) → View word β) : View word β :=
+def View.andThen (at_ : View word α) (next : α → List (Option (Packet word)) → View word β) : View word β :=
   match at_ with
   | .done x rest => next x rest
   | .pending n args => .pending n args
 
 namespace Computation
 
-def replay (c : Computation α) : List (Option UInt64) → View UInt64 α
+def replay (c : Computation α) : List (Option Packet) → View UInt64 α
   | [] =>
     match c with
     | .done x => .done x []
