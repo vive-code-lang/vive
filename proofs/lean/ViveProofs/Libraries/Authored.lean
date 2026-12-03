@@ -5,6 +5,7 @@ import ViveProofs.Libraries.Authored.Boxed
 import ViveProofs.Libraries.Authored.Linked
 import ViveProofs.Libraries.Authored.LinkedOwned
 import ViveProofs.Libraries.Authored.LinkedRemoval
+import ViveProofs.Libraries.Authored.LinkedSequence
 
 /-!
 # Authored Core library contracts
@@ -112,6 +113,20 @@ succeeded. `Boxed.certify` binds all three procedures in
 actual input and output frames of successful boxing, a shared
 view and a transfer back to a vector, with the same items and
 capacity trimmed to length.
+
+For endpoint operations, `Linked.lifecycle` checks the constructor
+and the public push, pop, reserve and clear procedures at a chosen
+element type. `Lifecycle.session` follows any finite command
+history after successful construction, including refusals.
+`Command.sequence` describes its logical contents using just
+the operations, their success flags and the input values. Every
+returned arena has a managed directory with valid reciprocal links,
+a distinct free chain and a vacant unused suffix. `Lifecycle.reuse`
+proves that a push immediately after a successful pop reuses the
+same handle without allocating. `cleared` gives the exact sequence
+of disposals in front-to-back order, retaining the allocation for
+refill. Cursor insertion preserves the focused handle and can
+insert on either side or at the exhausted sentinel.
 
 For a linked list, `Linked.certify` checks the procedures in
 `core/std/linked_list.vive` at the requested element type.
