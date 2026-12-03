@@ -1,0 +1,73 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Family.Lookup
+import ViveProofs.Codes.Lookup.Origin
+
+/-! Relate the source block consumed by the compiler to the retained
+    document used by the lookup certificate. The vocabulary ends at
+    the first unindented closing row or the end of the file. -/
+namespace ViveProofs.Parser.Family
+open Vive
+open Vive.Surface.Frame.CodeLookup
+open Vive.Core.Result (bind_ok)
+open Grammar.Lexical (Name)
+namespace Lookup
+
+private def line? (path : String) (p : String × Nat) : Option Source.Line := do
+  let words := Source.tokens p.1
+  guard (!words.isEmpty)
+  return ⟨p.2,.text words,some path,1⟩
+
+def rows (path : String) (xs : List String) (first : Nat) : List Source.Line :=
+  ((xs.takeWhile (!Codes.Lookup.ended ·)).zipIdx first).filterMap (line? path)
+
+private theorem drop_pos {a : Array String} (h : pos < a.size) :
+    a.toList.drop pos = a[pos] :: a.toList.drop (pos+1) := by
+  simpa using (List.drop_eq_getElem_cons (l:=a.toList) h)
+
+theorem members_eq (path : String) (lines : Array String) (pos : Nat) (acc : Array Source.Line) :
+    (members path lines pos acc).toList = acc.toList ++ rows path (lines.toList.drop pos) (pos+1) := by
+  rw [members]
+  split
+  · rename_i h
+    rw [drop_pos h]
+    dsimp only
+    change (if Codes.Lookup.ended lines[pos] then acc else _).toList = _
+    by_cases stop : Codes.Lookup.ended lines[pos]
+    · simp [stop,rows]
+    · rw [if_neg stop,members_eq]
+      by_cases blank : (Source.tokens lines[pos]).isEmpty
+      all_goals simp [rows,stop,line?,blank,guard]
+  · rename_i past
+    have empty : lines.toList.drop pos = [] := List.drop_eq_nil_of_le (by simpa using Nat.le_of_not_gt past)
+    simp [empty,rows]
+termination_by lines.size-pos
+
+theorem rows_filled (hit : row ∈ rows path xs first) : row.words ≠ [] := by
+  obtain ⟨⟨text,n⟩,_,read⟩ := List.mem_filterMap.mp hit
+  unfold line? at read
+  cases words : Source.tokens text with
+  | nil => simp [words,guard] at read; contradiction
+  | cons x xs => simp [words] at read; cases read; exact List.cons_ne_nil _ _
+
+def block (path : String) (lines : Array String) (pos : Nat) : Source.Declaration :=
+  {header:=⟨pos+1,.text (Source.tokens lines[pos]!),some path,1⟩,
+   body:=(rows path (lines.toList.drop (pos+1)) (pos+2)).toArray}
+
+theorem capture_eq : capture path lines pos (Source.tokens lines[pos]!) = block path lines pos := by
+  unfold capture block
+  congr 1
+  exact congrArg List.toArray (members_eq path lines (pos+1) #[])
+
+theorem block_filled (hit : row ∈ (block path lines pos).body.toList) : row.words ≠ [] :=
+  rows_filled hit
+
+theorem document_eq (live : pos < (text.splitOn "\n").length) :
+    block path (text.splitOn "\n").toArray pos = Codes.Lookup.document path text pos := by
+  unfold block Codes.Lookup.document rows line?
+  dsimp only
+  rw [getElem!_pos (text.splitOn "\n") pos live,getElem!_pos (text.splitOn "\n").toArray pos (by simpa)]
+  rfl
+
+end Lookup
+
+end ViveProofs.Parser.Family

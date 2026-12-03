@@ -32,7 +32,7 @@ def Complete (e : Emitter) (u : C.TranslationUnit) :=
 def Covers (l : Lowering) (u : C.TranslationUnit) :=
   ∀ f ∈ l.workerFrames, Complete (l.emitter f) u
 
-private def visit {P : α → Prop} (test : (v : α) → Check (PLift (P v))) :
+def visit {P : α → Prop} (test : (v : α) → Check (PLift (P v))) :
     (xs : List α) → Check (PLift (∀ v ∈ xs, P v))
   | [] => .ok ⟨by simp⟩
   | v :: xs => do

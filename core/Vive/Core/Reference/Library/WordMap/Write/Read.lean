@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Reference.Library.WordMap.Write.Storage
 import Vive.Core.Reference.Library.WordMap.Write.Workers
+import Vive.Core.Reference.Library.Adapter.Cases
 
 /-! Read the public write adapters through their selected callees,
     including the merge policy, snapshot copies and tagged exits. -/
@@ -83,25 +84,23 @@ private theorem memory (x : Sample s) : (env x).memory (mem s) = x.r.allocation.
   · rw [(x.stayed h).2]; rfl
   · rfl
 
-private def Correct (p : Checked) (proc : CheckedProc) (q : Operation) (s : Case) (n fuel : Nat) :=
-  ∀ x : Sample s, x.r.units = n →
-    Returns p x.r.policy fuel (Machine.frame proc x.r.args) x.r.mem true (x.r.output q) x.r.allocation.mem
+def spec (q : Operation) (r : Request) : Call := ⟨r.args,r.mem,r.policy,r.units,true,r.output q,r.allocation.mem⟩
 
-private def validate [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) (s : Case) :
-    Option (Plan (Correct p proc q s)) := do
-  let proof ← (reader p s).check proc input (out s q) true (final := mem s)
-  return ⟨proof.cost,fun _ _ enough x same => by
-    rw [←same] at enough
-    have run := (proof.executes x).extend enough
-    rw [output,memory] at run
-    exact run⟩
+def paths [DecidableEq Instr] (p : Checked) (q : Operation) : Family (spec q) Case Mark Part p where
+  all := Case.all
+  covers := Case.all_cases
+  input := Sample
+  request _ x := x.r
+  complete := Sample.covers
+  world _ := env
+  pattern s := ⟨input,true,out s q,mem s⟩
+  meaning _ x := by simp only [Pattern.eval,output,memory]; rfl
+  reader := reader p
 
 def certify? [DecidableEq Instr] (p : Checked) (proc : CheckedProc) (q : Operation) : Option (Certificate p proc q) := do
   if shape : Shape proc false 2 2 then
-    let plan ← Plan.partition Case.all Case.all_cases (validate p proc q)
-    return ⟨shape,plan.cost,fun r => by
-      obtain ⟨s,x,rfl⟩ := Sample.covers r
-      exact plan.proves _ _ (Nat.le_refl _) s x rfl⟩
+    let c ← (paths p q).certify? proc
+    return ⟨shape,c.cost,c.executes⟩
   none
 
 end Write

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.FloatingC.Ambient.Reader
+import Vive.Core.Native.FloatingC.Ambient.Catalog
 import Vive.Compiler.RenderedFloating
 
 /-!
@@ -18,18 +18,21 @@ open Native.FloatingC.Ambient (Certificate)
 
 def names (p : Checked) := (p.procs.filter (fun q => q.decl.nativeLeaf matches some (.ambient _))).map (·.decl.name)
 
-abbrev Entry (p : Checked) (l : Native.Lowering) (u : C.TranslationUnit) :=
-  Σ name : String, Certificate p u.definitions name (l.toModule.symbol name)
+abbrev Family := Checked → List String → String → String → Type
+abbrev Lookup (cert : Family) := ∀ p texts name sym, Result (cert p texts name sym)
 
-structure Issued (p : Checked) (l : Native.Lowering) (_root : String) where
+abbrev EntryWith (cert : Family) (p : Checked) (l : Native.Lowering) (u : C.TranslationUnit) :=
+  Σ name : String, cert p u.definitions name (l.toModule.symbol name)
+
+structure IssuedWith (cert : Family) (p : Checked) (l : Native.Lowering) (_root : String) where
   unit : C.TranslationUnit
   rendered : l.render = .ok unit
-  leaves : List (Entry p l unit)
+  leaves : List (EntryWith cert p l unit)
   complete : leaves.map Sigma.fst = names p
 
-theorem Issued.covers (h : Issued p l root) (selected : p.findProc? name = some q)
+theorem IssuedWith.covers (h : IssuedWith cert p l root) (selected : p.findProc? name = some q)
     (ambient : q.decl.nativeLeaf = some (.ambient op)) :
-    Nonempty (Certificate p h.unit.definitions name (l.toModule.symbol name)) := by
+    Nonempty (cert p h.unit.definitions name (l.toModule.symbol name)) := by
   rw [Checked.findProc?_eq] at selected
   have member : q ∈ p.procs := List.mem_of_find?_eq_some selected
   have eq : q.decl.name = name := by simpa using List.find?_some selected
@@ -38,21 +41,33 @@ theorem Issued.covers (h : Issued p l root) (selected : p.findProc? name = some 
   obtain ⟨⟨_,c⟩,_,rfl⟩ := List.mem_map.mp needed
   exact ⟨c⟩
 
-private def collect (p : Checked) (l : Native.Lowering) (u : C.TranslationUnit)
-    (index : Native.FloatingC.Ambient.Index u.definitions) :
-    (ns : List String) → Result {xs : List (Entry p l u) // xs.map Sigma.fst = ns}
+private def collect {α : String → Type} (read : ∀ n, Result (α n)) :
+    (ns : List String) → Result {xs : List (Σ name, α name) // xs.map Sigma.fst = ns}
   | [] => .ok ⟨[],rfl⟩
   | n::ns => do
-    let c ← Native.FloatingC.Ambient.inspect p u.definitions n (l.toModule.symbol n) index
-    let ⟨xs,eq⟩ ← collect p l u index ns
+    let c ← read n
+    let ⟨xs,eq⟩ ← collect read ns
     return ⟨⟨n,c⟩::xs,congrArg (n::·) eq⟩
 
-def inspect (p : Checked) (l : Native.Lowering) (root : String) : Result (Issued p l root) :=
+def inspectWith (lookup : Lookup cert) (p : Checked) (l : Native.Lowering) (root : String) : Result (IssuedWith cert p l root) :=
   match h : l.render with
   | .error e => .error e
   | .ok u => do
-    let index := C.Scalar.DefinitionIndex.prepare C.Floating.Ambient.readAdapter u.definitions
-    let ⟨leaves,complete⟩ ← collect p l u index (names p)
+    let fetch := lookup p u.definitions
+    let ⟨leaves,complete⟩ ← collect (fun n => fetch n (l.toModule.symbol n)) (names p)
     return ⟨u,h,leaves,complete⟩
+
+abbrev Entry := EntryWith Certificate
+abbrev Issued := IssuedWith Certificate
+
+def primitive : Lookup Certificate := fun p ts =>
+  let index := C.Scalar.DefinitionIndex.prepare C.Floating.Ambient.readAdapter ts
+  fun n s => Native.FloatingC.Ambient.inspect p ts n s index
+
+def inspect := inspectWith primitive
+
+export Native.FloatingC.Ambient (Leaf lookup)
+
+def inspectLeaves := inspectWith lookup
 
 end Vive.Compiler.RenderedFloating.Ambient

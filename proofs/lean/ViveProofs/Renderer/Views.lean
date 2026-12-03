@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Access
 import ViveProofs.Renderer.Views.ABI.Linked
+import ViveProofs.Renderer.Views.Tiling.Visits
 import ViveProofs.Renderer.Views.Document
 import ViveProofs.Renderer.Views.Services.UTF8
 import ViveProofs.Renderer.Views.Services.RoundTrip
@@ -16,7 +17,10 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     `inspect` follows the actual calls through a closed group of
     mixed word and byte workers. It supports scalar arithmetic,
     branches, length reads, guarded or proven in-bounds fields in all
-    11 byte layouts, whole operands and scoped windows. The call parser interprets
+    11 byte layouts, whole operands and scoped windows.
+    [Demand validation](../Optimization/BitDemand.lean) checks each shortened
+    read against the bits observed across both local and call exits.
+    The call parser interprets
     `VV_LITERAL` and `vv_arg_address` as a C compound literal and
     its address. [ABI.linked_source_iff](Views/ABI/Linked.lean)
     obtains those macro definitions and the native word conversions
@@ -26,14 +30,37 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     array objects. [Range dispatch](Views/Group/Dispatch.lean)
     reads each entry test and follows the selected worker, using
     its tested bounds to justify unchecked accesses on backedges.
+    [Inside a worker](Views/Group/Bounded.lean), comparisons of the
+    remaining trips with the remaining bytes establish the exact
+    extent assumptions for a bounded copy. Every incoming edge
+    must supply the assumptions used by its destination.
+    [Fused multiplication](Views/Group/Products.lean) retains the
+    full product between its two assignment steps. The two fields
+    agree with both implementations in the supplied runtime header.
     Each completed worker returns the exact shared
-    heap and every live slot. An empty view can carry a null pointer.
+    heap and public slots. An empty view can carry a null pointer.
 
     `Artifact.source_to_c` and `Artifact.c_to_source` transfer a
     completed invocation in either direction between the original
     graph and the parsed C worker. The optimizer can change its
     instruction count. Inputs relate the logical frame to the actual
     scalar values and array-backed byte descriptors.
+
+    [Target profiles](Views/ABI/Profile.lean) take the original
+    export and recover decisions of nested speed directives from
+    the actual macro environment. The byte-order alternatives and
+    function attributes retain their original control groups.
+    `Document.Call.configured_iff` relates the selected definition
+    to the same lexical source. Pass `profile := some false` for
+    size optimization or disabled optimization, and `some true`
+    for speed optimization. A [counted loop](Views/Counted/Machine.lean)
+    keeps the original statement labels, lap count and cached
+    product. Its header test is equivalent to the selected index
+    comparison, and each cached load equals the product at that
+    index. For a [tiled row](Views/Tiling/Visits.lean), the nested
+    loops visit exactly the consecutive columns. Both the final
+    short tile and the assignment of the outer limit preserve the
+    expected index.
 
     [Public ABI](Views/ABI.lean) follows the parsed guards and
     worker through return. Source and C admit the same completed
@@ -54,4 +81,6 @@ import ViveProofs.Renderer.Views.Services.RoundTrip
     [Field codecs](Views/Services/RoundTrip.lean) prove both
     round trips through consecutive public function calls on the
     resulting host heap, even across different publication modes.
-    The maintained replay instantiates these results on std.be. -/
+    The [replay](../../checks/ViewC.lean) obtains the reader and
+    writer certificates for std.be and both profiles of std.le
+    in both publication modes. -/

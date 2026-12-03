@@ -10,7 +10,7 @@ import Vive.Compiler.Correspondence.Lexical.Restoration
 namespace Vive.Compiler.Correspondence.Lexical
 open Core Core.Reference
 
-private theorem restored (inside : i < saved.size) (once : outs.Nodup) (seen : i ∈ outs) :
+theorem restored (inside : i < saved.size) (once : outs.Nodup) (seen : i ∈ outs) :
     (restoreArgs saved (ins++outs) returned)[i]? = some returned[ins.length+outs.idxOf i]! := by
   induction outs generalizing ins with
   | nil => cases seen
@@ -73,16 +73,21 @@ private theorem cell_ok {value : Option Packet} {v : Valuation} {ret : Slots} {j
     simp [cell,Cell.holds,Array.getElem!_eq_getD,Array.getD_eq_getD_getElem?,actual,
       Term.eval,Valuation.next,Valuation.prepend,Inputs.prepend,fit,eq]
 
-def State.reply (s : State) (ins outs : List Nat) (mode : Option Row) (code : Encoding := .packet) : State :=
+def State.reply (s : State) (ins outs : List Nat) (mode : Option Row) (code : Encoding := .packet)
+    (carried : Nat → Option Nat := fun _ => none) : State :=
   let row := mode.getD []
   let k := row.length
   let bank := Bank.ofFn s.bank.cells.size fun i =>
-    if i ∈ outs then cell (code.position (code.status mode) (outs.idxOf i))
-    else if i ∈ ins then (s.bank i).passed.shift k else (s.bank i).shift k
+    if i ∈ outs then cell (code.position (code.status mode) ins.length (ins.length+outs.idxOf i))
+    else if i ∈ ins then
+      match carried i with
+      | some j => .word (.input j)
+      | none => (s.bank i).passed.shift k
+    else (s.bank i).shift k
   ⟨replyFacts s mode,bank,s.sizes.shift k⟩
 
 private theorem State.Valid.remeasure (h : State.Valid s v slots width) (mode : fitsReply r value) :
-    (s.reply ins outs r code).sizes.valid (v.next value) := by
+    (s.reply ins outs r code carried).sizes.valid (v.next value) := by
   simpa only [State.reply,Valuation.next,←Row.size mode.holds] using Measures.shift_valid (ws := value.getD []) h.measured
 
 theorem State.Valid.receive (h : State.Valid s v slots width) (mode : fitsReply r value) :
@@ -94,8 +99,10 @@ theorem State.Valid.receive (h : State.Valid s v slots width) (mode : fitsReply 
 
 theorem State.Valid.reply {value : Option Packet} {returned : Slots} (h : State.Valid s v slots width) (fresh : vacant slots outs) (once : outs.Nodup)
     (kept : keptViews slots (writeback slots ins outs returned)) (code : Encoding)
-    (out : ∀ j < outs.length, Encoding.restored (code.position (code.status r) j) (value.getD []) returned[ins.length+j]?) (mode : fitsReply r value) :
-    (s.reply ins outs r code).Valid (v.next value) (writeback slots ins outs returned) width := by
+    (out : ∀ j < outs.length, Encoding.restored (code.position (code.status r) ins.length (ins.length+j)) (value.getD []) returned[ins.length+j]?)
+    (arg : ∀ {i j}, carried i = some j → Encoding.restored (some j) (value.getD []) (writeback slots ins outs returned)[i]?)
+    (mode : fitsReply r value) :
+    (s.reply ins outs r code carried).Valid (v.next value) (writeback slots ins outs returned) width := by
   have count := Row.size mode.holds
   refine ⟨?_,?_,by simpa [writeback,moveArgs_size,restoreArgs_size] using h.size,h.remeasure mode⟩
   · exact replyFacts_holds mode h
@@ -107,9 +114,15 @@ theorem State.Valid.reply {value : Option Packet} {returned : Slots} (h : State.
       rw [if_pos hit,writeback,restored (by simpa [moveArgs_size]) once hit]
       exact cell_ok (out _ (List.idxOf_lt_length hit))
     simp only [if_neg hit]
-    by_cases arg : i ∈ ins
-    · rw [if_pos arg]; exact Cell.shift_holds (ws := value.getD []) (Cell.passed_ok (h.bank i) kept)
-    rw [if_neg arg,writeback,Range.call_other _ _ _ _ (by simp [arg,hit])]
+    by_cases input : i ∈ ins
+    · rw [if_pos input]
+      cases known : carried i with
+      | none => exact Cell.shift_holds (ws := value.getD []) (Cell.passed_ok (h.bank i) kept)
+      | some j =>
+        obtain ⟨w,word,found⟩ := arg known
+        obtain ⟨fit,eq⟩ := List.getElem?_eq_some_iff.mp word
+        simp [found,Cell.holds,Term.eval,Valuation.next,Valuation.prepend,Inputs.prepend,fit,eq]
+    rw [if_neg input,writeback,Range.call_other _ _ _ _ (by simp [input,hit])]
     exact Cell.shift_holds (h.bank i)
 
 end Vive.Compiler.Correspondence.Lexical

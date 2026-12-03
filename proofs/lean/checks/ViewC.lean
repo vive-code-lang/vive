@@ -41,6 +41,56 @@ run_cmd
     for mode in [false,true] do
       discard <| IO.ofExcept (Services.Endian.certify be op.name (request mode) .big op)
 
+  -- The complete emitted text selects a loop with macros. The
+  -- size and unoptimized branches retain the scalar worker.
+  let le ← ViveProofs.Supplied.Snapshot.loadSurface "../../surface/std/le.vive"
+  for op in Reference.Library.Endian.Operation.all do
+    for mode in [false,true] do
+      for speed in [false,true] do
+        discard <| IO.ofExcept (Services.Endian.certify le op.name (request mode) .little op (some speed))
+  let fast ← IO.ofExcept (Services.Endian.certify le "read" (request true) .little .read (some true))
+  -- A different stride corrupts the second and subsequent bytes.
+  let shifted := fast.code.product.unit.definitions.map (·.replace "+= UINT64_C(8);" "+= UINT64_C(7);")
+  let changed := {fast.code.product.unit with definitions := shifted}
+  if (Native.ViewC.Group.readGroup fast.code.graph "read" fast.code.header.wrapper.target changed).isOk then
+    throwError "accepted the wrong stride for a cached bit position"
+  let writer ← IO.ofExcept (Services.Endian.certify le "write" (request true) .little .write (some true))
+  let defs := writer.code.product.unit.definitions.map (·.replace "= aff_column;" "= aff_column_start;")
+  let bad := {writer.code.product.unit with definitions := defs}
+  if (Native.ViewC.Group.readGroup writer.code.graph "write" writer.code.header.wrapper.target bad).isOk then
+    throwError "accepted a tile that writes each byte at the first column"
+
+  for wide in [false,true] do
+    unless (Vive.C.Scalar.Header.Product.inspect wide header).isSome do throwError "unproved product helper"
+  let varint ← Vive.Source.load "../../surface/tests/algorithms/storage-uvarint/source.vive"
+  discard <| IO.ofExcept (Document.certifyFiles varint "window" (request false) (profile := some false))
+  let hot ← IO.ofExcept (Document.certifyFiles varint "window" (request false) (profile := some true))
+  -- A premature return in the speed profile's copied loop would
+  -- corrupt long keys while preserving every fallback instruction.
+  let mutate := fun text : String => String.intercalate "\n" ((text.splitOn "\n").map fun line =>
+    if (line.splitOn "_ordered_").length > 1 && (line.splitOn ".data[").length > 1 then (line.splitOn ":").head! ++ ": return false;" else line)
+  let changed := {hot.code.product.unit with definitions := hot.code.product.unit.definitions.map mutate}
+  if (Native.ViewC.Group.readGroup hot.code.graph "window" hot.code.header.wrapper.target changed).isOk then
+    throwError "accepted a copied loop that refuses every long key"
+
+  -- The fallback backedge repeats the checked body. Entering
+  -- the bounded copy here would bypass the two extent checks.
+  let swap ← Vive.Compiler.load "../../core/bench/byte-windows/split-at.vive"
+  let exchange ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) swap "swap_after" (profile := some true))
+  let edges := exchange.image.all.findSome? fun f => f.worker.blocks.findSome? fun (_,op) =>
+    match op with | .bounded b => some b.edges | _ => none
+  let some e := edges | throwError "missing exchange dispatch"
+  let jump := fun dst => "goto " ++ dst ++ ";"
+  let defs := exchange.product.unit.definitions.map (·.replace (jump e.no) (jump e.yes))
+  let bypass := {exchange.product.unit with definitions := defs}
+  if (Native.ViewC.Group.readGroup exchange.graph "swap_after" exchange.header.wrapper.target bypass).isOk then
+    throwError "accepted an unguarded entry to a bounded copy"
+
+  -- Four calls share a helper whose shifted 32-bit locals are
+  -- justified by the field widths supplied by every caller.
+  let base64 ← Vive.Compiler.load "../../core/std/base64.vive"
+  discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) base64 "base64_encode_four")
+
   -- The range version tests stop <= length once. Each loop
   -- iteration loads start and then chases the byte it just read.
   let loops ← Vive.Compiler.load "../../core/bench/optimizer/byte-loops/loops.vive"
@@ -158,3 +208,29 @@ run_cmd
       let cut : BitDemand.Flow.Reads := fun _ _ l => (BitDemand.window? l 0xff000).getD (.full l)
       if (BitDemand.Flow.audit prepared.lowering.graph name cut).isSome then
         throwError "accepted a shortened field whose full value is returned"
+
+  -- This displacement and its matching shift select a valid big-endian
+  -- field inside the logical read. They lose the low four required bits.
+  let cut ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request true) masks "header_through_calls")
+  let defs := cut.product.unit.definitions.map fun text =>
+    (text.replace "+ 5" "+ 4").replace "(value << 8)" "(value << 16)"
+  let wrong := {cut.product.unit with definitions := defs}
+  if (Native.ViewC.Group.readGroup cut.graph "header_through_calls" cut.header.wrapper.target wrong).isOk then
+    throwError "accepted an incorrect field across a helper call"
+
+  -- The helper reads a caller's automatic word through its address.
+  -- The first two clients need only a field of the underlying load.
+  for name in ["borrowed_call","borrowed_header","borrowed_copy"] do
+    let (selected,_) ← IO.ofExcept (masks.reachableNamed name)
+    for mode in [false,true] do
+      discard <| IO.ofExcept (ViveProofs.Renderer.Views.inspect (request mode) selected name masks)
+
+  let name := "borrowed_call"
+  let (selected,_) ← IO.ofExcept (masks.reachableNamed name)
+  let a ← IO.ofExcept (ViveProofs.Renderer.Views.inspect (request false) selected name masks)
+  let u := a.product.unit
+  let width := u.declarations.map (·.replace "const uint64_t *vv_ref_" "const uint32_t *vv_ref_")
+  let conflict := u.definitions.map (·.replace "s6, &s5" "s6, &s4")
+  for changed in [{u with declarations := width},{u with definitions := conflict}] do
+    if (Native.ViewC.Group.readGroup a.graph name a.header.wrapper.target changed).isOk then
+      throwError "accepted an invalid pointer to a captured word"

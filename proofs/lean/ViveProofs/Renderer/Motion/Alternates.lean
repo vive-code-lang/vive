@@ -3,6 +3,7 @@ import Vive.C.Scalar.Motion.Alternates
 import ViveProofs.Renderer.Motion.Aliases
 import ViveProofs.Renderer.Motion.Affine
 import ViveProofs.Renderer.Words.LowBits
+import ViveProofs.Renderer.Words.Selection
 
 /-! A private word may replace a narrower mask or a strict
     selection. Equivalence compares the value consumed by the
@@ -36,7 +37,35 @@ private theorem narrow (ok : smallMask x ∨ smallMask y)
     exact Words.band v w
   simp [value,lo,hi,number]
 
-theorem alternative (f : Formula x) (full : Full a s (sources x)) : value (alternate x) (get a s) = value x (get a s) := by
+private theorem sorted (op : Vive.Core.IR.Cmp) (order : op ≠ .eq) (greater : Bool)
+    (left : x.eval read = some (number v)) (right : y.eval read = some (number w)) :
+    (Expr.wordExtreme greater x y).eval read =
+      (Expr.wordSelect (Vive.Core.Native.ScalarC.Workers.compare op x y)
+        (if greater then y else x) (if greater then x else y)).eval read := by
+  have test := Words.cmp op left right
+  cases greater
+  · exact (Words.extreme_eval false order left right).trans (Words.choose_eval test left right).symm
+  · exact (Words.extreme_eval true order left right).trans (Words.choose_eval test right left).symm
+
+private theorem select_eval (left : x.eval read = some (number v)) (right : y.eval read = some (number w)) :
+    (selection want test x y).eval read = (Expr.wordSelect test x y).eval read := by
+  unfold selection
+  cases extreme? want with
+  | none => rfl
+  | some greater =>
+    cases greater <;> simp only [Bool.false_eq_true,↓reduceIte] <;> split
+    · rename_i h
+      rcases h with rfl | rfl
+      · exact sorted .lt (by decide) false left right
+      · exact sorted .le (by decide) false left right
+    · rfl
+    · rename_i h
+      rcases h with rfl | rfl
+      · exact sorted .lt (by decide) true right left
+      · exact sorted .le (by decide) true right left
+    · rfl
+
+theorem alternative (f : Formula x) (full : Full a s (sources x)) : value (alternate want x) (get a s) = value x (get a s) := by
   cases f with
   | literal | input | signed => rfl
   | shift moves => rcases moves with rfl | rfl <;> rfl
@@ -66,7 +95,7 @@ theorem alternative (f : Formula x) (full : Full a s (sources x)) : value (alter
     obtain ⟨_,test⟩ := condition cmp hl hr
     obtain ⟨_,hx⟩ := total (ops := .specified) yes u
     obtain ⟨_,hy⟩ := total (ops := .specified) no v
-    simp only [value,alternate,ternary test (kind yes u) (kind no v) hx hy,eager test hx hy]
+    simp only [value,alternate,select_eval hx hy,ternary test (kind yes u) (kind no v) hx hy,eager test hx hy]
 
 private theorem spelling (ok : Facts n a s) (hit : m ∈ n.saved) :
     value (n.spelling want m) (get a s) = value m.expr (get a s) := by
@@ -80,9 +109,13 @@ theorem projected (ok : Facts n a s) (hit : m ∈ n.saved) :
   cases want with
   | none => exact spelling (want := none) ok hit
   | some e =>
-    unfold Need.projection
-    cases check : equivalent? m e with
-    | none => simp [check,spelling ok hit]
-    | some h => simp [check,value,equivalent h.down (ok.saved _ hit)]
+    simp only [Need.projection]
+    by_cases same : n.substitute e = m.expr
+    · rw [if_pos same,←same]
+      simp only [value,substitute ok]
+    · rw [if_neg same]
+      cases check : equivalent? n m e with
+      | none => simp [spelling ok hit]
+      | some h => simp [value,equivalent ok h.down (ok.saved _ hit)]
 
 end ViveProofs.Renderer.Motion

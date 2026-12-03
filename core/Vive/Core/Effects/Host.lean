@@ -4,15 +4,44 @@ import Vive.Core.Reference.Provider.Observation
 
 namespace Vive.Core.Effects.Control
 
+variable {contracts : Contracts}
+
 /-- The successful creation of a resource fixes its handle for this
     occurrence. A refused allocation places no restriction on the word. -/
 def Issued (env : Handles) (t : Thread) (c : Provider) (ok : Bool) (out : Reference.Slots) :=
   ∀ i, ok → c.fresh → c.slot = some i → out[i]! = some (.word (env.issued (t.sites.map Prod.snd)))
 
+/-- The transmitted buffer is identified at the receiving slot.
+    Unmentioned payloads carry no additional name obligation. -/
+def Delivered (contracts : Contracts) (env : Handles) (d : Proc) (c : Provider) (ok : Bool) (out : Reference.Slots) :=
+  ∀ (i : Nat), Known env (contracts.incoming d c i ok) out[i]!
+
+def Supplies (contracts : Contracts) (env : Handles) (t : Thread) (d : Proc) (c : Provider) (ok : Bool) (out : Reference.Slots) :=
+  if contracts.batches.isNone then Issued env t c ok out
+  else Issued env t c ok out ∧ Delivered contracts env d c ok out
+
+theorem Supplies.fresh (supply : Supplies contracts env t d c ok out) : Issued env t c ok out := by
+  unfold Supplies at supply
+  split at supply <;> first | exact supply | exact supply.1
+
+theorem Supplies.received (supply : Supplies contracts env t d c ok out) : Delivered contracts env d c ok out := by
+  unfold Supplies at supply
+  split at supply
+  · rename_i nil
+    intro i
+    simp only [Contracts.incoming,Contracts.carrier,nil,↓reduceIte,Option.getD_none,ite_self]
+    exact .hidden
+  · exact supply.2
+
+theorem Supplies.make (fresh : Issued env t c ok out) (got : Delivered contracts env d c ok out) :
+    Supplies contracts env t d c ok out := by
+  unfold Supplies
+  split <;> first | exact fresh | exact ⟨fresh,got⟩
+
 theorem Matches.response (before : Matches env t.active.slots actual)
-    (issued_ : Issued env t c ok (Reference.Provider.commit d actual staged ok)) :
-    Matches env (response d c t ok).active.slots (Reference.Provider.commit d actual staged ok) := by
-  let result := (Control.response d c t ok).active.slots
+    (reply : Supplies contracts env t d c ok (Reference.Provider.commit d actual staged ok)) :
+    Matches env (response d c t ok contracts).active.slots (Reference.Provider.commit d actual staged ok) := by
+  let result := (Control.response d c t ok contracts).active.slots
   have length : result.size = d.args.length := by simp [result,Control.response,Thread.move]
   refine ⟨by simp [Control.response,Thread.move,Reference.Provider.commit],?_⟩
   intro i
@@ -26,12 +55,12 @@ theorem Matches.response (before : Matches env t.active.slots actual)
       split
       · rename_i new_
         simp only [Bool.and_eq_true,beq_iff_eq] at new_
-        rw [issued_ _ new_.1.1 new_.1.2 new_.2]
+        rw [reply.fresh _ new_.1.1 new_.1.2 new_.2]
         exact Known.issued _ _
-      · rw [Reference.Provider.commit_at (getElem?_pos d.args i bound),live]
-        by_cases input : d.args[i].live <;> simp only [input,↓reduceIte]
-        · exact before.slot i
-        · exact Known.opaque _ _
+      · by_cases input : d.args[i].live <;> simp only [input,↓reduceIte]
+        · rw [Reference.Provider.commit_at (getElem?_pos d.args i bound),live,input]
+          exact before.slot i
+        · exact reply.received i
   · rw [getElem!_neg result i (by rwa [length])]
     exact Known.opaque _ _
 
@@ -84,15 +113,15 @@ theorem identifies (tracks : Matches env t.active.slots actual)
 variable {p : Checked} {q target : CheckedProc} {t : Thread} {w : Progress.World Thread}
   {f : Reference.Machine.Frame}
 
-theorem enter_call (accepted : Progress.certify (network p q) = .ok ())
-    (history : Progress.History (network p q) w) (picked : w.actors.lookup who = some (.run t))
+theorem enter_call (accepted : Progress.certify (network p q contracts) = .ok ())
+    (history : Progress.History (network p q contracts) w) (picked : w.actors.lookup who = some (.run t))
     (tracks : Tracks env t f stack) (present : p.procedure f.proc.decl.name = .ok f.proc)
     (local_ : f.proc.decl.nativeLeaf.isSome = false)
     (site : f.proc.code[f.pc]? = some (.step (.call name ts args windows) y n))
     (prepared : Reference.prepareCall f.slots args windows = .ok (some (actual,parents)))
     (called : p.procedure name = .ok target) :
     let next := t.call target args (gather t.active.slots args) y n windows
-    Progress.Step (network p q) w (Progress.update w who (.run next)) ∧
+    Progress.Step (network p q contracts) w (Progress.update w who (.run next)) ∧
       Tracks env next (Reference.Machine.frame target actual)
         (⟨{f with slots := Reference.moveArgs f.slots args},args,parents,y,n⟩::stack) := by
   have hit := classified accepted history picked
@@ -104,19 +133,19 @@ theorem enter_call (accepted : Progress.certify (network p q) = .ok ())
 
 private theorem provider_head (found : p.procedure t.active.name = .ok target)
     (native : target.decl.nativeLeaf.isSome) :
-    observe p t = provider p target.decl t := by
-  cases h : provider p target.decl t <;> simp [observe,found,native,h,bind,Except.bind,pure,Except.pure]
+    observe p t contracts = provider p target.decl t contracts := by
+  cases h : provider p target.decl t contracts <;> simp [observe,found,native,h,bind,Except.bind,pure,Except.pure]
 
-theorem callback_step (accepted : Progress.certify (network p q) = .ok ())
-    (history : Progress.History (network p q) w) (pick : w.actors.lookup who = some (.run t))
+theorem callback_step (accepted : Progress.certify (network p q contracts) = .ok ())
+    (history : Progress.History (network p q contracts) w) (pick : w.actors.lookup who = some (.run t))
     (found : p.procedure t.active.name = .ok target) (native : target.decl.nativeLeaf.isSome)
     (cb : target.decl.callback = some (name,types)) (entry : t.active.pc = 0) :
     ∃ callee, p.procedure name = .ok callee ∧
-      Progress.Step (network p q) w (Progress.update w who (.run (t.callback callee))) ∧
-      Progress.Step (network p q) w (Progress.update w who (.run (t.move 1))) := by
+      Progress.Step (network p q contracts) w (Progress.update w who (.run (t.callback callee))) ∧
+      Progress.Step (network p q contracts) w (Progress.update w who (.run (t.move 1))) := by
   have taken := classified accepted history pick
   rw [provider_head found native] at taken
-  cases c : target.decl.providerEffect with
+  cases c : contracts target.decl with
   | none => simp [provider,c] at taken
   | some contract =>
     simp only [provider,c,entry,cb] at taken
@@ -161,44 +190,75 @@ def Honors (d : Proc) (c : Provider) (who : Progress.Actor) (before after : Prog
   if c.wait == .immediate then before = after
   else ∃ e ys, interaction d c t = some e ∧ e.resource ≠ .unknown ∧ e.mode ≠ .unknown ∧ Progress.event before who e = .ok ys ∧ (ok,after) ∈ ys
 
+theorem provider_observed (found : p.procedure t.active.name = .ok target) (native : target.decl.nativeLeaf.isSome)
+    (contract : contracts target.decl = some c)
+    (ready : t.active.pc = 1 ∨ (t.active.pc = 0 ∧ target.decl.callback = none)) :
+    observe p t contracts = issue target.decl c t contracts := by
+  rw [provider_head found native]
+  rcases ready with one | ⟨zero,cb⟩
+  · simp [provider,contract,one]
+  · simp [provider,contract,zero,cb]
+
+theorem recognizes {cert : Certificate p name contracts} (before : Progress.History (network p cert.proc contracts) w)
+    (pick : w.actors.lookup who = some (.run t))
+    (found : p.procedure t.active.name = .ok target) (native : target.decl.nativeLeaf.isSome)
+    (contract : contracts target.decl = some c)
+    (ready : t.active.pc = 1 ∨ (t.active.pc = 0 ∧ target.decl.callback = none)) :
+    contracts.outgoing target.decl c t := by
+  have action := classified cert.closed before pick
+  rw [provider_observed found native contract ready,issue] at action
+  by_cases pass : contracts.outgoing target.decl c t
+  · exact pass
+  simp [pass,bind,Except.bind] at action
+
+theorem recognizes_entry {cert : Certificate p name contracts} (before : Progress.History (network p cert.proc contracts) w)
+    (pick : w.actors.lookup who = some (.run t))
+    (found : p.procedure t.active.name = .ok target) (native : target.decl.nativeLeaf.isSome)
+    (contract : contracts target.decl = some c) (zero : t.active.pc = 0) : contracts.outgoing target.decl c t := by
+  by_cases sending : c.wait = .send
+  · cases cb : target.decl.callback with
+    | none => exact recognizes before pick found native contract (.inr ⟨zero,cb⟩)
+    | some data =>
+      have good := classified cert.closed before pick
+      rw [provider_head found native] at good
+      simp [provider,zero,cb,contract,sending,bind,Except.bind] at good
+  · simp [Contracts.outgoing,sending]
+
 theorem provider_step (picked : w.actors.lookup who = some (.run t))
     (found : p.procedure t.active.name = .ok target) (native : target.decl.nativeLeaf.isSome)
-    (contract : target.decl.providerEffect = some c)
+    (contract : contracts target.decl = some c)
     (ready : t.active.pc = 1 ∨ (t.active.pc = 0 ∧ target.decl.callback = none))
-    (agrees : Honors target.decl c who w.resources after t ok) :
-    Progress.Step (network p q) w (Progress.update {w with resources := after}
-      who (.run (response target.decl c t ok))) := by
-  have action : observe p t = issue target.decl c t := by
-    rw [provider_head found native]
-    rcases ready with one | ⟨zero,cb⟩
-    · simp [provider,contract,one]
-    · simp [provider,contract,zero,cb]
+    (agrees : Honors target.decl c who w.resources after t ok)
+    (port : contracts.outgoing target.decl c t := by rfl) :
+    Progress.Step (network p q contracts) w (Progress.update {w with resources := after}
+      who (.run (response target.decl c t ok contracts))) := by
+  have action := provider_observed found native contract ready
   by_cases immediate : c.wait == .immediate
   · simp only [Honors,immediate,↓reduceIte] at agrees
     subst after
-    have head : (network p q).head t =
-        .silent [response target.decl c t true,response target.decl c t false] := by
-      simp [network,action,issue,immediate,pure,Except.pure]
+    have head : (network p q contracts).head t =
+        .silent [response target.decl c t true contracts,response target.decl c t false contracts] := by
+      simp [network,action,issue,port,bind,Except.bind,immediate,pure,Except.pure]
     exact .localStep picked head (by cases ok <;> simp)
   · simp only [Honors,immediate,↓reduceIte] at agrees
     obtain ⟨e,ys,signal,known,mode,replies,taken⟩ := agrees
-    have head : (network p q).head t =
-        .act e (response target.decl c t true) (response target.decl c t false) := by
-      simp [network,action,issue,immediate,signal,known,mode,bind,Except.bind,pure,Except.pure]
+    have head : (network p q contracts).head t =
+        .act e (response target.decl c t true contracts) (response target.decl c t false contracts) := by
+      simp [network,action,issue,port,bind,Except.bind,immediate,signal,known,mode,bind,Except.bind,pure,Except.pure]
     have ran := Progress.Step.act picked head replies taken
     cases ok <;> exact ran
 
 theorem provider_exit (picked : w.actors.lookup who = some (.run t))
     (found : p.procedure t.active.name = .ok target) (native : target.decl.nativeLeaf.isSome)
-    (contract : target.decl.providerEffect = some c) (pc : t.active.pc = if ok then 2 else 3)
+    (contract : contracts target.decl = some c) (pc : t.active.pc = if ok then 2 else 3)
     (h : Tracks env t f stack) (mem) :
-    Represented (network p q) w who t env (match stack with
+    Represented (network p q contracts) w who t env (match stack with
       | [] => .stop (.returned ok f.slots) mem
       | k::ks => .next {k.caller with pc := if ok then k.yes else k.no
                                       slots := Reference.restoreArgs k.caller.slots k.args
                                         (Reference.restoreParents k.parents f.slots)} ks mem) := by
   apply represented picked
-  have same : (network p q).head t = t.returned ok := by
+  have same : (network p q contracts).head t = t.returned ok := by
     cases ok <;> simp [network,provider_head found native,provider,pc,contract,pure,Except.pure]
   rw [same]
   exact h.returned ok mem

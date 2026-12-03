@@ -23,7 +23,33 @@ theorem native_growth (accepted : checkBindings p mode finish imports memo exclu
   obtain ⟨_,hit,_⟩ := Result.bind_ok run
   exact hit
 
+theorem native_methods (accepted : checkBindings p mode finish imports memo excluded = .ok result)
+    (read_ : prepareBindings p mode imports memo excluded = .ok unit) :
+    ∃ xs, unit.checked.methodInstances unit.checked.needsLogicalInstances = .ok xs := by
+  obtain ⟨_,prepared,run⟩ := Result.bind_ok accepted
+  cases Except.ok.inj (prepared.symm.trans read_)
+  obtain ⟨_,_,run⟩ := Result.bind_ok run
+  dsimp only at run
+  split at run
+  · simp only [pure_bind] at run
+    obtain ⟨xs,hit,_⟩ := Result.bind_ok run
+    exact ⟨xs,hit⟩
+  obtain ⟨_,_,run⟩ := Result.bind_ok run
+  obtain ⟨_,_,run⟩ := Result.bind_ok run
+  obtain ⟨xs,hit,_⟩ := Result.bind_ok run
+  exact ⟨xs,hit⟩
+
 end Admission
+
+theorem check_methods (done : check p = .ok out) : ∃ xs, out.methodInstances out.needsLogicalInstances = .ok xs := by
+  obtain ⟨_,read_,rfl⟩ := check_prepared done
+  unfold check withChecked withCheckedBindings at done
+  exact Admission.native_methods done read_
+
+theorem KeyLower.ConcreteImage.recheck_methods {img : KeyLower.ConcreteImage} (done : img.recheck = .ok out) :
+    ∃ xs, out.methodInstances out.needsLogicalInstances = .ok xs := by
+  obtain ⟨_,read_,rfl⟩ := img.recheck_prepared done
+  exact Admission.native_methods done read_
 
 theorem check_nominals (done : check p = .ok out) : Typing.Nominals.Admitted out.records := by
   obtain ⟨u,read_,rfl⟩ := check_prepared done

@@ -58,7 +58,7 @@ private theorem instances (p : Checked) (roots : List ProcInstance) :
     p.instancesFrom roots = ProcInstance.reachableFromRoots roots (fun inst => do
       let q ← p.procedure inst.name
       p.selectCallees (← q.calleesAt inst.types)) := by
-  unfold Checked.instancesFrom
+  unfold Checked.instancesFrom Checked.indexedCallees
   dsimp only
   congr 1
   funext inst

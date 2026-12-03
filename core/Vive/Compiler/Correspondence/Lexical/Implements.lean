@@ -75,7 +75,7 @@ def check {β} (w : Worker) (knowledge : Knowledge w.proc) (pos : Position) (end
     (f : Scope → Computation β) (post : β → Endpoint) (reify : Reify f post) (minimum := 0) :
     Result (PLift (Implements w (Destination.of pos).accept (Computation.action f) post minimum)) := do
   let init := (pos.layout.initial w.proc.decl.slots.length).pin w.ports
-  let base := ((init.vacancies w.outputs).vacancies (w.vacancies pos.pc)).known knowledge pos.pc
+  let base := ((init.vacancies (pos.fresh w)).vacancies (w.vacancies pos.pc)).known knowledge pos.pc
   let stops := ends.filterMap (fun d => d.position.map (·.pc))
   let journal := fun (s : State) => Journal.mk (pos.layout.terms s.bank) []
   let checked ← verifyAll (P := fun s => Delivers w f post minimum (journal s) (.here pos.pc s))

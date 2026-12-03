@@ -1,0 +1,75 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Check.Nominals
+import ViveProofs.CoreSyntax.Ebnf.Nominal.Layout
+
+/-! The host name and allocator symbols receive their remaining
+    lexical constraints from the Core declaration checker. -/
+namespace ViveProofs.CoreSyntax.Ebnf.Nominal
+open Vive.Core (Record StorageAllocator Result)
+open Vive.Core.Foreign (isCSymbol)
+open Vive.Core.Check (checkRecord checkRecords checkDeclarations records_checked record_checked)
+open Vive.Core.Result (bind_ok)
+
+def Allocator (a : Option StorageAllocator) :=
+  ∀ x, a = some x → isCSymbol x.allocate ∧ isCSymbol x.release ∧ x.allocate ≠ x.release
+
+structure Approved (r : Record) : Prop where
+  concrete : r.isHostView → r.params = []
+  symbols : Allocator r.allocator
+
+private theorem reject (q : Bool) {failure : String} {rest : Result Unit}
+    (h : (if q then .error failure else rest) = .ok x) : q = false := by
+  cases q
+  · rfl
+  · cases h
+
+theorem hostName (ok : checkRecord p find r = .ok ()) (flag : r.isHostView) : r.params = [] := by
+  unfold checkRecord at ok
+  split at ok <;> try contradiction
+  simp only [pure_bind] at ok
+  obtain ⟨_,_,ok⟩ := bind_ok ok
+  obtain ⟨_,attrs,_⟩ := bind_ok ok
+  have h := reject (r.isHostView && !r.params.isEmpty) attrs
+  simpa [flag] using h
+
+private theorem perm (ok : checkRecords p = .ok rs) : rs.Perm p.records := by
+  unfold checkRecords at ok
+  obtain ⟨_,_,ok⟩ := bind_ok ok
+  obtain ⟨_,_,sorted⟩ := bind_ok ok
+  exact Vive.Core.Check.orderRecords_perm sorted
+
+private theorem inspect {step : Record → Unit → Result (ForInStep Unit)}
+    (next : ∀ r u, step r () = .ok u → Allocator r.allocator ∧ u = .yield ())
+    (ok : forIn (rs : List Record) () step = .ok ()) : ∀ r ∈ rs, Allocator r.allocator := by
+  induction rs with
+  | nil => simp
+  | cons r rs ih =>
+    rw [List.forIn_cons] at ok
+    obtain ⟨_,first,rest⟩ := bind_ok ok
+    obtain ⟨valid,rfl⟩ := next _ _ first
+    exact List.forall_mem_cons.mpr ⟨valid,ih rest⟩
+
+theorem allocator (ok : checkDeclarations p locals mode = .ok rs) (member : r ∈ p.records) : Allocator r.allocator := by
+  unfold checkDeclarations at ok
+  obtain ⟨sorted,sort,ok⟩ := bind_ok ok
+  obtain ⟨⟨⟩,scan,_⟩ := bind_ok ok
+  apply inspect (ok := scan) ?_ r ((perm sort).symm.subset member)
+  intro s u h
+  dsimp only at h
+  constructor
+  · intro a e
+    simp only [e] at h
+    split at h <;> try contradiction
+    rename_i valid
+    simpa [and_assoc] using valid
+  · repeat' first
+      | solve | cases h; rfl
+      | obtain ⟨_,_,h⟩ := bind_ok h
+      | split at h
+      | dsimp only at h
+
+theorem approved (ok : checkDeclarations p locals mode = .ok rs) (mem : r ∈ p.records) : Approved r := by
+  obtain ⟨_,checked⟩ := records_checked ok
+  exact ⟨hostName (record_checked checked mem),allocator ok mem⟩
+
+end ViveProofs.CoreSyntax.Ebnf.Nominal

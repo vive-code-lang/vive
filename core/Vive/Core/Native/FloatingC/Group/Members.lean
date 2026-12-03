@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.DefinitionIndex
 import Vive.C.Floating.Program
+import Vive.Core.Native.FloatingC.Wiring
 import Vive.Core.Native.FloatingC.Flow
 import Vive.Core.Native.Transfers.Retention
 
@@ -52,10 +53,10 @@ def read (p : Checked) (u : C.TranslationUnit) (index : Index u.definitions) (ke
   | .ok v => return ⟨key, v, by rw [Flow.worker_at h]; exact hit⟩
   | .error why => throw why
 
-def gather (p : Checked) (u : C.TranslationUnit) (key : Key) : Result (List (Member p u)) := do
+def gather (p : Checked) (u : C.TranslationUnit) (key : Key) (ordinary : Key → Bool := fun _ => true) : Result (List (Member p u)) := do
   let index := C.Scalar.DefinitionIndex.prepare C.Floating.Parser.parseWorker u.definitions
   let get := read p u index
-  let keys ← reachableFromRoots [key] (fun k => (get k).map children)
+  let keys ← reachableFromRoots [key] (fun k => (get k).map (fun f => (children f).filter ordinary))
   keys.mapM get
 
 def seeds (members : List (Member p u)) : List Transfers.Formal :=
@@ -87,18 +88,13 @@ def resume (ok : Bool) := if ok then b.call.yes else b.call.no
 
 abbrev Source := b.caller.request b.pc = some b.call
 
-abbrev Binding (claims : List Transfers.Formal) (j : Nat) (parent child : Variable) (slot : Slot) :=
-  parent.ty = child.ty ∧ b.call.site.args[j]? = some ⟨parent.place, child.pointer⟩ ∧
-  (child.pointer = false → slot.live ∧ (b.callee.key.1,j) ∈ claims) ∧
-  b.call.site.referent b.caller.worker.address (b.caller.worker.address parent.place) =
-    (if child.pointer then some j else none)
+abbrev wiring : Wiring.Layout :=
+  ⟨b.caller.worker.vars,b.caller.worker.address,b.call.args,b.call.site,b.callee.worker.params,b.callee.proc.decl⟩
 
-def Route (claims : List Transfers.Formal) (i j : Nat) :=
-  match b.caller.worker.vars[i]?, b.callee.worker.params[j]?, b.callee.proc.decl.args[j]? with
-  | some parent, some child, some slot => b.Binding claims j parent child slot
-  | _, _, _ => False
+abbrev kept (claims : List Transfers.Formal) (j : Nat) := (b.callee.key.1,j) ∈ claims
 
-instance : Decidable (b.Route claims i j) := by unfold Route; split <;> infer_instance
+abbrev Binding (claims : List Transfers.Formal) := b.wiring.Binding (b.kept claims)
+abbrev Route (claims : List Transfers.Formal) := b.wiring.Route (b.kept claims)
 
 abbrev Exit (ok : Bool) :=
   b.callee.returns ok → b.call.site.exit ok = C.label (b.resume ok) ∧ b.resume ok ∈ b.caller.pcs
@@ -107,6 +103,9 @@ abbrev Valid (claims : List Transfers.Formal) :=
   b.callee.key = b.call.key ∧ b.call.site.separate b.caller.worker.address ∧
   b.call.args.length = b.callee.worker.params.length ∧ b.call.site.args.length = b.call.args.length ∧
   (∀ pair ∈ b.call.args.zipIdx, b.Route claims pair.1 pair.2) ∧ b.Exit true ∧ b.Exit false
+
+theorem Valid.connected {b : Bridge p u} (h : b.Valid claims) : b.wiring.Connected (b.kept claims) :=
+  ⟨h.2.1,h.2.2.1,h.2.2.2.1,h.2.2.2.2.1⟩
 
 theorem Valid.after {b : Bridge p u} (valid : b.Valid claims) (ok : Bool) : b.Exit ok := by
   obtain ⟨_, _, _, _, _, yes, no⟩ := valid

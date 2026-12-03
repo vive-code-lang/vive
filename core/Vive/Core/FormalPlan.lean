@@ -29,42 +29,67 @@ def prune (summaries : Summaries) (plan : Plan) : Plan :=
   let entries := index plan
   summaries.map fun (name,rows) => (name,accepted (fun k i => (entries[k]?).any (·.contains i)) rows)
 
-/-- Each rule survives until one of its forwarded requirements is absent.
-    A position with several rules stays available while any rule survives. -/
-private def supported (summaries : Summaries) : Plan := Id.run do
-  let mut counts : Std.HashMap Edge Nat := {}
-  let mut dependents : Std.HashMap Edge (List Nat) := {}
-  let mut rules : Array (Edge × List Edge) := #[]
-  for (name,rows) in summaries do
-    for (i,needs) in rows do
-      let key := (name,i)
-      counts := counts.alter key fun n => some (n.getD 0 + 1)
-      for need in needs do dependents := dependents.alter need fun ds => some (rules.size :: ds.getD [])
-      rules := rules.push (key,needs)
-  if rules.isEmpty then return []
-  let mut keep := Array.replicate rules.size true
-  let mut pending := dependents.toList.filterMap fun (key,_) => if counts.contains key then none else some key
-  while true do
-    let need :: rest := pending | break
-    pending := rest
-    for r in dependents.getD need [] do
-      if keep[r]! then
-        keep := keep.set! r false
-        let k := rules[r]!.1
-        let left := counts[k]!-1
-        counts := counts.insert k left
-        if left == 0 then pending := k :: pending
-  let mut pos := 0
-  let mut result := #[]
-  for (name,rows) in summaries do
-    let mut slots := #[]
-    for (i,_) in rows do
-      if keep[pos]! then slots := slots.push i
-      pos := pos+1
-    result := result.push (name,slots.toList)
-  return result.toList
+abbrev Rule := Edge × List Edge
+abbrev Counts := Std.HashMap Edge Nat
+abbrev Incidence := Std.HashMap Edge (List Nat)
 
-private def validated (s : Summaries) (plan : Plan) : Plan :=
+/-- Reverse incidence by rule number. A formal can have several
+    alternative rules, each with its own prerequisites. -/
+structure Network where
+  rules : Array Rule := #[]
+  counts : Counts := {}
+  dependents : Incidence := {}
+
+@[inline] def mark (id : Nat) (m : Incidence) (need : Edge) :=
+  m.alter need fun ds => some (id :: ds.getD [])
+
+@[inline] def Network.add (net : Network) (rule : Rule) : Network :=
+  let count := net.counts.alter rule.1 fun n => some (n.getD 0 + 1)
+  let back := rule.2.foldl (mark net.rules.size) net.dependents
+  ⟨net.rules.push rule,count,back⟩
+
+def network (summaries : Summaries) : Network :=
+  summaries.foldl (fun net (name,rows) => rows.foldl (fun m (i,needs) => m.add ((name,i),needs)) net) {}
+
+structure Frontier where
+  keep : Array Bool
+  counts : Counts
+  pending : List Edge
+
+def Network.start (g : Network) : Frontier :=
+  let missing := g.dependents.toList.filterMap fun (key,_) => if g.counts.contains key then none else some key
+  ⟨Array.replicate g.rules.size true,g.counts,missing⟩
+
+/-- Removing the last rule for a formal enqueues it for propagation. -/
+@[inline] def invalidate (rules : Array Rule) (s : Frontier) (i : Nat) : Frontier :=
+  if s.keep[i]! then
+    let k := rules[i]!.1
+    let left := s.counts[k]!-1
+    ⟨s.keep.set! i false,s.counts.insert k left,if left == 0 then k :: s.pending else s.pending⟩
+  else s
+
+def propagate (rules : Array Rule) (back : Incidence) (s : Frontier) : Option (Array Bool) :=
+  match s.pending with
+  | [] => some s.keep
+  | k :: more => propagate rules back ((back.getD k []).foldl (invalidate rules) {s with pending := more})
+partial_fixpoint
+
+@[inline] def record (keep : Array Bool) (state : Nat × Array Nat) (row : Nat × List Edge) :=
+  (state.1 + 1,if keep[state.1]! then state.2.push row.1 else state.2)
+
+def extract (keep : Array Bool) (summaries : Summaries) : Plan :=
+  let add := fun (state : Nat × Array (String × List Nat)) (group : String × Rules) =>
+    let (pos,slots) := group.2.foldl (record keep) (state.1,#[])
+    (pos,state.2.push (group.1,slots.toList))
+  (summaries.foldl add (0,#[])).2.toList
+
+def supported (summaries : Summaries) : Plan :=
+  let g := network summaries
+  if g.rules.isEmpty then [] else
+    let keep := propagate g.rules g.dependents g.start
+    extract (keep.getD #[]) summaries
+
+def validated (s : Summaries) (plan : Plan) : Plan :=
   if prune s plan == plan then plan else []
 
 /-- A locally eligible graph already closed under forwarding keeps every

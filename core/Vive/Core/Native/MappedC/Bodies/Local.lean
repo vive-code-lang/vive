@@ -11,15 +11,18 @@ open Vive.C.Mapped.Body (Block)
 inductive Local (s : Schema) (w : Context) (pc : Nat) (r : Row) : Instr → Block → Prop where
   | jump (at_ : w.next l r) : Local s w pc r (.jump l) (.jump (C.label l))
   | clear (at_ : w.next y (erase r dst)) : Local s w pc r (.step (.clear dst) y n) (.jump (C.label y))
-  | drop (live : (dst,t) ∈ r) (at_ : w.next y (erase r dst)) :
+  | drop (passive : Logical.forgettable t) (live : (dst,t) ∈ r) (at_ : w.next y (erase r dst)) :
       Local s w pc r (.step (.drop dst) y n) (.jump (C.label y))
   | product (from_ : Products.Ready s w r name m) (target : w.next y (Products.after name r m)) :
       Local s w pc r (.step (Products.source m) y n) (.product m (C.label y))
+  | project (live : (i,.product name) ∈ r) (inside : (s.arity name).any (j < ·))
+      (room : w.valid dst .word) (next : w.next y (emit r dst .word)) :
+      Local s w pc r (.step (.scalar dst (.project i ⟨false,[j]⟩)) y n) (.product ⟨false,i,[dst],j⟩ (C.label y))
   | divide (checked : Divides w r q m x y ok no f) :
       Local s w pc r (.step (.divmod q m x y) ok no) (.fragment f)
-  | assign (a : Assignment w.worker.vars s r op) (valid : w.valid a.dst a.sort) (at_ : w.next y (emit r a.dst a.sort)) :
+  | assign (a : Assignment w pc s r op) (valid : w.valid a.dst a.sort) (at_ : w.next y (emit r a.dst a.sort)) :
       Local s w pc r (.step op y n) (.assign a.dst a.rhs (C.label y))
-  | discard (a : Assignment w.worker.vars s r op) (at_ : w.next y (erase r a.dst)) :
+  | discard (a : Assignment w pc s r op) (at_ : w.next y (erase r a.dst)) :
       Local s w pc r (.step op y n) (.jump (C.label y))
   | test (h : Decides r op test) (yes : w.next y r) (no : w.next n r) :
       Local s w pc r (.step op y n) (.branch test (C.label y) (C.label n))
@@ -34,7 +37,7 @@ inductive Local (s : Schema) (w : Context) (pc : Nat) (r : Row) : Instr → Bloc
       (bound : w.bounds.get.pcs.contains pc) (yes : w.next y (emit r d (.host a.kind.type))) :
       Local s w pc r (.step (.host (.get d src i)) y n) (.assign d (.item src a.physical i) (C.label y))
 
-private def assignment (w : Context) (a : Assignment w.worker.vars s r op) (y n : Nat) (b : Block) :
+private def assignment (w : Context) (a : Assignment w pc s r op) (y n : Nat) (b : Block) :
     Option (PLift (Local s w pc r (.step op y n) b)) :=
   if h : w.valid a.dst a.sort ∧ w.next y (emit r a.dst a.sort) ∧ b = .assign a.dst a.rhs (C.label y) then
     some ⟨h.2.2.symm ▸ .assign a h.1 h.2.1⟩
@@ -71,14 +74,22 @@ private def folded (w : Context) (y n : Nat) (b : Block) :
 def local? (s : Schema) (w : Context) (pc : Nat) (r : Row) (b : Block) : (i : Instr) → Option (PLift (Local s w pc r i b))
   | .jump l =>
     if h : w.next l r ∧ b = .jump (C.label l) then some ⟨h.2.symm ▸ .jump h.1⟩ else none
-  | .step (.pack dst fields) y n => product s w pc r ⟨true,dst,fields⟩ y n b
-  | .step (.unpack src fields) y n => product s w pc r ⟨false,src,fields⟩ y n b
+  | .step (.pack dst fields) y n => product s w pc r ⟨true,dst,fields,0⟩ y n b
+  | .step (.unpack src fields) y n => product s w pc r ⟨false,src,fields,0⟩ y n b
+  | .step (.scalar dst (.project src ⟨false,[index]⟩)) y n => do
+    let .product name ← w.sort src | none
+    if h : (src,.product name) ∈ r ∧ (s.arity name).any (index < ·) ∧ w.valid dst .word ∧
+        w.next y (emit r dst .word) ∧ b = .product ⟨false,src,[dst],index⟩ (C.label y) then
+      some ⟨h.2.2.2.2.symm ▸ .project h.1 h.2.1 h.2.2.1 h.2.2.2.1⟩
+    else none
   | .step (.divmod q m x y) yes no => divide w q m x y yes no b
   | .step (.clear d) y _ =>
     if h : w.next y (erase r d) ∧ b = .jump (C.label y) then some ⟨h.2.symm ▸ .clear h.1⟩ else none
   | .step (.drop d) y _ => do
-    let ⟨_,live⟩ ← typed r d
-    if h : w.next y (erase r d) ∧ b = .jump (C.label y) then some ⟨h.2.symm ▸ .drop live h.1⟩ else none
+    let ⟨t,live⟩ ← typed r d
+    if h : t.forgettable ∧ w.next y (erase r d) ∧ b = .jump (C.label y) then
+      some ⟨h.2.2.symm ▸ .drop h.1 live h.2.1⟩
+    else none
   | .step (.host (.get d src i)) y n => do
     let a ← access? s r src i
     if h : w.valid d (.host a.kind.type) ∧ w.next y (emit r d (.host a.kind.type)) ∧ w.next n r ∧
@@ -89,7 +100,7 @@ def local? (s : Schema) (w : Context) (pc : Nat) (r : Row) (b : Block) : (i : In
       some ⟨h.1.symm ▸ .elided a h.2.1 h.2.2.2 h.2.2.1⟩
     else none
   | .step op y n => do
-    if let some a := assignment? w.worker.vars s r op then return ← assignment w a y n b
+    if let some a := assignment? w pc b s r op then return ← assignment w a y n b
     if b matches .jump .. then return ← folded w y n b op
     let ⟨test,rule⟩ ← condition? r op
     if h : w.next y r ∧ w.next n r ∧ b = .branch test (C.label y) (C.label n) then

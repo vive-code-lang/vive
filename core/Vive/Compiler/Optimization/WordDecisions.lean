@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Optimization.Intervals.Partition
 import Vive.Compiler.Optimization.Intervals.Program
 import Vive.Core.Native.ScalarC.Branches
 import Vive.Core.Native.WorkerSelection
@@ -10,12 +11,24 @@ namespace Vive.Compiler.Optimization.WordDecisions
 open Core Native
 open Intervals (Table)
 
+def room (x y : Arg) (r : Intervals.Row) : Bool :=
+  (Intervals.bound r x).high.toNat + (Intervals.bound r y).high.toNat < UInt64.size
+
+def fits (rows : Thunk (Option (Option Table))) (extra : Thunk (Option Intervals.Partition.Table)) (pc : Nat) (x y : Arg) :=
+  (rows.get.bind (Intervals.atPC · pc)).all (room x y) || Intervals.Partition.test extra.get pc (room x y)
+
+def splitCases (q : CheckedProc) (rows : Thunk (Option (Option Table))) (pc : Nat) (cmp : Cmp) (x y : Arg) (take : Bool) :=
+  let extra := Thunk.mk fun _ => Intervals.Partition.solve q x
+  (take && cmp == .le && ScalarC.Branches.followsAdd q (fits rows extra) pc x y) ||
+    Intervals.Partition.test extra.get pc (fun fs => Intervals.choose fs cmp x y == some take)
+
 def valid (w : Optimizer.Procedure) (rows : Thunk (Option (Option Table)))
     (stored : Thunk (StoredWord.Plan w.proc)) (pc : Nat) (cmp : Cmp) (x y : Arg) (take : Bool) :=
   (x == y && cmp.eval 0 0 == take) ||
   w.storedWords.comparison? pc cmp x y == some take ||
   (rows.get.bind (Intervals.atPC · pc)).all (fun fs => Intervals.choose fs cmp x y == some take) ||
-  ScalarC.Branches.decision stored.get pc cmp x y == some take
+  ScalarC.Branches.decision stored.get pc cmp x y == some take ||
+  splitCases w.proc rows pc cmp x y take
 
 structure Decision where
   name : String

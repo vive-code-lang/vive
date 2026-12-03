@@ -26,6 +26,7 @@ private theorem updated (h : Holds fs s) (new : Holds (learn fs op ok) t)
 
 def predict (fs : Row) : Op → Option Bool
   | .cmp c a b => choose fs c a b
+  | .divmod _ _ _ d => choose fs .lt (.lit 0) d
   | .set .. | .bin .. | .select .. => some true
   | _ => none
 
@@ -37,6 +38,10 @@ private theorem possible (h : Holds fs s) (raw : runOp policy s m op = .ok out) 
     obtain ⟨y,r,done⟩ := Result.bind_ok next
     cases done
     exact h.choose hit l r
+  · obtain ⟨_,_,next⟩ := Result.bind_ok raw
+    obtain ⟨y,r,done⟩ := Result.bind_ok next
+    have positive := h.choose (u := 0) hit rfl r
+    split at done <;> cases done <;> simp_all [IR.Cmp.eval,UInt64.pos_iff_ne_zero]
   all_goals cases hit; exact (runOp_outcome raw).resolve_right (by intro h; cases h)
 
 def advance (plan : Thunk CallFrame.Plan) (q : CheckedProc) (pc : Nat) (fs : Row) : List (Nat × Row) :=
@@ -57,7 +62,7 @@ private theorem move (site : q.code[pc]? = some (.step op y n)) (step : Holds (u
   · cases ok <;> simp [advance,go,site,same]
   · simp [advance,go,site,same,ok_ _ same]
 
-private theorem transition (valid : Holds fs s) (edge : CallFrame.Step plan.get q policy pc s j t) :
+theorem transition (valid : Holds fs s) (edge : CallFrame.Step plan.get q policy pc s j t) :
     ∃ f, (j,f) ∈ advance plan q pc fs ∧ Holds f t := by
   have other {op : Op} {ok y n} (site : q.code[pc]? = some (.step op y n))
       (go : j = if ok then y else n) (unk : predict fs op = none) (no : learn fs op ok = [])
@@ -84,17 +89,19 @@ private def broaden (old new : Known) : Known :=
   let high := if old.high < new.high then StoredWord.ceiling (StoredWord.loopBound new.high.toNat) else old.high
   {combined with low,high}
 
-private def merge (pc dst : Nat) (old new : Row) : Row :=
+def merge (pc dst : Nat) (old new : Row) : Row :=
   if pc < dst then join old new else
   old.filterMap fun p => (new.find? (·.1 == p.1)).map fun q => (p.1,broaden p.2 q.2)
 
-def solve (plan : Thunk CallFrame.Plan) (q : CheckedProc) (initial : Row) : Option Table :=
-  let transfer := advance plan q
-  (Analysis.iterate q.code.size initial merge transfer).2.filter (Analysis.closed initial join transfer)
+/-- Validate the widened solution against the original transfer. -/
+def propagate (size : Nat) (initial : Row) (transfer : Nat → Row → List (Nat × Row)) : Option Table :=
+  (Analysis.iterate size initial merge transfer).2.filter (Analysis.closed initial join transfer)
 
-theorem solve_closed (ran : solve plan q initial = some table) :
-    Analysis.closed initial join (advance plan q) table := by
-  exact (Option.filter_eq_some.mp ran).2
+theorem closed (ran : propagate size initial transfer = some table) : Analysis.closed initial join transfer table :=
+  (Option.filter_eq_some.mp ran).2
+
+def solve (plan : Thunk CallFrame.Plan) (q : CheckedProc) (initial : Row) : Option Table :=
+  propagate q.code.size initial (advance plan q)
 
 /-- A missing solution carries an empty set of facts. In a checked
     solution, an absent row proves that its location is unreachable. -/
@@ -111,7 +118,7 @@ theorem reached (path : Analysis.Visit (CallFrame.SizedStep plan.get q policy) s
     ∃ row, atPC (solve plan q fs) pc = some row ∧ Holds row slots := by
   cases found : solve plan q fs
   · exact ⟨[],rfl,empty slots⟩
-  · exact Analysis.closed_facts_on_visit (solve_closed found) given merged
+  · exact Analysis.closed_facts_on_visit (closed found) given merged
       (fun h step => transition h step.1) path
 
 def infer (plan : Thunk CallFrame.Plan) (q : CheckedProc) (params : Correspondence.Frame.Homes.Facts) :=

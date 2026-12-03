@@ -57,10 +57,12 @@ def structured? (e : World I W V) (op : Op) (s : Structured W V) (m : Nat) :
       simp only [World.structured,runOp,scalarResult,s.project (e x) h,Env.put,Payload.render,
         bind,Except.bind,pure,Except.pure]⟩
   | .drop i => match h : s.slot i with
-    | some (.ref _) => some ⟨true,s.set! i .vacant,m,fun x => by
-      simp only [World.structured,runOp,Structured.live (e x) h,Payload.value,release,
-        Env.put,Env.value,bind,Except.bind,pure,Except.pure]⟩
-    | _ => none
+    | some val =>
+      if inert : val.inert then some ⟨true,s.set! i .vacant,m,fun x => by
+        simp only [World.structured,runOp,Structured.live (e x) h,Payload.discard (e x) val inert,
+          Env.put,Env.value,bind,Except.bind,pure,Except.pure]⟩
+      else none
+    | none => none
   | .endLoans loans => some ⟨true,s.clear loans,m,fun x => by
       simp only [runOp,Env.clear,pure,Except.pure]; rfl⟩
   | .clear i => some ⟨true,s.set! i .vacant,m,fun x => by
@@ -69,6 +71,20 @@ def structured? (e : World I W V) (op : Op) (s : Structured W V) (m : Nat) :
     | some (.record fs) => some ⟨true,Structured.write (s.set! src .vacant) is fs.list,m,fun x => by
         simp only [World.structured,runOp,Structured.live (e x) h,Payload.value,Fields.mapped,Structured.writes,
           Env.put,Env.value,bind,Except.bind,pure,Except.pure]⟩
+    | _ => none
+  | .caseOf src tag is false => match h : s.slot src with
+    | some (.record (.cons (.word (.lit value)) fs)) =>
+      let matched := value.toNat == tag
+      let out := if matched then Structured.write (s.set! src .vacant) is fs.list else s
+      some ⟨matched,out,m,fun x => by
+        have got : variantAt ((e x).structured.slots s) src false = .ok (value.toNat,fs.values (e x)) := by
+          simp only [variantAt,Structured.live (e x) h,Payload.value,Fields.values,Env.number,
+            Bool.false_eq_true,↓reduceIte,bind,Except.bind,pure,Except.pure]
+        simp only [World.structured,runOp,got,bind,Except.bind,pure,Except.pure,Bool.false_eq_true,↓reduceIte]
+        unfold out matched
+        by_cases eq : value.toNat = tag
+        · simp [eq,Structured.writes,Fields.mapped,Env.put,Env.value,-Array.set!_eq_setIfInBounds]
+        · simp [eq]⟩
     | _ => none
   | .inject dst tag is => match h : is.mapM s.slot with
     | none => none

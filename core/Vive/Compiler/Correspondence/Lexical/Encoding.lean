@@ -12,6 +12,8 @@ open Core Core.IR Core.Reference
 structure ExitMap where
   tag : UInt64
   fields : List Nat
+  /-- Raw frame words passed in live and published by the exit. -/
+  carried : List Nat := []
   deriving Repr, DecidableEq
 
 structure Split where
@@ -25,19 +27,17 @@ namespace Split
 def edge (p : Split) (status : Bool) := if status then p.yes else p.no
 def flag (p : Split) (tag : Option UInt64) := tag == some p.yes.tag
 
-def lanes (p : Split) (status : Bool) : List Arg :=
+def fields (p : Split) (status : Bool) (base : Nat) :=
   let e := p.edge status
-  let count := max p.yes.fields.length p.no.fields.length
-  Packet.pack count (.lit e.tag) (.lit 0) (e.fields.map .reg)
+  e.carried ++ e.fields.map (base+·)
 
-def shift (i : Nat) : Arg → Arg
-  | .lit x => .lit x
-  | .reg j => .reg (i+j)
+def capacity (p : Split) := max (p.yes.carried.length+p.yes.fields.length) (p.no.carried.length+p.no.fields.length)
 
-def places (p : Split) (status : Bool) (i : Nat) := (p.lanes status).map (shift i)
+def places (p : Split) (status : Bool) (base : Nat) : List Arg :=
+  Packet.pack p.capacity (.lit (p.edge status).tag) (.lit 0) ((p.fields status base).map .reg)
 
-def missing (p : Split) (status : Bool) (i : Nat) :=
-  ((List.range p.width).filter fun j => !(p.lanes status).contains (.reg j)).map (i+·)
+def missing (p : Split) (status : Bool) (base : Nat) :=
+  (List.range' base p.width).filter fun i => !(p.places status base).contains (.reg i)
 
 def projects (p : Split) (status : Bool) (i : Nat) (ws : Packet) (s : Slots) :=
   represents s (p.places status i) ws ∧ vacant s (p.missing status i)
@@ -104,11 +104,11 @@ theorem unique {c : Encoding} (l : c.exposed i n xs slots) (r : c.exposed i n ys
     rw [ok] at a
     exact congrArg some (same a b)
 
-def position : Encoding → Bool → Nat → Option Nat
-  | .packet,ok,j => if ok then some j else none
-  | .split p,ok,j =>
-    let lanes := p.lanes ok
-    if .reg j ∈ lanes then some (lanes.idxOf (.reg j)) else none
+def position : Encoding → Bool → Nat → Nat → Option Nat
+  | .packet,ok,base,i => if ok && base ≤ i then some (i-base) else none
+  | .split p,ok,base,i =>
+    let lanes := p.places ok base
+    if .reg i ∈ lanes then some (lanes.idxOf (.reg i)) else none
 
 def restored (pos : Option Nat) (words : Packet) (slot : Option (Option Value)) :=
   match pos with
@@ -135,8 +135,20 @@ private theorem headAt {ops : List Arg} (hit : a ∈ ops) : ops[ops.idxOf a]? = 
     · subst b; simp
     · simpa [List.idxOf_cons,show (b == a) = false by simp [h]] using ih ((List.mem_cons.mp hit).resolve_left (Ne.symm h))
 
+theorem carried {c : Encoding} (h : c.exposed i n value ret) (arg : j < i)
+    (hit : c.position (c.flag value) i j = some k) :
+    restored (some k) (value.getD []) ret[j]? := by
+  cases c with
+  | packet => simp [position,Nat.not_le.mpr arg] at hit
+  | split p =>
+    obtain ⟨_,ws,rfl,copy,_⟩ := h
+    unfold position at hit; dsimp at hit; split at hit
+    · rename_i ok
+      cases hit; exact here copy (headAt ok)
+    · cases hit
+
 theorem cell {c : Encoding} (h : c.exposed i n value ret) (room : j < n) :
-    restored (c.position (c.flag value) j) (value.getD []) ret[i+j]? := by
+    restored (c.position (c.flag value) i (i+j)) (value.getD []) ret[i+j]? := by
   cases c with
   | packet =>
     obtain ⟨size,out⟩ := h
@@ -146,21 +158,18 @@ theorem cell {c : Encoding} (h : c.exposed i n value ret) (room : j < n) :
     | some xs =>
       have count := size xs rfl
       have loc : j < xs.length := by omega
-      simp [position,flag,restored,loc]
+      simp [position,flag,restored,loc,show i+j-i = j by omega]
   | split p =>
     obtain ⟨rfl,ws,rfl,copy,empty⟩ := h
     let ok := (Encoding.split p).flag (some ws)
-    let ls := p.lanes ok
-    change restored (if .reg j ∈ ls then some (ls.idxOf (.reg j)) else none) ws _
+    let ls := p.places ok i
+    change restored (if .reg (i+j) ∈ ls then some (ls.idxOf (.reg (i+j))) else none) ws _
     split
     · rename_i hit
-      have slot : (ls.map (Split.shift i))[ls.idxOf (.reg j)]? = some (.reg (i+j)) := by
-        rw [List.getElem?_map,headAt hit]; rfl
-      exact here copy slot
+      exact here copy (headAt hit)
     · rename_i absent
       apply empty
-      apply List.mem_map.mpr
-      exact ⟨j,List.mem_filter.mpr ⟨List.mem_range.mpr room,by simpa [ls,ok] using absent⟩,rfl⟩
+      simp [Split.missing,room,show ¬.reg (i+j) ∈ p.places ok i from absent,ok]
 
 end Encoding
 

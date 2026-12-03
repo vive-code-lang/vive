@@ -20,24 +20,110 @@ theorem mapM_member {f : α → Result β} {xs : List α} {ys : List β}
     · obtain ⟨y,hy,found⟩ := ih atTail member
       exact ⟨y,List.mem_cons_of_mem _ hy,found⟩
 
-private theorem indexed {edges : List (String × Call)} (present : (name,edge) ∈ edges) :
-    edge ∈ (indexCalls edges)[name]?.getD [] := by
+theorem indexed_iff {edges : List (String × Call)} :
+    edge ∈ (indexCalls edges)[name]?.getD [] ↔ (name,edge) ∈ edges := by
   induction edges with
-  | nil => cases present
-  | cons item rest ih =>
-    obtain ⟨key,c⟩ := item
-    rcases List.mem_cons.mp present with same | later
-    · cases same
-      simp [indexCalls]
-    · by_cases equal : key = name
-      · subst key
-        simpa [indexCalls] using List.mem_cons_of_mem c (ih later)
-      · simpa [indexCalls,Std.HashMap.getElem?_insert,equal] using ih later
+  | nil => simp [indexCalls]
+  | cons x xs ih =>
+    obtain ⟨n,c⟩ := x
+    by_cases same : n=name
+    · subst n; simp_all [indexCalls]
+    · simp_all [indexCalls,Std.HashMap.getElem?_insert,Ne.symm same]
+
+private theorem sequences {f : α → Result (List β)} {xs : List α} (allowed : List β) :
+    (∃ ys, xs.mapM f = .ok ys ∧ ys.flatten ⊆ allowed) ↔
+    ∀ x ∈ xs, ∃ more, f x = .ok more ∧ more ⊆ allowed := by
+  constructor
+  · rintro ⟨ys,got,ok⟩ x hx
+    obtain ⟨y,m,hit⟩ := mapM_member got hx
+    exact ⟨y,hit,fun _ h => ok (List.mem_flatten.mpr ⟨_,m,h⟩)⟩
+  intro all
+  induction xs with
+  | nil => exact ⟨[],rfl,by simp⟩
+  | cons x xs ih =>
+    obtain ⟨⟨y,one,valid⟩,others⟩ := List.forall_mem_cons.mp all
+    obtain ⟨more,ran,rest⟩ := ih others
+    refine ⟨y::more,?_,fun _ h => (List.mem_append.mp h).elim (@valid _) (@rest _)⟩
+    simp [List.mapM_cons,one,ran,bind,Except.bind,pure,Except.pure]
 
 structure Closed (p : Context) (bodies : List Body) (facts : List Fact) : Prop where
   root : ∀ b ∈ bodies, ∀ f ∈ b.roots, f ∈ facts
   call : ∀ b ∈ bodies, ∀ f ∈ facts, ∀ c, (f.procedure,c) ∈ b.calls →
     ∃ next, c.forward p f = .ok next ∧ ∀ item ∈ next, item ∈ facts
+
+def Generated (g : Graph) (p : Context) (fs : List Fact) :=
+  g.roots ⊆ fs ∧ ∀ f ∈ fs, ∃ ys, g.consequences p f = .ok ys ∧ ys ⊆ fs
+
+theorem Generated.atCall (h : Generated g p fs) (known : f ∈ fs)
+    (uses : c ∈ g.callers[f.procedure]?.getD []) : ∃ next, c.forward p f = .ok next ∧ next ⊆ fs := by
+  obtain ⟨_,hit,more⟩ := h.2 f known
+  obtain ⟨ys,forwarded,eq⟩ := Result.bind_ok hit
+  cases Except.ok.inj eq
+  exact (sequences fs).mp ⟨ys,forwarded,more⟩ _ uses
+
+theorem generated_iff {bodies : List Body} :
+    Generated (Graph.seeded bodies seeds) p fs ↔ seeds ⊆ fs ∧ Closed p bodies fs := by
+  constructor
+  · intro valid
+    refine ⟨fun _ h => valid.1 (List.mem_append_left _ h),?_,?_⟩
+    · intro b hb f used
+      exact valid.1 (List.mem_append_right _ (List.mem_flatMap.mpr ⟨b,hb,used⟩))
+    intro b hb f known c link
+    exact valid.atCall known (indexed_iff.mpr (List.mem_flatMap.mpr ⟨b,hb,link⟩))
+  rintro ⟨seed,h⟩
+  constructor
+  · intro x m
+    rcases List.mem_append.mp m with s | b
+    · exact seed s
+    obtain ⟨b,hb,found⟩ := List.mem_flatMap.mp b
+    exact h.root b hb x found
+  intro f used
+  let g := Graph.seeded bodies seeds
+  let sources := g.callers[f.procedure]?.getD []
+  have each : ∀ c ∈ sources, ∃ next, c.forward p f = .ok next ∧ next ⊆ fs := by
+    intro c mem
+    obtain ⟨b,hb,attached⟩ := List.mem_flatMap.mp (indexed_iff.mp mem)
+    exact h.call b hb f used c attached
+  obtain ⟨ys,ran,all⟩ := (sequences fs).mpr each
+  exact ⟨ys.flatten,by change (sources.mapM _ >>= _) = _; rw [ran]; rfl,all⟩
+
+theorem Graph.solution {g : Graph} (read_ : g.facts p = .ok fs) :
+    Generated g p fs ∧ (∀ allowed, Generated g p allowed → fs ⊆ allowed) := by
+  obtain ⟨_,reach,closed⟩ := Analysis.Reachable.reachableFromRoots_exact
+    (Analysis.Reachable.result_of_scan (g.facts_scan p read_))
+  refine ⟨⟨fun _ h => (reach _).mpr (.root h),closed⟩,fun allowed valid i m => ?_⟩
+  have path := (reach i).mp m
+  clear m
+  induction path with
+  | root mem => exact valid.1 mem
+  | step _ called mem ih =>
+    obtain ⟨_,h,all⟩ := valid.2 _ ih
+    cases Except.ok.inj (h.symm.trans called)
+    exact all mem
+
+theorem Graph.solvable {g : Graph} : (∃ result, g.solve p = .ok result) ↔ ∃ xs, Generated g p xs := by
+  constructor
+  · rintro ⟨_,ok⟩
+    obtain ⟨fs,ran,_⟩ := Result.bind_ok ok
+    exact ⟨fs,(Graph.solution ran).1⟩
+  intro h
+  obtain ⟨fs,go⟩ := (Analysis.Reachable.admits_iff_finite_solution (roots := g.roots) (callees := g.consequences p)).mpr h
+  have eq := (g.facts_iff p).mpr (Analysis.Reachable.reachableFromRoots_scan go)
+  exact ⟨Table.ofFacts fs,by simp [Graph.solve,eq,bind,Except.bind,pure,Except.pure]⟩
+
+/-- Finite source witnesses suffice exactly when every call substitution
+    succeeds and all its normalized consequences are justified. -/
+theorem solves_iff :
+    (∃ result, (Graph.seeded bodies seeds).solve p = .ok result) ↔ ∃ facts, seeds ⊆ facts ∧ Closed p bodies facts := by
+  simp only [Graph.solvable,generated_iff]
+
+theorem least (done : (Graph.seeded bodies seeds).solve p = .ok table) :
+    ∃ fs, table = Table.ofFacts fs ∧ seeds ⊆ fs ∧ Closed p bodies fs ∧
+      ∀ allowed, seeds ⊆ allowed → Closed p bodies allowed → fs ⊆ allowed := by
+  obtain ⟨fs,run,e⟩ := Result.bind_ok done
+  obtain ⟨valid,best⟩ := Graph.solution run
+  obtain ⟨seeds_,closed⟩ := generated_iff.mp valid
+  exact ⟨fs,(Except.ok.inj e).symm,seeds_,closed,fun _ h k => best _ (generated_iff.mpr ⟨h,k⟩)⟩
 
 /-- A published row comes from the least set generated by the program's uses
     and checked substitutions. A cycle without a demanding use contributes nothing. -/
@@ -49,19 +135,8 @@ theorem solve_exact {g : Graph} (ok : g.solve p = .ok table) :
 
 theorem solved (ok : (Graph.ofBodies bodies).solve p = .ok table) :
     ∃ facts, Closed p bodies facts := by
-  obtain ⟨facts,walk,_⟩ := Result.bind_ok ok
-  have complete := Analysis.Reachable.reachableFromRoots_exact (Analysis.Reachable.result_of_scan ((Graph.ofBodies bodies).facts_scan p walk))
-  refine ⟨facts,⟨?_,?_⟩⟩
-  · intro b member f seed
-    exact (complete.2.1 f).2 (.root (List.mem_flatMap.mpr ⟨b,member,seed⟩))
-  · intro b member f visited c edge
-    obtain ⟨children,expanded,included⟩ := complete.2.2 f visited
-    obtain ⟨rows,forwarded,returned⟩ := Result.bind_ok expanded
-    obtain rfl := Except.ok.inj returned
-    have bound := indexed (List.mem_flatMap.mpr ⟨b,member,edge⟩ :
-      (f.procedure,c) ∈ bodies.flatMap (·.calls))
-    obtain ⟨next,part,checked⟩ := mapM_member forwarded bound
-    exact ⟨next,checked,fun item present => included item (List.mem_flatten.mpr ⟨next,part,present⟩)⟩
+  obtain ⟨fs,_,_,closed,_⟩ := least (seeds := []) ok
+  exact ⟨fs,closed⟩
 
 def Has (facts : List Fact) (name : String) (goal : Predicate) : Prop :=
   ∃ f ∈ facts, f.procedure = name ∧ f.use.goal = goal

@@ -53,7 +53,7 @@ private theorem initial (w : Worker) (plain : w.ports = []) (vector : w.encoding
     rfl
   have holes : vacant slots (w.vacancies 0) := Worker.holes (by simp [callArgs,count,Worker.width,vector,Encoding.width])
   rw [Destination.of_accept]
-  exact ⟨⟨.here 0,slots,by rw [plain]; exact Ports.no_ports,⟨rfl,size,fresh,holes,valid⟩,rfl⟩,Reached.initial size⟩
+  exact ⟨⟨.here 0,slots,by rw [plain]; exact Ports.no_ports,⟨rfl,size,Position.vacant fresh _,holes,valid⟩,rfl⟩,Reached.initial size⟩
 
 private theorem raw_invocation (args : List UInt64) :
     invocation p (rawVars args) e out ↔ p.run args e out := by

@@ -69,7 +69,7 @@ def hints (src : Expression.Source) (q : CheckedProc) : Result Hints := do
         let some u := indices[loop.limit]? | throw "missing captured endpoint"
         pure (.reg u)
     return Count.Places.mk (.reg i) limit test step
-  return ⟨pc,home,home ∘ src.fn.decl.name.toSite.token,count⟩
+  return {pc,home,parameter := home ∘ src.fn.decl.name.toSite.token,count}
 
 private theorem arity_of_map {f : α → Result β} {xs : List α} (h : xs.mapM f = .ok ys) :
     ys.length = xs.length := by

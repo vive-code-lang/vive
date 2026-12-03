@@ -36,7 +36,7 @@ theorem execute (fit : ViewC.Fits q w) (h : Storage w.vars.length m s c)
 theorem entry (fit : ViewC.Fits q w) (h : Storage w.params.length m s c)
     (ran : Machine.exec p policy fuel (Machine.frame q s) [] m = .ok (.returned ok output,after)) :
     Agreement w m ok output after (C.Views.run w fuel (C.Views.initial w c m.regions)) := by
-  have init := h.enter fit.entry.2.2.2.1
+  have init := h.inherit.enter fit.entry.2.2.2.1
   rw [←List.length_append] at init
   rw [C.Views.initial,fit.entry.1]
   exact execute fit init ran

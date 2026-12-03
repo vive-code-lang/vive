@@ -52,4 +52,29 @@ theorem exec_whole (n : Nat) : exec whole p policy n f ks m = Machine.exec p pol
   | zero => rfl
   | succ j ih => rw [exec,Machine.exec,advance_whole]; simp only [ih]; rfl
 
+private theorem unmodified (kept : Vive.Core.BitDemand.Flow.original pick name pc (.step op y n)) :
+    operation (pick name pc) policy s m op = runOp policy s m op := by
+  have same : ∀ e, publish (pick name pc) op e = e := by
+    intro e
+    cases dest : loadSite op with
+    | none => simp [publish,dest]
+    | some pair =>
+      obtain ⟨dst,l⟩ := pair
+      have eq := kept l (by simp [Vive.Core.BitDemand.Flow.field,dest])
+      simp [publish,dest,eq]
+  unfold operation
+  cases runOp policy s m op <;> simp [Except.map,same]
+
+theorem intact {f : Frame} (site : f.proc.code[f.pc]? = some ins)
+    (ok : Vive.Core.BitDemand.Flow.original pick f.proc.decl.name f.pc ins) :
+    advance pick p policy f ks m = Machine.advance p policy f ks m := by
+  unfold advance
+  rw [site]
+  cases ins <;> try rfl
+  case step op y n =>
+    cases c : calls op
+    · simp only [c,Bool.false_eq_true,↓reduceIte,unmodified ok]
+      exact (direct site c).symm
+    · simp [c]
+
 end ViveProofs.Optimization.BitDemand

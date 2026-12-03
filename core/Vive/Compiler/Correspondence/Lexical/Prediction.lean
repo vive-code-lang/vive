@@ -34,17 +34,17 @@ abbrev ReifyResult (i : Interpret γ β) (expected : Scope → β → Endpoint) 
   (vars : Scope Terms) → (facts : Facts) → (w : γ) →
   Result {t : Endpoint Terms // Fact facts fun v => t.eval v = expected (vars.eval v) (i v w)}
 
-private theorem handle {f : Scope → β → α ⊕ Signal} {j : Journal} {e : Scope → Computation β} :
-    j.resume (fun vars => (e vars).handle (f vars) publishNow) v =
-      (j.resume e v).handle (f (j.vars.eval v)) publishNow :=
+private theorem handle {publish : Packet → α} {f : Scope → β → α} {j : Journal} {e : Scope → Computation β} :
+    j.resume (fun vars => (e vars).handle (f vars) publish) v =
+      (j.resume e v).handle (f (j.vars.eval v)) publish :=
   Computation.resume_handle ..
 
 def Reify.on (e : Scope → Computation β)
     (view? : ∀ (facts : Facts) (vars : Scope Terms) (rs : Replies), Option (Shown i facts (fun v => e (vars.eval v)) rs))
-    {f : Scope → β → α ⊕ Signal} {post : α ⊕ Signal → Endpoint}
-    (early : ∀ ws, post (publishNow ws) = .answer (some ws))
+    {publish : Packet → α} {f : Scope → β → α} {post : α → Endpoint}
+    (early : ∀ ws, post (publish ws) = .answer (some ws))
     (r : ReifyResult i (fun vars w => post (f vars w))) :
-    Reify (fun vars => (e vars).handle (f vars) publishNow) post := fun j facts => do
+    Reify (fun vars => (e vars).handle (f vars) publish) post := fun j facts => do
   let some view := view? facts j.vars j.replies | throw "unproved value on this path"
   match view with
   | ⟨.pending n args,h⟩ =>

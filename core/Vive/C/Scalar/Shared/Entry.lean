@@ -33,11 +33,14 @@ def leave (w : Worker B) (state : State B) : Status :=
   | .returned ok heap => .returned ok ((Frame.root w.params.length).release heap)
   | s => s.view
 
+def work (texts : List String) (w : Worker) (fuel : Nat) (values : Store) (read := Worker.resolve texts) :=
+  leave w (run read fuel (activate w values))
+
 def invoke (a : Adapter) (w : Worker) (xs : List Int) (dst : Nat) (caller : Store)
     (fuel : Nat) (texts : List String := []) (read := Worker.resolve texts) : Status :=
   match a.start w xs caller with
   | .error status => status
-  | .ok values => a.finish dst caller (leave w (run read fuel (activate w values)))
+  | .ok values => a.finish dst caller (work texts w fuel values read)
 
 def runExport (wrapper worker : String) (xs : List Int) (dest : Nat) (caller : Store) (fuel : Nat)
     (texts : List String := []) (read := Parser.parseWorker) : Status :=

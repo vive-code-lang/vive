@@ -12,13 +12,26 @@ open Header (bind_iff)
 
 def body (path : String) (d : Vive.Source.Declaration) := d.body.map (locatedLine path)
 
+def Indexed (path : String) (d : Vive.Source.Declaration) (args : List String) (out : RawProc) :=
+  ∃ raw, Declaration (locatedLine path d.header) args (body path d).toList raw ∧
+    out = {raw with frame := d.procedure.map (·.frame)}
+
+theorem Indexed.frame (src : Indexed path d args out) : out.frame = d.procedure.map (·.frame) := by
+  obtain ⟨_,_,rfl⟩ := src
+  rfl
+
+theorem Indexed.signature (src : Indexed path d args out) (indexed : d.procedure = some p) :
+    Vive.Frontend.rawSignature out = .ok p.frame := by
+  simp [Vive.Frontend.rawSignature,src.frame,indexed]
+
 def Authored (path : String) (d : Vive.Source.Declaration) (raw : RawProc) :=
-  ∃ args, d.header.words = "private"::"asm"::args ∧ Declaration (locatedLine path d.header) args (body path d).toList raw
+  ∃ args, d.header.words = "private"::"asm"::args ∧ Indexed path d args raw
 
 private theorem private_worker (d : Vive.Source.Declaration) (head : d.header.words = "private"::"asm"::args) :
-    worker path d = .ok raw ↔ Declaration (locatedLine path d.header) args (body path d).toList raw := by
+    worker path d = .ok raw ↔ Indexed path d args raw := by
   have located : (locatedLine path d.header).words = "private"::"asm"::args := head
-  simp [worker,head,located,body,Linked.problem_iff,declaration_iff]
+  simp only [worker,head,located,body,bind_iff,Linked.problem_iff,declaration_iff,Indexed,pure,Except.pure,Except.ok.injEq]
+  simp [eq_comm]
 
 private theorem private_head (d : Vive.Source.Declaration) (head : d.header.words = "private"::"asm"::args) :
     classify path d = (do return .proc (← worker path d)) := by
@@ -27,7 +40,7 @@ private theorem private_head (d : Vive.Source.Declaration) (head : d.header.word
   intro impossible; cases impossible
 
 theorem classify_iff (d : Vive.Source.Declaration) (head : d.header.words = "private"::"asm"::args) :
-    classify path d = .ok (.proc raw) ↔ Declaration (locatedLine path d.header) args (body path d).toList raw := by
+    classify path d = .ok (.proc raw) ↔ Indexed path d args raw := by
   rw [private_head d head]
   simp [bind_iff,pure,Except.pure,private_worker d head]
 

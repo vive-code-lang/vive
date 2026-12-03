@@ -36,7 +36,7 @@ structure Contract (resolve : Resolve) (imports : List Vive.Std.Library) (loc fi
     imports, capabilities := p.capabilities, args := p.args, yes := p.yes, no := p.no,
     locals := [], labels := [], body := #[] }
 
-private theorem distinct_iff : distinct kind names = .ok () ↔ names.Nodup := by
+theorem distinct_iff : distinct kind names = .ok () ↔ names.Nodup := by
   rw [← allDistinct_iff]
   cases eq : Vive.allDistinct names <;> simp [distinct, eq, pure, Except.pure, throw]
 

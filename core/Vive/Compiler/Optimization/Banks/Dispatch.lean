@@ -62,7 +62,7 @@ private theorem grants_eq (checked : Body a b scope) : grantsFor a = grantsFor b
 theorem callable_scheduled (use : scheduled p) (permit : Capabilities.checkCallable p = .ok ()) :
     (Scheduler.callable p a args policy fuel mem).toOption =
       (Scheduler.execute p a args (grantsFor a) {} policy fuel mem).toOption.map data := by
-  simp only [Scheduler.callable,show p.procs.any Capabilities.usesSchedule = true from use,permit,
+  simp only [Scheduler.callable,show p.procs.any Capabilities.usesSchedule = true from use,Capabilities.checkCallableRoot_valid permit,Scheduler.Engine.run,
     Bool.not_true,Bool.false_eq_true,if_false,pure_bind,grantsFor]
   cases Scheduler.execute p a args (Runtime.Service.Grants.ofEntry a.decl.capabilities.entry.model) {} policy fuel mem <;> rfl
 

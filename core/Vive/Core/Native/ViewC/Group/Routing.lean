@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Views.Worker.Program
-import Vive.C.Views.Worker.Labels
+import Vive.C.Views.Worker.Control
+import Vive.C.Views.Worker.Loans
+import Vive.C.Views.Worker.Regions
 import Vive.Core.Native.ViewC.Worker
 import Vive.Core.Native.Transfers.Retention
 import Vive.Core.Typing.Rules
@@ -15,7 +17,9 @@ open C.Views.Call (Site Route)
 open C.Views.Program (Index)
 abbrev Key := String × String
 
-abbrev Gates := List (Nat × Nat)
+abbrev Gates := C.Views.Claims
+
+abbrev layout (q : CheckedProc) (w : Worker) := C.Views.Control.name w.entry = C.label 0 ∧ frameLayout q w
 
 structure Member (p : Checked) (texts : List String) where
   key : Key
@@ -23,25 +27,44 @@ structure Member (p : Checked) (texts : List String) where
   proc : CheckedProc
   found : p.findProc? key.1 = some proc
   definition : C.Views.Program.Definition texts key.2
-  layout : ViewC.layout proc definition.worker
+  layout : Group.layout proc definition.worker
+  areas : C.Views.Regions definition.worker
   body : Typing.body proc
   callback : proc.decl.callback.isNone
   linked : C.Views.linked definition.worker
   params : ∀ v ∈ definition.worker.params, v.word32 = false
+  loans : ∀ row ∈ definition.worker.blocks, C.Views.Loans.anchored definition.worker row.2
 
 abbrev Member.worker (f : Member p texts) := f.definition.worker
+
+def Member.under (f : Member p texts) (loc : String) := f.gates ++ f.areas.needs loc
+
+theorem Member.anchors {f : Member p texts} (found : f.worker.fetch l = some b) : C.Views.Loans.anchored f.worker b := by
+  obtain ⟨as,bs,list,_⟩ := List.lookup_eq_some_iff.mp found
+  exact f.loans (l,b) (by change (l,b) ∈ f.worker.blocks; rw [list]; simp)
 
 def labeled (f : Member p texts) (pc : Nat) := (f.worker.fetch (C.label pc)).isSome
 
 def member (p : Checked) (t : Index texts) (key : Key) (gates : Gates := []) : Result (Member p texts) :=
   match h : p.findProc? key.1,C.Views.Program.locate t key.2 with
   | some q,some d =>
-    if good : ViewC.layout q d.worker ∧ Typing.body q ∧ q.decl.callback.isNone ∧ C.Views.linked d.worker ∧
-        ∀ v ∈ d.worker.params, v.word32 = false then
-      .ok ⟨key,gates,q,h,d,good.1,good.2.1,good.2.2.1,good.2.2.2.1,good.2.2.2.2⟩
+    if good : Group.layout q d.worker ∧ Typing.body q ∧ q.decl.callback.isNone ∧ C.Views.linked d.worker ∧
+        (∀ v ∈ d.worker.params, v.word32 = false) ∧ (∀ row ∈ d.worker.blocks, C.Views.Loans.anchored d.worker row.2) then
+      .ok ⟨key,gates,q,h,d,good.1,C.Views.Regions.inspect d.worker,good.2.1,good.2.2.1,good.2.2.2.1,good.2.2.2.2.1,good.2.2.2.2.2⟩
     else .error s!"{key.1}: unsupported byte worker layout"
   | none,_ => .error s!"{key.1}: missing worker"
   | _,none => .error s!"{key.1}: cannot read C worker {key.2}"
+
+def loan (q : CheckedProc) (vars : Vars) (y : Nat) : Op → C.Views.Block → Prop
+  | .borrow dst src ⟨false,[]⟩,.borrow p a label =>
+      (q.decl.slots[src]?).map (·.ty) = some .word ∧ C.Views.loan? vars p = some dst ∧
+        C.Views.word? vars a = some src ∧ label = C.label y
+  | .scalar dst (.project src ⟨true,[]⟩),.assign p (.load (.outer (.deref a))) label =>
+      C.Views.word? vars p = some dst ∧ C.Views.loan? vars a = some src ∧
+        C.Views.number? vars (.deref a) = none ∧ label = C.label y
+  | .endLoans _,.jump label => label = C.label y
+  | _,_ => False
+instance : Decidable (loan q vars y op b) := by unfold loan; split <;> infer_instance
 
 def editable (vars : Vars) (i : Nat) := (vars[i]?).map (·.mode.kind) = some (.bytes true)
 instance : Decidable (editable vars i) := by unfold editable; infer_instance
@@ -91,10 +114,9 @@ structure Bridge (site : Site) (xs : List Nat) (ws : List CallWindow) (y n : Nat
   placed : site.routes caller.worker.vars callee.worker.params = some routes
   binds : Connects caller callee plan routes
   guards : site.tests = (plan.zip routes).flatMap fun (a,r) => tests a r
-  yes : site.yes = C.label y
-  no : site.no = C.label n
-  refused : site.refusal = C.label n
-  continuation : labeled caller y ∧ labeled caller n
+  yes : C.Views.Control.Attached caller.worker site.yes y
+  no : C.Views.Control.Attached caller.worker site.no n
+  refused : C.Views.Control.Attached caller.worker site.refusal n
 
 private def require (test : Prop) [Decidable test] (message : String) : Result (PLift test) :=
   if ok : test then .ok ⟨ok⟩ else .error message
@@ -112,11 +134,11 @@ def bridge (site : Site) (xs : List Nat) (ws : List CallWindow) (y n : Nat) :
     | some routes =>
       let ⟨binds⟩ ← require (Connects caller callee plan routes) "different C arguments or passing modes"
       let ⟨guards⟩ ← require (site.tests = (plan.zip routes).flatMap fun (a,r) => tests a r) "different C window bounds"
-      let ⟨flow⟩ ← require (site.yes = C.label y ∧ site.no = C.label n ∧ site.refusal = C.label n) "different C continuations"
-      let ⟨cont⟩ ← require (labeled caller y ∧ labeled caller n) "missing continuation label"
+      let ⟨flow⟩ ← require (C.Views.Control.Attached caller.worker site.yes y ∧
+        C.Views.Control.Attached caller.worker site.no n ∧ C.Views.Control.Attached caller.worker site.refusal n) "different C continuations"
       match kept : Analysis.Reachable.reachableFromRoots (required callee xs plan) (Transfers.children p) with
       | .error why => .error why
       | .ok claims => return ⟨direct,named,arity,plan,(Transfers.layout made arity).1,⟨claims,kept⟩,
-          routes,placed,binds,guards,flow.1,flow.2.1,flow.2.2,cont⟩
+          routes,placed,binds,guards,flow.1,flow.2.1,flow.2.2⟩
 
 end Vive.Core.Native.ViewC.Group

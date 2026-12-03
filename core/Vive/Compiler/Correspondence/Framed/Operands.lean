@@ -125,7 +125,7 @@ def projection (e : Expr) (target : Option String) : Read String := do
   let (root, fields) ← address e
   if fields.isEmpty then return ← put site target root
   let dst ← result target (← typeFor e)
-  if fields.length > 1 && ["len", "capacity"].contains f.text then
+  if fields.length > 1 && ["len", "capacity"].contains f.text && (← typeOf (".".intercalate (root :: fields))).isNone then
     let view ← borrow site base none
     effect site "read.place" [dst, view, f.text]
     effect site "drop" [view]

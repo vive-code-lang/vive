@@ -50,6 +50,14 @@ theorem callScope_resolve (outside : n ∉ publishedNames workers a) :
 
 abbrev headers (imports : Imports) := imports.members.map Member.signature
 
+/-- Body publication resolves a callback or map by name, or emits one
+    member of a float family in the resulting scope. -/
+inductive Publication (s : ProcedureScope) (src dst : Proc) : Prop
+  | ordinary (kind : ¬src.floatFamily = true)
+      (decl : dst = {src with callback := dst.callback, byteMap := dst.byteMap})
+  | family (kind : src.floatFamily) (widths : List Proc)
+      (emitted : Check.floatImplementations s src = .ok widths) (selected : dst ∈ widths)
+
 /-- Compiler stages leading to the source, final declaration and call
     scopes. The generated workers are read from the exact split lowering. -/
 structure ScopeTrace (p : Program) (concrete : Bool) (deps : Imports) (memo : Option Memo) (bound : BoundBodies) where
@@ -61,12 +69,14 @@ structure ScopeTrace (p : Program) (concrete : Bool) (deps : Imports) (memo : Op
   localScope : ProcedureScope
   expand : p.procs.mapM (expandInput concrete) = .ok expanded
   providers : Check.parallelProviders {p with procs := expanded} (headers deps) = .ok parallel
-  split : ExclusiveSlices.lower parallel (headers deps) deps.slices ((memo.map (·.package)).getD "") =
+  split : lowerSlices concrete parallel (headers deps) deps memo =
     .ok (lowered,workers,bound.authored,residents)
   bind : ProcedureScope.bind lowered.procs memo.isSome = .ok localScope
   attach : localScope.addImports (headers deps) = .ok bound.scope
   source : bound.sourceScope = (bound.authored.map (·.scope)).getD bound.scope
   calls : bound.calls = callScope bound.scope deps workers bound.authored
+  declarations : ∀ dst ∈ bound.source.procs,
+    (∃ src ∈ localScope.procs, Publication bound.scope src dst) ∨ dst ∈ headers deps
 
 theorem scope_trace (h : bindBodies p concrete deps memo = .ok bound) :
     Nonempty (ScopeTrace p concrete deps memo bound) := by
@@ -76,14 +86,43 @@ theorem scope_trace (h : bindBodies p concrete deps memo = .ok bound) :
   obtain ⟨initial,bind_,h⟩ := bind_ok h
   obtain ⟨scope,attach,h⟩ := bind_ok h
   obtain ⟨_,_,h⟩ := bind_ok h
-  obtain ⟨_,_,h⟩ := bind_ok h
+  obtain ⟨locals,loop,h⟩ := bind_ok h
+  let local_ := fun dst => ∃ src ∈ initial.procs, Publication scope src dst
+  have origins : ∀ dst ∈ locals, local_ dst := by
+    apply forIn_inv loop (fun ds => ∀ d ∈ ds, local_ d) (by simp)
+    intro d mem before after old made
+    split at made
+    · rename_i kind
+      obtain ⟨_,family,made⟩ := bind_ok made
+      obtain ⟨_,iter,made⟩ := bind_ok made
+      cases made
+      apply forIn_inv iter (fun ds => ∀ d ∈ ds, local_ d) old
+      intro f hit _ _ prev step
+      cases step
+      exact List.forall_mem_cons.mpr ⟨⟨d,mem,.family kind _ family hit⟩,prev⟩
+    · rename_i kind
+      repeat' first | obtain ⟨_,_,made⟩ := bind_ok made | split at made
+      all_goals cases made
+      all_goals exact List.forall_mem_cons.mpr ⟨⟨d,mem,.ordinary kind rfl⟩,old⟩
+  have sources : ∀ d ∈ locals.reverse ++ headers deps, local_ d ∨ d ∈ headers deps := by
+    intro d mem
+    exact (List.mem_append.mp mem).imp_left (fun h => origins d (List.mem_reverse.mp h))
   obtain ⟨_,_,h⟩ := bind_ok h
   obtain ⟨_,_,h⟩ := bind_ok h
   cases authored <;> try simp only [pure_bind] at h
   case' some => obtain ⟨_,_,h⟩ := bind_ok h
   all_goals
     cases Except.ok.inj h
-    exact ⟨⟨expanded,parallel,lowered,workers,residents,initial,first,pres,sliced,bind_,attach,rfl,rfl⟩⟩
+    exact ⟨⟨expanded,parallel,lowered,workers,residents,initial,first,pres,sliced,bind_,attach,rfl,rfl,sources⟩⟩
+
+theorem ScopeTrace.rechecked (t : ScopeTrace p true deps memo bound) :
+    t.lowered = t.parallel ∧ bound.authored = none := by
+  have e := Except.ok.inj t.split
+  exact ⟨(congrArg Prod.fst e).symm, (congrArg (fun x => x.2.2.1) e).symm⟩
+
+theorem ScopeTrace.owned (trace : ScopeTrace p mode {} none bound) (mem : d ∈ bound.source.procs) :
+    ∃ src ∈ trace.localScope.procs, Publication bound.scope src d :=
+  (trace.declarations d mem).resolve_right (List.not_mem_nil)
 
 private def Original (p : Program) (hs : List Proc) (es : List SliceInterface) (q : Program) (authored : Option ExclusiveSlices.Authored) : Prop :=
     match authored with
@@ -112,7 +151,10 @@ def ScopeTrace.interfaceHeaders (_ : ScopeTrace p concrete deps memo bound) :=
 theorem ScopeTrace.interface (trace : ScopeTrace p concrete deps memo bound) :
     ∃ base stable, ProcedureScope.bind trace.parallel.procs stable = .ok base ∧
       base.addImports trace.interfaceHeaders = .ok bound.sourceScope := by
-  have h := original trace.split
+  have h : Original trace.parallel (headers deps) deps.slices trace.lowered bound.authored := by
+    cases concrete
+    · exact original trace.split
+    · simp only [trace.rechecked.2,Original]; exact trace.rechecked.1
   have owner := trace.source
   cases a : bound.authored
   · simp [Original,a] at h owner

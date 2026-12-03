@@ -76,7 +76,7 @@ private def reader [DecidableEq Instr] (p : Checked) (q : Operation) (s : Label)
     | .le,.ref .first,.ref .len => some ⟨s.at_,validIndex⟩
     | _,_,_ => none
 
-private def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) : Cases q.spec Label Mark State p where
+def cases_ [DecidableEq Instr] (p : Checked) (q : Operation) : Cases q.spec Label Mark State p where
   all := [⟨false,false⟩,⟨false,true⟩,⟨true,false⟩,⟨true,true⟩]
   covers := by rintro ⟨_ | _,_ | _⟩ <;> decide
   classify := label

@@ -1,0 +1,55 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Grammar.Keywords
+import ViveProofs.Parser.Family.Grammar.Input
+
+/-! EBNF forms needed by the definition and application readers.
+    Schema inclusion and the reserved-word table can be established
+    once for an edition of the grammar. -/
+namespace ViveProofs.Parser.Family
+open Grammar (Rule Rules Supplies DeclaredKeywords)
+open Grammar.Rule (ref many literal optional)
+local infixr:60 " ⋅ " => Rule.seq
+
+namespace Form
+
+abbrev ident := Rule.token "IDENT"
+abbrev word := ref "code-name"
+abbrev cell := ref "family-constant"
+def symbol := word ⋅ many (literal "." ⋅ ident)
+def qualified (member : Rule) := symbol ⋅ literal ":" ⋅ literal ":" ⋅ member
+def sequence (item : Rule) := item ⋅ many (literal "," ⋅ item)
+def paren (items : Rule) := literal "(" ⋅ items ⋅ literal ")"
+def head := ident ⋅ paren (optional (ref "family-names"))
+def arguments := paren (optional (sequence cell))
+def names := sequence ident
+def definition (kind : Bool) := literal (Declared.tag kind) ⋅ ref "template-head"
+def use (kind : Bool) := literal (Declared.invocation kind) ⋅ ident ⋅ ref "template-arguments"
+def definitionName (kind : Bool) := if kind then "fragment-header" else "family-header"
+def useName (kind : Bool) := if kind then "fragment-call" else "family-instance"
+
+def values : Rules := [
+  ("code-name", ident), ("code-name", ref "reserved-word"),
+  ("family-symbol", symbol), ("family-symbol", qualified word), ("family-symbol", qualified (literal "*")),
+  ("family-constant", ref "family-symbol"), ("family-constant", Rule.token "INT"),
+  ("family-constant", Rule.token "FLOAT"), ("family-constant", Rule.token "BYTE-STRING")]
+
+def named : Rules := [
+  ("family-names", names), ("family-parameters", ident), ("family-parameters", paren (ref "family-names")),
+  ("template-head", head), ("template-arguments", arguments),
+  (definitionName true, definition true), (definitionName false, definition false),
+  (useName true, use true), (useName false, use false)]
+
+structure Schema (g : Rules) : Prop where
+  keywords : DeclaredKeywords g
+  cells : Supplies g values
+  forms : Supplies g named
+
+def schema (g : Rules) : Except String (PLift (Schema g)) := do
+  let cells ← Grammar.supply g values
+  let forms ← Grammar.supply g named
+  if keywords : DeclaredKeywords g then return ⟨keywords,cells.down,forms.down⟩
+  throw "invalid reserved words for family symbols"
+
+end Form
+
+end ViveProofs.Parser.Family

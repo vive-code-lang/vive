@@ -6,6 +6,8 @@ import ViveProofs.Renderer.Shift.Link
 import ViveProofs.Renderer.Product.Emission
 import ViveProofs.Renderer.Rotation
 import ViveProofs.Renderer.Words.Decisions
+import ViveProofs.Renderer.Owners.Runtime
+import ViveProofs.Renderer.Variants
 import ViveProofs.Renderer.Packed
 import ViveProofs.Renderer.Slots
 import ViveProofs.Renderer.Hosted

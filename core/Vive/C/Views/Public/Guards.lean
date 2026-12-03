@@ -46,7 +46,7 @@ private def opening (e : Extent) : Tokens → Option ((String × Region) × Toke
     return ((id,r),tail)
   | _ => none
 
-private def next (e : Extent) (reject : Reject) (cache : Cache) (ts : Tokens) : Option (Cache × List Test × Tokens) := do
+def next (e : Extent) (reject : Reject) (cache : Cache) (ts : Tokens) : Option (Cache × List Test × Tokens) := do
   if let some ((name,v),rest) := opening e ts then
     guard ((cache.lookup name).isNone)
     return ((name,v)::cache,[⟨.valid v,true⟩],← reject rest)

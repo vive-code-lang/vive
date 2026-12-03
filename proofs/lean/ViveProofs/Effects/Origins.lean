@@ -127,7 +127,7 @@ def FromLeaf (g : ModuleGraph) (ds : Declarations) (name : String) (forwarder : 
 
 theorem source (qualified : (Names.collect g).qualifiedTypes)
     (collect : g.modules.foldlM (collectUnit (Names.collect g)) {} = .ok pre)
-    (alias : Resolves pre.all n f) : FromLeaf g pre.all n f := by
+    (alias : Resolves .derived pre.all n f) : FromLeaf g pre.all n f := by
   obtain ⟨leaf,target,path,_,hit,final_,copy⟩ := alias.origin
   exact ⟨leaf,target,path.imp_left Eq.symm,hit,final_,copy,(chosen qualified collect hit).original⟩
 

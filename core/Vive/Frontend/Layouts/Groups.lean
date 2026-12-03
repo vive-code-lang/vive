@@ -55,7 +55,8 @@ def readOnly (s : Signature) (expanded : List Formal) : List Nat :=
     | none => expanded.length
     | some old => (expanded.findIdx? (fun f : Formal => f.name == old.name)).getD expanded.length
 
-def grouped (s : Signature) := s.entry.any (· matches .group _) || (s.ok.fields ++ s.err.fields).any (·.startsWith "%")
+def grouped (s : Signature) :=
+  s.entry.any (· matches .group _) || (s.ok.fields.any (·.startsWith "%") || s.err.fields.any (·.startsWith "%"))
 
 def groups (frames : List Frame) (origin : String) (p : Procedure) : Except String (Procedure × MemberNames) := do
   unless grouped p.frame do return (p,[])
@@ -69,4 +70,3 @@ def groups (frames : List Frame) (origin : String) (p : Procedure) : Except Stri
                                          err := ←result frames symbol names p.frame.err}},names)
 
 end Vive.Frontend.Layouts
-

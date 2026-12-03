@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Total
+import ViveProofs.Parser.Total.Result
 import ViveProofs.Parser.WholeBody
 
 /-! User-facing errors in the ordinary source entry point. A failure
@@ -9,23 +10,6 @@ namespace ViveProofs.Parser.Total
 open Vive.Surface
 open Grammar.Lexer (Scan)
 open scoped Pass.Recursion
-
-theorem Diagnostic.nonempty (h : Diagnostic path msg) : msg ≠ "" := by
-  obtain ⟨site,code,detail,_,eq⟩ := h
-  intro empty
-  rw [empty,failAt] at eq
-  have len := congrArg String.length (Except.error.inj eq)
-  have colon : (toString ":").length = 1 := rfl
-  simp [colon] at len
-
-theorem Preserves.failure (ok : Preserves p s) (read : Pass.finish p s = .error msg) : Diagnostic s.path msg := by
-  unfold Pass.finish at read
-  cases h : p s with
-  | ok _ _ => rw [h] at read; contradiction
-  | error e t =>
-    rw [h] at read
-    cases read
-    exact (ok.diagnostic h).2
 
 theorem expression_diagnostic (input : Input s) (floor : 0 < m)
     (read : Pass.finish (expression m) s = .error msg) : Diagnostic s.path msg :=

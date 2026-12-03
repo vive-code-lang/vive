@@ -2,9 +2,14 @@
 import ViveProofs.Surface.Frontend
 import ViveProofs.Scheduling.Scope.Usage.Source
 import ViveProofs.Scheduling.Workers
+import ViveProofs.Scheduling.Copies.Run
+import ViveProofs.Scheduling.Copies.Table
 import ViveProofs.Scheduling.Admission
 import ViveProofs.Scheduling.Lexical.Source
+import ViveProofs.Scheduling.Lexical.Host.Owned.Observed
+import ViveProofs.Scheduling.Lexical.Host.Client
 import ViveProofs.Scheduling.Lexical.Host.Cost
+import ViveProofs.Scheduling.Lexical.Host.Guards.Linked
 import ViveProofs.Scheduling.Fault
 import Vive.Compiler.Correspondence.Scheduling
 import Vive.Compiler.Correspondence.Tasks.History
@@ -80,7 +85,7 @@ theorem Agreement.callable (agrees : Agreement source graph a b)
   dsimp only
   let grants := Vive.Runtime.Service.Grants.ofEntry b.decl.capabilities.entry.model
   have eq := agrees.execute args grants {} policy fuel m
-  simp only [Scheduler.callable,scheduled,allowed,Bool.not_true,Bool.false_eq_true,if_false,pure_bind]
+  simp only [Scheduler.callable,Scheduler.Engine.run,scheduled,Capabilities.checkCallableRoot_valid allowed,Bool.not_true,Bool.false_eq_true,if_false,pure_bind]
   cases left : Scheduler.execute source a args grants {} policy fuel m <;>
     cases right : Scheduler.execute graph b args grants {} policy fuel m <;>
     simp only [left,right,Except.map] at eq <;> try contradiction

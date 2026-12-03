@@ -93,7 +93,7 @@ theorem cmp (c : Cmp) (hx : WordVal get x a) (hy : WordVal get y b) :
   apply Bool.eq_iff_iff.mpr
   simp only [beq_iff_eq,Int.ofNat_inj,UInt64.toNat_inj]
 
-private theorem ge (a b : UInt64) :
+theorem ge (a b : UInt64) :
     binary .ge (number a) (number b) = some (truth (b.toNat ≤ a.toNat)) := by
   change some (truth (CType.u64.convert a.toNat ≥ CType.u64.convert b.toNat)) = _
   simp [word_cast]

@@ -40,6 +40,15 @@ theorem confined (place : view? vars p true = some k) (load : C.Views.getView va
   split at load <;> cases load
   assumption
 
+theorem inheritedFootprint (hit : footprint vars (C.Views.inherit c) r i) : footprint vars c r i := by
+  obtain ⟨k,d,ty,got,inside⟩ := hit
+  refine ⟨k,d,ty,?_,inside⟩
+  simp only [C.Views.inherit,Array.getElem?_map] at got
+  obtain ⟨cell,seen,same⟩ := Option.map_eq_some.mp got
+  obtain ⟨x,element,eq⟩ := Option.map_eq_some.mp same
+  cases x <;> cases eq
+  exact seen.trans (congrArg some element)
+
 theorem initialFootprint (h : c.size = params.length) (hit : footprint (params ++ locals)
     (c ++ Array.replicate locals.length none) r i) : footprint params c r i := by
   obtain ⟨k,d,kind,view,hits⟩ := hit
@@ -61,15 +70,19 @@ theorem Effects.trans (a : Effects vars c t m x) (b : Effects vars t u x y) : Ef
 
 theorem Effects.write (ok : Confined (footprint vars c) m after) : Effects vars c c m after := ⟨ok,fun _ _ h => h⟩
 
-theorem Effects.assign (k : Nat) (x : UInt64) : Effects vars c (c.set! k (some (.word x))) m m := by
+theorem Effects.scalar (k : Nat) (x : C.Views.Value) (nonview : ∀ d, x ≠ .view d) :
+    Effects vars c (c.set! k (some x)) m m := by
   refine ⟨.refl,?_⟩
   rintro r i ⟨j,d,ty,pos,hit⟩
   refine ⟨j,d,ty,?_,hit⟩
   by_cases same : k = j
   · subst j
     have inside : k < c.size := by simpa using (Array.getElem?_eq_some_iff.mp pos).1
-    simp [inside] at pos
+    simp [inside,nonview] at pos
   · simpa [same] using pos
+
+theorem Effects.assign (k : Nat) (x : UInt64) : Effects vars c (c.set! k (some (.word x))) m m :=
+  .scalar k _ (by simp)
 
 theorem Effects.enter {params locals : Vars} (h : c.size = params.length)
     (edit : Effects (params ++ locals) (c ++ Array.replicate locals.length none) t m after) :
