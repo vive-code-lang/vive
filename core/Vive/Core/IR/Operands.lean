@@ -46,6 +46,7 @@ namespace Vive.Core
   | .destination (.finish d a) => return .destination (.finish (← s .write d) (← s .take a))
   | .object (.fill d e n) => return .object (.fill (← s .write d) (← s .read e) n)
   | .object (.view d a i n shape) => return .object (.view (← s .write d) (← s .address a) (← w i) (← w n) shape)
+  | .object (.project d a i shape) => return .object (.project (← s .write d) (← s .address a) (← w i) shape)
   | .object (.read d a i shape) => return .object (.read (← s .write d) (← s .read a) (← w i) shape)
   | .object (.write a i v shape) => return .object (.write (← s .update a) (← w i) (← s .read v) shape)
   | .joinStart => pure .joinStart

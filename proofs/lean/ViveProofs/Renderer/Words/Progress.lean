@@ -90,6 +90,25 @@ private theorem cmp_refusal (op : Cmp) : Typing.refuses g pc s (.cmp op x y) := 
   obtain ⟨_,vacancy⟩ := s
   cases vacancy <;> rfl
 
+theorem write_ready (typed : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
+    (hit : q.code[pc]? = some (.step (f.source dst) yes no)) :
+    Ready graph root notes q yes (slots.set! dst (some v)) :=
+  ready.next typed hit .success (supplies_formula ready.supplied)
+
+theorem compare_ready (typed : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
+    (hit : q.code[pc]? = some (.step (.cmp op x y) yes no)) (ok : Bool) :
+    Ready graph root notes q (if ok then yes else no) slots := by
+  have stay := cmp_supplied (g := environment graph q notes) (x := x) (y := y) ready.supplied op
+  cases ok
+  · exact ready.next typed hit (.refusal (cmp_refusal op)) (stay false)
+  · exact ready.next typed hit .success (stay true)
+
+theorem compare_uses (typed : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
+    (hit : q.code[pc]? = some (.step (.cmp op x y) yes no)) :
+    Uses (point notes q pc).frame x y := by
+  have reads := ready.reads typed hit
+  cases x <;> cases y <;> exact reads.1
+
 theorem progress (typed : Typing.WellTyped graph root notes) (ready : Ready graph root notes q pc slots)
     (live : Aligned w addr store slots) (hit : q.code[pc]? = some i) (rule : WordRule q pc w pcs i blk) :
     Progress graph root notes policy q pc slots m := by
@@ -98,17 +117,9 @@ theorem progress (typed : Typing.WellTyped graph root notes) (ready : Ready grap
     have reads := ready.reads typed hit
     rw [retire_formula] at reads
     obtain ⟨n,ok⟩ := formula_reads types reads ready.supplied live
-    refine ⟨.next ⟨q,yes,slots.set! dst (some (.word n))⟩ [] m,?_,
-      ready.next typed hit .success (supplies_formula ready.supplied)⟩
-    exact formula_advance hit ok
+    exact ⟨_,formula_advance hit ok,write_ready typed ready hit⟩
   | @branch x y op yes no _ lhs rhs _ =>
-    have reads := ready.reads typed hit
-    have both : Uses (point notes q pc).frame x y := by cases x <;> cases y <;> exact reads.1
-    obtain ⟨a,b,l,r⟩ := pair_reads lhs rhs both ready.supplied live
-    have stay := cmp_supplied (g := environment graph q notes) (x := x) (y := y) ready.supplied op
-    refine ⟨_,branch_advance hit l r,?_⟩
-    cases op.eval a b
-    · exact ready.next typed hit (.refusal (cmp_refusal op)) (stay false)
-    · exact ready.next typed hit .success (stay true)
+    obtain ⟨a,b,l,r⟩ := pair_reads lhs rhs (compare_uses typed ready hit) ready.supplied live
+    exact ⟨_,branch_advance hit l r,compare_ready typed ready hit (op.eval a b)⟩
 
 end ViveProofs.Renderer.Words

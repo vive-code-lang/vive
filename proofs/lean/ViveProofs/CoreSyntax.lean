@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.CoreSyntax.File.Source
 import ViveProofs.CoreSyntax.Resolved.Header
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Body.Internal
@@ -9,6 +10,13 @@ import ViveProofs.CoreSyntax.Ebnf.Reference
 
 /-!
 # Physical Core syntax
+
+`File.parse_iff` characterizes `Source.parse` for standalone
+physical files (`File.standalone`). It relates Unicode LF boundaries and
+exact line tokens to the declaration, header and body reader. `File.Document.index`
+recovers every source row number and interval. Table offset expansion
+uses the production table builder. `File.parseCore_iff` also handles
+physical rows under an imported lexical context.
 
 For C-LEX-001, `CoreSyntax.physicalLine` gives the unique line boundary
 and source intervals whose spellings the module reader sees. Its

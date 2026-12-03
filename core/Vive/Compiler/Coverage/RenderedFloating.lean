@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.FloatingC.Flow
+import Vive.Compiler.RenderedFloating
 import Vive.Compiler.ProofReport
 
 namespace Vive.Compiler.Coverage
@@ -14,9 +14,25 @@ private def assumptions (names : List String) : List String :=
    "The modeled call has distinct writable objects for declared positions and valid restrict pointers",
    "The C frontend, standard macros, call ABI, C compilation and machine execution are trusted"] ++ ieee
 
+private def optimized (chain : RenderedFloating.Chain graph l root) : Value :=
+  let image := chain.steps.image
+  let names := (image.primitives.map C.Floating.Primitive.spelling).eraseDups
+  let forward := decide image.Forward
+  let namesOfProofs := ["source_to_native", "native_to_source", "paired"] ++ (if forward then ["terminates"] else [])
+  let claims := ["Every completed execution of the original Core graph has a matching modeled C return and conversely",
+    "The status and public parameter values agree. Each finite C prefix is defined and corresponds to the typed optimized worker"] ++
+    (if forward then ["Both workers terminate for every declared argument tuple"] else [])
+  let body := proved (namesOfProofs.map ("ViveProofs.Renderer.Floating.Flow.Optimized." ++ ·)) claims
+    (assumptions names ++ ["Ordinary source execution with the closed provider",
+      "Integer expressions use the scalar C model and specified word helpers"])
+  counted body [("blocks", encode image.body.pcs.length), ("primitives", encode names), ("optimized", encode true)]
+
 private def mixed (graph : Checked) (l : Native.Lowering) (root : String) : Value :=
   match Native.FloatingC.Flow.inspect graph l root with
-  | .error why => unsupported graph root none why
+  | .error why =>
+    match RenderedFloating.inspect graph l root with
+    | .error _ => unsupported graph root none why
+    | .ok chain => optimized chain
   | .ok image =>
     let names := (image.primitives.map C.Floating.Primitive.spelling).eraseDups
     let forward := decide image.Forward

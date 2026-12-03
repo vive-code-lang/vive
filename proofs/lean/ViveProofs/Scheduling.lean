@@ -4,7 +4,7 @@ import ViveProofs.Scheduling.Scope
 import ViveProofs.Scheduling.Workers
 import ViveProofs.Scheduling.Fault
 import Vive.Compiler.Correspondence.Scheduling
-import Vive.Compiler.Correspondence.Tasks.Partition
+import Vive.Compiler.Correspondence.Tasks.Prefix
 
 /-!
 VC-008, VC-015. The Reference scheduler chooses a leaf using the

@@ -205,10 +205,16 @@ fn event_for name:bytes -> code:word
 ```
 
 The row number is the key. In this example the rows are 0 and 1, and
-the wire codes are 32 and 255. Numeric columns accept literals or
+the wire codes are 32 and 255. Unsigned columns accept word literals or
 visible code names and must fit their declared `u8`, `u16`, `u32` or
 `u64` width. Each becomes an indexed table named `Family_column`.
 An absent name or an out-of-range index refuses.
+
+Declare a floating column as `f32` or `f64`. Write a decimal point or
+exponent, for example `-0.0` or `2e-3`. Each value rounds once at its
+declared precision, including subnormals and overflow to signed infinity.
+Indexing returns a floating value of that precision. The package keeps
+its exact bits and exposes a numeric constant in the C99 or C++17 macro.
 
 The C macro supplies the name, row number and all attributes. A
 `bytes` column is a C string literal, including any embedded zero bytes.

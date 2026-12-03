@@ -19,6 +19,9 @@ namespace Vive.Core.Reference.Typed
 open Typing
 open FrameOccupancy.Composition (Inputs)
 
+section
+variable {resources : Resources}
+
 theorem Realizes.refused (st : Realizes g f s) (ran : runOp policy s m op = .ok out)
     (no : out.ok = false) : Realizes g (result g f op false) out.slots := by
   rw [runOp_refused ran no]
@@ -29,11 +32,13 @@ theorem Realizes.refused (st : Realizes g f s) (ran : runOp policy s m op = .ok 
     At pool finish the backing cells carry the declared element type. -/
 theorem Realizes.step (forms : RecordForms g.records) (tags : WordTags g.records) (st : Realizes g f s)
     (types : HasOperands g op) (reads : Reads g f op) (store : Backing g s m op)
-    (ran : runOp policy s m op = .ok out) : Realizes g (result g f op out.ok) out.slots := by
+    (ran : runOp policy s m op = .ok out) (fresh : Fresh m op := by unfold Fresh; intros; trivial)
+    (mint : Mints g m op out.ok := by unfold Mints; intros; trivial) :
+    Realizes g (result g f op out.ok) out.slots := by
   cases pass : out.ok
   · exact st.refused ran pass
   cases op
-  case destination => exact st.destination types.1 ran pass store
+  case destination => exact st.destination types.1 ran pass store mint
   case scalar => simpa only [pass] using st.scalar types reads ran
   case object => exact st.objects types.1 ran pass
   case host => exact st.hostSlots forms types.1 ran pass
@@ -45,7 +50,9 @@ theorem Realizes.step (forms : RecordForms g.records) (tags : WordTags g.records
   case compactOpen | compactClose | compactNext | compactNextBack | compactKeep | compactLast =>
     exact st.cursor types reads ran pass rfl
   case borrow | borrowCell | openSlice | openSpan => exact st.views types reads ran pass rfl
-  all_goals first | exact st.simple types.1 reads ran pass rfl | cases ran
+  all_goals first | exact st.simple types.1 reads ran pass rfl fresh | cases ran
+
+end
 
 def NoPoolFinish (p : Checked) (root : String) (notes : Notes) :=
   ∀ {q pc d pool y z}, Reached p root notes q pc → q.code[pc]? ≠ some (.step (.destination (.finish d pool)) y z)

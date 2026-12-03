@@ -93,13 +93,10 @@ theorem Here.outputs (h : Here c pc slots store) (ret : c.proc.code[pc]? = some 
   cases rule with
   | ret haveOut => exact state.returned haveOut
 
-/-- If the reference returns at the given fuel, the C execution with
-    deterministic results also returns at that fuel with matching
-    parameter bits. -/
-theorem Paired.of_return (h : Paired c policy m host Prediction.reference args fuel)
-    (ret : Machine.exec p policy fuel (Machine.frame c.proc args) [] m = .ok (.returned ok out, m)) :
-    ∃ j store, observe c host args fuel = .returned ok store ∧ Here c j out store ∧
-      Typed.Parameters p.records c.proc.decl (c.proc.decl.liveOnExit ok) out := by
+theorem Paired.of_stop (h : Paired c policy m host Prediction.reference args fuel)
+    (ret : Machine.exec p policy fuel (Machine.frame c.proc args) [] m = .ok (outcome, final)) :
+    ∃ ok out j store, outcome = .returned ok out ∧ final = m ∧ observe c host args fuel = .returned ok store ∧
+      Here c j out store ∧ Typed.Parameters p.records c.proc.decl (c.proc.decl.liveOnExit ok) out := by
   have det : Deterministic Prediction.reference := fun _ _ h => h
   unfold Paired at h
   generalize ran : observe c host args fuel = status at h ⊢
@@ -113,7 +110,18 @@ theorem Paired.of_return (h : Paired c policy m host Prediction.reference args f
   | returned bound trace site here =>
     have eq := trace.exact det site bound
     cases Except.ok.inj (eq.symm.trans ret)
-    exact ⟨_, _, rfl, here, here.outputs site⟩
+    exact ⟨_, _, _, _, rfl, rfl, rfl, here, here.outputs site⟩
+
+/-- If the reference returns at the given fuel, the C execution with
+    deterministic results also returns at that fuel with matching
+    parameter bits. -/
+theorem Paired.of_return (h : Paired c policy m host Prediction.reference args fuel)
+    (ret : Machine.exec p policy fuel (Machine.frame c.proc args) [] m = .ok (.returned ok out, m)) :
+    ∃ j store, observe c host args fuel = .returned ok store ∧ Here c j out store ∧
+      Typed.Parameters p.records c.proc.decl (c.proc.decl.liveOnExit ok) out := by
+  obtain ⟨_, _, j, store, eq, _, ran, here, args⟩ := h.of_stop ret
+  cases eq
+  exact ⟨j, store, ran, here, args⟩
 
 theorem Paired.of_native (h : Paired c policy m host choose args fuel)
     (ret : observe c host args fuel = .returned ok store) :
@@ -148,16 +156,9 @@ theorem Paired.terminates (pair : Paired c policy m host choose args fuel)
     omega
   | returned => exact ⟨_, _, rfl⟩
 
-structure FileCertificate (files : Vive.Source.Files) (name : String) where
-  translation : ViveProofs.Surface.Translation files name
-  lowering : Lowering
-  prepared : Lowering.prepare translation.selected.graph name "" false = .ok lowering
-  issued : Issued translation.selected.graph lowering name
+abbrev FileCertificate (files : Vive.Source.Files) (name : String) := Floating.FileCertificate files name Issued
 
-def certifyFile (files : Vive.Source.Files) (name : String) : Result (FileCertificate files name) := do
-  let tr ← ViveProofs.Surface.certify files name
-  match prepared : Lowering.prepare tr.selected.graph name "" false with
-  | .error why => throw why
-  | .ok l => return ⟨tr, l, prepared, ← FloatingC.Flow.inspect tr.selected.graph l name⟩
+def certifyFile (files : Vive.Source.Files) (name : String) : Result (FileCertificate files name) :=
+  certifyFileWith FloatingC.Flow.inspect files name
 
 end ViveProofs.Renderer.Floating.Flow

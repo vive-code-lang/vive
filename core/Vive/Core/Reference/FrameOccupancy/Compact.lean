@@ -5,6 +5,8 @@ import Vive.Core.Compaction
 namespace Vive.Core.Reference.FrameOccupancy.Composition
 open Ownership
 
+variable {resources : Resources}
+
 def compact (rs : List Record) (row : Facts) : Op → Option Edges
   | .compactOpen d i start => do
     let .data (.buffer t) := row[i]! | none

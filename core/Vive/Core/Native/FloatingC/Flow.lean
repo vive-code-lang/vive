@@ -32,6 +32,7 @@ def branch (cmp : Cmp) (a b : Expr) (yes no : Nat) : Block :=
 inductive Rule (w : Worker) : Instr → Block → Prop where
   | ret : Rule w (.ret ok) (.ret ok)
   | jump : Rule w (.jump pc) (.control none (C.label pc))
+  | reflexive : Rule w (.step (.cmp cmp x x) yes no) (.control none (C.label (if cmp.eval 0 0 then yes else no)))
   | test (left : (layout w).arg x = some a) (right : (layout w).arg y = some b) :
       Rule w (.step (.cmp cmp x y) yes no) (branch cmp a b yes no)
   | assign {f : Formula} (target : f.targetAt (layout w) = some e)
@@ -54,6 +55,8 @@ def checkRule (w : Worker) (i : Instr) (b : Block) : Option (PLift (Rule w i b))
   | .ret ok, b => if h : Block.ret ok = b then some ⟨h ▸ Rule.ret⟩ else none
   | .jump pc, b => if h : Block.control none (C.label pc) = b then some ⟨h ▸ Rule.jump⟩ else none
   | .step (.cmp op x y) a z, b => do
+    if h : x = y ∧ Block.control none (C.label (if op.eval 0 0 then a else z)) = b then
+      return ⟨by cases h.1; cases h.2; exact .reflexive⟩
     let ⟨l, hl⟩ ← ((layout w).arg x).attach
     let ⟨r, hr⟩ ← ((layout w).arg y).attach
     if same : branch op l r a z = b then return ⟨same ▸ Rule.test hl hr⟩ else none
@@ -111,16 +114,21 @@ structure Issued (p : Checked) (l : Lowering) (name : String) where
 
 abbrev Issued.worker (c : Issued p l name) : Worker := c.definition.worker
 
-def inspect (p : Checked) (l : Lowering) (name : String) : Result (Issued p l name) := do
+def inspectDefinition (p : Checked) (l : Lowering) (name : String) (unit : C.TranslationUnit)
+    (rendered : l.render = .ok unit) (d : Workers.Definition unit (l.toModule.symbol name)) :
+    Result (Issued p l name) := do
   let some ⟨q, selected⟩ := (p.findProc? name).attach | throw s!"missing worker '{name}'"
+  let body ← certify q d.worker
+  let t ← (Typing.certify p name).mapError (fun err => err.reason)
+  return ⟨t.val, t.property, q, selected, unit, rendered, d, body⟩
+
+def inspect (p : Checked) (l : Lowering) (name : String) : Result (Issued p l name) :=
   match rendered : l.render with
-  | .error why => throw why
-  | .ok unit =>
+  | .error why => .error why
+  | .ok unit => do
     let some d := Workers.locate? unit (l.toModule.symbol name)
       | throw s!"'{name}' has no complete C definition in the mixed worker grammar"
-    let body ← certify q d.worker
-    let t ← (Typing.certify p name).mapError (fun err => err.reason)
-    return ⟨t.val, t.property, q, selected, unit, rendered, d, body⟩
+    inspectDefinition p l name unit rendered d
 
 /-- Any such worker returns within its number of instruction sites. -/
 abbrev Issued.Forward (c : Issued p l name) :=

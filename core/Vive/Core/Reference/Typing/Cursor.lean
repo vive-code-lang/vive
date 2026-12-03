@@ -7,6 +7,8 @@ namespace Vive.Core.Reference.Typed
 open Typing
 open FrameOccupancy.Composition (layout Fact Shaped compact compact_sound)
 
+variable {resources : Resources}
+
 def cursorOp (op : Op) := op matches .compactOpen .. | .compactClose .. | .compactNext .. |
   .compactNextBack .. | .compactKeep .. | .compactLast ..
 

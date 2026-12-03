@@ -48,18 +48,17 @@ private partial def freshPrefix (words : List String) (n := 0) : String :=
 -- Park a buffer in a compaction cursor while the checked callee edits its
 -- resident. Keeping the item refills exactly the slot that was taken. The
 -- next unread position and the retained prefix coincide again on either exit.
-private def editWorker (n : Names) (sourceName name : String) (d : Proc) (sparse : Bool) : Result (Proc × ResidentCall) := do
+private def editWorker (n : Names) (sourceName name : String) (d : Proc) (kind : EditOwner) : Result (Proc × Option ResidentCall) := do
   let item :: extra := d.args | throw "edit.call requires a resident parameter"
   unless d.nativeLeaf.isNone && !d.isMethod && (children d).isEmpty do
     throw "edit.call requires an ordinary checked resident procedure"
   unless d.args.all (fun a => a.live && d.yes.contains a.name && d.no.contains a.name) do
     throw "edit.call requires its resident and state to stay live on both exits"
-  let owner := if sparse then [slot n.root (.slots item.ty)]
-    else [slot n.root (.buf item.ty), slot n.first .word, slot n.count .word]
+  let owner := match kind with
+    | .view => [slot n.root (.view true item.ty)]
+    | .slots => [slot n.root (.slots item.ty)]
+    | .child => [slot n.root (.buf item.ty), slot n.first .word, slot n.count .word]
   let args := owner ++ slot n.cut .word :: extra
-  let resident : ResidentCall := {
-    target := sourceName, root := 0, window := if sparse then none else some (1,2), index := owner.length
-    stateArgs := List.range' (owner.length+1) extra.length }
   let cur := n.root ++ "_cursor"
   let pos := n.root ++ "_position"
   let invoke := {loc d (["call", sourceName, item.name] ++ extra.map (·.name) ++ ["->","keep_yes","keep_no"]) with
@@ -73,14 +72,26 @@ private def editWorker (n : Names) (sourceName name : String) (d : Proc) (sparse
     name, args, requiredReadOnly, locals := [{item with live := false}],
     yes := args.map (·.name), no := args.map (·.name), isPrivate := true,
     tabulate := none, byteMap := none, valueInputs := [], stagedResults := []}
-  if sparse then
+  if kind == .view then
+    -- A typed view can cover byte storage. Read and validate a snapshot,
+    -- then use the ordinary field writer on both exits to preserve padding.
+    let put := loc d ["view.write",n.root,n.cut,item.name,"else","discard"]
+    let discard := loc d ["drop",item.name]
+    return ({worker with
+      labels := [("keep_yes",2),("keep_no",5),("discard",6),(n.refusal,7)],
+      body := #[loc d ["view.read",item.name,n.root,n.cut,"else",n.refusal], invoke,
+        put, discard, loc d ["return","ok"], put, discard, loc d ["return","err"]]},none)
+  let resident : ResidentCall := {
+    target := sourceName, root := 0, window := if kind == .child then some (1,2) else none, index := owner.length
+    stateArgs := List.range' (owner.length+1) extra.length }
+  if kind == .slots then
     -- The callback cannot access the owner or index. After a successful
     -- take the same position is vacant, so both restoring puts succeed.
     let put := fun dest => loc d ["slots.put",n.root,n.cut,item.name,"else",dest]
     return ({worker with
       labels := [("keep_yes",2),("keep_no",4),(n.refusal,5)],
       body := #[loc d ["slots.take",n.root,n.cut,item.name,"else",n.refusal], invoke,
-        put "keep_yes", loc d ["return","ok"], put "keep_no", loc d ["return","err"]]},resident)
+        put "keep_yes", loc d ["return","ok"], put "keep_no", loc d ["return","err"]]},some resident)
   return ({worker with
     locals := {name := pos, ty := .word} :: {name := cur, ty := .compact item.ty} :: worker.locals,
     childWindows := [⟨1,2⟩],
@@ -92,10 +103,10 @@ private def editWorker (n : Names) (sourceName name : String) (d : Proc) (sparse
       loc d ["compact.close",n.root,cur,"else","close_yes"], loc d ["return","ok"],
       loc d ["compact.keep",cur,item.name,"else","keep_no"],
       loc d ["compact.close",n.root,cur,"else","close_no"], loc d ["return","err"],
-      loc d ["compact.close",n.root,cur,"else","restore"], loc d ["return","err"]]}, resident)
+      loc d ["compact.close",n.root,cur,"else","restore"], loc d ["return","err"]]}, some resident)
 
 private def editTargets (scope : ProcedureScope) (n : Names) (stem : String)
-    (procs : List Proc) : Result (EditTargets × List (Proc × ResidentCall)) := do
+    (procs : List Proc) : Result (EditTargets × List (Proc × Option ResidentCall)) := do
   let mut ids := []
   let mut workers := []
   for d in procs do
@@ -103,11 +114,11 @@ private def editTargets (scope : ProcedureScope) (n : Names) (stem : String)
       if let "edit.call" :: target :: parent :: _ := line.words then
         let (sourceName, _) ← nameArg target
         let callee ← scope.resolve d.origin sourceName
-        let sparse := sparseEdit d parent
-        unless (ids.lookup (callee.name,sparse)).isSome do
+        let kind := editOwner d parent
+        unless (ids.lookup (callee.name,kind)).isSome do
           let name := stem ++ "edit_" ++ toString ids.length
-          let worker ← (editWorker n sourceName name callee sparse).mapError fun e => s!"{line.location}: {e}"
-          ids := ((callee.name,sparse),name) :: ids
+          let worker ← (editWorker n sourceName name callee kind).mapError fun e => s!"{line.location}: {e}"
+          ids := ((callee.name,kind),name) :: ids
           workers := worker :: workers
   return (ids,workers)
 
@@ -323,7 +334,8 @@ def lower (p : Program) (headers : List Proc := []) (external : List SliceInterf
     if d.origin == "<mutslice>" then {d with origin := packageName ++ "/<mutslice>"} else d
   let targets := Group.targets locals.procs groups
   let replay := if retain then some (fun d => (emit d).map Group.members) else none
+  let residents := editWorkers.filterMap fun (worker,edit) => edit.map (worker,·)
   return ({p with procs := operations ++ groups.flatMap Group.members}, operations ++ workers,
-    some ⟨scope, targets, aliases, replay⟩, editWorkers)
+    some ⟨scope, targets, aliases, replay⟩, residents)
 
 end Vive.Core.ExclusiveSlices
