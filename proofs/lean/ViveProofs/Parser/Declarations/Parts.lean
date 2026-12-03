@@ -93,10 +93,10 @@ theorem Projection.span (h : Projection s val t) : Span s t := by
   have start := (Span.advance.trans .advance).trans (members.span (fun a => a.span))
   exact (((start.trans .advance).trans .advance).trans ty.span.1).trans .advance
 
-theorem Implementation.span (h : Implementation s item t) (blocks : Blocks g s) : Span s t := by
+theorem Implementation.span (h : Implementation s item t) : Span s t := by
   obtain ⟨_,n,ps,read⟩ := h
   have start := (Span.advance.trans n.span).trans (ps.span (fun a => a.span))
-  exact start.trans (blocks start read).1
+  exact start.trans (readBlock_framed read)
 
 private def ident := Rule.token "IDENT"
 private def labelShape (w : String) := optional (literal w ⋅ ident)

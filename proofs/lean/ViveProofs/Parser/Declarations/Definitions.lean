@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Declarations.Signatures
+import ViveProofs.Parser.Expression
 
 /-! Endings for ordinary functions. The header can precede a provider
 binding, a bare signature or a statement block. A block retains both
@@ -62,11 +63,11 @@ def Blocks (g : Rules) (base : Cursor) : Prop :=
 
 theorem Blocks.at_ (ok : Blocks g s) (h : Span s t) : Blocks g t := fun span read => ok (h.trans span) read
 
-theorem Definition.span (h : Definition f s out t) (blocks : Blocks g s) : Span s t := by
+theorem Definition.span (h : Definition f s out t) : Span s t := by
   cases h with
   | provider _ n args => exact ((Span.advance.trans n.span).trans args.span).trans .advance
   | terminator => exact .advance
-  | statements _ _ read => exact (blocks .refl read).1
+  | statements _ _ read => exact readBlock_framed read
 
 private def argsShape := optional (literal "[" ⋅ itemsShape (.token "IDENT") ⋅ literal "]")
 private def coreShape := literal "=" ⋅ Rule.token "IDENT" ⋅ argsShape ⋅ literal ";"

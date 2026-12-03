@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Parser.Declarations.Data
 import ViveProofs.Parser.Declarations.Domain
-import ViveProofs.Parser.Declarations.Functions
+import ViveProofs.Parser.Declarations.Forwarding
 import ViveProofs.Parser.Declarations.Parts
 
 /-! Declaration dispatch. The value reader treats proc followed by an
@@ -36,7 +36,7 @@ inductive Body (path : String) (role : ModuleRole) (pub : Bool) (start : Nat) (s
       (read : Nominal k (advance (advance s)) v t) : Body path role pub start s (token (advance s),v,none) t
   | projection (private_ : pub = false) (read : Projection s v t) : Body path role pub start s (token s,v,none) t
   | callable (ok : Callable role s) (name : Named s (token s).text)
-      (read : Reads (functionDecl pub start role) (advance s) f t) :
+      (read : Call pub start role (advance s) f t) :
       Body path role pub start s (token s,.function f,none) t
   | implementation (pkg : role = .implementation) (read : Implementation s v t) : Body path role pub start s v t
   | frame (use_ : IsFrame s) (read : Reads (framedFunction path) s (n,v) t) :
@@ -86,7 +86,7 @@ theorem body_sound (read : Reads (itemBody path role pub start) s v t) : Body pa
     simp [reads_ite,and_assoc,exists_and_left,projection_iff] at read
     rcases read with ⟨_,_,priv,d,body,rfl⟩ | ⟨no,allowed,n,f,body,rfl⟩
     · exact .projection priv body
-    · refine .callable ?_ n body
+    · refine .callable ?_ n (call_iff.mp body)
       simpa [Callable, IsFrame, IsProjection, IsImplementation] using And.intro plain ⟨normal,no,allowed⟩
 
 theorem Body.read (r : Body path role pub start s v t) : Reads (itemBody path role pub start) s v t := by
@@ -102,7 +102,7 @@ theorem Body.read (r : Body path role pub start s v t) : Reads (itemBody path ro
     unfold IsFrame at noFrame
     unfold IsImplementation at noImpl
     unfold IsProjection at noProj
-    simp [itemBody,noFrame,noImpl,noProj,early,dom,rec_,sum_,res,unreserved,name,read,and_assoc,exists_and_left]
+    simp [itemBody,noFrame,noImpl,noProj,early,dom,rec_,sum_,res,unreserved,name,call_iff,read,and_assoc,exists_and_left]
   | implementation pkg read =>
     have kw := impl_prefix read
     simp [itemBody,kw,pkg,implementation_iff,read,and_assoc,exists_and_left]

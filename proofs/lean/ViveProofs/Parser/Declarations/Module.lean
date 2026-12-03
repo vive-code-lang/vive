@@ -101,7 +101,7 @@ private theorem recorded (h : Syntax g r (recordCalls role imps s) t) : Syntax g
   split at h <;> exact h
 
 theorem ModuleForm.syntax (h : ModuleForm path .source s m t) (plain : PlainNames s)
-    (ordinary : Plain m.declarations.toList) (ok : Supplies g programShapes) (blocks : Blocks g s) :
+    (ordinary : Plain m.declarations.toList) (ok : Supplies g programShapes) (blocks : Blocks g s) (mode : s.logicalFrame = false) :
     Syntax g (ref "value-program") s t := by
   have forms : Supplies g declShapes := fun n r mem => ok n r (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ mem))
   cases h with
@@ -111,7 +111,7 @@ theorem ModuleForm.syntax (h : ModuleForm path .source s m t) (plain : PlainName
     have prefix_ := path.grammar (decl_types forms) plain.advance
     have deps := imports.syntax forms (plain.span header)
     have decls := items.syntax forms ordinary (blocks.at_ (before.trans recordCalls_span))
-      (plain.span (before.trans recordCalls_span))
+      (plain.span (before.trans recordCalls_span)) ((before.trans recordCalls_span).logical.trans mode)
     exact ((Syntax.literal kw).seq (prefix_.seq ((Syntax.literal semi).seq (deps.seq (recorded decls))))).grant
       (ok "value-program" programShape (by simp [programShapes]))
 
@@ -123,7 +123,7 @@ theorem ModuleForm.derives (h : ModuleForm path .source (start path ts) m t)
     (ordinary : Plain m.declarations.toList) (ok : Supplies g programShapes) (safe : excludesSentinel g)
     (blocks : Blocks g (start path ts)) (terminated : Terminated ts) :
     t.pos + 1 = ts.size ∧ Grammar.Derives g Grammar.Lexical.vocabulary (ref "program") ts.toList.dropLast := by
-  have form := h.syntax start_plain ordinary ok blocks
+  have form := h.syntax start_plain ordinary ok blocks rfl
   exact closed_segment (form.grant (ok "program" (ref "value-program") (by simp [programShapes])))
     safe rfl h.eof terminated
 
