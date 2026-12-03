@@ -41,6 +41,12 @@ private def checkRule (graph : Checked) (workers : List Worker) (mask : Mask) (f
             obtain ⟨src,rfl,rfl,rfl,rfl,rfl⟩ := h
             simpa only [src,dst] using selected⟩
       none
+  | .step (.call name [] args []) y n,j => do
+    let summary ← InlineAccess.expand? graph name args facts.shape.get.size
+    if ready : Composition.Ready facts.records facts.shape.get summary.action then
+      let step ← checkPlaces mask facts (.step summary.action y n) j
+      return ⟨.inlined summary ready step.down⟩
+    none
   | i,j => (checkPlaces mask facts i j).map fun step => ⟨.local_ step.down⟩
 
 private def omitted (a b : CheckedProc) : List Nat := Id.run do

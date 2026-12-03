@@ -69,20 +69,35 @@ theorem Evidence.holds (prior : Provider.Prefix p policy oracle a args mem host 
   · exact Loans.knowledge (plan := preserved p) Flow.validated path count
   · exact Cells.knowledge (plan := preserved p) Flow.validated path count
 
+private theorem Evidence.transferWaiting (prior : Provider.Prefix p policy oracle a args mem host f ks m t)
+    (segment : Segment p policy f ks m h hs ahead) (pair : Active source p cert.workers.entries n h hs g ls)
+    (ran : Provider.Execution p policy oracle f ks m t out final u) :
+    ∃ other, Provider.Execution q policy oracle g ls ahead t other final u ∧ observed n out = observed n other := by
+  induction ran generalizing h hs ahead g ls with
+  | stop last =>
+    cases segment with
+    | cons first _ => cases (deterministic first last).1
+    | nil =>
+      obtain ⟨_,step,rel⟩ := forward cert.workers.lookup pair (cert.holds left inputs supply prior) last
+      cases rel with | done same => exact ⟨_,.stop step,same⟩
+  | next first _ ih =>
+    cases segment with
+    | cons lead path =>
+      obtain ⟨eq,rfl⟩ := deterministic lead first
+      cases eq
+      exact ih (prior.next first) path pair
+    | nil =>
+      obtain ⟨_,step,rel⟩ := forward cert.workers.lookup pair (cert.holds left inputs supply prior) first
+      cases rel with
+      | later path pair =>
+        obtain ⟨_,ran,eq⟩ := ih (prior.next first) path pair
+        exact ⟨_,.next step ran,eq⟩
+
 theorem Evidence.transfer (prior : Provider.Prefix p policy oracle a args mem host f ks m t)
     (pair : Active source p cert.workers.entries n f ks g ls)
     (ran : Provider.Execution p policy oracle f ks m t out final u) :
-    ∃ other, Provider.Execution q policy oracle g ls m t other final u ∧ observed n out = observed n other := by
-  induction ran generalizing g ls with
-  | stop last =>
-    obtain ⟨_,step,rel⟩ := forward cert.workers.lookup pair (cert.holds left inputs supply prior) last
-    cases rel with | done same => exact ⟨_,.stop step,same⟩
-  | next first _ ih =>
-    obtain ⟨_,step,rel⟩ := forward cert.workers.lookup pair (cert.holds left inputs supply prior) first
-    cases rel with
-    | next pair =>
-      obtain ⟨_,ran,eq⟩ := ih (prior.next first) pair
-      exact ⟨_,.next step ran,eq⟩
+    ∃ other, Provider.Execution q policy oracle g ls m t other final u ∧ observed n out = observed n other :=
+  cert.transferWaiting left inputs supply prior .nil pair ran
 
 theorem Evidence.reflect (prior : Provider.Prefix p policy oracle a args mem host f ks m t)
     (pair : Active source p cert.workers.entries n f ks g ls)
@@ -95,9 +110,9 @@ theorem Evidence.reflect (prior : Provider.Prefix p policy oracle a args mem hos
   | next first _ ih =>
     obtain ⟨_,step,rel⟩ := backward cert.workers.lookup pair (cert.holds left inputs supply prior) first
     cases rel with
-    | next pair =>
-      obtain ⟨_,ran,eq⟩ := ih (prior.next step) pair
-      exact ⟨_,.next step ran,eq⟩
+    | later path pair =>
+      obtain ⟨_,ran,eq⟩ := ih (path.follow (prior.next step)) pair
+      exact ⟨_,.next step (path.prepend ran),eq⟩
 
 /-- The optimized graph has the same visible ordinary returns, refusals
 and unwound faults as the linked input, under a single provider relation.

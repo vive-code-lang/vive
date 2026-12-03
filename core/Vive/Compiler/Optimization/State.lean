@@ -58,16 +58,19 @@ inductive Active (source : Program) (p : Checked) (workers : List Worker) (n : N
       (saved : Saved source p workers n a.decl.args.length params ks ls) :
       Active source p workers n ⟨a,pc,s⟩ ks ⟨b,pc,erase body.mask s⟩ ls
 
-inductive Related (source : Program) (p : Checked) (workers : List Worker) (n : Nat) : Next → Next → Prop where
+inductive Related (source : Program) (p : Checked) (workers : List Worker) (n : Nat) (policy : RunPolicy) : Next → Next → Prop where
   | done (same : observed n answer = observed n other) :
-      Related source p workers n (.stop answer mem) (.stop other mem)
-  | next (active : Active source p workers n f ks g ls) :
-      Related source p workers n (.next f ks m) (.next g ls m)
+      Related source p workers n policy (.stop answer mem) (.stop other mem)
+  | later (run : Segment p policy f ks m h hs nextMem) (active : Active source p workers n h hs g ls) :
+      Related source p workers n policy (.next f ks m) (.next g ls nextMem)
 
-inductive Steps (source : Program) (p : Checked) (workers : List Worker) (n : Nat) :
+theorem Related.next (active : Active source p workers n f ks g ls) :
+    Related source p workers n policy (.next f ks m) (.next g ls m) := .later .nil active
+
+inductive Steps (source : Program) (p : Checked) (workers : List Worker) (n : Nat) (policy : RunPolicy) :
     Result Next → Result Next → Prop where
-  | error : Steps source p workers n (.error msg) (.error other)
-  | ok (rel : Related source p workers n x y) : Steps source p workers n (.ok x) (.ok y)
+  | error : Steps source p workers n policy (.error msg) (.error other)
+  | ok (rel : Related source p workers n policy x y) : Steps source p workers n policy (.ok x) (.ok y)
 
 theorem Active.enter (body : Body source p workers params a b) (local_ : a.decl.nativeLeaf = none)
     (saved : Saved source p workers n a.decl.args.length params ks ls)
@@ -99,7 +102,7 @@ def resume (stack : List Continuation) (ok : Bool) (s : Slots) (mem : Memory) : 
 
 theorem Saved.resume_eq (saved : Saved source p workers n arity params ks ls)
     (equal : PrefixEqual arity s t) (size : s.size = t.size) :
-    Related source p workers n (resume ks ok s mem) (resume ls ok t mem) := by
+    Related source p workers n policy (resume ks ok s mem) (resume ls ok t mem) := by
   cases saved with
   | nil => exact .done (seen equal)
   | cons body local_ clean visible targets _ tail =>
