@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Typing.Positions.Effects
 import Vive.Core.Typing.Positions.Carrier
+import Vive.Core.Typing.Positions.Use
 
 /-! A named descriptor supporting a surviving position cannot be
     dropped or retired. A call must return an already-live descriptor. -/
@@ -26,17 +27,12 @@ theorem occupied_parent (value : f[i]? = some (.loan src)) (root : j ∈ src.roo
   obtain ⟨_,bad,_⟩ := free (.loan src) (by simpa using assigned) root
   contradiction
 
-private theorem end_member (port : (.clear,i) ∈ (operands (.endLoans ids)).1) : i ∈ ids := by
-  have key : (i,.vacant) ∈ changes (.endLoans ids) (fun _ => .live) .maybeScalar := by
-    rw [changes_roles]; exact List.mem_filterMap.mpr ⟨_,port,rfl⟩
-  simpa [group] using key
-
 private theorem cleanup_kind (clean : cleanSlot g i) : (g.ty i).isLoan = false := by
   rcases Bool.or_eq_true_iff.mp (Bool.and_eq_true_iff.mp clean).2 with word | owner
   · rw [eq_of_beq word]; rfl
   rw [eq_of_beq owner]; rfl
 
-theorem PositionScope.keeps (scope_ : PositionScope g) (types : HasOperands g op) (reads : Reads g f op)
+theorem PositionScope.keeps (scope_ : PositionScope g) (types : HasOperands g op) (reads : PositionUse g f op)
     (loan : (g.ty j).isLoan) (at_ : (result g f op ok)[i]? = some (.loan src)) (parent : j ∈ src.roots)
     (live : Holds f j true) (required : (.take,j) ∉ (operands op).1) : Holds (result g f op ok) j true := by
   rcases result_at g f op ok j with same | ⟨v,here,site⟩
@@ -52,10 +48,8 @@ theorem PositionScope.keeps (scope_ : PositionScope g) (types : HasOperands g op
   | write port => exact ⟨_,here,writeState_occupied _ _ _⟩
   | take port => exact (required port).elim
   | clear port =>
-    rcases (reads.2.1 _ port).1 with end_ | ⟨forget,_⟩
-    · split at end_ <;> try contradiction
-      have free := reads.2.2.2 j (end_member port)
-      exact (occupied_parent at_ parent free).elim
+    rcases reads.clears _ port with free | forget
+    · exact (occupied_parent at_ parent free).elim
     have no := scope_.protects _ (types.2.1 _ port) loan
     exact Bool.noConfusion (no.symm.trans forget)
 
@@ -66,11 +60,11 @@ private theorem home_member (partition : Check.partition g.slot a ids) (hit : i 
   have assigned : (g.slot i).placeHome = some (a,k) := eq_of_beq (List.all_eq_true.mp (Bool.and_eq_true_iff.mp partition).2 _ field)
   simp [assigned]
 
-theorem protected_take (homes : (g.slot j).placeHome = none) (types : HasOperands g op) (reads : Reads g f op)
+theorem protected_take (homes : (g.slot j).placeHome = none) (types : HasOperands g op) (reads : PositionUse g f op)
     (loan : (g.ty j).isLoan) (assigned : f[i]? = some (.loan src)) (parent : j ∈ src.roots) :
     (.take,j) ∉ (operands op).1 := by
   intro port
-  rcases (reads.2.1 _ port).1.2 with inPlace | free
+  rcases reads.takes _ port with inPlace | free
   · have hit := take_edit port
     unfold partitioned at inPlace
     split at inPlace <;> try contradiction

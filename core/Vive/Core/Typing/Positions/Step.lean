@@ -8,8 +8,8 @@ namespace Vive.Core.Typing
 
 variable {g : Env} {op : Op} {f : Frame}
 
-theorem Positioned.result (old : Positioned g f) (scope_ : PositionScope g) (homes : DescriptorHomes g)
-    (types : HasOperands g op) (reads : Reads g f op) (open_ : OpenFields g op) (copy : NoScopedCopies g op) :
+theorem Positioned.advance (old : Positioned g f) (scope_ : PositionScope g) (homes : DescriptorHomes g)
+    (types : HasOperands g op) (reads : PositionUse g f op) (open_ : OpenFields g op) (copy : NoScopedCopies g op) :
     Positioned g (Typing.result g f op ok) := by
   intro i src owns root occupied_
   have state := old.active.result scope_.signature scope_.nominals scope_.headers types.1 _ _ owns root occupied_
@@ -23,5 +23,11 @@ theorem Positioned.result (old : Positioned g f) (scope_ : PositionScope g) (hom
     cases Option.some.inj (here.symm.trans state)
     exact action.parents scope_ old types reads open_ copy owns root rfl parent
   exact scope_.keeps types reads kind state parent initial.1 initial.2
+
+
+theorem Positioned.result (old : Positioned g f) (scope_ : PositionScope g) (homes : DescriptorHomes g)
+    (types : HasOperands g op) (reads : Reads g f op) (open_ : OpenFields g op) (copy : NoScopedCopies g op) :
+    Positioned g (Typing.result g f op ok) :=
+  old.advance scope_ homes types reads.positionUse open_ copy
 
 end Vive.Core.Typing

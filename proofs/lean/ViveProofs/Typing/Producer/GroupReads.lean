@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Typing.Producer.Positions
+import ViveProofs.Typing.Producer.ParentLiveness
 import ViveProofs.Typing.Producer.Scopes
 
 /-! A constructor uses the published declaration and the attribution

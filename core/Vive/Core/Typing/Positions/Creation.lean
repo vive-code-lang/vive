@@ -10,20 +10,18 @@ variable {g : Env} {op : Op} {f : Frame} {i j : Nat} {src : Roots}
 def Needed (f : Frame) (op : Op) (j : Nat) := Holds f j true ∧ (.take,j) ∉ (operands op).1
 
 theorem PositionWrite.parents (scope_ : PositionScope g) (old : Positioned g f)
-    (types : HasOperands g op) (reads : Reads g f op) (open_ : OpenFields g op)
+    (types : HasOperands g op) (reads : PositionUse g f op) (open_ : OpenFields g op)
     (write : PositionWrite op i) (owns : (g.ty i).isLoan = false) (root : g.roots i = some src)
     (parent : j ∈ src.roots) : Needed f op j := by
   have loan := (scope_.signature.parent scope_.layout (roots_bound root) owns root parent).2
   have shape := types.1
-  have duty := reads.2.2.2
+  have duty := reads.duty
   cases write with
   | @claim _ view idx =>
-    have addr : (.address,view) ∈ (operands (.destination (.claim i view idx))).1 := by
-      cases idx <;> exact .head _
     have ticket : Ticket g i view := shape
-    cases Option.some.inj (root.symm.trans (ticket.parent scope_.signature scope_.layout (types.2.1 _ addr)))
+    cases Option.some.inj (root.symm.trans (ticket.parent scope_.signature scope_.layout (types.2.1 _ claim_addr)))
     cases List.mem_singleton.mp parent
-    refine ⟨(reads.2.1 _ addr).1,fun port => ?_⟩
+    refine ⟨duty,fun port => ?_⟩
     have edit := take_edit port
     delta_facts at edit
   | pack | inject =>
@@ -47,7 +45,7 @@ theorem PositionWrite.parents (scope_ : PositionScope g) (old : Positioned g f)
     contradiction
 
 theorem Assignment.parents (scope_ : PositionScope g) (old : Positioned g f)
-    (types : HasOperands g op) (reads : Reads g f op) (open_ : OpenFields g op) (copy : NoScopedCopies g op)
+    (types : HasOperands g op) (reads : PositionUse g f op) (open_ : OpenFields g op) (copy : NoScopedCopies g op)
     (edit : Assignment g f op ok i v) (owns : (g.ty i).isLoan = false) (root : g.roots i = some src)
     (occupied_ : occupied v) (parent : j ∈ src.roots) : Needed f op j := by
   cases edit with
