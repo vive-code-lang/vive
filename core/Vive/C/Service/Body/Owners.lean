@@ -1,0 +1,78 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Service.Body.Scalars
+import Vive.C.Service.Body.Effect
+
+/-!
+# Owners in the C service
+
+The runtime admits by bank and epoch, checks the LP64 allocation
+extent and issues the owner only on success. The helper contract
+provides storage for in-range, admitted requests. Reads from an
+uninitialized overwrite allocation have no defined value. A copied
+descriptor keeps its allocation identity across transfers.
+-/
+namespace Vive.C.Service.Body
+open Mapped.Owners (Operation)
+
+def drop (w : World) (f : Frame) (i : Nat) : Option World := do
+  let .owner where_ ← get w f i | none
+  let some addr := where_ | return w
+  let b ← w.heap[addr]?.join
+  let released := b.stamp.elim w.released w.released.push
+  set {w with heap := w.heap.set! addr none,released} f i (.owner none)
+
+private def insert (w : World) (f : Frame) (dst : Nat) (b : Buffer) :=
+  set {w with heap := w.heap.push (some b)} f dst (.owner (some w.heap.size))
+
+private def grow (w : World) (f : Frame) (dst count : Nat) : Option World := do
+  let b ← buffer w f dst
+  if count ≤ b.count then return w
+  let .owner ptr ← get w f dst | none
+  let old := ptr.elim w.heap (fun addr => w.heap.set! addr none)
+  insert {w with heap := old} f dst {b with count}
+
+private def fresh (kind : Allocation) (f : Frame) (w : World) (count : Nat) : Option Buffer :=
+  match kind with
+  | .grow => none
+  | .fresh flavor => some {count,zeroFrom := if flavor == .zeroed then 0 else count}
+  | .values xs => do
+    guard (xs.length == count)
+    let values ← xs.mapM (eval f w)
+    return {count,zeroFrom := count,words := Std.HashMap.ofList (values.zipIdx.map Prod.swap)}
+
+private def perform (a : Active) (i dest : Nat) (size : UInt64) (kind : Allocation)
+    (row : Row) (yes no : String) (allowed : Bool) : Option Status := do
+  let w := a.world
+  let f := a.frame
+  if !allowed || size.toNat > Mapped.Owners.limit then return a.jump w no
+  if kind == .grow then return a.jump (← grow w f dest size.toNat) yes
+  if row.next.toNat == 2^64-1 then return a.jump w no
+  let b ← fresh kind f w size.toNat
+  let allocated ← insert w f dest {b with stamp := some (row.bank,row.next)}
+  let issued ← setBank allocated f i {row with next := row.next+1}
+  return a.jump issued yes
+
+def allocation (a : Active) (i dest : Nat) (n : Scalar.Expr) (kind : Allocation)
+    (yes no : String) : Effect (Option Status) :=
+  match eval a.frame a.world n,bankAt a.world a.frame i with
+  | some size,some row => .allocate (some (row.bank,row.next)) (perform a i dest size kind row yes no)
+  | _,_ => .fixed none
+
+def access (a : Active) : Operation → Option Status
+  | .load dst src index next bad => do
+    let b ← buffer a.world a.frame src
+    let i ← arg a.frame a.world index
+    if i.toNat ≥ b.count then return a.jump a.world (← bad)
+    let w ← set a.world a.frame dst (.word (← b.get i.toNat))
+    return a.jump w next
+  | .store src index value next bad => do
+    let b ← buffer a.world a.frame src
+    let i ← arg a.frame a.world index
+    if i.toNat ≥ b.count then return a.jump a.world (← bad)
+    let x ← arg a.frame a.world value
+    let w ← storeBuffer a.world a.frame src {b with words := b.words.insert i.toNat x}
+    return a.jump w next
+  | .drop dst next => do return a.jump (← drop a.world a.frame dst) next
+  | .allocate .. => none
+
+end Vive.C.Service.Body

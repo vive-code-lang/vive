@@ -39,6 +39,7 @@ private def effects (vs : Vars) : Nat → Tokens → List Prefix × Tokens
 def block (vs : Vars) (ts : Tokens) : Option (Block × Tokens) := do
   let (pre,ts) := effects vs ts.length ts
   let (term,ts) ← last vs ts
+  if term matches .test (.send true _) .. | .test (.receive true _) .. | .test .acquire .. then guard pre.isEmpty
   return (⟨pre,term⟩,ts)
 
 end Vive.C.Service.Body.Parser
