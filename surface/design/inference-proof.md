@@ -116,6 +116,16 @@ identifies the linker's public names from the declarations of every module.
 each originally public function through projection expansion and admission.
 It can become a private worker in the linked graph. Its resolved declaration
 still has to carry the authority that its checked body needs.
+
+A forwarding declaration such as `pub run = lib.work();` inherits the
+target's result and effect annotation. [`Forward.collect_iff`](../../proofs/lean/ViveProofs/Effects/Memo.lean)
+proves the linker resolves all requests exactly when each has a finite
+chain of valid forwards. [`Forward.cycle`](../../proofs/lean/ViveProofs/Effects/Forward.lean)
+rules out cyclic aliases. [`Forward.linked`](../../proofs/lean/ViveProofs/Effects/Origins.lean)
+identifies the original declaration at the end of the chain whose effect
+tokens reach the alias. This includes the distinction between omission
+and `!{}`. The function still calls its immediate target.
+
 The effect check takes the recorded calls and direct task flags as inputs.
 Worker capture, dispatch and scheduler progress have separate rules.
 See the [recursive helper example](../tests/component/test_spawn_authority.py).
