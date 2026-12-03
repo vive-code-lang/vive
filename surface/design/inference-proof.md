@@ -93,6 +93,18 @@ takes precedence. The returned plans contain exactly the positions
 read from the source. `Templates.collected` identifies the source unit
 and declaration for each entry in the table. [Positions](../../proofs/lean/ViveProofs/Inference/Templates/Slots.lean) · [Header decision](../../proofs/lean/ViveProofs/Inference/Templates/Gather.lean)
 
+`Templates.Lexical.collect_iff` extends the decision to whole bodies.
+Each body must have a derivation of the scalar grammar, and each ordinary
+helper it calls directly must have explicit parameter types. The lexical
+reference list follows source order through argument lists, both branches,
+and all match arms. Conversions and lane operations contribute only
+references in their arguments. Before any request, each public scheme
+must also pass the rules for local scopes, patterns, annotations, call
+heads and arities. A counted loop binds a read-only index. Both branches
+must terminate for a conditional to be terminal, and each public body
+must be terminal at its end. The proof characterizes this lexical check.
+Closed workers go through ordinary type checking after substitution. [References](../../proofs/lean/ViveProofs/Inference/Templates/Lexical/Read.lean) · [Scope rules](../../proofs/lean/ViveProofs/Inference/Templates/Lexical/Statements.lean) · [Collection](../../proofs/lean/ViveProofs/Inference/Templates/Lexical/Collect.lean)
+
 `Templates.instantiate_iff` describes the private declaration produced
 by substituting one argument. The lexical rewrite changes the binder’s
 type and call references. It preserves local names, patterns, child
@@ -283,6 +295,16 @@ access policy and absence of nested scopes on the authored body.
 any two stores in that body.
 [Name uniqueness](../../proofs/lean/ViveProofs/Effects/Link/Identity.lean) ·
 [Worker identity](../../proofs/lean/ViveProofs/Scheduling/Workers/Identity.lean)
+
+`frontend_annotation` traces the bound of every emitted function to a
+located annotation in the original graph or a generated getter’s omitted
+bound. This includes linked forwarders and specialized numeric workers.
+For a restored graph, `restored_signature` identifies the entry in the
+returned type environment with the exact parameters, modes, result and
+effects of its checked function. `restored_authority` proves that the
+entry reports `spawn` exactly when its procedure needs the grant.
+[Annotation origin](../../proofs/lean/ViveProofs/Effects/Link/Provenance.lean) ·
+[Published signatures](../../proofs/lean/ViveProofs/Effects/Link/Signatures.lean)
 
 The located group token also survives linking. At its original
 enclosing statement index, `source_location` gives the same enclosing

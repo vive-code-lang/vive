@@ -9,6 +9,7 @@ import ViveProofs.Inference.Persistence.Admission
 import ViveProofs.Inference.Persistence.Published
 import ViveProofs.Inference.Templates.Packed
 import ViveProofs.Inference.Templates.Original
+import ViveProofs.Inference.Templates.Lexical.Collect
 import ViveProofs.Inference.Templates.Origins
 import ViveProofs.Inference.Templates.Termination
 
@@ -92,6 +93,12 @@ import ViveProofs.Inference.Templates.Termination
     proves existence with the requested nominal argument at all
     binder positions before ordinary body checking. These authored
     plans supply the positional model in `Templates.checkProgram_output`.
+
+    `Templates.Lexical.collect_iff` characterizes all of template
+    collection from source. The declaration rules cover each
+    signature, the lexical references in each body, and the argument
+    contracts of direct ordinary helpers. Exported schemes must admit
+    a full derivation of binding scopes and terminal control flow.
 
     `Templates.checkPrepared_finite` proves the actual specialization
     queue ends, with a checked result or a diagnostic, whenever the

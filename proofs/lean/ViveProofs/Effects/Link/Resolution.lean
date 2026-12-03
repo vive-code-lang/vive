@@ -63,7 +63,7 @@ theorem same_name (root module_ state d) : (Resolve.replace root module_ state d
   cases h : state.resolved[d.name.text]? <;> simp only [Resolve.replace,h]
   all_goals repeat' first | rfl | split
 
-private theorem absent (none_ : state.resolved[d.name.text]? = none) :
+theorem unreplaced (none_ : state.resolved[d.name.text]? = none) :
     (Resolve.replace root module_ (state : ForwardState) (d : Decl)).value = d.value := by
   unfold Resolve.replace
   simp only [none_]
@@ -75,7 +75,7 @@ private theorem direct (only : Unique g u d) (qualified : (Names.collect g).qual
     (shape : renamed.value = .function fn) (final_ : Forward.Terminal fn) :
     (Resolve.replace g.root u.parsed.name.text state renamed).value = .function fn := by
   cases h : state.resolved[renamed.name.text]? with
-  | none => exact (absent h).trans shape
+  | none => exact (unreplaced h).trans shape
   | some target =>
     have resolved := checked.1 _ _ h
     rw [name] at resolved

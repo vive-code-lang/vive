@@ -84,35 +84,35 @@ theorem Image.decline (h : Image p root) (typed : Typing.WellTyped p.declineAsse
     Image p.declineAssembly root :=
   ⟨h.code.decline, h.methods.decline typed, h.records, h.literals.decline⟩
 
-theorem Image.dispatch (h : Image p root) (typed : Typing.WellTyped p root n) (admit : policy.admitParallel) :
-    Typed.Dispatch p root n policy :=
-  h.methods.dispatch typed (h.code.executable typed).instantiated admit
+theorem Image.dispatch (h : Image p root) (typed : Typing.WellTyped p root n) :
+    Typed.Dispatch p root n :=
+  h.methods.dispatch typed (h.code.executable typed).instantiated
 
 /-- On a graph selected from source, the typing and the selection
     justify each typed activation on the actual prefix. Providers
     supply their own typed results and preserve borrowed regions. -/
 theorem Image.prefix_ (h : Image g root) (typed : Typing.WellTyped g root n) (tags : Typed.WordTags g.records)
-    (admit : policy.admitParallel) (found : g.findProc? root = some q) (supplied : Typed.Supplies g m oracle)
+    (found : g.findProc? root = some q) (supplied : Typed.Supplies g m oracle)
     (inputs : HostEntry.Initial g q.decl xs args m) (run : Provider.Prefix g policy oracle q args m state f ks final next) :
     ∃ r, Typed.Later (HostEntry.context (HostEntry.table g xs)) r ∧ Typed.Stores r g m final ∧
       ∃ start, @Typed.Active r g root n policy f.proc start f.pc f.slots :=
-  Typed.prefix_stores typed (h.dispatch typed admit) ((h.code.executable typed).instantiated) h.records tags supplied
+  Typed.prefix_stores typed (h.dispatch typed) ((h.code.executable typed).instantiated) h.records tags supplied
     (inputs.stores h.literals) found (inputs.inputs (HostEntry.host_products h.records) typed found) run
 
 theorem Image.returned (h : Image g root) (typed : Typing.WellTyped g root n) (tags : Typed.WordTags g.records)
-    (admit : policy.admitParallel) (found : g.findProc? root = some q) (supplied : Typed.Supplies g m oracle)
+    (found : g.findProc? root = some q) (supplied : Typed.Supplies g m oracle)
     (inputs : HostEntry.Initial g q.decl xs args m)
     (run : Provider.Execution g policy oracle (Machine.frame q args) [] m state (.returned ok slots) final next) :
     ∃ r, Typed.Later (HostEntry.context (HostEntry.table g xs)) r ∧ Typed.Stores r g m final ∧
       @Typed.Parameters r g.records q.decl (q.decl.liveOnExit ok) slots :=
-  Typed.returned_stores typed (h.dispatch typed admit) (h.code.executable typed).instantiated h.records tags supplied
+  Typed.returned_stores typed (h.dispatch typed) (h.code.executable typed).instantiated h.records tags supplied
     (inputs.stores h.literals) found (inputs.inputs (HostEntry.host_products h.records) typed found) run
 
 theorem Image.callable (h : Image g root) (typed : Typing.WellTyped g root n) (tags : Typed.WordTags g.records)
-    (admit : policy.admitParallel) (ordinary : Typed.Unscheduled g) (local_ : Typed.LocalCalls g root n)
+    (ordinary : Typed.Unscheduled g) (local_ : Typed.LocalCalls g root n)
     (found : g.findProc? root = some q) (inputs : HostEntry.Initial g q.decl xs args m) :
     Typed.Outcome g.records q.decl (Scheduler.callable g q args policy fuel m) := by
-  have result := Typed.execution_stores (fuel := fuel) typed (h.dispatch typed admit) ((h.code.executable typed).instantiated)
+  have result := Typed.execution_stores (policy := policy) (fuel := fuel) typed (h.dispatch typed) ((h.code.executable typed).instantiated)
     h.records tags ((h.code.executable typed).sequential typed ordinary) local_ (inputs.stores h.literals)
     found (inputs.inputs (HostEntry.host_products h.records) typed found)
   unfold Typed.Unscheduled at ordinary

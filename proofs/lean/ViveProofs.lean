@@ -34,6 +34,7 @@ import ViveProofs.Protocols
 import ViveProofs.Renderer
 import ViveProofs.Renderer.ByteAccess
 import ViveProofs.Renderer.ByteIO
+import ViveProofs.Renderer.IntegerSource
 import ViveProofs.Renderer.Lexer
 import ViveProofs.Renderer.Lines
 import ViveProofs.Renderer.Operands

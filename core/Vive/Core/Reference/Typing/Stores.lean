@@ -39,7 +39,7 @@ theorem closed_supply (p : Checked) (source : Memory) : Supplies p source (@Prov
   intros; contradiction
 
 private theorem operand_step (stores : Stores r p source m) (typed : WellTyped p root n)
-    (dispatch : Dispatch p root n policy) (forms : RecordForms p.records) (tags : WordTags p.records)
+    (dispatch : Dispatch p root n) (forms : RecordForms p.records) (tags : WordTags p.records)
     (h : Active p root n policy q input pc s) (fetch : q.code[pc]? = some (.step op y z))
     (ran : runOp policy s m op = .ok out) :
     (world p root n policy source).update r out.mem q input (if out.ok then y else z) out.slots := by
@@ -56,7 +56,7 @@ private theorem operand_step (stores : Stores r p source m) (typed : WellTyped p
     (fun d s eq => weak.bytes (fresh d s eq)) mint
   exact ⟨t, ⟨weak, text⟩, next, (h.extend weak).op typed dispatch fetch ran after⟩
 
-theorem world_rules (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
+theorem world_rules (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (concrete : Instantiated p root n) (forms : RecordForms p.records) (tags : WordTags p.records)
     (supplied : Supplies p source oracle) :
     (world p root n policy source).Rules p policy oracle where
@@ -80,7 +80,7 @@ theorem Stores.enter (stores : Stores r p source m) (typed : WellTyped p root n)
 
 /-- The current frame realizes its typing under an extension of the
     original resource interpretation on every actual provider prefix. -/
-theorem prefix_stores (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
+theorem prefix_stores (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (concrete : Instantiated p root n) (forms : RecordForms p.records) (tags : WordTags p.records)
     (supplied : Supplies p source oracle) (stores : Stores r p source m)
     (lookup : p.findProc? root = some q) (args : Inputs p.records q.decl values)
@@ -90,7 +90,7 @@ theorem prefix_stores (typed : WellTyped p root n) (dispatch : Dispatch p root n
 
 /-- A returned pool and all earlier typed resources can be passed
     straight to the next invocation with the resulting store. -/
-theorem returned_stores (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
+theorem returned_stores (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (concrete : Instantiated p root n) (forms : RecordForms p.records) (tags : WordTags p.records)
     (supplied : Supplies p source oracle) (stores : Stores r p source m)
     (lookup : p.findProc? root = some q) (args : Inputs p.records q.decl values)
@@ -100,7 +100,7 @@ theorem returned_stores (typed : WellTyped p root n) (dispatch : Dispatch p root
     stores (stores.enter typed lookup args) run
   exact ⟨t, later, valid, Active.outputs active typed exit⟩
 
-theorem progress_stores (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
+theorem progress_stores (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (concrete : Instantiated p root n) (forms : RecordForms p.records) (tags : WordTags p.records)
     (executes : Sequential p root n) (supplied : Supplies p source oracle) (stores : Stores r p source m)
     (lookup : p.findProc? root = some q) (args : Inputs p.records q.decl values)
@@ -112,7 +112,7 @@ theorem progress_stores (typed : WellTyped p root n) (dispatch : Dispatch p root
 /-- On a closed reference run, a host-bound store and the physical
     input frame suffice for typed progress through ordinary pools and
     immutable text. The result type includes the exact fuel diagnostic. -/
-theorem execution_stores (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
+theorem execution_stores (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (concrete : Instantiated p root n) (forms : RecordForms p.records) (tags : WordTags p.records)
     (executes : Sequential p root n) (closed : LocalCalls p root n) (stores : Stores r p source m)
     (lookup : p.findProc? root = some q) (args : Inputs p.records q.decl values) :

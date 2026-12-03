@@ -11,11 +11,16 @@ open Core (Checked CheckedProc Result)
 variable {src : Selection.Inputs} {linked graph : Checked} {named : Selection.Names}
   {root : String} {catalog : Catalog} {v : Selection.Validation src linked graph named root}
 
-/-- A synthesized slice wrapper without a source definition has the
-    generated-worker proof. All other framed bodies require a reading. -/
+/-- The catalog stores operation declarations and synthetic slice
+    wrappers in the same carrier as regular frame blocks. Each has its
+    own interpretation. A projection of a lexical frame uses that frame. -/
 def retained : Option Authored → Option Frame.Source
-  | some (.framed s) => if s.slice?.any (·.original?.isNone) then none else some s
+  | some (.framed s) => if s.operation?.isSome || s.slice?.any (·.original?.isNone) then none else some s
   | _ => none
+
+theorem retained_iff (s : Frame.Source) :
+    retained (some (.framed s)) = some s ↔ s.operation? = none ∧ ∀ b, s.slice? = some b → b.original? ≠ none := by
+  cases op : s.operation? <;> cases h : s.slice? <;> simp [retained,op,h]
 
 inductive Reading (m : Whole.Member catalog v) : CheckedProc → Prop
   | original (h : retained m.authored = none) : Reading m m.proc
