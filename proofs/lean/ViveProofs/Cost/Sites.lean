@@ -60,6 +60,16 @@ theorem Trace.count (run : Trace g code (first g code) history result)
     by_cases ok : 0 < code.size <;> simp_all <;> omega
   by_cases ok : pc < code.size <;> simp_all [Ne.symm zero]
 
+/-- A seed with no remaining precision never needs another visit. -/
+theorem Trace.seed_once (run : Trace g code (first g code) history result)
+    (decrease : Falls g.domain rank) (bottom : rank (some g.initial) = 0) :
+    (visits history).count 0 = 1 := by
+  have seen : 0 ∈ visits history := by cases run <;> simp [visits,first]
+  have pos := List.count_pos_iff.mpr seen
+  have bound := site run decrease 0
+  by_cases empty : 0 < code.size <;>
+    simp [first,left,start,empty,Array.getElem?_setIfInBounds,bottom] at bound <;> omega
+
 /-- Sum a per-instruction cost over all actual visits. For an empty
     graph, a price based on instructions can assign zero to the seed. -/
 theorem Trace.weighted (run : Trace g code (first g code) history result)
