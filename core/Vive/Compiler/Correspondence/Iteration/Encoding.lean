@@ -29,10 +29,10 @@ structure Literal where
   words : Array UInt64
   deriving Repr
 
-def Literal.matchesWorker (a : Literal) (graph : Checked) :=
-  (Table.read graph a.name).map Table.words = some a.words
+def Literal.matchesWorker (a : Literal) (graph : Checked) (symbol := a.name) :=
+  (Table.read graph symbol).map Table.words = some a.words
 
-instance : Decidable (Literal.matchesWorker a g) := by unfold Literal.matchesWorker; infer_instance
+instance : Decidable (Literal.matchesWorker a g n) := by unfold Literal.matchesWorker; infer_instance
 
 structure Row where
   dst : Nat
