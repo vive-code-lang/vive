@@ -66,12 +66,12 @@ theorem parameter_inputLaw {d : Proc} {slot : Slot} :
     InputLaw rs (callBoundary d) (parameter slot) ↔ InputLaw rs d slot := by
   constructor
   · intro h
-    refine ⟨h.retained,?_,h.product,h.bare⟩
+    refine ⟨h.retained,?_,h.product,h.position,h.bare⟩
     have roots := h.names
     rw [boundary_args,boundary_arg_names] at roots
     exact roots
   intro h
-  refine ⟨h.retained,?_,h.product,h.bare⟩
+  refine ⟨h.retained,?_,h.product,h.position,h.bare⟩
   rw [boundary_args,boundary_arg_names]
   exact h.names
 
@@ -127,8 +127,8 @@ theorem callFrame_eq (same : callBoundary raw = callBoundary target) :
 
 private theorem translated (records : Check.SameLookup rs ts) (h : Described rs d) : Described ts d := by
   intro s mem
-  obtain ⟨borrow,names,product,bare⟩ := h s mem
-  exact ⟨borrow,names,fun nil => product ((records.roots s.ty).trans nil),fun nil => bare ((records.roots s.ty).trans nil)⟩
+  obtain ⟨borrow,names,product,position,bare⟩ := h s mem
+  exact ⟨borrow,names,by rwa [←records.roots],by rwa [←records.roots],by rwa [←records.roots]⟩
 
 theorem Origin.Produces.described {o : Origin} (h : o.Produces program concrete exclude p) (mem : q ∈ p.procs) :
     Described p.records q.decl := by

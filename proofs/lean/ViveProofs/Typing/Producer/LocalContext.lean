@@ -43,7 +43,6 @@ private theorem focused_test (g : Env) (op : Op) : InspectedOp (focus g op) op =
       HasOperands g op ∧ Check.Flow.AccessFacts.Guarded g op := by
     rw [focused_operands]; rfl
   simp only [InspectedOp,same]
-  rfl
 
 theorem Context.instruction (c : Context g h code) {pc : Nat} (fetch : code[pc]? = some ins) (ok : Local g pt ins) :
     Local h pt ins := by
