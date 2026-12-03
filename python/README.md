@@ -134,6 +134,21 @@ export APIs report the transitive inputs in `sources`. C generation needs
 source for every reachable worker. A dependency available only as a
 prebuilt object can participate in a native library build.
 
+For a package with inline exports, set `split_headers = true` under
+`[native]` in `vive.toml` to get one inline header per declaring source file. This
+applies to `vive.export_package`, `vive.stage` and `vive_generate`.
+
+- Put `package-decls.h` in a precompiled header for all declarations and
+  code macros. Changing an inline body alone leaves this file untouched.
+- Include `inline/reader.h` in a C or C++ file that uses inline exports
+  from `reader.vive`. It includes the declarations first. Subdirectories
+  are preserved. Dependency sources live under `inline/@name@version/`.
+  Special characters are percent-encoded. A basename shared with a
+  runtime header gets an `@` prefix.
+- Keep using `package.h` to include everything. Distribute the headers together.
+
+The library header from `vive.build` remains self-contained.
+
 `vive.runtime` is the directory for runtime headers and sources.
 `vive.compiler` is the executable path. To write one C unit to stdout, run
 `python -m vive export packet/reader.vive read vive_read`. On compiler
@@ -147,6 +162,15 @@ Staging collects the generated C, headers, required runtime files,
 `LICENSE`, `NOTICE` and a relocatable `sources.cmake` in one directory.
 [Ship that directory to another machine](#ship-the-staged-directory) or
 [regenerate it during development](#rebuild-on-edits-with-ninja).
+
+To measure staging, add `--timings stage.json` to `python -m vive.stage`
+or `vive_generate`. The report gives wall time, CPU time across the driver
+and its children, and the number of C units. For packages it also reports
+how many procedures were checked and how many units were planned and
+rendered. The three phase times are wall times. The remaining wall time
+includes cache access and writing the staged files. C and C++ compilation
+and linking happen later. Compare a cold run, an unchanged run and a run
+after a source edit to see what work the cache avoids.
 
 Save this client as `main.cc` beside `packet/`. It calls the same export
 as the Python client.
@@ -199,7 +223,8 @@ Keep the compiler flags compatible with the oldest CPU you support.
 The C compiler emits a resolver that selects a variant on the host.
 A separately compiled package worker owns its variants, so callers keep
 the same ABI. An optimized build inlines eligible root bodies into those
-variants. Shared callees may still run separately.
+variants. A loop helper that stays out of line in the same C file can
+use the requested targets too, even if several call sites share it.
 
 Leave `VIVE_TARGET_CLONES` undefined for a single build. Defining
 `VIVE_DISABLE_ASM` also disables cloning. Other targets and linkers may

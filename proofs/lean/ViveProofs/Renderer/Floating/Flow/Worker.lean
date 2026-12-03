@@ -24,27 +24,28 @@ namespace ViveProofs.Renderer.Floating.Flow
 open Vive.Core Native Reference Reference.Machine
 open Vive.C.Scalar (Status Store)
 open Vive.C.Floating (Worker Platform)
-open FloatingC.Flow (Issued)
+open FloatingC.Flow (Image Issued)
 open Arithmetic (AtPhysicalFrame)
 open Arithmetic.Floating (Prediction Completion successor reachable_floating)
 open Arithmetic.Floating.Sequence (Choose)
 
-variable {c : Issued p l name} {pc : Nat} {slots : Slots} {store : Store}
+variable {c : Image p name symbol generated} {pc : Nat} {slots : Slots} {store : Store}
 
-abbrev Arguments (c : Issued p l name) := FrameOccupancy.Composition.Inputs p.records c.proc.decl
+abbrev Arguments (c : Image p name symbol generated) := FrameOccupancy.Composition.Inputs p.records c.proc.decl
 
-abbrev observe (c : Issued p l name) (host : Platform) (args : Slots) (fuel : Nat) :=
+abbrev observe (c : Image p name symbol generated) (host : Platform) (args : Slots) (fuel : Nat) :=
   Vive.C.Floating.runWorker c.definition.text host c.worker.address fuel (initial c.worker args)
 
-abbrev Paired (c : Issued p l name) (policy : RunPolicy) (m : Memory) (host : Platform)
+abbrev Paired (c : Image p name symbol generated) (policy : RunPolicy) (m : Memory) (host : Platform)
     (choose : Choose) (args : Slots) (fuel : Nat) :=
   Agreement c policy choose m 0 (entrySlots c.proc args) fuel (observe c host args fuel)
 
 theorem enter (valid : Arguments c args) : Here c 0 (entrySlots c.proc args) (initial c.worker args) := by
-  have active := Typed.Active.enter (policy := {}) c.typed (.enter c.selected) valid
+  have literals : Typed.Literals c.proc.decl := by unfold Typed.Literals; intros; trivial
+  have active := Typed.Active.enter (policy := {}) c.typed (.enter c.selected) valid literals
   exact ⟨c.body.starts, .of_active c.typed active, Objects.enter (indexed c.definition) c.body.signature valid⟩
 
-theorem issued (c : Issued p l name) (valid : Arguments c args) (model : Contract platform choose) (fuel : Nat) :
+theorem issued (c : Image p name symbol generated) (valid : Arguments c args) (model : Contract platform choose) (fuel : Nat) :
     Paired c policy m platform choose args fuel := by
   simp only [Paired, observe, Vive.C.Floating.runWorker, c.definition.parsed, c.body.entry]
   exact simulate (enter valid) model fuel
@@ -56,31 +57,31 @@ theorem observe_agrees (agrees : Agrees c.worker a b) : observe c a args fuel = 
 /-- Simulation of each finite prefix, with the chosen NaNs stored at
     the producing instruction. The numerical assumptions are limited
     to the primitives present in the selected worker. -/
-theorem issued_required (c : Issued p l name) (valid : Arguments c args) (model : Requires c.worker platform) (fuel : Nat) :
+theorem issued_required (c : Image p name symbol generated) (valid : Arguments c args) (model : Requires c.worker platform) (fuel : Nat) :
     Paired c policy m platform Prediction.permitted args fuel := by
   obtain ⟨_, satisfies, agrees⟩ := model.witness
   unfold Paired
   rw [← observe_agrees agrees]
   exact issued c valid satisfies fuel
 
-theorem issued_reference (c : Issued p l name) (valid : Arguments c args) (fuel : Nat) :
+theorem issued_reference (c : Image p name symbol generated) (valid : Arguments c args) (fuel : Nat) :
     Paired c policy m canonical Prediction.reference args fuel :=
   issued c valid reference_contract fuel
 
-theorem issued_bits (c : Issued p l name) (raw : c.primitives = []) (valid : Arguments c args) (fuel : Nat) :
+theorem issued_bits (c : Image p name symbol generated) (raw : c.primitives = []) (valid : Arguments c args) (fuel : Nat) :
     Paired c policy m platform Prediction.reference args fuel := by
   unfold Paired
   rw [← observe_agrees (Agrees.of_empty raw canonical platform)]
   exact issued_reference c valid fuel
 
-theorem issued_unique (c : Issued p l name) (one : c.worker.singleResult)
+theorem issued_unique (c : Image p name symbol generated) (one : c.worker.singleResult)
     (valid : Arguments c args) (target : Requires c.worker platform) (fuel : Nat) :
     Paired c policy m platform Prediction.reference args fuel := by
   unfold Paired
   rw [← observe_agrees (Agrees.unique one target)]
   exact issued_reference c valid fuel
 
-theorem linked (c : Issued p l name) (binding : FloatingC.Flow.Link c profile header) (order : Bool)
+theorem linked (c : Image p name symbol generated) (binding : FloatingC.Flow.Link c profile header) (order : Bool)
     (host : Header.Required binding.header.library c.worker platform) (valid : Arguments c args) (fuel : Nat) :
     Paired c policy m (binding.header.library.link order platform) Prediction.permitted args fuel :=
   issued_required c valid (Header.required_link binding.header.valid order host) fuel

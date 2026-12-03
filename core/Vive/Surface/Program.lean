@@ -96,7 +96,7 @@ def exportInputs (p : Program) (entries : Array String) (outputDir : Option File
     preamble := preamble.push {header := {number := 1,content := ["import",outputDir.elim file.toString (relativeImport file)],file := some root.label}}
     imported := reserved
   preamble := preamble ++ Ownership.declarations p.checked.types
-  let mut helpers : Std.HashSet String := {}
+  let mut helpers : GeneratedHelpers := {}
   for f in checked do
     let some layout := layouts[f.decl.name.text]? | continue
     unless authored.contains layout.name do continue
@@ -104,13 +104,10 @@ def exportInputs (p : Program) (entries : Array String) (outputDir : Option File
     let group ← compileProcedure f.path p.checked.types f layout layouts p.providers (some occupied) (p.operandTemps f.decl.name.text)
     if group.entryChecks.start < group.entryChecks.stop then
       entryChecks := entryChecks.insert layout.name group.entryChecks
-    for d in group.declarations do
-      if let some proc := d.procedure then
-        -- Different callers can request the same generated adapter.
-        if !authored.contains proc.name then
-          if helpers.contains proc.name then continue
-          helpers := helpers.insert proc.name
-        declarations := declarations.push d
+    let (seen,bodies) := helpers.collect group.declarations
+    helpers := seen
+    for d in bodies do
+      if d.procedure.isSome then declarations := declarations.push d
       else preamble := preamble.push d
   let t := p.checked.types
   return Export.Input.prepare {

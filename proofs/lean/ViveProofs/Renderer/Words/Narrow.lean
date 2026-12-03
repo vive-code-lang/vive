@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.StoredWordBounds
 import Vive.Core.WordNarrow
-import ViveProofs.Renderer.Words.Formula
+import ViveProofs.Renderer.Words.Blend
 import ViveProofs.Renderer.Words.LowBits
 
 /-! A narrower C computation is exact when the operand bounds at this
@@ -51,7 +51,14 @@ private theorem shr32 (read : Amount get x a) (fit : Fits a)
   rw [if_pos (by omega)]
   simp [IR.Bin.eval,k,UInt64.toNat_shiftRight,UInt64.toNat_mod,Int.natCast_shiftRight]
 
-private theorem literal (read : Amount get x a) (fit : Fits a) (b : UInt64) :
+theorem bounded_shift (left : Amount get x a) (right : Amount get y b)
+    (fit : Fits a) (dist : b.toNat < 32) :
+    Eval get (.binary .shr (small x) (small y)) .u32 ((IR.Bin.shr.eval a b).toNat) := by
+  apply shr32 (t := .u32) left fit (by omega)
+  rw [Nat.mod_eq_of_lt (by omega)]
+  exact cast32 right (by unfold Fits; omega)
+
+theorem literal (read : Amount get x a) (fit : Fits a) (b : UInt64) :
     ∃ t, Eval get (shift32 x b) t ((IR.Bin.shr.eval a b).toNat) := by
   unfold shift32
   dsimp only
@@ -132,9 +139,8 @@ theorem narrow_eval_of (upper : Bounded plan pc slots) (args : Operands homes ge
       obtain ⟨_,lhs,c⟩ := Option.bind_eq_some.mp c
       obtain ⟨_,rhs,eq⟩ := Option.bind_eq_some.mp c
       cases eq
-      refine ⟨.u32, shr32 (t := .u32) (args _ (.head _) lhs got) (below upper ha got) (by omega) ?_⟩
-      rw [Nat.mod_eq_of_lt (by omega)]
-      exact cast32 (args _ (.tail _ (.head _)) rhs read) (by unfold Fits; omega)
+      exact ⟨.u32,bounded_shift (args _ (.head _) lhs got) (args _ (.tail _ (.head _)) rhs read)
+        (below upper ha got) smallCount⟩
   | select op x y t n =>
     obtain ⟨_,a,got⟩ := Result.bind_ok found
     obtain ⟨_,b,got⟩ := Result.bind_ok got
@@ -155,7 +161,7 @@ theorem narrow_eval_of (upper : Bounded plan pc slots) (args : Operands homes ge
     · exact args _ (by simp [Formula.args]) ht u
     · exact args _ (by simp [Formula.args]) hn v
 
-private theorem small_mask (bound : LowWord.smallMask arg) (read : readArg slots arg = .ok value_) :
+theorem small_mask (bound : LowWord.smallMask arg) (read : readArg slots arg = .ok value_) :
     value_.toNat < 2^32 := by
   cases arg with
   | reg => contradiction
@@ -197,15 +203,15 @@ theorem rendered_of (upper : ∀ plan : StoredWord.Plan q, Bounded plan pc slots
     Amount get e result := by
   cases rule with
   | ordinary text => exact formula_eval_of wide text found
+  | blended expr => exact ⟨.u64,blend_eval_of wide expr found⟩
   | masked mask => exact ⟨.u32,mask_eval_of raw mask found⟩
   | narrow plan expr => exact narrow_eval_of (upper plan) raw expr found
 
 theorem target_eval (visit : Vive.Analysis.Visit (RawStep q policy) start pc slots)
     (live : Aligned w addr store slots) (typed : f.typed w) (checked : Target q pc w f e)
     (found : value slots f = .ok result) : ∃ t, Eval ((State.mk store temps).lookup addr) e t result.toNat := by
-  cases checked with
-  | ordinary ok => exact formula_eval live typed ok found
-  | masked ok => exact ⟨.u32,mask_eval live typed ok found⟩
-  | narrow plan ok => exact exact_expr visit live typed ok found
+  have read : OperandValues (ScalarC.Workers.layout w) ((State.mk store temps).lookup addr) slots f :=
+    fun _ h _ _ term val => arg_value live (typed _ h) term val
+  exact rendered_of (fun plan => plan.upper_on_visit visit) read (fun _ h _ _ term val => ⟨.u64,read _ h term val⟩) checked found
 
 end ViveProofs.Renderer.Words.Narrow

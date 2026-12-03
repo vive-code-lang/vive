@@ -18,12 +18,13 @@ structure Family where
   members : List String
 
 def Definition.profile (d : Definition) (symbol : String) : Profile :=
-  ⟨symbol,d.body.arity,d.body.result⟩
+  ⟨symbol,d.body.arity,Borrowed.plain d.body.arity,d.body.result,fun _ => true⟩
 
-def Family.imports (b : Family) (d : Definition) : Imports := fun name => do
-  let key ← d.resolve name
-  if key ∉ b.members then none else
-    return (← b.program key).profile (b.symbol key)
+def Family.imports (b : Family) (d : Definition) : Imports where
+  lookup := fun name => do
+    let key ← d.target name
+    if key ∉ b.members then none else
+      return (← b.program key).profile (b.symbol key)
 
 structure Member (b : Family) (key : String) where
   defn : Definition
@@ -38,19 +39,25 @@ abbrev Member.profile (m : Member b key) := m.defn.profile (b.symbol key)
 def Family.Closed (b : Family) := ∀ key ∈ b.members, Nonempty (Member b key)
 
 theorem Family.Closed.imported {b : Family} (ok : b.Closed) (h : b.imports d name = some sig) :
-    ∃ key, d.resolve name = some key ∧ ∃ member : Member b key, member.profile = sig := by
-  cases r : d.resolve name <;> simp [Family.imports,r] at h
+    ∃ key, d.target name = some key ∧ ∃ member : Member b key, member.profile = sig := by
+  cases r : d.target name <;> simp [Family.imports,r] at h
   rename_i key
   obtain ⟨m⟩ := ok key h.1
   refine ⟨key,rfl,m,?_⟩
   simpa [m.body] using h.2
 
+theorem Family.Closed.plain {b : Family} (ok : b.Closed) (h : b.imports d key = some sig)
+    (read : sig.params.provide roots key args = some xs) :
+    args.length = sig.arity ∧ xs = args.map Borrowed.Actual.word := by
+  obtain ⟨_,_,m,rfl⟩ := ok.imported h
+  exact Borrowed.provided_plain read
+
 def Offered (imp : Imports) (graph : Checked) (oracle : Provider.Oracle σ) (calls : Contract σ) : Responses σ :=
-  fun e x y => ∃ sig, imp e.name = some sig ∧ ∃ slots,
+  fun e x y => ∃ sig, imp e.request = some sig ∧ ∃ slots,
     Invoked graph oracle calls sig.symbol (callArgs e.args sig.result.width) x (.returned e.answer.isSome slots) y ∧
       published sig.arity sig.result e.answer slots
 
-theorem Offered.get {imp : Imports} {event : Event} (h : imp event.name = some sig)
+theorem Offered.get {imp : Imports} {event : Event} (h : imp event.request = some sig)
     (offer : Offered imp graph oracle calls event a b) :
     ∃ slots, Invoked graph oracle calls sig.symbol (callArgs event.args sig.result.width) a (.returned event.answer.isSome slots) b ∧
       published sig.arity sig.result event.answer slots := by
@@ -59,10 +66,10 @@ theorem Offered.get {imp : Imports} {event : Event} (h : imp event.name = some s
   exact answer
 
 def Family.answers (b : Family) (d : Definition) : Responses σ :=
-  fun ev start finish => b.program.Answers (d.resolve ev.name) ev.args ev.answer ∧ finish = start
+  fun ev start finish => b.program.Answers (d.target ev.request) ev.args ev.answer ∧ finish = start
 
 theorem Family.answers_trace {b : Family} (ok : Region.Trace (b.answers d) a log z) :
-    (∀ e ∈ log, b.program.Answers (d.resolve e.name) e.args e.answer) ∧ z = a := by
+    (∀ e ∈ log, b.program.Answers (d.target e.request) e.args e.answer) ∧ z = a := by
   induction ok with
   | nil => simp
   | cons first _ ih => exact ⟨List.forall_mem_cons.mpr ⟨first.1,ih.1⟩,ih.2.trans first.2⟩

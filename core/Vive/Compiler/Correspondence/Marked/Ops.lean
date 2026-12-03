@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Marked.Views
+import Vive.Compiler.Correspondence.Marked.Host
 import Vive.Compiler.Correspondence.Marked.Stored
 
 namespace Vive.Compiler.Correspondence.Marked
@@ -9,30 +9,22 @@ open Core Reference
 comparisons have their own rules because they can consume source actions. -/
 def transfer (regs : Registers) : Op → Option (Bool × Registers)
   | .clear dst | .drop dst => some (true, regs.set! dst .vacant)
-  | .scalar dst (.project src ⟨true,[]⟩) => some (true, regs.set! dst (.deref regs[src]!))
-  | .borrow dst src ⟨false,[]⟩ => some (true, regs.set! dst (.reference regs[src]!))
+  | .host (.field dst src _ _ position) => some (true, regs.set! dst (.field (.deref regs[src]!) position))
+  | .scalar dst (.copy src) => some (true, regs.set! dst regs[src]!)
+  | .scalar dst (.project src path) => some (true, regs.set! dst (.place regs[src]! path))
+  | .borrow dst src path => some (true, regs.set! dst (.reference (.place regs[src]! path)))
   | .len dst src => some (true, regs.set! dst (.length regs[src]!))
   | .set dst a => some (true, regs.set! dst (regs.read a))
   | .bin op dst a b => some (true, regs.set! dst (.apply op (regs.read a) (regs.read b)))
   | .move src dst => some (true, (regs.set! src .vacant).set! dst regs[src]!)
-  | .inject dst tag [src] =>
-    some (true, (regs.set! src .vacant).set! dst (.alternative tag.toUInt64 regs[src]!))
+  | .pack dst fields => some (true, (regs.moved fields).set! dst (.product (regs.values fields)))
+  | .unpack src fields => (regs.unpack src fields).map (true, ·)
+  | .inject dst tag fields => some (true, (regs.moved fields).set! dst (.injected tag (regs.values fields)))
   | .caseOf src tag [dst] false => do
     let .alternative actual payload := regs[src]! | none
     if actual.toNat = tag then some (true, (regs.set! src .vacant).set! dst payload)
     else some (false, regs)
   | _ => none
-
-private theorem inject (match_ : Agrees env regs slots)
-    (ran : runOp policy slots m (.inject dst tag [src]) = .ok out) :
-    out.ok = true ∧ Agrees env ((regs.set! src .vacant).set! dst (.alternative tag.toUInt64 regs[src]!)) out.slots := by
-  cases held : liveAt slots src with
-  | error why => simp [runOp, List.mapM_cons, held, bind, Except.bind] at ran
-  | ok v =>
-    simp [runOp, List.mapM_cons, held, bind, Except.bind, pure, Except.pure] at ran
-    cases ran
-    refine ⟨rfl, (match_.clear src).put ?_ dst⟩
-    simp [Atom.value, match_.live held]
 
 private theorem opened (match_ : Agrees env regs slots)
     (known : regs[src]! = .alternative actual payload)
@@ -60,26 +52,31 @@ private theorem opened (match_ : Agrees env regs slots)
 theorem Agrees.transfer (agree : Agrees env regs slots) (step : transfer regs op = some (ok, next))
     (ran : runOp policy slots m op = .ok out) : out.ok = ok ∧ Agrees env next out.slots := by
   cases op <;> try contradiction
+  case host op =>
+    cases op <;> try contradiction
+    cases step
+    exact agree.hostField ran
   case scalar dst op =>
     cases op <;> try contradiction
-    case project src path =>
-      match path with
-      | ⟨true,[]⟩ =>
-        cases step
-        obtain ⟨_,raw,done⟩ := Result.bind_ok ran
-        obtain ⟨v,read,val⟩ := Result.bind_ok raw
-        cases val
-        cases done
-        exact ⟨rfl,agree.put (agree.deref read) dst⟩
-      | ⟨false,_⟩ | ⟨true,_::_⟩ => contradiction
-  case borrow dst src path =>
-    match path with
-    | ⟨false,[]⟩ =>
+    case copy src =>
       cases step
-      obtain ⟨v,value,state⟩ := Result.bind_ok ran
-      cases state
-      exact ⟨rfl,agree.put (agree.borrow value) dst⟩
-    | ⟨false,_::_⟩ | ⟨true,_⟩ => contradiction
+      obtain ⟨_,raw,done⟩ := Result.bind_ok ran
+      obtain ⟨v,read,val⟩ := Result.bind_ok raw
+      cases val
+      cases done
+      exact ⟨rfl,agree.put (agree.live read) dst⟩
+    case project src path =>
+      cases step
+      obtain ⟨_,raw,done⟩ := Result.bind_ok ran
+      obtain ⟨v,read,val⟩ := Result.bind_ok raw
+      cases val
+      cases done
+      exact ⟨rfl,agree.put (agree.place read) dst⟩
+  case borrow dst src path =>
+    cases step
+    obtain ⟨v,value,state⟩ := Result.bind_ok ran
+    cases state
+    exact ⟨rfl,agree.put (by simp [Atom.value,agree.place value]) dst⟩
   case len dst src =>
     cases step
     obtain ⟨v,value,state⟩ := Result.bind_ok ran
@@ -110,12 +107,21 @@ theorem Agrees.transfer (agree : Agrees env regs slots) (step : transfer regs op
     obtain ⟨_, y, result⟩ := Result.bind_ok ran
     cases result
     exact ⟨rfl, agree.put (Atom.binary_value (agree.read x) (agree.read y)) dst⟩
+  case pack dst fields =>
+    cases step
+    obtain ⟨vs,raw,done⟩ := Result.bind_ok ran
+    cases done
+    exact ⟨rfl,(agree.moved fields).put (agree.product raw) dst⟩
+  case unpack src fields =>
+    simp only [Marked.transfer,Option.map_eq_some'] at step
+    obtain ⟨r,read,eq⟩ := step
+    cases eq
+    exact agree.unpack read ran
   case inject dst tag fields =>
-    match fields with
-    | [src] =>
-      cases step
-      exact inject agree ran
-    | [] | _ :: _ :: _ => contradiction
+    cases step
+    obtain ⟨vs,raw,done⟩ := Result.bind_ok ran
+    cases done
+    exact ⟨rfl,(agree.moved fields).put (agree.injected raw) dst⟩
   case caseOf src tag fields borrowed =>
     match fields with
     | [dst] =>
@@ -131,6 +137,9 @@ def inspect (regs : Registers) : Op → Option (Test × Registers)
   | .caseOf src tag fields false =>
     if regs[src]! matches .alternative .. then none else regs.matchCase src tag fields
   | .cmp fn a b => some (⟨fn,regs.read a,regs.read b⟩,regs)
+  | .host (.get dst src index) =>
+    let item := Atom.element regs[src]! (regs.read index)
+    some (Test.present item,regs.set! dst item)
   | .openWindow ⟨dst,src,start,count,none⟩ =>
     let child := regs.child src start count
     some (Test.present child,regs.set! dst child)
@@ -149,6 +158,10 @@ theorem Agrees.inspects (agree : Agrees env regs slots) (check : inspect regs op
     cases check
     obtain ⟨v,eq⟩ := agree.cmp ran
     exact ⟨v,by simpa [eq] using agree⟩
+  case host op =>
+    cases op <;> try contradiction
+    cases check
+    exact agree.hostGet ran
   case openWindow w =>
     obtain ⟨_,_,_,_,series⟩ := w
     cases series

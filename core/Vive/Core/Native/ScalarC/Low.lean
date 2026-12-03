@@ -29,7 +29,7 @@ def reduced (w : Worker) : Formula → Option Expr
   | .word (.lit n) => some (.literal .u64 n.toUInt32.toNat)
   | .binary op x y => do
     guard (LowWord.modular op)
-    Workers.wordBinary op (Workers.small (← (layout w).arg x)) (Workers.small (← (layout w).arg y))
+    return Workers.wordBinary op (Workers.small (← (layout w).arg x)) (Workers.small (← (layout w).arg y))
   | _ => none
 
 inductive Expression (q : CheckedProc) (pc : Nat) (mask : Mask) (w : Worker) (dst : Nat) (f : Formula) (e : Expr) : Prop where
@@ -101,17 +101,19 @@ structure Certificate (q : CheckedProc) (w : Worker) where
   first : 0 ∈ pcs
   points : ∀ pc ∈ pcs, Point q demand.mask w pcs pc
 
-def certify (q : CheckedProc) (w : Worker) : Result (Certificate q w) := do
-  let pcs := Workers.positions q w
+def certifyAt (q : CheckedProc) (w : Worker) (pcs : List Nat) : Result {c : Certificate q w // c.pcs = pcs} := do
   if h : Workers.Signature q w ∧ w.entry = C.label 0 ∧ 0 ∈ pcs then
     let plan := StoredWord.analyze q true
     let mask := WordDemand.localMask q (wideSlots q w)
     if ok : (List.range q.code.size).all (fun pc => WordDemand.valid mask plan pc q.code[pc]!) then
       let need : WordDemand.Certificate q plan := ⟨mask,⟨_,rfl⟩,ok⟩
       let points ← Workers.each (checkPoint plan need.mask w pcs) pcs
-      return ⟨plan,need,rfl,h.1,pcs,h.2.1,h.2.2,points.down⟩
+      return ⟨⟨plan,need,rfl,h.1,pcs,h.2.1,h.2.2,points.down⟩,rfl⟩
     throw "cannot justify discarded high bits at every read"
   throw "unsupported C slot layout or entry label"
+
+def certify (q : CheckedProc) (w : Worker) : Result (Certificate q w) :=
+  (certifyAt q w (Workers.positions q w)).map Subtype.val
 
 abbrev Image (p : Checked) (name symbol : String) (u : C.TranslationUnit) :=
   ScalarC.Image p name symbol u Certificate

@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
+#include "ieee.h"
 #include <assert.h>
 #include <fenv.h>
 #include <errno.h>
@@ -150,4 +151,103 @@ void check_wide(void) {
                     }
                 }
     }
+}
+
+extern bool vive_row_cost(const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
+typedef bool integer_row(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
+
+extern integer_row vive_row_choice, vive_row_integer, vive_row_i32, vive_row_u32;
+
+enum { LANES = 33 };
+typedef uint8_t lane[8];
+static void encode(lane dst, uint64_t bits) {
+    for (unsigned j=0; j<8; ++j) dst[j] = bits >> (8*j);
+}
+
+/* Compare every published byte and the floating status with the committed
+   scalar prefix, including operations before a refusing store. */
+static void compare_row(integer_row *op, lane *a, lane *b, size_t inputs, size_t outputs, size_t end) {
+    lane expected[LANES], dst[LANES];
+    memset(expected, 42, sizeof(expected));
+    memset(dst, 42, sizeof(dst));
+    fenv_t original, start;
+    feholdexcept(&original);
+    feraiseexcept(FE_UNDERFLOW);
+    fegetenv(&start);
+    for (size_t i=0; i<inputs && i<=end; ++i) {
+        bool ok = op ? op(a[i],8,b[i],8,expected[i],8,1)
+                    : vive_row_cost(a[i],8,expected[i],i<outputs ? 8 : 0,1);
+        assert(ok == (i<end));
+    }
+    vv_ieee_status status = vv_ieee_status_read();
+    int flags = fetestexcept(FE_ALL_EXCEPT), rounding = fegetround();
+    fesetenv(&start);
+    errno = E2BIG;
+    bool ok = op ? op(*a,8*inputs,*b,8*inputs,*dst,8*outputs,LANES)
+                : vive_row_cost(*a,8*inputs,*dst,8*outputs,LANES);
+    assert(ok == (end == LANES) && !memcmp(dst, expected, sizeof(dst)));
+    assert(errno == E2BIG && vv_ieee_status_read() == status);
+    assert(fegetround() == rounding && fetestexcept(FE_ALL_EXCEPT) == flags);
+    /* The zero divisor is read before the short output refuses the last write. */
+    if (!b && inputs == LANES) assert(flags & FE_DIVBYZERO);
+    fesetenv(&original);
+}
+
+void check_cost(void) {
+    lane a[LANES], b[LANES];
+    for (unsigned i=0; i<LANES; ++i) encode(a[i], UINT64_C(0x400fffffffffffff) - i);
+    encode(a[17], 1);
+    encode(a[20], UINT64_C(0x7ff0000000001234));
+    encode(a[32], 0);
+    memcpy(b,a,sizeof(a));
+    assert(!vive_row_cost(*a,sizeof(a),*a,sizeof(a),LANES) && !memcmp(a,b,sizeof(a)));
+    compare_row(NULL,a,NULL,33,33,33);
+    compare_row(NULL,a,NULL,32,33,32);
+    compare_row(NULL,a,NULL,33,32,32);
+
+    for (unsigned i=0; i<LANES; ++i) {
+        encode(a[i], i);
+        /* Only one conversion is inexact, and the following choice drops it. */
+        encode(b[i], raw64(i == 3 ? 7.75 : 0));
+    }
+    compare_row(vive_row_integer,a,b,33,33,33);
+    encode(a[18], (UINT64_C(1)<<63) + 1);
+    encode(a[20], 0);
+    encode(b[20], raw64(-0.75));
+    compare_row(vive_row_integer,a,b,33,33,33);
+    encode(a[18], 18);
+    const uint64_t bad[] = {raw64(-1),raw64(0x1p64),raw64(0x1.0000000000001p64),UINT64_C(0x7ff8000000001234)};
+    encode(b[21], UINT64_C(0x7ff0000000000001)); /* Unvisited signaling NaN. */
+    for (unsigned k=0; k<sizeof(bad)/sizeof(*bad); ++k) {
+        encode(b[20], bad[k]);
+        compare_row(vive_row_integer,a,b,33,33,20);
+    }
+
+    for (int sign=0; sign<=1; ++sign) {
+        integer_row *op = sign ? vive_row_i32 : vive_row_u32;
+        int64_t lower = sign ? INT32_MIN : 0;
+        int64_t upper = sign ? INT32_MAX : UINT32_MAX;
+        for (unsigned i=0; i<LANES; ++i) {
+            encode(a[i], i&1 ? lower : upper);
+            encode(b[i], raw64(i&1 ? (double)lower : (double)upper));
+        }
+        compare_row(op,a,b,33,33,33);
+        encode(b[18], raw64((double)lower - 0.75));
+        compare_row(op,a,b,33,33,33);
+        encode(b[18], UINT64_C(0x7ff0000000000001));
+        compare_row(op,a,b,33,33,18);
+        encode(a[17], upper+1);
+        compare_row(op,a,b,33,33,17);
+    }
+
+    for (unsigned i=0; i<LANES; ++i) {
+        encode(a[i], i%3);
+        encode(b[i], raw64(i%3 == 0 ? 0.5 : 2));
+    }
+    encode(b[18], UINT64_C(0x7ff0000000000001)); /* Neither operation executes. */
+    encode(b[2], 0); /* Untaken division by zero. */
+    compare_row(vive_row_choice,a,b,33,33,33);
+    encode(b[17], (uint64_t)raw32(0x1p31f) << 32); /* Taken, refusing cast. */
+    encode(b[19], 0); /* The later divide must not affect status. */
+    compare_row(vive_row_choice,a,b,33,33,17);
 }

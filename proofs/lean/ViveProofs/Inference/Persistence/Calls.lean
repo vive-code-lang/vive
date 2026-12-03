@@ -36,6 +36,29 @@ private theorem context_ok (expected : Option Var) (next : Option Ty → Solve �
   | some v => exact Relates.bind (typeOf_keeps v) ok
   | none => exact ok none
 
+/-- The binder’s numeric requirement precedes evaluation of the
+    arguments. Their own requests keep that requirement available
+    when the enclosing call publishes its request. -/
+private theorem request_keeps (t : Token) (caller path : String) (i : Var) (args : Solve α) (rest : Solve β)
+    (actuals : Preserving args) (tail : Preserving rest) :
+    Preserving (do
+      require (.numeric t.toSite i)
+      let _ ← args
+      modify fun q => posted q ⟨t, caller, path, t.toSite, i⟩
+      rest) := by
+  constructor
+  intro q x z read
+  let r : TemplateCall := ⟨t, caller, path, t.toSite, i⟩
+  obtain ⟨_, a, add, read⟩ := (ViveProofs.Parser.reads_bind ..).mp read
+  have first := (require_keeps _).building add
+  have used : Required a r := by cases add; exact required q r
+  obtain ⟨_, b, inner, read⟩ := (ViveProofs.Parser.reads_bind ..).mp read
+  have next := actuals.building inner
+  have needed := used.grow next.carries
+  obtain ⟨_, c, report, read⟩ := (ViveProofs.Parser.reads_bind ..).mp read
+  have recorded : Building b c := by cases report; exact ⟨⟨.refl _, rfl, rfl, .posted needed⟩,rfl⟩
+  exact (first.then next).then (recorded.then (tail.building read))
+
 theorem generate_keeps (t : Token) (args : Array Expr) (expected : Option Var)
     (value : (a : Expr) → a ∈ args → Option Var → Solve Var)
     (place : (a : Expr) → a ∈ args → Solve Var)
@@ -51,6 +74,11 @@ theorem generate_keeps (t : Token) (args : Array Expr) (expected : Option Var)
   let scope : Calls.Scope := ⟨q.env,q.binder?,q.templates,q.signatures⟩
   generalize (scope.select ctx t).val = found
   cases found
+  case template =>
+    repeat' first
+      | with_reducible apply argument_keeps
+      | apply request_keeps t q.functionName q.path
+      | retain_step
   all_goals repeat' first | with_reducible apply argument_keeps | retain_step
 
 end ViveProofs.Inference.Persistence

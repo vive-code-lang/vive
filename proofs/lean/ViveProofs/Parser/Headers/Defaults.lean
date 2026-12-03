@@ -1,0 +1,107 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Parser.Headers.Groups
+import ViveProofs.Grammar.Lexer.Scanning
+import ViveProofs.Parser.Declarations.Module
+import Std.Data.HashMap.Lemmas
+
+/-! Named type declarations add fresh entries without shadowing any
+    earlier binding. The ambient declaration changes only the fallback. -/
+namespace ViveProofs.Parser.Headers
+open Vive.Surface (Cursor Token lexFrame)
+open Vive.Surface.Frame (PlaceTypes)
+open Vive.Surface.Frame.Logical (Parameter remember placeDefaults placeTypes)
+open Operands (Operand operand_iff)
+open Declarations (except_bind_ok)
+open Std (HashMap)
+
+abbrev Table := HashMap String String
+
+inductive Extension : Table → List Parameter → Table → Prop
+  | done : Extension a [] a
+  | added (fresh : a[x.name]? = none) (tail : Extension (a.insert x.name x.ty) xs b) : Extension a (x :: xs) b
+
+theorem extension_iff {xs : List Parameter} : Reads (xs.foldlM remember a) s b t ↔ Extension a xs b ∧ s = t := by
+  induction xs generalizing a s with
+  | nil => simp; intro _; exact ⟨fun e => by cases e; exact .done,fun h => by cases h; rfl⟩
+  | cons x xs ih =>
+    simp [List.foldlM_cons,remember,reads_ite,ih,and_assoc,exists_and_left,HashMap.contains_eq_isSome_getElem?]
+    constructor
+    · rintro ⟨no,tail,e⟩; exact ⟨.added (by simpa using no) tail,e⟩
+    · rintro ⟨h,e⟩; cases h with | added no tail => exact ⟨by simpa using no,tail,e⟩
+
+theorem Extension.earlier {n : String} (h : Extension a xs b) (known : a[n]? = some ty) : b[n]? = some ty := by
+  induction h with
+  | done => exact known
+  | @added a xs b x fresh _ ih =>
+    have neq : x.name ≠ n := by intro e; rw [e,known] at fresh; cases fresh
+    apply ih
+    simpa [HashMap.getElem?_insert,neq] using known
+
+theorem Extension.member (h : Extension a xs b) (mem : x ∈ xs) : b[x.name]? = some x.ty := by
+  induction h with
+  | done => simp at mem
+  | added fresh tail ih =>
+    rcases List.mem_cons.mp mem with rfl | found
+    · exact tail.earlier (by simp)
+    · exact ih found
+
+theorem Extension.fresh (h : Extension a xs b) (mem : x ∈ xs) : a[x.name]? = none := by
+  induction h with
+  | done => simp at mem
+  | @added a xs b y new_ tail ih =>
+    rcases List.mem_cons.mp mem with rfl | found
+    · exact new_
+    have no := ih found
+    by_cases eq : y.name = x.name
+    · simpa [eq] using new_
+    · simpa [HashMap.getElem?_insert,eq] using no
+
+theorem Extension.distinct (h : Extension a xs b) : (xs.map Parameter.name).Nodup := by
+  induction h with
+  | done => simp
+  | added fresh tail ih =>
+    simp only [List.map_cons,List.nodup_cons]
+    refine ⟨?_,ih⟩
+    intro mem
+    obtain ⟨x,mem,eq⟩ := List.mem_map.mp mem
+    have no := tail.fresh mem
+    rw [eq] at no
+    simp at no
+
+inductive Places (known : PlaceTypes) (s : Cursor) : PlaceTypes → Cursor → Prop
+  | fallback (kw : (token s).text = "places") (colon : (token (advance s)).text = ":")
+      (ty : Operand ["<eof>"] (advance (advance s)) type_ t) :
+      Places known s {known with defaultType := some type_} t
+  | named (kw : (token s).text = "places") (no : (token (advance s)).text ≠ ":")
+      (fields : Groups ["<eof>"] .places {} (advance s) xs t) (add : Extension known.named xs table) :
+      Places known s {known with named := table} t
+
+theorem places_iff : Reads (placeDefaults known) s vals t ↔ Places known s vals t := by
+  simp [placeDefaults,accept_bind,Operands.operand_iff,parameters_iff,extension_iff,and_assoc,exists_and_left]
+  constructor
+  · rintro ⟨kw,(⟨no,_,_,fields,_,add,rfl,rfl⟩ | ⟨colon,_,ty,rfl⟩)⟩
+    · exact .named kw no fields add
+    · exact .fallback kw colon ty
+  · intro h
+    cases h with
+    | fallback kw colon ty => exact ⟨kw,.inr ⟨colon,_,ty,rfl⟩⟩
+    | named kw no fields add => exact ⟨kw,.inl ⟨no,_,_,fields,_,add,rfl,rfl⟩⟩
+
+def Scanned (path : String) (line : Nat) (text : String) (ts : Array Token) :=
+  Grammar.Lexer.Scan true path (.atPosition line 1) text.toList (.ok ts.toList)
+
+def Defaults (path : String) (line : Nat) (text : String) (known result : PlaceTypes) :=
+  ∃ ts t, Scanned path line text ts ∧ Places known {path,tokens := ts} result t
+
+theorem defaults_iff : placeTypes path line text known = .ok result ↔ Defaults path line text known result := by
+  simp only [placeTypes,except_bind_ok,lexFrame,Grammar.Lexer.lexMixed_ok_iff,Prod.exists,finish_iff,
+    pure,Except.pure,Except.ok.injEq,places_iff,Defaults,Scanned,exists_and_right,exists_and_left,exists_eq_right]
+
+theorem Defaults.preserves {n : String} (h : Defaults path line text known result) (prior : known.named[n]? = some ty) :
+    result.named[n]? = some ty := by
+  obtain ⟨_,_,_,r⟩ := h
+  cases r with
+  | fallback => exact prior
+  | named _ _ _ add => exact add.earlier prior
+
+end ViveProofs.Parser.Headers

@@ -2,6 +2,8 @@
 import ViveProofs.ABI.Publication
 import ViveProofs.ABI.Routes
 import ViveProofs.ABI.Exports
+import ViveProofs.ABI.Document
+import ViveProofs.ABI.Mapped.Host
 import ViveProofs.ABI.Packages.Execution
 
 /-! # Public native calling conventions
@@ -22,4 +24,24 @@ member, `Packages.Emitted.attach` proves the same correspondence for
 the external definition or the selected inline header body.
 `ValueABI.Results.postflight` checks the encoding of every successful
 result. `Tuple.direct_encoding`, `Tuple.optimized_encoding` and
-`Packages.Call.canonical` transfer it to the actual C return or stores. -/
+`Packages.Call.canonical` transfer it to the actual C return or stores.
+`Document.certifyFiles` resolves the captured source and the C export.
+`Document.files_iff` equates the lexical interpreter's result with the
+full packet published by that export, including ordinary refusal.
+`Mapped.certifyFiles` takes a C application mapping and the captured
+files. `Mapped.Export.allows` checks the wrapper's ordered root and
+count guards and its interval policy against a certified runtime
+header. `Mapped.Export.refusal`, `.invoke` and `.stores` describe the
+effects on each side of its call to a supplied worker.
+`Mapped.Bodies.certifyFiles` attaches the parsed worker and each
+called helper. `Mapped.Bodies.packet_iff` equates the entire public
+reply with the selected Reference result at each budget, under the
+application’s representation of its records, arrays and bytes.
+`Mapped.Host.certifyFiles` checks the same unit against the public
+Reference entry. `Host.witness?` relates physical input storage to
+`HostInput` values. `Host.packet_iff` proves the replies of the C
+wrapper and `runHostObserved` agree on those inputs.
+`Mapped.Host.certifyGenerated` applies to the default C layout.
+`Export.declarations` locates each required member declaration in
+the unit and its public header, including recursively reached
+records. The coverage report uses `renderedHost`. -/

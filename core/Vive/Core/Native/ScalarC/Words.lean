@@ -12,18 +12,20 @@ abbrev WordArg (w : Worker) (a : Arg) := ArgType w IntDomain.word.rep a
 
 def masked (x : Expr) := Expr.binary .band x (.literal .int 63)
 
-def wordBinary (f : Bin) (x y : Expr) : Option Expr :=
+def wordBinary (f : Bin) (x y : Expr) : Expr :=
   match f with
-  | .add => some (.binary .add x y)
-  | .sub => some (.binary .sub x y)
-  | .mul => some (.binary .mul x y)
-  | .band => some (.binary .band x y)
-  | .bor => some (.binary .bor x y)
-  | .xor => some (.binary .xor x y)
-  | .shl => some (.binary .shl x (masked y))
-  | .shr => some (.binary .shr x (masked y))
-  | .order => some (.binary .add (.binary .ge x y) (.binary .gt x y))
-  | _ => none
+  | .add => .binary .add x y
+  | .sub => .binary .sub x y
+  | .mul => .binary .mul x y
+  | .mulHi => WordProduct.high (WordProduct.full x y)
+  | .band => .binary .band x y
+  | .bor => .binary .bor x y
+  | .xor => .binary .xor x y
+  | .shl => .binary .shl x (masked y)
+  | .shr => .binary .shr x (masked y)
+  | .order => .binary .add (.binary .ge x y) (.binary .gt x y)
+  | .ashr w => SignedShift.word w x y
+  | .lanes op w => .wordLanes op w x y
 
 def compare (f : Cmp) (x y : Expr) : Expr :=
   .binary (match f with | .eq => .eq | .lt => .lt | .le => .le) x y
@@ -54,7 +56,7 @@ def Formula.targetAt (homes : Homes) : Formula → Option Expr
   | .word x => homes.arg x
   | .zeros side (.lit n) => some (.literal .u64 (side.count n).toNat)
   | .zeros side (.reg i) => (homes.arg (.reg i)).map (.wordCount (.full side))
-  | .binary f a b => do wordBinary f (← homes.arg a) (← homes.arg b)
+  | .binary f a b => do return wordBinary f (← homes.arg a) (← homes.arg b)
   | .select cmp x y t n => do
     return selection cmp x y t n (← homes.arg x) (← homes.arg y) (← homes.arg t) (← homes.arg n)
 
@@ -108,8 +110,19 @@ def Formula.narrowAt (f : Formula) (plan : StoredWord.Plan q) (pc : Nat) (homes 
 abbrev Formula.narrow (f : Formula) (plan : StoredWord.Plan q) (pc : Nat) (w : Worker) :=
   f.narrowAt plan pc (layout w)
 
+def blend (cmp : Cmp) (a b : Expr) (yes no : UInt64) : Expr :=
+  let test := Expr.cast .u64 (compare cmp a b)
+  let mask := Expr.binary .sub (.literal .u64 0) test
+  let bits := Expr.binary .band mask (.literal .u64 (yes ^^^ no).toNat)
+  .binary .xor (.literal .u64 no.toNat) bits
+
+def Formula.blendAt (homes : Homes) : Formula → Option Expr
+  | .select cmp x y (.lit a) (.lit b) => do return blend cmp (← homes.arg x) (← homes.arg y) a b
+  | _ => none
+
 inductive Rendered (q : CheckedProc) (pc : Nat) (wide raw : Homes) (form : Formula) (e : Expr) : Prop where
   | ordinary (eq : form.targetAt wide = some e)
+  | blended (eq : form.blendAt wide = some e)
   | masked (eq : form.mask32At raw = some e)
   | narrow (plan : StoredWord.Plan q) (eq : form.narrowAt plan pc raw = some e)
 
@@ -149,6 +162,7 @@ def assigned : Block → Option Expr
 def checkTarget (plan : Bounds q) (pc : Nat) (wide raw : Homes) (form : Formula) (expr : Expr) :
     Option (PLift (Rendered q pc wide raw form expr)) :=
   if same : form.targetAt wide = some expr then some ⟨.ordinary same⟩
+  else if blend : form.blendAt wide = some expr then some ⟨.blended blend⟩
   else if mask : form.mask32At raw = some expr then some ⟨.masked mask⟩
   else if narrowed : form.narrowAt plan.get pc raw = some expr then some ⟨.narrow plan.get narrowed⟩
   else none

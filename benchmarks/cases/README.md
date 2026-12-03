@@ -6,6 +6,8 @@ Choose a guide by the operation you want to measure. Each guide identifies the i
 | --- | --- |
 | How does run length affect compaction? | [Copy a word buffer and compact adjacent runs](core/optimizer/compact/README.md) |
 | Where does a checked byte loop stop? | [Byte addition, range sums and CRC32](core/optimizer/opt_support/README.md) |
+| When does packing a two-output floating-point row pay off? | [Split quotient and numerator](core/optimizer/split_ratio/README.md) |
+| How much does a checked signed conversion cost per row? | [Signed integers to binary32](core/optimizer/signed_row/README.md) |
 | What does a collection operation cost over its lifetime? | [Hash table growth, reservation and iteration](stdlib/hash/std_hash_common/README.md) · [Ordered map split and append](stdlib/ordered/std_btree_borrowed/README.md) · [Retain entries in an ordered map or set](stdlib/ordered/std_btree_retain_region/README.md) |
 | Which part of moving words dominates? | [Wrapped deque phases](stdlib/queues/std_queue_wrap_phases/README.md) · [Swap or copy overlapping ranges](stdlib/slices/std_slice_ranges_word/README.md) · [Slice fixtures and checks](stdlib/slices/std_slice_common/README.md) |
 | How much does DefraDB spend encoding a field or hashing a block? | [Write two genesis field blocks](ports/defradb/db_lww_field/README.md) · [Hash an encoded parent block](ports/defradb/db_block_sha256/README.md) · [DAG-CBOR bytes and shared view checks](ports/defradb/db_cbor_head/README.md) |

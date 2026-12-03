@@ -50,7 +50,7 @@ private def application (token : Token) (args : List Input) (expected dst : Opti
 private def invokeTerm (e : Expr) (t : Token) (args : List Term) : Term :=
   let inputs := args.map Term.toInput
   if let some (subject, members) := members? t.text inputs then
-    decision e (members.decision t.toSite subject)
+    decision e (members.decision e t.toSite subject)
   else if t.text == "if word" then
     scalar e fun dst => do
       let [test, yes, no] := args | throw "expected a ternary conditional"
@@ -108,11 +108,11 @@ def term (e : Expr) : Term :=
     put n.toSite dst (← name n.text)
   | .literal site n => scalar e fun dst => put site dst (toString n)
   | .boolean site b => scalar e fun dst => assignBool site dst b
-  | .field base _ => scalar e (readPlace e (term base).toInput none)
+  | .field base _ => selection e (term base) none
   | .index (.call t args) site i =>
     let given := args.map fun a => (term a).toInput
     scalar e (readPacked site t.text given.toList (term i).toInput)
-  | .index base _ i => scalar e (readPlace e (term base).toInput (some (term i).toInput))
+  | .index base _ i => selection e (term base) (some (term i).toInput)
   | .unary t arg => unary e t (term arg)
   | .binary t lhs rhs => binary e t (term lhs) (term rhs)
   | .call t args => invokeTerm e t (args.map term).toList
@@ -131,7 +131,7 @@ def literalGuard? (arg : Expr) (fail : String) (negated : Bool) : Read Bool := d
   let .call token args := arg | return false
   let inputs := args.toList.map fun e => (term e).toInput
   let some (subject, members) := members? token.text inputs | return false
-  members.guard? token.toSite subject fail negated
+  members.guard? arg token.toSite subject fail negated
 
 def invocation : Expr → Option (Token × Array Expr)
   | .call t args => some (t, args)
@@ -146,5 +146,48 @@ def applyCall? (e : Expr) (dest : Option (List Destination)) : Read Bool := do
   let given := args.toList.map fun e => (term e).toInput
   discard <| callee.bind given dest
   return true
+
+theorem term_written (e : Expr) : (term e).term = e := by
+  rw [term.eq_def]
+  split <;> try rfl
+  all_goals
+    first | unfold unary | unfold binary | unfold invokeTerm
+    dsimp only
+    repeat' first | rfl | split
+
+
+private theorem PlacePath.project_indices (p : PlacePath) : (p.project f).coordinates = p.coordinates := by
+  cases p <;> rfl
+
+private theorem index_coordinates (hit : PlacePath.parse e = some path) :
+    (term (.index e at_ i)).coordinates = (term e).coordinates.push (term i).toInput := by
+  rw [term.eq_def]
+  cases e <;> first | rfl | contradiction
+
+/-- Nested reads and writes take their coordinates in the original
+    lexical order, before deciding which required a saved value. -/
+theorem path_coordinates (hit : PlacePath.parse e = some path) :
+    (term e).coordinates.toList.map Input.term = path.coordinates := by
+  induction e using PlacePath.parse.induct generalizing path with
+  | case1 n => cases hit; rw [term.eq_def]; rfl
+  | case2 e k ih =>
+    obtain ⟨p,seen,rfl⟩ := Option.map_eq_some'.mp hit
+    rw [PlacePath.project_indices,term.eq_def]
+    exact ih seen
+  | case3 e s i ih =>
+    obtain ⟨p,seen,rfl⟩ := Option.map_eq_some'.mp hit
+    rw [index_coordinates seen]
+    simp [PlacePath.coordinates,ih seen,term_written]
+  | case4 => simp [PlacePath.parse] at hit
+
+theorem branch_recorded (e : Expr) (route : Route)
+    (ok : ((branch e route).run ctx).run initial_ = .ok (value_,done)) :
+    ∃ site ∈ done.program.conditions.toList, site.term = e ∧ (site.yes,site.no) = successors route := by
+  obtain ⟨⟨atoms,st⟩,_,written⟩ := Core.Result.bind_ok ok
+  let r := successors route
+  let site : Condition.Site := ⟨(term e).term,atoms,r.1,r.2⟩
+  have pushed : done.program.conditions = st.program.conditions.push site :=
+    congrArg (fun p => p.2.program.conditions) (Except.ok.inj written).symm
+  exact ⟨site,by simp [pushed],term_written e,rfl⟩
 
 end Vive.Compiler.Correspondence.Framed

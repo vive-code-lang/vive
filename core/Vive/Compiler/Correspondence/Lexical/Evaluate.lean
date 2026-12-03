@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Replay
+import Vive.Compiler.Correspondence.Lexical.ReplayTasks
 import Vive.Compiler.Correspondence.Lexical.Signed
 
 /-! Evaluate the lexical tree with symbolic inputs. A successful derivation
@@ -61,6 +61,23 @@ private def admit (f : Facts) (d : Shape) (t : Terms) :
   | ⟨true,p⟩ => some (.finish (some t) fun v hv => by simp [p v hv,optional])
   | ⟨false,p⟩ => some (.finish none fun v hv => by simp [p v hv,optional])
 
+private def propagate? (f : Facts) (p : Propagation) (ts : Terms) :
+    Option (Shown.Value f (fun v => p.apply (ts.eval v)) rs) :=
+  match ts with
+  | [] => some (.finish none fun _ _ => rfl)
+  | tag::xs => do
+    match ← zero? f tag with
+    | ⟨true,h⟩ =>
+      return ⟨.done (some (xs.take p.source.width)) rs,fun v hv => by
+        simp [Propagation.apply,Terms.eval,h v hv,View.map,optional]⟩
+    | ⟨false,h⟩ =>
+      match ← truth? f tag with
+      | ⟨true,r⟩ =>
+        return ⟨.early (p.repack (.lit 1) (.lit 0) xs),fun v hv => by
+          simp [Propagation.apply,Terms.eval,h v hv,r v hv,View.map,Packet.pack,Propagation.repack,Term.eval]⟩
+      | ⟨false,r⟩ =>
+        return ⟨.done none rs,fun v hv => by simp [Propagation.apply,Terms.eval,r v hv,h v hv,View.map,optional]⟩
+
 private def choose? {y n : Inputs → Computation (Option Packet)} (f : Facts) (test : Term)
     (yes : Unit → Option (Shown.Value f y rs)) (no : Unit → Option (Shown.Value f n rs)) :
     Option (Shown.Value f (fun v => if test.eval v = 1 then y v else n v) rs) := do
@@ -73,6 +90,12 @@ private def choose? {y n : Inputs → Computation (Option Packet)} (f : Facts) (
     return ⟨w,fun v hv => by simp [h v hv,hw v hv]⟩
   | none =>
     match ← yes (), ← no () with
+    | ⟨.early a,hy⟩, ⟨.early b,hn⟩ =>
+      let val ← merge f test a b
+      return ⟨.early val.val,fun v hv => by
+        have := val.property v hv
+        unfold Terms.eval at this
+        by_cases h : test.eval v = 1 <;> simp [h,hy v hv,hn v hv,View.map,this]⟩
     | ⟨.done none a,hy⟩, ⟨.done none b,hn⟩ =>
       if eq : a = b then
         return ⟨.done none b,fun v hv => by by_cases h : test.eval v = 1 <;> simp [h,hy v hv,hn v hv,eq]⟩
@@ -108,6 +131,8 @@ def Scalar.symbolicValue (f : Facts) (vars : Scope Terms) (rs : Replies) :
     Shown.thenSome? (k := fun v x => if x = 1 then a.value (vars.eval v) else b.value (vars.eval v))
       (Shown.asWord? (test.symbolicValue f vars rs)) fun t rest =>
       choose? f t (fun _ => a.symbolicValue f vars rest) (fun _ => b.symbolicValue f vars rest)
+  | .queued g n back child =>
+    Shown.queue? g n rs (back.symbolicValue f vars ·) (child.symbolicValue f vars ·)
   | .invoke n args =>
     Shown.thenSome? (k := fun _ xs => .ask n xs .done)
       (Scalar.symbols f vars rs args) fun xs rest => some (.ask n xs rest)
@@ -117,6 +142,8 @@ def Scalar.symbolicValue (f : Facts) (vars : Scope Terms) (rs : Replies) :
       (Scalar.symbols f vars rs args) fun xs _ =>
       some (.finish (some (Packet.pack cap (.lit tag.toUInt64) (.lit 0) xs))
         fun _ _ => by simp [optional,Packet.pack,Terms.eval,Term.eval])
+  | .propagate p arg =>
+    Shown.thenSome? (k := fun _ x => p.apply x) (arg.symbolicValue f vars rs) fun t _ => propagate? f p t
   | .project p arg =>
     Shown.thenSome? (k := fun _ x => .done (some (p.get x))) (arg.symbolicValue f vars rs)
       fun x _ => some (.finish (some (p.get x)) fun _ _ => by simp [optional,Terms.eval])

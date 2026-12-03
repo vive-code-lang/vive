@@ -27,7 +27,7 @@ def sources (p : Checked) : Symbols CheckedProc where
 
 def Requires (p : Checked) (worker grant : String) := (sources p).Requires p.procs worker grant
 
-private theorem describes (h : grantSite (StorageAllocator.required? p.records) q = .ok r) : (sources p).Describes q r := by
+theorem describes (h : grantSite (StorageAllocator.required? p.records) q = .ok r) : (sources p).Describes q r := by
   obtain ⟨used,hit,done⟩ := Result.bind_ok h
   change Storage.required p.records (Storage.slots q) = .ok used at hit
   cases done
@@ -54,7 +54,7 @@ theorem originGrants_iff (h : originGrants p = .ok table) :
     grant ∈ table.getD worker [] ↔ Requires p worker grant :=
   Symbols.analyze (fun _ _ _ ok => describes ok) h
 
-private theorem trusted {p : Checked} (allow : Exports.Authorized p grants) (hq : q ∈ p.procs)
+theorem Direct.trusted {p : Checked} (allow : Exports.Authorized p grants) (hq : q ∈ p.procs)
     (origin : Direct p q label) : label ∈ grants := by
   rcases origin with leaf | ⟨r,a,owns,rfl⟩
   · have picked := allow.leaves q hq
@@ -70,7 +70,14 @@ private theorem trusted {p : Checked} (allow : Exports.Authorized p grants) (hq 
 
 theorem Requires.trusted (allow : Exports.Authorized p grants) (need : Requires p worker grant) : grant ∈ grants := by
   obtain ⟨q,m,own⟩ := Symbols.Requires.origin need
-  exact Grants.trusted allow m own
+  exact Direct.trusted allow m own
+
+theorem site (allow : Exports.Authorized p grants) (member : q ∈ p.procs) :
+    ∃ row, grantSite (StorageAllocator.required? p.records) q = .ok row := by
+  obtain ⟨_,used,_⟩ := Storage.authorized allow.allocators member
+  unfold Storage.required Storage.slots at used
+  simp only [grantSite,pure,Except.pure,used,bind,Except.bind]
+  exact ⟨_,rfl⟩
 
 /-- Whole-program authorization suffices for every selected worker's
     complete published inventory. It also establishes that the per-body
@@ -79,11 +86,7 @@ theorem authorized (allow : Exports.Authorized p grants) :
     ∃ table, originGrants p = .ok table ∧ ∀ worker, table.getD worker [] ⊆ grants := by
   have ok : ∃ table, originGrants p = .ok table := by
     apply (Dependencies.analyzeM_ok _).mpr
-    intro q hq
-    obtain ⟨_,used,_⟩ := Storage.authorized allow.allocators hq
-    unfold Storage.required Storage.slots at used
-    simp only [grantSite,pure,Except.pure,used,bind,Except.bind]
-    exact ⟨_,rfl⟩
+    exact fun _ m => site allow m
   obtain ⟨table,done⟩ := ok
   exact ⟨table,done,fun _ {_} m => Requires.trusted allow ((originGrants_iff done).mp m)⟩
 

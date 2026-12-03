@@ -28,7 +28,11 @@ private def positions (q : CheckedProc) (lines : Array Vive.Source.Line) : Posit
     let (name,instr) := Vive.Source.statement l.words
     if let some name := name then
       if let some i := actual then labels := labels.insert name i
-    unless instr.isEmpty do pc := pc+1
+    -- Frontend.appendParallel emits one gate and three call sites.
+    match instr with
+    | [] => pure ()
+    | "parallel" :: _ => pc := pc+4
+    | _ => pc := pc+1
   return ⟨result.push (physical pc),labels⟩
 
 /-- The suggested locations have no effect on the source interpretation.
@@ -79,11 +83,11 @@ private theorem arity_of_map {f : α → Result β} {xs : List α} (h : xs.mapM 
     simp [ih rest]
 
 theorem Procedure.param_count (read : Procedure.read types fn = .ok p) : p.params.length = fn.params.size := by
-  simp only [Procedure.read] at read
+  obtain ⟨_,ps,read⟩ := Result.bind_ok read
+  simp only [Procedure.fromParams] at read
   split at read <;> try contradiction
   all_goals
     obtain ⟨_,_,r⟩ := Result.bind_ok read
-    obtain ⟨_,ps,r⟩ := Result.bind_ok r
     obtain ⟨_,_,r⟩ := Result.bind_ok r
     obtain ⟨_,_,r⟩ := Result.bind_ok r
     cases r
@@ -93,7 +97,7 @@ structure Certificate (c : Expression.Source) (q : CheckedProc) where
   declaration : Procedure
   source : Procedure.read c.types c.fn = .ok declaration
   one : declaration.result.width = 1
-  checked : Valid declaration ⟨q,c.fn.params.size,declaration.result,isolated⟩
+  checked : Valid declaration ⟨q,c.fn.params.size,declaration.result,isolated,[]⟩
 
 def certify (c : Expression.Source) (q : CheckedProc) : Result (Certificate c q) := do
   if c.adapter?.isSome then throw "generated adapter requires its own interpretation"

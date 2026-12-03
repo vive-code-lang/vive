@@ -102,25 +102,33 @@ def certify (q : CheckedProc) (w : Worker) : Result (Body q w) := do
     return ⟨pcs, h.1, h.2.1, h.2.2, (← checkPoints q w pcs pcs).down⟩
   else throw "unsupported mixed worker parameter, local layout or entry label"
 
-structure Issued (p : Checked) (l : Lowering) (name : String) where
+/-- A selected worker and its typed body in one emitted translation
+    unit. The caller supplies the emitting expression and the C symbol. -/
+structure Image (p : Checked) (name symbol : String) (output : Result C.TranslationUnit) where
   notes : Typing.Notes
   typed : Typing.WellTyped p name notes
   proc : CheckedProc
   selected : p.findProc? name = some proc
   unit : C.TranslationUnit
-  rendered : l.render = .ok unit
-  definition : Workers.Definition unit (l.toModule.symbol name)
+  rendered : output = .ok unit
+  definition : Workers.Definition unit symbol
   body : Body proc definition.worker
 
-abbrev Issued.worker (c : Issued p l name) : Worker := c.definition.worker
+abbrev Issued (p : Checked) (l : Lowering) (name : String) := Image p name (l.toModule.symbol name) l.render
 
-def inspectDefinition (p : Checked) (l : Lowering) (name : String) (unit : C.TranslationUnit)
-    (rendered : l.render = .ok unit) (d : Workers.Definition unit (l.toModule.symbol name)) :
-    Result (Issued p l name) := do
+abbrev Image.worker (c : Image p name symbol output) : Worker := c.definition.worker
+
+def inspectImage (p : Checked) (name symbol : String) (unit : C.TranslationUnit)
+    (rendered : output = .ok unit) (d : Workers.Definition unit symbol) : Result (Image p name symbol output) := do
   let some ⟨q, selected⟩ := (p.findProc? name).attach | throw s!"missing worker '{name}'"
   let body ← certify q d.worker
   let t ← (Typing.certify p name).mapError (fun err => err.reason)
   return ⟨t.val, t.property, q, selected, unit, rendered, d, body⟩
+
+def inspectDefinition (p : Checked) (l : Lowering) (name : String) (unit : C.TranslationUnit)
+    (rendered : l.render = .ok unit) (d : Workers.Definition unit (l.toModule.symbol name)) :
+    Result (Issued p l name) :=
+  inspectImage p name _ unit rendered d
 
 def inspect (p : Checked) (l : Lowering) (name : String) : Result (Issued p l name) :=
   match rendered : l.render with
@@ -131,15 +139,15 @@ def inspect (p : Checked) (l : Lowering) (name : String) : Result (Issued p l na
     inspectDefinition p l name unit rendered d
 
 /-- Any such worker returns within its number of instruction sites. -/
-abbrev Issued.Forward (c : Issued p l name) :=
+abbrev Image.Forward (c : Image p name symbol output) :=
   ∀ pc ∈ c.body.pcs, ∀ j ∈ ((c.proc.code[pc]?).map Instr.successors).getD [], pc < j
 
-def Issued.primitives (cert : Issued p l name) := cert.worker.primitives
+def Image.primitives (cert : Image p name symbol output) := cert.worker.primitives
 
-abbrev Link (cert : Issued p l name) :=
+abbrev Link (cert : Image p name symbol output) :=
   C.Floating.Header.Binding cert.unit cert.definition.text cert.definition.worker
 
-def Issued.withHeader? (cert : Issued p l name) (header : C.Floating.Header.Certificate profile text) :
+def Image.withHeader? (cert : Image p name symbol output) (header : C.Floating.Header.Certificate profile text) :
     Option (Link cert profile text) :=
   C.Floating.Header.bind? _ _ _ header
 

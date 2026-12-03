@@ -17,7 +17,7 @@ def Merged (left right : Bindings entry) :=
 private def both (s : Bindings entry) (i : Nat) (raw key : Interval) :=
   (s.bounded i raw).narrow (.biased s.next) key
 
-private theorem unchanged {slots : Slots} (present : slots[i]? = some v) : slots.set! i v = slots := by
+theorem unchanged {slots : Slots} (present : slots[i]? = some v) : slots.set! i v = slots := by
   obtain ⟨inside,same⟩ := Array.getElem?_eq_some_iff.mp present
   subst v
   simp [Array.set!_eq_setIfInBounds,Array.setIfInBounds,inside]
@@ -65,16 +65,30 @@ private theorem learned (h : Known s slots w) (facts : Holds w fs) : Known (lear
     obtain ⟨head,tail⟩ := holds_cons.mp facts
     exact ih (h.learn head) tail
 
+private def retain (s : Bindings entry) : List Plan → Bindings entry
+  | [] => s
+  | p::ps => retain (s.require p) ps
+
+private theorem retained {ps : List Plan} (h : Known s slots w) (ok : ∀ p ∈ ps, p.run w) : Known (retain s ps) slots w := by
+  induction ps generalizing s with
+  | nil => exact h
+  | cons _ _ ih =>
+    obtain ⟨head,tail⟩ := List.forall_mem_cons.mp ok
+    exact ih (h.require head) tail
+
 private def shared (a b : Bindings entry) (size : a.homes.size = b.homes.size) : Merged a b :=
   let mid := Bindings.initial entry (common a.homes b.homes)
   let facts := a.facts.filter b.facts.contains
-  ⟨learnAll mid facts,by
+  let plans := a.plans.filter b.plans.contains
+  ⟨retain (learnAll mid facts) plans,by
     intro slots
     rintro (⟨w,h⟩ | ⟨w,h⟩)
-    · refine ⟨w,learned (Known.initial h.valid h.env.left) ?_⟩
-      exact fun f hf => h.path f (List.mem_filter.mp hf).1
-    · refine ⟨w,learned (Known.initial h.valid (h.env.right size)) ?_⟩
-      exact fun f hf => h.path f (List.contains_iff_mem.mp (List.mem_filter.mp hf).2)⟩
+    · refine ⟨w,retained (learned (Known.initial h.valid h.env.left) ?_) ?_⟩
+      · exact fun f hf => h.path f (List.mem_filter.mp hf).1
+      · exact fun p hp => h.extra p (List.mem_filter.mp hp).1
+    · refine ⟨w,retained (learned (Known.initial h.valid (h.env.right size)) ?_) ?_⟩
+      · exact fun f hf => h.path f (List.contains_iff_mem.mp (List.mem_filter.mp hf).2)
+      · exact fun p hp => h.extra p (List.contains_iff_mem.mp (List.mem_filter.mp hp).2)⟩
 
 def join? (a b : Bindings entry) : Option (Merged a b) :=
   if equal : a.homes.size = b.homes.size then

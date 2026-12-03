@@ -1,9 +1,15 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Diagnostics.Host
+import ViveProofs.Diagnostics.Specialization.Host
 import ViveProofs.Diagnostics.Admission
 import ViveProofs.Diagnostics.Bindings
+import ViveProofs.Diagnostics.FlowIssues.Position
 import ViveProofs.Diagnostics.Expansion
 import ViveProofs.Diagnostics.Substitution
+import ViveProofs.Diagnostics.Clone.Image
+import ViveProofs.Diagnostics.KeySources.Origin
+import ViveProofs.Diagnostics.Linking.Reports
+import ViveProofs.Diagnostics.Signatures.Checked
+import ViveProofs.Diagnostics.SourceRows.Rejection
 import ViveProofs.Diagnostics.Debug.Source
 import ViveProofs.Diagnostics.Debug.Unit
 
@@ -31,13 +37,52 @@ hide a resolution failure. `Bodies.resolve_error_iff` locates the rejection
 within dispatch, pattern matching, operand preparation or instruction
 resolution. `Preparation.At` and `Resolution.At` identify the exact
 instruction, the builder from its successfully checked prefix, and
-the cause rendered at its source location.
+the cause rendered at its source location. `SourceRows.rejected` proves
+that every resolver rejection begins at a position of its input signature.
+`SourceRows.fromFiles` carries the first such rejection through the
+file loader, with preceding declarations successfully inspected.
+
+`FlowIssues.fromFiles` identifies the first rejected local declaration
+once binding succeeds and body preparation fails. A resolver rejection
+has its original signature location. For an invalid initial loan,
+`Invalid.missing` identifies the first missing root in the first
+rejected live slot. An instruction failure identifies the complete
+history of successful visits, the last worklist frontier, its exact
+cause, the originating header or body row in the selected signature
+and the rendered message. `First.unique` proves that history, site,
+cause and message are unique. `flow_iff` and `states_iff` characterize
+the errors for both production flow reports on in-range graphs.
+`FlowIssues.fromFiles_site` traces the exact diagnostic prefix
+through linked binding to the frontend input. `Signatures.inventory`
+assigns each bound declaration to a retained source or a generated
+adapter with a single originating location. Shared exchange and swap
+intrinsics have their respective synthetic locations. An invalid loan
+can also identify an explicit slot location. `Signatures.checked_site`
+applies the same provenance to every instruction of a checked graph.
 
 `Dispatch.reported` identifies the first rejected dispatch by its
 source PC. The reported error contains the source location and the
 failure from resolving the arms and continuations. On success,
 `Dispatch.original_location` and `Dispatch.generated_location`
 recover the site of each emitted instruction.
+
+`Specialization.fromFiles` starts with successful `Compiler.fromFiles`
+and `runHostObserved` results and a fault in the report. It recovers
+the issuing activation and its exact declaration and fault PC in the
+frontend program for the submitted files or the embedded structural-key
+library. `Specialization.Located.message` derives the full runtime
+diagnostic from that original row and the issuing worker's symbol.
+`Specialization.words` gives the exact error seen by `runWords`.
+`Specialization.reachable` identifies the original reachable fault
+and its new label position for each reified fault in a generic clone.
+
+`hostSite` starts directly with a fault in a successful `runHostObserved`
+report. It identifies the actual specialized graph, initialized arguments,
+issuing frame and PC, reached by serial execution or a selected scheduler
+tick. The concrete image was rechecked, and the message uses the location
+of its exact `fault` row from the resolver. `wordSite` carries this
+message through the scalar runner. Both theorems work for any supplied
+program and require only the observed public report and fault.
 
 `Diagnostics.certify files root` loads the captured declarations and checks
 the graph used by the Reference host, including its private symbols.
@@ -49,6 +94,50 @@ tick, task path, active frame and suspended callers. In a serial run
 removal. The certificate inspects the captured source text and checks
 each fault reached by control-flow alignment. For scheduled graphs it
 also checks that this alignment covers every fault instruction.
+
+`Sites.fromFiles` and `Sites.rechecked` recover the selected signature,
+preparation stages, resolved code and SSA read map of any allocated PC. `Sites.Fields.placed`
+gives the exact stream of operation/row pairs after field placement,
+with branch destinations abstracted. Each input has a unique span
+containing its original instruction between the required transfers.
+`Sites.Loans.elaborated` preserves that stream and appends the exact
+release chains from each outgoing edge. `Sites.finished` identifies
+the resolver PC of any final return or fault, with the original row
+and its distinct `return ok`, `return err` or `fault` tokens.
+
+`SourceRows.allocated` traces any allocated row to the header or a
+body position of the selected signature before dispatch expansion,
+matching calls, operand elaboration and refusal suffixes.
+`SourceRows.fault` proves an allocated fault has its identical row
+there, including metadata. `SourceRows.signature` identifies this
+position for the issuing activation of `hostSite`.
+
+`Signatures.checked` and `Signatures.rechecked` trace each explicit
+fault all the way to a declaration and PC in the checker's **input
+program**. `Signatures.FaultAt` retrieves its lexical name, origin,
+header and complete row, allowing specialization of type arguments in
+the row's call metadata. The proof follows value slots, staged results,
+joined providers, exclusive slice workers, generated adapters, private
+renaming and float widths. `Signatures.concrete` applies directly to a
+`hostSite` witness and identifies the fault in its concrete image.
+
+`Clone.named` recovers every named generic instance and its original
+checked procedure at the same index in the image sent for rechecking.
+The lexical name, file and declaration site survive cloning. `Clone.Output.site`
+identifies the source PC, original operation and exact generated segment
+behind a row carrying a source location. `Clone.Output.slice` gives the
+reverse direction. Each reachable instruction reifies to one to three
+rows starting at its assigned label, including a key snapshot when
+needed. `Clone.Output.fault` identifies the single row for each reachable
+fault. Native leaves and byte maps retain their existing body rows.
+
+`KeySources.generated` identifies the actual structural-key library
+snapshot. Its requested workers are generated in input order, followed
+by helpers from the parsed library. `KeySources.source` distinguishes
+direct traversals with a fixed primitive vocabulary and concrete
+calls, and library workers whose exact source body is retargeted.
+`KeySources.fault` recovers the identical fault row from the library
+at the same PC for any fault in the generated closure.
 
 `Debug.atPC` recovers the local file and line from the native emitter’s
 actual directive. `Debug.sourceLine` separates the decimal line field
@@ -76,6 +165,18 @@ complete block for each choice of target features. Invalid coordinates
 use the generated-source marker. `Debug.Unit.prepared` specializes this
 result to stepping and valid source rows. `Debug.Rendering.locateText`
 also tracks the marker on every physical line of a literal expansion.
+
+`Linking.execution_iff` refines `Link.outcome` for an ordinary
+link certificate and arbitrary provider. The linked graph returns
+the same ordinary result, or reports the message obtained by looking
+up the relocated source fault's worker and PC. `Linking.stock`
+pairs the actual stock executions at equal fuel, including errors,
+returns, and the source and target activations of a fault. Under a
+move certificate, `Linking.reports` transports every fault through
+both specializations in either direction. `Linking.Route.instance_`
+identifies its renamed typed instance. The caller chains correspond
+under the same renaming, with identical active slots, provider state,
+and memory before and after unwinding.
 
 `Diagnostics.check` extends a whole-program translation with a location
 check at corresponding fault PCs. `Certificate.execution_iff` preserves

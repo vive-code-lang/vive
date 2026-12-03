@@ -136,6 +136,29 @@ theorem lowered_inventory (h : KeyLower.lowerInstances p entry all false others 
   unfold Result.Ensures at facts
   exact facts _ h
 
+/-- With an entry, generation would name at least the root instance.
+    An empty symbol table therefore identifies the reused source graph. -/
+theorem reuse_of_unnamed {p : Checked} (h : p.specializeRoots (entry :: rest) = .ok (graph,[])) :
+    ∃ all, p.instancesFrom ((entry :: rest).map concrete) = .ok all ∧ sourceGraph? p all = .ok (some graph) := by
+  obtain ⟨_,_,h⟩ := Result.bind_ok h
+  obtain ⟨all,hit,h⟩ := Result.bind_ok h
+  change p.instancesFrom ((entry :: rest).map concrete) = .ok all at hit
+  obtain ⟨choice,selected,done⟩ := Result.bind_ok h
+  cases choice with
+  | some g =>
+    cases done
+    exact ⟨all,hit,selected⟩
+  | none =>
+    have c := covers hit
+    have root := c.roots (concrete entry) (by simp)
+    obtain ⟨names,_⟩ := lowered_inventory done (instances_exact hit).1 fun n m =>
+      c.roots (concrete n) (List.mem_map.mpr ⟨n,List.mem_cons_of_mem _ m,rfl⟩)
+    simp [←names] at root
+
+theorem reused_entry {p : Checked} (h : p.reachableNamed entry = .ok (graph,[])) :
+    ∃ all, p.reachableInstances entry = .ok all ∧ sourceGraph? p all = .ok (some graph) :=
+  reuse_of_unnamed ((Surface.RootSelection.singleton_iff p entry).mpr h)
+
 private theorem traversals {p : Checked} (h : p.specializeRoots roots = .ok (graph,named)) :
     p.instancesFrom (roots.map concrete) = .ok (inventory graph named) ∧
     (named.map Prod.snd).Nodup ∧ roots.head?.map (workerName named) = roots.head? ∧ Workers graph (translated named roots) := by

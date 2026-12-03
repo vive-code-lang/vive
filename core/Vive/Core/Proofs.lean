@@ -63,6 +63,8 @@ import Vive.Core.Disposal.InstanceReach
 import Vive.Core.Reference.ReleaseProof
 import Vive.Core.Reference.ReturnInventory
 import Vive.Core.Reference.WorkerExecution
+import Vive.Core.Reference.Typing.Fault
+import Vive.Core.Reference.Provider.Calls.Check
 import Vive.Core.Reference.FrameOccupancy.Certificate
 import Vive.Core.Reference.FrameOccupancy.Return
 import Vive.Core.Reference.FrameOccupancy.Composition
@@ -94,9 +96,13 @@ import Vive.Core.Optimize.ElisionProof
 import Vive.Core.Effects.Execution
 import Vive.Core.Reference.Provider
 import Vive.Core.Reference.Interleaving.Projected
+import Vive.Core.Reference.Interleaving.CallTree
 import Vive.Core.Reference.Interleaving.Runnable.Execute
 import Vive.Core.Reference.BankLifetime
 import Vive.Core.Reference.Interleaving.Waiting.Network.Completion
+import Vive.Core.Reference.OctetLifetime
+import Vive.Core.Reference.ByteOrigin
+import Vive.Core.Reference.Interleaving.Waiting
 
 /-! The full Core library builds these standalone proofs, and `Audit.lean`
 checks the axioms they use. -/

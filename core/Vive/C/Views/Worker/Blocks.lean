@@ -1,0 +1,116 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Views.Worker.Route
+import Vive.C.Views.Transfer
+import Vive.C.Scalar.Definitions
+
+/-! Read an individual labeled C worker with mixed word and byte
+    parameters. Scalar expressions and branches use the shared
+    expression grammar. The octet transfer keeps its actual guard. -/
+namespace Vive.C.Views
+open Scalar (Expr Place Tokens)
+
+inductive Block where
+  | call (site : Call.Site)
+  | jump (target : String)
+  | assign (dst : Place) (value : Expr) (target : String)
+  | branch (test : Expr) (yes no : String)
+  | byte (guard : Option Expr) (transfer : Transfer)
+  | ret (success : Bool)
+  deriving DecidableEq, Repr
+
+abbrev Worker := Scalar.Worker Block Variable
+
+namespace Parser
+private def block : Tokens → Option (Block × Tokens)
+  | .name "return" :: .name "true" :: .symbol ";" :: ts => some (.ret true,ts)
+  | .name "return" :: .name "false" :: .symbol ";" :: ts => some (.ret false,ts)
+  | ts => do
+    if let some (t,tail) := Transfer.parse ts then
+      let (guard,_) ← Transfer.preamble ts
+      return (.byte (guard.map Prod.fst) t,tail)
+    if let some (site,tail) := Call.Parser.call ts then return (.call site,tail)
+    let (f,tail) ← Scalar.Parser.fragment ts
+    match f with
+    | ⟨[],[],l⟩ => return (.jump l,tail)
+    | ⟨[],[.assign (.outer dst) e],l⟩ => return (.assign dst e l,tail)
+    | ⟨[],[.branch cond y],n⟩ => return (.branch cond y n,tail)
+    | _ => none
+
+/-- Each block ends in a jump or return. Further statements before
+    the next label occupy unreachable positions in the function. -/
+private def unlabeled : Nat → Tokens → Tokens
+  | 0,ts => ts
+  | _+1,.name label :: .symbol ":" :: rest => .name label :: .symbol ":" :: rest
+  | n+1,ts => match block ts with
+    | some (_,rest) => unlabeled n rest
+    | none => ts
+
+private def labeled (ts : Tokens) : Option (Block × Tokens) := do
+  let (b,rest) ← block ts
+  return (b,unlabeled rest.length rest)
+
+def worker (text : String) : Option Worker := Scalar.Parser.parseWorkerAs declarations labeled text
+end Parser
+
+abbrev Definition := Scalar.Worker.DefinitionWith Parser.worker
+def locate := Scalar.Worker.locateWith Parser.worker
+
+structure Frame where
+  label : String
+  slots : Slots
+  heap : Heap
+
+inductive Status where
+  | running (f : Frame)
+  | returned (ok : Bool) (slots : Slots) (heap : Heap)
+  | undefined
+
+def enabled (get : Scalar.Lookup) (guard : Option Expr) := match guard with
+  | none => some true
+  | some e => test get e
+
+def access (vars : Vars) (guard : Option Expr) (t : Transfer) (s : Slots) (m : Heap) : Option Frame := do
+  let get := lookup vars s
+  unless ← enabled get guard do return ⟨← t.failure,s,m⟩
+  let i ← value get t.index
+  match t.action with
+  | .load dst =>
+    let view ← getView vars s t.view
+    let b ← view.load? m i
+    return ⟨t.success,← putWord vars s dst b.toUInt64,m⟩
+  | .store val =>
+    let view ← getView vars s t.view true
+    let byte := (← value get val).toUInt8
+    return ⟨t.success,s,← view.store? m i byte⟩
+
+def Block.eval (vars : Vars) (s : Slots) (m : Heap) (b : Block) : Option Status := do
+  match b with
+  | .call _ => none
+  | .ret ok => return .returned ok s m
+  | .jump l => return .running ⟨l,s,m⟩
+  | .assign p e l =>
+    let n ← value (lookup vars s) e
+    return .running ⟨l,← putWord vars s p n,m⟩
+  | .branch e y n =>
+    let ok ← test (lookup vars s) e
+    return .running ⟨if ok then y else n,s,m⟩
+  | .byte guard t => return .running (← access vars guard t s m)
+
+def step (w : Worker) (current : Frame) : Status :=
+  ((w.fetch current.label).bind (Block.eval w.vars current.slots current.heap)).getD .undefined
+
+def run (w : Worker) (fuel : Nat) (f : Frame) : Status := match fuel with
+  | 0 => .running f
+  | n+1 => match step w f with
+    | .running next => run w n next
+    | result => result
+
+def initial (w : Worker) (args : Slots) (heap : Heap) : Frame :=
+  ⟨w.entry,args ++ Array.replicate w.locals.length none,heap⟩
+
+def runWorker (text : String) (fuel : Nat) (args : Slots) (heap : Heap) : Status :=
+  match Parser.worker text with
+  | none => .undefined
+  | some w => run w fuel (initial w args heap)
+
+end Vive.C.Views

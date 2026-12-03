@@ -205,6 +205,14 @@ theorem indexed (p : Checked) (name : String) : p.proceduresByName[name]? = p.fi
   | cons q rest ih =>
     by_cases h : q.decl.name = name <;> simp [Std.HashMap.getElem?_insert,h,ih]
 
+/-- Sharing the lookup and search bound preserves every forwarding query. -/
+theorem forwarding_indexed (p : Checked) :
+    ScalarInputs.Forwarding.indexed p = ScalarInputs.Forwarding.direct p := by
+  unfold ScalarInputs.Forwarding.indexed ScalarInputs.Forwarding.direct
+  congr 1
+  funext name
+  exact indexed p name
+
 private def forwarded (procs : Std.HashMap String CheckedProc) (active : String → Nat → Bool) (key : Input) :=
   procs[key.1]?.toList.flatMap fun q => q.code.toList.zipIdx.flatMap fun site =>
     if active key.1 site.2 then forwards key.2 site.1 else []

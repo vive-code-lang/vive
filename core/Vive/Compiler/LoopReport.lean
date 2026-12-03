@@ -134,8 +134,19 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
     let minimum := ((Vive.Core.Native.LoopLanes.maskReduction? v).map Prod.fst).getD minimum
     let mut guards := [if fitted && minimum == 1 then "nonempty fitted prefix" else s!"at least {minimum} complete lanes"] ++
       v.spans.map (fun span => s!"{window span} covers the prefix")
-    let laneOutput := Report.LaneOutput.ofPlan? v view.admittedByteLoans
-    if let some output := laneOutput then guards := guards ++ output.guards slot
+    let laneOutputs := Report.LaneOutput.ofPlan v view.admittedByteLoans
+    for output in laneOutputs do guards := guards ++ output.guards slot
+    if v.body.ambient then
+      guards := guards ++ ["the caller's floating controls allow grouped arithmetic"]
+      let ranges := (v.body.terms.toList.filter (v.checkConversion ·)).filterMap fun
+        | .fromInt32 _ true _ => some "sign-extended i32 inputs"
+        | .fromInt32 _ false _ => some "zero-extended u32 inputs"
+        | .truncInt32 _ true _ => some "i32 truncation inputs in [-2^31, 2^31)"
+        | .truncInt32 _ false _ => some "nonnegative u32 truncation encodings below 2^32"
+        | .truncWord .. => some "nonnegative u64 truncation encodings below 2^63"
+        | _ => none
+      unless ranges.isEmpty do
+        guards := guards ++ [s!"each lane requires {String.intercalate ", " ranges.eraseDups}, otherwise restore floating status and resume at ^{v.header} before writing the group"]
     if !fitted && !v.body.tests.isEmpty then
       guards := guards ++ [s!"all {v.body.tests.size} checked predicate(s) pass in every lane before committing, otherwise resume at ^{v.header}"]
     let label := if v.fittedMap then
@@ -144,7 +155,7 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
         else "fitted strided map"
       else if v.fittedReduction then "fitted reduction"
       else if v.reductions.isEmpty then "grouped lanes" else "grouped reduction"
-    return {label, guards := some guards, laneOutput}
+    return {label, guards := some guards, laneOutputs}
   | .channels p =>
     return recipe s!"independent channels ({p.bits}-bit arithmetic, {p.carried.size} carried values)"
       (some ["whole fitted samples, identical or disjoint view windows, scalar continuation for remaining channels"])

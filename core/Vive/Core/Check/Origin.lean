@@ -27,26 +27,23 @@ structure Origin.Produces (o : Origin) (p : Program) (concrete : Bool) (excluded
   declarations : Check.checkDeclarations o.source (some o.source.procs) concrete = .ok o.raw.records
   bodies : o.batch.resolved.mapM (o.batch.inspect excluded) = .ok o.raw.procs
   image : checked = Methods.inheritPromises (ByteLiterals.intern o.raw)
-
-private theorem unpack (source : Program) (locals : List Proc) (scope : ProcedureScope) (methods : MethodTable)
-    (run : (prepareBodies source locals scope methods {}).check locals none excluded = .ok (procs,rows))
-    (list : locals = source.procs) (records : source.records = p.records)
-    (declared : Check.checkDeclarations source (some locals) concrete = .ok rs)
-    (image : checked = Methods.inheritPromises (ByteLiterals.intern {
-      records := rs, procs := procs ++ [], methods, residentEdits := edits })) :
-    ∃ o : Origin, o.Produces p concrete excluded checked := by
-  let raw : Checked := {records := rs,procs,methods,residentEdits := edits}
-  subst locals
-  refine ⟨⟨source,scope,raw⟩,records,declared,?_,by simpa using image⟩
-  simp only [Bodies.check] at run
-  obtain ⟨_,ok,done⟩ := bind_ok run
-  cases Except.ok.inj done
-  exact ok
+  bound : ∃ b : BoundBodies, bindBodies p concrete {} none = .ok b ∧ b.source = o.source ∧
+    b.calls = o.scope ∧ b.methods = o.raw.methods ∧ b.records = o.raw.records ∧ b.residentEdits = o.raw.residentEdits
 
 theorem prepared_bodies (done : prepareBindings p concrete {} none excluded = .ok unit) :
     ∃ o : Origin, o.Produces p concrete excluded unit.checked := by
-  obtain ⟨_,_,_,_,_,_,_,same,_,names,declared,run,image⟩ := prepared_batch done
-  exact unpack _ _ _ _ run (by simpa using names.symm) same declared image
+  obtain ⟨b,linked,done⟩ := bind_ok done
+  obtain ⟨keep,names,declared⟩ := bound_records linked
+  have inputs : b.locals = b.source.procs := by simpa using names.symm
+  obtain ⟨⟨procs,rows⟩,run,done⟩ := bind_ok done
+  cases Except.ok.inj done
+  let raw : Checked := {records := b.records,procs,methods := b.methods,residentEdits := b.residentEdits}
+  rw [inputs] at declared
+  refine ⟨⟨b.source,b.calls,raw⟩,keep,declared,?_,by simp [raw],⟨b,linked,rfl,rfl,rfl,rfl,rfl⟩⟩
+  simp only [Bodies.check,BoundBodies.batch,inputs] at run
+  obtain ⟨_,ok,done⟩ := bind_ok run
+  cases Except.ok.inj done
+  exact ok
 
 theorem Origin.Produces.procedure {o : Origin} (accepted : o.Produces p concrete excluded checked)
     (hit : q ∈ o.raw.procs) :

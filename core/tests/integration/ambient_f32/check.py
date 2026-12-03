@@ -15,10 +15,15 @@ def main():
         binary = Path(work) / "probe"
         for name, root, grants in (
             ("operations", "evaluate", [CORE / "std/ambient_f32.vive"]),
-            *(("rows", "row_" + op, [CORE / "std/ambient_f32.vive"]) for op in ("add", "sub", "mul", "div", "chain")),
+            *(("rows", "row_" + op, [CORE / "std/ambient_f32.vive"]) for op in ("add", "sub", "mul", "div", "chain", "shift")),
             ("half", "half_bits", [HERE / "half.vive"]),
             ("wide", "evaluate64", [CORE / "std/ambient_f32.vive", CORE / "std/ambient_f64.vive", HERE / "wide.vive"]),
             ("wide", "row_ratio", [CORE / "std/ambient_f64.vive"]),
+            ("wide", "row_choice", [CORE / "std/ambient_f32.vive", CORE / "std/ambient_f64.vive"]),
+            ("wide", "row_cost", [CORE / "std/ambient_f64.vive"]),
+            ("wide", "row_integer", [CORE / "std/ambient_f64.vive"]),
+            *(("wide", "row_" + rep, [CORE / "std/ambient_f32.vive", CORE / "std/ambient_f64.vive"])
+              for rep in ("i32", "u32")),
         ):
             source = work / (root + ".c")
             with source.open("wb") as output:
@@ -26,8 +31,8 @@ def main():
                                 root, "vive_" + root, *(v for g in grants for v in ("--trust-foreign-module", g))],
                                stdout=output, check=True)
             sources.append(source)
-        for flags in ([], ["-ffp-contract=off"]):
-            subprocess.run([os.environ.get("CC", "clang"), "-std=c11", "-O2", "-frounding-math", *flags,
+        for flags in (["-O2"], ["-O3", "-ffp-contract=off"]):
+            subprocess.run([os.environ.get("CC", "clang"), "-std=c11", "-frounding-math", *flags,
                             "-I", CORE / "runtime", *sources, HERE / "probe.c", HERE / "wide.c", HERE / "half.c",
                             "-lm", "-o", binary], check=True)
             subprocess.run([binary], check=True)

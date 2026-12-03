@@ -8,7 +8,7 @@ open Core
 
 def assign (fresh : Bool) (name : String) (d : Shape) (e : Scalar) (edges : Edges) :
     Reify (enter fresh name d e) edges.resolve :=
-  Reify.value (.restrict d e) (f := save fresh name) fun vars _ w =>
+  Reify.value (.restrict d e) (f := save fresh name) (fun _ => rfl) fun vars _ w =>
     .ok ⟨edges.resolve (save fresh name vars w),fun v _ => by
       cases w with
       | none => rfl
@@ -16,9 +16,14 @@ def assign (fresh : Bool) (name : String) (d : Shape) (e : Scalar) (edges : Edge
         simp only [save,optional,Option.map_some,Edges.resolve,Sum.elim_inl,Destination.eval]
         cases fresh <;> simp [Scope.eval,Scope.assign_map]; rfl⟩
 
+def discard (e : Scalar) (edges : Edges) : Reify (executeEffect e) edges.resolve :=
+  Reify.value e (f := discarded) (fun _ => rfl) fun vars _ w =>
+    .ok ⟨edges.resolve (discarded vars w),fun v _ => by
+      cases w <;> simp [discarded,optional,Edges.resolve,Edges.escape]; rfl⟩
+
 def branching (cond : Scalar) (edges : Edges) (y n : Destination) :
     Reify (choice cond) (edges.choose y n) :=
-  Reify.scalar cond (f := decideBranch) fun vars f w => do
+  Reify.scalar cond (f := decideBranch) (fun _ => rfl) fun vars f w => do
     match w with
     | none => return ⟨.answer none,fun _ _ => rfl⟩
     | some w =>
@@ -29,7 +34,7 @@ def branching (cond : Scalar) (edges : Edges) (y n : Destination) :
 def returned (e : Option Scalar) (edges : Edges) : Reify (returnValue e) edges.resolve :=
   match e with
   | none => Reify.ofPure (f := fun _ => Sum.inr (Signal.answer none)) (fun _ _ => .ok ⟨.answer none,fun _ _ => rfl⟩)
-  | some e => Reify.value e (f := fun _ v => Sum.inr (Signal.answer v)) (fun _ _ v =>
+  | some e => Reify.value e (f := fun _ v => Sum.inr (Signal.answer v)) (fun _ => rfl) (fun _ _ v =>
       .ok ⟨.answer v,fun _ _ => rfl⟩)
 
 def transfer (again : Bool) (edges : Edges) :

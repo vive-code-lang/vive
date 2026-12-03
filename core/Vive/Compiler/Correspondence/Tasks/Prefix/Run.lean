@@ -28,7 +28,7 @@ private theorem refused (site : q.code[pc]? = some (.ret false)) :
   simp [Scheduler.active,Scheduler.advanceFrame,Machine.advance,atPC,Interleaving.hit site,site,
     bind,Except.bind,pure,Except.pure]
 
-private theorem tested (known : Knows v row slots) (at_ : q.code[pc]? = some (.step (.cmp .le a b) y n))
+theorem tested (known : Knows v row slots) (at_ : q.code[pc]? = some (.step (.cmp .le a b) y n))
     (l : operand row a = some x) (r : operand row b = some z) :
     Scheduler.active p cfg policy (atPC q pc slots banks) w =
       .ok (.active (atPC q (if Test.holds v ⟨x,z⟩ then y else n) slots banks),w) := by
@@ -43,7 +43,7 @@ theorem Route.result {call : Exit} (r : Route proc call pc row tests) (known : K
     ∃ n task, run p cfg policy (.active (atPC proc pc slots banks)) world (List.replicate n 0) = .ok (task,world) ∧
       Decision proc call values banks (tests.all (Test.holds values)) task := by
   induction r generalizing slots with
-  | call site => exact ⟨0,_,rfl,.ready known⟩
+  | arrived site => exact ⟨0,_,rfl,.ready known⟩
   | @set pc row op dst term y tests no site write _ ih =>
     have step := write.compute.active (p := p) (cfg := cfg) (policy := policy) (w := world)
       (a := atPC proc pc slots banks) site (write.step known)

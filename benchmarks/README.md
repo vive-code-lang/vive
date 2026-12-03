@@ -54,6 +54,15 @@ To measure the effect of Vive's loop lowering on the byte sum, export the same s
 
 `compare` takes the cases common to all supplied reports. For this example, **slower** means disabling the pass costs at least a factor of 1.05 in each run, with both intervals entirely above 1. **Faster** requires each median ratio to be at most 1/1.05 and both intervals below 1. **Mixed** means runs qualify in opposite directions. **Unresolved** covers the remaining results. Use `--baseline cpp` or `--baseline rust` to compare languages. [Classification rules](comparison.py)
 
+To compare installed wheels, pass the Python executable from each trusted environment.
+Either side can also be a source checkout.
+
+```sh
+./benchmarks/bench run opt-byte-range-sum --before /path/to/baseline/bin/python --after /path/to/candidate/bin/python --out "$bench_dir/wheels"
+```
+
+The compiler and runtime come from each installation. Both compile the same workload and its explicit source imports. The report records the full wheel version, including any development build ID. A development wheel's revision names its base commit. Wheel comparisons skip the compiler build. Some historical workload generators still need Lean.
+
 The default screen uses eight blocks and targets 1 ms for the fastest implementation in each sample. Increase `--blocks` or `--sample-ms` when variation obscures the effect. On Linux, `--cpu` selects a logical CPU. To compare two hosts, copy the directory from `prepare` and compile it on each host with `--prepared`. Use `--built` for repeats with the same local products. Regenerate the portable inputs after changing a compiler, source or fixture. Recompile when changing native tools or flags. [Build stages](build.py)
 
 ## Check and diagnose

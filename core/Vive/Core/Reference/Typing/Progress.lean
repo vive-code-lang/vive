@@ -16,7 +16,7 @@ variable {resources : Resources}
 def machineOp (op : Op) := direct op || (op matches .call ..)
 
 def Sequential (p : Checked) (root : String) (n : Notes) :=
-  ∀ {q pc op y z}, Reached p root n q pc → q.code[pc]? = some (.step op y z) → machineOp op
+  ∀ {q pc op y z}, Visited p root n q pc → q.code[pc]? = some (.step op y z) → machineOp op
 
 def LocalCalls (p : Checked) (root : String) (n : Notes) :=
   ∀ {q pc name ts xs ws y z target}, Reached p root n q pc → q.code[pc]? = some (.step (.call name ts xs ws) y z) →
@@ -99,11 +99,11 @@ theorem Active.progress {f : Machine.Frame} (h : Active p root n policy f.proc i
   | fault => apply of_isOk; simp [Machine.advance, fetch, pure, Except.pure, Except.isOk, Except.toBool]
   | ret _ => cases ks <;> apply of_isOk <;> simp [Machine.advance, fetch, pure, Except.pure, Except.isOk, Except.toBool]
   | step types reads =>
-    rcases Bool.or_eq_true_iff.mp (instructions reached fetch) with regular | call_
+    rcases Bool.or_eq_true_iff.mp (instructions h.position.toVisited fetch) with regular | call_
     · obtain ⟨_, step⟩ := (h.physical.retire _).runs forms sig types reads regular (regions fetch) (policy := policy)
       exact .step (primitive f fetch step)
     · split at call_ <;> try contradiction
-      cases concrete reached fetch
+      cases concrete h.position.toVisited fetch
       exact invoke f fetch h.physical types reads
 
 
@@ -112,7 +112,7 @@ end
 /-- The active site on any actual prefix can take a reference step or
     issue its declared provider request. The pending request carries
     the actual checked operands after completing window preflight. -/
-theorem prefix_progress (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
+theorem prefix_progress (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (concrete : Instantiated p root n) (forms : RecordForms p.records) (tags : WordTags p.records)
     (noFinish : NoPoolFinish p root n) (executes : Sequential p root n)
     (lookup : p.findProc? root = some q) (inputs : Inputs p.records q.decl args)
@@ -151,7 +151,7 @@ inductive Outcome (records : List Record) (proc : Proc) : Result (Machine.Stop �
 
 /-- For closed sequential calls, any fuel budget produces an explicit
     fault, a typed ordinary return or the machine's fuel diagnostic. -/
-theorem execution {initial : Memory} (typed : WellTyped p root n) (dispatch : Dispatch p root n policy)
+theorem execution {initial : Memory} (typed : WellTyped p root n) (dispatch : Dispatch p root n)
     (concrete : Instantiated p root n) (forms : RecordForms p.records) (tags : WordTags p.records)
     (noFinish : NoPoolFinish p root n) (executes : Sequential p root n) (closed : LocalCalls p root n)
     (lookup : p.findProc? root = some q) (inputs : Inputs p.records q.decl args)

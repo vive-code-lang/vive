@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Concurrency.Captures
+import Vive.Surface.Concurrency.Purity
 import Vive.Surface.Concurrency.Workers
 
 namespace Vive.Surface.Concurrency
@@ -75,71 +75,8 @@ def partitionCaptures (types : TypeEnv) (fn : CheckedFunction) (expr : Expr) : E
     else unless copyable types (<- typeAt fn arg) do
       failAt fn.path arg.site "S_UNSUPPORTED" "partitioned workers cannot mix mutable and readonly captures"
 
-inductive Access where
-  | readonly | extent | editable
-  deriving BEq
-
 def checkedStatements (fn : CheckedFunction) : Option (Array Stmt) :=
   match (functionDecl fn).body with | .statements body => some body | _ => none
-
-/-- Classify executable expressions from typing facts. A host field and a
-    scalar record field have identical syntax but different authority. -/
-private partial def pureExpr (types : TypeEnv) (fn : CheckedFunction) (e : Expr) (access := Access.readonly) : Except String Unit := do
-  let bad := fun (site : Site) => failAt (α := Unit) fn.path site "S_UNSUPPORTED" "task control requires closed copyable values or an incoming readonly view"
-  match e with
-  | .literal .. | .boolean .. => pure ()
-  | .name t =>
-    let ty ← typeAt fn e
-    unless copyable types ty || (readonly ty && incoming fn t) ||
-        (access == .editable && incomingEdit fn t) do bad e.site
-  | .call _ args => for a in args do pureExpr types fn a access
-  | .unary _ a | .propagate _ a => pureExpr types fn a access
-  | .binary _ l r => pureExpr types fn l access; pureExpr types fn r access
-  | .field base f =>
-    let ty ← typeAt fn base
-    if f.text == "len" && access != .readonly then
-      if let .name t := base then
-        if incomingEdit fn t then return
-    if readonly ty && f.text == "len" then discard <| captureRoot fn base
-    else unless types.isRecord ty && copyable types ty do bad f.toSite
-    pureExpr types fn base access
-  | .index base _ index =>
-    if access == .editable && (match base with | .name t => incomingEdit fn t | _ => false) then
-      pureExpr types fn index access
-    else
-      unless readonly (<- typeAt fn base) do bad e.site
-      discard <| captureRoot fn base
-      pureExpr types fn index access
-  | .awaitTask .. => pure ()
-  | .matchValue _ scrutinee arms =>
-    pureExpr types fn scrutinee access
-    for (_,_,_,expr) in arms do pureExpr types fn expr access
-  | .window .. | .spawn .. => bad e.site
-
-partial def pureBlock (types : TypeEnv) (fn : CheckedFunction) (body : Array Stmt) (access := Access.readonly) : Except String Unit := do
-  for stmt in body do
-    match stmt with
-    | .bind _ _ e | .assign _ e | .unpack _ _ e | .assignField _ _ e => pureExpr types fn e access
-    | .ret _ e => for a in e do pureExpr types fn a access
-    | .branch test yes no =>
-      pureExpr types fn test access
-      pureBlock types fn yes access
-      pureBlock types fn no access
-    | .loop test next | .count _ test next | .patternBind _ _ test next =>
-      pureExpr types fn test access
-      pureBlock types fn next access
-    | .store root index value =>
-      unless access == .editable do
-        failAt fn.path stmt.site "S_UNSUPPORTED" "task control cannot reach mutable or owning operations"
-      unless incomingEdit fn root do
-        failAt fn.path root.toSite "S_UNSUPPORTED" "a mutable task may store only through its incoming edit Bytes formal"
-      pureExpr types fn index access
-      pureExpr types fn value access
-    | .transfer _ | .taskScope .. => pure ()
-    | .matchValue _ value arms =>
-      pureExpr types fn value access
-      for arm in arms do pureBlock types fn arm.2.2 access
-    | _ => failAt fn.path stmt.site "S_UNSUPPORTED" "task control cannot reach mutable or owning operations"
 
 /-- Locate all scopes in the ordinary statement tree, including
     scopes in the continuation of another launch. -/

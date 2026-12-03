@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Elaboration
+import ViveProofs.Inference.Persistence.Contract
 import ViveProofs.Inference.Persistence.Statements
 
 /-! A procedure begins body generation with its known return type.
@@ -48,7 +48,7 @@ private theorem list_fold (xs : List α) (action : β → α → Solve β) (h : 
   apply list_fold
   retains_types
 
-@[infer_steps] theorem finish_keeps (row : Inferred) : Preserving (Elaboration.finish row) := by
+@[infer_steps] theorem finish_keeps (row : Inferred) : Closing (Elaboration.finish row) := by
   unfold Elaboration.finish
   simp only [Std.HashMap.forIn_eq_forIn_toList]
   retains_types
@@ -59,13 +59,7 @@ local macro "next_read " h:ident : tactic => `(tactic|
     | split at $h:ident)
 
 theorem checkContract_result {w : Work} (ok : Reads (w.checkContract f) q t z) :
-    (q.store.typeOf f.result).1 = some t := by
-  unfold Work.checkContract at ok
-  obtain ⟨v, _, known_, tail⟩ := (reads_bind ..).mp ok
-  have reading := known_value known_
-  repeat' first
-    | (rw [ViveProofs.Parser.reads_pure] at tail; rw [← tail.1]; exact reading)
-    | next_read tail
+    (q.store.typeOf f.result).1 = some t := ((checkContract_iff ..).mp ⟨z, ok⟩).1
 
 def signature (q : Problem) (w : Work) := q.signatures.get! w.decl.name.text
 
@@ -75,8 +69,8 @@ theorem generate_source {w : Work} (ok : Reads (w.generate f t) q row z) : row.w
     | (rw [ViveProofs.Parser.reads_pure] at ok; rw [← ok.1])
     | next_read ok
 
-theorem infer_input (ok : Reads (infer w) q row z) :
-    ∃ u result, (q.store.typeOf (signature q w).result).1 = some result ∧
+theorem infer_entry (ok : Reads (infer w) q row z) :
+    ∃ u result, Entry w (signature q w) (facts q) result ∧
       Reads (w.generate (signature q w) result) u row z := by
   unfold infer at ok
   obtain ⟨_, _, path, tail⟩ := (reads_bind ..).mp ok
@@ -84,8 +78,14 @@ theorem infer_input (ok : Reads (infer w) q row z) :
   obtain ⟨_, _, state, actions⟩ := (reads_bind ..).mp tail
   cases state
   obtain ⟨r, u, check, read⟩ := (reads_bind ..).mp actions
-  have got := checkContract_result check
+  have got := (checkContract_iff ..).mp ⟨u, check⟩
   exact ⟨u, r, got, read⟩
+
+theorem infer_input (ok : Reads (infer w) q row z) :
+    ∃ u result, (q.store.typeOf (signature q w).result).1 = some result ∧
+      Reads (w.generate (signature q w) result) u row z :=
+  let ⟨u, r, entry, body⟩ := infer_entry ok
+  ⟨u, r, entry.1, body⟩
 
 private theorem known_after (ok : Reads (known site i msg) q t z) : (z.store.typeOf i).1 = some t :=
   ((known_keeps ..).success ok).known (known_value ok)

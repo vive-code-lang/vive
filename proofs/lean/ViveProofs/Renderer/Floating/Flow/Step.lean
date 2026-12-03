@@ -19,16 +19,16 @@ namespace ViveProofs.Renderer.Floating.Flow
 open Vive.Core Native Reference Reference.Machine
 open Vive.C.Scalar (Status Store)
 open Vive.C.Floating (Worker Platform)
-open FloatingC.Flow (Issued)
+open FloatingC.Flow (Image Issued)
 open Arithmetic (AtPhysicalFrame)
 open Arithmetic.Floating (Prediction Completion successor reachable_floating)
 open Arithmetic.Floating.Sequence (Choose)
 
-variable {c : Issued p l name} {pc : Nat} {slots : Slots} {store : Store}
+variable {c : Image p name symbol generated} {pc : Nat} {slots : Slots} {store : Store}
 
-abbrev frameAt (c : Issued p l name) (pc : Nat) (slots : Slots) : Frame := ⟨c.proc, pc, slots⟩
+abbrev frameAt (c : Image p name symbol generated) (pc : Nat) (slots : Slots) : Frame := ⟨c.proc, pc, slots⟩
 
-structure Here (c : Issued p l name) (pc : Nat) (slots : Slots) (store : Store) : Prop where
+structure Here (c : Image p name symbol generated) (pc : Nat) (slots : Slots) (store : Store) : Prop where
   listed : pc ∈ c.body.pcs
   physical : AtPhysicalFrame p name c.notes (frameAt c pc slots)
   objects : Objects c.worker c.worker.address store slots
@@ -46,7 +46,7 @@ structure Move (p : Checked) (policy : RunPolicy) (choose : Choose) (m : Memory)
 theorem Move.ordinary (run : Machine.advance p policy f [] m = .ok (.next g [] m)) : Move p policy choose m f g :=
   ⟨.ordinary run, fun _ => run⟩
 
-inductive Motion (c : Issued p l name) (policy : RunPolicy) (choose : Choose) (m : Memory)
+inductive Motion (c : Image p name symbol generated) (policy : RunPolicy) (choose : Choose) (m : Memory)
     (pc : Nat) (slots : Slots) : Status → Prop where
   | done {store : Store} (ret : c.proc.code[pc]? = some (.ret ok)) (here : Here c pc slots store) :
       Motion c policy choose m pc slots (.returned ok store)

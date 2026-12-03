@@ -1,0 +1,61 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Mapped.Parser.Signature
+import Vive.C.Mapped.Parser.Extent
+
+/-!
+# The complete C wrapper for mapped records
+
+Read the declared parameters, count checks and range tests before
+descriptor construction. Bind every actual to its input or fresh
+result local. Check the refusal and all published stores or fields.
+-/
+namespace Vive.C.Mapped
+open Scalar (Tokens Variable)
+
+structure Wrapper where
+  head : Parser.Signature
+  checks : Guards
+  call : Scalar.Parser.Tuple.Call
+
+def Wrapper.byValue (w : Wrapper) := w.head.result.isSome
+
+def Wrapper.footprints (w : Wrapper) := w.head.footprints
+
+def Wrapper.arguments (w : Wrapper) (h : Heap) :=
+  w.head.inputs.zipWith (fun arg v => (arg.value h,v.pointer)) w.call.actuals
+
+namespace Parser
+
+private def descriptors : List Input → Tokens → Option (List String × List String × Tokens)
+  | [],ts => some ([],[],ts)
+  | x::xs,ts => do
+    match x.kind.descriptor with
+    | none =>
+      let (params,vars,rest) ← descriptors xs ts
+      return (x.name::params,vars,rest)
+    | some expected =>
+      let .name tag :: .name id :: .symbol "=" :: .symbol "{" :: .name p :: .symbol "," ::
+        .name n :: .symbol "}" :: .symbol ";" :: ts := ts | none
+      guard (tag == expected && p == x.name && n == x.length && Scalar.Lexer.identifier id)
+      let (params,vars,rest) ← descriptors xs ts
+      return (id::params,id::vars,rest)
+
+private def distinct (head : Signature) (locals cached : List String) (call : Scalar.Parser.Tuple.Call) :=
+  let reserved := Views.Guards.helpers ++ ["vv_addr_range","vv_slice","vv_bytes","vv_mutbytes","size_t","uintmax_t","SIZE_MAX"]
+  let args := head.inputs.flatMap Input.names
+  let ptr := if head.result.isSome then [] else head.outputs.map Variable.name
+  decide ((head.name :: call.target :: args ++ ptr ++ locals ++ cached ++ call.staged.map Variable.name ++ reserved).Nodup)
+
+def parse (kinds : List Kind) (text : String) : Option Wrapper := do
+  let (head,ts) ← signature kinds text
+  let decline := Scalar.Parser.Tuple.decline head.result
+  let (cached,checks,ts) ← guards head.footprints decline ts
+  let (args,vars,ts) ← descriptors head.inputs ts
+  let (call,ts) ← Scalar.Parser.Tuple.caller ts
+  guard (call.staged.length == head.outputs.length && call.staged.all (·.ty == .u64))
+  guard (distinct head vars cached call && call.supplied args)
+  guard (Scalar.Parser.Tuple.publication head.result head.outputs call.staged (← decline ts))
+  return ⟨head,checks,call⟩
+
+end Parser
+end Vive.C.Mapped

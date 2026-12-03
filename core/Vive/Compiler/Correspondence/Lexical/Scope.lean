@@ -44,7 +44,7 @@ theorem Update.weaken (h : Update seen s t) (sub : more ⊆ seen) : Update more 
     · left
       cases k with
       | named n => exact fun hit => h (sub hit)
-      | subject | cursor | limit => cases h
+      | extent _ | snapshot _ | first | stop | subject | cursor | limit => cases h
     · exact .inr e
 
 theorem Update.tail (h : Update [] (a::s) t) : Update [] s t.tail := by
@@ -75,20 +75,6 @@ theorem Changed.pop (h : Changed (x::s) out) : Changed s (Flow.pop out) := by
 
 def Preserves (body : Action) := ∀ {s tr out}, body s tr out → Changed s out
 
-theorem Computation.run_map (c : Computation α) (f : α → β) :
-    (c.bind (fun a => .done (f a))).Run log x ↔ ∃ a, c.Run log a ∧ x = f a := by
-  induction c generalizing log with
-  | done y => simp [Computation.bind,and_assoc]
-  | ask n args k ih =>
-    constructor
-    · intro h; cases h with
-      | ask r =>
-        obtain ⟨v,u,eq⟩ := (ih _).mp r
-        exact ⟨v,.ask u,eq⟩
-    · rintro ⟨v,h,eq⟩
-      cases h with
-      | ask r => exact .ask ((ih _).mpr ⟨v,r,eq⟩)
-
 namespace Preserves
 variable {r s : Action}
 
@@ -100,13 +86,14 @@ theorem after (a : Preserves r) (b : Preserves s) : Preserves (Lexical.after r s
 
 theorem select (a : Preserves r) (b : Preserves s) : Preserves (Lexical.select e r s) := by
   rintro vars tr out ⟨_,_,_,test,rest,_⟩
-  obtain ⟨t,_,rfl⟩ := (Computation.run_map _ _).mp test
-  cases t with
-  | none => obtain ⟨_,rfl⟩ := rest; exact True.intro
-  | some v =>
-    by_cases h : v = 1 <;> simp [decideBranch,h,Region.cases] at rest
-    · exact a rest
-    · exact b rest
+  rcases (Computation.run_handle _ _ _).mp test with ⟨t,_,rfl⟩|⟨_,_,rfl⟩
+  · cases t with
+    | none => obtain ⟨_,rfl⟩ := rest; exact True.intro
+    | some v =>
+      by_cases h : v = 1 <;> simp [decideBranch,h,Region.cases] at rest
+      · exact a rest
+      · exact b rest
+  · obtain ⟨_,rfl⟩ := rest; exact True.intro
 
 theorem leave : Preserves (.pure (fun vars => .inr (.leave vars))) := by
   rintro vars _ _ ⟨_,rfl⟩
@@ -127,20 +114,22 @@ theorem loop {cond : Scalar} (h : Preserves r) : Preserves (.Repeat (iteration c
 
 theorem assign : Preserves (Computation.action (enter false n d e)) := by
   intro vars _ _ h
-  obtain ⟨a,_,rfl⟩ := (Computation.run_map _ _).mp h
-  cases a with
-  | none => exact True.intro
-  | some w => exact Scope.Update.assign vars (by simp)
+  rcases (Computation.run_handle _ _ _).mp h with ⟨a,_,rfl⟩|⟨_,_,rfl⟩
+  · cases a with
+    | none => exact True.intro
+    | some w => exact Scope.Update.assign vars (by simp)
+  · exact True.intro
 
 theorem declare (h : Preserves r) :
     Preserves (Lexical.after (Computation.action (enter true n d e)) (r.seq (.pure Flow.pop))) := by
   rintro vars _ _ ⟨_,_,_,input,rest,_⟩
-  obtain ⟨a,_,rfl⟩ := (Computation.run_map _ _).mp input
-  cases a with
-  | none => obtain ⟨_,rfl⟩ := rest; exact True.intro
-  | some x =>
-    obtain ⟨_,_,_,run,⟨_,rfl⟩,_⟩ := rest
-    exact (h run).pop
+  rcases (Computation.run_handle _ _ _).mp input with ⟨a,_,rfl⟩|⟨_,_,rfl⟩
+  · cases a with
+    | none => obtain ⟨_,rfl⟩ := rest; exact True.intro
+    | some x =>
+      obtain ⟨_,_,_,run,⟨_,rfl⟩,_⟩ := rest
+      exact (h run).pop
+  · obtain ⟨_,rfl⟩ := rest; exact True.intro
 
 end Preserves
 

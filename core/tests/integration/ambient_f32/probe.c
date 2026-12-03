@@ -19,8 +19,10 @@
 
 bool vive_evaluate(uint64_t, uint64_t, uint64_t, uint64_t *);
 void check_wide(void);
+void check_cost(void);
 void check_half(void);
 void binary_rows(void);
+bool vive_row_shift(uint8_t *, size_t, uint64_t, uint64_t);
 bool vive_row_chain(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t, uint64_t);
 
 static float decode(uint32_t bits) {
@@ -44,6 +46,10 @@ static bool reference(unsigned op, uint64_t a, uint32_t b, uint64_t *out) {
 }
 
 int main(void) {
+    /* Each lap must see the preceding store. The final word is 32.0f. */
+    uint8_t row[33*4] = {0};
+    assert(vive_row_shift(row, sizeof(row), 4, 32));
+    assert(memcmp(row + 32*4, (uint8_t[]){0, 0, 0, 0x42}, 4) == 0);
     check_wide();
     check_half();
     const int modes[] = {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO};
@@ -53,12 +59,14 @@ int main(void) {
     for (size_t m = 0; m < 4; ++m) {
         assert(fesetround(modes[m]) == 0);
         binary_rows();
+        check_cost();
 #if defined(__x86_64__)
         unsigned saved = _mm_getcsr();
         const unsigned subnormal[] = {0x40, 0x8000, 0x8040};
         for (unsigned i = 0; i < 3; ++i) {
             _mm_setcsr(saved | subnormal[i]);
             binary_rows();
+            check_cost();
         }
         _mm_setcsr(saved);
 #endif

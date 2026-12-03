@@ -42,13 +42,14 @@ abbrev UnitImage (p : Checked) (name symbol : String) (u : C.TranslationUnit) :=
   Image p name symbol u (Bodies p name symbol u)
 
 def UnitImage.isolated (v : Image p name symbol u) : UnitImage p name symbol u :=
-  ⟨v.proc,v.selected,v.definition,.isolated (.exact v.certificate)⟩
+  v.withRules (.isolated (.exact v.certificate))
 
 def Group.Image.asImage (g : Group.Image p name symbol u notes extra) {evidence : CheckedProc → Worker → Type}
     (rules : evidence g.root.proc g.root.worker) : ScalarC.Image p name symbol u evidence :=
   let d := g.root.definition
   have found : p.findProc? name = some g.root.proc := by simpa only [g.requested] using g.root.source
-  ⟨g.root.proc,found,⟨d.text,d.worker,d.member,d.parsed,d.named.trans (congrArg Prod.snd g.requested)⟩,rules⟩
+  ⟨g.root.proc,found,⟨d.text,d.worker,d.member,d.parsed,d.named.trans (congrArg Prod.snd g.requested)⟩,
+    rules,g.helpers g.root g.first⟩
 
 def UnitImage.linked (g : Group.Image p name symbol u notes) (typed : Typing.WellTyped p name notes) :
     UnitImage p name symbol u :=
@@ -60,7 +61,7 @@ def UnitImage.linked (g : Group.Image p name symbol u notes) (typed : Typing.Wel
 def inspectBodies (p : Checked) (name symbol : String) (u : C.TranslationUnit) (notes : Typing.Notes) :
     Result (Typing.WellTyped p name notes → UnitImage p name symbol u) := do
   match inspectBody p name symbol u with
-  | .ok single => return fun _ => ⟨single.proc,single.selected,single.definition,.isolated single.certificate⟩
+  | .ok single => return fun _ => single.withRules (.isolated single.certificate)
   | .error why =>
     unless (p.findProc? name).any Workers.hasCalls do throw why
     let group ← Group.inspectUnit p name symbol u notes

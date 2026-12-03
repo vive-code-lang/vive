@@ -36,15 +36,7 @@ theorem frontend_captures (ok : Frontend.admit graph provider opts = .ok front) 
     (body : checkedStatements f = some xs) (site : Scope.Within xs group raw)
     (plan : Scope.Parsed group raw s) (reads : partition? s = none) :
     ReadPolicy front.checked.types f s.workers := by
-  obtain ⟨m,validated,effects,same⟩ := (Effects.ordinary_frontend ok (Effects.ordinary_of_member ok member)).validation
-  obtain ⟨parent,pm,eq,_⟩ := same.member member
-  have before : checkedStatements parent = some xs := by
-    change checkedStatements (bodyView parent) = some xs
-    rw [eq]
-    exact body
-  obtain ⟨_,_,check⟩ := read_scope effects validated pm before site
-  have ran := checked_views check plan reads
-  rw [←checkViews_view,same.1,eq,checkViews_view] at ran
-  exact (check_views_iff ..).mp ran
+  obtain ⟨_,_,check⟩ := read_scope (Effects.frontend_effects ok) (frontend_validated ok) member body site
+  exact (check_views_iff ..).mp (checked_views check plan reads)
 
 end ViveProofs.Scheduling.Workers

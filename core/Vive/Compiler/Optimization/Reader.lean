@@ -21,6 +21,15 @@ private def checkEach {P : α → Prop} (xs : List α)
     let rest ← checkEach xs check
     return ⟨List.forall_mem_cons.mpr ⟨head.down,rest.down⟩⟩
 
+private def checkExpansion (views : Sites) (pc : Nat) (plan : Expansion graph proc (views pc).shape.get.size i)
+    (exit : Bool → Bool) (workers : List Worker) (mask : Hidden) (positions : Positions) (j : Instr) :
+    Option (PLift (Rule exit graph proc workers mask positions views pc i j)) := do
+  let facts := views pc
+  if ready : Composition.Ready facts.records facts.shape.get plan.action then
+    let step ← checkPlaces mask positions facts (.step plan.action plan.yes plan.no) j
+    return ⟨.expanded plan ready step.down⟩
+  none
+
 private def checkRule (graph : Checked) (proc : CheckedProc) (hints : ExitHints) (read : hints = Optimizer.silentReturns graph)
     (exit : Bool → Bool) (workers : List Worker) (mask : Hidden) (positions : Positions) (views : Sites) (pc : Nat) (i j : Instr) :
     Option (PLift (Rule exit graph proc workers mask positions views pc i j)) :=
@@ -45,10 +54,11 @@ private def checkRule (graph : Checked) (proc : CheckedProc) (hints : ExitHints)
       none
   | .step (.call name [] args []) y n,j => do
     let summary ← InlineAccess.expand? graph name args facts.shape.get.size
-    if ready : Composition.Ready facts.records facts.shape.get summary.action then
-      let step ← checkPlaces mask positions facts (.step summary.action y n) j
-      return ⟨.inlined summary ready step.down⟩
-    none
+    checkExpansion views pc (.inlined (y := y) (n := n) summary) exit workers mask positions j
+  | .step (.cmp fn x z) y n,.step (.select op d a b t f) yes no => do
+    let j : Instr := .step (.select op d a b t f) yes no
+    let sel ← LiteralBranches.find? proc y n
+    checkExpansion views pc (.literals (fn := fn) (a := x) (b := z) sel) exit workers mask positions j
   | .step (.cmp fn x z) y n,.jump dst => do
     if let some h := checkPlaces mask positions facts (.step (.cmp fn x z) y n) (.jump dst) then
       return ⟨.local_ h.down⟩
@@ -77,6 +87,7 @@ ordinary instruction checks its own consequences in the proposed table. -/
       | .step op .. => updated m op
       | _ => omitted[pc]!.foldl (fun held d => held.insert d) m
     match i with
+    | .step (.divmod q r ..) y n => [(y,Hidden.reveal (Hidden.reveal m q) r),(n,m)]
     | .step (.load d ..) y n | .step (.byteLoad d ..) y n => [(y,Hidden.reveal m d),(n,m)]
     | _ => i.successors.map (·,after)
   return table
@@ -96,7 +107,7 @@ private def checkBody (p q : Checked) (workers : List Worker) (source : Scope)
   match left : p.findProc? w.source, right : q.findProc? w.name with
   | some a, some b =>
     if headers : Link.SameFrame a.decl b.decl ∧ a.decl.nativeLeaf = b.decl.nativeLeaf then
-      let info := information source.program p a cache.frames cache.kept w.seed
+      let info := information source.program p a cache.frames cache.kept w.seed source.mode
       let views := info.site p.records a.decl
       let masks := differences a b views
       let positions := Flow.row masks

@@ -112,7 +112,7 @@ theorem advances_number (t : Token) : Advances (number t) := by
   split <;> cursor_motion
 
 theorem advances_reference : Advances reference := by
-  unfold reference
+  unfold reference referenceFields
   cursor_motion
 
 theorem advances_close (opening : Token) : Advances (Vive.Surface.Parser.closeBlock opening) := by

@@ -51,7 +51,12 @@ typedef struct {
     bool failed;
 } vv_slot_state;
 
-static inline void vv_slot_state_dispose(vv_slot_state *state) {
+#ifdef __cplusplus
+extern "C++" inline
+#else
+static inline
+#endif
+void vv_slot_state_dispose(vv_slot_state *state) {
     if (state->drop) state->drop(&state->slots);
     const vv_slot_state empty = {{NULL, NULL, 0, 0}, NULL, false};
     *state = empty;
@@ -63,8 +68,36 @@ static inline void vv_slot_state_dispose(vv_slot_state *state) {
 #ifdef __cplusplus
 #define VV_RESTRICT __restrict
 #define VV_LITERAL(T) T
-/* A temporary call operand stays live through the full call expression. */
 extern "C++" {
+namespace vive {
+class slot_state {
+    vv_slot_state state_{};
+
+public:
+    slot_state() noexcept = default;
+    slot_state(const slot_state&) = delete;
+    slot_state& operator=(const slot_state&) = delete;
+
+    slot_state(slot_state&& other) noexcept : state_(other.state_) {
+        other.state_ = {};
+    }
+    slot_state& operator=(slot_state&& other) noexcept {
+        if (this != &other) {
+            reset();
+            state_ = other.state_;
+            other.state_ = {};
+        }
+        return *this;
+    }
+    ~slot_state() { reset(); }
+
+    vv_slot_state* get() noexcept { return &state_; }
+    const vv_slot_state* get() const noexcept { return &state_; }
+    void reset() noexcept { vv_slot_state_dispose(&state_); }
+};
+}
+
+/* A temporary call operand stays live through the full call expression. */
 template <typename T> static inline T *vv_arg_address(T &&value) { return &value; }
 }
 #else

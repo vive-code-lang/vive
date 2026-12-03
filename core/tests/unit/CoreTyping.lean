@@ -145,8 +145,8 @@ private def swappedParents : Bool := Id.run do
 -- A cycle cannot justify its own missing parent. An explicit second root
 -- breaks that cycle and justifies both alternatives.
 private def loans : Array SlotState := #[.live,.alternatives 0 2 [],.borrowed 1,.borrowed 1]
-#guard !CoveredBy.check loans [0] 3
-#guard CoveredBy.check loans [0,2] 3
+#guard !CoveredBy.check (fun _ => true) loans [0] 3
+#guard CoveredBy.check (fun _ => true) loans [0,2] 3
 
 private def choose := "proc choose<T> in flag:word a:ref<T> b:ref<T> value?:T ok = value err =
   locals selected:ref<T>
@@ -308,4 +308,3 @@ private def stableFamilies (origin : String) : Bool :=
 
 #guard stableFamilies "other"
 #guard !(stableFamilies "family@f32")
-

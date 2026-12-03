@@ -32,7 +32,7 @@ refused:
 static inline bool vv_ieee_admitted(void) {
     return (_mm_getcsr() & 0xffc0u) == 0x1f80u && vv_ieee_x87(0x0c3f);
 }
-/* Scalar and packed binary32 operators share MXCSR rounding and denormal
+/* Scalar and packed SSE operators share MXCSR rounding and denormal
    modes. An unmasked exception requires the original instruction order. */
 static inline bool vv_ieee_ambient_lanes(void) {
     return (_mm_getcsr() & 0x1f80u) == 0x1f80u && vv_ieee_x87(0x003f);

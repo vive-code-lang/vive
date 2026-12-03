@@ -6,6 +6,7 @@ import ViveProofs.Supplied
     function of a captured module, then use the ordinary import resolver,
     compiler, retained catalog and root selector on that same capture. -/
 namespace ViveProofs.Libraries
+variable {o : Supplied.Origin} {s : Supplied.Snapshot o}
 open Vive.Core (Result)
 open Vive.Surface (ParsedModule UnitSource FunctionDecl TypeRef ParamDecl)
 
@@ -26,21 +27,32 @@ private def parameter (m : ParsedModule) (p : ParamDecl) :=
   let mode := if p.mode == .value then "" else p.mode.spelling ++ " "
   mode ++ p.name.text ++ (p.type.map (":" ++ spelling m ·)).getD ""
 
+-- S-LOAN-003 keeps the iterator borrowed from its exact parent inside
+-- the successful match arm. Observe its length while that borrow is live.
+private def scopedIterator (m : ParsedModule) (name : String) :=
+  m.name.text == "std.deque" && (name == "iter" || name == "range")
+
 private def forward (m : ParsedModule) (name : String) (f : FunctionDecl) :=
   let params := String.intercalate "," (f.params.toList.map (parameter m))
   let args := String.intercalate "," (f.params.toList.map (·.name.text))
-  let result := (f.result.map ("->" ++ spelling m ·)).getD ""
-  "pub " ++ name ++ "(" ++ params ++ ")" ++ result ++ " { return lib." ++ name ++ "(" ++ args ++ "); }"
+  let call := "lib." ++ name ++ "(" ++ args ++ ")"
+  let header := "pub " ++ name ++ "(" ++ params ++ ")"
+  if scopedIterator m name then
+    header ++ "->Result[lib.Count,lib.Refused] { match " ++ call ++
+      " { Err(e) => { return Err(e); } Ok(it) => { return lib.iter_len(" ++ f.params[0]!.name.text ++ ",it); } } }"
+  else
+    let result := (f.result.map ("->" ++ spelling m ·)).getD ""
+    header ++ result ++ " { return " ++ call ++ "; }"
 
-private def original (s : Supplied.Snapshot) : Result UnitSource := do
+private def original (s : Supplied.Snapshot o) : Result UnitSource := do
   let graph ← Vive.Surface.ModuleGraph.restore s.client s.documents
   return graph.modules[0]!
 
-structure Forwarding (s : Supplied.Snapshot) where
+structure Forwarding (s : Supplied.Snapshot o) where
   unit : UnitSource
   restored : original s = .ok unit
 
-def Forwarding.parse (s : Supplied.Snapshot) : Result (Forwarding s) :=
+def Forwarding.parse (s : Supplied.Snapshot o) : Result (Forwarding s) :=
   match h : original s with
   | .error e => .error e
   | .ok unit => .ok ⟨unit,h⟩
@@ -73,11 +85,21 @@ theorem declared (f : Forwarding s) (name : String) :
   · rintro ⟨d,mem,pub,rfl,fn,e⟩
     exact ⟨(d.name.text,fn),⟨d,mem,by rw [pub,e]⟩,rfl⟩
 
-def source (f : Forwarding s) :=
+/-- Calls observed within their producing match because the role is scoped. -/
+def scopedNames (f : Forwarding s) : List String := f.names.filter (scopedIterator f.unit.parsed)
+
+/-- A reused numeric binder shares one nominal client domain. -/
+def numericDomains (f : Forwarding s) : List String :=
+  ((functions f.unit.parsed).flatMap fun (_,fn) => fn.typeParameters.toList.map (·.text)).eraseDups
+
+def fullWord : Int × Int := (0,2^64-1)
+
+def source (f : Forwarding s) (range := fullWord) :=
   let m := f.unit.parsed
-  let names := functions m
+  let domains := f.numericDomains.map fun n => "pub domain " ++ n ++ s!" = {range.1}..{range.2};"
+  let calls := (functions m).map fun (n,fn) => forward m n fn
   "module library_client;\nimport " ++ f.moduleName ++ " as lib;\n" ++
-    String.intercalate "\n" (names.map fun (n,fn) => forward m n fn)
+    String.intercalate "\n" (domains ++ calls)
 
 def importLabel (f : Forwarding s) :=
   ((System.FilePath.mk (f.moduleName.replace "." "/")).withExtension "vive").toString
@@ -113,17 +135,19 @@ private theorem fresh (f : Forwarding s) : f.label ∉ f.used := by
     omega
   · assumption
 
-def client (f : Forwarding s) : Supplied.Snapshot :=
+def client (f : Forwarding s) (range := fullWord) : Supplied.Snapshot o :=
   let root := f.label
   let files := s.client.logicalFiles.push (f.importLabel,f.unit.path) |>.push (root,root)
-  ⟨s.library,⟨root,files⟩,s.documents.insert root f.source⟩
+  ⟨s.library,⟨root,files⟩,s.documents.insert root (f.source range)⟩
 
-@[simp] theorem supplied (f : Forwarding s) : f.client.library = s.library := rfl
+@[simp] theorem supplied (f : Forwarding s) (range := fullWord) : (f.client range).library = s.library := rfl
 
-theorem injected (f : Forwarding s) : f.client.documents[f.client.client.entry]? = some f.source := by
+theorem injected (f : Forwarding s) (range := fullWord) :
+    (f.client range).documents[(f.client range).client.entry]? = some (f.source range) := by
   simp [client]
 
-theorem retained {file text : String} (f : Forwarding s) (h : s.documents[file]? = some text) : f.client.documents[file]? = some text := by
+theorem retained {file text : String} (f : Forwarding s) (h : s.documents[file]? = some text) (range := fullWord) :
+    (f.client range).documents[file]? = some text := by
   have used_ : file ∈ f.used := by
     have here : file ∈ s.documents := by
       by_cases yes : file ∈ s.documents

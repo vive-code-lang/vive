@@ -1,7 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.IR.Declarations
-import Vive.Surface.Syntax
-import Vive.IEEE
+import Vive.Source.Ambient.Formula
 
 /-! Signatures and checked expressions for private native floating declarations. -/
 namespace Vive.Core
@@ -55,74 +53,6 @@ end Vive.Core
 namespace Vive.Source.Ambient
 
 open Vive.Core
-
-private def inputIndex (name : String) : Result Nat := do
-  let some n := (name.drop 1).toNat? | throw "expected a positional input such as x0"
-  unless name == "x" ++ toString n do throw "expected a positional input such as x0"
-  return n
-
-private def ambientExpr (p : IEEE.Precision) : Vive.Surface.Expr → Result IEEE.Expression
-  | .name t => do
-    if t.isDecimal then return .bits (IEEE.ofDecimal p t.text).toNat.toUInt64
-    return .input (← inputIndex t.text)
-  | .call t args => do
-    if let some kind := IEEE.InputKind.conversion? t.text then
-      let #[.name n] := args | throw s!"expected {t.text}(positional input)"
-      return .convertInput kind (← inputIndex n.text)
-    if let some fn := IEEE.mathIndex? IEEE.exponentMath t.text then
-      let #[x, .name exponent] := args | throw s!"expected {t.text}(value, signed-i32 input)"
-      return .mathExponent fn (← ambientExpr p x) (← inputIndex exponent.text)
-    if let some fn := IEEE.mathIndex? IEEE.integerMath t.text then
-      let #[x] := args | throw s!"expected {t.text}(value)"
-      return .mathInteger fn (← ambientExpr p x)
-    if let some fn := IEEE.mathIndex? IEEE.unaryMath t.text then
-      let #[x] := args | throw s!"expected {t.text}(value)"
-      return .math1 fn (← ambientExpr p x)
-    if let some fn := IEEE.mathIndex? IEEE.binaryMath t.text then
-      let #[l,r] := args | throw s!"expected {t.text}(left, right)"
-      return .math2 fn (← ambientExpr p l) (← ambientExpr p r)
-    if t.text == "select" then
-      let #[c, yes, no] := args | throw "expected select(condition, yes, no)"
-      let condition ← ambientExpr p c
-      let yes ← ambientExpr p yes
-      let no ← ambientExpr p no
-      if let .compare op a b := condition then return .select op a b yes no
-      return .conditional condition yes no
-    let #[.literal _ n] := args | throw "expected bits(integer) for a floating constant"
-    unless t.text == "bits" do throw "expected bits(integer) for a floating constant"
-    let width := if p == .binary32 then 32 else 64
-    unless n < 2^width do throw s!"floating constant exceeds {p.spelling} representation"
-    return .bits n.toUInt64
-  | .unary t arg => do
-    if t.text == "!" then return .logicalNot (← ambientExpr p arg)
-    unless t.text == "-" do throw "expected unary minus or predicate negation"
-    return .neg (← ambientExpr p arg)
-  | .binary t l r => do
-    if let some op := IEEE.Comparison.ofSymbol? t.text then
-      return .compare op (← ambientExpr p l) (← ambientExpr p r)
-    if t.text == "&&" || t.text == "||" then
-      let op := if t.text == "&&" then IEEE.Logical.conjunction else .disjunction
-      return .logical op (← ambientExpr p l) (← ambientExpr p r)
-    let op : IEEE.Binary ← match t.text with
-      | "+" => pure .add | "-" => pure .sub | "*" => pure .mul | "/" => pure .div
-      | _ => throw "expected floating addition, subtraction, multiplication or division"
-    return .binary op (← ambientExpr p l) (← ambientExpr p r)
-  | _ => throw "expected an arithmetic expression over positional floating inputs"
-
-private def ambientFormulas (p : IEEE.Precision) (source : List String) (allowGroup : Bool) :
-    Result (IEEE.Expression × List IEEE.Expression) := do
-  let parse := do
-    let grouped ← if allowGroup then Vive.Surface.accept "[" else pure false
-    let first ← Vive.Surface.expression
-    let mut rest := #[]
-    if grouped then
-      while ← Vive.Surface.accept "," do rest := rest.push (← Vive.Surface.expression)
-      Vive.Surface.expect "]"
-    Vive.Surface.expect "<eof>"
-    return (first, rest)
-  let tokens ← Vive.Surface.lexFrame "<ambient>" (String.intercalate " " source) 1
-  let (first, rest) := (← Vive.Surface.Pass.finish parse {path := "<ambient>",tokens}).1
-  return (← ambientExpr p first, ← rest.toList.mapM (ambientExpr p))
 
 def operation (spelling : String) (expr : List String) : Result AmbientOp := do
   match spelling with

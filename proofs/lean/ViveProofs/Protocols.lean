@@ -3,6 +3,7 @@ import Vive.Compiler.Scheduler
 import ViveProofs.Protocols.Transaction
 import ViveProofs.Protocols.Reference
 import ViveProofs.Protocols.Library
+import ViveProofs.Protocols.Native
 
 /-!
 # Linked protocols (VC-009 through VC-011)

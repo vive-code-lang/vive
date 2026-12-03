@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Compiler.Correspondence.Lexical.Arms
+import Vive.Compiler.Correspondence.Lexical.TaskReader
 import Vive.Compiler.Correspondence.Regions
 
 /-! The semantics of a resolved block, before the compiler assigns places.
@@ -15,6 +15,7 @@ inductive Block where
   | done
   | declare (name : Token) (domain : Shape) (expr : Scalar) (body : Block)
   | assign (name : Token) (domain : Shape) (expr : Scalar) (rest : Block)
+  | effect (site : Site) (expr : Scalar) (rest : Block)
   | inspect (site : Site) (value : Scalar) (arms : Arms) (bodies : Fin arms.size → Block) (rest : Block)
   | branch (site : Site) (cond : Scalar) (yes no rest : Block)
   | loop (site : Site) (cond : Scalar) (body rest : Block)
@@ -47,18 +48,25 @@ def save (fresh : Bool) (name : String) (vars : Scope α) : Option α → Flow �
   | none => .inr (.answer none)
   | some w => .inl (if fresh then (.named name,w) :: vars else vars.assign (.named name) w)
 
+def publishNow (ws : Packet) : α ⊕ Signal := .inr (.answer (some ws))
+
 def enter (fresh : Bool) (name : String) (d : Shape) (e : Scalar) (vars : Scope) : Computation Flow :=
-  ((e.restrict d).value vars).bind fun v => .done (save fresh name vars v)
+  ((e.restrict d).value vars).handle (save fresh name vars) publishNow
+
+def discarded (vars : Scope α) (v : Option β) : Flow α := if v.isSome then .inl vars else .inr (.answer none)
+
+def executeEffect (e : Scalar) (vars : Scope) : Computation Flow :=
+  (e.value vars).handle (discarded vars) publishNow
 
 def decideBranch (vars : Scope) : Option UInt64 → Choice
   | none => .inr (.answer none)
   | some b => .inl (if b = 1 then .inl vars else .inr vars)
 
 def choice (cond : Scalar) (vars : Scope) : Computation Choice :=
-  (cond.eval vars).bind fun v => .done (decideBranch vars v)
+  (cond.eval vars).handle (decideBranch vars) publishNow
 
 def returnValue (e : Option Scalar) (vars : Scope) : Computation Flow :=
-  (e.elim (.done none) (Scalar.value vars)).bind fun v => .done (.inr (.answer v))
+  (e.elim (.done none) (Scalar.value vars)).handle (fun v => .inr (.answer v)) publishNow
 
 def after (a b : Action) : Action := a.seq (.cases b (.pure Sum.inr))
 
@@ -86,7 +94,7 @@ def route (arms : Arms) (vars : Scope) : Option Packet → arms.Choice
     | some i => .inl (i,arms[i].scope ws vars)
 
 def subject (arms : Arms) (arg : Scalar) (vars : Scope) :=
-  (arg.value vars).bind fun xs => .done (arms.route vars xs)
+  (arg.value vars).handle (arms.route vars) publishNow
 
 def handler (arms : Arms) (bodies : Fin arms.size → Action) (i : Fin arms.size) :=
   (bodies i).seq (.pure (Flow.remove arms[i].names.length))
@@ -105,7 +113,7 @@ def captured (name : String) (zero : α) (vars : Scope α) : Option α → Flow 
   | some bound => .inl ((.named name,zero)::(.cursor,zero)::(.limit,bound)::vars)
 
 def setup (name : String) (bound : Scalar) (vars : Scope) : Computation Flow :=
-  (bound.eval vars).bind fun value => .done (captured name [0] vars (Packet.atom value))
+  (bound.eval vars).handle (fun value => captured name [0] vars (Packet.atom value)) publishNow
 
 def condition := Scalar.compare .less (.var .cursor) (.var .limit)
 
@@ -116,7 +124,7 @@ def move (name : String) (vars : Scope α) : Option α → Flow α
   | some i => .inl ((vars.assign (.named name) i).assign .cursor i)
 
 def advance (name : String) (vars : Scope) : Computation Flow :=
-  (increment.eval vars).bind fun value => .done (move name vars (Packet.atom value))
+  (increment.eval vars).handle (fun value => move name vars (Packet.atom value)) publishNow
 
 def finish : Flow → Flow
   | .inr (.again vars) => .inl vars
@@ -138,6 +146,7 @@ def Block.run : Block → Action
   | .done => .pure Sum.inl
   | .declare n d e b => after (Computation.action (enter true n.text d e)) (b.run.seq (.pure Flow.pop))
   | .assign n d e b => after (Computation.action (enter false n.text d e)) b.run
+  | .effect _ e b => after (Computation.action (executeEffect e)) b.run
   | .inspect _ e arms bs rest => after (arms.run e (fun i => (bs i).run)) rest.run
   | .branch _ e y n b => after (select e y.run n.run) b.run
   | .loop _ e body b => after (.Repeat (iteration e body.run)) b.run
@@ -155,6 +164,14 @@ private def Arm.locals (a : Arm) (fn : Surface.CheckedFunction) (prior : Named S
 
 private def inspecting (s : Site) (e : Scalar) (cases_ : Array (Arm × Block)) (rest : Block) :=
   Block.inspect s e (cases_.map Prod.fst) (fun i => cases_[i.val].2) rest
+
+private theorem smaller (xs : List Surface.Stmt) (n : Nat) : sizeOf (xs.drop n) ≤ sizeOf xs := by
+  induction n generalizing xs with
+  | zero => simp
+  | succ n ih =>
+    cases xs with
+    | nil => simp
+    | cons x xs => have := ih xs; simp; omega
 
 /-- Read the original list in source order. A nested block starts with
     its enclosing declarations and can shadow a name with a fresh one. -/
@@ -177,6 +194,14 @@ def Block.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (returns
   | .assign n e :: tail =>
     let some d := locals.lookup n.text | throw s!"no variable '{n.text}'"
     return .assign n (← Shape.read types d) (← Scalar.read types fn e) (← read types fn returns locals tail)
+  | .taskScope group block :: tail =>
+    let plan ← Task.read types fn group block
+    let inner ← read types fn returns (plan.locals ++ locals) (block.toList.drop plan.locals.length)
+    return inspecting group.toSite plan.group #[(plan.arm,inner)] (← read types fn returns locals tail)
+  | .store name idx rhs :: tail =>
+    let index ← Scalar.read types fn idx
+    let value ← Scalar.read types fn rhs
+    return .effect name.toSite (.invoke (.access name.text .store) [index,value]) (← read types fn returns locals tail)
   | .assignField n field e :: tail =>
     let some ty := locals.lookup n.text | throw s!"no variable '{n.text}'"
     let part ← Projection.field types ty field.text
@@ -220,6 +245,7 @@ termination_by sizeOf xs
 decreasing_by
   all_goals simp_wf
   all_goals try omega
+  all_goals try (have := smaller block.toList plan.locals.length; cases block; simp at *; omega)
   all_goals try (cases failure; simp at * <;> omega)
   all_goals try (cases a <;> (try cases b) <;> simp at * <;> omega)
   have := Array.sizeOf_lt_of_mem (show b ∈ branches by assumption)
@@ -232,13 +258,16 @@ structure Procedure where
   result : Shape
   body : Block
 
-def Procedure.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) : Result Procedure := do
+def Procedure.fromParams (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) (params : Named Shape) : Result Procedure := do
   let seq ← match fn.decl.value with
     | .function {body := .statements xs, ..} | .implements _ xs => pure xs
     | _ => throw "expected a value procedure"
-  let params ← fn.params.toList.mapM fun (n,t) => do return (n, ← Shape.read types t)
   let result ← Shape.read types fn.result
   return ⟨params,result, ← Block.read types fn result fn.params.toList seq.toList⟩
+
+def Procedure.read (types : Surface.TypeEnv) (fn : Surface.CheckedFunction) : Result Procedure := do
+  let params ← fn.params.toList.mapM fun (n,t) => do return (n, ← Shape.read types t)
+  fromParams types fn params
 
 def widths (ps : Named Shape) := (ps.map (·.2.width)).sum
 

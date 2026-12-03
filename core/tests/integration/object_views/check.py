@@ -3,6 +3,7 @@ import ctypes as c
 import json
 import os
 from pathlib import Path
+import struct
 import subprocess
 import tempfile
 
@@ -40,7 +41,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         names = ('replace', 'increment', 'length', 'field_edit', 'update_batch',
-                 'visit_sample', 'nested_edit', 'copy_history')
+                 'visit_sample', 'nested_edit', 'copy_history', 'order_rows')
         pairs = [s for name in names for s in (name, 'vive_' + name)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
         library = root / 'views.so'
@@ -48,6 +49,14 @@ def main():
                         '-I', CORE / 'runtime', *sorted(root.glob('*.c')), '-o', library], check=True)
         dll = c.CDLL(str(library))
         ptr, size, word, short = c.c_void_p, c.c_size_t, c.c_uint64, c.c_int16
+        sort = byte_probe(dll, 'order_rows', word, word)
+        records = [(2**32 - 1, 0, 7)] + [(1, n, n) for n in reversed(range(13))]
+        def encoded(rows):
+            return b''.join(struct.pack('<IIQ', *row) for row in rows)
+        for rows in (records, sorted(records * 2, reverse=True), records * 3):
+            sort(encoded(rows), (len(rows),), len(rows), encoded(sorted(rows)))
+        bad = (0, 0, 8000000001)
+        sort(encoded(records[:2] + [bad]), (3,), None, encoded(records[1::-1] + [bad]))
         replace = byte_probe(dll, 'replace', short, word, word, short)
         row = bytes.fromhex('00 ab 01 00 02 00 fe ff')
         updated = bytes.fromhex('01 ab fd ff fd ff fd ff')

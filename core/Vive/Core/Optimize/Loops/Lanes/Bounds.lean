@@ -78,7 +78,20 @@ theorem Term.bound_of_eval (term : Term) (bound : Bounded values bounds)
       simp [Term.eval?,h] at observed
       subst w
       exact UInt64.le_iff_toNat_le.mp (CopyBytes.value_fits view input.mem i.toNat span.layout)
-  | extent => exact extent_bound w
+  | fromInt32 p signed x =>
+    cases p
+    · exact Term.fromInt32_bound observed
+    · exact extent_bound w
+  | truncInt32 p signed x =>
+    cases signed
+    · obtain ⟨z,fit,eq⟩ := Term.truncInt32_result observed
+      simp [IEEE.fitsInt32] at fit
+      have value := congrArg BitVec.toNat eq
+      simp only [UInt64.toNat_toBitVec,BitVec.toNat_ofInt] at value
+      change w.toNat ≤ 0xffffffff
+      omega
+    · exact extent_bound w
+  | extent | truncWord => exact extent_bound w
   | scalar op => exact Term.scalar_bound op observed
   | zeros side x =>
     cases hx : x.eval? input values with

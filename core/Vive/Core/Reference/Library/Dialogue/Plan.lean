@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Reference.Library.Dialogue.Script
+import Vive.Core.Reference.Library.Dialogue.Ending
 
 /-! A symbolic dialogue is an exact description of executions under
     supplied replies. Transparent local calls push a saved frame. An
@@ -38,59 +38,77 @@ theorem Env.older (e : Env) : (e.bind out m).stack (ks.map Saved.prior) = e.stac
 
 /-- The interpreter and the script admit exactly the same complete
     outcomes from this concrete frame and its saved continuations. -/
-structure Plan (p : Checked) (q : CheckedProc) (pc : Nat) (s : Cells) (ks : List Saved) where
+structure Plan (p : Checked) (q : CheckedProc) (pc : Nat) (s : Cells) (ks : List Saved)
+    (ending : Ending := returned) where
   script : Script
-  sound : ∀ {σ : Type} {oracle : Provider.Oracle σ} {e : Env} {host stop mem final},
+  follows : ∀ {σ : Type} {oracle : Provider.Oracle σ} {e : Env} {host stop mem final},
     Supplied p oracle script e host →
     (Execution p e.policy oracle (site q pc s e) (e.stack ks) e.mem host stop mem final ↔
-      Runs p oracle script e host stop mem final)
+      Then ending p oracle script e host stop mem final)
 
-variable {q : CheckedProc} {s : Cells}
+variable {q : CheckedProc} {s : Cells} {ending : Ending}
 
 namespace Plan
 
+theorem sound (plan : Plan p q pc s ks) (supplied : Supplied p oracle plan.script e host) :
+    Execution p e.policy oracle (site q pc s e) (e.stack ks) e.mem host stop mem final ↔
+      Runs p oracle plan.script e host stop mem final :=
+  (plan.follows supplied).trans Then.direct
+
 def done (loc : q.code[pc]? = some (.ret ok)) : Plan p q pc s [] where
   script := .done ok s
-  sound := by
+  follows := by
     intro _ _ e _ _ _ _ _
     have run : advance p e.policy (site q pc s e) (e.stack []) e.mem = .ok (.stop (.returned ok (e.slots s)) e.mem) := by
       simp [advance,site,Adapter.site,loc,Env.stack,pure,Except.pure]
-    rw [Execution.after run,Runs.done]; rfl
+    rw [Execution.after run,Then.done]; rfl
 
-def before {target : CheckedProc} (rest : Plan p target j t tail)
+def before {target : CheckedProc} (rest : Plan p target j t tail ending)
     (run : ∀ (e : Env), advance p e.policy (site q pc s e) (e.stack stack) e.mem =
-      .ok (.next (site target j t e) (e.stack tail) e.mem)) : Plan p q pc s stack where
+      .ok (.next (site target j t e) (e.stack tail) e.mem)) : Plan p q pc s stack ending where
   script := rest.script
-  sound := fun h => (Execution.after (run _)).trans (rest.sound h)
+  follows := fun h => (Execution.after (run _)).trans (rest.follows h)
 
-def jump (loc : q.code[pc]? = some (.jump j)) (rest : Plan p q j s stack) : Plan p q pc s stack :=
+def jump (loc : q.code[pc]? = some (.jump j)) (rest : Plan p q j s stack ending) : Plan p q pc s stack ending :=
   rest.before fun e => by simp [advance,site,Adapter.site,loc,pure,Except.pure]
 
 def step (loc : q.code[pc]? = some (.step op y n)) (effect : Adapter.Effect world op s 0)
-    (rest : Plan p q (if effect.ok then y else n) effect.out stack) : Plan p q pc s stack :=
+    (rest : Plan p q (if effect.ok then y else n) effect.out stack ending) : Plan p q pc s stack ending :=
   rest.before fun e => Library.advance_step loc (effect.sound e)
+
+def choose (loc : q.code[pc]? = some (.step op y n)) (c : Condition)
+    (run : ∀ e, runOp e.policy ((world e).slots s) e.mem op = .ok ⟨c.holds e,(world e).slots s,e.mem⟩)
+    (yes : Plan p q y s stack ending) (no : Plan p q n s stack ending) : Plan p q pc s stack ending where
+  script := .branch c yes.script no.script
+  follows := by
+    intro σ oracle e host out mem last supplied
+    have one : advance p e.policy (site q pc s e) (e.stack stack) e.mem =
+        .ok (.next (site q (if c.holds e then y else n) s e) (e.stack stack) e.mem) :=
+      Library.advance_step loc (run e)
+    rw [Execution.after one,Then.branch]
+    cases choice : c.holds e <;> simp only [Supplied,choice,Bool.false_eq_true,↓reduceIte] at supplied ⊢
+    · exact no.follows supplied
+    · exact yes.follows supplied
 
 def branch (loc : q.code[pc]? = some (.step (.cmp f a b) y n))
     (left : s.number? a = some lhs) (right : s.number? b = some rhs)
-    (yes : Plan p q y s stack) (no : Plan p q n s stack) : Plan p q pc s stack where
-  script := .branch ⟨f,lhs,rhs⟩ yes.script no.script
-  sound := by
-    intro σ oracle e host out mem last supplied
-    let c : Condition := ⟨f,lhs,rhs⟩
-    have raw : runOp e.policy ((world e).slots s) e.mem (.cmp f a b) =
-        .ok ⟨c.holds e,(world e).slots s,e.mem⟩ := by
-      simp only [runOp,Adapter.Env.arg _ left,Adapter.Env.arg _ right,Condition.holds,c,
-        bind,Except.bind,pure,Except.pure]
-    have one : advance p e.policy (site q pc s e) (e.stack stack) e.mem =
-        .ok (.next (site q (if c.holds e then y else n) s e) (e.stack stack) e.mem) :=
-      Library.advance_step loc raw
-    rw [Execution.after one,Runs.branch]
-    cases choice : c.holds e <;> simp only [c,Supplied,choice,Bool.false_eq_true,↓reduceIte] at supplied ⊢
-    · exact no.sound supplied
-    · exact yes.sound supplied
+    (yes : Plan p q y s stack ending) (no : Plan p q n s stack ending) : Plan p q pc s stack ending :=
+  choose loc ⟨f,lhs,rhs⟩ (fun e => by
+    simp only [runOp,Adapter.Env.arg _ left,Adapter.Env.arg _ right,Condition.holds,
+      bind,Except.bind,pure,Except.pure]) yes no
+
+def launch : Condition := ⟨.eq,.ref .admitted,.lit 1⟩
+
+theorem launched : launch.holds e = e.policy.admitParallel := by
+  change ((if e.policy.admitParallel then 1 else 0 : UInt64) == 1) = _
+  cases e.policy.admitParallel <;> rfl
+
+def workers (loc : q.code[pc]? = some (.step .joinStart y n))
+    (yes : Plan p q y s stack ending) (no : Plan p q n s stack ending) : Plan p q pc s stack ending :=
+  choose loc launch (fun _ => by rw [launched]; rfl) yes no
 
 def resume (loc : q.code[pc]? = some (.ret ok))
-    (rest : Plan p k.proc (k.next ok) (k.receive s) stack) : Plan p q pc s (k::stack) :=
+    (rest : Plan p k.proc (k.next ok) (k.receive s) stack ending) : Plan p q pc s (k::stack) ending :=
   rest.before fun e => by
     have rep : e.slots (k.receive s) = restoreArgs (moveArgs (e.slots k.cells) k.args) k.args (e.slots s) :=
       (world e).restore_slots k.cells s k.args (fun _ _ => rfl)
@@ -107,8 +125,8 @@ theorem prepared (e : Env) (s : Cells) (args : List Nat) :
 def Plan.enter (loc : q.code[pc]? = some (.step (.call name types args []) y n))
     (found : Machine.findProc p name = .ok callee) (ordinary : callee.decl.nativeLeaf.isSome = false)
     (vacant : VacantLocals callee count)
-    (rest : Plan p callee 0 ((s.gather args).enter count) (⟨q,pc,s,args,y,n⟩::stack)) :
-    Plan p q pc s stack :=
+    (rest : Plan p callee 0 ((s.gather args).enter count) (⟨q,pc,s,args,y,n⟩::stack) ending) :
+    Plan p q pc s stack ending :=
   rest.before fun e => by
     have pre := prepared e s args
     have slots := (world e).enter (s.gather args) vacant

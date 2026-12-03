@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ViveProofs.Supplied
-import Vive.Core.Reference.Library.Bytes.Walk.Kernel
+import ViveProofs.Traversal.Bytes.Rendered
 
 /-! # Scoped byte visitor effects
 
@@ -28,7 +27,19 @@ import Vive.Core.Reference.Library.Bytes.Walk.Kernel
     the request and the available bytes. The stop and post-visit cast
     failure include their own byte in that prefix. An invalid index or
     byte value leaves the prefix ending just before that position.
-    [Source checks](../../checks/TraversalBytes.lean) -/
+    `run` applies this result at the captured public entry. With
+    `flow = 1`, a typed error leads to an edit of the original parent's
+    first byte, then a read of its complete length. The return carries
+    `length * 100 + code`. `Walk.Public.Certificate.exec` identifies
+    the full final memory and all result lanes, including vacancy on a
+    scalar trap.
+
+    [Rendered.certify](Bytes/Rendered.lean) follows a captured client
+    and provider through the actual public C export. Given the same
+    request and admissible caller storage, its theorem identifies the
+    result variant and every final caller byte in both public return
+    modes. A scalar trap preserves the written prefix and both old
+    result words. [Source checks](../../checks/TraversalBytes.lean) -/
 namespace ViveProofs.Traversal.Bytes
 open Vive.Core Vive.Compiler.Correspondence Reference.Library.Bytes
 variable (t : Supplied.Translation s root)
@@ -64,5 +75,7 @@ def visitor (name : String) (kind : Visitor.Kind) :=
   certify (P := fun p q => Visitor.Certificate p q kind) t name (Visitor.certify? kind)
 
 def walk (name : String) := certify t name Walk.certify?
+
+def run := certify t root Walk.Public.certify?
 
 end ViveProofs.Traversal.Bytes

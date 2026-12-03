@@ -9,15 +9,8 @@ open Vive.C.Scalar
 
 private theorem resolve_cons (text : String) (xs : List String) (symbol : String) :
     Worker.resolve (text :: xs) symbol =
-      ((Parser.parseWorker text).filter (·.name == symbol) <|> Worker.resolve xs symbol) := by
-  unfold Worker.resolve Worker.locate
-  rw [Worker.locateWith]
-  split
-  · rename_i w found
-    by_cases named : w.name = symbol <;> cases rest : Worker.locateWith Parser.parseWorker symbol xs <;>
-      simp [found,named,rest,Option.filter,beq_eq_false_iff_ne]
-  · rename_i bad
-    cases rest : Worker.locateWith Parser.parseWorker symbol xs <;> simp [bad,rest]
+      ((Parser.parseWorker text).filter (·.name == symbol) <|> Worker.resolve xs symbol) :=
+  Worker.resolveWith_cons (read := Parser.parseWorker) text xs symbol
 
 theorem resolve_append (hit : Worker.resolve xs symbol = some w) : Worker.resolve (xs ++ more) symbol = some w := by
   induction xs with

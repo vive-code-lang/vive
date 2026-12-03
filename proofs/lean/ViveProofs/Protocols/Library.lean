@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Protocols.Reference.Source
 import Vive.Core.Reference.Library.Protocols
+import Vive.Compiler.Inspect
 
 /-! Capture a concrete protocol instance after source checking and
     monomorphization. The selected body can be an entry or a library
@@ -9,22 +10,65 @@ namespace ViveProofs.Protocols.Library
 
 open Vive.Core
 
-structure Body (files : Vive.Source.Files) (root name : String) where
+abbrev Contract := Checked → CheckedProc → Type
+
+structure Body (files : Vive.Source.Files) (root name : String)
+    (kind : Contract := Vive.Core.Reference.Library.Protocols.Instance) where
   program : Checked
   compiled : ViveProofs.Protocols.Reference.graph files root = .ok program
   proc : CheckedProc
   found : program.findProc? name = some proc
-  protocol : Vive.Core.Reference.Library.Protocols.Instance program proc
+  protocol : kind program proc
 
-def select (files : Vive.Source.Files) (root name : String) : Result (Body files root name) :=
+private def capture {kind : Contract} (assess : ∀ p q, Option (Result (kind p q)))
+    (files : Vive.Source.Files) (root name : String) : Result (Body files root name kind) :=
   match loaded : ViveProofs.Protocols.Reference.graph files root with
   | .error reason => .error reason
   | .ok p => match found : p.findProc? name with
     | none => .error s!"'{name}' is outside the selected graph"
     | some q => do
-      let some result := Vive.Core.Reference.Library.Protocols.assess p q
+      let some result := assess p q
         | throw s!"no library protocol for '{q.decl.sourceName}'"
       return ⟨p,loaded,q,found,← result⟩
+
+def select := capture Vive.Core.Reference.Library.Protocols.assess
+
+def taskClaim := capture (kind := Vive.Core.Reference.Library.TaskGroup.Claim.Certificate) fun p q =>
+  (Vive.Core.Reference.Library.TaskGroup.Claim.certify? p q).map .ok
+
+def taskLane := capture (kind := Vive.Core.Reference.Library.TaskGroup.Lane.Certificate) fun p q =>
+  (Vive.Core.Reference.Library.TaskGroup.Lane.certify? p q).map .ok
+
+abbrev LinkedLane (p : Checked) (q : CheckedProc) :=
+  Vive.Core.Reference.Library.TaskGroup.Lane.Linked (Vive.Compiler.Inspect.declarations p) p q
+
+def linkedLane := capture (kind := LinkedLane) fun p q =>
+  (Vive.Core.Reference.Library.TaskGroup.Lane.link? (Vive.Compiler.Inspect.declarations p) p q).map .ok
+
+abbrev LinkedWorkers (p : Checked) (q : CheckedProc) :=
+  Vive.Core.Reference.Library.TaskGroup.Workers.Linked (Vive.Compiler.Inspect.declarations p) p q
+
+def taskWorkers := capture (kind := LinkedWorkers) fun p q =>
+  (Vive.Core.Reference.Library.TaskGroup.Workers.link? (Vive.Compiler.Inspect.declarations p) p q).map .ok
+
+def taskRecovery := capture (kind := Vive.Core.Reference.Library.TaskGroup.Recovery.Linked) fun p q =>
+  (Vive.Core.Reference.Library.TaskGroup.Recovery.link? p q).map .ok
+
+abbrev LinkedGroup (p : Checked) (q : CheckedProc) :=
+  Vive.Core.Reference.Library.TaskGroup.Group.Linked (Vive.Compiler.Inspect.declarations p) p q
+
+def taskGroup := capture (kind := LinkedGroup) fun p q =>
+  (Vive.Core.Reference.Library.TaskGroup.Group.link? (Vive.Compiler.Inspect.declarations p) p q).map .ok
+
+def sharedNew := capture Vive.Core.Reference.Library.SharedCell.Creation.assess
+
+def sharedCell := capture Vive.Core.Reference.Library.SharedCell.assess
+
+abbrev VerifiedEdit (p : Checked) (q : CheckedProc) :=
+  Vive.Core.Reference.Library.SharedCell.Edit.Certificate (Vive.Compiler.Inspect.declarations p) p q
+
+def sharedEdit := capture (kind := VerifiedEdit) fun p q =>
+  (Vive.Core.Reference.Library.SharedCell.Edit.certify? (Vive.Compiler.Inspect.declarations p) p q).map .ok
 
 theorem Body.behavior (b : Body files root name) :
     Vive.Core.Reference.Library.Dialogue.Implements b.program b.proc b.protocol.inputs b.protocol.script :=

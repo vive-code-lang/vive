@@ -1,0 +1,91 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Lean
+import ViveProofs.ABI.Mapped.Host
+
+namespace ViveChecks.Mapped
+open ViveProofs.ABI.Mapped
+open Vive.C.Mapped (Heap evaluate)
+
+private def dir := "../../core/tests/integration/checked_optimizer"
+
+private def heap (count : Int) (rows result : UInt64) : Heap where
+  address := fun p => if p.root == "result" then result else 4096
+  size := fun p => if p.root == "result" then 8 else if p.path.isEmpty then 24 else 16
+  integer := fun _ => count
+  pointer := fun _ => rows
+  stride := fun _ => 24
+  argument := fun _ => 0
+
+private def backing : Vive.C.Mapped.Body.Space where
+  width := fun _ => 24
+  member := fun p path => match p.toNat,path with
+    | 4096,["active","size"] => some (.integer 1)
+    | 4096,["active","data"] => some (.pointer 8192)
+    | 8192,["name"] => some (.array 8194 3 1)
+    | 8192,["values"] => some (.object 8200)
+    | 8192,["hits"] => some (.integer (-7))
+    | 8200,["amount"] => some (.integer 42)
+    | 8200,["ready"] => some (.integer (-1))
+    | _,_ => none
+  byte := fun p => ([97,0,98] : List UInt8)[(p-8194).toNat]?
+
+private def logical (ready : Bool) : List Vive.Core.HostInput :=
+  let detail := Vive.Core.HostInput.record "Detail" [.word 42,.boolean ready]
+  let row := Vive.Core.HostInput.record "Row" [.text (String.mk ['a',Char.ofNat 0,'b']),detail,.word (UInt64.ofNat (2^64-7))]
+  [.record "Group" [.slice [row]],.slice [],.text "",.word 0]
+
+run_cmd
+  let files ← Vive.Source.load (dir ++ "/members.vive")
+  let binding ← IO.FS.readFile (dir ++ "/members.c-host")
+  for style in [true,false] do
+    let checked ← IO.ofExcept (Bodies.certifyFiles files binding "inspect" "vive_inspect" style)
+    let code := checked.captured.issued
+    let host ← IO.ofExcept (Host.inspect code)
+    let supplied := fun flag => (Host.witness? host backing (heap 1 8192 4112) (logical flag)).isSome
+    unless supplied true && !supplied false do throwError "incorrect binding of a nested host value"
+    let image := code.result.image
+    let header ← IO.FS.readFile "../../core/runtime/vive_core.h"
+    for clang in [true,false] do
+      let some rt := Vive.C.Views.Runtime.inspect? clang header | throwError "missing range helper"
+      let checks : List (Int × UInt64 × UInt64 × Bool) := [
+        (0,0,4112,true), (1,0,4112,false), (-1,8192,4112,false), (2^62,8192,4112,false),
+        (1,8192,4112,true), (1,8192,4104,style), (1,8192,8200,style)]
+      for (n,ptr,dst,ok) in checks do
+        let actual := evaluate image.wrapper.footprints (rt.library.link .specified) (heap n ptr dst) image.wrapper.checks.sequence
+        unless actual == some ok do throwError "incorrect mapped extent or sibling alias decision"
+    let valid := fun text => (Vive.Core.Native.MappedC.inspect code.graph.records code.binding code.proc
+      code.product.symbol style text).isOk
+    for (before,after_) in [
+        ("!vv_byte_range_valid(x0, sizeof *x0)","false"),
+        ("(uintmax_t)(x0)->active.size","(uintmax_t)(x0)->observed"),
+        ("&(x0)->active","&(x0)->observed"),
+        ("{ p1, n1 }","{ p1, n2 }")] do
+      if valid (code.result.text.replace before after_) then throwError "accepted a changed host binding"
+
+    for (before,after_) in [
+        ("->active.size","->observed"),
+        ("->values","->name"),
+        ("->ready","->amount"),
+        ("->hits","->values.amount"),
+        ("vv_p_1(&s11, &s12)", "vv_p_1(&s11, &s13)")] do
+      let changed := code.product.unit.definitions.map (·.replace before after_)
+      if (Vive.Core.Native.MappedC.Bodies.inspect code.graph code.binding changed "inspect"
+          code.wrapper.call.target).isOk then throwError "accepted a changed member or worker call"
+
+run_cmd
+  for (path,name) in [("scalar-inputs/host-reads/positive.vive","read_repeated"),("defradb-ordering/host.vive","ordering_host")] do
+    let supplied ← Vive.Source.load ("../../core/bench/" ++ path)
+    let _ ← IO.ofExcept (Host.certifyGenerated supplied name "vive_entry")
+  let files ← Vive.Source.load (dir ++ "/hosts.vive")
+  for style in [true,false] do
+    let _ ← IO.ofExcept (Host.certifyGenerated files "guarded" "vive_entry" style)
+  let entry := (← IO.ofExcept (Host.certifyGenerated files "dynamic" "vive_entry")).captured
+  let p := entry.issued.product
+  let header := p.publicHeader.replace "uint64_t field_value;" "bool field_value;"
+  if (Vive.Compiler.Rendered.Host.readArtifact entry.input "dynamic" {symbol := "vive_entry"}
+      (.ok {p with typedHeader := some header})).isOk then throwError "accepted a different public record layout"
+  let bad := p.unit.definitions.map (·.replace "if (!(a1 < s4.len)) goto L5; " "")
+  if (Vive.Core.Native.MappedC.Bodies.inspect entry.issued.graph entry.issued.binding bad "dynamic"
+      entry.issued.wrapper.call.target).isOk then throwError "accepted an unguarded dynamic index"
+
+end ViveChecks.Mapped

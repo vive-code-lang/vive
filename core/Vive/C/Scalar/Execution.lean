@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.Scalar.Counters
+import Vive.C.Scalar.Packed.Symbol
 
 /-!
 # Execution of a C scalar statement fragment
@@ -78,6 +79,7 @@ inductive Expr where
   | builtinCount (fn : Counter) (value : Expr)
   | wordCount (fn : Counter) (value : Expr)
   | wordExtreme (greater : Bool) (left right : Expr)
+  | wordLanes (op : Core.IR.LaneOp) (width : Core.IR.LaneWidth) (left right : Expr)
   | index (table : Table) (atIndex : Expr)
   deriving DecidableEq, Repr
 
@@ -93,7 +95,7 @@ def Expr.type (get : Lookup) : Expr → Option CType
   | .compileTime _ | .builtinCount .. => some .int
   | .unpredictable _ => some .i64
   | .elementwise _ x _ => x.type get
-  | .wordSelect .. | .wordExtreme .. | .wordCount .. => some .u64
+  | .wordSelect .. | .wordExtreme .. | .wordCount .. | .wordLanes .. => some .u64
   | .index table _ => some table.ty
 
 /-- All three helper arguments are evaluated. Conversion to the bool
@@ -147,6 +149,7 @@ def Expr.eval (get : Lookup) (e : Expr) (helpers : Helpers := .specified) : Opti
   | .wordCount fn x => do helpers.count fn (← x.eval get helpers)
   | .wordSelect c yes no => do helpers.select (← c.eval get helpers) (← yes.eval get helpers) (← no.eval get helpers)
   | .wordExtreme greater x y => do helpers.extreme greater (← x.eval get helpers) (← y.eval get helpers)
+  | .wordLanes op w x y => do return Packed.invoke op w (← x.eval get helpers) (← y.eval get helpers)
   | .index table atIndex => do
     let i := (← atIndex.eval get helpers).val
     if i < 0 then none

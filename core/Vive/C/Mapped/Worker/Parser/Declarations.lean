@@ -1,0 +1,68 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.C.Mapped.Worker.Syntax
+
+namespace Vive.C.Mapped.Body.Parser
+open Scalar (Tokens)
+
+def recordType : Tokens → Option (String × Tokens)
+  | .name "struct" :: .name tag :: rest => do
+    guard (Scalar.Lexer.identifier tag)
+    return ("struct " ++ tag,rest)
+  | .name alias :: rest => do
+    guard (Scalar.Lexer.identifier alias)
+    return (alias,rest)
+  | _ => none
+
+def typeName : Tokens → Option (CType × Tokens)
+  | .name "uint64_t" :: rest => some (.word,rest)
+  | .name "bool" :: rest => some (.flag,rest)
+  | .name "vv_bytes" :: rest => some (.text,rest)
+  | .name "vv_slice" :: rest => some (.sequence,rest)
+  | .name "const" :: rest => do
+    let (ty,.symbol "*" :: rest) ← recordType rest | none
+    return (.object ty,rest)
+  | _ => none
+
+def declaration (param : Bool) (ts : Tokens) : Option (Variable × Tokens) := do
+  let (ty,rest) ← typeName ts
+  let (ptr,rest) := match rest with
+    | .symbol "*" :: .name "restrict" :: tail | .symbol "*" :: .name "VV_RESTRICT" :: tail => (true,tail)
+    | tail => (false,tail)
+  let .name id :: rest := rest | none
+  guard ((param || !ptr) && Scalar.Lexer.identifier id)
+  return (⟨id,ty,ptr⟩,rest)
+
+private def locals : Nat → Tokens → Vars × Tokens
+  | 0,ts => ([],ts)
+  | n+1,ts => match declaration false ts with
+    | some (x,.symbol ";" :: rest) =>
+      let (vs,rest) := locals n rest
+      (x :: vs,rest)
+    | _ => ([],ts)
+
+private def signature : Tokens → Option (String × Vars × Tokens)
+  | .name "bool" :: ts => Scalar.Parser.functionHeadWith (declaration true) ts
+  | _ => none
+
+def declarations : Scalar.Parser.Declarations Variable :=
+  ⟨signature,fun ts => locals ts.length ts,Variable.name⟩
+
+def place (ts : Tokens) : Option (Scalar.Place × Tokens) := do
+  let (.outer p,rest) ← Scalar.Parser.object {} ts | none
+  return (p,rest)
+
+/-- Split an application member lvalue at the record pointer.
+The root can itself be a dereferenced worker parameter. -/
+def path (vars : Vars) : Scalar.Place → Option (Nat × Path)
+  | .deref p => do return (← vars.id? p,[])
+  | .field p name => do
+    let (i,fields) ← path vars p
+    return (i,fields ++ [name])
+  | _ => none
+
+def field (vars : Vars) (ts : Tokens) : Option (Nat × Path × Tokens) := do
+  let (p,rest) ← place ts
+  let (i,fields) ← path vars p
+  return (i,fields,rest)
+
+end Vive.C.Mapped.Body.Parser

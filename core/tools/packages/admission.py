@@ -180,6 +180,7 @@ def admit(packages, compiler, compiler_id, store, work, stats):
             queries = uses.keys() | {"native/" + n for n in observed}
             deps = visibility.imports(scope, queries)
             if same_admission:
+                cached_bodies = ()
                 paths = [images.admission_path(p, full=True), *[images.admission_path(d) for d in deps]]
                 dest = work / f"{idx}.refreshed"
                 compiler("refresh", write(work / f"{idx}.refresh-request", paths), dest)
@@ -200,7 +201,7 @@ def admit(packages, compiler, compiler_id, store, work, stats):
                     prev.write_bytes(previous)
                 req = dict(identity=p.identity, directory=str(p.path.parent), sources=p.sources, contract=p.contract,
                            logicalModules=p.modules, providers=sorted(p.providers.items()),
-                           previous=str(prev) if previous else None)
+                           previous=str(prev) if previous else None, reuseBodies=True)
                 dest = work / f"{idx}.admitted"
 
                 def check(full):
@@ -244,13 +245,14 @@ def admit(packages, compiler, compiler_id, store, work, stats):
                         break
                 checked, reused, admitted = result["checked"], result["reused"], [p.identity]
                 image = result["image"]
+                cached_bodies = set(result.get("cachedBodies", ()))
                 if result["logical"]:
                     image["logical"] = result["logical"]
                     image["clientSignatures"] = result["clientSignatures"]
                     image["entryRanges"] = result["entryRanges"]
                 store.save("memo", p.key, dest.with_name(dest.name + ".memo").read_bytes())
             revision = old.get("revision", 0) + 1
-            images.put(p, image)
+            images.put(p, image, cached_bodies=cached_bodies)
             index = contracts(image)
             old_versions = old.get("versions", {})
             changed_procs = set(checked)

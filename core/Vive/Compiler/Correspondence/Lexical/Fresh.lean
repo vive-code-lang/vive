@@ -8,9 +8,12 @@ namespace Vive.Compiler.Correspondence.Lexical
 def Inputs.prepend (v : Inputs) (xs : Packet) : Inputs := fun i =>
   if h : i < xs.length then xs[i] else v (i-xs.length)
 
+def Valuation.prepend (v : Valuation) (xs : Packet) : Valuation := ⟨v.words.prepend xs,v.roots⟩
+
 def Term.shift (n : Nat) : Term → Term
   | .lit x => .lit x
   | .input i => .input (n+i)
+  | .count side x => .count side (x.shift n)
   | .bin op a b => .bin op (a.shift n) (b.shift n)
   | .quotient rem a b => .quotient rem (a.shift n) (b.shift n)
   | .select r a b x y => .select r (a.shift n) (b.shift n) (x.shift n) (y.shift n)
@@ -26,6 +29,14 @@ def Terms.shift (n : Nat) (xs : Terms) : Terms := xs.map (Term.shift n)
     (ts.shift ws.length).eval (v.prepend ws) = ts.eval v := by
   simp [shift,eval,Function.comp_def]
 
+def Measures.shift (ms : Measures) (n : Nat) : Measures := ms.map fun (x,t) => (x,t.shift n)
+
+theorem Measures.shift_valid {ms : Measures} (h : ms.valid v) : (ms.shift ws.length).valid (v.prepend ws) := by
+  intro x mem
+  obtain ⟨⟨n,t⟩,keep,rfl⟩ := List.mem_map.mp mem
+  obtain ⟨d,seen,eq⟩ := h (n,t) keep
+  exact ⟨d,seen,by simpa [Valuation.prepend] using eq⟩
+
 def Test.shift (n : Nat) (t : Test) := Test.mk t.relation (t.left.shift n) (t.right.shift n)
 
 theorem Facts.shift {f : Facts} (h : f.holds v) : Tests.hold (f.rules.map (Test.shift ws.length)) (v.prepend ws) := by
@@ -37,9 +48,12 @@ def Cell.shift (n : Nat) : Cell → Cell
   | .unknown => .unknown
   | .vacant => .vacant
   | .word t => .word (t.shift n)
+  | .borrow name k => .borrow name k
+  | .piece name x y => .piece name (x.shift n) (y.shift n)
+  | .slice name x y => .slice name (x.shift n) (y.shift n)
 
 theorem Cell.shift_holds {c : Cell} (h : c.holds v slot) : (c.shift ws.length).holds (v.prepend ws) slot := by
-  cases c <;> simp_all [shift,holds]
+  cases c <;> simp_all [shift,holds,Valuation.prepend]
 
 structure Journal where
   vars : Scope Terms
@@ -61,6 +75,8 @@ def Journal.reply (j : Journal) (width : Option Nat) : Journal :=
   ⟨j.vars.mapValues (Terms.shift n),j.replies.map (Option.map (Terms.shift n)) ++ [width.map Terms.fresh]⟩
 
 def Inputs.next (v : Inputs) (r : Option Packet) := v.prepend (r.getD [])
+
+def Valuation.next (v : Valuation) (r : Option Packet) := v.prepend (r.getD [])
 
 @[simp] theorem Journal.vars_reply (j : Journal) (r : Option Packet) :
     (j.reply (r.map List.length)).vars.eval (v.next r) = j.vars.eval v := by

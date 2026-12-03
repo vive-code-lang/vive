@@ -10,8 +10,32 @@ namespace Vive.Core.Reference.Library.Dialogue
 open Adapter (Structured Number Symbol Payload Fields)
 
 abbrev Key := Nat × Nat
-abbrev Cell := Symbol Key (Payload Key Key)
-abbrev Cells := Structured Key Key
+/-- Arithmetic on word values supplied to the selected invocation.
+    A bound reply shifts older input names by one frame. -/
+inductive Scalar where
+  | slot (key : Key)
+  | lit (value : UInt64)
+  | sub (lhs rhs : Scalar)
+  | shr (lhs rhs : Scalar)
+  | select (f : IR.Cmp) (lhs rhs yes no : Scalar)
+  | admitted
+  deriving DecidableEq, Repr
+
+instance : Coe Key Scalar := ⟨Scalar.slot⟩
+
+def Scalar.shift : Scalar → Scalar
+  | .slot (n,i) => .slot (n+1,i)
+  | .sub x y => .sub x.shift y.shift
+  | .shr x y => .shr x.shift y.shift
+  | .select f u v a b => .select f u.shift v.shift a.shift b.shift
+  | x => x
+
+def Scalar.of : Number Scalar → Scalar
+  | .lit x => .lit x
+  | .ref s => s
+
+abbrev Cell := Symbol Scalar (Payload Scalar Key)
+abbrev Cells := Structured Scalar Key
 
 structure Env where
   values : Nat → Slots
@@ -27,8 +51,19 @@ def Env.initial (inputs : Slots) (mem : Memory) (policy : RunPolicy) : Env :=
 private def value (e : Env) (k : Key) := ((e.values k.1)[k.2]!).getD (.word 0)
 private def scalar (e : Env) (k : Key) : UInt64 := match value e k with | .word w => w | _ => 0
 
-def parameters (e : Env) : Adapter.Env Key Key where
-  scalar := scalar e
+def Scalar.eval (e : Env) : Scalar → UInt64
+  | .slot k => scalar e k
+  | .lit x => x
+  | .sub x y => IR.Bin.sub.eval (x.eval e) (y.eval e)
+  | .shr x y => IR.Bin.shr.eval (x.eval e) (y.eval e)
+  | .select f u v a b => if f.eval (u.eval e) (v.eval e) then a.eval e else b.eval e
+  | .admitted => if e.policy.admitParallel then 1 else 0
+
+private theorem Scalar.prior (x : Scalar) : x.shift.eval (e.bind slots m) = x.eval e := by
+  induction x <;> first | rfl | simp only [shift,eval, *]
+
+def parameters (e : Env) : Adapter.Env Scalar Key where
+  scalar := Scalar.eval e
   object := value e
   policy := e.policy
   memory := fun _ => e.mem
@@ -37,18 +72,18 @@ abbrev world := Adapter.World.structured parameters
 
 abbrev Env.slots (e : Env) (s : Cells) := (world e).slots s
 
-def shiftNumber : Number Key → Number Key
+def shiftNumber : Number Scalar → Number Scalar
   | .lit w => .lit w
-  | .ref (level,i) => .ref (level+1,i)
+  | .ref x => .ref x.shift
 
 mutual
-  def shiftPayload : Payload Key Key → Payload Key Key
+  def shiftPayload : Payload Scalar Key → Payload Scalar Key
     | .atom (level,i) => .atom (level+1,i)
     | .word n => .word (shiftNumber n)
     | .ref p => .ref (shiftPayload p)
     | .record fs => .record (shiftFields fs)
 
-  def shiftFields : Fields Key Key → Fields Key Key
+  def shiftFields : Fields Scalar Key → Fields Scalar Key
     | .nil => .nil
     | .cons p ps => .cons (shiftPayload p) (shiftFields ps)
 end
@@ -64,17 +99,19 @@ variable {e : Env}
 
 private theorem number (n) :
     (parameters (e.bind reply m)).number (shiftNumber n) = (parameters e).number n := by
-  cases n <;> rfl
+  cases n with
+  | lit _ => rfl
+  | ref x => exact x.prior
 
 mutual
-  private theorem payload : (p : Payload Key Key) →
+  private theorem payload : (p : Payload Scalar Key) →
       (shiftPayload p).value (parameters (e.bind reply m)) = p.value (parameters e)
     | .atom _ => rfl
     | .word n => congrArg Value.word (number n)
     | .ref p => congrArg Value.reference (payload p)
     | .record fs => congrArg Value.record (fields fs)
 
-  private theorem fields : (f : Fields Key Key) →
+  private theorem fields : (f : Fields Scalar Key) →
       (shiftFields f).values (parameters (e.bind reply m)) = f.values (parameters e)
     | .nil => rfl
     | .cons p ps => by

@@ -25,6 +25,16 @@ run_cmd
       throwError "accepted {after_}"
 
 run_cmd
+  let files ← Vive.Source.load "../../core/std/bfloat16.vive"
+  let selected ← IO.ofExcept (Surface.certify files "narrow")
+  let c ← IO.ofExcept (Exports.certify selected.selected {symbol := "vive_narrow"})
+  let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 none true)
+  -- Halfway values rounding down and up, and a signaling NaN with high padding.
+  for (bits,value) in [(0x3f808000,0x3f80),(0x3f818000,0x3f82),(0xffffffff7f800001,0x7fc0)] do
+    let .returned true store := c.run [bits] 0 caller 50 | throwError "missing BF16 result"
+    unless Exports.hostResult 0 true store == some value do throwError "incorrect BF16 result for {bits}"
+
+run_cmd
   let file := "../../surface/spec/examples/checked-division.vive"
   let text ← IO.FS.readFile file
   let files ← Vive.Source.load file
@@ -132,3 +142,81 @@ run_cmd
     let unit := {c.product.unit with declarations := c.product.unit.declarations.map (·.replace "extern bool vive_probe_words(" "extern bool other(")}
     if (Vive.Compiler.Rendered.Hosted.readArtifact selected.graph name (.ok {c.product with unit})
         (Thunk.pure (.ok c.target))).isOk then throwError "unresolved provider declaration"
+
+-- The dynamic inner loop has a target-specific peeled entry on speed builds.
+private def nested := "proc accumulate in limit:word result?:word ok = result err =
+  locals index:word lap:word
+  set result 1
+  set lap 0
+outer:
+  lt lap 3 else done
+  set index 0
+inner:
+  lt index limit else advance
+  xor result result index
+  mul result result 29
+  add index index 1
+  jump inner
+advance:
+  add lap lap 1
+  jump outer
+done: return ok
+end"
+
+run_cmd
+  let files : Vive.Source.Files := {texts := [("nested.vive",nested)]}
+  let t ← IO.ofExcept (Surface.certify files "accumulate")
+  let req : Exports.Request := {symbol := "vive_accumulate"}
+  let issued := req.emit t.input "accumulate"
+  let c ← IO.ofExcept (Exports.Peeling.certify t.selected req)
+  let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 none true)
+  for optimizeSize in [false,true] do
+    let macros := fun key => key == "__OPTIMIZE__" || (optimizeSize && key == "__OPTIMIZE_SIZE__")
+    for n in [0,1,2,3,11] do
+      let fold := fun (v : UInt64) => (List.range n).foldl (fun x i => (x ^^^ i.toUInt64) * 29) v
+      let expected := fold (fold (fold 1))
+      let .returned true out := Exports.Peeling.call c macros [n] 0 caller 500
+        | throwError "missing nested loop result"
+      unless Exports.hostResult 0 true out == some expected do throwError "incorrect nested loop result"
+  let raw ← IO.ofExcept issued
+  let wrong := raw.unit.definitions.map (·.replace "> UINT64_C(2)" "> UINT64_C(3)")
+  let edited := {raw with unit := {raw.unit with definitions := wrong}}
+  if (Vive.Compiler.Rendered.Peeling.readArtifact t.selected.graph "accumulate" (.ok edited)
+      (Thunk.pure (.ok c.cold.target))).isOk then throwError "validated a missing third lap"
+
+private def hoist := "proc mix in seed:word limit:word result?:word ok = result err =
+  locals i:word base:word high:word mask:word sample:word
+  xor base seed 131072
+  set result 1
+  set i 0
+loop:
+  lt i limit else done
+  shr high base 17
+  xor mask high seed
+  xor sample mask i
+  xor result result sample
+  mul result result 29
+  add i i 1
+  jump loop
+done: return ok
+end"
+
+run_cmd
+  let files : Vive.Source.Files := {texts := [("motion.vive",hoist)]}
+  let t ← IO.ofExcept (Surface.certify files "mix")
+  let req : Exports.Request := {symbol := "vive_mix"}
+  let c ← IO.ofExcept (Exports.Motion.certify t.selected req)
+  let caller := fun _ => some (Vive.C.Scalar.Cell.mk .u64 none true)
+  let seed := (UInt64.ofNat (2^63 + 1))
+  for fast in [true,false] do
+    let macros := fun key => fast && key == "__OPTIMIZE__"
+    for n in [0,1,8] do
+      let expected := (List.range n).foldl (fun total i => (total ^^^ ((seed ^^^ 131072) >>> 17) ^^^ seed ^^^ i.toUInt64) * 29) 1
+      let .returned true out := Exports.Motion.call c macros [seed.toNat,n] 0 caller 128
+        | throwError "missing motion result"
+      unless Exports.hostResult 0 true out == some expected do throwError "incorrect hoisted word"
+  let raw ← IO.ofExcept (req.emit t.input "mix")
+  let skip := raw.unit.definitions.map (·.replace "goto L3_motion_init;" "goto L3_motion_lap_4;")
+  let edited := {raw with unit := {raw.unit with definitions := skip}}
+  if (Vive.Compiler.Rendered.Motion.readArtifact t.selected.graph "mix" (.ok edited)
+      (Thunk.pure (.ok c.cold.target))).isOk then throwError "accepted a load before its declaration"

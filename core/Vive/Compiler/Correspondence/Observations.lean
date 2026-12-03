@@ -82,6 +82,17 @@ inductive Performs (graph : Checked) (dec : Proc) (policy : RunPolicy) (s : Slot
       Performs graph dec policy s (.call n ts args ws) (.returned (invocation s n ts args ws) ok out)
       ok (restoreArgs (moveArgs s args) args out)
 
+theorem Performs.compare (effect : Performs p dec policy s (.cmp cmp u v) e ok t) :
+    ∃ x y, readArg s u = .ok x ∧ readArg s v = .ok y ∧ ok = cmp.eval x y ∧ s = t := by
+  cases effect with
+  | denied no => cases no
+  | scheduled obs => cases obs
+  | primitive h =>
+    obtain ⟨x,left,h⟩ := Result.bind_ok h
+    obtain ⟨y,right,eq⟩ := Result.bind_ok h
+    cases eq
+    exact ⟨x,y,left,right,rfl,rfl⟩
+
 private theorem Performs.rename (match_ : Homes.matchesOp facts a b = true)
     (held : Homes.Holds facts s) (ran : Performs graph dec policy s b sample ok out) :
     Performs graph dec policy s a sample ok out := by
@@ -219,43 +230,107 @@ theorem traced (path : Provider.History g policy supplied q start pc slots) :
     obtain ⟨_,trace⟩ := prior
     exact ⟨_,.act trace at_ (.returned (.host ready found leaf))⟩
 
-/-- Every finite execution prefix has the same ordered observations in
-    the typed source commands. Reads that changed homes have equal values
-    at this very visit, including after call returns and loop backedges. -/
-theorem Valid.prefix (valid : Valid s q) (size : start.size = q.decl.slots.length)
-    (actual : Actual s.graph q policy start pc slots events) :
-    ∃ i, Reached s q i pc ∧ Authored s q.decl policy start i slots events := by
-  induction actual with
-  | start => exact ⟨0,.root (by simp),.start⟩
-  | jump _ entry prior =>
-    obtain ⟨i,at_,path⟩ := prior
+/-- A rearrangement in a projected history is an instruction of the
+    concrete worker. Its action and lexical eligibility are recorded. -/
+noncomputable def emitted (s : Program) (q : CheckedProc) (i : Nat) (op : Op) : Bool := by
+  classical
+  exact allowed s.script i op && decide (∃ y n, IR.Instruction.step op y n ∈ q.code.toList)
+
+theorem emitted_iff : emitted s q i op = true ↔
+    allowed s.script i op = true ∧ ∃ y n, IR.Instruction.step op y n ∈ q.code.toList := by
+  classical simp [emitted]
+
+abbrev Projected (s : Program) (q : CheckedProc) :=
+  History s.graph q.decl s.read (emitted s q)
+
+theorem Projected.authored (ran : Projected s q policy start pc slots events) :
+    Authored s q.decl policy start pc slots events := by
+  induction ran with
+  | start => exact .start
+  | jump _ entry ih => exact .jump ih entry
+  | act _ entry effect ih => exact .act ih entry effect
+  | localTransfer _ permit effect ih => exact .localTransfer ih (emitted_iff.mp permit).1 effect
+
+/-- One observed transition between visits. An inserted target jump
+    can leave the source cursor at the same lexical position. -/
+inductive Tick (graph : Checked) (dec : Proc) (read : Nat → Option Instr) (extra : Nat → Op → Bool) (policy : RunPolicy) :
+    Nat → Slots → List Event → Nat → Slots → List Event → Prop
+  | stay : Tick graph dec read extra policy pc s log pc s log
+  | jump (entry : read pc = some (.jump dest)) : Tick graph dec read extra policy pc s log dest s log
+  | act (entry : read pc = some (.step op y n)) (effect : Performs graph dec policy s op sample ok t) :
+      Tick graph dec read extra policy pc s log (if ok then y else n) t (log ++ [sample])
+  | localTransfer (allowed : extra pc op = true) (effect : Performs graph dec policy s op sample ok t) :
+      Tick graph dec read extra policy pc s log pc t (log ++ [sample])
+
+abbrev Physical (g : Checked) (q : CheckedProc) := Tick g q.decl (q.code[·]?) (fun _ _ => false)
+abbrev SourceTick (p : Program) (q : CheckedProc) := Tick p.graph q.decl p.read (emitted p q)
+
+theorem History.tick {start : Slots} (h : History g d fetch extras policy start pc s log)
+    (step : Tick g d fetch extras policy pc s log dest t log') :
+    History g d fetch extras policy start dest t log' := by
+  cases step with
+  | stay => exact h
+  | jump hit => exact .jump h hit
+  | act hit effect => exact .act h hit effect
+  | localTransfer slot effect => exact .localTransfer h slot effect
+
+theorem Valid.advance (valid : Valid s q) (size : start.size = q.decl.slots.length)
+    (actual : Actual s.graph q policy start pc slots events) (at_ : Reached s q i pc)
+    (step : Physical s.graph q policy pc slots events next result log) :
+    ∃ j, Reached s q j next ∧ SourceTick s q policy i slots events j result log := by
+  cases step with
+  | stay => exact ⟨_,at_,.stay⟩
+  | jump entry =>
     obtain ⟨_,rel,edges⟩ := valid _ _ at_
     cases rel <;> simp only [entry,Option.some.injEq,reduceCtorEq,IR.Instruction.jump.injEq] at *
     case jump a b =>
       subst_vars
-      exact ⟨_,edges _ (List.mem_cons_self ..),.jump path a⟩
+      exact ⟨_,edges _ (List.mem_cons_self ..),.jump a⟩
     case insertedJump b =>
       subst_vars
-      exact ⟨_,edges _ (List.mem_cons_self ..),path⟩
-  | act history entry effect ih =>
-    obtain ⟨i,at_,prior⟩ := ih
+      exact ⟨_,edges _ (List.mem_cons_self ..),.stay⟩
+  | act entry effect =>
     obtain ⟨_,rel,edges⟩ := valid _ _ at_
     cases rel with
     | halt _ b | fault _ b | jump _ b | insertedJump b => simp [entry] at b
     | action a b same permitted =>
       simp only [entry,Option.some.injEq,IR.Instruction.step.injEq] at b
       obtain ⟨rfl,rfl,rfl⟩ := b
-      have held := Homes.knowledge size (Actual.visit history)
-      have source := History.act prior a (Performs.rename same held effect)
+      have held := Homes.knowledge size (Actual.visit actual)
       have next := edges _ (path_mem effect.enabled)
-      refine ⟨_,?_,source⟩
+      refine ⟨_,?_,.act a (Performs.rename same held effect)⟩
       split at next <;> rename_i choose <;> simpa only [choose,Bool.false_eq_true,↓reduceIte] using next
     | rearrange b allowed =>
       simp only [entry,Option.some.injEq,IR.Instruction.step.injEq] at b
       obtain ⟨rfl,rfl,rfl⟩ := b
       simp only [ite_self]
-      exact ⟨_,edges _ (List.mem_cons_self ..),.localTransfer prior allowed.1 effect⟩
+      have seen := List.mem_of_getElem? (l := q.code.toList) (by simpa using entry)
+      exact ⟨_,edges _ (List.mem_cons_self ..),.localTransfer (emitted_iff.mpr ⟨allowed.1,_,_,seen⟩) effect⟩
+  | localTransfer no => contradiction
+
+/-- Every finite execution prefix has the same ordered observations in
+    the typed source commands. Reads that changed homes have equal values
+    at this very visit, including after call returns and loop backedges. -/
+theorem Valid.project (valid : Valid s q) (size : start.size = q.decl.slots.length)
+    (actual : Actual s.graph q policy start pc slots events) :
+    ∃ i, Reached s q i pc ∧ Projected s q policy start i slots events := by
+  induction actual with
+  | start => exact ⟨0,.root (by simp),.start⟩
+  | jump prev entry prior =>
+    obtain ⟨_,at_,h⟩ := prior
+    obtain ⟨j,r,t⟩ := valid.advance size prev at_ (.jump entry)
+    exact ⟨j,r,h.tick t⟩
+  | act prev entry effect prior =>
+    obtain ⟨_,at_,h⟩ := prior
+    obtain ⟨j,r,t⟩ := valid.advance size prev at_ (.act entry effect)
+    exact ⟨j,r,h.tick t⟩
   | localTransfer _ no => contradiction
+
+theorem Valid.prefix (valid : Valid s q) (size : start.size = q.decl.slots.length)
+    (actual : Actual s.graph q policy start pc slots events) :
+    ∃ i, Reached s q i pc ∧ Authored s q.decl policy start i slots events := by
+  obtain ⟨i,at_,h⟩ := valid.project size actual
+  exact ⟨i,at_,h.authored⟩
 
 theorem Valid.exit (valid : Valid s q) (at_ : Reached s q i pc)
     (ret : q.code[pc]? = some (.ret ok)) : s.script.forms[i]? = some (.halt ok) := by
@@ -267,6 +342,13 @@ theorem Valid.exit (valid : Valid s q) (at_ : Reached s q i pc)
     cases b
     exact s.schedule.halt a
 
+theorem execution (run : Provider.Execution graph policy oracle (Machine.frame q args) [] m state
+    (.returned ok slots) mem final) :
+    ∃ pc events, Actual graph q policy (entrySlots q args) pc slots events ∧ q.code[pc]? = some (.ret ok) := by
+  obtain ⟨pc,prior,ret⟩ := run.history (supplied := fun _ _ _ _ => True) (by unfold Provider.Supplies; intros; trivial)
+  obtain ⟨events,path⟩ := traced prior
+  exact ⟨pc,events,path,ret⟩
+
 /-- Apply the prefix theorem to an execution of the real value machine
     with any provider oracle. No assumption about foreign return values. -/
 theorem Valid.returned (valid : Valid s q) (size : args.size = q.decl.args.length)
@@ -274,8 +356,7 @@ theorem Valid.returned (valid : Valid s q) (size : args.size = q.decl.args.lengt
       (.returned ok slots) mem final) :
     ∃ pc i events, Actual s.graph q policy (entrySlots q args) pc slots events ∧
       Authored s q.decl policy (entrySlots q args) i slots events ∧ s.script.forms[i]? = some (.halt ok) := by
-  obtain ⟨pc,prior,ret⟩ := run.history (supplied := fun _ _ _ _ => True) (by unfold Provider.Supplies; intros; trivial)
-  obtain ⟨events,path⟩ := traced prior
+  obtain ⟨pc,events,path,ret⟩ := execution run
   obtain ⟨i,at_,story⟩ := valid.prefix (by simp [entrySlots,Proc.slots,size]) path
   exact ⟨pc,i,events,path,story,valid.exit at_ ret⟩
 

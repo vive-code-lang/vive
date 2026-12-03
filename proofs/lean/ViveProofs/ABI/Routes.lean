@@ -49,6 +49,20 @@ def certify (src : Origin p r) (mode : CallPlan.Mode) : Except String (Route src
   return ⟨product,emitted,core,admitted,
     ← Inputs.prepare p.checked.types src.fn core (r.host product.entry)⟩
 
+/-- The emitted declarations keep the source site when a shared
+helper receives a unit-local spelling. A match proposes its declared
+shape to the independent contract checker. -/
+def Route.hints {src : Origin p r} (c : Route src mode) : Results.Hints := fun name => do
+  let some d := c.product.declarations.find? (fun d => d.procedure.any (·.name == name))
+    | throw "missing emitted declaration"
+  let some f := p.checked.functions.find? (fun f =>
+    d.header.file == some f.path && d.header.number == f.decl.name.line && d.header.column == f.decl.name.column)
+    | throw "missing retained declaration site"
+  return Results.Schema.ofSignature (← signature p.checked.types f)
+
+def Route.results {src : Origin p r} (c : Route src mode) :=
+  Results.read c.result.graph c.product.entry c.result.layout c.hints
+
 structure Both (p : Surface.Program) (r : Request) where
   source : Origin p r
   inlineRoute : Route source .inline

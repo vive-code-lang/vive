@@ -54,7 +54,7 @@ private theorem accepted {r : WordRelation} (found : r.holds x.toNat y.toNat)
   · exact ⟨_,_,_,left,right,e,.inl ⟨found,y⟩⟩
   · exact ⟨_,_,_,left,right,e,.inr ⟨opposite found,n⟩⟩
 
-private theorem Pair.outcome (h : Pair p cmp a b y n)
+theorem Pair.outcome (h : Pair p cmp a b y n)
     (left : readArg slots a = .ok x) (right : readArg slots b = .ok v) :
     p.Decides slots (if cmp.eval x v then y else n) := by
   have result := cmp.edge_sound x v

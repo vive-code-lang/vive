@@ -27,6 +27,19 @@ done: return ok
 end
 
 proc mark_bits in src:bytes dst:mutbytes seed:word start:word ok = err =
+  call mark_columns src dst seed start ?
+  return ok
+end
+
+proc mark_pair in src:bytes dst:mutbytes seed:word start:word ok = err =
+  locals sum:word
+  call mark_columns src dst seed start ?
+  bytes.read sum dst 0 u64le ?
+  call mark_columns src dst sum start ?
+  return ok
+end
+
+private proc mark_columns in src:bytes dst:mutbytes seed:word start:word ok = err =
   locals bit:word x:word flag:word value:word acc:word
   set bit start
   set acc seed
@@ -352,6 +365,36 @@ head: lt i stop else done
   jump head
 done: return ok
 end
+
+fn split_ratio(src:bytes, rhs:bytes, edit dst:mutbytes, count:word, base:word)
+  for i in 0..count
+    raw = src.u64le[8 *% i]
+    divisor = rhs.u64le[8 *% i]
+    let x y:f64
+    fp.from_bits x raw
+    fp.from_bits y divisor
+    x = x / y
+    dst.u64le[8 *% i] = x.bits
+    dst.u32be[base +% 4 *% i] = raw >> 32
+
+fn scaled_counts(src:bytes, edit dst:mutbytes, count:word)
+  for i in 0..count
+    n = src.u32le[4 *% i]
+    ticks = n & 127
+    let x y:f64
+    fp.of_word x n
+    fp.of_word y ticks
+    x = x + y * 0.5
+    dst.u64le[8 *% i] = x.bits
+
+static for (name, mask) in [(exact_count, 0x1fffffffffffff), (rounded_count, 0xffffffffffffffff)]
+  fn name(src:bytes, edit dst:mutbytes, count:word)
+    for i in 0..count
+      raw = src.u64le[8 *% i]
+      n = (raw & mask) +% 1
+      let value:f64
+      fp.of_word value n
+      dst.u64le[8 *% i] = value.bits
 
 fn wide_root(src:bytes, edit dst:mutbytes, count:word)
   for i in 0..count

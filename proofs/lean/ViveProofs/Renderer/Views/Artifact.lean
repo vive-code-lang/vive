@@ -1,0 +1,84 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ViveProofs.Renderer.Views.Preflight
+import ViveProofs.Renderer.Views.Group.Execution
+import ViveProofs.Renderer.Optimization
+
+/-! Connect a typed worker to the source graph through the public
+    wrapper and the existing optimizer validator. The symbol comes
+    from the call in the actual emitted definition. -/
+namespace ViveProofs.Renderer.Views
+open Vive Vive.Core Reference Native
+open Compiler.Rendered (Request Path)
+open Renderer.Optimization (Completed)
+open FrameOccupancy.Composition (Inputs)
+
+abbrev Artifact (r : Request) (source : Checked) (name : String) (origin : Checked := source) :=
+  Compiler.Rendered.Views.Artifact r source name (r.emit origin name)
+
+def inspect (req : Request) (source : Checked) (root : String) (origin : Checked := source) : Result (Artifact req source root origin) := do
+  let e ← certify req source root origin
+  let optimized := Thunk.mk fun _ => do
+    let (selected,_) ← source.reachableNamed root
+    return (← req.prepare selected root).lowering.graph
+  Compiler.Rendered.Views.inspect e optimized
+
+variable {result : Renderer.Optimization.Observation}
+variable {source graph : Checked} {root : String} {policy : RunPolicy} {m final : Memory} {values : Slots}
+
+theorem completed_path (path : Path source root graph) (orig : source.findProc? root = some q)
+    (worker : graph.findProc? root = some t) (inputs : Inputs source.records q.decl values) :
+    Completed source q policy values m result final ↔ Completed graph t policy values m result final := by
+  cases path with
+  | direct => cases Option.some.inj (orig.symm.trans worker); rfl
+  | optimized h => exact Renderer.Optimization.completed_certificate h orig worker inputs
+
+namespace Artifact
+variable (a : Artifact req source root origin) {args out : C.Views.Slots}
+
+def represents (a : Artifact req source root origin) (ok : Bool) (slots : C.Views.Slots) (result : Optimization.Observation)
+    (m : Reference.Memory) :=
+  ∃ s, Compiler.Optimization.observed a.image.proc.decl.args.length (.returned ok s) = result ∧
+    Typed.Parameters a.graph.records a.image.proc.decl (a.image.proc.decl.liveOnExit ok) s ∧
+    Storage a.image.definition.worker.vars.length m s slots
+
+structure Entry (a : Artifact req source root origin) (m : Reference.Memory) (args : Reference.Slots) (values : C.Views.Slots) : Prop where
+  original : Inputs source.records a.original.decl args
+  target : Inputs a.graph.records a.image.proc.decl args
+  holds : Storage a.image.definition.worker.params.length m args values
+
+theorem source_to_c (e : a.Entry m values args) (run : Completed source a.original policy values m result final) :
+    ∃ fuel status slots, C.Views.Program.invoke a.product.unit.definitions a.header.wrapper.target fuel args m.regions = .returned status slots final.regions ∧
+      a.represents status slots result final ∧ Interleaving.Confined (footprint a.image.definition.worker.params args) m final := by
+  obtain ⟨fuel,res,ran,seen⟩ := (completed_path a.path a.selected a.image.found e.original).mp run
+  obtain ⟨_,typed⟩ := a.typed
+  have agree := Group.validated (policy := policy) a.image typed e.target e.holds fuel
+  rw [ran] at agree
+  cases c : C.Views.Program.invoke a.product.unit.definitions a.header.wrapper.target fuel args m.regions <;> rw [c] at agree
+  case running => contradiction
+  case undefined => contradiction
+  case returned status slots heap =>
+    obtain ⟨logical,_,reply,promised,rfl,held,edit⟩ := agree
+    cases reply
+    exact ⟨fuel,status,slots,c,⟨logical,seen,promised,held⟩,edit⟩
+
+theorem c_to_source (e : a.Entry m values args) (policy : RunPolicy)
+    (run : C.Views.Program.invoke a.product.unit.definitions a.header.wrapper.target fuel args m.regions = .returned status out heap) :
+    ∃ result final, Completed source a.original policy values m result final ∧
+      heap = final.regions ∧ a.represents status out result final ∧ Interleaving.Confined (footprint a.image.definition.worker.params args) m final := by
+  obtain ⟨_,typed⟩ := a.typed
+  have agree := Group.validated (policy := policy) a.image typed e.target e.holds fuel
+  rw [run] at agree
+  obtain ⟨logical,final,ran,promised,rfl,held,edit⟩ := agree
+  exact ⟨_,final,(completed_path a.path a.selected a.image.found e.original).mpr ⟨fuel,_,ran,rfl⟩,
+    rfl,⟨logical,rfl,promised,held⟩,edit⟩
+
+theorem defined (e : a.Entry m values args) (policy : RunPolicy) (fuel : Nat) :
+    C.Views.Program.invoke a.product.unit.definitions a.header.wrapper.target fuel args m.regions ≠ .undefined := by
+  obtain ⟨_,typed⟩ := a.typed
+  have agree := Group.validated (policy := policy) a.image typed e.target e.holds fuel
+  intro failed
+  rw [failed] at agree
+  exact agree
+
+end Artifact
+end ViveProofs.Renderer.Views

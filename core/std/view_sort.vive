@@ -1,0 +1,68 @@
+import three_way_partition.vive
+import order_policy.vive
+import indexed_sort.vive
+
+places: word
+places child:mutview<T>
+
+namespace view
+
+private fn compare_at<T:ord> edit child val a b -> order
+  let left right:T
+  view.read left child a ?
+  view.read right child b ?
+  x = &left
+  y = &right
+  ref.cmp order x y
+
+# Read and validate both complete records before writing either.
+private fn swap_at<T>(child, val a b)
+  let left right:T
+  view.read left child a ?
+  view.read right child b ?
+  view.write child a right ?
+  view.write child b left ?
+
+private fn sift<T:ord> edit child val base start stop
+  expand IndexedSift(view_compare_at, view_swap_at)
+
+private fn heap<T:ord> edit child val base end
+  expand IndexedHeap(view_swap_at)
+
+arithmetic wrapping
+
+private fn insertion<T:ord> edit child val base end probing -> complete
+  expand IndexedInsertion(view_compare_at, view_swap_at)
+
+private fn pivot<T:ord> edit child val first mid last -> pivot
+  expand IndexedPivot(view_compare_at)
+
+private fn partition<T:ord> edit child val base end -> low high
+  let pivot
+  last = end - 1
+  mid = base + ((end - base) >> 1)
+  pivot child base .. ?
+  expand Partition(child, view_compare_at, view_swap_at, base, left, equal, true)
+
+private fn quick<T:ord> edit child val base end limit
+  expand IndexedQuick()
+
+private fn direction<T:ord> edit child val n -> direction
+  expand IndexedDirection(view_compare_at)
+
+fn sort_unstable<T:ord> edit child
+  n = child.len
+  zero = 0
+  if try order_small_partition(n)
+    insertion .. zero n 0 complete ?
+    return
+  direction .. n way ?
+  if way == 0 return
+  if way == 1
+    last = n - 1
+    for i in 0..n >> 1
+      j = last - i
+      swap_at child i j ?
+    return
+  expand IndexedFinish(view_insertion, view_quick)
+  done:

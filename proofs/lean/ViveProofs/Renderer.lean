@@ -2,9 +2,18 @@
 import ViveProofs.Renderer.Floating
 import Vive.Core.Native.ScalarC.Emission
 import ViveProofs.Renderer.Header
+import ViveProofs.Renderer.Shift.Link
+import ViveProofs.Renderer.Product.Emission
+import ViveProofs.Renderer.Rotation
+import ViveProofs.Renderer.Packed
 import ViveProofs.Renderer.Slots
 import ViveProofs.Renderer.Hosted
 import ViveProofs.Renderer.Groups
+import ViveProofs.Renderer.Control
+import ViveProofs.Renderer.Peeling
+import ViveProofs.Renderer.Motion
+import ViveProofs.Renderer.Scope.Preservation
+import ViveProofs.Renderer.Target.Workers
 
 /-!
 # VC-001, VC-003 and VC-016 · Execution of rendered C integer statements

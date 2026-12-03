@@ -100,8 +100,9 @@ theorem formula_eval_of {get : Lookup} (operands : OperandValues homes get slots
     cases res
     obtain ⟨_,lhs,expr⟩ := Option.bind_eq_some.mp expr
     obtain ⟨_,rhs,last⟩ := Option.bind_eq_some.mp expr
-    exact binary_exact (operands x (.head _) lhs left)
-      (operands y (.tail _ (.head _)) rhs right) last
+    cases Option.some.inj last
+    exact binary_exact op (operands x (.head _) lhs left)
+      (operands y (.tail _ (.head _)) rhs right)
   | select op x y t n =>
     obtain ⟨_,left,got⟩ := Result.bind_ok found
     obtain ⟨_,right,got⟩ := Result.bind_ok got

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.ScalarC.Checked
+import Vive.Core.Native.ScalarC.Plain
 import Vive.C.Scalar.Worker
 namespace Vive.Core.Native.ScalarC.Workers
 open Vive.C.Scalar
@@ -15,8 +15,9 @@ def binding (w : Worker) (slot : Nat) : Option Variable :=
 def layout (w : Worker) : Homes :=
   ⟨fun i => (binding w i).map Variable.place, fun _ => false⟩
 
-def storage (ty : Ty) : Option CType :=
-  ty.intDomain?.map fun d => .fixed d.rep
+def storage : Ty → Option CType
+  | .boolean => some .boolean
+  | ty => ty.intDomain?.map fun d => .fixed d.rep
 
 abbrev Signature (q : CheckedProc) (w : Worker) :=
   q.decl.args.map (storage ·.ty) = w.params.map (some ·.ty) ∧
@@ -36,5 +37,9 @@ abbrev ValidDomain (d : IntDomain) := d.rep.lower ≤ d.lo ∧ d.lo ≤ d.hi ∧
 abbrev Types (w : Worker) (op : IntOp) (dst : Nat) (x y : Arg) :=
   ValidDomain op.dst ∧ (op.fn == .cast ∨ op.src = op.dst.rep) ∧
     HasType w dst (.fixed op.dst.rep) ∧ ArgType w op.src x ∧ ArgType w op.src y
+
+abbrev PlainTypes (w : Worker) (op : IntOp) (dst : Nat) (x y : Arg) :=
+  ValidDomain op.dst ∧ Plain.Compatible op ∧ (op.fn.compares → op.dst = .word) ∧
+    HasType w dst (Plain.resultType op) ∧ ArgType w op.src x ∧ ArgType w op.src y
 
 end Vive.Core.Native.ScalarC.Workers

@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Scheduling.Workers.Policy
 import ViveProofs.Scheduling.Workers.Index
+import ViveProofs.Scheduling.Workers.Location
+import ViveProofs.Scheduling.Workers.Agreement
 import ViveProofs.Scheduling.Scope.Windows.Frontend
 
 namespace ViveProofs.Scheduling.Workers
@@ -10,6 +12,28 @@ open Scope.Windows (Target)
 /-- A worker reachable under this access mode has a checked source body
     and no path to a scope, a declared grant or an external spawn grant. -/
 def Safe (m : CheckedModule) (k : Key) := Accepted (index m) (ValidWorker m.types) k ∧ ¬Effects.NeedsSpawn m k.1
+
+private theorem localScope (found : checkedStatements fn = some xs) (has : Effects.Generation.InBlock xs) :
+    Effects.Generation.LocalScope fn := by
+  unfold checkedStatements functionDecl at found
+  cases shape : fn.decl.value <;> rw [shape] at found
+  case function d =>
+    dsimp only at found
+    cases body : d.body <;> rw [body] at found <;> cases found
+    exact ⟨d,shape,by rw [body]; exact has⟩
+  all_goals
+    cases found
+    change Effects.Generation.InBlock #[] at has
+    simp [Effects.Generation.InBlock] at has
+
+/-- The transitive authority result excludes nested task scopes even
+    in branches never taken by the worker. -/
+theorem Safe.no_scope (h : Safe m k) (row : (index m)[k.1]? = some f) (body : checkedStatements f = some xs) :
+    ¬Effects.Generation.InBlock xs := by
+  intro has
+  obtain ⟨mem,name⟩ := indexed m row
+  have local_ := localScope body has
+  exact h.2 ⟨_,.here,.inr ⟨f,mem,name,.inl local_⟩⟩
 
 def SafeFrom (m : CheckedModule) (root : Key) := ∀ k, Chain (index m) root k → Safe m k
 
@@ -54,39 +78,35 @@ theorem scope_workers (effects : Effects.CheckedEffects units pub m) (ok : valid
   have safe := from_root effects closed seed
   exact ⟨name,target,safe⟩
 
-/-- Each selected worker and its callees have the source, formal and result
-    checks made at the module's validation phase. The inferred invocation
-    targets still agree at each site in the returned function. -/
+/-- Every child and foreground target has a closed, effect-free
+    traversal under the returned module’s own type and binding tables. -/
 theorem frontend_workers (ok : Frontend.admit graph provider opts = .ok front) (member : f ∈ front.checked.functions)
     (body : checkedStatements f = some xs) (site : Scope.Within xs group raw) :
-    ∃ m plan edit, Effects.Same m front.checked ∧ Scope.Parsed group raw plan ∧
-      ((partition? plan).isSome → edit = true) ∧ Launches m f plan edit := by
-  obtain ⟨m,validated,effects,same⟩ := (Effects.ordinary_frontend ok (Effects.ordinary_of_member ok member)).validation
-  obtain ⟨parent,pm,eq,_⟩ := same.member member
-  have before : checkedStatements parent = some xs := by
-    change checkedStatements (Effects.bodyView parent) = some xs
-    rw [eq]
-    exact body
-  obtain ⟨plan,edit,parsed,partition,workers⟩ := scope_workers effects validated pm before site
-  refine ⟨m,plan,edit,same,parsed,partition,?_⟩
-  change Launches m (Effects.bodyView f) plan edit
-  rw [←eq]
-  exact workers
-
-private theorem same_needs (same : Effects.Same m out) : Effects.NeedsSpawn m name ↔ Effects.NeedsSpawn out name :=
-  same.bodies.required.trans (Effects.external_agreement m.types out.types out (fun _ _ => by rw [same.signatures]))
+    ∃ plan edit, Scope.Parsed group raw plan ∧ ((partition? plan).isSome → edit = true) ∧ Launches front.checked f plan edit :=
+  scope_workers (Effects.frontend_effects ok) (frontend_validated ok) member body site
 
 /-- No worker target of an admitted scope reaches a source of spawn
     authority in the returned module's call graph. -/
 theorem frontend_worker_pure (ok : Frontend.admit graph provider opts = .ok front) (member : f ∈ front.checked.functions)
     (body : checkedStatements f = some xs) (site : Scope.Within xs group raw) (plan : Scope.Parsed group raw s)
     (worker : w ∈ s.workers) (target : Target f w.call name) : ¬Effects.NeedsSpawn front.checked name := by
-  obtain ⟨m,s',edit,same,p,_,workers⟩ := frontend_workers ok member body site
+  obtain ⟨s',edit,p,_,workers⟩ := frontend_workers ok member body site
   have source := (Scope.scope_iff (path := f.path)).mpr plan
   have actual := (Scope.scope_iff (path := f.path)).mpr p
   cases Except.ok.inj (source.symm.trans actual)
   obtain ⟨n,found,safe⟩ := workers w worker
   cases CallTarget.procedure.inj (Option.some.inj (target.symm.trans found))
-  exact fun req => safe.worker.2 ((same_needs same).mpr req)
+  exact safe.worker.2
+
+/-- Resolve a scope identified in the original source before applying
+    the transitive policy of the returned checked worker table. -/
+theorem source_workers (ok : Frontend.admit graph provider opts = .ok front)
+    (published : Effects.Link.Published graph provider opts u d f front.checked row fn)
+    (body : f.body = .statements xs) (site : Scope.Within xs group raw) :
+    ∃ mapped plan edit, Effects.Link.Renaming graph provider opts u f raw mapped ∧ Scope.Parsed group mapped plan ∧
+      ((partition? plan).isSome → edit = true) ∧ Launches front.checked row plan edit := by
+  obtain ⟨_,mapped,checked,hit,rel⟩ := source_group published body site
+  obtain ⟨plan,edit,parsed,mode,workers⟩ := frontend_workers ok published.member checked hit
+  exact ⟨mapped,plan,edit,rel,parsed,mode,workers⟩
 
 end ViveProofs.Scheduling.Workers

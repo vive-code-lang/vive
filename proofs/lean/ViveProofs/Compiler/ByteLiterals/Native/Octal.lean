@@ -17,10 +17,10 @@ private def magnitude (a b c : Char) :=
 def Octet (a b c : Char) (byte : UInt8) :=
   digit a 4 ∧ digit b 8 ∧ digit c 8 ∧ magnitude a b c = byte.toNat
 
-private def octet? (a b c : Char) : Option UInt8 :=
+def octet? (a b c : Char) : Option UInt8 :=
   if digit a 4 ∧ digit b 8 ∧ digit c 8 then some (magnitude a b c).toUInt8 else none
 
-private theorem octet_iff : octet? a b c = some byte ↔ Octet a b c byte := by
+theorem octet_iff : octet? a b c = some byte ↔ Octet a b c byte := by
   unfold octet? Octet
   split
   · rename_i bounds

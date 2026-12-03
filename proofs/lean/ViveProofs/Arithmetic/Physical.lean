@@ -24,7 +24,7 @@ theorem AtPhysicalFrame.of_active (typed : Typing.WellTyped p root notes)
   ⟨active.position.reached, _, (Typed.site typed active.position.reached).1, active.physical⟩
 
 theorem AtPhysicalFrame.of_prefix (typed : Typing.WellTyped p root notes)
-    (dispatch : Typed.Dispatch p root notes policy) (concrete : Typed.Instantiated p root notes)
+    (dispatch : Typed.Dispatch p root notes) (concrete : Typed.Instantiated p root notes)
     (preserves : Typed.Preservation p root notes)
     (lookup : p.findProc? root = some q) (inputs : FrameOccupancy.Composition.Inputs p.records q.decl args)
     (host : Provider.Supplies p oracle (Typed.Reply p.records))
@@ -34,7 +34,7 @@ theorem AtPhysicalFrame.of_prefix (typed : Typing.WellTyped p root notes)
   exact .of_active typed act
 
 theorem AtPhysicalFrame.of_reachable (typed : Typing.WellTyped p root notes)
-    (dispatch : Typed.Dispatch p root notes policy) (concrete : Typed.Instantiated p root notes)
+    (dispatch : Typed.Dispatch p root notes) (concrete : Typed.Instantiated p root notes)
     (preserves : Typed.Preservation p root notes)
     (lookup : p.findProc? root = some q) (inputs : FrameOccupancy.Composition.Inputs p.records q.decl args)
     (run : Reference.Reachable p policy q args m f.proc f.pc f.slots) :

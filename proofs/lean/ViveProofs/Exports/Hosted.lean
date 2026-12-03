@@ -95,4 +95,14 @@ theorem source_iff (host : Supplies (catalog s.graph) (responses service)) (boun
         (Exports.arguments proof.call.inputs xs) m proof.call.inputs.length ok bits := by
   simpa only [AnswerWith, Specification.completed_iff s.whole] using selected_iff proof host bound good dstReady
 
+/-- Public observation on the physical graph, with every original copy
+    of the loop labels and their C continuations. -/
+theorem source_physical_iff (host : Supplies (catalog s.graph) (responses service)) (bound : Carriers proof.call.inputs xs)
+    (good : valid proof.call.inputs xs) (dstReady : Writable proof.call.adapter.result dst caller) :
+    (∃ fuel out, Renderer.Control.physicalExport proof.product service xs dst caller fuel start = (.returned ok out,final) ∧
+      hostResult dst ok out = bits) ↔
+      AnswerWith (serviceOracle s.graph service) start final s.whole.meaning root policy
+        (Exports.arguments proof.call.inputs xs) m proof.call.inputs.length ok bits := by
+  simpa only [Returns,run,Renderer.Control.export_iff] using source_iff proof host bound good dstReady
+
 end ViveProofs.Exports.Hosted

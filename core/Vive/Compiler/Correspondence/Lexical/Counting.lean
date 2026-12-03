@@ -23,7 +23,7 @@ def Places.layout (p : Places) (name : String) (d : Domain) (inside : Bool) (out
   (.named name,i)::(.cursor,i)::(.limit,⟨[p.limit],d⟩)::outer
 
 def entered (n : String) (bound : Scalar) (out : Edges) : Reify (setup n bound) out.resolve :=
-  Reify.scalar bound (f := fun vars w => captured n [0] vars (Packet.atom w)) fun vars _ w =>
+  Reify.scalar bound (f := fun vars w => captured n [0] vars (Packet.atom w)) (fun _ => rfl) fun vars _ w =>
     .ok ⟨out.resolve (captured n [.lit 0] vars (Packet.atom w)),fun v _ => by
       cases w with
       | none => rfl
@@ -31,7 +31,7 @@ def entered (n : String) (bound : Scalar) (out : Edges) : Reify (setup n bound) 
         simp only [captured,optional,Packet.atom_some,Option.map_some,Edges.resolve,Sum.elim_inl,Destination.eval]; rfl⟩
 
 def advanced (n : String) (out : Edges) : Reify (advance n) out.resolve :=
-  Reify.scalar increment (f := fun vars i => move n vars (Packet.atom i)) fun vars _ i =>
+  Reify.scalar increment (f := fun vars i => move n vars (Packet.atom i)) (fun _ => rfl) fun vars _ i =>
     .ok ⟨out.resolve (move n vars (Packet.atom i)),fun v _ => by
       cases i with
       | none => rfl
@@ -47,9 +47,9 @@ def latch (w : Worker) (known : Knowledge w.proc) (name : String) (layout : Layo
     return ⟨.of pos,r.down⟩
   | none =>
     return ⟨{},by
-      intro _ _ _ _ _ _ _
+      intro _ _ _ _ _ _ _ _
       apply Follows.tracks
-      rintro _ _ _ ⟨⟨_,_,bad,_⟩,_⟩
+      rintro _ _ _ ⟨⟨_,_,_,bad,_⟩,_⟩
       cases bad⟩
 
 def stop (tail : Destination) := tail.nested.nested.nested

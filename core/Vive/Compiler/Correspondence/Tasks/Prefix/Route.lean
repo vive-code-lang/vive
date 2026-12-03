@@ -40,23 +40,32 @@ structure Exit where
   row : Homes
 
 /-- A finite path of checked preflight instructions leading to one
-    ordinary call. Every failed guard reaches a refusal return. -/
-inductive Route (proc : CheckedProc) (call : Exit) : Nat → Homes → List Test → Prop where
-  | call (site : proc.code[call.pc]? = some (.step (.call call.name [] call.args []) call.yes call.no)) :
-    Route proc call call.pc call.row []
+    designated instruction. Every failed guard reaches a refusal return. -/
+inductive Walk (proc : CheckedProc) (goal : Nat) (landing : Homes) (end_ : Instr) : Nat → Homes → List Test → Prop where
+  | arrived (site : proc.code[goal]? = some end_) : Walk proc goal landing end_ goal landing []
   | set (site : proc.code[pc]? = some (.step op yes no)) (write : Write row op dst term)
-      (next : Route proc call yes (row.set! dst (some (.value term))) tests) : Route proc call pc row tests
+      (next : Walk proc goal landing end_ yes (row.set! dst (some (.value term))) tests) : Walk proc goal landing end_ pc row tests
   | check (site : proc.code[pc]? = some (.step (.cmp .le a b) yes no)) (reject : proc.code[no]? = some (.ret false))
       (lhs : operand row a = some x) (rhs : operand row b = some y)
-      (next : Route proc call yes row tests) : Route proc call pc row (⟨x,y⟩ :: tests)
+      (next : Walk proc goal landing end_ yes row tests) : Walk proc goal landing end_ pc row (⟨x,y⟩ :: tests)
+
+theorem Walk.site (walk : Walk q pc row ins i src tests) : q.code[pc]? = some ins := by
+  induction walk <;> assumption
+
+theorem Walk.width (walk : Walk q pc row ins i src tests) : row.size = src.size := by
+  induction walk <;> simp_all
+
+abbrev Route (proc : CheckedProc) (call : Exit) :=
+  Walk proc call.pc call.row (.step (.call call.name [] call.args []) call.yes call.no)
 
 theorem Route.site {call : Exit} (h : Route proc call pc homes tests) :
-    proc.code[call.pc]? = some (.step (.call call.name [] call.args []) call.yes call.no) := by
-  induction h <;> assumption
+    proc.code[call.pc]? = some (.step (.call call.name [] call.args []) call.yes call.no) := Walk.site h
 
 structure Reached (q : CheckedProc) (pc : Nat) (row : Homes) where
   exit : Exit
   tests : List Test
   route : Route q exit pc row tests
+
+theorem Route.width {call : Exit} (path : Route proc call pc homes tests) : call.row.size = homes.size := Walk.width path
 
 end Vive.Compiler.Correspondence.Tasks.Prefix

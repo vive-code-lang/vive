@@ -13,54 +13,6 @@ an ordinary body, including cleanup on an early return.
 namespace Vive.Compiler.Correspondence.Marked.Counted
 open Core Reference Body
 
-private theorem choose (seen : Arrives env values (.test t fun b => if b then y else n) trace) :
-    Arrives env values y trace ∨ Arrives env values n trace := by
-  cases seen with
-  | test val tail =>
-    rename_i bit
-    cases bit
-    · exact .inr tail
-    · exact .inl tail
-
-private theorem guard (seen : Arrives env values (Domain.guard bounds v y n) trace) :
-    Arrives env values y trace ∨ Arrives env values n trace := by
-  unfold Domain.guard Domain.select at seen
-  by_cases lo : bounds.lower = 0 <;> by_cases hi : bounds.upper = UInt64.ofNat (2^64-1)
-  · simp only [lo,hi,if_true] at seen
-    exact .inl seen
-  · simp only [lo,hi,if_true,if_false] at seen
-    exact choose seen
-  · simp only [lo,hi,if_true,if_false] at seen
-    exact choose seen
-  · simp only [lo,hi,if_false] at seen
-    exact (choose seen).elim choose Or.inr
-
-private theorem settled (seen : Arrives env values (settle ports index pending mode) trace) : False := by
-  induction pending generalizing index mode trace with
-  | nil => cases mode <;> cases seen
-  | cons _ _ ih =>
-    cases seen with
-    | call _ _ tail =>
-      cases mode with
-      | trap => exact ih tail
-      | error _ => exact (guard tail).elim (fun x => ih x) (fun x => ih x)
-
-private theorem reached (seen : Arrives env values (Script.protocol ports index script) trace) :
-    Evaluates env script trace (.again values) := by
-  induction script generalizing trace index with
-  | unsupported => cases seen
-  | stop x =>
-    cases x with
-    | success | output => cases seen
-    | cleanup => exact (settled seen).elim
-    | again refs => cases seen; exact .stop
-  | call _ _ _ ih =>
-    cases seen with
-    | call target given rest => exact .call target given (ih _ rest)
-  | test _ _ ih =>
-    cases seen with
-    | test value rest => exact .test value (ih _ rest)
-
 /-- A sequence of complete transfers followed by the final observation,
 each interpreted with the input words and replies of its own phase. -/
 inductive Performs (plan : Plan) (point : Observation) : Bool → Slots → List Exchange → Prop where
@@ -73,9 +25,9 @@ inductive Performs (plan : Plan) (point : Observation) : Bool → Slots → List
       Performs plan point initial slots (before ++ tail)
 
 structure Validation (p : Checked) (q : CheckedProc) (pos : Nat) (empty : List Nat) (plan : Plan) : Prop where
-  initial : PhaseCheck (some p) q 0 (vacancies q) (some ⟨pos,empty,plan.cursor,true⟩)
+  initial : PhaseCheck (some p) q 0 (vacancies q) (some (.counted pos empty plan.cursor true))
     (plan.initial.script.protocol plan.initial.ports 0)
-  round : PhaseCheck (some p) q pos empty (some ⟨pos,empty,plan.cursor,false⟩)
+  round : PhaseCheck (some p) q pos empty (some (.counted pos empty plan.cursor false))
     (plan.round.script.protocol plan.round.ports 0)
 
 variable {policy : RunPolicy}
