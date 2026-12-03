@@ -1,48 +1,41 @@
 # Native Core programs
 
-Run commands in this guide from `core/`. For maintained performance comparisons, use the [benchmark suite](../../../benchmarks/README.md) from the repository root. Fixture-specific guides below retain their own qualification boundaries.
-
-Reproduce the observed native fixture and compare it with the reference interpreter:
+The [native fixture](check.py) compares generated executables with the reference interpreter on the same inputs. It also compares their observations with independent expectations. Start in `core/` with the [pinned Lean toolchain](../../README.md#try-it), Python 3.11+ and Clang installed.
 
 ```sh
-lake build nativeC
+lake build vive nativeC
 CC=clang python3 bench/native/check.py
 ```
 
-The failure tests intercept thread creation and allocation. Linux wraps
-symbols at link time. On macOS, the test renames the calls when compiling
-the generated C and runtime. Its forwarding host still calls libc.
-The ordinary native comparisons use neither mechanism.
+The runner builds in a temporary directory. On success it exits 0 and reports the matching runs and rejected programs, followed by checks of thread creation, default-build exit status, allocation refusal under link-time optimization and a callable C export. The failure fixtures intercept allocation and thread creation using link-time wrappers on Linux and renamed calls on macOS. The other comparisons use the ordinary host.
 
-For manual compilation and export commands, use the [native manual](../../tools/native.md).
+## Inspect one transaction
+
+The [service](../../examples/service.vive) submits a transaction and reconciles its outcome if the acknowledgment is lost. From `core/`, emit an observed worker and enable the same observation mode when compiling its runtime.
+
+```sh
+work=$(mktemp -d)
+.lake/build/bin/nativeC --observe examples/service.vive > "$work/service.c"
+clang -O2 -std=c11 -pthread -DVIVE_OBSERVE=1 -Iruntime \
+  "$work/service.c" runtime/runtime.c -o "$work/service"
+"$work/service" --lost-ack
+.lake/build/bin/nativeC reference examples/service.vive --observe --lost-ack
+```
+
+Both JSON objects report `"status":"ok"`, `transaction.applied` equal to 1 and a single `finish` receipt for transaction 17. Compare the fields by name. With `--cancel` the service cancels before submission, so it records zero applications and an `abort` receipt. With `--undelivered` it reconciles an unapplied submission. The observed executable exits 0 on either checked return and reports the language outcome in `status`. The default executable exits 0 on `ok` and 1 on `err`.
 
 ## Calling a Core procedure from C or Rust
 
-See the [callable export example and caller contract](../../tools/native.md#calling-a-core-procedure-from-c-or-rust).
+The [native manual](../../tools/native.md#calling-a-core-procedure-from-c-or-rust) gives the export command and caller contract. The [buffer export](export-buffer.vive) exercises caller-owned data at that boundary. Use the [batch export fixture](../multi-export/README.md) to check per-entry grants when emitting several C symbols.
 
 ## Resource libraries
 
-| Import | Native host |
+| Import | Fixture behavior |
 | --- | --- |
-| `channel` | One capacity-one word FIFO. Blocking sends and receives park on a condition variable. Try operations and peer closure take checked return edges. The host records sent, received and discarded words. |
-| `publication` | A writer releases a value and a reader acquires it before reading. The standalone host reads ticket zero and accepts seven publications, as in the three-bit reference instance. |
-| `transaction` | An in-process adapter supplies transaction 17, delivery, acknowledgment and a definitive reconciliation answer. Its output counts applications and records the terminal receipt. |
+| `channel` | A one-word FIFO parks blocking senders and receivers on a condition variable. Its trace records sends, receives and discards. Try operations can take different return edges under different schedules. Use `--channel-io-error` to exercise transport refusal. |
+| `publication` | The writer releases a value and the reader acquires it. The standalone host reads ticket zero and accepts seven publications, matching the three-bit reference fixture. |
+| `transaction` | The in-process adapter supplies transaction 17, delivery, acknowledgment and a reconciliation answer. It records applications and the terminal receipt. |
 
-The default native executable exits 0 on `ok` and 1 on `err`. It keeps one pending FIFO word and frees buffers without retaining release receipts. Build with `-DVIVE_OBSERVE=1` to retain execution histories and print JSON. Apply this flag to both the generated program and `runtime/runtime.c`. In this mode every checked return exits 0, and the JSON carries the language status.
+The entry's grants determine which library histories appear in the JSON alongside bank IDs, allocations, releases, saved scalars and result words. Use `--allocation-fails` or `--deny BANK EPOCH` to exercise a heap refusal. A blocking fork that cannot create a thread exits with host status 70. A pure heap fork can fall back to serial execution.
 
-The program’s entry declares its host grants. Observation output includes histories for each granted library, as well as return status, bank identity, allocations, releases, saved scalars and result words. With `--lost-ack`, the service reports one application and one finish receipt. With `--cancel`, cancellation before submission produces zero applications and one abort receipt. `--undelivered` exercises an unapplied submission and `--channel-io-error` forces transport refusal.
-
-Unsigned word arithmetic wraps. An out-of-bounds load, store or copy takes the program’s error edge. Allocation and growth can fail on size overflow, allocator refusal, or an injected `--allocation-fails` or `--deny BANK EPOCH`. Scoped views check the extent once before the first access. The Lean theorem `static_cleanup_correct` validates the statically selected releases, and `NativeViews.schedules_refine` validates the serialized native order of disjoint scoped views.
-
-The Lean theorem covers every finite execution of the modeled machine. The differential suite runs actual generated binaries against the reference interpreter and independent expected observations. Different native thread schedules can produce different outcomes in programs that use try operations. Underlying C, the allocator and pthreads are trusted. If a blocking fork cannot start a thread, the host exits with status 70. A pure heap fork can use its serial fallback. The host also needs enough stack and bookkeeping memory.
-
-Linux x86-64, Clang 18.1.3, stripped dynamically linked executables:
-
-| Program | Default ELF | Default `.text` | Observed ELF | Observed `.text` |
-| --- | ---: | ---: | ---: | ---: |
-| `chain.vive` | 14,608 B | 2,440 B | 14,640 B | 2,971 B |
-| `service.vive` | 14,712 B | 2,912 B | 18,840 B | 3,883 B |
-
-Compile the generated C with `clang -Os -std=c11 -pthread -s -Iruntime PROGRAM.c runtime/runtime.c -o PROGRAM` and inspect `.text` with `size -A PROGRAM`. For the observed build add `-DVIVE_OBSERVE=1`. In a separate FIFO run, 8,194 successful sends, 8,193 receives and one discarded word made zero direct runtime allocation calls in the default build. Thread-library allocations were outside that count.
-
-[Ordinary throughput and binary measurements](../ordinary/RESULTS.md) · [Collection comparisons](../collections/RESULTS.md)
+The [Core model](../../DESIGN.md#implementation-boundary) covers static release selection and serialized scheduling of disjoint views. These fixtures exercise generated C with the host allocator and pthread implementation. For recorded Linux x86-64 executable sizes and allocation counts, see the [Clang 18 fixture report](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/core/bench/native/README.md#resource-libraries). For a new throughput comparison, choose a workload from the [benchmark suite](../../../benchmarks/README.md).

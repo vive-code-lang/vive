@@ -2,7 +2,36 @@
 
 `utf8_validate` reads a shared byte view. It returns the number of valid bytes on success. On failure it returns the offset of the malformed scalar and the length that Rust reports through `Utf8Error::error_len`. Zero in that second output denotes an incomplete final scalar. The ASCII loop scans up to 32 bytes at a time within the supplied view. Multibyte validation excludes overlong sequences, surrogate code points and values above U+10FFFF. [Library source](../../std/utf8.vive) · [Scalar range proofs](Scalars.lean)
 
-`utf8_string_from_bytes` validates before allocating. It copies valid input into an immutable `Utf8String`, which stores a private `PackedBytes`. A reader can query its byte length, test character boundaries and write the original bytes into a checked destination. Invalid input and a refused allocation return no string. An insufficient destination stays unchanged. Rust's `str::from_utf8` returns a borrowed view. Rust's `String::from_utf8` takes an existing byte vector and returns it on validation failure. Those ownership transfers are outside this implementation. [Rust 1.88 validation](https://doc.rust-lang.org/1.88.0/std/str/fn.from_utf8.html) · [Rust 1.88 owned conversion](https://doc.rust-lang.org/1.88.0/std/string/struct.String.html#method.from_utf8)
+## Choose who owns the bytes
+
+| Input and call | On success | On malformed input |
+| --- | --- | --- |
+| Shared bytes, `utf8_validate` | Return the valid byte count. | Return the valid prefix length and error length. |
+| Shared bytes, [`utf8_from_bytes`](../utf8-borrow/README.md) | Return a validated view anchored to the caller’s descriptor. | Return the valid prefix length and error length. |
+| Shared bytes, `utf8_string_from_bytes` | Copy into a new `Utf8String`. The source stays with the caller. | Refuse before allocating. Allocation refusal also leaves the result vacant. |
+| Owned `ByteVector`, [`utf8_string_from_byte_vector`](../utf8-owned-bytes/README.md) | Transfer the buffer to the string. `utf8_string_into_bytes` transfers it back. | Return the original vector and the two error fields. |
+
+An owned string stores its initialized octets in a [byte vector](../../std/byte_vector.vive). You can [edit the string](../utf8-mutate/README.md) or [borrow a view](../utf8-view/README.md). Closing the last live view permits an overlapping edit. The [text library guide](../../std/coverage/TEXT.md) covers searching, iteration, ASCII operations and UTF-16 conversion.
+
+## Inspect one multibyte scalar
+
+Build the [Core tools](../../README.md#try-it) and run the following from the repository root. The [example](../../spec/examples/utf8-owned-octets.vive) copies `xéy` into a string, selects the half-open byte interval `[1,3)`, and reads the two octets through a shared slice.
+
+<!-- vive:run -->
+```sh
+cd core
+.lake/build/bin/nativeC reference spec/examples/utf8-owned-octets.vive main
+```
+
+```json
+{"status":"ok","result":50089}
+```
+
+The client combines the two bytes as `0xC3A9`, the UTF-8 encoding of `é`. For the model’s scalar range proofs, from `core/` run `lake env lean bench/utf8/Scalars.lean`. For a Rust comparison, use the [view range replay](../utf8-view/README.md) or the [owned transfer replay](../utf8-owned-bytes/README.md).
+
+## Original validation and timing study
+
+At `6110b25923` the final forged-string case in [the original oracle driver](check.py) still declares the earlier `PackedBytes` representation. Its diagnostic is now `unknown record 'PackedBytes'` and its expected privacy diagnostic fails. The saved counts below refer to the original compiler runs.
 
 The Rust 1.88 oracle and native client agreed on 1,362,076 inputs. The corpus includes every Unicode scalar, all byte pairs, invalid continuations, truncation, unaligned starts and 907,991 inputs abutting a protected page. The native client exercised 38,575 owned-string calls, including 1,636 allocation denials. The Reference interpreter agreed on 65 validation results and 490 owned-string outcomes. An external procedure that tried to pack unvalidated bytes into a string was rejected by the checker and the native exporter. The three Lean theorems establish the scalar ranges for accepted two-, three- and four-byte sequences. [Rust oracle](stock.rs) · [Native replay](native.c) · [Reference replay](Reference.lean)
 
@@ -10,8 +39,9 @@ With 65,536 ASCII bytes, validation used 59,451 instructions in Vive, 28,732 in 
 
 The elapsed comparison repeated complete operations on 65,536 resident input bytes. Each owned call allocated and released a fresh string. Across two placements 32 bytes apart, paired median times for checked Vive and Rust were 3.11–3.51 µs and 1.84–2.74 µs for ASCII validation, 56.8–59.1 µs and 50.6–55.5 µs for mixed validation, and 15.6–15.7 µs and 5.04–5.89 µs for owned ASCII copy. Two-byte validation was slower than Rust in one placement and faster in the other. All 36 cells used eight accepted pairs on CPU 78 with sibling 79 idle. These clocks used the same `c6a2bfdc` compiler and native operation objects as the original instruction study. The separate `07792f6d` correctness replay reproduced all Rust and native corpus counts. [Paired elapsed results](results/elapsed.tsv)
 
-From `core`, run `python3 bench/utf8/check.py ISSUER OUT` for the Rust, native and Reference histories and `lean bench/utf8/Scalars.lean` for the scalar range proofs. Run `python3 bench/utf8/cost.py ISSUER OUT` for the three-way native instruction comparison. Each output directory must be new. Use Rust 1.88, Clang 18, ICU 74.2, and the built issuer's Lean libraries on `LEAN_PATH`.
+[Original validation, instruction and elapsed comparison recipes](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/core/bench/utf8/README.md)
 
+## Check the eight-byte validator
 
 The shared validator can accept eight fitted bytes at once. A complete block must start and end on scalar boundaries. The continuation mask checks the required positions for every lead. Four restricted leads additionally check their second byte. A rejected block runs the scalar state machine starting at the same committed position.
 

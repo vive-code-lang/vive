@@ -6,4 +6,15 @@ Rust 1.88 and native Vive agreed on 2,265,840 queries and all 2,313,344 individu
 
 On 65,536 ASCII bytes, a complete reverse character-index traversal took 174.1–174.5 µs in Vive and 91.5 µs in Rust. With mixed text it took 204.2–204.9 µs and 113.7–144.6 µs. The clock includes validation, construction of the owner, iteration, writing every result to the destination, and destruction. Input setup and independent final destination verification are outside the clock. Forty-eight cells each admitted eight pairs on CPU 78 with sibling 79 idle. The reverse ASCII shortcut reduced the isolated loop from 3,932,194 to 3,276,834 instructions on ASCII and from 2,949,154 to 2,830,370 on mixed text. The mixed forward loop increased from 2,465,826 to 2,510,882. Rust used 1,769,500 and 1,171,484 instructions for ASCII and mixed reverse iteration. [Full instruction counts](results/instructions.tsv) · [All paired timings](results/elapsed.tsv)
 
-From `core`, run `python3 bench/utf8-iter/check.py ISSUER OUT` for the stock/native/reference comparison, `python3 bench/utf8-iter/refusals.py ISSUER BAD` for the rejected programs, and `lean bench/utf8-iter/Decode.lean` for the three assembly proofs. Run `python3 bench/utf8-iter/cost.py ISSUER COST` to compare Rust, Vive and C++/ICU. Use Rust 1.88, Clang 18, ICU 74.2, the issuer's built Lean libraries on `LEAN_PATH`, and fresh output directories. The measured compiler is `07792f6d`.
+## Run the iterator and rejection checks
+
+From `core/`, run `lake build vive nativeC` and select Rust 1.88.0. The runners write to fresh child directories and need a C compiler with address and undefined-behavior sanitizers.
+
+```sh
+export CC=gcc RUSTC=rustc
+out=$(mktemp -d)
+lake env python3 bench/utf8-iter/check.py "$PWD" "$out/items"
+lake env python3 bench/utf8-iter/refusals.py "$PWD" "$out/rejected"
+```
+
+Run `lake env lean bench/utf8-iter/Decode.lean` from `core/` for the scalar assembly proofs. For the recorded three-way instruction comparison using `07792f6d` and ICU 74.2, see the [cost recipe](https://github.com/vive-code-lang/vive/blob/6110b259231a82b4e64c41c01f124ffa4aa8aaa2/core/bench/utf8-iter/README.md).

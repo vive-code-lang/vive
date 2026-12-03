@@ -4,6 +4,18 @@
 
 The Rust host uses a 64-byte-aligned element provider and records backing pointers, payload identities, exact allocator layouts and drops on the success and refusal paths. The budget fixture observes the post-operation capacity on either exit. [Host client](host.rs) · [Provider](provider.rs) · [Budget client](budget.vive)
 
-With Clang 18, Rust 1.88 and the Core `vive`, `nativeC` and `nativeOwn` executables built, run `python3 bench/buffer-shrink/check.py --out /tmp/vive-buffer-shrink` from `core`. The host checks 98 aligned layouts and allocation histories, including 21 refused contractions. The Reference fixture covers 180 budget and refusal combinations. A separate checker fixture holds a resident loan across the contraction attempt. [Executable checks](check.py)
+## Check the host layout and release trace
 
-The Lean theorems evaluate the actual Reference operation on a buffer register with an arbitrary live array and allocator state. They establish the unchanged target, the unchanged original on refusal, the preserved live array on success, and the zero-attempt release of empty storage. Run `lake env lean bench/buffer-shrink/Shrink.lean` from `core`. [Reference theorems](Shrink.lean)
+From `core/` with the [pinned Lean toolchain](../../README.md#try-it), Clang 18 with its ASan/UBSan runtimes, GNU binutils and Rust 1.88.0 via rustup, run
+
+```sh
+lake build vive nativeC nativeOwn
+work=$(mktemp -d)
+CC=clang-18 RUSTC="$(rustup which --toolchain 1.88.0 rustc)" \
+  python3 bench/buffer-shrink/check.py --out "$work/host"
+lake env lean bench/buffer-shrink/Shrink.lean
+```
+
+The [native runner](check.py) reads the element size and alignment from the Rust provider's object file, generates C using that layout and links it into a Rust caller. On success it reports 98 aligned host histories, including 21 refused contractions, followed by 180 allocation-budget outcomes and one rejected resident loan.
+
+The Lean command checks the [reference theorems](Shrink.lean) for an arbitrary live array and allocator state. They establish that a request for the current capacity preserves the buffer, refusal returns the original buffer, successful contraction keeps the live elements and shrinking empty storage to zero needs no allocation attempt. To check growth in the other direction, use the [relocation fixture](../storage-growth/README.md).

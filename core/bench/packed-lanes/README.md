@@ -1,8 +1,8 @@
 # Selecting a byte from packed words
 
-A checked map can load one physical byte from each packed input element when its concrete scalar mapper returns the low byte of the sample shifted by an invariant word. The ordered loop planner follows the checked success path and the byte positions carried by copies, masks and shifts. It checks the element extents and the selector before entering the fast path. The original mapper handles other selectors, including modulo-64 shifts. Each admitted store remains in input order. [Element analysis](../../Vive/Core/Optimize/Loops/Elements.lean) · [C lowering](../../Vive/Core/Native/LoopOrdered.lean)
+Consider a map that reads a two-byte element, shifts it right by eight bits and writes its low byte. For input bytes `[0x12, 0x34]`, a big-endian read returns `0x1234`, so the output is `0x12`. A little-endian read returns `0x3412`, so the output is `0x34`. The compiler can select the required physical byte directly when the layout, shift and input extent justify it. [Element analysis](../../Vive/Core/Optimize/Loops/Elements.lean) · [C lowering](../../Vive/Core/Native/LoopOrdered.lean)
 
-The registered FFmpeg study includes the shipping scalar control, complete output comparisons, paired timings, object sizes and the raw observations. [Results](RESULTS.md)
+The planner follows copies, masks and shifts on the checked success path. It guards the selector and extents before entering the fast path. Other selectors use the original mapper, including its modulo-64 shift semantics. The fast path keeps stores in source order, so writes to overlapping views affect subsequent reads as they do in the original loop.
 
 The Core reference-machine proofs cover returning scalar paths with jumps and word assignments. The aligned selector picks a physical byte at every supported width and byte order. Preserving iteration order gives the same memory at every prefix, including overlapping views. Disjoint ranges also permit sampling the entire prefix from entry memory. C rendering and the host compiler remain trusted. [Reference proofs](../../Vive/Core/Optimize/Loops/ElementSemantics.lean)
 
@@ -10,10 +10,14 @@ The Core reference-machine proofs cover returning scalar paths with jumps and wo
 
 `packed-row.vive` comes from `experiments/alternate-map.vive` in `ports/ffmpeg/avfilter/extractplanes/packed-row-timings.tar.gz` at commit `62db59ed3580c287aa6b888eeed8c669d8544b51`. Its relative import points to this checkout's standard library. The fixture retains its LGPL-2.1-or-later license. [LGPL 2.1](../../../ports/ffmpeg/upstream/licenses/COPYING.LGPLv2.1)
 
-From the `core` directory, run these commands with Lean 4.19.
+## Check selection and execution
+
+Run from `core/` using the [pinned Lean toolchain](../../lean-toolchain).
 
 ```sh
 lake build Vive.Core.Optimize.Loops.ElementSemantics Vive.Core.Reference.Host
 lake env lean --run bench/packed-lanes/ValidatePlan.lean bench/packed-lanes/selection.vive
 lake env lean --run bench/packed-lanes/Reference.lean bench/packed-lanes/selection.vive bench/packed-lanes/packed-row.vive
 ```
+
+The first runner reports how many changes to the checked graph or mapper prevented selection. The second reports map/caller histories and packed-row histories checked against the independent model. For results from the registered FFmpeg filter, including complete output comparisons, paired timings and object sizes, see the [application study](RESULTS.md).

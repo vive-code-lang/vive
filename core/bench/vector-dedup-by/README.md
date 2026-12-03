@@ -24,7 +24,13 @@ event and disposal against Rust. It also checks allocation refusal and rejects
 a caller that retains a loan into the vector across compaction. Use Rust 1.88.0
 and a fresh output directory.
 
-`check.py OUTPUT CORE` compares the direct operations and the public cursor on the same Rust cases, recording every mutable visit and allocation release. `check_settlement.py --out OUTPUT` runs the mandatory resident and projected-key histories, then checks invalid policy and disposal combinations through Core admission, Reference and C export. Use a new output directory and point `RUSTC` at Rust 1.88.0 for both suites. The five-column `stock.inputs` file drives the Rust binary. The six-column `cases.tsv` and `cursor.inputs` files drive the native binary. Pipe a single saved row into `OUTPUT/observed/native` to replay it.
+From `core/`, follow the [collection setup](../collections/README.md#check-the-operation). Run the owner replay with the output directory first and compiler directory second.
+
+```sh
+lake env python3 bench/vector-dedup-by/check.py "$(mktemp -d)/dedup" "$PWD"
+```
+
+The runner compares the direct operations and the public cursor on the same Rust cases, recording every mutable visit and allocation release. `check_settlement.py --out OUTPUT` runs the mandatory resident and projected-key histories, then checks invalid policy and disposal combinations through Core admission, Reference and C export. Use a new output directory and point `RUSTC` at Rust 1.88.0 for both suites. The five-column `stock.inputs` file drives the Rust binary. The six-column `cases.tsv` and `cursor.inputs` files drive the native binary. Pipe a single saved row into `OUTPUT/observed/native` to replay it.
 
 Import `std/slice.vive` to borrow the whole initialized vector with `vector_as_slice`. The empty vector produces an empty slice with the same borrow lifetime. `vector_is_empty` reads the vector length through a shared reference.
 

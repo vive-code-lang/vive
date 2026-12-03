@@ -1,12 +1,14 @@
 # Sparse growth and deque resource custody
 
+Use `wrap-words-head-quarter` to measure a deque that grows after its head has moved a quarter of the way around the ring. Other shapes in the case definition vary the head position. [Run a collection comparison](../collections/README.md#measure-a-change) · [Case definition](../../../benchmarks/cases/stdlib/queues/std_queue_wrap_words/case.toml)
+
 The checked `reserve_gap<T>` procedure inserts vacancies at a cut when sparse storage grows. A cut past capacity or an allocation refusal leaves the original slots and their owners intact. A valid request within capacity succeeds without allocation. The source reserves storage and moves the suffix backward. The Lean model proves that these individual moves insert a gap without changing resident order. The native compiler lowers its checked instructions normally. The earlier whole-procedure C bulk-shift replacement has been removed; its historical timings do not describe this implementation. [Library source](../../std/sparse_gap.vive) · [Storage model](../../Vive/OwnedSlots.lean)
 
 A full deque doubles its storage before moving any resident. If the prefix is shorter, it moves the prefix to the start of the new half and keeps the old head. Otherwise it moves the suffix to the end of the new half and advances the head. Ties move the prefix. An unwrapped ring moves no cells. The two ring theorems establish logical order for the individual `slots.move` operations on disjoint segments. [Deque growth](../../std/owned_deque.vive) · [`growRingPrefix` and `growRingSuffix`](../../Vive/OwnedSlots.lean)
 
 The sparse client exercises every occupancy mask for zero through six cells. Cases include cuts at both ends and in the middle, invalid cuts, capacity overflow and refusal of each physical allocation. The ring client rotates a full deque before pushing at either end. Its elements require explicit settlement. A refused push can retry with the original item or settle it. The native allocator forces successful resizes to move, and records every original payload by address, size and contents when released. [Sparse client](sparse.vive) · [Deque client](pending.vive)
 
-From `core/`, run the public checker, interpreter and generated C with the native address and undefined-behavior sanitizers.
+The following historical probe tests a specific admission rule. At Core `6110b259`, its `held` client passes checking and the probe stops at its expected rejection before it can report the history counts. To investigate that difference, run from `core/` with the [collection toolchain](../collections/README.md#check-the-operation).
 
 ```sh
 CC=gcc python3 bench/deque-gap/check.py --sanitize

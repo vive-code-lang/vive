@@ -1,7 +1,8 @@
 # Linux stream socket probe
 
-The checked echo program and the native syscall fixtures exercise different layers.
-The echo adapter runs the procedure table exported by Lean.
+Use the echo replay to compare a Linux stream with the checked model one scheduler turn at a time. Use the [syscall probe](#independent-linux-syscall-fixtures) to observe a short send, an interrupted read or descriptor reuse directly. For a client that talks to a running server, see the [durable key-value example](../../../examples/durable-kv/README.md).
+
+Run both checks from `core/` on Linux. The echo replay needs Python 3 and the [pinned Lean toolchain](../../README.md#try-it).
 
 ```sh
 lake build Vive.Socket
@@ -39,8 +40,7 @@ prove the Linux kernel or the Python implementation.
 
 ## Independent Linux syscall fixtures
 
-Build from the project root and run with an outer deadline. The observer uses
-Linux procfs to inspect another thread in its own process.
+From `core/`, compile the [C probe](probe.c) with pthread support. The observer reads Linux procfs to check that the receiving thread is inside the system call before sending a signal.
 
 ```sh
 cc -O2 -pthread bench/socket/probe.c -o /tmp/vive-socket-probe

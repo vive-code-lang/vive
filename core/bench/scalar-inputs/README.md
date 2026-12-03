@@ -1,6 +1,6 @@
 # Scalar inputs at a call
 
-A call may now pass an integer literal to a read-only word parameter. It may pass the same live word, f32 or f64 to multiple read-only scalar parameters. The compiler establishes that the callee keeps each such slot on every checked instruction and both return edges. Its existing slot signature still governs outputs and ownership. No programmer annotation is needed.
+A call may pass an integer literal to a read-only word parameter. It may pass the same live word, f32 or f64 to multiple read-only scalar parameters. The compiler establishes that the callee keeps each such slot on every checked instruction and both return edges. Its existing slot signature still governs outputs and ownership. No programmer annotation is needed.
 
 A helper may read a word through a shared reference, project a shared record field, or compare two borrowed structural keys while preserving an unrelated scalar parameter. The comparison lowers to an initialization and, for distinct references, a call that receives only the two operands and the result. Writes to the scalar on either return still require its own caller slot. [Borrowed comparison](borrowed.vive)
 
@@ -8,7 +8,9 @@ Packing or unpacking a record changes the record slot and its named fields. A li
 
 `buffer.init` and `slots.init` read their capacity word. A successful allocation initializes the destination. A refused allocation leaves the destination vacant. A helper can therefore receive a literal capacity when its checked calls preserve that word. A helper that writes back to the capacity still needs a writable caller slot. The `storage_literal` example exercises success and refusal at each allocation. [Scalar examples](inputs.vive)
 
-This certification correction fits paired edition D44, contract revision 43. VC-007 already admits preserved word literals. VC-013 continues to govern entry types and foreign grants at the selected host boundary. VC-016 preserves the storage operations, their allocation effects and both return paths. [Core rules](../../spec/SPEC.md#vc-007) · [Surface rules](../../../surface/spec/SPEC.md#vc-007)
+To check these calls, run `python3 bench/scalar-inputs/check.py` from `core/` with the [Core tools](../README.md) built and a C compiler installed. The runner compares reference results and checks that the C caller gets the original scalar bits on both exits. For a provider that reads a host field, follow the [host projection fixture](host-reads/README.md).
+
+VC-007 admits preserved word literals. VC-013 continues to govern entry types and foreign grants at the selected host boundary. VC-016 preserves the storage operations, their allocation effects and both return paths. [Core rules](../../spec/SPEC.md#vc-007) · [Surface rules](../../../surface/spec/SPEC.md#vc-007)
 
 When a Vive helper forwards the value, the checker follows each receiving parameter, including through recursion. Each parameter is visited at most once during discovery. The `repeated` example passes one word twice through `forwarded_quotient`; the division may still refuse a zero divisor. A write on either return path requires a named caller slot. [Forwarding proof](../../Vive/Core/ScalarForwarding.lean)
 
@@ -76,7 +78,7 @@ its neighbor works on a private copy, including on refusal. From `core/`, run
 `lake env lean --run bench/scalar-inputs/ValueBindings.lean bench/scalar-inputs/value-bindings.vive`
 to check source names and concrete types after specialization.
 
-With a built Core checkout, run `python3 core/bench/scalar-inputs/check.py`. It runs the reference examples and links a [C caller](native.c) that exercises signaling and quiet NaNs, repeated words and literals passed to a stateful provider on both outcomes. It also checks writes on each ordinary exit and consuming foreign declarations. `CC` and `CFLAGS` select the C compiler and flags, for example `CC=gcc CFLAGS='-O2 -Werror=restrict -fsanitize=address,undefined -fno-sanitize-recover=all'`.
+The [scalar runner](check.py) runs the reference examples and links a [C caller](native.c) that exercises signaling and quiet NaNs, repeated words and literals passed to a stateful provider on both outcomes. It also checks writes on each ordinary exit and consuming foreign declarations. `CC` and `CFLAGS` select the C compiler and flags, for example `CC=gcc CFLAGS='-O2 -Werror=restrict -fsanitize=address,undefined -fno-sanitize-recover=all'`.
 
 To reproduce the port edits, apply `ffmpeg.patch` to an isolated checkout of the pinned port, build the probe and AIFF writer with `ports/ffmpeg/{probe,aiff}/build.py --native-c <candidate>`, then run `ports/ffmpeg/probe/check.py --app <probe> --stock <stock-bin-dir> --work <scratch> --aiff --aiff-writer <writer>`.
 

@@ -1,5 +1,7 @@
 # Deques, maps and sets of owned records
 
+Use `hash-map-owned-grow` for the map lifecycle. Compare `hash-set-owned-grow-4096` with `hash-set-owned-reserved-4096` to isolate the set’s reservation policy at a fixed size. The study below includes the deque and a second set of measurements with permuted keys. [Run a collection comparison](../collections/README.md#measure-a-change) · [Case definition](../../../benchmarks/cases/stdlib/hash/std_hash_owned_set/case.toml)
+
 These workloads time the complete collection lifecycle, including the destruction of items left inside. Compare [checked Vive](../../std/), [C++20](collections.cpp) and [Rust](collections.rs) standard libraries. The native binaries call the same scalar ABI and return a digest of values they read.
 
 - [Deque](deque.vive): push `n` records at the back, remove the first half, alternate `n` front/back insertions, then alternate `n` back/front removals. This wraps and grows the ring while it holds live records. Each pop folds the moved record's tag and both owned payload words. The remaining half is destroyed in the deque. Vive and Rust start at capacity four; `std::deque` chooses its own blocks and has no reserve API, so only the growing case is comparable.
@@ -10,10 +12,11 @@ Each [key and value](records.vive) owns a separate two-word heap array. For inde
 
 The map stores a cached hash, key and value in each occupied bucket. The set stores keys in indexed slots and follows bucket chains in a separate word array. Both implement their algorithms in [checked Vive source](../../std/owned-collections.md). The [earlier layout trial](bucket-layout.tsv) compared two map layouts while the set still shared the map. The [marker trial](set-marker.tsv) compared an empty mapped value with a word in that older set.
 
-Run from `core/` with the pinned Lean toolchain, Clang, Clang++ and Rust. Choose a Linux CPU in the machine's affinity mask:
+Run from `core/` with the pinned Lean toolchain, Clang, Clang++ and Rust. Set `BENCH_CPU` to an available CPU in the Linux affinity mask. Build the exporter before running the standalone driver.
 
 ```sh
-CC=clang CXX=clang++ RUSTC=/usr/local/bin/rustc python3 bench/owned-collections/run.py --out /tmp/vive-owned-collections --cpu 30
+lake build vive nativeC
+CC=clang CXX=clang++ RUSTC="$(rustup which --toolchain 1.88.0 rustc)" python3 bench/owned-collections/run.py --out /tmp/vive-owned-collections --cpu "$BENCH_CPU"
 ```
 
 The [runner](run.py) checks nine counts, including zero, odd counts and the two timed sizes, against an independent [Python model](oracle.py). At the seven smallest counts the Vive reference interpreter must agree as well. A separate glibc build interposes allocation calls; it checks that payload allocations were materialized and that allocations and frees balance. Allocation tracing and language histories are disabled for timing.

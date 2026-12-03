@@ -13,3 +13,11 @@ One operation extends a fresh, prepared vector. The common driver checks every r
 With 65,536 elements and a middle range of 32,768 words, the original scalar loop took 524,315 instructions. The generic protocol took 393,247, the initialized-tail bulk copy 276,677 and Rust 262,159. Into spare capacity the bulk path took 13.18–13.20 µs in its Rust pairs, versus 7.32–7.53 µs in Rust. In separate pairs the scalar loop took 32.50–32.88 µs. When the same operation relocated the vector, the bulk path took 70.43–70.47 µs versus 80.61–81.48 µs in Rust. For two-word owners, spare growth took 422–424 µs in Vive and 524–537 µs in Rust.
 
 Each of 60 cells uses eight admitted balanced pairs across two worker placements. There were 1,284 native processes including calibration, with 480 of 582 pairs admitted. The minimum admitted CPU/wall fraction was 0.98963 and the parked sibling recorded zero busy ticks in every admitted child. These elapsed results use the `07792f6d` issuer. The functional clients also passed on public D59 issuer `aaf0e9e2`. The 140 whole/region instruction profiles compare each worker’s toggled count with its inclusive edge in the full lifecycle. [Product and profile driver](perf.py) · [Timed products](clock.py)
+
+## Replay an interrupted extension
+
+The runner follows clone attempts and compares the surviving prefix with Rust after an interrupted extension. From `core/`, follow the [collection setup](../collections/README.md#check-the-operation) and run the probe.
+
+```sh
+lake env python3 bench/vector-extend-within/check.py "$PWD" "$(mktemp -d)/vector-extend-within"
+```

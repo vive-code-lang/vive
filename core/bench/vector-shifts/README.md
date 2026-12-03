@@ -2,9 +2,9 @@
 
 `vector_insert` accepts every boundary from zero through the current length. Bounds are checked before growth, so an invalid index retains the allocation as well as its elements. A refused allocation returns the incoming element to the caller. `vector_remove` shifts the suffix and returns the original element. `vector_swap_remove` fills the hole from the last slot and takes constant time. All three accept resources that must be explicitly settled. [Vector library](../../std/owned_vector.vive)
 
-`vector_insert_reserved` is the no-growth library entry. The implementation composes ordinary typed exchanges and append/take operations; there is no insertion/removal compiler opcode or C runtime helper. Removing into an occupied output and mutating through a live buffer reference are rejected by the normal call checker. The separate [Lean array model](../../Vive/Core/IndexedBuffer.lean) proves conservation for the specified edits; the traces below exercise the actual Vive procedures and native output.
+`vector_insert_reserved` walks forward from the insertion point. Each exchange installs the incoming item and carries the displaced resident to the next slot. A final `buffer.put` appends the last resident to the reserved space. Ordered removal uses `compact.open` at the requested index and `compact.next` to transfer the selected owner to the caller. `compact_finish` moves the unread suffix into the vacancy and closes the cursor. Swap removal exchanges the selected and final slots, then takes the final owner. The Lean array model proves conservation for the specified edits. The native traces exercise the library procedures. [Library source](../../std/owned_vector.vive) · [Compaction](../../std/compaction.vive) · [Array model](../../Vive/Core/IndexedBuffer.lean)
 
-Run from `core/` with the built tools available.
+The first two commands replay the original checker expectations. At Core `6110b259`, the sanitizer run stops at `borrow_insert` because the expected diagnostic is absent. Run from `core/` with the built tools to inspect that client and the separate loop and aggregate probes.
 
 ```sh
 CC=clang python3 bench/vector-shifts/check.py

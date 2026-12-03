@@ -13,4 +13,17 @@ Both Vive clients request capacity `min(n,16)` at construction. Rust uses the sa
 
 The two-buffer FIFO explicitly disposes its remaining items in logical order, including the still-appended portion of the back. The ring and Rust controls pop and drop the remaining owners in logical order. The untimed audit instruments the two generated Vive clients, records their actual capacities and refills, and checks every payload’s two words at release. It compares those observations to a separate queue-length model. The timed clients use the original runtime and source.
 
-From `core/`, run `python3 bench/compare-fifo/measure.py --out PRODUCTS --previous-core "$PWD" --previous-revision SOURCE --source-revision SOURCE --cpu CPU --target-ms 180`. For the untimed check use `python3 bench/compare-fifo/capacity.py PRODUCTS AUDIT` with a fresh audit directory. [Schedule](pattern.vive) · [Rust control](controls.rs) · [Capacity and release checks](capacity.py)
+## Compare the implementations
+
+From `core/` on Linux, with the [Core tools](../README.md), C and C++ compilers and Rust installed, run
+
+```sh
+rev=$(git rev-parse HEAD)
+work=$(mktemp -d)
+python3 bench/compare-fifo/measure.py --out "$work/products" \
+  --previous-core "$PWD" --previous-revision "$rev" --source-revision "$rev"
+```
+
+Both Vive representations use the same compiler revision here. Success reports matching allocation audits and reference/native digests. For a timed run add `--cpu` with the chosen logical CPU and `--target-ms 180` to the command, using a fresh output directory.
+
+The [original capacity audit](RESULTS.md) used the generated C from compiler `c46416a`. Its `capacity.py` instruments specific text in that C. At `6110b259` the emitted text has changed and the instrumentation fails before recording capacities. Consult the [saved capacity rows](results/capacity/capacities.tsv) for the published comparison. [Schedule](pattern.vive) · [Rust control](controls.rs) · [Capacity and release checks](capacity.py)

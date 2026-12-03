@@ -5,3 +5,11 @@ Rust 1.88 `Vec::resize_with` reserves before calling its producer and retains th
 The owning-element fixture compared 324 cases with safe Rust, including real producer unwinding, over-capacity requests, empty and shrinking inputs, and offers after completion. It checked 3,560 native allocation histories, 38 Reference exits, and three checker refusals. Each native release records the original allocation ordinal and both payload words. The Rust fixture also checks surviving payload addresses. In six cases the requested growth from one slot to two left capacity two in Vive and four in Rust. [Vive caller](trace.vive) · [Rust caller](stock.rs) · [Allocation and refusal checks](check.py)
 
 On the measured 4,096-element fixtures, growing by one from a full vector took 235 instructions for Vive words and 275 for Rust words. For two-word heap payloads, Vive’s 16-byte owner descriptor took 66,695 instructions and Rust’s 16-byte `Box<[u64]>` took 66,761. The 8-byte `Box<[u64; 2]>` control took 33,818. With one or more spare slots, adding one owner took 265, 259 and 253 instructions respectively. Growing from 4,096 to 8,192 words in already reserved storage took 4,039 instructions in Vive and 3,113 in Rust. The counts isolate the resize call under eager dynamic linking with Clang 18.1.3 and Rust 1.88. [Checked cost client](cost.vive.in) · [Rust cost client](cost.rs)
+
+## Check the partially produced vector
+
+The fixture compares the survivors and their payload releases after the producer stops. The output directory comes first and the compiler checkout comes second. From `core/`, follow the [collection setup](../collections/README.md#check-the-operation) and run the probe.
+
+```sh
+lake env python3 bench/vector-resize/check.py "$(mktemp -d)/vector-resize" "$PWD"
+```

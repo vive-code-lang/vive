@@ -14,6 +14,17 @@ The word receiver compares every predicate argument, every visited element befor
 
 The owning receiver puts an independently allocated owner in each resident, in the predicate, and in the visitor. The predicate reads original residents through a shared reference. The visitor reverses a piece and exchanges its first resident with its spare. Closing early, refusing a predicate, refusing after an exchange and denying setup all preserve the outstanding release duties. Rust and both native builds agreed on the physical sequence of all 6,035 original releases across 866 histories, including 105 setup refusals. Reference also checked 46 histories. [Owning receiver](check_owners.py)
 
+## Run the word and owner checks
+
+From `core/`, run `lake build vive nativeC` and select Rust 1.88.0. The runners write to fresh child directories and need a C compiler with address and undefined-behavior sanitizers.
+
+```sh
+export CC=gcc RUSTC=rustc
+out=$(mktemp -d)
+lake env python3 bench/slice-split/mutable/check.py "$PWD" "$out/words"
+lake env python3 bench/slice-split/mutable/check_owners.py "$PWD" "$out/owners"
+```
+
 ## Traversal cost
 
 The measured region constructs the cursor, asks the predicate about each candidate, reverses the yielded pieces and closes the cursor. Input initialization and the final digest are outside the region. The digest includes predicate count, visit count and every final word. The Rust and Vive values matched on all 18 cells at 4,096 and 65,536 words. [Vive workload](measure.vive) · [Rust workload](measure.rs) · [Callgrind runner](profile.py)

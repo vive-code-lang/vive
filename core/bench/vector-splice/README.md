@@ -22,3 +22,11 @@ The instruction counts below cover opening the splice, folding every removed wor
 The first implementation rotated the untouched tail twice and used 852,179 instructions for a one-word middle replacement. A two-drain experiment reduced that to 191, but took 213,053 for the suffix removal. The selected single drain retains constant work on the one-word replacement and recovers the cheaper suffix path. Unequal interior edits still move the surviving tail.
 
 [Checked implementation](../../std/vector_splice.vive) · [Rust and allocation-refusal replay](check.py) · [Counted region and controls](profile.py)
+
+## Check owner transfer across the splice
+
+The fixture checks the owners returned by the drain and the order of survivors after closing it. From `core/`, follow the [collection setup](../collections/README.md#check-the-operation) and run the probe.
+
+```sh
+lake env python3 bench/vector-splice/check.py "$PWD" "$(mktemp -d)/vector-splice"
+```
