@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.CoreSyntax.Comments.Spans
 import ViveProofs.CoreSyntax.File.Label
-import ViveProofs.CoreSyntax.File.Mixed
+import ViveProofs.CoreSyntax.File.Complete
 import ViveProofs.CoreSyntax.Resolved.Header
 import ViveProofs.CoreSyntax.Body.Position
 import ViveProofs.CoreSyntax.Body.Internal
@@ -12,6 +12,17 @@ import ViveProofs.CoreSyntax.Ebnf.Reference
 
 /-!
 # Physical Core syntax
+
+`File.parseCore_complete` characterizes successful reading of any physical
+Core text with any imported lexical context. `Headers.frameHeaders_iff`
+and `prepareFrame_iff` recover the indexed header pass, optional family
+expansion, and remapped callable origins. `Bound.logical_origin` identifies
+the visible row and parameter evidence for each cached logical header.
+`Prepared.ready` establishes that all cached interface endpoints are
+physical cursors in the selected text. `File.parse_complete` applies the
+two-pass relation when format dispatch selects the physical reader.
+`File.embeddedBodies_iff` describes the same walk with token and value
+body capture enabled.
 
 `File.parse_iff` characterizes `Source.parse` for standalone
 physical files (`File.standalone`). It relates Unicode LF boundaries and
@@ -44,7 +55,7 @@ the exact authored body text and cursor from its row number.
 that source span, its mixed lexical tokens and offside layout, and
 the declaration group returned by frame elaboration. `File.coreBodies_iff`
 combines all routes in a walk over the original row indices, with
-an alignment premise for cached interface endpoints. `File.prepared_iff`
+the alignment premise for externally supplied interface endpoints. `File.prepared_iff`
 includes the final source remapping of a prepared expansion.
 
 For C-LEX-001, `CoreSyntax.physicalLine` gives the unique line boundary
