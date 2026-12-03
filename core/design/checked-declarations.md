@@ -411,6 +411,13 @@ and loop backedges. A conditional result lists the provider inputs that
 must retain their values. Try `./dev coverage core/std/adler32.vive adler32_update`.
 [Reader](../Vive/Compiler/Optimization/WordDecisions.lean) · [Step proof](../../proofs/lean/ViveProofs/Renderer/Words/Decisions.lean)
 
+A native word owner needs a representable byte extent. Its allocator
+checks the requested length before creating the descriptor. The
+[large-offset example](../tests/integration/initialization/owners.vive)
+requests `2^64 − 1` words and takes the refusal exit on 32-bit and
+64-bit targets. Literal indices in the following stores and loads
+are valid C expressions even when the target cannot allocate the array.
+
 `nativeTagDecisions` counts fixed variant tests in the ordinary
 instruction plans. Each selected tag decides whether to copy the payload
 or take the refusal edge. The proof follows the set of possible tags through
