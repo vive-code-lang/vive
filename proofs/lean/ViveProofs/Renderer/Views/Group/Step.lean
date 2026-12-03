@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Renderer.Views.Group.Calls
+import ViveProofs.Renderer.Views.Group.Access
 
 /-! Match one instruction of the original machine with the labeled
     C block and its complete call stack. Direct edits preserve the
@@ -18,17 +19,17 @@ private theorem advanced {get : C.Views.Program.Resolver} {w : Worker} {block : 
   case call => cases eval
   all_goals simp [C.Views.Program.advance,fetch,C.Views.step,eval]
 
-private theorem jump {k : Nat} (rule : Rule all f pc (.jump k) b) : b = .jump (C.label k) := by
+private theorem jump {k : Nat} (rule : Rule root all f pc (.jump k) b) : b = .jump (C.label k) := by
   cases rule with
   | plain h => cases b <;> first | contradiction | cases h; rfl
   | scalar h => cases h
 
-private theorem returnAt {flag : Bool} (rule : Rule all f pc (.ret flag) b) : b = .ret flag := by
+private theorem returnAt {flag : Bool} (rule : Rule root all f pc (.ret flag) b) : b = .ret flag := by
   cases rule with
   | plain h => cases b <;> first | contradiction | cases h; rfl
   | scalar h => cases h
 
-private theorem noFault (rule : Rule all f pc .fault b) : False := by
+private theorem noFault (rule : Rule root all f pc .fault b) : False := by
   cases rule with
   | plain h => cases b <;> contradiction
   | scalar h => cases h
@@ -52,7 +53,7 @@ private theorem transfer (ins : f.proc.code[pc]? = some (.step op y n)) (fetch :
   obtain ⟨out,eval,st,change_⟩ := known e raw
   have modified := change_.bytes.weaken cur.permits
   have current : Current im notes policy scope e.mem f start (if e.ok then y else n) e.slots out :=
-    ⟨cur.member,act,cur.history.op ins raw,st,fun r j h => cur.permits r j (change_.permits _ _ h)⟩
+    ⟨cur.member,nextLabel fetch eval,act,cur.history.op ins raw,st,fun r j h => cur.permits r j (change_.permits _ _ h)⟩
   refine ⟨_,Library.advance_step ins raw,?_⟩
   rw [advanced fetch eval]
   exact .next current (stack.after modified) (edits.trans modified)
@@ -60,7 +61,7 @@ private theorem transfer (ins : f.proc.code[pc]? = some (.step op y n)) (fetch :
 include typed in
 theorem step : Advances cur stack edits := by
   obtain ⟨_,_,ins,site,_,_,_⟩ := Typed.site typed cur.typed.position.reached
-  obtain ⟨b,fetch,rule⟩ := im.site cur.member site
+  obtain ⟨b,fetch,rule⟩ := im.site cur.member site cur.live
   cases ins with
   | fault => exact (noFault rule).elim
   | ret flag =>
@@ -68,15 +69,17 @@ theorem step : Advances cur stack edits := by
     rw [returnAt rule] at fetch
     exact ⟨next,go,by simpa [C.Views.Program.advance,C.Views.step,fetch,Block.eval] using match_⟩
   | jump k =>
-    have next : Current im notes policy scope m f start k s c :=
-      ⟨cur.member,cur.typed.jump typed (dispatch im) site,.jump cur.history site,cur.storage,cur.permits⟩
     rw [jump rule] at fetch
+    have live : labeled f k := nextLabel (slots := c) (heap := m.regions) fetch rfl
+    have next : Current im notes policy scope m f start k s c :=
+      ⟨cur.member,live,cur.typed.jump typed (dispatch im) site,.jump cur.history site,cur.storage,cur.permits⟩
     refine ⟨.next ⟨f.proc,k,s⟩ ks m,by simp [Machine.advance,site,pure,Except.pure],?_⟩
     simp [C.Views.Program.advance,C.Views.step,fetch,Block.eval]
     exact .next next stack edits
   | step op y n =>
     cases rule with
     | plain h => exact transfer typed cur stack edits site fetch (atomic h) (fun _ => follows cur.storage h)
+    | access plan h => exact transfer typed cur stack edits site fetch (byteAtom h.1) (fun _ => guarded cur stack plan h)
     | scalar h => exact transfer typed cur stack edits site fetch (scalarAtom h) (fun _ => scalar cur.storage h cur.history)
     | call child known path =>
       obtain ⟨src,tgt,ran,actual,post⟩ := invoking typed path site known cur stack edits
