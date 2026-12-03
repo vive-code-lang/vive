@@ -93,7 +93,7 @@ def query(source, prepared, exe, job):
         request['grants'] = job['grants'].replace('$ORIGIN', str(source / job['path']))
     if reason := job.get('generated', {}).get('error'):
         return dict(unavailable=reason, stage='generate')
-    if job['kind'] in ('vendored', 'forwarding'):
+    if job['kind'] in ('staged', 'vendored', 'forwarding'):
         request['path'] = str(inputs.vendor(source, source.parent / job['kind'], job))
     if job['kind'] in ('package', 'fixture'):
         cmd = [sys.executable, source / 'core/tools/packages/editor.py', directory / job['path']]
@@ -227,7 +227,7 @@ def main():
     choice.add_argument('--discover', type=Path, help='try supplied providers for unadmitted files in this archive')
     p.add_argument('--grammar-revision', help='use the Surface EBNF from this Git revision for recognition')
     p.add_argument('--select', action='append', help='include sources or manifests matching this glob')
-    p.add_argument('--kind', choices=['file', 'package', 'client', 'binding', 'vendored', 'host', 'forwarding', 'trial', 'family', 'dependency'], action='append',
+    p.add_argument('--kind', choices=['file', 'package', 'client', 'binding', 'vendored', 'host', 'forwarding', 'trial', 'family', 'dependency', 'staged'], action='append',
                    help='limit the survey to this input context, including fixture variants for packages')
     p = commands.add_parser('compare', help='compare per-entry coverage for two runs')
     p.add_argument('before', type=Path)

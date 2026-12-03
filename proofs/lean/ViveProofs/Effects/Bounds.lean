@@ -12,8 +12,29 @@ abbrev Signatures := Std.HashMap String FunctionType
 def Bounded (exports : Names) (f : CheckedFunction) :=
   f.decl.isPublic ∨ f.decl.name.text ∈ exports ∨ (annotation f).isSome
 
+def Permits (ts : Array Token) := ∃ t ∈ ts, t.text = "spawn"
+
+def Limited (f : CheckedFunction) :=
+  ∃ fn ts, f.decl.value = .function fn ∧ fn.implementationEffects = some ts ∧ ¬Permits ts
+
+def BodyRequires (m : CheckedModule) (f : CheckedFunction) := "spawn" ∈ f.effects ∨ ∃ n ∈ f.calls, Required m n
+
+theorem BodyRequires.required (req : BodyRequires m f) (mem : f ∈ m.functions) : Required m f.decl.name.text := by
+  rcases req with direct | ⟨callee,edge,need⟩
+  · exact .direct (.inr ⟨f,mem,rfl,.inl direct⟩)
+  · exact .caller ⟨f,mem,rfl,edge⟩ need
+
 def Fits (m : CheckedModule) (exports : Names) (f : CheckedFunction) :=
-  Required m f.decl.name.text → Bounded exports f → Declared f
+  Required m f.decl.name.text → (Bounded exports f → Declared f) ∧ (Limited f → ¬BodyRequires m f)
+
+theorem limited_iff (f : CheckedFunction) : implementationForbidsSpawn f ↔ Limited f := by
+  unfold implementationForbidsSpawn Limited
+  cases f.decl.value <;> simp [Permits,←Array.any_toList]
+  rename_i fn
+  cases fn.implementationEffects <;> simp [←Array.any_toList]
+
+theorem needs_iff (cs : Names) (exact_ : ∀ n, cs.contains n ↔ Required m n) : bodyNeedsSpawn cs f ↔ BodyRequires m f := by
+  simp [bodyNeedsSpawn,BodyRequires,←Array.any_toList,exact_]
 
 def Authorized (m : CheckedModule) (exports : Names) := ∀ f ∈ m.functions, Fits m exports f
 
@@ -44,9 +65,10 @@ private theorem publish_eq (member : ∀ n, required.contains n ↔ Required m n
       else .error (missing f) := by
   by_cases req : Required m f.decl.name.text
   · have need := (member _).mpr req
-    have accept : ((f.decl.isPublic || exports.contains f.decl.name.text || (annotation f).isSome) && !declaresSpawn f) = true
-        ↔ ¬ Fits m exports f := by
-      simp [Fits,Bounded,Std.HashSet.mem_iff_contains,← declared_iff,req,or_assoc]
+    have accept : (((f.decl.isPublic || exports.contains f.decl.name.text || (annotation f).isSome) && !declaresSpawn f) ||
+        (implementationForbidsSpawn f && bodyNeedsSpawn required f)) = true ↔ ¬ Fits m exports f := by
+      rw [Fits,imp_iff_right req,Classical.not_and_iff_not_or_not]
+      simp [Bounded,Std.HashSet.mem_iff_contains,←declared_iff,or_assoc,limited_iff,needs_iff required member]
     by_cases bound : Fits m exports f
     · have test := Bool.eq_false_iff.mpr (fun h => accept.mp h bound)
       simp [publish,need,test,bound,reported,report,req]
