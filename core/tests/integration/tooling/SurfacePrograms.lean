@@ -297,6 +297,15 @@ private def framedEdits (catalog : Catalog) (p : Checked)
       throw (IO.userError s!"{name}: accepted stale code after changing {before} to {after}")
 
 private def framedSyntax : IO Unit := do
+  let (members,program) ← unit "codes Kind
+  Red
+end
+fn copy x:word -> y:word = x
+fn probe() -> out:word
+  static for k in Kind
+    invoke copy 7 out ?
+  return out"
+  framedEdits (fileCatalog members program) program [("probe","7","8")]
   let (scope,workers) ← unit "namespace ns # local calls
 arithmetic wrapping # increment modulo the word width
 fn increment(val x:word) -> y:word

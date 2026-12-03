@@ -392,7 +392,8 @@ def placeCalls (tokens : Array Token) : Array Token := Id.run do
     let first := tokens[i]!
     -- A static list may span physical lines. Leave every row intact for
     -- familyHeader, even when the first two symbols look like a call.
-    if first.text == "static" && tokens[i+1]!.text == "for" then
+    if first.text == "static" && tokens[i+1]!.text == "for" &&
+        (tokens[i+2]?.any (·.text == "(") || tokens[i+4]?.any (·.text == "[")) then
       while i+1 < tokens.size && tokens[i]!.text != "]" do i := i+1
       i := i+1
       continue
