@@ -2,6 +2,8 @@
 import ViveProofs.Arithmetic.Packed.Admission
 import ViveProofs.Arithmetic.BFloat16.Result
 import ViveProofs.Arithmetic.Binary16.WidenResult
+import ViveProofs.Arithmetic.Binary16.NarrowResult
+import ViveProofs.Arithmetic.Binary16.RoundTrip
 import ViveProofs.Arithmetic.Floating
 import ViveProofs.Arithmetic.Conversion.Signed
 import ViveProofs.Arithmetic.Conversion.Unsigned
@@ -31,6 +33,10 @@ gives exact ceiling, truncation and refusal for a binary64 input.
 
 `Binary16.widen_result` proves that the selected widening workers
 normalize subnormal inputs exactly and implement the three NaN policies.
+Its `narrow_result` gives the unique nearest-even binary16 value from
+binary32 or binary64, with raw payload or canonical NaN selection.
+`raw_roundtrip` recovers every original bit, and `single_rounding`
+exhibits a binary64 value above a midpoint that binary32 rounds down to it.
 `BFloat16.widen_result` and `narrow_result` connect the 16-bit
 field model, NaN policies and nearest-even rule to authored workers
 including nested calls. `Conversion.program` follows the same transfer

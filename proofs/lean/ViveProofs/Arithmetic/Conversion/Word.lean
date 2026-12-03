@@ -49,10 +49,15 @@ theorem times (hx : natural env x = a) (hy : natural env y = b) (valid : b < 64)
   simp [UInt64.toNat_shiftLeft, UInt64.toNat_mod, Nat.shiftLeft_eq, hx, hy,
     Nat.mod_eq_of_lt valid, Nat.mod_eq_of_lt fits]
 
-theorem mask (h : UInt64.toNat m = 2^n-1) :
-    natural env (.bin .band x (.lit m)) = natural env x % 2^n := by
-  change (x.eval env &&& m).toNat = _
+theorem mask_of (h : natural env y = 2^n-1) :
+    natural env (.bin .band x y) = natural env x % 2^n := by
+  change (x.eval env &&& y.eval env).toNat = _
+  unfold natural at h
   rw [UInt64.toNat_and, h, Nat.and_two_pow_sub_one_eq_mod]
+
+theorem mask (h : UInt64.toNat m = 2^n-1) :
+    natural env (.bin .band x (.lit m)) = natural env x % 2^n :=
+  mask_of h
 
 theorem bit (h : UInt64.toNat m = 2^n) :
     natural env (.bin .band x (.lit m)) = 2^n * (natural env x / 2^n % 2) := by
@@ -71,6 +76,12 @@ theorem join (hx : natural env x = a) (hy : natural env y = b) (high : a % 2^n =
     simpa [high] using (Nat.mod_add_div a (2^n)).symm
   rw [h]
   exact (Nat.two_pow_add_eq_or_of_lt low _).symm
+
+theorem join_rev (hx : natural env x = a) (hy : natural env y = b) (high : a % 2^n = 0) (low : b < 2^n) :
+    natural env (.bin .bor y x) = a + b := by
+  rw [← join hx hy high low]
+  change (y.eval env ||| x.eval env).toNat = (x.eval env ||| y.eval env).toNat
+  rw [UInt64.toNat_or, UInt64.toNat_or, Nat.or_comm]
 
 private theorem or_one (a : Nat) : a ||| 1 = 2 * (a / 2) + 1 := by
   rw [← Nat.mod_add_div (a ||| 1) (2^1), Nat.or_div_two_pow]

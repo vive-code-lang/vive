@@ -92,3 +92,13 @@ run_cmd do
     let request := {symbol := "vive_" ++ name : ViveProofs.Exports.Request}
     discard <| IO.ofExcept (ViveProofs.Exports.Conversion.certifyFile files name request (widen mode))
   IO.println "Certified all three binary16 widening policies on their emitted public C functions."
+
+open Vive.Compiler.Correspondence.Conversion.Binary16 in
+run_cmd do
+  let files ← Vive.Source.load "../../core/std/binary16.vive"
+  for (source, p) in [("f32", Vive.IEEE.Precision.binary32), ("f64", .binary64)] do
+    for (kind, raw) in [("", false), ("raw_", true)] do
+      let name := source ++ "_bits_to_" ++ kind ++ "f16_bits"
+      let request := {symbol := "vive_" ++ name : ViveProofs.Exports.Request}
+      discard <| IO.ofExcept (ViveProofs.Exports.Conversion.certifyFile files name request (narrow p raw))
+  IO.println "Certified all four binary16 narrowing policies on their emitted public C functions."

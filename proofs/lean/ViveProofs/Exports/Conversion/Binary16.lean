@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ViveProofs.Exports.Conversion
 import ViveProofs.Arithmetic.Binary16.WidenResult
+import ViveProofs.Arithmetic.Binary16.NarrowResult
 
 /-!
 # VC-001 · Exact numerical postconditions on public binary16 exports
@@ -30,6 +31,24 @@ theorem half_widen (c : CertifiedFile files name req (widening mode)) (w : UInt6
   · rintro ⟨yes, bits, eq, stored⟩
     have unique := Arithmetic.Floating.decode_inj (eq.trans (wide_exact mode (low16 w)).symm)
     rw [unique] at stored
+    exact ⟨yes, stored⟩
+
+open Arithmetic.Binary16 (narrowing narrow_law Narrows fields narrow_spec)
+
+/-- All four narrowing functions return exactly the half-precision
+    encoding selected by a single rounding from the source precision.
+    The whole caller store is specified, including the result slot. -/
+theorem half_narrow (c : CertifiedFile files name req (narrowing p raw)) (w : UInt64)
+    (ready : Writable .u64 dst caller) :
+    (∃ fuel, c.code.run (incoming w) dst caller fuel = .returned ok out) ↔
+      ok = true ∧ ∃ bits, Narrows p raw (Arithmetic.Binary16.incoming p w) (fields bits) ∧
+        out = publication caller dst bits.toNat := by
+  rw [returned_iff c (narrow_law p raw) w ready]
+  constructor
+  · rintro ⟨yes, stored⟩
+    exact ⟨yes, _, narrow_spec raw _, stored⟩
+  · rintro ⟨yes, bits, rounding, stored⟩
+    rw [← (Arithmetic.Binary16.narrow_iff ..).mpr rounding] at stored
     exact ⟨yes, stored⟩
 
 end ViveProofs.Exports.Conversion
